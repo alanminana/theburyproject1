@@ -4,27 +4,31 @@ namespace TheBuryProject.Services
 {
     /// <summary>
     /// Servicio en background para vencer automáticamente cotizaciones emitidas con fecha expirada.
-    /// Se ejecuta diariamente a las 3:00 AM.
+    /// Se ejecuta diariamente a las 03:00 UTC, que son las 00:00 de Argentina: vence las del día que acaba de terminar y no las que
+    /// vencen ese mismo día.
     /// </summary>
     public class CotizacionVencimientoBackgroundService : BackgroundService
     {
         private readonly IServiceProvider _serviceProvider;
         private readonly ILogger<CotizacionVencimientoBackgroundService> _logger;
-        private readonly TimeSpan _horaEjecucion = new TimeSpan(3, 0, 0);
+        private readonly IRelojComercial _reloj;
+        private readonly TimeSpan _horaEjecucionUtc = new TimeSpan(3, 0, 0);
 
         public CotizacionVencimientoBackgroundService(
             IServiceProvider serviceProvider,
-            ILogger<CotizacionVencimientoBackgroundService> logger)
+            ILogger<CotizacionVencimientoBackgroundService> logger,
+            IRelojComercial? reloj = null)
         {
             _serviceProvider = serviceProvider;
             _logger = logger;
+            _reloj = reloj ?? RelojComercial.Sistema;
         }
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
             _logger.LogInformation(
-                "CotizacionVencimientoBackgroundService iniciado. Se ejecutará diariamente a las {HoraEjecucion}",
-                _horaEjecucion.ToString(@"hh\:mm"));
+                "CotizacionVencimientoBackgroundService iniciado. Se ejecutará diariamente a las {HoraEjecucion} UTC",
+                _horaEjecucionUtc.ToString(@"hh\:mm"));
 
             try
             {
@@ -77,7 +81,7 @@ namespace TheBuryProject.Services
 
             using var scope = _serviceProvider.CreateScope();
             var cotizacionService = scope.ServiceProvider.GetRequiredService<ICotizacionService>();
-            var resultado = await cotizacionService.VencerEmitidasAsync(DateTime.UtcNow, "Sistema", stoppingToken);
+            var resultado = await cotizacionService.VencerEmitidasAsync(_reloj.AhoraUtc, "Sistema", stoppingToken);
 
             if (resultado.Exitoso)
                 _logger.LogInformation(
@@ -95,7 +99,7 @@ namespace TheBuryProject.Services
         private TimeSpan CalcularTiempoEsperaHastaSiguienteEjecucion()
         {
             var ahora = DateTime.UtcNow;
-            var proximaEjecucion = ahora.Date.Add(_horaEjecucion);
+            var proximaEjecucion = ahora.Date.Add(_horaEjecucionUtc);
 
             if (ahora >= proximaEjecucion)
                 proximaEjecucion = proximaEjecucion.AddDays(1);
@@ -103,7 +107,7 @@ namespace TheBuryProject.Services
             var tiempoEspera = proximaEjecucion - ahora;
 
             _logger.LogInformation(
-                "Próxima ejecución de vencimiento programada para: {FechaHora} ({MinutosRestantes} minutos)",
+                "Próxima ejecución de vencimiento programada para: {FechaHora} UTC ({MinutosRestantes} minutos)",
                 proximaEjecucion.ToString("dd/MM/yyyy HH:mm:ss"),
                 (int)tiempoEspera.TotalMinutes);
 

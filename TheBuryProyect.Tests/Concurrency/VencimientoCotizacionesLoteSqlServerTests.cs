@@ -42,13 +42,13 @@ public class VencimientoCotizacionesLoteSqlServerTests(VencimientoCotizacionesLo
     {
         foreach (var orden in Enum.GetValues<Orden>())
         {
-            var vencimiento = DateTime.UtcNow.AddHours(1); // todavía convertible; el lote corre con una referencia posterior
+            var vencimiento = DateTime.UtcNow.AddHours(1); // todavía convertible; el lote corre con su día ya terminado en Argentina
             var (primera, disputada, ultima) = await SembrarLoteAsync(vencimiento);
 
             CotizacionVencimientoResultado? lote = null;
             var (conversion, vencer) = await EnCarreraAsync(orden,
                 Escribe("INSERT INTO [Ventas]", "UPDATE [Cotizaciones]"), s => ConvertirAsync(s, disputada),
-                EscribeCotizacion, async s => Resumir(lote = await VencerAsync(s, vencimiento.AddHours(1))));
+                EscribeCotizacion, async s => Resumir(lote = await VencerAsync(s, vencimiento.AddDays(2))));
 
             Assert.Single(new[] { conversion, vencer }, r => r == Ok);
             Assert.DoesNotContain("TÉCNICO", conversion + vencer);
@@ -60,7 +60,7 @@ public class VencimientoCotizacionesLoteSqlServerTests(VencimientoCotizacionesLo
 
             // La corrida siguiente no vence a la convertida; la conversión que perdió explica que está vencida.
             if (convertida)
-                AssertLote(await VencerFueraDeCarreraAsync(vencimiento.AddHours(1)), vencidas: [], pendientes: []);
+                AssertLote(await VencerFueraDeCarreraAsync(vencimiento.AddDays(2)), vencidas: [], pendientes: []);
             else
                 Assert.Contains("vencida", await EjecutarAsync(s => ConvertirAsync(s, disputada), null));
             Assert.Equal(convertida ? (EstadoCotizacion.ConvertidaAVenta, 1) : (EstadoCotizacion.Vencida, 0), await FotoAsync(disputada));
@@ -78,7 +78,7 @@ public class VencimientoCotizacionesLoteSqlServerTests(VencimientoCotizacionesLo
             CotizacionVencimientoResultado? lote = null;
             var (cancelacion, vencer) = await EnCarreraAsync(orden,
                 EscribeCotizacion, s => CancelarAsync(s, disputada),
-                EscribeCotizacion, async s => Resumir(lote = await VencerAsync(s, vencimiento.AddHours(1))));
+                EscribeCotizacion, async s => Resumir(lote = await VencerAsync(s, vencimiento.AddDays(2))));
 
             Assert.Single(new[] { cancelacion, vencer }, r => r == Ok);
             Assert.DoesNotContain("TÉCNICO", cancelacion + vencer);
@@ -103,8 +103,8 @@ public class VencimientoCotizacionesLoteSqlServerTests(VencimientoCotizacionesLo
 
             CotizacionVencimientoResultado? manual = null, nocturna = null;
             var (a, b) = await EnCarreraAsync(orden,
-                EscribeCotizacion, async s => Resumir(manual = await VencerAsync(s, vencimiento.AddHours(1))),
-                EscribeCotizacion, async s => Resumir(nocturna = await VencerAsync(s, vencimiento.AddHours(1))));
+                EscribeCotizacion, async s => Resumir(manual = await VencerAsync(s, vencimiento.AddDays(2))),
+                EscribeCotizacion, async s => Resumir(nocturna = await VencerAsync(s, vencimiento.AddDays(2))));
 
             Assert.DoesNotContain("TÉCNICO", a + b);
             foreach (var id in todas)

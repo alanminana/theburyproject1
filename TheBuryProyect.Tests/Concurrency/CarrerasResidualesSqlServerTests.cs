@@ -111,14 +111,14 @@ public class CarrerasResidualesSqlServerTests(CarrerasResidualesSqlHostFixture f
 
             var (conversion, lote) = await EnCarreraAsync(orden,
                 Escribe("INSERT INTO [Ventas]", "UPDATE [Cotizaciones]"), s => ConvertirAsync(s, cotizacionId),
-                Escribe("UPDATE [Cotizaciones]"), s => VencerAsync(s, vencimiento.AddHours(1)));
+                Escribe("UPDATE [Cotizaciones]"), s => VencerAsync(s, vencimiento.AddDays(2))); // vence al terminar su día
 
             Assert.Single(new[] { conversion, lote }, r => r == Ok);
             Assert.Equal(conversion == Ok ? (EstadoCotizacion.ConvertidaAVenta, 1) : (EstadoCotizacion.Vencida, 0), await FotoCotizacionAsync(cotizacionId));
 
             // Quien perdió reintenta: la conversión explica que está vencida; el lote vence a la otra y no toca la convertida.
             if (conversion == Ok)
-                Assert.Equal(Ok, await EjecutarAsync(s => VencerAsync(s, vencimiento.AddHours(1)), null));
+                Assert.Equal(Ok, await EjecutarAsync(s => VencerAsync(s, vencimiento.AddDays(2)), null));
             else
                 Assert.Contains("vencida", await EjecutarAsync(s => ConvertirAsync(s, cotizacionId), null));
             Assert.Equal(conversion == Ok ? (EstadoCotizacion.ConvertidaAVenta, 1) : (EstadoCotizacion.Vencida, 0), await FotoCotizacionAsync(cotizacionId));
