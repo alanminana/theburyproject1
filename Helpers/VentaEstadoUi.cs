@@ -16,11 +16,17 @@ public static class VentaEstadoUi
         { EstadoAutorizacion: EstadoAutorizacionVenta.Rechazada } => "No autorizada",
         { Estado: EstadoVenta.PendienteRequisitos } => "Faltan requisitos",
         { Estado: EstadoVenta.PendienteFinanciacion } => "Falta el plan de crédito",
+        // Para quien vende es lo mismo que un presupuesto; «Cotizaciones» es otra pantalla.
+        { Estado: EstadoVenta.Cotizacion } => "Presupuesto",
         _ => venta.EstadoDisplay
     };
 
     /// <summary>El nombre de un estado suelto (filtros): el mismo que muestra la fila.</summary>
     public static string Texto(EstadoVenta estado) => Texto(new VentaViewModel { Estado = estado });
+
+    /// <summary>Estados que se ofrecen para filtrar. Los presupuestos (dos estados guardados) tienen su filtro rápido.</summary>
+    public static IEnumerable<EstadoVenta> EstadosParaFiltrar(EstadoVenta? elegido) =>
+        Enum.GetValues<EstadoVenta>().Where(e => e == elegido || e is not (EstadoVenta.Cotizacion or EstadoVenta.Presupuesto));
 
     public static string Autorizacion(EstadoAutorizacionVenta estado) => estado switch
     {

@@ -246,28 +246,8 @@
     color: var(--erp-fg-2);
 }
 
-/* Moneda de cobro (componente compartido con las clases del asistente anterior): acá, a la escala de lectura. */
 .venta-detalle [data-confirmacion-moneda-cobro]:not(:has(*)) {
     display: none;
-}
-
-.venta-detalle [data-moneda-cobro] {
-    font-size: var(--erp-fs-lectura);
-}
-
-.venta-detalle [data-moneda-cobro] :is(legend, p, .block) {
-    font-size: var(--erp-fs-apoyo);
-    letter-spacing: 0;
-    text-transform: none;
-    color: var(--erp-fg-1);
-}
-
-.venta-detalle [data-moneda-cobro-usd] {
-    min-height: var(--erp-control-principal);
-    padding-inline: .875rem;
-    background: var(--pal-neutral-900);
-    border: 1px solid var(--pal-field-border);
-    border-radius: .625rem;
 }
 
 /* ---------- Historial ----------------------------------------------------- */

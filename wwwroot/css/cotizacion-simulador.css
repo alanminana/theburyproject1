@@ -815,14 +815,14 @@ body:has(.cotz-pantalla) #main-content {
     overflow-x: auto;
 }
 
-/* Campos de la factura y moneda de cobro: parciales compartidos con otras pantallas, llevados a los tamaños de lectura. */
-.cotz-modal :is(.cotz-factura, [data-moneda-cobro]) :is(p, label, legend, span, th, td, dt, dd) {
+/* Campos de la factura: parcial compartido con otras pantallas, llevado a los tamaños de lectura. */
+.cotz-modal .cotz-factura :is(p, label, legend, span, th, td, dt, dd) {
     font-size: var(--erp-fs-apoyo);
     letter-spacing: 0;
     text-transform: none;
 }
 
-.cotz-modal :is(.cotz-factura, [data-moneda-cobro]) :is(p, dt, th) {
+.cotz-modal .cotz-factura :is(p, dt, th) {
     color: var(--erp-fg-2);
 }
 
@@ -843,7 +843,7 @@ body:has(.cotz-pantalla) #main-content {
     font-size: var(--erp-fs-lectura);
 }
 
-.cotz-modal :is(.cotz-factura :is(input, select), [data-moneda-cobro-usd]) {
+.cotz-modal .cotz-factura :is(input, select) {
     min-height: var(--erp-control-principal);
     padding-inline: .75rem;
     font-size: var(--erp-fs-lectura);
@@ -851,9 +851,4 @@ body:has(.cotz-pantalla) #main-content {
     background: var(--pal-neutral-925);
     border: 1px solid var(--pal-field-border);
     border-radius: .75rem;
-}
-
-.cotz-modal [data-moneda-cobro] label:has(input[type="radio"]) {
-    min-height: var(--erp-control-principal);
-    font-size: var(--erp-fs-lectura);
 }

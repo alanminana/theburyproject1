@@ -338,6 +338,34 @@ details.erp-seccion[open] > summary::before {
     cursor: pointer;
 }
 
+/* Moneda de cobro (componente MonedaCobro): la misma pieza al confirmar, en «Nueva venta» y al completar una venta. */
+.erp-moneda-cobro {
+    padding: .75rem 1rem;
+    border: 1px solid var(--pal-neutral-750);
+    border-radius: .75rem;
+}
+
+.erp-moneda-cobro legend {
+    padding-inline: .25rem;
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 600;
+    color: var(--erp-fg-1);
+}
+
+.erp-moneda-cobro__opciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 1.5rem;
+}
+
+.erp-moneda-cobro .erp-campo {
+    margin-block-start: .5rem;
+}
+
+.erp-moneda-cobro .input-erp {
+    max-width: 12rem;
+}
+
 /* ---------- 6. Tabla ----------------------------------------------------- */
 .erp-tabla {
     width: 100%;

@@ -1192,11 +1192,13 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
     private static string? ConstruirObservaciones(Cotizacion cotizacion, CotizacionConversionRequest request)
     {
         var partes = new List<string>();
-        partes.Add($"Convertido desde cotización #{cotizacion.Numero}.");
+        partes.Add($"Viene de la cotización {cotizacion.Numero}.");
 
-        if (cotizacion.CantidadCuotasSeleccionada.HasValue)
+        // Un solo pago no se anota: la observación se ve en la venta y se imprime en el comprobante.
+        if (cotizacion.CantidadCuotasSeleccionada is > 1 || cotizacion.Anticipo > 0m)
         {
-            var cuotaInfo = $"Plan cotizado: {cotizacion.CantidadCuotasSeleccionada} cuota(s)";
+            var cuotas = cotizacion.CantidadCuotasSeleccionada ?? 1;
+            var cuotaInfo = $"Plan cotizado: {cuotas} {(cuotas == 1 ? "cuota" : "cuotas")}";
             // Fase 4.9: en un presupuesto en USD el plan referencial se anota en US$ a la cotización del presupuesto (texto histórico).
             var qUsd = cotizacion.MonedaComercial == CodigoMoneda.USD && cotizacion.CotizacionPactada is > 0m ? cotizacion.CotizacionPactada : null;
             string Importe(decimal pesos) => qUsd is { } q ? $"US$ {PactoVentaUsd.TotalUsd(pesos, q):N2}" : pesos.ToString("C");
@@ -1206,7 +1208,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 cuotaInfo += $", anticipo {Importe(cotizacion.Anticipo)}";
             if (qUsd is { } cotizacionPresupuesto)
                 cuotaInfo += $" a $ {cotizacionPresupuesto:N2}";
-            partes.Add(cuotaInfo + " (referencial — revisar antes de confirmar).");
+            partes.Add(cuotaInfo + ".");
         }
 
         if (!string.IsNullOrWhiteSpace(cotizacion.Observaciones))

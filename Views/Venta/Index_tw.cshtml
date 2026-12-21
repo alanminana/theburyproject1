@@ -93,7 +93,7 @@
                             <label for="venta-filtro-estado">Estado</label>
                             <select id="venta-filtro-estado" class="select-erp" name="Estado">
                                 <option value="">Todos</option>
-                                @foreach (var opcion in Enum.GetValues<EstadoVenta>())
+                                @foreach (var opcion in VentaEstadoUi.EstadosParaFiltrar(filtro.Estado))
                                 {
                                     <option value="@opcion" selected="@(filtro.Estado == opcion)">@VentaEstadoUi.Texto(opcion)</option>
                                 }
