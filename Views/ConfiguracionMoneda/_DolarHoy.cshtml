@@ -41,11 +41,11 @@
             }
             else if (esManual)
             {
-                <p>Cargado a mano por @enUso.CreatedBy el @DolarHoyUi.FechaHora(enUso.RegistradaUtc). Ya venció.</p>
+                <p>Cargado a mano por @enUso.CreatedBy el <time datetime="@enUso.RegistradaUtc.ToString("O")">@DolarHoyUi.FechaHora(enUso.RegistradaUtc)</time>. Ya venció.</p>
             }
             else
             {
-                <p>Dato de @DolarHoyUi.Fuente(enUso.Fuente) del @DolarHoyUi.FechaHora(enUso.FechaDatoUtc).</p>
+                <p>Dato de @DolarHoyUi.Fuente(enUso.Fuente) del <time datetime="@enUso.FechaDatoUtc.ToString("O")">@DolarHoyUi.FechaHora(enUso.FechaDatoUtc)</time>.</p>
             }
         }
         @if (!manualVigente)
@@ -116,7 +116,7 @@
                     <tr>
                         <th scope="row">
                             <span class="dolar-otras__nombre">@nombre</span>
-                            <span class="dolar-nota">@(cotizacion is null ? "Sin datos" : DolarHoyUi.FechaHora(cotizacion.FechaDatoUtc))</span>
+                            <span class="dolar-nota">@if (cotizacion is null) { <text>Sin datos</text> } else { <time datetime="@cotizacion.FechaDatoUtc.ToString("O")">@DolarHoyUi.FechaHora(cotizacion.FechaDatoUtc)</time> }</span>
                         </th>
                         <td class="erp-tabla__num">@DolarHoyUi.Pesos(cotizacion?.Compra)</td>
                         <td class="erp-tabla__num">@DolarHoyUi.Pesos(cotizacion?.Venta)</td>
@@ -155,7 +155,7 @@
                 {
                     var origen = fila.Origen == OrigenCotizacionDolar.Manual ? $"A mano, por {fila.CreatedBy}" : DolarHoyUi.Fuente(fila.Fuente);
                     <tr>
-                        <td>@DolarHoyUi.FechaHora(fila.FechaDatoUtc)<span class="dolar-nota dolar-ultimos__nota">@origen</span></td>
+                        <td><time datetime="@fila.FechaDatoUtc.ToString("O")">@DolarHoyUi.FechaHora(fila.FechaDatoUtc)</time><span class="dolar-nota dolar-ultimos__nota">@origen</span></td>
                         <td class="erp-tabla__num">@DolarHoyUi.Pesos(fila.Compra)</td>
                         <td class="erp-tabla__num">@DolarHoyUi.Pesos(fila.Venta)</td>
                         <td class="dolar-ultimos__origen">@origen</td>
