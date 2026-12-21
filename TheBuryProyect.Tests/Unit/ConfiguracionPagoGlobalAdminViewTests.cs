@@ -1,7 +1,7 @@
 namespace TheBuryProject.Tests.Unit;
 
 /// <summary>
-/// Medios de pago: una sola lista con todos los medios, y un diálogo por entidad (medio, tarjeta y plan).
+/// Medios de pago: una pantalla con la lista y el medio elegido, y un diálogo por entidad (medio, tarjeta y plan).
 /// Los textos y los datos con que se cargan los diálogos están en <c>MediosPagoUiTests</c>.
 /// </summary>
 public sealed class ConfiguracionPagoGlobalAdminViewTests

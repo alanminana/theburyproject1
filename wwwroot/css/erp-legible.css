@@ -175,7 +175,8 @@ main:has(> .erp-legible) > .modulo-barra {
 }
 
 /* ---------- 3. Sección --------------------------------------------------- */
-/* <section class="erp-seccion"> o <details class="erp-seccion"> (el título va entonces en el <summary>). */
+/* <section class="erp-seccion"> o <details class="erp-seccion"> (el título va entonces en el <summary>).
+   <section class="erp-seccion erp-plegables"> con varios <details>: una lista de renglones que se abren en su lugar. */
 .erp-seccion {
     min-width: 0;
     padding: 1.25rem;
@@ -198,7 +199,25 @@ details.erp-seccion {
     padding: 0;
 }
 
-details.erp-seccion > summary {
+.erp-seccion.erp-plegables {
+    padding: 0;
+    overflow: clip;
+}
+
+.erp-plegables > details + details {
+    border-top: 1px solid var(--erp-seccion-borde);
+}
+
+.erp-legible .erp-plegables > details > summary {
+    border-radius: 0;
+    outline-offset: -2px;
+}
+
+.erp-plegables > details[open] > summary {
+    background: var(--pal-neutral-800);
+}
+
+:is(details.erp-seccion, .erp-plegables > details) > summary {
     display: flex;
     align-items: center;
     gap: .75rem;
@@ -212,16 +231,16 @@ details.erp-seccion > summary {
     cursor: pointer;
 }
 
-details.erp-seccion > summary::-webkit-details-marker {
+:is(details.erp-seccion, .erp-plegables > details) > summary::-webkit-details-marker {
     display: none;
 }
 
-details.erp-seccion > summary:hover {
+:is(details.erp-seccion, .erp-plegables > details) > summary:hover {
     background: color-mix(in srgb, var(--pal-white) 3%, transparent);
 }
 
 /* Flecha propia: gira al abrir. */
-details.erp-seccion > summary::before {
+:is(details.erp-seccion, .erp-plegables > details) > summary::before {
     content: "";
     flex: none;
     width: .5rem;
@@ -231,7 +250,7 @@ details.erp-seccion > summary::before {
     rotate: -45deg;
 }
 
-details.erp-seccion[open] > summary::before {
+:is(details.erp-seccion, .erp-plegables > details)[open] > summary::before {
     rotate: 45deg;
 }
 
@@ -667,7 +686,7 @@ details.erp-seccion[open] > summary::before {
         padding: 1rem;
     }
 
-    details.erp-seccion > summary {
+    :is(details.erp-seccion, .erp-plegables > details) > summary {
         flex-wrap: wrap;
         padding-inline: 1rem;
     }

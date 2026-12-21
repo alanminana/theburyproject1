@@ -172,6 +172,19 @@
         if (e.target.matches('[data-medios-activo]')) confirmarDesactivar(e.target.form);
     });
 
+    // ── Lo que se desplegó sigue desplegado al guardar o al volver ──
+    var ABIERTOS = 'medios-abiertos';
+    var abiertos = JSON.parse(sessionStorage.getItem(ABIERTOS) || '{}');
+
+    pagina.querySelectorAll('[data-medios-plegable]').forEach(function (grupo) {
+        var clave = grupo.dataset.mediosPlegable;
+        if (clave in abiertos) grupo.open = abiertos[clave];
+        grupo.addEventListener('toggle', function () {
+            abiertos[clave] = grupo.open;
+            sessionStorage.setItem(ABIERTOS, JSON.stringify(abiertos));
+        });
+    });
+
     // ── Después de guardar: la lista queda donde estaba y se marca el renglón que cambió ──
     var CLAVE = 'medios-guardado';
     var principal = document.getElementById('main-content');
@@ -180,9 +193,9 @@
         if (form.dataset.mediosClave) return form.dataset.mediosClave;
         if (!form.matches('[data-medios-form]')) return '';
         var campos = form.elements;
-        if (campos.NombreTarjeta) return 'tarjeta-' + campos.ConfiguracionPagoId.value + '-' + campos.NombreTarjeta.value.trim();
-        if (campos.CantidadCuotas) return 'plan-' + campos.ConfiguracionPagoId.value + '-' + (campos.ConfiguracionTarjetaId.value || '0') + '-' + campos.CantidadCuotas.value;
-        return 'medio-' + form.action.split('/').pop();
+        if (campos.NombreTarjeta) return 'tarjeta-' + campos.NombreTarjeta.value.trim();
+        if (campos.CantidadCuotas) return 'plan-' + (campos.ConfiguracionTarjetaId.value || '0') + '-' + campos.CantidadCuotas.value;
+        return 'medio';
     }
 
     function filaDe(clave) {
@@ -199,19 +212,18 @@
     function volverALaLista() {
         var antes = JSON.parse(sessionStorage.getItem(CLAVE) || 'null');
         sessionStorage.removeItem(CLAVE);
-        if (!antes) return;
-        // Un medio recién creado no estaba en la lista: su número llega en la dirección.
-        if (antes.fila.indexOf('medio-') === 0) antes.fila = 'medio-' + new URLSearchParams(location.search).get('medioId');
+        if (!antes) return false;
         var aviso = pagina.querySelector('.alert-erp-success');
         // Un rechazo sin diálogo se explica arriba de todo: ahí se queda.
-        if (!aviso && !pagina.dataset.mediosReabrir) return;
+        if (!aviso && !pagina.dataset.mediosReabrir) return true;
+        var fila = aviso && filaDe(antes.fila);
+        if (fila && fila.closest('details')) fila.closest('details').open = true;
         principal.scrollTop = antes.lista;
-        if (!aviso) return;
-        var fila = filaDe(antes.fila);
+        if (!aviso) return true;
         // Lo que se quitó no tiene renglón que marcar: el aviso acompaña a la lista.
         if (!fila) {
             aviso.classList.add('medios-aviso');
-            return;
+            return true;
         }
         // El aviso de arriba empuja la lista: se compensa para que el renglón no se mueva de lugar.
         if (antes.alto) principal.scrollTop += fila.getBoundingClientRect().top - antes.alto;
@@ -219,10 +231,17 @@
         var marca = document.createElement('span');
         marca.className = 'badge-erp badge-erp-success';
         marca.textContent = 'Guardado';
-        fila.querySelector((antes.fila.indexOf('plan-') === 0 ? 'td ' : 'th ') + '[data-medios-marca]').append(' ', marca);
+        fila.querySelector('[data-medios-marca]').append(' ', marca);
         fila.scrollIntoView({ block: 'nearest' });
+        return true;
     }
 
-    volverALaLista();
-    if (pagina.dataset.mediosReabrir) abrir(JSON.parse(pagina.dataset.mediosReabrir));
+    var volvio = volverALaLista();
+    if (pagina.dataset.mediosReabrir) {
+        abrir(JSON.parse(pagina.dataset.mediosReabrir));
+    } else if (!volvio && /[?&]medioId=/.test(location.search)) {
+        // En el teléfono la lista de medios queda arriba: al elegir uno se muestra su detalle.
+        var detalle = pagina.querySelector('[data-medios-detalle]');
+        if (detalle && detalle.getBoundingClientRect().top > window.innerHeight / 2) detalle.scrollIntoView();
+    }
 })();

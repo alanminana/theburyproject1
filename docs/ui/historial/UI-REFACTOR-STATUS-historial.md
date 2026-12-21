@@ -4003,7 +4003,8 @@ marcan «Configuración» en el menú. Las direcciones no cambian.
   «Descartar» restablece sin salir. El historial del recargo por atraso tiene columnas configurables.
 - **Mora:** 8 campos en lugar de 15. Los 7 que ninguna parte del sistema usa salieron de la pantalla y conservan su valor guardado.
 - **Recálculo de puntajes:** primero «Ver qué cambiaría», después aplicar con confirmación.
-- **Medios de pago:** una sola lista con todos los medios y un renglón por cuota, escrita como se dice («3 cuotas · Recargo 10 %»).
+- **Medios de pago:** la lista a un lado y el medio elegido al otro. Cada tarjeta es un renglón que ya dice sus cuotas («3 cuotas: recargo 10 %») y se
+  despliega para editarlas.
   Ocho formularios repetidos en desplegables pasaron a un diálogo por entidad (medio, tarjeta, cuotas). Se elige «Recargo», «Descuento» o
   «Sin recargo» y el servidor recibe el mismo número con signo. Quitar y dejar de ofrecer piden confirmación; lo quitado queda plegado. Después
   de guardar la lista queda donde estaba, con el renglón marcado.
@@ -4036,9 +4037,9 @@ dólar, comparación por SQL (guardar sin cambios no altera nada; un cambio alte
 - «El recuadro de guardar termina raro»: estaba pegado al borde, sin cierre abajo y más angosto que las solapas. Es una tarjeta completa,
   separada del borde, y lo que pasa por detrás se apaga antes de llegar.
 - Medios de pago: los botones dicen «Editar» («Cambiar medio» se podía leer como elegir otro).
-- «Medios de pago en recuadros no: más cómodo en formato listado»: había que elegir un medio al costado y saltar entre un recuadro por tarjeta.
-  Es una tabla única, sin elegir nada antes: medios sin tarjeta primero y, después, débito y crédito con sus tarjetas. A la derecha se edita el
-  valor; debajo del nombre, el medio o la tarjeta. Lo que alcanza a cuotas y moras de crédito se dice en el renglón que se usa ahí.
+- «Los recuadros de cuotas y descuentos no estaban en modo listado ni eran acoplables»: había un recuadro por tarjeta en dos columnas. Pasaron a
+  una lista de renglones que se despliegan (`.erp-plegables`), y lo que se deja desplegado sigue así al guardar o al volver. Se probó antes una tabla
+  única con todos los medios y el propietario la descartó: no volver a proponerla.
 
 **Sin validar:** Firefox y WebKit (quedan para el CI), lector de pantalla real, el dibujo del PDF en el visor y la vista previa del contrato
 con una venta real.

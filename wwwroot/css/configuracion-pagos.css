@@ -50,39 +50,58 @@
     .servicios__importe > label { position: static; width: auto; height: auto; clip-path: none; font-size: var(--erp-fs-apoyo); font-weight: 600; color: var(--erp-fg-1); }
 }
 
-/* ── Medios de pago: una sola lista. A la izquierda el nombre, con lo suyo debajo; a la derecha, un renglón por cuota ── */
-.medios { padding: .5rem; }
-.medios__lista { table-layout: fixed; }
-.medios__lista thead th:nth-child(1) { width: 36%; }
-.medios__lista thead th:nth-child(2) { width: 18%; }
-.medios__lista thead th:nth-child(4) { width: 7rem; }
-.medios__lista [data-medios-fila] { scroll-margin-block: 6rem; }
-.medios__lista tbody tr:hover { background: none; }
-.medios__grupo > tr:hover > td { background: color-mix(in srgb, var(--pal-white) 3%, transparent); }
-/* Una línea más marcada entre un nombre y el siguiente que entre sus cuotas. */
-.medios__lista tbody > tr:first-child { border-top-color: var(--erp-seccion-borde); }
-/* Todo arranca en el primer renglón: el nombre, sus cuotas, el valor y el botón quedan a la misma altura. */
-.medios__grupo > tr > :is(th, td) { padding-block: .9375rem .5rem; vertical-align: top; }
-.medios__grupo > tr > td:is(.medios__accion, [colspan]) { padding-block: .4375rem; }
-.medios__nombre { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; line-height: 1.5rem; font-size: var(--erp-fs-lectura); font-weight: 700; overflow-wrap: anywhere; }
-.medios__nombre > .badge-erp { margin-block: -.25rem; }
-.medios__nota { display: block; font-size: var(--erp-fs-apoyo); color: var(--erp-fg-2); overflow-wrap: anywhere; }
-.medios__enlaces { display: flex; flex-wrap: wrap; column-gap: 1.25rem; }
-.medios__enlaces > .erp-enlace { min-height: 2rem; font-weight: 500; }
-.medios__ajuste { font-weight: 600; font-variant-numeric: tabular-nums; }
-.medios__sin-ajuste { color: var(--erp-fg-2); }
-.erp-tabla tbody td.medios__accion { text-align: end; }
-.medios__vacio { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem 1rem; color: var(--erp-fg-1); }
-.medios__banda { background: var(--pal-neutral-800); }
-.medios__lista tbody > .medios__banda:hover { background: var(--pal-neutral-800); }
-.medios__banda > :is(th, td) .medios__nota { margin: 0; }
-.medios__banda .erp-seccion__titulo { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; margin: 0; }
+/* ── Medios de pago: la lista y, al lado, el elegido con sus tarjetas y cuotas ── */
+.medios { display: grid; grid-template-columns: 17rem minmax(0, 1fr); gap: 1rem; align-items: start; }
+.medios__lateral { display: grid; gap: .75rem; }
+.medios__lista { display: grid; gap: .5rem; }
+.medios__opcion {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: .75rem;
+    min-height: 3.75rem;
+    padding: .5rem .875rem;
+    color: var(--erp-text);
+    background: var(--erp-seccion);
+    border: 1px solid var(--erp-seccion-borde);
+    border-radius: .75rem;
+}
+.medios__opcion:hover { background: var(--pal-neutral-800); }
+.medios__opcion > .material-symbols-outlined { grid-row: span 2; color: var(--erp-fg-2); }
+.medios__nombre { align-self: end; font-weight: 600; overflow-wrap: anywhere; }
+.medios__resumen { align-self: start; font-size: var(--erp-fs-apoyo); color: var(--erp-fg-2); }
+.medios__opcion[aria-current="page"] { background: var(--erp-primary-faint); border-color: var(--erp-primary); box-shadow: inset .25rem 0 0 var(--erp-primary); }
+.medios__opcion[aria-current="page"] > .material-symbols-outlined { color: var(--erp-primary); }
+.medios__opcion[aria-current="page"] > .medios__resumen { color: var(--erp-fg-1); }
+
+.medios__detalle { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; scroll-margin-top: 5rem; }
+.medios__detalle .erp-encabezado { margin: 0; }
+.medios__detalle .erp-encabezado__texto { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; }
+.medios__nota { margin-top: .375rem; color: var(--erp-fg-1); }
+.medios__nota + .btn-erp-primary { margin-top: .875rem; }
+
+/* Cada tarjeta es un renglón que se despliega; plegado dice todas sus cuotas. */
+.medios__tarjeta { display: grid; gap: .125rem; flex: 1; min-width: 0; font-size: var(--erp-fs-lectura); overflow-wrap: anywhere; }
+.medios__plegado { display: flex; flex-wrap: wrap; column-gap: 1.5rem; font-size: var(--erp-fs-apoyo); font-weight: 400; line-height: 1.5; color: var(--erp-fg-1); }
+.medios__grupo[open] .medios__plegado { display: none; }
+.medios__grupo .erp-seccion__cuerpo { padding-inline-start: 2.5rem; }
+.medios__grupo .medios__nota { font-size: var(--erp-fs-apoyo); }
+.medios__planes { table-layout: fixed; }
+.medios__planes tbody th { width: 34%; }
+.medios__planes { margin-top: .5rem; }
+.medios__planes tbody tr:first-child { border-top: 0; }
+.medios__planes tbody :is(td, th) { padding-inline: 0 .75rem; }
+.medios__planes tbody th { font-weight: 600; }
+.medios__etiqueta { display: block; font-size: var(--erp-fs-apoyo); font-weight: 400; color: var(--erp-fg-2); overflow-wrap: anywhere; }
+.medios__planes tbody td.medios__ajuste { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.medios__sin-ajuste { white-space: nowrap; color: var(--erp-fg-2); }
+.erp-tabla tbody td.medios__accion { width: 6rem; padding-inline-end: 0; text-align: end; }
 .medios__acciones { display: flex; flex-wrap: wrap; gap: .5rem; }
-.medios__banda .medios__acciones { justify-content: flex-end; }
-.medios__agregar { margin: .75rem; }
+.medios__grupo .medios__planes + .medios__acciones, .medios__grupo p + .medios__acciones { margin-top: .875rem; }
 .medios-aviso { position: sticky; top: .5rem; z-index: 2; background: color-mix(in srgb, var(--pal-success-500) 14%, var(--erp-bg)); }
 /* El renglón que se acaba de guardar. */
-tr.medios-guardado > td, .medios__banda.medios-guardado > th, tbody.medios-guardado > tr > .medios__quien { background: var(--erp-primary-faint); }
+.medios-guardado > summary, tr.medios-guardado { background: var(--erp-primary-faint); }
+section.medios-guardado { border-color: var(--erp-primary); }
 
 /* Diálogos: cada campo con el ancho de su dato. */
 .medios-corto { width: 10rem; max-width: 100%; }
@@ -93,19 +112,17 @@ tr.medios-guardado > td, .medios__banda.medios-guardado > th, tbody.medios-guard
 .medios-mas__campos { display: grid; gap: 1rem; padding-top: .25rem; }
 .btn-erp-ghost.medios-quitar { margin-inline-end: auto; color: var(--pal-danger-300); }
 
-/* Angosto: el nombre arriba y, debajo, cada cuota con su recargo y su botón. */
-@container (max-width: 40rem) {
-    .medios__lista, .medios__lista tbody { display: block; }
-    .medios__lista thead { display: none; }
-    .medios__lista tbody tr { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 8fr) auto; align-items: center; gap: .25rem .75rem; padding: .5rem; }
-    .medios__lista tbody:first-of-type > tr:first-child { border-top: 0; }
-    .medios__lista tbody > tr > :is(th, td):is(*, .medios__accion, [colspan]) { padding: 0; }
-    .medios__quien { grid-column: 1 / -1; }
-    /* Con el renglón en bloque, el resaltado va en el renglón y no en cada celda. */
-    .medios__grupo > tr:hover > td, tr.medios-guardado > td { background: none; }
-    .medios__lista tbody > tr.medios-guardado { background: var(--erp-primary-faint); }
-    .medios__enlaces > .erp-enlace { min-height: var(--erp-control); }
-    .medios__agregar { margin-inline: .5rem; }
-    .medios__grupo td[colspan], .medios__banda > :is(th, td) { grid-column: 1 / -1; }
-    .medios__banda .medios__acciones { justify-content: flex-start; }
+@container (max-width: 52rem) {
+    .medios { grid-template-columns: minmax(0, 1fr); }
+    .medios__lista { grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); }
+    .medios__lateral > button { justify-self: start; }
+}
+
+/* Teléfono: de a dos y sin ícono, para llegar antes al medio elegido. */
+@container (max-width: 30rem) {
+    .medios__lista { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .medios__opcion { grid-template-columns: minmax(0, 1fr); align-content: center; }
+    .medios__opcion > .material-symbols-outlined { display: none; }
+    .medios__grupo .erp-seccion__cuerpo { padding-inline-start: 1rem; }
+    .medios__plegado { flex-direction: column; }
 }
