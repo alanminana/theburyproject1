@@ -22,18 +22,77 @@
 }
 
 /* ── Prefijos ── */
-.cfg-grupos { display: grid; gap: 1rem; }
-@container (min-width: 42rem) {
-    .cfg-grupos { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+.prefijos {
+    width: min(60rem, 100%);
 }
-.cfg-grupo { margin: 0; }
-.cfg-prefijo { display: grid; grid-template-columns: minmax(0, 1fr) 9.5rem; gap: .25rem .75rem; align-items: center; padding: .65rem 0; border-top: 1px solid var(--pal-neutral-800); }
-.cfg-prefijo:first-of-type { border-top: 0; }
-.cfg-prefijo label { margin: 0; color: var(--pal-neutral-100); font-size: .875rem; font-weight: 600; }
-.cfg-prefijo .input-erp { font-family: ui-monospace, monospace; text-transform: uppercase; }
-.cfg-prefijo__meta { display: block; margin-top: .2rem; color: var(--pal-neutral-400); font-size: .75rem; font-weight: 400; overflow-wrap: anywhere; }
-.cfg-prefijo__meta output { font-family: ui-monospace, monospace; color: var(--pal-neutral-200); }
-.cfg-prefijo .cfg-error { grid-column: 1 / -1; }
+
+/* Un renglón por documento: nombre, prefijo, cómo queda el número y, si se cambió, volver al original. */
+.prefijo {
+    display: grid;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: center;
+    gap: .375rem .75rem;
+    padding-block: .75rem;
+}
+
+.prefijo + .prefijo {
+    border-top: 1px solid var(--erp-border);
+}
+
+.prefijo label {
+    grid-column: 1 / -1;
+    font-weight: 600;
+    color: var(--erp-text);
+}
+
+.prefijo .input-erp,
+.prefijo output {
+    font-family: ui-monospace, monospace;
+}
+
+.prefijo .input-erp {
+    text-transform: uppercase;
+}
+
+.prefijo__ejemplo {
+    color: var(--erp-fg-1);
+    overflow-wrap: anywhere;
+}
+
+.prefijo .btn-erp-ghost {
+    grid-column: 1 / -1;
+    justify-self: start;
+}
+
+.prefijo .erp-campo__error {
+    grid-column: 1 / -1;
+}
+
+@container (min-width: 36rem) {
+    .prefijo {
+        grid-template-columns: minmax(0, 1fr) 9rem 14rem;
+        padding-block: .5rem;
+    }
+
+    .prefijo label {
+        grid-column: auto;
+    }
+
+    .prefijo .btn-erp-ghost,
+    .prefijo .erp-campo__error {
+        grid-column: 2 / -1;
+    }
+}
+
+@container (min-width: 56rem) {
+    .prefijo {
+        grid-template-columns: minmax(0, 1fr) 9rem 14rem 13.5rem;
+    }
+
+    .prefijo .btn-erp-ghost {
+        grid-column: auto;
+    }
+}
 
 /* ── Documentos: secciones, listas y volver ── */
 .doc-secciones {

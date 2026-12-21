@@ -40,32 +40,37 @@ namespace TheBuryProject.Controllers
             {
                 await _servicio.GuardarAsync((modelo.Items ?? new()).Select(i =>
                     new PrefijoNumeracionComando(i.Tipo, i.Prefijo)));
-                TempData["Success"] = "Prefijos guardados. Se aplican a los números nuevos.";
+                TempData["Success"] = "Se guardaron los prefijos. Valen para los números nuevos.";
             }
             catch (InvalidOperationException ex)
             {
                 _logger.LogWarning(ex, "No se pudieron guardar los prefijos de numeración");
-                TempData["Error"] = ex.Message;
-                return await DevolverRechazadoAsync(modelo);
+                return await DevolverRechazadoAsync(modelo, ex.Message);
             }
 
             return RedirectToAction(nameof(Index));
         }
 
         // Nada se guardó: la pantalla vuelve con lo que la persona escribió, para corregir solo lo que está mal.
-        private async Task<IActionResult> DevolverRechazadoAsync(PrefijosNumeracionAdminViewModel enviado)
+        private async Task<IActionResult> DevolverRechazadoAsync(PrefijosNumeracionAdminViewModel enviado, string motivo)
         {
             var modelo = await ConstruirModeloAsync();
             var items = enviado.Items ?? new();
 
             // Los índices del formulario son los de la pantalla; si no coinciden (pedido armado a mano) no hay dónde mostrarlo.
             if (!items.Select(i => i.Tipo).SequenceEqual(modelo.Items.Select(i => i.Tipo)))
+            {
+                TempData["Error"] = motivo;
                 return RedirectToAction(nameof(Index));
+            }
 
             for (var i = 0; i < items.Count; i++)
                 modelo.Items[i].Prefijo = items[i].Prefijo ?? string.Empty;
 
-            ViewData["CfgRechazado"] = true;
+            // El servicio nombra el documento entre comillas. Sus reglas son las únicas: un prefijo vacío no es un error (vuelve al original).
+            var rechazado = modelo.Items.FindIndex(i => motivo.Contains($"«{i.Nombre}»", StringComparison.Ordinal));
+            ModelState.Clear();
+            ModelState.AddModelError(rechazado < 0 ? string.Empty : $"Items[{rechazado}].Prefijo", motivo);
             return View("Index_tw", modelo);
         }
 

@@ -7,6 +7,9 @@
         return Array.prototype.slice.call((root || document).querySelectorAll(selector));
     }
 
+    // Lo que rechazó el servidor se anuncia como inválido, igual que lo que rechaza el navegador.
+    $$('.input-validation-error').forEach(function (campo) { campo.setAttribute('aria-invalid', 'true'); });
+
     // ── Datos de cliente: resumen de lo que se va a guardar ──
     var activa = document.querySelector('[data-cfg-activa]');
     var dias = document.querySelector('[data-cfg-dias]');
@@ -30,7 +33,19 @@
         if (!salida) return;
         var prefijo = campo.value.trim().toUpperCase() || campo.dataset.defecto;
         salida.textContent = prefijo + salida.dataset.sufijo;
+        var original = document.querySelector('[data-cfg-original="' + campo.id + '"]');
+        if (original) original.hidden = prefijo === campo.dataset.defecto;
     }
+
+    $$('[data-cfg-original]').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            var campo = document.getElementById(boton.dataset.cfgOriginal);
+            campo.value = campo.dataset.defecto;
+            campo.focus();
+            campo.dispatchEvent(new Event('input', { bubbles: true }));
+            campo.dispatchEvent(new Event('change', { bubbles: true }));
+        });
+    });
 
     function refrescar() {
         resumirCliente();
