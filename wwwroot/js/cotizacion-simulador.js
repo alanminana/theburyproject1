@@ -7,17 +7,7 @@
     if (!root) return;
 
     const theBury = window.TheBury || {};
-    const formatCurrencyBase = theBury.formatCurrency || function (value) {
-        return new Intl.NumberFormat('es-AR', {
-            style: 'currency',
-            currency: 'ARS',
-            minimumFractionDigits: 2
-        }).format(value || 0);
-    };
-    // Intl es-AR separa el símbolo con un espacio; en el ERP los importes van pegados al signo.
-    const formatCurrency = function (value) {
-        return String(formatCurrencyBase(value)).replace(/^(-?)\$[\s\u00a0\u202f]+/, '$1$');
-    };
+    const { formatCurrency, formatUsd } = theBury;
 
     // VENTA-SERVICIOS-01: precios globales de envío y armado (Configuración → Envíos y armados). Sólo
     // para mostrar importes; el servidor los vuelve a resolver al simular y al guardar.
@@ -655,23 +645,30 @@
         const excepcion = row ? null : state.excepcion;
         const plan = row?.plan || (excepcion ? findRowByKey(excepcion.key)?.plan : null);
 
+        // Una venta en dólares se cobra al completarla (el servidor no la cobra desde acá): no se ofrece lo que siempre se rechaza.
+        const enUsd = monedaPresupuesto() === 1;
+        const soloCompletar = enUsd && !esFlujoCreditoPersonal();
         texto(els.continuarLabel, esFlujoCreditoPersonal() ? 'Seguir con el crédito'
-            : state.facturarConfig ? 'Cobrar y facturar' : 'Cobrar ahora');
+            : soloCompletar ? 'Pasar a venta'
+                : state.facturarConfig ? 'Cobrar y facturar' : 'Cobrar ahora');
         // Sin permiso para cobrar no se ofrece. Con crédito personal el mismo botón prepara las cuotas y el contrato: ahí sí.
-        const ofreceContinuar = puedeCobrar || (puedePrepararCredito && esFlujoCreditoPersonal());
+        const ofreceContinuar = (puedeCobrar || (puedePrepararCredito && esFlujoCreditoPersonal())) && !(soloCompletar && els.completar);
+        if (puedeFacturar) mostrarSi(els.facturarBloque, !soloCompletar);
+        $$('[data-solo-en-dolares]').forEach((el) => mostrarSi(el, enUsd));
+        $$('[data-solo-en-pesos]').forEach((el) => mostrarSi(el, !enUsd));
         mostrarSi(els.continuar, ofreceContinuar);
         const guardar = els.completar || els.guardar;
         guardar?.classList.toggle('btn-erp-primary', !ofreceContinuar);
         guardar?.classList.toggle('btn-erp-secondary', ofreceContinuar);
         // El total del plan ya incluye armado, envío y el recargo o descuento de la forma de pago.
         texto(els.seleccionTotal, plan ? formatCurrency(plan.total) : '—');
+        theBury.mostrarTotalUsd(els.seleccionTotal?.closest('.erp-total'), enUsd ? plan?.totalUsd : null);
 
-        const enUsd = monedaPresupuesto() === 1 && plan?.totalUsd != null ? ` · ${formatUsd(plan.totalUsd)}` : '';
         if (excepcion) {
-            texto(els.seleccionResumen, `Crédito personal · excepción solicitada${enUsd}`);
+            texto(els.seleccionResumen, 'Crédito personal · excepción solicitada');
         } else if (row) {
             const autoriza = esCreditoPersonalMedio(row.opcion.medioPago) && aptitudTone(state.aptitud) === 'requiere-autorizacion';
-            texto(els.seleccionResumen, `${nombreParaResumen(row)} · ${cuotasConValorTexto(plan)}${enUsd}${autoriza ? ' · requiere autorización' : ''}`);
+            texto(els.seleccionResumen, `${nombreParaResumen(row)} · ${cuotasConValorTexto(plan)}${autoriza ? ' · requiere autorización' : ''}`);
         } else {
             texto(els.seleccionResumen, state.productos.length === 0 ? 'Agregá un producto'
                 : !puedeCalcular() ? 'Elegí el número de serie'
@@ -686,9 +683,9 @@
     }
 
     function cuotasConValorTexto(plan) {
-        return Number(plan.cantidadCuotas) > 1
-            ? `${plan.cantidadCuotas} cuotas de ${formatCurrency(plan.valorCuota)}`
-            : '1 pago';
+        if (!(Number(plan.cantidadCuotas) > 1)) return '1 pago';
+        const enUsd = monedaPresupuesto() === 1 && plan.valorCuotaUsd != null;
+        return `${plan.cantidadCuotas} cuotas de ${enUsd ? formatUsd(plan.valorCuotaUsd) : formatCurrency(plan.valorCuota)}`;
     }
 
     // El envío se cotiza con su tipo (Ciudad o Rural); el importe lo pone el servidor.
@@ -1080,7 +1077,6 @@
         if (numero(els.anticipo) > 0) partes.push(`Anticipo ${precioCorto(numero(els.anticipo))}`);
         if (els.fechaVencimiento?.value) partes.push(`Vence el ${els.fechaVencimiento.value.split('-').reverse().join('/')}`);
         if (els.observaciones?.value.trim()) partes.push('Con notas');
-        if (monedaPresupuesto() === 1) partes.push('En dólares');
         texto(els.condicionesResumen, partes.join(' · '));
         mostrarSi(els.descuentosAmbos, pctGral > 0 && importeGral > 0);
     }
@@ -1163,7 +1159,7 @@
        Lo que impide cobrar: lo informa el servidor antes de crear la venta (o, si algo cambió en el medio, después)
     --------------------------------------------------------------------- */
     const TEXTOS_BLOQUEO = {
-        presupuesto_usd: 'Un presupuesto en dólares se cobra y se factura desde la venta.',
+        presupuesto_usd: 'Una venta en dólares se cobra al completarla.',
         credito_personal_requiere_wizard: 'El crédito personal se completa en la venta: plan, primera cuota y contrato.',
         sin_caja: 'No tenés una caja abierta. Abrila para poder cobrar.',
         sin_permiso_confirmar: 'No tenés permiso para cobrar. Dejá la venta lista para la caja.'
@@ -1415,6 +1411,7 @@
     // «Cobrar ahora»: pide lo que falta, guarda, verifica que se pueda cobrar y recién entonces abre el resumen.
     async function cobrarAhora() {
         if (state.verificando || state.confirmando || state.completando) return;
+        if (monedaPresupuesto() === 1 && !esFlujoCreditoPersonal()) return completarDespues();
         const credito = esFlujoCreditoPersonal();
         if (!await listoPara({ cliente: credito ? 'registrado' : 'contacto', envioCompleto: true, formaDePago: true })) return;
         // El crédito personal tiene su propio cierre: primera cuota, contrato y confirmación.
@@ -2094,23 +2091,29 @@
         return Number.parseInt(opcion?.value, 10) === 1 ? 1 : 0;
     }
 
-    const formatoUsd = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     // En la zona comercial que informa el servidor (la misma del detalle del presupuesto), no en la del navegador.
     const formatoFecha = (() => {
-        const zona = document.querySelector('[data-cotizacion-moneda]')?.dataset.zonaComercial || undefined;
-        try { return new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short', timeZone: zona }); }
-        catch { return new Intl.DateTimeFormat('es-AR', { dateStyle: 'short', timeStyle: 'short' }); }
+        const zona = document.querySelector('[data-cotizacion-moneda-resumen]')?.dataset.zonaComercial || undefined;
+        const formato = { dateStyle: 'short', timeStyle: 'short', hourCycle: 'h23' };
+        try { return new Intl.DateTimeFormat('es-AR', { ...formato, timeZone: zona }); }
+        catch { return new Intl.DateTimeFormat('es-AR', formato); }
     })();
-    function formatUsd(valor) { return `US$ ${formatoUsd.format(Number(valor) || 0)}`; }
 
-    // Total de la línea: el de la búsqueda hasta que el servidor calcula (con su descuento). En un presupuesto en dólares, el precio en US$.
+    // Manda la moneda de la venta y la otra va debajo; en una venta en pesos, «≈» marca el equivalente informativo. Los dos importes los
+    // calculó el servidor.
+    function importeHtml(pesos, usd) {
+        const enUsd = monedaPresupuesto() === 1 && usd != null;
+        const otra = usd == null ? '' : `<span class="cotz-nota">${enUsd ? formatCurrency(pesos) : `≈ ${formatUsd(usd)}`}</span>`;
+        return `<span class="total-display">${enUsd ? formatUsd(usd) : formatCurrency(pesos)}</span>${otra}`;
+    }
+
+    // Total de la línea: el de la búsqueda hasta que el servidor calcula (con su descuento).
     function precioLineaHtml(producto) {
         const cantidad = Number(producto.cantidad);
         const subtotal = producto.subtotal ?? Number(producto.precioUnitario) * cantidad;
-        const usd = producto.precioUnitarioUsd != null
-            ? `<span class="cart-row__usd cotz-nota" data-moneda-fija>${esc(formatUsd(producto.precioUnitarioUsd))} c/u</span>` : '';
-        return `<span class="cart-row__subtotal"><span class="total-display">${formatCurrency(subtotal)}</span></span>
-                        ${cantidad > 1 ? `<span class="cotz-nota">${formatCurrency(producto.precioUnitario)} c/u</span>` : ''}${usd}`;
+        const cadaUno = producto.subtotalUsd != null ? formatUsd(producto.precioUnitarioUsd) : formatCurrency(producto.precioUnitario);
+        return `<div class="cart-row__subtotal">${importeHtml(subtotal, producto.subtotalUsd)}</div>
+                        ${cantidad > 1 ? `<span class="cotz-nota">${cadaUno} c/u</span>` : ''}`;
     }
 
     // Las líneas toman lo que calculó el servidor sin volver a dibujarse: no se pierde el foco de la cantidad ni de los descuentos.
@@ -2122,7 +2125,8 @@
             if (!calculado) return;
             producto.precioUnitario = Number(calculado.precioUnitario);
             producto.subtotal = calculado.subtotal != null ? Number(calculado.subtotal) : null;
-            producto.precioUnitarioUsd = enUsd && calculado.precioUnitarioUsd != null ? Number(calculado.precioUnitarioUsd) : null;
+            producto.precioUnitarioUsd = enUsd ? calculado.precioUnitarioUsd : null;
+            producto.subtotalUsd = enUsd ? calculado.subtotalUsd : null;
             const celda = els.productosTbody?.querySelector(`[data-cotizacion-precio-index="${index}"]`);
             if (celda) celda.innerHTML = precioLineaHtml(producto);
         });
@@ -2136,6 +2140,7 @@
         const entera = Number.isInteger(cantidad) && cantidad > 0;
         if (entera) producto.cantidad = cantidad;
         producto.subtotal = null;
+        producto.subtotalUsd = null;
         invalidarSimulacion();
 
         const fila = campo.closest('.cart-row');
@@ -2150,28 +2155,19 @@
         }
     }
 
+    // Al pie de las formas de pago: con qué dólar se calcularon los importes en la otra moneda y para qué sirven.
     function renderMonedaPresupuesto(moneda) {
         const destino = document.querySelector('[data-cotizacion-moneda-resumen]');
         if (!destino) return;
-        if (!moneda || moneda.cotizacion == null) {
-            if (document.querySelector('[data-cotizacion-moneda]')?.dataset.disponible === 'true') destino.textContent = '';
+        if (moneda?.cotizacion == null) {
+            destino.textContent = '';
             return;
         }
-        destino.replaceChildren();
-        const enUsd = monedaPresupuesto() === 1;
-        const total = document.createElement('strong');
-        total.textContent = formatUsd(moneda.totalBaseUsd);
         const fecha = moneda.fechaUtc ? `, ${formatoFecha.format(new Date(moneda.fechaUtc))}` : '';
-        destino.append(enUsd ? 'Total en dólares: ' : 'En dólares serían ', total,
-            `. Dólar a $ ${formatoUsd.format(Number(moneda.cotizacion))} (${moneda.fuente || 'oficial comprador'}${fecha}).${enUsd ? ' Los precios en dólares quedan fijos al guardar.' : ''}`);
-    }
-
-    // Equivalente en US$ de una opción, calculado por el servidor: el importe pactado en un presupuesto en dólares y, en uno en pesos, un
-    // equivalente informativo («≈»).
-    function usdHtml(importeUsd) {
-        if (importeUsd == null) return '';
-        const prefijo = monedaPresupuesto() === 1 ? '' : '≈ ';
-        return `<span class="cotz-nota" data-moneda-fija>${prefijo}${esc(formatUsd(importeUsd))}</span>`;
+        const dolar = `el dólar a ${formatCurrency(moneda.cotizacion)} (${moneda.fuente || 'oficial comprador'}${fecha})`;
+        destino.textContent = monedaPresupuesto() === 1
+            ? `Los pesos son los que salen en la factura, con ${dolar}. Los precios en dólares quedan fijos al guardar.`
+            : `≈ es cuánto sería en dólares, a modo informativo, con ${dolar}.`;
     }
 
     document.querySelectorAll('[data-cotizacion-moneda-opcion]').forEach((opcion) => {
@@ -2374,6 +2370,11 @@
         return abierto ? 'Ver menos planes' : `Ver ${cantidad} ${cantidad === 1 ? 'plan' : 'planes'} más`;
     }
 
+    function cuotaEnLaOtraMonedaHtml(plan) {
+        if (!(Number(plan.cantidadCuotas) > 1) || plan.valorCuotaUsd == null) return '';
+        return `<span class="cotz-nota">${monedaPresupuesto() === 1 ? formatCurrency(plan.valorCuota) : `≈ ${formatUsd(plan.valorCuotaUsd)}`}</span>`;
+    }
+
     // masPlanes: { gkey, cantidad, abierto } en una forma de pago con más planes, null si tiene uno solo y sin definir en los
     // planes desplegados.
     function buildRow(row, bestKey, masPlanes) {
@@ -2395,10 +2396,10 @@
         tr.dataset.cotizacionOpcionKey = key;
         tr.innerHTML = `
             <td class="rt-medio">${esc(nombre)} ${mejor}${deGrupo ? '' : estado}${notas}</td>
-            <td class="rt-cuotas"><span>${esc(cuotasConValorTexto(plan))}</span>${Number(plan.cantidadCuotas) > 1 ? usdHtml(plan.valorCuotaUsd) : ''}
+            <td class="rt-cuotas"><span>${esc(cuotasConValorTexto(plan))}</span>${cuotaEnLaOtraMonedaHtml(plan)}
                 ${masPlanes ? `<button type="button" class="cotz-enlace" data-cotizacion-ver-planes="${esc(masPlanes.gkey)}" aria-expanded="${masPlanes.abierto}">${textoVerPlanes(masPlanes)}</button>` : ''}
                 ${plan.saldoAFinanciar != null ? `<button type="button" class="cotz-enlace" data-cotizacion-ver-plan="${esc(key)}">Ver cuotas</button>` : ''}</td>
-            <td class="rt-total erp-tabla__num"><span class="total-display">${formatCurrency(plan.total)}</span>${usdHtml(plan.totalUsd)}
+            <td class="rt-total erp-tabla__num">${importeHtml(plan.total, plan.totalUsd)}
                 ${ajuste ? `<span class="cotz-nota">${ajuste > 0 ? `${pct(ajuste)} de recargo` : `${pct(-ajuste)} de descuento`}</span>` : ''}</td>
             <td class="rt-accion">${accionCellHtml(row, null)}</td>`;
         return tr;

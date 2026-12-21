@@ -348,7 +348,7 @@ async function montarCarrito(page, producto = {}) {
 <details><summary>Condiciones</summary><input data-rule="monto" id="cotizacion-anticipo" aria-label="Anticipo" type="number" min="0" step="0.01" value="0"></details><input id="cotizacion-servicios-json" type="hidden" value='[{"tipo":11,"nombre":"Armado N.º 1","precio":8500,"envio":false}]'>
 <input id="cotizacion-producto-buscar"><div id="cotizacion-productos-dropdown" class="hidden"></div>
 <div id="cotizacion-productos-tbody"></div><button type="button" id="cotizacion-quitar-confirm">Quitar</button><button type="button" id="cotizacion-guardar" data-exige-montos="[data-cotizacion-simulador]" disabled>Guardar cotización</button><button type="button" id="probar" data-exige-montos="[data-cotizacion-simulador]">Guardar</button></div>
-<script src="/js/input-rules.js"></script><script src="/js/cotizacion-simulador.js"></script></body></html>` });
+<script src="/js/input-rules.js"></script><script src="/js/shared-ui.js"></script><script src="/js/cotizacion-simulador.js"></script></body></html>` });
     });
     await page.goto(`${ORIGIN}/cotizador`);
     await page.evaluate(() => {

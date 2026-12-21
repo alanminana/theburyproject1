@@ -16,15 +16,17 @@
     // El servidor rechaza completar un reembolso de una venta que no se cobró por caja (devoluciones anteriores a esa regla).
     var reembolsoSinCaja = esReembolso && !Model.VentaCobradaPorCaja && paso != PasoDevolucion.Ninguno;
     var faltaCaja = porCompletar && esReembolso && !reembolsoSinCaja && !Model.CajaAbierta;
+    // Cambio por el mismo producto y no hay otro para darle.
+    var sinStock = Model.Cambio?.SinStock;
 
     var tieneAprobar = User.TienePermiso("devoluciones", "approve");
     var tieneCompletar = User.TienePermiso("devoluciones", "complete");
     var tieneRechazar = User.TienePermiso("devoluciones", "reject");
 
     var puedeAprobar = porAprobar && tieneAprobar && !Model.CreditoVigente;
-    var puedeCompletar = porCompletar && tieneCompletar && !Model.CreditoVigente && !reembolsoSinCaja && !faltaCaja;
-    // Rechazar una ya aprobada solo se ofrece cuando es la única salida: es lo que pide el servidor en ese caso.
-    var puedeRechazar = tieneRechazar && (porAprobar || (porCompletar && reembolsoSinCaja));
+    var puedeCompletar = porCompletar && tieneCompletar && !Model.CreditoVigente && !reembolsoSinCaja && !faltaCaja && sinStock == null;
+    // Rechazar una ya aprobada solo se ofrece cuando no se puede completar: es lo que pide el servidor en ese caso.
+    var puedeRechazar = tieneRechazar && (porAprobar || (porCompletar && (reembolsoSinCaja || sinStock != null)));
     var puedeCancelar = tieneRechazar && porAprobar;
     var puedeReclamar = Model.Proveedores != null;
     var puedeVincularFiscal = nc != null && string.IsNullOrEmpty(nc.FiscalExternaNumero) && User.TienePermiso("notascredito", "linkfiscal");
@@ -56,6 +58,7 @@
         "Cancelar" when puedeCancelar => "cancelar",
         "CrearRMA" when puedeReclamar => "reclamar",
         "VincularNcFiscal" when puedeVincularFiscal => "fiscal",
+        "Completar" when puedeCompletar && Model.Cambio != null => "completar",
         _ => null
     };
     string? Escrito(string accion, string campo, string? inicial = null) => reabrir == accion ? escrito![campo] : inicial;
@@ -81,7 +84,8 @@
         (PasoDevolucion.Completar, TipoResolucionDevolucion.NotaCredito) => vuelveAlStock
             ? "La nota de crédito ya está. Al completarla, lo devuelto vuelve al stock."
             : "La nota de crédito ya está. Falta completarla para cerrar la devolución.",
-        (PasoDevolucion.Completar, _) => "Completala cuando entregues el producto nuevo. Su salida del stock se carga aparte.",
+        (PasoDevolucion.Completar, TipoResolucionDevolucion.CambioOtroProducto) => "Completala cuando entregues el producto nuevo: ahí elegís cuál se lleva y sale del stock.",
+        (PasoDevolucion.Completar, _) => "Completala cuando entregues el producto nuevo: en ese momento sale del stock.",
         _ => null
     };
     var motivoCierre = dev.Estado is EstadoDevolucion.Rechazada or EstadoDevolucion.Cancelada ? dev.ObservacionesInternas : null;
@@ -148,7 +152,7 @@
             <p>@exito</p>
         </div>
     }
-    @if (error != null && reabrir == null)
+    @if (error != null && reabrir == null && error != sinStock)
     {
         AvisoError();
     }
@@ -175,6 +179,13 @@
         <div class="alert-erp alert-erp-warning" role="status" data-devolucion-aviso="sin-cobro">
             <span class="material-symbols-outlined" aria-hidden="true">money_off</span>
             <p>Esta venta no se cobró por caja, así que no se puede reembolsar en efectivo. Hay que rechazar esta devolución y hacer otra con nota de crédito.</p>
+        </div>
+    }
+    else if (sinStock != null)
+    {
+        <div class="alert-erp alert-erp-warning" role="status" data-devolucion-aviso="sin-stock">
+            <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+            <p>@sinStock Completala cuando haya. Si el cliente no espera, hay que rechazar esta devolución y hacer otra con nota de crédito.</p>
         </div>
     }
     else if (faltaCaja && tieneCompletar)
@@ -226,7 +237,7 @@
                         }
                     }
                 </p>
-                @if (frase != null && !reembolsoSinCaja && !Model.CreditoVigente)
+                @if (frase != null && !reembolsoSinCaja && !Model.CreditoVigente && sinStock == null)
                 {
                     <p data-moneda-fija>@frase</p>
                 }
@@ -293,9 +304,7 @@
                                 <span class="venta-detalle__dato">Código @det.Producto?.Codigo</span>
                                 @if (det.ProductoUnidad is { } unidad)
                                 {
-                                    <span class="venta-detalle__dato">
-                                        Unidad @unidad.CodigoInternoUnidad@(string.IsNullOrWhiteSpace(unidad.NumeroSerie) ? "" : $" · Serie {unidad.NumeroSerie}") · @DevolucionEstadoUi.Unidad(unidad.Estado)
-                                    </span>
+                                    <span class="venta-detalle__dato">@DevolucionEstadoUi.Unidad(unidad.CodigoInternoUnidad, unidad.NumeroSerie) · @DevolucionEstadoUi.Unidad(unidad.Estado)</span>
                                 }
                                 @if (!string.IsNullOrWhiteSpace(det.ObservacionesTecnicas))
                                 {
@@ -310,6 +319,32 @@
                     }
                 </tbody>
             </table>
+            @if (Model.SeLlevo is { } seLlevo)
+            {
+                <div class="devolucion-detalle__entregado" data-testid="devolucion-se-llevo">
+                    <h3 class="venta-detalle__subtitulo">Qué se llevó</h3>
+                    @if (seLlevo.Count == 0)
+                    {
+                        <p>No quedó registrado en esta devolución: antes, la salida del stock se cargaba aparte.</p>
+                    }
+                    else
+                    {
+                        <ul class="devolucion-detalle__efectos">
+                            @foreach (var producto in seLlevo)
+                            {
+                                <li>
+                                    <strong>@producto.Cantidad.ToString("0.##") × @producto.Nombre</strong>
+                                    <span class="venta-detalle__dato">Código @producto.Codigo</span>
+                                    @foreach (var entregada in producto.Unidades)
+                                    {
+                                        <span class="venta-detalle__dato">@DevolucionEstadoUi.Unidad(entregada.Codigo, entregada.NumeroSerie)</span>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
+                </div>
+            }
         </section>
 
         <section class="erp-seccion" aria-labelledby="devolucion-datos-titulo">
@@ -460,13 +495,17 @@
 @* ---------------------------------------------------------------- Diálogos: cada uno existe solo si su acción se ofrece *@
 @if (puedeCompletar)
 {
-    <dialog id="devolucion-completar" class="erp-dialogo erp-legible" aria-labelledby="devolucion-completar-titulo">
+    <dialog id="devolucion-completar" class="erp-dialogo erp-legible" aria-labelledby="devolucion-completar-titulo" @AlCargar("completar")>
         <form asp-action="Completar" method="post" data-prevent-double-submit>
             @Html.AntiForgeryToken()
             <input type="hidden" name="id" value="@dev.Id" />
             <input type="hidden" name="rowVersion" value="@rowVersion" />
             <h2 id="devolucion-completar-titulo" class="erp-dialogo__titulo">Completar la devolución @dev.NumeroDevolucion</h2>
             <div class="erp-dialogo__cuerpo" data-moneda-fija>
+                @if (reabrir == "completar")
+                {
+                    AvisoError();
+                }
                 <ul class="devolucion-detalle__efectos">
                     @if (esReembolso)
                     {
@@ -476,7 +515,19 @@
                     {
                         <li>@det.Cantidad × @det.Producto?.Nombre: <strong>@DevolucionEstadoUi.Destino(det.AccionRecomendada).ToLowerInvariant()</strong>.</li>
                     }
+                    @if (Model.Cambio is { EligeProducto: false } mismo)
+                    {
+                        foreach (var producto in mismo.Productos)
+                        {
+                            <li>El cliente se lleva @producto.Cantidad × @producto.Nombre: <strong>sale del stock</strong>.</li>
+                        }
+                    }
                 </ul>
+                @if (Model.Cambio != null)
+                {
+                    Model.Cambio.DescritoPor = Descripcion("completar");
+                    <partial name="_CambioEntrega" model="Model.Cambio" />
+                }
                 @if (paso == PasoDevolucion.CrearReclamo)
                 {
                     <div class="alert-erp alert-erp-warning">
@@ -651,4 +702,10 @@
 @section Styles {
     <link rel="stylesheet" href="~/css/venta-detalle.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/devolucion-module.css" asp-append-version="true" />
+}
+@section Scripts {
+    @if (puedeCompletar && Model.Cambio is { EligeProducto: true })
+    {
+        <script src="~/js/devolucion-cambio.js" asp-append-version="true"></script>
+    }
 }

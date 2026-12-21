@@ -83,6 +83,70 @@ public class DevolucionDetallesViewModel
 
     /// <summary>Proveedores para el reclamo; null si ahora no se puede crear (estado, permiso o reclamo ya hecho).</summary>
     public List<SelectListItem>? Proveedores { get; set; }
+
+    /// <summary>Lo que se entrega al completar un cambio; null si no hay un cambio por completar.</summary>
+    public CambioEntregaViewModel? Cambio { get; set; }
+
+    /// <summary>Lo que el cliente se llevó en un cambio terminado; null si no es un cambio terminado.</summary>
+    public IReadOnlyList<CambioEntregado>? SeLlevo { get; set; }
+}
+
+/// <summary>Un renglón de lo que el cliente se lleva en un cambio, como lo carga quien completa la devolución.</summary>
+public class CambioEntregaRenglon
+{
+    /// <summary>Valor de <see cref="Unidades"/> cuando lo que se lleva no tiene número de unidad.</summary>
+    public const int SinNumero = 0;
+
+    public string? Codigo { get; set; }
+    public int? Cantidad { get; set; }
+
+    /// <summary>Si el producto tiene unidades en stock, una elección por cada una que se lleva: la unidad o <see cref="SinNumero"/>.</summary>
+    public List<int?> Unidades { get; set; } = new();
+}
+
+/// <summary>Un producto que se puede entregar en un cambio.</summary>
+/// <param name="Cantidad">La que se lleva: la devuelta en el cambio por el mismo producto, la escrita en el cambio por otro.</param>
+/// <param name="ExigeUnidad">Solo sale eligiendo una de sus unidades (número de serie obligatorio).</param>
+/// <param name="SinNumero">Cuántas del stock se pueden entregar sin número de unidad.</param>
+/// <param name="Unidades">Unidades en stock para elegir.</param>
+public sealed record CambioEntregaProducto(
+    string Codigo, string Nombre, int? Cantidad, decimal Stock, bool ExigeUnidad, decimal SinNumero, IReadOnlyList<CambioEntregaUnidad> Unidades)
+{
+    /// <summary>Por qué no se puede entregar esa cantidad; null si alcanza.</summary>
+    public string? Falta =>
+        Cantidad > Stock ? $"No hay stock de {Nombre} para el cambio: hay {Stock:0.##} y se {Necesita}."
+        : ExigeUnidad && Cantidad > Unidades.Count ? $"{Nombre} se entrega con número de unidad: hay {Unidades.Count} en stock para elegir y se {Necesita}."
+        : null;
+
+    private string Necesita => $"{(Cantidad == 1 ? "necesita" : "necesitan")} {Cantidad}";
+}
+
+public sealed record CambioEntregaUnidad(int Id, string Codigo, string? NumeroSerie);
+
+/// <summary>Un producto que el cliente se llevó en un cambio.</summary>
+public sealed record CambioEntregado(string Codigo, string Nombre, decimal Cantidad, IReadOnlyList<CambioEntregaUnidad> Unidades);
+
+/// <summary>Lo que pregunta el diálogo de completar cuando la devolución es un cambio.</summary>
+public class CambioEntregaViewModel
+{
+    /// <summary>Cambio por otro producto: hay que decir cuál. Si no, es el mismo que devuelve.</summary>
+    public bool EligeProducto { get; init; }
+
+    public IReadOnlyList<CambioEntregaProducto> Productos { get; init; } = [];
+
+    /// <summary>Lo que ya se había cargado, si el servidor rechazó el envío.</summary>
+    public IReadOnlyList<CambioEntregaRenglon> Escrito { get; init; } = [];
+
+    /// <summary>Renglones para cargar en el cambio por otro producto; el primero es obligatorio.</summary>
+    public int Renglones { get; init; }
+
+    public int CantidadDevuelta { get; init; }
+
+    /// <summary>El campo del diálogo que explica el error al volver de un rechazo.</summary>
+    public string? DescritoPor { get; set; }
+
+    /// <summary>El cambio por el mismo producto no se puede hacer porque no hay stock.</summary>
+    public string? SinStock => EligeProducto ? null : Productos.Select(p => p.Falta).FirstOrDefault(f => f != null);
 }
 
 /// <summary>

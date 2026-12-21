@@ -21,17 +21,20 @@ public sealed class CotizacionService : ICotizacionService
     private readonly ICotizacionPagoCalculator _calculator;
     private readonly ICurrentUserService _currentUserService;
     private readonly ILogger<CotizacionService> _logger;
+    private readonly IRelojComercial _reloj;
 
     public CotizacionService(
         AppDbContext context,
         ICotizacionPagoCalculator calculator,
         ICurrentUserService currentUserService,
-        ILogger<CotizacionService> logger)
+        ILogger<CotizacionService> logger,
+        IRelojComercial? reloj = null)
     {
         _context = context;
         _calculator = calculator;
         _currentUserService = currentUserService;
         _logger = logger;
+        _reloj = reloj ?? RelojComercial.Sistema;
     }
 
     public async Task<CotizacionResultado> CrearAsync(
@@ -81,7 +84,7 @@ public sealed class CotizacionService : ICotizacionService
         if (dniLibre?.Length > 8)
             throw new InvalidOperationException("El DNI debe tener como máximo 8 dígitos.");
 
-        ValidarCamposLibres(request);
+        ValidarCamposLibres(request, _reloj.AhoraUtc);
 
         // Fase 4.9 (Codex N2, F3): un presupuesto en USD se calcula y se guarda con la cotización que estaba vigente AL GUARDAR. El bloqueo de
         // cargas manuales (que también toma la publicación automática) se pide antes de resolver la cotización y dura hasta el commit, igual que
@@ -115,7 +118,7 @@ public sealed class CotizacionService : ICotizacionService
         var cotizacion = new Cotizacion
         {
             Numero = await GenerarNumeroAsync(cancellationToken),
-            Fecha = DateTime.UtcNow,
+            Fecha = _reloj.AhoraUtc,
             Estado = EstadoCotizacion.Emitida,
             ClienteId = request.Simulacion.ClienteId,
             NombreClienteLibre = NormalizarTexto(request.NombreClienteLibre ?? request.Simulacion.NombreClienteLibre, 200),
@@ -336,13 +339,17 @@ public sealed class CotizacionService : ICotizacionService
         if (filtros.Estado.HasValue)
             query = query.Where(c => c.Estado == filtros.Estado.Value);
 
+        // Fecha se guarda en UTC; el día elegido es el día argentino.
         if (filtros.FechaDesde.HasValue)
-            query = query.Where(c => c.Fecha >= filtros.FechaDesde.Value.Date);
+        {
+            var desdeUtc = FechaComercial.InicioDiaUtc(filtros.FechaDesde.Value);
+            query = query.Where(c => c.Fecha >= desdeUtc);
+        }
 
         if (filtros.FechaHasta.HasValue)
         {
-            var hastaExclusivo = filtros.FechaHasta.Value.Date.AddDays(1);
-            query = query.Where(c => c.Fecha < hastaExclusivo);
+            var hastaExclusivoUtc = FechaComercial.InicioDiaUtc(filtros.FechaHasta.Value.Date.AddDays(1));
+            query = query.Where(c => c.Fecha < hastaExclusivoUtc);
         }
 
         if (!string.IsNullOrWhiteSpace(filtros.Busqueda))
@@ -355,10 +362,10 @@ public sealed class CotizacionService : ICotizacionService
         }
 
         // Filtros rápidos y orden: ListadoCotizaciones. Los contadores salen antes de elegir uno, con lo demás ya filtrado.
-        var ahoraUtc = DateTime.UtcNow;
-        var conteos = filtros.ConConteos ? await ContarPorVistaAsync(query, ahoraUtc, cancellationToken) : null;
+        var hoy = _reloj.InicioDiaComercial;
+        var conteos = filtros.ConConteos ? await ContarPorVistaAsync(query, hoy, cancellationToken) : null;
         if (filtros.Vista != VistaCotizaciones.Todas)
-            query = query.Where(ListadoCotizaciones.EnVista(filtros.Vista, ahoraUtc));
+            query = query.Where(ListadoCotizaciones.EnVista(filtros.Vista, hoy));
 
         var total = await query.CountAsync(cancellationToken);
         var page = Math.Max(filtros.Page, 1);
@@ -398,13 +405,13 @@ public sealed class CotizacionService : ICotizacionService
     }
 
     private static async Task<ConteosCotizaciones> ContarPorVistaAsync(
-        IQueryable<Cotizacion> cotizaciones, DateTime ahoraUtc, CancellationToken cancellationToken)
+        IQueryable<Cotizacion> cotizaciones, DateTime hoy, CancellationToken cancellationToken)
     {
-        var vigentes = ListadoCotizaciones.EnVista(VistaCotizaciones.Vigentes, ahoraUtc);
-        var porVencer = ListadoCotizaciones.EnVista(VistaCotizaciones.PorVencer, ahoraUtc);
-        var vencidas = ListadoCotizaciones.EnVista(VistaCotizaciones.Vencidas, ahoraUtc);
-        var pasadas = ListadoCotizaciones.EnVista(VistaCotizaciones.PasadasAVenta, ahoraUtc);
-        var canceladas = ListadoCotizaciones.EnVista(VistaCotizaciones.Canceladas, ahoraUtc);
+        var vigentes = ListadoCotizaciones.EnVista(VistaCotizaciones.Vigentes, hoy);
+        var porVencer = ListadoCotizaciones.EnVista(VistaCotizaciones.PorVencer, hoy);
+        var vencidas = ListadoCotizaciones.EnVista(VistaCotizaciones.Vencidas, hoy);
+        var pasadas = ListadoCotizaciones.EnVista(VistaCotizaciones.PasadasAVenta, hoy);
+        var canceladas = ListadoCotizaciones.EnVista(VistaCotizaciones.Canceladas, hoy);
 
         return await cotizaciones
             .GroupBy(_ => 1)
@@ -483,12 +490,15 @@ public sealed class CotizacionService : ICotizacionService
     /// entre la lectura y su guardado (se convirtió, se canceló o la venció otra corrida) se saltea y queda pendiente, con su motivo,
     /// para la corrida siguiente; un error inesperado en una tampoco deshace las ya vencidas. La cancelación se respeta: lo ya
     /// vencido queda vencido.
+    /// Vence la que terminó su día en Argentina antes de <paramref name="fechaReferenciaUtc"/>: a las 00:00 del 22 vencen las del 21 y
+    /// siguen vigentes las del 22.
     /// </summary>
     public async Task<CotizacionVencimientoResultado> VencerEmitidasAsync(
         DateTime fechaReferenciaUtc,
         string usuario,
         CancellationToken cancellationToken = default)
     {
+        var hoy = FechaComercial.DiaComercial(fechaReferenciaUtc);
         List<Cotizacion> candidatas;
         try
         {
@@ -497,8 +507,7 @@ public sealed class CotizacionService : ICotizacionService
             candidatas = await _context.Cotizaciones
                 .Where(c => !c.IsDeleted
                     && c.Estado == EstadoCotizacion.Emitida
-                    && c.FechaVencimiento.HasValue
-                    && c.FechaVencimiento.Value < fechaReferenciaUtc)
+                    && c.FechaVencimiento < hoy)
                 .OrderBy(c => c.Id)
                 .ToListAsync(cancellationToken);
         }
@@ -594,7 +603,7 @@ public sealed class CotizacionService : ICotizacionService
         await _semaphore.WaitAsync(cancellationToken);
         try
         {
-            var today = DateTime.UtcNow;
+            var today = _reloj.HoyComercial; // el mismo día que se muestra en Fecha
             var prefijo = await PrefijosNumeracion.ObtenerAsync(_context, TipoPrefijoNumeracion.Cotizacion);
             var prefix = $"{prefijo}-{today:yyyyMMdd}-";
             var last = await _context.Cotizaciones
@@ -679,7 +688,7 @@ public sealed class CotizacionService : ICotizacionService
         };
     }
 
-    private static CotizacionResultado MapDetalle(
+    internal static CotizacionResultado MapDetalle(
         Cotizacion cotizacion,
         int? ventaConvertidaId = null,
         string? numeroVentaConvertida = null)
@@ -779,7 +788,7 @@ public sealed class CotizacionService : ICotizacionService
 
     // Texto libre que se recortaba en silencio al guardar (observaciones 1000, nombre 200, teléfono 30) y una
     // fecha de vencimiento sin ningún control (pasada, o en el año 9999).
-    internal static void ValidarCamposLibres(CotizacionCrearRequest request, DateTime? ahoraUtc = null)
+    internal static void ValidarCamposLibres(CotizacionCrearRequest request, DateTime ahoraUtc)
     {
         if (request.Observaciones?.Trim().Length > 1000)
             throw new InvalidOperationException("Las observaciones no pueden superar los 1000 caracteres.");
@@ -797,10 +806,9 @@ public sealed class CotizacionService : ICotizacionService
 
         if (request.FechaVencimiento.HasValue)
         {
-            var hoy = (ahoraUtc ?? DateTime.UtcNow).Date;
+            var hoy = FechaComercial.DiaComercial(ahoraUtc);
             var vence = request.FechaVencimiento.Value.Date;
-            // -1 día: la fecha cargada es local (UTC-3) y "hoy" se calcula en UTC.
-            if (vence < hoy.AddDays(-1) || vence > hoy.AddYears(2))
+            if (vence < hoy || vence > hoy.AddYears(2))
                 throw new InvalidOperationException("La fecha de vencimiento debe estar entre hoy y los próximos 2 años.");
         }
     }

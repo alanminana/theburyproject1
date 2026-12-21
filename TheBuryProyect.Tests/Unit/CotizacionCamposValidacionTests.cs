@@ -59,7 +59,7 @@ public class CotizacionCamposValidacionTests
 
     [Theory]
     [InlineData(0, true)]      // hoy
-    [InlineData(-1, true)]     // ayer: tolerancia por huso (la fecha cargada es local)
+    [InlineData(-1, false)]    // ayer: «hoy» ya es el día argentino, sin tolerancia por huso
     [InlineData(30, true)]
     [InlineData(731, true)]
     [InlineData(-2, false)]

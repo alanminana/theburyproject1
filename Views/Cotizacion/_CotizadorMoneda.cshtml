@@ -1,36 +1,35 @@
 @using TheBuryProject.Models.Enums
-@inject TheBuryProject.Services.Moneda.IPermisosDolares PermisosDolares
-@inject TheBuryProject.Services.Moneda.ICriteriosDolares CriteriosDolares
-@inject TheBuryProject.Services.Moneda.ICotizacionPactoProvider CotizacionesPacto
-@inject TheBuryProject.Services.Moneda.IMonedaVisualizacion MonedaVisualizacion
+@using TheBuryProject.Services.Moneda
+@inject IPermisosDolares PermisosDolares
+@inject ICriteriosDolares CriteriosDolares
+@inject ICotizacionPactoProvider CotizacionesPacto
+@inject IMonedaVisualizacion MonedaVisualizacion
 @*
-    Fase 4.9: moneda comercial del presupuesto. La preferencia de visualización del usuario solo la SUGIERE al abrir el cotizador; cambiarla acá
+    Fase 4.9: moneda de la venta que se cotiza. La preferencia de visualización del usuario solo la SUGIERE al abrir el cotizador; cambiarla acá
     es explícito y vuelve a calcular con la cotización oficial comprador vigente (VP-04). El servidor calcula todo (precios publicados en US$,
     equivalentes, total en US$) y exige reconfirmar si la cotización cambia antes de guardar o convertir. cotizacion-simulador.js solo muestra.
 *@
 @{
-    // Tanda de permisos de dólares (L5): sin ventas.pactardolares no se ofrece la opción de pactar (ni deshabilitada); el presupuesto es en pesos
+    // Tanda de permisos de dólares (L5): sin ventas.pactardolares no se ofrece la opción de pactar (ni deshabilitada); la venta es en pesos
     // y los equivalentes en US$ siguen siendo informativos. Con el permiso, el criterio VP-05 (igual que la venta y la conversión) la deja
     // deshabilitada con su motivo: un presupuesto en dólares que no se puede convertir en venta no se emite.
-    var puedePactar = PermisosDolares.MotivoSinPactarDolares() is null;
-    var motivo = puedePactar
-        ? CriteriosDolares.MotivoCriterioPendiente(TheBuryProject.Services.Moneda.CriterioPendienteDolares.FacturacionDeVentasEnDolares)
-        : PermisosDolares.MotivoSinPactarDolares();
-    var vigente = motivo is null ? await CotizacionesPacto.ObtenerVigenteAsync() : null;
-    if (motivo is null && vigente is null)
-        motivo = "No hay una cotización del dólar vigente.";
+    if (PermisosDolares.MotivoSinPactarDolares() is not null)
+    {
+        return;
+    }
+    var motivo = CriteriosDolares.MotivoVentaEnDolares();
+    if (motivo is null && await CotizacionesPacto.ObtenerVigenteAsync() is null)
+    {
+        motivo = CriteriosPendientesDolares.SinCotizacionAlDia;
+    }
     var disponible = motivo is null;
     var preferida = await MonedaVisualizacion.ObtenerAsync();
     var inicialUsd = disponible && preferida is { Preferida: CodigoMoneda.USD, CotizacionVigente: true };
-    // Fecha de la cotización en la zona comercial (no en la del navegador), igual que el detalle del presupuesto.
-    var zona = Reloj.ZonaComercial.HasIanaId ? Reloj.ZonaComercial.Id
-        : TimeZoneInfo.TryConvertWindowsIdToIanaId(Reloj.ZonaComercial.Id, out var iana) ? iana : null;
 }
-<div class="erp-campo erp-campo--ancho" data-cotizacion-moneda data-moneda-fija data-disponible="@disponible.ToString().ToLowerInvariant()" data-zona-comercial="@zona">
-    @if (puedePactar)
+@{
+    async Task Opciones()
     {
-        <span id="cotizacion-moneda-titulo" class="erp-campo__etiqueta">Moneda del presupuesto</span>
-        <div class="cotz-opciones" role="radiogroup" aria-labelledby="cotizacion-moneda-titulo" aria-describedby="cotizacion-moneda-ayuda">
+        <div class="erp-moneda__opciones" role="radiogroup" aria-label="Moneda de la venta" aria-describedby="cotizacion-moneda-ayuda">
             <label class="erp-opcion">
                 <input type="radio" name="cotizacion-moneda" value="@((int)CodigoMoneda.ARS)" checked="@(!inicialUsd)" data-cotizacion-moneda-opcion /> Pesos
             </label>
@@ -39,6 +38,24 @@
                        data-cotizacion-moneda-opcion /> Dólares
             </label>
         </div>
+        <p id="cotizacion-moneda-ayuda" class="erp-campo__ayuda">@(motivo ?? "En dólares, el cliente debe el total en dólares y la factura sale en pesos.")</p>
+        await Task.CompletedTask;
     }
-    <p id="cotizacion-moneda-ayuda" class="erp-campo__ayuda" data-cotizacion-moneda-resumen aria-live="polite">@(!disponible && puedePactar ? $"No se puede presupuestar en dólares: {motivo}" : "")</p>
-</div>
+}
+@if (disponible)
+{
+    <fieldset class="erp-moneda cotz-moneda">
+        <legend>Moneda de la venta</legend>
+        @{ await Opciones(); }
+    </fieldset>
+}
+else
+{
+    @* Sin nada para elegir: queda a mano, cerrado, para quien pregunte por qué. *@
+    <details class="cotz-bloque cotz-plegado">
+        <summary>Moneda de la venta <span class="erp-seccion__resumen">Pesos</span></summary>
+        <div class="cotz-plegado__cuerpo">
+            @{ await Opciones(); }
+        </div>
+    </details>
+}

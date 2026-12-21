@@ -328,6 +328,7 @@ namespace TheBuryProject.Services.Documentos
             int i => i,
             long l => l,
             double db => (decimal)db,
+            ImportePactado pactado => pactado.Pesos,
             _ => decimal.Parse(Convert.ToString(v, CultureInfo.InvariantCulture)!, CultureInfo.InvariantCulture)
         };
 

@@ -32,6 +32,10 @@
         && User.TienePermiso("cotizaciones", "create") && User.TienePermiso("cotizaciones", "convert");
     var nombreCompletar = puedeCobrar ? "Completar después" : "Guardar y continuar";
 
+    // Zona en que se muestra la fecha del dólar (la comercial, no la del navegador).
+    var zonaComercial = Reloj.ZonaComercial.HasIanaId ? Reloj.ZonaComercial.Id
+        : TimeZoneInfo.TryConvertWindowsIdToIanaId(Reloj.ZonaComercial.Id, out var iana) ? iana : null;
+
     // VENTA-SERVICIOS-01: precios globales de envío (Ciudad/Rural) y armados N.º 1..6. Sólo los activos se ofrecen; el importe
     // real lo resuelve el servidor al simular y al guardar (nunca el navegador).
     var serviciosVenta = (await ServiciosVentaSvc.ListarAsync()).Where(s => s.Activo).ToList();
@@ -63,7 +67,7 @@
         @<button id="cotizacion-guardar" type="button" class="@(puedeCobrar || enVenta ? "btn-erp-secondary" : "btn-erp-primary")" data-exige-montos="[data-cotizacion-simulador]">Guardar cotización</button>;
 }
 <input type="hidden" id="cotizacion-servicios-json" value="@serviciosJson" />
-<div class="cotz-app erp-legible" data-cotizacion-simulador data-simular-url="@Url.Content("~/api/cotizacion/simular")"
+<div class="cotz-app erp-legible" data-cotizacion-simulador data-moneda-fija data-simular-url="@Url.Content("~/api/cotizacion/simular")"
      data-guardar-url="@Url.Content("~/api/cotizacion/guardar")"
      data-productos-url="@Url.Action("BuscarProductos", "Cotizacion")"
      data-producto-resumen-url="@Url.Action("ProductoResumen", "Cotizacion")"
@@ -250,9 +254,9 @@
                             <textarea id="cotizacion-observaciones" rows="2" class="input-erp" maxlength="1000" aria-describedby="cotizacion-observaciones-ayuda"></textarea>
                             <p id="cotizacion-observaciones-ayuda" class="erp-campo__ayuda">Se imprimen: las lee el cliente.</p>
                         </div>
-                        <partial name="~/Views/Cotizacion/_CotizadorMoneda.cshtml" />
                     </div>
                 </details>
+                <partial name="~/Views/Cotizacion/_CotizadorMoneda.cshtml" />
             </section>
         </div>
 
@@ -284,13 +288,16 @@
                     </thead>
                     <tbody id="cotizacion-resultados-tbody"></tbody>
                 </table>
+                @* Qué son los importes en la otra moneda y con qué dólar se calcularon. La fecha va en la zona comercial, igual que en el detalle. *@
+                <p class="cotz-nota" data-cotizacion-moneda-resumen data-zona-comercial="@zonaComercial" aria-live="polite"></p>
                 <p id="cotizacion-avisos" class="cotz-nota"></p>
             </div>
 
             <div class="cotz-pagos__pie">
                 @if (enVenta)
                 {
-                    <p class="cotz-nota">Cheque y nota de crédito: elegilos con «@nombreCompletar».</p>
+                    <p class="cotz-nota" data-solo-en-pesos>Cheque y nota de crédito: elegilos con «@nombreCompletar».</p>
+                    <p class="cotz-nota hidden" data-solo-en-dolares>Una venta en dólares se cobra al completarla: ahí elegís si el cliente paga con dólares o con pesos.</p>
                     @botonGuardar(null)
                 }
                 <details id="cotizacion-medios" class="cotz-plegado">
@@ -327,6 +334,7 @@
             <details id="cotizacion-desglose" class="cotz-plegado">
                 <summary>Ver desglose</summary>
                 <dl class="erp-datos erp-datos--renglones">
+                    <div class="hidden" data-solo-en-dolares><dt>Importes</dt><dd>En pesos, como en la factura</dd></div>
                     <div><dt>Productos</dt><dd id="cotizacion-subtotal"></dd></div>
                     @if (puedeDescuentos)
                     {
@@ -341,7 +349,9 @@
             </details>
             <p class="erp-total" aria-live="polite" aria-atomic="true">
                 <span class="erp-total__etiqueta">Total a cobrar</span>
-                <span id="cotizacion-seleccion-total-a-cobrar" class="erp-total__importe"></span>
+                @* Manda la moneda de la venta; en dólares, los pesos pasan abajo. *@
+                <span class="erp-total__importe" data-total-usd hidden></span>
+                <span class="erp-total__importe" data-total-pesos><span data-total-factura hidden>Se factura en pesos: </span><span id="cotizacion-seleccion-total-a-cobrar"></span></span>
             </p>
         </div>
 

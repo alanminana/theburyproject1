@@ -113,6 +113,10 @@
     // Sin nada que sume o reste, los productos ya dicen el total: no se agrega un desglose de un solo renglón.
     var hayDesglose = hayServiciosIncluidos || tieneEnvioACobrar || (descuentoGeneral > 0 && !descuentoYaRestado)
         || recargoDebitoAplicado > 0 || ajustePlanMonto.HasValue;
+    // El total se redondea a pesos: si los renglones de arriba no lo suman justo, se nombran esos centavos.
+    var redondeoTotal = ajusteIntegrado is { } integrado && !tieneEnvioACobrar
+        ? Model.Total - (productosMontoDesglose - (descuentoYaRestado ? 0m : descuentoGeneral) + Model.TotalArmados + Model.ImporteEnvioIncluido + integrado)
+        : 0m;
     var gruposAjustePlan = detalles
         .Where(d => d.ProductoCondicionPagoPlanId.HasValue && d.MontoAjustePlanAplicado.HasValue
             && (d.TipoPago ?? Model.TipoPago) != TipoPago.CreditoPersonal)
@@ -550,6 +554,10 @@
                         {
                             <li data-ajuste-plan><span>@labelPlan@sufijoPct</span><span>@((ajusteIntegrado ?? ajustePlanMonto.Value).ToString("C2"))</span></li>
                         }
+                    }
+                    @if (redondeoTotal != 0m && Math.Abs(redondeoTotal) < 1m)
+                    {
+                        <li data-redondeo-total><span>Redondeo a pesos</span><span>@redondeoTotal.ToString("C2")</span></li>
                     }
                     @if (tieneEnvioACobrar)
                     {

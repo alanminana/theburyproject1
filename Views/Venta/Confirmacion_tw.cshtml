@@ -13,6 +13,9 @@
     string Usd(decimal? v) => v is { } x ? "US$\u00a0" + x.ToString("N2", ar) : "—";
     string Pesos(decimal v) => v.ToString("C2", ar);
     var formaPago = Model.EsCredito ? "Crédito personal" : venta.TipoPago.GetDisplayName();
+    // El descuento general prorrateado ya está restado en el importe de cada producto: se informa, no se vuelve a restar.
+    var descuentoYaRestado = venta.Detalles.Any(d => d.DescuentoGeneralProrrateado > 0);
+    var ajusteMedio = venta.AjusteMedioPagoIntegradoEnTotal() ?? 0m;
 }
 
 <div class="erp-legible venta-detalle" data-venta-confirmacion>
@@ -77,10 +80,18 @@
                         }
                     </tbody>
                 </table>
+                @if (venta.Descuento > 0 && descuentoYaRestado)
+                {
+                    <p class="venta-detalle__nota venta-detalle__separado">Los importes ya tienen restado el descuento general de @Pesos(venta.Descuento).</p>
+                }
                 <ul class="venta-detalle__totales" aria-label="Importes de la venta">
-                    @if (venta.Descuento > 0)
+                    @if (venta.Descuento > 0 && !descuentoYaRestado)
                     {
                         <li><span>Descuento</span><span>− @Pesos(venta.Descuento)</span></li>
+                    }
+                    @if (ajusteMedio != 0m)
+                    {
+                        <li><span>@(ajusteMedio > 0m ? "Recargo" : "Descuento") por la forma de pago</span><span>@(ajusteMedio > 0m ? "" : "− ")@Pesos(Math.Abs(ajusteMedio))</span></li>
                     }
                     <li><span>Subtotal sin IVA</span><span>@Pesos(venta.Subtotal)</span></li>
                     <li><span>IVA</span><span>@Pesos(venta.IVA)</span></li>

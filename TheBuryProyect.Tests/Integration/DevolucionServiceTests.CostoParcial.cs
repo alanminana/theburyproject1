@@ -24,7 +24,7 @@ public partial class DevolucionServiceTests
         });
         await _context.SaveChangesAsync();
         var dev = await SeedDevolucionAsync(venta.Id, cliente.Id, estado: EstadoDevolucion.Aprobada,
-            tipoResolucion: TipoResolucionDevolucion.CambioMismoProducto);
+            tipoResolucion: TipoResolucionDevolucion.NotaCredito);
         _context.DevolucionDetalles.Add(new DevolucionDetalle
         {
             DevolucionId = dev.Id, ProductoId = producto.Id, Cantidad = devueltas, PrecioUnitario = 50m,

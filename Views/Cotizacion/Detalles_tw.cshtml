@@ -6,13 +6,13 @@
 @inject System.Text.Encodings.Web.HtmlEncoder Codificador
 @{
     ViewData["Title"] = $"Cotización {Model.Numero}";
-    var ahora = Reloj.AhoraUtc; // el vencimiento es un instante UTC, como en CotizacionConversionService
+    var hoy = Reloj.HoyComercial(); // la cotización sirve todo el día de su vencimiento
     var cliente = Model.ClienteNombre ?? Model.NombreClienteLibre ?? "Cliente mostrador";
     var emitida = Model.Estado == EstadoCotizacion.Emitida;
     // Emitida que ya pasó su fecha: la conversión la rechaza aunque la corrida diaria todavía no la haya marcado como vencida.
-    var vencida = CotizacionEstadoUi.EstaVencida(Model.Estado, Model.FechaVencimiento, ahora);
-    var porVencer = CotizacionEstadoUi.PorVencer(Model.Estado, Model.FechaVencimiento, ahora);
-    var vencimiento = CotizacionEstadoUi.Vencimiento(Model.Estado, Model.FechaVencimiento, ahora);
+    var vencida = CotizacionEstadoUi.EstaVencida(Model.Estado, Model.FechaVencimiento, hoy);
+    var porVencer = CotizacionEstadoUi.PorVencer(Model.Estado, Model.FechaVencimiento, hoy);
+    var vencimiento = CotizacionEstadoUi.Vencimiento(Model.Estado, Model.FechaVencimiento, hoy);
     var tienePermisoConvertir = User.TienePermiso("cotizaciones", "convert");
     var puedeConvertir = emitida && !vencida && tienePermisoConvertir;
     // H-20: cancelación manual de una cotización Emitida (el servicio valida el estado y exige el motivo).
@@ -114,7 +114,7 @@
         </a>
         <div class="erp-encabezado__texto">
             <h1 class="erp-encabezado__titulo">Cotización <span class="whitespace-nowrap">@Model.Numero ·</span> @cliente</h1>
-            <span class="@CotizacionEstadoUi.Clase(Model.Estado, Model.FechaVencimiento, ahora)" data-cotizacion-estado="@Model.Estado">@CotizacionEstadoUi.Texto(Model.Estado, Model.FechaVencimiento, ahora)</span>
+            <span class="@CotizacionEstadoUi.Clase(Model.Estado, Model.FechaVencimiento, hoy)" data-cotizacion-estado="@Model.Estado">@CotizacionEstadoUi.Texto(Model.Estado, Model.FechaVencimiento, hoy)</span>
         </div>
         <div class="erp-encabezado">
             <p class="erp-total">
@@ -221,11 +221,9 @@
     }
     else if (porVencer)
     {
-        // Hora comercial a la que la regla vigente deja de aceptarla.
-        var limite = Model.FechaVencimiento!.Value.AHoraComercial();
         <div class="alert-erp alert-erp-warning" role="status">
             <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
-            <p><strong>@vencimiento.</strong> @(limite.Date == Reloj.HoyComercial() ? $"Pasala a venta hoy, antes de las {limite:HH:mm}." : "Después ya no se puede pasar a venta.")</p>
+            <p><strong>@vencimiento.</strong> @(Model.FechaVencimiento!.Value.Date == hoy ? "La podés pasar a venta durante todo el día de hoy." : "Después de ese día ya no se puede pasar a venta.")</p>
         </div>
     }
 

@@ -113,6 +113,10 @@ public static class DevolucionEstadoUi
         _ => "Cambio por otro producto"
     };
 
+    /// <summary>El cliente se lleva un producto en lugar del que devuelve.</summary>
+    public static bool EsCambio(TipoResolucionDevolucion tipo) =>
+        tipo is TipoResolucionDevolucion.CambioMismoProducto or TipoResolucionDevolucion.CambioOtroProducto;
+
     public static string Motivo(MotivoDevolucion motivo) => motivo switch
     {
         MotivoDevolucion.DefectoFabrica => "Vino fallado de fábrica",
@@ -167,6 +171,9 @@ public static class DevolucionEstadoUi
     };
 
     public static bool VuelveAlStock(AccionProducto accion) => accion is AccionProducto.ReintegrarStock or AccionProducto.Cuarentena;
+
+    public static string Unidad(string codigo, string? numeroSerie) =>
+        $"Unidad {codigo}" + (string.IsNullOrWhiteSpace(numeroSerie) ? "" : $" · Serie {numeroSerie}");
 
     /// <summary>Dónde está hoy la unidad con número propio.</summary>
     public static string Unidad(EstadoUnidad estado) => estado switch

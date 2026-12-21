@@ -100,9 +100,13 @@ body:has(.cotz-pantalla) #main-content {
     color: var(--erp-fg-2);
 }
 
-:is(td, button, .cart-row__precio) > .cotz-nota,
+:is(td, button, .cart-row__precio, .cart-row__subtotal) > .cotz-nota,
 .dropdown-item span > .cotz-nota {
     display: block;
+}
+
+.cotz-moneda {
+    margin-block-start: .75rem;
 }
 
 .cotz-nota:empty {
@@ -321,7 +325,7 @@ body:has(.cotz-pantalla) #main-content {
     text-align: end;
 }
 
-.cart-row__subtotal {
+.cart-row__subtotal > .total-display {
     font-size: var(--erp-fs-seccion);
     font-weight: 700;
 }
