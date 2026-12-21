@@ -38,27 +38,30 @@
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
     <partial name="_Secciones" />
 
-    <section class="erp-seccion doc-lista" aria-label="Plantillas">
-        <div class="doc-lista__barra">
-            <form method="get" class="doc-lista__filtro">
-                <label for="tipoId">Tipo</label>
-                <select id="tipoId" name="tipoId" class="select-erp">
-                    <option value="">Todos</option>
-                    @foreach (var t in tipos)
-                    {
-                        <option value="@t.Id" selected="@(tipoId == t.Id)">@t.Nombre</option>
-                    }
-                </select>
-                <button type="submit" class="btn-erp-secondary">Filtrar</button>
-            </form>
-            @if (Model.Count > 0)
-            {
-                <button type="button" class="btn-erp-ghost erp-columnas-abrir" popovertarget="doc-plantillas-columnas" data-columnas-abrir hidden>
-                    <span class="material-symbols-outlined" aria-hidden="true">view_column</span>
-                    Columnas
-                </button>
-            }
-        </div>
+    <section class="erp-seccion doc-lista">
+        @if (Model.Count > 0 || tipoId != null)
+        {
+            <div class="doc-lista__barra">
+                <form method="get" class="doc-lista__filtro">
+                    <label for="tipoId">Tipo</label>
+                    <select id="tipoId" name="tipoId" class="select-erp">
+                        <option value="">Todos</option>
+                        @foreach (var t in tipos)
+                        {
+                            <option value="@t.Id" selected="@(tipoId == t.Id)">@t.Nombre</option>
+                        }
+                    </select>
+                    <button type="submit" class="btn-erp-secondary">Filtrar</button>
+                </form>
+                @if (Model.Count > 0)
+                {
+                    <button type="button" class="btn-erp-ghost erp-columnas-abrir" popovertarget="doc-plantillas-columnas" data-columnas-abrir hidden>
+                        <span class="material-symbols-outlined" aria-hidden="true">view_column</span>
+                        Columnas
+                    </button>
+                }
+            </div>
+        }
 
         @if (Model.Count == 0)
         {
@@ -104,7 +107,7 @@
                                                 <strong>@p.Nombre</strong>
                                                 break;
                                             case "cuando":
-                                                @DocumentosConfigUi.CuandoSale(suyas)
+                                                @DocumentosConfigUi.CuandoSale(p.Activa, suyas)
                                                 break;
                                             case "firma":
                                                 @(p.RequiereFirma || p.TipoDocumento.RequiereFirma ? DocumentosConfigUi.Firmantes(p.FirmantesRequeridos) ?? "Sí" : "No se firma")

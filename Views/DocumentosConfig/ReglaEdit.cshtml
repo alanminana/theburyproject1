@@ -68,13 +68,13 @@
                     <optgroup label="Un documento">
                         @foreach (var p in plantillas)
                         {
-                            <option value="plantilla:@p.Id" selected="@(Model.PlantillaDocumentoId == p.Id)">@p.Nombre@(p.Activa ? "" : " (inactiva)")</option>
+                            <option value="plantilla:@p.Id" data-nombre="@p.Nombre" selected="@(Model.PlantillaDocumentoId == p.Id)">@p.Nombre@(p.Activa ? "" : " (inactiva)")</option>
                         }
                     </optgroup>
                     <optgroup label="Varios juntos">
                         @foreach (var q in paquetes)
                         {
-                            <option value="paquete:@q.Id" selected="@(Model.PaqueteDocumentalId == q.Id)">@q.Nombre@(q.Activo ? "" : " (inactivo)")</option>
+                            <option value="paquete:@q.Id" data-nombre="@q.Nombre" selected="@(Model.PaqueteDocumentalId == q.Id)">@q.Nombre@(q.Activo ? "" : " (inactivo)")</option>
                         }
                     </optgroup>
                 </select>

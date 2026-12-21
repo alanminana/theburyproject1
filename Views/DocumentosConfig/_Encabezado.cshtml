@@ -3,7 +3,7 @@
      editores:  ViewData["DocVolver"] = (Accion, Texto) del enlace que vuelve a la lista, arriba del título *@
 @if (ViewData["DocVolver"] is ValueTuple<string, string> volver)
 {
-    <a class="erp-enlace doc-volver" asp-controller="DocumentosConfig" asp-action="@volver.Item1"><span aria-hidden="true">←</span> @volver.Item2</a>
+    <a class="erp-enlace doc-volver" asp-controller="DocumentosConfig" asp-action="@volver.Item1"><span aria-hidden="true">← </span>@volver.Item2</a>
 }
 @if (ViewData["DocNuevo"] is ValueTuple<string, string> nuevo)
 {

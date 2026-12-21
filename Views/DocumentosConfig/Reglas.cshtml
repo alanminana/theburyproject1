@@ -43,6 +43,10 @@
                                 Cuando @DocumentosConfigUi.Momento(r.EventoCodigo), se genera <strong>@DocumentosConfigUi.Genera(r)</strong>.
                                 @if (!r.Activa) { <span class="badge-erp badge-erp-neutral">Inactiva</span> }
                             </p>
+                            @if (r.Activa && (r.PlantillaDocumento is { Activa: false } || r.PaqueteDocumental is { Activo: false }))
+                            {
+                                <p class="cfg-reglas__nota">Hoy no se genera: @(r.PaqueteDocumentalId != null ? "el paquete está inactivo" : "la plantilla está inactiva").</p>
+                            }
                             @if (condicion != null)
                             {
                                 <p class="cfg-reglas__nota">Solo si @condicion.</p>

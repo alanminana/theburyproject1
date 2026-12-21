@@ -15,7 +15,7 @@
 
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = guardada?.Nombre ?? "Nueva plantilla";
-    ViewData["CfgSubtitulo"] = guardada is null ? null : DocumentosConfigUi.CuandoSale(reglas) + ".";
+    ViewData["CfgSubtitulo"] = guardada is null ? null : DocumentosConfigUi.CuandoSale(guardada.Activa, reglas) + ".";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
     ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
     ViewData["DocVolver"] = ("Plantillas", "Volver a plantillas");
@@ -42,42 +42,10 @@
         <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
         <input type="hidden" asp-for="Id" />
 
-        <section class="erp-seccion" aria-label="Datos de la plantilla">
-            <div class="erp-campos">
-                <div class="erp-campo">
-                    <label asp-for="Nombre">Nombre</label>
-                    <input asp-for="Nombre" class="input-erp" maxlength="150" required data-cfg-validar aria-describedby="Nombre-error" />
-                    <span asp-validation-for="Nombre" id="Nombre-error" class="erp-campo__error"></span>
-                </div>
-                @if (esNueva)
-                {
-                    <div class="erp-campo">
-                        <label asp-for="TipoDocumentoId">Tipo de documento</label>
-                        <select asp-for="TipoDocumentoId" class="select-erp" required data-cfg-validar aria-describedby="TipoDocumentoId-error">
-                            <option value="">Elegí un tipo</option>
-                            @foreach (var t in tipos)
-                            {
-                                <option value="@t.Id">@t.Nombre</option>
-                            }
-                        </select>
-                        <span asp-validation-for="TipoDocumentoId" id="TipoDocumentoId-error" class="erp-campo__error"></span>
-                    </div>
-                }
-                <div class="doc-activa">
-                    <label class="cfg-interruptor"><input type="checkbox" role="switch" asp-for="Activa" /> Activa</label>
-                    <div aria-live="polite">
-                        @if (guardada is { Activa: true })
-                        {
-                            <p class="doc-aviso" data-doc-al-desactivar="Activa" hidden>@DocumentosConfigUi.AlDesactivar(guardada.Nombre, reglas)</p>
-                        }
-                    </div>
-                </div>
-            </div>
-            @if (!esNueva)
-            {
-                <input type="hidden" asp-for="TipoDocumentoId" />
-            }
-        </section>
+        @if (esNueva)
+        {
+            <partial name="_PlantillaDatos" />
+        }
 
         <div class="doc-mesa">
             <section class="erp-seccion doc-mesa__texto">
@@ -187,6 +155,12 @@
                 <div class="doc-previa__hoja" data-doc-previa-hoja role="region" aria-label="Texto de la vista previa" tabindex="0"></div>
             </section>
         </div>
+
+        @* Lo que se viene a cambiar es el texto: en una plantilla que ya existe va primero. *@
+        @if (!esNueva)
+        {
+            <partial name="_PlantillaDatos" />
+        }
 
         <details class="erp-seccion">
             <summary>

@@ -229,7 +229,8 @@
         function pintarAvisos(d) {
             var lista = (d.errores || []).map(function (texto) { return { error: true, texto: texto }; });
             if ((d.requeridasFaltantes || []).length) lista.push({ error: true, texto: 'Falta un dato obligatorio, así que no se generaría: ' + nombrar(d.requeridasFaltantes) + '.' });
-            if ((d.noResueltas || []).length) lista.push({ texto: 'No tiene valor cuando ' + momento.selectedOptions[0].textContent.trim() + ': ' + nombrar(d.noResueltas) + '.' });
+            var sinValor = (d.noResueltas || []).filter(function (r) { return nombres[r]; }); // las que no existen ya vienen en los errores
+            if (sinValor.length) lista.push({ texto: 'No tiene valor cuando ' + momento.selectedOptions[0].textContent.trim() + ': ' + nombrar(sinValor) + '.' });
             if ((d.vacias || []).length) lista.push({ texto: 'Queda vacío: ' + nombrar(d.vacias) + '.' });
             if (d.documentoDePrueba) lista.push({ error: true, texto: 'DOCUMENTO DE PRUEBA de un crédito en dólares: solo informativo, sin validez legal (textos pendientes de aprobación).' });
             var huella = JSON.stringify(lista);
@@ -243,6 +244,11 @@
         var pedido = 0;
         function refrescar() {
             var este = ++pedido;
+            if (!contenido.value.trim()) {
+                pintarAvisos({});
+                hoja.replaceChildren(crear('p', { className: 'doc-hoja__vacia', textContent: 'Acá vas a ver cómo queda mientras escribís.' }));
+                return;
+            }
             fetch(previa.dataset.url, { method: 'POST', body: datosPrevia(), credentials: 'same-origin' })
                 .then(function (r) {
                     if (!r.ok) throw new Error();
@@ -337,7 +343,7 @@
             var partes = destino.value.split(':');
             $('PlantillaDocumentoId').value = partes[0] === 'plantilla' ? partes[1] : '';
             $('PaqueteDocumentalId').value = partes[0] === 'paquete' ? partes[1] : '';
-            if (!nombrePropio) nombre.value = destino.value ? destino.selectedOptions[0].textContent.trim() : '';
+            if (!nombrePropio) nombre.value = destino.selectedOptions[0].dataset.nombre || '';
         });
 
         // Condiciones: filas «dato · comparación · valor» sobre el JSON que se guarda. Solo guían: valida el servidor.

@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.RegularExpressions;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Documentos;
@@ -43,10 +44,12 @@ public static class DocumentosConfigUi
         => regla.PaqueteDocumental?.Nombre ?? regla.PlantillaDocumento?.Nombre ?? "ningún documento";
 
     /// <summary>Momentos en que sale un documento según las reglas activas: «Cuando se registra un pago».</summary>
-    public static string CuandoSale(IEnumerable<ReglaDocumento> reglas)
+    public static string CuandoSale(bool plantillaActiva, IEnumerable<ReglaDocumento> reglas)
     {
         var momentos = reglas.Where(r => r.Activa).Select(r => Momento(r.EventoCodigo)).Distinct().ToList();
-        return momentos.Count == 0 ? "Ninguna regla activa la usa" : "Cuando " + Unir(momentos, "o cuando");
+        return momentos.Count == 0 ? "Ninguna regla activa la usa"
+            : !plantillaActiva ? "No se genera mientras esté inactiva"
+            : "Cuando " + Unir(momentos, "o cuando");
     }
 
     public static IEnumerable<ReglaDocumento> ReglasDePlantilla(int plantillaId, IEnumerable<ReglaDocumento> reglas, IEnumerable<PaqueteDocumental> paquetes)
@@ -174,8 +177,32 @@ public static class DocumentosConfigUi
         var campo = CatalogoDocumento.Buscar(c.Campo);
         var nombre = Minuscula(NombreDato(c.Campo ?? ""));
         if (campo?.Tipo == TipoCampoDocumento.Booleano && c.Operador != OperadoresDocumento.Existe)
-            return $"{nombre}: {(c.Operador == OperadoresDocumento.Verdadero ? "sí" : "no")}";
-        return $"{nombre} {TextoOperador(c.Operador)} {Unir(c.Valores.Select(v => Valor(campo, v)).ToList(), "o")}".TrimEnd();
+        {
+            // El nombre ya es una frase: «requiere fiador» / «no requiere fiador», «el crédito es en dólares» / «el crédito no es en dólares».
+            var si = c.Operador == OperadoresDocumento.Verdadero;
+            if (!Verbo.IsMatch(nombre))
+                return $"{nombre}: {(si ? "sí" : "no")}";
+            return si ? nombre : Verbo.Replace(nombre, "no $0", 1);
+        }
+
+        return $"{Articulo(nombre)}{nombre} {TextoOperador(c.Operador)} {Unir(c.Valores.Select(v => Valor(campo, v)).ToList(), "o")}".TrimEnd();
+    }
+
+    private static readonly Regex Verbo = new(@"\b(tiene|requiere|es|está|incluye)\b", RegexOptions.Compiled);
+
+    private static string Articulo(string nombre)
+    {
+        var palabra = nombre.Split(' ')[0];
+        return palabra switch
+        {
+            "" => "",
+            "días" or "dólares" or "gastos" => "los ",
+            "condiciones" => "las ",
+            "aplicado" => "lo ",
+            "sucursal" => "la ",
+            "día" => "el ",
+            _ => palabra.EndsWith('a') || palabra.EndsWith("dad", StringComparison.Ordinal) || palabra.EndsWith("ción", StringComparison.Ordinal) ? "la " : "el "
+        };
     }
 
     /// <summary>Operador entre el dato y el valor: «es mayor que». El editor de reglas usa los mismos textos (documentos-config.js).</summary>
