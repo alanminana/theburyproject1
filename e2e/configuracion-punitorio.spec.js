@@ -262,8 +262,9 @@ test.describe('Punitorios por mora — crear nueva version', () => {
         const filas = await historial.locator('tbody tr').count();
         test.skip(filas === 0, 'No hay historial de punitorios en este entorno de QA.');
 
-        await expect(historial.getByRole('button')).toHaveCount(0);
-        await expect(historial.getByRole('link')).toHaveCount(0);
+        // Solo las filas: el encabezado lleva «Columnas», que cambia la vista y no la versión.
+        await expect(historial.locator('tbody').getByRole('button')).toHaveCount(0);
+        await expect(historial.locator('tbody').getByRole('link')).toHaveCount(0);
     });
 });
 
@@ -292,7 +293,7 @@ test.describe('Punitorios por mora — error server-side visible', () => {
         await expect(page).toHaveURL(/CrearVersionPunitorio#s7/);
         await expect(page.locator('#s7')).toHaveAttribute('open', '');
         await expect(form).toBeVisible();
-        await expect(form.getByText(/Ya existe una versi.n/i)).toBeVisible();
+        await expect(form.getByText(/Ya hay un recargo que rige desde/i)).toBeVisible();
         await expect(page.locator('#pun-vigente-desde')).toHaveValue(vigencia);
         await expect(page.locator('#pun-porcentaje')).toHaveValue('9');
         await expect(page.locator('#pun-motivo')).toHaveValue('Segunda version E2E duplicada');
