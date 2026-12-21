@@ -1,0 +1,72 @@
+{
+  "capturas": [
+    {
+      "archivo": "ventas/hacer-una-venta/asistente-1366.png",
+      "url": "/Venta/Create",
+      "viewport": "1366x768",
+      "origen": [
+        {
+          "vista": "Views/Venta/Create_tw.cshtml",
+          "hash": "97fd27600b14b266"
+        },
+        {
+          "vista": "Views/Venta/_VentaWizardForm.cshtml",
+          "hash": "5aa9fc3bf95a6329"
+        },
+        {
+          "vista": "Views/Cotizacion/_CotizadorForm.cshtml",
+          "hash": "2ff68c5024c626e4"
+        }
+      ]
+    },
+    {
+      "archivo": "ventas/hacer-una-venta/asistente-390.png",
+      "url": "/Venta/Create",
+      "viewport": "390x844",
+      "origen": [
+        {
+          "vista": "Views/Venta/Create_tw.cshtml",
+          "hash": "97fd27600b14b266"
+        },
+        {
+          "vista": "Views/Venta/_VentaWizardForm.cshtml",
+          "hash": "5aa9fc3bf95a6329"
+        },
+        {
+          "vista": "Views/Cotizacion/_CotizadorForm.cshtml",
+          "hash": "2ff68c5024c626e4"
+        }
+      ]
+    },
+    {
+      "archivo": "moneda/actualizar-cotizacion/pantalla-1366.png",
+      "url": "/ConfiguracionMoneda",
+      "viewport": "1366x768",
+      "origen": [
+        {
+          "vista": "Views/ConfiguracionMoneda/Index_tw.cshtml",
+          "hash": "22f023a677f51857"
+        },
+        {
+          "vista": "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",
+          "hash": "499b99cda47abcc2"
+        }
+      ]
+    },
+    {
+      "archivo": "moneda/actualizar-cotizacion/pantalla-390.png",
+      "url": "/ConfiguracionMoneda",
+      "viewport": "390x844",
+      "origen": [
+        {
+          "vista": "Views/ConfiguracionMoneda/Index_tw.cshtml",
+          "hash": "22f023a677f51857"
+        },
+        {
+          "vista": "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",
+          "hash": "499b99cda47abcc2"
+        }
+      ]
+    }
+  ]
+}

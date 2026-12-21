@@ -2,6 +2,12 @@
 @{
     // Pantallas del módulo Inventario: cargan además sus componentes (CSS en el head, JS al final).
     var esInventario = NavegacionModulos.PerteneceA("inventario", ViewContext.RouteData.Values["controller"]?.ToString());
+    // Centro de ayuda (Helpers/Ayuda/CatalogoAyuda.cs): recorridos de esta pantalla. Driver.js se carga solo si hay alguno.
+    var sinSesion = User.Identity?.IsAuthenticated != true;
+    var recorridosAyuda = !sinSesion
+        ? TheBuryProject.Helpers.Ayuda.CatalogoAyuda.RecorridosDePantalla(User,
+            ViewContext.RouteData.Values["controller"]?.ToString(), ViewContext.RouteData.Values["action"]?.ToString())
+        : Array.Empty<TheBuryProject.Helpers.Ayuda.RecorridoAyuda>();
 }
 <!DOCTYPE html>
 <html class="dark" lang="es">
@@ -41,6 +47,10 @@
     <link rel="stylesheet" href="~/css/erp-table-cards.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/modulo-tabs.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/erp-ayuda.css" asp-append-version="true" />
+    @if (recorridosAyuda.Count > 0)
+    {
+        <link rel="stylesheet" href="~/lib/driver.js/dist/driver.css" asp-append-version="true" />
+    }
 
     <!-- Tema Mercado Libre global (override de tokens; debe ir último) -->
     <link rel="stylesheet" href="~/css/theme-ml.css" asp-append-version="true" />
@@ -271,8 +281,9 @@
 
                     <div class="header-divider h-8 w-px bg-slate-700"></div>
 
-                    <!-- Ayuda contextual: visible solo en pantallas que incluyen un <dialog data-erp-ayuda> (erp-ayuda.js). -->
-                    <div class="flex items-center gap-4" data-ayuda-encabezado hidden>
+                    <!-- Ayuda «¿Cómo funciona?»: abre la ayuda propia de la pantalla (<dialog data-erp-ayuda>) o, si no tiene, el panel general
+                         (_AyudaGeneral). Siempre visible con sesión; sin sesión, solo si la pantalla trae su ayuda (erp-ayuda.js). -->
+                    <div class="flex items-center gap-4" data-ayuda-encabezado hidden="@sinSesion">
                         <button type="button" id="btn-ayuda" data-erp-ayuda-abrir aria-haspopup="dialog" aria-label="¿Cómo funciona?" title="¿Cómo funciona?"
                                 class="flex items-center gap-2 bg-primary/10 hover:bg-primary/20 text-primary-on-dark p-2 md:px-3 rounded-lg transition-colors">
                             <span class="material-symbols-outlined icon-erp-lg" aria-hidden="true">help</span>
@@ -402,6 +413,11 @@
 
     <partial name="_ConfirmModal" />
 
+    @if (User.Identity?.IsAuthenticated == true)
+    {
+        <partial name="_AyudaGeneral" model="recorridosAyuda" />
+    }
+
     @if (canCreateTicket)
     {
         <partial name="_TicketModal" />
@@ -453,6 +469,11 @@
 
     @await RenderSectionAsync("Scripts", required: false)
     <script src="~/js/erp-ayuda.js" asp-append-version="true"></script>
+    @if (recorridosAyuda.Count > 0)
+    {
+        <script src="~/lib/driver.js/dist/driver.js.iife.js" asp-append-version="true"></script>
+        <script src="~/js/erp-recorrido.js" asp-append-version="true"></script>
+    }
     <partial name="_DocumentosAbrir" />
 </body>
 

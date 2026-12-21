@@ -1,0 +1,28 @@
+@* Guía «Confirmar, cobrar y facturar» (CatalogoAyuda: confirmar-cobrar-facturar). Única fuente del texto. Describe el circuito de permisos
+   de docs/dolarizacion/fase-4-9-venta-comercial-usd.md y la renumeración de docs/numeracion-cotizacion-venta.md; no usa importes. *@
+<p class="lp-lead">Una venta creada queda <strong>pendiente de confirmación</strong>. Al confirmarla se descuenta el stock, se registra el cobro en la caja y, si lo elegís, se factura.</p>
+
+<ol class="lp-flujo" aria-label="Circuito habitual de una venta">
+    <li><span class="material-symbols-outlined" aria-hidden="true">edit_note</span><strong>Preparar</strong><span>Quien vende arma la venta y la crea.</span></li>
+    <li><span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span><strong>Confirmar y cobrar</strong><span>Quien cobra la confirma con su turno de caja.</span></li>
+    <li><span class="material-symbols-outlined" aria-hidden="true">receipt_long</span><strong>Facturar</strong><span>En el mismo paso o después.</span></li>
+</ol>
+
+<h3>Antes de confirmar</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Hace falta un <strong>turno de caja propio abierto</strong>. Quien prepara ventas en una caja abierta por otra persona puede crearlas, pero no confirmarlas.</li>
+    <li>Confirmar exige el permiso <strong>«Confirmar y cobrar»</strong>; facturar, el permiso <strong>«Facturar»</strong>.</li>
+    <li>La pantalla de confirmación muestra la venta <strong>sin poder editarla</strong>: si algo cambió desde que se preparó, el ERP no la confirma y avisa.</li>
+</ul>
+
+<h3>Al confirmar</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>La venta pasa de número <strong>COT-…</strong> a <strong>VTA-…</strong>. El número original queda en el detalle como «Origen COT-…».</li>
+    <li>Tildá <strong>«Facturar»</strong> para emitir el comprobante en el mismo paso.</li>
+    <li>Con crédito personal, el contrato y el pagaré se generan antes de confirmar.</li>
+</ul>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Una venta confirmada no se edita.</strong> Para corregirla hay que cancelarla o hacer una devolución, según el caso.</span>
+</p>

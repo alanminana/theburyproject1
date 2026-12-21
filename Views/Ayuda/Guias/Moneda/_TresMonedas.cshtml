@@ -1,0 +1,56 @@
+@* Guía «Las tres monedas de una operación» (CatalogoAyuda: tres-monedas). Única fuente del texto. Describe
+   docs/dolarizacion/fase-4-8-multimoneda.md y permisos-y-configuracion.md. El simulador llama a ConversionPrecios por /Ayuda/Simular/Conversion
+   con datos que escribe el usuario: no lee ni guarda nada. Pactar en dólares solo se menciona si su criterio fiscal (VP-05) está habilitado. *@
+@using TheBuryProject.Services.Moneda
+@inject ICriteriosDolares CriteriosDolares
+@{
+    var ventasEnDolares = CriteriosDolares.MotivoCriterioPendiente(CriterioPendienteDolares.FacturacionDeVentasEnDolares) is null;
+}
+<p class="lp-lead">Cada operación tiene <strong>tres monedas que no se mezclan</strong>. Cambiar una nunca cambia las otras ni ningún importe guardado.</p>
+
+<div class="lp-scroll">
+    <table class="lp-tabla">
+        <caption class="sr-only">Las tres monedas</caption>
+        <thead><tr><th scope="col">Moneda</th><th scope="col">Qué es</th><th scope="col">Quién la elige</th></tr></thead>
+        <tbody>
+            <tr><th scope="row"><strong>En la que ves</strong></th><td>Cómo ves los importes en pantalla: en pesos o su equivalente en dólares.</td><td>Cada usuario, con el selector del encabezado.</td></tr>
+            <tr><th scope="row"><strong>De la operación</strong></th><td>En qué moneda se pactó la venta o el crédito. No cambia después.</td><td>La operación, al crearse.</td></tr>
+            <tr><th scope="row"><strong>Cobrada</strong></th><td>Qué entró o salió de la caja: pesos o dólares billete.</td><td>El cobro o el pago.</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<h3>Cómo se calcula un equivalente</h3>
+<p>El equivalente en dólares se calcula con el <strong>dólar oficial comprador</strong> que usa el ERP y es solo informativo: nunca se guarda. Una operación con su propia cotización se muestra a <strong>esa</strong> cotización, no a la de hoy.</p>
+
+<div class="lp-sim" data-ayuda-sim="@Url.Action("SimularConversion", "Ayuda")">
+    <div class="lp-sim__datos">
+        <label for="tm-sim-pesos">Importe en pesos ($)
+            <input id="tm-sim-pesos" name="pesos" type="number" min="0.01" max="1000000000" step="0.01" value="250000" inputmode="decimal" class="input-erp" />
+        </label>
+        <label for="tm-sim-cotizacion">Cotización ficticia ($)
+            <input id="tm-sim-cotizacion" name="cotizacion" type="number" min="1" max="10000000" step="0.01" value="1250" inputmode="decimal" class="input-erp" />
+        </label>
+    </div>
+    <div class="lp-sim__resultado">
+        <p class="lp-aviso lp-aviso--ok">
+            <span class="material-symbols-outlined" aria-hidden="true">science</span>
+            <span><strong>Solo para probar:</strong> no guarda ni cambia nada. Calcula con la misma regla que el ERP.</span>
+        </p>
+        <p class="lp-aviso lp-aviso--error" role="alert" data-ayuda-sim-error hidden></p>
+        <table class="lp-tabla lp-tabla--importes" aria-live="polite">
+            <caption class="sr-only">Resultado de la conversión</caption>
+            <tbody>
+                <tr><th scope="row">Equivalente en dólares</th><td data-ayuda-sim-out="usd">—</td></tr>
+                <tr><th scope="row">De nuevo a pesos</th><td data-ayuda-sim-out="pesosDeNuevo">—</td></tr>
+            </tbody>
+        </table>
+        <p class="lp-nota">El ERP guarda el valor en dólares con 8 decimales: así, al volver a pesos, el importe se recupera al centavo.</p>
+    </div>
+</div>
+
+@if (ventasEnDolares)
+{
+    <h3>Pactar una venta en dólares</h3>
+    <p>Quien tiene el permiso <strong>«Pactar en dólares»</strong> puede elegir la moneda de la venta o del presupuesto. Al confirmar queda fijo el total en dólares y la cotización usada; la factura se emite en pesos.</p>
+}

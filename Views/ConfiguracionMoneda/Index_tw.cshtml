@@ -79,7 +79,7 @@
 
     @if (rechazo != null && puedeActualizar)
     {
-        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="rechazo-titulo">
+        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="rechazo-titulo" data-ayuda-ancla="moneda-retenida">
             <h2 id="rechazo-titulo" class="text-base font-semibold text-amber-300">Cotización retenida por variación</h2>
             <p class="mt-1 text-sm text-slate-300">
                 @NombreFuente(rechazo.Fuente) informó compra <strong>@Pesos(rechazo.CompraRecibida)</strong>
@@ -95,7 +95,7 @@
     }
 
     <div class="moneda-columnas">
-        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="manual-titulo">
+        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="manual-titulo" data-ayuda-ancla="moneda-manual">
             <h2 id="manual-titulo" class="text-base font-semibold text-slate-100">Actualizar la cotización</h2>
 
             @if (!puedeActualizar)
@@ -189,7 +189,7 @@
             }
         </section>
 
-        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="config-titulo">
+        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="config-titulo" data-ayuda-ancla="moneda-automatica">
             <h2 id="config-titulo" class="text-base font-semibold text-slate-100">Actualización automática</h2>
             <dl class="moneda-resumen moneda-resumen--config" data-config-resumen>
                 <div><dt>Estado</dt><dd>@(configuracion.ActualizacionAutomatica ? "Activada" : "Desactivada")</dd></div>
@@ -348,7 +348,7 @@
     @if (Model.VueltoDolares is { } vuelto)
     {
         @* Fase 4.8 (D48-02): tope del vuelto al recibir dólares billete. Solo con la caja en dólares disponible. *@
-        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="vuelto-usd-titulo" data-vuelto-dolares>
+        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="vuelto-usd-titulo" data-vuelto-dolares data-ayuda-ancla="moneda-vuelto">
             <h2 id="vuelto-usd-titulo" class="text-base font-semibold text-slate-100">Vuelto al recibir dólares billete</h2>
             <dl class="moneda-resumen moneda-resumen--config">
                 <div>
@@ -396,7 +396,7 @@
         </section>
     }
 
-    <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="consultas-titulo">
+    <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="consultas-titulo" data-ayuda-ancla="moneda-consultas">
         <h2 id="consultas-titulo" class="text-base font-semibold text-slate-100">Últimas consultas a la fuente</h2>
         @if (Model.Intentos.Count == 0)
         {
@@ -443,7 +443,7 @@
     </section>
 </div>
 
-<partial name="_AyudaMoneda" model="Model.VueltoDolares is not null" />
+<partial name="_AyudaMoneda" />
 
 @section Scripts {
     <script src="~/js/moneda-cotizaciones.js" asp-append-version="true"></script>

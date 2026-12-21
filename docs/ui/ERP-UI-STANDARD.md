@@ -356,9 +356,17 @@ navegador real. No hacer push sin autorización explícita.
   lleven a otra pestaña. Formularios y detalles usan miga.
 - Las pantallas de un mismo proveedor usan `_ProveedorContexto` (ocultan la barra con `ViewData["SinBarraModulo"]`).
 - Acciones frecuentes visibles; las secundarias en un menú «Más» (`details[data-modulo-mas]`).
-- Ayuda: incluir un `<dialog data-erp-ayuda>` en la vista; el botón «¿Cómo funciona?» del encabezado aparece solo. No
-  agregar otro botón por pantalla ni textos explicativos permanentes. Los ejemplos con importes necesitan una prueba que
-  los verifique contra el servicio real, y los simuladores no leen ni guardan datos.
+- Ayuda: el botón «¿Cómo funciona?» del encabezado está siempre visible con sesión. Abre el `<dialog data-erp-ayuda>` de
+  la vista si lo tiene o, si no, el panel general de `_Layout` (`_AyudaGeneral`: buscador, guías de la pantalla y del
+  módulo, centro de ayuda). No agregar otro botón por pantalla ni textos explicativos permanentes. Los ejemplos con
+  importes necesitan una prueba que los verifique contra el servicio real, y los simuladores no leen ni guardan datos.
+- Centro de ayuda (`/Ayuda`): una guía es un parcial Razor (`Views/Ayuda/Guias/<Modulo>/`) registrado en
+  `Helpers/Ayuda/CatalogoAyuda.cs` con sus permisos, pantallas, recorrido y capturas. El mismo parcial se muestra en el
+  centro y en el diálogo de la pantalla: el texto no se copia. Procedimiento: `docs/ui/ayuda/como-agregar-una-guia.md`.
+- Quien cambie una pantalla con guía actualiza en la misma PR el texto, el recorrido (anclas `#id` o `data-ayuda-ancla`)
+  y las capturas (`npm run ayuda:capturas`). `AyudaCatalogoTests` falla si un parcial, un permiso, una pantalla, un ancla
+  o una captura ya no existen; `npm run ayuda:capturas:revisar` avisa qué capturas quedaron viejas.
+- Un recorrido solo resalta y explica: no completa campos, no permite accionar lo resaltado y no envía formularios.
 
 ## 16. Implementaciones de referencia
 

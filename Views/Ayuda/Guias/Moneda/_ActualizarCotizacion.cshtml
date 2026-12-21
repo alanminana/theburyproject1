@@ -1,0 +1,67 @@
+@* Guía «Actualizar o cargar a mano la cotización» (CatalogoAyuda: actualizar-cotizacion). Única fuente del texto. Describe
+   DolarCotizacionService (prioridad de la carga manual, retención por variación y su confirmación) y la pantalla ConfiguracionMoneda/Index;
+   también la muestra el diálogo de esa pantalla (_AyudaMoneda). El simulador llama a
+   DolarReglas.VariacionPorcentaje por /Ayuda/Simular/Variacion con datos que escribe el usuario: no lee ni guarda nada. *@
+<p class="lp-lead">El ERP usa una sola cotización de referencia: el <strong>dólar oficial comprador</strong>. Las ventas, cobros, pagos, facturación y caja se registran siempre en pesos.</p>
+
+<div class="lp-tarjetas">
+    <article><h4>Qué hace el ERP solo</h4><p>Con la actualización automática activada, consulta la fuente elegida con la frecuencia configurada. Un salto mayor a la variación máxima queda retenido hasta que alguien lo confirme.</p></article>
+    <article><h4>Qué hacés vos</h4><p>«Actualizar ahora» cuando necesitás un dato nuevo o, si la fuente no responde, cargar la cotización a mano con un motivo.</p></article>
+    <article><h4>Qué no cambia</h4><p>Los precios solo cambian al confirmar una conversión o si elegís aplicar cada cotización automáticamente.</p></article>
+</div>
+
+<div class="lp-scroll">
+    <table class="lp-tabla">
+        <caption class="sr-only">Cotizaciones que muestra el ERP</caption>
+        <thead><tr><th scope="col">Cotización</th><th scope="col">Qué es</th></tr></thead>
+        <tbody>
+            <tr><th scope="row"><strong>Efectiva del ERP</strong></th><td>El dólar oficial comprador que usa el sistema: la carga manual vigente o, si no hay, la última automática.</td></tr>
+            <tr><th scope="row"><strong>Blue</strong></th><td>Solo informativa: no entra en ningún cálculo.</td></tr>
+            <tr><th scope="row"><strong>Aplicada a los precios</strong></th><td>Con la dolarización activa, la que se usó para calcular los precios en pesos. Hasta que se aplica otra, los precios no cambian.</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<h3>Actualizar ahora</h3>
+<p>Consulta la fuente configurada una vez. Para no saturarla, admite <strong>una consulta por minuto</strong>. Hace falta el permiso «Actualizar cotización».</p>
+
+<h3>Cargar la cotización a mano</h3>
+<ol class="lp-pasos">
+    <li>Desplegá «Cargar una cotización manual», escribí el valor comprador (y, si querés, el vendedor) y el <strong>motivo</strong>.</li>
+    <li>Si el valor se aleja de la cotización actual más que la variación máxima, el ERP te pide confirmarlo antes de registrarlo.</li>
+    <li>Elegí hasta cuándo tiene prioridad: hasta una fecha y hora, o hasta que alguien la quite.</li>
+    <li>Mientras tenga prioridad, las consultas automáticas se siguen registrando pero <strong>no cambian</strong> la cotización del ERP.</li>
+    <li>«Quitar carga manual» vuelve a la última cotización automática.</li>
+</ol>
+
+<h3>¿Por qué quedó retenida una cotización?</h3>
+<p>Si un valor nuevo se aleja de la cotización actual más que la <strong>variación máxima</strong> configurada, el ERP no lo aplica: queda retenido hasta que alguien lo verifique en otra fuente y lo acepte. Probalo:</p>
+
+<div class="lp-sim" data-ayuda-sim="@Url.Action("SimularVariacion", "Ayuda")">
+    <div class="lp-sim__datos">
+        <label for="ac-sim-anterior">Cotización actual ($)
+            <input id="ac-sim-anterior" name="anterior" type="number" min="1" max="10000000" step="0.01" value="1000" inputmode="decimal" class="input-erp" />
+        </label>
+        <label for="ac-sim-nueva">Valor nuevo ($)
+            <input id="ac-sim-nueva" name="nueva" type="number" min="1" max="10000000" step="0.01" value="1200" inputmode="decimal" class="input-erp" />
+        </label>
+        <label for="ac-sim-maxima">Variación máxima (%)
+            <input id="ac-sim-maxima" name="maxima" type="number" min="1" max="100" step="0.01" value="15" inputmode="decimal" class="input-erp" />
+        </label>
+    </div>
+    <div class="lp-sim__resultado">
+        <p class="lp-aviso lp-aviso--ok">
+            <span class="material-symbols-outlined" aria-hidden="true">science</span>
+            <span><strong>Solo para probar:</strong> no consulta la fuente ni guarda nada. Usa la misma regla que la actualización real.</span>
+        </p>
+        <p class="lp-aviso lp-aviso--error" role="alert" data-ayuda-sim-error hidden></p>
+        <table class="lp-tabla lp-tabla--importes" aria-live="polite">
+            <caption class="sr-only">Resultado de la variación</caption>
+            <tbody>
+                <tr><th scope="row">Variación</th><td data-ayuda-sim-out="variacion">—</td></tr>
+                <tr><th scope="row">Máxima</th><td data-ayuda-sim-out="maxima">—</td></tr>
+                <tr class="lp-tabla__total"><th scope="row">Resultado</th><td data-ayuda-sim-out="retenida" data-si="Queda retenida" data-no="Se aplica">—</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>

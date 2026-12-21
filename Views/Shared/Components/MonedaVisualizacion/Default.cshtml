@@ -17,7 +17,7 @@
 <form method="post" asp-controller="MonedaVisualizacion" asp-action="Cambiar" class="@(enMenu ? "moneda-vis--menu" : "moneda-vis--encabezado")" data-moneda-fija
       title="@detalle">
     <input type="hidden" name="returnUrl" value="@volver" />
-    <div class="moneda-vis" role="group" aria-label="Moneda en la que se muestran los importes">
+    <div class="moneda-vis" role="group" aria-label="Moneda en la que se muestran los importes" data-ayuda-ancla="moneda-visualizacion">
     <span class="moneda-vis__rotulo" aria-hidden="true">Ver en</span>
     @foreach (var opcion in new[] { CodigoMoneda.ARS, CodigoMoneda.USD })
     {

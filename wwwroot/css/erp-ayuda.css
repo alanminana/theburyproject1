@@ -35,9 +35,11 @@ html.lp-sin-scroll, html.lp-sin-scroll body, html.lp-sin-scroll main { overflow:
 .lp-tabs [role="tab"]:focus-visible, .lp-ayuda__cerrar:focus-visible, .lp-campo summary:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: -2px; }
 
 .lp-ayuda__cuerpo { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1.25rem; font-size: 0.875rem; line-height: 1.5; }
-.lp-ayuda__cuerpo h3 { margin: 1.5rem 0 0.5rem; font-size: 0.95rem; font-weight: 800; color: var(--pal-white); }
+/* .lp-contenido: el mismo texto de una guía fuera de la ventana (página de la guía en el centro de ayuda). */
+.lp-ayuda__cuerpo h3, .lp-contenido h3 { margin: 1.5rem 0 0.5rem; font-size: 0.95rem; font-weight: 800; color: var(--pal-white); }
 .lp-ayuda__cuerpo [role="tabpanel"] > h3:first-child { margin-top: 0; }
-.lp-ayuda__cuerpo strong { color: var(--pal-white); }
+.lp-ayuda__cuerpo strong, .lp-contenido strong { color: var(--pal-white); }
+.lp-contenido { font-size: 0.875rem; line-height: 1.55; color: var(--pal-neutral-250); }
 .lp-lead { margin: 0 0 1rem; font-size: 1rem; }
 .lp-nota { margin: 0.4rem 0 0.6rem; font-size: 0.8rem; color: var(--pal-neutral-400); }
 
@@ -126,7 +128,68 @@ html.lp-sin-scroll, html.lp-sin-scroll body, html.lp-sin-scroll main { overflow:
 .lp-leyenda { display: flex; flex-wrap: wrap; gap: 1rem; margin: 0.4rem 0 0; padding: 0; list-style: none; font-size: 0.75rem; }
 .lp-punto { display: inline-block; width: 0.65rem; height: 0.65rem; margin-right: 0.35rem; border-radius: 999px; }
 
+/* ── Pie común de la ayuda (recorrer la pantalla, centro de ayuda) ── */
+.lp-ayuda__pie { display: flex; flex: none; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.5rem;
+    padding: 0.75rem 1.25rem; border-top: 1px solid var(--pal-neutral-800); }
+
+/* ── Panel general (_AyudaGeneral): más angosto que la ayuda de una pantalla ── */
+.lp-ayuda--general { width: min(38rem, calc(100vw - 2rem)); height: min(40rem, calc(100dvh - 2rem)); }
+.lp-ayuda--general .lp-ayuda__cuerpo > h3 { margin: 1.25rem 0 0.5rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--pal-neutral-400); }
+
+/* ── Buscador y listas de guías (panel general y centro de ayuda) ── */
+.ayuda-buscador__etiqueta { display: block; margin-bottom: 0.35rem; font-size: 0.875rem; font-weight: 700; color: var(--pal-white); }
+.ayuda-buscador__fila { display: flex; gap: 0.5rem; }
+.ayuda-buscador__fila .input-erp { flex: 1 1 auto; min-width: 0; }
+.ayuda-buscador__estado { margin: 0.4rem 0 0; font-size: 0.8rem; color: var(--pal-neutral-400); }
+.ayuda-buscador__estado:empty { display: none; }
+.ayuda-buscador .ayuda-resultados { margin-top: 0.6rem; }
+
+.ayuda-resultados { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; }
+.ayuda-resultados[hidden] { display: none; }
+.ayuda-resultado { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.65rem 0.8rem; border: 1px solid var(--pal-neutral-750); border-radius: 0.65rem;
+    background: var(--pal-neutral-900); color: var(--pal-neutral-250); text-decoration: none; }
+.ayuda-resultado:hover { border-color: color-mix(in srgb, var(--pal-accent) 55%, transparent); }
+.ayuda-resultado:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+.ayuda-resultado__modulo { font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--pal-neutral-400); }
+.ayuda-resultado__titulo { font-size: 0.9rem; font-weight: 800; color: var(--pal-white); }
+.ayuda-resultado__resumen { font-size: 0.8rem; line-height: 1.45; }
+.ayuda-resultado__marca { display: inline-flex; align-items: center; gap: 0.25rem; margin-top: 0.2rem; font-size: 0.75rem; font-weight: 700; color: var(--pal-accent); }
+.ayuda-resultado mark { border-radius: 0.2rem; padding: 0 0.1rem; background: color-mix(in srgb, var(--pal-accent) 30%, transparent); color: inherit; }
+
+.ayuda-recorrer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6rem; margin-top: 1rem; padding: 0.75rem 0.85rem;
+    border: 1px solid color-mix(in srgb, var(--pal-accent) 45%, transparent); border-radius: 0.75rem; background: color-mix(in srgb, var(--pal-accent) 8%, transparent); }
+.ayuda-recorrer p { flex: 1 1 16rem; margin: 0; font-size: 0.8rem; }
+
+/* ── Recorridos (erp-recorrido.js sobre Driver.js): globo con los colores del ERP ── */
+.driver-popover.erp-recorrido { min-width: min(18rem, calc(100vw - 2rem)); max-width: min(22rem, calc(100vw - 2rem)); padding: 1rem 1.1rem;
+    border: 1px solid var(--pal-neutral-700); border-radius: 0.9rem; background-color: var(--pal-neutral-900); color: var(--pal-neutral-250);
+    font-family: inherit; box-shadow: 0 1rem 2.5rem color-mix(in srgb, var(--pal-black) 55%, transparent); }
+.erp-recorrido .driver-popover-title { padding-right: 2rem; font-size: 1rem; font-weight: 800; color: var(--pal-white); }
+.erp-recorrido .driver-popover-description { font-size: 0.875rem; line-height: 1.5; }
+.erp-recorrido .driver-popover-close-btn { display: inline-flex; align-items: center; justify-content: center; top: 0.5rem; right: 0.5rem; width: 2rem; height: 2rem;
+    border-radius: 0.5rem; color: var(--pal-neutral-400); }
+.erp-recorrido .driver-popover-close-btn:hover, .erp-recorrido .driver-popover-close-btn:focus-visible { color: var(--pal-white); background: var(--pal-neutral-800); }
+.erp-recorrido .driver-popover-progress-text { font-size: 0.75rem; font-weight: 700; color: var(--pal-neutral-400); }
+.erp-recorrido .driver-popover-footer { gap: 0.75rem; margin-top: 1rem; }
+.erp-recorrido .driver-popover-navigation-btns { gap: 0.4rem; }
+.erp-recorrido .driver-popover-navigation-btns button + button { margin-inline-start: 0; }
+.erp-recorrido .driver-popover-footer-btn { display: inline-flex; align-items: center; min-height: 2.25rem; padding: 0.35rem 0.85rem; border: 1px solid var(--pal-neutral-700);
+    border-radius: 0.55rem; background: transparent; color: var(--pal-neutral-250); font-size: 0.8rem; font-weight: 700; }
+/* Driver.js pinta :focus-visible con (0,2,0) y se carga después: los botones del tema van con .driver-popover delante para ganarle. */
+.driver-popover.erp-recorrido .driver-popover-footer-btn:hover, .driver-popover.erp-recorrido .driver-popover-footer-btn:focus-visible { background: var(--pal-neutral-800); }
+.driver-popover.erp-recorrido .driver-popover-next-btn { border-color: var(--pal-accent); background: var(--pal-accent); color: var(--pal-on-accent); }
+.driver-popover.erp-recorrido .driver-popover-next-btn:hover, .driver-popover.erp-recorrido .driver-popover-next-btn:focus-visible { background: var(--pal-accent-600); }
+.erp-recorrido .driver-popover-footer-btn:focus-visible, .erp-recorrido .driver-popover-close-btn:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+.erp-recorrido .driver-popover-arrow { border-color: var(--pal-neutral-900); }
+.erp-recorrido .driver-popover-arrow-side-left { border-top-color: transparent; border-bottom-color: transparent; border-right-color: transparent; }
+.erp-recorrido .driver-popover-arrow-side-right { border-top-color: transparent; border-bottom-color: transparent; border-left-color: transparent; }
+.erp-recorrido .driver-popover-arrow-side-top { border-bottom-color: transparent; border-left-color: transparent; border-right-color: transparent; }
+.erp-recorrido .driver-popover-arrow-side-bottom { border-top-color: transparent; border-left-color: transparent; border-right-color: transparent; }
+
 @media (max-width: 760px) {
+    .lp-ayuda__pie { padding: 0.75rem 1rem; }
+    /* En el teléfono cada acción ocupa el ancho disponible: comparten la fila si entran y, si no, se apilan parejas. */
+    .lp-ayuda__pie > * { flex: 1 1 auto; justify-content: center; white-space: nowrap; }
     .lp-ayuda { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
     .lp-ayuda__cabecera { padding: 0.75rem 1rem 0.25rem; }
     .lp-tabs { padding: 0 0.5rem; }

@@ -1,0 +1,66 @@
+/* Centro de ayuda (/Ayuda): portada con buscador, guías por módulo y página de cada guía. Las listas de guías y el texto de las guías
+   (.ayuda-resultado*, .lp-*) viven en erp-ayuda.css porque también los usa el panel «¿Cómo funciona?». Colores solo desde palette.css. */
+
+.ayuda-centro { width: 100%; max-width: 72rem; margin: 0 auto; }
+
+.ayuda-migas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.75rem; font-size: 0.8rem; color: var(--pal-neutral-400); }
+.ayuda-migas a { color: var(--pal-neutral-250); text-decoration: underline; text-underline-offset: 2px; }
+.ayuda-migas a:hover { color: var(--pal-white); }
+.ayuda-migas [aria-current="page"] { color: var(--pal-neutral-400); }
+
+.ayuda-centro__cabecera { margin-bottom: 1.75rem; }
+.ayuda-centro__titulo { margin: 0; font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem); font-weight: 800; line-height: 1.2; color: var(--pal-white); text-wrap: balance; }
+.ayuda-centro__bajada { max-width: 46rem; margin: 0.5rem 0 0; font-size: 0.95rem; line-height: 1.55; color: var(--pal-neutral-300); text-wrap: pretty; }
+.ayuda-centro__subtitulo { margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--pal-white); }
+.ayuda-centro__subtitulo a { color: inherit; text-decoration: none; }
+.ayuda-centro__subtitulo a:hover { text-decoration: underline; text-underline-offset: 3px; }
+
+.ayuda-centro__buscador { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--pal-neutral-750); border-radius: 1rem; background: var(--pal-neutral-925); }
+.ayuda-centro__form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, 14rem) auto; gap: 0.75rem; align-items: end; }
+.ayuda-centro__campo { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+.ayuda-centro__campo label { font-size: 0.8rem; font-weight: 700; color: var(--pal-neutral-250); }
+.ayuda-centro__form .btn-erp-primary { min-height: 2.6rem; justify-content: center; }
+
+.ayuda-centro__seccion { display: grid; gap: 0.85rem; }
+.ayuda-centro__mas { margin: 0.25rem 0 0; font-size: 0.875rem; }
+
+.ayuda-modulos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; align-items: start; }
+.ayuda-modulo { padding: 1.1rem; border: 1px solid var(--pal-neutral-750); border-radius: 1rem; background: var(--pal-neutral-925); }
+.ayuda-modulo__cabecera { display: flex; gap: 0.85rem; margin-bottom: 0.9rem; }
+.ayuda-modulo__cabecera p { margin: 0.25rem 0 0; font-size: 0.85rem; line-height: 1.5; color: var(--pal-neutral-300); }
+.ayuda-modulo__icono { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: 0.75rem;
+    background: color-mix(in srgb, var(--pal-accent) 14%, transparent); color: var(--pal-accent); }
+
+.ayuda-vacio { display: flex; flex-direction: column; align-items: flex-start; gap: 0.6rem; padding: 1.25rem; border: 1px dashed var(--pal-neutral-700); border-radius: 1rem;
+    color: var(--pal-neutral-300); }
+.ayuda-vacio > .material-symbols-outlined { font-size: 1.75rem; color: var(--pal-neutral-400); }
+.ayuda-vacio p { margin: 0; }
+
+/* ── Página de una guía ── */
+.ayuda-guia__cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
+.ayuda-guia__recorrer { flex: none; }
+.ayuda-guia__grilla { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem); gap: 1.25rem; align-items: start; }
+.ayuda-guia__contenido { min-width: 0; padding: 1.25rem 1.4rem; border: 1px solid var(--pal-neutral-750); border-radius: 1rem; background: var(--pal-neutral-925); }
+.ayuda-guia__contenido > .lp-lead:first-of-type { margin-top: 0; }
+.ayuda-guia__lateral { display: grid; gap: 1rem; position: sticky; top: 0; }
+
+.ayuda-lateral { padding: 1rem; border: 1px solid var(--pal-neutral-750); border-radius: 1rem; background: var(--pal-neutral-925); }
+.ayuda-lateral__titulo { margin: 0 0 0.6rem; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--pal-neutral-400); }
+.ayuda-lateral__lista { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; }
+.ayuda-roles { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.5rem; padding: 0; list-style: none; }
+
+.ayuda-captura { margin: 0 0 1.25rem; }
+.ayuda-captura img { display: block; width: 100%; height: auto; border: 1px solid var(--pal-neutral-750); border-radius: 0.75rem; }
+.ayuda-captura figcaption { margin-top: 0.4rem; font-size: 0.75rem; color: var(--pal-neutral-400); }
+
+@media (max-width: 900px) {
+    .ayuda-guia__grilla { grid-template-columns: minmax(0, 1fr); }
+    .ayuda-guia__lateral { position: static; }
+}
+
+@media (max-width: 640px) {
+    .ayuda-centro__form { grid-template-columns: minmax(0, 1fr); }
+    .ayuda-centro__buscador { padding: 0.85rem; }
+    .ayuda-guia__contenido { padding: 1rem; }
+    .ayuda-guia__recorrer { width: 100%; justify-content: center; }
+}
