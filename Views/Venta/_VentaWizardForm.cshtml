@@ -132,9 +132,10 @@
 
     // Crédito bloqueado hasta que alguien autorice la venta: CreditoController.ConfigurarVenta lo rechaza con 409, así que en
     // lugar del plan de cuotas se muestran los motivos y, con permiso, Autorizar y Rechazar.
-    var creditoBloqueadoPorAutorizacion = esEdicion
+    var faltaAutorizar = esEdicion
         && Model.RequiereAutorizacion
         && Model.EstadoAutorizacion != EstadoAutorizacionVenta.Autorizada;
+    var creditoBloqueadoPorAutorizacion = faltaAutorizar;
 
     // ── Con qué paso abre ──
     // 1) el del primer campo que rechazó el servidor; 2) ?paso= (lista cerrada); 3) el primero incompleto; si no falta nada, Revisar.
@@ -783,6 +784,19 @@
             @* ══ Paso 4 — Revisar y confirmar ══ *@
             <section class="venta-paso" id="paso-revisar" data-paso="revisar" aria-labelledby="paso-revisar-titulo" hidden="@(pasoInicial != "revisar")">
                 <h2 id="paso-revisar-titulo" class="venta-paso__titulo" tabindex="-1">Paso 4 de 4 · Revisar y confirmar</h2>
+
+                @if (faltaAutorizar)
+                {
+                    <div class="alert-erp alert-erp-warning" data-rev-falta-autorizar>
+                        <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                        <p>Falta que autoricen esta venta: se puede guardar, pero todavía no confirmar.
+                            @if (Model.PuedeAutorizar && User.TienePermiso("ventas", "authorize"))
+                            {
+                                <a asp-controller="Venta" asp-action="Autorizar" asp-route-id="@Model.Id" class="erp-enlace">Autorizarla</a>
+                            }
+                        </p>
+                    </div>
+                }
 
                 <div id="step-panel-revision" class="venta-revision">
                     <div class="erp-seccion venta-revision__bloque">

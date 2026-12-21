@@ -350,6 +350,8 @@
             const fallo = verUrl ? '' : errorBox?.textContent;
             await cargarConfigurador();
             if (fallo) mostrarError(fallo);
+            // El botón pulsado se reemplaza: el foco sigue en el contrato.
+            document.querySelector('#revision-credito-contrato-slot :is(a, button)')?.focus();
         });
     }
 
