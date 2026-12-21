@@ -4003,6 +4003,10 @@ marcan «Configuración» en el menú. Las direcciones no cambian.
   «Descartar» restablece sin salir. El historial del recargo por atraso tiene columnas configurables.
 - **Mora:** 8 campos en lugar de 15. Los 7 que ninguna parte del sistema usa salieron de la pantalla y conservan su valor guardado.
 - **Recálculo de puntajes:** primero «Ver qué cambiaría», después aplicar con confirmación.
+- **Medios de pago:** la lista a un lado y el medio elegido al otro, con sus tarjetas y cuotas escritas como se dicen («3 cuotas · Recargo 10 %»).
+  Ocho formularios repetidos en desplegables pasaron a un diálogo por entidad (medio, tarjeta, cuotas). Se elige «Recargo», «Descuento» o
+  «Sin recargo» y el servidor recibe el mismo número con signo. Quitar y dejar de ofrecer piden confirmación; lo quitado queda plegado. Después
+  de guardar se vuelve al renglón que cambió.
 - **Envíos y armados, Rentabilidad:** una tabla editable y un formulario corto, con guardar siempre a la vista.
 - **Datos de cliente, Prefijos:** una frase editable y un renglón por documento, con el error en su campo.
 - **Documentos:** Plantillas, Reglas y Paquetes a la vista; Tipos, Datos de la empresa y Variables en «Más». Texto y vista previa juntos,
@@ -4016,13 +4020,22 @@ marcan «Configuración» en el menú. Las direcciones no cambian.
 - Una plantilla inactiva figuraba como si se generara.
 - Un aviso de validación corría la pantalla mientras se pulsaba otro control y se perdía el clic.
 
-**Código.** Se retiraron `moneda-cotizaciones.js`, el ViewComponent `Dolarizacion` y los `<style>` y `<script>` de Crédito personal. Lo común
+**Código.** Se retiraron `moneda-cotizaciones.js`, el ViewComponent `Dolarizacion` y los `<style>` y `<script>` de Crédito personal y de Medios de pago (más de 2.000 líneas). Lo común
 quedó en `configuracion-general.{css,js}`; lo de cada grupo, en su hoja (catálogo §3).
 
 **Validación:** Chromium a 390, 768, 1366 y 1920 px, axe a 390 y 1366, tres perfiles (edita, solo lectura, sin acceso), todos los estados del
 dólar, comparación por SQL (guardar sin cambios no altera nada; un cambio altera solo su dato) y pruebas focalizadas .NET y del harness.
 
-**Pendiente:** Medios de pago (lista, detalle y una única ventana de edición).
+**Ajustes por la revisión del propietario (2026-12-21):**
+- «Al pasar de solapa se reacomoda todo»: cada sección tenía su ancho (832, 960 o 1046 px) y su texto inicial corría el contenido a cuatro
+  alturas distintas; además la barra de desplazamiento aparecía y desaparecía. Ahora todas ocupan el mismo ancho (`.cfg-page`, 76 rem), la
+  explicación va dentro del primer bloque (`.cfg-intro`) y el lugar de la barra está reservado. Medido en 13 vistas a 390, 1366 y 1920 px con
+  barra de desplazamiento real: solapas, título y primer bloque en la misma posición, sin saltos al cargar.
+- «Las secciones se pierden con el fondo»: fondo `neutral-850` y contorno `neutral-600` (2,3:1; antes 1,25:1) en `erp-legible.css`. Alcanza
+  también a Ventas, que usa las mismas piezas.
+- «El recuadro de guardar termina raro»: estaba pegado al borde, sin cierre abajo y más angosto que las solapas. Es una tarjeta completa,
+  separada del borde, y lo que pasa por detrás se apaga antes de llegar.
+- Medios de pago: los botones dicen «Editar» («Cambiar medio» se podía leer como elegir otro).
 
 **Sin validar:** Firefox y WebKit (quedan para el CI), lector de pantalla real, el dibujo del PDF en el visor y la vista previa del contrato
 con una venta real.

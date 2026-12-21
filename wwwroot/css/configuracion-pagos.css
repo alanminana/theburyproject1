@@ -19,6 +19,7 @@
 
 /* ── Envíos y armados: una tabla que se edita en el lugar ── */
 .servicios { padding: .5rem; }
+.servicios > .cfg-intro { padding: .75rem .75rem 0; }
 /* Alineados arriba: un mensaje debajo de un importe no corre el resto del renglón. */
 .servicios__tabla tbody tr:not(.servicios__grupo) > :is(th, td) { vertical-align: top; }
 .servicios__tabla tbody tr:not(.servicios__grupo) > th { padding-top: 1.25rem; font-size: var(--erp-fs-lectura); font-weight: 600; }
@@ -61,11 +62,11 @@
     min-height: 3.75rem;
     padding: .5rem .875rem;
     color: var(--erp-text);
-    background: var(--pal-neutral-900);
-    border: 1px solid var(--pal-neutral-750);
+    background: var(--erp-seccion);
+    border: 1px solid var(--erp-seccion-borde);
     border-radius: .75rem;
 }
-.medios__opcion:hover { background: var(--pal-neutral-850); }
+.medios__opcion:hover { background: var(--pal-neutral-800); }
 .medios__opcion > .material-symbols-outlined { grid-row: span 2; color: var(--erp-fg-2); }
 .medios__nombre { align-self: end; font-weight: 600; overflow-wrap: anywhere; }
 .medios__resumen { align-self: start; font-size: var(--erp-fs-apoyo); color: var(--erp-fg-2); }
@@ -79,7 +80,10 @@
 .medios__nota { margin-top: .375rem; color: var(--erp-fg-1); }
 .medios__nota + .btn-erp-primary { margin-top: .875rem; }
 
-.medios__grupos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr)); gap: 1rem; align-items: start; }
+/* Dos columnas que se llenan de arriba hacia abajo: una tarjeta con pocas cuotas no deja un hueco al lado de una con muchas. */
+.medios__grupos:has(> :nth-child(2)) { columns: 21rem 2; column-gap: 1rem; }
+.medios__grupos > * { break-inside: avoid; }
+.medios__grupos > * + * { margin-top: 1rem; }
 .medios__grupo .medios__nota { font-size: var(--erp-fs-apoyo); }
 .medios__planes { margin-top: .5rem; }
 .medios__planes tbody tr:first-child { border-top: 0; }

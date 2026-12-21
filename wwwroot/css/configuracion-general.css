@@ -9,12 +9,12 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
-    max-width: 88rem;
+    max-width: 76rem; /* todas las secciones: al cambiar de solapa los bordes no se mueven */
     margin-inline: auto;
     container-type: inline-size;
 }
 
-/* Formularios cortos: un renglón de lectura no pasa de este ancho. */
+/* Campos cortos dentro de una sección: la sección ocupa siempre todo el ancho; esto limita solo lo de adentro. */
 .cfg-angosto {
     width: min(52rem, 100%);
 }
@@ -24,6 +24,12 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
+}
+
+/* Los campos conservan un ancho razonable aunque la sección ocupe toda la página. */
+.cfg-formulario > .erp-seccion > :is(.erp-campos, .erp-campo),
+.cfg-formulario > details.erp-seccion > .erp-seccion__cuerpo > :is(.erp-campos, .erp-campo) {
+    max-width: 52rem;
 }
 
 /* Las pestañas se leen al mismo tamaño que el resto de la pantalla y nunca quedan ocultas detrás de un desplazamiento:
@@ -48,6 +54,21 @@
 .cfg-page > .modulo-barra {
     margin-bottom: 0;
     padding: .75rem;
+}
+
+/* Con o sin botones a la derecha, el título y lo que sigue quedan a la misma altura en todas las secciones. */
+.cfg-page > .erp-encabezado {
+    min-height: var(--erp-control-principal);
+}
+
+/* Para qué sirve la pantalla, como primer renglón de su sección. */
+.cfg-intro {
+    max-width: 75ch;
+    color: var(--erp-fg-1);
+}
+
+.cfg-intro + * {
+    margin-top: 1rem;
 }
 
 .cfg-page .modulo-tab,
@@ -248,7 +269,7 @@
 }
 
 .cfg-reglas > li + li {
-    border-top: 1px solid var(--pal-neutral-800);
+    border-top: 1px solid var(--erp-linea);
 }
 
 .cfg-reglas__texto {
@@ -279,7 +300,7 @@
 }
 
 [data-cfg-barra][data-pendiente] {
-    border-color: var(--pal-warning-500);
+    --erp-barra-borde: var(--pal-warning-500);
 }
 
 [data-cfg-barra][data-pendiente] .cfg-estado {
@@ -289,6 +310,13 @@
 
 [data-cfg-barra][data-pendiente] .cfg-estado::before {
     background: var(--pal-warning-500);
+}
+
+/* En pantallas anchas el botón flotante de reportes no llega a esta barra: su acción queda alineada con el resto. */
+@media (width > 1650px) {
+    body:has(.floating-ticket-action) .cfg-page .erp-barra-accion {
+        padding-inline-end: 1.25rem;
+    }
 }
 
 /* La barra fija no tapa el control que recibe el foco. */

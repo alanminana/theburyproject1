@@ -4,7 +4,6 @@
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = "Datos de cliente";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Cliente;
-    ViewData["CfgSubtitulo"] = "Cada cuánto se pide revisar los datos de un cliente.";
     var puedeEditar = User.TienePermiso("configuracion", "update");
     ViewData["CfgSoloLectura"] = !puedeEditar;
     var minimo = ConfiguracionActualizacionDatosCliente.DiasRevisionMinimo;
@@ -19,11 +18,12 @@
 <div class="erp-legible cfg-page">
     <partial name="_EncabezadoConfiguracion" />
 
-    <form asp-controller="ConfiguracionCliente" asp-action="Index" method="post" class="cfg-angosto cfg-formulario"
+    <form asp-controller="ConfiguracionCliente" asp-action="Index" method="post" class="cfg-formulario"
           data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
         <partial name="_RechazoConfiguracion" model="false" />
 
         <section class="erp-seccion" aria-label="Aviso de datos desactualizados">
+            <p class="cfg-intro">Cada cuánto se pide revisar los datos de un cliente.</p>
             <label class="cfg-interruptor">
                 <input asp-for="Activa" type="checkbox" role="switch" data-cfg-activa disabled="@(!puedeEditar)" />
                 Avisar cuando los datos de un cliente llevan mucho tiempo sin revisarse

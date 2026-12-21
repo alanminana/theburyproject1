@@ -3,7 +3,6 @@
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = "Envíos y armados";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Servicios;
-    ViewData["CfgSubtitulo"] = "El precio es lo que paga el cliente. El costo es lo que te cuesta a vos: el cliente no lo ve.";
     var puedeEditar = User.TienePermiso("configuracion", "update");
     ViewData["CfgSoloLectura"] = !puedeEditar;
     var rechazado = ViewData["CfgRechazado"] is true;
@@ -56,9 +55,10 @@
 
     @await Component.InvokeAsync("NotaCotizacionAplicada", new { aclaracion = "Los importes en US$ son la referencia; se editan en Precios en dólares.", enlazarEdicion = true })
 
-    <form asp-controller="ServiciosVenta" asp-action="Guardar" method="post" id="servicios-venta-form" class="cfg-formulario cfg-angosto"
+    <form asp-controller="ServiciosVenta" asp-action="Guardar" method="post" id="servicios-venta-form" class="cfg-formulario"
           data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(rechazado ? "si" : "no")">
         <section class="erp-seccion servicios" aria-label="Precios de envíos y armados">
+            <p class="cfg-intro">El precio es lo que paga el cliente. El costo es lo que te cuesta a vos: el cliente no lo ve.</p>
             <table class="erp-tabla servicios__tabla">
                 <thead>
                     <tr>

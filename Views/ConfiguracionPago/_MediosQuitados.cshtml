@@ -40,8 +40,8 @@
                         @if (puedeEditar)
                         {
                             <div class="medios__acciones">
-                                <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Cambiar @nombre"
-                                        data-medios-datos="@MediosPagoUi.CambiarPlan(Url, Model, plan)">Cambiar</button>
+                                <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Editar @nombre"
+                                        data-medios-datos="@MediosPagoUi.CambiarPlan(Url, Model, plan)">Editar</button>
                                 <form asp-action="CambiarEstadoPlanGlobal" asp-route-id="@plan.Id" asp-route-medioId="@Model.Id" method="post"
                                       data-prevent-double-submit data-medios-clave="plan-@(plan.ConfiguracionTarjetaId ?? 0)-@plan.CantidadCuotas">
                                     <input type="hidden" name="activo" value="true" />

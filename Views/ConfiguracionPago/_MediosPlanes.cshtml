@@ -37,8 +37,8 @@
                         @if (Model.PuedeEditar)
                         {
                             <td class="medios__accion">
-                                <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Cambiar @MediosPagoUi.NombrePlan(Model.Medio, plan)"
-                                        data-medios-datos="@MediosPagoUi.CambiarPlan(Url, Model.Medio, plan)">Cambiar</button>
+                                <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Editar @MediosPagoUi.NombrePlan(Model.Medio, plan)"
+                                        data-medios-datos="@MediosPagoUi.CambiarPlan(Url, Model.Medio, plan)">Editar</button>
                             </td>
                         }
                     </tr>
@@ -52,8 +52,8 @@
             <button type="button" class="btn-erp-secondary btn-erp-sm" data-medios-datos="@MediosPagoUi.PlanNuevo(Url, Model.Medio, tarjetaId)">@Model.TextoAgregar</button>
             @if (Model.Tarjeta is { } tarjeta)
             {
-                <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Cambiar tarjeta @tarjeta.Nombre"
-                        data-medios-datos="@MediosPagoUi.CambiarTarjeta(Url, Model.Medio, tarjeta)">Cambiar tarjeta</button>
+                <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Editar tarjeta @tarjeta.Nombre"
+                        data-medios-datos="@MediosPagoUi.CambiarTarjeta(Url, Model.Medio, tarjeta)">Editar tarjeta</button>
             }
         </div>
     }

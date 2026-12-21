@@ -4,7 +4,6 @@
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = "Rentabilidad";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Rentabilidad;
-    ViewData["CfgSubtitulo"] = "Con estos dos límites, el reporte de márgenes separa los productos que dejan poca ganancia de los que dejan mucha.";
     var puedeEditar = User.TienePermiso("configuracion", "update");
     ViewData["CfgSoloLectura"] = !puedeEditar;
     var rechazado = !ViewData.ModelState.IsValid;
@@ -42,12 +41,13 @@
     }
     else
     {
-        <form asp-action="Index" asp-controller="ConfiguracionRentabilidad" method="post" class="cfg-formulario cfg-angosto"
+        <form asp-action="Index" asp-controller="ConfiguracionRentabilidad" method="post" class="cfg-formulario"
               data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(rechazado ? "si" : "no")">
             <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
 
             <section class="erp-seccion margenes" aria-labelledby="margenes-titulo">
                 <h2 id="margenes-titulo" class="erp-seccion__titulo">Límites de margen</h2>
+                <p class="cfg-intro">Con estos dos límites, el reporte de márgenes separa los productos que dejan poca ganancia de los que dejan mucha.</p>
                 <div class="margenes__limites">
                     <div class="erp-campo">
                         <div class="cfg-frase">

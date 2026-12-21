@@ -3,7 +3,6 @@
 @{
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = "Reglas de documentos";
-    ViewData["CfgSubtitulo"] = "Qué documento se genera solo, y cuándo.";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
     ViewData["DocSeccion"] = "Reglas";
     ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
@@ -24,6 +23,7 @@
     <partial name="_Secciones" />
 
     <section class="erp-seccion" aria-label="Reglas">
+        <p class="cfg-intro">Qué documento se genera solo, y cuándo.</p>
         @if (reglas.Count == 0)
         {
             <div class="erp-vacio">

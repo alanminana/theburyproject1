@@ -125,18 +125,18 @@ public static class MediosPagoUi
     private static Dialogo DialogoMedio(IUrlHelper url, MedioPagoGlobalAdminViewModel? medio) => medio is null
         ? new("medio", "Agregar medio de pago", Ruta(url, "CrearMedioPagoGlobal"),
             new Dictionary<string, string?> { [nameof(MedioPagoGlobalCommandViewModel.Activo)] = Logico(true) }, Alta: true)
-        : new("medio", $"Cambiar {medio.Nombre}", Ruta(url, "EditarMedioPagoGlobal", medio.Id), Valores(medio),
+        : new("medio", $"Editar {medio.Nombre}", Ruta(url, "EditarMedioPagoGlobal", medio.Id), Valores(medio),
             Ruta(url, "EliminarMedioPagoGlobal", medio.Id), CuotasYMoras: CobraCuotas(medio.TipoPago));
 
     private static Dialogo DialogoTarjeta(IUrlHelper url, MedioPagoGlobalAdminViewModel medio, TarjetaGlobalAdminViewModel? tarjeta) => tarjeta is null
         ? new("tarjeta", "Agregar tarjeta", Ruta(url, "CrearTarjetaGlobal"), Valores(medio, null), Alta: true)
-        : new("tarjeta", $"Cambiar {tarjeta.Nombre}", Ruta(url, "EditarTarjetaGlobal", tarjeta.Id), Valores(medio, tarjeta),
+        : new("tarjeta", $"Editar {tarjeta.Nombre}", Ruta(url, "EditarTarjetaGlobal", tarjeta.Id), Valores(medio, tarjeta),
             tarjeta.Activa ? Ruta(url, "CambiarEstadoTarjetaGlobal", tarjeta.Id, medio.Id) : null);
 
     private static Dialogo DialogoPlan(IUrlHelper url, MedioPagoGlobalAdminViewModel medio, PlanPagoGlobalAdminViewModel? plan, int? tarjetaId) => plan is null
         ? new("plan", LlevaTarjetas(medio.TipoPago) ? $"Agregar cuotas {Alcance(medio, tarjetaId)}" : $"Agregar recargo o descuento {Alcance(medio, null)}",
             Ruta(url, "CrearPlanGlobal"), ValoresPlanNuevo(medio, tarjetaId), Alta: true)
-        : new("plan", $"Cambiar {NombrePlan(medio, plan)}", Ruta(url, "EditarPlanGlobal", plan.Id), Valores(plan),
+        : new("plan", $"Editar {NombrePlan(medio, plan)}", Ruta(url, "EditarPlanGlobal", plan.Id), Valores(plan),
             plan.Activo ? Ruta(url, "CambiarEstadoPlanGlobal", plan.Id, medio.Id) : null);
 
     private static string? Ruta(IUrlHelper url, string accion, int? id = null, int? medioId = null) =>

@@ -13,7 +13,7 @@
     var menosDeUnAnio = Model?.AplicacionesQueEntran is < 365;
 }
 
-<details class="erp-seccion dolar-angosto" open="@menosDeUnAnio" data-capacidad-plegable>
+<details class="erp-seccion" open="@menosDeUnAnio" data-capacidad-plegable>
     <summary>
         Datos técnicos
         <span class="erp-seccion__resumen">@(menosDeUnAnio ? "Queda poco espacio en la base" : "Espacio de la base")</span>

@@ -3,7 +3,6 @@
 @{
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = "Datos de la empresa";
-    ViewData["CfgSubtitulo"] = "Salen en contratos, pagarés, recibos y presupuestos. Los ya emitidos no cambian.";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
     ViewData["DocSeccion"] = "Empresa";
     var enComprobantes = new[] { Model.NombreComercial, Model.DomicilioCompleto, Model.CondicionFiscalClientePorDefecto }.Where(v => !string.IsNullOrWhiteSpace(v)).ToList();
@@ -18,12 +17,13 @@
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
     <partial name="_Secciones" />
 
-    <form method="post" asp-action="Empresa" class="cfg-angosto cfg-formulario" data-cfg-form data-prevent-double-submit
+    <form method="post" asp-action="Empresa" class="cfg-formulario" data-cfg-form data-prevent-double-submit
           data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
         <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
 
         <section class="erp-seccion" aria-labelledby="empresa-datos">
             <h2 id="empresa-datos" class="erp-seccion__titulo">Quién vende</h2>
+            <p class="cfg-intro">Salen en contratos, pagarés, recibos y presupuestos. Los ya emitidos no cambian.</p>
             <div class="erp-campos">
                 <div class="erp-campo erp-campo--ancho">
                     <label asp-for="Nombre">Nombre o razón social</label>

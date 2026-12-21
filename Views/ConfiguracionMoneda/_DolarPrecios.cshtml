@@ -22,7 +22,7 @@
     var verPrecios = dolarizado && User.TienePermiso("precios", "view");
 }
 
-<section class="erp-seccion dolar-angosto dolar-precios" aria-labelledby="modo-titulo" data-moneda-modo="@(dolarizado ? "dolarizado" : "pesos")" data-ayuda-ancla="moneda-precios">
+<section class="erp-seccion dolar-precios" aria-labelledby="modo-titulo" data-moneda-modo="@(dolarizado ? "dolarizado" : "pesos")" data-ayuda-ancla="moneda-precios">
     <h2 id="modo-titulo" class="dolar-precios__modo">@(dolarizado ? "Los precios siguen al dólar" : "Los precios están en pesos")</h2>
     <p>@(dolarizado
         ? "Cada costo y cada precio tiene su valor en dólares, y el importe en pesos se calcula con una cotización."
@@ -72,7 +72,7 @@
     }
 </section>
 
-<section class="erp-seccion dolar-angosto" aria-labelledby="aplicacion-titulo" data-moneda-aplicacion="@(c.RevaluacionAutomatica ? "automatica" : "revisada")">
+<section class="erp-seccion" aria-labelledby="aplicacion-titulo" data-moneda-aplicacion="@(c.RevaluacionAutomatica ? "automatica" : "revisada")">
     <div class="dolar-cabeza">
         <h2 id="aplicacion-titulo" class="erp-seccion__titulo">Cuando cambia el dólar</h2>
         @if (puedeConfigurar)
@@ -91,7 +91,7 @@
 
 @if (dolarizado && puedeActivar)
 {
-    <section class="erp-seccion dolar-angosto" aria-labelledby="reversion-titulo">
+    <section class="erp-seccion" aria-labelledby="reversion-titulo">
         <div class="dolar-cabeza">
             <h2 id="reversion-titulo" class="erp-seccion__titulo">Dejar de seguir al dólar</h2>
             <a class="btn-erp-secondary no-underline" asp-controller="ConversionMoneda" asp-action="VistaPrevia"
@@ -101,7 +101,7 @@
     </section>
 }
 
-<section class="erp-seccion dolar-angosto" aria-labelledby="conversiones-titulo">
+<section class="erp-seccion" aria-labelledby="conversiones-titulo">
     <h2 id="conversiones-titulo" class="erp-seccion__titulo">Cambios de precios por el dólar</h2>
     @if (Model.Conversiones.Count == 0)
     {

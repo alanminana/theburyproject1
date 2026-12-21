@@ -22,7 +22,7 @@
 <div class="erp-legible cfg-page" data-doc-page="paquete">
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-    <form method="post" asp-action="PaqueteEdit" class="cfg-angosto cfg-formulario" data-cfg-form data-prevent-double-submit
+    <form method="post" asp-action="PaqueteEdit" class="cfg-formulario" data-cfg-form data-prevent-double-submit
           data-confirm-title="Desactivar el paquete" data-confirm-label="Guardar y desactivar" data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
         <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
         <input type="hidden" asp-for="Id" />

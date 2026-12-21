@@ -92,4 +92,23 @@ public class NavegacionConfiguracionTests
         Assert.Empty(soloMoneda.Pestanas);
         Assert.Equal(4, soloMoneda.SubPestanas.Count);
     }
+
+    // Al cambiar de solapa no se mueve nada: ninguna sección angosta su formulario ni pone texto entre el título y el primer bloque.
+    [Fact]
+    public void LasSecciones_CompartenAnchoYAlturaDeInicio()
+    {
+        var raiz = new DirectoryInfo(AppContext.BaseDirectory);
+        while (raiz != null && !File.Exists(Path.Combine(raiz.FullName, "TheBuryProyect.csproj")))
+            raiz = raiz.Parent;
+
+        var secciones = Directory.EnumerateFiles(Path.Combine(raiz!.FullName, "Views"), "*.cshtml", SearchOption.AllDirectories)
+            .Select(ruta => (Nombre: Path.GetFileName(ruta), Texto: File.ReadAllText(ruta)))
+            .Where(v => v.Texto.Contains("_EncabezadoConfiguracion") && v.Texto.Contains("cfg-page"))
+            .ToList();
+
+        Assert.True(secciones.Count >= 13);
+        Assert.All(secciones, v => Assert.DoesNotMatch("<(form|section|details|ol)[^>]*class=\"[^\"]*cfg-angosto", v.Texto));
+        // Los editores sí lo usan: dice cuándo sale el documento que se está editando.
+        Assert.All(secciones.Where(v => !v.Nombre.Contains("Edit")), v => Assert.DoesNotContain("CfgSubtitulo", v.Texto));
+    }
 }

@@ -29,7 +29,7 @@ public sealed class MediosPagoUiTests
         var valores = dialogo.GetProperty("valores");
 
         Assert.Equal("plan", dialogo.GetProperty("tipo").GetString());
-        Assert.Equal("Cambiar 6 cuotas de Visa", dialogo.GetProperty("titulo").GetString());
+        Assert.Equal("Editar 6 cuotas de Visa", dialogo.GetProperty("titulo").GetString());
         Assert.Equal("EditarPlanGlobal/22", dialogo.GetProperty("accion").GetString());
         Assert.Equal("CambiarEstadoPlanGlobal/22?medioId=5", dialogo.GetProperty("quitar").GetString());
         Assert.Equal("-7.25", valores.GetProperty("AjustePorcentaje").GetString()); // con signo y punto: lo que recibe el servidor
@@ -66,7 +66,7 @@ public sealed class MediosPagoUiTests
 
         var dialogo = MediosPagoUi.Reabrir(Url, Credito(), borrador)!;
 
-        Assert.Equal("Cambiar 6 cuotas de Visa", dialogo.Titulo);
+        Assert.Equal("Editar 6 cuotas de Visa", dialogo.Titulo);
         Assert.Equal("Ya existe", dialogo.Error);
         Assert.Equal("seis", dialogo.Valores["CantidadCuotas"]);
         Assert.False(dialogo.Alta);

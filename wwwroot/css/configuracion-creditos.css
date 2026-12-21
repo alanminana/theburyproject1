@@ -30,7 +30,7 @@
     align-items: center;
     gap: .5rem 1rem;
     padding-block: 1rem;
-    border-top: 1px solid var(--pal-neutral-800);
+    border-top: 1px solid var(--erp-linea);
 }
 
 .credito-renglon__nombre {
@@ -114,9 +114,13 @@
     color: var(--erp-fg-1);
 }
 
-.credito-ejemplo:empty,
 .credito-importe:empty {
     display: none;
+}
+
+/* El ejemplo llega del servidor: su renglón ya está reservado y la lista no se corre al aparecer. */
+.credito-ejemplo:empty {
+    min-height: 1.5em;
 }
 
 .credito-ejemplo ul {
@@ -267,7 +271,7 @@
     grid-template-columns: minmax(0, 1fr);
     gap: .5rem;
     padding-top: .75rem;
-    border-top: 1px solid var(--pal-neutral-800);
+    border-top: 1px solid var(--erp-linea);
 }
 
 .credito-historial__cabeza {
@@ -289,7 +293,7 @@
 /* ---------- 5. Mora ------------------------------------------------------- */
 .mora-opcion + .mora-opcion {
     padding-top: 1rem;
-    border-top: 1px solid var(--pal-neutral-800);
+    border-top: 1px solid var(--erp-linea);
 }
 
 /* Lo que habilita el interruptor de arriba, alineado con su texto. */
@@ -317,7 +321,6 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
-    max-width: 66rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -334,8 +337,8 @@
     flex-direction: column;
     gap: .75rem;
     padding: 1.25rem;
-    background: var(--erp-surface);
-    border: 1px solid var(--pal-neutral-800);
+    background: var(--erp-seccion);
+    border: 1px solid var(--erp-seccion-borde);
     border-radius: 1rem;
 }
 

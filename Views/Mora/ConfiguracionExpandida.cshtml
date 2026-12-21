@@ -20,7 +20,7 @@
 <div class="erp-legible cfg-page">
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-    <form asp-action="GuardarConfiguracionExpandida" asp-controller="Mora" method="post" class="cfg-formulario cfg-angosto"
+    <form asp-action="GuardarConfiguracionExpandida" asp-controller="Mora" method="post" class="cfg-formulario"
           data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(rechazo ? "si" : "no")">
         <input type="hidden" asp-for="Id" />
         <input type="hidden" asp-for="RowVersion" />

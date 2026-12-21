@@ -9,7 +9,7 @@
     string Oracion(string texto) => char.ToUpper(texto[0]) + texto[1..];
 }
 
-<section class="erp-seccion dolar-angosto" aria-labelledby="config-titulo" data-ayuda-ancla="moneda-automatica">
+<section class="erp-seccion" aria-labelledby="config-titulo" data-ayuda-ancla="moneda-automatica">
     <div class="dolar-cabeza">
         <h2 id="config-titulo" class="erp-seccion__titulo">Actualización automática</h2>
         @if (puedeConfigurar)
@@ -46,7 +46,7 @@
 
 @if (Model.VueltoDolares is { } vuelto)
 {
-    <section class="erp-seccion dolar-angosto" aria-labelledby="vuelto-usd-titulo" data-vuelto-dolares data-ayuda-ancla="moneda-vuelto">
+    <section class="erp-seccion" aria-labelledby="vuelto-usd-titulo" data-vuelto-dolares data-ayuda-ancla="moneda-vuelto">
         <div class="dolar-cabeza">
             <h2 id="vuelto-usd-titulo" class="erp-seccion__titulo">Vuelto cuando pagan con dólares</h2>
             @if (puedeConfigurar)

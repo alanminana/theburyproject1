@@ -2,7 +2,6 @@
 @{
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = "Paquetes de documentos";
-    ViewData["CfgSubtitulo"] = "Documentos que se generan e imprimen juntos.";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
     ViewData["DocSeccion"] = "Paquetes";
     ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
@@ -21,6 +20,7 @@
     <partial name="_Secciones" />
 
     <section class="erp-seccion" aria-label="Paquetes">
+        <p class="cfg-intro">Documentos que se generan e imprimen juntos.</p>
         @if (Model.Count == 0)
         {
             <div class="erp-vacio">

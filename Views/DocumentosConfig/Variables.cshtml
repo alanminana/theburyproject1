@@ -2,7 +2,6 @@
 @{
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = "Variables";
-    ViewData["CfgSubtitulo"] = "Los datos que una plantilla completa sola. Al editar una plantilla los insertás por su nombre.";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
     ViewData["DocSeccion"] = "Variables";
     var eventos = (IReadOnlyList<EventoDocumentalInfo>)ViewBag.Eventos;
@@ -24,12 +23,15 @@
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
     <partial name="_Secciones" />
 
-    <div class="cfg-angosto cfg-formulario">
-        <div class="erp-campo" role="search">
-            <label for="doc-vars-filtro">Buscar un dato</label>
-            <input id="doc-vars-filtro" type="search" class="input-erp" placeholder="Ej.: saldo, documento, cuota" autocomplete="off" data-doc-ref-buscar />
-            <p class="erp-campo__ayuda" data-doc-ref-estado role="status"></p>
-        </div>
+    <div class="cfg-formulario">
+        <section class="erp-seccion" aria-label="Buscar un dato">
+            <p class="cfg-intro">Los datos que una plantilla completa sola. Al editar una plantilla los insertás por su nombre.</p>
+            <div class="erp-campo cfg-angosto" role="search">
+                <label for="doc-vars-filtro">Buscar un dato</label>
+                <input id="doc-vars-filtro" type="search" class="input-erp" placeholder="Ej.: saldo, documento, cuota" autocomplete="off" data-doc-ref-buscar />
+                <p class="erp-campo__ayuda" data-doc-ref-estado role="status"></p>
+            </div>
+        </section>
 
         <details class="erp-seccion" data-doc-ref-ayuda>
             <summary>Textos que se repiten o que salen a veces</summary>

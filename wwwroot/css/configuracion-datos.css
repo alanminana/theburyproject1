@@ -12,7 +12,7 @@
     gap: .625rem;
     margin-top: 1rem;
     padding: .875rem 1rem;
-    background: var(--pal-neutral-850);
+    background: var(--pal-neutral-800);
     border-inline-start: 4px solid var(--erp-primary);
     border-radius: .5rem;
 }
@@ -22,10 +22,6 @@
 }
 
 /* ── Prefijos ── */
-.prefijos {
-    width: min(60rem, 100%);
-}
-
 /* Un renglón por documento: nombre, prefijo, cómo queda el número y, si se cambió, volver al original. */
 .prefijo {
     display: grid;
@@ -283,7 +279,7 @@ table.doc-plantillas > tbody > tr > td[data-col="nombre"][data-label]::before {
 .doc-aviso {
     margin-top: .5rem;
     padding: .625rem .875rem;
-    background: var(--pal-neutral-850);
+    background: var(--pal-neutral-800);
     border-inline-start: 4px solid var(--pal-warning-500);
     border-radius: .5rem;
 }
@@ -565,7 +561,7 @@ table.doc-plantillas > tbody > tr > td[data-col="nombre"][data-label]::before {
     align-items: start;
     gap: .5rem;
     padding: .75rem;
-    border: 1px solid var(--pal-neutral-800);
+    border: 1px solid var(--erp-linea);
     border-radius: .75rem;
 }
 
@@ -639,7 +635,7 @@ table.doc-plantillas > tbody > tr > td[data-col="nombre"][data-label]::before {
 }
 
 .doc-variables > div + div {
-    border-top: 1px solid var(--pal-neutral-800);
+    border-top: 1px solid var(--erp-linea);
 }
 
 .doc-variables .cfg-reglas__nota {

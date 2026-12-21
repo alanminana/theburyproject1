@@ -18,7 +18,7 @@
 <div class="erp-legible cfg-page" data-doc-page="tipo">
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-    <form method="post" asp-action="TipoEdit" class="cfg-angosto cfg-formulario" data-cfg-form data-prevent-double-submit
+    <form method="post" asp-action="TipoEdit" class="cfg-formulario" data-cfg-form data-prevent-double-submit
           data-confirm-title="Desactivar el tipo de documento" data-confirm-label="Guardar y desactivar" data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
         <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
         <input type="hidden" asp-for="Id" />

@@ -4,7 +4,6 @@
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = "Recálculo de puntajes";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Puntajes;
-    ViewData["CfgSubtitulo"] = "Vuelve a calcular el puntaje de todos los clientes activos. De ese puntaje depende cuánto pueden comprar a crédito.";
 
     // El resultado queda fijo en la pantalla: no es un aviso que se desvanece.
     var resultado = TempData["RecalculoGlobalMensaje"] as string;
@@ -21,9 +20,11 @@
 <div class="erp-legible cfg-page">
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
+    <p class="cfg-intro">Vuelve a calcular el puntaje de todos los clientes activos. De ese puntaje depende cuánto pueden comprar a crédito.</p>
+
     @if (!string.IsNullOrWhiteSpace(resultado))
     {
-        <div class="alert-erp alert-erp-@tono cfg-angosto" role="@(tono == "error" ? "alert" : "status")" data-recalculo-resultado="@tono">
+        <div class="alert-erp alert-erp-@tono" role="@(tono == "error" ? "alert" : "status")" data-recalculo-resultado="@tono">
             <span class="material-symbols-outlined" aria-hidden="true">@icono</span>
             <div>
                 <p>@resultado</p>

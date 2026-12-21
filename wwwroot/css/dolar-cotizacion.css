@@ -151,9 +151,6 @@
 
 .dolar-acciones { display: flex; flex-wrap: wrap; gap: .75rem; }
 
-/* Ajustes y Precios en dólares: todas las secciones del mismo ancho, con el botón cerca de su texto. */
-.dolar-angosto { width: min(60rem, 100%); }
-
 /* El valor vigente manda. El aviso va enseguida; con los dos paneles lado a lado, debajo de ambos y a todo el ancho. */
 .dolar-hoy { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 
@@ -173,7 +170,7 @@
 }
 .dolar-vigente__que { font-weight: 600; }
 .dolar-vigente .dolar-acciones { margin-block-start: 1rem; }
-.dolar-vigente__precios { margin-block-start: 1rem; padding-block-start: .875rem; border-block-start: 1px solid var(--pal-neutral-800); }
+.dolar-vigente__precios { margin-block-start: 1rem; padding-block-start: .875rem; border-block-start: 1px solid var(--erp-linea); }
 
 .dolar-otras__nombre { display: block; font-weight: 600; }
 .dolar-otras + .dolar-nota { margin-block-start: .75rem; }
