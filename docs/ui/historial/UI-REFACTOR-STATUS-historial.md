@@ -3984,3 +3984,45 @@ devolución completa por pantalla, pruebas focalizadas .NET, del harness y e2e a
 
 **Sin validar:** Firefox y WebKit (quedan para el CI), lector de pantalla real, impresión en papel, reembolso en dólares y conversión en
 dólares por pantalla, y el guion `scripts/qa/csp-roles/escenarios/zz-escritura-d05.js`, adaptado pero sin correr (exige un stack aislado).
+
+## Configuración / Rediseño UX/UI integral (2026-12-21)
+
+**Pedido del propietario:** tratar las diez secciones de Configuración como un único módulo, para una persona de 60 años que lee mal el texto
+chico. Moneda, de cero; lo frecuente (dólar, recargos y tarjetas, envíos) primero. Sin migraciones, dependencias ni cambios de reglas,
+importes, fórmulas, permisos o auditoría.
+
+**Navegación.** Diez pestañas sueltas pasaron a cuatro grupos con segundo nivel: Ventas y cobros, Dólar, Créditos y mora, Datos y documentos
+(`Helpers/NavegacionConfiguracion`, una sola definición con los permisos de cada controller). Documentos vuelve a tenerla. Mora y Recálculo
+marcan «Configuración» en el menú. Las direcciones no cambian.
+
+**Cambios de pantalla:**
+- **Dólar:** cuatro vistas con dirección propia (`?tab=`). En «Dólar de hoy» manda el valor vigente con sus dos acciones; cargar a mano y
+  revisar son ventanas. Un solo estado y un solo aviso, decididos en `Helpers/DolarHoyUi`. Ajustes: una frase por regla con «Cambiar».
+  Precios en dólares: una acción principal según el estado y la vuelta a pesos aparte. Historial: tabla con filtros y columnas configurables.
+- **Crédito personal:** sin «Resumen» ni pestañas internas; secciones plegables cuyo título dice el valor actual. Un error abre su sección y
+  «Descartar» restablece sin salir. El historial del recargo por atraso tiene columnas configurables.
+- **Mora:** 8 campos en lugar de 15. Los 7 que ninguna parte del sistema usa salieron de la pantalla y conservan su valor guardado.
+- **Recálculo de puntajes:** primero «Ver qué cambiaría», después aplicar con confirmación.
+- **Envíos y armados, Rentabilidad:** una tabla editable y un formulario corto, con guardar siempre a la vista.
+- **Datos de cliente, Prefijos:** una frase editable y un renglón por documento, con el error en su campo.
+- **Documentos:** Plantillas, Reglas y Paquetes a la vista; Tipos, Datos de la empresa y Variables en «Más». Texto y vista previa juntos,
+  datos por su nombre en lugar del código, y desactivar dice qué deja de generarse.
+
+**Defectos corregidos:**
+- Crédito personal: un límite menor que el del puntaje anterior se rechazaba al final, con los planes ya guardados y el aviso «No se guardaron
+  los cambios». Ahora se controla antes de escribir (misma regla).
+- Crédito personal: «Cancelar» en una ventana dejaba lo escrito y se guardaba con el siguiente «Guardar cambios».
+- Mora, Prefijos, Documentos y la carga manual del dólar perdían lo escrito, o mostraban el error lejos del campo, después de un rechazo.
+- Una plantilla inactiva figuraba como si se generara.
+- Un aviso de validación corría la pantalla mientras se pulsaba otro control y se perdía el clic.
+
+**Código.** Se retiraron `moneda-cotizaciones.js`, el ViewComponent `Dolarizacion` y los `<style>` y `<script>` de Crédito personal. Lo común
+quedó en `configuracion-general.{css,js}`; lo de cada grupo, en su hoja (catálogo §3).
+
+**Validación:** Chromium a 390, 768, 1366 y 1920 px, axe a 390 y 1366, tres perfiles (edita, solo lectura, sin acceso), todos los estados del
+dólar, comparación por SQL (guardar sin cambios no altera nada; un cambio altera solo su dato) y pruebas focalizadas .NET y del harness.
+
+**Pendiente:** Medios de pago (lista, detalle y una única ventana de edición).
+
+**Sin validar:** Firefox y WebKit (quedan para el CI), lector de pantalla real, el dibujo del PDF en el visor y la vista previa del contrato
+con una venta real.
