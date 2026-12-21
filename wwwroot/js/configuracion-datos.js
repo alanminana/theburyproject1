@@ -7,9 +7,6 @@
         return Array.prototype.slice.call((root || document).querySelectorAll(selector));
     }
 
-    // Lo que rechazó el servidor se anuncia como inválido, igual que lo que rechaza el navegador.
-    $$('.input-validation-error').forEach(function (campo) { campo.setAttribute('aria-invalid', 'true'); });
-
     // ── Datos de cliente: resumen de lo que se va a guardar ──
     var activa = document.querySelector('[data-cfg-activa]');
     var dias = document.querySelector('[data-cfg-dias]');

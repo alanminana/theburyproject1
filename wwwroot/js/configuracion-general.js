@@ -123,6 +123,9 @@
         });
     });
 
+    // Lo que rechazó el servidor se anuncia como inválido, igual que lo que rechaza el navegador.
+    $$('.input-validation-error').forEach(function (campo) { campo.setAttribute('aria-invalid', 'true'); });
+
     // ── Un error dentro de una sección plegada la abre ──
     function abrirSecciones(campo) {
         for (var d = campo.closest('details'); d; d = d.parentElement && d.parentElement.closest('details')) d.open = true;

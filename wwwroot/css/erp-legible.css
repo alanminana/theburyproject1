@@ -317,7 +317,9 @@ details.erp-seccion[open] > summary::before {
     color: var(--erp-fg-2);
 }
 
-.erp-campo__error {
+/* También el aviso de importe ambiguo que agrega input-rules.js. */
+.erp-campo__error,
+.erp-legible [id^="monto-aviso-"] {
     font-size: var(--erp-fs-apoyo);
     font-weight: 600;
     color: var(--pal-danger-300);

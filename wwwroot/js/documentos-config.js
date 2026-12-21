@@ -47,8 +47,6 @@
 
     // ── Común a los editores ──
 
-    $$('.input-validation-error').forEach(function (campo) { campo.setAttribute('aria-invalid', 'true'); });
-
     // Apagar «Activa»: la consecuencia aparece al lado y se vuelve a pedir confirmación al guardar.
     $$('[data-doc-al-desactivar]').forEach(function (aviso) {
         var activa = $(aviso.dataset.docAlDesactivar);
