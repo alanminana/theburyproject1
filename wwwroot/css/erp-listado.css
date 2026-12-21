@@ -26,7 +26,7 @@
     padding-top: 0;
 }
 
-/* Los filtros bajan de renglón entre ellos y «Columnas» queda a su derecha. */
+/* Los filtros bajan de renglón entre ellos; si la pantalla suma otra herramienta, queda a su derecha. */
 .erp-listado__barra--filtros > nav {
     flex: 1 1 20rem;
 }
@@ -140,10 +140,10 @@
     border-top: 1px solid var(--pal-neutral-800);
 }
 
-/* Tablet: la fecha pasa debajo del número y deja lugar para las acciones. */
-@media (640px <= width < 1024px) {
+/* Tablet y ventana chica: la fecha pasa debajo del número y deja lugar para las acciones. */
+@media (640px <= width < 1280px) {
     .erp-listado__tabla :is([data-col="fecha"], [data-col="pago"]),
-    .erp-listado :is(.erp-columnas-abrir, .erp-listado__acciones [popovertarget]) .material-symbols-outlined {
+    .erp-listado .erp-listado__acciones [popovertarget] .material-symbols-outlined {
         display: none;
     }
 

@@ -103,7 +103,7 @@ razor,propio,Views/Cotizacion,Views/Cotizacion/Detalles_tw.cshtml,572
 razor,propio,Views/Cotizacion,Views/Cotizacion/Imprimir_tw.cshtml,294
 razor,propio,Views/Cotizacion,Views/Cotizacion/Index_tw.cshtml,22
 razor,propio,Views/Cotizacion,Views/Cotizacion/Listado_tw.cshtml,83
-razor,propio,Views/Cotizacion,Views/Cotizacion/_CotizacionesResultados.cshtml,226
+razor,propio,Views/Cotizacion,Views/Cotizacion/_CotizacionesResultados.cshtml,222
 razor,propio,Views/Cotizacion,Views/Cotizacion/_CotizadorForm.cshtml,517
 razor,propio,Views/Cotizacion,Views/Cotizacion/_CotizadorMoneda.cshtml,61
 razor,propio,Views/Credito,Views/Credito/AdelantarCuota_tw.cshtml,238
@@ -145,7 +145,7 @@ razor,propio,Views/Devolucion,Views/Devolucion/Detalles.cshtml,711
 razor,propio,Views/Devolucion,Views/Devolucion/Index.cshtml,171
 razor,propio,Views/Devolucion,Views/Devolucion/NotasCredito.cshtml,159
 razor,propio,Views/Devolucion,Views/Devolucion/_CambioEntrega.cshtml,77
-razor,propio,Views/Devolucion,Views/Devolucion/_DevolucionesResultados.cshtml,271
+razor,propio,Views/Devolucion,Views/Devolucion/_DevolucionesResultados.cshtml,264
 razor,propio,Views/DiferenciasCambio,Views/DiferenciasCambio/Index_tw.cshtml,246
 razor,propio,Views/Documento,Views/Documento/Index.cshtml,226
 razor,propio,Views/DocumentoCliente,Views/DocumentoCliente/Details_tw.cshtml,342
@@ -320,7 +320,7 @@ razor,propio,Views/Venta,Views/Venta/_VentaDecisionModal.cshtml,30
 razor,propio,Views/Venta,Views/Venta/_VentaFila.cshtml,97
 razor,propio,Views/Venta,Views/Venta/_VentaRazonesAutorizacion.cshtml,53
 razor,propio,Views/Venta,Views/Venta/_VentaWizardForm.cshtml,1058
-razor,propio,Views/Venta,Views/Venta/_VentasResultados.cshtml,150
+razor,propio,Views/Venta,Views/Venta/_VentasResultados.cshtml,146
 razor,propio,Views,Views/_ViewImports.cshtml,9
 razor,propio,Views,Views/_ViewStart.cshtml,3
 css,propio,wwwroot/css,wwwroot/css/ayuda-centro.css,66
@@ -328,12 +328,12 @@ css,propio,wwwroot/css,wwwroot/css/caja-module.css,770
 css,propio,wwwroot/css,wwwroot/css/catalogo-module.css,147
 css,propio,wwwroot/css,wwwroot/css/cliente-module.css,3029
 css,propio,wwwroot/css,wwwroot/css/configuracion-general.css,152
-css,propio,wwwroot/css,wwwroot/css/cotizacion-pantallas.css,455
+css,propio,wwwroot/css,wwwroot/css/cotizacion-pantallas.css,444
 css,propio,wwwroot/css,wwwroot/css/cotizacion-simulador.css,820
 css,propio,wwwroot/css,wwwroot/css/credito-module.css,3269
 css,propio,wwwroot/css,wwwroot/css/credito-pantallas.css,171
 css,propio,wwwroot/css,wwwroot/css/dashboard-module.css,212
-css,propio,wwwroot/css,wwwroot/css/devolucion-module.css,415
+css,propio,wwwroot/css,wwwroot/css/devolucion-module.css,421
 css,propio,wwwroot/css,wwwroot/css/documentocliente-module.css,977
 css,propio,wwwroot/css,wwwroot/css/documentos-module.css,209
 css,propio,wwwroot/css,wwwroot/css/dolar-cotizacion.css,184
@@ -341,7 +341,7 @@ css,propio,wwwroot/css,wwwroot/css/erp-ayuda.css,203
 css,propio,wwwroot/css,wwwroot/css/erp-legible.css,635
 css,propio,wwwroot/css,wwwroot/css/erp-listado.css,247
 css,propio,wwwroot/css,wwwroot/css/erp-responsive-system.css,105
-css,propio,wwwroot/css,wwwroot/css/erp-tabla-columnas.css,243
+css,propio,wwwroot/css,wwwroot/css/erp-tabla-columnas.css,281
 css,propio,wwwroot/css,wwwroot/css/erp-table-cards.css,209
 css,propio,wwwroot/css,wwwroot/css/horizontal-scroll-affordance.css,86
 css,propio,wwwroot/css,wwwroot/css/inventario-pantallas.css,1646
@@ -371,7 +371,7 @@ css,propio,wwwroot/css,wwwroot/css/validation-motion.css,78
 css,propio,wwwroot/css,wwwroot/css/valoracion-stock.css,42
 css,propio,wwwroot/css,wwwroot/css/venta-detalle.css,335
 css,propio,wwwroot/css,wwwroot/css/venta-page-wizard.css,1109
-css,propio,wwwroot/css,wwwroot/css/ventas-index.css,41
+css,propio,wwwroot/css,wwwroot/css/ventas-index.css,52
 js,propio,wwwroot/js,wwwroot/js/ajuste-stock-modal.js,183
 js,propio,wwwroot/js,wwwroot/js/caja-abrir.js,72
 js,propio,wwwroot/js,wwwroot/js/caja-cerrar.js,356

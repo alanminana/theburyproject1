@@ -62,7 +62,7 @@
     }
 
     .devoluciones-tabla td[data-col="estado"] {
-        min-width: 13rem;
+        min-width: 11rem;
     }
 }
 
@@ -84,6 +84,12 @@
 
     .garantias-tabla [data-col="cobertura"] {
         display: none;
+    }
+}
+
+@media (1024px <= width < 1152px) {
+    .erp-tabla.garantias-tabla :is(thead, tbody) :is(td, th) {
+        padding-inline: .375rem;
     }
 }
 

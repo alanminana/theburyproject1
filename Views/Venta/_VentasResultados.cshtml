@@ -67,10 +67,6 @@
                 </a>
             }
         </nav>
-        <button type="button" class="btn-erp-ghost erp-columnas-abrir" popovertarget="ventas-columnas" data-columnas-abrir hidden>
-            <span class="material-symbols-outlined" aria-hidden="true">view_column</span>
-            Columnas
-        </button>
     </div>
 
     <p id="ventas-conteo" class="@(filtrado ? "erp-listado__aplicados" : "sr-only")" role="status">
@@ -114,7 +110,7 @@
                         {
                             <partial name="_TablaColumnaEncabezado" model='new EncabezadoColumna(c, EnlaceOrden(c), ordenActual == c.Orden ? descendente : null, c.Numerica ? "erp-tabla__num" : null)' />
                         }
-                        <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
+                        <partial name="_TablaColumnasBoton" model='new BotonColumnas("ventas-columnas")' />
                     </tr>
                 </thead>
                 <tbody>

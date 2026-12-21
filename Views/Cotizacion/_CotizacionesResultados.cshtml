@@ -64,10 +64,6 @@
                 </a>
             }
         </nav>
-        <button type="button" class="btn-erp-ghost erp-columnas-abrir" popovertarget="cotizaciones-columnas" data-columnas-abrir hidden>
-            <span class="material-symbols-outlined" aria-hidden="true">view_column</span>
-            Columnas
-        </button>
     </div>
 
     <p class="@(filtrado && Model.Total > 0 ? "erp-listado__aplicados" : "sr-only")" role="status">
@@ -118,7 +114,7 @@
                         {
                             <partial name="_TablaColumnaEncabezado" model='new EncabezadoColumna(c, EnlaceOrden(c), c.Orden != null && ordenActual == c.Orden ? filtros.Descendente : null, c.Numerica ? "erp-tabla__num" : null)' />
                         }
-                        <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
+                        <partial name="_TablaColumnasBoton" model='new BotonColumnas("cotizaciones-columnas")' />
                     </tr>
                 </thead>
                 <tbody>

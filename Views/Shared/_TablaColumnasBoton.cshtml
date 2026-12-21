@@ -1,0 +1,13 @@
+@model BotonColumnas
+@* Último encabezado de la tabla, con el botón que abre su panel «Columnas» (_TablaColumnasPanel). Va en la tabla, sobre los botones
+   de cada fila, porque cambia la tabla y no la búsqueda. Sin JavaScript queda oculto: el script lo muestra. *@
+<th scope="col" abbr="@(Model.ConAcciones ? "Acciones" : null)" class="erp-columnas-celda" data-card="actions">
+    @if (Model.ConAcciones)
+    {
+        <span class="sr-only">Acciones</span>
+    }
+    <button type="button" class="erp-columnas-abrir erp-columnas-abrir--encabezado" popovertarget="@Model.PanelId" data-columnas-abrir hidden>
+        <span class="material-symbols-outlined" aria-hidden="true">view_column</span>
+        Columnas
+    </button>
+</th>
