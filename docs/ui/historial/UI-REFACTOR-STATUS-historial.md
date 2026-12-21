@@ -3841,8 +3841,13 @@ previsualización (código de la rama), a 320, 390, 768, 1280, 1366 y 1920: valo
 arrastre, ancho con botones, borde y doble clic, recarga, búsqueda y orden parciales, Restablecer, recorrido con teclado, «Ver en USD»,
 rol Vendedor (sin costo), sin cotización y catálogo dolarizado; sin desborde horizontal de la página y consola limpia.
 
-**Pendiente o riesgo conocido:** con el catálogo dolarizado, la tarjeta angosta sigue mostrando la línea de costo a cualquier usuario,
-como antes (decisión: sin cambio). Con muchas columnas, la tabla se desplaza dentro de su contenedor (Producto no baja de 16rem).
+**Pendiente o riesgo conocido:** con muchas columnas, la tabla se desplaza dentro de su contenedor (Producto no baja de 16rem).
+
+**Costo en teléfono y tablet (2026-12-20, pedido del propietario al autorizar la previsualización):** con el catálogo dolarizado, la
+tarjeta mostraba la línea «Costo $ … · ref. US$ …» a cualquier usuario (y el HTML la traía también en escritorio, oculta por CSS).
+Ahora sale con la misma regla que las columnas Costo y Costo US$: solo si la lista de columnas del usuario trae Costo
+(`productos.update`), igual en cualquier dispositivo. El margen sigue visible para todos. Prueba HTTP en `CatalogoColumnasHttpTests`
+(falla con la línea sin la condición).
 
 ## Ayuda / Centro de ayuda — prototipo Ventas y Moneda (2026-12-20)
 
