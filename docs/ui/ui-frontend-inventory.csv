@@ -282,6 +282,7 @@ razor,propio,Views/Shared,Views/Shared/_SeguridadRolesTab.cshtml,258
 razor,propio,Views/Shared,Views/Shared/_SeguridadTabNav.cshtml,25
 razor,propio,Views/Shared,Views/Shared/_SeguridadUsuariosTab.cshtml,576
 razor,propio,Views/Shared,Views/Shared/_TablaColumnaEncabezado.cshtml,21
+razor,propio,Views/Shared,Views/Shared/_TablaColumnasBoton.cshtml,13
 razor,propio,Views/Shared,Views/Shared/_TablaColumnasPanel.cshtml,40
 razor,propio,Views/Shared,Views/Shared/_TicketModal.cshtml,142
 razor,propio,Views/Shared,Views/Shared/_TicketPanel.cshtml,139
@@ -341,7 +342,7 @@ css,propio,wwwroot/css,wwwroot/css/erp-ayuda.css,203
 css,propio,wwwroot/css,wwwroot/css/erp-legible.css,635
 css,propio,wwwroot/css,wwwroot/css/erp-listado.css,247
 css,propio,wwwroot/css,wwwroot/css/erp-responsive-system.css,105
-css,propio,wwwroot/css,wwwroot/css/erp-tabla-columnas.css,281
+css,propio,wwwroot/css,wwwroot/css/erp-tabla-columnas.css,283
 css,propio,wwwroot/css,wwwroot/css/erp-table-cards.css,209
 css,propio,wwwroot/css,wwwroot/css/horizontal-scroll-affordance.css,86
 css,propio,wwwroot/css,wwwroot/css/inventario-pantallas.css,1646

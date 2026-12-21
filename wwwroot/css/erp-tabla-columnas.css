@@ -176,8 +176,10 @@
     display: none;
 }
 
+/* En tarjetas no hay columnas que elegir. Sin botones de fila debajo, el encabezado quedaría vacío: se va entero. */
 @media (width < 640px) {
-    .erp-columnas-abrir {
+    .erp-columnas-abrir,
+    .erp-columnas-celda:not([abbr]) {
         display: none;
     }
 }
