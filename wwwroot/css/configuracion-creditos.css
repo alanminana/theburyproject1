@@ -324,16 +324,57 @@
 }
 
 /* ---------- 6. Recálculo de puntajes -------------------------------------- */
-.cfg-pasos { display: grid; gap: 1rem; margin: 0; padding: 0; list-style: none; }
-@container (min-width: 48rem) {
-    .cfg-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 66rem; }
+.cfg-pasos {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+    max-width: 66rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
-.cfg-paso { display: flex; flex-direction: column; gap: .75rem; padding: 1.25rem; border: 1px solid var(--pal-neutral-750); border-radius: .75rem; background: var(--pal-neutral-900); }
-.cfg-paso--escribe { border-color: color-mix(in srgb, var(--pal-warning-500) 45%, transparent); }
-.cfg-paso h2 { font-size: var(--erp-fs-seccion); font-weight: 700; color: var(--erp-text); }
-.cfg-paso p { color: var(--erp-fg-1); }
-.cfg-paso form { margin-top: auto; padding-top: .25rem; }
-.cfg-paso button:disabled { opacity: .55; cursor: progress; }
-.cfg-ocupado { font-weight: 600; color: var(--erp-text); }
-.cfg-ocupado:empty { display: none; }
-.cfg-ids { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+@container (min-width: 48rem) {
+    .cfg-pasos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.cfg-paso {
+    display: flex;
+    flex-direction: column;
+    gap: .75rem;
+    padding: 1.25rem;
+    background: var(--erp-surface);
+    border: 1px solid var(--pal-neutral-800);
+    border-radius: 1rem;
+}
+
+/* El paso que guarda: además del título, se distingue por el borde. */
+.cfg-paso--escribe {
+    border-color: color-mix(in srgb, var(--pal-warning-500) 45%, transparent);
+}
+
+.cfg-paso h2 {
+    font-size: var(--erp-fs-seccion);
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.cfg-paso form {
+    margin-top: auto;
+}
+
+.cfg-ocupado {
+    font-weight: 600;
+}
+
+.cfg-ocupado:empty {
+    display: none;
+}
+
+.cfg-ids {
+    margin-top: .25rem;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+}

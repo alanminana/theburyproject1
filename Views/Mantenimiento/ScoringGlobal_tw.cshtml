@@ -1,94 +1,71 @@
+@* Recálculo de puntajes: primero mirar (no guarda nada), después aplicar (pide confirmación). Los dos formularios comparten el bloqueo
+   de doble envío de credito-personal-config.js ([data-cfg-recalculo] y [data-cfg-ocupado]). *@
 @{
-    ViewData["Title"] = "Recálculo global de scoring";
-    ViewData["MetaDescription"] = "Recalcula el scoring de comportamiento de todos los clientes activos, en lotes, con vista previa opcional.";
-    var idsFallidos = TempData["RecalculoGlobalIdsFallidos"] as string;
-    // El resultado de una operación masiva queda fijo junto a la acción (no es un aviso que se desvanece).
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Recálculo de puntajes";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Puntajes;
+    ViewData["CfgSubtitulo"] = "Vuelve a calcular el puntaje de todos los clientes activos. De ese puntaje depende cuánto pueden comprar a crédito.";
+
+    // El resultado queda fijo en la pantalla: no es un aviso que se desvanece.
     var resultado = TempData["RecalculoGlobalMensaje"] as string;
     var tono = TempData["RecalculoGlobalTono"] as string ?? "success";
     var icono = tono switch { "error" => "error", "warning" => "warning", _ => "task_alt" };
+    var fallidos = (TempData["RecalculoGlobalIdsFallidos"] as string ?? "").Split(", ", StringSplitOptions.RemoveEmptyEntries);
 }
 
 @section Styles {
     <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/configuracion-creditos.css" asp-append-version="true" />
 }
 
-<partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml"
-         view-data='new ViewDataDictionary(ViewData) { { "ConfigPagoTab", "puntajes" }, { "CfgSubtitulo", "Recálculo de puntajes: actualiza el puntaje de comportamiento de los clientes activos." } }' />
+<div class="erp-legible cfg-page">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-<div class="cfg-page">
     @if (!string.IsNullOrWhiteSpace(resultado))
     {
-        <div class="alert-erp alert-erp-@tono cfg-resultado" role="@(tono == "error" ? "alert" : "status")" data-recalculo-resultado="@tono">
+        <div class="alert-erp alert-erp-@tono cfg-angosto" role="@(tono == "error" ? "alert" : "status")" data-recalculo-resultado="@tono">
             <span class="material-symbols-outlined" aria-hidden="true">@icono</span>
-            <span>@resultado</span>
-        </div>
-    }
-    @if (!string.IsNullOrWhiteSpace(idsFallidos))
-    {
-        <div class="alert-erp alert-erp-warning cfg-resultado">
-            <span class="material-symbols-outlined" aria-hidden="true">warning</span>
             <div>
-                Ids de clientes fallidos en la última corrida:
-                <p class="cfg-ids">@idsFallidos</p>
+                <p>@resultado</p>
+                @if (fallidos.Length > 0)
+                {
+                    <p class="cfg-ids">
+                        Sin calcular:
+                        @foreach (var id in fallidos)
+                        {
+                            <a asp-controller="Cliente" asp-action="Details" asp-route-id="@id" class="erp-enlace">cliente @id</a>
+                        }
+                    </p>
+                }
             </div>
         </div>
     }
 
-    <div class="cfg-layout">
-        <div class="cfg-main">
-            <section class="cfg-card" aria-labelledby="cfgsc-title">
-                <h2 id="cfgsc-title" class="cfg-titulo">
-                    <span class="material-symbols-outlined" aria-hidden="true">sync</span> Recálculo global de scoring
-                </h2>
-                <p class="cfg-desc">
-                    Recalcula el puntaje de comportamiento (<code>PuntajeCliente</code>) de todos los clientes activos, en lotes,
-                    con el mismo servicio y la misma fórmula que el recálculo individual de la ficha de cliente.
-                    No se ejecuta automáticamente: solo corre cuando se dispara desde acá.
-                </p>
-
-                <ol class="cfg-pasos" data-cfg-recalculo>
-                    <li class="cfg-paso">
-                        <h3>1. Revisar</h3>
-                        <p>La <strong>vista previa</strong> calcula cuántos puntajes cambiarían, sin persistir ningún cambio ni escribir historial.</p>
-                        <form asp-action="RecalcularScoringGlobal" method="post" data-prevent-double-submit>
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="preview" value="true" />
-                            <button type="submit" class="btn-erp-secondary">
-                                <span class="material-symbols-outlined text-base" aria-hidden="true">visibility</span>
-                                Vista previa (no persiste nada)
-                            </button>
-                        </form>
-                    </li>
-                    <li class="cfg-paso cfg-paso--escribe">
-                        <h3>2. Aplicar</h3>
-                        <p>La <strong>ejecución</strong> persiste y solo registra en el historial a los clientes cuyo puntaje efectivamente cambió. Pide confirmación.</p>
-                        <form asp-action="RecalcularScoringGlobal" method="post"
-                              data-confirm="Esto va a recalcular y persistir el scoring de TODOS los clientes activos. ¿Continuar?" data-confirm-title="Ejecutar recálculo global" data-confirm-label="Ejecutar" data-confirm-tone="primary">
-                            @Html.AntiForgeryToken()
-                            <input type="hidden" name="preview" value="false" />
-                            <button type="submit" class="btn-erp-success">
-                                <span class="material-symbols-outlined text-base" aria-hidden="true">play_arrow</span>
-                                Ejecutar recálculo global
-                            </button>
-                        </form>
-                    </li>
-                </ol>
-                <p class="cfg-ocupado" data-cfg-ocupado role="status"></p>
-            </section>
-        </div>
-
-        <aside class="cfg-aside" aria-labelledby="cfgsc-tener">
-            <section class="cfg-card">
-                <h2 id="cfgsc-tener" class="cfg-titulo">Para tener en cuenta</h2>
-                <ul class="cfg-lista">
-                    <li><span class="material-symbols-outlined" aria-hidden="true">rule</span><span>Sirve para corregir puntajes guardados que quedaron desactualizados tras un cambio de regla de scoring.</span></li>
-                    <li><span class="material-symbols-outlined" aria-hidden="true">error_outline</span><span>Si un cliente falla, el lote continúa con el resto y los ids fallidos se listan en esta pantalla.</span></li>
-                </ul>
-            </section>
-        </aside>
-    </div>
+    <ol class="cfg-pasos" data-cfg-recalculo>
+        <li class="cfg-paso">
+            <h2>1. Mirar sin guardar</h2>
+            <p>Te dice a cuántos clientes les cambiaría el puntaje. No guarda nada.</p>
+            <form asp-action="RecalcularScoringGlobal" method="post" data-prevent-double-submit>
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="preview" value="true" />
+                <button type="submit" class="btn-erp-primary">Ver qué cambiaría</button>
+            </form>
+        </li>
+        <li class="cfg-paso cfg-paso--escribe">
+            <h2>2. Guardar los puntajes nuevos</h2>
+            <p>Cada cambio queda en el historial del cliente. Los puntajes puestos a mano no cambian.</p>
+            <form asp-action="RecalcularScoringGlobal" method="post"
+                  data-confirm="Se van a guardar los puntajes nuevos de los clientes activos. Puede cambiar cuánto puede comprar a crédito cada uno. No se puede deshacer." data-confirm-title="Aplicar los puntajes nuevos" data-confirm-label="Aplicar" data-confirm-tone="primary">
+                @Html.AntiForgeryToken()
+                <input type="hidden" name="preview" value="false" />
+                <button type="submit" class="btn-erp-secondary">Aplicar</button>
+            </form>
+        </li>
+    </ol>
+    <p class="cfg-ocupado" data-cfg-ocupado role="status"></p>
 </div>
 
 @section Scripts {
     <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
+    <script src="~/js/credito-personal-config.js" asp-append-version="true"></script>
 }

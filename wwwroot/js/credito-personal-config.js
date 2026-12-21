@@ -376,8 +376,8 @@
             if (acciones.dataset.enviando === '1') { e.preventDefault(); return; }
             acciones.dataset.enviando = '1';
             ocupado.textContent = e.target.elements.preview.value === 'true'
-                ? 'Calculando la vista previa. No cierres la página.'
-                : 'Recalculando y guardando los puntajes. No cierres la página.';
+                ? 'Calculando qué cambiaría. No cierres la página.'
+                : 'Guardando los puntajes nuevos. No cierres la página.';
             window.setTimeout(function () {
                 $$('button[type="submit"]', acciones).forEach(function (b) { b.disabled = true; });
             }, 0);
