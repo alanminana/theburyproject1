@@ -30,6 +30,8 @@ public class NavegacionModulosTests
     // Un solo permiso: la entrada del módulo abre directamente la pantalla que ese permiso habilita.
     [Theory]
     [InlineData("ventas.view", "Ventas", "Venta/Index")]
+    [InlineData("cotizaciones.view", "Ventas", "Cotizacion/Listado")]
+    [InlineData("devoluciones.view", "Ventas", "Devolucion/Index")]
     [InlineData("clientes.view", "Clientes", "Cliente/Index")]
     [InlineData("creditos.view", "Clientes", "Credito/Index")]
     [InlineData("clientes.viewdocs", "Clientes", "DocumentoCliente/Index")]
@@ -112,7 +114,8 @@ public class NavegacionModulosTests
     [InlineData("Catalogo", "Index")]
     [InlineData("Proveedor", "Details")]
     [InlineData("CuentaPorPagar", "Pagar")]
-    [InlineData("Venta", "Index")]
+    [InlineData("Venta", "Create")]
+    [InlineData("Venta", "Details")]
     public void EstasPantallas_NoLlevanBarraDeModulo(string controlador, string accion)
     {
         var superAdmin = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "SuperAdmin")], "test"));

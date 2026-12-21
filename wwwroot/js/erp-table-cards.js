@@ -111,5 +111,11 @@
         if (mq.addEventListener) mq.addEventListener('change', onChange); else mq.addListener(onChange);
     }
 
+    // Para una pantalla que reemplaza la tabla entera al buscar.
+    window.TheBury = window.TheBury || {};
+    window.TheBury.iniciarTarjetas = function (raiz) {
+        Array.prototype.forEach.call(raiz.querySelectorAll('table[data-erp-cards]'), init);
+    };
+
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

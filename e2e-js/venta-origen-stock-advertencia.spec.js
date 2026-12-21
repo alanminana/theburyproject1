@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * O-2 — Advertencia «la cantidad supera el stock no trazado» del asistente de Venta (wwwroot/js/venta-create.js).
+ * O-2 — Advertencia «la cantidad supera el stock común» al agregar un producto a la venta (wwwroot/js/venta-create.js).
  *
  * Con un producto flexible que tiene unidades físicas y stock no trazado en 0, el asistente elige por defecto la
  * unidad física; la advertencia no aplica y no debe quedar a la vista. Antes se calculaba antes de configurar el
@@ -41,6 +41,7 @@ const BODY = `
     </div>
     <div id="advertencia-stock-sin-identificar" class="hidden"></div>
   </div>
+  <table><tbody id="tbody-detalles"></tbody></table><div id="detalles-hidden-inputs"></div>
 </div>`;
 
 function producto(over) {
@@ -95,10 +96,31 @@ test('stock no trazado: la cantidad que lo supera muestra la advertencia y elegi
 
     await page.fill('#txt-cantidad', '3');
     await expect(advertencia(page)).toBeVisible();
-    await expect(advertencia(page)).toContainText('supera el stock no trazado');
+    await expect(advertencia(page)).toContainText('supera el stock común');
 
     await page.locator('#radio-origen-unidad').check();
     await expect(advertencia(page)).toBeHidden();
     await expect(page.locator('#txt-cantidad')).toHaveValue('1');
     expect(errors).toEqual([]);
+});
+
+test('aceptar un precio nuevo cambia solo ese producto, aunque otro se llame igual', async ({ page }) => {
+    await page.route(`${ORIGIN}/**`, (route) => route.fulfill(route.request().url() === `${ORIGIN}/`
+        ? { contentType: 'text/html', body: `<!doctype html><html><head><meta charset="utf-8"><style>.hidden{display:none}</style></head><body>${BODY}</body></html>` }
+        : { contentType: 'application/json', body: '[]' }));
+    await page.addInitScript(() => {
+        const silla = (productoId, precioUnitario) => ({ productoId, nombre: 'Silla', cantidad: 1, precioUnitario, descuento: 0, subtotal: precioUnitario, stock: 5 });
+        Object.assign(window, { ventaInicial: { detalles: [silla(7, 100), silla(8, 200)] } });
+    });
+    await page.goto(`${ORIGIN}/`);
+    await page.addScriptTag({ path: SHARED_UI_JS });
+    await page.addScriptTag({ content: fs.readFileSync(VENTA_JS, 'utf8') });
+
+    await page.evaluate(() => document.dispatchEvent(new CustomEvent('venta:importes-aceptados', {
+        detail: { cambios: [{ concepto: 'Precio del producto', detalle: 'Silla', anterior: 100, nuevo: 120, productoId: 7 }] },
+    })));
+
+    const precio = (/** @type {number} */ i) => page.locator(`#detalles-hidden-inputs [name="Detalles[${i}].PrecioUnitario"]`);
+    await expect(precio(0)).toHaveValue(/^120([.,]0+)?$/);
+    await expect(precio(1)).toHaveValue(/^200([.,]0+)?$/);
 });

@@ -102,8 +102,10 @@ centra la pestaña activa y se atenúa el borde que todavía tiene pestañas ocu
   (`data-col` en cada una); lo oculto por defecto sale marcado del servidor para que la página sin JavaScript ya muestre lo de siempre.
   Solo en la tabla de escritorio: la tarjeta angosta conserva su composición. El ancho elegido es un mínimo (nunca recorta un importe).
   Mover y cambiar el ancho tienen alternativa con botones (no solo arrastre). La preferencia es del navegador, por usuario, con clave
-  versionada; las columnas de datos sensibles se filtran por permiso en el servidor, no se ocultan en el cliente. Referencia: Inventario ›
-  Productos (`inventario-productos-columnas.js`).
+  versionada; las columnas de datos sensibles se filtran por permiso en el servidor, no se ocultan en el cliente. Componente compartido:
+  `erp-tabla-columnas.js` (Inventario › Productos, Ventas, Cotizaciones y Devoluciones).
+- Pantalla nueva o rediseñada: escala de lectura cómoda (`erp-legible`, catálogo §3). Texto de 16 px (15 en tablas, 13 como piso en
+  pastillas y encabezados), contraste 7:1, controles de 40 px (44 los principales), sin mayúsculas sostenidas.
 
 ## 7. Mobile
 
@@ -208,7 +210,7 @@ Mínimo exigible en toda pantalla:
 - Eliminar CSS muerto solo con evidencia (sin selector usado en el HTML renderizado real).
 - No reorganizar ni fusionar reglas existentes solo por estética.
 - Respetar `@media (prefers-reduced-motion: reduce)` en animaciones nuevas.
-- Motion (referencia: `wwwroot/css/venta-motion.css`): solo explica continuidad, feedback o
+- Motion: solo explica continuidad, feedback o
   estado; nada decorativo ni que haga esperar al operador. Duraciones 100–150 ms feedback,
   150–300 ms cambio de estado, 200–300 ms overlay/navegación; salida más rápida que entrada.
   Solo `transform`/`opacity`/color. Con reduced-motion se quita el desplazamiento y se
@@ -374,7 +376,8 @@ navegador real. No hacer push sin autorización explícita.
 |---|---|
 | Global / `_Layout` (`Views/Shared/_Layout.cshtml`) | `main` único, skip link, sidebar, header, permisos por sección, modales globales |
 | Catálogo / Inventario (`Views/Catalogo/Index_tw.cshtml`) | patrón de header sin hero (§4): título solo en la barra global, acciones primarias integradas a la cabecera del card de tabs/contenido |
-| Venta / Index (`Views/Venta/Index_tw.cshtml`, `ventas-index.css`, `venta-index.js`, `venta-index-rework.js`) | listados ERP, tabla desktop + cards mobile paritarias, tabs responsive accesibles, paginación server-rendered, filtros preservados, acciones normalizadas, sticky mobile, header sin hero (§4) |
+| Venta / Index (`Views/Venta/Index_tw.cshtml`, `_VentasResultados`, `erp-listado.css`, `erp-listado.js`) | listado de lectura cómoda: filtros rápidos con contador, búsqueda y orden server-rendered, columnas configurables, una acción a la vista y el resto en «Más», tarjetas en el teléfono |
+| Venta / Details y Completar venta (`Details_tw`, `_VentaWizardForm`) | `erp-legible`: una acción principal por estado, secciones plegables con su resumen, decisiones en `<dialog>`, pasos con «Volver» y «Continuar» fijos |
 
 No asumir que toda pantalla nueva debe copiar literalmente `Venta/Index`; debe seguir
 las mismas reglas de este documento, con el layout que su contenido requiera.

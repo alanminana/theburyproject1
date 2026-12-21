@@ -13,8 +13,9 @@ public sealed record ComparacionImportesViewModel(
     public decimal? Diferencia => TotalNuevo - TotalAnterior;
 }
 
-/// <summary>Un precio unitario del catálogo (producto, armado o envío) distinto del guardado.</summary>
-public sealed record CambioImporteViewModel(string Concepto, string Detalle, decimal Anterior, decimal Nuevo)
+/// <summary>Un precio unitario del catálogo (producto, armado o envío) distinto del guardado. <c>ProductoId</c> solo va en el precio de un producto:
+/// dos productos pueden llamarse igual.</summary>
+public sealed record CambioImporteViewModel(string Concepto, string Detalle, decimal Anterior, decimal Nuevo, int? ProductoId = null)
 {
     public decimal Diferencia => Nuevo - Anterior;
 }

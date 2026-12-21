@@ -35,8 +35,8 @@ const MODULOS = {
         { name: 'dashboard', url: '/Dashboard', title: /Dashboard/, landmark: p => p.getByRole('heading', { name: 'Accesos rápidos' }) },
     ],
     Venta: [
-        { name: 'venta-index', url: '/Venta', title: /Centro de Ventas/, landmark: p => p.getByRole('heading', { name: 'Centro de Ventas' }) },
-        { name: 'venta-create', url: '/Venta/Create', title: /Nueva Venta|Centro de Ventas/, landmark: p => p.getByText('Nueva Venta').first() },
+        { name: 'venta-index', url: '/Venta', title: /Ventas/, landmark: p => p.getByRole('heading', { name: 'Ventas', exact: true }) },
+        { name: 'venta-create', url: '/Venta/Create', title: /Nueva venta/, landmark: p => p.getByRole('heading', { name: 'Productos' }) },
         { name: 'venta-details', url: primerDetalle('/Venta', /^\/Venta\/Details\/\d+$/), title: /Detalle|Venta/, landmark: p => p.locator('main h1').first() },
     ],
     Caja: [

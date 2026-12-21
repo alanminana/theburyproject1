@@ -1,14 +1,30 @@
-﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations;
 using TheBuryProject.Models.Enums;
 
 namespace TheBuryProject.ViewModels
 {
+    /// <summary>Filtros rápidos del listado de ventas (Helpers/ListadoVentas).</summary>
+    public enum VistaVentas
+    {
+        Todas = 0,
+        PorAutorizar = 1,
+        PorConfirmar = 2,
+        PorEntregar = 3
+    }
+
     // VENTA-UI-04B: hereda PageNumber/PageSize de PaginationViewModel para la
     // paginación server-rendered de la pestaña Operaciones de Venta/Index. No afecta
     // AplicarFiltros (VentaService.cs) ni a ClienteController.Details, que solo leen
     // los campos de filtro propios de esta clase.
     public class VentaFilterViewModel : PaginationViewModel
     {
+        /// <summary>Número de venta, o nombre, apellido o documento del cliente. Con varias palabras, tienen que estar todas.</summary>
+        [Display(Name = "Buscar")]
+        public string? Buscar { get; set; }
+
+        /// <summary>Filtro rápido elegido. Lo aplica el listado sobre lo que devuelve el servicio, no la consulta.</summary>
+        public VistaVentas Vista { get; set; }
+
         [Display(Name = "Cliente")]
         public int? ClienteId { get; set; }
 

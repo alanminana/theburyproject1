@@ -38,16 +38,36 @@ public class EstadoUiHelpersTests
     public void NotaCreditoUi_EstadoNCClass(EstadoNotaCredito estado, string clase) => Assert.Equal(clase, NotaCreditoUi.EstadoNCClass(estado));
 
     [Theory]
-    [InlineData(EstadoCotizacion.Borrador, "quote-state-badge", "Borrador", "fiber_manual_record")]
-    [InlineData(EstadoCotizacion.Emitida, "quote-state-badge quote-state-badge--emitida", "Emitida", "pending")]
-    [InlineData(EstadoCotizacion.Vencida, "quote-state-badge quote-state-badge--vencida", "Vencida", "schedule")]
-    [InlineData(EstadoCotizacion.ConvertidaAVenta, "quote-state-badge quote-state-badge--convertida", "Convertida", "check_circle")]
-    [InlineData(EstadoCotizacion.Cancelada, "quote-state-badge quote-state-badge--cancelada", "Cancelada", "cancel")]
-    public void CotizacionEstadoUi_Badge(EstadoCotizacion estado, string clase, string texto, string icono)
+    [InlineData(EstadoCotizacion.Borrador, null, "badge-erp-neutral", "Borrador", null)]
+    [InlineData(EstadoCotizacion.Emitida, null, "badge-erp-info", "Vigente", null)]
+    [InlineData(EstadoCotizacion.Emitida, "2026-12-25", "badge-erp-info", "Vigente", "Vence el 25/12/2026")]
+    [InlineData(EstadoCotizacion.Emitida, "2026-12-24", "badge-erp-warning", "Por vencer", "Vence en 3 días")]
+    [InlineData(EstadoCotizacion.Emitida, "2026-12-22", "badge-erp-warning", "Por vencer", "Vence mañana")]
+    [InlineData(EstadoCotizacion.Emitida, "2026-12-21", "badge-erp-warning", "Por vencer", "Vence hoy")]
+    [InlineData(EstadoCotizacion.Emitida, "2026-12-20", "badge-erp-danger", "Vencida", "Venció el 20/12/2026")]
+    [InlineData(EstadoCotizacion.Vencida, "2026-12-15", "badge-erp-danger", "Vencida", "Venció el 15/12/2026")]
+    [InlineData(EstadoCotizacion.ConvertidaAVenta, "2026-12-15", "badge-erp-success", "Pasada a venta", null)]
+    [InlineData(EstadoCotizacion.Cancelada, "2026-12-15", "badge-erp-neutral", "Cancelada", null)]
+    public void CotizacionEstadoUi_EstadoYVencimientoEnPalabras(EstadoCotizacion estado, string? vence, string clase, string texto, string? vencimiento)
     {
-        Assert.Equal(clase, CotizacionEstadoUi.QuoteBadgeClass(estado));
-        Assert.Equal(texto, CotizacionEstadoUi.QuoteBadgeLabel(estado));
-        Assert.Equal(icono, CotizacionEstadoUi.QuoteBadgeIcon(estado));
+        var hoy = new DateTime(2026, 12, 21);
+        DateTime? fecha = vence is null ? null : DateTime.Parse(vence, System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.Equal("badge-erp " + clase, CotizacionEstadoUi.Clase(estado, fecha, hoy));
+        Assert.Equal(texto, CotizacionEstadoUi.Texto(estado, fecha, hoy));
+        Assert.Equal(vencimiento, CotizacionEstadoUi.Vencimiento(estado, fecha, hoy));
+    }
+
+    [Fact]
+    public void CotizacionEstadoUi_LaQueVenceHoySirveTodoElDia_AunqueSeHayaGuardadoConHora()
+    {
+        // Mismo criterio que la conversión: vence al terminar su día en Argentina (las horas límite, en CotizacionHoraArgentinaTests).
+        var hoy = new DateTime(2026, 12, 21);
+        var conHora = hoy.AddHours(18);
+
+        Assert.False(CotizacionEstadoUi.EstaVencida(EstadoCotizacion.Emitida, conHora, hoy));
+        Assert.Equal("Vence hoy", CotizacionEstadoUi.Vencimiento(EstadoCotizacion.Emitida, conHora, hoy));
+        Assert.True(CotizacionEstadoUi.EstaVencida(EstadoCotizacion.Emitida, conHora, hoy.AddDays(1)));
     }
 
     [Theory]

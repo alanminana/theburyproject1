@@ -1,66 +1,53 @@
 @model IReadOnlyList<TheBuryProject.ViewModels.RazonAutorizacion>
-
-<div class="border-t border-slate-800 px-6 py-5">
-    <h3 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Razones de autorización</h3>
-
-    @if (Model.Any())
+@* Por qué la venta necesita autorización. Sin CSS propio: se dibuja igual en el detalle y en el asistente. *@
+<ul class="grid gap-3" aria-label="Motivos de la autorización">
+    @foreach (var razon in Model)
     {
-        <ul class="space-y-3">
-            @foreach (var razon in Model)
+        // PUN-ML10-F: usar los campos tipados (nunca mezclar días y dinero). Si solo existe el legacy ValorAsociado se interpreta
+        // con la Unidad explícita; sin Unidad se asume monto.
+        var monto = razon.MontoAsociado
+            ?? (razon.Unidad == TheBuryProject.ViewModels.UnidadValorAsociado.Monto ? razon.ValorAsociado : null)
+            ?? (razon.Unidad == null && razon.DiasAsociado == null ? razon.ValorAsociado : null);
+        var dias = razon.DiasAsociado
+            ?? (razon.Unidad == TheBuryProject.ViewModels.UnidadValorAsociado.Dias ? (int?)razon.ValorAsociado : null);
+        <li>
+            @if (razon.Descripcion?.StartsWith(razon.TipoDisplay, StringComparison.OrdinalIgnoreCase) == true)
             {
-                <li class="rounded-lg border border-amber-900/40 bg-amber-950/10 p-4">
-                    <div class="flex flex-wrap items-start justify-between gap-3">
-                        <div class="space-y-1">
-                            <p class="text-xs font-bold uppercase tracking-wide text-amber-400">@razon.TipoDisplay</p>
-                            <p class="text-sm text-slate-200">@razon.Descripcion</p>
-                            @if (razon.Autorizada)
-                            {
-                                <p class="text-xs font-semibold text-emerald-400" data-razon-estado="autorizada">Autorizada@(string.IsNullOrWhiteSpace(razon.AutorizadaPor) ? "" : $" por {razon.AutorizadaPor}")@(razon.FechaAutorizacion.HasValue ? $" el {razon.FechaAutorizacion.Value.AHoraComercial():dd/MM/yyyy HH:mm}" : "")</p>
-                            }
-                            else if (Model.Any(r => r.Autorizada))
-                            {
-                                <p class="text-xs font-semibold text-amber-400" data-razon-estado="pendiente">Pendiente de autorización</p>
-                            }
-                            @if (!string.IsNullOrWhiteSpace(razon.DetalleAdicional))
-                            {
-                                <p class="text-xs text-slate-400">@razon.DetalleAdicional</p>
-                            }
-                        </div>
-                        @{
-                            // PUN-ML10-F: usar los campos tipados (nunca mezclar días y dinero bajo
-                            // la misma etiqueta "Monto"). Si sólo existe el legacy ValorAsociado
-                            // (registro previo a ML10-F sin MontoAsociado/DiasAsociado), se interpreta
-                            // con la Unidad explícita; sin Unidad se asume monto (comportamiento previo).
-                            var mostrarMonto = razon.MontoAsociado
-                                ?? (razon.Unidad == TheBuryProject.ViewModels.UnidadValorAsociado.Monto ? razon.ValorAsociado : null)
-                                ?? (razon.Unidad == null && razon.DiasAsociado == null ? razon.ValorAsociado : null);
-                            var mostrarDias = razon.DiasAsociado
-                                ?? (razon.Unidad == TheBuryProject.ViewModels.UnidadValorAsociado.Dias ? (int?)razon.ValorAsociado : null);
-                        }
-                        @if (mostrarMonto.HasValue || mostrarDias.HasValue || razon.ValorLimite.HasValue)
-                        {
-                            <div class="shrink-0 text-right text-xs text-slate-400">
-                                @if (mostrarMonto.HasValue)
-                                {
-                                    <p>Monto: <span class="font-semibold text-white">@mostrarMonto.Value.ToString("C2")</span></p>
-                                }
-                                else if (mostrarDias.HasValue)
-                                {
-                                    <p>Días: <span class="font-semibold text-white">@mostrarDias.Value</span></p>
-                                }
-                                @if (razon.ValorLimite.HasValue)
-                                {
-                                    <p>Límite: <span class="font-semibold text-white">@razon.ValorLimite.Value.ToString("C2")</span></p>
-                                }
-                            </div>
-                        }
-                    </div>
-                </li>
+                <strong>@razon.Descripcion</strong>
             }
-        </ul>
+            else
+            {
+                <strong>@razon.TipoDisplay.</strong> @razon.Descripcion
+            }
+            @if (!string.IsNullOrWhiteSpace(razon.DetalleAdicional))
+            {
+                <span class="block">@razon.DetalleAdicional</span>
+            }
+            @if (monto.HasValue || dias.HasValue || razon.ValorLimite.HasValue)
+            {
+                <span class="block">
+                    @if (monto.HasValue)
+                    {
+                        <text>Monto: <strong>@monto.Value.ToString("C2")</strong></text>
+                    }
+                    else if (dias.HasValue)
+                    {
+                        <text>Días: <strong>@dias.Value</strong></text>
+                    }
+                    @if (razon.ValorLimite.HasValue)
+                    {
+                        <text>@(monto.HasValue || dias.HasValue ? " · " : "")Límite: <strong>@razon.ValorLimite.Value.ToString("C2")</strong></text>
+                    }
+                </span>
+            }
+            @if (razon.Autorizada)
+            {
+                <span class="block" data-razon-estado="autorizada">Autorizada@(string.IsNullOrWhiteSpace(razon.AutorizadaPor) ? "" : $" por {razon.AutorizadaPor}")@(razon.FechaAutorizacion.HasValue ? $" el {razon.FechaAutorizacion.Value.AHoraComercial():dd/MM/yyyy HH:mm}" : "")</span>
+            }
+            else if (Model.Any(r => r.Autorizada))
+            {
+                <span class="block" data-razon-estado="pendiente">Pendiente de autorización</span>
+            }
+        </li>
     }
-    else
-    {
-        <p class="text-sm text-slate-500">No hay detalle estructurado de las razones de autorización disponible para esta venta.</p>
-    }
-</div>
+</ul>

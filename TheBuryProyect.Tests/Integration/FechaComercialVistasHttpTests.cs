@@ -85,6 +85,33 @@ public class FechaComercialVistasHttpTests : IClassFixture<FactoryRelojFranjaCri
 
         var html = await GetHtmlAsync("/Venta/Create");
 
+        Assert.Equal(HoyComercial, Attr(Tag(html, "cotizacion-fecha-vencimiento"), "min"));
+        // Primera cuota: propone un mes calendario y deja elegir desde hoy; data-fecha="hoy" pisaba la propuesta con el día de la venta.
+        var primeraCuota = Tag(html, "cotizacion-credito-fecha");
+        Assert.Equal((HoyComercial, "2026-12-10", "futura"), (Attr(primeraCuota, "min"), Attr(primeraCuota, "value"), Attr(primeraCuota, "data-fecha")));
+        Assert.DoesNotContain($"min=\"{DiaUtc}\"", html);
+        // «Nueva venta» es el cotizador: el formulario por pasos no se dibuja.
+        Assert.DoesNotContain("id=\"venta-form\"", html);
+    }
+
+    [Fact]
+    public async Task VentaCreate_AlVolverConErrores_ConservaLoCargado_YSusFechasSonElDiaComercial()
+    {
+        await _factory.SeedTestUserAsync();
+        await SembrarCajaAbiertaAsync();
+
+        var client = _factory.CreateAuthenticatedClient();
+        var token = Regex.Match(await client.GetStringAsync("/Venta/Create"), "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+
+        var respuesta = await client.PostAsync("/Venta/Create", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token, ["IdempotencyKey"] = Guid.NewGuid().ToString(), ["Observaciones"] = "Entregar por la tarde"
+        }));
+        var html = WebUtility.HtmlDecode(await respuesta.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Contains("id=\"venta-form\"", html);
+        Assert.Contains("Entregar por la tarde", html);
         Assert.Equal(HoyComercial, Attr(Tag(html, "txt-fecha-vencimiento-cheque"), "min"));
         var fechaVenta = Regex.Match(html, @"<input[^>]*\bname=""FechaVenta""[^>]*>", RegexOptions.Singleline).Value;
         Assert.Equal(HoyComercial, Attr(fechaVenta, "min"));

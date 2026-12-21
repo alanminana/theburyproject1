@@ -10,46 +10,19 @@
     ViewData["Title"] = $"Confirmar {venta.Numero}";
     var enUsd = venta.MonedaComercial == CodigoMoneda.USD && venta.TotalPactadoUsd is not null;
     var puedeFacturarAhora = Model.PuedeFacturar && !Model.EsCredito;
-    string Usd(decimal? v) => v is { } x ? "US$ " + x.ToString("N2", ar) : "—";
+    string Usd(decimal? v) => v is { } x ? "US$\u00a0" + x.ToString("N2", ar) : "—";
     string Pesos(decimal v) => v.ToString("C2", ar);
-    string tipoPagoDisplay = venta.TipoPago switch
-    {
-        TipoPago.Efectivo => "Efectivo",
-        TipoPago.Transferencia => "Transferencia",
-        TipoPago.TarjetaDebito => "Tarjeta Débito",
-        TipoPago.TarjetaCredito => "Tarjeta Crédito",
-        TipoPago.Cheque => "Cheque",
-        TipoPago.CreditoPersonal => "Crédito Personal",
-        TipoPago.MercadoPago => "Mercado Pago",
-        TipoPago.CuentaCorriente => "Cuenta Corriente",
-        TipoPago.NotaCredito => "Nota de crédito",
-        _ => venta.TipoPago.ToString()
-    };
-    var importeBoton = enUsd ? $"{Usd(venta.TotalPactadoUsd)} ({Pesos(venta.TotalACobrar)})" : Pesos(venta.TotalACobrar);
+    var formaPago = Model.EsCredito ? "Crédito personal" : venta.TipoPago.GetDisplayName();
+    // El descuento general prorrateado ya está restado en el importe de cada producto: se informa, no se vuelve a restar.
+    var descuentoYaRestado = venta.Detalles.Any(d => d.DescuentoGeneralProrrateado > 0);
+    var ajusteMedio = venta.AjusteMedioPagoIntegradoEnTotal() ?? 0m;
 }
 
-<div class="venta-aux-page vs-page" data-venta-confirmacion>
-
-    <header class="vs-header">
-        <a asp-action="Details" asp-route-id="@venta.Id" class="vs-back" aria-label="Volver al detalle de la venta">
-            <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-        </a>
-        <div class="vs-header__text">
-            <p class="vs-eyebrow">Caja · turno propio</p>
-            <div class="vs-title-row">
-                <h1 class="vs-title">Confirmar venta</h1>
-                <span class="vs-status">@venta.EstadoDisplay</span>
-            </div>
-            <p class="vs-subtitle">
-                Revisá la venta tal como la preparó <strong>@(venta.VendedorNombre ?? "el vendedor")</strong>. No se puede modificar
-                desde acá: si algo no coincide, devolvela a quien la preparó.
-            </p>
-        </div>
-    </header>
+<div class="erp-legible venta-detalle" data-venta-confirmacion>
 
     @if (TempData["Error"] is string errorMsg)
     {
-        <div class="vs-notice vs-notice--danger" role="alert">
+        <div class="alert-erp alert-erp-error" role="alert">
             <span class="material-symbols-outlined" aria-hidden="true">error</span>
             <p>@errorMsg</p>
         </div>
@@ -57,186 +30,101 @@
 
     @if (Model.Bloqueos.Count > 0)
     {
-        <section class="vs-notice vs-notice--warning" role="status" id="confirmacion-bloqueos">
-            <span class="material-symbols-outlined" aria-hidden="true">pending_actions</span>
+        <section class="alert-erp alert-erp-warning" role="status" id="confirmacion-bloqueos">
+            <span class="material-symbols-outlined" aria-hidden="true">warning</span>
             <div>
-                <p class="vs-notice__title">Todavía no se puede confirmar</p>
-                <ul>
-                    @foreach (var b in Model.Bloqueos)
-                    {
-                        <li>@b</li>
-                    }
-                </ul>
+                <p><strong>Todavía no se puede confirmar.</strong></p>
+                @foreach (var b in Model.Bloqueos)
+                {
+                    <p>@b</p>
+                }
             </div>
         </section>
     }
 
-    <div class="vs-layout">
-        <div class="vs-main">
+    <header class="erp-seccion venta-detalle__cabecera">
+        <a asp-action="Details" asp-route-id="@venta.Id" class="venta-detalle__volver">
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> <span class="erp-enlace">Volver al detalle</span>
+        </a>
+        <h1 class="erp-encabezado__titulo">Confirmar la venta <span class="whitespace-nowrap">@venta.Numero ·</span> @venta.ClienteNombre</h1>
+        <p>La preparó @(venta.VendedorNombre ?? "el vendedor") y acá no se modifica. Si algo no coincide, volvé sin confirmar y pedile que la corrija.</p>
+    </header>
 
-            <section class="vs-card" aria-labelledby="confirmacion-resumen-titulo">
-                <div class="vs-card__head">
-                    <h2 id="confirmacion-resumen-titulo" class="vs-card__title">
-                        <span class="material-symbols-outlined" aria-hidden="true">shopping_bag</span>
-                        <span class="vs-mono">@venta.Numero</span>
-                    </h2>
-                </div>
-                <div class="vs-card__body">
-                    <dl class="vs-facts">
-                        <div>
-                            <dt>Cliente</dt>
-                            <dd>
-                                @venta.ClienteNombre
-                                @if (!string.IsNullOrWhiteSpace(venta.ClienteDocumento))
-                                {
-                                    <small>@venta.ClienteDocumento</small>
-                                }
-                            </dd>
-                        </div>
-                        <div>
-                            <dt>Forma de pago</dt>
-                            <dd>@tipoPagoDisplay</dd>
-                        </div>
-                        <div>
-                            <dt>Moneda</dt>
-                            <dd>
-                                @if (enUsd)
-                                {
-                                    <text>Dólares (pactada a $ @(venta.CotizacionPactada?.ToString("N2", ar)))</text>
-                                }
-                                else
-                                {
-                                    <text>Pesos</text>
-                                }
-                            </dd>
-                        </div>
-                    </dl>
+    <form asp-action="Confirmacion" asp-route-id="@venta.Id" method="post" data-prevent-double-submit class="venta-detalle" id="form-confirmacion">
+        <input type="hidden" name="huella" value="@Model.Huella" />
+        <input type="hidden" name="claveConfirmacion" value="@Model.ClaveConfirmacion" />
 
-                    <div>
-                        <h3 class="vs-section-label">Productos</h3>
-                        <ul class="vs-lines" id="confirmacion-lineas">
-                            @foreach (var d in venta.Detalles)
-                            {
-                                <li>
-                                    <span class="vs-lines__name">@(d.ProductoNombre ?? "Producto") <span class="vs-lines__qty">× @d.Cantidad</span></span>
-                                    <span class="vs-lines__amount">@Pesos(d.SubtotalFinal > 0 ? d.SubtotalFinal : d.Subtotal)</span>
-                                </li>
-                            }
-                        </ul>
-                    </div>
-
-                    <dl class="vs-totals">
-                        <dt>Subtotal</dt><dd>@Pesos(venta.Subtotal)</dd>
-                        @if (venta.Descuento > 0)
+        <div class="venta-detalle__cuerpo">
+            <section class="erp-seccion" aria-labelledby="confirmacion-productos-titulo">
+                <h2 id="confirmacion-productos-titulo" class="erp-seccion__titulo">Productos</h2>
+                @if (enUsd)
+                {
+                    <p class="venta-detalle__nota">En pesos, como salen en la factura.</p>
+                }
+                <table class="erp-tabla" id="confirmacion-lineas">
+                    <thead>
+                        <tr>
+                            <th scope="col">Producto</th>
+                            <th scope="col" class="erp-tabla__num">Cantidad</th>
+                            <th scope="col" class="erp-tabla__num">Importe</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var d in venta.Detalles)
                         {
-                            <dt>Descuento</dt><dd>− @Pesos(venta.Descuento)</dd>
+                            <tr>
+                                <td>@(d.ProductoNombre ?? "Producto")</td>
+                                <td class="erp-tabla__num">@d.Cantidad</td>
+                                <td class="erp-tabla__num">@Pesos(d.SubtotalFinal > 0 ? d.SubtotalFinal : d.Subtotal)</td>
+                            </tr>
                         }
-                        <dt>IVA</dt><dd>@Pesos(venta.IVA)</dd>
-                        <dt class="vs-totals__total">Total a cobrar</dt>
-                        <dd class="vs-totals__total" id="confirmacion-total" data-confirmacion-total>
-                            @Pesos(venta.TotalACobrar)
-                            @if (enUsd)
-                            {
-                                <span>@Usd(venta.TotalPactadoUsd)</span>
-                            }
-                        </dd>
-                    </dl>
-                </div>
+                    </tbody>
+                </table>
+                @if (venta.Descuento > 0 && descuentoYaRestado)
+                {
+                    <p class="venta-detalle__nota venta-detalle__separado">Los importes ya tienen restado el descuento general de @Pesos(venta.Descuento).</p>
+                }
+                <ul class="venta-detalle__totales" aria-label="Importes de la venta">
+                    @if (venta.Descuento > 0 && !descuentoYaRestado)
+                    {
+                        <li><span>Descuento</span><span>− @Pesos(venta.Descuento)</span></li>
+                    }
+                    @if (ajusteMedio != 0m)
+                    {
+                        <li><span>@(ajusteMedio > 0m ? "Recargo" : "Descuento") por la forma de pago</span><span>@(ajusteMedio > 0m ? "" : "− ")@Pesos(Math.Abs(ajusteMedio))</span></li>
+                    }
+                    <li><span>Subtotal sin IVA</span><span>@Pesos(venta.Subtotal)</span></li>
+                    <li><span>IVA</span><span>@Pesos(venta.IVA)</span></li>
+                </ul>
             </section>
 
-            @if (credito is not null)
-            {
-                <section class="vs-card" aria-labelledby="confirmacion-credito-titulo" id="confirmacion-credito">
-                    <div class="vs-card__head">
-                        <h2 id="confirmacion-credito-titulo" class="vs-card__title">
-                            <span class="material-symbols-outlined" aria-hidden="true">credit_card</span>
-                            Crédito @credito.Numero
-                        </h2>
-                        <span class="vs-status">Solo lectura</span>
-                    </div>
-                    <dl class="vs-facts vs-card__body">
+            <section class="erp-seccion" aria-labelledby="confirmacion-cobro-titulo">
+                <h2 id="confirmacion-cobro-titulo" class="erp-seccion__titulo">Cobro</h2>
+                <div class="venta-detalle__plegable">
+                    <dl class="erp-datos erp-datos--renglones venta-detalle__datos">
                         <div>
-                            <dt>Modalidad</dt>
-                            <dd>@(credito.EnDolares ? "Cuotas en dólares" : "Cuotas en pesos")</dd>
+                            <dt>Forma de pago</dt>
+                            <dd>@formaPago</dd>
                         </div>
                         <div>
-                            <dt>Plan</dt>
-                            <dd>@credito.CantidadCuotas cuotas · tasa @credito.TasaPorcentaje.ToString("N2", ar) %</dd>
+                            <dt>Moneda de la venta</dt>
+                            <dd>
+                                @(enUsd ? "Dólares" : "Pesos")
+                                @if (enUsd)
+                                {
+                                    <span class="venta-detalle__dato">Dólar a $&nbsp;@(venta.CotizacionPactada?.ToString("N2", ar))</span>
+                                }
+                            </dd>
                         </div>
-                        @if (credito.EnDolares)
+                        @if (!string.IsNullOrWhiteSpace(venta.ClienteDocumento))
                         {
                             <div>
-                                <dt>Anticipo</dt>
-                                <dd>@Usd(credito.AnticipoUsd)@(credito.AnticipoBilleteUsd is { } billetes
-                                        ? credito.AnticipoUsd > billetes ? $": {Usd(billetes)} en billetes y el resto en pesos" : " en billetes"
-                                        : credito.AnticipoUsd is > 0 ? " en pesos" : "")</dd>
-                            </div>
-                            <div>
-                                <dt>Capital financiado</dt>
-                                <dd>@Usd(credito.MontoFinanciadoUsd)</dd>
-                            </div>
-                            <div>
-                                <dt>Interés y gastos</dt>
-                                <dd>@Usd(credito.InteresUsd) + @Usd(credito.GastosUsd ?? 0m)</dd>
-                            </div>
-                            <div>
-                                <dt>Total a pagar</dt>
-                                <dd>@Usd(credito.TotalUsd)
-                                    <small>Cotización de origen $ @(credito.TipoCambioOrigen?.ToString("N2", ar)); las cuotas exactas se generan al confirmar.</small>
-                                </dd>
-                            </div>
-                        }
-                        else
-                        {
-                            <div>
-                                <dt>Monto financiado</dt>
-                                <dd>@Pesos(credito.MontoFinanciadoPesos)</dd>
-                            </div>
-                        }
-                        @* Etapa 2 (E-04): el contrato se exige también en un crédito en dólares. *@
-                        <div>
-                            <dt>Contrato</dt>
-                            <dd>@(credito.ContratoGenerado ? "Generado" : "Pendiente")</dd>
-                        </div>
-                        <div>
-                            <dt>Configuró</dt>
-                            <dd>@(credito.ConfiguradoPor ?? "—")</dd>
-                        </div>
-                        @if (credito.EnDolares)
-                        {
-                            <div class="vs-facts__wide">
-                                <dt>Autorización en dólares</dt>
-                                <dd id="confirmacion-autorizacion-dolares">
-                                    @if (credito.AutorizadoPor is not null)
-                                    {
-                                        <text>@credito.AutorizadoPor · @(credito.AutorizadoUtc is { } f ? TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(f, DateTimeKind.Utc), Reloj.ZonaComercial).ToString("dd/MM/yyyy HH:mm", ar) : "")</text>
-                                        <small>Aceptación del cliente registrada por @(credito.AceptacionClientePor ?? "—"). Si cambian los importes, la cotización o el plan, la autorización queda sin efecto.</small>
-                                    }
-                                    else
-                                    {
-                                        <text>Sin autorización registrada</text>
-                                    }
-                                </dd>
+                                <dt>Documento del cliente</dt>
+                                <dd>@venta.ClienteDocumento</dd>
                             </div>
                         }
                     </dl>
-                </section>
-            }
 
-        </div>
-
-        <aside class="vs-aside">
-            <form asp-action="Confirmacion" asp-route-id="@venta.Id" method="post" data-prevent-double-submit
-                  class="vs-card" aria-labelledby="confirmacion-cobro-titulo" id="form-confirmacion">
-                <input type="hidden" name="huella" value="@Model.Huella" />
-                <input type="hidden" name="claveConfirmacion" value="@Model.ClaveConfirmacion" />
-                <div class="vs-card__head">
-                    <h2 id="confirmacion-cobro-titulo" class="vs-card__title">
-                        <span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span>
-                        Cobro
-                    </h2>
-                </div>
-                <div class="vs-card__body">
                     @if (Model.EsEfectivo)
                     {
                         <div data-confirmacion-moneda-cobro
@@ -245,77 +133,144 @@
                             @await Component.InvokeAsync("MonedaCobro", new { contexto = "confirmacion" })
                         </div>
                     }
-                    else if (Model.EsCredito)
+                    @if (Model.EsCredito)
                     {
-                        <p class="vs-card__hint">
-                            Al confirmar se generan las cuotas y se cobra el anticipo pactado, si lo hay. La factura se emite después, desde el detalle de la venta.
-                        </p>
+                        <p>Al confirmar se generan las cuotas y se cobra el anticipo pactado, si lo hay. La factura se emite después, desde el detalle.</p>
                     }
-                    else
-                    {
-                        <p class="vs-card__hint">Se cobra con @tipoPagoDisplay.ToLowerInvariant() por @Pesos(venta.TotalACobrar).</p>
-                    }
-
                     @if (puedeFacturarAhora)
                     {
-                        <div>
-                            <label for="confirmacion-tipo-factura" class="vs-label">Tipo de factura</label>
-                            <select id="confirmacion-tipo-factura" name="tipoFactura" class="venta-input">
+                        <div class="erp-campo">
+                            <label for="confirmacion-tipo-factura">Tipo de factura</label>
+                            <select id="confirmacion-tipo-factura" name="tipoFactura" class="select-erp">
                                 <option value="@TipoFactura.A">A</option>
                                 <option value="@TipoFactura.B" selected>B</option>
                                 <option value="@TipoFactura.C">C</option>
                             </select>
                         </div>
                     }
-
                     @if (puedeFacturarAhora && Model.FacturaObligatoria)
                     {
                         @* VP-05: el servidor rechaza confirmar sin facturar una venta en dólares; por eso no se ofrece. *@
-                        <p class="vs-card__hint" id="confirmacion-factura-obligatoria">Venta en dólares: se confirma y se factura (en pesos) en el mismo paso.</p>
+                        <p id="confirmacion-factura-obligatoria">Una venta en dólares se factura al cobrarla. La factura sale en pesos.</p>
                     }
-
-                    <div class="vs-actions">
-                        @if (Model.PuedeConfirmar)
-                        {
-                            @if (puedeFacturarAhora)
-                            {
-                                @if (!Model.FacturaObligatoria)
-                                {
-                                    <button type="submit" name="accionConfirmacion" value="confirmar" class="btn-erp-secondary">
-                                        Confirmar sin facturar
-                                    </button>
-                                }
-                                <button type="submit" name="accionConfirmacion" value="confirmar-facturar" class="btn-erp-primary" id="btn-confirmar-facturar">
-                                    <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
-                                    <span>Confirmar, cobrar y facturar <span class="whitespace-nowrap">@importeBoton</span></span>
-                                </button>
-                            }
-                            else
-                            {
-                                <button type="submit" name="accionConfirmacion" value="confirmar" class="btn-erp-primary" id="btn-confirmar">
-                                    <span class="material-symbols-outlined" aria-hidden="true">task_alt</span>
-                                    @if (Model.EsCredito)
-                                    {
-                                        <span>Confirmar y generar cuotas</span>
-                                    }
-                                    else
-                                    {
-                                        <span>Confirmar y cobrar <span class="whitespace-nowrap">@importeBoton</span></span>
-                                    }
-                                </button>
-                            }
-                        }
-                        <a asp-action="Details" asp-route-id="@venta.Id" class="btn-erp-ghost">Volver</a>
-                    </div>
                 </div>
-            </form>
-        </aside>
-    </div>
+            </section>
+        </div>
+
+        @if (credito is not null)
+        {
+            <section class="erp-seccion" aria-labelledby="confirmacion-credito-titulo" id="confirmacion-credito">
+                <h2 id="confirmacion-credito-titulo" class="erp-seccion__titulo">Crédito @credito.Numero</h2>
+                <dl class="erp-datos venta-detalle__separado">
+                    <div>
+                        <dt>Cuotas</dt>
+                        <dd>@credito.CantidadCuotas en @(credito.EnDolares ? "dólares" : "pesos")</dd>
+                    </div>
+                    <div>
+                        <dt>Tasa mensual</dt>
+                        <dd>@credito.TasaPorcentaje.ToString("N2", ar) %</dd>
+                    </div>
+                    @if (credito.EnDolares)
+                    {
+                        <div>
+                            <dt>Anticipo</dt>
+                            <dd>@Usd(credito.AnticipoUsd)@(credito.AnticipoBilleteUsd is { } billetes
+                                    ? credito.AnticipoUsd > billetes ? $": {Usd(billetes)} en billetes y el resto en pesos" : " en billetes"
+                                    : credito.AnticipoUsd is > 0 ? " en pesos" : "")</dd>
+                        </div>
+                        <div>
+                            <dt>Capital financiado</dt>
+                            <dd>@Usd(credito.MontoFinanciadoUsd)</dd>
+                        </div>
+                        <div>
+                            <dt>Interés y gastos</dt>
+                            <dd>@Usd(credito.InteresUsd) + @Usd(credito.GastosUsd ?? 0m)</dd>
+                        </div>
+                        <div>
+                            <dt>Total a pagar</dt>
+                            <dd>@Usd(credito.TotalUsd)
+                                <span class="venta-detalle__dato">Cotización de origen $ @(credito.TipoCambioOrigen?.ToString("N2", ar)); las cuotas exactas se generan al confirmar.</span>
+                            </dd>
+                        </div>
+                    }
+                    else
+                    {
+                        <div>
+                            <dt>Monto financiado</dt>
+                            <dd>@Pesos(credito.MontoFinanciadoPesos)</dd>
+                        </div>
+                    }
+                    @* Etapa 2 (E-04): el contrato se exige también en un crédito en dólares. *@
+                    <div>
+                        <dt>Contrato</dt>
+                        <dd>@(credito.ContratoGenerado ? "Generado" : "Falta generarlo")</dd>
+                    </div>
+                    <div>
+                        <dt>Lo configuró</dt>
+                        <dd>@(credito.ConfiguradoPor ?? "—")</dd>
+                    </div>
+                    @if (credito.EnDolares)
+                    {
+                        <div>
+                            <dt>Autorización en dólares</dt>
+                            <dd id="confirmacion-autorizacion-dolares">
+                                @if (credito.AutorizadoPor is not null)
+                                {
+                                    <text>@credito.AutorizadoPor@(credito.AutorizadoUtc is { } f ? $", {f.AHoraComercial().ToString("dd/MM/yyyy HH:mm", ar)}" : "")</text>
+                                    <span class="venta-detalle__dato">Aceptación del cliente registrada por @(credito.AceptacionClientePor ?? "—"). Si cambian los importes, la cotización o el plan, la autorización queda sin efecto.</span>
+                                }
+                                else
+                                {
+                                    <text>Sin autorización registrada</text>
+                                }
+                            </dd>
+                        </div>
+                    }
+                </dl>
+            </section>
+        }
+
+        <div class="erp-barra-accion">
+            <p class="erp-total">
+                <span class="erp-total__etiqueta">Total a cobrar</span>
+                @if (enUsd)
+                {
+                    <strong class="erp-total__importe">@Usd(venta.TotalPactadoUsd)</strong>
+                    <span class="erp-total__otra">Se factura en pesos: <span id="confirmacion-total" data-confirmacion-total>@Pesos(venta.TotalACobrar)</span></span>
+                }
+                else
+                {
+                    <strong class="erp-total__importe" id="confirmacion-total" data-confirmacion-total>@Pesos(venta.TotalACobrar)</strong>
+                }
+            </p>
+            <div class="erp-barra-accion__botones">
+                @if (Model.PuedeConfirmar)
+                {
+                    @* «Sin facturar» va primero a propósito: es el que se envía con Enter. *@
+                    @if (puedeFacturarAhora)
+                    {
+                        @if (!Model.FacturaObligatoria)
+                        {
+                            <button type="submit" name="accionConfirmacion" value="confirmar" class="btn-erp-secondary">Confirmar sin facturar</button>
+                        }
+                        <button type="submit" name="accionConfirmacion" value="confirmar-facturar" class="btn-erp-primary" id="btn-confirmar-facturar">Confirmar, cobrar y facturar</button>
+                    }
+                    else
+                    {
+                        <button type="submit" name="accionConfirmacion" value="confirmar" class="btn-erp-primary" id="btn-confirmar">@(Model.EsCredito ? "Confirmar y generar cuotas" : "Confirmar y cobrar")</button>
+                    }
+                }
+                else
+                {
+                    <a asp-action="Details" asp-route-id="@venta.Id" class="btn-erp-secondary">Volver al detalle</a>
+                }
+            </div>
+        </div>
+    </form>
 </div>
 
 @section Styles {
-    <partial name="_VentaModuleStyles" />
-    <link rel="stylesheet" href="~/css/venta-secundarias.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/venta-detalle.css" asp-append-version="true" />
 }
 
 @section Scripts {

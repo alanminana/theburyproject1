@@ -1,19 +1,19 @@
 // @ts-check
 /**
- * Evidencia visual del wizard de Venta/Crédito (PR #73).
+ * Evidencia visual de «Nueva venta», «Completar venta» y su crédito (PR #73).
  *
  * Genera capturas reales de Chromium en 1366x768, 1920x1080 y 390x844 en qa-evidence/pr73-visual/ (el
  * workflow las publica como artefacto "pr73-visual-evidence", sin subir PNG al repositorio) y un
  * manifest.json que relaciona cada captura con su escenario. Datos sintéticos del seed efímero de CI.
  *
- * Navega solo con controles visibles (irAlPaso): no usa la barra de pasos oculta. Un escenario que no puede
+ * Navega solo con controles visibles (irAlPaso). Un escenario que no puede
  * ejecutarse por falta de datos/permisos se registra como "no-ejecutable" con su motivo (nunca como aprobado);
  * un error inesperado se registra y hace fallar el test al final.
  */
 const fs = require('fs');
 const path = require('path');
 const { test, expect } = require('playwright/test');
-const { searchAndSelectClient, activarFiltroStock, addProduct, irAlPaso } = require('./helpers');
+const { crearVenta, abrirVenta, irAlPaso } = require('./helpers');
 
 test.use({ storageState: 'e2e/.auth/user.json' });
 test.setTimeout(240_000);
@@ -33,7 +33,7 @@ const NO_VIABLE = {
 };
 
 for (const v of VIEWPORTS) {
-    test(`evidencia visual del wizard ${v.name}`, async ({ page }) => {
+    test(`evidencia visual de la venta ${v.name}`, async ({ page }) => {
         fs.mkdirSync(OUT, { recursive: true });
         /** @type {any[]} */
         const manifest = [];
@@ -55,117 +55,53 @@ for (const v of VIEWPORTS) {
 
         await page.setViewportSize({ width: v.width, height: v.height });
 
-        // ---------------- Venta/Create ----------------
+        // ---------------- Nueva venta ----------------
         await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
-        await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-        await page.waitForTimeout(1500);
+        await expect(page.locator('#venta-create-page [data-cotizacion-simulador]')).toBeVisible({ timeout: 15_000 });
 
-        await escenario('C1', 'create', 'cotizar-siguiente-cliente', async () => {
-            const sig = page.getByRole('button', { name: /Siguiente: Cliente/ });
-            await sig.scrollIntoViewIfNeeded();
-            await expect(sig).toBeVisible();
-            await snap('C1', 'create', 'cotizar-siguiente-cliente', 'Cotizar con «Siguiente: Cliente» visible; barra de pasos oculta.');
+        await escenario('C1', 'create', 'vacia', async () => {
+            await expect(page.getByRole('button', { name: 'Cobrar ahora' })).toBeInViewport();
+            await snap('C1', 'create', 'vacia', 'Nueva venta sin productos: buscadores, entrega y la barra con «Cobrar ahora».');
+        });
+        await escenario('C2', 'create', 'cobrar-sin-productos', async () => {
+            await page.getByRole('button', { name: 'Cobrar ahora' }).click();
+            await expect(page.locator('#cotizacion-producto-buscar')).toBeFocused();
+            await expect(page.locator('#cotizacion-producto-buscar')).toHaveAccessibleDescription(/Agregá un producto/);
+            await snap('C2', 'create', 'cobrar-sin-productos', 'Cobrar sin productos: el aviso se ve en cada campo que falta y el foco va al primero.');
         });
 
-        await escenario('C2', 'create', 'cliente-paso-anterior', async () => {
-            await irAlPaso(page, 'cliente');
-            await expect(page.getByRole('button', { name: /Paso anterior/ })).toBeVisible();
-            await page.waitForTimeout(500);
-            await snap('C2', 'create', 'cliente-paso-anterior', 'Cliente tras avanzar; «Paso anterior» visible al inicio del panel.');
-        });
-
-        await escenario('C3', 'create', 'aviso-validacion-bloqueante', async () => {
-            await page.locator('[data-wizard-primary]:visible, #btn-confirmar:visible').first().click();
-            await expect(page.locator('#wizard-feedback')).toBeInViewport({ timeout: 5_000 });
-            await snap('C3', 'create', 'aviso-validacion-bloqueante', 'Siguiente sin cliente: aviso de validación visible en pantalla.');
-        });
-
-        const cliente = await searchAndSelectClient(page).catch(() => null);
-        if (!cliente) {
-            noEjecutable('C4', 'create', 'recorrido-completo', 'El seed efímero no expone cliente para el autocompletado.');
-            fs.writeFileSync(path.join(OUT, `manifest-${v.name}.json`), JSON.stringify(manifest, null, 2));
-            expect(errores, 'escenarios con error: ver manifest').toBe(0);
-            return;
-        }
-
-        await escenario('C4', 'create', 'productos-paso-anterior', async () => {
-            await irAlPaso(page, 'productos');
-            await activarFiltroStock(page);
-            await addProduct(page, 'an');
-            await page.waitForTimeout(500);
-            await snap('C4', 'create', 'productos-paso-anterior', 'Productos con un producto agregado y «Paso anterior».');
-        });
-        await escenario('C5', 'create', 'pago', async () => {
-            await irAlPaso(page, 'pago');
-            await page.locator('#select-tipo-pago').selectOption('0');
-            await page.waitForTimeout(500);
-            await snap('C5', 'create', 'pago', 'Pago (efectivo).');
-        });
-        await escenario('C6', 'create', 'revision', async () => {
-            await irAlPaso(page, 'revision');
-            await page.waitForTimeout(500);
-            await snap('C6', 'create', 'revision', 'Revisión final; CTA de creación visible.');
-        });
-
-        let id = null;
-        await escenario('C7', 'create', 'confirmacion', async () => {
-            const vend = page.locator('#VendedorUserId');
-            if (await vend.isVisible().catch(() => false) && !(await vend.inputValue())) await vend.selectOption({ index: 1 });
-            await page.locator('#btn-confirmar:visible, .vm-btn-confirm-sm:visible').first().click();
-            await page.waitForURL(/\/Venta\/(Details|Edit)\/\d+/, { timeout: 20_000 });
-            id = page.url().match(/\/(?:Details|Edit)\/(\d+)/)?.[1] ?? null;
-            await page.waitForTimeout(800);
-            await snap('C7', 'create', 'tras-crear-venta', 'Pantalla posterior a crear la venta.');
-        });
-
-        // ---------------- Venta/Edit ----------------
-        const url = id ? `/Venta/Edit/${id}` : null;
-        if (!url) {
-            noEjecutable('E1', 'edit', 'todos', 'No se obtuvo una venta editable (la creación no devolvió id).');
-            noEjecutable('K1', 'credito', 'todos', 'No se obtuvo una venta editable.');
+        // ---------------- Completar venta ----------------
+        const id = await crearVenta(page);
+        const url = `/Venta/Edit/${id}`;
+        if (!id) {
+            noEjecutable('E1', 'edit', 'todos', 'El seed efímero no expone un cliente y un producto con stock.');
+            noEjecutable('K1', 'credito', 'todos', 'Sin una venta para completar.');
         } else {
-            await page.goto(url, { waitUntil: 'domcontentloaded' });
-            await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-            await page.waitForTimeout(1000);
+            await abrirVenta(page, id, 'productos');
 
-            await escenario('E1', 'edit', 'inicial-cliente', async () => {
+            await escenario('E1', 'edit', 'productos', async () => {
                 await expect(page.locator('[data-wizard-back]')).toBeHidden();
-                await snap('E1', 'edit', 'inicial-cliente', 'Edit inicial (Cliente): sin «Paso anterior» al ser el primer paso.');
+                await snap('E1', 'edit', 'productos', 'Paso 1, productos y cliente: sin «Volver» al ser el primero.');
             });
-            await escenario('E2', 'edit', 'productos-paso-anterior', async () => {
-                await irAlPaso(page, 'productos');
-                await expect(page.getByRole('button', { name: /Paso anterior/ })).toBeVisible();
-                await page.waitForTimeout(400);
-                await snap('E2', 'edit', 'productos-paso-anterior', 'Edit en Productos con «Paso anterior» visible.');
+            await escenario('E2', 'edit', 'pago', async () => {
+                await irAlPaso(page, 'pago');
+                await expect(page.locator('[data-wizard-back]')).toBeVisible();
+                await snap('E2', 'edit', 'pago', 'Paso 2, forma de pago, con «Volver» y «Continuar».');
             });
-            await escenario('E3', 'edit', 'retroceso-a-cliente', async () => {
-                await page.getByRole('button', { name: /Paso anterior/ }).click();
-                await expect(page.locator('#step-panel-cliente')).toBeVisible();
-                await page.waitForTimeout(500);
-                await snap('E3', 'edit', 'retroceso-a-cliente', 'Tras «Paso anterior» desde Productos: vuelve a Cliente.');
+            await escenario('E3', 'edit', 'entrega', async () => {
+                await irAlPaso(page, 'entrega');
+                await snap('E3', 'edit', 'entrega', 'Paso 3, entrega.');
             });
-            await escenario('E4', 'edit', 'revision', async () => {
-                await irAlPaso(page, 'revision');
-                await page.waitForTimeout(500);
-                await snap('E4', 'edit', 'revision', 'Edit en Revisión (CTA de confirmación y «Paso anterior»).');
-            });
-            await escenario('E5', 'edit', 'modal-confirmar-facturar', async () => {
-                const chk = page.locator('#chk-facturar');
-                if (await chk.count() === 0) {
-                    noEjecutable('E5', 'edit', 'modal-confirmar-facturar', 'Sin permiso ventas.invoice: el checkbox «Facturar al confirmar» no se renderiza.');
-                    return;
-                }
-                await chk.check();
-                await page.locator('#btn-confirmar:visible, .vm-btn-confirm-sm:visible').first().click();
-                await expect(page.locator('#modal-confirmar-facturar')).toBeVisible({ timeout: 5_000 });
-                await page.waitForTimeout(500);
-                await snap('E5', 'edit', 'modal-confirmar-facturar', 'Modal «Confirmar y facturar» abierto sobre Revisión.');
-                await page.keyboard.press('Escape');
+            await escenario('E4', 'edit', 'revisar', async () => {
+                await irAlPaso(page, 'revisar');
+                await expect(page.locator('#btn-confirmar')).toBeInViewport();
+                await snap('E4', 'edit', 'revisar', 'Paso 4, revisar y confirmar: resumen, factura y la acción principal.');
+                await snap('E4b', 'edit', 'revisar-pagina-completa', 'Paso 4, página completa.', true);
             });
 
             // ---------------- Crédito (Edit con Crédito Personal preseleccionado, prevalidación simulada) ----------------
             await escenario('K0', 'credito', 'preparacion', async () => {
-                await page.route(new RegExp(`${url}$`), async (route, request) => {
+                await page.route(new RegExp(`${url}(\\?|$)`), async (route, request) => {
                     if (request.method() !== 'GET') { await route.continue(); return; }
                     const response = await route.fetch();
                     let body = await response.text();
@@ -174,15 +110,13 @@ for (const v of VIEWPORTS) {
                     await route.fulfill({ response, body });
                 });
                 await page.route('**/api/ventas/PrevalidarCredito*', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(NO_VIABLE) }));
-                await page.goto(url, { waitUntil: 'domcontentloaded' });
-                await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
+                await abrirVenta(page, id, 'pago');
             });
             await escenario('K1', 'credito', 'configuracion', async () => {
-                await irAlPaso(page, 'credito');
-                await page.waitForTimeout(1500);
-                await expect(page.getByRole('button', { name: /Paso anterior/ })).toBeVisible();
-                await snap('K1', 'credito', 'configuracion', 'Paso Crédito (prevalidación simulada «no viable»): «Paso anterior» al inicio del panel.');
-                await snap('K1b', 'credito', 'configuracion-pagina-completa', 'Paso Crédito, página completa.', true);
+                await expect(page.locator('#step-panel-credito')).toBeVisible();
+                await expect(page.locator('#panel-documentacion-faltante')).toBeVisible({ timeout: 10_000 });
+                await snap('K1', 'credito', 'configuracion', 'Crédito del cliente debajo de la forma de pago (revisión simulada «no viable»).');
+                await snap('K1b', 'credito', 'configuracion-pagina-completa', 'Forma de pago con crédito, página completa.', true);
             });
             await escenario('K2', 'credito', 'modal-documentacion', async () => {
                 const abrir = page.locator('#btn-cargar-documentacion');
@@ -195,12 +129,6 @@ for (const v of VIEWPORTS) {
                 await snap('K2', 'credito', 'modal-documentacion', 'Modal de documentación abierto desde «Resolver».');
                 await page.keyboard.press('Escape');
                 await page.waitForTimeout(300);
-            });
-            await escenario('K3', 'credito', 'navegacion-pago', async () => {
-                await page.getByRole('button', { name: /Paso anterior/ }).click();
-                await expect(page.locator('#step-panel-pago')).toBeVisible();
-                await page.waitForTimeout(500);
-                await snap('K3', 'credito', 'navegacion-pago', 'Retroceso Crédito → Pago con «Paso anterior».');
             });
         }
 

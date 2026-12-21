@@ -16,16 +16,18 @@ const res = []; const ok = (n, c, d) => res.push([c ? 'OK  ' : 'FAIL', n, d || '
     await page.setViewportSize(vp); const tag = vp.width + 'px';
     const r = await page.goto(BASE + detUrl, { waitUntil: 'networkidle' });
     ok(`[${tag}] Detalles carga`, r.status() === 200 && /Detalles/.test(page.url()), page.url());
-    const hid = id => page.evaluate(i => { const e = document.getElementById(i); return e ? e.classList.contains('hidden') : null; }, id);
-    const bR = await page.$('[data-action="toggle-hide"][data-toggle="rechazar-panel"]');
-    const bC = await page.$('[data-action="toggle-hide"][data-toggle="cancelar-panel"]');
-    ok(`[${tag}] botones Rechazar/Cancelar presentes`, !!bR && !!bC, `rechazar=${!!bR} cancelar=${!!bC}`);
-    if (bR && bC) {
-      ok(`[${tag}] paneles ocultos al inicio`, (await hid('rechazar-panel')) === true && (await hid('cancelar-panel')) === true);
-      await bR.click(); ok(`[${tag}] Rechazar muestra su panel`, (await hid('rechazar-panel')) === false && (await hid('cancelar-panel')) === true);
-      await bC.click(); ok(`[${tag}] Cancelar muestra el suyo y oculta el otro`, (await hid('cancelar-panel')) === false && (await hid('rechazar-panel')) === true);
-      await bC.click(); ok(`[${tag}] Cancelar de nuevo lo oculta (toggle)`, (await hid('cancelar-panel')) === true);
-      // los formularios de los paneles no se envían sin motivo (validación nativa) -> no probamos POST (acción destructiva)
+    // Rechazar y Cancelar viven en «Más acciones» y cada uno abre su diálogo.
+    const mas = page.locator('button[popovertarget="devolucion-mas-acciones"]');
+    ok(`[${tag}] «Más acciones» presente`, (await mas.count()) === 1);
+    for (const accion of ['rechazar', 'cancelar']) {
+      const boton = page.locator(`[data-dialogo-abrir="devolucion-${accion}"]`);
+      const dialogo = page.locator(`#devolucion-${accion}`);
+      if ((await boton.count()) !== 1) { ok(`[${tag}] ${accion}: botón presente`, false); continue; }
+      ok(`[${tag}] ${accion}: diálogo cerrado al inicio`, !(await dialogo.isVisible()));
+      if (!(await boton.isVisible())) await mas.click();
+      await boton.click(); ok(`[${tag}] ${accion}: abre su diálogo con el foco en el motivo`, (await dialogo.isVisible()) && (await page.evaluate(() => document.activeElement?.id)) === `devolucion-${accion}-motivo`);
+      await page.keyboard.press('Escape'); ok(`[${tag}] ${accion}: Escape lo cierra`, !(await dialogo.isVisible()));
+      // El formulario no se envía sin motivo (validación nativa) -> no probamos POST (acción destructiva)
     }
   }
   console.log(res.join('\n')); console.log('violaciones CSP:', viol.length, [...new Set(viol)].slice(0, 5)); console.log('pageerrors:', errs.length, errs.slice(0, 3));

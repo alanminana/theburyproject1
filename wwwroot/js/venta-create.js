@@ -1,6 +1,6 @@
 /**
  * venta-create.js
- * Lógica de la vista Create_tw de Venta:
+ * Completar o editar una venta (_VentaWizardForm.cshtml), y alta que el servidor devolvió con errores:
  *  - Búsqueda de clientes (autocomplete)
  *  - Búsqueda de productos con filtros avanzados
  *  - Gestión de detalles (agregar/eliminar filas)
@@ -12,8 +12,10 @@
 (function () {
     'use strict';
 
+    // Nueva venta también carga este archivo, pero solo muestra el formulario cuando el servidor lo devuelve con errores.
+    if (!document.getElementById('tbody-detalles')) return;
+
     const theBury = window.TheBury || {};
-    const ventaModule = window.VentaModule || {};
 
     // ── State ──────────────────────────────────────────────────────────
     const detalles = [];         // { productoId, codigo, nombre, cantidad, precioUnitario, descuento, subtotal, stock, requiereNumeroSerie, productoUnidadId, productoUnidadLabel }
@@ -21,15 +23,9 @@
     let tarjetaInfoCache = [];   // from /api/ventas/GetTarjetasActivas
     let creditoCupoDisponible = null;
     let debounceTimer = null;
-    let detalleScrollAffordance = null;
     let reintentandoSubmitConDatosTarjeta = false;
-    // COTIZACION-MIVENTA-02 (§27 del pedido): Venta/Create no tenía protección contra
-    // doble-submit del envío final (auditado antes de implementar — confirmado: ni
-    // disabled-on-click, ni idempotencia en el backend). Reentrancia real (no sólo
-    // "disabled" visual): se fija ANTES de dejar pasar el submit real, así que un segundo
-    // click físico o Enter mientras el navegador todavía no terminó de navegar cae en el
-    // guard del principio del handler sin iniciar una segunda petición. Un re-render del
-    // servidor (error de validación) recarga la página y la resetea sola.
+    // Doble envío: se fija ANTES de dejar pasar el envío real, así que un segundo clic o Enter mientras el navegador todavía no
+    // terminó de navegar no inicia una segunda petición. Si el servidor vuelve a mostrar la página, arranca de nuevo.
     let submitFinalEnCurso = false;
     let productoActualUnidadesEnStock = 0;
     let productoActualStockSinIdentificar = 0;
@@ -86,12 +82,6 @@
         Credito: '1'
     };
 
-    const TIPO_PAGO_LABELS = {
-        '0': 'Efectivo', '1': 'Transferencia', '2': 'Débito',
-        '3': 'Crédito', '4': 'Cheque', '5': 'Créd. Personal',
-        '6': 'Mercado Pago', '7': 'Cta. Cte.', '8': 'Tarjeta'
-    };
-
     // ── DOM refs ───────────────────────────────────────────────────────
     const $ = (sel) => document.querySelector(sel);
     const inputBuscarCliente = $('#input-buscar-cliente');
@@ -113,9 +103,10 @@
     const hdnProductoRequiereNumeroSerie = $('#hdn-producto-requiere-numero-serie');
     const txtCantidad = $('#txt-cantidad');
     const txtDescuentoItem = $('#txt-descuento-item');
-    // DESCUENTO-PERMISO-01: sin ventas.discount el servidor no renderiza el control ni los porcentajes
-    // persistidos. Fail-closed: sólo 'true' habilita la UI de descuentos (el servidor decide igual).
+    // DESCUENTO-PERMISO-01: sin ventas.discount los descuentos guardados se ven en solo lectura. Fail-closed: sólo 'true' habilita
+    // cambiarlos (el servidor decide igual).
     const puedeDescuentos = document.getElementById('venta-form')?.dataset.puedeDescuentos === 'true';
+    const muestraColumnaDescuento = document.getElementById('venta-form')?.dataset.muestraColumnaDescuento === 'true';
     const panelSelectorUnidad = $('#panel-selector-unidad');
     const selectProductoUnidad = $('#select-producto-unidad');
     const productoUnidadError = $('#producto-unidad-error');
@@ -141,9 +132,8 @@
     const panelNotaCredito = $('#panel-nota-credito');
     const selectNotaCredito = $('#select-nota-credito');
     const avisoNotaCredito = $('#nota-credito-aviso');
-    const panelMercadoPago = $('#panel-mercadopago');
-    const panelCreditoPersonal = $('#panel-credito-personal');
-    const panelVerificacionCrediticia = $('#panel-verificacion-crediticia');
+    const panelCredito = $('#step-panel-credito');
+    const campoCuotasTarjeta = $('#campo-cuotas-tarjeta');
     const selectTarjeta = $('#select-tarjeta');
     const selectCuotasTarjeta = $('#select-cuotas-tarjeta');
     const panelTarjetaResumen = $('#panel-tarjeta-resumen');
@@ -163,24 +153,17 @@
     const panelPlanesPago = $('#panel-planes-pago');
     const listaPlanesPago = $('#lista-planes-pago');
 
-    const panelAvisoCredito = $('#panel-aviso-credito');
-    const btnConfirmarVenta = $('#btn-confirmar');
-
     const filtroCategoria = $('#filtro-categoria');
     const filtroMarca = $('#filtro-marca');
     const filtroPrecioMin = $('#filtro-precio-min');
     const filtroPrecioMax = $('#filtro-precio-max');
     const filtroSoloStock = $('#filtro-solo-stock');
     const feedbackSlot = $('#venta-create-feedback-slot');
-    const btnCerrarBannerErrores = $('#btn-cerrar-banner-errores');
+    const btnDescartarProducto = $('#btn-descartar-producto');
     const btnImprimirBorrador = $('#btn-imprimir-borrador');
     const btnIrDocumentacion = $('#btn-ir-documentacion');
     const heroCliente = $('#hero-cliente');
-    const heroClienteDetalle = $('#hero-cliente-detalle');
-    const heroDetallesCount = $('#hero-detalles-count');
-    const heroTotal = $('#hero-total');
     const heroTipoPago = $('#hero-tipo-pago');
-    const detalleItemsBadge = $('#detalle-items-badge');
 
     // Totals
     const totalSubtotal = $('#total-subtotal');
@@ -188,7 +171,9 @@
     const totalIva = $('#total-iva');
     const totalFinal = $('#total-final');
     const hdnSubtotal = $('#hdn-subtotal');
-    const hdnDescuento = $('#hdn-descuento');
+    // Descuento sobre el total: solo lo tiene quien puede aplicar descuentos (ventas.discount).
+    const campoDescuentoGeneral = $('#txt-descuento-general');
+    const descuentoGeneralAplicado = $('#venta-descuento-general-aplicado');
     const hdnIva = $('#hdn-iva');
     const hdnTotal = $('#hdn-total');
 
@@ -197,14 +182,6 @@
 
     function show(el) { el?.classList.remove('hidden'); }
     function hide(el) { el?.classList.add('hidden'); }
-
-    // display real de estos paneles es flex/grid, no block: 'hidden' nunca puede convivir
-    // con esa utility en el markup (conflicto de cascada real, cssConflict de Tailwind
-    // IntelliSense) — mostrar/ocultar alterna explícitamente ambas clases.
-    function showFlex(el) { el?.classList.remove('hidden'); el?.classList.add('flex'); }
-    function hideFlex(el) { el?.classList.add('hidden'); el?.classList.remove('flex'); }
-    function showGrid(el) { el?.classList.remove('hidden'); el?.classList.add('grid'); }
-    function hideGrid(el) { el?.classList.add('hidden'); el?.classList.remove('grid'); }
 
     function formatPercent(value) {
         return new Intl.NumberFormat('es-AR', {
@@ -216,10 +193,12 @@
         return `${formatCurrency(recargo.monto)} (${formatPercent(recargo.porcentaje)}%)`;
     }
 
+    // Avisos sobre los botones, visibles en cualquier paso. Un error se queda hasta que se corrige o llega otro aviso.
+    let feedbackTimer = null;
+
     function clearFeedback() {
         if (!feedbackSlot) return;
-        feedbackSlot.hidden = true;
-        feedbackSlot.className = 'hidden';
+        window.clearTimeout(feedbackTimer);
         feedbackSlot.replaceChildren();
     }
 
@@ -227,28 +206,25 @@
         if (!feedbackSlot || !message) return;
 
         const typeMap = {
-            info:    { cls: 'alert-erp-info',    icon: 'info',         role: 'status' },
-            warning: { cls: 'alert-erp-warning', icon: 'warning',      role: 'alert'  },
-            error:   { cls: 'alert-erp-error',   icon: 'error',        role: 'alert'  }
+            info:    { cls: 'alert-erp-info',    icon: 'info',    role: 'status' },
+            warning: { cls: 'alert-erp-warning', icon: 'warning', role: 'alert' },
+            error:   { cls: 'alert-erp-error',   icon: 'error',   role: 'alert' }
         };
         const v = typeMap[tone] || typeMap.info;
-        const toast = document.createElement('div');
-        toast.className = `toast-msg alert-erp ${v.cls}`;
-        toast.setAttribute('role', v.role);
-        const iconSpan = document.createElement('span');
-        iconSpan.className = 'material-symbols-outlined';
-        iconSpan.textContent = v.icon;
-        toast.appendChild(iconSpan);
-        toast.appendChild(document.createTextNode(message));
+        const aviso = document.createElement('p');
+        aviso.className = `alert-erp ${v.cls}`;
+        aviso.setAttribute('role', v.role);
+        const icono = document.createElement('span');
+        icono.className = 'material-symbols-outlined';
+        icono.setAttribute('aria-hidden', 'true');
+        icono.textContent = v.icon;
+        const texto = document.createElement('span');
+        texto.textContent = message;
+        aviso.append(icono, texto);
 
-        feedbackSlot.hidden = false;
-        feedbackSlot.className = '';
-        feedbackSlot.replaceChildren(toast);
-        if (typeof ventaModule.initSharedUi === 'function') {
-            ventaModule.initSharedUi(4500);
-        } else if (typeof theBury.autoDismissToasts === 'function') {
-            theBury.autoDismissToasts(4500);
-        }
+        clearFeedback();
+        feedbackSlot.replaceChildren(aviso);
+        if (v === typeMap.info) feedbackTimer = window.setTimeout(clearFeedback, 6000);
     }
 
     function parseBool(value) {
@@ -292,11 +268,6 @@
         if (badgeStockNoTrazado) badgeStockNoTrazado.textContent = '';
         if (badgeUnidadesEnStock) badgeUnidadesEnStock.textContent = '';
         if (origenStockError) { origenStockError.textContent = ''; hide(origenStockError); }
-        const labelOrigenNoTrazado = radioOrigenNoTrazado?.closest('label');
-        if (labelOrigenNoTrazado) {
-            labelOrigenNoTrazado.style.opacity = '';
-            labelOrigenNoTrazado.style.pointerEvents = '';
-        }
     }
 
     // En celular el select nativo corta el texto de la unidad elegida: se repite completo debajo (H-QA02-3).
@@ -310,7 +281,7 @@
 
     function limpiarSelectorUnidad() {
         if (selectProductoUnidad) {
-            selectProductoUnidad.replaceChildren(new Option('Seleccione una unidad disponible...', ''));
+            selectProductoUnidad.replaceChildren(new Option('Elegí una unidad', ''));
             selectProductoUnidad.disabled = false;
         }
         mostrarUnidadElegida();
@@ -345,7 +316,7 @@
         const stockNegativo = stockNoTrazado < 0;
         if (badgeStockNoTrazado) {
             badgeStockNoTrazado.textContent = stockNegativo
-                ? '⚠ Revisar conciliación'
+                ? '(no disponible: revisar conciliación)'
                 : `(${stockNoTrazado})`;
         }
         if (badgeUnidadesEnStock) badgeUnidadesEnStock.textContent = `(${unidadesEnStock})`;
@@ -353,11 +324,6 @@
         // Cuando stockNoTrazado negativo: deshabilitar la opción no-trazado
         if (radioOrigenNoTrazado) {
             radioOrigenNoTrazado.disabled = stockNegativo;
-        }
-        const labelOrigenNoTrazado = radioOrigenNoTrazado?.closest('label');
-        if (labelOrigenNoTrazado) {
-            labelOrigenNoTrazado.style.opacity = stockNegativo ? '0.45' : '';
-            labelOrigenNoTrazado.style.pointerEvents = stockNegativo ? 'none' : '';
         }
 
         // Default: stock no trazado si hay disponible y positivo, sino forzar unidad
@@ -389,19 +355,19 @@
 
         show(panelSelectorUnidad);
         selectProductoUnidad.disabled = true;
-        selectProductoUnidad.replaceChildren(new Option('Cargando unidades disponibles...', ''));
+        selectProductoUnidad.replaceChildren(new Option('Buscando unidades…', ''));
         mostrarUnidadElegida();
         productoUnidadError.textContent = '';
         hide(productoUnidadError);
 
         try {
             const unidades = await fetchJson(`/api/productos/${productoId}/unidades-disponibles`);
-            selectProductoUnidad.replaceChildren(new Option('Seleccione una unidad disponible...', ''));
+            selectProductoUnidad.replaceChildren(new Option('Elegí una unidad', ''));
 
             const disponibles = (unidades || []).filter(u => !unidadesSeleccionadasExcepto(u.id ?? u.Id));
             if (disponibles.length === 0) {
                 selectProductoUnidad.disabled = true;
-                productoUnidadError.textContent = 'No hay unidades disponibles para este producto.';
+                productoUnidadError.textContent = 'Este producto no tiene unidades disponibles.';
                 show(productoUnidadError);
                 if (linkGestionarUnidades) linkGestionarUnidades.href = `/Producto/Unidades/${productoId}`;
                 if (avisoSinUnidades) show(avisoSinUnidades);
@@ -419,7 +385,7 @@
         } catch {
             selectProductoUnidad.replaceChildren(new Option('No se pudieron cargar unidades', ''));
             selectProductoUnidad.disabled = true;
-            productoUnidadError.textContent = 'No se pudieron cargar las unidades disponibles. Intente nuevamente.';
+            productoUnidadError.textContent = 'No se pudieron traer las unidades. Volvé a buscar el producto.';
             show(productoUnidadError);
         }
     }
@@ -430,7 +396,7 @@
         if (esOrigenUnidadFisica() && qty !== 1) {
             if (txtCantidad) txtCantidad.value = 1;
             if (stockError) {
-                stockError.textContent = 'Una unidad física seleccionada solo puede venderse con cantidad 1.';
+                stockError.textContent = 'Cada unidad se vende de a una: la cantidad tiene que ser 1.';
                 show(stockError);
             }
             return false;
@@ -439,55 +405,38 @@
         return true;
     }
 
-    function updateDetallesScrollAffordance() {
-        if (!detalleScrollAffordance || typeof detalleScrollAffordance.update !== 'function') return;
-        if (typeof ventaModule.refreshScrollAffordance === 'function') {
-            ventaModule.refreshScrollAffordance(detalleScrollAffordance);
-            return;
-        }
-        requestAnimationFrame(() => detalleScrollAffordance.update());
+    // Lo que identifica al pago elegido, para revisarlo sin volver al paso: tarjeta y plan, cheque o nota de crédito.
+    function describirPago() {
+        const tipo = selectTipoPago?.value;
+        const texto = (sel) => $(sel)?.value?.trim() || '';
+        const elegida = (select) => (select?.value ? select.selectedOptions?.[0]?.textContent?.trim() : '') || '';
+        const plan = getPlanGlobalSeleccionado();
+        let partes = [];
+        if (esTipoPagoTarjeta(tipo)) partes = [elegida(selectTarjeta), plan ? formatearEtiquetaPlan(plan) : elegida(selectCuotasTarjeta)];
+        else if (tipo === TIPO_PAGO.MercadoPago && plan) partes = [formatearEtiquetaPlan(plan)];
+        else if (tipo === TIPO_PAGO.Cheque && texto('#txt-num-cheque')) partes = [`N.º ${texto('#txt-num-cheque')}`, texto('#txt-banco-cheque'), texto('#txt-titular-cheque')];
+        else if (tipo === TIPO_PAGO.NotaCredito) partes = [elegida(selectNotaCredito)];
+        // Efectivo con dólares billete: cuánto entrega y el vuelto o el resto en pesos.
+        else partes = [window.MonedaCobro?.resumen($('[data-moneda-cobro]'))];
+        return partes.filter(Boolean).join(' · ');
     }
 
-    function actualizarResumenOperacion(total) {
-        const cantidadItems = detalles.reduce((acc, d) => acc + d.cantidad, 0);
-        const detalleTexto = cantidadItems === 1 ? '1 producto' : `${cantidadItems} productos`;
+    function actualizarResumenOperacion() {
         const tipoPagoTexto = selectTipoPago?.selectedOptions?.[0]?.textContent?.trim() || 'Sin definir';
         if (selectTipoPago?.value === TIPO_PAGO.NotaCredito) actualizarAvisoNotaCredito();
-
-        if (heroDetallesCount) {
-            heroDetallesCount.textContent = detalleTexto;
-        }
-
-        // Prioridad absoluta (auditoría UX del usuario, 2026-09-16): esta es la única
-        // representación del conteo de productos (la sección Productos tenía además un
-        // badge "0 productos" estático en su propio encabezado, sin id, nunca actualizado
-        // por JS — quedó eliminado del markup). `.vm-step-tab__badge` es un pill numérico
-        // chico, igual al de Envío (icono/número, nunca texto largo); antes se le
-        // inyectaba ícono + "N productos" y quedaba desproporcionado frente al resto de
-        // los tabs.
-        if (detalleItemsBadge) {
-            detalleItemsBadge.textContent = String(cantidadItems);
-        }
 
         if (heroTipoPago) {
             heroTipoPago.textContent = tipoPagoTexto;
         }
 
-        if (heroTotal) {
-            heroTotal.textContent = formatCurrency(total || 0);
+        if (heroCliente) {
+            heroCliente.textContent = clienteSeleccionado
+                ? (clienteSeleccionado.display || `${clienteSeleccionado.nombre} ${clienteSeleccionado.apellido}`.trim())
+                : 'Falta elegirlo';
         }
 
-        if (heroCliente && heroClienteDetalle) {
-            if (clienteSeleccionado) {
-                heroCliente.textContent = clienteSeleccionado.display
-                    || `${clienteSeleccionado.nombre} ${clienteSeleccionado.apellido}`.trim();
-                heroClienteDetalle.textContent = clienteSeleccionado.documentoTexto
-                    || `${clienteSeleccionado.tipoDocumento}: ${clienteSeleccionado.numeroDocumento}`;
-            } else {
-                heroCliente.textContent = 'Sin seleccionar';
-                heroClienteDetalle.textContent = 'Buscá un cliente para iniciar la operación.';
-            }
-        }
+        const detallePago = $('[data-rev-pago-detalle]');
+        if (detallePago) detallePago.textContent = describirPago();
 
         window.VentaWizard?.refreshStepGating?.();
     }
@@ -519,18 +468,10 @@
         return resp.json();
     }
 
+    // Solo avisa cuando algo falla: que los medios de pago cargaron bien no le sirve a nadie.
     function setEstadoConfiguracionPagosGlobal(message, tone) {
         if (!estadoConfiguracionPagosGlobal) return;
-
-        const tones = {
-            ok: 'text-emerald-400',
-            warning: 'text-amber-400',
-            error: 'text-red-400',
-            muted: 'text-slate-500'
-        };
-
-        estadoConfiguracionPagosGlobal.className = `mt-1 text-xs ${tones[tone] || tones.muted}`;
-        estadoConfiguracionPagosGlobal.textContent = message;
+        estadoConfiguracionPagosGlobal.textContent = tone === 'warning' || tone === 'error' ? message : '';
     }
 
     function normalizarMedioGlobal(medio) {
@@ -577,14 +518,14 @@
             aplicarMediosGlobalesAlSelector(medios);
 
             if (medios.length === 0) {
-                setEstadoConfiguracionPagosGlobal('No hay medios activos en la configuracion global.', 'warning');
+                setEstadoConfiguracionPagosGlobal('No hay formas de pago activas. Avisale a quien administra el sistema.', 'warning');
             } else {
-                setEstadoConfiguracionPagosGlobal('Configuración global activa cargada.', 'ok');
+                setEstadoConfiguracionPagosGlobal('', 'ok');
             }
         } catch {
             configuracionPagosGlobal = null;
             configuracionPagosGlobalDisponible = false;
-            setEstadoConfiguracionPagosGlobal('No se pudo cargar la configuracion global. Se conserva el selector actual.', 'warning');
+            setEstadoConfiguracionPagosGlobal('No se pudieron traer los planes de pago. Recargá la página antes de seguir.', 'warning');
         }
 
         // Se llama únicamente desde el init (cargarConfiguracionPagosGlobal sólo se invoca
@@ -694,7 +635,7 @@
         if (cuotas.length === 0) {
             const opt = document.createElement('option');
             opt.value = '1';
-            opt.textContent = '1 Pago';
+            opt.textContent = '1 pago';
             selectCuotasTarjeta.appendChild(opt);
             return;
         }
@@ -702,7 +643,7 @@
         cuotas.forEach(cantidad => {
             const opt = document.createElement('option');
             opt.value = String(cantidad);
-            opt.textContent = cantidad === 1 ? '1 Pago' : `${cantidad} Cuotas`;
+            opt.textContent = cantidad === 1 ? '1 pago' : `${cantidad} cuotas`;
             selectCuotasTarjeta.appendChild(opt);
         });
     }
@@ -739,7 +680,7 @@
             for (let i = 1; i <= maxCuotas; i++) {
                 const opt = document.createElement('option');
                 opt.value = i;
-                opt.textContent = i === 1 ? '1 Pago' : `${i} Cuotas`;
+                opt.textContent = i === 1 ? '1 pago' : `${i} cuotas`;
                 selectCuotasTarjeta.appendChild(opt);
             }
             return;
@@ -747,7 +688,7 @@
 
         const opt = document.createElement('option');
         opt.value = '1';
-        opt.textContent = '1 Pago';
+        opt.textContent = '1 pago';
         selectCuotasTarjeta.appendChild(opt);
     }
 
@@ -800,10 +741,6 @@
     }
 
 
-    btnCerrarBannerErrores?.addEventListener('click', function () {
-        $('#banner-errores')?.remove();
-    });
-
     btnImprimirBorrador?.addEventListener('click', function () {
         if (typeof globalThis.print === 'function') {
             globalThis.print();
@@ -823,41 +760,63 @@
     });
 
     // ── 1. Client Search ──────────────────────────────────────────────
+    function abrirLista(input, lista) {
+        show(lista);
+        input?.setAttribute('aria-expanded', 'true');
+        input?.removeAttribute('aria-activedescendant');
+    }
+
+    function cerrarLista(input, lista) {
+        hide(lista);
+        input?.setAttribute('aria-expanded', 'false');
+        input?.removeAttribute('aria-activedescendant');
+    }
+
+    // Sin este aviso, una búsqueda que falló parece «no existe».
+    function avisarBusquedaFallida(input, lista) {
+        lista.innerHTML = '<p class="venta-buscador__vacio">No se pudo buscar. Escribí de nuevo para reintentar.</p>';
+        abrirLista(input, lista);
+    }
+
     inputBuscarCliente?.addEventListener('input', debounce(async function () {
         const term = this.value.trim();
-        if (term.length < 2) { hide(dropdownClientes); return; }
+        if (term.length < 2) { cerrarLista(inputBuscarCliente, dropdownClientes); return; }
 
         try {
             const data = await fetchJson(`/api/ventas/BuscarClientes?term=${encodeURIComponent(term)}&take=10`);
-            if (!data.length) { hide(dropdownClientes); return; }
+            if (!data.length) {
+                dropdownClientes.innerHTML = '<p class="venta-buscador__vacio">No encontramos ese cliente.</p>';
+                abrirLista(inputBuscarCliente, dropdownClientes);
+                return;
+            }
 
             // XSS-A-001: todos los datos del cliente son texto libre persistido => se escapan en contenido y atributos.
-            dropdownClientes.innerHTML = data.map(c => `
-                <div class="px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer border-b border-slate-100 dark:border-slate-700 last:border-0"
+            dropdownClientes.innerHTML = data.map((c, i) => `
+                <div class="venta-buscador__opcion" role="option" id="cliente-opcion-${i}" aria-selected="false"
                      data-id="${esc(c.id)}" data-nombre="${esc(c.nombre)}" data-apellido="${esc(c.apellido)}" data-tipo-doc="${esc(c.tipoDocumento)}" data-num-doc="${esc(c.numeroDocumento)}"
                      data-telefono="${esc(c.telefono)}" data-domicilio="${esc(c.domicilio)}" data-localidad="${esc(c.localidad)}"
                      data-provincia="${esc(c.provincia)}" data-cp="${esc(c.codigoPostal)}"
                      data-requiere-actualizacion="${c.requiereActualizacion ? '1' : ''}" data-dias-sin-actualizar="${esc(c.diasSinActualizar || 0)}">
-                    <p class="text-sm font-medium text-slate-900 dark:text-white">${esc(c.display)}</p>
-                    <p class="text-xs text-slate-500">${esc(c.tipoDocumento)}: ${esc(c.numeroDocumento)} ${c.telefono ? '· ' + esc(c.telefono) : ''}</p>
+                    <span class="venta-buscador__nombre">${esc(c.display)}</span>
+                    <span class="venta-buscador__dato">${esc(c.tipoDocumento)}: ${esc(c.numeroDocumento)} ${c.telefono ? '· ' + esc(c.telefono) : ''}</span>
                 </div>
             `).join('');
-            show(dropdownClientes);
-        } catch { hide(dropdownClientes); }
+            abrirLista(inputBuscarCliente, dropdownClientes);
+        } catch { avisarBusquedaFallida(inputBuscarCliente, dropdownClientes); }
     }, 300));
 
-    // Teclado de los buscadores (cliente / producto): las opciones son <div data-id> sin foco, así
-    // que Enter elige la resaltada (o la primera) y las flechas mueven el resaltado. Enter nunca
-    // debe llegar al atajo del wizard (avanzar de paso) mientras hay una lista abierta.
+    // Teclado de los buscadores (cliente / producto): las flechas mueven la opción resaltada y Enter elige la resaltada (o la
+    // primera). Con una lista abierta, Enter nunca llega al formulario.
     function bindTecladoBuscador(input, dropdown) {
         if (!input || !dropdown) return;
         const opciones = () => Array.from(dropdown.querySelectorAll('[data-id]'));
         const abierto = () => !dropdown.classList.contains('hidden') && opciones().length > 0;
         const resaltar = (lista, i) => {
             lista.forEach((el, n) => {
-                el.style.background = n === i ? 'rgba(148, 163, 184, 0.18)' : '';
                 el.setAttribute('aria-selected', n === i ? 'true' : 'false');
-                if (n === i) el.scrollIntoView({ block: 'nearest' });
+                if (n !== i) return;
+                input.setAttribute('aria-activedescendant', el.id);
+                el.scrollIntoView({ block: 'nearest' });
             });
         };
         input.addEventListener('keydown', event => {
@@ -881,7 +840,7 @@
                 event.stopPropagation();
                 (lista[actual >= 0 ? actual : 0]).click();
             } else if (event.key === 'Escape') {
-                hide(dropdown);
+                cerrarLista(input, dropdown);
             }
         });
     }
@@ -911,10 +870,12 @@
         infoClienteDoc.textContent = `${clienteSeleccionado.tipoDocumento}: ${clienteSeleccionado.numeroDocumento}`;
 
         show(infoCliente);
-        hide(dropdownClientes);
+        cerrarLista(inputBuscarCliente, dropdownClientes);
         inputBuscarCliente.value = '';
         hide(inputBuscarCliente.parentElement);
-        actualizarResumenOperacion(parseFloat(hdnTotal?.value) || 0);
+        // El buscador desaparece: el foco pasa al botón que quedó en su lugar.
+        btnLimpiarCliente?.focus();
+        actualizarResumenOperacion();
 
         invalidarVerificacionCrediticia();
         onTipoPagoChange();
@@ -932,7 +893,7 @@
     });
 
     // Aviso de datos vencidos en Venta: se muestra al elegir el cliente, al abrir una venta que ya
-    // trae cliente (editar / convertir cotización) y una vez más al llegar a Revisión.
+    // trae cliente (editar / convertir cotización) y una vez más al llegar a «Revisar y confirmar».
     let avisoRevisionMostrado = false;
 
     function mostrarAvisoActualizacion(nombre, dias) {
@@ -963,7 +924,11 @@
     }
 
     document.addEventListener('venta:wizard-paso-activo', function (e) {
-        if (e.detail?.step !== 'revision' || avisoRevisionMostrado) return;
+        if (e.detail?.step !== 'revisar') return;
+        actualizarResumenOperacion();
+        renderRevisionProductos();
+        // Si la venta abre directo en este paso, el aviso ya se pidió al cargar.
+        if (avisoRevisionMostrado || e.detail?.inicial) return;
         avisoRevisionMostrado = true;
         verificarActualizacionCliente();
     });
@@ -979,16 +944,16 @@
         inputBuscarCliente.value = '';
         invalidarVerificacionCrediticia();
         inputBuscarCliente.focus();
-        actualizarResumenOperacion(parseFloat(hdnTotal?.value) || 0);
+        actualizarResumenOperacion();
     });
 
     // Close dropdowns on outside click
     document.addEventListener('click', function (e) {
         if (!e.target.closest('#input-buscar-cliente') && !e.target.closest('#dropdown-clientes')) {
-            hide(dropdownClientes);
+            cerrarLista(inputBuscarCliente, dropdownClientes);
         }
         if (!e.target.closest('#input-buscar-producto') && !e.target.closest('#dropdown-productos')) {
-            hide(dropdownProductos);
+            cerrarLista(inputBuscarProducto, dropdownProductos);
         }
     });
 
@@ -997,8 +962,6 @@
     // sin stock en rojo, en o por debajo del mínimo del producto en ámbar. Para
     // productos con trazabilidad individual lo vendible son las unidades físicas
     // registradas, no el stock agregado.
-    // Las clases son propias (venta-page-wizard.css) porque el build de Tailwind
-    // sólo escanea las vistas Razor: las utilidades que viven en JS no se generan.
     const UMBRAL_STOCK_BAJO_SIN_MINIMO = 3;
 
     function calcularEstadoStock(p) {
@@ -1017,22 +980,16 @@
 
     function renderStockInfo(p) {
         if (p.unidadesEnStock <= 0) return `Stock: ${p.stockActual}`;
-        const advertenciaConc = p.stockSinIdentificar < 0
-            ? ' <span class="inline-block rounded px-1 py-0.5 text-[10px] font-bold bg-amber-500/10 text-amber-500">Revisar conciliación</span>'
-            : '';
-        if (p.requiereNumeroSerie) {
-            return `Stock total: ${p.stockActual} · Unidades seleccionables: ${p.unidadesEnStock}${advertenciaConc}`;
-        }
-        if (p.stockSinIdentificar < 0) {
-            const diff = Math.abs(p.stockSinIdentificar);
-            return `Stock total: ${p.stockActual} · Identificadas: ${p.unidadesEnStock} · <span class="inline-block rounded px-1 py-0.5 text-[10px] font-bold bg-amber-500/10 text-amber-500">Revisar conciliación · Físicas > stock lógico por ${diff}</span>`;
+        const conciliar = p.stockSinIdentificar < 0 ? ' · <strong>Revisar conciliación</strong>' : '';
+        if (p.requiereNumeroSerie || p.stockSinIdentificar < 0) {
+            return `Stock total: ${p.stockActual} · Identificadas: ${p.unidadesEnStock}${conciliar}`;
         }
         return `Stock total: ${p.stockActual} · Identificadas: ${p.unidadesEnStock} · Sin identificar: ${p.stockSinIdentificar}`;
     }
 
     inputBuscarProducto?.addEventListener('input', debounce(async function () {
         const term = this.value.trim();
-        if (term.length < 2) { hide(dropdownProductos); return; }
+        if (term.length < 2) { cerrarLista(inputBuscarProducto, dropdownProductos); return; }
 
         const params = new URLSearchParams({ term, take: 20 });
         const catId = filtroCategoria?.value;
@@ -1050,34 +1007,29 @@
         try {
             const data = await fetchJson(`/api/ventas/BuscarProductos?${params}`);
             if (!data.length) {
-                dropdownProductos.innerHTML = '<div class="px-4 py-3 text-sm text-slate-400">Sin resultados</div>';
-                show(dropdownProductos);
+                dropdownProductos.innerHTML = `<p class="venta-buscador__vacio">No encontramos ese producto${soloStock ? ' con stock' : ''}.</p>`;
+                abrirLista(inputBuscarProducto, dropdownProductos);
                 return;
             }
 
-            dropdownProductos.innerHTML = data.map(p => {
+            dropdownProductos.innerHTML = data.map((p, i) => {
                 const marcaTexto = [p.marca, p.submarca].filter(Boolean).join(' ');
                 const estadoStock = calcularEstadoStock(p);
                 return `
-                <div class="venta-producto-opcion px-4 py-3 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer border-b border-slate-100 dark:border-slate-700 last:border-0"
+                <div class="venta-buscador__opcion venta-producto-opcion" role="option" id="producto-opcion-${i}" aria-selected="false"
                      data-estado-stock="${estadoStock.estado}"
                      data-id="${p.id}" data-codigo="${esc(p.codigo)}" data-nombre="${esc(p.nombre)}" data-precio="${p.precioVenta}" data-stock="${p.stockActual}" data-requiere-numero-serie="${p.requiereNumeroSerie ? 'true' : 'false'}" data-unidades-en-stock="${p.unidadesEnStock ?? 0}" data-stock-sin-identificar="${p.stockSinIdentificar ?? 0}">
-                    <div class="flex items-center justify-between">
-                        <p class="text-sm font-medium text-slate-900 dark:text-white">${esc(p.nombre)}</p>
-                        <div class="flex items-center gap-2">
-                            ${estadoStock.etiqueta ? `<span class="venta-producto-opcion__badge">${estadoStock.etiqueta}</span>` : ''}
-                            ${p.requiereNumeroSerie ? '<span class="rounded bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold uppercase text-amber-500">Unidad</span>' : ''}
-                            <span class="text-xs font-bold text-primary">${formatCurrency(p.precioVenta)}</span>
-                        </div>
-                    </div>
-                    <p class="text-xs text-slate-500">${esc(p.codigo)} ${marcaTexto ? '- ' + esc(marcaTexto) : ''} ${p.categoria ? '- ' + esc(p.categoria) : ''} - <span class="venta-producto-opcion__stock">${renderStockInfo(p)}</span></p>
-                    ${p.descripcion ? `<p class="text-[10px] text-slate-400 mt-0.5 truncate">${esc(p.descripcion)}</p>` : ''}
-                    ${p.caracteristicasResumen ? `<p class="text-[10px] text-slate-400 mt-0.5 truncate">${esc(p.caracteristicasResumen)}</p>` : ''}
+                    <span class="venta-buscador__renglon">
+                        <span class="venta-buscador__nombre">${esc(p.nombre)}</span>
+                        <span class="venta-buscador__precio">${formatCurrency(p.precioVenta)}</span>
+                    </span>
+                    <span class="venta-buscador__dato">${[p.codigo, marcaTexto, p.categoria, p.caracteristicasResumen].filter(Boolean).map(esc).join(' · ')}</span>
+                    <span class="venta-buscador__dato"><span class="venta-producto-opcion__stock">${renderStockInfo(p)}</span>${estadoStock.etiqueta ? ` <span class="venta-producto-opcion__badge">${estadoStock.etiqueta}</span>` : ''}</span>
                 </div>
             `;
             }).join('');
-            show(dropdownProductos);
-        } catch { hide(dropdownProductos); }
+            abrirLista(inputBuscarProducto, dropdownProductos);
+        } catch { avisarBusquedaFallida(inputBuscarProducto, dropdownProductos); }
     }, 300));
 
     dropdownProductos?.addEventListener('click', async function (e) {
@@ -1100,13 +1052,15 @@
         if (txtDescuentoItem) txtDescuentoItem.value = 0;
         hide(stockError);
 
-        showGrid(panelAgregarProducto);
-        hide(dropdownProductos);
+        show(panelAgregarProducto);
+        cerrarLista(inputBuscarProducto, dropdownProductos);
         inputBuscarProducto.value = '';
 
         configurarOrigenStockProducto(requiereNumeroSerie, productoActualUnidadesEnStock, productoActualStockSinIdentificar);
         // Después de configurar el origen: con stock no trazado en 0 se elige la unidad física y la advertencia no aplica.
         actualizarAdvertenciaStockSinIdentificar();
+        txtCantidad.focus();
+        txtCantidad.select?.();
     });
 
     // Stock validation on quantity change
@@ -1116,11 +1070,11 @@
         const qty = parseInt(this.value) || 0;
         const stock = parseInt(hdnProductoStock.value) || 0;
         if (qty > stock) {
-            this.classList.add('border-red-500', 'ring-red-500', 'text-red-500');
-            stockError.textContent = `Stock insuficiente (Máx: ${stock})`;
+            this.setAttribute('aria-invalid', 'true');
+            stockError.textContent = `No alcanza el stock: hay ${stock}.`;
             show(stockError);
         } else {
-            this.classList.remove('border-red-500', 'ring-red-500', 'text-red-500');
+            this.removeAttribute('aria-invalid');
             hide(stockError);
         }
         actualizarAdvertenciaStockSinIdentificar();
@@ -1130,18 +1084,18 @@
         if (!advertenciaStockSinIdentificar) return;
         // No mostrar advertencia cuando se usa unidad física o producto estricto
         if (esOrigenUnidadFisica()) {
-            hideFlex(advertenciaStockSinIdentificar);
+            hide(advertenciaStockSinIdentificar);
             return;
         }
         const cantidad = parseInt(txtCantidad?.value) || 0;
         if (productoActualStockSinIdentificar < 0) {
-            advertenciaStockSinIdentificar.textContent = 'Revisar conciliación: hay más unidades físicas registradas que stock agregado disponible.';
-            showFlex(advertenciaStockSinIdentificar);
+            advertenciaStockSinIdentificar.textContent = 'Revisar conciliación: hay más unidades identificadas que stock.';
+            show(advertenciaStockSinIdentificar);
         } else if (cantidad > productoActualStockSinIdentificar && productoActualUnidadesEnStock > 0) {
-            advertenciaStockSinIdentificar.textContent = 'Advertencia: la cantidad supera el stock no trazado disponible. Considerate seleccionar una unidad física registrada.';
-            showFlex(advertenciaStockSinIdentificar);
+            advertenciaStockSinIdentificar.textContent = 'La cantidad supera el stock común. Elegí «Una unidad identificada».';
+            show(advertenciaStockSinIdentificar);
         } else {
-            hideFlex(advertenciaStockSinIdentificar);
+            hide(advertenciaStockSinIdentificar);
         }
     }
 
@@ -1188,7 +1142,6 @@
         if (!productoId) return;
         if (!Number.isInteger(cantidad) || cantidad < 1) {
             if (stockError) {
-                stockError.setAttribute('role', 'alert');
                 stockError.textContent = 'Ingresá una cantidad entera mayor que cero.';
                 show(stockError);
             }
@@ -1201,7 +1154,7 @@
             const origenSeleccionado = radioOrigenNoTrazado?.checked || radioOrigenUnidad?.checked;
             if (!origenSeleccionado) {
                 if (origenStockError) {
-                    origenStockError.textContent = 'Seleccioná el origen del stock para este producto.';
+                    origenStockError.textContent = 'Elegí de dónde sale el producto.';
                     show(origenStockError);
                 }
                 return;
@@ -1211,7 +1164,7 @@
         // Validar cantidad con unidad física
         if (origenEsUnidad && cantidad !== 1) {
             if (stockError) {
-                stockError.textContent = 'Una unidad física seleccionada solo puede venderse con cantidad 1.';
+                stockError.textContent = 'Cada unidad se vende de a una: la cantidad tiene que ser 1.';
                 show(stockError);
             }
             txtCantidad.value = 1;
@@ -1221,14 +1174,15 @@
         // Validar unidad física requerida
         if (origenEsUnidad && !productoUnidadId) {
             if (selectProductoUnidad?.disabled) {
-                if (productoUnidadError) productoUnidadError.textContent = 'No hay unidades disponibles para este producto.';
+                if (productoUnidadError) productoUnidadError.textContent = 'Este producto no tiene unidades disponibles.';
                 const pId = parseInt(hdnProductoId?.value) || 0;
                 if (pId && linkGestionarUnidades) linkGestionarUnidades.href = `/Producto/Unidades/${pId}`;
                 if (avisoSinUnidades) show(avisoSinUnidades);
             } else {
                 if (productoUnidadError) productoUnidadError.textContent = requiereNumeroSerie
-                    ? 'Este producto requiere unidad física. Seleccioná una unidad registrada para venderlo.'
-                    : 'Seleccioná una unidad física registrada o cambiá el origen a "Stock no trazado".';
+                    ? 'Elegí qué unidad se lleva.'
+                    : 'Elegí una unidad o cambiá a «Stock común».';
+                selectProductoUnidad?.focus();
             }
             if (productoUnidadError) show(productoUnidadError);
             return;
@@ -1237,7 +1191,7 @@
         // Validar unidad no duplicada
         if (origenEsUnidad && productoUnidadId && unidadesSeleccionadasExcepto(productoUnidadId)) {
             if (productoUnidadError) {
-                productoUnidadError.textContent = 'La unidad seleccionada ya fue agregada en otra línea.';
+                productoUnidadError.textContent = 'Esa unidad ya está en la venta.';
                 show(productoUnidadError);
             }
             return;
@@ -1246,7 +1200,7 @@
         // Bloquear venta desde stock no trazado cuando el saldo es negativo (inconsistencia de conciliación)
         if (!origenEsUnidad && productoActualStockSinIdentificar < 0) {
             if (stockError) {
-                stockError.textContent = 'No se puede vender desde stock no trazado: hay más unidades físicas registradas que stock lógico. Seleccioná una unidad física o usá Conciliación.';
+                stockError.textContent = 'No se puede vender del stock común: hay más unidades identificadas que stock. Elegí una unidad o revisá la conciliación.';
                 show(stockError);
             }
             return;
@@ -1255,7 +1209,7 @@
         // Validar stock no trazado
         if (!origenEsUnidad && productoActualStockSinIdentificar >= 0 && cantidad > productoActualStockSinIdentificar) {
             if (stockError) {
-                stockError.textContent = `No hay stock no trazado suficiente. Seleccioná una unidad física registrada o ajustá el origen de stock. (Disponible: ${productoActualStockSinIdentificar})`;
+                stockError.textContent = `No alcanza el stock común: hay ${productoActualStockSinIdentificar}. Elegí «Una unidad identificada» o bajá la cantidad.`;
                 show(stockError);
             }
             return;
@@ -1263,23 +1217,21 @@
 
         // Validar stock total (solo para stock no trazado; unidad física ya fue validada por disponibilidad en cargarUnidadesDisponibles)
         if (!origenEsUnidad && cantidad > stock) {
-            if (stockError) { stockError.textContent = `Stock insuficiente (Máx: ${stock})`; show(stockError); }
+            if (stockError) { stockError.textContent = `No alcanza el stock: hay ${stock}.`; show(stockError); }
             return;
         }
 
         // Agregar al carrito
         const existing = origenEsUnidad
             ? null
-            : detalles.find(d => d.productoId === productoId && !d.productoUnidadId && (puedeDescuentos || !d.lineaId));
+            : detalles.find(d => d.productoId === productoId && !d.productoUnidadId && puedeSumarCantidad(d));
         if (existing) {
             const newQty = existing.cantidad + cantidad;
             if (newQty > stock) {
-                if (stockError) { stockError.textContent = `Stock insuficiente. Ya tiene ${existing.cantidad} unid. (Máx: ${stock})`; show(stockError); }
+                if (stockError) { stockError.textContent = `No alcanza el stock: hay ${stock} y ya pusiste ${existing.cantidad}.`; show(stockError); }
                 return;
             }
             existing.cantidad = newQty;
-            // Sin permiso la línea conserva su descuento (el navegador lo ve en 0; el servidor lo
-            // mantiene) y el subtotal real vuelve del preview.
             if (puedeDescuentos) existing.descuento = descuentoPct;
             existing.subtotal = calcularSubtotalLinea(existing.precioUnitario, newQty, existing.descuento);
             filaAResaltar = detalles.indexOf(existing);
@@ -1301,30 +1253,41 @@
                 productoUnidadLabel,
                 tipoArmado: null,
                 entregaCajaCerrada: false,
-                enviarADomicilio: true
+                enviarADomicilio: true,
+                tieneUnidades: productoActualUnidadesEnStock > 0
             });
             filaAResaltar = detalles.length - 1;
         }
 
-        // Reset add panel
-        hideGrid(panelAgregarProducto);
-        hdnProductoId.value = '';
-        if (hdnProductoRequiereNumeroSerie) {
-            hdnProductoRequiereNumeroSerie.value = '';
-        }
-        txtProductoSeleccionado.value = '';
-        txtCantidad.readOnly = false;
-        txtCantidad.max = '';
-        productoActualUnidadesEnStock = 0;
-        productoActualStockSinIdentificar = 0;
-        productoActualRequiereNumeroSerie = false;
-        hideFlex(advertenciaStockSinIdentificar);
-        limpiarOrigenStock();
-        limpiarSelectorUnidad();
-
+        cerrarPanelProducto();
         renderDetalles();
         invalidarVerificacionCrediticia();
         recalcularTotales();
+        // Listo para el producto siguiente. En pantallas táctiles no: abriría el teclado encima de lo que se acaba de agregar.
+        if (window.matchMedia('(pointer: fine)').matches) inputBuscarProducto?.focus();
+    });
+
+    function cerrarPanelProducto() {
+        hide(panelAgregarProducto);
+        hdnProductoId.value = '';
+        if (hdnProductoRequiereNumeroSerie) hdnProductoRequiereNumeroSerie.value = '';
+        txtProductoSeleccionado.value = '';
+        txtCantidad.readOnly = false;
+        txtCantidad.max = '';
+        txtCantidad.removeAttribute('aria-invalid');
+        hide(stockError);
+        productoActualUnidadesEnStock = 0;
+        productoActualStockSinIdentificar = 0;
+        productoActualRequiereNumeroSerie = false;
+        hide(advertenciaStockSinIdentificar);
+        limpiarOrigenStock();
+        limpiarSelectorUnidad();
+    }
+
+    btnDescartarProducto?.addEventListener('click', () => {
+        cerrarPanelProducto();
+        clearFeedback();
+        inputBuscarProducto?.focus();
     });
 
     function calcularSubtotalLinea(precio, cantidad, descPct) {
@@ -1349,22 +1312,34 @@
         if (d.productoUnidadId) {
             const quitar = d.requiereNumeroSerie
                 ? ''
-                : `<button type="button" class="venta-linea-unidad__accion" data-quitar-unidad="${i}">Quitar</button>`;
+                : `<button type="button" class="erp-enlace" data-quitar-unidad="${i}">Quitar unidad</button>`;
             return `
-            <div class="venta-linea-unidad" data-linea-unidad="${i}">
-                <span class="venta-linea-unidad__label">Unidad física: ${esc(d.productoUnidadLabel || d.productoUnidadId)}</span>
-                <button type="button" class="venta-linea-unidad__accion" data-asignar-unidad="${i}">Cambiar</button>
+            <div class="venta-linea" data-linea-unidad="${i}">
+                <span>Unidad: ${esc(d.productoUnidadLabel || d.productoUnidadId)}</span>
+                <button type="button" class="erp-enlace" data-asignar-unidad="${i}">Cambiar unidad</button>
                 ${quitar}
             </div>`;
         }
-        const alerta = d.requiereNumeroSerie
-            ? '<span class="venta-linea-unidad__alerta">Falta unidad física</span>'
-            : '';
+        // Solo para productos con unidades identificadas: en los demás no hay nada que elegir.
+        if (!d.requiereNumeroSerie && !d.tieneUnidades) return '';
         return `
-        <div class="venta-linea-unidad venta-linea-unidad--pendiente" data-linea-unidad="${i}">
-            ${alerta}
-            <button type="button" class="venta-linea-unidad__accion" data-asignar-unidad="${i}">Asignar unidad física</button>
+        <div class="venta-linea" data-linea-unidad="${i}"${d.requiereNumeroSerie ? ' data-falta-unidad' : ''}>
+            ${d.requiereNumeroSerie ? '<span class="erp-campo__error">Falta elegir la unidad</span>' : ''}
+            <button type="button" class="erp-enlace" data-asignar-unidad="${i}">Elegir unidad</button>
         </div>`;
+    }
+
+    // Las líneas ya guardadas no traen cuántas unidades identificadas tiene el producto: se pregunta una vez por producto.
+    async function consultarUnidadesDeLineas() {
+        const pendientes = [...new Set(detalles
+            .filter(d => !d.requiereNumeroSerie && !d.productoUnidadId && d.tieneUnidades === undefined)
+            .map(d => d.productoId))];
+        await Promise.all(pendientes.map(async (productoId) => {
+            let hay = false;
+            try { hay = ((await fetchJson(`/api/productos/${productoId}/unidades-disponibles`)) || []).length > 0; } catch { /* dato accesorio */ }
+            detalles.filter(d => d.productoId === productoId).forEach(d => { d.tieneUnidades = hay; });
+        }));
+        if (detalles.some(d => d.tieneUnidades)) renderDetalles();
     }
 
     // Armado opcional por línea: "Sin armado" (vacío), "Caja cerrada" (explícito, sin costo) o un
@@ -1378,24 +1353,22 @@
         if (armadosDisponibles.length === 0) return '';
 
         const valor = valorArmadoSeleccionado(d);
-        // Texto corto ("N.º 5 domic. $3.000"): el rótulo "Armado" ya está arriba y en mobile la columna del
-        // producto es angosta, así que el valor elegido tiene que entrar sin recortarse. El detalle con
-        // cantidad y total va debajo (data-armado-costo).
+        // Texto corto («N.º 5 dom. · $3.000»): el rótulo «Armado» ya está al lado. La cuenta va debajo (data-armado-costo).
         const precioCorto = (p) => formatCurrency(p).replace(/,00$/, '').replace(/^\$\s*/, '$');
         const opciones = armadosDisponibles.map(a =>
             `<option value="${a.tipo}"${valor === String(a.tipo) ? ' selected' : ''}>${esc(a.nombre.replace('Armado ', '').replace(' — Domiciliario', ' dom.'))}${a.precio > 0 ? ' · ' + precioCorto(a.precio) : ''}</option>`
         ).join('');
         const elegido = armadosDisponibles.find(a => String(a.tipo) === valor);
         const costo = elegido
-            ? `<span class="venta-linea-armado__costo" data-armado-costo="${i}">${elegido.precio > 0 ? `${d.cantidad} × ${formatCurrency(elegido.precio)} = ${formatCurrency(elegido.precio * d.cantidad)}` : 'Sin costo'}</span>`
+            ? `<span class="venta-linea__dato" data-armado-costo="${i}">${elegido.precio > 0 ? `${d.cantidad} × ${formatCurrency(elegido.precio)} = ${formatCurrency(elegido.precio * d.cantidad)}` : 'Sin costo'}</span>`
             : '';
 
         return `
-        <div class="venta-linea-armado" data-linea-armado="${i}">
-            <label class="venta-linea-armado__label" for="detalle-armado-${i}">Armado</label>
-            <select id="detalle-armado-${i}" class="venta-linea-unidad__select" data-armado-select="${i}">
+        <div class="venta-linea" data-linea-armado="${i}">
+            <label for="detalle-armado-${i}">Armado</label>
+            <select id="detalle-armado-${i}" class="select-erp venta-linea__lista" data-armado-select="${i}">
                 <option value=""${valor === '' ? ' selected' : ''}>Sin armado</option>
-                <option value="${ARMADO_CAJA_CERRADA}"${valor === ARMADO_CAJA_CERRADA ? ' selected' : ''}>Caja cerrada · entrega sin armar</option>
+                <option value="${ARMADO_CAJA_CERRADA}"${valor === ARMADO_CAJA_CERRADA ? ' selected' : ''}>En caja cerrada</option>
                 ${opciones}
             </select>
             ${costo}
@@ -1428,22 +1401,20 @@
         if (!detalle || !contenedor) return;
 
         contenedor.innerHTML = `
-            <div class="venta-linea-unidad__editor">
-                <label class="sr-only" for="detalle-unidad-${index}">Unidad física para ${esc(detalle.nombre)}</label>
-                <select id="detalle-unidad-${index}" class="venta-linea-unidad__select" data-select-unidad="${index}" disabled>
-                    <option value="">Cargando unidades disponibles...</option>
-                </select>
-                <button type="button" class="venta-linea-unidad__accion venta-linea-unidad__accion--primaria" data-confirmar-unidad="${index}">Aplicar</button>
-                <button type="button" class="venta-linea-unidad__accion" data-cancelar-unidad="${index}">Cancelar</button>
-            </div>
-            <p class="venta-linea-unidad__error hidden" data-error-unidad="${index}" role="alert"></p>`;
+            <label for="detalle-unidad-${index}">Unidad</label>
+            <select id="detalle-unidad-${index}" class="select-erp venta-linea__lista" data-select-unidad="${index}" aria-describedby="detalle-unidad-error-${index}" disabled>
+                <option value="">Buscando unidades…</option>
+            </select>
+            <button type="button" class="btn-erp-secondary btn-erp-sm" data-confirmar-unidad="${index}">Usar esta</button>
+            <button type="button" class="btn-erp-ghost btn-erp-sm" data-cancelar-unidad="${index}">Dejar como estaba</button>
+            <p id="detalle-unidad-error-${index}" class="erp-campo__error hidden" data-error-unidad="${index}" role="alert"></p>`;
 
         const select = contenedor.querySelector(`[data-select-unidad="${index}"]`);
         if (!select) return;
 
         try {
             const unidades = await fetchJson(`/api/productos/${detalle.productoId}/unidades-disponibles`);
-            select.replaceChildren(new Option('Seleccione una unidad disponible...', ''));
+            select.replaceChildren(new Option('Elegí una unidad', ''));
 
             (unidades || [])
                 .filter(u => !unidadesSeleccionadasExcepto(u.id ?? u.Id, index))
@@ -1465,7 +1436,7 @@
 
             if (select.options.length <= 1) {
                 select.disabled = true;
-                mostrarErrorUnidadLinea(index, 'No hay unidades físicas disponibles para este producto. Registralas desde Producto → Unidades.');
+                mostrarErrorUnidadLinea(index, 'Este producto no tiene unidades disponibles. Se cargan en Producto, Unidades.');
                 return;
             }
 
@@ -1475,7 +1446,7 @@
         } catch {
             select.replaceChildren(new Option('No se pudieron cargar unidades', ''));
             select.disabled = true;
-            mostrarErrorUnidadLinea(index, 'No se pudieron cargar las unidades disponibles. Intentá nuevamente.');
+            mostrarErrorUnidadLinea(index, 'No se pudieron traer las unidades. Probá de nuevo.');
         }
     }
 
@@ -1486,16 +1457,16 @@
 
         const unidadId = parseInt(select.value) || null;
         if (!unidadId) {
-            mostrarErrorUnidadLinea(index, 'Seleccioná una unidad física de la lista.');
+            mostrarErrorUnidadLinea(index, 'Elegí una unidad de la lista.');
             return;
         }
         if (unidadesSeleccionadasExcepto(unidadId, index)) {
-            mostrarErrorUnidadLinea(index, 'Esa unidad ya está asignada a otra línea.');
+            mostrarErrorUnidadLinea(index, 'Esa unidad ya está en otra línea.');
             return;
         }
         // Misma regla que el alta y que el backend: una unidad física = un artículo.
         if (detalle.cantidad !== 1) {
-            mostrarErrorUnidadLinea(index, 'Una unidad física sólo puede venderse con cantidad 1. Bajá la cantidad a 1 o cargá una línea por unidad.');
+            mostrarErrorUnidadLinea(index, 'Cada unidad se vende de a una. Bajá la cantidad a 1 o agregá el producto otra vez.');
             return;
         }
 
@@ -1513,58 +1484,80 @@
         renderDetalles();
     }
 
-    // Índice de la línea que el operador acaba de agregar/sumar: tras el render recibe un
-    // flash (venta-motion.css) para que vea dónde cayó el producto. Se consume una vez.
+    // Línea recién agregada: se marca un momento para que se vea dónde quedó el producto.
     let filaAResaltar = -1;
 
     function resaltarFilaNueva() {
         const fila = filaAResaltar >= 0 ? tbodyDetalles.children[filaAResaltar] : null;
         filaAResaltar = -1;
         if (!fila) return;
-        fila.classList.add('vm-row-new');
-        window.setTimeout(() => fila.classList.remove('vm-row-new'), 1000);
+        fila.classList.add('venta-detalle__nueva');
+        window.setTimeout(() => fila.classList.remove('venta-detalle__nueva'), 1500);
+    }
+
+    // «2 × Producto … importe» en Revisar y confirmar.
+    function renderRevisionProductos() {
+        const lista = document.getElementById('revision-productos');
+        if (!lista) return;
+        lista.innerHTML = detalles.map(d => {
+            const armado = armadosDisponibles.find(a => String(a.tipo) === valorArmadoSeleccionado(d));
+            const datos = [
+                d.productoUnidadId ? `Unidad ${d.productoUnidadLabel || d.productoUnidadId}` : '',
+                d.descuento > 0 ? `${formatPercent(d.descuento)}% de descuento` : '',
+                d.entregaCajaCerrada ? 'En caja cerrada' : (armado ? armado.nombre : '')
+            ].filter(Boolean).map(esc).join(' · ');
+            return `<div><dt>${d.cantidad} × ${esc(d.nombre)}${datos ? `<span class="erp-campo__ayuda">${datos}</span>` : ''}</dt><dd>${renderSubtotalLinea(d)}</dd></div>`;
+        }).join('');
+        const descuento = descuentoGeneralALaVista();
+        if (detalles.length > 0 && descuento > 0) {
+            const descuentoUsd = leerMonedaComercial() === 1 ? ultimoResultadoTotales?.moneda?.descuentoUsd : null;
+            lista.insertAdjacentHTML('beforeend', `<div><dt>Descuento sobre el total</dt><dd>${renderImporte(formatCurrency(descuento), descuentoUsd, '-')}</dd></div>`);
+        }
     }
 
     function renderDetalles() {
         if (detalles.length === 0) {
             tbodyDetalles.innerHTML = '';
             show(detallesVacio);
+            hide(tbodyDetalles.closest('table'));
             detallesHiddenInputs.innerHTML = '';
-            actualizarResumenOperacion(parseFloat(hdnTotal?.value) || 0);
+            renderEnvioProductos();
+            renderRevisionProductos();
+            actualizarResumenOperacion();
             return;
         }
 
         hide(detallesVacio);
+        show(tbodyDetalles.closest('table'));
 
         tbodyDetalles.innerHTML = detalles.map((d, i) => {
             const maximoCantidad = obtenerMaximoCantidadEditable(d);
             const atributoMaximo = maximoCantidad !== null && maximoCantidad >= 1
                 ? `max="${maximoCantidad}"`
                 : '';
+            // Los roles se escriben porque en el teléfono la fila se dibuja como tarjeta y el navegador deja de tratarla como tabla.
             return `
-            <tr>
-                <td class="py-4 px-2 text-xs font-mono">${esc(d.codigo)}</td>
-                <td class="py-4 px-2 text-sm font-medium">
-                    <div>${esc(d.nombre)}</div>
+            <tr role="row">
+                <td role="cell" class="venta-detalle__producto">
+                    <p class="venta-detalle__nombre">${esc(d.nombre)}</p>
+                    <p class="venta-detalle__codigo">${esc(d.codigo)}</p>
                     ${renderUnidadLinea(d, i)}
                     ${renderArmadoLinea(d, i)}
                 </td>
-                <td class="py-4 px-2 text-sm text-center">
-                    <div class="venta-quantity-control">
-                        <button type="button" class="venta-quantity-button" data-quantity-change="-1" data-index="${i}" aria-label="Disminuir cantidad de ${esc(d.nombre)}">−</button>
+                <td role="cell" class="venta-detalle__cantidad">
+                    <div class="venta-cantidad">
+                        <button type="button" data-quantity-change="-1" data-index="${i}" aria-label="Disminuir cantidad de ${esc(d.nombre)}">−</button>
                         <label class="sr-only" for="detalle-cantidad-${i}">Cantidad de ${esc(d.nombre)}</label>
-                        <input id="detalle-cantidad-${i}" class="venta-quantity-input" data-quantity-input data-index="${i}" type="number" min="1" ${atributoMaximo} step="1" inputmode="numeric" value="${d.cantidad}" aria-invalid="false" aria-describedby="detalle-cantidad-error-${i}">
-                        <button type="button" class="venta-quantity-button" data-quantity-change="1" data-index="${i}" aria-label="Aumentar cantidad de ${esc(d.nombre)}">+</button>
+                        <input id="detalle-cantidad-${i}" data-quantity-input data-index="${i}" type="number" min="1" ${atributoMaximo} step="1" inputmode="numeric" value="${d.cantidad}" aria-invalid="false" aria-describedby="detalle-cantidad-error-${i}">
+                        <button type="button" data-quantity-change="1" data-index="${i}" aria-label="Aumentar cantidad de ${esc(d.nombre)}">+</button>
                     </div>
-                    <p id="detalle-cantidad-error-${i}" class="venta-quantity-error" aria-live="polite"></p>
+                    <p id="detalle-cantidad-error-${i}" class="erp-campo__error" aria-live="polite"></p>
                 </td>
-                <td class="py-4 px-2 text-sm text-right" data-line-precio="${i}">${renderPrecioLinea(d)}</td>
-                ${puedeDescuentos ? `<td data-col="descuento" class="py-4 px-2 text-sm text-right">${d.descuento}%</td>` : '<td data-col="descuento" style="display:none" aria-hidden="true"></td>'}
-                <td class="py-4 px-2 text-sm font-bold text-right" data-line-subtotal="${i}">${formatCurrency(d.subtotal)}</td>
-                <td class="py-4 px-2 text-right">
-                    <button type="button" class="btn-eliminar-detalle text-slate-400 hover:text-red-500 transition-colors" data-index="${i}" aria-label="Eliminar ${esc(d.nombre)}">
-                        <span class="material-symbols-outlined text-lg">delete</span>
-                    </button>
+                <td role="cell" class="erp-tabla__num venta-detalle__precio" data-line-precio="${i}">${renderPrecioLinea(d)}</td>
+                ${muestraColumnaDescuento ? `<td role="cell" class="erp-tabla__num venta-detalle__descuento" data-col="descuento"${d.descuento > 0 ? '' : ' data-sin-descuento'}>${d.descuento}%</td>` : ''}
+                <td role="cell" class="erp-tabla__num venta-detalle__importe" data-line-subtotal="${i}">${renderSubtotalLinea(d)}</td>
+                <td role="cell" class="venta-detalle__quitar">
+                    <button type="button" class="btn-erp-ghost btn-erp-sm btn-eliminar-detalle" data-index="${i}" aria-label="Quitar ${esc(d.nombre)}">Quitar</button>
                 </td>
             </tr>
         `;
@@ -1587,7 +1580,7 @@
             detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].ProductoId`, d.productoId));
             detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].Cantidad`, d.cantidad));
             detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].PrecioUnitario`, d.precioUnitario));
-            detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].Descuento`, d.descuento));
+            detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].Descuento`, descuentoDeLineaPedido(d)));
             detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].Subtotal`, d.subtotal));
             detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].ProductoUnidadId`, d.productoUnidadId ?? ''));
             detallesHiddenInputs.appendChild(mkHidden(`Detalles[${i}].TipoArmado`, d.tipoArmado ?? ''));
@@ -1596,9 +1589,8 @@
         });
 
         renderEnvioProductos();
-
-        actualizarResumenOperacion(parseFloat(hdnTotal?.value) || 0);
-        updateDetallesScrollAffordance();
+        renderRevisionProductos();
+        actualizarResumenOperacion();
     }
 
     // Delete detail row
@@ -1641,22 +1633,24 @@
         renderDetalles();
         invalidarVerificacionCrediticia();
         recalcularTotales();
+        // El botón pulsado ya no existe: el foco sigue en la línea que ocupó su lugar o en el buscador.
+        (tbodyDetalles.querySelector(`.btn-eliminar-detalle[data-index="${Math.min(idx, detalles.length - 1)}"]`) || inputBuscarProducto)?.focus();
     });
 
-    // Paso Envío: qué productos de la venta viajan a domicilio (default: todos). Es una marca por
+    // Entrega: qué productos de la venta viajan a domicilio (default: todos). Es una marca por
     // línea (Detalles[i].EnviarADomicilio); no cambia totales ni stock. Siempre debe quedar al menos
     // uno marcado: el servidor lo vuelve a validar.
     function renderEnvioProductos() {
         const lista = document.getElementById('envio-productos-lista');
         if (!lista) return;
         if (detalles.length === 0) {
-            lista.innerHTML = '<p class="text-xs text-slate-500">Agregá productos a la venta para elegir cuáles se envían.</p>';
+            lista.innerHTML = '';
             return;
         }
         lista.innerHTML = detalles.map((d, i) => `
-            <label class="flex items-center gap-2 text-sm text-white cursor-pointer" for="envio-producto-${i}">
-                <input type="checkbox" id="envio-producto-${i}" data-envio-producto="${i}" class="size-4 rounded border-white/30 bg-white/10" ${d.enviarADomicilio === false ? '' : 'checked'}>
-                <span>${esc(d.nombre)} <span class="text-slate-400">× ${d.cantidad}</span></span>
+            <label class="erp-opcion" for="envio-producto-${i}">
+                <input type="checkbox" id="envio-producto-${i}" data-envio-producto="${i}" ${d.enviarADomicilio === false ? '' : 'checked'}>
+                <span>${d.cantidad} × ${esc(d.nombre)}</span>
             </label>`).join('');
     }
 
@@ -1677,7 +1671,7 @@
         if (oculto) oculto.value = check.checked ? 'true' : 'false';
     });
 
-    // Envío elegido en el paso Envío (null si no está tildado o no eligió tipo).
+    // Tipo de envío elegido (null si no está tildado o no eligió tipo).
     function leerTipoEnvioSeleccionado() {
         if (!document.getElementById('chk-tiene-envio')?.checked) return null;
         return parseInt(document.getElementById('envio-tipo')?.value, 10) || null;
@@ -1688,6 +1682,18 @@
             detail: { resultado, detalles: detalles.slice() }
         }));
     }
+
+    // D-06: se aceptaron los precios vigentes. El servidor los usa igual al guardar; acá solo se actualiza lo que se ve.
+    document.addEventListener('venta:importes-aceptados', (e) => {
+        (e.detail?.cambios || []).filter((c) => c.productoId).forEach((c) => {
+            detalles.filter((d) => Number(d.productoId) === c.productoId).forEach((d) => {
+                d[d.precioBaseArs != null ? 'precioBaseArs' : 'precioUnitario'] = Number(c.nuevo);
+                d.subtotal = calcularSubtotalLinea(d.precioUnitario, d.cantidad, d.descuento);
+            });
+        });
+        renderDetalles();
+        recalcularTotales();
+    });
 
     // Cada recálculo dispara un POST; si dos se solapan (p. ej. al cargar la página el init y el evento
     // de envío), sólo la respuesta del último pedido puede pintar: una anterior llegaría tarde y pisaría
@@ -1700,6 +1706,7 @@
         if (detalles.length === 0) {
             ultimoResultadoTotales = null;
             actualizarTotalesUI(0, 0, 0, 0);
+            validarDescuentoGeneral(null);
             publicarTotales(null);
             return;
         }
@@ -1714,12 +1721,14 @@
                     cantidad: d.cantidad,
                     // Fase 4.9: siempre el precio en pesos del catálogo; en USD el servidor lo lleva a la cotización del pacto.
                     precioUnitario: d.precioBaseArs ?? d.precioUnitario,
-                    descuento: d.descuento,
+                    descuento: descuentoDeLineaPedido(d),
                     tipoArmado: d.tipoArmado ?? null,
                     entregaCajaCerrada: !!d.entregaCajaCerrada
                 })),
-                descuentoGeneral: 0,
-                descuentoEsPorcentaje: true,
+                // El descuento guardado se conserva: lo cambia solo quien edita el campo. Sin el permiso no se envía y lo repone el servidor.
+                descuentoGeneral: descuentoGeneralPedido(),
+                descuentoEsPorcentaje: false,
+                descuentosSoloLectura: !!document.querySelector('#venta-form [name="DescuentosSoloLectura"]'),
                 // Venta en edición: sin ventas.discount el servidor aplica los descuentos persistidos
                 // de esta venta para que los totales coincidan con lo que va a guardar Edit.
                 ventaId: window.ventaInicial?.id ?? null,
@@ -1734,8 +1743,8 @@
             if (seq !== recalculoSeq) return;
             ultimoResultadoTotales = result;
             aplicarPreciosMoneda(result, body.monedaComercial);
-            sincronizarSubtotalesDesdeBackend(result);
             actualizarTotalesUI(result.subtotal, result.descuentoGeneralAplicado, result.iva, result.total, result);
+            validarDescuentoGeneral(result);
             aplicarLimiteCuotasSinInteres(result.maxCuotasSinInteresEfectivo ?? null, result.cuotasSinInteresLimitadasPorProducto ?? false);
             publicarTotales(result);
         } catch {
@@ -1747,10 +1756,46 @@
             publicarTotales(null);
         }
 
-        // Update credit availability notice
-        actualizarAvisoCredito();
+        renderRevisionProductos();
         verificarElegibilidadAuto();
     }
+
+    function descuentoGeneralPedido() {
+        const importe = parseFloat(campoDescuentoGeneral?.value);
+        return importe > 0 ? importe : 0;
+    }
+
+    // Sin ventas.discount los descuentos guardados se ven pero no viajan: 0 significa «sin cambios» y el servidor los repone.
+    const descuentoDeLineaPedido = (d) => (puedeDescuentos ? d.descuento : 0);
+
+    function descuentoGeneralALaVista() {
+        return campoDescuentoGeneral ? descuentoGeneralPedido() : Number(descuentoGeneralAplicado?.dataset.valor) || 0;
+    }
+
+    // Más unidades en una línea con descuento es más descuento: sin ventas.discount van en una línea nueva (el servidor exige lo mismo).
+    function puedeSumarCantidad(d) {
+        return puedeDescuentos || !d.lineaId || !(d.descuento > 0);
+    }
+
+    // El cálculo recorta un descuento mayor que los productos y el guardado lo rechaza: se avisa junto al campo, sin cambiar lo escrito.
+    function validarDescuentoGeneral(result) {
+        if (!campoDescuentoGeneral) return;
+        const aplicado = Number(result?.descuentoGeneralAplicado) || 0;
+        const excede = detalles.length > 0 && descuentoGeneralPedido() - aplicado > 0.005;
+        const mensaje = excede ? `El descuento no puede superar el importe de los productos: ${formatCurrency(aplicado)}.` : '';
+        campoDescuentoGeneral.setCustomValidity(mensaje);
+        const error = $('#txt-descuento-general-error');
+        if (error) error.textContent = mensaje;
+        if (excede) campoDescuentoGeneral.setAttribute('aria-invalid', 'true');
+        else campoDescuentoGeneral.removeAttribute('aria-invalid');
+    }
+
+    campoDescuentoGeneral?.addEventListener('change', () => {
+        if (window.montoSinCorregir?.(campoDescuentoGeneral)) return;
+        renderRevisionProductos();
+        invalidarVerificacionCrediticia();
+        recalcularTotales();
+    });
 
     // Plan de pago que viaja en el cálculo de totales. Al abrir Editar, los reseteos del selector de planes vacían el campo
     // oculto antes de reaplicar el plan guardado: sin este respaldo salían pedidos sin plan, que el servidor rechaza con 400
@@ -1789,14 +1834,15 @@
                 detalle.precioUnitario = detalle.precioBaseArs;
                 delete detalle.precioBaseArs;
             }
-            detalle.precioUnitarioUsd = linea && Number.isFinite(Number(linea.precioUnitarioUsd)) ? Number(linea.precioUnitarioUsd) : null;
+            detalle.precioUnitarioUsd = linea?.precioUnitarioUsd ?? null;
+            detalle.subtotalUsd = linea?.subtotalUsd ?? null;
             const calculado = result?.detalles?.[i];
             if (Number.isFinite(Number(calculado?.subtotal))) detalle.subtotal = Number(calculado.subtotal);
 
             const celdaPrecio = tbodyDetalles?.querySelector(`[data-line-precio="${i}"]`);
             if (celdaPrecio) celdaPrecio.innerHTML = renderPrecioLinea(detalle);
             const celdaSubtotal = tbodyDetalles?.querySelector(`[data-line-subtotal="${i}"]`);
-            if (celdaSubtotal) celdaSubtotal.textContent = formatCurrency(detalle.subtotal);
+            if (celdaSubtotal) celdaSubtotal.innerHTML = renderSubtotalLinea(detalle);
             const precioOculto = detallesHiddenInputs?.querySelector(`[name="Detalles[${i}].PrecioUnitario"]`);
             if (precioOculto) precioOculto.value = detalle.precioUnitario;
             const subtotalOculto = detallesHiddenInputs?.querySelector(`[name="Detalles[${i}].Subtotal"]`);
@@ -1804,32 +1850,26 @@
         });
     }
 
-    // En una venta pactada en dólares, el precio en US$ de la línea; en una en pesos, su equivalente informativo («≈», tanda de permisos de
-    // dólares L5). Los dos los calculó el servidor (venta:totales).
+    // Manda la moneda de la venta y la otra va debajo; en una venta en pesos, «≈» marca el equivalente informativo en dólares. Los dos
+    // importes los calculó el servidor (venta:totales).
+    function renderImporte(pesos, usd, signo = '') {
+        if (usd == null) return `${signo}${pesos}`;
+        const enUsd = leerMonedaComercial() === 1;
+        return `${signo}${enUsd ? theBury.formatUsd(usd) : pesos}<div class="venta-linea__dato">${enUsd ? `${signo}${pesos}` : `≈ ${signo}${theBury.formatUsd(usd)}`}</div>`;
+    }
+
     function renderPrecioLinea(detalle) {
-        const prefijo = leerMonedaComercial() === 1 ? '' : '≈ ';
-        const usd = Number.isFinite(detalle.precioUnitarioUsd)
-            ? `<div class="text-xs text-slate-400" data-moneda-fija>${prefijo}US$ ${new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(detalle.precioUnitarioUsd)}</div>`
-            : '';
-        return `${formatCurrency(detalle.precioUnitario)}${usd}`;
+        return renderImporte(`${formatCurrency(detalle.precioUnitario)}<span class="venta-detalle__cada-uno"> c/u</span>`, detalle.precioUnitarioUsd);
+    }
+
+    // En una venta en pesos alcanza con el equivalente del precio.
+    function renderSubtotalLinea(detalle) {
+        return renderImporte(formatCurrency(detalle.subtotal), leerMonedaComercial() === 1 ? detalle.subtotalUsd : null);
     }
 
     document.addEventListener('change', (event) => {
         if (event.target?.matches?.('[data-moneda-comercial-opcion]')) recalcularTotales();
     });
-
-    // Sin ventas.discount el navegador no conoce el descuento de las líneas persistidas: el subtotal
-    // por línea (importe final, no el descuento) viene del preview del servidor, en el mismo orden.
-    function sincronizarSubtotalesDesdeBackend(result) {
-        if (puedeDescuentos || !Array.isArray(result?.detalles)) return;
-        result.detalles.forEach((calculado, i) => {
-            const detalle = detalles[i];
-            if (!detalle || !Number.isFinite(Number(calculado?.subtotal))) return;
-            detalle.subtotal = Number(calculado.subtotal);
-            const celda = tbodyDetalles?.querySelector(`[data-line-subtotal="${i}"]`);
-            if (celda) celda.textContent = formatCurrency(detalle.subtotal);
-        });
-    }
 
     function aplicarLimiteCuotasSinInteres(maxEfectivo, limitadoPorProducto) {
         limiteCuotasExistente = normalizarLimiteCuotas(maxEfectivo);
@@ -1837,17 +1877,8 @@
         aplicarLimiteCuotasTarjeta();
     }
 
-    // Escribe el valor y, sólo si cambió, lo marca con un pulso de color (venta-motion.css).
     function setValorMonetario(el, texto) {
-        if (!el || el.textContent === texto) return;
-        el.textContent = texto;
-        el.classList.remove('vm-value-changed');
-        void el.offsetWidth;
-        el.classList.add('vm-value-changed');
-        // Timer y no animationend: los totales del paso Revisión pueden estar ocultos
-        // (display:none no anima) y la clase quedaría puesta hasta mostrarse.
-        window.clearTimeout(el._vmPulso);
-        el._vmPulso = window.setTimeout(() => el.classList.remove('vm-value-changed'), 700);
+        if (el && el.textContent !== texto) el.textContent = texto;
     }
 
     function actualizarTotalesUI(subtotal, descuento, iva, total, backendResult) {
@@ -1866,16 +1897,14 @@
         setValorMonetario(totalIva, formatCurrency(iva));
         if (totalFinal) {
             setValorMonetario(totalFinal, formatCurrency(totalDisplay));
-            // Valor numérico del total de productos: venta-page-wizard.js le suma el envío
-            // (VENTA-ENVIO-TOTAL-01) sin tener que parsear el texto formateado.
+            // Total a cobrar como número, para compararlo con el importe del cheque sin interpretar el texto.
             totalFinal.dataset.valor = String(Number.isFinite(totalDisplay) ? totalDisplay : 0);
         }
 
         if (hdnSubtotal) hdnSubtotal.value = subtotal.toFixed(2);
-        if (hdnDescuento) hdnDescuento.value = descuento.toFixed(2);
         if (hdnIva) hdnIva.value = iva.toFixed(2);
         if (hdnTotal) hdnTotal.value = totalBase.toFixed(2);
-        actualizarResumenOperacion(totalDisplay);
+        actualizarResumenOperacion();
 
         const tarjetaRecargo = $('#tarjeta-recargo');
         if (tarjetaRecargo && recargoDebito > 0) {
@@ -1892,12 +1921,6 @@
             actualizarResumenTarjetaDesdePlanGlobal(backendResult);
         }
 
-        // Actualizar aviso de crédito si corresponde. `creditoCupoDisponible` y
-        // `ultimaPrevalidacion` se fijan juntos en mostrarResultadoVerificacion (misma
-        // evaluación real), así que viajan juntos acá también.
-        if (selectTipoPago?.value === TIPO_PAGO.CreditoPersonal) {
-            actualizarAvisoCredito(creditoCupoDisponible, ultimaPrevalidacion?.resultado);
-        }
     }
 
     // ── 5b. Nota de crédito como medio de pago (H4-E2) ─────────────────
@@ -1930,11 +1953,11 @@
         const nota = notasCreditoCliente.find(n => n.id === id);
         let mensaje = '';
         if (!hdnClienteId?.value) {
-            mensaje = 'Elegí primero un cliente: la nota de crédito debe ser suya.';
+            mensaje = 'Elegí primero el cliente: la nota de crédito tiene que ser suya.';
         } else if (notasCreditoCliente.length === 0) {
             mensaje = 'El cliente no tiene notas de crédito disponibles.';
         } else if (nota && total > 0 && nota.montoDisponible + 0.005 < total) {
-            mensaje = `La nota tiene ${formatearMontoNc(nota.montoDisponible)} y la venta requiere ${formatearMontoNc(total)}: no alcanza. Elegí otra nota u otro medio.`;
+            mensaje = `La nota no alcanza: tiene ${formatearMontoNc(nota.montoDisponible)} y la venta es de ${formatearMontoNc(total)}. Elegí otra nota u otra forma de pago.`;
         }
         avisoNotaCredito.textContent = mensaje;
         mensaje ? show(avisoNotaCredito) : hide(avisoNotaCredito);
@@ -1958,7 +1981,7 @@
             selectNotaCredito.replaceChildren();
             const vacio = document.createElement('option');
             vacio.value = '';
-            vacio.textContent = 'Seleccioná una nota de crédito...';
+            vacio.textContent = 'Elegí una nota de crédito';
             selectNotaCredito.appendChild(vacio);
             notasCreditoCliente.forEach(n => {
                 const opt = document.createElement('option');
@@ -1976,7 +1999,7 @@
         actualizarAvisoNotaCredito();
     }
 
-    selectNotaCredito?.addEventListener('change', actualizarAvisoNotaCredito);
+    selectNotaCredito?.addEventListener('change', actualizarResumenOperacion);
 
     // ── 6. Payment Type Switch ────────────────────────────────────────
     selectTipoPago?.addEventListener('change', onTipoPagoChange);
@@ -2005,7 +2028,7 @@
         // sincronizar los paneles con el TipoPago ya guardado, no porque el operador haya
         // cambiado nada. Invalidar acá pisaba la semilla real del servidor
         // (Model.CreditoConfigurado / venta-form[data-credito-configurado]) apenas
-        // cargaba la página, dejando Revisión bloqueada aunque el crédito ya estuviera
+        // cargaba la página, dejando «Revisar» bloqueado aunque el crédito ya estuviera
         // configurado. Sólo se invalida en un cambio genuino del selector.
         // Comparación estricta: el listener nativo ('change', onTipoPagoChange) invoca
         // esta función con el Event como primer argumento, que es truthy pero no === true.
@@ -2017,7 +2040,6 @@
 
         const isTarjeta = esTipoPagoTarjeta(val);
         const isCheque = val === TIPO_PAGO.Cheque;
-        const isMercadoPago = val === TIPO_PAGO.MercadoPago;
         const isCredito = esTipoPagoCredito(val);
 
         // Individual sub-panels toggle
@@ -2025,9 +2047,11 @@
         isCheque ? show(panelCheque) : hide(panelCheque);
         val === TIPO_PAGO.NotaCredito ? show(panelNotaCredito) : hide(panelNotaCredito);
         if (val === TIPO_PAGO.NotaCredito) actualizarAvisoNotaCredito();
-        isMercadoPago ? show(panelMercadoPago) : hide(panelMercadoPago);
-        isCredito ? show(panelCreditoPersonal) : hide(panelCreditoPersonal);
-        isCredito ? show(panelVerificacionCrediticia) : hide(panelVerificacionCrediticia);
+        // Crédito personal se resuelve en este mismo paso, debajo de la forma de pago. Cuenta corriente muestra solo el cupo.
+        isCredito ? show(panelCredito) : hide(panelCredito);
+        const planCredito = $('#venta-credito-plan');
+        val === TIPO_PAGO.CreditoPersonal ? show(planCredito) : hide(planCredito);
+        if (!isTarjeta) hide(panelTarjetaResumen);
 
         // Plan selector reset: always clear on payment type change, re-populated below
         limpiarSelectorPlanesPago();
@@ -2052,7 +2076,7 @@
         }
 
         aplicarLimiteCuotasTarjeta();
-        actualizarResumenOperacion(parseFloat(hdnTotal?.value) || 0);
+        actualizarResumenOperacion();
         renderDetalles();
         verificarElegibilidadAuto();
 
@@ -2105,7 +2129,7 @@
 
         const empty = document.createElement('option');
         empty.value = '';
-        empty.textContent = tarjetas.length === 0 ? 'Sin tarjetas activas' : 'Seleccione tarjeta...';
+        empty.textContent = tarjetas.length === 0 ? 'No hay tarjetas activas' : 'Elegí la tarjeta';
         selectTarjeta.appendChild(empty);
 
         tarjetas.forEach(tarjeta => {
@@ -2132,21 +2156,15 @@
         if (hdnConfiguracionPagoPlanId) hdnConfiguracionPagoPlanId.value = '';
         if (listaPlanesPago) listaPlanesPago.replaceChildren();
         hide(panelPlanesPago);
+        if (campoCuotasTarjeta) campoCuotasTarjeta.hidden = false;
     }
 
     function formatearEtiquetaPlan(plan) {
         const cuotas = plan.cantidadCuotas ?? getProp(plan, 'cantidadCuotas', 'CantidadCuotas');
         const ajuste = parseFloat(getProp(plan, 'ajustePorcentaje', 'AjustePorcentaje') ?? 0);
         const label = cuotas === 1 ? '1 pago' : `${cuotas} cuotas`;
-        let ajusteLabel;
-        if (ajuste === 0) {
-            ajusteLabel = 'sin ajuste';
-        } else if (ajuste > 0) {
-            ajusteLabel = `+${formatPercent(ajuste)}% aplicado`;
-        } else {
-            ajusteLabel = `${formatPercent(ajuste)}% aplicado`;
-        }
-        return `${label} · ${ajusteLabel}`;
+        if (ajuste === 0) return `${label}, sin recargo`;
+        return `${label}, ${formatPercent(ajuste)}% de ${ajuste > 0 ? 'recargo' : 'descuento'}`;
     }
 
     function renderSelectorPlanesPago(planes, options = {}) {
@@ -2160,11 +2178,13 @@
 
         planesDisponibles = planes || [];
         listaPlanesPago.replaceChildren();
+        // Con planes se elige el plan: la cantidad de cuotas sale de él y su campo sobra.
+        if (campoCuotasTarjeta) campoCuotasTarjeta.hidden = planesDisponibles.length > 0;
 
         if (planesDisponibles.length === 0) {
             const empty = document.createElement('p');
-            empty.className = 'rounded-lg border border-slate-700 bg-slate-900/60 px-3 py-2 text-xs text-slate-400';
-            empty.textContent = 'No hay planes activos configurados para el medio seleccionado.';
+            empty.className = 'erp-campo__ayuda';
+            empty.textContent = 'No hay planes cargados para esta forma de pago.';
             listaPlanesPago.appendChild(empty);
             options.mostrarVacio ? show(panelPlanesPago) : hide(panelPlanesPago);
             return;
@@ -2180,17 +2200,17 @@
             btn.role = 'radio';
             btn.setAttribute('aria-checked', 'false');
             btn.dataset.planId = planId;
-            btn.className = 'plan-pago-btn px-3 py-2 rounded-lg border border-slate-600 bg-slate-800 text-xs text-slate-300 hover:border-primary hover:text-white transition-colors text-left';
+            btn.tabIndex = -1;
+            btn.className = 'plan-pago-btn';
             btn.setAttribute('aria-label', etiqueta + (obs ? '. ' + obs : ''));
 
             const spanLabel = document.createElement('span');
-            spanLabel.className = 'block font-semibold';
             spanLabel.textContent = etiqueta;
             btn.appendChild(spanLabel);
 
             if (obs) {
                 const spanObs = document.createElement('span');
-                spanObs.className = 'block text-slate-500 text-[10px] mt-0.5';
+                spanObs.className = 'erp-campo__ayuda';
                 spanObs.textContent = obs;
                 btn.appendChild(spanObs);
             }
@@ -2229,16 +2249,24 @@
         listaPlanesPago?.querySelectorAll('.plan-pago-btn').forEach(btn => {
             const activo = btn === btnActivo;
             btn.setAttribute('aria-checked', activo ? 'true' : 'false');
-            btn.classList.toggle('border-primary', activo);
-            btn.classList.toggle('text-white', activo);
-            btn.classList.toggle('bg-primary/10', activo);
-            btn.classList.toggle('border-slate-600', !activo);
-            btn.classList.toggle('text-slate-300', !activo);
-            btn.classList.toggle('bg-slate-800', !activo);
+            btn.tabIndex = activo ? 0 : -1;
         });
 
         recalcularTotales();
     }
+
+    // Teclado de un grupo de opciones: las flechas eligen el plan anterior o el siguiente.
+    listaPlanesPago?.addEventListener('keydown', (event) => {
+        const paso = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        if (!paso) return;
+        const botones = Array.from(listaPlanesPago.querySelectorAll('.plan-pago-btn'));
+        const actual = botones.indexOf(document.activeElement);
+        if (actual < 0) return;
+        event.preventDefault();
+        const destino = botones[(actual + paso + botones.length) % botones.length];
+        destino.focus();
+        destino.click();
+    });
 
     function poblarDatosTarjetaSeleccionada() {
         const tarjetaId = parseInt(selectTarjeta?.value);
@@ -2266,7 +2294,7 @@
         if (!tarjetaId) {
             limpiarDatosTarjetaSeleccionada();
             renderPlanesGlobalesSeleccionados();
-            hideFlex(panelTarjetaResumen);
+            hide(panelTarjetaResumen);
             limiteCuotasExistente = null;
             cuotasLimitadasPorReglaExistente = false;
             if (panelAvisoCuotasSinInteres) hide(panelAvisoCuotasSinInteres);
@@ -2322,7 +2350,7 @@
         const cuotas = parseInt(selectCuotasTarjeta?.value) || 1;
         const total = parseFloat(hdnTotal?.value) || 0;
 
-        if (!tarjetaId || total <= 0) { hideFlex(panelTarjetaResumen); return; }
+        if (!tarjetaId || total <= 0) { hide(panelTarjetaResumen); return; }
 
         try {
             const data = await fetchJson(`/api/ventas/CalcularCuotasTarjeta?tarjetaId=${tarjetaId}&monto=${total}&cuotas=${cuotas}`);
@@ -2337,16 +2365,16 @@
                 $('#tarjeta-recargo').textContent = `${recargo}%`;
             }
 
-            showFlex(panelTarjetaResumen);
+            show(panelTarjetaResumen);
         } catch {
-            hideFlex(panelTarjetaResumen);
+            hide(panelTarjetaResumen);
         }
     }
 
     function actualizarResumenTarjetaDesdePlanGlobal(result) {
         const plan = getPlanGlobalSeleccionado();
         if (!plan || !result) {
-            hideFlex(panelTarjetaResumen);
+            hide(panelTarjetaResumen);
             return;
         }
 
@@ -2354,85 +2382,32 @@
         const montoCuota = Number(result.valorCuotaPagoGlobal) || 0;
         const ajuste = Number(result.ajustePagoGlobalAplicado) || 0;
         const porcentaje = Number(result.porcentajeAjustePagoGlobalAplicado) || 0;
-        const nombrePlan = result.nombrePlanPagoGlobal || formatearEtiquetaPlan(plan);
+
+        // Un pago sin ajuste no agrega nada a lo que ya dice «Total a cobrar».
+        if (Number(plan.cantidadCuotas) === 1 && porcentaje === 0) {
+            hide(panelTarjetaResumen);
+            return;
+        }
 
         const montoCuotaEl = $('#tarjeta-monto-cuota');
         const totalInteresEl = $('#tarjeta-total-interes');
         const recargoEl = $('#tarjeta-recargo');
 
         if (montoCuotaEl) montoCuotaEl.textContent = formatCurrency(montoCuota);
-        if (totalInteresEl) totalInteresEl.textContent = `${formatCurrency(totalPlan)} · ${nombrePlan}`;
+        if (totalInteresEl) totalInteresEl.textContent = formatCurrency(totalPlan);
         if (recargoEl) {
             const labelAjuste = porcentaje === 0
-                ? 'Sin ajuste'
+                ? 'Sin recargo'
                 : `${ajuste >= 0 ? '+' : '-'}${formatCurrency(Math.abs(ajuste))} (${porcentaje >= 0 ? '+' : '-'}${formatPercent(porcentaje)}%)`;
             recargoEl.textContent = labelAjuste;
         }
 
-        showFlex(panelTarjetaResumen);
+        show(panelTarjetaResumen);
     }
 
     // ── 8. Credit Personal ────────────────────────────────────────────
     // El crédito se genera automáticamente por el sistema según el cupo del cliente.
-    // No hay selección de crédito existente. El aviso muestra cupo vs. total de la venta.
-
-    // Prioridad absoluta (auditoría UX del usuario, 2026-09-16): este aviso vivía en el
-    // paso Cliente como un segundo cálculo de aptitud, independiente de la evaluación
-    // real que corre en el paso Crédito (verificarElegibilidadAuto/PrevalidarCredito).
-    // Antes derivaba su propio veredicto sólo de cupo vs. total, así que un cliente
-    // NoViable por mora o documentación —pero con cupo nominal suficiente— podía ver
-    // este aviso en verde mientras el paso Crédito, más adelante, lo bloqueaba. Ahora
-    // no evalúa nada por su cuenta: sólo muestra los mismos tres números y colorea
-    // según el `resultado` que ya devolvió esa misma evaluación (RESULTADO_PREVAL,
-    // ver mostrarResultadoVerificacion) — una sola fuente de verdad, no dos.
-    function actualizarAvisoCredito(cupoDisponible, resultado) {
-        const tipoPago = selectTipoPago?.value;
-        if (!esTipoPagoCredito(tipoPago)) { hide(panelAvisoCredito); return; }
-        if (cupoDisponible === undefined || cupoDisponible === null) { hide(panelAvisoCredito); return; }
-
-        const total = parseFloat(hdnTotal?.value) || 0;
-        const margen = cupoDisponible - total;
-
-        $('#credito-disponible').textContent = formatCurrency(cupoDisponible);
-        $('#credito-solicitado').textContent = formatCurrency(total);
-
-        const margenEl = $('#credito-margen');
-        margenEl.textContent = formatCurrency(margen);
-
-        // Si todavía no corrió la evaluación real (resultado===undefined, p.ej. este
-        // aviso se está pintando con un cupo cacheado de una verificación anterior),
-        // el margen numérico es la única señal disponible; en cuanto hay `resultado`
-        // fresco, manda por sobre el cálculo local aunque el cupo alcance.
-        const noViable = resultado === RESULTADO_PREVAL.NoViable;
-        const requiereAutorizacion = resultado === RESULTADO_PREVAL.RequiereAutorizacion;
-        const alerta = noViable || requiereAutorizacion || (resultado === undefined && margen < 0);
-
-        margenEl.classList.toggle('text-red-500', alerta);
-        margenEl.classList.toggle('text-green-500', !alerta);
-        panelAvisoCredito.classList.toggle('bg-orange-500/10', alerta);
-        panelAvisoCredito.classList.toggle('border-orange-500/20', alerta);
-        panelAvisoCredito.classList.toggle('bg-primary/5', !alerta);
-        panelAvisoCredito.classList.toggle('border-primary/20', !alerta);
-
-        // Un margen positivo en rojo sería tan contradictorio como el problema que esto
-        // corrige: si el bloqueo viene de mora/documentación (no del cupo), decirlo en
-        // vez de dejar que el operador intente explicarse un número verde-que-no-es-verde.
-        const nota = $('#aviso-credito-nota');
-        if (nota) {
-            if (noViable) {
-                nota.textContent = 'Cliente no viable para crédito — el detalle está en el paso Crédito.';
-                show(nota);
-            } else if (requiereAutorizacion) {
-                nota.textContent = 'Requiere autorización de un supervisor — vas a poder continuar desde el paso Crédito.';
-                show(nota);
-            } else {
-                hide(nota);
-                nota.textContent = '';
-            }
-        }
-
-        show(panelAvisoCredito);
-    }
+    // No hay selección de crédito existente. El cupo y el resultado se muestran una sola vez, en «Crédito del cliente».
 
     // ── 9. Credit Verification (Crédito Personal Workflow) ───────────
     // State for credit verification
@@ -2441,14 +2416,14 @@
     let verificacionAutoKey = null;
 
     const RESULTADO_PREVAL = { Aprobable: 0, RequiereAutorizacion: 1, NoViable: 2 };
-    const TIPO_DOC_CLIENTE = { DNI: 1, ReciboSueldo: 2, Servicio: 3, ConstanciaCUIL: 6, Veraz: 8, Otro: 99 };
+    // Models/Enums/TipoDocumentoCliente.cs
+    const TIPO_DOC_CLIENTE = [[1, 'DNI'], [2, 'Recibo de sueldo'], [3, 'Servicio'], [6, 'Constancia de CUIL'], [8, 'Veraz'], [99, 'Otro']];
 
     function resetVerificacion() {
         hide($('#panel-resultado-verificacion'));
         hide($('#panel-motivos'));
         hide($('#panel-alerta-mora'));
         hide($('#panel-documentacion-faltante'));
-        hide($('#panel-cupo-suficiente'));
         hide($('#panel-cupo-insuficiente'));
         ultimaPrevalidacion = null;
     }
@@ -2485,8 +2460,6 @@
         verificacionAutoKey = null;
         resetVerificacion();
         resetExcepcionCrediticia();
-        hideGrid($('#panel-credito-cupo'));
-        hide(panelAvisoCredito);
         clearFeedback();
         document.dispatchEvent(new CustomEvent('venta:credito-validado', {
             detail: { aprobado: false, configurado: false }
@@ -2504,7 +2477,7 @@
         if (txtMotivo) {
             txtMotivo.value = '';
             txtMotivo.readOnly = false;
-            txtMotivo.classList.remove('border-red-500', 'opacity-60', 'cursor-not-allowed');
+            txtMotivo.removeAttribute('aria-invalid');
         }
 
         const errEl = document.getElementById('excepcion-motivo-error');
@@ -2542,10 +2515,9 @@
             .replace(/ConstanciaCUIL/g, 'Constancia CUIL');
     }
 
-    // Tras aplicar la excepción documental el badge seguía en rojo "NO VIABLE" mientras la fila
-    // de Documentación ya decía "exceptuada" y el flujo continuaba. La excepción sólo cubre
+    // Tras aplicar la excepción documental el resultado no puede seguir diciendo «No viable». La excepción sólo cubre
     // documentación (categoría 1): si no queda otro motivo bloqueante, el resultado pasa a
-    // "VIABLE CON EXCEPCIÓN"; se guarda el estado original para restaurarlo al retirarla.
+    // «Viable con excepción»; se guarda el estado original para restaurarlo al retirarla.
     function reflejarExcepcionEnEstado() {
         const estadoEl = $('#verificacion-estado');
         if (!estadoEl || estadoEl.dataset.textoOriginal !== undefined) return;
@@ -2554,8 +2526,8 @@
         if (quedanBloqueantes) return;
         estadoEl.dataset.textoOriginal = estadoEl.textContent;
         estadoEl.dataset.claseOriginal = estadoEl.className;
-        estadoEl.textContent = 'VIABLE CON EXCEPCIÓN';
-        estadoEl.className = estadoEl.className.replace('bg-red-500', 'bg-amber-500');
+        estadoEl.textContent = 'Viable con excepción';
+        estadoEl.className = 'badge-erp badge-erp-warning';
     }
 
     function restaurarEstadoSinExcepcion() {
@@ -2569,86 +2541,40 @@
 
     function mostrarResultadoVerificacion(data) {
         const panelResultado = $('#panel-resultado-verificacion');
-        const badge = $('#verificacion-badge');
         const estado = $('#verificacion-estado');
-
-        // Badge color based on resultado
-        const colorMap = {
-            success: { bg: 'bg-green-500/10 border border-green-500/20', badge: 'bg-green-500', text: 'APROBADO' },
-            warning: { bg: 'bg-amber-500/10 border border-amber-500/20', badge: 'bg-amber-500', text: 'REQUIERE AUTORIZACIÓN' },
-            danger:  { bg: 'bg-red-500/10 border border-red-500/20', badge: 'bg-red-500', text: 'NO VIABLE' }
+        const resultados = {
+            success: { clase: 'badge-erp-success', texto: 'Aprobado' },
+            warning: { clase: 'badge-erp-warning', texto: 'Requiere autorización' },
+            danger:  { clase: 'badge-erp-danger',  texto: 'No viable' }
         };
-        const color = colorMap[data.colorBadge] || colorMap.danger;
-
-        // VENTA-CREDITO-REDESIGN-VISUAL-IMPLEMENTACION-01: "Resultado SCORE" pasa de card
-        // con fondo/borde de color propio (competía visualmente con "Cupo insuficiente —
-        // operación bloqueada", mismo hallazgo que ya se había corregido para el semáforo en
-        // CREDITO-VISUAL-02A) a fila de cabecera del bloque "Estado del crédito": el color
-        // semántico queda sólo en el pill de estado (`estado.className`, sin cambios).
-        badge.className = 'flex items-center justify-between pb-3 mb-1 border-b border-slate-800';
+        const resultado = resultados[data.colorBadge] || resultados.danger;
         delete estado.dataset.textoOriginal;
         delete estado.dataset.claseOriginal;
-        estado.textContent = data.textoEstado || color.text;
-        estado.className = `px-2 py-1 rounded-md ${color.badge} text-white text-[10px] font-black uppercase tracking-widest`;
+        estado.textContent = resultado.texto;
+        estado.className = `badge-erp ${resultado.clase}`;
 
-        // Balance info
         $('#verificacion-limite').textContent = formatCurrency(data.limiteCredito || 0);
         $('#verificacion-utilizado').textContent = formatCurrency(data.creditoUtilizado || 0);
         $('#verificacion-saldo').textContent = formatCurrency(data.cupoDisponible || 0);
-
-        // Saldo color
-        const saldoEl = $('#verificacion-saldo');
         const total = parseFloat(hdnTotal?.value) || 0;
-        if (data.cupoDisponible >= total && total > 0) {
-            saldoEl.className = 'font-bold text-green-500';
-        } else if (data.cupoDisponible > 0) {
-            saldoEl.className = 'font-bold text-amber-500';
-        } else {
-            saldoEl.className = 'font-bold text-red-500';
-        }
-
-        // Progress bar (credit utilization)
-        if (data.limiteCredito > 0) {
-            const pct = Math.min((data.creditoUtilizado / data.limiteCredito) * 100, 100);
-            const barra = $('#verificacion-barra');
-            barra.style.width = `${pct}%`;
-            if (pct > 80) barra.className = 'h-full bg-red-500 w-0 transition-all duration-500';
-            else if (pct > 60) barra.className = 'h-full bg-amber-500 w-0 transition-all duration-500';
-            else barra.className = 'h-full bg-primary w-0 transition-all duration-500';
-            barra.style.width = `${pct}%`;
-        }
 
         document.dispatchEvent(new CustomEvent('venta:credito-validado', {
             detail: { aprobado: data.resultado === RESULTADO_PREVAL.Aprobable }
         }));
 
-        // Sufficiency check. VENTA-CREDITO-REDESIGN-VISUAL-IMPLEMENTACION-01: "Cupo
-        // suficiente" (card verde) se eliminó — quedaba redundante con el pill de
-        // Resultado y con el propio importe de "Cupo disponible" arriba; ya no hay nada
-        // que mostrar en el caso suficiente. El mensaje de insuficiencia ya no repite
-        // "Cupo disponible" (visible en la fila de arriba, mismo dato dos veces seguidas).
         const panelInsuficiente = $('#panel-cupo-insuficiente');
         hide(panelInsuficiente);
 
         if (total > 0 && data.cupoDisponible !== undefined && data.cupoDisponible < total) {
             const faltante = total - data.cupoDisponible;
             $('#cupo-insuficiente-detalle').textContent =
-                `Monto solicitado: ${formatCurrency(total)} — Faltante: ${formatCurrency(faltante)}`;
+                `La venta es de ${formatCurrency(total)}. Faltan ${formatCurrency(faltante)}.`;
             show(panelInsuficiente);
         }
 
         show(panelResultado);
 
-        // Actualizar aviso de crédito y panel de cupo en el panel "Crédito Personal"
         creditoCupoDisponible = data.cupoDisponible ?? null;
-        actualizarAvisoCredito(creditoCupoDisponible, data.resultado);
-
-        const panelCupo = $('#panel-credito-cupo');
-        if (panelCupo && data.cupoDisponible !== undefined) {
-            $('#credito-cupo-valor').textContent = formatCurrency(data.cupoDisponible);
-            $('#credito-cupo-estado').textContent = data.textoEstado || '—';
-            showGrid(panelCupo);
-        }
     }
 
     function mostrarMotivos(data) {
@@ -2656,27 +2582,9 @@
         const lista = $('#lista-motivos');
         lista.innerHTML = '';
 
-        // CREDITO-VISUAL-02A: Documentación (cat.1), Cupo (cat.2) y Mora (cat.3) ya tienen un
-        // panel dedicado que muestra el mismo hecho con más detalle (documento por documento /
-        // solicitado-disponible-faltante / días-monto). Repetirlo acá es redundancia cognitiva
-        // SOLO cuando esa autoridad dedicada está efectivamente visible en este ciclo (esta
-        // función corre después de mostrarResultadoVerificacion/mostrarAlertaMora/
-        // mostrarDocumentacionFaltante — ver verificarElegibilidadAuto — y también se
-        // re-invoca desde mostrarPanelExcepcion/ocultarPanelExcepcion cuando esos paneles
-        // cambian de visibilidad). Si el panel dedicado NO está visible (ej. la excepción
-        // documental lo oculta), este es el único lugar que conserva el hecho: no filtrar
-        // esa categoría. Contrato obligatorio de CREDITO-VISUAL-02A — nunca ocultar 1/2/3 de
-        // forma incondicional. EstadoCliente/Configuración/Punitorio (4/5/6) no tienen panel
-        // dedicado equivalente y siempre se muestran acá.
-        //
-        // VENTA-CREDITO-REDESIGN-VISUAL-IMPLEMENTACION-01: la categoría 2 (Cupo) cambia de
-        // autoridad — "Cupo disponible" pasó a ser una fila siempre visible de "Estado del
-        // crédito" (no un panel condicional que la excepción documental oculta junto con
-        // Documentación), así que el hecho nunca deja de tener dónde vivir: filtrar siempre.
-        // Confirmado en vivo (Playwright, cliente con documentación+mora+cupo insuficiente):
-        // sin este cambio, aplicar la excepción documental ocultaba #panel-cupo-insuficiente
-        // (mismo hide() que Documentación) y "Cupo insuficiente" reaparecía duplicado en
-        // Otros motivos, repitiendo el mismo $0 que ya mostraba la fila de arriba.
+        // Documentación (1), Cupo (2) y Mora (3) tienen su propio aviso: el motivo se repite acá solo si ese aviso no está a la
+        // vista (la excepción documental oculta el de documentación). El cupo siempre se ve en la lista de arriba. Las demás
+        // categorías no tienen aviso propio y siempre se muestran.
         const autoridadDedicadaVisible = {
             1: !$('#panel-documentacion-faltante')?.classList.contains('hidden'),
             2: true,
@@ -2687,61 +2595,42 @@
 
         if (motivos.length > 0) {
             motivos.forEach(m => {
-                // PUN-ML10-F: categoría 6 = Punitorio (CategoriaMotivo.Punitorio). Ícono propio para
-                // no mostrarlo genérico ("info") junto a Documentación/Cupo/Mora/EstadoCliente/Config.
-                const iconMap = { 1: 'description', 2: 'account_balance', 3: 'schedule', 4: 'person_off', 5: 'settings', 6: 'paid', 7: 'contacts' };
-                // VENTA-CREDITO-ARQUITECTURA-VISUAL-02 (§11/§12): con la excepción documental
-                // aplicada, #panel-documentacion-faltante se oculta y este motivo (categoría 1)
-                // vuelve a filtrarse acá — sin recategorizar, seguiría pintándose con el rojo de
-                // bloqueante real, contradiciendo que ya se exceptuó (regresión reportada de 01).
-                // El hecho no se elimina (contrato CV-02A), sólo cambia su semántica visual a
-                // "resuelto por excepción", nunca a "bloqueante pendiente".
+                // Con la excepción aplicada, la documentación deja de ser un pendiente: se informa como resuelta.
                 const esDocumentacionExceptuada = m.categoria === 1 && excepcionActiva;
-                const icon = esDocumentacionExceptuada ? 'check_circle' : (iconMap[m.categoria] || 'info');
-                // VENTA-CREDITO-REDESIGN-VISUAL-IMPLEMENTACION-01: cada motivo pasa de card
-                // con fondo/borde de color propio a fila de "Estado del crédito"
-                // (.credito-estado-row, venta-page-wizard.css) — el color semántico queda
-                // sólo en ícono/texto, nunca en una superficie de fondo.
-                const colorCls = esDocumentacionExceptuada
-                    ? 'text-emerald-600'
-                    : (m.esBloqueante ? 'text-red-500' : 'text-amber-600');
                 const div = document.createElement('div');
-                div.className = 'credito-estado-row';
+                div.className = 'venta-credito__aviso';
+                div.dataset.bloqueante = String(!esDocumentacionExceptuada && m.esBloqueante === true);
                 // El servidor ya calculó el valor y su unidad (nunca se recalcula acá, ver
                 // wwwroot/js/CLAUDE.md); sólo se elige qué campo mostrar, monto o días.
                 const valorTexto = (m.montoAsociado != null)
                     ? formatCurrency(m.montoAsociado)
                     : (m.diasAsociado != null ? `${m.diasAsociado} día${m.diasAsociado === 1 ? '' : 's'}` : null);
-                const titulo = esDocumentacionExceptuada ? 'Documentación — exceptuada' : humanizarDocumentos(m.titulo);
+                const titulo = esDocumentacionExceptuada ? 'Documentación: se sigue con excepción' : esc(humanizarDocumentos(m.titulo));
                 // D-02: categoría 7 = Referencias. La decisión es del servidor; acá sólo se muestra el motivo y el enlace
                 // (relativo, generado por el servidor) a la sección de referencias del cliente.
                 const enlaceReferencias = (m.categoria === 7 && typeof m.urlAccion === 'string' && m.urlAccion.startsWith('/'))
-                    ? ` <a href="${encodeURI(m.urlAccion)}" class="underline" data-venta-referencias-enlace>Ver referencias del cliente</a>`
+                    ? ` <a href="${encodeURI(m.urlAccion)}" class="erp-enlace" data-venta-referencias-enlace>Ver referencias del cliente</a>`
                     : '';
                 const descripcion = (esDocumentacionExceptuada
-                    ? 'Se aplicó una excepción documental para esta operación.'
-                    : humanizarDocumentos(m.descripcion)) + (m.categoria === 7 ? '. La venta quedará pendiente de la autorización de un segundo usuario.' : '');
+                    ? ''
+                    : esc(humanizarDocumentos(m.descripcion))) + (m.categoria === 7 ? '. Otra persona va a tener que autorizar la venta.' : '');
                 div.innerHTML = `
-                    <span class="material-symbols-outlined text-sm mt-0.5 ${colorCls}">${icon}</span>
-                    <div class="flex-1">
-                        <p class="text-[11px] font-bold ${colorCls}">${titulo}</p>
-                        <p class="text-[10px] text-slate-400">${descripcion}${enlaceReferencias}</p>
-                    </div>
-                    ${(valorTexto && !esDocumentacionExceptuada) ? `<p class="text-[10px] font-bold ${colorCls} shrink-0">${valorTexto}</p>` : ''}`;
+                    <p class="venta-credito__titulo">${titulo}${(valorTexto && !esDocumentacionExceptuada) ? `: ${valorTexto}` : ''}</p>
+                    ${descripcion || enlaceReferencias ? `<p>${descripcion}${enlaceReferencias}</p>` : ''}`;
                 lista.appendChild(div);
             });
             show(panel);
-        } else if (motivosOriginales.length === 0 && data.mensajeResumen) {
+        } else if (motivosOriginales.length === 0 && data.mensajeResumen && data.colorBadge !== 'success') {
             // Sin motivos granulares desde el origen (no por el filtrado de arriba): conservar
-            // el resumen genérico del servidor como única explicación disponible.
-            const div = document.createElement('div');
-            div.className = 'credito-estado-row';
-            div.innerHTML = `<p class="text-[11px] text-slate-400">${data.mensajeResumen}</p>`;
-            lista.appendChild(div);
+            // el resumen genérico del servidor como única explicación disponible. Aprobado no lo
+            // necesita: repite el resultado y el cupo que ya se ven arriba.
+            const resumen = document.createElement('p');
+            resumen.textContent = data.mensajeResumen;
+            lista.appendChild(resumen);
             show(panel);
         } else {
             // Todos los motivos quedaron cubiertos por un panel dedicado visible (o no había
-            // ninguno): no dejar el heading "Otros motivos" vacío (§9 CREDITO-VISUAL-02A).
+            // ninguno).
             hide(panel);
         }
     }
@@ -2750,26 +2639,13 @@
         const panel = $('#panel-alerta-mora');
         if (data.tieneMora) {
             const textos = [];
-            if (data.diasMora) textos.push(`${data.diasMora} días de mora`);
-            if (data.montoMora) textos.push(`Monto adeudado: ${formatCurrency(data.montoMora)}`);
-            $('#alerta-mora-texto').textContent = textos.join(' — ') || 'El cliente presenta mora activa.';
+            if (data.diasMora) textos.push(`${data.diasMora} ${data.diasMora === 1 ? 'día' : 'días'} de atraso`);
+            if (data.montoMora) textos.push(`debe ${formatCurrency(data.montoMora)}`);
+            $('#alerta-mora-texto').textContent = textos.join(', ');
 
-            // Este panel quedaba siempre rojo sin mirar esBloqueante, contradiciendo el amber
-            // que mostrarMotivos() ya pinta en Observaciones para el mismo motivo (categoría
-            // Mora=3, ver CategoriaMotivo). Sin un motivo de categoría Mora, la mora presente
-            // está por debajo de cualquier umbral de autorización/bloqueo (ver
-            // ClienteAptitudService.EvaluarMoraInternaAsync) y tampoco es bloqueante.
+            // Sin un motivo de categoría Mora (3), el atraso está por debajo de todo umbral de autorización o bloqueo.
             const motivoMora = (data.motivos || []).find((m) => m.categoria === 3);
-            const bloqueante = motivoMora ? motivoMora.esBloqueante : false;
-            // VENTA-CREDITO-REDESIGN-VISUAL-IMPLEMENTACION-01: "Alerta de Mora" pasa de
-            // card con fondo/borde rojo o amber (superficie grande) a fila de "Estado del
-            // crédito" — el color semántico queda sólo en el ícono/título (texto), nunca en
-            // un fondo que compita con "Cupo insuficiente — operación bloqueada".
-            const titulo = $('#alerta-mora-titulo');
-            if (titulo) {
-                titulo.classList.toggle('text-red-500', bloqueante);
-                titulo.classList.toggle('text-amber-600', !bloqueante);
-            }
+            panel.dataset.bloqueante = String(motivoMora?.esBloqueante === true);
             show(panel);
         } else {
             hide(panel);
@@ -2787,17 +2663,9 @@
         lista.innerHTML = '';
 
         const agregarDoc = (nombre, tipo) => {
-            const div = document.createElement('div');
-            div.className = 'flex items-center gap-2 text-[11px]';
-            const iconCls = tipo === 'faltante' ? 'text-amber-500' : 'text-red-500';
-            const label = tipo === 'faltante' ? 'Faltante' : 'Vencido';
-            div.innerHTML = `
-                <span class="material-symbols-outlined text-xs ${iconCls}">
-                    ${tipo === 'faltante' ? 'remove_circle_outline' : 'event_busy'}
-                </span>
-                <span class="text-slate-600 dark:text-slate-400">${humanizarDocumentos(nombre)}</span>
-                <span class="ml-auto text-[10px] font-bold ${iconCls} uppercase">${label}</span>`;
-            lista.appendChild(div);
+            const item = document.createElement('li');
+            item.textContent = humanizarDocumentos(nombre) + (tipo === 'vencido' ? ' (vencido)' : '');
+            lista.appendChild(item);
         };
 
         (data.documentosFaltantes || []).forEach(d => agregarDoc(d, 'faltante'));
@@ -2806,11 +2674,9 @@
         if (lista.childElementCount > 0) {
             show(panel);
         } else {
-            // No documentation info but flag says incomplete
-            const div = document.createElement('div');
-            div.className = 'text-[11px] text-slate-500';
-            div.textContent = 'El cliente no tiene calificación crediticia completa.';
-            lista.appendChild(div);
+            const item = document.createElement('li');
+            item.textContent = 'El legajo del cliente está incompleto.';
+            lista.appendChild(item);
             show(panel);
         }
     }
@@ -2819,17 +2685,8 @@
     // tipo de pago es crédito/cta. cte. y ya hay cliente + total > 0. Memoiza
     // por clienteId+total para no repetir el fetch si nada relevante cambió.
     function mostrarEstadoVerificandoCrediticia(verificando) {
-        const icon = $('#verificacion-crediticia-auto-icon');
         const texto = $('#verificacion-crediticia-auto-texto');
-        if (icon) {
-            icon.textContent = verificando ? 'progress_activity' : 'analytics';
-            icon.classList.toggle('animate-spin', verificando);
-        }
-        if (texto) {
-            texto.textContent = verificando
-                ? 'Verificando elegibilidad crediticia...'
-                : 'La elegibilidad se verifica automáticamente al completar cliente, productos y crédito personal.';
-        }
+        if (texto) texto.textContent = verificando ? 'Revisando el crédito del cliente…' : '';
     }
 
     async function verificarElegibilidadAuto({ forzar = false } = {}) {
@@ -2837,7 +2694,11 @@
 
         const clienteId = parseInt(hdnClienteId?.value);
         const total = parseFloat(hdnTotal?.value) || 0;
-        if (!clienteId || total <= 0) return;
+        if (!clienteId || total <= 0) {
+            const texto = $('#verificacion-crediticia-auto-texto');
+            if (texto) texto.textContent = 'Falta el cliente o los productos para revisar el crédito.';
+            return;
+        }
 
         const clave = `${clienteId}:${total.toFixed(2)}`;
         if (!forzar && clave === verificacionAutoKey) return;
@@ -2856,10 +2717,6 @@
         // volvía a exigir repetirla aunque ya estuviera auditada.
         const primeraVerificacionAuto = verificacionAutoKey === null;
         const preservarExcepcion = excepcionActiva && (clave === verificacionAutoKey || primeraVerificacionAuto);
-        if (preservarExcepcion) {
-            console.debug('[venta-credito] Re-verificación forzada con excepción ya confirmada: se preserva.', { clienteId, total });
-        }
-
         clearFeedback();
         resetVerificacion();
         if (!preservarExcepcion) {
@@ -2883,7 +2740,7 @@
                 hide($('#panel-documentacion-faltante'));
                 hide($('#panel-cupo-insuficiente'));
                 // mostrarResultadoVerificacion repintó el pill con el resultado crudo
-                // ("NO VIABLE"); con la excepción preservada debe seguir en "VIABLE CON EXCEPCIÓN".
+                // («No viable»); con la excepción preservada debe seguir en «Viable con excepción».
                 reflejarExcepcionEnEstado();
             } else {
                 mostrarDocumentacionFaltante(data);
@@ -2904,7 +2761,8 @@
             if (notaAlcance) notaAlcance.classList.toggle('hidden', !tieneOtrasCondicionesPendientes(data));
 
         } catch (err) {
-            showFeedback('Error al verificar elegibilidad: ' + err.message, 'error');
+            console.error('[venta-credito] No se pudo revisar el crédito.', err);
+            showFeedback('No se pudo revisar el crédito del cliente. Recargá la página para probar de nuevo.', 'error');
         } finally {
             mostrarEstadoVerificandoCrediticia(false);
         }
@@ -2921,7 +2779,7 @@
     function mostrarPanelExcepcion() {
         if (!esPrevalidacionExceptuable(ultimaPrevalidacion)) {
             resetExcepcionCrediticia();
-            showFeedback('Verificá elegibilidad antes de aplicar una excepción.', 'warning');
+            showFeedback('Primero hay que revisar el crédito del cliente.', 'warning');
             return;
         }
 
@@ -2933,7 +2791,7 @@
         hide($('#panel-cupo-insuficiente'));
         hide($('#panel-documentacion-faltante'));
         // CREDITO-VISUAL-02A: al ocultar los paneles dedicados de Cupo/Documentación, dejan de
-        // ser autoridad visible — Otros motivos debe reaparecer con esos hechos para no perder
+        // ser autoridad visible — los motivos deben reaparecer con esos hechos para no perder
         // información (caso obligatorio "excepción aplicada").
         mostrarMotivos(ultimaPrevalidacion);
         const txt = $('#txt-excepcion-documental');
@@ -2950,7 +2808,7 @@
         if (txtMotivo) {
             txtMotivo.value = '';
             txtMotivo.readOnly = false;
-            txtMotivo.classList.remove('border-red-500', 'opacity-60', 'cursor-not-allowed');
+            txtMotivo.removeAttribute('aria-invalid');
         }
         // Clear any inline error
         const errEl = document.getElementById('excepcion-motivo-error');
@@ -2994,13 +2852,17 @@
     }
 
     $('#btn-aplicar-excepcion')?.addEventListener('click', mostrarPanelExcepcion);
-    $('#btn-cancelar-excepcion')?.addEventListener('click', ocultarPanelExcepcion);
+    $('#btn-cancelar-excepcion')?.addEventListener('click', () => {
+        ocultarPanelExcepcion();
+        window.VentaWizard?.avisar?.('');
+    });
 
     // Deja el panel de excepción en el estado "confirmada": textarea bloqueado con el
     // motivo, botones ocultos y badge de aplicada. La usan tanto la confirmación manual
-    // (click en "Aplicar y continuar") como la hidratación al cargar la página cuando el
+    // («Aplicar la excepción») como la hidratación al cargar la página cuando el
     // servidor ya tiene una excepción documental auditada para esta venta (ver Init).
     function activarExcepcionConfirmada(motivo) {
+        const conFoco = $('#excepcion-formulario')?.contains(document.activeElement);
         excepcionActiva = true;
         const hdnExcepcion = $('#hdn-aplicar-excepcion');
         if (hdnExcepcion) hdnExcepcion.value = 'true';
@@ -3018,7 +2880,6 @@
         if (txtMotivo) {
             txtMotivo.value = motivo;
             txtMotivo.readOnly = true;
-            txtMotivo.classList.add('opacity-60', 'cursor-not-allowed');
         }
         const btnConfirmar = $('#btn-confirmar-excepcion');
         if (btnConfirmar) btnConfirmar.classList.add('hidden');
@@ -3031,6 +2892,8 @@
         // (oculto) porque su valor es el que viaja en el submit.
         hide($('#excepcion-formulario'));
         show($('#excepcion-confirmada-resumen'));
+        // El botón pulsado desaparece: el foco pasa a la confirmación (al cargar la página no se mueve).
+        if (conFoco) $('#excepcion-confirmada-resumen')?.focus();
         const resumenMotivo = $('#excepcion-motivo-resumen');
         if (resumenMotivo) resumenMotivo.textContent = motivo;
 
@@ -3042,32 +2905,36 @@
         reflejarExcepcionEnEstado();
     }
 
-    // "Aplicar y continuar" dentro del panel: valida motivo, activa la excepción y bloquea el panel para edición
+    function marcarMotivoExcepcion(mensaje) {
+        const txtMotivo = $('#txt-excepcion-documental');
+        if (!txtMotivo) return;
+        let errEl = document.getElementById('excepcion-motivo-error');
+        if (!errEl) {
+            errEl = document.createElement('p');
+            errEl.id = 'excepcion-motivo-error';
+            errEl.className = 'erp-campo__error';
+            txtMotivo.insertAdjacentElement('afterend', errEl);
+        }
+        errEl.textContent = mensaje;
+        txtMotivo.setAttribute('aria-invalid', 'true');
+        txtMotivo.setAttribute('aria-describedby', errEl.id);
+        txtMotivo.focus();
+    }
+
+    // «Aplicar la excepción»: valida motivo, activa la excepción y bloquea el panel para edición
     $('#btn-confirmar-excepcion')?.addEventListener('click', function () {
         const txtMotivo = $('#txt-excepcion-documental');
         const motivo = txtMotivo ? txtMotivo.value.trim() : '';
 
         if (!motivo) {
-            let errEl = document.getElementById('excepcion-motivo-error');
-            if (!errEl) {
-                errEl = document.createElement('p');
-                errEl.id = 'excepcion-motivo-error';
-                errEl.className = 'text-[11px] text-red-500 font-bold mt-1';
-                errEl.textContent = 'El motivo es obligatorio para aplicar la excepción.';
-                txtMotivo?.insertAdjacentElement('afterend', errEl);
-            }
-            txtMotivo?.classList.add('border-red-500');
-            txtMotivo?.focus();
+            marcarMotivoExcepcion('Escribí el motivo para seguir sin la documentación.');
             return;
         }
 
         // Motivo válido: la excepción viaja en el submit MVC canónico. No confirma
         // ni factura desde el navegador.
         activarExcepcionConfirmada(motivo);
-        console.debug('[venta-credito] Excepción documental confirmada.', {
-            clienteId: parseInt(hdnClienteId?.value) || null,
-            total: parseFloat(hdnTotal?.value) || 0
-        });
+        window.VentaWizard?.avisar?.('');
 
         document.dispatchEvent(new CustomEvent('venta:credito-validado', {
             detail: { aprobado: true, configurado: false }
@@ -3083,17 +2950,15 @@
         let mensaje = '';
 
         if (!Number.isInteger(cantidad) || cantidad < 1) mensaje = 'Ingresá una cantidad entera mayor que cero.';
-        else if (detalle.productoUnidadId && cantidad !== 1) mensaje = 'La unidad física solo admite cantidad 1.';
-        else if (!puedeDescuentos && detalle.lineaId && cantidad > (detalle.cantidadInicial || 0)) {
-            // El navegador no conoce los descuentos (no se los envía): por seguridad una línea ya guardada
-            // no puede crecer sin ventas.discount; las unidades extra se agregan como línea nueva.
-            mensaje = 'Para sumar unidades a una línea ya guardada, agregá el producto otra vez como línea nueva.';
+        else if (detalle.productoUnidadId && cantidad !== 1) mensaje = 'Cada unidad se vende de a una.';
+        else if (!puedeSumarCantidad(detalle) && cantidad > (detalle.cantidadInicial || 0)) {
+            mensaje = 'Esta línea tiene descuento. Para sumar más, agregá el producto otra vez.';
         } else {
             const maximoCantidad = obtenerMaximoCantidadEditable(detalle);
             if (maximoCantidad !== null && cantidad > maximoCantidad) {
                 mensaje = detalle.cantidadInicial > 0 && detalle.stock === 0
-                    ? 'No hay stock adicional disponible. Podés conservar o disminuir la cantidad actual.'
-                    : `Stock insuficiente. Máximo disponible: ${maximoCantidad}.`;
+                    ? 'No hay más stock. Podés dejar esta cantidad o bajarla.'
+                    : `No alcanza el stock: hay ${maximoCantidad}.`;
             }
         }
 
@@ -3106,6 +2971,7 @@
 
         detalle.cantidad = cantidad;
         detalle.subtotal = calcularSubtotalLinea(detalle.precioUnitario, cantidad, detalle.descuento);
+        detalle.subtotalUsd = null; // hasta que responda el servidor
         if (input) {
             input.value = String(cantidad);
             input.setAttribute('aria-invalid', 'false');
@@ -3138,34 +3004,23 @@
         actualizarCantidadDetalle(parseInt(input.dataset.index, 10), input.value);
     });
 
+    // Enter confirma lo escrito en el lugar: la cantidad de una línea o el producto por agregar. No avanza de paso.
+    tbodyDetalles?.addEventListener('keydown', function (e) {
+        const input = e.key === 'Enter' && e.target.closest('[data-quantity-input]');
+        if (input) actualizarCantidadDetalle(parseInt(input.dataset.index, 10), input.value);
+    });
+    [txtCantidad, txtDescuentoItem].forEach((campo) => campo?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') btnAgregarProducto?.click();
+    }));
+
     // Clear inline error when typing in motivo
     $('#txt-excepcion-documental')?.addEventListener('input', function () {
-        this.classList.remove('border-red-500');
-        const errEl = document.getElementById('excepcion-motivo-error');
-        if (errEl) errEl.remove();
+        this.removeAttribute('aria-invalid');
+        this.removeAttribute('aria-describedby');
+        document.getElementById('excepcion-motivo-error')?.remove();
     });
 
-    // Guard on native form submit: if panel open but user bypasses via top submit button
     const ventaForm = document.getElementById('venta-form');
-
-    const bannerErrores = $('#banner-errores');
-
-    function toggleBannerErrores(visible) {
-        if (!bannerErrores) return;
-        // GOTCHA TW v4: `hidden` + `flex` juntos => visible. Togglear ambos.
-        bannerErrores.classList.toggle('hidden', !visible);
-        bannerErrores.classList.toggle('flex', visible);
-    }
-
-    function limpiarErroresServidor() {
-        toggleBannerErrores(false);
-        const list = $('#banner-errores-list');
-        if (list) list.replaceChildren();
-        ventaForm?.querySelectorAll('.venta-server-field-error').forEach(p => p.remove());
-    }
-
-    // Botón "Cerrar" del banner de errores (antes era un no-op).
-    $('#btn-cerrar-banner-errores')?.addEventListener('click', limpiarErroresServidor);
 
     if (ventaForm) {
         ventaForm.addEventListener('submit', async function (e) {
@@ -3174,31 +3029,25 @@
                 return;
             }
 
-            // venta-page-wizard.js está registrado ANTES y ya puede haber cancelado este
-            // submit para abrir el modal "Confirmar y facturar" en su lugar (checkbox
-            // "Facturar al confirmar" tildado). preventDefault() no detiene a los demás
-            // listeners del mismo evento: sin este guard, este handler seguía de largo y
-            // deshabilitaba TODOS los button[type="submit"] del form (más abajo, la guarda
-            // "todas las guardas pasaron") — incluido el propio botón del modal recién
-            // abierto, que quedaba inutilizable para siempre (bug real de staging 2026-09-23).
+            // venta-page-wizard.js corre antes y ya pudo frenar el envío para mostrar lo que falta. preventDefault() no detiene a
+            // los demás listeners: sin esta salida, los botones quedarían deshabilitados sin que se envíe nada.
             if (e.defaultPrevented) return;
+            const boton = e.submitter;
 
             const trazableSinUnidad = detalles.find(d => d.requiereNumeroSerie && !d.productoUnidadId);
             if (trazableSinUnidad) {
                 e.preventDefault();
-                showFeedback('Este producto requiere unidad física. Asignala con "Asignar unidad física" en la línea del detalle.', 'error');
-                // La línea ya existe: se lleva al operador al botón que la resuelve,
-                // no al panel de alta.
-                const accionUnidad = tbodyDetalles?.querySelector(
-                    `[data-asignar-unidad="${detalles.indexOf(trazableSinUnidad)}"]`);
-                (accionUnidad || panelAgregarProducto)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                window.VentaWizard?.setActiveStep?.('productos');
+                showFeedback(`Falta elegir la unidad de ${trazableSinUnidad.nombre}.`, 'error');
+                tbodyDetalles?.querySelector(`[data-asignar-unidad="${detalles.indexOf(trazableSinUnidad)}"]`)?.focus();
                 return;
             }
 
             const unidadCantidadInvalida = detalles.find(d => d.productoUnidadId && d.cantidad !== 1);
             if (unidadCantidadInvalida) {
                 e.preventDefault();
-                showFeedback('Una unidad física seleccionada solo puede venderse con cantidad 1.', 'error');
+                window.VentaWizard?.setActiveStep?.('productos');
+                showFeedback('Cada unidad se vende de a una: la cantidad tiene que ser 1.', 'error');
                 return;
             }
 
@@ -3208,7 +3057,8 @@
                 .filter((id, index, arr) => arr.indexOf(id) !== index);
             if (unidadesDuplicadas.length > 0) {
                 e.preventDefault();
-                showFeedback('La misma unidad física no puede venderse en dos líneas.', 'error');
+                window.VentaWizard?.setActiveStep?.('productos');
+                showFeedback('La misma unidad está en dos líneas. Cambiá una.', 'error');
                 return;
             }
 
@@ -3221,27 +3071,27 @@
                 const info = poblarDatosTarjetaSeleccionada();
 
                 if (!info) {
-                    showFeedback('No se pudo cargar la información de la tarjeta seleccionada.', 'error');
+                    window.VentaWizard?.setActiveStep?.('pago');
+                    showFeedback('No se pudieron traer los datos de la tarjeta. Elegila de nuevo.', 'error');
                     return;
                 }
 
                 reintentandoSubmitConDatosTarjeta = true;
-                ventaForm.requestSubmit();
+                // Con el mismo botón: su accionConfirmacion decide si se confirma o solo se guarda.
+                ventaForm.requestSubmit(boton);
                 return;
             }
 
             reintentandoSubmitConDatosTarjeta = false;
 
             // Crédito/cta. cte. con resultado NoViable y sin excepción confirmada: no dejar
-            // pasar el submit a ciegas (p.ej. el usuario nunca visitó la solapa "Credito").
-            // Se lo lleva a esa solapa para que vea el motivo y pueda aplicar la excepción.
+            // pasar el envío a ciegas. Se lo lleva a Forma de pago para que vea el motivo y pueda aplicar la excepción.
             if (esTipoPagoCredito(selectTipoPago?.value) &&
                 ultimaPrevalidacion?.resultado === RESULTADO_PREVAL.NoViable &&
                 !excepcionActiva) {
                 e.preventDefault();
                 window.VentaWizard?.setActiveStep?.('credito');
-                showFeedback('Revisá la verificación crediticia antes de continuar.', 'warning');
-                document.getElementById('step-panel-credito')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                showFeedback('El cliente no cumple los requisitos para este crédito. Mirá qué falta.', 'warning');
                 return;
             }
 
@@ -3253,20 +3103,8 @@
                 const hdnExcepcion = $('#hdn-aplicar-excepcion');
                 if (!hdnExcepcion || hdnExcepcion.value !== 'true') {
                     e.preventDefault();
-                    const txtMotivo = $('#txt-excepcion-documental');
-                    const motivo = txtMotivo ? txtMotivo.value.trim() : '';
-                    if (!motivo) {
-                        txtMotivo?.classList.add('border-red-500');
-                        let errEl = document.getElementById('excepcion-motivo-error');
-                        if (!errEl) {
-                            errEl = document.createElement('p');
-                            errEl.id = 'excepcion-motivo-error';
-                            errEl.className = 'text-[11px] text-red-500 font-bold mt-1';
-                            errEl.textContent = 'Usá el botón "Aplicar y continuar" para confirmar la excepción.';
-                            txtMotivo?.insertAdjacentElement('afterend', errEl);
-                        }
-                        txtMotivo?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    }
+                    window.VentaWizard?.setActiveStep?.('credito');
+                    marcarMotivoExcepcion('Tocá «Aplicar la excepción» o «No aplicarla».');
                     return;
                 }
             }
@@ -3275,19 +3113,10 @@
             // MVC canónicas. El controlador decide la redirección a crédito luego de
             // persistir, por lo que no se crean borradores desde el navegador.
             submitFinalEnCurso = true;
-            // Feedback de "en curso" en el botón que se apretó (momento focal: confirmar venta).
-            if (e.submitter) {
-                e.submitter.classList.add('vm-btn-busy');
-                e.submitter.setAttribute('aria-busy', 'true');
-            }
-            // BLOCKER staging 2026-09-23: deshabilitar el propio submitter (e.submitter) acá
-            // lo excluye del form-data en el momento real de envío (el navegador arma el set
-            // de campos disabled-aware recién al serializar, después de que corren los
-            // listeners de "submit"), así que accionConfirmacion nunca llegaba al servidor
-            // sin importar qué botón se clickeara. El submitter queda habilitado a propósito;
-            // la navegación de la respuesta hace innecesario re-deshabilitarlo después.
+            boton?.setAttribute('aria-busy', 'true');
+            // El botón pulsado queda habilitado a propósito: deshabilitado, su accionConfirmacion no viaja con el formulario.
             ventaForm.querySelectorAll('button[type="submit"]').forEach(btn => {
-                if (btn !== e.submitter) btn.disabled = true;
+                if (btn !== boton) btn.disabled = true;
             });
         });
     }
@@ -3296,89 +3125,45 @@
     window.addEventListener('pageshow', (evento) => {
         if (!evento.persisted) return;
         submitFinalEnCurso = false;
-        document.querySelectorAll('.vm-btn-busy').forEach((btn) => {
-            btn.classList.remove('vm-btn-busy');
+        ventaForm?.querySelectorAll('button[type="submit"]').forEach((btn) => {
+            btn.disabled = false;
             btn.removeAttribute('aria-busy');
         });
-        ventaForm?.querySelectorAll('button[type="submit"]').forEach((btn) => { btn.disabled = false; });
     });
 
-    // ── 11. Documentation Upload Modal ────────────────────────────────
-    const modalDoc = document.querySelector('[data-venta-modal="documentacion"]');
-
-    function prepararModalDocumentacion() {
-        if (!modalDoc) return;
+    // ── 11. Documentación del crédito (<dialog> nativo; lo abre y lo cierra shared-ui.js) ──
+    function prepararDocumentacion() {
         const clienteId = parseInt(hdnClienteId?.value);
-        if (!clienteId) return;
-
-        // Populate missing/expired docs from last verification
         const listaModal = $('#modal-lista-docs');
-        listaModal.innerHTML = '';
+        if (!clienteId || !listaModal) return;
 
-        if (ultimaPrevalidacion) {
-            (ultimaPrevalidacion.documentosFaltantes || []).forEach(d => {
-                const div = document.createElement('div');
-                div.className = 'flex items-center gap-2 p-2 rounded-lg bg-amber-500/5 border border-amber-500/10';
-                div.innerHTML = `
-                    <span class="material-symbols-outlined text-sm text-amber-500">remove_circle_outline</span>
-                    <span class="text-xs text-slate-600 dark:text-slate-400">${humanizarDocumentos(d)}</span>
-                    <span class="ml-auto text-[10px] font-bold text-amber-500 uppercase">Faltante</span>`;
-                listaModal.appendChild(div);
-            });
-            (ultimaPrevalidacion.documentosVencidos || []).forEach(d => {
-                const div = document.createElement('div');
-                div.className = 'flex items-center gap-2 p-2 rounded-lg bg-red-500/5 border border-red-500/10';
-                div.innerHTML = `
-                    <span class="material-symbols-outlined text-sm text-red-500">event_busy</span>
-                    <span class="text-xs text-slate-600 dark:text-slate-400">${humanizarDocumentos(d)}</span>
-                    <span class="ml-auto text-[10px] font-bold text-red-500 uppercase">Vencido</span>`;
-                listaModal.appendChild(div);
-            });
-        }
-
-        if (listaModal.childElementCount === 0) {
-            listaModal.innerHTML = '<p class="text-xs text-slate-500">Sin información de documentos pendientes. Suba la documentación requerida.</p>';
-        }
-
-        // Populate document type select
-        const selectTipo = $('#select-tipo-documento');
-        selectTipo.innerHTML = '<option value="">Seleccione tipo...</option>';
-        Object.entries(TIPO_DOC_CLIENTE).forEach(([name, val]) => {
-            const opt = document.createElement('option');
-            opt.value = val;
-            opt.textContent = name.replace(/([A-Z])/g, ' $1').trim();
-            selectTipo.appendChild(opt);
+        const pendientes = [
+            ...(ultimaPrevalidacion?.documentosFaltantes || []).map(d => `Falta: ${humanizarDocumentos(d)}`),
+            ...(ultimaPrevalidacion?.documentosVencidos || []).map(d => `Vencido: ${humanizarDocumentos(d)}`)
+        ];
+        const lista = document.createElement('ul');
+        pendientes.forEach(texto => {
+            const item = document.createElement('li');
+            item.textContent = texto;
+            lista.appendChild(item);
         });
+        listaModal.replaceChildren(...(pendientes.length > 0 ? [lista] : []));
 
-        // Set link to full documentation page
-        if (btnIrDocumentacion) {
-            btnIrDocumentacion.dataset.href = `/DocumentoCliente/Upload?clienteId=${clienteId}`;
-        }
+        const selectTipo = $('#select-tipo-documento');
+        selectTipo.replaceChildren(new Option('Elegí el documento', ''), ...TIPO_DOC_CLIENTE.map(([valor, nombre]) => new Option(nombre, valor)));
 
-        // Reset upload state
+        if (btnIrDocumentacion) btnIrDocumentacion.dataset.href = `/DocumentoCliente/Upload?clienteId=${clienteId}`;
+
         const inputFile = $('#input-doc-archivo');
         if (inputFile) inputFile.value = '';
-        hide($('#doc-archivo-nombre'));
         hide($('#doc-upload-feedback'));
         $('#btn-subir-documento').disabled = true;
-
     }
 
-    if (typeof ventaModule.bindModal === 'function') {
-        ventaModule.bindModal('documentacion', {
-            beforeOpen: prepararModalDocumentacion
-        });
-    }
+    $('#btn-cargar-documentacion')?.addEventListener('click', prepararDocumentacion);
 
     // File selection
     $('#input-doc-archivo')?.addEventListener('change', function () {
-        const nombreEl = $('#doc-archivo-nombre');
-        if (this.files.length > 0) {
-            nombreEl.textContent = this.files[0].name;
-            show(nombreEl);
-        } else {
-            hide(nombreEl);
-        }
         // Enable upload button when file + type selected
         const tipoDoc = $('#select-tipo-documento')?.value;
         $('#btn-subir-documento').disabled = !(this.files.length > 0 && tipoDoc);
@@ -3397,16 +3182,14 @@
         const feedback = $('#doc-upload-feedback');
 
         if (!clienteId || !file || !tipoDoc) {
-            feedback.className = 'p-3 rounded-lg text-xs font-bold bg-red-500/10 text-red-500 border border-red-500/20';
-            feedback.textContent = !file
-                ? 'Debe seleccionar un archivo'
-                : 'Debe seleccionar el tipo de documento.';
+            feedback.className = 'alert-erp alert-erp-error';
+            feedback.textContent = !file ? 'Elegí el archivo.' : 'Elegí qué documento es.';
             show(feedback);
             return;
         }
 
         this.disabled = true;
-        this.innerHTML = '<span class="material-symbols-outlined animate-spin text-sm">progress_activity</span> Subiendo...';
+        this.textContent = 'Subiendo…';
 
         try {
             const formData = new FormData();
@@ -3431,41 +3214,37 @@
                 : null;
 
             if (resp.ok && (!payload || payload.success !== false)) {
-                feedback.className = 'p-3 rounded-lg text-xs font-bold bg-green-500/10 text-green-600 border border-green-500/20';
-                feedback.textContent = payload?.message || 'Documento subido correctamente.';
+                feedback.className = 'alert-erp alert-erp-success';
+                feedback.textContent = payload?.message || 'Documento subido.';
                 show(feedback);
                 // Reset file input
                 $('#input-doc-archivo').value = '';
-                hide($('#doc-archivo-nombre'));
+                // Con el documento cargado el resultado puede cambiar: se vuelve a revisar el crédito.
+                verificarElegibilidadAuto({ forzar: true });
             } else {
-                feedback.className = 'p-3 rounded-lg text-xs font-bold bg-red-500/10 text-red-500 border border-red-500/20';
-                feedback.textContent = payload?.message || 'Error al subir el documento. Intente nuevamente.';
+                feedback.className = 'alert-erp alert-erp-error';
+                feedback.textContent = payload?.message || 'No se pudo subir el documento. Probá de nuevo.';
                 show(feedback);
             }
-        } catch (err) {
-            feedback.className = 'p-3 rounded-lg text-xs font-bold bg-red-500/10 text-red-500 border border-red-500/20';
-            feedback.textContent = 'Error de conexión al subir el documento.';
+        } catch {
+            feedback.className = 'alert-erp alert-erp-error';
+            feedback.textContent = 'No se pudo subir el documento: falló la conexión.';
             show(feedback);
         } finally {
             this.disabled = false;
-            this.innerHTML = '<span class="material-symbols-outlined text-sm">upload</span> Subir Documento';
+            this.textContent = 'Subir';
         }
     });
 
-    // ── 11. Toast auto-dismiss ────────────────────────────────────────
-    if (typeof ventaModule.initSharedUi === 'function') {
-        ventaModule.initSharedUi();
-    } else if (typeof theBury.autoDismissToasts === 'function') {
-        theBury.autoDismissToasts();
-    }
-
-    if (typeof ventaModule.initScrollAffordance === 'function') {
-        detalleScrollAffordance = ventaModule.initScrollAffordance('#venta-detalles-scroll');
-        updateDetallesScrollAffordance();
-    } else if (typeof theBury.initHorizontalScrollAffordance === 'function') {
-        detalleScrollAffordance = theBury.initHorizontalScrollAffordance('#venta-detalles-scroll');
-        updateDetallesScrollAffordance();
-    }
+    // El importe del cheque tiene que ser el total a cobrar: se puede poner con un clic. Lo valida el servidor.
+    document.querySelector('[data-cheque-usar-total]')?.addEventListener('click', () => {
+        const monto = $('#txt-monto-cheque');
+        const total = parseFloat(totalFinal?.dataset.valor) || 0;
+        if (!monto || total <= 0) return;
+        monto.value = total.toFixed(2);
+        monto.dispatchEvent(new Event('input', { bubbles: true }));
+        monto.focus();
+    });
 
     // ── Init ──────────────────────────────────────────────────────────
 
@@ -3486,7 +3265,7 @@
         if (hdnClienteId) hdnClienteId.value = clienteSeleccionado.id;
         cargarNotasCreditoCliente();
         if (infoClienteNombre) infoClienteNombre.textContent = clienteSeleccionado.display;
-        if (infoClienteDoc) infoClienteDoc.textContent = clienteSeleccionado.documentoTexto;
+        if (infoClienteDoc) infoClienteDoc.textContent = clienteSeleccionado.documentoTexto && `Documento: ${clienteSeleccionado.documentoTexto}`;
         show(infoCliente);
         if (inputBuscarCliente) hide(inputBuscarCliente.parentElement);
         verificarActualizacionCliente();
@@ -3543,6 +3322,6 @@
     onTipoPagoChange(true);
     renderDetalles();
     recalcularTotales();
-    actualizarResumenOperacion(parseFloat(hdnTotal?.value) || 0);
+    consultarUnidadesDeLineas();
 
 })();

@@ -26,14 +26,13 @@ Prioridad: P1 mueve dinero o stock con defecto visible; P2 deuda con usuarios re
 
 | Módulo / pantallas | Estado | Dependencias y compartidos | C | Defectos o deuda conocidos | Pri | Escritura | Paralelo / choca con |
 |---|---|---|---|---|---|---|---|
-| Devolución: `Detalles`, `NotasCredito` | Sin cierre (Index cerrada) | `DevolucionService` (rowVersion), `_EstadoUnidadBadge`, `csp-actions`, `shared-ui` | M: 6 POST, 660 líneas | Estático: ningún POST con `data-prevent-double-submit`; Aprobar y Completar sin confirmación; botones propios en vez de `btn-erp-*` | P1 | `Views/Devolucion/{Detalles,NotasCredito}.cshtml` | Sí. No tocar `_VentaDevolucionModal` ni `devolucion-module.*` (Index) |
 | Cuentas por pagar: todo menos `Index` | Sin cierre | `_CxpAlertas`, `_CxpAnular`, `_AyudaCuentasPorPagar`, `CuentaPorPagarUiHelper`, `erp-table-cards`, Tesorería (egresos) | M: 13 vistas | Solo `Crear` y `Anticipar` con guard compartido; imputaciones con guard propio; anulaciones y desimputación sin ninguno; moneda local | P1 | `Views/CuentaPorPagar/*` salvo `Index_tw`; `js/cuenta-por-pagar-imputacion.js` | Sí. `Index_tw` cerrada |
 | Documentos de cliente: `Index`, `Details`, `Upload` | Sin cierre | `documento-*.js`, `module-index`, `data-confirm`, `horizontal-scroll-affordance`; enlazada desde `Cliente/Details` | L: 1850 líneas, tabla y tarjetas duplicadas, 2 vías de carga | Modales `role="dialog"` manuales; script inline; guard propio en la carga; botones heredados | P2 | `Views/DocumentoCliente/*`; `js/documento-{module,index,details,upload,upload-modal}.js`; `css/documentocliente-module.css` | Sí. No confundir con `Documento*`/`documentos-*`; no tocar `Cliente/Details` |
 | Órdenes de compra: `Index`, `Create`, `Delete` | Details revisada; resto sin cierre | `_ProveedorContexto`, `ordencompra-*` | M | Moneda local | P2 | `Views/OrdenCompra/*`; `js/ordencompra-*.js`; `css/ordencompra-module.css` | Tras integrar GLOB-05 |
 | Mercado Libre (19 vistas) | Sin auditoría | `_MercadoLibre1Layout`, `mercadolibre*`, publicación real no validable | L | «Vincular»/«Desvincular» se muestran sin `mercadolibre.link` (el servidor sí lo exige); scripts inline; `Listing` con 11 POST y guard en 1 | P2 | `Views/MercadoLibre1/*`; `js/mercadolibre*`; `css/mercadolibre1-*` | Tras integrar GLOB-05 |
 | Caja `Cheques`; dólares (`CajaDolares`, `CreditosDolares`, `DiferenciasCambio`) | Sin cierre | VC de dólares, `_ConfiguracionPagoTabs`, `dolar-cotizacion.css`, `moneda-*` | M | Estático: `CreditosDolares` y `DiferenciasCambio` sin guard de doble envío | P2 | `Views/{CajaDolares,CreditosDolares,DiferenciasCambio}/*`, `Views/Caja/Cheques_tw.cshtml` | Sí entre sí; no con `Views/ConfiguracionPago` |
 | Crédito: `Details`, `CuotasVencidas`, `Delete`, pagos | `Index` cerrada; series propias | `credito-module.js` y `configurar-venta-credito.js` (también Venta) | L | `role="dialog"` x3 en `Details`; `btn` heredados | P2 | `Views/Credito/*`; `js/credito-*.js` | Choca con Venta |
-| Venta: `Autorizar`, `Cancelar`, `Rechazar`, `Delete`, `Facturar`, `Confirmacion`, comprobante | Sin cierre propio | `venta-submit-guard`, `_VentaModuleStyles`, `moneda-cobro` | M | `<style>` en comprobante e importes | P3 | las vistas citadas; `js/venta-{facturar,confirmacion}.js` | Choca con Crédito y Cotización (JS y parciales) |
+| Venta, Cotización, Devolución y contrato de la venta (todas sus pantallas) | Rehechas 2026-12-21; entrega 1 aceptada, la 2 espera la aceptación del propietario | `erp-legible`, `erp-tabla-columnas`, `VentaAccionesUi`, `CotizacionEstadoUi`, `DevolucionEstadoUi`, `moneda-cobro` | - | ver STATUS | - | - | - |
 | Contrato y plantillas de crédito | Sin cierre | `plantillas-contrato.*` (toast, `esc` y tabs propios) | S/M | §6 en un solo script | P3 | `Views/{PlantillaContratoCredito,ContratoVentaCredito}/*`; sus JS y CSS | Sí |
 | Configuración general: Cliente, Rentabilidad, Prefijos, Servicios, Contrato, Scoring | Sin cierre | `_ModuloTabs` | S | `<style>` en 3 vistas | P3 | `Views/{ConfiguracionCliente,ConfiguracionRentabilidad,PrefijosNumeracion,ServiciosVenta,ConfiguracionContratoCredito,Mantenimiento}/*` | Sí |
 | Reportes internos y Valoración | Hub con variante de permiso sin validar | `erp-ayuda`, `erp-table-cards` | M | Scripts inline; `<style>` | P3 | `Views/{Reporte,ValoracionStock}/*` | Sí |
@@ -55,7 +54,7 @@ Los ejecutores piden el cambio; no lo duplican en su módulo.
 - `docs/ui/{UI-REFACTOR-STATUS,UI-COMPONENT-REGISTRY,ERP-UI-STANDARD,UI-MODULAR-PLAN}.md`, `docs/ui/historial/UI-REFACTOR-STATUS-historial.md`, `ui-frontend-inventory.csv`.
 - `.github/workflows/*`.
 
-Compartidos entre módulos (un solo ejecutor a la vez): `credito-module.js`, `configurar-venta-credito.js` (Crédito/Venta); `_VentaDevolucionModal`, `devolucion-module.js` (Venta/Devolución); `_CompletarDatosClienteModal`, `_ActualizarDatosClienteModal` (Cliente/Venta/Crédito/Cotización).
+Compartidos entre módulos (un solo ejecutor a la vez): `credito-module.js`, `configurar-venta-credito.js` (Crédito/Venta); `_VentaDevolucionModal`, `devolucion-module.css` (Venta/Devolución); `erp-listado.*`, `venta-detalle.css` (Venta/Cotización/Devolución); `_CompletarDatosClienteModal`, `_ActualizarDatosClienteModal` (Cliente/Venta/Crédito/Cotización).
 
 ## 3. Primeras tres intervenciones (sin archivos de escritura en común)
 
@@ -63,11 +62,7 @@ Común: worktree y base clon propios; 1440, 1280, 1024, 768 y 390 px; teclado, f
 
 ### I-1. Devolución: Detalles y Notas de crédito
 
-- Alcance: `Detalles.cshtml`, `NotasCredito.cshtml`, nuevo `e2e-js/devolucion-envios.spec.js`. Sin servicios, controller, Index ni modal de devolución.
-- Cambios: `data-prevent-double-submit` en los 6 POST; `data-confirm` en Completar (y en Aprobar si el propietario lo quiere), tono `primary` salvo irreversible; botones `btn-erp-*`.
-- Aceptación: un solo POST con respuesta demorada; cancelar la confirmación no envía ni deja el botón bloqueado; se conservan `rowVersion`, nombres de campos, `data-testid="nc-fiscal-form"` y la apertura de paneles rechazar/cancelar.
-- Pruebas: spec nueva; `Devolucion*`, `NcFiscalExternaPermisoYUiTests`, `CspEscrituraD05ContractTests`; en vivo aprobar, completar con y sin reembolso, rechazar, cancelar.
-- Riesgos: Completar mueve stock y caja (solo datos sintéticos); estados difíciles de sembrar quedan NO VALIDADOS.
+Hecha. Las dos pantallas y la portada se rehicieron el 2026-12-21 (historial, «Venta / Rediseño UX/UI, entrega 2»).
 
 ### I-2. Cuentas por pagar: pantallas secundarias
 

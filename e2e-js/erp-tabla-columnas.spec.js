@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Columnas configurables de Inventario › Productos (inventario-productos-columnas.js, 2026-12-20): mostrar, ordenar y ajustar el
+ * Columnas configurables de Inventario › Productos (erp-tabla-columnas.js, 2026-12-20): mostrar, ordenar y ajustar el
  * ancho desde el panel «Columnas» o arrastrando el encabezado, guardado en el navegador por usuario, con el par pesos/dólares
  * encabezado por la moneda de «Ver en» y sin tocar la tarjeta de pantallas angostas.
  *
@@ -8,7 +8,7 @@
  * marcado imita el de _ProductosResultados, _ProductoFila y el panel de _Productos; el del servidor lo fija
  * CatalogoColumnasHttpTests.
  *
- * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js inventario-productos-columnas
+ * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js erp-tabla-columnas
  */
 const { test, expect } = require('playwright/test');
 const fs = require('fs');
@@ -50,15 +50,15 @@ const clase = (c) => [c.numerica && 'inv-col-num', c.par && 'inv-col-equivalente
 
 function resultados({ usd = false, filas = 2 } = {}) {
     const cols = ordenServidor(usd);
-    const encabezados = cols.map((c) => `<th scope="col" data-col="${c.clave}" class="inv-col-config ${clase(c)}"${marcas(c)}>`
-        + `<span class="inv-col-asa" data-col-asa aria-hidden="true"></span><a class="inv-sort" href="?orderBy=${c.clave}">${c.titulo}</a>`
-        + '<span class="inv-col-borde" data-col-borde aria-hidden="true"></span></th>').join('');
+    const encabezados = cols.map((c) => `<th scope="col" data-col="${c.clave}" class="erp-col-config ${clase(c)}"${marcas(c)}>`
+        + `<span class="erp-col-asa" data-col-asa aria-hidden="true"></span><a class="erp-col-orden" href="?orderBy=${c.clave}">${c.titulo}</a>`
+        + '<span class="erp-col-borde" data-col-borde aria-hidden="true"></span></th>').join('');
     const fila = (n) => `<tr><td class="inv-col-check" data-col="seleccion"><input type="checkbox" class="inv-check" aria-label="Seleccionar ${n}"></td>`
         + `<th scope="row" class="inv-cell-producto" data-col="producto"><div class="inv-producto"><div class="inv-producto__texto"><p class="inv-producto__nombre">Producto ${n}</p>`
         + `<p class="inv-producto__meta"><span data-meta="codigo">COD-${n}</span><span data-meta="categoria">Herramientas</span><span data-meta="marca">Acme</span></p></div></div></th>`
         + cols.map((c) => `<td data-col="${c.clave}" data-label="${c.titulo}" class="${clase(c)}"${marcas(c)}><p class="inv-importe">${c.titulo} ${n}</p></td>`).join('')
         + '<td class="inv-col-actions" data-col="acciones"><button type="button" class="inv-icon-btn" aria-label="Más acciones">…</button></td></tr>';
-    return '<div class="inv-results__tools"><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm inv-columnas-abrir" popovertarget="catalogo-columnas" data-columnas-abrir hidden>Columnas</button></div>'
+    return '<div class="inv-results__tools"><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm erp-columnas-abrir" popovertarget="catalogo-columnas" data-columnas-abrir hidden>Columnas</button></div>'
         + `<div class="inv-table-wrap"><table class="inv-table inv-table--productos inv-table--con-equivalente" data-moneda-principal="${usd ? 'USD' : 'ARS'}">`
         + `<thead><tr><th scope="col" class="inv-col-check" data-col="seleccion"></th><th scope="col" data-col="producto">Producto</th>${encabezados}`
         + '<th scope="col" class="inv-col-actions" data-col="acciones"></th></tr></thead>'
@@ -67,12 +67,12 @@ function resultados({ usd = false, filas = 2 } = {}) {
 
 function panel(usd) {
     const botones = (c) => [['mover', -1, 'Subir'], ['mover', 1, 'Bajar'], ['ancho', -1, 'Achicar'], ['ancho', 1, 'Agrandar']]
-        .map(([tipo, delta, verbo]) => `<button type="button" class="inv-icon-btn inv-icon-btn--sm" data-columna-${tipo}="${delta}" aria-label="${verbo} ${c.titulo}">${verbo[0]}</button>`).join('');
-    const items = ordenServidor(usd).map((c) => `<li class="inv-columnas__item" data-col="${c.clave}" data-titulo="${c.titulo}" data-defecto="${c.visible ? 'visible' : 'oculta'}" data-par="${c.par || ''}">`
-        + `<label class="inv-columnas__nombre"><input type="checkbox" class="inv-check" data-columna-ver${c.visible ? ' checked' : ''}><span>${c.titulo}</span></label>`
-        + `<span class="inv-columnas__botones">${botones(c)}</span></li>`).join('');
-    return `<div id="catalogo-columnas" class="inv-menu inv-columnas" popover="auto" data-columnas-usuario="${USUARIO}">`
-        + `<ol class="inv-columnas__lista" data-columnas-lista>${items}</ol><p class="sr-only" role="status" data-columnas-estado></p>`
+        .map(([tipo, delta, verbo]) => `<button type="button" class="btn-erp-icon" data-columna-${tipo}="${delta}" aria-label="${verbo} ${c.titulo}">${verbo[0]}</button>`).join('');
+    const items = ordenServidor(usd).map((c) => `<li class="erp-columnas__item" data-col="${c.clave}" data-titulo="${c.titulo}" data-defecto="${c.visible ? 'visible' : 'oculta'}" data-par="${c.par || ''}">`
+        + `<label class="erp-columnas__nombre"><input type="checkbox" class="inv-check" data-columna-ver${c.visible ? ' checked' : ''}><span>${c.titulo}</span></label>`
+        + `<span class="erp-columnas__botones">${botones(c)}</span></li>`).join('');
+    return `<div id="catalogo-columnas" class="erp-menu erp-columnas" popover="auto" data-erp-columnas data-columnas-pantalla="inventario:productos" data-columnas-usuario="${USUARIO}" data-columnas-tabla="#productos-resultados .inv-table--productos" data-columnas-evento="inventario:resultados">`
+        + `<ol class="erp-columnas__lista" data-columnas-lista>${items}</ol><p class="sr-only" role="status" data-columnas-estado></p>`
         + '<button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-columnas-restablecer>Restablecer</button></div>';
 }
 
@@ -90,9 +90,9 @@ async function preparar(page, { usd = false, ancho = 1280, guardado } = {}) {
             return route.fulfill({
                 contentType: 'text/html; charset=utf-8',
                 body: '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
-                    + '<link rel="stylesheet" href="/css/tailwind.css"><link rel="stylesheet" href="/css/inventario-ui.css"><link rel="stylesheet" href="/css/inventario-pantallas.css"></head>'
+                    + '<link rel="stylesheet" href="/css/tailwind.css"><link rel="stylesheet" href="/css/palette.css"><link rel="stylesheet" href="/css/shared-components.css"><link rel="stylesheet" href="/css/theme-ml.css"><link rel="stylesheet" href="/css/inventario-ui.css"><link rel="stylesheet" href="/css/inventario-pantallas.css"><link rel="stylesheet" href="/css/erp-tabla-columnas.css"></head>'
                     + `<body style="margin:0;font-family:Arial,sans-serif"><main style="padding:16px"><div id="productos-resultados" class="inv-results">${resultados({ usd })}</div>${panel(usd)}</main>`
-                    + '<script src="/js/inventario-ui.js"></script><script src="/js/inventario-productos-columnas.js"></script></body></html>',
+                    + '<script src="/js/shared-ui.js"></script><script src="/js/erp-tabla-columnas.js"></script></body></html>',
             });
         }
         return route.fulfill({
@@ -151,7 +151,7 @@ test('cada importe en dólares se mueve junto con su par en pesos: botones, arra
     await page.mouse.move(asa.x + asa.width / 2, asa.y + asa.height / 2);
     await page.mouse.down();
     await page.mouse.move(usd.x + 4, asa.y + asa.height / 2, { steps: 10 });
-    const marca = await page.locator('.inv-table-wrap').evaluate((e) => parseFloat(e.style.getPropertyValue('--inv-destino-x')));
+    const marca = await page.locator('.inv-table-wrap').evaluate((e) => parseFloat(e.style.getPropertyValue('--erp-destino-x')));
     expect(Math.abs(marca - precio.x)).toBeLessThanOrEqual(1);
     await page.mouse.up();
     expect(await encabezado(page)).toEqual(['seleccion', 'producto', 'stock', 'comision', 'precio', 'precio-usd', 'margen', 'acciones']);

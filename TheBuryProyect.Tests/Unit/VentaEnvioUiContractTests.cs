@@ -40,12 +40,11 @@ public class VentaEnvioUiContractTests
     // -------------------------------------------------------------------------
 
     [Fact]
-    public void VentaWizardForm_ExponeTabYPanelDeEnvio()
+    public void VentaWizardForm_ExponePasoYPanelDeEnvio()
     {
         var view = LeerVista("Venta", "_VentaWizardForm.cshtml");
-        Assert.Contains("id=\"step-btn-envio\"", view);
+        Assert.Contains("Clave: \"entrega\"", view);
         Assert.Contains("id=\"step-panel-envio\"", view);
-        Assert.Contains("aria-controls=\"step-panel-envio\"", view);
     }
 
     [Fact]
@@ -63,7 +62,7 @@ public class VentaEnvioUiContractTests
     public void VentaPageWizardJs_IncluyeEnvioEnElGatingDePasos()
     {
         var js = LeerJs("venta-page-wizard.js");
-        Assert.Contains("envio: () => clienteListo && productosListo", js);
+        Assert.Contains("entrega: () => (tieneEnvio?.checked ? camposPendientes('entrega') : [])", js);
     }
 
     [Fact]
@@ -92,8 +91,8 @@ public class VentaEnvioUiContractTests
     public void DetailsTw_ExponeCardYModalDeEnvio()
     {
         var view = LeerVista("Venta", "Details_tw.cshtml");
-        Assert.Contains("data-venta-modal=\"actualizar-envio\"", view);
-        Assert.Contains("data-venta-modal-target=\"actualizar-envio\"", view);
+        Assert.Contains("<dialog id=\"modal-actualizar-envio\"", view);
+        Assert.Contains("AccionVenta.ActualizarEnvio => \"modal-actualizar-envio\"", view);
         Assert.Contains("asp-action=\"CambiarEstadoEnvio\"", view);
         Assert.Contains("id=\"envio-nuevo-estado\"", view);
         Assert.Contains("id=\"envio-motivo-bloque\"", view);
@@ -103,23 +102,21 @@ public class VentaEnvioUiContractTests
     public void DetailsVentaJs_ManejaElModalDeActualizarEnvio()
     {
         var js = LeerJs("details-venta.js");
-        Assert.Contains("bindModal('actualizar-envio'", js);
         Assert.Contains("envio-nuevo-estado", js);
         Assert.Contains("envio-motivo-bloque", js);
     }
 
     // -------------------------------------------------------------------------
-    // Index: tab "Envíos pendientes"
+    // Index: filtro rápido «Por entregar»
     // -------------------------------------------------------------------------
 
     [Fact]
-    public void IndexTw_ExponeTabYPanelDeEnviosPendientes()
+    public void Index_OfreceLasVentasPorEntregarYSuHistorial()
     {
-        var view = LeerVista("Venta", "Index_tw.cshtml");
-        Assert.Contains("id=\"tab-envios\"", view);
-        Assert.Contains("data-venta-tab=\"envios\"", view);
-        Assert.Contains("id=\"panel-envios\"", view);
-        Assert.Contains("data-venta-tab-panel=\"envios\"", view);
+        Assert.Contains("VistaVentas.PorEntregar, \"Por entregar\"", LeerVista("Venta", "_VentasResultados.cshtml"));
+        Assert.Contains("<partial name=\"_EntregasCerradas\" />", LeerVista("Venta", "Index_tw.cshtml"));
+        // El detalle sabe volver a esta vista.
+        Assert.Contains("volverA = porEntregar ? \"envios\" : null", LeerVista("Venta", "_VentaFila.cshtml"));
     }
 
     // -------------------------------------------------------------------------
@@ -262,7 +259,7 @@ public class VentaEnvioUiContractTests
         Assert.Contains("no integra este comprobante", partial);
 
         var facturarPagina = LeerVista("Venta", "Facturar_tw.cshtml");
-        Assert.Contains("facturar-resumen-comercial", facturarPagina);
+        Assert.Contains("<partial name=\"_FacturaCamposEmision\"", facturarPagina);
     }
 
     // -------------------------------------------------------------------------
@@ -307,7 +304,7 @@ public class VentaEnvioUiContractTests
     [Fact]
     public void Index_HistorialDeEnviosTieneBuscadorPorMes()
     {
-        var view = LeerVista("Venta", "Index_tw.cshtml");
+        var view = LeerVista("Venta", "_EntregasCerradas.cshtml");
         Assert.Contains("id=\"form-envios-mes\"", view);
         Assert.Contains("name=\"enviosMes\"", view);
         Assert.Contains("Mes en curso", view);

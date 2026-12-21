@@ -1,17 +1,17 @@
 // @ts-check
 /**
  * RESCATE-CREDITO-EMBEBIDO-INICIALIZACION-P0 — regresión determinista del configurador de Crédito embebido en el
- * wizard de Venta (wwwroot/js/venta-page-wizard.js + venta-credito-embebido.js + configurar-venta-credito.js).
+ * formulario de la venta (wwwroot/js/venta-page-wizard.js + venta-credito-embebido.js + configurar-venta-credito.js).
  *
  * Riesgo cubierto: al (re)inyectar el fragmento, configurar-venta-credito.js agenda la simulación inicial. Esa
  * agenda NO es un cambio del usuario, pero antes avisaba `onCambioPlan`, que emitía `venta:credito-validado
- * {configurado:false}` mientras el servidor todavía decía "configurado". El wizard deshabilitaba Revisión (exige
+ * {configurado:false}` mientras el servidor todavía decía "configurado". El wizard deshabilitaba Revisar (exige
  * creditoValidado) y, si el operador estaba parado en ella (p. ej. tras "Generar contrato", que recarga el
  * fragmento), lo expulsaba al paso anterior.
  *
  * Contrato verificado acá:
  *   - inicializar / recargar un fragmento ya configurado no invalida nada ni mueve de paso;
- *   - generar el contrato desde Revisión no saca al operador de Revisión;
+ *   - generar el contrato desde Revisar no saca al operador de Revisar;
  *   - un cambio REAL (cuotas, anticipo, gastos, fecha) sí invalida la configuración;
  *   - la simulación inicial se ejecuta igual (server-authoritative, con ventaId) y habilita "Confirmar";
  *   - "Confirmar crédito" solo marca configurado si el servidor lo confirma;
@@ -71,31 +71,35 @@ function fragmento({ configurado, contrato = false, rowVersion = 'rv-1' }) {
 </div>`;
 }
 
-function pagina({ configurado = true } = {}) {
-    const seed = JSON.stringify({ id: 1, creditoId: 5, creditoConfigurado: configurado });
+function pagina({ configurado = true, sinCredito = false } = {}) {
+    const seed = JSON.stringify({ id: 1, creditoId: sinCredito ? null : 5, creditoConfigurado: configurado });
     return `<!doctype html><html><head><meta charset="utf-8"><style>.hidden{display:none}</style></head><body>
-<div id="venta-edit-page">
-  <form id="venta-form" data-credito-configurado="${configurado}">
+<div id="venta-edit-page" data-venta-pasos data-paso-activo="entrega">
+  <form id="venta-form" data-credito-configurado="${configurado}" data-credito-reservado="${!sinCredito}">
     <input type="hidden" name="RowVersion" value="rv-0">
     <input type="hidden" id="hdn-cliente-id" value="1">
-    <select id="select-tipo-pago" data-credito-personal-value="CP"><option value="CP" selected>Crédito Personal</option></select>
+    <select id="select-tipo-pago" data-credito-personal-value="CP"><option value="CP" selected>Crédito Personal</option><option value="0">Efectivo</option></select>
+    <p id="venta-credito-reservado" class="hidden"></p>
     <table><tbody id="tbody-detalles"><tr><td>producto</td></tr></tbody></table>
-    <div role="tablist">
-      <button type="button" data-step="cliente" id="step-btn-cliente">Cliente</button>
-      <button type="button" data-step="productos" id="step-btn-productos">Productos</button>
-      <button type="button" data-step="pago" id="step-btn-pago">Pago</button>
-      <button type="button" data-step="credito" id="step-btn-credito" aria-selected="false">Crédito</button>
-      <button type="button" data-step="revision" id="step-btn-revision">Revisión</button>
-    </div>
-    <p id="wizard-feedback" class="hidden" hidden></p>
-    <section id="step-panel-cliente" class="hidden" hidden></section>
-    <section id="step-panel-productos" class="hidden" hidden></section>
-    <section id="step-panel-pago" class="hidden" hidden></section>
-    <section id="step-panel-credito" class="hidden" hidden>
-      <div id="credito-embebido-cargando" class="hidden"></div><div id="credito-embebido-error" class="hidden"></div>
-      <div id="credito-embebido-contenedor"></div>
+    <nav>
+      <button type="button" data-step="productos">Productos y cliente</button>
+      <button type="button" data-step="pago">Forma de pago</button>
+      <button type="button" data-step="entrega">Entrega</button>
+      <button type="button" data-step="revisar">Revisar y confirmar</button>
+    </nav>
+    <p id="wizard-feedback" class="hidden"></p>
+    <section data-paso="productos" hidden></section>
+    <section data-paso="pago" hidden>
+      <div id="step-panel-credito">
+        <div id="panel-configuracion-credito" tabindex="-1">
+          <button type="button" id="btn-elegir-cuotas">Elegir las cuotas</button>
+          <div id="credito-embebido-cargando" class="hidden"></div><div id="credito-embebido-error" class="hidden"></div>
+          <div id="credito-embebido-contenedor"></div>
+        </div>
+      </div>
     </section>
-    <section id="step-panel-revision" class="hidden" hidden><div id="revision-credito-contrato-slot"></div></section>
+    <section data-paso="entrega"></section>
+    <section data-paso="revisar" hidden><div id="revision-credito-contrato-slot"></div></section>
   </form>
   <input type="hidden" id="venta-inicial-json" value='${seed}'>
 </div>
@@ -119,7 +123,7 @@ function gate() {
  * Monta la página y el "servidor". `servidor` es mutable: cada test decide qué responde cada endpoint.
  * Registra las solicitudes en `calls`.
  */
-async function montar(page, { configurado = true, servidor = {} } = {}) {
+async function montar(page, { configurado = true, sinCredito = false, servidor = {} } = {}) {
     const calls = [];
     const s = {
         fragmentos: [fragmento({ configurado })],           // se consumen en orden; el último se repite
@@ -133,7 +137,7 @@ async function montar(page, { configurado = true, servidor = {} } = {}) {
     await page.route(`${ORIGIN}/**`, async (route) => {
         const url = new URL(route.request().url());
         const p = url.pathname;
-        if (p === '/') return route.fulfill({ contentType: 'text/html', body: pagina({ configurado }) });
+        if (p === '/') return route.fulfill({ contentType: 'text/html', body: pagina({ configurado, sinCredito }) });
         if (p.startsWith('/js/')) {
             return route.fulfill({ contentType: 'application/javascript', body: fs.readFileSync(path.join(JS_DIR, p.slice(4)), 'utf8') });
         }
@@ -144,6 +148,7 @@ async function montar(page, { configurado = true, servidor = {} } = {}) {
             return route.fulfill({ contentType: 'text/html', body: typeof html === 'function' ? await html() : html });
         }
         if (p === '/Credito/ConfigurarVenta') return json(await s.confirmar(url));
+        if (p === '/Venta/EditAjax/1') return json({ success: true, ventaId: 1, creditoId: 5, rowVersion: 'rv-1' });
         if (p === '/Credito/SimularPlanVenta') return json(await s.simular(url));
         if (p === '/ContratoVentaCredito/Generar') return json(await s.generar());
         return route.fulfill({ status: 404, body: '' });
@@ -153,44 +158,44 @@ async function montar(page, { configurado = true, servidor = {} } = {}) {
     return { calls, eventos: () => page.evaluate(() => window.__eventos.slice()) };
 }
 
-const pasoActivo = (page) => page.evaluate(() => document.querySelector('[data-step][aria-selected="true"]')?.getAttribute('data-step'));
-const tabDeshabilitada = (page, step) => page.evaluate((st) => document.getElementById('step-btn-' + st).disabled, step);
+const pasoActivo = (page) => page.evaluate(() => document.querySelector('[data-step][aria-current="step"]')?.getAttribute('data-step'));
+const pasoDeshabilitado = (page, step) => page.evaluate((st) => document.querySelector(`[data-step="${st}"]`).disabled, step);
 
-/** Lleva el wizard a un paso como lo haría el operador (clic en la pestaña). */
+/** Lleva la venta a un paso como lo haría el operador (clic en el indicador). */
 async function irA(page, step) {
-    await page.click(`#step-btn-${step}`);
+    await page.click(`[data-step="${step}"]`);
     await expect.poll(() => pasoActivo(page)).toBe(step);
 }
 
 /**
- * Abre Revisión y espera a que el fragmento de Crédito termine de cargarse y de simular. Se afirma el paso
- * DESPUÉS de esa espera: con el defecto, el wizard entra en Revisión y, al inicializar el fragmento, lo expulsa.
+ * Abre Revisar y espera a que el fragmento de Crédito termine de cargarse y de simular. Se afirma el paso
+ * DESPUÉS de esa espera: con el defecto, el wizard entra en Revisar y, al inicializar el fragmento, lo expulsa.
  */
 async function abrirRevisionYEsperarCarga(page) {
-    await page.click('#step-btn-revision');
+    await page.click('[data-step="revisar"]');
     await expect(page.locator('#revision-credito-contrato-slot [data-credito-embebido-generar-contrato]')).toBeAttached();
     await expect(page.locator('#btn-confirmar-credito')).toBeEnabled();
-    expect(await pasoActivo(page), 'el operador sigue en Revisión tras cargar el fragmento').toBe('revision');
+    expect(await pasoActivo(page), 'el operador sigue en Revisar tras cargar el fragmento').toBe('revisar');
 }
 
 test.describe('Crédito embebido: inicialización vs. cambios reales', () => {
     test('cargar el fragmento de un crédito ya configurado no lo invalida', async ({ page }) => {
         const { eventos } = await montar(page);
-        await irA(page, 'credito');
+        await irA(page, 'pago');
         await expect(page.locator('[data-credito-embebido-ya-configurado]')).toBeAttached();
         await expect(page.locator('#btn-confirmar-credito')).toBeEnabled(); // la simulación inicial terminó
 
         expect(await eventos(), 'ningún evento configurado:false al inicializar').not.toContain(false);
-        expect(await tabDeshabilitada(page, 'revision')).toBe(false);
+        expect(await pasoDeshabilitado(page, 'revisar')).toBe(false);
     });
 
-    test('abrir Revisión (carga del fragmento) no expulsa al operador de Revisión', async ({ page }) => {
+    test('abrir Revisar (carga del fragmento) no expulsa al operador de Revisar', async ({ page }) => {
         const { eventos } = await montar(page);
         await abrirRevisionYEsperarCarga(page);
         expect(await eventos()).not.toContain(false);
     });
 
-    test('generar el contrato desde Revisión recarga el fragmento sin saltar a Crédito', async ({ page }) => {
+    test('generar el contrato desde Revisar recarga el fragmento sin saltar a Forma de pago', async ({ page }) => {
         const { calls, eventos } = await montar(page, {
             servidor: { fragmentos: [fragmento({ configurado: true }), fragmento({ configurado: true, contrato: true, rowVersion: 'rv-2' })] },
         });
@@ -202,9 +207,9 @@ test.describe('Crédito embebido: inicialización vs. cambios reales', () => {
         expect(calls.filter(c => c.path === '/ContratoVentaCredito/Generar')).toHaveLength(1);
         expect(calls.filter(c => c.path === '/Credito/ConfigurarVenta' && c.method === 'GET')).toHaveLength(2);
 
-        expect(await pasoActivo(page), 'sigue en Revisión').toBe('revision');
+        expect(await pasoActivo(page), 'sigue en Revisar').toBe('revisar');
         expect(await eventos()).not.toContain(false);
-        expect(await tabDeshabilitada(page, 'revision')).toBe(false);
+        expect(await pasoDeshabilitado(page, 'revisar')).toBe(false);
     });
 
     test('RowVersion se resincroniza desde el fragmento recargado', async ({ page }) => {
@@ -226,7 +231,7 @@ test.describe('Crédito embebido: inicialización vs. cambios reales', () => {
     ]) {
         test(`un cambio real de ${campo} sí invalida la configuración`, async ({ page }) => {
             const { eventos } = await montar(page);
-            await irA(page, 'credito');
+            await irA(page, 'pago');
             await expect(page.locator('#btn-confirmar-credito')).toBeEnabled();
             expect(await eventos()).not.toContain(false);
 
@@ -236,7 +241,7 @@ test.describe('Crédito embebido: inicialización vs. cambios reales', () => {
             }, [valor, evento]);
 
             await expect.poll(() => eventos()).toContain(false);
-            expect(await tabDeshabilitada(page, 'revision'), 'Revisión queda bloqueada hasta reconfirmar').toBe(true);
+            expect(await pasoDeshabilitado(page, 'revisar'), 'Revisar queda bloqueada hasta reconfirmar').toBe(true);
             // y la simulación se vuelve a pedir y vuelve a habilitar Confirmar
             await expect(page.locator('#btn-confirmar-credito')).toBeEnabled();
         });
@@ -244,7 +249,7 @@ test.describe('Crédito embebido: inicialización vs. cambios reales', () => {
 
     test('la simulación inicial se ejecuta una vez, con ventaId, y pinta lo que manda el servidor', async ({ page }) => {
         const { calls } = await montar(page, { servidor: { simular: async () => SIM({ cuotaEstimada: 1234.5, tasaAplicada: 7 }) } });
-        await irA(page, 'credito');
+        await irA(page, 'pago');
         await expect(page.locator('#plan-cuota-estimada')).toHaveText('$1234.50');
         await expect(page.locator('#txt-tasa')).toHaveValue('7.00');
 
@@ -253,12 +258,32 @@ test.describe('Crédito embebido: inicialización vs. cambios reales', () => {
         expect(new URLSearchParams(sims[0].search).get('ventaId')).toBe('1');
     });
 
-    test('un crédito NO configurado sigue sin habilitar Revisión tras inicializar', async ({ page }) => {
+    test('un crédito NO configurado sigue sin habilitar Revisar tras inicializar', async ({ page }) => {
         const { eventos } = await montar(page, { configurado: false, servidor: { fragmentos: [fragmento({ configurado: false })] } });
-        await irA(page, 'credito');
+        await irA(page, 'pago');
         await expect(page.locator('#btn-confirmar-credito')).toBeEnabled();
-        expect(await tabDeshabilitada(page, 'revision')).toBe(true);
+        expect(await pasoDeshabilitado(page, 'revisar')).toBe(true);
         expect(await eventos()).not.toContain(true);
+    });
+
+    test('volver a otra forma de pago avisa que se libera el crédito reservado, también el que se reservó recién', async ({ page }) => {
+        const { calls } = await montar(page, { configurado: false, sinCredito: true, servidor: { fragmentos: [fragmento({ configurado: false })] } });
+        const medio = page.locator('#select-tipo-pago');
+        const aviso = page.locator('#venta-credito-reservado');
+        await irA(page, 'pago');
+        await medio.selectOption('0');
+        await expect(aviso, 'todavía no hay crédito').toBeHidden();
+
+        await medio.selectOption('CP');
+        await page.click('#btn-elegir-cuotas');
+        await expect(page.locator('#btn-confirmar-credito')).toBeEnabled();
+        expect(calls.map((c) => c.path)).toContain('/Venta/EditAjax/1');
+        await expect(aviso).toBeHidden();
+
+        await medio.selectOption('0');
+        await expect(aviso).toHaveText('Al guardar con esta forma de pago se libera el crédito reservado para esta venta.');
+        await medio.selectOption('CP');
+        await expect(aviso).toBeHidden();
     });
 
     test('"Confirmar crédito" solo marca configurado si el servidor lo confirma', async ({ page }) => {
@@ -267,21 +292,21 @@ test.describe('Crédito embebido: inicialización vs. cambios reales', () => {
             configurado: false,
             servidor: { fragmentos: [fragmento({ configurado: false })], confirmar: async () => ({ success: false, message: 'Cupo insuficiente' }) },
         });
-        await irA(page, 'credito');
+        await irA(page, 'pago');
         await expect(page.locator('#btn-confirmar-credito')).toBeEnabled();
         await page.click('#btn-confirmar-credito');
         await expect(page.locator('#credito-embebido-error')).toContainText('Cupo insuficiente');
         expect(calls.filter(c => c.path === '/Credito/ConfigurarVenta' && c.method === 'POST')).toHaveLength(1);
         expect(calls.filter(c => c.path === '/Credito/ConfigurarVenta' && c.method === 'GET')).toHaveLength(1); // sin recarga
         expect(await eventos()).not.toContain(true);
-        expect(await tabDeshabilitada(page, 'revision')).toBe(true);
+        expect(await pasoDeshabilitado(page, 'revisar')).toBe(true);
     });
 
     test('"Confirmar crédito" no sale con un anticipo ambiguo: avisa y deja corregir', async ({ page }) => {
         const conImportes = fragmento({ configurado: false }).replace('<input id="txt-anticipo" name="Anticipo" value="0">', '<input id="txt-anticipo" name="Anticipo" type="number" step="0.01" value="0">');
         const { calls } = await montar(page, { configurado: false, servidor: { fragmentos: [conImportes] } });
         const posts = () => calls.filter(c => c.path === '/Credito/ConfigurarVenta' && c.method === 'POST');
-        await irA(page, 'credito');
+        await irA(page, 'pago');
         await expect(page.locator('#btn-confirmar-credito')).toBeEnabled();
 
         await page.locator('#txt-anticipo').press('ControlOrMeta+a');
@@ -301,18 +326,18 @@ test.describe('Crédito embebido: inicialización vs. cambios reales', () => {
         await expect.poll(() => posts().length).toBe(1);
     });
 
-    test('"Confirmar crédito" aceptado por el servidor: el fragmento recargado decide y habilita Revisión', async ({ page }) => {
+    test('"Confirmar crédito" aceptado por el servidor: el fragmento recargado decide y habilita Revisar', async ({ page }) => {
         const { eventos } = await montar(page, {
             configurado: false,
             servidor: { fragmentos: [fragmento({ configurado: false }), fragmento({ configurado: true, rowVersion: 'rv-2' })] },
         });
-        await irA(page, 'credito');
+        await irA(page, 'pago');
         await expect(page.locator('#btn-confirmar-credito')).toBeEnabled();
         await page.click('#btn-confirmar-credito');
         await expect(page.locator('[data-credito-embebido-ya-configurado]')).toBeAttached();
-        await expect.poll(() => tabDeshabilitada(page, 'revision')).toBe(false);
+        await expect.poll(() => pasoDeshabilitado(page, 'revisar')).toBe(false);
         expect(await eventos()).toEqual([true]);
-        expect(await pasoActivo(page)).toBe('credito');
+        expect(await pasoActivo(page)).toBe('pago');
     });
 
     test('una simulación tardía (fuera de orden) no pisa a la más nueva', async ({ page }) => {
@@ -327,7 +352,7 @@ test.describe('Crédito embebido: inicialización vs. cambios reales', () => {
                 },
             },
         });
-        await irA(page, 'credito');
+        await irA(page, 'pago');
         await expect.poll(() => calls.filter(c => c.path === '/Credito/SimularPlanVenta').length).toBe(1);
 
         // el operador cambia las cuotas -> segunda simulación, responde primero
@@ -345,8 +370,8 @@ test.describe('Crédito standalone (ConfigurarVenta_tw)', () => {
     test.describe('con el navegador en UTC a las 22:30 de Argentina', () => {
         test.use({ timezoneId: 'UTC' });
 
-        test('la primera cuota sugerida es un mes después del día comercial, no del de UTC', async ({ page }) => {
-            // 15/12/2026 22:30 en Argentina = 16/12 01:30 UTC. Antes salía de toISOString() y proponía el 16/01.
+        test('la primera cuota que propone el servidor (un mes) no la pisa el valor por defecto de «hoy»', async ({ page }) => {
+            // 15/12/2026 22:30 en Argentina = 16/12 01:30 UTC. El mínimo sigue siendo el día comercial.
             await page.clock.setFixedTime(new Date('2026-12-16T01:30:00Z'));
             await page.route(`${ORIGIN}/**`, async (route) => {
                 const url = new URL(route.request().url());
@@ -354,7 +379,7 @@ test.describe('Crédito standalone (ConfigurarVenta_tw)', () => {
                     return route.fulfill({
                         contentType: 'text/html',
                         body: `<!doctype html><html><head><meta charset="utf-8"></head><body>${fragmento({ configurado: false })
-                            .replace('data-credito-config-embedded', '').replace('value="2030-01-15"', 'value=""')}
+                            .replace('data-credito-config-embedded', '').replace('value="2030-01-15"', 'type="date" data-fecha="futura" value="2027-01-15"')}
 <script>window.TheBury = { formatCurrency: function (v) { return '$' + Number(v).toFixed(2); } };</script>
 <script src="${ORIGIN}/js/fecha-defaults.js"></script><script src="${ORIGIN}/js/configurar-venta-credito.js"></script></body></html>`,
                     });
@@ -368,6 +393,7 @@ test.describe('Crédito standalone (ConfigurarVenta_tw)', () => {
             page.on('pageerror', (e) => errores.push(String(e)));
             await page.goto(`${ORIGIN}/`);
             await expect(page.locator('#txt-fecha-primera-cuota')).toHaveValue('2027-01-15');
+            await expect(page.locator('#txt-fecha-primera-cuota')).toHaveAttribute('min', '2026-12-15');
             expect(errores).toEqual([]);
         });
     });

@@ -1,53 +1,54 @@
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Services.Moneda;
 
 namespace TheBuryProject.ViewModels;
 
-/// <summary>
-/// ViewModel consolidado del módulo de postventa.
-/// </summary>
+/// <summary>Filtros rápidos de las devoluciones.</summary>
+public enum VistaDevoluciones
+{
+    Todas,
+    PorAprobar,
+    PorCompletar,
+    Terminadas
+}
+
+/// <summary>Filtros rápidos de las garantías (parámetro <c>garantiaVentana</c>).</summary>
+public enum VistaGarantias
+{
+    Todas,
+    Proximas,
+    EnUso,
+    Vencidas,
+    Extendidas
+}
+
+/// <summary>Portada de Devoluciones: dos pestañas (devoluciones y garantías) sobre la misma dirección.</summary>
 public class DevolucionIndexViewModel
 {
-    public string ActiveTab { get; set; } = "devoluciones";
-    public string Search { get; set; } = string.Empty;
-    public string EstadoFilter { get; set; } = string.Empty;
-    public string ResolucionFilter { get; set; } = string.Empty;
-    public string GarantiaEstadoFilter { get; set; } = string.Empty;
-    public string GarantiaVentanaFilter { get; set; } = string.Empty;
-    public int CurrentPage { get; set; } = 1;
-    public int PageSize { get; set; } = 10;
-    public int TotalFiltered { get; set; }
-    public int TotalPages { get; set; } = 1;
-    public int FirstItemIndex { get; set; }
-    public int LastItemIndex { get; set; }
+    public bool EnGarantias { get; init; }
+    public string Buscar { get; init; } = string.Empty;
 
-    public List<Devolucion> TodasDevoluciones { get; set; } = new();
-    public List<Devolucion> Pendientes { get; set; } = new();
-    public List<Devolucion> EnRevision { get; set; } = new();
-    public List<Devolucion> Aprobadas { get; set; } = new();
-    public List<Devolucion> Completadas { get; set; } = new();
-    public List<Devolucion> Rechazadas { get; set; } = new();
-    public List<Devolucion> DevolucionesPagina { get; set; } = new();
+    /// <summary>Columna de <see cref="ColumnasDevoluciones"/> por la que está ordenada la tabla; null con el orden de siempre.</summary>
+    public string? OrdenadoPor { get; init; }
+    public bool Descendente { get; init; }
 
-    public List<Garantia> TodasGarantias { get; set; } = new();
-    public List<Garantia> Vigentes { get; set; } = new();
-    public List<Garantia> ProximasVencer { get; set; } = new();
-    public List<Garantia> Vencidas { get; set; } = new();
-    public List<Garantia> EnUso { get; set; } = new();
-    public List<Garantia> GarantiasPagina { get; set; } = new();
+    public VistaDevoluciones Vista { get; init; }
+    public EstadoDevolucion? Estado { get; init; }
+    public TipoResolucionDevolucion? Resolucion { get; init; }
+    public IReadOnlyDictionary<VistaDevoluciones, int> Conteos { get; init; } = new Dictionary<VistaDevoluciones, int>();
+    public PaginatedResult<Devolucion> Devoluciones { get; init; } = new();
 
-    public int TotalPendientes { get; set; }
-    public int TotalAprobadas { get; set; }
-    public int TotalRechazadas { get; set; }
-    public int TotalCompletadas { get; set; }
-    public decimal MontoTotalMes { get; set; }
+    /// <summary>Parte en dólares billete de los reembolsos por hacer de esta página, por devolución.</summary>
+    public IReadOnlyDictionary<int, ReembolsoEnDolares> ReembolsosEnDolares { get; init; } = new Dictionary<int, ReembolsoEnDolares>();
 
-    public int TotalGarantiasVigentes { get; set; }
-    public int TotalGarantiasProximasVencer { get; set; }
-    public int TotalGarantiasVencidas { get; set; }
-    public int TotalGarantiasEnUso { get; set; }
+    public VistaGarantias VistaGarantias { get; init; }
+    public EstadoGarantia? EstadoGarantia { get; init; }
+    public IReadOnlyDictionary<VistaGarantias, int> ConteosGarantias { get; init; } = new Dictionary<VistaGarantias, int>();
+    public PaginatedResult<Garantia> Garantias { get; init; } = new();
 
-    public int RmasPendientes { get; set; }
-    public int ReembolsosPendientesCaja { get; set; }
-    public decimal MontoReembolsosPendientesCaja { get; set; }
-    public Dictionary<MotivoDevolucion, int> MotivosFrecuentes { get; set; } = new();
+    /// <summary>Día comercial con el que se decide si una garantía venció.</summary>
+    public DateTime Hoy { get; init; }
+
+    /// <summary>Puede registrar devoluciones y ver las ventas, que es de donde salen.</summary>
+    public bool PuedeIniciar { get; init; }
 }

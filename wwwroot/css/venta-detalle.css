@@ -1,0 +1,335 @@
+/* venta-detalle.css — detalle de una venta, su confirmación y la emisión de la factura. Las piezas comunes están en
+   erp-legible.css; acá va solo la composición propia. */
+
+.venta-detalle {
+    display: grid;
+    gap: .75rem;
+    min-width: 0;
+}
+
+.venta-detalle > * {
+    min-width: 0;
+}
+
+.venta-detalle--angosto {
+    width: min(44rem, 100%);
+    margin-inline: auto;
+}
+
+/* Aviso con un botón al lado; en pantallas angostas el botón baja. */
+.venta-detalle__aviso {
+    flex-wrap: wrap;
+}
+
+.venta-detalle__aviso > p {
+    flex: 1 1 16rem;
+}
+
+/* ---------- Encabezado ---------------------------------------------------- */
+.venta-detalle__cabecera {
+    display: grid;
+    gap: .5rem;
+}
+
+.venta-detalle__volver {
+    display: inline-flex;
+    align-items: center;
+    justify-self: start;
+    gap: .25rem;
+}
+
+.venta-detalle__volver:hover .erp-enlace {
+    text-decoration-color: currentColor;
+}
+
+.venta-detalle__volver:focus-visible {
+    border-radius: .375rem;
+    outline: 2px solid var(--erp-primary);
+    outline-offset: 2px;
+}
+
+.venta-detalle__volver .material-symbols-outlined {
+    font-size: 1.25rem;
+}
+
+.venta-detalle__nota,
+.venta-detalle__dato {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-1);
+}
+
+/* Dato que acompaña a otro, en su propio renglón. */
+.venta-detalle__dato {
+    display: block;
+    font-weight: 400;
+}
+
+/* ---------- Falta autorizar: los motivos y la decisión en un solo bloque --- */
+.venta-detalle__autorizacion {
+    background: color-mix(in srgb, var(--pal-warning-500) 7%, var(--erp-surface));
+    border: 1px solid color-mix(in srgb, var(--pal-warning-500) 35%, transparent);
+    border-radius: 1rem;
+}
+
+.venta-detalle__autorizacion > .erp-seccion {
+    background: none;
+    border: 0;
+}
+
+/* El estado ya está en el encabezado de la pantalla. */
+.venta-detalle__autorizacion > .erp-seccion .erp-seccion__resumen {
+    display: none;
+}
+
+.venta-detalle__autorizacion > :not(.erp-seccion) {
+    padding: 0 1.25rem 1.25rem;
+}
+
+/* ---------- Productos y datos --------------------------------------------- */
+.venta-detalle__cuerpo {
+    display: grid;
+    align-items: start;
+    gap: .75rem;
+}
+
+.venta-detalle__cuerpo > * {
+    min-width: 0;
+}
+
+@media (width >= 1200px) {
+    .venta-detalle__cuerpo {
+        grid-template-columns: minmax(0, 1.9fr) minmax(20rem, 1fr);
+    }
+}
+
+.venta-detalle__productos tbody td {
+    vertical-align: top;
+}
+
+.venta-detalle__productos strong {
+    font-weight: 600;
+}
+
+.venta-detalle__datos,
+.venta-detalle__separado {
+    margin-top: .5rem;
+}
+
+.venta-detalle__datos dt {
+    flex: none;
+}
+
+.venta-detalle__datos [data-venta-numero-origen] {
+    white-space: nowrap;
+}
+
+.venta-detalle__datos dd {
+    white-space: normal;
+}
+
+.venta-detalle__observaciones {
+    margin-top: .75rem;
+    white-space: pre-line;
+}
+
+/* Concepto … importe, alineado con la columna de importes. */
+.venta-detalle__totales {
+    width: min(26rem, 100%);
+    margin-inline-start: auto;
+    padding-inline: .75rem;
+}
+
+.venta-detalle__cuerpo .venta-detalle__totales {
+    margin-top: .5rem;
+    padding-top: .5rem;
+    border-top: 1px solid var(--pal-neutral-700);
+}
+
+.venta-detalle__totales--ancho {
+    width: 100%;
+    padding-inline: 0;
+}
+
+.venta-detalle__totales > li {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: .25rem;
+}
+
+.venta-detalle__totales > li > :last-child {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.venta-detalle__totales > .venta-detalle__totales-parte {
+    padding-inline-start: 1rem;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-1);
+}
+
+.venta-detalle__subtitulo {
+    margin-top: .75rem;
+    font-weight: 700;
+}
+
+/* ---------- Secciones plegables ------------------------------------------- */
+.venta-detalle__plegable {
+    display: grid;
+    gap: .875rem;
+}
+
+.venta-detalle__plegable > * {
+    min-width: 0;
+}
+
+.venta-detalle__plegable .venta-detalle__subtitulo {
+    margin: 0 0 .5rem;
+}
+
+.venta-detalle__plegable p {
+    max-width: 75ch;
+}
+
+.venta-detalle__tabla {
+    border: 1px solid var(--pal-neutral-800);
+    border-radius: .75rem;
+}
+
+.venta-detalle__tabla:focus-visible {
+    outline: 2px solid var(--erp-primary);
+    outline-offset: 2px;
+}
+
+.venta-detalle__tabla tfoot :is(th, td) {
+    padding: .625rem .75rem;
+    font-weight: 700;
+    text-align: start;
+    border-top: 1px solid var(--pal-neutral-700);
+}
+
+.venta-detalle__tabla tfoot .erp-tabla__num {
+    text-align: end;
+}
+
+.venta-detalle__anulado {
+    color: var(--erp-fg-2);
+    text-decoration: line-through;
+}
+
+/* Documentos y Costo de servicios son componentes compartidos con su propio marco y título: acá los pone la sección. */
+.venta-detalle__componente :is(.doc-op, #venta-costo-servicios) {
+    padding: 0;
+    background: none;
+    border: 0;
+}
+
+.venta-detalle__componente :is(.doc-op-head h2, #venta-costo-servicios h2) {
+    display: none;
+}
+
+.venta-detalle__componente :is(.doc-btn, .doc-op-meta, .doc-chip, .doc-hint, .doc-op-more summary, p, td, label) {
+    font-size: var(--erp-fs-apoyo);
+}
+
+.venta-detalle__componente thead th {
+    font-size: var(--erp-fs-etiqueta);
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--erp-fg-2);
+}
+
+.venta-detalle [data-confirmacion-moneda-cobro]:not(:has(*)) {
+    display: none;
+}
+
+/* ---------- Historial ----------------------------------------------------- */
+.venta-detalle__historial {
+    display: grid;
+    gap: .625rem;
+    padding-inline-start: 1.25rem;
+    border-inline-start: 2px solid var(--pal-neutral-700);
+}
+
+.venta-detalle__historial > li {
+    display: grid;
+    grid-template-columns: minmax(0, 13rem) minmax(max-content, 1fr);
+    gap: 0 1rem;
+}
+
+.venta-detalle__historial strong {
+    font-weight: 600;
+}
+
+.venta-detalle__historial p {
+    grid-column: 1 / -1;
+}
+
+.venta-detalle__historial > .venta-detalle__historial-sigue {
+    display: block;
+    color: var(--erp-fg-2);
+}
+
+@media (width < 640px) {
+    .venta-detalle__autorizacion > :not(.erp-seccion) {
+        padding: 0 1rem 1rem;
+    }
+
+    .venta-detalle__cobro .erp-encabezado__acciones {
+        width: 100%;
+    }
+
+    .venta-detalle__cobro .erp-encabezado__acciones > :is(a, button, form) {
+        flex: 1 1 100%;
+    }
+
+    .venta-detalle__cobro form > button {
+        width: 100%;
+    }
+
+    .venta-detalle .erp-barra-accion__botones > :is(a, button) {
+        flex-basis: 100%;
+    }
+
+    .venta-detalle__totales {
+        padding-inline: 0;
+    }
+
+    /* Cuatro columnas de importes en un teléfono: se achica el margen antes que esconder una columna. */
+    .venta-detalle__tabla :is(th, td) {
+        padding-inline: .375rem;
+    }
+}
+
+/* ---------- Papel ---------------------------------------------------------- */
+@media print {
+    /* La aplicación es una caja con desplazamiento propio: en papel fluye en todas las hojas que haga falta. */
+    body:has(#venta-details-page) :is(#sidebar, #erp-columna > header),
+    body:has(#venta-details-page) > :not(#erp-app-shell) {
+        display: none !important;
+    }
+
+    body:has(#venta-details-page) :is(#erp-app-shell, #erp-columna, #main-content) {
+        display: block;
+        height: auto;
+        overflow: visible;
+    }
+
+    .venta-detalle :is(.alert-erp, .erp-encabezado__acciones, .venta-detalle__volver, .venta-detalle__interno, .doc-btn) {
+        display: none;
+    }
+
+    .venta-detalle :is(*, .badge-erp) {
+        color: var(--pal-black) !important;
+        background: none !important;
+        border-color: var(--pal-neutral-300) !important;
+        box-shadow: none !important;
+    }
+
+    .venta-detalle .erp-seccion {
+        padding-block: .5rem;
+        break-inside: avoid;
+    }
+}

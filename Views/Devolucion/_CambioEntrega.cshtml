@@ -1,0 +1,77 @@
+@model CambioEntregaViewModel
+@* Lo que el cliente se lleva en un cambio, dentro del diálogo de completar. Por el mismo producto solo se pregunta qué unidad, si tiene
+   número; por otro, cuál y cuántos. El servidor valida todo: el buscador solo ayuda a encontrar el código. *@
+@{
+    // Es el buscador de Nueva venta, con su permiso. Sin él, el código se escribe y las unidades se eligen a la vuelta del servidor.
+    var conBuscador = User.TienePermiso("ventas", "view");
+    var ayuda = conBuscador ? "Escribí el nombre o el código y elegilo de la lista." : "Escribí el código como figura en el catálogo.";
+
+    async Task Unidades(int renglon, CambioEntregaProducto producto, IReadOnlyList<int?> elegidas)
+    {
+        var cuantas = producto.Unidades.Count == 0 ? 0 : (int)Math.Min(producto.Cantidad ?? 0, producto.Stock);
+        for (var i = 0; i < cuantas; i++)
+        {
+            var id = $"cambio-{renglon}-unidad-{i}";
+            var elegida = elegidas.ElementAtOrDefault(i);
+            <div class="erp-campo" data-cambio-unidad>
+                <label for="@id">@(Model.EligeProducto ? "Unidad" : producto.Nombre): cuál se lleva@(cuantas > 1 ? $" ({i + 1} de {cuantas})" : "")</label>
+                <select id="@id" name="seLleva[@renglon].Unidades" required class="select-erp">
+                    <option value="">Elegí la unidad</option>
+                    @foreach (var unidad in producto.Unidades)
+                    {
+                        <option value="@unidad.Id" selected="@(unidad.Id == elegida)">@DevolucionEstadoUi.Unidad(unidad.Codigo, unidad.NumeroSerie)</option>
+                    }
+                    @if (producto.SinNumero > 0)
+                    {
+                        <option value="@CambioEntregaRenglon.SinNumero" selected="@(elegida == CambioEntregaRenglon.SinNumero)">Una sin número</option>
+                    }
+                </select>
+            </div>
+        }
+    }
+}
+@if (!Model.EligeProducto)
+{
+    for (var i = 0; i < Model.Productos.Count; i++)
+    {
+        var producto = Model.Productos[i];
+        <input type="hidden" name="seLleva[@i].Codigo" value="@producto.Codigo" />
+        await Unidades(i, producto, Model.Escrito.FirstOrDefault(r => r.Codigo == producto.Codigo)?.Unidades ?? []);
+    }
+}
+else
+{
+    <div class="devolucion-cambio" data-cambio-entrega>
+        @for (var i = 0; i < Model.Renglones; i++)
+        {
+            var primero = i == 0;
+            var escrito = Model.Escrito.ElementAtOrDefault(i);
+            var usado = !string.IsNullOrWhiteSpace(escrito?.Codigo) || escrito?.Cantidad != null;
+            var producto = Model.Productos.FirstOrDefault(p => string.Equals(p.Codigo, escrito?.Codigo?.Trim(), StringComparison.OrdinalIgnoreCase));
+            <div class="erp-campos" data-cambio-renglon hidden="@(!primero && !usado)">
+                <div class="erp-campo erp-campo--ancho">
+                    <label for="cambio-@i-codigo">@(primero ? "Qué producto se lleva" : "Qué más se lleva")</label>
+                    <input id="cambio-@i-codigo" name="seLleva[@i].Codigo" value="@escrito?.Codigo" type="text" maxlength="50" required="@primero" autofocus="@primero"
+                           autocomplete="off" class="input-erp" role="@(conBuscador ? "combobox" : null)" aria-autocomplete="@(conBuscador ? "list" : null)"
+                           aria-expanded="@(conBuscador ? "false" : null)" aria-controls="@(conBuscador ? $"cambio-{i}-lista" : null)"
+                           aria-describedby="@(primero ? $"{Model.DescritoPor} cambio-{i}-ayuda".Trim() : $"cambio-{i}-ayuda")" />
+                    @if (conBuscador)
+                    {
+                        <div id="cambio-@i-lista" role="listbox" aria-label="Productos" class="devolucion-cambio__lista" hidden></div>
+                    }
+                    <p id="cambio-@i-ayuda" class="erp-campo__ayuda" data-cambio-ayuda="@ayuda" aria-live="polite">@(producto == null ? ayuda : $"{producto.Nombre} · Hay {producto.Stock:0.##} en stock")</p>
+                </div>
+                <div class="erp-campo">
+                    <label for="cambio-@i-cantidad">Cuántos se lleva</label>
+                    <input id="cambio-@i-cantidad" name="seLleva[@i].Cantidad" value="@(usado ? escrito!.Cantidad : primero ? Model.CantidadDevuelta : null)" type="number" min="1" step="1"
+                           max="@(producto?.Stock >= 1 ? ((int)producto.Stock).ToString() : null)" required="@primero" inputmode="numeric" class="input-erp" data-cambio-cantidad />
+                </div>
+                <div class="devolucion-cambio__unidades erp-campo--ancho" data-cambio-unidades>@if (producto != null) { await Unidades(i, producto, escrito!.Unidades); }</div>
+            </div>
+        }
+        <button type="button" class="btn-erp-secondary devolucion-cambio__mas" data-cambio-agregar>
+            <span class="material-symbols-outlined" aria-hidden="true">add</span> Se lleva otro más
+        </button>
+        <p>La diferencia de precio, si hay, no se registra acá.</p>
+    </div>
+}

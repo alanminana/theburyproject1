@@ -2,8 +2,7 @@
 /**
  * COTIZ-APTITUD-01 — regresión crítica reportada por el usuario, 2026-09-17.
  *
- * En Cotización (y en el paso "Cotizar" embebido de Venta/Create, que reusa el
- * mismo parcial/JS — ver Views/Venta/_VentaWizardForm.cshtml), la card de
+ * En Cotización (y en «Nueva venta», que usa el mismo parcial y el mismo JS), la card de
  * aptitud del Cliente podía mostrar "Crédito personal → No apto" mientras la
  * tabla de comparación seguía pintando el grupo "Crédito personal" como
  * "Disponible" con sus planes en "Elegir" — la misma pantalla contradiciéndose
@@ -98,23 +97,20 @@ test.describe('Cotización — aptitud crediticia vs. tabla de comparación (COT
             expect(await filaCredito.count(), 'Con E2E_CONFIG_AISLADA=1 debe haber una fila de Crédito personal').toBeGreaterThan(0);
         }
         if (await filaCredito.count() > 0) {
-            await expect(filaCredito.first().locator('.pill')).toHaveText(/No apto/);
+            await expect(filaCredito.first().locator('.badge-erp')).toHaveText(/No apto/);
             await expect(filaCredito.first().locator('[data-cotizacion-elegir]')).toHaveCount(0);
         }
 
-        // Ninguna fila hija de Crédito personal puede ofrecer "Elegir": deben quedar como
-        // "No disponible" (rt-accion-bloqueada), sin botón data-cotizacion-elegir.
-        const filasHijasCredito = page.locator('#cotizacion-resultados-tbody tr.detail[data-g]').filter({
-            has: page.locator('.plan-nombre')
-        });
-        const totalHijas = await filasHijasCredito.count();
-        for (let i = 0; i < totalHijas; i++) {
-            const fila = filasHijasCredito.nth(i);
-            const grupo = await fila.getAttribute('data-g');
-            const esCreditoPersonal = await page.locator(`tr.parent[data-group="${grupo}"]`).filter({ hasText: /Cr[eé]dito personal/ }).count() > 0;
-            if (!esCreditoPersonal) continue;
-            await expect(fila.locator('button[data-cotizacion-elegir]')).toHaveCount(0);
-            await expect(fila.locator('.rt-accion-bloqueada')).toBeVisible();
+        // Ningún otro plan de Crédito personal puede ofrecer "Elegir": con «Ver más planes» desplegado, todos dicen "No disponible" (o, con
+        // permiso, "Solicitar excepción").
+        const verPlanes = filaCredito.first().locator('[data-cotizacion-ver-planes]');
+        if (await verPlanes.count() > 0) await verPlanes.click();
+        const grupoCredito = await filaCredito.count() > 0 ? await filaCredito.first().getAttribute('data-group') : null;
+        if (grupoCredito) {
+            for (const fila of await page.locator(`#cotizacion-resultados-tbody tr[data-g="${grupoCredito}"]`).all()) {
+                await expect(fila.locator('button[data-cotizacion-elegir]')).toHaveCount(0);
+                await expect(fila.locator('.rt-accion-bloqueada, [data-cotizacion-excepcion]')).toBeVisible();
+            }
         }
 
         // La selección vigente (auto-selección de "mejor precio" o manual) nunca puede ser un

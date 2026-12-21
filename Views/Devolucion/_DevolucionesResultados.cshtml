@@ -1,0 +1,264 @@
+@using Microsoft.AspNetCore.WebUtilities
+@using TheBuryProject.Models.Entities
+@model DevolucionIndexViewModel
+@* Filtros rápidos, tabla y páginas de la pestaña elegida. Se dibuja con la pantalla y se vuelve a pedir sola al buscar (?parcial=true, erp-listado.js). *@
+@{
+    var columnas = Model.EnGarantias ? ColumnasDevoluciones.Garantias : ColumnasDevoluciones.Devoluciones;
+
+    // Los enlaces de la pantalla conservan la búsqueda; cambiar algo vuelve a la primera página.
+    var consulta = Context.Request.Query
+        .Where(q => !string.IsNullOrEmpty(q.Value) && q.Key is not ("page" or "parcial" or "exportCsv"))
+        .ToDictionary(q => q.Key, q => (string?)q.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+    string Enlace(params (string Clave, string? Valor)[] cambios)
+    {
+        var parametros = new Dictionary<string, string?>(consulta, StringComparer.OrdinalIgnoreCase);
+        foreach (var (clave, valor) in cambios)
+        {
+            if (valor is null) { parametros.Remove(clave); } else { parametros[clave] = valor; }
+        }
+        return QueryHelpers.AddQueryString(Url.Action("Index", "Devolucion")!, parametros);
+    }
+    // Fechas, números e importes: el primer toque trae lo más nuevo o lo más alto. En garantías, lo que vence antes.
+    string? EnlaceOrden(ColumnaTabla c)
+    {
+        if (c.Orden is null) { return null; }
+        var primeroDesc = c.Clave is ColumnasDevoluciones.Numero or ColumnasDevoluciones.Fecha or ColumnasDevoluciones.Venta or ColumnasDevoluciones.Total;
+        var desc = Model.OrdenadoPor == c.Orden ? !Model.Descendente : primeroDesc;
+        return Enlace(("orderBy", c.Orden), ("orderDirection", desc ? "desc" : "asc"));
+    }
+
+    var rapidos = Model.EnGarantias
+        ? Enum.GetValues<VistaGarantias>().Select(v => (
+            Texto: v switch
+            {
+                VistaGarantias.Proximas => "Por vencer",
+                VistaGarantias.EnUso => "En uso",
+                _ => v.ToString()
+            },
+            Cantidad: Model.ConteosGarantias.GetValueOrDefault(v),
+            Href: Enlace(("garantiaVentana", v == VistaGarantias.Todas ? null : v.ToString()), ("orderBy", null), ("orderDirection", null)),
+            Elegido: v == Model.VistaGarantias)).ToList()
+        : Enum.GetValues<VistaDevoluciones>().Select(v => (
+            Texto: v switch
+            {
+                VistaDevoluciones.PorAprobar => "Por aprobar",
+                VistaDevoluciones.PorCompletar => "Por completar",
+                _ => v.ToString()
+            },
+            Cantidad: Model.Conteos.GetValueOrDefault(v),
+            Href: Enlace(("vista", v == VistaDevoluciones.Todas ? null : v.ToString()), ("orderBy", null), ("orderDirection", null)),
+            Elegido: v == Model.Vista)).ToList();
+
+    var aplicados = new List<string>();
+    if (Model.Buscar.Length > 0) { aplicados.Add($"«{Model.Buscar}»"); }
+    if (Model.Estado is { } estado) { aplicados.Add(DevolucionEstadoUi.Texto(estado).ToLowerInvariant()); }
+    if (Model.Resolucion is { } resolucion) { aplicados.Add(DevolucionEstadoUi.Resolucion(resolucion).ToLowerInvariant()); }
+    if (Model.EstadoGarantia is { } estadoGarantia) { aplicados.Add(estadoGarantia == EstadoGarantia.EnUso ? "en uso" : estadoGarantia.ToString().ToLowerInvariant()); }
+    var filtrado = aplicados.Count > 0;
+    var sinFiltros = Enlace(("search", null), ("estado", null), ("resolucion", null), ("garantiaEstado", null));
+
+    var (total, pagina, paginas) = Model.EnGarantias
+        ? (Model.Garantias.TotalRecords, Model.Garantias.PageNumber, Model.Garantias.TotalPages)
+        : (Model.Devoluciones.TotalRecords, Model.Devoluciones.PageNumber, Model.Devoluciones.TotalPages);
+    var nombre = Model.EnGarantias ? (total == 1 ? "garantía" : "garantías") : (total == 1 ? "devolución" : "devoluciones");
+    var puedeVerVentas = User.TienePermiso("ventas", "view");
+}
+
+<div id="devoluciones-resultados">
+    <div class="erp-listado__barra erp-listado__barra--filtros">
+        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
+            @foreach (var r in rapidos)
+            {
+                <a href="@r.Href" aria-current="@(r.Elegido ? "true" : null)">
+                    @r.Texto <span class="erp-filtros-rapidos__cantidad">@r.Cantidad</span>
+                </a>
+            }
+        </nav>
+        <div class="devoluciones-herramientas">
+            @if (total > 0)
+            {
+                <a class="btn-erp-ghost" href="@Enlace(("exportCsv", "true"))">
+                    <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                    Descargar planilla
+                </a>
+            }
+        </div>
+    </div>
+
+    <p class="@(filtrado ? "erp-listado__aplicados" : "sr-only")" role="status">
+        <span>@total @nombre@(filtrado ? ": " + string.Join(", ", aplicados) : "")</span>
+        @if (filtrado)
+        {
+            <a class="erp-enlace" href="@sinFiltros">Quitar filtros</a>
+        }
+    </p>
+
+    @if (total == 0)
+    {
+        <div class="erp-vacio">
+            @if (filtrado)
+            {
+                <p class="erp-vacio__titulo">No encontramos @nombre con esa búsqueda</p>
+                <p>Probá con otro nombre o número, o quitá los filtros.</p>
+                <a class="btn-erp-secondary" href="@sinFiltros">Quitar filtros</a>
+            }
+            else
+            {
+                <p class="erp-vacio__titulo">
+                    @(Model.EnGarantias
+                        ? Model.VistaGarantias switch
+                        {
+                            VistaGarantias.Proximas => "Ninguna garantía vence en los próximos 30 días",
+                            VistaGarantias.EnUso => "No hay garantías en uso",
+                            VistaGarantias.Vencidas => "No hay garantías vencidas",
+                            VistaGarantias.Extendidas => "No hay garantías extendidas",
+                            _ => "Todavía no hay garantías"
+                        }
+                        : Model.Vista switch
+                        {
+                            VistaDevoluciones.PorAprobar => "No hay devoluciones por aprobar",
+                            VistaDevoluciones.PorCompletar => "No hay devoluciones por completar",
+                            VistaDevoluciones.Terminadas => "No hay devoluciones terminadas",
+                            _ => "Todavía no hay devoluciones"
+                        })
+                </p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="erp-listado__region" role="region" aria-label="@(Model.EnGarantias ? "Garantías" : "Devoluciones")" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla @(Model.EnGarantias ? "garantias-tabla" : "devoluciones-tabla")" data-erp-cards>
+                <thead>
+                    <tr>
+                        @foreach (var c in columnas)
+                        {
+                            <partial name="_TablaColumnaEncabezado" model='new EncabezadoColumna(c, EnlaceOrden(c), Model.OrdenadoPor == c.Orden && c.Orden != null ? Model.Descendente : null, c.Numerica ? "erp-tabla__num" : null)' />
+                        }
+                        <partial name="_TablaColumnasBoton" model='new BotonColumnas("devoluciones-columnas", ConAcciones: !Model.EnGarantias)' />
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (Model.EnGarantias)
+                    {
+                        foreach (var g in Model.Garantias.Items)
+                        {
+                            <tr>
+                                @foreach (var c in columnas)
+                                {
+                                    <td data-col="@c.Clave" @(c.VisiblePorDefecto ? null : "data-col-oculta") @(c.EnTarjeta ? null : "data-col-extra")>
+                                        @switch (c.Clave)
+                                        {
+                                            case ColumnasDevoluciones.Numero:
+                                                <span class="devoluciones-codigo">@g.NumeroGarantia</span>
+                                                break;
+                                            case ColumnasDevoluciones.Cliente:
+                                                <span class="erp-listado__cliente">@DevolucionEstadoUi.Cliente(g.Cliente)</span>
+                                                break;
+                                            case ColumnasDevoluciones.Producto:
+                                                @g.Producto.Nombre
+                                                break;
+                                            case ColumnasDevoluciones.Cobertura:
+                                                @($"{g.MesesGarantia} {(g.MesesGarantia == 1 ? "mes" : "meses")}{(g.GarantiaExtendida ? ", extendida" : "")}")
+                                                break;
+                                            case ColumnasDevoluciones.Inicio:
+                                                @g.FechaInicio.ToString("dd/MM/yyyy")
+                                                break;
+                                            case ColumnasDevoluciones.Vence:
+                                                <span class="erp-listado__solo-tarjeta">Vence el </span>@g.FechaVencimiento.ToString("dd/MM/yyyy")
+                                                break;
+                                            case ColumnasDevoluciones.Estado:
+                                                <span class="@DevolucionEstadoUi.Clase(g, Model.Hoy)">@DevolucionEstadoUi.Texto(g, Model.Hoy)</span>
+                                                break;
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    }
+                    else
+                    {
+                        foreach (var d in Model.Devoluciones.Items)
+                        {
+                            var detalle = Url.Action("Detalles", "Devolucion", new { id = d.Id });
+                            var fecha = d.FechaDevolucion.AHoraComercial().ToString("dd/MM/yyyy");
+                            var resuelve = DevolucionEstadoUi.Resolucion(d.TipoResolucion);
+                            var productos = d.Detalles.Where(p => p.Producto != null).Select(p => p.Producto.Nombre).Distinct().ToList();
+                            <tr>
+                                @foreach (var c in columnas)
+                                {
+                                    <td data-col="@c.Clave" class="@(c.Numerica ? "erp-tabla__num" : null)" @(c.VisiblePorDefecto ? null : "data-col-oculta") @(c.EnTarjeta ? null : "data-col-extra")>
+                                        @switch (c.Clave)
+                                        {
+                                            case ColumnasDevoluciones.Numero:
+                                                <a class="erp-listado__numero" href="@detalle">@d.NumeroDevolucion</a>
+                                                <span class="erp-listado__dato erp-listado__solo-tablet">@fecha</span>
+                                                break;
+                                            case ColumnasDevoluciones.Fecha:
+                                                @fecha
+                                                break;
+                                            case ColumnasDevoluciones.Cliente:
+                                                <span class="erp-listado__cliente">@DevolucionEstadoUi.Cliente(d.Cliente)</span>
+                                                <span class="erp-listado__dato erp-listado__solo-tablet">@resuelve</span>
+                                                break;
+                                            case ColumnasDevoluciones.Venta when puedeVerVentas:
+                                                <a class="erp-enlace devoluciones-venta" asp-controller="Venta" asp-action="Details" asp-route-id="@d.VentaId">@d.Venta?.Numero</a>
+                                                break;
+                                            case ColumnasDevoluciones.Venta:
+                                                @d.Venta?.Numero
+                                                break;
+                                            case ColumnasDevoluciones.Producto:
+                                                @(productos.Count switch
+                                                {
+                                                    0 => "—",
+                                                    1 => productos[0],
+                                                    _ => $"{productos[0]} y {productos.Count - 1} más"
+                                                })
+                                                break;
+                                            case ColumnasDevoluciones.Motivo:
+                                                @DevolucionEstadoUi.Motivo(d.Motivo)
+                                                break;
+                                            case ColumnasDevoluciones.Resolucion:
+                                                @resuelve
+                                                break;
+                                            case ColumnasDevoluciones.Estado:
+                                                <span class="@DevolucionEstadoUi.Clase(d)" data-moneda-fija>@DevolucionEstadoUi.Texto(d, Model.ReembolsosEnDolares.GetValueOrDefault(d.Id))</span>
+                                                break;
+                                            case ColumnasDevoluciones.Total:
+                                                <span class="erp-listado__total">@d.TotalDevolucion.ToString("C2")</span>
+                                                break;
+                                        }
+                                    </td>
+                                }
+                                <td class="erp-listado__acciones">
+                                    <a class="btn-erp-secondary btn-erp-sm" href="@detalle" aria-label="Ver devolución @d.NumeroDevolucion">Ver</a>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (paginas > 1)
+        {
+            <nav class="erp-listado__paginas" aria-label="Páginas de @(Model.EnGarantias ? "garantías" : "devoluciones")">
+                @if (pagina > 1)
+                {
+                    <a class="btn-erp-ghost" rel="prev" href="@Enlace(("page", (pagina - 1).ToString()))">
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                        Anterior
+                    </a>
+                }
+                <span>Página @pagina de @paginas</span>
+                @if (pagina < paginas)
+                {
+                    <a class="btn-erp-ghost" rel="next" href="@Enlace(("page", (pagina + 1).ToString()))">
+                        Siguiente
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                    </a>
+                }
+            </nav>
+        }
+    }
+</div>

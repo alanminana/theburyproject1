@@ -97,12 +97,6 @@
         const revGastos = embebido ? document.getElementById('rev-credito-gastos') : null;
         const revCuotasSinRecargo = embebido ? document.getElementById('rev-credito-cuotas-sin-recargo') : null;
 
-        const revSemaforoPanel = embebido ? document.getElementById('rev-semaforo-panel') : null;
-        const revSemaforoDot = embebido ? document.getElementById('rev-semaforo-dot') : null;
-        const revSemaforoBadge = embebido ? document.getElementById('rev-semaforo-badge') : null;
-        const revSemaforoLabel = embebido ? document.getElementById('rev-semaforo-label') : null;
-        const revSemaforoTag = embebido ? document.getElementById('rev-semaforo-tag') : null;
-        const revSemaforoMensaje = embebido ? document.getElementById('rev-semaforo-mensaje') : null;
         const revSemaforoAlertas = embebido ? document.getElementById('rev-semaforo-alertas') : null;
 
         // VENTA-CREDITO-REDESIGN-VISUAL-IMPLEMENTACION-01: mismo patrón de espejo que
@@ -177,9 +171,15 @@
                 txtAnticipo.classList.toggle('cursor-not-allowed', billetes);
             }
         }
+        // Un renglón sin importe todavía no dice nada: aparece con el primer cálculo.
+        function mostrarResumenUsd(resumen, si) { if (resumen) resumen.hidden = !si; }
+        mostrarResumenUsd(panelPacto?.querySelector('[data-pacto-resumen]'), false);
+        mostrarResumenUsd($('[data-usd-resumen]'), false);
+
         function actualizarPanelPacto(data) {
             if (!panelPacto) return;
             const set = (sel, txt) => { const el = panelPacto.querySelector(sel); if (el) el.textContent = txt; };
+            mostrarResumenUsd(panelPacto.querySelector('[data-pacto-resumen]'), data.capitalPactoUsd != null);
             set('[data-pacto-anticipo-usd]', data.anticipoUsd != null ? formatUsd(data.anticipoUsd) : '—');
             set('[data-pacto-capital-usd]', data.capitalPactoUsd != null ? formatUsd(data.capitalPactoUsd) : '—');
             // En billetes, el anticipo en pesos es el equivalente que calculó el servidor (solo se muestra; el servidor lo recalcula al guardar).
@@ -192,6 +192,10 @@
             if (!Number.isFinite(n)) return '-';
             // Espacio no separable: «US$» nunca queda en una línea y el número en otra (columnas angostas del detalle por cuota).
             return 'US$\u00a0' + n.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        // La cotización puede traer hasta cuatro decimales; se muestran solo si los tiene.
+        function formatCotizacion(valor) {
+            return '$\u00a0' + Number(valor).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 4 });
         }
         // Un solo punto decide la unidad de los importes del plan: dólares cuando el servidor respondió moneda = USD.
         function formatMonto(valor) { return usdActivo ? formatUsd(valor) : formatCurrency(valor); }
@@ -212,15 +216,16 @@
             if (hdnCotizacionId && data.cotizacionId != null) {
                 if (anterior && String(data.cotizacionId) !== anterior && chkAceptaUsd?.checked) {
                     chkAceptaUsd.checked = false;
-                    avisarCambioCotizacion('La cotización del dólar cambió: ahora es ' + Number(data.cotizacion).toLocaleString('es-AR', { minimumFractionDigits: 4 }) + '. Mostrásela al cliente y pedile que acepte de nuevo.');
+                    avisarCambioCotizacion('La cotización del dólar cambió: ahora es ' + formatCotizacion(data.cotizacion) + '. Mostrásela al cliente y pedile que acepte de nuevo.');
                 }
                 hdnCotizacionId.value = String(data.cotizacionId);
             }
-            set('[data-usd-cotizacion]', '$ ' + Number(data.cotizacion).toLocaleString('es-AR', { minimumFractionDigits: 4 }));
-            set('[data-usd-capital]', formatUsd(data.montoFinanciado));
-            set('[data-usd-capital-pesos]', formatCurrency(data.montoFinanciadoPesos));
-            set('[data-usd-cuota]', formatUsd(data.cuotas?.[0]?.total ?? data.cuotaEstimada));
-            set('[data-usd-cuota-pesos]', formatCurrency(data.cuotaEstimadaEquivalentePesos));
+            mostrarResumenUsd($('[data-usd-resumen]'), true);
+            set('[data-usd-cotizacion]', formatCotizacion(data.cotizacion));
+            // Mandan los dólares; «≈ … hoy» es informativo: cada cuota se cobra con el dólar del día del pago.
+            const hoy = (pesos) => ' (≈ ' + formatCurrency(pesos) + ' hoy)';
+            set('[data-usd-capital]', formatUsd(data.montoFinanciado) + ' (' + formatCurrency(data.montoFinanciadoPesos) + ')');
+            set('[data-usd-cuota]', formatUsd(data.cuotas?.[0]?.total ?? data.cuotaEstimada) + hoy(data.cuotaEstimadaEquivalentePesos));
             // 4.7: desglose antes de confirmar. Capital, interés y gastos por separado; el total incluye los gastos financiados.
             set('[data-usd-interes]', formatUsd(data.interesTotal));
             const gastosUsd = Number(data.gastosAdministrativos) || 0;
@@ -230,7 +235,7 @@
                 : data.gastosFinanciados
                     ? formatUsd(gastosUsd) + ' (' + formatCurrency(gastosPesos) + ' a la cotización de origen, en las cuotas)'
                     : formatCurrency(gastosPesos) + ' declarados (no se financian)');
-            set('[data-usd-total]', formatUsd(data.totalPlan ?? data.totalAPagar) + ' (≈ ' + formatCurrency(data.totalAPagarEquivalentePesos) + ' hoy)');
+            set('[data-usd-total]', formatUsd(data.totalPlan ?? data.totalAPagar) + hoy(data.totalAPagarEquivalentePesos));
         }
 
         function avisarCambioCotizacion(mensaje) {
@@ -793,14 +798,12 @@
             if (!estado || estado === 'sinDatos') {
                 hide(semaforoPanel);
                 show(semaforoVacio);
-                if (revSemaforoPanel) hide(revSemaforoPanel);
                 if (estadoRiesgoRow) hide(estadoRiesgoRow);
                 return;
             }
 
             hide(semaforoVacio);
             show(semaforoPanel);
-            if (revSemaforoPanel) show(revSemaforoPanel);
             if (estadoRiesgoRow) show(estadoRiesgoRow);
 
             // VENTA-FORM-RIESGO-01: el semáforo es asesorio, no una decisión de
@@ -887,20 +890,7 @@
             }
             if (semaforoAlertas) semaforoAlertas.innerHTML = alertasHtml;
 
-            // VENTA-CREDITO-ARQUITECTURA-VISUAL-02: espejo hacia Revisión — mismo `config`
-            // ya resuelto arriba (una sola vez) y mismo HTML de alertas ya armado, sólo se
-            // copian a un segundo juego de nodos.
-            if (revSemaforoDot) revSemaforoDot.className = `size-4 rounded-full ${config.dotClass}`;
-            if (revSemaforoBadge) revSemaforoBadge.className = `flex items-center justify-between p-3 rounded-lg ${config.badgeClass}`;
-            if (revSemaforoLabel) {
-                revSemaforoLabel.className = `font-bold ${config.labelClass}`;
-                revSemaforoLabel.textContent = config.label;
-            }
-            if (revSemaforoTag) {
-                revSemaforoTag.className = `text-[10px] uppercase font-black ${config.tagClass}`;
-                revSemaforoTag.textContent = config.tag;
-            }
-            if (revSemaforoMensaje) revSemaforoMensaje.textContent = `"${mensaje}"`;
+            // Los mismos avisos, en el crédito del cliente de «Completar venta».
             if (revSemaforoAlertas) revSemaforoAlertas.innerHTML = alertasHtml;
 
             // VENTA-CREDITO-REDESIGN-VISUAL-IMPLEMENTACION-01: espejo hacia "Estado del
@@ -1069,14 +1059,6 @@
         }
 
         // ── Init ──────────────────────────────────────────────────────────
-        // Set default date if empty
-        // Un mes después del día comercial de hoy. Antes salía de toISOString() (UTC): desde las 21:00 proponía un día de más.
-        if (txtFecha && !txtFecha.value) {
-            const [anio, mes, dia] = hoyComercialIso().split('-').map(Number);
-            const d = new Date(Date.UTC(anio, mes, dia));
-            txtFecha.value = d.toISOString().slice(0, 10);
-        }
-
         // Si no hay cuotas definidas aún, usar 12 como valor inicial para mostrar la simulación. Un valor no entero (la
         // pantalla devuelta por el servidor con lo que se envió) no se reemplaza: la simulación inicial lo marca inválido.
         const cuotasIniciales = cuotasTecleadas();

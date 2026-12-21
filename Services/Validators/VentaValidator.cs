@@ -1,3 +1,4 @@
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
@@ -15,7 +16,7 @@ namespace TheBuryProject.Services.Validators
                 venta.Estado != EstadoVenta.PendienteFinanciacion)
             {
                 throw new InvalidOperationException(
-                    $"Solo se pueden editar ventas en estado Cotización, Presupuesto, Pendiente Requisitos o Pendiente Financiación. Estado actual: {venta.Estado}");
+                    $"{VentaEdicionAutorizacion.MensajeEstadoNoEditable} Estado actual: {venta.Estado.GetDisplayName()}.");
             }
         }
 
@@ -27,7 +28,7 @@ namespace TheBuryProject.Services.Validators
                 venta.Estado != EstadoVenta.Presupuesto)
             {
                 throw new InvalidOperationException(
-                    $"Solo se pueden eliminar ventas en estado Cotización o Presupuesto. Estado actual: {venta.Estado}");
+                    $"Solo se pueden eliminar ventas por confirmar. Estado actual: {venta.Estado.GetDisplayName()}.");
             }
         }
 
@@ -38,7 +39,7 @@ namespace TheBuryProject.Services.Validators
                 venta.Estado != EstadoVenta.PendienteRequisitos)
             {
                 throw new InvalidOperationException(
-                    $"Solo se pueden confirmar ventas en estado Cotización, Presupuesto o Pendiente Requisitos. Estado actual: {venta.Estado}");
+                    $"Esta venta no se puede confirmar. Estado actual: {venta.Estado.GetDisplayName()}.");
             }
         }
 
@@ -47,7 +48,7 @@ namespace TheBuryProject.Services.Validators
             if (venta.Estado != EstadoVenta.Confirmada)
             {
                 throw new InvalidOperationException(
-                    $"Solo se pueden facturar ventas confirmadas. Estado actual: {venta.Estado}");
+                    $"Solo se pueden facturar ventas confirmadas. Estado actual: {venta.Estado.GetDisplayName()}.");
             }
         }
 

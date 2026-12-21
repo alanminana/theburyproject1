@@ -234,7 +234,7 @@
                         </div>
                         <div>
                             <label asp-for="FechaPrimeraCuota" for="txt-fecha-primera-cuota" class="label">Primera fecha de vencimiento</label>
-                            <input asp-for="FechaPrimeraCuota" type="date" data-fecha="hoy" class="field" id="txt-fecha-primera-cuota" min="@Reloj.HoyIso()" />
+                            <input asp-for="FechaPrimeraCuota" type="date" data-fecha="futura" class="field" id="txt-fecha-primera-cuota" min="@Reloj.HoyIso()" />
                             <span asp-validation-for="FechaPrimeraCuota" class="err-text"></span>
                         </div>
                         <div>

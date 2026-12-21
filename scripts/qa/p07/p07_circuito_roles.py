@@ -38,7 +38,7 @@ def main():
     ov = {"ClienteId": str(cid), "TipoPago": "1", "Detalles[0].ProductoId": str(pid), "Detalles[0].Cantidad": "1",
           "Detalles[0].PrecioUnitario": "181500", "Detalles[0].Descuento": "0", "Detalles[0].Subtotal": "181500",
           "Subtotal": "150000", "IVA": "31500", "Total": "181500"}
-    r, _ = ven.submit("/Venta/Create", ov, action_contains="/Venta/Create", follow=False)
+    r = ven.crear_venta(ov)
     if not chk("V2.1", "el vendedor crea la venta", r.status == 302, "%s %s" % (r.status, r.location)):
         return
     v = int(r.location.rsplit("/", 1)[1])
@@ -78,7 +78,7 @@ def main():
     r = ven.get("/Venta/Autorizar/%d" % vc, follow=False)
     chk("V4.3", "el vendedor NO puede autorizar", denied(r) and aut() == antes, "%s %s" % (r.status, r.location))
     pg = ger.get("/Venta/Autorizar/%d" % vc)
-    chk("V4.4", "el gerente abre la autorizacion", pg.status == 200 and "/Venta/Autorizar" in pg.url, pg.url)
+    chk("V4.4", "el gerente abre la autorizacion", pg.status == 200 and "accion=autorizar" in pg.url and 'id="modal-autorizar-venta"' in pg.text, pg.url)
     razones = re.findall(r'name="razones" value="(\d+)"', pg.text)
     ger.submit("/Venta/Autorizar/%d" % vc, {"motivo": "autorizacion sintetica del circuito"}, action_contains="/Venta/Autorizar", follow=False)
     chk("V4.5a", "sin marcar la razon, la excepcion no se autoriza", aut() == antes, aut())

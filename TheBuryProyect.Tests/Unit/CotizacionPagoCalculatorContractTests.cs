@@ -473,7 +473,7 @@ public sealed partial class CotizacionPagoCalculatorContractTests
         var resultado = await CreateCalculator(configuracion: configuracion).SimularAsync(DefaultRequest());
 
         Assert.DoesNotContain(resultado.OpcionesPago, o => o.MedioPago == CotizacionMedioPagoTipo.MercadoPago);
-        Assert.Contains(resultado.Advertencias, a => a.Contains("MercadoPago pendiente", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(resultado.Advertencias, a => a == "Mercado Pago no está configurado.");
     }
 
     [Fact]

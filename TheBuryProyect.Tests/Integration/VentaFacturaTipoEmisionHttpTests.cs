@@ -64,7 +64,7 @@ public class VentaFacturaTipoEmisionHttpTests : IClassFixture<CustomWebApplicati
         var client = _factory.CreateAuthenticatedClient();
 
         var html = await GetHtmlAsync(client, $"/Venta/Facturar/{seed.VentaId}");
-        var select = ExtraerSelect(html, "Tipo");
+        var select = ExtraerSelect(html, "facturar-tipo-factura");
 
         Assert.Equal(new[] { "A", "B", "C" }, OpcionesDe(select).Select(o => o.Value));
         Assert.Equal("B", Assert.Single(OpcionesDe(select), o => o.Selected).Value);
@@ -87,7 +87,7 @@ public class VentaFacturaTipoEmisionHttpTests : IClassFixture<CustomWebApplicati
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        var opciones = OpcionesDe(ExtraerSelect(html, "Tipo"));
+        var opciones = OpcionesDe(ExtraerSelect(html, "facturar-tipo-factura"));
         Assert.Equal(new[] { "A", "B", "C" }, opciones.Select(o => o.Value));
         Assert.Equal(tipo, Assert.Single(opciones, o => o.Selected).Value);
         Assert.Equal(EstadoVenta.Confirmada, (await LeerAsync(seed)).Estado);
@@ -153,7 +153,7 @@ public class VentaFacturaTipoEmisionHttpTests : IClassFixture<CustomWebApplicati
         var client = _factory.CreateAuthenticatedClient();
 
         var html = await GetHtmlAsync(client, $"/Venta/Edit/{seed.VentaId}");
-        var select = ExtraerSelect(html, "modal-tipo-factura");
+        var select = ExtraerSelect(html, "select-tipo-factura");
 
         Assert.Equal(new[] { "A", "B", "C" }, OpcionesDe(select).Select(o => o.Value));
         Assert.Equal("B", Assert.Single(OpcionesDe(select), o => o.Selected).Value);

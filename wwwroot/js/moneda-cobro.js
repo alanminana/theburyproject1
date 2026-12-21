@@ -4,7 +4,7 @@
 (function () {
     'use strict';
 
-    const ar = new Intl.NumberFormat('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const { formatCurrency, formatUsd, cuentaEnRenglones } = window.TheBury;
 
     // "$ 23.959,09" → 23959.09 (formato es-AR de la pantalla).
     function parsearPesos(texto) {
@@ -33,30 +33,40 @@
         return moneda === 'USD' || moneda === 'MIX';
     }
 
+    // Lo que falta para poder cobrar, con lo que se puede hacer.
+    const SI_NO_ALCANZA = 'Pedí esa diferencia o elegí «Pesos y dólares» para cobrar el resto en pesos.';
+    const falta = (montoUsd, mensaje) => ({ valido: false, montoUsd, mensaje });
+    const vueltoExcedido = (montoUsd, vuelto, maximo) =>
+        falta(montoUsd, `El vuelto sería ${formatCurrency(vuelto)} y tiene que ser menor a ${formatCurrency(maximo)}. Recibí menos dólares.`);
+
+    // La cuenta que ve el cajero: el dólar aplicado, los importes y, destacado, lo que entrega o le falta cobrar.
+    const renglonDolar = (root) => (
+        { concepto: 'Dólar a', importe: formatCurrency(Number.parseFloat(root.dataset.tipoCambio)), nota: root.dataset.origenCotizacion });
+    const renglonEnPesos = (usd, equivalente) => ({ concepto: `${formatUsd(usd)} en pesos`, importe: formatCurrency(equivalente) });
+    const renglonVuelto = (vuelto) => ({ concepto: 'Vuelto en pesos', importe: formatCurrency(vuelto), resultado: true });
+    const resumenConVuelto = (usd, vuelto) => `${formatUsd(usd)} en billetes · Vuelto en pesos: ${formatCurrency(vuelto)}`;
+
     // Pesos y dólares: los billetes no pueden cubrir todo (para eso está «Dólares billete»); el resto se cobra en pesos.
     function evaluarMixto(root, usd, equivalente) {
         const totalUsd = Number.parseFloat(root.dataset.totalUsd || '');
         const total = totalDe(root);
         const cubreTodo = (Number.isFinite(totalUsd) && totalUsd > 0 && usd >= totalUsd)
             || (total !== null && Number.isFinite(total) && equivalente >= total);
-        if (cubreTodo) {
-            return {
-                valido: false,
-                montoUsd: usd,
-                mensaje: 'Los dólares cubren todo el total: elegí «Dólares billete» (el vuelto se entrega en pesos).'
-            };
-        }
+        if (cubreTodo) return falta(usd, 'Los dólares alcanzan para toda la venta: elegí «Dólares billete» y el vuelto se da en pesos.');
+        const cuenta = [renglonDolar(root), renglonEnPesos(usd, equivalente)];
         if (total === null || !Number.isFinite(total)) {
-            return { valido: true, montoUsd: usd, mensaje: `US$\u00a0${ar.format(usd)} = $\u00a0${ar.format(equivalente)}; el resto se cobra en pesos.` };
+            return { valido: true, montoUsd: usd, cuenta, resumen: `${formatUsd(usd)} en billetes y el resto en pesos` };
         }
+        const resto = formatCurrency(redondear(total - equivalente));
         return {
             valido: true,
             montoUsd: usd,
-            mensaje: `US$\u00a0${ar.format(usd)} = $\u00a0${ar.format(equivalente)}. Resto en pesos: $\u00a0${ar.format(redondear(total - equivalente))}.`
+            cuenta: [...cuenta, { concepto: 'Resto a cobrar en pesos', importe: resto, resultado: true }],
+            resumen: `${formatUsd(usd)} en billetes y ${resto} en pesos`
         };
     }
 
-    // Resultado del cálculo: null si eligió pesos; si no, { valido, mensaje, montoUsd }.
+    // Resultado del cálculo: null si eligió pesos; si no, { valido, montoUsd } con lo que falta (mensaje) o con la cuenta y su resumen.
     function evaluar(root) {
         const moneda = estado(root);
         if (root.hidden || !recibeDolares(moneda)) return null;
@@ -65,7 +75,7 @@
         const tipoCambio = Number.parseFloat(root.dataset.tipoCambio);
         const vueltoMaximo = Number.parseFloat(root.dataset.vueltoMaximo);
         if (!Number.isFinite(usd) || usd <= 0) {
-            return { valido: false, mensaje: 'Ingresá los dólares billete que entrega el cliente.' };
+            return { valido: false, sinMonto: true, mensaje: 'Escribí cuántos dólares entrega el cliente.' };
         }
         const equivalente = redondear(usd * tipoCambio);
         if (moneda === 'MIX') return evaluarMixto(root, usd, equivalente);
@@ -74,51 +84,63 @@
         const totalUsd = Number.parseFloat(root.dataset.totalUsd || '');
         if (Number.isFinite(totalUsd) && totalUsd > 0) {
             if (usd < totalUsd) {
-                return {
-                    valido: false,
-                    montoUsd: usd,
-                    mensaje: `Faltan US$ ${ar.format(redondear(totalUsd - usd))} para cubrir el total pactado (US$ ${ar.format(totalUsd)}).`
-                };
+                return falta(usd, `Faltan ${formatUsd(redondear(totalUsd - usd))} para llegar a ${formatUsd(totalUsd)}. ${SI_NO_ALCANZA}`);
             }
             const vueltoUsd = redondear(usd - totalUsd);
             const vueltoPesos = redondear(vueltoUsd * tipoCambio);
-            if (vueltoPesos >= vueltoMaximo) {
-                return {
-                    valido: false,
-                    montoUsd: usd,
-                    mensaje: `El vuelto sería $ ${ar.format(vueltoPesos)}: tiene que ser menor a $ ${ar.format(vueltoMaximo)}. Recibí menos dólares.`
-                };
-            }
+            if (vueltoPesos >= vueltoMaximo) return vueltoExcedido(usd, vueltoPesos, vueltoMaximo);
             return {
                 valido: true,
                 montoUsd: usd,
-                mensaje: `Total pactado US$ ${ar.format(totalUsd)}. Vuelto en pesos: $ ${ar.format(vueltoPesos)}.`
+                cuenta: [
+                    { concepto: 'Total de la venta', importe: formatUsd(totalUsd) },
+                    { concepto: 'Vuelto en dólares', importe: formatUsd(vueltoUsd) },
+                    renglonDolar(root),
+                    renglonVuelto(vueltoPesos)
+                ],
+                resumen: resumenConVuelto(usd, vueltoPesos)
             };
         }
         const total = totalDe(root);
         if (total === null || !Number.isFinite(total)) {
-            return { valido: true, montoUsd: usd, mensaje: `Equivale a $\u00a0${ar.format(equivalente)}.` };
+            return {
+                valido: true, montoUsd: usd, resumen: `${formatUsd(usd)} en billetes`,
+                cuenta: [renglonDolar(root), renglonEnPesos(usd, equivalente)]
+            };
         }
         if (equivalente < total) {
-            return {
-                valido: false,
-                montoUsd: usd,
-                mensaje: `US$\u00a0${ar.format(usd)} = $\u00a0${ar.format(equivalente)}: faltan $\u00a0${ar.format(redondear(total - equivalente))} para cubrir el total ($\u00a0${ar.format(total)}).`
-            };
+            return falta(usd, `${formatUsd(usd)} son ${formatCurrency(equivalente)}: faltan ${formatCurrency(redondear(total - equivalente))} para llegar a ${formatCurrency(total)}. ${SI_NO_ALCANZA}`);
         }
         const vuelto = redondear(equivalente - total);
-        if (vuelto >= vueltoMaximo) {
-            return {
-                valido: false,
-                montoUsd: usd,
-                mensaje: `El vuelto sería $\u00a0${ar.format(vuelto)}: tiene que ser menor a $\u00a0${ar.format(vueltoMaximo)}. Recibí menos dólares.`
-            };
-        }
+        if (vuelto >= vueltoMaximo) return vueltoExcedido(usd, vuelto, vueltoMaximo);
         return {
             valido: true,
             montoUsd: usd,
-            mensaje: `US$\u00a0${ar.format(usd)} = $\u00a0${ar.format(equivalente)}. Vuelto en pesos: $\u00a0${ar.format(vuelto)}.`
+            cuenta: [
+                renglonDolar(root),
+                renglonEnPesos(usd, equivalente),
+                { concepto: 'Total de la venta', importe: formatCurrency(total) },
+                renglonVuelto(vuelto)
+            ],
+            resumen: resumenConVuelto(usd, vuelto)
         };
+    }
+
+    // Junto al campo: la cuenta en renglones o lo que falta. Con el campo vacío todavía no hay nada para decir.
+    function pintarCuenta(root, resultado) {
+        const conError = !!resultado && !resultado.valido && !resultado.sinMonto;
+        const campo = root.querySelector('[data-moneda-cobro-usd]');
+        if (conError) campo?.setAttribute('aria-invalid', 'true');
+        else campo?.removeAttribute('aria-invalid');
+        const destino = root.querySelector('[data-moneda-cobro-calculo]');
+        if (!destino) return;
+        destino.replaceChildren();
+        if (conError) {
+            const aviso = document.createElement('p');
+            aviso.className = 'erp-campo__error';
+            aviso.textContent = resultado.mensaje;
+            destino.append(aviso);
+        } else if (resultado?.cuenta) destino.append(cuentaEnRenglones(resultado.cuenta));
     }
 
     // Asistente de la venta: el bloque se ve solo con el medio «Efectivo». Se recalcula en cada refresco porque el asistente
@@ -153,16 +175,7 @@
         root.querySelectorAll('[data-moneda-cobro-condiciones]').forEach((p) => {
             p.hidden = p.dataset.monedaCobroCondiciones !== moneda;
         });
-        const calculo = root.querySelector('[data-moneda-cobro-calculo]');
-        const resultado = evaluar(root);
-        if (calculo) {
-            calculo.textContent = resultado
-                ? resultado.mensaje
-                : `Cotización $\u00a0${ar.format(Number.parseFloat(root.dataset.tipoCambio))}.`;
-            const conError = !!resultado && !resultado.valido;
-            calculo.classList.toggle('text-rose-300', conError);
-            calculo.classList.toggle('text-slate-300', !conError);
-        }
+        pintarCuenta(root, evaluar(root));
     }
 
     function volverAPesos(root) {
@@ -219,6 +232,10 @@
             root.dataset.total = Number.isFinite(total) ? String(total) : '';
             root.hidden = !esEfectivo;
             if (!esEfectivo) volverAPesos(root); else refrescar(root);
+        },
+        // Cómo paga, en una frase, para revisar la operación; vacío si paga en pesos o si falta algo.
+        resumen(root) {
+            return (root && evaluar(root)?.resumen) || '';
         },
         // null = pesos; { error } si eligió dólares y el importe no sirve; si no, el objeto para el servidor.
         leer(root) {
@@ -305,9 +322,9 @@
                 avisarSiCambio(`USD:${valor}`);
             }
             if (calculo) {
-                const base = `US$\u00a0${ar.format(valor)} = $\u00a0${ar.format(equivalente)} a $\u00a0${ar.format(tipoCambio)}`;
+                const base = `${formatUsd(valor)} = ${formatCurrency(equivalente)} a ${formatCurrency(tipoCambio)}`;
                 calculo.textContent = equivalente > pesos
-                    ? `${base}: cancela $\u00a0${ar.format(pesos)}; vuelto en pesos $\u00a0${ar.format(redondear(equivalente - pesos))}.`
+                    ? `${base}: cancela ${formatCurrency(pesos)}; vuelto en pesos ${formatCurrency(redondear(equivalente - pesos))}.`
                     : `${base}.`;
             }
         }

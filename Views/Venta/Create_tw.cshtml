@@ -1,64 +1,72 @@
 @model TheBuryProject.ViewModels.VentaViewModel
 @{
-    ViewData["Title"] = Model.Estado == EstadoVenta.Cotizacion ? "Nueva Cotización" : "Nueva Venta";
+    ViewData["Title"] = "Nueva venta";
+
+    // «Nueva venta» es una sola pantalla: el cotizador, que guarda y convierte por /api/cotizacion/*. El formulario por pasos queda para dos casos:
+    // cuando el POST Create rechaza datos (así no se pierde lo cargado; todos sus retornos a esta vista llevan ModelState inválido) y para quien
+    // puede crear ventas pero no usar esas API, que exigen los tres permisos de Cotizaciones.
+    var conCotizador = User.TienePermiso("cotizaciones", "view") && User.TienePermiso("cotizaciones", "create") && User.TienePermiso("cotizaciones", "convert");
+    var porPasos = !ViewData.ModelState.IsValid || !conCotizador;
 }
 
-@* Vista fina: el cuerpo del wizard vive en el parcial compartido _VentaWizardForm,
-   reutilizado por Create_tw y Edit_tw para garantizar paridad (Micro-lote 7). El
-   modo (crear/editar) lo infiere el parcial de Model.Id. *@
-@* El cotizador es el paso 1 del wizard (pestaña Cotizar): se embebe como parcial
-   reutilizable (_CotizadorForm), no como vista completa de Cotización. El enlace de
-   salida al listado de cotizaciones guardadas vive dentro del propio panel Cotizar. *@
-<div id="venta-create-page" class="mx-auto flex min-h-[calc(100dvh-5rem)] w-full flex-col px-4 py-4 sm:px-6 lg:px-8"
-     data-paso-activo="cotizar">
-    <partial name="_VentaWizardForm" model="Model" />
-    <partial name="_ConfirmacionImportes" model="Model" />
-</div>
+@if (porPasos)
+{
+    <div id="venta-create-page">
+        <partial name="_VentaWizardForm" model="Model" />
+        <partial name="_ConfirmacionImportes" model="Model" />
+    </div>
+}
+else
+{
+    <div id="venta-create-page" class="cotz-pantalla">
+        <h1 class="sr-only">Nueva venta</h1>
+        @Html.AntiForgeryToken()
+        <partial name="~/Views/Cotizacion/_CotizadorForm.cshtml" />
+    </div>
+}
 
 @* Ayuda «¿Cómo funciona?»: muestra las guías de Ventas del centro de ayuda. *@
 <partial name="_AyudaVenta" />
 
 @section Styles {
-    <partial name="_VentaModuleStyles" />
-    @* Solo el asistente (Create y Edit) usa esta hoja: todas sus reglas exigen #venta-create-page o #venta-edit-page. *@
-    <link rel="stylesheet" href="~/css/venta-page-wizard.css" asp-append-version="true" />
-    @* Ruta calificada: esta vista vive en Views/Venta y el parcial, que trae credito-module.css
-       (peina .card/.kv/.result-card/etc. del configurador embebido), está en Views/Credito
-       (mismo patrón que usa la vista de ConfiguracionContratoCredito). *@
-    <partial name="~/Views/Credito/_CreditoModuleStyles.cshtml" />
-    @* Estilos del cotizador embebido en el paso Cotizar. *@
-    <link rel="stylesheet" href="~/css/cotizacion-simulador.css" asp-append-version="true" />
+    @if (porPasos)
+    {
+        @* Las mismas hojas que Edit_tw. *@
+        <partial name="~/Views/Credito/_CreditoModuleStyles.cshtml" />
+        <link rel="stylesheet" href="~/css/venta-page-wizard.css" asp-append-version="true" />
+    }
+    else
+    {
+        <link rel="stylesheet" href="~/css/cotizacion-simulador.css" asp-append-version="true" />
+    }
 }
 
 @section Scripts {
-    @* Orden canónico: el wizard debe cargar ANTES que venta-create.js para que
-       parsee el seed #venta-inicial-json a window.ventaInicial antes de que
-       venta-create.js hidrate la edición. Idéntico en Create y Edit (Micro-lote 7).
-       En Create el seed sólo aparece al re-renderizar por error (para no perder
-       cliente y detalle ya cargados); en Edit está siempre. *@
+    @* Los usan el cotizador y el formulario por pasos para completar o actualizar los datos del cliente elegido. *@
     <partial name="_ActualizarDatosClienteModal" />
     <partial name="_CompletarDatosClienteModal" />
-    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
-    <script src="~/js/venta-module.js" asp-append-version="true"></script>
-    <script src="~/js/credito-module.js" asp-append-version="true"></script>
-    <script src="~/js/venta-page-wizard.js" asp-append-version="true"></script>
-    <script src="~/js/venta-create.js" asp-append-version="true"></script>
-    @* Moneda de cobro (pesos, dólares billete o ambos) del modal «Confirmar Mi Venta» y del asistente: sin este script el bloque queda oculto
-       y la venta solo se cobra en pesos. Mismo lugar que en Edit_tw.cshtml; carga antes que cotizacion-simulador.js, que lo usa. *@
+    @if (porPasos)
+    {
+        @* Mismo orden que Edit_tw: venta-page-wizard.js lee el seed #venta-inicial-json antes de que venta-create.js hidrate el formulario;
+           configurar-venta-credito.js publica initConfigurarVentaCredito, que usa venta-credito-embebido.js. *@
+        <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
+        <script src="~/js/venta-module.js" asp-append-version="true"></script>
+        <script src="~/js/credito-module.js" asp-append-version="true"></script>
+        <script src="~/js/venta-page-wizard.js" asp-append-version="true"></script>
+        <script src="~/js/venta-create.js" asp-append-version="true"></script>
+    }
+    @* Moneda de cobro (pesos, dólares billete o ambos) de «Cobrar ahora»: sin este script la venta solo se cobra en pesos. *@
     <script src="~/js/moneda-cobro.js" asp-append-version="true"></script>
-    <script src="~/js/venta-moneda-comercial.js" asp-append-version="true"></script>
-    @* Paso Envío: lee window.ventaInicial (ya sembrado por venta-page-wizard.js arriba)
-       y escucha la selección de cliente que dispara venta-create.js. *@
-    <script src="~/js/venta-envio.js" asp-append-version="true"></script>
-    @* Configurador embebido del paso Crédito: configurar-venta-credito.js expone
-       initConfigurarVentaCredito, que venta-credito-embebido.js llama tras inyectar el
-       fragmento de /Credito/ConfigurarVenta?embedded=true. Debe cargar después de
-       venta-create.js (usa window.ventaInicial) y antes de que el operador pueda
-       llegar al paso Crédito. *@
-    <script src="~/js/configurar-venta-credito.js" asp-append-version="true"></script>
-    <script src="~/js/venta-credito-embebido.js" asp-append-version="true"></script>
-    @* Cotizador del paso 1. -ui.js publica window.setQuoteState, que usa el simulador,
-       así que debe cargar antes. Ambos abortan si no hay [data-cotizacion-simulador]. *@
-    <script src="~/js/cotizacion-simulador-ui.js" asp-append-version="true"></script>
-    <script src="~/js/cotizacion-simulador.js" asp-append-version="true"></script>
+    @if (porPasos)
+    {
+        <script src="~/js/venta-moneda-comercial.js" asp-append-version="true"></script>
+        <script src="~/js/venta-envio.js" asp-append-version="true"></script>
+        <script src="~/js/configurar-venta-credito.js" asp-append-version="true"></script>
+        <script src="~/js/venta-credito-embebido.js" asp-append-version="true"></script>
+    }
+    else
+    {
+        <script src="~/js/cotizacion-simulador-ui.js" asp-append-version="true"></script>
+        <script src="~/js/cotizacion-simulador.js" asp-append-version="true"></script>
+    }
 }

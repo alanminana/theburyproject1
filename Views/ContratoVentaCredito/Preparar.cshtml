@@ -1,5 +1,6 @@
 @inject TheBuryProject.Services.IVentaEdicionAutorizacion VentaEdicion
 @{
+    ViewData["Title"] = "Contrato del crédito";
     var ventaId = (int)ViewBag.VentaId;
     var contratoGenerado = (bool)ViewBag.ContratoGenerado;
     var datosFaltantes = ViewBag.DatosFaltantes as List<string> ?? new List<string>();
@@ -10,227 +11,162 @@
     var muestraFaltantes = !contratoGenerado && datosFaltantes.Count > 0;
     // Venta cancelada o ya confirmada: su estado, para decir que no hay nada que confirmar.
     var estadoSinConfirmacion = ViewBag.EstadoSinConfirmacion as string;
-    var tituloPendiente = puedeGenerar ? "Generar contrato" : "Contrato pendiente";
-    ViewData["Title"] = contratoGenerado ? "Contrato generado" : tituloPendiente;
+    // Fase 4.9: el botón usa Venta/Confirmar (exige ventas.confirm y ventas.create); quien solo prepara (vendedor) deja el contrato listo y
+    // el cajero confirma desde la venta.
+    var puedeConfirmar = estadoSinConfirmacion is null && User.TienePermiso("ventas", "confirm") && User.TienePermiso("ventas", "create");
+
+    // Quién puede resolver cada faltante, según de qué habla el aviso del servidor.
+    bool Menciona(string palabra) => datosFaltantes.Any(f => f.Contains(palabra, StringComparison.OrdinalIgnoreCase));
+    var faltaCliente = muestraFaltantes && Menciona("cliente");
+    var faltaPlantilla = muestraFaltantes && Menciona("plantilla");
+    var faltaCredito = muestraFaltantes && Menciona("crédito debe");
+    var puedeCompletarCliente = faltaCliente && clienteIdFaltante.HasValue && User.TienePermiso("clientes", "update");
 }
 
-@section Styles {
-    <link rel="stylesheet" href="~/css/plantillas-contrato.css" asp-append-version="true" />
-}
+<div class="erp-legible mx-auto grid w-full max-w-3xl gap-3" data-contrato-panel>
+    @if (TempData["Error"] is string errorMsg)
+    {
+        <div class="alert-erp alert-erp-error" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <p>@errorMsg</p>
+        </div>
+    }
+    <div id="contrato-feedback" class="alert-erp alert-erp-error" role="alert" tabindex="-1" hidden></div>
+    <p class="sr-only" role="status" data-contrato-anuncio></p>
 
-@* <dialog open> funciona sin JS; el script lo reabre como modal (fondo inerte, Escape, foco contenido). *@
-<dialog open class="ct-dialog bg-slate-950/80 backdrop-blur-sm" data-contrato-panel aria-labelledby="contrato-dialog-titulos">
-    <div
-        class="absolute inset-0 bg-[radial-gradient(circle_at_top_left,color-mix(in srgb, var(--pal-accent) 12%, transparent),transparent_38%),radial-gradient(circle_at_bottom_right,color-mix(in srgb, var(--pal-success-500) 10%, transparent),transparent_34%)]">
-    </div>
+    <section class="erp-seccion">
+        <a asp-controller="Venta" asp-action="Details" asp-route-id="@ventaId" class="inline-flex items-center gap-1">
+            <span class="material-symbols-outlined text-xl" aria-hidden="true">arrow_back</span> <span class="erp-enlace">Volver a la venta</span>
+        </a>
+        <h1 class="erp-encabezado__titulo mt-2">Contrato del crédito</h1>
 
-    <aside
-        class="absolute right-0 top-0 flex h-full w-full max-w-2xl flex-col border-l border-slate-800 bg-slate-950 text-slate-100 shadow-2xl shadow-black/50">
-        <header class="shrink-0 border-b border-slate-800 bg-slate-950/95 px-6 py-5">
-            <div class="flex items-start justify-between gap-4">
-                <div class="min-w-0" id="contrato-dialog-titulos">
-                    <p class="text-[10px] font-black uppercase tracking-[0.22em] text-slate-500">Contrato de venta</p>
-                    <h1 class="mt-1 text-2xl font-black tracking-tight @(contratoGenerado ? "hidden" : "")"
-                        data-contrato-title-pendiente>@tituloPendiente</h1>
-                    <h1 class="mt-1 text-2xl font-black tracking-tight text-emerald-300 @(contratoGenerado ? "" : "hidden")"
-                        data-contrato-title-generado>Contrato generado</h1>
-                    <p class="mt-1 text-sm text-slate-400">Venta #@ventaId · Crédito Personal</p>
-                </div>
-                <a asp-controller="Venta" asp-action="Details" asp-route-id="@ventaId"
-                   class="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-slate-700 bg-slate-900 text-slate-400 transition-colors hover:border-slate-600 hover:text-white no-underline"
-                   aria-label="Cerrar panel" data-contrato-cerrar>
-                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+        <dl class="erp-datos erp-datos--renglones mt-2">
+            <div>
+                <dt>Datos del cliente y del crédito</dt>
+                <dd><span class="badge-erp @(muestraFaltantes ? "badge-erp-danger" : "badge-erp-success")">@(muestraFaltantes ? "Faltan datos" : "Completos")</span></dd>
+            </div>
+            <div>
+                <dt>Contrato y pagaré</dt>
+                <dd>
+                    <span class="badge-erp badge-erp-warning" hidden="@contratoGenerado" data-contrato-solo="pendiente">Falta generarlos</span>
+                    <span class="badge-erp badge-erp-success" hidden="@(!contratoGenerado)" data-contrato-solo="generado">Generados</span>
+                </dd>
+            </div>
+            <div>
+                <dt>Confirmación de la venta</dt>
+                <dd>
+                    @if (estadoSinConfirmacion is not null)
+                    {
+                        <span class="badge-erp badge-erp-neutral">@estadoSinConfirmacion</span>
+                    }
+                    else
+                    {
+                        <span class="badge-erp badge-erp-neutral" hidden="@contratoGenerado" data-contrato-solo="pendiente">Espera el contrato</span>
+                        <span class="badge-erp badge-erp-info" hidden="@(!contratoGenerado)" data-contrato-solo="generado">Lista para confirmar</span>
+                    }
+                </dd>
+            </div>
+        </dl>
+    </section>
+
+    @* datosFaltantes trae todos los faltantes de una sola pasada (cliente, crédito, garante y plantilla), sin guardar nada. *@
+    @if (muestraFaltantes)
+    {
+        <section class="erp-seccion" aria-labelledby="contrato-faltan-titulo">
+            <h2 id="contrato-faltan-titulo" class="erp-seccion__titulo">Qué falta para poder generarlo</h2>
+            <ul class="list-disc space-y-1 pl-5">
+                @foreach (var faltante in datosFaltantes)
+                {
+                    <li>@faltante</li>
+                }
+            </ul>
+            <div class="mt-3 space-y-1">
+                @if (faltaCliente && !puedeCompletarCliente)
+                {
+                    <p>Los datos del cliente los completa quien pueda modificar clientes.</p>
+                }
+                @if (faltaCredito)
+                {
+                    <p>El plan de cuotas se corrige desde la venta, en «Configurar crédito».</p>
+                }
+                @if (faltaPlantilla)
+                {
+                    <p>La plantilla del contrato la corrige un administrador, en Configuración.</p>
+                }
+            </div>
+            <div class="erp-encabezado__acciones mt-4">
+                @if (puedeCompletarCliente)
+                {
+                    <a asp-controller="Cliente" asp-action="Edit" asp-route-id="@clienteIdFaltante"
+                       asp-route-returnUrl="@Url.Action("Preparar", "ContratoVentaCredito", new { ventaId })" target="_blank" rel="noopener" class="btn-erp-primary">
+                        <span class="material-symbols-outlined" aria-hidden="true">person_edit</span>
+                        <span>Completar datos del cliente<span class="sr-only"> (se abre en una pestaña nueva)</span></span>
+                    </a>
+                }
+                else if (faltaCredito)
+                {
+                    <a asp-controller="Venta" asp-action="Details" asp-route-id="@ventaId" class="btn-erp-primary">
+                        <span class="material-symbols-outlined" aria-hidden="true">settings</span>
+                        Ir a la venta
+                    </a>
+                }
+                <a asp-controller="ContratoVentaCredito" asp-action="Preparar" asp-route-ventaId="@ventaId" class="btn-erp-secondary">
+                    <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+                    Volver a verificar
                 </a>
             </div>
-        </header>
+        </section>
+    }
 
-        @* Enfocable: en pantallas chicas el contenido se desplaza y puede no tener ningún control propio (teclado). *@
-        <div class="ct-scroll min-h-0 flex-1 overflow-y-auto px-6 py-6" role="region" aria-labelledby="contrato-dialog-titulos" tabindex="0">
-            @if (TempData["Error"] is string errorMsg)
-            {
-                <div class="mb-4 alert-erp alert-erp-error" role="alert">
-                    <span class="material-symbols-outlined" aria-hidden="true">error</span>
-                    @errorMsg
-                </div>
-            }
-
-            <div id="contrato-feedback"
-                 class="hidden mb-4 rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm font-semibold text-red-300"
-                 role="alert" tabindex="-1"></div>
-            <p class="sr-only" role="status" data-contrato-anuncio></p>
-
-                @* PROBLEMA 1 (Localidad): antes esto se descubría recién al pulsar "Generar e
-               imprimir contrato" abajo (InvalidOperationException 500). datosFaltantes ya
-               trae TODOS los faltantes de una sola pasada (Cliente/Crédito/Garante/Plantilla —
-               no sólo Localidad), calculados en el GET sin persistir nada. *@
-                @if (muestraFaltantes)
-                {
-                    <section class="mb-5 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-5">
-                        <div class="flex items-start gap-4">
-                            <span
-                                class="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-rose-500/30 bg-rose-500/15 text-rose-300">
-                                <span class="material-symbols-outlined text-[26px]" aria-hidden="true">error</span>
-                            </span>
-                            <div class="min-w-0">
-                                <p class="text-[11px] font-black uppercase tracking-[0.18em] text-rose-300">Datos incompletos
-                                </p>
-                                <h2 class="mt-1 text-lg font-black text-white">No se puede generar el contrato todavía</h2>
-                                <p class="mt-2 text-sm leading-6 text-rose-100/75">Faltan estos datos:</p>
-                                <ul class="mt-1 list-disc pl-5 text-sm leading-6 text-rose-100/90">
-                                    @foreach (var faltante in datosFaltantes)
-                                    {
-                                        <li>@faltante</li>
-                                    }
-                                </ul>
-                                <div class="mt-4 flex flex-wrap gap-2">
-                                @if (clienteIdFaltante.HasValue && User.TienePermiso("clientes", "update") && datosFaltantes.Any(f => f.Contains("cliente",
-                            StringComparison.OrdinalIgnoreCase)))
-                                {
-                                    <a asp-controller="Cliente" asp-action="Edit" asp-route-id="@clienteIdFaltante"
-                                       asp-route-returnUrl="@Url.Action("Preparar", "ContratoVentaCredito", new { ventaId })"
-                                       target="_blank" rel="noopener"
-                                       class="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/15 px-4 py-2.5 text-sm font-bold text-rose-200 transition-colors hover:bg-rose-500/25 no-underline">
-                                        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">person_edit</span>
-                                        Completar datos del cliente
-                                        <span class="sr-only">(se abre en una pestaña nueva)</span>
-                                    </a>
-                                }
-                                <a asp-controller="ContratoVentaCredito" asp-action="Preparar" asp-route-ventaId="@ventaId"
-                                   class="inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-2.5 text-sm font-bold text-slate-300 transition-colors hover:text-white no-underline">
-                                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">refresh</span>
-                                    Volver a verificar
-                                </a>
-                                </div>
-                            </div>
-                        </div>
-                    </section>
-                }
-
-            <section class="rounded-2xl border border-slate-800 bg-slate-900/70 p-5 shadow-xl">
-                <div class="grid gap-3 sm:grid-cols-2">
-                    <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                        <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Paso 1</p>
-                        <div class="mt-3 flex items-center gap-3">
-                            <span
-                                class="flex size-10 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300">
-                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">contract</span>
-                            </span>
-                            <div>
-                                <p class="text-sm font-bold text-white">Generar PDF</p>
-                                <p class="text-xs text-slate-500">Contrato y pagaré</p>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
-                        <p class="text-[10px] font-black uppercase tracking-[0.18em] text-slate-500">Paso 2</p>
-                        <div class="mt-3 flex items-center gap-3">
-                            <span
-                                class="flex size-10 items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
-                                <span class="material-symbols-outlined text-[20px]" aria-hidden="true">verified</span>
-                            </span>
-                            <div>
-                                <p class="text-sm font-bold text-white">Confirmar operación</p>
-                                <p class="text-xs text-slate-500">@(estadoSinConfirmacion is null ? "Disponible con contrato" : "No corresponde")</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section
-                class="mt-5 rounded-2xl border border-amber-500/25 bg-amber-500/10 p-5 @(contratoGenerado ? "hidden" : "")"
-                data-contrato-state-pendiente>
-                <div class="flex items-start gap-4">
-                    <span
-                        class="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-amber-500/30 bg-amber-500/15 text-amber-300">
-                        <span class="material-symbols-outlined text-[26px]" aria-hidden="true">priority_high</span>
-                    </span>
-                    <div class="min-w-0">
-                            <h2 class="mt-1 text-lg font-black text-white">Requisito obligatorio antes de continuar</h2>
-                            <p class="mt-2 text-sm leading-6 text-amber-100/75">
-                                @if (puedeGenerar)
-                                {
-                                    <text>Generá el contrato de venta y dejalo listo para imprimir.</text>
-                                }
-                                else
-                                {
-                                    <partial name="_QuienPuedeGenerar" />
-                                }
-                                La operación no se puede confirmar hasta completar este requisito contractual.
-                            </p>
-                        </div>
-                    </div>
-                </section>
-
-                <section
-                    class="mt-5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-5 @(contratoGenerado ? "" : "hidden")"
-                    data-contrato-state-generado>
-                    <div class="flex items-start gap-4">
-                        <span
-                            class="flex size-12 shrink-0 items-center justify-center rounded-2xl border border-emerald-500/30 bg-emerald-500/15 text-emerald-300">
-                            <span class="material-symbols-outlined text-[28px]" aria-hidden="true">check_circle</span>
-                        </span>
-                        <div class="min-w-0">
-                                <h2 class="mt-1 text-lg font-black text-emerald-100">Documentación lista</h2>
-                                <p class="mt-2 text-sm leading-6 text-emerald-100/75">
-                                    El contrato y el pagaré fueron generados.
-                                    @(estadoSinConfirmacion is null
-                                        ? "Revisá o imprimí el PDF antes de confirmar la operación."
-                                        : $"La venta está en estado {estadoSinConfirmacion}: no hay nada que confirmar.")
-                                </p>
-                                <a asp-controller="ContratoVentaCredito" asp-action="Ver" asp-route-ventaId="@ventaId"
-                                   target="_blank" rel="noopener"
-                                   class="mt-4 inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-4 py-2.5 text-sm font-bold text-emerald-200 transition-colors hover:bg-emerald-500/25 no-underline"
-                                   data-contrato-ver-link>
-                                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">print</span>
-                                    Ver / imprimir contrato
-                                </a>
-                            </div>
-                        </div>
-                    </section>
-                </div>
-
-                <footer class="shrink-0 border-t border-slate-800 bg-slate-950/95 px-6 py-5">
-                    <div class="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                        <a asp-controller="Venta" asp-action="Details" asp-route-id="@ventaId"
-                           class="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700 bg-slate-900 px-5 py-3 text-sm font-bold text-slate-300 transition-colors hover:border-slate-600 hover:text-white sm:w-auto no-underline">
-                            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">arrow_back</span>
-                            Volver a la venta
-                        </a>
-
-                        @if (puedeGenerar)
-                        {
-                            <form asp-controller="ContratoVentaCredito" asp-action="Generar" method="post"
-                                  class="w-full sm:w-auto @((contratoGenerado || muestraFaltantes) ? "hidden" : "")"
-                                  data-contrato-generar-form>
-                                <input type="hidden" name="ventaId" value="@ventaId" />
-                                <button type="submit"
-                                        class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-5 py-3 text-sm font-black text-slate-950 shadow-lg shadow-amber-500/20 transition-colors hover:bg-amber-400 sm:w-auto"
-                                        data-contrato-generar-btn>
-                                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">picture_as_pdf</span>
-                                    Generar e imprimir contrato
-                                </button>
-                            </form>
-                        }
-
-                        @* Fase 4.9: este botón usa Venta/Confirmar (exige ventas.confirm y ventas.create); quien solo prepara (vendedor) deja el contrato listo y el cajero confirma desde la venta. *@
-                        @if (estadoSinConfirmacion is null && User.TienePermiso("ventas", "confirm") && User.TienePermiso("ventas", "create"))
-                        {
-                            <form asp-controller="Venta" asp-action="Confirmar" method="post"
-                                  class="w-full sm:w-auto @(contratoGenerado ? "" : "hidden")" data-contrato-confirmar-form data-prevent-double-submit>
-                                <input type="hidden" name="id" value="@ventaId" />
-                                <button type="submit"
-                                        class="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-black text-white shadow-lg shadow-primary/20 transition-colors hover:bg-primary/90 sm:w-auto">
-                                    <span class="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
-                                    Confirmar operación
-                                </button>
-                            </form>
-                        }
-                    </div>
-                </footer>
-            </aside>
-        </dialog>
-
-        @section Scripts {
-            <script src="~/js/contrato-venta-credito-preparar.js" asp-append-version="true"></script>
+    <section class="erp-seccion" hidden="@(contratoGenerado || (muestraFaltantes && puedeGenerar))" data-contrato-state-pendiente data-contrato-solo="pendiente"
+             aria-labelledby="contrato-pendiente-titulo">
+        <h2 id="contrato-pendiente-titulo" class="erp-seccion__titulo">@(puedeGenerar ? "Generá el contrato" : "Falta generar el contrato")</h2>
+        @if (puedeGenerar)
+        {
+            <p>Se abre un PDF con el contrato y el pagaré para imprimir y firmar. Sin el contrato, la venta no se puede confirmar.</p>
+            <form asp-controller="ContratoVentaCredito" asp-action="Generar" method="post"
+                  class="mt-4 @((contratoGenerado || muestraFaltantes) ? "hidden" : "")" data-contrato-generar-form>
+                <input type="hidden" name="ventaId" value="@ventaId" />
+                <button type="submit" class="btn-erp-primary" data-contrato-generar-btn>
+                    <span class="material-symbols-outlined" aria-hidden="true">contract</span>
+                    Generar contrato
+                </button>
+            </form>
         }
+        else
+        {
+            <p><partial name="_QuienPuedeGenerar" /> Sin el contrato, la venta no se puede confirmar.</p>
+        }
+    </section>
+
+    <section class="erp-seccion" hidden="@(!contratoGenerado)" data-contrato-state-generado data-contrato-solo="generado" aria-labelledby="contrato-generado-titulo">
+        <h2 id="contrato-generado-titulo" class="erp-seccion__titulo">El contrato y el pagaré están listos</h2>
+        <p>
+            @(estadoSinConfirmacion is not null ? $"La venta está en estado {estadoSinConfirmacion}: no hay nada que confirmar."
+                : puedeConfirmar ? "Revisalos e imprimilos antes de confirmar la venta."
+                : "Revisalos e imprimilos. Después, quien pueda confirmar ventas la confirma desde la venta.")
+        </p>
+        <div class="erp-encabezado__acciones mt-4">
+            @if (puedeConfirmar)
+            {
+                <form asp-controller="Venta" asp-action="Confirmar" method="post"
+                      class="@(contratoGenerado ? "" : "hidden")" data-contrato-confirmar-form data-prevent-double-submit>
+                    <input type="hidden" name="id" value="@ventaId" />
+                    <button type="submit" class="btn-erp-primary">
+                        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                        Confirmar venta
+                    </button>
+                </form>
+            }
+            <a asp-controller="ContratoVentaCredito" asp-action="Ver" asp-route-ventaId="@ventaId" target="_blank" rel="noopener"
+               class="@(puedeConfirmar ? "btn-erp-secondary" : "btn-erp-primary")" data-contrato-ver-link>
+                <span class="material-symbols-outlined" aria-hidden="true">print</span>
+                Ver / imprimir contrato
+            </a>
+        </div>
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/contrato-venta-credito-preparar.js" asp-append-version="true"></script>
+}

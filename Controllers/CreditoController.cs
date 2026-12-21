@@ -795,7 +795,8 @@ namespace TheBuryProject.Controllers
                 GastosAdministrativos = credito.Estado == EstadoCredito.Configurado
                     ? credito.GastosAdministrativos
                     : parametrosCliente.GastosAdministrativos,
-                FechaPrimeraCuota = credito.FechaPrimeraCuota,
+                // Solo se propone cuando el crédito todavía no tiene fecha; la guardada se respeta.
+                FechaPrimeraCuota = credito.FechaPrimeraCuota ?? _reloj.PrimerVencimientoPropuesto(),
                 // F2: reabrir la configuración muestra la decisión ya persistida.
                 CobrarPrimeraCuota = credito.CobrarPrimeraCuotaSolicitada,
                 MedioPagoPrimeraCuota = credito.MedioPagoPrimeraCuota,

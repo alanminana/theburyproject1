@@ -1,0 +1,283 @@
+/* ==========================================================================
+   erp-tabla-columnas.css — columnas configurables de una tabla (contrato: erp-tabla-columnas.js).
+   --------------------------------------------------------------------------
+   Mostrar, ocultar, mover y ensanchar columnas, y ordenar desde el encabezado. Lo usan Inventario › Productos y Ventas.
+   La preferencia vale solo cuando la tabla es tabla: con data-erp-cards, desde 640 px (erp-table-cards.css); una tabla que
+   pasa a tarjetas con otra regla declara la suya.
+   ========================================================================== */
+
+@media (width >= 640px) {
+    table[data-erp-cards] [data-col-oculta] {
+        display: none;
+    }
+}
+
+/* ---------- Encabezado -------------------------------------------------- */
+/* El ancho elegido es un mínimo: nunca recorta un importe. Las celdas ignoran width con otra columna al 100 %, no min-width. */
+.erp-col-config {
+    position: relative;
+    min-width: var(--erp-col-ancho, 0);
+}
+
+.erp-col-orden {
+    display: inline-flex;
+    align-items: center;
+    gap: .2rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.erp-col-orden:hover {
+    color: var(--erp-text);
+}
+
+.erp-col-orden:focus-visible {
+    border-radius: .25rem;
+    outline: 2px solid var(--erp-primary);
+    outline-offset: 2px;
+}
+
+.erp-col-orden .material-symbols-outlined {
+    font-size: 1rem;
+}
+
+/* Asa para mover y borde para el ancho: solo con un puntero que pueda pasar por encima (en táctil quedarían zonas muertas;
+   el panel sirve igual). */
+.erp-col-asa,
+.erp-col-borde {
+    display: none;
+}
+
+@media (any-hover: hover) and (width >= 640px) {
+    [data-columnas] .erp-col-asa {
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: .75rem;
+        color: var(--erp-fg-4);
+        opacity: 0;
+        cursor: grab;
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+    }
+
+    .erp-col-asa .material-symbols-outlined {
+        font-size: .875rem;
+    }
+
+    [data-columnas] th:hover > .erp-col-asa,
+    .erp-col--arrastrada > .erp-col-asa {
+        opacity: 1;
+    }
+
+    [data-columnas] .erp-col-borde {
+        position: absolute;
+        inset-block: .25rem;
+        inset-inline-end: 0;
+        display: block;
+        width: .5rem;
+        border-inline-end: 2px solid transparent;
+        cursor: col-resize;
+        touch-action: none;
+    }
+
+    [data-columnas] th:hover > .erp-col-borde {
+        border-color: var(--pal-neutral-700);
+    }
+
+    [data-columnas] th > .erp-col-borde:hover,
+    [data-columnas] th.erp-col--ajustando > .erp-col-borde {
+        border-color: var(--erp-primary);
+    }
+}
+
+.erp-col--arrastrada {
+    background: color-mix(in srgb, var(--pal-accent) 10%, var(--pal-neutral-850));
+}
+
+.erp-tabla--moviendo,
+.erp-tabla--moviendo * {
+    cursor: grabbing;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.erp-tabla--ajustando,
+.erp-tabla--ajustando * {
+    cursor: col-resize;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+/* Marca de destino al mover una columna: una línea fija entre los encabezados (sin agregar nodos). */
+[data-destino]::after {
+    content: "";
+    position: fixed;
+    top: var(--erp-destino-y);
+    left: var(--erp-destino-x);
+    z-index: 2;
+    width: 3px;
+    height: var(--erp-destino-h);
+    margin-left: -1px;
+    background: var(--erp-primary);
+    pointer-events: none;
+}
+
+@media (forced-colors: active) {
+    [data-destino]::after {
+        background: Highlight;
+    }
+}
+
+/* ---------- Botón y panel «Columnas» ------------------------------------ */
+/* En el encabezado, sobre los botones de cada fila (_TablaColumnasBoton): del tamaño de los demás títulos y sin recuadro. Queda
+   a la vista aunque la tabla se desplace: con muchas columnas elegidas, es por donde se vuelve atrás. */
+.erp-tabla thead .erp-columnas-celda {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 1;
+    width: 1%;
+    padding-block: .125rem;
+}
+
+.erp-columnas-abrir--encabezado {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    min-height: 2.25rem;
+    margin-inline-start: -.5rem;
+    padding: 0 .5rem;
+    border-radius: .5rem;
+    font: inherit;
+    color: inherit;
+    background: none;
+    cursor: pointer;
+}
+
+.erp-columnas-abrir--encabezado:hover {
+    color: var(--erp-text);
+    background: var(--erp-surface-high);
+}
+
+.erp-columnas-abrir--encabezado:focus-visible {
+    outline: 2px solid var(--erp-primary);
+    outline-offset: -2px;
+}
+
+.erp-columnas-abrir--encabezado .material-symbols-outlined {
+    font-size: 1.125rem;
+}
+
+.erp-columnas-abrir[hidden] {
+    display: none;
+}
+
+/* En tarjetas no hay columnas que elegir. Sin botones de fila debajo, el encabezado quedaría vacío: se va entero. */
+@media (width < 640px) {
+    .erp-columnas-abrir,
+    .erp-columnas-celda:not([abbr]) {
+        display: none;
+    }
+}
+
+.erp-menu.erp-columnas {
+    width: min(26rem, calc(100vw - 1rem));
+    padding: .5rem;
+}
+
+.erp-columnas__titulo {
+    padding: .25rem .5rem;
+    font-size: var(--erp-fs-lectura);
+    font-weight: 700;
+    color: var(--erp-text);
+}
+
+.erp-columnas__ayuda {
+    padding: 0 .5rem .5rem;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+.erp-columnas__lista {
+    display: grid;
+    gap: .125rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.erp-columnas__item {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .5rem;
+    padding: 0 .25rem 0 .5rem;
+    border-radius: .5rem;
+}
+
+.erp-columnas__item:hover {
+    background: var(--erp-surface-high);
+}
+
+.erp-columnas__nombre {
+    display: flex;
+    align-items: center;
+    gap: .625rem;
+    min-width: 0;
+    min-height: 2.5rem;
+    font-size: var(--erp-fs-tabla);
+    color: var(--erp-fg-1);
+    cursor: pointer;
+}
+
+.erp-columnas__nombre > input {
+    flex: none;
+    width: 1.25rem;
+    height: 1.25rem;
+    accent-color: var(--erp-primary);
+    cursor: inherit;
+}
+
+.erp-columnas__nombre > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Columna indispensable: siempre a la vista. */
+.erp-columnas__item[data-protegida] .erp-columnas__nombre {
+    cursor: default;
+}
+
+.erp-columnas__item--oculta .erp-columnas__nombre {
+    color: var(--erp-fg-3);
+}
+
+.erp-columnas__botones {
+    display: flex;
+    gap: .125rem;
+}
+
+.erp-columnas__botones .btn-erp-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    border-color: transparent;
+}
+
+.erp-columnas__botones .btn-erp-icon:disabled {
+    color: var(--pal-neutral-600);
+    background: none;
+    cursor: default;
+}
+
+.erp-columnas__pie {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: .375rem;
+    padding: .5rem .25rem .125rem;
+    border-top: 1px solid var(--pal-neutral-800);
+}

@@ -4,15 +4,15 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Models.Enums;
 
 namespace TheBuryProject.Tests.Integration;
 
 /// <summary>
-/// VENTA-CREATE-ACCESIBILIDAD — HTML REAL generado por /Venta/Create (pipeline HTTP + Razor + parciales
-/// compartidos de Cotización y modales). Verifica que cada control de usuario documentado en la
-/// auditoría tenga un nombre accesible por un mecanismo estable (<c>&lt;label for&gt;</c> que apunta al
-/// control o <c>aria-label</c>), que no haya ids duplicados, que ningún <c>&lt;label for&gt;</c> apunte
-/// al vacío y que los <c>name</c> que viajan en el POST no hayan cambiado.
+/// VENTA-CREATE-ACCESIBILIDAD — HTML REAL del formulario de la venta (/Venta/Edit: pipeline HTTP + Razor + diálogos). Verifica que
+/// cada control tenga un nombre accesible por un mecanismo estable (<c>&lt;label for&gt;</c> que apunta al control o
+/// <c>aria-label</c>), que no haya ids duplicados, que ningún <c>&lt;label for&gt;</c> apunte al vacío y que los <c>name</c> que
+/// viajan en el POST no hayan cambiado.
 /// El nombre calculado por el navegador (lo que lee un lector de pantalla) lo cubre el E2E
 /// <c>e2e/venta-create-nombres-accesibles.spec.js</c>.
 /// </summary>
@@ -30,27 +30,27 @@ public class VentaCreateNombresAccesiblesHttpTests : IClassFixture<CustomWebAppl
     /// <summary>Controles con etiqueta visible: deben quedar asociados con <c>label for</c> al propio control.</summary>
     private static readonly string[] ConEtiquetaVisible =
     {
+        "input-buscar-cliente", "FechaVenta", "input-buscar-producto",
+        "filtro-categoria", "filtro-marca", "filtro-precio-min", "filtro-precio-max",
         "txt-producto-seleccionado", "txt-cantidad", "select-producto-unidad", "txt-descuento-item",
+        "select-tipo-pago", "select-tarjeta", "select-cuotas-tarjeta", "txt-num-autorizacion-tarjeta", "select-nota-credito",
         "txt-num-cheque", "txt-banco-cheque", "txt-titular-cheque", "txt-cuit-cheque",
         "txt-fecha-emision-cheque", "txt-fecha-vencimiento-cheque", "txt-monto-cheque",
-        "txt-excepcion-documental", "plan-excepcion-motivo", "select-tipo-documento"
+        "txt-excepcion-documental", "envio-tipo", "envio-destinatario", "envio-domicilio", "envio-telefono", "envio-fecha",
+        "select-tipo-factura", "select-tipo-documento", "input-doc-archivo"
     };
 
-    /// <summary>Controles sin etiqueta visible (filtros, buscador, nota del modal): nombre por aria-label.</summary>
-    private static readonly string[] ConAriaLabel =
-    {
-        "filtro-categoria", "filtro-marca", "filtro-precio-min", "filtro-precio-max",
-        "input-buscar-producto", "confirmModalNote"
-    };
+    /// <summary>Controles sin etiqueta visible (observaciones, bajo su propio título; nota del modal): nombre por aria-label.</summary>
+    private static readonly string[] ConAriaLabel = { "Observaciones", "confirmModalNote" };
 
     [Fact]
-    public async Task Create_ControlesConEtiquetaVisible_TienenLabelForQueApuntaAlPropioControl()
+    public async Task Formulario_ControlesConEtiquetaVisible_TienenLabelForQueApuntaAlPropioControl()
     {
-        var html = await GetCreateHtmlAsync();
+        var html = await GetFormularioHtmlAsync();
 
         foreach (var id in ConEtiquetaVisible)
         {
-            Assert.True(ExisteControl(html, id), $"El control #{id} debe existir en /Venta/Create.");
+            Assert.True(ExisteControl(html, id), $"El control #{id} debe existir en el formulario.");
 
             var etiquetas = EtiquetasPara(html, id);
             Assert.True(etiquetas.Count == 1,
@@ -63,14 +63,14 @@ public class VentaCreateNombresAccesiblesHttpTests : IClassFixture<CustomWebAppl
     }
 
     [Fact]
-    public async Task Create_ControlesSinEtiquetaVisible_TienenAriaLabelDescriptivo()
+    public async Task Formulario_ControlesSinEtiquetaVisible_TienenAriaLabelDescriptivo()
     {
-        var html = await GetCreateHtmlAsync();
+        var html = await GetFormularioHtmlAsync();
 
         foreach (var id in ConAriaLabel)
         {
             var tag = TagDelControl(html, id);
-            Assert.False(tag is null, $"El control #{id} debe existir en /Venta/Create.");
+            Assert.False(tag is null, $"El control #{id} debe existir en el formulario.");
 
             var ariaLabel = Atributo(tag!, "aria-label");
             Assert.False(string.IsNullOrWhiteSpace(ariaLabel), $"#{id} debe declarar aria-label.");
@@ -80,26 +80,20 @@ public class VentaCreateNombresAccesiblesHttpTests : IClassFixture<CustomWebAppl
     }
 
     [Fact]
-    public async Task Create_EtiquetasEspecificas_DiferencianCamposEquivalentes()
+    public async Task Formulario_LasEtiquetasNoSeRepiten()
     {
-        var html = await GetCreateHtmlAsync();
+        var html = await GetFormularioHtmlAsync();
 
-        // Min/Max de precio y los filtros no pueden compartir el mismo nombre.
-        var nombres = new[] { "filtro-precio-min", "filtro-precio-max", "filtro-categoria", "filtro-marca" }
-            .Select(id => Atributo(TagDelControl(html, id)!, "aria-label")!)
-            .ToArray();
-        Assert.Equal(nombres.Length, nombres.Distinct(StringComparer.OrdinalIgnoreCase).Count());
-
-        // La etiqueta de descuento conserva el texto visible "Desc. %" y agrega contexto solo para lectores.
-        var descuento = EtiquetasPara(html, "txt-descuento-item").Single();
-        Assert.Contains("Desc.", TextoVisible(descuento));
-        Assert.Contains("sr-only", descuento);
+        // Precio desde/hasta, fechas del cheque, domicilio del cliente y de la entrega: dos campos no pueden llamarse igual.
+        var nombres = ConEtiquetaVisible.Select(id => TextoVisible(EtiquetasPara(html, id).Single())).ToList();
+        var repetidos = nombres.GroupBy(n => n, StringComparer.OrdinalIgnoreCase).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+        Assert.True(repetidos.Count == 0, $"Etiquetas repetidas: {string.Join(", ", repetidos)}");
     }
 
     [Fact]
-    public async Task Create_NoHayIdsDuplicados_NiLabelForHuerfanos()
+    public async Task Formulario_NoHayIdsDuplicados_NiLabelForHuerfanos()
     {
-        var html = await GetCreateHtmlAsync();
+        var html = await GetFormularioHtmlAsync();
 
         var ids = Regex.Matches(html, "<[a-zA-Z][^>]*?\\sid=\"([^\"]+)\"")
             .Select(m => m.Groups[1].Value)
@@ -117,9 +111,9 @@ public class VentaCreateNombresAccesiblesHttpTests : IClassFixture<CustomWebAppl
     }
 
     [Fact]
-    public async Task Create_NombresDeCamposEnviadosNoCambian()
+    public async Task Formulario_NombresDeCamposEnviadosNoCambian()
     {
-        var html = await GetCreateHtmlAsync();
+        var html = await GetFormularioHtmlAsync();
 
         // Contrato de binding: los name que viajan en el POST son los de siempre.
         var esperados = new Dictionary<string, string>
@@ -132,6 +126,8 @@ public class VentaCreateNombresAccesiblesHttpTests : IClassFixture<CustomWebAppl
             ["txt-fecha-vencimiento-cheque"] = "DatosCheque.FechaVencimiento",
             ["txt-monto-cheque"] = "DatosCheque.Monto",
             ["txt-excepcion-documental"] = "MotivoExcepcionDocumentalCreate",
+            ["select-tipo-factura"] = "tipoFactura",
+            ["envio-domicilio"] = "Envio.Domicilio",
         };
 
         foreach (var (id, name) in esperados)
@@ -148,13 +144,13 @@ public class VentaCreateNombresAccesiblesHttpTests : IClassFixture<CustomWebAppl
 
     // ───────────────────────── helpers ─────────────────────────
 
-    private async Task<string> GetCreateHtmlAsync()
+    private async Task<string> GetFormularioHtmlAsync()
     {
         await _factory.SeedTestUserAsync();
         await SeedCajaAbiertaAsync();
         var client = _factory.CreateAuthenticatedClient();
 
-        var response = await client.GetAsync("/Venta/Create");
+        var response = await client.GetAsync($"/Venta/Edit/{await SeedVentaAsync()}");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
         Assert.Contains("id=\"venta-form\"", html);
@@ -164,7 +160,7 @@ public class VentaCreateNombresAccesiblesHttpTests : IClassFixture<CustomWebAppl
     private static string? TagDelControl(string html, string id)
     {
         var m = Regex.Match(html,
-            "<(?:input|select|textarea)\\b[^>]*?\\sid=\"" + Regex.Escape(id) + "\"[^>]*>",
+            "<(?:input|select|textarea|output)\\b[^>]*?\\sid=\"" + Regex.Escape(id) + "\"[^>]*>",
             RegexOptions.Singleline);
         return m.Success ? m.Value : null;
     }
@@ -191,6 +187,29 @@ public class VentaCreateNombresAccesiblesHttpTests : IClassFixture<CustomWebAppl
         var sinSrOnly = Regex.Replace(labelHtml, "<span[^>]*sr-only[^>]*>.*?</span>", string.Empty, RegexOptions.Singleline);
         var sinTags = Regex.Replace(sinSrOnly, "<[^>]+>", " ");
         return Regex.Replace(sinTags, "\\s+", " ").Trim();
+    }
+
+    private async Task<int> SeedVentaAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        await using var context = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+        var n = Guid.NewGuid().ToString("N")[..8];
+        var producto = new Producto
+        {
+            Codigo = $"A11Y{n}", Nombre = "Producto accesible", PrecioVenta = 121m, StockActual = 5, PorcentajeIVA = 21m, Activo = true,
+            Categoria = new Categoria { Codigo = $"CA{n}", Nombre = $"Categoría {n}", Activo = true },
+            Marca = new Marca { Codigo = $"MA{n}", Nombre = $"Marca {n}", Activo = true }
+        };
+        var venta = new Venta
+        {
+            Cliente = new Cliente { Nombre = "Nombres", Apellido = "Accesibles", NumeroDocumento = $"9{Random.Shared.Next(1000000, 9999999)}" },
+            Numero = $"VA-{n}", FechaVenta = DateTime.UtcNow, Estado = EstadoVenta.Presupuesto, TipoPago = TipoPago.Efectivo,
+            Subtotal = 100m, IVA = 21m, Total = 121m, EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere
+        };
+        venta.Detalles.Add(new VentaDetalle { Producto = producto, Cantidad = 1, PrecioUnitario = 121m, Subtotal = 121m, PorcentajeIVA = 21m });
+        context.Ventas.Add(venta);
+        await context.SaveChangesAsync();
+        return venta.Id;
     }
 
     private async Task SeedCajaAbiertaAsync()

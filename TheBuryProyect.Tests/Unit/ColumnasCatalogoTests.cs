@@ -10,7 +10,7 @@ namespace TheBuryProject.Tests.Unit;
 /// </summary>
 public class ColumnasCatalogoTests
 {
-    private static string[] Claves(IEnumerable<ColumnaCatalogo> columnas) => columnas.Select(c => c.Clave).ToArray();
+    private static string[] Claves(IEnumerable<ColumnaTabla> columnas) => columnas.Select(c => c.Clave).ToArray();
 
     [Fact]
     public void Para_SinCotizacion_NoHayColumnasEnDolares()

@@ -14,22 +14,14 @@ public sealed class VentaCreditoRedesignVisualUiContractTests
     // ── Hallazgos confirmados en vivo con Playwright MCP ────────────────────────────────
 
     [Fact]
-    public void VentaPageWizardCss_CreditoEstadoRowGanaSobreHiddenDeTailwind()
+    public void VentaPageWizardCss_LoOcultoGanaSobreElDisplayDelModulo()
     {
-        // CSS Cascade Layers: .hidden de Tailwind v4 vive dentro de @layer utilities, así
-        // que una regla sin capa (.credito-estado-row, display:flex) le gana siempre,
-        // regardless de especificidad. Confirmado en vivo: #estado-riesgo-row aparecía
-        // visible con "Riesgo ·" (sin dot/label/tag) antes de que el semáforo tuviera datos.
-        // Mismo patrón que credito-module.css ya documentaba para .ph (CreditoModuleCss_
-        // FuerzaHiddenSobreCualquierOtraClaseDeDisplay).
+        // CSS Cascade Layers: .hidden de Tailwind v4 vive dentro de @layer utilities, así que una regla sin capa
+        // (display:flex/grid) le gana siempre. Confirmado en vivo: #estado-riesgo-row aparecía visible con "Riesgo ·"
+        // antes de que el semáforo tuviera datos.
         var css = ReadCss("venta-page-wizard.css");
 
-        Assert.Contains(".credito-estado-row.hidden", css);
-
-        var idxRow = css.IndexOf(".credito-estado-row,", StringComparison.Ordinal);
-        var idxHiddenOverride = css.IndexOf(".credito-estado-row.hidden", StringComparison.Ordinal);
-        Assert.True(idxRow >= 0 && idxHiddenOverride > idxRow,
-            "El override de .hidden debe declararse después de la regla base .credito-estado-row.");
+        Assert.Matches(@":is\(\.venta-completar[^)]*\) :is\(\.hidden, \[hidden\]\) \{\s*display: none !important;", css);
     }
 
     [Fact]
@@ -53,11 +45,12 @@ public sealed class VentaCreditoRedesignVisualUiContractTests
     // ── Estado del crédito: una sola superficie, sin las cards/wrappers eliminados ─────
 
     [Fact]
-    public void VentaWizardForm_EstadoDelCreditoReemplazaVerificacionCrediticiaComoTitulo()
+    public void VentaWizardForm_ElCreditoTieneUnSoloTitulo()
     {
         var view = ReadVenta("_VentaWizardForm.cshtml");
 
-        Assert.Contains("Estado del crédito", view);
+        Assert.Equal(1, CountOccurrences(view, ">Crédito del cliente</h3>"));
+        Assert.DoesNotContain("Verificación crediticia", view);
         Assert.Contains("id=\"panel-verificacion-crediticia\"", view);
     }
 
@@ -73,20 +66,21 @@ public sealed class VentaCreditoRedesignVisualUiContractTests
     }
 
     [Fact]
-    public void VentaWizardForm_EstadoDelCreditoNoTieneDetailsPropios()
+    public void VentaWizardForm_ElCreditoSoloPliegaElLimite_NuncaUnaCondicionPendiente()
     {
-        // "Ver límite y utilizado" y "Ver motivo" se eliminaron de Crédito (compactados a
-        // fila siempre visible / movidos a Revisión sin duplicar). Los únicos <details>
-        // que deben sobrevivir en todo el archivo son los de Revisión (detalle financiero +
-        // evaluación, sin tocar) y el de Observaciones en el sidebar.
+        // Límite y utilizado son consulta: van plegados. Cupo, documentación, mora, otros motivos y la excepción se ven sin abrir nada.
         var view = ReadVenta("_VentaWizardForm.cshtml");
 
         var inicioCredito = view.IndexOf("id=\"panel-verificacion-crediticia\"", StringComparison.Ordinal);
-        var inicioRevision = view.IndexOf("id=\"step-panel-revision\"", StringComparison.Ordinal);
-        Assert.True(inicioCredito >= 0 && inicioRevision > inicioCredito);
+        var finCredito = view.IndexOf("id=\"paso-entrega\"", StringComparison.Ordinal);
+        Assert.True(inicioCredito >= 0 && finCredito > inicioCredito);
 
-        var bloqueCredito = view[inicioCredito..inicioRevision];
-        Assert.DoesNotContain("<details", bloqueCredito);
+        var bloqueCredito = view[inicioCredito..finCredito];
+        Assert.Equal(1, CountOccurrences(bloqueCredito, "<details"));
+        var plegado = bloqueCredito[bloqueCredito.IndexOf("<details", StringComparison.Ordinal)..bloqueCredito.IndexOf("</details>", StringComparison.Ordinal)];
+        Assert.Contains("id=\"verificacion-limite\"", plegado);
+        Assert.Contains("id=\"verificacion-utilizado\"", plegado);
+        Assert.DoesNotContain("id=\"panel-", plegado);
     }
 
     [Fact]
@@ -98,7 +92,7 @@ public sealed class VentaCreditoRedesignVisualUiContractTests
         {
             "panel-resultado-verificacion", "verificacion-badge", "verificacion-estado",
             "verificacion-saldo", "verificacion-limite", "verificacion-utilizado",
-            "verificacion-barra", "panel-cupo-insuficiente", "cupo-insuficiente-detalle",
+            "panel-cupo-insuficiente", "cupo-insuficiente-detalle",
             "panel-documentacion-faltante", "lista-docs-faltantes", "btn-cargar-documentacion",
             "panel-excepcion-crediticia", "panel-alerta-mora", "alerta-mora-titulo",
             "alerta-mora-texto", "panel-motivos", "lista-motivos",
@@ -193,38 +187,23 @@ public sealed class VentaCreditoRedesignVisualUiContractTests
         Assert.Contains("document.getElementById('estado-riesgo-row')", js);
     }
 
-    // ── CTA: sidebar no compite con el CTA contextual durante Crédito ──────────────────
+    // ── Lo que falta del crédito se dice nombrando el botón que lo resuelve ────────────
 
     [Fact]
-    public void VentaWizardForm_SidebarTotalesTieneIdParaOcultarseSoloEnCredito()
-    {
-        var view = ReadVenta("_VentaWizardForm.cshtml");
-
-        Assert.Contains("id=\"venta-sidebar-totales\"", view);
-        Assert.Contains("class=\"vm-totals", view);
-    }
-
-    [Fact]
-    public void VentaPageWizardJs_StateMachineDeCreditoNoComparteCopyConSidebarDuranteElPaso()
+    public void VentaPageWizardJs_ConElCreditoSinResolver_DiceQueFalta_YLlevaAlBotonReal()
     {
         var js = ReadJs("venta-page-wizard.js");
 
-        Assert.Contains("scoreDisponible", js);
-        Assert.Contains("'guardar-configuracion'", js);
-        Assert.Contains("'continuar-revision'", js);
-        Assert.Contains("sidebarTotales.hidden = esCredito", js);
-        Assert.Contains("if (btnConfirmarLabel && !esCredito)", js);
-
-        // Delegan en los botones reales que sí ejecutan la acción (no reimplementan lógica).
+        // El asistente no ejecuta la acción del crédito ni cambia de nombre: señala el botón que la hace.
         Assert.Contains("document.querySelector('[data-credito-embebido-confirmar]')", js);
-        Assert.Contains("document.querySelector('[data-credito-embebido-continuar-revision]')", js);
-
-        // Hallazgo en vivo (Playwright, cliente con documentación+mora+cupo bloqueados): con
-        // SCORE ya corrido pero el cliente todavía bloqueado, el fragmento embebido responde
-        // con error y nunca renderiza data-credito-embebido-confirmar — sin fallback, el CTA
-        // "Guardar configuración" quedaba en un no-op silencioso al clickear.
-        Assert.Contains("mostrarRequisitoCredito(", js);
-        Assert.Contains("Resolvé los bloqueantes de crédito", js);
+        Assert.Contains("`Falta guardar las cuotas: tocá «${textoDelBoton(guardarPlan)}».`", js);
+        Assert.Contains("'Falta elegir las cuotas del crédito.'", js);
+        // Cliente bloqueado o venta sin autorizar: hay aviso, nunca un botón que no hace nada.
+        Assert.Contains("'Alguien tiene que autorizar esta venta antes de elegir las cuotas.'", js);
+        // Cambiar productos, cliente o entrega deja sin efecto las cuotas guardadas.
+        Assert.Contains("'Cambió la venta: volvé a guardar las cuotas del crédito.'", js);
+        // Y no se confirma sin el contrato generado.
+        Assert.Contains("'Falta generar el contrato.'", js);
     }
 
     private static int CountOccurrences(string haystack, string needle)

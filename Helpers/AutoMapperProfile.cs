@@ -258,6 +258,7 @@ namespace TheBuryProject.Helpers
             // =======================
             CreateMap<Venta, VentaViewModel>()
                 .ForMember(dest => dest.CotizacionOperacion, opt => opt.MapFrom(src => src.CotizacionAplicada))
+                .ForMember(dest => dest.CotizacionGuardadaId, opt => opt.MapFrom(src => src.CotizacionOrigenId))
                 // P-02 / C15: FechaVenta se guarda como instante UTC; las pantallas (y el formulario de edición) usan la hora comercial argentina.
                 .ForMember(dest => dest.FechaVenta, opt => opt.MapFrom(src => FechaComercial.AComercial(src.FechaVenta)))
                 // VENTA-DETAILS-DUPLICACION-01 (H11): ToDisplayName() incrusta "- DNI: ..."

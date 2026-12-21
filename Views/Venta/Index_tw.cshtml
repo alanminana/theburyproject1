@@ -1,997 +1,179 @@
-@model IEnumerable<TheBuryProject.ViewModels.VentaViewModel>
+@model IEnumerable<VentaViewModel>
 @{
-    ViewData["Title"] = "Centro de Ventas";
-    ViewData["MetaDescription"] = "Gestión de ventas, cotizaciones, presupuestos, autorizaciones y devoluciones del sistema ERP TheBuryProject.";
+    ViewData["Title"] = "Ventas";
+    ViewData["MetaDescription"] = "Listado de ventas: buscar, filtrar y abrir cada venta.";
 
-    var ventas = Model?.ToList() ?? new List<TheBuryProject.ViewModels.VentaViewModel>();
-    var filter = ViewBag.Filter as TheBuryProject.ViewModels.VentaFilterViewModel
-                 ?? new TheBuryProject.ViewModels.VentaFilterViewModel();
+    // Sin datos (falla al cargar) la pantalla igual se muestra, con su aviso.
+    var filtro = ViewBag.Filter as VentaFilterViewModel ?? new VentaFilterViewModel();
     var puedeCrear = (bool?)ViewBag.PuedeCrearVenta ?? false;
-    var puedeOperarVentas = (bool?)ViewBag.PuedeOperarVentas ?? false;
-    var turnoVencido = ViewBag.TurnoVencido as string;
-    // Estado real de las cajas: decide qué acción ofrece el aviso (crear / ver / abrir).
-    var dispCajas = ViewBag.CajaDisponibilidad as TheBuryProject.ViewModels.CajaDisponibilidad;
-    var estadoCajas = dispCajas?.Estado ?? TheBuryProject.ViewModels.EstadoCajasSistema.DisponibleSinTurno;
-    var puedeCrearCaja = User.TienePermiso("caja", "create");
-    var puedeVerDevoluciones = User.TienePermiso("devoluciones", "view");
-    var puedeCrearDevoluciones = User.TienePermiso("devoluciones", "create");
-    var puedeCancelarVentas = User.TienePermiso("ventas", "cancel");
-    var pendientesAutorizacion = ventas.Count(v => v.EstadoAutorizacion == EstadoAutorizacionVenta.PendienteAutorizacion);
-    // Debe cubrir todo filtro que VentaService.GetAllAsync efectivamente aplica (incluye ClienteId y
-    // EstadoEnvio, que llegan por querystring aunque no tengan control en la barra de filtros).
-    var filtroActivo = !string.IsNullOrEmpty(filter.Numero) || filter.FechaDesde != null || filter.FechaHasta != null
-                    || filter.Estado != null || filter.TipoPago != null || filter.EstadoAutorizacion != null
-                    || filter.ClienteId != null || filter.EstadoEnvio != null;
-    const string avisoTextoDerivado = "Este listado muestra solo lo que coincide con los filtros de Operaciones.";
-    var fechaDesdeStr = filter.FechaDesde?.ToString("yyyy-MM-dd") ?? "";
-    var fechaHastaStr = filter.FechaHasta?.ToString("yyyy-MM-dd") ?? "";
-    var cotizacionesPresupuestos = ventas
-        .Where(v => v.Estado == EstadoVenta.Cotizacion || v.Estado == EstadoVenta.Presupuesto)
-        .ToList();
-    var devolucionesElegibles = ventas
-        .Where(v => puedeCrearDevoluciones && puedeOperarVentas && v.PuedeCrearDevolucion && v.Estado != EstadoVenta.Cancelada)
-        .ToList();
-    // ENVIO-ML6: envíos que todavía no llegaron a un estado terminal (Entregado/
-    // Cancelado), derivados en memoria del mismo "ventas" ya cargado — mismo patrón que
-    // cotizacionesPresupuestos/devolucionesElegibles, sin acción de controller nueva.
-    var enviosPendientes = ventas
-        .Where(v => v.Envio != null && !v.Envio.EsTerminal && v.Estado != EstadoVenta.Cancelada)
-        .OrderBy(v => v.Envio!.FechaProgramada ?? v.FechaVenta)
-        .ToList();
-    // Historial de envíos cerrados (entregados/cancelados, incluida venta cancelada): lo arma el
-    // controller por mes calendario (mes en curso completo por defecto, o el mes elegido con el
-    // buscador), independiente de los filtros de Operaciones.
-    var enviosHistorial = ViewBag.EnviosHistorial as List<TheBuryProject.Models.Entities.VentaEnvio>
-                          ?? new List<TheBuryProject.Models.Entities.VentaEnvio>();
-    var enviosMes = ViewBag.EnviosMes is DateTime mesViewBag
-        ? mesViewBag
-        : new DateTime(Reloj.HoyComercial.Year, Reloj.HoyComercial.Month, 1);
-    var mesEnCurso = new DateTime(Reloj.HoyComercial.Year, Reloj.HoyComercial.Month, 1);
-    var esMesEnCurso = enviosMes == mesEnCurso;
-    var esMesAnterior = enviosMes == mesEnCurso.AddMonths(-1);
-    var nombreMes = enviosMes.ToString("MMMM yyyy", new System.Globalization.CultureInfo("es-AR"));
+    var puedeOperar = (bool?)ViewBag.PuedeOperarVentas ?? false;
+    var permisos = PermisosVentaUi.De(User, puedeOperar, puedeCrear, editarEsta: false);
+    var puedeDevolver = permisos.Operar && permisos.Devolver;
+    var porEntregar = filtro.Vista == VistaVentas.PorEntregar;
+    var columnas = ColumnasVentas.Para(porEntregar);
 
-    // VENTA-UI-04B: paginación server-rendered en memoria, solo para Operaciones.
-    // "ventas" (arriba) sigue siendo el conjunto filtrado completo para KPIs y tabs;
-    // "ventasPagina" es el recorte de 20 que ya llega calculado desde el controller.
-    var paginacion = ViewBag.Paginacion as TheBuryProject.ViewModels.PaginatedResult<TheBuryProject.ViewModels.VentaViewModel>
-                     ?? new TheBuryProject.ViewModels.PaginatedResult<TheBuryProject.ViewModels.VentaViewModel>
-                     {
-                         Items = ventas,
-                         TotalRecords = ventas.Count,
-                         PageNumber = 1,
-                         PageSize = ventas.Count > 0 ? ventas.Count : 20
-                     };
-    var ventasPagina = paginacion.Items;
-
-    // Base de querystring para los links del paginador: mismos filtros vigentes,
-    // sin PageNumber (se agrega por link) y sin PageSize (queda fijo en 20 en el
-    // controller aunque no se pase explícito).
-    var paginacionRouteBase = new Dictionary<string, string>();
-    if (filter.ClienteId.HasValue) paginacionRouteBase["ClienteId"] = filter.ClienteId.Value.ToString();
-    if (!string.IsNullOrWhiteSpace(filter.Numero)) paginacionRouteBase["Numero"] = filter.Numero;
-    if (!string.IsNullOrWhiteSpace(fechaDesdeStr)) paginacionRouteBase["FechaDesde"] = fechaDesdeStr;
-    if (!string.IsNullOrWhiteSpace(fechaHastaStr)) paginacionRouteBase["FechaHasta"] = fechaHastaStr;
-    if (filter.Estado.HasValue) paginacionRouteBase["Estado"] = filter.Estado.Value.ToString();
-    if (filter.TipoPago.HasValue) paginacionRouteBase["TipoPago"] = filter.TipoPago.Value.ToString();
-    if (filter.EstadoAutorizacion.HasValue) paginacionRouteBase["EstadoAutorizacion"] = filter.EstadoAutorizacion.Value.ToString();
+    var ordenActual = filtro.OrderBy?.ToLowerInvariant();
+    var texto = filtro.Buscar ?? filtro.Numero;
+    var enPanel = new[] { filtro.FechaDesde != null, filtro.FechaHasta != null, filtro.Estado != null, filtro.TipoPago != null, filtro.EstadoAutorizacion != null }.Count(x => x);
 }
 
-@functions {
-    private static string EstadoLabel(EstadoVenta estado, string fallback) => estado switch
-    {
-        EstadoVenta.Cotizacion => "Cotización",
-        EstadoVenta.Presupuesto => "Presupuesto",
-        EstadoVenta.Confirmada => "Confirmada",
-        EstadoVenta.Facturada => "Facturada",
-        EstadoVenta.Entregada => "Entregada",
-        EstadoVenta.Cancelada => "Cancelada",
-        EstadoVenta.PendienteRequisitos => "Pend. requisitos",
-        EstadoVenta.PendienteFinanciacion => "Pend. financiación",
-        _ => fallback
-    };
+<div id="venta-index-rework" class="erp-legible erp-listado">
+    <h1 class="sr-only">Ventas</h1>
 
-    private static string EstadoPillClass(EstadoVenta estado) => estado switch
+    @if (!puedeOperar)
     {
-        EstadoVenta.Cotizacion => "pill-cyan",
-        EstadoVenta.Presupuesto => "pill-blue",
-        EstadoVenta.Confirmada => "pill-green",
-        EstadoVenta.Facturada => "pill-green",
-        EstadoVenta.Entregada => "pill-purple",
-        EstadoVenta.Cancelada => "pill-red",
-        EstadoVenta.PendienteRequisitos => "pill-amber",
-        EstadoVenta.PendienteFinanciacion => "pill-amber",
-        _ => "pill-slate"
-    };
-
-    private static string AutorizacionLabel(EstadoAutorizacionVenta estado, string fallback) => estado switch
-    {
-        EstadoAutorizacionVenta.NoRequiere => "No requiere",
-        EstadoAutorizacionVenta.PendienteAutorizacion => "Pendiente",
-        EstadoAutorizacionVenta.Autorizada => "Autorizada",
-        EstadoAutorizacionVenta.Rechazada => "Rechazada",
-        _ => fallback
-    };
-
-    private static string AutorizacionPillClass(EstadoAutorizacionVenta estado) => estado switch
-    {
-        EstadoAutorizacionVenta.NoRequiere => "pill-slate",
-        EstadoAutorizacionVenta.PendienteAutorizacion => "pill-amber",
-        EstadoAutorizacionVenta.Autorizada => "pill-green",
-        EstadoAutorizacionVenta.Rechazada => "pill-red",
-        _ => "pill-slate"
-    };
-
-    private static string TipoPagoLabel(TipoPago tipoPago) => tipoPago switch
-    {
-        TipoPago.Efectivo => "Efectivo",
-        TipoPago.Transferencia => "Transferencia",
-        TipoPago.TarjetaDebito => "Tarjeta débito",
-        TipoPago.TarjetaCredito => "Tarjeta crédito",
-        TipoPago.Cheque => "Cheque",
-        TipoPago.CreditoPersonal => "Crédito personal",
-        TipoPago.MercadoPago => "Mercado Pago",
-        TipoPago.CuentaCorriente => "Cuenta corriente",
-        TipoPago.NotaCredito => "Nota de crédito",
-        TipoPago.Tarjeta => "Tarjeta",
-        _ => tipoPago.ToString()
-    };
-
-    // VENTA-UI-05B: disponibilidad de acciones por venta, compartida entre la tabla
-    // desktop y las cards mobile para que ambas representaciones nunca diverjan.
-    private static (bool EsCancelada, bool PuedeDevolver, bool PuedeCancelar) ResolverAccionesVenta(
-        TheBuryProject.ViewModels.VentaViewModel v,
-        bool puedeOperarVentas,
-        bool puedeCrearDevoluciones,
-        bool puedeCancelarVentas)
-    {
-        var esCancelada = v.Estado == EstadoVenta.Cancelada;
-        var puedeDevolver = puedeOperarVentas && puedeCrearDevoluciones && v.PuedeCrearDevolucion && !esCancelada;
-        var puedeCancelar = puedeCancelarVentas && puedeOperarVentas && v.PuedeCancelar && !esCancelada;
-        return (esCancelada, puedeDevolver, puedeCancelar);
+        <partial name="_CajaRequeridaAviso" model="puedeCrear" />
     }
 
-    // VENTA-UI-04B: helpers del paginador de Operaciones (solo construyen los links;
-    // el recorte de datos ya llegó calculado desde el controller).
-    private static Dictionary<string, string> PaginaRouteData(Dictionary<string, string> baseRoute, int pagina)
+    @if (TempData["Success"] is string exito)
     {
-        var datos = new Dictionary<string, string>(baseRoute)
-        {
-            ["PageNumber"] = pagina.ToString()
-        };
-        return datos;
+        <div class="toast-msg alert-erp alert-erp-success" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <span>@exito</span>
+        </div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="toast-msg alert-erp alert-erp-error" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <span>@error</span>
+        </div>
+    }
+    @if (TempData["Warning"] is string aviso)
+    {
+        <div class="toast-msg alert-erp alert-erp-warning" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+            <span>@aviso</span>
+        </div>
     }
 
-    private static List<int> PaginaVentanaNumeros(int paginaActual, int totalPaginas)
+    <section class="card-erp-panel" aria-label="Listado de ventas">
+        <div class="erp-listado__barra">
+            <form asp-action="Index" method="get" data-listado="ventas-resultados" class="erp-listado__buscar" role="search">
+                @if (filtro.Vista != VistaVentas.Todas)
+                {
+                    <input type="hidden" name="Vista" value="@filtro.Vista" />
+                }
+                @if (filtro.ClienteId != null)
+                {
+                    <input type="hidden" name="ClienteId" value="@filtro.ClienteId" />
+                }
+                @if (filtro.EstadoEnvio != null)
+                {
+                    <input type="hidden" name="EstadoEnvio" value="@filtro.EstadoEnvio" />
+                }
+                @if (ordenActual != null)
+                {
+                    <input type="hidden" name="OrderBy" value="@ordenActual" />
+                    <input type="hidden" name="OrderDirection" value="@filtro.OrderDirection" />
+                }
+                <label class="sr-only" for="venta-buscar">Buscar por número de venta, cliente o documento</label>
+                <input id="venta-buscar" class="input-erp" type="search" name="Buscar" value="@texto" autocomplete="off"
+                       placeholder="Número, cliente o documento" />
+                <button type="submit" class="btn-erp-secondary">
+                    <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                    Buscar
+                </button>
+                <button type="button" class="btn-erp-ghost" popovertarget="ventas-filtros">
+                    <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                    Más filtros@(enPanel > 0 ? $" ({enPanel})" : "")
+                </button>
+
+                <div id="ventas-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">
+                    <div class="erp-campos">
+                        <div class="erp-campo">
+                            <label for="venta-filtro-desde">Desde</label>
+                            <input id="venta-filtro-desde" class="input-erp" type="date" name="FechaDesde" value="@filtro.FechaDesde?.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="erp-campo">
+                            <label for="venta-filtro-hasta">Hasta</label>
+                            <input id="venta-filtro-hasta" class="input-erp" type="date" name="FechaHasta" value="@filtro.FechaHasta?.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="erp-campo">
+                            <label for="venta-filtro-estado">Estado</label>
+                            <select id="venta-filtro-estado" class="select-erp" name="Estado">
+                                <option value="">Todos</option>
+                                @foreach (var opcion in VentaEstadoUi.EstadosParaFiltrar(filtro.Estado))
+                                {
+                                    <option value="@opcion" selected="@(filtro.Estado == opcion)">@VentaEstadoUi.Texto(opcion)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="venta-filtro-pago">Forma de pago</label>
+                            <select id="venta-filtro-pago" class="select-erp" name="TipoPago">
+                                <option value="">Todas</option>
+                                @foreach (var opcion in VentaEstadoUi.FormasDePago)
+                                {
+                                    <option value="@opcion" selected="@(filtro.TipoPago == opcion)">@VentaEstadoUi.FormaDePago(opcion)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="venta-filtro-autorizacion">Autorización</label>
+                            <select id="venta-filtro-autorizacion" class="select-erp" name="EstadoAutorizacion">
+                                <option value="">Todas</option>
+                                @foreach (var opcion in Enum.GetValues<EstadoAutorizacionVenta>())
+                                {
+                                    <option value="@opcion" selected="@(filtro.EstadoAutorizacion == opcion)">@VentaEstadoUi.Autorizacion(opcion)</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="erp-listado__filtros-pie">
+                        <button type="submit" class="btn-erp-primary">Aplicar filtros</button>
+                    </div>
+                </div>
+            </form>
+
+            @if (puedeCrear)
+            {
+                <a asp-controller="Venta" asp-action="Create" class="btn-erp-primary erp-listado__nueva">
+                    <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                    Nueva venta
+                </a>
+            }
+            else
+            {
+                <button type="button" data-action="nueva-venta-bloqueada" class="btn-erp-primary erp-listado__nueva">
+                    <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                    Nueva venta
+                </button>
+            }
+        </div>
+
+        @* Al buscar se vuelve a pedir solo esta región (?parcial=true, erp-listado.js). *@
+        <partial name="_VentasResultados" />
+    </section>
+
+    @if (porEntregar)
     {
-        var numeros = new List<int>();
-        if (totalPaginas <= 0)
-            return numeros;
-
-        if (totalPaginas <= 7)
-        {
-            for (var p = 1; p <= totalPaginas; p++) numeros.Add(p);
-            return numeros;
-        }
-
-        const int elipsis = -1;
-        numeros.Add(1);
-
-        var inicioVentana = Math.Max(2, paginaActual - 1);
-        var finVentana = Math.Min(totalPaginas - 1, paginaActual + 1);
-
-        if (inicioVentana > 2) numeros.Add(elipsis);
-        for (var p = inicioVentana; p <= finVentana; p++) numeros.Add(p);
-        if (finVentana < totalPaginas - 1) numeros.Add(elipsis);
-
-        numeros.Add(totalPaginas);
-        return numeros;
+        <partial name="_EntregasCerradas" />
     }
+</div>
+
+@* Fuera de la región que se reemplaza. *@
+<partial name="_TablaColumnasPanel" model='new PanelColumnas("ventas-columnas", porEntregar ? "ventas:por-entregar" : "ventas:listado", "#ventas-resultados .erp-listado__tabla",
+    columnas, "Elegí cuáles ver, en qué orden y con qué ancho. La venta, el cliente, el estado y el total están siempre.", Evento: "listado:resultados")' />
+
+@if (puedeDevolver)
+{
+    <partial name="_VentaDevolucionModal" />
 }
 
-<div id="venta-index-rework" class="venta-index-shell">
-    <h1 class="sr-only">Centro de Ventas</h1>
-    @if (!puedeOperarVentas)
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-tabla-columnas.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/ventas-index.css" asp-append-version="true" />
+}
+
+@section Scripts {
+    <script src="~/js/venta-module.js" asp-append-version="true"></script>
+    <script src="~/js/erp-tabla-columnas.js" asp-append-version="true"></script>
+    <script src="~/js/erp-listado.js" asp-append-version="true"></script>
+    <script src="~/js/venta-index.js" asp-append-version="true"></script>
+    @if (puedeDevolver)
     {
-        <section id="panel-caja-cerrada" class="card card-alert card-alert-amber" role="status">
-            <div class="card-alert__icon">
-                <span class="material-symbols-outlined">point_of_sale</span>
-            </div>
-            <div class="card-alert__body">
-                <p class="label">Caja requerida</p>
-                @if (turnoVencido != null)
-                {
-                    <h2>Turno de caja vencido</h2>
-                    <p>Su turno anterior sigue abierto (<strong>@turnoVencido</strong>). Ciérrelo desde Cajas para poder abrir uno nuevo y operar ventas.</p>
-                }
-                else if (estadoCajas == TheBuryProject.ViewModels.EstadoCajasSistema.SinCajas)
-                {
-                    <h2>No hay cajas configuradas</h2>
-                    <p>Para comenzar a vender primero tenés que crear una caja.</p>
-                }
-                else if (estadoCajas == TheBuryProject.ViewModels.EstadoCajasSistema.SinDisponibles)
-                {
-                    <h2>No hay cajas disponibles</h2>
-                    <p>Las cajas existentes están inactivas o ya tienen un turno abierto.</p>
-                }
-                else
-                {
-                    <h2>Caja requerida</h2>
-                    <p>Necesitás abrir una caja para registrar operaciones de venta.</p>
-                }
-            </div>
-            <div class="card-alert__actions">
-                @if (turnoVencido != null)
-                {
-                    <a id="btn-cerrar-turno-vencido" asp-controller="Caja" asp-action="Index" class="btn btn-amber no-underline">
-                        <span class="material-symbols-outlined">point_of_sale</span>
-                        Ir a cerrar el turno
-                    </a>
-                }
-                else if (estadoCajas == TheBuryProject.ViewModels.EstadoCajasSistema.SinCajas)
-                {
-                    @if (puedeCrearCaja)
-                    {
-                        <a id="btn-crear-caja" asp-controller="Caja" asp-action="Create" asp-route-origen="ventas" class="btn btn-amber no-underline">
-                            <span class="material-symbols-outlined">add</span>
-                            Crear caja
-                        </a>
-                    }
-                    <a asp-controller="Caja" asp-action="Index" class="btn btn-ghost no-underline">
-                        <span class="material-symbols-outlined">point_of_sale</span>
-                        Ver cajas
-                    </a>
-                }
-                else if (estadoCajas == TheBuryProject.ViewModels.EstadoCajasSistema.SinDisponibles)
-                {
-                    <a id="btn-ver-cajas" asp-controller="Caja" asp-action="Index" class="btn btn-amber no-underline">
-                        <span class="material-symbols-outlined">point_of_sale</span>
-                        Ver cajas
-                    </a>
-                }
-                else
-                {
-                    <a id="btn-abrir-caja" asp-controller="Caja" asp-action="Abrir" asp-route-origen="ventas" class="btn btn-amber no-underline">
-                        <span class="material-symbols-outlined">lock_open</span>
-                        Abrir caja
-                    </a>
-                    <a asp-controller="Caja" asp-action="Index" class="btn btn-ghost no-underline">
-                        <span class="material-symbols-outlined">point_of_sale</span>
-                        Ver cajas
-                    </a>
-                }
-            </div>
-            </section>
-        }
-
-        @if (TempData["Success"] != null)
-        {
-            <div class="toast-msg card card-alert card-alert-green" role="status">
-                <span class="material-symbols-outlined">check_circle</span>
-                <span>@TempData["Success"]</span>
-            </div>
-        }
-        @if (TempData["Error"] != null)
-        {
-            <div class="toast-msg card card-alert card-alert-red" role="alert">
-                <span class="material-symbols-outlined">error</span>
-                <span>@TempData["Error"]</span>
-            </div>
-        }
-        @if (TempData["Warning"] != null)
-        {
-            <div class="toast-msg card card-alert card-alert-amber" role="alert">
-                <span class="material-symbols-outlined">warning</span>
-                <span>@TempData["Warning"]</span>
-            </div>
-        }
-
-        <!-- Header de página (ERP-UI-STANDARD §4, patrón sin hero — ver Catálogo/Index_tw.cshtml):
-             sin card de título propio; el título ya aparece en la barra superior global
-             (_Layout.cshtml). Las acciones se integran a la barra de tabs del mismo card de
-             contenido. -->
-        <section class="card tabs-card">
-            <div class="tabs-bar">
-                <div class="tabs-scroll-shell" data-oc-scroll data-oc-scroll-shell>
-                    <div data-oc-scroll-fade="left" hidden></div>
-                    <div data-oc-scroll-fade="right" hidden></div>
-                    <div class="tabs-scroll" role="tablist" aria-label="Secciones del Centro de Ventas" data-oc-scroll-region>
-                    <button type="button" id="tab-operaciones" class="tab-btn is-active" role="tab" aria-selected="true"
-                            aria-controls="panel-operaciones" data-venta-tab="operaciones">
-                        <span class="material-symbols-outlined">table_rows</span>
-                        Operaciones
-                    </button>
-                    <button type="button" id="tab-pendientes" class="tab-btn" role="tab" aria-selected="false"
-                            aria-controls="panel-pendientes" data-venta-tab="pendientes">
-                        <span class="material-symbols-outlined">pending_actions</span>
-                        Pendientes
-                        @if (pendientesAutorizacion > 0)
-                        {
-                            <span class="tab-btn__count">@pendientesAutorizacion</span>
-                        }
-                    </button>
-                    <button type="button" id="tab-cotizaciones" class="tab-btn" role="tab" aria-selected="false"
-                            aria-controls="panel-cotizaciones" data-venta-tab="cotizaciones">
-                        <span class="material-symbols-outlined">request_quote</span>
-                        Cotizaciones y presupuestos
-                    </button>
-                    <button type="button" id="tab-devoluciones" class="tab-btn" role="tab" aria-selected="false"
-                            aria-controls="panel-devoluciones" data-venta-tab="devoluciones">
-                        <span class="material-symbols-outlined">assignment_return</span>
-                        Devoluciones
-                    </button>
-                    <button type="button" id="tab-envios" class="tab-btn" role="tab" aria-selected="false"
-                            aria-controls="panel-envios" data-venta-tab="envios">
-                        <span class="material-symbols-outlined">local_shipping</span>
-                        Envíos pendientes
-                        @if (enviosPendientes.Count > 0)
-                        {
-                            <span class="tab-btn__count">@enviosPendientes.Count</span>
-                        }
-                    </button>
-                    </div>
-                </div>
-                <div class="venta-hero__actions">
-                    <div class="venta-tabs__actions" aria-label="Acciones rápidas de ventas">
-                        @if (User.TienePermiso("cotizaciones", "view"))
-                        {
-                        <a asp-controller="Cotizacion" asp-action="Listado" class="btn btn-soft no-underline"
-                           title="Ver las cotizaciones guardadas desde el cotizador">
-                            <span class="material-symbols-outlined">request_quote</span>
-                            Cotizaciones guardadas
-                        </a>
-                        }
-
-                        @if (puedeCrear)
-                        {
-                            <a asp-controller="Venta" asp-action="Create" class="btn btn-primary no-underline">
-                                <span class="material-symbols-outlined">add</span>
-                                Nueva Venta
-                            </a>
-                        }
-                        else if (!puedeOperarVentas)
-                        {
-                            <button type="button" data-action="nueva-venta-bloqueada" class="btn btn-primary">
-                                <span class="material-symbols-outlined">add</span>
-                                Nueva Venta
-                            </button>
-                            <span id="msg-caja-cerrada" class="sr-only" aria-live="polite"></span>
-                        }
-                    </div>
-                </div>
-            </div>
-
-            <section id="panel-operaciones" role="tabpanel" aria-labelledby="tab-operaciones"
-                     data-venta-tab-panel="operaciones" class="tab-panel">
-                <div class="panel-heading">
-
-                    <div class="panel-heading__meta">
-                        <span class="pill pill-slate">@ventas.Count registros</span>
-                        @if (filtroActivo)
-                        {
-                            <span class="pill pill-blue">Filtros activos</span>
-                        }
-                    </div>
-                </div>
-
-                <form asp-action="Index" method="get" id="form-filtros" class="filters-shell">
-                    <div class="filters-grid filters-grid--base">
-                        <div class="field field-wide">
-                            <label class="label" for="venta-filtro-numero">Buscar venta</label>
-                            <input id="venta-filtro-numero" type="text" name="Numero" value="@filter.Numero"
-                                   placeholder="Número de venta" />
-                        </div>
-                        <div class="filters-actions">
-                            <button type="submit" class="btn btn-primary">
-                                <span class="material-symbols-outlined">filter_list</span>
-                                Filtrar
-                            </button>
-                            @if (filtroActivo)
-                            {
-                                <a asp-action="Index" class="btn btn-ghost no-underline">
-                                    <span class="material-symbols-outlined">clear_all</span>
-                                    Limpiar
-                                </a>
-                            }
-                        </div>
-                    </div>
-
-                    <details class="advanced-filters">
-                        <summary class="advanced-filters__summary">
-                            <span>Filtros avanzados</span>
-                        </summary>
-                        <div class="advanced-filters__body">
-                            <div class="filters-grid filters-grid--advanced">
-                                <div class="field">
-                                    <label class="label" for="venta-filtro-desde">Desde</label>
-                                    <input id="venta-filtro-desde" type="date" name="FechaDesde" value="@fechaDesdeStr" />
-                                </div>
-                                <div class="field">
-                                    <label class="label" for="venta-filtro-hasta">Hasta</label>
-                                    <input id="venta-filtro-hasta" type="date" name="FechaHasta" value="@fechaHastaStr" />
-                                </div>
-                                <div class="field">
-                                    <label class="label" for="venta-filtro-estado">Estado</label>
-                                    <select id="venta-filtro-estado" name="Estado">
-                                        <option value="">Todos</option>
-                                        <option value="@EstadoVenta.Cotizacion"
-                                                selected="@(filter.Estado == EstadoVenta.Cotizacion)">Cotización</option>
-                                        <option value="@EstadoVenta.Presupuesto"
-                                                selected="@(filter.Estado == EstadoVenta.Presupuesto)">Presupuesto</option>
-                                        <option value="@EstadoVenta.Confirmada"
-                                                selected="@(filter.Estado == EstadoVenta.Confirmada)">Confirmada</option>
-                                        <option value="@EstadoVenta.Facturada"
-                                                selected="@(filter.Estado == EstadoVenta.Facturada)">Facturada</option>
-                                        <option value="@EstadoVenta.Entregada"
-                                                selected="@(filter.Estado == EstadoVenta.Entregada)">Entregada</option>
-                                        <option value="@EstadoVenta.Cancelada"
-                                                selected="@(filter.Estado == EstadoVenta.Cancelada)">Cancelada</option>
-                                        <option value="@EstadoVenta.PendienteRequisitos"
-                                                selected="@(filter.Estado == EstadoVenta.PendienteRequisitos)">Pend. requisitos
-                                        </option>
-                                        <option value="@EstadoVenta.PendienteFinanciacion"
-                                                selected="@(filter.Estado == EstadoVenta.PendienteFinanciacion)">Pend.
-                                            financiación</option>
-                                        </select>
-                                    </div>
-                                    <div class="field">
-                                        <label class="label" for="venta-filtro-pago">Pago</label>
-                                        <select id="venta-filtro-pago" name="TipoPago">
-                                            <option value="">Todos</option>
-                                            <option value="@TipoPago.Efectivo"
-                                                    selected="@(filter.TipoPago == TipoPago.Efectivo)">Efectivo</option>
-                                            <option value="@TipoPago.Transferencia"
-                                                    selected="@(filter.TipoPago == TipoPago.Transferencia)">Transferencia</option>
-                                            <option value="@TipoPago.TarjetaDebito"
-                                                    selected="@(filter.TipoPago == TipoPago.TarjetaDebito)">Tarjeta débito</option>
-                                            <option value="@TipoPago.TarjetaCredito"
-                                                    selected="@(filter.TipoPago == TipoPago.TarjetaCredito)">Tarjeta crédito
-                                            </option>
-                                            <option value="@TipoPago.Cheque" selected="@(filter.TipoPago == TipoPago.Cheque)">
-                                                Cheque</option>
-                                                <option value="@TipoPago.CreditoPersonal"
-                                                        selected="@(filter.TipoPago == TipoPago.CreditoPersonal)">Crédito personal
-                                                </option>
-                                                <option value="@TipoPago.MercadoPago"
-                                                        selected="@(filter.TipoPago == TipoPago.MercadoPago)">Mercado Pago</option>
-                                                <option value="@TipoPago.CuentaCorriente"
-                                                        selected="@(filter.TipoPago == TipoPago.CuentaCorriente)">Cuenta corriente
-                                                </option>
-                                            </select>
-                                        </div>
-                                        <div class="field">
-                                            <label class="label" for="venta-filtro-autorizacion">Autorización</label>
-                                            <select id="venta-filtro-autorizacion" name="EstadoAutorizacion">
-                                                <option value="">Todas</option>
-                                                <option value="@EstadoAutorizacionVenta.NoRequiere"
-                                                        selected="@(filter.EstadoAutorizacion == EstadoAutorizacionVenta.NoRequiere)">No
-                                                    requiere</option>
-                                                    <option value="@EstadoAutorizacionVenta.PendienteAutorizacion"
-                                                            selected="@(filter.EstadoAutorizacion == EstadoAutorizacionVenta.PendienteAutorizacion)">
-                                                        Pendiente</option>
-                                                        <option value="@EstadoAutorizacionVenta.Autorizada"
-                                                                selected="@(filter.EstadoAutorizacion == EstadoAutorizacionVenta.Autorizada)">
-                                                            Autorizada</option>
-                                                            <option value="@EstadoAutorizacionVenta.Rechazada"
-                                                                    selected="@(filter.EstadoAutorizacion == EstadoAutorizacionVenta.Rechazada)">
-                                                                Rechazada</option>
-                                                            </select>
-                                                        </div>
-                                                    </div>
-                                                </div>
-                                            </details>
-                                        </form>
-
-                                        <div id="ventas-index-scroll" data-oc-scroll class="table-shell">
-                                            <p data-oc-scroll-hint hidden class="scroll-hint">Deslizá la tabla para revisar estados, autorización,
-                                                totales y acciones completas.</p>
-                                                <div data-oc-scroll-shell class="relative">
-                                                    <div data-oc-scroll-fade="left" hidden></div>
-                                                    <div data-oc-scroll-fade="right" hidden></div>
-                                                    <div data-oc-scroll-region class="table-scroll" tabindex="0" role="region"
-                                                         aria-label="Listado principal de ventas">
-                                                        <table data-oc-scroll-table class="ventas-table">
-                                                            <thead>
-                                                                <tr>
-                                                                    <th scope="col">Número</th>
-                                                                    <th scope="col">Fecha</th>
-                                                                    <th scope="col">Cliente</th>
-                                                                    <th scope="col">Vendedor</th>
-                                                                    <th scope="col">Estado</th>
-                                                                    <th scope="col">Autorización</th>
-                                                                    <th scope="col">Tipo de pago</th>
-                                                                    <th scope="col" class="text-right">Total</th>
-                                                                    <th scope="col" class="text-center">Acciones</th>
-                                                                </tr>
-                                                            </thead>
-                                                            <tbody>
-                                                                @if (ventasPagina.Any())
-                                                                {
-                                                                    @foreach (var v in ventasPagina)
-                                                                    {
-                                                                        var (esCancelada, puedeDevolver, puedeCancelarVenta) = ResolverAccionesVenta(
-                                                                            v, puedeOperarVentas, puedeCrearDevoluciones, puedeCancelarVentas);
-
-                                                                        <tr data-moneda-cotizacion="@(v.CotizacionOperacion?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">
-                                                                            <td>
-                                                                                <a asp-action="Details" asp-route-id="@v.Id"
-                                                                                   class="sale-number no-underline">@v.Numero</a>
-                                                                            </td>
-                                                                            <td>@v.FechaVenta.ToString("dd/MM/yyyy")</td>
-                                                                            <td>
-                                                                                <span class="truncate-1">@v.ClienteNombre</span>
-                                                                            </td>
-                                                                            <td>
-                                                                                <span class="truncate-1">@(string.IsNullOrWhiteSpace(v.VendedorNombre) ? "—" : v.VendedorNombre)</span>
-                                                                            </td>
-                                                                            <td>
-                                                                                <span
-                                                                                    class="pill @EstadoPillClass(v.Estado)">@EstadoLabel(v.Estado,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                v.EstadoDisplay)</span>
-                                                                                </td>
-                                                                                <td>
-                                                                                    <span
-                                                                                        class="pill @AutorizacionPillClass(v.EstadoAutorizacion)">@AutorizacionLabel(v.EstadoAutorizacion,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            v.EstadoAutorizacionDisplay)</span>
-                                                                                    </td>
-                                                                                    <td>@TipoPagoLabel(v.TipoPago)</td>
-                                                                                    <td class="total-cell @(esCancelada ? "is-muted" : "")">$@v.Total.ToString("N2")
-                                                                                        @if (v.MonedaComercial == CodigoMoneda.USD)
-                                                                                        {
-                                                                                            @* Fase 4.9: moneda comercial; el total en pesos es el facturado. *@
-                                                                                            <span class="block text-xs text-slate-400" data-moneda-fija>@(v.TotalPactadoUsd is { } usd ? $"US$ {usd:N2} pactados" : "Venta en US$")</span>
-                                                                                        }
-                                                                                    </td>
-                                                                                    <td>
-                                                                                        @* VENTA-INDEX-CLIENTE-PARIDAD-01: convergencia a .row-action (shared-components.css),
-                                                                                           mismo patrón ya usado por Cliente/Index — icono-only en la tabla desktop (siempre
-                                                                                           ≥768px acá, ver .table-shell{display:none} bajo 768px), mismos permisos/destinos/
-                                                                                           data-* que antes, sólo cambia el componente visual y baja el peso de 3 botones
-                                                                                           llenos a 3 íconos, con aria-label/title reales (antes sin nombre accesible propio,
-                                                                                           dependían del texto visible). *@
-                                                                                        <div class="row-actions">
-                                                                                            <a asp-action="Details" asp-route-id="@v.Id"
-                                                                                               class="row-action row-action--primary"
-                                                                                               aria-label="Ver venta @v.Numero" title="Ver venta @v.Numero">
-                                                                                                <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
-                                                                                                <span class="row-action__label">Ver</span>
-                                                                                            </a>
-                                                                                            @if (puedeDevolver)
-                                                                                            {
-                                                                                                <button type="button" data-open-devolucion-modal data-venta-id="@v.Id"
-                                                                                                        class="row-action row-action--warning"
-                                                                                                        aria-label="Devolver venta @v.Numero" title="Devolver venta @v.Numero">
-                                                                                                    <span class="material-symbols-outlined" aria-hidden="true">assignment_return</span>
-                                                                                                    <span class="row-action__label">Devolver</span>
-                                                                                                </button>
-                                                                                            }
-                                                                                            @if (puedeCancelarVenta)
-                                                                                            {
-                                                                                                <a asp-action="Cancelar" asp-route-id="@v.Id"
-                                                                                                   class="row-action row-action--danger"
-                                                                                                   aria-label="Cancelar venta @v.Numero" title="Cancelar venta @v.Numero">
-                                                                                                    <span class="material-symbols-outlined" aria-hidden="true">block</span>
-                                                                                                    <span class="row-action__label">Cancelar</span>
-                                                                                                </a>
-                                                                                            }
-                                                                                        </div>
-                                                                                    </td>
-                                                                                </tr>
-                                                                            }
-                                                                        }
-                                                                    </tbody>
-                                                                </table>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-
-                                                    <div class="mobile-sales-list" aria-label="Ventas en formato mobile">
-                                                        @if (ventasPagina.Any())
-                                                        {
-                                                            @foreach (var v in ventasPagina)
-                                                            {
-                                                                var (esCancelada, puedeDevolver, puedeCancelarVenta) = ResolverAccionesVenta(
-                                                                    v, puedeOperarVentas, puedeCrearDevoluciones, puedeCancelarVentas);
-
-                                                                <article class="card card-sub sale-card" data-moneda-cotizacion="@(v.CotizacionOperacion?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">
-                                                                    <div class="sale-card__top">
-                                                                        <div>
-                                                                            <a asp-action="Details" asp-route-id="@v.Id" class="sale-number no-underline">@v.Numero</a>
-                                                                            <p>@v.FechaVenta.ToString("dd/MM/yyyy")</p>
-                                                                        </div>
-                                                                        <strong class="total-display @(esCancelada ? "is-muted" : "")">$@v.Total.ToString("N2")</strong>
-                                                                        @if (v.MonedaComercial == CodigoMoneda.USD)
-                                                                        {
-                                                                            <span class="block text-xs text-slate-400" data-moneda-fija>@(v.TotalPactadoUsd is { } usdCard ? $"US$ {usdCard:N2} pactados" : "Venta en US$")</span>
-                                                                        }
-                                                                    </div>
-                                                                    <div class="sale-card__client">
-                                                                        <span class="material-symbols-outlined">person</span>
-                                                                        <span class="truncate-1">@v.ClienteNombre</span>
-                                                                    </div>
-                                                                    @if (!string.IsNullOrWhiteSpace(v.VendedorNombre))
-                                                                    {
-                                                                        <div class="sale-card__client">
-                                                                            <span class="material-symbols-outlined">badge</span>
-                                                                            <span class="truncate-1">Vendedor: @v.VendedorNombre</span>
-                                                                        </div>
-                                                                    }
-                                                                    <div class="sale-card__meta">
-                                                                        <span class="pill @EstadoPillClass(v.Estado)">@EstadoLabel(v.Estado, v.EstadoDisplay)</span>
-                                                                        @if (v.EstadoAutorizacion != EstadoAutorizacionVenta.NoRequiere)
-   {
-   <span
-                                                                            class="pill @AutorizacionPillClass(v.EstadoAutorizacion)">@AutorizacionLabel(v.EstadoAutorizacion,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        v.EstadoAutorizacionDisplay)</span>
-   }
-                                                                            <span class="pill pill-slate">@TipoPagoLabel(v.TipoPago)</span>
-                                                                        </div>
-                                                                        <div class="sale-card__actions">
-                                                                            <a asp-action="Details" asp-route-id="@v.Id" class="btn btn-xs btn-soft no-underline">Ver</a>
-                                                                            @if (puedeDevolver)
-                                                                            {
-                                                                                <button type="button" data-open-devolucion-modal data-venta-id="@v.Id"
-                                                                                        class="btn btn-xs btn-amber">Devolver</button>
-                                                                            }
-                                                                            @if (puedeCancelarVenta)
-                                                                            {
-                                                                                <a asp-action="Cancelar" asp-route-id="@v.Id"
-                                                                                   class="btn btn-xs btn-danger no-underline">Cancelar</a>
-                                                                            }
-                                                                        </div>
-                                                                    </article>
-                                                                }
-                                                            }
-                                                        </div>
-
-                                                        @if (!ventas.Any())
-                                                        {
-                                                            <div class="empty-state">
-                                                                <span class="material-symbols-outlined">search_off</span>
-                                                                <h3>No se encontraron ventas</h3>
-                                                                <p>No hay ventas que coincidan con los filtros aplicados.</p>
-                                                                <a asp-action="Index" class="btn btn-soft no-underline">Limpiar filtros</a>
-                                                            </div>
-                                                        }
-
-                                                        @if (paginacion.TotalRecords > 0)
-                                                        {
-                                                            <nav class="operaciones-pagination" aria-label="Paginación">
-                                                                <p class="operaciones-pagination__info">
-                                                                    Mostrando @paginacion.FirstRecord–@paginacion.LastRecord de @paginacion.TotalRecords
-                                                                </p>
-                                                                <div class="operaciones-pagination__controls">
-                                                                    @if (paginacion.HasPreviousPage)
-                                                                    {
-                                                                        <a asp-action="Index"
-                                                                           asp-all-route-data="@PaginaRouteData(paginacionRouteBase, paginacion.PageNumber - 1)"
-                                                                           class="btn btn-ghost btn-xs operaciones-pagination__nav" rel="prev">
-                                                                            <span class="material-symbols-outlined">chevron_left</span>
-                                                                            <span>Anterior</span>
-                                                                        </a>
-                                                                    }
-                                                                    else
-                                                                    {
-                                                                        <span class="btn btn-ghost btn-xs operaciones-pagination__nav is-disabled" aria-disabled="true">
-                                                                            <span class="material-symbols-outlined">chevron_left</span>
-                                                                            <span>Anterior</span>
-                                                                        </span>
-                                                                    }
-
-                                                                    <div class="operaciones-pagination__pages" aria-label="Páginas">
-                                                                        @foreach (var p in PaginaVentanaNumeros(paginacion.PageNumber, paginacion.TotalPages))
-                                                                        {
-                                                                            if (p == -1)
-                                                                            {
-                                                                                <span class="operaciones-pagination__ellipsis" aria-hidden="true">&hellip;</span>
-                                                                            }
-                                                                            else if (p == paginacion.PageNumber)
-                                                                            {
-                                                                                <span class="operaciones-pagination__page is-current" aria-current="page">@p</span>
-                                                                            }
-                                                                            else
-                                                                            {
-                                                                                <a asp-action="Index" asp-all-route-data="@PaginaRouteData(paginacionRouteBase, p)"
-                                                                                   class="operaciones-pagination__page">@p</a>
-                                                                            }
-                                                                        }
-                                                                    </div>
-
-                                                                    <span class="operaciones-pagination__compact">Página @paginacion.PageNumber de @paginacion.TotalPages</span>
-
-                                                                    @if (paginacion.HasNextPage)
-                                                                    {
-                                                                        <a asp-action="Index"
-                                                                           asp-all-route-data="@PaginaRouteData(paginacionRouteBase, paginacion.PageNumber + 1)"
-                                                                           class="btn btn-ghost btn-xs operaciones-pagination__nav" rel="next">
-                                                                            <span>Siguiente</span>
-                                                                            <span class="material-symbols-outlined">chevron_right</span>
-                                                                        </a>
-                                                                    }
-                                                                    else
-                                                                    {
-                                                                        <span class="btn btn-ghost btn-xs operaciones-pagination__nav is-disabled" aria-disabled="true">
-                                                                            <span>Siguiente</span>
-                                                                            <span class="material-symbols-outlined">chevron_right</span>
-                                                                        </span>
-                                                                    }
-                                                                </div>
-                                                            </nav>
-                                                        }
-                                                    </section>
-
-                                                    <section id="panel-pendientes" role="tabpanel" aria-labelledby="tab-pendientes"
-                                                             data-venta-tab-panel="pendientes" class="tab-panel" hidden>
-                                                        <div class="panel-heading">
-                                                            <div>
-                                                                <p class="label">Autorizaciones</p>
-                                                                <h2>Pendientes</h2>
-                                                                <p>Operaciones que necesitan autorización antes de continuar.</p>
-                                                            </div>
-                                                        </div>
-                                                        @if (filtroActivo)
-                                                        {
-                                                            @await Html.PartialAsync("_FiltrosActivosAviso", new TheBuryProject.ViewModels.VentaFiltrosActivosAvisoViewModel { Pestana = "pendientes", Texto = avisoTextoDerivado })
-                                                        }
-                                                        <div class="compact-list">
-                                                            @foreach (var v in ventas.Where(v => v.EstadoAutorizacion ==
-                                                            EstadoAutorizacionVenta.PendienteAutorizacion))
-                                                            {
-                                                                <article class="card card-sub compact-item" data-moneda-cotizacion="@(v.CotizacionOperacion?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">
-                                                                    <div>
-                                                                        <a asp-action="Details" asp-route-id="@v.Id" class="sale-number no-underline">@v.Numero</a>
-                                                                        <p>@v.ClienteNombre · @v.FechaVenta.ToString("dd/MM/yyyy")</p>
-                                                                    </div>
-                                                                    <span class="pill pill-amber">@AutorizacionLabel(v.EstadoAutorizacion,
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        v.EstadoAutorizacionDisplay)</span>
-                                                                        <strong>$@v.Total.ToString("N2")</strong>
-                                                                        <a asp-action="Details" asp-route-id="@v.Id" class="btn btn-xs btn-soft no-underline">Ver</a>
-                                                                    </article>
-                                                                }
-                                                                @if (pendientesAutorizacion == 0)
-                                                                {
-                                                                    <div class="empty-state empty-state-compact">
-                                                                        <span class="material-symbols-outlined">verified</span>
-                                                                        <h3>Sin pendientes de autorización</h3>
-                                                                        @if (filtroActivo)
-                                                                        {
-                                                                            <p>Hay filtros activos en Operaciones que limitan este listado.</p>
-                                                                            <a asp-action="Index" class="btn btn-soft no-underline">Limpiar filtros</a>
-                                                                        }
-                                                                    </div>
-                                                                }
-                                                            </div>
-                                                        </section>
-
-                                                        <section id="panel-cotizaciones" role="tabpanel" aria-labelledby="tab-cotizaciones"
-                                                                 data-venta-tab-panel="cotizaciones" class="tab-panel" hidden>
-                                                            <div class="panel-heading">
-                                                                <div>
-                                                                    <p class="label">Seguimiento comercial</p>
-                                                                    <h2>Cotizaciones y presupuestos</h2>
-                                                                    <p>Registros reales en estado cotización o presupuesto.</p>
-                                                                </div>
-                                                            </div>
-                                                            @if (filtroActivo)
-                                                            {
-                                                                @await Html.PartialAsync("_FiltrosActivosAviso", new TheBuryProject.ViewModels.VentaFiltrosActivosAvisoViewModel { Pestana = "cotizaciones", Texto = avisoTextoDerivado })
-                                                            }
-                                                            <div class="compact-list">
-                                                                @foreach (var v in cotizacionesPresupuestos)
-                                                                {
-                                                                    <article class="card card-sub compact-item" data-moneda-cotizacion="@(v.CotizacionOperacion?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "")">
-                                                                        <div>
-                                                                            <a asp-action="Details" asp-route-id="@v.Id" class="sale-number no-underline">@v.Numero</a>
-                                                                            <p>@v.ClienteNombre</p>
-                                                                        </div>
-                                                                        <span class="pill @EstadoPillClass(v.Estado)">@EstadoLabel(v.Estado, v.EstadoDisplay)</span>
-                                                                        <strong>$@v.Total.ToString("N2")</strong>
-                                                                        <a asp-action="Details" asp-route-id="@v.Id" class="btn btn-xs btn-soft no-underline">Ver</a>
-                                                                    </article>
-                                                                }
-                                                                @if (!cotizacionesPresupuestos.Any())
-                                                                {
-                                                                    <div class="empty-state empty-state-compact">
-                                                                        <span class="material-symbols-outlined">request_quote</span>
-                                                                        <h3>Sin cotizaciones ni presupuestos en esta vista</h3>
-                                                                        @if (filtroActivo)
-                                                                        {
-                                                                            <p>Hay filtros activos en Operaciones que limitan este listado.</p>
-                                                                            <a asp-action="Index" class="btn btn-soft no-underline">Limpiar filtros</a>
-                                                                        }
-                                                                    </div>
-                                                                }
-                                                            </div>
-                                                        </section>
-
-                                                        <section id="panel-devoluciones" role="tabpanel" aria-labelledby="tab-devoluciones"
-                                                                 data-venta-tab-panel="devoluciones" class="tab-panel" hidden>
-                                                            <div class="panel-heading">
-                                                                <div>
-                                                                    <p class="label">Postventa</p>
-                                                                    <h2>Devoluciones</h2>
-                                                                    <p>Ventas elegibles para abrir el modal real de devolución.</p>
-                                                                </div>
-                                                                @if (puedeVerDevoluciones)
-                                                                {
-                                                                    <a asp-controller="Devolucion" asp-action="Index" asp-route-tab="devoluciones"
-                                                                       class="btn btn-ghost no-underline">Ver historial</a>
-                                                                }
-                                                            </div>
-                                                            @if (filtroActivo)
-                                                            {
-                                                                @await Html.PartialAsync("_FiltrosActivosAviso", new TheBuryProject.ViewModels.VentaFiltrosActivosAvisoViewModel { Pestana = "devoluciones", Texto = avisoTextoDerivado })
-                                                            }
-                                                            <div class="compact-list">
-                                                                @foreach (var v in devolucionesElegibles)
-                                                                {
-                                                                    <article class="card card-sub compact-item">
-                                                                        <div>
-                                                                            <a asp-action="Details" asp-route-id="@v.Id" class="sale-number no-underline">@v.Numero</a>
-                                                                            <p>@v.ClienteNombre · @TipoPagoLabel(v.TipoPago)</p>
-                                                                        </div>
-                                                                        <strong>$@v.Total.ToString("N2")</strong>
-                                                                        <button type="button" data-open-devolucion-modal data-venta-id="@v.Id"
-                                                                                class="btn btn-xs btn-amber">Devolver</button>
-                                                                    </article>
-                                                                }
-                                                                @if (!devolucionesElegibles.Any())
-                                                                {
-                                                                    <div class="empty-state empty-state-compact">
-                                                                        <span class="material-symbols-outlined">assignment_return</span>
-                                                                        <h3>Sin ventas elegibles para devolución</h3>
-                                                                        @if (filtroActivo)
-                                                                        {
-                                                                            <p>Hay filtros activos en Operaciones que limitan este listado.</p>
-                                                                            <a asp-action="Index" class="btn btn-soft no-underline">Limpiar filtros</a>
-                                                                        }
-                                                                    </div>
-                                                                }
-                                                            </div>
-                                                        </section>
-
-                                                        <section id="panel-envios" role="tabpanel" aria-labelledby="tab-envios"
-                                                                 data-venta-tab-panel="envios" class="tab-panel" hidden>
-                                                            <div class="panel-heading">
-                                                                <div>
-                                                                    <p class="label">Logística</p>
-                                                                    <h2>Envíos pendientes</h2>
-                                                                    <p>Ventas con envío a domicilio que todavía no llegaron a destino. Abajo, el historial de cerrados por mes: el mes en curso completo y un buscador para meses anteriores.</p>
-                                                                </div>
-                                                            </div>
-                                                            @if (filtroActivo)
-                                                            {
-                                                                @await Html.PartialAsync("_FiltrosActivosAviso", new TheBuryProject.ViewModels.VentaFiltrosActivosAvisoViewModel { Pestana = "envios", Texto = "Los envíos pendientes respetan los filtros de Operaciones. El historial de cerrados por mes no." })
-                                                            }
-                                                            <div class="compact-list">
-                                                                @foreach (var v in enviosPendientes)
-                                                                {
-                                                                    <article class="card card-sub compact-item">
-                                                                        <div>
-                                                                            <a asp-action="Details" asp-route-id="@v.Id" asp-route-volverA="envios" class="sale-number no-underline">@v.Numero</a>
-                                                                            <p>
-                                                                                @v.ClienteNombre
-                                                                                @if (!string.IsNullOrWhiteSpace(v.Envio!.Domicilio))
-                                                                                {
-                                                                                    <text> · @v.Envio.Domicilio</text>
-                                                                                }
-                                                                                @if (v.Envio.FechaProgramada.HasValue)
-                                                                                {
-                                                                                    <text> · Programado @v.Envio.FechaProgramada.Value.ToString("dd/MM/yyyy")</text>
-                                                                                }
-                                                                            </p>
-                                                                        </div>
-                                                                        <span class="pill @v.Envio.EstadoPillClass">@v.Envio.EstadoDisplay</span>
-                                                                        <a asp-action="Details" asp-route-id="@v.Id" asp-route-volverA="envios" class="btn btn-xs btn-soft no-underline">Ver</a>
-                                                                    </article>
-                                                                }
-                                                                @if (!enviosPendientes.Any())
-                                                                {
-                                                                    <div class="empty-state empty-state-compact">
-                                                                        <span class="material-symbols-outlined">local_shipping</span>
-                                                                        <h3>Sin envíos pendientes</h3>
-                                                                        @if (filtroActivo)
-                                                                        {
-                                                                            <p>Hay filtros activos en Operaciones que limitan este listado.</p>
-                                                                            <a asp-action="Index" class="btn btn-soft no-underline">Limpiar filtros</a>
-                                                                        }
-                                                                    </div>
-                                                                }
-                                                                <div class="mt-4 flex flex-wrap items-end justify-between gap-3" id="envios-historial">
-                                                                    <p class="label">Cerrados en <span class="capitalize">@nombreMes</span> (@enviosHistorial.Count)</p>
-                                                                    <form asp-action="Index" asp-fragment="envios" method="get" class="flex flex-wrap items-end gap-2" id="form-envios-mes" aria-label="Buscar envíos cerrados por mes">
-                                                                        <div class="field">
-                                                                            <label class="label" for="envios-mes-input">Mes</label>
-                                                                            <input id="envios-mes-input" type="month" name="enviosMes" value="@enviosMes.ToString("yyyy-MM")" max="@mesEnCurso.ToString("yyyy-MM")" />
-                                                                        </div>
-                                                                        <button type="submit" class="btn btn-soft">Buscar</button>
-                                                                        <a asp-action="Index" asp-fragment="envios" class="btn @(esMesEnCurso ? "btn-primary" : "btn-ghost") no-underline" aria-current="@(esMesEnCurso ? "true" : null)">Mes en curso</a>
-                                                                        <a asp-action="Index" asp-route-enviosMes="@mesEnCurso.AddMonths(-1).ToString("yyyy-MM")" asp-fragment="envios" class="btn @(esMesAnterior ? "btn-primary" : "btn-ghost") no-underline" aria-current="@(esMesAnterior ? "true" : null)">Mes anterior</a>
-                                                                    </form>
-                                                                </div>
-                                                                @foreach (var envioCerrado in enviosHistorial)
-                                                                {
-                                                                    var vc = envioCerrado.Venta;
-                                                                    var vcEnvio = new TheBuryProject.ViewModels.VentaEnvioViewModel { Estado = envioCerrado.Estado };
-                                                                    var cerradoPorVenta = vc.Estado == EstadoVenta.Cancelada && !vcEnvio.EsTerminal;
-                                                                    <article class="card card-sub compact-item">
-                                                                        <div>
-                                                                            <a asp-action="Details" asp-route-id="@vc.Id" asp-route-volverA="envios" class="sale-number no-underline">@vc.Numero</a>
-                                                                            <p>
-                                                                                @(vc.Cliente != null ? TheBuryProject.Helpers.ClienteFormatting.ToDisplayName(vc.Cliente) : envioCerrado.Destinatario)
-                                                                                @if (envioCerrado.FechaEntregaReal.HasValue)
-                                                                                {
-                                                                                    <text> · Entregado @envioCerrado.FechaEntregaReal.Value.AHoraComercial().ToString("dd/MM/yyyy")</text>
-                                                                                }
-                                                                                else if (vc.Estado == EstadoVenta.Cancelada)
-                                                                                {
-                                                                                    <text> · Venta cancelada</text>
-                                                                                }
-                                                                            </p>
-                                                                        </div>
-                                                                        <span class="pill @(cerradoPorVenta ? "pill-red" : vcEnvio.EstadoPillClass)">@(cerradoPorVenta ? "Cancelado" : vcEnvio.EstadoDisplay)</span>
-                                                                        <a asp-action="Details" asp-route-id="@vc.Id" asp-route-volverA="envios" class="btn btn-xs btn-soft no-underline">Ver</a>
-                                                                    </article>
-                                                                }
-                                                                @if (!enviosHistorial.Any())
-                                                                {
-                                                                    <div class="empty-state empty-state-compact">
-                                                                        <span class="material-symbols-outlined">history</span>
-                                                                        <h3>Sin envíos cerrados en <span class="capitalize">@nombreMes</span></h3>
-                                                                        <p>Probá con otro mes desde el buscador.</p>
-                                                                    </div>
-                                                                }
-                                                            </div>
-                                                        </section>
-
-
-                                                    </section>
-
-                                                    <nav class="mobile-sticky-bar" aria-label="Acciones principales de ventas">
-                                                        @if (puedeCrear)
-                                                        {
-                                                            <a asp-controller="Venta" asp-action="Create" class="btn btn-primary no-underline">
-                                                                <span class="material-symbols-outlined">add</span>
-                                                                Nueva Venta
-                                                            </a>
-                                                        }
-                                                        else if (!puedeOperarVentas)
-                                                        {
-                                                            <button type="button" data-action="nueva-venta-bloqueada" class="btn btn-primary">
-                                                                <span class="material-symbols-outlined">add</span>
-                                                                Nueva Venta
-                                                            </button>
-                                                        }
-                                                        <a asp-controller="Cotizacion" asp-action="Listado" class="btn btn-soft no-underline">
-                                                            <span class="material-symbols-outlined">request_quote</span>
-                                                            Cotizaciones
-                                                        </a>
-                                                        <a asp-action="Index" class="btn btn-ghost no-underline">
-                                                            <span class="material-symbols-outlined">refresh</span>
-                                                            Actualizar
-                                                        </a>
-                                                    </nav>
-                                                </div>
-
-
-                                                @if (puedeCrearDevoluciones && puedeOperarVentas)
-                                                {
-                                                    <partial name="_VentaDevolucionModal" />
-                                                }
-
-                                                @section Styles {
-                                                    <link rel="stylesheet" href="~/css/ventas-index.css" asp-append-version="true" />
-                                                    <link rel="stylesheet" href="~/css/venta-motion.css" asp-append-version="true" />
-                                                    <link rel="stylesheet" href="~/css/venta-page-transition.css" asp-append-version="true" />
-                                                }
-
-                                                @section Scripts {
-                                                    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
-                                                    <script src="~/js/venta-module.js" asp-append-version="true"></script>
-                                                    <script src="~/js/venta-index.js" asp-append-version="true"></script>
-
-                                                    @if (puedeCrearDevoluciones && puedeOperarVentas)
-                                                    {
-                                                        <script src="~/js/venta-devolucion-modal.js" asp-append-version="true"></script>
-                                                    }
-                                                }
+        <script src="~/js/venta-devolucion-modal.js" asp-append-version="true"></script>
+    }
+}

@@ -34,7 +34,7 @@ public sealed class VentaEdicionAutorizacion(AppDbContext context, ICurrentUserS
 {
     public const string MensajeSinPermiso = "No tenés permiso para modificar ventas.";
     public const string MensajeEstadoNoEditable =
-        "Solo se pueden modificar ventas en estado Cotización, Presupuesto, Pendiente Requisitos o Pendiente Financiación.";
+        "Solo se puede modificar una venta que todavía no se confirmó.";
     public const string MensajeNoEncontrada = "Venta no encontrada.";
 
     private static readonly EstadoVenta[] EstadosEditables =

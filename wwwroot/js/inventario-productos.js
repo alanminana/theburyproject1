@@ -238,11 +238,11 @@
         dato('catalogo-menu-eliminar', { 'data-producto-id': id, 'data-producto-nombre': nombre, 'data-producto-codigo': boton.closest('tr').getAttribute('data-producto-codigo') || '' });
     });
 
-    window.InvUI.anclar(menu, function () { return disparador; });
+    TheBury.anclarPopover(menu, function () { return disparador; });
 
     // Elegir una acción cierra el menú y devuelve el foco al disparador antes de abrir lo que siga.
     menu.addEventListener('click', function (e) {
-        if (!e.target.closest('.inv-menu__item')) return;
+        if (!e.target.closest('.erp-menu__item')) return;
         menu.hidePopover();
         if (disparador) disparador.focus({ preventScroll: true });
     }, true);

@@ -2241,7 +2241,7 @@ public sealed partial class CotizacionConversionServiceTests : IDisposable
         Assert.Null(guardado.ConfiguracionTarjetaId);
         Assert.Equal(conPlan ? plan.Id : null, guardado.ConfiguracionPagoPlanId);
         Assert.Equal(resultado.VentaId, guardado.VentaId);
-        Assert.DoesNotContain(resultado.Advertencias, a => a.Contains("wizard", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(resultado.Advertencias, a => a.Contains("datos de tarjeta", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -2266,7 +2266,7 @@ public sealed partial class CotizacionConversionServiceTests : IDisposable
 
         Assert.True(resultado.Exitoso);
         Assert.Empty(ventaServiceStub.DatosTarjetaGuardados);
-        Assert.Contains(resultado.Advertencias, a => a.Contains("wizard", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(resultado.Advertencias, a => a.Contains("datos de tarjeta", StringComparison.OrdinalIgnoreCase));
     }
 
     private Cotizacion CotizacionEmitida(bool conCliente, decimal precioSnapshot = 100m) =>
@@ -2479,7 +2479,7 @@ public sealed partial class CotizacionConversionServiceTests : IDisposable
 
         Assert.False(resultado.Listo);
         Assert.True(resultado.EsCreditoPersonal);
-        Assert.Contains(resultado.Bloqueos, b => b.Codigo == "credito_personal_requiere_wizard" && b.AccionSugerida == "Continuar con wizard");
+        Assert.Contains(resultado.Bloqueos, b => b.Codigo == "credito_personal_requiere_wizard" && b.AccionSugerida == "Completar después");
     }
 
     [Fact]

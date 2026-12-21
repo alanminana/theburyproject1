@@ -8,12 +8,10 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Tests.Integration;
 
 /// <summary>
-/// Micro-lote 7 — Paridad Crear/Editar Venta (validación de render real).
-/// Rendersiza /Venta/Create y /Venta/Edit a través del pipeline HTTP + Razor real
-/// (parcial compartido _VentaWizardForm) y verifica que ambas pantallas exponen el
-/// mismo wizard de 4 pasos y los mismos componentes, con las únicas diferencias
-/// inherentes al modo (seed de edición, copy). También verifica el guard de estado
-/// no editable. Repetible; no requiere navegador ni credenciales reales.
+/// Paridad entre completar una venta (/Venta/Edit) y un alta que el servidor devolvió con errores (POST /Venta/Create): las dos
+/// muestran el mismo formulario (_VentaWizardForm) por el pipeline HTTP + Razor real, con los mismos cuatro pasos y componentes.
+/// Las únicas diferencias son las del modo: destino del envío, clave de idempotencia y botones. También verifica el guard de
+/// estado no editable. Repetible; no requiere navegador ni credenciales reales.
 /// </summary>
 [Collection("HttpIntegration.4")]
 public class VentaCrearEditarParidadHttpTests : IClassFixture<CustomWebApplicationFactory>
@@ -28,43 +26,49 @@ public class VentaCrearEditarParidadHttpTests : IClassFixture<CustomWebApplicati
     }
 
     // Ids/estructura que ambas pantallas deben renderizar (contrato de paridad real).
-    private static readonly string[] PasosCanonicos = { "cliente", "productos", "pago", "credito", "revision" };
+    private static readonly string[] Pasos = { "productos", "pago", "entrega", "revisar" };
+    private static readonly string[] Bloques = { "cliente", "productos", "pago", "credito", "envio", "revision" };
 
     private static readonly string[] ComponentesCompartidos =
     {
         "id=\"venta-form\"", "id=\"select-tipo-pago\"", "id=\"tbody-detalles\"",
         "id=\"btn-confirmar\"", "id=\"panel-tarjeta\"", "id=\"panel-cheque\"",
-        "id=\"panel-credito-personal\"", "id=\"panel-planes-pago\"",
+        "id=\"panel-nota-credito\"", "id=\"panel-planes-pago\"",
         "id=\"panel-verificacion-crediticia\"", "id=\"panel-documentacion-faltante\"",
         "id=\"detalles-hidden-inputs\"", "id=\"modal-documentacion\"",
         "id=\"total-final\"", "id=\"hdn-total\"", "data-mobile-total"
     };
 
     [Fact]
-    public async Task Create_RenderizaWizardCompartidoConCreditoCondicional()
+    public async Task AltaConErrores_VuelveAlMismoFormularioConLoCargado()
     {
         await _factory.SeedTestUserAsync();
         await SeedCajaAbiertaAsync();
+        var (_, clienteNombre, _) = await SeedVentaEditableAsync(EstadoVenta.Presupuesto);
         var client = _factory.CreateAuthenticatedClient();
+        var clave = Guid.NewGuid();
 
-        var response = await client.GetAsync("/Venta/Create");
-        var html = await response.Content.ReadAsStringAsync();
+        var html = await AltaConErroresAsync(client, clienteNombre, clave);
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("id=\"venta-create-page\"", html);
-        AssertWizardConCreditoCondicional(html);
+        AssertCuatroPasos(html);
         foreach (var id in ComponentesCompartidos)
         {
             Assert.Contains(id, html);
         }
 
-        // Copy y ausencia de seed propios del modo creación.
-        Assert.Contains("Crear venta", html);
-        Assert.DoesNotContain("id=\"venta-inicial-json\"", html);
+        // Propio del alta: envía a Create con su clave, ofrece una sola acción y avisa qué falta.
+        Assert.Matches("<form[^>]*id=\"venta-form\"[^>]*action=\"/Venta/Create\"|<form[^>]*action=\"/Venta/Create\"[^>]*id=\"venta-form\"", html);
+        Assert.Contains(clave.ToString(), html);
+        Assert.Contains("id=\"banner-errores\"", html);
+        Assert.Contains("Guardar venta", html);
+        Assert.DoesNotContain("id=\"btn-guardar-sin-confirmar\"", html);
+        Assert.DoesNotContain("name=\"claveConfirmacion\"", html);
+        // No se pierde lo cargado: la semilla del navegador se emite también en el alta.
+        Assert.Contains("id=\"venta-inicial-json\"", html);
     }
 
     [Fact]
-    public async Task Edit_RenderizaMismoWizardConCreditoCondicional_YPrecargaSeed()
+    public async Task Edit_RenderizaElFormularioDeCuatroPasos_YPrecargaLaVenta()
     {
         await _factory.SeedTestUserAsync();
         await SeedCajaAbiertaAsync();
@@ -76,23 +80,67 @@ public class VentaCrearEditarParidadHttpTests : IClassFixture<CustomWebApplicati
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("id=\"venta-edit-page\"", html);
-        AssertWizardConCreditoCondicional(html);
+        AssertCuatroPasos(html);
         foreach (var id in ComponentesCompartidos)
         {
             Assert.Contains(id, html);
         }
 
-        // Diferencias propias del modo edición.
         // Edición separa confirmar de guardar el borrador; ambos submits conservan su intención.
-        Assert.Contains("Confirmar venta", html);
+        Assert.Contains("Confirmar y cobrar", html);
         Assert.Contains("Guardar sin confirmar", html);
         Assert.Contains("id=\"btn-confirmar\" name=\"accionConfirmacion\" value=\"confirmar\"", html);
         Assert.Contains("id=\"btn-guardar-sin-confirmar\" name=\"accionConfirmacion\" value=\"guardar\"", html);
+        Assert.Contains("name=\"claveConfirmacion\"", html);
         Assert.Contains("id=\"venta-inicial-json\"", html);
         Assert.Contains("window.ventaInicial", html);
         // Precarga real del cliente y del producto en el seed.
         Assert.Contains(clienteNombre, html);
         Assert.Contains(productoNombre, html);
+    }
+
+    [Theory]
+    [InlineData("", "revisar")]                 // venta completa: abre en «Revisar»
+    [InlineData("?paso=pago", "pago")]          // «Completar después» de Nueva venta
+    [InlineData("?paso=entrega", "entrega")]
+    [InlineData("?paso=productos", "productos")]
+    [InlineData("?paso=%22%3E%3Cscript%3E", "revisar")] // fuera de la lista cerrada: se ignora
+    [InlineData("?paso=credito", "revisar")]
+    public async Task Edit_AbreEnElPasoPedido_SoloSiEsUnoDeLosCuatro(string consulta, string esperado)
+    {
+        await _factory.SeedTestUserAsync();
+        await SeedCajaAbiertaAsync();
+        var (ventaId, _, _) = await SeedVentaEditableAsync(EstadoVenta.Presupuesto);
+        var client = _factory.CreateAuthenticatedClient();
+
+        var html = await (await client.GetAsync($"/Venta/Edit/{ventaId}{consulta}")).Content.ReadAsStringAsync();
+
+        Assert.Contains($"data-paso-activo=\"{esperado}\"", html);
+        // Solo ese paso llega visible.
+        foreach (var paso in Pasos)
+        {
+            var seccion = System.Text.RegularExpressions.Regex.Match(html, $"<section[^>]*id=\"paso-{paso}\"[^>]*>").Value;
+            Assert.Equal(paso != esperado, seccion.Contains(" hidden", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task Edit_ConChequeSinDatos_AbreEnFormaDePago()
+    {
+        await _factory.SeedTestUserAsync();
+        await SeedCajaAbiertaAsync();
+        var (ventaId, _, _) = await SeedVentaEditableAsync(EstadoVenta.Presupuesto);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await using var context = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+            (await context.Ventas.SingleAsync(v => v.Id == ventaId)).TipoPago = TipoPago.Cheque;
+            await context.SaveChangesAsync();
+        }
+        var client = _factory.CreateAuthenticatedClient();
+
+        var html = await (await client.GetAsync($"/Venta/Edit/{ventaId}")).Content.ReadAsStringAsync();
+
+        Assert.Contains("data-paso-activo=\"pago\"", html);
     }
 
     [Fact]
@@ -115,24 +163,21 @@ public class VentaCrearEditarParidadHttpTests : IClassFixture<CustomWebApplicati
     }
 
     [Fact]
-    public async Task CrearYEditar_RenderizanElMismoConjuntoDePasosYComponentes()
+    public async Task AltaConErroresYEdicion_RenderizanElMismoConjuntoDePasosYComponentes()
     {
         await _factory.SeedTestUserAsync();
         await SeedCajaAbiertaAsync();
-        var (ventaId, _, _) = await SeedVentaEditableAsync(EstadoVenta.Presupuesto);
+        var (ventaId, clienteNombre, _) = await SeedVentaEditableAsync(EstadoVenta.Presupuesto);
         var client = _factory.CreateAuthenticatedClient();
 
-        var createHtml = await (await client.GetAsync("/Venta/Create")).Content.ReadAsStringAsync();
+        var altaHtml = await AltaConErroresAsync(client, clienteNombre, Guid.NewGuid());
         var editHtml = await (await client.GetAsync($"/Venta/Edit/{ventaId}")).Content.ReadAsStringAsync();
 
-        // Ambas: mismos 4 pasos, ninguna un 5.º paso "crédito".
-        AssertWizardConCreditoCondicional(createHtml);
-        AssertWizardConCreditoCondicional(editHtml);
-
-        // Ambas: mismos componentes clave.
+        AssertCuatroPasos(altaHtml);
+        AssertCuatroPasos(editHtml);
         foreach (var id in ComponentesCompartidos)
         {
-            Assert.Contains(id, createHtml);
+            Assert.Contains(id, altaHtml);
             Assert.Contains(id, editHtml);
         }
     }
@@ -152,17 +197,45 @@ public class VentaCrearEditarParidadHttpTests : IClassFixture<CustomWebApplicati
         Assert.Contains("/Venta/Details", response.Headers.Location?.OriginalString ?? string.Empty);
     }
 
-    private static void AssertWizardConCreditoCondicional(string html)
+    private static void AssertCuatroPasos(string html)
     {
-        foreach (var paso in PasosCanonicos)
+        foreach (var paso in Pasos)
         {
-            Assert.Contains($"id=\"step-btn-{paso}\"", html);
-            Assert.Contains($"id=\"step-panel-{paso}\"", html);
+            Assert.Contains($"data-step=\"{paso}\"", html);
+            Assert.Contains($"id=\"paso-{paso}\"", html);
+        }
+        Assert.Equal(Pasos.Length, System.Text.RegularExpressions.Regex.Matches(html, "data-step=\"").Count);
+
+        foreach (var bloque in Bloques)
+        {
+            Assert.Contains($"id=\"step-panel-{bloque}\"", html);
+        }
+    }
+
+    /// <summary>POST de alta sin productos: el servidor lo rechaza y devuelve el formulario con lo enviado.</summary>
+    private async Task<string> AltaConErroresAsync(HttpClient client, string clienteNombre, Guid clave)
+    {
+        int clienteId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await using var context = await scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>().CreateDbContextAsync();
+            clienteId = await context.Clientes.Where(x => x.Nombre == clienteNombre).Select(x => x.Id).SingleAsync();
         }
 
-        // No existe un 5.º paso "crédito": converge a la estructura canónica de Create.
-        Assert.Contains("id=\"step-panel-credito\"", html);
-        Assert.Contains("id=\"step-btn-credito\"", html);
+        var login = await (await client.GetAsync("/Identity/Account/Login")).Content.ReadAsStringAsync();
+        var token = System.Text.RegularExpressions.Regex.Match(login, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
+        var respuesta = await client.PostAsync("/Venta/Create", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = WebUtility.HtmlDecode(token),
+            ["IdempotencyKey"] = clave.ToString(),
+            ["Estado"] = EstadoVenta.Presupuesto.ToString(),
+            ["ClienteId"] = clienteId.ToString(),
+            ["FechaVenta"] = DateTime.UtcNow.ToString("yyyy-MM-dd"),
+            ["TipoPago"] = TipoPago.Efectivo.ToString()
+        }));
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        return await respuesta.Content.ReadAsStringAsync();
     }
 
     private async Task SeedCajaAbiertaAsync()

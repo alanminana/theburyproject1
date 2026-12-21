@@ -273,7 +273,7 @@ for (const idioma of ['es-AR', 'en-US']) {
             await abrir(page, `
 <input id="input-buscar-producto"><div id="dropdown-productos" class="hidden"></div>
 <div id="panel-agregar-producto" class="hidden"><input id="txt-producto-seleccionado"><input type="hidden" id="hdn-producto-id"><input type="hidden" id="hdn-producto-codigo"><input type="hidden" id="hdn-producto-precio"><input type="hidden" id="hdn-producto-stock">
-<label for="txt-cantidad">Cantidad</label><input id="txt-cantidad" type="number" min="1" value="1"><p id="stock-error" class="hidden"></p><button type="button" id="btn-agregar-producto">Agregar</button></div>
+<label for="txt-cantidad">Cantidad</label><input id="txt-cantidad" type="number" min="1" value="1"><p id="stock-error" role="alert" class="hidden"></p><button type="button" id="btn-agregar-producto">Agregar</button></div>
 <table><tbody id="tbody-detalles"></tbody></table><div id="detalles-hidden-inputs"></div>`, ['shared-ui.js', 'input-rules.js', 'venta-create.js'], { '/api/ventas/BuscarProductos': [producto] });
             await page.fill('#input-buscar-producto', 'Motor');
             await page.locator('#dropdown-productos [data-id]').click();

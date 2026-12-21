@@ -26,15 +26,10 @@
  *   E2E_CLIENTE_PUNITORIO_ANULADO_ID                   punitorio anulado (no pendiente)
  *   E2E_CLIENTE_PUNITORIO_CALCULADO_NO_APLICADO_ID     alias de MORA_CAPITAL, ver arriba
  *   E2E_CLIENTE_MORA_Y_PUNITORIO_DOCUMENTO             documento del cliente de MORA_Y_PUNITORIO,
- *                                                       usado para buscarlo en Venta/Create
+ *                                                       usado para buscarlo al crear la venta
  */
 const { test, expect } = require('playwright/test');
-const {
-    addProduct,
-    setGlobalTipoPago,
-    TIPO_PAGO,
-    irAlPaso,
-} = require('./helpers');
+const { crearVenta, abrirVenta, setGlobalTipoPago, TIPO_PAGO } = require('./helpers');
 
 const VIEWPORTS = [
     { name: '360x800', width: 360, height: 800 },
@@ -276,45 +271,22 @@ test.describe('Panel Crédito — mora de capital vs. punitorio aplicado pendien
 // Prevalidación de venta — motivo Punitorio con monto real
 // ---------------------------------------------------------------------------
 
-test.describe('Venta Create — prevalidación con motivo Punitorio', () => {
+test.describe('Completar venta — prevalidación con motivo Punitorio', () => {
     test('el panel de motivos muestra el motivo Punitorio con monto real, nunca "$0,00" ni el genérico', async ({ page }) => {
         const failures = trackFailures(page);
-        await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
-        await irAlPaso(page, 'cliente');
+        // El seed garantiza el cliente y un producto vendible (marcador E2EPUNML10G-PRODUCTO): sin ellos es una falla, no un skip.
+        const id = await crearVenta(page, { cliente: CLIENTE_MORA_Y_PUNITORIO_DOCUMENTO, producto: 'PUN-ML10-G' });
+        expect(id, 'El seed debe garantizar el cliente y al menos un producto vendible.').toBeTruthy();
+        await abrirVenta(page, id, 'pago');
+        await expect(page.locator('#hdn-cliente-id')).toHaveValue(String(CLIENTE_MORA_Y_PUNITORIO_ID));
 
-        const input = page.locator('#input-buscar-cliente');
-        await input.fill(CLIENTE_MORA_Y_PUNITORIO_DOCUMENTO);
-        await page.waitForTimeout(700);
-        const dropdown = page.locator('#dropdown-clientes');
-        await expect(dropdown).toBeVisible({ timeout: 5_000 });
-        const item = dropdown.locator(`[data-id="${CLIENTE_MORA_Y_PUNITORIO_ID}"]`).first();
-        await expect(item).toBeVisible({ timeout: 5_000 });
-        await item.click();
-
-        // El step "Pago" queda deshabilitado hasta agregar al menos un producto. El seed garantiza
-        // al menos un producto vendible (marcador E2EPUNML10G-PRODUCTO) — sin skip por falta de catálogo.
-        await irAlPaso(page, 'productos');
-        const producto = await addProduct(page, 'PUN-ML10-G');
-        expect(producto, 'El seed debe garantizar al menos un producto vendible.').toBeTruthy();
-
-        await irAlPaso(page, 'pago');
-        await expect(page.locator('#step-panel-pago')).toBeVisible();
-
-        // El panel de verificación crediticia (#panel-motivos) vive dentro del step 5 "Crédito"
-        // (#step-panel-credito), no del step 4 "Pago" — elegir Crédito Personal en el step "Pago"
-        // sólo habilita la pestaña "Crédito" (queda con `hidden` hasta entonces), hay que navegar
-        // ahí para verla. Hallazgo real de esta sesión: un intento anterior de este spec revisaba
-        // #panel-motivos sin haber entrado al step correcto — el contenido ya estaba en el DOM
-        // (por eso `#lista-motivos` tenía hijos) pero un ancestro (`#step-panel-credito`) seguía
-        // con `display:none`, así que Playwright correctamente lo reportaba como no-visible.
+        // La revisión del crédito aparece en el mismo paso, debajo de la forma de pago.
         const prevalidacion = page.waitForResponse(
             resp => resp.url().includes('/api/ventas/PrevalidarCredito') && resp.status() === 200,
             { timeout: 15_000 });
         await setGlobalTipoPago(page, TIPO_PAGO.CreditoPersonal);
         await prevalidacion;
 
-        // Pago -> Crédito con el CTA del paso ("Continuar a crédito"); la barra de pasos está oculta.
-        await irAlPaso(page, 'credito');
         await expect(page.locator('#step-panel-credito')).toBeVisible();
 
         const panel = page.locator('#panel-motivos');

@@ -1,0 +1,146 @@
+@model IEnumerable<VentaViewModel>
+@using Microsoft.AspNetCore.WebUtilities
+@* Filtros rápidos, tabla y páginas del listado. Se dibuja con la pantalla y se vuelve a pedir sola al buscar (?parcial=true). *@
+@{
+    var filtro = ViewBag.Filter as VentaFilterViewModel ?? new VentaFilterViewModel();
+    var conteos = ViewBag.Conteos as ConteosVentas ?? new ConteosVentas(0, 0, 0, 0);
+    var pagina = ViewBag.Paginacion as PaginatedResult<VentaViewModel> ?? new PaginatedResult<VentaViewModel> { PageNumber = 1, PageSize = 20 };
+    var permisos = PermisosVentaUi.De(User, (bool?)ViewBag.PuedeOperarVentas ?? false, (bool?)ViewBag.PuedeCrearVenta ?? false, editarEsta: false);
+    var porEntregar = filtro.Vista == VistaVentas.PorEntregar;
+    var columnas = ColumnasVentas.Para(porEntregar);
+    var texto = filtro.Buscar ?? filtro.Numero;
+
+    // Los enlaces de la pantalla conservan la búsqueda; cambiar algo vuelve a la primera página.
+    var consulta = Context.Request.Query
+        .Where(q => !string.IsNullOrEmpty(q.Value) && q.Key is not ("PageNumber" or "enviosMes" or "parcial"))
+        .ToDictionary(q => q.Key, q => (string?)q.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+    string Enlace(params (string Clave, string? Valor)[] cambios)
+    {
+        var parametros = new Dictionary<string, string?>(consulta, StringComparer.OrdinalIgnoreCase);
+        foreach (var (clave, valor) in cambios)
+        {
+            if (valor is null) { parametros.Remove(clave); } else { parametros[clave] = valor; }
+        }
+        return QueryHelpers.AddQueryString(Url.Action("Index", "Venta")!, parametros);
+    }
+
+    var ordenActual = filtro.OrderBy?.ToLowerInvariant();
+    var descendente = string.Equals(filtro.OrderDirection, "desc", StringComparison.OrdinalIgnoreCase);
+    // Fechas, números e importes: el primer toque trae lo más nuevo o lo más alto.
+    string EnlaceOrden(ColumnaTabla c)
+    {
+        var primeroDesc = c.Clave is ColumnasVentas.Numero or ColumnasVentas.Fecha or ColumnasVentas.Total;
+        var desc = ordenActual == c.Orden ? !descendente : primeroDesc;
+        return Enlace(("OrderBy", c.Orden), ("OrderDirection", desc ? "desc" : "asc"));
+    }
+
+    // Todo lo que VentaService filtra, tenga o no control en la pantalla (ClienteId y EstadoEnvio llegan por enlace).
+    var aplicados = new List<string>();
+    if (!string.IsNullOrWhiteSpace(texto)) { aplicados.Add($"«{texto}»"); }
+    if (filtro.ClienteId != null) { aplicados.Add(Model.FirstOrDefault()?.ClienteNombre is { Length: > 0 } nombre ? $"cliente {nombre}" : "un cliente"); }
+    if (filtro.FechaDesde != null) { aplicados.Add($"desde el {filtro.FechaDesde:dd/MM/yyyy}"); }
+    if (filtro.FechaHasta != null) { aplicados.Add($"hasta el {filtro.FechaHasta:dd/MM/yyyy}"); }
+    if (filtro.Estado is { } estado) { aplicados.Add(VentaEstadoUi.Texto(estado).ToLowerInvariant()); }
+    if (filtro.TipoPago is { } tipoPago) { aplicados.Add(VentaEstadoUi.FormaDePago(tipoPago).ToLowerInvariant()); }
+    if (filtro.EstadoAutorizacion is { } autorizacion) { aplicados.Add(VentaEstadoUi.Autorizacion(autorizacion).ToLowerInvariant()); }
+    if (filtro.EstadoEnvio is { } estadoEnvio) { aplicados.Add("envío " + VentaEnvioViewModel.EstadoDisplayFor(estadoEnvio).ToLowerInvariant()); }
+    var filtrado = aplicados.Count > 0;
+    var sinFiltros = Url.Action("Index", "Venta", new { Vista = filtro.Vista == VistaVentas.Todas ? (VistaVentas?)null : filtro.Vista });
+
+    var rapidos = new (VistaVentas Vista, string Texto, int Cantidad)[]
+    {
+        (VistaVentas.Todas, "Todas", conteos.Todas),
+        (VistaVentas.PorAutorizar, "Por autorizar", conteos.PorAutorizar),
+        (VistaVentas.PorConfirmar, "Por confirmar", conteos.PorConfirmar),
+        (VistaVentas.PorEntregar, "Por entregar", conteos.PorEntregar)
+    };
+}
+
+<div id="ventas-resultados">
+    <div class="erp-listado__barra erp-listado__barra--filtros">
+        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
+            @foreach (var r in rapidos)
+            {
+                <a href="@Enlace(("Vista", r.Vista == VistaVentas.Todas ? null : r.Vista.ToString()), ("OrderBy", null), ("OrderDirection", null))"
+                   aria-current="@(r.Vista == filtro.Vista ? "true" : null)">
+                    @r.Texto <span class="erp-filtros-rapidos__cantidad">@r.Cantidad</span>
+                </a>
+            }
+        </nav>
+    </div>
+
+    <p id="ventas-conteo" class="@(filtrado ? "erp-listado__aplicados" : "sr-only")" role="status">
+        <span>@pagina.TotalRecords @(pagina.TotalRecords == 1 ? "venta" : "ventas")@(filtrado ? ": " + string.Join(", ", aplicados) : "")</span>
+        @if (filtrado)
+        {
+            <a class="erp-enlace" href="@sinFiltros">Quitar filtros</a>
+        }
+    </p>
+
+    @if (pagina.TotalRecords == 0)
+    {
+        <div class="erp-vacio">
+            @if (filtrado)
+            {
+                <p class="erp-vacio__titulo">No encontramos ventas con esa búsqueda</p>
+                <p>Probá con otro nombre o número, o quitá los filtros.</p>
+                <a class="btn-erp-secondary" href="@sinFiltros">Quitar filtros</a>
+            }
+            else
+            {
+                <p class="erp-vacio__titulo">
+                    @(filtro.Vista switch
+                    {
+                        VistaVentas.PorAutorizar => "No hay ventas por autorizar",
+                        VistaVentas.PorConfirmar => "No hay ventas por confirmar",
+                        VistaVentas.PorEntregar => "No hay entregas pendientes",
+                        _ => "Todavía no hay ventas"
+                    })
+                </p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="erp-listado__region" role="region" aria-label="Ventas" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla" data-erp-cards>
+                <thead>
+                    <tr>
+                        @foreach (var c in columnas)
+                        {
+                            <partial name="_TablaColumnaEncabezado" model='new EncabezadoColumna(c, EnlaceOrden(c), ordenActual == c.Orden ? descendente : null, c.Numerica ? "erp-tabla__num" : null)' />
+                        }
+                        <partial name="_TablaColumnasBoton" model='new BotonColumnas("ventas-columnas")' />
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var v in pagina.Items)
+                    {
+                        <partial name="_VentaFila" model="v" view-data='new ViewDataDictionary(ViewData) { ["Columnas"] = columnas, ["Permisos"] = permisos, ["PorEntregar"] = porEntregar }' />
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (pagina.TotalPages > 1)
+        {
+            <nav class="erp-listado__paginas" aria-label="Páginas de ventas">
+                @if (pagina.HasPreviousPage)
+                {
+                    <a class="btn-erp-ghost" rel="prev" href="@Enlace(("PageNumber", (pagina.PageNumber - 1).ToString()))">
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                        Anterior
+                    </a>
+                }
+                <span>Página @pagina.PageNumber de @pagina.TotalPages</span>
+                @if (pagina.HasNextPage)
+                {
+                    <a class="btn-erp-ghost" rel="next" href="@Enlace(("PageNumber", (pagina.PageNumber + 1).ToString()))">
+                        Siguiente
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                    </a>
+                }
+            </nav>
+        }
+    }
+</div>

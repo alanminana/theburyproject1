@@ -37,7 +37,8 @@ if (!rutas.length) { console.error('Falta --rutas'); process.exit(2); }
     const resp = await page.goto(BASE + ruta, { waitUntil: 'networkidle' });
     const st = resp.status();
     const imprimir = page.locator('[data-action="print"]').first();
-    const volver = page.locator('[data-action="history-back"]').first();
+    // El comprobante y la cotización se abren en otra pestaña: «Volver» lleva al detalle, no al historial.
+    const volver = page.locator('[data-action="history-back"], .actions a[href*="/Venta/Details/"], .actions a[href*="/Cotizacion/Detalles/"]').first();
     const tieneBotones = (await imprimir.count()) > 0;
     let imprimio = null, volvio = null;
     let viol = [];
@@ -46,7 +47,7 @@ if (!rutas.length) { console.error('Falta --rutas'); process.exit(2); }
       imprimio = (await page.evaluate(() => window.__printCalls)) === 1;
       viol = await page.evaluate(() => window.__cspViol).catch(() => []);
       await volver.click();
-      await page.waitForURL((u) => u.toString() === previa, { timeout: 5000 }).then(() => { volvio = true; }).catch(() => { volvio = false; });
+      await page.waitForURL((u) => u.toString() === previa || /^\/(Venta\/Details|Cotizacion\/Detalles)\/\d+$/.test(u.pathname), { timeout: 5000 }).then(() => { volvio = true; }).catch(() => { volvio = false; });
     }
     if (!tieneBotones) viol = await page.evaluate(() => window.__cspViol).catch(() => []);
     // Cada ruta debe ofrecer Imprimir y Volver y ambos deben funcionar: si pierden su data-action, falla (nunca pasa sin ejercitarlos).

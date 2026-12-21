@@ -97,7 +97,7 @@ public class ChequeInformativoHttpTests : IClassFixture<CustomWebApplicationFact
     {
         var s = await SembrarAsync();
         var client = _factory.CreateAuthenticatedClient();
-        var tokenHtml = await LeerAsync(client, $"/Venta/Cancelar/{s.VentaId}");
+        var tokenHtml = await LeerAsync(client, $"/Venta/Details/{s.VentaId}");
         var token = WebUtility.HtmlDecode(Regex.Match(tokenHtml, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
 
         var r = await client.PostAsync($"/Venta/Cancelar/{s.VentaId}", new FormUrlEncodedContent(new Dictionary<string, string>

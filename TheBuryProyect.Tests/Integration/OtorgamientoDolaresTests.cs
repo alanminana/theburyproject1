@@ -640,6 +640,34 @@ public sealed partial class OtorgamientoDolaresTests : IDisposable
         Assert.NotEqual(EstadoVenta.Cancelada, (await VentaAsync(v.VentaId)).Estado);
     }
 
+    // Cambiar la forma de pago suelta el crédito por la misma compuerta que cancelar: ninguna restricción de dólares se afloja.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CambiarDeMedio_UnaVentaConCreditoEnDolaresSinConfirmar_LoLiberaSoloConLaCompuertaAbierta(bool abierta)
+    {
+        var v = await ConfiguradaEnDolaresAsync();
+        _compuerta.Abierta = abierta;
+        await _ctx.Database.ExecuteSqlRawAsync("UPDATE Ventas SET RowVersion = X'0102030405060708' WHERE Id = {0}", v.VentaId);
+        _ctx.ChangeTracker.Clear();
+        var vm = (await _ventas.GetByIdAsync(v.VentaId))!;
+        vm.RowVersion = [1, 2, 3, 4, 5, 6, 7, 8];
+        vm.TipoPago = TipoPago.Efectivo;
+
+        if (abierta)
+            await _ventas.UpdateAsync(v.VentaId, vm);
+        else
+            await Assert.ThrowsAsync<CreditoDolarizadoNoHabilitadoException>(() => _ventas.UpdateAsync(v.VentaId, vm));
+
+        _ctx.ChangeTracker.Clear();
+        var credito = await CreditoAsync(v.CreditoId);
+        var venta = await VentaAsync(v.VentaId);
+        Assert.Equal(abierta ? EstadoCredito.Cancelado : EstadoCredito.Configurado, credito.Estado);
+        Assert.Equal(abierta, credito.SaldoPendienteUsd == 0m);
+        Assert.Equal(abierta ? TipoPago.Efectivo : TipoPago.CreditoPersonal, venta.TipoPago);
+        Assert.Equal(abierta ? null : v.CreditoId, venta.CreditoId);
+    }
+
     [Fact]
     public async Task Cancelar_UnaVentaConCreditoEnDolaresYaOtorgadoSinCobros_SeCancelaComoEnPesos_SinNadaQueRevertirEnDolares()
     {

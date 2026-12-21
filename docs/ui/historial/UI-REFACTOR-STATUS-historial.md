@@ -3885,3 +3885,130 @@ capturas en GitHub (se puede lanzar cuando esté en `main`); aceptación visual 
 
 **Pendiente:** pasar las cuatro ayudas anteriores al catálogo moviendo su contenido y sumar módulos por tanda (Caja, Clientes/Crédito,
 Inventario…). Guía de mantenimiento: `docs/ui/ayuda/como-agregar-una-guia.md`.
+
+## Venta / Rediseño UX/UI, entrega 1 (2026-12-21)
+
+**Pedido del propietario:** rehacer el ERP módulo por módulo para un usuario de 60 años que lee con dificultad el texto chico. Ventas es el
+primero. Entrega 1: nueva venta y cotizador, completar o editar, listado, detalle, confirmar, facturar, comprobante, autorizar, rechazar y
+cancelar. Entrega 2, sin empezar: cotizaciones guardadas, devoluciones, notas de crédito y contrato. Sin migraciones ni dependencias nuevas.
+
+**Cambios de pantalla:**
+- **Escala de lectura** (`erp-legible.css`, tokens de `theme-ml.css`): 16 px, 15 en tablas, contraste 7:1, controles de 40 y 44 px.
+- **Nueva venta** es el cotizador en una sola pantalla, con dos finales: «Cobrar ahora» y «Completar después». Se retiró el formulario vacío.
+  Quien crea ventas sin permisos de Cotizaciones entra al formulario por pasos.
+- **Completar o editar**: cuatro pasos (Productos y cliente, Forma de pago, Entrega, Revisar y confirmar), con «Volver» y «Continuar» en el
+  mismo lugar, el total siempre a la vista y los errores junto al campo.
+- **Listado**: búsqueda por número o cliente, filtros rápidos con contador, orden por columna, columnas configurables, «Ver» y «Más».
+- **Detalle**: una acción principal por estado (`VentaAccionesUi`), secciones plegables, y Autorizar, Rechazar y Cancelar en `<dialog>`.
+  Una venta facturada ofrece «Anular factura» y recién después «Cancelar venta»; el servidor no cambió.
+- Barra del módulo: Ventas, Cotizaciones y Devoluciones, cada una con su permiso.
+
+**Ajustes posteriores, con autorización del propietario:**
+- **Descuento general.** Editar una venta lo borraba: la pantalla recalculaba con descuento 0 y guardaba ese valor. Ahora es un campo
+  visible que solo cambia quien tiene `ventas.discount`. Sin el permiso, los descuentos aplicados (por producto y general) se ven en solo
+  lectura en Completar venta y en el detalle; el formulario los envía en 0 y el servidor conserva los guardados, también si el permiso se
+  otorga con la pantalla abierta (`DescuentosSoloLectura`, en el guardado y en el cálculo previo).
+- **Crédito reservado.** Cancelar la venta o guardarla con otra forma de pago libera el crédito que todavía no se confirmó: queda
+  `Cancelado`, sin saldo ni cupo, y la venta vuelve a «Por confirmar» (`VentaService.LiberarCreditoSinConfirmarAsync`). Uno confirmado, con
+  anticipo o con pagos no se toca y el cambio se rechaza. La autorización pendiente se cierra sin darla por autorizada ni rechazada; motivos,
+  fecha y quién la pidió quedan en la venta, en su historial y en la auditoría (`LiberarCredito`, `CerrarAutorizacionPendiente`,
+  `RetirarAutorizacionAnterior`). Una autorización dada para el crédito anterior no vale para uno nuevo. En dólares rige la misma compuerta
+  que al cancelar.
+- **Cobrar** se ofrece solo con permiso, turno de caja, autorización resuelta y un estado válido; si no, se dice qué falta. El servidor ya lo exigía.
+- **Primera cuota:** no había regla definida. Se propone un mes calendario desde el día comercial (`PrimerVencimientoPropuesto`), editable.
+  Una fecha guardada se respeta; los créditos existentes no cambian.
+- **«Por confirmar»** reemplaza a «Presupuesto» como nombre del estado: en el resto del ERP, presupuesto es el documento para el cliente.
+  Alcanza también a Reportes › Comisiones.
+- La observación automática dice «Plan cotizado, de referencia»; el detalle enlaza la cotización de origen.
+
+**Validado:** Chromium a 390, 768, 1366 y 1920; Firefox y WebKit a 390 y 1366 (axe y ventas completas); teclado de punta a punta; roles
+administrador, gerente, vendedor y cajero; venta en dólares en una base de laboratorio (pactada, con descuento, cobro mixto y en billetes,
+crédito en dólares con contrato), sin habilitar nada en producción. Revisión de Codex en dos rondas: tres hallazgos confirmados y corregidos,
+uno descartado (un nombre de filtro que nunca se publicó).
+
+**No validado:** lector de pantalla real, impresión en papel del comprobante, envío de una devolución (entrega 2).
+
+**Pendiente del propietario:** (1) activar o no el vencimiento automático de ventas a crédito abandonadas (existe y está apagado:
+`docs/credito-borradores-vencimiento.md`); (2) los créditos que ya habían quedado reservados no se modificaron: los lista, sin escribir,
+`scripts/sql/creditos-reservados-sin-venta-consulta.sql`. «Cobrar ahora» en dólares sigue con las restricciones de siempre, por su decisión.
+
+**Aceptada por el propietario el 2026-12-21.** Antes de cerrarla pidió un último pulido de dólares, solo de presentación (sin cambios de
+fórmulas, reglas, permisos ni restricciones):
+- Una regla para todo el módulo: manda, en grande, la moneda de la venta; debajo, en chico, la otra. En dólares, «US$ 8,53» y «Se factura en
+  pesos: $ 13.564,10»; en pesos, el equivalente lleva «≈» y es informativo.
+- «Moneda de la venta» y «Moneda de cobro» se llaman igual en Completar, Confirmar, Detalle y la ayuda. La cotización se lee «Dólar a $ …»
+  con su origen debajo.
+- Cotización, resto en pesos y vuelto se muestran como una cuenta en renglones, con el resultado destacado. Si falta un dato o el cobro no se
+  puede hacer, el mensaje dice qué hacer.
+- El detalle distingue cobro en dólares billete, en pesos y dólares, y anticipo; muestra lo recibido y el vuelto real.
+- Las cuotas en dólares muestran primero la primera cuota y el total, con su equivalente de hoy.
+- La misma regla en Nueva venta y el cotizador se aplicó después, con su autorización (ver «Cierre de Ventas» en la entrega 2).
+
+## Venta / Rediseño UX/UI, entrega 2 (2026-12-21)
+
+**Pedido del propietario:** la misma lectura cómoda de la entrega 1 en cotizaciones guardadas, devoluciones, garantías, notas de crédito y
+contrato de la venta. Sin migraciones, dependencias ni cambios de fórmulas, reglas, permisos o restricciones.
+
+**Cambios de pantalla:**
+- **Cotizaciones guardadas**: filtros rápidos con contador (vigentes, por vencer, vencidas, pasadas a venta, canceladas), columna «Vence»,
+  orden por encabezado y columnas configurables. «Por vencer» son tres días: es un criterio de presentación.
+- **Detalle de la cotización**: un solo total y «Pasar a venta» como acción principal; PDF, imprimir, presupuesto y cancelar en «Más
+  acciones». Al pasar a venta se muestra solo lo que cambió; los importes y la conversión siguen siendo del servidor.
+- **Devoluciones**: dos pestañas (Devoluciones y Garantías) con un solo juego de contadores que filtra, el próximo paso de cada una en
+  palabras, fecha y búsqueda en vivo. Salieron «Radar operativo», «Motivos frecuentes» y la columna «Impacto» (sigue en la planilla).
+- **Detalle de la devolución**: una acción principal por estado; motivos y confirmaciones en `<dialog>`; si caja, crédito o forma de cobro
+  impiden seguir, se dice antes. «RMA» se lee «Reclamo al proveedor» (la numeración no cambia).
+- **Devolver productos** (desde la venta): panel lateral en orden, qué devuelve, cómo se resuelve y por qué, con el importe y el botón siempre
+  a la vista. Al terminar ofrece «Ver la devolución». Se retiró la casilla «Egreso de caja»: era obligatoria y el servidor ya la decidía.
+- **Notas de crédito**: el saldo disponible manda; las vencidas van con las anteriores y no suman.
+- **Contrato del crédito**: página normal con un bloque de estado, qué falta y una acción principal. Antes, diálogo a pantalla completa.
+
+**Un solo listado.** `erp-listado.css` y `erp-listado.js` sirven a Ventas, Cotizaciones y Devoluciones; el detalle de cotizaciones y el de
+devoluciones usan `venta-detalle.css`. Se retiraron `devolucion-index.js`, `devolucion-detalles.js`, `devolucion-module.js` y los estilos sin
+uso del modal viejo, del estado de cotización y del diálogo del contrato.
+
+**Defectos corregidos:**
+- Una columna ocultada reaparecía al recargar (Ventas e Inventario): Razor escribía vacío el atributo que marca las fijas.
+- En Garantías, el contador, el filtro y la etiqueta de «Por vencer» usaban criterios distintos. Los tres usan ahora el día comercial, que el
+  filtro ya usaba.
+- Una devolución aprobada con reembolso de una venta no cobrada por caja quedaba sin salida en pantalla: ahora ofrece «Rechazar», que el
+  servidor ya permitía.
+- Guardar una venta que no es a crédito, pero arrastra un crédito ya confirmado o con cobros, se rechazaba como si cambiara la forma de pago
+  (efecto de la regla de liberación de la entrega 1). Ahora se guarda y ese crédito no se toca (`ArrastraCreditoLiberableAsync`).
+- Al completar una venta en dólares con descuento general, el renglón en dólares se mostraba con el descuento ya restado y abajo se restaba
+  otra vez. Las dos monedas muestran ahora el mismo subtotal; el total siempre fue el correcto (hallazgo de Codex).
+
+**Validación:** Chromium a 390, 768, 1366 y 1920 px con datos, axe a 390 y 1366, teclado y foco, tres roles (gerente, vendedor, cajero), una
+devolución completa por pantalla, pruebas focalizadas .NET, del harness y e2e a 1366, revisión de Codex con un hallazgo corregido.
+
+**Cierre de Ventas, con autorización del propietario (2026-12-21):**
+- **Nueva venta y cotizador en dólares.** «Moneda de la venta» queda a la vista, debajo de la entrega, para quien puede pactar en dólares; si
+  no está disponible, se pliega y dice por qué. En dólares mandan los US$ en cada renglón, forma de pago y total, con los pesos de la factura
+  debajo. Como el servidor no cobra una venta en dólares desde ahí, no se ofrece «Cobrar ahora»: queda «Completar después» (en Cotización,
+  «Pasar a venta»). Permisos, restricciones e importes, iguales.
+- **Cambios de producto: lo que se lleva el cliente sale del stock.** Al completar un cambio, lo devuelto volvía al stock y lo entregado no
+  salía. Ahora sale en la misma transacción y una sola vez, antes de reingresar lo devuelto (`DevolucionService.Cambios.cs`). Por el mismo
+  producto, solo; por otro, se elige en el diálogo, con su unidad si tiene número. Sin stock no se completa y se dice qué hacer. La diferencia
+  de precio no se registra: es una decisión comercial pendiente. **Antes de actualizar una base con datos:** revisar los cambios aprobados y
+  sin completar; si su salida ya se cargó a mano en Inventario, al completarlos saldría otra vez.
+- **Botón «Columnas» (pedido del propietario):** competía con «Nueva venta» y estaba lejos de la tabla. Pasó al último encabezado, sobre
+  «Ver / Más», sin recuadro (`_TablaColumnasBoton`), en Ventas, Cotizaciones, Devoluciones y Garantías; queda a la vista aunque la tabla se
+  desplace. De paso, Ventas entre 1024 y 1279 px ya no deja «Ver / Más» fuera de la vista. Inventario conserva el suyo.
+- **Vencimiento de cotizaciones.** Se comparaba con la hora UTC: vencían a las 21:00 del día anterior. Sirven hasta las 23:59 de su día en
+  Argentina, igual en la conversión, la corrida diaria, los filtros y los contadores. El filtro por fecha y el número `COT-aaaammdd` usan el
+  día argentino.
+- **Presupuesto en dólares.** La hoja, el PDF y el presupuesto numerado salían en pesos aunque se hubiera pactado en dólares. Los tres
+  muestran ahora los US$ pactados, con el total en pesos, el dólar usado y la frase de la factura (`CotizacionImpresaUsd`, una sola cuenta
+  para los tres). Las plantillas guardadas no se tocan y los documentos ya emitidos no se regeneran. En pesos dicen lo mismo, salvo la
+  cantidad del presupuesto y el remito numerados, que se escribía como plata («$ 2,00 x …»).
+- **Descuentos.** «Confirmar la venta» mostraba el importe con el descuento general ya restado y lo volvía a listar debajo: ahora lo aclara, y
+  nombra el recargo o descuento de la forma de pago. El detalle nombra los centavos del redondeo a pesos.
+
+**Validación del cierre:** en un laboratorio de dólares, por pantalla y con los importes de la base al lado: venta con descuento, cobro en
+billetes con vuelto, factura en pesos, dos devoluciones parciales (US$ 6,85 y US$ 6,85 más $ 15,91 suman los $ 21.805,35 cobrados) y
+cotización pasada a venta y cobrada. Cambios de producto a 390 y 1366, con el stock comprobado y envíos simultáneos. Guion D-05: 14 de 14
+escenarios, sin violaciones de CSP. Pruebas focalizadas .NET y del harness sobre la
+rama completa.
+
+**Sin validar:** Firefox y WebKit, y las pruebas de concurrencia contra SQL Server (quedan para el CI), lector de pantalla real e impresión en
+papel.

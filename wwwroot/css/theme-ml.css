@@ -46,6 +46,20 @@ body {
 
     --erp-fs-min: 0.75rem; /* tamaño mínimo absoluto de texto (12px) */
 
+    /* Escala de lectura (rediseño UX/UI, 2026-12-21): la usan .erp-legible (erp-legible.css) y los componentes nuevos.
+       Cada módulo la adopta al revisarse; no se cambia la raíz del documento porque muchos tamaños están en px. */
+    --erp-fs-etiqueta: 0.8125rem; /* 13px: pastillas y encabezados de tabla (piso de lo nuevo) */
+    --erp-fs-apoyo:    0.875rem;  /* 14px: ayudas y etiquetas de campo */
+    --erp-fs-tabla:    0.9375rem; /* 15px: celdas */
+    --erp-fs-lectura:  1rem;      /* 16px: texto, campos y botones */
+    --erp-fs-seccion:  1.125rem;  /* 18px: título de sección */
+    --erp-fs-titulo:   1.375rem;  /* 22px: título de pantalla */
+    --erp-fs-total:    1.75rem;   /* 28px: importe principal */
+
+    /* Alto de controles: 40px, y 44px para la acción principal y en pantallas táctiles. */
+    --erp-control: 2.5rem;
+    --erp-control-principal: 2.75rem;
+
     /* Escala mínima: 12px -> 13px */
     --text-xs: 0.8125rem;
     --text-xs--line-height: 1.25rem;

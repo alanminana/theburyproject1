@@ -59,7 +59,7 @@ public class VentaCancelarChequeCajaCerradaHttpTests : IClassFixture<CustomWebAp
 
     private static async Task<string> TokenAsync(HttpClient client, int ventaId)
     {
-        var response = await client.GetAsync($"/Venta/Cancelar/{ventaId}");
+        var response = await client.GetAsync($"/Venta/Details/{ventaId}");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var html = await response.Content.ReadAsStringAsync();
         var m = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"");

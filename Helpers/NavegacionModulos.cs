@@ -70,7 +70,11 @@ public static class NavegacionModulos
     [
         new("ventas", "Ventas", "shopping_bag", "Operaciones",
             ["Venta", "Cotizacion", "Devolucion", "ContratoVentaCredito"],
-            [Fija("ventas", "Ventas", "shopping_bag", Permiso("ventas", "view"), new("Venta"))]),
+            [
+                Fija("ventas", "Ventas", "shopping_bag", Permiso("ventas", "view"), new("Venta"), ["Venta/Index"]),
+                Fija("cotizaciones", "Cotizaciones", "request_quote", Permiso("cotizaciones", "view"), new("Cotizacion", "Listado"), ["Cotizacion/Listado"]),
+                Fija("devoluciones", "Devoluciones", "assignment_return", Permiso("devoluciones", "view"), new("Devolucion"), ["Devolucion/Index"])
+            ]),
 
         new("clientes", "Clientes", "group", "Operaciones",
             ["Cliente", "ClienteReferencia", "Credito", "Mora", "DocumentoCliente"],

@@ -564,21 +564,20 @@ public class ReferenciasCreditoHttpTests : IClassFixture<CustomWebApplicationFac
         Assert.Equal(1, await EventosDeAutorizacionAsync(ventaId));
     }
 
-    [Fact]
-    public async Task AutorizarPagina_MuestraCadaRazonConSuPropiaConfirmacion_YLaDeReferenciasRotuladaAparte()
+    // Autorizar y rechazar se resuelven en el detalle (2026-12-21): su dirección propia lo abre en esa acción.
+    [Theory]
+    [InlineData("Autorizar", "autorizar")]
+    [InlineData("Rechazar", "rechazar")]
+    public async Task LaDireccionPropiaDeLaDecision_AbreElDetalleEnEsaAccion(string pagina, string accion)
     {
         await ConfigurarAsync(minimo: 1);
         var ventaId = await SeedVentaMoraYReferenciasAsync();
         var client = _factory.CreateAuthenticatedClient();
 
-        var html = await (await client.GetAsync($"/Venta/Autorizar/{ventaId}")).Content.ReadAsStringAsync();
+        var respuesta = await client.GetAsync($"/Venta/{pagina}/{ventaId}");
 
-        Assert.Contains("data-venta-autorizar-razones", html);
-        Assert.Contains("name=\"razones\" value=\"7\"", html);
-        Assert.Contains("name=\"razones\" value=\"2\"", html);
-        Assert.Contains("Excepción por referencias insuficientes: solo exime las referencias.", html);
-        Assert.Contains("for=\"autorizar-razon-7\"", html);
-        Assert.Contains("id=\"autorizar-razon-7\"", html);
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.Equal($"/Venta/Details/{ventaId}?accion={accion}", respuesta.Headers.Location!.OriginalString);
     }
 
     [Fact]
@@ -590,6 +589,11 @@ public class ReferenciasCreditoHttpTests : IClassFixture<CustomWebApplicationFac
 
         var html = await (await client.GetAsync($"/Venta/Details/{ventaId}")).Content.ReadAsStringAsync();
 
+        Assert.Contains("data-venta-autorizar-razones", html);
+        Assert.Contains("name=\"razones\" value=\"7\"", html);
+        Assert.Contains("name=\"razones\" value=\"2\"", html);
+        Assert.Contains("Excepción por referencias insuficientes: solo exime las referencias.", html);
+        Assert.Contains("for=\"autorizar-venta-razon-7\"", html);
         Assert.Contains("id=\"autorizar-venta-razon-7\"", html);
         Assert.Contains("id=\"autorizar-venta-razon-2\"", html);
     }

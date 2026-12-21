@@ -1,30 +1,39 @@
 @* Guía «Hacer una venta» (CatalogoAyuda: hacer-una-venta). Única fuente del texto: se muestra en el centro de ayuda y en la ayuda de
-   Nueva venta y Editar venta. Describe Views/Venta/_VentaWizardForm.cshtml, la regla de envío de Helpers/VentaMontos.cs y la caja que exige
-   VentaController.Create (Services/AperturaParaPrepararVenta.cs); no usa importes. *@
-<p class="lp-lead">Nueva venta te lleva <strong>paso a paso</strong>: cotizar, cliente, productos, forma de pago, envío y revisión. La franja de abajo muestra en qué paso estás y te lleva al siguiente. Al final, «Crear venta» la deja <strong>pendiente de confirmación</strong>.</p>
+   Nueva venta y Completar venta. Describe Views/Cotizacion/_CotizadorForm.cshtml, Views/Venta/_VentaWizardForm.cshtml, la regla de envío
+   de Helpers/VentaMontos.cs y la caja que exige VentaController.Create (Services/AperturaParaPrepararVenta.cs); no usa importes. *@
+<p class="lp-lead">Nueva venta es <strong>una sola pantalla</strong>: productos, cliente, entrega y forma de pago. Abajo ves siempre el <strong>total a cobrar</strong>.</p>
 
 <p class="lp-aviso">
     <span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span>
     <span><strong>Antes de empezar:</strong> necesitás un turno de caja abierto, el tuyo o, si sos vendedor de una caja, el que se abrió hoy en esa caja. Si no hay, el ERP te avisa y te devuelve al listado de ventas.</span>
 </p>
 
+<h3>Cargar la venta</h3>
+<ol class="lp-pasos">
+    <li><strong>Productos</strong>: buscalos por nombre o código y ajustá la cantidad.</li>
+    <li><strong>Cliente</strong>: buscalo por nombre, DNI o CUIT. El crédito personal necesita un cliente registrado.</li>
+    <li><strong>Entrega</strong>: retira en el local o envío a domicilio. El envío se suma al total.</li>
+    <li><strong>Forma de pago</strong>: se calculan todas; tocá «Elegir» en la que prefiera el cliente.</li>
+</ol>
+
+<h3>Terminar</h3>
 <div class="lp-tarjetas">
-    <article><h4>Qué hacés vos</h4><p>Elegís el cliente, los productos y la forma de pago, y revisás el total antes de crear la venta.</p></article>
-    <article><h4>Qué hace el ERP solo</h4><p>Calcula subtotal, IVA, descuentos y recargos del medio de pago con la configuración vigente. No hace falta hacer cuentas.</p></article>
-    <article><h4>Qué todavía no pasa</h4><p>Crear la venta no descuenta stock ni mueve la caja: eso ocurre al confirmarla.</p></article>
+    <article><h4>Cobrar ahora</h4><p>Confirma la venta, descuenta el stock y registra el cobro en tu caja. Lo ve quien tiene permiso para cobrar.</p></article>
+    <article><h4>Completar después</h4><p>Guarda la venta sin cobrarla y abre lo que falta. No descuenta stock ni mueve la caja. Si no cobrás vos, el botón se llama «Guardar y continuar».</p></article>
+    <article><h4>Guardar cotización</h4><p>Guarda los precios para el cliente. No crea una venta.</p></article>
 </div>
 
-<h3>Los pasos</h3>
+<h3>Completar una venta guardada</h3>
 <ol class="lp-pasos">
-    <li><strong>Cotizar</strong> (solo en Nueva venta): buscá productos y cliente, compará las formas de pago y, si querés, guardá la cotización. No crea una venta.</li>
-    <li><strong>Cliente</strong>: buscalo por nombre o DNI. Si le faltan datos para facturar o para un crédito, el ERP te los pide.</li>
-    <li><strong>Productos</strong>: agregá productos y cantidades. Los descuentos manuales los ve solo quien tiene permiso para aplicarlos.</li>
-    <li><strong>Pago</strong>: elegí la forma de pago. Tarjeta, crédito personal y los demás medios muestran sus datos debajo. Con crédito personal aparece un paso más: <strong>Crédito</strong>.</li>
-    <li><strong>Envío</strong>: si la entrega es a domicilio, el envío se suma al total con el mismo recargo o ajuste del medio de pago.</li>
-    <li><strong>Revisión</strong>: verificá cliente, forma de pago y total, y tocá «Crear venta».</li>
+    <li>En <strong>Ventas</strong>, tocá el filtro <strong>«Por confirmar»</strong> y abrí la venta.</li>
+    <li>Tocá <strong>«Completar venta»</strong>. Son cuatro pasos: productos y cliente, forma de pago, entrega y revisar.</li>
+    <li>En <strong>Revisar</strong>, tocá «Cambiar» en lo que quieras corregir. El descuento que tenía la venta se conserva hasta que alguien con permiso lo cambie.</li>
 </ol>
+
+<h3>Con crédito personal</h3>
+<p>Elegís las cuotas y el vencimiento de la primera. Se propone <strong>un mes después</strong> y lo podés cambiar.</p>
 
 <p class="lp-aviso">
     <span class="material-symbols-outlined" aria-hidden="true">info</span>
-    <span><strong>¿Y después?</strong> La venta queda pendiente de confirmación. Confirmarla, cobrarla y facturarla se explica en «Confirmar, cobrar y facturar».</span>
+    <span><strong>El stock no queda reservado</strong> hasta confirmar. Si otro lo vende antes, el ERP avisa al confirmar y la venta sigue guardada. Una venta con crédito personal sin confirmar sí ocupa el cupo del cliente: si no se va a hacer, cancelala.</span>
 </p>

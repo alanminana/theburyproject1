@@ -68,6 +68,84 @@ public class CotizacionPresentacionTests
             File.WriteAllBytes(Path.Combine(carpeta, $"cotizacion-{precio}.pdf"), pdf);
     }
 
+    // ── En dólares (a $ 1.000): el total es el pactado y lo que se lee nunca suma otra cosa ───────────────
+
+    [Fact]
+    public void EnDolares_EnPesosNoCambiaNada() => Assert.Null(CotizacionImpresaUsd.De(CotizacionGrande(1_000m), incluirDescuentos: true));
+
+    [Fact]
+    public void EnDolares_ElDetalleCompleto_SiSumaElTotalPactado()
+    {
+        var usd = CotizacionImpresaUsd.De(EnDolares(100_000m, descuento: 10_000m, armados: 5_000m, envio: 3_000m, ajuste: -8_000m), incluirDescuentos: true)!;
+
+        Assert.Equal(["Subtotal US$ 100,00", "Descuento total − US$ 10,00", "Armados US$ 5,00", "Envío US$ 3,00", "Descuento por la forma de pago − US$ 8,00"], Renglones(usd));
+        Assert.Equal(("US$ 90,00", true, null), (Simple(usd.Total), usd.ConSubtotales, usd.Incluye));
+    }
+
+    [Fact]
+    public void EnDolares_SinPermisoDeDescuentos_ElSubtotalVaNetoYNoSeNombran()
+    {
+        var usd = CotizacionImpresaUsd.De(EnDolares(100_000m, descuento: 10_000m, armados: 5_000m), incluirDescuentos: false)!;
+
+        Assert.Equal(["Subtotal US$ 90,00", "Armados US$ 5,00"], Renglones(usd));
+        Assert.Equal("US$ 95,00", Simple(usd.Total));
+    }
+
+    [Fact]
+    public void EnDolares_SiLosCentavosNoCierran_JuntaRenglones_YSiTampoco_QuedaSoloElTotal()
+    {
+        // 100,00 + 5,004 + 3,004 = 108,008: por separado dan US$ 108,00 y juntos, US$ 108,01.
+        var juntos = CotizacionImpresaUsd.De(EnDolares(100_000m, armados: 5_004m, envio: 3_004m), incluirDescuentos: true)!;
+        Assert.Equal(["Subtotal US$ 100,00", "Armados y envío US$ 8,01"], Renglones(juntos));
+        Assert.Equal(("US$ 108,01", null), (Simple(juntos.Total), juntos.Incluye));
+
+        // 100,004 + 5,004 = 105,008: no hay forma de que dos renglones sumen US$ 105,01.
+        var soloTotal = CotizacionImpresaUsd.De(EnDolares(100_004m, armados: 5_004m), incluirDescuentos: true)!;
+        Assert.Empty(soloTotal.Conceptos);
+        Assert.Equal(("US$ 105,01", "Incluye armados"), (Simple(soloTotal.Total), soloTotal.Incluye));
+    }
+
+    [Fact]
+    public void EnDolares_SiLosSubtotalesRedondeadosNoSuman_NoSeMuestran()
+    {
+        // Dos renglones de US$ 10,005: redondeados suman US$ 20,02 y el total es US$ 20,01.
+        var usd = CotizacionImpresaUsd.De(EnDolares(20_010m, renglones: 2), incluirDescuentos: true)!;
+
+        Assert.False(usd.ConSubtotales);
+        Assert.Equal("US$ 20,01", Simple(usd.Total));
+        Assert.Equal("%PDF", System.Text.Encoding.ASCII.GetString(new CotizacionPdfService().Generar(EnDolares(20_010m, renglones: 2)), 0, 4));
+    }
+
+    [Theory]
+    [InlineData(90_000, 3, "US$ 30,00")]
+    [InlineData(100_000, 3, "US$ 33,33 aprox.")] // 3 × 33,33 no da US$ 100,00
+    public void EnDolares_LaCuotaAvisaCuandoEsAproximada(decimal subtotal, int cuotas, string esperado)
+        => Assert.Equal(esperado, Simple(CotizacionImpresaUsd.De(EnDolares(subtotal, cuotas: cuotas), incluirDescuentos: true)!.ValorCuota!));
+
+    private static string Simple(string texto) => texto.Replace('\u00a0', ' ');
+
+    private static string[] Renglones(CotizacionImpresaUsd usd) => usd.Conceptos.Select(c => Simple($"{c.Nombre} {c.Importe}")).ToArray();
+
+    private static CotizacionResultado EnDolares(
+        decimal subtotal, decimal descuento = 0m, decimal armados = 0m, decimal envio = 0m, decimal ajuste = 0m, int renglones = 1, int? cuotas = null)
+    {
+        var totalBase = subtotal - descuento + armados + envio;
+        var total = totalBase + ajuste;
+        return new CotizacionResultado
+        {
+            Numero = "COT-USD", Estado = EstadoCotizacion.Emitida, MonedaComercial = CodigoMoneda.USD, CotizacionPactada = 1_000m,
+            TotalPactadoUsd = TheBuryProject.Services.Moneda.PactoVentaUsd.TotalUsd(total, 1_000m),
+            Subtotal = subtotal, DescuentoTotal = descuento, ImporteArmados = armados, TieneEnvio = envio > 0m, ImporteEnvio = envio, EnvioIncluidoEnTotal = true,
+            TotalBase = totalBase, TotalSeleccionado = total, TotalACobrar = total,
+            CantidadCuotasSeleccionada = cuotas, ValorCuotaSeleccionada = cuotas is { } n ? decimal.Round(total / n, 2) : null,
+            Detalles = Enumerable.Range(0, renglones).Select(_ => new CotizacionDetalleResultado
+            {
+                NombreProductoSnapshot = "Producto", CodigoProductoSnapshot = "P", Cantidad = 1m, PrecioUnitarioSnapshot = subtotal / renglones,
+                Subtotal = (subtotal - descuento) / renglones
+            }).ToArray()
+        };
+    }
+
     private static CotizacionResultado CotizacionGrande(decimal precio) => new()
     {
         Numero = "COT-QA-0002", Fecha = new DateTime(2026, 12, 14), Estado = EstadoCotizacion.Emitida, NombreClienteLibre = "Cliente Mostrador",

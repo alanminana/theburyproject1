@@ -7,7 +7,7 @@ configurables en Configuracion -> Prefijos (`TipoPrefijoNumeracion`); los valore
 
 | Entidad | Formato | Ejemplo | Generador |
 |---|---|---|---|
-| `Cotizacion` (modulo Cotizaciones) | `COT-yyyyMMdd-NNNN` | `COT-20261028-0001` | `CotizacionService.GenerarNumeroAsync` |
+| `Cotizacion` (modulo Cotizaciones) | `COT-yyyyMMdd-NNNN` (el día es el argentino) | `COT-20261028-0001` | `CotizacionService.GenerarNumeroAsync` |
 | `Venta` (tabla Ventas) | `<prefijo>-yyyyMM-NNNNNN` | `COT-202610-000123` / `VTA-202610-000124` | `VentaNumberGenerator.GenerarNumeroAsync` |
 
 La entidad `Cotizacion` tiene su propia serie, independiente de la de ventas: no comparten contador ni tabla. Un

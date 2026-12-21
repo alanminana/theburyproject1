@@ -26,6 +26,7 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
     public byte[] Generar(CotizacionResultado cotizacion, bool incluirDescuentos)
     {
         QuestPDF.Settings.License = LicenseType.Community;
+        var usd = CotizacionImpresaUsd.De(cotizacion, incluirDescuentos); // null: en pesos, como siempre
 
         return Document.Create(container =>
         {
@@ -40,13 +41,16 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                 page.Content().PaddingTop(16).Column(col =>
                 {
                     col.Spacing(12);
-                    col.Item().Element(c => RenderSectionGrid(c, cotizacion));
-                    col.Item().Element(c => RenderTablaProductos(c, cotizacion, incluirDescuentos));
-                    RenderAjustePago(col, cotizacion);
-                    col.Item().Element(c => RenderTotales(c, cotizacion, incluirDescuentos));
+                    col.Item().Element(c => RenderSectionGrid(c, cotizacion, usd));
+                    col.Item().Element(c => RenderTablaProductos(c, cotizacion, incluirDescuentos, usd));
+                    RenderAjustePago(col, cotizacion, usd);
+                    if (usd is null)
+                        col.Item().Element(c => RenderTotales(c, cotizacion, incluirDescuentos));
+                    else
+                        RenderTotalesUsd(col, usd);
                     if (!string.IsNullOrWhiteSpace(cotizacion.Observaciones))
                         col.Item().Element(c => RenderObservaciones(c, cotizacion.Observaciones!));
-                    if (cotizacion.CotizacionAplicada is { } dolar)
+                    if (usd is null && cotizacion.CotizacionAplicada is { } dolar)
                         col.Item().Text(NotaDolar(dolar)).FontSize(8).FontColor(ColorGrisOscuro);
                     col.Item().Element(RenderDisclaimer);
                 });
@@ -106,7 +110,7 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
         });
     }
 
-    private static void RenderSectionGrid(IContainer container, CotizacionResultado cotizacion)
+    private static void RenderSectionGrid(IContainer container, CotizacionResultado cotizacion, CotizacionImpresaUsd? usd)
     {
         var cliente = cotizacion.ClienteNombre ?? cotizacion.NombreClienteLibre ?? "Cliente mostrador";
 
@@ -163,7 +167,7 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                         col.Item().Row(r =>
                         {
                             r.ConstantItem(70).Text("Valor cuota").FontSize(9).FontColor(ColorGrisOscuro).Bold();
-                            r.RelativeItem().Text(cotizacion.ValorCuotaSeleccionada.Value.ToString("C2", CulturaMonetaria)).FontSize(9);
+                            r.RelativeItem().Text(usd?.ValorCuota ?? cotizacion.ValorCuotaSeleccionada.Value.ToString("C2", CulturaMonetaria)).FontSize(9);
                         });
                     }
                 }
@@ -175,14 +179,23 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
         });
     }
 
-    private static void RenderTablaProductos(IContainer container, CotizacionResultado cotizacion, bool incluirDescuentos)
+    private static void RenderTablaProductos(
+        IContainer container, CotizacionResultado cotizacion, bool incluirDescuentos, CotizacionImpresaUsd? usd)
     {
         var tieneDescuento = incluirDescuentos && cotizacion.Detalles.Any(d =>
             d.DescuentoPorcentajeSnapshot.HasValue || d.DescuentoImporteSnapshot.HasValue);
 
-        var anchoPrecio = AnchoImporte(70, 12, cotizacion.Detalles.Select(d => d.PrecioUnitarioSnapshot));
-        var anchoDescuento = AnchoImporte(65, 12, cotizacion.Detalles.Select(d => d.DescuentoImporteSnapshot ?? 0m));
-        var anchoSubtotal = AnchoImporte(70, 12, cotizacion.Detalles.Select(d => d.Subtotal));
+        var conSubtotales = usd?.ConSubtotales ?? true;
+
+        var anchoPrecio = usd is null
+            ? AnchoImporte(70, 12, cotizacion.Detalles.Select(d => d.PrecioUnitarioSnapshot))
+            : AnchoTexto(70, 12, usd.Renglones.Select(r => r.Precio));
+        var anchoDescuento = usd is null
+            ? AnchoImporte(65, 12, cotizacion.Detalles.Select(d => d.DescuentoImporteSnapshot ?? 0m))
+            : AnchoTexto(65, 12, usd.Renglones.Select(r => r.Descuento));
+        var anchoSubtotal = usd is null
+            ? AnchoImporte(70, 12, cotizacion.Detalles.Select(d => d.Subtotal))
+            : AnchoTexto(70, 12, usd.Renglones.Select(r => r.Subtotal));
 
         container.Table(table =>
         {
@@ -193,7 +206,7 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                 cols.ConstantColumn(55);
                 cols.ConstantColumn(anchoPrecio);
                 if (tieneDescuento) cols.ConstantColumn(anchoDescuento);
-                cols.ConstantColumn(anchoSubtotal);
+                if (conSubtotales) cols.ConstantColumn(anchoSubtotal);
             });
 
             table.Header(header =>
@@ -223,11 +236,13 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                 ThRight("CANTIDAD");
                 ThRight("PRECIO UNIT.");
                 if (tieneDescuento) ThRight("DESCUENTO");
-                ThRight("SUBTOTAL");
+                if (conSubtotales) ThRight("SUBTOTAL");
             });
 
-            foreach (var item in cotizacion.Detalles)
+            foreach (var (i, item) in cotizacion.Detalles.Index())
             {
+                var renglon = usd?.Renglones[i];
+
                 void Td(IContainer c, string texto) =>
                     c.Border(1).BorderColor(ColorGrisBorde).Padding(6).Text(texto).FontSize(9);
 
@@ -237,12 +252,12 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                 table.Cell().Border(1).BorderColor(ColorGrisBorde).Padding(6).Column(producto =>
                 {
                     producto.Item().Text(item.NombreProductoSnapshot).FontSize(9);
-                    if (ArmadoTexto(item) is { } armado)
+                    if ((renglon is null ? ArmadoTexto(item) : renglon.Armado) is { } armado)
                         producto.Item().PaddingTop(2).Text(armado).FontSize(8).FontColor(ColorGrisOscuro);
                 });
                 table.Cell().Element(c => Td(c, item.CodigoProductoSnapshot));
                 table.Cell().Element(c => TdRight(c, item.Cantidad.ToString("G29")));
-                table.Cell().Element(c => TdRight(c, item.PrecioUnitarioSnapshot.ToString("C2", CulturaMonetaria)));
+                table.Cell().Element(c => TdRight(c, renglon?.Precio ?? item.PrecioUnitarioSnapshot.ToString("C2", CulturaMonetaria)));
 
                 if (tieneDescuento)
                 {
@@ -253,11 +268,12 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                             : item.DescuentoImporteSnapshot.HasValue
                                 ? item.DescuentoImporteSnapshot.Value.ToString("C2", CulturaMonetaria)
                                 : "-";
-                        TdRight(c, texto);
+                        TdRight(c, renglon?.Descuento ?? texto);
                     });
                 }
 
-                table.Cell().Element(c => TdRight(c, item.Subtotal.ToString("C2", CulturaMonetaria)));
+                if (conSubtotales)
+                    table.Cell().Element(c => TdRight(c, renglon?.Subtotal ?? item.Subtotal.ToString("C2", CulturaMonetaria)));
             }
         });
     }
@@ -278,17 +294,23 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
     /// no tiene Arial. Con el tope entra cualquier importe de hasta doce cifras y siempre queda lugar para el producto y el código.
     /// </summary>
     internal static float AnchoImporte(float minimo, float relleno, IEnumerable<decimal> importes) =>
-        importes.Select(i => i.ToString("C2", CulturaMonetaria).Sum(c => c is '.' or ',' || char.IsWhiteSpace(c) ? 0.278f : 0.556f) * 9 * 1.06f + relleno)
+        AnchoTexto(minimo, relleno, importes.Select(i => i.ToString("C2", CulturaMonetaria)));
+
+    /// <summary>Lo mismo con los importes ya escritos: las letras de «US$» miden 0,722.</summary>
+    private static float AnchoTexto(float minimo, float relleno, IEnumerable<string> importes) =>
+        importes.Select(i => i.Sum(c => c is '.' or ',' || char.IsWhiteSpace(c) ? 0.278f : char.IsLetter(c) ? 0.722f : 0.556f) * 9 * 1.06f + relleno)
             .Append(minimo)
             .Max() is var ancho && ancho > 110 ? 110 : ancho;
 
-    private static void RenderAjustePago(ColumnDescriptor col, CotizacionResultado cotizacion)
+    private static void RenderAjustePago(ColumnDescriptor col, CotizacionResultado cotizacion, CotizacionImpresaUsd? usd)
     {
         var seleccionada = cotizacion.OpcionesPago.FirstOrDefault(o => o.Seleccionado);
         if (seleccionada is null) return;
         var interes = CotizacionPagoUi.InteresAparte(seleccionada);
         if (seleccionada.RecargoPorcentaje == 0 && seleccionada.DescuentoPorcentaje == 0 && interes == 0)
             return;
+
+        var total = usd?.TotalFormaDePago ?? seleccionada.Total.ToString("C2", CulturaMonetaria);
 
         col.Item().Border(1).BorderColor(ColorGrisBorde).Padding(12).Column(inner =>
         {
@@ -301,7 +323,7 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                     if (seleccionada.RecargoPorcentaje != 0) cols.ConstantColumn(70);
                     if (seleccionada.DescuentoPorcentaje != 0) cols.ConstantColumn(70);
                     if (interes != 0) cols.ConstantColumn(70);
-                    cols.ConstantColumn(AnchoImporte(80, 10, [seleccionada.Total]));
+                    cols.ConstantColumn(AnchoTexto(80, 10, [total]));
                 });
 
                 table.Header(header =>
@@ -336,7 +358,7 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                     table.Cell().Border(1).BorderColor(ColorGrisBorde).Padding(5).AlignRight()
                         .Text($"{interes:0.##}%").FontSize(9);
                 table.Cell().Border(1).BorderColor(ColorGrisBorde).Padding(5).AlignRight()
-                    .Text(seleccionada.Total.ToString("C2", CulturaMonetaria)).FontSize(9);
+                    .Text(total).FontSize(9);
             });
         });
     }
@@ -368,6 +390,33 @@ public sealed class CotizacionPdfService : ICotizacionPdfService
                 FilaTotales(col, "Envío", cotizacion.ImporteEnvio.ToString("C2", CulturaMonetaria), false);
 
             FilaTotales(col, "TOTAL", cotizacion.TotalACobrar.ToString("C2", CulturaMonetaria), true);
+        });
+    }
+
+    /// <summary>Total en dólares y, en un recuadro aparte, los pesos con los que se factura.</summary>
+    private static void RenderTotalesUsd(ColumnDescriptor col, CotizacionImpresaUsd usd)
+    {
+        col.Item().AlignRight().Border(1).BorderColor(ColorNegro).Width(260).Column(totales =>
+        {
+            foreach (var concepto in usd.Conceptos)
+                FilaTotales(totales, concepto.Nombre, concepto.Importe, false);
+            if (usd.Incluye is { } incluye)
+                FilaTotales(totales, incluye, "", false);
+            FilaTotales(totales, "TOTAL", usd.Total, true);
+        });
+
+        col.Item().Border(1).BorderColor(ColorGrisBorde).Padding(12).Column(pesos =>
+        {
+            void Dato(string nombre, string valor, float arriba) => pesos.Item().PaddingTop(arriba).Row(r =>
+            {
+                r.ConstantItem(90).Text(nombre).FontSize(9).FontColor(ColorGrisOscuro).Bold();
+                r.RelativeItem().Text(valor).FontSize(9);
+            });
+
+            pesos.Item().Text("EN PESOS").FontSize(9).Bold().FontColor(ColorNegro);
+            Dato("Total en pesos", usd.TotalEnPesos, 6);
+            Dato("Dólar", $"{usd.Dolar} ({usd.FuenteDelDolar})", 0);
+            pesos.Item().PaddingTop(6).Text(CotizacionImpresaUsd.NotaFactura).FontSize(9).FontColor(ColorGrisOscuro);
         });
     }
 

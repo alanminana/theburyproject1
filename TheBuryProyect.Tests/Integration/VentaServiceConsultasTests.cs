@@ -235,6 +235,30 @@ public class VentaServiceConsultasTests : IDisposable
         Assert.Contains("MATCH", resultado[0].Numero);
     }
 
+    [Theory]
+    [InlineData("Quiroga", 1)]
+    [InlineData("Quiroga Beatriz", 1)]
+    [InlineData("  Beatriz   Quiroga ", 1)]
+    [InlineData("30999111", 1)]
+    [InlineData("BUSCA-01", 1)]
+    [InlineData("Quiroga BUSCA-02", 0)]
+    [InlineData("Quiroga Otra", 0)]
+    [InlineData("   ", 2)]
+    public async Task GetAll_Buscar_PorNumeroOPorClienteEnCualquierOrden(string buscar, int esperadas)
+    {
+        var cliente = await SeedClienteAsync();
+        cliente.Apellido = "Quiroga";
+        cliente.Nombre = "Beatriz";
+        cliente.NumeroDocumento = "30999111";
+        await _context.SaveChangesAsync();
+        await SeedVentaAsync(cliente.Id, numero: "BUSCA-01");
+        await SeedVentaAsync((await SeedClienteAsync()).Id, numero: "BUSCA-02");
+
+        var resultado = await _service.GetAllAsync(new VentaFilterViewModel { Buscar = buscar });
+
+        Assert.Equal(esperadas, resultado.Count);
+    }
+
     // -------------------------------------------------------------------------
     // GetAllAsync — filtro por fechas
     // -------------------------------------------------------------------------

@@ -122,6 +122,12 @@ namespace TheBuryProject.Controllers
             return RedirectToAction(actionName, routeValues);
         }
 
+        /// <summary>
+        /// Autorizar, rechazar y cancelar se resuelven en un diálogo del detalle (2026-12-21): sus direcciones propias siguen
+        /// valiendo y abren ese diálogo.
+        /// </summary>
+        private IActionResult AbrirEnDetalle(int id, string accion) => RedirectToAction(nameof(Details), new { id, accion });
+
         private readonly IChequeRecibidoService? _chequeService;
         private readonly ICompuertaCreditosDolarizados? _compuertaDolares;
         private readonly ICreditoLecturaConfiguracion? _lecturaConfiguracion;
@@ -196,7 +202,7 @@ namespace TheBuryProject.Controllers
         #region Index / Detalle
 
         // GET: Venta
-        public async Task<IActionResult> Index(VentaFilterViewModel filter, string? enviosMes = null)
+        public async Task<IActionResult> Index(VentaFilterViewModel filter, string? enviosMes = null, bool parcial = false)
         {
             try
             {
@@ -209,13 +215,15 @@ namespace TheBuryProject.Controllers
 
                 // Ejecutar secuencialmente: el DbContext compartido no soporta operaciones concurrentes.
                 var ventas = await _ventaService.GetAllAsync(filter);
-                ViewBag.Clientes = await _clienteLookup.GetClientesSelectListAsync();
+                // Conteos de los filtros rápidos antes de aplicar el elegido.
+                ViewBag.Conteos = ListadoVentas.Contar(ventas);
+                ventas = ListadoVentas.Preparar(ventas, filter);
                 var aperturaActiva = !string.IsNullOrWhiteSpace(userName)
                     ? await _cajaService.ObtenerAperturaActivaParaUsuarioAsync(userName)
                     : null;
 
-                // Historial de la pestaña Logística: mes en curso por defecto (completo, desde el día 1),
-                // o el mes elegido con el buscador (yyyy-MM). No depende de los filtros de Operaciones.
+                // Envíos cerrados (vista «Por entregar»): mes en curso por defecto (completo, desde el día 1),
+                // o el mes elegido con el buscador (yyyy-MM). No depende de los demás filtros.
                 var mesHistorial = DateTime.TryParseExact(enviosMes, "yyyy-MM",
                         System.Globalization.CultureInfo.InvariantCulture,
                         System.Globalization.DateTimeStyles.None, out var mesElegido)
@@ -224,32 +232,19 @@ namespace TheBuryProject.Controllers
                 ViewBag.EnviosMes = mesHistorial;
                 ViewBag.EnviosHistorial = await _ventaEnvioService.GetCerradosPorMesAsync(mesHistorial.Year, mesHistorial.Month);
 
-                ViewBag.Estados = new SelectList(Enum.GetValues(typeof(EstadoVenta)));
-                ViewBag.TiposPago = EnumHelper.GetSelectList<TipoPago>();
-                ViewBag.EstadosAutorizacion = new SelectList(Enum.GetValues(typeof(EstadoAutorizacionVenta)));
                 ViewBag.Filter = filter;
 
                 // Circuito vendedor / cajero: crear (preparar) admite la caja del padrón; operar (confirmar, cobrar) exige el turno propio.
                 ViewBag.PuedeCrearVenta = aperturaActiva != null || await UsuarioPuedePrepararVentasAsync();
                 ViewBag.PuedeOperarVentas = aperturaActiva != null;
-                ViewBag.UserNameCaja = userName;
                 if (aperturaActiva == null)
                 {
                     ViewBag.TurnoVencido = await ObtenerTurnoVencidoDescripcionAsync(userName);
                     ViewBag.CajaDisponibilidad = await ResolverDisponibilidadCajasAsync();
                 }
 
-                // Cargar datos del formulario de creación solo cuando hay caja abierta
-                if (ViewBag.PuedeCrearVenta == true)
-                {
-                    await CargarViewBags();
-                }
-
-                // VENTA-UI-04B: paginación server-rendered en memoria, solo para la
-                // pestaña Operaciones. "ventas" sigue siendo el conjunto filtrado completo:
-                // KPIs, Pendientes, Cotizaciones y Devoluciones lo necesitan íntegro.
-                // GetAllAsync y su contrato no cambian; el recorte ocurre acá, después de
-                // traer todo.
+                // VENTA-UI-04B: paginación server-rendered en memoria. El modelo es el conjunto filtrado completo; el recorte ocurre
+                // acá, después de traer todo.
                 var totalRegistros = ventas.Count;
                 var totalPaginas = totalRegistros == 0
                     ? 0
@@ -279,7 +274,7 @@ namespace TheBuryProject.Controllers
                     PageSize = filter.PageSize
                 };
 
-                return View("Index_tw", ventas);
+                return parcial ? PartialView("_VentasResultados", ventas) : View("Index_tw", ventas);
             }
             catch (Exception ex)
             {
@@ -706,7 +701,7 @@ namespace TheBuryProject.Controllers
                         "Edit(GET) venta {Id} estado no editable. Estado:{Estado}",
                         id,
                         venta.Estado);
-                    TempData["Error"] = "Solo se pueden editar ventas en estado Cotización, Presupuesto, Pendiente Requisitos o Pendiente Financiación";
+                    TempData["Error"] = VentaEdicionAutorizacion.MensajeEstadoNoEditable;
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
@@ -714,6 +709,7 @@ namespace TheBuryProject.Controllers
                     venta.ClienteId,
                     venta.Detalles.Select(d => d.ProductoId).Distinct(),
                     tipoPagoSeleccionado: venta.TipoPago);
+                ViewBag.PuedeOperarVentas = await UsuarioTieneCajaAbiertaAsync();
                 var ventaJson = _logger.IsEnabled(LogLevel.Debug)
                     ? JsonSerializer.Serialize(venta, new JsonSerializerOptions
                     {
@@ -880,7 +876,10 @@ namespace TheBuryProject.Controllers
                         new { id = resultado.CreditoId, ventaId = resultado.Id, returnUrl = returnToVentaDetailsUrl });
                 }
 
-                return await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares, claveConfirmacion);
+                var respuesta = await ProcesarAccionPostGuardadoAsync(id, accionConfirmacion, tipoFactura, cobroDolares, claveConfirmacion);
+                if (ventaAntes?.CreditoId != null && resultado.CreditoId == null)
+                    TempData["Info"] = "Se liberó el crédito que tenía reservado esta venta.";
+                return respuesta;
             }
             catch (CambioDeImportesSinConfirmarException ex)
             {
@@ -1151,7 +1150,7 @@ namespace TheBuryProject.Controllers
 
                 if (venta.Estado != EstadoVenta.Cotizacion && venta.Estado != EstadoVenta.Presupuesto)
                 {
-                    TempData["Error"] = "Solo se pueden eliminar ventas en estado Cotización o Presupuesto";
+                    TempData["Error"] = "Solo se pueden eliminar ventas por confirmar.";
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
@@ -1809,7 +1808,7 @@ namespace TheBuryProject.Controllers
                     return RedirectToAction(nameof(Index));
                 }
 
-                return View("Cancelar_tw", venta);
+                return AbrirEnDetalle(id, "cancelar");
             }
             catch (Exception ex)
             {
@@ -1926,7 +1925,7 @@ namespace TheBuryProject.Controllers
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
-                return View("Autorizar_tw", venta);
+                return AbrirEnDetalle(id, "autorizar");
             }
             catch (Exception ex)
             {
@@ -2014,7 +2013,7 @@ namespace TheBuryProject.Controllers
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
-                return View("Rechazar_tw", venta);
+                return AbrirEnDetalle(id, "rechazar");
             }
             catch (Exception ex)
             {
@@ -2543,16 +2542,53 @@ namespace TheBuryProject.Controllers
                 viewModel.ClienteId,
                 viewModel.Detalles?.Select(d => d.ProductoId).Distinct(),
                 tipoPagoSeleccionado: viewModel.TipoPago);
+            ViewBag.PuedeOperarVentas = await UsuarioTieneCajaAbiertaAsync();
         }
 
         /// <summary>
-        /// Repone los campos de sólo lectura que el formulario no postea (nombre y documento del
+        /// Repone los campos de sólo lectura que el formulario no postea (número y autorización de la venta, nombre y documento del
         /// cliente, código/nombre/stock del producto, código de la unidad física). Sin esto, al
         /// volver a la vista por un error el wizard se re-hidrata con esos campos vacíos y el
         /// operador ve el cliente y el detalle "borrados" aunque los datos sigan en el POST.
         /// </summary>
         private async Task RehidratarCamposDeVistaAsync(VentaViewModel viewModel)
         {
+            // El número y la autorización salen siempre de la base: no los envía el formulario.
+            var guardada = viewModel.Id > 0
+                ? await _context.Ventas.AsNoTracking()
+                    .Where(v => v.Id == viewModel.Id)
+                    .Select(v => new { v.Numero, v.RequiereAutorizacion, v.EstadoAutorizacion, v.CreditoId, v.Descuento })
+                    .FirstOrDefaultAsync()
+                : null;
+            if (guardada != null)
+            {
+                ViewBag.CreditoReservado = guardada.CreditoId.HasValue;
+                viewModel.Numero = guardada.Numero;
+                viewModel.RequiereAutorizacion = guardada.RequiereAutorizacion;
+                viewModel.EstadoAutorizacion = guardada.EstadoAutorizacion;
+
+                // Quien no puede cambiar los descuentos los envía en 0: se vuelven a mostrar los guardados.
+                if (viewModel.DescuentosSoloLectura || User?.PuedeAplicarDescuentos() != true)
+                {
+                    var lineas = await _context.VentaDetalles.AsNoTracking()
+                        .Where(d => d.VentaId == viewModel.Id && !d.IsDeleted)
+                        .OrderBy(d => d.Id)
+                        .Select(d => new { d.Id, d.ProductoId, d.Descuento })
+                        .ToListAsync();
+                    var usadas = viewModel.Detalles?.Select(d => d.Id).ToHashSet() ?? [];
+                    viewModel.Descuento = guardada.Descuento;
+                    ModelState.Remove(nameof(VentaViewModel.Descuento));
+                    foreach (var detalle in viewModel.Detalles ?? [])
+                    {
+                        // Elegir las cuotas del crédito guarda la venta y renueva los Id de sus líneas: la que ya no está se reconoce
+                        // por el producto. Una línea nueva (Id 0) no tiene descuento.
+                        var linea = lineas.FirstOrDefault(l => l.Id == detalle.Id)
+                            ?? lineas.FirstOrDefault(l => detalle.Id > 0 && l.ProductoId == detalle.ProductoId && usadas.Add(l.Id));
+                        detalle.Descuento = linea?.Descuento ?? 0m;
+                    }
+                }
+            }
+
             if (viewModel.ClienteId > 0 && string.IsNullOrWhiteSpace(viewModel.ClienteNombre))
             {
                 var cliente = await _context.Clientes

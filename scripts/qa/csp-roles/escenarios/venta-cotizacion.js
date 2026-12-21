@@ -3,46 +3,39 @@
 
 module.exports = [
   {
-    nombre: 'Venta/Create (cotizador): busqueda de producto, dropdown, alta al carrito, cantidad, quitar y avanzar de paso',
+    nombre: 'Venta/Create (cotizador): cliente, producto, cantidad, formas de pago calculadas, elegir, desglose y quitar',
     async fn(E, page) {
       await E.ir(page, '/Venta/Create');
       const cad = async () => { const m = page.locator('#cliente-actualizar-datos-modal[open]'); if (await m.isVisible().catch(() => false)) { await m.locator('[data-cad-later]').click(); E.interacciones++; E.check('el aviso <dialog> de actualizar datos del cliente se cierra con "mas tarde"', await m.waitFor({ state: 'hidden', timeout: 3000 }).then(() => true).catch(() => false)); } };
-      const avanzar = async (sel) => { for (let i = 0; i < 5 && !(await page.locator(sel).first().isVisible().catch(() => false)); i++) { await cad(); const n = page.locator('[data-wizard-next]:visible, .vm-hero__primary:visible, #btn-confirmar:visible, .vm-btn-confirm-sm:visible').first(); if (!(await n.count())) break; await n.click().catch(() => {}); E.interacciones++; await page.waitForTimeout(500); } };
-      await avanzar('#input-buscar-cliente');
-      await page.fill('#input-buscar-cliente', 'an'); E.interacciones++;
-      const ddc = page.locator('#dropdown-clientes');
-      E.check('el dropdown de clientes (innerHTML) se muestra', await ddc.waitFor({ state: 'visible', timeout: 6000 }).then(() => true).catch(() => false));
-      const total = await ddc.locator('[data-id]').count();
-      let elegido = false;
-      for (let i = 0; i < Math.min(total, 6) && !elegido; i++) {
-        if (i > 0) { await E.click(page, '#btn-limpiar-cliente'); await page.fill('#input-buscar-cliente', 'an'); await ddc.waitFor({ state: 'visible', timeout: 6000 }).catch(() => {}); }
-        await ddc.locator('[data-id]').nth(i).click(); E.interacciones++; await page.waitForTimeout(900); await cad();
-        elegido = await page.locator('[data-wizard-next]:visible, .vm-hero__primary:visible, #btn-confirmar:visible, .vm-btn-confirm-sm:visible').first().waitFor({ state: 'visible', timeout: 8000 }).then(() => true).catch(() => false);
+      const elegir = async (campo, lista, que) => {
+        await page.fill(campo, 'an'); E.interacciones++;
+        const opcion = page.locator(`${lista} button[role="option"]`).first();
+        const hay = await opcion.waitFor({ state: 'visible', timeout: 6000 }).then(() => true).catch(() => false);
+        E.check(`la lista de ${que} (innerHTML) se muestra con resultados`, hay);
+        if (!hay) return null;
+        const nombre = ((await opcion.locator('strong').first().innerText()) || '').trim();
+        await opcion.click(); E.interacciones++; await page.waitForTimeout(700); await cad();
+        return nombre;
+      };
+      const cliente = await elegir('#cotizacion-cliente-buscar', '#cotizacion-clientes-dropdown', 'clientes');
+      E.check('el cliente elegido queda a la vista', !!cliente && (await page.locator('#cotizacion-cliente-nombre').innerText()).includes(cliente), cliente);
+      const producto = await elegir('#cotizacion-producto-buscar', '#cotizacion-productos-dropdown', 'productos');
+      if (!producto) return;
+      const linea = page.locator('#cotizacion-productos-tbody .cart-row').first();
+      E.check('el producto agregado aparece en la venta (contenido generado por JS)', (await linea.innerText()).includes(producto.slice(0, 12)), producto.slice(0, 40));
+      await linea.getByRole('button', { name: 'Sumar' }).click({ timeout: 3000 }).catch(() => {}); E.interacciones++;
+      const formas = page.locator('#cotizacion-resultados-tbody tr[data-cotizacion-row-key]');
+      const calculado = await formas.first().waitFor({ state: 'visible', timeout: 15000 }).then(() => true).catch(() => false);
+      E.check('las formas de pago se calculan solas', calculado, await formas.count());
+      if (calculado) {
+        await page.locator('#cotizacion-resultados-tbody [data-cotizacion-elegir]').last().click(); E.interacciones++;
+        E.check('la barra muestra el total de la forma elegida', /\d/.test(await page.locator('#cotizacion-seleccion-total-a-cobrar').innerText()));
+        await E.click(page, '#cotizacion-desglose > summary');
+        await page.keyboard.press('Escape');
       }
-      E.check('un cliente sembrado habilita el CTA de avanzar (se prueban hasta 6 resultados)', elegido, `candidatos=${total}`);
-      await avanzar('#input-buscar-producto');
-      const buscar = page.locator('#input-buscar-producto:visible').first();
-      E.check('el buscador de productos esta visible en el primer paso', (await buscar.count()) === 1);
-      if (!(await buscar.count())) return;
-      const solo = page.locator('#filtro-solo-stock'); if ((await solo.count()) && !(await solo.isChecked())) { await solo.check({ force: true }); E.interacciones++; }
-      await buscar.fill('an'); E.interacciones++;
-      const dd = page.locator('#dropdown-productos');
-      E.check('el dropdown de resultados (innerHTML) se muestra', await dd.waitFor({ state: 'visible', timeout: 6000 }).then(() => true).catch(() => false));
-      const item = dd.locator('[data-id]').first();
-      E.check('hay resultados seleccionables', (await item.count()) > 0);
-      if (!(await item.count())) return;
-      const nombre = ((await item.innerText()) || '').split('\n')[0].trim();
-      await item.click(); E.interacciones++;
-      E.check('se abre el panel de agregar producto', await E.visible(page, '#panel-agregar-producto'));
-      await page.fill('#txt-cantidad', '2'); E.interacciones++;
-      await E.click(page, '#btn-agregar-producto');
-      await page.waitForTimeout(700);
-      const cuerpo = await page.locator('#venta-form').innerText();
-      E.check('el producto agregado aparece en el carrito (contenido generado por JS)', nombre.length > 0 && cuerpo.includes(nombre.slice(0, 12)), nombre.slice(0, 40));
-      const filasAntes = await page.locator('#venta-form [data-cart-item], #venta-form [data-detalle-index], #venta-form tr[data-producto-id]').count();
-      const quitar = page.locator('#venta-form button[aria-label*="uitar"], #venta-form button[title*="uitar"], #venta-form [data-action*="remove"]').first();
-      if (await quitar.count()) { await quitar.click().catch(() => {}); E.interacciones++; E.check('quitar la linea no produce errores', true); }
-      else E.check('(informativo) no se hallo boton de quitar linea en este estado', true, `filas=${filasAntes}`);
+      await linea.locator('[data-cotizacion-eliminar-index]').click(); E.interacciones++;
+      await E.click(page, '#cotizacion-quitar-confirm');
+      E.check('quitar el producto deja la venta vacia', (await page.locator('#cotizacion-productos-tbody .cart-row').count()) === 0);
     },
   },
   {

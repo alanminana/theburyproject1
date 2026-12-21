@@ -43,19 +43,32 @@
             width: min(960px, 100%);
             margin: 0 auto 16px;
             display: flex;
+            flex-wrap: wrap;
+            align-items: center;
             justify-content: flex-end;
             gap: 8px;
         }
 
+        .actions p {
+            margin: 0 auto 0 0;
+            font-size: 18px;
+            font-weight: 700;
+        }
+
         .button {
-            min-height: 44px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 48px;
             border: 1px solid #111827;
             background: #111827;
             color: #ffffff;
-            padding: 10px 14px;
+            padding: 10px 24px;
             border-radius: 6px;
-            font-size: 14px;
+            font-family: inherit;
+            font-size: 17px;
             font-weight: 700;
+            text-decoration: none;
             cursor: pointer;
         }
 
@@ -156,6 +169,11 @@
         .muted {
             color: #4b5563;
             font-size: 12px;
+        }
+
+        h1.muted {
+            margin: 1em 0;
+            font-weight: 400;
         }
 
         .invoice-box {
@@ -314,8 +332,13 @@
                 padding: 16px;
             }
 
+            .actions p {
+                flex: 1 0 100%;
+            }
+
             .actions .button {
                 flex: 1;
+                padding-inline: 8px;
             }
 
             .header,
@@ -397,17 +420,18 @@
     </style>
 </head>
 <body>
-    <div class="actions">
-        <button type="button" class="button button-secondary" data-action="history-back">Volver</button>
+    <nav class="actions" aria-label="Acciones del comprobante">
+        <p>@(Model.Factura.Anulada ? "Esta factura está anulada" : "Factura emitida")</p>
+        <a asp-action="Details" asp-route-id="@Model.Venta.Id" class="button button-secondary">Volver a la venta</a>
         <button type="button" class="button" data-action="print">Imprimir</button>
-    </div>
+    </nav>
 
     <main class="page">
         <div class="leyenda-interna" id="leyenda-comprobante-interno" role="note">@leyendaInterna</div>
         <header class="header">
             <div>
                 <div class="brand">The Bury Project</div>
-                <p class="muted">Comprobante interno de venta</p>
+                <h1 class="muted">Comprobante interno de venta</h1>
                 @if (Model.Factura.Anulada)
                 {
                     <span class="badge">Factura anulada</span>

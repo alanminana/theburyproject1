@@ -1,0 +1,21 @@
+@model EncabezadoColumna
+@* Encabezado de una columna configurable (erp-tabla-columnas.js). El orden es un enlace: la página que abre ya viene ordenada
+   por el servidor y aria-sort va solo en la columna ordenada. El asa y el borde son para mouse o lápiz; el teclado usa el panel. *@
+@{
+    var c = Model.Columna;
+}
+<th scope="col" data-col="@c.Clave" class="erp-col-config @Model.Clase"
+    aria-sort="@(Model.Descendente switch { true => "descending", false => "ascending", _ => null })"
+    data-card="@(c.EnTarjeta ? null : "hide")"
+    @(c.VisiblePorDefecto ? null : "data-col-oculta") @(c.EnTarjeta ? null : "data-col-extra")>
+    <span class="erp-col-asa" data-col-asa aria-hidden="true"><span class="material-symbols-outlined">drag_indicator</span></span>
+    @if (Model.Href is not null)
+    {
+        <a class="erp-col-orden" href="@Model.Href" @(Model.ResultadosParciales ? "data-resultados-link" : null)>@c.Titulo <span class="material-symbols-outlined" aria-hidden="true">@(Model.Descendente switch { true => "arrow_downward", false => "arrow_upward", _ => "unfold_more" })</span></a>
+    }
+    else
+    {
+        @c.Titulo
+    }
+    <span class="erp-col-borde" data-col-borde aria-hidden="true"></span>
+</th>

@@ -7,13 +7,14 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services;
 
 /// <summary>
 /// Implementación del servicio de devoluciones, garantías y RMAs
 /// </summary>
-public class DevolucionService : IDevolucionService
+public partial class DevolucionService : IDevolucionService
 {
     /// <summary>Plazo máximo (días) para aceptar una devolución desde la fecha de venta.</summary>
     private const int DiasLimiteDevolucion = 30;
@@ -653,7 +654,8 @@ public class DevolucionService : IDevolucionService
         }
     }
 
-    public async Task<Devolucion> CompletarDevolucionAsync(int id, byte[] rowVersion)
+    public async Task<Devolucion> CompletarDevolucionAsync(
+        int id, byte[] rowVersion, IReadOnlyList<CambioEntregaRenglon>? seLleva = null)
     {
         await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
 
@@ -723,6 +725,9 @@ public class DevolucionService : IDevolucionService
             // Procesar stock según acción recomendada en cada detalle
             var referencia = devolucion.NumeroDevolucion; // H-02: el número ya lleva el prefijo configurado; antes salía "DEV-DEV-…"
             var lineasVenta = await ObtenerLineasVentaPorProductoAsync(devolucion.VentaId);
+
+            // Antes de reingresar lo devuelto: lo que el cliente trae no cuenta como disponible para llevarse.
+            await EntregarCambioAsync(devolucion, seLleva, lineasVenta, usuario);
 
             var reintegros = devolucion.Detalles
                 .Where(d => d.AccionRecomendada == AccionProducto.ReintegrarStock)
@@ -1694,22 +1699,6 @@ public class DevolucionService : IDevolucionService
 
     #region Reportes y Estadísticas
 
-    public async Task<Dictionary<MotivoDevolucion, int>> ObtenerEstadisticasMotivoDevolucionAsync(DateTime? desde = null, DateTime? hasta = null)
-    {
-        var query = _context.Devoluciones.AsNoTracking().Where(d => !d.IsDeleted);
-
-        if (desde.HasValue)
-            query = query.Where(d => d.FechaDevolucion >= desde.Value);
-
-        if (hasta.HasValue)
-            query = query.Where(d => d.FechaDevolucion <= hasta.Value);
-
-        return await query
-            .GroupBy(d => d.Motivo)
-            .Select(g => new { Motivo = g.Key, Cantidad = g.Count() })
-            .ToDictionaryAsync(x => x.Motivo, x => x.Cantidad);
-    }
-
     public async Task<List<Producto>> ObtenerProductosMasDevueltosAsync(int top = 10)
     {
         var productosIds = await _context.DevolucionDetalles
@@ -1751,17 +1740,6 @@ public class DevolucionService : IDevolucionService
                            : d.FechaDevolucion) <= hasta &&
                        d.Estado == EstadoDevolucion.Completada)
             .SumAsync(d => d.TotalDevolucion);
-    }
-
-    public async Task<int> ObtenerCantidadRMAsPendientesAsync()
-    {
-        return await _context.RMAs
-            .AsNoTracking()
-            .Where(r => !r.IsDeleted &&
-                       (r.Estado == EstadoRMA.Pendiente ||
-                        r.Estado == EstadoRMA.AprobadoProveedor ||
-                        r.Estado == EstadoRMA.EnTransito))
-            .CountAsync();
     }
 
     #endregion

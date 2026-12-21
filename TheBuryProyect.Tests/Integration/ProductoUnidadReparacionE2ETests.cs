@@ -307,7 +307,7 @@ public class ProductoUnidadReparacionE2ETests : IDisposable
             Motivo = MotivoDevolucion.DefectoFabrica,
             Descripcion = "E2E test reparacion",
             Estado = EstadoDevolucion.Aprobada,
-            TipoResolucion = TipoResolucionDevolucion.CambioMismoProducto,
+            TipoResolucion = TipoResolucionDevolucion.NotaCredito,
             FechaDevolucion = DateTime.UtcNow,
             TotalDevolucion = 500m
         };
@@ -767,7 +767,7 @@ public class ProductoUnidadReparacionE2ETests : IDisposable
             Motivo = MotivoDevolucion.DefectoFabrica,
             Descripcion = "Legacy sin unidad",
             Estado = EstadoDevolucion.Aprobada,
-            TipoResolucion = TipoResolucionDevolucion.CambioMismoProducto,
+            TipoResolucion = TipoResolucionDevolucion.NotaCredito,
             FechaDevolucion = DateTime.UtcNow,
             TotalDevolucion = 500m
         };

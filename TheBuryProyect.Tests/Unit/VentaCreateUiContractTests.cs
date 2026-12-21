@@ -1,11 +1,15 @@
 namespace TheBuryProject.Tests.Unit;
 
+/// <summary>
+/// Contratos del formulario de «Completar o editar una venta» (_VentaWizardForm, venta-create.js, venta-page-wizard.js).
+/// El mismo parcial se muestra desde Create solo cuando el servidor devuelve un alta con errores.
+/// </summary>
 public class VentaCreateUiContractTests
 {
     [Fact]
-    public void CreateView_PosteaCamposSnapshotDeTarjeta()
+    public void Formulario_PosteaCamposSnapshotDeTarjeta()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.Contains("name=\"DatosTarjeta.ConfiguracionTarjetaId\"", view);
         Assert.Contains("name=\"DatosTarjeta.NombreTarjeta\"", view);
@@ -15,30 +19,19 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_TieneSelectorTipoPagoGeneralVisible()
+    public void Formulario_LaFormaDePagoSeEligeUnaSolaVez_ConSuEtiqueta()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
-        Assert.Contains("id=\"select-tipo-pago\"", view);
-        Assert.Contains("<label class=\"venta-label\" for=\"select-tipo-pago\">Forma de pago</label>", view);
-        Assert.Contains("Elegí el medio principal de cobro.", view);
-        Assert.Contains("forma de pago", view, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("<div class=\"hidden\">\r\n                        <select asp-for=\"TipoPago\"", view);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(view, "id=\"select-tipo-pago\""));
+        Assert.Contains("<label for=\"select-tipo-pago\">¿Cómo paga?</label>", view);
+        Assert.Contains("<select asp-for=\"TipoPago\" id=\"select-tipo-pago\"", view);
     }
 
     [Fact]
-    public void VentaCreate_View_ConservaTipoPagoPrincipalVisible()
+    public void Formulario_NoMuestraAccionPagoPorItemEnTabla()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
-
-        Assert.Contains("<label class=\"venta-label\" for=\"select-tipo-pago\">Forma de pago</label>", view);
-        Assert.Contains("id=\"select-tipo-pago\"", view);
-    }
-
-    [Fact]
-    public void CreateView_NoMuestraAccionPagoPorItemEnTabla()
-    {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.DoesNotContain("<th class=\"py-3 px-2 text-[10px] font-bold text-slate-500 uppercase\">Tipo de pago</th>", view);
         Assert.DoesNotContain("btn-configurar-pago-item", view);
@@ -49,13 +42,13 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_MantienePanelesDePagoGeneral()
+    public void Formulario_MantienePanelesDePagoGeneral()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.Contains("id=\"panel-tarjeta\"", view);
         Assert.Contains("id=\"panel-cheque\"", view);
-        Assert.Contains("id=\"panel-credito-personal\"", view);
+        Assert.Contains("id=\"step-panel-credito\"", view);
         Assert.Contains("id=\"panel-planes-pago\"", view);
         Assert.Contains("id=\"configuracion-pagos-global-estado\"", view);
         Assert.DoesNotContain("name=\"DatosTarjeta.ProductoCondicionPagoPlanId\"", view);
@@ -63,34 +56,33 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_TieneSoporteSelectorProductoUnidad()
+    public void Formulario_TieneSoporteSelectorProductoUnidad()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.Contains("id=\"hdn-producto-requiere-numero-serie\"", view);
         Assert.Contains("id=\"panel-selector-unidad\"", view);
         Assert.Contains("id=\"select-producto-unidad\"", view);
-        Assert.Contains("id=\"producto-unidad-ayuda\"", view);
-        Assert.Contains("unidad física", view, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("<label for=\"select-producto-unidad\">", view);
+        Assert.Contains("id=\"producto-unidad-error\"", view);
     }
 
     [Fact]
-    public void CreateView_TieneAvisoSinUnidadesConLinkAGestionarUnidades()
+    public void Formulario_TieneAvisoSinUnidadesConLinkAGestionarUnidades()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.Contains("id=\"aviso-sin-unidades\"", view);
         Assert.Contains("id=\"link-gestionar-unidades\"", view);
-        Assert.Contains("Gestionar unidades", view);
-        Assert.Contains("antes de vender", view);
+        Assert.Contains("Unidades del producto</a>", view);
     }
 
     [Fact]
-    public void CreateView_NoConservaPanelDiagnosticoCondicionesPagoSinConsumidores()
+    public void Formulario_NoConservaPanelDiagnosticoCondicionesPagoSinConsumidores()
     {
         // El diagnóstico y su stub se retiraron juntos. No reintroducir DOM inerte
         // ni referencias JS a controles que ya no forman parte del flujo canónico.
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.DoesNotContain("id=\"panel-diagnostico-condiciones-pago\"", view);
         Assert.DoesNotContain("id=\"diagnostico-condiciones-pago-bloqueo\"", view);
@@ -109,7 +101,8 @@ public class VentaCreateUiContractTests
         Assert.Contains("hdnTarjetaNombre.value = info.nombre", script);
         Assert.Contains("hdnTarjetaTipo.value = info.tipo", script);
         Assert.Contains("await cargarTarjetasActivas()", script);
-        Assert.Contains("ventaForm.requestSubmit()", script);
+        // Con el mismo botón: su accionConfirmacion decide si se confirma o solo se guarda.
+        Assert.Contains("ventaForm.requestSubmit(boton)", script);
     }
 
     [Fact]
@@ -138,7 +131,7 @@ public class VentaCreateUiContractTests
         Assert.Contains("const isTarjeta = esTipoPagoTarjeta(val)", tipoPago);
         Assert.Contains("isTarjeta ? show(panelTarjeta) : hide(panelTarjeta)", tipoPago);
         Assert.Contains("const isCredito = esTipoPagoCredito(val)", tipoPago);
-        Assert.Contains("isCredito ? show(panelCreditoPersonal) : hide(panelCreditoPersonal)", tipoPago);
+        Assert.Contains("isCredito ? show(panelCredito) : hide(panelCredito)", tipoPago);
         Assert.Contains("renderDetalles()", tipoPago);
     }
 
@@ -161,7 +154,7 @@ public class VentaCreateUiContractTests
         Assert.Contains("planesEspecificos", script);
         Assert.Contains("function getPlanesGlobalesDisponibles", script);
         Assert.Contains("function renderPlanesGlobalesSeleccionados", script);
-        Assert.Contains("No hay planes activos configurados para el medio seleccionado.", script);
+        Assert.Contains("No hay planes cargados para esta forma de pago.", script);
     }
 
     [Fact]
@@ -170,8 +163,8 @@ public class VentaCreateUiContractTests
         var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "venta-create.js"));
         var cargar = ExtractFunction(script, "async function cargarConfiguracionPagosGlobal");
 
-        Assert.Contains("No hay medios activos en la configuracion global.", cargar);
-        Assert.Contains("No se pudo cargar la configuracion global. Se conserva el selector actual.", cargar);
+        Assert.Contains("No hay formas de pago activas. Avisale a quien administra el sistema.", cargar);
+        Assert.Contains("No se pudieron traer los planes de pago. Recargá la página antes de seguir.", cargar);
         Assert.Contains("catch", cargar);
     }
 
@@ -235,7 +228,7 @@ public class VentaCreateUiContractTests
         Assert.Contains("disponibles.length === 0", cargar);
         Assert.Contains("/Producto/Unidades/${productoId}", cargar);
         Assert.Contains("show(avisoSinUnidades)", cargar);
-        Assert.Contains("No hay unidades disponibles para este producto", cargar);
+        Assert.Contains("Este producto no tiene unidades disponibles.", cargar);
 
         // limpiarSelectorUnidad oculta el aviso al cambiar producto
         Assert.Contains("hide(avisoSinUnidades)", script);
@@ -243,7 +236,7 @@ public class VentaCreateUiContractTests
         // btnAgregarProducto también muestra aviso cuando selector está deshabilitado
         Assert.Contains("show(avisoSinUnidades)", agregar);
         Assert.Contains("/Producto/Unidades/", agregar);
-        Assert.Contains("No hay unidades disponibles para este producto", agregar);
+        Assert.Contains("Este producto no tiene unidades disponibles.", agregar);
     }
 
     [Fact]
@@ -256,13 +249,13 @@ public class VentaCreateUiContractTests
         var submit = ExtractFunction(script, "ventaForm.addEventListener");
 
         Assert.Contains("const productoUnidadId = origenEsUnidad", agregar);
-        Assert.Contains("unidad física", agregar, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("No hay unidades disponibles para este producto", agregar);
+        Assert.Contains("Elegí qué unidad se lleva.", agregar);
+        Assert.Contains("Este producto no tiene unidades disponibles.", agregar);
         Assert.Contains("unidadesSeleccionadasExcepto(productoUnidadId)", agregar);
         Assert.Contains("cantidad !== 1", agregar);
         Assert.Contains("Detalles[${i}].ProductoUnidadId", render);
         Assert.Contains("renderUnidadLinea(d, i)", render);
-        Assert.Contains("Unidad física:", unidadLinea);
+        Assert.Contains("Unidad: ${esc(d.productoUnidadLabel || d.productoUnidadId)}", unidadLinea);
         Assert.Contains("trazableSinUnidad", submit);
         Assert.Contains("unidadesDuplicadas", submit);
     }
@@ -280,7 +273,7 @@ public class VentaCreateUiContractTests
 
         Assert.Contains("data-asignar-unidad", unidadLinea);
         Assert.Contains("data-quitar-unidad", unidadLinea);
-        Assert.Contains("Asignar unidad física", unidadLinea);
+        Assert.Contains("Elegir unidad", unidadLinea);
 
         Assert.Contains("/api/productos/${detalle.productoId}/unidades-disponibles", editor);
         Assert.Contains("unidadesSeleccionadasExcepto(u.id ?? u.Id, index)", editor);
@@ -318,14 +311,11 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void VentaWizardCss_OcultarDescripcionesMobileNoAlcanzaElDropdownDeProductos()
+    public void Buscadores_MuestranNombreCodigoYStock_TambienEnTelefono()
     {
-        // El buscador de productos vive en un `.flex.flex-col.mb-6`; la regla mobile que oculta las
-        // descripciones del encabezado de paso debe limitarse al encabezado (`.items-start`), o el
-        // dropdown pierde nombre, código y descripción en teléfono.
+        // En una versión anterior una regla de teléfono dejaba el buscador de productos sin nombre, código ni descripción.
         var css = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "css", "venta-page-wizard.css"));
-        Assert.Contains(".venta-section > .mb-6.flex.items-start p", css);
-        Assert.DoesNotContain(".venta-section > .mb-6.flex p", css);
+        Assert.DoesNotMatch(@"venta-buscador__(nombre|dato|precio|opcion)[^{}]*\{[^}]*display:\s*none", css);
     }
 
     [Fact]
@@ -466,43 +456,48 @@ public class VentaCreateUiContractTests
     // ── VENTAS-UX-1F — mobile sticky footer y barra de resumen ─────────────
 
     [Fact]
-    public void CreateView_StickyFooterMobile_ExisteEnFormulario()
+    public void Resumen_TotalAvisosYBotones_EstanEnUnaSolaBarraDentroDelFormulario()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
+        var barra = Barra(view);
 
-        Assert.Contains("vm-mobile-summary-bar", view);
-        Assert.Contains("id=\"vm-modal-sticky-total\"", view);
+        Assert.Contains("data-mobile-total>", barra);
+        Assert.Contains("Total a cobrar", barra);
+        foreach (var hook in new[] { "data-side-cliente", "data-side-pago", "data-side-entrega" })
+            Assert.Contains(hook, barra);
+        Assert.True(view.IndexOf("<form id=\"venta-form\"", StringComparison.Ordinal) < view.IndexOf(barra, StringComparison.Ordinal));
+        Assert.True(view.IndexOf(barra, StringComparison.Ordinal) < view.IndexOf("</form>", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void CreateView_StickyFooterMobile_BtnEsTypeButton()
+    public void Resumen_LosAvisosNoVivenDentroDeUnPaso_ParaVerseSiempre()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        // Defecto corregido: #venta-create-feedback-slot estaba dentro del paso Crédito y los avisos no se veían en los demás.
+        var view = ReadComposedView("Edit_tw.cshtml");
+        var barra = Barra(view);
 
-        var idx = view.IndexOf("class=\"vm-mobile-summary-bar\"", StringComparison.Ordinal);
-        Assert.True(idx >= 0, "Se esperaba class=\"vm-mobile-summary-bar\" en Create_tw.cshtml.");
-        var footerBlock = view[idx..(Math.Min(idx + 600, view.Length))];
-        Assert.Contains("type=\"button\"", footerBlock);
-        Assert.DoesNotContain("type=\"submit\"", footerBlock);
+        Assert.Contains("id=\"venta-create-feedback-slot\"", barra);
+        Assert.Contains("id=\"venta-importes-estado\"", barra);
+        Assert.Matches("id=\"wizard-feedback\"[^>]*role=\"alert\"", barra);
+        Assert.DoesNotContain("data-paso=", barra);
     }
 
     [Fact]
-    public void CreateView_StickyFooterMobile_BtnEsOperableComoProxyDeConfirmar()
+    public void Resumen_VolverYContinuarNoEnvian_YElDeConfirmarNuncaNaceDeshabilitado()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var barra = Barra(ReadComposedView("Edit_tw.cshtml"));
 
-        var idx = view.IndexOf("class=\"vm-mobile-summary-bar\"", StringComparison.Ordinal);
-        Assert.True(idx >= 0, "Se esperaba class=\"vm-mobile-summary-bar\" en Create_tw.cshtml.");
-        var footerBlock = view[idx..(Math.Min(idx + 1000, view.Length))];
-        Assert.Contains("data-wizard-primary", footerBlock);
-        Assert.DoesNotContain("aria-hidden=\"true\"", footerBlock);
-        Assert.DoesNotContain("tabindex=\"-1\"", footerBlock);
+        Assert.Matches("<button type=\"button\"[^>]*data-wizard-back", barra);
+        Assert.Matches("<button type=\"button\"[^>]*data-wizard-next", barra);
+        // El name/value del botón que envía viaja con el formulario: deshabilitado se perdería.
+        Assert.Matches("<button type=\"submit\" id=\"btn-confirmar\" name=\"accionConfirmacion\"", barra);
+        Assert.DoesNotMatch("<button[^>]*\\sdisabled", barra);
     }
 
     [Fact]
-    public void CreateView_TotalesConservanSusIds()
+    public void Formulario_TotalesConservanSusIds()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.Contains("id=\"total-final\"", view);
         Assert.Contains("id=\"total-subtotal\"", view);
@@ -511,9 +506,9 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_HiddenInputsTotalesConservados()
+    public void Formulario_HiddenInputsTotalesConservados()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.Contains("id=\"hdn-subtotal\"", view);
         Assert.Contains("id=\"hdn-descuento\"", view);
@@ -522,12 +517,20 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_BtnConfirmarPrincipalConservado()
+    public void Formulario_BtnConfirmarPrincipalConservado()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.Contains("id=\"btn-confirmar\"", view);
         Assert.Contains("type=\"submit\"", view);
+    }
+
+    // Resumen, avisos y botones: columna derecha desde 1280 px, barra inferior por debajo.
+    private static string Barra(string view)
+    {
+        var inicio = view.IndexOf("<aside class=\"erp-barra-accion venta-resumen\"", StringComparison.Ordinal);
+        Assert.True(inicio >= 0, "Falta la barra de resumen.");
+        return view[inicio..view.IndexOf("</aside>", inicio, StringComparison.Ordinal)];
     }
 
     private static string FindRepoRoot()
@@ -592,7 +595,7 @@ public class VentaCreateUiContractTests
     [Fact]
     public void VentaCreateView_MercadoPago_TieneHiddenInputsParaDatosTarjeta()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         // Los hidden inputs que envían DatosTarjeta (incluso para MercadoPago) deben estar presentes
         Assert.Contains("name=\"DatosTarjeta.NombreTarjeta\"", view);
@@ -658,18 +661,9 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void VentaCreate_View_TieneContenedorDetalleCobro()
-    {
-        var view = ReadComposedView("Create_tw.cshtml");
-        Assert.Contains("Detalle de cobro", view);
-        Assert.Contains("id=\"panel-tarjeta\"", view);
-        Assert.Contains("id=\"panel-cheque\"", view);
-    }
-
-    [Fact]
     public void VentaCreate_View_TieneBotonOAccionAgregarProducto()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
         Assert.True(
             view.Contains("id=\"btn-agregar-produto\"") || view.Contains("id=\"btn-agregar-producto\""),
             "Se esperaba id btn-agregar-produto o btn-agregar-producto en Create_tw.cshtml");
@@ -699,7 +693,7 @@ public class VentaCreateUiContractTests
     [Fact]
     public void VentaCreate_View_ContieneAdvertenciaStockSinIdentificar()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.Contains("id=\"advertencia-stock-sin-identificar\"", view);
     }
@@ -747,18 +741,9 @@ public class VentaCreateUiContractTests
     // ── VENTAS-UX-1C — copy y accesibilidad ─────────────────────────────
 
     [Fact]
-    public void CreateView_LabelTipoPagoPrincipalTieneForYTextoArmonizado()
+    public void Formulario_PanelAlertaMoraTieneRoleAlert()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
-
-        Assert.Contains("<label class=\"venta-label\" for=\"select-tipo-pago\">Forma de pago</label>", view);
-        Assert.DoesNotContain("<label class=\"venta-label\">Tipo de pago</label>", view);
-    }
-
-    [Fact]
-    public void CreateView_PanelAlertaMoraTieneRoleAlert()
-    {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         var idx = view.IndexOf("id=\"panel-alerta-mora\"", StringComparison.Ordinal);
         Assert.True(idx >= 0, "Se esperaba id panel-alerta-mora en la vista.");
@@ -767,9 +752,9 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_PanelCupoInsuficienteTieneRoleAlert()
+    public void Formulario_PanelCupoInsuficienteTieneRoleAlert()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         var idx = view.IndexOf("id=\"panel-cupo-insuficiente\"", StringComparison.Ordinal);
         Assert.True(idx >= 0, "Se esperaba id panel-cupo-insuficiente en la vista.");
@@ -778,9 +763,9 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_LabelesTarjetaCuotasAutorizacionTienenFor()
+    public void Formulario_LabelesTarjetaCuotasAutorizacionTienenFor()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.Contains("for=\"select-tarjeta\"", view);
         Assert.Contains("for=\"select-cuotas-tarjeta\"", view);
@@ -856,9 +841,9 @@ public class VentaCreateUiContractTests
     // ── VENTAS-UX-1G — resumen pre-confirmación ─────────────────────────
 
     [Fact]
-    public void CreateView_PanelDocumentacionFaltanteTieneRoleAlert()
+    public void Formulario_PanelDocumentacionFaltanteTieneRoleAlert()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         var idx = view.IndexOf("id=\"panel-documentacion-faltante\"", StringComparison.Ordinal);
         Assert.True(idx >= 0, "Se esperaba id panel-documentacion-faltante en la vista.");
@@ -867,43 +852,30 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_TieneRecordatorioPreConfirmacion()
+    public void Revisar_CadaBloqueTieneSuBotonCambiar_ConNombrePropio()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
+        var revisar = view[view.IndexOf("id=\"paso-revisar\"", StringComparison.Ordinal)..];
 
-        Assert.Contains("Verificá cliente, tipo de pago y total", view);
-        var reminderIdx = view.IndexOf("Verificá cliente, tipo de pago y total", StringComparison.Ordinal);
-        var btnIdx = view.IndexOf("id=\"btn-confirmar\"", StringComparison.Ordinal);
-        Assert.True(reminderIdx < btnIdx, "El recordatorio pre-confirmación debe aparecer antes del btn-confirmar.");
-    }
-
-    [Fact]
-    public void CreateView_RecordatorioPreConfirmacion_TieneRoleNote()
-    {
-        var view = ReadComposedView("Create_tw.cshtml");
-
-        Assert.Contains("Verificá cliente, tipo de pago y total", view);
-        var idx = view.IndexOf("Verificá cliente, tipo de pago y total", StringComparison.Ordinal);
-        var contextStart = Math.Max(0, idx - 300);
-        var context = view[contextStart..idx];
-        Assert.Contains("role=\"note\"", context);
+        foreach (var paso in new[] { "productos", "pago", "entrega" })
+            Assert.Matches($"<button type=\"button\"[^>]*data-ir-paso=\"{paso}\" aria-label=\"Cambiar [^\"]+\">Cambiar</button>", revisar);
     }
 
     // ── VENTAS-UX-MAINT-1 — labels accesibles en Create_tw ─────────────
 
     [Fact]
-    public void CreateView_LabelBuscarClienteTieneFor()
+    public void Formulario_LabelBuscarClienteTieneFor()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.Contains("for=\"input-buscar-cliente\"", view);
         Assert.Contains("id=\"input-buscar-cliente\"", view);
     }
 
     [Fact]
-    public void CreateView_LabelFechaOperacionTieneFor()
+    public void Formulario_LabelFechaOperacionTieneFor()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.Contains("for=\"FechaVenta\"", view);
         Assert.Contains("asp-for=\"FechaVenta\"", view);
@@ -914,9 +886,9 @@ public class VentaCreateUiContractTests
     // usuario logueado y el backend lo resuelve (ResolverVendedorAsync).
 
     [Fact]
-    public void CreateView_VendedorEsUsuarioLogueado_SinSelectorDeDelegacion()
+    public void Formulario_VendedorEsUsuarioLogueado_SinSelectorDeDelegacion()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.DoesNotContain("asp-for=\"VendedorUserId\"", view);
         Assert.DoesNotContain("id=\"VendedorUserId\"", view);
@@ -929,7 +901,7 @@ public class VentaCreateUiContractTests
         var view = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Venta", "Index_tw.cshtml"));
 
         Assert.Contains("asp-controller=\"Venta\" asp-action=\"Create\"", view);
-        Assert.Contains("Nueva Venta", view);
+        Assert.Contains("Nueva venta", view);
         Assert.DoesNotContain("id=\"btn-abrir-modal-crear-venta\"", view);
         Assert.DoesNotContain("VentaCrearModal.open()", view);
         Assert.DoesNotContain("data-venta-modal-target=\"crear-venta\"", view);
@@ -947,32 +919,26 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void VentaCreateJs_ActualizarResumenOperacion_ActualizaDetalleBadgeConNullGuardEnHero()
+    public void VentaCreateJs_ActualizarResumenOperacion_EscribeElOrigenDelResumen()
     {
         var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "venta-create.js"));
         var fn     = ExtractFunction(script, "function actualizarResumenOperacion");
 
-        // El badge del wizard (siempre visible) es un pill numérico chico (mismo patrón
-        // que el de Envío): sólo el número, sin ícono ni texto largo.
-        Assert.Contains("detalleItemsBadge.textContent = String(cantidadItems)", fn);
-
-        // Los elementos hero (solo existen en Create_tw, no en el modal) usan guarda null
-        // para que la función no lance errores cuando no se encuentra el elemento
-        Assert.Contains("if (heroDetallesCount)", fn);
+        // venta-page-wizard.js copia estos dos nodos al resumen fijo y a «Revisar».
         Assert.Contains("if (heroTipoPago)", fn);
-        Assert.Contains("if (heroCliente && heroClienteDetalle)", fn);
+        Assert.Contains("if (heroCliente)", fn);
+        Assert.Contains("data-rev-pago-detalle", fn);
     }
 
     // ── KIRA-VENTAS-PAGE-REWORK-1A — pagina wizard /Venta/Create ─────────────
 
     [Fact]
-    public void CreateView_EsPaginaWizardSinRootModalPrincipal()
+    public void Formulario_EsUnaPagina_NoUnaVentanaEmergente()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
-        Assert.Contains("id=\"venta-create-page\"", view);
-        Assert.Contains("id=\"step-btn-cliente\"", view);
-        Assert.Contains("id=\"step-panel-cliente\"", view);
+        Assert.Contains("id=\"venta-edit-page\"", view);
+        Assert.Contains("data-venta-pasos data-paso-activo=\"@pasoInicial\"", view);
         Assert.DoesNotContain("id=\"modal-crear-venta\"", view);
         Assert.DoesNotContain("id=\"modal-crear-venta-backdrop\"", view);
         Assert.DoesNotContain("id=\"btn-cerrar-modal-crear-venta\"", view);
@@ -980,9 +946,9 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_FormSiguePosteandoCreateNativo()
+    public void Formulario_FormSiguePosteandoCreateNativo()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         // El form ahora vive en el parcial compartido y postea con action dinámica
         // (@formAction = "Create" en creación). Contrato de post nativo preservado.
@@ -995,17 +961,42 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_WizardTieneCuatroPasosYPaneles()
+    public void Formulario_TieneCuatroPasos_ConSuTituloEIndicador()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
+        // El último paso promete confirmar solo a quien puede cobrar la venta.
+        Assert.Contains("(Clave: \"revisar\", Nombre: puedeCobrar || !esEdicion ? \"Revisar y confirmar\" : \"Revisar\")", view);
+        Assert.Contains("Paso 4 de 4 · @pasos[3].Nombre</h2>", view);
+        view = view.Replace("puedeCobrar || !esEdicion ? \"Revisar y confirmar\" : \"Revisar\"", "\"Revisar y confirmar\"")
+            .Replace("@pasos[3].Nombre", "Revisar y confirmar");
+        var pasos = new[] { ("productos", "Productos y cliente"), ("pago", "Forma de pago"), ("entrega", "Entrega"), ("revisar", "Revisar y confirmar") };
 
-        foreach (var step in new[] { "cliente", "productos", "pago", "revision" })
+        var anterior = -1;
+        for (var i = 0; i < pasos.Length; i++)
         {
-            Assert.Contains($"id=\"step-btn-{step}\"", view);
-            Assert.Contains($"id=\"step-panel-{step}\"", view);
-            Assert.Contains($"aria-controls=\"step-panel-{step}\"", view);
-            Assert.Contains($"aria-labelledby=\"step-btn-{step}\"", view);
+            var (clave, nombre) = pasos[i];
+            Assert.Contains($"(Clave: \"{clave}\", Nombre: \"{nombre}\")", view);
+            Assert.Contains($"id=\"paso-{clave}\" data-paso=\"{clave}\" aria-labelledby=\"paso-{clave}-titulo\"", view);
+            // El título recibe el foco al cambiar de paso.
+            Assert.Matches($"<h2 id=\"paso-{clave}-titulo\"[^>]*tabindex=\"-1\">Paso {i + 1} de 4 · {nombre}</h2>", view);
+            var posicion = view.IndexOf($"id=\"paso-{clave}\"", StringComparison.Ordinal);
+            Assert.True(posicion > anterior, $"El paso {clave} está fuera de orden.");
+            anterior = posicion;
         }
+
+        // moneda-cobro.js vuelve a «Forma de pago» con un clic en [data-step="pago"].
+        Assert.Contains("data-step=\"@pasos[i].Clave\"", view);
+        Assert.Contains("aria-current=\"@(pasos[i].Clave == pasoInicial ? \"step\" : null)\"", view);
+    }
+
+    [Fact]
+    public void Formulario_AbreEnElPasoConElError_ElPedidoOElPrimeroIncompleto()
+    {
+        var view = ReadComposedView("Edit_tw.cshtml");
+
+        Assert.Contains("var pasoInicial = pasoConError ?? pasoDelMensaje ?? pasoPedido ?? primerIncompleto;", view);
+        // ?paso= es una lista cerrada: se compara contra los cuatro pasos y nunca se escribe tal cual en la página.
+        Assert.Contains("var pasoPedido = pasos.Select(p => p.Clave).FirstOrDefault(p => p == Context.Request.Query[\"paso\"]);", view);
     }
 
     [Fact]
@@ -1018,14 +1009,14 @@ public class VentaCreateUiContractTests
         Assert.DoesNotContain("form-configurar-credito", script);
         Assert.DoesNotContain("ventaForm.setAttribute('action', '/Venta/Confirmar')", script);
 
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
         Assert.Contains("id=\"step-panel-credito\"", view);
     }
 
     [Fact]
-    public void CreateView_ConservaContratosCriticosDeVenta()
+    public void Formulario_ConservaContratosCriticosDeVenta()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         foreach (var id in new[]
         {
@@ -1047,18 +1038,17 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_ConservaHooksDeSidebarRevisionYMobileSummary()
+    public void Formulario_ConservaHooksDeSidebarRevisionYMobileSummary()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         foreach (var hook in new[]
         {
-            "data-side-cliente", "data-side-items", "data-side-pago",
+            "data-side-cliente", "data-side-pago", "data-side-entrega",
             "data-side-subtotal", "data-side-descuento", "data-side-iva", "data-side-total",
-            "data-rev-cliente", "data-rev-fecha", "data-rev-pago", "data-rev-items",
+            "data-rev-cliente", "data-rev-fecha", "data-rev-pago", "data-rev-items", "data-rev-entrega",
             "data-rev-subtotal", "data-rev-descuento", "data-rev-iva", "data-rev-total",
-            "data-conf-cliente", "data-conf-items", "data-conf-pago", "data-conf-total",
-            "data-conf-credito", "data-mobile-total"
+            "data-mobile-total"
         })
         {
             Assert.Contains(hook, view);
@@ -1066,9 +1056,9 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_CargaJsWizardDePagina()
+    public void Formulario_CargaJsWizardDePagina()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.Contains("venta-page-wizard.js", view);
         Assert.DoesNotContain("venta-modal-rework.js", view);
@@ -1081,9 +1071,9 @@ public class VentaCreateUiContractTests
     // venta-page-wizard.js), nunca un segundo cálculo.
 
     [Fact]
-    public void CreateView_RevisionTieneSeccionCreditoPersonalConHooksCompletos()
+    public void Formulario_RevisionTieneSeccionCreditoPersonalConHooksCompletos()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         foreach (var id in new[]
         {
@@ -1091,8 +1081,7 @@ public class VentaCreateUiContractTests
             "rev-credito-cuota", "rev-credito-fecha", "rev-credito-precio-final",
             "rev-credito-anticipo", "rev-credito-saldo", "rev-credito-tasa",
             "rev-credito-interes", "rev-credito-gastos", "rev-credito-cuotas-sin-recargo",
-            "rev-semaforo-panel", "rev-semaforo-dot", "rev-semaforo-label", "rev-semaforo-tag",
-            "rev-semaforo-mensaje", "rev-semaforo-alertas", "rev-credito-pendientes-nota",
+            "rev-semaforo-alertas", "rev-credito-pendientes-nota",
             "revision-credito-contrato-slot"
         })
         {
@@ -1100,9 +1089,6 @@ public class VentaCreateUiContractTests
         }
 
         Assert.Contains("data-revision-detalle-financiero", view);
-        Assert.Contains("data-revision-semaforo-detalle", view);
-        Assert.Contains("data-rev-credito-elegibilidad", view);
-        Assert.Contains("data-rev-credito-pendientes", view);
         Assert.Contains("data-rev-credito-excepcion", view);
 
         // Oculta por defecto: sólo se muestra por JS cuando el pago es Crédito Personal.
@@ -1113,9 +1099,9 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_SidebarObservacionesColapsadaYVendedorCompacto()
+    public void Formulario_SidebarObservacionesColapsadaYVendedorCompacto()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         // Observaciones sigue siendo el mismo textarea/binding, ahora dentro de <details>.
         Assert.Contains("asp-for=\"Observaciones\"", view);
@@ -1129,39 +1115,44 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void VentaPageWizardJs_NoInterceptaEnterSobreSummary()
+    public void VentaPageWizardJs_EnterEnUnCampo_NoAvanzaNiEnvia()
     {
         var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "venta-page-wizard.js"));
-        var keydown = ExtractFunction(script, "ventaForm?.addEventListener('keydown'");
+        var inicio = script.IndexOf("ventaForm.addEventListener('keydown'", StringComparison.Ordinal);
+        Assert.True(inicio >= 0);
+        var atajo = script[inicio..script.IndexOf("});", inicio, StringComparison.Ordinal)];
 
-        Assert.Contains("event.target.closest('summary')", keydown);
+        // Solo los campos de texto: botones, <summary> y textarea conservan su Enter.
+        Assert.Contains("if (event.target instanceof HTMLInputElement) event.preventDefault();", atajo);
+        Assert.DoesNotContain("setActiveStep", atajo);
+        Assert.DoesNotContain("requestSubmit", atajo);
     }
 
     [Fact]
-    public void VentaCredicoEmbebidoJs_MueveContratoARevisionYConectaContinuar()
+    public void VentaCreditoEmbebidoJs_MueveElContratoARevisar_YOcultaElContinuarRepetido()
     {
         var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "venta-credito-embebido.js"));
 
         Assert.Contains("function moverContratoARevision", script);
         Assert.Contains("data-credito-embebido-contrato-seccion", script);
         Assert.Contains("revision-credito-contrato-slot", script);
-        Assert.Contains("data-credito-embebido-continuar-revision", script);
-        Assert.Contains("window.VentaWizard?.setActiveStep?.('revision')", script);
+        // «Continuar» está siempre en la barra: el del fragmento se oculta.
+        Assert.Contains("[data-credito-embebido-continuar-revision]')?.setAttribute('hidden', '')", script);
     }
 
     // KIRA-VENTAS-PAGE-REWORK-1E - pago, credito, documentacion y excepcion
 
     [Fact]
-    public void CreateView_ConservaPanelesPagoCreditoDocumentacionYExcepcion()
+    public void Formulario_ConservaPanelesPagoCreditoDocumentacionYExcepcion()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         foreach (var id in new[]
         {
-            "panel-tarjeta", "panel-cheque", "panel-mercadopago", "panel-credito-personal",
+            "panel-tarjeta", "panel-cheque", "panel-nota-credito", "step-panel-credito",
             "panel-planes-pago", "lista-planes-pago", "configuracion-pagos-global-estado",
             "hdn-configuracion-pago-plan-id",
-            "panel-verificacion-crediticia", "panel-verificacion-crediticia-auto",
+            "panel-verificacion-crediticia",
             "panel-resultado-verificacion", "panel-cupo-insuficiente",
             "panel-alerta-mora", "panel-documentacion-faltante", "lista-docs-faltantes",
             "btn-cargar-documentacion", "modal-documentacion", "btn-subir-documento",
@@ -1186,9 +1177,9 @@ public class VentaCreateUiContractTests
     // inmediatamente después de Documentación, gate de permiso intacto) sigue vigente.
 
     [Fact]
-    public void CreateView_PanelExcepcionCrediticia_ViveJuntoADocumentacionFaltante()
+    public void Formulario_PanelExcepcionCrediticia_ViveJuntoADocumentacionFaltante()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         var idxDocumentacion = view.IndexOf("id=\"panel-documentacion-faltante\"", StringComparison.Ordinal);
         var idxExcepcion = view.IndexOf("id=\"panel-excepcion-crediticia\"", StringComparison.Ordinal);
@@ -1213,9 +1204,9 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_BtnAplicarExcepcion_TieneAriaControlsYExpandedInicial()
+    public void Formulario_BtnAplicarExcepcion_TieneAriaControlsYExpandedInicial()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         var idx = view.IndexOf("id=\"btn-aplicar-excepcion\"", StringComparison.Ordinal);
         Assert.True(idx >= 0, "btn-aplicar-excepcion debe existir.");
@@ -1226,36 +1217,31 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void CreateView_MantienePagoYCreditoComoPasosSeparados()
+    public void CreditoPersonal_SeResuelveDentroDeFormaDePago()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
-        Assert.Contains("id=\"step-btn-pago\"", view);
-        Assert.Contains("id=\"step-panel-pago\"", view);
-        Assert.Contains("id=\"step-btn-credito\"", view);
-        Assert.Contains("id=\"step-panel-credito\"", view);
-
+        var paso = view.IndexOf("id=\"paso-pago\"", StringComparison.Ordinal);
         var panelPago = view.IndexOf("id=\"step-panel-pago\"", StringComparison.Ordinal);
         var panelCredito = view.IndexOf("id=\"step-panel-credito\"", StringComparison.Ordinal);
-        var verificacionCredito = view.IndexOf("id=\"panel-verificacion-crediticia\"", StringComparison.Ordinal);
-        var panelRevision = view.IndexOf("id=\"step-panel-revision\"", StringComparison.Ordinal);
+        var verificacion = view.IndexOf("id=\"panel-verificacion-crediticia\"", StringComparison.Ordinal);
+        var plan = view.IndexOf("id=\"credito-embebido-contenedor\"", StringComparison.Ordinal);
+        var entrega = view.IndexOf("id=\"paso-entrega\"", StringComparison.Ordinal);
 
-        Assert.True(panelPago >= 0, "step-panel-pago debe existir.");
-        Assert.True(panelCredito > panelPago, "Crédito debe ser un paso posterior a Pago.");
-        Assert.True(verificacionCredito > panelCredito, "La verificación debe vivir dentro del paso Crédito.");
-        Assert.True(verificacionCredito > panelPago, "La verificacion crediticia debe vivir después del paso Pago.");
-        Assert.True(panelRevision > verificacionCredito, "Revision debe venir despues del bloque unificado de pago/credito.");
+        Assert.True(paso >= 0 && panelPago > paso, "La forma de pago va primero.");
+        Assert.True(panelCredito > panelPago && verificacion > panelCredito && plan > verificacion, "Requisitos y cuotas van debajo de la forma de pago.");
+        Assert.True(entrega > plan, "El crédito no es un paso aparte: termina antes de Entrega.");
+        Assert.DoesNotContain("Clave: \"credito\"", view);
     }
 
     [Fact]
-    public void CreateView_NoReintroduceModalLegacyNiConfirmacionExtra()
+    public void Formulario_NoReintroduceModalLegacyNiConfirmacionExtra()
     {
-        var view = ReadComposedView("Create_tw.cshtml");
+        var view = ReadComposedView("Edit_tw.cshtml");
 
         Assert.Contains("id=\"venta-form\"", view);
         Assert.Contains("asp-action=\"@formAction\"", view);
         Assert.Contains("@Html.AntiForgeryToken()", view);
-        Assert.Contains("id=\"venta-create-page\"", view);
         Assert.Contains("venta-page-wizard.js", view);
         Assert.Contains("id=\"btn-confirmar\"", view);
         Assert.Contains("id=\"hdn-subtotal\"", view);
@@ -1290,12 +1276,12 @@ public class VentaCreateUiContractTests
         Assert.Contains("asp-for=\"Estado\"", view);
         Assert.Contains("asp-for=\"RowVersion\"", view);
         Assert.Contains("id=\"venta-inicial-json\"", view);
-        Assert.Contains("id=\"step-btn-cliente\"", view);
+        Assert.Contains("name=\"claveConfirmacion\"", view);
         Assert.Contains("id=\"step-panel-cliente\"", view);
         Assert.Contains("id=\"step-panel-productos\"", view);
         Assert.Contains("id=\"step-panel-pago\"", view);
         Assert.Contains("id=\"step-panel-credito\"", view);
-        Assert.Contains("id=\"step-btn-credito\"", view);
+        Assert.Contains("id=\"step-panel-envio\"", view);
         Assert.Contains("id=\"step-panel-revision\"", view);
         Assert.Contains("id=\"select-tipo-pago\"", view);
         Assert.Contains("id=\"btn-confirmar\"", view);
@@ -1314,16 +1300,12 @@ public class VentaCreateUiContractTests
     }
 
     [Fact]
-    public void VentaCreateJs_ContemplaMercadoPagoCreditoYCuentaCorrienteEnPagina()
+    public void VentaCreateJs_CreditoYCuentaCorriente_RevisanAlCliente()
     {
         var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "venta-create.js"));
-        var tipoPago = ExtractFunction(script, "function onTipoPagoChange");
         var esCredito = ExtractFunction(script, "function esTipoPagoCredito");
         var verificar = ExtractFunction(script, "async function verificarElegibilidadAuto");
 
-        Assert.Contains("panel-mercadopago", script);
-        Assert.Contains("const isMercadoPago = val === TIPO_PAGO.MercadoPago", tipoPago);
-        Assert.Contains("isMercadoPago ? show(panelMercadoPago) : hide(panelMercadoPago)", tipoPago);
         Assert.Contains("tipoPago === TIPO_PAGO.CreditoPersonal", esCredito);
         Assert.Contains("tipoPago === TIPO_PAGO.CuentaCorriente", esCredito);
         Assert.Contains("!esTipoPagoCredito(selectTipoPago?.value)", verificar);

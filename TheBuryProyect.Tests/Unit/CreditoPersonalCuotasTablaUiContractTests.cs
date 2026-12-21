@@ -164,8 +164,8 @@ public sealed class CreditoPersonalCuotasTablaUiContractTests
         var js = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "cotizacion-simulador.js"));
 
         Assert.Contains("Sin recargo", js);
-        // .pill-slate (cotizacion-simulador.css) es gris/neutro, no un color semántico.
-        Assert.Contains("pill-slate", js);
+        // .badge-erp-neutral es gris, no un color semántico.
+        Assert.Contains("badge-erp-neutral", js);
     }
 
     // ── DTO / contrato de superficie de cliente ─────────────────────────────────────────────

@@ -3,7 +3,8 @@
 //   2. facturación (modal de Venta/Details y página Venta/Facturar),
 //   3. preparación y generación del contrato de venta a crédito (+ confirmar la operación),
 //   4. devoluciones: alta desde el modal de la venta, aprobar, completar, rechazar y cancelar,
-//   5. autorizaciones: los mismos endpoints con roles sin permiso no escriben nada.
+//   5. autorizaciones: los mismos endpoints con roles sin permiso no escriben nada. Se les manda el mismo formulario válido que usaría quien sí puede
+//      (con su RowVersion), así lo único que lo frena es el permiso; al final el SuperAdmin manda esos mismos formularios y sí se aplican.
 // Cada escenario verifica funcionalidad, ausencia de errores de JS/violaciones CSP (lo hace el arnés) y la persistencia visible en la propia
 // aplicación (la verificación contra la base se hace con sqlcmd sobre el stack descartable, ver docs/csp-enforce-pendientes.md).
 // Los datos de apoyo (caja abierta, cliente, producto con stock, plan de cuotas, ventas) se crean por HTTP con la misma sesión del navegador
@@ -15,7 +16,7 @@ const { serializarForm, conOverrides, extraerToken } = require('../../../../e2e-
 const RUN = String(Date.now()).slice(-6);
 const S = {}; // estado compartido entre escenarios (ids creados por la preparación)
 const PRECIO = 100001;
-const hoy = () => new Date().toISOString().slice(0, 10);
+const hoy = () => new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10); // fecha comercial (UTC-3): la de UTC puede quedar en el futuro
 const r2 = (n) => Math.round(n * 100) / 100;
 
 const api = (E) => ({
@@ -54,23 +55,53 @@ async function facturarPorHttp(A, id) {
   const r = await A.postPares('/Venta/Facturar', conOverrides(serializarForm(g.html, 'VentaId'), {}));
   return r.status();
 }
-// Rechazo por permisos: 403, o redirección a AccessDenied/Login (según el manejador de la app).
-const denegado = (r) => r.status() === 403 || (r.status() === 302 && /AccessDenied|Login/i.test(r.headers()['location'] || ''));
+// Rechazo por permisos: 403, o redirección a AccessDenied. Ir a Login no cuenta: sería una sesión caída, no un permiso que falta.
+const denegado = (r) => r.status() === 403 || (r.status() === 302 && /AccessDenied/i.test(r.headers()['location'] || ''));
 // Clic que dispara un POST con redirección: la navegación se espera en el mismo Promise.all (en WebKit waitForLoadState resolvía antes de que empezara).
 const enviar = async (E, page, sel) => { await Promise.all([page.waitForNavigation({ waitUntil: 'load', timeout: 30000 }), E.click(page, sel)]); await page.waitForLoadState('networkidle'); };
 const cuerpo = (page) => page.evaluate(() => document.body.innerText);
+const estadoDevolucion = (page) => page.locator('[data-testid="devolucion-estado"]').innerText();
+
+// En los detalles hay una sola acción principal; las demás están en «Más acciones».
+async function elegirAccion(E, page, boton, menu) {
+  if (!(await page.locator(boton).isVisible())) await E.click(page, `button[popovertarget="${menu}"]`);
+  await E.click(page, boton);
+}
+async function abrirAccionDevolucion(E, page, accion) {
+  await elegirAccion(E, page, `[data-dialogo-abrir="devolucion-${accion}"]`, 'devolucion-mas-acciones');
+  return E.visible(page, `#devolucion-${accion} form`);
+}
+
+// El formulario con que el SuperAdmin aprobaría o completaría la devolución: id y RowVersion vigentes.
+async function formularioDevolucion(A, id) {
+  const f = Object.fromEntries(serializarForm((await A.html(`/Devolucion/Detalles/${id}`)).html, 'rowVersion'));
+  if (!f.rowVersion) throw new Error(`Error D-05: la devolución ${id} no trae RowVersion`);
+  return { id: f.id, rowVersion: f.rowVersion };
+}
+// Manda cada formulario válido con la sesión de un rol sin permiso (y un token antiforgery válido de esa sesión): el servidor tiene que rechazarlo.
+async function comprobarRechazos(E, A, urlToken, { facturar }) {
+  E.check('hay formularios válidos para probar el rechazo', !!(S.formFactura && S.formPendiente && S.formAprobada));
+  const g = await E.ctx.request.get(E.opts.base + urlToken);
+  E.check(`${urlToken} abre con esta sesión y da su token antiforgery`, g.status() === 200 && new URL(g.url()).pathname === urlToken && !!extraerToken(await g.text()), g.url());
+  const rechazado = (acc, r) => E.check(`POST ${acc} rechazado por permisos`, denegado(r), `${r.status()} ${r.headers()['location'] || ''}`);
+  if (facturar) rechazado('Venta/Facturar', await A.postForm(urlToken, '/Venta/Facturar', S.formFactura || {}));
+  const conMotivo = { ...S.formPendiente, motivo: 'no autorizado' };
+  for (const [acc, campos] of [['Aprobar', S.formPendiente || {}], ['Completar', S.formAprobada || {}], ['Rechazar', conMotivo], ['Cancelar', conMotivo]])
+    rechazado(`Devolucion/${acc}`, await A.postForm(urlToken, `/Devolucion/${acc}`, campos));
+}
 
 async function crearDevolucionPorModal(E, page, ventaId, desc) {
   await E.ir(page, `/Venta/Details/${ventaId}`);
-  await E.click(page, '[data-open-devolucion-modal]');
+  await elegirAccion(E, page, '[data-open-devolucion-modal]', 'venta-mas-acciones');
   const cargo = await E.visible(page, '#devolucion-modal-body', 8000);
   E.check(`venta ${ventaId}: el modal de devolución carga el contexto por AJAX (GetQuickCreateContext)`, cargo);
   if (!cargo) return null;
   await page.selectOption('#devolucion-motivo', { index: 1 });
-  await page.selectOption('#devolucion-tipo-resolucion', { index: 1 });
-  const fila = page.locator('#devolucion-items-body tr').first();
+  await page.locator('#devolucion-tipo-resolucion input[name="TipoResolucion"][value="1"]').check(); // reembolso en efectivo
+  const fila = page.locator('#devolucion-items-body > li').first();
   await fila.locator('.devolucion-item-check').check(); E.interacciones++;
   await fila.locator('.devolucion-item-cantidad').fill('1');
+  await fila.locator('.devolucion-item-estado').selectOption({ index: 1 });
   await page.fill('#devolucion-descripcion', desc);
   const [resp] = await Promise.all([
     page.waitForResponse((r) => /\/Devolucion\/QuickCreate/.test(r.url()) && r.request().method() === 'POST', { timeout: 15000 }),
@@ -78,8 +109,8 @@ async function crearDevolucionPorModal(E, page, ventaId, desc) {
   ]);
   const json = await resp.json().catch(() => ({}));
   E.check(`venta ${ventaId}: QuickCreate responde success`, json.success === true, JSON.stringify(json).slice(0, 160));
-  const ocultoModal = await E.oculto(page, '#modal-devolucion-venta', 6000);
-  E.check(`venta ${ventaId}: el modal se cierra tras crear`, ocultoModal);
+  const exito = await E.visible(page, '#devolucion-modal-exito', 6000);
+  E.check(`venta ${ventaId}: el panel informa el número y ofrece ver la devolución`, exito && /\/Devolucion\/Detalles\/\d+$/.test(await page.getAttribute('#devolucion-ver', 'href') || ''));
   await E.ir(page, '/Devolucion');
   const hrefs = await page.evaluate(() => [...document.querySelectorAll('a[href*="/Devolucion/Detalles/"]')].map((a) => a.getAttribute('href')));
   const id = Math.max(0, ...hrefs.map((h) => Number((h.match(/Detalles\/(\d+)/) || [])[1] || 0)));
@@ -154,9 +185,9 @@ module.exports = [
         const p = conOverrides(serializarForm(g.html, 'DefaultsGlobales.TasaMensual'), { 'DefaultsGlobales.TasaMensual': 12, nuevaCuotaCantidad: 6, nuevaCuotaTasaMensual: 12, nuevaCuotaActivo: 'true' });
         const rpl = await A.postPares('/ConfiguracionPago/CreditoPersonal', p);
         E.check('plan de 6 cuotas configurado', [200, 302].includes(rpl.status()), rpl.status());
-        // El contrato exige punitorios vigentes (0 % alcanza). Fecha comercial (UTC-3): la de UTC puede quedar en el futuro.
+        // El contrato exige punitorios vigentes (0 % alcanza).
         const pu = await A.postForm('/ConfiguracionPago/CreditoPersonal', '/ConfiguracionPago/CrearVersionPunitorio', {
-          'Punitorios.CrearForm.Moneda': 'PesosFijos', 'Punitorios.CrearForm.VigenteDesde': new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 10),
+          'Punitorios.CrearForm.Moneda': 'PesosFijos', 'Punitorios.CrearForm.VigenteDesde': hoy(),
           'Punitorios.CrearForm.Porcentaje': '0', 'Punitorios.CrearForm.PeriodoDias': '30', 'Punitorios.CrearForm.DiasGracia': '0', 'Punitorios.CrearForm.Activa': 'true',
         });
         E.check('punitorios vigentes (302; en una reejecución ya existen)', [200, 302].includes(pu.status()), pu.status());
@@ -215,20 +246,20 @@ module.exports = [
       const v = await crearVenta(A); S.ventaModal = v.ventaId;
       E.check('venta de apoyo confirmada', (await confirmarVenta(A, v.ventaId)) === 302);
       await E.ir(page, `/Venta/Details/${v.ventaId}`);
-      E.check('Details expone la acción Facturar', await E.visible(page, '[data-venta-modal-target="facturar-modal"]'));
-      await E.click(page, '[data-venta-modal-target="facturar-modal"]');
-      E.check('el modal Emitir factura se abre (data-venta-modal-action=open)', await E.visible(page, '#facturar-modal #form-facturar'));
+      E.check('Details expone la acción Facturar', await E.visible(page, '[data-dialogo-abrir="facturar-modal"]'));
+      await E.click(page, '[data-dialogo-abrir="facturar-modal"]');
+      E.check('el modal Emitir factura se abre (data-dialogo-abrir)', await E.visible(page, '#facturar-modal #form-facturar'));
       const tipos = await page.locator('#form-facturar select[name="Tipo"] option').count();
       E.check('el selector de tipo de factura tiene opciones', tipos > 0, tipos);
-      await E.click(page, '#facturar-modal [data-venta-modal-action="close"]');
-      E.check('el modal se cierra con la X', await E.oculto(page, '#facturar-modal'));
-      await E.click(page, '[data-venta-modal-target="facturar-modal"]');
+      await E.click(page, '#facturar-modal [data-dialogo-cerrar]');
+      E.check('el modal se cierra con «Volver»', await E.oculto(page, '#facturar-modal'));
+      await E.click(page, '[data-dialogo-abrir="facturar-modal"]');
       await E.visible(page, '#form-facturar button[type="submit"]');
       await enviar(E, page, '#form-facturar button[type="submit"]');
       const txt = await cuerpo(page);
       E.check('vuelve a Venta/Details de la misma venta', new RegExp(`/Venta/Details/${v.ventaId}`).test(page.url()), page.url());
       E.check('aviso "Factura generada exitosamente"', /Factura generada exitosamente/i.test(txt));
-      E.check('la venta ya no ofrece Facturar (estado persistido)', (await page.locator('[data-venta-modal-target="facturar-modal"]').count()) === 0);
+      E.check('la venta ya no ofrece Facturar (estado persistido)', (await page.locator('[data-dialogo-abrir="facturar-modal"]').count()) === 0);
       E.check('Details muestra el estado Facturada', /Facturada/i.test(txt));
     },
   },
@@ -318,48 +349,54 @@ module.exports = [
       S.devCompleta = id;
       await E.ir(page, `/Devolucion/Detalles/${id}`);
       let txt = await cuerpo(page);
-      E.check('Detalles: devolución en estado Pendiente', /Pendiente/i.test(txt));
+      E.check('Detalles: devolución sin aprobar', /Falta aprobar/.test(txt));
       await enviar(E, page, 'form[action*="/Aprobar"] button[type="submit"]');
       txt = await cuerpo(page);
-      E.check('Aprobar: pasa a Aprobada', /Aprobad/i.test(txt));
-      await E.click(page, 'form[action*="/Completar"] button[type="submit"]');
-      await enviar(E, page, '#confirmModalAction');
+      E.check('Aprobar: pasa a Aprobada, falta el reembolso', /Devolución aprobada/.test(txt) && /Falta que caja devuelva/.test(await estadoDevolucion(page)), await estadoDevolucion(page));
+      E.check('Completar pide confirmación en su diálogo', await abrirAccionDevolucion(E, page, 'completar'));
+      await enviar(E, page, '#devolucion-completar button[type="submit"]');
       txt = await cuerpo(page);
-      E.check('Completar: pasa a Completada', /Completad/i.test(txt));
+      E.check('Completar: queda Terminada', /Devolución completada/.test(txt) && /Terminada/.test(await estadoDevolucion(page)), await estadoDevolucion(page));
       E.check('no quedan acciones pendientes (Aprobar/Completar) sobre la devolución completada', !(await page.locator('form[action*="/Aprobar"], form[action*="/Completar"]').count()));
     },
   },
 
   {
-    nombre: 'D-05 6: devolución rechazada (panel toggle-hide + motivo) y cancelada',
+    nombre: 'D-05 6: devolución rechazada (diálogo + motivo) y cancelada',
     usuario: 'admin', escribe: true,
     async fn(E, page) {
       const A = exigeSetup(E);
       E.aceptarDialogos = true;
-      const v = await crearVenta(A, { qty: 2 });
+      const v = await crearVenta(A, { qty: 3 }); // quedan dos devoluciones abiertas: con una sola unidad por devolver, el panel no pide la cantidad
       await confirmarVenta(A, v.ventaId); await facturarPorHttp(A, v.ventaId);
       const idR = await crearDevolucionPorModal(E, page, v.ventaId, 'Cliente se arrepintió de la compra, devolución para rechazar D-05');
       if (!idR) return;
       await E.ir(page, `/Devolucion/Detalles/${idR}`);
-      await E.click(page, '[data-action="toggle-hide"][data-toggle="rechazar-panel"]');
-      E.check('el panel de rechazo se muestra (toggle-hide)', await E.visible(page, '#rechazar-panel input[name="motivo"]'));
-      await page.fill('#rechazar-panel input[name="motivo"]', 'Fuera de plazo de devolución D-05');
-      await enviar(E, page, '#rechazar-panel button[type="submit"]');
-      E.check('Rechazar: pasa a Rechazada', /Rechazad/i.test(await cuerpo(page)));
+      E.check('el diálogo de rechazo se abre', await abrirAccionDevolucion(E, page, 'rechazar'));
+      await page.fill('#devolucion-rechazar-motivo', 'Fuera de plazo de devolución D-05');
+      await enviar(E, page, '#devolucion-rechazar button[type="submit"]');
+      E.check('Rechazar: pasa a Rechazada', /Rechazada/.test(await estadoDevolucion(page)), await estadoDevolucion(page));
 
       const idC = await crearDevolucionPorModal(E, page, v.ventaId, 'Carga por error del operador, se cancela antes de aprobar D-05');
       if (!idC) return;
       await E.ir(page, `/Devolucion/Detalles/${idC}`);
-      await E.click(page, '[data-action="toggle-hide"][data-toggle="cancelar-panel"]');
-      E.check('el panel de cancelación se muestra y el de rechazo se oculta', (await E.visible(page, '#devolucion-cancelar-motivo')) && (await E.oculto(page, '#rechazar-panel', 2000)));
+      E.check('el diálogo de cancelación se abre', await abrirAccionDevolucion(E, page, 'cancelar'));
       await page.fill('#devolucion-cancelar-motivo', 'Carga duplicada por error D-05');
-      await enviar(E, page, '#cancelar-panel button[type="submit"]');
-      E.check('Cancelar: pasa a Cancelada', /Cancelad/i.test(await cuerpo(page)));
+      await enviar(E, page, '#devolucion-cancelar button[type="submit"]');
+      E.check('Cancelar: pasa a Cancelada', /Cancelada/.test(await estadoDevolucion(page)), await estadoDevolucion(page));
 
-      // Datos para los escenarios de autorización (D-05 7..9): una devolución que queda Pendiente y una venta confirmada sin facturar.
+      // Datos para los escenarios de autorización: una devolución que queda Pendiente, otra Aprobada y una venta confirmada sin facturar.
       S.devPendiente = await crearDevolucionPorModal(E, page, v.ventaId, 'Devolución que queda pendiente para las pruebas de autorización D-05');
+      S.devAprobada = await crearDevolucionPorModal(E, page, v.ventaId, 'Devolución que queda aprobada para las pruebas de autorización D-05');
       const vs = await crearVenta(A); await confirmarVenta(A, vs.ventaId); S.ventaSinFacturar = vs.ventaId;
-      E.check('quedan una devolución Pendiente y una venta confirmada sin facturar para las pruebas de autorización', !!S.devPendiente && !!S.ventaSinFacturar);
+      E.check('quedan dos devoluciones y una venta confirmada sin facturar para las pruebas de autorización', !!S.devPendiente && !!S.devAprobada && !!S.ventaSinFacturar);
+      await A.postForm(`/Devolucion/Detalles/${S.devAprobada}`, '/Devolucion/Aprobar', await formularioDevolucion(A, S.devAprobada));
+      S.formPendiente = await formularioDevolucion(A, S.devPendiente);
+      S.formAprobada = await formularioDevolucion(A, S.devAprobada);
+      const { __RequestVerificationToken: _, ...factura } = Object.fromEntries(serializarForm((await A.html(`/Venta/Facturar/${S.ventaSinFacturar}`)).html, 'VentaId'));
+      S.formFactura = factura;
+      await E.ir(page, `/Devolucion/Detalles/${S.devAprobada}`);
+      E.check('la segunda devolución quedó aprobada, sin completar', /Falta que caja devuelva/.test(await estadoDevolucion(page)), await estadoDevolucion(page));
     },
   },
 
@@ -382,32 +419,44 @@ module.exports = [
   },
 
   {
-    // El Cajero sí factura (ventas.invoice, circuito de permisos de la fase 4.9); el rechazo de facturación se comprueba con el Repositor.
-    nombre: 'D-05 8: autorización: Cajero no puede generar contratos',
+    // El Cajero sí factura (ventas.invoice, circuito de permisos de la fase 4.9); el rechazo de facturación se comprueba con el Repositor y el Vendedor.
+    nombre: 'D-05 8: autorización: Cajero no puede generar contratos ni aprobar, completar, rechazar o cancelar devoluciones',
     usuario: 'cajero', escribe: true, requiereInteraccion: false,
     async fn(E, page) {
       const A = exigeSetup(E);
       const rg = await A.postForm('/Cliente', '/ContratoVentaCredito/Generar', { ventaId: S.ventaCredito });
       E.check('POST ContratoVentaCredito/Generar rechazado (creditos.configure)', denegado(rg), `${rg.status()} ${rg.headers()['location'] || ''}`);
+      await comprobarRechazos(E, A, '/Venta', { facturar: false });
     },
   },
 
   {
-    nombre: 'D-05 9: autorización: Repositor (solo devoluciones.view) ve la devolución pero no puede aprobar, rechazar ni completar',
+    nombre: 'D-05 8b: autorización: Vendedor (sin ventas.invoice ni devoluciones) no puede facturar ni aprobar, completar, rechazar o cancelar devoluciones',
+    usuario: 'vendedor', escribe: true, requiereInteraccion: false,
+    async fn(E, page) {
+      const A = exigeSetup(E);
+      const r = await E.ir(page, `/Venta/Details/${S.ventaSinFacturar}`);
+      E.check('ve la venta y no se le ofrece facturar ni devolver', r.status() === 200 && /\/Venta\/Details\//.test(page.url())
+        && !(await page.locator('[data-dialogo-abrir="facturar-modal"], #form-facturar, [data-open-devolucion-modal]').count()), page.url());
+      await comprobarRechazos(E, A, '/Venta', { facturar: true });
+    },
+  },
+
+  {
+    nombre: 'D-05 9: autorización: Repositor (solo devoluciones.view) ve la devolución pero no puede facturar ni aprobar, completar, rechazar o cancelar',
     usuario: 'repositor', escribe: true, requiereInteraccion: false,
     async fn(E, page) {
       const A = exigeSetup(E);
-      const rf = await A.postForm('/Devolucion', '/Venta/Facturar', { VentaId: S.ventaSinFacturar, Tipo: '1', PuntoVenta: '1', FechaEmision: hoy() });
-      E.check('POST Venta/Facturar rechazado (ventas.invoice)', denegado(rf), `${rf.status()} ${rf.headers()['location'] || ''}`);
       const r = await E.ir(page, `/Devolucion/Detalles/${S.devPendiente}`);
-      E.check('Detalles es visible para quien tiene devoluciones.view', r.status() === 200 && /Pendiente/i.test(await cuerpo(page)), r.status());
-      E.check('no se renderizan los formularios Aprobar/Completar para este rol', !(await page.locator('form[action*="/Aprobar"], form[action*="/Completar"]').count()));
-      for (const [acc, campos] of [['Aprobar', {}], ['Completar', {}], ['Rechazar', { motivo: 'no autorizado' }], ['Cancelar', { motivo: 'no autorizado' }]]) {
-        const rr = await A.postForm('/Cliente', `/Devolucion/${acc}`, { id: S.devPendiente, ...campos });
-        E.check(`POST Devolucion/${acc} rechazado por permisos`, denegado(rr), `${rr.status()} ${rr.headers()['location'] || ''}`);
+      E.check('Detalles es visible para quien tiene devoluciones.view', r.status() === 200 && /Falta aprobar/.test(await cuerpo(page)), r.status());
+      for (const id of [S.devPendiente, S.devAprobada]) {
+        await E.ir(page, `/Devolucion/Detalles/${id}`);
+        E.check(`devolución ${id}: no se renderiza ningún formulario de acción para este rol`,
+          !(await page.locator(['Aprobar', 'Completar', 'Rechazar', 'Cancelar'].map((acc) => `form[action*="/Devolucion/${acc}"]`).join(', ')).count()));
       }
+      await comprobarRechazos(E, A, '/Devolucion', { facturar: true });
       await E.ir(page, `/Devolucion/Detalles/${S.devPendiente}`);
-      E.check('la devolución sigue Pendiente', /Pendiente/i.test(await cuerpo(page)));
+      E.check('la devolución sigue sin aprobar', /Falta aprobar/.test(await cuerpo(page)));
     },
   },
 
@@ -415,12 +464,18 @@ module.exports = [
     nombre: 'D-05 10: los POST rechazados por permisos no dejaron efectos (estado verificado como SuperAdmin)',
     usuario: 'admin', escribe: true,
     async fn(E, page) {
-      exigeSetup(E);
+      const A = exigeSetup(E);
+      for (const [id, antes] of [[S.devPendiente, S.formPendiente], [S.devAprobada, S.formAprobada]]) {
+        const ahora = await formularioDevolucion(A, id);
+        E.check(`devolución ${id}: la fila no se tocó (misma RowVersion que antes de los rechazos)`, !!antes && ahora.rowVersion === antes.rowVersion);
+      }
+      await E.ir(page, `/Devolucion/Detalles/${S.devAprobada}`);
+      E.check('la devolución aprobada sigue sin completar', /Falta que caja devuelva/.test(await estadoDevolucion(page)), await estadoDevolucion(page));
       await E.ir(page, `/Devolucion/Detalles/${S.devPendiente}`);
-      E.check('la devolución sigue Pendiente y con sus acciones', /Pendiente/i.test(await cuerpo(page)) && (await page.locator('form[action*="/Aprobar"]').count()) === 1);
-      await E.click(page, '[data-action="toggle-hide"][data-toggle="rechazar-panel"]');
+      E.check('la devolución sigue sin aprobar y con sus acciones', /Falta aprobar/.test(await cuerpo(page)) && (await page.locator('form[action*="/Aprobar"]').count()) === 1);
+      E.check('Rechazar sigue disponible', await abrirAccionDevolucion(E, page, 'rechazar'));
       await E.ir(page, `/Venta/Details/${S.ventaSinFacturar}`);
-      E.check('la venta sigue Confirmada y facturable', (await page.locator('[data-venta-modal-target="facturar-modal"]').count()) === 1);
+      E.check('la venta sigue Confirmada y facturable', (await page.locator('[data-dialogo-abrir="facturar-modal"]').count()) === 1);
       const pl = await E.ir(page, '/PlantillaContratoCredito');
       E.check('el listado de plantillas no contiene la plantilla no autorizada', pl.status() === 200 && !(await cuerpo(page)).includes('NO AUTORIZADA'));
     },
@@ -438,6 +493,25 @@ module.exports = [
         await E.click(page, '#mutante-d05');
         E.check(`${ruta}: el handler inline inyectado no se ejecutó (la política lo bloquea en Enforce)`, E.opts.modo === 'reportonly' || (await page.evaluate(() => window.__mutante)) !== 1);
       }
+    },
+  },
+
+  {
+    // Va último: consume los datos de autorización. Si estos formularios no fueran válidos, los rechazos anteriores no probarían nada.
+    nombre: 'D-05 12: control positivo: los mismos formularios rechazados a los otros roles se aplican con el SuperAdmin',
+    usuario: 'admin', escribe: true, requiereInteraccion: false,
+    async fn(E, page) {
+      const A = exigeSetup(E);
+      for (const [ruta, campos] of [['/Venta/Facturar', S.formFactura], ['/Devolucion/Aprobar', S.formPendiente], ['/Devolucion/Completar', S.formAprobada]]) {
+        const r = await A.postForm('/Venta', ruta, campos || {});
+        E.check(`POST ${ruta} aceptado`, r.status() === 302 && !denegado(r), `${r.status()} ${r.headers()['location'] || ''}`);
+      }
+      await E.ir(page, `/Venta/Details/${S.ventaSinFacturar}`);
+      E.check('la venta quedó facturada', /Facturada/.test(await cuerpo(page)) && !(await page.locator('[data-dialogo-abrir="facturar-modal"]').count()));
+      await E.ir(page, `/Devolucion/Detalles/${S.devPendiente}`);
+      E.check('la devolución pendiente quedó aprobada', /Falta que caja devuelva/.test(await estadoDevolucion(page)), await estadoDevolucion(page));
+      await E.ir(page, `/Devolucion/Detalles/${S.devAprobada}`);
+      E.check('la devolución aprobada quedó terminada', /Terminada/.test(await estadoDevolucion(page)), await estadoDevolucion(page));
     },
   },
 ];

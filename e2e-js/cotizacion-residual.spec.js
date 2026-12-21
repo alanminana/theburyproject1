@@ -8,6 +8,7 @@
  *          del intento anterior; si algo cambió, el guardado nuevo la reemplaza (R-D2: lo hace el servidor en el mismo
  *          guardado, sin pedir el permiso de cancelar cotizaciones).
  * R1:      con la venta ya creada y pendiente de autorización, «Generar» otra vez no crea una segunda venta.
+ * Total:   la barra muestra el total que calculó el servidor, sin volver a sumarle el envío.
  *
  * Sin app ni base: el JS real del cotizador en una página sintética con CSP estricta; las respuestas del servidor se
  * controlan con page.route (los textos son los del servidor).
@@ -26,14 +27,14 @@ const COTIZADOR = leer('Views/Cotizacion/_CotizadorForm.cshtml');
 const MODAL_CREDITO = (/<div id="modal-confirmar-credito"[\s\S]*?(?=<!-- =+ MODAL: QUITAR PRODUCTO)/.exec(COTIZADOR)?.[0] ?? '')
     .replace(/@\*[\s\S]*?\*@/g, '').replace(/\s*else\s*\{[\s\S]*?<\/span>\s*\}/, '')
     .replace(/@if \(!puedeGenerarContrato\)\s*\{[\s\S]*?<\/p>\s*\}/, '').replace(/@if \(puedeGenerarContrato\)\s*\{([\s\S]*?<\/button>)\s*\}/, '$1')
-    .replace(/hidden="@[^"]*"/g, '').replace(/min="@[^"]*"/, '');
+    .replace(/hidden="@[^"]*"/g, '').replace(/min="@[^"]*" value="@[^"]*"/, 'value="2030-01-15"');
 
 const MOTIVO_SIN_LIMITE = 'No hay límite de crédito configurado para el puntaje del cliente.';
 // Texto de CotizacionConversionService cuando la validación de venta da NoViable.
 const RECHAZO_CONVERSION = 'Crédito personal no está disponible para este cliente en este momento: OPERACIÓN NO VIABLE: El cliente no cumple '
     + `los requisitos mínimos para crédito.. Requisitos pendientes: ${MOTIVO_SIN_LIMITE}. Elegí otro medio de pago o resolvé la situación `
     + 'crediticia del cliente antes de continuar.';
-const R1_MENSAJE = 'La venta quedó creada pero requiere autorización antes de configurar el crédito. Continuá desde el wizard.';
+const R1_MENSAJE = 'La venta quedó guardada, pero necesita autorización antes de armar el crédito. Seguí desde la venta.';
 
 const SIMULACION = {
     exitoso: true, subtotal: 100000, descuentoTotal: 0, totalBase: 100000, productos: [], errores: [], advertencias: [],
@@ -41,8 +42,8 @@ const SIMULACION = {
         { medioPago: 0, nombreMedioPago: 'Efectivo', estado: 'Disponible', disponible: true,
             planes: [{ plan: 'Contado', cantidadCuotas: 1, total: 100000, valorCuota: 100000, recargoPorcentaje: 0 }] },
         { medioPago: 5, nombreMedioPago: 'Crédito personal', estado: 'Disponible', disponible: true, planes: [
-            { plan: '6 cuotas', cantidadCuotas: 6, total: 130000, valorCuota: 21666.67, recargoPorcentaje: 0, interesPorcentaje: 30 },
-            { plan: '12 cuotas', cantidadCuotas: 12, total: 160000, valorCuota: 13333.33, recargoPorcentaje: 0, interesPorcentaje: 60 },
+            { plan: '6 cuotas', cantidadCuotas: 6, total: 130000, valorCuota: 21666.67, recargoPorcentaje: 0, interesPorcentaje: 30, saldoAFinanciar: 100000 },
+            { plan: '12 cuotas', cantidadCuotas: 12, total: 160000, valorCuota: 13333.33, recargoPorcentaje: 0, interesPorcentaje: 60, saldoAFinanciar: 100000 },
         ] },
     ],
 };
@@ -64,7 +65,7 @@ const VENTA_DISPONIBLE = { noViable: false, requiereAutorizacion: false, motivos
 /**
  * Monta el cotizador real con un cliente y un producto ya cargados y la simulación hecha (Efectivo elegido).
  * @param {import('playwright/test').Page} page
- * @param {{ aptitud?: object, convertir?: (n: number, id: number) => object, preflight?: (n: number) => object }} opciones
+ * @param {{ puedeCobrar?: boolean, aptitud?: object, convertir?: (n: number, id: number) => object, preflight?: (n: number) => object, simular?: (pedido: any) => object, extraHtml?: string }} opciones
  */
 async function montarCotizador(page, opciones = {}) {
     const errores = [];
@@ -79,7 +80,8 @@ async function montarCotizador(page, opciones = {}) {
     const html = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title><link rel="icon" href="data:,">
 <link rel="stylesheet" href="/css/tailwind.css"><link rel="stylesheet" href="/css/cotizacion-simulador.css"><style>.hidden{display:none!important}</style></head><body>
 <input type="hidden" name="__RequestVerificationToken" value="token-harness">
-<div class="cotz-app" data-cotizacion-simulador data-puede-excepcion-documental="false" data-puede-confirmar-credito="true">
+<div class="cotz-app" data-cotizacion-simulador data-puede-excepcion-documental="false" data-puede-confirmar-credito="true"
+     data-puede-cobrar="${opciones.puedeCobrar ?? true}" data-puede-preparar-credito="true">
   <div id="cotizacion-feedback" class="hidden" role="status"></div>
   <div id="cotizacion-cliente-buscador"><input id="cotizacion-cliente-buscar" aria-label="Buscar cliente"><div id="cotizacion-clientes-dropdown" class="hidden"></div></div>
   <input type="hidden" id="cotizacion-cliente-id">
@@ -92,17 +94,14 @@ async function montarCotizador(page, opciones = {}) {
   <div id="cotizacion-resultados" class="hidden"><table class="cotz-tabla"><tbody id="cotizacion-resultados-tbody"></tbody></table></div>
   <div id="plan-elegibilidad" class="hidden"></div><button type="button" data-cotizacion-elegir-drawer>Elegir esta opción</button>
   <div id="cotizacion-bloqueos" class="hidden"><p id="cotizacion-bloqueos-titulo"></p><ul id="cotizacion-bloqueos-lista"></ul></div>
-  <div id="cotizacion-acciones-pre">
-    <button type="button" id="cotizacion-simular">Simular</button>
-    <button type="button" id="cotizacion-continuar">Confirmar Mi Venta</button>
-    <button type="button" id="cotizacion-continuar-wizard">Continuar con wizard</button>
-    <button type="button" id="cotizacion-guardar">Guardar cotización</button>
-  </div>
-  <div id="cotizacion-acciones-post" class="hidden"><button type="button" id="cotizacion-pasar-venta">Pasar a venta</button></div>
+  <p id="cotizacion-pagos-error"></p>
+  <button type="button" id="cotizacion-guardar">Guardar cotización</button>
+  <button type="button" id="btn-cotizar-siguiente">Completar después</button>
+  <button type="button" id="cotizacion-continuar"><span data-continuar-label>Cobrar ahora</span></button>
   ${MODAL_CREDITO}
   ${opciones.extraHtml ?? ''}
 </div>
-<script src="/js/fecha-defaults.js"></script><script src="/js/input-rules.js"></script><script src="/js/cotizacion-simulador-ui.js"></script><script src="/js/cotizacion-simulador.js"></script></body></html>`;
+<script src="/js/fecha-defaults.js"></script><script src="/js/input-rules.js"></script><script src="/js/shared-ui.js"></script><script src="/js/cotizacion-simulador-ui.js"></script><script src="/js/cotizacion-simulador.js"></script></body></html>`;
 
     await page.route(`${ORIGIN}/**`, async (route) => {
         const req = route.request();
@@ -121,7 +120,7 @@ async function montarCotizador(page, opciones = {}) {
         if (pathname === '/Cotizacion/BuscarProductos') {
             return route.fulfill({ json: [{ id: 1, nombre: 'Heladera', codigo: 'P1', precioVenta: 100000, stockActual: 5 }] });
         }
-        if (pathname === '/api/cotizacion/simular') return route.fulfill({ json: SIMULACION });
+        if (pathname === '/api/cotizacion/simular') return route.fulfill({ json: opciones.simular ? opciones.simular(req.postDataJSON()) : SIMULACION });
         if (pathname === '/api/cotizacion/aptitud-credito') return route.fulfill({ json: opciones.aptitud ?? aptitud(VENTA_DISPONIBLE) });
         if (pathname === '/api/cotizacion/guardar') {
             guardadas.push(req.postDataJSON());
@@ -149,28 +148,29 @@ async function montarCotizador(page, opciones = {}) {
 
     await page.goto(`${ORIGIN}/cotizador`);
     await page.fill('#cotizacion-cliente-buscar', 'Martinez');
-    await page.locator('#cotizacion-clientes-dropdown button', { hasText: 'Ana Martinez' }).click();
+    await page.getByRole('option', { name: 'Martinez, Ana' }).click();
     await page.fill('#cotizacion-producto-buscar', 'Heladera');
-    await page.locator('.cotz-producto-opcion', { hasText: 'Heladera' }).click();
+    await page.getByRole('option', { name: 'Heladera' }).click();
     await expect(filaCredito(page)).toBeVisible();
     await expect(page.locator('#cotizacion-aptitud-credito')).toBeVisible();
     await expect(page.locator('#cotizacion-aptitud-credito')).not.toContainText('Evaluando');
-    await expect(page.locator('#cotizacion-continuar-wizard')).toBeEnabled();
+    await expect(completar(page)).toBeEnabled();
     return { errores, guardadas, convertidas, preflights, canceladas };
 }
 
 const filaCredito = (page) => page.locator('#cotizacion-resultados-tbody tr.parent', { hasText: 'Crédito personal' });
-const planesCredito = (page) => page.locator('#cotizacion-resultados-tbody tr.detail[data-g="g5"]');
+// La fila de la forma de pago ya es su primer plan; los demás se despliegan debajo.
+const planesCredito = (page) => page.locator('#cotizacion-resultados-tbody tr[data-group="g5"], #cotizacion-resultados-tbody tr[data-g="g5"]');
+const verMasPlanes = (page) => filaCredito(page).getByRole('button', { name: 'Ver 1 plan más' }).click();
 const feedback = (page) => page.locator('#cotizacion-feedback');
+const completar = (page) => page.getByRole('button', { name: 'Completar después' });
 
-/** «Siguiente: Cliente» de Venta/Create: el wizard despacha el evento y el cotizador lo toma (lo cancela). */
-async function siguiente(page, h, convertidasEsperadas) {
-    const tomado = await page.evaluate(() => !document.querySelector('[data-cotizacion-simulador]')
-        ?.dispatchEvent(new CustomEvent('cotizador:continuar-wizard', { cancelable: true })));
-    expect(tomado).toBe(true);
+/** «Completar después»: guarda la cotización y la convierte en una venta sin confirmar. */
+async function completarDespues(page, h, convertidasEsperadas) {
+    await completar(page).click();
     await expect.poll(() => h.convertidas.length).toBe(convertidasEsperadas);
     // El botón queda deshabilitado durante todo el intento: habilitado otra vez = el intento terminó.
-    await expect(page.locator('#cotizacion-continuar-wizard')).toBeEnabled();
+    await expect(completar(page)).toBeEnabled();
     await expect(feedback(page)).toContainText(MOTIVO_SIN_LIMITE);
 }
 
@@ -185,10 +185,10 @@ async function capturar(page, nombre) {
 
 // ---------------------------------------------------------------- punto 3
 
-test('punto 3: «Siguiente» falla dos veces sin cambios → una sola cotización nueva, reintentada', async ({ page }) => {
+test('punto 3: «Completar después» falla dos veces sin cambios → una sola cotización nueva, reintentada', async ({ page }) => {
     const h = await montarCotizador(page);
-    await siguiente(page, h, 1);
-    await siguiente(page, h, 2);
+    await completarDespues(page, h, 1);
+    await completarDespues(page, h, 2);
 
     expect(h.guardadas).toHaveLength(1);
     expect(h.convertidas).toEqual([101, 101]);
@@ -198,11 +198,11 @@ test('punto 3: «Siguiente» falla dos veces sin cambios → una sola cotizació
 
 test('punto 3 / R-D2: con un cambio entre intentos se guarda otra que reemplaza a la anterior en el mismo guardado, sin pedir cancelarla', async ({ page }) => {
     const h = await montarCotizador(page);
-    await siguiente(page, h, 1);
+    await completarDespues(page, h, 1);
     await page.fill('#cotizacion-observaciones', 'Entregar por la tarde');
-    await siguiente(page, h, 2);
+    await completarDespues(page, h, 2);
     // Un tercer intento sin más cambios reutiliza la nueva.
-    await siguiente(page, h, 3);
+    await completarDespues(page, h, 3);
 
     expect(h.guardadas).toHaveLength(2);
     expect(h.guardadas[0].reemplazaCotizacionId).toBeUndefined();
@@ -214,7 +214,7 @@ test('punto 3 / R-D2: con un cambio entre intentos se guarda otra que reemplaza 
     expect(h.errores).toEqual([]);
 });
 
-test('punto 3: «Confirmar Mi Venta» bloqueada dos veces sin cambios → una sola cotización', async ({ page }) => {
+test('punto 3: «Cobrar ahora» bloqueado dos veces sin cambios → una sola cotización', async ({ page }) => {
     const h = await montarCotizador(page, {
         preflight: () => ({ json: { listo: false, bloqueos: [{ codigo: 'caja', mensaje: 'No hay una caja abierta para confirmar la venta.' }] } }),
     });
@@ -232,9 +232,34 @@ test('punto 3: «Confirmar Mi Venta» bloqueada dos veces sin cambios → una so
     expect(h.errores).toEqual([]);
 });
 
+// ---------------------------------------------------------------- Permiso de cobro
+
+test('sin permiso para cobrar no se ofrece «Cobrar ahora»; con crédito el mismo botón prepara el contrato', async ({ page }) => {
+    const h = await montarCotizador(page, { puedeCobrar: false });
+    const continuar = page.locator('#cotizacion-continuar');
+    const guardar = page.locator('#btn-cotizar-siguiente');
+
+    await expect(continuar).toBeHidden();
+    await expect(guardar).toHaveClass(/btn-erp-primary/);
+
+    await verMasPlanes(page);
+    await planesCredito(page).getByRole('button', { name: /^Elegir/ }).first().click();
+    await expect(continuar).toBeVisible();
+    await expect(continuar).toHaveText('Seguir con el crédito');
+    await expect(guardar).toHaveClass(/btn-erp-secondary/);
+    expect(h.errores).toEqual([]);
+});
+
+test('con permiso para cobrar, «Cobrar ahora» es la acción principal', async ({ page }) => {
+    await montarCotizador(page);
+
+    await expect(page.locator('#cotizacion-continuar')).toBeVisible();
+    await expect(page.locator('#btn-cotizar-siguiente')).toHaveClass(/btn-erp-secondary/);
+});
+
 // ---------------------------------------------------------------- R1
 
-test('R1: venta creada pendiente de autorización → se indica el wizard y «Generar» otra vez no crea otra venta', async ({ page }) => {
+test('R1: venta creada pendiente de autorización → se ofrece abrirla y «Generar» otra vez no crea otra venta', async ({ page }) => {
     const h = await montarCotizador(page, {
         aptitud: aptitud({ noViable: false, requiereAutorizacion: true, motivos: ['Referencias verificadas insuficientes: 0 de 1 requeridas'] }, {
             estado: 'RequiereAutorizacion', apto: false, motivos: ['Referencias verificadas insuficientes: 0 de 1 requeridas'],
@@ -249,12 +274,12 @@ test('R1: venta creada pendiente de autorización → se indica el wizard y «Ge
 
     const generar = page.locator('#cotizacion-credito-generar');
     const error = page.locator('#cotizacion-credito-error');
-    const wizard = page.locator('#cotizacion-credito-ver-contrato');
+    const venta = page.locator('#cotizacion-credito-ver-contrato');
     await generar.click();
     await expect(error).toHaveText(R1_MENSAJE);
-    await expect(wizard).toBeVisible();
-    await expect(wizard).toHaveAttribute('href', '/Venta/Edit/501');
-    await expect(wizard).toContainText('Abrir en el wizard');
+    await expect(venta).toBeVisible();
+    await expect(venta).toHaveAttribute('href', '/Venta/Edit/501');
+    await expect(venta).toContainText('Abrir la venta');
     await capturar(page, 'r1-harness-venta-pendiente');
     await page.setViewportSize({ width: 1280, height: 720 });
 
@@ -267,7 +292,7 @@ test('R1: venta creada pendiente de autorización → se indica el wizard y «Ge
 
     expect(h.guardadas).toHaveLength(1);
     expect(h.convertidas).toEqual([101]);
-    await expect(wizard).toHaveAttribute('href', '/Venta/Edit/501');
+    await expect(venta).toHaveAttribute('href', '/Venta/Edit/501');
     expect(h.errores).toEqual([]);
 });
 
@@ -277,8 +302,8 @@ test('punto 2: cliente «Apto» cuya venta se rechaza por falta de límite → C
     const h = await montarCotizador(page, { aptitud: aptitud(VENTA_SIN_LIMITE) });
 
     await expect(filaCredito(page)).toContainText('No apto');
-    await expect(filaCredito(page)).not.toContainText('Disponible');
     await expect(filaCredito(page)).toContainText(MOTIVO_SIN_LIMITE);
+    await verMasPlanes(page);
     await expect(planesCredito(page)).toHaveCount(2);
     for (const fila of await planesCredito(page).all()) {
         await expect(fila).toContainText('No disponible');
@@ -290,8 +315,8 @@ test('punto 2: cliente «Apto» cuya venta se rechaza por falta de límite → C
     await expect(tarjeta).not.toContainText('Cupo: sin validar');
 
     // El detalle del plan tampoco ofrece elegirlo y da el mismo motivo.
-    await planesCredito(page).first().locator('td').first().click();
-    await expect(page.locator('#plan-elegibilidad')).toContainText('No apto para crédito');
+    await filaCredito(page).getByRole('button', { name: 'Ver cuotas' }).click();
+    await expect(page.locator('#plan-elegibilidad')).toContainText('No apto');
     await expect(page.locator('#plan-elegibilidad')).toContainText(MOTIVO_SIN_LIMITE);
     await expect(page.locator('[data-cotizacion-elegir-drawer]')).toBeDisabled();
 
@@ -301,13 +326,73 @@ test('punto 2: cliente «Apto» cuya venta se rechaza por falta de límite → C
     expect(h.errores).toEqual([]);
 });
 
-test('punto 2: con límite (venta viable) Crédito personal sigue Disponible y elegible', async ({ page }) => {
+test('punto 2: con límite (venta viable) Crédito personal sigue elegible', async ({ page }) => {
     const h = await montarCotizador(page, { aptitud: aptitud(VENTA_DISPONIBLE) });
 
-    await expect(filaCredito(page)).toContainText('Disponible');
-    await expect(planesCredito(page).getByRole('button', { name: 'Elegir' })).toHaveCount(2);
+    await verMasPlanes(page);
+    await expect(filaCredito(page)).not.toContainText('No apto');
+    await expect(planesCredito(page).getByRole('button', { name: /^Elegir/ })).toHaveCount(2);
     await expect(page.locator('#cotizacion-aptitud-credito')).toContainText('Apto');
     await expect(page.locator('#cotizacion-aptitud-credito')).not.toContainText('No apto');
+    expect(h.errores).toEqual([]);
+});
+
+// ---------------------------------------------------------------- total a cobrar
+// El total de cada plan ya incluye el envío (CotizacionPagoCalculator): la barra le volvía a sumar $500 y prometía otro importe que el cobrado.
+const ENTREGA = `<input type="hidden" id="cotizacion-servicios-json" value='[{"tipo":1,"nombre":"Ciudad","precio":500,"envio":true}]'>
+<p id="cotizacion-totales-bar"><span id="cotizacion-seleccion-resumen"></span> <strong id="cotizacion-seleccion-total-a-cobrar"></strong></p>
+<label><input type="radio" id="cotizacion-retira-local" form="cotizacion-sin-formulario" checked> Retira</label>
+<label><input type="radio" id="cotizacion-tiene-envio" form="cotizacion-sin-formulario"> Envío</label>
+<div id="cotizacion-envio" class="hidden"><select id="cotizacion-envio-tipo" aria-label="Tipo de envío"><option value="">Elegí</option><option value="1">Ciudad</option></select></div>
+<details id="cotizacion-desglose"><summary>Ver desglose</summary><dl><div id="cotizacion-seg-envio"><dt>Envío</dt><dd id="cotizacion-envio-importe"></dd></div></dl></details>`;
+
+test('el total a cobrar es el del servidor: el envío no se suma otra vez', async ({ page }) => {
+    const h = await montarCotizador(page, {
+        extraHtml: ENTREGA,
+        simular: (pedido) => {
+            const envio = pedido.tipoEnvio === 1 ? 500 : 0;
+            return {
+                ...SIMULACION, importeEnvio: envio, totalProductos: 100000, totalBase: 100000 + envio,
+                opcionesPago: SIMULACION.opcionesPago.map((o) => ({ ...o, planes: o.planes.map((p) => ({ ...p, total: p.total + envio })) })),
+            };
+        },
+    });
+    const total = page.locator('#cotizacion-seleccion-total-a-cobrar');
+    await expect(total).toHaveText(/100\.000,00$/);
+
+    await page.getByRole('radio', { name: 'Envío' }).check();
+    await page.getByLabel('Tipo de envío').selectOption('1');
+    // Mientras se vuelve a calcular no queda a la vista el importe viejo.
+    await expect(total).toHaveText('—');
+    await expect(total).toHaveText(/100\.500,00$/);
+    await page.getByText('Ver desglose').click();
+    await expect(page.locator('#cotizacion-envio-importe')).toHaveText(/^\$\s?500,00$/);
+    expect(h.errores).toEqual([]);
+});
+
+test('la forma de pago elegida se conserva al cambiar la venta; si deja de ofrecerse, vuelve la más barata', async ({ page }) => {
+    let conCredito = true;
+    const h = await montarCotizador(page, {
+        aptitud: aptitud(VENTA_DISPONIBLE), extraHtml: ENTREGA,
+        simular: () => ({ ...SIMULACION, opcionesPago: conCredito ? SIMULACION.opcionesPago : SIMULACION.opcionesPago.slice(0, 1) }),
+    });
+    const elegida = page.locator('#cotizacion-seleccion-resumen');
+    const total = page.locator('#cotizacion-seleccion-total-a-cobrar');
+    await expect(elegida).toContainText('Efectivo');
+    await verMasPlanes(page);
+    await planesCredito(page).getByRole('button', { name: /^Elegir/ }).first().click();
+    await expect(elegida).toContainText('6 cuotas');
+
+    await page.getByRole('radio', { name: 'Envío' }).check();
+    await page.getByLabel('Tipo de envío').selectOption('1');
+    await expect(total).toHaveText('—');
+    await expect(elegida).toContainText('6 cuotas');
+    await expect(total).toHaveText(/130\.000,00$/);
+
+    conCredito = false;
+    await page.getByLabel('Tipo de envío').selectOption('');
+    await expect(elegida).toContainText('Efectivo');
+    await expect(total).toHaveText(/100\.000,00$/);
     expect(h.errores).toEqual([]);
 });
 

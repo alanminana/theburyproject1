@@ -7,6 +7,7 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Models;
 using TheBuryProject.Services.Moneda;
 
 namespace TheBuryProject.Services.Documentos
@@ -313,7 +314,8 @@ namespace TheBuryProject.Services.Documentos
                 ["subRubro"] = subRubro ?? string.Empty,
                 ["descripcion"] = descripcion,
                 ["detalle"] = string.IsNullOrWhiteSpace(marca) ? descripcion : $"{marca.Trim()} - {descripcion}",
-                ["cantidad"] = cantidad,
+                // Como texto: un número con decimales se escribe como plata y las plantillas de presupuesto y remito decían «$ 2,00 x …».
+                ["cantidad"] = CantidadTexto(cantidad),
                 ["cantidadTexto"] = CantidadTexto(cantidad),
                 ["precio"] = precio,
                 ["subtotal"] = subtotal
@@ -789,16 +791,30 @@ namespace TheBuryProject.Services.Documentos
                 ctx.Set("cliente.telefono", cot.TelefonoClienteLibre);
             }
 
+            // Sin nombrar descuentos, como hasta ahora: los renglones van netos.
+            var usd = CotizacionImpresaUsd.De(CotizacionService.MapDetalle(cot), incluirDescuentos: false);
+            if (usd is not null)
+                DocumentoDolares.AplicarCotizacion(ctx, usd);
+
             ctx.Set("cotizacion.numero", cot.Numero);
-            ctx.Set("cotizacion.fecha", cot.Fecha.Date);
-            ctx.Set("cotizacion.total", cot.TotalSeleccionado ?? cot.TotalBase);
+            ctx.Set("cotizacion.fecha", FechaComercial.DiaComercial(cot.Fecha));
+            ctx.Set("cotizacion.total", Importe(cot.TotalSeleccionado ?? cot.TotalBase, usd?.Total));
             ctx.Set("cotizacion.vigencia", cot.FechaVencimiento?.Date);
 
-            AplicarProductos(ctx, cot.Detalles.OrderBy(d => d.Id).Select(d => ItemProducto(
-                d.CodigoProductoSnapshot, null, d.NombreProductoSnapshot, d.Cantidad, d.PrecioUnitarioSnapshot, d.Subtotal)));
+            AplicarProductos(ctx, cot.Detalles.OrderBy(d => d.Id).Select((d, i) =>
+            {
+                var producto = ItemProducto(d.CodigoProductoSnapshot, null, d.NombreProductoSnapshot, d.Cantidad, d.PrecioUnitarioSnapshot, d.Subtotal);
+                producto["precio"] = Importe(d.PrecioUnitarioSnapshot, usd?.Renglones[i].Precio);
+                // La hoja quita la columna cuando los subtotales redondeados no suman el total; acá la plantilla la tiene escrita y se aclara.
+                producto["subtotal"] = Importe(d.Subtotal, usd is { ConSubtotales: false } ? usd.Renglones[i].Subtotal + " aprox." : usd?.Renglones[i].Subtotal);
+                return producto;
+            }));
 
             ctx.Set("credito.cantidadCuotas", cot.CantidadCuotasSeleccionada);
-            ctx.Set("credito.importeCuota", cot.ValorCuotaSeleccionada);
+            ctx.Set("credito.importeCuota", cot.ValorCuotaSeleccionada is { } cuota ? Importe(cuota, usd?.ValorCuota) : null);
         }
+
+        /// <summary>En pesos, el importe de siempre; pactado en dólares, el texto en dólares que muestran la hoja y el PDF.</summary>
+        private static object Importe(decimal pesos, string? dolares) => dolares is null ? pesos : new ImportePactado(pesos, dolares);
     }
 }

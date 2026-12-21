@@ -1,9 +1,9 @@
 @model TheBuryProject.ViewModels.VentaViewModel
 @{
-    ViewData["Title"] = Model.Estado == EstadoVenta.Cotizacion ? $"Editar Cotización {Model.Numero}" : $"Editar Venta {Model.Numero}";
+    ViewData["Title"] = "Completar venta";
 }
 
-<div id="venta-edit-page" class="mx-auto flex min-h-[calc(100dvh-5rem)] w-full flex-col px-4 py-4 sm:px-6 lg:px-8">
+<div id="venta-edit-page">
     <partial name="_VentaWizardForm" model="Model" />
     <partial name="_ConfirmacionImportes" model="Model" />
 </div>
@@ -12,11 +12,9 @@
 <partial name="_AyudaVenta" />
 
 @section Styles {
-    <partial name="_VentaModuleStyles" />
-    @* Hoja del asistente: ver Create_tw.cshtml. *@
-    <link rel="stylesheet" href="~/css/venta-page-wizard.css" asp-append-version="true" />
-    @* Ruta calificada: el parcial está en Views/Credito (ver Create_tw.cshtml). *@
+    @* Estilos del fragmento de cuotas, que es del módulo Crédito. Ruta calificada: el parcial está en Views/Credito. *@
     <partial name="~/Views/Credito/_CreditoModuleStyles.cshtml" />
+    <link rel="stylesheet" href="~/css/venta-page-wizard.css" asp-append-version="true" />
 }
 
 @section Scripts {
@@ -25,12 +23,12 @@
     <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
     <script src="~/js/venta-module.js" asp-append-version="true"></script>
     <script src="~/js/credito-module.js" asp-append-version="true"></script>
+    @* Antes que venta-create.js: deja lista la semilla de la venta. *@
     <script src="~/js/venta-page-wizard.js" asp-append-version="true"></script>
     <script src="~/js/venta-create.js" asp-append-version="true"></script>
     <script src="~/js/moneda-cobro.js" asp-append-version="true"></script>
     <script src="~/js/venta-moneda-comercial.js" asp-append-version="true"></script>
     <script src="~/js/venta-envio.js" asp-append-version="true"></script>
-    @* Ver comentario equivalente en Create_tw.cshtml. *@
     <script src="~/js/configurar-venta-credito.js" asp-append-version="true"></script>
     <script src="~/js/venta-credito-embebido.js" asp-append-version="true"></script>
 }

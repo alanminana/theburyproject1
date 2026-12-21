@@ -41,6 +41,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
     // Fase 4.9: presupuestos en USD (opcionales: sin ellos un presupuesto en USD no se convierte).
     private readonly ICotizacionPactoProvider? _cotizacionPacto;
     private readonly ICriteriosDolares? _criteriosDolares;
+    private readonly IRelojComercial _reloj;
 
     /// <summary>
     /// Fase 4.9: cotización con la que se convierte un presupuesto en USD. La del presupuesto si sigue vigente; si cambió, la vigente solo si se
@@ -95,8 +96,10 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         IProductoUnidadService productoUnidadService,
         ILogger<CotizacionConversionService> logger,
         ICotizacionPactoProvider? cotizacionPacto = null,
-        ICriteriosDolares? criteriosDolares = null)
+        ICriteriosDolares? criteriosDolares = null,
+        IRelojComercial? reloj = null)
     {
+        _reloj = reloj ?? RelojComercial.Sistema;
         _cotizacionPacto = cotizacionPacto;
         _criteriosDolares = criteriosDolares;
         _context = context;
@@ -350,8 +353,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             bloqueos.Add(new CotizacionMiVentaBloqueo
             {
                 Codigo = "presupuesto_usd",
-                Mensaje = "Un presupuesto en dólares no se confirma desde el cotizador: continuá con el asistente y confirmá y facturá desde la venta.",
-                AccionSugerida = "Continuar con wizard"
+                Mensaje = "Un presupuesto en dólares se cobra y se factura desde la venta.",
+                AccionSugerida = "Completar después"
             });
 
         var clienteId = request.ClienteIdOverride ?? cotizacion.ClienteId;
@@ -368,7 +371,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         // ambigüedad de negocio: es una regla real ya existente, se reporta tal cual es.
         if (esCreditoPersonal)
         {
-            var mensaje = "Para finalizar este Crédito personal falta completar su configuración de plan. Ese paso sólo está disponible en el wizard tradicional.";
+            var mensaje = "El crédito personal se completa en la venta: plan, primera cuota y contrato.";
 
             // §7 del pedido: NO bloquea más de lo que ya bloquea arriba (Crédito personal
             // nunca puede confirmarse en un paso, ver comentario de más arriba) — sólo
@@ -393,7 +396,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             {
                 Codigo = "credito_personal_requiere_wizard",
                 Mensaje = mensaje,
-                AccionSugerida = "Continuar con wizard"
+                AccionSugerida = "Completar después"
             });
         }
 
@@ -1056,7 +1059,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         return await _context.Users.AsNoTracking().AnyAsync(u => u.Id == userId, cancellationToken) ? userId : null;
     }
 
-    private static void ValidarEstadoConvertible(Cotizacion cotizacion, List<string> errores)
+    private void ValidarEstadoConvertible(Cotizacion cotizacion, List<string> errores)
     {
         switch (cotizacion.Estado)
         {
@@ -1078,8 +1081,8 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             errores.Add("La cotización ha vencido (fecha de vencimiento superada) y no puede convertirse.");
     }
 
-    private static bool EsVencida(Cotizacion cotizacion) =>
-        cotizacion.FechaVencimiento.HasValue && cotizacion.FechaVencimiento.Value < DateTime.UtcNow;
+    /// <summary>Vence al terminar su día en Argentina, como las cuotas: el día del vencimiento todavía se puede convertir.</summary>
+    private bool EsVencida(Cotizacion cotizacion) => cotizacion.FechaVencimiento < _reloj.InicioDiaComercial;
 
     private async Task<string?> AplicarDatosTarjetaDesdeCotizacionAsync(
         Venta venta,
@@ -1087,7 +1090,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         TipoPago tipoPago,
         CancellationToken cancellationToken)
     {
-        const string avisoWizard = "No se pudo completar automáticamente la tarjeta y el plan de pago de la cotización. Completá los datos de tarjeta en el wizard antes de confirmar.";
+        const string avisoWizard = "No se pudo completar automáticamente la tarjeta y el plan de pago de la cotización. Completá los datos de tarjeta en la venta antes de confirmar.";
 
         if (tipoPago == TipoPago.MercadoPago)
             return await AplicarDatosMercadoPagoDesdeCotizacionAsync(venta, cotizacion, avisoWizard, cancellationToken);
@@ -1192,21 +1195,25 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
     private static string? ConstruirObservaciones(Cotizacion cotizacion, CotizacionConversionRequest request)
     {
         var partes = new List<string>();
-        partes.Add($"Convertido desde cotización #{cotizacion.Numero}.");
+        partes.Add($"Viene de la cotización {cotizacion.Numero}.");
 
-        if (cotizacion.CantidadCuotasSeleccionada.HasValue)
+        // Fase 4.9: en un presupuesto en USD el plan referencial se anota en US$ a la cotización del presupuesto (texto histórico).
+        var qUsd = cotizacion.MonedaComercial == CodigoMoneda.USD && cotizacion.CotizacionPactada is > 0m ? cotizacion.CotizacionPactada : null;
+        // La observación se imprime en el comprobante. Un solo pago en pesos no agrega nada: el importe ya está en la venta. En dólares sí,
+        // porque la venta toma la cotización de su día y no la del presupuesto.
+        if (cotizacion.CantidadCuotasSeleccionada is > 1 || cotizacion.Anticipo > 0m || (qUsd != null && cotizacion.CantidadCuotasSeleccionada != null))
         {
-            var cuotaInfo = $"Plan cotizado: {cotizacion.CantidadCuotasSeleccionada} cuota(s)";
-            // Fase 4.9: en un presupuesto en USD el plan referencial se anota en US$ a la cotización del presupuesto (texto histórico).
-            var qUsd = cotizacion.MonedaComercial == CodigoMoneda.USD && cotizacion.CotizacionPactada is > 0m ? cotizacion.CotizacionPactada : null;
+            var cuotas = cotizacion.CantidadCuotasSeleccionada ?? 1;
+            // «De referencia»: el plan definitivo es el de la venta, que se puede cambiar antes de confirmar.
+            var cuotaInfo = $"Plan cotizado, de referencia: {(cuotas == 1 ? "un pago" : $"{cuotas} cuotas")}";
             string Importe(decimal pesos) => qUsd is { } q ? $"US$ {PactoVentaUsd.TotalUsd(pesos, q):N2}" : pesos.ToString("C");
             if (cotizacion.ValorCuotaSeleccionada.HasValue)
                 cuotaInfo += $" de {Importe(cotizacion.ValorCuotaSeleccionada.Value)}";
             if (cotizacion.Anticipo > 0m)
                 cuotaInfo += $", anticipo {Importe(cotizacion.Anticipo)}";
             if (qUsd is { } cotizacionPresupuesto)
-                cuotaInfo += $" a $ {cotizacionPresupuesto:N2}";
-            partes.Add(cuotaInfo + " (referencial — revisar antes de confirmar).");
+                cuotaInfo += $" (dólar a $ {cotizacionPresupuesto:N2})";
+            partes.Add(cuotaInfo + ".");
         }
 
         if (!string.IsNullOrWhiteSpace(cotizacion.Observaciones))

@@ -128,7 +128,7 @@ public sealed class CotizacionConversionRequest
 // (misma validación que ConfirmarVentaAsync corre después de crear, acá se corre ANTES sobre una
 // Venta en memoria) y ICajaService.ObtenerAperturaActivaParaUsuarioAsync (mismo chequeo que
 // AsegurarCajaAbiertaParaUsuarioActualAsync, sin lanzar ni reservar nada). Crédito personal se
-// reporta siempre como bloqueo con acción "Continuar con wizard": VentaValidator.
+// reporta siempre como bloqueo con acción "Completar después": VentaValidator.
 // ValidarEstadoParaConfirmacion sólo acepta Cotización/Presupuesto/PendienteRequisitos, y
 // AplicarResultadoValidacionAsync deja cualquier venta de Crédito personal en
 // PendienteFinanciacion — confirmar en un solo paso es estructuralmente imposible hasta que el

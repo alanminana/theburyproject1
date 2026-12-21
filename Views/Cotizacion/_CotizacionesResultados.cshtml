@@ -1,0 +1,222 @@
+@model CotizacionListadoResultado
+@using Microsoft.AspNetCore.WebUtilities
+@using TheBuryProject.Services.Models
+@* Filtros rápidos, tabla y páginas del listado. Se dibuja con la pantalla y se vuelve a pedir sola al buscar (?parcial=true, erp-listado.js). *@
+@{
+    var filtros = ViewBag.Filtros as CotizacionFiltros ?? new CotizacionFiltros();
+    var conteos = Model.Conteos ?? new ConteosCotizaciones(Model.Total, 0, 0, 0, 0, 0);
+    var columnas = ColumnasCotizaciones.Todas;
+    var hoy = Reloj.HoyComercial(); // la cotización sirve todo el día de su vencimiento
+    var paginas = Model.PageSize > 0 ? (int)Math.Ceiling(Model.Total / (double)Model.PageSize) : 1;
+
+    // Los enlaces de la pantalla conservan la búsqueda; cambiar algo vuelve a la primera página.
+    var consulta = Context.Request.Query
+        .Where(q => !string.IsNullOrEmpty(q.Value) && q.Key is not ("page" or "parcial"))
+        .ToDictionary(q => q.Key, q => (string?)q.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+    string Enlace(params (string Clave, string? Valor)[] cambios)
+    {
+        var parametros = new Dictionary<string, string?>(consulta, StringComparer.OrdinalIgnoreCase);
+        foreach (var (clave, valor) in cambios)
+        {
+            if (valor is null) { parametros.Remove(clave); } else { parametros[clave] = valor; }
+        }
+        return QueryHelpers.AddQueryString(Url.Action("Listado", "Cotizacion")!, parametros);
+    }
+
+    var ordenActual = filtros.Orden?.ToLowerInvariant();
+    // Fechas, números e importes: el primer toque trae lo más nuevo o lo más alto; «Vence», lo que vence antes.
+    string? EnlaceOrden(ColumnaTabla c)
+    {
+        if (c.Orden is null) { return null; }
+        var primeroDesc = c.Clave is ColumnasCotizaciones.Numero or ColumnasCotizaciones.Fecha or ColumnasCotizaciones.Total;
+        var desc = ordenActual == c.Orden ? !filtros.Descendente : primeroDesc;
+        return Enlace(("orden", c.Orden), ("sentido", desc ? "desc" : "asc"));
+    }
+
+    var rapidos = new (VistaCotizaciones Vista, string Texto, int Cantidad)[]
+    {
+        (VistaCotizaciones.Todas, "Todas", conteos.Todas),
+        (VistaCotizaciones.Vigentes, "Vigentes", conteos.Vigentes),
+        (VistaCotizaciones.PorVencer, "Por vencer", conteos.PorVencer),
+        (VistaCotizaciones.Vencidas, "Vencidas", conteos.Vencidas),
+        (VistaCotizaciones.PasadasAVenta, "Pasadas a venta", conteos.PasadasAVenta),
+        (VistaCotizaciones.Canceladas, "Canceladas", conteos.Canceladas)
+    };
+
+    var aplicados = new List<string>();
+    if (!string.IsNullOrWhiteSpace(filtros.Busqueda)) { aplicados.Add($"«{filtros.Busqueda.Trim()}»"); }
+    if (filtros.FechaDesde != null) { aplicados.Add($"desde el {filtros.FechaDesde:dd/MM/yyyy}"); }
+    if (filtros.FechaHasta != null) { aplicados.Add($"hasta el {filtros.FechaHasta:dd/MM/yyyy}"); }
+    // Sin control en la pantalla: llega por un enlace guardado (?estado=).
+    if (filtros.Estado is { } estado) { aplicados.Add("solo " + (estado == EstadoCotizacion.Emitida ? "emitidas" : CotizacionEstadoUi.Texto(estado, null, hoy).ToLowerInvariant())); }
+    var filtrado = aplicados.Count > 0;
+    var sinFiltros = Url.Action("Listado", "Cotizacion", new { vista = filtros.Vista == VistaCotizaciones.Todas ? (VistaCotizaciones?)null : filtros.Vista });
+}
+
+<div id="cotizaciones-resultados">
+    <div class="erp-listado__barra erp-listado__barra--filtros">
+        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
+            @foreach (var r in rapidos)
+            {
+                <a href="@Enlace(("vista", r.Vista == VistaCotizaciones.Todas ? null : r.Vista.ToString()), ("estado", null), ("orden", null), ("sentido", null))"
+                   aria-current="@(r.Vista == filtros.Vista && filtros.Estado == null ? "true" : null)">
+                    @r.Texto <span class="erp-filtros-rapidos__cantidad">@r.Cantidad</span>
+                </a>
+            }
+        </nav>
+    </div>
+
+    <p class="@(filtrado && Model.Total > 0 ? "erp-listado__aplicados" : "sr-only")" role="status">
+        <span>@Model.Total @(Model.Total == 1 ? "cotización" : "cotizaciones")@(filtrado ? ": " + string.Join(", ", aplicados) : "")</span>
+        @if (filtrado && Model.Total > 0)
+        {
+            <a class="erp-enlace" href="@sinFiltros">Quitar filtros</a>
+        }
+    </p>
+
+    @if (Model.Items.Count == 0)
+    {
+        <div class="erp-vacio">
+            @if (Model.Total > 0)
+            {
+                <p class="erp-vacio__titulo">Esta página ya no tiene cotizaciones</p>
+                <a class="btn-erp-secondary" href="@Enlace()">Ir a la primera página</a>
+            }
+            else if (filtrado)
+            {
+                <p class="erp-vacio__titulo">No encontramos cotizaciones con esa búsqueda</p>
+                <p>Buscaste: @string.Join(", ", aplicados). Probá con otro nombre o número.</p>
+                <a class="btn-erp-secondary" href="@sinFiltros">Quitar filtros</a>
+            }
+            else
+            {
+                <p class="erp-vacio__titulo">
+                    @(filtros.Vista switch
+                    {
+                        VistaCotizaciones.Vigentes => "No hay cotizaciones vigentes",
+                        VistaCotizaciones.PorVencer => $"Ninguna cotización vence en los próximos {CotizacionEstadoUi.DiasPorVencer} días",
+                        VistaCotizaciones.Vencidas => "No hay cotizaciones vencidas",
+                        VistaCotizaciones.PasadasAVenta => "Todavía no se pasó ninguna cotización a venta",
+                        VistaCotizaciones.Canceladas => "No hay cotizaciones canceladas",
+                        _ => "Todavía no hay cotizaciones guardadas"
+                    })
+                </p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="erp-listado__region" role="region" aria-label="Cotizaciones" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla cotizaciones-tabla" data-erp-cards>
+                <thead>
+                    <tr>
+                        @foreach (var c in columnas)
+                        {
+                            <partial name="_TablaColumnaEncabezado" model='new EncabezadoColumna(c, EnlaceOrden(c), c.Orden != null && ordenActual == c.Orden ? filtros.Descendente : null, c.Numerica ? "erp-tabla__num" : null)' />
+                        }
+                        <partial name="_TablaColumnasBoton" model='new BotonColumnas("cotizaciones-columnas")' />
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        var detalle = Url.Action("Detalles", "Cotizacion", new { id = item.Id });
+                        var porVencer = CotizacionEstadoUi.PorVencer(item.Estado, item.FechaVencimiento, hoy);
+                        var enDolares = item.MonedaComercial == CodigoMoneda.USD && item.TotalPactadoUsd != null;
+                        <tr>
+                            @foreach (var c in columnas)
+                            {
+                                <td data-col="@c.Clave" class="@(c.Numerica ? "erp-tabla__num" : null)" @(c.VisiblePorDefecto ? null : "data-col-oculta") @(c.EnTarjeta ? null : "data-col-extra")>
+                                    @switch (c.Clave)
+                                    {
+                                        case ColumnasCotizaciones.Numero:
+                                            <a class="erp-listado__numero" href="@detalle">@item.Numero</a>
+                                            <span class="erp-listado__dato erp-listado__solo-tablet">@item.Fecha.AHoraComercial().ToString("dd/MM/yyyy")</span>
+                                            break;
+                                        case ColumnasCotizaciones.Fecha:
+                                            @item.Fecha.AHoraComercial().ToString("dd/MM/yyyy")
+                                            break;
+                                        case ColumnasCotizaciones.Cliente:
+                                            <span class="erp-listado__cliente">@item.Cliente</span>
+                                            break;
+                                        case ColumnasCotizaciones.Estado:
+                                            <span class="@CotizacionEstadoUi.Clase(item.Estado, item.FechaVencimiento, hoy)">@CotizacionEstadoUi.Texto(item.Estado, item.FechaVencimiento, hoy)</span>
+                                            break;
+                                        case ColumnasCotizaciones.Vence when CotizacionEstadoUi.Vencimiento(item.Estado, item.FechaVencimiento, hoy) is { } vencimiento:
+                                            if (porVencer)
+                                            {
+                                                <span class="cotizaciones-por-vencer">@vencimiento</span>
+                                                <span class="erp-listado__dato">@item.FechaVencimiento!.Value.ToString("dd/MM/yyyy")</span>
+                                            }
+                                            else
+                                            {
+                                                @* En la tabla lo dice el encabezado; la tarjeta no tiene encabezados. *@
+                                                <span class="erp-listado__solo-tarjeta">@vencimiento</span>
+                                                <span class="erp-listado__solo-tabla">@item.FechaVencimiento!.Value.ToString("dd/MM/yyyy")</span>
+                                            }
+                                            break;
+                                        case ColumnasCotizaciones.Vence:
+                                            if (item.Estado is EstadoCotizacion.Emitida or EstadoCotizacion.Borrador)
+                                            {
+                                                <span class="erp-listado__dato">Sin vencimiento</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="erp-listado__dato erp-listado__solo-tabla">—</span>
+                                            }
+                                            break;
+                                        case ColumnasCotizaciones.Pago when item.MedioPagoSeleccionado is { } medio:
+                                            @CotizacionPagoUi.Nombre(medio)
+                                            if (!string.IsNullOrWhiteSpace(item.PlanSeleccionado) && medio is not (CotizacionMedioPagoTipo.Efectivo or CotizacionMedioPagoTipo.Transferencia))
+                                            {
+                                                <span class="erp-listado__dato">@item.PlanSeleccionado</span>
+                                            }
+                                            break;
+                                        case ColumnasCotizaciones.Pago:
+                                            <span class="erp-listado__dato">Sin forma de pago</span>
+                                            break;
+                                        case ColumnasCotizaciones.Total:
+                                            <span class="erp-listado__total">@(enDolares ? FormatoUsd.Texto(item.TotalPactadoUsd!.Value) : item.TotalACobrar.ToString("C2"))</span>
+                                            if (enDolares)
+                                            {
+                                                <span class="erp-listado__dato">En pesos: @item.TotalACobrar.ToString("C2")</span>
+                                            }
+                                            if (item.TotalSeleccionado == null)
+                                            {
+                                                <span class="erp-listado__dato">Precio base</span>
+                                            }
+                                            break;
+                                    }
+                                </td>
+                            }
+                            <td class="erp-listado__acciones">
+                                <a class="btn-erp-secondary btn-erp-sm" href="@detalle" aria-label="Ver cotización @item.Numero">Ver</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (paginas > 1)
+        {
+            <nav class="erp-listado__paginas" aria-label="Páginas de cotizaciones">
+                @if (Model.Page > 1)
+                {
+                    <a class="btn-erp-ghost" rel="prev" href="@Enlace(("page", (Model.Page - 1).ToString()))">
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                        Anterior
+                    </a>
+                }
+                <span>Página @Model.Page de @paginas</span>
+                @if (Model.Page < paginas)
+                {
+                    <a class="btn-erp-ghost" rel="next" href="@Enlace(("page", (Model.Page + 1).ToString()))">
+                        Siguiente
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                    </a>
+                }
+            </nav>
+        }
+    }
+</div>

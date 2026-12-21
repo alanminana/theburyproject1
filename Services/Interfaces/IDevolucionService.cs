@@ -1,5 +1,6 @@
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services.Interfaces;
 
@@ -22,7 +23,24 @@ public interface IDevolucionService
     Task<Devolucion> AprobarDevolucionAsync(int id, string aprobadoPor, byte[] rowVersion);
     Task<Devolucion> RechazarDevolucionAsync(int id, string motivo, byte[] rowVersion);
     Task<Devolucion> CancelarDevolucionAsync(int id, string motivo, byte[] rowVersion);
-    Task<Devolucion> CompletarDevolucionAsync(int id, byte[] rowVersion);
+
+    /// <summary>
+    /// Completa una devolución aprobada: reingresa lo devuelto, reembolsa si corresponde y, si es un cambio, saca del stock lo que el
+    /// cliente se lleva. <paramref name="seLleva"/> solo se usa en los cambios: por otro producto dice cuál y cuántos; por el mismo, solo
+    /// qué unidades.
+    /// </summary>
+    Task<Devolucion> CompletarDevolucionAsync(int id, byte[] rowVersion, IReadOnlyList<CambioEntregaRenglon>? seLleva = null);
+
+    /// <summary>
+    /// Lo que hay para entregar en un cambio, con su stock y sus unidades. Por el mismo producto sale de lo devuelto; por otro, de los
+    /// códigos ya escritos en <paramref name="seLleva"/>. Vacío si la devolución no es un cambio.
+    /// </summary>
+    Task<IReadOnlyList<CambioEntregaProducto>> ObtenerEntregaDeCambioAsync(
+        Devolucion devolucion, IReadOnlyList<CambioEntregaRenglon>? seLleva = null);
+
+    /// <summary>Lo que el cliente se llevó en un cambio ya completado, según los movimientos de stock de la devolución.</summary>
+    Task<IReadOnlyList<CambioEntregado>> ObtenerEntregadoEnCambioAsync(Devolucion devolucion);
+
     Task<string> GenerarNumeroDevolucionAsync();
     Task<bool> PuedeDevolverVentaAsync(int ventaId);
     Task<int> ObtenerDiasDesdeVentaAsync(int ventaId);
@@ -103,10 +121,8 @@ public interface IDevolucionService
     // REPORTES Y ESTADÍSTICAS
     // ============================================
 
-    Task<Dictionary<MotivoDevolucion, int>> ObtenerEstadisticasMotivoDevolucionAsync(DateTime? desde = null, DateTime? hasta = null);
     Task<List<Producto>> ObtenerProductosMasDevueltosAsync(int top = 10);
     Task<decimal> ObtenerTotalDevolucionesPeriodoAsync(DateTime desde, DateTime hasta);
-    Task<int> ObtenerCantidadRMAsPendientesAsync();
 
     // ============================================
     // Filtrado y exportación

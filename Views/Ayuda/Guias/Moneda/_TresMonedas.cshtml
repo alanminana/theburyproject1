@@ -14,8 +14,8 @@
         <thead><tr><th scope="col">Moneda</th><th scope="col">Qué es</th><th scope="col">Quién la elige</th></tr></thead>
         <tbody>
             <tr><th scope="row"><strong>En la que ves</strong></th><td>Cómo ves los importes en pantalla: en pesos o su equivalente en dólares.</td><td>Cada usuario, con el selector del encabezado.</td></tr>
-            <tr><th scope="row"><strong>De la operación</strong></th><td>En qué moneda se pactó la venta o el crédito. No cambia después.</td><td>La operación, al crearse.</td></tr>
-            <tr><th scope="row"><strong>Cobrada</strong></th><td>Qué entró o salió de la caja: pesos o dólares billete.</td><td>El cobro o el pago.</td></tr>
+            <tr><th scope="row"><strong>De la operación</strong></th><td>En qué moneda se pactó la venta o el crédito. En la venta figura como «Moneda de la venta». No cambia después de confirmar.</td><td>La operación, al crearse.</td></tr>
+            <tr><th scope="row"><strong>Cobrada</strong></th><td>Qué entró o salió de la caja: pesos, dólares billete o las dos cosas. En la venta figura como «Moneda de cobro».</td><td>El cobro o el pago.</td></tr>
         </tbody>
     </table>
 </div>
@@ -52,5 +52,5 @@
 @if (ventasEnDolares)
 {
     <h3>Pactar una venta en dólares</h3>
-    <p>Quien tiene el permiso <strong>«Pactar en dólares»</strong> puede elegir la moneda de la venta o del presupuesto. Al confirmar queda fijo el total en dólares y la cotización usada; la factura se emite en pesos.</p>
+    <p>Quien tiene el permiso <strong>«Pactar en dólares»</strong> elige la moneda de la venta o del presupuesto en <strong>«Moneda de la venta»</strong>, al cargarla. Una venta en dólares se cobra al completarla. Al confirmar queda fijo el total en dólares y la cotización usada; la factura se emite en pesos.</p>
 }

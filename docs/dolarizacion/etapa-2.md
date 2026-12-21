@@ -47,8 +47,8 @@ propietario), sobre la copia sintética aislada `TheBuryConsol_mixto`, restaurad
 desde la pantalla de instalación (A10); `TheBuryDolar_f5` y toda instalación real siguen sin autorizar. Ver «Aceptación de pagos mixtos» más abajo.
 
 Corrección sobre lo que decía este punto: la pantalla Confirmación **sí se alcanza** desde la interfaz. El Detalle de la venta muestra
-«Confirmar venta» a quien puede confirmar pero no editar esa venta, como el rol Cajero, en Cotización, Presupuesto, Pendiente de requisitos
-y Pendiente de financiación. Quien puede editarla, como el administrador, ve «Editar» en su lugar, y por eso no apareció en la QA del laboratorio.
+«Confirmar venta» a quien puede confirmar pero no editar esa venta, como el rol Cajero, en Cotización, Presupuesto y Pendiente de requisitos
+(desde el 2026-12-21, no mientras falte la autorización o el plan de crédito). Quien puede editarla, como el administrador, ve «Editar» en su lugar, y por eso no apareció en la QA del laboratorio.
 
 ### Aceptación de pagos mixtos (2026-12-16)
 

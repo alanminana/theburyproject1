@@ -92,17 +92,15 @@ async function agregarPrimerProducto(page) {
     return false;
 }
 
-/** Deja tildado únicamente Crédito personal en "Filtrar medios", para que no haya ninguna
- *  alternativa normal disponible que gane la auto-selección de "mejor precio" — así se puede
- *  observar "Continuar con excepción" en la barra de cierre en vez de una opción normal. */
+/** Deja sólo Crédito personal en «Mostrar u ordenar formas de pago»: sin otra opción que gane la elección automática, la barra
+ *  muestra la excepción solicitada. */
 async function dejarSoloCreditoPersonal(page) {
-    const summary = page.getByText('Filtrar medios');
-    await summary.click();
-    for (const label of ['Efectivo', 'Transferencia', 'T. crédito', 'T. débito', 'MercadoPago']) {
-        const checkbox = page.getByRole('checkbox', { name: label });
-        if (await checkbox.isChecked()) await checkbox.click({ force: true });
+    const panel = page.locator('#cotizacion-medios');
+    await panel.locator('summary').click();
+    for (const label of ['Efectivo', 'Transferencia', 'Tarjeta de crédito', 'Tarjeta de débito', 'Mercado Pago']) {
+        await panel.getByRole('checkbox', { name: label }).uncheck();
     }
-    await summary.click();
+    await panel.locator('summary').click();
 }
 
 test.describe('Cotización — excepción documental de Crédito personal (COTIZ-EXCEPCION-01)', () => {
@@ -144,20 +142,18 @@ test.describe('Cotización — excepción documental de Crédito personal (COTIZ
         // limitación real de ese entorno de red aislado.
         const aptitudTexto = page.locator('#cotizacion-aptitud-credito');
         await expect(aptitudTexto).not.toBeEmpty({ timeout: 10_000 });
+        await expect(aptitudTexto).not.toContainText('consultando', { timeout: 10_000 });
         const sinAccesoABcra = await aptitudTexto.locator('text=/No se pudo validar BCRA/').count() > 0;
         exigirOOmitir(!sinAccesoABcra, 'BCRA no es alcanzable desde la red Docker CI aislada (sin egreso a internet) y el cliente no tiene consulta BCRA vigente; ver comentario arriba.');
         await expect(aptitudTexto).toContainText('No apto', { timeout: 10_000 });
 
         const filaCredito = page.locator('#cotizacion-resultados-tbody tr').filter({ hasText: /Cr[eé]dito personal/ }).first();
         // "No apto" sigue viéndose como "No apto" (§5 del pedido) — la excepción no lo cambia.
-        await expect(filaCredito.locator('.pill')).toHaveText(/No apto/);
+        await expect(filaCredito.locator('.badge-erp')).toHaveText(/No apto/);
 
-        // Con varios planes (Crédito personal configurado) la fila de Crédito personal es el GRUPO («Ver planes») y la acción vive en
-        // cada plan hijo (tr.detail[data-g]); con un solo plan la acción está en la misma fila.
+        // La fila de Crédito personal es su plan más barato; los demás se despliegan debajo. Ninguno se puede elegir como una opción normal.
         const grupo = await filaCredito.getAttribute('data-group');
-        const filasPlan = grupo
-            ? page.locator(`#cotizacion-resultados-tbody tr.detail[data-g="${grupo}"]`)
-            : filaCredito;
+        const filasPlan = page.locator(`#cotizacion-resultados-tbody tr:is([data-group="${grupo}"], [data-g="${grupo}"])`);
         const filaPlan = filasPlan.first();
         await expect(filaPlan).toBeVisible();
 
@@ -171,23 +167,20 @@ test.describe('Cotización — excepción documental de Crédito personal (COTIZ
         await page.fill('#plan-excepcion-motivo', 'E2E COTIZ-EXCEPCION-01: motivo de prueba automatizada.');
         await page.click('[data-cotizacion-excepcion-confirmar]');
 
-        // La fila vuelve a "Excepción solicitada" (nunca "Disponible"/"Elegir") y la barra de
-        // cierre ofrece "Continuar con excepción" — no "Continuar con esta opción" (§6: nunca
-        // se trata como una selección normal).
+        // La fila dice «Excepción solicitada» (nunca «Elegir») y la barra también: no es una elección normal.
         await expect(filaPlan.locator('[data-cotizacion-ver-excepcion]')).toBeVisible();
         const continuar = page.locator('#cotizacion-continuar');
         await expect(continuar).toBeEnabled();
-        await expect(page.locator('[data-continuar-label]')).toHaveText('Continuar con excepción');
-        await expect(page.locator('#cotizacion-seleccion-resumen')).toContainText('Excepción solicitada');
+        await expect(page.locator('[data-continuar-label]')).toHaveText('Seguir con el crédito');
+        await expect(page.locator('#cotizacion-seleccion-resumen')).toContainText('excepción solicitada');
 
-        // Crédito personal desde "Mi Venta" (cotizacion-simulador.js, «Crédito personal desde Mi Venta»): "Continuar con excepción"
-        // abre el modal «Confirmar venta a crédito» (fecha de la 1ª cuota → «Generar contrato» → «Confirmar venta»), con la excepción
-        // documental declarada en el resumen y aplicada por el backend en Venta/Confirmar. Nunca se autoriza desde el frontend (§9 del
-        // pedido): se verifica el resultado real en Venta/Details.
+        // «Seguir con el crédito» abre «Venta con crédito personal» (vencimiento de la primera cuota → «Generar contrato» → «Confirmar
+        // venta»), con la excepción declarada en el resumen y aplicada por el servidor. Nunca se autoriza desde el navegador: se verifica
+        // el resultado real en Venta/Details.
         await continuar.click();
         const modalCredito = page.locator('#modal-confirmar-credito');
         await expect(modalCredito).toBeVisible({ timeout: 15_000 });
-        await expect(page.locator('#cotizacion-credito-resumen')).toContainText('Documental — se aplica al confirmar');
+        await expect(page.locator('#cotizacion-credito-resumen')).toContainText('Se autoriza al confirmar');
         await expect(page.locator('#modal-confirmar-venta')).toBeHidden();
 
         // «Generar contrato» crea la venta, configura el crédito y abre el contrato en otra pestaña (se descarta: no se evalúa acá).
@@ -205,7 +198,7 @@ test.describe('Cotización — excepción documental de Crédito personal (COTIZ
         expect(ventaId).toBeGreaterThan(0);
 
         await page.goto(`/Venta/Details/${ventaId}`, { waitUntil: 'domcontentloaded' });
-        const panelAutorizacion = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Autorización', exact: true }) });
+        const panelAutorizacion = page.locator('#venta-details-page details').filter({ has: page.locator('summary', { hasText: 'Autorización' }) });
         await expect(panelAutorizacion).toContainText('Autorizada');
         await expect(panelAutorizacion).toContainText('Excepción documental');
         await expect(panelAutorizacion).toContainText('E2E COTIZ-EXCEPCION-01: motivo de prueba automatizada.');

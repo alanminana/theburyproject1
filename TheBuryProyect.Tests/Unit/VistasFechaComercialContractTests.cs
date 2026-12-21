@@ -1,4 +1,6 @@
 using System.Text.RegularExpressions;
+using TheBuryProject.Helpers;
+using TheBuryProject.Tests.Helpers;
 using Xunit;
 
 namespace TheBuryProyect.Tests.Unit;
@@ -17,8 +19,6 @@ public class VistasFechaComercialContractTests
     // archivo (relativo a la raíz) -> motivo
     private static readonly Dictionary<string, string> Excepciones = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Views/Devolucion/Index.cshtml"] =
-            "Badge de vigencia de garantía: debe coincidir con DevolucionService (filtro/contadores por día UTC).",
         // Comparan un instante (DateTimeOffset.UtcNow) contra LockoutEnd, que es un instante UTC: correcto.
         ["Views/Shared/_SeguridadUsuariosTab.cshtml"] = "Compara instantes UTC (LockoutEnd vs UtcNow).",
         ["Views/Usuarios/Details_tw.cshtml"] = "Compara instantes UTC (LockoutEnd vs UtcNow).",
@@ -32,6 +32,15 @@ public class VistasFechaComercialContractTests
         Assert.NotNull(dir);
         return dir!.FullName;
     }
+
+    // Primera cuota de un crédito sin fecha: un mes calendario; si ese día no existe, el último del mes (nunca se pasa al siguiente).
+    [Theory]
+    [InlineData("2026-12-21", "2027-01-21")]
+    [InlineData("2027-01-31", "2027-02-28")]
+    [InlineData("2028-01-31", "2028-02-29")]
+    [InlineData("2027-03-31", "2027-04-30")]
+    public void PrimerVencimientoPropuesto_EsUnMesCalendario(string hoy, string esperado) =>
+        Assert.Equal(DateTime.Parse(esperado), new RelojComercialFake(DateOnly.Parse(hoy)).PrimerVencimientoPropuesto());
 
     [Fact]
     public void Vistas_NoUsanElRelojDelServidorParaCalcularHoy()
