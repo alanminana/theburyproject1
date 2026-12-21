@@ -35,15 +35,15 @@ public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicat
     }
 
     [Fact]
-    public async Task FiltroRapidoPresupuestos_MuestraSoloCotizacionesYPresupuestos_SinCambiarLosConteos()
+    public async Task FiltroRapidoPorConfirmar_MuestraSoloLasVentasSinConfirmar_SinCambiarLosConteos()
     {
         var seed = await SeedAsync();
-        var html = await GetIndexAsync("/Venta/Index?Vista=Presupuestos");
+        var html = await GetIndexAsync("/Venta/Index?Vista=PorConfirmar");
 
         Assert.Equal(2, Filas(html));
         Assert.Contains(seed.NumeroCotizacion1, html);
         Assert.Contains(seed.NumeroCotizacion2, html);
-        Assert.Matches("aria-current=\"true\">\\s*Presupuestos <span[^>]*>2</span>", html);
+        Assert.Matches("aria-current=\"true\">\\s*Por confirmar <span[^>]*>2</span>", html);
         Assert.Matches("Todas <span[^>]*>3</span>", html);
         // No es una búsqueda: no hay nada que quitar.
         Assert.DoesNotContain("Quitar filtros", html);
@@ -62,7 +62,7 @@ public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicat
         Assert.DoesNotContain(seed.NumeroCotizacion2, html);
         Assert.Contains($"1 venta: «{seed.NumeroCotizacion1}»", WebUtility.HtmlDecode(html));
         Assert.Contains($"value=\"{seed.NumeroCotizacion1}\"", html);
-        Assert.Contains($"href=\"/Venta?{consulta}&amp;Vista=Presupuestos\"", html);
+        Assert.Contains($"href=\"/Venta?{consulta}&amp;Vista=PorConfirmar\"", html);
     }
 
     [Fact]
@@ -83,9 +83,9 @@ public class VentaIndexFiltrosActivosHttpTests : IClassFixture<CustomWebApplicat
     public async Task QuitarFiltros_VuelveAlListadoCompletoEnElMismoFiltroRapido()
     {
         var seed = await SeedAsync();
-        var filtrado = await GetIndexAsync($"/Venta/Index?Vista=Presupuestos&Buscar={seed.NumeroCotizacion1}");
+        var filtrado = await GetIndexAsync($"/Venta/Index?Vista=PorConfirmar&Buscar={seed.NumeroCotizacion1}");
         var href = WebUtility.HtmlDecode(Regex.Match(filtrado, "href=\"([^\"]*)\">Quitar filtros").Groups[1].Value);
-        Assert.Equal("/Venta?Vista=Presupuestos", href);
+        Assert.Equal("/Venta?Vista=PorConfirmar", href);
 
         var limpio = await GetIndexAsync(href);
         Assert.Equal(2, Filas(limpio));

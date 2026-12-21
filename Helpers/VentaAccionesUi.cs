@@ -128,7 +128,7 @@ public sealed class VentaAccionesUi
         // Fase 4.9: quien confirma sin poder editar lo hace desde la pantalla de confirmación; quien edita, desde «Completar».
         // Sin la autorización el servidor no confirma: no se ofrece algo que va a fallar.
         Agregar(acciones, AccionVenta.Confirmar, permisos.Operar && permisos.Confirmar && !permisos.EditarEsta && venta.PuedeEditar
-            && (!venta.RequiereAutorizacion || venta.EstadoAutorizacion == EstadoAutorizacionVenta.Autorizada));
+            && !FaltaAutorizacion(venta));
         Agregar(acciones, AccionVenta.Facturar, permisos.Operar && permisos.Facturar && venta.PuedeFacturar);
         Agregar(acciones, AccionVenta.ImprimirFactura, facturaVigente && !documentosRestringidos);
         Agregar(acciones, AccionVenta.VerContrato, tieneContrato && !documentosRestringidos);
@@ -140,6 +140,10 @@ public sealed class VentaAccionesUi
 
         return new VentaAccionesUi(acciones, contratoPendiente && !generaContrato && venta.PuedeEditar);
     }
+
+    /// <summary>Requiere autorización y no la tiene (pendiente o rechazada): el servidor no la confirma ni la factura.</summary>
+    public static bool FaltaAutorizacion(VentaViewModel venta) =>
+        venta.RequiereAutorizacion && venta.EstadoAutorizacion != EstadoAutorizacionVenta.Autorizada;
 
     private static bool PuedeDevolver(VentaViewModel venta, PermisosVentaUi permisos) =>
         permisos.Operar && permisos.Devolver && venta.PuedeCrearDevolucion;

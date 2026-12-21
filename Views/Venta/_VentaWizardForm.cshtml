@@ -21,7 +21,6 @@
 
     var esEdicion = Model.Id > 0;
     var formAction = esEdicion ? "Edit" : "Create";
-    var puedeConfirmarVentas = User.TienePermiso("ventas", "confirm");
     var puedeFacturarVentas = User.TienePermiso("ventas", "invoice");
     // DESCUENTO-PERMISO-01: sin ventas.discount no se renderizan los controles ni el desglose de descuentos, y el estado inicial
     // del navegador no recibe los porcentajes persistidos. Es sólo presentación: el servidor decide (VentaService).
@@ -133,10 +132,14 @@
 
     // Crédito bloqueado hasta que alguien autorice la venta: CreditoController.ConfigurarVenta lo rechaza con 409, así que en
     // lugar del plan de cuotas se muestran los motivos y, con permiso, Autorizar y Rechazar.
-    var faltaAutorizar = esEdicion
-        && Model.RequiereAutorizacion
-        && Model.EstadoAutorizacion != EstadoAutorizacionVenta.Autorizada;
+    var faltaAutorizar = esEdicion && VentaAccionesUi.FaltaAutorizacion(Model);
     var creditoBloqueadoPorAutorizacion = faltaAutorizar;
+
+    // Confirmar y cobrar desde acá: con ventas.confirm, turno de caja propio y la venta autorizada. Si no, se guarda, y a quien sí
+    // puede cobrar se le dice qué falta. El servidor vuelve a exigir todo al confirmar.
+    var puedeConfirmarVentas = esEdicion && User.TienePermiso("ventas", "confirm");
+    var tieneTurnoDeCaja = (bool?)ViewBag.PuedeOperarVentas ?? false;
+    var puedeCobrar = puedeConfirmarVentas && tieneTurnoDeCaja && !faltaAutorizar;
 
     // ── Con qué paso abre ──
     // 1) el del primer campo que rechazó el servidor; 2) ?paso= (lista cerrada); 3) el primero incompleto; si no falta nada, Revisar.
@@ -145,11 +148,11 @@
         (Clave: "productos", Nombre: "Productos y cliente"),
         (Clave: "pago", Nombre: "Forma de pago"),
         (Clave: "entrega", Nombre: "Entrega"),
-        (Clave: "revisar", Nombre: "Revisar y confirmar")
+        (Clave: "revisar", Nombre: puedeCobrar || !esEdicion ? "Revisar y confirmar" : "Revisar")
     };
     static string PasoDelCampo(string campo) => campo.Split('.', '[')[0] switch
     {
-        "ClienteId" or "Detalles" or "FechaVenta" => "productos",
+        "ClienteId" or "Detalles" or "FechaVenta" or "Descuento" => "productos",
         "TipoPago" or "DatosTarjeta" or "DatosCheque" or "NotaCreditoId" or "CobroDolares" or "MonedaComercial"
             or "CotizacionPactoMostradaId" or "MotivoExcepcionDocumentalCreate" => "pago",
         "Envio" or "TieneEnvio" => "entrega",
@@ -461,6 +464,16 @@
                     </table>
                     </div>
                     <p id="detalles-vacio" class="erp-vacio">Todavía no hay productos. Buscá el primero arriba.</p>
+
+                    @if (puedeDescuentos)
+                    {
+                        <div class="erp-campo venta-descuento-general">
+                            <label for="txt-descuento-general">Descuento sobre el total ($)</label>
+                            <input asp-for="Descuento" id="txt-descuento-general" type="number" min="0" step="0.01" data-rule="monto"
+                                   class="input-erp" aria-describedby="txt-descuento-general-error" />
+                            <p id="txt-descuento-general-error" class="erp-campo__error"></p>
+                        </div>
+                    }
                 </div>
             </section>
 
@@ -596,7 +609,7 @@
                         cotizacionPactadaFuente = Model.CotizacionPactadaFuente,
                         cotizacionPactadaFechaUtc = Model.CotizacionPactadaFechaUtc
                     })</div>
-                    @if (esEdicion)
+                    @if (puedeCobrar)
                     {
                         @* Moneda de cobro, elegida antes de confirmar (solo efectivo, con la caja en dólares disponible). *@
                         <div class="venta-subpanel venta-subpanel--moneda">@await Component.InvokeAsync("MonedaCobro", new { contexto = "venta" })</div>
@@ -784,7 +797,7 @@
 
             @* ══ Paso 4 — Revisar y confirmar ══ *@
             <section class="venta-paso" id="paso-revisar" data-paso="revisar" aria-labelledby="paso-revisar-titulo" hidden="@(pasoInicial != "revisar")">
-                <h2 id="paso-revisar-titulo" class="venta-paso__titulo" tabindex="-1">Paso 4 de 4 · Revisar y confirmar</h2>
+                <h2 id="paso-revisar-titulo" class="venta-paso__titulo" tabindex="-1">Paso 4 de 4 · @pasos[3].Nombre</h2>
 
                 @if (faltaAutorizar)
                 {
@@ -861,7 +874,7 @@
                         </div>
                     </div>
 
-                    @if (esEdicion && puedeFacturarVentas)
+                    @if (puedeCobrar && puedeFacturarVentas)
                     {
                         <div id="rev-facturar-opcion" class="erp-seccion @(Model.TipoPago == TipoPago.CreditoPersonal ? "hidden" : "")">
                             <h3 class="erp-seccion__titulo">Factura</h3>
@@ -880,7 +893,7 @@
                             <p id="rev-facturar-despues" class="erp-campo__ayuda hidden">Queda confirmada sin factura. La podés facturar después.</p>
                         </div>
                     }
-                    else if (esEdicion && puedeConfirmarVentas)
+                    else if (puedeCobrar)
                     {
                         <p id="rev-facturar-sin-permiso" class="erp-campo__ayuda venta-revision__nota">Se confirma sin factura: tu usuario no puede facturar.</p>
                     }
@@ -912,7 +925,8 @@
                     <details class="erp-seccion" open="@hayErrorObservaciones">
                         <summary>Observaciones <span class="erp-seccion__resumen" data-rev-observaciones></span></summary>
                         <div class="erp-seccion__cuerpo erp-campo">
-                            <textarea asp-for="Observaciones" id="Observaciones" aria-label="Observaciones de la venta" class="input-erp" placeholder="Notas internas de la venta"></textarea>
+                            <textarea asp-for="Observaciones" id="Observaciones" aria-label="Observaciones de la venta" aria-describedby="observaciones-ayuda" class="input-erp"></textarea>
+                            <p id="observaciones-ayuda" class="erp-campo__ayuda">Se imprimen en el comprobante: las lee el cliente.</p>
                         </div>
                     </details>
 
@@ -937,6 +951,23 @@
 
             @* Avisos: arriba de los botones y visibles en cualquier paso. *@
             <div class="venta-resumen__avisos">
+                @if (puedeConfirmarVentas && !puedeCobrar)
+                {
+                    <p class="alert-erp alert-erp-info" data-motivo-sin-cobro>
+                        @if (Model.EstadoAutorizacion == EstadoAutorizacionVenta.Rechazada)
+                        {
+                            <span>No se puede cobrar: la autorización fue rechazada.</span>
+                        }
+                        else if (faltaAutorizar)
+                        {
+                            <span>Falta autorizar esta venta. Después se puede cobrar.</span>
+                        }
+                        else
+                        {
+                            <span>Para cobrar, primero abrí tu caja. <a class="erp-enlace" asp-controller="Caja" asp-action="Index">Ir a Caja</a></span>
+                        }
+                    </p>
+                }
                 <p id="venta-importes-estado" class="alert-erp alert-erp-info hidden" role="status" tabindex="-1"></p>
                 <p id="wizard-feedback" class="alert-erp alert-erp-error hidden" role="alert"></p>
                 <div id="venta-create-feedback-slot"></div>
@@ -944,9 +975,9 @@
 
             <div class="venta-resumen__botones">
                 <button type="button" class="btn-erp-secondary venta-resumen__volver" data-wizard-back>Volver</button>
-                <button type="button" class="btn-erp-primary venta-resumen__principal" data-wizard-next>Continuar</button>
+                <button type="button" class="btn-erp-primary venta-resumen__principal" data-wizard-next data-exige-montos="#venta-form">Continuar</button>
                 @* El botón que envía nunca se deshabilita: su name/value viaja con el formulario. *@
-                @if (esEdicion && puedeConfirmarVentas)
+                @if (puedeCobrar)
                 {
                     <button type="submit" id="btn-confirmar" name="accionConfirmacion" value="confirmar" class="btn-erp-primary venta-resumen__principal" hidden>Confirmar y cobrar</button>
                     <button type="submit" id="btn-guardar-sin-confirmar" name="accionConfirmacion" value="guardar" class="btn-erp-ghost btn-erp-sm venta-resumen__guardar" hidden>Guardar sin confirmar</button>
@@ -972,14 +1003,12 @@
             <span id="total-final" data-side-total>$0,00</span>
         </div>
         <input type="hidden" asp-for="Subtotal" id="hdn-subtotal" />
-        @if (puedeDescuentos)
+        @if (!puedeDescuentos)
         {
-            <input type="hidden" asp-for="Descuento" id="hdn-descuento" />
-        }
-        else
-        {
-            @* Sin ventas.discount el descuento general persistido no se vuelca al HTML: el servidor lo conserva. *@
+            @* Sin ventas.discount el descuento general persistido no se vuelca al HTML: el servidor lo conserva. Con el permiso, el
+               campo está en Productos (#txt-descuento-general). *@
             <input type="hidden" name="Descuento" id="hdn-descuento" value="0" />
+            <input type="hidden" name="DescuentosNoMostrados" value="true" />
         }
         <input type="hidden" asp-for="IVA" id="hdn-iva" />
         <input type="hidden" asp-for="Total" id="hdn-total" />

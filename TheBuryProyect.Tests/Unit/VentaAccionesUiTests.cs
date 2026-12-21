@@ -155,6 +155,7 @@ public class VentaAccionesUiTests
         Assert.Equal("Cancelada", VentaEstadoUi.Texto(Venta(EstadoVenta.Cancelada, v => v.EstadoAutorizacion = EstadoAutorizacionVenta.PendienteAutorizacion)));
         Assert.Equal("No autorizada", VentaEstadoUi.Texto(Venta(EstadoVenta.Presupuesto, v => v.EstadoAutorizacion = EstadoAutorizacionVenta.Rechazada)));
         Assert.Equal("Facturada", VentaEstadoUi.Texto(Venta(EstadoVenta.Facturada)));
-        Assert.Equal("Presupuesto", VentaEstadoUi.Texto(Venta(EstadoVenta.Cotizacion)));
+        Assert.Equal("Por confirmar", VentaEstadoUi.Texto(Venta(EstadoVenta.Cotizacion)));
+        Assert.Equal("Por confirmar", VentaEstadoUi.Texto(Venta(EstadoVenta.Presupuesto)));
     }
 }

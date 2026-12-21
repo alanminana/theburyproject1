@@ -186,7 +186,7 @@ const COTIZADOR = leer('Views/Cotizacion/_CotizadorForm.cshtml');
 const MODAL_CREDITO = (/<div id="modal-confirmar-credito"[\s\S]*?(?=<!-- =+ MODAL: QUITAR PRODUCTO)/.exec(COTIZADOR)?.[0] ?? '')
     .replace(/@\*[\s\S]*?\*@/g, '').replace(/\s*else\s*\{[\s\S]*?<\/span>\s*\}/, '')
     .replace(/@if \(!puedeGenerarContrato\)\s*\{[\s\S]*?<\/p>\s*\}/, '').replace(/@if \(puedeGenerarContrato\)\s*\{([\s\S]*?<\/button>)\s*\}/, '$1')
-    .replace(/hidden="@[^"]*"/g, '').replace(/min="@[^"]*"/, '');
+    .replace(/hidden="@[^"]*"/g, '').replace(/min="@[^"]*" value="@[^"]*"/, 'value="2030-01-15"');
 
 async function montarCredito(page) {
     const errores = [];

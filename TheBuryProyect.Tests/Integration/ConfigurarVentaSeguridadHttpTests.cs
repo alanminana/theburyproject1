@@ -8,6 +8,7 @@ using TheBuryProject.Data.Seeds;
 using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -106,6 +107,45 @@ public class ConfigurarVentaSeguridadHttpTests : IClassFixture<CustomWebApplicat
         Assert.Contains("\"success\":false", body.Replace(" ", string.Empty));
         await AssertCircuitoIntactoAsync(_a);
         await AssertCircuitoIntactoAsync(_b);
+    }
+
+    // Sin fecha guardada se propone un mes calendario; la que ya tiene el crédito se respeta y abrir la pantalla no guarda nada.
+    [Fact]
+    public async Task Get_ProponeLaPrimeraCuotaAUnMes_YRespetaLaFechaQueElCreditoYaTiene()
+    {
+        var guardada = RelojComercial.Sistema.InicioDiaComercial.AddDays(12);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var medio = await context.ConfiguracionesPago.FirstOrDefaultAsync(c => c.TipoPago == TipoPago.CreditoPersonal);
+            if (medio == null)
+            {
+                medio = new ConfiguracionPago { TipoPago = TipoPago.CreditoPersonal, Nombre = "Crédito personal", Activo = true };
+                context.ConfiguracionesPago.Add(medio);
+            }
+            medio.TasaInteresMensualCreditoPersonal ??= 5m;
+            await context.SaveChangesAsync();
+            await context.Creditos.Where(c => c.Id == _b.CreditoId).ExecuteUpdateAsync(c => c.SetProperty(x => x.FechaPrimeraCuota, guardada));
+        }
+        var client = _factory.CreateClientWithUserId(_configuradorId);
+
+        async Task<string> FechaAsync((int ClienteId, int CreditoId, int VentaId) c)
+        {
+            var response = await client.GetAsync($"/Credito/ConfigurarVenta?id={c.CreditoId}&ventaId={c.VentaId}&embedded=true");
+            var html = await response.Content.ReadAsStringAsync();
+            Assert.True(response.StatusCode == HttpStatusCode.OK, $"HTTP {(int)response.StatusCode}: {html}");
+            var campo = Regex.Match(html, "<input[^>]*id=\"txt-fecha-primera-cuota\"[^>]*>").Value;
+            Assert.Contains("data-fecha=\"futura\"", campo);
+            return Regex.Match(campo, "\\bvalue=\"([^\"]*)\"").Groups[1].Value;
+        }
+
+        Assert.Equal(RelojComercial.Sistema.InicioDiaComercial.AddMonths(1).ToString("yyyy-MM-dd"), await FechaAsync(_a));
+        Assert.Equal(guardada.ToString("yyyy-MM-dd"), await FechaAsync(_b));
+
+        using var verif = _factory.Services.CreateScope();
+        var ctx = verif.ServiceProvider.GetRequiredService<AppDbContext>();
+        Assert.Null((await ctx.Creditos.AsNoTracking().SingleAsync(c => c.Id == _a.CreditoId)).FechaPrimeraCuota);
+        Assert.Equal(guardada, (await ctx.Creditos.AsNoTracking().SingleAsync(c => c.Id == _b.CreditoId)).FechaPrimeraCuota);
     }
 
     [Fact]

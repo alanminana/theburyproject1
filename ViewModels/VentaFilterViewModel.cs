@@ -8,7 +8,7 @@ namespace TheBuryProject.ViewModels
     {
         Todas = 0,
         PorAutorizar = 1,
-        Presupuestos = 2,
+        PorConfirmar = 2,
         PorEntregar = 3
     }
 

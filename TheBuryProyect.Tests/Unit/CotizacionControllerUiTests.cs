@@ -306,12 +306,12 @@ public sealed class CotizacionControllerUiTests
     {
         var barra = BarraDeAccion();
 
-        Assert.Single(System.Text.RegularExpressions.Regex.Matches(barra, "btn-erp-primary"));
-        Assert.Contains("id=\"cotizacion-continuar\" type=\"button\" class=\"btn-erp-primary\"", barra);
-        Assert.Contains("id=\"btn-cotizar-siguiente\" type=\"button\" class=\"btn-erp-secondary\"", barra);
+        // Con permiso para cobrar, «Cobrar ahora»; sin él queda sin mostrar y la principal es guardar.
+        Assert.Contains("id=\"cotizacion-continuar\" type=\"button\" class=\"btn-erp-primary @(puedeCobrar ? \"\" : \"hidden\")\"", barra);
+        Assert.Contains("id=\"btn-cotizar-siguiente\" type=\"button\" class=\"@(puedeCobrar ? \"btn-erp-secondary\" : \"btn-erp-primary\")\"", barra);
 
         var partial = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Cotizacion", "_CotizadorForm.cshtml"));
-        Assert.Contains("id=\"cotizacion-guardar\" type=\"button\" class=\"btn-erp-secondary\"", partial);
+        Assert.Contains("id=\"cotizacion-guardar\" type=\"button\" class=\"@(puedeCobrar || enVenta ? \"btn-erp-secondary\" : \"btn-erp-primary\")\"", partial);
         Assert.DoesNotContain("cotizacion-continuar-wizard", partial);
         // El cálculo es automático: el disparador queda sin dibujar.
         Assert.Contains("id=\"cotizacion-simular\" type=\"button\" hidden", partial);

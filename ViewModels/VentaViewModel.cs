@@ -72,6 +72,9 @@ namespace TheBuryProject.ViewModels
         [Display(Name = "Número")]
         public string Numero { get; set; } = string.Empty;
 
+        /// <summary>Cotización guardada de la que nació la venta (solo lectura; sin equivalente con ese nombre en la entidad).</summary>
+        public int? CotizacionGuardadaId { get; set; }
+
         /// <summary>H-01: «COT-…» original cuando la venta fue renumerada a «VTA-…» (solo lectura).</summary>
         [Display(Name = "Número de cotización de origen")]
         public string? NumeroOrigen { get; set; }
@@ -116,6 +119,9 @@ namespace TheBuryProject.ViewModels
         [Display(Name = "Descuento")]
         [DisplayFormat(DataFormatString = "{0:C2}")]
         public decimal Descuento { get; set; }
+
+        /// <summary>El formulario se dibujó sin los descuentos (sin ventas.discount): los que tenga la venta se conservan al guardar.</summary>
+        public bool DescuentosNoMostrados { get; set; }
 
         [Display(Name = "IVA")]
         [DisplayFormat(DataFormatString = "{0:C2}")]
@@ -244,18 +250,7 @@ namespace TheBuryProject.ViewModels
 
         #region Presentación
 
-        public string EstadoDisplay => Estado switch
-        {
-            EstadoVenta.Cotizacion => "Cotización",
-            EstadoVenta.Presupuesto => "Presupuesto",
-            EstadoVenta.Confirmada => "Confirmada",
-            EstadoVenta.Facturada => "Facturada",
-            EstadoVenta.Entregada => "Entregada",
-            EstadoVenta.Cancelada => "Cancelada",
-            EstadoVenta.PendienteRequisitos => "Pendiente Requisitos",
-            EstadoVenta.PendienteFinanciacion => "Pendiente Financiación",
-            _ => Estado.ToString()
-        };
+        public string EstadoDisplay => Helpers.EnumHelper.GetDisplayName(Estado);
 
         public string EstadoBadgeClass => Estado switch
         {

@@ -16,6 +16,15 @@ namespace TheBuryProject.Helpers
         public static string HoyIso(this IRelojComercial reloj, int dias = 0) =>
             reloj.InicioDiaComercial.AddDays(dias).ToString("yyyy-MM-dd");
 
+        /// <summary>
+        /// Vencimiento que se propone para la primera cuota de un crédito personal: un mes calendario desde el día comercial (si ese día no
+        /// existe, el último del mes). Es el mismo plazo que usa el servidor cuando el crédito no tiene fecha. El operador lo puede cambiar.
+        /// </summary>
+        public static DateTime PrimerVencimientoPropuesto(this IRelojComercial reloj) => reloj.InicioDiaComercial.AddMonths(1);
+
+        /// <summary><see cref="PrimerVencimientoPropuesto"/> como <c>yyyy-MM-dd</c>, para el <c>value</c> de un input date.</summary>
+        public static string PrimerVencimientoIso(this IRelojComercial reloj) => reloj.PrimerVencimientoPropuesto().ToString("yyyy-MM-dd");
+
         /// <summary>Instante comercial actual como <c>yyyy-MM-ddTHH:mm</c>, para <c>min</c> de inputs datetime-local.</summary>
         public static string AhoraIsoLocal(this IRelojComercial reloj) =>
             reloj.AhoraComercial.ToString("yyyy-MM-ddTHH:mm");

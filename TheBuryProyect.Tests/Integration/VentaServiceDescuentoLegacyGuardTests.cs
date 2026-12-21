@@ -379,6 +379,6 @@ public class VentaServiceDescuentoLegacyGuardTests : IDisposable
             _service.UpdateAsync(venta.Id, vm));
 
         // Mensaje del validador de estado, no el del guard de descuentos.
-        Assert.Contains("Cotización, Presupuesto", ex.Message);
+        Assert.Contains("todavía no se confirmó", ex.Message);
     }
 }

@@ -1048,14 +1048,6 @@
         }
 
         // ── Init ──────────────────────────────────────────────────────────
-        // Set default date if empty
-        // Un mes después del día comercial de hoy. Antes salía de toISOString() (UTC): desde las 21:00 proponía un día de más.
-        if (txtFecha && !txtFecha.value) {
-            const [anio, mes, dia] = hoyComercialIso().split('-').map(Number);
-            const d = new Date(Date.UTC(anio, mes, dia));
-            txtFecha.value = d.toISOString().slice(0, 10);
-        }
-
         // Si no hay cuotas definidas aún, usar 12 como valor inicial para mostrar la simulación. Un valor no entero (la
         // pantalla devuelta por el servidor con lo que se envió) no se reemplaza: la simulación inicial lo marca inválido.
         const cuotasIniciales = cuotasTecleadas();

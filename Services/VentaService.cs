@@ -1043,8 +1043,10 @@ namespace TheBuryProject.Services
 
             _context.Entry(venta).Property(v => v.RowVersion).OriginalValue = viewModel.RowVersion;
 
-            // DESCUENTO-PERMISO-01: antes de tocar descuentos/detalles (ver región de la política).
-            if (!PuedeAplicarDescuentos())
+            // DESCUENTO-PERMISO-01: antes de tocar descuentos/detalles (ver región de la política). También si el formulario no los mostró
+            // (el permiso se otorgó con la página ya abierta): el 0 que envía no es una decisión de quitar el descuento.
+            var conservarDescuentos = !PuedeAplicarDescuentos() || viewModel.DescuentosNoMostrados;
+            if (conservarDescuentos)
             {
                 ConservarDescuentosPersistidosSinPermiso(venta, viewModel);
             }
@@ -1060,7 +1062,7 @@ namespace TheBuryProject.Services
             await AplicarPrecioVigenteADetallesAsync(venta);
 
             var envioServicio = await AplicarServiciosAsync(venta, viewModel);
-            CalcularTotales(venta, envioServicio, descuentoGeneralConservado: !PuedeAplicarDescuentos());
+            CalcularTotales(venta, envioServicio, descuentoGeneralConservado: conservarDescuentos);
             // INVARIANTE: CalcularTotales siempre debe preceder a SincronizarDatosTarjetaEdicionAsync.
             // CalcularTotales establece venta.Total desde los ítems (base limpia).
             // Si el orden se invierte o se agrega otra llamada al ajuste después, el ajuste se compone.
@@ -2108,7 +2110,7 @@ namespace TheBuryProject.Services
             if (venta.Estado != EstadoVenta.Cotizacion)
             {
                 throw new InvalidOperationException(
-                    $"Solo se pueden preparar ventas en estado Cotización. Estado actual: {venta.Estado}");
+                    $"Esta venta no necesita prepararse. Estado actual: {venta.Estado.GetDisplayName()}.");
             }
 
             venta.Estado = EstadoVenta.Presupuesto;
@@ -5462,9 +5464,10 @@ namespace TheBuryProject.Services
             int? ventaId)
         {
             Venta? persistida = null;
-            // El ventaId existe para el wizard de edición: solo se honra con ventas.update, así un usuario
-            // de solo lectura no usa el preview para inferir descuentos de ventas ajenas por diferencia.
-            if (ventaId.HasValue && _currentUserService.HasPermission("ventas", "update"))
+            // El ventaId existe para el wizard de edición: solo se honra si el usuario puede editar ESA venta (ventas.update, o
+            // ventas.editdraft sobre su borrador), así uno de solo lectura no infiere descuentos de ventas ajenas por diferencia.
+            if (ventaId.HasValue
+                && await new VentaEdicionAutorizacion(_context, _currentUserService).MotivoParaNoEditarAsync(ventaId.Value) is null)
             {
                 persistida = await _context.Ventas
                     .AsNoTracking()

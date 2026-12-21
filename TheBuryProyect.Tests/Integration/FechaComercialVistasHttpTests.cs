@@ -86,7 +86,9 @@ public class FechaComercialVistasHttpTests : IClassFixture<FactoryRelojFranjaCri
         var html = await GetHtmlAsync("/Venta/Create");
 
         Assert.Equal(HoyComercial, Attr(Tag(html, "cotizacion-fecha-vencimiento"), "min"));
-        Assert.Equal(HoyComercial, Attr(Tag(html, "cotizacion-credito-fecha"), "min"));
+        // Primera cuota: propone un mes calendario y deja elegir desde hoy; data-fecha="hoy" pisaba la propuesta con el día de la venta.
+        var primeraCuota = Tag(html, "cotizacion-credito-fecha");
+        Assert.Equal((HoyComercial, "2026-12-10", "futura"), (Attr(primeraCuota, "min"), Attr(primeraCuota, "value"), Attr(primeraCuota, "data-fecha")));
         Assert.DoesNotContain($"min=\"{DiaUtc}\"", html);
         // «Nueva venta» es el cotizador: el formulario por pasos no se dibuja.
         Assert.DoesNotContain("id=\"venta-form\"", html);

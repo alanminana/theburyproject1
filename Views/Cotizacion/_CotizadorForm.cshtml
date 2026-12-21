@@ -26,6 +26,12 @@
         && User.TienePermiso("creditos", "view") && User.TienePermiso("creditos", "configure")
         && User.TienePermiso("ventas", "view") && (User.TienePermiso("ventas", "update") || User.TienePermiso("ventas", "editdraft"));
 
+    // «Cobrar ahora» guarda, convierte y confirma: se ofrece a quien puede todo eso (/api/cotizacion/* y ventas.confirm; el servidor lo
+    // vuelve a exigir). Sin ese permiso la acción principal es guardar, y con crédito personal, preparar las cuotas y el contrato.
+    var puedeCobrar = User.TienePermiso("ventas", "confirm")
+        && User.TienePermiso("cotizaciones", "create") && User.TienePermiso("cotizaciones", "convert");
+    var nombreCompletar = puedeCobrar ? "Completar después" : "Guardar y continuar";
+
     // VENTA-SERVICIOS-01: precios globales de envío (Ciudad/Rural) y armados N.º 1..6. Sólo los activos se ofrecen; el importe
     // real lo resuelve el servidor al simular y al guardar (nunca el navegador).
     var serviciosVenta = (await ServiciosVentaSvc.ListarAsync()).Where(s => s.Activo).ToList();
@@ -54,7 +60,7 @@
 
     // En «Cotización» es una de las dos acciones de la barra; en «Nueva venta», la tercera, al pie de las formas de pago.
     Func<object?, IHtmlContent> botonGuardar =
-        @<button id="cotizacion-guardar" type="button" class="btn-erp-secondary" data-exige-montos="[data-cotizacion-simulador]">Guardar cotización</button>;
+        @<button id="cotizacion-guardar" type="button" class="@(puedeCobrar || enVenta ? "btn-erp-secondary" : "btn-erp-primary")" data-exige-montos="[data-cotizacion-simulador]">Guardar cotización</button>;
 }
 <input type="hidden" id="cotizacion-servicios-json" value="@serviciosJson" />
 <div class="cotz-app erp-legible" data-cotizacion-simulador data-simular-url="@Url.Content("~/api/cotizacion/simular")"
@@ -69,7 +75,9 @@
      data-puede-excepcion-documental="@User.TienePermiso("ventas", "authorize").ToString().ToLowerInvariant()"
      data-puede-confirmar-venta="@User.TienePermiso("ventas", "update").ToString().ToLowerInvariant()"
      data-puede-confirmar-credito="@((User.TienePermiso("ventas", "confirm") && User.TienePermiso("ventas", "create")).ToString().ToLowerInvariant())"
-     data-puede-facturar="@User.TienePermiso("ventas", "invoice").ToString().ToLowerInvariant()"
+     data-puede-cobrar="@puedeCobrar.ToString().ToLowerInvariant()"
+     data-puede-preparar-credito="@puedeGenerarContrato.ToString().ToLowerInvariant()"
+     data-puede-facturar="@((puedeCobrar && User.TienePermiso("ventas", "invoice")).ToString().ToLowerInvariant())"
      data-puede-descuentos="@puedeDescuentos.ToString().ToLowerInvariant()">
 
     <div class="cotz-cuerpo">
@@ -239,7 +247,8 @@
                         </div>
                         <div class="erp-campo erp-campo--ancho">
                             <label for="cotizacion-observaciones">Notas</label>
-                            <textarea id="cotizacion-observaciones" rows="2" class="input-erp" maxlength="1000"></textarea>
+                            <textarea id="cotizacion-observaciones" rows="2" class="input-erp" maxlength="1000" aria-describedby="cotizacion-observaciones-ayuda"></textarea>
+                            <p id="cotizacion-observaciones-ayuda" class="erp-campo__ayuda">Se imprimen: las lee el cliente.</p>
                         </div>
                         <partial name="~/Views/Cotizacion/_CotizadorMoneda.cshtml" />
                     </div>
@@ -281,7 +290,7 @@
             <div class="cotz-pagos__pie">
                 @if (enVenta)
                 {
-                    <p class="cotz-nota">Cheque y nota de crédito: elegilos con «Completar después».</p>
+                    <p class="cotz-nota">Cheque y nota de crédito: elegilos con «@nombreCompletar».</p>
                     @botonGuardar(null)
                 }
                 <details id="cotizacion-medios" class="cotz-plegado">
@@ -339,13 +348,13 @@
         <div class="erp-barra-accion__botones">
             @if (enVenta)
             {
-                <button id="btn-cotizar-siguiente" type="button" class="btn-erp-secondary" data-exige-montos="[data-cotizacion-simulador]">Completar después</button>
+                <button id="btn-cotizar-siguiente" type="button" class="@(puedeCobrar ? "btn-erp-secondary" : "btn-erp-primary")" data-exige-montos="[data-cotizacion-simulador]">@nombreCompletar</button>
             }
             else
             {
                 @botonGuardar(null)
             }
-            <button id="cotizacion-continuar" type="button" class="btn-erp-primary" data-exige-montos="[data-cotizacion-simulador]"><span data-continuar-label>Cobrar ahora</span></button>
+            <button id="cotizacion-continuar" type="button" class="btn-erp-primary @(puedeCobrar ? "" : "hidden")" data-exige-montos="[data-cotizacion-simulador]"><span data-continuar-label>Cobrar ahora</span></button>
         </div>
         @* El cálculo es automático; el botón queda sin dibujar como disparador para las pruebas y los scripts de QA. *@
         <button id="cotizacion-simular" type="button" hidden tabindex="-1" aria-hidden="true"></button>
@@ -452,7 +461,7 @@
                 <p id="cotizacion-credito-subtitulo" hidden="@(!puedeGenerarContrato)"></p>
                 <div class="erp-campo" hidden="@(!puedeGenerarContrato)">
                     <label for="cotizacion-credito-fecha">Vencimiento de la primera cuota</label>
-                    <input type="date" data-fecha="hoy" id="cotizacion-credito-fecha" class="input-erp" min="@Reloj.HoyIso()" />
+                    <input type="date" data-fecha="futura" id="cotizacion-credito-fecha" class="input-erp" min="@Reloj.HoyIso()" value="@Reloj.PrimerVencimientoIso()" />
                 </div>
                 <p id="cotizacion-credito-error" class="erp-campo__error hidden" role="alert"></p>
                 <div id="cotizacion-credito-contrato-wrap" class="hidden">

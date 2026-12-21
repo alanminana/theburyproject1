@@ -51,7 +51,7 @@
     {
         (VistaVentas.Todas, "Todas", conteos.Todas),
         (VistaVentas.PorAutorizar, "Por autorizar", conteos.PorAutorizar),
-        (VistaVentas.Presupuestos, "Presupuestos", conteos.Presupuestos),
+        (VistaVentas.PorConfirmar, "Por confirmar", conteos.PorConfirmar),
         (VistaVentas.PorEntregar, "Por entregar", conteos.PorEntregar)
     };
 }
@@ -96,7 +96,7 @@
                     @(filtro.Vista switch
                     {
                         VistaVentas.PorAutorizar => "No hay ventas por autorizar",
-                        VistaVentas.Presupuestos => "No hay presupuestos sin confirmar",
+                        VistaVentas.PorConfirmar => "No hay ventas por confirmar",
                         VistaVentas.PorEntregar => "No hay entregas pendientes",
                         _ => "Todavía no hay ventas"
                     })

@@ -1194,13 +1194,15 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         var partes = new List<string>();
         partes.Add($"Viene de la cotización {cotizacion.Numero}.");
 
-        // Un solo pago no se anota: la observación se ve en la venta y se imprime en el comprobante.
-        if (cotizacion.CantidadCuotasSeleccionada is > 1 || cotizacion.Anticipo > 0m)
+        // Fase 4.9: en un presupuesto en USD el plan referencial se anota en US$ a la cotización del presupuesto (texto histórico).
+        var qUsd = cotizacion.MonedaComercial == CodigoMoneda.USD && cotizacion.CotizacionPactada is > 0m ? cotizacion.CotizacionPactada : null;
+        // La observación se imprime en el comprobante. Un solo pago en pesos no agrega nada: el importe ya está en la venta. En dólares sí,
+        // porque la venta toma la cotización de su día y no la del presupuesto.
+        if (cotizacion.CantidadCuotasSeleccionada is > 1 || cotizacion.Anticipo > 0m || (qUsd != null && cotizacion.CantidadCuotasSeleccionada != null))
         {
             var cuotas = cotizacion.CantidadCuotasSeleccionada ?? 1;
-            var cuotaInfo = $"Plan cotizado: {cuotas} {(cuotas == 1 ? "cuota" : "cuotas")}";
-            // Fase 4.9: en un presupuesto en USD el plan referencial se anota en US$ a la cotización del presupuesto (texto histórico).
-            var qUsd = cotizacion.MonedaComercial == CodigoMoneda.USD && cotizacion.CotizacionPactada is > 0m ? cotizacion.CotizacionPactada : null;
+            // «De referencia»: el plan definitivo es el de la venta, que se puede cambiar antes de confirmar.
+            var cuotaInfo = $"Plan cotizado, de referencia: {cuotas} {(cuotas == 1 ? "cuota" : "cuotas")}";
             string Importe(decimal pesos) => qUsd is { } q ? $"US$ {PactoVentaUsd.TotalUsd(pesos, q):N2}" : pesos.ToString("C");
             if (cotizacion.ValorCuotaSeleccionada.HasValue)
                 cuotaInfo += $" de {Importe(cotizacion.ValorCuotaSeleccionada.Value)}";

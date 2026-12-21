@@ -74,10 +74,10 @@ public class CierreIntegridadPresentacionHttpTests(CustomWebApplicationFactory f
         var html = await HtmlAsync(client, $"/Reporte/ComisionesVendedores?EstadoVenta={(int)EstadoVenta.PendienteRequisitos}");
 
         // El valor que viaja en el filtro no cambia; sí su texto.
-        Assert.Matches("<option[^>]*value=\"6\"[^>]*>Pendiente de requisitos</option>", html);
-        Assert.Matches("<option[^>]*value=\"7\"[^>]*>Pendiente de financiación</option>", html);
-        Assert.Matches("<option[^>]*value=\"0\"[^>]*>Cotización</option>", html);
-        Assert.Matches("badge-erp-warning\">Pendiente de requisitos</span>", html);
+        Assert.Matches("<option[^>]*value=\"6\"[^>]*>Faltan requisitos</option>", html);
+        Assert.Matches("<option[^>]*value=\"7\"[^>]*>Falta el plan de crédito</option>", html);
+        Assert.Matches("<option[^>]*value=\"0\"[^>]*>Por confirmar</option>", html);
+        Assert.Matches("badge-erp-warning\">Faltan requisitos</span>", html);
         Assert.DoesNotContain(">PendienteRequisitos<", html);
         Assert.DoesNotContain(">PendienteFinanciacion<", html);
     }

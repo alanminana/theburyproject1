@@ -231,6 +231,104 @@ public class VentaCircuitoPermisosHttpTests : IClassFixture<CustomWebApplication
         Assert.Equal(0, await MovimientosDeCajaDeVentaAsync(propia.VentaId));
     }
 
+    // Las acciones de cobro se ofrecen solo si se pueden usar: permiso, turno de caja propio y venta autorizada.
+    [Theory]
+    [InlineData(CustomWebApplicationFactory.CircuitoGerenteUserId, EstadoAutorizacionVenta.NoRequiere, true, true, null)]
+    [InlineData(CustomWebApplicationFactory.CircuitoGerenteUserId, EstadoAutorizacionVenta.Autorizada, true, true, null)]
+    [InlineData(CustomWebApplicationFactory.CircuitoGerenteUserId, EstadoAutorizacionVenta.PendienteAutorizacion, true, false, "Falta autorizar esta venta")]
+    [InlineData(CustomWebApplicationFactory.CircuitoGerenteUserId, EstadoAutorizacionVenta.Rechazada, true, false, "la autorización fue rechazada")]
+    [InlineData(CustomWebApplicationFactory.CircuitoGerenteUserId, EstadoAutorizacionVenta.NoRequiere, false, false, "primero abrí tu caja")]
+    [InlineData(CustomWebApplicationFactory.CircuitoVendedorUserId, EstadoAutorizacionVenta.NoRequiere, true, false, null)]
+    public async Task CompletarVenta_OfreceCobrarSoloCuandoSePuede(
+        string usuario, EstadoAutorizacionVenta autorizacion, bool conTurno, bool ofrece, string? motivo)
+    {
+        await PrepararAsync();
+        var venta = await SeedVentaAsync(CustomWebApplicationFactory.CircuitoVendedorUserId);
+        await FijarAutorizacionAsync(venta.VentaId, autorizacion);
+        using var client = _factory.CreateClientWithUserId(usuario);
+
+        string html;
+        await (conTurno ? FijarTurnoAsync(true) : FijarTurnoAjenoAsync(usuario));
+        try { html = WebUtility.HtmlDecode(await client.GetStringAsync($"/Venta/Edit/{venta.VentaId}")); }
+        finally { await FijarTurnoAsync(true); }
+
+        Assert.Equal(ofrece, html.Contains("value=\"confirmar\"", StringComparison.Ordinal));
+        Assert.Equal(ofrece, html.Contains("id=\"chk-facturar\"", StringComparison.Ordinal));
+        Assert.Contains(ofrece ? "Revisar y confirmar" : "Guardar cambios", html);
+        Assert.Equal(motivo != null, html.Contains("data-motivo-sin-cobro", StringComparison.Ordinal));
+        if (motivo != null) Assert.Contains(motivo, html);
+    }
+
+    // Lo oculto en pantalla tampoco pasa por una solicitud directa: ni confirma, ni factura, ni mueve la caja.
+    [Theory]
+    [InlineData(EstadoAutorizacionVenta.PendienteAutorizacion, true)]
+    [InlineData(EstadoAutorizacionVenta.Rechazada, true)]
+    [InlineData(EstadoAutorizacionVenta.NoRequiere, false)]
+    public async Task Gerente_VentaSinAutorizarOSinTurno_NoSeCobraPorNingunaVia(EstadoAutorizacionVenta autorizacion, bool conTurno)
+    {
+        await PrepararAsync();
+        var venta = await SeedVentaAsync(CustomWebApplicationFactory.CircuitoVendedorUserId);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CircuitoGerenteUserId);
+        var (token, huella) = await PantallaConfirmacionAsync(client, venta.VentaId);
+        await FijarAutorizacionAsync(venta.VentaId, autorizacion);
+
+        await FijarTurnoAsync(conTurno);
+        try
+        {
+            var vacio = new Dictionary<string, string> { ["__RequestVerificationToken"] = token };
+            await client.PostAsync($"/Venta/Confirmar/{venta.VentaId}", new FormUrlEncodedContent(vacio));
+            await client.PostAsync($"/Venta/Confirmacion/{venta.VentaId}", new FormUrlEncodedContent(new Dictionary<string, string>(vacio)
+            {
+                ["huella"] = huella, ["accionConfirmacion"] = "confirmar-facturar", ["tipoFactura"] = ((int)TipoFactura.B).ToString(),
+                ["claveConfirmacion"] = Guid.NewGuid().ToString()
+            }));
+            var form = FormVenta(token, venta, cantidad: 2);
+            form["accionConfirmacion"] = "confirmar-facturar";
+            form["RowVersion"] = Convert.ToBase64String(await RowVersionAsync(venta.VentaId));
+            await client.PostAsync($"/Venta/Edit/{venta.VentaId}", new FormUrlEncodedContent(form));
+        }
+        finally { await FijarTurnoAsync(true); }
+
+        Assert.Equal(EstadoVenta.Presupuesto, await EstadoAsync(venta.VentaId));
+        Assert.Equal(0, await MovimientosDeCajaDeVentaAsync(venta.VentaId));
+        Assert.Equal(0, await ConContextoAsync(c => c.Facturas.CountAsync(f => f.VentaId == venta.VentaId)));
+    }
+
+    [Theory]
+    [InlineData(EstadoVenta.Confirmada)]
+    [InlineData(EstadoVenta.Facturada)]
+    [InlineData(EstadoVenta.Cancelada)]
+    public async Task Gerente_VentaQueYaNoEstaPorConfirmar_NoSeVuelveACobrar(EstadoVenta estado)
+    {
+        await PrepararAsync();
+        var venta = await SeedVentaAsync(CustomWebApplicationFactory.CircuitoVendedorUserId, estado);
+        var otra = await SeedVentaAsync(CustomWebApplicationFactory.CircuitoVendedorUserId);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CircuitoGerenteUserId);
+        var token = await TokenAsync(client, $"/Venta/Edit/{otra.VentaId}");
+
+        await client.PostAsync($"/Venta/Confirmar/{venta.VentaId}",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+
+        Assert.Equal(estado, await EstadoAsync(venta.VentaId));
+        Assert.Equal(0, await MovimientosDeCajaDeVentaAsync(venta.VentaId));
+        Assert.DoesNotContain($"/Venta/Confirmacion/{venta.VentaId}", await client.GetStringAsync($"/Venta/Details/{venta.VentaId}"));
+    }
+
+    // Cotizador: quien no cobra tiene una sola acción principal, guardar; «Cobrar ahora» no se muestra (con crédito prepara el contrato).
+    [Fact]
+    public async Task Cotizador_SinPermisoDeCobro_LaAccionPrincipalEsGuardar()
+    {
+        await PrepararAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CircuitoVendedorUserId);
+
+        var html = await client.GetStringAsync("/Venta/Create");
+
+        Assert.Contains("data-puede-cobrar=\"false\"", html);
+        Assert.Contains("data-puede-facturar=\"false\"", html);
+        Assert.Matches("<button id=\"cotizacion-continuar\"[^>]*class=\"[^\"]*\\bhidden\\b", html);
+        Assert.Matches("<button id=\"btn-cotizar-siguiente\"[^>]*class=\"btn-erp-primary\"[^>]*>Guardar y continuar</button>", html);
+    }
+
     [Fact]
     public async Task Gerente_ConCreateYConfirm_ConservaElEndpointDeConfirmarSinPantallaDeRevision()
     {
@@ -365,6 +463,25 @@ public class VentaCircuitoPermisosHttpTests : IClassFixture<CustomWebApplication
             return 0;
         });
     }
+
+    private Task<int> FijarAutorizacionAsync(int ventaId, EstadoAutorizacionVenta estado) => ConContextoAsync(c =>
+        c.Ventas.Where(v => v.Id == ventaId).ExecuteUpdateAsync(v => v
+            .SetProperty(x => x.EstadoAutorizacion, estado)
+            .SetProperty(x => x.RequiereAutorizacion, estado != EstadoAutorizacionVenta.NoRequiere)));
+
+    /// <summary>Abre o cierra el turno del usuario de prueba (el fixture es compartido: cada prueba lo deja abierto).</summary>
+    private Task<int> FijarTurnoAsync(bool abierto) => ConContextoAsync(c =>
+        c.AperturasCaja.ExecuteUpdateAsync(a => a.SetProperty(x => x.Cerrada, !abierto).SetProperty(x => x.UsuarioApertura, TestUser)));
+
+    /// <summary>La caja la abrió otra persona y el usuario es de su padrón: puede preparar la venta, no cobrarla.</summary>
+    private Task<int> FijarTurnoAjenoAsync(string usuarioId) => ConContextoAsync(async c =>
+    {
+        var apertura = await c.AperturasCaja.SingleAsync();
+        apertura.UsuarioApertura = "otra-persona";
+        if (!await c.CajaVendedores.AnyAsync(v => v.CajaId == apertura.CajaId && v.VendedorUserId == usuarioId))
+            c.CajaVendedores.Add(new CajaVendedor { CajaId = apertura.CajaId, VendedorUserId = usuarioId, RowVersion = new byte[8] });
+        return await c.SaveChangesAsync();
+    });
 
     private sealed record VentaSembrada(int VentaId, int ProductoId, int ClienteId, int? CreditoId);
 

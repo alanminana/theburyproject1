@@ -193,6 +193,18 @@
     max-width: 14rem;
 }
 
+/* Rige para toda la venta: separado de las líneas, a todo el ancho. */
+.venta-descuento-general {
+    max-width: none;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--erp-border);
+}
+
+.venta-descuento-general input {
+    max-width: 14rem;
+}
+
 .venta-campo-medio {
     max-width: 26rem;
 }
@@ -873,6 +885,10 @@
     min-width: 0;
     color: var(--erp-fg-1);
     overflow-wrap: anywhere;
+}
+
+.venta-revision__lista dt > .erp-campo__ayuda {
+    display: block;
 }
 
 .venta-revision__total :is(dt, dd) {

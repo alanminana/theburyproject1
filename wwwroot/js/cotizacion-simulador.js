@@ -82,6 +82,8 @@
     // Los permisos sólo evitan ofrecer lo que el servidor va a rechazar: él los vuelve a exigir.
     const puedeExcepcionDocumental = root.dataset.puedeExcepcionDocumental === 'true';
     const puedeFacturar = root.dataset.puedeFacturar === 'true';
+    const puedeCobrar = root.dataset.puedeCobrar === 'true';
+    const puedePrepararCredito = root.dataset.puedePrepararCredito === 'true';
     // Venta/Confirmar exige ventas.confirm y ventas.create: el vendedor deja el contrato listo y el cajero confirma.
     const puedeConfirmarCredito = root.dataset.puedeConfirmarCredito === 'true';
     // DESCUENTO-PERMISO-01: sólo 'true' muestra y envía descuentos.
@@ -655,6 +657,12 @@
 
         texto(els.continuarLabel, esFlujoCreditoPersonal() ? 'Seguir con el crédito'
             : state.facturarConfig ? 'Cobrar y facturar' : 'Cobrar ahora');
+        // Sin permiso para cobrar no se ofrece. Con crédito personal el mismo botón prepara las cuotas y el contrato: ahí sí.
+        const ofreceContinuar = puedeCobrar || (puedePrepararCredito && esFlujoCreditoPersonal());
+        mostrarSi(els.continuar, ofreceContinuar);
+        const guardar = els.completar || els.guardar;
+        guardar?.classList.toggle('btn-erp-primary', !ofreceContinuar);
+        guardar?.classList.toggle('btn-erp-secondary', ofreceContinuar);
         // El total del plan ya incluye armado, envío y el recargo o descuento de la forma de pago.
         texto(els.seleccionTotal, plan ? formatCurrency(plan.total) : '—');
 
@@ -1588,11 +1596,6 @@
         return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
     }
 
-    function fechaPorDefectoPrimeraCuota() {
-        const [anio, mes, dia] = hoyComercialIso().split('-').map(Number);
-        return new Date(Date.UTC(anio, mes, dia)).toISOString().slice(0, 10);
-    }
-
     function abrirModalCreditoPersonal() {
         const plan = state.seleccionRow?.plan;
         const cuotas = Number(plan ? plan.cantidadCuotas : state.excepcion?.cantidadCuotas);
@@ -1605,7 +1608,8 @@
 
         const yaGenerado = !!credito.contratoUrl;
         if (els2.fecha) {
-            if (!els2.fecha.value) els2.fecha.value = fechaPorDefectoPrimeraCuota();
+            // La que propone el servidor (un mes); se puede cambiar.
+            if (!els2.fecha.value) els2.fecha.value = els2.fecha.defaultValue;
             els2.fecha.disabled = yaGenerado;
         }
         mostrarSi(els2.generar, !yaGenerado);

@@ -156,7 +156,118 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         Assert.Contains("id=\"txt-descuento-item\"", html);
         Assert.Contains("data-rev-descuento", html);
         Assert.Equal(10m, SeedJson(html).GetProperty("detalles")[0].GetProperty("descuento").GetDecimal());
-        Assert.Contains("500", Regex.Match(html, "<input[^>]*id=\"hdn-descuento\"[^>]*>").Value);
+        // El descuento general se ve y se edita: el valor guardado es el que vuelve si nadie lo cambia.
+        var campo = Regex.Match(html, "<input[^>]*id=\"txt-descuento-general\"[^>]*>").Value;
+        Assert.Contains("name=\"Descuento\"", campo);
+        Assert.Contains("value=\"500", campo);
+        Assert.Single(Regex.Matches(html, "name=\"Descuento\""));
+        Assert.DoesNotContain("name=\"DescuentosNoMostrados\"", html);
+    }
+
+    // Editar perdía el descuento general: la pantalla recalculaba con 0 y guardaba ese 0. Lo que envía ahora quien puede descontar es el
+    // valor guardado; estas pruebas fijan los importes que tienen que quedar, con el IVA adentro del precio.
+    [Theory]
+    [InlineData(0, "500", 500, 1300, 0)]
+    [InlineData(21, "500", 500, 1300, 225.62)]     // 1.300 / 1,21 = 1.074,38
+    [InlineData(21, "300", 300, 1500, 260.33)]     // cambio expreso
+    [InlineData(21, "0", 0, 1800, 312.40)]         // quitarlo es una decisión expresa
+    public async Task EditPost_ConPermisoDescuento_GuardaElDescuentoEnviado_ConImpuestosYTotalQueCierran(
+        int iva, string enviado, decimal descuento, decimal total, decimal impuesto)
+    {
+        await _factory.SeedUserWithVentaConDescuentoAsync();
+        await SeedCajaAbiertaAsync();
+        var (ventaId, productoId, clienteId) = await SeedVentaConDescuentosConProductoAsync(iva);
+        var lineaId = await LineaIdAsync(ventaId);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaConDescuentoUserId);
+        var token = await TokenAsync(client, $"/Venta/Edit/{ventaId}");
+
+        var preview = await client.PostAsJsonAsync("/api/ventas/CalcularTotalesVenta",
+            Preview(descuentoLinea: 10m, descuentoGeneral: decimal.Parse(enviado), ventaId: ventaId, productoId: productoId));
+        var calculado = JsonDocument.Parse(await preview.Content.ReadAsStringAsync()).RootElement;
+        var form = FormVenta(token, clienteId, productoId, "10", enviado, rowVersion: await RowVersionAsync(ventaId), ventaId: ventaId, lineaId: lineaId);
+        form["accionConfirmacion"] = "guardar";
+        var response = await client.PostAsync($"/Venta/Edit/{ventaId}", new FormUrlEncodedContent(form));
+
+        Assert.True(response.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found, $"Esperaba redirect y fue {(int)response.StatusCode}.");
+        var guardada = await LeerImportesAsync(ventaId);
+        Assert.Equal((descuento, total, impuesto), (guardada.Descuento, guardada.Total, guardada.Iva));
+        Assert.Equal(total, guardada.Subtotal + guardada.Iva);
+        Assert.Equal(descuento, guardada.Prorrateado);
+        // Lo que mostró la pantalla es lo que quedó guardado.
+        Assert.Equal((total, impuesto), (calculado.GetProperty("total").GetDecimal(), calculado.GetProperty("iva").GetDecimal()));
+        Assert.Equal(descuento, calculado.GetProperty("descuentoGeneralAplicado").GetDecimal());
+    }
+
+    [Fact]
+    public async Task EditPost_ConPermisoDescuento_AgregarUnProducto_ConservaElDescuentoYLoReparte()
+    {
+        await _factory.SeedUserWithVentaConDescuentoAsync();
+        await SeedCajaAbiertaAsync();
+        var (ventaId, productoId, clienteId) = await SeedVentaConDescuentosConProductoAsync(iva: 21);
+        var (_, otroProductoId, _) = await SeedVentaConDescuentosConProductoAsync(iva: 21);
+        var lineaId = await LineaIdAsync(ventaId);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaConDescuentoUserId);
+        var token = await TokenAsync(client, $"/Venta/Edit/{ventaId}");
+
+        var form = FormVenta(token, clienteId, productoId, "10", "500", rowVersion: await RowVersionAsync(ventaId), ventaId: ventaId, lineaId: lineaId);
+        form["Detalles[1].ProductoId"] = otroProductoId.ToString();
+        form["Detalles[1].Cantidad"] = "1";
+        form["Detalles[1].PrecioUnitario"] = "1000";
+        form["Detalles[1].Descuento"] = "0";
+        form["Detalles[1].Subtotal"] = "1000";
+        form["accionConfirmacion"] = "guardar";
+        var response = await client.PostAsync($"/Venta/Edit/{ventaId}", new FormUrlEncodedContent(form));
+
+        Assert.True(response.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found, $"Esperaba redirect y fue {(int)response.StatusCode}.");
+        var guardada = await LeerImportesAsync(ventaId);
+        Assert.Equal((500m, 2300m), (guardada.Descuento, guardada.Total));   // 1.800 + 1.000 - 500
+        Assert.Equal(2300m, guardada.Subtotal + guardada.Iva);
+        Assert.Equal(500m, guardada.Prorrateado);
+    }
+
+    // La página se abrió sin el permiso (no muestra los descuentos y envía 0) y el permiso se otorgó antes de guardar.
+    [Fact]
+    public async Task EditPost_FormularioQueNoMostroLosDescuentos_NoLosBorra_AunqueAhoraTengaElPermiso()
+    {
+        await _factory.SeedUserWithVentaSinDescuentoAsync();
+        await _factory.SeedUserWithVentaConDescuentoAsync();
+        await SeedCajaAbiertaAsync();
+        var (ventaId, productoId, clienteId) = await SeedVentaConDescuentosConProductoAsync(iva: 21);
+        var lineaId = await LineaIdAsync(ventaId);
+        using var sinPermiso = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaSinDescuentoUserId);
+        Assert.Contains("name=\"DescuentosNoMostrados\" value=\"true\"", await sinPermiso.GetStringAsync($"/Venta/Edit/{ventaId}"));
+
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaConDescuentoUserId);
+        var form = FormVenta(await TokenAsync(client, $"/Venta/Edit/{ventaId}"), clienteId, productoId, "0", "0",
+            rowVersion: await RowVersionAsync(ventaId), ventaId: ventaId, lineaId: lineaId);
+        form["accionConfirmacion"] = "guardar";
+        form["DescuentosNoMostrados"] = "true";
+        var response = await client.PostAsync($"/Venta/Edit/{ventaId}", new FormUrlEncodedContent(form));
+
+        Assert.True(response.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found, $"Esperaba redirect y fue {(int)response.StatusCode}.");
+        Assert.Equal((10m, 500m, 1300m), await LeerDescuentosAsync(ventaId));
+    }
+
+    // Quien edita su borrador (ventas.editdraft, sin ventas.update ni descuentos) ve el total que se va a guardar, no uno sin descuento.
+    [Fact]
+    public async Task PreviewTotales_ConSoloEditDraft_UsaElDescuentoGuardadoDeSuBorrador_NoElDeUnoAjeno()
+    {
+        await _factory.SeedUsuariosCircuitoAsync();
+        var (propia, productoPropio, _) = await SeedVentaConDescuentosConProductoAsync(vendedorUserId: CustomWebApplicationFactory.CircuitoVendedorUserId);
+        var (ajena, productoAjeno, _) = await SeedVentaConDescuentosConProductoAsync(vendedorUserId: CustomWebApplicationFactory.CircuitoOtroVendedorUserId);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CircuitoVendedorUserId);
+
+        async Task<decimal> TotalAsync(int ventaId, int productoId)
+        {
+            var response = await client.PostAsJsonAsync("/api/ventas/CalcularTotalesVenta", Preview(descuentoLinea: 0m, ventaId: ventaId, productoId: productoId));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync()).RootElement;
+            Assert.Equal(0m, json.GetProperty("descuentoGeneralAplicado").GetDecimal());
+            return json.GetProperty("total").GetDecimal();
+        }
+
+        Assert.Equal(1300m, await TotalAsync(propia, productoPropio));
+        Assert.Equal(2000m, await TotalAsync(ajena, productoAjeno));   // no se puede deducir el descuento de una venta que no edita
     }
 
     [Fact]
@@ -719,6 +830,14 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         return (venta.Detalles.Single(d => !d.IsDeleted).Descuento, venta.Descuento, venta.Total);
     });
 
+    private Task<(decimal Subtotal, decimal Descuento, decimal Iva, decimal Total, decimal Prorrateado)> LeerImportesAsync(int ventaId) =>
+        ConContextoAsync(async c =>
+        {
+            var venta = await c.Ventas.AsNoTracking().Include(v => v.Detalles).SingleAsync(v => v.Id == ventaId);
+            return (venta.Subtotal, venta.Descuento, venta.IVA, venta.Total,
+                venta.Detalles.Where(d => !d.IsDeleted).Sum(d => d.DescuentoGeneralProrrateado));
+        });
+
     private Task SeedCajaAbiertaAsync() => ConContextoAsync(async context =>
     {
         if (await context.AperturasCaja.AnyAsync(a => !a.Cerrada && a.UsuarioApertura == TestUser))
@@ -742,7 +861,8 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         ConContextoAsync(c => c.VentaDetalles.Where(d => d.VentaId == ventaId && !d.IsDeleted).Select(d => d.Id).SingleAsync());
 
     /// <summary>Presupuesto con 2 × 1.000, 10 % de línea (1.800) y 500 de descuento general → total 1.300.</summary>
-    private Task<(int VentaId, int ProductoId, int ClienteId)> SeedVentaConDescuentosConProductoAsync() => ConContextoAsync(async context =>
+    private Task<(int VentaId, int ProductoId, int ClienteId)> SeedVentaConDescuentosConProductoAsync(
+        int iva = 0, string? vendedorUserId = null) => ConContextoAsync(async context =>
     {
         var suffix = Interlocked.Increment(ref _counter);
         var marca = new Marca { Codigo = $"MD{suffix}", Nombre = $"Marca DP {suffix}", Activo = true };
@@ -760,7 +880,7 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
         var producto = new Producto
         {
             Codigo = $"PD{suffix}", Nombre = $"ProductoDP{suffix}", CategoriaId = categoria.Id, MarcaId = marca.Id,
-            PrecioCompra = 600m, PrecioVenta = 1000m, PorcentajeIVA = 0m, StockActual = 100, Activo = true
+            PrecioCompra = 600m, PrecioVenta = 1000m, PorcentajeIVA = iva, StockActual = 100, Activo = true
         };
         context.Productos.Add(producto);
         await context.SaveChangesAsync();
@@ -776,7 +896,8 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
             Descuento = 500m,
             IVA = 0m,
             Total = 1300m,
-            EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere
+            EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere,
+            VendedorUserId = vendedorUserId
         };
         venta.Detalles.Add(new VentaDetalle
         {

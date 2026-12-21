@@ -964,6 +964,11 @@ public class VentaCreateUiContractTests
     public void Formulario_TieneCuatroPasos_ConSuTituloEIndicador()
     {
         var view = ReadComposedView("Edit_tw.cshtml");
+        // El último paso promete confirmar solo a quien puede cobrar la venta.
+        Assert.Contains("(Clave: \"revisar\", Nombre: puedeCobrar || !esEdicion ? \"Revisar y confirmar\" : \"Revisar\")", view);
+        Assert.Contains("Paso 4 de 4 · @pasos[3].Nombre</h2>", view);
+        view = view.Replace("puedeCobrar || !esEdicion ? \"Revisar y confirmar\" : \"Revisar\"", "\"Revisar y confirmar\"")
+            .Replace("@pasos[3].Nombre", "Revisar y confirmar");
         var pasos = new[] { ("productos", "Productos y cliente"), ("pago", "Forma de pago"), ("entrega", "Entrega"), ("revisar", "Revisar y confirmar") };
 
         var anterior = -1;

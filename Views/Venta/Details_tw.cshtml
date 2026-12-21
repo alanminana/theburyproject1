@@ -603,8 +603,15 @@
                 @if (!string.IsNullOrWhiteSpace(Model.NumeroOrigen))
                 {
                     <div>
-                        <dt>Cotización previa</dt>
+                        <dt>Número anterior</dt>
                         <dd data-venta-numero-origen>@Model.NumeroOrigen</dd>
+                    </div>
+                }
+                @if (Model.CotizacionGuardadaId is { } cotizacionGuardadaId && User.TienePermiso("cotizaciones", "view"))
+                {
+                    <div>
+                        <dt>Viene de una cotización</dt>
+                        <dd><a class="erp-enlace" asp-controller="Cotizacion" asp-action="Detalles" asp-route-id="@cotizacionGuardadaId">Ver la cotización</a></dd>
                     </div>
                 }
             </dl>

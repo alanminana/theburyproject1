@@ -4,7 +4,7 @@ using TheBuryProject.ViewModels;
 namespace TheBuryProject.Helpers;
 
 /// <summary>Cuántas ventas hay en cada filtro rápido, con los demás filtros aplicados.</summary>
-public sealed record ConteosVentas(int Todas, int PorAutorizar, int Presupuestos, int PorEntregar);
+public sealed record ConteosVentas(int Todas, int PorAutorizar, int PorConfirmar, int PorEntregar);
 
 /// <summary>
 /// Filtros rápidos y orden del listado de ventas, sobre el conjunto que ya devolvió el servicio. Solo lectura.
@@ -14,7 +14,9 @@ public static class ListadoVentas
     public static bool Pertenece(VentaViewModel venta, VistaVentas vista) => vista switch
     {
         VistaVentas.PorAutorizar => venta.EstadoAutorizacion == EstadoAutorizacionVenta.PendienteAutorizacion,
-        VistaVentas.Presupuestos => venta.Estado is EstadoVenta.Cotizacion or EstadoVenta.Presupuesto,
+        // Todo lo empezado y sin confirmar, también lo que espera el plan de crédito o un requisito: nada a medio hacer queda sin filtro.
+        VistaVentas.PorConfirmar => venta.Estado is EstadoVenta.Cotizacion or EstadoVenta.Presupuesto
+            or EstadoVenta.PendienteRequisitos or EstadoVenta.PendienteFinanciacion,
         VistaVentas.PorEntregar => venta.Envio is { EsTerminal: false } && venta.Estado != EstadoVenta.Cancelada,
         _ => true
     };
@@ -22,7 +24,7 @@ public static class ListadoVentas
     public static ConteosVentas Contar(IReadOnlyCollection<VentaViewModel> ventas) => new(
         ventas.Count,
         ventas.Count(v => Pertenece(v, VistaVentas.PorAutorizar)),
-        ventas.Count(v => Pertenece(v, VistaVentas.Presupuestos)),
+        ventas.Count(v => Pertenece(v, VistaVentas.PorConfirmar)),
         ventas.Count(v => Pertenece(v, VistaVentas.PorEntregar)));
 
     /// <summary>

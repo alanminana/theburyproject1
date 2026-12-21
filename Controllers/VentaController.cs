@@ -701,7 +701,7 @@ namespace TheBuryProject.Controllers
                         "Edit(GET) venta {Id} estado no editable. Estado:{Estado}",
                         id,
                         venta.Estado);
-                    TempData["Error"] = "Solo se pueden editar ventas en estado Cotización, Presupuesto, Pendiente Requisitos o Pendiente Financiación";
+                    TempData["Error"] = VentaEdicionAutorizacion.MensajeEstadoNoEditable;
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
@@ -709,6 +709,7 @@ namespace TheBuryProject.Controllers
                     venta.ClienteId,
                     venta.Detalles.Select(d => d.ProductoId).Distinct(),
                     tipoPagoSeleccionado: venta.TipoPago);
+                ViewBag.PuedeOperarVentas = await UsuarioTieneCajaAbiertaAsync();
                 var ventaJson = _logger.IsEnabled(LogLevel.Debug)
                     ? JsonSerializer.Serialize(venta, new JsonSerializerOptions
                     {
@@ -1146,7 +1147,7 @@ namespace TheBuryProject.Controllers
 
                 if (venta.Estado != EstadoVenta.Cotizacion && venta.Estado != EstadoVenta.Presupuesto)
                 {
-                    TempData["Error"] = "Solo se pueden eliminar ventas en estado Cotización o Presupuesto";
+                    TempData["Error"] = "Solo se pueden eliminar ventas por confirmar.";
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
@@ -2538,22 +2539,29 @@ namespace TheBuryProject.Controllers
                 viewModel.ClienteId,
                 viewModel.Detalles?.Select(d => d.ProductoId).Distinct(),
                 tipoPagoSeleccionado: viewModel.TipoPago);
+            ViewBag.PuedeOperarVentas = await UsuarioTieneCajaAbiertaAsync();
         }
 
         /// <summary>
-        /// Repone los campos de sólo lectura que el formulario no postea (número de la venta, nombre y documento del
+        /// Repone los campos de sólo lectura que el formulario no postea (número y autorización de la venta, nombre y documento del
         /// cliente, código/nombre/stock del producto, código de la unidad física). Sin esto, al
         /// volver a la vista por un error el wizard se re-hidrata con esos campos vacíos y el
         /// operador ve el cliente y el detalle "borrados" aunque los datos sigan en el POST.
         /// </summary>
         private async Task RehidratarCamposDeVistaAsync(VentaViewModel viewModel)
         {
-            if (viewModel.Id > 0 && string.IsNullOrWhiteSpace(viewModel.Numero))
-            {
-                viewModel.Numero = await _context.Ventas.AsNoTracking()
+            // El número y la autorización salen siempre de la base: no los envía el formulario.
+            var guardada = viewModel.Id > 0
+                ? await _context.Ventas.AsNoTracking()
                     .Where(v => v.Id == viewModel.Id)
-                    .Select(v => v.Numero)
-                    .FirstOrDefaultAsync() ?? string.Empty;
+                    .Select(v => new { v.Numero, v.RequiereAutorizacion, v.EstadoAutorizacion })
+                    .FirstOrDefaultAsync()
+                : null;
+            if (guardada != null)
+            {
+                viewModel.Numero = guardada.Numero;
+                viewModel.RequiereAutorizacion = guardada.RequiereAutorizacion;
+                viewModel.EstadoAutorizacion = guardada.EstadoAutorizacion;
             }
 
             if (viewModel.ClienteId > 0 && string.IsNullOrWhiteSpace(viewModel.ClienteNombre))

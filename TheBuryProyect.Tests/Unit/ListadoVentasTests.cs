@@ -27,14 +27,26 @@ public class ListadoVentasTests
 
     [Fact]
     public void Conteos_SonLosDeLasPestanasQueReemplazan() =>
-        Assert.Equal(new ConteosVentas(Todas: 6, PorAutorizar: 1, Presupuestos: 1, PorEntregar: 2), ListadoVentas.Contar(Ventas));
+        Assert.Equal(new ConteosVentas(Todas: 6, PorAutorizar: 1, PorConfirmar: 1, PorEntregar: 2), ListadoVentas.Contar(Ventas));
 
     [Fact]
     public void SinParametros_ConservaElOrdenDelServicio() => Assert.Equal([1, 2, 3, 4, 5, 6], Ids(new VentaFilterViewModel()));
 
     [Theory]
+    [InlineData(EstadoVenta.Cotizacion, true)]
+    [InlineData(EstadoVenta.Presupuesto, true)]
+    [InlineData(EstadoVenta.PendienteFinanciacion, true)]
+    [InlineData(EstadoVenta.PendienteRequisitos, true)]
+    [InlineData(EstadoVenta.Confirmada, false)]
+    [InlineData(EstadoVenta.Facturada, false)]
+    [InlineData(EstadoVenta.Entregada, false)]
+    [InlineData(EstadoVenta.Cancelada, false)]
+    public void PorConfirmar_ReuneTodoLoEmpezadoSinConfirmar(EstadoVenta estado, bool esperado) =>
+        Assert.Equal(esperado, ListadoVentas.Pertenece(new VentaViewModel { Estado = estado }, VistaVentas.PorConfirmar));
+
+    [Theory]
     [InlineData(VistaVentas.PorAutorizar, new[] { 2 })]
-    [InlineData(VistaVentas.Presupuestos, new[] { 2 })]
+    [InlineData(VistaVentas.PorConfirmar, new[] { 2 })]
     [InlineData(VistaVentas.PorEntregar, new[] { 4, 3 })]
     public void CadaVista_MuestraLoSuyo_YLoPorEntregarVaPorFechaDeEntrega(VistaVentas vista, int[] esperado) =>
         Assert.Equal(esperado, Ids(new VentaFilterViewModel { Vista = vista }));

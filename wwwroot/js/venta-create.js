@@ -170,7 +170,8 @@
     const totalIva = $('#total-iva');
     const totalFinal = $('#total-final');
     const hdnSubtotal = $('#hdn-subtotal');
-    const hdnDescuento = $('#hdn-descuento');
+    // Descuento sobre el total: solo lo tiene quien puede aplicar descuentos (ventas.discount).
+    const campoDescuentoGeneral = $('#txt-descuento-general');
     const hdnIva = $('#hdn-iva');
     const hdnTotal = $('#hdn-total');
 
@@ -1507,6 +1508,10 @@
             ].filter(Boolean).map(esc).join(' · ');
             return `<div><dt>${d.cantidad} × ${esc(d.nombre)}${datos ? `<span class="erp-campo__ayuda">${datos}</span>` : ''}</dt><dd>${formatCurrency(d.subtotal)}</dd></div>`;
         }).join('');
+        const descuento = descuentoGeneralPedido();
+        if (detalles.length > 0 && descuento > 0) {
+            lista.insertAdjacentHTML('beforeend', `<div><dt>Descuento sobre el total</dt><dd>-${formatCurrency(descuento)}</dd></div>`);
+        }
     }
 
     function renderDetalles() {
@@ -1700,6 +1705,7 @@
         if (detalles.length === 0) {
             ultimoResultadoTotales = null;
             actualizarTotalesUI(0, 0, 0, 0);
+            validarDescuentoGeneral(null);
             publicarTotales(null);
             return;
         }
@@ -1718,8 +1724,9 @@
                     tipoArmado: d.tipoArmado ?? null,
                     entregaCajaCerrada: !!d.entregaCajaCerrada
                 })),
-                descuentoGeneral: 0,
-                descuentoEsPorcentaje: true,
+                // El descuento guardado se conserva: lo cambia solo quien edita el campo. Sin el permiso no se envía y lo repone el servidor.
+                descuentoGeneral: descuentoGeneralPedido(),
+                descuentoEsPorcentaje: false,
                 // Venta en edición: sin ventas.discount el servidor aplica los descuentos persistidos
                 // de esta venta para que los totales coincidan con lo que va a guardar Edit.
                 ventaId: window.ventaInicial?.id ?? null,
@@ -1736,6 +1743,7 @@
             aplicarPreciosMoneda(result, body.monedaComercial);
             sincronizarSubtotalesDesdeBackend(result);
             actualizarTotalesUI(result.subtotal, result.descuentoGeneralAplicado, result.iva, result.total, result);
+            validarDescuentoGeneral(result);
             aplicarLimiteCuotasSinInteres(result.maxCuotasSinInteresEfectivo ?? null, result.cuotasSinInteresLimitadasPorProducto ?? false);
             publicarTotales(result);
         } catch {
@@ -1750,6 +1758,31 @@
         renderRevisionProductos();
         verificarElegibilidadAuto();
     }
+
+    function descuentoGeneralPedido() {
+        const importe = parseFloat(campoDescuentoGeneral?.value);
+        return importe > 0 ? importe : 0;
+    }
+
+    // El cálculo recorta un descuento mayor que los productos y el guardado lo rechaza: se avisa junto al campo, sin cambiar lo escrito.
+    function validarDescuentoGeneral(result) {
+        if (!campoDescuentoGeneral) return;
+        const aplicado = Number(result?.descuentoGeneralAplicado) || 0;
+        const excede = detalles.length > 0 && descuentoGeneralPedido() - aplicado > 0.005;
+        const mensaje = excede ? `El descuento no puede superar el importe de los productos: ${formatCurrency(aplicado)}.` : '';
+        campoDescuentoGeneral.setCustomValidity(mensaje);
+        const error = $('#txt-descuento-general-error');
+        if (error) error.textContent = mensaje;
+        if (excede) campoDescuentoGeneral.setAttribute('aria-invalid', 'true');
+        else campoDescuentoGeneral.removeAttribute('aria-invalid');
+    }
+
+    campoDescuentoGeneral?.addEventListener('change', () => {
+        if (window.montoSinCorregir?.(campoDescuentoGeneral)) return;
+        renderRevisionProductos();
+        invalidarVerificacionCrediticia();
+        recalcularTotales();
+    });
 
     // Plan de pago que viaja en el cálculo de totales. Al abrir Editar, los reseteos del selector de planes vacían el campo
     // oculto antes de reaplicar el plan guardado: sin este respaldo salían pedidos sin plan, que el servidor rechaza con 400
@@ -1861,7 +1894,6 @@
         }
 
         if (hdnSubtotal) hdnSubtotal.value = subtotal.toFixed(2);
-        if (hdnDescuento) hdnDescuento.value = descuento.toFixed(2);
         if (hdnIva) hdnIva.value = iva.toFixed(2);
         if (hdnTotal) hdnTotal.value = totalBase.toFixed(2);
         actualizarResumenOperacion();

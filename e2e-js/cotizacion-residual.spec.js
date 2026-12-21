@@ -27,7 +27,7 @@ const COTIZADOR = leer('Views/Cotizacion/_CotizadorForm.cshtml');
 const MODAL_CREDITO = (/<div id="modal-confirmar-credito"[\s\S]*?(?=<!-- =+ MODAL: QUITAR PRODUCTO)/.exec(COTIZADOR)?.[0] ?? '')
     .replace(/@\*[\s\S]*?\*@/g, '').replace(/\s*else\s*\{[\s\S]*?<\/span>\s*\}/, '')
     .replace(/@if \(!puedeGenerarContrato\)\s*\{[\s\S]*?<\/p>\s*\}/, '').replace(/@if \(puedeGenerarContrato\)\s*\{([\s\S]*?<\/button>)\s*\}/, '$1')
-    .replace(/hidden="@[^"]*"/g, '').replace(/min="@[^"]*"/, '');
+    .replace(/hidden="@[^"]*"/g, '').replace(/min="@[^"]*" value="@[^"]*"/, 'value="2030-01-15"');
 
 const MOTIVO_SIN_LIMITE = 'No hay límite de crédito configurado para el puntaje del cliente.';
 // Texto de CotizacionConversionService cuando la validación de venta da NoViable.
@@ -65,7 +65,7 @@ const VENTA_DISPONIBLE = { noViable: false, requiereAutorizacion: false, motivos
 /**
  * Monta el cotizador real con un cliente y un producto ya cargados y la simulación hecha (Efectivo elegido).
  * @param {import('playwright/test').Page} page
- * @param {{ aptitud?: object, convertir?: (n: number, id: number) => object, preflight?: (n: number) => object, simular?: (pedido: any) => object, extraHtml?: string }} opciones
+ * @param {{ puedeCobrar?: boolean, aptitud?: object, convertir?: (n: number, id: number) => object, preflight?: (n: number) => object, simular?: (pedido: any) => object, extraHtml?: string }} opciones
  */
 async function montarCotizador(page, opciones = {}) {
     const errores = [];
@@ -80,7 +80,8 @@ async function montarCotizador(page, opciones = {}) {
     const html = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title><link rel="icon" href="data:,">
 <link rel="stylesheet" href="/css/tailwind.css"><link rel="stylesheet" href="/css/cotizacion-simulador.css"><style>.hidden{display:none!important}</style></head><body>
 <input type="hidden" name="__RequestVerificationToken" value="token-harness">
-<div class="cotz-app" data-cotizacion-simulador data-puede-excepcion-documental="false" data-puede-confirmar-credito="true">
+<div class="cotz-app" data-cotizacion-simulador data-puede-excepcion-documental="false" data-puede-confirmar-credito="true"
+     data-puede-cobrar="${opciones.puedeCobrar ?? true}" data-puede-preparar-credito="true">
   <div id="cotizacion-feedback" class="hidden" role="status"></div>
   <div id="cotizacion-cliente-buscador"><input id="cotizacion-cliente-buscar" aria-label="Buscar cliente"><div id="cotizacion-clientes-dropdown" class="hidden"></div></div>
   <input type="hidden" id="cotizacion-cliente-id">
@@ -229,6 +230,31 @@ test('punto 3: «Cobrar ahora» bloqueado dos veces sin cambios → una sola cot
     expect(h.preflights).toEqual([101, 101]);
     expect(h.canceladas).toEqual([]);
     expect(h.errores).toEqual([]);
+});
+
+// ---------------------------------------------------------------- Permiso de cobro
+
+test('sin permiso para cobrar no se ofrece «Cobrar ahora»; con crédito el mismo botón prepara el contrato', async ({ page }) => {
+    const h = await montarCotizador(page, { puedeCobrar: false });
+    const continuar = page.locator('#cotizacion-continuar');
+    const guardar = page.locator('#btn-cotizar-siguiente');
+
+    await expect(continuar).toBeHidden();
+    await expect(guardar).toHaveClass(/btn-erp-primary/);
+
+    await verMasPlanes(page);
+    await planesCredito(page).getByRole('button', { name: /^Elegir/ }).first().click();
+    await expect(continuar).toBeVisible();
+    await expect(continuar).toHaveText('Seguir con el crédito');
+    await expect(guardar).toHaveClass(/btn-erp-secondary/);
+    expect(h.errores).toEqual([]);
+});
+
+test('con permiso para cobrar, «Cobrar ahora» es la acción principal', async ({ page }) => {
+    await montarCotizador(page);
+
+    await expect(page.locator('#cotizacion-continuar')).toBeVisible();
+    await expect(page.locator('#btn-cotizar-siguiente')).toHaveClass(/btn-erp-secondary/);
 });
 
 // ---------------------------------------------------------------- R1

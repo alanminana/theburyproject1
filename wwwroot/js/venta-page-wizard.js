@@ -187,6 +187,9 @@
             }
             const sinUnidad = root.querySelector('[data-falta-unidad] [data-asignar-unidad]');
             if (sinUnidad) lista.push({ campo: sinUnidad, mensaje: 'Falta elegir la unidad de un producto.', suelto: true });
+            // El error ya está junto al campo (venta-create.js, con lo que calculó el servidor).
+            const descuento = document.getElementById('txt-descuento-general');
+            if (descuento && !descuento.validity.valid) lista.push({ campo: descuento, mensaje: mensajeDeFormato(descuento), suelto: descuento.validity.customError });
             return lista.concat(camposPendientes('productos'));
         },
         pago() {
