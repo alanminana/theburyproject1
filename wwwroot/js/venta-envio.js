@@ -1,11 +1,10 @@
-// ENVIO-ML4: paso "Envío" del wizard de Venta (Create/Edit). Muestra/oculta la
-// sección de datos de entrega según el checkbox "Tiene envío" y la precarga con el
-// domicilio del cliente seleccionado (editable después). No calcula totales: el tipo de envío
+// Paso «Entrega» de Completar o editar una venta: «Retira en el local» o «Envío a domicilio». Muestra los datos de entrega solo
+// con envío y los precarga con los del cliente elegido (editables después). No calcula totales: el tipo de envío
 // (Ciudad/Rural) fija el precio global y venta-create.js lo suma al total desde el backend.
 (function () {
     'use strict';
 
-    const root = document.getElementById('venta-create-page') || document.getElementById('venta-edit-page');
+    const root = document.querySelector('[data-venta-pasos]');
     if (!root) return;
 
     const $ = (sel) => root.querySelector(sel);
@@ -91,10 +90,13 @@
         document.dispatchEvent(new CustomEvent('venta:envio-toggle', { detail: { activo, inicial: inicial === true } }));
     }
 
-    chkTieneEnvio.addEventListener('change', () => actualizarVisibilidad(false));
+    // Son dos opciones de un mismo grupo: al elegir «Retira en el local» el cambio llega por la otra.
+    root.querySelectorAll('input[name="TieneEnvio"]').forEach((opcion) => opcion.addEventListener('change', () => actualizarVisibilidad(false)));
 
     btnUsarCliente?.addEventListener('click', function () {
         precargarDesdeCliente(clienteDisponible(), true);
+        // Avisa el cambio: borra los errores de esos campos y actualiza el resumen.
+        [campos.destinatario, campos.domicilio].forEach((campo) => campo?.dispatchEvent(new Event('change', { bubbles: true })));
     });
 
     // Hidrata los datos ya persistidos (Edit, o Create con envío ya adjuntado desde

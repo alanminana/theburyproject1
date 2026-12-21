@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * O-2 — Advertencia «la cantidad supera el stock no trazado» del asistente de Venta (wwwroot/js/venta-create.js).
+ * O-2 — Advertencia «la cantidad supera el stock común» al agregar un producto a la venta (wwwroot/js/venta-create.js).
  *
  * Con un producto flexible que tiene unidades físicas y stock no trazado en 0, el asistente elige por defecto la
  * unidad física; la advertencia no aplica y no debe quedar a la vista. Antes se calculaba antes de configurar el
@@ -41,6 +41,7 @@ const BODY = `
     </div>
     <div id="advertencia-stock-sin-identificar" class="hidden"></div>
   </div>
+  <table><tbody id="tbody-detalles"></tbody></table><div id="detalles-hidden-inputs"></div>
 </div>`;
 
 function producto(over) {
@@ -95,7 +96,7 @@ test('stock no trazado: la cantidad que lo supera muestra la advertencia y elegi
 
     await page.fill('#txt-cantidad', '3');
     await expect(advertencia(page)).toBeVisible();
-    await expect(advertencia(page)).toContainText('supera el stock no trazado');
+    await expect(advertencia(page)).toContainText('supera el stock común');
 
     await page.locator('#radio-origen-unidad').check();
     await expect(advertencia(page)).toBeHidden();

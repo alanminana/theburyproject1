@@ -1,7 +1,7 @@
 // @ts-check
 /**
  * Regresión: excepción documental ya autorizada por el servidor debe sobrevivir
- * una recarga de la página del wizard.
+ * una recarga de la página de la venta.
  *
  * Bug reportado: el operador aplicaba la excepción documental (motivo cargado,
  * crédito configurado, contrato generado), pero si la página se recargaba —o el
@@ -28,15 +28,7 @@
  * comentario "BUG reportado" en verificarElegibilidadAuto de venta-create.js).
  */
 const { test, expect } = require('playwright/test');
-const {
-    searchAndSelectClient,
-    activarFiltroStock,
-    addProduct,
-    ensureVendedorSeleccionado,
-    TIPO_PAGO,
-    irAlPaso,
-    CTA_PRIMARIO_VISIBLE,
-} = require('./helpers');
+const { crearVenta, irAlPaso, TIPO_PAGO } = require('./helpers');
 
 test.use({ storageState: 'e2e/.auth/user.json' });
 
@@ -53,29 +45,11 @@ const NO_VIABLE_RESPONSE = {
     ],
 };
 
-/** Crea una venta descartable real (cliente + producto de QA, Efectivo) y devuelve su Id. */
-async function crearVentaThrowaway(page) {
-    await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-    await irAlPaso(page, 'cliente');
-
-    const client = await searchAndSelectClient(page);
-    test.skip(!client, 'El entorno no expone cliente de QA para el autocompletado.');
-
-    await irAlPaso(page, 'productos');
-    await activarFiltroStock(page);
-    const product = await addProduct(page, 'an');
-    test.skip(!product, 'El entorno no expone producto con stock para QA.');
-
-    await irAlPaso(page, 'pago');
-    await page.locator('#select-tipo-pago').selectOption(TIPO_PAGO.Efectivo);
-    await irAlPaso(page, 'revision');
-    await ensureVendedorSeleccionado(page);
-    await page.locator(CTA_PRIMARIO_VISIBLE).first().click();
-    await page.waitForURL(/\/Venta\/(Details|Edit)\/\d+/, { timeout: 20_000 });
-    const id = page.url().match(/\/(?:Details|Edit)\/(\d+)/)?.[1];
-    expect(id).toBeTruthy();
-    return id;
+/** Venta descartable real (Efectivo, cliente y producto de QA). */
+async function crearVentaDescartable(page) {
+    const id = await crearVenta(page);
+    test.skip(!id, 'El entorno no expone cliente o producto con stock para QA.');
+    return String(id);
 }
 
 /**
@@ -117,29 +91,18 @@ function mockEditConCreditoPersonal(page, editUrl, { conExcepcion }) {
 }
 
 /**
- * Dispara el 'submit' nativo del form. Se usa en lugar de clickear el botón real
- * porque llegar al paso "Revisión" habilitado por UI requiere además que el
- * configurador embebido de crédito confirme un plan (creditoValidado/"configurado",
- * gating de venta-page-wizard.js) — una precondición de UX totalmente aparte del
- * guard bajo prueba acá.
- *
- * venta-page-wizard.js también engancha su propio listener 'submit' en el mismo
- * form: si el paso activo no es "revision" convierte el submit en un simple
- * "avanzar paso" (event.preventDefault + avanzar()), lo que enmascararía el guard
- * de venta-create.js bajo prueba. window.VentaWizard.setActiveStep('revision') es
- * la API pública que el propio wizard expone (venta-page-wizard.js) para mover el
- * paso activo; se usa acá para posicionar el wizard sin depender del gating de
- * creditoValidado, que es una precondición de UX distinta del guard que se prueba.
+ * Dispara el 'submit' nativo del form desde «Revisar y confirmar». No se toca el botón porque llegar a ese paso exige además
+ * tener guardadas las cuotas del crédito, que es una condición distinta del freno que se prueba acá.
  */
 async function submitVentaForm(page) {
     await page.evaluate(() => {
-        window.VentaWizard?.setActiveStep?.('revision');
+        window.VentaWizard?.setActiveStep?.('revisar');
         document.getElementById('venta-form')?.requestSubmit();
     });
 }
 
 test('excepción documental hidratada al recargar Edit: no vuelve a bloquear el submit final', async ({ page }) => {
-    const id = await crearVentaThrowaway(page);
+    const id = await crearVentaDescartable(page);
     const editUrl = `/Venta/Edit/${id}`;
 
     await mockEditConCreditoPersonal(page, editUrl, { conExcepcion: true });
@@ -152,15 +115,15 @@ test('excepción documental hidratada al recargar Edit: no vuelve a bloquear el 
     await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('#select-tipo-pago')).toHaveValue(TIPO_PAGO.CreditoPersonal);
 
-    await irAlPaso(page, 'credito');
+    await irAlPaso(page, 'pago');
     await expect(page.locator('#step-panel-credito')).toBeVisible();
 
     // Hidratación: la confirmación de "excepción aplicada" debe aparecer sola, sin que
     // el operador haya tocado "Aplicar Excepción" ni "Aplicar y continuar".
     // VENTA-CREDITO-REDESIGN-VISUAL-IMPLEMENTACION-01 retiró #excepcion-aplicada-badge:
-    // la fila "Documentación — exceptuada" de Otros motivos (mostrarMotivos(), categoría 1
+    // la fila «Documentación: se sigue con excepción» de Otros motivos (mostrarMotivos(), categoría 1
     // emerald) es ahora la única confirmación visible del hecho.
-    const badge = page.getByText('Documentación — exceptuada');
+    const badge = page.getByText('Documentación: se sigue con excepción');
     await expect(badge).toBeVisible({ timeout: 10_000 });
 
     const txtMotivo = page.locator('#txt-excepcion-documental');
@@ -172,8 +135,6 @@ test('excepción documental hidratada al recargar Edit: no vuelve a bloquear el 
     // excepción hidratada no debe reaparecer el panel de "aplicar excepción" vacío.
     await expect(page.locator('#panel-excepcion-inactiva')).toBeHidden();
 
-    await ensureVendedorSeleccionado(page);
-
     const postSubmit = page.waitForRequest(
         (req) => req.method() === 'POST' && new RegExp(`${editUrl}$`).test(new URL(req.url()).pathname),
         { timeout: 10_000 }
@@ -181,13 +142,13 @@ test('excepción documental hidratada al recargar Edit: no vuelve a bloquear el 
     await submitVentaForm(page);
 
     // La aserción central del fix: el guard de submit ya no debe interceptar el
-    // envío (antes del fix, ningún POST llegaba a salir y el wizard rebotaba al
-    // paso "Crédito" sin enviar nada).
+    // envío (antes del fix, ningún POST llegaba a salir y se volvía al crédito
+    // sin enviar nada).
     await expect(postSubmit).resolves.toBeTruthy();
 });
 
 test('sin excepción documental registrada: el submit sigue bloqueado si la prevalidación es No viable (regresión inversa)', async ({ page }) => {
-    const id = await crearVentaThrowaway(page);
+    const id = await crearVentaDescartable(page);
     const editUrl = `/Venta/Edit/${id}`;
 
     await mockEditConCreditoPersonal(page, editUrl, { conExcepcion: false });
@@ -200,10 +161,9 @@ test('sin excepción documental registrada: el submit sigue bloqueado si la prev
     await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
     await expect(page.locator('#select-tipo-pago')).toHaveValue(TIPO_PAGO.CreditoPersonal);
 
-    await irAlPaso(page, 'credito');
+    await irAlPaso(page, 'pago');
     await expect(page.locator('#panel-resultado-verificacion')).toBeVisible({ timeout: 10_000 });
     await expect(page.locator('#excepcion-aplicada-badge')).toHaveCount(0);
-    await ensureVendedorSeleccionado(page);
 
     let posteo = false;
     const onRequest = (req) => {
@@ -215,8 +175,8 @@ test('sin excepción documental registrada: el submit sigue bloqueado si la prev
 
     // El guard original sigue vigente: sin excepción, el submit se cancela
     // client-side (mismo mensaje que emite venta-create.js) y no sale ningún POST;
-    // el wizard vuelve a mostrar el paso "Crédito" en vez de avanzar.
-    await expect(page.locator('#venta-create-feedback-slot')).toContainText('Revisá la verificación crediticia antes de continuar.', { timeout: 5_000 });
+    // se vuelve a abrir «Forma de pago» en el crédito.
+    await expect(page.locator('#venta-create-feedback-slot')).toContainText('El cliente no cumple los requisitos para este crédito.', { timeout: 5_000 });
     await expect(page.locator('#step-panel-credito')).toBeVisible();
     expect(posteo).toBe(false);
 

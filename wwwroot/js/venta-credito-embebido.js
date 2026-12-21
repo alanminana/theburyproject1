@@ -1,61 +1,43 @@
 /**
  * venta-credito-embebido.js
- * Orquesta el configurador canónico de Crédito Personal embebido dentro del paso
- * "Crédito" del wizard de Venta (Crear y Editar). No calcula nada: delega todo en
- * /Credito/ConfigurarVenta (embedded=true) y /ContratoVentaCredito/Generar, los mismos
- * endpoints server-authoritative que usa la página standalone ConfigurarVenta_tw (ver
- * configurar-venta-credito.js, reutilizado tal cual sobre el fragmento inyectado).
+ * Cuotas del crédito personal dentro del paso «Forma de pago» de una venta. No calcula nada: usa /Credito/ConfigurarVenta
+ * (embedded=true) y /ContratoVentaCredito/Generar, los mismos endpoints que la página ConfigurarVenta_tw (configurar-venta-credito.js
+ * trabaja igual sobre el fragmento inyectado).
  *
- * Responsabilidades:
- *  - En Crear, persistir el borrador (venta + crédito pendiente) la primera vez que hace
- *    falta, vía /Venta/CreateAjax, y desde ahí mutar el wizard a modo Editar (mismo
- *    borrador) para que el submit final no cree una segunda venta.
- *  - Cargar el fragmento embebido (GET ConfigurarVenta?embedded=true) e inicializarlo.
- *  - "Confirmar crédito" y "Generar contrato" por fetch (sin submits de página completa).
- *  - Emitir venta:credito-validado {configurado:true} sólo tras una configuración
- *    server-side válida, y volver a false ante cualquier cambio relevante — reutilizando
- *    el mismo evento que venta-create.js ya dispara al invalidar cliente/productos/pago.
+ *  - Las cuotas se eligen sobre una venta guardada. Si todavía no hay crédito guardado, se pide con el botón «Elegir las cuotas»
+ *    (/Venta/EditAjax o, en un alta, /Venta/CreateAjax): elegir la forma de pago en la lista, por sí solo, no guarda nada.
+ *  - En un alta, desde ahí el formulario sigue como edición de esa misma venta, para que el envío final no cree otra.
+ *  - Guardar las cuotas y generar el contrato van por fetch. El contrato se muestra en «Revisar y confirmar».
+ *  - Emite venta:credito-validado {configurado:true} solo si el servidor dice que quedó configurado.
  */
 (function () {
     'use strict';
 
-    const root = document.getElementById('venta-create-page') || document.getElementById('venta-edit-page');
-    if (!root) return;
-
-    const ventaModule = window.VentaModule || {};
     const ventaForm = document.getElementById('venta-form');
     const contenedor = document.getElementById('credito-embebido-contenedor');
     const cargandoEl = document.getElementById('credito-embebido-cargando');
     const errorBox = document.getElementById('credito-embebido-error');
     const pagoSelect = document.getElementById('select-tipo-pago');
-    const stepBtnCredito = document.getElementById('step-btn-credito');
+    const btnElegir = document.getElementById('btn-elegir-cuotas');
+    const panel = document.getElementById('panel-configuracion-credito');
 
     if (!ventaForm || !contenedor) return;
 
-    // Delegado a VentaModule.requiereCredito (venta-module.js), compartido con
-    // venta-page-wizard.js: misma condición sobre el mismo #select-tipo-pago, antes
-    // duplicada en ambos archivos. Fallback inline por si VentaModule no cargó.
-    function requiereCredito() {
-        return typeof ventaModule.requiereCredito === 'function'
-            ? ventaModule.requiereCredito(pagoSelect)
-            : pagoSelect?.value === pagoSelect?.dataset.creditoPersonalValue;
-    }
+    const requiereCredito = () => window.VentaWizard?.requiereCredito?.()
+        ?? pagoSelect?.value === pagoSelect?.dataset.creditoPersonalValue;
+    const pasoActivo = () => window.VentaWizard?.pasoActivo?.();
 
     function show(el) { el?.classList.remove('hidden'); }
     function hide(el) { el?.classList.add('hidden'); }
-
-    // #credito-embebido-cargando es flex, no block: 'hidden' no puede convivir con esa
-    // utility en el markup (conflicto de cascada real) — alternar ambas clases explícito.
-    function showFlex(el) { el?.classList.remove('hidden'); el?.classList.add('flex'); }
-    function hideFlex(el) { el?.classList.add('hidden'); el?.classList.remove('flex'); }
 
     let ventaId = window.ventaInicial?.id || null;
     let creditoId = window.ventaInicial?.creditoId || null;
     let configurado = window.ventaInicial?.creditoConfigurado === true;
     let cargado = false;   // el fragmento inyectado refleja el estado vigente del servidor
     let enCurso = false;   // fetch de carga en curso (evita solicitudes superpuestas)
-    // Aunque ventaId/creditoId ya existan (se creó el borrador la primera vez que se
-    // entró al paso Crédito), un cambio posterior de cliente/productos/pago sólo vive en
+    // Hay cuotas para mostrar: la venta ya tenía su crédito guardado o se pidió con el botón.
+    let solicitado = Boolean(ventaId && creditoId);
+    // Aunque ventaId/creditoId ya existan (se guardó la venta al elegir las cuotas), un cambio posterior de cliente/productos/pago sólo vive en
     // el JS del wizard hasta el submit final: el total que lee el servidor sigue siendo
     // el viejo. Sin volver a sincronizar el borrador antes de recargar el fragmento, el
     // configurador mostraría un monto/plan desactualizado aunque "configurado" ya esté
@@ -72,33 +54,48 @@
     // El mismo evento que venta-create.js dispara al invalidar elegibilidad ante cambios
     // de cliente/productos/pago (invalidarVerificacionCrediticia) también nos avisa a
     // nosotros: el fragmento cacheado quedó desactualizado (total/productos distintos) y
-    // hay que recargarlo (con el borrador resincronizado) la próxima vez que el operador
-    // entre al paso Crédito. Se ignoran los eventos que originamos nosotros mismos (editar
+    // hay que recargarlo (con la venta vuelta a guardar) la próxima vez que se abra
+    // Forma de pago. Se ignoran los eventos que originamos nosotros mismos (editar
     // anticipo/cuotas no invalida el fragmento en sí, sólo el "configurado").
     document.addEventListener('venta:credito-validado', (event) => {
         if (event.detail && event.detail.configurado === false && !event.detail.origenEmbebido) {
-            console.debug('[venta-credito-embebido] Fragmento invalidado por evento externo', event.detail);
             cargado = false;
+            configurado = false;
             if (ventaId && creditoId) debeResincronizarBorrador = true;
-
-            // BUG reportado: confirmar la excepción documental (u otro evento externo que
-            // invalide el fragmento) dispara este mismo evento SIN que el operador cambie
-            // de pestaña. El único disparador de recarga hasta ahora era "llegar" al paso
-            // Crédito (click de tab o venta:wizard-paso-activo) — si ya estábamos parados
-            // en él, marcar cargado=false no alcanza: el panel queda vacío hasta que el
-            // operador se va a otra pestaña y vuelve. Si el paso Crédito ya está activo,
-            // recargar ahora mismo en vez de esperar una llegada que no va a ocurrir.
-            if (stepBtnCredito?.getAttribute('aria-selected') === 'true' && !stepBtnCredito.disabled) {
-                cargarConfigurador();
-            }
+            // Si el paso ya está abierto (p. ej. se acaba de aplicar la excepción documental) no va a haber una «llegada» que lo recargue.
+            cargarSiCorresponde();
         }
+    });
+
+    // Cambiar de forma de pago empieza de nuevo: volver a crédito personal pide otra vez las cuotas.
+    pagoSelect?.addEventListener('change', () => {
+        solicitado = false;
+        contenedor.replaceChildren();
+        ocultarError();
+        actualizarBoton();
+    });
+
+    function actualizarBoton() {
+        btnElegir?.classList.toggle('hidden', enCurso || contenedor.childElementCount > 0);
+    }
+
+    function cargarSiCorresponde() {
+        if (solicitado && !cargado && requiereCredito() && ['pago', 'revisar'].includes(pasoActivo())) cargarConfigurador();
+    }
+
+    btnElegir?.addEventListener('click', async () => {
+        solicitado = true;
+        window.VentaWizard?.avisar?.('');
+        await cargarConfigurador();
+        // El botón pulsado desaparece: el foco sigue en las cuotas, o en el botón si no se pudieron traer.
+        (cargado ? panel : btnElegir)?.focus();
     });
 
     // Modal "Completar datos del cliente" (cliente-datos-contractuales.js): una vez guardados, el
     // servidor vuelve a evaluar los faltantes al recargar el fragmento (nunca se asume nada acá).
     document.addEventListener('cliente:datos-contractuales-guardados', () => {
         cargado = false;
-        if (requiereCredito() && !stepBtnCredito?.disabled) cargarConfigurador();
+        cargarSiCorresponde();
     });
 
     // El guardado del borrador (EditAjax/CreateAjax, ver asegurarBorradorPersistido) puede
@@ -109,7 +106,7 @@
     function mensajeControladoNoViable(detalle) {
         if (!detalle) return detalle;
         if (detalle.includes('OPERACIÓN NO VIABLE') || detalle.includes('Requisitos pendientes:')) {
-            return 'El cliente no cumple los requisitos mínimos para Crédito Personal. Revisá el detalle arriba antes de continuar.';
+            return 'El cliente no cumple los requisitos para crédito personal. Arriba está lo que falta.';
         }
         return detalle;
     }
@@ -118,10 +115,13 @@
         if (!errorBox) return;
         errorBox.textContent = mensajeControladoNoViable(mensaje);
         show(errorBox);
+        // El contrato se genera en «Revisar y confirmar», donde este aviso no se ve: va también sobre los botones.
+        if (pasoActivo() === 'revisar') window.VentaWizard?.avisar?.(errorBox.textContent);
     }
 
     function ocultarError() {
         hide(errorBox);
+        if (errorBox) errorBox.textContent = '';
     }
 
     // ── Persistir el borrador la primera vez que hace falta ────────────────
@@ -151,7 +151,7 @@
                 body: params.toString()
             });
         } catch {
-            mostrarError('No se pudo contactar al servidor para preparar la venta.');
+            mostrarError('No se pudo guardar la venta: falló la conexión. Probá de nuevo.');
             return false;
         }
 
@@ -166,7 +166,7 @@
 
         if (!data || !data.success || !data.creditoId) {
             const detalle = data?.errors ? Object.values(data.errors).flat().join(' ') : data?.message;
-            mostrarError(detalle || 'No se pudo preparar la venta para configurar el crédito.');
+            mostrarError(detalle || 'No se pudo guardar la venta para elegir las cuotas.');
             return false;
         }
 
@@ -192,7 +192,6 @@
 
         const hdnRowVersion = ventaForm.querySelector('input[name="RowVersion"]');
         if (hdnRowVersion && data.rowVersion) {
-            console.debug('[venta-credito-embebido] RowVersion resincronizado desde ' + url, { anterior: hdnRowVersion.value, nuevo: data.rowVersion });
             hdnRowVersion.value = data.rowVersion;
         }
 
@@ -211,7 +210,8 @@
         if (enCurso || !requiereCredito()) return;
         enCurso = true;
         ocultarError();
-        showFlex(cargandoEl);
+        show(cargandoEl);
+        actualizarBoton();
 
         try {
             const ok = await asegurarBorradorPersistido();
@@ -228,7 +228,7 @@
                     debeResincronizarBorrador = true;
                     return 'reintentar';
                 }
-                mostrarError(data?.message || 'No se pudo cargar la configuración del crédito.');
+                mostrarError(data?.message || 'No se pudieron traer las cuotas del crédito.');
                 cargado = false;
                 return;
             }
@@ -257,7 +257,6 @@
             const rowVersionActual = contenedor.querySelector('#hdn-venta-row-version')?.value;
             const hdnRowVersion = ventaForm.querySelector('input[name="RowVersion"]');
             if (rowVersionActual && hdnRowVersion) {
-                console.debug('[venta-credito-embebido] RowVersion resincronizado desde fragmento ConfigurarVenta', { anterior: hdnRowVersion.value, nuevo: rowVersionActual });
                 hdnRowVersion.value = rowVersionActual;
             } else if (!rowVersionActual) {
                 console.warn('[venta-credito-embebido] El fragmento de ConfigurarVenta no trajo #hdn-venta-row-version: el RowVersion del wizard puede quedar desactualizado.');
@@ -276,26 +275,18 @@
             const yaConfigurado = contenedor.querySelector('[data-credito-embebido-ya-configurado]') != null;
             if (yaConfigurado !== configurado) dispatchConfigurado(yaConfigurado);
         } catch {
-            mostrarError('No se pudo contactar al servidor para cargar la configuración del crédito.');
+            mostrarError('No se pudieron traer las cuotas: falló la conexión. Probá de nuevo.');
             cargado = false;
         } finally {
             enCurso = false;
-            hideFlex(cargandoEl);
+            hide(cargandoEl);
+            actualizarBoton();
         }
     }
 
-    // ── Mover la documentación contractual a Revisión ──────────────────────
-    // VENTA-CREDITO-ARQUITECTURA-VISUAL-02 (§7): el fragmento inyectado siempre trae la
-    // sección contractual dentro de #credito-embebido-contenedor (paso Crédito), porque
-    // es donde llega la respuesta del fetch — no hay forma de que el servidor la renderice
-    // ya ubicada en otro paso. Se reubica acá en tiempo de ejecución: mismo nodo real
-    // (mismos ids/data-hooks/listeners, ya conectados por wireBotonesEmbebidos justo
-    // antes), sólo cambia su posición en el árbol. appendChild lo desconecta de
-    // #credito-embebido-contenedor automáticamente (un nodo no puede tener dos padres) —
-    // Crédito deja de mostrarlo sin que se duplique en ningún lado. El slot se limpia
-    // antes de recibir el nodo fresco porque cada recarga del fragmento reconstruye una
-    // sección contractual nueva (innerHTML completo): sin esto, la versión previa movida
-    // quedaría huérfana pero igual visible (stale) en Revisión.
+    // ── El contrato se muestra en «Revisar y confirmar» ────────────────────
+    // El fragmento trae la sección del contrato junto a las cuotas. Se mueve el mismo nodo, ya conectado por wireBotonesEmbebidos:
+    // no se duplica. El destino se vacía antes porque cada recarga trae una sección nueva.
     function moverContratoARevision() {
         const seccionContrato = contenedor.querySelector('[data-credito-embebido-contrato-seccion]');
         const destino = document.getElementById('revision-credito-contrato-slot');
@@ -309,20 +300,13 @@
         // Guarda por fetch, sin submit: input-rules.js frena el click si hay un importe ambiguo (anticipo, gastos, dólares).
         btnConfirmar?.setAttribute('data-exige-montos', '#credito-embebido-contenedor');
         const feedback = contenedor.querySelector('#credito-embebido-confirmar-feedback');
-        // VENTA-CREDITO-ARQUITECTURA-VISUAL-02 (§9): sólo existe en el markup cuando el
-        // servidor ya confirma Model.CreditoEstaConfigurado (ver _ConfigurarVentaEmbebida.cshtml)
-        // — no hace falta ningún estado JS adicional para decidir si mostrarlo.
-        const btnContinuarRevision = contenedor.querySelector('[data-credito-embebido-continuar-revision]');
-        btnContinuarRevision?.addEventListener('click', () => {
-            window.VentaWizard?.setActiveStep?.('revision');
-            document.getElementById('step-btn-revision')?.focus({ preventScroll: true });
-            document.getElementById('step-panel-revision')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
+        // «Continuar» ya está siempre en el mismo lugar: el botón propio del fragmento sobra.
+        contenedor.querySelector('[data-credito-embebido-continuar-revision]')?.setAttribute('hidden', '');
 
         btnConfirmar?.addEventListener('click', async () => {
             btnConfirmar.disabled = true;
             if (feedback) {
-                feedback.textContent = 'Guardando configuración…';
+                feedback.textContent = 'Guardando las cuotas…';
                 show(feedback);
             }
             ocultarError();
@@ -337,6 +321,7 @@
             // Recarga fresca: el servidor decide si el crédito quedó Configurado y si el
             // contrato ya puede generarse. No se asume nada del lado del navegador.
             await cargarConfigurador();
+            panel?.focus();
         });
 
         const btnContrato = contenedor.querySelector('[data-credito-embebido-generar-contrato]');
@@ -351,6 +336,7 @@
             const ventanaContrato = abrirPestanaReservada();
             btnContrato.disabled = true;
             ocultarError();
+            window.VentaWizard?.avisar?.('');
 
             const verUrl = await generarContratoEmbebido();
             if (verUrl) {
@@ -361,7 +347,11 @@
 
             // Recarga fresca: el servidor decide si el contrato quedó generado (o si sigue
             // faltando algún dato contractual) — nunca se asume nada del lado del navegador.
+            const fallo = verUrl ? '' : errorBox?.textContent;
             await cargarConfigurador();
+            if (fallo) mostrarError(fallo);
+            // El botón pulsado se reemplaza: el foco sigue en el contrato.
+            document.querySelector('#revision-credito-contrato-slot :is(a, button)')?.focus();
         });
     }
 
@@ -441,12 +431,12 @@
                 contenedor.dispatchEvent(new CustomEvent('credito:cotizacion-cambio', { detail: data }));
             }
             if (!resp.ok || !data?.success) {
-                mostrarError(data?.message || (data?.errors && Object.values(data.errors).flat().join(' ')) || 'No se pudo confirmar el crédito. Revisá los valores.');
+                mostrarError(data?.message || (data?.errors && Object.values(data.errors).flat().join(' ')) || 'No se pudieron guardar las cuotas. Revisá los datos.');
                 return false;
             }
             return true;
         } catch {
-            mostrarError('No se pudo contactar al servidor para confirmar el crédito.');
+            mostrarError('No se pudieron guardar las cuotas: falló la conexión. Probá de nuevo.');
             return false;
         }
     }
@@ -472,31 +462,12 @@
             }
             return data.verUrl || null;
         } catch {
-            mostrarError('No se pudo contactar al servidor para generar el contrato.');
+            mostrarError('No se pudo generar el contrato: falló la conexión. Probá de nuevo.');
             return null;
         }
     }
 
-    stepBtnCredito?.addEventListener('click', () => {
-        if (stepBtnCredito.disabled) return;
-        if (!cargado) cargarConfigurador();
-    });
-
-    // Cubre llegar al paso "Crédito" sin clickear la pestaña (p.ej. el botón primario
-    // "Continuar a crédito" desde Pago, que navega vía avanzar()/setActiveStep()): sin
-    // este listener el fragmento nunca se pedía y el panel quedaba vacío.
-    //
-    // VENTA-CREDITO-ARQUITECTURA-VISUAL-02: también cubre llegar directo a "Revisión" sin
-    // pasar por Crédito — posible en Edición, donde creditoValidado ya arranca en true
-    // (Model.CreditoConfigurado sembrado) y la pestaña Revisión queda habilitada desde el
-    // inicio. Sin este fetch el espejo financiero/evaluación de Revisión (ver
-    // actualizarPlanResumen/actualizarSemaforo en configurar-venta-credito.js) se queda en
-    // ceros porque esos valores sólo existen una vez que este mismo fragmento se cargó al
-    // menos una vez. Sigue siendo el único fetch (cargarConfigurador ya es idempotente vía
-    // `cargado`) — Revisión nunca dispara uno propio.
-    document.addEventListener('venta:wizard-paso-activo', (event) => {
-        if (event.detail?.step !== 'credito' && event.detail?.step !== 'revision') return;
-        if (stepBtnCredito?.disabled) return;
-        if (!cargado) cargarConfigurador();
-    });
+    // Al abrir Forma de pago se muestran las cuotas guardadas; en «Revisar» hacen falta para el resumen del crédito y el contrato.
+    document.addEventListener('venta:wizard-paso-activo', cargarSiCorresponde);
+    actualizarBoton();
 })();

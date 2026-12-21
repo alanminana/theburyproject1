@@ -19,41 +19,18 @@ public class VentaWizardAccessibilityContractTests
     }
 
     [Fact]
-    public void CreateShowsCotizarStepBeforeClienteUsingTheReusableQuotationPartial()
+    public void ElFormularioDeLaVenta_NoTraeElCotizador()
     {
+        // Nueva venta muestra el cotizador directamente (Create_tw); este formulario completa o corrige una venta que ya existe.
         var partial = ReadView("_VentaWizardForm.cshtml");
 
-        Assert.Contains("id=\"step-btn-cotizar\"", partial);
-        Assert.Contains("id=\"step-panel-cotizar\"", partial);
-        Assert.Contains("aria-controls=\"step-panel-cotizar\"", partial);
-        Assert.Contains("aria-labelledby=\"step-btn-cotizar\"", partial);
-        Assert.Contains("data-step=\"cotizar\"", partial);
-        // Reutiliza el flujo canónico de Cotización, no una copia del markup.
-        Assert.Contains("<partial name=\"~/Views/Cotizacion/_CotizadorForm.cshtml\" />", partial);
-
-        // Cotizar se renderiza antes que Cliente, tanto la pestaña como el panel.
-        Assert.True(
-            partial.IndexOf("id=\"step-btn-cotizar\"", StringComparison.Ordinal)
-            < partial.IndexOf("id=\"step-btn-cliente\"", StringComparison.Ordinal),
-            "La pestaña Cotizar debe renderizarse antes que Cliente.");
-        Assert.True(
-            partial.IndexOf("id=\"step-panel-cotizar\"", StringComparison.Ordinal)
-            < partial.IndexOf("id=\"step-panel-cliente\"", StringComparison.Ordinal),
-            "El panel Cotizar debe renderizarse antes que el de Cliente.");
+        Assert.DoesNotContain("_CotizadorForm", partial);
+        Assert.DoesNotContain("step-panel-cotizar", partial);
     }
 
     [Fact]
-    public void CotizarStepIsRenderedOnlyWhenCreatingTheOperation()
+    public void EditDoesNotLoadQuotationAssets()
     {
-        var partial = ReadView("_VentaWizardForm.cshtml");
-
-        // El parcial es compartido con Edit: Cotizar depende de `pasoCotizar`,
-        // derivado de `esEdicion` (Model.Id > 0).
-        Assert.Contains("var esEdicion = Model.Id > 0;", partial);
-        Assert.Contains("var pasoCotizar = !esEdicion;", partial);
-        Assert.Contains("@if (pasoCotizar)", partial);
-
-        // Edit no trae los assets del cotizador.
         var edit = ReadView("Edit_tw.cshtml");
         Assert.DoesNotContain("cotizacion-simulador", edit);
         Assert.DoesNotContain("_CotizadorForm", edit);
@@ -101,41 +78,38 @@ public class VentaWizardAccessibilityContractTests
     }
 
     [Fact]
-    public void WizardScriptKeepsCotizarStepEnabledAndDelegatesItsPrimaryAction()
+    public void WizardScriptOnlyKnowsTheFourSteps()
     {
         var wizardScript = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "venta-page-wizard.js"));
 
-        Assert.Contains("cotizar: () => true", wizardScript);
-        Assert.Contains("simular-cotizacion", wizardScript);
-        Assert.Contains("cotizacion-simular", wizardScript);
-        // El resumen de la venta no debe pisar los totales del cotizador.
-        Assert.Contains("COTIZADOR_SELECTOR", wizardScript);
+        Assert.Contains("const PASOS = ['productos', 'pago', 'entrega', 'revisar'];", wizardScript);
+        Assert.DoesNotContain("cotizar", wizardScript);
+        Assert.DoesNotContain("cotizacion-simular", wizardScript);
     }
 
     [Fact]
-    public void SharedWizardHasAccessibleDocumentationModalAndTabList()
+    public void DocumentacionDelCredito_EsUnDialogoNativoConTituloEtiquetasYEstado()
     {
         var partial = ReadView("_VentaWizardForm.cshtml");
 
-        Assert.Contains("class=\"venta-wizard-tablist", partial);
-        Assert.Contains("role=\"dialog\"", partial);
-        Assert.Contains("aria-modal=\"true\"", partial);
+        Assert.Contains("<dialog id=\"modal-documentacion\"", partial);
         Assert.Contains("aria-labelledby=\"modal-documentacion-titulo\"", partial);
         Assert.Contains("id=\"modal-documentacion-titulo\"", partial);
+        Assert.Contains("data-dialogo-abrir=\"modal-documentacion\"", partial);
+        Assert.Contains("<label for=\"select-tipo-documento\">", partial);
+        Assert.Contains("<label for=\"input-doc-archivo\">", partial);
+        Assert.Matches("id=\"doc-upload-feedback\"[^>]*role=\"status\"", partial);
+        // Se sube por separado: no puede quedar dentro del formulario de la venta.
+        Assert.True(partial.IndexOf("</form>", StringComparison.Ordinal) < partial.IndexOf("<dialog id=\"modal-documentacion\"", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void SharedScriptsMaintainModalFocusAndTabKeyboardNavigation()
+    public void SharedModalScriptReturnsFocusAndTrapsTab()
     {
-        var root = FindRepoRoot();
-        var modalScript = File.ReadAllText(Path.Combine(root, "wwwroot", "js", "venta-module.js"));
-        var wizardScript = File.ReadAllText(Path.Combine(root, "wwwroot", "js", "venta-page-wizard.js"));
+        var modalScript = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "venta-module.js"));
 
         Assert.Contains("triggerElement.focus()", modalScript);
         Assert.Contains("event.key !== 'Tab'", modalScript);
-        Assert.Contains("actualizarNumeracionPasos", wizardScript);
-        Assert.Contains("event.key === 'ArrowRight'", wizardScript);
-        Assert.Contains("event.key === 'Home'", wizardScript);
     }
 
     [Fact]

@@ -18,20 +18,17 @@
         return Number.parseInt(opcion?.value, 10) === 1 ? 'USD' : 'ARS';
     }
 
-    function fila(etiqueta, valor, clase) {
+    function fila(etiqueta, valor) {
         const div = document.createElement('div');
-        div.className = 'flex justify-between gap-4';
         const a = document.createElement('span');
-        a.className = 'text-slate-400';
         a.textContent = etiqueta;
-        const b = document.createElement('span');
-        b.className = clase || 'font-semibold text-slate-200';
+        const b = document.createElement('strong');
         b.textContent = valor;
         div.append(a, b);
         return div;
     }
 
-    // Una venta en USD se confirma y se factura en el mismo paso (VP-05): «Facturar al confirmar» queda tildado y fijo.
+    // Una venta en USD se confirma y se factura en el mismo paso (VP-05): «Facturar ahora» queda tildado y fijo.
     function sincronizarFacturar(enUsd) {
         const check = document.getElementById('chk-facturar');
         if (!check) return;
@@ -48,11 +45,12 @@
         if (enUsd && !nota) {
             nota = document.createElement('p');
             nota.id = 'rev-facturar-usd';
-            nota.className = 'mt-2 text-xs text-amber-200';
-            nota.textContent = 'Venta en dólares: se confirma y se factura (en pesos) en el mismo paso.';
+            nota.className = 'erp-campo__ayuda';
+            nota.textContent = 'Una venta en dólares se factura (en pesos) al confirmarla.';
             check.closest('#rev-facturar-opcion')?.appendChild(nota);
         }
         if (nota) nota.hidden = !enUsd;
+        window.VentaWizard?.refreshStepGating?.();
     }
 
     // Moneda de cobro (fase 4.8): en una venta en USD los billetes se comparan con el total pactado en US$.
@@ -74,7 +72,7 @@
         }
         if (!moneda.disponible) {
             destino.hidden = !enUsd || !moneda.motivo;
-            if (moneda.motivo) destino.append(fila('Dólares', moneda.motivo, 'text-amber-200 text-right'));
+            if (moneda.motivo) destino.append(fila('Dólares', moneda.motivo));
             return;
         }
         destino.hidden = false;
@@ -82,7 +80,7 @@
             + (moneda.cotizacionFechaUtc ? ` · ${fecha.format(new Date(moneda.cotizacionFechaUtc))}` : '');
         if (enUsd) {
             // En el asistente nada está pactado todavía: el total en US$ queda fijo al confirmar y facturar.
-            destino.append(fila('Total en dólares (se fija al confirmar)', dolares(moneda.totalUsd), 'font-bold text-white'));
+            destino.append(fila('Total en dólares (se fija al confirmar)', dolares(moneda.totalUsd)));
             if (moneda.descuentoUsd) destino.append(fila('Descuento', `-${dolares(moneda.descuentoUsd)}`));
             if (moneda.ajusteMedioPagoUsd) destino.append(fila(moneda.ajusteMedioPagoUsd < 0 ? 'Descuento por medio' : 'Recargo por medio', dolares(moneda.ajusteMedioPagoUsd)));
             if (moneda.armadosUsd) destino.append(fila('Armados', dolares(moneda.armadosUsd)));
@@ -92,7 +90,7 @@
         } else {
             // Venta en pesos: equivalentes informativos («≈») del total y de lo que lo compone, a la misma cotización.
             const aprox = (v) => `≈ ${dolares(v)}`;
-            destino.append(fila('Equivalente en dólares (informativo)', aprox(moneda.totalUsd), 'font-semibold text-white'));
+            destino.append(fila('Equivalente en dólares (informativo)', aprox(moneda.totalUsd)));
             if (moneda.descuentoUsd) destino.append(fila('Descuento', `≈ -${dolares(moneda.descuentoUsd)}`));
             if (moneda.ajusteMedioPagoUsd) destino.append(fila(moneda.ajusteMedioPagoUsd < 0 ? 'Descuento por medio' : 'Recargo por medio', aprox(moneda.ajusteMedioPagoUsd)));
             if (moneda.armadosUsd) destino.append(fila('Armados', aprox(moneda.armadosUsd)));

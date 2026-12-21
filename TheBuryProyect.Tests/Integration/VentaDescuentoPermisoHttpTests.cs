@@ -33,19 +33,17 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
     // =====================================================================
 
     [Fact]
-    public async Task Create_SinPermisoDescuento_NoRenderizaControlesDeDescuento_NiEnVentaNiEnElCotizador()
+    public async Task Cotizador_SinPermisoDescuento_NoRenderizaControlesDeDescuento()
     {
         await _factory.SeedUserWithVentaSinDescuentoAsync();
         await SeedCajaAbiertaAsync();
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaSinDescuentoUserId);
 
-        var response = await client.GetAsync("/Venta/Create");
+        var response = await client.GetAsync("/Cotizacion");
         var html = await response.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.Contains("data-puede-descuentos=\"false\"", html);
-        Assert.DoesNotContain("id=\"txt-descuento-item\"", html);
-        Assert.DoesNotContain("data-rev-descuento", html);
         Assert.DoesNotContain("id=\"cotizacion-descuento-gral-pct\"", html);
         Assert.DoesNotContain("id=\"cotizacion-descuento-gral-importe\"", html);
         Assert.DoesNotContain("data-descuentos-ambos", html);
@@ -106,17 +104,15 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
     }
 
     [Fact]
-    public async Task Create_ConPermisoDescuento_RenderizaLosControles()
+    public async Task Cotizador_ConPermisoDescuento_RenderizaLosControles()
     {
         await _factory.SeedUserWithVentaConDescuentoAsync();
         await SeedCajaAbiertaAsync();
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.VentaConDescuentoUserId);
 
-        var html = await (await client.GetAsync("/Venta/Create")).Content.ReadAsStringAsync();
+        var html = await (await client.GetAsync("/Cotizacion")).Content.ReadAsStringAsync();
 
         Assert.Contains("data-puede-descuentos=\"true\"", html);
-        Assert.Contains("id=\"txt-descuento-item\"", html);
-        Assert.Contains("data-rev-descuento", html);
         Assert.Contains("id=\"cotizacion-descuento-gral-pct\"", html);
         Assert.Contains("id=\"cotizacion-descuento\"", html);
     }
@@ -133,6 +129,7 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
 
         Assert.Contains("data-puede-descuentos=\"false\"", html);
         Assert.DoesNotContain("id=\"txt-descuento-item\"", html);
+        Assert.DoesNotContain("data-rev-descuento", html);
         var seed = SeedJson(html);
         var linea = seed.GetProperty("detalles")[0];
         Assert.Equal(0m, linea.GetProperty("descuento").GetDecimal());   // el 10 % persistido no viaja al navegador
@@ -155,7 +152,9 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
 
         var html = await (await client.GetAsync($"/Venta/Edit/{ventaId}")).Content.ReadAsStringAsync();
 
+        Assert.Contains("data-puede-descuentos=\"true\"", html);
         Assert.Contains("id=\"txt-descuento-item\"", html);
+        Assert.Contains("data-rev-descuento", html);
         Assert.Equal(10m, SeedJson(html).GetProperty("detalles")[0].GetProperty("descuento").GetDecimal());
         Assert.Contains("500", Regex.Match(html, "<input[^>]*id=\"hdn-descuento\"[^>]*>").Value);
     }
@@ -709,7 +708,6 @@ public class VentaDescuentoPermisoHttpTests : IClassFixture<CustomWebApplication
     private Task<int> ContarVentasAsync() => ConContextoAsync(c => c.Ventas.IgnoreQueryFilters().CountAsync());
 
     private Task<int> ContarCotizacionesAsync() => ConContextoAsync(c => c.Cotizaciones.IgnoreQueryFilters().CountAsync());
-
 
     private Task<string> RowVersionAsync(int ventaId) => ConContextoAsync(async c =>
         Convert.ToBase64String((await c.Ventas.AsNoTracking().SingleAsync(v => v.Id == ventaId)).RowVersion));

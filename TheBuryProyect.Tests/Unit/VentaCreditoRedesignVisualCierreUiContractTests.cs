@@ -157,54 +157,18 @@ public sealed class VentaCreditoRedesignVisualCierreUiContractTests
         Assert.Contains("id=\"credito-embebido-contenedor\"", view);
     }
 
-    // ── CTA único: el hero global del wizard no compite con el botón real del Plan ─────
+    // ── CTA único: «Continuar» no compite con el botón real del plan ───────────────────
 
     [Fact]
-    public void VentaPageWizardJs_OcultaCtaGlobalCuandoElPlanTieneBotonEquivalente()
+    public void VentaPageWizardJs_ElBotonDeLaBarraNoRepiteLaAccionDelPlan()
     {
+        // El botón de la barra es siempre «Continuar»: el plan se guarda con el botón del propio fragmento, que es el único con ese nombre.
         var js = ReadJs("venta-page-wizard.js");
+        var view = ReadVenta("_VentaWizardForm.cshtml");
 
-        // Sólo "Verificar crédito" (SCORE todavía no corrió) no tiene botón equivalente
-        // dentro del Plan — en 'guardar-configuracion' y 'continuar-revision' el CTA
-        // global se oculta para no duplicar el CTA primario visible.
-        //
-        // COTIZACION-WORKSTATION-01: el mismo criterio se extiende al paso Cotizar. Su
-        // CTA "Simular cotización" pasó a vivir junto a la franja de Totales del
-        // cotizador (#cotizacion-simular, que este botón global ya disparaba por id),
-        // que es donde está el resumen que lo motiva; mantener además el del header
-        // dejaba la misma intención duplicada a media pantalla de distancia.
-        Assert.Contains("const ocultarCtaGlobal = (esCredito && accion !== 'verify-credit') || esCotizar;", js);
-        Assert.Contains("button.classList.toggle('hidden', ocultarCtaGlobal);", js);
-        Assert.Contains("button.hidden = ocultarCtaGlobal;", js);
-    }
-
-    // ── Sidebar contextual: sin columna dedicada durante Crédito (desktop) ─────────────
-
-    [Fact]
-    public void VentaPageWizardCss_SidebarSinColumnaDedicadaDuranteCredito()
-    {
-        var css = ReadCss("venta-page-wizard.css");
-
-        Assert.Contains("#venta-create-page[data-paso-activo=\"credito\"] #venta-form>.grid,", css);
-        Assert.Contains("#venta-edit-page[data-paso-activo=\"credito\"] #venta-form>.grid {", css);
-        Assert.Contains("#venta-create-page[data-paso-activo=\"credito\"] .vm-sidebar,", css);
-        Assert.Contains("#venta-edit-page[data-paso-activo=\"credito\"] .vm-sidebar {", css);
-
-        // El bloque de reglas de Crédito debe forzar 1 columna + sidebar no-sticky, sin
-        // depender de un breakpoint de viewport (aplica también en desktop ≥1280px,
-        // donde el resto de los pasos sí reserva columna de sidebar).
-        var idx = css.IndexOf("[data-paso-activo=\"credito\"] #venta-form>.grid,", StringComparison.Ordinal);
-        Assert.True(idx >= 0);
-        var bloque = css.Substring(idx, Math.Min(400, css.Length - idx));
-        // minmax(0, 1fr) y no `1fr` a secas: `1fr` es minmax(auto, 1fr) y el min-content de
-        // la tabla de productos (~736px) ensanchaba la columna y desbordaba el wizard a
-        // 390px (VENTA-WIZARD-MOBILE-01). Sigue siendo UNA columna.
-        Assert.Contains("grid-template-columns: minmax(0, 1fr);", bloque);
-
-        var idxSidebar = css.IndexOf("[data-paso-activo=\"credito\"] .vm-sidebar,", StringComparison.Ordinal);
-        Assert.True(idxSidebar >= 0);
-        var bloqueSidebar = css.Substring(idxSidebar, Math.Min(200, css.Length - idxSidebar));
-        Assert.Contains("position: static;", bloqueSidebar);
+        Assert.DoesNotContain("btnContinuar.textContent", js);
+        Assert.DoesNotContain("guardar-configuracion", js);
+        Assert.DoesNotContain("Guardar configuración", view);
     }
 
     [Fact]
@@ -216,7 +180,6 @@ public sealed class VentaCreditoRedesignVisualCierreUiContractTests
         var css = ReadCss("venta-page-wizard.css");
 
         Assert.DoesNotContain(".credito-embebido-cierre {", css);
-        Assert.DoesNotContain("max-width: 26rem;", css);
     }
 
     // ── Layout desktop: 4 columnas cuando el ancho recuperado alcanza ──────────────────

@@ -23,13 +23,7 @@
  * controlado. Evita depender de un cliente de QA con mora/cupo/documentación reales.
  */
 const { test, expect } = require('playwright/test');
-const {
-    searchAndSelectClient,
-    activarFiltroStock,
-    addProduct,
-    irAlPaso,
-    CTA_PRIMARIO_VISIBLE,
-} = require('./helpers');
+const { crearVenta, irAlPaso } = require('./helpers');
 
 test.use({ storageState: 'e2e/.auth/user.json' });
 
@@ -50,34 +44,11 @@ const NO_VIABLE_CON_TODAS_LAS_CATEGORIAS = {
     ],
 };
 
-/** Crea una venta descartable real (cliente + producto de QA, Efectivo) y devuelve su Id. */
-async function crearVentaThrowaway(page) {
-    await page.goto('/Venta/Create', { waitUntil: 'domcontentloaded' });
-    await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-    await irAlPaso(page, 'cliente');
-
-    const client = await searchAndSelectClient(page);
-    test.skip(!client, 'El entorno no expone cliente de QA para el autocompletado.');
-
-    await irAlPaso(page, 'productos');
-    await activarFiltroStock(page);
-    const product = await addProduct(page, 'an');
-    test.skip(!product, 'El entorno no expone producto con stock para QA.');
-
-    await irAlPaso(page, 'pago');
-    await page.locator('#select-tipo-pago').selectOption('0'); // Efectivo
-    await irAlPaso(page, 'revision');
-
-    const vendedor = page.locator('#VendedorUserId');
-    if (await vendedor.isVisible().catch(() => false) && !(await vendedor.inputValue())) {
-        await vendedor.selectOption({ index: 1 });
-    }
-
-    await page.locator(CTA_PRIMARIO_VISIBLE).first().click();
-    await page.waitForURL(/\/Venta\/(Details|Edit)\/\d+/, { timeout: 20_000 });
-    const id = page.url().match(/\/(?:Details|Edit)\/(\d+)/)?.[1];
-    expect(id).toBeTruthy();
-    return id;
+/** Venta descartable real (Efectivo, cliente y producto de QA). */
+async function crearVentaDescartable(page) {
+    const id = await crearVenta(page);
+    test.skip(!id, 'El entorno no expone cliente o producto con stock para QA.');
+    return String(id);
 }
 
 /**
@@ -101,7 +72,7 @@ function mockEditConCreditoPersonalPreseleccionado(page, editUrl) {
 
 test.describe('CREDITO-VISUAL-02A — Otros motivos vs. paneles dedicados', () => {
     test('Documentación/Cupo/Mora no se repiten cuando su panel dedicado está visible', async ({ page }) => {
-        const id = await crearVentaThrowaway(page);
+        const id = await crearVentaDescartable(page);
         const editUrl = `/Venta/Edit/${id}`;
 
         await mockEditConCreditoPersonalPreseleccionado(page, editUrl);
@@ -112,7 +83,7 @@ test.describe('CREDITO-VISUAL-02A — Otros motivos vs. paneles dedicados', () =
 
         await page.goto(editUrl, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-        await irAlPaso(page, 'credito');
+        await irAlPaso(page, 'pago');
 
         await expect(page.locator('#panel-documentacion-faltante')).toBeVisible({ timeout: 10_000 });
         await expect(page.locator('#panel-cupo-insuficiente')).toBeVisible();
@@ -128,14 +99,13 @@ test.describe('CREDITO-VISUAL-02A — Otros motivos vs. paneles dedicados', () =
         await expect(panelMotivos).not.toContainText('Cupo insuficiente');
         await expect(panelMotivos).not.toContainText('Mora activa');
 
-        // Notas libres del vendedor: sigue llamándose "Observaciones", sin cambios, pero ahora
-        // vive colapsada por defecto en un <details> nativo — hay que abrirlo para verla.
-        await page.locator('summary', { hasText: 'Observaciones' }).click();
-        await expect(page.locator('#Observaciones')).toBeVisible();
+        // Las notas libres de la venta siguen siendo «Observaciones»: están en «Revisar y confirmar», no acá.
+        await expect(page.locator('#Observaciones')).toBeHidden();
+        await expect(page.locator('[data-paso="revisar"] #Observaciones')).toHaveCount(1);
     });
 
     test('Documentación reaparece en Otros motivos si la excepción oculta su panel dedicado (fallback obligatorio)', async ({ page }) => {
-        const id = await crearVentaThrowaway(page);
+        const id = await crearVentaDescartable(page);
         const editUrl = `/Venta/Edit/${id}`;
 
         await mockEditConCreditoPersonalPreseleccionado(page, editUrl);
@@ -146,7 +116,7 @@ test.describe('CREDITO-VISUAL-02A — Otros motivos vs. paneles dedicados', () =
 
         await page.goto(editUrl, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('#venta-form')).toBeVisible({ timeout: 15_000 });
-        await irAlPaso(page, 'credito');
+        await irAlPaso(page, 'pago');
         await expect(page.locator('#panel-documentacion-faltante')).toBeVisible({ timeout: 10_000 });
 
         const panelMotivos = page.locator('#panel-motivos');

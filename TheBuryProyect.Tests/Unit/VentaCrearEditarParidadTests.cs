@@ -81,40 +81,30 @@ public class VentaCrearEditarParidadTests
         Assert.Contains("~/js/venta-create.js", edit);
     }
 
-    // ── Wizard de 4 pasos idénticos y en el mismo orden ─────────────────
+    // ── Cuatro pasos y sus bloques, en el mismo orden ───────────────────
 
     [Fact]
-    public void ParcialCompartido_TienePasoCreditoCondicionalEnOrdenCanonico()
+    public void ParcialCompartido_TieneLosBloquesDeCadaPasoEnOrden()
     {
         var partial = ReadPartial();
 
-        var pasos = new[] { "cliente", "productos", "pago", "credito", "revision" };
-        var indices = pasos
-            .Select(p => partial.IndexOf($"id=\"step-panel-{p}\"", StringComparison.Ordinal))
-            .ToArray();
-
-        for (var i = 0; i < pasos.Length; i++)
+        // Paso → bloques que contiene. El crédito personal se resuelve dentro de «Forma de pago».
+        var orden = new[]
         {
-            Assert.True(indices[i] >= 0, $"Falta step-panel-{pasos[i]} en el parcial compartido.");
-            Assert.Contains($"id=\"step-btn-{pasos[i]}\"", partial);
-            Assert.Contains($"aria-controls=\"step-panel-{pasos[i]}\"", partial);
-        }
+            "id=\"paso-productos\"", "id=\"step-panel-cliente\"", "id=\"step-panel-productos\"",
+            "id=\"paso-pago\"", "id=\"step-panel-pago\"", "id=\"step-panel-credito\"", "id=\"panel-verificacion-crediticia\"",
+            "id=\"paso-entrega\"", "id=\"step-panel-envio\"",
+            "id=\"paso-revisar\"", "id=\"step-panel-revision\""
+        };
 
-        // Orden estricto de los paneles.
-        for (var i = 1; i < indices.Length; i++)
+        var anterior = -1;
+        foreach (var marca in orden)
         {
-            Assert.True(indices[i] > indices[i - 1],
-                $"El paso {pasos[i]} debe ir después de {pasos[i - 1]}.");
+            var posicion = partial.IndexOf(marca, StringComparison.Ordinal);
+            Assert.True(posicion >= 0, $"Falta {marca} en el parcial compartido.");
+            Assert.True(posicion > anterior, $"{marca} está fuera de orden.");
+            anterior = posicion;
         }
-
-        // No hay un 5.º paso "crédito": la verificación vive dentro de "pago".
-        Assert.Contains("id=\"step-panel-credito\"", partial);
-        Assert.Contains("id=\"step-btn-credito\"", partial);
-        var pago = partial.IndexOf("id=\"step-panel-pago\"", StringComparison.Ordinal);
-        var verif = partial.IndexOf("id=\"panel-verificacion-crediticia\"", StringComparison.Ordinal);
-        var revision = partial.IndexOf("id=\"step-panel-revision\"", StringComparison.Ordinal);
-        Assert.True(verif > pago && verif < revision,
-            "La verificación crediticia debe vivir dentro del paso de pago, antes de revisión.");
     }
 
     // ── Contrato de resumen y campos críticos: fuente única ─────────────
@@ -126,7 +116,7 @@ public class VentaCrearEditarParidadTests
 
         foreach (var hook in new[]
         {
-            "data-side-cliente", "data-side-items", "data-side-pago",
+            "data-side-cliente", "data-side-pago", "data-side-entrega",
             "data-side-subtotal", "data-side-descuento", "data-side-iva", "data-side-total",
             "data-rev-cliente", "data-rev-fecha", "data-rev-pago", "data-rev-items",
             "data-rev-subtotal", "data-rev-descuento", "data-rev-iva", "data-rev-total",
@@ -144,15 +134,13 @@ public class VentaCrearEditarParidadTests
         // compartido se perdieron los elementos fuente hero-* que Edit_tw tenía.
         // venta-create.js (actualizarResumenOperacion) ESCRIBE en estos ids y
         // venta-page-wizard.js (refreshSummary + MutationObserver) los LEE para
-        // espejar cliente/items/pago hacia data-rev-*/data-side-*/data-conf-*.
-        // Sin ellos el resumen queda clavado en "Sin seleccionar / 0 productos /
-        // Sin definir" en Crear y Editar por igual.
+        // espejar cliente y forma de pago hacia data-rev-*/data-side-*. Sin ellos el
+        // resumen queda clavado en «Falta elegirlo» en Crear y Editar por igual.
         var partial = ReadPartial();
 
         foreach (var id in new[]
         {
-            "hero-cliente", "hero-cliente-detalle", "hero-detalles-count",
-            "hero-tipo-pago", "hero-total"
+            "hero-cliente", "hero-tipo-pago", "total-final"
         })
         {
             Assert.Contains($"id=\"{id}\"", partial);
@@ -162,12 +150,10 @@ public class VentaCrearEditarParidadTests
         var root = FindRepoRoot();
         var create = File.ReadAllText(Path.Combine(root, "wwwroot", "js", "venta-create.js"));
         Assert.Contains("'#hero-cliente'", create);
-        Assert.Contains("'#hero-detalles-count'", create);
         Assert.Contains("'#hero-tipo-pago'", create);
 
         var wizard = File.ReadAllText(Path.Combine(root, "wwwroot", "js", "venta-page-wizard.js"));
         Assert.Contains("'hero-cliente'", wizard);
-        Assert.Contains("'hero-detalles-count'", wizard);
         Assert.Contains("'hero-tipo-pago'", wizard);
     }
 
@@ -183,7 +169,7 @@ public class VentaCrearEditarParidadTests
             "btn-agregar-producto", "tbody-detalles", "detalles-hidden-inputs",
             "select-tipo-pago", "total-subtotal", "total-descuento", "total-iva",
             "total-final", "hdn-subtotal", "hdn-descuento", "hdn-iva", "hdn-total",
-            "panel-tarjeta", "panel-cheque", "panel-credito-personal", "panel-planes-pago",
+            "panel-tarjeta", "panel-cheque", "step-panel-credito", "panel-planes-pago",
             "panel-verificacion-crediticia", "panel-documentacion-faltante", "modal-documentacion"
         })
         {
@@ -241,28 +227,34 @@ public class VentaCrearEditarParidadTests
     }
 
     [Fact]
-    public void ParcialCompartido_DiferenciaLosBotonesSoloPorModo()
+    public void ParcialCompartido_DiferenciaLosBotonesSoloPorModoYPermiso()
     {
         var partial = ReadPartial();
 
-        // El CTA confirma la venta; edición permite además guardar sin confirmar.
-        Assert.Contains("esEdicion ? \"Confirmar venta\" : (esCotizacion ? \"Guardar Cotización\" : \"Crear venta\")", partial);
-        Assert.Contains("id=\"btn-confirmar\" name=\"accionConfirmacion\" value=\"confirmar\"", partial);
-        Assert.Matches("@if \\(esEdicion\\)\\s*\\{\\s*<button[^>]*id=\"btn-guardar-sin-confirmar\"[^>]*value=\"guardar\"", partial);
-        Assert.Contains("Guardar sin confirmar", partial);
+        // Completar una venta: con ventas.confirm se confirma (y además se puede guardar sin confirmar); sin él, solo se guarda.
+        Assert.Matches("@if \\(esEdicion && puedeConfirmarVentas\\)\\s*\\{\\s*<button type=\"submit\" id=\"btn-confirmar\" name=\"accionConfirmacion\" value=\"confirmar\"", partial);
+        Assert.Matches("id=\"btn-guardar-sin-confirmar\" name=\"accionConfirmacion\" value=\"guardar\"[^>]*>Guardar sin confirmar</button>", partial);
+        Assert.Matches("else if \\(esEdicion\\)\\s*\\{\\s*<button type=\"submit\" id=\"btn-confirmar\" name=\"accionConfirmacion\" value=\"guardar\"[^>]*>Guardar cambios</button>", partial);
+        // Alta devuelta con errores.
+        Assert.Contains("@(esCotizacion ? \"Guardar cotización\" : \"Guardar venta\")", partial);
     }
 
     [Fact]
-    public void FacturarAlConfirmar_VienePorDefectoTildado_YElJsRecuerdaLaEleccionDelOperador()
+    public void FacturarAlConfirmar_VieneTildado_ElTipoSeEligeEnLaPagina_YSeRecuerdaLaEleccion()
     {
         var partial = ReadPartial();
         var js = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "venta-page-wizard.js"));
 
-        // Ticket 14: tildado por defecto; el modal de tipo de factura sigue siendo el paso de control.
+        // Ticket 14: tildado por defecto. El tipo se elige al lado, sin otro diálogo; B sigue siendo el inicial.
         Assert.Matches(@"<input type=""checkbox"" id=""chk-facturar""[^>]*\schecked\s*/>", partial);
-        Assert.Contains("chkFacturar.checked = disponible && facturarPreferencia;", js);
+        Assert.Matches(@"<select id=""select-tipo-factura"" name=""tipoFactura""", partial);
+        Assert.Contains("<option value=\"@TipoFactura.B\" selected>B</option>", partial);
+        Assert.DoesNotContain("modal-confirmar-facturar", partial);
+
+        // Crédito personal no factura al confirmar; al volver a otra forma de pago sigue lo que había elegido el operador.
+        Assert.Contains("chkFacturar.checked = !credito && facturarPreferencia;", js);
         Assert.Contains("facturarPreferencia = chkFacturar.checked;", js);
-        Assert.Contains("chkFacturar?.checked && submitterAction === 'confirmar' && modalConfirmarFacturar", js);
+        Assert.Contains("btnConfirmar.value = factura ? 'confirmar-facturar' : 'confirmar';", js);
     }
 
     // ── Helpers ─────────────────────────────────────────────────────────
