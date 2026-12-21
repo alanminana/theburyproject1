@@ -61,10 +61,8 @@ public sealed class VentaCreditoRedesignVisualCierreUiContractTests
         var view = ReadCredito("_ConfigurarVentaEmbebida.cshtml");
 
         var gridIdx = view.IndexOf("data-credito-config-valores-grid", StringComparison.Ordinal);
-        var hintCierreIdx = view.IndexOf(
-            "El backend valida los importes finales; esta pantalla solo previsualiza.",
-            StringComparison.Ordinal);
-        Assert.True(gridIdx >= 0 && hintCierreIdx > gridIdx);
+        var recargoIdx = view.IndexOf("Recargo del plan</label>", StringComparison.Ordinal);
+        Assert.True(gridIdx >= 0 && recargoIdx > gridIdx);
 
         var idxCuotas = view.IndexOf("id=\"txt-cuotas\"", StringComparison.Ordinal);
         var idxAnticipo = view.IndexOf("id=\"txt-anticipo\"", StringComparison.Ordinal);
@@ -72,7 +70,7 @@ public sealed class VentaCreditoRedesignVisualCierreUiContractTests
         var idxFecha = view.IndexOf("id=\"txt-fecha-primera-cuota\"", StringComparison.Ordinal);
 
         Assert.True(gridIdx < idxCuotas && idxCuotas < idxAnticipo && idxAnticipo < idxGastos
-            && idxGastos < idxFecha && idxFecha < hintCierreIdx,
+            && idxGastos < idxFecha && idxFecha < recargoIdx,
             "Cuotas/Anticipo/Gastos/Vencimiento deben vivir en orden dentro de la misma grilla.");
     }
 

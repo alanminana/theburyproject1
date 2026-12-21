@@ -142,6 +142,7 @@ test.describe('Cotización — excepción documental de Crédito personal (COTIZ
         // limitación real de ese entorno de red aislado.
         const aptitudTexto = page.locator('#cotizacion-aptitud-credito');
         await expect(aptitudTexto).not.toBeEmpty({ timeout: 10_000 });
+        await expect(aptitudTexto).not.toContainText('consultando', { timeout: 10_000 });
         const sinAccesoABcra = await aptitudTexto.locator('text=/No se pudo validar BCRA/').count() > 0;
         exigirOOmitir(!sinAccesoABcra, 'BCRA no es alcanzable desde la red Docker CI aislada (sin egreso a internet) y el cliente no tiene consulta BCRA vigente; ver comentario arriba.');
         await expect(aptitudTexto).toContainText('No apto', { timeout: 10_000 });

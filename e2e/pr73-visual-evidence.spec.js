@@ -65,8 +65,9 @@ for (const v of VIEWPORTS) {
         });
         await escenario('C2', 'create', 'cobrar-sin-productos', async () => {
             await page.getByRole('button', { name: 'Cobrar ahora' }).click();
-            await expect(page.locator('#cotizacion-feedback:visible, #cotizacion-bloqueos:visible').first()).toBeInViewport({ timeout: 5_000 });
-            await snap('C2', 'create', 'cobrar-sin-productos', 'Cobrar sin productos: el aviso se ve sobre la barra.');
+            await expect(page.locator('#cotizacion-producto-buscar')).toBeFocused();
+            await expect(page.locator('#cotizacion-producto-buscar')).toHaveAccessibleDescription(/Agregá un producto/);
+            await snap('C2', 'create', 'cobrar-sin-productos', 'Cobrar sin productos: el aviso se ve en cada campo que falta y el foco va al primero.');
         });
 
         // ---------------- Completar venta ----------------
