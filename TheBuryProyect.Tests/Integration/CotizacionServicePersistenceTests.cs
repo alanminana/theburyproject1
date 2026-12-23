@@ -149,6 +149,23 @@ public sealed partial class CotizacionServicePersistenceTests : IDisposable
     }
 
     [Fact]
+    public async Task CrearCotizacion_ConClienteRegistrado_DescartaElDocumentoAMedioEscribirDelContactoLibre()
+    {
+        // Revisión: el vendedor empezó a escribir el documento del contacto sin registrar y después eligió un cliente.
+        var baseRequest = Request(clienteId: _cliente.Id);
+        var resultado = await _service.CrearAsync(new CotizacionCrearRequest
+        {
+            Simulacion = baseRequest.Simulacion, OpcionSeleccionada = baseRequest.OpcionSeleccionada,
+            TipoDocumentoClienteLibre = "PASAPORTE", DniClienteLibre = "30"
+        }, "carlos");
+        _context.ChangeTracker.Clear();
+        var guardada = await _service.ObtenerAsync(resultado.Id);
+        Assert.Equal(_cliente.Id, guardada!.ClienteId);
+        Assert.Null(guardada.DniClienteLibre);
+        Assert.Null(guardada.TipoDocumentoClienteLibre);
+    }
+
+    [Fact]
     public async Task CrearCotizacion_ContactoLibreConDni_NoGuardaTipo()
     {
         // Un DNI se guarda sin tipo, como siempre: así la huella de la venta no cambia para lo existente.

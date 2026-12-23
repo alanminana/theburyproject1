@@ -596,7 +596,7 @@ namespace TheBuryProject.Services
                 .FirstOrDefaultAsync(c => c.Id == clienteId && !c.IsDeleted);
 
             return ConstruirBcraDetalle(
-                cliente?.CuilCuit,
+                CuilHelper.Efectivo(cliente?.TipoDocumento, cliente?.NumeroDocumento, cliente?.CuilCuit),
                 cliente?.SituacionCrediticiaBcra,
                 cliente?.SituacionCrediticiaConsultaOk,
                 cliente?.SituacionCrediticiaDescripcion,

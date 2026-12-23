@@ -630,7 +630,7 @@ namespace TheBuryProject.Services
                     NombreCompleto = cliente.ToDisplayName(),
                     DNI = cliente.NumeroDocumento,
                     TipoDocumento = cliente.TipoDocumento,
-                    CUITCUIL = cliente.CuilCuit,
+                    CUITCUIL = CuilHelper.Efectivo(cliente.TipoDocumento, cliente.NumeroDocumento, cliente.CuilCuit),
                     Domicilio = cliente.Domicilio,
                     Localidad = cliente.Localidad ?? string.Empty,
                     Telefono = cliente.Telefono

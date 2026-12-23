@@ -629,6 +629,15 @@
         });
     }, true);
 
+    // «Descartar» (type="reset") vuelve el tipo al guardado sin disparar change: la regla se recalcula después del reset.
+    document.addEventListener('reset', function (e) {
+        var form = e.target;
+        if (!form || !form.querySelectorAll) return;
+        setTimeout(function () {
+            form.querySelectorAll('input[data-rule="documento"][data-tipo]').forEach(atributosDocumento);
+        }, 0);
+    }, true);
+
     // Al salir del campo se avisa el monto que no se puede guardar y se quitan espacios sobrantes en los nombres.
     document.addEventListener('focusout', function (e) {
         var el = e.target;

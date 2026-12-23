@@ -52,5 +52,22 @@ namespace TheBuryProject.Helpers
 
             return (digits.Substring(0, 2), digits.Substring(10, 1));
         }
+
+        /// <summary>
+        /// CUIL/CUIT con que se consulta al BCRA y se imprime al cliente: con CUIT, CUIL o CDI es el mismo número de
+        /// documento (los clientes guardados antes de los tipos de documento lo tienen vacío en <c>CuilCuit</c>); con los
+        /// demás tipos, el guardado.
+        /// </summary>
+        public static string? Efectivo(string? tipoDocumento, string? numeroDocumento, string? cuilGuardado)
+        {
+            if (TiposDocumentoIdentidad.ModoCuil(tipoDocumento) == ModoCuilDocumento.Numero)
+            {
+                var digits = SoloDigitos(numeroDocumento);
+                if (digits.Length == 11)
+                    return digits;
+            }
+
+            return cuilGuardado;
+        }
     }
 }

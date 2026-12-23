@@ -120,10 +120,9 @@ namespace TheBuryProject.Services
             var documentoCambio = cliente.TipoDocumento != limpio.TipoDocumento
                 || cliente.NumeroDocumento != limpio.NumeroDocumento;
 
-            if (documentoCambio && await _context.Clientes.AnyAsync(c =>
-                    c.Id != cliente.Id && !c.IsDeleted &&
-                    c.TipoDocumento == limpio.TipoDocumento &&
-                    c.NumeroDocumento == limpio.NumeroDocumento))
+            // Mismo criterio que el alta y la edición: compara contra la forma normalizada de lo ya guardado.
+            if (documentoCambio && await ClienteService.MismoDocumento(_context.Clientes, limpio.TipoDocumento, limpio.NumeroDocumento)
+                    .AnyAsync(c => c.Id != cliente.Id && !c.IsDeleted))
             {
                 return new ClienteDatosContractualesResultado
                 {
@@ -135,6 +134,9 @@ namespace TheBuryProject.Services
             cliente.Apellido = limpio.Apellido;
             cliente.TipoDocumento = limpio.TipoDocumento;
             cliente.NumeroDocumento = limpio.NumeroDocumento;
+            // Con CUIT, CUIL o CDI el CUIL es el mismo número (como al guardar desde el formulario del cliente).
+            if (TiposDocumentoIdentidad.ModoCuil(limpio.TipoDocumento) == ModoCuilDocumento.Numero)
+                cliente.CuilCuit = CuilHelper.Efectivo(limpio.TipoDocumento, limpio.NumeroDocumento, cliente.CuilCuit);
             cliente.Domicilio = limpio.Domicilio;
             cliente.Localidad = limpio.Localidad;
             cliente.Telefono = limpio.Telefono;

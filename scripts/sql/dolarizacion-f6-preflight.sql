@@ -60,6 +60,7 @@ IF @ed LIKE N'%Express%' AND @usadoMB > @LimiteExpressMB * 0.7
 ------------------------------------------------------------------ 3. Historial de migraciones (comparado nombre por nombre; cualquier discrepancia BLOQUEA)
 -- Fase 0 = linea base de main (145). Fase 1 = dolarizacion (18, hasta 163). Fase 2 = A10, autorizacion de la instalacion (1, hasta 164).
 -- Estados admitidos: exactamente la linea base (145), linea base + dolarizacion completa (163) o ese esquema + A10 (164). Regenerar esta lista si main o la rama agregan migraciones.
+-- Fase 3 = posteriores a A10 en main (conocidas, no bloquean): tipos de documento de identidad (2026-12-23).
 CREATE TABLE #M (Id nvarchar(150) COLLATE DATABASE_DEFAULT PRIMARY KEY, Fase int NOT NULL);
 INSERT #M VALUES (N'20251227061658_InitialCreate', 0), (N'20251228083000_AddDefaultsMarcaProducto', 0), (N'20251229042000_AddUniqueVigenteIndexProductosPrecios', 0), (N'20251230062944_AddConyugeToCliente', 0);
 INSERT #M VALUES (N'20251230145224_AddMoraModuleEntities', 0), (N'20251230200000_AddClienteAptitudCredito', 0), (N'20251230210000_AddVentaValidacionUnificada', 0), (N'20251231014751_AddVentaDatosCreditoPersonallJson', 0);
@@ -104,6 +105,7 @@ INSERT #M VALUES (N'20261203184710_Moneda_Fase48_CajaDolares', 1), (N'2026120319
 INSERT #M VALUES (N'20261205070544_Moneda_Fase49_ConfirmacionIdempotente', 1), (N'20261205072327_Moneda_Fase49_VentaComercialUsd', 1), (N'20261205154502_Moneda_Fase49_FinanciacionUsd', 1), (N'20261205160114_Moneda_Fase49_PresupuestoUsd', 1);
 INSERT #M VALUES (N'20261205171959_Moneda_Fase49_PactoUsdSinNulos', 1), (N'20261205212802_Moneda_Fase49_AutorizacionCreditoDolares', 1);
 INSERT #M VALUES (N'20261209164330_Moneda_A10_AutorizacionInstalacionDolares', 2);
+INSERT #M VALUES (N'20261223155445_AddTiposDocumentoIdentidad', 3);
 IF OBJECT_ID(N'dbo.__EFMigrationsHistory') IS NOT NULL
 BEGIN
   DECLARE @nMig int, @ultima nvarchar(150), @faltanBase int, @aplNuevas int, @aplA10 int, @ajenas int, @detalle nvarchar(300);
@@ -184,10 +186,12 @@ BEGIN
   SELECT @pm = COUNT(*) FROM dbo.PlantillasContratoCredito
   WHERE IsDeleted = 0 AND (TextoContrato LIKE N'%{{INTERES_MORA}}%' OR TextoPagare LIKE N'%{{INTERES_MORA}}%'
                         OR TextoContrato LIKE N'%interesMoraDiario%' OR TextoPagare LIKE N'%interesMoraDiario%');
-  SELECT @pdni = COUNT(*) FROM dbo.PlantillasContratoCredito WHERE IsDeleted = 0 AND DniVendedor LIKE N'%[^0-9]%';
+  -- Desde los tipos de documento, el número del vendedor puede tener letras (Pasaporte, CI, Documento extranjero) y el servidor
+  -- quita puntos, espacios, guiones, barras y guiones bajos: solo se avisa lo que ningún tipo admite.
+  SELECT @pdni = COUNT(*) FROM dbo.PlantillasContratoCredito WHERE IsDeleted = 0 AND DniVendedor LIKE N'%[^0-9A-Za-z. /_-]%';
   INSERT #R VALUES ('INFO', 'Plantillas de contrato', CONCAT(@pact, N' activa(s)'));
   IF @pm > 0 INSERT #R VALUES ('ADVERTENCIA', 'Plantilla con interés de mora diario', CONCAT(@pm, N' plantilla(s) usan {{INTERES_MORA}} / interesMoraDiario: con punitorio > 0 el contrato en pesos se BLOQUEA. Usar INTERES_MORA_TEXTO / contrato.interesMoraTexto (texto legal: propietario).'));
-  IF @pdni > 0 INSERT #R VALUES ('ADVERTENCIA', 'DNI del vendedor con caracteres no numéricos', CONCAT(@pdni, N' plantilla(s): el formulario exige 7 u 8 dígitos sin puntos para volver a guardar.'));
+  IF @pdni > 0 INSERT #R VALUES ('ADVERTENCIA', 'Documento del vendedor con caracteres no admitidos', CONCAT(@pdni, N' plantilla(s): el formulario no lo deja volver a guardar hasta corregir el número.'));
 END;
 
 ------------------------------------------------------------------ 7. Estado de la dolarización (después de aplicar el esquema)

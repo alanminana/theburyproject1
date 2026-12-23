@@ -339,7 +339,7 @@ public class DocumentoCreditoArgentinaTests : DocumentoTestBase
 
         var contrato = (await TipoAsync(await EmitirVentaAsync(venta.Id), "CONTRATO")).ContenidoRenderizado;
 
-        Assert.Contains("de la ciudad de Monte, LE 5.234.567 (CUIT 20-37898524-3) en adelante denominado EL VENDEDOR", contrato);
+        Assert.Contains("de la ciudad de Monte, L.E. 5.234.567 (CUIT 20-37898524-3) en adelante denominado EL VENDEDOR", contrato);
         Assert.Contains("y Pasaporte N° AAA123456 en adelante denominado EL COMPRADOR", contrato);
     }
 

@@ -767,8 +767,9 @@ namespace TheBuryProject.Controllers
 
                 // Clasificador puro de FASE 11C: resuelve situación/descripción efectivas
                 // (último éxito cuando el último intento falló) sin duplicar la regla acá.
+                var cuilEfectivo = CuilHelper.Efectivo(cliente.TipoDocumento, cliente.NumeroDocumento, cliente.CuilCuit);
                 var detalle = ClienteAptitudService.ConstruirBcraDetalle(
-                    cliente.CuilCuit,
+                    cuilEfectivo,
                     cliente.SituacionCrediticiaBcra,
                     cliente.SituacionCrediticiaConsultaOk,
                     cliente.SituacionCrediticiaDescripcion,
@@ -777,7 +778,7 @@ namespace TheBuryProject.Controllers
                     cliente.SituacionCrediticiaDescripcionUltimoExito,
                     cliente.SituacionCrediticiaUltimoExitoUtc);
 
-                var tieneCuil = !string.IsNullOrWhiteSpace(cliente.CuilCuit);
+                var tieneCuil = !string.IsNullOrWhiteSpace(cuilEfectivo);
                 var ultimoIntentoOk = cliente.SituacionCrediticiaConsultaOk == true;
                 var tieneUltimoExito = cliente.SituacionCrediticiaUltimoExitoUtc.HasValue
                     && cliente.SituacionCrediticiaBcraUltimoExito.HasValue;

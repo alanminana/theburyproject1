@@ -57,14 +57,14 @@ namespace TheBuryProject.Services
         /// Clientes con el mismo documento, comparando la forma normalizada (TiposDocumentoIdentidad.Normalizar): los números nuevos
         /// se guardan así, pero uno anterior puede tener puntos, guiones o minúsculas («20-12345678-6» es el mismo CUIT que «20123456786»).
         /// </summary>
-        private static IQueryable<Cliente> MismoDocumento(IQueryable<Cliente> clientes, string tipoDocumento, string numeroDocumento)
+        internal static IQueryable<Cliente> MismoDocumento(IQueryable<Cliente> clientes, string tipoDocumento, string numeroDocumento)
         {
             var tipo = TiposDocumentoIdentidad.NormalizarTipo(tipoDocumento) ?? string.Empty;
             var numero = TiposDocumentoIdentidad.Normalizar(numeroDocumento);
             return clientes.Where(c =>
                 c.TipoDocumento == tipo &&
                 (c.NumeroDocumento == numero ||
-                 c.NumeroDocumento.Replace(".", "").Replace("-", "").Replace(" ", "").ToUpper() == numero));
+                 c.NumeroDocumento.Replace(".", "").Replace("-", "").Replace(" ", "").Replace("/", "").Replace("_", "").ToUpper() == numero));
         }
 
         public async Task<Cliente> CreateAsync(Cliente cliente)
@@ -98,8 +98,12 @@ namespace TheBuryProject.Services
         {
             cliente.TipoDocumento = TiposDocumentoIdentidad.NormalizarTipo(cliente.TipoDocumento) ?? cliente.TipoDocumento;
             cliente.NumeroDocumento = TiposDocumentoIdentidad.Normalizar(cliente.NumeroDocumento);
-            cliente.ConyugeTipoDocumento = TiposDocumentoIdentidad.NormalizarTipo(cliente.ConyugeTipoDocumento);
             cliente.ConyugeNumeroDocumento = TiposDocumentoIdentidad.NormalizarOpcional(cliente.ConyugeNumeroDocumento);
+            var tipoConyuge = TiposDocumentoIdentidad.NormalizarTipo(cliente.ConyugeTipoDocumento);
+            // Sin número no lo valida [DocumentoArgentino]: un tipo fuera del catálogo no se guarda solo.
+            cliente.ConyugeTipoDocumento = cliente.ConyugeNumeroDocumento is null && TiposDocumentoIdentidad.Buscar(tipoConyuge) is null
+                ? null
+                : tipoConyuge;
         }
 
         /// <summary>

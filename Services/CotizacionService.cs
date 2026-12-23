@@ -81,8 +81,9 @@ public sealed class CotizacionService : ICotizacionService
             throw new InvalidOperationException("Se indicó un tipo de envío pero la cotización no tiene envío.");
 
         // El documento del contacto sin registrar es opcional al cotizar (se exige al pasar a venta), pero si viene tiene
-        // que cumplir la regla de su tipo: sin tipo vale como DNI.
-        var dniLibre = VentaContactoLibre.NormalizarDocumento(request.DniClienteLibre);
+        // que cumplir la regla de su tipo: sin tipo vale como DNI. Con un cliente registrado no se usa (tampoco pasa a la
+        // venta): se descarta sin validar, así un número a medio escribir en el panel no impide guardar.
+        var dniLibre = request.Simulacion.ClienteId.HasValue ? null : VentaContactoLibre.NormalizarDocumento(request.DniClienteLibre);
         var tipoDocumentoLibre = dniLibre is null ? null : VentaContactoLibre.NormalizarTipo(request.TipoDocumentoClienteLibre);
         if (dniLibre is not null && TiposDocumentoIdentidad.Validar(tipoDocumentoLibre, dniLibre, "documento del cliente") is { } errorDocumento)
             throw new InvalidOperationException(errorDocumento);

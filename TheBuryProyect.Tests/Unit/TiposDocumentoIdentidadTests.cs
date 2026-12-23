@@ -242,6 +242,19 @@ public class TiposDocumentoIdentidadTests
         Assert.Equal("PASAPORTE", VentaContactoLibre.NormalizarTipo("pasaporte"));
     }
 
+    [Theory]
+    [InlineData("CUIT", "20123456786", null, "20123456786")]          // cliente guardado antes: CuilCuit vacío
+    [InlineData("CUIL", "20-12345678-6", "20123456786", "20123456786")]
+    [InlineData("CDI", "20123456786", null, "20123456786")]
+    [InlineData("DNI", "12345678", "20123456786", "20123456786")]     // DNI, LE y LC: el guardado
+    [InlineData("DNI", "12345678", null, null)]
+    [InlineData("PASAPORTE", "AAA123456", "27111222333", "27111222333")]
+    [InlineData(null, null, null, null)]
+    public void CuilEfectivo_ConCuitCuilOCdiEsElNumero_ConLosDemasElGuardado(string? tipo, string? numero, string? guardado, string? esperado)
+    {
+        Assert.Equal(esperado, CuilHelper.Efectivo(tipo, numero, guardado));
+    }
+
     [Fact]
     public void Huella_DniOSinTipo_NoCambia_YOtroTipoSiCambia()
     {
@@ -251,6 +264,10 @@ public class TiposDocumentoIdentidadTests
         };
 
         var sinTipo = VentaHuellaCondiciones.Calcular(Venta(null), null, null);
+
+        // Valor fijo: el mismo que da el código anterior a los tipos de documento (03328098). Si cambia, se invalidan las
+        // autorizaciones en curso de las ventas a contacto sin registrar.
+        Assert.Equal("9bf56ca69028594a06e65fc16740acc5ff4a0f94d34c34bb34af3344d061a1f7", sinTipo);
 
         Assert.Equal(sinTipo, VentaHuellaCondiciones.Calcular(Venta("DNI"), null, null));
         Assert.NotEqual(sinTipo, VentaHuellaCondiciones.Calcular(Venta("PASAPORTE"), null, null));
