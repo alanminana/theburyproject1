@@ -4176,8 +4176,11 @@ El servidor valida igual. Un tipo viejo que no está en la lista se conserva vis
 - Crédito, Mora (Clientes en mora, Alertas, Ficha) y Dashboard: dicen el tipo real donde antes decía «DNI» fijo.
 - Configuración › Documentos › Datos de la empresa: «Tipo de documento del titular» y «Número de documento», con la regla en la ayuda. La
   plantilla de contrato (Contratos) toma el tipo junto con el número; en solo lectura el selector se ve como los demás campos.
-- Documentos impresos: `empresa.titularTipoDocumento` (nueva) y el tipo del cliente se imprimen como «D.N.I.», «L.E.», «Pasaporte», etc. Las
-  plantillas guardadas con «D.N.I.» escrito a mano no se reescriben.
+- Documentos impresos: el tipo del cliente se imprime «D.N.I.», «L.E.», «Pasaporte», etc.; `empresa.titularTipoDocumento` (nueva) sigue
+  diciendo «DNI» para un DNI y para los demás usa el mismo texto que el cliente. Un fiador sin tipo se imprime como antes. Las plantillas
+  guardadas con «D.N.I.» escrito a mano no se reescriben.
+- CUIL: con CUIT, CUIL o CDI es el mismo número de documento también para los clientes guardados antes (que lo tienen vacío): el BCRA, la
+  aptitud, la ficha y los documentos lo toman de ahí, sin modificar datos.
 
 **Esquema.** Migración aditiva `AddTiposDocumentoIdentidad`: `DniClienteLibre` pasa de 8 a 20 caracteres y se agregan las columnas de tipo
 en Ventas, Cotizaciones, Empresa y Plantillas de contrato (vacía equivale a DNI, así lo guardado sigue igual). La huella de la venta solo
