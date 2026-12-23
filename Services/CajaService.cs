@@ -1571,6 +1571,84 @@ namespace TheBuryProject.Services
             }
         }
 
+        /// <summary>
+        /// Clave del cobro de la diferencia de un cambio. Es determinística: el índice único de las claves de los movimientos impide cobrar dos veces
+        /// la diferencia de la misma devolución.
+        /// </summary>
+        public static Guid ClaveCobroCambioProducto(int devolucionId) =>
+            new(devolucionId, 0x0DE5, 0x0CAB, [0x44, 0x49, 0x46, 0x45, 0x52, 0x45, 0x4E, 0x43]);
+
+        /// <inheritdoc/>
+        public async Task<MovimientoCaja> RegistrarCobroCambioProductoAsync(
+            int devolucionId,
+            string devolucionNumero,
+            int ventaId,
+            string ventaNumero,
+            decimal monto,
+            TipoPago medio,
+            string usuario)
+        {
+            if (monto <= 0m)
+                throw new InvalidOperationException("La diferencia a cobrar debe ser mayor a cero.");
+            if (medio is not (TipoPago.Efectivo or TipoPago.Transferencia))
+                throw new InvalidOperationException("La diferencia de un cambio se cobra en efectivo o por transferencia.");
+
+            var apertura = await ObtenerAperturaActivaParaUsuarioAsync(usuario)
+                ?? throw new InvalidOperationException("Abrí tu caja para cobrar la diferencia.");
+            var clave = ClaveCobroCambioProducto(devolucionId);
+            var yaCobrada = $"La devolución {devolucionNumero} ya tiene cobrada su diferencia.";
+
+            MovimientoCaja? nuevo = null;
+            try
+            {
+                var movimiento = await BajoLockDeAperturaAsync(apertura.Id, async () =>
+                {
+                    if (await _context.MovimientosCaja.AsNoTracking().AnyAsync(m => m.IdempotencyKey == clave))
+                        throw new InvalidOperationException(yaCobrada);
+
+                    // El mismo trato que el cobro de una venta con ese medio: el efectivo entra a la caja física y queda acreditado; la
+                    // transferencia no es efectivo y queda pendiente de acreditar, como VentaTransferencia.
+                    nuevo = new MovimientoCaja
+                    {
+                        AperturaCajaId = apertura.Id,
+                        FechaMovimiento = DateTime.UtcNow,
+                        Tipo = TipoMovimientoCaja.Ingreso,
+                        Concepto = ConceptoMovimientoCaja.CobroCambioProducto,
+                        TipoPago = medio,
+                        EstadoAcreditacion = medio == TipoPago.Efectivo
+                            ? EstadoAcreditacionMovimientoCaja.Acreditado
+                            : EstadoAcreditacionMovimientoCaja.Pendiente,
+                        MedioPagoDetalle = ResolverMedioPagoDetalle(medio),
+                        Monto = monto,
+                        Descripcion = $"Diferencia del cambio {devolucionNumero}",
+                        Referencia = devolucionNumero,
+                        ReferenciaId = devolucionId,
+                        Usuario = usuario,
+                        // Sin VentaId: no es un cobro de la venta de origen (no la salda, no se revierte si se cancela ni cuenta para reembolsos).
+                        Observaciones = $"Venta origen: {ventaNumero} (ID {ventaId})",
+                        IdempotencyKey = clave,
+                        CreatedAt = DateTime.UtcNow
+                    };
+
+                    _context.MovimientosCaja.Add(nuevo);
+                    await _context.SaveChangesAsync();
+                    return nuevo;
+                }, usuarioPropietario: usuario);
+
+                _logger.LogInformation(
+                    "Diferencia de cambio cobrada para devolución {DevolucionNumero}: ${Monto:N2} ({Medio})",
+                    devolucionNumero, monto, medio);
+
+                return movimiento;
+            }
+            catch (DbUpdateException ex) when (nuevo != null && EsViolacionIndiceIdempotencia(ex))
+            {
+                // Otro envío de la misma devolución ya la cobró: no se cobra dos veces.
+                _context.Entry(nuevo).State = EntityState.Detached;
+                throw new InvalidOperationException(yaCobrada);
+            }
+        }
+
         #endregion
 
         #region Cierre de Caja

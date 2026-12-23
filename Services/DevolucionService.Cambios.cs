@@ -49,10 +49,12 @@ public partial class DevolucionService
 
     /// <summary>
     /// Saca del stock lo que el cliente se lleva, dentro de la transacción de <see cref="CompletarDevolucionAsync"/> y con la devolución ya
-    /// marcada como completada: un segundo envío choca antes de llegar acá.
+    /// marcada como completada: un segundo envío choca antes de llegar acá. <paramref name="antesDeEntregar"/> valida lo que depende de lo que se
+    /// lleva (la diferencia de precio) antes de mover nada.
     /// </summary>
     private async Task EntregarCambioAsync(
-        Devolucion devolucion, IReadOnlyList<CambioEntregaRenglon>? seLleva, ILookup<int, VentaDetalle> lineasVenta, string usuario)
+        Devolucion devolucion, IReadOnlyList<CambioEntregaRenglon>? seLleva, ILookup<int, VentaDetalle> lineasVenta, string usuario,
+        Func<IReadOnlyList<EntregaDeCambio>, Task> antesDeEntregar)
     {
         // Mueve stock: los precios quedan asegurados. CompletarDevolucionAsync ya los aseguró al empezar, así que acá no pide nada nuevo.
         await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
@@ -62,6 +64,7 @@ public partial class DevolucionService
 
         var entrega = await ResolverEntregaAsync(devolucion, seLleva, paraEntregar: true);
         ValidarEntrega(devolucion, entrega);
+        await antesDeEntregar(entrega);
 
         var motivo = $"Entrega por cambio, devolución {devolucion.NumeroDevolucion}";
         await MarcarUnidadesEntregadasAsync(devolucion, entrega.SelectMany(UnidadesElegidas).ToList(), lineasVenta, motivo, usuario);

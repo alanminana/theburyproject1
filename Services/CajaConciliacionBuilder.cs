@@ -708,6 +708,7 @@ public static class CajaConciliacionBuilder
         ConceptoMovimientoCaja.ExtraccionEfectivo => "Extracción efectivo",
         ConceptoMovimientoCaja.DepositoEfectivo => "Depósito efectivo",
         ConceptoMovimientoCaja.DevolucionCliente => "Devolución cliente",
+        ConceptoMovimientoCaja.CobroCambioProducto => "Cobro de diferencia de un cambio",
         ConceptoMovimientoCaja.ReversionVenta => "Reversión venta",
         ConceptoMovimientoCaja.AcreditacionCheque => "Acreditación de cheque",
         ConceptoMovimientoCaja.RechazoCheque => "Rechazo de cheque",

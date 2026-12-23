@@ -206,6 +206,22 @@ namespace TheBuryProject.Services.Interfaces
             decimal monto,
             string usuario);
 
+        /// <summary>
+        /// Registra en la caja abierta del usuario lo que paga el cliente cuando lo que se lleva en un cambio por otro producto vale más hoy que lo
+        /// que devuelve. Solo <see cref="TipoPago.Efectivo"/> (caja física, acreditado) o <see cref="TipoPago.Transferencia"/> (pendiente de
+        /// acreditar, como el cobro de una venta por transferencia). Sin VentaId ni recargos: no es un cobro de la venta de origen. Una sola vez
+        /// por devolución (clave determinística). La implementación por defecto no está soportada: los stubs que no la usan siguen compilando.
+        /// </summary>
+        Task<MovimientoCaja> RegistrarCobroCambioProductoAsync(
+            int devolucionId,
+            string devolucionNumero,
+            int ventaId,
+            string ventaNumero,
+            decimal monto,
+            TipoPago medio,
+            string usuario)
+            => throw new NotSupportedException();
+
         #endregion
 
         #region Cierre de Caja
