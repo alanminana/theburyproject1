@@ -3880,8 +3880,11 @@ de capturas dan los mismos archivos.
 de la pantalla (los de la clase y la acción). Los diálogos de Venta y Moneda se arman con `Ayuda/_DialogoGuias`, que solo muestra
 las guías permitidas. El buscador ya no falla con emojis.
 
-**No validado:** lector de pantalla real (sí `role=dialog`, descripción y foco); Firefox y WebKit (solo en el CI); el workflow de
-capturas en GitHub (se puede lanzar cuando esté en `main`); aceptación visual del propietario.
+**No validado:** lector de pantalla real (sí `role=dialog`, descripción y foco); Firefox y WebKit (solo en el CI); aceptación
+visual del propietario.
+
+**Validado después:** el workflow «Capturas del centro de ayuda» corrió en `main` el 2026-12-21 (ejecución 50705678957 sobre
+`c32e4432`): éxito, con las cuatro capturas y el manifiesto en el artefacto.
 
 **Pendiente:** pasar las cuatro ayudas anteriores al catálogo moviendo su contenido y sumar módulos por tanda (Caja, Clientes/Crédito,
 Inventario…). Guía de mantenimiento: `docs/ui/ayuda/como-agregar-una-guia.md`.
