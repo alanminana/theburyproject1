@@ -4143,3 +4143,11 @@ lectura con `configuracion.view` (un POST con token no cambia nada); la venta ve
 listado, el encabezado y el historial; el crédito cancelado con su fecha y motivo; y el historial de la devolución. axe (WCAG 2.1 AA)
 sin violaciones en `/VencimientoCreditos`, el detalle de la venta y el de la devolución, y consola sin errores propios. Falta la
 aceptación del propietario y un lector de pantalla real.
+
+**Revisión independiente.** Codex no pudo revisar: se cortó por el límite de uso de la cuenta (vuelve el 2026-12-26) sin emitir
+hallazgos. La revisaron, en solo lectura, tres revisores `csharp-reviewer` (uno por frente), sin hallazgos críticos ni altos. Se
+corrigió, con su prueba: el vencimiento del crédito de una venta que pasó a otro medio dejaba la venta trabada en «Falta el plan de
+crédito» si venía de antes de #431 (ahora vuelve a ser una venta común, como el cambio de medio); una respuesta vieja de la vista previa
+del cambio podía pintarse después de editar; completar un cambio informaba error si fallaba la lectura posterior; y una serie repetida
+con un espacio al final se informaba como carrera y no como duplicada. Queda anotado (solo presentación): un motivo de cancelación
+escrito a mano que empiece con «Venció sin actividad (» se muestra como vencimiento.
