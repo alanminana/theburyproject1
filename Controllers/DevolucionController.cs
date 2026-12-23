@@ -647,9 +647,8 @@ public class DevolucionController : Controller
             }
 
             var devolucion = await _devolucionService.CompletarDevolucionAsync(id, rowVersion, seLleva, diferencia);
-            var dinero = await _devolucionService.ObtenerDineroDelCambioAsync(devolucion);
             TempData["Success"] = DevolucionEstadoUi.EsCambio(devolucion.TipoResolucion)
-                ? $"Devolución completada. Lo que se llevó el cliente ya salió del stock.{(dinero is null ? "" : " " + dinero.Frase)}"
+                ? $"Devolución completada. Lo que se llevó el cliente ya salió del stock.{await FraseDelDineroAsync(devolucion)}"
                 : "Devolución completada.";
         }
         catch (Exception ex)
@@ -658,6 +657,24 @@ public class DevolucionController : Controller
         }
 
         return RedirectToAction(nameof(Detalles), new { id });
+    }
+
+    /// <summary>
+    /// Cómo se resolvió el dinero del cambio, para el aviso. Se lee después de completar: si esa lectura falla, la devolución ya quedó
+    /// completada y el aviso lo dice igual (el detalle muestra el resumen).
+    /// </summary>
+    private async Task<string> FraseDelDineroAsync(Devolucion devolucion)
+    {
+        try
+        {
+            var dinero = await _devolucionService.ObtenerDineroDelCambioAsync(devolucion);
+            return dinero is null ? "" : " " + dinero.Frase;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "La devolución {DevolucionId} quedó completada pero no se pudo leer cómo se resolvió el dinero", devolucion.Id);
+            return "";
+        }
     }
 
     /// <summary>

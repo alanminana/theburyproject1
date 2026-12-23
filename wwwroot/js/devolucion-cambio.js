@@ -29,6 +29,7 @@
     /** Lo cargado cambió: lo que se mostró ya no vale hasta que llegue la cuenta nueva (sin ella, el servidor pide confirmar de nuevo). */
     function pedirDiferencia() {
         if (!diferencia) return;
+        pedidoDiferencia++; // la respuesta que esté en camino ya no corresponde a lo cargado
         diferencia.querySelector('[data-cambio-centavos]').value = '';
         clearTimeout(esperaDiferencia);
         esperaDiferencia = setTimeout(actualizarDiferencia, 300);
