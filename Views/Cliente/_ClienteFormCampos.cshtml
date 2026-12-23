@@ -165,7 +165,9 @@
             </div>
             <div>
                 <label asp-for="NumeroDocumento" class="label">Número de documento <span class="req">*</span></label>
-                <input data-rule="documento" data-tipo="#TipoDocumento" asp-for="NumeroDocumento" class="field mono" placeholder="Ej. @(TiposDocumentoIdentidad.BuscarODni(Model.TipoDocumento)?.Ejemplo ?? "30123456")" />
+                <input data-rule="documento" data-tipo="#TipoDocumento" data-doc-ayuda="NumeroDocumento-ayuda" aria-describedby="NumeroDocumento-ayuda"
+                       asp-for="NumeroDocumento" class="field mono" placeholder="Ej. @(TiposDocumentoIdentidad.BuscarODni(Model.TipoDocumento)?.Ejemplo ?? "30123456")" />
+                <p class="hint" id="NumeroDocumento-ayuda">@(TiposDocumentoIdentidad.BuscarODni(Model.TipoDocumento)?.Ayuda)</p>
                 <span asp-validation-for="NumeroDocumento" class="err-text"></span>
             </div>
             @{

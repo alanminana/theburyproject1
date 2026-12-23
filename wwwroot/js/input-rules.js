@@ -5,7 +5,8 @@
 // documento sigue al select data-tipo="#Selector": la opción elegida trae su regla (data-doc-numerico, data-doc-max,
 // data-doc-ejemplo; ver Views/Shared/_TipoDocumentoOpciones.cshtml). Numérico: solo dígitos hasta el máximo; si no,
 // letras y dígitos en mayúsculas. Sin esos datos vale como DNI si el tipo es DNI o está vacío y no filtra si es otro.
-// Con data-doc-pattern el campo además recibe el pattern y data-msg-formato del tipo (validación propia de la página).
+// Con data-doc-pattern el campo además recibe el pattern y data-msg-formato del tipo (validación propia de la página), y con
+// data-doc-ayuda="<id>" ese texto de ayuda muestra la regla del tipo elegido.
 // Los montos tambien se detectan por nombre de campo (precio, costo, monto, sueldo, anticipo, importe,
 // gastos); data-rule="none" los excluye. data-rule="monto-libre" (number) interpreta los separadores igual que monto, pero
 // sin tope ni restricción de signo: límites de crédito, ganancia en pesos y la cantidad de un ajuste de stock (el servidor
@@ -104,8 +105,15 @@
     // maxlength, teclado y ejemplo según el tipo elegido: se recalculan al enfocar y al cambiar el tipo.
     function atributosDocumento(el) {
         var regla = reglaDocumento(el);
+        // Es un identificador, no texto: sin corrector ni autocorrección.
+        el.setAttribute('spellcheck', 'false');
+        el.setAttribute('autocorrect', 'off');
         if (!regla) return;
         el.setAttribute('maxlength', String(regla.max));
+        // Ayuda visible con la regla del tipo (data-doc-ayuda = id del texto), además del ejemplo del placeholder.
+        var ayuda = el.getAttribute('data-doc-ayuda');
+        var nodoAyuda = ayuda ? document.getElementById(ayuda) : null;
+        if (nodoAyuda && regla.texto) nodoAyuda.textContent = regla.texto;
         el.setAttribute('inputmode', regla.numerico ? 'numeric' : 'text');
         el.setAttribute('autocapitalize', regla.numerico ? 'off' : 'characters');
         if (regla.ejemplo && el.hasAttribute('placeholder')) el.setAttribute('placeholder', 'Ej. ' + regla.ejemplo);

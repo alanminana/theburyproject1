@@ -64,6 +64,9 @@ namespace TheBuryProject.Helpers
             /// <summary>Patrón HTML (atributo pattern, implícitamente anclado) equivalente a la regla del servidor.</summary>
             public string PatronHtml => $"[{(Numerico ? "0-9" : "A-Z0-9")}]{{{Minimo},{Maximo}}}";
 
+            /// <summary>Ayuda visible junto al número («DNI: 7 u 8 números.»); input-rules.js la arma igual al cambiar el tipo.</summary>
+            public string Ayuda => $"{Abreviatura}: {Regla}.";
+
             /// <summary>Valida un número ya normalizado.</summary>
             public bool EsValido(string numeroNormalizado) =>
                 _patron.IsMatch(numeroNormalizado)
