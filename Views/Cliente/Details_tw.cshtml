@@ -394,15 +394,17 @@ else
             <span class="material-symbols-outlined" aria-hidden="true">group</span>
             <div class="flex-1 min-w-0">
                 <div class="font-semibold text-white">Posible cliente duplicado</div>
-                <p class="text-sm mt-0.5">
-                    Puede ser la misma persona que
-                    @for (var i = 0; i < Model.PosiblesDuplicados.Count; i++)
+                <p class="text-sm mt-0.5">Puede ser la misma persona que:</p>
+                @* Una línea por cliente: los nombres ya llevan coma («Apellido, Nombre»). *@
+                <ul class="text-sm mt-1 space-y-1">
+                    @foreach (var otro in Model.PosiblesDuplicados)
                     {
-                        var otro = Model.PosiblesDuplicados[i];
-                        <a asp-action="Details" asp-route-id="@otro.Id" asp-route-returnUrl="@returnUrl" class="font-medium text-white underline">@otro.Nombre</a>
-                        <span class="mono">(@otro.Documento)</span>@(i < Model.PosiblesDuplicados.Count - 1 ? ", " : ".")
+                        <li>
+                            <a asp-action="Details" asp-route-id="@otro.Id" asp-route-returnUrl="@returnUrl" class="font-medium text-white underline">@otro.Nombre</a>
+                            <span class="mono">(@otro.Documento)</span>
+                        </li>
                     }
-                </p>
+                </ul>
                 <p class="text-sm muted mt-1">
                     La marca se quita cuando los dos tienen su CUIL correcto cargado: el sistema no deja guardar dos clientes con el
                     mismo CUIL. Si es la misma persona, usá una sola ficha y da de baja la otra.
