@@ -255,8 +255,7 @@
 
 .venta-detalle__historial > li {
     display: grid;
-    /* min-content, no max-content: el motivo que ocupa las dos columnas no le quita ancho al nombre del paso. */
-    grid-template-columns: minmax(0, 13rem) minmax(min-content, 1fr);
+    grid-template-columns: minmax(0, 13rem) minmax(max-content, 1fr);
     gap: 0 1rem;
 }
 
@@ -266,6 +265,8 @@
 
 .venta-detalle__historial p {
     grid-column: 1 / -1;
+    /* Ocupa las dos columnas sin aportar su ancho: un motivo largo no le quita lugar al nombre del paso ni a la fecha. */
+    contain: inline-size;
 }
 
 .venta-detalle__historial > .venta-detalle__historial-sigue {

@@ -142,7 +142,7 @@
                                             <span class="cfg-reglas__nota whitespace-nowrap">Crédito @fila.CreditoNumero</span>
                                         }
                                         @* Dato secundario bajo el título de la fila (como Tickets): así la tabla entra a 768 px sin desplazarse. *@
-                                        <br /><span class="cfg-reglas__nota">Último movimiento: @Fecha(fila.UltimaActividadUtc), hace @VencimientoSinActividadTexto.Plazo(fila.DiasSinActividad)</span>
+                                        <br /><span class="cfg-reglas__nota">Último movimiento: <span class="whitespace-nowrap">@Fecha(fila.UltimaActividadUtc)</span>, <span class="whitespace-nowrap">hace @VencimientoSinActividadTexto.Plazo(fila.DiasSinActividad)</span></span>
                                     </td>
                                     <td>
                                         @if (veClientes)
