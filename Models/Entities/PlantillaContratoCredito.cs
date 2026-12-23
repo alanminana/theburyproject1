@@ -26,6 +26,10 @@ namespace TheBuryProject.Models.Entities
         [StringLength(20)]
         public string? DniVendedor { get; set; }
 
+        /// <summary>Tipo del documento del vendedor (TiposDocumentoIdentidad). Vacío = DNI (plantillas anteriores).</summary>
+        [StringLength(20)]
+        public string? TipoDocumentoVendedor { get; set; }
+
         [StringLength(20)]
         public string? CuitVendedor { get; set; }
 

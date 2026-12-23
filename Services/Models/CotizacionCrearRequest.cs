@@ -8,7 +8,10 @@ public sealed class CotizacionCrearRequest
     public CotizacionOpcionPagoSeleccionadaRequest? OpcionSeleccionada { get; init; }
     public string? Observaciones { get; init; }
     public string? NombreClienteLibre { get; init; }
+    /// <summary>Número de documento del contacto sin registrar (de cualquier tipo; el nombre se conserva por compatibilidad).</summary>
     public string? DniClienteLibre { get; init; }
+    /// <summary>Tipo de documento del contacto sin registrar (TiposDocumentoIdentidad); vacío = DNI.</summary>
+    public string? TipoDocumentoClienteLibre { get; init; }
     public string? TelefonoClienteLibre { get; init; }
     public DateTime? FechaVencimiento { get; init; }
 
@@ -88,6 +91,7 @@ public sealed class CotizacionResultado
     public string? ClienteNombre { get; init; }
     public string? NombreClienteLibre { get; init; }
     public string? DniClienteLibre { get; init; }
+    public string? TipoDocumentoClienteLibre { get; init; }
     public string? TelefonoClienteLibre { get; init; }
     public string? Observaciones { get; init; }
     public decimal Subtotal { get; init; }

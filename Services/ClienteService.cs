@@ -43,27 +43,33 @@ namespace TheBuryProject.Services
 
         public async Task<Cliente?> GetByDocumentoAsync(string tipoDocumento, string numeroDocumento)
         {
-            return await _context.Clientes
-                .AsNoTracking()
-                .FirstOrDefaultAsync(c =>
-                    c.TipoDocumento == tipoDocumento &&
-                    c.NumeroDocumento == numeroDocumento &&
-                    !c.IsDeleted);
+            return await MismoDocumento(_context.Clientes.AsNoTracking(), tipoDocumento, numeroDocumento)
+                .FirstOrDefaultAsync(c => !c.IsDeleted);
         }
 
         public async Task<bool> ExisteDocumentoAsync(string tipoDocumento, string numeroDocumento, int? excludeId = null)
         {
-            return await _context.Clientes
-                .AsNoTracking()
-                .AnyAsync(c =>
-                    c.TipoDocumento == tipoDocumento &&
-                    c.NumeroDocumento == numeroDocumento &&
-                    !c.IsDeleted &&
-                    (!excludeId.HasValue || c.Id != excludeId.Value));
+            return await MismoDocumento(_context.Clientes.AsNoTracking(), tipoDocumento, numeroDocumento)
+                .AnyAsync(c => !c.IsDeleted && (!excludeId.HasValue || c.Id != excludeId.Value));
+        }
+
+        /// <summary>
+        /// Clientes con el mismo documento, comparando la forma normalizada (TiposDocumentoIdentidad.Normalizar): los números nuevos
+        /// se guardan así, pero uno anterior puede tener puntos, guiones o minúsculas («20-12345678-6» es el mismo CUIT que «20123456786»).
+        /// </summary>
+        private static IQueryable<Cliente> MismoDocumento(IQueryable<Cliente> clientes, string tipoDocumento, string numeroDocumento)
+        {
+            var tipo = TiposDocumentoIdentidad.NormalizarTipo(tipoDocumento) ?? string.Empty;
+            var numero = TiposDocumentoIdentidad.Normalizar(numeroDocumento);
+            return clientes.Where(c =>
+                c.TipoDocumento == tipo &&
+                (c.NumeroDocumento == numero ||
+                 c.NumeroDocumento.Replace(".", "").Replace("-", "").Replace(" ", "").ToUpper() == numero));
         }
 
         public async Task<Cliente> CreateAsync(Cliente cliente)
         {
+            NormalizarDocumentos(cliente);
             if (await ExisteDocumentoAsync(cliente.TipoDocumento, cliente.NumeroDocumento))
                 throw new InvalidOperationException("Ya existe un cliente con ese tipo y número de documento.");
 
@@ -82,6 +88,18 @@ namespace TheBuryProject.Services
                 cliente.Id, cliente.TipoDocumento, cliente.NumeroDocumento);
 
             return cliente;
+        }
+
+        /// <summary>
+        /// El tipo se guarda con el código del catálogo y el número sin espacios, puntos ni guiones y en mayúsculas
+        /// (TiposDocumentoIdentidad.Normalizar): así «30.123.456» y «30123456» son el mismo cliente para la unicidad.
+        /// </summary>
+        private static void NormalizarDocumentos(Cliente cliente)
+        {
+            cliente.TipoDocumento = TiposDocumentoIdentidad.NormalizarTipo(cliente.TipoDocumento) ?? cliente.TipoDocumento;
+            cliente.NumeroDocumento = TiposDocumentoIdentidad.Normalizar(cliente.NumeroDocumento);
+            cliente.ConyugeTipoDocumento = TiposDocumentoIdentidad.NormalizarTipo(cliente.ConyugeTipoDocumento);
+            cliente.ConyugeNumeroDocumento = TiposDocumentoIdentidad.NormalizarOpcional(cliente.ConyugeNumeroDocumento);
         }
 
         /// <summary>
@@ -124,6 +142,7 @@ namespace TheBuryProject.Services
             if (clienteExistente == null)
                 throw new InvalidOperationException("Cliente no encontrado.");
 
+            NormalizarDocumentos(cliente);
             if (await ExisteDocumentoAsync(cliente.TipoDocumento, cliente.NumeroDocumento, cliente.Id))
                 throw new InvalidOperationException("Ya existe un cliente con ese tipo y número de documento.");
 

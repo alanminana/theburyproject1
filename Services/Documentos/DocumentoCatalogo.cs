@@ -118,14 +118,15 @@ namespace TheBuryProject.Services.Documentos
 
             T("empresa.nombre", "Nombre / razón social", "Empresa");
             T("empresa.cuit", "CUIT", "Empresa");
-            T("empresa.dni", "DNI", "Empresa");
+            T("empresa.dni", "Documento del titular (sin puntos)", "Empresa");
             T("empresa.direccion", "Domicilio", "Empresa");
             T("empresa.ciudad", "Ciudad de firma", "Empresa");
             T("empresa.jurisdiccion", "Jurisdicción", "Empresa");
             T("empresa.interesMoraDiario", "Interés por mora diario (%) — solo con punitorio 0 %; usar contrato.interesMoraTexto", "Empresa");
             T("empresa.nombreComercial", "Nombre comercial", "Empresa");
             T("empresa.titular", "Titular / vendedor", "Empresa");
-            T("empresa.titularDni", "DNI del titular", "Empresa");
+            T("empresa.titularDni", "Número de documento del titular", "Empresa");
+            T("empresa.titularTipoDocumento", "Tipo de documento del titular (DNI, LE, Pasaporte…)", "Empresa");
             T("empresa.direccionCompleta", "Domicilio completo (contrato)", "Empresa");
             T("empresa.localidad", "Localidad", "Empresa");
             T("contrato.interesMoraDiario", "Interés por mora diario con % — solo con punitorio 0 %; usar contrato.interesMoraTexto", "Empresa");

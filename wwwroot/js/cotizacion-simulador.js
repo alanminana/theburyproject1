@@ -115,6 +115,7 @@
         nombreLibre: $('#cotizacion-nombre-libre'),
         telefonoLibre: $('#cotizacion-telefono-libre'),
         dniLibre: $('#cotizacion-dni-libre'),
+        tipoDocumentoLibre: $('#cotizacion-tipo-documento-libre'),
         condicionesResumen: $('[data-cotizacion-condiciones-resumen]'),
         descuentoGralPct: $('#cotizacion-descuento-gral-pct'),
         descuentoGralImporte: $('#cotizacion-descuento-gral-importe'),
@@ -253,6 +254,23 @@
         return /^\d+$/.test(raw) ? raw.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : raw;
     }
 
+    // Documento de un cliente registrado como lo arma el servidor («DNI 30.123.456», «Pasaporte AAA123456»).
+    function documentoCliente(cliente) {
+        return cliente.documentoTexto || `${cliente.tipoDocumento || 'DNI'} ${formatDocumento(cliente.numeroDocumento)}`;
+    }
+
+    // Regla del tipo elegido para el contacto sin registrar (data-doc-* de la opción, Views/Shared/_TipoDocumentoOpciones.cshtml).
+    function tipoDocumentoLibre() {
+        const opcion = els.tipoDocumentoLibre?.selectedOptions?.[0];
+        const d = opcion?.dataset || {};
+        return {
+            codigo: opcion?.value || 'DNI',
+            abrev: d.docAbrev || 'DNI',
+            patron: d.docPatron || '[0-9]{7,8}',
+            regla: d.docRegla || '7 u 8 números'
+        };
+    }
+
     function debounce(fn, ms) {
         let timer = null;
         return function (...args) {
@@ -336,7 +354,10 @@
     function contactoFaltante() {
         const faltan = [];
         if (!els.nombreLibre?.value.trim()) faltan.push([els.nombreLibre, 'Escribí el nombre.']);
-        if (!/^\d{7,8}$/.test((els.dniLibre?.value || '').replace(/\D/g, ''))) faltan.push([els.dniLibre, 'Escribí el DNI: son 7 u 8 números.']);
+        // Solo la forma (el servidor valida igual, incluido el dígito verificador del CUIT y el CUIL).
+        const tipoDoc = tipoDocumentoLibre();
+        const numeroDoc = (els.dniLibre?.value || '').replace(/[\s.\-/_]/g, '').toUpperCase();
+        if (!new RegExp(`^(?:${tipoDoc.patron})$`).test(numeroDoc)) faltan.push([els.dniLibre, `Escribí el ${tipoDoc.abrev}: ${tipoDoc.regla}.`]);
         if (!/\d/.test(els.telefonoLibre?.value || '')) faltan.push([els.telefonoLibre, 'Escribí un teléfono.']);
         return faltan;
     }
@@ -890,7 +911,7 @@
 
         if (cliente) {
             texto(els.clienteNombre, nombreCompleto(cliente));
-            texto(els.clienteDoc, `${cliente.tipoDocumento || 'DNI'} ${formatDocumento(cliente.numeroDocumento)}`);
+            texto(els.clienteDoc, documentoCliente(cliente));
         }
         mostrarSi(els.clienteSeleccionado, cliente);
         mostrarSi(els.limpiarCliente, cliente);
@@ -921,7 +942,7 @@
         if (!els.clientesDropdown) return;
         const opciones = clientes.map(cliente => opcionDeLista(`
                 <span><strong>${esc(nombreCompleto(cliente) || 'Cliente')}</strong>
-                    <span class="cotz-nota">${esc(cliente.tipoDocumento || 'DNI')} ${esc(formatDocumento(cliente.numeroDocumento))}</span></span>`,
+                    <span class="cotz-nota">${esc(documentoCliente(cliente))}</span></span>`,
             () => setCliente(cliente)));
         abrirLista(els.clienteBuscar, els.clientesDropdown, opciones, vacio || 'No encontramos clientes con ese texto.');
     }
@@ -1216,6 +1237,7 @@
             nombreClienteLibre: els.nombreLibre?.value?.trim() || null,
             telefonoClienteLibre: els.telefonoLibre?.value?.trim() || null,
             dniClienteLibre: els.dniLibre?.value?.trim() || null,
+            tipoDocumentoClienteLibre: els.dniLibre?.value?.trim() ? tipoDocumentoLibre().codigo : null,
             fechaVencimiento: els.fechaVencimiento?.value || null,
             // El tipo de envío viaja dentro de simulacion (tipoEnvio); el importe lo fija el servidor.
             tieneEnvio: hayEnvioGuardado(),
@@ -1384,7 +1406,7 @@
             els.confirmarResumen.innerHTML =
                 (c ? renglon('Cliente', nombreCompleto(c))
                     : renglon('Cliente', els.nombreLibre?.value.trim() || '—')
-                        + renglon('DNI', els.dniLibre?.value.trim() || '—')
+                        + renglon(tipoDocumentoLibre().abrev, els.dniLibre?.value.trim() || '—')
                         + renglon('Teléfono', els.telefonoLibre?.value.trim() || '—')) +
                 renglon('Forma de pago', `${nombreParaResumen(row)} · ${cuotasConValorTexto(row.plan)}`) +
                 renglon('Entrega', hayEnvioGuardado() ? `Envío a domicilio: ${els.envioDomicilio?.value.trim()}` : 'Retira en el local') +
@@ -2654,6 +2676,12 @@
                 resetGuardado();
                 renderBloqueos([]);
             });
+        });
+        // Otro tipo de documento cambia la regla del número: el aviso anterior ya no aplica.
+        els.tipoDocumentoLibre?.addEventListener('change', () => {
+            quitarError(els.dniLibre);
+            resetGuardado();
+            renderBloqueos([]);
         });
 
         // Entrega

@@ -30,16 +30,12 @@
     var sinResolver = alertas.Count(a => !a.Resuelta);
     var criticas = alertas.Count(a => !a.Resuelta && a.Prioridad == PrioridadAlerta.Critica);
 
-    // MoraService arma ClienteNombre como "Apellido, Nombre - DNI: {documento}" y además envía
+    // MoraService arma ClienteNombre como "Apellido, Nombre - {tipo}: {documento}" y además envía
     // ClienteDocumento: se quita ese sufijo para no mostrar el documento dos veces.
     string NombreCliente(TheBuryProject.ViewModels.AlertaCobranzaViewModel a)
-    {
-        if (string.IsNullOrWhiteSpace(a.ClienteNombre)) return "Cliente sin nombre";
-        var sufijo = " - DNI: " + a.ClienteDocumento;
-        return !string.IsNullOrWhiteSpace(a.ClienteDocumento) && a.ClienteNombre.EndsWith(sufijo, StringComparison.Ordinal)
-            ? a.ClienteNombre[..^sufijo.Length]
-            : a.ClienteNombre;
-    }
+        => string.IsNullOrWhiteSpace(a.ClienteNombre)
+            ? "Cliente sin nombre"
+            : TheBuryProject.Helpers.ClienteFormatting.QuitarSufijoDocumento(a.ClienteNombre, a.ClienteDocumento);
 
     var estados = new (string Valor, string Texto)[]
     {

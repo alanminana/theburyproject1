@@ -9,13 +9,13 @@
         {
             ("VENDEDOR_NOMBRE", "Nombre del vendedor"),
             ("VENDEDOR_DOMICILIO", "Domicilio del vendedor"),
-            ("VENDEDOR_DNI", "DNI del vendedor"),
+            ("VENDEDOR_DNI", "Documento del vendedor"),
             ("VENDEDOR_CUIT", "CUIT del vendedor"),
         }),
         ("Comprador", "person", new[]
         {
             ("COMPRADOR_NOMBRE", "Nombre completo del comprador"),
-            ("COMPRADOR_DNI", "DNI del comprador"),
+            ("COMPRADOR_DNI", "Documento del comprador"),
             ("COMPRADOR_CUIL", "CUIL del comprador"),
             ("COMPRADOR_DOMICILIO", "Domicilio del comprador"),
             ("COMPRADOR_LOCALIDAD", "Localidad del comprador"),
@@ -24,7 +24,7 @@
         ("Garante", "handshake", new[]
         {
             ("GARANTE_NOMBRE", "Nombre completo del garante"),
-            ("GARANTE_DNI", "DNI del garante"),
+            ("GARANTE_DNI", "Documento del garante"),
             ("GARANTE_DOMICILIO", "Domicilio del garante"),
             ("GARANTE_RELACION", "Relación del garante con el comprador"),
         }),
@@ -184,8 +184,14 @@
 
                     <div class="pl-field-row cols-2">
                         <div>
-                            <label asp-for="DniVendedor" class="pl-label">DNI</label>
-                            <input data-rule="dni" asp-for="DniVendedor" aria-describedby="DniVendedor-error" class="input-erp pl-mono" placeholder="00.000.000" />
+                            <label asp-for="TipoDocumentoVendedor" class="pl-label">Tipo de documento</label>
+                            <select asp-for="TipoDocumentoVendedor" class="input-erp">
+                                <partial name="_TipoDocumentoOpciones" model="new TipoDocumentoOpcionesViewModel(Model.TipoDocumentoVendedor)" />
+                            </select>
+                        </div>
+                        <div>
+                            <label asp-for="DniVendedor" class="pl-label">Número de documento</label>
+                            <input data-rule="documento" data-tipo="#TipoDocumentoVendedor" asp-for="DniVendedor" aria-describedby="DniVendedor-error" class="input-erp pl-mono" placeholder="Ej. @(TiposDocumentoIdentidad.BuscarODni(Model.TipoDocumentoVendedor)?.Ejemplo ?? "30123456")" />
                             <span asp-validation-for="DniVendedor" class="pl-val" id="DniVendedor-error"></span>
                         </div>
                         <div>

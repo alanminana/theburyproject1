@@ -1,0 +1,26 @@
+@model TipoDocumentoOpcionesViewModel
+@* Opciones de un <select> de tipo de documento de identidad, desde el catálogo TiposDocumentoIdentidad.
+   Cada opción lleva la regla para el filtro de tecleo (input-rules.js, data-rule="documento") y el modo del
+   CUIL (cliente-cuil.js); el servidor sigue siendo la autoridad. Se usa dentro del <select> de quien lo
+   incluye: titular y cónyuge del cliente, «Completar datos del cliente», contacto sin registrar del
+   Cotizador, titular de la empresa y vendedor del contrato. *@
+@{
+    var seleccionado = TiposDocumentoIdentidad.NormalizarTipo(Model.Seleccionado);
+    var conocido = seleccionado == null || TiposDocumentoIdentidad.Buscar(seleccionado) != null;
+}
+@if (Model.TextoVacio != null)
+{
+    <option value="" selected="@(seleccionado == null)">@Model.TextoVacio</option>
+}
+@foreach (var tipo in TiposDocumentoIdentidad.Todos)
+{
+    <option value="@tipo.Codigo" selected="@(tipo.Codigo == seleccionado)"
+            data-doc-numerico="@(tipo.Numerico ? "true" : "false")" data-doc-min="@tipo.Minimo" data-doc-max="@tipo.Maximo"
+            data-doc-patron="@tipo.PatronHtml" data-doc-regla="@tipo.Regla" data-doc-ejemplo="@tipo.Ejemplo"
+            data-doc-abrev="@tipo.Abreviatura" data-doc-cuil="@tipo.ModoCuil.ToString().ToLowerInvariant()">@tipo.Nombre</option>
+}
+@if (!conocido)
+{
+    @* Un tipo guardado antes que no está en la lista: se muestra para no cambiarlo en silencio al editar. *@
+    <option value="@Model.Seleccionado" selected>@Model.Seleccionado (no está en la lista: elegí otro)</option>
+}

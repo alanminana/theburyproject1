@@ -54,7 +54,7 @@
                     <div class="font-semibold text-white text-lg">@nombreCompleto</div>
                     <span class="chip @(Model.Activo ? "chip-ok" : "chip-neutral")">@(Model.Activo ? "Activo" : "Inactivo")</span>
                 </div>
-                <div class="mono text-xs muted-2 mt-0.5">@Model.TipoDocumento @Model.NumeroDocumento</div>
+                <div class="mono text-xs muted-2 mt-0.5">@TiposDocumentoIdentidad.Texto(Model.TipoDocumento, Model.NumeroDocumento)</div>
             </div>
         </div>
 

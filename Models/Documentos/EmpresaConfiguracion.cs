@@ -16,8 +16,13 @@ namespace TheBuryProject.Models.Entities
         [StringLength(20)]
         public string? Cuit { get; set; }
 
+        /// <summary>Número de documento del titular, si firma una persona (de cualquier tipo, ver <see cref="TipoDocumento"/>).</summary>
         [StringLength(20)]
         public string? Dni { get; set; }
+
+        /// <summary>Tipo del documento del titular (TiposDocumentoIdentidad). Vacío = DNI (configuraciones anteriores).</summary>
+        [StringLength(20)]
+        public string? TipoDocumento { get; set; }
 
         [Required, StringLength(300)]
         public string Domicilio { get; set; } = string.Empty;

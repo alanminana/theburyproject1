@@ -7,8 +7,6 @@ namespace TheBuryProject.Helpers
     /// </summary>
     public static class DropdownConstants
     {
-        public static readonly string[] TiposDocumento = { "DNI", "CUIL", "CUIT" };
-
         public static readonly string[] EstadosCiviles = 
         {
             "Soltero/a", "Casado/a", "Divorciado/a", "Viudo/a", "Unión de hecho"

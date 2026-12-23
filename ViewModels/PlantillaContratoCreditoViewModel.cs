@@ -26,10 +26,15 @@ namespace TheBuryProject.ViewModels
         [StringLength(300)]
         public string DomicilioVendedor { get; set; } = string.Empty;
 
-        [Display(Name = "DNI del vendedor")]
+        [Display(Name = "Documento del vendedor")]
         [StringLength(20)]
-        [DniArgentino]
+        [DocumentoArgentino(nameof(TipoDocumentoVendedor))]
         public string? DniVendedor { get; set; }
+
+        /// <summary>Tipo del documento del vendedor (TiposDocumentoIdentidad); vacío = DNI.</summary>
+        [Display(Name = "Tipo de documento del vendedor")]
+        [StringLength(20)]
+        public string? TipoDocumentoVendedor { get; set; }
 
         [Display(Name = "CUIT del vendedor")]
         [StringLength(20)]

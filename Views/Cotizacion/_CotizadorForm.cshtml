@@ -136,8 +136,15 @@
                                 <p id="cotizacion-nombre-libre-error" class="erp-campo__error"></p>
                             </div>
                             <div class="erp-campo">
-                                <label for="cotizacion-dni-libre">DNI</label>
+                                <label for="cotizacion-tipo-documento-libre">Tipo de documento</label>
+                                <select id="cotizacion-tipo-documento-libre" class="select-erp">
+                                    <partial name="_TipoDocumentoOpciones" model="new TipoDocumentoOpcionesViewModel(TiposDocumentoIdentidad.Dni)" />
+                                </select>
+                            </div>
+                            <div class="erp-campo">
+                                <label for="cotizacion-dni-libre">Número de documento</label>
                                 <input id="cotizacion-dni-libre" type="text" inputmode="numeric" class="input-erp" maxlength="8" autocomplete="off"
+                                       data-rule="documento" data-tipo="#cotizacion-tipo-documento-libre" placeholder="Ej. 30123456"
                                        aria-describedby="cotizacion-dni-libre-error">
                                 <p id="cotizacion-dni-libre-error" class="erp-campo__error"></p>
                             </div>

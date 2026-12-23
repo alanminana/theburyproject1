@@ -67,6 +67,8 @@ namespace TheBuryProject.Services.Interfaces
         public string Nombre { get; set; } = string.Empty;
         public string? Cuit { get; set; }
         public string? Dni { get; set; }
+        /// <summary>Tipo del documento del titular (TiposDocumentoIdentidad); vacío = DNI.</summary>
+        public string? TipoDocumento { get; set; }
         public string Domicilio { get; set; } = string.Empty;
         public string Ciudad { get; set; } = string.Empty;
         public string Jurisdiccion { get; set; } = string.Empty;

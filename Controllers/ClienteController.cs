@@ -932,7 +932,7 @@ namespace TheBuryProject.Controllers
 
         private void CargarDropdowns()
         {
-            ViewBag.TiposDocumento = new SelectList(DropdownConstants.TiposDocumento);
+            ViewBag.TiposDocumento = new SelectList(TiposDocumentoIdentidad.Todos, nameof(TiposDocumentoIdentidad.Tipo.Codigo), nameof(TiposDocumentoIdentidad.Tipo.Nombre));
             ViewBag.EstadosCiviles = new SelectList(DropdownConstants.EstadosCiviles);
             ViewBag.TiposEmpleo = new SelectList(DropdownConstants.TiposEmpleo);
             ViewBag.Provincias = new SelectList(DropdownConstants.Provincias);
@@ -1041,12 +1041,13 @@ namespace TheBuryProject.Controllers
                 clienteId = c.ClienteId,
                 nombreCompleto = c.NombreCompleto,
                 numeroDocumento = c.NumeroDocumento,
+                tipoDocumento = TiposDocumentoIdentidad.Abreviatura(c.TipoDocumento),
                 puntajeCliente = c.PuntajeCliente,
                 fuentePuntaje = c.FuentePuntaje,
                 activo = c.Activo,
                 cantidadCompras = c.CantidadCompras,
                 garantiasActivas = c.GarantiasActivas,
-                display = $"{c.NombreCompleto} — DNI {c.NumeroDocumento} — Puntaje {c.PuntajeCliente}"
+                display = $"{c.NombreCompleto} — {TiposDocumentoIdentidad.Texto(c.TipoDocumento, c.NumeroDocumento)} — Puntaje {c.PuntajeCliente}"
             });
 
             return Json(resultado);

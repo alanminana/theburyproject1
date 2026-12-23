@@ -141,7 +141,7 @@
                 <p class="page-sub" style="margin-top:.3rem">
                     Cliente
                     <a asp-controller="Cliente" asp-action="Details" asp-route-id="@cliente.Id" class="text-slate-300 hover:text-white underline decoration-slate-500 underline-offset-2">@cliente.NombreCompleto</a>
-                    · DNI <span class="mono">@cliente.NumeroDocumento</span>
+                    · @TiposDocumentoIdentidad.Abreviatura(cliente.TipoDocumento) <span class="mono">@cliente.NumeroDocumento</span>
                     · Solicitado @cr.FechaSolicitud.AHoraComercial().ToString("dd/MM/yyyy")
                 </p>
             </div>
@@ -441,7 +441,7 @@
                     <div class="avatar avatar-lg">@Iniciales(cliente.NombreCompleto)</div>
                     <div class="min-w-0">
                         <div class="font-medium text-white">@cliente.NombreCompleto</div>
-                        <div class="text-xs muted-2 mono">DNI @cliente.NumeroDocumento</div>
+                        <div class="text-xs muted-2 mono">@TiposDocumentoIdentidad.Texto(cliente.TipoDocumento, cliente.NumeroDocumento)</div>
                         <span class="chip chip-ok" style="margin-top:.4rem"><span class="material-symbols-outlined" aria-hidden="true">verified</span>Cliente</span>
                     </div>
                 </div>
@@ -541,7 +541,7 @@
                         <div class="avatar avatar--slate">@Iniciales(Model.Garante.NombreCompleto)</div>
                         <div class="min-w-0">
                             <a asp-controller="Cliente" asp-action="Details" asp-route-id="@Model.Garante.Id" class="font-medium text-white" style="text-decoration:none">@Model.Garante.NombreCompleto</a>
-                            <div class="text-xs muted-2 mono">DNI @Model.Garante.NumeroDocumento</div>
+                            <div class="text-xs muted-2 mono">@TiposDocumentoIdentidad.Texto(Model.Garante.TipoDocumento, Model.Garante.NumeroDocumento)</div>
                         </div>
                     </div>
                 </div>

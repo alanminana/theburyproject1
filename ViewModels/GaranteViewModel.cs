@@ -11,6 +11,7 @@ namespace TheBuryProject.ViewModels
         public int GaranteClienteId { get; set; }
         public string NombreCompleto { get; set; } = string.Empty;
         public string NumeroDocumento { get; set; } = string.Empty;
+        public string? TipoDocumento { get; set; }
 
         /// <summary>Puntaje EFECTIVO del garante (manual si hay override, si no el automático). Es el que decide la validez.</summary>
         public int PuntajeCliente { get; set; }

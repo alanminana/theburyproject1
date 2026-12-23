@@ -159,8 +159,14 @@
                             <span asp-validation-for="DomicilioVendedor" class="pl-val" id="DomicilioVendedor-error"></span>
                         </div>
                         <div>
+                            <label asp-for="TipoDocumentoVendedor" class="pl-label"></label>
+                            <select asp-for="TipoDocumentoVendedor" disabled="@(!puedeEditar)" class="input-erp">
+                                <partial name="_TipoDocumentoOpciones" model="new TipoDocumentoOpcionesViewModel(Model.TipoDocumentoVendedor)" />
+                            </select>
+                        </div>
+                        <div>
                             <label asp-for="DniVendedor" class="pl-label"></label>
-                            <input data-rule="dni" asp-for="DniVendedor" aria-describedby="DniVendedor-error" readonly="@(!puedeEditar)" class="input-erp pl-mono" />
+                            <input data-rule="documento" data-tipo="#TipoDocumentoVendedor" asp-for="DniVendedor" aria-describedby="DniVendedor-error" readonly="@(!puedeEditar)" class="input-erp pl-mono" />
                             <span asp-validation-for="DniVendedor" class="pl-val" id="DniVendedor-error"></span>
                         </div>
                         <div>

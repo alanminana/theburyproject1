@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services.Documentos;
 using TheBuryProject.Services.Interfaces;
@@ -226,10 +227,13 @@ namespace TheBuryProject.Services
         private static bool MismaEmpresa(EmpresaConfiguracion empresa, PlantillaContratoCredito plantilla)
         {
             static string Valor(string? texto) => texto?.Trim() ?? string.Empty;
+            // Sin tipo vale como DNI (datos anteriores al tipo de documento).
+            static string Tipo(string? tipo) => TiposDocumentoIdentidad.NormalizarTipo(tipo) ?? TiposDocumentoIdentidad.Dni;
 
             return Valor(empresa.Nombre) == Valor(plantilla.NombreVendedor)
                 && Valor(empresa.Cuit) == Valor(plantilla.CuitVendedor)
                 && Valor(empresa.Dni) == Valor(plantilla.DniVendedor)
+                && (Valor(empresa.Dni).Length == 0 || Tipo(empresa.TipoDocumento) == Tipo(plantilla.TipoDocumentoVendedor))
                 && Valor(empresa.Domicilio) == Valor(plantilla.DomicilioVendedor)
                 && Valor(empresa.Ciudad) == Valor(plantilla.CiudadFirma)
                 && Valor(empresa.Jurisdiccion) == Valor(plantilla.Jurisdiccion);
@@ -256,6 +260,7 @@ namespace TheBuryProject.Services
                 NombreVendedor = plantilla.NombreVendedor,
                 DomicilioVendedor = plantilla.DomicilioVendedor,
                 DniVendedor = plantilla.DniVendedor,
+                TipoDocumentoVendedor = plantilla.TipoDocumentoVendedor,
                 CuitVendedor = plantilla.CuitVendedor,
                 CiudadFirma = plantilla.CiudadFirma,
                 Jurisdiccion = plantilla.Jurisdiccion,
@@ -277,7 +282,11 @@ namespace TheBuryProject.Services
             plantilla.Activa = model.Activa;
             plantilla.NombreVendedor = model.NombreVendedor.Trim();
             plantilla.DomicilioVendedor = model.DomicilioVendedor.Trim();
-            plantilla.DniVendedor = string.IsNullOrWhiteSpace(model.DniVendedor) ? null : model.DniVendedor.Trim();
+            // Sin espacios, puntos ni guiones, como en «Datos de la empresa»; el tipo solo se guarda si hay número.
+            plantilla.DniVendedor = TiposDocumentoIdentidad.NormalizarOpcional(model.DniVendedor);
+            plantilla.TipoDocumentoVendedor = plantilla.DniVendedor == null
+                ? null
+                : TiposDocumentoIdentidad.NormalizarTipo(model.TipoDocumentoVendedor) ?? TiposDocumentoIdentidad.Dni;
             plantilla.CuitVendedor = string.IsNullOrWhiteSpace(model.CuitVendedor) ? null : model.CuitVendedor.Trim();
             plantilla.CiudadFirma = model.CiudadFirma.Trim();
             plantilla.Jurisdiccion = model.Jurisdiccion.Trim();

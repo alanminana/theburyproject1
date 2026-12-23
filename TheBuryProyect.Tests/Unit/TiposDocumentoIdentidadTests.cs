@@ -1,0 +1,248 @@
+using System.ComponentModel.DataAnnotations;
+using AutoMapper;
+using Microsoft.Extensions.Logging.Abstractions;
+using TheBuryProject.Helpers;
+using TheBuryProject.Models.Entities;
+using TheBuryProject.Services;
+using TheBuryProject.Services.Documentos;
+using TheBuryProject.ViewModels;
+
+namespace TheBuryProject.Tests.Unit;
+
+/// <summary>
+/// Tipos de documento de identidad (DNI, LE, LC, CI, Pasaporte, Documento extranjero, CUIT, CUIL y CDI): la regla de cada
+/// uno (tabla del propietario, 2026-12-23), la normalización con la que se guardan, el CUIL del cliente según el tipo y los
+/// textos con los que se muestran e imprimen. Un DNI y un tipo vacío siguen dando exactamente lo mismo que antes.
+/// </summary>
+public class TiposDocumentoIdentidadTests
+{
+    // ---- Regla de cada tipo (sobre el número normalizado) ----
+
+    [Theory]
+    [InlineData("DNI", "30123456", true)]
+    [InlineData("DNI", "1234567", true)]
+    [InlineData("DNI", "123456", false)]
+    [InlineData("DNI", "123456789", false)]
+    [InlineData("DNI", "1234567A", false)]
+    [InlineData("LE", "5234567", true)]
+    [InlineData("LE", "1", true)]
+    [InlineData("LE", "123456789", false)]
+    [InlineData("LC", "3456789", true)]
+    [InlineData("LC", "3456A89", false)]
+    [InlineData("CI", "1234567", true)]
+    [InlineData("CI", "X", true)]
+    [InlineData("CI", "ABCDEFGHIJ1234567890", true)]
+    [InlineData("CI", "ABCDEFGHIJ12345678901", false)]
+    [InlineData("PASAPORTE", "AAA123456", true)]
+    [InlineData("PASAPORTE", "AB1", true)]
+    [InlineData("PASAPORTE", "A1", false)]
+    [InlineData("PASAPORTE", "AAA-123", true)]      // el guion se quita al normalizar
+    [InlineData("PASAPORTE", "AAA#123", false)]
+    [InlineData("EXTRANJERO", "AB1234567", true)]
+    [InlineData("EXTRANJERO", "AB", false)]
+    [InlineData("CUIT", "20123456786", true)]
+    [InlineData("CUIT", "20-12345678-6", true)]
+    [InlineData("CUIT", "20123456780", false)]       // verificador incorrecto
+    [InlineData("CUIL", "20123456786", true)]
+    [InlineData("CUIL", "2012345678", false)]
+    [InlineData("CDI", "20123456780", true)]         // CDI: solo 11 números, sin verificador
+    [InlineData("CDI", "2012345678A", false)]
+    [InlineData(null, "30123456", true)]             // sin tipo = DNI
+    [InlineData("", "123", false)]
+    public void Validar_AplicaLaReglaDeCadaTipo(string? tipo, string numero, bool valido)
+    {
+        Assert.Equal(valido, TiposDocumentoIdentidad.Validar(tipo, numero) is null);
+    }
+
+    [Fact]
+    public void Validar_EnMinusculas_EsElMismoTipo_YUnTipoDesconocidoSeRechaza()
+    {
+        Assert.Null(TiposDocumentoIdentidad.Validar("pasaporte", "aaa123456"));
+        Assert.Contains("no es válido", TiposDocumentoIdentidad.Validar("XYZ", "123"));
+    }
+
+    [Fact]
+    public void Validar_ElMensajeDiceLaReglaYUnEjemplo()
+    {
+        Assert.Equal("El número de documento (DNI) debe tener 7 u 8 números. Ejemplo: 30123456.",
+            TiposDocumentoIdentidad.Validar("DNI", "123"));
+        Assert.Equal("El documento del titular (Pasaporte) debe tener de 3 a 20 letras o números. Ejemplo: AAA123456.",
+            TiposDocumentoIdentidad.Validar("PASAPORTE", "A", "documento del titular"));
+    }
+
+    [Theory]
+    [InlineData("30.123.456", "30123456")]
+    [InlineData(" aaa 123 ", "AAA123")]
+    [InlineData("20-12345678-6", "20123456786")]
+    [InlineData("ab/12_3", "AB123")]
+    [InlineData(null, "")]
+    public void Normalizar_QuitaSeparadoresYPasaAMayusculas(string? numero, string esperado)
+    {
+        Assert.Equal(esperado, TiposDocumentoIdentidad.Normalizar(numero));
+    }
+
+    [Fact]
+    public void Catalogo_TieneLosNueveTipos_YLosCodigosAnterioresNoCambian()
+    {
+        Assert.Equal(new[] { "DNI", "LE", "LC", "CI", "PASAPORTE", "EXTRANJERO", "CUIT", "CUIL", "CDI" },
+            TiposDocumentoIdentidad.Todos.Select(t => t.Codigo));
+        Assert.All(TiposDocumentoIdentidad.Todos, t => Assert.True(t.Codigo.Length <= TiposDocumentoIdentidad.LargoMaximo));
+        Assert.All(TiposDocumentoIdentidad.Todos, t => Assert.True(t.EsValido(t.Ejemplo), $"El ejemplo de {t.Codigo} no cumple su regla."));
+    }
+
+    // ---- Textos ----
+
+    [Theory]
+    [InlineData("DNI", "30123456", "DNI", "D.N.I.", "30.123.456")]
+    [InlineData(null, "30123456", "DNI", "D.N.I.", "30.123.456")]
+    [InlineData("LE", "5234567", "LE", "L.E.", "5.234.567")]
+    [InlineData("LC", "345", "LC", "L.C.", "345")]
+    [InlineData("CI", "1234567", "CI", "C.I.", "1234567")]
+    [InlineData("PASAPORTE", "AAA123456", "Pasaporte", "Pasaporte", "AAA123456")]
+    [InlineData("EXTRANJERO", "AB1234567", "Doc. extranjero", "Documento extranjero", "AB1234567")]
+    [InlineData("CUIT", "20123456786", "CUIT", "CUIT", "20123456786")]
+    [InlineData("CDI", "20123456780", "CDI", "CDI", "20123456780")]
+    [InlineData("OTRO", "X1", "OTRO", "OTRO", "X1")]  // un tipo viejo fuera de la lista se muestra tal cual
+    public void Textos_SegunElTipo(string? tipo, string numero, string abreviatura, string impreso, string paraMostrar)
+    {
+        Assert.Equal(abreviatura, TiposDocumentoIdentidad.Abreviatura(tipo));
+        Assert.Equal(impreso, DocumentoContextoBuilder.TipoDocumentoTexto(tipo));
+        Assert.Equal(paraMostrar, DocumentoContextoBuilder.NumeroDocumentoTexto(tipo, numero));
+    }
+
+    [Fact]
+    public void ToDisplayName_UsaLaAbreviaturaDelTipo_YQuitarSufijoLoSaca()
+    {
+        var pasaporte = new Cliente { Apellido = "Smith", Nombre = "John", TipoDocumento = "PASAPORTE", NumeroDocumento = "AAA123456" };
+        var dni = new Cliente { Apellido = "Pérez", Nombre = "Juan", TipoDocumento = "DNI", NumeroDocumento = "30123456" };
+
+        Assert.Equal("Smith, John - Pasaporte: AAA123456", pasaporte.ToDisplayName());
+        Assert.Equal("Pérez, Juan - DNI: 30123456", dni.ToDisplayName());
+        Assert.Equal("Smith, John", ClienteFormatting.QuitarSufijoDocumento(pasaporte.ToDisplayName(), "AAA123456"));
+        Assert.Equal("Pérez, Juan", ClienteFormatting.QuitarSufijoDocumento(dni.ToDisplayName(), "30123456"));
+    }
+
+    // ---- CUIL/CUIT del cliente según el tipo ----
+
+    private static List<ValidationResult> Validar(object model)
+    {
+        var results = new List<ValidationResult>();
+        Validator.TryValidateObject(model, new ValidationContext(model), results, validateAllProperties: true);
+        return results;
+    }
+
+    /// <summary>Errores del documento y del CUIL (los demás campos obligatorios del cliente no hacen a estas pruebas).</summary>
+    private static List<ValidationResult> ErroresDeDocumento(ClienteViewModel vm) =>
+        Validar(vm).Where(r => r.MemberNames.Any(m => m is nameof(ClienteViewModel.NumeroDocumento) or nameof(ClienteViewModel.TipoDocumento)
+            or nameof(ClienteViewModel.CuilPrefijo) or nameof(ClienteViewModel.CuilVerificador) or nameof(ClienteViewModel.CuilCuitLibre))).ToList();
+
+    private static ClienteViewModel Cliente(string tipo, string numero) => new()
+    {
+        TipoDocumento = tipo,
+        NumeroDocumento = numero,
+        Apellido = "Pérez",
+        Nombre = "Juan",
+        Domicilio = "Calle 1",   // obligatorio: sin él DataAnnotations no llega a Validate() (el CUIL)
+    };
+
+    [Fact]
+    public void Cuil_DeUnaLE_SeArmaPorPartesConCerosAdelante()
+    {
+        var vm = Cliente("LE", "5234567");
+        vm.CuilPrefijo = "20";
+        vm.CuilVerificador = "9";
+
+        Assert.Equal("20052345679", vm.CuilCuit);
+    }
+
+    [Fact]
+    public void Cuil_DeUnCuit_EsElMismoNumero_YNoSePierdeAlEditar()
+    {
+        // Defecto D4: un cliente con tipo CUIT perdía el CUIL al editarse (se armaba con el DNI) y no se le consultaba el BCRA.
+        var entidad = new Cliente
+        {
+            Apellido = "Pérez", Nombre = "Juan", TipoDocumento = "CUIT", NumeroDocumento = "20123456786", CuilCuit = "20123456786",
+            Domicilio = "Calle 1"
+        };
+        var mapper = new MapperConfiguration(cfg => cfg.AddProfile<MappingProfile>(), NullLoggerFactory.Instance).CreateMapper();
+
+        var vm = mapper.Map<ClienteViewModel>(entidad);
+        var deVuelta = mapper.Map<Cliente>(vm);
+
+        Assert.Equal("20123456786", vm.CuilCuit);
+        Assert.Equal("20123456786", deVuelta.CuilCuit);
+        Assert.Empty(ErroresDeDocumento(vm));
+    }
+
+    [Fact]
+    public void Cuil_DeUnPasaporte_EsElCampoLibreOpcional()
+    {
+        var sinCuil = Cliente("PASAPORTE", "AAA123456");
+        Assert.Null(sinCuil.CuilCuit);
+        Assert.Empty(ErroresDeDocumento(sinCuil));
+
+        var conCdi = Cliente("PASAPORTE", "AAA123456");
+        conCdi.CuilCuitLibre = "20-12345678-0";   // un CDI no exige el verificador
+        Assert.Equal("20123456780", conCdi.CuilCuit);
+        Assert.Empty(ErroresDeDocumento(conCdi));
+
+        var corto = Cliente("PASAPORTE", "AAA123456");
+        corto.CuilCuitLibre = "2012345";
+        Assert.Contains(ErroresDeDocumento(corto), r => r.MemberNames.Contains(nameof(ClienteViewModel.CuilCuitLibre)));
+    }
+
+    [Theory]
+    [InlineData("PASAPORTE", "aaa123456", false)]
+    [InlineData("LE", "12345", false)]
+    [InlineData("CDI", "20123456780", false)]
+    [InlineData("CUIT", "20123456780", true)]
+    [InlineData("CI", "1234567#", true)]
+    public void Cliente_NumeroDeDocumento_SeValidaSegunSuTipo(string tipo, string numero, bool invalido)
+    {
+        var vm = Cliente(tipo, numero);
+        Assert.Equal(invalido, ErroresDeDocumento(vm).Any(r => r.MemberNames.Contains(nameof(ClienteViewModel.NumeroDocumento))));
+    }
+
+    // ---- Contacto sin registrar (Cotizador y su venta) ----
+
+    [Theory]
+    [InlineData(null, "30111222", true)]
+    [InlineData("DNI", "30.111.222", true)]
+    [InlineData(null, "123", false)]
+    [InlineData("PASAPORTE", "AAA123456", true)]
+    [InlineData("PASAPORTE", "A", false)]
+    [InlineData("CUIL", "20123456786", true)]
+    public void ContactoLibre_ValidaElDocumentoSegunSuTipo(string? tipo, string numero, bool valido)
+    {
+        Assert.Equal(valido, VentaContactoLibre.Validar(true, "Juan", tipo, numero, "3415551234") is null);
+    }
+
+    [Fact]
+    public void ContactoLibre_SinDocumento_PideCompletarlo()
+    {
+        Assert.Equal("Para vender sin registrar cliente completá nombre, documento y teléfono.",
+            VentaContactoLibre.Validar(true, "Juan", null, null, "3415551234"));
+    }
+
+    [Fact]
+    public void ContactoLibre_ElDniSeGuardaSinTipo_ParaQueLoAnteriorNoCambie()
+    {
+        Assert.Null(VentaContactoLibre.NormalizarTipo(null));
+        Assert.Null(VentaContactoLibre.NormalizarTipo("dni"));
+        Assert.Equal("PASAPORTE", VentaContactoLibre.NormalizarTipo("pasaporte"));
+    }
+
+    [Fact]
+    public void Huella_DniOSinTipo_NoCambia_YOtroTipoSiCambia()
+    {
+        static Venta Venta(string? tipo) => new()
+        {
+            Id = 7, NombreClienteLibre = "Juan", DniClienteLibre = "30111222", TipoDocumentoClienteLibre = tipo
+        };
+
+        var sinTipo = VentaHuellaCondiciones.Calcular(Venta(null), null, null);
+
+        Assert.Equal(sinTipo, VentaHuellaCondiciones.Calcular(Venta("DNI"), null, null));
+        Assert.NotEqual(sinTipo, VentaHuellaCondiciones.Calcular(Venta("PASAPORTE"), null, null));
+    }
+}

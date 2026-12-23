@@ -877,7 +877,8 @@ namespace TheBuryProject.Services
                     .Select(a => new
                     {
                         a.ClienteId,
-                        ClienteNombre = a.Cliente!.Apellido + ", " + a.Cliente.Nombre + " - DNI: " + a.Cliente.NumeroDocumento,
+                        ClienteNombre = a.Cliente!.Apellido + ", " + a.Cliente.Nombre,
+                        ClienteTipoDocumento = a.Cliente.TipoDocumento,
                         ClienteDocumento = a.Cliente.NumeroDocumento,
                         ClienteTelefono = a.Cliente.Telefono,
                         ClienteEmail = a.Cliente.Email,
@@ -894,11 +895,12 @@ namespace TheBuryProject.Services
 
                 // Agrupar por cliente en memoria con nombre ya calculado
                 var clientesData = alertasRaw
-                    .GroupBy(a => new { a.ClienteId, a.ClienteNombre, a.ClienteDocumento, a.ClienteTelefono, a.ClienteEmail })
+                    .GroupBy(a => new { a.ClienteId, a.ClienteNombre, a.ClienteTipoDocumento, a.ClienteDocumento, a.ClienteTelefono, a.ClienteEmail })
                     .Select(g => new
                     {
                         ClienteId = g.Key.ClienteId,
-                        Nombre = g.Key.ClienteNombre,
+                        // Igual que ToDisplayName(): "Apellido, Nombre - {tipo}: {documento}".
+                        Nombre = g.Key.ClienteNombre + ClienteFormatting.SufijoDocumento(g.Key.ClienteTipoDocumento, g.Key.ClienteDocumento),
                         Documento = g.Key.ClienteDocumento,
                         Telefono = g.Key.ClienteTelefono,
                         Email = g.Key.ClienteEmail,

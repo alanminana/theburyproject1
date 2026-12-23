@@ -402,8 +402,8 @@
                 @if (!string.IsNullOrWhiteSpace(Model.DniClienteLibre))
                 {
                     <div>
-                        <dt>DNI</dt>
-                        <dd>@Model.DniClienteLibre</dd>
+                        <dt>@TiposDocumentoIdentidad.Abreviatura(Model.TipoDocumentoClienteLibre)</dt>
+                        <dd>@TiposDocumentoIdentidad.NumeroParaMostrar(Model.TipoDocumentoClienteLibre, Model.DniClienteLibre)</dd>
                     </div>
                 }
                 @if (!string.IsNullOrWhiteSpace(Model.TelefonoClienteLibre))

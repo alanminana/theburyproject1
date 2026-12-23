@@ -206,8 +206,10 @@ public sealed class CotizacionController : Controller
                 id = c.Id,
                 nombre = c.Nombre,
                 apellido = c.Apellido,
-                tipoDocumento = c.TipoDocumento,
+                tipoDocumento = TiposDocumentoIdentidad.Abreviatura(c.TipoDocumento),
                 numeroDocumento = c.NumeroDocumento,
+                // «DNI 30.123.456», «Pasaporte AAA123456»: como se muestra (los puntos, solo en DNI, LE y LC).
+                documentoTexto = $"{TiposDocumentoIdentidad.Abreviatura(c.TipoDocumento)} {TiposDocumentoIdentidad.NumeroParaMostrar(c.TipoDocumento, c.NumeroDocumento)}",
                 display = c.ToDisplayName(),
                 // COTIZACION-MIVENTA-01: mismos campos que ya usa venta-envio.js para
                 // precargar el modal de envío de Venta/Create — no se inventa ningún dato.

@@ -218,6 +218,7 @@ namespace TheBuryProject.Services
                 GaranteClienteId = gc.Id,
                 NombreCompleto = nombre,
                 NumeroDocumento = gc.NumeroDocumento,
+                TipoDocumento = gc.TipoDocumento,
                 PuntajeCliente = puntajeEfectivo,
                 FuentePuntaje = PuntajeCreditoEfectivo.Fuente(nivelManual),
                 ClienteActivo = gc.Activo,
@@ -274,6 +275,7 @@ namespace TheBuryProject.Services
                     c.Apellido,
                     c.Nombre,
                     c.NombreCompleto,
+                    c.TipoDocumento,
                     c.NumeroDocumento,
                     c.PuntajeCliente,
                     c.Activo,
@@ -318,7 +320,8 @@ namespace TheBuryProject.Services
                     c.Activo,
                     c.CantidadComprasCliente,
                     garantias,
-                    PuntajeCreditoEfectivo.Fuente(nivelManual));
+                    PuntajeCreditoEfectivo.Fuente(nivelManual),
+                    c.TipoDocumento);
             }).ToList();
         }
     }

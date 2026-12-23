@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Validation;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -203,12 +204,106 @@ public class ClienteCamposValidacionHttpTests : IClassFixture<CustomWebApplicati
     [Theory]
     [InlineData("123456")]
     [InlineData("123456789")]
-    [InlineData("12.345.678")]
     [InlineData("abc12345")]
     public async Task Alta_DniInvalido_SeRechaza(string dni)
     {
         Assert.False(await CrearAsync(FormCliente(dni)), $"DNI '{dni}' fue ACEPTADO.");
         Assert.Equal(0, await ClientesConDniAsync(dni));
+    }
+
+    [Fact]
+    public async Task Alta_DniConPuntos_SeGuardaSinPuntos_YCuentaComoDuplicado()
+    {
+        var dni = NuevoDni();
+        var conPuntos = $"{dni[..2]}.{dni[2..5]}.{dni[5..]}";
+
+        Assert.True(await CrearAsync(FormCliente(conPuntos)));
+        Assert.Equal(1, await ClientesConDniAsync(dni));
+
+        // El mismo DNI escrito sin puntos es el mismo cliente.
+        Assert.False(await CrearAsync(FormCliente(dni)));
+        Assert.Equal(1, await ClientesConDniAsync(dni));
+    }
+
+    // ---- Otros tipos de documento (TiposDocumentoIdentidad) ----
+
+    private async Task<Cliente?> ClienteConDocumentoAsync(string tipo, string numero)
+    {
+        await using var ctx = await NuevoContextoAsync();
+        return await ctx.Clientes.IgnoreQueryFilters().AsNoTracking()
+            .SingleOrDefaultAsync(c => c.TipoDocumento == tipo && c.NumeroDocumento == numero);
+    }
+
+    /// <summary>CUIT o CUIL válido de prefijo 20 para un número de 8 dígitos.</summary>
+    private static string CuitValido(string ochoDigitos) =>
+        "20" + ochoDigitos + CuilCuitArgentinoAttribute.CalcularVerificador("20" + ochoDigitos);
+
+    [Theory]
+    [InlineData("PASAPORTE")]
+    [InlineData("EXTRANJERO")]
+    [InlineData("CI")]
+    public async Task Alta_DocumentoAlfanumerico_SeGuardaEnMayusculas(string tipo)
+    {
+        var numero = $"ab{Interlocked.Increment(ref _counter)}";
+        var form = FormCliente(numero);
+        form["TipoDocumento"] = tipo;
+
+        Assert.True(await CrearAsync(form), $"{tipo} '{numero}' fue rechazado.");
+        var cliente = await ClienteConDocumentoAsync(tipo, numero.ToUpperInvariant());
+        Assert.NotNull(cliente);
+        Assert.Null(cliente!.CuilCuit);   // el CUIL, CUIT o CDI es opcional para estos tipos
+    }
+
+    [Fact]
+    public async Task Alta_Pasaporte_ConCuilLibre_LoGuarda()
+    {
+        var numero = $"P{Interlocked.Increment(ref _counter)}";
+        var cuil = CuitValido(NuevoDni()[^8..]);
+        var form = FormCliente(numero);
+        form["TipoDocumento"] = "PASAPORTE";
+        form["CuilCuitLibre"] = cuil;
+
+        Assert.True(await CrearAsync(form));
+        Assert.Equal(cuil, (await ClienteConDocumentoAsync("PASAPORTE", numero))?.CuilCuit);
+    }
+
+    [Fact]
+    public async Task Alta_LE_ArmaElCuilConCerosAdelante()
+    {
+        var numero = NuevoDni()[^7..];
+        var form = FormCliente(numero);
+        form["TipoDocumento"] = "LE";
+        var verificador = CuilCuitArgentinoAttribute.CalcularVerificador($"200{numero}");
+        form["CuilPrefijo"] = "20";
+        form["CuilVerificador"] = verificador.ToString();
+
+        Assert.True(await CrearAsync(form));
+        Assert.Equal($"200{numero}{verificador}", (await ClienteConDocumentoAsync("LE", numero))?.CuilCuit);
+    }
+
+    [Fact]
+    public async Task Alta_Cuit_GuardaElCuilIgualAlNumero()
+    {
+        var cuit = CuitValido(NuevoDni()[^8..]);
+        var form = FormCliente(cuit);
+        form["TipoDocumento"] = "CUIT";
+
+        Assert.True(await CrearAsync(form));
+        Assert.Equal(cuit, (await ClienteConDocumentoAsync("CUIT", cuit))?.CuilCuit);
+    }
+
+    [Theory]
+    [InlineData("XYZ", "12345678")]          // tipo fuera de la lista
+    [InlineData("PASAPORTE", "A1")]          // pasaporte de menos de 3 caracteres
+    [InlineData("LE", "123456789")]          // LE de más de 8 números
+    [InlineData("CUIT", "20123456780")]      // verificador incorrecto
+    public async Task Alta_DocumentoFueraDeRegla_SeRechaza(string tipo, string numero)
+    {
+        var form = FormCliente(numero);
+        form["TipoDocumento"] = tipo;
+
+        Assert.False(await CrearAsync(form), $"{tipo} '{numero}' fue ACEPTADO.");
+        Assert.Null(await ClienteConDocumentoAsync(tipo, numero));
     }
 
     [Fact]

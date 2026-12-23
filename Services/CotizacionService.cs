@@ -80,9 +80,12 @@ public sealed class CotizacionService : ICotizacionService
         if (!request.TieneEnvio && request.Simulacion.TipoEnvio is not null)
             throw new InvalidOperationException("Se indicó un tipo de envío pero la cotización no tiene envío.");
 
-        var dniLibre = VentaContactoLibre.NormalizarDni(request.DniClienteLibre);
-        if (dniLibre?.Length > 8)
-            throw new InvalidOperationException("El DNI debe tener como máximo 8 dígitos.");
+        // El documento del contacto sin registrar es opcional al cotizar (se exige al pasar a venta), pero si viene tiene
+        // que cumplir la regla de su tipo: sin tipo vale como DNI.
+        var dniLibre = VentaContactoLibre.NormalizarDocumento(request.DniClienteLibre);
+        var tipoDocumentoLibre = dniLibre is null ? null : VentaContactoLibre.NormalizarTipo(request.TipoDocumentoClienteLibre);
+        if (dniLibre is not null && TiposDocumentoIdentidad.Validar(tipoDocumentoLibre, dniLibre, "documento del cliente") is { } errorDocumento)
+            throw new InvalidOperationException(errorDocumento);
 
         ValidarCamposLibres(request, _reloj.AhoraUtc);
 
@@ -123,6 +126,7 @@ public sealed class CotizacionService : ICotizacionService
             ClienteId = request.Simulacion.ClienteId,
             NombreClienteLibre = NormalizarTexto(request.NombreClienteLibre ?? request.Simulacion.NombreClienteLibre, 200),
             DniClienteLibre = dniLibre,
+            TipoDocumentoClienteLibre = tipoDocumentoLibre,
             TelefonoClienteLibre = NormalizarTexto(request.TelefonoClienteLibre, 30),
             Observaciones = NormalizarTexto(request.Observaciones, 1000),
             Subtotal = simulacion.Subtotal,
@@ -249,7 +253,8 @@ public sealed class CotizacionService : ICotizacionService
         else if (!string.IsNullOrWhiteSpace(nueva.DniClienteLibre))
         {
             var dni = nueva.DniClienteLibre;
-            candidata = candidata.Where(c => c.ClienteId == null && c.DniClienteLibre == dni);
+            var tipo = nueva.TipoDocumentoClienteLibre;
+            candidata = candidata.Where(c => c.ClienteId == null && c.DniClienteLibre == dni && c.TipoDocumentoClienteLibre == tipo);
         }
         else
         {
@@ -707,6 +712,7 @@ public sealed class CotizacionService : ICotizacionService
             ClienteNombre = clienteNombre,
             NombreClienteLibre = cotizacion.NombreClienteLibre,
             DniClienteLibre = cotizacion.DniClienteLibre,
+            TipoDocumentoClienteLibre = cotizacion.TipoDocumentoClienteLibre,
             TelefonoClienteLibre = cotizacion.TelefonoClienteLibre,
             Observaciones = cotizacion.Observaciones,
             CotizacionAplicada = cotizacion.CotizacionAplicada,

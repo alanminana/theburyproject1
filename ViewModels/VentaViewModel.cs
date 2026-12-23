@@ -85,6 +85,8 @@ namespace TheBuryProject.ViewModels
 
         public string ClienteNombre { get; set; } = string.Empty;
         public string ClienteDocumento { get; set; } = string.Empty;
+        /// <summary>Tipo de <see cref="ClienteDocumento"/> (TiposDocumentoIdentidad); vacío = DNI. Solo lectura.</summary>
+        public string? ClienteTipoDocumento { get; set; }
 
         // Sólo lectura, para precargar el paso Envío del wizard al tildar "Tiene envío"
         // con un cliente ya seleccionado (no viajan de vuelta al servidor).

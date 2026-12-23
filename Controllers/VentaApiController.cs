@@ -83,7 +83,7 @@ namespace TheBuryProject.Controllers
                         id = c.Id,
                         nombre = c.Nombre,
                         apellido = c.Apellido,
-                        tipoDocumento = c.TipoDocumento,
+                        tipoDocumento = TiposDocumentoIdentidad.Abreviatura(c.TipoDocumento),
                         numeroDocumento = c.NumeroDocumento,
                         telefono = c.Telefono,
                         email = c.Email,

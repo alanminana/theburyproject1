@@ -146,16 +146,21 @@ public class MoraYPlanesCamposValidacionTests
         Assert.False(Falla(vm, nameof(vm.VigenteDesde)));
     }
 
-    [Fact]
-    public void Plantilla_DniSoloDigitos_SeAcepta_YConPuntosSeRechaza()
+    [Theory]
+    [InlineData(null, "37898524", false)]
+    [InlineData("DNI", "37.898.524", false)]   // los puntos se quitan al guardar (TiposDocumentoIdentidad.Normalizar)
+    [InlineData("DNI", "123456", true)]        // DNI: 7 u 8 números
+    [InlineData("LE", "5234567", false)]
+    [InlineData("PASAPORTE", "aaa123456", false)]
+    [InlineData("PASAPORTE", "A1", true)]      // pasaporte: de 3 a 20 letras o números
+    [InlineData("CUIT", "20123456780", true)]  // dígito verificador incorrecto
+    [InlineData("XYZ", "123", true)]           // tipo fuera de la lista
+    public void Plantilla_DocumentoDelVendedor_SeValidaSegunSuTipo(string? tipo, string numero, bool invalido)
     {
         var vm = Plantilla(new DateTime(2026, 1, 1), null);
-        vm.DniVendedor = "37898524";
-        Assert.False(Falla(vm, nameof(vm.DniVendedor)));
-
-        // Regla vigente (Dni_Invalido): 7 u 8 dígitos numéricos. Por eso la empresa guarda su DNI sin puntos.
-        vm.DniVendedor = "37.898.524";
-        Assert.True(Falla(vm, nameof(vm.DniVendedor)));
+        vm.TipoDocumentoVendedor = tipo;
+        vm.DniVendedor = numero;
+        Assert.Equal(invalido, Falla(vm, nameof(vm.DniVendedor)));
     }
 
     // ---- Configuración de mora ----

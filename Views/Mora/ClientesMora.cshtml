@@ -60,16 +60,12 @@
         _ => estado.ToString()
     };
 
-    // MoraService arma Nombre como "Apellido, Nombre - DNI: {documento}" y además envía Documento:
+    // MoraService arma Nombre como "Apellido, Nombre - {tipo}: {documento}" y además envía Documento:
     // se quita el sufijo para no mostrar el documento dos veces.
     string NombreCliente(ClienteMoraViewModel c)
-    {
-        if (string.IsNullOrWhiteSpace(c.Nombre)) return "Cliente sin nombre";
-        var sufijo = " - DNI: " + c.Documento;
-        return !string.IsNullOrWhiteSpace(c.Documento) && c.Nombre.EndsWith(sufijo, StringComparison.Ordinal)
-            ? c.Nombre[..^sufijo.Length]
-            : c.Nombre;
-    }
+        => string.IsNullOrWhiteSpace(c.Nombre)
+            ? "Cliente sin nombre"
+            : TheBuryProject.Helpers.ClienteFormatting.QuitarSufijoDocumento(c.Nombre, c.Documento);
 
     var ordenes = new (string Valor, string Texto)[]
     {

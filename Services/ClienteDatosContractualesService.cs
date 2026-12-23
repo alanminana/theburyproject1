@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
@@ -69,8 +70,9 @@ namespace TheBuryProject.Services
                 ClienteId = datos.ClienteId,
                 Nombre = (datos.Nombre ?? string.Empty).Trim(),
                 Apellido = (datos.Apellido ?? string.Empty).Trim(),
-                TipoDocumento = (datos.TipoDocumento ?? string.Empty).Trim(),
-                NumeroDocumento = (datos.NumeroDocumento ?? string.Empty).Trim(),
+                // Mismo criterio que ClienteService: código del catálogo y número sin espacios, puntos ni guiones.
+                TipoDocumento = TiposDocumentoIdentidad.NormalizarTipo(datos.TipoDocumento) ?? string.Empty,
+                NumeroDocumento = TiposDocumentoIdentidad.Normalizar(datos.NumeroDocumento),
                 Domicilio = (datos.Domicilio ?? string.Empty).Trim(),
                 Localidad = (datos.Localidad ?? string.Empty).Trim(),
                 Telefono = (datos.Telefono ?? string.Empty).Trim(),

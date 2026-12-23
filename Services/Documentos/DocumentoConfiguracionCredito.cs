@@ -167,6 +167,7 @@ namespace TheBuryProject.Services.Documentos
                 legada.NombreVendedor = empresa.Nombre;
                 legada.CuitVendedor = empresa.Cuit;
                 legada.DniVendedor = empresa.Dni;
+                legada.TipoDocumentoVendedor = empresa.TipoDocumento;
                 legada.DomicilioVendedor = empresa.Domicilio;
                 legada.CiudadFirma = empresa.Ciudad;
                 legada.Jurisdiccion = empresa.Jurisdiccion;
@@ -321,7 +322,7 @@ CLAUSULA SIN PROTESTO: Respecto del pagaré que luce precedentemente se pacta la
 @@admin
 ** Contrato de Venta N°: {{operacion.numero}}
 
-Entre {{empresa.titular}} con domicilio en {{empresa.direccionCompleta}} de la ciudad de {{empresa.localidad}}, DNI {{empresa.titularDni}} (CUIT {{empresa.cuit}}) en adelante denominado EL VENDEDOR, por una parte y por la otra el señor: {{cliente.nombreCompleto}} con domicilio {{cliente.direccionCompleta}} y D.N.I. N° {{cliente.numeroDocumento}} en adelante denominado EL COMPRADOR, se conviene a celebrar el presente contrato de compraventa de acuerdo a las siguientes cláusulas y condiciones.
+Entre {{empresa.titular}} con domicilio en {{empresa.direccionCompleta}} de la ciudad de {{empresa.localidad}}, {{empresa.titularTipoDocumento}} {{empresa.titularDni}} (CUIT {{empresa.cuit}}) en adelante denominado EL VENDEDOR, por una parte y por la otra el señor: {{cliente.nombreCompleto}} con domicilio {{cliente.direccionCompleta}} y {{cliente.tipoDocumento}} N° {{cliente.numeroDocumento}} en adelante denominado EL COMPRADOR, se conviene a celebrar el presente contrato de compraventa de acuerdo a las siguientes cláusulas y condiciones.
 
 ** PRIMERA
 El bien de objeto de venta es recibido de plena conformidad por el comprador siendo garantizada la calidad y funcionamiento del mismo por su fabricante y/o importador. El vendedor vende al comprador y este adquiere en propiedad su objeto mueble que a continuación se detalla:
@@ -354,7 +355,7 @@ A los efectos legales emergentes del presente contrato, las partes constituyen d
 
 ** QUINTA
 {{#fiador.existe}}
-El señor: {{fiador.nombreCompleto}} con domicilio {{fiador.direccionCompleta}} y D.N.I. N° {{fiador.numeroDocumento}} se constituye en fiador solidario y principal pagador, con expresa renuncia a los beneficios de división y exclusión, por el cumplimiento de todas y cada una de las cláusulas del presente contrato de compraventa.
+El señor: {{fiador.nombreCompleto}} con domicilio {{fiador.direccionCompleta}} y {{fiador.tipoDocumento}} N° {{fiador.numeroDocumento}} se constituye en fiador solidario y principal pagador, con expresa renuncia a los beneficios de división y exclusión, por el cumplimiento de todas y cada una de las cláusulas del presente contrato de compraventa.
 {{/fiador.existe}}
 {{^fiador.existe}}
 El señor: ............................................................ constituye en fiador solidario y principal pagador, con expresa renuncia a los beneficios de división y exclusión, por el cumplimiento de todas y cada una de las cláusulas del presente contrato de compraventa.

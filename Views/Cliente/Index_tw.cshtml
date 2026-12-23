@@ -447,7 +447,7 @@ else
                     {
                         <a asp-action="Index" asp-all-route-data="@RutaFiltros("TipoDocumento")"
                            class="chip chip-info chip-removable" aria-label="Quitar filtro de tipo de documento">
-                            Documento: @Model.TipoDocumento
+                            Documento: @TiposDocumentoIdentidad.Abreviatura(Model.TipoDocumento)
                             <span class="material-symbols-outlined" aria-hidden="true">close</span>
                         </a>
                     }
@@ -582,15 +582,16 @@ else
                                         var tipoDocumento =
                                             string.IsNullOrWhiteSpace(c.TipoDocumento)
                                                 ? "Documento"
-                                                : c.TipoDocumento;
+                                                : TiposDocumentoIdentidad.Abreviatura(c.TipoDocumento);
 
                                         var documentoPrincipal =
                                             string.IsNullOrWhiteSpace(c.NumeroDocumento)
                                                 ? $"{tipoDocumento} sin número"
                                                 : $"{tipoDocumento} {c.NumeroDocumento}";
 
+                                        // Con CUIT, CUIL o CDI como documento, la clave fiscal es el mismo número: no se repite.
                                         var tieneCuilCuit =
-                                            !string.IsNullOrWhiteSpace(c.CuilCuit);
+                                            !string.IsNullOrWhiteSpace(c.CuilCuit) && c.CuilCuit != c.NumeroDocumento;
 
                                         <tr data-cliente-row-id="@c.Id" data-estado="@estado" data-tipodoc="@c.TipoDocumento">
 
@@ -816,7 +817,7 @@ else
                     var tipoDocumento =
                         string.IsNullOrWhiteSpace(c.TipoDocumento)
                             ? "Documento"
-                            : c.TipoDocumento;
+                            : TiposDocumentoIdentidad.Abreviatura(c.TipoDocumento);
 
                     var documentoPrincipal =
                         string.IsNullOrWhiteSpace(c.NumeroDocumento)

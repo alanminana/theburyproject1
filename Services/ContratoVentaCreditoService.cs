@@ -614,6 +614,7 @@ namespace TheBuryProject.Services
                     Nombre = datos.Plantilla.NombreVendedor,
                     Domicilio = datos.Plantilla.DomicilioVendedor,
                     DNI = datos.Plantilla.DniVendedor,
+                    TipoDocumento = datos.Plantilla.DniVendedor == null ? null : datos.Plantilla.TipoDocumentoVendedor,
                     CUIT = datos.Plantilla.CuitVendedor,
                     CiudadFirma = datos.Plantilla.CiudadFirma,
                     Jurisdiccion = datos.Plantilla.Jurisdiccion,
@@ -628,6 +629,7 @@ namespace TheBuryProject.Services
                 {
                     NombreCompleto = cliente.ToDisplayName(),
                     DNI = cliente.NumeroDocumento,
+                    TipoDocumento = cliente.TipoDocumento,
                     CUITCUIL = cliente.CuilCuit,
                     Domicilio = cliente.Domicilio,
                     Localidad = cliente.Localidad ?? string.Empty,
@@ -639,6 +641,7 @@ namespace TheBuryProject.Services
                     {
                         NombreCompleto = garanteCliente?.ToDisplayName() ?? garante.ToDisplayName(),
                         DNI = garanteCliente?.NumeroDocumento ?? garante.NumeroDocumento ?? string.Empty,
+                        TipoDocumento = garanteCliente != null ? garanteCliente.TipoDocumento : garante.TipoDocumento,
                         Domicilio = garanteCliente?.Domicilio ?? garante.Domicilio ?? string.Empty,
                         Relacion = garante.Relacion
                     },

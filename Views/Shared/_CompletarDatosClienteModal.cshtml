@@ -43,10 +43,7 @@
             <div class="cdc-field">
                 <label class="cdc-label" for="cdc-TipoDocumento">Tipo de documento<span class="cdc-miss" hidden>falta</span></label>
                 <select class="cdc-input" id="cdc-TipoDocumento" name="TipoDocumento">
-                    <option value="">Elegí…</option>
-                    <option value="DNI">DNI</option>
-                    <option value="CUIL">CUIL</option>
-                    <option value="CUIT">CUIT</option>
+                    <partial name="_TipoDocumentoOpciones" model='new TipoDocumentoOpcionesViewModel(null, "Elegí…")' />
                 </select>
             </div>
             <div class="cdc-field"><label class="cdc-label" for="cdc-NumeroDocumento">Número de documento<span class="cdc-miss" hidden>falta</span></label><input class="cdc-input" id="cdc-NumeroDocumento" name="NumeroDocumento" data-rule="documento" data-tipo="#cdc-TipoDocumento" maxlength="20" autocomplete="off" /></div>

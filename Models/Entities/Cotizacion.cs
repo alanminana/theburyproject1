@@ -20,8 +20,13 @@ public class Cotizacion : AuditableEntity
     [StringLength(200)]
     public string? NombreClienteLibre { get; set; }
 
-    [StringLength(8)]
+    /// <summary>Número de documento del contacto sin registrar (de cualquier tipo, ver <see cref="TipoDocumentoClienteLibre"/>).</summary>
+    [StringLength(20)]
     public string? DniClienteLibre { get; set; }
+
+    /// <summary>Tipo de documento del contacto sin registrar (TiposDocumentoIdentidad). Vacío = DNI (cotizaciones anteriores).</summary>
+    [StringLength(20)]
+    public string? TipoDocumentoClienteLibre { get; set; }
 
     [StringLength(30)]
     public string? TelefonoClienteLibre { get; set; }

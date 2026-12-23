@@ -115,6 +115,54 @@ public sealed partial class CotizacionServicePersistenceTests : IDisposable
     }
 
     [Fact]
+    public async Task CrearCotizacion_ContactoLibreConPasaporte_PersisteTipoYNumeroNormalizado()
+    {
+        var baseRequest = Request(clienteId: null);
+        var resultado = await _service.CrearAsync(new CotizacionCrearRequest
+        {
+            Simulacion = baseRequest.Simulacion, OpcionSeleccionada = baseRequest.OpcionSeleccionada,
+            NombreClienteLibre = "John Smith", TipoDocumentoClienteLibre = "pasaporte", DniClienteLibre = "aaa 123456",
+            TelefonoClienteLibre = "1122334455"
+        }, "carlos");
+        _context.ChangeTracker.Clear();
+        var guardada = await _service.ObtenerAsync(resultado.Id);
+        Assert.Equal("AAA123456", guardada!.DniClienteLibre);
+        Assert.Equal("PASAPORTE", guardada.TipoDocumentoClienteLibre);
+    }
+
+    [Theory]
+    [InlineData(null, "123")]              // sin tipo = DNI: 7 u 8 números
+    [InlineData("DNI", "AAA123456")]
+    [InlineData("PASAPORTE", "A1")]
+    [InlineData("CUIT", "20123456780")]    // verificador incorrecto
+    [InlineData("XYZ", "123456")]
+    public async Task CrearCotizacion_ContactoLibre_DocumentoFueraDeRegla_SeRechaza(string? tipo, string numero)
+    {
+        var baseRequest = Request(clienteId: null);
+        var antes = await _context.Cotizaciones.CountAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CrearAsync(new CotizacionCrearRequest
+        {
+            Simulacion = baseRequest.Simulacion, OpcionSeleccionada = baseRequest.OpcionSeleccionada,
+            NombreClienteLibre = "Ana", TipoDocumentoClienteLibre = tipo, DniClienteLibre = numero, TelefonoClienteLibre = "1122334455"
+        }, "carlos"));
+        Assert.Equal(antes, await _context.Cotizaciones.CountAsync());
+    }
+
+    [Fact]
+    public async Task CrearCotizacion_ContactoLibreConDni_NoGuardaTipo()
+    {
+        // Un DNI se guarda sin tipo, como siempre: así la huella de la venta no cambia para lo existente.
+        var baseRequest = Request(clienteId: null);
+        var resultado = await _service.CrearAsync(new CotizacionCrearRequest
+        {
+            Simulacion = baseRequest.Simulacion, OpcionSeleccionada = baseRequest.OpcionSeleccionada,
+            NombreClienteLibre = "Ana", TipoDocumentoClienteLibre = "DNI", DniClienteLibre = "30111222", TelefonoClienteLibre = "1122334455"
+        }, "carlos");
+        _context.ChangeTracker.Clear();
+        Assert.Null((await _service.ObtenerAsync(resultado.Id))!.TipoDocumentoClienteLibre);
+    }
+
+    [Fact]
     public async Task Cotizacion_NumeroUnico()
     {
         _context.Cotizaciones.Add(new Cotizacion

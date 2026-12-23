@@ -558,7 +558,7 @@ namespace TheBuryProject.Controllers
             var e = await _config.ObtenerEmpresaAsync();
             return View(e == null ? new EmpresaInput() : new EmpresaInput
             {
-                Nombre = e.Nombre, Cuit = e.Cuit, Dni = e.Dni, Domicilio = e.Domicilio, Ciudad = e.Ciudad,
+                Nombre = e.Nombre, Cuit = e.Cuit, Dni = e.Dni, TipoDocumento = e.TipoDocumento, Domicilio = e.Domicilio, Ciudad = e.Ciudad,
                 Jurisdiccion = e.Jurisdiccion, InteresMoraDiarioPorcentaje = e.InteresMoraDiarioPorcentaje,
                 NombreComercial = e.NombreComercial, DomicilioCompleto = e.DomicilioCompleto,
                 CondicionFiscalClientePorDefecto = e.CondicionFiscalClientePorDefecto,

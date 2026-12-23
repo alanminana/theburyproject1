@@ -624,6 +624,7 @@ namespace TheBuryProject.Services
                     c.NumeroCuota,
                     ClienteNombre = c.Credito.Cliente.Apellido + ", " + c.Credito.Cliente.Nombre,
                     ClienteDocumento = c.Credito.Cliente.NumeroDocumento,
+                    ClienteTipoDocumento = c.Credito.Cliente.TipoDocumento,
                     ClienteId = c.Credito.ClienteId,
                     c.FechaVencimiento,
                     c.MontoTotal,
@@ -646,6 +647,7 @@ namespace TheBuryProject.Services
                 NumeroCuota = c.NumeroCuota,
                 ClienteNombre = c.ClienteNombre,
                 ClienteDocumento = c.ClienteDocumento ?? string.Empty,
+                ClienteTipoDocumento = c.ClienteTipoDocumento,
                 ClienteId = c.ClienteId,
                 FechaVencimiento = c.FechaVencimiento,
                 Monto = ValuacionDeuda.SaldoCuotaEnPesos(
@@ -694,6 +696,7 @@ namespace TheBuryProject.Services
                     c.NumeroCuota,
                     ClienteNombre = c.Credito.Cliente.Apellido + ", " + c.Credito.Cliente.Nombre,
                     ClienteDocumento = c.Credito.Cliente.NumeroDocumento,
+                    ClienteTipoDocumento = c.Credito.Cliente.TipoDocumento,
                     ClienteId = c.Credito.ClienteId,
                     c.FechaVencimiento,
                     c.MontoTotal,
@@ -718,6 +721,7 @@ namespace TheBuryProject.Services
                 NumeroCuota = c.NumeroCuota,
                 ClienteNombre = c.ClienteNombre,
                 ClienteDocumento = c.ClienteDocumento ?? string.Empty,
+                ClienteTipoDocumento = c.ClienteTipoDocumento,
                 ClienteId = c.ClienteId,
                 FechaVencimiento = c.FechaVencimiento,
                 Monto = ValuacionDeuda.SaldoCuotaEnPesos(

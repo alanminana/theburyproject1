@@ -326,6 +326,24 @@ public class DocumentoCreditoArgentinaTests : DocumentoTestBase
     // ------------------------------------------------------------------ Texto contractual
 
     [Fact]
+    public async Task ElContrato_ImprimeElTipoRealDelDocumentoDelTitularYDelComprador()
+    {
+        await ConfigurarAsync();
+        var empresa = await Context.EmpresasConfiguracion.SingleAsync();
+        (empresa.TipoDocumento, empresa.Dni) = ("LE", "5234567");
+        await Context.SaveChangesAsync();
+        var venta = await VentaAsync(900m, 900m, 3, 300m);
+        var cliente = await Context.Clientes.SingleAsync(c => c.Id == venta.ClienteId);
+        (cliente.TipoDocumento, cliente.NumeroDocumento) = ("PASAPORTE", "AAA123456");
+        await Context.SaveChangesAsync();
+
+        var contrato = (await TipoAsync(await EmitirVentaAsync(venta.Id), "CONTRATO")).ContenidoRenderizado;
+
+        Assert.Contains("de la ciudad de Monte, LE 5.234.567 (CUIT 20-37898524-3) en adelante denominado EL VENDEDOR", contrato);
+        Assert.Contains("y Pasaporte N° AAA123456 en adelante denominado EL COMPRADOR", contrato);
+    }
+
+    [Fact]
     public async Task ElContrato_MantieneLasClausulasDelModeloYTodosSusDatosSalenDelERP()
     {
         await ConfigurarAsync();
