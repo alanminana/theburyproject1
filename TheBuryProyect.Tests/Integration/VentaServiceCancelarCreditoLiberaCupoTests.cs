@@ -1007,6 +1007,25 @@ public class BorradorCreditoVencimientoTests : IDisposable
     }
 
     [Fact]
+    public async Task CreditoDeUnaVentaQuePasoAOtroMedioSinCambiarDePaso_LaVentaVuelveASerComun()
+    {
+        // Como quedaban antes de #431: la venta pasó a efectivo y siguió en «Falta el plan de crédito» con el crédito enganchado.
+        var (venta, credito) = await SeedBorradorAsync(
+            Ahora.AddDays(-20), estadoVenta: EstadoVenta.PendienteFinanciacion, tipoPago: TipoPago.Efectivo);
+        Assert.Equal(CasoVencimientoCredito.VentaConOtroMedio, (await FilaAsync(credito.Id)).Caso);
+
+        var resultado = await _service.VencerBorradoresAsync(Ahora);
+
+        Assert.Equal(new[] { credito.Id }, resultado.CreditosLiberadosIds);
+        _context.ChangeTracker.Clear();
+        var v = await VentaAsync(venta.Id);
+        // Sin el crédito queda como una venta común: se puede confirmar, editar o eliminar.
+        Assert.Equal((EstadoVenta.Cotizacion, TipoPago.Efectivo, (int?)null, (DateTime?)null),
+            (v.Estado, v.TipoPago, v.CreditoId, v.FechaConfiguracionCredito));
+        Assert.Equal(EstadoCredito.Cancelado, (await CreditoAsync(credito.Id)).Estado);
+    }
+
+    [Fact]
     public async Task CreditoDeUnaVentaEliminada_SeLiberaSoloElCredito()
     {
         var (venta, credito) = await SeedBorradorAsync(

@@ -2301,6 +2301,9 @@ namespace TheBuryProject.Services
                         return VencimientoCreditoResultado.Omitido(previa.CreditoId, previa.VentaId, "el crédito ya está confirmado");
 
                     CerrarAutorizacionPendiente(venta, "venció sin actividad el crédito que la venta ya no usaba");
+                    // Una venta que pasó a otro medio antes de #431 pudo quedar en «Falta el plan de crédito»: sin el crédito, vuelve a ser
+                    // una venta común (si no, no se podría confirmar, eliminar ni destrabar editándola). La cancelada no cambia.
+                    QuedaComoVentaSinCredito(venta);
                     AuditarVencimiento(previa, plazoDias, $"Venta:{venta.Id}");
                 }
 
@@ -3586,7 +3589,14 @@ namespace TheBuryProject.Services
                     $"La venta cambió de forma de pago: el contrato {contrato.NumeroContrato} quedó invalidado.");
 
             CerrarAutorizacionPendiente(venta, "la venta cambió de forma de pago");
+            QuedaComoVentaSinCredito(venta);
+        }
 
+        /// <summary>
+        /// Sin crédito, la venta deja el paso de financiación y queda como cualquier otra venta sin crédito. Una venta cancelada no cambia.
+        /// </summary>
+        private static void QuedaComoVentaSinCredito(Venta venta)
+        {
             venta.FechaConfiguracionCredito = null;
             if (venta.Estado is EstadoVenta.PendienteFinanciacion or EstadoVenta.Presupuesto)
                 venta.Estado = EstadoVenta.Cotizacion;
