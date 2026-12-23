@@ -1015,6 +1015,13 @@ select.field {
     white-space: nowrap;
 }
 
+/* Marca «Posible duplicado» en la columna Documento: bajo table-layout: fixed la columna mide 140–160px y el texto no
+   entra en un renglón; como etiqueta de esquinas suaves (no píldora) se lee bien en dos. */
+.cliente-table .cliente-doc-duplicado {
+    border-radius: 0.5rem;
+    line-height: 1.3;
+}
+
 /* ============================================================
    Filtros activos (chips removibles) — fuera del <form>, entre
    los filtros y la tabla.
