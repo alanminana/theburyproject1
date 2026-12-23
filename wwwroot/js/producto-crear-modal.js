@@ -108,7 +108,9 @@ const ProductoModal = (() => {
         const form = el('form-nuevo-producto');
         if (form) form.reset();
 
-        // Limpiar autocompletes
+        // Limpiar autocompletes. reset() no vacía un input oculto al que se le asignó valor (lo toma como su
+        // valor inicial): sin esto, al reabrir el alta viajaba la categoría o la marca anterior sin mostrarse.
+        ['modal-categoriaId', 'modal-marcaId'].forEach(id => { const oculto = el(id); if (oculto) oculto.value = ''; });
         const catInput = el('ac-categoria-input');
         const catClear = el('ac-categoria-clear');
         if (catInput) catInput.value = '';
@@ -308,6 +310,7 @@ const ProductoModal = (() => {
             onSelect: async (catId) => {
                 const subSelect = el('modal-subcategoriaId');
                 resetSelect(subSelect, 'Seleccionar subcategoría');
+                proponerNumeroSerie();
                 if (!catId) return;
                 try {
                     const resp = await fetch(`/Producto/GetSubcategorias/${encodeURIComponent(catId)}`);
@@ -346,6 +349,34 @@ const ProductoModal = (() => {
                 } catch { /* silent */ }
             }
         });
+
+        const subcategoria = el('modal-subcategoriaId');
+        if (subcategoria) subcategoria.addEventListener('change', proponerNumeroSerie);
+    }
+
+    // ── Número de serie según la categoría ──────────────────
+    // «Control de serie por defecto» de la categoría o de la subcategoría elegida propone el valor: la vista
+    // publica en data-categorias-control-serie los ids que lo tienen. Se vuelve a proponer cada vez que cambia
+    // la elección y el usuario puede cambiarlo antes de guardar. Solo en el alta: la edición no lo toca.
+    let _categoriasConControlSerie = null;
+    function categoriasConControlSerie() {
+        if (_categoriasConControlSerie) return _categoriasConControlSerie;
+        let ids = [];
+        try {
+            ids = JSON.parse(el('prod-create-RequiereNumeroSerie')?.dataset.categoriasControlSerie || '[]');
+        } catch { ids = []; }
+        _categoriasConControlSerie = new Set((Array.isArray(ids) ? ids : []).map(String));
+        return _categoriasConControlSerie;
+    }
+
+    function proponerNumeroSerie() {
+        const casilla = el('prod-create-RequiereNumeroSerie');
+        if (!casilla) return;
+        const marcadas = categoriasConControlSerie();
+        const categoriaId = el('modal-categoriaId')?.value || '';
+        const subcategoriaId = el('modal-subcategoriaId')?.value || '';
+        casilla.checked = (categoriaId !== '' && marcadas.has(categoriaId))
+            || (subcategoriaId !== '' && marcadas.has(subcategoriaId));
     }
 
     // El cálculo de precios (costo real + ganancia = precio final con IVA, desglose)

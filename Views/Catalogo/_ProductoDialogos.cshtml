@@ -5,6 +5,10 @@
     var puedeEditarCostoEnvio = User.TienePermiso("productos", "editshippingcost");
     // Costos y precio de venta solo cambian con precios.apply (EditAjax lo vuelve a exigir).
     var puedeModificarImportes = User.TienePermiso("precios", "apply");
+    // Categorías y subcategorías con «Control de serie por defecto»: el alta propone el número de serie
+    // según lo elegido (producto-crear-modal.js).
+    var categoriasConControlSerie = System.Text.Json.JsonSerializer.Serialize(
+        Model.CategoriasListado.Where(c => c.ControlSerieDefault).Select(c => c.Id));
 }
 
 <!-- Modal: Nuevo Producto -->
@@ -468,16 +472,29 @@
                                        class="inv-control" />
                             </div>
                         </div>
-                        <div class="flex items-center justify-between p-4 bg-slate-800/30 rounded-lg border border-slate-800">
-                            <div>
-                                <p class="text-sm font-bold text-white">Producto Activo</p>
-                                <p class="text-xs text-slate-400">Habilitar este producto para la venta</p>
+                        <div class="grid gap-4">
+                            <div class="flex items-center justify-between p-4 bg-slate-800/30 rounded-lg border border-slate-800">
+                                <div>
+                                    <p class="text-sm font-bold text-white">Producto Activo</p>
+                                    <p class="text-xs text-slate-400">Habilitar este producto para la venta</p>
+                                </div>
+                                <label class="relative inline-flex items-center cursor-pointer">
+                                    <input name="Activo" type="checkbox" value="true" checked class="sr-only peer" />
+                                    @* H-34: un checkbox desmarcado no se envía y el modelo asume Activo=true; el hidden va DESPUÉS (el binder toma el primer valor). *@
+                                    <input type="hidden" name="Activo" value="false" />
+                                    <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-slate-600 after:border after:rounded-full after:h-5 after:w-5 after:transition-colors peer-checked:bg-primary"></div>
+                                </label>
                             </div>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input name="Activo" type="checkbox" value="true" checked class="sr-only peer" />
-                                @* H-34: un checkbox desmarcado no se envía y el modelo asume Activo=true; el hidden va DESPUÉS (el binder toma el primer valor). *@
-                                <input type="hidden" name="Activo" value="false" />
-                                <div class="w-11 h-6 bg-slate-700 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:border-slate-600 after:border after:rounded-full after:h-5 after:w-5 after:transition-colors peer-checked:bg-primary"></div>
+                            @* Solo el alta: el valor lo propone la categoría elegida (producto-crear-modal.js) y se puede cambiar.
+                               Desmarcado no se envía y el modelo queda en false, que es lo que corresponde. *@
+                            <label for="prod-create-RequiereNumeroSerie" class="flex items-start gap-3 p-4 bg-slate-800/30 rounded-lg border border-slate-800 cursor-pointer">
+                                <input id="prod-create-RequiereNumeroSerie" name="RequiereNumeroSerie" type="checkbox" value="true" class="inv-check mt-0.5"
+                                       aria-labelledby="prod-create-RequiereNumeroSerie-titulo" aria-describedby="prod-create-RequiereNumeroSerie-ayuda"
+                                       data-categorias-control-serie="@categoriasConControlSerie" />
+                                <span>
+                                    <span id="prod-create-RequiereNumeroSerie-titulo" class="block text-sm font-bold text-white">Requiere número de serie</span>
+                                    <span id="prod-create-RequiereNumeroSerie-ayuda" class="block text-xs text-slate-400">Se marca según la categoría elegida y podés cambiarlo antes de guardar. Para vender se elige la unidad: cargalas con su número desde la ficha del producto.</span>
+                                </span>
                             </label>
                         </div>
                     </div>
