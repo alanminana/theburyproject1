@@ -1,6 +1,7 @@
 using AutoMapper;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using TheBuryProject.Data;
 using TheBuryProject.Helpers;
@@ -621,8 +622,9 @@ file sealed class StubAlertaStockServiceCancelaCredito : IAlertaStockService
 }
 
 /// <summary>
-/// H2-C2 - Vencimiento de borradores de credito abandonados: libera el cupo reutilizando la cancelacion de venta y
-/// solo alcanza borradores sin ninguna operacion real.
+/// H2-C2 / CRE-UX-01 - Vencimiento de las ventas a crédito sin confirmar: libera el cupo con la misma cancelación de venta (o la
+/// misma liberación del crédito que ya no usa ninguna venta) y solo alcanza lo que no tiene ninguna operación real. Las semillas
+/// imitan el camino real: la venta queda con la caja de la apertura en la que se preparó (lo que la guardia vieja excluía).
 /// </summary>
 public class BorradorCreditoVencimientoTests : IDisposable
 {
@@ -657,6 +659,12 @@ public class BorradorCreditoVencimientoTests : IDisposable
         preset.LimiteMonto = LimitePuntaje5;
         _context.SaveChanges();
 
+        // Auditoría real: sus eventos se guardan con la misma transacción que el vencimiento (si uno falla, no queda el otro).
+        var auditoria = new SeguridadAuditoriaService(
+            _context, new StubCurrentUserCancelaCredito(), NullLogger<SeguridadAuditoriaService>.Instance);
+        // «Anular» no consulta el entorno ni la cotización: solo exige que no queden lectores de deuda en dólares pendientes.
+        var compuerta = new TheBuryProject.Services.Moneda.CompuertaCreditosDolarizados(null!, null!, _context);
+
         _disponible = new CreditoDisponibleService(_context, NullLogger<CreditoDisponibleService>.Instance);
         var mapper = new MapperConfiguration(cfg => cfg.AddProfile<MappingProfile>(), NullLoggerFactory.Instance).CreateMapper();
         _ventaService = new VentaService(
@@ -667,9 +675,10 @@ public class BorradorCreditoVencimientoTests : IDisposable
             new PrecioVigenteResolver(_context), new StubCurrentUserCancelaCredito(),
             new StubValidacionVentaCancelaCredito(), new StubCajaServiceCancelaCredito(_apertura),
             _disponible, new StubContratoVentaCreditoService(existeContratoGenerado: true),
-            new StubConfiguracionPagoServiceVenta());
+            new StubConfiguracionPagoServiceVenta(),
+            auditoria: auditoria, compuertaDolares: compuerta);
         _service = new BorradorCreditoVencimientoService(
-            _context, _ventaService, NullLogger<BorradorCreditoVencimientoService>.Instance);
+            _context, _ventaService, NullLogger<BorradorCreditoVencimientoService>.Instance, auditoria);
     }
 
     public void Dispose()
@@ -678,11 +687,7 @@ public class BorradorCreditoVencimientoTests : IDisposable
         _connection.Dispose();
     }
 
-    private async Task<(Venta venta, Credito credito)> SeedBorradorAsync(
-        DateTime actividadUtc,
-        decimal total = 1_000m,
-        EstadoVenta estadoVenta = EstadoVenta.PendienteFinanciacion,
-        EstadoCredito estadoCredito = EstadoCredito.PendienteConfiguracion)
+    private async Task<Cliente> SeedClienteAsync()
     {
         var suffix = Interlocked.Increment(ref _counter).ToString();
         var cliente = new Cliente
@@ -692,31 +697,64 @@ public class BorradorCreditoVencimientoTests : IDisposable
         };
         _context.Clientes.Add(cliente);
         await _context.SaveChangesAsync();
+        return cliente;
+    }
 
+    private async Task<Credito> SeedCreditoAsync(int clienteId, DateTime actividadUtc, decimal total, EstadoCredito estado, bool enDolares)
+    {
+        var suffix = Interlocked.Increment(ref _counter).ToString();
+        // Un crédito en dólares solo se guarda con la operación autorizada (CreditosDolaresSaveGuard).
+        _context.OperacionAutorizada = enDolares ? TheBuryProject.Services.Moneda.OperacionCreditoDolares.Otorgar : default;
         var credito = new Credito
         {
-            ClienteId = cliente.Id, Numero = $"CRED{suffix}", Estado = estadoCredito,
+            ClienteId = clienteId, Numero = $"CRED{suffix}", Estado = estado,
             MontoSolicitado = total, MontoAprobado = total, SaldoPendiente = total,
-            TasaInteres = 0, CantidadCuotas = 0, FechaSolicitud = actividadUtc, IsDeleted = false
+            TasaInteres = 0, CantidadCuotas = 0, FechaSolicitud = actividadUtc, IsDeleted = false,
+            Modalidad = enDolares ? ModalidadCredito.Dolares : ModalidadCredito.PesosFijos,
+            MontoFinanciadoUsd = enDolares ? 100m : null, TipoCambioOrigen = enDolares ? 1_500m : null, SaldoPendienteUsd = enDolares ? 100m : null
         };
         _context.Creditos.Add(credito);
         await _context.SaveChangesAsync();
+        _context.OperacionAutorizada = default;
 
+        // SaveChanges sella CreatedAt/UpdatedAt con la hora actual: se fija la última actividad con ExecuteUpdate.
+        await _context.Creditos.ConCreditosEnDolares().Where(c => c.Id == credito.Id).ExecuteUpdateAsync(s => s
+            .SetProperty(c => c.CreatedAt, actividadUtc).SetProperty(c => c.UpdatedAt, (DateTime?)null));
+        return credito;
+    }
+
+    private async Task<Venta> SeedVentaAsync(
+        int clienteId, int? creditoId, DateTime actividadUtc, decimal total, EstadoVenta estado, TipoPago tipoPago, bool eliminada = false)
+    {
+        var suffix = Interlocked.Increment(ref _counter).ToString();
         var venta = new Venta
         {
-            ClienteId = cliente.Id, CreditoId = credito.Id, Numero = $"VTA{suffix}",
-            Estado = estadoVenta, TipoPago = TipoPago.CreditoPersonal, Total = total, IsDeleted = false,
+            ClienteId = clienteId, CreditoId = creditoId, Numero = $"VTA{suffix}",
+            Estado = estado, TipoPago = tipoPago, Total = total, IsDeleted = eliminada,
+            // Como CreateAsync: la venta se prepara en una caja abierta.
+            AperturaCajaId = _apertura.Id,
             CreatedAt = actividadUtc,
-            FechaConfiguracionCredito = estadoVenta == EstadoVenta.PendienteFinanciacion ? null : actividadUtc
+            FechaConfiguracionCredito = estado == EstadoVenta.Presupuesto && tipoPago == TipoPago.CreditoPersonal ? actividadUtc : null
         };
         _context.Ventas.Add(venta);
         await _context.SaveChangesAsync();
-
-        // SaveChanges sella CreatedAt/UpdatedAt con la hora actual: se fija la ultima actividad con ExecuteUpdate.
         await _context.Ventas.Where(v => v.Id == venta.Id).ExecuteUpdateAsync(s => s
             .SetProperty(v => v.CreatedAt, actividadUtc).SetProperty(v => v.UpdatedAt, (DateTime?)null));
-        await _context.Creditos.Where(c => c.Id == credito.Id).ExecuteUpdateAsync(s => s
-            .SetProperty(c => c.CreatedAt, actividadUtc).SetProperty(c => c.UpdatedAt, (DateTime?)null));
+        return venta;
+    }
+
+    private async Task<(Venta venta, Credito credito)> SeedBorradorAsync(
+        DateTime actividadUtc,
+        decimal total = 1_000m,
+        EstadoVenta estadoVenta = EstadoVenta.PendienteFinanciacion,
+        EstadoCredito estadoCredito = EstadoCredito.PendienteConfiguracion,
+        TipoPago tipoPago = TipoPago.CreditoPersonal,
+        bool enDolares = false,
+        bool ventaEliminada = false)
+    {
+        var cliente = await SeedClienteAsync();
+        var credito = await SeedCreditoAsync(cliente.Id, actividadUtc, total, estadoCredito, enDolares);
+        var venta = await SeedVentaAsync(cliente.Id, credito.Id, actividadUtc, total, estadoVenta, tipoPago, ventaEliminada);
         _context.ChangeTracker.Clear();
         return (venta, credito);
     }
@@ -729,21 +767,47 @@ public class BorradorCreditoVencimientoTests : IDisposable
         _context.ChangeTracker.Clear();
     }
 
+    private Task<Credito> CreditoAsync(int id) =>
+        _context.Creditos.ConCreditosEnDolares().AsNoTracking().FirstAsync(x => x.Id == id);
+
+    private Task<Venta> VentaAsync(int id) => _context.Ventas.AsNoTracking().FirstAsync(x => x.Id == id);
+
+    private Task<List<SeguridadEventoAuditoria>> EventosAsync(string accion) =>
+        _context.SeguridadEventosAuditoria.AsNoTracking().Where(e => e.Accion == accion).ToListAsync();
+
     private async Task AssertSinCambiosAsync(Venta venta, Credito credito, EstadoVenta estadoVenta, EstadoCredito estadoCredito)
     {
         _context.ChangeTracker.Clear();
-        var v = await _context.Ventas.AsNoTracking().FirstAsync(x => x.Id == venta.Id);
-        var c = await _context.Creditos.AsNoTracking().FirstAsync(x => x.Id == credito.Id);
+        var v = await VentaAsync(venta.Id);
+        var c = await CreditoAsync(credito.Id);
         Assert.Equal(estadoVenta, v.Estado);
         Assert.Equal(venta.CreditoId, v.CreditoId);
         Assert.Equal(estadoCredito, c.Estado);
         Assert.Equal(credito.SaldoPendiente, c.SaldoPendiente);
     }
 
+    private async Task<EvaluacionVencimientoCredito> FilaAsync(int creditoId) =>
+        Assert.Single((await _service.SimularAsync(Ahora)).Filas, f => f.CreditoId == creditoId);
+
+    // Lo que la simulación no puede cambiar: ventas, créditos, cuotas, caja y auditoría.
+    private async Task<string> HuellaAsync()
+    {
+        var ventas = await _context.Ventas.AsNoTracking().OrderBy(v => v.Id)
+            .Select(v => $"{v.Id}:{v.Estado}:{v.CreditoId}:{v.UpdatedAt:O}:{v.MotivoCancelacion}:{v.EstadoAutorizacion}").ToListAsync();
+        var creditos = await _context.Creditos.ConEliminadosYCreditosEnDolares().AsNoTracking().OrderBy(c => c.Id)
+            .Select(c => $"{c.Id}:{c.Estado}:{c.SaldoPendiente}:{c.SaldoPendienteUsd}:{c.UpdatedAt:O}:{c.Observaciones}").ToListAsync();
+        var auditoria = await _context.SeguridadEventosAuditoria.CountAsync();
+        var caja = await _context.MovimientosCaja.IgnoreQueryFilters().CountAsync();
+        return string.Join("|", ventas) + "#" + string.Join("|", creditos) + $"#{auditoria}#{caja}";
+    }
+
+    // ------------------------------------------------------------ la venta a crédito sin confirmar vence
+
     [Fact]
     public async Task BorradorVencido_SeCancelaYLiberaCupo()
     {
         var (venta, credito) = await SeedBorradorAsync(Ahora.AddDays(-8), total: 4_000m);
+        Assert.NotNull(venta.AperturaCajaId);   // como queda toda venta real: la guardia vieja la excluía
         Assert.Equal(4_000m, (await _disponible.CalcularDisponibleAsync(venta.ClienteId!.Value)).SaldoVigente);
 
         var resultado = await _service.VencerBorradoresAsync(Ahora);
@@ -751,18 +815,76 @@ public class BorradorCreditoVencimientoTests : IDisposable
         Assert.True(resultado.Habilitado);
         Assert.Equal(7, resultado.PlazoDias);
         Assert.Equal(new[] { venta.Id }, resultado.VentasVencidasIds);
+        Assert.Equal(new[] { credito.Id }, resultado.CreditosLiberadosIds);
         _context.ChangeTracker.Clear();
-        var v = await _context.Ventas.AsNoTracking().FirstAsync(x => x.Id == venta.Id);
-        var c = await _context.Creditos.AsNoTracking().FirstAsync(x => x.Id == credito.Id);
+        var v = await VentaAsync(venta.Id);
+        var c = await CreditoAsync(credito.Id);
         Assert.Equal(EstadoVenta.Cancelada, v.Estado);
         Assert.NotNull(v.FechaCancelacion);
-        Assert.Contains("Borrador de crédito vencido", v.MotivoCancelacion);
+        Assert.Equal(VencimientoSinActividadTexto.MotivoVenta(7), v.MotivoCancelacion);
+        Assert.StartsWith("Venció sin actividad (7 días)", v.MotivoCancelacion);
         Assert.Null(v.CreditoId);
         Assert.Equal(EstadoCredito.Cancelado, c.Estado);
         Assert.Equal(0m, c.SaldoPendiente);
+        Assert.Contains($"Venció sin actividad (7 días): venció la venta {venta.Numero}", c.Observaciones);
         var despues = await _disponible.CalcularDisponibleAsync(venta.ClienteId!.Value);
         Assert.Equal(0m, despues.SaldoVigente);
         Assert.Equal(LimitePuntaje5, despues.Disponible);
+    }
+
+    [Fact]
+    public async Task BorradorVencido_DejaSusEventosDeAuditoria_ConPlazoYUltimaActividad()
+    {
+        var (venta, credito) = await SeedBorradorAsync(Ahora.AddDays(-8), total: 4_000m);
+
+        await _service.VencerBorradoresAsync(Ahora);
+
+        var vencimiento = Assert.Single(await EventosAsync("VencimientoSinActividad"));
+        Assert.Equal($"Venta:{venta.Id}", vencimiento.Entidad);
+        Assert.Contains("Caso=BorradorSinPlan", vencimiento.Detalle);
+        Assert.Contains($"Credito={credito.Id}", vencimiento.Detalle);
+        Assert.Contains("Plazo=7 días", vencimiento.Detalle);
+        Assert.Contains("UltimaActividad=2026-10-20T12:00:00", vencimiento.Detalle);
+        Assert.Contains("DiasSinActividad=8", vencimiento.Detalle);
+        Assert.Contains("CupoLiberado=4000.00", vencimiento.Detalle);
+        Assert.Single(await EventosAsync("CancelarVenta"));
+        var corrida = Assert.Single(await EventosAsync("VencimientoSinActividadCorrida"));
+        Assert.Contains("Plazo=7 días; ParaVencer=1; Vencidos=1; VentasCanceladas=1; Omitidos=0; ConError=0", corrida.Detalle);
+    }
+
+    [Fact]
+    public async Task PlanElegidoSinContrato_Vence()
+    {
+        var (venta, credito) = await SeedBorradorAsync(
+            Ahora.AddDays(-9), estadoVenta: EstadoVenta.Presupuesto, estadoCredito: EstadoCredito.Configurado);
+        Assert.Equal(CasoVencimientoCredito.PlanSinContrato, (await FilaAsync(credito.Id)).Caso);
+
+        var resultado = await _service.VencerBorradoresAsync(Ahora);
+
+        Assert.Equal(new[] { venta.Id }, resultado.VentasVencidasIds);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(EstadoVenta.Cancelada, (await VentaAsync(venta.Id)).Estado);
+        Assert.Equal((EstadoCredito.Cancelado, 0m), ((await CreditoAsync(credito.Id)).Estado, (await CreditoAsync(credito.Id)).SaldoPendiente));
+        Assert.Contains("Caso=PlanSinContrato", Assert.Single(await EventosAsync("VencimientoSinActividad")).Detalle);
+    }
+
+    [Fact]
+    public async Task CreditoEnDolares_SinConfirmar_VenceConLaMismaCompuertaQueLaBajaManual()
+    {
+        var (venta, credito) = await SeedBorradorAsync(
+            Ahora.AddDays(-9), estadoVenta: EstadoVenta.Presupuesto, estadoCredito: EstadoCredito.Configurado, enDolares: true);
+        var fila = await FilaAsync(credito.Id);
+        Assert.True(fila.EnDolares);
+        Assert.Equal((0m, (decimal?)100m), (fila.CupoPesos, fila.CupoDolares));
+
+        var resultado = await _service.VencerBorradoresAsync(Ahora);
+
+        Assert.Equal(new[] { venta.Id }, resultado.VentasVencidasIds);
+        _context.ChangeTracker.Clear();
+        var c = await CreditoAsync(credito.Id);
+        Assert.Equal((EstadoCredito.Cancelado, (decimal?)0m), (c.Estado, c.SaldoPendienteUsd));
+        Assert.Equal(EstadoVenta.Cancelada, (await VentaAsync(venta.Id)).Estado);
+        Assert.Contains("CupoLiberado=US$ 100.00", Assert.Single(await EventosAsync("VencimientoSinActividad")).Detalle);
     }
 
     [Fact]
@@ -776,8 +898,8 @@ public class BorradorCreditoVencimientoTests : IDisposable
         Assert.Equal(new[] { exacto.Id }, resultado.VentasVencidasIds);
         await AssertSinCambiosAsync(casi, creditoCasi, EstadoVenta.PendienteFinanciacion, EstadoCredito.PendienteConfiguracion);
         _context.ChangeTracker.Clear();
-        Assert.Equal(EstadoVenta.Cancelada, (await _context.Ventas.AsNoTracking().FirstAsync(x => x.Id == exacto.Id)).Estado);
-        Assert.Equal(EstadoCredito.Cancelado, (await _context.Creditos.AsNoTracking().FirstAsync(x => x.Id == creditoExacto.Id)).Estado);
+        Assert.Equal(EstadoVenta.Cancelada, (await VentaAsync(exacto.Id)).Estado);
+        Assert.Equal(EstadoCredito.Cancelado, (await CreditoAsync(creditoExacto.Id)).Estado);
     }
 
     [Fact]
@@ -787,12 +909,12 @@ public class BorradorCreditoVencimientoTests : IDisposable
 
         var primera = await _service.VencerBorradoresAsync(Ahora);
         _context.ChangeTracker.Clear();
-        var tras1 = await _context.Creditos.AsNoTracking().FirstAsync(x => x.Id == credito.Id);
-        var ventaTras1 = await _context.Ventas.AsNoTracking().FirstAsync(x => x.Id == venta.Id);
+        var tras1 = await CreditoAsync(credito.Id);
+        var ventaTras1 = await VentaAsync(venta.Id);
         var segunda = await _service.VencerBorradoresAsync(Ahora);
         _context.ChangeTracker.Clear();
-        var tras2 = await _context.Creditos.AsNoTracking().FirstAsync(x => x.Id == credito.Id);
-        var ventaTras2 = await _context.Ventas.AsNoTracking().FirstAsync(x => x.Id == venta.Id);
+        var tras2 = await CreditoAsync(credito.Id);
+        var ventaTras2 = await VentaAsync(venta.Id);
 
         Assert.Single(primera.VentasVencidasIds);
         Assert.Empty(segunda.VentasVencidasIds);
@@ -800,22 +922,128 @@ public class BorradorCreditoVencimientoTests : IDisposable
         Assert.Equal(tras1.Observaciones, tras2.Observaciones);
         Assert.Equal(ventaTras1.FechaCancelacion, ventaTras2.FechaCancelacion);
         Assert.Equal(ventaTras1.MotivoCancelacion, ventaTras2.MotivoCancelacion);
+        Assert.Single(await EventosAsync("VencimientoSinActividadCorrida"));   // la corrida sin nada que vencer no deja evento
     }
 
     [Fact]
     public async Task SegundaInstanciaConCandidatoViejo_NoCancelaDosVeces()
     {
-        // Simula dos instancias: la segunda evaluo al candidato antes de que la primera lo cancelara.
-        var (venta, _) = await SeedBorradorAsync(Ahora.AddDays(-10));
-        var limite = Ahora.AddDays(-7);
+        // Simula dos instancias: la segunda eligió al candidato antes de que la primera lo venciera.
+        var (venta, credito) = await SeedBorradorAsync(Ahora.AddDays(-10));
 
-        Assert.True(await _ventaService.VencerBorradorCreditoAsync(venta.Id, limite, "Primera"));
+        var primera = await _ventaService.VencerCreditoSinActividadAsync(credito.Id, Ahora, 7);
         _context.ChangeTracker.Clear();
-        Assert.False(await _ventaService.VencerBorradorCreditoAsync(venta.Id, limite, "Segunda"));
+        var tras1 = await VentaAsync(venta.Id);
+        var segunda = await _ventaService.VencerCreditoSinActividadAsync(credito.Id, Ahora, 7);
 
+        Assert.True(primera.Vencido);
+        Assert.False(segunda.Vencido);
+        Assert.Equal("el crédito ya no reserva cupo sin confirmar", segunda.MotivoOmision);
         _context.ChangeTracker.Clear();
-        Assert.Equal("Primera", (await _context.Ventas.AsNoTracking().FirstAsync(x => x.Id == venta.Id)).MotivoCancelacion);
+        var tras2 = await VentaAsync(venta.Id);
+        Assert.Equal((tras1.MotivoCancelacion, tras1.FechaCancelacion), (tras2.MotivoCancelacion, tras2.FechaCancelacion));
+        Assert.Single(await EventosAsync("VencimientoSinActividad"));
     }
+
+    [Fact]
+    public async Task ConMovimientoRecienteAlMomentoDeVencer_SeOmiteConMotivoYNoTocaNada()
+    {
+        // La corrida eligió el crédito, pero antes de vencerlo alguien editó la venta: se omite con motivo, sin efectos.
+        var (venta, credito) = await SeedBorradorAsync(Ahora.AddDays(-10));
+        await _context.Ventas.Where(v => v.Id == venta.Id).ExecuteUpdateAsync(s => s.SetProperty(v => v.UpdatedAt, Ahora.AddDays(-1)));
+
+        var resultado = await _ventaService.VencerCreditoSinActividadAsync(credito.Id, Ahora, 7);
+
+        Assert.False(resultado.Vencido);
+        Assert.Contains("tuvo movimiento hace 1 día", resultado.MotivoOmision);
+        await AssertSinCambiosAsync(venta, credito, EstadoVenta.PendienteFinanciacion, EstadoCredito.PendienteConfiguracion);
+        Assert.Empty(await EventosAsync("VencimientoSinActividad"));
+    }
+
+    // ------------------------------------------------------------ créditos que ya no usa ninguna venta
+
+    [Fact]
+    public async Task CreditoDeUnaVentaCancelada_SeLibera_YLaVentaQuedaComoEstaba()
+    {
+        // Como quedaban antes de #431: la venta se canceló y su crédito siguió vigente, ocupando cupo.
+        var (venta, credito) = await SeedBorradorAsync(Ahora.AddDays(-20), estadoVenta: EstadoVenta.Cancelada);
+
+        var resultado = await _service.VencerBorradoresAsync(Ahora);
+
+        Assert.Equal(new[] { credito.Id }, resultado.CreditosLiberadosIds);
+        Assert.Empty(resultado.VentasVencidasIds);   // la venta ya estaba cancelada
+        _context.ChangeTracker.Clear();
+        var c = await CreditoAsync(credito.Id);
+        Assert.Equal((EstadoCredito.Cancelado, 0m), (c.Estado, c.SaldoPendiente));
+        Assert.Contains($"la venta {venta.Numero} ya estaba cancelada", c.Observaciones);
+        var v = await VentaAsync(venta.Id);
+        Assert.Equal((EstadoVenta.Cancelada, (int?)null), (v.Estado, v.CreditoId));
+        Assert.Contains("Resultado=liberado", Assert.Single(await EventosAsync("LiberarCredito")).Detalle);
+        Assert.Contains("Caso=VentaCancelada", Assert.Single(await EventosAsync("VencimientoSinActividad")).Detalle);
+        Assert.Equal(0m, (await _disponible.CalcularDisponibleAsync(venta.ClienteId!.Value)).SaldoVigente);
+    }
+
+    [Fact]
+    public async Task CreditoDeUnaVentaConOtraFormaDePago_SeLibera_YCierraSuAutorizacionPendiente()
+    {
+        var (venta, credito) = await SeedBorradorAsync(
+            Ahora.AddDays(-20), estadoVenta: EstadoVenta.Cotizacion, tipoPago: TipoPago.Efectivo);
+        await _context.Ventas.Where(v => v.Id == venta.Id).ExecuteUpdateAsync(s => s
+            .SetProperty(v => v.RequiereAutorizacion, true)
+            .SetProperty(v => v.EstadoAutorizacion, EstadoAutorizacionVenta.PendienteAutorizacion)
+            .SetProperty(v => v.FechaSolicitudAutorizacion, Ahora.AddDays(-20)));
+        var fila = await FilaAsync(credito.Id);
+        Assert.Equal((CasoVencimientoCredito.VentaConOtroMedio, true), (fila.Caso, fila.CierraAutorizacion));
+
+        await _service.VencerBorradoresAsync(Ahora);
+
+        _context.ChangeTracker.Clear();
+        var v = await VentaAsync(venta.Id);
+        Assert.Equal((EstadoVenta.Cotizacion, TipoPago.Efectivo, (int?)null, EstadoAutorizacionVenta.NoRequiere),
+            (v.Estado, v.TipoPago, v.CreditoId, v.EstadoAutorizacion));
+        Assert.Equal(EstadoCredito.Cancelado, (await CreditoAsync(credito.Id)).Estado);
+        Assert.Single(await EventosAsync("CerrarAutorizacionPendiente"));
+        Assert.Contains("AutorizacionCerrada=si", Assert.Single(await EventosAsync("VencimientoSinActividad")).Detalle);
+    }
+
+    [Fact]
+    public async Task CreditoDeUnaVentaEliminada_SeLiberaSoloElCredito()
+    {
+        var (venta, credito) = await SeedBorradorAsync(
+            Ahora.AddDays(-20), estadoVenta: EstadoVenta.Presupuesto, estadoCredito: EstadoCredito.Configurado, ventaEliminada: true);
+
+        var resultado = await _service.VencerBorradoresAsync(Ahora);
+
+        Assert.Equal(new[] { credito.Id }, resultado.CreditosLiberadosIds);
+        _context.ChangeTracker.Clear();
+        var c = await CreditoAsync(credito.Id);
+        Assert.Equal((EstadoCredito.Cancelado, 0m), (c.Estado, c.SaldoPendiente));
+        Assert.Contains($"la venta {venta.Numero} se había eliminado", c.Observaciones);
+        var v = await VentaAsync(venta.Id);
+        Assert.Equal((true, EstadoVenta.Presupuesto, (int?)credito.Id), (v.IsDeleted, v.Estado, v.CreditoId));   // la venta borrada no se toca
+        var liberar = Assert.Single(await EventosAsync("LiberarCredito"));
+        Assert.Equal($"Credito:{credito.Id}", liberar.Entidad);
+        Assert.Contains($"VentaEliminada={venta.Id}", liberar.Detalle);
+        Assert.Equal($"Credito:{credito.Id}", Assert.Single(await EventosAsync("VencimientoSinActividad")).Entidad);
+    }
+
+    [Fact]
+    public async Task CreditoQueNuncaTuvoVenta_NoSeToca_SeRevisaAMano()
+    {
+        var cliente = await SeedClienteAsync();
+        var credito = await SeedCreditoAsync(cliente.Id, Ahora.AddDays(-60), 2_000m, EstadoCredito.PendienteConfiguracion, enDolares: false);
+        _context.ChangeTracker.Clear();
+
+        var fila = await FilaAsync(credito.Id);
+        var resultado = await _service.VencerBorradoresAsync(Ahora);
+
+        Assert.Equal((ResultadoVencimientoCredito.RevisarAMano, "SIN_VENTA"), (fila.Resultado, fila.Codigo));
+        Assert.Empty(resultado.CreditosLiberadosIds);
+        _context.ChangeTracker.Clear();
+        Assert.Equal((EstadoCredito.PendienteConfiguracion, 2_000m), ((await CreditoAsync(credito.Id)).Estado, (await CreditoAsync(credito.Id)).SaldoPendiente));
+    }
+
+    // ------------------------------------------------------------ lo que no vence
 
     [Fact]
     public async Task BorradorReciente_NoSeToca()
@@ -825,15 +1053,15 @@ public class BorradorCreditoVencimientoTests : IDisposable
         var resultado = await _service.VencerBorradoresAsync(Ahora);
 
         Assert.Empty(resultado.VentasVencidasIds);
+        Assert.Equal((ResultadoVencimientoCredito.NoVence, "RECIENTE"), ((await FilaAsync(credito.Id)).Resultado, (await FilaAsync(credito.Id)).Codigo));
         await AssertSinCambiosAsync(venta, credito, EstadoVenta.PendienteFinanciacion, EstadoCredito.PendienteConfiguracion);
     }
 
     [Theory]
-    [InlineData(EstadoVenta.Presupuesto, EstadoCredito.Configurado)]
     [InlineData(EstadoVenta.Confirmada, EstadoCredito.Generado)]
     [InlineData(EstadoVenta.Facturada, EstadoCredito.Generado)]
     [InlineData(EstadoVenta.Entregada, EstadoCredito.Activo)]
-    public async Task VentasConfiguradasOConfirmadas_NuncaSeTocan(EstadoVenta estadoVenta, EstadoCredito estadoCredito)
+    public async Task VentasConfirmadas_NuncaSeTocan(EstadoVenta estadoVenta, EstadoCredito estadoCredito)
     {
         var (venta, credito) = await SeedBorradorAsync(Ahora.AddDays(-90), estadoVenta: estadoVenta, estadoCredito: estadoCredito);
 
@@ -841,6 +1069,20 @@ public class BorradorCreditoVencimientoTests : IDisposable
 
         Assert.Empty(resultado.VentasVencidasIds);
         await AssertSinCambiosAsync(venta, credito, estadoVenta, estadoCredito);
+    }
+
+    [Fact]
+    public async Task VentaConfirmadaConElCreditoSinConfirmar_NoVence()
+    {
+        // Dato inconsistente: la venta ya se confirmó pero el crédito figura sin confirmar. Nunca se cancela solo.
+        var (venta, credito) = await SeedBorradorAsync(
+            Ahora.AddDays(-90), estadoVenta: EstadoVenta.Confirmada, estadoCredito: EstadoCredito.Configurado);
+
+        var resultado = await _service.VencerBorradoresAsync(Ahora);
+
+        Assert.Equal((ResultadoVencimientoCredito.NoVence, "CONFIRMADA"), ((await FilaAsync(credito.Id)).Resultado, (await FilaAsync(credito.Id)).Codigo));
+        Assert.Empty(resultado.CreditosLiberadosIds);
+        await AssertSinCambiosAsync(venta, credito, EstadoVenta.Confirmada, EstadoCredito.Configurado);
     }
 
     [Fact]
@@ -857,34 +1099,67 @@ public class BorradorCreditoVencimientoTests : IDisposable
         var resultado = await _service.VencerBorradoresAsync(Ahora);
 
         Assert.Empty(resultado.VentasVencidasIds);
+        Assert.Equal("CUOTAS", (await FilaAsync(credito.Id)).Codigo);
         await AssertSinCambiosAsync(venta, credito, EstadoVenta.PendienteFinanciacion, EstadoCredito.PendienteConfiguracion);
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public async Task BorradorConMovimientoDeCaja_NoSeToca(bool esAnticipoPorCredito)
+    [InlineData(true, ConceptoMovimientoCaja.AnticipoCredito, "ANTICIPO")]
+    [InlineData(false, ConceptoMovimientoCaja.AnticipoCredito, "ANTICIPO")]
+    [InlineData(false, ConceptoMovimientoCaja.CobroCuota, "CAJA")]
+    public async Task BorradorConMovimientoDeCaja_NoSeToca(bool porCredito, ConceptoMovimientoCaja concepto, string codigo)
     {
         var (venta, credito) = await SeedBorradorAsync(Ahora.AddDays(-30));
         _context.MovimientosCaja.Add(new MovimientoCaja
         {
             AperturaCajaId = _apertura.Id, FechaMovimiento = Ahora.AddDays(-29), Tipo = TipoMovimientoCaja.Ingreso,
-            Concepto = ConceptoMovimientoCaja.AnticipoCredito, Monto = 100m, Descripcion = "Anticipo",
+            Concepto = concepto, Monto = 100m, Descripcion = "Cobro",
             Usuario = "u",
-            ReferenciaId = esAnticipoPorCredito ? credito.Id : null,
-            VentaId = esAnticipoPorCredito ? null : venta.Id
+            ReferenciaId = porCredito ? credito.Id : null,
+            VentaId = porCredito ? null : venta.Id
         });
         await _context.SaveChangesAsync();
 
         var resultado = await _service.VencerBorradoresAsync(Ahora);
 
         Assert.Empty(resultado.VentasVencidasIds);
+        Assert.Equal((ResultadoVencimientoCredito.NoVence, codigo), ((await FilaAsync(credito.Id)).Resultado, (await FilaAsync(credito.Id)).Codigo));
         await AssertSinCambiosAsync(venta, credito, EstadoVenta.PendienteFinanciacion, EstadoCredito.PendienteConfiguracion);
     }
 
-    [Fact]
-    public async Task BorradorConCreditoConfiguradoEnFecha_NoSeToca()
+    [Theory]
+    [InlineData(false, "CONTRATO")]
+    [InlineData(true, "CONTRATO_SIN_EFECTO")]
+    public async Task PlanConContratoGenerado_NoVence_SeRevisaAMano(bool invalidado, string codigo)
     {
+        var (venta, credito) = await SeedBorradorAsync(
+            Ahora.AddDays(-30), estadoVenta: EstadoVenta.Presupuesto, estadoCredito: EstadoCredito.Configurado);
+        var plantilla = new PlantillaContratoCredito
+        {
+            Nombre = "P", NombreVendedor = "V", DomicilioVendedor = "D", CuitVendedor = "1", CiudadFirma = "C", Jurisdiccion = "J",
+            TextoContrato = "c", TextoPagare = "p"
+        };
+        _context.Add(plantilla);
+        await _context.SaveChangesAsync();
+        _context.ContratosVentaCredito.Add(new ContratoVentaCredito
+        {
+            VentaId = venta.Id, CreditoId = credito.Id, ClienteId = venta.ClienteId!.Value, PlantillaContratoCreditoId = plantilla.Id,
+            NumeroContrato = "CT-1", NumeroPagare = "PG-1", UsuarioGeneracion = "x", TextoContratoSnapshot = "c", TextoPagareSnapshot = "p",
+            DatosSnapshotJson = "{}", IsDeleted = invalidado
+        });
+        await _context.SaveChangesAsync();
+
+        var resultado = await _service.VencerBorradoresAsync(Ahora);
+
+        Assert.Equal((ResultadoVencimientoCredito.RevisarAMano, codigo), ((await FilaAsync(credito.Id)).Resultado, (await FilaAsync(credito.Id)).Codigo));
+        Assert.Empty(resultado.CreditosLiberadosIds);
+        await AssertSinCambiosAsync(venta, credito, EstadoVenta.Presupuesto, EstadoCredito.Configurado);
+    }
+
+    [Fact]
+    public async Task BorradorConCreditoConfiguradoEnFecha_NoVence_SeRevisaAMano()
+    {
+        // La venta dice que se configuró el crédito pero sigue esperándolo: un paso que no vence solo.
         var (venta, credito) = await SeedBorradorAsync(Ahora.AddDays(-30));
         await _context.Ventas.Where(v => v.Id == venta.Id)
             .ExecuteUpdateAsync(s => s.SetProperty(v => v.FechaConfiguracionCredito, Ahora.AddDays(-29)));
@@ -892,8 +1167,25 @@ public class BorradorCreditoVencimientoTests : IDisposable
         var resultado = await _service.VencerBorradoresAsync(Ahora);
 
         Assert.Empty(resultado.VentasVencidasIds);
+        Assert.Equal((ResultadoVencimientoCredito.RevisarAMano, "ESTADO"), ((await FilaAsync(credito.Id)).Resultado, (await FilaAsync(credito.Id)).Codigo));
         await AssertSinCambiosAsync(venta, credito, EstadoVenta.PendienteFinanciacion, EstadoCredito.PendienteConfiguracion);
     }
+
+    [Fact]
+    public async Task CreditoEnDosVentasVigentes_NoVence_SeRevisaAMano()
+    {
+        var (venta, credito) = await SeedBorradorAsync(Ahora.AddDays(-30));
+        await SeedVentaAsync(venta.ClienteId!.Value, credito.Id, Ahora.AddDays(-30), 1_000m, EstadoVenta.PendienteFinanciacion, TipoPago.CreditoPersonal);
+        _context.ChangeTracker.Clear();
+
+        var resultado = await _service.VencerBorradoresAsync(Ahora);
+
+        Assert.Equal("VARIAS_VENTAS", (await FilaAsync(credito.Id)).Codigo);
+        Assert.Empty(resultado.CreditosLiberadosIds);
+        await AssertSinCambiosAsync(venta, credito, EstadoVenta.PendienteFinanciacion, EstadoCredito.PendienteConfiguracion);
+    }
+
+    // ------------------------------------------------------------ plazo, simulación y corrida
 
     [Fact]
     public async Task PlazoConfigurable_RespetaLaConfiguracion()
@@ -909,6 +1201,7 @@ public class BorradorCreditoVencimientoTests : IDisposable
         await SetPlazoAsync(15);
         var con15 = await _service.VencerBorradoresAsync(Ahora);
         Assert.Equal(new[] { venta.Id }, con15.VentasVencidasIds);
+        Assert.Equal(VencimientoSinActividadTexto.MotivoVenta(15), (await VentaAsync(venta.Id)).MotivoCancelacion);
     }
 
     [Theory]
@@ -920,8 +1213,115 @@ public class BorradorCreditoVencimientoTests : IDisposable
         var (venta, credito) = await SeedBorradorAsync(Ahora.AddDays(-365));
 
         var resultado = await _service.VencerBorradoresAsync(Ahora);
+        var simulacion = await _service.SimularAsync(Ahora);
 
         Assert.False(resultado.Habilitado);
+        Assert.Null(simulacion.PlazoDias);
+        Assert.Empty(simulacion.Filas);
         await AssertSinCambiosAsync(venta, credito, EstadoVenta.PendienteFinanciacion, EstadoCredito.PendienteConfiguracion);
+    }
+
+    [Fact]
+    public async Task Simulacion_NoEscribeNada_YCoincideConLaCorrida()
+    {
+        var (_, borrador) = await SeedBorradorAsync(Ahora.AddDays(-8));
+        var (_, plan) = await SeedBorradorAsync(Ahora.AddDays(-9), estadoVenta: EstadoVenta.Presupuesto, estadoCredito: EstadoCredito.Configurado);
+        var (_, cancelada) = await SeedBorradorAsync(Ahora.AddDays(-20), estadoVenta: EstadoVenta.Cancelada);
+        await SeedBorradorAsync(Ahora.AddDays(-1));
+        var (_, conCuotas) = await SeedBorradorAsync(Ahora.AddDays(-30));
+        _context.Cuotas.Add(new Cuota
+        {
+            CreditoId = conCuotas.Id, NumeroCuota = 1, MontoCapital = 100m, MontoInteres = 0m, MontoTotal = 100m,
+            FechaVencimiento = Ahora.AddDays(30), Estado = EstadoCuota.Pendiente
+        });
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var antes = await HuellaAsync();
+        var simulacion = await _service.SimularAsync(Ahora);
+        Assert.Equal(antes, await HuellaAsync());
+
+        var vencerian = simulacion.Filas.Where(f => f.Resultado == ResultadoVencimientoCredito.Venceria).Select(f => f.CreditoId).Order().ToList();
+        Assert.Equal(new[] { borrador.Id, plan.Id, cancelada.Id }.Order(), vencerian);
+        Assert.Equal(5, simulacion.Filas.Count);
+
+        var corrida = await _service.VencerBorradoresAsync(Ahora);
+
+        Assert.Equal(vencerian, corrida.CreditosLiberadosIds.Order().ToList());
+        Assert.Equal((0, 0), (corrida.Omitidos, corrida.Fallidos));
+        Assert.DoesNotContain((await _service.SimularAsync(Ahora)).Filas, f => f.Resultado == ResultadoVencimientoCredito.Venceria);
+    }
+
+    [Fact]
+    public async Task GuardarPlazo_GuardaYAuditaElCambio()
+    {
+        await SetPlazoAsync(7);
+
+        await _service.GuardarPlazoAsync(30);
+        Assert.Equal(30, await _service.ObtenerPlazoAsync());
+        await _service.GuardarPlazoAsync(0);
+        Assert.Null(await _service.ObtenerPlazoAsync());
+        await _service.GuardarPlazoAsync(null);   // ya estaba desactivado: no cambia nada ni deja otro evento
+
+        var eventos = (await EventosAsync("PlazoVencimientoCreditoSinConfirmar")).OrderBy(e => e.Id).ToList();
+        Assert.Equal(2, eventos.Count);
+        Assert.EndsWith("7 días -> 30 días", eventos[0].Detalle);
+        Assert.EndsWith("30 días -> desactivado", eventos[1].Detalle);
+    }
+
+    [Fact]
+    public async Task GuardarPlazo_SinFilaDeConfiguracion_LaCreaConElPlazo()
+    {
+        _context.ConfiguracionesCredito.RemoveRange(_context.ConfiguracionesCredito);
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+        Assert.Equal(ConfiguracionCredito.DiasVencimientoBorradorCreditoPorDefecto, await _service.ObtenerPlazoAsync());
+
+        await _service.GuardarPlazoAsync(12);
+
+        Assert.Equal(12, await _service.ObtenerPlazoAsync());
+        Assert.Equal(12, (await _context.ConfiguracionesCredito.AsNoTracking().SingleAsync()).DiasVencimientoBorradorCredito);
+    }
+
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(91)]
+    public async Task GuardarPlazo_FueraDeRango_SeRechazaSinTocarNada(int dias)
+    {
+        await SetPlazoAsync(7);
+
+        await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => _service.GuardarPlazoAsync(dias));
+
+        Assert.Equal(7, await _service.ObtenerPlazoAsync());
+        Assert.Empty(await EventosAsync("PlazoVencimientoCreditoSinConfirmar"));
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("false", false)]
+    [InlineData("true", true)]
+    public void Interruptor_SeLeeDeLaConfiguracionDeLaInstalacion(string? valor, bool encendido)
+    {
+        var datos = new Dictionary<string, string?>();
+        if (valor != null) datos[BorradorCreditoVencimientoBackgroundService.ClaveHabilitado] = valor;
+        var config = new Microsoft.Extensions.Configuration.ConfigurationBuilder().AddInMemoryCollection(datos).Build();
+
+        var servicio = new BorradorCreditoVencimientoService(
+            _context, _ventaService, NullLogger<BorradorCreditoVencimientoService>.Instance, configuration: config);
+
+        Assert.Equal(encendido, servicio.VencimientoAutomaticoEncendido);
+    }
+
+    [Fact]
+    public void ExclusionEsperada_EsLaGuardiaDeNegocio_NoLaCarreraNiElMotor()
+    {
+        Assert.True(BorradorCreditoVencimientoService.EsExclusionEsperada(
+            new InvalidOperationException("No se puede cancelar la venta: tiene un anticipo cobrado.")));
+        Assert.False(BorradorCreditoVencimientoService.EsExclusionEsperada(
+            new InvalidOperationException(VentaConcurrencia.MensajeOperacionSimultanea)));
+        Assert.False(BorradorCreditoVencimientoService.EsExclusionEsperada(
+            new InvalidOperationException("Falló la base", new TimeoutException())));
+        Assert.False(BorradorCreditoVencimientoService.EsExclusionEsperada(new DbUpdateConcurrencyException("otra operación")));
+        Assert.False(BorradorCreditoVencimientoService.EsExclusionEsperada(new TimeoutException()));
     }
 }

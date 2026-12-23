@@ -15,12 +15,20 @@ public class BorradorCreditoVencimientoInterruptorTests
     private sealed class ServicioFalso : IBorradorCreditoVencimientoService
     {
         public int Llamadas;
+        public int Omitidos;
+        public int Fallidos;
 
         public Task<BorradorCreditoVencimientoResultado> VencerBorradoresAsync(DateTime ahoraUtc, CancellationToken cancellationToken = default)
         {
             Llamadas++;
-            return Task.FromResult(new BorradorCreditoVencimientoResultado(true, 7, 0, Array.Empty<int>(), 0, 0));
+            return Task.FromResult(new BorradorCreditoVencimientoResultado(true, 7, Omitidos + Fallidos, Array.Empty<int>(), Omitidos, Fallidos));
         }
+
+        public Task<SimulacionVencimientoCreditos> SimularAsync(DateTime ahoraUtc, CancellationToken cancellationToken = default)
+            => throw new NotImplementedException();
+        public Task<int?> ObtenerPlazoAsync(CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public Task GuardarPlazoAsync(int? dias, CancellationToken cancellationToken = default) => throw new NotImplementedException();
+        public bool VencimientoAutomaticoEncendido => false;
     }
 
     private static (BorradorCreditoVencimientoBackgroundService Job, ServicioFalso Servicio) Crear(string? valor)
@@ -60,6 +68,42 @@ public class BorradorCreditoVencimientoInterruptorTests
         var (job, servicio) = Crear("true");
         Assert.True(await job.EjecutarSiCorrespondeAsync(CancellationToken.None));
         Assert.Equal(1, servicio.Llamadas);
+    }
+
+    [Fact]
+    public async Task OmitidosConMotivo_NoFuerzanReintento_ElMismoDia()
+    {
+        var (job, servicio) = Crear("true");
+        servicio.Omitidos = 3;
+
+        Assert.True(await job.EjecutarSiCorrespondeAsync(CancellationToken.None));
+        Assert.False(await job.EjecutarSiCorrespondeAsync(CancellationToken.None));
+        Assert.Equal(1, servicio.Llamadas);
+    }
+
+    [Fact]
+    public async Task ConErrorTecnico_SeReintentaEnLaProximaRevision()
+    {
+        var (job, servicio) = Crear("true");
+        servicio.Fallidos = 1;
+
+        Assert.True(await job.EjecutarSiCorrespondeAsync(CancellationToken.None));
+        Assert.True(await job.EjecutarSiCorrespondeAsync(CancellationToken.None));
+        Assert.Equal(2, servicio.Llamadas);
+    }
+
+    [Theory]
+    [InlineData(null, false)]
+    [InlineData("false", false)]
+    [InlineData("flase", false)]
+    [InlineData("true", true)]
+    [InlineData("True", true)]
+    public void EstaHabilitado_FallaCerrado(string? valor, bool esperado)
+    {
+        var datos = new Dictionary<string, string?>();
+        if (valor != null) datos[BorradorCreditoVencimientoBackgroundService.ClaveHabilitado] = valor;
+        var config = new ConfigurationBuilder().AddInMemoryCollection(datos).Build();
+        Assert.Equal(esperado, BorradorCreditoVencimientoBackgroundService.EstaHabilitado(config));
     }
 
     [Fact]
