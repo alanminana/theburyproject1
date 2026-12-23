@@ -73,42 +73,91 @@ namespace TheBuryProject.Services
         private static readonly string[] TiposCuitCuil = { TiposDocumentoIdentidad.Cuit, TiposDocumentoIdentidad.Cuil };
 
         /// <summary>
-        /// Otro cliente que es la misma persona cargada con otro documento: el mismo número en DNI, LE o LC (comparten la numeración),
-        /// un CUIT o CUIL de persona física (20, 23, 24, 27) que contiene ese número, o el mismo CUIL/CUIT/CDI efectivo
-        /// (<see cref="CuilHelper.Efectivo"/>). Un CDI (o el CUIL opcional de un extranjero, que puede ser un CDI) solo se compara
-        /// entero: sus números del medio no son un DNI. El «00…0» de un CUIL sin cargar no cuenta.
+        /// Otro cliente con el mismo CUIL, CUIT o CDI cargado (<see cref="CuilHelper.Efectivo"/>): esa sí es la misma persona y no se
+        /// guarda dos veces. El «00…0» de un CUIL sin cargar no cuenta. Un mismo número de persona sin el CUIL correcto no se rechaza:
+        /// se marca como posible duplicado (<see cref="BuscarPosiblesDuplicadosAsync"/>), decisión del propietario 2026-12-23.
         /// </summary>
-        internal static Task<Cliente?> BuscarMismaPersonaAsync(
+        internal static Task<Cliente?> BuscarMismoCuilAsync(
             IQueryable<Cliente> clientes, string? tipoDocumento, string? numeroDocumento, string? cuilCuit, int? excluirId)
         {
             var tipo = TiposDocumentoIdentidad.NormalizarTipo(tipoDocumento) ?? TiposDocumentoIdentidad.Dni;
-            var numero = TiposDocumentoIdentidad.NormalizarNumero(tipo, numeroDocumento);
-            var cuil = CuilHelper.Efectivo(tipo, numero, cuilCuit);
-
-            // Número de persona: el del DNI/LE/LC, o el que va dentro de un CUIT/CUIL (sin ceros adelante).
-            var documento = TiposDocumentoIdentidad.ModoCuil(tipo) == ModoCuilDocumento.Partes
-                ? numero
-                : TiposCuitCuil.Contains(tipo) ? CuilHelper.DocumentoContenido(cuil)?.TrimStart('0') : null;
-            var hayDocumento = !string.IsNullOrEmpty(documento) && documento.Length <= 8 && documento.All(char.IsDigit);
-            var formasDocumento = hayDocumento ? TiposDocumentoIdentidad.FormasGuardadas(TiposDocumentoIdentidad.Dni, documento!).ToArray() : Array.Empty<string>();
-            var documento8 = hayDocumento ? documento!.PadLeft(8, '0') : null;
+            var cuil = CuilHelper.Efectivo(tipo, TiposDocumentoIdentidad.NormalizarNumero(tipo, numeroDocumento), cuilCuit);
+            if (cuil == null)
+                return Task.FromResult<Cliente?>(null);
 
             return clientes
                 .Where(c => !c.IsDeleted && (excluirId == null || c.Id != excluirId))
-                .Where(c =>
-                    (hayDocumento && TiposConNumeroDePersona.Contains(c.TipoDocumento) && formasDocumento.Contains(c.NumeroDocumento)) ||
-                    (hayDocumento && TiposCuitCuil.Contains(c.TipoDocumento) && c.NumeroDocumento.Length == 11 &&
-                     (c.NumeroDocumento.StartsWith("20") || c.NumeroDocumento.StartsWith("23") ||
-                      c.NumeroDocumento.StartsWith("24") || c.NumeroDocumento.StartsWith("27")) &&
-                     c.NumeroDocumento.Substring(2, 8) == documento8) ||
-                    (cuil != null && (c.CuilCuit == cuil || (TiposClaveFiscal.Contains(c.TipoDocumento) && c.NumeroDocumento == cuil))))
+                .Where(c => c.CuilCuit == cuil || (TiposClaveFiscal.Contains(c.TipoDocumento) && c.NumeroDocumento == cuil))
                 .OrderBy(c => c.Id)
                 .FirstOrDefaultAsync();
         }
 
-        internal static string MensajeMismaPersona(Cliente otro) =>
-            $"Ya existe otro cliente con el mismo documento o CUIL: {otro.Apellido}, {otro.Nombre} " +
+        internal static string MensajeMismoCuil(Cliente otro) =>
+            $"Ya existe otro cliente con el mismo CUIL o CUIT: {otro.Apellido}, {otro.Nombre} " +
             $"({TiposDocumentoIdentidad.Texto(otro.TipoDocumento, otro.NumeroDocumento)}). Si es la misma persona, usá ese cliente.";
+
+        /// <summary>
+        /// Posibles duplicados de cada cliente pedido: otros clientes con el mismo número de persona
+        /// (<see cref="TiposDocumentoIdentidad.NumeroDePersona"/>: el mismo DNI, LE o LC, o ese número dentro de un CUIT o CUIL),
+        /// mientras alguno de los dos no tenga el CUIL correcto cargado. Con los dos CUIL cargados y distintos son personas distintas;
+        /// con el mismo CUIL no se pueden guardar (<see cref="BuscarMismoCuilAsync"/>). No bloquea nada: solo marca.
+        /// </summary>
+        public async Task<IReadOnlyDictionary<int, IReadOnlyList<Cliente>>> BuscarPosiblesDuplicadosAsync(IReadOnlyCollection<int> clienteIds)
+        {
+            var resultado = new Dictionary<int, IReadOnlyList<Cliente>>();
+            if (clienteIds.Count == 0)
+                return resultado;
+
+            var ids = clienteIds.Distinct().ToArray();
+            var pedidos = (await _context.Clientes.AsNoTracking()
+                    .Where(c => ids.Contains(c.Id) && !c.IsDeleted)
+                    .Select(c => new { c.Id, c.TipoDocumento, c.NumeroDocumento, c.CuilCuit })
+                    .ToListAsync())
+                .Select(c => (c.Id,
+                    Numero: TiposDocumentoIdentidad.NumeroDePersona(c.TipoDocumento, c.NumeroDocumento),
+                    Cuil: CuilHelper.Efectivo(c.TipoDocumento, c.NumeroDocumento, c.CuilCuit)))
+                .Where(c => c.Numero != null)
+                .ToList();
+            if (pedidos.Count == 0)
+                return resultado;
+
+            var numeros = pedidos.Select(c => c.Numero!).Distinct().ToArray();
+            // Un DNI, LE o LC anterior pudo quedar guardado con ceros adelante: se buscan todas sus formas.
+            var formas = numeros
+                .SelectMany(n => TiposDocumentoIdentidad.FormasGuardadas(TiposDocumentoIdentidad.Dni, n.TrimStart('0')))
+                .Distinct()
+                .ToArray();
+
+            var candidatos = (await _context.Clientes.AsNoTracking()
+                    .Where(o => !o.IsDeleted &&
+                        ((TiposConNumeroDePersona.Contains(o.TipoDocumento) && formas.Contains(o.NumeroDocumento)) ||
+                         (TiposCuitCuil.Contains(o.TipoDocumento) && o.NumeroDocumento.Length == 11 &&
+                          numeros.Contains(o.NumeroDocumento.Substring(2, 8)))))
+                    .Select(o => new Cliente
+                    {
+                        Id = o.Id, Nombre = o.Nombre, Apellido = o.Apellido,
+                        TipoDocumento = o.TipoDocumento, NumeroDocumento = o.NumeroDocumento, CuilCuit = o.CuilCuit
+                    })
+                    .ToListAsync())
+                .Select(o => (Cliente: o,
+                    Numero: TiposDocumentoIdentidad.NumeroDePersona(o.TipoDocumento, o.NumeroDocumento),
+                    Cuil: CuilHelper.Efectivo(o.TipoDocumento, o.NumeroDocumento, o.CuilCuit)))
+                .Where(o => o.Numero != null)
+                .ToLookup(o => o.Numero!);
+
+            foreach (var pedido in pedidos)
+            {
+                var otros = candidatos[pedido.Numero!]
+                    .Where(o => o.Cliente.Id != pedido.Id && !(pedido.Cuil != null && o.Cuil != null && pedido.Cuil != o.Cuil))
+                    .Select(o => o.Cliente)
+                    .OrderBy(o => o.Id)
+                    .ToList();
+                if (otros.Count > 0)
+                    resultado[pedido.Id] = otros;
+            }
+
+            return resultado;
+        }
 
         public async Task<Cliente> CreateAsync(Cliente cliente)
         {
@@ -117,8 +166,8 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException("Ya existe un cliente con ese tipo y número de documento.");
 
             cliente.CuilCuit = NormalizeOptionalDigits(cliente.CuilCuit);
-            if (await BuscarMismaPersonaAsync(_context.Clientes.AsNoTracking(), cliente.TipoDocumento, cliente.NumeroDocumento, cliente.CuilCuit, null) is { } mismaPersona)
-                throw new InvalidOperationException(MensajeMismaPersona(mismaPersona));
+            if (await BuscarMismoCuilAsync(_context.Clientes.AsNoTracking(), cliente.TipoDocumento, cliente.NumeroDocumento, cliente.CuilCuit, null) is { } mismoCuil)
+                throw new InvalidOperationException(MensajeMismoCuil(mismoCuil));
 
             // Calcular PuntajeRiesgo basado en NivelRiesgo (1-5 → 2-10)
             cliente.PuntajeRiesgo = (int)cliente.NivelRiesgo * 2m;
@@ -206,15 +255,15 @@ namespace TheBuryProject.Services
             else if (await ExisteDocumentoAsync(cliente.TipoDocumento, cliente.NumeroDocumento, cliente.Id))
                 throw new InvalidOperationException("Ya existe un cliente con ese tipo y número de documento.");
 
-            // Misma persona con otro documento: solo si cambió el documento o el CUIL (dos fichas que ya estaban duplicadas se
-            // siguen pudiendo editar).
+            // Mismo CUIL que otro cliente: solo si cambió el documento o el CUIL (dos fichas que ya estaban duplicadas se siguen
+            // pudiendo editar).
             var cuilNuevo = NormalizeOptionalDigits(cliente.CuilCuit);
             var documentoOCuilCambio = documentoCambio
                 || CuilHelper.Efectivo(clienteExistente.TipoDocumento, clienteExistente.NumeroDocumento, clienteExistente.CuilCuit)
                    != CuilHelper.Efectivo(cliente.TipoDocumento, cliente.NumeroDocumento, cuilNuevo);
             if (documentoOCuilCambio &&
-                await BuscarMismaPersonaAsync(_context.Clientes.AsNoTracking(), cliente.TipoDocumento, cliente.NumeroDocumento, cuilNuevo, cliente.Id) is { } mismaPersona)
-                throw new InvalidOperationException(MensajeMismaPersona(mismaPersona));
+                await BuscarMismoCuilAsync(_context.Clientes.AsNoTracking(), cliente.TipoDocumento, cliente.NumeroDocumento, cuilNuevo, cliente.Id) is { } mismoCuil)
+                throw new InvalidOperationException(MensajeMismoCuil(mismoCuil));
 
             // Datos personales
             clienteExistente.Nombre = cliente.Nombre;

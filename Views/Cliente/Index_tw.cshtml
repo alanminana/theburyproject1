@@ -163,7 +163,7 @@
     <partial name="_ClienteModuleStyles" />
 }
 
-@if (TempData["Success"] != null || TempData["Error"] != null)
+@if (TempData["Success"] != null || TempData["Error"] != null || TempData["Warning"] != null)
 {
     <div id="clienteIndexFeedback" class="shell cliente-feedback" role="alert" aria-live="polite">
         @if (TempData["Success"] != null)
@@ -179,6 +179,14 @@
             <div class="alert alert-bad">
                 <span class="material-symbols-outlined" aria-hidden="true">error</span>
                 <span class="flex-1 self-center">@TempData["Error"]</span>
+            </div>
+        }
+
+        @if (TempData["Warning"] != null)
+        {
+            <div class="alert alert-warn">
+                <span class="material-symbols-outlined" aria-hidden="true">group</span>
+                <span class="flex-1 self-center">@TempData["Warning"]</span>
             </div>
         }
     </div>
@@ -623,6 +631,13 @@ else
                                                         CUIT/CUIL <span class="cliente-doc-secondary__value">@c.CuilCuit</span>
                                                     </div>
                                                 }
+
+                                                @if (Model.PosiblesDuplicados.Contains(c.Id))
+                                                {
+                                                    <div class="mt-1" data-cliente-posible-duplicado>
+                                                        <span class="badge-erp badge-erp-warning">Posible duplicado</span>
+                                                    </div>
+                                                }
                                             </td>
 
                                             @* CONTACTO *@
@@ -840,6 +855,13 @@ else
                                     <div class="mono mt-1 text-xs muted-2" title="@documentoPrincipal">
                                         @documentoPrincipal
                                     </div>
+
+                                    @if (Model.PosiblesDuplicados.Contains(c.Id))
+                                    {
+                                        <div class="mt-1" data-cliente-posible-duplicado>
+                                            <span class="badge-erp badge-erp-warning">Posible duplicado</span>
+                                        </div>
+                                    }
                                 </div>
                             </div>
 

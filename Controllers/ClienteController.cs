@@ -93,6 +93,8 @@ namespace TheBuryProject.Controllers
 
                 filter.Clientes = viewModels;
                 filter.TotalResultados = total;
+                filter.PosiblesDuplicados = (await _clienteService.BuscarPosiblesDuplicadosAsync(clientes.Select(c => c.Id).ToList()))
+                    .Keys.ToHashSet();
                 filter.PageNumber = paginaEfectiva; // clampeada si venía fuera de rango (§9 ERP-UI-STANDARD)
 
                 // La UI oculta "Editar"/"Eliminar" sin permiso, pero el gate real vive en el
@@ -417,6 +419,7 @@ namespace TheBuryProject.Controllers
                 await AplicarRestriccionConfigCreditoAsync(viewModel);
                 var cliente = _mapper.Map<Cliente>(viewModel);
                 await _clienteService.CreateAsync(cliente);
+                await AvisarPosibleDuplicadoAsync(cliente);
                 return Json(new { success = true, id = cliente.Id, nombre = cliente.NombreCompleto });
             }
             catch (InvalidOperationException ex)
@@ -451,6 +454,7 @@ namespace TheBuryProject.Controllers
                 await AplicarRestriccionConfigCreditoAsync(viewModel);
                 var cliente = _mapper.Map<Cliente>(viewModel);
                 await _clienteService.UpdateAsync(cliente, PuedeConfigurarCredito());
+                await AvisarPosibleDuplicadoAsync(cliente);
                 return Json(new { success = true, id = cliente.Id, nombre = cliente.NombreCompleto });
             }
             catch (InvalidOperationException ex)
@@ -835,6 +839,23 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        /// <summary>
+        /// Después de guardar desde el modal del listado (que recarga la página), avisa si el cliente quedó marcado como posible
+        /// duplicado. Desde el formulario completo no hace falta: se vuelve a la ficha, que lo muestra.
+        /// </summary>
+        private async Task AvisarPosibleDuplicadoAsync(Cliente cliente)
+        {
+            var duplicados = await _clienteService.BuscarPosiblesDuplicadosAsync(new[] { cliente.Id });
+            if (!duplicados.TryGetValue(cliente.Id, out var otros))
+                return;
+
+            var otro = otros[0];
+            TempData["Warning"] =
+                $"{cliente.Apellido}, {cliente.Nombre} se guardó, pero puede ser la misma persona que {otro.Apellido}, {otro.Nombre} " +
+                $"({TiposDocumentoIdentidad.Texto(otro.TipoDocumento, otro.NumeroDocumento)}). Quedó marcado como posible duplicado: " +
+                "revisalo en su ficha.";
+        }
+
         private async Task<ClienteDetalleViewModel> ConstructDetalleViewModel(Cliente cliente, string? tab)
         {
             var detalleViewModel = new ClienteDetalleViewModel
@@ -842,6 +863,12 @@ namespace TheBuryProject.Controllers
                 TabActivo = tab ?? "informacion",
                 Cliente = _mapper.Map<ClienteViewModel>(cliente)
             };
+
+            if ((await _clienteService.BuscarPosiblesDuplicadosAsync(new[] { cliente.Id })).TryGetValue(cliente.Id, out var duplicados))
+                detalleViewModel.PosiblesDuplicados = duplicados
+                    .Select(o => new ClientePosibleDuplicadoViewModel(
+                        o.Id, $"{o.Apellido}, {o.Nombre}", TiposDocumentoIdentidad.Texto(o.TipoDocumento, o.NumeroDocumento)))
+                    .ToList();
 
             detalleViewModel.Documentos = await _documentoService.GetByClienteIdAsync(cliente.Id);
             detalleViewModel.CreditosActivos = await _creditoService.GetByClienteIdAsync(cliente.Id);

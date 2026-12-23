@@ -5,6 +5,8 @@ using TheBuryProject.Services.Models;
 
 namespace TheBuryProject.ViewModels
 {
+    public sealed record ClientePosibleDuplicadoViewModel(int Id, string Nombre, string Documento);
+
     /// <summary>
     /// ViewModel consolidado para la vista de detalles del cliente con tabs
     /// </summary>
@@ -16,6 +18,9 @@ namespace TheBuryProject.ViewModels
 
         // Nota: se utiliza como "lista de créditos del cliente" en UI; la evaluación filtra por estado.
         public List<CreditoViewModel> CreditosActivos { get; set; } = new();
+
+        /// <summary>Otros clientes que pueden ser la misma persona (mismo número sin el CUIL correcto en los dos). Solo es un aviso.</summary>
+        public List<ClientePosibleDuplicadoViewModel> PosiblesDuplicados { get; set; } = new();
 
         /// <summary>
         /// Resultado de la evaluación de aptitud crediticia (semáforo)

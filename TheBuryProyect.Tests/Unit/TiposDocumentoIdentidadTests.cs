@@ -353,4 +353,16 @@ public class TiposDocumentoIdentidadTests
         Assert.Equal(new[] { "7123456", "07123456" }, TiposDocumentoIdentidad.FormasGuardadas("DNI", "7123456"));
         Assert.Equal(new[] { "AB123" }, TiposDocumentoIdentidad.FormasGuardadas("PASAPORTE", "AB123"));
     }
+
+    [Theory]
+    [InlineData("DNI", "30.123.456", "30123456")]
+    [InlineData("LE", "123", "00000123")]
+    [InlineData("LC", "0712345", "00712345")]
+    [InlineData("CUIL", "20-30123456-3", "30123456")]
+    [InlineData("CUIT", "30712345671", null)]        // empresa: no lleva DNI
+    [InlineData("CDI", "20301234563", null)]         // los números del medio de un CDI no son un DNI
+    [InlineData("PASAPORTE", "AB123456", null)]
+    [InlineData("LE", "0", null)]
+    public void NumeroDePersona_SegunElTipo(string tipo, string numero, string? esperado)
+        => Assert.Equal(esperado, TiposDocumentoIdentidad.NumeroDePersona(tipo, numero));
 }

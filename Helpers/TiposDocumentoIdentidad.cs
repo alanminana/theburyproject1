@@ -166,6 +166,20 @@ namespace TheBuryProject.Helpers
         }
 
         /// <summary>
+        /// Número de persona (8 dígitos, con ceros a la izquierda) con que se avisa de un posible cliente duplicado: el de un DNI, LE
+        /// o LC (comparten la numeración) o el que va dentro de un CUIT o CUIL de persona física (20, 23, 24, 27). Null para los
+        /// demás documentos: los números del medio de un CDI no son un DNI.
+        /// </summary>
+        public static string? NumeroDePersona(string? tipo, string? numero)
+        {
+            var t = NormalizarTipo(tipo);
+            var n = NormalizarNumero(t, numero);
+            if (ModoCuil(t) == ModoCuilDocumento.Partes)
+                return n.Length is >= 1 and <= 8 && n.All(char.IsDigit) && n.Any(ch => ch != '0') ? n.PadLeft(8, '0') : null;
+            return t == Cuit || t == Cuil ? CuilHelper.DocumentoContenido(n) : null;
+        }
+
+        /// <summary>
         /// Valida el número contra el tipo (vacío = DNI). Devuelve null si es válido o el mensaje para el usuario.
         /// <paramref name="campo"/> es el nombre del dato en el mensaje («número de documento», «documento del titular»).
         /// </summary>

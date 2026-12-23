@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+
 namespace TheBuryProject.ViewModels
 {
     public class ClienteFilterViewModel
@@ -34,5 +36,9 @@ namespace TheBuryProject.ViewModels
         // Resultados
         public IEnumerable<ClienteViewModel> Clientes { get; set; } = new List<ClienteViewModel>();
         public int TotalResultados { get; set; }
+
+        /// <summary>Clientes de la página marcados como posible duplicado (lo arma el servidor; no viene del filtro).</summary>
+        [BindNever]
+        public IReadOnlySet<int> PosiblesDuplicados { get; set; } = new HashSet<int>();
     }
 }

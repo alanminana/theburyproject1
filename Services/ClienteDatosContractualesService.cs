@@ -132,10 +132,10 @@ namespace TheBuryProject.Services
                 };
             }
 
-            if (documentoCambio && await ClienteService.BuscarMismaPersonaAsync(
-                    _context.Clientes.AsNoTracking(), limpio.TipoDocumento, limpio.NumeroDocumento, cliente.CuilCuit, cliente.Id) is { } mismaPersona)
+            if (documentoCambio && await ClienteService.BuscarMismoCuilAsync(
+                    _context.Clientes.AsNoTracking(), limpio.TipoDocumento, limpio.NumeroDocumento, cliente.CuilCuit, cliente.Id) is { } mismoCuil)
             {
-                return new ClienteDatosContractualesResultado { Errores = { ClienteService.MensajeMismaPersona(mismaPersona) } };
+                return new ClienteDatosContractualesResultado { Errores = { ClienteService.MensajeMismoCuil(mismoCuil) } };
             }
 
             cliente.Nombre = limpio.Nombre;

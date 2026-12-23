@@ -387,6 +387,30 @@ else
         </div>
     }
 
+    @if (Model.PosiblesDuplicados.Count > 0)
+    {
+        @* Aviso, no bloqueo (decisión del propietario 2026-12-23): mismo número de persona sin el CUIL correcto en los dos. *@
+        <div class="alert alert-warn" style="margin-top:1.25rem;align-items:flex-start" data-cliente-posible-duplicado>
+            <span class="material-symbols-outlined" aria-hidden="true">group</span>
+            <div class="flex-1 min-w-0">
+                <div class="font-semibold text-white">Posible cliente duplicado</div>
+                <p class="text-sm mt-0.5">
+                    Puede ser la misma persona que
+                    @for (var i = 0; i < Model.PosiblesDuplicados.Count; i++)
+                    {
+                        var otro = Model.PosiblesDuplicados[i];
+                        <a asp-action="Details" asp-route-id="@otro.Id" asp-route-returnUrl="@returnUrl" class="font-medium text-white underline">@otro.Nombre</a>
+                        <span class="mono">(@otro.Documento)</span>@(i < Model.PosiblesDuplicados.Count - 1 ? ", " : ".")
+                    }
+                </p>
+                <p class="text-sm muted mt-1">
+                    La marca se quita cuando los dos tienen su CUIL correcto cargado: el sistema no deja guardar dos clientes con el
+                    mismo CUIL. Si es la misma persona, usá una sola ficha y da de baja la otra.
+                </p>
+            </div>
+        </div>
+    }
+
     @* Navegacion por solapas (ERP-UI-STANDARD.md §5): resumen ejecutivo y alerta
        principal quedan siempre visibles arriba; el resto de la ficha se organiza
        por contexto en 4 solapas fijas. Mismo patron ARIA + roving tabindex que
