@@ -927,6 +927,26 @@ public class ClienteServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task PosiblesDuplicados_ConElCuil00QueGuardaElFormulario_SeMarcan()
+    {
+        // El formulario guarda «00» + DNI + «0» cuando no se carga el CUIL: no es un CUIL correcto y no bloquea.
+        var dni = await SeedDocumentoAsync("DNI", "30123456", "00301234560");
+
+        var le = await _service.CreateAsync(Nuevo("LE", "30123456", "00301234560"));
+
+        await AssertMarcadosEntreSiAsync(dni.Id, le.Id);
+    }
+
+    [Fact]
+    public async Task PosiblesDuplicados_CuitDeEmpresa_NoSeMarcaContraUnDni()
+    {
+        var dni = await SeedDocumentoAsync("DNI", "71234567");
+        var empresa = await SeedDocumentoAsync("CUIT", "30712345671", "30712345671");
+
+        Assert.Empty(await _service.BuscarPosiblesDuplicadosAsync(new[] { dni.Id, empresa.Id }));
+    }
+
+    [Fact]
     public async Task PosiblesDuplicados_ConLosDosCuilCorrectosYDistintos_NoSeMarcan()
     {
         var dni = await SeedDocumentoAsync("DNI", "30123456", "20301234563");
