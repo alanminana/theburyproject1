@@ -305,7 +305,7 @@ namespace TheBuryProject.Services.Documentos
                 from p in context.PlantillasDocumento
                 join v in context.PlantillasDocumentoVersion
                     on new { Id = p.Id, Numero = p.VersionActual } equals new { Id = v.PlantillaDocumentoId, Numero = v.Numero }
-                select new { p.Id, v.Contenido, v.VariablesRequeridas }).ToListAsync();
+                select new { p.Id, v.Numero, v.Contenido, v.VariablesRequeridas }).ToListAsync();
 
             var actualizadas = new List<string>();
             foreach (var vigente in vigentes)
@@ -318,6 +318,9 @@ namespace TheBuryProject.Services.Documentos
                     continue;
 
                 var plantilla = await context.PlantillasDocumento.SingleAsync(p => p.Id == vigente.Id);
+                // Si alguien guardó o restauró otra versión mientras tanto, esa manda: no se la reemplaza.
+                if (plantilla.VersionActual != vigente.Numero)
+                    continue;
                 var siguiente = (await versiones.MaxAsync(v => (int?)v.Numero) ?? 0) + 1;
                 context.PlantillasDocumentoVersion.Add(new PlantillaDocumentoVersion
                 {

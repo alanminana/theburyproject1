@@ -591,7 +591,7 @@ else
 
                                         // Con CUIT, CUIL o CDI como documento, la clave fiscal es el mismo número: no se repite.
                                         var tieneCuilCuit =
-                                            !string.IsNullOrWhiteSpace(c.CuilCuit) && c.CuilCuit != c.NumeroDocumento;
+                                            CuilHelper.EstaCargado(c.CuilCuit) && c.CuilCuit != c.NumeroDocumento;
 
                                         <tr data-cliente-row-id="@c.Id" data-estado="@estado" data-tipodoc="@c.TipoDocumento">
 

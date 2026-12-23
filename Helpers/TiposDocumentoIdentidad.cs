@@ -124,15 +124,17 @@ namespace TheBuryProject.Helpers
         /// <summary>
         /// Número en la forma en que se guarda según su tipo: <see cref="Normalizar"/> y, en un DNI, LE o LC de solo números, sin
         /// ceros adelante, sin bajar del mínimo del tipo («07123456» y «7123456» son el mismo DNI; el CUIL los vuelve a completar
-        /// hasta 8). Nunca agrega ceros: un número corto sigue corto y lo rechaza la validación.
+        /// hasta 8). Nunca vuelve válido un número inválido: no agrega ceros a uno corto ni recorta uno más largo que el máximo
+        /// («0012345678» sigue así y lo rechaza la validación).
         /// </summary>
         public static string NormalizarNumero(string? tipo, string? numero)
         {
             var n = Normalizar(numero);
-            if (ModoCuil(tipo) != ModoCuilDocumento.Partes || !n.All(char.IsDigit))
+            var regla = BuscarODni(tipo);
+            if (ModoCuil(tipo) != ModoCuilDocumento.Partes || !n.All(char.IsDigit) || n.Length > (regla?.Maximo ?? 8))
                 return n;
 
-            var minimo = Math.Max(1, BuscarODni(tipo)?.Minimo ?? 1);
+            var minimo = Math.Max(1, regla?.Minimo ?? 1);
             var quitar = 0;
             while (quitar < n.Length - minimo && n[quitar] == '0')
                 quitar++;

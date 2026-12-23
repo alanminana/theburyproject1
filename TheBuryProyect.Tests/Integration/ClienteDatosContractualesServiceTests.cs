@@ -203,4 +203,19 @@ public class ClienteDatosContractualesServiceTests : IDisposable
         _context.ChangeTracker.Clear();
         Assert.Equal("keep@t.com", (await _context.Clientes.FindAsync(cliente.Id))!.Email);
     }
+    [Fact]
+    public async Task Actualizar_FichaGemelaConCeroAdelante_SinCambiarElDocumento_SeCompleta()
+    {
+        var cliente = await SeedAsync();
+        cliente.NumeroDocumento = "07123456";
+        var gemela = await SeedAsync("x", "y", "1");
+        gemela.NumeroDocumento = "7123456";
+        await _context.SaveChangesAsync();
+
+        var resultado = await _service.ActualizarAsync(Completo(cliente));
+
+        Assert.True(resultado.Exito, string.Join(" | ", resultado.Errores));
+        _context.ChangeTracker.Clear();
+        Assert.Equal("07123456", (await _context.Clientes.SingleAsync(c => c.Id == cliente.Id)).NumeroDocumento);
+    }
 }

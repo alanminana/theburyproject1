@@ -990,4 +990,29 @@ public class ClienteServiceTests : IDisposable
 
         Assert.Equal("4 años", (await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == cliente.Id)).TiempoTrabajo);
     }
+    [Fact]
+    public async Task Update_FichasGemelasConCerosAdelante_SePuedenEditarYConservanSuNumero()
+    {
+        var conCero = await SeedDocumentoAsync("DNI", "07123456");
+        await SeedDocumentoAsync("DNI", "7123456");   // gemela que ya existía antes de unificar los ceros
+
+        var actualizado = Nuevo("DNI", "07123456");
+        actualizado.Id = conCero.Id;
+        actualizado.Nombre = "Editado";
+        await _service.UpdateAsync(actualizado);
+
+        var bd = await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == conCero.Id);
+        Assert.Equal("Editado", bd.Nombre);
+        Assert.Equal("07123456", bd.NumeroDocumento);
+    }
+
+    [Fact]
+    public async Task Create_CdiConLosNumerosDeUnDni_NoSeRechaza()
+    {
+        // Los números del medio de un CDI no son un DNI: solo se compara el CDI entero.
+        await SeedDocumentoAsync("DNI", "30123456");
+
+        var creado = await _service.CreateAsync(Nuevo("CDI", "20301234563"));
+        Assert.True(creado.Id > 0);
+    }
 }

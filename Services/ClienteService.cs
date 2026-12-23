@@ -70,11 +70,13 @@ namespace TheBuryProject.Services
 
         private static readonly string[] TiposConNumeroDePersona = { TiposDocumentoIdentidad.Dni, TiposDocumentoIdentidad.Le, TiposDocumentoIdentidad.Lc };
         private static readonly string[] TiposClaveFiscal = { TiposDocumentoIdentidad.Cuit, TiposDocumentoIdentidad.Cuil, TiposDocumentoIdentidad.Cdi };
+        private static readonly string[] TiposCuitCuil = { TiposDocumentoIdentidad.Cuit, TiposDocumentoIdentidad.Cuil };
 
         /// <summary>
         /// Otro cliente que es la misma persona cargada con otro documento: el mismo número en DNI, LE o LC (comparten la numeración),
-        /// un CUIL, CUIT o CDI de persona física (20, 23, 24, 27) que contiene ese número, o el mismo CUIL/CUIT efectivo
-        /// (<see cref="CuilHelper.Efectivo"/>). El «00…0» de un CUIL sin cargar no cuenta.
+        /// un CUIT o CUIL de persona física (20, 23, 24, 27) que contiene ese número, o el mismo CUIL/CUIT/CDI efectivo
+        /// (<see cref="CuilHelper.Efectivo"/>). Un CDI (o el CUIL opcional de un extranjero, que puede ser un CDI) solo se compara
+        /// entero: sus números del medio no son un DNI. El «00…0» de un CUIL sin cargar no cuenta.
         /// </summary>
         internal static Task<Cliente?> BuscarMismaPersonaAsync(
             IQueryable<Cliente> clientes, string? tipoDocumento, string? numeroDocumento, string? cuilCuit, int? excluirId)
@@ -83,10 +85,10 @@ namespace TheBuryProject.Services
             var numero = TiposDocumentoIdentidad.NormalizarNumero(tipo, numeroDocumento);
             var cuil = CuilHelper.Efectivo(tipo, numero, cuilCuit);
 
-            // Número de persona: el del DNI/LE/LC, o el que va dentro del CUIL/CUIT/CDI (sin ceros adelante).
+            // Número de persona: el del DNI/LE/LC, o el que va dentro de un CUIT/CUIL (sin ceros adelante).
             var documento = TiposDocumentoIdentidad.ModoCuil(tipo) == ModoCuilDocumento.Partes
                 ? numero
-                : CuilHelper.DocumentoContenido(cuil)?.TrimStart('0');
+                : TiposCuitCuil.Contains(tipo) ? CuilHelper.DocumentoContenido(cuil)?.TrimStart('0') : null;
             var hayDocumento = !string.IsNullOrEmpty(documento) && documento.Length <= 8 && documento.All(char.IsDigit);
             var formasDocumento = hayDocumento ? TiposDocumentoIdentidad.FormasGuardadas(TiposDocumentoIdentidad.Dni, documento!).ToArray() : Array.Empty<string>();
             var documento8 = hayDocumento ? documento!.PadLeft(8, '0') : null;
@@ -95,7 +97,7 @@ namespace TheBuryProject.Services
                 .Where(c => !c.IsDeleted && (excluirId == null || c.Id != excluirId))
                 .Where(c =>
                     (hayDocumento && TiposConNumeroDePersona.Contains(c.TipoDocumento) && formasDocumento.Contains(c.NumeroDocumento)) ||
-                    (hayDocumento && TiposClaveFiscal.Contains(c.TipoDocumento) && c.NumeroDocumento.Length == 11 &&
+                    (hayDocumento && TiposCuitCuil.Contains(c.TipoDocumento) && c.NumeroDocumento.Length == 11 &&
                      (c.NumeroDocumento.StartsWith("20") || c.NumeroDocumento.StartsWith("23") ||
                       c.NumeroDocumento.StartsWith("24") || c.NumeroDocumento.StartsWith("27")) &&
                      c.NumeroDocumento.Substring(2, 8) == documento8) ||
@@ -193,14 +195,21 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException("Cliente no encontrado.");
 
             NormalizarDocumentos(cliente);
-            if (await ExisteDocumentoAsync(cliente.TipoDocumento, cliente.NumeroDocumento, cliente.Id))
+
+            // Sin cambio de documento (comparando la forma normalizada), el número queda como estaba guardado y no se vuelve a
+            // controlar: dos fichas que ya existían con el mismo número escrito distinto («07123456» y «7123456») se siguen
+            // pudiendo editar, y reescribirlo chocaría con la otra en el índice único.
+            var documentoCambio = clienteExistente.TipoDocumento != cliente.TipoDocumento
+                || TiposDocumentoIdentidad.NormalizarNumero(clienteExistente.TipoDocumento, clienteExistente.NumeroDocumento) != cliente.NumeroDocumento;
+            if (!documentoCambio)
+                cliente.NumeroDocumento = clienteExistente.NumeroDocumento;
+            else if (await ExisteDocumentoAsync(cliente.TipoDocumento, cliente.NumeroDocumento, cliente.Id))
                 throw new InvalidOperationException("Ya existe un cliente con ese tipo y número de documento.");
 
             // Misma persona con otro documento: solo si cambió el documento o el CUIL (dos fichas que ya estaban duplicadas se
             // siguen pudiendo editar).
             var cuilNuevo = NormalizeOptionalDigits(cliente.CuilCuit);
-            var documentoOCuilCambio = clienteExistente.TipoDocumento != cliente.TipoDocumento
-                || TiposDocumentoIdentidad.NormalizarNumero(clienteExistente.TipoDocumento, clienteExistente.NumeroDocumento) != cliente.NumeroDocumento
+            var documentoOCuilCambio = documentoCambio
                 || CuilHelper.Efectivo(clienteExistente.TipoDocumento, clienteExistente.NumeroDocumento, clienteExistente.CuilCuit)
                    != CuilHelper.Efectivo(cliente.TipoDocumento, cliente.NumeroDocumento, cuilNuevo);
             if (documentoOCuilCambio &&

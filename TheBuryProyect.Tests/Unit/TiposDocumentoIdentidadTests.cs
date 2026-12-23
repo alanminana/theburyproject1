@@ -337,6 +337,7 @@ public class TiposDocumentoIdentidadTests
     [InlineData("DNI", "7.123.456", "7123456")]
     [InlineData("DNI", "00123456", "0123456")]   // no queda por debajo del mínimo del DNI (7)
     [InlineData("DNI", "123", "123")]            // ni agrega ceros: un número corto lo rechaza la validación
+    [InlineData("DNI", "0012345678", "0012345678")]   // ni recorta uno más largo que el máximo: sigue inválido
     [InlineData("LE", "00523456", "523456")]
     [InlineData(null, "07123456", "7123456")]    // sin tipo = DNI
     [InlineData("PASAPORTE", "0ab123", "0AB123")]

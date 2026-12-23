@@ -787,6 +787,28 @@ public class ClienteAptitudServiceTests
     }
 
     [Fact]
+    public async Task Aptitud_CuilSinCargar00ConIntentoFallido_SigueRequiriendoAutorizacion()
+    {
+        // El «00…0» no se imprime ni se consulta, pero la aptitud lo clasifica como antes (no pasa a «no apto»: decisión pendiente).
+        var (ctx, conn) = CreateContext();
+        await using (ctx) using (conn)
+        {
+            ctx.Set<ConfiguracionCredito>().Add(ConfigSinValidaciones());
+            var cliente = BaseCliente(1);
+            cliente.CuilCuit = "00100000010";
+            cliente.SituacionCrediticiaBcra = null;
+            cliente.SituacionCrediticiaConsultaOk = false;
+            ctx.Clientes.Add(cliente);
+            await ctx.SaveChangesAsync();
+
+            var resultado = await BuildService(ctx).EvaluarAptitudSinGuardarAsync(1);
+
+            Assert.Equal(EstadoCrediticioCliente.RequiereAutorizacion, resultado.Estado);
+            Assert.False(resultado.Detalles.Single(d => d.Categoria == "BCRA").EsBloqueo);
+        }
+    }
+
+    [Fact]
     public async Task Aptitud_BcraNuncaConsultado_EstadoNoApto()
     {
         var (ctx, conn) = CreateContext();
