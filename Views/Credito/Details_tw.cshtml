@@ -175,6 +175,20 @@
         {
             <div class="alert alert-warn" style="margin-top:1rem" role="status"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span>@TempData["Warning"]</span></div>
         }
+        @if (cr.Estado == EstadoCredito.Cancelado)
+        {
+            @* Por qué y cuándo se canceló (a mano, por la baja de su venta o porque venció sin actividad): queda en sus observaciones. *@
+            <div class="alert alert-info" style="margin-top:1rem" role="note" data-credito-cancelacion>
+                <span class="material-symbols-outlined" aria-hidden="true">block</span>
+                <span>
+                    <strong>Crédito cancelado@(cr.FechaFinalizacion is { } finalizado ? $" el {finalizado.AHoraComercial():dd/MM/yyyy HH:mm}" : "").</strong>
+                    @if (!string.IsNullOrWhiteSpace(cr.Observaciones))
+                    {
+                        <br /><span style="white-space:pre-line" data-credito-cancelacion-motivo>@cr.Observaciones</span>
+                    }
+                </span>
+            </div>
+        }
 
         <div class="grid-kpi cred-kpis">
             <div class="kpi">
