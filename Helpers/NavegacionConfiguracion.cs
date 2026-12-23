@@ -18,6 +18,7 @@ public static class NavegacionConfiguracion
     public const string DolarPrecios = "moneda-precios";
     public const string DolarHistorial = "moneda-historial";
     public const string Credito = "credito";
+    public const string CreditoSinConfirmar = "credito-sin-confirmar";
     public const string Mora = "mora";
     public const string Puntajes = "puntajes";
     public const string Cliente = "cliente";
@@ -50,6 +51,7 @@ public static class NavegacionConfiguracion
         new("creditos-mora", "Créditos y mora", "request_quote",
         [
             new(Credito, "Crédito personal", new("ConfiguracionPago", "CreditoPersonal"), Configura),
+            new(CreditoSinConfirmar, "Ventas a crédito sin confirmar", new("VencimientoCreditos"), Configura),
             // MoraController exige cobranzas.viewarrears además de mora.config.
             new(Mora, "Mora", new("Mora", "ConfiguracionExpandida"),
                 u => u.TienePermiso("mora", "config") && u.TienePermiso("cobranzas", "viewarrears")),

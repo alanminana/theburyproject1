@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Models.Enums;
 
 namespace TheBuryProject.ViewModels;
 
@@ -89,6 +90,9 @@ public class DevolucionDetallesViewModel
 
     /// <summary>Lo que el cliente se llevó en un cambio terminado; null si no es un cambio terminado.</summary>
     public IReadOnlyList<CambioEntregado>? SeLlevo { get; set; }
+
+    /// <summary>Qué pasó con el dinero en un cambio por otro producto terminado; null si no corresponde.</summary>
+    public CambioDinero? DineroDelCambio { get; set; }
 }
 
 /// <summary>Un renglón de lo que el cliente se lleva en un cambio, como lo carga quien completa la devolución.</summary>
@@ -149,6 +153,151 @@ public class CambioEntregaViewModel
 
     /// <summary>El cambio por el mismo producto no se puede hacer porque no hay stock.</summary>
     public string? SinStock => EligeProducto ? null : Productos.Select(p => p.Falta).FirstOrDefault(f => f != null);
+
+    /// <summary>Cambio por otro producto: la diferencia de precio con lo cargado (la calcula el servidor). Null en el cambio por el mismo.</summary>
+    public CambioDiferencia? Diferencia { get; init; }
+
+    /// <summary>Lo que se había elegido para la diferencia, si el servidor rechazó el envío.</summary>
+    public CambioDiferenciaEleccion? Eleccion { get; init; }
+
+    /// <summary>Quien completa tiene su turno de caja abierto: lo necesita para cobrar la diferencia o devolver el saldo en efectivo.</summary>
+    public bool CajaAbierta { get; init; } = true;
+
+    /// <summary>Dirección que la pantalla consulta para mostrar la diferencia mientras se carga lo que se lleva.</summary>
+    public string? UrlDiferencia { get; init; }
+}
+
+/// <summary>Cómo se le devuelve al cliente el saldo de un cambio por otro producto que cuesta menos.</summary>
+public enum SaldoDeCambio
+{
+    /// <summary>En efectivo, de la caja abierta de quien completa (solo si la venta se cobró por caja).</summary>
+    Reembolso = 1,
+
+    /// <summary>Con una nota de crédito en pesos por el saldo, emitida al completar.</summary>
+    NotaCredito = 2
+}
+
+/// <summary>Lo que elige quien completa un cambio por otro producto con diferencia de precio, y la diferencia que le mostró la pantalla.</summary>
+public class CambioDiferenciaEleccion
+{
+    /// <summary>
+    /// La diferencia que mostró la pantalla, en CENTAVOS enteros (sin ambigüedad de separadores con la cultura es-AR): positiva, paga el cliente;
+    /// negativa, se le devuelve. El servidor la recalcula y, si no coincide, rechaza para que se confirme de nuevo.
+    /// </summary>
+    public long? VistaCentavos { get; set; }
+
+    /// <summary>Si cuesta menos: cómo se le devuelve el saldo.</summary>
+    public SaldoDeCambio? Saldo { get; set; }
+
+    /// <summary>Si cuesta más: cómo paga el cliente (solo efectivo o transferencia).</summary>
+    public TipoPago? Medio { get; set; }
+}
+
+/// <summary>
+/// Diferencia de precio de un cambio por otro producto: lo que se lleva menos lo que devuelve, los dos a precio de hoy, con el mismo resolver de una
+/// venta nueva (sin descuentos ni recargos del medio). La calcula el servidor; la pantalla solo la muestra.
+/// </summary>
+public sealed record CambioDiferencia
+{
+    /// <summary>Lo que devuelve, a precio de hoy. Null si algo de lo devuelto no tiene precio vigente.</summary>
+    public decimal? ValorDevuelto { get; init; }
+
+    /// <summary>Lo que se lleva, a precio de hoy. Null mientras falte cargarlo, o si algo no tiene precio vigente.</summary>
+    public decimal? ValorSeLleva { get; init; }
+
+    /// <summary>Lo que se pagó por lo devuelto: tope de lo que se le devuelve.</summary>
+    public decimal TotalDevolucion { get; init; }
+
+    /// <summary>La venta se cobró por caja: el saldo se puede devolver en efectivo.</summary>
+    public bool AdmiteReembolso { get; init; }
+
+    /// <summary>Por qué el cambio no se puede completar así (sin precio vigente, venta pactada en dólares con diferencia); null si se puede.</summary>
+    public string? Bloqueo { get; init; }
+
+    /// <summary>Lo que se lleva menos lo que devuelve; null mientras falte un valor.</summary>
+    public decimal? Diferencia => ValorDevuelto is { } devuelto && ValorSeLleva is { } seLleva ? seLleva - devuelto : null;
+
+    /// <summary>La diferencia en centavos, como la envía la pantalla.</summary>
+    public long? Centavos => Diferencia is { } diferencia ? (long)(diferencia * 100m) : null;
+
+    /// <summary>Lo que paga el cliente si cuesta más.</summary>
+    public decimal ACobrar => Bloqueo is null && Diferencia is > 0m ? Diferencia.Value : 0m;
+
+    /// <summary>Lo que se le devuelve si cuesta menos: nunca más de lo que pagó por lo que devuelve.</summary>
+    public decimal SaldoADevolver => Bloqueo is null && Diferencia is < 0m ? Math.Min(-Diferencia.Value, Math.Max(0m, TotalDevolucion)) : 0m;
+
+    /// <summary>Lo devuelto vale hoy más de lo que se pagó: se devuelve solo lo pagado.</summary>
+    public bool SaldoConTope => SaldoADevolver > 0m && -Diferencia!.Value > SaldoADevolver;
+
+    /// <summary>Si el saldo se devuelve en efectivo: la parte que sale en dólares billete porque la venta se cobró así (el resto, en pesos).</summary>
+    public TheBuryProject.Services.Moneda.ReembolsoEnDolares? SaldoEnDolares { get; init; }
+
+    // ------------------------------------------------------------------ Textos (los mismos en la pantalla y en la consulta de la pantalla)
+
+    /// <summary>La cuenta en tres renglones: lo que devuelve, lo que se lleva y la diferencia.</summary>
+    public IReadOnlyList<RenglonDeCuenta> Cuenta =>
+    [
+        new("Lo que devuelve, a precio de hoy", Importe(ValorDevuelto)),
+        new("Lo que se lleva, a precio de hoy", ValorSeLleva is null && Bloqueo is null ? "Falta elegirlo" : Importe(ValorSeLleva)),
+        new("Diferencia", TextoDiferencia, SaldoConTope ? "Se le devuelve lo que pagó: hoy lo que devuelve vale más." : null, Resultado: true)
+    ];
+
+    private string TextoDiferencia =>
+        Bloqueo is not null || Diferencia is not { } diferencia ? "—"
+        : ACobrar > 0m ? $"El cliente paga {EnUnRenglon($"{ACobrar:C2}")}"
+        : SaldoADevolver > 0m ? $"Le devolvés {EnUnRenglon($"{SaldoADevolver:C2}")}"
+        : diferencia < 0m ? "No pagó nada por lo que devuelve"
+        : "Sin diferencia";
+
+    /// <summary>Por qué no se puede devolver el saldo en efectivo, o de dónde sale.</summary>
+    public string AyudaReembolso(bool cajaAbierta) =>
+        !AdmiteReembolso ? "Esta venta no se cobró por caja: el saldo se devuelve con nota de crédito."
+        : !cajaAbierta ? "Necesita tu caja abierta."
+        : SaldoEnDolares is { } dolares
+            ? $"Sale de tu caja: {EnUnRenglon(TheBuryProject.Helpers.FormatoUsd.Texto(dolares.MontoUsd))} en billetes"
+              + (SaldoADevolver - dolares.EquivalentePesos > 0m ? $" y {EnUnRenglon($"{SaldoADevolver - dolares.EquivalentePesos:C2}")}." : ".")
+        : "Sale de tu caja.";
+
+    /// <summary>Se puede devolver el saldo en efectivo: la venta pasó por caja y quien completa tiene la suya abierta.</summary>
+    public bool ReembolsoPosible(bool cajaAbierta) => AdmiteReembolso && cajaAbierta;
+
+    /// <summary>Lo que falta para mover la caja; null si no hace falta o ya está abierta.</summary>
+    public string? AvisoCaja(bool cajaAbierta) =>
+        cajaAbierta ? null
+        : ACobrar > 0m ? "Abrí tu caja para cobrar la diferencia."
+        : SaldoADevolver > 0m && AdmiteReembolso ? "Para devolver el saldo en efectivo, abrí tu caja. Si no, elegí nota de crédito."
+        : null;
+
+    private static string Importe(decimal? valor) => valor is { } v ? EnUnRenglon($"{v:C2}") : "—";
+    private static string EnUnRenglon(string importe) => importe.Replace(' ', '\u00a0');
+}
+
+/// <summary>Un renglón de una cuenta «concepto … importe» (<c>.erp-cuenta</c>; en el navegador, <c>TheBury.cuentaEnRenglones</c>).</summary>
+public sealed record RenglonDeCuenta(string Concepto, string Importe, string? Nota = null, bool Resultado = false);
+
+/// <summary>Qué pasó con el dinero en un cambio por otro producto ya terminado, leído de la caja y de la nota de crédito.</summary>
+/// <param name="Cobrado">Lo que pagó el cliente por la diferencia; 0 si no pagó nada.</param>
+/// <param name="MedioCobro">Cómo la pagó.</param>
+/// <param name="DevueltoEnPesos">Saldo devuelto en efectivo en pesos.</param>
+/// <param name="DevueltoEnDolares">Parte del saldo devuelta en dólares billete, si la venta se cobró así.</param>
+/// <param name="EnNotaCredito">Saldo que quedó en la nota de crédito.</param>
+public sealed record CambioDinero(
+    decimal Cobrado, TipoPago? MedioCobro, decimal DevueltoEnPesos, TheBuryProject.Services.Moneda.ReembolsoEnDolares? DevueltoEnDolares, decimal EnNotaCredito)
+{
+    /// <summary>Qué pasó con la diferencia, en una frase.</summary>
+    public string Frase =>
+        Cobrado > 0m ? $"El cliente pagó la diferencia: {EnUnRenglon($"{Cobrado:C2}")} {(MedioCobro == TipoPago.Transferencia ? "por transferencia" : "en efectivo")}."
+        : DevueltoEnPesos > 0m || DevueltoEnDolares is not null ? $"Se le devolvió el saldo en efectivo: {Devuelto}."
+        : EnNotaCredito > 0m ? $"El saldo quedó en una nota de crédito: {EnUnRenglon($"{EnNotaCredito:C2}")}."
+        : "Cuesta lo mismo que lo que devolvió: no hubo diferencia de precio.";
+
+    /// <summary>Lo devuelto en efectivo: los dólares billete con que se pagó y, si queda una parte, los pesos.</summary>
+    private string Devuelto =>
+        DevueltoEnDolares is { } dolares
+            ? EnUnRenglon(TheBuryProject.Helpers.FormatoUsd.Texto(dolares.MontoUsd)) + (DevueltoEnPesos > 0m ? $" y {EnUnRenglon($"{DevueltoEnPesos:C2}")}" : "")
+            : EnUnRenglon($"{DevueltoEnPesos:C2}");
+
+    private static string EnUnRenglon(string importe) => importe.Replace(' ', '\u00a0');
 }
 
 /// <summary>

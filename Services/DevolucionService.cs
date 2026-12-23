@@ -26,6 +26,7 @@ public partial class DevolucionService : IDevolucionService
     private readonly ISeguridadAuditoriaService? _auditoria;
     private readonly ILogger<DevolucionService> _logger;
     private readonly Moneda.ICajaDolaresService? _cajaDolares;
+    private readonly IPrecioVigenteResolver _precios;
 
     public DevolucionService(
         AppDbContext context,
@@ -34,7 +35,8 @@ public partial class DevolucionService : IDevolucionService
         ILogger<DevolucionService> logger,
         ICajaService? cajaService = null,
         ISeguridadAuditoriaService? auditoria = null,
-        Moneda.ICajaDolaresService? cajaDolares = null)
+        Moneda.ICajaDolaresService? cajaDolares = null,
+        IPrecioVigenteResolver? precios = null)
     {
         _context = context;
         _movimientoStockService = movimientoStockService;
@@ -43,6 +45,8 @@ public partial class DevolucionService : IDevolucionService
         _cajaService = cajaService;
         _auditoria = auditoria;
         _cajaDolares = cajaDolares;
+        // El precio de hoy de un cambio sale del mismo resolver que una venta nueva; sin uno inyectado, el de la misma base.
+        _precios = precios ?? new PrecioVigenteResolver(context);
     }
 
     #region Devoluciones
@@ -512,19 +516,7 @@ public partial class DevolucionService : IDevolucionService
             NotaCredito? notaCredito = null;
             if (devolucion.TipoResolucion == TipoResolucionDevolucion.NotaCredito)
             {
-                notaCredito = new NotaCredito
-                {
-                    DevolucionId = devolucion.Id,
-                    ClienteId = devolucion.ClienteId,
-                    NumeroNotaCredito = await GenerarNumeroNotaCreditoAsync(),
-                    FechaEmision = instanteAprobacion,
-                    MontoTotal = devolucion.TotalDevolucion,
-                    Estado = EstadoNotaCredito.Vigente,
-                    FechaVencimiento = DateTime.UtcNow.AddYears(1)
-                };
-
-                _context.NotasCredito.Add(notaCredito);
-                devolucion.NotaCreditoGenerada = true;
+                notaCredito = await AgregarNotaCreditoAsync(devolucion, devolucion.TotalDevolucion, instanteAprobacion);
             }
             else
             {
@@ -534,14 +526,7 @@ public partial class DevolucionService : IDevolucionService
             await _context.SaveChangesAsync();
 
             if (notaCredito != null)
-            {
-                // Número definitivo desde el Id real (ver FormatearNumero) y columna
-                // denormalizada: la FK del vínculo vive en NotaCredito.DevolucionId,
-                // por lo que NotaCreditoId no se completa solo.
-                notaCredito.NumeroNotaCredito = await FormatearNumeroAsync(TipoPrefijoNumeracion.NotaCreditoDevolucion, notaCredito.Id);
-                devolucion.NotaCreditoId = notaCredito.Id;
-                await _context.SaveChangesAsync();
-            }
+                await NumerarNotaCreditoAsync(devolucion, notaCredito);
 
             if (transaction != null)
                 await transaction.CommitAsync();
@@ -655,7 +640,7 @@ public partial class DevolucionService : IDevolucionService
     }
 
     public async Task<Devolucion> CompletarDevolucionAsync(
-        int id, byte[] rowVersion, IReadOnlyList<CambioEntregaRenglon>? seLleva = null)
+        int id, byte[] rowVersion, IReadOnlyList<CambioEntregaRenglon>? seLleva = null, CambioDiferenciaEleccion? diferencia = null)
     {
         await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
 
@@ -726,8 +711,11 @@ public partial class DevolucionService : IDevolucionService
             var referencia = devolucion.NumeroDevolucion; // H-02: el número ya lleva el prefijo configurado; antes salía "DEV-DEV-…"
             var lineasVenta = await ObtenerLineasVentaPorProductoAsync(devolucion.VentaId);
 
-            // Antes de reingresar lo devuelto: lo que el cliente trae no cuenta como disponible para llevarse.
-            await EntregarCambioAsync(devolucion, seLleva, lineasVenta, usuario);
+            // Antes de reingresar lo devuelto: lo que el cliente trae no cuenta como disponible para llevarse. En el cambio por otro producto,
+            // la diferencia a precios de hoy se valida con lo que se lleva antes de que salga del stock, y se resuelve al final.
+            CambioDiferencia? diferenciaDelCambio = null;
+            await EntregarCambioAsync(devolucion, seLleva, lineasVenta, usuario, async entrega =>
+                diferenciaDelCambio = await ValidarDiferenciaDeCambioAsync(devolucion, entrega, diferencia, usuario));
 
             var reintegros = devolucion.Detalles
                 .Where(d => d.AccionRecomendada == AccionProducto.ReintegrarStock)
@@ -823,38 +811,11 @@ public partial class DevolucionService : IDevolucionService
             {
                 devolucion.RegistrarEgresoCaja = true;
                 await _context.SaveChangesAsync();
-                if (_cajaService == null)
-                    throw new InvalidOperationException("No hay servicio de caja configurado para registrar el reembolso.");
-
-                // Etapa 2 (decisión 5): lo que la venta cobró en dólares billete se devuelve en dólares, a la cotización con que entró; el resto,
-                // en pesos. Sin dólares recibidos es el reembolso en pesos de siempre. Se calcula bajo el lock de la venta tomado arriba.
-                var enDolares = await Moneda.ReembolsoDolares.CalcularAsync(
-                    _context, devolucion.VentaId, devolucion.Id, devolucion.TotalDevolucion);
-                var pesos = devolucion.TotalDevolucion - (enDolares?.EquivalentePesos ?? 0m);
-                // Sin parte en dólares, la caja valida el importe como siempre (un reembolso de $0 se rechaza); solo se omite el egreso en
-                // pesos cuando los dólares cubren todo el reembolso.
-                if (pesos > 0m || enDolares is null)
-                {
-                    await _cajaService.RegistrarMovimientoDevolucionAsync(
-                        devolucion.Id,
-                        devolucion.VentaId,
-                        devolucion.Venta.Numero,
-                        devolucion.NumeroDevolucion,
-                        pesos,
-                        usuario);
-                }
-
-                if (enDolares is not null)
-                {
-                    if (_cajaDolares is null)
-                        throw new InvalidOperationException(
-                            "La venta se cobró en dólares billete y la caja en dólares no está disponible en esta instalación: no se puede devolver en la moneda pagada.");
-                    var apertura = await _cajaService.ObtenerAperturaActivaParaUsuarioAsync(usuario)
-                        ?? throw new InvalidOperationException("No hay una caja abierta para registrar el reembolso.");
-                    await _cajaDolares.ReembolsarDevolucionAsync(apertura.Id, devolucion.Id, devolucion.NumeroDevolucion,
-                        devolucion.VentaId, devolucion.Venta.Numero, enDolares, usuario);
-                }
+                await ReembolsarEnCajaAsync(devolucion, devolucion.TotalDevolucion, usuario);
             }
+
+            if (diferenciaDelCambio is not null)
+                await ResolverDiferenciaDeCambioAsync(devolucion, diferenciaDelCambio, diferencia, usuario);
 
             if (transaction != null)
                 await transaction.CommitAsync();

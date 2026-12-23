@@ -13,6 +13,10 @@ Generada por reflexión sobre `main` 81ca0839 (tests `MatrizPermisosGeneradorTes
 
 - Tanda de permisos de dólares (2026-12-19, `task/dolar-permisos-integral`): se retiró `CreditosDolaresController` (la configuración de créditos en dólares pasó a `ConfiguracionPago/CreditosDolares{Global,Plan,Condiciones}`, con `configuracion.update`) y se agregaron `caja.dolares` (operar dólares billete) y `ventas.pactardolares` (pactar venta o presupuesto en dólares), sembrados solo en SuperAdmin. `CajaDolares/Descartar` no exige `caja.dolares`: quien cierra la caja siempre puede resolver un cobro pendiente. Las filas de `CajaDolares` y `ConfiguracionPago` de la sección 5 salen del generador sobre esa rama. Detalle: `docs/dolarizacion/permisos-y-configuracion.md`.
 
+- Tanda de cierre funcional (2026-12-22, `task/cierre-funcional`, CFG-UX-01): se retiraron cinco acciones de `ConfiguracionPago` sin consumidores (`ListarTarjetasGlobales`, `ObtenerTarjetaGlobal`, `GetTarjetaConfig`, `CalcularCuotas` y el POST `EliminarTarjetaGlobal`; responden 404, `RutasSinVistaRetiradasHttpTests`). Ningún permiso cambia: la pantalla quita tarjetas con `CambiarEstadoTarjetaGlobal` y las cuotas de una venta con tarjeta se calculan en `VentaApi/CalcularCuotasTarjeta`.
+- Tanda de cierre funcional (2026-12-23, VTA-UX-01): `Devolucion/CambioDiferencia` (GET, solo lectura) calcula la diferencia de precio de un cambio por otro producto para el diálogo de completar. Pide el mismo permiso que completarlo (`devoluciones.complete`) y no `ventas.view`: quien completa cambios sin ver ventas también ve la diferencia. Cobrarla o devolver el saldo sigue dentro de `Completar` (POST), que no cambia de permiso.
+- Tanda de cierre funcional (2026-12-23, CRE-UX-01): nueva página `VencimientoCreditos` (Configuración › Créditos y mora › «Ventas a crédito sin confirmar»). El GET muestra el plazo, si el vencimiento automático está encendido en la instalación y la simulación de solo lectura, con `configuracion.view`; el POST guarda el plazo y pide además `configuracion.update`, con antiforgery. No hay acción para vencer a mano. Roles sembrados sin cambios.
+
 ## 2. Roles de sistema (permisos sembrados)
 
 Regenerada el 2026-12-13 con `BURY_MATRIZ_PERMISOS_ROLES_OUT`. El seeder solo agrega: una base anterior puede conservar permisos que acá ya no figuran (por ejemplo `ventas.invoice` en Vendedor). `clientes.edit` y `clientes.update` valen lo mismo (`PermissionAliasHelper`). La sección 5 sigue siendo la de `81ca0839`: le faltan las acciones agregadas después y `Venta/Confirmar` hoy exige `ventas.confirm`.
@@ -295,7 +299,6 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 
 | Acción | HTTP | Permisos | Auth |
 |---|---|---|---|
-| CalcularCuotas | GET | C:configuracion.view | Authorize() |
 | CambiarEstadoPlanGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | CambiarEstadoTarjetaGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | CrearMedioPagoGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
@@ -311,12 +314,8 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | EditarPlanGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | EditarTarjetaGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | EliminarMedioPagoGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
-| EliminarTarjetaGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
-| GetTarjetaConfig | GET | C:configuracion.view | Authorize() |
 | Index | GET* | C:configuracion.view | Authorize() |
-| ListarTarjetasGlobales | GET | C:configuracion.view | Authorize() |
 | MediosPago | GET* | C:configuracion.view | Authorize() |
-| ObtenerTarjetaGlobal | GET | C:configuracion.view | Authorize() |
 | PreviewPunitorio | GET | C:configuracion.view & M:configuracion.viewpunitorio | Authorize() |
 | PreviewRecargoCreditoPersonal | GET | C:configuracion.view | Authorize() |
 
@@ -447,6 +446,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Acción | HTTP | Permisos | Auth |
 |---|---|---|---|
 | Aprobar | POST | C:devoluciones.view & M:devoluciones.approve | Authorize() |
+| CambioDiferencia | GET | C:devoluciones.view & M:devoluciones.complete | Authorize() |
 | Cancelar | POST | C:devoluciones.view & M:devoluciones.reject | Authorize() |
 | Completar | POST | C:devoluciones.view & M:devoluciones.complete | Authorize() |
 | CrearRMA | POST | C:devoluciones.view & M:rmas.create | Authorize() |
@@ -951,6 +951,13 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Exportar | GET | C:valoracionstock.view | Authorize() |
 | Index | GET | C:valoracionstock.view | Authorize() |
 | Simular | GET | C:valoracionstock.view | Authorize() |
+
+### VencimientoCreditosController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| Index | GET | C:configuracion.view | Authorize() |
+| Index | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 
 ### VentaApiController
 

@@ -20,8 +20,9 @@ namespace TheBuryProject.Services.Moneda
     /// y su equivalente sale de esos mismos dólares. Lo que el redondeo no permite devolver en dólares sale en pesos: el cliente recibe exactamente el
     /// reembolso y, a lo sumo, un centavo de dólar queda en la caja contra los pesos entregados.</item>
     /// <item>Una recepción anterior a la columna del vuelto no permite saber cuántos pesos cubrió: su parte se devuelve en pesos, como antes.</item>
-    /// <item>Solo el reembolso en dinero (<see cref="TipoResolucionDevolucion.ReembolsoDinero"/>). La nota de crédito sigue en pesos con los importes
-    /// originales y la cancelación de la venta sigue la regla D48-01 (revierte en pesos).</item>
+    /// <item>Solo el reembolso en dinero (<see cref="TipoResolucionDevolucion.ReembolsoDinero"/>) y el saldo que se devuelve en efectivo en un cambio por
+    /// otro producto que cuesta menos. La nota de crédito sigue en pesos con los importes originales y la cancelación de la venta sigue la regla D48-01
+    /// (revierte en pesos).</item>
     /// </list>
     /// </summary>
     public static class ReembolsoDolares
@@ -95,12 +96,39 @@ namespace TheBuryProject.Services.Moneda
                 .Where(IngresoVentaCaja.Directo(ventaId))
                 .Select(m => m.Monto)
                 .ToListAsync(cancellationToken)).Sum();
-            var reembolsadoAntes = (await context.Devoluciones.AsNoTracking()
-                .Where(d => d.VentaId == ventaId && d.Id != devolucionId && !d.IsDeleted
-                    && d.Estado == EstadoDevolucion.Completada && d.TipoResolucion == TipoResolucionDevolucion.ReembolsoDinero)
-                .Select(d => d.TotalDevolucion)
-                .ToListAsync(cancellationToken)).Sum();
-            return Repartir(recepciones, cobrado, reembolsadoAntes, reembolso);
+            return Repartir(recepciones, cobrado, await ReembolsadoAntesAsync(context, ventaId, devolucionId, cancellationToken), reembolso);
+        }
+
+        /// <summary>
+        /// Lo que ya se le devolvió en dinero al cliente por esta venta, sin contar la devolución <paramref name="devolucionId"/>. Un reembolso es su
+        /// total. Un cambio por otro producto que costó menos no guarda lo que devolvió: se lee de la caja, de su egreso en pesos y de su egreso en
+        /// dólares (los dos llevan la devolución). Lo que se resolvió con nota de crédito no es dinero devuelto.
+        /// </summary>
+        private static async Task<decimal> ReembolsadoAntesAsync(
+            AppDbContext context, int ventaId, int devolucionId, CancellationToken cancellationToken)
+        {
+            var anteriores = await context.Devoluciones.AsNoTracking()
+                .Where(d => d.VentaId == ventaId && d.Id != devolucionId && !d.IsDeleted && d.Estado == EstadoDevolucion.Completada
+                    && (d.TipoResolucion == TipoResolucionDevolucion.ReembolsoDinero || d.TipoResolucion == TipoResolucionDevolucion.CambioOtroProducto))
+                .Select(d => new { d.Id, d.TipoResolucion, d.TotalDevolucion })
+                .ToListAsync(cancellationToken);
+
+            var reembolsado = anteriores.Where(d => d.TipoResolucion == TipoResolucionDevolucion.ReembolsoDinero).Sum(d => d.TotalDevolucion);
+            var cambios = anteriores.Where(d => d.TipoResolucion == TipoResolucionDevolucion.CambioOtroProducto).Select(d => d.Id).ToList();
+            if (cambios.Count == 0)
+                return reembolsado;
+
+            var enPesos = await context.MovimientosCaja.AsNoTracking()
+                .Where(m => !m.IsDeleted && m.Tipo == TipoMovimientoCaja.Egreso && m.Concepto == ConceptoMovimientoCaja.DevolucionCliente
+                    && m.ReferenciaId != null && cambios.Contains(m.ReferenciaId.Value))
+                .Select(m => m.Monto)
+                .ToListAsync(cancellationToken);
+            var claves = cambios.Select(id => (Guid?)Clave(id)).ToList();
+            var enDolares = await context.MovimientosCajaDolares.AsNoTracking()
+                .Where(m => !m.IsDeleted && m.Tipo == TipoMovimientoCaja.Egreso && m.EquivalentePesos != null && claves.Contains(m.IdempotencyKey))
+                .Select(m => m.EquivalentePesos!.Value)
+                .ToListAsync(cancellationToken);
+            return reembolsado + enPesos.Sum() + enDolares.Sum();
         }
 
         private static decimal Redondear(decimal valor) => Math.Round(valor, 2, MidpointRounding.AwayFromZero);

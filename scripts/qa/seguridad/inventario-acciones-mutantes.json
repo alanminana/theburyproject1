@@ -2211,32 +2211,6 @@
     "excluidaPorDiseno": false
   },
   {
-    "id": "ConfiguracionPago.EliminarTarjetaGlobal:POST",
-    "controller": "ConfiguracionPago",
-    "accion": "EliminarTarjetaGlobal",
-    "verbo": "POST",
-    "ruta": "/ConfiguracionPago/EliminarTarjetaGlobal",
-    "permisos": [
-      "configuracion.update",
-      "configuracion.view"
-    ],
-    "rolesRequeridos": [],
-    "consumes": "",
-    "parametros": [
-      {
-        "nombre": "id",
-        "tipo": "Int32",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "medioId",
-        "tipo": "Int32",
-        "fuente": "Auto"
-      }
-    ],
-    "excluidaPorDiseno": false
-  },
-  {
     "id": "ConfiguracionRentabilidad.Index:POST",
     "controller": "ConfiguracionRentabilidad",
     "accion": "Index",
@@ -3377,6 +3351,11 @@
     "rolesRequeridos": [],
     "consumes": "",
     "parametros": [
+      {
+        "nombre": "diferencia",
+        "tipo": "CambioDiferenciaEleccion",
+        "fuente": "Auto"
+      },
       {
         "nombre": "id",
         "tipo": "Int32",
@@ -8048,6 +8027,32 @@
       {
         "nombre": "returnUrl",
         "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "VencimientoCreditos.Index:POST",
+    "controller": "VencimientoCreditos",
+    "accion": "Index",
+    "verbo": "POST",
+    "ruta": "/VencimientoCreditos/Index",
+    "permisos": [
+      "configuracion.update",
+      "configuracion.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "formulario",
+        "tipo": "VencimientoCreditosViewModel",
         "fuente": "Auto"
       }
     ],

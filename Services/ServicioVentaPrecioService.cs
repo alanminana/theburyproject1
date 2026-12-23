@@ -54,8 +54,10 @@ namespace TheBuryProject.Services
                     fila.Costo = costo;
                     fila.Activo = c.Activo;
                 }
-                else
+                else if (precio != 0m || costo != 0m || !c.Activo)
                 {
+                    // CFG-UX-01 B: un servicio sin fila vale 0, sin costo y activo (ListarAsync). Guardar la pantalla sin
+                    // cambios no crea filas con ese mismo valor: antes aparecían en «Precios en dólares» como si se hubieran cargado.
                     _context.ServiciosVentaPrecios.Add(new ServicioVentaPrecio
                     {
                         Tipo = c.Tipo,

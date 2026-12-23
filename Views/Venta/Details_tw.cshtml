@@ -1069,7 +1069,7 @@
                 @if (Model.FechaCancelacion.HasValue)
                 {
                     <li>
-                        <strong>Cancelada</strong>
+                        <strong>@(Model.VencioSinActividad ?? "Cancelada")</strong>
                         <span>@Model.FechaCancelacion.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</span>
                         @if (!string.IsNullOrEmpty(Model.MotivoCancelacion))
                         {

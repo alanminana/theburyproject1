@@ -1,6 +1,7 @@
 /**
  * devolucion-cambio.js — Qué se lleva el cliente en un cambio por otro producto (diálogo de completar una devolución).
- * Busca con el mismo buscador de Nueva venta y pide la unidad si el producto tiene. El servidor vuelve a validar todo.
+ * Busca con el mismo buscador de Nueva venta y pide la unidad si el producto tiene. La diferencia de precio la calcula el servidor (la misma
+ * cuenta que al completar): acá solo se pide y se pinta. El servidor vuelve a validar todo.
  */
 (function () {
     'use strict';
@@ -15,6 +16,68 @@
         const respuesta = await fetch(url);
         if (!respuesta.ok) throw new Error(`HTTP ${respuesta.status}`);
         return respuesta.json();
+    }
+
+    /** «Hoy $ 1.234,00» con el precio de una venta nueva que trae el buscador; nada si no lo trae. */
+    const hoy = precio => (Number(precio) > 0 ? ` · Hoy ${TheBury.formatCurrency(precio)}` : '');
+
+    // ------------------------------------------------------------------ Diferencia de precio
+    const diferencia = raiz.querySelector('[data-cambio-diferencia]');
+    let esperaDiferencia;
+    let pedidoDiferencia = 0;
+
+    /** Lo cargado cambió: lo que se mostró ya no vale hasta que llegue la cuenta nueva (sin ella, el servidor pide confirmar de nuevo). */
+    function pedirDiferencia() {
+        if (!diferencia) return;
+        pedidoDiferencia++; // la respuesta que esté en camino ya no corresponde a lo cargado
+        diferencia.querySelector('[data-cambio-centavos]').value = '';
+        clearTimeout(esperaDiferencia);
+        esperaDiferencia = setTimeout(actualizarDiferencia, 300);
+    }
+
+    async function actualizarDiferencia() {
+        const propio = ++pedidoDiferencia;
+        const cargado = new URLSearchParams();
+        renglones.forEach((renglon, i) => {
+            cargado.append(`seLleva[${i}].Codigo`, renglon.querySelector('input[name$=".Codigo"]').value.trim());
+            cargado.append(`seLleva[${i}].Cantidad`, renglon.querySelector('[data-cambio-cantidad]').value);
+        });
+        try {
+            const cuenta = await pedir(`${diferencia.dataset.cambioDiferencia}?${cargado}`);
+            if (propio === pedidoDiferencia) pintarDiferencia(cuenta);
+        } catch {
+            // Sin la cuenta nueva queda la anterior a la vista; el importe vacío hace que el servidor pida revisarla.
+        }
+    }
+
+    /** Un grupo de opciones que no corresponde no se ve ni se envía. */
+    function mostrarGrupo(grupo, visible) {
+        grupo.hidden = !visible;
+        grupo.disabled = !visible;
+    }
+
+    function pintarDiferencia(cuenta) {
+        const resumen = diferencia.querySelector('[data-cambio-resumen]');
+        resumen.querySelector('dl').replaceWith(TheBury.cuentaEnRenglones(cuenta.cuenta));
+        const bloqueo = resumen.querySelector('[data-cambio-bloqueo]');
+        bloqueo.hidden = !cuenta.bloqueo;
+        bloqueo.querySelector('[data-cambio-bloqueo-texto]').textContent = cuenta.bloqueo || '';
+        diferencia.querySelector('[data-cambio-centavos]').value = cuenta.centavos ?? '';
+
+        const devuelve = cuenta.saldo > 0;
+        mostrarGrupo(diferencia.querySelector('[data-cambio-medio]'), cuenta.aCobrar > 0);
+        mostrarGrupo(diferencia.querySelector('[data-cambio-saldo]'), devuelve);
+        const reembolso = diferencia.querySelector('[data-cambio-reembolso]');
+        reembolso.disabled = !cuenta.reembolsoPosible;
+        if (reembolso.disabled) reembolso.checked = false;
+        // Si la venta no pasó por caja, la nota de crédito es la única forma: queda elegida.
+        if (devuelve && !cuenta.admiteReembolso) diferencia.querySelector('input[name="diferencia.Saldo"]:not([data-cambio-reembolso])').checked = true;
+        diferencia.querySelector('[data-cambio-reembolso-ayuda]').textContent = cuenta.ayudaReembolso;
+
+        const caja = diferencia.querySelector('[data-cambio-caja]');
+        caja.hidden = !cuenta.avisoCaja;
+        caja.querySelector('[data-cambio-caja-texto]').textContent = cuenta.avisoCaja || '';
+        diferencia.querySelector('[data-cambio-fiscal]').hidden = !(cuenta.aCobrar > 0 || devuelve);
     }
 
     renglones.forEach((renglon, indice) => {
@@ -59,9 +122,14 @@
             return campo;
         }
 
-        cantidad.addEventListener('input', ajustarUnidades);
+        cantidad.addEventListener('input', () => {
+            ajustarUnidades();
+            pedirDiferencia();
+        });
+        const codigo = renglon.querySelector('input[name$=".Codigo"]');
+        codigo.addEventListener('input', pedirDiferencia);
         // Completar no se deshace: Enter en el código (también el que manda un lector) nunca envía el formulario.
-        renglon.querySelector('input[name$=".Codigo"]').addEventListener('keydown', evento => {
+        codigo.addEventListener('keydown', evento => {
             if (evento.key !== 'Enter' || evento.isComposing) return;
             evento.preventDefault();
             if (!buscar) cantidad.focus();
@@ -95,9 +163,10 @@
             const propio = ++pedido;
             cerrar();
             buscar.value = producto.codigo;
-            ayuda.textContent = `${producto.nombre} · Hay ${producto.stockActual} en stock`;
+            ayuda.textContent = `${producto.nombre} · Hay ${producto.stockActual} en stock${hoy(producto.precioVenta)}`;
             cantidad.max = Math.floor(producto.stockActual);
             if (!cantidad.value) cantidad.value = 1;
+            pedirDiferencia();
             if (!producto.unidadesEnStock) return;
 
             try {
@@ -129,7 +198,7 @@
                 mostrar(productos.map((p, i) => `
                     <div class="devolucion-cambio__opcion" role="option" id="cambio-${indice}-opcion-${i}" aria-selected="false" data-posicion="${i}">
                         <strong>${esc(p.nombre)}</strong>
-                        <span>Código ${esc(p.codigo)} · Hay ${esc(p.stockActual)} en stock</span>
+                        <span>Código ${esc(p.codigo)} · Hay ${esc(p.stockActual)} en stock${esc(hoy(p.precioVenta))}</span>
                     </div>`).join('') || '<p>No encontramos ese producto con stock.</p>');
             } catch {
                 if (propio !== pedido) return;

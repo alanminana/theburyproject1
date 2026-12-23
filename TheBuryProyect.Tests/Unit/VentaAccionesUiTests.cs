@@ -162,4 +162,19 @@ public class VentaAccionesUiTests
         Assert.Equal("Por confirmar", VentaEstadoUi.Texto(Venta(EstadoVenta.Cotizacion)));
         Assert.Equal("Por confirmar", VentaEstadoUi.Texto(Venta(EstadoVenta.Presupuesto)));
     }
+
+    [Fact]
+    public void Estado_LaVentaQueVencioSola_DiceCuantosDiasEspero()
+    {
+        var vencida = Venta(EstadoVenta.Cancelada, v => v.MotivoCancelacion = VencimientoSinActividadTexto.MotivoVenta(7));
+
+        Assert.Equal("Venció sin actividad (7 días)", VentaEstadoUi.Texto(vencida));
+        Assert.Equal("Venció sin actividad (7 días)", vencida.VencioSinActividad);
+        Assert.Equal("Venció sin actividad (1 día)",
+            VentaEstadoUi.Texto(Venta(EstadoVenta.Cancelada, v => v.MotivoCancelacion = VencimientoSinActividadTexto.MotivoVenta(1))));
+        // La que se canceló a mano sigue diciendo «Cancelada»; una venta vigente nunca dice que venció.
+        Assert.Equal("Cancelada", VentaEstadoUi.Texto(Venta(EstadoVenta.Cancelada, v => v.MotivoCancelacion = "Se arrepintió")));
+        Assert.Equal("Cancelada", VentaEstadoUi.Texto(Venta(EstadoVenta.Cancelada)));
+        Assert.Null(Venta(EstadoVenta.Presupuesto, v => v.MotivoCancelacion = VencimientoSinActividadTexto.MotivoVenta(7)).VencioSinActividad);
+    }
 }

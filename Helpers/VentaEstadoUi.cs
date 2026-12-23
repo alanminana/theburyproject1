@@ -11,7 +11,8 @@ public static class VentaEstadoUi
 {
     public static string Texto(VentaViewModel venta) => venta switch
     {
-        { Estado: EstadoVenta.Cancelada } => "Cancelada",
+        // Una venta que se canceló sola por falta de movimiento lo dice: «Venció sin actividad (7 días)».
+        { Estado: EstadoVenta.Cancelada } => venta.VencioSinActividad ?? "Cancelada",
         { EstadoAutorizacion: EstadoAutorizacionVenta.PendienteAutorizacion } => "Falta autorizar",
         { EstadoAutorizacion: EstadoAutorizacionVenta.Rechazada } => "No autorizada",
         // Los dos estados guardados son lo mismo para quien vende: ya se puede confirmar.
@@ -61,4 +62,35 @@ public static class VentaEstadoUi
         { Estado: EstadoVenta.Facturada or EstadoVenta.Entregada } => "badge-erp-success",
         _ => "badge-erp-neutral"
     });
+}
+
+/// <summary>
+/// Texto único del vencimiento por falta de movimiento. Lo escribe quien vence (motivo de la venta y observación del crédito) y lo
+/// reconoce quien lo muestra (estado de la venta): cambiar <see cref="Prefijo"/> deja de reconocer las ventas que ya vencieron.
+/// </summary>
+public static class VencimientoSinActividadTexto
+{
+    public const string Prefijo = "Venció sin actividad";
+
+    public static string Plazo(int dias) => dias == 1 ? "1 día" : $"{dias} días";
+
+    /// <summary>«Venció sin actividad (7 días)».</summary>
+    public static string Titulo(int dias) => $"{Prefijo} ({Plazo(dias)})";
+
+    /// <summary>Motivo de cancelación de la venta.</summary>
+    public static string MotivoVenta(int dias) =>
+        $"{Titulo(dias)}: nadie la retomó en ese tiempo y se canceló sola. El cupo de crédito del cliente quedó libre.";
+
+    /// <summary>Observación del crédito que se cancela; <paramref name="causa"/> dice qué pasó con su venta.</summary>
+    public static string MotivoCredito(int dias, string causa) =>
+        $"{Titulo(dias)}: {causa}. Se canceló solo y el cupo del cliente quedó libre.";
+
+    /// <summary>«Venció sin actividad (N días)» si el motivo es de un vencimiento; null si no.</summary>
+    public static string? Etiqueta(string? motivo)
+    {
+        if (motivo is null || !motivo.StartsWith(Prefijo + " (", StringComparison.Ordinal))
+            return null;
+        var cierre = motivo.IndexOf(')', Prefijo.Length);
+        return cierre < 0 ? null : motivo[..(cierre + 1)];
+    }
 }

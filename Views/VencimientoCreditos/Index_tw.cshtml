@@ -1,0 +1,183 @@
+@model VencimientoCreditosViewModel
+@* Ventas a crédito sin confirmar: el plazo (lo único que se cambia), si esta instalación vence sola y la simulación de lo que pasaría hoy.
+   La simulación usa la misma regla que la corrida diaria y no escribe nada. No hay botón para vencer a mano. *@
+@{
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Ventas a crédito sin confirmar";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.CreditoSinConfirmar;
+    var puedeEditar = User.TienePermiso("configuracion", "update");
+    ViewData["CfgSoloLectura"] = !puedeEditar;
+    var veVentas = User.TienePermiso("ventas", "view");
+    var veCreditos = User.TienePermiso("creditos", "view");
+    var veClientes = User.TienePermiso("clientes", "view");
+    var maximo = VencimientoCreditosViewModel.DiasMaximo;
+    var plazo = Model.PlazoGuardado;
+
+    string Fecha(DateTime utc) => utc.AHoraComercial().ToString("dd/MM/yyyy HH:mm");
+    string Dolares(decimal importe) => "US$\u00a0" + importe.ToString("N2");
+    string Cupo(VencimientoCreditoFilaViewModel fila) => fila.EnDolares ? Dolares(fila.CupoDolares ?? 0m) : fila.CupoPesos.ToString("C2");
+    var cupoLibre = Model.CupoPesosQueSeLibera.ToString("C2")
+        + (Model.CupoDolaresQueSeLibera > 0m ? " y " + Dolares(Model.CupoDolaresQueSeLibera) : "");
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+}
+
+<div class="erp-legible cfg-page" data-vencimiento-creditos>
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
+
+    <form asp-controller="VencimientoCreditos" asp-action="Index" method="post" class="cfg-formulario"
+          data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
+        <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
+
+        <section class="erp-seccion" aria-label="Cuándo vence una venta a crédito sin confirmar">
+            <p class="cfg-intro">
+                Una venta a crédito que se empezó y nadie terminó sigue ocupando parte del cupo del cliente. Pasado este plazo sin
+                ningún movimiento, se cancela sola y ese cupo vuelve a quedar libre. Las que ya tienen un cobro, una factura o el
+                contrato no se tocan nunca.
+            </p>
+
+            @if (Model.VencimientoAutomaticoEncendido)
+            {
+                <div class="alert-erp alert-erp-warning" role="status" data-vencimiento-interruptor="encendido">
+                    <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+                    <span>El vencimiento automático está <strong>encendido</strong> en esta instalación: una vez por día se cancelan solas las ventas que abajo dicen «Vencería».</span>
+                </div>
+            }
+            else
+            {
+                <div class="alert-erp alert-erp-info" role="status" data-vencimiento-interruptor="apagado">
+                    <span class="material-symbols-outlined" aria-hidden="true">pause_circle</span>
+                    <span>El vencimiento automático está <strong>apagado</strong> en esta instalación: nada se cancela solo. Abajo se ve lo que pasaría si se encendiera.</span>
+                </div>
+            }
+
+            <div class="erp-campo">
+                <div class="cfg-frase">
+                    <label asp-for="Dias">Cancelar a los</label>
+                    <input asp-for="Dias" type="number" inputmode="numeric" step="1" class="input-erp" min="0" max="@maximo"
+                           readonly="@(!puedeEditar)" data-cfg-validar
+                           data-msg-minimo="Ingresá un número de días, o dejalo vacío." data-msg-maximo="Ingresá como máximo @maximo días."
+                           aria-describedby="vto-dias-unidad vto-dias-ayuda Dias-error" />
+                    <span id="vto-dias-unidad">días sin movimiento</span>
+                </div>
+                <span asp-validation-for="Dias" class="erp-campo__error" id="Dias-error"></span>
+                <p class="erp-campo__ayuda" id="vto-dias-ayuda">
+                    Vacío o 0: no se cancela ninguna. Como máximo, @maximo días. Cuenta el último cambio en la venta, en su crédito o en su autorización.
+                </p>
+            </div>
+        </section>
+
+        @if (puedeEditar)
+        {
+            <partial name="~/Views/ConfiguracionCliente/_BarraGuardado.cshtml" model='"Guardar"' />
+        }
+    </form>
+
+    <section class="erp-seccion" aria-labelledby="vto-simulacion-titulo" data-vencimiento-simulacion>
+        <h2 id="vto-simulacion-titulo" class="erp-seccion__titulo">Qué pasaría hoy</h2>
+        @if (plazo is null)
+        {
+            <p>Con el plazo vacío no se cancela ninguna venta. Poné un plazo y guardalo para ver cuáles se cancelarían.</p>
+        }
+        else
+        {
+            <p>
+                Revisión del @Fecha(Model.RevisadoUtc), con el plazo guardado de @VencimientoSinActividadTexto.Plazo(plazo.Value).
+                Es solo una vista: no cambia nada.
+            </p>
+
+            <dl class="erp-datos" data-vencimiento-contadores>
+                <div><dt>Se cancelarían</dt><dd data-contador="vencerian">@Model.Vencerian</dd></div>
+                <div><dt>Hay que revisarlas a mano</dt><dd data-contador="revisar">@Model.ARevisar</dd></div>
+                <div><dt>No vencen</dt><dd data-contador="no-vencen">@Model.NoVencen</dd></div>
+                <div><dt>Cupo que quedaría libre</dt><dd data-contador="cupo">@cupoLibre</dd></div>
+            </dl>
+
+            @if (Model.Filas.Count == 0)
+            {
+                <div class="erp-vacio">
+                    <p class="erp-vacio__titulo">No hay ventas a crédito sin confirmar</p>
+                    <p>Ningún crédito sin confirmar está ocupando cupo.</p>
+                </div>
+            }
+            else
+            {
+                <div class="overflow-x-auto" role="region" aria-label="Tabla de ventas a crédito sin confirmar" tabindex="0">
+                    <table class="erp-tabla" data-erp-cards>
+                        <thead>
+                            <tr>
+                                <th scope="col" data-card="title">Venta</th>
+                                <th scope="col">Cliente</th>
+                                <th scope="col">Qué pasaría</th>
+                                <th scope="col">Estado</th>
+                                <th scope="col" class="erp-tabla__num" data-card="half">Cupo que libera</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var fila in Model.Filas)
+                            {
+                                <tr data-vencimiento-fila="@fila.CreditoId" data-resultado="@fila.Codigo">
+                                    <td>
+                                        @if (fila.VentaId is { } ventaId && !fila.VentaEliminada && veVentas)
+                                        {
+                                            <a asp-controller="Venta" asp-action="Details" asp-route-id="@ventaId" class="erp-enlace whitespace-nowrap">Venta @fila.VentaNumero</a>
+                                        }
+                                        else if (fila.VentaId is not null)
+                                        {
+                                            <span class="whitespace-nowrap">Venta @fila.VentaNumero</span>@(fila.VentaEliminada ? " (eliminada)" : "")
+                                        }
+                                        else
+                                        {
+                                            <span>Sin venta</span>
+                                        }
+                                        <br />
+                                        @if (veCreditos)
+                                        {
+                                            <a asp-controller="Credito" asp-action="Details" asp-route-id="@fila.CreditoId" class="erp-enlace cfg-reglas__nota whitespace-nowrap">Crédito @fila.CreditoNumero</a>
+                                        }
+                                        else
+                                        {
+                                            <span class="cfg-reglas__nota whitespace-nowrap">Crédito @fila.CreditoNumero</span>
+                                        }
+                                        @* Dato secundario bajo el título de la fila (como Tickets): así la tabla entra a 768 px sin desplazarse. *@
+                                        <br /><span class="cfg-reglas__nota">Último movimiento: <span class="whitespace-nowrap">@Fecha(fila.UltimaActividadUtc)</span>, <span class="whitespace-nowrap">hace @VencimientoSinActividadTexto.Plazo(fila.DiasSinActividad)</span></span>
+                                    </td>
+                                    <td>
+                                        @if (veClientes)
+                                        {
+                                            <a asp-controller="Cliente" asp-action="Details" asp-route-id="@fila.ClienteId" class="erp-enlace">@fila.ClienteNombre</a>
+                                        }
+                                        else
+                                        {
+                                            @fila.ClienteNombre
+                                        }
+                                    </td>
+                                    <td>
+                                        <span class="@fila.ResultadoClase">@fila.ResultadoTexto</span><br />
+                                        <span class="cfg-reglas__nota">@(char.ToUpperInvariant(fila.Motivo[0]) + fila.Motivo[1..]).</span>
+                                    </td>
+                                    <td>
+                                        Venta: @fila.EstadoVentaTexto<br />
+                                        <span class="cfg-reglas__nota">Crédito: @fila.EstadoCreditoTexto</span>
+                                        @if (fila.CierraAutorizacion)
+                                        {
+                                            @* Solo cuando hay una autorización esperando: se cerraría con la venta. *@
+                                            <br /><span class="cfg-reglas__nota">Autorización pendiente: se cerraría@(fila.AutorizacionPedidaUtc is { } pedida ? $" (pedida el {pedida.AHoraComercial():dd/MM/yyyy})" : "")</span>
+                                        }
+                                    </td>
+                                    <td class="erp-tabla__num">@Cupo(fila)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        }
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
+}

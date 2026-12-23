@@ -1218,13 +1218,37 @@ namespace TheBuryProject.Services
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
-                // Orden de bloqueo del proyecto: la venta antes que sus líneas. El estado que se valida es el que ya nadie puede cambiar.
+                // Orden de bloqueo del proyecto: Crédito → Venta → líneas, como al cancelar. El CreditoId se lee sin lock y se
+                // re-verifica con la venta ya bloqueada. El estado que se valida es el que ya nadie puede cambiar.
+                var creditoIdBloqueado = await _context.Ventas
+                    .AsNoTracking()
+                    .Where(v => v.Id == id && !v.IsDeleted)
+                    .Select(v => v.CreditoId)
+                    .FirstOrDefaultAsync();
+                if (creditoIdBloqueado.HasValue)
+                    await CreditoConcurrencia.BloquearAsync(_context, creditoIdBloqueado.Value);
+
                 if (await VentaConcurrencia.BloquearYObtenerEstadoAsync(_context, id) == null)
                     return false;
                 await RefrescarVentaRastreadaTrasLockAsync(id);
                 var venta = await _context.Ventas.Include(v => v.Detalles).FirstAsync(v => v.Id == id);
 
                 _validator.ValidarEstadoParaEliminacion(venta);
+
+                if (venta.CreditoId != creditoIdBloqueado)
+                    throw new InvalidOperationException("La venta cambió mientras se eliminaba. Revisá su estado actual antes de volver a intentarlo.");
+
+                // El crédito sin confirmar que la venta reservaba deja de ocupar cupo, con la misma regla que al cancelarla (#431), y la
+                // autorización que esperaba deja de esperar. Un cobro (anticipo o cuota) no se borra con la venta: se rechaza.
+                if (venta.CreditoId.HasValue)
+                {
+                    const string accion = "eliminar";
+                    await AsegurarSinAnticipoCobradoParaCancelarAsync(venta, accion);
+                    await AsegurarSinPagosAplicadosParaCancelarAsync(venta, accion);
+                    if (!await LiberarCreditoSinConfirmarAsync(venta, $"Liberado: se eliminó la venta {venta.Numero}"))
+                        throw new InvalidOperationException("El crédito de esta venta ya está confirmado: la venta no se puede eliminar.");
+                }
+                CerrarAutorizacionPendiente(venta, "se eliminó la venta");
 
                 // Las líneas se dan de baja con la venta: UX_VentaDetalles_ProductoUnidadId solo cuenta las vigentes y, si quedaran, su
                 // unidad física no podría venderse nunca más. Sin confirmar no se descontó stock: no hay nada que reponer.
@@ -2151,53 +2175,168 @@ namespace TheBuryProject.Services
             CancelarVentaCoreAsync(id, motivo, esElegible: null, limiteActividadUtc: null);
 
         /// <summary>
-        /// H2-C2: vence un borrador de crédito abandonado reutilizando EXACTAMENTE la cancelación de venta (mismo lock
-        /// Crédito -> Venta, mismas guardias, misma liberación de cupo). Antes de tocar nada, con los locks tomados,
-        /// re-verifica que la venta siga siendo un borrador puro y que su última actividad sea anterior o igual al
-        /// límite; si dejó de serlo (alguien lo configuró, lo cobró o lo editó entre la consulta y el lock) no hace nada.
-        /// Devuelve true solo si canceló. Idempotente: un borrador ya cancelado devuelve false.
+        /// H2-C2: vencimiento por falta de movimiento. Decide la regla única (<see cref="VencimientoCreditoRegla"/>), primero sin locks
+        /// y de nuevo con los locks tomados (orden Crédito → Venta): lo que una operación real ganó entre una lectura y otra (configurar,
+        /// confirmar, cobrar el anticipo, editar) ya no se vence. La venta a crédito vigente se cancela EXACTAMENTE como la baja manual
+        /// (mismas guardias, misma liberación de cupo); el crédito que ya no usa ninguna venta se libera solo. Idempotente: un crédito ya
+        /// liberado deja de estar en la población y vuelve con Vencido = false.
         /// </summary>
-        public Task<bool> VencerBorradorCreditoAsync(int ventaId, DateTime limiteActividadUtc, string motivo) =>
-            CancelarVentaCoreAsync(ventaId, motivo, venta => EsBorradorCreditoVencidoAsync(venta, limiteActividadUtc), limiteActividadUtc);
-
-        private async Task<bool> EsBorradorCreditoVencidoAsync(Venta venta, DateTime limiteActividadUtc)
+        public async Task<VencimientoCreditoResultado> VencerCreditoSinActividadAsync(int creditoId, DateTime ahoraUtc, int plazoDias)
         {
-            if (venta.IsDeleted
-                || venta.Estado != EstadoVenta.PendienteFinanciacion
-                || venta.TipoPago != TipoPago.CreditoPersonal
-                || !venta.CreditoId.HasValue
-                || venta.FechaConfiguracionCredito.HasValue
-                || venta.FechaConfirmacion.HasValue
-                || venta.FechaFacturacion.HasValue
-                || venta.FechaEntrega.HasValue
-                || venta.AperturaCajaId.HasValue)
-                return false;
+            if (plazoDias < 1)
+                throw new ArgumentOutOfRangeException(nameof(plazoDias), plazoDias, "El plazo de vencimiento debe ser de al menos un día.");
 
-            var credito = venta.Credito;
-            if (credito == null || credito.IsDeleted || credito.Estado != EstadoCredito.PendienteConfiguracion)
-                return false;
+            var previa = (await VencimientoCreditoRegla.EvaluarAsync(_context, ahoraUtc, plazoDias, creditoId)).SingleOrDefault();
+            if (previa is null)
+                return VencimientoCreditoResultado.Omitido(creditoId, null, NoReservaCupo);
+            if (previa.Resultado != ResultadoVencimientoCredito.Venceria)
+                return VencimientoCreditoResultado.Omitido(creditoId, previa.VentaId, previa.Motivo);
 
-            // La actividad de la VENTA ya se verificó de forma atómica en el UPDATE del lock (el propio lock bumpea
-            // UpdatedAt, por eso no puede releerse acá); falta la del crédito, que el lock no modifica.
-            if ((credito.UpdatedAt ?? credito.CreatedAt) > limiteActividadUtc)
-                return false;
+            return previa.Caso is CasoVencimientoCredito.BorradorSinPlan or CasoVencimientoCredito.PlanSinContrato
+                ? await VencerVentaSinActividadAsync(previa, ahoraUtc, plazoDias)
+                : await LiberarCreditoSinVentaVigenteAsync(previa, ahoraUtc, plazoDias);
+        }
 
-            // Cualquier operación real descarta el borrador (se consulta con IgnoreQueryFilters: un registro dado de
-            // baja lógica igual prueba que hubo operación).
-            var tieneOperaciones =
-                await _context.Cuotas.ConEliminadosYCreditosEnDolares().AnyAsync(c => c.CreditoId == credito.Id)
-                || await _context.Facturas.IgnoreQueryFilters().AnyAsync(f => f.VentaId == venta.Id)
-                || await _context.MovimientosCaja.IgnoreQueryFilters().AnyAsync(m => m.VentaId == venta.Id)
-                || await _context.MovimientosCaja.IgnoreQueryFilters().AnyAsync(m =>
-                    m.Concepto == ConceptoMovimientoCaja.AnticipoCredito && m.ReferenciaId == credito.Id)
-                || await _context.ContratosVentaCredito.ConEliminadosYCreditosEnDolares().AnyAsync(c => c.VentaId == venta.Id)
-                || await _context.Devoluciones.IgnoreQueryFilters().AnyAsync(d => d.VentaId == venta.Id);
+        private const string NoReservaCupo = "el crédito ya no reserva cupo sin confirmar";
+        private const string CambioMientrasSeRevisaba = "la venta tuvo movimiento o cambió de paso mientras se revisaba";
 
-            return !tieneOperaciones;
+        private async Task<VencimientoCreditoResultado> VencerVentaSinActividadAsync(
+            EvaluacionVencimientoCredito previa, DateTime ahoraUtc, int plazoDias)
+        {
+            var ventaId = previa.VentaId!.Value;
+            string? descarte = null;
+
+            var cancelada = await CancelarVentaCoreAsync(ventaId, VencimientoSinActividadTexto.MotivoVenta(plazoDias), async venta =>
+            {
+                // Con los locks tomados: misma regla, sobre lo que ya nadie puede cambiar. La actividad propia de la venta ya la verificó
+                // el UPDATE del lock (que la acaba de sellar); acá cuentan la del crédito y las operaciones reales.
+                var bajoLock = (await VencimientoCreditoRegla.EvaluarAsync(
+                    _context, ahoraUtc, plazoDias, previa.CreditoId, actividadVerificadaVentaId: venta.Id)).SingleOrDefault();
+                if (bajoLock is null || venta.CreditoId != previa.CreditoId)
+                {
+                    descarte = NoReservaCupo;
+                    return false;
+                }
+                if (bajoLock.Resultado != ResultadoVencimientoCredito.Venceria || bajoLock.VentaId != venta.Id
+                    || bajoLock.Caso is not (CasoVencimientoCredito.BorradorSinPlan or CasoVencimientoCredito.PlanSinContrato))
+                {
+                    descarte = bajoLock.Resultado == ResultadoVencimientoCredito.Venceria ? CambioMientrasSeRevisaba : bajoLock.Motivo;
+                    return false;
+                }
+
+                AuditarVencimiento(previa, plazoDias, $"Venta:{venta.Id}");
+                return true;
+            }, ahoraUtc.AddDays(-plazoDias),
+            motivoCredito: VencimientoSinActividadTexto.MotivoCredito(plazoDias, $"venció la venta {previa.VentaNumero}"));
+
+            return cancelada
+                ? new VencimientoCreditoResultado(true, previa.CreditoId, ventaId, true, null)
+                : VencimientoCreditoResultado.Omitido(previa.CreditoId, ventaId, descarte ?? CambioMientrasSeRevisaba);
+        }
+
+        /// <summary>
+        /// Crédito sin confirmar que ya no usa ninguna venta vigente: la venta se canceló, se eliminó o pasó a otra forma de pago. Con
+        /// la venta todavía en la base se libera bajo el lock Crédito → Venta, con la misma liberación del cambio de medio (#431), y se
+        /// cierra su autorización pendiente. Con la venta eliminada solo queda el crédito: se cancela bajo su lock, con la misma
+        /// compuerta de dólares, y se audita «LiberarCredito».
+        /// </summary>
+        private async Task<VencimientoCreditoResultado> LiberarCreditoSinVentaVigenteAsync(
+            EvaluacionVencimientoCredito previa, DateTime ahoraUtc, int plazoDias)
+        {
+            using var transaction = await _context.Database.BeginTransactionAsync();
+            try
+            {
+                await CreditoConcurrencia.BloquearAsync(_context, previa.CreditoId);
+
+                var ventaId = previa.VentaId!.Value;
+                if (previa.Caso != CasoVencimientoCredito.VentaEliminada
+                    && await VentaConcurrencia.BloquearYObtenerEstadoAsync(_context, ventaId) == null)
+                    return VencimientoCreditoResultado.Omitido(previa.CreditoId, ventaId, CambioMientrasSeRevisaba);
+
+                var bajoLock = (await VencimientoCreditoRegla.EvaluarAsync(_context, ahoraUtc, plazoDias, previa.CreditoId)).SingleOrDefault();
+                if (bajoLock is null)
+                    return VencimientoCreditoResultado.Omitido(previa.CreditoId, previa.VentaId, NoReservaCupo);
+                if (bajoLock.Resultado != ResultadoVencimientoCredito.Venceria || bajoLock.Caso != previa.Caso || bajoLock.VentaId != previa.VentaId)
+                    return VencimientoCreditoResultado.Omitido(previa.CreditoId, previa.VentaId,
+                        bajoLock.Resultado == ResultadoVencimientoCredito.Venceria ? CambioMientrasSeRevisaba : bajoLock.Motivo);
+
+                var causa = previa.Caso switch
+                {
+                    CasoVencimientoCredito.VentaCancelada => $"la venta {previa.VentaNumero} ya estaba cancelada",
+                    CasoVencimientoCredito.VentaConOtroMedio => $"la venta {previa.VentaNumero} ya no era a crédito",
+                    _ => $"la venta {previa.VentaNumero} se había eliminado"
+                };
+                var motivo = VencimientoSinActividadTexto.MotivoCredito(plazoDias, causa);
+
+                if (previa.Caso == CasoVencimientoCredito.VentaEliminada)
+                {
+                    var credito = await _context.Creditos
+                        .ConCreditosEnDolares()
+                        .Include(c => c.Cuotas.Where(cu => !cu.IsDeleted))
+                        .FirstAsync(c => c.Id == previa.CreditoId && !c.IsDeleted);
+                    if (!VentaPactoUsdSaveGuard.CreditoConfigurable(credito.Estado))
+                        return VencimientoCreditoResultado.Omitido(previa.CreditoId, previa.VentaId, NoReservaCupo);
+
+                    var estadoPrevio = credito.Estado;
+                    var saldo = credito.SaldoPendiente;
+                    await PrepararCancelacionCreditoAsync(credito);
+                    CancelarCreditoAsociadoAVenta(credito, motivo);
+                    _auditoria?.AgregarEvento("Ventas", "LiberarCredito", $"Credito:{credito.Id}",
+                        $"VentaEliminada={previa.VentaId}; Numero={previa.VentaNumero}; Credito={credito.Id}; Resultado=liberado; " +
+                        $"EstadoPrevio={estadoPrevio}; Saldo={saldo.ToString("0.00", CultureInfo.InvariantCulture)}; Motivo={motivo}");
+                    AuditarVencimiento(previa, plazoDias, $"Credito:{credito.Id}");
+                }
+                else
+                {
+                    await RefrescarVentaRastreadaTrasLockAsync(ventaId);
+                    var venta = await _context.Ventas.FirstAsync(v => v.Id == ventaId);
+                    if (venta.CreditoId != previa.CreditoId)
+                        return VencimientoCreditoResultado.Omitido(previa.CreditoId, previa.VentaId, NoReservaCupo);
+
+                    // Las guardias del cambio de medio; la regla ya lo excluyó, esto es defensa en profundidad con los locks tomados.
+                    const string accion = "liberar el crédito de";
+                    await AsegurarSinAnticipoCobradoParaCancelarAsync(venta, accion);
+                    await AsegurarSinPagosAplicadosParaCancelarAsync(venta, accion);
+                    if (!await LiberarCreditoSinConfirmarAsync(venta, motivo))
+                        return VencimientoCreditoResultado.Omitido(previa.CreditoId, previa.VentaId, "el crédito ya está confirmado");
+
+                    CerrarAutorizacionPendiente(venta, "venció sin actividad el crédito que la venta ya no usaba");
+                    // Una venta que pasó a otro medio antes de #431 pudo quedar en «Falta el plan de crédito»: sin el crédito, vuelve a ser
+                    // una venta común (si no, no se podría confirmar, eliminar ni destrabar editándola). La cancelada no cambia.
+                    QuedaComoVentaSinCredito(venta);
+                    AuditarVencimiento(previa, plazoDias, $"Venta:{venta.Id}");
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+                _logger.LogInformation("Crédito {CreditoId} liberado por vencimiento sin actividad ({Caso})", previa.CreditoId, previa.Caso);
+                return new VencimientoCreditoResultado(true, previa.CreditoId, previa.VentaId, false, null);
+            }
+            catch (Exception ex)
+            {
+                await transaction.RollbackAsync();
+                _logger.LogWarning(ex, "No se liberó el crédito {CreditoId} por vencimiento sin actividad", previa.CreditoId);
+                if (VentaConcurrencia.EsCarreraConOtraOperacion(ex))
+                    throw new InvalidOperationException(VentaConcurrencia.MensajeOperacionSimultanea);
+                throw;
+            }
+        }
+
+        /// <summary>Evento propio del vencimiento (además de CancelarVenta / LiberarCredito), en la misma transacción.</summary>
+        private void AuditarVencimiento(EvaluacionVencimientoCredito evaluacion, int plazoDias, string entidad)
+        {
+            var cupo = evaluacion.EnDolares
+                ? $"US$ {(evaluacion.CupoDolares ?? 0m).ToString("0.00", CultureInfo.InvariantCulture)}"
+                : evaluacion.CupoPesos.ToString("0.00", CultureInfo.InvariantCulture);
+            _auditoria?.AgregarEvento("Ventas", "VencimientoSinActividad", entidad,
+                $"Caso={evaluacion.Caso}; Credito={evaluacion.CreditoId}; Venta={evaluacion.VentaId?.ToString(CultureInfo.InvariantCulture) ?? "-"}" +
+                $"{(evaluacion.VentaNumero is { } numero ? $" ({numero})" : "")}; Plazo={plazoDias} días; " +
+                $"UltimaActividad={evaluacion.UltimaActividadUtc.ToString("O", CultureInfo.InvariantCulture)}; DiasSinActividad={evaluacion.DiasSinActividad}; " +
+                $"CupoLiberado={cupo}; AutorizacionCerrada={(evaluacion.CierraAutorizacion ? "si" : "no")}; Usuario={_currentUserService.GetUsername()}");
         }
 
         private async Task<bool> CancelarVentaCoreAsync(
-            int id, string motivo, Func<Venta, Task<bool>>? esElegible, DateTime? limiteActividadUtc)
+            int id, string motivo, Func<Venta, Task<bool>>? esElegible, DateTime? limiteActividadUtc, string? motivoCredito = null)
         {
             await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
 
@@ -2226,11 +2365,15 @@ namespace TheBuryProject.Services
                     .Where(v => v.Id == id && !v.IsDeleted && v.Estado != EstadoVenta.Cancelada);
                 if (limiteActividadUtc.HasValue)
                 {
-                    // H2-C2: vencimiento de borradores. Estado y antigüedad se verifican en el mismo UPDATE que toma
-                    // el lock, de modo que una edición/configuración concurrente (que bumpea UpdatedAt) lo descarta.
+                    // H2-C2: vencimiento sin actividad. Paso de la venta (sin plan, o con plan y sin contrato) y antigüedad de su
+                    // movimiento y de su autorización se verifican en el mismo UPDATE que toma el lock: una edición, configuración o
+                    // autorización concurrente (que sella UpdatedAt) lo descarta.
                     var limite = limiteActividadUtc.Value;
                     reclamables = reclamables.Where(v =>
-                        v.Estado == EstadoVenta.PendienteFinanciacion && (v.UpdatedAt ?? v.CreatedAt) <= limite);
+                        (v.Estado == EstadoVenta.PendienteFinanciacion || v.Estado == EstadoVenta.Presupuesto)
+                        && (v.UpdatedAt ?? v.CreatedAt) <= limite
+                        && (v.FechaSolicitudAutorizacion == null || v.FechaSolicitudAutorizacion <= limite)
+                        && (v.FechaAutorizacion == null || v.FechaAutorizacion <= limite));
                 }
 
                 var reclamada = await reclamables
@@ -2288,8 +2431,8 @@ namespace TheBuryProject.Services
                     }
                     else
                     {
-                        // Si la venta nunca fue confirmada, solo limpiar datos temporales
-                        await LimpiarDatosCreditoVentaAsync(venta);
+                        // Si la venta nunca fue confirmada, el crédito reservado se cancela con el motivo real.
+                        await LimpiarDatosCreditoVentaAsync(venta, motivoCredito ?? $"Cancelado: se canceló la venta {venta.Numero}");
                     }
                 }
                 else if (!await LiberarCreditoSinConfirmarAsync(venta, $"Liberado: se canceló la venta {venta.Numero}"))
@@ -3268,7 +3411,7 @@ namespace TheBuryProject.Services
             venta.MotivoRechazo = motivo;
 
             // Limpiar datos de crédito al rechazar para evitar "créditos fantasma"
-            await LimpiarDatosCreditoVentaAsync(venta);
+            await LimpiarDatosCreditoVentaAsync(venta, $"Cancelado: no se autorizó la venta {venta.Numero}");
 
             await _context.SaveChangesAsync();
 
@@ -3330,9 +3473,10 @@ namespace TheBuryProject.Services
         }
 
         /// <summary>
-        /// Cancela el crédito asociado a una venta rechazada o cancelada para liberar cupo.
+        /// Cancela el crédito asociado a una venta rechazada o cancelada para liberar cupo. <paramref name="motivo"/> queda en las
+        /// observaciones del crédito: dice por qué (cancelación a mano, rechazo de la autorización o vencimiento sin actividad).
         /// </summary>
-        private async Task LimpiarDatosCreditoVentaAsync(Venta venta)
+        private async Task LimpiarDatosCreditoVentaAsync(Venta venta, string motivo)
         {
             // Cancelar el crédito asociado para liberar cupo (evita "créditos fantasma" vigentes)
             if (venta.CreditoId.HasValue)
@@ -3345,7 +3489,7 @@ namespace TheBuryProject.Services
                 if (credito != null)
                 {
                     await PrepararCancelacionCreditoAsync(credito);
-                    CancelarCreditoAsociadoAVenta(credito, $"Cancelado por baja de venta {venta.Numero}");
+                    CancelarCreditoAsociadoAVenta(credito, motivo);
                 }
             }
 
@@ -3445,7 +3589,14 @@ namespace TheBuryProject.Services
                     $"La venta cambió de forma de pago: el contrato {contrato.NumeroContrato} quedó invalidado.");
 
             CerrarAutorizacionPendiente(venta, "la venta cambió de forma de pago");
+            QuedaComoVentaSinCredito(venta);
+        }
 
+        /// <summary>
+        /// Sin crédito, la venta deja el paso de financiación y queda como cualquier otra venta sin crédito. Una venta cancelada no cambia.
+        /// </summary>
+        private static void QuedaComoVentaSinCredito(Venta venta)
+        {
             venta.FechaConfiguracionCredito = null;
             if (venta.Estado is EstadoVenta.PendienteFinanciacion or EstadoVenta.Presupuesto)
                 venta.Estado = EstadoVenta.Cotizacion;

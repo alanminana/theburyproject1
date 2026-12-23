@@ -1216,6 +1216,7 @@ public sealed partial class CotizacionPagoCalculatorContractTests
         public Task<IReadOnlyList<ProductoUnidad>> CrearUnidadesAsync(int productoId, IReadOnlyCollection<string?> numerosSerie, string? ubicacionActual = null, string? observaciones = null, string? usuario = null) => throw new NotSupportedException();
         public Task<IEnumerable<ProductoUnidad>> ObtenerPorProductoAsync(int productoId) => throw new NotSupportedException();
         public Task<ProductoUnidadConciliacionReadModel> ObtenerConciliacionPorProductoAsync(int productoId) => throw new NotSupportedException();
+        public Task<decimal> ConciliarStockConUnidadesAsync(int productoId, bool haciaArriba, string motivo, string? usuario = null) => throw new NotSupportedException();
         public Task<IEnumerable<ProductoUnidad>> ObtenerPorProductoFiltradoAsync(int productoId, ProductoUnidadFiltros filtros) => throw new NotSupportedException();
         public Task<ProductoUnidad?> ObtenerPorIdAsync(int productoUnidadId) => Task.FromResult<ProductoUnidad?>(null);
         public Task<IEnumerable<ProductoUnidad>> ObtenerDisponiblesPorProductoAsync(int productoId) => throw new NotSupportedException();

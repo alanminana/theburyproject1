@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
+using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Tests.Integration;
@@ -316,5 +317,171 @@ public partial class VentaReferenciasCreditoServiceTests
         Assert.Equal((EstadoVenta.Cancelada, false, EstadoAutorizacionVenta.NoRequiere), (venta.Estado, venta.RequiereAutorizacion, venta.EstadoAutorizacion));
         Assert.Equal(razones, venta.RazonesAutorizacionJson);
         Assert.Contains("Causa=se canceló la venta", Assert.Single(_auditoria.Eventos, e => e.Accion == "CerrarAutorizacionPendiente").Detalle);
+    }
+
+    // ============================================================================================
+    // Vencimiento sin actividad (CRE-UX-01) sobre ventas creadas por el camino real, con la caja abierta. La guardia vieja
+    // (AperturaCajaId nulo) dejaba afuera justamente a estas: si vuelve, estas pruebas fallan.
+    // ============================================================================================
+
+    private BorradorCreditoVencimientoService Vencimiento() =>
+        new(_ctx, _svc, NullLogger<BorradorCreditoVencimientoService>.Instance, _auditoria);
+
+    // El camino real sella la venta y su crédito con la hora de ahora: se los envejece con ExecuteUpdate.
+    private async Task EnvejecerAsync(int ventaId, int creditoId, DateTime cuando)
+    {
+        await _ctx.Ventas.Where(v => v.Id == ventaId).ExecuteUpdateAsync(s => s
+            .SetProperty(v => v.CreatedAt, cuando).SetProperty(v => v.UpdatedAt, (DateTime?)null));
+        await _ctx.Ventas.Where(v => v.Id == ventaId && v.FechaSolicitudAutorizacion != null)
+            .ExecuteUpdateAsync(s => s.SetProperty(v => v.FechaSolicitudAutorizacion, cuando));
+        await _ctx.Creditos.Where(c => c.Id == creditoId).ExecuteUpdateAsync(s => s
+            .SetProperty(c => c.CreatedAt, cuando).SetProperty(c => c.UpdatedAt, (DateTime?)null));
+        _ctx.ChangeTracker.Clear();
+    }
+
+    [Fact]
+    public async Task Vencimiento_VentaCreadaConLaCajaAbierta_VenceYLiberaElCupo()
+    {
+        var id = await CrearVentaACreditoAsync();
+        var creada = await VentaAsync(id);
+        Assert.NotNull(creada.AperturaCajaId);
+        var creditoId = creada.CreditoId!.Value;
+        await EnvejecerAsync(id, creditoId, DateTime.UtcNow.AddDays(-8));
+        Assert.Equal(1_000m, await SaldoVigenteAsync());
+
+        var resultado = await Vencimiento().VencerBorradoresAsync(DateTime.UtcNow);
+
+        Assert.Equal(new[] { id }, resultado.VentasVencidasIds);
+        _ctx.ChangeTracker.Clear();
+        var venta = await VentaAsync(id);
+        Assert.Equal((EstadoVenta.Cancelada, (int?)null), (venta.Estado, venta.CreditoId));
+        Assert.StartsWith("Venció sin actividad (7 días)", venta.MotivoCancelacion);
+        var credito = await CreditoAsync(creditoId);
+        Assert.Equal((EstadoCredito.Cancelado, 0m), (credito.Estado, credito.SaldoPendiente));
+        Assert.Equal(0m, await SaldoVigenteAsync());
+        var evento = Assert.Single(_auditoria.Eventos, e => e.Accion == "VencimientoSinActividad");
+        Assert.Equal($"Venta:{id}", evento.Entidad);
+        Assert.Contains("Caso=BorradorSinPlan", evento.Detalle);
+        Assert.Contains("AutorizacionCerrada=no", evento.Detalle);
+    }
+
+    [Fact]
+    public async Task Vencimiento_ConLaAutorizacionPendiente_LaCierraYLoDejaAuditado()
+    {
+        var id = await CrearVentaACreditoAsync(minimoReferencias: 1);
+        var creada = await VentaAsync(id);
+        Assert.Equal(EstadoAutorizacionVenta.PendienteAutorizacion, creada.EstadoAutorizacion);
+        await EnvejecerAsync(id, creada.CreditoId!.Value, DateTime.UtcNow.AddDays(-10));
+        var fila = Assert.Single((await Vencimiento().SimularAsync(DateTime.UtcNow)).Filas);
+        Assert.Equal((ResultadoVencimientoCredito.Venceria, true), (fila.Resultado, fila.CierraAutorizacion));
+
+        await Vencimiento().VencerBorradoresAsync(DateTime.UtcNow);
+
+        _ctx.ChangeTracker.Clear();
+        var venta = await VentaAsync(id);
+        Assert.Equal((EstadoVenta.Cancelada, false, EstadoAutorizacionVenta.NoRequiere),
+            (venta.Estado, venta.RequiereAutorizacion, venta.EstadoAutorizacion));
+        Assert.Contains("Causa=se canceló la venta", Assert.Single(_auditoria.Eventos, e => e.Accion == "CerrarAutorizacionPendiente").Detalle);
+        Assert.Contains("AutorizacionCerrada=si", Assert.Single(_auditoria.Eventos, e => e.Accion == "VencimientoSinActividad").Detalle);
+    }
+
+    [Fact]
+    public async Task Vencimiento_AutorizacionPedidaHacePoco_CuentaComoMovimiento()
+    {
+        var id = await CrearVentaACreditoAsync(minimoReferencias: 1);
+        var creditoId = (await VentaAsync(id)).CreditoId!.Value;
+        await EnvejecerAsync(id, creditoId, DateTime.UtcNow.AddDays(-10));
+        await _ctx.Ventas.Where(v => v.Id == id).ExecuteUpdateAsync(s => s.SetProperty(v => v.FechaSolicitudAutorizacion, DateTime.UtcNow.AddDays(-2)));
+
+        var fila = Assert.Single((await Vencimiento().SimularAsync(DateTime.UtcNow)).Filas);
+        var resultado = await Vencimiento().VencerBorradoresAsync(DateTime.UtcNow);
+
+        Assert.Equal((ResultadoVencimientoCredito.NoVence, "RECIENTE", 2), (fila.Resultado, fila.Codigo, fila.DiasSinActividad));
+        Assert.Empty(resultado.CreditosLiberadosIds);
+        await AsegurarSinCambiosAsync(id, creditoId, EstadoCredito.PendienteConfiguracion);
+    }
+
+    // ============================================================================================
+    // Eliminar una venta sin confirmar suelta su crédito con la misma regla que cancelarla (#431).
+    // ============================================================================================
+
+    private async Task<(int VentaId, int CreditoId)> VentaConPlanSinConfirmarAsync(int minimoReferencias = 0, EstadoCredito estado = EstadoCredito.Configurado)
+    {
+        var id = await CrearVentaACreditoAsync(minimoReferencias);
+        var creditoId = (await VentaAsync(id)).CreditoId!.Value;
+        await CambiarCreditoAsync(creditoId, estado);
+        await _ctx.Ventas.Where(v => v.Id == id).ExecuteUpdateAsync(s => s
+            .SetProperty(v => v.Estado, EstadoVenta.Presupuesto).SetProperty(v => v.FechaConfiguracionCredito, DateTime.UtcNow));
+        _ctx.ChangeTracker.Clear();
+        return (id, creditoId);
+    }
+
+    [Fact]
+    public async Task Eliminar_VentaConElPlanSinConfirmar_LiberaElCreditoSuCupoYLaAutorizacion()
+    {
+        var (id, creditoId) = await VentaConPlanSinConfirmarAsync(minimoReferencias: 1);
+        Assert.Equal(1_000m, await SaldoVigenteAsync());
+
+        Assert.True(await _svc.DeleteAsync(id));
+
+        _ctx.ChangeTracker.Clear();
+        var venta = await VentaAsync(id);
+        Assert.Equal((true, (int?)null, EstadoAutorizacionVenta.NoRequiere), (venta.IsDeleted, venta.CreditoId, venta.EstadoAutorizacion));
+        var credito = await CreditoAsync(creditoId);
+        Assert.Equal((EstadoCredito.Cancelado, 0m), (credito.Estado, credito.SaldoPendiente));
+        Assert.Contains($"se eliminó la venta {venta.Numero}", credito.Observaciones);
+        Assert.Equal(0m, await SaldoVigenteAsync());
+        var liberar = Assert.Single(_auditoria.Eventos, e => e.Accion == "LiberarCredito");
+        Assert.Equal($"Venta:{id}", liberar.Entidad);
+        Assert.Contains($"Credito={creditoId}; Resultado=liberado; EstadoPrevio=Configurado", liberar.Detalle);
+        Assert.Contains("Causa=se eliminó la venta", Assert.Single(_auditoria.Eventos, e => e.Accion == "CerrarAutorizacionPendiente").Detalle);
+    }
+
+    [Fact]
+    public async Task Eliminar_VentaTrabadaConOtroMedio_SueltaSuCredito()
+    {
+        var id = await CrearVentaACreditoAsync();
+        var creditoId = (await VentaAsync(id)).CreditoId!.Value;
+        await _ctx.Ventas.Where(v => v.Id == id).ExecuteUpdateAsync(s => s
+            .SetProperty(v => v.TipoPago, TipoPago.Efectivo).SetProperty(v => v.Estado, EstadoVenta.Cotizacion));
+        _ctx.ChangeTracker.Clear();
+
+        Assert.True(await _svc.DeleteAsync(id));
+
+        _ctx.ChangeTracker.Clear();
+        Assert.Equal(EstadoCredito.Cancelado, (await CreditoAsync(creditoId)).Estado);
+        Assert.Equal(0m, await SaldoVigenteAsync());
+    }
+
+    [Theory]
+    [InlineData(EstadoCredito.Generado)]
+    [InlineData(EstadoCredito.Activo)]
+    public async Task Eliminar_ConElCreditoYaConfirmado_SeRechazaSinTocarNada(EstadoCredito estado)
+    {
+        var (id, creditoId) = await VentaConPlanSinConfirmarAsync(estado: estado);
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.DeleteAsync(id));
+
+        Assert.Contains("ya está confirmado", error.Message);
+        _ctx.ChangeTracker.Clear();
+        var venta = await VentaAsync(id);
+        Assert.Equal((false, (int?)creditoId), (venta.IsDeleted, venta.CreditoId));
+        Assert.Equal((estado, 1_000m), ((await CreditoAsync(creditoId)).Estado, (await CreditoAsync(creditoId)).SaldoPendiente));
+        Assert.DoesNotContain(_auditoria.Eventos, e => e.Accion == "LiberarCredito");
+    }
+
+    [Fact]
+    public async Task Eliminar_ConUnAnticipoCobrado_SeRechazaSinTocarNada()
+    {
+        var (id, creditoId) = await VentaConPlanSinConfirmarAsync();
+        await CobrarAnticipoAsync(id, creditoId);
+        _ctx.ChangeTracker.Clear();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _svc.DeleteAsync(id));
+
+        Assert.Contains("No se puede eliminar la venta", error.Message);
+        _ctx.ChangeTracker.Clear();
+        Assert.False((await VentaAsync(id)).IsDeleted);
+        Assert.Equal(EstadoCredito.Configurado, (await CreditoAsync(creditoId)).Estado);
     }
 }

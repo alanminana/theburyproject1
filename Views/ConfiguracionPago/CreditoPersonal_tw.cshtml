@@ -193,7 +193,7 @@
         <details class="erp-seccion" id="recargo-general">
             <summary>
                 Recargo general y gastos
-                <span class="erp-seccion__resumen">@(general.TasaMensual == 0m ? "Sin recargo" : $"Recargo {Porciento(general.TasaMensual)}"), @(general.GastosAdministrativos == 0m ? "sin gastos" : $"gastos {Pesos(general.GastosAdministrativos)}")</span>
+                <span class="erp-seccion__resumen">@(general.TasaMensual is not { } tasaGeneral ? "Recargo sin configurar" : tasaGeneral == 0m ? "Sin recargo" : $"Recargo {Porciento(tasaGeneral)}"), @(general.GastosAdministrativos == 0m ? "sin gastos" : $"gastos {Pesos(general.GastosAdministrativos)}")</span>
             </summary>
             <div class="erp-seccion__cuerpo">
                 <span asp-validation-for="DefaultsGlobales" class="erp-campo__error"></span>
@@ -201,13 +201,21 @@
                     <div class="erp-campo">
                         <label asp-for="DefaultsGlobales!.TasaMensual">Recargo general</label>
                         <div class="cfg-afijo cfg-afijo--suf">
-                            <input asp-for="DefaultsGlobales!.TasaMensual" type="number" step="0.01" min="0" max="100" class="input-erp" required
-                                   value="@(general.TasaMensual.ToString("0.####", inv))" readonly="@(!puedeEditar)" aria-describedby="recargo-general-ayuda DefaultsGlobales_TasaMensual-error"
+                            @* Sin configurar (NULL) bloquea el crédito personal: el campo vacío lo deja así. Una vez cargado, no se puede vaciar. *@
+                            <input asp-for="DefaultsGlobales!.TasaMensual" type="number" step="0.01" min="0" max="100" class="input-erp" required="@general.TasaMensual.HasValue"
+                                   value="@(general.TasaMensual?.ToString("0.####", inv))" placeholder="@(general.TasaMensual.HasValue ? null : "Sin configurar")"
+                                   readonly="@(!puedeEditar)" aria-describedby="recargo-general-ayuda DefaultsGlobales_TasaMensual-error"
                                    data-cfg-validar data-msg-minimo="No puede ser menor que 0." data-msg-maximo="No puede pasar de 100." data-recargo-general />
                             <span aria-hidden="true">%</span>
                         </div>
                         <span asp-validation-for="DefaultsGlobales!.TasaMensual" class="erp-campo__error" id="DefaultsGlobales_TasaMensual-error"></span>
-                        <p class="erp-campo__ayuda" id="recargo-general-ayuda">Lo usan los planes que no tienen un recargo propio.</p>
+                        <p class="erp-campo__ayuda" id="recargo-general-ayuda">
+                            @if (!general.TasaMensual.HasValue)
+                            {
+                                <text>Sin configurar: mientras esté vacío no se puede armar el crédito personal de una venta. Poné 0 si no lleva recargo. </text>
+                            }
+                            Lo usan los planes que no tienen un recargo propio.
+                        </p>
                     </div>
                     <div class="erp-campo">
                         <label asp-for="DefaultsGlobales!.GastosAdministrativos">Gastos administrativos</label>

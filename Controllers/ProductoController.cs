@@ -1150,8 +1150,7 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> AjustarStockAgregadoAUnidadesFisicas(ProductoUnidadConciliarStockViewModel vm)
             => await AplicarAjusteStockAgregadoDesdeConciliacionAsync(
                 vm,
-                diferencia => diferencia < 0m,
-                "Esta accion solo aplica cuando hay mas unidades fisicas disponibles que stock agregado.",
+                haciaArriba: true,
                 "Error de validacion al ajustar stock agregado hacia arriba del producto {ProductoId}",
                 "Error al ajustar stock agregado hacia arriba. Intenta nuevamente.");
 
@@ -1162,15 +1161,13 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> AjustarStockAgregadoHaciaAbajo(ProductoUnidadConciliarStockViewModel vm)
             => await AplicarAjusteStockAgregadoDesdeConciliacionAsync(
                 vm,
-                diferencia => diferencia > 0m,
-                "Esta accion solo aplica cuando el stock agregado es mayor que las unidades fisicas disponibles.",
+                haciaArriba: false,
                 "Error de validacion al ajustar stock agregado hacia abajo del producto {ProductoId}",
                 "Error al ajustar stock agregado hacia abajo. Intenta nuevamente.");
 
         private async Task<IActionResult> AplicarAjusteStockAgregadoDesdeConciliacionAsync(
             ProductoUnidadConciliarStockViewModel vm,
-            Func<decimal, bool> signoPermitido,
-            string mensajeSignoIncorrecto,
+            bool haciaArriba,
             string logValidacion,
             string mensajeErrorGeneral)
         {
@@ -1188,29 +1185,10 @@ namespace TheBuryProject.Controllers
 
             try
             {
-                // Siempre recalcular en servidor; ignorar cualquier valor enviado por el cliente
-                var conciliacion = await _productoUnidadService.ObtenerConciliacionPorProductoAsync(vm.ProductoId);
-
-                if (conciliacion.DiferenciaStockVsUnidadesEnStock == 0m)
-                {
-                    TempData["Error"] = "El stock ya esta conciliado. No se genero ningun ajuste.";
-                    return RedirectToAction(nameof(Unidades), new { productoId = vm.ProductoId });
-                }
-
-                if (!signoPermitido(conciliacion.DiferenciaStockVsUnidadesEnStock))
-                {
-                    TempData["Error"] = mensajeSignoIncorrecto;
-                    return RedirectToAction(nameof(Unidades), new { productoId = vm.ProductoId });
-                }
-
-                var nuevoStockAbsoluto = (decimal)conciliacion.UnidadesEnStock;
-                var referencia = $"ConciliacionUnidad:{vm.ProductoId}";
-
-                await _movimientoStockService.RegistrarAjusteAsync(
+                // El servicio recalcula la diferencia y ajusta en la misma transacción; se ignora cualquier valor enviado por el cliente.
+                var nuevoStockAbsoluto = await _productoUnidadService.ConciliarStockConUnidadesAsync(
                     vm.ProductoId,
-                    TipoMovimiento.Ajuste,
-                    nuevoStockAbsoluto,
-                    referencia,
+                    haciaArriba,
                     vm.Motivo.Trim(),
                     User?.Identity?.Name);
 

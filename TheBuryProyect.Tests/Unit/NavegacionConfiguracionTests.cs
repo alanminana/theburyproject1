@@ -19,7 +19,8 @@ public class NavegacionConfiguracionTests
     [Theory]
     [InlineData(NavegacionConfiguracion.Medios, "Ventas y cobros", "Medios de pago|Envíos y armados|Rentabilidad")]
     [InlineData(NavegacionConfiguracion.DolarHoy, "Dólar", "Dólar de hoy|Ajustes|Precios en dólares|Historial")]
-    [InlineData(NavegacionConfiguracion.Mora, "Créditos y mora", "Crédito personal|Mora|Recálculo de puntajes")]
+    [InlineData(NavegacionConfiguracion.Mora, "Créditos y mora", "Crédito personal|Ventas a crédito sin confirmar|Mora|Recálculo de puntajes")]
+    [InlineData(NavegacionConfiguracion.CreditoSinConfirmar, "Créditos y mora", "Crédito personal|Ventas a crédito sin confirmar|Mora|Recálculo de puntajes")]
     [InlineData(NavegacionConfiguracion.Documentos, "Datos y documentos", "Datos de cliente|Prefijos|Documentos")]
     public void SuperAdmin_VeLosCuatroGrupos_YLasSeccionesDelActual(string seccion, string grupo, string secciones)
     {
@@ -32,7 +33,7 @@ public class NavegacionConfiguracionTests
     }
 
     [Fact]
-    public void LasTreceSecciones_ConservanSuPantalla()
+    public void LasCatorceSecciones_ConservanSuPantalla()
     {
         string[] unaPorGrupo = [NavegacionConfiguracion.Medios, NavegacionConfiguracion.DolarHoy, NavegacionConfiguracion.Credito, NavegacionConfiguracion.Cliente];
 
@@ -42,7 +43,7 @@ public class NavegacionConfiguracionTests
         [
             "ConfiguracionPago/MediosPago", "ServiciosVenta/Index", "ConfiguracionRentabilidad/Index",
             "ConfiguracionMoneda/Index?tab=hoy", "ConfiguracionMoneda/Index?tab=ajustes", "ConfiguracionMoneda/Index?tab=precios", "ConfiguracionMoneda/Index?tab=historial",
-            "ConfiguracionPago/CreditoPersonal", "Mora/ConfiguracionExpandida", "Mantenimiento/ScoringGlobal",
+            "ConfiguracionPago/CreditoPersonal", "VencimientoCreditos/Index", "Mora/ConfiguracionExpandida", "Mantenimiento/ScoringGlobal",
             "ConfiguracionCliente/Index", "PrefijosNumeracion/Index", "DocumentosConfig/Index"
         ], rutas);
     }
@@ -106,7 +107,8 @@ public class NavegacionConfiguracionTests
             .Where(v => v.Texto.Contains("_EncabezadoConfiguracion") && v.Texto.Contains("cfg-page"))
             .ToList();
 
-        Assert.True(secciones.Count >= 13);
+        Assert.True(secciones.Count >= 14);
+        Assert.Contains(secciones, v => v.Nombre == "Index_tw.cshtml" && v.Texto.Contains("data-vencimiento-creditos"));
         Assert.All(secciones, v => Assert.DoesNotMatch("<(form|section|details|ol)[^>]*class=\"[^\"]*cfg-angosto", v.Texto));
         Assert.All(secciones, v => Assert.DoesNotMatch("_EncabezadoConfiguracion\\.cshtml\"[^>]*/>\\s*<p[ >]", v.Texto));
         // Los editores sí lo usan: dice cuándo sale el documento que se está editando.

@@ -24,6 +24,11 @@ namespace TheBuryProject.Models.Enums
         RechazoCheque = 14,
         DevolucionCliente = 20,
         ReversionVenta = 21,
+        /// <summary>
+        /// Lo que paga el cliente cuando lo que se lleva en un cambio por otro producto vale más hoy que lo que devuelve. Ingreso en efectivo o por
+        /// transferencia, sin VentaId: no es cobro de la venta de origen (no está en <c>IngresoVentaCaja.Conceptos</c>).
+        /// </summary>
+        CobroCambioProducto = 22,
         AjusteCaja = 30,
         /// <summary>
         /// Fase 4.8: el cliente entregó dólares billete por un importe en pesos. Egreso en EFECTIVO de la caja en pesos por el

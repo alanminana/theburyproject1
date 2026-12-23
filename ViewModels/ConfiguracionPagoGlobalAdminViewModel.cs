@@ -123,6 +123,12 @@ public sealed class MedioPagoGlobalCommandViewModel
     public bool Activo { get; set; } = true;
 }
 
+/// <summary>
+/// Resultado de agregar un medio de pago. <see cref="Recuperado"/>: el tipo se había eliminado y volvió la misma fila;
+/// sus tarjetas y planes anteriores vuelven quitados (<see cref="TarjetasQuitadas"/>, <see cref="PlanesQuitados"/>).
+/// </summary>
+public sealed record MedioPagoAltaResultado(int Id, bool Recuperado, int TarjetasQuitadas, int PlanesQuitados);
+
 public sealed class PlanPagoGlobalCommandViewModel : IValidatableObject
 {
     private const decimal AjustePorcentajeMinimo = -100.0000m;

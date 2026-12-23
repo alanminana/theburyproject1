@@ -627,6 +627,41 @@ public partial class VentaServiciosEnvioArmadoTests : IDisposable
         Assert.Equal(1, await _context.ServiciosVentaPrecios.CountAsync(s => s.Tipo == TipoServicioVenta.Armado1));
     }
 
+    /// <summary>
+    /// CFG-UX-01 B: guardar la pantalla sin cambios no crea filas para los servicios que siguen en su valor implícito (0, sin
+    /// costo, activo); antes nacían «Armado 4 a 6» en 0 y aparecían en «Precios en dólares». Lo que se cambia sí se guarda, y una
+    /// fila que ya existe se sigue actualizando aunque vuelva a 0.
+    /// </summary>
+    [Fact]
+    public async Task GuardarPrecios_SinCambios_NoCreaFilas_YLoQueCambiaSiSeGuarda()
+    {
+        // El constructor guardó envíos, armado 3 y armado 5; los armados 1, 2, 4 y 6 no tienen fila.
+        var sembrados = new[] { TipoServicioVenta.EnvioCiudad, TipoServicioVenta.EnvioRural, TipoServicioVenta.Armado3, TipoServicioVenta.Armado5 };
+        async Task<TipoServicioVenta[]> TiposConFilaAsync() =>
+            (await _context.ServiciosVentaPrecios.AsNoTracking().Select(s => s.Tipo).ToListAsync()).Order().ToArray();
+        var pantalla = (await _precios.ListarAsync()).Select(p => new ServicioVentaPrecioComando(p.Tipo, p.Precio, p.Activo, p.Costo)).ToList();
+        Assert.Equal(sembrados.Order().ToArray(), await TiposConFilaAsync());
+
+        await _precios.GuardarAsync(pantalla);
+        Assert.Equal(sembrados.Order().ToArray(), await TiposConFilaAsync());
+        Assert.Equal(PrecioArmado3, (await _precios.ListarAsync()).Single(p => p.Tipo == TipoServicioVenta.Armado3).Precio);
+
+        await _precios.GuardarAsync(pantalla.Select(c => c.Tipo switch
+        {
+            TipoServicioVenta.Armado1 => c with { Precio = 500m },
+            TipoServicioVenta.Armado2 => c with { Activo = false },
+            TipoServicioVenta.Armado4 => c with { Costo = 40m },
+            _ => c
+        }));
+        var cambiados = new[] { TipoServicioVenta.Armado1, TipoServicioVenta.Armado2, TipoServicioVenta.Armado4 };
+        Assert.Equal(sembrados.Concat(cambiados).Order().ToArray(), await TiposConFilaAsync());
+        Assert.DoesNotContain(TipoServicioVenta.Armado6, await TiposConFilaAsync());
+
+        await _precios.GuardarAsync(pantalla);
+        Assert.Equal(0m, (await _context.ServiciosVentaPrecios.AsNoTracking().SingleAsync(s => s.Tipo == TipoServicioVenta.Armado1)).Precio);
+        Assert.Equal(sembrados.Concat(cambiados).Order().ToArray(), await TiposConFilaAsync());
+    }
+
     // ── comprobante: los servicios se facturan como líneas propias ──────────
 
     [Fact]

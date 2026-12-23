@@ -414,15 +414,16 @@ public class DevolucionController : Controller
                     .Select(p => new SelectListItem(p.RazonSocial, p.Id.ToString()))
                     .ToList()
                 : null,
-            Cambio = await CambioPorEntregarAsync(devolucion),
+            Cambio = await CambioPorEntregarAsync(devolucion, cajaAbierta),
             SeLlevo = devolucion.Estado == EstadoDevolucion.Completada && DevolucionEstadoUi.EsCambio(devolucion.TipoResolucion)
                 ? await _devolucionService.ObtenerEntregadoEnCambioAsync(devolucion)
-                : null
+                : null,
+            DineroDelCambio = await _devolucionService.ObtenerDineroDelCambioAsync(devolucion)
         });
     }
 
     /// <summary>Lo que se entrega al completar un cambio aprobado, con lo ya cargado si el servidor rechazó el envío; null si no corresponde.</summary>
-    private async Task<CambioEntregaViewModel?> CambioPorEntregarAsync(Devolucion devolucion)
+    private async Task<CambioEntregaViewModel?> CambioPorEntregarAsync(Devolucion devolucion, bool cajaAbierta)
     {
         if (devolucion.Estado != EstadoDevolucion.Aprobada || !DevolucionEstadoUi.EsCambio(devolucion.TipoResolucion))
             return null;
@@ -434,16 +435,27 @@ public class DevolucionController : Controller
             Productos = await _devolucionService.ObtenerEntregaDeCambioAsync(devolucion, escrito),
             Escrito = escrito,
             Renglones = Math.Max(3, devolucion.Detalles.Count),
-            CantidadDevuelta = devolucion.Detalles.Sum(d => d.Cantidad)
+            CantidadDevuelta = devolucion.Detalles.Sum(d => d.Cantidad),
+            // La misma cuenta que al completar, con lo cargado: sin JavaScript (o al volver de un rechazo) la diferencia ya se ve.
+            Diferencia = await _devolucionService.ObtenerDiferenciaDeCambioAsync(devolucion, escrito),
+            Eleccion = EleccionEscrita(devolucion.Id),
+            CajaAbierta = cajaAbierta,
+            UrlDiferencia = Url.Action(nameof(CambioDiferencia), new { id = devolucion.Id })
         };
     }
 
-    /// <summary>Los renglones que quedaron guardados con el rechazo de <see cref="Completar"/> (ver <see cref="ConservaLoEscritoAttribute"/>).</summary>
+    /// <summary>Lo escrito con el rechazo de <see cref="Completar"/> (ver <see cref="ConservaLoEscritoAttribute"/>); null si no es de este formulario.</summary>
+    private IDictionary<string, string>? EscritoAlCompletar(int devolucionId) =>
+        TempData.Peek("Escrito") is IDictionary<string, string> escrito
+        && escrito["accion"] == nameof(Completar) && escrito["para"] == ParaQuien(devolucionId, User)
+            ? escrito
+            : null;
+
+    /// <summary>Los renglones que quedaron guardados con el rechazo de <see cref="Completar"/>.</summary>
     private List<CambioEntregaRenglon> CambioEscrito(int devolucionId)
     {
         var renglones = new List<CambioEntregaRenglon>();
-        if (TempData.Peek("Escrito") is not IDictionary<string, string> escrito
-            || escrito["accion"] != nameof(Completar) || escrito["para"] != ParaQuien(devolucionId, User))
+        if (EscritoAlCompletar(devolucionId) is not { } escrito)
             return renglones;
 
         for (var i = 0; escrito.TryGetValue($"seLleva[{i}].Codigo", out var codigo); i++)
@@ -458,6 +470,20 @@ public class DevolucionController : Controller
         return renglones;
 
         static int? Entero(string texto) => int.TryParse(texto, out var numero) ? numero : null;
+    }
+
+    /// <summary>Cómo se había elegido resolver la diferencia, si el servidor rechazó el envío.</summary>
+    private CambioDiferenciaEleccion? EleccionEscrita(int devolucionId)
+    {
+        if (EscritoAlCompletar(devolucionId) is not { } escrito)
+            return null;
+
+        return new CambioDiferenciaEleccion
+        {
+            Saldo = escrito.TryGetValue("diferencia.Saldo", out var saldo) && Enum.TryParse<SaldoDeCambio>(saldo, out var s) && Enum.IsDefined(s) ? s : null,
+            Medio = escrito.TryGetValue("diferencia.Medio", out var medio) && Enum.TryParse<TipoPago>(medio, out var m)
+                && m is TipoPago.Efectivo or TipoPago.Transferencia ? m : null
+        };
     }
 
     /// <summary>Mismo criterio que valida el servicio al registrar, aprobar y completar: acá solo se usa para avisar antes.</summary>
@@ -608,8 +634,9 @@ public class DevolucionController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [PermisoRequerido(Modulo = "devoluciones", Accion = "complete")]
-    [ConservaLoEscrito("seLleva*")]
-    public async Task<IActionResult> Completar(int id, byte[]? rowVersion, List<CambioEntregaRenglon>? seLleva = null)
+    [ConservaLoEscrito("seLleva*", "diferencia*")]
+    public async Task<IActionResult> Completar(
+        int id, byte[]? rowVersion, List<CambioEntregaRenglon>? seLleva = null, CambioDiferenciaEleccion? diferencia = null)
     {
         try
         {
@@ -619,9 +646,9 @@ public class DevolucionController : Controller
                 return RedirectToAction(nameof(Detalles), new { id });
             }
 
-            var devolucion = await _devolucionService.CompletarDevolucionAsync(id, rowVersion, seLleva);
+            var devolucion = await _devolucionService.CompletarDevolucionAsync(id, rowVersion, seLleva, diferencia);
             TempData["Success"] = DevolucionEstadoUi.EsCambio(devolucion.TipoResolucion)
-                ? "Devolución completada. Lo que se llevó el cliente ya salió del stock."
+                ? $"Devolución completada. Lo que se llevó el cliente ya salió del stock.{await FraseDelDineroAsync(devolucion)}"
                 : "Devolución completada.";
         }
         catch (Exception ex)
@@ -630,6 +657,60 @@ public class DevolucionController : Controller
         }
 
         return RedirectToAction(nameof(Detalles), new { id });
+    }
+
+    /// <summary>
+    /// Cómo se resolvió el dinero del cambio, para el aviso. Se lee después de completar: si esa lectura falla, la devolución ya quedó
+    /// completada y el aviso lo dice igual (el detalle muestra el resumen).
+    /// </summary>
+    private async Task<string> FraseDelDineroAsync(Devolucion devolucion)
+    {
+        try
+        {
+            var dinero = await _devolucionService.ObtenerDineroDelCambioAsync(devolucion);
+            return dinero is null ? "" : " " + dinero.Frase;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "La devolución {DevolucionId} quedó completada pero no se pudo leer cómo se resolvió el dinero", devolucion.Id);
+            return "";
+        }
+    }
+
+    /// <summary>
+    /// La diferencia de precio de un cambio por otro producto con lo que se está cargando, para mostrarla en el diálogo de completar. Es el mismo
+    /// cálculo que hace el servidor al completar y no escribe nada; la pantalla solo la muestra.
+    /// </summary>
+    [HttpGet]
+    [PermisoRequerido(Modulo = "devoluciones", Accion = "complete")]
+    public async Task<IActionResult> CambioDiferencia(int id, List<CambioEntregaRenglon>? seLleva = null)
+    {
+        var devolucion = await _devolucionService.ObtenerDevolucionAsync(id);
+        if (devolucion is not { Estado: EstadoDevolucion.Aprobada, TipoResolucion: TipoResolucionDevolucion.CambioOtroProducto })
+            return NotFound(new { success = false, message = "No hay un cambio por otro producto para completar." });
+
+        var calculo = (await _devolucionService.ObtenerDiferenciaDeCambioAsync(devolucion, seLleva ?? []))!;
+        var cajaAbierta = await _cajaService.ObtenerAperturaActivaParaUsuarioAsync(_currentUser.GetUsername()) is not null;
+        // Importes y textos salen del servidor: la pantalla solo los pinta.
+        return Json(new
+        {
+            success = true,
+            devuelto = calculo.ValorDevuelto,
+            seLleva = calculo.ValorSeLleva,
+            diferencia = calculo.Diferencia,
+            centavos = calculo.Centavos,
+            aCobrar = calculo.ACobrar,
+            saldo = calculo.SaldoADevolver,
+            saldoConTope = calculo.SaldoConTope,
+            saldoEnDolares = calculo.SaldoEnDolares?.MontoUsd,
+            admiteReembolso = calculo.AdmiteReembolso,
+            reembolsoPosible = calculo.ReembolsoPosible(cajaAbierta),
+            cajaAbierta,
+            bloqueo = calculo.Bloqueo,
+            cuenta = calculo.Cuenta,
+            ayudaReembolso = calculo.AyudaReembolso(cajaAbierta),
+            avisoCaja = calculo.AvisoCaja(cajaAbierta)
+        });
     }
 
     #endregion

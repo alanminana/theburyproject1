@@ -343,6 +343,11 @@
                             }
                         </ul>
                     }
+                    @if (Model.DineroDelCambio is { } dinero)
+                    {
+                        @* Leído de la caja y de la nota de crédito de esta devolución. *@
+                        <p data-testid="devolucion-diferencia" data-moneda-fija>@dinero.Frase</p>
+                    }
                 </div>
             }
         </section>

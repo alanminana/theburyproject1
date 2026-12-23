@@ -27,9 +27,20 @@ public interface IDevolucionService
     /// <summary>
     /// Completa una devolución aprobada: reingresa lo devuelto, reembolsa si corresponde y, si es un cambio, saca del stock lo que el
     /// cliente se lleva. <paramref name="seLleva"/> solo se usa en los cambios: por otro producto dice cuál y cuántos; por el mismo, solo
-    /// qué unidades.
+    /// qué unidades. En el cambio por otro producto, <paramref name="diferencia"/> trae la diferencia de precio que se vio y cómo se resuelve:
+    /// el servidor la recalcula con los precios de hoy y, si no coincide, rechaza para que se confirme de nuevo.
     /// </summary>
-    Task<Devolucion> CompletarDevolucionAsync(int id, byte[] rowVersion, IReadOnlyList<CambioEntregaRenglon>? seLleva = null);
+    Task<Devolucion> CompletarDevolucionAsync(
+        int id, byte[] rowVersion, IReadOnlyList<CambioEntregaRenglon>? seLleva = null, CambioDiferenciaEleccion? diferencia = null);
+
+    /// <summary>
+    /// Diferencia de precio de un cambio por otro producto con lo cargado en <paramref name="seLleva"/>, con el mismo cálculo que usa completar.
+    /// No escribe nada. Null si la devolución no es un cambio por otro producto.
+    /// </summary>
+    Task<CambioDiferencia?> ObtenerDiferenciaDeCambioAsync(Devolucion devolucion, IReadOnlyList<CambioEntregaRenglon>? seLleva);
+
+    /// <summary>Qué pasó con el dinero en un cambio por otro producto ya completado, leído de la caja y de la nota de crédito.</summary>
+    Task<CambioDinero?> ObtenerDineroDelCambioAsync(Devolucion devolucion);
 
     /// <summary>
     /// Lo que hay para entregar en un cambio, con su stock y sus unidades. Por el mismo producto sale de lo devuelto; por otro, de los

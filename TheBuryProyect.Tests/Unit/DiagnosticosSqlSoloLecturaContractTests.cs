@@ -22,7 +22,9 @@ public class DiagnosticosSqlSoloLecturaContractTests
         "documentos-diagnostico-referencias.sql",
         "documentos-cliente-rutas-compartidas.sql",
         "documentos-cliente-listado-archivos.sql",
-        "consulta-cuentas-2fa.sql"
+        "consulta-cuentas-2fa.sql",
+        // CRE-UX-01: simulación del vencimiento de ventas a crédito sin confirmar (la compara VencimientoCreditosSqlServerTests).
+        "creditos-vencimiento-simulacion.sql"
     };
 
     private static string LeerScript(string archivo)

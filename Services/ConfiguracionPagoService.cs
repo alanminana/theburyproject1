@@ -135,33 +135,6 @@ namespace TheBuryProject.Services
             };
         }
 
-        public async Task<IReadOnlyList<TarjetaGlobalAdminViewModel>> ListarTarjetasGlobalesAsync(int? configuracionPagoId = null)
-        {
-            var query = _context.ConfiguracionesTarjeta
-                .AsNoTracking()
-                .Where(t => !t.IsDeleted);
-
-            if (configuracionPagoId.HasValue)
-                query = query.Where(t => t.ConfiguracionPagoId == configuracionPagoId.Value);
-
-            var tarjetas = await query
-                .OrderBy(t => t.ConfiguracionPagoId)
-                .ThenBy(t => t.TipoTarjeta)
-                .ThenBy(t => t.NombreTarjeta)
-                .ToListAsync();
-
-            return tarjetas.Select(MapTarjetaGlobalAdmin).ToList();
-        }
-
-        public async Task<TarjetaGlobalAdminViewModel?> ObtenerTarjetaGlobalAsync(int id)
-        {
-            var tarjeta = await _context.ConfiguracionesTarjeta
-                .AsNoTracking()
-                .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
-
-            return tarjeta == null ? null : MapTarjetaGlobalAdmin(tarjeta);
-        }
-
         public async Task<TarjetaGlobalAdminViewModel> CrearTarjetaGlobalAsync(TarjetaGlobalCommandViewModel command)
         {
             ArgumentNullException.ThrowIfNull(command);
@@ -363,33 +336,97 @@ namespace TheBuryProject.Services
             return MapPlanGlobalAdmin(plan);
         }
 
-        public async Task<bool> EliminarTarjetaGlobalAsync(int id)
+        public const string AccionAuditoriaMedio = "MedioPagoGlobal";
+
+        /// <summary>
+        /// CFG-UX-01: hay un solo medio por tipo (índice único de <c>TipoPago</c>, que cuenta también los eliminados).
+        /// Si el tipo se había eliminado, vuelve la misma fila —conserva su id, su historial, las referencias de las ventas
+        /// y su configuración— con el nombre, la descripción y el estado pedidos; sus tarjetas y planes vuelven quitados,
+        /// porque la baja no guardó cuáles estaban en uso. Si el tipo ya está cargado, se rechaza con un mensaje.
+        /// </summary>
+        public async Task<MedioPagoAltaResultado> AgregarMedioPagoAsync(MedioPagoGlobalCommandViewModel command)
         {
-            var tarjeta = await _context.ConfiguracionesTarjeta
-                .FirstOrDefaultAsync(t => t.Id == id && !t.IsDeleted);
+            ArgumentNullException.ThrowIfNull(command);
 
-            if (tarjeta == null)
-                return false;
-
-            var ahora = DateTime.UtcNow;
-
-            var planes = await _context.ConfiguracionPagoPlanes
-                .Where(p => p.ConfiguracionTarjetaId == id && !p.IsDeleted)
-                .ToListAsync();
-
-            foreach (var plan in planes)
+            var (_, resultado) = await AgregarORecuperarMedioAsync(new ConfiguracionPago
             {
-                plan.IsDeleted = true;
-                plan.Activo = false;
-                plan.UpdatedAt = ahora;
+                TipoPago = command.TipoPago,
+                Nombre = command.Nombre.Trim(),
+                Descripcion = string.IsNullOrWhiteSpace(command.Descripcion) ? null : command.Descripcion.Trim(),
+                Activo = command.Activo
+            });
+            return resultado;
+        }
+
+        private async Task<(ConfiguracionPago Medio, MedioPagoAltaResultado Resultado)> AgregarORecuperarMedioAsync(ConfiguracionPago datos)
+        {
+            ValidarTipoPagoTarjetaNoPermitidoParaConfiguracionNueva(datos.TipoPago);
+
+            var existente = await _context.ConfiguracionesPago.FirstOrDefaultAsync(c => c.TipoPago == datos.TipoPago);
+            if (existente is { IsDeleted: false })
+                throw new InvalidOperationException(
+                    $"Ya hay un medio de pago de este tipo: «{existente.Nombre}». Elegilo en la lista para cambiarlo.");
+
+            if (existente == null)
+            {
+                _context.ConfiguracionesPago.Add(datos);
+                _auditoria?.AgregarEvento(ModuloAuditoriaPlanes, AccionAuditoriaMedio, nameof(ConfiguracionPago),
+                    $"Agregó el medio {datos.Nombre} ({datos.TipoPago}), {(datos.Activo ? "activo" : "inactivo")}.");
+                await GuardarAltaDeMedioAsync(datos.TipoPago);
+                return (datos, new MedioPagoAltaResultado(datos.Id, Recuperado: false, 0, 0));
             }
 
-            tarjeta.IsDeleted = true;
-            tarjeta.Activa = false;
-            tarjeta.UpdatedAt = ahora;
+            // Lo que se eliminó con el medio. Los planes tienen filtro global de eliminados; las tarjetas, no.
+            var tarjetas = await _context.ConfiguracionesTarjeta
+                .Where(t => t.ConfiguracionPagoId == existente.Id && t.IsDeleted)
+                .ToListAsync();
+            var planes = await _context.ConfiguracionPagoPlanes
+                .IgnoreQueryFilters()
+                .Where(p => p.ConfiguracionPagoId == existente.Id && p.IsDeleted)
+                .ToListAsync();
 
-            await _context.SaveChangesAsync();
-            return true;
+            existente.IsDeleted = false;
+            existente.Nombre = datos.Nombre;
+            existente.Descripcion = datos.Descripcion;
+            existente.Activo = datos.Activo;
+            foreach (var tarjeta in tarjetas)
+            {
+                tarjeta.IsDeleted = false;
+                tarjeta.Activa = false;
+            }
+            foreach (var plan in planes)
+            {
+                plan.IsDeleted = false;
+                plan.Activo = false;
+            }
+
+            _auditoria?.AgregarEvento(ModuloAuditoriaPlanes, AccionAuditoriaMedio, nameof(ConfiguracionPago),
+                $"Volvió a cargar el medio eliminado {existente.Nombre} ({existente.TipoPago}), {(existente.Activo ? "activo" : "inactivo")}: " +
+                $"{tarjetas.Count} tarjeta(s) y {planes.Count} plan(es) vuelven quitados.");
+            await GuardarAltaDeMedioAsync(existente.TipoPago);
+            return (existente, new MedioPagoAltaResultado(existente.Id, Recuperado: true, tarjetas.Count, planes.Count));
+        }
+
+        /// <summary>
+        /// Dos altas del mismo tipo a la vez: la segunda choca con el índice único (alta) o con el RowVersion (recuperación).
+        /// Se dice qué pasó en lugar del error de la base; cualquier otra falla sigue su curso.
+        /// </summary>
+        private async Task GuardarAltaDeMedioAsync(TipoPago tipo)
+        {
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex)
+            {
+                _context.ChangeTracker.Clear();
+                if (ex is not DbUpdateConcurrencyException
+                    && !await _context.ConfiguracionesPago.AsNoTracking().AnyAsync(c => c.TipoPago == tipo && !c.IsDeleted))
+                    throw;
+
+                _logger.LogWarning(ex, "Alta simultánea del medio de pago {TipoPago}", tipo);
+                throw new InvalidOperationException("Otra persona acaba de cargar este medio de pago. Recargá la página para verlo.");
+            }
         }
 
         public async Task<bool> EliminarMedioPagoAsync(int id)
@@ -416,6 +453,10 @@ namespace TheBuryProject.Services
             var tarjetas = await _context.ConfiguracionesTarjeta
                 .Where(t => t.ConfiguracionPagoId == id)
                 .ToListAsync();
+
+            _auditoria?.AgregarEvento(ModuloAuditoriaPlanes, AccionAuditoriaMedio, nameof(ConfiguracionPago),
+                $"Eliminó el medio {medio.Nombre} ({medio.TipoPago}) con {tarjetas.Count(t => !t.IsDeleted)} tarjeta(s) y " +
+                $"{planes.Count} plan(es). Se puede volver a cargar desde «Agregar medio».");
 
             foreach (var tarjeta in tarjetas)
             {
@@ -726,14 +767,15 @@ namespace TheBuryProject.Services
             return configuracion.TasaInteresMensualCreditoPersonal.Value;
         }
 
+        /// <summary>
+        /// Igual que <see cref="AgregarMedioPagoAsync"/>: si el tipo se había eliminado, vuelve la misma fila con el nombre,
+        /// la descripción y el estado pedidos, y conserva el resto de su configuración.
+        /// </summary>
         public async Task<ConfiguracionPagoViewModel> CreateAsync(ConfiguracionPagoViewModel viewModel)
         {
             ValidarTipoPagoTarjetaNoPermitidoParaConfiguracionNueva(viewModel.TipoPago);
 
-            var configuracion = _mapper.Map<ConfiguracionPago>(viewModel);
-
-            _context.ConfiguracionesPago.Add(configuracion);
-            await _context.SaveChangesAsync();
+            var (configuracion, _) = await AgregarORecuperarMedioAsync(_mapper.Map<ConfiguracionPago>(viewModel));
 
             return _mapper.Map<ConfiguracionPagoViewModel>(configuracion);
         }
@@ -984,6 +1026,11 @@ namespace TheBuryProject.Services
             var configCreditoPersonal = await _context.ConfiguracionesPago
                 .FirstOrDefaultAsync(c => c.TipoPago == TipoPago.CreditoPersonal);
 
+            // CFG-UX-01: con el medio eliminado, los valores generales se guardarían en una fila que nadie ve ni usa.
+            if (configCreditoPersonal is { IsDeleted: true } && config.DefaultsGlobales != null)
+                throw new InvalidOperationException(
+                    "El medio de pago Crédito personal está eliminado. Volvé a cargarlo en Medios de pago y después guardá esta configuración.");
+
             if (configCreditoPersonal == null && config.DefaultsGlobales != null)
             {
                 configCreditoPersonal = new ConfiguracionPago
@@ -998,7 +1045,10 @@ namespace TheBuryProject.Services
 
             if (configCreditoPersonal != null && config.DefaultsGlobales != null)
             {
-                configCreditoPersonal.TasaInteresMensualCreditoPersonal = config.DefaultsGlobales.TasaMensual;
+                // CFG-UX-01: vacío deja el recargo como está. Sin configurar (NULL) bloquea el crédito personal; antes la
+                // pantalla lo mostraba como 0 y, al guardar cualquier otra sección, lo dejaba en 0 y habilitaba el crédito.
+                if (config.DefaultsGlobales.TasaMensual.HasValue)
+                    configCreditoPersonal.TasaInteresMensualCreditoPersonal = config.DefaultsGlobales.TasaMensual;
                 configCreditoPersonal.GastosAdministrativosDefaultCreditoPersonal = config.DefaultsGlobales.GastosAdministrativos;
                 // Min/MaxCuotasDefaultCreditoPersonal quedaron como columnas legacy inertes (Micro-lote 4):
                 // la disponibilidad de cuotas sale solo de los planes activos. No se escriben.
