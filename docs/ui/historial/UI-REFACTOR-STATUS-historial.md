@@ -4178,9 +4178,10 @@ El servidor valida igual. Un tipo viejo que no está en la lista se conserva vis
   plantilla de contrato (Contratos) toma el tipo junto con el número; en solo lectura el selector se ve como los demás campos.
 - Documentos impresos: el tipo del cliente se imprime «D.N.I.», «L.E.», «Pasaporte», etc.; `empresa.titularTipoDocumento` (nueva) sigue
   diciendo «DNI» para un DNI y para los demás usa el mismo texto que el cliente. Un fiador sin tipo se imprime como antes. Las plantillas
-  guardadas con «D.N.I.» escrito a mano no se reescriben.
+  guardadas con «D.N.I.» escrito a mano no se reescriben (ver «Correcciones posteriores» para las que siguen con el texto por defecto).
 - CUIL: con CUIT, CUIL o CDI es el mismo número de documento también para los clientes guardados antes (que lo tienen vacío): el BCRA, la
   aptitud, la ficha y los documentos lo toman de ahí, sin modificar datos.
+- Fiador sin tipo: `fiador.tipoDocumento` imprime «D.N.I.» y el número tal cual, como el contrato por defecto anterior.
 
 **Esquema.** Migración aditiva `AddTiposDocumentoIdentidad`: `DniClienteLibre` pasa de 8 a 20 caracteres y se agregan las columnas de tipo
 en Ventas, Cotizaciones, Empresa y Plantillas de contrato (vacía equivale a DNI, así lo guardado sigue igual). La huella de la venta solo
@@ -4195,3 +4196,33 @@ consola. Pruebas xUnit y del arnés JS de los módulos tocados.
 **No validado en navegador.** `PlantillaContratoCredito/CreateEdit` y `ConfiguracionContratoCredito` editables (exigen SuperAdmin; cubiertas
 por pruebas HTTP), y un contrato de crédito impreso con cliente LE (cubierto por pruebas del motor de documentos). Falta la aceptación del
 propietario y un lector de pantalla real.
+
+### Correcciones posteriores (2026-12-23)
+
+Pedido del propietario: resolver los riesgos y pendientes de la tanda y los defectos de su informe.
+
+- **CUIL sin cargar.** El «00» + DNI + «0» con que el formulario guarda un CUIL vacío ya no se imprime en el contrato ni en los documentos,
+  ni se consulta al BCRA: `CuilHelper.EstaCargado` es la única regla (ficha, BCRA, aptitud, contrato y documentos).
+- **Misma persona con otro documento.** Alta, edición y «Completar datos del cliente» rechazan, con el nombre y el documento del otro cliente,
+  el mismo número en DNI, LE o LC, el DNI que va dentro de un CUIL/CUIT/CDI de persona física y el mismo CUIL/CUIT. En la edición solo se
+  controla si cambió el documento o el CUIL, así dos fichas que ya estaban duplicadas se siguen pudiendo editar.
+- **Ceros adelante.** DNI, LE y LC se guardan sin ceros adelante (sin bajar del mínimo del tipo) y la unicidad compara también las formas
+  guardadas con ceros.
+- **Cónyuge.** Un número sin tipo se guarda como DNI.
+- **CUIL opcional de Pasaporte, CI y Documento extranjero.** Si se carga, exige prefijo y dígito verificador (el error dice el correcto).
+- **Antigüedad laboral.** «Antigüedad» se guarda: columna nueva `Clientes.TiempoTrabajo` (migración aditiva `AddClienteTiempoTrabajo`, en el
+  preflight F6 y en la línea base del esquema).
+- **Puntaje inicial.** Un cliente nuevo arranca con puntaje 0, el de «cliente nuevo» de la tabla de cupos y el que da el recálculo sin
+  historial; con 1 quedaba con cupo $0.
+- **Plantillas.** `--configurar-documentos` le agrega una versión nueva, con el tipo de documento en variables, a una plantilla de contrato
+  que sigue exactamente con un texto por defecto anterior (reconocido por su huella); las editadas, las versiones anteriores y los documentos
+  emitidos no se tocan. El contrato legado tiene `{{COMPRADOR_TIPO_DOCUMENTO}}` y lo usa en el texto por defecto de una instalación nueva;
+  las plantillas legadas ya guardadas no se reescriben.
+- **Inventario › Nuevo producto.** En la solapa Stock, la casilla «Requiere número de serie» se marca según el «Control de serie por
+  defecto» de la categoría o la subcategoría elegida, y se puede cambiar antes de guardar; la edición no cambia. Al reabrir el alta ya no
+  quedan la categoría y la marca anteriores en los campos ocultos.
+
+**Validación.** Pruebas xUnit de las clases tocadas y del arnés JS del alta de producto; comparación del esquema en un SQL Server descartable
+(166 migraciones, sin novedades). Chromium en la previsualización propia: «Nuevo producto» a 390, 768, 1366 y 1920 (casilla con y sin el
+ajuste, al borrar la categoría, foco visible y al reabrir); edición de cliente a 1366 y 390 con la persona repetida y con el verificador del
+CUIL opcional; Antigüedad guardada y releída.
