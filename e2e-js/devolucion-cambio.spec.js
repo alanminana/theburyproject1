@@ -166,3 +166,32 @@ test('al cambiar la cantidad, la diferencia que se vio deja de valer hasta que l
     await expect(page.locator('[data-cambio-centavos]')).toHaveValue('5000');
     expect(consultas.at(-1)).toMatchObject({ 'seLleva[0].Cantidad': '2' });
 });
+
+test('una diferencia que llega después de editar no se usa: vale solo la de lo que quedó cargado', async ({ page }) => {
+    await montar(page, { cuenta: 'cobra', conBuscador: false });
+    // Cada consulta queda retenida hasta soltarla; la segunda trae otra cuenta para distinguirlas.
+    const retenidas = [];
+    await page.route(`${ORIGIN}/Devolucion/CambioDiferencia/7**`, async (route) => {
+        await new Promise((soltar) => retenidas.push(soltar));
+        const segunda = retenidas.length > 1;
+        await route.fulfill({ json: segunda
+            ? { ...CUENTAS.cobra, centavos: 10000, aCobrar: 100, cuenta: [{ concepto: 'Diferencia', importe: 'El cliente paga $ 100,00', nota: null, resultado: true }] }
+            : CUENTAS.cobra });
+    });
+
+    await page.getByLabel('Qué producto se lleva').fill('TV-5');
+    await expect.poll(() => retenidas.length).toBe(1);
+    await page.getByLabel('Cuántos se lleva').fill('2');
+    // La cuenta de 1 llega cuando en pantalla ya dice 2: no se pinta ni se envía.
+    const vieja = page.waitForResponse((r) => r.url().includes('seLleva%5B0%5D.Cantidad=1'));
+    retenidas[0]();
+    await vieja;
+    await page.evaluate(() => new Promise((listo) => setTimeout(listo, 0)));
+    expect(await page.locator('[data-cambio-centavos]').inputValue()).toBe('');
+    await expect(page.locator('[data-cambio-resumen]')).not.toContainText('50,00');
+
+    await expect.poll(() => retenidas.length).toBe(2);
+    retenidas[1]();
+    await expect(page.locator('[data-cambio-centavos]')).toHaveValue('10000');
+    await expect(page.locator('[data-cambio-resumen] .erp-cuenta__resultado')).toHaveText(/El cliente paga \$ 100,00/);
+});
