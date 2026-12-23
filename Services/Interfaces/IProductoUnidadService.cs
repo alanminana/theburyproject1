@@ -10,6 +10,9 @@ namespace TheBuryProject.Services.Interfaces
         /// Crea una unidad física individual para un producto.
         /// Genera CodigoInternoUnidad automáticamente.
         /// Registra movimiento inicial en el historial.
+        /// No deja más unidades en stock que el stock agregado: participa de la versión de fila del producto, así que si otra
+        /// operación cambia ese stock al mismo tiempo (una venta, un cambio, otra alta, una conciliación) no agrega nada y lanza
+        /// <see cref="InvalidOperationException"/> con un mensaje para recargar e intentar de nuevo.
         /// </summary>
         Task<ProductoUnidad> CrearUnidadAsync(
             int productoId,
@@ -21,7 +24,7 @@ namespace TheBuryProject.Services.Interfaces
         /// <summary>
         /// Crea varias unidades fisicas en una unica transaccion.
         /// Reutiliza la misma regla canonica de alta individual para codigo interno,
-        /// estado inicial e historial.
+        /// estado inicial e historial. Valida el lote entero antes de escribir: o se agregan todas o ninguna.
         /// </summary>
         Task<IReadOnlyList<ProductoUnidad>> CrearUnidadesAsync(
             int productoId,
@@ -40,6 +43,19 @@ namespace TheBuryProject.Services.Interfaces
         /// Consulta read-only: no modifica Producto.StockActual ni genera MovimientoStock.
         /// </summary>
         Task<ProductoUnidadConciliacionReadModel> ObtenerConciliacionPorProductoAsync(int productoId);
+
+        /// <summary>
+        /// Conciliación: lleva el stock agregado a la cantidad de unidades físicas en stock con un ajuste de Kardex
+        /// (referencia <c>ConciliacionUnidad:{productoId}</c>). <paramref name="haciaArriba"/> = true solo aplica cuando hay más
+        /// unidades que stock agregado; false, cuando hay menos. Lee el producto y cuenta sus unidades dentro de la misma
+        /// transacción que el ajuste, con la versión de fila del producto: si otra operación cambia el stock o las unidades
+        /// mientras tanto, no ajusta nada. Las unidades no cambian. Devuelve el stock agregado nuevo.
+        /// </summary>
+        Task<decimal> ConciliarStockConUnidadesAsync(
+            int productoId,
+            bool haciaArriba,
+            string motivo,
+            string? usuario = null);
 
         /// <summary>
         /// Retorna unidades activas de un producto aplicando filtros operativos de consulta.
@@ -94,6 +110,7 @@ namespace TheBuryProject.Services.Interfaces
         /// <summary>
         /// Reintegra una unidad a EnStock. Estado previo debe ser Faltante o Devuelta.
         /// Limpia VentaDetalleId, ClienteId y FechaVenta. Motivo obligatorio. Crea movimiento de historial.
+        /// Como el alta, participa de la versión de fila del producto (no cambia su stock agregado).
         /// </summary>
         Task<ProductoUnidad> ReintegrarAStockAsync(
             int productoUnidadId,
@@ -104,6 +121,7 @@ namespace TheBuryProject.Services.Interfaces
         /// Revierte una unidad de Vendida a EnStock (cancelación de venta).
         /// Limpia VentaDetalleId, ClienteId y FechaVenta. Motivo obligatorio. Crea movimiento de historial.
         /// origenReferencia permite registrar el ventaId de origen, ej: "CancelacionVenta:42".
+        /// Como el alta, participa de la versión de fila del producto (no cambia su stock agregado).
         /// </summary>
         Task<ProductoUnidad> RevertirVentaAsync(
             int productoUnidadId,
@@ -125,6 +143,7 @@ namespace TheBuryProject.Services.Interfaces
         /// Estado origen obligatorio: EnReparacion.
         /// Estados destino permitidos: EnStock, Baja, Devuelta.
         /// Motivo obligatorio. Registra ProductoUnidadMovimiento. No modifica stock agregado.
+        /// Con destino EnStock, como el alta, participa de la versión de fila del producto.
         /// </summary>
         Task<ProductoUnidad> FinalizarReparacionAsync(
             int productoUnidadId,

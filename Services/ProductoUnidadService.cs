@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using TheBuryProject.Data;
+using TheBuryProject.Models.Base;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
@@ -9,13 +11,26 @@ namespace TheBuryProject.Services
 {
     public class ProductoUnidadService : IProductoUnidadService
     {
+        /// <summary>
+        /// Lo que lee quien pierde la carrera con otra operación sobre el stock del mismo producto (una venta, un cambio, otra alta o
+        /// una conciliación): ni el texto del motor ni el de EF. La transacción se revirtió entera: no quedó nada a medias.
+        /// </summary>
+        internal const string MensajeStockCambiado =
+            "Otra operación acaba de cambiar el stock de este producto. Recargá la página y volvé a intentarlo.";
+
         private readonly AppDbContext _context;
         private readonly ILogger<ProductoUnidadService> _logger;
+        private readonly IMovimientoStockService? _movimientoStockService;
 
-        public ProductoUnidadService(AppDbContext context, ILogger<ProductoUnidadService> logger)
+        /// <param name="movimientoStockService">Solo lo usa la conciliación; las pruebas que no la ejercen pueden omitirlo.</param>
+        public ProductoUnidadService(
+            AppDbContext context,
+            ILogger<ProductoUnidadService> logger,
+            IMovimientoStockService? movimientoStockService = null)
         {
             _context = context;
             _logger = logger;
+            _movimientoStockService = movimientoStockService;
         }
 
         #region Crear unidad
@@ -27,74 +42,8 @@ namespace TheBuryProject.Services
             string? observaciones = null,
             string? usuario = null)
         {
-            var producto = await _context.Productos
-                .AsNoTracking()
-                .FirstOrDefaultAsync(p => p.Id == productoId);
-
-            if (producto == null)
-                throw new InvalidOperationException($"No existe el producto con Id {productoId}.");
-
-            if (producto.IsDeleted)
-                throw new InvalidOperationException($"El producto con Id {productoId} está eliminado.");
-
-            if (!string.IsNullOrWhiteSpace(numeroSerie))
-            {
-                var serieDuplicada = await _context.ProductoUnidades
-                    .AnyAsync(u => u.ProductoId == productoId
-                                && u.NumeroSerie == numeroSerie
-                                && !u.IsDeleted);
-
-                if (serieDuplicada)
-                    throw new InvalidOperationException(
-                        $"Ya existe una unidad activa con el número de serie '{numeroSerie}' para el producto {productoId}.");
-            }
-
-            var unidadesEnStock = await _context.ProductoUnidades
-                .CountAsync(u => u.ProductoId == productoId
-                              && u.Estado == EstadoUnidad.EnStock
-                              && !u.IsDeleted);
-
-            if (producto.StockActual <= 0)
-                throw new InvalidOperationException(
-                    "El stock lógico es 0. No hay unidades para registrar. Registrá una entrada en Kardex primero o usá Conciliación.");
-
-            if ((decimal)unidadesEnStock >= producto.StockActual)
-                throw new InvalidOperationException(
-                    "No podés agregar más unidades físicas porque ya registraste todas las unidades disponibles según el stock lógico. Usá Conciliación si encontraste una unidad adicional.");
-
-            var codigoInterno = await GenerarCodigoInternoAsync(productoId, producto.Codigo);
-
-            var unidad = new ProductoUnidad
-            {
-                ProductoId = productoId,
-                CodigoInternoUnidad = codigoInterno,
-                NumeroSerie = string.IsNullOrWhiteSpace(numeroSerie) ? null : numeroSerie,
-                Estado = EstadoUnidad.EnStock,
-                UbicacionActual = string.IsNullOrWhiteSpace(ubicacionActual) ? null : ubicacionActual,
-                Observaciones = string.IsNullOrWhiteSpace(observaciones) ? null : observaciones,
-                FechaIngreso = DateTime.UtcNow
-            };
-
-            var movimientoInicial = new ProductoUnidadMovimiento
-            {
-                EstadoAnterior = EstadoUnidad.EnStock,
-                EstadoNuevo = EstadoUnidad.EnStock,
-                Motivo = "Ingreso inicial de unidad",
-                OrigenReferencia = "AltaUnidad",
-                UsuarioResponsable = usuario,
-                FechaCambio = DateTime.UtcNow
-            };
-
-            unidad.Historial.Add(movimientoInicial);
-
-            _context.ProductoUnidades.Add(unidad);
-            await _context.SaveChangesAsync();
-
-            _logger.LogInformation(
-                "Unidad creada: {Codigo} para ProductoId {ProductoId}",
-                codigoInterno, productoId);
-
-            return unidad;
+            var unidades = await RegistrarAltaAsync(productoId, [numeroSerie], ubicacionActual, observaciones, usuario);
+            return unidades[0];
         }
 
         public async Task<IReadOnlyList<ProductoUnidad>> CrearUnidadesAsync(
@@ -107,28 +56,241 @@ namespace TheBuryProject.Services
             if (numerosSerie == null || numerosSerie.Count == 0)
                 throw new ArgumentException("Debe informar al menos una unidad para crear.", nameof(numerosSerie));
 
-            await using var transaction = await _context.Database.BeginTransactionAsync();
-            var unidades = new List<ProductoUnidad>();
+            return await RegistrarAltaAsync(productoId, numerosSerie.ToList(), ubicacionActual, observaciones, usuario);
+        }
+
+        /// <summary>
+        /// Alta de una o varias unidades EnStock. Regla UNI-11: nunca más unidades en stock que el stock agregado. La venta y el
+        /// cambio «sin número» validan su stock común (stock agregado menos unidades en stock) y lo descuentan con la versión de
+        /// fila del producto; el alta participa de esa misma versión (cierre funcional 2026-12-22, INV-UX-01):
+        /// 1. lee el producto en seguimiento ANTES de contar sus unidades;
+        /// 2. valida el lote entero (series y lugar) con lo leído;
+        /// 3. en una transacción escribe primero la fila del producto y recién después las unidades (el orden de bloqueo del
+        ///    proyecto: producto antes que unidades).
+        /// Si otra operación movió ese stock entre la lectura y la escritura, la escritura del producto choca con su versión y no
+        /// se agrega ninguna unidad: quien llega segundo recibe <see cref="MensajeStockCambiado"/>, nunca un error técnico.
+        /// </summary>
+        private async Task<IReadOnlyList<ProductoUnidad>> RegistrarAltaAsync(
+            int productoId,
+            IReadOnlyList<string?> numerosSerie,
+            string? ubicacionActual,
+            string? observaciones,
+            string? usuario)
+        {
+            // Escribe la fila del producto: ninguna conversión de moneda puede intercalarse. Antes de cualquier lectura.
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+            await using var transaction = await IniciarTransaccionSiHaceFaltaAsync();
+
+            var productoYaEnSeguimiento = EstaEnSeguimiento<Producto>(productoId);
+            var producto = await _context.Productos.FirstOrDefaultAsync(p => p.Id == productoId);
+
+            if (producto == null)
+                throw new InvalidOperationException($"No existe el producto con Id {productoId}.");
+
+            if (producto.IsDeleted)
+                throw new InvalidOperationException($"El producto con Id {productoId} está eliminado.");
+
+            var unidadesEnStock = await _context.ProductoUnidades
+                .CountAsync(u => u.ProductoId == productoId
+                              && u.Estado == EstadoUnidad.EnStock
+                              && !u.IsDeleted);
+
+            var seriesInformadas = numerosSerie
+                .Where(s => !string.IsNullOrWhiteSpace(s))
+                .Select(s => s!)
+                .Distinct()
+                .ToList();
+            var seriesExistentes = seriesInformadas.Count == 0
+                ? new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+                : (await _context.ProductoUnidades
+                    .Where(u => u.ProductoId == productoId
+                             && u.NumeroSerie != null
+                             && seriesInformadas.Contains(u.NumeroSerie)
+                             && !u.IsDeleted)
+                    .Select(u => u.NumeroSerie!)
+                    .ToListAsync())
+                  .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+            // Mismo orden de validación que el alta individual, unidad por unidad: el primer rechazo del lote es el que se informa.
+            var seriesDelLote = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < numerosSerie.Count; i++)
+            {
+                var numeroSerie = numerosSerie[i];
+                if (!string.IsNullOrWhiteSpace(numeroSerie)
+                    && (seriesExistentes.Contains(numeroSerie) || !seriesDelLote.Add(numeroSerie)))
+                    throw new InvalidOperationException(
+                        $"Ya existe una unidad activa con el número de serie '{numeroSerie}' para el producto {productoId}.");
+
+                if (producto.StockActual <= 0)
+                    throw new InvalidOperationException(
+                        "El stock lógico es 0. No hay unidades para registrar. Registrá una entrada en Kardex primero o usá Conciliación.");
+
+                if ((decimal)(unidadesEnStock + i) >= producto.StockActual)
+                    throw new InvalidOperationException(i == 0
+                        ? "No podés agregar más unidades físicas porque ya registraste todas las unidades disponibles según el stock lógico. Usá Conciliación si encontraste una unidad adicional."
+                        : $"Solo queda lugar para {i} {(i == 1 ? "unidad física" : "unidades físicas")} según el stock lógico y pediste {numerosSerie.Count}. No se agregó ninguna. Usá Conciliación si encontraste unidades adicionales.");
+            }
+
+            var codigos = await GenerarCodigosInternosAsync(productoId, producto.Codigo, numerosSerie.Count);
+            var unidades = numerosSerie
+                .Select((numeroSerie, i) => NuevaUnidad(productoId, codigos[i], numeroSerie, ubicacionActual, observaciones, usuario))
+                .ToList();
 
             try
             {
-                foreach (var numeroSerie in numerosSerie)
-                {
-                    unidades.Add(await CrearUnidadAsync(
-                        productoId,
-                        numeroSerie,
-                        ubicacionActual,
-                        observaciones,
-                        usuario));
-                }
+                // 1. La fila del producto (solo su fecha de actualización): cambia su versión. Una venta o un cambio que validó su
+                //    stock común antes de esta alta ya no puede descontarlo, y si fueron ellos los que escribieron primero, esta
+                //    escritura es la que falla.
+                producto.UpdatedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
 
-                await transaction.CommitAsync();
-                return unidades;
+                // 2. Las unidades, con su movimiento inicial.
+                _context.ProductoUnidades.AddRange(unidades);
+                await _context.SaveChangesAsync();
+
+                if (transaction != null)
+                    await transaction.CommitAsync();
             }
-            catch
+            catch (Exception ex) when (transaction != null && EsCarreraDelAlta(ex))
             {
-                await transaction.RollbackAsync();
-                throw;
+                await DescartarIntentoAsync(transaction, (producto, productoYaEnSeguimiento),
+                    unidades.SelectMany(u => u.Historial.Cast<object>().Append(u)).ToList());
+                _logger.LogWarning(ex,
+                    "Alta de unidades del producto {ProductoId}: otra operación cambió su stock al mismo tiempo. No se agregó ninguna.",
+                    productoId);
+                throw new InvalidOperationException(MensajeStockCambiado);
+            }
+
+            foreach (var unidad in unidades)
+            {
+                _logger.LogInformation(
+                    "Unidad creada: {Codigo} para ProductoId {ProductoId}",
+                    unidad.CodigoInternoUnidad, productoId);
+            }
+
+            return unidades;
+        }
+
+        private static ProductoUnidad NuevaUnidad(
+            int productoId,
+            string codigoInterno,
+            string? numeroSerie,
+            string? ubicacionActual,
+            string? observaciones,
+            string? usuario)
+        {
+            var unidad = new ProductoUnidad
+            {
+                ProductoId = productoId,
+                CodigoInternoUnidad = codigoInterno,
+                NumeroSerie = string.IsNullOrWhiteSpace(numeroSerie) ? null : numeroSerie,
+                Estado = EstadoUnidad.EnStock,
+                UbicacionActual = string.IsNullOrWhiteSpace(ubicacionActual) ? null : ubicacionActual,
+                Observaciones = string.IsNullOrWhiteSpace(observaciones) ? null : observaciones,
+                FechaIngreso = DateTime.UtcNow
+            };
+
+            unidad.Historial.Add(new ProductoUnidadMovimiento
+            {
+                EstadoAnterior = EstadoUnidad.EnStock,
+                EstadoNuevo = EstadoUnidad.EnStock,
+                Motivo = "Ingreso inicial de unidad",
+                OrigenReferencia = "AltaUnidad",
+                UsuarioResponsable = usuario,
+                FechaCambio = DateTime.UtcNow
+            });
+
+            return unidad;
+        }
+
+        /// <summary>
+        /// La carrera que pierde un alta: la versión de fila del producto cambió (otra venta, cambio, alta o conciliación), un
+        /// interbloqueo o un conflicto bajo instantáneas, o el índice único del código interno o del número de serie (otra alta
+        /// del mismo producto guardó primero).
+        /// </summary>
+        private static bool EsCarreraDelAlta(Exception ex) =>
+            VentaConcurrencia.EsCarreraConOtraOperacion(ex)
+            || (ex is DbUpdateException actualizacion && EsIndiceUnicoDeUnidad(actualizacion));
+
+        private static bool EsIndiceUnicoDeUnidad(DbUpdateException ex)
+        {
+            // SQL Server nombra el índice; SQLite, la tabla y la columna.
+            var mensaje = ex.InnerException?.Message ?? ex.Message;
+            return mensaje.Contains("UX_ProductoUnidades_CodigoInterno", StringComparison.OrdinalIgnoreCase)
+                || mensaje.Contains("UX_ProductoUnidades_NumeroSerie", StringComparison.OrdinalIgnoreCase)
+                || mensaje.Contains("ProductoUnidades.CodigoInternoUnidad", StringComparison.OrdinalIgnoreCase)
+                || mensaje.Contains("ProductoUnidades.NumeroSerie", StringComparison.OrdinalIgnoreCase);
+        }
+
+        #endregion
+
+        #region Conciliación
+
+        public async Task<decimal> ConciliarStockConUnidadesAsync(
+            int productoId,
+            bool haciaArriba,
+            string motivo,
+            string? usuario = null)
+        {
+            if (_movimientoStockService == null)
+                throw new InvalidOperationException("La conciliación necesita el servicio de movimientos de stock.");
+
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+            await using var transaction = await IniciarTransaccionSiHaceFaltaAsync();
+
+            var productoYaEnSeguimiento = EstaEnSeguimiento<Producto>(productoId);
+            Producto? producto = null;
+
+            try
+            {
+                // En seguimiento y ANTES de contar las unidades: el ajuste se guarda con la versión de fila leída acá. Si un alta,
+                // una venta o un cambio mueve el stock o las unidades mientras tanto, el ajuste falla en vez de fijar un stock
+                // calculado con datos viejos.
+                producto = await _context.Productos.FirstOrDefaultAsync(p => p.Id == productoId && !p.IsDeleted);
+                if (producto == null)
+                    throw new InvalidOperationException($"No existe el producto con Id {productoId}.");
+
+                var unidadesEnStock = await _context.ProductoUnidades
+                    .CountAsync(u => u.ProductoId == productoId
+                                  && u.Estado == EstadoUnidad.EnStock
+                                  && !u.IsDeleted);
+                var diferencia = producto.StockActual - unidadesEnStock;
+
+                if (diferencia == 0m)
+                    throw new InvalidOperationException("El stock ya esta conciliado. No se genero ningun ajuste.");
+
+                if (haciaArriba && diferencia > 0m)
+                    throw new InvalidOperationException(
+                        "Esta accion solo aplica cuando hay mas unidades fisicas disponibles que stock agregado.");
+
+                if (!haciaArriba && diferencia < 0m)
+                    throw new InvalidOperationException(
+                        "Esta accion solo aplica cuando el stock agregado es mayor que las unidades fisicas disponibles.");
+
+                var nuevoStock = (decimal)unidadesEnStock;
+                await _movimientoStockService.RegistrarAjusteAsync(
+                    productoId,
+                    TipoMovimiento.Ajuste,
+                    nuevoStock,
+                    $"ConciliacionUnidad:{productoId}",
+                    motivo,
+                    usuario);
+
+                if (transaction != null)
+                    await transaction.CommitAsync();
+
+                return nuevoStock;
+            }
+            catch (Exception ex) when (transaction != null && VentaConcurrencia.EsCarreraConOtraOperacion(ex))
+            {
+                // Interbloqueo o conflicto bajo instantáneas. La versión de fila la traduce el ajuste («El stock fue modificado…»).
+                var ajustesSinGuardar = _context.ChangeTracker.Entries<MovimientoStock>()
+                    .Where(e => e.State == EntityState.Added && e.Entity.ProductoId == productoId)
+                    .Select(e => (object)e.Entity)
+                    .ToList();
+                await DescartarIntentoAsync(transaction, producto is null ? null : (producto, productoYaEnSeguimiento), ajustesSinGuardar);
+                _logger.LogWarning(ex, "Conciliación del producto {ProductoId}: otra operación cambió su stock al mismo tiempo", productoId);
+                throw new InvalidOperationException(MensajeStockCambiado);
             }
         }
 
@@ -457,22 +619,21 @@ namespace TheBuryProject.Services
             if (string.IsNullOrWhiteSpace(motivo))
                 throw new ArgumentException("El motivo es obligatorio.", nameof(motivo));
 
-            var unidad = await CargarYValidarTransicionAsync(
+            var unidad = await VolverAEnStockAsync(
                 productoUnidadId,
                 new[] { EstadoUnidad.Faltante, EstadoUnidad.Devuelta },
-                EstadoUnidad.EnStock);
-
-            var estadoAnterior = unidad.Estado;
-            unidad.Estado = EstadoUnidad.EnStock;
-            unidad.VentaDetalleId = null;
-            unidad.ClienteId = null;
-            unidad.FechaVenta = null;
-
-            _context.ProductoUnidadMovimientos.Add(CrearMovimiento(
-                unidad.Id, estadoAnterior, EstadoUnidad.EnStock,
-                motivo, "AjusteUnidad:Reintegro", usuario));
-
-            await _context.SaveChangesAsync();
+                EstadoUnidad.EnStock,
+                u =>
+                {
+                    var estadoAnterior = u.Estado;
+                    u.Estado = EstadoUnidad.EnStock;
+                    u.VentaDetalleId = null;
+                    u.ClienteId = null;
+                    u.FechaVenta = null;
+                    return CrearMovimiento(
+                        u.Id, estadoAnterior, EstadoUnidad.EnStock,
+                        motivo, "AjusteUnidad:Reintegro", usuario);
+                });
 
             _logger.LogInformation(
                 "Unidad {Codigo} reintegrada a stock. Motivo: {Motivo}",
@@ -490,22 +651,21 @@ namespace TheBuryProject.Services
             if (string.IsNullOrWhiteSpace(motivo))
                 throw new ArgumentException("El motivo es obligatorio.", nameof(motivo));
 
-            var unidad = await CargarYValidarTransicionAsync(
+            var unidad = await VolverAEnStockAsync(
                 productoUnidadId,
                 new[] { EstadoUnidad.Vendida },
-                EstadoUnidad.EnStock);
-
-            var estadoAnterior = unidad.Estado;
-            unidad.Estado = EstadoUnidad.EnStock;
-            unidad.VentaDetalleId = null;
-            unidad.ClienteId = null;
-            unidad.FechaVenta = null;
-
-            _context.ProductoUnidadMovimientos.Add(CrearMovimiento(
-                unidad.Id, estadoAnterior, EstadoUnidad.EnStock,
-                motivo, origenReferencia ?? "CancelacionVenta", usuario));
-
-            await _context.SaveChangesAsync();
+                EstadoUnidad.EnStock,
+                u =>
+                {
+                    var estadoAnterior = u.Estado;
+                    u.Estado = EstadoUnidad.EnStock;
+                    u.VentaDetalleId = null;
+                    u.ClienteId = null;
+                    u.FechaVenta = null;
+                    return CrearMovimiento(
+                        u.Id, estadoAnterior, EstadoUnidad.EnStock,
+                        motivo, origenReferencia ?? "CancelacionVenta", usuario);
+                });
 
             _logger.LogInformation(
                 "Unidad {Codigo} revertida a EnStock por cancelación. Motivo: {Motivo}",
@@ -530,25 +690,36 @@ namespace TheBuryProject.Services
                     $"Los estados permitidos son: EnStock, Baja, Devuelta.",
                     nameof(estadoDestino));
 
-            var unidad = await CargarYValidarTransicionAsync(
-                productoUnidadId,
-                new[] { EstadoUnidad.EnReparacion },
-                estadoDestino);
+            ProductoUnidadMovimiento Finalizar(ProductoUnidad u)
+            {
+                var estadoAnterior = u.Estado;
+                u.Estado = estadoDestino;
+                return CrearMovimiento(
+                    u.Id, estadoAnterior, estadoDestino,
+                    motivo,
+                    $"FinalizacionReparacion:{u.Id}",
+                    usuario);
+            }
 
-            var estadoAnterior = unidad.Estado;
-            unidad.Estado = estadoDestino;
-
-            _context.ProductoUnidadMovimientos.Add(CrearMovimiento(
-                unidad.Id, estadoAnterior, estadoDestino,
-                motivo,
-                $"FinalizacionReparacion:{unidad.Id}",
-                usuario));
-
-            await _context.SaveChangesAsync();
+            ProductoUnidad unidad;
+            if (estadoDestino == EstadoUnidad.EnStock)
+            {
+                unidad = await VolverAEnStockAsync(productoUnidadId, new[] { EstadoUnidad.EnReparacion }, estadoDestino, Finalizar);
+            }
+            else
+            {
+                // A Baja o Devuelta la unidad no suma al stock común: no participa de la versión del producto.
+                unidad = await CargarYValidarTransicionAsync(
+                    productoUnidadId,
+                    new[] { EstadoUnidad.EnReparacion },
+                    estadoDestino);
+                _context.ProductoUnidadMovimientos.Add(Finalizar(unidad));
+                await _context.SaveChangesAsync();
+            }
 
             _logger.LogInformation(
                 "Reparación finalizada: unidad {Codigo} pasó de {EstadoAnterior} a {EstadoDestino}. Motivo: {Motivo}",
-                unidad.CodigoInternoUnidad, estadoAnterior, estadoDestino, motivo);
+                unidad.CodigoInternoUnidad, EstadoUnidad.EnReparacion, estadoDestino, motivo);
 
             return unidad;
         }
@@ -602,6 +773,111 @@ namespace TheBuryProject.Services
             return unidad;
         }
 
+        /// <summary>
+        /// Una unidad que vuelve a EnStock sin mover el stock agregado (reintegro, fin de reparación, reversión de una venta) achica el
+        /// stock común que la venta y el cambio «sin número» validan con la versión de fila del producto. Igual que el alta: primero
+        /// la fila del producto y después la unidad, en una transacción (la del llamador, si ya hay una). No valida lugar: si queda
+        /// más de una unidad que stock agregado, se resuelve con Conciliación.
+        /// </summary>
+        private async Task<ProductoUnidad> VolverAEnStockAsync(
+            int productoUnidadId,
+            EstadoUnidad[] estadosPermitidos,
+            EstadoUnidad estadoDestino,
+            Func<ProductoUnidad, ProductoUnidadMovimiento> aplicar)
+        {
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_context);
+            await using var transaction = await IniciarTransaccionSiHaceFaltaAsync();
+
+            var unidadYaEnSeguimiento = EstaEnSeguimiento<ProductoUnidad>(productoUnidadId);
+            var unidad = await CargarYValidarTransicionAsync(productoUnidadId, estadosPermitidos, estadoDestino);
+
+            // Dentro de una venta o un reclamo el producto ya suele estar en seguimiento (acaban de mover su stock): se reutiliza
+            // esa instancia, con la versión que ellos guardaron.
+            var productoYaEnSeguimiento = EstaEnSeguimiento<Producto>(unidad.ProductoId);
+            var producto = await _context.Productos.FirstAsync(p => p.Id == unidad.ProductoId);
+            ProductoUnidadMovimiento? movimiento = null;
+
+            try
+            {
+                producto.UpdatedAt = DateTime.UtcNow;
+                await _context.SaveChangesAsync();
+
+                movimiento = aplicar(unidad);
+                _context.ProductoUnidadMovimientos.Add(movimiento);
+                await _context.SaveChangesAsync();
+
+                if (transaction != null)
+                    await transaction.CommitAsync();
+
+                return unidad;
+            }
+            catch (Exception ex) when (transaction != null && VentaConcurrencia.EsCarreraConOtraOperacion(ex))
+            {
+                // Con transacción del llamador (venta, reclamo) la excepción sigue tal cual: la traduce y revierte quien la abrió.
+                await DescartarIntentoAsync(transaction, (producto, productoYaEnSeguimiento),
+                    movimiento is null ? [] : [movimiento]);
+                await SoltarOReleerAsync(unidad, unidadYaEnSeguimiento);
+                _logger.LogWarning(ex,
+                    "Unidad {ProductoUnidadId}: otra operación cambió el stock del producto {ProductoId} al mismo tiempo. No se cambió nada.",
+                    productoUnidadId, unidad.ProductoId);
+                throw new InvalidOperationException(MensajeStockCambiado);
+            }
+        }
+
+        private async Task<IDbContextTransaction?> IniciarTransaccionSiHaceFaltaAsync() =>
+            _context.Database.CurrentTransaction != null
+                ? null
+                : await _context.Database.BeginTransactionAsync();
+
+        private bool EstaEnSeguimiento<T>(int id) where T : AuditableEntity =>
+            _context.ChangeTracker.Entries<T>().Any(e => e.Entity.Id == id);
+
+        /// <summary>
+        /// Revierte la transacción propia y deja el contexto como antes del intento: suelta lo agregado y el producto (o lo relee si el
+        /// llamador ya lo tenía en seguimiento), sin desvincular el resto.
+        /// </summary>
+        private async Task DescartarIntentoAsync(
+            IDbContextTransaction transaction,
+            (Producto Entidad, bool YaEnSeguimiento)? producto,
+            IReadOnlyCollection<object> agregadas)
+        {
+            try { await transaction.RollbackAsync(); }
+            catch (Exception ex) { _logger.LogWarning(ex, "Rollback fallido (la conexión pudo cerrarse)"); }
+            try { await transaction.DisposeAsync(); }
+            catch (Exception ex) { _logger.LogWarning(ex, "No se pudo liberar la transacción"); }
+
+            foreach (var entidad in agregadas)
+                Soltar(entidad);
+
+            if (producto is { } p)
+                await SoltarOReleerAsync(p.Entidad, p.YaEnSeguimiento);
+        }
+
+        private async Task SoltarOReleerAsync(object entidad, bool yaEnSeguimiento)
+        {
+            if (yaEnSeguimiento)
+            {
+                try
+                {
+                    await _context.Entry(entidad).ReloadAsync();
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogWarning(ex, "No se pudo releer {Entidad} después de descartar el intento", entidad.GetType().Name);
+                }
+            }
+
+            Soltar(entidad);
+        }
+
+        private void Soltar(object entidad)
+        {
+            var entry = _context.Entry(entidad);
+            if (entry.State != EntityState.Detached)
+                entry.State = EntityState.Detached;
+        }
+
         private static ProductoUnidadMovimiento CrearMovimiento(
             int productoUnidadId,
             EstadoUnidad estadoAnterior,
@@ -625,24 +901,25 @@ namespace TheBuryProject.Services
         #region Generación de código interno
 
         /// <summary>
-        /// Genera el siguiente CodigoInternoUnidad para el producto.
+        /// Genera los siguientes <paramref name="cantidad"/> CodigoInternoUnidad del producto.
         /// Formato: {ProductoCodigo}-U-{NNNN}
         /// El correlativo se calcula sobre el total histórico (incluye soft-deleted)
         /// para garantizar que el código sea siempre creciente y no colisione con
         /// registros activos previos.
         /// </summary>
-        private async Task<string> GenerarCodigoInternoAsync(int productoId, string productoCodigo)
+        private async Task<IReadOnlyList<string>> GenerarCodigosInternosAsync(int productoId, string productoCodigo, int cantidad)
         {
             var total = await _context.ProductoUnidades
                 .IgnoreQueryFilters()
                 .CountAsync(u => u.ProductoId == productoId);
 
-            var secuencia = total + 1;
             var baseCodigo = string.IsNullOrWhiteSpace(productoCodigo)
                 ? productoId.ToString()
                 : productoCodigo;
 
-            return $"{baseCodigo}-U-{secuencia:D4}";
+            return Enumerable.Range(total + 1, cantidad)
+                .Select(secuencia => $"{baseCodigo}-U-{secuencia:D4}")
+                .ToList();
         }
 
         #endregion

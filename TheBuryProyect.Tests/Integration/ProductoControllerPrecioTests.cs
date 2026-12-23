@@ -52,19 +52,19 @@ public class ProductoControllerPrecioTests : IDisposable
             new StubHistoricoPrecioCtrlTest(),
             stubUser,
             resolver);
+        var movimientoStockService = new MovimientoStockService(
+            _context,
+            NullLogger<MovimientoStockService>.Instance);
         var productoUnidadService = new ProductoUnidadService(
             _context,
-            NullLogger<ProductoUnidadService>.Instance);
+            NullLogger<ProductoUnidadService>.Instance,
+            movimientoStockService);
 
         var precioService = new PrecioService(_context, NullLogger<PrecioService>.Instance, stubUser, config);
         var catalogLookup = new StubCatalogLookupCtrlTest();
         var catalogoService = new CatalogoService(
             catalogLookup, productoService, precioService, resolver,
             NullLogger<CatalogoService>.Instance, stubUser);
-
-        var movimientoStockService = new MovimientoStockService(
-            _context,
-            NullLogger<MovimientoStockService>.Instance);
 
         var mapper = new MapperConfiguration(
             cfg => cfg.AddProfile<MappingProfile>(),
