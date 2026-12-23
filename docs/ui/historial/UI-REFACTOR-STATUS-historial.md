@@ -4077,3 +4077,69 @@ posterior.
 
 **Sin validar:** Firefox y WebKit (quedan para el CI), lector de pantalla real, el dibujo del PDF en el visor y la vista previa del contrato
 con una venta real.
+
+## Cierre funcional / Inventario, Medios de pago, Cambios y Créditos sin confirmar (2026-12-23)
+
+Tanda `task/cierre-funcional` (desde `15012f6a`): los pendientes funcionales que dejaron #431 y #432. Sin migraciones. Decisiones del
+propietario del 2026-12-22: el cambio compara los precios de hoy de los dos productos; la diferencia se cobra en efectivo o por transferencia;
+el vencimiento alcanza el plan elegido sin contrato y los créditos sin venta vigente; se retiran los cinco endpoints sin consumidores.
+
+**INV-UX-01, alta de unidades físicas.** Agregar unidades ya no puede dejar más unidades en stock que el stock del producto. Si al mismo
+tiempo una venta, un cambio, otra alta o una conciliación cambia ese stock, gana una sola operación; la otra avisa «Otra operación acaba de
+cambiar el stock de este producto. Recargá la página y volvé a intentarlo.» sin dejar nada a medias. Varias unidades juntas entran todas o
+ninguna («Solo queda lugar para N…»). La conciliación cuenta las unidades y ajusta el stock en un mismo paso. Causa raíz: el alta leía el
+producto sin seguimiento y nunca tocaba su versión de fila.
+
+**CFG-UX-01, Medios de pago, Crédito personal y Envíos.**
+- Un medio eliminado se vuelve a cargar desde «Agregar medio»: vuelve la misma fila, con su historial, y sus tarjetas y cuotas quedan en
+  «Quitado» para elegir cuáles volver a usar (la baja no guardó cuáles estaban activas). Si el tipo ya existe, el mensaje lo dice; ningún
+  error de la base llega a la pantalla. La baja y la recuperación quedan auditadas.
+- Recargo general de crédito personal sin configurar: se muestra «Sin configurar» y guardar otra parte de la página ya no lo pasa a 0 (antes
+  habilitaba financiar al 0 % los planes que lo heredan). Con un valor escrito, el campo vuelve a ser obligatorio.
+- Guardar Envíos y armados sin cambios ya no crea filas en 0.
+- Retirados `ListarTarjetasGlobales`, `ObtenerTarjetaGlobal`, `GetTarjetaConfig`, `CalcularCuotas` y `EliminarTarjetaGlobal` (sin
+  consumidores según el historial de Git; responden 404).
+
+**VTA-UX-01, cambio por otro producto.** Al completar, el diálogo muestra lo que devuelve y lo que se lleva, los dos a precio de hoy, y la
+diferencia (la calcula el servidor). Si cuesta más, el cliente paga en efectivo (entra a la caja) o por transferencia (pendiente de
+acreditar, como en una venta). Si cuesta menos, se le devuelve el saldo, nunca más de lo que pagó, en efectivo o con nota de crédito; una
+venta que no se cobró por caja solo admite la nota. Si cuesta lo mismo, no se mueve dinero. Si el precio cambió desde que se mostró, pide
+confirmar de nuevo; una venta pactada en dólares solo admite el cambio del mismo precio. El detalle del cambio dice cómo se resolvió y la
+auditoría guarda los valores. El comprobante fiscal de la diferencia lo emite el sistema fiscal.
+
+**CRE-UX-01, ventas a crédito sin confirmar.** Página nueva en Configuración › Créditos y mora › «Ventas a crédito sin confirmar»
+(`/VencimientoCreditos`): se elige a los cuántos días sin movimiento se cancela sola una venta a crédito que nadie terminó (vacío o 0 la
+apaga; máximo 90; queda auditado) y se ve, sin cambiar nada, qué pasaría hoy: cuáles se cancelarían, cuáles hay que revisar a mano, cuáles
+no vencen y por qué, y el cupo que quedaría libre. El vencimiento automático sigue apagado en todas las instalaciones y la pantalla lo
+dice; con `configuracion.view` es de solo lectura. Alcance (decisión del propietario): la venta sin plan, la venta con plan elegido y sin
+contrato, y el crédito sin confirmar cuya venta ya no lo usa (cancelada, eliminada o pasada a otro medio); lo que tiene contrato, anticipo,
+cobros, factura o crédito confirmado no vence, y los créditos sin venta se revisan a mano. Una venta vencida dice «Venció sin actividad
+(N días)» en el listado, el encabezado y el historial; el crédito muestra la fecha y el motivo de su cancelación. Eliminar una venta «Por
+confirmar» ahora libera el crédito que reservaba (antes quedaba ocupando cupo). Causas raíz: la regla vieja descartaba toda venta preparada
+en una caja abierta (todas desde la fase 4.9), no veía el plan sin contrato ni los créditos en dólares, y la baja de la venta no liberaba
+el crédito. Para la base real, `scripts/sql/creditos-vencimiento-simulacion.sql` da la misma lista en solo lectura.
+
+**Validación (INV, CFG y VTA).** Pruebas focalizadas .NET de los tres frentes sobre la rama integrada (2.193 superadas, 0 fallidas) y
+concurrencia en SQL Server con RCSI apagado y encendido (`[INV-01]`..`[INV-05]`, `[VTA-01]`..`[VTA-04]`, 16/16 en cada modo). En la
+previsualización con datos sintéticos (Chromium): los cinco casos del cambio (más caro en efectivo y por transferencia, más barato en
+efectivo y con nota de crédito, mismo precio) a 390, 768, 1366 y 1920 px, con la caja y la nota verificadas en la base; sin caja abierta, el
+rechazo con su aviso y «Abrir caja»; axe sin violaciones en el diálogo; recuperar el medio y «Volver a usar» su tarjeta; el recargo
+«Sin configurar» en solo lectura y como SuperAdmin (guardar otra sección lo conserva en NULL; 0 se guarda); Envíos sin cambios no escribe;
+el lote de unidades que no entra se rechaza entero y el que entra se carga. Consola sin errores.
+
+**Presentación de CRE-UX-01.** La tabla de la simulación es una tabla real que en el teléfono pasa a tarjetas (`data-erp-cards`).
+El último movimiento va bajo la venta y el crédito, como en Tickets (STANDARD, tablas), para que a 768 px entren todas las columnas
+sin desplazarse. La autorización pendiente que se cerraría figura dentro de Estado. En el historial de la venta (y de la devolución,
+que usa la misma lista), el motivo que ocupa las dos columnas ya no le quita ancho al nombre del paso ni a la fecha
+(`contain: inline-size` en el párrafo; la fecha conserva `minmax(max-content, 1fr)`).
+
+**Validación (CRE y tanda completa).** Rama integrada: suite .NET completa con 11.988 correctas y 0 fallas (03c70f12). Todas las clases
+SQL Server del workflow `fin-dev-sqlserver.yml` sobre LocalDB, con RCSI 0 y 1: 348 de 348 por modo, incluidas INV-01..05, VTA-01..04 y
+CRE-01..05. Pruebas focalizadas de pantalla, contratos, CSP, ayuda y devolución (797 correctas sobre f5ea797a), harness e2e-js
+completo (542, `verificar-harness` OK), `has-pending-model-changes` sin cambios, `css:check` y `git diff --check`. En Chromium
+(previsualización :5310, datos sintéticos `CFPREV`), a 390, 768, 1366 y 1920 px: la simulación sin desbordes, con 4 que vencerían,
+2 para revisar a mano y 2 que no vencen; el plazo (91 rechazado, 10 guardado y auditado, vacío lo apaga, 7 restaurado); el modo de solo
+lectura con `configuracion.view` (un POST con token no cambia nada); la venta vencida por el servicio real (`V-CFPREV-CRE-08`) en el
+listado, el encabezado y el historial; el crédito cancelado con su fecha y motivo; y el historial de la devolución. axe (WCAG 2.1 AA)
+sin violaciones en `/VencimientoCreditos`, el detalle de la venta y el de la devolución, y consola sin errores propios. Falta la
+aceptación del propietario y un lector de pantalla real.
