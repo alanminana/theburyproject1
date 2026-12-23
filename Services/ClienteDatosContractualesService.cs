@@ -122,6 +122,12 @@ namespace TheBuryProject.Services
             var documentoCambio = !conservaDocumento && (cliente.TipoDocumento != limpio.TipoDocumento
                 || TiposDocumentoIdentidad.NormalizarNumero(cliente.TipoDocumento, cliente.NumeroDocumento) != limpio.NumeroDocumento);
 
+            // Al completar el documento, dos guardados a la vez con el mismo CUIL se serializan como en el alta y la edición.
+            await using var transaccionCuil = documentoCambio
+                ? await ClienteConcurrencia.SerializarPorCuilAsync(
+                    _context, CuilHelper.Efectivo(limpio.TipoDocumento, limpio.NumeroDocumento, cliente.CuilCuit))
+                : null;
+
             // Mismo criterio que el alta y la edición: compara contra la forma normalizada de lo ya guardado.
             if (documentoCambio && await ClienteService.MismoDocumento(_context.Clientes, limpio.TipoDocumento, limpio.NumeroDocumento)
                     .AnyAsync(c => c.Id != cliente.Id && !c.IsDeleted))
@@ -158,6 +164,8 @@ namespace TheBuryProject.Services
             try
             {
                 await _context.SaveChangesAsync();
+                if (transaccionCuil != null)
+                    await transaccionCuil.CommitAsync();
             }
             catch (DbUpdateConcurrencyException ex)
             {

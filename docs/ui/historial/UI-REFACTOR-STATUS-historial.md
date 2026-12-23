@@ -4206,10 +4206,13 @@ Pedido del propietario: resolver los riesgos y pendientes de la tanda y los defe
   CUIL se completa con ceros y la consulta falla; la aptitud lo evalúa como consulta fallida (requiere autorización, no «no apto»).
 - **Misma persona con otro documento (decisión del propietario).** Alta, edición y «Completar datos del cliente» rechazan solo el mismo
   CUIL/CUIT/CDI cargado, con el nombre y el documento del otro cliente; el mismo tipo y número de documento se sigue rechazando como antes.
-  El mismo número de persona con otro documento (el mismo DNI, LE o LC, o ese número dentro de un CUIT o CUIL de persona física) se guarda
-  y queda marcado como **posible duplicado** mientras alguno de los dos no tenga el CUIL correcto: insignia en el listado (tabla y
-  tarjeta), aviso en la ficha con enlace al otro cliente y aviso al guardar desde el modal. Con los dos CUIL cargados y distintos no se marca;
-  con el mismo, no se puede guardar; dar de baja uno quita la marca. Un CDI solo cuenta entero (sus números del medio no son un DNI). En la
+  El mismo número de persona con otro documento (el mismo DNI, LE o LC, o ese número dentro de un CUIT o CUIL de persona física, también el
+  CUIL cargado junto a un pasaporte, una CI o un documento extranjero) se guarda y queda marcado como **posible duplicado**: insignia en el
+  listado (tabla y tarjeta), aviso en la ficha con enlace al otro cliente y aviso al guardar desde el modal. Un número de documento es de una
+  sola persona, así que la marca sigue aunque los dos tengan un CUIL válido y distinto (uno tiene el prefijo o el número mal, revisión T5);
+  con el mismo CUIL no se puede guardar; corregir el documento que está mal o dar de baja uno quita la marca. Dos guardados a la vez con el
+  mismo CUIL se serializan con un lock de aplicación en SQL Server (`ClienteConcurrencia.SerializarPorCuilAsync`, revisión T3) y la búsqueda
+  de la marca es por igualdad con índice (`CuilHelper.CuilesDePersona`, revisión T2). Un CDI solo cuenta entero (sus números del medio no son un DNI). En la
   edición, un documento que no cambió queda como estaba guardado, así dos fichas gemelas que ya existían («07123456» y «7123456») se siguen
   pudiendo editar y completar.
 - **Ceros adelante.** DNI, LE y LC se guardan sin ceros adelante (sin bajar del mínimo del tipo) y la unicidad compara también las formas

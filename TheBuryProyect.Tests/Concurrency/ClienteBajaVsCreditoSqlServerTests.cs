@@ -2,6 +2,7 @@ using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
@@ -614,5 +615,72 @@ public class ClienteBajaVsCreditoSqlServerTests : IClassFixture<ClienteBajaSqlHo
         Assert.StartsWith("RECHAZADA", rBaja);
         Assert.False(eliminado);
         Assert.Equal(1, creditos);
+    }
+
+    private Task<string> AltaCliente(string tipo, string numero, string? cuil, GatePlan? plan = null) =>
+        Task.Run(async () =>
+        {
+            try
+            {
+                ConcGateInterceptor.Plan.Value = plan;
+                using var scope = _fx.Services.CreateScope();
+                var svc = scope.ServiceProvider.GetRequiredService<IClienteService>();
+                var cliente = await svc.CreateAsync(new Cliente
+                {
+                    Nombre = "Cuil",
+                    Apellido = "Concurrente",
+                    TipoDocumento = tipo,
+                    NumeroDocumento = numero,
+                    CuilCuit = cuil,
+                    Email = $"{numero}@test.invalid",
+                    Telefono = "1100000000",
+                    Domicilio = "Calle 1",
+                    Localidad = "CABA",
+                    Provincia = "CABA",
+                    CodigoPostal = "1000",
+                    Activo = true
+                });
+                return $"OK({cliente.Id})";
+            }
+            catch (InvalidOperationException ex)
+            {
+                return "RECHAZADA: " + ex.Message;
+            }
+            catch (Exception ex)
+            {
+                return Clasificar(ex);
+            }
+            finally
+            {
+                ConcGateInterceptor.Plan.Value = null;
+            }
+        });
+
+    // Revisión T3 (2026-12-23): sin el lock del CUIL, la segunda alta controlaba mientras la primera todavía no había insertado y se
+    // guardaban las dos. Distinto tipo y número (DNI y CUIT) para que no las frene antes el índice único del documento.
+    [SqlServerConcFact(DisplayName = "H-24 [BAJA-10] dos altas a la vez con el mismo CUIL (DNI y CUIT): la segunda espera a la primera y se rechaza; queda un solo cliente con ese CUIL")]
+    public async Task DosAltasConElMismoCuil_LaSegundaEsperaYSeRechaza()
+    {
+        var dni = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var cuil = CuilHelper.CuilesDePersona(dni).First();
+        var plan = new GatePlan("antes-del-insert-cliente", sql => sql.Contains("INSERT INTO [Clientes]", StringComparison.Ordinal));
+        var primera = AltaCliente("DNI", dni, cuil, plan);
+        Assert.True(await LlegoALaCompuertaAsync(plan, primera), "la primera alta debia llegar a la compuerta (controles hechos, sin insertar)");
+
+        var segunda = AltaCliente("CUIT", cuil, cuil);
+        var bloqueada = await QuedaBloqueadaAsync(segunda);
+
+        plan.Release.TrySetResult();
+        var rPrimera = await primera;
+        var rSegunda = await segunda;
+        _out.WriteLine($"primera: {rPrimera}; segunda: {rSegunda} (bloqueada: {bloqueada})");
+
+        using var scope = _fx.Services.CreateScope();
+        var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var conEseCuil = await ctx.Clientes.AsNoTracking().CountAsync(c => !c.IsDeleted && c.CuilCuit == cuil);
+        Assert.True(bloqueada, "la segunda alta debia esperar el lock del CUIL");
+        Assert.StartsWith("OK(", rPrimera);
+        Assert.StartsWith("RECHAZADA: Ya existe otro cliente con el mismo CUIL", rSegunda);
+        Assert.Equal(1, conEseCuil);
     }
 }

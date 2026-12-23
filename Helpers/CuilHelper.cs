@@ -82,5 +82,25 @@ namespace TheBuryProject.Helpers
             var digits = SoloDigitos(cuil);
             return EstaCargado(digits) && digits[..2] is "20" or "23" or "24" or "27" ? digits.Substring(2, 8) : null;
         }
+
+        private static readonly string[] PrefijosDePersona = { "20", "23", "24", "27" };
+
+        /// <summary>
+        /// Los CUIL/CUIT de persona física (prefijos 20, 23, 24 y 27, cada uno con su único verificador válido) que contienen este
+        /// número de documento de 8 dígitos: lo inverso de <see cref="DocumentoContenido"/>. Sirven para buscar por igualdad (con
+        /// índice) en lugar de recortar el número guardado.
+        /// </summary>
+        public static IEnumerable<string> CuilesDePersona(string numeroDeOchoDigitos)
+        {
+            var numero = SoloDigitos(numeroDeOchoDigitos);
+            if (numero.Length != 8)
+                yield break;
+
+            foreach (var prefijo in PrefijosDePersona)
+            {
+                var primerosDiez = prefijo + numero;
+                yield return primerosDiez + TheBuryProject.Validation.CuilCuitArgentinoAttribute.CalcularVerificador(primerosDiez);
+            }
+        }
     }
 }

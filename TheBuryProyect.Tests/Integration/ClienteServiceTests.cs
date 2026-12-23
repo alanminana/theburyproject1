@@ -946,13 +946,25 @@ public class ClienteServiceTests : IDisposable
         Assert.Empty(await _service.BuscarPosiblesDuplicadosAsync(new[] { dni.Id, empresa.Id }));
     }
 
+    // Un número de documento es de una sola persona: con los dos CUIL válidos y distintos, uno tiene el prefijo o el número mal.
     [Fact]
-    public async Task PosiblesDuplicados_ConLosDosCuilCorrectosYDistintos_NoSeMarcan()
+    public async Task PosiblesDuplicados_ConLosDosCuilValidosYDistintos_SiguenMarcados()
     {
         var dni = await SeedDocumentoAsync("DNI", "30123456", "20301234563");
         var le = await SeedDocumentoAsync("LE", "30123456", "27301234568");
 
-        Assert.Empty(await _service.BuscarPosiblesDuplicadosAsync(new[] { dni.Id, le.Id }));
+        await AssertMarcadosEntreSiAsync(dni.Id, le.Id);
+    }
+
+    [Fact]
+    public async Task PosiblesDuplicados_PasaporteConUnCuilQueContieneElDniDeOtro_QuedanMarcados()
+    {
+        var dni = await SeedDocumentoAsync("DNI", "30123456");
+        var pasaporte = await SeedDocumentoAsync("PASAPORTE", "AAA123456", "27301234568");
+        var otroPasaporte = await SeedDocumentoAsync("PASAPORTE", "BBB654321");
+
+        await AssertMarcadosEntreSiAsync(dni.Id, pasaporte.Id);
+        Assert.False((await _service.BuscarPosiblesDuplicadosAsync(new[] { otroPasaporte.Id })).ContainsKey(otroPasaporte.Id));
     }
 
     [Fact]

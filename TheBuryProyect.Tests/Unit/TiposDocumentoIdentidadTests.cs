@@ -5,6 +5,7 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services;
 using TheBuryProject.Services.Documentos;
+using TheBuryProject.Validation;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Tests.Unit;
@@ -365,4 +366,15 @@ public class TiposDocumentoIdentidadTests
     [InlineData("LE", "0", null)]
     public void NumeroDePersona_SegunElTipo(string tipo, string numero, string? esperado)
         => Assert.Equal(esperado, TiposDocumentoIdentidad.NumeroDePersona(tipo, numero));
+
+    [Fact]
+    public void CuilesDePersona_SonLosCuatroPrefijosConSuVerificadorYContienenElNumero()
+    {
+        var cuiles = CuilHelper.CuilesDePersona("30123456").ToArray();
+
+        Assert.Equal(new[] { "20301234563", "23301234562", "24301234569", "27301234568" }, cuiles);
+        Assert.All(cuiles, c => Assert.True(CuilCuitArgentinoAttribute.EsValido(c)));
+        Assert.All(cuiles, c => Assert.Equal("30123456", CuilHelper.DocumentoContenido(c)));
+        Assert.Empty(CuilHelper.CuilesDePersona("3012345"));
+    }
 }
