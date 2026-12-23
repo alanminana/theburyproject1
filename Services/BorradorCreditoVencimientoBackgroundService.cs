@@ -3,10 +3,10 @@ using TheBuryProject.Services.Interfaces;
 namespace TheBuryProject.Services
 {
     /// <summary>
-    /// H2-C2: ejecución diaria del vencimiento de borradores de crédito abandonados. Mismo patrón que
-    /// <see cref="AcuerdoIncumplimientoBackgroundService"/>: se pone al día al arrancar y corre una vez por fecha
+    /// H2-C2: ejecución diaria del vencimiento de las ventas a crédito sin confirmar (<see cref="IBorradorCreditoVencimientoService"/>).
+    /// Mismo patrón que <see cref="AcuerdoIncumplimientoBackgroundService"/>: se pone al día al arrancar y corre una vez por fecha
     /// comercial. Es seguro con varias instancias porque cada cancelación se serializa con el lock de crédito/venta y se
-    /// re-verifica bajo lock (la segunda instancia encuentra el borrador ya cancelado y lo omite).
+    /// re-verifica bajo lock (la segunda instancia encuentra el crédito ya liberado y lo omite).
     /// </summary>
     public class BorradorCreditoVencimientoBackgroundService : BackgroundService
     {
@@ -31,13 +31,19 @@ namespace TheBuryProject.Services
         {
             _serviceProvider = serviceProvider;
             _logger = logger;
-            // Falla cerrado: solo un "true" válido lo habilita; un valor mal escrito lo deja apagado (y no tumba el arranque).
             var valor = configuration[ClaveHabilitado];
-            _habilitado = bool.TryParse(valor, out var habilitado) && habilitado;
+            _habilitado = EstaHabilitado(configuration);
             if (!string.IsNullOrWhiteSpace(valor) && !bool.TryParse(valor, out _))
                 _logger.LogWarning(
                     "{Clave} tiene un valor inválido ('{Valor}'): el vencimiento de borradores queda deshabilitado", ClaveHabilitado, valor);
         }
+
+        /// <summary>
+        /// Falla cerrado: solo un "true" válido lo habilita; un valor mal escrito lo deja apagado (y no tumba el arranque). Lo usa
+        /// también la pantalla de Configuración para decir si en esta instalación algo se cancela solo.
+        /// </summary>
+        internal static bool EstaHabilitado(IConfiguration configuration) =>
+            bool.TryParse(configuration[ClaveHabilitado], out var habilitado) && habilitado;
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
@@ -81,7 +87,8 @@ namespace TheBuryProject.Services
                 var resultado = await scope.ServiceProvider.GetRequiredService<IBorradorCreditoVencimientoService>()
                     .VencerBorradoresAsync(reloj.AhoraUtc, cancellationToken);
 
-                // Con errores no se da el día por cumplido: se reintenta en la próxima revisión (cada hora).
+                // Con errores técnicos no se da el día por cumplido: se reintenta en la próxima revisión (cada hora). Lo omitido con
+                // motivo (una guardia, o ya no correspondía) no cuenta como error: reintentarlo cada hora no lo cambia.
                 if (resultado.Fallidos == 0)
                     _ultimaFechaEjecutada = hoy;
                 return true;

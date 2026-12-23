@@ -111,11 +111,14 @@ namespace TheBuryProject.Services.Interfaces
         Task<string?> MotivoAutorizacionDolaresInvalidadaAsync(int id) => Task.FromResult<string?>(null);
         Task<bool> CancelarVentaAsync(int id, string motivo);
         /// <summary>
-        /// H2-C2: cancela un borrador de crédito abandonado (PendienteFinanciacion + crédito PendienteConfiguracion sin
-        /// ninguna operación real y sin actividad desde <paramref name="limiteActividadUtc"/>), liberando su cupo con la
-        /// misma lógica que <see cref="CancelarVentaAsync"/>. Devuelve false, sin efectos, si no es (o ya no es) elegible.
+        /// H2-C2: vence el crédito sin confirmar <paramref name="creditoId"/> que lleva más de <paramref name="plazoDias"/> días sin
+        /// movimiento, si la regla única del vencimiento lo marca como «Vencería» también con los locks tomados (orden Crédito → Venta).
+        /// Con su venta a crédito vigente (sin plan, o con plan y sin contrato) la cancela con la misma lógica que
+        /// <see cref="CancelarVentaAsync"/>; si ninguna venta lo usa (cancelada, eliminada u otra forma de pago) libera solo el crédito.
+        /// Todo queda auditado en la misma transacción. Si dejó de corresponder devuelve <c>Vencido = false</c> con el motivo, sin efectos.
+        /// Una guardia (anticipo, pagos, devoluciones) lanza InvalidOperationException, también sin efectos.
         /// </summary>
-        Task<bool> VencerBorradorCreditoAsync(int ventaId, DateTime limiteActividadUtc, string motivo)
+        Task<VencimientoCreditoResultado> VencerCreditoSinActividadAsync(int creditoId, DateTime ahoraUtc, int plazoDias)
         {
             throw new NotImplementedException();
         }

@@ -73,8 +73,8 @@ namespace TheBuryProject.Services.Moneda
             // E-06 (etapa 2): leen el crédito navegando desde la venta o la cuota (la búsqueda por texto no los veía).
             Ado("Services/MovimientoStockReferenciaResolver.cs", "E2", "la referencia de un movimiento de stock muestra la cantidad de cuotas también de una venta con crédito en dólares; solo lee CantidadCuotas, no deuda"),
             Ado("Services/Moneda/SaldoCuotaDolares.cs", "4.4", "criterio de cuota con saldo en la moneda del crédito (pesos o dólares); lo aplica quien ya hizo el opt-in"),
-            new("Services/BorradorCreditoVencimientoService.cs", EstadoLectorDeuda.SoloPesosPorDiseno, "E2",
-                "un borrador de crédito siempre está en pesos: la modalidad se fija al configurar y un crédito configurado deja de ser borrador (EsBorradorCreditoVencidoAsync exige la venta sin FechaConfiguracionCredito)"),
+            Ado("Services/BorradorCreditoVencimientoService.cs", "CRE-UX-01",
+                "vencimiento de ventas a crédito sin confirmar: la población (ConCreditosEnDolares) incluye los créditos en dólares sin confirmar que reservan cupo (saldo en dólares mayor que cero) y sus cuotas y contratos dados de baja (ConEliminadosYCreditosEnDolares); solo lee estado, saldo y existencia de operaciones, no calcula deuda; la cancelación pasa por la misma compuerta «anular» que la baja manual; probado"),
 
             // Coinciden con la búsqueda por texto pero no leen deuda de créditos
             Na("Data/AppDbContext.cs", "mapeo y barreras del modelo"),

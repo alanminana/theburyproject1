@@ -252,6 +252,10 @@ namespace TheBuryProject.ViewModels
 
         public string EstadoDisplay => Helpers.EnumHelper.GetDisplayName(Estado);
 
+        /// <summary>«Venció sin actividad (N días)» si la venta se canceló sola por falta de movimiento; null en cualquier otro caso.</summary>
+        public string? VencioSinActividad =>
+            Estado == EstadoVenta.Cancelada ? Helpers.VencimientoSinActividadTexto.Etiqueta(MotivoCancelacion) : null;
+
         public string EstadoBadgeClass => Estado switch
         {
             EstadoVenta.Cotizacion => "badge bg-secondary",
