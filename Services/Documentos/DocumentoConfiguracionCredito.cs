@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
 using TheBuryProject.Helpers;
@@ -10,8 +12,9 @@ namespace TheBuryProject.Services.Documentos
     /// <summary>
     /// Configuración documental de la venta a crédito (presupuesto, pagaré, contrato y recibo de cobranza) armada sobre el
     /// motor existente: tipos, plantillas con su versión 1, paquete "Documentación de Crédito" y reglas. Es idempotente y
-    /// NO destructiva: lo que ya existe (por código/nombre) no se modifica. No corre al iniciar la app: se ejecuta a pedido
-    /// (<c>dotnet TheBuryProyect.dll --configurar-documentos</c>) o desde los tests.
+    /// NO destructiva: lo que ya existe (por código/nombre) no se modifica, salvo una plantilla que conserva exactamente un
+    /// texto por defecto anterior: recibe una versión nueva con el texto corregido (ver <see cref="ActualizarTextosPorDefectoAsync"/>).
+    /// No corre al iniciar la app: se ejecuta a pedido (<c>dotnet TheBuryProyect.dll --configurar-documentos</c>) o desde los tests.
     /// </summary>
     public static class DocumentoConfiguracionCredito
     {
@@ -52,8 +55,11 @@ namespace TheBuryProject.Services.Documentos
         {
             public List<string> Creado { get; } = new();
             public List<string> Existente { get; } = new();
+            /// <summary>Plantillas que tenían un texto por defecto anterior sin editar y recibieron una versión con el texto corregido.</summary>
+            public List<string> Actualizado { get; } = new();
             public override string ToString()
-                => $"Creado: {(Creado.Count == 0 ? "nada" : string.Join(", ", Creado))}. Ya existía: {(Existente.Count == 0 ? "nada" : string.Join(", ", Existente))}.";
+                => $"Creado: {(Creado.Count == 0 ? "nada" : string.Join(", ", Creado))}. Ya existía: {(Existente.Count == 0 ? "nada" : string.Join(", ", Existente))}."
+                    + (Actualizado.Count == 0 ? string.Empty : $" Actualizado: {string.Join(", ", Actualizado)}.");
         }
 
         public static async Task<Resultado> ConfigurarAsync(AppDbContext context, ILogger logger, EmpresaInicial? empresaInicial = null)
@@ -88,6 +94,7 @@ namespace TheBuryProject.Services.Documentos
                 TextoPagare, "operacion.numero,cliente.nombreCompleto,credito.saldoFinanciado", firmantes: "firmante");
             var plantillaRecibo = await PlantillaAsync(context, resultado, recibo, CodRecibo, "Recibo de Cobranza",
                 TextoRecibo, "cliente.nombreCompleto,pago.importeTotal,imputaciones", firmantes: null);
+            resultado.Actualizado.AddRange(await ActualizarTextosPorDefectoAsync(context, logger));
 
             // Orden de impresión de la documentación de crédito: primero el pagaré, después el contrato.
             var paquete = await context.PaquetesDocumentales.Include(p => p.Items).FirstOrDefaultAsync(p => p.Codigo == CodPaquete);
@@ -243,6 +250,88 @@ namespace TheBuryProject.Services.Documentos
             });
             await context.SaveChangesAsync();
             resultado.Creado.Add($"regla {nombre}");
+        }
+
+        // ------------------------------------------------------------------ Textos por defecto anteriores
+
+        /// <summary>
+        /// Huellas (SHA-256, en hexadecimal, del texto pasado por <see cref="DocumentoSeeder.NormalizarTexto"/>) de los textos por
+        /// defecto anteriores del contrato, que imprimían el tipo de documento fijo: «DNI» del titular y «D.N.I.» del comprador y del
+        /// fiador. Cada uno es el <see cref="TextoContrato"/> de esa versión:
+        /// <c>git show &lt;commit&gt;:Services/Documentos/DocumentoConfiguracionCredito.cs</c>.
+        /// </summary>
+        private static readonly IReadOnlySet<string> ContratosPorDefectoConTipoFijo = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            "8D429514FFF58E3D8C68A5565A26CD5502265B0ED6C920125FEB6BCE5E18ECD1", // d4d7fd50: versión inicial (interés por mora diario)
+            "0644EF7EC843F8FA9D4750DB2B5DC7844B810D5ED3A747F015010276A4B9CC4A", // 579c10e1: interés por mora = punitorio vigente
+            "D0F5C8811763D6ACB44925EE7C7FD32D069DAB227EFC6E5AE48DAC6A0655B447", // 5e10ae46 a 03328098: créditos en dólares
+        };
+
+        /// <summary>El tipo fijo de esos textos y su reemplazo. Un DNI (o el titular sin tipo) se sigue imprimiendo igual.</summary>
+        private static readonly (string Fijo, string ConTipo)[] TipoFijoEnContrato =
+        {
+            ("DNI {{empresa.titularDni}}", "{{empresa.titularTipoDocumento}} {{empresa.titularDni}}"),
+            ("D.N.I. N° {{cliente.numeroDocumento}}", "{{cliente.tipoDocumento}} N° {{cliente.numeroDocumento}}"),
+            ("D.N.I. N° {{fiador.numeroDocumento}}", "{{fiador.tipoDocumento}} N° {{fiador.numeroDocumento}}"),
+        };
+
+        /// <summary>Comentario de la versión que agrega <see cref="ActualizarTextosPorDefectoAsync"/>; también indica que ya se hizo.</summary>
+        public const string ComentarioTipoDocumento = "Texto por defecto actualizado: imprime el tipo de documento de cada parte";
+
+        /// <summary>
+        /// Si <paramref name="contenido"/> es exactamente un texto por defecto anterior del contrato, ese mismo texto con el tipo de
+        /// documento en variables (nada más cambia); si no (el texto actual, uno editado o el de otra plantilla), null.
+        /// </summary>
+        public static string? ContratoConTipoDeDocumento(string? contenido)
+        {
+            var texto = DocumentoSeeder.NormalizarTexto(contenido);
+            if (!ContratosPorDefectoConTipoFijo.Contains(Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(texto)))))
+                return null;
+
+            foreach (var (fijo, conTipo) in TipoFijoEnContrato)
+                texto = texto.Replace(fijo, conTipo, StringComparison.Ordinal);
+            return texto;
+        }
+
+        /// <summary>
+        /// Una plantilla cuya versión vigente es exactamente un texto por defecto anterior (nunca editada) recibe una versión nueva
+        /// con el texto corregido y pasa a usarla. Las versiones anteriores y los documentos ya emitidos (que guardan su propio texto)
+        /// no se tocan. Se hace una sola vez por plantilla: si después se restaura la versión anterior, queda como se restauró.
+        /// Devuelve las plantillas actualizadas («plantilla CODIGO vN»).
+        /// </summary>
+        public static async Task<IReadOnlyList<string>> ActualizarTextosPorDefectoAsync(AppDbContext context, ILogger logger)
+        {
+            var vigentes = await (
+                from p in context.PlantillasDocumento
+                join v in context.PlantillasDocumentoVersion
+                    on new { Id = p.Id, Numero = p.VersionActual } equals new { Id = v.PlantillaDocumentoId, Numero = v.Numero }
+                select new { p.Id, v.Contenido, v.VariablesRequeridas }).ToListAsync();
+
+            var actualizadas = new List<string>();
+            foreach (var vigente in vigentes)
+            {
+                if (ContratoConTipoDeDocumento(vigente.Contenido) is not { } nuevo)
+                    continue;
+
+                var versiones = context.PlantillasDocumentoVersion.IgnoreQueryFilters().Where(v => v.PlantillaDocumentoId == vigente.Id);
+                if (await versiones.AnyAsync(v => v.Comentario == ComentarioTipoDocumento))
+                    continue;
+
+                var plantilla = await context.PlantillasDocumento.SingleAsync(p => p.Id == vigente.Id);
+                var siguiente = (await versiones.MaxAsync(v => (int?)v.Numero) ?? 0) + 1;
+                context.PlantillasDocumentoVersion.Add(new PlantillaDocumentoVersion
+                {
+                    PlantillaDocumentoId = plantilla.Id, Numero = siguiente, Contenido = nuevo,
+                    VariablesRequeridas = vigente.VariablesRequeridas, Comentario = ComentarioTipoDocumento, CreatedBy = "configuracion-documental"
+                });
+                plantilla.VersionActual = siguiente;
+                await context.SaveChangesAsync();
+                actualizadas.Add($"plantilla {plantilla.Codigo} v{siguiente}");
+            }
+
+            if (actualizadas.Count > 0)
+                logger.LogInformation("Textos por defecto anteriores actualizados: {Plantillas}", string.Join(", ", actualizadas));
+            return actualizadas;
         }
 
         // ------------------------------------------------------------------ Textos de las plantillas
