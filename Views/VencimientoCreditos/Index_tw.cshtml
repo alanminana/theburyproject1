@@ -112,7 +112,6 @@
                                 <th scope="col">Cliente</th>
                                 <th scope="col">Qué pasaría</th>
                                 <th scope="col">Estado</th>
-                                <th scope="col" data-card="half">Último movimiento</th>
                                 <th scope="col" class="erp-tabla__num" data-card="half">Cupo que libera</th>
                             </tr>
                         </thead>
@@ -142,6 +141,8 @@
                                         {
                                             <span class="cfg-reglas__nota whitespace-nowrap">Crédito @fila.CreditoNumero</span>
                                         }
+                                        @* Dato secundario bajo el título de la fila (como Tickets): así la tabla entra a 768 px sin desplazarse. *@
+                                        <br /><span class="cfg-reglas__nota">Último movimiento: @Fecha(fila.UltimaActividadUtc), hace @VencimientoSinActividadTexto.Plazo(fila.DiasSinActividad)</span>
                                     </td>
                                     <td>
                                         @if (veClientes)
@@ -165,10 +166,6 @@
                                             @* Solo cuando hay una autorización esperando: se cerraría con la venta. *@
                                             <br /><span class="cfg-reglas__nota">Autorización pendiente: se cerraría@(fila.AutorizacionPedidaUtc is { } pedida ? $" (pedida el {pedida.AHoraComercial():dd/MM/yyyy})" : "")</span>
                                         }
-                                    </td>
-                                    <td>
-                                        @Fecha(fila.UltimaActividadUtc)<br />
-                                        <span class="cfg-reglas__nota">hace @VencimientoSinActividadTexto.Plazo(fila.DiasSinActividad)</span>
                                     </td>
                                     <td class="erp-tabla__num">@Cupo(fila)</td>
                                 </tr>
