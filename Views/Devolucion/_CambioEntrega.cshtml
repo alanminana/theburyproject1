@@ -1,6 +1,7 @@
 @model CambioEntregaViewModel
 @* Lo que el cliente se lleva en un cambio, dentro del diálogo de completar. Por el mismo producto solo se pregunta qué unidad, si tiene
-   número; por otro, cuál y cuántos. El servidor valida todo: el buscador solo ayuda a encontrar el código. *@
+   número; por otro, cuál y cuántos, y la diferencia de precio con cómo se cobra o se devuelve. El servidor calcula y valida todo: el buscador
+   solo ayuda a encontrar el código. *@
 @{
     // Es el buscador de Nueva venta, con su permiso. Sin él, el código se escribe y las unidades se eligen a la vuelta del servidor.
     var conBuscador = User.TienePermiso("ventas", "view");
@@ -72,6 +73,81 @@ else
         <button type="button" class="btn-erp-secondary devolucion-cambio__mas" data-cambio-agregar>
             <span class="material-symbols-outlined" aria-hidden="true">add</span> Se lleva otro más
         </button>
-        <p>La diferencia de precio, si hay, no se registra acá.</p>
+        @if (Model.Diferencia is { } dif)
+        {
+            // La calcula el servidor con los precios de hoy; devolucion-cambio.js la vuelve a pedir cuando cambia lo que se lleva.
+            var cobra = dif.ACobrar > 0m;
+            var devuelve = dif.SaldoADevolver > 0m;
+            var reembolsoPosible = dif.ReembolsoPosible(Model.CajaAbierta);
+            var saldo = Model.Eleccion?.Saldo is SaldoDeCambio.Reembolso && !reembolsoPosible ? null : Model.Eleccion?.Saldo;
+            if (devuelve && !dif.AdmiteReembolso) { saldo = SaldoDeCambio.NotaCredito; }
+            var avisoCaja = dif.AvisoCaja(Model.CajaAbierta);
+            <section class="devolucion-cambio__diferencia" data-cambio-diferencia="@Model.UrlDiferencia" aria-labelledby="cambio-diferencia-titulo">
+                <h3 id="cambio-diferencia-titulo" class="venta-detalle__subtitulo">Diferencia de precio</h3>
+                <div data-cambio-resumen aria-live="polite">
+                    <dl class="erp-datos erp-datos--renglones erp-cuenta">
+                        @foreach (var renglon in dif.Cuenta)
+                        {
+                            <div class="@(renglon.Resultado ? "erp-cuenta__resultado" : null)">
+                                <dt>
+                                    @renglon.Concepto
+                                    @if (renglon.Nota != null)
+                                    {
+                                        <small>@renglon.Nota</small>
+                                    }
+                                </dt>
+                                <dd>@renglon.Importe</dd>
+                            </div>
+                        }
+                    </dl>
+                    <div class="alert-erp alert-erp-warning" data-cambio-bloqueo hidden="@(dif.Bloqueo == null)">
+                        <span class="material-symbols-outlined" aria-hidden="true">block</span>
+                        <p data-cambio-bloqueo-texto>@dif.Bloqueo</p>
+                    </div>
+                </div>
+                <p class="erp-campo__ayuda">Con los precios de hoy, sin descuentos ni recargos.</p>
+                <input type="hidden" name="diferencia.VistaCentavos" value="@dif.Centavos" data-cambio-centavos />
+
+                <fieldset class="devolucion-cambio__eleccion" data-cambio-medio hidden="@(!cobra)" disabled="@(!cobra)">
+                    <legend>Cómo paga el cliente la diferencia</legend>
+                    <div class="devolucion-cambio__opciones">
+                        <label class="erp-opcion devolucion-opcion">
+                            <input type="radio" name="diferencia.Medio" value="@TipoPago.Efectivo" required checked="@(Model.Eleccion?.Medio == TipoPago.Efectivo)" />
+                            <span><strong>En efectivo</strong><span class="erp-campo__ayuda">Entra a tu caja.</span></span>
+                        </label>
+                        <label class="erp-opcion devolucion-opcion">
+                            <input type="radio" name="diferencia.Medio" value="@TipoPago.Transferencia" required checked="@(Model.Eleccion?.Medio == TipoPago.Transferencia)" />
+                            <span><strong>Por transferencia</strong><span class="erp-campo__ayuda">Queda en caja como pendiente de acreditar, igual que en una venta.</span></span>
+                        </label>
+                    </div>
+                </fieldset>
+
+                <fieldset class="devolucion-cambio__eleccion" data-cambio-saldo hidden="@(!devuelve)" disabled="@(!devuelve)">
+                    <legend>Cómo se le devuelve el saldo</legend>
+                    <div class="devolucion-cambio__opciones">
+                        <label class="erp-opcion devolucion-opcion">
+                            <input type="radio" name="diferencia.Saldo" value="@SaldoDeCambio.Reembolso" required checked="@(saldo == SaldoDeCambio.Reembolso)"
+                                   disabled="@(!reembolsoPosible)" data-cambio-reembolso />
+                            @* Como en las demás opciones, la ayuda es parte del nombre: también dice por qué no se puede elegir. *@
+                            <span><strong>En efectivo</strong><span class="erp-campo__ayuda" data-cambio-reembolso-ayuda>@dif.AyudaReembolso(Model.CajaAbierta)</span></span>
+                        </label>
+                        <label class="erp-opcion devolucion-opcion">
+                            <input type="radio" name="diferencia.Saldo" value="@SaldoDeCambio.NotaCredito" required checked="@(saldo == SaldoDeCambio.NotaCredito)" />
+                            <span><strong>Con nota de crédito</strong><span class="erp-campo__ayuda">Queda a favor del cliente para otra compra.</span></span>
+                        </label>
+                    </div>
+                </fieldset>
+
+                <div class="alert-erp alert-erp-warning" data-cambio-caja hidden="@(avisoCaja == null)">
+                    <span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span>
+                    <p data-cambio-caja-texto>@avisoCaja</p>
+                    @if (User.TienePermiso("caja", "open"))
+                    {
+                        <a asp-controller="Caja" asp-action="Abrir" class="btn-erp-secondary">Abrir caja</a>
+                    }
+                </div>
+                <p class="erp-campo__ayuda" data-cambio-fiscal hidden="@(!cobra && !devuelve)">El comprobante fiscal de la diferencia se emite en el sistema fiscal, no acá.</p>
+            </section>
+        }
     </div>
 }

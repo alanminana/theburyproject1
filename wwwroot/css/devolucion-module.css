@@ -242,6 +242,23 @@
     color: var(--erp-fg-2);
 }
 
+/* La diferencia de precio (la calcula el servidor) y, si hay que cobrar o devolver, cómo. */
+.devolucion-cambio__diferencia {
+    display: grid;
+    gap: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--pal-neutral-800);
+}
+
+.devolucion-cambio__eleccion {
+    min-width: 0;
+}
+
+.devolucion-cambio__eleccion legend {
+    margin-bottom: .625rem;
+    font-weight: 600;
+}
+
 /* ---------- Panel «Devolver productos» --------------------------------------- */
 /* A la derecha y de arriba abajo; en teléfono ocupa toda la pantalla. Se recorre el contenido: el importe y el botón quedan a la vista. */
 .erp-dialogo.devolucion-panel {
@@ -306,6 +323,7 @@
 
 .devolucion-panel__items,
 .devolucion-panel__opciones,
+.devolucion-cambio__opciones,
 .devolucion-panel__motivo {
     display: grid;
     gap: .625rem;
@@ -315,14 +333,14 @@
     gap: 1rem;
 }
 
-/* Un producto o una forma de resolverlo: toda la caja se puede pulsar. */
+/* Un producto o una forma de resolverlo (también cómo se cobra o se devuelve la diferencia de un cambio): toda la caja se puede pulsar. */
 .devolucion-item,
-.devolucion-panel__opciones > .devolucion-opcion {
+:is(.devolucion-panel__opciones, .devolucion-cambio__opciones) > .devolucion-opcion {
     border: 1px solid var(--pal-neutral-700);
     border-radius: .75rem;
 }
 
-:is(.devolucion-item, .devolucion-panel__opciones > .devolucion-opcion):has(> input:checked, > label > input:checked) {
+:is(.devolucion-item, :is(.devolucion-panel__opciones, .devolucion-cambio__opciones) > .devolucion-opcion):has(> input:checked, > label > input:checked) {
     background: var(--erp-primary-faint);
     border-color: var(--erp-primary);
 }
