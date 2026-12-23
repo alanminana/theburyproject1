@@ -203,6 +203,16 @@ public class TiposDocumentoIdentidadTests
         Assert.Equal(invalido, ErroresDeDocumento(vm).Any(r => r.MemberNames.Contains(nameof(ClienteViewModel.NumeroDocumento))));
     }
 
+    [Fact]
+    public void Cliente_NumeroDeDocumentoInvalido_ElMensajeNombraElCampoYElTipo()
+    {
+        var vm = Cliente("DNI", "QAZ987654");
+
+        var error = Assert.Single(ErroresDeDocumento(vm), r => r.MemberNames.Contains(nameof(ClienteViewModel.NumeroDocumento)));
+
+        Assert.Equal("El número de documento (DNI) debe tener 7 u 8 números. Ejemplo: 30123456.", error.ErrorMessage);
+    }
+
     // ---- Contacto sin registrar (Cotizador y su venta) ----
 
     [Theory]
@@ -244,5 +254,31 @@ public class TiposDocumentoIdentidadTests
 
         Assert.Equal(sinTipo, VentaHuellaCondiciones.Calcular(Venta("DNI"), null, null));
         Assert.NotEqual(sinTipo, VentaHuellaCondiciones.Calcular(Venta("PASAPORTE"), null, null));
+    }
+
+    // ---- Contrato de la interfaz ----
+
+    [Fact]
+    public void LasOpcionesDelTipo_NoUsanLosAtributosDelModuloDocumentos()
+    {
+        // data-doc-* es de Documentos: documentos-config.js busca [data-doc-ejemplo] en toda la página, y una opción con ese
+        // atributo cortaba la inicialización de Configuración › Documentos › Empresa.
+        var parcial = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Shared", "_TipoDocumentoOpciones.cshtml"));
+
+        Assert.DoesNotContain("data-doc-", parcial);
+        Assert.Contains("data-ident-ejemplo", parcial);
+    }
+
+    private static string FindRepoRoot()
+    {
+        var current = new DirectoryInfo(Directory.GetCurrentDirectory());
+        while (current != null)
+        {
+            if (File.Exists(Path.Combine(current.FullName, "TheBuryProyect.csproj")))
+                return current.FullName;
+            current = current.Parent;
+        }
+
+        throw new DirectoryNotFoundException("No se encontró la raíz del repositorio.");
     }
 }

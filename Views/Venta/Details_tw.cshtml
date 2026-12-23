@@ -639,7 +639,7 @@
                 </div>
                 <div>
                     <dt>Documento del cliente</dt>
-                    <dd>@(string.IsNullOrWhiteSpace(Model.ClienteDocumento) ? "Sin registrar" : Model.ClienteDocumento)</dd>
+                    <dd>@(string.IsNullOrWhiteSpace(Model.ClienteDocumento) ? "Sin registrar" : TiposDocumentoIdentidad.Texto(Model.ClienteTipoDocumento, Model.ClienteDocumento))</dd>
                 </div>
                 @if (!string.IsNullOrWhiteSpace(Model.NumeroOrigen))
                 {

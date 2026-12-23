@@ -15,9 +15,9 @@
 @foreach (var tipo in TiposDocumentoIdentidad.Todos)
 {
     <option value="@tipo.Codigo" selected="@(tipo.Codigo == seleccionado)"
-            data-doc-numerico="@(tipo.Numerico ? "true" : "false")" data-doc-min="@tipo.Minimo" data-doc-max="@tipo.Maximo"
-            data-doc-patron="@tipo.PatronHtml" data-doc-regla="@tipo.Regla" data-doc-ejemplo="@tipo.Ejemplo"
-            data-doc-abrev="@tipo.Abreviatura" data-doc-cuil="@tipo.ModoCuil.ToString().ToLowerInvariant()">@tipo.Nombre</option>
+            data-ident-numerico="@(tipo.Numerico ? "true" : "false")" data-ident-min="@tipo.Minimo" data-ident-max="@tipo.Maximo"
+            data-ident-patron="@tipo.PatronHtml" data-ident-regla="@tipo.Regla" data-ident-ejemplo="@tipo.Ejemplo"
+            data-ident-abrev="@tipo.Abreviatura" data-ident-cuil="@tipo.ModoCuil.ToString().ToLowerInvariant()">@tipo.Nombre</option>
 }
 @if (!conocido)
 {

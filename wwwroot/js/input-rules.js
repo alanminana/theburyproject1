@@ -2,11 +2,11 @@
 // Solo ayudan a la UX: la autoridad es la validacion del servidor (Validation/ArgentinaValidationAttributes.cs).
 // Uso: data-rule="nombre" | "lugar" (como nombre pero admite digitos: "9 de Julio") | "dni" | "documento" | "telefono" | "monto" | "none" en el input.
 // nombre acepta data-max-words (default 3) y data-max-word (letras por palabra, default 10);
-// documento sigue al select data-tipo="#Selector": la opción elegida trae su regla (data-doc-numerico, data-doc-max,
-// data-doc-ejemplo; ver Views/Shared/_TipoDocumentoOpciones.cshtml). Numérico: solo dígitos hasta el máximo; si no,
+// documento sigue al select data-tipo="#Selector": la opción elegida trae su regla (data-ident-numerico, data-ident-max,
+// data-ident-ejemplo; ver Views/Shared/_TipoDocumentoOpciones.cshtml). Numérico: solo dígitos hasta el máximo; si no,
 // letras y dígitos en mayúsculas. Sin esos datos vale como DNI si el tipo es DNI o está vacío y no filtra si es otro.
-// Con data-doc-pattern el campo además recibe el pattern y data-msg-formato del tipo (validación propia de la página), y con
-// data-doc-ayuda="<id>" ese texto de ayuda muestra la regla del tipo elegido.
+// Con data-ident-pattern el campo además recibe el pattern y data-msg-formato del tipo (validación propia de la página), y con
+// data-ident-ayuda="<id>" ese texto de ayuda muestra la regla del tipo elegido.
 // Los montos tambien se detectan por nombre de campo (precio, costo, monto, sueldo, anticipo, importe,
 // gastos); data-rule="none" los excluye. data-rule="monto-libre" (number) interpreta los separadores igual que monto, pero
 // sin tope ni restricción de signo: límites de crédito, ganancia en pesos y la cantidad de un ajuste de stock (el servidor
@@ -83,13 +83,13 @@
         var select = sel ? document.querySelector(sel) : null;
         var opcion = select && select.options ? select.options[select.selectedIndex] : null;
         var datos = opcion ? opcion.dataset : null;
-        if (datos && datos.docNumerico) {
+        if (datos && datos.identNumerico) {
             return {
-                numerico: datos.docNumerico === 'true',
-                max: parseInt(datos.docMax, 10) || 20,
-                ejemplo: datos.docEjemplo || '',
-                patron: datos.docPatron || '',
-                texto: (datos.docAbrev || 'El documento') + ': ' + (datos.docRegla || '') + '.'
+                numerico: datos.identNumerico === 'true',
+                max: parseInt(datos.identMax, 10) || 20,
+                ejemplo: datos.identEjemplo || '',
+                patron: datos.identPatron || '',
+                texto: (datos.identAbrev || 'El documento') + ': ' + (datos.identRegla || '') + '.'
             };
         }
         var tipo = String((sel ? (select || {}).value : 'DNI') || 'DNI').trim().toUpperCase();
@@ -110,14 +110,14 @@
         el.setAttribute('autocorrect', 'off');
         if (!regla) return;
         el.setAttribute('maxlength', String(regla.max));
-        // Ayuda visible con la regla del tipo (data-doc-ayuda = id del texto), además del ejemplo del placeholder.
-        var ayuda = el.getAttribute('data-doc-ayuda');
+        // Ayuda visible con la regla del tipo (data-ident-ayuda = id del texto), además del ejemplo del placeholder.
+        var ayuda = el.getAttribute('data-ident-ayuda');
         var nodoAyuda = ayuda ? document.getElementById(ayuda) : null;
         if (nodoAyuda && regla.texto) nodoAyuda.textContent = regla.texto;
         el.setAttribute('inputmode', regla.numerico ? 'numeric' : 'text');
         el.setAttribute('autocapitalize', regla.numerico ? 'off' : 'characters');
         if (regla.ejemplo && el.hasAttribute('placeholder')) el.setAttribute('placeholder', 'Ej. ' + regla.ejemplo);
-        if (el.hasAttribute('data-doc-pattern') && regla.patron) {
+        if (el.hasAttribute('data-ident-pattern') && regla.patron) {
             el.setAttribute('pattern', regla.patron);
             el.setAttribute('data-msg-formato', regla.texto);
         }

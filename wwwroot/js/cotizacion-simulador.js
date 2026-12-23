@@ -265,9 +265,9 @@
         const d = opcion?.dataset || {};
         return {
             codigo: opcion?.value || 'DNI',
-            abrev: d.docAbrev || 'DNI',
-            patron: d.docPatron || '[0-9]{7,8}',
-            regla: d.docRegla || '7 u 8 números'
+            abrev: d.identAbrev || 'DNI',
+            patron: d.identPatron || '[0-9]{7,8}',
+            regla: d.identRegla || '7 u 8 números'
         };
     }
 

@@ -38,7 +38,7 @@
                 </div>
                 @{
                     // Documento del titular, si firma una persona: cualquiera del catálogo. input-rules.js (data-rule="documento",
-                    // data-doc-pattern) filtra el tecleo y mantiene el pattern y el mensaje según el tipo elegido; el servidor valida igual.
+                    // data-ident-pattern) filtra el tecleo y mantiene el pattern y el mensaje según el tipo elegido; el servidor valida igual.
                     var tipoTitular = TiposDocumentoIdentidad.BuscarODni(Model.TipoDocumento) ?? TiposDocumentoIdentidad.Buscar(TiposDocumentoIdentidad.Dni)!;
                 }
                 <div class="erp-campo">
@@ -49,11 +49,11 @@
                     <span asp-validation-for="TipoDocumento" id="TipoDocumento-error" class="erp-campo__error"></span>
                 </div>
                 <div class="erp-campo">
-                    <label asp-for="Dni">Número de documento, si firma una persona</label>
+                    <label asp-for="Dni">Número de documento</label>
                     <input asp-for="Dni" class="input-erp" maxlength="@tipoTitular.Maximo" inputmode="@(tipoTitular.Numerico ? "numeric" : "text")"
-                           pattern="@tipoTitular.PatronHtml" data-rule="documento" data-tipo="#TipoDocumento" data-doc-pattern data-cfg-validar
-                           data-doc-ayuda="Dni-ayuda" data-msg-formato="@tipoTitular.Ayuda" aria-describedby="Dni-ayuda Dni-error" />
-                    <p class="erp-campo__ayuda" id="Dni-ayuda">@tipoTitular.Ayuda</p>
+                           pattern="@tipoTitular.PatronHtml" data-rule="documento" data-tipo="#TipoDocumento" data-ident-pattern data-cfg-validar
+                           data-ident-ayuda="Dni-regla" data-msg-formato="@tipoTitular.Ayuda" aria-describedby="Dni-ayuda Dni-error" />
+                    <p class="erp-campo__ayuda" id="Dni-ayuda">Si firma una persona. <span id="Dni-regla">@tipoTitular.Ayuda</span></p>
                     <span asp-validation-for="Dni" id="Dni-error" class="erp-campo__error"></span>
                 </div>
                 <div class="erp-campo erp-campo--ancho">

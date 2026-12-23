@@ -1,4 +1,4 @@
-/* cliente-cuil.js - CUIL/CUIT del cliente según el tipo de documento (data-doc-cuil de la opción elegida,
+/* cliente-cuil.js - CUIL/CUIT del cliente según el tipo de documento (data-ident-cuil de la opción elegida,
    ver Views/Shared/_TipoDocumentoOpciones.cshtml):
    - "partes" (DNI, LE, LC): XX-número-X. El número central no se edita (se refleja desde el número de
      documento, con ceros adelante hasta 8) y el prefijo (2) y el verificador (1) son los únicos campos
@@ -19,9 +19,9 @@
         var opcion = tipoInput && tipoInput.options ? tipoInput.options[tipoInput.selectedIndex] : null;
         var datos = opcion ? opcion.dataset : {};
         return {
-            modo: datos.docCuil || (opcion && opcion.value && opcion.value.toUpperCase() !== 'DNI' ? 'libre' : 'partes'),
-            minimo: parseInt(datos.docMin, 10) || 7,
-            abrev: datos.docAbrev || 'DNI'
+            modo: datos.identCuil || (opcion && opcion.value && opcion.value.toUpperCase() !== 'DNI' ? 'libre' : 'partes'),
+            minimo: parseInt(datos.identMin, 10) || 7,
+            abrev: datos.identAbrev || 'DNI'
         };
     }
 

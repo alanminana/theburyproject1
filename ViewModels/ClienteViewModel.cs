@@ -24,6 +24,7 @@ namespace TheBuryProject.ViewModels
 
         [Required(ErrorMessage = "El número de documento es requerido")]
         [StringLength(20)]
+        [Display(Name = "Número de documento")]
         [DocumentoArgentino(nameof(TipoDocumento))]
         public string NumeroDocumento { get; set; } = string.Empty;
 

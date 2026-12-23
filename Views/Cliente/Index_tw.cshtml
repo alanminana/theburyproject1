@@ -612,9 +612,9 @@ else
 
                                             @* DOCUMENTO *@
                                             <td>
-                                                <div class="mono whitespace-nowrap text-sm text-slate-200"
+                                                <div class="mono text-sm text-slate-200 cliente-doc-principal"
                                                      title="@documentoPrincipal">
-                                                    @documentoPrincipal
+                                                    @tipoDocumento <span class="cliente-doc-secondary__value">@(string.IsNullOrWhiteSpace(c.NumeroDocumento) ? "sin número" : c.NumeroDocumento)</span>
                                                 </div>
 
                                                 @if (tieneCuilCuit)

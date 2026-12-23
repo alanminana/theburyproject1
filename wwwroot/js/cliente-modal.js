@@ -332,14 +332,14 @@
         }
 
         // Tipo elegido: su abreviatura ("DNI", "Pasaporte") y si el número se agrupa con puntos (solo DNI, LE y LC,
-        // data-doc-cuil="partes" en Views/Shared/_TipoDocumentoOpciones.cshtml). Sin esos datos, como hasta ahora.
+        // data-ident-cuil="partes" en Views/Shared/_TipoDocumentoOpciones.cshtml). Sin esos datos, como hasta ahora.
         function tipoDocumentoElegido() {
             var select = document.getElementById('TipoDocumento');
             var opcion = select && select.options ? select.options[select.selectedIndex] : null;
             if (!opcion) return { texto: '', agrupa: true };
             return {
-                texto: opcion.value ? (opcion.dataset.docAbrev || opcion.value) : '',
-                agrupa: !opcion.dataset.docCuil || opcion.dataset.docCuil === 'partes'
+                texto: opcion.value ? (opcion.dataset.identAbrev || opcion.value) : '',
+                agrupa: !opcion.dataset.identCuil || opcion.dataset.identCuil === 'partes'
             };
         }
 

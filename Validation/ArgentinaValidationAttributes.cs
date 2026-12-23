@@ -242,9 +242,13 @@ namespace TheBuryProject.Validation
             var tipo = tipoProperty?.GetValue(validationContext.ObjectInstance) as string;
 
             // «Número de documento» → «El número de documento (DNI) debe tener…»; una sigla («CUIT…») queda igual.
-            var campo = validationContext.DisplayName is { Length: > 1 } nombre && char.IsLower(nombre[1])
-                ? char.ToLowerInvariant(nombre[0]) + nombre[1..]
-                : validationContext.DisplayName ?? "número de documento";
+            // Sin [Display] el nombre es el de la propiedad («NumeroDocumento»), que no se muestra.
+            var nombre = validationContext.DisplayName;
+            var campo = string.IsNullOrWhiteSpace(nombre) || nombre == validationContext.MemberName
+                ? "número de documento"
+                : nombre.Length > 1 && char.IsLower(nombre[1])
+                    ? char.ToLowerInvariant(nombre[0]) + nombre[1..]
+                    : nombre;
             var error = TheBuryProject.Helpers.TiposDocumentoIdentidad.Validar(tipo, rawNumero, campo);
             return error == null
                 ? ValidationResult.Success

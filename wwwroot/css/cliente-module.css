@@ -1000,14 +1000,17 @@ select.field {
     }
 }
 
-/* CUIT/CUIL secundario: el prefijo puede bajar de línea, el número nunca se corta
-   con "…" (es un identificador, truncarlo obliga a abrir el legajo para leerlo). */
+/* Documento y CUIT/CUIL secundario: el prefijo («Pasaporte», «CUIT/CUIL») puede bajar de
+   línea, el número nunca se corta con "…" (es un identificador, truncarlo obliga a abrir
+   el legajo para leerlo). */
+.tbl td .mono.cliente-doc-principal,
 .tbl td .mono.cliente-doc-secondary {
     white-space: normal;
     overflow: visible;
     text-overflow: clip;
 }
 
+.tbl td .mono.cliente-doc-principal .cliente-doc-secondary__value,
 .tbl td .mono.cliente-doc-secondary .cliente-doc-secondary__value {
     white-space: nowrap;
 }

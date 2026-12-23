@@ -241,6 +241,17 @@ public class ArgentinaValidationAttributesTests
         if (esValido) Assert.Null(result); else Assert.NotNull(result);
     }
 
+    [Fact]
+    public void DocumentoArgentino_SinDisplay_NombraElCampoEnCastellano()
+    {
+        var model = new DocModel { TipoDocumento = "DNI", NumeroDocumento = "QAZ987654" };
+        var attr = new DocumentoArgentinoAttribute(nameof(DocModel.TipoDocumento));
+
+        var result = Run(attr, model.NumeroDocumento, model, nameof(DocModel.NumeroDocumento));
+
+        Assert.Equal("El número de documento (DNI) debe tener 7 u 8 números. Ejemplo: 30123456.", result?.ErrorMessage);
+    }
+
     // ---------- Teléfono ----------
 
     [Theory]
