@@ -4202,13 +4202,16 @@ propietario y un lector de pantalla real.
 Pedido del propietario: resolver los riesgos y pendientes de la tanda y los defectos de su informe.
 
 - **CUIL sin cargar.** El «00» + DNI + «0» con que el formulario guarda un CUIL vacío ya no se imprime en el contrato ni en los documentos,
-  ni se muestra en el listado ni en la ficha, ni se manda al BCRA: `CuilHelper.EstaCargado` es la única regla. La aptitud crediticia lo sigue
-  clasificando como antes (consulta fallida: requiere autorización); pasarlo a «no apto» cambia la regla de crédito y lo decide el propietario.
-- **Misma persona con otro documento.** Alta, edición y «Completar datos del cliente» rechazan, con el nombre y el documento del otro cliente,
-  el mismo número en DNI, LE o LC, el DNI que va dentro de un CUIT o CUIL de persona física y el mismo CUIL/CUIT/CDI (un CDI, o el CUIL
-  opcional de un extranjero, solo se compara entero: sus números del medio no son un DNI). En la edición solo se controla si cambió el
-  documento o el CUIL; un documento que no cambió queda como estaba guardado, así dos fichas que ya existían duplicadas (también
-  «07123456» y «7123456») se siguen pudiendo editar y completar.
+  ni se muestra en el listado ni en la ficha, ni se manda al BCRA: `CuilHelper.EstaCargado` es la única regla. Decisión del propietario: sin
+  CUIL se completa con ceros y la consulta falla; la aptitud lo evalúa como consulta fallida (requiere autorización, no «no apto»).
+- **Misma persona con otro documento (decisión del propietario).** Alta, edición y «Completar datos del cliente» rechazan solo el mismo
+  CUIL/CUIT/CDI cargado, con el nombre y el documento del otro cliente; el mismo tipo y número de documento se sigue rechazando como antes.
+  El mismo número de persona con otro documento (el mismo DNI, LE o LC, o ese número dentro de un CUIT o CUIL de persona física) se guarda
+  y queda marcado como **posible duplicado** mientras alguno de los dos no tenga el CUIL correcto: insignia en el listado (tabla y
+  tarjeta), aviso en la ficha con enlace al otro cliente y aviso al guardar desde el modal. Con los dos CUIL cargados y distintos no se marca;
+  con el mismo, no se puede guardar; dar de baja uno quita la marca. Un CDI solo cuenta entero (sus números del medio no son un DNI). En la
+  edición, un documento que no cambió queda como estaba guardado, así dos fichas gemelas que ya existían («07123456» y «7123456») se siguen
+  pudiendo editar y completar.
 - **Ceros adelante.** DNI, LE y LC se guardan sin ceros adelante (sin bajar del mínimo del tipo) y la unicidad compara también las formas
   guardadas con ceros. Nunca vuelve válido un número inválido (no agrega ceros ni recorta uno más largo que el máximo).
 - **Cónyuge.** Un número sin tipo se guarda como DNI.
@@ -4216,7 +4219,7 @@ Pedido del propietario: resolver los riesgos y pendientes de la tanda y los defe
 - **Antigüedad laboral.** «Antigüedad» se guarda: columna nueva `Clientes.TiempoTrabajo` (migración aditiva `AddClienteTiempoTrabajo`, en el
   preflight F6 y en la línea base del esquema).
 - **Puntaje inicial.** Un cliente nuevo arranca con puntaje 0, el de «cliente nuevo» de la tabla de cupos y el que da el recálculo sin
-  historial; con 1 quedaba con cupo $0.
+  historial; con 1 quedaba con cupo $0. No hace falta recalcular clientes anteriores: el propietario va a recrear la base.
 - **Plantillas.** `--configurar-documentos` le agrega una versión nueva, con el tipo de documento en variables, a una plantilla de contrato
   que sigue exactamente con un texto por defecto anterior (reconocido por su huella); las editadas, las versiones anteriores y los documentos
   emitidos no se tocan. El contrato legado tiene `{{COMPRADOR_TIPO_DOCUMENTO}}` y lo usa en el texto por defecto de una instalación nueva;
