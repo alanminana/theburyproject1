@@ -60,12 +60,53 @@ namespace TheBuryProject.Services
         internal static IQueryable<Cliente> MismoDocumento(IQueryable<Cliente> clientes, string tipoDocumento, string numeroDocumento)
         {
             var tipo = TiposDocumentoIdentidad.NormalizarTipo(tipoDocumento) ?? string.Empty;
-            var numero = TiposDocumentoIdentidad.Normalizar(numeroDocumento);
+            // Un DNI, LE o LC pudo quedar guardado con ceros adelante («07123456»): se comparan todas sus formas.
+            var formas = TiposDocumentoIdentidad.FormasGuardadas(tipo, TiposDocumentoIdentidad.NormalizarNumero(tipo, numeroDocumento)).ToArray();
             return clientes.Where(c =>
                 c.TipoDocumento == tipo &&
-                (c.NumeroDocumento == numero ||
-                 c.NumeroDocumento.Replace(".", "").Replace("-", "").Replace(" ", "").Replace("/", "").Replace("_", "").ToUpper() == numero));
+                (formas.Contains(c.NumeroDocumento) ||
+                 formas.Contains(c.NumeroDocumento.Replace(".", "").Replace("-", "").Replace(" ", "").Replace("/", "").Replace("_", "").ToUpper())));
         }
+
+        private static readonly string[] TiposConNumeroDePersona = { TiposDocumentoIdentidad.Dni, TiposDocumentoIdentidad.Le, TiposDocumentoIdentidad.Lc };
+        private static readonly string[] TiposClaveFiscal = { TiposDocumentoIdentidad.Cuit, TiposDocumentoIdentidad.Cuil, TiposDocumentoIdentidad.Cdi };
+
+        /// <summary>
+        /// Otro cliente que es la misma persona cargada con otro documento: el mismo número en DNI, LE o LC (comparten la numeración),
+        /// un CUIL, CUIT o CDI de persona física (20, 23, 24, 27) que contiene ese número, o el mismo CUIL/CUIT efectivo
+        /// (<see cref="CuilHelper.Efectivo"/>). El «00…0» de un CUIL sin cargar no cuenta.
+        /// </summary>
+        internal static Task<Cliente?> BuscarMismaPersonaAsync(
+            IQueryable<Cliente> clientes, string? tipoDocumento, string? numeroDocumento, string? cuilCuit, int? excluirId)
+        {
+            var tipo = TiposDocumentoIdentidad.NormalizarTipo(tipoDocumento) ?? TiposDocumentoIdentidad.Dni;
+            var numero = TiposDocumentoIdentidad.NormalizarNumero(tipo, numeroDocumento);
+            var cuil = CuilHelper.Efectivo(tipo, numero, cuilCuit);
+
+            // Número de persona: el del DNI/LE/LC, o el que va dentro del CUIL/CUIT/CDI (sin ceros adelante).
+            var documento = TiposDocumentoIdentidad.ModoCuil(tipo) == ModoCuilDocumento.Partes
+                ? numero
+                : CuilHelper.DocumentoContenido(cuil)?.TrimStart('0');
+            var hayDocumento = !string.IsNullOrEmpty(documento) && documento.Length <= 8 && documento.All(char.IsDigit);
+            var formasDocumento = hayDocumento ? TiposDocumentoIdentidad.FormasGuardadas(TiposDocumentoIdentidad.Dni, documento!).ToArray() : Array.Empty<string>();
+            var documento8 = hayDocumento ? documento!.PadLeft(8, '0') : null;
+
+            return clientes
+                .Where(c => !c.IsDeleted && (excluirId == null || c.Id != excluirId))
+                .Where(c =>
+                    (hayDocumento && TiposConNumeroDePersona.Contains(c.TipoDocumento) && formasDocumento.Contains(c.NumeroDocumento)) ||
+                    (hayDocumento && TiposClaveFiscal.Contains(c.TipoDocumento) && c.NumeroDocumento.Length == 11 &&
+                     (c.NumeroDocumento.StartsWith("20") || c.NumeroDocumento.StartsWith("23") ||
+                      c.NumeroDocumento.StartsWith("24") || c.NumeroDocumento.StartsWith("27")) &&
+                     c.NumeroDocumento.Substring(2, 8) == documento8) ||
+                    (cuil != null && (c.CuilCuit == cuil || (TiposClaveFiscal.Contains(c.TipoDocumento) && c.NumeroDocumento == cuil))))
+                .OrderBy(c => c.Id)
+                .FirstOrDefaultAsync();
+        }
+
+        internal static string MensajeMismaPersona(Cliente otro) =>
+            $"Ya existe otro cliente con el mismo documento o CUIL: {otro.Apellido}, {otro.Nombre} " +
+            $"({TiposDocumentoIdentidad.Texto(otro.TipoDocumento, otro.NumeroDocumento)}). Si es la misma persona, usá ese cliente.";
 
         public async Task<Cliente> CreateAsync(Cliente cliente)
         {
@@ -74,6 +115,8 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException("Ya existe un cliente con ese tipo y número de documento.");
 
             cliente.CuilCuit = NormalizeOptionalDigits(cliente.CuilCuit);
+            if (await BuscarMismaPersonaAsync(_context.Clientes.AsNoTracking(), cliente.TipoDocumento, cliente.NumeroDocumento, cliente.CuilCuit, null) is { } mismaPersona)
+                throw new InvalidOperationException(MensajeMismaPersona(mismaPersona));
 
             // Calcular PuntajeRiesgo basado en NivelRiesgo (1-5 → 2-10)
             cliente.PuntajeRiesgo = (int)cliente.NivelRiesgo * 2m;
@@ -97,13 +140,14 @@ namespace TheBuryProject.Services
         private static void NormalizarDocumentos(Cliente cliente)
         {
             cliente.TipoDocumento = TiposDocumentoIdentidad.NormalizarTipo(cliente.TipoDocumento) ?? cliente.TipoDocumento;
-            cliente.NumeroDocumento = TiposDocumentoIdentidad.Normalizar(cliente.NumeroDocumento);
-            cliente.ConyugeNumeroDocumento = TiposDocumentoIdentidad.NormalizarOpcional(cliente.ConyugeNumeroDocumento);
+            cliente.NumeroDocumento = TiposDocumentoIdentidad.NormalizarNumero(cliente.TipoDocumento, cliente.NumeroDocumento);
             var tipoConyuge = TiposDocumentoIdentidad.NormalizarTipo(cliente.ConyugeTipoDocumento);
-            // Sin número no lo valida [DocumentoArgentino]: un tipo fuera del catálogo no se guarda solo.
-            cliente.ConyugeTipoDocumento = cliente.ConyugeNumeroDocumento is null && TiposDocumentoIdentidad.Buscar(tipoConyuge) is null
-                ? null
-                : tipoConyuge;
+            cliente.ConyugeNumeroDocumento = TiposDocumentoIdentidad.NormalizarNumeroOpcional(tipoConyuge, cliente.ConyugeNumeroDocumento);
+            // Con número, el tipo vacío se guarda como DNI (así lo validó [DocumentoArgentino]); sin número, un tipo fuera del catálogo
+            // no se guarda solo (no lo valida nadie).
+            cliente.ConyugeTipoDocumento = cliente.ConyugeNumeroDocumento is not null
+                ? tipoConyuge ?? TiposDocumentoIdentidad.Dni
+                : TiposDocumentoIdentidad.Buscar(tipoConyuge) is null ? null : tipoConyuge;
         }
 
         /// <summary>
@@ -123,7 +167,9 @@ namespace TheBuryProject.Services
             cliente.SituacionCrediticiaPeriodoUltimoExito = null;
             cliente.SituacionCrediticiaUltimoExitoUtc = null;
 
-            cliente.PuntajeCliente = 1;
+            // Puntaje 0 = cliente nuevo: el mismo que da el recálculo sin historial (PuntajeBase 0) y el que tiene cupo inicial
+            // en la tabla de montos por puntaje.
+            cliente.PuntajeCliente = 0;
             cliente.AntiguedadDias = 0;
             cliente.UltimaVentaFecha = null;
             cliente.CantidadComprasCliente = 0;
@@ -149,6 +195,17 @@ namespace TheBuryProject.Services
             NormalizarDocumentos(cliente);
             if (await ExisteDocumentoAsync(cliente.TipoDocumento, cliente.NumeroDocumento, cliente.Id))
                 throw new InvalidOperationException("Ya existe un cliente con ese tipo y número de documento.");
+
+            // Misma persona con otro documento: solo si cambió el documento o el CUIL (dos fichas que ya estaban duplicadas se
+            // siguen pudiendo editar).
+            var cuilNuevo = NormalizeOptionalDigits(cliente.CuilCuit);
+            var documentoOCuilCambio = clienteExistente.TipoDocumento != cliente.TipoDocumento
+                || TiposDocumentoIdentidad.NormalizarNumero(clienteExistente.TipoDocumento, clienteExistente.NumeroDocumento) != cliente.NumeroDocumento
+                || CuilHelper.Efectivo(clienteExistente.TipoDocumento, clienteExistente.NumeroDocumento, clienteExistente.CuilCuit)
+                   != CuilHelper.Efectivo(cliente.TipoDocumento, cliente.NumeroDocumento, cuilNuevo);
+            if (documentoOCuilCambio &&
+                await BuscarMismaPersonaAsync(_context.Clientes.AsNoTracking(), cliente.TipoDocumento, cliente.NumeroDocumento, cuilNuevo, cliente.Id) is { } mismaPersona)
+                throw new InvalidOperationException(MensajeMismaPersona(mismaPersona));
 
             // Datos personales
             clienteExistente.Nombre = cliente.Nombre;
@@ -183,6 +240,7 @@ namespace TheBuryProject.Services
             clienteExistente.TieneReciboSueldo = cliente.TieneReciboSueldo;
             clienteExistente.Empleador = cliente.Empleador;
             clienteExistente.TelefonoLaboral = cliente.TelefonoLaboral;
+            clienteExistente.TiempoTrabajo = cliente.TiempoTrabajo;
 
             // Configuración personalizada de crédito: solo si el llamador lo pide (usuario con clientes.configurecredit).
             // Sin el pedido no se asigna ninguna de estas propiedades: no entran en el UPDATE y, por lo tanto, no pueden

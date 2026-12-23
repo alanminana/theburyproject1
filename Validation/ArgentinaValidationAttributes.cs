@@ -100,28 +100,6 @@ namespace TheBuryProject.Validation
     }
 
     /// <summary>
-    /// DNI argentino: 7 u 8 dígitos numéricos.
-    /// </summary>
-    [AttributeUsage(AttributeTargets.Property, AllowMultiple = false)]
-    public sealed class DniArgentinoAttribute : ValidationAttribute
-    {
-        public DniArgentinoAttribute()
-            : base("El campo {0} debe ser un DNI de 7 u 8 dígitos numéricos.")
-        {
-        }
-
-        protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
-        {
-            if (value is not string raw || string.IsNullOrWhiteSpace(raw))
-                return ValidationResult.Success;
-
-            return ValidationHelpers.EsDniValido(raw.Trim())
-                ? ValidationResult.Success
-                : ValidationHelpers.Fail(FormatErrorMessage(validationContext.DisplayName), validationContext);
-        }
-    }
-
-    /// <summary>
     /// CUIL/CUIT argentino: 11 dígitos con dígito verificador válido (módulo 11).
     /// Acepta entrada con o sin guiones/espacios (se normaliza a dígitos).
     /// </summary>

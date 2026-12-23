@@ -134,27 +134,6 @@ public class ArgentinaValidationAttributesTests
         Assert.Null(Run(new MontoArgentinoAttribute(), null));
     }
 
-    // ---------- DNI ----------
-
-    [Theory]
-    [InlineData("12345678")]
-    [InlineData("00123456")]
-    [InlineData("1234567")] // DNI antiguo de 7 dígitos
-    public void Dni_SieteOOchoDigitos_Valido(string value)
-    {
-        Assert.Null(Run(new DniArgentinoAttribute(), value));
-    }
-
-    [Theory]
-    [InlineData("123456")]    // 6 dígitos
-    [InlineData("123456789")] // 9 dígitos
-    [InlineData("1234567a")]  // letra
-    [InlineData("12.345.678")] // con puntos
-    public void Dni_Invalido(string value)
-    {
-        Assert.NotNull(Run(new DniArgentinoAttribute(), value));
-    }
-
     // ---------- CUIL/CUIT (dígito verificador) ----------
 
     [Theory]

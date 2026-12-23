@@ -182,9 +182,19 @@ public class TiposDocumentoIdentidadTests
         Assert.Empty(ErroresDeDocumento(sinCuil));
 
         var conCdi = Cliente("PASAPORTE", "AAA123456");
-        conCdi.CuilCuitLibre = "20-12345678-0";   // un CDI no exige el verificador
-        Assert.Equal("20123456780", conCdi.CuilCuit);
+        conCdi.CuilCuitLibre = "20-12345678-6";
+        Assert.Equal("20123456786", conCdi.CuilCuit);
         Assert.Empty(ErroresDeDocumento(conCdi));
+
+        // Si se carga, se controla el verificador: con un número mal tipeado se consultaría al BCRA por otra persona.
+        var malVerificador = Cliente("PASAPORTE", "AAA123456");
+        malVerificador.CuilCuitLibre = "20123456780";
+        Assert.Contains(ErroresDeDocumento(malVerificador), r => r.MemberNames.Contains(nameof(ClienteViewModel.CuilCuitLibre))
+            && r.ErrorMessage!.Contains("debería ser 6"));
+
+        var malPrefijo = Cliente("PASAPORTE", "AAA123456");
+        malPrefijo.CuilCuitLibre = "11123456786";
+        Assert.Contains(ErroresDeDocumento(malPrefijo), r => r.MemberNames.Contains(nameof(ClienteViewModel.CuilCuitLibre)));
 
         var corto = Cliente("PASAPORTE", "AAA123456");
         corto.CuilCuitLibre = "2012345";
@@ -250,6 +260,9 @@ public class TiposDocumentoIdentidadTests
     [InlineData("DNI", "12345678", null, null)]
     [InlineData("PASAPORTE", "AAA123456", "27111222333", "27111222333")]
     [InlineData(null, null, null, null)]
+    [InlineData("DNI", "12345678", "00123456780", null)]              // el 00…0 con que se guarda un CUIL sin cargar
+    [InlineData("LE", "5234567", "00052345670", null)]
+    [InlineData("DNI", "12345678", "20-12345678-6", "20123456786")]   // guardado con guiones: solo los números
     public void CuilEfectivo_ConCuitCuilOCdiEsElNumero_ConLosDemasElGuardado(string? tipo, string? numero, string? guardado, string? esperado)
     {
         Assert.Equal(esperado, CuilHelper.Efectivo(tipo, numero, guardado));
@@ -297,5 +310,46 @@ public class TiposDocumentoIdentidadTests
         }
 
         throw new DirectoryNotFoundException("No se encontró la raíz del repositorio.");
+    }
+    [Theory]
+    [InlineData("20123456786", true)]
+    [InlineData("20-12345678-6", true)]
+    [InlineData("00123456780", false)]   // CUIL sin cargar
+    [InlineData("2012345678", false)]
+    [InlineData(null, false)]
+    public void CuilCargado_SoloOnceNumerosQueNoEmpiezanConCero(string? cuil, bool cargado)
+    {
+        Assert.Equal(cargado, CuilHelper.EstaCargado(cuil));
+    }
+
+    [Theory]
+    [InlineData("20123456786", "12345678")]
+    [InlineData("27-05234567-0", "05234567")]
+    [InlineData("30712345675", null)]    // persona jurídica: no tiene documento adentro
+    [InlineData("00123456780", null)]
+    public void DocumentoContenido_EnElCuilDeUnaPersona(string cuil, string? documento)
+    {
+        Assert.Equal(documento, CuilHelper.DocumentoContenido(cuil));
+    }
+
+    [Theory]
+    [InlineData("DNI", "07123456", "7123456")]
+    [InlineData("DNI", "7.123.456", "7123456")]
+    [InlineData("DNI", "00123456", "0123456")]   // no queda por debajo del mínimo del DNI (7)
+    [InlineData("DNI", "123", "123")]            // ni agrega ceros: un número corto lo rechaza la validación
+    [InlineData("LE", "00523456", "523456")]
+    [InlineData(null, "07123456", "7123456")]    // sin tipo = DNI
+    [InlineData("PASAPORTE", "0ab123", "0AB123")]
+    [InlineData("CUIT", "20-12345678-6", "20123456786")]
+    public void NormalizarNumero_DniLeYLcSinCerosAdelante(string? tipo, string numero, string esperado)
+    {
+        Assert.Equal(esperado, TiposDocumentoIdentidad.NormalizarNumero(tipo, numero));
+    }
+
+    [Fact]
+    public void FormasGuardadas_DeUnDni_IncluyeLasConCerosAdelante()
+    {
+        Assert.Equal(new[] { "7123456", "07123456" }, TiposDocumentoIdentidad.FormasGuardadas("DNI", "7123456"));
+        Assert.Equal(new[] { "AB123" }, TiposDocumentoIdentidad.FormasGuardadas("PASAPORTE", "AB123"));
     }
 }

@@ -2027,6 +2027,10 @@ namespace TheBuryProject.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("TiempoTrabajo")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
                     b.Property<bool>("TieneImpuesto")
                         .HasColumnType("bit");
 

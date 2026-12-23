@@ -72,7 +72,7 @@ namespace TheBuryProject.Services
                 Apellido = (datos.Apellido ?? string.Empty).Trim(),
                 // Mismo criterio que ClienteService: código del catálogo y número sin espacios, puntos ni guiones.
                 TipoDocumento = TiposDocumentoIdentidad.NormalizarTipo(datos.TipoDocumento) ?? string.Empty,
-                NumeroDocumento = TiposDocumentoIdentidad.Normalizar(datos.NumeroDocumento),
+                NumeroDocumento = TiposDocumentoIdentidad.NormalizarNumero(TiposDocumentoIdentidad.NormalizarTipo(datos.TipoDocumento), datos.NumeroDocumento),
                 Domicilio = (datos.Domicilio ?? string.Empty).Trim(),
                 Localidad = (datos.Localidad ?? string.Empty).Trim(),
                 Telefono = (datos.Telefono ?? string.Empty).Trim(),
@@ -128,6 +128,12 @@ namespace TheBuryProject.Services
                 {
                     Errores = { "Ya existe otro cliente con ese tipo y número de documento." }
                 };
+            }
+
+            if (documentoCambio && await ClienteService.BuscarMismaPersonaAsync(
+                    _context.Clientes.AsNoTracking(), limpio.TipoDocumento, limpio.NumeroDocumento, cliente.CuilCuit, cliente.Id) is { } mismaPersona)
+            {
+                return new ClienteDatosContractualesResultado { Errores = { ClienteService.MensajeMismaPersona(mismaPersona) } };
             }
 
             cliente.Nombre = limpio.Nombre;

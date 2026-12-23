@@ -60,7 +60,7 @@ IF @ed LIKE N'%Express%' AND @usadoMB > @LimiteExpressMB * 0.7
 ------------------------------------------------------------------ 3. Historial de migraciones (comparado nombre por nombre; cualquier discrepancia BLOQUEA)
 -- Fase 0 = linea base de main (145). Fase 1 = dolarizacion (18, hasta 163). Fase 2 = A10, autorizacion de la instalacion (1, hasta 164).
 -- Estados admitidos: exactamente la linea base (145), linea base + dolarizacion completa (163) o ese esquema + A10 (164). Regenerar esta lista si main o la rama agregan migraciones.
--- Fase 3 = posteriores a A10 en main (conocidas, no bloquean): tipos de documento de identidad (2026-12-23).
+-- Fase 3 = posteriores a A10 en main (conocidas, no bloquean): tipos de documento de identidad y antigüedad laboral del cliente (2026-12-23).
 CREATE TABLE #M (Id nvarchar(150) COLLATE DATABASE_DEFAULT PRIMARY KEY, Fase int NOT NULL);
 INSERT #M VALUES (N'20251227061658_InitialCreate', 0), (N'20251228083000_AddDefaultsMarcaProducto', 0), (N'20251229042000_AddUniqueVigenteIndexProductosPrecios', 0), (N'20251230062944_AddConyugeToCliente', 0);
 INSERT #M VALUES (N'20251230145224_AddMoraModuleEntities', 0), (N'20251230200000_AddClienteAptitudCredito', 0), (N'20251230210000_AddVentaValidacionUnificada', 0), (N'20251231014751_AddVentaDatosCreditoPersonallJson', 0);
@@ -105,7 +105,7 @@ INSERT #M VALUES (N'20261203184710_Moneda_Fase48_CajaDolares', 1), (N'2026120319
 INSERT #M VALUES (N'20261205070544_Moneda_Fase49_ConfirmacionIdempotente', 1), (N'20261205072327_Moneda_Fase49_VentaComercialUsd', 1), (N'20261205154502_Moneda_Fase49_FinanciacionUsd', 1), (N'20261205160114_Moneda_Fase49_PresupuestoUsd', 1);
 INSERT #M VALUES (N'20261205171959_Moneda_Fase49_PactoUsdSinNulos', 1), (N'20261205212802_Moneda_Fase49_AutorizacionCreditoDolares', 1);
 INSERT #M VALUES (N'20261209164330_Moneda_A10_AutorizacionInstalacionDolares', 2);
-INSERT #M VALUES (N'20261223155445_AddTiposDocumentoIdentidad', 3);
+INSERT #M VALUES (N'20261223155445_AddTiposDocumentoIdentidad', 3), (N'20261223181742_AddClienteTiempoTrabajo', 3);
 IF OBJECT_ID(N'dbo.__EFMigrationsHistory') IS NOT NULL
 BEGIN
   DECLARE @nMig int, @ultima nvarchar(150), @faltanBase int, @aplNuevas int, @aplA10 int, @ajenas int, @detalle nvarchar(300);

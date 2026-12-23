@@ -260,7 +260,7 @@ namespace TheBuryProject.ViewModels
         public decimal MontoAdeudadoUsd { get; set; }
 
         // Scoring de comportamiento (solo lectura, se rellena/recalcula desde el servicio)
-        public int PuntajeCliente { get; set; } = 1;
+        public int PuntajeCliente { get; set; } = 0;
         public int AntiguedadDias { get; set; }
         public DateTime? UltimaVentaFecha { get; set; }
         public int CantidadComprasCliente { get; set; }
@@ -352,14 +352,28 @@ namespace TheBuryProject.ViewModels
                 }
             }
 
-            // CUIL, CUIT o CDI cargado aparte (CI, Pasaporte, Documento extranjero): opcional, 11 números. No se exige el
-            // verificador porque el mismo campo recibe un CDI, que se valida solo por sus 11 dígitos (decisión 2026-12-23).
-            if (modoCuil == ModoCuilDocumento.Libre && _cuilCuitLibre != null
-                && (_cuilCuitLibre.Length != 11 || _cuilCuitLibre[0] == '0'))
+            // CUIL, CUIT o CDI cargado aparte (CI, Pasaporte, Documento extranjero): opcional; si se carga, 11 números con prefijo
+            // y dígito verificador válidos (el CDI de AFIP usa el mismo verificador).
+            if (modoCuil == ModoCuilDocumento.Libre && _cuilCuitLibre != null)
             {
-                yield return new ValidationResult(
-                    "El CUIL, CUIT o CDI tiene 11 números y no empieza con 0. Ejemplo: 20123456786.",
-                    new[] { nameof(CuilCuitLibre) });
+                if (_cuilCuitLibre.Length != 11 || _cuilCuitLibre[0] == '0')
+                {
+                    yield return new ValidationResult(
+                        "El CUIL, CUIT o CDI tiene 11 números y no empieza con 0. Ejemplo: 20123456786.",
+                        new[] { nameof(CuilCuitLibre) });
+                }
+                else if (!CuilCuitArgentinoAttribute.PrefijoValido(_cuilCuitLibre[..2]))
+                {
+                    yield return new ValidationResult(
+                        "El CUIL, CUIT o CDI empieza con 20, 23, 24, 27, 30, 33 o 34.",
+                        new[] { nameof(CuilCuitLibre) });
+                }
+                else if (!CuilCuitArgentinoAttribute.EsValido(_cuilCuitLibre))
+                {
+                    yield return new ValidationResult(
+                        $"El dígito verificador del CUIL, CUIT o CDI no es válido (debería ser {CuilCuitArgentinoAttribute.CalcularVerificador(_cuilCuitLibre[..10])}).",
+                        new[] { nameof(CuilCuitLibre) });
+                }
             }
 
             if (MontoMinimoPersonalizado.HasValue && MontoMaximoPersonalizado.HasValue

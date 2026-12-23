@@ -80,27 +80,16 @@ namespace TheBuryProyect.Migrations
                 name: "TipoDocumentoClienteLibre",
                 table: "Cotizaciones");
 
-            migrationBuilder.AlterColumn<string>(
-                name: "DniClienteLibre",
-                table: "Ventas",
-                type: "nvarchar(8)",
-                maxLength: 8,
-                nullable: true,
-                oldClrType: typeof(string),
-                oldType: "nvarchar(20)",
-                oldMaxLength: 20,
-                oldNullable: true);
+            // Volver a 8 caracteres solo si todos los documentos entran: con un pasaporte o una CI de más de 8, el ALTER fallaría
+            // por truncamiento y el rollback quedaría a medias. Si alguno no entra, la columna queda en 20 (el código anterior la
+            // lee y la escribe igual) y no se pierde el número.
+            migrationBuilder.Sql(@"
+IF NOT EXISTS (SELECT 1 FROM [Ventas] WHERE LEN([DniClienteLibre]) > 8)
+    ALTER TABLE [Ventas] ALTER COLUMN [DniClienteLibre] nvarchar(8) NULL;");
 
-            migrationBuilder.AlterColumn<string>(
-                name: "DniClienteLibre",
-                table: "Cotizaciones",
-                type: "nvarchar(8)",
-                maxLength: 8,
-                nullable: true,
-                oldClrType: typeof(string),
-                oldType: "nvarchar(20)",
-                oldMaxLength: 20,
-                oldNullable: true);
+            migrationBuilder.Sql(@"
+IF NOT EXISTS (SELECT 1 FROM [Cotizaciones] WHERE LEN([DniClienteLibre]) > 8)
+    ALTER TABLE [Cotizaciones] ALTER COLUMN [DniClienteLibre] nvarchar(8) NULL;");
         }
     }
 }

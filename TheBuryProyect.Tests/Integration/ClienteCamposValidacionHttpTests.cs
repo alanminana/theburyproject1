@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Validation;
@@ -278,7 +279,8 @@ public class ClienteCamposValidacionHttpTests : IClassFixture<CustomWebApplicati
         form["CuilVerificador"] = verificador.ToString();
 
         Assert.True(await CrearAsync(form));
-        Assert.Equal($"200{numero}{verificador}", (await ClienteConDocumentoAsync("LE", numero))?.CuilCuit);
+        // El número se guarda sin ceros adelante (si NuevoDni los trae); el CUIL los conserva hasta 8 dígitos.
+        Assert.Equal($"200{numero}{verificador}", (await ClienteConDocumentoAsync("LE", TiposDocumentoIdentidad.NormalizarNumero("LE", numero)))?.CuilCuit);
     }
 
     [Fact]

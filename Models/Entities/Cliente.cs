@@ -94,6 +94,10 @@ namespace TheBuryProject.Models.Entities
         [StringLength(100)]
         public string? TipoEmpleo { get; set; } // Relación de dependencia, Autónomo, Monotributista
 
+        /// <summary>Antigüedad en el trabajo, como la escribe el vendedor («4 años»). Antes el formulario la pedía y no se guardaba.</summary>
+        [StringLength(50)]
+        public string? TiempoTrabajo { get; set; }
+
         // Columna real en DB (según tu AppDbContext y logs)
         public decimal? Sueldo { get; set; }
 

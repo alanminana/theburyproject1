@@ -122,6 +122,48 @@ namespace TheBuryProject.Helpers
         }
 
         /// <summary>
+        /// Número en la forma en que se guarda según su tipo: <see cref="Normalizar"/> y, en un DNI, LE o LC de solo números, sin
+        /// ceros adelante, sin bajar del mínimo del tipo («07123456» y «7123456» son el mismo DNI; el CUIL los vuelve a completar
+        /// hasta 8). Nunca agrega ceros: un número corto sigue corto y lo rechaza la validación.
+        /// </summary>
+        public static string NormalizarNumero(string? tipo, string? numero)
+        {
+            var n = Normalizar(numero);
+            if (ModoCuil(tipo) != ModoCuilDocumento.Partes || !n.All(char.IsDigit))
+                return n;
+
+            var minimo = Math.Max(1, BuscarODni(tipo)?.Minimo ?? 1);
+            var quitar = 0;
+            while (quitar < n.Length - minimo && n[quitar] == '0')
+                quitar++;
+            return n[quitar..];
+        }
+
+        public static string? NormalizarNumeroOpcional(string? tipo, string? numero)
+        {
+            var n = NormalizarNumero(tipo, numero);
+            return n.Length == 0 ? null : n;
+        }
+
+        /// <summary>
+        /// Formas en que pudo quedar guardado un DNI, LE o LC (ya normalizado): sin ceros adelante y con ceros hasta 8 dígitos.
+        /// Para los demás tipos, solo el número.
+        /// </summary>
+        public static IReadOnlyList<string> FormasGuardadas(string? tipo, string numeroNormalizado)
+        {
+            if (ModoCuil(tipo) != ModoCuilDocumento.Partes || numeroNormalizado.Length is 0 or > 8 || !numeroNormalizado.All(char.IsDigit))
+                return new[] { numeroNormalizado };
+
+            var sinCeros = numeroNormalizado.TrimStart('0');
+            if (sinCeros.Length == 0)
+                return new[] { numeroNormalizado };
+
+            return Enumerable.Range(sinCeros.Length, 9 - sinCeros.Length)
+                .Select(largo => sinCeros.PadLeft(largo, '0'))
+                .ToArray();
+        }
+
+        /// <summary>
         /// Valida el número contra el tipo (vacío = DNI). Devuelve null si es válido o el mensaje para el usuario.
         /// <paramref name="campo"/> es el nombre del dato en el mensaje («número de documento», «documento del titular»).
         /// </summary>

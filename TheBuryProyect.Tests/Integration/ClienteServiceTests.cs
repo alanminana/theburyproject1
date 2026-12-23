@@ -109,7 +109,7 @@ public class ClienteServiceTests : IDisposable
         Assert.Null(bd.SituacionCrediticiaDescripcionUltimoExito);
         Assert.Null(bd.SituacionCrediticiaPeriodoUltimoExito);
         Assert.Null(bd.SituacionCrediticiaUltimoExitoUtc);
-        Assert.Equal(1, bd.PuntajeCliente);
+        Assert.Equal(0, bd.PuntajeCliente);   // 0 = cliente nuevo (cupo inicial de la tabla de puntajes)
         Assert.Equal(0, bd.AntiguedadDias);
         Assert.Null(bd.UltimaVentaFecha);
         Assert.Equal(0, bd.CantidadComprasCliente);
@@ -853,5 +853,141 @@ public class ClienteServiceTests : IDisposable
         var resultado = await _service.GetAllAsync();
 
         Assert.Empty(resultado);
+    }
+    // -------------------------------------------------------------------------
+    // Misma persona con otro documento, CUIL sin cargar, ceros adelante, cónyuge y antigüedad
+    // -------------------------------------------------------------------------
+
+    private async Task<Cliente> SeedDocumentoAsync(string tipo, string numero, string? cuil = null)
+    {
+        var cliente = BuildCliente();
+        cliente.TipoDocumento = tipo;
+        cliente.NumeroDocumento = numero;
+        cliente.CuilCuit = cuil;
+        _context.Clientes.Add(cliente);
+        await _context.SaveChangesAsync();
+        return cliente;
+    }
+
+    private static Cliente Nuevo(string tipo, string numero, string? cuil = null)
+    {
+        var cliente = BuildCliente();
+        cliente.TipoDocumento = tipo;
+        cliente.NumeroDocumento = numero;
+        cliente.CuilCuit = cuil;
+        return cliente;
+    }
+
+    [Fact]
+    public async Task Create_CuilQueContieneElDniDeOtroCliente_Rechaza()
+    {
+        await SeedDocumentoAsync("DNI", "30123456");
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(Nuevo("CUIL", "20301234563")));
+        Assert.Contains("mismo documento o CUIL", ex.Message);
+    }
+
+    [Fact]
+    public async Task Create_DniContenidoEnElCuitDeOtroCliente_Rechaza()
+    {
+        await SeedDocumentoAsync("CUIT", "20301234563", "20301234563");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(Nuevo("DNI", "30.123.456")));
+    }
+
+    [Fact]
+    public async Task Create_ElMismoCuilQueOtroCliente_Rechaza()
+    {
+        await SeedDocumentoAsync("DNI", "30123456", "20301234563");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(Nuevo("PASAPORTE", "AB123456", "20301234563")));
+    }
+
+    [Fact]
+    public async Task Create_LeConElMismoNumeroQueUnDni_Rechaza()
+    {
+        await SeedDocumentoAsync("DNI", "07123456");
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(Nuevo("LE", "7123456")));
+    }
+
+    [Fact]
+    public async Task Create_CuilSinCargar_NoCuentaComoElMismoCuil()
+    {
+        await SeedDocumentoAsync("DNI", "30123456", "00301234560");
+
+        var creado = await _service.CreateAsync(Nuevo("PASAPORTE", "AB123456", "00301234560"));
+        Assert.True(creado.Id > 0);
+    }
+
+    [Fact]
+    public async Task Create_DniConCeroAdelante_SeGuardaSinElCeroYEsElMismoDocumento()
+    {
+        var creado = await _service.CreateAsync(Nuevo("DNI", "07654321"));
+        Assert.Equal("7654321", (await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == creado.Id)).NumeroDocumento);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(Nuevo("DNI", "7654321")));
+    }
+
+    [Fact]
+    public async Task Create_DniSinCeroContraUnoGuardadoConCero_EsElMismoDocumento()
+    {
+        await SeedDocumentoAsync("DNI", "08765432");   // guardado antes de quitar los ceros
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(Nuevo("DNI", "8765432")));
+        Assert.Contains("tipo y número", ex.Message);
+    }
+
+    [Fact]
+    public async Task Create_ConyugeConNumeroSinTipo_SeGuardaComoDni()
+    {
+        var cliente = Nuevo("DNI", "31234567");
+        cliente.ConyugeNumeroDocumento = "28.765.432";
+        cliente.ConyugeTipoDocumento = null;
+
+        var creado = await _service.CreateAsync(cliente);
+
+        var bd = await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == creado.Id);
+        Assert.Equal("DNI", bd.ConyugeTipoDocumento);
+        Assert.Equal("28765432", bd.ConyugeNumeroDocumento);
+    }
+
+    [Fact]
+    public async Task Update_FichasYaDuplicadas_SinCambiarDocumento_SePuedenEditar()
+    {
+        await SeedDocumentoAsync("DNI", "30123456");
+        var cuil = await SeedDocumentoAsync("CUIL", "20301234563", "20301234563");
+
+        var actualizado = Nuevo("CUIL", "20301234563", "20301234563");
+        actualizado.Id = cuil.Id;
+        actualizado.Nombre = "Editado";
+
+        var resultado = await _service.UpdateAsync(actualizado);
+        Assert.Equal("Editado", resultado.Nombre);
+    }
+
+    [Fact]
+    public async Task Update_CambiarAlDniContenidoEnElCuilDeOtroCliente_Rechaza()
+    {
+        await SeedDocumentoAsync("CUIL", "20301234563", "20301234563");
+        var otro = await SeedDocumentoAsync("DNI", "31234567");
+
+        var actualizado = Nuevo("DNI", "30123456");
+        actualizado.Id = otro.Id;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.UpdateAsync(actualizado));
+    }
+
+    [Fact]
+    public async Task Update_GuardaLaAntiguedadEnElTrabajo()
+    {
+        var cliente = await SeedDocumentoAsync("DNI", "32123456");
+
+        var actualizado = Nuevo("DNI", "32123456");
+        actualizado.Id = cliente.Id;
+        actualizado.TiempoTrabajo = "4 años";
+        await _service.UpdateAsync(actualizado);
+
+        Assert.Equal("4 años", (await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == cliente.Id)).TiempoTrabajo);
     }
 }

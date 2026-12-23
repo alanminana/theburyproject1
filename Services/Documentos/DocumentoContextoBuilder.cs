@@ -226,10 +226,10 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("fiador.existe", g != null);
             ctx.Set("fiador.nombreCompleto", g == null ? null : (gc != null ? NombreParaDocumento(gc.Apellido, gc.Nombre) : NombreParaDocumento(g.Apellido, g.Nombre)));
             ctx.Set("fiador.dni", g == null ? null : numero);
-            // Un fiador que no es cliente puede no tener tipo (la columna lo admite): se imprime como siempre, sin tipo y con
-            // el número tal cual, y no como DNI (fuera del alcance de los tipos de documento; son documentos legales).
+            // Un fiador que no es cliente puede no tener tipo (la columna lo admite): se imprime como lo hacía el contrato por
+            // defecto, «D.N.I.» con el número tal cual, para que el texto con {{fiador.tipoDocumento}} no quede «y  N° …».
             var sinTipo = string.IsNullOrWhiteSpace(tipo);
-            ctx.Set("fiador.tipoDocumento", g == null ? null : sinTipo ? string.Empty : TipoDocumentoTexto(tipo));
+            ctx.Set("fiador.tipoDocumento", g == null ? null : sinTipo ? "D.N.I." : TipoDocumentoTexto(tipo));
             ctx.Set("fiador.numeroDocumento", g == null ? null : sinTipo ? (numero ?? string.Empty).Trim() : NumeroDocumentoTexto(tipo, numero));
             ctx.Set("fiador.direccion", g == null ? null : domicilio);
             ctx.Set("fiador.direccionCompleta", g == null ? null : DireccionCompleta(domicilio, gc?.Localidad, gc?.CodigoPostal));

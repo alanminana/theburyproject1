@@ -12,8 +12,8 @@ public static class VentaContactoLibre
         string.IsNullOrWhiteSpace(dni) ? null : dni.Trim().Replace(".", "").Replace(" ", "");
 
     /// <summary>Número de documento del contacto sin registrar en la forma en que se guarda (sin espacios, puntos ni guiones,
-    /// en mayúsculas); null si viene vacío.</summary>
-    public static string? NormalizarDocumento(string? numero) => TiposDocumentoIdentidad.NormalizarOpcional(numero);
+    /// en mayúsculas; un DNI, LE o LC sin ceros adelante); null si viene vacío.</summary>
+    public static string? NormalizarDocumento(string? tipo, string? numero) => TiposDocumentoIdentidad.NormalizarNumeroOpcional(tipo, numero);
 
     /// <summary>Tipo de documento del contacto sin registrar en la forma en que se guarda: null equivale a DNI, así las
     /// cotizaciones y ventas anteriores al tipo (y su huella) no cambian.</summary>

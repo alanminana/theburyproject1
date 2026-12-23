@@ -60,14 +60,27 @@ namespace TheBuryProject.Helpers
         /// </summary>
         public static string? Efectivo(string? tipoDocumento, string? numeroDocumento, string? cuilGuardado)
         {
-            if (TiposDocumentoIdentidad.ModoCuil(tipoDocumento) == ModoCuilDocumento.Numero)
-            {
-                var digits = SoloDigitos(numeroDocumento);
-                if (digits.Length == 11)
-                    return digits;
-            }
+            if (TiposDocumentoIdentidad.ModoCuil(tipoDocumento) == ModoCuilDocumento.Numero && EstaCargado(numeroDocumento))
+                return SoloDigitos(numeroDocumento);
 
-            return cuilGuardado;
+            return EstaCargado(cuilGuardado) ? SoloDigitos(cuilGuardado) : null;
+        }
+
+        /// <summary>
+        /// Si el CUIL/CUIT está cargado: 11 números que no empiezan con 0. El «00» + DNI + «0» con que el formulario guarda un CUIL
+        /// sin cargar (prefijo y verificador vacíos) no cuenta: no se imprime, no se consulta al BCRA ni se compara.
+        /// </summary>
+        public static bool EstaCargado(string? cuil)
+        {
+            var digits = SoloDigitos(cuil);
+            return digits.Length == 11 && digits[0] != Cero;
+        }
+
+        /// <summary>Número de documento (8 dígitos) dentro de un CUIL/CUIT de persona física (prefijos 20, 23, 24 y 27); null si no lo tiene.</summary>
+        public static string? DocumentoContenido(string? cuil)
+        {
+            var digits = SoloDigitos(cuil);
+            return EstaCargado(digits) && digits[..2] is "20" or "23" or "24" or "27" ? digits.Substring(2, 8) : null;
         }
     }
 }

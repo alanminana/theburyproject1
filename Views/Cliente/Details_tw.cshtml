@@ -33,7 +33,7 @@
     // situacion/descripcion efectiva (ultimo exito cuando el ultimo intento
     // fallo) via el mismo clasificador puro que usa la aptitud crediticia.
     // El CUIL «sin cargar» se guarda como 00…0 (ver ClienteViewModel): no cuenta como CUIL ni se muestra como tal.
-    var tieneCuil = !string.IsNullOrWhiteSpace(c.CuilCuit) && !c.CuilCuit.StartsWith("00", StringComparison.Ordinal);
+    var tieneCuil = CuilHelper.EstaCargado(c.CuilCuit);
     var bcraOk = c.SituacionCrediticiaConsultaOk == true;
     var bcraTieneUltimoExito = c.SituacionCrediticiaUltimoExitoUtc.HasValue && c.SituacionCrediticiaBcraUltimoExito.HasValue;
     var bcraNuncaConsultado = tieneCuil && !c.SituacionCrediticiaUltimaConsultaUtc.HasValue && !bcraTieneUltimoExito;
