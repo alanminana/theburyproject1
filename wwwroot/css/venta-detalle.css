@@ -255,7 +255,8 @@
 
 .venta-detalle__historial > li {
     display: grid;
-    grid-template-columns: minmax(0, 13rem) minmax(max-content, 1fr);
+    /* min-content, no max-content: el motivo que ocupa las dos columnas no le quita ancho al nombre del paso. */
+    grid-template-columns: minmax(0, 13rem) minmax(min-content, 1fr);
     gap: 0 1rem;
 }
 

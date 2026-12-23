@@ -110,11 +110,10 @@
                             <tr>
                                 <th scope="col" data-card="title">Venta</th>
                                 <th scope="col">Cliente</th>
-                                <th scope="col">Estado</th>
-                                <th scope="col">Último movimiento</th>
-                                <th scope="col" class="erp-tabla__num" data-card="half">Cupo que libera</th>
-                                <th scope="col" data-card="half">Autorización pendiente</th>
                                 <th scope="col">Qué pasaría</th>
+                                <th scope="col">Estado</th>
+                                <th scope="col" data-card="half">Último movimiento</th>
+                                <th scope="col" class="erp-tabla__num" data-card="half">Cupo que libera</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -124,11 +123,11 @@
                                     <td>
                                         @if (fila.VentaId is { } ventaId && !fila.VentaEliminada && veVentas)
                                         {
-                                            <a asp-controller="Venta" asp-action="Details" asp-route-id="@ventaId" class="erp-enlace">Venta @fila.VentaNumero</a>
+                                            <a asp-controller="Venta" asp-action="Details" asp-route-id="@ventaId" class="erp-enlace whitespace-nowrap">Venta @fila.VentaNumero</a>
                                         }
                                         else if (fila.VentaId is not null)
                                         {
-                                            <span>Venta @fila.VentaNumero@(fila.VentaEliminada ? " (eliminada)" : "")</span>
+                                            <span class="whitespace-nowrap">Venta @fila.VentaNumero</span>@(fila.VentaEliminada ? " (eliminada)" : "")
                                         }
                                         else
                                         {
@@ -137,11 +136,11 @@
                                         <br />
                                         @if (veCreditos)
                                         {
-                                            <a asp-controller="Credito" asp-action="Details" asp-route-id="@fila.CreditoId" class="erp-enlace cfg-reglas__nota">Crédito @fila.CreditoNumero</a>
+                                            <a asp-controller="Credito" asp-action="Details" asp-route-id="@fila.CreditoId" class="erp-enlace cfg-reglas__nota whitespace-nowrap">Crédito @fila.CreditoNumero</a>
                                         }
                                         else
                                         {
-                                            <span class="cfg-reglas__nota">Crédito @fila.CreditoNumero</span>
+                                            <span class="cfg-reglas__nota whitespace-nowrap">Crédito @fila.CreditoNumero</span>
                                         }
                                     </td>
                                     <td>
@@ -155,28 +154,23 @@
                                         }
                                     </td>
                                     <td>
+                                        <span class="@fila.ResultadoClase">@fila.ResultadoTexto</span><br />
+                                        <span class="cfg-reglas__nota">@(char.ToUpperInvariant(fila.Motivo[0]) + fila.Motivo[1..]).</span>
+                                    </td>
+                                    <td>
                                         Venta: @fila.EstadoVentaTexto<br />
                                         <span class="cfg-reglas__nota">Crédito: @fila.EstadoCreditoTexto</span>
+                                        @if (fila.CierraAutorizacion)
+                                        {
+                                            @* Solo cuando hay una autorización esperando: se cerraría con la venta. *@
+                                            <br /><span class="cfg-reglas__nota">Autorización pendiente: se cerraría@(fila.AutorizacionPedidaUtc is { } pedida ? $" (pedida el {pedida.AHoraComercial():dd/MM/yyyy})" : "")</span>
+                                        }
                                     </td>
                                     <td>
                                         @Fecha(fila.UltimaActividadUtc)<br />
                                         <span class="cfg-reglas__nota">hace @VencimientoSinActividadTexto.Plazo(fila.DiasSinActividad)</span>
                                     </td>
                                     <td class="erp-tabla__num">@Cupo(fila)</td>
-                                    <td>
-                                        @if (fila.CierraAutorizacion)
-                                        {
-                                            <span>Se cerraría@(fila.AutorizacionPedidaUtc is { } pedida ? $" (pedida el {pedida.AHoraComercial():dd/MM/yyyy})" : "")</span>
-                                        }
-                                        else
-                                        {
-                                            <span>No</span>
-                                        }
-                                    </td>
-                                    <td>
-                                        <span class="@fila.ResultadoClase">@fila.ResultadoTexto</span><br />
-                                        <span class="cfg-reglas__nota">@(char.ToUpperInvariant(fila.Motivo[0]) + fila.Motivo[1..]).</span>
-                                    </td>
                                 </tr>
                             }
                         </tbody>
