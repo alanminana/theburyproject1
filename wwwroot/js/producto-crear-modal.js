@@ -241,6 +241,9 @@ const ProductoModal = (() => {
         input.addEventListener('blur', () => {
             // Small delay so mousedown on dropdown fires first
             setTimeout(() => {
+                // Si el foco volvió al campo antes de que corriera (salir y volver enseguida, o reabrir el alta), no se cierra
+                // la lista ni se borra lo que se está escribiendo.
+                if (document.activeElement === input) return;
                 closeDropdown();
                 if (hidden.value) {
                     // If the text was edited after selection without picking a new item, the
