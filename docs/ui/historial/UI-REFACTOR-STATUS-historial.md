@@ -4151,3 +4151,44 @@ crédito» si venía de antes de #431 (ahora vuelve a ser una venta común, como
 del cambio podía pintarse después de editar; completar un cambio informaba error si fallaba la lectura posterior; y una serie repetida
 con un espacio al final se informaba como carrera y no como duplicada. Queda anotado (solo presentación): un motivo de cancelación
 escrito a mano que empiece con «Venció sin actividad (» se muestra como vencimiento.
+
+## Tipos de documento de identidad (2026-12-23)
+
+Tanda `task/tipos-documento` (desde `03328098`). Pedido del propietario: además del DNI, las personas se identifican con LE, LC, CI,
+Pasaporte, Documento extranjero, CUIT, CUIL o CDI, cada uno con su regla (longitud, números o letras y números). Decisiones del 2026-12-23:
+entran el cliente registrado (titular y cónyuge), el cliente no registrado del Cotizador y su venta, el documento del titular de la empresa
+y el del vendedor en los contratos; Pasaporte, CI y Documento extranjero llevan un campo opcional de 11 dígitos para el CUIL, CUIT o CDI; el
+CDI se valida solo por sus 11 dígitos (CUIT y CUIL conservan el dígito verificador).
+
+**Catálogo y parcial.** `Helpers/TiposDocumentoIdentidad` es la única fuente de las reglas: código guardado, nombre, abreviatura, expresión
+regular, ejemplo y cómo se arma el CUIL. El número se normaliza (sin espacios, puntos, guiones ni barras, en mayúsculas) antes de validar y
+de comparar duplicados. El parcial compartido `_TipoDocumentoOpciones` escribe las opciones de todo selector de tipo, con la regla en
+`data-ident-*` (no `data-doc-*`, que es del módulo Documentos); `input-rules.js` filtra el tecleo y muestra la regla en la ayuda del campo.
+El servidor valida igual. Un tipo viejo que no está en la lista se conserva visible.
+
+**Pantallas.**
+- Cliente (drawer de alta, edición, cónyuge, «Completar datos del cliente», listado con filtro por tipo, ficha y baja): cada campo muestra la
+  regla del tipo elegido debajo; DNI, LE y LC arman el CUIL por partes; con CUIT, CUIL o CDI el CUIL es el mismo número (ya no se pierde al
+  editar); con Pasaporte, CI o Documento extranjero el CUIL es un campo libre opcional. El listado muestra el tipo y debajo el número, sin
+  cortarlo.
+- Cotizador, contacto sin registrar: selector de tipo junto al número; el error de formato no repite la regla que ya está escrita debajo. Los
+  detalles de la cotización y de la venta dicen el tipo («Pasaporte BB765432»).
+- Crédito, Mora (Clientes en mora, Alertas, Ficha) y Dashboard: dicen el tipo real donde antes decía «DNI» fijo.
+- Configuración › Documentos › Datos de la empresa: «Tipo de documento del titular» y «Número de documento», con la regla en la ayuda. La
+  plantilla de contrato (Contratos) toma el tipo junto con el número; en solo lectura el selector se ve como los demás campos.
+- Documentos impresos: `empresa.titularTipoDocumento` (nueva) y el tipo del cliente se imprimen como «D.N.I.», «L.E.», «Pasaporte», etc. Las
+  plantillas guardadas con «D.N.I.» escrito a mano no se reescriben.
+
+**Esquema.** Migración aditiva `AddTiposDocumentoIdentidad`: `DniClienteLibre` pasa de 8 a 20 caracteres y se agregan las columnas de tipo
+en Ventas, Cotizaciones, Empresa y Plantillas de contrato (vacía equivale a DNI, así lo guardado sigue igual). La huella de la venta solo
+cambia si el tipo no es DNI.
+
+**Validación.** Chromium a 390, 768, 1366 y 1920 en la previsualización propia (base sintética): listado, ficha, edición y baja de un
+cliente con pasaporte; drawer de alta con Pasaporte, LE, CUIT, CI, CDI y DNI, y el paso Cónyuge; «Completar datos del cliente» (1366 y 390);
+Cotizador con contacto sin registrar hasta guardar y pasar a venta; detalles de cotización y venta; crédito, Mora y Dashboard con un cliente
+LE; Datos de la empresa con LE y su plantilla; vista previa de un contrato con el tipo del titular. Sin desborde horizontal ni errores de
+consola. Pruebas xUnit y del arnés JS de los módulos tocados.
+
+**No validado en navegador.** `PlantillaContratoCredito/CreateEdit` y `ConfiguracionContratoCredito` editables (exigen SuperAdmin; cubiertas
+por pruebas HTTP), y un contrato de crédito impreso con cliente LE (cubierto por pruebas del motor de documentos). Falta la aceptación del
+propietario y un lector de pantalla real.

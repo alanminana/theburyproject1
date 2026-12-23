@@ -932,7 +932,8 @@ namespace TheBuryProject.Controllers
 
         private void CargarDropdowns()
         {
-            ViewBag.TiposDocumento = new SelectList(TiposDocumentoIdentidad.Todos, nameof(TiposDocumentoIdentidad.Tipo.Codigo), nameof(TiposDocumentoIdentidad.Tipo.Nombre));
+            // Filtro del listado: la abreviatura, como la columna y el chip (el nombre largo no entra en el filtro angosto).
+            ViewBag.TiposDocumento = new SelectList(TiposDocumentoIdentidad.Todos, nameof(TiposDocumentoIdentidad.Tipo.Codigo), nameof(TiposDocumentoIdentidad.Tipo.Abreviatura));
             ViewBag.EstadosCiviles = new SelectList(DropdownConstants.EstadosCiviles);
             ViewBag.TiposEmpleo = new SelectList(DropdownConstants.TiposEmpleo);
             ViewBag.Provincias = new SelectList(DropdownConstants.Provincias);
