@@ -261,20 +261,6 @@ public sealed class ConfiguracionPagoGlobalAdminServiceCommandTests : IDisposabl
     }
 
     [Fact]
-    public async Task ObtenerTarjetaGlobal_DevuelveContratoAdmin()
-    {
-        var medio = await SeedConfiguracionPagoAsync(TipoPago.TarjetaCredito);
-        var tarjeta = await SeedTarjetaAsync(medio);
-
-        var resultado = await _service.ObtenerTarjetaGlobalAsync(tarjeta.Id);
-
-        Assert.NotNull(resultado);
-        Assert.Equal(tarjeta.Id, resultado.Id);
-        Assert.Equal("Visa", resultado.Nombre);
-        Assert.Equal(TipoTarjeta.Credito, resultado.TipoTarjeta);
-    }
-
-    [Fact]
     public async Task CrearTarjetaGlobal_RechazaDuplicadoActivoNormalizado()
     {
         var medio = await SeedConfiguracionPagoAsync(TipoPago.TarjetaCredito);

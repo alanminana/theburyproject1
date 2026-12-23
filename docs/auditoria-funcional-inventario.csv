@@ -89,7 +89,7 @@ Clientes;ClienteDatosContractuales;Obtener;GET;clientes.view;soporte;No verifica
 Configuración;ConfiguracionCliente;Index;GET+POST;configuracion.update;funcionalidad;Verificada (auditoría);;1;0;0
 Configuración;ConfiguracionContratoCredito;Index;GET+POST;configuracion.update;funcionalidad;Verificada (auditoría);;1;0;0
 Mora y Acuerdos;ConfiguracionMora;GetConfiguracion;GET;;soporte;No verificada;;0;0;0
-Configuración;ConfiguracionPago;CalcularCuotas;GET;;soporte;No verificada;;0;0;0
+Configuración;ConfiguracionPago;CalcularCuotas;GET;;soporte;No verificada;Retirada en CFG-UX-01 (2026-12-22): sin consumidores; responde 404;0;0;0
 Configuración;ConfiguracionPago;CambiarEstadoPlanGlobal;POST;configuracion.update;funcionalidad;Verificada (auditoría);;1;0;0
 Configuración;ConfiguracionPago;CambiarEstadoTarjetaGlobal;POST;configuracion.update;funcionalidad;Verificada (auditoría);;1;0;0
 Configuración;ConfiguracionPago;CrearMedioPagoGlobal;POST;configuracion.update;funcionalidad;Verificada (auditoría);;3;0;0
@@ -101,12 +101,12 @@ Configuración;ConfiguracionPago;EditarMedioPagoGlobal;POST;configuracion.update
 Configuración;ConfiguracionPago;EditarPlanGlobal;POST;configuracion.update;funcionalidad;Verificada (auditoría);;1;0;0
 Configuración;ConfiguracionPago;EditarTarjetaGlobal;POST;configuracion.update;funcionalidad;Verificada (auditoría);;1;0;0
 Configuración;ConfiguracionPago;EliminarMedioPagoGlobal;POST;configuracion.update;funcionalidad;Verificada (auditoría);;6;0;0
-Configuración;ConfiguracionPago;EliminarTarjetaGlobal;POST;configuracion.update;funcionalidad;Verificada (auditoría);;1;0;0
-Configuración;ConfiguracionPago;GetTarjetaConfig;GET;;soporte;No verificada;;0;0;0
+Configuración;ConfiguracionPago;EliminarTarjetaGlobal;POST;configuracion.update;funcionalidad;Verificada (auditoría);Retirada en CFG-UX-01 (2026-12-22): sin consumidores; responde 404;1;0;0
+Configuración;ConfiguracionPago;GetTarjetaConfig;GET;;soporte;No verificada;Retirada en CFG-UX-01 (2026-12-22): sin consumidores; responde 404;0;0;0
 Configuración;ConfiguracionPago;Index;GET;;funcionalidad;Verificada (auditoría);;1;0;0
-Configuración;ConfiguracionPago;ListarTarjetasGlobales;GET;;soporte;No verificada;;0;0;0
+Configuración;ConfiguracionPago;ListarTarjetasGlobales;GET;;soporte;No verificada;Retirada en CFG-UX-01 (2026-12-22): sin consumidores; responde 404;0;0;0
 Configuración;ConfiguracionPago;MediosPago;GET;;funcionalidad;Verificada (auditoría);;7;0;0
-Configuración;ConfiguracionPago;ObtenerTarjetaGlobal;GET;;soporte;No verificada;;0;0;0
+Configuración;ConfiguracionPago;ObtenerTarjetaGlobal;GET;;soporte;No verificada;Retirada en CFG-UX-01 (2026-12-22): sin consumidores; responde 404;0;0;0
 Configuración;ConfiguracionPago;PreviewPunitorio;GET;configuracion.viewpunitorio;soporte;Verificada (E2E);;0;22;0
 Configuración;ConfiguracionPago;PreviewRecargoCreditoPersonal;GET;;soporte;Verificada (E2E);;0;260;0
 Configuración;ConfiguracionRentabilidad;Index;GET+POST;configuracion.update;funcionalidad;Verificada (auditoría);;8;0;0

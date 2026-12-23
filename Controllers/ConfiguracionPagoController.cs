@@ -84,38 +84,10 @@ namespace TheBuryProject.Controllers
             }
         }
 
-        [HttpGet]
-        public async Task<IActionResult> ListarTarjetasGlobales(int? configuracionPagoId = null)
-        {
-            try
-            {
-                var tarjetas = await _configuracionPagoGlobalAdminService.ListarTarjetasGlobalesAsync(configuracionPagoId);
-                return Json(new { success = true, data = tarjetas });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al listar tarjetas globales");
-                return Json(new { success = false, message = "Error al listar tarjetas globales" });
-            }
-        }
-
-        [HttpGet]
-        public async Task<IActionResult> ObtenerTarjetaGlobal(int id)
-        {
-            try
-            {
-                var tarjeta = await _configuracionPagoGlobalAdminService.ObtenerTarjetaGlobalAsync(id);
-                if (tarjeta == null)
-                    return NotFound(new { success = false, message = "Tarjeta no encontrada." });
-
-                return Json(new { success = true, data = tarjeta });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al obtener tarjeta global {TarjetaId}", id);
-                return StatusCode(500, new { success = false, message = "Error al obtener la tarjeta global" });
-            }
-        }
+        // ListarTarjetasGlobales, ObtenerTarjetaGlobal, EliminarTarjetaGlobal, GetTarjetaConfig y CalcularCuotas se retiraron
+        // (CFG-UX-01): ninguna pantalla ni script las usaba —las tres primeras nacieron en 4d7822ef sin consumidor; la vista dejó
+        // de eliminar tarjetas en 98951a0c, que las quita sin borrarlas; las dos últimas venían del commit inicial—. Las cuotas
+        // con tarjeta de una venta se calculan en VentaApi/CalcularCuotasTarjeta.
 
         /// <summary>
         /// H-15: el medio Cheque (y sus tarjetas/planes) lo administra solo un SuperAdmin. Devuelve true si la operación recae
@@ -295,30 +267,6 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
-        public async Task<IActionResult> EliminarTarjetaGlobal(int id, int medioId = 0)
-        {
-            if (await BloqueadaPorChequeAsync(tarjetaId: id))
-                return ChequeSoloSuperAdmin(medioId);
-
-            try
-            {
-                var eliminado = await _configuracionPagoGlobalAdminService.EliminarTarjetaGlobalAsync(id);
-                TempData[eliminado ? "Success" : "Error"] = eliminado
-                    ? "Tarjeta eliminada correctamente."
-                    : "Tarjeta no encontrada.";
-            }
-            catch (Exception ex)
-            {
-                _logger.LogWarning(ex, "Error al eliminar tarjeta global {TarjetaId}", id);
-                TempData["Error"] = ex.Message;
-            }
-
-            return RedirectToAction(nameof(MediosPago), medioId > 0 ? new { medioId } : null);
-        }
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
         public async Task<IActionResult> CrearMedioPagoGlobal(MedioPagoGlobalCommandViewModel command)
         {
             if (!ModelState.IsValid)
@@ -337,23 +285,25 @@ namespace TheBuryProject.Controllers
 
             try
             {
-                var vm = new ConfiguracionPagoViewModel
-                {
-                    TipoPago = command.TipoPago,
-                    Nombre = command.Nombre.Trim(),
-                    Descripcion = string.IsNullOrWhiteSpace(command.Descripcion) ? null : command.Descripcion.Trim(),
-                    Activo = esCheque ? false : command.Activo
-                };
-                var resultado = await _configuracionPagoService.CreateAsync(vm);
-                TempData["Success"] = esCheque
-                    ? "El medio Cheque se creó desactivado. Un SuperAdmin tiene que activarlo para que aparezca en las ventas."
-                    : "Medio de pago creado correctamente.";
+                command.Activo = !esCheque && command.Activo;
+                var resultado = await _configuracionPagoGlobalAdminService.AgregarMedioPagoAsync(command);
+                var mensaje = resultado.Recuperado ? "Volviste a cargar el medio de pago." : "Medio de pago creado correctamente.";
+                if (resultado.TarjetasQuitadas + resultado.PlanesQuitados > 0)
+                    mensaje += " Sus tarjetas y cuotas anteriores están en «Quitado»: usá «Volver a usar» en las que quieras ofrecer.";
+                if (esCheque)
+                    mensaje += " El medio Cheque quedó desactivado: un SuperAdmin tiene que activarlo para que aparezca en las ventas.";
+                TempData["Success"] = mensaje;
                 return RedirectToAction(nameof(MediosPago), new { medioId = resultado.Id });
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning(ex, "Alta de medio de pago rechazada");
+                return MediosPagoRechazado("medio", ex.Message);
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Error al crear método de pago global");
-                return MediosPagoRechazado("medio", ex.Message);
+                _logger.LogError(ex, "Error al crear método de pago global");
+                return MediosPagoRechazado("medio", "No se pudo guardar el medio de pago. Volvé a intentarlo.");
             }
         }
 
@@ -381,10 +331,15 @@ namespace TheBuryProject.Controllers
                     ? "Medio de pago actualizado correctamente."
                     : "Medio de pago no encontrado.";
             }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning(ex, "Edición del método de pago {MedioId} rechazada", id);
+                return MediosPagoRechazado("medio", ex.Message, id);
+            }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Error al editar método de pago {MedioId}", id);
-                return MediosPagoRechazado("medio", ex.Message, id);
+                _logger.LogError(ex, "Error al editar método de pago {MedioId}", id);
+                return MediosPagoRechazado("medio", "No se pudo guardar el medio de pago. Volvé a intentarlo.", id);
             }
 
             return RedirectToAction(nameof(MediosPago), new { medioId = id });
@@ -402,13 +357,13 @@ namespace TheBuryProject.Controllers
             {
                 var eliminado = await _configuracionPagoGlobalAdminService.EliminarMedioPagoAsync(id);
                 TempData[eliminado ? "Success" : "Error"] = eliminado
-                    ? "Medio de pago eliminado correctamente."
+                    ? "Medio de pago eliminado. Si hace falta, se vuelve a cargar con «Agregar medio»."
                     : "Medio de pago no encontrado.";
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Error al eliminar método de pago {MedioId}", id);
-                TempData["Error"] = ex.Message;
+                _logger.LogError(ex, "Error al eliminar método de pago {MedioId}", id);
+                TempData["Error"] = "No se pudo eliminar el medio de pago. Volvé a intentarlo.";
             }
 
             return RedirectToAction(nameof(MediosPago));
@@ -440,83 +395,6 @@ namespace TheBuryProject.Controllers
 
         // Details / Create / Edit / Delete de ConfiguracionPago se retiraron: sus vistas (*_tw) ya no existen y la
         // configuración se administra desde MediosPago y CreditoPersonal (FUN-D-001).
-
-        #endregion
-
-        #region Tarjetas — Configurar / Calcular cuotas
-
-        // GET: API para obtener configuración de tarjeta
-        [HttpGet]
-        public async Task<IActionResult> GetTarjetaConfig(int tarjetaId)
-        {
-            try
-            {
-                var tarjeta = await _configuracionPagoService.GetTarjetaByIdAsync(tarjetaId);
-                if (tarjeta == null)
-                    return NotFound();
-
-                return Json(new
-                {
-                    id = tarjeta.Id,
-                    nombreTarjeta = tarjeta.NombreTarjeta,
-                    tipoTarjeta = tarjeta.TipoTarjeta,
-                    permiteCuotas = tarjeta.PermiteCuotas,
-                    cantidadMaximaCuotas = tarjeta.CantidadMaximaCuotas,
-                    tipoCuota = tarjeta.TipoCuota,
-                    tasaIntereses = tarjeta.TasaInteresesMensual,
-                    tieneRecargo = tarjeta.TieneRecargoDebito,
-                    porcentajeRecargo = tarjeta.PorcentajeRecargoDebito
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al obtener configuración de tarjeta: {TarjetaId}", tarjetaId);
-                return StatusCode(500, "Error al obtener la configuración de tarjeta");
-            }
-        }
-
-        // GET: API para calcular cuotas
-        [HttpGet]
-        public async Task<IActionResult> CalcularCuotas(int tarjetaId, decimal monto, int cuotas)
-        {
-            try
-            {
-                var tarjeta = await _configuracionPagoService.GetTarjetaByIdAsync(tarjetaId);
-                if (tarjeta == null)
-                    return NotFound();
-
-                if (!tarjeta.PermiteCuotas || cuotas > tarjeta.CantidadMaximaCuotas)
-                    return BadRequest("Cantidad de cuotas no válida");
-
-                decimal montoCuota;
-                decimal montoTotal;
-
-                if (tarjeta.TipoCuota == TipoCuotaTarjeta.SinInteres)
-                {
-                    montoCuota = monto / cuotas;
-                    montoTotal = monto;
-                }
-                else
-                {
-                    var tasaDecimal = (tarjeta.TasaInteresesMensual ?? 0) / 100;
-                    var factor = (decimal)Math.Pow((double)(1 + tasaDecimal), cuotas);
-                    montoCuota = monto * (tasaDecimal * factor) / (factor - 1);
-                    montoTotal = montoCuota * cuotas;
-                }
-
-                return Json(new
-                {
-                    montoCuota = montoCuota,
-                    montoTotal = montoTotal,
-                    interes = montoTotal - monto
-                });
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al calcular cuotas");
-                return StatusCode(500, "Error al calcular las cuotas");
-            }
-        }
 
         #endregion
 
@@ -744,7 +622,17 @@ namespace TheBuryProject.Controllers
                 return View("CreditoPersonal_tw", config);
             }
 
-            await _configuracionPagoService.GuardarCreditoPersonalAsync(config);
+            try
+            {
+                await _configuracionPagoService.GuardarCreditoPersonalAsync(config);
+            }
+            catch (InvalidOperationException ex)
+            {
+                // Es lo primero que se guarda: si se rechaza, no se escribió nada de esta pantalla.
+                ModelState.AddModelError(nameof(config.DefaultsGlobales), ex.Message);
+                await PrepararCreditoPersonalConfigParaVistaAsync(config);
+                return View("CreditoPersonal_tw", config);
+            }
 
             if (config.ScoringThresholds != null)
                 await _aptitudService.UpdateScoringThresholdsAsync(config.ScoringThresholds);
@@ -1210,7 +1098,7 @@ namespace TheBuryProject.Controllers
             {
                 DefaultsGlobales = new DefaultsGlobalesViewModel
                 {
-                    TasaMensual = creditoPersonal?.TasaInteresMensualCreditoPersonal ?? 0m,
+                    TasaMensual = creditoPersonal?.TasaInteresMensualCreditoPersonal,
                     GastosAdministrativos = creditoPersonal?.GastosAdministrativosDefaultCreditoPersonal ?? 0m,
                     MinCuotas = creditoPersonal?.MinCuotasDefaultCreditoPersonal ?? 1,
                     MaxCuotas = creditoPersonal?.MaxCuotasDefaultCreditoPersonal ?? 24

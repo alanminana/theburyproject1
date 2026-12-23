@@ -13,6 +13,8 @@ Generada por reflexión sobre `main` 81ca0839 (tests `MatrizPermisosGeneradorTes
 
 - Tanda de permisos de dólares (2026-12-19, `task/dolar-permisos-integral`): se retiró `CreditosDolaresController` (la configuración de créditos en dólares pasó a `ConfiguracionPago/CreditosDolares{Global,Plan,Condiciones}`, con `configuracion.update`) y se agregaron `caja.dolares` (operar dólares billete) y `ventas.pactardolares` (pactar venta o presupuesto en dólares), sembrados solo en SuperAdmin. `CajaDolares/Descartar` no exige `caja.dolares`: quien cierra la caja siempre puede resolver un cobro pendiente. Las filas de `CajaDolares` y `ConfiguracionPago` de la sección 5 salen del generador sobre esa rama. Detalle: `docs/dolarizacion/permisos-y-configuracion.md`.
 
+- Tanda de cierre funcional (2026-12-22, `task/cierre-funcional`, CFG-UX-01): se retiraron cinco acciones de `ConfiguracionPago` sin consumidores (`ListarTarjetasGlobales`, `ObtenerTarjetaGlobal`, `GetTarjetaConfig`, `CalcularCuotas` y el POST `EliminarTarjetaGlobal`; responden 404, `RutasSinVistaRetiradasHttpTests`). Ningún permiso cambia: la pantalla quita tarjetas con `CambiarEstadoTarjetaGlobal` y las cuotas de una venta con tarjeta se calculan en `VentaApi/CalcularCuotasTarjeta`.
+
 ## 2. Roles de sistema (permisos sembrados)
 
 Regenerada el 2026-12-13 con `BURY_MATRIZ_PERMISOS_ROLES_OUT`. El seeder solo agrega: una base anterior puede conservar permisos que acá ya no figuran (por ejemplo `ventas.invoice` en Vendedor). `clientes.edit` y `clientes.update` valen lo mismo (`PermissionAliasHelper`). La sección 5 sigue siendo la de `81ca0839`: le faltan las acciones agregadas después y `Venta/Confirmar` hoy exige `ventas.confirm`.
@@ -295,7 +297,6 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 
 | Acción | HTTP | Permisos | Auth |
 |---|---|---|---|
-| CalcularCuotas | GET | C:configuracion.view | Authorize() |
 | CambiarEstadoPlanGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | CambiarEstadoTarjetaGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | CrearMedioPagoGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
@@ -311,12 +312,8 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | EditarPlanGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | EditarTarjetaGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 | EliminarMedioPagoGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
-| EliminarTarjetaGlobal | POST | C:configuracion.view & M:configuracion.update | Authorize() |
-| GetTarjetaConfig | GET | C:configuracion.view | Authorize() |
 | Index | GET* | C:configuracion.view | Authorize() |
-| ListarTarjetasGlobales | GET | C:configuracion.view | Authorize() |
 | MediosPago | GET* | C:configuracion.view | Authorize() |
-| ObtenerTarjetaGlobal | GET | C:configuracion.view | Authorize() |
 | PreviewPunitorio | GET | C:configuracion.view & M:configuracion.viewpunitorio | Authorize() |
 | PreviewRecargoCreditoPersonal | GET | C:configuracion.view | Authorize() |
 

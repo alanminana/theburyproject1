@@ -21,17 +21,12 @@ public class ConfiguracionPagoChequeMedioTests
 {
     public class Servicio : DispatchProxy
     {
-        public List<ConfiguracionPagoViewModel> Creados { get; } = new();
         public ConfiguracionPagoViewModel? Existente { get; set; }
 
         protected override object? Invoke(MethodInfo? m, object?[]? args)
         {
             switch (m!.Name)
             {
-                case "CreateAsync":
-                    var vm = (ConfiguracionPagoViewModel)args![0]!;
-                    Creados.Add(vm);
-                    return Task.FromResult(new ConfiguracionPagoViewModel { Id = 77, TipoPago = vm.TipoPago, Activo = vm.Activo });
                 case "GetByIdAsync":
                     return Task.FromResult(Existente);
                 default:
@@ -44,9 +39,16 @@ public class ConfiguracionPagoChequeMedioTests
     {
         public int Ediciones { get; set; }
         public List<string> Llamadas { get; } = new();
+        public List<MedioPagoGlobalCommandViewModel> Creados { get; } = new();
         protected override object? Invoke(MethodInfo? m, object?[]? args)
         {
             if (m!.Name == "EditarMedioPagoAsync") { Ediciones++; return Task.FromResult(true); }
+            if (m.Name == "AgregarMedioPagoAsync")
+            {
+                var cmd = (MedioPagoGlobalCommandViewModel)args![0]!;
+                Creados.Add(cmd);
+                return Task.FromResult(new MedioPagoAltaResultado(77, Recuperado: false, 0, 0));
+            }
             if (m.Name == "ObtenerAdminGlobalAsync")
             {
                 var cheque = new MedioPagoGlobalAdminViewModel { Id = 9, TipoPago = TipoPago.Cheque };
@@ -57,7 +59,7 @@ public class ConfiguracionPagoChequeMedioTests
                 return Task.FromResult(new ConfiguracionPagoGlobalAdminViewModel { Medios = { cheque, efectivo } });
             }
             Llamadas.Add(m.Name);
-            if (m.Name is "EliminarMedioPagoAsync" or "CambiarEstadoPlanGlobalAsync" or "EliminarTarjetaGlobalAsync" or "CambiarEstadoTarjetaGlobalAsync")
+            if (m.Name is "EliminarMedioPagoAsync" or "CambiarEstadoPlanGlobalAsync" or "CambiarEstadoTarjetaGlobalAsync")
                 return Task.FromResult(true);
             throw new NotSupportedException(m.Name);
         }
@@ -92,22 +94,22 @@ public class ConfiguracionPagoChequeMedioTests
     [Fact]
     public async Task Crear_Cheque_ComoAdministrador_SeRechazaYNoCreaNada()
     {
-        var (c, s, _) = Crear(Roles.Administrador);
+        var (c, _, a) = Crear(Roles.Administrador);
 
         await c.CrearMedioPagoGlobal(Cmd(TipoPago.Cheque));
 
-        Assert.Empty(s.Creados);
+        Assert.Empty(a.Creados);
         Assert.Contains("SuperAdmin", c.TempData["Error"]?.ToString());
     }
 
     [Fact]
     public async Task Crear_Cheque_ComoSuperAdmin_NaceInactivoAunqueSePidaActivo()
     {
-        var (c, s, _) = Crear(Roles.SuperAdmin);
+        var (c, _, a) = Crear(Roles.SuperAdmin);
 
         await c.CrearMedioPagoGlobal(Cmd(TipoPago.Cheque, activo: true));
 
-        var creado = Assert.Single(s.Creados);
+        var creado = Assert.Single(a.Creados);
         Assert.Equal(TipoPago.Cheque, creado.TipoPago);
         Assert.False(creado.Activo);
     }
@@ -115,11 +117,11 @@ public class ConfiguracionPagoChequeMedioTests
     [Fact]
     public async Task Crear_OtroMedio_ComoAdministrador_NoCambia()
     {
-        var (c, s, _) = Crear(Roles.Administrador);
+        var (c, _, a) = Crear(Roles.Administrador);
 
         await c.CrearMedioPagoGlobal(Cmd(TipoPago.Transferencia, activo: true));
 
-        var creado = Assert.Single(s.Creados);
+        var creado = Assert.Single(a.Creados);
         Assert.True(creado.Activo);
     }
 
@@ -155,7 +157,6 @@ public class ConfiguracionPagoChequeMedioTests
         var (cAdm, _, aAdm) = Crear(Roles.Administrador);
         await cAdm.EliminarMedioPagoGlobal(9);
         await cAdm.CambiarEstadoPlanGlobal(5, true, 9);
-        await cAdm.EliminarTarjetaGlobal(6, 9);
         await cAdm.CambiarEstadoTarjetaGlobal(6, true, 9);
         Assert.Empty(aAdm.Llamadas);
         Assert.Contains("SuperAdmin", cAdm.TempData["Error"]?.ToString());

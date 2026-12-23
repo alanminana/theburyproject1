@@ -2211,32 +2211,6 @@
     "excluidaPorDiseno": false
   },
   {
-    "id": "ConfiguracionPago.EliminarTarjetaGlobal:POST",
-    "controller": "ConfiguracionPago",
-    "accion": "EliminarTarjetaGlobal",
-    "verbo": "POST",
-    "ruta": "/ConfiguracionPago/EliminarTarjetaGlobal",
-    "permisos": [
-      "configuracion.update",
-      "configuracion.view"
-    ],
-    "rolesRequeridos": [],
-    "consumes": "",
-    "parametros": [
-      {
-        "nombre": "id",
-        "tipo": "Int32",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "medioId",
-        "tipo": "Int32",
-        "fuente": "Auto"
-      }
-    ],
-    "excluidaPorDiseno": false
-  },
-  {
     "id": "ConfiguracionRentabilidad.Index:POST",
     "controller": "ConfiguracionRentabilidad",
     "accion": "Index",

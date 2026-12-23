@@ -111,9 +111,11 @@ public class DefaultsGlobalesViewModel
     /// activo es la única fuente del recargo aplicado en una venta; este valor nunca completa un
     /// plan sin porcentaje propio (dejó de ser fallback desde ML2.1/ML2). El nombre de la propiedad
     /// es legacy y se conserva por compatibilidad de binding.
+    /// Null = sin configurar (bloquea el crédito personal, ver ObtenerTasaInteresMensualCreditoPersonalAsync); al guardar,
+    /// null deja el valor guardado como está.
     /// </summary>
     [Range(0, 100, ErrorMessage = "El recargo debe estar entre 0 y 100.")]
-    public decimal TasaMensual { get; set; }
+    public decimal? TasaMensual { get; set; }
     [TheBuryProject.Validation.MontoSinAmbiguedad]
     public decimal GastosAdministrativos { get; set; }
     public int MinCuotas { get; set; }

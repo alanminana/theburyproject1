@@ -29,9 +29,24 @@ public class RutasSinVistaRetiradasHttpTests : IClassFixture<CustomWebApplicatio
     [InlineData("/ConfiguracionPago/Edit/1")]
     [InlineData("/ConfiguracionPago/Delete/1")]
     [InlineData("/ConfiguracionPago/ConfigurarTarjeta?configuracionPagoId=1")]
+    // CFG-UX-01: endpoints sin consumidores (ninguna vista ni script los llamaba).
+    [InlineData("/ConfiguracionPago/ListarTarjetasGlobales")]
+    [InlineData("/ConfiguracionPago/ObtenerTarjetaGlobal/1")]
+    [InlineData("/ConfiguracionPago/GetTarjetaConfig?tarjetaId=1")]
+    [InlineData("/ConfiguracionPago/CalcularCuotas?tarjetaId=1&monto=1000&cuotas=3")]
     public async Task RutaRetirada_Responde404_NoUn500(string url)
     {
         var respuesta = await (await ClienteAsync()).GetAsync(url);
+
+        Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+    }
+
+    /// <summary>CFG-UX-01: la pantalla quita tarjetas (CambiarEstadoTarjetaGlobal) desde 98951a0c; borrarlas ya no existe.</summary>
+    [Fact]
+    public async Task EliminarTarjetaGlobal_Retirada_Responde404()
+    {
+        var respuesta = await (await ClienteAsync()).PostAsync("/ConfiguracionPago/EliminarTarjetaGlobal/1?medioId=1",
+            new FormUrlEncodedContent(new Dictionary<string, string>()));
 
         Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
     }
