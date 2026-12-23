@@ -4202,12 +4202,15 @@ propietario y un lector de pantalla real.
 Pedido del propietario: resolver los riesgos y pendientes de la tanda y los defectos de su informe.
 
 - **CUIL sin cargar.** El «00» + DNI + «0» con que el formulario guarda un CUIL vacío ya no se imprime en el contrato ni en los documentos,
-  ni se consulta al BCRA: `CuilHelper.EstaCargado` es la única regla (ficha, BCRA, aptitud, contrato y documentos).
+  ni se muestra en el listado ni en la ficha, ni se manda al BCRA: `CuilHelper.EstaCargado` es la única regla. La aptitud crediticia lo sigue
+  clasificando como antes (consulta fallida: requiere autorización); pasarlo a «no apto» cambia la regla de crédito y lo decide el propietario.
 - **Misma persona con otro documento.** Alta, edición y «Completar datos del cliente» rechazan, con el nombre y el documento del otro cliente,
-  el mismo número en DNI, LE o LC, el DNI que va dentro de un CUIL/CUIT/CDI de persona física y el mismo CUIL/CUIT. En la edición solo se
-  controla si cambió el documento o el CUIL, así dos fichas que ya estaban duplicadas se siguen pudiendo editar.
+  el mismo número en DNI, LE o LC, el DNI que va dentro de un CUIT o CUIL de persona física y el mismo CUIL/CUIT/CDI (un CDI, o el CUIL
+  opcional de un extranjero, solo se compara entero: sus números del medio no son un DNI). En la edición solo se controla si cambió el
+  documento o el CUIL; un documento que no cambió queda como estaba guardado, así dos fichas que ya existían duplicadas (también
+  «07123456» y «7123456») se siguen pudiendo editar y completar.
 - **Ceros adelante.** DNI, LE y LC se guardan sin ceros adelante (sin bajar del mínimo del tipo) y la unicidad compara también las formas
-  guardadas con ceros.
+  guardadas con ceros. Nunca vuelve válido un número inválido (no agrega ceros ni recorta uno más largo que el máximo).
 - **Cónyuge.** Un número sin tipo se guarda como DNI.
 - **CUIL opcional de Pasaporte, CI y Documento extranjero.** Si se carga, exige prefijo y dígito verificador (el error dice el correcto).
 - **Antigüedad laboral.** «Antigüedad» se guarda: columna nueva `Clientes.TiempoTrabajo` (migración aditiva `AddClienteTiempoTrabajo`, en el
