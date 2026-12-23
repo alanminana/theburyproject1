@@ -8033,6 +8033,32 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "VencimientoCreditos.Index:POST",
+    "controller": "VencimientoCreditos",
+    "accion": "Index",
+    "verbo": "POST",
+    "ruta": "/VencimientoCreditos/Index",
+    "permisos": [
+      "configuracion.update",
+      "configuracion.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cancellationToken",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "formulario",
+        "tipo": "VencimientoCreditosViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "Venta.AnularFactura:POST",
     "controller": "Venta",
     "accion": "AnularFactura",

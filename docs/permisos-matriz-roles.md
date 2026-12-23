@@ -15,6 +15,7 @@ Generada por reflexión sobre `main` 81ca0839 (tests `MatrizPermisosGeneradorTes
 
 - Tanda de cierre funcional (2026-12-22, `task/cierre-funcional`, CFG-UX-01): se retiraron cinco acciones de `ConfiguracionPago` sin consumidores (`ListarTarjetasGlobales`, `ObtenerTarjetaGlobal`, `GetTarjetaConfig`, `CalcularCuotas` y el POST `EliminarTarjetaGlobal`; responden 404, `RutasSinVistaRetiradasHttpTests`). Ningún permiso cambia: la pantalla quita tarjetas con `CambiarEstadoTarjetaGlobal` y las cuotas de una venta con tarjeta se calculan en `VentaApi/CalcularCuotasTarjeta`.
 - Tanda de cierre funcional (2026-12-23, VTA-UX-01): `Devolucion/CambioDiferencia` (GET, solo lectura) calcula la diferencia de precio de un cambio por otro producto para el diálogo de completar. Pide el mismo permiso que completarlo (`devoluciones.complete`) y no `ventas.view`: quien completa cambios sin ver ventas también ve la diferencia. Cobrarla o devolver el saldo sigue dentro de `Completar` (POST), que no cambia de permiso.
+- Tanda de cierre funcional (2026-12-23, CRE-UX-01): nueva página `VencimientoCreditos` (Configuración › Créditos y mora › «Ventas a crédito sin confirmar»). El GET muestra el plazo, si el vencimiento automático está encendido en la instalación y la simulación de solo lectura, con `configuracion.view`; el POST guarda el plazo y pide además `configuracion.update`, con antiforgery. No hay acción para vencer a mano. Roles sembrados sin cambios.
 
 ## 2. Roles de sistema (permisos sembrados)
 
@@ -950,6 +951,13 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Exportar | GET | C:valoracionstock.view | Authorize() |
 | Index | GET | C:valoracionstock.view | Authorize() |
 | Simular | GET | C:valoracionstock.view | Authorize() |
+
+### VencimientoCreditosController
+
+| Acción | HTTP | Permisos | Auth |
+|---|---|---|---|
+| Index | GET | C:configuracion.view | Authorize() |
+| Index | POST | C:configuracion.view & M:configuracion.update | Authorize() |
 
 ### VentaApiController
 
