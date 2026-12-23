@@ -52,7 +52,7 @@
                     <label asp-for="Dni">Número de documento</label>
                     <input asp-for="Dni" class="input-erp" maxlength="@tipoTitular.Maximo" inputmode="@(tipoTitular.Numerico ? "numeric" : "text")"
                            pattern="@tipoTitular.PatronHtml" data-rule="documento" data-tipo="#TipoDocumento" data-ident-pattern data-cfg-validar
-                           data-ident-ayuda="Dni-regla" data-msg-formato="@tipoTitular.Ayuda" aria-describedby="Dni-ayuda Dni-error" />
+                           data-ident-ayuda="Dni-regla" data-msg-formato="Revisá el número: no cumple la regla de arriba." aria-describedby="Dni-ayuda Dni-error" />
                     <p class="erp-campo__ayuda" id="Dni-ayuda">Si firma una persona. <span id="Dni-regla">@tipoTitular.Ayuda</span></p>
                     <span asp-validation-for="Dni" id="Dni-error" class="erp-campo__error"></span>
                 </div>

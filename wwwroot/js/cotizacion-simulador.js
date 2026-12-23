@@ -259,15 +259,14 @@
         return cliente.documentoTexto || `${cliente.tipoDocumento || 'DNI'} ${formatDocumento(cliente.numeroDocumento)}`;
     }
 
-    // Regla del tipo elegido para el contacto sin registrar (data-doc-* de la opción, Views/Shared/_TipoDocumentoOpciones.cshtml).
+    // Regla del tipo elegido para el contacto sin registrar (data-ident-* de la opción, Views/Shared/_TipoDocumentoOpciones.cshtml).
     function tipoDocumentoLibre() {
         const opcion = els.tipoDocumentoLibre?.selectedOptions?.[0];
         const d = opcion?.dataset || {};
         return {
             codigo: opcion?.value || 'DNI',
             abrev: d.identAbrev || 'DNI',
-            patron: d.identPatron || '[0-9]{7,8}',
-            regla: d.identRegla || '7 u 8 números'
+            patron: d.identPatron || '[0-9]{7,8}'
         };
     }
 
@@ -357,7 +356,9 @@
         // Solo la forma (el servidor valida igual, incluido el dígito verificador del CUIT y el CUIL).
         const tipoDoc = tipoDocumentoLibre();
         const numeroDoc = (els.dniLibre?.value || '').replace(/[\s.\-/_]/g, '').toUpperCase();
-        if (!new RegExp(`^(?:${tipoDoc.patron})$`).test(numeroDoc)) faltan.push([els.dniLibre, `Escribí el ${tipoDoc.abrev}: ${tipoDoc.regla}.`]);
+        // La regla del tipo ya está escrita debajo del campo (#cotizacion-dni-libre-ayuda): el error no la repite.
+        if (!numeroDoc) faltan.push([els.dniLibre, 'Escribí el número de documento.']);
+        else if (!new RegExp(`^(?:${tipoDoc.patron})$`).test(numeroDoc)) faltan.push([els.dniLibre, 'Revisá el número: no cumple la regla de arriba.']);
         if (!/\d/.test(els.telefonoLibre?.value || '')) faltan.push([els.telefonoLibre, 'Escribí un teléfono.']);
         return faltan;
     }

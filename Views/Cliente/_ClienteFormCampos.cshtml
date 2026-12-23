@@ -240,7 +240,9 @@
             </div>
             <div>
                 <label asp-for="ConyugeNumeroDocumento" class="label">Número de documento</label>
-                <input data-rule="documento" data-tipo="#ConyugeTipoDocumento" asp-for="ConyugeNumeroDocumento" class="field mono" placeholder="Ej. 30123456" />
+                <input data-rule="documento" data-tipo="#ConyugeTipoDocumento" data-ident-ayuda="ConyugeNumeroDocumento-ayuda" aria-describedby="ConyugeNumeroDocumento-ayuda"
+                       asp-for="ConyugeNumeroDocumento" class="field mono" placeholder="Ej. @(TiposDocumentoIdentidad.BuscarODni(Model.ConyugeTipoDocumento)?.Ejemplo ?? "30123456")" />
+                <p class="hint" id="ConyugeNumeroDocumento-ayuda">@(TiposDocumentoIdentidad.BuscarODni(Model.ConyugeTipoDocumento)?.Ayuda)</p>
                 <span asp-validation-for="ConyugeNumeroDocumento" class="err-text"></span>
             </div>
             <div>

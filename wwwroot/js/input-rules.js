@@ -5,8 +5,8 @@
 // documento sigue al select data-tipo="#Selector": la opción elegida trae su regla (data-ident-numerico, data-ident-max,
 // data-ident-ejemplo; ver Views/Shared/_TipoDocumentoOpciones.cshtml). Numérico: solo dígitos hasta el máximo; si no,
 // letras y dígitos en mayúsculas. Sin esos datos vale como DNI si el tipo es DNI o está vacío y no filtra si es otro.
-// Con data-ident-pattern el campo además recibe el pattern y data-msg-formato del tipo (validación propia de la página), y con
-// data-ident-ayuda="<id>" ese texto de ayuda muestra la regla del tipo elegido.
+// Con data-ident-pattern el campo además recibe el pattern del tipo (validación propia de la página) y, si no tiene ayuda,
+// data-msg-formato con la regla; con data-ident-ayuda="<id>" ese texto de ayuda muestra la regla del tipo elegido.
 // Los montos tambien se detectan por nombre de campo (precio, costo, monto, sueldo, anticipo, importe,
 // gastos); data-rule="none" los excluye. data-rule="monto-libre" (number) interpreta los separadores igual que monto, pero
 // sin tope ni restricción de signo: límites de crédito, ganancia en pesos y la cantidad de un ajuste de stock (el servidor
@@ -119,7 +119,8 @@
         if (regla.ejemplo && el.hasAttribute('placeholder')) el.setAttribute('placeholder', 'Ej. ' + regla.ejemplo);
         if (el.hasAttribute('data-ident-pattern') && regla.patron) {
             el.setAttribute('pattern', regla.patron);
-            el.setAttribute('data-msg-formato', regla.texto);
+            // Con la regla ya escrita en la ayuda, el mensaje de formato de la página no la repite.
+            if (!nodoAyuda) el.setAttribute('data-msg-formato', regla.texto);
         }
     }
 
