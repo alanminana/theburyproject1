@@ -3352,6 +3352,11 @@
     "consumes": "",
     "parametros": [
       {
+        "nombre": "diferencia",
+        "tipo": "CambioDiferenciaEleccion",
+        "fuente": "Auto"
+      },
+      {
         "nombre": "id",
         "tipo": "Int32",
         "fuente": "Auto"

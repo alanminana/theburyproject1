@@ -104,7 +104,13 @@ public sealed class DevolucionCambioHttpTests : IClassFixture<CustomWebApplicati
 
         var html = await DetalleAsync(client, cambio);
         Assert.Contains("ahí elegís cuál se lleva y sale del stock", html);
-        Assert.Contains("La diferencia de precio, si hay, no se registra acá.", Dialogo(html));
+        // La diferencia de precio la muestra el servidor; la pantalla la vuelve a pedir a la misma cuenta mientras se carga lo que se lleva.
+        var inicial = Dialogo(html);
+        Assert.Contains("Diferencia de precio", inicial);
+        Assert.Contains("Lo que devuelve, a precio de hoy", inicial);
+        Assert.Contains("Falta elegirlo", inicial);
+        Assert.Contains($"data-cambio-diferencia=\"/Devolucion/CambioDiferencia/{cambio.Id}\"", inicial);
+        Assert.DoesNotContain("no se registra acá", inicial);
         Assert.Contains("/js/devolucion-cambio.js", html);
 
         // Con serie y sin elegir la unidad: vuelve el diálogo abierto, con lo escrito y las unidades para elegir.
@@ -172,31 +178,80 @@ public sealed class DevolucionCambioHttpTests : IClassFixture<CustomWebApplicati
         Assert.Equal(5m, await StockAsync(cambio.Devuelto));
     }
 
-    /// <summary>El rol Técnico completa devoluciones y no tiene el buscador de Nueva venta: escribe el código, sin permisos nuevos.</summary>
+    /// <summary>Un usuario con un solo rol del seeder (sin permisos agregados a mano).</summary>
+    private async Task<HttpClient> ClienteConRolAsync(string rol, int sufijo)
+    {
+        await _factory.SeedTestUserAsync();
+        using var scope = _factory.Services.CreateScope();
+        await RolesPermisosSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>());
+        var usuarios = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+        var nombre = $"{rol.ToLowerInvariant()}-{sufijo}";
+        var usuario = new ApplicationUser { UserName = nombre, Email = $"{nombre}@test.com", EmailConfirmed = true, Activo = true };
+        Assert.True((await usuarios.CreateAsync(usuario, "Test123!")).Succeeded);
+        Assert.True((await usuarios.AddToRoleAsync(usuario, rol)).Succeeded);
+        return _factory.CreateClientWithUserId(usuario.Id);
+    }
+
+    /// <summary>
+    /// El rol Técnico completa devoluciones y no tiene el buscador de Nueva venta: escribe el código, sin permisos nuevos. Si lo que escribe
+    /// cuesta más y no vio la diferencia (sin JavaScript), el servidor la muestra y pide confirmar.
+    /// </summary>
     [Fact]
     public async Task SinPermisoDeVentas_ElCodigoSeEscribe()
     {
         var cambio = await SembrarAsync(TipoResolucionDevolucion.CambioOtroProducto);
-        await _factory.SeedTestUserAsync();
-        string tecnico;
-        using (var scope = _factory.Services.CreateScope())
-        {
-            await RolesPermisosSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>(), scope.ServiceProvider.GetRequiredService<RoleManager<IdentityRole>>());
-            var usuarios = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
-            var usuario = new ApplicationUser { UserName = "tecnico-" + cambio.Id, Email = $"tecnico-{cambio.Id}@test.com", EmailConfirmed = true, Activo = true };
-            Assert.True((await usuarios.CreateAsync(usuario, "Test123!")).Succeeded);
-            Assert.True((await usuarios.AddToRoleAsync(usuario, "Tecnico")).Succeeded);
-            tecnico = usuario.Id;
-        }
-        using var client = _factory.CreateClientWithUserId(tecnico);
+        using var client = await ClienteConRolAsync(TheBuryProject.Models.Constants.Roles.Tecnico, cambio.Id);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/ventas/BuscarProductos?term=OTRO")).StatusCode);
 
         var html = await DetalleAsync(client, cambio);
         Assert.Contains("Escribí el código como figura en el catálogo.", Dialogo(html));
         Assert.DoesNotContain("role=\"combobox\"", html);
-        html = await CompletarAsync(client, html, cambio, ("seLleva[0].Codigo", cambio.Otro.Codigo), ("seLleva[0].Cantidad", "2"));
 
-        Assert.Contains($"2 × {cambio.Otro.Nombre}", html);
-        Assert.Equal(3m, await StockAsync(cambio.Otro));
+        // Dos de $ 50 por uno de $ 50: el cliente paga $ 50. Vuelve el diálogo con la diferencia, cómo paga y que falta abrir la caja.
+        html = await CompletarAsync(client, html, cambio, ("seLleva[0].Codigo", cambio.Otro.Codigo), ("seLleva[0].Cantidad", "2"));
+        var dialogo = Dialogo(html);
+        Assert.Contains("Revisá la diferencia de precio y confirmá de nuevo.", dialogo);
+        Assert.Contains("El cliente paga", dialogo);
+        Assert.Contains("name=\"diferencia.VistaCentavos\" value=\"5000\"", dialogo);
+        Assert.Contains("Cómo paga el cliente la diferencia", dialogo);
+        Assert.Contains("Abrí tu caja para cobrar la diferencia.", dialogo);
+        Assert.Contains("El comprobante fiscal de la diferencia se emite en el sistema fiscal, no acá.", dialogo);
+        Assert.Equal(5m, await StockAsync(cambio.Otro));
+
+        html = await CompletarAsync(client, html, cambio, ("seLleva[0].Codigo", cambio.Otro.Codigo), ("seLleva[0].Cantidad", "1"));
+
+        Assert.Contains($"1 × {cambio.Otro.Nombre}", html);
+        Assert.Contains("no hubo diferencia de precio", Regex.Match(html, "data-testid=\"devolucion-diferencia\"[^<]*").Value);
+        Assert.Equal(4m, await StockAsync(cambio.Otro));
+    }
+
+    [Fact]
+    public async Task LaDiferencia_SeConsultaSinEscribirNada_YSoloConPermisoParaCompletar()
+    {
+        var cambio = await SembrarAsync(TipoResolucionDevolucion.CambioOtroProducto);
+        using var client = await ClienteAsync();
+        var url = $"/Devolucion/CambioDiferencia/{cambio.Id}?seLleva[0].Codigo={cambio.Otro.Codigo}&seLleva[0].Cantidad=3";
+
+        var respuesta = System.Text.Json.JsonDocument.Parse(await client.GetStringAsync(url)).RootElement;
+
+        Assert.True(respuesta.GetProperty("success").GetBoolean());
+        Assert.Equal((50m, 150m, 100m), (respuesta.GetProperty("devuelto").GetDecimal(), respuesta.GetProperty("seLleva").GetDecimal(), respuesta.GetProperty("aCobrar").GetDecimal()));
+        Assert.Equal(10_000L, respuesta.GetProperty("centavos").GetInt64());
+        Assert.Equal("Abrí tu caja para cobrar la diferencia.", respuesta.GetProperty("avisoCaja").GetString());
+        var cuenta = respuesta.GetProperty("cuenta");
+        Assert.Equal(3, cuenta.GetArrayLength());
+        Assert.Equal(("Diferencia", true), (cuenta[2].GetProperty("concepto").GetString(), cuenta[2].GetProperty("resultado").GetBoolean()));
+        Assert.StartsWith("El cliente paga", cuenta[2].GetProperty("importe").GetString());
+        Assert.Equal(5m, await StockAsync(cambio.Otro));
+        Assert.Equal(EstadoDevolucion.Aprobada, await LeerAsync(ctx => ctx.Devoluciones.Where(d => d.Id == cambio.Id).Select(d => d.Estado).SingleAsync()));
+        Assert.False(await LeerAsync(ctx => ctx.MovimientosCaja.AnyAsync(m => m.ReferenciaId == cambio.Id)));
+
+        // Solo para un cambio por otro producto que falta completar.
+        var mismo = await SembrarAsync(TipoResolucionDevolucion.CambioMismoProducto);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Devolucion/CambioDiferencia/{mismo.Id}")).StatusCode);
+
+        // El repositor ve las devoluciones pero no las completa.
+        using var repositor = await ClienteConRolAsync(TheBuryProject.Models.Constants.Roles.Repositor, cambio.Id);
+        Assert.Equal(HttpStatusCode.Forbidden, (await repositor.GetAsync(url)).StatusCode);
     }
 }

@@ -14,6 +14,7 @@ Generada por reflexión sobre `main` 81ca0839 (tests `MatrizPermisosGeneradorTes
 - Tanda de permisos de dólares (2026-12-19, `task/dolar-permisos-integral`): se retiró `CreditosDolaresController` (la configuración de créditos en dólares pasó a `ConfiguracionPago/CreditosDolares{Global,Plan,Condiciones}`, con `configuracion.update`) y se agregaron `caja.dolares` (operar dólares billete) y `ventas.pactardolares` (pactar venta o presupuesto en dólares), sembrados solo en SuperAdmin. `CajaDolares/Descartar` no exige `caja.dolares`: quien cierra la caja siempre puede resolver un cobro pendiente. Las filas de `CajaDolares` y `ConfiguracionPago` de la sección 5 salen del generador sobre esa rama. Detalle: `docs/dolarizacion/permisos-y-configuracion.md`.
 
 - Tanda de cierre funcional (2026-12-22, `task/cierre-funcional`, CFG-UX-01): se retiraron cinco acciones de `ConfiguracionPago` sin consumidores (`ListarTarjetasGlobales`, `ObtenerTarjetaGlobal`, `GetTarjetaConfig`, `CalcularCuotas` y el POST `EliminarTarjetaGlobal`; responden 404, `RutasSinVistaRetiradasHttpTests`). Ningún permiso cambia: la pantalla quita tarjetas con `CambiarEstadoTarjetaGlobal` y las cuotas de una venta con tarjeta se calculan en `VentaApi/CalcularCuotasTarjeta`.
+- Tanda de cierre funcional (2026-12-23, VTA-UX-01): `Devolucion/CambioDiferencia` (GET, solo lectura) calcula la diferencia de precio de un cambio por otro producto para el diálogo de completar. Pide el mismo permiso que completarlo (`devoluciones.complete`) y no `ventas.view`: quien completa cambios sin ver ventas también ve la diferencia. Cobrarla o devolver el saldo sigue dentro de `Completar` (POST), que no cambia de permiso.
 
 ## 2. Roles de sistema (permisos sembrados)
 
@@ -444,6 +445,7 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Acción | HTTP | Permisos | Auth |
 |---|---|---|---|
 | Aprobar | POST | C:devoluciones.view & M:devoluciones.approve | Authorize() |
+| CambioDiferencia | GET | C:devoluciones.view & M:devoluciones.complete | Authorize() |
 | Cancelar | POST | C:devoluciones.view & M:devoluciones.reject | Authorize() |
 | Completar | POST | C:devoluciones.view & M:devoluciones.complete | Authorize() |
 | CrearRMA | POST | C:devoluciones.view & M:rmas.create | Authorize() |

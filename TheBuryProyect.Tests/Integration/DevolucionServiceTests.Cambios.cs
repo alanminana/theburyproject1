@@ -89,10 +89,28 @@ public partial class DevolucionServiceTests
     }
 
     [Fact]
+    public async Task Cambio_MismoProducto_NoTieneDiferenciaDePrecio_AunqueHoyCueste_Distinto()
+    {
+        var producto = await SeedProductoAsync(stockActual: 10m);
+        var dev = await SeedCambioAprobadoAsync(TipoResolucionDevolucion.CambioMismoProducto, producto);
+        await _context.Productos.Where(p => p.Id == producto.Id).ExecuteUpdateAsync(p => p.SetProperty(x => x.PrecioVenta, 80m));
+
+        Assert.Null(await _service.ObtenerDiferenciaDeCambioAsync(dev, null));
+        var completada = await _service.CompletarDevolucionAsync(dev.Id, dev.RowVersion);
+
+        Assert.Equal(EstadoDevolucion.Completada, completada.Estado);
+        Assert.Null(await _service.ObtenerDineroDelCambioAsync(completada));
+        Assert.Empty(await _context.MovimientosCaja.ToListAsync());
+        Assert.Empty(await _context.NotasCredito.ToListAsync());
+    }
+
+    [Fact]
     public async Task Cambio_OtroProducto_SaleElQueSeEligio()
     {
         var devuelto = await SeedProductoAsync(stockActual: 10m);
         var elegido = await SeedProductoAsync(stockActual: 5m);
+        // Dos de $ 25 por uno de $ 50: a precio de hoy cuestan lo mismo, no hay diferencia que resolver.
+        await _context.Productos.Where(p => p.Id == elegido.Id).ExecuteUpdateAsync(p => p.SetProperty(x => x.PrecioVenta, 25m));
         var dev = await SeedCambioAprobadoAsync(TipoResolucionDevolucion.CambioOtroProducto, devuelto);
 
         var completada = await _service.CompletarDevolucionAsync(dev.Id, dev.RowVersion, Lleva(elegido, 2));
@@ -110,7 +128,8 @@ public partial class DevolucionServiceTests
     {
         var devuelto = await SeedProductoAsync(stockActual: 0m);
         var (uno, dos) = (await SeedProductoAsync(stockActual: 5m), await SeedProductoAsync(stockActual: 5m));
-        var dev = await SeedCambioAprobadoAsync(TipoResolucionDevolucion.CambioOtroProducto, devuelto);
+        // Devuelve cuatro: lo que se lleva (cuatro, del mismo precio) vale lo mismo.
+        var dev = await SeedCambioAprobadoAsync(TipoResolucionDevolucion.CambioOtroProducto, devuelto, cantidad: 4);
 
         await _service.CompletarDevolucionAsync(dev.Id, dev.RowVersion, [.. Lleva(uno), new(), .. Lleva(dos, 3)]);
 
@@ -208,7 +227,8 @@ public partial class DevolucionServiceTests
         var devuelto = await SeedProductoAsync();
         var elegido = await SeedProductoAsync(stockActual: 3m);
         var (una, otra) = (await SeedProductoUnidadAsync(elegido.Id, EstadoUnidad.EnStock), await SeedProductoUnidadAsync(elegido.Id, EstadoUnidad.EnStock));
-        var dev = await SeedCambioAprobadoAsync(TipoResolucionDevolucion.CambioOtroProducto, devuelto);
+        // Devuelve dos: se lleva dos del mismo precio, sin diferencia.
+        var dev = await SeedCambioAprobadoAsync(TipoResolucionDevolucion.CambioOtroProducto, devuelto, cantidad: 2);
 
         await RechazaSinMoverNadaAsync(dev, "Elegí qué unidad", Lleva(elegido));
         await RechazaSinMoverNadaAsync(dev, "Elegí las 2 unidades", Lleva(elegido, 2, una.Id, null));
