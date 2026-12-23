@@ -683,4 +683,128 @@ public class ClienteBajaVsCreditoSqlServerTests : IClassFixture<ClienteBajaSqlHo
         Assert.StartsWith("RECHAZADA: Ya existe otro cliente con el mismo CUIL", rSegunda);
         Assert.Equal(1, conEseCuil);
     }
+
+    private async Task<int> ClientesConCuilAsync(string cuil)
+    {
+        using var scope = _fx.Services.CreateScope();
+        var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await ctx.Clientes.AsNoTracking().CountAsync(c => !c.IsDeleted && c.CuilCuit == cuil);
+    }
+
+    // Revisión del lock (2026-12-23): la edición y «Completar datos» toman el mismo lock que el alta. Sin él, controlaban el CUIL
+    // mientras el alta todavía no había insertado y quedaban dos clientes con el mismo CUIL.
+    [SqlServerConcFact(DisplayName = "H-24 [BAJA-11] alta en vuelo + edición de otro cliente que pasa a ese mismo CUIL (CUIT): la edición espera al alta y se rechaza")]
+    public async Task AltaEnVuelo_EdicionAlMismoCuil_EsperaYSeRechaza()
+    {
+        var dni = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var cuil = CuilHelper.CuilesDePersona(dni).First();
+        var otroId = await CrearClienteAsync();
+
+        var plan = new GatePlan("antes-del-insert-cliente", sql => sql.Contains("INSERT INTO [Clientes]", StringComparison.Ordinal));
+        var alta = AltaCliente("DNI", dni, cuil, plan);
+        Assert.True(await LlegoALaCompuertaAsync(plan, alta), "el alta debia llegar a la compuerta (controles hechos, sin insertar)");
+
+        var edicion = Task.Run(async () =>
+        {
+            try
+            {
+                using var scope = _fx.Services.CreateScope();
+                var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var otro = await ctx.Clientes.AsNoTracking().SingleAsync(c => c.Id == otroId);
+                otro.TipoDocumento = "CUIT";
+                otro.NumeroDocumento = cuil;
+                otro.CuilCuit = cuil;
+                await scope.ServiceProvider.GetRequiredService<IClienteService>().UpdateAsync(otro, actualizarConfiguracionCredito: false);
+                return "OK";
+            }
+            catch (InvalidOperationException ex)
+            {
+                return "RECHAZADA: " + ex.Message;
+            }
+            catch (Exception ex)
+            {
+                return Clasificar(ex);
+            }
+        });
+        var bloqueada = await QuedaBloqueadaAsync(edicion);
+
+        plan.Release.TrySetResult();
+        var rAlta = await alta;
+        var rEdicion = await edicion;
+        _out.WriteLine($"alta: {rAlta}; edicion: {rEdicion} (bloqueada: {bloqueada})");
+
+        Assert.True(bloqueada, "la edicion debia esperar el lock del CUIL");
+        Assert.StartsWith("OK(", rAlta);
+        Assert.StartsWith("RECHAZADA: Ya existe otro cliente con el mismo CUIL", rEdicion);
+        Assert.Equal(1, await ClientesConCuilAsync(cuil));
+    }
+
+    [SqlServerConcFact(DisplayName = "H-24 [BAJA-12] alta en vuelo + «Completar datos» de un cliente sin documento con ese mismo CUIL (CUIT): espera al alta y se rechaza")]
+    public async Task AltaEnVuelo_CompletarDatosConElMismoCuil_EsperaYSeRechaza()
+    {
+        var dni = Random.Shared.Next(10_000_000, 99_999_999).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var cuil = CuilHelper.CuilesDePersona(dni).First();
+        int sinDocumentoId;
+        using (var scope = _fx.Services.CreateScope())
+        {
+            // Sin número de documento: «Completar datos» lo carga. El tipo distinto en cada corrida evita el índice único (tipo, número).
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var sinDocumento = new Cliente
+            {
+                Nombre = "Completar",
+                Apellido = "Concurrente",
+                TipoDocumento = Guid.NewGuid().ToString("N")[..8],
+                NumeroDocumento = string.Empty,
+                Email = $"completar-{dni}@test.invalid",
+                Telefono = "3415550000",
+                Domicilio = "Calle 1",
+                Localidad = "CABA",
+                Provincia = "CABA",
+                CodigoPostal = "1000",
+                Activo = true
+            };
+            ctx.Clientes.Add(sinDocumento);
+            await ctx.SaveChangesAsync();
+            sinDocumentoId = sinDocumento.Id;
+        }
+
+        var plan = new GatePlan("antes-del-insert-cliente", sql => sql.Contains("INSERT INTO [Clientes]", StringComparison.Ordinal));
+        var alta = AltaCliente("DNI", dni, cuil, plan);
+        Assert.True(await LlegoALaCompuertaAsync(plan, alta), "el alta debia llegar a la compuerta (controles hechos, sin insertar)");
+
+        var completar = Task.Run(async () =>
+        {
+            try
+            {
+                using var scope = _fx.Services.CreateScope();
+                var resultado = await scope.ServiceProvider.GetRequiredService<IClienteDatosContractualesService>().ActualizarAsync(new ClienteDatosContractualesDto
+                {
+                    ClienteId = sinDocumentoId,
+                    Nombre = "Completar",
+                    Apellido = "Concurrente",
+                    TipoDocumento = "CUIT",
+                    NumeroDocumento = cuil,
+                    Domicilio = "Calle 1",
+                    Localidad = "CABA",
+                    Telefono = "3415550000"
+                });
+                return resultado.Exito ? "OK" : "RECHAZADA: " + string.Join(" | ", resultado.Errores);
+            }
+            catch (Exception ex)
+            {
+                return Clasificar(ex);
+            }
+        });
+        var bloqueada = await QuedaBloqueadaAsync(completar);
+
+        plan.Release.TrySetResult();
+        var rAlta = await alta;
+        var rCompletar = await completar;
+        _out.WriteLine($"alta: {rAlta}; completar: {rCompletar} (bloqueada: {bloqueada})");
+
+        Assert.True(bloqueada, "completar datos debia esperar el lock del CUIL");
+        Assert.StartsWith("OK(", rAlta);
+        Assert.StartsWith("RECHAZADA: Ya existe otro cliente con el mismo CUIL", rCompletar);
+        Assert.Equal(1, await ClientesConCuilAsync(cuil));
+    }
 }
