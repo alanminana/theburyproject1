@@ -200,6 +200,20 @@ public class ProductoUnidadServiceTests : IDisposable
             () => _service.CrearUnidadAsync(prod.Id, numeroSerie: "SN-DUP"));
     }
 
+    [Fact]
+    public async Task CrearUnidades_SerieRepetidaConEspacioAlFinal_SeInformaComoDuplicada()
+    {
+        // SQL Server (y su índice único) compara sin los espacios finales: «SN-ESP » es la misma serie. La verificación previa hace
+        // lo mismo, así se informa el duplicado y no un error de carrera (revisión del cierre funcional, INV-UX-01).
+        var prod = await SeedProductoAsync();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CrearUnidadesAsync(prod.Id, new[] { "SN-ESP", "SN-ESP " }));
+
+        Assert.Contains("Ya existe una unidad activa con el número de serie", ex.Message);
+        Assert.Equal(0, await _context.ProductoUnidades.CountAsync(u => u.ProductoId == prod.Id));
+    }
+
     // -------------------------------------------------------------------------
     // 9. Permite misma serie en producto distinto
     // -------------------------------------------------------------------------

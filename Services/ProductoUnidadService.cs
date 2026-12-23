@@ -109,6 +109,7 @@ namespace TheBuryProject.Services
                              && !u.IsDeleted)
                     .Select(u => u.NumeroSerie!)
                     .ToListAsync())
+                  .Select(ClaveDeSerie)
                   .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
             // Mismo orden de validación que el alta individual, unidad por unidad: el primer rechazo del lote es el que se informa.
@@ -117,7 +118,7 @@ namespace TheBuryProject.Services
             {
                 var numeroSerie = numerosSerie[i];
                 if (!string.IsNullOrWhiteSpace(numeroSerie)
-                    && (seriesExistentes.Contains(numeroSerie) || !seriesDelLote.Add(numeroSerie)))
+                    && (seriesExistentes.Contains(ClaveDeSerie(numeroSerie)) || !seriesDelLote.Add(ClaveDeSerie(numeroSerie))))
                     throw new InvalidOperationException(
                         $"Ya existe una unidad activa con el número de serie '{numeroSerie}' para el producto {productoId}.");
 
@@ -202,6 +203,12 @@ namespace TheBuryProject.Services
 
             return unidad;
         }
+
+        /// <summary>
+        /// SQL Server compara sin los espacios finales (también el índice único de la serie): «SN1 » es la misma serie que «SN1». La
+        /// verificación en memoria hace lo mismo, así un duplicado se informa como duplicado y no como carrera.
+        /// </summary>
+        private static string ClaveDeSerie(string numeroSerie) => numeroSerie.TrimEnd();
 
         /// <summary>
         /// La carrera que pierde un alta: la versión de fila del producto cambió (otra venta, cambio, alta o conciliación), un
