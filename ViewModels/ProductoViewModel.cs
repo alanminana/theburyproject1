@@ -131,6 +131,16 @@ namespace TheBuryProject.ViewModels
         [Display(Name = "Activo")]
         public bool Activo { get; set; } = true;
 
+        /// <summary>
+        /// Solo en el alta: la venta del producto exige elegir una unidad con número de serie. El modal del
+        /// catálogo lo propone según «Control de serie por defecto» de la categoría o subcategoría elegida, y
+        /// el usuario puede cambiarlo antes de guardar. Si no se envía queda en false, como antes. La edición
+        /// no lo cambia (ProductoService.UpdateAsync lo ignora): después del alta se activa o desactiva desde
+        /// las unidades del producto.
+        /// </summary>
+        [Display(Name = "Requiere número de serie")]
+        public bool RequiereNumeroSerie { get; set; }
+
         public List<ProductoCaracteristicaViewModel> Caracteristicas { get; set; } = new();
 
 
