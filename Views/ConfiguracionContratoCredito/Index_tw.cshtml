@@ -160,7 +160,7 @@
                         </div>
                         <div>
                             <label asp-for="TipoDocumentoVendedor" class="pl-label"></label>
-                            <select asp-for="TipoDocumentoVendedor" disabled="@(!puedeEditar)" class="input-erp">
+                            <select asp-for="TipoDocumentoVendedor" disabled="@(!puedeEditar)" class="select-erp">
                                 <partial name="_TipoDocumentoOpciones" model="new TipoDocumentoOpcionesViewModel(Model.TipoDocumentoVendedor)" />
                             </select>
                         </div>
