@@ -1,5 +1,7 @@
+using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
@@ -610,6 +612,217 @@ public class ProductoUnidadServiceTests : IDisposable
             .Where(u => u.ProductoId == prod.Id && !u.IsDeleted)
             .CountAsync();
         Assert.Equal(1, unidades); // rollback: queda solo la primera
+    }
+
+    [Fact]
+    public async Task CrearUnidades_Masiva_SinLugarParaTodas_DiceCuantasEntranYNoAgregaNinguna()
+    {
+        var prod = await SeedProductoAsync(stockActual: 3m);
+        await _service.CrearUnidadAsync(prod.Id);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.CrearUnidadesAsync(prod.Id, new string?[] { null, null, "SN-3" }));
+
+        Assert.Equal(
+            "Solo queda lugar para 2 unidades físicas según el stock lógico y pediste 3. No se agregó ninguna. Usá Conciliación si encontraste unidades adicionales.",
+            ex.Message);
+        Assert.Equal(1, await _context.ProductoUnidades.AsNoTracking().CountAsync(u => u.ProductoId == prod.Id));
+        Assert.Equal(1, await _context.ProductoUnidadMovimientos.AsNoTracking().CountAsync());
+    }
+
+    [Fact]
+    public async Task CrearUnidades_SerieRepetidaEnElMismoLote_NoAgregaNinguna()
+    {
+        var prod = await SeedProductoAsync(stockActual: 5m);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.CrearUnidadesAsync(prod.Id, new string?[] { "SN-A", null, "SN-A" }));
+
+        Assert.Contains("número de serie 'SN-A'", ex.Message);
+        Assert.Equal(0, await _context.ProductoUnidades.AsNoTracking().CountAsync(u => u.ProductoId == prod.Id));
+    }
+
+    // =========================================================================
+    // INV-UX-01: el alta y la vuelta a stock participan de la versión de fila del producto. La venta y el cambio «sin número»
+    // validan el stock común contra esa versión; si el alta no la cambiara, los dos podrían validar a la vez y dejar más
+    // unidades en stock que stock agregado. La carrera real se prueba contra SQL Server (AltaUnidadVsSalidaSqlServerTests);
+    // acá, el orden de lecturas y escrituras que la hace posible.
+    // =========================================================================
+
+    private sealed class RegistroDeComandos : DbCommandInterceptor
+    {
+        public List<string> Comandos { get; } = new();
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Comandos.Add(command.CommandText);
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            Comandos.Add(command.CommandText);
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<InterceptionResult<object>> ScalarExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<object> result,
+            CancellationToken cancellationToken = default)
+        {
+            Comandos.Add(command.CommandText);
+            return base.ScalarExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        /// <summary>Posición del primer comando que contiene <paramref name="fragmento"/>; falla si no hay ninguno.</summary>
+        public int Primero(string fragmento)
+        {
+            var i = Comandos.FindIndex(c => c.Contains(fragmento, StringComparison.Ordinal));
+            Assert.True(i >= 0, $"No hubo ningún comando con «{fragmento}». Comandos:\n{string.Join("\n", Comandos)}");
+            return i;
+        }
+    }
+
+    /// <summary>Otro contexto sobre la misma base, con registro de comandos y sin nada en seguimiento (como una petición nueva).</summary>
+    private (ProductoUnidadService Servicio, AppDbContext Contexto, RegistroDeComandos Registro) ServicioConRegistro()
+    {
+        var registro = new RegistroDeComandos();
+        var contexto = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_connection)
+            .AddInterceptors(registro)
+            .Options);
+        var servicio = new ProductoUnidadService(
+            contexto,
+            NullLogger<ProductoUnidadService>.Instance,
+            new MovimientoStockService(contexto, NullLogger<MovimientoStockService>.Instance));
+        return (servicio, contexto, registro);
+    }
+
+    [Fact]
+    public async Task CrearUnidades_LeeElProductoAntesDeContarYEscribeSuFilaAntesQueLasUnidades()
+    {
+        var prod = await SeedProductoAsync(stockActual: 3m);
+        var (servicio, contexto, registro) = ServicioConRegistro();
+        await using var _ = contexto;
+
+        await servicio.CrearUnidadesAsync(prod.Id, new string?[] { null, "SN-1" });
+
+        var lectura = registro.Primero("FROM \"Productos\"");
+        var conteo = registro.Primero("FROM \"ProductoUnidades\"");
+        var escrituraProducto = registro.Primero("UPDATE \"Productos\"");
+        var alta = registro.Primero("INSERT INTO \"ProductoUnidades\"");
+        var orden = string.Join("\n", registro.Comandos);
+        Assert.True(lectura < conteo, "El producto tiene que leerse antes de contar sus unidades.\n" + orden);
+        Assert.True(conteo < escrituraProducto && escrituraProducto < alta,
+            "La fila del producto tiene que escribirse después de validar y antes de las unidades.\n" + orden);
+        Assert.Equal(1, registro.Comandos.Count(c => c.Contains("UPDATE \"Productos\"", StringComparison.Ordinal)));
+
+        var producto = await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == prod.Id);
+        Assert.Equal(3m, producto.StockActual); // el alta no mueve el stock agregado
+        Assert.NotNull(producto.UpdatedAt);
+        Assert.Equal(2, await _context.ProductoUnidades.AsNoTracking().CountAsync(u => u.ProductoId == prod.Id));
+    }
+
+    [Fact]
+    public async Task CrearUnidad_Rechazada_NoEscribeElProducto()
+    {
+        var prod = await SeedProductoAsync(stockActual: 1m);
+        await _service.CrearUnidadAsync(prod.Id);
+        var (servicio, contexto, registro) = ServicioConRegistro();
+        await using var _ = contexto;
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => servicio.CrearUnidadAsync(prod.Id));
+
+        Assert.DoesNotContain(registro.Comandos, c => c.Contains("UPDATE \"Productos\"", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(EstadoUnidad.Faltante, "reintegro")]
+    [InlineData(EstadoUnidad.Devuelta, "reintegro")]
+    [InlineData(EstadoUnidad.EnReparacion, "reparación")]
+    public async Task VueltaAEnStock_EscribeLaFilaDelProductoAntesQueLaUnidad_SinCambiarElStock(EstadoUnidad estado, string operacion)
+    {
+        var prod = await SeedProductoAsync(stockActual: 4m);
+        var unidad = await SeedUnidadConEstadoAsync(prod.Id, estado);
+        var (servicio, contexto, registro) = ServicioConRegistro();
+        await using var _ = contexto;
+
+        var resultado = operacion == "reintegro"
+            ? await servicio.ReintegrarAStockAsync(unidad.Id, "Apareció en el depósito")
+            : await servicio.FinalizarReparacionAsync(unidad.Id, EstadoUnidad.EnStock, "Reparada");
+
+        Assert.Equal(EstadoUnidad.EnStock, resultado.Estado);
+        Assert.True(registro.Primero("UPDATE \"Productos\"") < registro.Primero("UPDATE \"ProductoUnidades\""),
+            string.Join("\n", registro.Comandos));
+        Assert.Equal(4m, (await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == prod.Id)).StockActual);
+    }
+
+    [Theory]
+    [InlineData(EstadoUnidad.Baja)]
+    [InlineData(EstadoUnidad.Devuelta)]
+    public async Task FinalizarReparacion_FueraDeStock_NoEscribeElProducto(EstadoUnidad destino)
+    {
+        var prod = await SeedProductoAsync();
+        var unidad = await SeedUnidadConEstadoAsync(prod.Id, EstadoUnidad.EnReparacion);
+        var (servicio, contexto, registro) = ServicioConRegistro();
+        await using var _ = contexto;
+
+        await servicio.FinalizarReparacionAsync(unidad.Id, destino, "Sin arreglo");
+
+        Assert.DoesNotContain(registro.Comandos, c => c.Contains("UPDATE \"Productos\"", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Conciliar_LeeElProductoAntesDeContarYAjustaEnLaMismaTransaccion()
+    {
+        var prod = await SeedProductoAsync(stockActual: 5m);
+        await _service.CrearUnidadesAsync(prod.Id, new string?[] { null, null });
+        var (servicio, contexto, registro) = ServicioConRegistro();
+        await using var _ = contexto;
+
+        var nuevo = await servicio.ConciliarStockConUnidadesAsync(prod.Id, haciaArriba: false, "Recuento", "op@test.com");
+
+        Assert.Equal(2m, nuevo);
+        Assert.True(registro.Primero("FROM \"Productos\"") < registro.Primero("FROM \"ProductoUnidades\""),
+            string.Join("\n", registro.Comandos));
+        var producto = await _context.Productos.AsNoTracking().SingleAsync(p => p.Id == prod.Id);
+        var ajuste = await _context.MovimientosStock.AsNoTracking().SingleAsync(m => m.ProductoId == prod.Id);
+        Assert.Equal((2m, TipoMovimiento.Ajuste, -3m, $"ConciliacionUnidad:{prod.Id}", "Recuento"),
+            (producto.StockActual, ajuste.Tipo, ajuste.Cantidad, ajuste.Referencia, ajuste.Motivo));
+    }
+
+    [Theory]
+    [InlineData(2, true, "El stock ya esta conciliado. No se genero ningun ajuste.")]
+    [InlineData(5, true, "Esta accion solo aplica cuando hay mas unidades fisicas disponibles que stock agregado.")]
+    [InlineData(1, false, "Esta accion solo aplica cuando el stock agregado es mayor que las unidades fisicas disponibles.")]
+    public async Task Conciliar_SinDiferenciaODelSignoContrario_NoAjusta(int stock, bool haciaArriba, string mensaje)
+    {
+        var prod = await SeedProductoAsync(stockActual: 2m);
+        await _service.CrearUnidadesAsync(prod.Id, new string?[] { null, null });
+        await _context.Productos.Where(p => p.Id == prod.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.StockActual, (decimal)stock));
+        var (servicio, contexto, _) = ServicioConRegistro();
+        await using var __ = contexto;
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            servicio.ConciliarStockConUnidadesAsync(prod.Id, haciaArriba, "Recuento"));
+
+        Assert.Equal(mensaje, ex.Message);
+        Assert.Equal(0, await _context.MovimientosStock.AsNoTracking().CountAsync(m => m.ProductoId == prod.Id));
+    }
+
+    [Fact]
+    public async Task Conciliar_ProductoInexistente_Rechaza()
+    {
+        var (servicio, contexto, _) = ServicioConRegistro();
+        await using var __ = contexto;
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            servicio.ConciliarStockConUnidadesAsync(999999, haciaArriba: true, "Recuento"));
+
+        Assert.Equal("No existe el producto con Id 999999.", ex.Message);
     }
 
     // =========================================================================
