@@ -18,7 +18,7 @@ namespace TheBuryProject.Services.Planillas
         public string? OrderBy { get; set; }
         public string? OrderDirection { get; set; }
 
-        /// <summary>Clientes y proveedores: «activos» (por defecto), «inactivos» o «todos», como el listado.</summary>
+        /// <summary>Clientes, proveedores y productos: «activos» (por defecto), «inactivos» o «todos», como el listado.</summary>
         public string? Estado { get; set; }
 
         // Clientes.
@@ -31,10 +31,9 @@ namespace TheBuryProject.Services.Planillas
         public int? CategoriaId { get; set; }
         public int? MarcaId { get; set; }
         public bool StockBajo { get; set; }
-        public bool SoloActivos { get; set; }
         public int? ListaPrecioId { get; set; }
 
-        /// <summary>Clientes y proveedores: true solo activos, false solo inactivos, null todos.</summary>
+        /// <summary>Clientes, proveedores y productos: true solo activos, false solo inactivos, null todos.</summary>
         public bool? Activo => EstadoActividadListado.FiltroActivo(Estado);
 
         /// <summary>El filtro en palabras, para la pantalla y la auditoría (sin el texto buscado: puede ser un nombre o un documento).</summary>
@@ -43,7 +42,7 @@ namespace TheBuryProject.Services.Planillas
             var partes = new List<string>();
             if (!string.IsNullOrWhiteSpace(SearchTerm))
                 partes.Add("con una búsqueda");
-            if (entidad is EntidadMaestra.Cliente or EntidadMaestra.Proveedor)
+            if (FiltraPorEstado(entidad))
                 partes.Add(Activo switch { true => "solo activos", false => "solo inactivos", null => "activos e inactivos" });
             if (entidad == EntidadMaestra.Cliente)
             {
@@ -56,7 +55,6 @@ namespace TheBuryProject.Services.Planillas
                 if (CategoriaId.HasValue) partes.Add("de una categoría");
                 if (MarcaId.HasValue) partes.Add("de una marca");
                 if (StockBajo) partes.Add("con stock bajo");
-                partes.Add(SoloActivos ? "solo activos" : "activos e inactivos");
             }
             return partes;
         }
@@ -80,7 +78,7 @@ namespace TheBuryProject.Services.Planillas
             Poner(nameof(SearchTerm), SearchTerm);
             Poner(nameof(OrderBy), OrderBy);
             Poner(nameof(OrderDirection), OrderDirection);
-            if (entidad is EntidadMaestra.Cliente or EntidadMaestra.Proveedor && !EstadoActividadListado.EsPorDefecto(Estado))
+            if (FiltraPorEstado(entidad) && !EstadoActividadListado.EsPorDefecto(Estado))
                 Poner(nameof(Estado), EstadoActividadListado.Normalizar(Estado));
             if (entidad == EntidadMaestra.Cliente)
             {
@@ -94,11 +92,14 @@ namespace TheBuryProject.Services.Planillas
                 Poner(nameof(CategoriaId), Entero(CategoriaId));
                 Poner(nameof(MarcaId), Entero(MarcaId));
                 Poner(nameof(StockBajo), Si(StockBajo));
-                Poner(nameof(SoloActivos), Si(SoloActivos));
                 Poner(nameof(ListaPrecioId), Entero(ListaPrecioId));
             }
             return ruta;
         }
+
+        /// <summary>Los listados con el filtro «Estado»: Clientes, Proveedores y el Catálogo de productos.</summary>
+        private static bool FiltraPorEstado(EntidadMaestra entidad) =>
+            entidad is EntidadMaestra.Cliente or EntidadMaestra.Proveedor or EntidadMaestra.Producto;
     }
 
     /// <summary>
@@ -349,7 +350,8 @@ namespace TheBuryProject.Services.Planillas
             CategoriaId = f.CategoriaId,
             MarcaId = f.MarcaId,
             SoloStockBajo = f.StockBajo,
-            SoloActivos = f.SoloActivos,
+            SoloActivos = f.Activo == true,
+            SoloInactivos = f.Activo == false,
             OrdenarPor = f.OrderBy,
             DireccionOrden = f.OrderDirection ?? "asc",
             ListaPrecioId = f.ListaPrecioId,

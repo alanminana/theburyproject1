@@ -62,7 +62,7 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
         return proveedor;
     }
 
-    private async Task<Producto> ProductoAsync(string nombre)
+    private async Task<Producto> ProductoAsync(string nombre, bool activo = true)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -74,7 +74,7 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
         var producto = new Producto
         {
             Codigo = codigo, Nombre = nombre, CategoriaId = categoria.Id, MarcaId = marca.Id,
-            PrecioCompra = 500m, PrecioVenta = 1000m, PorcentajeIVA = 21m, Activo = true,
+            PrecioCompra = 500m, PrecioVenta = 1000m, PorcentajeIVA = 21m, Activo = activo,
         };
         db.Productos.Add(producto);
         await db.SaveChangesAsync();
@@ -223,6 +223,31 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal("500,00", conCosto.Valor(conCosto.De("Costoqa Heladera"), "Costo"));
     }
 
+    [Fact]
+    public async Task BajarProductos_SigueElEstadoDelCatalogo_SoloActivosPorDefecto()
+    {
+        await _factory.SeedUserWithPlanillasCambiarAsync();
+        var activo = await ProductoAsync("Estadoqa Activo");
+        var inactivo = await ProductoAsync("Estadoqa Inactivo", activo: false);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
+
+        async Task<List<int>> BajarAsync(string accion, string filtro)
+        {
+            var respuesta = await client.GetAsync($"/Planillas/{accion}?entidad=Producto&SearchTerm=Estadoqa&formato=Csv{filtro}");
+            Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+            return LeerCsv(await respuesta.Content.ReadAsByteArrayAsync()).Filas.Select(f => int.Parse(f[0])).Order().ToList();
+        }
+
+        // Como el catálogo (#439): por defecto solo activos; «todos» e «inactivos» con el mismo parámetro del listado.
+        foreach (var accion in new[] { "Bajar", "Descargar" })
+        {
+            Assert.Equal([activo.Id], await BajarAsync(accion, ""));
+            Assert.Equal(new[] { activo.Id, inactivo.Id }.Order(), await BajarAsync(accion, "&estado=todos"));
+            Assert.Equal([inactivo.Id], await BajarAsync(accion, "&estado=inactivos"));
+        }
+        Assert.Contains("solo inactivos", await PaginaAsync(client, "/Planillas?entidad=Producto&SearchTerm=Estadoqa&estado=inactivos"));
+    }
+
     /// <summary>El destino del botón «Planillas» de un listado, con sus parámetros; null si el botón no está.</summary>
     private static Dictionary<string, string>? BotonPlanillas(string pagina)
     {
@@ -247,8 +272,8 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
         var clientes = BotonPlanillas(await PaginaAsync(bajar, "/Cliente?Estado=todos&SearchTerm=Botonqa&page=2&extra=1"));
         Assert.Equal(new Dictionary<string, string> { ["Estado"] = "todos", ["SearchTerm"] = "Botonqa", ["entidad"] = "Cliente" }, clientes);
 
-        var productos = BotonPlanillas(await PaginaAsync(bajar, "/Catalogo?searchTerm=Botonqa&stockBajo=true"));
-        Assert.Equal(new Dictionary<string, string> { ["searchTerm"] = "Botonqa", ["stockBajo"] = "true", ["entidad"] = "Producto" }, productos);
+        var productos = BotonPlanillas(await PaginaAsync(bajar, "/Catalogo?searchTerm=Botonqa&stockBajo=true&estado=todos"));
+        Assert.Equal(new Dictionary<string, string> { ["searchTerm"] = "Botonqa", ["stockBajo"] = "true", ["estado"] = "todos", ["entidad"] = "Producto" }, productos);
 
         // Categorías no se filtran: no llevan la búsqueda de productos.
         var categorias = BotonPlanillas(await PaginaAsync(bajar, "/Catalogo?tab=categorias&searchTerm=Botonqa"));
