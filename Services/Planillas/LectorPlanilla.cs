@@ -30,23 +30,31 @@ namespace TheBuryProject.Services.Planillas
     {
         public const string HojaDatos = "Datos";
 
-        /// <summary>Tope del contenido descomprimido de un .xlsx (una planilla de 5.000 filas ocupa una fracción).</summary>
-        public const long MaximoDescomprimido = 60L * 1024 * 1024;
+        /// <summary>
+        /// Tope del contenido descomprimido de un .xlsx. Una planilla del ERP de 5.000 filas ronda los 10 MB descomprimidos; el
+        /// libro abierto ocupa en memoria varias veces eso, por eso el tope es bajo y se leen pocos libros a la vez.
+        /// </summary>
+        public const long MaximoDescomprimido = 16L * 1024 * 1024;
         private const int MaximoEntradasZip = 2000;
         /// <summary>Ninguna planilla del ERP tiene tantas columnas: un dato perdido más allá no se procesa.</summary>
         public const int MaximoColumnas = 200;
 
         private static readonly CultureInfo EsAr = CultureInfo.GetCultureInfo("es-AR");
 
+        /// <summary>Libros de Excel que se leen a la vez (cada uno se abre entero en memoria).</summary>
+        private static readonly SemaphoreSlim LibrosALaVez = new(2, 2);
+        private static readonly TimeSpan EsperaLibro = TimeSpan.FromSeconds(30);
+
         /// <summary>Windows-1252: la página de códigos con que Excel en español guarda «CSV (delimitado por comas)».</summary>
         private static readonly Encoding Ansi = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
 
-        public static (HojaLeida? Hoja, string? Error) Leer(byte[] bytes)
+        /// <summary>Lee la planilla. Con más de <paramref name="maximoFilas"/> filas de datos, la lectura se corta con un error.</summary>
+        public static (HojaLeida? Hoja, string? Error) Leer(byte[] bytes, int maximoFilas = PlanillaService.MaximoFilas)
         {
             if (bytes.Length == 0)
                 return (null, "El archivo está vacío.");
             if (EsZip(bytes))
-                return LeerExcel(bytes);
+                return LeerExcel(bytes, maximoFilas);
             if (EsLibroAntiguo(bytes))
                 return (null, "Es un archivo de Excel 97-2003 (.xls). Abrilo en Excel y guardalo como «Libro de Excel (.xlsx)» o como CSV.");
             return LeerCsv(bytes);
@@ -93,24 +101,30 @@ namespace TheBuryProject.Services.Planillas
 
         // ---- Excel --------------------------------------------------------------------------------------------------------
 
-        private static (HojaLeida? Hoja, string? Error) LeerExcel(byte[] bytes)
+        private static (HojaLeida? Hoja, string? Error) LeerExcel(byte[] bytes, int maximoFilas)
         {
             if (RevisarZip(bytes) is { } invalido)
                 return (null, invalido);
 
+            if (!LibrosALaVez.Wait(EsperaLibro))
+                return (null, "Se están leyendo otras planillas en este momento. Probá de nuevo en un minuto.");
             try
             {
                 using var libro = new XLWorkbook(new MemoryStream(bytes, writable: false));
-                return LeerLibro(libro);
+                return LeerLibro(libro, maximoFilas);
             }
             // El archivo viene de afuera: cualquier falla al abrirlo o recorrerlo es un libro que no se puede leer.
             catch (Exception ex) when (ex is not OutOfMemoryException)
             {
                 return (null, "El archivo no se pudo abrir como libro de Excel. Abrilo en Excel y guardalo de nuevo como «Libro de Excel (.xlsx)».");
             }
+            finally
+            {
+                LibrosALaVez.Release();
+            }
         }
 
-        private static (HojaLeida? Hoja, string? Error) LeerLibro(XLWorkbook libro)
+        private static (HojaLeida? Hoja, string? Error) LeerLibro(XLWorkbook libro, int maximoFilas)
         {
             var hoja = libro.Worksheets.FirstOrDefault(h => string.Equals(h.Name, HojaDatos, StringComparison.OrdinalIgnoreCase))
                        ?? libro.Worksheets.FirstOrDefault(h => h.Visibility == XLWorksheetVisibility.Visible)
@@ -130,7 +144,12 @@ namespace TheBuryProject.Services.Planillas
                 if (columna > MaximoColumnas)
                     return (null, $"La celda {celda.Address} tiene un dato fuera de las columnas de la planilla: borralo y volvé a subirla.");
                 if (!porFila.TryGetValue(fila, out var celdas))
+                {
+                    // El encabezado más las filas de datos.
+                    if (porFila.Count > maximoFilas)
+                        return (null, $"La planilla tiene más de {maximoFilas:N0} filas; el máximo es {maximoFilas:N0}. Filtrá antes de descargarla.");
                     porFila[fila] = celdas = new SortedDictionary<int, string>();
+                }
                 celdas[columna] = texto;
             }
 
