@@ -194,7 +194,7 @@ namespace TheBuryProject.Controllers
             {
                 var resultado = await _dolar.GuardarConfiguracionAsync(
                     new ConfiguracionMonedaCambios(
-                        config.ActualizacionAutomatica, config.FuenteAutomatica, config.FrecuenciaMinutos,
+                        config.FuenteAutomatica, config.FrecuenciaMinutos,
                         config.HorasVigenciaDato, config.VariacionMaximaPorcentaje, config.RowVersion),
                     cancellationToken);
 
@@ -303,7 +303,6 @@ namespace TheBuryProject.Controllers
                     var configuracion = modelo.Estado.Configuracion;
                     modelo.Config = new ConfiguracionCotizacionViewModel
                     {
-                        ActualizacionAutomatica = configuracion.ActualizacionAutomatica,
                         FuenteAutomatica = configuracion.FuenteAutomatica,
                         FrecuenciaMinutos = configuracion.FrecuenciaMinutos,
                         HorasVigenciaDato = configuracion.HorasVigenciaDato,

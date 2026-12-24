@@ -70,12 +70,12 @@ public sealed class DolarCotizacionServiceTests : IDisposable
         _servicio.CargarManualAsync(new CargaManualDolar(compra, null, hasta, "Valor publicado por el banco", confirma), "tester");
 
     [Fact]
-    public async Task EstadoInicial_ModoPesosSinAutomaticaNiCotizacion()
+    public async Task EstadoInicial_ModoPesosDolarApiSinCotizacion()
     {
         var estado = await _servicio.ObtenerEstadoAsync();
 
         Assert.Equal(ModoMonetario.Pesos, estado.Configuracion.Modo);
-        Assert.False(estado.Configuracion.ActualizacionAutomatica);
+        Assert.Equal(FuenteCotizacionDolar.DolarApi, estado.Configuracion.FuenteAutomatica);
         Assert.Equal(180, estado.Configuracion.FrecuenciaMinutos);
         Assert.Equal(EstadoCotizacionDolar.SinCotizacion, estado.Efectiva.Estado);
         Assert.Equal(0, _dolarApi.Consultas);
@@ -339,18 +339,17 @@ public sealed class DolarCotizacionServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task Programada_NoConsultaSiEstaDesactivada()
+    public async Task Programada_ConsultaDesdeElPrimerArranque_SinHabilitarNada()
     {
         Publicar(1575m, 1625m);
 
-        Assert.Null(await _servicio.ActualizarSiCorrespondeAsync());
-        Assert.Equal(0, _dolarApi.Consultas);
+        Assert.NotNull(await _servicio.ActualizarSiCorrespondeAsync());
+        Assert.Equal(1, _dolarApi.Consultas);
     }
 
     [Fact]
     public async Task Programada_RespetaFrecuencia_YReintentaAntesTrasError()
     {
-        await ActivarAutomaticaAsync(FuenteCotizacionDolar.DolarApi);
         Publicar(1575m, 1625m);
         Assert.NotNull(await _servicio.ActualizarSiCorrespondeAsync());
 
@@ -372,7 +371,7 @@ public sealed class DolarCotizacionServiceTests : IDisposable
     {
         Publicar(1575m, 1625m);
         await ActualizarAsync();
-        await ActivarAutomaticaAsync(FuenteCotizacionDolar.Bluelytics);
+        await ElegirFuenteAsync(FuenteCotizacionDolar.Bluelytics);
         _bluelytics.Respuesta = () => [new LecturaDolar(TipoDolar.Oficial, 1570m, 1620m, Ahora)];
 
         Assert.Equal(EstadoCotizacionDolar.SinCotizacion, (await _servicio.ObtenerEstadoAsync()).Efectiva.Estado);
@@ -434,7 +433,7 @@ public sealed class DolarCotizacionServiceTests : IDisposable
 
         Task<ResultadoOperacionDolar> Guardar(int minutos, byte[] rowVersion) => Crear(new AppDbContext(_opciones))
             .GuardarConfiguracionAsync(new ConfiguracionMonedaCambios(
-                false, FuenteCotizacionDolar.DolarApi, minutos, 96, 15m, rowVersion));
+                FuenteCotizacionDolar.DolarApi, minutos, 96, 15m, rowVersion));
     }
 
     [Fact]
@@ -479,10 +478,9 @@ public sealed class DolarCotizacionServiceTests : IDisposable
         Assert.Equal(!retenida, resultado.Exitoso);
     }
 
-    private async Task ActivarAutomaticaAsync(FuenteCotizacionDolar fuente)
+    private async Task ElegirFuenteAsync(FuenteCotizacionDolar fuente)
     {
         var configuracion = await _context.ConfiguracionesMoneda.SingleAsync();
-        configuracion.ActualizacionAutomatica = true;
         configuracion.FuenteAutomatica = fuente;
         await _context.SaveChangesAsync();
     }

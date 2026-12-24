@@ -1,0 +1,146 @@
+@model PlanillaFilasVista
+@* Filas de una vista previa de planilla (o de su resultado): lo que cambia, lo que no se aplica y los avisos. Lo usan Calidad de
+   datos (Correccion) y Planillas (Lote); los estilos están en planillas.css. *@
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.CalidadDatos
+@{
+    var aCambiar = Model.ACambiar;
+    var noSeAplican = Model.NoSeAplican;
+    var conAviso = Model.ConAviso;
+    var previa = Model.Previa;
+    var (tituloCambios, resuelve, aparece) = Model.Pendiente ? ("Qué va a cambiar", "Se resuelve", "Aparece")
+        : Model.Descartada ? ("Qué iba a cambiar", "Se iba a resolver", "Iba a aparecer")
+        : ("Qué se cambió", "Resuelto", "Apareció");
+    var singular = CalidadDatosUi.Singular(Model.Entidad);
+
+    string Regla(string codigo) => CatalogoReglasCalidad.Buscar(codigo)?.Descripcion ?? codigo;
+    string Motivo(AccionImportacionItem accion) => accion switch
+    {
+        AccionImportacionItem.Modificar => "No se llegó a aplicar",
+        AccionImportacionItem.ConflictoVersion => "Cambió después de descargar",
+        AccionImportacionItem.NoEncontrado => "Ya no existe",
+        _ => "Con errores",
+    };
+}
+
+@if (aCambiar.Count > 0)
+{
+    <section class="card-erp-panel mt-6" aria-labelledby="planilla-cambios">
+        <h2 id="planilla-cambios" class="text-lg font-bold p-4 pb-0">@tituloCambios</h2>
+        <div class="erp-listado__region" role="region" aria-label="Tabla de cambios" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla planilla-tabla" data-erp-cards>
+                <thead>
+                    <tr>
+                        <th scope="col" data-card="title">@singular</th>
+                        <th scope="col">Cambios</th>
+                        @if (Model.ConCalidad)
+                        {
+                            <th scope="col">Datos por completar</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var fila in aCambiar)
+                    {
+                        <tr>
+                            <td data-col="numero">
+                                <span class="erp-listado__cliente">@fila.Nombre</span>
+                                <span class="erp-listado__dato">Fila @fila.Fila</span>
+                            </td>
+                            <td data-col="problemas">
+                                <ul class="planilla-cambios">
+                                    @foreach (var c in fila.Cambios)
+                                    {
+                                        <li>
+                                            <span class="font-semibold">@c.Encabezado:</span>
+                                            @if (!string.IsNullOrEmpty(c.Antes))
+                                            {
+                                                <span class="sr-only">antes</span>
+                                                <span class="planilla-cambios__antes">@c.Antes</span>
+                                                <span aria-hidden="true">→</span>
+                                            }
+                                            <span class="sr-only">@(string.IsNullOrEmpty(c.Antes) ? "se carga" : "ahora")</span>
+                                            <span>@c.Despues</span>
+                                        </li>
+                                    }
+                                </ul>
+                                @if (fila.Mensaje != null)
+                                {
+                                    <span class="erp-listado__dato">@fila.Mensaje</span>
+                                }
+                            </td>
+                            @if (Model.ConCalidad)
+                            {
+                                <td>
+                                    @if (fila.Resuelve.Count == 0 && fila.Aparece.Count == 0)
+                                    {
+                                        <span class="erp-listado__dato">Lo pendiente sigue igual</span>
+                                    }
+                                    @foreach (var r in fila.Resuelve)
+                                    {
+                                        <span class="block"><span class="badge-erp badge-erp-success">@resuelve</span> @Regla(r)</span>
+                                    }
+                                    @foreach (var r in fila.Aparece)
+                                    {
+                                        <span class="block"><span class="badge-erp badge-erp-warning">@aparece</span> @Regla(r)</span>
+                                    }
+                                </td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@if (noSeAplican.Count > 0)
+{
+    <section class="card-erp-panel mt-6" aria-labelledby="planilla-errores">
+        <h2 id="planilla-errores" class="text-lg font-bold p-4 pb-0">@(previa ? "Con errores" : "No se aplicaron")</h2>
+        <div class="erp-listado__region" role="region" aria-label="@(previa ? "Tabla de filas con errores" : "Tabla de filas que no se aplicaron")" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla planilla-tabla" data-erp-cards>
+                <thead>
+                    <tr>
+                        <th scope="col" data-card="title">@singular</th>
+                        <th scope="col">Motivo</th>
+                        <th scope="col">Qué pasó</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var fila in noSeAplican)
+                    {
+                        <tr>
+                            <td data-col="numero">
+                                @if (string.IsNullOrEmpty(fila.Nombre))
+                                {
+                                    <span class="erp-listado__cliente">Fila @fila.Fila</span>
+                                }
+                                else
+                                {
+                                    <span class="erp-listado__cliente">@fila.Nombre</span>
+                                    <span class="erp-listado__dato">Fila @fila.Fila</span>
+                                }
+                            </td>
+                            <td data-col="estado"><span class="badge-erp badge-erp-danger">@Motivo(fila.Accion)</span></td>
+                            <td data-col="problemas">@fila.Mensaje</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}
+
+@if (conAviso.Count > 0)
+{
+    <section class="card-erp-panel mt-6" aria-labelledby="planilla-avisos">
+        <h2 id="planilla-avisos" class="text-lg font-bold p-4 pb-0">Sin cambios, con un aviso</h2>
+        <ul class="p-4 grid gap-2">
+            @foreach (var fila in conAviso)
+            {
+                <li><span class="font-semibold">@fila.Nombre</span> (fila @fila.Fila): @fila.Mensaje</li>
+            }
+        </ul>
+    </section>
+}

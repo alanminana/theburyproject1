@@ -7,13 +7,16 @@
 <div id="tab-marcas">
     <div class="inv-results__bar inv-results__bar--seccion">
         <p class="inv-results__count"><strong>@Model.MarcasListado.Count()</strong> @(Model.MarcasListado.Count() == 1 ? "marca" : "marcas")</p>
-        @if (User.TienePermiso("marcas", "create"))
-        {
-            <button type="button" id="btn-crear-marca" data-catalogo-modal-open="marca" class="inv-btn inv-btn--primary">
-                <span class="material-symbols-outlined" aria-hidden="true">add</span>
-                Nueva marca
-            </button>
-        }
+        <div class="flex flex-wrap items-center gap-2">
+            @await Html.PartialAsync("_PlanillasBoton", new PlanillasBotonVista(EntidadMaestra.Marca, "inv-btn inv-btn--ghost"))
+            @if (User.TienePermiso("marcas", "create"))
+            {
+                <button type="button" id="btn-crear-marca" data-catalogo-modal-open="marca" class="inv-btn inv-btn--primary">
+                    <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                    Nueva marca
+                </button>
+            }
+        </div>
     </div>
 
     <div class="inv-table-wrap" tabindex="0" role="region" aria-label="Tabla de marcas">

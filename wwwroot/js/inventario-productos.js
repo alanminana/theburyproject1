@@ -123,6 +123,23 @@
 
     window.addEventListener('popstate', function () { window.location.reload(); });
 
+    // El botón «Planillas» lleva el filtro de la dirección (_PlanillasBoton): al filtrar sin recargar, se pone al día, así la
+    // planilla trae lo mismo que se ve.
+    function actualizarPlanillas() {
+        var boton = document.querySelector('[data-planillas-boton][data-planillas-filtro]');
+        if (!boton) return;
+        var permitidos = boton.getAttribute('data-planillas-filtro').toLowerCase().split(' ');
+        var destino = new URL(boton.href);
+        var filtro = new URLSearchParams();
+        new URLSearchParams(window.location.search).forEach(function (valor, clave) {
+            if (permitidos.indexOf(clave.toLowerCase()) >= 0 && valor.trim() !== '') filtro.set(clave, valor.trim());
+        });
+        filtro.set('entidad', destino.searchParams.get('entidad'));
+        destino.search = filtro.toString();
+        boton.setAttribute('href', destino.pathname + destino.search);
+    }
+    document.addEventListener('inventario:resultados', actualizarPlanillas);
+
     // En pantallas anchas los filtros quedan a la vista; en angostas se pliegan.
     var plegado = form.querySelector('[data-filtros]');
     var ancho = window.matchMedia('(min-width: 900px)');

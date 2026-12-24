@@ -52,7 +52,10 @@ public static class RolesPermisosSeeder
                 // Costo de envío del producto: valor fijo, solo editable por quien tenga este
                 // permiso (Admin/SuperAdmin lo reciben por AsignarTodosLosPermisosAsync; el resto
                 // de los roles lo ve en solo lectura salvo que se les asigne en Seguridad).
-                ("Editar costo de envío", "editshippingcost", 6)
+                ("Editar costo de envío", "editshippingcost", 6),
+                // Planillas (D6, 2026-12-24): bajar la planilla «Cambiar datos» y subirla. Solo SuperAdmin y Administrador por
+                // defecto; se asigna desde Seguridad > Roles. Además hace falta el permiso de edición del maestro.
+                ("Planillas: cambiar datos por planilla", "importar", 7)
             }),
             ("Categorías", "categorias", "Catálogo", "bi-tags", 2, new List<(string, string, int)>
             {
@@ -97,7 +100,8 @@ public static class RolesPermisosSeeder
                 // DEF-01: verificar, rechazar y eliminar documentos del cliente dejan de colgar de «Editar»; cada uno tiene su permiso.
                 ("Verificar documentos", "verifydocs", 11),
                 ("Rechazar documentos", "rejectdocs", 12),
-                ("Eliminar documentos", "deletedocs", 13)
+                ("Eliminar documentos", "deletedocs", 13),
+                ("Planillas: cambiar datos por planilla", "importar", 14)
             }),
             ("Evaluación Crédito", "evaluacioncredito", "Clientes", "bi-clipboard-check", 11, new List<(string, string, int)>
             {
@@ -189,7 +193,9 @@ public static class RolesPermisosSeeder
                 ("Ver", "view", 1),
                 ("Crear", "create", 2),
                 ("Editar", "update", 3),
-                ("Eliminar", "delete", 4)
+                ("Eliminar", "delete", 4),
+                ("Exportar", "export", 5),
+                ("Planillas: cambiar datos por planilla", "importar", 6)
             }),
             ("Órdenes de Compra", "ordenescompra", "Compras", "bi-clipboard-data", 31, new List<(string, string, int)>
             {
@@ -592,6 +598,8 @@ public static class RolesPermisosSeeder
                     "mora.config", "precios.create", "precios.update", "precios.delete",
                     // Regla aprobada: la baja de clientes se reserva a Administrador/SuperAdmin (Gerente cancela ventas, no da de baja clientes).
                     "clientes.delete",
+                    // D6 (planillas, 2026-12-24): cambiar datos por planilla es de SuperAdmin y Administrador; se asigna a mano.
+                    "clientes.importar", "proveedores.importar",
                     // P-02 / P3: el vínculo con la NC fiscal externa no entra en el grant en bloque del módulo «notascredito».
                     "notascredito.linkfiscal",
                     // Fase 4.5 (C-15): otorgar créditos en dólares no entra en el grant en bloque de «creditos».

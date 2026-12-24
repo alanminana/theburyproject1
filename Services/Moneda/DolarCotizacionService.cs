@@ -134,9 +134,6 @@ namespace TheBuryProject.Services.Moneda
         public async Task<ResultadoOperacionDolar?> ActualizarSiCorrespondeAsync(CancellationToken cancellationToken = default)
         {
             var configuracion = await ObtenerConfiguracionAsync(tracking: false, cancellationToken);
-            if (!configuracion.ActualizacionAutomatica)
-                return null;
-
             var ultimo = await UltimoIntentoAsync(cancellationToken);
             if (ultimo != null)
             {
@@ -560,7 +557,6 @@ namespace TheBuryProject.Services.Moneda
                 _context.Entry(configuracion).Property(c => c.RowVersion).OriginalValue = cambios.RowVersion;
 
             var antes = Describir(configuracion);
-            configuracion.ActualizacionAutomatica = cambios.ActualizacionAutomatica;
             configuracion.FuenteAutomatica = cambios.FuenteAutomatica;
             configuracion.FrecuenciaMinutos = cambios.FrecuenciaMinutos;
             configuracion.HorasVigenciaDato = cambios.HorasVigenciaDato;
@@ -652,7 +648,7 @@ namespace TheBuryProject.Services.Moneda
             avisos.Count == 0 ? mensaje : $"{mensaje} {string.Join(' ', avisos)}";
 
         private static string Describir(ConfiguracionMoneda c) =>
-            $"automática {(c.ActualizacionAutomatica ? "sí" : "no")}, fuente {c.FuenteAutomatica}, cada {c.FrecuenciaMinutos} min, " +
+            $"fuente {c.FuenteAutomatica}, cada {c.FrecuenciaMinutos} min, " +
             $"antigüedad máxima {c.HorasVigenciaDato} h, variación máxima {c.VariacionMaximaPorcentaje.ToString("0.##", Cultura)} %";
 
         private static string Pesos(decimal valor) => "$ " + valor.ToString("#,##0.00##", Cultura);

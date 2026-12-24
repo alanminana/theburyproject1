@@ -50,9 +50,7 @@
         }
         @if (!manualVigente)
         {
-            <p class="dolar-nota">@(configuracion.ActualizacionAutomatica
-                ? $"Se actualiza solo, {DolarHoyUi.Frecuencia(configuracion.FrecuenciaMinutos)}."
-                : "No se actualiza solo: la actualización automática está apagada.")</p>
+            <p class="dolar-nota">Se actualiza solo, @DolarHoyUi.Frecuencia(configuracion.FrecuenciaMinutos).</p>
         }
 
         @if (puedeActualizar)

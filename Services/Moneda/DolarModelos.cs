@@ -46,7 +46,6 @@ namespace TheBuryProject.Services.Moneda
         bool ConfirmaVariacion);
 
     public sealed record ConfiguracionMonedaCambios(
-        bool ActualizacionAutomatica,
         FuenteCotizacionDolar FuenteAutomatica,
         int FrecuenciaMinutos,
         int HorasVigenciaDato,

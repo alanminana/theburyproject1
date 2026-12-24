@@ -258,6 +258,8 @@ else
                     </button>
                 }
 
+                @await Html.PartialAsync("_PlanillasBoton", new PlanillasBotonVista(EntidadMaestra.Cliente, "btn-erp-ghost btn-sm w-full sm:w-auto"))
+
                 @* Créditos y Documentación son pestañas del módulo (barra superior); acá queda solo la acción propia. *@
                 <button type="button" class="btn-erp-ghost btn-sm w-full sm:w-auto" data-cliente-open-limites>
                     <span class="material-symbols-outlined" aria-hidden="true">tune</span>

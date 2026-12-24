@@ -97,9 +97,6 @@ namespace TheBuryProject.ViewModels
 
     public class ConfiguracionCotizacionViewModel
     {
-        [Display(Name = "Actualizar el dólar automáticamente")]
-        public bool ActualizacionAutomatica { get; set; }
-
         [Display(Name = "De dónde sale el dato")]
         public FuenteCotizacionDolar FuenteAutomatica { get; set; } = FuenteCotizacionDolar.DolarApi;
 

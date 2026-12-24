@@ -9,6 +9,7 @@ using TheBuryProject.Models.Base;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Planillas;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services.CalidadDatos
@@ -26,10 +27,21 @@ namespace TheBuryProject.Services.CalidadDatos
         Numero,
         Importe,
         Opcion,
+        /// <summary>Cantidad o porcentaje (stock mínimo, comisión): se compara como número, igual que un importe.</summary>
+        Cantidad,
+        /// <summary>Fecha dd/mm/aaaa.</summary>
+        Fecha,
     }
 
-    /// <summary>Columna editable del CSV de corrección.</summary>
-    public sealed record CampoCorreccion(string Clave, string Encabezado, TipoCampoCorreccion Tipo, bool EsImporte = false);
+    /// <summary>
+    /// Columna que se puede cambiar en una planilla. <paramref name="Lista"/> nombra la lista de valores válidos (hoja «Listas
+    /// válidas» y desplegable en Excel); <paramref name="Ayuda"/> es lo que dice la hoja «Instrucciones».
+    /// </summary>
+    public sealed record CampoCorreccion(
+        string Clave, string Encabezado, TipoCampoCorreccion Tipo, bool EsImporte = false, string? Lista = null, string? Ayuda = null);
+
+    /// <summary>Un valor válido de una lista, con el nombre que lo explica (por ejemplo el código de una categoría y su nombre).</summary>
+    public sealed record ValorLista(string Valor, string? Detalle = null);
 
     /// <summary>Cambio de una celda: el texto guardado antes y el normalizado que se guarda.</summary>
     public sealed record CambioCampo(string Clave, string Encabezado, string Antes, string Despues);
@@ -64,20 +76,42 @@ namespace TheBuryProject.Services.CalidadDatos
         public Dictionary<int, string> CodigoCategoriaPorId { get; } = new();
         /// <summary>CUIT reales de los proveedores vigentes, con el proveedor que lo tiene.</summary>
         public Dictionary<string, int> ProveedorPorCuit { get; } = new(StringComparer.Ordinal);
+        /// <summary>Categorías principales vigentes por código.</summary>
+        public Dictionary<string, (int Id, bool Activo, string Nombre)> CategoriaPorCodigo { get; } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Marcas principales vigentes por código.</summary>
+        public Dictionary<string, (int Id, bool Activo, string Nombre)> MarcaPorCodigo { get; } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>Nombre de cada subcategoría por código (para la hoja «Listas válidas»).</summary>
+        public Dictionary<string, string> NombreSubcategoria { get; } = new(StringComparer.OrdinalIgnoreCase);
+        /// <summary>
+        /// Los cambios ya leídos de la fila que se está interpretando (en el orden de las columnas): una columna puede depender
+        /// de otra anterior de la misma fila (la subcategoría, de la categoría nueva).
+        /// </summary>
+        public IReadOnlyList<CambioCampo> CambiosFila { get; set; } = [];
     }
 
     /// <summary>
-    /// Qué columnas se corrigen de cada maestro, cómo se lee cada celda y cómo se guarda. Los valores se validan con los mismos
-    /// atributos del formulario de cada maestro (sus ViewModels) y se guardan con su servicio (<c>UpdateAsync</c>): una
-    /// corrección por archivo pasa por las mismas reglas que una edición en pantalla. Nunca cambia el estado activo, límites,
-    /// saldos ni permisos: no son columnas.
+    /// Qué columnas se cambian de cada maestro, cómo se lee cada celda y cómo se guarda. Los valores se validan con los mismos
+    /// atributos del formulario de cada maestro (sus ViewModels) y se guardan con su servicio (<c>UpdateAsync</c>): un cambio por
+    /// planilla pasa por las mismas reglas que una edición en pantalla. Nunca cambia límites, saldos, stock ni permisos: no son
+    /// columnas.
+    /// <list type="bullet">
+    /// <item><see cref="Campos"/>: la corrección de Calidad de datos (datos de contacto, fiscales y de catálogo; nunca el estado).</item>
+    /// <item><see cref="CamposDatos"/>: la planilla «Cambiar datos», que suma más datos y el estado «Activo». No incluye el
+    /// documento ni el CUIL del cliente, el código del producto, la alícuota de IVA ni los precios (D3).</item>
+    /// </list>
     /// </summary>
     public abstract class PlantillaCorreccion
     {
         public const string SeparadorValores = " | ";
+        public const string ListaSiNo = "SI o NO";
+        public const string ListaCondicionIva = "Condición frente al IVA";
+        public const string AyudaActivo = "SI: se puede usar. NO: deja de usarse (no se borra y se puede volver a habilitar).";
 
         public abstract EntidadMaestra Entidad { get; }
         public abstract IReadOnlyList<CampoCorreccion> Campos { get; }
+
+        /// <summary>Columnas de la planilla «Cambiar datos» (por omisión, las mismas de la corrección).</summary>
+        public virtual IReadOnlyList<CampoCorreccion> CamposDatos => Campos;
 
         public abstract Task<Dictionary<int, RegistroCorregible>> CargarAsync(
             AppDbContext db, IReadOnlyCollection<int> ids, CancellationToken ct);
@@ -86,6 +120,20 @@ namespace TheBuryProject.Services.CalidadDatos
 
         /// <summary>Interpreta una celda que no coincide con el valor guardado (ya sin la neutralización y recortada).</summary>
         public abstract Interpretacion Interpretar(CampoCorreccion campo, string celda, RegistroCorregible actual, ContextoCorreccion ctx);
+
+        /// <summary>
+        /// Reglas que dependen de varias columnas de la fila (se controlan después de leer cada celda, en la vista previa y otra
+        /// vez al aplicar). Devuelve los errores.
+        /// </summary>
+        public virtual IEnumerable<string> RevisarFila(RegistroCorregible actual, IReadOnlyList<CambioCampo> cambios, ContextoCorreccion ctx) => [];
+
+        /// <summary>Valores válidos de una lista (<see cref="CampoCorreccion.Lista"/>).</summary>
+        public virtual IReadOnlyList<ValorLista> ValoresLista(string lista, ContextoCorreccion ctx) => lista switch
+        {
+            ListaSiNo => [new("SI"), new("NO")],
+            ListaCondicionIva => CondicionesIva.Elegibles.Select(c => new ValorLista(CondicionesIva.Texto(c))).ToList(),
+            _ => [],
+        };
 
         /// <summary>Asigna los cambios a la entidad (sin seguimiento) de <paramref name="actual"/>.</summary>
         public abstract void Asignar(AuditableEntity entidad, IReadOnlyList<CambioCampo> cambios, ContextoCorreccion ctx);
@@ -100,7 +148,10 @@ namespace TheBuryProject.Services.CalidadDatos
         {
             TipoCampoCorreccion.Email or TipoCampoCorreccion.Opcion => string.Equals(celda, actual, StringComparison.OrdinalIgnoreCase),
             TipoCampoCorreccion.Numero => MismoNumero(celda, actual, esTelefono: campo.Clave.StartsWith("Telefono", StringComparison.Ordinal)),
-            TipoCampoCorreccion.Importe => LeerImporte(celda, out var a) == null && LeerImporte(actual, out var b) == null && a == b,
+            TipoCampoCorreccion.Importe or TipoCampoCorreccion.Cantidad =>
+                LeerImporte(celda, out var a) == null && LeerImporte(actual, out var b) == null && a == b,
+            TipoCampoCorreccion.Fecha => string.Equals(celda, actual, StringComparison.Ordinal)
+                || (LeerFecha(celda) is { } f1 && LeerFecha(actual) is { } f2 && f1 == f2),
             _ => string.Equals(celda, actual, StringComparison.Ordinal),
         };
 
@@ -158,6 +209,39 @@ namespace TheBuryProject.Services.CalidadDatos
         /// <summary>Importe con dos decimales y sin separador de miles (lo lee igual Excel en cualquier configuración).</summary>
         public static string Importe(decimal valor) => valor.ToString("0.00", EsAr);
 
+        /// <summary>Cantidad o porcentaje sin decimales de más (5, 2,5).</summary>
+        public static string Cantidad(decimal valor) => valor.ToString("0.##", EsAr);
+
+        public static string SiNo(bool valor) => valor ? "SI" : "NO";
+
+        /// <summary>SI o NO (también Sí, S, 1, Verdadero y sus contrarios).</summary>
+        public static bool? LeerSiNo(string celda) => celda.Trim().ToUpperInvariant() switch
+        {
+            "SI" or "SÍ" or "S" or "1" or "VERDADERO" or "TRUE" => true,
+            "NO" or "N" or "0" or "FALSO" or "FALSE" => false,
+            _ => null,
+        };
+
+        protected static Interpretacion InterpretarSiNo(string celda) =>
+            LeerSiNo(celda) is { } valor ? Interpretacion.Ok(SiNo(valor)) : Interpretacion.Falla("Escribí SI o NO.");
+
+        public static string Fecha(DateTime? fecha) => fecha?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? string.Empty;
+
+        private static readonly string[] FormatosFecha = ["dd/MM/yyyy", "d/M/yyyy", "dd-MM-yyyy", "d-M-yyyy", "yyyy-MM-dd"];
+
+        public static DateTime? LeerFecha(string celda) =>
+            DateTime.TryParseExact(celda.Trim(), FormatosFecha, CultureInfo.InvariantCulture, DateTimeStyles.None, out var fecha)
+                ? fecha.Date
+                : null;
+
+        /// <summary>Cantidad o porcentaje con los atributos del formulario.</summary>
+        protected static Interpretacion Cantidad<TFormulario>(string propiedad, string celda) where TFormulario : new()
+        {
+            if (LeerImporte(celda, out var valor) is { } error)
+                return Interpretacion.Falla(error.Replace("importe", "número", StringComparison.Ordinal));
+            return ValidarComo<TFormulario>(propiedad, valor) is { } invalido ? Interpretacion.Falla(invalido) : Interpretacion.Ok(Cantidad(valor));
+        }
+
         /// <summary>Valida un valor con los atributos de la propiedad del formulario (ViewModel) del maestro.</summary>
         protected static string? ValidarComo<TFormulario>(string propiedad, object? valor) where TFormulario : new()
         {
@@ -199,8 +283,29 @@ namespace TheBuryProject.Services.CalidadDatos
             new("CondicionIva", "Condición frente al IVA", TipoCampoCorreccion.Opcion),
         };
 
+        private static readonly CampoCorreccion[] DatosCliente =
+        {
+            new("Apellido", "Apellido", TipoCampoCorreccion.Texto, Ayuda: "Solo letras."),
+            new("Nombre", "Nombre", TipoCampoCorreccion.Texto, Ayuda: "Solo letras."),
+            new("Domicilio", "Domicilio", TipoCampoCorreccion.Texto, Ayuda: "Calle y número."),
+            new("Localidad", "Localidad", TipoCampoCorreccion.Texto),
+            new("Provincia", "Provincia", TipoCampoCorreccion.Texto, Ayuda: "Por ejemplo: Buenos Aires, CABA, Córdoba, Santa Fe."),
+            new("CodigoPostal", "Código postal", TipoCampoCorreccion.Numero, Ayuda: "Cuatro números o el código nuevo (por ejemplo B1638)."),
+            new("Telefono", "Teléfono", TipoCampoCorreccion.Numero, Ayuda: "Con código de área, por ejemplo 011 4567-8900."),
+            new("TelefonoAlternativo", "Teléfono alternativo", TipoCampoCorreccion.Numero),
+            new("Email", "Email", TipoCampoCorreccion.Email),
+            new("CondicionIva", "Condición frente al IVA", TipoCampoCorreccion.Opcion, Lista: ListaCondicionIva,
+                Ayuda: $"Una de la lista «{ListaCondicionIva}»."),
+            new("FechaNacimiento", "Fecha de nacimiento", TipoCampoCorreccion.Fecha, Ayuda: "Día/mes/año, por ejemplo 25/05/1965."),
+            new("Empleador", "Empleador", TipoCampoCorreccion.Texto),
+            new("TelefonoLaboral", "Teléfono laboral", TipoCampoCorreccion.Numero),
+            new("Observaciones", "Observaciones", TipoCampoCorreccion.Texto, Ayuda: "Hasta 500 caracteres."),
+            new("Activo", "Activo", TipoCampoCorreccion.Opcion, Lista: ListaSiNo, Ayuda: AyudaActivo),
+        };
+
         public override EntidadMaestra Entidad => EntidadMaestra.Cliente;
         public override IReadOnlyList<CampoCorreccion> Campos => CamposCliente;
+        public override IReadOnlyList<CampoCorreccion> CamposDatos => DatosCliente;
 
         public override async Task<Dictionary<int, RegistroCorregible>> CargarAsync(
             AppDbContext db, IReadOnlyCollection<int> ids, CancellationToken ct)
@@ -225,6 +330,13 @@ namespace TheBuryProject.Services.CalidadDatos
                     ["TelefonoAlternativo"] = Texto(c.TelefonoAlternativo),
                     ["Email"] = Texto(c.Email),
                     ["CondicionIva"] = CondicionesIva.Texto(c.CondicionIva),
+                    ["Apellido"] = Texto(c.Apellido),
+                    ["Nombre"] = Texto(c.Nombre),
+                    ["FechaNacimiento"] = Fecha(c.FechaNacimiento),
+                    ["Empleador"] = Texto(c.Empleador),
+                    ["TelefonoLaboral"] = Texto(c.TelefonoLaboral),
+                    ["Observaciones"] = Texto(c.Observaciones),
+                    ["Activo"] = SiNo(c.Activo),
                 },
             });
         }
@@ -239,7 +351,17 @@ namespace TheBuryProject.Services.CalidadDatos
                         : Texto<ClienteViewModel>(nameof(ClienteViewModel.Domicilio), celda);
                 case "Telefono":
                 case "TelefonoAlternativo":
+                case "TelefonoLaboral":
                     return Telefono<ClienteViewModel>(campo.Clave, celda);
+                case "FechaNacimiento":
+                    // La misma regla que el formulario (ClienteViewModel.Validate).
+                    if (LeerFecha(celda) is not { } fecha)
+                        return Interpretacion.Falla($"«{celda}» no es una fecha: escribila como día/mes/año (por ejemplo 25/05/1965).");
+                    return fecha < new DateTime(1900, 1, 1) || fecha > DateTime.UtcNow.Date
+                        ? Interpretacion.Falla("La fecha de nacimiento debe estar entre el 01/01/1900 y hoy.")
+                        : Interpretacion.Ok(Fecha(fecha));
+                case "Activo":
+                    return InterpretarSiNo(celda);
                 case "CondicionIva":
                     var condicion = CondicionesIva.DesdeTexto(celda);
                     return condicion is { } c && CondicionesIva.Elegibles.Contains(c)
@@ -264,6 +386,15 @@ namespace TheBuryProject.Services.CalidadDatos
             if (Cambia(cambios, "Email")) c.Email = Valor(cambios, "Email", string.Empty);
             if (Cambia(cambios, "CondicionIva") && CondicionesIva.DesdeTexto(Valor(cambios, "CondicionIva", string.Empty)) is { } condicion)
                 c.CondicionIva = condicion;
+            if (Cambia(cambios, "Apellido")) c.Apellido = Valor(cambios, "Apellido", c.Apellido);
+            if (Cambia(cambios, "Nombre")) c.Nombre = Valor(cambios, "Nombre", c.Nombre);
+            if (Cambia(cambios, "FechaNacimiento") && LeerFecha(Valor(cambios, "FechaNacimiento", string.Empty)) is { } nacimiento)
+                c.FechaNacimiento = nacimiento;
+            if (Cambia(cambios, "Empleador")) c.Empleador = Valor(cambios, "Empleador", string.Empty);
+            if (Cambia(cambios, "TelefonoLaboral")) c.TelefonoLaboral = Valor(cambios, "TelefonoLaboral", string.Empty);
+            if (Cambia(cambios, "Observaciones")) c.Observaciones = Valor(cambios, "Observaciones", string.Empty);
+            if (Cambia(cambios, "Activo") && LeerSiNo(Valor(cambios, "Activo", string.Empty)) is { } activo)
+                c.Activo = activo;
         }
 
         public override Task GuardarAsync(IServiceProvider servicios, AuditableEntity entidad) =>
@@ -288,8 +419,25 @@ namespace TheBuryProject.Services.CalidadDatos
             new("Contacto", "Contacto", TipoCampoCorreccion.Texto),
         };
 
+        private static readonly CampoCorreccion[] DatosProveedor =
+        {
+            new("Cuit", "CUIT", TipoCampoCorreccion.Numero, Ayuda: "Los 11 números, con o sin guiones (por ejemplo 30-12345678-1). Se controla el dígito verificador y que no lo tenga otro proveedor."),
+            new("RazonSocial", "Razón social", TipoCampoCorreccion.Texto),
+            new("NombreFantasia", "Nombre de fantasía", TipoCampoCorreccion.Texto),
+            new("Telefono", "Teléfono", TipoCampoCorreccion.Numero, Ayuda: "Con código de área, por ejemplo 011 4567-8900."),
+            new("Email", "Email", TipoCampoCorreccion.Email),
+            new("Direccion", "Dirección", TipoCampoCorreccion.Texto),
+            new("Ciudad", "Ciudad", TipoCampoCorreccion.Texto),
+            new("Provincia", "Provincia", TipoCampoCorreccion.Texto, Ayuda: "Por ejemplo: Buenos Aires, CABA, Córdoba, Santa Fe."),
+            new("CodigoPostal", "Código postal", TipoCampoCorreccion.Numero),
+            new("Contacto", "Contacto", TipoCampoCorreccion.Texto, Ayuda: "Nombre de la persona de contacto."),
+            new("Aclaraciones", "Aclaraciones", TipoCampoCorreccion.Texto, Ayuda: "Hasta 2.000 caracteres."),
+            new("Activo", "Activo", TipoCampoCorreccion.Opcion, Lista: ListaSiNo, Ayuda: AyudaActivo),
+        };
+
         public override EntidadMaestra Entidad => EntidadMaestra.Proveedor;
         public override IReadOnlyList<CampoCorreccion> Campos => CamposProveedor;
+        public override IReadOnlyList<CampoCorreccion> CamposDatos => DatosProveedor;
 
         public override async Task<Dictionary<int, RegistroCorregible>> CargarAsync(
             AppDbContext db, IReadOnlyCollection<int> ids, CancellationToken ct)
@@ -322,6 +470,9 @@ namespace TheBuryProject.Services.CalidadDatos
                     ["Provincia"] = Texto(p.Provincia),
                     ["CodigoPostal"] = Texto(p.CodigoPostal),
                     ["Contacto"] = Texto(p.Contacto),
+                    ["NombreFantasia"] = Texto(p.NombreFantasia),
+                    ["Aclaraciones"] = Texto(p.Aclaraciones),
+                    ["Activo"] = SiNo(p.Activo),
                 },
             });
         }
@@ -356,6 +507,8 @@ namespace TheBuryProject.Services.CalidadDatos
                     return Interpretacion.Ok(ConGuiones(cuit));
                 case "Telefono":
                     return Telefono<ProveedorViewModel>(campo.Clave, celda);
+                case "Activo":
+                    return InterpretarSiNo(celda);
                 default:
                     return Texto<ProveedorViewModel>(campo.Clave, celda);
             }
@@ -374,6 +527,10 @@ namespace TheBuryProject.Services.CalidadDatos
             if (Cambia(cambios, "Provincia")) p.Provincia = Valor(cambios, "Provincia", string.Empty);
             if (Cambia(cambios, "CodigoPostal")) p.CodigoPostal = Valor(cambios, "CodigoPostal", string.Empty);
             if (Cambia(cambios, "Contacto")) p.Contacto = Valor(cambios, "Contacto", string.Empty);
+            if (Cambia(cambios, "NombreFantasia")) p.NombreFantasia = Valor(cambios, "NombreFantasia", string.Empty);
+            if (Cambia(cambios, "Aclaraciones")) p.Aclaraciones = Valor(cambios, "Aclaraciones", string.Empty);
+            if (Cambia(cambios, "Activo") && LeerSiNo(Valor(cambios, "Activo", string.Empty)) is { } activo)
+                p.Activo = activo;
         }
 
         public override Task GuardarAsync(IServiceProvider servicios, AuditableEntity entidad) =>
@@ -399,8 +556,31 @@ namespace TheBuryProject.Services.CalidadDatos
             new("CodigoBarras", "Código de barras", TipoCampoCorreccion.Numero),
         };
 
+        public const string ListaCategorias = "Categorías";
+        public const string ListaSubcategorias = "Subcategorías";
+        public const string ListaMarcas = "Marcas";
+
+        private static readonly CampoCorreccion[] DatosProducto =
+        {
+            new("Nombre", "Nombre", TipoCampoCorreccion.Texto, Ayuda: "Hasta 200 caracteres."),
+            new("Descripcion", "Descripción", TipoCampoCorreccion.Texto, Ayuda: "Hasta 1.000 caracteres."),
+            new("Categoria", "Categoría (código)", TipoCampoCorreccion.Opcion, Lista: ListaCategorias,
+                Ayuda: $"El código de una categoría de la lista «{ListaCategorias}». Si el producto tiene subcategoría, cambiala también."),
+            new("Subcategoria", "Subcategoría (código)", TipoCampoCorreccion.Opcion, Lista: ListaSubcategorias,
+                Ayuda: $"El código de una subcategoría de la categoría del producto (lista «{ListaSubcategorias}»)."),
+            new("Marca", "Marca (código)", TipoCampoCorreccion.Opcion, Lista: ListaMarcas,
+                Ayuda: $"El código de una marca de la lista «{ListaMarcas}»."),
+            new("CodigoBarras", "Código de barras", TipoCampoCorreccion.Numero,
+                Ayuda: "EAN o UPC con su dígito verificador. Varios, separados por « | »."),
+            new("StockMinimo", "Stock mínimo", TipoCampoCorreccion.Cantidad, Ayuda: "Cantidad desde la que avisa que hay poco stock."),
+            new("ComisionPorcentaje", "Comisión del vendedor (%)", TipoCampoCorreccion.Cantidad, Ayuda: "Entre 0 y 100."),
+            new("Activo", "Activo", TipoCampoCorreccion.Opcion, Lista: ListaSiNo,
+                Ayuda: "SI: se vende. NO: deja de venderse (no se borra). Para volver a venderlo necesita un precio de venta."),
+        };
+
         public override EntidadMaestra Entidad => EntidadMaestra.Producto;
         public override IReadOnlyList<CampoCorreccion> Campos => CamposProducto;
+        public override IReadOnlyList<CampoCorreccion> CamposDatos => DatosProducto;
 
         public override async Task<Dictionary<int, RegistroCorregible>> CargarAsync(
             AppDbContext db, IReadOnlyCollection<int> ids, CancellationToken ct)
@@ -417,6 +597,11 @@ namespace TheBuryProject.Services.CalidadDatos
                 .Where(c => categoriaIds.Contains(c.Id))
                 .Select(c => new { c.Id, c.Codigo, c.Nombre })
                 .ToDictionaryAsync(c => c.Id, ct);
+            var marcaIds = productos.Select(p => p.MarcaId).Distinct().ToList();
+            var marcas = await db.Marcas.AsNoTracking()
+                .Where(m => marcaIds.Contains(m.Id))
+                .Select(m => new { m.Id, m.Codigo })
+                .ToDictionaryAsync(m => m.Id, m => m.Codigo, ct);
 
             return productos.ToDictionary(p => p.Id, p => new RegistroCorregible
             {
@@ -433,18 +618,70 @@ namespace TheBuryProject.Services.CalidadDatos
                     ["PrecioVenta"] = Importe(p.PrecioVenta),
                     ["Subcategoria"] = p.SubcategoriaId is { } sub && categorias.TryGetValue(sub, out var s) ? s.Codigo : string.Empty,
                     ["CodigoBarras"] = string.Join(SeparadorValores, CodigosBarras(p)),
+                    ["Nombre"] = Texto(p.Nombre),
+                    ["Descripcion"] = Texto(p.Descripcion),
+                    ["Categoria"] = categorias.TryGetValue(p.CategoriaId, out var principal) ? principal.Codigo : string.Empty,
+                    ["Marca"] = marcas.GetValueOrDefault(p.MarcaId) ?? string.Empty,
+                    ["StockMinimo"] = Cantidad(p.StockMinimo),
+                    ["ComisionPorcentaje"] = Cantidad(p.ComisionPorcentaje),
+                    ["Activo"] = SiNo(p.Activo),
                 },
             });
         }
 
         public override async Task CargarContextoAsync(AppDbContext db, ContextoCorreccion ctx, CancellationToken ct)
         {
-            var subcategorias = await db.Categorias.AsNoTracking()
-                .Where(c => !c.IsDeleted && c.ParentId != null)
-                .Select(c => new { c.Id, c.Codigo, c.ParentId })
+            var categorias = await db.Categorias.AsNoTracking()
+                .Where(c => !c.IsDeleted)
+                .Select(c => new { c.Id, c.Codigo, c.Nombre, c.ParentId, c.Activo })
                 .ToListAsync(ct);
-            foreach (var s in subcategorias)
-                ctx.SubcategoriaPorCodigo.TryAdd(s.Codigo.Trim(), (s.Id, s.ParentId));
+            var codigoPorId = categorias.ToDictionary(c => c.Id, c => c.Codigo.Trim());
+            foreach (var c in categorias)
+            {
+                if (c.ParentId == null)
+                {
+                    ctx.CategoriaPorCodigo.TryAdd(c.Codigo.Trim(), (c.Id, c.Activo, c.Nombre));
+                    continue;
+                }
+                ctx.SubcategoriaPorCodigo.TryAdd(c.Codigo.Trim(), (c.Id, c.ParentId));
+                ctx.NombreSubcategoria.TryAdd(c.Codigo.Trim(),
+                    codigoPorId.TryGetValue(c.ParentId.Value, out var padre) ? $"{c.Nombre} (de {padre})" : c.Nombre);
+            }
+            var marcas = await db.Marcas.AsNoTracking()
+                .Where(m => !m.IsDeleted && m.ParentId == null)
+                .Select(m => new { m.Id, m.Codigo, m.Nombre, m.Activo })
+                .ToListAsync(ct);
+            foreach (var m in marcas)
+                ctx.MarcaPorCodigo.TryAdd(m.Codigo.Trim(), (m.Id, m.Activo, m.Nombre));
+        }
+
+        public override IReadOnlyList<ValorLista> ValoresLista(string lista, ContextoCorreccion ctx) => lista switch
+        {
+            ListaCategorias => ctx.CategoriaPorCodigo.Where(c => c.Value.Activo).OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(c => new ValorLista(c.Key, c.Value.Nombre)).ToList(),
+            ListaSubcategorias => ctx.NombreSubcategoria.OrderBy(c => c.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(c => new ValorLista(c.Key, c.Value)).ToList(),
+            ListaMarcas => ctx.MarcaPorCodigo.Where(m => m.Value.Activo).OrderBy(m => m.Key, StringComparer.OrdinalIgnoreCase)
+                .Select(m => new ValorLista(m.Key, m.Value.Nombre)).ToList(),
+            _ => base.ValoresLista(lista, ctx),
+        };
+
+        /// <summary>La categoría que queda en la fila: la nueva si la fila la cambia.</summary>
+        private static int? CategoriaNueva(IReadOnlyList<CambioCampo> cambios, ContextoCorreccion ctx) =>
+            cambios.FirstOrDefault(c => c.Clave == "Categoria") is { } cambio && ctx.CategoriaPorCodigo.TryGetValue(cambio.Despues, out var categoria)
+                ? categoria.Id
+                : null;
+
+        public override IEnumerable<string> RevisarFila(RegistroCorregible actual, IReadOnlyList<CambioCampo> cambios, ContextoCorreccion ctx)
+        {
+            var p = (Producto)actual.Entidad;
+            if (CategoriaNueva(cambios, ctx) is { } categoria && categoria != p.CategoriaId && p.SubcategoriaId != null && !Cambia(cambios, "Subcategoria"))
+                yield return "Categoría (código): el producto tiene una subcategoría de la categoría actual. Escribí también una subcategoría "
+                             + "de la categoría nueva, o cambiá la categoría desde la pantalla del producto.";
+            if (Cambia(cambios, "Marca") && p.SubmarcaId != null)
+                yield return "Marca (código): el producto tiene una submarca de la marca actual. Cambiá la marca desde la pantalla del producto.";
+            if (Cambia(cambios, "Activo") && LeerSiNo(Valor(cambios, "Activo", string.Empty)) == true && !p.Activo && p.PrecioVenta <= 0)
+                yield return "Activo: el producto no tiene precio de venta. Cargale el precio antes de volver a venderlo.";
         }
 
         /// <summary>Los códigos de barras se comparan como conjunto de dígitos (sin ceros adelante, en cualquier orden).</summary>
@@ -483,9 +720,29 @@ namespace TheBuryProject.Services.CalidadDatos
                 case "Subcategoria":
                     if (!ctx.SubcategoriaPorCodigo.TryGetValue(celda, out var sub))
                         return Interpretacion.Falla($"No hay una subcategoría con el código «{celda}».");
-                    if (sub.PadreId != producto.CategoriaId)
+                    if (sub.PadreId != (CategoriaNueva(ctx.CambiosFila, ctx) ?? producto.CategoriaId))
                         return Interpretacion.Falla($"La subcategoría «{celda}» no es de la categoría del producto.");
                     return Interpretacion.Ok(celda.ToUpperInvariant());
+                case "Categoria":
+                    if (!ctx.CategoriaPorCodigo.TryGetValue(celda, out var categoria))
+                        return Interpretacion.Falla($"No hay una categoría con el código «{celda}» (los códigos están en la hoja «{EscritorPlanilla.HojaListas}» de la planilla de Excel, columna «{ListaCategorias}»).");
+                    return categoria.Activo
+                        ? Interpretacion.Ok(celda.ToUpperInvariant())
+                        : Interpretacion.Falla($"La categoría «{celda}» está inactiva.");
+                case "Marca":
+                    if (!ctx.MarcaPorCodigo.TryGetValue(celda, out var marca))
+                        return Interpretacion.Falla($"No hay una marca con el código «{celda}» (los códigos están en la hoja «{EscritorPlanilla.HojaListas}» de la planilla de Excel, columna «{ListaMarcas}»).");
+                    return marca.Activo
+                        ? Interpretacion.Ok(celda.ToUpperInvariant())
+                        : Interpretacion.Falla($"La marca «{celda}» está inactiva.");
+                case "Nombre":
+                case "Descripcion":
+                    return Texto<ProductoViewModel>(campo.Clave, celda);
+                case "StockMinimo":
+                case "ComisionPorcentaje":
+                    return Cantidad<ProductoViewModel>(campo.Clave, celda);
+                case "Activo":
+                    return InterpretarSiNo(celda);
                 case "CodigoBarras":
                     var codigos = Lista(celda).Select(Digitos).ToList();
                     var invalidos = codigos.Where(c => !CodigoBarras.EsValido(c)).ToList();
@@ -506,6 +763,17 @@ namespace TheBuryProject.Services.CalidadDatos
                 p.PrecioVenta = precio;
             if (Cambia(cambios, "Subcategoria") && ctx.SubcategoriaPorCodigo.TryGetValue(Valor(cambios, "Subcategoria", string.Empty), out var sub))
                 p.SubcategoriaId = sub.Id;
+            if (Cambia(cambios, "Nombre")) p.Nombre = Valor(cambios, "Nombre", p.Nombre);
+            if (Cambia(cambios, "Descripcion")) p.Descripcion = Valor(cambios, "Descripcion", string.Empty);
+            if (CategoriaNueva(cambios, ctx) is { } categoria) p.CategoriaId = categoria;
+            if (Cambia(cambios, "Marca") && ctx.MarcaPorCodigo.TryGetValue(Valor(cambios, "Marca", string.Empty), out var marca))
+                p.MarcaId = marca.Id;
+            if (Cambia(cambios, "StockMinimo") && LeerImporte(Valor(cambios, "StockMinimo", "0"), out var stockMinimo) == null)
+                p.StockMinimo = stockMinimo;
+            if (Cambia(cambios, "ComisionPorcentaje") && LeerImporte(Valor(cambios, "ComisionPorcentaje", "0"), out var comision) == null)
+                p.ComisionPorcentaje = comision;
+            if (Cambia(cambios, "Activo") && LeerSiNo(Valor(cambios, "Activo", string.Empty)) is { } activo)
+                p.Activo = activo;
             if (Cambia(cambios, "CodigoBarras"))
             {
                 var nuevos = Lista(Valor(cambios, "CodigoBarras", string.Empty)).ToList();

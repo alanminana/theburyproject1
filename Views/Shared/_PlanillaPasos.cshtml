@@ -1,0 +1,60 @@
+@model PlanillaPasosVista
+@* Pasos de una planilla para cambiar datos: descargarla, completarla y subirla. Lo usan Calidad de datos (Corregir) y Planillas
+   (Cambiar datos); los estilos están en planillas.css. *@
+@using TheBuryProject.Services.Planillas
+@{
+    var campo = $"{Model.Id}-archivo";
+}
+
+<ol class="planilla-pasos">
+    <li>
+        <p class="planilla-pasos__titulo">Descargá la planilla</p>
+        @if (Model.UrlExcel == null)
+        {
+            <p>@Model.SinDescarga</p>
+        }
+        else
+        {
+            <p class="planilla-descarga">
+                <a class="btn-erp-primary" href="@Model.UrlExcel">
+                    <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                    Descargar la planilla en Excel
+                </a>
+                @if (Model.UrlCsv != null)
+                {
+                    <a class="erp-enlace" href="@Model.UrlCsv">o en CSV</a>
+                }
+            </p>
+        }
+    </li>
+    <li>
+        <p class="planilla-pasos__titulo">@Model.TituloCambiar</p>
+        <p>Abrila con Excel o LibreOffice y @Model.Verbo solo estas columnas (en Excel tienen el título amarillo):</p>
+        <ul class="planilla-columnas" aria-label="Columnas que se pueden cambiar">
+            @foreach (var columna in Model.Columnas)
+            {
+                <li class="badge-erp badge-erp-neutral">@columna</li>
+            }
+        </ul>
+        <p class="mt-3">
+            Una celda vacía no cambia nada. No cambies el «Id» ni la columna «@PerfilPlanilla.EncabezadoControl» (en Excel está oculta);
+            las demás son para saber de quién es cada fila.
+        </p>
+    </li>
+    <li>
+        <p class="planilla-pasos__titulo">Subila y revisá antes de aplicar</p>
+        <form asp-controller="@Model.Controlador" asp-action="@Model.AccionSubir" method="post" enctype="multipart/form-data"
+              class="planilla-archivo" aria-labelledby="@Model.Id-subir" data-prevent-double-submit>
+            <input type="hidden" name="entidad" value="@Model.Entidad" />
+            <label id="@Model.Id-subir" for="@campo" class="font-semibold">Planilla (Excel o CSV, hasta @Model.MaximoEnTexto)</label>
+            <input id="@campo" class="planilla-archivo__campo" type="file" name="archivo" required
+                   accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                   aria-describedby="@campo-ayuda" />
+            <p id="@campo-ayuda">Todavía no se cambia nada: primero vas a ver qué se modifica en cada fila.</p>
+            <p><button type="submit" class="btn-erp-secondary">
+                <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                Ver qué va a cambiar
+            </button></p>
+        </form>
+    </li>
+</ol>
