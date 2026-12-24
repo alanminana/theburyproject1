@@ -597,7 +597,7 @@ public class ProveedorServiceTests : IDisposable
         }
         await _context.SaveChangesAsync();
 
-        var pagina2 = await _service.SearchPagedAsync(null, false, "razonsocial", "asc", pageNumber: 2, pageSize: 3);
+        var pagina2 = await _service.SearchPagedAsync(null, null, "razonsocial", "asc", pageNumber: 2, pageSize: 3);
 
         Assert.Equal(3, pagina2.Items.Count);
         Assert.Equal(7, pagina2.Total);
@@ -610,7 +610,7 @@ public class ProveedorServiceTests : IDisposable
     {
         for (var i = 0; i < 5; i++) await SeedProveedorAsync();
 
-        var resultado = await _service.SearchPagedAsync(null, false, null, "asc", pageNumber: 99, pageSize: 2);
+        var resultado = await _service.SearchPagedAsync(null, null, null, "asc", pageNumber: 99, pageSize: 2);
 
         Assert.Equal(3, resultado.PageNumber);
         Assert.Single(resultado.Items);
@@ -623,7 +623,7 @@ public class ProveedorServiceTests : IDisposable
 
         var ids = new List<int>();
         for (var n = 1; n <= 3; n++)
-            ids.AddRange((await _service.SearchPagedAsync(null, false, "cuit", "desc", n, 2)).Items.Select(p => p.Id));
+            ids.AddRange((await _service.SearchPagedAsync(null, null, "cuit", "desc", n, 2)).Items.Select(p => p.Id));
 
         Assert.Equal(6, ids.Distinct().Count());
     }

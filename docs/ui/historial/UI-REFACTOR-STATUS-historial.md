@@ -4316,3 +4316,22 @@ producto sin costo y a otro con costo, el historial de ambos, la ficha del prove
 Precios en dólares en modo dolarizado (estado fijado en la base descartable como en `DolarizacionHttpTests`). Sin desborde ni errores de
 consola, log sin errores. Mercado Libre (`Listing`) queda fuera de esta tanda: no tiene que ver con la importación y sigue estimando la
 ganancia con el costo en 0 (pendiente).
+
+## Clientes y Proveedores / Index — por defecto solo activos (2026-12-24)
+
+Pedido del propietario: un cliente o proveedor inactivo no inicia operaciones nuevas y la importación dejó inactivos a la mayoría,
+así que los listados arrancan mostrando solo los activos.
+
+- **Filtro «Estado»** (Activos, Inactivos, Todos), con el valor en la URL (`Estado` en Clientes, `estado` en Proveedores; helper
+  `EstadoActividadListado`). Clientes conserva su selector; en Proveedores la casilla «Solo activos» pasa a ser el mismo selector. El
+  estado por defecto no cuenta como filtro aplicado ni lleva chip; «Inactivos» y «Activos e inactivos» sí. Ordenar, paginar y
+  «Reintentar» conservan el estado.
+- **Totales**: dicen qué cuentan («N clientes activos», «N proveedores inactivos»; con «Todos», Proveedores agrega «· N activos»).
+- **Vacío con inactivos ocultos**: si la búsqueda solo encuentra inactivos, «No hay … activos» con cuántos inactivos coinciden y «Ver los
+  inactivos», en lugar de «No hay clientes registrados» o «Todavía no cargaste proveedores». El alta de proveedor sigue visible.
+- **Órdenes de compra / Edit**: una orden ya hecha conserva su proveedor aunque esté inactivo (opción «(inactivo)»); antes el formulario
+  quedaba en «Seleccione un proveedor». Validado por prueba HTTP; sin QA visual propia.
+
+**Validación.** Chromium a 390, 768, 1366 y 1920 con la base de revisión de la importación (solo lectura): los tres estados de cada
+listado, los dos vacíos con inactivos ocultos (1366 y 390), elegir en el selector, ordenar, página 2, quitar el chip y «Ver los
+inactivos». Sin desborde ni errores de consola. Selector en lugar de botones de opción para seguir el patrón de las barras de filtros.

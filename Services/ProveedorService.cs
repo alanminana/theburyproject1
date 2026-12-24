@@ -333,7 +333,7 @@ namespace TheBuryProject.Services
             try
             {
                 var query = AplicarOrden(
-                    AplicarFiltros(ConAsociaciones(_context.Proveedores.AsNoTracking()), searchTerm, soloActivos),
+                    AplicarFiltros(ConAsociaciones(_context.Proveedores.AsNoTracking()), searchTerm, soloActivos ? true : null),
                     orderBy,
                     orderDirection);
 
@@ -348,7 +348,7 @@ namespace TheBuryProject.Services
 
         public async Task<ProveedorPaginaResultado> SearchPagedAsync(
             string? searchTerm,
-            bool soloActivos,
+            bool? activo,
             string? orderBy,
             string? orderDirection,
             int pageNumber,
@@ -359,7 +359,7 @@ namespace TheBuryProject.Services
                 pageSize = Math.Clamp(pageSize, 1, 100);
 
                 // Los totales se calculan sobre el filtro completo y sin cargar asociaciones.
-                var filtrados = AplicarFiltros(_context.Proveedores.AsNoTracking(), searchTerm, soloActivos);
+                var filtrados = AplicarFiltros(_context.Proveedores.AsNoTracking(), searchTerm, activo);
                 var total = await filtrados.CountAsync();
                 var totalActivos = await filtrados.CountAsync(p => p.Activo);
 
@@ -368,7 +368,7 @@ namespace TheBuryProject.Services
                 pageNumber = Math.Clamp(pageNumber, 1, totalPaginas);
 
                 var items = await AplicarOrden(
-                        AplicarFiltros(ConAsociaciones(_context.Proveedores.AsNoTracking()), searchTerm, soloActivos),
+                        AplicarFiltros(ConAsociaciones(_context.Proveedores.AsNoTracking()), searchTerm, activo),
                         orderBy,
                         orderDirection)
                     .Skip((pageNumber - 1) * pageSize)
@@ -400,7 +400,7 @@ namespace TheBuryProject.Services
                 .Include(p => p.OrdenesCompra.Where(o => !o.IsDeleted))
                 .Include(p => p.Cheques.Where(c => !c.IsDeleted));
 
-        private static IQueryable<Proveedor> AplicarFiltros(IQueryable<Proveedor> query, string? searchTerm, bool soloActivos)
+        private static IQueryable<Proveedor> AplicarFiltros(IQueryable<Proveedor> query, string? searchTerm, bool? activo)
         {
             // Soft delete
             query = query.Where(p => !p.IsDeleted);
@@ -423,10 +423,10 @@ namespace TheBuryProject.Services
                 );
             }
 
-            // Filtro solo activos
-            if (soloActivos)
+            // Estado: true solo activos, false solo inactivos, null todos.
+            if (activo is bool valor)
             {
-                query = query.Where(p => p.Activo);
+                query = query.Where(p => p.Activo == valor);
             }
 
             return query;

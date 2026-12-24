@@ -3,6 +3,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.CalidadDatos;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 
@@ -85,6 +86,7 @@ namespace TheBuryProject.Services
 
             await using var transaccion = _context.Database.CurrentTransaction == null ? await _context.Database.BeginTransactionAsync() : null;
             await BloquearProveedorVigenteAsync(ordenCompra.ProveedorId);
+            await RestriccionesOperativas.ExigirProveedorActivoAsync(_context, ordenCompra.ProveedorId, "crearle una orden de compra");
 
             _context.OrdenesCompra.Add(ordenCompra);
             await _context.SaveChangesAsync();
@@ -254,6 +256,9 @@ namespace TheBuryProject.Services
             if (ordenExistente.ProveedorId != ordenCompra.ProveedorId)
                 await ValidarCambioDeProveedorAsync(ordenCompra.Id, ordenExistente.ProveedorId, ordenCompra.ProveedorId);
             await BloquearProveedorVigenteAsync(ordenCompra.ProveedorId);
+            // Una orden que ya era de este proveedor se sigue editando aunque esté inactivo; pasarla a uno inactivo, no.
+            if (ordenExistente.ProveedorId != ordenCompra.ProveedorId)
+                await RestriccionesOperativas.ExigirProveedorActivoAsync(_context, ordenCompra.ProveedorId, "pasarle esta orden de compra");
 
             ordenExistente.Numero = ordenCompra.Numero;
             ordenExistente.ProveedorId = ordenCompra.ProveedorId;

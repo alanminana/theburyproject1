@@ -13,7 +13,7 @@
     var puedeVerCreditos = User.TienePermiso("creditos", "view");
 
     var filtroClienteActivo = !string.IsNullOrWhiteSpace(Model.SearchTerm)
-                            || Model.SoloActivos.HasValue
+                            || !EstadoActividadListado.EsPorDefecto(Model.Estado)
                             || !string.IsNullOrWhiteSpace(Model.TipoDocumento)
                             || !string.IsNullOrWhiteSpace(Model.NivelRiesgoFiltro);
 
@@ -91,8 +91,9 @@
         if (!string.IsNullOrWhiteSpace(Model.SearchTerm) && campoExcluido != "SearchTerm")
             dict["SearchTerm"] = Model.SearchTerm;
 
-        if (Model.SoloActivos.HasValue && campoExcluido != "SoloActivos")
-            dict["SoloActivos"] = Model.SoloActivos.Value.ToString();
+        // Solo activos es el estado por defecto: los otros dos viajan explícitos para conservarse al paginar y ordenar.
+        if (!EstadoActividadListado.EsPorDefecto(Model.Estado) && campoExcluido != "Estado")
+            dict["Estado"] = Model.EstadoEfectivo;
 
         if (!string.IsNullOrWhiteSpace(Model.TipoDocumento) && campoExcluido != "TipoDocumento")
             dict["TipoDocumento"] = Model.TipoDocumento;
@@ -103,6 +104,13 @@
         if (Model.PageSize != 25)
             dict["PageSize"] = Model.PageSize.ToString();
 
+        return dict;
+    }
+
+    Dictionary<string, string> RutaEstado(string estado)
+    {
+        var dict = RutaFiltros("Estado");
+        dict["Estado"] = estado;
         return dict;
     }
 
@@ -156,6 +164,13 @@
         ? (int)Math.Ceiling(Model.TotalResultados / (double)Model.PageSize)
         : 0;
     var primerRegistro = Model.TotalResultados == 0 ? 0 : ((Model.PageNumber - 1) * Model.PageSize) + 1;
+    // El total dice qué se está contando: por defecto el listado oculta los inactivos.
+    string SufijoEstado(int cantidad) => Model.EstadoEfectivo switch
+    {
+        EstadoActividadListado.Activos => cantidad == 1 ? " activo" : " activos",
+        EstadoActividadListado.Inactivos => cantidad == 1 ? " inactivo" : " inactivos",
+        _ => "",
+    };
     var ultimoRegistro = Math.Min(Model.PageNumber * Model.PageSize, Model.TotalResultados);
 }
 
@@ -263,11 +278,11 @@ else
                 <span id="result-count" class="cliente-result-summary" aria-live="polite">
                     @if (Model.TotalResultados == 0)
                     {
-                        @:0 clientes
+                        @:0 clientes@(SufijoEstado(0))
                     }
                     else
                     {
-                        @:Mostrando @primerRegistro–@ultimoRegistro de @Model.TotalResultados @(Model.TotalResultados == 1 ? "cliente" : "clientes")
+                        @:Mostrando @primerRegistro–@ultimoRegistro de @Model.TotalResultados @(Model.TotalResultados == 1 ? "cliente" : "clientes")@(SufijoEstado(Model.TotalResultados))
                     }
                 </span>
             </div>
@@ -305,28 +320,12 @@ else
                         Estado
                     </label>
 
-                    <select id="cliente-filter-estado" name="SoloActivos" class="filter-select-erp cliente-filter-select"
+                    @* Por defecto, solo activos: un cliente inactivo no inicia ventas, cotizaciones ni créditos. *@
+                    <select id="cliente-filter-estado" name="Estado" class="filter-select-erp cliente-filter-select"
                             data-cliente-autosubmit="change">
-
-                        <option value="">Todos</option>
-
-                        @if (Model.SoloActivos == true)
-                        {
-                            <option value="true" selected>Activo</option>
-                        }
-                        else
-                        {
-                            <option value="true">Activo</option>
-                        }
-
-                        @if (Model.SoloActivos == false)
-                        {
-                            <option value="false" selected>Inactivo</option>
-                        }
-                        else
-                        {
-                            <option value="false">Inactivo</option>
-                        }
+                        <option value="@EstadoActividadListado.Activos" selected="@(Model.EstadoEfectivo == EstadoActividadListado.Activos)">Activos</option>
+                        <option value="@EstadoActividadListado.Inactivos" selected="@(Model.EstadoEfectivo == EstadoActividadListado.Inactivos)">Inactivos</option>
+                        <option value="@EstadoActividadListado.Todos" selected="@(Model.EstadoEfectivo == EstadoActividadListado.Todos)">Todos</option>
                     </select>
                 </div>
 
@@ -433,12 +432,13 @@ else
                         </a>
                     }
 
-                    @if (Model.SoloActivos.HasValue)
+                    @if (!EstadoActividadListado.EsPorDefecto(Model.Estado))
                     {
-                        <a asp-action="Index" asp-all-route-data="@RutaFiltros("SoloActivos")"
+                        var textoEstado = Model.EstadoEfectivo == EstadoActividadListado.Inactivos ? "Inactivos" : "Activos e inactivos";
+                        <a asp-action="Index" asp-all-route-data="@RutaFiltros("Estado")"
                            class="chip chip-info chip-removable"
-                           aria-label="Quitar filtro de estado @(Model.SoloActivos.Value ? "activo" : "inactivo")">
-                            @(Model.SoloActivos.Value ? "Activo" : "Inactivo")
+                           aria-label="Quitar filtro de estado @textoEstado.ToLowerInvariant(): volver a solo activos">
+                            @textoEstado
                             <span class="material-symbols-outlined" aria-hidden="true">close</span>
                         </a>
                     }
@@ -1027,7 +1027,28 @@ else
                             </span>
                         </div>
 
-                        @if (filtroClienteActivo)
+                        @if (Model.InactivosOcultos > 0)
+                        {
+                            <h3>
+                                No hay clientes activos@(filtroClienteActivo ? " con esta búsqueda" : "")
+                            </h3>
+
+                            <p>
+                                @(Model.InactivosOcultos == 1
+                                    ? "Hay 1 cliente inactivo que coincide. Los inactivos no se muestran salvo que los elijas en «Estado»."
+                                    : $"Hay {Model.InactivosOcultos:N0} clientes inactivos que coinciden. Los inactivos no se muestran salvo que los elijas en «Estado».")
+                            </p>
+
+                            <a asp-action="Index" asp-all-route-data="@RutaEstado(EstadoActividadListado.Inactivos)" class="btn btn-soft btn-sm empty-action">
+
+                                <span class="material-symbols-outlined" aria-hidden="true">
+                                    visibility
+                                </span>
+
+                                Ver los inactivos
+                            </a>
+                        }
+                        else if (filtroClienteActivo)
                         {
                             <h3>
                                 No encontramos clientes con esta búsqueda

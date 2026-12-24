@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc.ModelBinding;
+using TheBuryProject.Helpers;
 
 namespace TheBuryProject.ViewModels
 {
@@ -9,7 +10,15 @@ namespace TheBuryProject.ViewModels
 
         public string? SearchTerm { get; set; }
         public string? TipoDocumento { get; set; }
-        public bool? SoloActivos { get; set; }
+
+        /// <summary>«activos» (por defecto), «inactivos» o «todos». Ver <see cref="EstadoActividadListado"/>.</summary>
+        public string? Estado { get; set; }
+
+        public string EstadoEfectivo => EstadoActividadListado.Normalizar(Estado);
+
+        /// <summary>Lo que recibe la búsqueda: true solo activos, false solo inactivos, null todos.</summary>
+        public bool? SoloActivos => EstadoActividadListado.FiltroActivo(Estado);
+
         public bool? ConCreditosActivos { get; set; }
         public decimal? PuntajeMinimo { get; set; }
 
@@ -36,6 +45,13 @@ namespace TheBuryProject.ViewModels
         // Resultados
         public IEnumerable<ClienteViewModel> Clientes { get; set; } = new List<ClienteViewModel>();
         public int TotalResultados { get; set; }
+
+        /// <summary>
+        /// Con el estado por defecto y ningún activo en el resultado: cuántos inactivos coinciden con los demás filtros, para
+        /// que el listado vacío no diga «No hay clientes» cuando solo están ocultos. Lo arma el servidor.
+        /// </summary>
+        [BindNever]
+        public int InactivosOcultos { get; set; }
 
         /// <summary>Clientes de la página marcados como posible duplicado (lo arma el servidor; no viene del filtro).</summary>
         [BindNever]

@@ -1,0 +1,179 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using Microsoft.Extensions.DependencyInjection;
+using TheBuryProject.Data;
+using TheBuryProject.Helpers;
+using TheBuryProject.Models.Entities;
+using TheBuryProject.Models.Enums;
+
+namespace TheBuryProject.Tests.Integration;
+
+/// <summary>
+/// 2026-12-24, pedido del propietario: los listados de clientes y de proveedores muestran por defecto solo los activos, con
+/// el filtro «Estado» para ver los inactivos o todos; el estado elegido se conserva en los enlaces y, si solo quedan inactivos,
+/// el listado vacío lo dice en lugar de «no hay». Y una orden de compra ya hecha conserva su proveedor aunque esté inactivo.
+/// Datos sintéticos; cada prueba busca por un nombre propio.
+/// </summary>
+[Collection("HttpIntegration.3")]
+public class ListadosEstadoActividadHttpTests : IClassFixture<CustomWebApplicationFactory>
+{
+    private static int _seq;
+    private readonly CustomWebApplicationFactory _factory;
+
+    public ListadosEstadoActividadHttpTests(CustomWebApplicationFactory factory) => _factory = factory;
+
+    private async Task ClientesAsync(params (string Apellido, bool Activo)[] clientes)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.RevalidacionCalidadSuspendida = true;
+        foreach (var (apellido, activo) in clientes)
+        {
+            db.Clientes.Add(new Cliente
+            {
+                TipoDocumento = "DNI",
+                NumeroDocumento = (33_000_000 + Interlocked.Increment(ref _seq)).ToString(),
+                Apellido = apellido, Nombre = "Ana", Domicilio = "Calle 1", Activo = activo,
+                CondicionIva = CondicionIvaCliente.ConsumidorFinal,
+            });
+        }
+        await db.SaveChangesAsync();
+    }
+
+    private async Task<List<Proveedor>> ProveedoresAsync(params (string RazonSocial, bool Activo)[] proveedores)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.RevalidacionCalidadSuspendida = true;
+        var creados = proveedores.Select(p => new Proveedor
+        {
+            Cuit = ValoresProvisionales.CuitProveedor, RazonSocial = p.RazonSocial, Activo = p.Activo,
+        }).ToList();
+        db.Proveedores.AddRange(creados);
+        await db.SaveChangesAsync();
+        return creados;
+    }
+
+    private async Task<string> GetAsync(string url)
+    {
+        await _factory.SeedTestUserAsync();
+        var respuesta = await _factory.CreateAuthenticatedClient().GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        return WebUtility.HtmlDecode(await respuesta.Content.ReadAsStringAsync());
+    }
+
+    private static string EnlaceVerInactivos(string html)
+    {
+        var enlace = Regex.Match(html, "<a[^>]*href=\"([^\"]*)\"[^>]*>\\s*<span[^>]*>\\s*visibility\\s*</span>\\s*Ver los inactivos");
+        Assert.True(enlace.Success, "falta «Ver los inactivos»");
+        return enlace.Groups[1].Value;
+    }
+
+    [Fact]
+    public async Task Clientes_PorDefectoSoloActivos_YElEstadoSeEligeYSeConserva()
+    {
+        await ClientesAsync(("Estadocliqa Visible", true), ("Estadocliqa Oculto", false));
+
+        var porDefecto = await GetAsync("/Cliente?SearchTerm=Estadocliqa");
+        Assert.Contains("Estadocliqa Visible", porDefecto);
+        Assert.DoesNotContain("Estadocliqa Oculto", porDefecto);
+        Assert.Contains("de 1 cliente activo", porDefecto);
+        Assert.Contains("<option value=\"activos\" selected", porDefecto);
+        Assert.DoesNotContain("volver a solo activos", porDefecto); // el estado por defecto no es un chip
+
+        var inactivos = await GetAsync("/Cliente?SearchTerm=Estadocliqa&Estado=inactivos");
+        Assert.Contains("Estadocliqa Oculto", inactivos);
+        Assert.DoesNotContain("Estadocliqa Visible", inactivos);
+        Assert.Contains("de 1 cliente inactivo", inactivos);
+
+        var todos = await GetAsync("/Cliente?SearchTerm=Estadocliqa&Estado=todos");
+        Assert.Contains("Estadocliqa Visible", todos);
+        Assert.Contains("Estadocliqa Oculto", todos);
+        Assert.Contains("<option value=\"todos\" selected", todos);
+        Assert.Contains("Activos e inactivos", todos);
+        // Ordenar conserva «Todos»: sin el parámetro, el enlace volvería a solo activos.
+        Assert.Matches("href=\"/Cliente\\?[^\"]*Estado=todos[^\"]*OrderBy=", todos);
+    }
+
+    [Fact]
+    public async Task Clientes_SoloInactivosCoinciden_ElVacioLoDiceYOfreceVerlos()
+    {
+        await ClientesAsync(("Ocultocliqa Uno", false), ("Ocultocliqa Dos", false));
+
+        var html = await GetAsync("/Cliente?SearchTerm=Ocultocliqa");
+
+        Assert.Contains("No hay clientes activos con esta búsqueda", html);
+        Assert.Contains("Hay 2 clientes inactivos que coinciden.", html);
+        var enlace = EnlaceVerInactivos(html);
+        Assert.StartsWith("/Cliente?", enlace);
+        Assert.Contains("SearchTerm=Ocultocliqa", enlace);
+        Assert.Contains("Estado=inactivos", enlace);
+        Assert.DoesNotContain("No encontramos clientes con esta búsqueda", html);
+        Assert.DoesNotContain("No hay clientes registrados", html);
+    }
+
+    [Fact]
+    public async Task Proveedores_PorDefectoSoloActivos_YElEstadoSeEligeYSeConserva()
+    {
+        await ProveedoresAsync(("Estadoprovqa Visible", true), ("Estadoprovqa Oculto", false));
+
+        var porDefecto = await GetAsync("/Proveedor?searchTerm=Estadoprovqa");
+        Assert.Contains("Estadoprovqa Visible", porDefecto);
+        Assert.DoesNotContain("Estadoprovqa Oculto", porDefecto);
+        Assert.Matches(@">\s*1 proveedor activo\b", porDefecto);
+        Assert.Contains("<option value=\"activos\" selected", porDefecto);
+
+        var inactivos = await GetAsync("/Proveedor?searchTerm=Estadoprovqa&estado=inactivos");
+        Assert.Contains("Estadoprovqa Oculto", inactivos);
+        Assert.DoesNotContain("Estadoprovqa Visible", inactivos);
+        Assert.Matches(@">\s*1 proveedor inactivo\b", inactivos);
+
+        var todos = await GetAsync("/Proveedor?searchTerm=Estadoprovqa&estado=todos");
+        Assert.Contains("Estadoprovqa Visible", todos);
+        Assert.Contains("Estadoprovqa Oculto", todos);
+        Assert.Contains("· 1 activo", todos);
+        Assert.Contains("<option value=\"todos\" selected", todos);
+    }
+
+    [Fact]
+    public async Task Proveedores_SoloInactivosCoinciden_ElVacioLoDiceYConservaElAlta()
+    {
+        await ProveedoresAsync(("Ocultoprovqa Uno", false));
+
+        var html = await GetAsync("/Proveedor?searchTerm=Ocultoprovqa");
+
+        Assert.Contains("No hay proveedores activos con esta búsqueda", html);
+        Assert.Contains("Hay 1 proveedor inactivo que coincide.", html);
+        var enlace = EnlaceVerInactivos(html);
+        Assert.StartsWith("/Proveedor?", enlace);
+        Assert.Contains("searchTerm=Ocultoprovqa", enlace);
+        Assert.Contains("estado=inactivos", enlace);
+        Assert.Contains("data-proveedor-modal-action=\"open\" data-proveedor-modal=\"create\"", html);
+        Assert.DoesNotContain("Ningún proveedor coincide", html);
+        Assert.DoesNotContain("Todavía no cargaste proveedores", html);
+    }
+
+    [Fact]
+    public async Task OrdenDeCompra_DeUnProveedorQueQuedoInactivo_ElFormularioConservaSuProveedor()
+    {
+        var proveedor = (await ProveedoresAsync(("Ordenprovqa Inactivo", false))).Single();
+        int ordenId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var orden = new OrdenCompra
+            {
+                Numero = $"OC-QA-{Interlocked.Increment(ref _seq):D4}", ProveedorId = proveedor.Id,
+                Estado = EstadoOrdenCompra.Borrador, FechaEmision = DateTime.UtcNow,
+            };
+            db.OrdenesCompra.Add(orden);
+            await db.SaveChangesAsync();
+            ordenId = orden.Id;
+        }
+
+        var html = await GetAsync($"/OrdenCompra/Edit/{ordenId}");
+
+        Assert.Matches($"<option value=\"{proveedor.Id}\" selected=\"selected\">Ordenprovqa Inactivo \\(inactivo\\)</option>", html);
+        Assert.DoesNotMatch("<option value=\"\" selected", html);
+    }
+}

@@ -17,13 +17,21 @@
     var puedeEliminar = User.TienePermiso("proveedores", "delete");
     var puedeVerOrdenes = User.TienePermiso("ordenescompra", "view");
 
-    var filtroProvActivo = !string.IsNullOrWhiteSpace(Model.SearchTerm) || Model.SoloActivos;
-    // Los enlaces de página conservan búsqueda, orden y filtro de activos.
+    // Solo activos es el estado por defecto (un proveedor inactivo no recibe órdenes de compra ni reclamos nuevos):
+    // no cuenta como filtro aplicado, y los otros dos estados viajan explícitos.
+    var filtroProvActivo = !string.IsNullOrWhiteSpace(Model.SearchTerm) || !EstadoActividadListado.EsPorDefecto(Model.Estado);
+    string SufijoEstado(int cantidad) => Model.EstadoEfectivo switch
+    {
+        EstadoActividadListado.Activos => cantidad == 1 ? " activo" : " activos",
+        EstadoActividadListado.Inactivos => cantidad == 1 ? " inactivo" : " inactivos",
+        _ => "",
+    };
+    // Los enlaces de página conservan búsqueda, orden y estado.
     Dictionary<string, string> RutaPagina(int pagina)
     {
         var dict = new Dictionary<string, string>();
         if (!string.IsNullOrWhiteSpace(Model.SearchTerm)) dict["searchTerm"] = Model.SearchTerm;
-        if (Model.SoloActivos) dict["soloActivos"] = "true";
+        if (!EstadoActividadListado.EsPorDefecto(Model.Estado)) dict["estado"] = Model.EstadoEfectivo;
         if (!string.IsNullOrWhiteSpace(Model.OrderBy)) dict["orderBy"] = Model.OrderBy;
         if (!string.IsNullOrWhiteSpace(Model.OrderDirection)) dict["orderDirection"] = Model.OrderDirection;
         dict["pageNumber"] = pagina.ToString();
@@ -92,8 +100,8 @@
                 @if (!Model.ErrorCarga)
                 {
                     <p class="text-sm text-slate-400" aria-live="polite">
-                        @total @(total == 1 ? "proveedor" : "proveedores")
-                        @if (total > 0)
+                        @total @(total == 1 ? "proveedor" : "proveedores")@SufijoEstado(total)
+                        @if (total > 0 && Model.EstadoEfectivo == EstadoActividadListado.Todos)
                         {
                             <span>· @activos @(activos == 1 ? "activo" : "activos")</span>
                         }
@@ -107,7 +115,7 @@
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
                 @* Sin proveedores cargados el estado vacío ya ofrece la acción: un solo CTA primario por pantalla.
                    Con la carga fallida no se ofrece el alta: el error no es un listado vacío. *@
-                @if (puedeCrear && !Model.ErrorCarga && (proveedores.Any() || filtroProvActivo))
+                @if (puedeCrear && !Model.ErrorCarga && (proveedores.Any() || filtroProvActivo || Model.InactivosOcultos > 0))
                 {
                     <button type="button" data-proveedor-modal-action="open" data-proveedor-modal="create"
                             class="btn-erp-primary btn-sm prov-touch sm:w-auto">
@@ -148,10 +156,14 @@
                 <option value="desc" selected="@(Model.OrderDirection == "desc")">Descendente</option>
             </select>
         </div>
-        <label class="prov-filters__check">
-            <input type="checkbox" name="soloActivos" value="true" @(Model.SoloActivos ? "checked" : "") />
-            <span>Solo activos</span>
-        </label>
+        <div class="prov-filters__sort">
+            <label for="filtro-estado" class="prov-filters__label">Estado</label>
+            <select id="filtro-estado" name="estado" class="filter-select-erp">
+                <option value="@EstadoActividadListado.Activos" selected="@(Model.EstadoEfectivo == EstadoActividadListado.Activos)">Activos</option>
+                <option value="@EstadoActividadListado.Inactivos" selected="@(Model.EstadoEfectivo == EstadoActividadListado.Inactivos)">Inactivos</option>
+                <option value="@EstadoActividadListado.Todos" selected="@(Model.EstadoEfectivo == EstadoActividadListado.Todos)">Todos</option>
+            </select>
+        </div>
         @if (filtroProvActivo)
         {
             <a asp-action="Index" class="btn-erp-ghost btn-sm no-underline prov-filters__clear">
@@ -397,6 +409,26 @@
             </nav>
         }
     }
+    else if (Model.InactivosOcultos > 0)
+    {
+        var rutaInactivos = RutaPagina(1);
+        rutaInactivos["estado"] = EstadoActividadListado.Inactivos;
+        <div class="flex flex-col items-center justify-center py-16 px-6 text-center">
+            <div class="w-14 h-14 bg-slate-800 rounded-full flex items-center justify-center mb-4">
+                <span class="material-symbols-outlined text-slate-400 text-3xl" aria-hidden="true">visibility_off</span>
+            </div>
+            <h3 class="text-lg font-bold text-white">No hay proveedores activos@(filtroProvActivo ? " con esta búsqueda" : "")</h3>
+            <p class="text-slate-400 max-w-sm mt-1">
+                @(Model.InactivosOcultos == 1
+                    ? "Hay 1 proveedor inactivo que coincide. Los inactivos no se muestran salvo que los elijas en «Estado»."
+                    : $"Hay {Model.InactivosOcultos:N0} proveedores inactivos que coinciden. Los inactivos no se muestran salvo que los elijas en «Estado».")
+            </p>
+            <a asp-action="Index" asp-all-route-data="@rutaInactivos" class="btn-erp-secondary btn-sm no-underline mt-5">
+                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
+                Ver los inactivos
+            </a>
+        </div>
+    }
     else if (filtroProvActivo)
     {
         <div class="flex flex-col items-center justify-center py-16 px-6 text-center">
@@ -404,7 +436,7 @@
                 <span class="material-symbols-outlined text-slate-400 text-3xl" aria-hidden="true">search_off</span>
             </div>
             <h3 class="text-lg font-bold text-white">Ningún proveedor coincide</h3>
-            <p class="text-slate-400 max-w-sm mt-1">Probá con otra búsqueda o quitá los filtros para ver todos.</p>
+            <p class="text-slate-400 max-w-sm mt-1">Probá con otra búsqueda o limpiá los filtros.</p>
             <a asp-action="Index" class="btn-erp-secondary btn-sm no-underline mt-5">
                 <span class="material-symbols-outlined text-[16px]" aria-hidden="true">filter_alt_off</span>
                 Limpiar filtros
