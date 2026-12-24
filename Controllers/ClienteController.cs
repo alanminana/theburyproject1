@@ -79,7 +79,7 @@ namespace TheBuryProject.Controllers
                 var (clientes, total, paginaEfectiva) = await _clienteService.SearchPagedAsync(
                     searchTerm: filter.SearchTerm,
                     tipoDocumento: filter.TipoDocumento,
-                    soloActivos: filter.SoloActivos,
+                    soloActivos: filter.MostrarInactivos ? null : true,
                     conCreditosActivos: filter.ConCreditosActivos,
                     puntajeMinimo: filter.PuntajeMinimo,
                     nivelRiesgo: filter.NivelRiesgoFiltro,

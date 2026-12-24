@@ -79,14 +79,14 @@ public class ProveedorIndexErrorCargaHttpTests : IClassFixture<ProveedorIndexErr
     [Fact]
     public async Task CargaFallida_ReintentarConservaLosFiltros()
     {
-        var html = await GetIndexAsync("/Proveedor?searchTerm=acme&soloActivos=true&orderBy=cuit&orderDirection=desc&pageNumber=2");
+        var html = await GetIndexAsync("/Proveedor?searchTerm=acme&mostrarInactivos=true&orderBy=cuit&orderDirection=desc&pageNumber=2");
 
         var reintentar = Regex.Match(html, "<a[^>]*href=\"([^\"]*)\"[^>]*>\\s*<span[^>]*>refresh</span>\\s*Reintentar", RegexOptions.Singleline);
         Assert.True(reintentar.Success, "falta «Reintentar»");
         var href = WebUtility.HtmlDecode(reintentar.Groups[1].Value);
         Assert.StartsWith("/Proveedor", href);
         Assert.Contains("searchTerm=acme", href);
-        Assert.Contains("soloActivos=true", href);
+        Assert.Contains("mostrarInactivos=true", href);
         Assert.Contains("orderBy=cuit", href);
         Assert.Contains("orderDirection=desc", href);
         Assert.Contains("pageNumber=2", href);

@@ -9,7 +9,8 @@ namespace TheBuryProject.ViewModels
 
         public string? SearchTerm { get; set; }
         public string? TipoDocumento { get; set; }
-        public bool? SoloActivos { get; set; }
+        /// <summary>Los clientes inactivos no se listan salvo que se pidan.</summary>
+        public bool MostrarInactivos { get; set; }
         public bool? ConCreditosActivos { get; set; }
         public decimal? PuntajeMinimo { get; set; }
 

@@ -13,7 +13,6 @@
     var puedeVerCreditos = User.TienePermiso("creditos", "view");
 
     var filtroClienteActivo = !string.IsNullOrWhiteSpace(Model.SearchTerm)
-                            || Model.SoloActivos.HasValue
                             || !string.IsNullOrWhiteSpace(Model.TipoDocumento)
                             || !string.IsNullOrWhiteSpace(Model.NivelRiesgoFiltro);
 
@@ -91,8 +90,8 @@
         if (!string.IsNullOrWhiteSpace(Model.SearchTerm) && campoExcluido != "SearchTerm")
             dict["SearchTerm"] = Model.SearchTerm;
 
-        if (Model.SoloActivos.HasValue && campoExcluido != "SoloActivos")
-            dict["SoloActivos"] = Model.SoloActivos.Value.ToString();
+        if (Model.MostrarInactivos && campoExcluido != "MostrarInactivos")
+            dict["MostrarInactivos"] = "true";
 
         if (!string.IsNullOrWhiteSpace(Model.TipoDocumento) && campoExcluido != "TipoDocumento")
             dict["TipoDocumento"] = Model.TipoDocumento;
@@ -105,6 +104,12 @@
 
         return dict;
     }
+
+    // El botón de inactivos conserva filtros y orden, y vuelve a la primera página.
+    var rutaInactivos = RutaFiltros("MostrarInactivos");
+    if (!string.IsNullOrWhiteSpace(Model.OrderBy)) rutaInactivos["OrderBy"] = Model.OrderBy;
+    if (!string.IsNullOrWhiteSpace(Model.OrderDirection)) rutaInactivos["OrderDirection"] = Model.OrderDirection;
+    if (!Model.MostrarInactivos) rutaInactivos["MostrarInactivos"] = "true";
 
     Dictionary<string, string> RutaOrden(string campo)
     {
@@ -198,7 +203,6 @@ else
 
 <div class="shell cliente-index">
     <h1 class="sr-only">Gestión de Clientes</h1>
-    @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Cliente, clase = "mb-4" })
     <!-- Header de página (ERP-UI-STANDARD §4, patrón sin hero — ver Catálogo/Index_tw.cshtml):
          sin card de título propio; el título ya aparece en la barra superior global
          (_Layout.cshtml). Las acciones principales se integran como toolbar del mismo card
@@ -235,6 +239,8 @@ else
            ============================================================ *@
             <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end mb-3 cliente-head-actions"
                  aria-label="Acciones principales de clientes">
+                @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Cliente, clase = "w-full sm:w-auto sm:mr-auto" })
+
                 @if (puedeCrear)
                 {
                     <button type="button" class="btn-erp-primary btn-sm w-full sm:w-auto" data-cliente-modal-open="create">
@@ -297,37 +303,6 @@ else
                                placeholder="Nombre, DNI, CUIT, teléfono o email..."
                                autocomplete="off" data-cliente-autosubmit="debounce" />
                     </div>
-                </div>
-
-                @* ESTADO *@
-                <div class="cliente-filter-field">
-                    <label for="cliente-filter-estado" class="cliente-filter-label">
-                        Estado
-                    </label>
-
-                    <select id="cliente-filter-estado" name="SoloActivos" class="filter-select-erp cliente-filter-select"
-                            data-cliente-autosubmit="change">
-
-                        <option value="">Todos</option>
-
-                        @if (Model.SoloActivos == true)
-                        {
-                            <option value="true" selected>Activo</option>
-                        }
-                        else
-                        {
-                            <option value="true">Activo</option>
-                        }
-
-                        @if (Model.SoloActivos == false)
-                        {
-                            <option value="false" selected>Inactivo</option>
-                        }
-                        else
-                        {
-                            <option value="false">Inactivo</option>
-                        }
-                    </select>
                 </div>
 
                 @* RIESGO *@
@@ -416,6 +391,18 @@ else
                         }
                     </select>
                 </div>
+
+                @* INACTIVOS: ocultos por defecto *@
+                <div class="cliente-filter-field">
+                    @if (Model.MostrarInactivos)
+                    {
+                        <input type="hidden" name="MostrarInactivos" value="true" />
+                    }
+                    <a asp-action="Index" asp-all-route-data="@rutaInactivos" class="btn-erp-ghost btn-sm no-underline whitespace-nowrap" data-cliente-inactivos>
+                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">@(Model.MostrarInactivos ? "visibility_off" : "visibility")</span>
+                        @(Model.MostrarInactivos ? "Ocultar inactivos" : "Mostrar inactivos")
+                    </a>
+                </div>
             </form>
 
             @* ============================================================
@@ -429,16 +416,6 @@ else
                         <a asp-action="Index" asp-all-route-data="@RutaFiltros("SearchTerm")"
                            class="chip chip-info chip-removable" aria-label="Quitar filtro de búsqueda">
                             Búsqueda: "@Model.SearchTerm"
-                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
-                        </a>
-                    }
-
-                    @if (Model.SoloActivos.HasValue)
-                    {
-                        <a asp-action="Index" asp-all-route-data="@RutaFiltros("SoloActivos")"
-                           class="chip chip-info chip-removable"
-                           aria-label="Quitar filtro de estado @(Model.SoloActivos.Value ? "activo" : "inactivo")">
-                            @(Model.SoloActivos.Value ? "Activo" : "Inactivo")
                             <span class="material-symbols-outlined" aria-hidden="true">close</span>
                         </a>
                     }

@@ -8,7 +8,8 @@ namespace TheBuryProject.ViewModels
     public class ProveedorFilterViewModel
     {
         public string? SearchTerm { get; set; }
-        public bool SoloActivos { get; set; }
+        /// <summary>Los proveedores inactivos no se listan salvo que se pidan.</summary>
+        public bool MostrarInactivos { get; set; }
         public string? OrderBy { get; set; }
         public string? OrderDirection { get; set; }
 

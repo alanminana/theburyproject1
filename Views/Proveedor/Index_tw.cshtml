@@ -17,18 +17,24 @@
     var puedeEliminar = User.TienePermiso("proveedores", "delete");
     var puedeVerOrdenes = User.TienePermiso("ordenescompra", "view");
 
-    var filtroProvActivo = !string.IsNullOrWhiteSpace(Model.SearchTerm) || Model.SoloActivos;
+    var filtroProvActivo = !string.IsNullOrWhiteSpace(Model.SearchTerm) ;
     // Los enlaces de página conservan búsqueda, orden y filtro de activos.
     Dictionary<string, string> RutaPagina(int pagina)
     {
         var dict = new Dictionary<string, string>();
         if (!string.IsNullOrWhiteSpace(Model.SearchTerm)) dict["searchTerm"] = Model.SearchTerm;
-        if (Model.SoloActivos) dict["soloActivos"] = "true";
+        if (Model.MostrarInactivos) dict["mostrarInactivos"] = "true";
         if (!string.IsNullOrWhiteSpace(Model.OrderBy)) dict["orderBy"] = Model.OrderBy;
         if (!string.IsNullOrWhiteSpace(Model.OrderDirection)) dict["orderDirection"] = Model.OrderDirection;
         dict["pageNumber"] = pagina.ToString();
         return dict;
     }
+
+    // El botón de inactivos conserva búsqueda y orden, y vuelve a la primera página.
+    var rutaInactivos = RutaPagina(1);
+    rutaInactivos.Remove("pageNumber");
+    if (Model.MostrarInactivos) rutaInactivos.Remove("mostrarInactivos");
+    else rutaInactivos["mostrarInactivos"] = "true";
 
     List<int> VentanaPaginas(int actual, int cantidad)
     {
@@ -81,8 +87,6 @@
     </div>
 }
 
-@await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, clase = "mb-4" })
-
 <div data-oc-scroll style="--oc-scroll-min-width: 40rem;" class="table-erp-wrapper">
     <div class="border-b border-slate-800 px-5 py-4">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -93,7 +97,7 @@
                 {
                     <p class="text-sm text-slate-400" aria-live="polite">
                         @total @(total == 1 ? "proveedor" : "proveedores")
-                        @if (total > 0)
+                        @if (total > 0 && Model.MostrarInactivos)
                         {
                             <span>· @activos @(activos == 1 ? "activo" : "activos")</span>
                         }
@@ -105,6 +109,7 @@
                 }
             </div>
             <div class="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
+                @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor })
                 @* Sin proveedores cargados el estado vacío ya ofrece la acción: un solo CTA primario por pantalla.
                    Con la carga fallida no se ofrece el alta: el error no es un listado vacío. *@
                 @if (puedeCrear && !Model.ErrorCarga && (proveedores.Any() || filtroProvActivo))
@@ -148,10 +153,14 @@
                 <option value="desc" selected="@(Model.OrderDirection == "desc")">Descendente</option>
             </select>
         </div>
-        <label class="prov-filters__check">
-            <input type="checkbox" name="soloActivos" value="true" @(Model.SoloActivos ? "checked" : "") />
-            <span>Solo activos</span>
-        </label>
+        @if (Model.MostrarInactivos)
+        {
+            <input type="hidden" name="mostrarInactivos" value="true" />
+        }
+        <a asp-action="Index" asp-all-route-data="@rutaInactivos" class="btn-erp-ghost btn-sm no-underline" data-proveedor-inactivos>
+            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">@(Model.MostrarInactivos ? "visibility_off" : "visibility")</span>
+            @(Model.MostrarInactivos ? "Ocultar inactivos" : "Mostrar inactivos")
+        </a>
         @if (filtroProvActivo)
         {
             <a asp-action="Index" class="btn-erp-ghost btn-sm no-underline prov-filters__clear">
