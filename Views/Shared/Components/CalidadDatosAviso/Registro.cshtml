@@ -13,6 +13,7 @@
                 <li>
                     @i.Descripcion
                     @if (i.AccionSugerida != null) { <text> @i.AccionSugerida</text> }
+                    @if (Model.Entidad == EntidadMaestra.Cliente && CalidadDatosUi.SolapaCliente(i.Campo) is { } solapa) { <text> Está en la solapa «@solapa».</text> }
                     @if (i.Restringe != null) { <strong> Mientras tanto no se puede: @CalidadDatosUi.EnFrase(i.Restringe).</strong> }
                 </li>
             }

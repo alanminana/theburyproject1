@@ -130,7 +130,15 @@
                                     @foreach (var i in r.Inconsistencias)
                                     {
                                         <li>
-                                            <span class="@CalidadDatosUi.ClaseGravedad(i.Gravedad)">@CalidadDatosUi.Gravedad(i.Gravedad)</span>
+                                            @* Ya resuelto deja de bloquear: la importancia original confundiría. *@
+                                            @if (resueltas)
+                                            {
+                                                <span class="badge-erp badge-erp-success">Resuelto</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="@CalidadDatosUi.ClaseGravedad(i.Gravedad)">@CalidadDatosUi.Gravedad(i.Gravedad)</span>
+                                            }
                                             <span class="calidad-problemas__texto">
                                                 @i.Descripcion
                                                 @if (i.Detalle != null)
@@ -139,7 +147,7 @@
                                                 }
                                                 @if (resueltas && i.ResueltaEn is { } resuelta)
                                                 {
-                                                    <span class="erp-listado__dato">Resuelto el @TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(resuelta, DateTimeKind.Utc), Reloj.ZonaComercial).ToString("dd/MM/yyyy")</span>
+                                                    <span class="erp-listado__dato">El @TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(resuelta, DateTimeKind.Utc), Reloj.ZonaComercial).ToString("dd/MM/yyyy")</span>
                                                 }
                                                 else
                                                 {

@@ -47,7 +47,7 @@ public static class CalidadDatosUi
 
     public static string Gravedad(GravedadInconsistencia gravedad) => gravedad switch
     {
-        GravedadInconsistencia.Bloqueante => "Impide operar",
+        GravedadInconsistencia.Bloqueante => "Bloquea",
         GravedadInconsistencia.PendienteCompletar => "Por completar",
         GravedadInconsistencia.Advertencia => "Para revisar",
         GravedadInconsistencia.Informativa => "Aviso",
@@ -60,6 +60,14 @@ public static class CalidadDatosUi
         GravedadInconsistencia.PendienteCompletar => "badge-erp badge-erp-warning",
         GravedadInconsistencia.Advertencia => "badge-erp badge-erp-info",
         _ => "badge-erp badge-erp-neutral"
+    };
+
+    /// <summary>Solapa del formulario del cliente (Views/Cliente/_ClienteFormCampos) donde está el campo; null si no aplica.</summary>
+    public static string? SolapaCliente(string campo) => campo switch
+    {
+        "Domicilio" or "Localidad" or "Provincia" or "CodigoPostal" or "Telefono" or "TelefonoAlternativo" or "Email" => "Contacto",
+        "CondicionIva" or "NumeroDocumento" or "CuilCuit" => "Personales",
+        _ => null
     };
 
     /// <summary>Adónde se completa el dato y con qué permiso (el mismo que exige esa pantalla).</summary>

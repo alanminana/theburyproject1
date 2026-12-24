@@ -4238,3 +4238,31 @@ Pedido del propietario: resolver los riesgos y pendientes de la tanda y los defe
 (166 migraciones, sin novedades). Chromium en la previsualización propia: «Nuevo producto» a 390, 768, 1366 y 1920 (casilla con y sin el
 ajuste, al borrar la categoría, foco visible y al reabrir); edición de cliente a 1366 y 390 con la persona repetida y con el verificador del
 CUIL opcional; Antigüedad guardada y releída.
+
+## Configuración / Calidad de datos — pantalla nueva y avisos en Clientes, Proveedores y Catálogo (2026-12-24)
+
+Pedido del propietario (migración de maestros del sistema anterior): los datos que falten o haya que revisar en clientes, productos,
+proveedores, categorías y marcas tienen que poder filtrarse y avisarse, para que se completen; mientras tanto el servidor impide lo que no
+se puede hacer sin ellos (por ejemplo, sin domicilio no se factura).
+
+- **Ubicación.** Configuración › Datos y documentos › «Calidad de datos» (`CalidadDatos/Index`), no una entrada nueva en el menú lateral
+  (STANDARD §15 bis). Permiso `calidaddatos.view`; «Revisar todos» exige `calidaddatos.revalidate`. Por defecto solo SuperAdmin y
+  Administrador; a otros roles se les asigna en Seguridad.
+- **Pantalla.** Patrón `erp-listado`: búsqueda en vivo, pestañas por entidad con su cantidad (`erp-filtros-rapidos`, `aria-current`),
+  «Más filtros» en un popover (qué falta, importancia, lo que falta resolver o lo ya resuelto, activos o inactivos) y la tabla con tarjetas en
+  teléfono. Cada registro lista sus problemas con la importancia («Bloquea», «Por completar», «Para revisar», «Aviso»), qué hacer y qué no se
+  puede hacer mientras tanto. «Completar» lleva a la edición del registro y vuelve a la misma búsqueda; sin el permiso de edición se dice «Tu
+  rol no permite editarlo». En lo ya resuelto la insignia es «Resuelto», con la fecha (hora comercial).
+- **Resolución.** Un problema se resuelve solo cuando el dato se corrige y se vuelve a revisar (al guardar el registro, por cualquier
+  camino, o con «Revisar todos», que no cambia datos). No hay «marcar resuelto» a mano.
+- **Avisos en pantallas cerradas (cambio acotado).** `CalidadDatosAviso` en los listados de Clientes, Proveedores y Catálogo (cantidad con
+  enlace «Ver cuáles» a la pantalla filtrada) y en `Cliente/Edit` y `Proveedor/Details` (los problemas de ese registro; en el cliente, la
+  solapa del formulario donde se carga el dato). No hay aviso por registro en el modal del producto: el costo pendiente de todos los
+  importados lo volvería ruido. Los listados no cambian su búsqueda ni sus filtros.
+
+**Validación.** Pruebas xUnit del servicio y HTTP (permisos, parcial, enlaces, antiforgery, mensaje de la revisión). Chromium a 390, 768,
+1366 y 1920 sobre una base descartable con un paquete sintético: las cinco pestañas, estado vacío, sin resultados, popover (Escape devuelve
+el foco), búsqueda en vivo, filtro por problema, página 2, lo ya resuelto, la confirmación y el resultado de «Revisar todos», completar un
+domicilio desde la pantalla (sale de lo que falta y aparece en lo resuelto) y el enlace de un producto (abre su modal de edición); los
+avisos de las cinco pantallas anfitrionas. Sin desborde horizontal de la página ni errores de consola. Queda la aceptación del propietario
+y un lector de pantalla real.

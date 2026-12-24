@@ -128,6 +128,7 @@ El resto de `wwwroot/css/*-module.css` y `venta-*.css` es CSS de módulo (`local
 | `MonedaVisualizacion`, `MonedaCobro`, `MonedaComercialVenta`, `DolarCotizacion`, `NotaCotizacionAplicada`, `TokenMonetario`, `CajaDolares` | Circuito de dólares. Reutilizar: no recalcular conversiones en vistas ni JS. `DolarCotizacion` tiene dos vistas: la tarjeta (`Default`) y la del encabezado (`Encabezado`). Equivalentes informativos: `IMonedaVisualizacionService.ObtenerCotizacionEquivalentesAsync` (D-5) y `Helpers/FormatoUsd`. | canónico |
 | `DocumentosOperacion` | Documentos de una operación (Venta, Crédito, Cotización). | canónico |
 | `ClienteReferencias`, `VentaCostoServicios` | Bloques de Cliente y Venta. | local |
+| `CalidadDatosAviso` | Aviso de datos por completar o revisar (`InconsistenciasDatos` abiertas). Sin `id`: cantidad de la entidad con enlace a Calidad de datos, solo con `calidaddatos.view` (vista `Default`, `data-calidad-aviso`). Con `id`: los problemas de ese registro para quien lo edita (vista `Registro`, `data-calidad-aviso-registro`). `clase` agrega márgenes de la pantalla anfitriona. Lo usan Clientes, Proveedores y Catálogo; otra pantalla que lo necesite lo invoca, no copia el aviso. Estilos de la pantalla central: `css/calidad-datos.css` (local). | canónico |
 
 ### Parciales transversales
 
