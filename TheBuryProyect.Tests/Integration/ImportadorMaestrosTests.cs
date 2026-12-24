@@ -225,6 +225,44 @@ public sealed class ImportadorMaestrosTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task FallaAMitadDeUnLote_RevierteEseLote_YElReintentoCompletaSinHuerfanos()
+    {
+        // Falla de base inyectada al guardar el segundo cliente (mismo lote que el primero).
+        await ConDbAsync(db => db.Database.ExecuteSqlRawAsync(
+            "CREATE TRIGGER falla_inyectada BEFORE INSERT ON Clientes WHEN NEW.NumeroDocumento = '4555666' " +
+            "BEGIN SELECT RAISE(ABORT, 'falla inyectada'); END;"));
+
+        var fallida = await EjecutarAsync(ModoImportacion.Aplicar);
+
+        Assert.False(fallida.Exito);
+        Assert.Contains(fallida.Errores, e => e.Contains("se revirtió"));
+        await ConDbAsync(async db =>
+        {
+            // Lo de lotes anteriores quedó; del lote que falló, nada (ni el primer cliente ni su registro de origen).
+            Assert.Equal(2, await db.Productos.CountAsync(p => p.Codigo.StartsWith("PRD")));
+            Assert.Equal(0, await db.Clientes.CountAsync(c => c.Apellido == "SINTETICO"));
+            Assert.Equal(0, await db.RegistrosOrigen.CountAsync(r => r.EntidadTipo == EntidadMaestra.Cliente));
+            Assert.Equal(EstadoImportacionLote.Fallido, (await db.ImportacionLotes.SingleAsync()).Estado);
+            return 0;
+        });
+
+        await ConDbAsync(db => db.Database.ExecuteSqlRawAsync("DROP TRIGGER falla_inyectada;"));
+        var reintento = await EjecutarAsync(ModoImportacion.Aplicar);
+
+        Assert.True(reintento.Exito, string.Join(" | ", reintento.Errores));
+        Assert.Equal(2, reintento.PorEntidad["clientes"].Creados);
+        Assert.Equal(2, reintento.PorEntidad["productos"].SinCambios);
+        await ConDbAsync(async db =>
+        {
+            Assert.Equal(2, await db.Clientes.CountAsync(c => c.Apellido == "SINTETICO"));
+            Assert.Equal(10, await db.RegistrosOrigen.CountAsync());
+            Assert.False(await db.RegistrosOrigen.AnyAsync(r =>
+                r.EntidadTipo == EntidadMaestra.Cliente && !db.Clientes.Any(c => c.Id == r.EntidadId)));
+            return 0;
+        });
+    }
+
+    [Fact]
     public async Task PaqueteAlterado_NoSeImporta()
     {
         var carpeta = _paquete.Escribir();

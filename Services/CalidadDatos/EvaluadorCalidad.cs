@@ -35,6 +35,9 @@ namespace TheBuryProject.Services.CalidadDatos
         private static readonly HashSet<string> Provincias =
             DropdownConstants.Provincias.Select(TextoComparable).ToHashSet(StringComparer.Ordinal);
 
+        private static readonly System.Text.RegularExpressions.Regex NumeroLargo =
+            new(@"\d{5,}", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
         public static IEnumerable<HallazgoCalidad> Cliente(Cliente c, ContextoEvaluacion ctx)
         {
             if (ValoresProvisionales.EsDomicilioProvisional(c.Domicilio))
@@ -75,7 +78,8 @@ namespace TheBuryProject.Services.CalidadDatos
             else if (!CuitConVerificadorValido(p.Cuit))
                 yield return new("PRV-CUIT-INVALIDO", "Cuit");
 
-            if ((p.RazonSocial ?? string.Empty).Count(char.IsDigit) >= 5)
+            // Contrato del paquete: un número de 5 dígitos o más seguidos (p. ej. un teléfono pegado al nombre).
+            if (NumeroLargo.IsMatch(p.RazonSocial ?? string.Empty))
                 yield return new("PRV-RAZON-INVALIDA", "RazonSocial");
             if (string.IsNullOrWhiteSpace(p.Direccion))
                 yield return new("PRV-DIR-FALTANTE", "Direccion");

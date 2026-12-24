@@ -75,6 +75,18 @@ public class EvaluadorCalidadTests
         Assert.DoesNotContain("CLI-CUIL-INVALIDO", Reglas(EvaluadorCalidad.Cliente(c, new ContextoEvaluacion())));
     }
 
+    [Theory]
+    [InlineData("Juan 4012345", true)]
+    [InlineData("Ferretería 12345", true)]
+    [InlineData("Suc. 12 Local 345", false)]
+    [InlineData("Proveedor 2000 SA", false)]
+    public void Proveedor_RazonSocialConNumeroDeCincoDigitosSeguidos_EsSospechosa(string razon, bool sospechosa)
+    {
+        var p = new Proveedor { Id = 1, Cuit = ValoresProvisionales.CuitProveedor, RazonSocial = razon, Direccion = "Calle 1" };
+        var reglas = Reglas(EvaluadorCalidad.Proveedor(p, new ContextoEvaluacion()));
+        Assert.Equal(sospechosa, reglas.Contains("PRV-RAZON-INVALIDA"));
+    }
+
     [Fact]
     public void Cliente_ProvinciaSinTilde_EsConocida()
     {
