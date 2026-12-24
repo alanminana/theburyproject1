@@ -26,6 +26,7 @@ namespace TheBuryProject.ViewModels
         [Display(Name = "Domicilio de entrega")]
         [Required(ErrorMessage = "El domicilio de entrega es requerido")]
         [StringLength(300)]
+        [DomicilioReal]
         public string Domicilio { get; set; } = string.Empty;
 
         [Display(Name = "Localidad")]

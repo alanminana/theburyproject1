@@ -323,6 +323,11 @@ namespace TheBuryProject.Services
                 // de la caja de la apertura activa (bypass admin; estricto: sin padrón ⇒ solo admin).
                 await ValidarVendedorHabilitadoEnCajaAsync(venta.VendedorUserId, aperturaActiva.CajaId);
 
+                // DEC-13 y DEC-04: un cliente o producto inactivo no inicia una venta nueva.
+                await CalidadDatos.RestriccionesOperativas.ExigirClienteActivoAsync(_context, venta.ClienteId, "registrar una venta nueva");
+                await CalidadDatos.RestriccionesOperativas.ExigirProductosActivosAsync(
+                    _context, viewModel.Detalles.Select(d => d.ProductoId), "registrar una venta nueva");
+
                 AgregarDetalles(venta, viewModel.Detalles);
 
                 await AplicarPrecioVigenteADetallesAsync(venta);
@@ -2836,6 +2841,8 @@ namespace TheBuryProject.Services
             // Una venta Cancelada/Facturada (p. ej. la perdedora de una carrera) se rechaza sin factura ni ingreso.
             _validator.ValidarEstadoParaFacturacion(venta);
             _validator.ValidarAutorizacion(venta);
+            // DEC-12 y DEC-10: sin la condición frente al IVA ni el domicilio real no se emite la factura.
+            await CalidadDatos.RestriccionesOperativas.ExigirDatosParaFacturarAsync(_context, venta.ClienteId);
             await ValidarContratoCreditoPersonalGeneradoAsync(venta);
             await ValidarCreditoGeneradoParaFacturarAsync(venta);
 

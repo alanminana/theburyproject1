@@ -955,6 +955,27 @@ public class CreditoServiceConsultasTests : IDisposable
     }
 
     [Fact]
+    public async Task Create_ClienteInactivo_SeRechaza_SinCredito()
+    {
+        // DEC-13: un cliente inactivo no inicia un crédito nuevo.
+        var cliente = await SeedClienteAsync();
+        cliente.Activo = false;
+        await _context.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => _service.CreateAsync(new CreditoViewModel
+            {
+                ClienteId = cliente.Id,
+                MontoSolicitado = 10_000m,
+                TasaInteres = 3m,
+                CantidadCuotas = 6
+            }));
+
+        Assert.Contains("inactivo", ex.Message);
+        Assert.False(await _context.Creditos.AnyAsync(c => c.ClienteId == cliente.Id));
+    }
+
+    [Fact]
     public async Task Create_ClienteValido_GeneraNumeroYPersiste()
     {
         var cliente = await SeedClienteAsync();

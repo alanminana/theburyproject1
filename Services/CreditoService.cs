@@ -360,6 +360,10 @@ namespace TheBuryProject.Services
                     .FirstOrDefaultAsync(c => c.Id == viewModel.ClienteId && !c.IsDeleted);
                 if (cliente == null)
                     throw new InvalidOperationException("Cliente no encontrado");
+                // DEC-13: un cliente inactivo no inicia un crédito nuevo.
+                if (!cliente.Activo)
+                    throw new InvalidOperationException(
+                        "El cliente está inactivo: no se puede otorgar un crédito nuevo. Si corresponde, reactivalo desde su ficha.");
 
                 await ValidarMontoDentroDelDisponibleAsync(cliente.Id, viewModel.MontoSolicitado);
 

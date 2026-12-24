@@ -350,6 +350,22 @@ public class ContratoVentaCreditoServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task DomicilioProvisional_BloqueaContratoYPagare()
+    {
+        var venta = await SeedMoraContractualAsync();
+        Assert.True((await _service.ValidarDatosParaGenerarAsync(venta.Id)).EsValido);
+        var cliente = await _context.Clientes.SingleAsync(c => c.Id == venta.ClienteId);
+        cliente.Domicilio = TheBuryProject.Helpers.ValoresProvisionales.DomicilioCliente;
+        await _context.SaveChangesAsync();
+
+        var resultado = await _service.ValidarDatosParaGenerarAsync(venta.Id);
+
+        Assert.False(resultado.EsValido);
+        Assert.Contains(resultado.Errores, e => e.Contains("domicilio es provisional"));
+        Assert.Contains(_service.ValidarDatosClienteParaContrato(cliente).Errores, e => e.Contains("domicilio es provisional"));
+    }
+
+    [Fact]
     public async Task MoraContractual_SinPunitorioVigente_BloqueaLaGeneracion_SinInventarTasa()
     {
         var venta = await SeedMoraContractualAsync();

@@ -73,6 +73,12 @@ public sealed class CotizacionService : ICotizacionService
                 throw new InvalidOperationException("El cliente seleccionado no existe o esta eliminado.");
         }
 
+        // DEC-13 y DEC-04: un cliente o producto inactivo no inicia una cotización nueva.
+        await CalidadDatos.RestriccionesOperativas.ExigirClienteActivoAsync(
+            _context, request.Simulacion.ClienteId, "guardar una cotización nueva", cancellationToken);
+        await CalidadDatos.RestriccionesOperativas.ExigirProductosActivosAsync(
+            _context, request.Simulacion.Productos.Select(p => p.ProductoId), "guardar una cotización nueva", cancellationToken);
+
         // El envío es un servicio con precio global fijado por su tipo (Ciudad/Rural): tildar "envío" sin
         // tipo, o mandar un tipo sin tildarlo, es un pedido inconsistente y no se adivina.
         if (request.TieneEnvio && request.Simulacion.TipoEnvio is null)

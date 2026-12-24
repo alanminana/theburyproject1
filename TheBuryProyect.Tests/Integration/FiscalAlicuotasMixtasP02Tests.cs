@@ -380,4 +380,45 @@ public class FiscalAlicuotasMixtasP02Tests : IDisposable
         for (var k = 1; k < porLinea.Length; k++)
             Assert.True(porLinea.Take(k).Sum() + porLinea.Skip(k).Sum() <= porLinea.Sum() + 0.0001m);
     }
+    // DEC-13 y DEC-04 (no fiscal: se usa este armado porque crea ventas reales con caja abierta): un cliente o un producto
+    // inactivo no inicia una venta nueva.
+    [Fact]
+    public async Task VentaNueva_ConClienteInactivo_SeRechaza_SinVenta()
+    {
+        var n = Interlocked.Increment(ref _n);
+        var cliente = new Cliente { Nombre = "In", Apellido = "Activo", TipoDocumento = "DNI", NumeroDocumento = n.ToString("D8"), Activo = false, NivelRiesgo = NivelRiesgoCredito.AprobadoTotal };
+        _context.Clientes.Add(cliente);
+        await _context.SaveChangesAsync();
+        var producto = await NuevoProductoAsync(1000m, 21m);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _ventas.CreateAsync(new VentaViewModel
+        {
+            ClienteId = cliente.Id, FechaVenta = DateTime.UtcNow, Estado = EstadoVenta.Cotizacion, TipoPago = TipoPago.Transferencia,
+            Detalles = new List<VentaDetalleViewModel> { new() { ProductoId = producto.Id, Cantidad = 1, PrecioUnitario = 1000m } }
+        }));
+
+        Assert.Contains("inactivo", ex.Message);
+        Assert.False(await _context.Ventas.AnyAsync(v => v.ClienteId == cliente.Id));
+    }
+
+    [Fact]
+    public async Task VentaNueva_ConProductoInactivo_SeRechaza_SinVenta()
+    {
+        var n = Interlocked.Increment(ref _n);
+        var cliente = new Cliente { Nombre = "Pr", Apellido = "Inactivo", TipoDocumento = "DNI", NumeroDocumento = n.ToString("D8"), NivelRiesgo = NivelRiesgoCredito.AprobadoTotal };
+        _context.Clientes.Add(cliente);
+        await _context.SaveChangesAsync();
+        var producto = await NuevoProductoAsync(1000m, 21m);
+        producto.Activo = false;
+        await _context.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _ventas.CreateAsync(new VentaViewModel
+        {
+            ClienteId = cliente.Id, FechaVenta = DateTime.UtcNow, Estado = EstadoVenta.Cotizacion, TipoPago = TipoPago.Transferencia,
+            Detalles = new List<VentaDetalleViewModel> { new() { ProductoId = producto.Id, Cantidad = 1, PrecioUnitario = 1000m } }
+        }));
+
+        Assert.Contains(producto.Codigo, ex.Message);
+        Assert.False(await _context.Ventas.AnyAsync(v => v.ClienteId == cliente.Id));
+    }
 }

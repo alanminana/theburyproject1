@@ -472,6 +472,9 @@ namespace TheBuryProject.Services
             AgregarSiVacio(cliente.TipoDocumento, "El cliente debe tener tipo de documento.", result);
             AgregarSiVacio(cliente.NumeroDocumento, "El cliente debe tener número de documento.", result);
             AgregarSiVacio(cliente.Domicilio, "El cliente debe tener domicilio.", result);
+            // DEC-10: «SIN DOMICILIO» es provisional; el contrato y el pagaré exigen el domicilio real.
+            if (CalidadDatos.RestriccionesOperativas.MotivoDomicilioProvisional(cliente.Domicilio, "emitir el contrato y el pagaré") is { } motivoDomicilio)
+                result.Errores.Add(motivoDomicilio);
             AgregarSiVacio(cliente.Localidad, "El cliente debe tener localidad.", result);
             AgregarSiVacio(cliente.Telefono, "El cliente debe tener teléfono.", result);
         }

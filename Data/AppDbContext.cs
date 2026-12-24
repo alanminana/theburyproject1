@@ -3766,6 +3766,17 @@ namespace TheBuryProject.Data
         /// <summary>Solo para el motor de conversión, que toma el bloqueo exclusivo y verifica su propia integridad.</summary>
         internal bool ProyeccionSuspendida { get; set; }
 
+        /// <summary>
+        /// Suspende la revalidación de Calidad de datos al guardar. Lo usa el importador de maestros, que revalida por su
+        /// cuenta cuando el registro de origen ya está escrito.
+        /// </summary>
+        public bool RevalidacionCalidadSuspendida { get; set; }
+
+        private bool _revalidandoCalidad;
+
+        /// <summary>Usuario con que se sellan la auditoría y las resoluciones de Calidad de datos.</summary>
+        public string UsuarioAuditoria => _httpContextAccessor?.HttpContext?.User?.Identity?.Name ?? "System";
+
         /// <summary>La operación comercial en curso ya retiene el bloqueo compartido de precios en esta conexión.</summary>
         internal bool PreciosAsegurados { get; set; }
 
@@ -3813,6 +3824,7 @@ namespace TheBuryProject.Data
         {
             CreditosDolaresSaveGuard.Verificar(this);
             VentaPactoUsdSaveGuard.Verificar(this);
+            VentaEnvioDomicilioSaveGuard.Verificar(this);
             MercadoLibreModoSaveGuard.Verificar(this);
             var pendiente = ProyeccionSuspendida ? null : ProyeccionPrecios.Detectar(this);
             if (pendiente is null || pendiente.Vacio)
@@ -3828,11 +3840,34 @@ namespace TheBuryProject.Data
         {
             CreditosDolaresSaveGuard.Verificar(this);
             VentaPactoUsdSaveGuard.Verificar(this);
+            VentaEnvioDomicilioSaveGuard.Verificar(this);
+            // Calidad de datos: se detecta antes (después del guardado los Added ya no se distinguen) y se revalida al final.
+            // Solo con aceptación de cambios: si el llamador la maneja, el guardado interno volvería a escribir sus entidades.
+            var calidad = acceptAllChangesOnSuccess && !RevalidacionCalidadSuspendida && !_revalidandoCalidad
+                ? CalidadDatosAlGuardar.Detectar(this)
+                : null;
             // Lo decidible en memoria lanza acá mismo, como los otros guards; solo una entidad desconectada espera a la base.
             var verificacionModo = MercadoLibreModoSaveGuard.VerificarAsync(this, cancellationToken);
-            return verificacionModo.IsCompletedSuccessfully
+            var guardado = verificacionModo.IsCompletedSuccessfully
                 ? GuardarSinGuardsAsync(acceptAllChangesOnSuccess, cancellationToken)
                 : GuardarTrasVerificarModoAsync(verificacionModo, acceptAllChangesOnSuccess, cancellationToken);
+            return calidad is null ? guardado : GuardarYRevalidarCalidadAsync(guardado, calidad, cancellationToken);
+        }
+
+        private async Task<int> GuardarYRevalidarCalidadAsync(
+            Task<int> guardado, CalidadDatosAlGuardar.Tocados tocados, CancellationToken cancellationToken)
+        {
+            var filas = await guardado;
+            _revalidandoCalidad = true;
+            try
+            {
+                await CalidadDatosAlGuardar.RevalidarAsync(this, tocados, cancellationToken);
+            }
+            finally
+            {
+                _revalidandoCalidad = false;
+            }
+            return filas;
         }
 
         private async Task<int> GuardarTrasVerificarModoAsync(Task verificacionModo, bool aceptar, CancellationToken cancellationToken)
