@@ -1,0 +1,53 @@
+/* calidad-datos.css — Configuración › Datos y documentos › Calidad de datos. Sobre erp-legible y erp-listado: solo suma la columna
+   «Qué falta o hay que revisar» (data-col="problemas") y su lugar en la tarjeta del teléfono. */
+
+/* Nombres de productos largos: bajan de renglón en lugar de ensanchar la tabla. */
+.calidad-tabla .erp-listado__numero {
+    white-space: normal;
+}
+
+.calidad-tabla [data-col="problemas"] {
+    min-width: 20rem;
+}
+
+.calidad-problemas {
+    display: grid;
+    gap: .625rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.calidad-problemas > li {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: .25rem .75rem;
+}
+
+.calidad-problemas .badge-erp {
+    justify-self: start;
+    white-space: nowrap;
+}
+
+.calidad-problemas__texto {
+    min-width: 0;
+    color: var(--erp-text);
+}
+
+.calidad-problemas__impide {
+    font-weight: 600;
+}
+
+/* Teléfono: el registro y su estado arriba, lo que falta debajo a todo el ancho, y la acción al pie. */
+@media (width < 640px) {
+    .calidad-tabla > tbody > tr > td[data-col="problemas"] {
+        grid-row: 2;
+        grid-column: 1 / -1;
+        min-width: 0;
+    }
+
+    .calidad-problemas > li {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}

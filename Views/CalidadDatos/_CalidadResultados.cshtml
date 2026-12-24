@@ -1,0 +1,204 @@
+@model CalidadDatosListadoViewModel
+@using Microsoft.AspNetCore.WebUtilities
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.CalidadDatos
+@* Pestañas por maestro, tabla y páginas. Se dibuja con la pantalla y se vuelve a pedir sola al buscar (?parcial=true). *@
+@{
+    var f = Model.Filtro;
+    var pagina = Model.Pagina;
+    var resueltas = f.Estado == EstadoInconsistencia.Resuelta;
+    var plural = CalidadDatosUi.Plural(f.Entidad).ToLowerInvariant();
+    var conDocumento = f.Entidad is EntidadMaestra.Cliente or EntidadMaestra.Proveedor;
+
+    // Los enlaces conservan los filtros; cambiar algo vuelve a la primera página.
+    var consulta = Context.Request.Query
+        .Where(q => !string.IsNullOrEmpty(q.Value) && q.Key is not ("Pagina" or "parcial"))
+        .ToDictionary(q => q.Key, q => (string?)q.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+    string Enlace(params (string Clave, string? Valor)[] cambios)
+    {
+        var parametros = new Dictionary<string, string?>(consulta, StringComparer.OrdinalIgnoreCase);
+        foreach (var (clave, valor) in cambios)
+        {
+            if (valor is null) { parametros.Remove(clave); } else { parametros[clave] = valor; }
+        }
+        return QueryHelpers.AddQueryString(Url.Action("Index", "CalidadDatos")!, parametros);
+    }
+    // Al volver de completar un dato se vuelve a esta misma página.
+    var volverA = Enlace(("Pagina", pagina.PageNumber > 1 ? pagina.PageNumber.ToString() : null));
+
+    var aplicados = new List<string>();
+    if (!string.IsNullOrWhiteSpace(f.Buscar)) { aplicados.Add($"«{f.Buscar.Trim()}»"); }
+    if (CatalogoReglasCalidad.Buscar(f.Regla) is { } regla) { aplicados.Add(CalidadDatosUi.EnFrase(regla.Descripcion)); }
+    if (f.Gravedad is { } gravedad) { aplicados.Add(CalidadDatosUi.Gravedad(gravedad).ToLowerInvariant()); }
+    if (f.Activo is { } activo) { aplicados.Add(activo ? "solo activos" : "solo inactivos"); }
+    var filtrado = aplicados.Count > 0;
+    var sinFiltros = Url.Action("Index", "CalidadDatos", new { Entidad = f.Entidad, Estado = resueltas ? f.Estado : (EstadoInconsistencia?)null });
+}
+
+<div id="calidad-resultados">
+    <div class="erp-listado__barra erp-listado__barra--filtros">
+        <nav class="erp-filtros-rapidos" aria-label="Qué revisar">
+            @foreach (var e in CalidadDatosUi.Entidades)
+            {
+                <a href="@Enlace(("Entidad", e.ToString()), ("Regla", null), ("Gravedad", null))"
+                   aria-current="@(e == f.Entidad ? "true" : null)">
+                    @CalidadDatosUi.Plural(e) <span class="erp-filtros-rapidos__cantidad">@Model.PorEntidad.GetValueOrDefault(e).ToString("N0")</span>
+                </a>
+            }
+        </nav>
+    </div>
+
+    <p id="calidad-conteo" class="@(filtrado || resueltas ? "erp-listado__aplicados" : "sr-only")" role="status">
+        <span>
+            @CalidadDatosUi.Cantidad(f.Entidad, pagina.TotalRecords)
+            @(resueltas ? "con datos ya resueltos" : "con datos por completar o revisar")@(filtrado ? ": " + string.Join(", ", aplicados) : "")
+        </span>
+        @if (filtrado)
+        {
+            <a class="erp-enlace" href="@sinFiltros">Quitar filtros</a>
+        }
+        @if (resueltas)
+        {
+            <a class="erp-enlace" href="@Enlace(("Estado", null))">Ver lo que falta resolver</a>
+        }
+    </p>
+
+    @if (pagina.TotalRecords == 0)
+    {
+        <div class="erp-vacio">
+            @if (filtrado)
+            {
+                <p class="erp-vacio__titulo">No encontramos @plural con esa búsqueda</p>
+                <p>Probá con otro nombre o código, o quitá los filtros.</p>
+                <a class="btn-erp-secondary" href="@sinFiltros">Quitar filtros</a>
+            }
+            else if (resueltas)
+            {
+                <p class="erp-vacio__titulo">Todavía no se resolvió ningún dato de @plural</p>
+            }
+            else
+            {
+                <p class="erp-vacio__titulo">No hay @plural con datos por completar</p>
+                <p>Si se carga o se edita uno con datos que faltan, aparece acá.</p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="erp-listado__region" role="region" aria-label="@CalidadDatosUi.Plural(f.Entidad) @(resueltas ? "con datos resueltos" : "con datos por completar")" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla calidad-tabla" data-erp-cards>
+                <thead>
+                    <tr>
+                        <th scope="col" data-card="title">@(f.Entidad switch { EntidadMaestra.Cliente => "Cliente", EntidadMaestra.Proveedor => "Proveedor", EntidadMaestra.Producto => "Producto", EntidadMaestra.Categoria => "Categoría", _ => "Marca" })</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">@(resueltas ? "Qué se resolvió" : "Qué falta o hay que revisar")</th>
+                        <th scope="col"><span class="sr-only">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var r in pagina.Items)
+                    {
+                        var edicion = CalidadDatosUi.EnlaceEdicion(f.Entidad, r.Id, r.Codigo, volverA);
+                        var puedeEditar = User.TienePermiso(edicion.Modulo, edicion.Accion);
+                        var documento = conDocumento && !string.IsNullOrWhiteSpace(r.Documento)
+                            ? $"{TiposDocumentoIdentidad.Buscar(r.TipoDocumento)?.Abreviatura ?? r.TipoDocumento} {r.Documento}"
+                            : null;
+                        <tr>
+                            <td data-col="numero">
+                                @if (puedeEditar && !resueltas)
+                                {
+                                    <a class="erp-listado__numero" href="@edicion.Url">@r.Nombre</a>
+                                }
+                                else
+                                {
+                                    <span class="erp-listado__cliente">@r.Nombre</span>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(r.Codigo))
+                                {
+                                    <span class="erp-listado__dato">@r.Codigo</span>
+                                }
+                                @if (documento != null)
+                                {
+                                    <span class="erp-listado__dato">@documento</span>
+                                }
+                            </td>
+                            <td data-col="estado">
+                                <span class="badge-erp @(r.Activo ? "badge-erp-success" : "badge-erp-neutral")">@(r.Activo ? "Activo" : "Inactivo")</span>
+                            </td>
+                            <td data-col="problemas">
+                                <ul class="calidad-problemas">
+                                    @foreach (var i in r.Inconsistencias)
+                                    {
+                                        <li>
+                                            <span class="@CalidadDatosUi.ClaseGravedad(i.Gravedad)">@CalidadDatosUi.Gravedad(i.Gravedad)</span>
+                                            <span class="calidad-problemas__texto">
+                                                @i.Descripcion
+                                                @if (i.Detalle != null)
+                                                {
+                                                    <span class="erp-listado__dato">@i.Detalle</span>
+                                                }
+                                                @if (resueltas && i.ResueltaEn is { } resuelta)
+                                                {
+                                                    <span class="erp-listado__dato">Resuelto el @TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(resuelta, DateTimeKind.Utc), Reloj.ZonaComercial).ToString("dd/MM/yyyy")</span>
+                                                }
+                                                else
+                                                {
+                                                    @if (i.AccionSugerida != null)
+                                                    {
+                                                        <span class="erp-listado__dato">@i.AccionSugerida</span>
+                                                    }
+                                                    @if (i.Restringe != null)
+                                                    {
+                                                        <span class="erp-listado__dato calidad-problemas__impide">Mientras tanto no se puede: @CalidadDatosUi.EnFrase(i.Restringe).</span>
+                                                    }
+                                                }
+                                            </span>
+                                        </li>
+                                    }
+                                </ul>
+                            </td>
+                            <td class="erp-listado__acciones">
+                                @if (resueltas)
+                                {
+                                    @if (puedeEditar)
+                                    {
+                                        <a class="btn-erp-ghost btn-erp-sm" href="@edicion.Url" aria-label="Ver @r.Nombre">Ver</a>
+                                    }
+                                }
+                                else if (puedeEditar)
+                                {
+                                    <a class="btn-erp-secondary btn-erp-sm" href="@edicion.Url" aria-label="Completar los datos de @r.Nombre">Completar</a>
+                                }
+                                else
+                                {
+                                    <span class="erp-listado__dato">Tu rol no permite editarlo</span>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (pagina.TotalPages > 1)
+        {
+            <nav class="erp-listado__paginas" aria-label="Páginas de @plural">
+                @if (pagina.HasPreviousPage)
+                {
+                    <a class="btn-erp-ghost" rel="prev" href="@Enlace(("Pagina", (pagina.PageNumber - 1).ToString()))">
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                        Anterior
+                    </a>
+                }
+                <span>Página @pagina.PageNumber de @pagina.TotalPages</span>
+                @if (pagina.HasNextPage)
+                {
+                    <a class="btn-erp-ghost" rel="next" href="@Enlace(("Pagina", (pagina.PageNumber + 1).ToString()))">
+                        Siguiente
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                    </a>
+                }
+            </nav>
+        }
+    }
+</div>

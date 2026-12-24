@@ -46,6 +46,8 @@
                  $"CUIT {cuitFormatted}" + (string.IsNullOrWhiteSpace(Model.NombreFantasia) ? "" : $" · {Model.NombreFantasia}"),
                  Model.Activo, MostrarEditar: true)' />
 
+    @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, id = Model.Id })
+
     <section aria-label="Indicadores del proveedor">
         <dl class="grid grid-cols-2 gap-3 xl:grid-cols-4">
             <div class="card-erp-metric">

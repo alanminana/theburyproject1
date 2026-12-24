@@ -206,6 +206,7 @@ builder.Services.AddScoped<IMovimientoStockService, MovimientoStockService>();
 builder.Services.AddScoped<IMovimientoStockReferenciaResolver, MovimientoStockReferenciaResolver>();
 builder.Services.AddScoped<IClienteService, ClienteService>();
 builder.Services.AddScoped<TheBuryProject.Services.ImportacionMaestros.ImportadorMaestrosService>();
+builder.Services.AddScoped<TheBuryProject.Services.CalidadDatos.CalidadDatosService>();
 builder.Services.AddScoped<IGaranteService, GaranteService>();
 builder.Services.AddScoped<IClienteReferenciaService, ClienteReferenciaService>();
 builder.Services.AddScoped<ICuentaPorPagarService, CuentaPorPagarService>();

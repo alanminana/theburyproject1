@@ -888,6 +888,21 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             TicketsVerUserId, "test-tickets-ver-role-id", "TestTicketsVerRole", 9630,
             "tickets.view");
 
+    public const string CalidadVerUserId = "test-calidad-ver-id";
+    public const string CalidadRevisarUserId = "test-calidad-revisar-id";
+
+    /// <summary>Calidad de datos: solo consulta (calidaddatos.view), sin editar ningún maestro.</summary>
+    public Task SeedUserWithCalidadVerAsync() =>
+        SeedPermissionUserAsync(
+            CalidadVerUserId, "test-calidad-ver-role-id", "TestCalidadVerRole", 9200,
+            "calidaddatos.view");
+
+    /// <summary>Calidad de datos: consulta, revisión integral y edición de clientes.</summary>
+    public Task SeedUserWithCalidadRevisarAsync() =>
+        SeedPermissionUserAsync(
+            CalidadRevisarUserId, "test-calidad-revisar-role-id", "TestCalidadRevisarRole", 9220,
+            "calidaddatos.view", "calidaddatos.revalidate", "clientes.edit");
+
     public const string OrdenCompraSinRecepcionUserId = "test-oc-sin-recepcion-id";
     public const string OrdenCompraConRecepcionUserId = "test-oc-con-recepcion-id";
 

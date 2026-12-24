@@ -7,6 +7,8 @@
     var puedeAjustarPrecios = User.TienePermiso("precios", "simulate");
 }
 
+@await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Producto })
+
 <form id="filterForm" class="inv-filters" method="get" asp-controller="Catalogo" asp-action="Index" role="search" aria-label="Buscar y filtrar productos">
     <input type="hidden" name="orderBy" value="@Model.OrderBy" disabled="@(string.IsNullOrEmpty(Model.OrderBy))" />
     <input type="hidden" name="orderDirection" value="@Model.OrderDirection" disabled="@(string.IsNullOrEmpty(Model.OrderBy))" />

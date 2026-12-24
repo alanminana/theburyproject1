@@ -529,6 +529,32 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "CalidadDatos.Revisar:POST",
+    "controller": "CalidadDatos",
+    "accion": "Revisar",
+    "verbo": "POST",
+    "ruta": "/CalidadDatos/Revisar",
+    "permisos": [
+      "calidaddatos.revalidate",
+      "calidaddatos.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "entidad",
+        "tipo": "EntidadMaestra",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "CambiosPrecios.AplicarConfirmed:POST",
     "controller": "CambiosPrecios",
     "accion": "AplicarConfirmed",

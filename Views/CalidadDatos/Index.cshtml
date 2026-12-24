@@ -1,0 +1,94 @@
+@model CalidadDatosListadoViewModel
+@using TheBuryProject.Models.Enums
+@{
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Calidad de datos";
+    ViewData["MetaDescription"] = "Qué clientes, productos, proveedores, categorías y marcas tienen datos por completar o revisar.";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.CalidadDatos;
+    if (User.TienePermiso("calidaddatos", "revalidate"))
+    {
+        ViewData["CfgAcciones"] = "_RevisarTodo";
+    }
+
+    var f = Model.Filtro;
+    var enPanel = new[] { f.Regla != null, f.Gravedad != null, f.Estado != EstadoInconsistencia.Abierta, f.Activo != null }.Count(x => x);
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/calidad-datos.css" asp-append-version="true" />
+}
+
+<div id="calidad-datos" class="erp-legible cfg-page erp-listado">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
+
+    <section class="card-erp-panel" aria-label="Datos por completar o revisar">
+        <div class="erp-listado__barra">
+            <form asp-action="Index" method="get" data-listado="calidad-resultados" class="erp-listado__buscar" role="search">
+                <input type="hidden" name="Entidad" value="@f.Entidad" />
+                <label class="sr-only" for="calidad-buscar">Buscar en @CalidadDatosUi.Plural(f.Entidad).ToLowerInvariant()</label>
+                <input id="calidad-buscar" class="input-erp" type="search" name="Buscar" value="@f.Buscar" autocomplete="off"
+                       placeholder="@(f.Entidad is EntidadMaestra.Cliente or EntidadMaestra.Proveedor ? "Nombre o documento" : "Nombre o código")" />
+                <button type="submit" class="btn-erp-secondary">
+                    <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                    Buscar
+                </button>
+                <button type="button" class="btn-erp-ghost" popovertarget="calidad-filtros">
+                    <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                    Más filtros@(enPanel > 0 ? $" ({enPanel})" : "")
+                </button>
+
+                <div id="calidad-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">
+                    <div class="erp-campos">
+                        <div class="erp-campo">
+                            <label for="calidad-filtro-regla">Qué falta o hay que revisar</label>
+                            <select id="calidad-filtro-regla" class="select-erp" name="Regla">
+                                <option value="">Todo</option>
+                                @foreach (var r in Model.Reglas)
+                                {
+                                    <option value="@r.Regla.Codigo" selected="@(f.Regla == r.Regla.Codigo)">@r.Regla.Descripcion.TrimEnd('.') (@r.Cantidad.ToString("N0"))</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="calidad-filtro-gravedad">Importancia</label>
+                            <select id="calidad-filtro-gravedad" class="select-erp" name="Gravedad">
+                                <option value="">Todas</option>
+                                @foreach (var g in Enum.GetValues<GravedadInconsistencia>())
+                                {
+                                    <option value="@g" selected="@(f.Gravedad == g)">@CalidadDatosUi.Gravedad(g)</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="calidad-filtro-estado">Mostrar</label>
+                            <select id="calidad-filtro-estado" class="select-erp" name="Estado">
+                                <option value="@EstadoInconsistencia.Abierta" selected="@(f.Estado == EstadoInconsistencia.Abierta)">Lo que falta resolver</option>
+                                <option value="@EstadoInconsistencia.Resuelta" selected="@(f.Estado == EstadoInconsistencia.Resuelta)">Lo ya resuelto</option>
+                            </select>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="calidad-filtro-activo">Registros</label>
+                            <select id="calidad-filtro-activo" class="select-erp" name="Activo">
+                                <option value="">Activos e inactivos</option>
+                                <option value="true" selected="@(f.Activo == true)">Solo activos</option>
+                                <option value="false" selected="@(f.Activo == false)">Solo inactivos</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="erp-listado__filtros-pie">
+                        <button type="submit" class="btn-erp-primary">Aplicar filtros</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+
+        @* Al buscar se vuelve a pedir solo esta región (?parcial=true, erp-listado.js). *@
+        <partial name="_CalidadResultados" />
+    </section>
+</div>
+
+@section Scripts {
+    <script src="~/js/erp-listado.js" asp-append-version="true"></script>
+}

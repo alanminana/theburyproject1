@@ -1,0 +1,15 @@
+@model CalidadDatosListadoViewModel
+@* Acción del encabezado: vuelve a revisar todos los registros del maestro elegido. No cambia datos ni estados. *@
+@{
+    var todos = CalidadDatosUi.Todos(Model.Filtro.Entidad);
+}
+<form asp-controller="CalidadDatos" asp-action="Revisar" method="post" data-prevent-double-submit data-confirm-tone="primary"
+      data-confirm-title="Revisar @todos"
+      data-confirm-label="Revisar"
+      data-confirm="Se vuelven a revisar @todos para encontrar datos que falten o haya que corregir. No se cambia ningún dato. Puede tardar unos segundos.">
+    <input type="hidden" name="entidad" value="@Model.Filtro.Entidad" />
+    <button type="submit" class="btn-erp-secondary">
+        <span class="material-symbols-outlined" aria-hidden="true">fact_check</span>
+        Revisar @todos
+    </button>
+</form>
