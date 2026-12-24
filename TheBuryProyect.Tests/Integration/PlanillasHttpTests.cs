@@ -1,0 +1,422 @@
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.RegularExpressions;
+using ClosedXML.Excel;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TheBuryProject.Data;
+using TheBuryProject.Helpers;
+using TheBuryProject.Models.Entities;
+using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.CalidadDatos;
+using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Planillas;
+
+namespace TheBuryProject.Tests.Integration;
+
+/// <summary>
+/// Planillas por HTTP real (datos sintéticos): «Bajar la lista» trae lo mismo que el listado y queda auditado sin datos personales;
+/// «Cambiar datos» va y vuelve en Excel y en CSV, la vista previa no cambia nada y cuenta aparte lo que se desactiva, aplicar cambia
+/// una sola vez, un registro que cambió después de descargar no se pisa y descartar no cambia nada. Cada acción respeta el permiso
+/// del maestro (ver, exportar, «importar» y su edición) y el costo solo se baja con el permiso que lo muestra en el catálogo.
+/// </summary>
+[Collection("HttpIntegration")]
+public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
+{
+    private static int _seq;
+    private readonly CustomWebApplicationFactory _factory;
+
+    public PlanillasHttpTests(CustomWebApplicationFactory factory) => _factory = factory;
+
+    // ---- Datos ---------------------------------------------------------------------------------------------------------
+
+    private async Task<Cliente> ClienteAsync(string apellido, bool activo = true)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var cliente = new Cliente
+        {
+            TipoDocumento = "DNI",
+            NumeroDocumento = (34_000_000 + Interlocked.Increment(ref _seq)).ToString(),
+            Apellido = apellido, Nombre = "Ana",
+            Domicilio = "Calle 1 100", Localidad = "Ciudad", Telefono = "02226 401234",
+            CondicionIva = CondicionIvaCliente.ConsumidorFinal,
+            Activo = activo,
+        };
+        db.Clientes.Add(cliente);
+        await db.SaveChangesAsync();
+        return cliente;
+    }
+
+    private async Task<Proveedor> ProveedorAsync(string razonSocial)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var proveedor = new Proveedor
+        {
+            Cuit = ValoresProvisionales.CuitProveedor, RazonSocial = razonSocial, Telefono = "02226 401234", Activo = true,
+        };
+        db.Proveedores.Add(proveedor);
+        await db.SaveChangesAsync();
+        return proveedor;
+    }
+
+    private async Task<Producto> ProductoAsync(string nombre)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var codigo = "PL" + Interlocked.Increment(ref _seq);
+        var categoria = new Categoria { Codigo = codigo, Nombre = "Cat " + codigo, Activo = true };
+        var marca = new Marca { Codigo = codigo, Nombre = "Marca " + codigo, Activo = true };
+        db.AddRange(categoria, marca);
+        await db.SaveChangesAsync();
+        var producto = new Producto
+        {
+            Codigo = codigo, Nombre = nombre, CategoriaId = categoria.Id, MarcaId = marca.Id,
+            PrecioCompra = 500m, PrecioVenta = 1000m, PorcentajeIVA = 21m, Activo = true,
+        };
+        db.Productos.Add(producto);
+        await db.SaveChangesAsync();
+        return producto;
+    }
+
+    private async Task<T> LeerAsync<T>(Func<AppDbContext, Task<T>> consulta)
+    {
+        using var scope = _factory.Services.CreateScope();
+        return await consulta(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+    }
+
+    private async Task CambiarAsync(Func<AppDbContext, Task> cambio)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await cambio(db);
+        await db.SaveChangesAsync();
+    }
+
+    // ---- Planillas -----------------------------------------------------------------------------------------------------
+
+    /// <summary>Una planilla leída como grilla de texto, igual si vino en Excel o en CSV.</summary>
+    private sealed class Grilla
+    {
+        public required List<string> Encabezado { get; init; }
+        public required List<string[]> Filas { get; init; }
+
+        public string[] De(string texto) => Filas.Single(f => f.Contains(texto));
+
+        public string Valor(string[] fila, string columna) => fila[Encabezado.IndexOf(columna)];
+
+        public void Poner(string[] fila, string columna, string valor) => fila[Encabezado.IndexOf(columna)] = valor;
+
+        public byte[] Csv() => CsvErp.ConBom(string.Concat(new[] { Encabezado.ToArray() }.Concat(Filas)
+            .Select(f => string.Join(CsvErp.Separador, f.Select(CsvErp.Celda)) + "\r\n")));
+    }
+
+    private static Grilla LeerCsv(byte[] bytes)
+    {
+        var filas = CsvErp.Leer(new StringReader(Encoding.UTF8.GetString(bytes).TrimStart('\uFEFF'))).ToList();
+        return new Grilla { Encabezado = filas[0].ToList(), Filas = filas.Skip(1).Select(f => f.Select(CsvErp.QuitarNeutralizacion).ToArray()).ToList() };
+    }
+
+    /// <summary>Cambia en la hoja «Datos» del libro la celda de la fila cuyo valor en <paramref name="buscar"/> es <paramref name="clave"/>.</summary>
+    private static void PonerEnExcel(XLWorkbook libro, string buscar, string clave, string columna, string valor)
+    {
+        var hoja = libro.Worksheet(LectorPlanilla.HojaDatos);
+        var encabezado = hoja.Row(1).CellsUsed().ToDictionary(c => c.GetString(), c => c.Address.ColumnNumber);
+        var fila = hoja.RowsUsed().Skip(1).Single(r => r.Cell(encabezado[buscar]).GetString() == clave);
+        fila.Cell(encabezado[columna]).Value = valor;
+    }
+
+    private static async Task<string> TokenAsync(HttpClient client, string pagina)
+    {
+        var html = await (await client.GetAsync(pagina)).Content.ReadAsStringAsync();
+        var match = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"", RegexOptions.CultureInvariant);
+        Assert.True(match.Success, $"No se encontró el token antiforgery en {pagina}.");
+        return WebUtility.HtmlDecode(match.Groups[1].Value);
+    }
+
+    private static async Task<HttpResponseMessage> SubirAsync(
+        HttpClient client, EntidadMaestra entidad, byte[] archivo, string nombre, string? token = null)
+    {
+        var contenido = new MultipartFormDataContent
+        {
+            { new StringContent(token ?? await TokenAsync(client, $"/Planillas?entidad={entidad}")), "__RequestVerificationToken" },
+            { new StringContent(entidad.ToString()), "entidad" },
+        };
+        var parte = new ByteArrayContent(archivo);
+        parte.Headers.ContentType = new MediaTypeHeaderValue(nombre.EndsWith(".xlsx") ? EscritorPlanilla.TipoExcel : "text/csv");
+        contenido.Add(parte, "archivo", nombre);
+        return await client.PostAsync("/Planillas/Subir", contenido);
+    }
+
+    private static int LoteDe(HttpResponseMessage subida)
+    {
+        Assert.Equal(HttpStatusCode.Redirect, subida.StatusCode);
+        var match = Regex.Match(subida.Headers.Location!.OriginalString, @"/Planillas/Lote/(\d+)$");
+        Assert.True(match.Success, $"La subida no llevó a la vista previa: {subida.Headers.Location}");
+        return int.Parse(match.Groups[1].Value);
+    }
+
+    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string accion, int lote, EntidadMaestra entidad) =>
+        await client.PostAsync($"/Planillas/{accion}/{lote}", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = await TokenAsync(client, $"/Planillas?entidad={entidad}"),
+        }));
+
+    private static async Task<string> PaginaAsync(HttpClient client, string url) =>
+        WebUtility.HtmlDecode(await (await client.GetAsync(url)).Content.ReadAsStringAsync());
+
+    // ---- Permisos ------------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task SinExportarNiImportar_NoEntra_NoDescarga_NiSube()
+    {
+        await _factory.SeedUserWithPlanillasSinImportarAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasSinImportarUserId);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Planillas?entidad=Cliente")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Planillas/Bajar?entidad=Cliente")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Planillas/Descargar?entidad=Cliente")).StatusCode);
+        // Edita clientes por su pantalla, pero sin «importar» no sube planillas (el token sale de una página que sí puede abrir).
+        var token = await TokenAsync(client, "/Cliente");
+        var subida = await SubirAsync(client, EntidadMaestra.Cliente, Encoding.UTF8.GetBytes("Id;Documento\r\n"), "planilla.csv", token);
+        Assert.Equal(HttpStatusCode.Forbidden, subida.StatusCode);
+    }
+
+    [Fact]
+    public async Task SoloBajar_VeLaLista_SinCambiarDatos_NiElCosto()
+    {
+        await _factory.SeedUserWithPlanillasBajarAsync();
+        await _factory.SeedUserWithPlanillasCambiarAsync();
+        await ProductoAsync("Costoqa Heladera");
+        using var bajar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasBajarUserId);
+        using var cambiar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
+
+        var pantalla = await PaginaAsync(bajar, "/Planillas?entidad=Cliente");
+        Assert.Contains("Bajar la lista", pantalla);
+        Assert.DoesNotContain("Cambiar datos con una planilla", pantalla);
+        Assert.Equal(HttpStatusCode.Forbidden, (await bajar.GetAsync("/Planillas/Descargar?entidad=Cliente")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await bajar.GetAsync("/Planillas?entidad=Proveedor")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await bajar.GetAsync("/Planillas/Bajar?entidad=Categoria")).StatusCode);
+
+        // El costo y el margen se bajan con el mismo permiso que los muestra en el catálogo (editar productos).
+        var sinCosto = LeerCsv(await (await bajar.GetAsync("/Planillas/Bajar?entidad=Producto&SearchTerm=Costoqa&formato=Csv")).Content.ReadAsByteArrayAsync());
+        var conCosto = LeerCsv(await (await cambiar.GetAsync("/Planillas/Bajar?entidad=Producto&SearchTerm=Costoqa&formato=Csv")).Content.ReadAsByteArrayAsync());
+        Assert.DoesNotContain("Costo", sinCosto.Encabezado);
+        Assert.DoesNotContain("Margen (%)", sinCosto.Encabezado);
+        Assert.Contains("Costo", conCosto.Encabezado);
+        Assert.Equal("500,00", conCosto.Valor(conCosto.De("Costoqa Heladera"), "Costo"));
+    }
+
+    [Fact]
+    public async Task UnaPlanillaDeOtroUsuario_NoSeVeNiSeAplica()
+    {
+        await _factory.SeedUserWithPlanillasCambiarAsync();
+        var cliente = await ClienteAsync("Ajenaqa");
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
+        var planilla = LeerCsv(await (await client.GetAsync("/Planillas/Descargar?entidad=Cliente&SearchTerm=Ajenaqa&formato=Csv")).Content.ReadAsByteArrayAsync());
+        planilla.Poner(planilla.De("Ajenaqa"), "Localidad", "Lobos");
+        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Cliente, planilla.Csv(), "planilla.csv"));
+        // La planilla es de quien la subió (por su nombre de usuario; en estas pruebas todos se llaman igual).
+        await CambiarAsync(async db => (await db.ImportacionLotes.SingleAsync(l => l.Id == lote)).Usuario = "otra.persona");
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Planillas/Lote/{lote}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(client, "Aplicar", lote, EntidadMaestra.Cliente)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(client, "Descartar", lote, EntidadMaestra.Cliente)).StatusCode);
+        Assert.Equal("Ciudad", await LeerAsync(db => db.Clientes.Where(c => c.Id == cliente.Id).Select(c => c.Localidad).SingleAsync()));
+    }
+
+    // ---- Bajar la lista ------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task BajarClientes_TraeLoQueMuestraElListado_YQuedaAuditadoSinLaBusqueda()
+    {
+        await _factory.SeedUserWithPlanillasCambiarAsync();
+        var activo = await ClienteAsync("Bajarqa Activo");
+        var inactivo = await ClienteAsync("Bajarqa Inactivo", activo: false);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
+
+        async Task<List<int>> BajarAsync(string filtro)
+        {
+            var respuesta = await client.GetAsync($"/Planillas/Bajar?entidad=Cliente&SearchTerm=Bajarqa&formato=Csv{filtro}");
+            Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+            return LeerCsv(await respuesta.Content.ReadAsByteArrayAsync()).Filas.Select(f => int.Parse(f[0])).Order().ToList();
+        }
+
+        Assert.Equal([activo.Id], await BajarAsync(""));
+        Assert.Equal(new[] { activo.Id, inactivo.Id }.Order(), await BajarAsync("&MostrarInactivos=true"));
+        Assert.Equal([inactivo.Id], await BajarAsync("&SoloInactivos=true"));
+
+        // Lo mismo que la búsqueda del listado con ese filtro.
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var (listado, _, _) = await scope.ServiceProvider.GetRequiredService<IClienteService>().SearchPagedAsync(
+                "Bajarqa", null, null, null, null, null, null, null, page: 1, pageSize: 100);
+            Assert.Equal(listado.Select(c => c.Id).Order(), await BajarAsync("&MostrarInactivos=true"));
+        }
+
+        var excel = await client.GetAsync("/Planillas/Bajar?entidad=Cliente&SearchTerm=Bajarqa");
+        Assert.Equal(EscritorPlanilla.TipoExcel, excel.Content.Headers.ContentType?.MediaType);
+        using (var libro = new XLWorkbook(new MemoryStream(await excel.Content.ReadAsByteArrayAsync())))
+            Assert.Equal("Bajarqa Activo", libro.Worksheet(LectorPlanilla.HojaDatos).Cell(2, 2).GetString());
+
+        var eventos = await LeerAsync(db => db.SeguridadEventosAuditoria.AsNoTracking()
+            .Where(e => e.Modulo == "clientes" && e.Accion == "export" && e.Detalle!.Contains("Bajó la lista")).ToListAsync());
+        Assert.NotEmpty(eventos);
+        Assert.Contains(eventos, e => e.Detalle!.Contains("con una búsqueda") && e.Detalle.Contains("solo inactivos"));
+        Assert.All(eventos, e => Assert.DoesNotContain("Bajarqa", e.Detalle));
+    }
+
+    // ---- Cambiar datos -------------------------------------------------------------------------------------------------
+
+    [Fact]
+    public async Task CambiarClientesEnExcel_LaVistaPreviaCuentaLosQueSeDesactivan_YAplicarCambiaUnaSolaVez()
+    {
+        await _factory.SeedUserWithPlanillasCambiarAsync();
+        var queda = await ClienteAsync("Idaqa Queda");
+        var baja = await ClienteAsync("Idaqa Baja");
+        var otro = await ClienteAsync("Idaqa Otro");
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
+
+        var descarga = await client.GetAsync("/Planillas/Descargar?entidad=Cliente&SearchTerm=Idaqa");
+        Assert.Equal(HttpStatusCode.OK, descarga.StatusCode);
+        Assert.Equal(EscritorPlanilla.TipoExcel, descarga.Content.Headers.ContentType?.MediaType);
+        byte[] subida;
+        using (var libro = new XLWorkbook(new MemoryStream(await descarga.Content.ReadAsByteArrayAsync())))
+        {
+            var encabezado = libro.Worksheet(LectorPlanilla.HojaDatos).Row(1).CellsUsed().Select(c => c.GetString()).ToList();
+            Assert.Equal(PerfilPlanilla.Datos.Encabezados(EntidadMaestra.Cliente), encabezado);
+            PonerEnExcel(libro, "Apellido", "Idaqa Queda", "Localidad", "Lobos");
+            PonerEnExcel(libro, "Apellido", "Idaqa Baja", "Localidad", "Lobos");
+            PonerEnExcel(libro, "Apellido", "Idaqa Baja", "Activo", "no");
+            using var salida = new MemoryStream();
+            libro.SaveAs(salida);
+            subida = salida.ToArray();
+        }
+
+        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Cliente, subida, "clientes.xlsx"));
+
+        var previa = await PaginaAsync(client, $"/Planillas/Lote/{lote}");
+        Assert.Contains("Revisá los cambios antes de aplicarlos", previa);
+        Assert.Contains("Aplicar 2 cambios", previa);
+        Assert.Contains("De los cambios, 1 deja de estar activos.", previa);
+        Assert.Contains("De esos, 1 deja de estar activos.", previa); // también en la confirmación
+        Assert.DoesNotContain("Datos por completar", previa); // ninguna fila resuelve ni suma un dato por completar
+        Assert.Equal("Ciudad", await LeerAsync(db => db.Clientes.Where(c => c.Id == queda.Id).Select(c => c.Localidad).SingleAsync()));
+
+        var aplicado = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Cliente);
+        Assert.Equal(HttpStatusCode.Redirect, aplicado.StatusCode);
+        var resultado = await PaginaAsync(client, aplicado.Headers.Location!.OriginalString);
+        Assert.Contains("Se cambiaron 2 clientes.", resultado);
+        Assert.Contains("De los cambios, 1 dejó de estar activos.", resultado);
+
+        var clientes = await LeerAsync(db => db.Clientes.AsNoTracking().Where(c => c.Apellido.StartsWith("Idaqa")).ToDictionaryAsync(c => c.Id));
+        Assert.Equal("Lobos", clientes[queda.Id].Localidad);
+        Assert.True(clientes[queda.Id].Activo);
+        Assert.Equal("Lobos", clientes[baja.Id].Localidad);
+        Assert.False(clientes[baja.Id].Activo);
+        Assert.Equal("Ciudad", clientes[otro.Id].Localidad);
+        var registrado = await LeerAsync(db => db.ImportacionLotes.SingleAsync(l => l.Id == lote));
+        Assert.Equal(TipoImportacionLote.Modificacion, registrado.Tipo);
+        Assert.Equal(EstadoImportacionLote.Aplicado, registrado.Estado);
+        Assert.Equal(2, registrado.Modificados);
+
+        var otraVez = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Cliente);
+        Assert.Contains("Esta vista previa ya se aplicó o se descartó.", await PaginaAsync(client, otraVez.Headers.Location!.OriginalString));
+
+        // La planilla aparece en «Tus planillas anteriores» con su resultado.
+        Assert.Contains("2 cambiados", await PaginaAsync(client, "/Planillas?entidad=Cliente"));
+    }
+
+    [Fact]
+    public async Task CambiarProveedoresEnCsv_IdaYVuelta()
+    {
+        await _factory.SeedUserWithPlanillasCambiarAsync();
+        var a = await ProveedorAsync("Csvqa Alfa SRL");
+        var b = await ProveedorAsync("Csvqa Beta SA");
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
+
+        var descarga = await client.GetAsync("/Planillas/Descargar?entidad=Proveedor&SearchTerm=Csvqa&formato=Csv");
+        Assert.Equal("text/csv", descarga.Content.Headers.ContentType?.MediaType);
+        var planilla = LeerCsv(await descarga.Content.ReadAsByteArrayAsync());
+        Assert.Equal(PerfilPlanilla.Datos.Encabezados(EntidadMaestra.Proveedor), planilla.Encabezado);
+        Assert.Equal(2, planilla.Filas.Count);
+        planilla.Poner(planilla.De("Csvqa Alfa SRL"), "Nombre de fantasía", "Alfa Hogar");
+
+        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Proveedor, planilla.Csv(), "proveedores.csv"));
+        Assert.Contains("Aplicar 1 cambio", await PaginaAsync(client, $"/Planillas/Lote/{lote}"));
+        await PostAsync(client, "Aplicar", lote, EntidadMaestra.Proveedor);
+
+        var proveedores = await LeerAsync(db => db.Proveedores.AsNoTracking().Where(p => p.RazonSocial.StartsWith("Csvqa")).ToDictionaryAsync(p => p.Id));
+        Assert.Equal("Alfa Hogar", proveedores[a.Id].NombreFantasia);
+        Assert.Null(proveedores[b.Id].NombreFantasia);
+        Assert.Equal(ValoresProvisionales.CuitProveedor, proveedores[a.Id].Cuit); // el CUIT provisional mostrado no se toma como cambio
+    }
+
+    [Fact]
+    public async Task UnProductoCambiadoDespuesDeDescargar_NoSePisa_YDescartarNoCambiaNada()
+    {
+        await _factory.SeedUserWithPlanillasCambiarAsync();
+        var cambiado = await ProductoAsync("Conflictoqa Lavarropas");
+        var bueno = await ProductoAsync("Conflictoqa Cocina");
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
+        var planilla = LeerCsv(await (await client.GetAsync("/Planillas/Descargar?entidad=Producto&SearchTerm=Conflictoqa&formato=Csv")).Content.ReadAsByteArrayAsync());
+        foreach (var fila in planilla.Filas)
+            planilla.Poner(fila, "Stock mínimo", "5");
+        await CambiarAsync(async db => (await db.Productos.SingleAsync(p => p.Id == cambiado.Id)).Descripcion = "Cambiada por otra persona");
+
+        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Producto, planilla.Csv(), "productos.csv"));
+        var previa = await PaginaAsync(client, $"/Planillas/Lote/{lote}");
+        Assert.Contains("Aplicar 1 cambio", previa);
+        Assert.Contains("Cambió después de descargar", previa);
+
+        var descartado = await PostAsync(client, "Descartar", lote, EntidadMaestra.Producto);
+        Assert.Equal(HttpStatusCode.Redirect, descartado.StatusCode);
+        Assert.Contains("Se descartó la planilla: no se cambió ningún dato.", await PaginaAsync(client, descartado.Headers.Location!.OriginalString));
+        Assert.Equal(0m, await LeerAsync(db => db.Productos.Where(p => p.Id == bueno.Id).Select(p => p.StockMinimo).SingleAsync()));
+        Assert.Equal(EstadoImportacionLote.Descartado, await LeerAsync(db => db.ImportacionLotes.Where(l => l.Id == lote).Select(l => l.Estado).SingleAsync()));
+
+        // Descartada, ya no se aplica.
+        var aplicar = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Producto);
+        Assert.Contains("Esta vista previa ya se aplicó o se descartó.", await PaginaAsync(client, aplicar.Headers.Location!.OriginalString));
+        Assert.Equal(0m, await LeerAsync(db => db.Productos.Where(x => x.Id == bueno.Id).Select(x => x.StockMinimo).SingleAsync()));
+    }
+
+    [Fact]
+    public async Task UnaPlanillaDeCalidadDeDatos_SeRechazaEnCambiarDatos()
+    {
+        await _factory.SeedUserWithPlanillasCambiarAsync();
+        await _factory.SeedUserWithCalidadCorregirAsync();
+        await ProveedorAsync("Otraplanillaqa SRL");
+        using var calidad = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
+        var deCalidad = await (await calidad.GetAsync("/CalidadDatos/Exportar?Entidad=Proveedor&Buscar=Otraplanillaqa&tipo=correccion")).Content.ReadAsByteArrayAsync();
+
+        var subida = await SubirAsync(client, EntidadMaestra.Proveedor, deCalidad, "calidad.csv");
+
+        Assert.Equal(HttpStatusCode.Redirect, subida.StatusCode);
+        var pantalla = await PaginaAsync(client, subida.Headers.Location!.OriginalString);
+        Assert.Contains("Configuración › Calidad de datos", pantalla);
+        Assert.Equal(0, await LeerAsync(db => db.ImportacionLotes.CountAsync(l => l.Usuario == CustomWebApplicationFactory.PlanillasCambiarUserId && l.ArchivoNombre == "calidad.csv")));
+    }
+
+    // ---- Calidad de datos: la planilla de corrección también en Excel --------------------------------------------------
+
+    [Fact]
+    public async Task CalidadDeDatos_DescargaLaCorreccionEnExcel()
+    {
+        await _factory.SeedUserWithCalidadCorregirAsync();
+        await ProveedorAsync("Excelcalqa SRL");
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);
+
+        var respuesta = await client.GetAsync("/CalidadDatos/Exportar?Entidad=Proveedor&Buscar=Excelcalqa&tipo=correccion&formato=Excel");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+        Assert.Equal(EscritorPlanilla.TipoExcel, respuesta.Content.Headers.ContentType?.MediaType);
+        using var libro = new XLWorkbook(new MemoryStream(await respuesta.Content.ReadAsByteArrayAsync()));
+        var hoja = libro.Worksheet(LectorPlanilla.HojaDatos);
+        Assert.Equal(CorreccionCsvService.Encabezados(EntidadMaestra.Proveedor), hoja.Row(1).CellsUsed().Select(c => c.GetString()));
+        Assert.Equal("Excelcalqa SRL", hoja.Cell(2, 2).GetString());
+    }
+}

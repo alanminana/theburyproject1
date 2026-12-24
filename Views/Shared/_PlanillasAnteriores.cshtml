@@ -1,0 +1,58 @@
+@model PlanillasAnterioresVista
+@* «Tus planillas anteriores»: las últimas planillas del usuario en ese maestro, con su estado y resultado. Lo usan Calidad de
+   datos (Corregir) y Planillas. *@
+@using TheBuryProject.Models.Enums
+@{
+    static string Resultado(TheBuryProject.Models.Entities.ImportacionLote l)
+    {
+        var otras = l.Errores + l.Conflictos;
+        var hechos = l.Tipo == TipoImportacionLote.Correccion
+            ? (l.Modificados == 1 ? "corregido" : "corregidos")
+            : (l.Modificados == 1 ? "cambiado" : "cambiados");
+        return l.Estado switch
+        {
+            EstadoImportacionLote.Descartado => "No se cambió nada",
+            EstadoImportacionLote.Simulado or EstadoImportacionLote.EnCurso =>
+                (l.Modificados > 0 ? $"{l.Modificados:N0} para cambiar" : "Nada para cambiar") + (otras > 0 ? $", {otras:N0} con errores" : ""),
+            _ => $"{l.Modificados:N0} {hechos}" + (otras > 0 ? $", {otras:N0} sin aplicar" : ""),
+        };
+    }
+}
+
+@if (Model.Lotes.Count > 0)
+{
+    <section class="card-erp-panel mt-6" aria-labelledby="planillas-anteriores">
+        <h2 id="planillas-anteriores" class="text-lg font-bold p-4 pb-0">Tus planillas anteriores</h2>
+        <div class="erp-listado__region" role="region" aria-label="Tabla de planillas anteriores" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla" data-erp-cards>
+                <thead>
+                    <tr>
+                        <th scope="col" data-card="title">Archivo</th>
+                        <th scope="col">Estado</th>
+                        <th scope="col">Resultado</th>
+                        <th scope="col"><span class="sr-only">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var l in Model.Lotes)
+                    {
+                        var (texto, clase) = CalidadDatosUi.EstadoCorreccion(l.Estado);
+                        var cuando = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(l.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
+                        <tr>
+                            <td data-col="numero">
+                                <span class="erp-listado__cliente">@(string.IsNullOrWhiteSpace(l.ArchivoNombre) ? "Planilla" : l.ArchivoNombre)</span>
+                                <span class="erp-listado__dato">@cuando.ToString("dd/MM/yyyy HH:mm")</span>
+                            </td>
+                            <td data-col="estado"><span class="@clase">@texto</span></td>
+                            <td>@Resultado(l)</td>
+                            <td class="erp-listado__acciones">
+                                <a class="btn-erp-ghost" asp-controller="@Model.Controlador" asp-action="@Model.Accion" asp-route-id="@l.Id"
+                                   aria-label="Ver la planilla del @cuando.ToString("dd/MM/yyyy HH:mm")">Ver</a>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

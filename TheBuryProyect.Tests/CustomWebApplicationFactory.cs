@@ -919,6 +919,30 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             CalidadDescargarUserId, "test-calidad-descargar-role-id", "TestCalidadDescargarRole", 9230,
             "calidaddatos.view", "calidaddatos.export", "clientes.view", "clientes.edit");
 
+    public const string PlanillasCambiarUserId = "test-planillas-cambiar-id";
+    public const string PlanillasBajarUserId = "test-planillas-bajar-id";
+    public const string PlanillasSinImportarUserId = "test-planillas-sin-importar-id";
+
+    /// <summary>Planillas: bajar y cambiar datos de clientes, proveedores y productos (sin precios.apply).</summary>
+    public Task SeedUserWithPlanillasCambiarAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasCambiarUserId, "test-planillas-cambiar-role-id", "TestPlanillasCambiarRole", 1200,
+            "clientes.view", "clientes.edit", "clientes.export", "clientes.importar",
+            "proveedores.view", "proveedores.update", "proveedores.export", "proveedores.importar",
+            "productos.view", "productos.update", "productos.export", "productos.importar");
+
+    /// <summary>Planillas: solo bajar clientes, productos y categorías (sin editar productos: no ve el costo; sin ver proveedores).</summary>
+    public Task SeedUserWithPlanillasBajarAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasBajarUserId, "test-planillas-bajar-role-id", "TestPlanillasBajarRole", 1220,
+            "clientes.view", "clientes.export", "productos.view", "productos.export", "categorias.view");
+
+    /// <summary>Planillas: edita clientes por su pantalla, sin «importar» ni «export».</summary>
+    public Task SeedUserWithPlanillasSinImportarAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasSinImportarUserId, "test-planillas-sin-importar-role-id", "TestPlanillasSinImportarRole", 1240,
+            "clientes.view", "clientes.edit");
+
     public const string OrdenCompraSinRecepcionUserId = "test-oc-sin-recepcion-id";
     public const string OrdenCompraConRecepcionUserId = "test-oc-con-recepcion-id";
 

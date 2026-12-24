@@ -61,6 +61,48 @@ namespace TheBuryProject.Services.Planillas
             }
             return partes;
         }
+
+        /// <summary>
+        /// El filtro como parámetros de dirección (solo lo que no es el valor por defecto), con los mismos nombres que el listado:
+        /// sirve para las descargas y para volver al listado tal como estaba.
+        /// </summary>
+        public Dictionary<string, string?> Ruta(EntidadMaestra entidad)
+        {
+            var ruta = new Dictionary<string, string?>();
+            void Poner(string clave, string? valor)
+            {
+                if (!string.IsNullOrWhiteSpace(valor))
+                    ruta[clave] = valor.Trim();
+            }
+            static string Si(bool valor) => valor ? "true" : string.Empty;
+            static string? Numero(decimal? valor) => valor?.ToString(CultureInfo.InvariantCulture);
+            static string? Entero(int? valor) => valor?.ToString(CultureInfo.InvariantCulture);
+
+            Poner(nameof(SearchTerm), SearchTerm);
+            Poner(nameof(OrderBy), OrderBy);
+            Poner(nameof(OrderDirection), OrderDirection);
+            if (entidad is EntidadMaestra.Cliente or EntidadMaestra.Proveedor)
+            {
+                Poner(nameof(MostrarInactivos), Si(MostrarInactivos));
+                Poner(nameof(SoloInactivos), Si(SoloInactivos));
+            }
+            if (entidad == EntidadMaestra.Cliente)
+            {
+                Poner(nameof(TipoDocumento), TipoDocumento);
+                Poner(nameof(ConCreditosActivos), ConCreditosActivos?.ToString().ToLowerInvariant());
+                Poner(nameof(PuntajeMinimo), Numero(PuntajeMinimo));
+                Poner(nameof(NivelRiesgoFiltro), NivelRiesgoFiltro);
+            }
+            if (entidad == EntidadMaestra.Producto)
+            {
+                Poner(nameof(CategoriaId), Entero(CategoriaId));
+                Poner(nameof(MarcaId), Entero(MarcaId));
+                Poner(nameof(StockBajo), Si(StockBajo));
+                Poner(nameof(SoloActivos), Si(SoloActivos));
+                Poner(nameof(ListaPrecioId), Entero(ListaPrecioId));
+            }
+            return ruta;
+        }
     }
 
     /// <summary>
@@ -102,6 +144,26 @@ namespace TheBuryProject.Services.Planillas
                 case EntidadMaestra.Producto:
                     var filas = (await _catalogo.ObtenerCatalogoAsync(Catalogo(filtro))).Filas.ToList();
                     return filas.Count > maximo ? ([], filas.Count) : (filas.Select(f => f.ProductoId).ToList(), filas.Count);
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(entidad), entidad, null);
+            }
+        }
+
+        /// <summary>Cuántos registros trae lo filtrado (lo que muestra el listado, sin paginar).</summary>
+        public async Task<int> ContarAsync(EntidadMaestra entidad, FiltroPlanilla filtro)
+        {
+            switch (entidad)
+            {
+                case EntidadMaestra.Cliente:
+                    return await ContarClientesAsync(filtro);
+                case EntidadMaestra.Proveedor:
+                    return (await ProveedoresAsync(filtro)).Count;
+                case EntidadMaestra.Producto:
+                    return (await _catalogo.ObtenerCatalogoAsync(Catalogo(filtro))).Filas.Count();
+                case EntidadMaestra.Categoria:
+                case EntidadMaestra.Marca:
+                    var (categorias, marcas) = await _lookup.GetCategoriasYMarcasAsync();
+                    return entidad == EntidadMaestra.Categoria ? categorias.Count(c => !c.IsDeleted) : marcas.Count(m => !m.IsDeleted);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(entidad), entidad, null);
             }

@@ -79,7 +79,8 @@ namespace TheBuryProject.Services.CalidadDatos
         /// Planilla de corrección de lo filtrado: una fila por registro con sus datos editables y la firma. Devuelve el total y
         /// null si pasa de <see cref="MaximoFilas"/> (no se podría volver a subir entera).
         /// </summary>
-        public async Task<(ArchivoCsv? Archivo, int Total)> ExportarCorreccionAsync(FiltroCalidadDatos filtro, CancellationToken ct = default)
+        public async Task<(ArchivoPlanilla? Archivo, int Total)> ExportarCorreccionAsync(
+            FiltroCalidadDatos filtro, FormatoPlanilla formato = FormatoPlanilla.Csv, CancellationToken ct = default)
         {
             var (total, registros) = await _calidad.TodosAsync(filtro, MaximoFilas, ct);
             if (total > MaximoFilas)
@@ -87,7 +88,7 @@ namespace TheBuryProject.Services.CalidadDatos
 
             var problemas = registros.ToDictionary(r => r.Id, r => CalidadDatosUi.ListaEnFrase(r.Inconsistencias.Select(i => i.Descripcion)));
             var contenido = await _planillas.ArmarAsync(Perfil, filtro.Entidad, registros.Select(r => r.Id).ToList(), problemas, ct);
-            return (new ArchivoCsv(EscritorPlanilla.Csv(contenido), NombreArchivo(filtro.Entidad, "para-corregir")), total);
+            return (EscritorPlanilla.Escribir(formato, $"calidad-{Plural(filtro.Entidad)}-para-corregir", contenido), total);
         }
 
         // ---- Vista previa, aplicar y descartar ------------------------------------------------------------------------------
@@ -128,6 +129,8 @@ namespace TheBuryProject.Services.CalidadDatos
         private static string Fecha(DateTime utc) => utc.AHoraComercial().ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture);
 
         private static string NombreArchivo(EntidadMaestra entidad, string tipo) =>
-            $"calidad-{CalidadDatosUi.Plural(entidad).ToLowerInvariant().Replace('í', 'i')}-{tipo}-{DateTime.UtcNow.AHoraComercial():yyyyMMdd-HHmm}.csv";
+            $"calidad-{Plural(entidad)}-{tipo}-{DateTime.UtcNow.AHoraComercial():yyyyMMdd-HHmm}.csv";
+
+        private static string Plural(EntidadMaestra entidad) => CalidadDatosUi.Plural(entidad).ToLowerInvariant().Replace('í', 'i');
     }
 }

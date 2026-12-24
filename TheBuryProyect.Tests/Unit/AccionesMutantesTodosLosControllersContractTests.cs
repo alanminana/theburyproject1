@@ -26,6 +26,11 @@ public class AccionesMutantesTodosLosControllersContractTests
         ["MercadoLibreWebhookController.Recibir"] = "webhook externo anónimo (firma pendiente, diferido por el usuario)",
         ["DiagnosticoController.*"] = "solo SuperAdmin y solo Development",
         ["MonedaVisualizacionController.Cambiar"] = "preferencia personal de visualización (ARS/USD) del propio usuario: no cambia importes ni operaciones",
+        // Planillas: el permiso depende del maestro de la planilla (clientes, proveedores o productos). Cada acción exige en el
+        // handler ver el maestro, su «importar» y su edición (PlanillasController.PuedeCambiar); lo prueba PlanillasHttpTests.
+        ["PlanillasController.Subir"] = "exige <maestro>.importar y la edición del maestro dentro del handler",
+        ["PlanillasController.Aplicar"] = "exige <maestro>.importar y la edición del maestro dentro del handler",
+        ["PlanillasController.Descartar"] = "exige <maestro>.importar y la edición del maestro dentro del handler",
     };
 
     private static bool EsExcepcion(Type t, MethodInfo m) =>

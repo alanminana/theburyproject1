@@ -120,7 +120,7 @@
     else
     {
         <div class="erp-listado__region" role="region" aria-label="@CalidadDatosUi.Plural(f.Entidad) @(resueltas ? "con datos resueltos" : "con datos por completar")" tabindex="0">
-            <table class="erp-tabla erp-listado__tabla calidad-tabla" data-erp-cards>
+            <table class="erp-tabla erp-listado__tabla planilla-tabla calidad-tabla" data-erp-cards>
                 <thead>
                     <tr>
                         <th scope="col" data-card="title">@(f.Entidad switch { EntidadMaestra.Cliente => "Cliente", EntidadMaestra.Proveedor => "Proveedor", EntidadMaestra.Producto => "Producto", EntidadMaestra.Categoria => "Categoría", _ => "Marca" })</th>

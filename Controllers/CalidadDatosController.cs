@@ -4,6 +4,7 @@ using TheBuryProject.Filters;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.CalidadDatos;
+using TheBuryProject.Services.Planillas;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Controllers
@@ -46,12 +47,13 @@ namespace TheBuryProject.Controllers
         }
 
         /// <summary>
-        /// Descarga en CSV de lo filtrado: <c>tipo=correccion</c> es la planilla para corregir (exige además poder corregir);
-        /// si no, la lista de datos a completar o revisar.
+        /// Descarga de lo filtrado: <c>tipo=correccion</c> es la planilla para corregir (exige además poder corregir), en CSV o, con
+        /// <c>formato=Excel</c>, como libro de Excel; si no, la lista de datos a completar o revisar (CSV).
         /// </summary>
         [HttpGet]
         [PermisoRequerido(Modulo = "calidaddatos", Accion = "export")]
-        public async Task<IActionResult> Exportar(FiltroCalidadDatos filtro, string? tipo, CancellationToken ct = default)
+        public async Task<IActionResult> Exportar(FiltroCalidadDatos filtro, string? tipo, FormatoPlanilla formato = FormatoPlanilla.Csv,
+            CancellationToken ct = default)
         {
             filtro = Validado(filtro) with { Pagina = 1 };
             if (!CalidadDatosUi.PuedeVer(User, filtro.Entidad))
@@ -60,14 +62,16 @@ namespace TheBuryProject.Controllers
             {
                 if (!User.TienePermiso("calidaddatos", "correct") || !PuedeEditar(filtro.Entidad))
                     return Forbid();
-                var (planilla, total) = await _correccion.ExportarCorreccionAsync(filtro, ct);
+                if (!Enum.IsDefined(formato))
+                    return BadRequest();
+                var (planilla, total) = await _correccion.ExportarCorreccionAsync(filtro, formato, ct);
                 if (planilla == null)
                 {
                     TempData["Error"] = $"Lo filtrado tiene {total:N0} registros y la planilla admite hasta {CorreccionCsvService.MaximoFilas:N0}: "
                         + "filtrá por lo que falta o por estado antes de descargarla.";
                     return RedirectToAction(nameof(Corregir), RutaFiltro(filtro));
                 }
-                return File(planilla.Contenido, "text/csv; charset=utf-8", planilla.Nombre);
+                return File(planilla.Contenido, planilla.TipoContenido, planilla.Nombre);
             }
 
             var lista = await _correccion.ExportarDiagnosticoAsync(filtro, ct);
