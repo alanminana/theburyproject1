@@ -66,10 +66,10 @@ namespace TheBuryProject.Services
             var comisionMonto = Math.Round(canal.PrecioCanal * config.ComisionEstimadaPorcentaje / 100m, 2);
             var envio = config.CostoEnvioEstimado;
             var neto = canal.PrecioCanal - comisionMonto - envio;
-            var ganancia = neto - canal.Costo;
+            decimal? ganancia = canal.Costo > 0 ? neto - canal.Costo : null;
 
-            decimal? rentabilidad = canal.Costo > 0
-                ? Math.Round(ganancia / canal.Costo * 100m, 2)
+            decimal? rentabilidad = ganancia.HasValue
+                ? Math.Round(ganancia.Value / canal.Costo * 100m, 2)
                 : null;
 
             return new MercadoLibreDesglosePrecio(

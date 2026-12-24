@@ -223,6 +223,29 @@ public class PrecioServiceBatchTests : IDisposable
     }
 
     [Fact]
+    public async Task Simular_SinCosto_ElMargenNoSeConoce_YNoSeAdvierteComoNegativo()
+    {
+        // 0 = «Sin costo» (D-15, DEC-02): la vista previa muestra «—» en vez de un margen de 0 %.
+        var prod = await SeedProductoAsync(precioCompra: 0m);
+        var lista = await SeedListaAsync();
+        await SeedPrecioVigenteAsync(prod.Id, lista.Id, precio: 100m, costo: 0m);
+
+        var batch = await _service.SimularCambioMasivoAsync(
+            nombre: "Sube 10%",
+            tipoCambio: TipoCambio.PorcentajeSobrePrecioActual,
+            tipoAplicacion: TipoAplicacion.Aumento,
+            valorCambio: 10m,
+            listasIds: new List<int> { lista.Id },
+            productoIds: new List<int> { prod.Id });
+
+        var item = await _context.PriceChangeItems.FirstAsync(i => i.BatchId == batch.Id);
+        Assert.Equal(110m, item.PrecioNuevo);
+        Assert.Null(item.MargenAnterior);
+        Assert.Null(item.MargenNuevo);
+        Assert.False(item.TieneAdvertencia);
+    }
+
+    [Fact]
     public async Task Simular_ProductoSinPrecioEnLista_OmiteItem()
     {
         var prod = await SeedProductoAsync();

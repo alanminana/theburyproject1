@@ -71,23 +71,46 @@
             setMoney(cfg.ivaVentaOut, final_ - neto);
         }
 
+        // Sin costo cargado (0 = «Sin costo», D-15 y DEC-02) la ganancia no se conoce: los campos quedan vacíos en vez de
+        // mostrar el precio entero como ganancia y un 0 % que, al cargar el costo después, llevaría el precio al costo.
+        function margenDesconocido() {
+            if (montoGanancia) { montoGanancia.value = ''; montoGanancia.placeholder = 'Sin costo'; }
+            if (margenPct) { margenPct.value = ''; margenPct.placeholder = 'Sin costo'; }
+        }
+
+        function margenConocido() {
+            if (montoGanancia) montoGanancia.placeholder = '';
+            if (margenPct) margenPct.placeholder = '';
+        }
+
         // origen: qué campo disparó el cambio, para evitar cálculos circulares.
-        // 'costo'       → ganancia % manda: recalcula ganancia $ y precio final.
+        // 'costo'       → ganancia % manda: recalcula ganancia $ y precio final. Con el % vacío (no se conocía porque
+        //                 faltaba el costo) y un precio cargado, manda el precio, como en 'precioFinal'.
         // 'ganancia'    → ganancia $ manda: recalcula % y precio final.
         // 'precioFinal' → precio manual manda: recalcula ganancia real ($ y %).
         // 'alicuota'    → solo desglose: el precio final no cambia.
         function calcular(origen) {
             var costoReal = renderCompraYCosto();
 
+            if (origen === 'costo' && margenPct && String(margenPct.value).trim() === '' && toNumber(precioFinal) > 0) {
+                origen = 'precioFinal';
+            }
+
             if (origen === 'precioFinal') {
-                var gananciaReal = toNumber(precioFinal) - costoReal;
-                if (montoGanancia) montoGanancia.value = gananciaReal.toFixed(2);
-                if (margenPct) margenPct.value = costoReal > 0 ? ((gananciaReal / costoReal) * 100).toFixed(2) : '0.00';
+                if (costoReal > 0) {
+                    var gananciaReal = toNumber(precioFinal) - costoReal;
+                    margenConocido();
+                    if (montoGanancia) montoGanancia.value = gananciaReal.toFixed(2);
+                    if (margenPct) margenPct.value = ((gananciaReal / costoReal) * 100).toFixed(2);
+                } else {
+                    margenDesconocido();
+                }
             } else if (origen === 'ganancia') {
                 var gananciaPesos = toNumber(montoGanancia);
                 precioFinal.value = (costoReal + gananciaPesos).toFixed(2);
-                if (margenPct) margenPct.value = costoReal > 0 ? ((gananciaPesos / costoReal) * 100).toFixed(2) : '0.00';
+                if (margenPct) margenPct.value = costoReal > 0 ? ((gananciaPesos / costoReal) * 100).toFixed(2) : '';
             } else if (origen !== 'alicuota') {
+                margenConocido();
                 var ganancia = costoReal * (toNumber(margenPct) / 100);
                 if (montoGanancia) montoGanancia.value = ganancia.toFixed(2);
                 precioFinal.value = (costoReal + ganancia).toFixed(2);

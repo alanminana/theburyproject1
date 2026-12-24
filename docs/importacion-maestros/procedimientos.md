@@ -11,7 +11,8 @@ Los comandos usan la DLL publicada del ERP (`TheBuryProyect.dll`) y la cadena de
 3. **Base nueva con las migraciones y los datos iniciales del ERP:** `dotnet TheBuryProyect.dll --migrate`. El importador se niega si faltan migraciones, si falta una alícuota de IVA que el paquete usa, si falta una marca sembrada que reutiliza (SAM, LG, WHI) o si falta el límite de crédito del puntaje 0.
 4. **Condición fiscal por defecto de la empresa**, solo si la migración `ClienteCondicionIva` se va a aplicar sobre una base que ya tiene clientes. Revisala en Datos de la empresa antes de migrar.
    - Con ella se completa la condición frente al IVA de los clientes existentes, la misma que hasta ahora se imprimía para todos. Se aceptan CF o Consumidor final, RI o Responsable inscripto, Monotributista o Monotributo, y Exento.
-   - Si está vacía o dice otra cosa, todos los clientes existentes quedan «pendiente de determinar». No se les puede facturar hasta completarla, uno por uno o con la planilla de Calidad de datos.
+   - Si está vacía o dice otra cosa, todos los clientes existentes quedarían «pendiente de determinar» y no se les podría facturar hasta completarla. Por eso el arranque y `--migrate` **no aplican la migración** en ese caso: se detienen con un mensaje que lo explica, sin modificar nada.
+   - Para seguir, cargala en Configuración › Datos y documentos › Documentos › Más › Datos de la empresa › «Condición fiscal del cliente». Si el propietario decide dejarlos pendientes y completarlos uno por uno o con la planilla de Calidad de datos, habilitá `Database__AllowCondicionIvaPendiente=true` solo para esa ejecución.
    - En una base nueva para importar no hace falta: los clientes importados traen su propia condición.
 5. **Grilla de límites de crédito.** Configurala antes de importar, en la configuración del crédito personal (`ConfiguracionPago/CreditoPersonal`, límites por puntaje).
    - Los clientes activos entran con puntaje 0, que en lo sembrado vale $200.000 (DEC-13).
@@ -66,7 +67,7 @@ Cada corrida que aplica queda en `ImportacionLotes`, con su detalle por fila en 
 
 1. Verificá en el informe de `aplicar` que las cantidades coinciden con las de `manifest.json` → `cantidades` (normalizados por entidad).
 2. Abrí Configuración › Datos y documentos › «Calidad de datos». Ahí está lo que falta completar, filtrable por entidad, regla y gravedad. El procedimiento sigue en [calidad-datos.md](calidad-datos.md).
-3. Con el costo confirmado (DEC-02), se carga con la planilla de productos (columna «Costo con IVA», que exige el permiso de aplicar precios). El costo original del sistema anterior queda en `RegistrosOrigen.DatosOrigen`.
+3. Con el costo confirmado (DEC-02), se carga con la planilla de productos (columna «Compra con IVA», que exige el permiso de aplicar precios) o desde el modal de edición del producto. En el modal, cargar el costo de un producto sin costo no cambia su precio de venta: se calcula la ganancia. El costo original del sistema anterior queda en `RegistrosOrigen.DatosOrigen`.
 
 ## Si `aplicar` se corta o falla
 

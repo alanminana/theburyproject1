@@ -1603,9 +1603,10 @@ public class PrecioService : IPrecioService
                     ? (diferencia / precioActual.Precio) * 100
                     : 0;
 
-                var margenNuevo = precioActual.Costo > 0
+                // Sin costo (0 = «Sin costo», D-15) el margen no se conoce: la vista previa muestra «—» en vez de 0 %.
+                decimal? margenNuevo = precioActual.Costo > 0
                     ? ((precioNuevo - precioActual.Costo) / precioActual.Costo) * 100
-                    : 0;
+                    : null;
 
                 var item = new PriceChangeItem
                 {
@@ -1622,7 +1623,7 @@ public class PrecioService : IPrecioService
                     PrecioAnteriorUsd = precioActual.PrecioUsd,
                     PrecioNuevoUsd = referencia.Usd(precioNuevo),
                     CostoUsd = precioActual.CostoUsd,
-                    MargenAnterior = precioActual.MargenPorcentaje,
+                    MargenAnterior = precioActual.Costo > 0 ? precioActual.MargenPorcentaje : null,
                     MargenNuevo = margenNuevo
                 };
 

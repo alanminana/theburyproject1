@@ -80,6 +80,11 @@ Límite: la base de origen no tiene ventas, así que las pantallas se probaron s
 `Database__AllowDolarizacionFase4=true` en `migrate`. `docker-compose.yml` no la pasa. Habilita solo el esquema, no la operación en dólares,
 y requiere autorización del propietario y respaldo probado.
 
+**Condición frente al IVA de los clientes** (`ClienteCondicionIva`): sobre una base con clientes, el arranque y `--migrate` se niegan a
+aplicarla si la condición fiscal del cliente por defecto de la empresa está vacía o no se reconoce, porque todos quedarían «pendiente de
+determinar» y sin poder facturarse. Se carga esa condición antes de migrar o, si el propietario decide dejarlos pendientes,
+`Database__AllowCondicionIvaPendiente=true` en esa ejecución ([importacion-maestros/procedimientos.md](importacion-maestros/procedimientos.md)).
+
 ## Pruebas
 
 - `Unit/CompatibilidadEsquemaTests`, `Integration/EsquemaIncompatibleHttpTests`: sin SQL Server.

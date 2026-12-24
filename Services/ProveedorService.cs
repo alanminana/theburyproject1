@@ -319,7 +319,7 @@ namespace TheBuryProject.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error al verificar existencia de CUIT {Cuit}", cuit);
+                _logger.LogError(ex, "Error al verificar si el CUIT ya está registrado (proveedor excluido {ExcludeId})", excludeId);
                 throw;
             }
         }

@@ -4,6 +4,7 @@
     var lista = Model?.OrderByDescending(p => p.EstaAgotado).ThenBy(p => p.PorcentajeStockMinimo).ToList()
                 ?? new List<TheBuryProject.ViewModels.ProductoCriticoViewModel>();
     var agotados = lista.Count(p => p.EstaAgotado);
+    var sinCosto = lista.Count(p => !p.CostoRegistrado && p.StockActual > 0);
 }
 
 <div class="inv-screen inv-page">
@@ -34,7 +35,15 @@
         <dl class="inv-panel inv-resumen">
             <div><dt>Agotados</dt><dd class="@(agotados > 0 ? "inv-text-danger" : null)">@agotados</dd></div>
             <div><dt>Bajo el mínimo</dt><dd>@(lista.Count - agotados)</dd></div>
-            <div><dt>Valor en riesgo</dt><dd>$ @lista.Sum(p => p.ValorInventario).ToString("N0")</dd></div>
+            <div>
+                <dt>Valor en riesgo</dt>
+                <dd>$ @lista.Sum(p => p.ValorInventario).ToString("N0")
+                    @if (sinCosto > 0)
+                    {
+                        <span class="inv-ayuda-texto">Quedan fuera @sinCosto sin costo registrado.</span>
+                    }
+                </dd>
+            </div>
         </dl>
 
         <section class="inv-panel inv-panel--tabla" aria-label="Productos críticos">
@@ -63,7 +72,7 @@
                                     <p class="inv-ayuda-texto">@(p.EstaAgotado ? "Agotado" : $"{p.PorcentajeStockMinimo:N0} % del mínimo")</p>
                                 </td>
                                 <td data-label="Reposición sugerida" class="inv-col-num">@(p.CantidadSugeridaReposicion.HasValue ? p.CantidadSugeridaReposicion.Value.ToString("N0") : "—")</td>
-                                <td data-label="Valor en inventario" class="inv-col-num">$ @p.ValorInventario.ToString("N2")</td>
+                                <td data-label="Valor en inventario" class="inv-col-num">@(p.CostoRegistrado ? "$ " + p.ValorInventario.ToString("N2") : "Sin costo")</td>
                                 <td data-label="Última venta">
                                     @(p.UltimaVenta.HasValue ? p.UltimaVenta.Value.AHoraComercial().ToString("dd/MM/yyyy") : "Sin ventas")
                                     @if (p.DiasDesdeUltimaVenta > 0)

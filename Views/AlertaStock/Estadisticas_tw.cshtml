@@ -39,7 +39,15 @@
         <div><dt>Tiempo promedio de resolución</dt><dd>@Model.PromedioResolucionDias.ToString("N1") días</dd></div>
         <div><dt>Productos afectados</dt><dd>@Model.ProductosAfectados</dd></div>
         @* Mismo cálculo que «Valor en riesgo» de Productos críticos (crítico + agotado). *@
-        <div><dt>Valor en riesgo</dt><dd>$ @Model.ValorTotalStockCritico.ToString("N0")</dd></div>
+        <div>
+            <dt>Valor en riesgo</dt>
+            <dd>$ @Model.ValorTotalStockCritico.ToString("N0")
+                @if (Model.ProductosSinCostoStockCritico > 0)
+                {
+                    <span class="inv-ayuda-texto">Quedan fuera @Model.ProductosSinCostoStockCritico sin costo registrado.</span>
+                }
+            </dd>
+        </div>
     </dl>
 
     <div class="inv-grid-2">

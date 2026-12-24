@@ -199,8 +199,8 @@ namespace TheBuryProject.Services
             if (transaccionCuil != null)
                 await transaccionCuil.CommitAsync();
 
-            _logger.LogInformation("Cliente creado - Id {ClienteId} - Documento {TipoDocumento} {NumeroDocumento}",
-                cliente.Id, cliente.TipoDocumento, cliente.NumeroDocumento);
+            // Sin el número de documento: el log no lleva datos personales.
+            _logger.LogInformation("Cliente creado - Id {ClienteId} - Documento {TipoDocumento}", cliente.Id, cliente.TipoDocumento);
 
             return cliente;
         }

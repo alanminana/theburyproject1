@@ -73,6 +73,7 @@ function html() {
 <button type="button" data-prod-edit-id="7">Editar 7</button>
 <button type="button" data-prod-edit-id="8">Editar 8</button>
 <button type="button" data-prod-edit-id="9">Editar 9</button>
+<button type="button" data-prod-edit-id="10">Editar 10</button>
 <dialog id="modal-editar-producto">
   <div id="prod-edit-validation-summary" class="hidden"><span id="prod-edit-validation-text"></span></div>
   <form id="form-editar-producto" method="post" action="/Producto/EditAjax/0">
@@ -107,6 +108,9 @@ const PRODUCTOS = {
     // Venta bajo el costo (permitida con advertencia): el margen calculado al abrir es negativo.
     9: { ...BASE_PRODUCTO, id: 9, rowVersion: 'CCCC', codigo: 'P9', nombre: 'Producto 9', precioCompra: 1000, precioVenta: 900,
          costoEnvio: 0, percepcionesCompra: 0, otrosCostosCompra: 0 },
+    // Sin costo cargado (0 = «Sin costo», como los importados con DEC-02): la ganancia no se conoce.
+    10: { ...BASE_PRODUCTO, id: 10, rowVersion: 'DDDD', codigo: 'P10', nombre: 'Producto 10', precioCompra: 0, precioVenta: 50000,
+          costoEnvio: 0, percepcionesCompra: 0, otrosCostosCompra: 0 },
 };
 
 /** @param {import('playwright/test').Page} page */
@@ -221,6 +225,30 @@ test.describe('Editar producto: el costo real no se pierde (P0-1)', () => {
         expect(posts).toHaveLength(1);
         expect(campo(posts[0].body, 'PrecioCompra')).toBe('1000.00');
         expect(campo(posts[0].body, 'PrecioVenta')).toBe('900');
+    });
+
+    test('sin costo cargado: no muestra el precio como ganancia y cargar el costo después no cambia el precio', async ({ page }) => {
+        const posts = await preparar(page);
+        await abrir(page, 10);
+        await expect(page.locator('#prod-edit-precioFinal')).toHaveValue('50000');
+        await expect(page.locator('#prod-edit-montoGanancia')).toHaveValue('');
+        await expect(page.locator('#prod-edit-margenPorcentaje')).toHaveValue('');
+        await expect(page.locator('#prod-edit-margenPorcentaje')).toHaveAttribute('placeholder', 'Sin costo');
+
+        await page.fill('#prod-edit-precioCompra', '30000');
+        await expect(oculto(page)).toHaveValue('30000.00');
+        await expect(page.locator('#prod-edit-precioFinal')).toHaveValue('50000');
+        await expect(page.locator('#prod-edit-montoGanancia')).toHaveValue('20000.00');
+        await expect(page.locator('#prod-edit-margenPorcentaje')).toHaveValue('66.67');
+        await expect(page.locator('#prod-edit-margenPorcentaje')).toHaveAttribute('placeholder', '');
+
+        // Con el costo ya conocido, el % vuelve a mandar.
+        await page.fill('#prod-edit-margenPorcentaje', '50');
+        await expect(page.locator('#prod-edit-precioFinal')).toHaveValue('45000.00');
+        await page.fill('#prod-edit-precioFinal', '50000');
+        await guardar(page);
+        expect(campo(posts[0].body, 'PrecioCompra')).toBe('30000.00');
+        expect(campo(posts[0].body, 'PrecioVenta')).toBe('50000');
     });
 
     test('la vista no limita el margen a 0, ni en el alta ni en la edición', () => {

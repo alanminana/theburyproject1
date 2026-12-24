@@ -130,6 +130,9 @@ namespace TheBuryProject.ViewModels
         public decimal PromedioReposicionSugerida { get; set; }
         public decimal ValorTotalStockCritico { get; set; }
 
+        /// <summary>Productos con stock en riesgo y sin costo cargado (0 = «Sin costo», D-15): quedan fuera del valor.</summary>
+        public int ProductosSinCostoStockCritico { get; set; }
+
         // Listas detalladas (para vistas adicionales si se requieren)
         public List<AlertaStockViewModel> UltimasAlertas { get; set; } = new();
         public List<ProductoAlertaViewModel> ProductosMasAlertas { get; set; } = new();
@@ -199,6 +202,8 @@ namespace TheBuryProject.ViewModels
         // Propiedades calculadas
         public decimal PorcentajeStockMinimo => StockMinimo == 0 ? 0 : (StockActual / StockMinimo) * 100;
         public decimal ValorInventario => StockActual * PrecioCompra;
+        /// <summary>0 = «Sin costo» (D-15): el valor en inventario no se conoce.</summary>
+        public bool CostoRegistrado => PrecioCompra > 0m;
         public bool EstaAgotado => StockActual <= 0;
     }
 }

@@ -54,7 +54,7 @@ El catálogo está en código (`Services/CalidadDatos/CatalogoReglasCalidad.cs`)
 | `PRV-RAZON-INVALIDA` | Proveedor | Advertencia | Razón social con 5 o más dígitos seguidos (parece un teléfono o documento) | — |
 | `PRV-TEL-INVALIDO` | Proveedor | Advertencia | Teléfono con formato inválido | — |
 | `PRV-EMAIL-INVALIDO` | Proveedor | Advertencia | Email con formato inválido | — |
-| `PRD-COSTO-PENDIENTE` | Producto | Pendiente | Sin costo: no entra en márgenes ni en rentabilidad | — (no bloquea la venta, por decisión del propietario) |
+| `PRD-COSTO-PENDIENTE` | Producto | Pendiente | Sin costo: no entra en márgenes ni en rentabilidad (ver «Costo sin cargar» abajo) | — (no bloquea la venta, por decisión del propietario) |
 | `PRD-PRECIO-FALTANTE` | Producto | Pendiente | Sin precio de venta | — |
 | `PRD-SUBCAT-FALTANTE` | Producto | Pendiente | El subrubro de origen no existía (de origen) | — |
 | `PRD-PRECIO-DESACTUALIZADO` | Producto | Advertencia | El precio importado no se actualizaba desde antes de 2025 (de origen) | — |
@@ -65,6 +65,13 @@ El catálogo está en código (`Services/CalidadDatos/CatalogoReglasCalidad.cs`)
 | `CAT-NOMBRE-DUPLICADO` | Categoría | Advertencia | Otra categoría con el mismo padre y el mismo nombre | — |
 | `CAT-PADRE-INACTIVO` | Categoría | Advertencia | Categoría activa con el padre inactivo | — |
 | `MAR-NOMBRE-DUPLICADO` | Marca | Advertencia | Otra marca con el mismo padre y el mismo nombre | — |
+
+**Costo sin cargar (DEC-02: un costo desconocido nunca se trata como cero).** El costo 0 significa «Sin costo», la convención que el ERP ya usaba en reportes, catálogo, valoración y kardex. Además:
+- El modal de edición del producto deja vacíos la ganancia y el margen («Sin costo») en vez de mostrar el precio entero como ganancia. Al cargar el costo después, el precio de venta no cambia: se calcula la ganancia.
+- La publicación de Mercado Libre no estima ganancia ni rentabilidad sin costo.
+- En las alertas de stock (Productos críticos y Estadísticas), el «Valor en riesgo» dice cuántos productos sin costo quedan fuera, y cada fila muestra «Sin costo».
+- La vista previa de un lote de precios muestra «—» en el margen.
+- Siguen mostrando $ 0 o 0 % para un costo en 0, como antes de esta tanda: costo y margen de listas de precios, «Fijar precio», historial de precios y su Excel, ficha del proveedor, precios en dólares y la columna «Costo de ficha» del Excel de valoración.
 
 **Cómo se mantienen al día las inconsistencias:**
 - Se detectan al guardar por cualquier camino: formularios, «Completar datos», lotes de precios o la planilla de corrección.
