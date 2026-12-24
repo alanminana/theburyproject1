@@ -1,5 +1,5 @@
 {
-  "ultimaMigracion": "20261223181742_AddClienteTiempoTrabajo",
+  "ultimaMigracion": "20261224030518_ImportacionMaestrosYCalidadDatos",
   "grupos": [
     {
       "severidad": "cosmética",
@@ -13,6 +13,7 @@
         {"clase": "COLUMNA", "objeto": "AlertasCobranza.NotificacionesEnviadas", "propiedad": "DEFAULT", "esperado": "(sin DEFAULT)", "fisico": "0"},
         {"clase": "COLUMNA", "objeto": "AspNetUsers.Activo", "propiedad": "DEFAULT", "esperado": "(sin DEFAULT)", "fisico": "0"},
         {"clase": "COLUMNA", "objeto": "AspNetUsers.FechaCreacion", "propiedad": "DEFAULT", "esperado": "(sin DEFAULT)", "fisico": "'0001-01-01T00:00:00.0000000'"},
+        {"clase": "COLUMNA", "objeto": "Clientes.CondicionIva", "propiedad": "DEFAULT", "esperado": "(sin DEFAULT)", "fisico": "9"},
         {"clase": "COLUMNA", "objeto": "Clientes.EstadoCrediticio", "propiedad": "DEFAULT", "esperado": "(sin DEFAULT)", "fisico": "0"},
         {"clase": "COLUMNA", "objeto": "Clientes.NivelRiesgo", "propiedad": "DEFAULT", "esperado": "(sin DEFAULT)", "fisico": "3"},
         {"clase": "COLUMNA", "objeto": "ConfiguracionCreditoPersonalCuotas.FinanciarGastosDolares", "propiedad": "DEFAULT", "esperado": "(sin DEFAULT)", "fisico": "0"},

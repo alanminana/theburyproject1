@@ -29,7 +29,7 @@ El detalle queda en `esquema.jsonl.informe.txt`. La prueba falla si hay diferenc
 |---|---|---|
 | **NUEVA** | No está en la línea base, o estaba con otro valor | Investigarla antes de migrar o desplegar |
 | **RESUELTA** | Era conocida y ya no aparece | Quitarla de `scripts/qa/esquema/linea-base.json` |
-| **CONOCIDA** | Una de las 163 aceptadas, con severidad y motivo | Nada |
+| **CONOCIDA** | Una de las 164 aceptadas, con severidad y motivo | Nada |
 
 - **La base está en una versión anterior** (por ejemplo, 145 de 164 migraciones): usar el código de *esa* versión no es posible, porque no trae esta herramienta. Migrar una base vacía hasta la misma migración
   (`dotnet ef database update <migración>` en un SQL Server descartable), exportarla y compararlas entre sí con `$env:QA_ESQUEMA_REFERENCIA = 'referencia.jsonl'`. Así no interviene la línea base.

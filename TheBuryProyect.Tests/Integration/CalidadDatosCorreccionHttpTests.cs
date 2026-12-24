@@ -461,6 +461,34 @@ public class CalidadDatosCorreccionHttpTests : IClassFixture<CustomWebApplicatio
     }
 
     [Fact]
+    public async Task LaVistaPreviaDeOtroUsuario_NoSeVeNiSeAplica()
+    {
+        await _factory.SeedUserWithCalidadCorregirAsync();
+        var proveedor = await ProveedorAsync("Ajenoqa SA");
+        var lote = new ImportacionLote
+        {
+            Tipo = TipoImportacionLote.Correccion, Estado = EstadoImportacionLote.Simulado, Entidad = EntidadMaestra.Proveedor,
+            ArchivoNombre = "ajena.csv", Usuario = "otro-usuario", Inicio = DateTime.UtcNow, Modificados = 1,
+            Items =
+            [
+                new ImportacionLoteItem
+                {
+                    Fila = 2, EntidadTipo = EntidadMaestra.Proveedor, EntidadId = proveedor.Id, Accion = AccionImportacionItem.Modificar,
+                    CambiosJson = "{\"Nombre\":\"Ajenoqa SA\",\"Cambios\":[{\"Clave\":\"Direccion\",\"Encabezado\":\"Dirección\",\"Antes\":\"\",\"Despues\":\"Calle Ajena 1\"}],\"Resuelve\":[],\"Aparece\":[]}",
+                },
+            ],
+        };
+        await CambiarAsync(db => { db.ImportacionLotes.Add(lote); return Task.CompletedTask; });
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/CalidadDatos/Correccion/{lote.Id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await AplicarAsync(client, lote.Id, EntidadMaestra.Proveedor)).StatusCode);
+        Assert.DoesNotContain("ajena.csv", await (await client.GetAsync("/CalidadDatos/Corregir?Entidad=Proveedor")).Content.ReadAsStringAsync());
+        Assert.Equal(EstadoImportacionLote.Simulado, await LeerAsync(db => db.ImportacionLotes.Where(l => l.Id == lote.Id).Select(l => l.Estado).SingleAsync()));
+        Assert.Null(await LeerAsync(db => db.Proveedores.Where(p => p.Id == proveedor.Id).Select(p => p.Direccion).SingleAsync()));
+    }
+
+    [Fact]
     public async Task Subir_SinAntiforgery_OSinPermisoDeCorregir_SeRechaza()
     {
         await _factory.SeedUserWithCalidadCorregirAsync();
