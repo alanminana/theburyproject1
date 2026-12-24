@@ -38,13 +38,15 @@ public sealed class ImportadorMaestrosTests : IAsyncLifetime
         await _factory.DisposeAsync();
     }
 
-    private async Task<InformeImportacionMaestros> EjecutarAsync(ModoImportacion modo, string? baseEsperada = "main", string? confirmacion = null)
+    private async Task<InformeImportacionMaestros> EjecutarAsync(
+        ModoImportacion modo, string? baseEsperada = "main", string? confirmacion = null, string[]? entidades = null)
     {
         var carpeta = _paquete.Escribir();
         using var scope = _factory.Services.CreateScope();
         var importador = scope.ServiceProvider.GetRequiredService<ImportadorMaestrosService>();
         return await importador.EjecutarAsync(new OpcionesImportacionMaestros(
-            carpeta, modo, baseEsperada, confirmacion ?? (modo == ModoImportacion.Aplicar ? _paquete.HashManifiesto() : null), TamanioLote: 2));
+            carpeta, modo, baseEsperada, confirmacion ?? (modo == ModoImportacion.Aplicar ? _paquete.HashManifiesto() : null), TamanioLote: 2,
+            Entidades: entidades));
     }
 
     private async Task<T> ConDbAsync<T>(Func<AppDbContext, Task<T>> consulta)
@@ -185,6 +187,77 @@ public sealed class ImportadorMaestrosTests : IAsyncLifetime
         Assert.Equal(antes[..6], despues[..6]);
         Assert.Equal("AVENIDA SINTETICA 456", await ConDbAsync(db => db.Clientes.Where(c => c.NumeroDocumento == "30111222").Select(c => c.Domicilio).SingleAsync()));
         Assert.Equal(0, segunda.Inconsistencias.GetValueOrDefault("CLI-DOM-PROVISIONAL")?.Detectadas ?? 0);
+    }
+
+    [Fact]
+    public async Task SoloProveedoresYClientes_ImportaEsaParte_YElRestoEntraDespuesConElMismoPaquete()
+    {
+        var informe = await EjecutarAsync(ModoImportacion.Aplicar, entidades: new[] { "clientes", "proveedores" });
+
+        Assert.True(informe.Exito, string.Join(" | ", informe.Errores.Concat(informe.Detalle)));
+        Assert.Equal(new[] { "proveedores", "clientes" }, informe.Entidades);
+        Assert.Equal(new[] { "clientes", "proveedores" }, informe.PorEntidad.Keys);
+        Assert.Contains(informe.Avisos, a => a.Contains("Solo se procesan: proveedores, clientes"));
+        Assert.Equal(2, informe.PorEntidad["proveedores"].Creados);
+        Assert.Equal(2, informe.PorEntidad["clientes"].Creados);
+        // Las inconsistencias se concilian solo con lo importado: nada de productos ni de catálogo.
+        Assert.All(informe.Inconsistencias, kv =>
+        {
+            Assert.Equal(0, kv.Value.SoloEsperadas);
+            Assert.Equal(0, kv.Value.SoloDetectadas);
+        });
+        Assert.DoesNotContain(informe.Inconsistencias.Keys, r => r.StartsWith("PRD-", StringComparison.Ordinal));
+        Assert.Equal(2, informe.Inconsistencias["PRV-CUIT-PROVISIONAL"].Detectadas);
+        Assert.Equal(1, informe.Inconsistencias["CLI-DOM-PROVISIONAL"].Detectadas);
+        await ConDbAsync(async db =>
+        {
+            Assert.Equal(0, await db.Productos.CountAsync());
+            Assert.False(await db.Categorias.AnyAsync(c => c.Codigo == "CAT0001"));
+            Assert.Equal(4, await db.RegistrosOrigen.CountAsync(r => r.SistemaOrigen == "SINTETICO"));
+            var lote = await db.ImportacionLotes.SingleAsync();
+            Assert.Equal(4, lote.TotalFilas);
+            Assert.Contains("\"Entidades\":[\"proveedores\",\"clientes\"]", lote.Resumen);
+            return 0;
+        });
+
+        // El resto, con el mismo paquete: lo ya importado queda sin cambios y entra el catálogo.
+        var resto = await EjecutarAsync(ModoImportacion.Aplicar);
+
+        Assert.True(resto.Exito, string.Join(" | ", resto.Errores.Concat(resto.Detalle)));
+        Assert.Equal(2, resto.PorEntidad["proveedores"].SinCambios);
+        Assert.Equal(2, resto.PorEntidad["clientes"].SinCambios);
+        Assert.Equal(2, resto.PorEntidad["productos"].Creados);
+        Assert.DoesNotContain(resto.Avisos, a => a.StartsWith("Solo se procesan", StringComparison.Ordinal));
+        Assert.Equal(10, await ConDbAsync(db => db.RegistrosOrigen.CountAsync(r => r.SistemaOrigen == "SINTETICO")));
+        Assert.Equal(2, await ConDbAsync(db => db.Clientes.CountAsync(c => c.Apellido == "SINTETICO")));
+    }
+
+    [Fact]
+    public async Task ProductosSinSuCatalogo_NoSeImportan_YNoSeEscribeNada()
+    {
+        var antes = await ConteosAsync();
+
+        var informe = await EjecutarAsync(ModoImportacion.Aplicar, entidades: new[] { "productos", "marcas" });
+
+        Assert.False(informe.Exito);
+        Assert.Contains(informe.Errores, e => e.Contains("productos necesita categorias, subcategorias"));
+        Assert.Empty(informe.PorEntidad);
+        Assert.Equal(antes, await ConteosAsync());
+    }
+
+    [Fact]
+    public async Task EntidadDesconocida_NoSeImporta_YNoSeEscribeNada()
+    {
+        var antes = await ConteosAsync();
+
+        var informe = await EjecutarAsync(ModoImportacion.Aplicar, entidades: new[] { "clientes", "ventas" });
+        var vacia = await EjecutarAsync(ModoImportacion.Simular, entidades: new[] { " ", "" });
+
+        Assert.False(informe.Exito);
+        Assert.Contains(informe.Errores, e => e.Contains("«ventas» no es una entidad del paquete"));
+        Assert.False(vacia.Exito);
+        Assert.Contains(vacia.Errores, e => e.Contains("No se eligió ninguna entidad"));
+        Assert.Equal(antes, await ConteosAsync());
     }
 
     [Fact]

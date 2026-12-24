@@ -48,6 +48,21 @@ El orden es fijo:
 
 El stock queda en 0, sin movimientos. No se importa ningún dato histórico: ni ventas, ni compras, ni saldos.
 
+### Importar de a partes
+
+`--entidades` elige qué parte del paquete se importa, con los nombres `categorias`, `subcategorias`, `marcas`, `proveedores`, `productos` y `clientes`, separados por coma. Sin la opción se importa todo. Por ejemplo, primero proveedores y clientes:
+
+```powershell
+dotnet TheBuryProyect.dll --importar-maestros --paquete $paquete --modo simular --entidades proveedores,clientes --informe simular.json
+dotnet TheBuryProyect.dll --importar-maestros --paquete $paquete --modo aplicar --entidades proveedores,clientes --base <nombre de la base> --confirmar $sha --informe aplicar.json
+```
+
+- El orden de la lista no importa: se respeta el orden fijo de arriba.
+- `subcategorias` necesita `categorias`, y `productos` necesita `categorias`, `subcategorias` y `marcas` en la misma corrida. Si falta alguna, no se importa nada. Incluir algo ya importado no cuesta nada: queda «sin cambios».
+- Los datos sembrados se exigen solo para lo que se importa: las alícuotas, para los productos; las marcas sembradas, para las marcas; el límite del puntaje 0, para los clientes.
+- Las inconsistencias se concilian solo con lo importado en la corrida.
+- El resto entra después con **el mismo paquete**, en otra corrida con o sin `--entidades`. Lo ya importado aparece como «sin cambios». Si el paquete se regeneró con otra decisión, lo ya importado aparece como «origen modificado» y no se pisa; se corrige en el ERP o con la planilla de Calidad de datos.
+
 ### Cómo leer el informe
 
 Por consola y en el `--informe` (JSON) sale, por entidad:
