@@ -259,15 +259,15 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
         }
 
         Assert.Equal([activo.Id], await BajarAsync(""));
-        Assert.Equal(new[] { activo.Id, inactivo.Id }.Order(), await BajarAsync("&MostrarInactivos=true"));
-        Assert.Equal([inactivo.Id], await BajarAsync("&SoloInactivos=true"));
+        Assert.Equal(new[] { activo.Id, inactivo.Id }.Order(), await BajarAsync("&Estado=todos"));
+        Assert.Equal([inactivo.Id], await BajarAsync("&Estado=inactivos"));
 
         // Lo mismo que la búsqueda del listado con ese filtro.
         using (var scope = _factory.Services.CreateScope())
         {
             var (listado, _, _) = await scope.ServiceProvider.GetRequiredService<IClienteService>().SearchPagedAsync(
                 "Bajarqa", null, null, null, null, null, null, null, page: 1, pageSize: 100);
-            Assert.Equal(listado.Select(c => c.Id).Order(), await BajarAsync("&MostrarInactivos=true"));
+            Assert.Equal(listado.Select(c => c.Id).Order(), await BajarAsync("&Estado=todos"));
         }
 
         var excel = await client.GetAsync("/Planillas/Bajar?entidad=Cliente&SearchTerm=Bajarqa");

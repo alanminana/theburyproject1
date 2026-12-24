@@ -18,9 +18,8 @@ namespace TheBuryProject.Services.Planillas
         public string? OrderBy { get; set; }
         public string? OrderDirection { get; set; }
 
-        // Clientes y proveedores: los inactivos no se listan salvo que se pidan.
-        public bool MostrarInactivos { get; set; }
-        public bool SoloInactivos { get; set; }
+        /// <summary>Clientes y proveedores: «activos» (por defecto), «inactivos» o «todos», como el listado.</summary>
+        public string? Estado { get; set; }
 
         // Clientes.
         public string? TipoDocumento { get; set; }
@@ -35,8 +34,8 @@ namespace TheBuryProject.Services.Planillas
         public bool SoloActivos { get; set; }
         public int? ListaPrecioId { get; set; }
 
-        /// <summary>Clientes: null = todos (con «Mostrar inactivos»), false = solo inactivos, true = solo activos.</summary>
-        public bool? EstadoCliente => SoloInactivos ? false : MostrarInactivos ? null : true;
+        /// <summary>Clientes y proveedores: true solo activos, false solo inactivos, null todos.</summary>
+        public bool? Activo => EstadoActividadListado.FiltroActivo(Estado);
 
         /// <summary>El filtro en palabras, para la pantalla y la auditoría (sin el texto buscado: puede ser un nombre o un documento).</summary>
         public IReadOnlyList<string> Descripcion(EntidadMaestra entidad)
@@ -45,7 +44,7 @@ namespace TheBuryProject.Services.Planillas
             if (!string.IsNullOrWhiteSpace(SearchTerm))
                 partes.Add("con una búsqueda");
             if (entidad is EntidadMaestra.Cliente or EntidadMaestra.Proveedor)
-                partes.Add(SoloInactivos ? "solo inactivos" : MostrarInactivos ? "activos e inactivos" : "solo activos");
+                partes.Add(Activo switch { true => "solo activos", false => "solo inactivos", null => "activos e inactivos" });
             if (entidad == EntidadMaestra.Cliente)
             {
                 if (!string.IsNullOrWhiteSpace(TipoDocumento)) partes.Add("por tipo de documento");
@@ -81,11 +80,8 @@ namespace TheBuryProject.Services.Planillas
             Poner(nameof(SearchTerm), SearchTerm);
             Poner(nameof(OrderBy), OrderBy);
             Poner(nameof(OrderDirection), OrderDirection);
-            if (entidad is EntidadMaestra.Cliente or EntidadMaestra.Proveedor)
-            {
-                Poner(nameof(MostrarInactivos), Si(MostrarInactivos));
-                Poner(nameof(SoloInactivos), Si(SoloInactivos));
-            }
+            if (entidad is EntidadMaestra.Cliente or EntidadMaestra.Proveedor && !EstadoActividadListado.EsPorDefecto(Estado))
+                Poner(nameof(Estado), EstadoActividadListado.Normalizar(Estado));
             if (entidad == EntidadMaestra.Cliente)
             {
                 Poner(nameof(TipoDocumento), TipoDocumento);
@@ -333,17 +329,18 @@ namespace TheBuryProject.Services.Planillas
         // ---- Consultas: las del listado, sin paginar ----------------------------------------------------------------------
 
         private async Task<int> ContarClientesAsync(FiltroPlanilla f) =>
-            (await _clientes.SearchPagedAsync(f.SearchTerm, f.TipoDocumento, f.EstadoCliente, f.ConCreditosActivos, f.PuntajeMinimo,
+            (await _clientes.SearchPagedAsync(f.SearchTerm, f.TipoDocumento, f.Activo, f.ConCreditosActivos, f.PuntajeMinimo,
                 f.NivelRiesgoFiltro, f.OrderBy, f.OrderDirection, page: 1, pageSize: 1)).Total;
 
         private async Task<IReadOnlyList<Cliente>> ClientesAsync(FiltroPlanilla f) =>
-            (await _clientes.SearchAsync(f.SearchTerm, f.TipoDocumento, f.EstadoCliente, f.ConCreditosActivos, f.PuntajeMinimo,
+            (await _clientes.SearchAsync(f.SearchTerm, f.TipoDocumento, f.Activo, f.ConCreditosActivos, f.PuntajeMinimo,
                 f.OrderBy, f.OrderDirection, f.NivelRiesgoFiltro)).ToList();
 
         private async Task<IReadOnlyList<Proveedor>> ProveedoresAsync(FiltroPlanilla f)
         {
-            var proveedores = await _proveedores.SearchAsync(f.SearchTerm, !f.MostrarInactivos && !f.SoloInactivos, f.OrderBy, f.OrderDirection ?? "asc");
-            return f.SoloInactivos ? proveedores.Where(p => !p.Activo).ToList() : proveedores.ToList();
+            // SearchAsync filtra «solo activos» o nada (el listado pagina con el mismo filtro); «inactivos» se completa acá.
+            var proveedores = await _proveedores.SearchAsync(f.SearchTerm, f.Activo == true, f.OrderBy, f.OrderDirection ?? "asc");
+            return f.Activo == false ? proveedores.Where(p => !p.Activo).ToList() : proveedores.ToList();
         }
 
         private static FiltrosCatalogo Catalogo(FiltroPlanilla f) => new()
