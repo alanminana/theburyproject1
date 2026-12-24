@@ -3,7 +3,8 @@
     // Sección Productos de Inventario: filtros, resultados, selección y acciones por fila.
     var listaElegida = Context.Request.Query["listaPrecioId"].ToString();
     var filtrosAplicados = (Model.CategoriaId.HasValue ? 1 : 0) + (Model.MarcaId.HasValue ? 1 : 0)
-        + (Model.StockBajo ? 1 : 0) + (listaElegida.Length > 0 ? 1 : 0);
+        + (Model.StockBajo ? 1 : 0) + (listaElegida.Length > 0 ? 1 : 0)
+        + (Model.Estado != EstadoActividadListado.Activos ? 1 : 0);
     var puedeAjustarPrecios = User.TienePermiso("precios", "simulate");
 }
 
@@ -42,6 +43,14 @@
                 {
                     <option value="@marca.Value" selected="@marca.Selected">@marca.Text</option>
                 }
+            </select>
+
+            @* Por defecto, solo activos: un producto inactivo no entra en ventas ni cotizaciones nuevas. *@
+            <label class="sr-only" for="catalogo-select-estado">Estado del producto</label>
+            <select id="catalogo-select-estado" name="estado" class="inv-control">
+                <option value="@EstadoActividadListado.Activos" selected="@(Model.Estado == EstadoActividadListado.Activos)">Productos activos</option>
+                <option value="@EstadoActividadListado.Inactivos" selected="@(Model.Estado == EstadoActividadListado.Inactivos)">Productos inactivos</option>
+                <option value="@EstadoActividadListado.Todos" selected="@(Model.Estado == EstadoActividadListado.Todos)">Activos e inactivos</option>
             </select>
 
             <label class="sr-only" for="catalogo-select-stock">Estado del stock</label>

@@ -56,7 +56,7 @@
             }
             else
             {
-                <text><strong>@desde–@hasta</strong> de <strong>@Model.TotalResultados</strong> @(Model.TotalResultados == 1 ? "producto" : "productos")</text>
+                <text><strong>@desde–@hasta</strong> de <strong>@Model.TotalResultados</strong> @(Model.TotalResultados == 1 ? "producto" : "productos")@(Model.Estado switch { EstadoActividadListado.Activos => Model.TotalResultados == 1 ? " activo" : " activos", EstadoActividadListado.Inactivos => Model.TotalResultados == 1 ? " inactivo" : " inactivos", _ => "" })</text>
             }
         </p>
         <p class="inv-results__cotizacion" data-moneda-fija data-cotizacion-equivalentes="@(cotizacionUsd is null ? "sin" : cotizacionUsd.Estado.ToString().ToLowerInvariant())">
@@ -129,8 +129,17 @@
         @if (!productos.Any())
         {
             <div class="inv-empty">
-                <span class="material-symbols-outlined" aria-hidden="true">@(Model.TieneFiltrosActivos ? "search_off" : "inventory_2")</span>
-                @if (Model.TieneFiltrosActivos)
+                <span class="material-symbols-outlined" aria-hidden="true">@(Model.InactivosOcultos > 0 ? "visibility_off" : Model.TieneFiltrosActivos ? "search_off" : "inventory_2")</span>
+                @if (Model.InactivosOcultos > 0)
+                {
+                    @* Enlace normal (sin data-resultados-link): recarga la página para que el filtro «Estado» muestre lo elegido. *@
+                    <p class="inv-empty__title">No hay productos activos que coincidan</p>
+                    <p>
+                        @(Model.InactivosOcultos == 1 ? "Hay 1 producto inactivo que coincide." : $"Hay {Model.InactivosOcultos:N0} productos inactivos que coinciden.")
+                        <a class="inv-link" href="@Enlace(("estado", EstadoActividadListado.Inactivos))">Ver los inactivos</a>.
+                    </p>
+                }
+                else if (Model.TieneFiltrosActivos)
                 {
                     <p class="inv-empty__title">Ningún producto coincide con los filtros</p>
                     <p>Revisá el texto buscado o <a class="inv-link" asp-controller="Catalogo" asp-action="Index" data-limpiar-filtros>limpiá los filtros</a>.</p>

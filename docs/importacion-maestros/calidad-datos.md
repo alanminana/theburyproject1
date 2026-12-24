@@ -66,6 +66,11 @@ El catálogo está en código (`Services/CalidadDatos/CatalogoReglasCalidad.cs`)
 | `CAT-PADRE-INACTIVO` | Categoría | Advertencia | Categoría activa con el padre inactivo | — |
 | `MAR-NOMBRE-DUPLICADO` | Marca | Advertencia | Otra marca con el mismo padre y el mismo nombre | — |
 
+**Costo del sistema anterior (DEC-02, aprobado el 2026-12-24).** El propietario aprobó tomar el último precio de compra del sistema
+anterior (`PREC05`) tal cual como costo con IVA («Compra con IVA»), sin sumar ni restar IVA. El paquete lo trae en
+`costo_compra_con_iva`; solo queda «Sin costo» el producto que no tiene ese dato. En la base de revisión se cargó con la planilla de
+productos (lote 6: 1863 productos, sin errores).
+
 **Costo sin cargar (DEC-02: un costo desconocido nunca se trata como cero).** El costo 0 significa «Sin costo», la convención que el ERP ya usaba en reportes, catálogo, valoración y kardex. Además:
 - El modal de edición del producto deja vacíos la ganancia y el margen («Sin costo») en vez de mostrar el precio entero como ganancia. Al cargar el costo después, el precio de venta no cambia: se calcula la ganancia.
 - En las alertas de stock (Productos críticos y Estadísticas), el «Valor en riesgo» dice cuántos productos sin costo quedan fuera, y cada fila muestra «Sin costo».

@@ -4336,6 +4336,21 @@ así que los listados arrancan mostrando solo los activos.
 listado, los dos vacíos con inactivos ocultos (1366 y 390), elegir en el selector, ordenar, página 2, quitar el chip y «Ver los
 inactivos». Sin desborde ni errores de consola. Selector en lugar de botones de opción para seguir el patrón de las barras de filtros.
 
+## Inventario / Catálogo — por defecto solo productos activos (2026-12-24)
+
+Pedido del propietario, como en Clientes y Proveedores: un producto inactivo no entra en ventas ni cotizaciones nuevas, y la importación
+dejó inactivos a la mayoría.
+
+- **Filtro «Estado»** en «Filtros»: «Productos activos» (por defecto), «Productos inactivos» y «Activos e inactivos» (`estado` en la URL,
+  helper `EstadoActividadListado`). Solo lo que no es el valor por defecto cuenta en «Filtros (N)» y en «Limpiar filtros». Ordenar y
+  paginar conservan el estado; «Seleccionar los N resultados» toma lo filtrado.
+- **Total**: «N productos activos» o «N productos inactivos».
+- **Vacío con inactivos ocultos**: «No hay productos activos que coincidan», cuántos inactivos coinciden y «Ver los inactivos».
+
+**Validación.** Prueba HTTP (los tres estados y el vacío con inactivos ocultos). Chromium a 390, 768, 1366 y 1920 con la base de revisión
+de la importación (solo lectura): 724 activos, 1139 inactivos y 1863 en total; elegir en el selector sin recargar, página 2 y «Ver los
+inactivos» (390 y 1366). Sin desborde ni errores de consola.
+
 ## Planillas — bajar lo filtrado y cambiar datos en Excel o CSV (2026-12-24)
 
 Rama `task/planillas` (tanda A del plan de planillas; decisiones D1–D6 del propietario del 2026-12-24: solo botón, sin API;
@@ -4379,5 +4394,7 @@ deja Excel. Sin desborde ni errores de consola; teclado en orden y con foco visi
 permisos y listados.
 
 **Pendiente.** Aceptación del propietario en la previsualización; un lector de pantalla real; la guía del centro de ayuda,
-después de la aceptación. Tandas siguientes del plan: precios (B), altas y deshacer (C). Cuando el Catálogo pase al filtro
-«Estado» (#439), «Bajar lo filtrado» de productos tiene que leer ese parámetro.
+después de la aceptación. Tandas siguientes del plan: precios (B), altas y deshacer (C).
+
+**Con el filtro «Estado» del Catálogo (#439).** Las planillas de productos leen el mismo parámetro `estado` del listado: por
+defecto solo activos, como el Catálogo; el botón lo lleva y la pantalla lo dice («solo inactivos», «activos e inactivos»).

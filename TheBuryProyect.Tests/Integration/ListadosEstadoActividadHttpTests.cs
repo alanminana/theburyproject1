@@ -154,6 +154,46 @@ public class ListadosEstadoActividadHttpTests : IClassFixture<CustomWebApplicati
     }
 
     [Fact]
+    public async Task Catalogo_PorDefectoSoloActivos_YSiSoloCoincidenInactivosLoDice()
+    {
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.RevalidacionCalidadSuspendida = true;
+            var n = Interlocked.Increment(ref _seq);
+            var categoria = new Categoria { Codigo = $"CQA{n}", Nombre = $"Categoria QA {n}" };
+            var marca = new Marca { Codigo = $"MQA{n}", Nombre = $"Marca QA {n}" };
+            db.AddRange(categoria, marca);
+            await db.SaveChangesAsync();
+            db.Productos.AddRange(
+                new Producto { Codigo = $"EQA{n}A", Nombre = "Estadoprodqa Visible", CategoriaId = categoria.Id, MarcaId = marca.Id, PrecioVenta = 10m, Activo = true },
+                new Producto { Codigo = $"EQA{n}B", Nombre = "Estadoprodqa Oculto", CategoriaId = categoria.Id, MarcaId = marca.Id, PrecioVenta = 10m, Activo = false },
+                new Producto { Codigo = $"EQA{n}C", Nombre = "Ocultoprodqa Uno", CategoriaId = categoria.Id, MarcaId = marca.Id, PrecioVenta = 10m, Activo = false });
+            await db.SaveChangesAsync();
+        }
+
+        var porDefecto = await GetAsync("/Catalogo?searchTerm=Estadoprodqa");
+        Assert.Contains("Estadoprodqa Visible", porDefecto);
+        Assert.DoesNotContain("Estadoprodqa Oculto", porDefecto);
+        Assert.Matches(@"de <strong>1</strong> producto activo", porDefecto);
+        Assert.Contains("<option value=\"activos\" selected", porDefecto);
+
+        var inactivos = await GetAsync("/Catalogo?searchTerm=Estadoprodqa&estado=inactivos");
+        Assert.Contains("Estadoprodqa Oculto", inactivos);
+        Assert.DoesNotContain("Estadoprodqa Visible", inactivos);
+
+        var todos = await GetAsync("/Catalogo?searchTerm=Estadoprodqa&estado=todos");
+        Assert.Contains("Estadoprodqa Visible", todos);
+        Assert.Contains("Estadoprodqa Oculto", todos);
+
+        var oculto = await GetAsync("/Catalogo?searchTerm=Ocultoprodqa");
+        Assert.Contains("No hay productos activos que coincidan", oculto);
+        Assert.Contains("Hay 1 producto inactivo que coincide.", oculto);
+        Assert.Matches("href=\"/Catalogo\\?[^\"]*estado=inactivos[^\"]*\">Ver los inactivos</a>", oculto);
+        Assert.DoesNotContain("Todavía no hay productos", oculto);
+    }
+
+    [Fact]
     public async Task OrdenDeCompra_DeUnProveedorQueQuedoInactivo_ElFormularioConservaSuProveedor()
     {
         var proveedor = (await ProveedoresAsync(("Ordenprovqa Inactivo", false))).Single();

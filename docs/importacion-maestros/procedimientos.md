@@ -82,7 +82,8 @@ Cada corrida que aplica queda en `ImportacionLotes`, con su detalle por fila en 
 
 1. Verificá en el informe de `aplicar` que las cantidades coinciden con las de `manifest.json` → `cantidades` (normalizados por entidad).
 2. Abrí Configuración › Datos y documentos › «Calidad de datos». Ahí está lo que falta completar, filtrable por entidad, regla y gravedad. El procedimiento sigue en [calidad-datos.md](calidad-datos.md).
-3. Con el costo confirmado (DEC-02), se carga con la planilla de productos (columna «Compra con IVA», que exige el permiso de aplicar precios) o desde el modal de edición del producto. En el modal, cargar el costo de un producto sin costo no cambia su precio de venta: se calcula la ganancia. El costo original del sistema anterior queda en `RegistrosOrigen.DatosOrigen`.
+3. El paquete ya trae el costo (DEC-02, 2026-12-24: `PREC05` tal cual, con IVA). En una base importada con un paquete anterior, que
+   dejaba el costo en 0, se carga con la planilla de productos (columna «Compra con IVA», que exige el permiso de aplicar precios) o desde el modal de edición del producto. En el modal, cargar el costo de un producto sin costo no cambia su precio de venta: se calcula la ganancia. El costo original del sistema anterior queda en `RegistrosOrigen.DatosOrigen`.
 
 ## Si `aplicar` se corta o falla
 

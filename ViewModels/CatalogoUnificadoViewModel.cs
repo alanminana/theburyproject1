@@ -37,6 +37,12 @@ namespace TheBuryProject.ViewModels
         /// </summary>
         public bool SoloActivos { get; set; }
 
+        /// <summary>«activos» (por defecto), «inactivos» o «todos». Ver <see cref="TheBuryProject.Helpers.EstadoActividadListado"/>.</summary>
+        public string Estado { get; set; } = TheBuryProject.Helpers.EstadoActividadListado.Activos;
+
+        /// <summary>Con «solo activos»: cuántos inactivos coinciden con los demás filtros y quedaron ocultos.</summary>
+        public int InactivosOcultos { get; set; }
+
         /// <summary>
         /// Campo por el cual ordenar
         /// </summary>
@@ -241,7 +247,7 @@ namespace TheBuryProject.ViewModels
             CategoriaId.HasValue ||
             MarcaId.HasValue ||
             StockBajo ||
-            SoloActivos;
+            Estado != TheBuryProject.Helpers.EstadoActividadListado.Activos;
 
         // ============================================
         // TABS: ALERTAS DE STOCK / MOVIMIENTOS (Fase 7)
@@ -295,6 +301,10 @@ namespace TheBuryProject.ViewModels
                 MarcaId = filtros.MarcaId,
                 StockBajo = filtros.SoloStockBajo,
                 SoloActivos = filtros.SoloActivos,
+                Estado = filtros.SoloActivos ? TheBuryProject.Helpers.EstadoActividadListado.Activos
+                    : filtros.SoloInactivos ? TheBuryProject.Helpers.EstadoActividadListado.Inactivos
+                    : TheBuryProject.Helpers.EstadoActividadListado.Todos,
+                InactivosOcultos = resultado.InactivosOcultos,
                 OrderBy = filtros.OrdenarPor,
                 OrderDirection = filtros.DireccionOrden,
                 ListaPrecioId = resultado.ListaPrecioId,
