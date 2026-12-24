@@ -6711,6 +6711,80 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "Planillas.Aplicar:POST",
+    "controller": "Planillas",
+    "accion": "Aplicar",
+    "verbo": "POST",
+    "ruta": "/Planillas/Aplicar",
+    "permisos": [],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Planillas.Descartar:POST",
+    "controller": "Planillas",
+    "accion": "Descartar",
+    "verbo": "POST",
+    "ruta": "/Planillas/Descartar",
+    "permisos": [],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Planillas.Subir:POST",
+    "controller": "Planillas",
+    "accion": "Subir",
+    "verbo": "POST",
+    "ruta": "/Planillas/Subir",
+    "permisos": [],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "archivo",
+        "tipo": "IFormFile",
+        "fuente": "FormFile"
+      },
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "entidad",
+        "tipo": "EntidadMaestra",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "PlantillaContratoCredito.AplicarAlImpreso:POST",
     "controller": "PlantillaContratoCredito",
     "accion": "AplicarAlImpreso",

@@ -1,0 +1,23 @@
+@* Botón «Planillas» de los listados (Clientes, Proveedores y Catálogo: productos, categorías y marcas). Lleva a «Planillas de …»
+   con el filtro que tiene el listado en su dirección, así la planilla trae lo mismo que se ve. Aparece solo si esa pantalla
+   deja entrar (PlanillasUi.PuedeEntrar). Categorías y marcas no se filtran: no llevan el filtro de productos. *@
+@using Microsoft.AspNetCore.WebUtilities
+@using TheBuryProject.Services.Planillas
+@model PlanillasBotonVista
+@if (PlanillasUi.PuedeEntrar(User, Model.Entidad))
+{
+    var ruta = new Dictionary<string, string?>();
+    if (Model.Entidad is not (EntidadMaestra.Categoria or EntidadMaestra.Marca))
+    {
+        foreach (var (clave, valor) in Context.Request.Query)
+        {
+            if (PlanillasUi.ParametrosDelFiltro.Contains(clave) && !string.IsNullOrWhiteSpace(valor))
+                ruta[clave] = valor.ToString();
+        }
+    }
+    ruta["entidad"] = Model.Entidad.ToString();
+    <a href="@QueryHelpers.AddQueryString(Url.Action("Index", "Planillas")!, ruta)" class="@Model.Clase" data-planillas-boton>
+        <span class="material-symbols-outlined" aria-hidden="true">table_view</span>
+        Planillas
+    </a>
+}

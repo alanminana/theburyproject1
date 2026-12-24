@@ -83,6 +83,7 @@
                         <span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span>
                         Unidades físicas
                     </a>
+                    @await Html.PartialAsync("_PlanillasBoton", new PlanillasBotonVista(EntidadMaestra.Producto, "inv-btn inv-btn--ghost"))
                     @if (User.TienePermiso("precios", "simulate"))
                     {
                         <button type="button" id="btn-ajuste-masivo" data-catalogo-modal-open="precio" class="inv-btn inv-btn--ghost">

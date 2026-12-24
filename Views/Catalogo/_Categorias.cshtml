@@ -12,13 +12,16 @@
 <div id="tab-categorias">
     <div class="inv-results__bar inv-results__bar--seccion">
         <p class="inv-results__count"><strong>@categoriasOrdenadas.Count</strong> @(categoriasOrdenadas.Count == 1 ? "categoría" : "categorías")</p>
-        @if (puedeCrearCategoria)
-        {
-            <button type="button" id="btn-crear-categoria" data-catalogo-modal-open="categoria" class="inv-btn inv-btn--primary">
-                <span class="material-symbols-outlined" aria-hidden="true">add</span>
-                Nueva categoría
-            </button>
-        }
+        <div class="flex flex-wrap items-center gap-2">
+            @await Html.PartialAsync("_PlanillasBoton", new PlanillasBotonVista(EntidadMaestra.Categoria, "inv-btn inv-btn--ghost"))
+            @if (puedeCrearCategoria)
+            {
+                <button type="button" id="btn-crear-categoria" data-catalogo-modal-open="categoria" class="inv-btn inv-btn--primary">
+                    <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                    Nueva categoría
+                </button>
+            }
+        </div>
     </div>
 
     @if (categoriasOrdenadas.Count > 0)

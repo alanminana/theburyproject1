@@ -37,18 +37,14 @@ namespace TheBuryProject.Controllers
             _auditoria = auditoria;
         }
 
-        /// <summary>Los maestros que se pueden bajar. Cambiar datos: los de <see cref="PerfilPlanilla.Datos"/>.</summary>
-        private static readonly EntidadMaestra[] SeBajan =
-            [EntidadMaestra.Cliente, EntidadMaestra.Proveedor, EntidadMaestra.Producto, EntidadMaestra.Categoria, EntidadMaestra.Marca];
-
         [HttpGet]
         public async Task<IActionResult> Index(EntidadMaestra entidad, FiltroPlanilla filtro, CancellationToken ct = default)
         {
-            if (!SeBajan.Contains(entidad))
+            if (!PlanillasUi.SeBajan.Contains(entidad))
                 return NotFound();
             var puedeBajar = PuedeBajar(entidad);
             var puedeCambiar = PuedeCambiar(entidad);
-            if (!puedeBajar && !puedeCambiar)
+            if (!PlanillasUi.PuedeEntrar(User, entidad))
                 return Forbid();
 
             return View(new PlanillasViewModel
@@ -72,7 +68,7 @@ namespace TheBuryProject.Controllers
         [HttpGet]
         public async Task<IActionResult> Bajar(EntidadMaestra entidad, FiltroPlanilla filtro, FormatoPlanilla formato = FormatoPlanilla.Excel)
         {
-            if (!SeBajan.Contains(entidad) || !Enum.IsDefined(formato))
+            if (!PlanillasUi.SeBajan.Contains(entidad) || !Enum.IsDefined(formato))
                 return NotFound();
             if (!PuedeBajar(entidad))
                 return Forbid();
@@ -86,7 +82,7 @@ namespace TheBuryProject.Controllers
                 return RedirectToAction(nameof(Index), Ruta(entidad, filtro));
             }
 
-            var (modulo, _) = PermisoExportar(entidad);
+            var (modulo, _) = PlanillasUi.PermisoExportar(entidad);
             await _auditoria.RegistrarEventoAsync(modulo, "export", entidad.ToString(), Detalle("Bajó la lista", total, entidad, filtro, formato));
             var archivo = EscritorPlanilla.Escribir(formato, Archivo(entidad, "lista"), contenido);
             return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
@@ -112,7 +108,7 @@ namespace TheBuryProject.Controllers
             }
 
             var contenido = await _planillas.ArmarAsync(PerfilPlanilla.Datos, entidad, ids, problemas: null, ct);
-            var (modulo, _) = PermisoExportar(entidad);
+            var (modulo, _) = PlanillasUi.PermisoExportar(entidad);
             await _auditoria.RegistrarEventoAsync(modulo, "export", entidad.ToString(),
                 Detalle("Descargó la planilla «Cambiar datos»", contenido.Filas.Count, entidad, filtro, formato));
             var archivo = EscritorPlanilla.Escribir(formato, Archivo(entidad, "cambiar-datos"), contenido);
@@ -204,37 +200,9 @@ namespace TheBuryProject.Controllers
 
         // ---- Permisos ---------------------------------------------------------------------------------------------------
 
-        /// <summary>
-        /// «Exportar» de cada maestro. Categorías y marcas no tienen uno propio: su árbol se baja con el de Productos (es parte del
-        /// catálogo y no lleva datos personales).
-        /// </summary>
-        private static (string Modulo, string Accion) PermisoExportar(EntidadMaestra entidad) => entidad switch
-        {
-            EntidadMaestra.Cliente => ("clientes", "export"),
-            EntidadMaestra.Proveedor => ("proveedores", "export"),
-            _ => ("productos", "export"),
-        };
+        private bool PuedeBajar(EntidadMaestra entidad) => PlanillasUi.PuedeBajar(User, entidad);
 
-        private bool PuedeBajar(EntidadMaestra entidad)
-        {
-            var (modulo, accion) = PermisoExportar(entidad);
-            return CalidadDatosUi.PuedeVer(User, entidad) && User.TienePermiso(modulo, accion);
-        }
-
-        /// <summary>
-        /// Cambiar datos: bajar el maestro (verlo y su «Exportar», porque la planilla trae sus datos), «Planillas» del maestro y su
-        /// permiso de edición (el de su pantalla).
-        /// </summary>
-        private bool PuedeCambiar(EntidadMaestra entidad)
-        {
-            if (!PerfilPlanilla.Datos.Entidades.Contains(entidad))
-                return false;
-            var (moduloVer, _) = CalidadDatosUi.PermisoVer(entidad);
-            var (moduloEdicion, accionEdicion) = CalidadDatosUi.PermisoEdicion(entidad);
-            return PuedeBajar(entidad)
-                && User.TienePermiso(moduloVer, "importar")
-                && User.TienePermiso(moduloEdicion, accionEdicion);
-        }
+        private bool PuedeCambiar(EntidadMaestra entidad) => PlanillasUi.PuedeCambiar(User, entidad);
 
         /// <summary>La planilla «Cambiar datos» no tiene importes; el permiso de precios va por si una columna futura lo pide.</summary>
         private PermisosCorreccion Permisos(EntidadMaestra entidad) =>
@@ -269,14 +237,6 @@ namespace TheBuryProject.Controllers
             _ => "Productos",
         };
 
-        /// <summary>El controlador del listado del maestro: el menú marca ese módulo en las pantallas de Planillas.</summary>
-        public static string ControladorDelListado(EntidadMaestra entidad) => entidad switch
-        {
-            EntidadMaestra.Cliente => "Cliente",
-            EntidadMaestra.Proveedor => "Proveedor",
-            _ => "Catalogo",
-        };
-
         /// <summary>El listado de donde se vino, con el mismo filtro.</summary>
         private string Volver(EntidadMaestra entidad, FiltroPlanilla filtro)
         {
@@ -289,7 +249,7 @@ namespace TheBuryProject.Controllers
             };
             if (solapa != null)
                 ruta["tab"] = solapa;
-            return QueryHelpers.AddQueryString(Url.Action("Index", ControladorDelListado(entidad))!, ruta);
+            return QueryHelpers.AddQueryString(Url.Action("Index", PlanillasUi.ControladorDelListado(entidad))!, ruta);
         }
     }
 }

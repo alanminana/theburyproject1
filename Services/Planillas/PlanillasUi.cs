@@ -1,0 +1,69 @@
+using System.Security.Claims;
+using TheBuryProject.Helpers;
+using TheBuryProject.Models.Enums;
+
+namespace TheBuryProject.Services.Planillas
+{
+    /// <summary>
+    /// Quién entra a las planillas de cada maestro y adónde se vuelve: lo usan <c>PlanillasController</c> y el botón «Planillas»
+    /// de los listados (<c>Shared/_PlanillasBoton</c>), así el botón aparece exactamente cuando la pantalla deja entrar.
+    /// </summary>
+    public static class PlanillasUi
+    {
+        /// <summary>Los maestros que se pueden bajar. Cambiar datos: los de <see cref="PerfilPlanilla.Datos"/>.</summary>
+        public static readonly EntidadMaestra[] SeBajan =
+            [EntidadMaestra.Cliente, EntidadMaestra.Proveedor, EntidadMaestra.Producto, EntidadMaestra.Categoria, EntidadMaestra.Marca];
+
+        /// <summary>
+        /// «Exportar» de cada maestro. Categorías y marcas no tienen uno propio: su árbol se baja con el de Productos (es parte del
+        /// catálogo y no lleva datos personales).
+        /// </summary>
+        public static (string Modulo, string Accion) PermisoExportar(EntidadMaestra entidad) => entidad switch
+        {
+            EntidadMaestra.Cliente => ("clientes", "export"),
+            EntidadMaestra.Proveedor => ("proveedores", "export"),
+            _ => ("productos", "export"),
+        };
+
+        /// <summary>Bajar la lista: ver el maestro y su «Exportar».</summary>
+        public static bool PuedeBajar(ClaimsPrincipal usuario, EntidadMaestra entidad)
+        {
+            if (!SeBajan.Contains(entidad))
+                return false;
+            var (modulo, accion) = PermisoExportar(entidad);
+            return CalidadDatosUi.PuedeVer(usuario, entidad) && usuario.TienePermiso(modulo, accion);
+        }
+
+        /// <summary>
+        /// Cambiar datos: bajar el maestro (la planilla trae sus datos: es también una exportación), «Planillas» del maestro
+        /// (<c>importar</c>) y su permiso de edición (el de su pantalla).
+        /// </summary>
+        public static bool PuedeCambiar(ClaimsPrincipal usuario, EntidadMaestra entidad)
+        {
+            if (!PerfilPlanilla.Datos.Entidades.Contains(entidad))
+                return false;
+            var (moduloVer, _) = CalidadDatosUi.PermisoVer(entidad);
+            var (moduloEdicion, accionEdicion) = CalidadDatosUi.PermisoEdicion(entidad);
+            return PuedeBajar(usuario, entidad)
+                && usuario.TienePermiso(moduloVer, "importar")
+                && usuario.TienePermiso(moduloEdicion, accionEdicion);
+        }
+
+        /// <summary>Entrar a «Planillas de …»: cambiar datos exige poder bajar, así que alcanza con eso.</summary>
+        public static bool PuedeEntrar(ClaimsPrincipal usuario, EntidadMaestra entidad) => PuedeBajar(usuario, entidad);
+
+        /// <summary>El controlador del listado del maestro: el menú marca ese módulo en las pantallas de Planillas.</summary>
+        public static string ControladorDelListado(EntidadMaestra entidad) => entidad switch
+        {
+            EntidadMaestra.Cliente => "Cliente",
+            EntidadMaestra.Proveedor => "Proveedor",
+            _ => "Catalogo",
+        };
+
+        /// <summary>Los parámetros del filtro de los listados que la planilla entiende (los nombres de <see cref="FiltroPlanilla"/>).</summary>
+        public static readonly IReadOnlySet<string> ParametrosDelFiltro = typeof(FiltroPlanilla).GetProperties()
+            .Where(p => p.CanWrite)
+            .Select(p => p.Name)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    }
+}

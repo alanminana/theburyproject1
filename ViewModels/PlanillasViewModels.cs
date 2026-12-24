@@ -100,4 +100,10 @@ namespace TheBuryProject.ViewModels
         IReadOnlyList<ImportacionLote> Lotes,
         string Controlador,
         string Accion);
+
+    /// <summary>
+    /// Botón «Planillas» de un listado (<c>Shared/_PlanillasBoton</c>). <paramref name="Clase"/>: el botón secundario de ese
+    /// listado, para que se vea como sus demás acciones.
+    /// </summary>
+    public sealed record PlanillasBotonVista(EntidadMaestra Entidad, string Clase);
 }

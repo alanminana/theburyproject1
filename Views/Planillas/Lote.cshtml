@@ -11,7 +11,7 @@
     var (desactiva, reactiva) = filas.Activo;
     var plural = CalidadDatosUi.Plural(Model.Entidad).ToLowerInvariant();
     ViewData["Title"] = CalidadDatosUi.Plural(Model.Entidad);
-    ViewData["ControladorDelMenu"] = TheBuryProject.Controllers.PlanillasController.ControladorDelListado(Model.Entidad);
+    ViewData["ControladorDelMenu"] = TheBuryProject.Services.Planillas.PlanillasUi.ControladorDelListado(Model.Entidad);
     ViewData["MetaDescription"] = "Qué cambia una planilla antes de aplicarla, y su resultado.";
 
     var titulo = lote.Estado switch

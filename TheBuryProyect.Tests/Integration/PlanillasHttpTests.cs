@@ -223,6 +223,41 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal("500,00", conCosto.Valor(conCosto.De("Costoqa Heladera"), "Costo"));
     }
 
+    /// <summary>El destino del botón «Planillas» de un listado, con sus parámetros; null si el botón no está.</summary>
+    private static Dictionary<string, string>? BotonPlanillas(string pagina)
+    {
+        var enlace = Regex.Match(pagina, "<a href=\"([^\"]*)\"[^>]*data-planillas-boton");
+        if (!enlace.Success)
+            return null;
+        var url = enlace.Groups[1].Value;
+        Assert.StartsWith("/Planillas?", url);
+        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(url[url.IndexOf('?')..])
+            .ToDictionary(p => p.Key, p => p.Value.ToString());
+    }
+
+    [Fact]
+    public async Task ElBotonPlanillas_LlevaElFiltroDelListado_YSoloApareceSiSePuedeEntrar()
+    {
+        await _factory.SeedUserWithPlanillasBajarAsync();
+        await _factory.SeedUserWithPlanillasSinImportarAsync();
+        using var bajar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasBajarUserId);
+        using var sinExportar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasSinImportarUserId);
+
+        // El filtro del listado viaja; la página y lo que la planilla no entiende, no.
+        var clientes = BotonPlanillas(await PaginaAsync(bajar, "/Cliente?Estado=todos&SearchTerm=Botonqa&page=2&extra=1"));
+        Assert.Equal(new Dictionary<string, string> { ["Estado"] = "todos", ["SearchTerm"] = "Botonqa", ["entidad"] = "Cliente" }, clientes);
+
+        var productos = BotonPlanillas(await PaginaAsync(bajar, "/Catalogo?searchTerm=Botonqa&stockBajo=true"));
+        Assert.Equal(new Dictionary<string, string> { ["searchTerm"] = "Botonqa", ["stockBajo"] = "true", ["entidad"] = "Producto" }, productos);
+
+        // Categorías no se filtran: no llevan la búsqueda de productos.
+        var categorias = BotonPlanillas(await PaginaAsync(bajar, "/Catalogo?tab=categorias&searchTerm=Botonqa"));
+        Assert.Equal(new Dictionary<string, string> { ["entidad"] = "Categoria" }, categorias);
+
+        // Sin «Exportar» la pantalla no deja entrar: el botón no aparece.
+        Assert.Null(BotonPlanillas(await PaginaAsync(sinExportar, "/Cliente")));
+    }
+
     [Fact]
     public async Task UnaPlanillaDeOtroUsuario_NoSeVeNiSeAplica()
     {

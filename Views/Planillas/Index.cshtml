@@ -4,7 +4,7 @@
 @{
     var plural = CalidadDatosUi.Plural(Model.Entidad).ToLowerInvariant();
     ViewData["Title"] = Model.VolverTexto;
-    ViewData["ControladorDelMenu"] = TheBuryProject.Controllers.PlanillasController.ControladorDelListado(Model.Entidad);
+    ViewData["ControladorDelMenu"] = TheBuryProject.Services.Planillas.PlanillasUi.ControladorDelListado(Model.Entidad);
     ViewData["MetaDescription"] = $"Planillas de {plural}: bajar lo filtrado y cambiar datos de muchos registros con una planilla.";
 
     var cantidad = CalidadDatosUi.Cantidad(Model.Entidad, Model.Registros);
