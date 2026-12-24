@@ -4335,3 +4335,49 @@ así que los listados arrancan mostrando solo los activos.
 **Validación.** Chromium a 390, 768, 1366 y 1920 con la base de revisión de la importación (solo lectura): los tres estados de cada
 listado, los dos vacíos con inactivos ocultos (1366 y 390), elegir en el selector, ordenar, página 2, quitar el chip y «Ver los
 inactivos». Sin desborde ni errores de consola. Selector en lugar de botones de opción para seguir el patrón de las barras de filtros.
+
+## Planillas — bajar lo filtrado y cambiar datos en Excel o CSV (2026-12-24)
+
+Rama `task/planillas` (tanda A del plan de planillas; decisiones D1–D6 del propietario del 2026-12-24: solo botón, sin API;
+Excel y también CSV). Pantallas nuevas `Planillas/Index?entidad=…` («Planillas de clientes», «… de proveedores», «… de
+productos», «… de categorías», «… de marcas») y `Planillas/Lote/{id}` (vista previa y resultado), y botón «Planillas» en los
+listados de Clientes, Proveedores y el Catálogo (Productos, Categorías y Marcas), que lleva el filtro del listado.
+
+**Qué hace.** «Cambiar datos con una planilla» (clientes, proveedores y productos): descargar en Excel o CSV lo que muestra el
+listado (hasta 5.000 filas), cambiar las columnas de título amarillo, subirla y revisar qué cambia antes de aplicar; aplicar una
+sola vez, con el servicio de cada maestro, y la fila que alguien cambió después de descargar no se pisa. «Bajar la lista» (los
+cinco maestros): lo filtrado con las columnas del listado, hasta 50.000 filas, para consultar; no se vuelve a subir. Abajo, «Tus
+planillas anteriores». Una acción principal por pantalla: con permiso para cambiar datos, la descarga de la planilla; si no, bajar
+la lista.
+
+**Permisos (D6).** Bajar: ver el maestro y su «Exportar» (`clientes.export`, `proveedores.export` nuevo, `productos.export` para
+productos, categorías y marcas). Cambiar datos: además «Planillas: cambiar datos por planilla» (`<maestro>.importar`, solo
+SuperAdmin y Administrador) y el permiso de edición de su pantalla; la planilla trae los datos de hasta 5.000 registros, así que
+también exige «Exportar» y su descarga se audita como exportación. El botón aparece solo si la pantalla deja entrar
+(`PlanillasUi`). Una base limpia pasa a 639 permisos (`docs/instalacion-definitiva.md`).
+
+**Componentes.** Promovidos desde Calidad de datos (se movieron, no se copiaron): los pasos, la vista previa y la lista de
+planillas anteriores son parciales compartidos (`_PlanillaPasos`, `_PlanillaFilas`, `_PlanillasAnteriores`) y sus estilos pasaron
+a `planillas.css`; el motor (`EscritorPlanilla`, `LectorPlanilla`, `PlanillaService`) es el mismo para las dos pantallas. Calidad
+de datos suma la planilla en Excel y no cambia de rutas ni de columnas. Registrados en `UI-COMPONENT-REGISTRY.md`. El menú
+marca el módulo del maestro (`ViewData["ControladorDelMenu"]`, nuevo en `_Layout`).
+
+**Correcciones de la revisión en pantalla.** «1 deja de estar activo» en singular; el error de un código de categoría o marca
+nombra la hoja «Listas válidas» y su columna; en «Cambiar datos», «Datos por completar» compara con lo que le falta hoy al
+registro (un registro sin diagnosticar mostraba como causados por el cambio problemas que ya tenía); una planilla subida de nuevo
+después de aplicarla queda «sin cambios» en lugar de «Cambió después de descargar»; en Clientes, en el teléfono, las acciones
+bajan a una segunda fila en lugar de partir su texto en tres líneas; el ancho mínimo de la columna del registro rige desde 1280 px
+(a 768 la tabla desbordaba).
+
+**Validación.** Previsualización propia (`:5350`, base sintética `TheBuryPlanillas_Preview`, dos proveedores de prueba cargados
+en esa base) en Chromium a 390, 768, 1366 y 1920: las cinco «Planillas de …», la vista previa con cambios, errores, conflicto y
+«no trae nada para cambiar», la confirmación, el resultado, descartar, los botones de los cinco listados, Calidad de datos
+(`Index`, `Corregir`, `Correccion`) y el gerente (solo «Bajar la lista» de clientes y proveedores; sin `productos.export`, no
+entra a las de productos). Ida y vuelta real: Excel de clientes y productos, y CSV de proveedores guardado en Windows-1252 como lo
+deja Excel. Sin desborde ni errores de consola; teclado en orden y con foco visible. Pruebas: `PlanillasHttpTests` (11),
+`PlanillasMotorTests`, Calidad de datos, contratos de acciones que cambian datos (inventario versionado regenerado), matriz de
+permisos y listados.
+
+**Pendiente.** Aceptación del propietario en la previsualización; un lector de pantalla real; la guía del centro de ayuda,
+después de la aceptación. Tandas siguientes del plan: precios (B), altas y deshacer (C). Cuando el Catálogo pase al filtro
+«Estado» (#439), «Bajar lo filtrado» de productos tiene que leer ese parámetro.
