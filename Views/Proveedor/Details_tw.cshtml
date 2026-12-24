@@ -1,9 +1,7 @@
 @model TheBuryProject.ViewModels.ProveedorViewModel
 @{
     ViewData["Title"] = $"Detalle - {Model.RazonSocial}";
-    var cuitFormatted = Model.Cuit.Length == 11
-        ? $"{Model.Cuit[..2]}-{Model.Cuit[2..10]}-{Model.Cuit[10]}"
-        : Model.Cuit;
+    var cuitFormatted = ValoresProvisionales.CuitParaMostrar(Model.Cuit);
     var ciudadProvincia = string.Join(", ",
         new[] { Model.Ciudad, Model.Provincia }.Where(s => !string.IsNullOrWhiteSpace(s)));
 

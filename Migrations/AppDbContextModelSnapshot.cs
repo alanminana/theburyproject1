@@ -11144,7 +11144,7 @@ namespace TheBuryProject.Migrations
 
                     b.HasIndex("Cuit")
                         .IsUnique()
-                        .HasFilter("IsDeleted = 0");
+                        .HasFilter("IsDeleted = 0 AND Cuit <> '00000000000'");
 
                     b.ToTable("Proveedores");
                 });

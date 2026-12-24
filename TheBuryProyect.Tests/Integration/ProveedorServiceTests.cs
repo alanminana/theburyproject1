@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
@@ -625,5 +626,76 @@ public class ProveedorServiceTests : IDisposable
             ids.AddRange((await _service.SearchPagedAsync(null, false, "cuit", "desc", n, 2)).Items.Select(p => p.Id));
 
         Assert.Equal(6, ids.Distinct().Count());
+    }
+
+    // =========================================================================
+    // CUIT provisional 00000000000 (DEC-07): varios proveedores pueden tenerlo; los reales siguen únicos
+    // =========================================================================
+
+    [Fact]
+    public async Task Create_VariosProveedoresConCuitProvisional_SeGraban()
+    {
+        await _service.CreateAsync(new Proveedor { Cuit = ValoresProvisionales.CuitProveedor, RazonSocial = "Sin CUIT Uno", Activo = true });
+        await _service.CreateAsync(new Proveedor { Cuit = ValoresProvisionales.CuitProveedor, RazonSocial = "Sin CUIT Dos", Activo = true });
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(2, await _context.Set<Proveedor>().CountAsync(p => p.Cuit == ValoresProvisionales.CuitProveedor));
+    }
+
+    [Fact]
+    public async Task ExistsCuit_CuitProvisional_NoCuentaComoDuplicado()
+    {
+        await SeedProveedorAsync(ValoresProvisionales.CuitProveedor);
+
+        Assert.False(await _service.ExistsCuitAsync(ValoresProvisionales.CuitProveedor));
+    }
+
+    [Fact]
+    public async Task Indice_CuitRealRepetido_LoRechazaLaBase_YElProvisionalNo()
+    {
+        var real = UniqueCuit();
+        await SeedProveedorAsync(real);
+        await SeedProveedorAsync(ValoresProvisionales.CuitProveedor);
+        await SeedProveedorAsync(ValoresProvisionales.CuitProveedor);
+
+        _context.Set<Proveedor>().Add(new Proveedor { Cuit = real, RazonSocial = "Duplicado real", Activo = true });
+        await Assert.ThrowsAsync<DbUpdateException>(() => _context.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Create_CuitRealRepetido_SigueRechazandose()
+    {
+        var real = UniqueCuit();
+        await SeedProveedorAsync(real);
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.CreateAsync(new Proveedor { Cuit = real, RazonSocial = "Otro", Activo = true }));
+        Assert.Contains("Ya existe", ex.Message);
+    }
+
+    [Fact]
+    public async Task Update_ProveedorConCuitProvisional_ConOtroProvisional_Permite()
+    {
+        await SeedProveedorAsync(ValoresProvisionales.CuitProveedor);
+        var proveedor = await SeedProveedorAsync(ValoresProvisionales.CuitProveedor);
+        proveedor.RazonSocial = "Editado sin CUIT";
+
+        await _service.UpdateAsync(proveedor);
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal("Editado sin CUIT", (await _context.Set<Proveedor>().FirstAsync(p => p.Id == proveedor.Id)).RazonSocial);
+    }
+
+    [Fact]
+    public async Task Update_CompletarCuitReal_ReemplazaElProvisional()
+    {
+        var proveedor = await SeedProveedorAsync(ValoresProvisionales.CuitProveedor);
+        var real = CuitValido("3071442109");
+        proveedor.Cuit = real;
+
+        await _service.UpdateAsync(proveedor);
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(real, (await _context.Set<Proveedor>().FirstAsync(p => p.Id == proveedor.Id)).Cuit);
     }
 }

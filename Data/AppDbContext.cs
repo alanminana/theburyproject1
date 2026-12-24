@@ -679,9 +679,11 @@ namespace TheBuryProject.Data
             // =======================
             modelBuilder.Entity<Proveedor>(entity =>
             {
+                // El CUIT provisional 00000000000 (DEC-07, ValoresProvisionales.CuitProveedor) queda fuera de la
+                // unicidad: varios proveedores pueden tenerlo mientras se completa. Los CUIT reales siguen siendo únicos.
                 entity.HasIndex(e => e.Cuit)
                     .IsUnique()
-                    .HasFilter("IsDeleted = 0");
+                    .HasFilter("IsDeleted = 0 AND Cuit <> '00000000000'");
             });
 
             // =======================
