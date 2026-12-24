@@ -6,6 +6,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.CalidadDatos;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 
@@ -1390,6 +1391,8 @@ public partial class DevolucionService : IDevolucionService
             throw new InvalidOperationException("Esta devolución ya tiene un RMA asociado");
 
         _context.Entry(devolucion).Property(d => d.RowVersion).OriginalValue = devolucionRowVersion;
+
+        await RestriccionesOperativas.ExigirProveedorActivoAsync(_context, rma.ProveedorId, "hacerle un reclamo");
 
         var hasAmbientTransaction = _context.Database.CurrentTransaction != null;
         await using var transaction = hasAmbientTransaction

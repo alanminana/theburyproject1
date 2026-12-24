@@ -7,7 +7,7 @@
     const SEARCH_FOCUS_KEY = 'proveedor-index:search-focus';
     const SEARCH_DEBOUNCE_MS = 500;
 
-    // Los filtros se aplican solos: al cambiar un select o el check, y al dejar de escribir en la búsqueda.
+    // Los filtros se aplican solos: al cambiar un select (estado u orden) y al dejar de escribir en la búsqueda.
     function initAutoFilters() {
         const form = document.querySelector('[data-proveedor-auto-filter]');
         if (!form) return;
@@ -16,7 +16,7 @@
         const apply = () => (form.requestSubmit ? form.requestSubmit() : form.submit());
 
         form.addEventListener('change', event => {
-            if (event.target.matches('select, input[type="checkbox"]')) apply();
+            if (event.target.matches('select')) apply();
         });
 
         if (!search) return;

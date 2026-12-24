@@ -91,11 +91,14 @@ Evalúan el registro mismo, no la tabla de inconsistencias. Valen igual por la p
 |---|---|---|
 | Cliente inactivo | Venta, cotización y crédito **nuevos**. También pasar una venta existente a ese cliente al editarla, y convertir en venta la cotización de un cliente que quedó inactivo | `RestriccionesOperativas.ExigirClienteActivoAsync`, en `VentaService` (alta y edición), `CotizacionService` y `CotizacionConversionService` |
 | Producto inactivo | Venta y cotización nuevas con ese producto. También agregarlo a una venta existente al editarla (lo que la venta ya tenía se conserva) | `RestriccionesOperativas.ExigirProductosActivosAsync` |
+| Proveedor inactivo (pedido del propietario, 2026-12-24) | Orden de compra y reclamo al proveedor **nuevos**, y pasar una orden existente a ese proveedor. La orden que ya era suya se sigue editando, y comprobantes y pagos siguen, para registrar la factura de una compra vieja y pagar lo pendiente | `RestriccionesOperativas.ExigirProveedorActivoAsync`, en `OrdenCompraService` (alta y cambio de proveedor) y `DevolucionService.CrearRMAAsync` |
 | Domicilio «SIN DOMICILIO» | Factura (comprobante fiscal), contrato y pagaré, envío | `ExigirDatosParaFacturarAsync` en la facturación de `VentaService`; `MotivoDomicilioProvisional` en `ContratoVentaCreditoService`; `[DomicilioReal]` en `VentaEnvioViewModel` |
 | Condición frente al IVA pendiente | Factura | `ExigirDatosParaFacturarAsync` |
 | CUIT provisional del proveedor | Nada: no cuenta para la unicidad y se muestra «CUIT pendiente» | `ProveedorService`, `ValoresProvisionales` |
 
 El mensaje dice qué dato completar. Confirmar, facturar o cobrar una venta ya iniciada no se bloquea porque el cliente o un producto hayan quedado inactivos después.
+
+Los listados de clientes y de proveedores muestran por defecto solo los activos, con el filtro «Estado» (Activos, Inactivos, Todos). Si la búsqueda solo encuentra inactivos, el listado vacío lo dice y ofrece verlos (`EstadoActividadListado`). Calidad de datos sigue mostrando activos e inactivos.
 
 ## Descargar la lista
 

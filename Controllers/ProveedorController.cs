@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using TheBuryProject.Filters;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services.Interfaces;
@@ -37,7 +38,7 @@ namespace TheBuryProject.Controllers
         // GET: Proveedor
         public async Task<IActionResult> Index(
             string? searchTerm = null,
-            bool soloActivos = false,
+            string? estado = null,
             string? orderBy = null,
             string? orderDirection = "asc",
             int pageNumber = 1)
@@ -45,9 +46,10 @@ namespace TheBuryProject.Controllers
             try
             {
                 const int pageSize = 25;
+                // Por defecto solo activos: un proveedor inactivo no recibe órdenes de compra ni reclamos nuevos.
                 var pagina = await _proveedorService.SearchPagedAsync(
                     searchTerm,
-                    soloActivos,
+                    EstadoActividadListado.FiltroActivo(estado),
                     orderBy,
                     orderDirection,
                     pageNumber,
@@ -58,10 +60,16 @@ namespace TheBuryProject.Controllers
 
                 var (categorias, marcas, productos) = await _catalogLookupService.GetCategoriasMarcasYProductosAsync();
 
+                // Si no quedó ningún activo, el listado vacío dice cuántos inactivos coinciden.
+                var inactivosOcultos = pagina.Total == 0 && EstadoActividadListado.EsPorDefecto(estado)
+                    ? (await _proveedorService.SearchPagedAsync(searchTerm, activo: false, null, null, 1, 1)).Total
+                    : 0;
+
                 var filterViewModel = new ProveedorFilterViewModel
                 {
                     SearchTerm = searchTerm,
-                    SoloActivos = soloActivos,
+                    Estado = estado,
+                    InactivosOcultos = inactivosOcultos,
                     OrderBy = orderBy,
                     OrderDirection = orderDirection,
                     Proveedores = viewModels,
@@ -86,7 +94,7 @@ namespace TheBuryProject.Controllers
                 {
                     ErrorCarga = true,
                     SearchTerm = searchTerm,
-                    SoloActivos = soloActivos,
+                    Estado = estado,
                     OrderBy = orderBy,
                     OrderDirection = orderDirection,
                     PageNumber = Math.Max(1, pageNumber)

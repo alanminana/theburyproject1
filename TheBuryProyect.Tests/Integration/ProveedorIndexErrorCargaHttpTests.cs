@@ -33,7 +33,7 @@ public class ProveedorIndexErrorCargaHttpTests : IClassFixture<ProveedorIndexErr
     /// <summary>La base no responde: la búsqueda paginada lanza, como un timeout de SQL.</summary>
     private sealed class ProveedorServiceQueFalla : IProveedorService
     {
-        public Task<ProveedorPaginaResultado> SearchPagedAsync(string? searchTerm, bool soloActivos, string? orderBy,
+        public Task<ProveedorPaginaResultado> SearchPagedAsync(string? searchTerm, bool? activo, string? orderBy,
             string? orderDirection, int pageNumber, int pageSize) =>
             throw new InvalidOperationException("Simulación: la base no respondió.");
 
@@ -79,20 +79,21 @@ public class ProveedorIndexErrorCargaHttpTests : IClassFixture<ProveedorIndexErr
     [Fact]
     public async Task CargaFallida_ReintentarConservaLosFiltros()
     {
-        var html = await GetIndexAsync("/Proveedor?searchTerm=acme&soloActivos=true&orderBy=cuit&orderDirection=desc&pageNumber=2");
+        var html = await GetIndexAsync("/Proveedor?searchTerm=acme&estado=inactivos&orderBy=cuit&orderDirection=desc&pageNumber=2");
 
         var reintentar = Regex.Match(html, "<a[^>]*href=\"([^\"]*)\"[^>]*>\\s*<span[^>]*>refresh</span>\\s*Reintentar", RegexOptions.Singleline);
         Assert.True(reintentar.Success, "falta «Reintentar»");
         var href = WebUtility.HtmlDecode(reintentar.Groups[1].Value);
         Assert.StartsWith("/Proveedor", href);
         Assert.Contains("searchTerm=acme", href);
-        Assert.Contains("soloActivos=true", href);
+        Assert.Contains("estado=inactivos", href);
         Assert.Contains("orderBy=cuit", href);
         Assert.Contains("orderDirection=desc", href);
         Assert.Contains("pageNumber=2", href);
 
         // El formulario de filtros sigue mostrando lo que se pidió.
         Assert.Matches("id=\"filtro-buscar\"[^>]*value=\"acme\"", html);
+        Assert.Matches("<option value=\"inactivos\" selected", html);
     }
 }
 

@@ -520,7 +520,15 @@ namespace TheBuryProject.Controllers
         private async Task CargarDatosSelectListsAsync(int? proveedorIdSeleccionado = null)
         {
             var proveedores = (await _proveedorService.SearchAsync(soloActivos: true)).ToList();
-            ViewBag.Proveedores = new SelectList(proveedores, "Id", "RazonSocial", proveedorIdSeleccionado);
+            // Una orden ya hecha conserva su proveedor aunque esté inactivo: sin él en la lista, el formulario quedaba en
+            // «Seleccione un proveedor» y no se podía guardar sin pasarla a otro. Una orden nueva o el cambio a un proveedor
+            // inactivo los rechaza el servicio.
+            if (proveedorIdSeleccionado is int seleccionadoId && proveedores.All(p => p.Id != seleccionadoId)
+                && await _proveedorService.GetByIdAsync(seleccionadoId) is { } seleccionado)
+                proveedores.Add(seleccionado);
+            ViewBag.Proveedores = new SelectList(
+                proveedores.Select(p => new { p.Id, RazonSocial = p.Activo ? p.RazonSocial : $"{p.RazonSocial} (inactivo)" }),
+                "Id", "RazonSocial", proveedorIdSeleccionado);
 
             var productos = (await _productoService.SearchAsync(soloActivos: true)).ToList();
             ViewBag.Productos = new SelectList(productos, "Id", "Nombre");
