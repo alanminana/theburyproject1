@@ -4297,15 +4297,22 @@ Los productos importados entran con costo 0 («Sin costo», DEC-02: un costo des
 convención D-15 que ya usaban reportes, catálogo, valoración y kardex:
 - **Inventario / modal de edición** (`producto-precio-calculo.js`): sin costo, «Ganancia %» y «Ganancia en pesos» quedan vacíos con el texto
   «Sin costo» en vez de mostrar el precio entero como ganancia. Al cargar el costo, el precio de venta no cambia (antes pasaba a ser igual al
-  costo, porque el margen era 0 %): se calcula la ganancia. Prueba del arnés `producto-editar-costo-real` (falla con el script anterior).
+  costo, porque el margen era 0 %): se calcula la ganancia, también mientras se escribe tecla por tecla, y borrar el margen para escribir
+  otro no lo reescribe. Prueba del arnés `producto-editar-costo-real` (falla con el script anterior).
 - **Inventario / alertas** (`Criticos`, `Estadisticas`): «Valor en riesgo» agrega «Quedan fuera N sin costo registrado.» y la fila muestra
   «Sin costo». Regla local `.inv-resumen dd .inv-ayuda-texto` (en su línea, peso normal): `.inv-sub` no sirve porque corta con puntos
   suspensivos.
-- **Mercado Libre / `Listing`**: sin costo, «Costo del producto» dice «Sin costo» y «Ganancia estimada» «Sin costo cargado».
-- **Lotes de precios / vista previa**: el margen sin costo se muestra «—» (la vista ya lo admitía; el servicio guardaba 0).
+- **Lotes de precios / vista previa**: el margen sin costo se muestra «—» (la vista ya lo admitía; el servicio guardaba 0). Un lote
+  «% sobre el costo» con productos sin costo avisa en la simulación y, al aplicar, dice cuántos no tienen costo en vez de pedir que se
+  corrija el porcentaje.
+- **Listas de precio** (`Precios`, Fijar precio) e **historial de precios del producto** (`CambiosPrecios/Historial`): costo «Sin costo» y
+  margen «—». El Excel del historial escribe «Sin costo registrado» y deja el margen vacío; el de valoración deja vacía «Costo de ficha».
+- **Proveedor / ficha** (productos, `proveedor-module.js`) y **Precios en dólares**: el producto sin costo dice «Sin costo».
 
 **Validación.** Chromium a 390, 768, 1366 y 1920 sobre una base descartable con el paquete sintético: modal (abrir un importado y cargarle
 el costo: el precio queda en 101.500, ganancia 41.500, margen 69,17 %), Productos críticos y Estadísticas con dos productos sin costo y uno
-con costo. Sin desborde ni errores de consola, log sin errores. `Listing` de Mercado Libre: **no renderizada** (exige una publicación);
-cubierta por la prueba unitaria del desglose y la compilación de Razor. Siguen con $ 0 o 0 %, como antes: listas de precios, «Fijar precio»,
-historial de precios y su Excel, ficha del proveedor, precios en dólares y la columna «Costo de ficha» del Excel de valoración.
+con costo. Segunda pasada, misma matriz, otra base descartable: `Precios` y Fijar precio con un precio fijado desde la pantalla a un
+producto sin costo y a otro con costo, el historial de ambos, la ficha del proveedor con dos productos vinculados (filas temporales) y
+Precios en dólares en modo dolarizado (estado fijado en la base descartable como en `DolarizacionHttpTests`). Sin desborde ni errores de
+consola, log sin errores. Mercado Libre (`Listing`) queda fuera de esta tanda: no tiene que ver con la importación y sigue estimando la
+ganancia con el costo en 0 (pendiente).

@@ -24,8 +24,7 @@ namespace TheBuryProject.Services.Interfaces
         decimal ComisionMonto,
         decimal EnvioEstimado,
         decimal NetoEstimado,
-        // Null sin costo cargado (0 = «Sin costo», D-15 y DEC-02): el neto no es ganancia.
-        decimal? GananciaEstimada,
+        decimal GananciaEstimada,
         decimal? RentabilidadPorcentaje,
         bool DebajoDelMargenMinimo);
 

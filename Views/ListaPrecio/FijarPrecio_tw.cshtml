@@ -21,7 +21,7 @@
           data-margen="@ListaPrecioUiHelper.Numero(Model.MargenPorcentaje)" data-recargo="@ListaPrecioUiHelper.Numero(Model.RecargoPorcentaje)"
           data-minimo="@ListaPrecioUiHelper.Numero(Model.MargenMinimoPorcentaje)" data-redondeo="@Model.ReglaRedondeo">
         <dl class="inv-resumen">
-            <div><dt>Costo del producto</dt><dd>@ListaPrecioUiHelper.Moneda(Model.CostoProducto)@if (Model.CostoProductoUsd.HasValue) {<span class="inv-sub" data-ref-usd> Ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.CostoProductoUsd.Value)</span>}</dd></div>
+            <div><dt>Costo del producto</dt><dd>@(Model.CostoProducto > 0m ? ListaPrecioUiHelper.Moneda(Model.CostoProducto) : "Sin costo")@if (Model.CostoProductoUsd.HasValue) {<span class="inv-sub" data-ref-usd> Ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.CostoProductoUsd.Value)</span>}</dd></div>
             <div><dt>Precio base</dt><dd>@ListaPrecioUiHelper.Moneda(Model.PrecioBase)@if (Model.PrecioBaseUsd.HasValue) {<span class="inv-sub" data-ref-usd> Ref. @TheBuryProject.Helpers.FormatoUsd.Texto(Model.PrecioBaseUsd.Value)</span>} else if (cotizacionUsd is not null) {<span class="inv-sub" data-ref-usd data-moneda-fija> @TheBuryProject.Helpers.FormatoUsd.Equivalente(Model.PrecioBase, cotizacionUsd)</span>}</dd></div>
             <div><dt>Sugerido por la lista</dt><dd>@(Model.PrecioSugerido.HasValue ? ListaPrecioUiHelper.Moneda(Model.PrecioSugerido.Value) : "—")@if (Model.PrecioSugerido is { } sugerido && cotizacionUsd is not null) {<span class="inv-sub" data-ref-usd data-moneda-fija> @TheBuryProject.Helpers.FormatoUsd.Equivalente(sugerido, cotizacionUsd)</span>}</dd></div>
             <div><dt class="lp-label-row">Margen mínimo <partial name="_ListaPrecioInfo" model='"margen-minimo"' /></dt><dd>@ListaPrecioUiHelper.Porcentaje(Model.MargenMinimoPorcentaje)</dd></div>
@@ -76,7 +76,7 @@
                                 <th scope="row">@ListaPrecioUiHelper.Fecha(h.VigenciaDesde)@(h.EsVigente ? " · vigente" : "")</th>
                                 <td data-label="Hasta">@ListaPrecioUiHelper.Fecha(h.VigenciaHasta)</td>
                                 <td data-label="Precio" class="inv-col-num"><span class="inv-importe">@ListaPrecioUiHelper.Moneda(h.Precio)</span></td>
-                                <td data-label="Margen" class="inv-col-num">@ListaPrecioUiHelper.Porcentaje(h.MargenPorcentaje)</td>
+                                <td data-label="Margen" class="inv-col-num">@(h.Costo > 0m ? ListaPrecioUiHelper.Porcentaje(h.MargenPorcentaje) : "—")</td>
                                 <td data-label="Origen">@(h.EsManual ? "Manual" : "Lote")</td>
                                 <td data-label="Usuario">@(h.CreadoPor ?? "—")</td>
                             </tr>

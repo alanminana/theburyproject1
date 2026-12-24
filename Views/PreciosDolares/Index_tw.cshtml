@@ -77,7 +77,14 @@
                             {
                                 <tr>
                                     <td class="motivo moneda-producto">@producto.Codigo · @producto.Nombre</td>
-                                    <td class="num">@Usd(producto.PrecioCompraUsd)<span class="moneda-equivalente">@Ars(producto.PrecioCompra)</span></td>
+                                    @if (producto.PrecioCompra > 0m || producto.PrecioCompraUsd > 0m)
+                                    {
+                                        <td class="num">@Usd(producto.PrecioCompraUsd)<span class="moneda-equivalente">@Ars(producto.PrecioCompra)</span></td>
+                                    }
+                                    else
+                                    {
+                                        <td class="num">Sin costo</td>
+                                    }
                                     <td class="num">@Usd(producto.PrecioVentaUsd)<span class="moneda-equivalente">@Ars(producto.PrecioVenta)</span></td>
                                     <td>
                                         <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Producto" asp-route-id="@producto.Id">

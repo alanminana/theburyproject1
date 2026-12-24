@@ -471,6 +471,37 @@ public class PrecioServiceBatchTests : IDisposable
     }
 
     [Fact]
+    public async Task PorcentajeSobreCosto_SinCosto_DiceQueFaltaElCosto_YNoCambiaElPrecio()
+    {
+        // Costo 0 = «Sin costo» (D-15): el % sobre el costo da cero; el mensaje nombra la causa en vez de «corregí el porcentaje».
+        var prod = await SeedProductoAsync();
+        var lista = await SeedListaAsync();
+        await SeedPrecioVigenteAsync(prod.Id, lista.Id, precio: 100m, costo: 0m);
+
+        var batch = await _service.SimularCambioMasivoAsync(
+            "Sobre costo", TipoCambio.PorcentajeSobreCosto, TipoAplicacion.Aumento,
+            30, new List<int> { lista.Id }, productoIds: new List<int> { prod.Id });
+
+        var item = await _context.Set<PriceChangeItem>().AsNoTracking().SingleAsync(i => i.BatchId == batch.Id);
+        Assert.Contains("no tiene costo registrado", item.MensajeAdvertencia);
+
+        await _context.Entry(batch).ReloadAsync();
+        batch = await _service.AprobarBatchAsync(batch.Id, "sup", batch.RowVersion!);
+        await _context.Entry(batch).ReloadAsync();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.AplicarBatchAsync(batch.Id, "admin", batch.RowVersion!));
+        Assert.Contains("cero o negativos", ex.Message);
+        Assert.Contains("1 no tiene(n) costo registrado", ex.Message);
+        Assert.DoesNotContain("Corregí el porcentaje", ex.Message);
+
+        _context.ChangeTracker.Clear();
+        var vigente = await _context.ProductosPrecios
+            .SingleAsync(p => p.ProductoId == prod.Id && p.ListaId == lista.Id && p.EsVigente && !p.IsDeleted);
+        Assert.Equal(100m, vigente.Precio);
+    }
+
+    [Fact]
     public async Task Aplicar_DescuentoLegitimoConMargenNegativo_SigueAplicandose()
     {
         // Vender por debajo del costo es una decision comercial (advertencia), no un precio invalido.

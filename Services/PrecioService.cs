@@ -1632,7 +1632,10 @@ public class PrecioService : IPrecioService
                 if (precioNuevo <= 0)
                 {
                     item.TieneAdvertencia = true;
-                    item.MensajeAdvertencia = "Precio resultante es cero o negativo: no se podrá aplicar";
+                    // Un porcentaje sobre el costo da cero cuando el producto no tiene costo registrado: la causa es el costo, no el %.
+                    item.MensajeAdvertencia = tipoCambio == TipoCambio.PorcentajeSobreCosto && precioActual.Costo <= 0
+                        ? "Precio resultante es cero o negativo porque no tiene costo registrado: no se podrá aplicar"
+                        : "Precio resultante es cero o negativo: no se podrá aplicar";
                 }
                 else if (precioNuevo > Validation.MontoArgentinoAttribute.Maximo)
                 {
@@ -1926,9 +1929,13 @@ public class PrecioService : IPrecioService
         if (preciosInvalidos.Count > 0)
         {
             var ejemplo = preciosInvalidos[0];
+            var sinCosto = batch.TipoCambio == TipoCambio.PorcentajeSobreCosto ? preciosInvalidos.Count(i => i.Costo <= 0) : 0;
             throw new InvalidOperationException(
                 $"El lote tiene {preciosInvalidos.Count} precio(s) resultantes en cero o negativos " +
-                $"(por ejemplo {ejemplo.ProductoCodigo}: {ejemplo.PrecioNuevo:N2}). Corregí el porcentaje o el valor antes de aplicar.");
+                $"(por ejemplo {ejemplo.ProductoCodigo}: {ejemplo.PrecioNuevo:N2}). " +
+                (sinCosto > 0
+                    ? $"{sinCosto} no tiene(n) costo registrado, así que un porcentaje sobre el costo no se puede calcular: cargá el costo y volvé a simular, o sacalos del lote."
+                    : "Corregí el porcentaje o el valor antes de aplicar."));
         }
 
         var preciosExcesivos = batch.Items.Where(i => i.PrecioNuevo > Validation.MontoArgentinoAttribute.Maximo).ToList();
@@ -2376,8 +2383,16 @@ public class PrecioService : IPrecioService
             worksheet.Cell(row, 5).Value = p.VigenciaDesde;
             worksheet.Cell(row, 6).Value = p.VigenciaHasta;
             worksheet.Cell(row, 7).Value = p.Precio;
-            worksheet.Cell(row, 8).Value = p.Costo;
-            worksheet.Cell(row, 9).Value = p.MargenPorcentaje;
+            // D-15: sin costo registrado no se escribe un costo ni un margen en cero.
+            if (p.Costo > 0)
+            {
+                worksheet.Cell(row, 8).Value = p.Costo;
+                worksheet.Cell(row, 9).Value = p.MargenPorcentaje;
+            }
+            else
+            {
+                worksheet.Cell(row, 8).Value = "Sin costo registrado";
+            }
             worksheet.Cell(row, 10).Value = p.EsVigente;
             worksheet.Cell(row, 11).Value = p.EsManual;
             worksheet.Cell(row, 12).Value = p.BatchId;

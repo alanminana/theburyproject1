@@ -81,8 +81,18 @@
                                     }
                                 </td>
                                 <td data-label="Precio" class="inv-col-num"><span class="inv-importe">$ @p.Precio.ToString("N2")</span></td>
-                                <td data-label="Costo" class="inv-col-num">$ @p.Costo.ToString("N2")</td>
-                                <td data-label="Margen" class="inv-col-num"><span class="@(p.MargenPorcentaje < 0 ? "inv-text-danger" : null)">@p.MargenPorcentaje.ToString("N1") %</span></td>
+                                @* Costo 0 = «Sin costo» (D-15): el margen guardado se calculó sin costo y no es un dato. *@
+                                <td data-label="Costo" class="inv-col-num">@(p.Costo > 0m ? "$ " + p.Costo.ToString("N2") : "Sin costo")</td>
+                                <td data-label="Margen" class="inv-col-num">
+                                    @if (p.Costo > 0m)
+                                    {
+                                        <span class="@(p.MargenPorcentaje < 0 ? "inv-text-danger" : null)">@p.MargenPorcentaje.ToString("N1") %</span>
+                                    }
+                                    else
+                                    {
+                                        <span>—</span>
+                                    }
+                                </td>
                                 <td data-label="Vigencia">
                                     @p.VigenciaDesde.AHoraComercial().ToString("dd/MM/yyyy HH:mm")
                                     <p class="inv-ayuda-texto">@(p.VigenciaHasta.HasValue ? "hasta " + p.VigenciaHasta.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm") : "sin fecha de fin")</p>

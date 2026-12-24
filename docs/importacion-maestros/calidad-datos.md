@@ -68,10 +68,10 @@ El catálogo está en código (`Services/CalidadDatos/CatalogoReglasCalidad.cs`)
 
 **Costo sin cargar (DEC-02: un costo desconocido nunca se trata como cero).** El costo 0 significa «Sin costo», la convención que el ERP ya usaba en reportes, catálogo, valoración y kardex. Además:
 - El modal de edición del producto deja vacíos la ganancia y el margen («Sin costo») en vez de mostrar el precio entero como ganancia. Al cargar el costo después, el precio de venta no cambia: se calcula la ganancia.
-- La publicación de Mercado Libre no estima ganancia ni rentabilidad sin costo.
 - En las alertas de stock (Productos críticos y Estadísticas), el «Valor en riesgo» dice cuántos productos sin costo quedan fuera, y cada fila muestra «Sin costo».
-- La vista previa de un lote de precios muestra «—» en el margen.
-- Siguen mostrando $ 0 o 0 % para un costo en 0, como antes de esta tanda: costo y margen de listas de precios, «Fijar precio», historial de precios y su Excel, ficha del proveedor, precios en dólares y la columna «Costo de ficha» del Excel de valoración.
+- Listas de precios y «Fijar precio», historial de precios, ficha del proveedor y precios en dólares muestran «Sin costo», y el margen calculado sin costo se ve «—». El Excel del historial de precios dice «Sin costo registrado» y deja el margen vacío; el de valoración deja vacío el «Costo de ficha».
+- Un lote de precios muestra «—» en el margen. Un «% sobre el costo» de un producto sin costo da cero: la simulación y el rechazo al aplicar dicen que falta el costo, en vez de «corregí el porcentaje».
+- Fuera de esta tanda: la publicación de Mercado Libre (`MercadoLibre1/Listing`) sigue estimando la ganancia con el costo en 0. No tiene que ver con la importación; queda pendiente.
 
 **Cómo se mantienen al día las inconsistencias:**
 - Se detectan al guardar por cualquier camino: formularios, «Completar datos», lotes de precios o la planilla de corrección.

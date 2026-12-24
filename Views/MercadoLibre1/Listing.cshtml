@@ -120,20 +120,13 @@
             {
                 var d = Model.Desglose;
                 <div class="railcard"><div class="rh">Rentabilidad estimada @if (d.DebajoDelMargenMinimo){<span class="chip bad"><span class="dot"></span>Bajo margen</span>}</div><div class="rb">
-                    <div class="totrow"><span class="l">Costo del producto</span><span class="v">@(d.Costo > 0 ? d.Costo.ToString("N2") : "Sin costo")</span></div>
+                    <div class="totrow"><span class="l">Costo del producto</span><span class="v">@d.Costo.ToString("N2")</span></div>
                     <div class="totrow"><span class="l">Precio ERP</span><span class="v">@d.PrecioErp.ToString("N2")</span></div>
                     <div class="totrow"><span class="l">Precio ML (+@d.AjusteCanalPorcentaje.ToString("0.##")%)</span><span class="v green">@d.PrecioCanal.ToString("N2")</span></div>
                     <div class="totrow"><span class="l">Comisión ML (@d.ComisionPorcentaje.ToString("0.##")%)</span><span class="v red">−@d.ComisionMonto.ToString("N2")</span></div>
                     <div class="totrow"><span class="l">Envío estimado</span><span class="v red">−@d.EnvioEstimado.ToString("N2")</span></div>
                     <div class="totrow big"><span class="l">Neto estimado</span><span class="v">@d.NetoEstimado.ToString("N2")</span></div>
-                    @if (d.GananciaEstimada is { } ganancia)
-                    {
-                        <div class="totrow"><span class="l">Ganancia estimada</span><span class="v @(ganancia >= 0 ? "green" : "red")">@ganancia.ToString("N2")</span></div>
-                    }
-                    else
-                    {
-                        <div class="totrow"><span class="l">Ganancia estimada</span><span class="v">Sin costo cargado</span></div>
-                    }
+                    <div class="totrow"><span class="l">Ganancia estimada</span><span class="v @(d.GananciaEstimada >= 0 ? "green" : "red")">@d.GananciaEstimada.ToString("N2")</span></div>
                 </div></div>
             }
         </div>
