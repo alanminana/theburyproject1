@@ -1,6 +1,6 @@
 # Importación de maestros y Calidad de datos
 
-Estado al 2026-12-24: implementado en la rama local `task/importacion-maestros`, desde `main` `174092d3`. No está fusionado. La importación definitiva, el borrado de la base actual y cualquier publicación esperan la autorización del propietario (DEC-14).
+Estado al 2026-12-24: en `main` desde la PR #435. La importación definitiva y el borrado de la base actual esperan la autorización del propietario (DEC-14). En un servidor nuevo, la importación es el paso N-22 de [la instalación definitiva](../instalacion-definitiva.md).
 
 Sirve para pasar los maestros del sistema anterior (base MARTINEZ) al ERP: categorías, subcategorías, marcas, proveedores, productos y clientes. Después de importar, ayuda a completar lo que falta. Las decisiones del propietario son DEC-01 a DEC-14. Su texto y su evidencia están en `analisis-martinez/decisiones.json`, que va fuera del repositorio.
 
@@ -18,7 +18,7 @@ Sirve para pasar los maestros del sistema anterior (base MARTINEZ) al ERP: categ
    - Contiene datos personales: nunca va a git ni a servicios externos. Su README explica cómo regenerarlo, verificarlo y respaldarlo.
 2. **Importador** (`Services/ImportacionMaestros/`): un modo del ERP por línea de comandos, `--importar-maestros`, como `--migrate`.
    - Abre y verifica el paquete (`PaqueteMaestros`).
-   - Valida, simula o aplica (`ImportadorMaestrosService`).
+   - Valida, simula o aplica (`ImportadorMaestrosService`), todo el paquete o una parte (`--entidades`, ver [procedimientos](procedimientos.md#importar-de-a-partes)).
    - Crea con los servicios canónicos (`*Service.CreateAsync`) y valida cada fila con el ViewModel del formulario (`Validator.TryValidateObject`), igual que un alta manual.
 3. **Calidad de datos** (`Services/CalidadDatos/`, `Controllers/CalidadDatosController.cs`, `Views/CalidadDatos/`):
    - catálogo de reglas, detección continua, pantalla con filtros;

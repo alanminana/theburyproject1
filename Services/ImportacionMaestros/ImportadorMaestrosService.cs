@@ -26,8 +26,13 @@ namespace TheBuryProject.Services.ImportacionMaestros
         Aplicar
     }
 
+    /// <param name="Entidades">
+    /// Qué archivos del paquete se importan (<see cref="ImportadorMaestrosService.EntidadesImportables"/>); vacío o null = todos.
+    /// Sirve para importar de a partes con el mismo paquete: lo ya importado se reconoce después como «sin cambios».
+    /// </param>
     public sealed record OpcionesImportacionMaestros(
-        string Paquete, ModoImportacion Modo, string? BaseEsperada = null, string? Confirmacion = null, int TamanioLote = 100);
+        string Paquete, ModoImportacion Modo, string? BaseEsperada = null, string? Confirmacion = null, int TamanioLote = 100,
+        IReadOnlyCollection<string>? Entidades = null);
 
     public sealed class ConteoEntidad
     {
@@ -71,6 +76,8 @@ namespace TheBuryProject.Services.ImportacionMaestros
         public string Base { get; set; } = string.Empty;
         public string PaqueteHashFuncional { get; set; } = string.Empty;
         public string PaqueteHashManifiesto { get; set; } = string.Empty;
+        /// <summary>Las entidades que procesó esta corrida, en el orden de importación.</summary>
+        public List<string> Entidades { get; } = new();
         public int? LoteId { get; set; }
         public bool Exito { get; set; }
         public DateTime Inicio { get; set; }
@@ -98,6 +105,20 @@ namespace TheBuryProject.Services.ImportacionMaestros
     {
         private const string RecursoBloqueo = "importacion-maestros";
         private static readonly string[] MarcasSembradas = { "SAM", "LG", "WHI" };
+
+        /// <summary>Lo que se puede elegir con <see cref="OpcionesImportacionMaestros.Entidades"/>, en el orden de importación.</summary>
+        public static readonly IReadOnlyList<string> EntidadesImportables =
+            new[] { "categorias", "subcategorias", "marcas", "proveedores", "productos", "clientes" };
+
+        /// <summary>
+        /// Lo que una entidad necesita importado en la misma corrida. Incluir algo ya importado no cuesta nada (queda «sin
+        /// cambios»), y así una fila nunca falla porque falta su categoría o su marca.
+        /// </summary>
+        private static readonly Dictionary<string, string[]> Dependencias = new(StringComparer.Ordinal)
+        {
+            ["subcategorias"] = new[] { "categorias" },
+            ["productos"] = new[] { "categorias", "subcategorias", "marcas" },
+        };
 
         private readonly AppDbContext _db;
         private readonly ICategoriaService _categorias;
@@ -136,6 +157,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
             public required string Usuario { get; init; }
             public required bool Simular { get; init; }
             public required int TamanioLote { get; init; }
+            public required IReadOnlySet<string> Entidades { get; init; }
             /// <summary>(entidad, clave de origen) → Id del ERP: lo creado o vinculado antes, en esta corrida o en otra.</summary>
             public Dictionary<(EntidadMaestra, string), int> Ids { get; } = new();
             public Dictionary<(EntidadMaestra, string), string> Hashes { get; } = new();
@@ -148,6 +170,10 @@ namespace TheBuryProject.Services.ImportacionMaestros
         public async Task<InformeImportacionMaestros> EjecutarAsync(OpcionesImportacionMaestros opciones, CancellationToken ct = default)
         {
             var informe = new InformeImportacionMaestros { Modo = opciones.Modo.ToString(), Inicio = DateTime.UtcNow };
+            var entidades = ElegirEntidades(opciones.Entidades, informe);
+            if (informe.Errores.Count > 0)
+                return Terminar(informe);
+
             PaqueteMaestros paquete;
             try
             {
@@ -164,7 +190,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
             informe.Base = _db.Database.IsRelational() ? _db.Database.GetDbConnection().Database : "(no relacional)";
             try
             {
-                await VerificarEntornoAsync(paquete, opciones, informe, ct);
+                await VerificarEntornoAsync(paquete, opciones, entidades, informe, ct);
             }
             catch (FormatException ex)
             {
@@ -188,8 +214,8 @@ namespace TheBuryProject.Services.ImportacionMaestros
 
                 _db.RevalidacionCalidadSuspendida = true;
                 return opciones.Modo == ModoImportacion.Simular
-                    ? await SimularAsync(paquete, opciones, informe, ct)
-                    : await AplicarAsync(paquete, opciones, informe, ct);
+                    ? await SimularAsync(paquete, opciones, entidades, informe, ct)
+                    : await AplicarAsync(paquete, opciones, entidades, informe, ct);
             }
             finally
             {
@@ -204,8 +230,36 @@ namespace TheBuryProject.Services.ImportacionMaestros
 
         // ------------------------------------------------------------------ verificaciones previas
 
+        /// <summary>
+        /// Las entidades de la corrida: todas, o las pedidas si están completas (un nombre desconocido o una dependencia que
+        /// falta frenan la corrida antes de abrir el paquete, sin escribir nada).
+        /// </summary>
+        private static IReadOnlySet<string> ElegirEntidades(IReadOnlyCollection<string>? pedidas, InformeImportacionMaestros informe)
+        {
+            var elegidas = pedidas == null || pedidas.Count == 0
+                ? EntidadesImportables.ToHashSet(StringComparer.Ordinal)
+                : pedidas.Select(e => e.Trim().ToLowerInvariant()).Where(e => e.Length > 0).ToHashSet(StringComparer.Ordinal);
+            if (elegidas.Count == 0)
+                informe.Errores.Add("No se eligió ninguna entidad para importar.");
+            foreach (var desconocida in elegidas.Where(e => !EntidadesImportables.Contains(e)).Order(StringComparer.Ordinal))
+                informe.Errores.Add($"«{desconocida}» no es una entidad del paquete. Se puede elegir: {string.Join(", ", EntidadesImportables)}.");
+            foreach (var (entidad, necesita) in Dependencias.Where(d => elegidas.Contains(d.Key)))
+            {
+                var faltan = necesita.Where(n => !elegidas.Contains(n)).ToList();
+                if (faltan.Count > 0)
+                    informe.Errores.Add($"{entidad} necesita {string.Join(", ", faltan)} en la misma corrida: agregalas (lo ya importado queda sin cambios).");
+            }
+
+            informe.Entidades.AddRange(EntidadesImportables.Where(elegidas.Contains));
+            if (informe.Errores.Count == 0 && informe.Entidades.Count < EntidadesImportables.Count)
+                informe.Avisos.Add($"Solo se procesan: {string.Join(", ", informe.Entidades)}. El resto del paquete queda para otra " +
+                                   "corrida con el mismo paquete; lo ya importado se reconoce sin cambios.");
+            return elegidas;
+        }
+
         private async Task VerificarEntornoAsync(
-            PaqueteMaestros paquete, OpcionesImportacionMaestros opciones, InformeImportacionMaestros informe, CancellationToken ct)
+            PaqueteMaestros paquete, OpcionesImportacionMaestros opciones, IReadOnlySet<string> entidades,
+            InformeImportacionMaestros informe, CancellationToken ct)
         {
             if (string.IsNullOrWhiteSpace(paquete.SistemaOrigen))
                 informe.Errores.Add("El manifiesto no indica el sistema de origen.");
@@ -228,18 +282,25 @@ namespace TheBuryProject.Services.ImportacionMaestros
             if (informe.Errores.Count > 0)
                 return;
 
-            var codigosAlicuota = paquete.Normalizados["productos"].Select(f => f["alicuota_iva_codigo"]).Where(c => c != null).Distinct().ToList();
-            var alicuotas = await _db.AlicuotasIVA.AsNoTracking().Where(a => !a.IsDeleted && a.Activa).ToListAsync(ct);
-            foreach (var codigo in codigosAlicuota.Where(c => alicuotas.All(a => !string.Equals(a.Codigo, c, StringComparison.OrdinalIgnoreCase))))
-                informe.Errores.Add($"Falta la alícuota sembrada {codigo}: corré los seeds del ERP antes de importar.");
+            // Cada dato sembrado se exige solo si la corrida importa la entidad que lo usa.
+            if (entidades.Contains("productos"))
+            {
+                var codigosAlicuota = paquete.Normalizados["productos"].Select(f => f["alicuota_iva_codigo"]).Where(c => c != null).Distinct().ToList();
+                var alicuotas = await _db.AlicuotasIVA.AsNoTracking().Where(a => !a.IsDeleted && a.Activa).ToListAsync(ct);
+                foreach (var codigo in codigosAlicuota.Where(c => alicuotas.All(a => !string.Equals(a.Codigo, c, StringComparison.OrdinalIgnoreCase))))
+                    informe.Errores.Add($"Falta la alícuota sembrada {codigo}: corré los seeds del ERP antes de importar.");
+            }
 
-            var sembradasUsadas = paquete.Normalizados["marcas"].Where(f => f.Si("reutiliza_sembrada")).Select(f => f.Requerido("codigo_erp")).ToHashSet();
-            var sembradasExistentes = await _db.Marcas.AsNoTracking().Where(m => !m.IsDeleted && MarcasSembradas.Contains(m.Codigo))
-                .Select(m => m.Codigo).ToListAsync(ct);
-            foreach (var codigo in sembradasUsadas.Where(c => !sembradasExistentes.Contains(c)))
-                informe.Errores.Add($"Falta la marca sembrada {codigo}: el paquete la reutiliza.");
+            if (entidades.Contains("marcas"))
+            {
+                var sembradasUsadas = paquete.Normalizados["marcas"].Where(f => f.Si("reutiliza_sembrada")).Select(f => f.Requerido("codigo_erp")).ToHashSet();
+                var sembradasExistentes = await _db.Marcas.AsNoTracking().Where(m => !m.IsDeleted && MarcasSembradas.Contains(m.Codigo))
+                    .Select(m => m.Codigo).ToListAsync(ct);
+                foreach (var codigo in sembradasUsadas.Where(c => !sembradasExistentes.Contains(c)))
+                    informe.Errores.Add($"Falta la marca sembrada {codigo}: el paquete la reutiliza.");
+            }
 
-            if (!await _db.PuntajesCreditoLimite.AsNoTracking().AnyAsync(p => p.Puntaje == 0 && p.Activo, ct))
+            if (entidades.Contains("clientes") && !await _db.PuntajesCreditoLimite.AsNoTracking().AnyAsync(p => p.Puntaje == 0 && p.Activo, ct))
                 informe.Errores.Add("Falta el límite de crédito del puntaje 0 (DEC-13): corré los seeds del ERP antes de importar.");
         }
 
@@ -275,12 +336,13 @@ namespace TheBuryProject.Services.ImportacionMaestros
         // ------------------------------------------------------------------ simular y aplicar
 
         private async Task<InformeImportacionMaestros> SimularAsync(
-            PaqueteMaestros paquete, OpcionesImportacionMaestros opciones, InformeImportacionMaestros informe, CancellationToken ct)
+            PaqueteMaestros paquete, OpcionesImportacionMaestros opciones, IReadOnlySet<string> entidades,
+            InformeImportacionMaestros informe, CancellationToken ct)
         {
             await using var tx = await _db.Database.BeginTransactionAsync(ct);
             try
             {
-                var corrida = await IniciarCorridaAsync(paquete, informe, simular: true, opciones.TamanioLote, ct);
+                var corrida = await IniciarCorridaAsync(paquete, informe, entidades, simular: true, opciones.TamanioLote, ct);
                 await ProcesarTodoAsync(corrida, ct);
                 await ConciliarInconsistenciasAsync(corrida, ct);
                 informe.Exito = informe.Errores.Count == 0;
@@ -300,9 +362,10 @@ namespace TheBuryProject.Services.ImportacionMaestros
         }
 
         private async Task<InformeImportacionMaestros> AplicarAsync(
-            PaqueteMaestros paquete, OpcionesImportacionMaestros opciones, InformeImportacionMaestros informe, CancellationToken ct)
+            PaqueteMaestros paquete, OpcionesImportacionMaestros opciones, IReadOnlySet<string> entidades,
+            InformeImportacionMaestros informe, CancellationToken ct)
         {
-            var corrida = await IniciarCorridaAsync(paquete, informe, simular: false, opciones.TamanioLote, ct);
+            var corrida = await IniciarCorridaAsync(paquete, informe, entidades, simular: false, opciones.TamanioLote, ct);
             try
             {
                 await ProcesarTodoAsync(corrida, ct);
@@ -332,7 +395,8 @@ namespace TheBuryProject.Services.ImportacionMaestros
         }
 
         private async Task<Corrida> IniciarCorridaAsync(
-            PaqueteMaestros paquete, InformeImportacionMaestros informe, bool simular, int tamanioLote, CancellationToken ct)
+            PaqueteMaestros paquete, InformeImportacionMaestros informe, IReadOnlySet<string> entidades, bool simular, int tamanioLote,
+            CancellationToken ct)
         {
             var lote = new ImportacionLote
             {
@@ -343,7 +407,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
                 PaqueteVersion = paquete.Version,
                 Usuario = "importacion-maestros",
                 Inicio = DateTime.UtcNow,
-                TotalFilas = PaqueteMaestros.Archivos.Where(a => a != "productos_caracteristicas").Sum(a => paquete.Normalizados[a].Count),
+                TotalFilas = PaqueteMaestros.Archivos.Where(entidades.Contains).Sum(a => paquete.Normalizados[a].Count),
             };
             _db.ImportacionLotes.Add(lote);
             await _db.SaveChangesAsync(ct);
@@ -357,6 +421,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
                 Usuario = $"importacion:{lote.Id}",
                 Simular = simular,
                 TamanioLote = Math.Clamp(tamanioLote, 1, 1000),
+                Entidades = entidades,
             };
 
             foreach (var r in await _db.RegistrosOrigen.AsNoTracking().Where(r => r.SistemaOrigen == paquete.SistemaOrigen)
@@ -389,18 +454,27 @@ namespace TheBuryProject.Services.ImportacionMaestros
         private async Task ProcesarTodoAsync(Corrida corrida, CancellationToken ct)
         {
             var p = corrida.Paquete.Normalizados;
-            await ProcesarAsync(corrida, "categorias", EntidadMaestra.Categoria, p["categorias"], CrearCategoriaAsync, ct);
-            await ProcesarAsync(corrida, "subcategorias", EntidadMaestra.Categoria, p["subcategorias"], CrearCategoriaAsync, ct);
-            await ProcesarAsync(corrida, "marcas", EntidadMaestra.Marca, p["marcas"], CrearMarcaAsync, ct);
-            await ProcesarAsync(corrida, "proveedores", EntidadMaestra.Proveedor, p["proveedores"], CrearProveedorAsync, ct);
+            var e = corrida.Entidades;
+            if (e.Contains("categorias"))
+                await ProcesarAsync(corrida, "categorias", EntidadMaestra.Categoria, p["categorias"], CrearCategoriaAsync, ct);
+            if (e.Contains("subcategorias"))
+                await ProcesarAsync(corrida, "subcategorias", EntidadMaestra.Categoria, p["subcategorias"], CrearCategoriaAsync, ct);
+            if (e.Contains("marcas"))
+                await ProcesarAsync(corrida, "marcas", EntidadMaestra.Marca, p["marcas"], CrearMarcaAsync, ct);
+            if (e.Contains("proveedores"))
+                await ProcesarAsync(corrida, "proveedores", EntidadMaestra.Proveedor, p["proveedores"], CrearProveedorAsync, ct);
 
-            var caracteristicas = p["productos_caracteristicas"]
-                .GroupBy(f => f.Requerido("producto_clave_origen"), StringComparer.Ordinal)
-                .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
-            await ProcesarAsync(corrida, "productos", EntidadMaestra.Producto, p["productos"],
-                (c, f, token) => CrearProductoAsync(c, f, caracteristicas.GetValueOrDefault(f.ClaveOrigen), token), ct);
+            if (e.Contains("productos"))
+            {
+                var caracteristicas = p["productos_caracteristicas"]
+                    .GroupBy(f => f.Requerido("producto_clave_origen"), StringComparer.Ordinal)
+                    .ToDictionary(g => g.Key, g => g.ToList(), StringComparer.Ordinal);
+                await ProcesarAsync(corrida, "productos", EntidadMaestra.Producto, p["productos"],
+                    (c, f, token) => CrearProductoAsync(c, f, caracteristicas.GetValueOrDefault(f.ClaveOrigen), token), ct);
+            }
 
-            await ProcesarAsync(corrida, "clientes", EntidadMaestra.Cliente, p["clientes"], CrearClienteAsync, ct);
+            if (e.Contains("clientes"))
+                await ProcesarAsync(corrida, "clientes", EntidadMaestra.Cliente, p["clientes"], CrearClienteAsync, ct);
         }
 
         private sealed record ResultadoFila(
@@ -866,7 +940,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
             lote.Errores = informe.PorEntidad.Values.Sum(c => c.Errores) + informe.Errores.Count;
             lote.Resumen = JsonSerializer.Serialize(new
             {
-                informe.PorEntidad, informe.Inconsistencias, informe.Errores, informe.Avisos
+                informe.Entidades, informe.PorEntidad, informe.Inconsistencias, informe.Errores, informe.Avisos
             });
         }
 

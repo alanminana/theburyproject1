@@ -2,8 +2,9 @@ namespace TheBuryProject.Services.ImportacionMaestros
 {
     /// <summary>
     /// <c>TheBuryProyect.dll --importar-maestros --paquete &lt;carpeta&gt; --modo validar|simular|aplicar [--base &lt;catálogo&gt;]
-    /// [--confirmar &lt;sha256 del manifest.json&gt;] [--informe &lt;archivo.json&gt;]</c>. Corre sin levantar Kestrel, como
-    /// <c>--migrate</c>. Aplicar exige nombrar la base conectada y confirmar el paquete: no se importa por descuido.
+    /// [--confirmar &lt;sha256 del manifest.json&gt;] [--entidades &lt;lista&gt;] [--informe &lt;archivo.json&gt;]</c>. Corre sin
+    /// levantar Kestrel, como <c>--migrate</c>. Aplicar exige nombrar la base conectada y confirmar el paquete: no se importa por
+    /// descuido. <c>--entidades proveedores,clientes</c> importa solo esa parte del paquete (sin la opción, todo).
     /// Salida: 0 = OK, 1 = la corrida falló, 2 = argumentos inválidos.
     /// </summary>
     public static class ImportacionMaestrosCli
@@ -12,10 +13,15 @@ namespace TheBuryProject.Services.ImportacionMaestros
         {
             var paquete = Valor(args, "--paquete");
             var modoTexto = Valor(args, "--modo");
-            if (paquete == null || !Enum.TryParse<ModoImportacion>(modoTexto, ignoreCase: true, out var modo) || !Enum.IsDefined(modo))
+            var pideEntidades = Array.IndexOf(args, "--entidades") >= 0;
+            var entidades = Valor(args, "--entidades")?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            if (paquete == null || !Enum.TryParse<ModoImportacion>(modoTexto, ignoreCase: true, out var modo) || !Enum.IsDefined(modo)
+                || (pideEntidades && entidades is not { Length: > 0 }))
             {
                 Console.Error.WriteLine("[importar-maestros] Uso: --importar-maestros --paquete <carpeta> --modo validar|simular|aplicar " +
-                                        "[--base <catálogo>] [--confirmar <sha256 del manifest.json>] [--informe <archivo.json>]");
+                                        "[--base <catálogo>] [--confirmar <sha256 del manifest.json>] " +
+                                        $"[--entidades <una o varias, separadas por coma: {string.Join(",", ImportadorMaestrosService.EntidadesImportables)}>] " +
+                                        "[--informe <archivo.json>]");
                 return 2;
             }
 
@@ -34,7 +40,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
                 using var scope = app.Services.CreateScope();
                 var importador = scope.ServiceProvider.GetRequiredService<ImportadorMaestrosService>();
                 informe = await importador.EjecutarAsync(new OpcionesImportacionMaestros(
-                    paquete, modo, Valor(args, "--base"), Valor(args, "--confirmar")), cancelacion.Token);
+                    paquete, modo, Valor(args, "--base"), Valor(args, "--confirmar"), Entidades: entidades), cancelacion.Token);
             }
             catch (OperationCanceledException) when (cancelacion.IsCancellationRequested)
             {
@@ -51,6 +57,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
                 await File.WriteAllTextAsync(rutaInforme, informe.Serializar());
 
             Console.WriteLine($"[importar-maestros] Modo {informe.Modo} sobre {informe.Base}; paquete {informe.PaqueteHashFuncional}.");
+            Console.WriteLine($"[importar-maestros] Entidades: {string.Join(", ", informe.Entidades)}.");
             foreach (var (entidad, c) in informe.PorEntidad)
                 Console.WriteLine($"[importar-maestros] {entidad}: {c.Filas} filas; creados {c.Creados}, vinculados {c.Vinculados}, " +
                                   $"sin cambios {c.SinCambios}, origen modificado {c.OrigenModificado}, conflictos {c.Conflictos}, " +
