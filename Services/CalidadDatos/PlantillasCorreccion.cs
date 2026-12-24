@@ -4,6 +4,7 @@ using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
 using TheBuryProject.Helpers;
+using TheBuryProject.Validation;
 using TheBuryProject.Models.Base;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
@@ -98,7 +99,7 @@ namespace TheBuryProject.Services.CalidadDatos
         public virtual bool Igual(CampoCorreccion campo, string celda, string actual) => campo.Tipo switch
         {
             TipoCampoCorreccion.Email or TipoCampoCorreccion.Opcion => string.Equals(celda, actual, StringComparison.OrdinalIgnoreCase),
-            TipoCampoCorreccion.Numero => MismoNumero(celda, actual),
+            TipoCampoCorreccion.Numero => MismoNumero(celda, actual, esTelefono: campo.Clave.StartsWith("Telefono", StringComparison.Ordinal)),
             TipoCampoCorreccion.Importe => LeerImporte(celda, out var a) == null && LeerImporte(actual, out var b) == null && a == b,
             _ => string.Equals(celda, actual, StringComparison.Ordinal),
         };
@@ -129,13 +130,17 @@ namespace TheBuryProject.Services.CalidadDatos
 
         public static string Digitos(string? texto) => new((texto ?? string.Empty).Where(char.IsDigit).ToArray());
 
-        private static bool MismoNumero(string celda, string actual)
+        private static bool MismoNumero(string celda, string actual, bool esTelefono)
         {
             if (string.Equals(celda, actual, StringComparison.OrdinalIgnoreCase))
                 return true;
             if (!SoloNumerico.IsMatch(celda) || !SoloNumerico.IsMatch(actual))
                 return false;
             var (a, b) = (Digitos(celda), Digitos(actual));
+            // Los ceros iniciales que Excel le saca a una celda numérica no son un cambio; pero sacarle el «000» provisional
+            // a un teléfono sí lo es (es la corrección que se busca).
+            if (esTelefono && ValoresProvisionales.TieneAreaProvisional(actual))
+                return a == b;
             return a.Length > 0 && b.Length > 0 && a.TrimStart('0') == b.TrimStart('0');
         }
 
@@ -380,9 +385,15 @@ namespace TheBuryProject.Services.CalidadDatos
 
     internal sealed class PlantillaProducto : PlantillaCorreccion
     {
+        private static decimal Gastos(Producto p) => p.CostoEnvio + p.PercepcionesCompra + p.OtrosCostosCompra;
+
+        /// <summary>Compra con IVA = costo real menos los gastos (nunca negativa, como la muestra el formulario).</summary>
+        private static decimal Compra(Producto p) => Math.Max(0m, p.PrecioCompra - Gastos(p));
+
         private static readonly CampoCorreccion[] CamposProducto =
         {
-            new("PrecioCompra", "Costo con IVA", TipoCampoCorreccion.Importe, EsImporte: true),
+            // La compra con IVA, como en el formulario: el costo real (PrecioCompra) le suma envío, percepciones y otros costos.
+            new("PrecioCompra", "Compra con IVA", TipoCampoCorreccion.Importe, EsImporte: true),
             new("PrecioVenta", "Precio de venta", TipoCampoCorreccion.Importe, EsImporte: true),
             new("Subcategoria", "Subcategoría (código)", TipoCampoCorreccion.Opcion),
             new("CodigoBarras", "Código de barras", TipoCampoCorreccion.Numero),
@@ -418,7 +429,7 @@ namespace TheBuryProject.Services.CalidadDatos
                 Entidad = p,
                 Valores = new Dictionary<string, string>
                 {
-                    ["PrecioCompra"] = Importe(p.PrecioCompra),
+                    ["PrecioCompra"] = Importe(Compra(p)),
                     ["PrecioVenta"] = Importe(p.PrecioVenta),
                     ["Subcategoria"] = p.SubcategoriaId is { } sub && categorias.TryGetValue(sub, out var s) ? s.Codigo : string.Empty,
                     ["CodigoBarras"] = string.Join(SeparadorValores, CodigosBarras(p)),
@@ -454,6 +465,15 @@ namespace TheBuryProject.Services.CalidadDatos
             switch (campo.Clave)
             {
                 case "PrecioCompra":
+                    if (LeerImporte(celda, out var compra) is { } errorCompra)
+                        return Interpretacion.Falla(errorCompra);
+                    if (ValidarComo<ProductoViewModel>(nameof(ProductoViewModel.PrecioCompraTotalConIva), compra) is { } compraInvalida)
+                        return Interpretacion.Falla(compraInvalida);
+                    // La misma regla que el formulario (ProductoController.ResolverCostoReal).
+                    if (compra + Gastos(producto) > MontoArgentinoAttribute.Maximo)
+                        return Interpretacion.Falla("El costo real (compra con IVA, envío, percepciones y otros costos) no puede superar "
+                            + MontoArgentinoAttribute.Maximo.ToString("N0", CultureInfo.GetCultureInfo("es-AR")) + ".");
+                    return Interpretacion.Ok(Importe(compra));
                 case "PrecioVenta":
                     if (LeerImporte(celda, out var importe) is { } error)
                         return Interpretacion.Falla(error);
@@ -480,8 +500,8 @@ namespace TheBuryProject.Services.CalidadDatos
         public override void Asignar(AuditableEntity entidad, IReadOnlyList<CambioCampo> cambios, ContextoCorreccion ctx)
         {
             var p = (Producto)entidad;
-            if (Cambia(cambios, "PrecioCompra") && LeerImporte(Valor(cambios, "PrecioCompra", "0"), out var costo) == null)
-                p.PrecioCompra = costo;
+            if (Cambia(cambios, "PrecioCompra") && LeerImporte(Valor(cambios, "PrecioCompra", "0"), out var compra) == null)
+                p.PrecioCompra = compra + Gastos(p);
             if (Cambia(cambios, "PrecioVenta") && LeerImporte(Valor(cambios, "PrecioVenta", "0"), out var precio) == null)
                 p.PrecioVenta = precio;
             if (Cambia(cambios, "Subcategoria") && ctx.SubcategoriaPorCodigo.TryGetValue(Valor(cambios, "Subcategoria", string.Empty), out var sub))

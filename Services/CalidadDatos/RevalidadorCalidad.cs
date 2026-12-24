@@ -97,16 +97,15 @@ namespace TheBuryProject.Services.CalidadDatos
 
         /// <summary>
         /// Ids que hay que revalidar junto con los pedidos: los que comparten un duplicado con ellos (un cambio en uno abre o
-        /// resuelve el del otro), los que hoy tienen abierto un duplicado y las subcategorías de una categoría.
+        /// resuelve el del otro), los que tienen abierto un duplicado que ya no se sostiene y las subcategorías de una categoría.
         /// </summary>
         internal static async Task CargarContextoAsync(
             AppDbContext db, EntidadMaestra entidad, HashSet<int> objetivo, ContextoEvaluacion ctx, CancellationToken ct)
         {
             var conDuplicadoAbierto = await db.InconsistenciasDatos.AsNoTracking()
                 .Where(i => i.EntidadTipo == entidad && i.Estado == EstadoInconsistencia.Abierta && ReglasDuplicado.Contains(i.Regla))
-                .Select(i => i.EntidadId)
+                .Select(i => new { i.EntidadId, i.Regla })
                 .ToListAsync(ct);
-            objetivo.UnionWith(conDuplicadoAbierto);
 
             switch (entidad)
             {
@@ -136,9 +135,6 @@ namespace TheBuryProject.Services.CalidadDatos
                     }
                     MarcarDuplicados(codigos.Where(c => CodigoBarras.EsValido(c.Valor)).Select(c => (c.ProductoId, (string?)c.Valor.Trim())),
                         objetivo, ctx.CodigoBarrasDuplicado);
-
-                    foreach (var r in await OrigenesAsync(db, entidad, objetivo, ct))
-                        ctx.OrigenPorId[r.Key] = r.Value;
                     break;
                 }
                 case EntidadMaestra.Categoria:
@@ -161,6 +157,16 @@ namespace TheBuryProject.Services.CalidadDatos
                     break;
                 }
             }
+
+            // Un duplicado abierto que ya no se sostiene (el otro registro cambió o se dio de baja) se revalida para resolverlo.
+            // Los que siguen duplicados no cambian: no se reescriben en cada guardado de cualquier registro.
+            objetivo.UnionWith(conDuplicadoAbierto
+                .Where(d => !(d.Regla == "PRD-CODBARRAS-DUPLICADO" ? ctx.CodigoBarrasDuplicado : ctx.Duplicados).Contains(d.EntidadId))
+                .Select(d => d.EntidadId));
+
+            if (entidad == EntidadMaestra.Producto)
+                foreach (var r in await OrigenesAsync(db, entidad, objetivo, ct))
+                    ctx.OrigenPorId[r.Key] = r.Value;
         }
 
         /// <summary>Marca los ids cuya clave se repite y suma al objetivo a los que comparten clave con un id del objetivo.</summary>

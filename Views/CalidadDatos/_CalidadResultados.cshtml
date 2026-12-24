@@ -14,6 +14,9 @@
     var consulta = Context.Request.Query
         .Where(q => !string.IsNullOrEmpty(q.Value) && q.Key is not ("Pagina" or "parcial"))
         .ToDictionary(q => q.Key, q => (string?)q.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+    // Los enlaces parten del filtro aplicado: el servidor pudo cambiar la pestaña pedida por una que el usuario puede ver.
+    if (consulta.ContainsKey("Entidad")) { consulta["Entidad"] = f.Entidad.ToString(); }
+    if (f.Regla is null) { consulta.Remove("Regla"); }
     string Enlace(params (string Clave, string? Valor)[] cambios)
     {
         var parametros = new Dictionary<string, string?>(consulta, StringComparer.OrdinalIgnoreCase);
@@ -43,13 +46,14 @@
     }
     var (moduloEdicion, accionEdicion) = CalidadDatosUi.PermisoEdicion(f.Entidad);
     var puedeDescargar = User.TienePermiso("calidaddatos", "export");
-    var puedeCorregir = !resueltas && User.TienePermiso("calidaddatos", "correct") && User.TienePermiso(moduloEdicion, accionEdicion);
+    var puedeCorregir = !resueltas && User.TienePermiso("calidaddatos", "correct") && User.TienePermiso(moduloEdicion, accionEdicion)
+        && CalidadDatosUi.PuedeVer(User, f.Entidad);
 }
 
 <div id="calidad-resultados">
     <div class="erp-listado__barra erp-listado__barra--filtros">
         <nav class="erp-filtros-rapidos" aria-label="Qué revisar">
-            @foreach (var e in CalidadDatosUi.Entidades)
+            @foreach (var e in CalidadDatosUi.Visibles(User))
             {
                 <a href="@Enlace(("Entidad", e.ToString()), ("Regla", null), ("Gravedad", null))"
                    aria-current="@(e == f.Entidad ? "true" : null)">

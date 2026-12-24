@@ -141,6 +141,48 @@ public class CalidadDatosRevalidacionTests : IDisposable
     }
 
     [Fact]
+    public async Task CambiarUnDatoQueNingunaReglaMira_NoRevalida()
+    {
+        _context.RevalidacionCalidadSuspendida = true;
+        var cliente = NuevoCliente(ValoresProvisionales.DomicilioCliente);
+        _context.Clientes.Add(cliente);
+        await _context.SaveChangesAsync();
+        _context.RevalidacionCalidadSuspendida = false;
+
+        cliente.Nombre = "Otra";
+        await _context.SaveChangesAsync();
+        Assert.Empty(await AbiertasAsync(EntidadMaestra.Cliente, cliente.Id));
+
+        cliente.Localidad = "Otra ciudad";
+        await _context.SaveChangesAsync();
+        Assert.Equal("CLI-DOM-PROVISIONAL", Assert.Single(await AbiertasAsync(EntidadMaestra.Cliente, cliente.Id)).Regla);
+    }
+
+    [Fact]
+    public async Task DentroDeUnaTransaccion_SeRevalidaAlConfirmar_YNadaSiSeRevierte()
+    {
+        await using (var tx = await _context.Database.BeginTransactionAsync())
+        {
+            _context.Clientes.Add(NuevoCliente(ValoresProvisionales.DomicilioCliente));
+            await _context.SaveChangesAsync();
+            await tx.RollbackAsync();
+        }
+        _context.ChangeTracker.Clear();
+        Assert.Empty(await _context.InconsistenciasDatos.AsNoTracking().ToListAsync());
+
+        var cliente = NuevoCliente(ValoresProvisionales.DomicilioCliente);
+        await using (var tx = await _context.Database.BeginTransactionAsync())
+        {
+            _context.Clientes.Add(cliente);
+            await _context.SaveChangesAsync();
+            // Todavía no: la revalidación no corre (ni bloquea) dentro de la transacción del llamador.
+            Assert.Empty(await AbiertasAsync(EntidadMaestra.Cliente, cliente.Id));
+            await tx.CommitAsync();
+        }
+        Assert.Equal("CLI-DOM-PROVISIONAL", Assert.Single(await AbiertasAsync(EntidadMaestra.Cliente, cliente.Id)).Regla);
+    }
+
+    [Fact]
     public async Task Suspendida_NoRevalida()
     {
         _context.RevalidacionCalidadSuspendida = true;

@@ -895,13 +895,13 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public Task SeedUserWithCalidadVerAsync() =>
         SeedPermissionUserAsync(
             CalidadVerUserId, "test-calidad-ver-role-id", "TestCalidadVerRole", 9200,
-            "calidaddatos.view");
+            "calidaddatos.view", "clientes.view", "proveedores.view", "productos.view", "categorias.view", "marcas.view");
 
     /// <summary>Calidad de datos: consulta, revisión integral y edición de clientes.</summary>
     public Task SeedUserWithCalidadRevisarAsync() =>
         SeedPermissionUserAsync(
             CalidadRevisarUserId, "test-calidad-revisar-role-id", "TestCalidadRevisarRole", 9220,
-            "calidaddatos.view", "calidaddatos.revalidate", "clientes.edit");
+            "calidaddatos.view", "calidaddatos.revalidate", "clientes.view", "clientes.edit");
 
     public const string CalidadCorregirUserId = "test-calidad-corregir-id";
     public const string CalidadDescargarUserId = "test-calidad-descargar-id";
@@ -910,14 +910,14 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public Task SeedUserWithCalidadCorregirAsync() =>
         SeedPermissionUserAsync(
             CalidadCorregirUserId, "test-calidad-corregir-role-id", "TestCalidadCorregirRole", 9250,
-            "calidaddatos.view", "calidaddatos.export", "calidaddatos.correct", "clientes.edit", "proveedores.update",
-            "productos.update");
+            "calidaddatos.view", "calidaddatos.export", "calidaddatos.correct", "clientes.view", "clientes.edit", "proveedores.view",
+            "proveedores.update", "productos.view", "productos.update");
 
-    /// <summary>Calidad de datos: consulta y descarga, sin corregir.</summary>
+    /// <summary>Calidad de datos: consulta y descarga de clientes (sin ver proveedores ni productos), sin corregir.</summary>
     public Task SeedUserWithCalidadDescargarAsync() =>
         SeedPermissionUserAsync(
             CalidadDescargarUserId, "test-calidad-descargar-role-id", "TestCalidadDescargarRole", 9230,
-            "calidaddatos.view", "calidaddatos.export", "clientes.edit");
+            "calidaddatos.view", "calidaddatos.export", "clientes.view", "clientes.edit");
 
     public const string OrdenCompraSinRecepcionUserId = "test-oc-sin-recepcion-id";
     public const string OrdenCompraConRecepcionUserId = "test-oc-con-recepcion-id";

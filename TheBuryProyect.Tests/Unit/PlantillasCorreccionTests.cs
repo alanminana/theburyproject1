@@ -69,6 +69,32 @@ public class PlantillasCorreccionTests
     }
 
     [Fact]
+    public void QuitarElAreaProvisional_DeUnTelefono_EsUnCambio()
+    {
+        var clientes = PlantillaCorreccion.De(EntidadMaestra.Cliente);
+        var telefono = Campo(EntidadMaestra.Cliente, "Telefono");
+
+        Assert.False(clientes.Igual(telefono, "401234", "000 401234"));
+        Assert.True(clientes.Igual(telefono, "000 401234", "000401234"));
+        // Fuera del área provisional, los ceros que Excel saca siguen sin ser un cambio.
+        Assert.True(clientes.Igual(telefono, "2226401234", "02226 401234"));
+    }
+
+    [Fact]
+    public void CompraConIva_SeMuestraSinLosGastos_YAlAplicarlosSeSuman()
+    {
+        var productos = PlantillaCorreccion.De(EntidadMaestra.Producto);
+        var producto = new Producto { PrecioCompra = 1300m, CostoEnvio = 100m, PercepcionesCompra = 150m, OtrosCostosCompra = 50m };
+
+        Assert.Equal("Compra con IVA", Campo(EntidadMaestra.Producto, "PrecioCompra").Encabezado);
+        productos.Asignar(producto, new[] { new CambioCampo("PrecioCompra", "Compra con IVA", "1000,00", "1200,00") }, new ContextoCorreccion());
+        Assert.Equal(1500m, producto.PrecioCompra);
+
+        var tope = new Producto { CostoEnvio = 1m };
+        Assert.Contains("costo real", Interpretar(EntidadMaestra.Producto, "PrecioCompra", "20.000.000,00", tope).Error);
+    }
+
+    [Fact]
     public void Cliente_RechazaLosValoresProvisionales_YLaCondicionSinDeterminar()
     {
         var cliente = new Cliente { Domicilio = ValoresProvisionales.DomicilioCliente };

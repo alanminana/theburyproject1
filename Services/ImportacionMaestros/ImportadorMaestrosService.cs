@@ -1,3 +1,4 @@
+using System.Data.Common;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Text.Json;
@@ -41,6 +42,18 @@ namespace TheBuryProject.Services.ImportacionMaestros
         public int Inactivos { get; set; }
 
         public bool Concilia => Filas == Creados + Vinculados + SinCambios + OrigenModificado + Conflictos + Errores;
+
+        internal void Sumar(ConteoEntidad otro)
+        {
+            Creados += otro.Creados;
+            Vinculados += otro.Vinculados;
+            SinCambios += otro.SinCambios;
+            OrigenModificado += otro.OrigenModificado;
+            Conflictos += otro.Conflictos;
+            Errores += otro.Errores;
+            Activos += otro.Activos;
+            Inactivos += otro.Inactivos;
+        }
     }
 
     public sealed class ConciliacionRegla
@@ -126,6 +139,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
             /// <summary>(entidad, clave de origen) → Id del ERP: lo creado o vinculado antes, en esta corrida o en otra.</summary>
             public Dictionary<(EntidadMaestra, string), int> Ids { get; } = new();
             public Dictionary<(EntidadMaestra, string), string> Hashes { get; } = new();
+            public Dictionary<(EntidadMaestra, string), string?> HashesNormalizados { get; } = new();
             public Dictionary<string, List<string>> ReglasOrigenPorClave { get; } = new(StringComparer.Ordinal);
             public Dictionary<string, int> AlicuotasPorCodigo { get; } = new(StringComparer.OrdinalIgnoreCase);
             public Dictionary<int, decimal> PorcentajePorAlicuota { get; } = new();
@@ -148,13 +162,21 @@ namespace TheBuryProject.Services.ImportacionMaestros
             }
 
             informe.Base = _db.Database.IsRelational() ? _db.Database.GetDbConnection().Database : "(no relacional)";
-            await VerificarEntornoAsync(paquete, opciones, informe, ct);
+            try
+            {
+                await VerificarEntornoAsync(paquete, opciones, informe, ct);
+            }
+            catch (FormatException ex)
+            {
+                informe.Errores.Add("Paquete inválido: " + ex.Message);
+            }
             if (informe.Errores.Count > 0 || opciones.Modo == ModoImportacion.Validar)
                 return Terminar(informe, exito: informe.Errores.Count == 0);
 
             var relacional = _db.Database.IsRelational();
             if (relacional)
                 await _db.Database.OpenConnectionAsync(ct);
+            var bloqueado = false;
             try
             {
                 if (!await TomarBloqueoAsync(ct))
@@ -162,6 +184,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
                     informe.Errores.Add("Otra importación de maestros está en curso sobre esta base.");
                     return Terminar(informe);
                 }
+                bloqueado = true;
 
                 _db.RevalidacionCalidadSuspendida = true;
                 return opciones.Modo == ModoImportacion.Simular
@@ -172,6 +195,8 @@ namespace TheBuryProject.Services.ImportacionMaestros
             {
                 _db.RevalidacionCalidadSuspendida = false;
                 _db.ChangeTracker.Clear();
+                if (bloqueado)
+                    await LiberarBloqueoAsync();
                 if (relacional)
                     await _db.Database.CloseConnectionAsync();
             }
@@ -229,6 +254,24 @@ namespace TheBuryProject.Services.ImportacionMaestros
             return resultado.Value is int rc && rc >= 0;
         }
 
+        /// <summary>El bloqueo es de sesión: se libera explícitamente (con pooling, cerrar la conexión no termina la sesión).</summary>
+        private async Task LiberarBloqueoAsync()
+        {
+            if (!_db.Database.IsSqlServer())
+                return;
+            try
+            {
+                await _db.Database.ExecuteSqlRawAsync(
+                    "EXEC sp_releaseapplock @Resource = @r, @LockOwner = 'Session'",
+                    new object[] { new SqlParameter("@r", RecursoBloqueo) }, CancellationToken.None);
+            }
+            catch (Exception ex) when (ex is DbException or InvalidOperationException)
+            {
+                // Una conexión caída ya no tiene el bloqueo.
+                _logger.LogWarning(ex, "No se pudo liberar el bloqueo de la importación de maestros");
+            }
+        }
+
         // ------------------------------------------------------------------ simular y aplicar
 
         private async Task<InformeImportacionMaestros> SimularAsync(
@@ -266,15 +309,21 @@ namespace TheBuryProject.Services.ImportacionMaestros
                 await ConciliarInconsistenciasAsync(corrida, ct);
                 informe.Exito = informe.Errores.Count == 0;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (OperationCanceledException)
+            {
+                informe.Errores.Add("La importación se canceló. El lote en curso se revirtió; lo anterior quedó importado y se puede " +
+                    "reintentar (sigue donde quedó).");
+            }
+            catch (Exception ex)
             {
                 _logger.LogError(ex, "Importación de maestros fallida (lote {Lote})", corrida.Lote.Id);
                 informe.Errores.Add("La importación se detuvo: " + ex.Message +
                     " El lote en curso se revirtió; lo anterior quedó importado y se puede reintentar (sigue donde quedó).");
             }
 
+            // El estado del lote se cierra siempre (también si se canceló): nunca queda «en curso».
             _db.ChangeTracker.Clear();
-            var lote = await _db.ImportacionLotes.FirstAsync(l => l.Id == corrida.Lote.Id, ct);
+            var lote = await _db.ImportacionLotes.FirstAsync(l => l.Id == corrida.Lote.Id, CancellationToken.None);
             lote.Estado = informe.Exito ? EstadoImportacionLote.Aplicado : EstadoImportacionLote.Fallido;
             lote.Fin = DateTime.UtcNow;
             ResumirLote(lote, informe);
@@ -311,10 +360,11 @@ namespace TheBuryProject.Services.ImportacionMaestros
             };
 
             foreach (var r in await _db.RegistrosOrigen.AsNoTracking().Where(r => r.SistemaOrigen == paquete.SistemaOrigen)
-                         .Select(r => new { r.EntidadTipo, r.ClaveOrigen, r.EntidadId, r.HashOrigen }).ToListAsync(ct))
+                         .Select(r => new { r.EntidadTipo, r.ClaveOrigen, r.EntidadId, r.HashOrigen, r.HashNormalizado }).ToListAsync(ct))
             {
                 corrida.Ids[(r.EntidadTipo, r.ClaveOrigen)] = r.EntidadId;
                 corrida.Hashes[(r.EntidadTipo, r.ClaveOrigen)] = r.HashOrigen;
+                corrida.HashesNormalizados[(r.EntidadTipo, r.ClaveOrigen)] = r.HashNormalizado;
             }
 
             foreach (var e in paquete.Esperadas)
@@ -353,7 +403,25 @@ namespace TheBuryProject.Services.ImportacionMaestros
             await ProcesarAsync(corrida, "clientes", EntidadMaestra.Cliente, p["clientes"], CrearClienteAsync, ct);
         }
 
-        private sealed record ResultadoFila(AccionImportacionItem Accion, int? EntidadId, string? Mensaje, bool Vinculado = false);
+        private sealed record ResultadoFila(
+            AccionImportacionItem Accion, int? EntidadId, string? Mensaje, bool Vinculado = false, bool DelServicio = false);
+
+        /// <summary>EF envuelve las fallas transitorias de SQL Server (deadlock, conexión) en InvalidOperationException.</summary>
+        internal static bool EsFallaDeBase(Exception ex)
+        {
+            for (var interna = ex.InnerException; interna != null; interna = interna.InnerException)
+                if (interna is DbException or DbUpdateException)
+                    return true;
+            return false;
+        }
+
+        /// <summary>Estado del contrato: SI o NO, nada más (un valor raro no puede dejar activo lo que era inactivo).</summary>
+        private static bool Activo(FilaPaquete fila) => fila.Requerido("activo") switch
+        {
+            "SI" => true,
+            "NO" => false,
+            var otro => throw new FormatException($"Fila {fila.Numero}: «activo» tiene que ser SI o NO, no «{otro}»."),
+        };
 
         private delegate Task<ResultadoFila> CrearFila(Corrida corrida, FilaPaquete fila, CancellationToken ct);
 
@@ -372,17 +440,23 @@ namespace TheBuryProject.Services.ImportacionMaestros
             {
                 await using var tx = corrida.Simular ? null : await _db.Database.BeginTransactionAsync(ct);
                 var creados = new List<int>();
-                var nuevosIds = new List<((EntidadMaestra, string) Clave, int Id, string Hash)>();
+                var nuevosIds = new List<((EntidadMaestra, string) Clave, int Id, string Hash, string? HashNormalizado)>();
+                // Se suma al total recién confirmado el bloque: uno revertido no cuenta como creado.
+                var delBloque = new ConteoEntidad();
                 foreach (var fila in bloque)
                 {
                     var clave = (entidad, fila.ClaveOrigen);
                     ResultadoFila resultado;
                     if (corrida.Hashes.TryGetValue(clave, out var hashPrevio))
                     {
-                        resultado = string.Equals(hashPrevio, fila.Requerido("hash_origen"), StringComparison.OrdinalIgnoreCase)
+                        var mismoOrigen = string.Equals(hashPrevio, fila.Requerido("hash_origen"), StringComparison.OrdinalIgnoreCase);
+                        var mismaForma = corrida.HashesNormalizados.GetValueOrDefault(clave) is not { } previoNormalizado
+                            || string.Equals(previoNormalizado, fila["hash_normalizado"], StringComparison.OrdinalIgnoreCase);
+                        resultado = mismoOrigen && mismaForma
                             ? new ResultadoFila(AccionImportacionItem.SinCambios, corrida.Ids[clave], null)
-                            : new ResultadoFila(AccionImportacionItem.OrigenModificado, corrida.Ids[clave],
-                                "El origen cambió desde la importación anterior: no se pisa lo que hay en el ERP.");
+                            : new ResultadoFila(AccionImportacionItem.OrigenModificado, corrida.Ids[clave], mismoOrigen
+                                ? "El paquete cambió cómo se importa este registro (una decisión nueva): no se pisa lo que hay en el ERP."
+                                : "El origen cambió desde la importación anterior: no se pisa lo que hay en el ERP.");
                     }
                     else
                     {
@@ -390,10 +464,19 @@ namespace TheBuryProject.Services.ImportacionMaestros
                         {
                             resultado = await crear(corrida, fila, ct);
                         }
-                        catch (InvalidOperationException ex)
+                        catch (InvalidOperationException ex) when (!EsFallaDeBase(ex))
                         {
                             // Rechazo de una regla del servicio canónico antes de guardar (p. ej. el mismo CUIL en otro cliente):
-                            // la fila no se crea y la corrida sigue. Un error de base (DbUpdateException) sí revierte el lote.
+                            // la fila no se crea y la corrida sigue. Una falla de la base (deadlock, conexión caída, que EF
+                            // también envuelve en InvalidOperationException) no: pudo dejar la transacción revertida en el
+                            // servidor, así que se propaga, se revierte el lote y la corrida se detiene.
+                            DescartarAltaPendiente();
+                            resultado = Error(ex.Message, delServicio: true);
+                        }
+                        catch (FormatException ex)
+                        {
+                            // Un dato fuera del contrato (falta un obligatorio, un importe o un estado inválido): esa fila no
+                            // se importa y la corrida sigue.
                             DescartarAltaPendiente();
                             resultado = Error(ex.Message);
                         }
@@ -402,23 +485,23 @@ namespace TheBuryProject.Services.ImportacionMaestros
                     switch (resultado.Accion)
                     {
                         case AccionImportacionItem.Crear:
-                            if (resultado.Vinculado) conteo.Vinculados++; else conteo.Creados++;
+                            if (resultado.Vinculado) delBloque.Vinculados++; else delBloque.Creados++;
                             await RegistrarOrigenAsync(corrida, entidad, fila, resultado.EntidadId!.Value, ct);
-                            nuevosIds.Add((clave, resultado.EntidadId.Value, fila.Requerido("hash_origen")));
+                            nuevosIds.Add((clave, resultado.EntidadId.Value, fila.Requerido("hash_origen"), fila["hash_normalizado"]));
                             creados.Add(resultado.EntidadId.Value);
-                            if (fila["activo"] == "NO") conteo.Inactivos++; else conteo.Activos++;
+                            if (Activo(fila)) delBloque.Activos++; else delBloque.Inactivos++;
                             break;
                         case AccionImportacionItem.SinCambios:
-                            conteo.SinCambios++;
+                            delBloque.SinCambios++;
                             break;
                         case AccionImportacionItem.OrigenModificado:
-                            conteo.OrigenModificado++;
+                            delBloque.OrigenModificado++;
                             break;
                         case AccionImportacionItem.Conflicto:
-                            conteo.Conflictos++;
+                            delBloque.Conflictos++;
                             break;
                         default:
-                            conteo.Errores++;
+                            delBloque.Errores++;
                             break;
                     }
 
@@ -435,8 +518,12 @@ namespace TheBuryProject.Services.ImportacionMaestros
                             Mensaje = Recortar(resultado.Mensaje, 1000),
                             CreatedBy = corrida.Usuario,
                         });
+                        // El mensaje de un servicio puede nombrar a otro cliente (el mismo CUIL): el informe no lleva datos
+                        // personales, así que muestra solo la acción; el mensaje completo queda en el ítem del lote.
                         if (resultado.Accion is not (AccionImportacionItem.SinCambios) && detalle++ < 50)
-                            corrida.Informe.Detalle.Add($"{archivo} {fila.ClaveOrigen}: {resultado.Accion} — {resultado.Mensaje}");
+                            corrida.Informe.Detalle.Add(resultado.DelServicio
+                                ? $"{archivo} {fila.ClaveOrigen}: {resultado.Accion} — rechazado por una regla del ERP (detalle en el lote {corrida.Lote.Id}, fila {fila.Numero})."
+                                : $"{archivo} {fila.ClaveOrigen}: {resultado.Accion} — {resultado.Mensaje}");
                     }
                 }
 
@@ -448,11 +535,13 @@ namespace TheBuryProject.Services.ImportacionMaestros
                     await tx.CommitAsync(ct);
 
                 // Recién confirmado el lote se dan por buenos sus ids (un lote revertido no deja referencias).
-                foreach (var (clave, id, hash) in nuevosIds)
+                foreach (var (clave, id, hash, hashNormalizado) in nuevosIds)
                 {
                     corrida.Ids[clave] = id;
                     corrida.Hashes[clave] = hash;
+                    corrida.HashesNormalizados[clave] = hashNormalizado;
                 }
+                conteo.Sumar(delBloque);
                 // Lo guardado (confirmado o, al simular, dentro de la transacción) no se sigue rastreando.
                 _db.ChangeTracker.Clear();
             }
@@ -499,7 +588,8 @@ namespace TheBuryProject.Services.ImportacionMaestros
 
         // ------------------------------------------------------------------ altas por entidad
 
-        private static ResultadoFila Error(string mensaje) => new(AccionImportacionItem.Error, null, mensaje);
+        private static ResultadoFila Error(string mensaje, bool delServicio = false) =>
+            new(AccionImportacionItem.Error, null, mensaje, DelServicio: delServicio);
         private static ResultadoFila Conflicto(string mensaje, int? id = null) => new(AccionImportacionItem.Conflicto, id, mensaje);
 
         private static string? Validar(object viewModel, params string[] ignorar)
@@ -526,7 +616,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
             var vm = new CategoriaViewModel
             {
                 Codigo = codigo, Nombre = fila.Requerido("nombre"), Descripcion = fila["descripcion"], ParentId = padre,
-                Activo = fila["activo"] != "NO",
+                Activo = Activo(fila),
             };
             if (Validar(vm) is { } error)
                 return Error(error);
@@ -560,7 +650,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
             var vm = new MarcaViewModel
             {
                 Codigo = codigo, Nombre = fila.Requerido("nombre"), Descripcion = fila["descripcion"], PaisOrigen = fila["pais_origen"],
-                Activo = fila["activo"] != "NO",
+                Activo = Activo(fila),
             };
             if (Validar(vm) is { } error)
                 return Error(error);
@@ -591,7 +681,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
                 Provincia = fila["provincia"],
                 CodigoPostal = fila["codigo_postal"],
                 Contacto = fila["contacto"],
-                Activo = fila["activo"] != "NO",
+                Activo = Activo(fila),
             };
             if (fila.Si("cuit_provisional") != ValoresProvisionales.EsCuitProvisional(vm.Cuit))
                 return Error("La marca cuit_provisional no coincide con el CUIT.");
@@ -626,7 +716,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
 
             var precioVenta = Decimal(fila.Requerido("precio_venta"));
             var motivos = (fila["motivos_estado"] ?? string.Empty).Split('|', StringSplitOptions.RemoveEmptyEntries);
-            var activo = fila["activo"] != "NO";
+            var activo = Activo(fila);
             var vm = new ProductoViewModel
             {
                 Codigo = codigo,
@@ -684,7 +774,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
                 Provincia = fila["provincia"],
                 CodigoPostal = fila["codigo_postal"],
                 CondicionIva = condicion,
-                Activo = fila["activo"] != "NO",
+                Activo = Activo(fila),
             };
             vm.CuilCuit = fila["cuil_cuit"];
 
@@ -787,7 +877,9 @@ namespace TheBuryProject.Services.ImportacionMaestros
             return informe;
         }
 
-        private static decimal Decimal(string valor) => decimal.Parse(valor, NumberStyles.Number, CultureInfo.InvariantCulture);
+        /// <summary>Importe del contrato: punto decimal y sin separador de miles («15000,50» no es 1500050, es un error).</summary>
+        private static decimal Decimal(string valor) =>
+            decimal.Parse(valor, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture);
 
         private static string? Recortar(string? texto, int maximo) =>
             texto is { Length: > 0 } t && t.Length > maximo ? t[..maximo] : texto;

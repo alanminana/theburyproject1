@@ -44,6 +44,17 @@ public class CsvErpTests
         Assert.Throws<FormatException>(() => CsvErp.Leer(new StringReader("a;\"b\r\n")).ToList());
 
     [Fact]
+    public void MuchosApostrofos_NoAgotanLaPila_YSeTratanIgual()
+    {
+        // Revisión: la versión recursiva se caía (StackOverflow, no atrapable) con unos 40.000 apóstrofos.
+        var apostrofos = new string('\'', 200_000);
+        Assert.Equal(apostrofos + "=1+1", CsvErp.QuitarNeutralizacion("'" + apostrofos + "=1+1"));
+        Assert.Equal(apostrofos + "x", CsvErp.QuitarNeutralizacion(apostrofos + "x"));
+        Assert.Equal("\"'" + apostrofos + "=A1\"", CsvErp.Celda(apostrofos + "=A1"));
+        Assert.Equal("\"" + apostrofos + "\"", CsvErp.Celda(apostrofos));
+    }
+
+    [Fact]
     public void ConBom_AnteponeElBomUtf8()
     {
         var bytes = CsvErp.ConBom("ñ");

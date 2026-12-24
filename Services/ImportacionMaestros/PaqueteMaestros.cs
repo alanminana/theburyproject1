@@ -88,11 +88,17 @@ namespace TheBuryProject.Services.ImportacionMaestros
             if (version != VersionSoportada)
                 throw new InvalidOperationException($"Versión de esquema {version} no soportada: este ERP lee la {VersionSoportada}.");
 
-            await VerificarChecksumsAsync(raiz, ct);
+            var verificados = await VerificarChecksumsAsync(raiz, ct);
+            // checksums.sha256 se puede regenerar con sha256sum después de editar un CSV; el manifiesto (lo que se confirma
+            // con --confirmar) fija el contenido con hash_funcional, así que se recalcula y tiene que coincidir.
+            var hashFuncional = Texto(m, "hash_funcional");
+            if (hashFuncional.Length == 0 || !string.Equals(HashFuncionalDe(verificados), hashFuncional, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Los archivos no coinciden con el hash_funcional del manifiesto: el paquete fue alterado.");
 
             var normalizados = new Dictionary<string, IReadOnlyList<FilaPaquete>>(StringComparer.Ordinal);
             foreach (var archivo in Archivos)
                 normalizados[archivo] = await LeerCsvAsync(Path.Combine(raiz, "normalizados", archivo + ".csv"), ct);
+            VerificarClaves(normalizados);
 
             var esperadas = (await LeerCsvAsync(Path.Combine(raiz, "inconsistencias", "esperadas.csv"), ct))
                 .Select(f => new InconsistenciaEsperada(f.Requerido("entidad"), f.ClaveOrigen, f.Requerido("regla"), f.Requerido("campo")))
@@ -103,7 +109,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
                 Directorio = raiz,
                 Version = version,
                 SistemaOrigen = m.TryGetProperty("origen", out var origen) ? Texto(origen, "sistema") : string.Empty,
-                HashFuncional = Texto(m, "hash_funcional"),
+                HashFuncional = hashFuncional,
                 HashManifiesto = Convert.ToHexStringLower(SHA256.HashData(manifiestoBytes)),
                 FechaCorte = Texto(m, "fecha_corte"),
                 Normalizados = normalizados,
@@ -114,9 +120,51 @@ namespace TheBuryProject.Services.ImportacionMaestros
         private static string Texto(JsonElement e, string propiedad) =>
             e.TryGetProperty(propiedad, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() ?? string.Empty : string.Empty;
 
-        /// <summary>Cada línea «sha256  ruta» debe coincidir; las rutas no pueden salir del paquete.</summary>
-        private static async Task VerificarChecksumsAsync(string raiz, CancellationToken ct)
+        /// <summary>
+        /// Definición del contrato: sha256 de las líneas «ruta&lt;TAB&gt;sha256\n» (orden ordinal) de todos los archivos salvo
+        /// manifest.json, checksums.sha256 y README.md.
+        /// </summary>
+        private static string HashFuncionalDe(IEnumerable<(string Ruta, string Sha)> archivos)
         {
+            var lineas = archivos
+                .Where(a => a.Ruta is not ("manifest.json" or "checksums.sha256" or "README.md"))
+                .OrderBy(a => a.Ruta, StringComparer.Ordinal)
+                .Select(a => $"{a.Ruta}\t{a.Sha.ToLowerInvariant()}\n");
+            return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(string.Concat(lineas))));
+        }
+
+        /// <summary>
+        /// La clave de origen identifica el registro: repetida en un archivo, la segunda fila se tomaría por ya importada (o
+        /// trabaría el lote por el índice único). También los largos de las columnas de trazabilidad y que una marca sembrada
+        /// se vincule a una sola clave.
+        /// </summary>
+        private static void VerificarClaves(Dictionary<string, IReadOnlyList<FilaPaquete>> normalizados)
+        {
+            foreach (var (archivo, filas) in normalizados.Where(n => n.Key != "productos_caracteristicas"))
+            {
+                var vistas = new Dictionary<string, int>(StringComparer.Ordinal);
+                foreach (var fila in filas)
+                {
+                    var clave = fila.ClaveOrigen;
+                    if (clave.Length > 100)
+                        throw new InvalidOperationException($"{archivo}.csv, fila {fila.Numero}: la clave de origen pasa de 100 caracteres.");
+                    if (fila["codigo_erp"] is { Length: > 50 })
+                        throw new InvalidOperationException($"{archivo}.csv, fila {fila.Numero}: el código pasa de 50 caracteres.");
+                    if (!vistas.TryAdd(clave, fila.Numero))
+                        throw new InvalidOperationException(
+                            $"{archivo}.csv: la clave de origen {clave} está en las filas {vistas[clave]} y {fila.Numero}.");
+                }
+            }
+            var sembradas = normalizados["marcas"].Where(f => f.Si("reutiliza_sembrada")).GroupBy(f => f.Requerido("codigo_erp"))
+                .FirstOrDefault(g => g.Count() > 1);
+            if (sembradas != null)
+                throw new InvalidOperationException($"marcas.csv: la marca sembrada {sembradas.Key} se reutiliza en más de una fila.");
+        }
+
+        /// <summary>Cada línea «sha256  ruta» debe coincidir; las rutas no pueden salir del paquete. Devuelve lo verificado.</summary>
+        private static async Task<List<(string Ruta, string Sha)>> VerificarChecksumsAsync(string raiz, CancellationToken ct)
+        {
+            var verificados = new List<(string Ruta, string Sha)>();
             var ruta = Path.Combine(raiz, "checksums.sha256");
             if (!File.Exists(ruta))
                 throw new InvalidOperationException("El paquete no tiene checksums.sha256.");
@@ -141,9 +189,11 @@ namespace TheBuryProject.Services.ImportacionMaestros
                 if (!string.Equals(hash, partes[0], StringComparison.OrdinalIgnoreCase))
                     throw new InvalidOperationException($"El archivo {relativa} no coincide con su checksum: el paquete fue alterado.");
                 requeridos.Remove(relativa.Replace('\\', '/'));
+                verificados.Add((relativa.Replace('\\', '/'), hash));
             }
             if (requeridos.Count > 0)
                 throw new InvalidOperationException($"checksums.sha256 no cubre: {string.Join(", ", requeridos.Order())}.");
+            return verificados;
         }
 
         private static async Task<IReadOnlyList<FilaPaquete>> LeerCsvAsync(string ruta, CancellationToken ct)

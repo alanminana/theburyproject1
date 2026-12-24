@@ -34,7 +34,14 @@ namespace TheBuryProject.Controllers
         [HttpGet]
         public async Task<IActionResult> Index(FiltroCalidadDatos filtro, bool parcial = false, CancellationToken ct = default)
         {
-            var modelo = await _calidad.ListarAsync(Validado(filtro), ct);
+            // Sin la pestaña pedida (o sin ninguna elegida), la primera que el usuario puede ver; sin ninguna, nada.
+            var visibles = CalidadDatosUi.Visibles(User);
+            if (visibles.Count == 0)
+                return Forbid();
+            filtro = Validado(filtro);
+            if (!visibles.Contains(filtro.Entidad))
+                filtro = filtro with { Entidad = visibles[0], Regla = null };
+            var modelo = await _calidad.ListarAsync(filtro, ct);
             return parcial ? PartialView("_CalidadResultados", modelo) : View(modelo);
         }
 
@@ -47,6 +54,8 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> Exportar(FiltroCalidadDatos filtro, string? tipo, CancellationToken ct = default)
         {
             filtro = Validado(filtro) with { Pagina = 1 };
+            if (!CalidadDatosUi.PuedeVer(User, filtro.Entidad))
+                return Forbid();
             if (string.Equals(tipo, "correccion", StringComparison.OrdinalIgnoreCase))
             {
                 if (!User.TienePermiso("calidaddatos", "correct") || !PuedeEditar(filtro.Entidad))
@@ -211,10 +220,11 @@ namespace TheBuryProject.Controllers
         private static object RutaFiltro(FiltroCalidadDatos f) =>
             new { f.Entidad, f.Regla, f.Gravedad, f.Estado, f.Activo, f.Buscar };
 
+        /// <summary>Corregir muestra y cambia los datos del maestro: exige verlo y editarlo.</summary>
         private bool PuedeEditar(EntidadMaestra entidad)
         {
             var (modulo, accion) = CalidadDatosUi.PermisoEdicion(entidad);
-            return User.TienePermiso(modulo, accion);
+            return CalidadDatosUi.PuedeVer(User, entidad) && User.TienePermiso(modulo, accion);
         }
 
         /// <summary>Costos y precios de productos exigen además «Aplicar cambio» de Precios, como en la edición del producto.</summary>

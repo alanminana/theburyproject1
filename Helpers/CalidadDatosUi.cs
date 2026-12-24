@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using TheBuryProject.Models.Enums;
 
 namespace TheBuryProject.Helpers;
@@ -97,6 +98,30 @@ public static class CalidadDatosUi
         EstadoImportacionLote.Descartado => ("Descartada", "badge-erp badge-erp-neutral"),
         _ => ("Interrumpida", "badge-erp badge-erp-danger"),
     };
+
+    /// <summary>
+    /// Permiso con el que se ve el maestro (el de su listado). La lista y las descargas muestran nombres, documentos y CUIT:
+    /// cada pestaña exige además ver ese maestro.
+    /// </summary>
+    public static (string Modulo, string Accion) PermisoVer(EntidadMaestra entidad) => entidad switch
+    {
+        EntidadMaestra.Cliente => ("clientes", "view"),
+        EntidadMaestra.Proveedor => ("proveedores", "view"),
+        EntidadMaestra.Producto => ("productos", "view"),
+        EntidadMaestra.Categoria => ("categorias", "view"),
+        EntidadMaestra.Marca => ("marcas", "view"),
+        _ => throw new ArgumentOutOfRangeException(nameof(entidad), entidad, null)
+    };
+
+    public static bool PuedeVer(ClaimsPrincipal usuario, EntidadMaestra entidad)
+    {
+        var (modulo, accion) = PermisoVer(entidad);
+        return usuario.TienePermiso(modulo, accion);
+    }
+
+    /// <summary>Los maestros que el usuario puede ver, en el orden de las pestañas.</summary>
+    public static IReadOnlyList<EntidadMaestra> Visibles(ClaimsPrincipal usuario) =>
+        Entidades.Where(e => PuedeVer(usuario, e)).ToList();
 
     /// <summary>Permiso con el que se edita el maestro (el mismo que exige su pantalla de edición).</summary>
     public static (string Modulo, string Accion) PermisoEdicion(EntidadMaestra entidad) => entidad switch

@@ -32,10 +32,19 @@ namespace TheBuryProject.Helpers
         /// Lo que <see cref="Celda"/> neutraliza: una fórmula, o apóstrofos seguidos de una fórmula (así un «'=x» propio vuelve
         /// igual después de exportarlo e importarlo).
         /// </summary>
-        private static bool Neutralizable(string texto) =>
-            RequiereNeutralizar(texto) || (texto.Length > 1 && texto[0] == '\'' && Neutralizable(texto[1..]));
+        private static bool Neutralizable(string texto)
+        {
+            // Iterativo (no recursivo): una celda con miles de apóstrofos no puede agotar la pila. Equivale a saltear los
+            // apóstrofos iniciales y mirar el resto, porque nada que empiece con apóstrofo requiere neutralizarse.
+            var inicio = 0;
+            while (inicio < texto.Length && texto[inicio] == '\'')
+                inicio++;
+            return RequiereNeutralizar(texto.AsSpan(inicio));
+        }
 
-        public static bool RequiereNeutralizar(string texto) =>
+        public static bool RequiereNeutralizar(string texto) => RequiereNeutralizar(texto.AsSpan());
+
+        private static bool RequiereNeutralizar(ReadOnlySpan<char> texto) =>
             texto.Length > 0
             && texto[0] is '=' or '+' or '-' or '@' or '\t' or '\r'
             && !decimal.TryParse(texto, NumberStyles.Number, CultureInfo.InvariantCulture, out _);

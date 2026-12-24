@@ -30,6 +30,14 @@ builder.Logging.AddSimpleConsole(o =>
     o.TimestampFormat = "yyyy-MM-ddTHH:mm:ssZ ";
 });
 
+// Importación de maestros por consola: los servicios de dominio registran cada alta con su documento («Cliente creado …
+// Documento …»). En miles de filas eso vuelca datos personales a la consola; el informe del importador ya trae lo necesario.
+if (args.Contains("--importar-maestros"))
+{
+    builder.Logging.AddFilter("TheBuryProject.Services", LogLevel.Warning);
+    builder.Logging.AddFilter("TheBuryProject.Services.ImportacionMaestros", LogLevel.Information);
+}
+
 // 0. Alícuota general de IVA (fallback interno, no visible en UI). Configurable por
 // appsettings "Iva:PorcentajeDefault"; si no está definida se mantiene 21.
 ProductoIvaResolver.Configurar(builder.Configuration.GetValue<decimal?>("Iva:PorcentajeDefault"));

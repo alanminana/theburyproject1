@@ -24,6 +24,16 @@ namespace TheBuryProject.Data
             : base(options)
         {
             _httpContextAccessor = httpContextAccessor;
+            _opciones = options;
+        }
+
+        private readonly DbContextOptions<AppDbContext> _opciones;
+
+        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        {
+            base.OnConfiguring(optionsBuilder);
+            // Calidad de datos: lo guardado dentro de una transacción se revalida después de confirmarla (CalidadDatosAlGuardar).
+            optionsBuilder.AddInterceptors(CalidadDatosAlGuardar.Interceptor.Instancia);
         }
 
         public DbSet<Categoria> Categorias { get; set; }
@@ -3858,10 +3868,24 @@ namespace TheBuryProject.Data
             Task<int> guardado, CalidadDatosAlGuardar.Tocados tocados, CancellationToken cancellationToken)
         {
             var filas = await guardado;
+            var ids = CalidadDatosAlGuardar.Ids(tocados);
+            if (Database.CurrentTransaction != null)
+            {
+                // Dentro de la transacción del llamador no se revalida: se hace al confirmarla (o nada, si se revierte).
+                _calidadTrasConfirmar ??= new Dictionary<TheBuryProject.Models.Enums.EntidadMaestra, HashSet<int>>();
+                foreach (var (entidad, deEsa) in ids)
+                {
+                    if (!_calidadTrasConfirmar.TryGetValue(entidad, out var acumulados))
+                        _calidadTrasConfirmar[entidad] = acumulados = new HashSet<int>();
+                    acumulados.UnionWith(deEsa);
+                }
+                return filas;
+            }
+
             _revalidandoCalidad = true;
             try
             {
-                await CalidadDatosAlGuardar.RevalidarAsync(this, tocados, cancellationToken);
+                await CalidadDatosAlGuardar.RevalidarAsync(this, ids, UsuarioAuditoria);
             }
             finally
             {
@@ -3869,6 +3893,35 @@ namespace TheBuryProject.Data
             }
             return filas;
         }
+
+        private Dictionary<TheBuryProject.Models.Enums.EntidadMaestra, HashSet<int>>? _calidadTrasConfirmar;
+
+        /// <summary>
+        /// Revalida lo guardado durante la transacción que se acaba de confirmar. Corre con un contexto y una conexión propios:
+        /// este todavía tiene la transacción confirmada como actual. Nunca lanza: el negocio ya quedó confirmado.
+        /// </summary>
+        internal async Task RevalidarCalidadTrasConfirmarAsync()
+        {
+            var pendiente = _calidadTrasConfirmar;
+            _calidadTrasConfirmar = null;
+            if (pendiente == null || pendiente.Count == 0)
+                return;
+            try
+            {
+                await using var propio = new AppDbContext(_opciones, _httpContextAccessor);
+                await CalidadDatosAlGuardar.RevalidarAsync(propio, pendiente, UsuarioAuditoria);
+            }
+            catch (Exception ex)
+            {
+                var fabrica = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetInfrastructure<IServiceProvider>(this)
+                    .GetService(typeof(Microsoft.Extensions.Logging.ILoggerFactory)) as Microsoft.Extensions.Logging.ILoggerFactory;
+                if (fabrica != null)
+                    Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(fabrica.CreateLogger("TheBuryProject.CalidadDatos"), ex,
+                        "No se pudo revalidar Calidad de datos después de confirmar; la próxima revisión integral lo corrige.");
+            }
+        }
+
+        internal void DescartarCalidadTrasConfirmar() => _calidadTrasConfirmar = null;
 
         private async Task<int> GuardarTrasVerificarModoAsync(Task verificacionModo, bool aceptar, CancellationToken cancellationToken)
         {

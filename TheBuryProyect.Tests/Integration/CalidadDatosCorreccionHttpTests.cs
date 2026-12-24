@@ -214,6 +214,13 @@ public class CalidadDatosCorreccionHttpTests : IClassFixture<CustomWebApplicatio
         // Descargar la planilla para corregir exige poder corregir.
         Assert.Equal(HttpStatusCode.Forbidden, (await DescargarAsync(descargar, "Entidad=Cliente&tipo=correccion")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await descargar.GetAsync("/CalidadDatos/Corregir?Entidad=Cliente")).StatusCode);
+
+        // La lista muestra nombres y documentos: sin ver proveedores no se descargan ni aparece su pestaña.
+        Assert.Equal(HttpStatusCode.OK, (await DescargarAsync(descargar, "Entidad=Cliente")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await DescargarAsync(descargar, "Entidad=Proveedor")).StatusCode);
+        var pantalla = await (await descargar.GetAsync("/CalidadDatos?Entidad=Proveedor")).Content.ReadAsStringAsync();
+        Assert.DoesNotContain("href=\"/CalidadDatos?Entidad=Proveedor", pantalla);
+        Assert.Contains("href=\"/CalidadDatos?Entidad=Cliente\"", pantalla); // se muestra la pestaña que sí puede ver
     }
 
     // ---- Corrección ----------------------------------------------------------------------------------------------------
@@ -341,6 +348,63 @@ public class CalidadDatosCorreccionHttpTests : IClassFixture<CustomWebApplicatio
     }
 
     [Fact]
+    public async Task UnCambioFueraDeLasColumnasEditables_NoInvalidaLaFila()
+    {
+        await _factory.SeedUserWithCalidadCorregirAsync();
+        var proveedor = await ProveedorAsync("Huellaqa SA");
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);
+        var planilla = Leer(await (await DescargarAsync(client, "Entidad=Proveedor&Buscar=Huellaqa&tipo=correccion")).Content.ReadAsByteArrayAsync());
+        planilla.Poner(planilla.Filas.Single(), "Dirección", "Calle Huella 5");
+
+        // Cambia la versión del registro, pero no lo que la planilla muestra (como un movimiento de stock en un producto).
+        await CambiarAsync(async db => (await db.Proveedores.SingleAsync(p => p.Id == proveedor.Id)).NombreFantasia = "Fantasía nueva");
+        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Proveedor, planilla.Bytes()));
+        await AplicarAsync(client, lote, EntidadMaestra.Proveedor);
+
+        var guardado = await LeerAsync(db => db.Proveedores.AsNoTracking().SingleAsync(p => p.Id == proveedor.Id));
+        Assert.Equal("Calle Huella 5", guardado.Direccion);
+        Assert.Equal("Fantasía nueva", guardado.NombreFantasia);
+    }
+
+    [Fact]
+    public async Task UnaPlanillaGuardadaComoAnsi_SeLeeComoWindows1252()
+    {
+        await _factory.SeedUserWithCalidadCorregirAsync();
+        var proveedor = await ProveedorAsync("Ansiqa Güemes");
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);
+        var planilla = Leer(await (await DescargarAsync(client, "Entidad=Proveedor&Buscar=Ansiqa&tipo=correccion")).Content.ReadAsByteArrayAsync());
+        planilla.Poner(planilla.Filas.Single(), "Dirección", "Ñandú – Local 2");
+        // Excel en español guarda «CSV (delimitado por comas)» en Windows-1252, sin BOM; la raya «–» no existe en Latin-1.
+        var texto = Encoding.UTF8.GetString(planilla.Bytes()).TrimStart('\uFEFF');
+        var ansi = CodePagesEncodingProvider.Instance.GetEncoding(1252)!.GetBytes(texto);
+
+        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Proveedor, ansi));
+        var item = await LeerAsync(db => db.ImportacionLoteItems.SingleAsync(i => i.ImportacionLoteId == lote));
+        Assert.Equal(AccionImportacionItem.Modificar, item.Accion);
+        Assert.DoesNotContain("Razón social", item.CambiosJson); // el nombre con acento, sin tocar, no es un cambio
+        await AplicarAsync(client, lote, EntidadMaestra.Proveedor);
+
+        Assert.Equal("Ñandú – Local 2", await LeerAsync(db => db.Proveedores.Where(p => p.Id == proveedor.Id).Select(p => p.Direccion).SingleAsync()));
+    }
+
+    [Fact]
+    public async Task UnaCeldaDemasiadoLarga_DejaLaFilaConError()
+    {
+        await _factory.SeedUserWithCalidadCorregirAsync();
+        var proveedor = await ProveedorAsync("Largaqa SA");
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);
+        var planilla = Leer(await (await DescargarAsync(client, "Entidad=Proveedor&Buscar=Largaqa&tipo=correccion")).Content.ReadAsByteArrayAsync());
+        planilla.Poner(planilla.Filas.Single(), "Dirección", new string('x', 2001));
+
+        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Proveedor, planilla.Bytes()));
+
+        var item = await LeerAsync(db => db.ImportacionLoteItems.SingleAsync(i => i.ImportacionLoteId == lote));
+        Assert.Equal(AccionImportacionItem.Error, item.Accion);
+        Assert.Contains("caracteres", item.Mensaje);
+        Assert.Null(await LeerAsync(db => db.Proveedores.Where(p => p.Id == proveedor.Id).Select(p => p.Direccion).SingleAsync()));
+    }
+
+    [Fact]
     public async Task Clientes_CorrigeDomicilioEIva_SinTocarEstadoNiCredito_YRechazaElValorProvisional()
     {
         await _factory.SeedUserWithCalidadCorregirAsync();
@@ -400,8 +464,8 @@ public class CalidadDatosCorreccionHttpTests : IClassFixture<CustomWebApplicatio
         var producto = await ProductoSinCostoAsync("Costoqa heladera");
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);
         var planilla = Leer(await (await DescargarAsync(client, "Entidad=Producto&Buscar=Costoqa&tipo=correccion")).Content.ReadAsByteArrayAsync());
-        Assert.Equal("0,00", planilla.Valor(planilla.Filas.Single(), "Costo con IVA"));
-        planilla.Poner(planilla.Filas.Single(), "Costo con IVA", "1500,50");
+        Assert.Equal("0,00", planilla.Valor(planilla.Filas.Single(), "Compra con IVA"));
+        planilla.Poner(planilla.Filas.Single(), "Compra con IVA", "1500,50");
 
         var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Producto, planilla.Bytes()));
 

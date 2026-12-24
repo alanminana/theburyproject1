@@ -22,15 +22,17 @@ namespace TheBuryProyect.Migrations
 
             if (migrationBuilder.ActiveProvider == "Microsoft.EntityFrameworkCore.SqlServer")
             {
+                // Como CondicionesIva.Normalizar: sin espacios de más y sin distinguir mayúsculas ni tildes (Latin1_General_CI_AI).
                 migrationBuilder.SqlDiferido("""
                     DECLARE @texto nvarchar(60) = (
-                        SELECT TOP (1) UPPER(LTRIM(RTRIM(CondicionFiscalClientePorDefecto)))
+                        SELECT TOP (1) LTRIM(RTRIM(CondicionFiscalClientePorDefecto))
                         FROM EmpresasConfiguracion ORDER BY Id);
+                    WHILE CHARINDEX(N'  ', @texto) > 0 SET @texto = REPLACE(@texto, N'  ', N' ');
                     UPDATE Clientes SET CondicionIva = CASE
-                        WHEN @texto IN (N'CF', N'CONSUMIDOR FINAL') THEN 1
-                        WHEN @texto IN (N'RI', N'RESPONSABLE INSCRIPTO', N'IVA RESPONSABLE INSCRIPTO') THEN 2
-                        WHEN @texto IN (N'MONOTRIBUTISTA', N'MONOTRIBUTO', N'RESPONSABLE MONOTRIBUTO') THEN 3
-                        WHEN @texto IN (N'EXENTO', N'IVA EXENTO') THEN 4
+                        WHEN @texto COLLATE Latin1_General_CI_AI IN (N'CF', N'CONSUMIDOR FINAL') THEN 1
+                        WHEN @texto COLLATE Latin1_General_CI_AI IN (N'RI', N'RESPONSABLE INSCRIPTO', N'IVA RESPONSABLE INSCRIPTO') THEN 2
+                        WHEN @texto COLLATE Latin1_General_CI_AI IN (N'MONOTRIBUTISTA', N'MONOTRIBUTO', N'RESPONSABLE MONOTRIBUTO') THEN 3
+                        WHEN @texto COLLATE Latin1_General_CI_AI IN (N'EXENTO', N'IVA EXENTO') THEN 4
                         ELSE 9 END;
                     """);
             }

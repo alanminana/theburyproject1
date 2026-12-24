@@ -100,7 +100,8 @@ public sealed class PaqueteMaestrosSintetico : IDisposable
                     f["hash_origen"] = Sha(contenido);
                     f["hash_normalizado"] = Sha("n|" + contenido);
                 }
-                sb.Append(string.Join(';', columnas.Select(c => CsvErp.Celda(f.GetValueOrDefault(c, ""))))).Append("\r\n");
+                // Como el generador: el paquete es de máquina a máquina, sin neutralizar fórmulas (no se abre en Excel).
+                sb.Append(string.Join(';', columnas.Select(c => "\"" + f.GetValueOrDefault(c, "").Replace("\"", "\"\"") + "\""))).Append("\r\n");
             }
             File.WriteAllBytes(Path.Combine(Directorio, relativa), CsvErp.ConBom(sb.ToString()));
             archivos.Add(relativa.Replace('\\', '/'));

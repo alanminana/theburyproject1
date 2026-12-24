@@ -43,7 +43,9 @@ namespace TheBuryProject.Services.CalidadDatos
         /// <summary>El diagnóstico es de solo lectura: el tope solo evita una descarga desmedida.</summary>
         public const int MaximoRegistrosDiagnostico = 50_000;
         public const string EncabezadoControl = "Control (no modificar)";
-        private const string Proposito = "TheBuryProject.CalidadDatos.CorreccionCsv.v1";
+        private const int MaximoLargoCelda = 2000;
+        // v2: la firma lleva la huella de los valores editables, no la RowVersion (un movimiento de stock no invalida la fila).
+        private const string Proposito = "TheBuryProject.CalidadDatos.CorreccionCsv.v2";
         private const int LoteCarga = 1000;
         private const int LargoMensaje = 1000;
 
@@ -141,7 +143,7 @@ namespace TheBuryProject.Services.CalidadDatos
                 var celdas = identificacion.Select(c => c.Valor(actual)).ToList();
                 celdas.Add(CalidadDatosUi.ListaEnFrase(r.Inconsistencias.Select(i => i.Descripcion)));
                 celdas.AddRange(plantilla.Campos.Select(c => actual.Valores[c.Clave]));
-                celdas.Add(Firmar(filtro.Entidad, actual));
+                celdas.Add(Firmar(filtro.Entidad, plantilla, actual));
                 Linea(sb, celdas);
             }
 
@@ -167,9 +169,10 @@ namespace TheBuryProject.Services.CalidadDatos
                 return (null, "El archivo pasa de 2 MB. Descargá una planilla más chica (filtrá antes) y volvé a subirla.");
 
             List<string[]> filas;
+            var (texto, esAnsi) = Decodificar(bytes);
             try
             {
-                filas = CsvErp.Leer(new StringReader(Decodificar(bytes)))
+                filas = CsvErp.Leer(new StringReader(texto))
                     .Select(RecortarVacias)
                     .Where(f => f.Length > 0)
                     .ToList();
@@ -232,7 +235,7 @@ namespace TheBuryProject.Services.CalidadDatos
                     continue;
                 }
                 fila.Nombre = actual.Nombre;
-                if (!actual.Version.AsSpan().SequenceEqual(fila.Version))
+                if (!Huella(plantilla, actual).AsSpan().SequenceEqual(fila.Version))
                 {
                     fila.Accion = AccionImportacionItem.ConflictoVersion;
                     fila.Errores.Add("Se modificó después de descargar la planilla: descargala de nuevo y volvé a cargar este cambio.");
@@ -247,6 +250,9 @@ namespace TheBuryProject.Services.CalidadDatos
                     if (celda.Length == 0)
                         continue;
                     var valorActual = actual.Valores[campo.Clave];
+                    // Guardada por Excel en ANSI, una celda que nadie tocó vuelve con «?» en lugar de lo que no entra en 1252.
+                    if (esAnsi && celda == ComoAnsi(valorActual).Trim())
+                        continue;
                     if (campo.Tipo == TipoCampoCorreccion.Numero && PlantillaCorreccion.EsNotacionCientifica(celda))
                     {
                         fila.Avisos.Add($"{campo.Encabezado}: la planilla lo trae como número en notación científica («{celda}»), así que se dejó como estaba.");
@@ -390,40 +396,71 @@ namespace TheBuryProject.Services.CalidadDatos
             if (tomado == 0)
                 return (null, "Esta vista previa ya se aplicó o se descartó.");
 
+            // Tomado el lote, se termina aunque se cierre la pestaña: los servicios no se cancelan a mitad de una fila y un
+            // corte acá dejaría filas guardadas sin marcar o el lote «aplicándose» para siempre.
+            var sinCorte = CancellationToken.None;
             var plantilla = PlantillaCorreccion.De(entidad);
             var filas = await _db.ImportacionLoteItems.AsNoTracking()
                 .Where(i => i.ImportacionLoteId == loteId && i.Accion == AccionImportacionItem.Modificar)
                 .OrderBy(i => i.Fila)
-                .ToListAsync(ct);
+                .ToListAsync(sinCorte);
 
+            var aplicados = new HashSet<int>();
+            var estado = EstadoImportacionLote.Aplicado;
+            // Cada guardado no revalida por su cuenta (con 5000 filas serían 5000 lecturas del maestro): se revalida una vez
+            // al final, solo lo aplicado.
+            _db.RevalidacionCalidadSuspendida = true;
             try
             {
                 var ctx = new ContextoCorreccion();
-                await plantilla.CargarContextoAsync(_db, ctx, ct);
+                await plantilla.CargarContextoAsync(_db, ctx, sinCorte);
                 foreach (var item in filas)
                 {
-                    var (accion, mensaje) = await AplicarFilaAsync(entidad, plantilla, ctx, item, permisos, ct);
+                    var (accion, mensaje) = await AplicarFilaAsync(entidad, plantilla, ctx, item, permisos, sinCorte);
                     _db.ChangeTracker.Clear();
+                    if (accion == AccionImportacionItem.Modificar && item.EntidadId is { } aplicado)
+                        aplicados.Add(aplicado);
                     await _db.ImportacionLoteItems
                         .Where(i => i.Id == item.Id)
                         .ExecuteUpdateAsync(s => s
                             .SetProperty(i => i.Accion, accion)
                             .SetProperty(i => i.Aplicado, accion == AccionImportacionItem.Modificar)
-                            .SetProperty(i => i.Mensaje, mensaje ?? item.Mensaje), ct);
+                            .SetProperty(i => i.Mensaje, mensaje ?? item.Mensaje), sinCorte);
                 }
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "La corrección {LoteId} se interrumpió", loteId);
                 _db.ChangeTracker.Clear();
-                await CerrarLoteAsync(loteId, EstadoImportacionLote.Fallido, usuario, CancellationToken.None);
+                estado = EstadoImportacionLote.Fallido;
                 throw;
             }
+            finally
+            {
+                _db.RevalidacionCalidadSuspendida = false;
+                await RevalidarAplicadosAsync(entidad, aplicados, usuario);
+                var cerrado = await CerrarLoteAsync(loteId, estado, usuario, sinCorte);
+                await _auditoria.RegistrarEventoAsync("calidaddatos", "correct", entidad.ToString(),
+                    $"lote={loteId} estado={estado} modificados={cerrado.Modificados} conflictos={cerrado.Conflictos} errores={cerrado.Errores}");
+            }
 
-            var cerrado = await CerrarLoteAsync(loteId, EstadoImportacionLote.Aplicado, usuario, ct);
-            await _auditoria.RegistrarEventoAsync("calidaddatos", "correct", entidad.ToString(),
-                $"lote={loteId} modificados={cerrado.Modificados} conflictos={cerrado.Conflictos} errores={cerrado.Errores}");
-            return (cerrado, null);
+            return (await _db.ImportacionLotes.AsNoTracking().FirstAsync(l => l.Id == loteId, sinCorte), null);
+        }
+
+        private async Task RevalidarAplicadosAsync(EntidadMaestra entidad, HashSet<int> aplicados, string? usuario)
+        {
+            if (aplicados.Count == 0)
+                return;
+            try
+            {
+                await RevalidadorCalidad.RevalidarAsync(_db, entidad, aplicados, OrigenInconsistencia.Edicion, usuario, CancellationToken.None);
+            }
+            catch (Exception ex)
+            {
+                // Lo corregido ya quedó guardado: la revisión integral pone las inconsistencias al día.
+                _logger.LogWarning(ex, "No se pudo revalidar lo aplicado por una corrección de {Entidad}", entidad);
+                _db.ChangeTracker.Clear();
+            }
         }
 
         private async Task<(AccionImportacionItem Accion, string? Mensaje)> AplicarFilaAsync(
@@ -442,7 +479,7 @@ namespace TheBuryProject.Services.CalidadDatos
             var actuales = await plantilla.CargarAsync(_db, [id], ct);
             if (!actuales.TryGetValue(id, out var actual))
                 return (AccionImportacionItem.NoEncontrado, "El registro ya no existe o fue dado de baja.");
-            if (item.VersionEsperada == null || !actual.Version.AsSpan().SequenceEqual(item.VersionEsperada))
+            if (item.VersionEsperada == null || !Huella(plantilla, actual).AsSpan().SequenceEqual(item.VersionEsperada))
                 return (AccionImportacionItem.ConflictoVersion, "Se modificó después de descargar la planilla: no se aplicó.");
 
             // Lo que valía en la vista previa se vuelve a controlar contra los datos de ahora (otro proveedor pudo tomar el CUIT).
@@ -568,6 +605,13 @@ namespace TheBuryProject.Services.CalidadDatos
 
         private FilaLeida LeerFila(EntidadMaestra entidad, int columnas, int numero, string[] celdas)
         {
+            if (celdas.Any(c => c.Length > MaximoLargoCelda))
+            {
+                // Ningún campo editable llega a este largo: no se procesa (ni se le quita la neutralización) lo que no se va a usar.
+                var larga = new FilaLeida { Numero = numero, Celdas = celdas };
+                larga.Errores.Add($"La fila tiene una celda de más de {MaximoLargoCelda:N0} caracteres.");
+                return larga;
+            }
             var fila = new FilaLeida { Numero = numero, Celdas = celdas.Length < columnas ? [.. celdas, .. new string[columnas - celdas.Length].Select(_ => string.Empty)] : celdas };
             // Para ubicar la fila si tiene un error; si el registro se encuentra, se muestra su nombre actual.
             var columnaNombre = Encabezados(entidad).ToList().IndexOf(CalidadDatosUi.Singular(entidad));
@@ -601,8 +645,16 @@ namespace TheBuryProject.Services.CalidadDatos
             return fila;
         }
 
-        private string Firmar(EntidadMaestra entidad, RegistroCorregible registro) =>
-            _firma.Protect($"{(int)entidad}|{registro.Id}|{Convert.ToBase64String(registro.Version)}");
+        private string Firmar(EntidadMaestra entidad, PlantillaCorreccion plantilla, RegistroCorregible registro) =>
+            _firma.Protect($"{(int)entidad}|{registro.Id}|{Convert.ToBase64String(Huella(plantilla, registro))}");
+
+        /// <summary>
+        /// Huella de los valores editables tal como se exportan: la fila sigue valiendo mientras nadie cambie esos campos,
+        /// aunque el registro cambie por otro motivo (stock, puntaje, cotización). Al guardar, el servicio vuelve a controlar
+        /// la RowVersion del registro recién leído.
+        /// </summary>
+        private static byte[] Huella(PlantillaCorreccion plantilla, RegistroCorregible registro) =>
+            SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\u001F', plantilla.Campos.Select(c => registro.Valores[c.Clave]))));
 
         private (EntidadMaestra Entidad, int Id, byte[] Version)? LeerFirma(string firma)
         {
@@ -668,19 +720,27 @@ namespace TheBuryProject.Services.CalidadDatos
             return fin == celdas.Length ? celdas : celdas[..fin];
         }
 
-        /// <summary>UTF-8 (con o sin BOM); si no es UTF-8 válido, Latin-1 (Excel guarda «CSV» en la página de códigos local).</summary>
-        private static string Decodificar(byte[] bytes)
+        /// <summary>Windows-1252: la página de códigos con que Excel en español guarda «CSV (delimitado por comas)».</summary>
+        private static readonly Encoding Ansi = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
+
+        /// <summary>
+        /// UTF-8 (con o sin BOM); si no es UTF-8 válido, Windows-1252 (no Latin-1: en Latin-1 las comillas tipográficas, la
+        /// raya o el «…» de Excel serían caracteres de control invisibles y contarían como un cambio).
+        /// </summary>
+        private static (string Texto, bool Ansi) Decodificar(byte[] bytes)
         {
             var inicio = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
             try
             {
-                return new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes, inicio, bytes.Length - inicio);
+                return (new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes, inicio, bytes.Length - inicio), false);
             }
             catch (DecoderFallbackException)
             {
-                return Encoding.Latin1.GetString(bytes);
+                return (Ansi.GetString(bytes), true);
             }
         }
+
+        private static string ComoAnsi(string texto) => Ansi.GetString(Ansi.GetBytes(texto));
 
         private static async Task<byte[]?> LeerHastaAsync(Stream contenido, long maximo, CancellationToken ct)
         {

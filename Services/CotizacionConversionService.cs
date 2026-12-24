@@ -589,6 +589,15 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             return CotizacionConversionResultado.Fallido(cotizacionId, [errorContacto]);
         if (clienteId.HasValue && !await _context.Clientes.AnyAsync(c => c.Id == clienteId && !c.IsDeleted, cancellationToken))
             return CotizacionConversionResultado.Fallido(cotizacionId, ["El cliente seleccionado no existe o está eliminado."]);
+        // DEC-13: convertir crea una venta (y quizá un crédito) nuevos; un cliente inactivo no los inicia.
+        try
+        {
+            await CalidadDatos.RestriccionesOperativas.ExigirClienteActivoAsync(_context, clienteId, "convertir la cotización en una venta", cancellationToken);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return CotizacionConversionResultado.Fallido(cotizacionId, [ex.Message]);
+        }
 
         // Obtener precios actuales
         var productoIds = cotizacion.Detalles.Select(d => d.ProductoId).Distinct().ToList();

@@ -1079,6 +1079,14 @@ namespace TheBuryProject.Services
             // D-06: los importes guardados se toman antes de que la edición recree las líneas.
             var importesGuardados = VentaImportesCatalogo.Capturar(venta);
 
+            // DEC-13 y DEC-04: editar no es un camino para venderle a un cliente inactivo ni agregar un producto inactivo. Lo que
+            // ya estaba en la venta se conserva (no se rechaza una edición por un dato que no cambió).
+            if (viewModel.ClienteId != venta.ClienteId)
+                await CalidadDatos.RestriccionesOperativas.ExigirClienteActivoAsync(_context, viewModel.ClienteId, "pasar la venta a ese cliente");
+            var productosPrevios = venta.Detalles.Where(d => !d.IsDeleted).Select(d => d.ProductoId).ToHashSet();
+            await CalidadDatos.RestriccionesOperativas.ExigirProductosActivosAsync(
+                _context, viewModel.Detalles.Select(d => d.ProductoId).Where(id => !productosPrevios.Contains(id)), "agregar a la venta");
+
             ActualizarDatosVenta(venta, viewModel);
             await ValidarTrazabilidadDetallesVMAsync(venta.Id, viewModel.Detalles);
             ActualizarDetalles(venta, viewModel.Detalles);

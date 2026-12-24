@@ -263,6 +263,68 @@ public sealed class ImportadorMaestrosTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task CsvEditadoConChecksumsRegenerados_NoSeImporta()
+    {
+        var carpeta = _paquete.Escribir();
+        var clientes = Path.Combine(carpeta, "normalizados", "clientes.csv");
+        File.WriteAllText(clientes, File.ReadAllText(clientes).Replace("SINTETICO", "EDITADO"), new System.Text.UTF8Encoding(true));
+        // Como haría sha256sum: checksums.sha256 vuelve a coincidir con los archivos, pero el manifiesto no.
+        var lineas = File.ReadAllLines(Path.Combine(carpeta, "checksums.sha256")).Where(l => l.Length > 0).Select(l =>
+        {
+            var ruta = l.Split("  ", 2)[1];
+            var sha = Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(Path.Combine(carpeta, ruta))));
+            return $"{sha}  {ruta}\n";
+        });
+        File.WriteAllText(Path.Combine(carpeta, "checksums.sha256"), string.Concat(lineas));
+        var antes = await ConteosAsync();
+
+        using var scope = _factory.Services.CreateScope();
+        var informe = await scope.ServiceProvider.GetRequiredService<ImportadorMaestrosService>()
+            .EjecutarAsync(new OpcionesImportacionMaestros(carpeta, ModoImportacion.Validar));
+
+        Assert.False(informe.Exito);
+        Assert.Contains(informe.Errores, e => e.Contains("hash_funcional"));
+        Assert.Equal(antes, await ConteosAsync());
+    }
+
+    [Fact]
+    public async Task ClaveDeOrigenRepetida_NoSeImporta()
+    {
+        _paquete.Clientes[1]["clave_origen"] = _paquete.Clientes[0]["clave_origen"];
+
+        var informe = await EjecutarAsync(ModoImportacion.Validar);
+
+        Assert.False(informe.Exito);
+        Assert.Contains(informe.Errores, e => e.Contains("está en las filas"));
+    }
+
+    [Fact]
+    public async Task FilasFueraDelContrato_SeRechazan_YElRestoSeImporta()
+    {
+        _paquete.Productos[0]["precio_venta"] = "15,000.00"; // con separador de miles: no es el formato del contrato
+        _paquete.Clientes[0]["activo"] = "si";
+
+        var informe = await EjecutarAsync(ModoImportacion.Aplicar);
+
+        Assert.True(informe.Exito, string.Join(" | ", informe.Errores));
+        Assert.Equal(1, informe.PorEntidad["productos"].Errores);
+        Assert.Equal(1, informe.PorEntidad["productos"].Creados);
+        Assert.Equal(1, informe.PorEntidad["clientes"].Errores);
+        Assert.Equal(1, informe.PorEntidad["clientes"].Creados);
+        Assert.Contains(informe.Detalle, d => d.Contains("SI o NO"));
+        Assert.False(await ConDbAsync(db => db.Productos.AnyAsync(p => p.Codigo == "PRD000001")));
+    }
+
+    [Fact]
+    public void LasFallasDeLaBase_NoSeTomanPorUnRechazoDeLaFila()
+    {
+        var deadlock = new InvalidOperationException("Transient failure.", new Microsoft.Data.Sqlite.SqliteException("deadlock", 5));
+        Assert.True(ImportadorMaestrosService.EsFallaDeBase(deadlock));
+        Assert.True(ImportadorMaestrosService.EsFallaDeBase(new InvalidOperationException("x", new DbUpdateException("y"))));
+        Assert.False(ImportadorMaestrosService.EsFallaDeBase(new InvalidOperationException("Ya existe otro cliente con ese CUIL.")));
+    }
+
+    [Fact]
     public async Task PaqueteAlterado_NoSeImporta()
     {
         var carpeta = _paquete.Escribir();

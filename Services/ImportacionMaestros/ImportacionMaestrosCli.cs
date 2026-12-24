@@ -19,10 +19,33 @@ namespace TheBuryProject.Services.ImportacionMaestros
                 return 2;
             }
 
-            using var scope = app.Services.CreateScope();
-            var importador = scope.ServiceProvider.GetRequiredService<ImportadorMaestrosService>();
-            var informe = await importador.EjecutarAsync(new OpcionesImportacionMaestros(
-                paquete, modo, Valor(args, "--base"), Valor(args, "--confirmar")));
+            // Ctrl+C cancela ordenadamente: se revierte el lote en curso, el lote de importación queda Fallido y se libera el
+            // bloqueo (sin esto, el proceso terminaría en medio de una transacción).
+            using var cancelacion = new CancellationTokenSource();
+            void AlCancelar(object? _, ConsoleCancelEventArgs e)
+            {
+                e.Cancel = true;
+                cancelacion.Cancel();
+            }
+            Console.CancelKeyPress += AlCancelar;
+            InformeImportacionMaestros informe;
+            try
+            {
+                using var scope = app.Services.CreateScope();
+                var importador = scope.ServiceProvider.GetRequiredService<ImportadorMaestrosService>();
+                informe = await importador.EjecutarAsync(new OpcionesImportacionMaestros(
+                    paquete, modo, Valor(args, "--base"), Valor(args, "--confirmar")), cancelacion.Token);
+            }
+            catch (OperationCanceledException) when (cancelacion.IsCancellationRequested)
+            {
+                // Al simular o antes de procesar filas (al aplicar, la cancelación durante la corrida la informa el importador).
+                Console.Error.WriteLine("[importar-maestros] Cancelada. No quedó ningún lote a medias: volver a correr sigue donde quedó.");
+                return 1;
+            }
+            finally
+            {
+                Console.CancelKeyPress -= AlCancelar;
+            }
 
             if (Valor(args, "--informe") is { } rutaInforme)
                 await File.WriteAllTextAsync(rutaInforme, informe.Serializar());

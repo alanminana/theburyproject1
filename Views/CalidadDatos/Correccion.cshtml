@@ -106,7 +106,7 @@
     {
         <section class="card-erp-panel mt-6" aria-labelledby="correccion-cambios">
             <h2 id="correccion-cambios" class="text-lg font-bold p-4 pb-0">@tituloCambios</h2>
-            <div class="erp-listado__region" role="region" aria-labelledby="correccion-cambios" tabindex="0">
+            <div class="erp-listado__region" role="region" aria-label="Tabla de cambios" tabindex="0">
                 <table class="erp-tabla erp-listado__tabla calidad-tabla" data-erp-cards>
                     <thead>
                         <tr>
@@ -171,7 +171,7 @@
     {
         <section class="card-erp-panel mt-6" aria-labelledby="correccion-errores">
             <h2 id="correccion-errores" class="text-lg font-bold p-4 pb-0">@(previa ? "Con errores" : "No se aplicaron")</h2>
-            <div class="erp-listado__region" role="region" aria-labelledby="correccion-errores" tabindex="0">
+            <div class="erp-listado__region" role="region" aria-label="@(previa ? "Tabla de filas con errores" : "Tabla de filas que no se aplicaron")" tabindex="0">
                 <table class="erp-tabla erp-listado__tabla calidad-tabla" data-erp-cards>
                     <thead>
                         <tr>
