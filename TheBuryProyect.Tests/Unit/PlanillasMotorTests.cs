@@ -15,6 +15,9 @@ namespace TheBuryProject.Tests.Unit;
 /// </summary>
 public class PlanillasMotorTests
 {
+    private static (HojaLeida? Hoja, string? Error) Leer(byte[] bytes, int maximoFilas = PlanillaService.MaximoFilas) =>
+        LectorPlanilla.LeerAsync(bytes, maximoFilas).GetAwaiter().GetResult();
+
     private static ContenidoPlanilla Contenido(bool proteger = true) => new(
         "Prueba",
         [
@@ -36,8 +39,8 @@ public class PlanillasMotorTests
     [Fact]
     public void Excel_YCsv_SeLeenComoLasMismasCeldas()
     {
-        var (excel, errorExcel) = LectorPlanilla.Leer(EscritorPlanilla.Excel(Contenido()));
-        var (csv, errorCsv) = LectorPlanilla.Leer(EscritorPlanilla.Csv(Contenido()));
+        var (excel, errorExcel) = Leer(EscritorPlanilla.Excel(Contenido()));
+        var (csv, errorCsv) = Leer(EscritorPlanilla.Csv(Contenido()));
 
         Assert.Null(errorExcel);
         Assert.Null(errorCsv);
@@ -97,11 +100,11 @@ public class PlanillasMotorTests
             return salida.ToArray();
         }
 
-        var (hoja, error) = LectorPlanilla.Leer(Libro("A2*1.1"));
+        var (hoja, error) = Leer(Libro("A2*1.1"));
         Assert.Null(error);
         Assert.Equal("1100", hoja!.Filas[2].Celdas[0]);
 
-        var (_, conError) = LectorPlanilla.Leer(Libro("A2/0"));
+        var (_, conError) = Leer(Libro("A2/0"));
         Assert.Contains("A3", conError);
         Assert.Contains("error de Excel", conError);
     }
@@ -109,16 +112,16 @@ public class PlanillasMotorTests
     [Fact]
     public void NoSeLeen_LosLibrosConMacros_NiLosXls_NiUnZipDesmedido()
     {
-        Assert.Contains("macros", LectorPlanilla.Leer(Zip(("xl/workbook.xml", 10), ("xl/vbaProject.bin", 10))).Error);
-        Assert.Contains("97-2003", LectorPlanilla.Leer([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0]).Error);
-        Assert.Contains("demasiado grande", LectorPlanilla.Leer(Zip(("xl/workbook.xml", 10), ("xl/worksheets/sheet1.xml", LectorPlanilla.MaximoDescomprimido + 1))).Error);
-        Assert.Contains("no es un libro de Excel", LectorPlanilla.Leer(Zip(("otra/cosa.txt", 10))).Error);
-        Assert.Contains("no se pudo abrir", LectorPlanilla.Leer(Zip(("xl/workbook.xml", 10))).Error);
+        Assert.Contains("macros", Leer(Zip(("xl/workbook.xml", 10), ("xl/vbaProject.bin", 10))).Error);
+        Assert.Contains("97-2003", Leer([0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1, 0, 0]).Error);
+        Assert.Contains("demasiado grande", Leer(Zip(("xl/workbook.xml", 10), ("xl/worksheets/sheet1.xml", LectorPlanilla.MaximoDescomprimido + 1))).Error);
+        Assert.Contains("no es un libro de Excel", Leer(Zip(("otra/cosa.txt", 10))).Error);
+        Assert.Contains("no se pudo abrir", Leer(Zip(("xl/workbook.xml", 10))).Error);
     }
 
     [Fact]
     public void Excel_ConDemasiadasFilas_SeCortaAlLeer() =>
-        Assert.Contains("el máximo es 1", LectorPlanilla.Leer(EscritorPlanilla.Excel(Contenido()), maximoFilas: 1).Error);
+        Assert.Contains("el máximo es 1", Leer(EscritorPlanilla.Excel(Contenido()), maximoFilas: 1).Error);
 
     private static byte[] Zip(params (string Nombre, long Bytes)[] entradas)
     {
@@ -140,7 +143,7 @@ public class PlanillasMotorTests
     public void Csv_EnAnsi_SeLeeConSusTildes()
     {
         var ansi = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
-        var (hoja, error) = LectorPlanilla.Leer(ansi.GetBytes("Id;Razón social\r\n1;Pérez\r\n"));
+        var (hoja, error) = Leer(ansi.GetBytes("Id;Razón social\r\n1;Pérez\r\n"));
 
         Assert.Null(error);
         Assert.True(hoja!.Ansi);

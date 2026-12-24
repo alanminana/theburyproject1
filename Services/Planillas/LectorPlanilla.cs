@@ -43,18 +43,20 @@ namespace TheBuryProject.Services.Planillas
 
         /// <summary>Libros de Excel que se leen a la vez (cada uno se abre entero en memoria).</summary>
         private static readonly SemaphoreSlim LibrosALaVez = new(2, 2);
-        private static readonly TimeSpan EsperaLibro = TimeSpan.FromSeconds(30);
+        /// <summary>Espera corta: un pedido que no consigue turno responde enseguida en lugar de retener al servidor.</summary>
+        private static readonly TimeSpan EsperaLibro = TimeSpan.FromSeconds(5);
 
         /// <summary>Windows-1252: la página de códigos con que Excel en español guarda «CSV (delimitado por comas)».</summary>
         private static readonly Encoding Ansi = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
 
         /// <summary>Lee la planilla. Con más de <paramref name="maximoFilas"/> filas de datos, la lectura se corta con un error.</summary>
-        public static (HojaLeida? Hoja, string? Error) Leer(byte[] bytes, int maximoFilas = PlanillaService.MaximoFilas)
+        public static async Task<(HojaLeida? Hoja, string? Error)> LeerAsync(
+            byte[] bytes, int maximoFilas = PlanillaService.MaximoFilas, CancellationToken ct = default)
         {
             if (bytes.Length == 0)
                 return (null, "El archivo está vacío.");
             if (EsZip(bytes))
-                return LeerExcel(bytes, maximoFilas);
+                return await LeerExcelAsync(bytes, maximoFilas, ct);
             if (EsLibroAntiguo(bytes))
                 return (null, "Es un archivo de Excel 97-2003 (.xls). Abrilo en Excel y guardalo como «Libro de Excel (.xlsx)» o como CSV.");
             return LeerCsv(bytes);
@@ -101,12 +103,12 @@ namespace TheBuryProject.Services.Planillas
 
         // ---- Excel --------------------------------------------------------------------------------------------------------
 
-        private static (HojaLeida? Hoja, string? Error) LeerExcel(byte[] bytes, int maximoFilas)
+        private static async Task<(HojaLeida? Hoja, string? Error)> LeerExcelAsync(byte[] bytes, int maximoFilas, CancellationToken ct)
         {
             if (RevisarZip(bytes) is { } invalido)
                 return (null, invalido);
 
-            if (!LibrosALaVez.Wait(EsperaLibro))
+            if (!await LibrosALaVez.WaitAsync(EsperaLibro, ct))
                 return (null, "Se están leyendo otras planillas en este momento. Probá de nuevo en un minuto.");
             try
             {

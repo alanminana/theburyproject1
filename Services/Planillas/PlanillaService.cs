@@ -137,7 +137,7 @@ namespace TheBuryProject.Services.Planillas
             if (bytes == null)
                 return (null, $"El archivo pasa de {perfil.MaximoEnTexto}. Descargá una planilla más chica (filtrá antes) y volvé a subirla.");
 
-            var (hoja, errorLectura) = LectorPlanilla.Leer(bytes, MaximoFilas);
+            var (hoja, errorLectura) = await LectorPlanilla.LeerAsync(bytes, MaximoFilas, ct);
             if (hoja == null)
                 return (null, errorLectura);
 
