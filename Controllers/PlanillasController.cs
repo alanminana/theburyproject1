@@ -66,7 +66,8 @@ namespace TheBuryProject.Controllers
 
         /// <summary>Lo filtrado, con las columnas del listado, para consultar (no se vuelve a subir).</summary>
         [HttpGet]
-        public async Task<IActionResult> Bajar(EntidadMaestra entidad, FiltroPlanilla filtro, FormatoPlanilla formato = FormatoPlanilla.Excel)
+        public async Task<IActionResult> Bajar(EntidadMaestra entidad, FiltroPlanilla filtro, FormatoPlanilla formato = FormatoPlanilla.Excel,
+            CancellationToken ct = default)
         {
             if (!PlanillasUi.SeBajan.Contains(entidad) || !Enum.IsDefined(formato))
                 return NotFound();
@@ -82,9 +83,14 @@ namespace TheBuryProject.Controllers
                 return RedirectToAction(nameof(Index), Ruta(entidad, filtro));
             }
 
+            var archivo = await EscritorPlanilla.EscribirAsync(formato, Archivo(entidad, "lista"), contenido, ct);
+            if (archivo == null)
+            {
+                TempData["Error"] = EscritorPlanilla.SinTurno;
+                return RedirectToAction(nameof(Index), Ruta(entidad, filtro));
+            }
             var (modulo, _) = PlanillasUi.PermisoExportar(entidad);
             await _auditoria.RegistrarEventoAsync(modulo, "export", entidad.ToString(), Detalle("Bajó la lista", total, entidad, filtro, formato));
-            var archivo = EscritorPlanilla.Escribir(formato, Archivo(entidad, "lista"), contenido);
             return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
         }
 
@@ -108,10 +114,15 @@ namespace TheBuryProject.Controllers
             }
 
             var contenido = await _planillas.ArmarAsync(PerfilPlanilla.Datos, entidad, ids, problemas: null, ct);
+            var archivo = await EscritorPlanilla.EscribirAsync(formato, Archivo(entidad, "cambiar-datos"), contenido, ct);
+            if (archivo == null)
+            {
+                TempData["Error"] = EscritorPlanilla.SinTurno;
+                return RedirectToAction(nameof(Index), Ruta(entidad, filtro));
+            }
             var (modulo, _) = PlanillasUi.PermisoExportar(entidad);
             await _auditoria.RegistrarEventoAsync(modulo, "export", entidad.ToString(),
                 Detalle("Descargó la planilla «Cambiar datos»", contenido.Filas.Count, entidad, filtro, formato));
-            var archivo = EscritorPlanilla.Escribir(formato, Archivo(entidad, "cambiar-datos"), contenido);
             return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
         }
 

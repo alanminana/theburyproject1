@@ -49,7 +49,8 @@ public class PlanillasMotorTests
         Assert.Equal(["Id", "Teléfono", "Precio", "Activo", "Notas", PerfilPlanilla.EncabezadoControl], excel.Filas[0].Celdas);
         // Excel conserva el teléfono como texto y el texto que empieza con «=» no es una fórmula.
         Assert.Equal(["15", "011 4567-8900", "1500,5", "SI", "=SUMA(1;2)", "firma-1"], excel.Filas[1].Celdas);
-        Assert.Equal(["15", "011 4567-8900", "1500,50", "SI", "'=SUMA(1;2)", "firma-1"], csv.Filas[1].Celdas);
+        // El CSV la neutraliza al guardarla (CWE-1236) y el lector la deshace: vuelve el mismo texto.
+        Assert.Equal(["15", "011 4567-8900", "1500,50", "SI", "=SUMA(1;2)", "firma-1"], csv.Filas[1].Celdas);
         Assert.Equal(["16", "0800", "", "NO", "", "firma-2"], excel.Filas[2].Celdas);
         Assert.Equal(excel.Filas.Select(f => f.Numero), csv.Filas.Select(f => f.Numero));
     }
@@ -122,6 +123,32 @@ public class PlanillasMotorTests
     [Fact]
     public void Excel_ConDemasiadasFilas_SeCortaAlLeer() =>
         Assert.Contains("el máximo es 1", Leer(EscritorPlanilla.Excel(Contenido()), maximoFilas: 1).Error);
+
+    [Fact]
+    public void Csv_ConDemasiadasFilas_SeCortaAlLeer()
+    {
+        Assert.Contains("el máximo es 1", Leer(EscritorPlanilla.Csv(Contenido()), maximoFilas: 1).Error);
+        Assert.Null(Leer(EscritorPlanilla.Csv(Contenido()), maximoFilas: 2).Error);
+    }
+
+    [Theory]
+    [InlineData("'Casa del Sol")]
+    [InlineData("'=x")]
+    [InlineData("''=1+1")]
+    [InlineData("=SUMA(1;2)")]
+    public void UnTextoQueEmpiezaConApostrofoOIgual_VuelveIgual_EnExcelYEnCsv(string valor)
+    {
+        // Un dato guardado así (por ejemplo, importado del sistema anterior) no puede aparecer como un cambio al volver a subir
+        // la planilla: Excel toma el primer apóstrofo como prefijo de texto y el CSV neutraliza las fórmulas.
+        var contenido = Contenido() with { Filas = [["15", valor, "", "SI", valor, "firma-1"]] };
+        var (excel, _) = Leer(EscritorPlanilla.Excel(contenido));
+        var (csv, _) = Leer(EscritorPlanilla.Csv(contenido));
+
+        Assert.Equal(valor, excel!.Filas[1].Celdas[1]);
+        Assert.Equal(valor, excel.Filas[1].Celdas[4]);
+        Assert.Equal(valor, csv!.Filas[1].Celdas[1]);
+        Assert.Equal(valor, csv.Filas[1].Celdas[4]);
+    }
 
     private static byte[] Zip(params (string Nombre, long Bytes)[] entradas)
     {

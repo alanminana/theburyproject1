@@ -10,6 +10,19 @@ namespace TheBuryProject.Services.Planillas
     public sealed record FilaPlanilla(int Numero, string[] Celdas);
 
     /// <summary>
+    /// Turnos para abrir o armar un libro de Excel: ClosedXML lo tiene entero en memoria (una lista de 50.000 filas ronda los
+    /// 600 MB mientras se arma), así que el servidor trabaja con pocos a la vez, al leer y al escribir. El CSV no lo necesita.
+    /// </summary>
+    internal static class TurnoExcel
+    {
+        private static readonly SemaphoreSlim Libros = new(2, 2);
+
+        public static Task<bool> EsperarAsync(TimeSpan espera, CancellationToken ct) => Libros.WaitAsync(espera, ct);
+
+        public static void Liberar() => Libros.Release();
+    }
+
+    /// <summary>
     /// Planilla leída: las filas con contenido (la primera es el encabezado). <see cref="Ansi"/> indica un CSV guardado en
     /// Windows-1252, donde una celda que nadie tocó puede volver con «?» en lugar de lo que no entra en esa página de códigos.
     /// </summary>
@@ -41,9 +54,7 @@ namespace TheBuryProject.Services.Planillas
 
         private static readonly CultureInfo EsAr = CultureInfo.GetCultureInfo("es-AR");
 
-        /// <summary>Libros de Excel que se leen a la vez (cada uno se abre entero en memoria).</summary>
-        private static readonly SemaphoreSlim LibrosALaVez = new(2, 2);
-        /// <summary>Espera corta: un pedido que no consigue turno responde enseguida en lugar de retener al servidor.</summary>
+        /// <summary>Espera corta: un pedido que no consigue turno (<see cref="TurnoExcel"/>) responde enseguida en lugar de retener al servidor.</summary>
         private static readonly TimeSpan EsperaLibro = TimeSpan.FromSeconds(5);
 
         /// <summary>Windows-1252: la página de códigos con que Excel en español guarda «CSV (delimitado por comas)».</summary>
@@ -59,7 +70,7 @@ namespace TheBuryProject.Services.Planillas
                 return await LeerExcelAsync(bytes, maximoFilas, ct);
             if (EsLibroAntiguo(bytes))
                 return (null, "Es un archivo de Excel 97-2003 (.xls). Abrilo en Excel y guardalo como «Libro de Excel (.xlsx)» o como CSV.");
-            return LeerCsv(bytes);
+            return LeerCsv(bytes, maximoFilas);
         }
 
         /// <summary>El texto como lo guardaría Excel en Windows-1252 (lo que no entra queda como «?»).</summary>
@@ -67,15 +78,21 @@ namespace TheBuryProject.Services.Planillas
 
         // ---- CSV ----------------------------------------------------------------------------------------------------------
 
-        private static (HojaLeida? Hoja, string? Error) LeerCsv(byte[] bytes)
+        private static (HojaLeida? Hoja, string? Error) LeerCsv(byte[] bytes, int maximoFilas)
         {
             var (texto, esAnsi) = Decodificar(bytes);
             try
             {
+                // La neutralización de fórmulas es propia del CSV (Excel guarda el texto como texto): se deshace acá, así las
+                // celdas son las mismas que las de Excel. El encabezado más las filas de datos, y una de más para saber que se
+                // pasa: el resto no se lee.
                 var filas = CsvErp.Leer(new StringReader(texto))
-                    .Select((celdas, i) => new FilaPlanilla(i + 1, RecortarVacias(celdas)))
+                    .Select((celdas, i) => new FilaPlanilla(i + 1, RecortarVacias(celdas).Select(c => CsvErp.QuitarNeutralizacion(c) ?? string.Empty).ToArray()))
                     .Where(f => f.Celdas.Length > 0)
+                    .Take(maximoFilas + 2)
                     .ToList();
+                if (filas.Count > maximoFilas + 1)
+                    return (null, $"La planilla tiene más de {maximoFilas:N0} filas; el máximo es {maximoFilas:N0}. Filtrá antes de descargarla.");
                 return filas.Count == 0 ? (null, "El archivo está vacío.") : (new HojaLeida(filas, false, esAnsi), null);
             }
             catch (FormatException)
@@ -108,7 +125,7 @@ namespace TheBuryProject.Services.Planillas
             if (RevisarZip(bytes) is { } invalido)
                 return (null, invalido);
 
-            if (!await LibrosALaVez.WaitAsync(EsperaLibro, ct))
+            if (!await TurnoExcel.EsperarAsync(EsperaLibro, ct))
                 return (null, "Se están leyendo otras planillas en este momento. Probá de nuevo en un minuto.");
             try
             {
@@ -122,7 +139,7 @@ namespace TheBuryProject.Services.Planillas
             }
             finally
             {
-                LibrosALaVez.Release();
+                TurnoExcel.Liberar();
             }
         }
 

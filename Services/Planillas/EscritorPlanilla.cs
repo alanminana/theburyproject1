@@ -66,10 +66,32 @@ namespace TheBuryProject.Services.Planillas
         private static readonly XLColor TituloReferencia = XLColor.FromHtml("#E5E7EB");
         private static readonly CultureInfo EsAr = CultureInfo.GetCultureInfo("es-AR");
 
-        public static ArchivoPlanilla Escribir(FormatoPlanilla formato, string nombreBase, ContenidoPlanilla contenido) =>
-            formato == FormatoPlanilla.Csv
-                ? new ArchivoPlanilla(Csv(contenido), $"{nombreBase}-{Sello()}.csv", TipoCsv)
-                : new ArchivoPlanilla(Excel(contenido), $"{nombreBase}-{Sello()}.xlsx", TipoExcel);
+        /// <summary>Lo que se le dice a quien descarga cuando no hubo turno para armar el Excel.</summary>
+        public const string SinTurno = "Se están armando otras planillas de Excel en este momento. Probá de nuevo en un minuto o bajala en CSV.";
+
+        /// <summary>El pedido ya está descargando: espera su turno más que una lectura antes de avisar.</summary>
+        private static readonly TimeSpan EsperaEscritura = TimeSpan.FromSeconds(20);
+
+        /// <summary>
+        /// La planilla en el formato pedido. Null si no hubo turno para armar el Excel (<see cref="TurnoExcel"/>; el CSV no lo
+        /// necesita): avisar con <see cref="SinTurno"/>.
+        /// </summary>
+        public static async Task<ArchivoPlanilla?> EscribirAsync(
+            FormatoPlanilla formato, string nombreBase, ContenidoPlanilla contenido, CancellationToken ct = default)
+        {
+            if (formato == FormatoPlanilla.Csv)
+                return new ArchivoPlanilla(Csv(contenido), $"{nombreBase}-{Sello()}.csv", TipoCsv);
+            if (!await TurnoExcel.EsperarAsync(EsperaEscritura, ct))
+                return null;
+            try
+            {
+                return new ArchivoPlanilla(Excel(contenido, ct), $"{nombreBase}-{Sello()}.xlsx", TipoExcel);
+            }
+            finally
+            {
+                TurnoExcel.Liberar();
+            }
+        }
 
         public static byte[] Csv(ContenidoPlanilla contenido)
         {
@@ -80,7 +102,8 @@ namespace TheBuryProject.Services.Planillas
             return CsvErp.ConBom(sb.ToString());
         }
 
-        public static byte[] Excel(ContenidoPlanilla contenido)
+        /// <summary>El libro de Excel. Armarlo ocupa mucha memoria: fuera de las pruebas, por <see cref="EscribirAsync"/>, que toma turno.</summary>
+        public static byte[] Excel(ContenidoPlanilla contenido, CancellationToken ct = default)
         {
             using var libro = new XLWorkbook();
             var datos = libro.AddWorksheet(LectorPlanilla.HojaDatos);
@@ -111,6 +134,9 @@ namespace TheBuryProject.Services.Planillas
 
             for (var f = 0; f < contenido.Filas.Count; f++)
             {
+                // Si quien descarga se fue, no se sigue armando un libro que nadie va a recibir.
+                if (f % 1000 == 0)
+                    ct.ThrowIfCancellationRequested();
                 var fila = contenido.Filas[f];
                 for (var c = 0; c < columnas.Count && c < fila.Count; c++)
                     Poner(datos.Cell(f + 2, c + 1), columnas[c].Tipo, fila[c]);
@@ -170,8 +196,10 @@ namespace TheBuryProject.Services.Planillas
                     celda.Value = fecha;
                     return;
                 default:
-                    // Un texto que empieza con «=» queda como texto: ClosedXML solo escribe fórmulas con FormulaA1.
-                    celda.Value = valor;
+                    // Un texto que empieza con «=» queda como texto: ClosedXML solo escribe fórmulas con FormulaA1. Uno que empieza
+                    // con apóstrofo lo perdería: ClosedXML toma el primero como el prefijo de texto de Excel y lo saca del valor,
+                    // así que se duplica y el dato vuelve igual al subir la planilla.
+                    celda.Value = valor.StartsWith('\'') ? "'" + valor : valor;
                     return;
             }
         }

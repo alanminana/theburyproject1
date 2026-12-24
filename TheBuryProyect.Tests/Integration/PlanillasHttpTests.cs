@@ -3,8 +3,10 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
@@ -12,6 +14,7 @@ using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.CalidadDatos;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Planillas;
+using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -468,6 +471,70 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
         var aplicar = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Producto);
         Assert.Contains("Esta vista previa ya se aplicó o se descartó.", await PaginaAsync(client, aplicar.Headers.Location!.OriginalString));
         Assert.Equal(0m, await LeerAsync(db => db.Productos.Where(x => x.Id == bueno.Id).Select(x => x.StockMinimo).SingleAsync()));
+    }
+
+    [Fact]
+    public async Task UnCorteAMitadDeLaPlanilla_CierraElLote_YMarcaLoQueNoSeAplico()
+    {
+        await _factory.SeedUserWithPlanillasCambiarAsync();
+        foreach (var nombre in new[] { "Corteqa Alfa SRL", "Corteqa Beta SRL", "Corteqa Gama SRL" })
+            await ProveedorAsync(nombre);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
+        var planilla = LeerCsv(await (await client.GetAsync("/Planillas/Descargar?entidad=Proveedor&SearchTerm=Corteqa&formato=Csv")).Content.ReadAsByteArrayAsync());
+        foreach (var fila in planilla.Filas)
+            planilla.Poner(fila, "Nombre de fantasía", "Corte " + planilla.Valor(fila, "Id"));
+        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Proveedor, planilla.Csv(), "proveedores.csv"));
+
+        // El segundo guardado falla de una forma que la planilla no espera (por ejemplo, la base deja de responder).
+        var usuario = await LeerAsync(db => db.ImportacionLotes.Where(l => l.Id == lote).Select(l => l.Usuario).SingleAsync());
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var sp = scope.ServiceProvider;
+            var servicio = new PlanillaService(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IDataProtectionProvider>(),
+                new ProveedoresQueFallan(sp, fallaEn: 2), sp.GetRequiredService<ISeguridadAuditoriaService>(),
+                sp.GetRequiredService<ILogger<PlanillaService>>());
+            await Assert.ThrowsAsync<TimeoutException>(() => servicio.AplicarAsync(
+                PerfilPlanilla.Datos, lote, usuario, new PermisosCorreccion(true, false)));
+        }
+
+        // El lote queda cerrado (no «aplicándose» para siempre) y cada fila dice qué pasó con ella.
+        var cerrado = await LeerAsync(db => db.ImportacionLotes.SingleAsync(l => l.Id == lote));
+        Assert.Equal(EstadoImportacionLote.Fallido, cerrado.Estado);
+        Assert.Equal(1, cerrado.Modificados);
+        Assert.Equal(2, cerrado.Errores);
+        var filas = await LeerAsync(db => db.ImportacionLoteItems.Where(i => i.ImportacionLoteId == lote).OrderBy(i => i.Fila).ToListAsync());
+        Assert.Equal([true, false, false], filas.Select(i => i.Aplicado));
+        Assert.All(filas.Skip(1), i => Assert.Equal(AccionImportacionItem.Error, i.Accion));
+        Assert.All(filas.Skip(1), i => Assert.Contains("no se aplicó", i.Mensaje));
+        Assert.Contains("La planilla se cortó antes de terminar", await PaginaAsync(client, $"/Planillas/Lote/{lote}"));
+    }
+
+    /// <summary>Los servicios de la aplicación, salvo el guardado número <c>fallaEn</c> de proveedores, que no responde.</summary>
+    private sealed class ProveedoresQueFallan(IServiceProvider interno, int fallaEn) : IServiceProvider
+    {
+        private int _guardados;
+
+        private bool EsElQueFalla() => ++_guardados == fallaEn;
+
+        public object? GetService(Type tipo) =>
+            tipo == typeof(IProveedorService) ? new Proveedores(this, interno.GetRequiredService<IProveedorService>()) : interno.GetService(tipo);
+
+        private sealed class Proveedores(ProveedoresQueFallan padre, IProveedorService real) : IProveedorService
+        {
+            public Task UpdateAsync(Proveedor proveedor) =>
+                padre.EsElQueFalla() ? throw new TimeoutException("La base no respondió.") : real.UpdateAsync(proveedor);
+            public Task<IEnumerable<Proveedor>> GetAllAsync() => real.GetAllAsync();
+            public Task<Proveedor?> GetByIdAsync(int id) => real.GetByIdAsync(id);
+            public Task CreateAsync(Proveedor proveedor) => real.CreateAsync(proveedor);
+            public Task<bool> DeleteAsync(int id) => real.DeleteAsync(id);
+            public Task<bool> ExistsCuitAsync(string cuit, int? excludeId = null) => real.ExistsCuitAsync(cuit, excludeId);
+            public Task<IEnumerable<Proveedor>> SearchAsync(string? searchTerm = null, bool soloActivos = false, string? orderBy = null, string? orderDirection = "asc") =>
+                real.SearchAsync(searchTerm, soloActivos, orderBy, orderDirection);
+            public Task<ProveedorPaginaResultado> SearchPagedAsync(string? searchTerm, bool? activo, string? orderBy, string? orderDirection, int pageNumber, int pageSize) =>
+                real.SearchPagedAsync(searchTerm, activo, orderBy, orderDirection, pageNumber, pageSize);
+            public Task<List<ProveedorProducto>> GetProductosProveedorAsync(int proveedorId) => real.GetProductosProveedorAsync(proveedorId);
+            public Task<List<ProductoProveedorDto>> GetProductosActivosProveedorAsync(int proveedorId) => real.GetProductosActivosProveedorAsync(proveedorId);
+        }
     }
 
     [Fact]

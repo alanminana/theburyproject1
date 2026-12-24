@@ -193,7 +193,7 @@ namespace TheBuryProject.Services.Planillas
                 for (var k = 0; k < campos.Count; k++)
                 {
                     var campo = campos[k];
-                    var celda = (CsvErp.QuitarNeutralizacion(fila.Celdas[desde + k]) ?? string.Empty).Trim();
+                    var celda = fila.Celdas[desde + k].Trim();
                     if (celda.Length == 0)
                         continue;
                     var valorActual = actual.Valores[campo.Clave];
@@ -384,10 +384,6 @@ namespace TheBuryProject.Services.Planillas
             var sinCorte = CancellationToken.None;
             var plantilla = PlantillaCorreccion.De(entidad);
             var campos = perfil.Campos(entidad);
-            var filas = await _db.ImportacionLoteItems.AsNoTracking()
-                .Where(i => i.ImportacionLoteId == loteId && i.Accion == AccionImportacionItem.Modificar)
-                .OrderBy(i => i.Fila)
-                .ToListAsync(sinCorte);
 
             var aplicados = new HashSet<int>();
             var estado = EstadoImportacionLote.Aplicado;
@@ -396,6 +392,10 @@ namespace TheBuryProject.Services.Planillas
             _db.RevalidacionCalidadSuspendida = true;
             try
             {
+                var filas = await _db.ImportacionLoteItems.AsNoTracking()
+                    .Where(i => i.ImportacionLoteId == loteId && i.Accion == AccionImportacionItem.Modificar)
+                    .OrderBy(i => i.Fila)
+                    .ToListAsync(sinCorte);
                 var ctx = new ContextoCorreccion();
                 await plantilla.CargarContextoAsync(_db, ctx, sinCorte);
                 foreach (var item in filas)
@@ -422,6 +422,17 @@ namespace TheBuryProject.Services.Planillas
             finally
             {
                 _db.RevalidacionCalidadSuspendida = false;
+                if (estado == EstadoImportacionLote.Fallido)
+                {
+                    // Lo que no se llegó a aplicar cuenta como error y lo dice: volver a subir la planilla aplica lo que falta (lo
+                    // ya aplicado queda sin cambios).
+                    await _db.ImportacionLoteItems
+                        .Where(i => i.ImportacionLoteId == loteId && i.Accion == AccionImportacionItem.Modificar && !i.Aplicado)
+                        .ExecuteUpdateAsync(s => s
+                            .SetProperty(i => i.Accion, AccionImportacionItem.Error)
+                            .SetProperty(i => i.Mensaje, "La planilla se cortó antes de terminar: esta fila no se aplicó. Volvé a subirla para aplicar lo que falta."),
+                            sinCorte);
+                }
                 await RevalidarAplicadosAsync(entidad, aplicados, usuario);
                 var cerrado = await CerrarLoteAsync(loteId, estado, sinCorte);
                 var (modulo, accionAuditoria) = perfil.Auditoria(entidad);
@@ -598,7 +609,7 @@ namespace TheBuryProject.Services.Planillas
             var (numero, celdas, columnas) = (renglon.Numero, renglon.Celdas, encabezados.Count);
             if (celdas.Any(c => c.Length > MaximoLargoCelda))
             {
-                // Ningún campo editable llega a este largo: no se procesa (ni se le quita la neutralización) lo que no se va a usar.
+                // Ningún campo editable llega a este largo: no se procesa lo que no se va a usar.
                 var larga = new FilaLeida { Numero = numero, Celdas = celdas };
                 larga.Errores.Add($"La fila tiene una celda de más de {MaximoLargoCelda:N0} caracteres.");
                 return larga;
@@ -609,7 +620,7 @@ namespace TheBuryProject.Services.Planillas
             var nombre = string.Join(", ", perfil.ColumnasNombre(entidad)
                 .Select(columna => posiciones.IndexOf(columna))
                 .Where(i => i >= 0 && i < fila.Celdas.Length)
-                .Select(i => CsvErp.QuitarNeutralizacion(fila.Celdas[i])?.Trim() ?? string.Empty)
+                .Select(i => fila.Celdas[i].Trim())
                 .Where(n => n.Length > 0));
             fila.Nombre = nombre.Length > 0 ? Recortar(nombre, 200) : null;
             if (celdas.Length > columnas)

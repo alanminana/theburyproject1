@@ -67,8 +67,10 @@ namespace TheBuryProject.Controllers
                 var (planilla, total) = await _correccion.ExportarCorreccionAsync(filtro, formato, ct);
                 if (planilla == null)
                 {
-                    TempData["Error"] = $"Lo filtrado tiene {total:N0} registros y la planilla admite hasta {CorreccionCsvService.MaximoFilas:N0}: "
-                        + "filtrá por lo que falta o por estado antes de descargarla.";
+                    TempData["Error"] = total <= CorreccionCsvService.MaximoFilas
+                        ? EscritorPlanilla.SinTurno
+                        : $"Lo filtrado tiene {total:N0} registros y la planilla admite hasta {CorreccionCsvService.MaximoFilas:N0}: "
+                          + "filtrá por lo que falta o por estado antes de descargarla.";
                     return RedirectToAction(nameof(Corregir), RutaFiltro(filtro));
                 }
                 return File(planilla.Contenido, planilla.TipoContenido, planilla.Nombre);

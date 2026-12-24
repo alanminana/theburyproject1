@@ -77,7 +77,8 @@ namespace TheBuryProject.Services.CalidadDatos
 
         /// <summary>
         /// Planilla de corrección de lo filtrado: una fila por registro con sus datos editables y la firma. Devuelve el total y
-        /// null si pasa de <see cref="MaximoFilas"/> (no se podría volver a subir entera).
+        /// null si pasa de <see cref="MaximoFilas"/> (no se podría volver a subir entera) o si no hubo turno para armar el Excel
+        /// (<see cref="EscritorPlanilla.SinTurno"/>).
         /// </summary>
         public async Task<(ArchivoPlanilla? Archivo, int Total)> ExportarCorreccionAsync(
             FiltroCalidadDatos filtro, FormatoPlanilla formato = FormatoPlanilla.Csv, CancellationToken ct = default)
@@ -88,7 +89,7 @@ namespace TheBuryProject.Services.CalidadDatos
 
             var problemas = registros.ToDictionary(r => r.Id, r => CalidadDatosUi.ListaEnFrase(r.Inconsistencias.Select(i => i.Descripcion)));
             var contenido = await _planillas.ArmarAsync(Perfil, filtro.Entidad, registros.Select(r => r.Id).ToList(), problemas, ct);
-            return (EscritorPlanilla.Escribir(formato, $"calidad-{Plural(filtro.Entidad)}-para-corregir", contenido), total);
+            return (await EscritorPlanilla.EscribirAsync(formato, $"calidad-{Plural(filtro.Entidad)}-para-corregir", contenido, ct), total);
         }
 
         // ---- Vista previa, aplicar y descartar ------------------------------------------------------------------------------
