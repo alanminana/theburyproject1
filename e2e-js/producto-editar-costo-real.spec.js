@@ -235,7 +235,10 @@ test.describe('Editar producto: el costo real no se pierde (P0-1)', () => {
         await expect(page.locator('#prod-edit-margenPorcentaje')).toHaveValue('');
         await expect(page.locator('#prod-edit-margenPorcentaje')).toHaveAttribute('placeholder', 'Sin costo');
 
-        await page.fill('#prod-edit-precioCompra', '30000');
+        // Tecla por tecla, como un usuario, y saliendo del campo: el precio no se mueve en ningún paso.
+        await page.locator('#prod-edit-precioCompra').fill('');
+        await page.locator('#prod-edit-precioCompra').pressSequentially('30000');
+        await page.locator('#prod-edit-precioCompra').press('Tab');
         await expect(oculto(page)).toHaveValue('30000.00');
         await expect(page.locator('#prod-edit-precioFinal')).toHaveValue('50000');
         await expect(page.locator('#prod-edit-montoGanancia')).toHaveValue('20000.00');
@@ -249,6 +252,37 @@ test.describe('Editar producto: el costo real no se pierde (P0-1)', () => {
         await guardar(page);
         expect(campo(posts[0].body, 'PrecioCompra')).toBe('30000.00');
         expect(campo(posts[0].body, 'PrecioVenta')).toBe('50000');
+    });
+
+    test('después de un producto sin costo, en otro con costo vuelve a mandar el margen', async ({ page }) => {
+        await preparar(page);
+        await abrir(page, 10);
+        await expect(page.locator('#prod-edit-margenPorcentaje')).toHaveValue('');
+        await page.click('[data-prod-edit-modal-close]');
+        await expect(page.locator('#modal-editar-producto')).toHaveJSProperty('open', false);
+
+        await abrir(page, 7);
+        await expect(page.locator('#prod-edit-margenPorcentaje')).toHaveValue('50.00');
+        await page.locator('#prod-edit-precioCompra').fill('');
+        await page.locator('#prod-edit-precioCompra').pressSequentially('1200');
+        await page.locator('#prod-edit-precioCompra').press('Tab');
+        await expect(page.locator('#prod-edit-precioFinal')).toHaveValue('1800.00');
+    });
+
+    test('con costo: borrar el margen y escribir otro no lo reescribe mientras se tipea', async ({ page }) => {
+        await preparar(page);
+        await abrir(page, 7);
+        await expect(page.locator('#prod-edit-margenPorcentaje')).toHaveValue('50.00');
+        const margen = page.locator('#prod-edit-margenPorcentaje');
+        await margen.click();
+        await margen.press('Control+A');
+        await margen.press('Backspace');
+        await expect(margen).toHaveValue('');
+        await margen.pressSequentially('-10');
+        await expect(margen).toHaveValue('-10');
+        await margen.press('Tab');
+        await expect(page.locator('#prod-edit-precioFinal')).toHaveValue('900.00');
+        await expect(page.locator('#prod-edit-montoGanancia')).toHaveValue('-100.00');
     });
 
     test('la vista no limita el margen a 0, ni en el alta ni en la edición', () => {

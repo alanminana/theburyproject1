@@ -73,7 +73,13 @@
 
         // Sin costo cargado (0 = «Sin costo», D-15 y DEC-02) la ganancia no se conoce: los campos quedan vacíos en vez de
         // mostrar el precio entero como ganancia y un 0 % que, al cargar el costo después, llevaría el precio al costo.
+        // Desde ahí manda el precio: cargar o cambiar el costo deriva la ganancia en vez de mover el precio, tecla por
+        // tecla y también al salir del campo. Deja de mandar cuando el usuario fija el margen o la ganancia, cuando no
+        // hay precio o al abrir otro producto.
+        var precioManda = false;
+
         function margenDesconocido() {
+            precioManda = true;
             if (montoGanancia) { montoGanancia.value = ''; montoGanancia.placeholder = 'Sin costo'; }
             if (margenPct) { margenPct.value = ''; margenPct.placeholder = 'Sin costo'; }
         }
@@ -84,17 +90,18 @@
         }
 
         // origen: qué campo disparó el cambio, para evitar cálculos circulares.
-        // 'costo'       → ganancia % manda: recalcula ganancia $ y precio final. Con el % vacío (no se conocía porque
-        //                 faltaba el costo) y un precio cargado, manda el precio, como en 'precioFinal'.
+        // 'costo'       → un componente del costo: manda el % (recalcula ganancia $ y precio final), salvo que mande el
+        //                 precio (precioManda): entonces se calcula como 'precioFinal'.
+        // 'margen'      → ganancia % manda: recalcula ganancia $ y precio final.
         // 'ganancia'    → ganancia $ manda: recalcula % y precio final.
         // 'precioFinal' → precio manual manda: recalcula ganancia real ($ y %).
         // 'alicuota'    → solo desglose: el precio final no cambia.
         function calcular(origen) {
             var costoReal = renderCompraYCosto();
 
-            if (origen === 'costo' && margenPct && String(margenPct.value).trim() === '' && toNumber(precioFinal) > 0) {
-                origen = 'precioFinal';
-            }
+            if (origen === 'margen' || origen === 'ganancia' || toNumber(precioFinal) <= 0) precioManda = false;
+            if (origen === 'margen') origen = 'costo';
+            else if (origen === 'costo' && precioManda) origen = 'precioFinal';
 
             if (origen === 'precioFinal') {
                 if (costoReal > 0) {
@@ -119,21 +126,27 @@
             renderDesgloseVenta();
         }
 
-        [compraConIva, ivaCompraPct, envio, percepciones, otros, margenPct].forEach(function (el) {
-            if (el) el.addEventListener('input', function () { calcular('costo'); });
-            if (el) el.addEventListener('change', function () { calcular('costo'); });
-        });
-
-        if (montoGanancia) {
-            montoGanancia.addEventListener('input', function () { calcular('ganancia'); });
-            montoGanancia.addEventListener('change', function () { calcular('ganancia'); });
+        // Reintentos de recálculo al abrir la edición (abajo). Lo que escribe el usuario los corta: cada tecla ya
+        // recalcula con todos los valores actuales, y un reintento posterior pisaría lo que está escribiendo.
+        var reintentos = null;
+        function cortarReintentos() {
+            if (reintentos !== null) { window.clearInterval(reintentos); reintentos = null; }
+        }
+        function porUsuario(el, origen) {
+            if (!el) return;
+            ['input', 'change'].forEach(function (tipo) {
+                el.addEventListener(tipo, function () { cortarReintentos(); calcular(origen); });
+            });
         }
 
-        precioFinal.addEventListener('input', function () { calcular('precioFinal'); });
-        precioFinal.addEventListener('change', function () { calcular('precioFinal'); });
+        [compraConIva, ivaCompraPct, envio, percepciones, otros].forEach(function (el) { porUsuario(el, 'costo'); });
+        porUsuario(margenPct, 'margen');
+        porUsuario(montoGanancia, 'ganancia');
+        porUsuario(precioFinal, 'precioFinal');
 
         if (alicuotaVenta) {
             alicuotaVenta.addEventListener('change', function () {
+                cortarReintentos();
                 syncIvaHidden();
                 calcular('alicuota');
             });
@@ -163,15 +176,19 @@
                 new MutationObserver(function () {
                     var ocultoAhora = estaOculto();
                     if (estabaOculto && !ocultoAhora) {
+                        // Otro producto: lo que mandaba en el anterior no sigue (los reintentos de abajo no lo tocan,
+                        // para no perderlo si el usuario ya empezó a cargar el costo).
+                        precioManda = false;
                         // populate() ya cargó los valores antes de abrir: se calcula enseguida
                         // (un guardado inmediato no debe enviar el costo sin calcular) y se
                         // repite para tomar lo que llegue después (alícuota, selects).
                         recalcular();
+                        cortarReintentos();
                         var attempts = 0;
-                        var timer = window.setInterval(function () {
+                        reintentos = window.setInterval(function () {
                             recalcular();
                             attempts += 1;
-                            if (attempts >= 8) window.clearInterval(timer);
+                            if (attempts >= 8) cortarReintentos();
                         }, 150);
                     }
                     estabaOculto = ocultoAhora;
