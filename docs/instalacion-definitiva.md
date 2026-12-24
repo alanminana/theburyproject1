@@ -254,9 +254,9 @@ scripts/ops/permisos-circuito-venta.sh verificar --env-file .env --project "$PRO
 
 - `def01-permisos-documentales.sql` con `DryRun = 1`: 0 pendientes.
 - En una base limpia **no** se ejecutan `permisos-circuito-venta.sh aplicar`, `def01` con `DryRun = 0` ni B-1: ya nacen aplicados.
-- Una base limpia trae **620 permisos activos** (medidos el 2026-12-18 en una pila sintética: Administrador 184, Cajero 25, Contador 28,
-  Gerente 112, Repositor 17, SuperAdmin 195, Técnico 23 y Vendedor 36). Contarlos en el servidor y anotarlos en R-05; una diferencia se
-  explica antes de seguir.
+- Una base limpia trae **639 permisos activos** (medidos el 2026-12-24 en una previsualización sintética: Administrador 192, Cajero 25,
+  Contador 28, Gerente 113, Repositor 17, SuperAdmin 205, Técnico 23 y Vendedor 36; los 620 del 2026-12-18 no contaban los permisos del
+  dólar, Calidad de datos ni Planillas). Contarlos en el servidor y anotarlos en R-05; una diferencia se explica antes de seguir.
 
 ### Datos que hay que juntar antes de N-21 y N-22
 
