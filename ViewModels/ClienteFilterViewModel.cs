@@ -11,6 +11,9 @@ namespace TheBuryProject.ViewModels
         public string? TipoDocumento { get; set; }
         /// <summary>Los clientes inactivos no se listan salvo que se pidan.</summary>
         public bool MostrarInactivos { get; set; }
+
+        /// <summary>Lista solo los inactivos.</summary>
+        public bool SoloInactivos { get; set; }
         public bool? ConCreditosActivos { get; set; }
         public decimal? PuntajeMinimo { get; set; }
 

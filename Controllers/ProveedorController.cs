@@ -38,6 +38,7 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> Index(
             string? searchTerm = null,
             bool mostrarInactivos = false,
+            bool soloInactivos = false,
             string? orderBy = null,
             string? orderDirection = "asc",
             int pageNumber = 1)
@@ -47,11 +48,12 @@ namespace TheBuryProject.Controllers
                 const int pageSize = 25;
                 var pagina = await _proveedorService.SearchPagedAsync(
                     searchTerm,
-                    !mostrarInactivos,
+                    !mostrarInactivos && !soloInactivos,
                     orderBy,
                     orderDirection,
                     pageNumber,
-                    pageSize
+                    pageSize,
+                    soloInactivos
                 );
 
                 var viewModels = _mapper.Map<IEnumerable<ProveedorViewModel>>(pagina.Items);
@@ -61,7 +63,8 @@ namespace TheBuryProject.Controllers
                 var filterViewModel = new ProveedorFilterViewModel
                 {
                     SearchTerm = searchTerm,
-                    MostrarInactivos = mostrarInactivos,
+                    MostrarInactivos = mostrarInactivos || soloInactivos,
+                    SoloInactivos = soloInactivos,
                     OrderBy = orderBy,
                     OrderDirection = orderDirection,
                     Proveedores = viewModels,
@@ -86,7 +89,8 @@ namespace TheBuryProject.Controllers
                 {
                     ErrorCarga = true,
                     SearchTerm = searchTerm,
-                    MostrarInactivos = mostrarInactivos,
+                    MostrarInactivos = mostrarInactivos || soloInactivos,
+                    SoloInactivos = soloInactivos,
                     OrderBy = orderBy,
                     OrderDirection = orderDirection,
                     PageNumber = Math.Max(1, pageNumber)

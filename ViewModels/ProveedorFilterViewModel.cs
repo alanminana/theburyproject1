@@ -10,6 +10,9 @@ namespace TheBuryProject.ViewModels
         public string? SearchTerm { get; set; }
         /// <summary>Los proveedores inactivos no se listan salvo que se pidan.</summary>
         public bool MostrarInactivos { get; set; }
+
+        /// <summary>Lista solo los inactivos.</summary>
+        public bool SoloInactivos { get; set; }
         public string? OrderBy { get; set; }
         public string? OrderDirection { get; set; }
 

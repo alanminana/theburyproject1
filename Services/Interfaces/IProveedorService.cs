@@ -33,7 +33,7 @@ namespace TheBuryProject.Services.Interfaces
             string? orderBy,
             string? orderDirection,
             int pageNumber,
-            int pageSize);
+            int pageSize, bool soloInactivos = false);
 
         /// <summary>
         /// Obtiene los productos asociados a un proveedor (relaciones activas, no eliminadas).

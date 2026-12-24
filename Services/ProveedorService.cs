@@ -352,7 +352,7 @@ namespace TheBuryProject.Services
             string? orderBy,
             string? orderDirection,
             int pageNumber,
-            int pageSize)
+            int pageSize, bool soloInactivos = false)
         {
             try
             {
@@ -360,6 +360,7 @@ namespace TheBuryProject.Services
 
                 // Los totales se calculan sobre el filtro completo y sin cargar asociaciones.
                 var filtrados = AplicarFiltros(_context.Proveedores.AsNoTracking(), searchTerm, soloActivos);
+                if (soloInactivos) filtrados = filtrados.Where(p => !p.Activo);
                 var total = await filtrados.CountAsync();
                 var totalActivos = await filtrados.CountAsync(p => p.Activo);
 
@@ -367,8 +368,11 @@ namespace TheBuryProject.Services
                 var totalPaginas = Math.Max(1, (int)Math.Ceiling(total / (double)pageSize));
                 pageNumber = Math.Clamp(pageNumber, 1, totalPaginas);
 
+                var pagina = AplicarFiltros(ConAsociaciones(_context.Proveedores.AsNoTracking()), searchTerm, soloActivos);
+                if (soloInactivos) pagina = pagina.Where(p => !p.Activo);
+
                 var items = await AplicarOrden(
-                        AplicarFiltros(ConAsociaciones(_context.Proveedores.AsNoTracking()), searchTerm, soloActivos),
+                        pagina,
                         orderBy,
                         orderDirection)
                     .Skip((pageNumber - 1) * pageSize)

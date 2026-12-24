@@ -93,6 +93,9 @@
         if (Model.MostrarInactivos && campoExcluido != "MostrarInactivos")
             dict["MostrarInactivos"] = "true";
 
+        if (Model.SoloInactivos && campoExcluido != "MostrarInactivos")
+            dict["SoloInactivos"] = "true";
+
         if (!string.IsNullOrWhiteSpace(Model.TipoDocumento) && campoExcluido != "TipoDocumento")
             dict["TipoDocumento"] = Model.TipoDocumento;
 
@@ -109,7 +112,10 @@
     var rutaInactivos = RutaFiltros("MostrarInactivos");
     if (!string.IsNullOrWhiteSpace(Model.OrderBy)) rutaInactivos["OrderBy"] = Model.OrderBy;
     if (!string.IsNullOrWhiteSpace(Model.OrderDirection)) rutaInactivos["OrderDirection"] = Model.OrderDirection;
-    if (!Model.MostrarInactivos) rutaInactivos["MostrarInactivos"] = "true";
+    var verInactivos = Model.MostrarInactivos || Model.SoloInactivos;
+    if (!verInactivos) rutaInactivos["MostrarInactivos"] = "true";
+    var rutaSoloInactivos = new Dictionary<string, string>(rutaInactivos) { ["MostrarInactivos"] = "true" };
+    if (!Model.SoloInactivos) rutaSoloInactivos["SoloInactivos"] = "true";
 
     Dictionary<string, string> RutaOrden(string campo)
     {
@@ -393,15 +399,28 @@ else
                 </div>
 
                 @* INACTIVOS: ocultos por defecto *@
-                <div class="cliente-filter-field">
-                    @if (Model.MostrarInactivos)
+                <div class="cliente-filter-field col-span-full">
+                    @if (verInactivos)
                     {
                         <input type="hidden" name="MostrarInactivos" value="true" />
                     }
-                    <a asp-action="Index" asp-all-route-data="@rutaInactivos" class="btn-erp-ghost btn-sm no-underline whitespace-nowrap" data-cliente-inactivos>
-                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">@(Model.MostrarInactivos ? "visibility_off" : "visibility")</span>
-                        @(Model.MostrarInactivos ? "Ocultar inactivos" : "Mostrar inactivos")
-                    </a>
+                    @if (Model.SoloInactivos)
+                    {
+                        <input type="hidden" name="SoloInactivos" value="true" />
+                    }
+                    <div class="flex flex-wrap justify-end gap-2">
+                        <a asp-action="Index" asp-all-route-data="@rutaInactivos" class="btn-erp-ghost btn-sm no-underline whitespace-nowrap" data-cliente-inactivos>
+                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">@(verInactivos ? "visibility_off" : "visibility")</span>
+                            @(verInactivos ? "Ocultar inactivos" : "Mostrar inactivos")
+                        </a>
+                        @if (verInactivos)
+                        {
+                            <a asp-action="Index" asp-all-route-data="@rutaSoloInactivos" class="btn-erp-ghost btn-sm no-underline whitespace-nowrap" data-cliente-solo-inactivos>
+                                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">@(Model.SoloInactivos ? "group" : "person_off")</span>
+                                @(Model.SoloInactivos ? "Ver todos" : "Solo inactivos")
+                            </a>
+                        }
+                    </div>
                 </div>
             </form>
 

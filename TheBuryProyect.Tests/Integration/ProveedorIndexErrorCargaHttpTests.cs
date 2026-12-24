@@ -34,7 +34,7 @@ public class ProveedorIndexErrorCargaHttpTests : IClassFixture<ProveedorIndexErr
     private sealed class ProveedorServiceQueFalla : IProveedorService
     {
         public Task<ProveedorPaginaResultado> SearchPagedAsync(string? searchTerm, bool soloActivos, string? orderBy,
-            string? orderDirection, int pageNumber, int pageSize) =>
+            string? orderDirection, int pageNumber, int pageSize, bool soloInactivos = false) =>
             throw new InvalidOperationException("Simulación: la base no respondió.");
 
         public Task<IEnumerable<Proveedor>> GetAllAsync() => throw new NotImplementedException();
