@@ -9,6 +9,7 @@ using TheBuryProject.Models.Base;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Planillas;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services.CalidadDatos
@@ -724,13 +725,13 @@ namespace TheBuryProject.Services.CalidadDatos
                     return Interpretacion.Ok(celda.ToUpperInvariant());
                 case "Categoria":
                     if (!ctx.CategoriaPorCodigo.TryGetValue(celda, out var categoria))
-                        return Interpretacion.Falla($"No hay una categoría con el código «{celda}» (los códigos están en la hoja «{ListaCategorias}» de la planilla de Excel).");
+                        return Interpretacion.Falla($"No hay una categoría con el código «{celda}» (los códigos están en la hoja «{EscritorPlanilla.HojaListas}» de la planilla de Excel, columna «{ListaCategorias}»).");
                     return categoria.Activo
                         ? Interpretacion.Ok(celda.ToUpperInvariant())
                         : Interpretacion.Falla($"La categoría «{celda}» está inactiva.");
                 case "Marca":
                     if (!ctx.MarcaPorCodigo.TryGetValue(celda, out var marca))
-                        return Interpretacion.Falla($"No hay una marca con el código «{celda}» (los códigos están en la hoja «{ListaMarcas}» de la planilla de Excel).");
+                        return Interpretacion.Falla($"No hay una marca con el código «{celda}» (los códigos están en la hoja «{EscritorPlanilla.HojaListas}» de la planilla de Excel, columna «{ListaMarcas}»).");
                     return marca.Activo
                         ? Interpretacion.Ok(celda.ToUpperInvariant())
                         : Interpretacion.Falla($"La marca «{celda}» está inactiva.");

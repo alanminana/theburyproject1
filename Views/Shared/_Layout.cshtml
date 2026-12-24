@@ -111,7 +111,9 @@
         var showSistemas = canViewSeguridad || canViewTickets || canViewConfiguracion;
 
         // Menú y pestañas salen de la misma definición (Helpers/NavegacionModulos.cs).
-        var menu = NavegacionModulos.Menu(User, IsActive("Mora", "ConfiguracionExpandida") ? null : currentController); // esa página es de Configuración, no de Clientes
+        // Una pantalla compartida por varios módulos (Planillas) dice en ViewData["ControladorDelMenu"] de cuál es, para marcarlo en el menú.
+        var controladorDelMenu = ViewData["ControladorDelMenu"] as string ?? currentController;
+        var menu = NavegacionModulos.Menu(User, IsActive("Mora", "ConfiguracionExpandida") ? null : controladorDelMenu); // esa página es de Configuración, no de Clientes
         var barraModulo = NavegacionModulos.Barra(User, currentController, currentAction);
     }
 

@@ -319,8 +319,8 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
         var previa = await PaginaAsync(client, $"/Planillas/Lote/{lote}");
         Assert.Contains("Revisá los cambios antes de aplicarlos", previa);
         Assert.Contains("Aplicar 2 cambios", previa);
-        Assert.Contains("De los cambios, 1 deja de estar activos.", previa);
-        Assert.Contains("De esos, 1 deja de estar activos.", previa); // también en la confirmación
+        Assert.Contains("De los cambios, 1 deja de estar activo.", previa);
+        Assert.Contains("De esos, 1 deja de estar activo.", previa); // también en la confirmación
         Assert.DoesNotContain("Datos por completar", previa); // ninguna fila resuelve ni suma un dato por completar
         Assert.Equal("Ciudad", await LeerAsync(db => db.Clientes.Where(c => c.Id == queda.Id).Select(c => c.Localidad).SingleAsync()));
 
@@ -328,7 +328,7 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.Redirect, aplicado.StatusCode);
         var resultado = await PaginaAsync(client, aplicado.Headers.Location!.OriginalString);
         Assert.Contains("Se cambiaron 2 clientes.", resultado);
-        Assert.Contains("De los cambios, 1 dejó de estar activos.", resultado);
+        Assert.Contains("De los cambios, 1 dejó de estar activo.", resultado);
 
         var clientes = await LeerAsync(db => db.Clientes.AsNoTracking().Where(c => c.Apellido.StartsWith("Idaqa")).ToDictionaryAsync(c => c.Id));
         Assert.Equal("Lobos", clientes[queda.Id].Localidad);
@@ -364,7 +364,10 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
         planilla.Poner(planilla.De("Csvqa Alfa SRL"), "Nombre de fantasía", "Alfa Hogar");
 
         var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Proveedor, planilla.Csv(), "proveedores.csv"));
-        Assert.Contains("Aplicar 1 cambio", await PaginaAsync(client, $"/Planillas/Lote/{lote}"));
+        var previa = await PaginaAsync(client, $"/Planillas/Lote/{lote}");
+        Assert.Contains("Aplicar 1 cambio", previa);
+        // El CUIT provisional ya le faltaba antes (nunca se diagnosticó): no lo causa el cambio, así que no se muestra.
+        Assert.DoesNotContain("Datos por completar", previa);
         await PostAsync(client, "Aplicar", lote, EntidadMaestra.Proveedor);
 
         var proveedores = await LeerAsync(db => db.Proveedores.AsNoTracking().Where(p => p.RazonSocial.StartsWith("Csvqa")).ToDictionaryAsync(p => p.Id));

@@ -269,21 +269,27 @@ namespace TheBuryProject.Controllers
             _ => "Productos",
         };
 
+        /// <summary>El controlador del listado del maestro: el menú marca ese módulo en las pantallas de Planillas.</summary>
+        public static string ControladorDelListado(EntidadMaestra entidad) => entidad switch
+        {
+            EntidadMaestra.Cliente => "Cliente",
+            EntidadMaestra.Proveedor => "Proveedor",
+            _ => "Catalogo",
+        };
+
         /// <summary>El listado de donde se vino, con el mismo filtro.</summary>
         private string Volver(EntidadMaestra entidad, FiltroPlanilla filtro)
         {
             var ruta = filtro.Ruta(entidad);
-            var (controlador, solapa) = entidad switch
+            var solapa = entidad switch
             {
-                EntidadMaestra.Cliente => ("Cliente", (string?)null),
-                EntidadMaestra.Proveedor => ("Proveedor", null),
-                EntidadMaestra.Categoria => ("Catalogo", "categorias"),
-                EntidadMaestra.Marca => ("Catalogo", "marcas"),
-                _ => ("Catalogo", null),
+                EntidadMaestra.Categoria => "categorias",
+                EntidadMaestra.Marca => "marcas",
+                _ => null,
             };
             if (solapa != null)
                 ruta["tab"] = solapa;
-            return QueryHelpers.AddQueryString(Url.Action("Index", controlador)!, ruta);
+            return QueryHelpers.AddQueryString(Url.Action("Index", ControladorDelListado(entidad))!, ruta);
         }
     }
 }

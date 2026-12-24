@@ -244,7 +244,7 @@ namespace TheBuryProject.Services.Planillas
                     f.Errores.Add($"CUIT: el mismo CUIT ({ValoresProvisionales.CuitParaMostrar(cuit)}) está en las filas {string.Join(", ", conEseCuit.Select(x => x.Numero))}.");
 
             var aModificar = filasLeidas.Where(f => f.Errores.Count == 0 && f.Cambios.Count > 0).ToList();
-            await PreverAsync(entidad, plantilla, ctx, actuales, aModificar, ct);
+            await PreverAsync(perfil, entidad, plantilla, ctx, actuales, aModificar, ct);
 
             var items = new List<ImportacionLoteItem>();
             foreach (var fila in filasLeidas)
@@ -309,16 +309,20 @@ namespace TheBuryProject.Services.Planillas
             return null;
         }
 
-        /// <summary>Con los cambios aplicados en memoria, qué datos a completar se resolverían y cuáles aparecerían.</summary>
+        /// <summary>
+        /// Con los cambios aplicados en memoria, qué datos a completar se resolverían y cuáles aparecerían. En Calidad de datos
+        /// «antes» son las inconsistencias abiertas (las que la planilla corrige); en «Cambiar datos», lo que le falta hoy al
+        /// registro: puede no haberse diagnosticado nunca, y lo que ya faltaba no lo causa el cambio.
+        /// </summary>
         private async Task PreverAsync(
-            EntidadMaestra entidad, PlantillaCorreccion plantilla, ContextoCorreccion ctx,
+            PerfilPlanilla perfil, EntidadMaestra entidad, PlantillaCorreccion plantilla, ContextoCorreccion ctx,
             IReadOnlyDictionary<int, RegistroCorregible> actuales, IReadOnlyList<FilaLeida> filas, CancellationToken ct)
         {
             if (filas.Count == 0)
                 return;
             var ids = filas.Select(f => f.Id!.Value).ToList();
             var abiertas = new Dictionary<int, HashSet<string>>();
-            foreach (var tanda in ids.Chunk(LoteCarga))
+            foreach (var tanda in perfil.Modo == ModoPlanilla.Calidad ? ids.Chunk(LoteCarga) : [])
             {
                 var lista = await _db.InconsistenciasDatos.AsNoTracking()
                     .Where(i => i.EntidadTipo == entidad && i.Estado == EstadoInconsistencia.Abierta && tanda.Contains(i.EntidadId))
@@ -337,9 +341,11 @@ namespace TheBuryProject.Services.Planillas
             foreach (var fila in filas)
             {
                 var actual = actuales[fila.Id!.Value];
+                var antes = perfil.Modo == ModoPlanilla.Calidad
+                    ? abiertas.GetValueOrDefault(actual.Id) ?? []
+                    : plantilla.Evaluar(actual.Entidad, evaluacion).Select(h => h.Regla).ToHashSet(StringComparer.Ordinal);
                 plantilla.Asignar(actual.Entidad, fila.Cambios, ctx);
                 var despues = plantilla.Evaluar(actual.Entidad, evaluacion).Select(h => h.Regla).ToHashSet(StringComparer.Ordinal);
-                var antes = abiertas.GetValueOrDefault(actual.Id) ?? [];
                 fila.Resuelve.AddRange(antes.Where(r => !despues.Contains(r)).Order(StringComparer.Ordinal));
                 fila.Aparece.AddRange(despues.Where(r => !antes.Contains(r)).Order(StringComparer.Ordinal));
             }

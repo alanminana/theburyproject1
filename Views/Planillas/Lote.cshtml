@@ -11,6 +11,7 @@
     var (desactiva, reactiva) = filas.Activo;
     var plural = CalidadDatosUi.Plural(Model.Entidad).ToLowerInvariant();
     ViewData["Title"] = CalidadDatosUi.Plural(Model.Entidad);
+    ViewData["ControladorDelMenu"] = TheBuryProject.Controllers.PlanillasController.ControladorDelListado(Model.Entidad);
     ViewData["MetaDescription"] = "Qué cambia una planilla antes de aplicarla, y su resultado.";
 
     var titulo = lote.Estado switch
@@ -28,9 +29,9 @@
     {
         var partes = new List<string>();
         if (desactiva > 0)
-            partes.Add($"{desactiva:N0} {(desactiva == 1 ? (futuro ? "deja" : "dejó") : (futuro ? "dejan" : "dejaron"))} de estar activos");
+            partes.Add(desactiva == 1 ? $"1 {(futuro ? "deja" : "dejó")} de estar activo" : $"{desactiva:N0} {(futuro ? "dejan" : "dejaron")} de estar activos");
         if (reactiva > 0)
-            partes.Add($"{reactiva:N0} {(reactiva == 1 ? (futuro ? "vuelve" : "volvió") : (futuro ? "vuelven" : "volvieron"))} a estar activos");
+            partes.Add(reactiva == 1 ? $"1 {(futuro ? "vuelve" : "volvió")} a estar activo" : $"{reactiva:N0} {(futuro ? "vuelven" : "volvieron")} a estar activos");
         return string.Join(" y ", partes);
     }
     var confirmar = $"Se van a cambiar {CalidadDatosUi.Cantidad(Model.Entidad, aCambiar.Count)} tal como se ve en esta página."
