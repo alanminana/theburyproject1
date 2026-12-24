@@ -205,6 +205,7 @@ builder.Services.AddScoped<IOrdenCompraService, OrdenCompraService>();
 builder.Services.AddScoped<IMovimientoStockService, MovimientoStockService>();
 builder.Services.AddScoped<IMovimientoStockReferenciaResolver, MovimientoStockReferenciaResolver>();
 builder.Services.AddScoped<IClienteService, ClienteService>();
+builder.Services.AddScoped<TheBuryProject.Services.ImportacionMaestros.ImportadorMaestrosService>();
 builder.Services.AddScoped<IGaranteService, GaranteService>();
 builder.Services.AddScoped<IClienteReferenciaService, ClienteReferenciaService>();
 builder.Services.AddScoped<ICuentaPorPagarService, CuentaPorPagarService>();
@@ -462,6 +463,13 @@ if (bcraEndpoint.EsSimulador)
 if (args.Contains("--migrate"))
 {
     return await DbMigrationRunner.RunAsync(app);
+}
+
+// 7.2 bis Modo `--importar-maestros`: importa un paquete de maestros (validar, simular o aplicar) y termina, sin levantar Kestrel.
+// Aplicar exige --base y --confirmar (ver ImportacionMaestrosCli y docs/importacion-maestros/).
+if (args.Contains("--importar-maestros"))
+{
+    return await TheBuryProject.Services.ImportacionMaestros.ImportacionMaestrosCli.RunAsync(app, args);
 }
 
 // 7.3 Modo `--configurar-documentos`: crea (idempotente, sin pisar lo existente) la configuración documental de la venta a
