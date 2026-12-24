@@ -36,10 +36,24 @@
                            data-msg-formato="El CUIT tiene 11 números." aria-describedby="Cuit-error" />
                     <span asp-validation-for="Cuit" id="Cuit-error" class="erp-campo__error"></span>
                 </div>
+                @{
+                    // Documento del titular, si firma una persona: cualquiera del catálogo. input-rules.js (data-rule="documento",
+                    // data-ident-pattern) filtra el tecleo y mantiene el pattern y el mensaje según el tipo elegido; el servidor valida igual.
+                    var tipoTitular = TiposDocumentoIdentidad.BuscarODni(Model.TipoDocumento) ?? TiposDocumentoIdentidad.Buscar(TiposDocumentoIdentidad.Dni)!;
+                }
                 <div class="erp-campo">
-                    <label asp-for="Dni">DNI, si firma una persona</label>
-                    <input asp-for="Dni" class="input-erp" maxlength="20" inputmode="numeric" pattern="\s*[.\-]*(\d[.\-]*){7,8}\s*" data-cfg-validar
-                           data-msg-formato="El DNI tiene 7 u 8 números." aria-describedby="Dni-error" />
+                    <label asp-for="TipoDocumento">Tipo de documento del titular</label>
+                    <select asp-for="TipoDocumento" class="select-erp" aria-describedby="TipoDocumento-error">
+                        <partial name="_TipoDocumentoOpciones" model="new TipoDocumentoOpcionesViewModel(Model.TipoDocumento)" />
+                    </select>
+                    <span asp-validation-for="TipoDocumento" id="TipoDocumento-error" class="erp-campo__error"></span>
+                </div>
+                <div class="erp-campo">
+                    <label asp-for="Dni">Número de documento</label>
+                    <input asp-for="Dni" class="input-erp" maxlength="@tipoTitular.Maximo" inputmode="@(tipoTitular.Numerico ? "numeric" : "text")"
+                           pattern="@tipoTitular.PatronHtml" data-rule="documento" data-tipo="#TipoDocumento" data-ident-pattern data-cfg-validar
+                           data-ident-ayuda="Dni-regla" data-msg-formato="Revisá el número: no cumple la regla de arriba." aria-describedby="Dni-ayuda Dni-error" />
+                    <p class="erp-campo__ayuda" id="Dni-ayuda">Si firma una persona. <span id="Dni-regla">@tipoTitular.Ayuda</span></p>
                     <span asp-validation-for="Dni" id="Dni-error" class="erp-campo__error"></span>
                 </div>
                 <div class="erp-campo erp-campo--ancho">

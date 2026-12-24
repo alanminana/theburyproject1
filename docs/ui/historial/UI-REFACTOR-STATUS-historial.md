@@ -3880,8 +3880,11 @@ de capturas dan los mismos archivos.
 de la pantalla (los de la clase y la acción). Los diálogos de Venta y Moneda se arman con `Ayuda/_DialogoGuias`, que solo muestra
 las guías permitidas. El buscador ya no falla con emojis.
 
-**No validado:** lector de pantalla real (sí `role=dialog`, descripción y foco); Firefox y WebKit (solo en el CI); el workflow de
-capturas en GitHub (se puede lanzar cuando esté en `main`); aceptación visual del propietario.
+**No validado:** lector de pantalla real (sí `role=dialog`, descripción y foco); Firefox y WebKit (solo en el CI); aceptación
+visual del propietario.
+
+**Validado después:** el workflow «Capturas del centro de ayuda» corrió en `main` el 2026-12-21 (ejecución 50705678957 sobre
+`c32e4432`): éxito, con las cuatro capturas y el manifiesto en el artefacto.
 
 **Pendiente:** pasar las cuatro ayudas anteriores al catálogo moviendo su contenido y sumar módulos por tanda (Caja, Clientes/Crédito,
 Inventario…). Guía de mantenimiento: `docs/ui/ayuda/como-agregar-una-guia.md`.
@@ -4151,3 +4154,87 @@ crédito» si venía de antes de #431 (ahora vuelve a ser una venta común, como
 del cambio podía pintarse después de editar; completar un cambio informaba error si fallaba la lectura posterior; y una serie repetida
 con un espacio al final se informaba como carrera y no como duplicada. Queda anotado (solo presentación): un motivo de cancelación
 escrito a mano que empiece con «Venció sin actividad (» se muestra como vencimiento.
+
+## Tipos de documento de identidad (2026-12-23)
+
+Tanda `task/tipos-documento` (desde `03328098`). Pedido del propietario: además del DNI, las personas se identifican con LE, LC, CI,
+Pasaporte, Documento extranjero, CUIT, CUIL o CDI, cada uno con su regla (longitud, números o letras y números). Decisiones del 2026-12-23:
+entran el cliente registrado (titular y cónyuge), el cliente no registrado del Cotizador y su venta, el documento del titular de la empresa
+y el del vendedor en los contratos; Pasaporte, CI y Documento extranjero llevan un campo opcional de 11 dígitos para el CUIL, CUIT o CDI; el
+CDI se valida solo por sus 11 dígitos (CUIT y CUIL conservan el dígito verificador).
+
+**Catálogo y parcial.** `Helpers/TiposDocumentoIdentidad` es la única fuente de las reglas: código guardado, nombre, abreviatura, expresión
+regular, ejemplo y cómo se arma el CUIL. El número se normaliza (sin espacios, puntos, guiones ni barras, en mayúsculas) antes de validar y
+de comparar duplicados. El parcial compartido `_TipoDocumentoOpciones` escribe las opciones de todo selector de tipo, con la regla en
+`data-ident-*` (no `data-doc-*`, que es del módulo Documentos); `input-rules.js` filtra el tecleo y muestra la regla en la ayuda del campo.
+El servidor valida igual. Un tipo viejo que no está en la lista se conserva visible.
+
+**Pantallas.**
+- Cliente (drawer de alta, edición, cónyuge, «Completar datos del cliente», listado con filtro por tipo, ficha y baja): cada campo muestra la
+  regla del tipo elegido debajo; DNI, LE y LC arman el CUIL por partes; con CUIT, CUIL o CDI el CUIL es el mismo número (ya no se pierde al
+  editar); con Pasaporte, CI o Documento extranjero el CUIL es un campo libre opcional. El listado muestra el tipo y debajo el número, sin
+  cortarlo.
+- Cotizador, contacto sin registrar: selector de tipo junto al número; el error de formato no repite la regla que ya está escrita debajo. Los
+  detalles de la cotización y de la venta dicen el tipo («Pasaporte BB765432»).
+- Crédito, Mora (Clientes en mora, Alertas, Ficha) y Dashboard: dicen el tipo real donde antes decía «DNI» fijo.
+- Configuración › Documentos › Datos de la empresa: «Tipo de documento del titular» y «Número de documento», con la regla en la ayuda. La
+  plantilla de contrato (Contratos) toma el tipo junto con el número; en solo lectura el selector se ve como los demás campos.
+- Documentos impresos: el tipo del cliente se imprime «D.N.I.», «L.E.», «Pasaporte», etc.; `empresa.titularTipoDocumento` (nueva) sigue
+  diciendo «DNI» para un DNI y para los demás usa el mismo texto que el cliente. Un fiador sin tipo se imprime como antes. Las plantillas
+  guardadas con «D.N.I.» escrito a mano no se reescriben (ver «Correcciones posteriores» para las que siguen con el texto por defecto).
+- CUIL: con CUIT, CUIL o CDI es el mismo número de documento también para los clientes guardados antes (que lo tienen vacío): el BCRA, la
+  aptitud, la ficha y los documentos lo toman de ahí, sin modificar datos.
+- Fiador sin tipo: `fiador.tipoDocumento` imprime «D.N.I.» y el número tal cual, como el contrato por defecto anterior.
+
+**Esquema.** Migración aditiva `AddTiposDocumentoIdentidad`: `DniClienteLibre` pasa de 8 a 20 caracteres y se agregan las columnas de tipo
+en Ventas, Cotizaciones, Empresa y Plantillas de contrato (vacía equivale a DNI, así lo guardado sigue igual). La huella de la venta solo
+cambia si el tipo no es DNI.
+
+**Validación.** Chromium a 390, 768, 1366 y 1920 en la previsualización propia (base sintética): listado, ficha, edición y baja de un
+cliente con pasaporte; drawer de alta con Pasaporte, LE, CUIT, CI, CDI y DNI, y el paso Cónyuge; «Completar datos del cliente» (1366 y 390);
+Cotizador con contacto sin registrar hasta guardar y pasar a venta; detalles de cotización y venta; crédito, Mora y Dashboard con un cliente
+LE; Datos de la empresa con LE y su plantilla; vista previa de un contrato con el tipo del titular. Sin desborde horizontal ni errores de
+consola. Pruebas xUnit y del arnés JS de los módulos tocados.
+
+**No validado en navegador.** `PlantillaContratoCredito/CreateEdit` y `ConfiguracionContratoCredito` editables (exigen SuperAdmin; cubiertas
+por pruebas HTTP), y un contrato de crédito impreso con cliente LE (cubierto por pruebas del motor de documentos). Falta la aceptación del
+propietario y un lector de pantalla real.
+
+### Correcciones posteriores (2026-12-23)
+
+Pedido del propietario: resolver los riesgos y pendientes de la tanda y los defectos de su informe.
+
+- **CUIL sin cargar.** El «00» + DNI + «0» con que el formulario guarda un CUIL vacío ya no se imprime en el contrato ni en los documentos,
+  ni se muestra en el listado ni en la ficha, ni se manda al BCRA: `CuilHelper.EstaCargado` es la única regla. Decisión del propietario: sin
+  CUIL se completa con ceros y la consulta falla; la aptitud lo evalúa como consulta fallida (requiere autorización, no «no apto»).
+- **Misma persona con otro documento (decisión del propietario).** Alta, edición y «Completar datos del cliente» rechazan solo el mismo
+  CUIL/CUIT/CDI cargado, con el nombre y el documento del otro cliente; el mismo tipo y número de documento se sigue rechazando como antes.
+  El mismo número de persona con otro documento (el mismo DNI, LE o LC, o ese número dentro de un CUIT o CUIL de persona física, también el
+  CUIL cargado junto a un pasaporte, una CI o un documento extranjero) se guarda y queda marcado como **posible duplicado**: insignia en el
+  listado (tabla y tarjeta), aviso en la ficha con enlace al otro cliente y aviso al guardar desde el modal. Un número de documento es de una
+  sola persona, así que la marca sigue aunque los dos tengan un CUIL válido y distinto (uno tiene el prefijo o el número mal, revisión T5);
+  con el mismo CUIL no se puede guardar; corregir el documento que está mal o dar de baja uno quita la marca. Dos guardados a la vez con el
+  mismo CUIL se serializan con un lock de aplicación en SQL Server (`ClienteConcurrencia.SerializarPorCuilAsync`, revisión T3) y la búsqueda
+  de la marca es por igualdad con índice (`CuilHelper.CuilesDePersona`, revisión T2). Un CDI solo cuenta entero (sus números del medio no son un DNI). En la
+  edición, un documento que no cambió queda como estaba guardado, así dos fichas gemelas que ya existían («07123456» y «7123456») se siguen
+  pudiendo editar y completar.
+- **Ceros adelante.** DNI, LE y LC se guardan sin ceros adelante (sin bajar del mínimo del tipo) y la unicidad compara también las formas
+  guardadas con ceros. Nunca vuelve válido un número inválido (no agrega ceros ni recorta uno más largo que el máximo).
+- **Cónyuge.** Un número sin tipo se guarda como DNI.
+- **CUIL opcional de Pasaporte, CI y Documento extranjero.** Si se carga, exige prefijo y dígito verificador (el error dice el correcto).
+- **Antigüedad laboral.** «Antigüedad» se guarda: columna nueva `Clientes.TiempoTrabajo` (migración aditiva `AddClienteTiempoTrabajo`, en el
+  preflight F6 y en la línea base del esquema).
+- **Puntaje inicial.** Un cliente nuevo arranca con puntaje 0, el de «cliente nuevo» de la tabla de cupos y el que da el recálculo sin
+  historial; con 1 quedaba con cupo $0. No hace falta recalcular clientes anteriores: el propietario va a recrear la base.
+- **Plantillas.** `--configurar-documentos` le agrega una versión nueva, con el tipo de documento en variables, a una plantilla de contrato
+  que sigue exactamente con un texto por defecto anterior (reconocido por su huella); las editadas, las versiones anteriores y los documentos
+  emitidos no se tocan. El contrato legado tiene `{{COMPRADOR_TIPO_DOCUMENTO}}` y lo usa en el texto por defecto de una instalación nueva;
+  las plantillas legadas ya guardadas no se reescriben.
+- **Inventario › Nuevo producto.** En la solapa Stock, la casilla «Requiere número de serie» se marca según el «Control de serie por
+  defecto» de la categoría o la subcategoría elegida, y se puede cambiar antes de guardar; la edición no cambia. Al reabrir el alta ya no
+  quedan la categoría y la marca anteriores en los campos ocultos.
+
+**Validación.** Pruebas xUnit de las clases tocadas y del arnés JS del alta de producto; comparación del esquema en un SQL Server descartable
+(166 migraciones, sin novedades). Chromium en la previsualización propia: «Nuevo producto» a 390, 768, 1366 y 1920 (casilla con y sin el
+ajuste, al borrar la categoría, foco visible y al reabrir); edición de cliente a 1366 y 390 con la persona repetida y con el verificador del
+CUIL opcional; Antigüedad guardada y releída.

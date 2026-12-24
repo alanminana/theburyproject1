@@ -317,7 +317,7 @@
                                                 <tr class="hover:bg-slate-800/30 transition-colors">
                                                     <td class="dash-cell py-3">
                                                         <p class="break-words font-bold text-sm">@cuota.ClienteNombre</p>
-                                                        <p class="flex flex-wrap gap-x-2 text-xs text-slate-400">@if (!string.IsNullOrWhiteSpace(cuota.ClienteDocumento)){<span class="whitespace-nowrap">DNI: @cuota.ClienteDocumento</span>}<span class="whitespace-nowrap">ID: @cuota.ClienteId</span></p>
+                                                        <p class="flex flex-wrap gap-x-2 text-xs text-slate-400">@if (!string.IsNullOrWhiteSpace(cuota.ClienteDocumento)){<span class="whitespace-nowrap">@TiposDocumentoIdentidad.Abreviatura(cuota.ClienteTipoDocumento): @cuota.ClienteDocumento</span>}<span class="whitespace-nowrap">ID: @cuota.ClienteId</span></p>
                                                     </td>
                                                     <td class="dash-cell py-3">
                                                         <p class="text-sm text-slate-200">Cuota @cuota.NumeroCuota - <span class="whitespace-nowrap">@cuota.CreditoNumero</span></p>
@@ -391,7 +391,7 @@
                                                     <tr class="hover:bg-slate-800/30 transition-colors">
                                                         <td class="dash-cell py-3">
                                                             <p class="break-words font-bold text-sm">@cuota.ClienteNombre</p>
-                                                            <p class="flex flex-wrap gap-x-2 text-xs text-slate-400">@if (!string.IsNullOrWhiteSpace(cuota.ClienteDocumento)){<span class="whitespace-nowrap">DNI: @cuota.ClienteDocumento</span>}<span class="whitespace-nowrap">ID: @cuota.ClienteId</span></p>
+                                                            <p class="flex flex-wrap gap-x-2 text-xs text-slate-400">@if (!string.IsNullOrWhiteSpace(cuota.ClienteDocumento)){<span class="whitespace-nowrap">@TiposDocumentoIdentidad.Abreviatura(cuota.ClienteTipoDocumento): @cuota.ClienteDocumento</span>}<span class="whitespace-nowrap">ID: @cuota.ClienteId</span></p>
                                                         </td>
                                                         <td class="dash-cell py-3">
                                                             <p class="text-sm text-slate-200">Cuota @cuota.NumeroCuota - <span class="whitespace-nowrap">@cuota.CreditoNumero</span></p>

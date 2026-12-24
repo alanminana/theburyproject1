@@ -186,7 +186,8 @@ public class MoraClientesFichaUiContractTests
     [InlineData("FichaCliente")]
     public void Vista_QuitaElDocumentoDuplicadoDelNombre(string vista)
     {
-        Assert.Contains("\" - DNI: \"", LeerVista(vista));
+        // El sufijo depende del tipo de documento (" - DNI: ", " - Pasaporte: "...): lo quita el ayudante compartido.
+        Assert.Contains("ClienteFormatting.QuitarSufijoDocumento(", LeerVista(vista));
     }
 
     private static string FindRepoRoot()

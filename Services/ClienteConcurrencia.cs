@@ -1,4 +1,8 @@
+using System.Security.Cryptography;
+using System.Text;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Enums;
 
@@ -25,6 +29,41 @@ namespace TheBuryProject.Services
             await context.Database
                 .SqlQuery<int>($"SELECT [Id] AS [Value] FROM [Clientes] WITH (UPDLOCK, HOLDLOCK, ROWLOCK) WHERE [Id] = {clienteId}")
                 .ToListAsync(cancellationToken);
+        }
+
+        /// <summary>
+        /// Serializa el «control del mismo CUIL + guardado» de un mismo CUIL, CUIT o CDI: dos altas o ediciones a la vez con el mismo
+        /// número verían las dos que no hay otro cliente y se guardarían las dos. Toma un lock de aplicación (<c>sp_getapplock</c>, dueño =
+        /// transacción, recurso = hash del CUIL), así que quien llega segundo espera y al entrar ve al primero. Si no hay una transacción
+        /// abierta abre una propia y la devuelve para que el llamador la confirme después de guardar; si ya hay una, el lock vive hasta que
+        /// esa termine. Se llama antes del control. Es una hoja de la cadena de locks: quien lo retiene solo lee y escribe su cliente.
+        /// Sin CUIL cargado (null) o con otro proveedor (SQLite de tests, un único escritor): no hace nada y devuelve null.
+        /// </summary>
+        public static async Task<IDbContextTransaction?> SerializarPorCuilAsync(AppDbContext context, string? cuil, CancellationToken cancellationToken = default)
+        {
+            if (cuil == null || !context.Database.IsSqlServer())
+                return null;
+
+            var propia = context.Database.CurrentTransaction == null
+                ? await context.Database.BeginTransactionAsync(cancellationToken)
+                : null;
+            try
+            {
+                var recurso = "cliente:cuil:" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(cuil)));
+                var resultado = new SqlParameter("@rc", System.Data.SqlDbType.Int) { Direction = System.Data.ParameterDirection.Output };
+                await context.Database.ExecuteSqlRawAsync(
+                    "EXEC @rc = sp_getapplock @Resource = @r, @LockMode = 'Exclusive', @LockOwner = 'Transaction', @LockTimeout = 20000",
+                    new object[] { resultado, new SqlParameter("@r", recurso) }, cancellationToken);
+                if (resultado.Value is int rc && rc < 0)
+                    throw new InvalidOperationException("Otro usuario está guardando un cliente con el mismo CUIL o CUIT. Esperá un momento y volvé a intentar.");
+                return propia;
+            }
+            catch
+            {
+                if (propia != null)
+                    await propia.DisposeAsync();
+                throw;
+            }
         }
 
         /// <summary>Estados de crédito que ya no tienen deuda ni gestión pendiente: permiten dar de baja al cliente.</summary>

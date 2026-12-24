@@ -46,6 +46,8 @@ namespace TheBuryProject.Services.Models
         public string Nombre { get; init; } = string.Empty;
         public string Domicilio { get; init; } = string.Empty;
         public string? DNI { get; init; }
+        /// <summary>Tipo del documento de <see cref="DNI"/> (TiposDocumentoIdentidad). Nulo en contratos anteriores = DNI.</summary>
+        public string? TipoDocumento { get; init; }
         public string? CUIT { get; init; }
         public string CiudadFirma { get; init; } = string.Empty;
         public string Jurisdiccion { get; init; } = string.Empty;
@@ -66,6 +68,8 @@ namespace TheBuryProject.Services.Models
     {
         public string NombreCompleto { get; init; } = string.Empty;
         public string DNI { get; init; } = string.Empty;
+        /// <summary>Tipo del documento de <see cref="DNI"/> (TiposDocumentoIdentidad). Nulo en contratos anteriores = DNI.</summary>
+        public string? TipoDocumento { get; init; }
         public string? CUITCUIL { get; init; }
         public string Domicilio { get; init; } = string.Empty;
         public string Localidad { get; init; } = string.Empty;
@@ -76,6 +80,8 @@ namespace TheBuryProject.Services.Models
     {
         public string NombreCompleto { get; init; } = string.Empty;
         public string DNI { get; init; } = string.Empty;
+        /// <summary>Tipo del documento de <see cref="DNI"/> (TiposDocumentoIdentidad). Nulo en contratos anteriores = DNI.</summary>
+        public string? TipoDocumento { get; init; }
         public string Domicilio { get; init; } = string.Empty;
         public string? Relacion { get; init; }
     }

@@ -145,6 +145,7 @@ namespace TheBuryProject.Services.Documentos
             empresa.Nombre = legada.NombreVendedor;
             empresa.Cuit = legada.CuitVendedor;
             empresa.Dni = legada.DniVendedor;
+            empresa.TipoDocumento = legada.TipoDocumentoVendedor;
             empresa.Domicilio = legada.DomicilioVendedor;
             empresa.Ciudad = legada.CiudadFirma;
             empresa.Jurisdiccion = legada.Jurisdiccion;

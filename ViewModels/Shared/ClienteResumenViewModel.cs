@@ -14,6 +14,9 @@ namespace TheBuryProject.ViewModels
 
         public string NumeroDocumento { get; set; } = string.Empty;
 
+        /// <summary>Código del tipo de documento (TiposDocumentoIdentidad); vacío se muestra como DNI.</summary>
+        public string? TipoDocumento { get; set; }
+
         public string Telefono { get; set; } = string.Empty;
 
         public string? Email { get; set; }

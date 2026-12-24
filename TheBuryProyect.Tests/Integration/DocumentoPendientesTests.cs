@@ -46,6 +46,38 @@ public class DocumentoEmpresaTests : DocumentoTestBase
     }
 
     [Fact]
+    public async Task GuardarEmpresa_ConOtroTipoDeDocumento_LoNormalizaYLoCopiaALaPlantillaVigente()
+    {
+        await SembrarConfiguracionInicialAsync();
+        var input = EmpresaValida();
+        (input.TipoDocumento, input.Dni) = ("pasaporte", "aaa 123456");
+
+        await Config.GuardarEmpresaAsync(input);
+
+        Context.ChangeTracker.Clear();
+        var empresa = await Config.ObtenerEmpresaAsync();
+        Assert.Equal(("PASAPORTE", "AAA123456"), (empresa!.TipoDocumento, empresa.Dni));
+        var legada = await Context.PlantillasContratoCredito.FirstAsync(p => p.Activa);
+        Assert.Equal(("PASAPORTE", "AAA123456"), (legada.TipoDocumentoVendedor, legada.DniVendedor));
+    }
+
+    [Theory]
+    [InlineData(null, "123456", "documento del titular")]       // sin tipo = DNI: 7 u 8 números
+    [InlineData("LE", "123456789", "documento del titular")]
+    [InlineData("PASAPORTE", "A", "documento del titular")]
+    [InlineData("XYZ", "123", "tipo de documento")]
+    public async Task GuardarEmpresa_ValidaElDocumentoSegunSuTipo(string? tipo, string numero, string fragmento)
+    {
+        await SembrarConfiguracionInicialAsync();
+        var input = EmpresaValida();
+        (input.TipoDocumento, input.Dni) = (tipo, numero);
+
+        var ex = await Assert.ThrowsAsync<DocumentoException>(() => Config.GuardarEmpresaAsync(input));
+
+        Assert.Contains(fragmento, ex.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task GuardarEmpresa_ReplicaLosDatosEnLaPlantillaVigente_ParaElContratoAnterior()
     {
         await SembrarConfiguracionInicialAsync();

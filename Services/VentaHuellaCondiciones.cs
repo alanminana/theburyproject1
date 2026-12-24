@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services.Moneda;
 
@@ -20,6 +21,11 @@ public static class VentaHuellaCondiciones
 {
     public const string Version = "v1";
 
+    private static string? DocumentoContactoLibre(Venta venta) =>
+        venta.DniClienteLibre is null || VentaContactoLibre.NormalizarTipo(venta.TipoDocumentoClienteLibre) is not { } tipo
+            ? venta.DniClienteLibre
+            : tipo + ":" + venta.DniClienteLibre;
+
     public static string Calcular(Venta venta, Credito? credito, CondicionesPlanDolares? planDolares)
     {
         ArgumentNullException.ThrowIfNull(venta);
@@ -29,7 +35,9 @@ public static class VentaHuellaCondiciones
         sb.Append(Version).Append('|');
         Campo("venta", venta.Id);
         Campo("cliente", venta.ClienteId);
-        Campo("clienteLibreDni", venta.ClienteId is null ? venta.DniClienteLibre : null);
+        // El tipo de documento se suma al mismo campo solo cuando no es DNI: las huellas de las ventas anteriores (sin tipo)
+        // y las de un DNI dan exactamente lo mismo que antes, y una autorización en curso no se invalida.
+        Campo("clienteLibreDni", venta.ClienteId is null ? DocumentoContactoLibre(venta) : null);
         Campo("clienteLibreNombre", venta.ClienteId is null ? venta.NombreClienteLibre : null);
         Campo("tipoPago", (int)venta.TipoPago);
         Campo("subtotal", venta.Subtotal);

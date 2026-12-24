@@ -33,7 +33,7 @@
     // situacion/descripcion efectiva (ultimo exito cuando el ultimo intento
     // fallo) via el mismo clasificador puro que usa la aptitud crediticia.
     // El CUIL «sin cargar» se guarda como 00…0 (ver ClienteViewModel): no cuenta como CUIL ni se muestra como tal.
-    var tieneCuil = !string.IsNullOrWhiteSpace(c.CuilCuit) && !c.CuilCuit.StartsWith("00", StringComparison.Ordinal);
+    var tieneCuil = CuilHelper.EstaCargado(c.CuilCuit);
     var bcraOk = c.SituacionCrediticiaConsultaOk == true;
     var bcraTieneUltimoExito = c.SituacionCrediticiaUltimoExitoUtc.HasValue && c.SituacionCrediticiaBcraUltimoExito.HasValue;
     var bcraNuncaConsultado = tieneCuil && !c.SituacionCrediticiaUltimaConsultaUtc.HasValue && !bcraTieneUltimoExito;
@@ -292,7 +292,7 @@ else
                         <span class="chip @(c.Activo ? "chip-ok" : "chip-neutral")">@(c.Activo ? "Activo" : "Inactivo")</span>
                     </div>
                     <p class="page-sub" style="margin-top:.3rem">
-                        @c.TipoDocumento <span class="mono">@c.NumeroDocumento</span>
+                        @TiposDocumentoIdentidad.Abreviatura(c.TipoDocumento) <span class="mono">@c.NumeroDocumento</span>
                         <span class="muted-2"> · </span> CUIL <span class="mono">@Dash(tieneCuil ? c.CuilCuit : null)</span>
                         @if (c.FechaNacimiento.HasValue)
                         {
@@ -384,6 +384,32 @@ else
                 <button type="submit" class="btn btn-soft btn-sm"><span class="material-symbols-outlined">refresh</span>Recalcular aptitud</button>
             </form>
             }
+        </div>
+    }
+
+    @if (Model.PosiblesDuplicados.Count > 0)
+    {
+        @* Aviso, no bloqueo (decisión del propietario 2026-12-23): mismo número de persona sin el CUIL correcto en los dos. *@
+        <div class="alert alert-warn" style="margin-top:1.25rem;align-items:flex-start" data-cliente-posible-duplicado>
+            <span class="material-symbols-outlined" aria-hidden="true">group</span>
+            <div class="flex-1 min-w-0">
+                <div class="font-semibold text-white">Posible cliente duplicado</div>
+                <p class="text-sm mt-0.5">Puede ser la misma persona que:</p>
+                @* Una línea por cliente: los nombres ya llevan coma («Apellido, Nombre»). *@
+                <ul class="text-sm mt-1 space-y-1">
+                    @foreach (var otro in Model.PosiblesDuplicados)
+                    {
+                        <li>
+                            <a asp-action="Details" asp-route-id="@otro.Id" asp-route-returnUrl="@returnUrl" class="font-medium text-white underline">@otro.Nombre</a>
+                            <span class="mono">(@otro.Documento)</span>
+                        </li>
+                    }
+                </ul>
+                <p class="text-sm muted mt-1">
+                    Un número de documento es de una sola persona. Si es la misma, usá una sola ficha y da de baja la otra; si no,
+                    corregí el documento o el CUIL que esté mal y la marca se quita sola.
+                </p>
+            </div>
         </div>
     }
 
@@ -558,7 +584,7 @@ else
                     <div id="garanteAsignado" style="margin-top:.65rem">
                         <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap">
                             <span class="text-sm text-white">@garante.NombreCompleto</span>
-                            <span class="text-xs muted-2">DNI @garante.NumeroDocumento</span>
+                            <span class="text-xs muted-2">@TiposDocumentoIdentidad.Texto(garante.TipoDocumento, garante.NumeroDocumento)</span>
                             @if (garante.EsValido)
                             {
                                 <span class="chip chip-ok" style="font-size:var(--erp-fs-min, 0.75rem)">Válido</span>
@@ -1214,7 +1240,7 @@ else
                    vacia; mismo dt/dd/kv-row, solo cambia el layout. *@
                 <dl class="kv kv--fields">
                     <div class="kv-row"><dt>Nombre completo</dt><dd>@clienteNombre</dd></div>
-                    <div class="kv-row"><dt>Documento</dt><dd class="mono">@c.TipoDocumento @c.NumeroDocumento</dd></div>
+                    <div class="kv-row"><dt>Documento</dt><dd class="mono">@TiposDocumentoIdentidad.Texto(c.TipoDocumento, c.NumeroDocumento)</dd></div>
                     <div class="kv-row"><dt>CUIL / CUIT</dt><dd class="mono">@Dash(tieneCuil ? c.CuilCuit : null)</dd></div>
                     <div class="kv-row"><dt>Fecha de nacimiento</dt><dd>@(c.FechaNacimiento.HasValue ? c.FechaNacimiento.Value.ToString("dd/MM/yyyy") : "-")@(c.Edad.HasValue ? $" · {c.Edad} anos" : string.Empty)</dd></div>
                     <div class="kv-row"><dt>Estado civil</dt><dd>@Dash(c.EstadoCivil)</dd></div>

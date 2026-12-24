@@ -17,7 +17,7 @@ namespace TheBuryProject.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.13")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -2026,6 +2026,10 @@ namespace TheBuryProject.Migrations
                     b.Property<string>("TelefonoLaboral")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("TiempoTrabajo")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
 
                     b.Property<bool>("TieneImpuesto")
                         .HasColumnType("bit");
@@ -4103,8 +4107,8 @@ namespace TheBuryProject.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("DniClienteLibre")
-                        .HasMaxLength(8)
-                        .HasColumnType("nvarchar(8)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<bool>("EnvioIncluidoEnTotal")
                         .ValueGeneratedOnAdd()
@@ -4174,6 +4178,10 @@ namespace TheBuryProject.Migrations
 
                     b.Property<bool>("TieneEnvio")
                         .HasColumnType("bit");
+
+                    b.Property<string>("TipoDocumentoClienteLibre")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int?>("TipoEnvio")
                         .HasColumnType("int");
@@ -5739,6 +5747,10 @@ namespace TheBuryProject.Migrations
                         .IsRequired()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<string>("TipoDocumento")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -9584,6 +9596,10 @@ namespace TheBuryProject.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("TipoDocumentoVendedor")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -12587,8 +12603,8 @@ namespace TheBuryProject.Migrations
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<string>("DniClienteLibre")
-                        .HasMaxLength(8)
-                        .HasColumnType("nvarchar(8)");
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("Estado")
                         .HasColumnType("int");
@@ -12712,6 +12728,10 @@ namespace TheBuryProject.Migrations
                     b.Property<string>("TelefonoClienteLibre")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
+
+                    b.Property<string>("TipoDocumentoClienteLibre")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<int>("TipoPago")
                         .HasColumnType("int");

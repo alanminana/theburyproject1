@@ -171,6 +171,8 @@ namespace TheBuryProject.Helpers
                         : s.ToDisplayName()))
                 .ForMember(d => d.NumeroDocumento, o => o.MapFrom(s =>
                     s.GaranteCliente != null ? s.GaranteCliente.NumeroDocumento : s.NumeroDocumento ?? string.Empty))
+                .ForMember(d => d.TipoDocumento, o => o.MapFrom(s =>
+                    s.GaranteCliente != null ? s.GaranteCliente.TipoDocumento : s.TipoDocumento))
                 .ForMember(d => d.Telefono, o => o.MapFrom(s =>
                     s.GaranteCliente != null ? s.GaranteCliente.Telefono : s.Telefono ?? string.Empty))
                 .ForMember(d => d.Email, o => o.MapFrom(s => s.GaranteCliente != null ? s.GaranteCliente.Email : null))
@@ -269,6 +271,7 @@ namespace TheBuryProject.Helpers
                 .ForMember(dest => dest.ClienteNombre, opt => opt.MapFrom(src =>
                     src.Cliente != null ? $"{src.Cliente.Apellido}, {src.Cliente.Nombre}" : src.NombreClienteLibre ?? string.Empty))
                 .ForMember(dest => dest.ClienteDocumento, opt => opt.MapFrom(src => src.Cliente != null ? src.Cliente.NumeroDocumento : src.DniClienteLibre ?? string.Empty))
+                .ForMember(dest => dest.ClienteTipoDocumento, opt => opt.MapFrom(src => src.Cliente != null ? src.Cliente.TipoDocumento : src.TipoDocumentoClienteLibre))
                 .ForMember(dest => dest.ClienteTelefono, opt => opt.MapFrom(src => src.Cliente != null ? src.Cliente.Telefono : src.TelefonoClienteLibre))
                 .ForMember(dest => dest.ClienteDomicilio, opt => opt.MapFrom(src => src.Cliente != null ? src.Cliente.Domicilio : null))
                 .ForMember(dest => dest.ClienteLocalidad, opt => opt.MapFrom(src => src.Cliente != null ? src.Cliente.Localidad : null))
@@ -302,6 +305,7 @@ namespace TheBuryProject.Helpers
                 .ForMember(dest => dest.CotizacionPactadaFechaUtc, opt => opt.Ignore())
                 .ForMember(dest => dest.NombreClienteLibre, opt => opt.Ignore())
                 .ForMember(dest => dest.DniClienteLibre, opt => opt.Ignore())
+                .ForMember(dest => dest.TipoDocumentoClienteLibre, opt => opt.Ignore())
                 .ForMember(dest => dest.TelefonoClienteLibre, opt => opt.Ignore())
                 // Un alta nunca puede adoptar la clave que el navegador conserve de
                 // una operación anterior. UpdateAsync carga la entidad canónica por

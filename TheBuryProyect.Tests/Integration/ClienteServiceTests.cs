@@ -109,7 +109,7 @@ public class ClienteServiceTests : IDisposable
         Assert.Null(bd.SituacionCrediticiaDescripcionUltimoExito);
         Assert.Null(bd.SituacionCrediticiaPeriodoUltimoExito);
         Assert.Null(bd.SituacionCrediticiaUltimoExitoUtc);
-        Assert.Equal(1, bd.PuntajeCliente);
+        Assert.Equal(0, bd.PuntajeCliente);   // 0 = cliente nuevo (cupo inicial de la tabla de puntajes)
         Assert.Equal(0, bd.AntiguedadDias);
         Assert.Null(bd.UltimaVentaFecha);
         Assert.Equal(0, bd.CantidadComprasCliente);
@@ -853,5 +853,249 @@ public class ClienteServiceTests : IDisposable
         var resultado = await _service.GetAllAsync();
 
         Assert.Empty(resultado);
+    }
+    // -------------------------------------------------------------------------
+    // Misma persona con otro documento, CUIL sin cargar, ceros adelante, cónyuge y antigüedad
+    // -------------------------------------------------------------------------
+
+    private async Task<Cliente> SeedDocumentoAsync(string tipo, string numero, string? cuil = null)
+    {
+        var cliente = BuildCliente();
+        cliente.TipoDocumento = tipo;
+        cliente.NumeroDocumento = numero;
+        cliente.CuilCuit = cuil;
+        _context.Clientes.Add(cliente);
+        await _context.SaveChangesAsync();
+        return cliente;
+    }
+
+    private static Cliente Nuevo(string tipo, string numero, string? cuil = null)
+    {
+        var cliente = BuildCliente();
+        cliente.TipoDocumento = tipo;
+        cliente.NumeroDocumento = numero;
+        cliente.CuilCuit = cuil;
+        return cliente;
+    }
+
+    private async Task AssertMarcadosEntreSiAsync(int a, int b)
+    {
+        var duplicados = await _service.BuscarPosiblesDuplicadosAsync(new[] { a, b });
+        Assert.Equal(new[] { b }, duplicados[a].Select(c => c.Id));
+        Assert.Equal(new[] { a }, duplicados[b].Select(c => c.Id));
+    }
+
+    // Decisión del propietario 2026-12-23: sin el CUIL correcto, la misma persona con otro documento se guarda y queda marcada
+    // como posible duplicado; solo el mismo CUIL cargado se rechaza.
+    [Fact]
+    public async Task Create_CuilQueContieneElDniDeOtroClienteSinCuil_SeGuardaYQuedanMarcados()
+    {
+        var dni = await SeedDocumentoAsync("DNI", "30123456");
+
+        var cuil = await _service.CreateAsync(Nuevo("CUIL", "20301234563"));
+
+        await AssertMarcadosEntreSiAsync(dni.Id, cuil.Id);
+    }
+
+    [Fact]
+    public async Task Create_DniContenidoEnElCuitDeOtroCliente_SeGuardaYQuedanMarcados()
+    {
+        var cuit = await SeedDocumentoAsync("CUIT", "20301234563", "20301234563");
+
+        var dni = await _service.CreateAsync(Nuevo("DNI", "30.123.456"));
+
+        await AssertMarcadosEntreSiAsync(cuit.Id, dni.Id);
+    }
+
+    [Fact]
+    public async Task Create_ElMismoCuilQueOtroCliente_Rechaza()
+    {
+        await SeedDocumentoAsync("DNI", "30123456", "20301234563");
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(Nuevo("PASAPORTE", "AB123456", "20301234563")));
+        Assert.Contains("mismo CUIL", ex.Message);
+    }
+
+    [Fact]
+    public async Task Create_LeConElMismoNumeroQueUnDni_SeGuardaYQuedanMarcados()
+    {
+        var dni = await SeedDocumentoAsync("DNI", "07123456");
+
+        var le = await _service.CreateAsync(Nuevo("LE", "7123456"));
+
+        await AssertMarcadosEntreSiAsync(dni.Id, le.Id);
+    }
+
+    [Fact]
+    public async Task PosiblesDuplicados_ConElCuil00QueGuardaElFormulario_SeMarcan()
+    {
+        // El formulario guarda «00» + DNI + «0» cuando no se carga el CUIL: no es un CUIL correcto y no bloquea.
+        var dni = await SeedDocumentoAsync("DNI", "30123456", "00301234560");
+
+        var le = await _service.CreateAsync(Nuevo("LE", "30123456", "00301234560"));
+
+        await AssertMarcadosEntreSiAsync(dni.Id, le.Id);
+    }
+
+    [Fact]
+    public async Task PosiblesDuplicados_CuitDeEmpresa_NoSeMarcaContraUnDni()
+    {
+        var dni = await SeedDocumentoAsync("DNI", "71234567");
+        var empresa = await SeedDocumentoAsync("CUIT", "30712345671", "30712345671");
+
+        Assert.Empty(await _service.BuscarPosiblesDuplicadosAsync(new[] { dni.Id, empresa.Id }));
+    }
+
+    // Un número de documento es de una sola persona: con los dos CUIL válidos y distintos, uno tiene el prefijo o el número mal.
+    [Fact]
+    public async Task PosiblesDuplicados_ConLosDosCuilValidosYDistintos_SiguenMarcados()
+    {
+        var dni = await SeedDocumentoAsync("DNI", "30123456", "20301234563");
+        var le = await SeedDocumentoAsync("LE", "30123456", "27301234568");
+
+        await AssertMarcadosEntreSiAsync(dni.Id, le.Id);
+    }
+
+    [Fact]
+    public async Task PosiblesDuplicados_PasaporteConUnCuilQueContieneElDniDeOtro_QuedanMarcados()
+    {
+        var dni = await SeedDocumentoAsync("DNI", "30123456");
+        var pasaporte = await SeedDocumentoAsync("PASAPORTE", "AAA123456", "27301234568");
+        var otroPasaporte = await SeedDocumentoAsync("PASAPORTE", "BBB654321");
+
+        await AssertMarcadosEntreSiAsync(dni.Id, pasaporte.Id);
+        Assert.False((await _service.BuscarPosiblesDuplicadosAsync(new[] { otroPasaporte.Id })).ContainsKey(otroPasaporte.Id));
+    }
+
+    [Fact]
+    public async Task PosiblesDuplicados_ElOtroDadoDeBaja_SeQuitaLaMarca()
+    {
+        var dni = await SeedDocumentoAsync("DNI", "30123456");
+        var le = await SeedDocumentoAsync("LE", "30123456");
+        le.IsDeleted = true;
+        await _context.SaveChangesAsync();
+
+        Assert.Empty(await _service.BuscarPosiblesDuplicadosAsync(new[] { dni.Id }));
+    }
+
+    [Fact]
+    public async Task Update_CargarElMismoCuilQueSuPosibleDuplicado_Rechaza()
+    {
+        await SeedDocumentoAsync("CUIT", "20301234563", "20301234563");
+        var dni = await SeedDocumentoAsync("DNI", "30123456");   // marcado: todavía sin CUIL
+
+        var actualizado = Nuevo("DNI", "30123456", "20301234563");
+        actualizado.Id = dni.Id;
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.UpdateAsync(actualizado));
+        Assert.Contains("mismo CUIL", ex.Message);
+    }
+
+    [Fact]
+    public async Task Create_CuilSinCargar_NoCuentaComoElMismoCuil()
+    {
+        await SeedDocumentoAsync("DNI", "30123456", "00301234560");
+
+        var creado = await _service.CreateAsync(Nuevo("PASAPORTE", "AB123456", "00301234560"));
+        Assert.True(creado.Id > 0);
+    }
+
+    [Fact]
+    public async Task Create_DniConCeroAdelante_SeGuardaSinElCeroYEsElMismoDocumento()
+    {
+        var creado = await _service.CreateAsync(Nuevo("DNI", "07654321"));
+        Assert.Equal("7654321", (await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == creado.Id)).NumeroDocumento);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(Nuevo("DNI", "7654321")));
+    }
+
+    [Fact]
+    public async Task Create_DniSinCeroContraUnoGuardadoConCero_EsElMismoDocumento()
+    {
+        await SeedDocumentoAsync("DNI", "08765432");   // guardado antes de quitar los ceros
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CreateAsync(Nuevo("DNI", "8765432")));
+        Assert.Contains("tipo y número", ex.Message);
+    }
+
+    [Fact]
+    public async Task Create_ConyugeConNumeroSinTipo_SeGuardaComoDni()
+    {
+        var cliente = Nuevo("DNI", "31234567");
+        cliente.ConyugeNumeroDocumento = "28.765.432";
+        cliente.ConyugeTipoDocumento = null;
+
+        var creado = await _service.CreateAsync(cliente);
+
+        var bd = await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == creado.Id);
+        Assert.Equal("DNI", bd.ConyugeTipoDocumento);
+        Assert.Equal("28765432", bd.ConyugeNumeroDocumento);
+    }
+
+    [Fact]
+    public async Task Update_FichasYaDuplicadas_SinCambiarDocumento_SePuedenEditar()
+    {
+        await SeedDocumentoAsync("DNI", "30123456");
+        var cuil = await SeedDocumentoAsync("CUIL", "20301234563", "20301234563");
+
+        var actualizado = Nuevo("CUIL", "20301234563", "20301234563");
+        actualizado.Id = cuil.Id;
+        actualizado.Nombre = "Editado";
+
+        var resultado = await _service.UpdateAsync(actualizado);
+        Assert.Equal("Editado", resultado.Nombre);
+    }
+
+    [Fact]
+    public async Task Update_CambiarAlDniContenidoEnElCuilDeOtroCliente_SeGuardaYQuedanMarcados()
+    {
+        var cuil = await SeedDocumentoAsync("CUIL", "20301234563", "20301234563");
+        var otro = await SeedDocumentoAsync("DNI", "31234567");
+
+        var actualizado = Nuevo("DNI", "30123456");
+        actualizado.Id = otro.Id;
+        await _service.UpdateAsync(actualizado);
+
+        await AssertMarcadosEntreSiAsync(cuil.Id, otro.Id);
+    }
+
+    [Fact]
+    public async Task Update_GuardaLaAntiguedadEnElTrabajo()
+    {
+        var cliente = await SeedDocumentoAsync("DNI", "32123456");
+
+        var actualizado = Nuevo("DNI", "32123456");
+        actualizado.Id = cliente.Id;
+        actualizado.TiempoTrabajo = "4 años";
+        await _service.UpdateAsync(actualizado);
+
+        Assert.Equal("4 años", (await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == cliente.Id)).TiempoTrabajo);
+    }
+
+    [Fact]
+    public async Task Update_FichasGemelasConCerosAdelante_SePuedenEditarYConservanSuNumero()
+    {
+        var conCero = await SeedDocumentoAsync("DNI", "07123456");
+        await SeedDocumentoAsync("DNI", "7123456");   // gemela que ya existía antes de unificar los ceros
+
+        var actualizado = Nuevo("DNI", "07123456");
+        actualizado.Id = conCero.Id;
+        actualizado.Nombre = "Editado";
+        await _service.UpdateAsync(actualizado);
+
+        var bd = await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == conCero.Id);
+        Assert.Equal("Editado", bd.Nombre);
+        Assert.Equal("07123456", bd.NumeroDocumento);
+    }
+
+    [Fact]
+    public async Task Create_CdiConLosNumerosDeUnDni_NoSeRechaza()
+    {
+        // Los números del medio de un CDI no son un DNI: solo se compara el CDI entero.
+        await SeedDocumentoAsync("DNI", "30123456");
+
+        var creado = await _service.CreateAsync(Nuevo("CDI", "20301234563"));
+        Assert.True(creado.Id > 0);
+        Assert.Empty(await _service.BuscarPosiblesDuplicadosAsync(new[] { creado.Id }));
     }
 }

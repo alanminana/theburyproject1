@@ -114,6 +114,42 @@ public class ClienteDatosContractualesServiceTests : IDisposable
         Assert.Contains(resultado.Errores, e => e.Contains("documento"));
     }
 
+    [Fact]
+    public async Task Actualizar_DocumentoGuardadoConGuionesEnOtroCliente_Rechaza()
+    {
+        // Revisión: un CUIT viejo guardado con guiones es el mismo documento que el que se completa sin ellos.
+        var otro = await SeedAsync("x", "y", "1");
+        (otro.TipoDocumento, otro.NumeroDocumento) = ("CUIT", "20-12345678-6");
+        var cliente = await SeedAsync();
+        cliente.NumeroDocumento = "";
+        await _context.SaveChangesAsync();
+        var datos = Completo(cliente);
+        (datos.TipoDocumento, datos.NumeroDocumento) = ("CUIT", "20123456786");
+
+        var resultado = await _service.ActualizarAsync(datos);
+
+        Assert.False(resultado.Exito);
+        Assert.Contains(resultado.Errores, e => e.Contains("documento"));
+    }
+
+    [Fact]
+    public async Task Actualizar_ConCuit_ElCuilEsElMismoNumero()
+    {
+        var cliente = await SeedAsync();
+        cliente.NumeroDocumento = "";
+        await _context.SaveChangesAsync();
+        var datos = Completo(cliente);
+        (datos.TipoDocumento, datos.NumeroDocumento) = ("CUIT", "20-12345678-6");
+
+        var resultado = await _service.ActualizarAsync(datos);
+
+        Assert.True(resultado.Exito, string.Join(" | ", resultado.Errores));
+        _context.ChangeTracker.Clear();
+        var guardado = await _context.Clientes.SingleAsync(c => c.Id == cliente.Id);
+        Assert.Equal("20123456786", guardado.NumeroDocumento);
+        Assert.Equal("20123456786", guardado.CuilCuit);
+    }
+
     [Theory]
     [InlineData("abc12345678")]
     [InlineData("123")]
@@ -166,5 +202,20 @@ public class ClienteDatosContractualesServiceTests : IDisposable
 
         _context.ChangeTracker.Clear();
         Assert.Equal("keep@t.com", (await _context.Clientes.FindAsync(cliente.Id))!.Email);
+    }
+    [Fact]
+    public async Task Actualizar_FichaGemelaConCeroAdelante_SinCambiarElDocumento_SeCompleta()
+    {
+        var cliente = await SeedAsync();
+        cliente.NumeroDocumento = "07123456";
+        var gemela = await SeedAsync("x", "y", "1");
+        gemela.NumeroDocumento = "7123456";
+        await _context.SaveChangesAsync();
+
+        var resultado = await _service.ActualizarAsync(Completo(cliente));
+
+        Assert.True(resultado.Exito, string.Join(" | ", resultado.Errores));
+        _context.ChangeTracker.Clear();
+        Assert.Equal("07123456", (await _context.Clientes.SingleAsync(c => c.Id == cliente.Id)).NumeroDocumento);
     }
 }

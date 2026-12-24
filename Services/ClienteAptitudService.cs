@@ -596,7 +596,9 @@ namespace TheBuryProject.Services
                 .FirstOrDefaultAsync(c => c.Id == clienteId && !c.IsDeleted);
 
             return ConstruirBcraDetalle(
-                cliente?.CuilCuit,
+                // El «00…0» de un CUIL sin cargar se evalúa como una consulta fallida: el crédito requiere autorización, no queda
+                // «no apto» (decisión del propietario 2026-12-23: sin CUIL se completa con ceros y la consulta falla).
+                CuilHelper.Efectivo(cliente?.TipoDocumento, cliente?.NumeroDocumento, cliente?.CuilCuit) ?? cliente?.CuilCuit,
                 cliente?.SituacionCrediticiaBcra,
                 cliente?.SituacionCrediticiaConsultaOk,
                 cliente?.SituacionCrediticiaDescripcion,

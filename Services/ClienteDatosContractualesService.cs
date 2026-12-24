@@ -2,6 +2,7 @@ using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
@@ -69,8 +70,9 @@ namespace TheBuryProject.Services
                 ClienteId = datos.ClienteId,
                 Nombre = (datos.Nombre ?? string.Empty).Trim(),
                 Apellido = (datos.Apellido ?? string.Empty).Trim(),
-                TipoDocumento = (datos.TipoDocumento ?? string.Empty).Trim(),
-                NumeroDocumento = (datos.NumeroDocumento ?? string.Empty).Trim(),
+                // Mismo criterio que ClienteService: código del catálogo y número sin espacios, puntos ni guiones.
+                TipoDocumento = TiposDocumentoIdentidad.NormalizarTipo(datos.TipoDocumento) ?? string.Empty,
+                NumeroDocumento = TiposDocumentoIdentidad.NormalizarNumero(TiposDocumentoIdentidad.NormalizarTipo(datos.TipoDocumento), datos.NumeroDocumento),
                 Domicilio = (datos.Domicilio ?? string.Empty).Trim(),
                 Localidad = (datos.Localidad ?? string.Empty).Trim(),
                 Telefono = (datos.Telefono ?? string.Empty).Trim(),
@@ -115,13 +117,20 @@ namespace TheBuryProject.Services
             if (errores.Count > 0)
                 return new ClienteDatosContractualesResultado { Errores = errores };
 
-            var documentoCambio = cliente.TipoDocumento != limpio.TipoDocumento
-                || cliente.NumeroDocumento != limpio.NumeroDocumento;
+            // Un documento ya cargado no cambia desde acá (queda tal como está guardado, con sus ceros o puntos): no se vuelve a
+            // controlar, así una ficha gemela ya existente («07123456» y «7123456») se sigue pudiendo completar.
+            var documentoCambio = !conservaDocumento && (cliente.TipoDocumento != limpio.TipoDocumento
+                || TiposDocumentoIdentidad.NormalizarNumero(cliente.TipoDocumento, cliente.NumeroDocumento) != limpio.NumeroDocumento);
 
-            if (documentoCambio && await _context.Clientes.AnyAsync(c =>
-                    c.Id != cliente.Id && !c.IsDeleted &&
-                    c.TipoDocumento == limpio.TipoDocumento &&
-                    c.NumeroDocumento == limpio.NumeroDocumento))
+            // Al completar el documento, dos guardados a la vez con el mismo CUIL se serializan como en el alta y la edición.
+            await using var transaccionCuil = documentoCambio
+                ? await ClienteConcurrencia.SerializarPorCuilAsync(
+                    _context, CuilHelper.Efectivo(limpio.TipoDocumento, limpio.NumeroDocumento, cliente.CuilCuit))
+                : null;
+
+            // Mismo criterio que el alta y la edición: compara contra la forma normalizada de lo ya guardado.
+            if (documentoCambio && await ClienteService.MismoDocumento(_context.Clientes, limpio.TipoDocumento, limpio.NumeroDocumento)
+                    .AnyAsync(c => c.Id != cliente.Id && !c.IsDeleted))
             {
                 return new ClienteDatosContractualesResultado
                 {
@@ -129,10 +138,22 @@ namespace TheBuryProject.Services
                 };
             }
 
+            if (documentoCambio && await ClienteService.BuscarMismoCuilAsync(
+                    _context.Clientes.AsNoTracking(), limpio.TipoDocumento, limpio.NumeroDocumento, cliente.CuilCuit, cliente.Id) is { } mismoCuil)
+            {
+                return new ClienteDatosContractualesResultado { Errores = { ClienteService.MensajeMismoCuil(mismoCuil) } };
+            }
+
             cliente.Nombre = limpio.Nombre;
             cliente.Apellido = limpio.Apellido;
-            cliente.TipoDocumento = limpio.TipoDocumento;
-            cliente.NumeroDocumento = limpio.NumeroDocumento;
+            if (documentoCambio)
+            {
+                cliente.TipoDocumento = limpio.TipoDocumento;
+                cliente.NumeroDocumento = limpio.NumeroDocumento;
+            }
+            // Con CUIT, CUIL o CDI el CUIL es el mismo número (como al guardar desde el formulario del cliente).
+            if (TiposDocumentoIdentidad.ModoCuil(limpio.TipoDocumento) == ModoCuilDocumento.Numero)
+                cliente.CuilCuit = CuilHelper.Efectivo(limpio.TipoDocumento, limpio.NumeroDocumento, cliente.CuilCuit);
             cliente.Domicilio = limpio.Domicilio;
             cliente.Localidad = limpio.Localidad;
             cliente.Telefono = limpio.Telefono;
@@ -143,6 +164,8 @@ namespace TheBuryProject.Services
             try
             {
                 await _context.SaveChangesAsync();
+                if (transaccionCuil != null)
+                    await transaccionCuil.CommitAsync();
             }
             catch (DbUpdateConcurrencyException ex)
             {

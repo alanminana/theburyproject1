@@ -94,6 +94,7 @@ namespace TheBuryProject.ViewModels
         public int NumeroCuota { get; set; }
         public string ClienteNombre { get; set; } = string.Empty;
         public string ClienteDocumento { get; set; } = string.Empty;
+        public string? ClienteTipoDocumento { get; set; }
         public int ClienteId { get; set; }
         public DateTime FechaVencimiento { get; set; }
         public decimal Monto { get; set; }
@@ -114,6 +115,7 @@ namespace TheBuryProject.ViewModels
         public int NumeroCuota { get; set; }
         public string ClienteNombre { get; set; } = string.Empty;
         public string ClienteDocumento { get; set; } = string.Empty;
+        public string? ClienteTipoDocumento { get; set; }
         public int ClienteId { get; set; }
         public DateTime FechaVencimiento { get; set; }
         public decimal Monto { get; set; }

@@ -30,7 +30,7 @@
     function seleccionarCandidato(row) {
         selectedClienteId = row.dataset.id;
         selNombre.textContent = row.dataset.nombre;
-        selInfo.textContent = 'DNI ' + row.dataset.dni + ' — Puntaje ' + row.dataset.puntaje + '/5 — ' +
+        selInfo.textContent = (row.dataset.tipodoc || 'DNI') + ' ' + row.dataset.dni + ' — Puntaje ' + row.dataset.puntaje + '/5 — ' +
             row.dataset.compras + ' compra(s) — ' + row.dataset.garantias + ' garantía(s) activa(s)';
         selBox.classList.remove('hidden');
         resultados.innerHTML = '';
@@ -140,6 +140,7 @@
                             row.dataset.id = d.clienteId;
                             row.dataset.nombre = d.nombreCompleto;
                             row.dataset.dni = d.numeroDocumento;
+                            row.dataset.tipodoc = d.tipoDocumento || 'DNI';
                             row.dataset.puntaje = d.puntajeCliente;
                             row.dataset.compras = d.cantidadCompras;
                             row.dataset.garantias = d.garantiasActivas;
@@ -151,7 +152,7 @@
                             nombre.textContent = d.nombreCompleto;
                             var detalle = document.createElement('div');
                             detalle.className = 'text-xs muted-2';
-                            detalle.textContent = 'DNI ' + d.numeroDocumento + ' • Puntaje ' + d.puntajeCliente + '/5 • ' +
+                            detalle.textContent = (d.tipoDocumento || 'DNI') + ' ' + d.numeroDocumento + ' • Puntaje ' + d.puntajeCliente + '/5 • ' +
                                 d.cantidadCompras + ' compra(s) • ' + d.garantiasActivas + ' garantia(s)';
                             body.appendChild(nombre);
                             body.appendChild(detalle);

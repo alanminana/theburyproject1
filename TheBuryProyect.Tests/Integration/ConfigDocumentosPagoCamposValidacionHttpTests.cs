@@ -185,7 +185,7 @@ public class ConfigDocumentosPagoCamposValidacionHttpTests : IClassFixture<Custo
     [InlineData("Cuit", "abc")]
     [InlineData("Cuit", "30 70123456 5")]
     [InlineData("Cuit", "123456789012345678901")]
-    [InlineData("Dni", "12 345 678")]
+    [InlineData("Dni", "1234567A")]          // sin tipo vale como DNI: solo números (los espacios y puntos se quitan al guardar)
     [InlineData("Nombre", "   ")]
     [InlineData("Domicilio", "")]
     public async Task Empresa_CamposFueraDeRegla_NoSeGuardan(string campo, string valor)

@@ -100,28 +100,6 @@ namespace TheBuryProject.Validation
     }
 
     /// <summary>
-    /// DNI argentino: 7 u 8 dígitos numéricos.
-    /// </summary>
-    [AttributeUsage(AttributeTargets.Property, AllowMultiple = false)]
-    public sealed class DniArgentinoAttribute : ValidationAttribute
-    {
-        public DniArgentinoAttribute()
-            : base("El campo {0} debe ser un DNI de 7 u 8 dígitos numéricos.")
-        {
-        }
-
-        protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
-        {
-            if (value is not string raw || string.IsNullOrWhiteSpace(raw))
-                return ValidationResult.Success;
-
-            return ValidationHelpers.EsDniValido(raw.Trim())
-                ? ValidationResult.Success
-                : ValidationHelpers.Fail(FormatErrorMessage(validationContext.DisplayName), validationContext);
-        }
-    }
-
-    /// <summary>
     /// CUIL/CUIT argentino: 11 dígitos con dígito verificador válido (módulo 11).
     /// Acepta entrada con o sin guiones/espacios (se normaliza a dígitos).
     /// </summary>
@@ -218,10 +196,10 @@ namespace TheBuryProject.Validation
     }
 
     /// <summary>
-    /// Valida un número de documento argentino según el tipo indicado en otra propiedad:
-    ///  - DNI  → 7 u 8 dígitos numéricos.
-    ///  - CUIL/CUIT → 11 dígitos con verificador válido.
-    /// Otros tipos (LE, LC, Pasaporte, etc.) no se validan estrictamente.
+    /// Valida un número de documento de identidad según el tipo indicado en otra propiedad, con las reglas del catálogo
+    /// <see cref="TheBuryProject.Helpers.TiposDocumentoIdentidad"/> (DNI, LE, LC, CI, Pasaporte, Documento extranjero, CUIT,
+    /// CUIL y CDI). El número se normaliza antes (sin espacios, puntos ni guiones y en mayúsculas). Un tipo vacío vale
+    /// como DNI; un tipo que no está en la lista se rechaza.
     /// </summary>
     [AttributeUsage(AttributeTargets.Property, AllowMultiple = false)]
     public sealed class DocumentoArgentinoAttribute : ValidationAttribute
@@ -239,27 +217,20 @@ namespace TheBuryProject.Validation
                 return ValidationResult.Success;
 
             var tipoProperty = validationContext.ObjectType.GetProperty(_tipoDocumentoPropertyName);
-            var tipo = (tipoProperty?.GetValue(validationContext.ObjectInstance) as string ?? "DNI")
-                .Trim().ToUpperInvariant();
+            var tipo = tipoProperty?.GetValue(validationContext.ObjectInstance) as string;
 
-            var numero = rawNumero.Trim();
-            var digits = ValidationHelpers.OnlyDigits(numero);
-            var display = validationContext.DisplayName;
-
-            if (tipo == "DNI")
-            {
-                if (!ValidationHelpers.EsDniValido(numero))
-                    return ValidationHelpers.Fail(
-                        $"El {display} (DNI) debe tener 7 u 8 dígitos numéricos.", validationContext);
-            }
-            else if (tipo is "CUIL" or "CUIT")
-            {
-                if (!CuilCuitArgentinoAttribute.EsValido(digits))
-                    return ValidationHelpers.Fail(
-                        $"El {display} ({tipo}) debe tener 11 dígitos con dígito verificador válido.", validationContext);
-            }
-
-            return ValidationResult.Success;
+            // «Número de documento» → «El número de documento (DNI) debe tener…»; una sigla («CUIT…») queda igual.
+            // Sin [Display] el nombre es el de la propiedad («NumeroDocumento»), que no se muestra.
+            var nombre = validationContext.DisplayName;
+            var campo = string.IsNullOrWhiteSpace(nombre) || nombre == validationContext.MemberName
+                ? "número de documento"
+                : nombre.Length > 1 && char.IsLower(nombre[1])
+                    ? char.ToLowerInvariant(nombre[0]) + nombre[1..]
+                    : nombre;
+            var error = TheBuryProject.Helpers.TiposDocumentoIdentidad.Validar(tipo, rawNumero, campo);
+            return error == null
+                ? ValidationResult.Success
+                : ValidationHelpers.Fail(error, validationContext);
         }
     }
 

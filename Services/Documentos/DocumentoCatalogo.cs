@@ -118,14 +118,15 @@ namespace TheBuryProject.Services.Documentos
 
             T("empresa.nombre", "Nombre / razón social", "Empresa");
             T("empresa.cuit", "CUIT", "Empresa");
-            T("empresa.dni", "DNI", "Empresa");
+            T("empresa.dni", "Documento del titular (sin puntos)", "Empresa");
             T("empresa.direccion", "Domicilio", "Empresa");
             T("empresa.ciudad", "Ciudad de firma", "Empresa");
             T("empresa.jurisdiccion", "Jurisdicción", "Empresa");
             T("empresa.interesMoraDiario", "Interés por mora diario (%) — solo con punitorio 0 %; usar contrato.interesMoraTexto", "Empresa");
             T("empresa.nombreComercial", "Nombre comercial", "Empresa");
             T("empresa.titular", "Titular / vendedor", "Empresa");
-            T("empresa.titularDni", "DNI del titular", "Empresa");
+            T("empresa.titularDni", "Número de documento del titular", "Empresa");
+            T("empresa.titularTipoDocumento", "Tipo de documento del titular (DNI, LE, Pasaporte…)", "Empresa");
             T("empresa.direccionCompleta", "Domicilio completo (contrato)", "Empresa");
             T("empresa.localidad", "Localidad", "Empresa");
             T("contrato.interesMoraDiario", "Interés por mora diario con % — solo con punitorio 0 %; usar contrato.interesMoraTexto", "Empresa");
@@ -278,6 +279,7 @@ namespace TheBuryProject.Services.Documentos
             ["Vendedor.Nombre"] = "empresa.nombre", ["Vendedor.Domicilio"] = "empresa.direccion",
             ["Vendedor.DNI"] = "empresa.dni", ["Vendedor.CUIT"] = "empresa.cuit",
             ["Comprador.NombreCompleto"] = "cliente.nombreCompleto", ["Comprador.DNI"] = "cliente.dni",
+            ["Comprador.TipoDocumento"] = "cliente.tipoDocumento",
             ["Comprador.CUITCUIL"] = "cliente.cuit", ["Comprador.Domicilio"] = "cliente.direccion",
             ["Comprador.Localidad"] = "cliente.localidad", ["Comprador.Telefono"] = "cliente.telefono",
             ["Garante.NombreCompleto"] = "fiador.nombreCompleto", ["Garante.DNI"] = "fiador.dni",
@@ -293,6 +295,7 @@ namespace TheBuryProject.Services.Documentos
             ["VENDEDOR_NOMBRE"] = "empresa.nombre", ["VENDEDOR_DOMICILIO"] = "empresa.direccion",
             ["VENDEDOR_DNI"] = "empresa.dni", ["VENDEDOR_CUIT"] = "empresa.cuit",
             ["COMPRADOR_NOMBRE"] = "cliente.nombreCompleto", ["COMPRADOR_DNI"] = "cliente.dni",
+            ["COMPRADOR_TIPO_DOCUMENTO"] = "cliente.tipoDocumento",
             ["COMPRADOR_CUIL"] = "cliente.cuit", ["COMPRADOR_DOMICILIO"] = "cliente.direccion",
             ["COMPRADOR_LOCALIDAD"] = "cliente.localidad", ["COMPRADOR_TELEFONO"] = "cliente.telefono",
             ["GARANTE_NOMBRE"] = "fiador.nombreCompleto", ["GARANTE_DNI"] = "fiador.dni",

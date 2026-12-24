@@ -18,16 +18,17 @@ namespace TheBuryProject.Helpers
             string.IsNullOrEmpty(value) ? string.Empty : new string(value.Where(char.IsDigit).ToArray());
 
         /// <summary>
-        /// Arma el CUIL de 11 dígitos a partir de las partes editables y el DNI central.
-        /// Prefijo/verificador vacíos (o parciales) se completan con 0. Devuelve null si no
-        /// hay un DNI de 7 u 8 dígitos, para no generar un CUIL inválido.
+        /// Arma el CUIL de 11 dígitos a partir de las partes editables y el número central (DNI, LE o LC).
+        /// Prefijo/verificador vacíos (o parciales) se completan con 0. Devuelve null si el número no
+        /// tiene entre <paramref name="minimoDigitos"/> y 8 dígitos (7 para el DNI, 1 para LE y LC), para
+        /// no generar un CUIL inválido.
         /// </summary>
-        public static string? Componer(string? prefijo, string? numeroDocumento, string? verificador)
+        public static string? Componer(string? prefijo, string? numeroDocumento, string? verificador, int minimoDigitos = 7)
         {
             var dni = SoloDigitos(numeroDocumento);
-            if (dni.Length is < 7 or > 8)
+            if (dni.Length < Math.Max(1, minimoDigitos) || dni.Length > 8)
                 return null;
-            dni = dni.PadLeft(8, Cero); // DNI de 7 dígitos: va con cero adelante dentro del CUIL
+            dni = dni.PadLeft(8, Cero); // número de menos de 8 dígitos: va con ceros adelante dentro del CUIL
 
             var pref = SoloDigitos(prefijo);
             pref = pref.Length >= 2 ? pref.Substring(0, 2) : pref.PadLeft(2, Cero);
@@ -50,6 +51,56 @@ namespace TheBuryProject.Helpers
                 return (null, null);
 
             return (digits.Substring(0, 2), digits.Substring(10, 1));
+        }
+
+        /// <summary>
+        /// CUIL/CUIT con que se consulta al BCRA y se imprime al cliente: con CUIT, CUIL o CDI es el mismo número de
+        /// documento (los clientes guardados antes de los tipos de documento lo tienen vacío en <c>CuilCuit</c>); con los
+        /// demás tipos, el guardado.
+        /// </summary>
+        public static string? Efectivo(string? tipoDocumento, string? numeroDocumento, string? cuilGuardado)
+        {
+            if (TiposDocumentoIdentidad.ModoCuil(tipoDocumento) == ModoCuilDocumento.Numero && EstaCargado(numeroDocumento))
+                return SoloDigitos(numeroDocumento);
+
+            return EstaCargado(cuilGuardado) ? SoloDigitos(cuilGuardado) : null;
+        }
+
+        /// <summary>
+        /// Si el CUIL/CUIT está cargado: 11 números que no empiezan con 0. El «00» + DNI + «0» con que el formulario guarda un CUIL
+        /// sin cargar (prefijo y verificador vacíos) no cuenta: no se imprime, no se consulta al BCRA ni se compara.
+        /// </summary>
+        public static bool EstaCargado(string? cuil)
+        {
+            var digits = SoloDigitos(cuil);
+            return digits.Length == 11 && digits[0] != Cero;
+        }
+
+        /// <summary>Número de documento (8 dígitos) dentro de un CUIL/CUIT de persona física (prefijos 20, 23, 24 y 27); null si no lo tiene.</summary>
+        public static string? DocumentoContenido(string? cuil)
+        {
+            var digits = SoloDigitos(cuil);
+            return EstaCargado(digits) && digits[..2] is "20" or "23" or "24" or "27" ? digits.Substring(2, 8) : null;
+        }
+
+        private static readonly string[] PrefijosDePersona = { "20", "23", "24", "27" };
+
+        /// <summary>
+        /// Los CUIL/CUIT de persona física (prefijos 20, 23, 24 y 27, cada uno con su único verificador válido) que contienen este
+        /// número de documento de 8 dígitos: lo inverso de <see cref="DocumentoContenido"/>. Sirven para buscar por igualdad (con
+        /// índice) en lugar de recortar el número guardado.
+        /// </summary>
+        public static IEnumerable<string> CuilesDePersona(string numeroDeOchoDigitos)
+        {
+            var numero = SoloDigitos(numeroDeOchoDigitos);
+            if (numero.Length != 8)
+                yield break;
+
+            foreach (var prefijo in PrefijosDePersona)
+            {
+                var primerosDiez = prefijo + numero;
+                yield return primerosDiez + TheBuryProject.Validation.CuilCuitArgentinoAttribute.CalcularVerificador(primerosDiez);
+            }
         }
     }
 }

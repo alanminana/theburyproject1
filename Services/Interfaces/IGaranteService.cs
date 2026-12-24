@@ -49,5 +49,6 @@ namespace TheBuryProject.Services.Interfaces
         bool Activo,
         int CantidadCompras,
         int GarantiasActivas,
-        string FuentePuntaje);
+        string FuentePuntaje,
+        string? TipoDocumento = null);
 }

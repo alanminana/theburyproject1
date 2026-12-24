@@ -43,31 +43,150 @@ namespace TheBuryProject.Services
 
         public async Task<Cliente?> GetByDocumentoAsync(string tipoDocumento, string numeroDocumento)
         {
-            return await _context.Clientes
-                .AsNoTracking()
-                .FirstOrDefaultAsync(c =>
-                    c.TipoDocumento == tipoDocumento &&
-                    c.NumeroDocumento == numeroDocumento &&
-                    !c.IsDeleted);
+            return await MismoDocumento(_context.Clientes.AsNoTracking(), tipoDocumento, numeroDocumento)
+                .FirstOrDefaultAsync(c => !c.IsDeleted);
         }
 
         public async Task<bool> ExisteDocumentoAsync(string tipoDocumento, string numeroDocumento, int? excludeId = null)
         {
-            return await _context.Clientes
-                .AsNoTracking()
-                .AnyAsync(c =>
-                    c.TipoDocumento == tipoDocumento &&
-                    c.NumeroDocumento == numeroDocumento &&
-                    !c.IsDeleted &&
-                    (!excludeId.HasValue || c.Id != excludeId.Value));
+            return await MismoDocumento(_context.Clientes.AsNoTracking(), tipoDocumento, numeroDocumento)
+                .AnyAsync(c => !c.IsDeleted && (!excludeId.HasValue || c.Id != excludeId.Value));
         }
+
+        /// <summary>
+        /// Clientes con el mismo documento, comparando la forma normalizada (TiposDocumentoIdentidad.Normalizar): los números nuevos
+        /// se guardan así, pero uno anterior puede tener puntos, guiones o minúsculas («20-12345678-6» es el mismo CUIT que «20123456786»).
+        /// </summary>
+        internal static IQueryable<Cliente> MismoDocumento(IQueryable<Cliente> clientes, string tipoDocumento, string numeroDocumento)
+        {
+            var tipo = TiposDocumentoIdentidad.NormalizarTipo(tipoDocumento) ?? string.Empty;
+            // Un DNI, LE o LC pudo quedar guardado con ceros adelante («07123456»): se comparan todas sus formas.
+            var formas = TiposDocumentoIdentidad.FormasGuardadas(tipo, TiposDocumentoIdentidad.NormalizarNumero(tipo, numeroDocumento)).ToArray();
+            return clientes.Where(c =>
+                c.TipoDocumento == tipo &&
+                (formas.Contains(c.NumeroDocumento) ||
+                 formas.Contains(c.NumeroDocumento.Replace(".", "").Replace("-", "").Replace(" ", "").Replace("/", "").Replace("_", "").ToUpper())));
+        }
+
+        private static readonly string[] TiposConNumeroDePersona = { TiposDocumentoIdentidad.Dni, TiposDocumentoIdentidad.Le, TiposDocumentoIdentidad.Lc };
+        private static readonly string[] TiposClaveFiscal = { TiposDocumentoIdentidad.Cuit, TiposDocumentoIdentidad.Cuil, TiposDocumentoIdentidad.Cdi };
+        private static readonly string[] TiposCuitCuil = { TiposDocumentoIdentidad.Cuit, TiposDocumentoIdentidad.Cuil };
+        private static readonly string[] TiposConCuilLibre = { TiposDocumentoIdentidad.Ci, TiposDocumentoIdentidad.Pasaporte, TiposDocumentoIdentidad.Extranjero };
+
+        /// <summary>
+        /// Otro cliente con el mismo CUIL, CUIT o CDI cargado (<see cref="CuilHelper.Efectivo"/>): esa sí es la misma persona y no se
+        /// guarda dos veces. El «00…0» de un CUIL sin cargar no cuenta. Un mismo número de persona sin el mismo CUIL no se rechaza:
+        /// se marca como posible duplicado (<see cref="BuscarPosiblesDuplicadosAsync"/>), decisión del propietario 2026-12-23.
+        /// Quien guarda toma antes <see cref="ClienteConcurrencia.SerializarPorCuilAsync"/>: dos guardados a la vez del mismo CUIL no
+        /// pasan los dos este control.
+        /// </summary>
+        internal static Task<Cliente?> BuscarMismoCuilAsync(
+            IQueryable<Cliente> clientes, string? tipoDocumento, string? numeroDocumento, string? cuilCuit, int? excluirId)
+        {
+            var tipo = TiposDocumentoIdentidad.NormalizarTipo(tipoDocumento) ?? TiposDocumentoIdentidad.Dni;
+            var cuil = CuilHelper.Efectivo(tipo, TiposDocumentoIdentidad.NormalizarNumero(tipo, numeroDocumento), cuilCuit);
+            if (cuil == null)
+                return Task.FromResult<Cliente?>(null);
+
+            return clientes
+                .Where(c => !c.IsDeleted && (excluirId == null || c.Id != excluirId))
+                .Where(c => c.CuilCuit == cuil || (TiposClaveFiscal.Contains(c.TipoDocumento) && c.NumeroDocumento == cuil))
+                .OrderBy(c => c.Id)
+                .FirstOrDefaultAsync();
+        }
+
+        internal static string MensajeMismoCuil(Cliente otro) =>
+            $"Ya existe otro cliente con el mismo CUIL o CUIT: {otro.Apellido}, {otro.Nombre} " +
+            $"({TiposDocumentoIdentidad.Texto(otro.TipoDocumento, otro.NumeroDocumento)}). Si es la misma persona, usá ese cliente.";
+
+        /// <summary>
+        /// Posibles duplicados de cada cliente pedido: otros clientes con el mismo número de persona (<see cref="NumeroDePersona"/>: el
+        /// mismo DNI, LE o LC, o ese número dentro de un CUIT o CUIL, también el cargado junto a un pasaporte, una CI o un documento
+        /// extranjero). Un número de documento es de una sola persona: dos clientes con el mismo quedan marcados aunque los dos tengan un
+        /// CUIL válido y distinto (uno de los dos tiene el prefijo o el número mal). Con el mismo CUIL no se pueden guardar
+        /// (<see cref="BuscarMismoCuilAsync"/>). La marca se va al corregir el documento que esté mal o al dar de baja la ficha repetida.
+        /// No bloquea nada: solo marca. Busca por igualdad (con índice): los CUIT/CUIL candidatos se arman con
+        /// <see cref="CuilHelper.CuilesDePersona"/> en lugar de recortar el número guardado.
+        /// </summary>
+        public async Task<IReadOnlyDictionary<int, IReadOnlyList<Cliente>>> BuscarPosiblesDuplicadosAsync(IReadOnlyCollection<int> clienteIds)
+        {
+            var resultado = new Dictionary<int, IReadOnlyList<Cliente>>();
+            if (clienteIds.Count == 0)
+                return resultado;
+
+            var ids = clienteIds.Distinct().ToArray();
+            var pedidos = (await _context.Clientes.AsNoTracking()
+                    .Where(c => ids.Contains(c.Id) && !c.IsDeleted)
+                    .Select(c => new { c.Id, c.TipoDocumento, c.NumeroDocumento, c.CuilCuit })
+                    .ToListAsync())
+                .Select(c => (c.Id, Numero: NumeroDePersona(c.TipoDocumento, c.NumeroDocumento, c.CuilCuit)))
+                .Where(c => c.Numero != null)
+                .ToList();
+            if (pedidos.Count == 0)
+                return resultado;
+
+            var numeros = pedidos.Select(c => c.Numero!).Distinct().ToArray();
+            // Un DNI, LE o LC anterior pudo quedar guardado con ceros adelante: se buscan todas sus formas.
+            var formas = numeros
+                .SelectMany(n => TiposDocumentoIdentidad.FormasGuardadas(TiposDocumentoIdentidad.Dni, n.TrimStart('0')))
+                .Distinct()
+                .ToArray();
+
+            var cuiles = numeros.SelectMany(CuilHelper.CuilesDePersona).ToArray();
+
+            var candidatos = (await _context.Clientes.AsNoTracking()
+                    .Where(o => !o.IsDeleted &&
+                        ((TiposConNumeroDePersona.Contains(o.TipoDocumento) && formas.Contains(o.NumeroDocumento)) ||
+                         (TiposCuitCuil.Contains(o.TipoDocumento) && cuiles.Contains(o.NumeroDocumento)) ||
+                         (TiposConCuilLibre.Contains(o.TipoDocumento) && cuiles.Contains(o.CuilCuit!))))
+                    .Select(o => new Cliente
+                    {
+                        Id = o.Id, Nombre = o.Nombre, Apellido = o.Apellido,
+                        TipoDocumento = o.TipoDocumento, NumeroDocumento = o.NumeroDocumento, CuilCuit = o.CuilCuit
+                    })
+                    .ToListAsync())
+                .Select(o => (Cliente: o, Numero: NumeroDePersona(o.TipoDocumento, o.NumeroDocumento, o.CuilCuit)))
+                .Where(o => o.Numero != null)
+                .ToLookup(o => o.Numero!);
+
+            foreach (var pedido in pedidos)
+            {
+                var otros = candidatos[pedido.Numero!]
+                    .Where(o => o.Cliente.Id != pedido.Id)
+                    .Select(o => o.Cliente)
+                    .OrderBy(o => o.Id)
+                    .ToList();
+                if (otros.Count > 0)
+                    resultado[pedido.Id] = otros;
+            }
+
+            return resultado;
+        }
+
+        /// <summary>
+        /// Número de documento de la persona (8 dígitos): el del DNI, LE o LC, el que contiene un CUIT o CUIL de persona física, o el
+        /// que contiene el CUIL cargado junto a un pasaporte, una CI o un documento extranjero. Null si no tiene (CDI, CUIT de empresa,
+        /// pasaporte sin CUIL).
+        /// </summary>
+        private static string? NumeroDePersona(string? tipoDocumento, string? numeroDocumento, string? cuilCuit) =>
+            TiposDocumentoIdentidad.NumeroDePersona(tipoDocumento, numeroDocumento)
+            ?? (TiposConCuilLibre.Contains(TiposDocumentoIdentidad.NormalizarTipo(tipoDocumento))
+                ? CuilHelper.DocumentoContenido(CuilHelper.Efectivo(tipoDocumento, numeroDocumento, cuilCuit))
+                : null);
 
         public async Task<Cliente> CreateAsync(Cliente cliente)
         {
+            NormalizarDocumentos(cliente);
+            cliente.CuilCuit = NormalizeOptionalDigits(cliente.CuilCuit);
+            // Dos altas a la vez con el mismo CUIL: la segunda espera a la primera y la ve en el control de abajo.
+            await using var transaccionCuil = await ClienteConcurrencia.SerializarPorCuilAsync(
+                _context, CuilHelper.Efectivo(cliente.TipoDocumento, cliente.NumeroDocumento, cliente.CuilCuit));
+
             if (await ExisteDocumentoAsync(cliente.TipoDocumento, cliente.NumeroDocumento))
                 throw new InvalidOperationException("Ya existe un cliente con ese tipo y número de documento.");
 
-            cliente.CuilCuit = NormalizeOptionalDigits(cliente.CuilCuit);
+            if (await BuscarMismoCuilAsync(_context.Clientes.AsNoTracking(), cliente.TipoDocumento, cliente.NumeroDocumento, cliente.CuilCuit, null) is { } mismoCuil)
+                throw new InvalidOperationException(MensajeMismoCuil(mismoCuil));
 
             // Calcular PuntajeRiesgo basado en NivelRiesgo (1-5 → 2-10)
             cliente.PuntajeRiesgo = (int)cliente.NivelRiesgo * 2m;
@@ -77,11 +196,30 @@ namespace TheBuryProject.Services
 
             _context.Clientes.Add(cliente);
             await _context.SaveChangesAsync();
+            if (transaccionCuil != null)
+                await transaccionCuil.CommitAsync();
 
             _logger.LogInformation("Cliente creado - Id {ClienteId} - Documento {TipoDocumento} {NumeroDocumento}",
                 cliente.Id, cliente.TipoDocumento, cliente.NumeroDocumento);
 
             return cliente;
+        }
+
+        /// <summary>
+        /// El tipo se guarda con el código del catálogo y el número sin espacios, puntos ni guiones y en mayúsculas
+        /// (TiposDocumentoIdentidad.Normalizar): así «30.123.456» y «30123456» son el mismo cliente para la unicidad.
+        /// </summary>
+        private static void NormalizarDocumentos(Cliente cliente)
+        {
+            cliente.TipoDocumento = TiposDocumentoIdentidad.NormalizarTipo(cliente.TipoDocumento) ?? cliente.TipoDocumento;
+            cliente.NumeroDocumento = TiposDocumentoIdentidad.NormalizarNumero(cliente.TipoDocumento, cliente.NumeroDocumento);
+            var tipoConyuge = TiposDocumentoIdentidad.NormalizarTipo(cliente.ConyugeTipoDocumento);
+            cliente.ConyugeNumeroDocumento = TiposDocumentoIdentidad.NormalizarNumeroOpcional(tipoConyuge, cliente.ConyugeNumeroDocumento);
+            // Con número, el tipo vacío se guarda como DNI (así lo validó [DocumentoArgentino]); sin número, un tipo fuera del catálogo
+            // no se guarda solo (no lo valida nadie).
+            cliente.ConyugeTipoDocumento = cliente.ConyugeNumeroDocumento is not null
+                ? tipoConyuge ?? TiposDocumentoIdentidad.Dni
+                : TiposDocumentoIdentidad.Buscar(tipoConyuge) is null ? null : tipoConyuge;
         }
 
         /// <summary>
@@ -101,7 +239,9 @@ namespace TheBuryProject.Services
             cliente.SituacionCrediticiaPeriodoUltimoExito = null;
             cliente.SituacionCrediticiaUltimoExitoUtc = null;
 
-            cliente.PuntajeCliente = 1;
+            // Puntaje 0 = cliente nuevo: el mismo que da el recálculo sin historial (PuntajeBase 0) y el que tiene cupo inicial
+            // en la tabla de montos por puntaje.
+            cliente.PuntajeCliente = 0;
             cliente.AntiguedadDias = 0;
             cliente.UltimaVentaFecha = null;
             cliente.CantidadComprasCliente = 0;
@@ -124,8 +264,32 @@ namespace TheBuryProject.Services
             if (clienteExistente == null)
                 throw new InvalidOperationException("Cliente no encontrado.");
 
-            if (await ExisteDocumentoAsync(cliente.TipoDocumento, cliente.NumeroDocumento, cliente.Id))
+            NormalizarDocumentos(cliente);
+
+            // Sin cambio de documento (comparando la forma normalizada), el número queda como estaba guardado y no se vuelve a
+            // controlar: dos fichas que ya existían con el mismo número escrito distinto («07123456» y «7123456») se siguen
+            // pudiendo editar, y reescribirlo chocaría con la otra en el índice único.
+            var documentoCambio = clienteExistente.TipoDocumento != cliente.TipoDocumento
+                || TiposDocumentoIdentidad.NormalizarNumero(clienteExistente.TipoDocumento, clienteExistente.NumeroDocumento) != cliente.NumeroDocumento;
+            if (!documentoCambio)
+                cliente.NumeroDocumento = clienteExistente.NumeroDocumento;
+            else if (await ExisteDocumentoAsync(cliente.TipoDocumento, cliente.NumeroDocumento, cliente.Id))
                 throw new InvalidOperationException("Ya existe un cliente con ese tipo y número de documento.");
+
+            // Mismo CUIL que otro cliente: solo si cambió el documento o el CUIL (dos fichas que ya estaban duplicadas se siguen
+            // pudiendo editar).
+            var cuilNuevo = NormalizeOptionalDigits(cliente.CuilCuit);
+            var cuilEfectivoNuevo = CuilHelper.Efectivo(cliente.TipoDocumento, cliente.NumeroDocumento, cuilNuevo);
+            var documentoOCuilCambio = documentoCambio
+                || CuilHelper.Efectivo(clienteExistente.TipoDocumento, clienteExistente.NumeroDocumento, clienteExistente.CuilCuit)
+                   != cuilEfectivoNuevo;
+            // Dos ediciones o un alta a la vez con el mismo CUIL: la segunda espera y ve a la primera (ClienteConcurrencia).
+            await using var transaccionCuil = documentoOCuilCambio
+                ? await ClienteConcurrencia.SerializarPorCuilAsync(_context, cuilEfectivoNuevo)
+                : null;
+            if (documentoOCuilCambio &&
+                await BuscarMismoCuilAsync(_context.Clientes.AsNoTracking(), cliente.TipoDocumento, cliente.NumeroDocumento, cuilNuevo, cliente.Id) is { } mismoCuil)
+                throw new InvalidOperationException(MensajeMismoCuil(mismoCuil));
 
             // Datos personales
             clienteExistente.Nombre = cliente.Nombre;
@@ -160,6 +324,7 @@ namespace TheBuryProject.Services
             clienteExistente.TieneReciboSueldo = cliente.TieneReciboSueldo;
             clienteExistente.Empleador = cliente.Empleador;
             clienteExistente.TelefonoLaboral = cliente.TelefonoLaboral;
+            clienteExistente.TiempoTrabajo = cliente.TiempoTrabajo;
 
             // Configuración personalizada de crédito: solo si el llamador lo pide (usuario con clientes.configurecredit).
             // Sin el pedido no se asigna ninguna de estas propiedades: no entran en el UPDATE y, por lo tanto, no pueden
@@ -196,6 +361,8 @@ namespace TheBuryProject.Services
             try
             {
                 await _context.SaveChangesAsync();
+                if (transaccionCuil != null)
+                    await transaccionCuil.CommitAsync();
             }
             catch (DbUpdateConcurrencyException ex)
             {

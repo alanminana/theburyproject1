@@ -53,6 +53,12 @@ namespace TheBuryProject.Services.Interfaces
             int page = 1,
             int pageSize = 25);
         Task<bool> ExisteDocumentoAsync(string tipoDocumento, string numeroDocumento, int? excludeId = null);
+
+        /// <summary>
+        /// Posibles duplicados de cada cliente pedido (mismo número de persona sin el CUIL correcto en los dos). Solo marca: no
+        /// bloquea. Las claves son los clientes que tienen alguno.
+        /// </summary>
+        Task<IReadOnlyDictionary<int, IReadOnlyList<Cliente>>> BuscarPosiblesDuplicadosAsync(IReadOnlyCollection<int> clienteIds);
         Task<Cliente?> GetByDocumentoAsync(string tipoDocumento, string numeroDocumento);
         Task ActualizarPuntajeRiesgoAsync(int clienteId, decimal nuevoPuntaje, string motivo);
         Task<bool> AsignarNivelCreditoManualAsync(

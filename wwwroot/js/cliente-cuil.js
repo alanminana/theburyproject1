@@ -1,6 +1,10 @@
-/* cliente-cuil.js - CUIL editable por partes: XX-DNI-X.
-   El DNI central no se edita (se refleja desde el número de documento) y el prefijo (2) y
-   el verificador (1) son los únicos campos editables. Vacíos se guardan como 0 en el backend.
+/* cliente-cuil.js - CUIL/CUIT del cliente según el tipo de documento (data-ident-cuil de la opción elegida,
+   ver Views/Shared/_TipoDocumentoOpciones.cshtml):
+   - "partes" (DNI, LE, LC): XX-número-X. El número central no se edita (se refleja desde el número de
+     documento, con ceros adelante hasta 8) y el prefijo (2) y el verificador (1) son los únicos campos
+     editables. Vacíos se guardan como 0 en el backend.
+   - "numero" (CUIT, CUIL, CDI): es el mismo número de documento; solo se muestra un aviso.
+   - "libre" (CI, Pasaporte, Documento extranjero): campo de 11 dígitos, opcional.
    Este script solo previsualiza/sincroniza; la autoridad del valor guardado es el servidor. */
 (function () {
     'use strict';
@@ -10,9 +14,15 @@
         return maxLength ? digits.slice(0, maxLength) : digits;
     }
 
-    function isDniType(tipoInput) {
-        var tipo = tipoInput ? String(tipoInput.value || '').trim().toUpperCase() : 'DNI';
-        return tipo === '' || tipo === 'DNI';
+    // Sin catálogo en la opción (o sin selector) vale como DNI, igual que en el servidor.
+    function tipoActual(tipoInput) {
+        var opcion = tipoInput && tipoInput.options ? tipoInput.options[tipoInput.selectedIndex] : null;
+        var datos = opcion ? opcion.dataset : {};
+        return {
+            modo: datos.identCuil || (opcion && opcion.value && opcion.value.toUpperCase() !== 'DNI' ? 'libre' : 'partes'),
+            minimo: parseInt(datos.identMin, 10) || 7,
+            abrev: datos.identAbrev || 'DNI'
+        };
     }
 
     function initForm(form) {
@@ -25,6 +35,8 @@
         var dniInput = form.querySelector('#NumeroDocumento');
         var tipoInput = form.querySelector('#TipoDocumento');
         var hint = form.querySelector('[data-cuil-hint]');
+        var libreInput = form.querySelector('#CuilCuitLibre');
+        var modos = form.querySelectorAll('[data-cuil-modo]');
 
         if (!group || !prefijoInput || !verifInput || !dniInput) return;
 
@@ -36,17 +48,25 @@
         }
 
         function syncDni() {
-            var dniDigits = onlyDigits(dniInput.value, 8);
-            // DNI de 7 dígitos: en el CUIL va con un cero adelante.
-            if (dniMirror) dniMirror.value = dniDigits.length >= 7 ? ('00000000' + dniDigits).slice(-8) : dniDigits;
+            var tipo = tipoActual(tipoInput);
+            modos.forEach(function (bloque) { bloque.hidden = bloque.getAttribute('data-cuil-modo') !== tipo.modo; });
 
-            var faltaDni = isDniType(tipoInput) && dniDigits.length < 7;
+            var dniDigits = onlyDigits(dniInput.value, 8);
+            // Número de menos de 8 dígitos: en el CUIL va con ceros adelante.
+            var completo = tipo.modo === 'partes' && dniDigits.length >= tipo.minimo;
+            if (dniMirror) {
+                dniMirror.value = completo ? ('00000000' + dniDigits).slice(-8) : dniDigits;
+                dniMirror.placeholder = tipo.abrev;
+            }
+
+            var faltaDni = tipo.modo === 'partes' && !completo;
             if (hint) hint.hidden = !faltaDni;
             group.classList.toggle('cuil-group--sin-dni', faltaDni);
         }
 
         prefijoInput.addEventListener('input', function () { restrict(prefijoInput, 2); });
         verifInput.addEventListener('input', function () { restrict(verifInput, 1); });
+        if (libreInput) libreInput.addEventListener('input', function () { restrict(libreInput, 11); });
         dniInput.addEventListener('input', syncDni);
         dniInput.addEventListener('change', syncDni);
         if (tipoInput) tipoInput.addEventListener('change', syncDni);
@@ -55,6 +75,7 @@
         form.addEventListener('submit', function () {
             restrict(prefijoInput, 2);
             restrict(verifInput, 1);
+            if (libreInput) restrict(libreInput, 11);
         });
 
         syncDni();

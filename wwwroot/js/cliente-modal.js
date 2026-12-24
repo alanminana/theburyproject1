@@ -331,10 +331,23 @@
             li.hidden = !value;
         }
 
+        // Tipo elegido: su abreviatura ("DNI", "Pasaporte") y si el número se agrupa con puntos (solo DNI, LE y LC,
+        // data-ident-cuil="partes" en Views/Shared/_TipoDocumentoOpciones.cshtml). Sin esos datos, como hasta ahora.
+        function tipoDocumentoElegido() {
+            var select = document.getElementById('TipoDocumento');
+            var opcion = select && select.options ? select.options[select.selectedIndex] : null;
+            if (!opcion) return { texto: '', agrupa: true };
+            return {
+                texto: opcion.value ? (opcion.dataset.identAbrev || opcion.value) : '',
+                agrupa: !opcion.dataset.identCuil || opcion.dataset.identCuil === 'partes'
+            };
+        }
+
         function updateClientSummary() {
             var nombre = fieldValue('Nombre');
             var apellido = fieldValue('Apellido');
-            var tipoDoc = fieldValue('TipoDocumento');
+            var tipoElegido = tipoDocumentoElegido();
+            var tipoDoc = tipoElegido.texto;
             var numeroDoc = fieldValue('NumeroDocumento');
             var telefono = fieldValue('Telefono');
             var email = fieldValue('Email');
@@ -360,7 +373,7 @@
             // Documento: "TIPO 00.000.000" solo cuando hay número real
             // cargado; nunca un placeholder en su lugar.
             if (pvDocEl) {
-                var numeroFormateado = formatDocumentoNumero(numeroDoc);
+                var numeroFormateado = tipoElegido.agrupa ? formatDocumentoNumero(numeroDoc) : numeroDoc;
                 pvDocEl.textContent = numeroFormateado
                     ? (tipoDoc ? tipoDoc + ' ' + numeroFormateado : numeroFormateado)
                     : '-';

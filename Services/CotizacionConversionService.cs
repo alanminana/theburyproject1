@@ -673,6 +673,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                 ClienteId = clienteId,
                 NombreClienteLibre = clienteId is null ? cotizacionEnTx.NombreClienteLibre?.Trim() : null,
                 DniClienteLibre = clienteId is null ? cotizacionEnTx.DniClienteLibre : null,
+                TipoDocumentoClienteLibre = clienteId is null ? cotizacionEnTx.TipoDocumentoClienteLibre : null,
                 TelefonoClienteLibre = clienteId is null ? cotizacionEnTx.TelefonoClienteLibre?.Trim() : null,
                 FechaVenta = DateTime.UtcNow,
                 Estado = EstadoVenta.Cotizacion,
@@ -1448,7 +1449,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
     private static string? ErrorContactoLibre(Cotizacion cotizacion) =>
         VentaContactoLibre.Validar(
             cotizacion.MedioPagoSeleccionado != CotizacionMedioPagoTipo.CreditoPersonal,
-            cotizacion.NombreClienteLibre, cotizacion.DniClienteLibre, cotizacion.TelefonoClienteLibre);
+            cotizacion.NombreClienteLibre, cotizacion.TipoDocumentoClienteLibre, cotizacion.DniClienteLibre, cotizacion.TelefonoClienteLibre);
 
     private static decimal Redondear(decimal value) =>
         Math.Round(value, 2, MidpointRounding.AwayFromZero);

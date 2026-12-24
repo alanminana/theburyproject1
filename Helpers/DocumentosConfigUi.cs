@@ -266,8 +266,8 @@ public static class DocumentosConfigUi
         ("El campo", nameof(ReglaDocumentoInput.CondicionJson), null),
         ("El paquete debe incluir", nameof(PaqueteDocumentalInput.PlantillaIds), "Elegí al menos un documento."),
         ("Alguna de las plantillas", nameof(PaqueteDocumentalInput.PlantillaIds), null),
-        ("El CUIT y el DNI", "", null), // puede ser cualquiera de los dos
-        ("El DNI", nameof(EmpresaInput.Dni), null),
+        ("El documento del titular", nameof(EmpresaInput.Dni), null),
+        ("El tipo de documento «", nameof(EmpresaInput.TipoDocumento), null),
         ("El CUIT", nameof(EmpresaInput.Cuit), null),
         ("El domicilio completo", nameof(EmpresaInput.DomicilioCompleto), null),
         ("El domicilio", nameof(EmpresaInput.Domicilio), null),

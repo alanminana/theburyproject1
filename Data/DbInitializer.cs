@@ -470,7 +470,7 @@ VENDEDOR: {{VENDEDOR_NOMBRE}}, con domicilio en {{VENDEDOR_DOMICILIO}}, CUIT {{V
 
 y
 
-COMPRADOR: {{COMPRADOR_NOMBRE}}, DNI {{COMPRADOR_DNI}}, con domicilio en {{COMPRADOR_DOMICILIO}}, localidad {{COMPRADOR_LOCALIDAD}}, teléfono {{COMPRADOR_TELEFONO}} (en adelante ""el Comprador""),
+COMPRADOR: {{COMPRADOR_NOMBRE}}, {{COMPRADOR_TIPO_DOCUMENTO}} {{COMPRADOR_DNI}}, con domicilio en {{COMPRADOR_DOMICILIO}}, localidad {{COMPRADOR_LOCALIDAD}}, teléfono {{COMPRADOR_TELEFONO}} (en adelante ""el Comprador""),
 
 se conviene el siguiente contrato de compraventa a crédito:
 
@@ -502,7 +502,7 @@ Operador: {{USUARIO_GENERACION}}",
 Monto: {{SALDO_FINANCIADO}}
 En {{CANTIDAD_CUOTAS}} cuotas de {{VALOR_CUOTA}}
 
-Yo, {{COMPRADOR_NOMBRE}}, DNI {{COMPRADOR_DNI}}, domiciliado en {{COMPRADOR_DOMICILIO}},
+Yo, {{COMPRADOR_NOMBRE}}, {{COMPRADOR_TIPO_DOCUMENTO}} {{COMPRADOR_DNI}}, domiciliado en {{COMPRADOR_DOMICILIO}},
 
 DEBO Y PAGARÉ a la orden de {{VENDEDOR_NOMBRE}} la suma indicada en las fechas establecidas en el plan de cuotas.
 

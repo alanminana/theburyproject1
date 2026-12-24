@@ -1,6 +1,7 @@
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services.Interfaces;
 
@@ -70,21 +71,21 @@ namespace TheBuryProject.Services.Documentos
             var ciudad = Requerido(input.Ciudad, "La ciudad de firma");
             var jurisdiccion = Requerido(input.Jurisdiccion, "La jurisdicción");
             var cuit = string.IsNullOrWhiteSpace(input.Cuit) ? null : input.Cuit.Trim();
-            var dni = string.IsNullOrWhiteSpace(input.Dni) ? null : input.Dni.Trim();
+            // Documento del titular: cualquiera del catálogo (vacío = DNI), validado con la regla de su tipo y guardado sin espacios,
+            // puntos ni guiones. Se copia a la plantilla de contrato, que lo vuelve a validar igual (con "37.898.524" no se podía
+            // volver a editar). El tipo solo se guarda si hay número.
+            var dni = TiposDocumentoIdentidad.NormalizarOpcional(input.Dni);
+            var tipoDocumento = dni == null ? null : TiposDocumentoIdentidad.NormalizarTipo(input.TipoDocumento) ?? TiposDocumentoIdentidad.Dni;
 
-            if ((cuit != null && !IdentificadorFiscalRegex.IsMatch(cuit)) || (dni != null && !IdentificadorFiscalRegex.IsMatch(dni)))
-                throw Invalido("El CUIT y el DNI solo admiten números, puntos y guiones.");
+            if (cuit != null && !IdentificadorFiscalRegex.IsMatch(cuit))
+                throw Invalido("El CUIT solo admite números, puntos y guiones.");
 
-            // Forma del CUIT (11 dígitos, se admiten guiones) y del DNI (7 u 8 dígitos, se admiten puntos de miles).
+            // Forma del CUIT (11 dígitos, se admiten guiones).
             static int Digitos(string valor) => valor.Count(char.IsDigit);
             if (cuit != null && Digitos(cuit) != 11)
                 throw Invalido("El CUIT debe tener 11 dígitos (se admiten guiones).");
-            if (dni != null && Digitos(dni) is < 7 or > 8)
-                throw Invalido("El DNI debe tener 7 u 8 dígitos (se admiten puntos).");
-            // Se guarda solo con dígitos: se copia a la plantilla de contrato, cuyo DNI exige 7 u 8 dígitos numéricos
-            // (con "37.898.524" la plantilla no se podía volver a editar).
-            if (dni != null)
-                dni = new string(dni.Where(char.IsDigit).ToArray());
+            if (dni != null && TiposDocumentoIdentidad.Validar(tipoDocumento, dni, "documento del titular") is { } errorDocumento)
+                throw Invalido(errorDocumento);
 
             Largo(nombre, 200, "El nombre o razón social");
             Largo(domicilio, 300, "El domicilio");
@@ -118,6 +119,7 @@ namespace TheBuryProject.Services.Documentos
                 empresa.Nombre = nombre;
                 empresa.Cuit = cuit;
                 empresa.Dni = dni;
+                empresa.TipoDocumento = tipoDocumento;
                 empresa.Domicilio = domicilio;
                 empresa.Ciudad = ciudad;
                 empresa.Jurisdiccion = jurisdiccion;
@@ -134,6 +136,7 @@ namespace TheBuryProject.Services.Documentos
                     legada.NombreVendedor = nombre;
                     legada.CuitVendedor = cuit;
                     legada.DniVendedor = dni;
+                    legada.TipoDocumentoVendedor = tipoDocumento;
                     legada.DomicilioVendedor = domicilio;
                     legada.CiudadFirma = ciudad;
                     legada.Jurisdiccion = jurisdiccion;

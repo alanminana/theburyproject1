@@ -15,6 +15,7 @@ namespace TheBuryProject.ViewModels
     {
         private string? _cuilPrefijo;
         private string? _cuilVerificador;
+        private string? _cuilCuitLibre;
 
         public int Id { get; set; }
 
@@ -23,6 +24,7 @@ namespace TheBuryProject.ViewModels
 
         [Required(ErrorMessage = "El número de documento es requerido")]
         [StringLength(20)]
+        [Display(Name = "Número de documento")]
         [DocumentoArgentino(nameof(TipoDocumento))]
         public string NumeroDocumento { get; set; } = string.Empty;
 
@@ -44,9 +46,11 @@ namespace TheBuryProject.ViewModels
 
         public string? EstadoCivil { get; set; }
 
-        // CUIL/CUIT editable por partes: XX-DNI-X.
-        // El DNI central no se edita desde acá (es NumeroDocumento, la autoridad); solo el
-        // prefijo (2) y el verificador (1) son editables. Vacíos se guardan como 0. Ver CuilCuit.
+        // CUIL/CUIT según el tipo de documento (TiposDocumentoIdentidad.ModoCuil):
+        //  - DNI, LE y LC: por partes XX-número-X. El número central no se edita desde acá (es NumeroDocumento,
+        //    la autoridad); solo el prefijo (2) y el verificador (1). Vacíos se guardan como 0.
+        //  - CUIT, CUIL y CDI: es el mismo número de documento.
+        //  - CI, Pasaporte y Documento extranjero: se carga completo en CuilCuitLibre (opcional).
 
         /// <summary>
         /// Prefijo del CUIL (2 dígitos). Editable. Vacío o incompleto se completa con 0 al armar el CUIL.
@@ -71,16 +75,48 @@ namespace TheBuryProject.ViewModels
         }
 
         /// <summary>
-        /// CUIL/CUIT completo (11 dígitos) que se persiste y se usa para BCRA. No se edita
-        /// directamente: se arma a partir del prefijo, el DNI (NumeroDocumento) y el verificador,
-        /// completando con 0 lo que falte. Al asignarlo (carga desde la entidad) se descompone
-        /// en sus partes editables para compatibilidad con clientes existentes.
+        /// CUIL, CUIT o CDI completo (11 dígitos) de quien se identifica con CI, Pasaporte o Documento extranjero.
+        /// Opcional: sin él no se consulta el BCRA. Solo se usa con esos tipos.
+        /// </summary>
+        [Display(Name = "CUIL, CUIT o CDI")]
+        public string? CuilCuitLibre
+        {
+            get => _cuilCuitLibre;
+            set => _cuilCuitLibre = NormalizeDigitsOrNull(value);
+        }
+
+        /// <summary>
+        /// CUIL/CUIT completo (11 dígitos) que se persiste y se usa para BCRA. No se edita directamente: depende del
+        /// tipo de documento. Con DNI, LE o LC se arma con el prefijo, el número (NumeroDocumento) y el verificador,
+        /// completando con 0 lo que falte; con CUIT, CUIL o CDI es el número de documento; con los demás tipos es
+        /// <see cref="CuilCuitLibre"/>. Al asignarlo (carga desde la entidad) se reparte en los campos editables.
         /// </summary>
         [Display(Name = "CUIL/CUIT")]
         public string? CuilCuit
         {
-            get => CuilHelper.Componer(_cuilPrefijo, NumeroDocumento, _cuilVerificador);
-            set => (_cuilPrefijo, _cuilVerificador) = CuilHelper.Descomponer(value);
+            get
+            {
+                var tipo = TiposDocumentoIdentidad.BuscarODni(TipoDocumento);
+                return TiposDocumentoIdentidad.ModoCuil(TipoDocumento) switch
+                {
+                    ModoCuilDocumento.Partes => CuilHelper.Componer(_cuilPrefijo, NumeroDocumento, _cuilVerificador, tipo?.Minimo ?? 7),
+                    ModoCuilDocumento.Numero => NumeroComoCuil(NumeroDocumento),
+                    _ => _cuilCuitLibre,
+                };
+            }
+            set
+            {
+                (_cuilPrefijo, _cuilVerificador) = CuilHelper.Descomponer(value);
+                // Un CUIL real nunca empieza con 0: el "00" + DNI + "0" con que se guarda "sin cargar" no se arrastra.
+                var digits = NormalizeDigitsOrNull(value);
+                _cuilCuitLibre = digits is { Length: 11 } && digits[0] != '0' ? digits : null;
+            }
+        }
+
+        private static string? NumeroComoCuil(string? numeroDocumento)
+        {
+            var digits = NormalizeDigitsOrNull(numeroDocumento);
+            return digits is { Length: 11 } ? digits : null;
         }
 
         // Campos BCRA (solo lectura, se rellenan desde el servicio)
@@ -224,7 +260,7 @@ namespace TheBuryProject.ViewModels
         public decimal MontoAdeudadoUsd { get; set; }
 
         // Scoring de comportamiento (solo lectura, se rellena/recalcula desde el servicio)
-        public int PuntajeCliente { get; set; } = 1;
+        public int PuntajeCliente { get; set; } = 0;
         public int AntiguedadDias { get; set; }
         public DateTime? UltimaVentaFecha { get; set; }
         public int CantidadComprasCliente { get; set; }
@@ -290,12 +326,16 @@ namespace TheBuryProject.ViewModels
                 }
             }
 
-            // CUIL/CUIT por partes: vacío (o el 00…0 con que se guarda "sin cargar") no se valida; si se cargó algo,
-            // el CUIL completo (prefijo + DNI + verificador) debe ser válido.
+            // CUIL/CUIT por partes (DNI, LE y LC): vacío (o el 00…0 con que se guarda "sin cargar") no se valida; si se
+            // cargó algo, el CUIL completo (prefijo + número + verificador) debe ser válido.
+            var tipoDoc = TiposDocumentoIdentidad.BuscarODni(TipoDocumento);
+            var modoCuil = TiposDocumentoIdentidad.ModoCuil(TipoDocumento);
             var cuilVacio = (string.IsNullOrEmpty(_cuilPrefijo) || _cuilPrefijo is "0" or "00")
                             && (string.IsNullOrEmpty(_cuilVerificador) || _cuilVerificador == "0");
-            var cuil = CuilHelper.Componer(_cuilPrefijo, NumeroDocumento, _cuilVerificador);
-            if (!cuilVacio && cuil != null && TipoDocumento == "DNI")
+            var cuil = modoCuil == ModoCuilDocumento.Partes
+                ? CuilHelper.Componer(_cuilPrefijo, NumeroDocumento, _cuilVerificador, tipoDoc?.Minimo ?? 7)
+                : null;
+            if (!cuilVacio && cuil != null)
             {
                 if (!CuilCuitArgentinoAttribute.PrefijoValido(cuil[..2]))
                 {
@@ -307,8 +347,32 @@ namespace TheBuryProject.ViewModels
                 {
                     var correcto = CuilCuitArgentinoAttribute.CalcularVerificador(cuil[..10]);
                     yield return new ValidationResult(
-                        $"El dígito verificador del CUIL no es válido para este DNI y prefijo (debería ser {correcto}).",
+                        $"El dígito verificador del CUIL no es válido para este {tipoDoc?.Abreviatura ?? "documento"} y prefijo (debería ser {correcto}).",
                         new[] { nameof(CuilVerificador) });
+                }
+            }
+
+            // CUIL, CUIT o CDI cargado aparte (CI, Pasaporte, Documento extranjero): opcional; si se carga, 11 números con prefijo
+            // y dígito verificador válidos (el CDI de AFIP usa el mismo verificador).
+            if (modoCuil == ModoCuilDocumento.Libre && _cuilCuitLibre != null)
+            {
+                if (_cuilCuitLibre.Length != 11 || _cuilCuitLibre[0] == '0')
+                {
+                    yield return new ValidationResult(
+                        "El CUIL, CUIT o CDI tiene 11 números y no empieza con 0. Ejemplo: 20123456786.",
+                        new[] { nameof(CuilCuitLibre) });
+                }
+                else if (!CuilCuitArgentinoAttribute.PrefijoValido(_cuilCuitLibre[..2]))
+                {
+                    yield return new ValidationResult(
+                        "El CUIL, CUIT o CDI empieza con 20, 23, 24, 27, 30, 33 o 34.",
+                        new[] { nameof(CuilCuitLibre) });
+                }
+                else if (!CuilCuitArgentinoAttribute.EsValido(_cuilCuitLibre))
+                {
+                    yield return new ValidationResult(
+                        $"El dígito verificador del CUIL, CUIT o CDI no es válido (debería ser {CuilCuitArgentinoAttribute.CalcularVerificador(_cuilCuitLibre[..10])}).",
+                        new[] { nameof(CuilCuitLibre) });
                 }
             }
 

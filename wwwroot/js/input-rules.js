@@ -2,7 +2,11 @@
 // Solo ayudan a la UX: la autoridad es la validacion del servidor (Validation/ArgentinaValidationAttributes.cs).
 // Uso: data-rule="nombre" | "lugar" (como nombre pero admite digitos: "9 de Julio") | "dni" | "documento" | "telefono" | "monto" | "none" en el input.
 // nombre acepta data-max-words (default 3) y data-max-word (letras por palabra, default 10);
-// documento filtra como DNI solo si el select data-tipo="#Selector" vale DNI.
+// documento sigue al select data-tipo="#Selector": la opción elegida trae su regla (data-ident-numerico, data-ident-max,
+// data-ident-ejemplo; ver Views/Shared/_TipoDocumentoOpciones.cshtml). Numérico: solo dígitos hasta el máximo; si no,
+// letras y dígitos en mayúsculas. Sin esos datos vale como DNI si el tipo es DNI o está vacío y no filtra si es otro.
+// Con data-ident-pattern el campo además recibe el pattern del tipo (validación propia de la página) y, si no tiene ayuda,
+// data-msg-formato con la regla; con data-ident-ayuda="<id>" ese texto de ayuda muestra la regla del tipo elegido.
 // Los montos tambien se detectan por nombre de campo (precio, costo, monto, sueldo, anticipo, importe,
 // gastos); data-rule="none" los excluye. data-rule="monto-libre" (number) interpreta los separadores igual que monto, pero
 // sin tope ni restricción de signo: límites de crédito, ganancia en pesos y la cantidad de un ajuste de stock (el servidor
@@ -71,6 +75,53 @@
 
     function sanitizeDni(value) {
         return String(value || '').replace(/\D/g, '').slice(0, DNI_MAX);
+    }
+
+    // Regla del tipo de documento elegido en el select data-tipo; null = no se filtra.
+    function reglaDocumento(el) {
+        var sel = el.getAttribute('data-tipo');
+        var select = sel ? document.querySelector(sel) : null;
+        var opcion = select && select.options ? select.options[select.selectedIndex] : null;
+        var datos = opcion ? opcion.dataset : null;
+        if (datos && datos.identNumerico) {
+            return {
+                numerico: datos.identNumerico === 'true',
+                max: parseInt(datos.identMax, 10) || 20,
+                ejemplo: datos.identEjemplo || '',
+                patron: datos.identPatron || '',
+                texto: (datos.identAbrev || 'El documento') + ': ' + (datos.identRegla || '') + '.'
+            };
+        }
+        var tipo = String((sel ? (select || {}).value : 'DNI') || 'DNI').trim().toUpperCase();
+        return tipo === '' || tipo === 'DNI' ? { numerico: true, max: DNI_MAX, ejemplo: '', patron: '', texto: '' } : null;
+    }
+
+    function sanitizeDocumento(value, regla) {
+        var v = String(value || '');
+        v = regla.numerico ? v.replace(/\D/g, '') : v.toUpperCase().replace(/[^A-Z0-9]/g, '');
+        return v.slice(0, regla.max);
+    }
+
+    // maxlength, teclado y ejemplo según el tipo elegido: se recalculan al enfocar y al cambiar el tipo.
+    function atributosDocumento(el) {
+        var regla = reglaDocumento(el);
+        // Es un identificador, no texto: sin corrector ni autocorrección.
+        el.setAttribute('spellcheck', 'false');
+        el.setAttribute('autocorrect', 'off');
+        if (!regla) return;
+        el.setAttribute('maxlength', String(regla.max));
+        // Ayuda visible con la regla del tipo (data-ident-ayuda = id del texto), además del ejemplo del placeholder.
+        var ayuda = el.getAttribute('data-ident-ayuda');
+        var nodoAyuda = ayuda ? document.getElementById(ayuda) : null;
+        if (nodoAyuda && regla.texto) nodoAyuda.textContent = regla.texto;
+        el.setAttribute('inputmode', regla.numerico ? 'numeric' : 'text');
+        el.setAttribute('autocapitalize', regla.numerico ? 'off' : 'characters');
+        if (regla.ejemplo && el.hasAttribute('placeholder')) el.setAttribute('placeholder', 'Ej. ' + regla.ejemplo);
+        if (el.hasAttribute('data-ident-pattern') && regla.patron) {
+            el.setAttribute('pattern', regla.patron);
+            // Con la regla ya escrita en la ayuda, el mensaje de formato de la página no la repite.
+            if (!nodoAyuda) el.setAttribute('data-msg-formato', regla.texto);
+        }
     }
 
     // Texto: digitos y un unico separador decimal (, o .), hasta 2 decimales, tope MONTO_MAX.
@@ -496,13 +547,6 @@
         });
     }, true);
 
-    function esTipoDni(el) {
-        var sel = el.getAttribute('data-tipo');
-        var tipo = sel ? (document.querySelector(sel) || {}).value : 'DNI';
-        tipo = String(tipo || 'DNI').trim().toUpperCase();
-        return tipo === '' || tipo === 'DNI';
-    }
-
     function apply(el, value) {
         if (el.value === value) return;
         var pos = null;
@@ -526,8 +570,8 @@
         } else if (rule === 'dni') {
             apply(el, sanitizeDni(el.value));
         } else if (rule === 'documento') {
-            // Solo cuando el tipo elegido es DNI; otros tipos (CUIL, pasaporte...) no se filtran.
-            if (esTipoDni(el)) apply(el, sanitizeDni(el.value));
+            var regla = reglaDocumento(el);
+            if (regla) apply(el, sanitizeDocumento(el.value, regla));
         } else if (rule === 'telefono') {
             apply(el, sanitizeTelefono(el.value));
         } else if (/^monto/.test(rule)) {
@@ -544,13 +588,15 @@
     function onFocusIn(e) {
         var el = e.target;
         var rule = ruleOf(el);
+        // El tipo de documento puede cambiar entre un foco y otro: sus atributos se recalculan siempre.
+        if (rule === 'documento') atributosDocumento(el);
         if (!rule || el._irReady) return;
         el._irReady = true;
         if (rule === 'nombre' || rule === 'lugar') {
             el.setAttribute('autocapitalize', 'words');
-        } else if (rule === 'dni' || rule === 'documento') {
-            if (rule === 'dni' || esTipoDni(el)) el.setAttribute('maxlength', String(DNI_MAX));
-            el.setAttribute('inputmode', rule === 'dni' || esTipoDni(el) ? 'numeric' : 'text');
+        } else if (rule === 'dni') {
+            el.setAttribute('maxlength', String(DNI_MAX));
+            el.setAttribute('inputmode', 'numeric');
         } else if (rule === 'telefono') {
             el.setAttribute('maxlength', String(TEL_MAX));
             el.setAttribute('inputmode', 'tel');
@@ -574,6 +620,22 @@
 
     document.addEventListener('change', function (e) {
         if (e.isTrusted) e.target._irCambio = false;
+        // Al cambiar el tipo de documento, el número que lo sigue toma la regla del tipo nuevo (sin tocar lo escrito:
+        // lo que no cumpla lo marca el servidor o se corrige al seguir escribiendo).
+        var select = e.target;
+        if (!select || select.tagName !== 'SELECT' || !select.id) return;
+        document.querySelectorAll('input[data-rule="documento"][data-tipo]').forEach(function (el) {
+            if (document.querySelector(el.getAttribute('data-tipo')) === select) atributosDocumento(el);
+        });
+    }, true);
+
+    // «Descartar» (type="reset") vuelve el tipo al guardado sin disparar change: la regla se recalcula después del reset.
+    document.addEventListener('reset', function (e) {
+        var form = e.target;
+        if (!form || !form.querySelectorAll) return;
+        setTimeout(function () {
+            form.querySelectorAll('input[data-rule="documento"][data-tipo]').forEach(atributosDocumento);
+        }, 0);
     }, true);
 
     // Al salir del campo se avisa el monto que no se puede guardar y se quitan espacios sobrantes en los nombres.

@@ -13,8 +13,10 @@ namespace TheBuryProject.Tests.Integration;
 [Collection("HttpIntegration.4")]
 public class VentaContactoLibreTests
 {
-    [Fact]
-    public async Task Efectivo_ConfirmaFacturaYCaja_SinAltaNiVinculoPorDni_YNoDuplicaCobro()
+    [Theory]
+    [InlineData(null, "30111222")]
+    [InlineData("PASAPORTE", "AAA123456")]   // el tipo de documento viaja de la cotización a la venta y al comprobante
+    public async Task Efectivo_ConfirmaFacturaYCaja_SinAltaNiVinculoPorDni_YNoDuplicaCobro(string? tipo, string documento)
     {
         await using var factory = new CustomWebApplicationFactory();
         await factory.SeedTestUserAsync();
@@ -31,6 +33,7 @@ public class VentaContactoLibreTests
             db.AddRange(producto, apertura);
             await db.SaveChangesAsync();
             var cotizacion = CrearCotizacion(producto.Id);
+            (cotizacion.TipoDocumentoClienteLibre, cotizacion.DniClienteLibre) = (tipo, documento);
             db.Cotizaciones.Add(cotizacion);
             await db.SaveChangesAsync();
             cotizacionId = cotizacion.Id;
@@ -60,7 +63,8 @@ public class VentaContactoLibreTests
             Assert.Null(venta.ClienteId);
             Assert.Null(venta.Cliente);
             Assert.Equal("Ana Libre", venta.NombreClienteLibre);
-            Assert.Equal("30111222", venta.DniClienteLibre);
+            Assert.Equal(documento, venta.DniClienteLibre);
+            Assert.Equal(tipo, venta.TipoDocumentoClienteLibre);
             Assert.Equal("1122334455", venta.TelefonoClienteLibre);
             Assert.Equal(clientesAntes, await db.Clientes.CountAsync());
             Assert.Equal("Registrado", (await db.Clientes.SingleAsync()).Nombre);
@@ -70,10 +74,12 @@ public class VentaContactoLibreTests
             Assert.Equal(venta.TotalACobrar, movimiento.Monto);
             var comprobante = FacturaComprobanteBuilder.Build(Assert.Single(venta.Facturas));
             Assert.Equal("Ana Libre", comprobante.Cliente.Nombre);
-            Assert.Equal("30111222", comprobante.Cliente.Documento);
+            Assert.Equal(documento, comprobante.Cliente.Documento);
+            Assert.Equal(tipo, comprobante.Cliente.TipoDocumento);
             var model = await scope.ServiceProvider.GetRequiredService<IVentaService>().GetByIdAsync(venta.Id);
             Assert.Equal("Ana Libre", model!.ClienteNombre);
-            Assert.Equal("30111222", model.ClienteDocumento);
+            Assert.Equal(documento, model.ClienteDocumento);
+            Assert.Equal(tipo, model.ClienteTipoDocumento);
             var caja = await scope.ServiceProvider.GetRequiredService<ICajaService>().ObtenerDetallesAperturaAsync(aperturaId);
             Assert.NotNull(caja);
             var conciliacion = TheBuryProject.Services.CajaConciliacionBuilder.Build(caja!, null, true);

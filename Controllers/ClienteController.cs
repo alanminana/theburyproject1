@@ -93,6 +93,8 @@ namespace TheBuryProject.Controllers
 
                 filter.Clientes = viewModels;
                 filter.TotalResultados = total;
+                filter.PosiblesDuplicados = (await BuscarPosiblesDuplicadosSinFallarAsync(clientes.Select(c => c.Id).ToList()))
+                    .Keys.ToHashSet();
                 filter.PageNumber = paginaEfectiva; // clampeada si venía fuera de rango (§9 ERP-UI-STANDARD)
 
                 // La UI oculta "Editar"/"Eliminar" sin permiso, pero el gate real vive en el
@@ -417,6 +419,7 @@ namespace TheBuryProject.Controllers
                 await AplicarRestriccionConfigCreditoAsync(viewModel);
                 var cliente = _mapper.Map<Cliente>(viewModel);
                 await _clienteService.CreateAsync(cliente);
+                await AvisarPosibleDuplicadoAsync(cliente);
                 return Json(new { success = true, id = cliente.Id, nombre = cliente.NombreCompleto });
             }
             catch (InvalidOperationException ex)
@@ -451,6 +454,7 @@ namespace TheBuryProject.Controllers
                 await AplicarRestriccionConfigCreditoAsync(viewModel);
                 var cliente = _mapper.Map<Cliente>(viewModel);
                 await _clienteService.UpdateAsync(cliente, PuedeConfigurarCredito());
+                await AvisarPosibleDuplicadoAsync(cliente);
                 return Json(new { success = true, id = cliente.Id, nombre = cliente.NombreCompleto });
             }
             catch (InvalidOperationException ex)
@@ -767,8 +771,9 @@ namespace TheBuryProject.Controllers
 
                 // Clasificador puro de FASE 11C: resuelve situación/descripción efectivas
                 // (último éxito cuando el último intento falló) sin duplicar la regla acá.
+                var cuilEfectivo = CuilHelper.Efectivo(cliente.TipoDocumento, cliente.NumeroDocumento, cliente.CuilCuit);
                 var detalle = ClienteAptitudService.ConstruirBcraDetalle(
-                    cliente.CuilCuit,
+                    cuilEfectivo,
                     cliente.SituacionCrediticiaBcra,
                     cliente.SituacionCrediticiaConsultaOk,
                     cliente.SituacionCrediticiaDescripcion,
@@ -777,7 +782,7 @@ namespace TheBuryProject.Controllers
                     cliente.SituacionCrediticiaDescripcionUltimoExito,
                     cliente.SituacionCrediticiaUltimoExitoUtc);
 
-                var tieneCuil = !string.IsNullOrWhiteSpace(cliente.CuilCuit);
+                var tieneCuil = !string.IsNullOrWhiteSpace(cuilEfectivo);
                 var ultimoIntentoOk = cliente.SituacionCrediticiaConsultaOk == true;
                 var tieneUltimoExito = cliente.SituacionCrediticiaUltimoExitoUtc.HasValue
                     && cliente.SituacionCrediticiaBcraUltimoExito.HasValue;
@@ -834,6 +839,40 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        /// <summary>
+        /// Después de guardar desde el modal del listado (que recarga la página), avisa si el cliente quedó marcado como posible
+        /// duplicado. Desde el formulario completo no hace falta: se vuelve a la ficha, que lo muestra.
+        /// </summary>
+        private async Task AvisarPosibleDuplicadoAsync(Cliente cliente)
+        {
+            var duplicados = await BuscarPosiblesDuplicadosSinFallarAsync(new[] { cliente.Id });
+            if (!duplicados.TryGetValue(cliente.Id, out var otros))
+                return;
+
+            var otro = otros[0];
+            TempData["Warning"] =
+                $"{cliente.Apellido}, {cliente.Nombre} se guardó, pero puede ser la misma persona que {otro.Apellido}, {otro.Nombre} " +
+                $"({TiposDocumentoIdentidad.Texto(otro.TipoDocumento, otro.NumeroDocumento)}). Quedó marcado como posible duplicado: " +
+                "revisalo en su ficha.";
+        }
+
+        /// <summary>
+        /// La marca de posible duplicado es solo un aviso: si su consulta falla, se registra y la pantalla (o el guardado, que ya se
+        /// hizo) sigue sin marca, en vez de mostrarse como error.
+        /// </summary>
+        private async Task<IReadOnlyDictionary<int, IReadOnlyList<Cliente>>> BuscarPosiblesDuplicadosSinFallarAsync(IReadOnlyCollection<int> ids)
+        {
+            try
+            {
+                return await _clienteService.BuscarPosiblesDuplicadosAsync(ids);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "No se pudo buscar posibles clientes duplicados ({Cantidad} clientes)", ids.Count);
+                return new Dictionary<int, IReadOnlyList<Cliente>>();
+            }
+        }
+
         private async Task<ClienteDetalleViewModel> ConstructDetalleViewModel(Cliente cliente, string? tab)
         {
             var detalleViewModel = new ClienteDetalleViewModel
@@ -841,6 +880,12 @@ namespace TheBuryProject.Controllers
                 TabActivo = tab ?? "informacion",
                 Cliente = _mapper.Map<ClienteViewModel>(cliente)
             };
+
+            if ((await BuscarPosiblesDuplicadosSinFallarAsync(new[] { cliente.Id })).TryGetValue(cliente.Id, out var duplicados))
+                detalleViewModel.PosiblesDuplicados = duplicados
+                    .Select(o => new ClientePosibleDuplicadoViewModel(
+                        o.Id, $"{o.Apellido}, {o.Nombre}", TiposDocumentoIdentidad.Texto(o.TipoDocumento, o.NumeroDocumento)))
+                    .ToList();
 
             detalleViewModel.Documentos = await _documentoService.GetByClienteIdAsync(cliente.Id);
             detalleViewModel.CreditosActivos = await _creditoService.GetByClienteIdAsync(cliente.Id);
@@ -932,7 +977,8 @@ namespace TheBuryProject.Controllers
 
         private void CargarDropdowns()
         {
-            ViewBag.TiposDocumento = new SelectList(DropdownConstants.TiposDocumento);
+            // Filtro del listado: la abreviatura, como la columna y el chip (el nombre largo no entra en el filtro angosto).
+            ViewBag.TiposDocumento = new SelectList(TiposDocumentoIdentidad.Todos, nameof(TiposDocumentoIdentidad.Tipo.Codigo), nameof(TiposDocumentoIdentidad.Tipo.Abreviatura));
             ViewBag.EstadosCiviles = new SelectList(DropdownConstants.EstadosCiviles);
             ViewBag.TiposEmpleo = new SelectList(DropdownConstants.TiposEmpleo);
             ViewBag.Provincias = new SelectList(DropdownConstants.Provincias);
@@ -1041,12 +1087,13 @@ namespace TheBuryProject.Controllers
                 clienteId = c.ClienteId,
                 nombreCompleto = c.NombreCompleto,
                 numeroDocumento = c.NumeroDocumento,
+                tipoDocumento = TiposDocumentoIdentidad.Abreviatura(c.TipoDocumento),
                 puntajeCliente = c.PuntajeCliente,
                 fuentePuntaje = c.FuentePuntaje,
                 activo = c.Activo,
                 cantidadCompras = c.CantidadCompras,
                 garantiasActivas = c.GarantiasActivas,
-                display = $"{c.NombreCompleto} — DNI {c.NumeroDocumento} — Puntaje {c.PuntajeCliente}"
+                display = $"{c.NombreCompleto} — {TiposDocumentoIdentidad.Texto(c.TipoDocumento, c.NumeroDocumento)} — Puntaje {c.PuntajeCliente}"
             });
 
             return Json(resultado);

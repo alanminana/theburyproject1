@@ -22,12 +22,9 @@
     var urlActual = Context.Request.Path + Context.Request.QueryString;
     var volverUrl = ViewData["ReturnUrl"] as string;
 
-    // MoraService arma NombreCliente con ToDisplayName() ("Apellido, Nombre - DNI: {doc}") y además
+    // MoraService arma NombreCliente con ToDisplayName() ("Apellido, Nombre - {tipo}: {doc}") y además
     // envía DocumentoCliente: se quita el sufijo para no mostrar el documento dos veces.
-    var nombre = Model.NombreCliente ?? string.Empty;
-    var sufijoDoc = " - DNI: " + Model.DocumentoCliente;
-    if (!string.IsNullOrWhiteSpace(Model.DocumentoCliente) && nombre.EndsWith(sufijoDoc, StringComparison.Ordinal))
-        nombre = nombre[..^sufijoDoc.Length];
+    var nombre = TheBuryProject.Helpers.ClienteFormatting.QuitarSufijoDocumento(Model.NombreCliente, Model.DocumentoCliente);
     if (string.IsNullOrWhiteSpace(nombre)) nombre = "Cliente sin nombre";
 
     string ClaseBadge(string color) => color switch

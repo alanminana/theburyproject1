@@ -139,7 +139,8 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("empresa.jurisdiccion", empresa.Jurisdiccion);
             ctx.Set("empresa.nombreComercial", string.IsNullOrWhiteSpace(empresa.NombreComercial) ? empresa.Nombre : empresa.NombreComercial);
             ctx.Set("empresa.titular", empresa.Nombre);
-            ctx.Set("empresa.titularDni", NumeroDocumentoTexto("DNI", empresa.Dni)); // se guarda sin puntos y se imprime como el del comprador
+            ctx.Set("empresa.titularDni", NumeroDocumentoTexto(empresa.TipoDocumento, empresa.Dni)); // se guarda sin puntos y se imprime como el del comprador
+            ctx.Set("empresa.titularTipoDocumento", TipoDocumentoTitular(empresa.TipoDocumento));
             ctx.Set("empresa.direccionCompleta", string.IsNullOrWhiteSpace(empresa.DomicilioCompleto) ? empresa.Domicilio : empresa.DomicilioCompleto);
             ctx.Set("empresa.localidad", empresa.Ciudad);
             // Datos de empresa que no son variables de plantilla pero que el contexto necesita más adelante.
@@ -158,7 +159,8 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("empresa.jurisdiccion", p?.Jurisdiccion);
             ctx.Set("empresa.nombreComercial", p?.NombreVendedor);
             ctx.Set("empresa.titular", p?.NombreVendedor);
-            ctx.Set("empresa.titularDni", NumeroDocumentoTexto("DNI", p?.DniVendedor));
+            ctx.Set("empresa.titularDni", NumeroDocumentoTexto(p?.TipoDocumentoVendedor, p?.DniVendedor));
+            ctx.Set("empresa.titularTipoDocumento", TipoDocumentoTitular(p?.TipoDocumentoVendedor));
             ctx.Set("empresa.direccionCompleta", p?.DomicilioVendedor);
             ctx.Set("empresa.localidad", p?.CiudadFirma);
         }
@@ -174,7 +176,7 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("cliente.tipoDocumento", c == null ? null : TipoDocumentoTexto(c.TipoDocumento));
             ctx.Set("cliente.dni", c?.NumeroDocumento);
             ctx.Set("cliente.numeroDocumento", c == null ? null : NumeroDocumentoTexto(c.TipoDocumento, c.NumeroDocumento));
-            ctx.Set("cliente.cuit", c?.CuilCuit);
+            ctx.Set("cliente.cuit", CuilHelper.Efectivo(c?.TipoDocumento, c?.NumeroDocumento, c?.CuilCuit));
             ctx.Set("cliente.direccion", c?.Domicilio);
             ctx.Set("cliente.direccionCompleta", c == null ? null : DireccionCompleta(c.Domicilio, c.Localidad, c.CodigoPostal));
             ctx.Set("cliente.localidad", c?.Localidad);
@@ -189,17 +191,19 @@ namespace TheBuryProject.Services.Documentos
         public static string NombreParaDocumento(string? apellido, string? nombre)
             => string.Join(' ', new[] { apellido, nombre }.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x!.Trim()));
 
-        public static string TipoDocumentoTexto(string? tipo)
-            => string.Equals(tipo?.Trim(), "DNI", StringComparison.OrdinalIgnoreCase) ? "D.N.I." : (tipo ?? string.Empty).Trim();
+        /// <summary>«D.N.I.», «L.E.», «L.C.», «C.I.», «Pasaporte», «Documento extranjero», «CUIT», «CUIL» o «CDI» (vacío = D.N.I.);
+        /// un tipo fuera del catálogo se imprime tal cual.</summary>
+        public static string TipoDocumentoTexto(string? tipo) => TiposDocumentoIdentidad.TextoImpreso(tipo);
 
-        /// <summary>Un DNI de solo dígitos se imprime con puntos (7.701.419); cualquier otro documento, tal cual.</summary>
-        public static string NumeroDocumentoTexto(string? tipo, string? numero)
-        {
-            var n = (numero ?? string.Empty).Trim();
-            if (string.Equals(tipo?.Trim(), "DNI", StringComparison.OrdinalIgnoreCase) && n.Length is >= 6 and <= 9 && n.All(char.IsDigit))
-                return long.Parse(n, CultureInfo.InvariantCulture).ToString("#,##0", CultureInfo.GetCultureInfo("es-AR"));
-            return n;
-        }
+        /// <summary>
+        /// Titular de la empresa o vendedor: un DNI (o sin tipo) se sigue imprimiendo «DNI», como antes de los tipos de documento;
+        /// los demás, igual que el del comprador («L.E.», «Pasaporte», «Documento extranjero»).
+        /// </summary>
+        private static string TipoDocumentoTitular(string? tipo) =>
+            TiposDocumentoIdentidad.BuscarODni(tipo)?.Codigo == TiposDocumentoIdentidad.Dni ? "DNI" : TiposDocumentoIdentidad.TextoImpreso(tipo);
+
+        /// <summary>DNI, LE y LC de solo dígitos se imprimen con puntos (7.701.419); cualquier otro documento, tal cual.</summary>
+        public static string NumeroDocumentoTexto(string? tipo, string? numero) => TiposDocumentoIdentidad.NumeroParaMostrar(tipo, numero);
 
         /// <summary>"9 DE JULIO SEC QUINTAS N°: S/N - ABBOTT (7228)": domicilio, localidad y código postal cuando existen.</summary>
         public static string DireccionCompleta(string? domicilio, string? localidad, string? codigoPostal)
@@ -222,8 +226,11 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("fiador.existe", g != null);
             ctx.Set("fiador.nombreCompleto", g == null ? null : (gc != null ? NombreParaDocumento(gc.Apellido, gc.Nombre) : NombreParaDocumento(g.Apellido, g.Nombre)));
             ctx.Set("fiador.dni", g == null ? null : numero);
-            ctx.Set("fiador.tipoDocumento", g == null ? null : TipoDocumentoTexto(tipo));
-            ctx.Set("fiador.numeroDocumento", g == null ? null : NumeroDocumentoTexto(tipo, numero));
+            // Un fiador que no es cliente puede no tener tipo (la columna lo admite): se imprime como lo hacía el contrato por
+            // defecto, «D.N.I.» con el número tal cual, para que el texto con {{fiador.tipoDocumento}} no quede «y  N° …».
+            var sinTipo = string.IsNullOrWhiteSpace(tipo);
+            ctx.Set("fiador.tipoDocumento", g == null ? null : sinTipo ? "D.N.I." : TipoDocumentoTexto(tipo));
+            ctx.Set("fiador.numeroDocumento", g == null ? null : sinTipo ? (numero ?? string.Empty).Trim() : NumeroDocumentoTexto(tipo, numero));
             ctx.Set("fiador.direccion", g == null ? null : domicilio);
             ctx.Set("fiador.direccionCompleta", g == null ? null : DireccionCompleta(domicilio, gc?.Localidad, gc?.CodigoPostal));
             ctx.Set("fiador.relacion", g?.Relacion);
@@ -786,6 +793,7 @@ namespace TheBuryProject.Services.Documentos
             else
             {
                 ctx.Set("cliente.nombreCompleto", cot.NombreClienteLibre);
+                ctx.Set("cliente.tipoDocumento", cot.DniClienteLibre == null ? null : TipoDocumentoTexto(cot.TipoDocumentoClienteLibre));
                 ctx.Set("cliente.dni", cot.DniClienteLibre);
                 ctx.Set("cliente.numeroDocumento", cot.DniClienteLibre);
                 ctx.Set("cliente.telefono", cot.TelefonoClienteLibre);

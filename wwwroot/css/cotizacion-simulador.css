@@ -222,6 +222,11 @@ body:has(.cotz-pantalla) #main-content {
     margin-block-start: 0;
 }
 
+/* Contacto sin registrar: el tipo de documento más largo («Libreta de Enrolamiento (LE)») tiene que leerse entero. */
+.cotz-plegado__cuerpo.erp-campos.cotz-contacto-libre {
+    grid-template-columns: repeat(auto-fit, minmax(min(16.5rem, 100%), 1fr));
+}
+
 .cotz-opciones,
 .cotz-acciones {
     display: flex;

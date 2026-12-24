@@ -1,5 +1,5 @@
 {
-  "ultimaMigracion": "20261209164330_Moneda_A10_AutorizacionInstalacionDolares",
+  "ultimaMigracion": "20261223181742_AddClienteTiempoTrabajo",
   "grupos": [
     {
       "severidad": "cosmética",

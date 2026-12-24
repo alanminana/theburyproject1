@@ -55,6 +55,8 @@ namespace TheBuryProject.ViewModels
         public int Id { get; set; }
         public string Nombre { get; set; } = string.Empty;
         public string Documento { get; set; } = string.Empty;
+        /// <summary>Tipo de <see cref="Documento"/> (TiposDocumentoIdentidad); vacío = DNI.</summary>
+        public string? TipoDocumento { get; set; }
         public string? Telefono { get; set; }
         public string? Domicilio { get; set; }
     }

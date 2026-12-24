@@ -614,6 +614,7 @@ namespace TheBuryProject.Services
                     Nombre = datos.Plantilla.NombreVendedor,
                     Domicilio = datos.Plantilla.DomicilioVendedor,
                     DNI = datos.Plantilla.DniVendedor,
+                    TipoDocumento = datos.Plantilla.DniVendedor == null ? null : datos.Plantilla.TipoDocumentoVendedor,
                     CUIT = datos.Plantilla.CuitVendedor,
                     CiudadFirma = datos.Plantilla.CiudadFirma,
                     Jurisdiccion = datos.Plantilla.Jurisdiccion,
@@ -628,7 +629,8 @@ namespace TheBuryProject.Services
                 {
                     NombreCompleto = cliente.ToDisplayName(),
                     DNI = cliente.NumeroDocumento,
-                    CUITCUIL = cliente.CuilCuit,
+                    TipoDocumento = cliente.TipoDocumento,
+                    CUITCUIL = CuilHelper.Efectivo(cliente.TipoDocumento, cliente.NumeroDocumento, cliente.CuilCuit),
                     Domicilio = cliente.Domicilio,
                     Localidad = cliente.Localidad ?? string.Empty,
                     Telefono = cliente.Telefono
@@ -639,6 +641,7 @@ namespace TheBuryProject.Services
                     {
                         NombreCompleto = garanteCliente?.ToDisplayName() ?? garante.ToDisplayName(),
                         DNI = garanteCliente?.NumeroDocumento ?? garante.NumeroDocumento ?? string.Empty,
+                        TipoDocumento = garanteCliente != null ? garanteCliente.TipoDocumento : garante.TipoDocumento,
                         Domicilio = garanteCliente?.Domicilio ?? garante.Domicilio ?? string.Empty,
                         Relacion = garante.Relacion
                     },
@@ -965,6 +968,8 @@ namespace TheBuryProject.Services
             var vendedorCuit     = snapshot.Vendedor.CUIT ?? string.Empty;
             var compradorNombre  = snapshot.Comprador.NombreCompleto;
             var compradorDni     = snapshot.Comprador.DNI;
+            // «DNI», «LE», «Pasaporte», «CUIT»…; un contrato anterior sin tipo es DNI.
+            var compradorTipoDoc = TiposDocumentoIdentidad.Abreviatura(snapshot.Comprador.TipoDocumento);
             var compradorCuil    = snapshot.Comprador.CUITCUIL ?? string.Empty;
             var compradorDom     = snapshot.Comprador.Domicilio;
             var compradorLocal   = snapshot.Comprador.Localidad;
@@ -997,6 +1002,7 @@ namespace TheBuryProject.Services
                 ["{{Vendedor.CUIT}}"]             = vendedorCuit,
                 ["{{Comprador.NombreCompleto}}"]  = compradorNombre,
                 ["{{Comprador.DNI}}"]             = compradorDni,
+                ["{{Comprador.TipoDocumento}}"]   = compradorTipoDoc,
                 ["{{Comprador.CUITCUIL}}"]        = compradorCuil,
                 ["{{Comprador.Domicilio}}"]       = compradorDom,
                 ["{{Comprador.Localidad}}"]       = compradorLocal,
@@ -1028,6 +1034,7 @@ namespace TheBuryProject.Services
                 ["{{VENDEDOR_CUIT}}"]             = vendedorCuit,
                 ["{{COMPRADOR_NOMBRE}}"]          = compradorNombre,
                 ["{{COMPRADOR_DNI}}"]             = compradorDni,
+                ["{{COMPRADOR_TIPO_DOCUMENTO}}"]  = compradorTipoDoc,
                 ["{{COMPRADOR_CUIL}}"]            = compradorCuil,
                 ["{{COMPRADOR_DOMICILIO}}"]       = compradorDom,
                 ["{{COMPRADOR_LOCALIDAD}}"]       = compradorLocal,

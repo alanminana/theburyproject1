@@ -443,7 +443,9 @@ public sealed partial class CotizacionConversionServiceTests : IDisposable
     public async Task Preview_CotizacionConFechaVencimientoPasada_BloqueaConversion()
     {
         var cotizacion = CotizacionEmitida(conCliente: true);
-        cotizacion.FechaVencimiento = DateTime.UtcNow.AddDays(-1);
+        // Ayer en el día comercial argentino (el que compara el servicio): con «UtcNow - 1 día», entre las 21 y las 24 h de Argentina
+        // la fecha todavía caía en el día de hoy y la cotización no figuraba vencida.
+        cotizacion.FechaVencimiento = RelojComercial.Sistema.InicioDiaComercial.AddDays(-1);
         _context.Cotizaciones.Add(cotizacion);
         await _context.SaveChangesAsync();
 

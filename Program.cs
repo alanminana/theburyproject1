@@ -465,7 +465,9 @@ if (args.Contains("--migrate"))
 }
 
 // 7.3 Modo `--configurar-documentos`: crea (idempotente, sin pisar lo existente) la configuración documental de la venta a
-// crédito (tipos, plantillas v1, paquete "Documentación de Crédito" y reglas) y termina. No corre al iniciar la app.
+// crédito (tipos, plantillas v1, paquete "Documentación de Crédito" y reglas) y termina. No corre al iniciar la app. Lo único
+// que cambia de lo existente: una plantilla que sigue con un texto por defecto anterior, sin editar, recibe una versión nueva
+// con el texto corregido (la anterior queda en el historial; ver DocumentoConfiguracionCredito.ActualizarTextosPorDefectoAsync).
 if (args.Contains("--configurar-documentos"))
 {
     using var scopeDocumentos = app.Services.CreateScope();
