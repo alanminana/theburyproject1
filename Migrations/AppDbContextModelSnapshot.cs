@@ -1831,6 +1831,9 @@ namespace TheBuryProject.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<int>("CondicionIva")
+                        .HasColumnType("int");
+
                     b.Property<string>("ConyugeNombreCompleto")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");

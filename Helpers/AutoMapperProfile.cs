@@ -204,6 +204,8 @@ namespace TheBuryProject.Helpers
                     .Sum(c => c.SaldoPendienteUsd ?? 0m)));
 
             CreateMap<ClienteViewModel, Cliente>()
+                // Sin condición elegida (no debería pasar la validación) queda pendiente: nunca consumidor final por omisión.
+                .ForMember(d => d.CondicionIva, o => o.MapFrom(s => s.CondicionIva ?? CondicionIvaCliente.PendienteDeterminar))
                 .ForMember(d => d.Telefono, o => o.MapFrom(s => s.Telefono ?? string.Empty))
                 .ForMember(d => d.Domicilio, o => o.MapFrom(s => s.Domicilio ?? string.Empty))
                 .ForMember(d => d.Creditos, o => o.Ignore())

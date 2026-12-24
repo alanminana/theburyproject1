@@ -263,7 +263,7 @@ namespace TheBuryProject.Controllers
             ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
             CargarDropdowns();
             await CargarPerfilesCredito();
-            return View("Create_tw", new ClienteViewModel());
+            return View("Create_tw", new ClienteViewModel { CondicionIva = await _clienteService.ObtenerCondicionIvaPorDefectoAsync() });
         }
 
         [HttpPost]
@@ -383,7 +383,7 @@ namespace TheBuryProject.Controllers
         {
             CargarDropdowns();
             await CargarPerfilesCredito();
-            return PartialView("_ClienteFormPartial", new ClienteViewModel());
+            return PartialView("_ClienteFormPartial", new ClienteViewModel { CondicionIva = await _clienteService.ObtenerCondicionIvaPorDefectoAsync() });
         }
 
         [HttpGet]

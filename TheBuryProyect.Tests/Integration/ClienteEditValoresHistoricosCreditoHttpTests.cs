@@ -71,6 +71,7 @@ public class ClienteEditValoresHistoricosCreditoHttpTests : IClassFixture<Custom
             ["Apellido"] = "Credito",
             ["Nombre"] = "Historico",
             ["Domicilio"] = "Calle 1",
+            ["CondicionIva"] = "ConsumidorFinal",
             ["Telefono"] = telefono,
             ["NivelRiesgo"] = ((int)NivelRiesgoCredito.AprobadoTotal).ToString(),
             ["MontoMinimoPersonalizado"] = "5000",

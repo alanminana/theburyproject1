@@ -184,7 +184,9 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("cliente.telefono", c?.Telefono);
             ctx.Set("cliente.email", c?.Email);
             ctx.Set("cliente.codigo", c == null ? null : FormatoArgentino.Codigo(c.Id));
-            ctx.Set("cliente.condicionFiscal", condicionFiscal);
+            // La condición es la del cliente (DEC-12); la de la empresa solo queda para un documento sin cliente.
+            // Una condición pendiente no se imprime.
+            ctx.Set("cliente.condicionFiscal", c == null ? condicionFiscal : CondicionesIva.TextoParaDocumento(c.CondicionIva));
         }
 
         /// <summary>"Apellido Nombre", como se imprime en los comprobantes (sin el documento que agrega ToDisplayName).</summary>

@@ -1242,6 +1242,7 @@ else
                     <div class="kv-row"><dt>Nombre completo</dt><dd>@clienteNombre</dd></div>
                     <div class="kv-row"><dt>Documento</dt><dd class="mono">@TiposDocumentoIdentidad.Texto(c.TipoDocumento, c.NumeroDocumento)</dd></div>
                     <div class="kv-row"><dt>CUIL / CUIT</dt><dd class="mono">@Dash(tieneCuil ? c.CuilCuit : null)</dd></div>
+                    <div class="kv-row"><dt>Condición frente al IVA</dt><dd>@(c.CondicionIva is { } condicionIva ? CondicionesIva.Texto(condicionIva) : "-")</dd></div>
                     <div class="kv-row"><dt>Fecha de nacimiento</dt><dd>@(c.FechaNacimiento.HasValue ? c.FechaNacimiento.Value.ToString("dd/MM/yyyy") : "-")@(c.Edad.HasValue ? $" · {c.Edad} anos" : string.Empty)</dd></div>
                     <div class="kv-row"><dt>Estado civil</dt><dd>@Dash(c.EstadoCivil)</dd></div>
                     <div class="kv-row"><dt>Conyuge</dt><dd>@Dash(c.ConyugeNombreCompleto)</dd></div>

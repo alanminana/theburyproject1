@@ -1098,4 +1098,51 @@ public class ClienteServiceTests : IDisposable
         Assert.True(creado.Id > 0);
         Assert.Empty(await _service.BuscarPosiblesDuplicadosAsync(new[] { creado.Id }));
     }
+
+    // -------------------------------------------------------------------------
+    // Condición frente al IVA (DEC-12)
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task Update_GuardaLaCondicionIva()
+    {
+        var cliente = await SeedClienteAsync();
+        var actualizado = new Cliente
+        {
+            Id = cliente.Id,
+            RowVersion = cliente.RowVersion,
+            Nombre = cliente.Nombre,
+            Apellido = cliente.Apellido,
+            TipoDocumento = cliente.TipoDocumento,
+            NumeroDocumento = cliente.NumeroDocumento,
+            CondicionIva = CondicionIvaCliente.Monotributista,
+            Activo = true
+        };
+
+        await _service.UpdateAsync(actualizado);
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(CondicionIvaCliente.Monotributista, (await _context.Clientes.FirstAsync(c => c.Id == cliente.Id)).CondicionIva);
+    }
+
+    [Theory]
+    [InlineData("Consumidor Final", CondicionIvaCliente.ConsumidorFinal)]
+    [InlineData("Responsable Inscripto", CondicionIvaCliente.ResponsableInscripto)]
+    [InlineData("texto que no es una condición", null)]
+    [InlineData(null, null)]
+    public async Task CondicionPorDefecto_TraduceLaDeLaEmpresa(string? texto, CondicionIvaCliente? esperada)
+    {
+        _context.EmpresasConfiguracion.Add(new EmpresaConfiguracion
+        {
+            Nombre = "Empresa", Domicilio = "Calle 1", Ciudad = "Ciudad", Jurisdiccion = "Jurisdicción",
+            CondicionFiscalClientePorDefecto = texto
+        });
+        await _context.SaveChangesAsync();
+
+        Assert.Equal(esperada, await _service.ObtenerCondicionIvaPorDefectoAsync());
+    }
+
+    [Fact]
+    public async Task CondicionPorDefecto_SinEmpresaConfigurada_EsNull() =>
+        Assert.Null(await _service.ObtenerCondicionIvaPorDefectoAsync());
 }
