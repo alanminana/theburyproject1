@@ -4290,3 +4290,22 @@ descartar) y unitarias de la lectura de celdas. Chromium a 390, 768, 1366 y 1920
 anteriores), vista previa de clientes y de productos, planilla sin nada para cambiar, archivo ajeno, diálogo de confirmación (también abierto
 directamente en teléfono), cancelar (el foco vuelve a «Aplicar»), resultado, descartada, foco visible del campo de archivo con el teclado.
 Sin desborde ni errores de consola. Queda la aceptación del propietario y un lector de pantalla real.
+
+### Costo sin cargar en pantallas cerradas (2026-12-24, misma tanda)
+
+Los productos importados entran con costo 0 («Sin costo», DEC-02: un costo desconocido nunca se trata como cero). Cambios acotados, con la
+convención D-15 que ya usaban reportes, catálogo, valoración y kardex:
+- **Inventario / modal de edición** (`producto-precio-calculo.js`): sin costo, «Ganancia %» y «Ganancia en pesos» quedan vacíos con el texto
+  «Sin costo» en vez de mostrar el precio entero como ganancia. Al cargar el costo, el precio de venta no cambia (antes pasaba a ser igual al
+  costo, porque el margen era 0 %): se calcula la ganancia. Prueba del arnés `producto-editar-costo-real` (falla con el script anterior).
+- **Inventario / alertas** (`Criticos`, `Estadisticas`): «Valor en riesgo» agrega «Quedan fuera N sin costo registrado.» y la fila muestra
+  «Sin costo». Regla local `.inv-resumen dd .inv-ayuda-texto` (en su línea, peso normal): `.inv-sub` no sirve porque corta con puntos
+  suspensivos.
+- **Mercado Libre / `Listing`**: sin costo, «Costo del producto» dice «Sin costo» y «Ganancia estimada» «Sin costo cargado».
+- **Lotes de precios / vista previa**: el margen sin costo se muestra «—» (la vista ya lo admitía; el servicio guardaba 0).
+
+**Validación.** Chromium a 390, 768, 1366 y 1920 sobre una base descartable con el paquete sintético: modal (abrir un importado y cargarle
+el costo: el precio queda en 101.500, ganancia 41.500, margen 69,17 %), Productos críticos y Estadísticas con dos productos sin costo y uno
+con costo. Sin desborde ni errores de consola, log sin errores. `Listing` de Mercado Libre: **no renderizada** (exige una publicación);
+cubierta por la prueba unitaria del desglose y la compilación de Razor. Siguen con $ 0 o 0 %, como antes: listas de precios, «Fijar precio»,
+historial de precios y su Excel, ficha del proveedor, precios en dólares y la columna «Costo de ficha» del Excel de valoración.
