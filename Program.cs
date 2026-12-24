@@ -217,6 +217,7 @@ builder.Services.AddScoped<TheBuryProject.Services.ImportacionMaestros.Importado
 builder.Services.AddScoped<TheBuryProject.Services.CalidadDatos.CalidadDatosService>();
 builder.Services.AddScoped<TheBuryProject.Services.CalidadDatos.CorreccionCsvService>();
 builder.Services.AddScoped<TheBuryProject.Services.Planillas.PlanillaService>();
+builder.Services.AddScoped<TheBuryProject.Services.Planillas.ListadosPlanillaService>();
 builder.Services.AddScoped<IGaranteService, GaranteService>();
 builder.Services.AddScoped<IClienteReferenciaService, ClienteReferenciaService>();
 builder.Services.AddScoped<ICuentaPorPagarService, CuentaPorPagarService>();
