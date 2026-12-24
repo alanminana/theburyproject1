@@ -97,6 +97,22 @@ namespace TheBuryProject.Controllers
                     .Keys.ToHashSet();
                 filter.PageNumber = paginaEfectiva; // clampeada si venía fuera de rango (§9 ERP-UI-STANDARD)
 
+                // Por defecto se ocultan los inactivos: si no quedó ningún activo, el listado vacío dice cuántos inactivos
+                // coinciden en lugar de «No hay clientes registrados».
+                if (total == 0 && EstadoActividadListado.EsPorDefecto(filter.Estado))
+                {
+                    var (_, inactivos, _) = await _clienteService.SearchPagedAsync(
+                        searchTerm: filter.SearchTerm,
+                        tipoDocumento: filter.TipoDocumento,
+                        soloActivos: false,
+                        conCreditosActivos: filter.ConCreditosActivos,
+                        puntajeMinimo: filter.PuntajeMinimo,
+                        nivelRiesgo: filter.NivelRiesgoFiltro,
+                        page: 1,
+                        pageSize: 1);
+                    filter.InactivosOcultos = inactivos;
+                }
+
                 // La UI oculta "Editar"/"Eliminar" sin permiso, pero el gate real vive en el
                 // controller ([PermisoRequerido] en Edit/Delete): ocultar un botón no reemplaza
                 // esa verificación, solo evita ofrecer una acción que el backend va a rechazar.

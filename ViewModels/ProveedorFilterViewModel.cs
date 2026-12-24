@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc.Rendering;
+using TheBuryProject.Helpers;
 
 namespace TheBuryProject.ViewModels
 {
@@ -8,7 +9,11 @@ namespace TheBuryProject.ViewModels
     public class ProveedorFilterViewModel
     {
         public string? SearchTerm { get; set; }
-        public bool SoloActivos { get; set; }
+
+        /// <summary>«activos» (por defecto), «inactivos» o «todos». Ver <see cref="EstadoActividadListado"/>.</summary>
+        public string? Estado { get; set; }
+
+        public string EstadoEfectivo => EstadoActividadListado.Normalizar(Estado);
         public string? OrderBy { get; set; }
         public string? OrderDirection { get; set; }
 
@@ -16,6 +21,12 @@ namespace TheBuryProject.ViewModels
         /// <summary>Total del filtro aplicado (todas las páginas), no solo los de la página actual.</summary>
         public int TotalResultados { get; set; }
         public int TotalActivos { get; set; }
+
+        /// <summary>
+        /// Con el estado por defecto y ningún activo en el resultado: cuántos inactivos coinciden con la búsqueda, para que el
+        /// listado vacío no diga «Todavía no cargaste proveedores» cuando solo están ocultos.
+        /// </summary>
+        public int InactivosOcultos { get; set; }
         public int PageNumber { get; set; } = 1;
         public int PageSize { get; set; } = 25;
 

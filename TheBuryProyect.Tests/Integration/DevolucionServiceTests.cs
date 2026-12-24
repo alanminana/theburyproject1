@@ -1525,6 +1525,28 @@ public partial class DevolucionServiceTests : IDisposable
         Assert.True(devPersistida.RequiereRMA);
     }
 
+    // 2026-12-24, pedido del propietario: un proveedor inactivo no recibe reclamos nuevos.
+    [Fact]
+    public async Task CrearRMA_ConProveedorInactivo_SeRechazaYLaDevolucionQuedaSinReclamo()
+    {
+        var cliente = await SeedClienteAsync();
+        var producto = await SeedProductoAsync();
+        var venta = await SeedVentaConDetalleAsync(cliente.Id, producto.Id, 5);
+        var dev = await SeedDevolucionAsync(venta.Id, cliente.Id, estado: EstadoDevolucion.Aprobada);
+
+        var proveedor = new Proveedor { Cuit = "20123456786", RazonSocial = "Proveedor inactivo sintético", Activo = false };
+        _context.Proveedores.Add(proveedor);
+        await _context.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CrearRMAAsync(
+            new RMA { DevolucionId = dev.Id, ProveedorId = proveedor.Id, MotivoSolicitud = "Producto defectuoso" }, dev.RowVersion));
+
+        Assert.Equal("El proveedor está inactivo: no se puede hacerle un reclamo. Si corresponde, reactivalo desde su ficha.", ex.Message);
+        _context.ChangeTracker.Clear();
+        Assert.False(await _context.RMAs.AnyAsync(r => r.DevolucionId == dev.Id));
+        Assert.False((await _context.Devoluciones.AsNoTracking().SingleAsync(d => d.Id == dev.Id)).RequiereRMA);
+    }
+
     // -------------------------------------------------------------------------
     // ObtenerDiasDesdeVentaAsync
     // -------------------------------------------------------------------------

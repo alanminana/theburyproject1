@@ -74,6 +74,21 @@ public sealed class RestriccionesOperativasTests : IDisposable
     }
 
     [Fact]
+    public async Task ProveedorInactivo_SeRechaza_YElActivoOInexistentePasa()
+    {
+        var activo = new Proveedor { Cuit = "30123456781", RazonSocial = "Proveedor activo sintético" };
+        var inactivo = new Proveedor { Cuit = "20123456786", RazonSocial = "Proveedor inactivo sintético", Activo = false };
+        _db.Proveedores.AddRange(activo, inactivo);
+        await _db.SaveChangesAsync();
+
+        await RestriccionesOperativas.ExigirProveedorActivoAsync(_db, activo.Id, "crearle una orden de compra");
+        await RestriccionesOperativas.ExigirProveedorActivoAsync(_db, 999_999, "crearle una orden de compra");
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => RestriccionesOperativas.ExigirProveedorActivoAsync(_db, inactivo.Id, "crearle una orden de compra"));
+        Assert.Equal("El proveedor está inactivo: no se puede crearle una orden de compra. Si corresponde, reactivalo desde su ficha.", ex.Message);
+    }
+
+    [Fact]
     public async Task ProductosInactivos_SeNombranHastaCinco()
     {
         var productos = await ProductosAsync(true, false, false, false, false, false, false);

@@ -26,10 +26,11 @@ namespace TheBuryProject.Services.Interfaces
 
         /// <summary>
         /// Misma búsqueda que <see cref="SearchAsync"/>, pero devuelve una sola página y los totales del filtro completo.
+        /// <paramref name="activo"/>: true solo activos, false solo inactivos, null todos.
         /// </summary>
         Task<ProveedorPaginaResultado> SearchPagedAsync(
             string? searchTerm,
-            bool soloActivos,
+            bool? activo,
             string? orderBy,
             string? orderDirection,
             int pageNumber,
