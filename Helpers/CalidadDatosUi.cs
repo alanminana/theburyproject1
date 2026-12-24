@@ -24,6 +24,16 @@ public static class CalidadDatosUi
         _ => entidad.ToString()
     };
 
+    public static string Singular(EntidadMaestra entidad) => entidad switch
+    {
+        EntidadMaestra.Cliente => "Cliente",
+        EntidadMaestra.Producto => "Producto",
+        EntidadMaestra.Proveedor => "Proveedor",
+        EntidadMaestra.Categoria => "Categoría",
+        EntidadMaestra.Marca => "Marca",
+        _ => entidad.ToString()
+    };
+
     /// <summary>«todos los clientes», «todas las marcas».</summary>
     public static string Todos(EntidadMaestra entidad) =>
         (entidad is EntidadMaestra.Categoria or EntidadMaestra.Marca ? "todas las " : "todos los ") + Plural(entidad).ToLowerInvariant();
@@ -39,11 +49,16 @@ public static class CalidadDatosUi
     };
 
     /// <summary>El texto para seguir una frase: sin el punto final y con la primera letra en minúscula (respeta «SIN DOMICILIO»).</summary>
+    /// <summary>Para usar dentro de una frase: sin punto final y con minúscula inicial, salvo en una sigla (CUIT, IVA, EAN).</summary>
     public static string EnFrase(string texto)
     {
         var t = texto.Trim().TrimEnd('.');
-        return t.Length == 0 ? t : char.ToLowerInvariant(t[0]) + t[1..];
+        return t.Length == 0 || (t.Length > 1 && char.IsUpper(t[1])) ? t : char.ToLowerInvariant(t[0]) + t[1..];
     }
+
+    /// <summary>Varias descripciones en una sola frase: «Falta el domicilio; teléfono con código de área provisional 000».</summary>
+    public static string ListaEnFrase(IEnumerable<string> descripciones) =>
+        string.Join("; ", descripciones.Select((d, i) => i == 0 ? d.Trim().TrimEnd('.') : EnFrase(d)));
 
     public static string Gravedad(GravedadInconsistencia gravedad) => gravedad switch
     {
@@ -73,18 +88,40 @@ public static class CalidadDatosUi
     /// <summary>Adónde se completa el dato y con qué permiso (el mismo que exige esa pantalla).</summary>
     public sealed record Edicion(string Url, string Modulo, string Accion);
 
+    /// <summary>Estado de una planilla de corrección, en palabras, con la clase de su insignia.</summary>
+    public static (string Texto, string Clase) EstadoCorreccion(EstadoImportacionLote estado) => estado switch
+    {
+        EstadoImportacionLote.Simulado => ("Sin aplicar", "badge-erp badge-erp-warning"),
+        EstadoImportacionLote.EnCurso => ("Aplicándose", "badge-erp badge-erp-info"),
+        EstadoImportacionLote.Aplicado => ("Aplicada", "badge-erp badge-erp-success"),
+        EstadoImportacionLote.Descartado => ("Descartada", "badge-erp badge-erp-neutral"),
+        _ => ("Interrumpida", "badge-erp badge-erp-danger"),
+    };
+
+    /// <summary>Permiso con el que se edita el maestro (el mismo que exige su pantalla de edición).</summary>
+    public static (string Modulo, string Accion) PermisoEdicion(EntidadMaestra entidad) => entidad switch
+    {
+        EntidadMaestra.Cliente => ("clientes", "edit"),
+        EntidadMaestra.Proveedor => ("proveedores", "update"),
+        EntidadMaestra.Producto => ("productos", "update"),
+        EntidadMaestra.Categoria => ("categorias", "update"),
+        EntidadMaestra.Marca => ("marcas", "update"),
+        _ => throw new ArgumentOutOfRangeException(nameof(entidad), entidad, null)
+    };
+
     public static Edicion EnlaceEdicion(EntidadMaestra entidad, int id, string? codigo, string volverA)
     {
         var volver = Uri.EscapeDataString(volverA);
         var buscar = Uri.EscapeDataString(codigo ?? string.Empty);
-        return entidad switch
+        var (modulo, accion) = PermisoEdicion(entidad);
+        var url = entidad switch
         {
-            EntidadMaestra.Cliente => new($"/Cliente/Edit/{id}?returnUrl={volver}", "clientes", "edit"),
-            EntidadMaestra.Proveedor => new($"/Proveedor/Details/{id}", "proveedores", "update"),
-            EntidadMaestra.Producto => new($"/Catalogo?searchTerm={buscar}&editarProducto={id}", "productos", "update"),
-            EntidadMaestra.Categoria => new("/Catalogo?tab=categorias", "categorias", "update"),
-            EntidadMaestra.Marca => new("/Catalogo?tab=marcas", "marcas", "update"),
-            _ => throw new ArgumentOutOfRangeException(nameof(entidad), entidad, null)
+            EntidadMaestra.Cliente => $"/Cliente/Edit/{id}?returnUrl={volver}",
+            EntidadMaestra.Proveedor => $"/Proveedor/Details/{id}",
+            EntidadMaestra.Producto => $"/Catalogo?searchTerm={buscar}&editarProducto={id}",
+            EntidadMaestra.Categoria => "/Catalogo?tab=categorias",
+            _ => "/Catalogo?tab=marcas",
         };
+        return new Edicion(url, modulo, accion);
     }
 }

@@ -1,3 +1,4 @@
+using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.CalidadDatos;
 
@@ -60,4 +61,35 @@ namespace TheBuryProject.ViewModels
         EntidadMaestra Entidad,
         int Registros,
         IReadOnlyList<InconsistenciaCalidadVista> DelRegistro);
+}
+
+namespace TheBuryProject.ViewModels
+{
+    /// <summary>Una fila de la planilla de corrección en la vista previa o en el resultado.</summary>
+    public sealed record FilaCorreccionVista(
+        int Fila,
+        int? EntidadId,
+        string Nombre,
+        AccionImportacionItem Accion,
+        bool Aplicado,
+        IReadOnlyList<CambioCampo> Cambios,
+        IReadOnlyList<string> Resuelve,
+        IReadOnlyList<string> Aparece,
+        string? Mensaje);
+
+    public sealed class CorreccionCalidadViewModel
+    {
+        public required ImportacionLote Lote { get; init; }
+        public required EntidadMaestra Entidad { get; init; }
+        public required IReadOnlyList<FilaCorreccionVista> Filas { get; init; }
+    }
+
+    /// <summary>Página «Corregir con una planilla»: lo filtrado, cuántos registros entran y las correcciones anteriores.</summary>
+    public sealed class CorregirCalidadViewModel
+    {
+        public required FiltroCalidadDatos Filtro { get; init; }
+        public required int Registros { get; init; }
+        public required IReadOnlyList<string> Columnas { get; init; }
+        public required IReadOnlyList<ImportacionLote> Anteriores { get; init; }
+    }
 }

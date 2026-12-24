@@ -4266,3 +4266,27 @@ el foco), búsqueda en vivo, filtro por problema, página 2, lo ya resuelto, la 
 domicilio desde la pantalla (sale de lo que falta y aparece en lo resuelto) y el enlace de un producto (abre su modal de edición); los
 avisos de las cinco pantallas anfitrionas. Sin desborde horizontal de la página ni errores de consola. Queda la aceptación del propietario
 y un lector de pantalla real.
+
+### Descargar la lista y corregir con una planilla (2026-12-24)
+
+Para completar muchos datos de una vez (por ejemplo los CUIT de los proveedores importados) sin pasar registro por registro.
+
+- **Acceso.** Encima de la tabla de Calidad de datos, solo si hay resultados: «Descargar la lista» (`calidaddatos.export`, un CSV con una fila
+  por dato, de lo filtrado) y «Corregir con una planilla» (además `calidaddatos.correct` y el permiso de edición del maestro; no se ofrece en
+  lo ya resuelto).
+- **`CalidadDatos/Corregir`.** Tres pasos numerados: descargar la planilla de lo filtrado (hasta 5.000 registros; si son más, se pide filtrar),
+  completar solo las columnas listadas (celda vacía = sin cambio) y subirla. El campo de archivo es el nativo con `::file-selector-button`
+  (Modern Web Guidance), etiqueta visible y ayuda en `aria-describedby`. Debajo, «Tus planillas anteriores» con su estado.
+- **`CalidadDatos/Correccion/{id}`.** Vista previa antes de aplicar: qué cambia en cada fila (antes tachado → después), qué dato se resuelve
+  o aparece, y las filas con errores con su motivo («Con errores», «Cambió después de descargar», «Ya no existe»). «Aplicar N cambios» pide
+  confirmación (`data-confirm`, tono primario) y se aplica una sola vez; «Descartar la planilla» no cambia nada. Después, la misma página
+  muestra el resultado (aplicada, descartada o interrumpida) según lo que de verdad se aplicó en cada fila.
+- **Mensajes.** Éxito si se aplicó todo lo que la vista previa mostraba para cambiar (las filas con errores ya estaban a la vista); error solo
+  si algo falló al aplicar. Singular y plural concuerdan («Se corrigió 1 proveedor», «1 no se pudo corregir»).
+
+**Validación.** Pruebas HTTP (permisos de cada acción, antiforgery, descarga filtrada, vista previa sin cambios, aplicar una sola vez, firma
+alterada, registro modificado o borrado, cambio entre la vista previa y aplicar, fórmulas, costos sin `precios.apply`, archivos ajenos,
+descartar) y unitarias de la lectura de celdas. Chromium a 390, 768, 1366 y 1920: listado con herramientas, Corregir (con y sin planillas
+anteriores), vista previa de clientes y de productos, planilla sin nada para cambiar, archivo ajeno, diálogo de confirmación (también abierto
+directamente en teléfono), cancelar (el foco vuelve a «Aplicar»), resultado, descartada, foco visible del campo de archivo con el teclado.
+Sin desborde ni errores de consola. Queda la aceptación del propietario y un lector de pantalla real.

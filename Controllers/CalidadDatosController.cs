@@ -10,34 +10,167 @@ namespace TheBuryProject.Controllers
 {
     /// <summary>
     /// Calidad de datos (Configuración › Datos y documentos): qué clientes, productos, proveedores, categorías y marcas tienen
-    /// datos por completar o revisar, con el enlace para completarlos. Los datos se corrigen en la pantalla de cada maestro: al
-    /// guardarlos se revalidan solos. Acá solo se consulta y se pide la revisión integral.
+    /// datos por completar o revisar, con el enlace para completarlos en la pantalla de cada maestro (al guardarlos se revalidan
+    /// solos). También: la revisión integral, la descarga en CSV y la corrección con una planilla (vista previa, confirmación y
+    /// aplicación con el servicio de cada maestro, ver <see cref="CorreccionCsvService"/>).
     /// </summary>
     [Authorize]
     [PermisoRequerido(Modulo = "calidaddatos", Accion = "view")]
     public class CalidadDatosController : Controller
     {
+        private const int CorreccionesAnteriores = 10;
+
         private readonly CalidadDatosService _calidad;
+        private readonly CorreccionCsvService _correccion;
         private readonly ILogger<CalidadDatosController> _logger;
 
-        public CalidadDatosController(CalidadDatosService calidad, ILogger<CalidadDatosController> logger)
+        public CalidadDatosController(CalidadDatosService calidad, CorreccionCsvService correccion, ILogger<CalidadDatosController> logger)
         {
             _calidad = calidad;
+            _correccion = correccion;
             _logger = logger;
         }
 
         [HttpGet]
         public async Task<IActionResult> Index(FiltroCalidadDatos filtro, bool parcial = false, CancellationToken ct = default)
         {
-            if (!Enum.IsDefined(filtro.Entidad))
-                filtro = filtro with { Entidad = EntidadMaestra.Cliente };
-            if (!Enum.IsDefined(filtro.Estado))
-                filtro = filtro with { Estado = EstadoInconsistencia.Abierta };
-            if (filtro.Gravedad is { } g && !Enum.IsDefined(g))
-                filtro = filtro with { Gravedad = null };
-
-            var modelo = await _calidad.ListarAsync(filtro, ct);
+            var modelo = await _calidad.ListarAsync(Validado(filtro), ct);
             return parcial ? PartialView("_CalidadResultados", modelo) : View(modelo);
+        }
+
+        /// <summary>
+        /// Descarga en CSV de lo filtrado: <c>tipo=correccion</c> es la planilla para corregir (exige además poder corregir);
+        /// si no, la lista de datos a completar o revisar.
+        /// </summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = "calidaddatos", Accion = "export")]
+        public async Task<IActionResult> Exportar(FiltroCalidadDatos filtro, string? tipo, CancellationToken ct = default)
+        {
+            filtro = Validado(filtro) with { Pagina = 1 };
+            if (string.Equals(tipo, "correccion", StringComparison.OrdinalIgnoreCase))
+            {
+                if (!User.TienePermiso("calidaddatos", "correct") || !PuedeEditar(filtro.Entidad))
+                    return Forbid();
+                var (planilla, total) = await _correccion.ExportarCorreccionAsync(filtro, ct);
+                if (planilla == null)
+                {
+                    TempData["Error"] = $"Lo filtrado tiene {total:N0} registros y la planilla admite hasta {CorreccionCsvService.MaximoFilas:N0}: "
+                        + "filtrá por lo que falta o por estado antes de descargarla.";
+                    return RedirectToAction(nameof(Corregir), RutaFiltro(filtro));
+                }
+                return File(planilla.Contenido, "text/csv; charset=utf-8", planilla.Nombre);
+            }
+
+            var lista = await _correccion.ExportarDiagnosticoAsync(filtro, ct);
+            if (lista == null)
+            {
+                TempData["Error"] = "Lo filtrado es demasiado para una sola descarga: filtrá antes de descargar.";
+                return RedirectToAction(nameof(Index), RutaFiltro(filtro));
+            }
+            return File(lista.Contenido, "text/csv; charset=utf-8", lista.Nombre);
+        }
+
+        /// <summary>Página «Corregir con una planilla»: descargar lo filtrado, completar y subir.</summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = "calidaddatos", Accion = "correct")]
+        public async Task<IActionResult> Corregir(FiltroCalidadDatos filtro, CancellationToken ct = default)
+        {
+            filtro = Validado(filtro) with { Pagina = 1, Estado = EstadoInconsistencia.Abierta };
+            if (!PuedeEditar(filtro.Entidad))
+                return Forbid();
+            var listado = await _calidad.ListarAsync(filtro, ct);
+            return View(new CorregirCalidadViewModel
+            {
+                Filtro = listado.Filtro,
+                Registros = listado.Pagina.TotalRecords,
+                Columnas = PlantillaCorreccion.De(filtro.Entidad).Campos.Select(c => c.Encabezado).ToList(),
+                Anteriores = await _correccion.UltimasAsync(filtro.Entidad, User.Identity?.Name, CorreccionesAnteriores, ct),
+            });
+        }
+
+        /// <summary>Sube la planilla y arma la vista previa. No cambia ningún dato.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "calidaddatos", Accion = "correct")]
+        [RequestSizeLimit(2 * CorreccionCsvService.MaximoBytes)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 2 * CorreccionCsvService.MaximoBytes)]
+        public async Task<IActionResult> Corregir(EntidadMaestra entidad, IFormFile? archivo, CancellationToken ct = default)
+        {
+            if (!Enum.IsDefined(entidad))
+                return BadRequest();
+            if (!PuedeEditar(entidad))
+                return Forbid();
+            if (archivo == null || archivo.Length == 0)
+            {
+                TempData["Error"] = "Elegí el archivo de la planilla.";
+                return RedirectToAction(nameof(Corregir), new { Entidad = entidad });
+            }
+
+            await using var contenido = archivo.OpenReadStream();
+            var (loteId, error) = await _correccion.PrepararAsync(entidad, archivo.FileName, contenido, User.Identity?.Name, Permisos(entidad), ct);
+            if (loteId == null)
+            {
+                TempData["Error"] = error;
+                return RedirectToAction(nameof(Corregir), new { Entidad = entidad });
+            }
+            return RedirectToAction(nameof(Correccion), new { id = loteId });
+        }
+
+        /// <summary>Vista previa (o resultado) de una corrección propia.</summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = "calidaddatos", Accion = "correct")]
+        public async Task<IActionResult> Correccion(int id, CancellationToken ct = default)
+        {
+            var modelo = await _correccion.ObtenerAsync(id, User.Identity?.Name, ct);
+            return modelo == null ? NotFound() : View(modelo);
+        }
+
+        private static string Corregidos(EntidadMaestra entidad, int cantidad) =>
+            (cantidad == 1 ? "Se corrigió " : "Se corrigieron ") + CalidadDatosUi.Cantidad(entidad, cantidad);
+
+        /// <summary>Aplica la vista previa (una sola vez).</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "calidaddatos", Accion = "correct")]
+        public async Task<IActionResult> Aplicar(int id, CancellationToken ct = default)
+        {
+            var previa = await _correccion.ObtenerAsync(id, User.Identity?.Name, ct);
+            if (previa == null)
+                return NotFound();
+            if (!PuedeEditar(previa.Entidad))
+                return Forbid();
+
+            // Las filas con errores ya se veían en la vista previa: solo es un problema lo que falló al aplicar.
+            var aCambiar = previa.Filas.Count(f => f.Accion == AccionImportacionItem.Modificar);
+            var (lote, error) = await _correccion.AplicarAsync(id, User.Identity?.Name, Permisos(previa.Entidad), ct);
+            if (lote == null)
+                TempData["Error"] = error;
+            else if (lote.Modificados >= aCambiar)
+                TempData["Success"] = $"{Corregidos(previa.Entidad, lote.Modificados)}.";
+            else
+            {
+                var fallaron = aCambiar - lote.Modificados;
+                TempData["Error"] = $"{Corregidos(previa.Entidad, lote.Modificados)}. "
+                    + (fallaron == 1 ? "1 no se pudo corregir" : $"{fallaron:N0} no se pudieron corregir")
+                    + ": abajo, en «No se aplicaron», está el motivo.";
+            }
+            return RedirectToAction(nameof(Correccion), new { id });
+        }
+
+        /// <summary>Descarta la vista previa sin cambiar nada.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "calidaddatos", Accion = "correct")]
+        public async Task<IActionResult> Descartar(int id, CancellationToken ct = default)
+        {
+            var previa = await _correccion.ObtenerAsync(id, User.Identity?.Name, ct);
+            if (previa == null)
+                return NotFound();
+            if (await _correccion.DescartarAsync(id, User.Identity?.Name, ct))
+                TempData["Success"] = "Se descartó la planilla: no se cambió ningún dato.";
+            else
+                TempData["Error"] = "Esta vista previa ya se aplicó o se descartó.";
+            return RedirectToAction(nameof(Corregir), new { Entidad = previa.Entidad });
         }
 
         /// <summary>Vuelve a revisar todos los registros vigentes de un maestro. No cambia datos ni estados.</summary>
@@ -63,5 +196,29 @@ namespace TheBuryProject.Controllers
             }
             return RedirectToAction(nameof(Index), new { Entidad = entidad });
         }
+
+        private static FiltroCalidadDatos Validado(FiltroCalidadDatos filtro)
+        {
+            if (!Enum.IsDefined(filtro.Entidad))
+                filtro = filtro with { Entidad = EntidadMaestra.Cliente };
+            if (!Enum.IsDefined(filtro.Estado))
+                filtro = filtro with { Estado = EstadoInconsistencia.Abierta };
+            if (filtro.Gravedad is { } g && !Enum.IsDefined(g))
+                filtro = filtro with { Gravedad = null };
+            return filtro;
+        }
+
+        private static object RutaFiltro(FiltroCalidadDatos f) =>
+            new { f.Entidad, f.Regla, f.Gravedad, f.Estado, f.Activo, f.Buscar };
+
+        private bool PuedeEditar(EntidadMaestra entidad)
+        {
+            var (modulo, accion) = CalidadDatosUi.PermisoEdicion(entidad);
+            return User.TienePermiso(modulo, accion);
+        }
+
+        /// <summary>Costos y precios de productos exigen además «Aplicar cambio» de Precios, como en la edición del producto.</summary>
+        private PermisosCorreccion Permisos(EntidadMaestra entidad) =>
+            new(PuedeEditar(entidad), entidad == EntidadMaestra.Producto && User.TienePermiso("precios", "apply"));
     }
 }

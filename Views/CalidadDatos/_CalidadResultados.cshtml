@@ -33,6 +33,17 @@
     if (f.Activo is { } activo) { aplicados.Add(activo ? "solo activos" : "solo inactivos"); }
     var filtrado = aplicados.Count > 0;
     var sinFiltros = Url.Action("Index", "CalidadDatos", new { Entidad = f.Entidad, Estado = resueltas ? f.Estado : (EstadoInconsistencia?)null });
+
+    // Descargas y corrección con planilla: lo mismo que está filtrado en pantalla.
+    string ConFiltro(string accion, params (string Clave, string? Valor)[] extra)
+    {
+        var parametros = new Dictionary<string, string?>(consulta, StringComparer.OrdinalIgnoreCase) { ["Entidad"] = f.Entidad.ToString() };
+        foreach (var (clave, valor) in extra) { parametros[clave] = valor; }
+        return QueryHelpers.AddQueryString(Url.Action(accion, "CalidadDatos")!, parametros);
+    }
+    var (moduloEdicion, accionEdicion) = CalidadDatosUi.PermisoEdicion(f.Entidad);
+    var puedeDescargar = User.TienePermiso("calidaddatos", "export");
+    var puedeCorregir = !resueltas && User.TienePermiso("calidaddatos", "correct") && User.TienePermiso(moduloEdicion, accionEdicion);
 }
 
 <div id="calidad-resultados">
@@ -46,6 +57,25 @@
                 </a>
             }
         </nav>
+        @if (pagina.TotalRecords > 0 && (puedeDescargar || puedeCorregir))
+        {
+            <div class="calidad-herramientas">
+                @if (puedeDescargar)
+                {
+                    <a class="btn-erp-ghost" href="@ConFiltro("Exportar")">
+                        <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                        Descargar la lista
+                    </a>
+                }
+                @if (puedeCorregir)
+                {
+                    <a class="btn-erp-secondary" href="@ConFiltro("Corregir")">
+                        <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
+                        Corregir con una planilla
+                    </a>
+                }
+            </div>
+        }
     </div>
 
     <p id="calidad-conteo" class="@(filtrado || resueltas ? "erp-listado__aplicados" : "sr-only")" role="status">

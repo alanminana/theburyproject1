@@ -1,0 +1,155 @@
+@model CorregirCalidadViewModel
+@using Microsoft.AspNetCore.WebUtilities
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.CalidadDatos
+@{
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Calidad de datos";
+    ViewData["MetaDescription"] = "Corregir datos que faltan con una planilla: descargarla, completarla y subirla.";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.CalidadDatos;
+
+    var f = Model.Filtro;
+    var plural = CalidadDatosUi.Plural(f.Entidad).ToLowerInvariant();
+    var ruta = new Dictionary<string, string?>
+    {
+        ["Entidad"] = f.Entidad.ToString(),
+        ["Regla"] = f.Regla,
+        ["Gravedad"] = f.Gravedad?.ToString(),
+        ["Activo"] = f.Activo?.ToString(),
+        ["Buscar"] = string.IsNullOrWhiteSpace(f.Buscar) ? null : f.Buscar.Trim(),
+    }.Where(p => p.Value != null).ToDictionary(p => p.Key, p => p.Value);
+    var volver = QueryHelpers.AddQueryString(Url.Action("Index", "CalidadDatos")!, ruta);
+    var descargar = QueryHelpers.AddQueryString(Url.Action("Exportar", "CalidadDatos")!,
+        new Dictionary<string, string?>(ruta) { ["tipo"] = "correccion" });
+
+    var aplicados = new List<string>();
+    if (ruta.TryGetValue("Buscar", out var buscar)) { aplicados.Add($"«{buscar}»"); }
+    if (CatalogoReglasCalidad.Buscar(f.Regla) is { } regla) { aplicados.Add(CalidadDatosUi.EnFrase(regla.Descripcion)); }
+    if (f.Gravedad is { } gravedad) { aplicados.Add(CalidadDatosUi.Gravedad(gravedad).ToLowerInvariant()); }
+    if (f.Activo is { } activo) { aplicados.Add(activo ? "solo activos" : "solo inactivos"); }
+    var entra = Model.Registros <= CorreccionCsvService.MaximoFilas;
+
+    static string Resultado(TheBuryProject.Models.Entities.ImportacionLote l)
+    {
+        var otras = l.Errores + l.Conflictos;
+        return l.Estado switch
+        {
+            EstadoImportacionLote.Descartado => "No se cambió nada",
+            EstadoImportacionLote.Simulado or EstadoImportacionLote.EnCurso =>
+                (l.Modificados > 0 ? $"{l.Modificados:N0} para cambiar" : "Nada para cambiar") + (otras > 0 ? $", {otras:N0} con errores" : ""),
+            _ => $"{l.Modificados:N0} {(l.Modificados == 1 ? "corregido" : "corregidos")}" + (otras > 0 ? $", {otras:N0} sin aplicar" : ""),
+        };
+    }
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/calidad-datos.css" asp-append-version="true" />
+}
+
+<div id="calidad-corregir" class="erp-legible cfg-page">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
+
+    <section class="card-erp-panel p-6" aria-labelledby="corregir-titulo">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <h2 id="corregir-titulo" class="text-lg font-bold">Corregir @plural con una planilla</h2>
+            <a class="btn-erp-ghost" href="@volver">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                Volver a Calidad de datos
+            </a>
+        </div>
+        <p class="mb-6">
+            Para completar muchos datos de una vez. La planilla trae
+            <strong>@CalidadDatosUi.Cantidad(f.Entidad, Model.Registros)</strong>
+            con datos por completar o revisar@(aplicados.Count > 0 ? ": " + string.Join(", ", aplicados) : "").
+        </p>
+
+        <ol class="calidad-pasos">
+            <li>
+                <p class="calidad-pasos__titulo">Descargá la planilla</p>
+                @if (Model.Registros == 0)
+                {
+                    <p>No hay @plural con datos por completar en lo filtrado.</p>
+                }
+                else if (!entra)
+                {
+                    <p>Son más de @CorreccionCsvService.MaximoFilas.ToString("N0") registros: volvé y filtrá por lo que falta para descargar menos.</p>
+                }
+                else
+                {
+                    <p><a class="btn-erp-primary" href="@descargar">
+                        <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                        Descargar la planilla
+                    </a></p>
+                }
+            </li>
+            <li>
+                <p class="calidad-pasos__titulo">Completá los datos</p>
+                <p>Abrila con Excel o LibreOffice y completá solo estas columnas:</p>
+                <ul class="calidad-columnas" aria-label="Columnas que se pueden cambiar">
+                    @foreach (var columna in Model.Columnas)
+                    {
+                        <li class="badge-erp badge-erp-neutral">@columna</li>
+                    }
+                </ul>
+                <p class="mt-3">
+                    Una celda vacía no cambia nada. No cambies las columnas «Id» ni «@CorreccionCsvService.EncabezadoControl»; las demás
+                    son para saber de quién es cada fila. Guardala como CSV separado por punto y coma.
+                </p>
+            </li>
+            <li>
+                <p class="calidad-pasos__titulo">Subila y revisá antes de aplicar</p>
+                <form asp-action="Corregir" method="post" enctype="multipart/form-data" class="calidad-archivo" data-prevent-double-submit>
+                    <input type="hidden" name="entidad" value="@f.Entidad" />
+                    <label for="calidad-planilla" class="font-semibold">Planilla (CSV, hasta 2 MB)</label>
+                    <input id="calidad-planilla" class="calidad-archivo__campo" type="file" name="archivo" accept=".csv,text/csv" required
+                           aria-describedby="calidad-planilla-ayuda" />
+                    <p id="calidad-planilla-ayuda">Todavía no se cambia nada: primero vas a ver qué se modifica en cada fila.</p>
+                    <p><button type="submit" class="btn-erp-secondary">
+                        <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                        Ver qué va a cambiar
+                    </button></p>
+                </form>
+            </li>
+        </ol>
+    </section>
+
+    @if (Model.Anteriores.Count > 0)
+    {
+        <section class="card-erp-panel mt-6" aria-labelledby="corregir-anteriores">
+            <h2 id="corregir-anteriores" class="text-lg font-bold p-4 pb-0">Tus planillas anteriores</h2>
+            <div class="erp-listado__region" role="region" aria-labelledby="corregir-anteriores" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla" data-erp-cards>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-card="title">Archivo</th>
+                            <th scope="col">Estado</th>
+                            <th scope="col">Resultado</th>
+                            <th scope="col"><span class="sr-only">Acciones</span></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var l in Model.Anteriores)
+                        {
+                            var (texto, clase) = CalidadDatosUi.EstadoCorreccion(l.Estado);
+                            var cuando = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(l.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
+                            <tr>
+                                <td data-col="numero">
+                                    <span class="erp-listado__cliente">@(string.IsNullOrWhiteSpace(l.ArchivoNombre) ? "Planilla" : l.ArchivoNombre)</span>
+                                    <span class="erp-listado__dato">@cuando.ToString("dd/MM/yyyy HH:mm")</span>
+                                </td>
+                                <td data-col="estado"><span class="@clase">@texto</span></td>
+                                <td>@Resultado(l)</td>
+                                <td class="erp-listado__acciones">
+                                    <a class="btn-erp-ghost" asp-action="Correccion" asp-route-id="@l.Id"
+                                       aria-label="Ver la planilla del @cuando.ToString("dd/MM/yyyy HH:mm")">Ver</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</div>

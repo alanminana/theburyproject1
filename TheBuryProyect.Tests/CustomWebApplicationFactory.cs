@@ -903,6 +903,22 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             CalidadRevisarUserId, "test-calidad-revisar-role-id", "TestCalidadRevisarRole", 9220,
             "calidaddatos.view", "calidaddatos.revalidate", "clientes.edit");
 
+    public const string CalidadCorregirUserId = "test-calidad-corregir-id";
+    public const string CalidadDescargarUserId = "test-calidad-descargar-id";
+
+    /// <summary>Calidad de datos: descarga y corrección con planilla de clientes, proveedores y productos (sin precios.apply).</summary>
+    public Task SeedUserWithCalidadCorregirAsync() =>
+        SeedPermissionUserAsync(
+            CalidadCorregirUserId, "test-calidad-corregir-role-id", "TestCalidadCorregirRole", 9250,
+            "calidaddatos.view", "calidaddatos.export", "calidaddatos.correct", "clientes.edit", "proveedores.update",
+            "productos.update");
+
+    /// <summary>Calidad de datos: consulta y descarga, sin corregir.</summary>
+    public Task SeedUserWithCalidadDescargarAsync() =>
+        SeedPermissionUserAsync(
+            CalidadDescargarUserId, "test-calidad-descargar-role-id", "TestCalidadDescargarRole", 9230,
+            "calidaddatos.view", "calidaddatos.export", "clientes.edit");
+
     public const string OrdenCompraSinRecepcionUserId = "test-oc-sin-recepcion-id";
     public const string OrdenCompraConRecepcionUserId = "test-oc-con-recepcion-id";
 

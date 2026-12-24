@@ -56,20 +56,68 @@ namespace TheBuryProject.Services.CalidadDatos
 
         public async Task<CalidadDatosListadoViewModel> ListarAsync(FiltroCalidadDatos filtro, CancellationToken ct = default)
         {
-            var regla = CatalogoReglasCalidad.Buscar(filtro.Regla);
-            if (regla != null && regla.Entidad != filtro.Entidad)
-                regla = null;
+            var (regla, inconsistencias, registros) = Filtrar(filtro);
 
-            var inconsistencias = _db.InconsistenciasDatos.AsNoTracking()
-                .Where(i => i.EntidadTipo == filtro.Entidad && i.Estado == filtro.Estado);
-
-            var porRegla = await inconsistencias
+            var porRegla = await _db.InconsistenciasDatos.AsNoTracking()
+                .Where(i => i.EntidadTipo == filtro.Entidad && i.Estado == filtro.Estado)
                 .Select(i => new { i.Regla, i.EntidadId })
                 .Distinct()
                 .GroupBy(x => x.Regla)
                 .Select(g => new { g.Key, Cantidad = g.Count() })
                 .ToListAsync(ct);
 
+            var total = await registros.CountAsync(ct);
+            var paginas = Math.Max(1, (int)Math.Ceiling(total / (double)TamanioPagina));
+            var pagina = Math.Clamp(filtro.Pagina, 1, paginas);
+            var filas = await registros
+                .OrderBy(m => m.Nombre).ThenBy(m => m.Id)
+                .Skip((pagina - 1) * TamanioPagina)
+                .Take(TamanioPagina)
+                .ToListAsync(ct);
+
+            return new CalidadDatosListadoViewModel
+            {
+                Filtro = filtro with { Regla = regla?.Codigo, Pagina = pagina },
+                PorEntidad = await ContarRegistrosAsync(filtro.Estado, ct),
+                Reglas = CatalogoReglasCalidad.De(filtro.Entidad)
+                    .Select(r => new ReglaConCantidad(r, porRegla.FirstOrDefault(p => p.Key == r.Codigo)?.Cantidad ?? 0))
+                    .Where(r => r.Cantidad > 0 || r.Regla.Codigo == regla?.Codigo)
+                    .ToList(),
+                Pagina = new PaginatedResult<RegistroCalidadVista>
+                {
+                    Items = await ConInconsistenciasAsync(filas, inconsistencias, ct),
+                    TotalRecords = total,
+                    PageNumber = pagina,
+                    PageSize = TamanioPagina,
+                },
+            };
+        }
+
+        /// <summary>
+        /// Todos los registros del filtro (sin paginar), con sus inconsistencias del filtro, para descargarlos. Si son más que
+        /// <paramref name="maximo"/> devuelve solo el total, sin registros: la descarga se rechaza y se pide filtrar.
+        /// </summary>
+        public async Task<(int Total, IReadOnlyList<RegistroCalidadVista> Registros)> TodosAsync(
+            FiltroCalidadDatos filtro, int maximo, CancellationToken ct = default)
+        {
+            var (_, inconsistencias, registros) = Filtrar(filtro);
+            var total = await registros.CountAsync(ct);
+            if (total > maximo)
+                return (total, []);
+            var filas = await registros.OrderBy(m => m.Nombre).ThenBy(m => m.Id).ToListAsync(ct);
+            return (total, await ConInconsistenciasAsync(filas, inconsistencias, ct));
+        }
+
+        /// <summary>El filtro de la pantalla: la regla (si es del maestro), sus inconsistencias y los registros que las tienen.</summary>
+        private (ReglaCalidad? Regla, IQueryable<InconsistenciaDato> Inconsistencias, IQueryable<MaestroFila> Registros) Filtrar(
+            FiltroCalidadDatos filtro)
+        {
+            var regla = CatalogoReglasCalidad.Buscar(filtro.Regla);
+            if (regla != null && regla.Entidad != filtro.Entidad)
+                regla = null;
+
+            var inconsistencias = _db.InconsistenciasDatos.AsNoTracking()
+                .Where(i => i.EntidadTipo == filtro.Entidad && i.Estado == filtro.Estado);
             if (regla != null)
                 inconsistencias = inconsistencias.Where(i => i.Regla == regla.Codigo);
             if (filtro.Gravedad is { } gravedad)
@@ -87,45 +135,30 @@ namespace TheBuryProject.Services.CalidadDatos
                     || (m.Codigo != null && m.Codigo.Contains(texto))
                     || (m.Documento != null && m.Documento.Contains(texto)));
             }
+            return (regla, inconsistencias, registros);
+        }
 
-            var total = await registros.CountAsync(ct);
-            var paginas = Math.Max(1, (int)Math.Ceiling(total / (double)TamanioPagina));
-            var pagina = Math.Clamp(filtro.Pagina, 1, paginas);
-            var filas = await registros
-                .OrderBy(m => m.Nombre).ThenBy(m => m.Id)
-                .Skip((pagina - 1) * TamanioPagina)
-                .Take(TamanioPagina)
-                .ToListAsync(ct);
-
-            var idsPagina = filas.Select(f => f.Id).ToList();
-            var detalle = await inconsistencias
-                .Where(i => idsPagina.Contains(i.EntidadId))
-                .ToListAsync(ct);
-            var porRegistro = detalle
-                .GroupBy(i => i.EntidadId)
-                .ToDictionary(
-                    g => g.Key,
-                    g => (IReadOnlyList<InconsistenciaCalidadVista>)g.Select(Vista)
-                        .OrderBy(v => v.Gravedad).ThenBy(v => v.Regla, StringComparer.Ordinal).ToList());
-
-            return new CalidadDatosListadoViewModel
+        private static async Task<List<RegistroCalidadVista>> ConInconsistenciasAsync(
+            IReadOnlyList<MaestroFila> filas, IQueryable<InconsistenciaDato> inconsistencias, CancellationToken ct)
+        {
+            var porRegistro = new Dictionary<int, List<InconsistenciaCalidadVista>>();
+            // Por tandas: la lista de ids va como parámetros de la consulta.
+            foreach (var tanda in filas.Select(f => f.Id).Chunk(1000))
             {
-                Filtro = filtro with { Regla = regla?.Codigo, Pagina = pagina },
-                PorEntidad = await ContarRegistrosAsync(filtro.Estado, ct),
-                Reglas = CatalogoReglasCalidad.De(filtro.Entidad)
-                    .Select(r => new ReglaConCantidad(r, porRegla.FirstOrDefault(p => p.Key == r.Codigo)?.Cantidad ?? 0))
-                    .Where(r => r.Cantidad > 0 || r.Regla.Codigo == regla?.Codigo)
-                    .ToList(),
-                Pagina = new PaginatedResult<RegistroCalidadVista>
+                var detalle = await inconsistencias.Where(i => tanda.Contains(i.EntidadId)).ToListAsync(ct);
+                foreach (var i in detalle)
                 {
-                    Items = filas.Select(f => new RegistroCalidadVista(
-                        f.Id, f.Codigo, f.Nombre, f.TipoDocumento, f.Documento, f.Activo,
-                        porRegistro.GetValueOrDefault(f.Id) ?? [])).ToList(),
-                    TotalRecords = total,
-                    PageNumber = pagina,
-                    PageSize = TamanioPagina,
-                },
-            };
+                    if (!porRegistro.TryGetValue(i.EntidadId, out var lista))
+                        porRegistro[i.EntidadId] = lista = new List<InconsistenciaCalidadVista>();
+                    lista.Add(Vista(i));
+                }
+            }
+
+            return filas.Select(f => new RegistroCalidadVista(
+                f.Id, f.Codigo, f.Nombre, f.TipoDocumento, f.Documento, f.Activo,
+                porRegistro.TryGetValue(f.Id, out var lista)
+                    ? lista.OrderBy(v => v.Gravedad).ThenBy(v => v.Regla, StringComparer.Ordinal).ToList()
+                    : [])).ToList();
         }
 
         /// <summary>
@@ -183,11 +216,11 @@ namespace TheBuryProject.Services.CalidadDatos
                     TipoDocumento = "CUIT", Documento = p.Cuit, Activo = p.Activo
                 }),
             EntidadMaestra.Producto => _db.Productos.AsNoTracking().Where(p => !p.IsDeleted)
-                .Select(p => new MaestroFila { Id = p.Id, Codigo = p.Codigo, Nombre = p.Nombre, Activo = p.Activo }),
+                .Select(p => new MaestroFila { Id = p.Id, Codigo = p.Codigo, Nombre = p.Nombre, Documento = null, Activo = p.Activo }),
             EntidadMaestra.Categoria => _db.Categorias.AsNoTracking().Where(c => !c.IsDeleted)
-                .Select(c => new MaestroFila { Id = c.Id, Codigo = c.Codigo, Nombre = c.Nombre, Activo = c.Activo }),
+                .Select(c => new MaestroFila { Id = c.Id, Codigo = c.Codigo, Nombre = c.Nombre, Documento = null, Activo = c.Activo }),
             EntidadMaestra.Marca => _db.Marcas.AsNoTracking().Where(m => !m.IsDeleted)
-                .Select(m => new MaestroFila { Id = m.Id, Codigo = m.Codigo, Nombre = m.Nombre, Activo = m.Activo }),
+                .Select(m => new MaestroFila { Id = m.Id, Codigo = m.Codigo, Nombre = m.Nombre, Documento = null, Activo = m.Activo }),
             _ => throw new ArgumentOutOfRangeException(nameof(entidad), entidad, null)
         };
 

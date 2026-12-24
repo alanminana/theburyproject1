@@ -103,6 +103,28 @@ public class CalidadDatosServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task BuscarProductos_PorNombreOCodigo_SinDocumento()
+    {
+        // Productos, categorías y marcas no tienen documento: la búsqueda tiene que poder traducirse igual.
+        var categoria = new Categoria { Codigo = "CBQ1", Nombre = "Heladeras", Activo = true };
+        var marca = new Marca { Codigo = "MBQ1", Nombre = "Marca de prueba", Activo = true };
+        _context.AddRange(categoria, marca);
+        await _context.SaveChangesAsync();
+        _context.Productos.AddRange(
+            new Producto { Codigo = "PBQ1", Nombre = "Heladera cíclica", CategoriaId = categoria.Id, MarcaId = marca.Id, PrecioVenta = 10m, PorcentajeIVA = 21m },
+            new Producto { Codigo = "PBQ2", Nombre = "Lavarropas", CategoriaId = categoria.Id, MarcaId = marca.Id, PrecioVenta = 10m, PorcentajeIVA = 21m });
+        await _context.SaveChangesAsync();
+
+        var porNombre = await _servicio.ListarAsync(new FiltroCalidadDatos { Entidad = EntidadMaestra.Producto, Buscar = "cíclica" });
+        var porCodigo = await _servicio.TodosAsync(new FiltroCalidadDatos { Entidad = EntidadMaestra.Producto, Buscar = "PBQ2" }, 10);
+        var marcas = await _servicio.ListarAsync(new FiltroCalidadDatos { Entidad = EntidadMaestra.Marca, Buscar = "MBQ" });
+
+        Assert.Equal("PBQ1", Assert.Single(porNombre.Pagina.Items).Codigo);
+        Assert.Equal("PBQ2", Assert.Single(porCodigo.Registros).Codigo);
+        Assert.Equal(0, marcas.Pagina.TotalRecords);
+    }
+
+    [Fact]
     public async Task Listar_Resueltas_MuestraLoCorregido_YYaNoEstaEntreLoQueFalta()
     {
         var cliente = await GuardarAsync(NuevoCliente("Corregido", ValoresProvisionales.DomicilioCliente));

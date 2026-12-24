@@ -99,7 +99,7 @@ namespace TheBuryProject.Services.CalidadDatos
         /// Ids que hay que revalidar junto con los pedidos: los que comparten un duplicado con ellos (un cambio en uno abre o
         /// resuelve el del otro), los que hoy tienen abierto un duplicado y las subcategorías de una categoría.
         /// </summary>
-        private static async Task CargarContextoAsync(
+        internal static async Task CargarContextoAsync(
             AppDbContext db, EntidadMaestra entidad, HashSet<int> objetivo, ContextoEvaluacion ctx, CancellationToken ct)
         {
             var conDuplicadoAbierto = await db.InconsistenciasDatos.AsNoTracking()
