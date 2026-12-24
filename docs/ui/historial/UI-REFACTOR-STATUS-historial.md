@@ -4398,3 +4398,18 @@ después de la aceptación. Tandas siguientes del plan: precios (B), altas y des
 
 **Con el filtro «Estado» del Catálogo (#439).** Las planillas de productos leen el mismo parámetro `estado` del listado: por
 defecto solo activos, como el Catálogo; el botón lo lleva y la pantalla lo dice («solo inactivos», «activos e inactivos»).
+
+## Configuración / Dólar — la actualización automática queda siempre activa (2026-12-24)
+
+Pedido del propietario (commit 19f07248 de `task/dolar-siempre-automatico`, sumado a la tanda de planillas con su OK). Se quita
+el interruptor «Actualizar el dólar automáticamente»: el ERP consulta siempre la fuente elegida (DolarApi por defecto) con la
+frecuencia configurada, y una carga manual vigente sigue teniendo prioridad. La columna `ActualizacionAutomatica` queda como
+legado, sin migración. Cambian «Dólar de hoy» («Se actualiza solo, cada …»), «Ajustes» (la regla y la ventana «Cambiar», sin el
+interruptor), la tarjeta del dólar del Dashboard (sin «Actualización automática activada/desactivada») y la guía del centro de
+ayuda. Consecuencia: la app completa (también los entornos de prueba que la levantan entera) consulta dolarapi.com desde el
+primer arranque; las pruebas .NET no, porque el host de pruebas quita el servicio en segundo plano.
+
+**Validación.** Pruebas de dólar, moneda, cotizaciones y ayuda (1520). Previsualización `:5350` en Chromium a 390, 768, 1366 y
+1920: «Dólar de hoy», «Ajustes», la ventana «Cambiar» (con un SuperAdmin temporal en la base sintética: entra entera en el
+teléfono, Esc la cierra y el foco vuelve al botón; guardar cambia la regla y se volvió al valor anterior), la tarjeta del
+Dashboard y la del encabezado. La consulta automática a DolarApi se hizo sola al arrancar. Sin desborde ni errores de consola.
