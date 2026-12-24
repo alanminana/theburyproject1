@@ -87,6 +87,12 @@ namespace TheBuryProject.Data
         public DbSet<PaqueteDocumentalItem> PaquetesDocumentalesItems { get; set; }
         public DbSet<DocumentoGenerado> DocumentosGenerados { get; set; }
         public DbSet<EmpresaConfiguracion> EmpresasConfiguracion { get; set; }
+
+        // Importación de maestros y Calidad de datos
+        public DbSet<RegistroOrigen> RegistrosOrigen { get; set; }
+        public DbSet<ImportacionLote> ImportacionLotes { get; set; }
+        public DbSet<ImportacionLoteItem> ImportacionLoteItems { get; set; }
+        public DbSet<InconsistenciaDato> InconsistenciasDatos { get; set; }
         public DbSet<ConfiguracionPago> ConfiguracionesPago { get; set; }
         public DbSet<ConfiguracionTarjeta> ConfiguracionesTarjeta { get; set; }
         public DbSet<ConfiguracionPagoPlan> ConfiguracionPagoPlanes { get; set; }
@@ -3646,6 +3652,54 @@ namespace TheBuryProject.Data
                     .HasForeignKey(e => e.PlantillaDocumentoId).OnDelete(DeleteBehavior.Restrict);
                 entity.HasOne(e => e.PaqueteDocumental).WithMany()
                     .HasForeignKey(e => e.PaqueteDocumentalId).OnDelete(DeleteBehavior.Restrict);
+            });
+
+            // =======================
+            // Importación de maestros y Calidad de datos
+            // =======================
+            modelBuilder.Entity<RegistroOrigen>(entity =>
+            {
+                entity.ToTable("RegistrosOrigen");
+                // Sin filtro: una clave de origen se vincula una sola vez, aunque el registro del ERP se dé de baja después.
+                entity.HasIndex(e => new { e.SistemaOrigen, e.EntidadTipo, e.ClaveOrigen })
+                    .IsUnique()
+                    .HasDatabaseName("UX_RegistrosOrigen_Clave");
+                entity.HasIndex(e => new { e.EntidadTipo, e.EntidadId });
+                entity.HasOne(e => e.ImportacionLote)
+                    .WithMany()
+                    .HasForeignKey(e => e.ImportacionLoteId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasQueryFilter(e => !e.IsDeleted);
+            });
+
+            modelBuilder.Entity<ImportacionLote>(entity =>
+            {
+                entity.ToTable("ImportacionLotes");
+                entity.HasIndex(e => new { e.Tipo, e.Estado });
+                entity.HasQueryFilter(e => !e.IsDeleted);
+            });
+
+            modelBuilder.Entity<ImportacionLoteItem>(entity =>
+            {
+                entity.ToTable("ImportacionLoteItems");
+                entity.HasOne(e => e.ImportacionLote)
+                    .WithMany(l => l.Items)
+                    .HasForeignKey(e => e.ImportacionLoteId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(e => new { e.ImportacionLoteId, e.Accion });
+                entity.HasQueryFilter(e => !e.IsDeleted);
+            });
+
+            modelBuilder.Entity<InconsistenciaDato>(entity =>
+            {
+                entity.ToTable("InconsistenciasDatos");
+                // A lo sumo una abierta por registro, regla y campo (mismo patrón que la alerta de stock activa).
+                entity.HasIndex(e => new { e.EntidadTipo, e.EntidadId, e.Regla, e.Campo })
+                    .IsUnique()
+                    .HasDatabaseName("UX_InconsistenciasDatos_Abierta")
+                    .HasFilter("[IsDeleted] = 0 AND [Estado] = 1");
+                entity.HasIndex(e => new { e.Estado, e.EntidadTipo, e.Regla });
+                entity.HasQueryFilter(e => !e.IsDeleted);
             });
 
             modelBuilder.Entity<EmpresaConfiguracion>(entity =>
