@@ -56,15 +56,21 @@ namespace TheBuryProject.Services
             var listaActual = listasPrecio.FirstOrDefault(l => l.Id == listaActualId) ?? listaPredeterminada;
 
             // 4. Buscar productos con filtros
-            var productos = await _productoService.SearchAsync(
+            // Estado (2026-12-24): se busca sin filtrar por activo y se separa acá, para poder decir cuántos inactivos
+            // quedaron ocultos con «solo activos».
+            var encontrados = (await _productoService.SearchAsync(
                 filtros.TextoBusqueda,
                 filtros.CategoriaId,
                 filtros.MarcaId,
                 filtros.SoloStockBajo,
-                filtros.SoloActivos,
+                false,
                 filtros.OrdenarPor,
                 filtros.DireccionOrden
-            );
+            )).ToList();
+            var productos = filtros.SoloActivos ? encontrados.Where(p => p.Activo).ToList()
+                : filtros.SoloInactivos ? encontrados.Where(p => !p.Activo).ToList()
+                : encontrados;
+            var inactivosOcultos = filtros.SoloActivos ? encontrados.Count - productos.Count : 0;
 
             // 5. Obtener precios de todos los productos en batch (una sola query)
             var productoIds = productos.Select(p => p.Id).ToList();
@@ -107,6 +113,7 @@ namespace TheBuryProject.Services
                 // Filas de productos
                 Filas = filas,
                 TotalResultados = filas.Count,
+                InactivosOcultos = inactivosOcultos,
 
                 // Datos de lista de precios
                 ListaPrecioId = listaActualId,

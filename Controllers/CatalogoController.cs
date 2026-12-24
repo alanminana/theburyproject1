@@ -72,7 +72,7 @@ namespace TheBuryProject.Controllers
             int? categoriaId = null,
             int? marcaId = null,
             bool stockBajo = false,
-            bool soloActivos = false,
+            string? estado = null,
             string? orderBy = null,
             string? orderDirection = "asc",
             int? listaPrecioId = null,
@@ -91,7 +91,9 @@ namespace TheBuryProject.Controllers
                     CategoriaId = categoriaId,
                     MarcaId = marcaId,
                     SoloStockBajo = stockBajo,
-                    SoloActivos = soloActivos,
+                    // Por defecto solo activos (EstadoActividadListado), como Clientes y Proveedores.
+                    SoloActivos = EstadoActividadListado.FiltroActivo(estado) == true,
+                    SoloInactivos = EstadoActividadListado.FiltroActivo(estado) == false,
                     OrdenarPor = orderBy,
                     DireccionOrden = orderDirection,
                     ListaPrecioId = listaPrecioId

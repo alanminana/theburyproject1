@@ -30,6 +30,9 @@ namespace TheBuryProject.ViewModels
         /// </summary>
         public bool SoloActivos { get; set; }
 
+        /// <summary>Mostrar solo productos inactivos (filtro «Estado» del catálogo).</summary>
+        public bool SoloInactivos { get; set; }
+
         /// <summary>
         /// Campo por el cual ordenar (nombre, codigo, precio, stock)
         /// </summary>
@@ -278,6 +281,9 @@ namespace TheBuryProject.ViewModels
         /// Total de resultados
         /// </summary>
         public int TotalResultados { get; set; }
+
+        /// <summary>Con «solo activos»: cuántos inactivos coinciden con los demás filtros y quedaron ocultos.</summary>
+        public int InactivosOcultos { get; set; }
 
         // ============================================
         // DATOS DE LA LISTA DE PRECIOS
