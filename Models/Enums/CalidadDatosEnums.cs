@@ -43,7 +43,9 @@ public enum TipoImportacionLote
     /// <summary>Importación inicial de maestros desde un paquete (crea registros).</summary>
     MaestrosInicial = 1,
     /// <summary>Corrección por CSV desde Calidad de datos (solo modifica registros existentes).</summary>
-    Correccion = 2
+    Correccion = 2,
+    /// <summary>Planilla «Cambiar datos» de un maestro (solo modifica registros existentes).</summary>
+    Modificacion = 3
 }
 
 public enum EstadoImportacionLote

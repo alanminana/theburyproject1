@@ -1,0 +1,247 @@
+using System.Globalization;
+using System.IO.Compression;
+using System.Text;
+using ClosedXML.Excel;
+using TheBuryProject.Helpers;
+
+namespace TheBuryProject.Services.Planillas
+{
+    /// <summary>Un renglón de la planilla: su número (el que se ve en Excel o la línea del CSV) y sus celdas como texto.</summary>
+    public sealed record FilaPlanilla(int Numero, string[] Celdas);
+
+    /// <summary>
+    /// Planilla leída: las filas con contenido (la primera es el encabezado). <see cref="Ansi"/> indica un CSV guardado en
+    /// Windows-1252, donde una celda que nadie tocó puede volver con «?» en lugar de lo que no entra en esa página de códigos.
+    /// </summary>
+    public sealed record HojaLeida(IReadOnlyList<FilaPlanilla> Filas, bool EsExcel, bool Ansi);
+
+    /// <summary>
+    /// Lee una planilla subida: reconoce por el contenido (no por el nombre) un libro de Excel (.xlsx) o un CSV del ERP, y
+    /// devuelve las celdas como texto. Las dos lecturas terminan en la misma interpretación de celdas (<c>PlantillaCorreccion</c>).
+    /// <list type="bullet">
+    /// <item>CSV: «;», UTF-8 con o sin BOM y, si no es UTF-8 válido, Windows-1252 (lo que guarda Excel en español).</item>
+    /// <item>Excel: la hoja «Datos» (o la primera visible). Una fórmula vale por el resultado que guardó Excel; una celda con
+    /// error (#N/A, #¡VALOR!) o una fórmula sin resultado guardado rechazan el archivo indicando la celda.</item>
+    /// <item>No se aceptan libros con macros ni el formato .xls, y el contenido descomprimido tiene un tope (un .xlsx es un
+    /// .zip: un archivo chico puede descomprimirse en uno enorme).</item>
+    /// </list>
+    /// </summary>
+    public static class LectorPlanilla
+    {
+        public const string HojaDatos = "Datos";
+
+        /// <summary>Tope del contenido descomprimido de un .xlsx (una planilla de 5.000 filas ocupa una fracción).</summary>
+        public const long MaximoDescomprimido = 60L * 1024 * 1024;
+        private const int MaximoEntradasZip = 2000;
+        /// <summary>Ninguna planilla del ERP tiene tantas columnas: un dato perdido más allá no se procesa.</summary>
+        public const int MaximoColumnas = 200;
+
+        private static readonly CultureInfo EsAr = CultureInfo.GetCultureInfo("es-AR");
+
+        /// <summary>Windows-1252: la página de códigos con que Excel en español guarda «CSV (delimitado por comas)».</summary>
+        private static readonly Encoding Ansi = CodePagesEncodingProvider.Instance.GetEncoding(1252)!;
+
+        public static (HojaLeida? Hoja, string? Error) Leer(byte[] bytes)
+        {
+            if (bytes.Length == 0)
+                return (null, "El archivo está vacío.");
+            if (EsZip(bytes))
+                return LeerExcel(bytes);
+            if (EsLibroAntiguo(bytes))
+                return (null, "Es un archivo de Excel 97-2003 (.xls). Abrilo en Excel y guardalo como «Libro de Excel (.xlsx)» o como CSV.");
+            return LeerCsv(bytes);
+        }
+
+        /// <summary>El texto como lo guardaría Excel en Windows-1252 (lo que no entra queda como «?»).</summary>
+        public static string ComoAnsi(string texto) => Ansi.GetString(Ansi.GetBytes(texto));
+
+        // ---- CSV ----------------------------------------------------------------------------------------------------------
+
+        private static (HojaLeida? Hoja, string? Error) LeerCsv(byte[] bytes)
+        {
+            var (texto, esAnsi) = Decodificar(bytes);
+            try
+            {
+                var filas = CsvErp.Leer(new StringReader(texto))
+                    .Select((celdas, i) => new FilaPlanilla(i + 1, RecortarVacias(celdas)))
+                    .Where(f => f.Celdas.Length > 0)
+                    .ToList();
+                return filas.Count == 0 ? (null, "El archivo está vacío.") : (new HojaLeida(filas, false, esAnsi), null);
+            }
+            catch (FormatException)
+            {
+                return (null, "El archivo no se pudo leer: tiene una celda con comillas sin cerrar. Guardalo de nuevo como CSV.");
+            }
+        }
+
+        /// <summary>
+        /// UTF-8 (con o sin BOM); si no es UTF-8 válido, Windows-1252 (no Latin-1: en Latin-1 las comillas tipográficas, la
+        /// raya o el «…» de Excel serían caracteres de control invisibles y contarían como un cambio).
+        /// </summary>
+        private static (string Texto, bool Ansi) Decodificar(byte[] bytes)
+        {
+            var inicio = bytes.AsSpan().StartsWith(Encoding.UTF8.Preamble) ? Encoding.UTF8.Preamble.Length : 0;
+            try
+            {
+                return (new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes, inicio, bytes.Length - inicio), false);
+            }
+            catch (DecoderFallbackException)
+            {
+                return (Ansi.GetString(bytes), true);
+            }
+        }
+
+        // ---- Excel --------------------------------------------------------------------------------------------------------
+
+        private static (HojaLeida? Hoja, string? Error) LeerExcel(byte[] bytes)
+        {
+            if (RevisarZip(bytes) is { } invalido)
+                return (null, invalido);
+
+            try
+            {
+                using var libro = new XLWorkbook(new MemoryStream(bytes, writable: false));
+                return LeerLibro(libro);
+            }
+            // El archivo viene de afuera: cualquier falla al abrirlo o recorrerlo es un libro que no se puede leer.
+            catch (Exception ex) when (ex is not OutOfMemoryException)
+            {
+                return (null, "El archivo no se pudo abrir como libro de Excel. Abrilo en Excel y guardalo de nuevo como «Libro de Excel (.xlsx)».");
+            }
+        }
+
+        private static (HojaLeida? Hoja, string? Error) LeerLibro(XLWorkbook libro)
+        {
+            var hoja = libro.Worksheets.FirstOrDefault(h => string.Equals(h.Name, HojaDatos, StringComparison.OrdinalIgnoreCase))
+                       ?? libro.Worksheets.FirstOrDefault(h => h.Visibility == XLWorksheetVisibility.Visible)
+                       ?? libro.Worksheets.FirstOrDefault();
+            if (hoja == null)
+                return (null, "El libro de Excel no tiene hojas.");
+
+            var porFila = new SortedDictionary<int, SortedDictionary<int, string>>();
+            foreach (var celda in hoja.CellsUsed(XLCellsUsedOptions.Contents))
+            {
+                var (fila, columna) = (celda.Address.RowNumber, celda.Address.ColumnNumber);
+                var (texto, error) = Texto(celda);
+                if (error != null)
+                    return (null, error);
+                if (string.IsNullOrEmpty(texto))
+                    continue;
+                if (columna > MaximoColumnas)
+                    return (null, $"La celda {celda.Address} tiene un dato fuera de las columnas de la planilla: borralo y volvé a subirla.");
+                if (!porFila.TryGetValue(fila, out var celdas))
+                    porFila[fila] = celdas = new SortedDictionary<int, string>();
+                celdas[columna] = texto;
+            }
+
+            var filas = porFila
+                .Select(p =>
+                {
+                    var celdas = new string[p.Value.Keys.Max()];
+                    Array.Fill(celdas, string.Empty);
+                    foreach (var (columna, texto) in p.Value)
+                        celdas[columna - 1] = texto;
+                    return new FilaPlanilla(p.Key, RecortarVacias(celdas));
+                })
+                .Where(f => f.Celdas.Length > 0)
+                .ToList();
+            return filas.Count == 0 ? (null, "El archivo está vacío.") : (new HojaLeida(filas, true, false), null);
+        }
+
+        /// <summary>
+        /// Texto de una celda de Excel. Una fórmula vale por el resultado que guardó Excel (sirve para calcular en la planilla).
+        /// Los números se escriben con coma decimal y sin separador de miles, sin quedar ambiguos para la lectura de importes.
+        /// </summary>
+        private static (string? Texto, string? Error) Texto(IXLCell celda)
+        {
+            var valor = celda.CachedValue;
+            if (celda.HasFormula && valor.IsBlank)
+                return (null, $"La celda {celda.Address} tiene una fórmula sin resultado guardado. Abrí la planilla en Excel, guardala y volvé a subirla.");
+            return valor.Type switch
+            {
+                XLDataType.Blank => (string.Empty, null),
+                XLDataType.Text => (valor.GetText(), null),
+                XLDataType.Boolean => (valor.GetBoolean() ? "SI" : "NO", null),
+                XLDataType.Number => (Numero(valor.GetNumber()), null),
+                XLDataType.DateTime => (Fecha(valor.GetDateTime()), null),
+                XLDataType.TimeSpan => (valor.GetTimeSpan().ToString("c", CultureInfo.InvariantCulture), null),
+                XLDataType.Error => (null, $"La celda {celda.Address} tiene un error de Excel ({valor}). Corregila y volvé a subir la planilla."),
+                _ => (valor.ToString(), null),
+            };
+        }
+
+        /// <summary>
+        /// Un número de Excel como texto: entero sin decimales; con decimales, coma decimal y nunca exactamente tres decimales
+        /// (en «1,500» no se sabría si es mil quinientos o uno y medio).
+        /// </summary>
+        public static string Numero(double numero)
+        {
+            if (double.IsNaN(numero) || double.IsInfinity(numero))
+                return string.Empty;
+            if (Math.Abs(numero) < 1e15 && numero == Math.Floor(numero))
+                return numero.ToString("0", CultureInfo.InvariantCulture);
+            var exacto = Math.Round((decimal)numero, 10, MidpointRounding.AwayFromZero);
+            var texto = exacto.ToString("0.##########", EsAr);
+            var coma = texto.IndexOf(',');
+            return coma >= 0 && texto.Length - coma - 1 == 3 ? texto + "0" : texto;
+        }
+
+        private static string Fecha(DateTime fecha) =>
+            fecha.TimeOfDay == TimeSpan.Zero
+                ? fecha.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)
+                : fecha.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+
+        /// <summary>
+        /// Controla el .zip antes de abrirlo: ni macros ni un contenido descomprimido desmedido. Se cuenta lo que realmente sale
+        /// al descomprimir (el tamaño declarado en el .zip puede mentir), con un corte apenas se pasa del tope.
+        /// </summary>
+        private static string? RevisarZip(byte[] bytes)
+        {
+            const string NoEsLibro = "El archivo no es un libro de Excel válido. Abrilo en Excel y guardalo como «Libro de Excel (.xlsx)».";
+            try
+            {
+                using var zip = new ZipArchive(new MemoryStream(bytes, writable: false), ZipArchiveMode.Read);
+                if (zip.Entries.Count > MaximoEntradasZip)
+                    return NoEsLibro;
+                if (zip.Entries.Any(e => e.FullName.EndsWith("vbaProject.bin", StringComparison.OrdinalIgnoreCase)))
+                    return "El libro tiene macros. Guardalo como «Libro de Excel (.xlsx)», sin macros, y volvé a subirlo.";
+                if (!zip.Entries.Any(e => e.FullName.Equals("xl/workbook.xml", StringComparison.OrdinalIgnoreCase)))
+                    return NoEsLibro;
+
+                var total = 0L;
+                var buffer = new byte[81920];
+                foreach (var entrada in zip.Entries)
+                {
+                    using var contenido = entrada.Open();
+                    int leidos;
+                    while ((leidos = contenido.Read(buffer, 0, buffer.Length)) > 0)
+                    {
+                        total += leidos;
+                        if (total > MaximoDescomprimido)
+                            return "El libro de Excel es demasiado grande. Descargá una planilla más chica (filtrá antes) y volvé a subirla.";
+                    }
+                }
+                return null;
+            }
+            catch (InvalidDataException)
+            {
+                return NoEsLibro;
+            }
+        }
+
+        private static bool EsZip(byte[] bytes) =>
+            bytes.Length >= 4 && bytes[0] == 0x50 && bytes[1] == 0x4B && bytes[2] == 0x03 && bytes[3] == 0x04;
+
+        /// <summary>Firma de los documentos OLE (Excel 97-2003 .xls).</summary>
+        private static bool EsLibroAntiguo(byte[] bytes) =>
+            bytes.Length >= 8 && bytes.AsSpan(0, 8).SequenceEqual(new byte[] { 0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1 });
+
+        private static string[] RecortarVacias(string[] celdas)
+        {
+            var fin = celdas.Length;
+            while (fin > 0 && string.IsNullOrWhiteSpace(celdas[fin - 1]))
+                fin--;
+            return fin == celdas.Length ? celdas : celdas[..fin];
+        }
+    }
+}
