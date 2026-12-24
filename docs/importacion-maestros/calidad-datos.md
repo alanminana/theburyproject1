@@ -1,0 +1,156 @@
+# Calidad de datos: reglas, controles y planillas de corrección
+
+Este módulo es permanente. Detecta lo que falta o está mal en clientes, proveedores, productos, categorías y marcas, venga de la importación o de un alta manual. Lo muestra, lo filtra, lo exporta y permite corregirlo con una planilla, dejando la traza de cada cambio.
+
+## Pantalla y permisos
+
+**Dónde está:**
+- La pantalla principal es Configuración › Datos y documentos › «Calidad de datos» (`/CalidadDatos`). Tiene una pestaña por entidad, contadores y filtros por regla, gravedad, estado, activo y búsqueda. Cada registro tiene un enlace a su edición.
+- Los listados de Clientes, Proveedores y Catálogo muestran un aviso cuando hay datos para completar. El aviso lleva a esos registros filtrados (`calidad=<regla>`).
+
+**Permisos** (módulo `calidaddatos`, sembrado solo en SuperAdmin y Administrador; a otros roles se les asigna en Seguridad):
+
+| Permiso | Qué habilita |
+|---|---|
+| `calidaddatos.view` | Ver la pantalla y los avisos |
+| `calidaddatos.revalidate` | «Revisar todos»: vuelve a evaluar todas las reglas sobre toda la entidad |
+| `calidaddatos.export` | Descargar la lista en CSV |
+| `calidaddatos.correct` | Descargar la planilla de corrección, subirla, ver la vista previa, aplicarla o descartarla |
+
+**Permisos que se suman a esos:**
+- Cada pestaña, y su descarga, exige ver ese maestro: `clientes.view`, `proveedores.view`, `productos.view`, `categorias.view` o `marcas.view`. La lista muestra nombres, documentos y CUIT. Sin la pestaña pedida se muestra la primera que el usuario puede ver; si no puede ver ninguna, la pantalla da 403.
+- Para corregir con planilla hace falta además el permiso de edición del maestro: `clientes.edit`, `proveedores.update`, `productos.update`, `categorias.update` o `marcas.update`.
+- Para cambiar el costo o el precio de un producto hace falta `precios.apply`. Se controla también al aplicar.
+- Una vista previa solo la ve, la aplica o la descarta quien la subió.
+
+## Reglas
+
+El catálogo está en código (`Services/CalidadDatos/CatalogoReglasCalidad.cs`). Los códigos son estables. La evaluación (`EvaluadorCalidad`) reutiliza los validadores del ERP: tipos de documento, CUIL/CUIT, teléfono, código postal y posible duplicado de persona. Las reglas «de origen» leen el registro de origen de lo importado.
+
+**Gravedades:**
+- **Bloqueante:** impide una operación.
+- **Pendiente:** falta un dato.
+- **Advertencia:** el dato parece incorrecto.
+- **Informativa:** solo para revisar.
+
+| Código | Entidad | Gravedad | Qué detecta | Qué impide |
+|---|---|---|---|---|
+| `CLI-DOM-PROVISIONAL` | Cliente | Bloqueante | Domicilio «SIN DOMICILIO» | Facturación, contrato, pagaré y envío |
+| `CLI-IVA-PENDIENTE` | Cliente | Bloqueante | Condición frente al IVA pendiente de determinar | Facturación |
+| `CLI-LOC-FALTANTE` | Cliente | Pendiente | Falta la localidad | — |
+| `CLI-TEL-FALTANTE` | Cliente | Pendiente | Falta el teléfono | — |
+| `CLI-TEL-AREA-PROVISIONAL` | Cliente | Pendiente | Teléfono con código de área 000 | Mensajería |
+| `CLI-PROV-DESCONOCIDA` | Cliente | Advertencia | Provincia fuera de la lista | — |
+| `CLI-CP-INVALIDO` | Cliente | Advertencia | Código postal con formato inválido | — |
+| `CLI-TEL-INVALIDO` | Cliente | Advertencia | Teléfono con formato inválido | — |
+| `CLI-EMAIL-INVALIDO` | Cliente | Advertencia | Email con formato inválido | — |
+| `CLI-DOC-INVALIDO` | Cliente | Advertencia | Número que no cumple el formato de su tipo de documento | — |
+| `CLI-DOC-POSIBLE-DUPLICADO` | Cliente | Advertencia | Otro cliente con el mismo número de persona | — |
+| `CLI-CUIL-INVALIDO` | Cliente | Advertencia | CUIL/CUIT con dígito verificador o prefijo inválido | — |
+| `PRV-CUIT-PROVISIONAL` | Proveedor | Pendiente | CUIT provisional 00000000000 | Operaciones que exijan un CUIT fiscal (hoy no hay) |
+| `PRV-DIR-FALTANTE` | Proveedor | Pendiente | Falta la dirección | — |
+| `PRV-TEL-AREA-PROVISIONAL` | Proveedor | Pendiente | Teléfono con código de área 000 | Mensajería |
+| `PRV-CUIT-INVALIDO` | Proveedor | Advertencia | CUIT con dígito verificador inválido | — |
+| `PRV-RAZON-INVALIDA` | Proveedor | Advertencia | Razón social con 5 o más dígitos seguidos (parece un teléfono o documento) | — |
+| `PRV-TEL-INVALIDO` | Proveedor | Advertencia | Teléfono con formato inválido | — |
+| `PRV-EMAIL-INVALIDO` | Proveedor | Advertencia | Email con formato inválido | — |
+| `PRD-COSTO-PENDIENTE` | Producto | Pendiente | Sin costo: no entra en márgenes ni en rentabilidad | — (no bloquea la venta, por decisión del propietario) |
+| `PRD-PRECIO-FALTANTE` | Producto | Pendiente | Sin precio de venta | — |
+| `PRD-SUBCAT-FALTANTE` | Producto | Pendiente | El subrubro de origen no existía (de origen) | — |
+| `PRD-PRECIO-DESACTUALIZADO` | Producto | Advertencia | El precio importado no se actualizaba desde antes de 2025 (de origen) | — |
+| `PRD-PRECIO-ANOMALO-ORIGEN` | Producto | Advertencia | Precio anómalo en el origen: contado mayor que lista, menor que el costo o irrisorio (de origen) | — |
+| `PRD-CODBARRAS-INVALIDO` | Producto | Advertencia | Código de barras que no es un EAN/UPC válido | — |
+| `PRD-CODBARRAS-DUPLICADO` | Producto | Advertencia | Otro producto con el mismo código de barras | — |
+| `PRD-NOMBRE-REPETIDO` | Producto | Informativa | Otro producto con el mismo nombre | — |
+| `CAT-NOMBRE-DUPLICADO` | Categoría | Advertencia | Otra categoría con el mismo padre y el mismo nombre | — |
+| `CAT-PADRE-INACTIVO` | Categoría | Advertencia | Categoría activa con el padre inactivo | — |
+| `MAR-NOMBRE-DUPLICADO` | Marca | Advertencia | Otra marca con el mismo padre y el mismo nombre | — |
+
+**Cómo se mantienen al día las inconsistencias:**
+- Se detectan al guardar por cualquier camino: formularios, «Completar datos», lotes de precios o la planilla de corrección.
+- «Revisar todos» las vuelve a evaluar a pedido. No hay un proceso periódico.
+- Al corregir el dato, la inconsistencia queda Resuelta. Si aparece un problema nuevo, se abre otra.
+- Una regla «de origen» se resuelve cuando se corrige el campo. Por ejemplo, `PRD-PRECIO-DESACTUALIZADO` se resuelve con un precio nuevo cargado en el ERP.
+
+**Lo que este módulo no hace:**
+- No cambia el estado comercial: inactivo no es una inconsistencia, y corregir nunca reactiva.
+- No hay «marcar como resuelta» a mano.
+
+## Controles en el servidor
+
+Evalúan el registro mismo, no la tabla de inconsistencias. Valen igual por la pantalla, por la API o por cualquier otro camino. Las operaciones ya existentes siguen: cobros de cuotas, pagos, consultas, reimpresiones y devoluciones.
+
+| Situación | Qué se rechaza | Dónde |
+|---|---|---|
+| Cliente inactivo | Venta, cotización y crédito **nuevos**. También pasar una venta existente a ese cliente al editarla, y convertir en venta la cotización de un cliente que quedó inactivo | `RestriccionesOperativas.ExigirClienteActivoAsync`, en `VentaService` (alta y edición), `CotizacionService` y `CotizacionConversionService` |
+| Producto inactivo | Venta y cotización nuevas con ese producto. También agregarlo a una venta existente al editarla (lo que la venta ya tenía se conserva) | `RestriccionesOperativas.ExigirProductosActivosAsync` |
+| Domicilio «SIN DOMICILIO» | Factura (comprobante fiscal), contrato y pagaré, envío | `ExigirDatosParaFacturarAsync` en la facturación de `VentaService`; `MotivoDomicilioProvisional` en `ContratoVentaCreditoService`; `[DomicilioReal]` en `VentaEnvioViewModel` |
+| Condición frente al IVA pendiente | Factura | `ExigirDatosParaFacturarAsync` |
+| CUIT provisional del proveedor | Nada: no cuenta para la unicidad y se muestra «CUIT pendiente» | `ProveedorService`, `ValoresProvisionales` |
+
+El mensaje dice qué dato completar. Confirmar, facturar o cobrar una venta ya iniciada no se bloquea porque el cliente o un producto hayan quedado inactivos después.
+
+## Descargar la lista
+
+«Descargar la lista» (`calidaddatos.export`) baja en CSV lo que muestra el filtro aplicado: una fila por registro, con lo que falta o hay que revisar y lo que impide. Es de solo lectura y sirve para repartir el trabajo o revisarlo fuera del ERP.
+
+## Corregir con una planilla
+
+Hay tres pasos, en `/CalidadDatos/Corregir?Entidad=<entidad>`:
+1. **Descargar la planilla** de la pestaña y el filtro aplicados.
+2. **Completar** solo las columnas que se pueden cambiar.
+3. **Subirla.** El ERP muestra la vista previa con lo que va a cambiar, lo que se resuelve y lo que aparece. Recién al confirmar «Aplicar» se guarda.
+
+### Formato del archivo
+
+| Aspecto | Regla |
+|---|---|
+| Codificación | UTF-8. La planilla se descarga con BOM. Si llega en otra codificación, se lee como Windows-1252: Excel en español guarda así «CSV (delimitado por comas)». En ese caso, un valor que no cambió no cuenta como cambio aunque tenga un carácter que Windows-1252 no tiene |
+| Separador | `;` |
+| Límites | 2 MB y 5000 filas: para más, filtrá antes de descargar |
+| Encabezado | Exactamente el de la planilla descargada, en el mismo orden. Si es de otra entidad, se avisa en qué pestaña subirla |
+| Columnas `Id` y «Control (no modificar)» | Identifican el registro y los valores que se descargaron. El control es una firma: Data Protection sobre la entidad, el Id y una huella de las columnas editables. Si se toca, si se cambia el Id o si la fila es de otra entidad, la fila se rechaza. Si las columnas editables cambiaron en el ERP después de descargar, la fila queda «cambió después de descargar». Un cambio en otro dato no la invalida; por ejemplo, el stock |
+| Largo de una celda | Hasta 2000 caracteres. Una fila con una celda más larga queda con error y no se procesa |
+| Celda vacía | Sin cambio. Para borrar un dato opcional se usa su pantalla |
+| Fórmulas | Al descargar, una celda que empieza con `=`, `+`, `-`, `@`, tabulación o retorno de carro, y que no es un número, lleva un apóstrofo adelante (CWE-1236). Al subir, se quita solo ese apóstrofo |
+| Importes | Con coma decimal (`1500,50`). Un importe ambiguo como `1.500` se rechaza: no se adivina si son mil quinientos o uno y medio. Tampoco se acepta notación científica |
+| CUIT | Con o sin guiones |
+
+### Columnas que se pueden cambiar
+
+| Entidad | Columnas | Permiso del maestro |
+|---|---|---|
+| Cliente | Domicilio, Localidad, Provincia, Código postal, Teléfono, Teléfono alternativo, Email, Condición frente al IVA | `clientes.edit` |
+| Proveedor | CUIT, Razón social, Teléfono, Email, Dirección, Ciudad, Provincia, Código postal, Contacto | `proveedores.update` |
+| Producto | Compra con IVA, Precio de venta (los dos con `precios.apply`), Subcategoría (código), Código de barras | `productos.update` |
+| Categoría | Nombre, Descripción | `categorias.update` |
+| Marca | Nombre, Descripción | `marcas.update` |
+
+Las demás columnas son de referencia: código, nombre y «Qué falta o hay que revisar». Un cambio en ellas se ignora.
+
+«Compra con IVA» es el mismo dato que carga el formulario del producto: el costo real sin envío, percepciones ni otros costos. Al aplicar, el costo real (`PrecioCompra`) es esa compra más los gastos que ya tiene el producto, igual que en el formulario. Con el mismo tope: el costo real no puede pasar de 20.000.000.
+
+**Lo que la planilla nunca hace:**
+- tocar `Activo`, límites ni puntaje de crédito, saldos o permisos;
+- crear registros;
+- aceptar como corrección un valor provisional: `SIN DOMICILIO`, el CUIT 00000000000, el código de área 000 o «pendiente de determinar».
+
+### Vista previa, aplicación y errores
+
+Cada valor se valida con las mismas reglas del formulario del maestro. La vista previa separa tres grupos:
+- **Qué va a cambiar**, con el valor de antes y el de después, y las inconsistencias que se resuelven o aparecen.
+- **Con errores**, con el motivo: firma alterada, registro que ya no existe, registro modificado después de descargar, fila repetida, el mismo CUIT en dos filas, valor inválido o sin permiso.
+- **Sin cambios.**
+
+**Aplicar:**
+- Pide confirmación y se puede usar una sola vez. Un segundo intento muestra «Esta vista previa ya se aplicó o se descartó».
+- Las filas con errores no se aplican: se corrigen en la planilla y se vuelve a subir.
+- Cada fila se guarda con el servicio del maestro (`*Service.UpdateAsync`), el mismo de la pantalla de edición: valida, controla duplicados y deja la auditoría. Un cambio de costo o precio pasa por el historial de precios.
+- Si otro usuario cambió el registro entre la vista previa y la aplicación, esa fila no se aplica («Se modificó mientras se aplicaba la planilla») y el resto sí. El resultado dice cuántas se corrigieron y cuántas no, con el motivo.
+
+**Descartar:** cierra la vista previa sin cambiar nada.
+
+**Traza:**
+- Cada planilla queda en `ImportacionLotes` (tipo Corrección), con su detalle por fila en `ImportacionLoteItems`: acción, motivo, y valores de antes y después.
+- Queda además un evento de auditoría de seguridad.
+- La lista «Tus planillas anteriores» muestra el resultado de cada una.
