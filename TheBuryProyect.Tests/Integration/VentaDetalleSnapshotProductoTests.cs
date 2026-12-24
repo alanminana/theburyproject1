@@ -293,6 +293,63 @@ public class VentaDetalleSnapshotProductoTests
     // Grupo 5 — Edición: conserva / reemplaza / no manipulable
     // =======================================================================
 
+    // DEC-13 y DEC-04: editar no es un camino para venderle a un cliente inactivo ni para agregar un producto inactivo; lo que
+    // la venta ya tenía se conserva aunque después haya quedado inactivo.
+    [Fact]
+    public async Task UpdateAsync_ConservaUnProductoQueQuedoInactivo_PeroNoAgregaOtroInactivo()
+    {
+        var (ctx, conn) = CreateDb();
+        await using (ctx) using (conn)
+        {
+            var (apertura, producto, cliente) = await SeedBaseAsync(ctx, "Ya Vendido", "YV-1");
+            var svc = BuildService(ctx, new StubCajaServiceSnap(apertura));
+            await svc.CreateAsync(BuildCreateVm(cliente.Id, producto.Id, cantidad: 1));
+            var inactivo = await CrearProductoAsync(ctx, producto, "Nuevo Inactivo", "NI-1");
+            inactivo.Activo = false;
+            (await ctx.Productos.SingleAsync(p => p.Id == producto.Id)).Activo = false;
+            await ctx.SaveChangesAsync();
+            var (ventaId, detalleId, rowVersion) = await PrepararEdicionAsync(ctx);
+
+            await svc.UpdateAsync(ventaId, BuildUpdateVm(ventaId, cliente.Id, rowVersion, DetalleVm(producto.Id, cantidad: 2, id: detalleId)));
+            Assert.Equal(2, (await ctx.VentaDetalles.AsNoTracking().SingleAsync(d => !d.IsDeleted)).Cantidad);
+
+            ctx.ChangeTracker.Clear();
+            var rowVersion2 = (await ctx.Ventas.AsNoTracking().SingleAsync()).RowVersion;
+            var conOtro = BuildUpdateVm(ventaId, cliente.Id, rowVersion2, DetalleVm(producto.Id, cantidad: 2, id: detalleId));
+            conOtro.Detalles.Add(DetalleVm(inactivo.Id, cantidad: 1, id: 0));
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => svc.UpdateAsync(ventaId, conOtro));
+            Assert.Contains("NI-1", ex.Message);
+            ctx.ChangeTracker.Clear();
+            Assert.False(await ctx.VentaDetalles.AnyAsync(d => d.ProductoId == inactivo.Id));
+        }
+    }
+
+    [Fact]
+    public async Task UpdateAsync_PasarLaVentaAUnClienteInactivo_SeRechaza()
+    {
+        var (ctx, conn) = CreateDb();
+        await using (ctx) using (conn)
+        {
+            var (apertura, producto, cliente) = await SeedBaseAsync(ctx, "Producto", "PC-1");
+            var svc = BuildService(ctx, new StubCajaServiceSnap(apertura));
+            await svc.CreateAsync(BuildCreateVm(cliente.Id, producto.Id, cantidad: 1));
+            var otro = new Cliente
+            {
+                Nombre = "Otro", Apellido = "Inactivo", TipoDocumento = "DNI", NumeroDocumento = "30000002",
+                NivelRiesgo = NivelRiesgoCredito.AprobadoTotal, Activo = false, RowVersion = new byte[8],
+            };
+            ctx.Clientes.Add(otro);
+            await ctx.SaveChangesAsync();
+            var (ventaId, detalleId, rowVersion) = await PrepararEdicionAsync(ctx);
+
+            var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                svc.UpdateAsync(ventaId, BuildUpdateVm(ventaId, otro.Id, rowVersion, DetalleVm(producto.Id, cantidad: 1, id: detalleId))));
+
+            Assert.Contains("inactivo", ex.Message);
+            Assert.Equal(cliente.Id, (await ctx.Ventas.AsNoTracking().SingleAsync()).ClienteId);
+        }
+    }
+
     [Fact]
     public async Task UpdateAsync_EditarCantidadTrasRenombrar_ConservaSnapshotOriginal()
     {

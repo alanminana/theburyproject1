@@ -634,6 +634,30 @@ public sealed partial class CotizacionServicePersistenceTests : IDisposable
         _connection.Dispose();
     }
 
+    [Fact]
+    public async Task Cotizacion_ConClienteInactivo_SeRechaza_SinGuardar()
+    {
+        _cliente.Activo = false;
+        await _context.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CrearAsync(Request(clienteId: _cliente.Id), "carlos"));
+
+        Assert.Contains("inactivo", ex.Message);
+        Assert.False(await _context.Cotizaciones.AnyAsync());
+    }
+
+    [Fact]
+    public async Task Cotizacion_ConProductoInactivo_SeRechaza_SinGuardar()
+    {
+        _producto.Activo = false;
+        await _context.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CrearAsync(Request(clienteId: _cliente.Id), "carlos"));
+
+        Assert.Contains("P-COT", ex.Message);
+        Assert.False(await _context.Cotizaciones.AnyAsync());
+    }
+
     private static CotizacionCrearRequest Request(int? clienteId) =>
         new()
         {

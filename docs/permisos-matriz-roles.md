@@ -17,6 +17,8 @@ Generada por reflexión sobre `main` 81ca0839 (tests `MatrizPermisosGeneradorTes
 - Tanda de cierre funcional (2026-12-23, VTA-UX-01): `Devolucion/CambioDiferencia` (GET, solo lectura) calcula la diferencia de precio de un cambio por otro producto para el diálogo de completar. Pide el mismo permiso que completarlo (`devoluciones.complete`) y no `ventas.view`: quien completa cambios sin ver ventas también ve la diferencia. Cobrarla o devolver el saldo sigue dentro de `Completar` (POST), que no cambia de permiso.
 - Tanda de cierre funcional (2026-12-23, CRE-UX-01): nueva página `VencimientoCreditos` (Configuración › Créditos y mora › «Ventas a crédito sin confirmar»). El GET muestra el plazo, si el vencimiento automático está encendido en la instalación y la simulación de solo lectura, con `configuracion.view`; el POST guarda el plazo y pide además `configuracion.update`, con antiforgery. No hay acción para vencer a mano. Roles sembrados sin cambios.
 
+- Importación de maestros y Calidad de datos (2026-12-24, `task/importacion-maestros`): módulo nuevo `calidaddatos` con `view` (ver la pantalla, Configuración › Datos y documentos › «Calidad de datos»), `revalidate` («Revisar todos», POST `Revisar`), `export` (GET `Exportar`, la lista en CSV) y `correct` (GET `Corregir` y `Correccion`, POST `Corregir`, `Aplicar` y `Descartar`, todos con antiforgery). Cada pestaña (y su descarga) exige además ver ese maestro (`clientes.view`, `proveedores.view`, `productos.view`, `categorias.view` o `marcas.view`), porque la lista muestra nombres, documentos y CUIT; sin ninguno, la pantalla da 403. La planilla para corregir exige además el permiso de edición del maestro (`clientes.edit`, `proveedores.update`, `productos.update`, `categorias.update` o `marcas.update`), y cambiar costos o precios, `precios.apply`. Sembrados solo en SuperAdmin y Administrador; a otros roles se les asignan en Seguridad. Una vista previa es de quien la subió: otro usuario recibe 404.
+
 ## 2. Roles de sistema (permisos sembrados)
 
 Regenerada el 2026-12-13 con `BURY_MATRIZ_PERMISOS_ROLES_OUT`. El seeder solo agrega: una base anterior puede conservar permisos que acá ya no figuran (por ejemplo `ventas.invoice` en Vendedor). `clientes.edit` y `clientes.update` valen lo mismo (`PermissionAliasHelper`). La sección 5 sigue siendo la de `81ca0839`: le faltan las acciones agregadas después y `Venta/Confirmar` hoy exige `ventas.confirm`.
@@ -26,6 +28,7 @@ Regenerada el 2026-12-13 con `BURY_MATRIZ_PERMISOS_ROLES_OUT`. El seeder solo ag
 | `acciones` (4) | todo | todo | - | - | - | - | - | - |
 | `autorizaciones` (4) | todo | todo | todo | - | - | - | - | - |
 | `caja` (9) | todo | todo salvo `dolares` | - | - | close, history, movements, open, view | - | - | - |
+| `calidaddatos` (4) | todo | todo | - | - | - | - | - | - |
 | `categorias` (4) | todo | todo | - | view | - | - | - | - |
 | `cheques` (6) | todo | todo | - | - | - | - | - | - |
 | `clientes` (13) | todo | todo | configurecredit, consultbcra, create, deletedocs, export, managecreditlimits, rejectdocs, update, uploaddocs, verifydocs, view, viewdocs | create, deletedocs, rejectdocs, update, uploaddocs, verifydocs, view, viewdocs | view | - | - | view |

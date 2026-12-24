@@ -40,7 +40,7 @@ def correr(m):
         ov = {"TipoDocumento": "DNI", "NumeroDocumento": dni, "CuilPrefijo": "20", "CuilVerificador": str(ver), "Apellido": apellido, "Nombre": nombre,
               "FechaNacimiento": "1985-03-10", "EstadoCivil": "1", "Telefono": "1144445555", "Email": "n%s@example.invalid" % dni, "CodigoPostal": "1000",
               "Domicilio": "Calle Falsa 123", "Localidad": "CABA", "Provincia": "Buenos Aires", "TipoEmpleo": "1", "TiempoTrabajo": "5 anios", "Empleador": "Empresa SA",
-              "Sueldo": "1500000", "TelefonoLaboral": "1133334444", "TieneReciboSueldo": "true"}
+              "Sueldo": "1500000", "TelefonoLaboral": "1133334444", "TieneReciboSueldo": "true", "CondicionIva": "ConsumidorFinal"}
         r, _ = adm.submit("/Cliente/Create", ov, action_contains="/Cliente/Create", follow=False)
         return r, q1("select count(*) from Clientes where NumeroDocumento='%s'" % dni) == "1"
 

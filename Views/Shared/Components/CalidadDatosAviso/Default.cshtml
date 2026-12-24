@@ -1,0 +1,9 @@
+@model CalidadDatosAvisoViewModel
+@* Aviso de un listado: cuántos registros del maestro tienen datos por completar o revisar (CalidadDatosAvisoViewComponent). *@
+<div class="alert-erp alert-erp-warning @ViewData["CalidadClase"]" data-calidad-aviso="@Model.Entidad">
+    <span class="material-symbols-outlined" aria-hidden="true">checklist</span>
+    <span>
+        @CalidadDatosUi.Cantidad(Model.Entidad, Model.Registros) con datos por completar o revisar.
+        <a class="underline underline-offset-2 whitespace-nowrap" href="@Url.Action("Index", "CalidadDatos", new { Entidad = Model.Entidad })">Ver cuáles</a>
+    </span>
+</div>

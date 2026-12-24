@@ -269,6 +269,23 @@ namespace TheBuryProject.Validation
     }
 
     /// <summary>
+    /// DEC-10: rechaza el domicilio provisional «SIN DOMICILIO» donde hace falta un domicilio real (entrega).
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Property, AllowMultiple = false)]
+    public sealed class DomicilioRealAttribute : ValidationAttribute
+    {
+        public DomicilioRealAttribute()
+            : base("El {0} es provisional («SIN DOMICILIO»): cargá el domicilio real.")
+        {
+        }
+
+        protected override ValidationResult? IsValid(object? value, ValidationContext validationContext) =>
+            value is string s && TheBuryProject.Helpers.ValoresProvisionales.EsDomicilioProvisional(s)
+                ? ValidationHelpers.Fail(FormatErrorMessage(validationContext.DisplayName.ToLowerInvariant()), validationContext)
+                : ValidationResult.Success;
+    }
+
+    /// <summary>
     /// Código postal argentino: 4 dígitos (formato viejo) o CPA
     /// (1 letra + 4 dígitos + 3 letras, ej. C1234ABC).
     /// </summary>

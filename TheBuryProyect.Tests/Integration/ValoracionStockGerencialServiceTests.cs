@@ -310,6 +310,8 @@ public class ValoracionStockGerencialServiceTests : IDisposable
         await RecibirCompraAsync(proveedor, conCosto, 10, 100m);
         var sinCompras = await SeedProductoAsync();
         sinCompras.StockActual = 3m;
+        var sinCostoFicha = await SeedProductoAsync(precioCompraFicha: 0m);   // costo 0 = «Sin costo» (D-15)
+        sinCostoFicha.StockActual = 2m;
         await _context.SaveChangesAsync();
 
         var bytes = await _service.ExportarAsync(new FiltroValoracionStock());
@@ -323,5 +325,7 @@ public class ValoracionStockGerencialServiceTests : IDisposable
         var filaConCosto = ws.RowsUsed().Single(r => r.Cell(1).GetString() == conCosto.Codigo);
         Assert.Equal(100d, filaConCosto.Cell(7).GetDouble());
         Assert.Equal(1000d, filaConCosto.Cell(12).GetDouble());
+        Assert.Equal(10d, filaSinCompras.Cell(10).GetDouble());   // costo de ficha
+        Assert.True(ws.RowsUsed().Single(r => r.Cell(1).GetString() == sinCostoFicha.Codigo).Cell(10).IsEmpty());
     }
 }

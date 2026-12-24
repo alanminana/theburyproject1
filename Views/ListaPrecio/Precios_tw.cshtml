@@ -88,7 +88,7 @@
                                     <p class="inv-ayuda-texto">@p.Nombre</p>
                                 </th>
                                 <td data-label="Costo" class="inv-col-num">
-                                    @ListaPrecioUiHelper.Moneda(p.CostoProducto)
+                                    @(p.CostoProducto > 0m ? ListaPrecioUiHelper.Moneda(p.CostoProducto) : "Sin costo")
                                     @if (p.CostoProductoUsd.HasValue)
                                     {
                                         <p class="inv-sub" data-ref-usd>Ref. @TheBuryProject.Helpers.FormatoUsd.Texto(p.CostoProductoUsd.Value)</p>
@@ -106,7 +106,7 @@
                                         {
                                             <p class="inv-sub" data-ref-usd data-moneda-fija>@TheBuryProject.Helpers.FormatoUsd.Equivalente(p.PrecioEnLista.Value, cotizacionUsd)</p>
                                         }
-                                        <p class="inv-sub">margen @ListaPrecioUiHelper.Porcentaje(p.MargenPorcentaje) · desde @ListaPrecioUiHelper.Fecha(p.VigenciaDesde)</p>
+                                        <p class="inv-sub">margen @(p.CostoEnLista > 0m ? ListaPrecioUiHelper.Porcentaje(p.MargenPorcentaje) : "—") · desde @ListaPrecioUiHelper.Fecha(p.VigenciaDesde)</p>
                                     }
                                     else
                                     {

@@ -311,7 +311,7 @@ public class ValoracionStockGerencialService : IValoracionStockGerencialService
             Poner(ws, fila, 7, i.CostoPromedioPonderado);
             Poner(ws, fila, 8, i.UltimoCostoCompra);
             if (i.FechaUltimaCompra.HasValue) ws.Cell(fila, 9).Value = i.FechaUltimaCompra.Value;
-            ws.Cell(fila, 10).Value = i.CostoFichaProducto;
+            Poner(ws, fila, 10, i.CostoFichaProducto > 0m ? i.CostoFichaProducto : null);
             ws.Cell(fila, 11).Value = i.UnidadesCubiertas;
             Poner(ws, fila, 12, i.ValorGerencial);
             Poner(ws, fila, 13, i.ValorParcial);

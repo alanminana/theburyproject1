@@ -3,7 +3,7 @@
 @{
     var cuenta = Model.Cuenta;
     ViewData["Title"] = $"Estado de cuenta - {cuenta.ProveedorNombre}";
-    var cuit = cuenta.ProveedorCuit is { Length: 11 } c ? $"{c[..2]}-{c[2..10]}-{c[10]}" : cuenta.ProveedorCuit;
+    var cuit = ValoresProvisionales.CuitParaMostrar(cuenta.ProveedorCuit);
 }
 
 <partial name="_CxpAlertas" />

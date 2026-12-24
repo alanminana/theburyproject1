@@ -44,8 +44,8 @@ namespace TheBuryProject.Models.Entities
         public string? DomicilioCompleto { get; set; }
 
         /// <summary>
-        /// El ERP no guarda la condición fiscal de cada cliente: este valor se muestra en los comprobantes
-        /// (<c>cliente.condicionFiscal</c>) para todos los clientes. Ej.: "Consumidor Final".
+        /// Cada cliente tiene su condición frente al IVA (<c>Cliente.CondicionIva</c>, DEC-12): este valor es la que se propone al dar
+        /// de alta un cliente y la que se imprime en un documento sin cliente. Ej.: "Consumidor Final".
         /// </summary>
         [StringLength(60)]
         public string? CondicionFiscalClientePorDefecto { get; set; }

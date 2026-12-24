@@ -1,6 +1,7 @@
 ﻿// ProveedorService.cs
 using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
@@ -302,7 +303,11 @@ namespace TheBuryProject.Services
         {
             try
             {
-                // Debe coincidir con el índice único filtrado (solo no eliminados)
+                // El CUIT provisional (DEC-07) no cuenta para la unicidad: varios proveedores pueden tenerlo.
+                if (ValoresProvisionales.EsCuitProvisional(cuit))
+                    return false;
+
+                // Debe coincidir con el índice único filtrado (solo no eliminados y sin el CUIT provisional)
                 var query = _context.Proveedores.Where(p => p.Cuit == cuit && !p.IsDeleted);
 
                 if (excludeId.HasValue)
@@ -314,7 +319,7 @@ namespace TheBuryProject.Services
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Error al verificar existencia de CUIT {Cuit}", cuit);
+                _logger.LogError(ex, "Error al verificar si el CUIT ya está registrado (proveedor excluido {ExcludeId})", excludeId);
                 throw;
             }
         }

@@ -40,6 +40,11 @@ test.beforeEach(async ({ page }) => {
         route.fulfill({ status: 204, body: '' }));
 });
 
+// Alta por formulario: la condición frente al IVA es obligatoria y, sin condición por defecto de la empresa, no viene elegida.
+async function elegirCondicionIva(form) {
+    await form.locator('#CondicionIva').selectOption({ label: 'Consumidor Final' });
+}
+
 function trackFailures(page) {
     const consoleErrors = [];
     const serverErrors = [];
@@ -85,6 +90,12 @@ test('wizard de alta: bloquea avance sin obligatorios, valida por paso y conserv
     await form.locator('#NumeroDocumento').fill('30111222');
     await form.locator('#Apellido').fill('Gomez');
     await form.locator('#Nombre').fill('Ana');
+
+    // La condición frente al IVA también es obligatoria (DEC-12). La base E2E no tiene condición por defecto de la empresa,
+    // así que no viene elegida: sin ella, Siguiente no avanza.
+    await form.locator('#cliente-wizard-next').click();
+    await expect(personalTab).toHaveAttribute('aria-current', 'step');
+    await elegirCondicionIva(form);
 
     await form.locator('#cliente-wizard-next').click();
     await expect(conyugeTab).toHaveAttribute('aria-current', 'step');
@@ -135,6 +146,7 @@ test('wizard de alta: Cónyuge se marca "No aplica" y se saltea según Estado ci
     await form.locator('#NumeroDocumento').fill('30111333');
     await form.locator('#Apellido').fill('Perez');
     await form.locator('#Nombre').fill('Luis');
+    await elegirCondicionIva(form);
 
     // Soltero/a → Cónyuge queda "No aplica" y Siguiente lo saltea directo a Contacto.
     await form.locator('#f-civil').selectOption('Soltero/a');
@@ -248,6 +260,7 @@ test('resumen dinámico: contacto solo muestra líneas con dato real, sin espaci
     await form.locator('#NumeroDocumento').fill('30111444');
     await form.locator('#Apellido').fill('Diaz');
     await form.locator('#Nombre').fill('Sofia');
+    await elegirCondicionIva(form);
     await form.locator('#cliente-wizard-next').click();
     await form.locator('#cliente-wizard-next').click();
 
@@ -290,6 +303,7 @@ test('resumen dinámico: se conserva al navegar Anterior/Siguiente y al editar e
     await form.locator('#NumeroDocumento').fill('30111555');
     await form.locator('#Apellido').fill('Lopez');
     await form.locator('#Nombre').fill('Marcos');
+    await elegirCondicionIva(form);
     await expect(pvName).toHaveText('Marcos Lopez');
     await expect(pvDoc).toHaveText('DNI 30.111.555');
 
@@ -376,6 +390,7 @@ test('responsive (Lote 3): en mobile se suma el stepper compacto y las tabs qued
     await form.locator('#NumeroDocumento').fill('30111777');
     await form.locator('#Apellido').fill('Diaz');
     await form.locator('#Nombre').fill('Rocio');
+    await elegirCondicionIva(form);
     await form.locator('#cliente-wizard-next').click();
     await expect(compactLabel).toHaveText('Cónyuge');
     await expect(compactIcon).toHaveText('diversity_3');
@@ -403,6 +418,7 @@ test('responsive (Lote 3): el paso activo permanece visible en la barra aunque l
     await form.locator('#NumeroDocumento').fill('30111888');
     await form.locator('#Apellido').fill('Paz');
     await form.locator('#Nombre').fill('Julian');
+    await elegirCondicionIva(form);
     await form.locator('#cliente-wizard-next').click(); // Personales -> Cónyuge (sin Estado civil elegido, no se saltea)
     await form.locator('#cliente-wizard-next').click(); // Cónyuge -> Contacto (sin obligatorios propios)
 

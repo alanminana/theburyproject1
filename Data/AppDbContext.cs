@@ -24,6 +24,16 @@ namespace TheBuryProject.Data
             : base(options)
         {
             _httpContextAccessor = httpContextAccessor;
+            _opciones = options;
+        }
+
+        private readonly DbContextOptions<AppDbContext> _opciones;
+
+        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        {
+            base.OnConfiguring(optionsBuilder);
+            // Calidad de datos: lo guardado dentro de una transacción se revalida después de confirmarla (CalidadDatosAlGuardar).
+            optionsBuilder.AddInterceptors(CalidadDatosAlGuardar.Interceptor.Instancia);
         }
 
         public DbSet<Categoria> Categorias { get; set; }
@@ -87,6 +97,12 @@ namespace TheBuryProject.Data
         public DbSet<PaqueteDocumentalItem> PaquetesDocumentalesItems { get; set; }
         public DbSet<DocumentoGenerado> DocumentosGenerados { get; set; }
         public DbSet<EmpresaConfiguracion> EmpresasConfiguracion { get; set; }
+
+        // Importación de maestros y Calidad de datos
+        public DbSet<RegistroOrigen> RegistrosOrigen { get; set; }
+        public DbSet<ImportacionLote> ImportacionLotes { get; set; }
+        public DbSet<ImportacionLoteItem> ImportacionLoteItems { get; set; }
+        public DbSet<InconsistenciaDato> InconsistenciasDatos { get; set; }
         public DbSet<ConfiguracionPago> ConfiguracionesPago { get; set; }
         public DbSet<ConfiguracionTarjeta> ConfiguracionesTarjeta { get; set; }
         public DbSet<ConfiguracionPagoPlan> ConfiguracionPagoPlanes { get; set; }
@@ -679,9 +695,11 @@ namespace TheBuryProject.Data
             // =======================
             modelBuilder.Entity<Proveedor>(entity =>
             {
+                // El CUIT provisional 00000000000 (DEC-07, ValoresProvisionales.CuitProveedor) queda fuera de la
+                // unicidad: varios proveedores pueden tenerlo mientras se completa. Los CUIT reales siguen siendo únicos.
                 entity.HasIndex(e => e.Cuit)
                     .IsUnique()
-                    .HasFilter("IsDeleted = 0");
+                    .HasFilter("IsDeleted = 0 AND Cuit <> '00000000000'");
             });
 
             // =======================
@@ -3646,6 +3664,54 @@ namespace TheBuryProject.Data
                     .HasForeignKey(e => e.PaqueteDocumentalId).OnDelete(DeleteBehavior.Restrict);
             });
 
+            // =======================
+            // Importación de maestros y Calidad de datos
+            // =======================
+            modelBuilder.Entity<RegistroOrigen>(entity =>
+            {
+                entity.ToTable("RegistrosOrigen");
+                // Sin filtro: una clave de origen se vincula una sola vez, aunque el registro del ERP se dé de baja después.
+                entity.HasIndex(e => new { e.SistemaOrigen, e.EntidadTipo, e.ClaveOrigen })
+                    .IsUnique()
+                    .HasDatabaseName("UX_RegistrosOrigen_Clave");
+                entity.HasIndex(e => new { e.EntidadTipo, e.EntidadId });
+                entity.HasOne(e => e.ImportacionLote)
+                    .WithMany()
+                    .HasForeignKey(e => e.ImportacionLoteId)
+                    .OnDelete(DeleteBehavior.Restrict);
+                entity.HasQueryFilter(e => !e.IsDeleted);
+            });
+
+            modelBuilder.Entity<ImportacionLote>(entity =>
+            {
+                entity.ToTable("ImportacionLotes");
+                entity.HasIndex(e => new { e.Tipo, e.Estado });
+                entity.HasQueryFilter(e => !e.IsDeleted);
+            });
+
+            modelBuilder.Entity<ImportacionLoteItem>(entity =>
+            {
+                entity.ToTable("ImportacionLoteItems");
+                entity.HasOne(e => e.ImportacionLote)
+                    .WithMany(l => l.Items)
+                    .HasForeignKey(e => e.ImportacionLoteId)
+                    .OnDelete(DeleteBehavior.Cascade);
+                entity.HasIndex(e => new { e.ImportacionLoteId, e.Accion });
+                entity.HasQueryFilter(e => !e.IsDeleted);
+            });
+
+            modelBuilder.Entity<InconsistenciaDato>(entity =>
+            {
+                entity.ToTable("InconsistenciasDatos");
+                // A lo sumo una abierta por registro, regla y campo (mismo patrón que la alerta de stock activa).
+                entity.HasIndex(e => new { e.EntidadTipo, e.EntidadId, e.Regla, e.Campo })
+                    .IsUnique()
+                    .HasDatabaseName("UX_InconsistenciasDatos_Abierta")
+                    .HasFilter("[IsDeleted] = 0 AND [Estado] = 1");
+                entity.HasIndex(e => new { e.Estado, e.EntidadTipo, e.Regla });
+                entity.HasQueryFilter(e => !e.IsDeleted);
+            });
+
             modelBuilder.Entity<EmpresaConfiguracion>(entity =>
             {
                 entity.ToTable("EmpresasConfiguracion");
@@ -3710,6 +3776,17 @@ namespace TheBuryProject.Data
         /// <summary>Solo para el motor de conversión, que toma el bloqueo exclusivo y verifica su propia integridad.</summary>
         internal bool ProyeccionSuspendida { get; set; }
 
+        /// <summary>
+        /// Suspende la revalidación de Calidad de datos al guardar. Lo usa el importador de maestros, que revalida por su
+        /// cuenta cuando el registro de origen ya está escrito.
+        /// </summary>
+        public bool RevalidacionCalidadSuspendida { get; set; }
+
+        private bool _revalidandoCalidad;
+
+        /// <summary>Usuario con que se sellan la auditoría y las resoluciones de Calidad de datos.</summary>
+        public string UsuarioAuditoria => _httpContextAccessor?.HttpContext?.User?.Identity?.Name ?? "System";
+
         /// <summary>La operación comercial en curso ya retiene el bloqueo compartido de precios en esta conexión.</summary>
         internal bool PreciosAsegurados { get; set; }
 
@@ -3757,6 +3834,7 @@ namespace TheBuryProject.Data
         {
             CreditosDolaresSaveGuard.Verificar(this);
             VentaPactoUsdSaveGuard.Verificar(this);
+            VentaEnvioDomicilioSaveGuard.Verificar(this);
             MercadoLibreModoSaveGuard.Verificar(this);
             var pendiente = ProyeccionSuspendida ? null : ProyeccionPrecios.Detectar(this);
             if (pendiente is null || pendiente.Vacio)
@@ -3772,12 +3850,78 @@ namespace TheBuryProject.Data
         {
             CreditosDolaresSaveGuard.Verificar(this);
             VentaPactoUsdSaveGuard.Verificar(this);
+            VentaEnvioDomicilioSaveGuard.Verificar(this);
+            // Calidad de datos: se detecta antes (después del guardado los Added ya no se distinguen) y se revalida al final.
+            // Solo con aceptación de cambios: si el llamador la maneja, el guardado interno volvería a escribir sus entidades.
+            var calidad = acceptAllChangesOnSuccess && !RevalidacionCalidadSuspendida && !_revalidandoCalidad
+                ? CalidadDatosAlGuardar.Detectar(this)
+                : null;
             // Lo decidible en memoria lanza acá mismo, como los otros guards; solo una entidad desconectada espera a la base.
             var verificacionModo = MercadoLibreModoSaveGuard.VerificarAsync(this, cancellationToken);
-            return verificacionModo.IsCompletedSuccessfully
+            var guardado = verificacionModo.IsCompletedSuccessfully
                 ? GuardarSinGuardsAsync(acceptAllChangesOnSuccess, cancellationToken)
                 : GuardarTrasVerificarModoAsync(verificacionModo, acceptAllChangesOnSuccess, cancellationToken);
+            return calidad is null ? guardado : GuardarYRevalidarCalidadAsync(guardado, calidad, cancellationToken);
         }
+
+        private async Task<int> GuardarYRevalidarCalidadAsync(
+            Task<int> guardado, CalidadDatosAlGuardar.Tocados tocados, CancellationToken cancellationToken)
+        {
+            var filas = await guardado;
+            var ids = CalidadDatosAlGuardar.Ids(tocados);
+            if (Database.CurrentTransaction != null)
+            {
+                // Dentro de la transacción del llamador no se revalida: se hace al confirmarla (o nada, si se revierte).
+                _calidadTrasConfirmar ??= new Dictionary<TheBuryProject.Models.Enums.EntidadMaestra, HashSet<int>>();
+                foreach (var (entidad, deEsa) in ids)
+                {
+                    if (!_calidadTrasConfirmar.TryGetValue(entidad, out var acumulados))
+                        _calidadTrasConfirmar[entidad] = acumulados = new HashSet<int>();
+                    acumulados.UnionWith(deEsa);
+                }
+                return filas;
+            }
+
+            _revalidandoCalidad = true;
+            try
+            {
+                await CalidadDatosAlGuardar.RevalidarAsync(this, ids, UsuarioAuditoria);
+            }
+            finally
+            {
+                _revalidandoCalidad = false;
+            }
+            return filas;
+        }
+
+        private Dictionary<TheBuryProject.Models.Enums.EntidadMaestra, HashSet<int>>? _calidadTrasConfirmar;
+
+        /// <summary>
+        /// Revalida lo guardado durante la transacción que se acaba de confirmar. Corre con un contexto y una conexión propios:
+        /// este todavía tiene la transacción confirmada como actual. Nunca lanza: el negocio ya quedó confirmado.
+        /// </summary>
+        internal async Task RevalidarCalidadTrasConfirmarAsync()
+        {
+            var pendiente = _calidadTrasConfirmar;
+            _calidadTrasConfirmar = null;
+            if (pendiente == null || pendiente.Count == 0)
+                return;
+            try
+            {
+                await using var propio = new AppDbContext(_opciones, _httpContextAccessor);
+                await CalidadDatosAlGuardar.RevalidarAsync(propio, pendiente, UsuarioAuditoria);
+            }
+            catch (Exception ex)
+            {
+                var fabrica = Microsoft.EntityFrameworkCore.Infrastructure.AccessorExtensions.GetInfrastructure<IServiceProvider>(this)
+                    .GetService(typeof(Microsoft.Extensions.Logging.ILoggerFactory)) as Microsoft.Extensions.Logging.ILoggerFactory;
+                if (fabrica != null)
+                    Microsoft.Extensions.Logging.LoggerExtensions.LogWarning(fabrica.CreateLogger("TheBuryProject.CalidadDatos"), ex,
+                        "No se pudo revalidar Calidad de datos después de confirmar; la próxima revisión integral lo corrige.");
+            }
+        }
+
+        internal void DescartarCalidadTrasConfirmar() => _calidadTrasConfirmar = null;
 
         private async Task<int> GuardarTrasVerificarModoAsync(Task verificacionModo, bool aceptar, CancellationToken cancellationToken)
         {

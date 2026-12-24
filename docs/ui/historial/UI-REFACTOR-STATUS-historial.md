@@ -4238,3 +4238,81 @@ Pedido del propietario: resolver los riesgos y pendientes de la tanda y los defe
 (166 migraciones, sin novedades). Chromium en la previsualización propia: «Nuevo producto» a 390, 768, 1366 y 1920 (casilla con y sin el
 ajuste, al borrar la categoría, foco visible y al reabrir); edición de cliente a 1366 y 390 con la persona repetida y con el verificador del
 CUIL opcional; Antigüedad guardada y releída.
+
+## Configuración / Calidad de datos — pantalla nueva y avisos en Clientes, Proveedores y Catálogo (2026-12-24)
+
+Pedido del propietario (migración de maestros del sistema anterior): los datos que falten o haya que revisar en clientes, productos,
+proveedores, categorías y marcas tienen que poder filtrarse y avisarse, para que se completen; mientras tanto el servidor impide lo que no
+se puede hacer sin ellos (por ejemplo, sin domicilio no se factura).
+
+- **Ubicación.** Configuración › Datos y documentos › «Calidad de datos» (`CalidadDatos/Index`), no una entrada nueva en el menú lateral
+  (STANDARD §15 bis). Permiso `calidaddatos.view`; «Revisar todos» exige `calidaddatos.revalidate`. Por defecto solo SuperAdmin y
+  Administrador; a otros roles se les asigna en Seguridad.
+- **Pantalla.** Patrón `erp-listado`: búsqueda en vivo, pestañas por entidad con su cantidad (`erp-filtros-rapidos`, `aria-current`),
+  «Más filtros» en un popover (qué falta, importancia, lo que falta resolver o lo ya resuelto, activos o inactivos) y la tabla con tarjetas en
+  teléfono. Cada registro lista sus problemas con la importancia («Bloquea», «Por completar», «Para revisar», «Aviso»), qué hacer y qué no se
+  puede hacer mientras tanto. «Completar» lleva a la edición del registro y vuelve a la misma búsqueda; sin el permiso de edición se dice «Tu
+  rol no permite editarlo». En lo ya resuelto la insignia es «Resuelto», con la fecha (hora comercial).
+- **Resolución.** Un problema se resuelve solo cuando el dato se corrige y se vuelve a revisar (al guardar el registro, por cualquier
+  camino, o con «Revisar todos», que no cambia datos). No hay «marcar resuelto» a mano.
+- **Avisos en pantallas cerradas (cambio acotado).** `CalidadDatosAviso` en los listados de Clientes, Proveedores y Catálogo (cantidad con
+  enlace «Ver cuáles» a la pantalla filtrada) y en `Cliente/Edit` y `Proveedor/Details` (los problemas de ese registro; en el cliente, la
+  solapa del formulario donde se carga el dato). No hay aviso por registro en el modal del producto: el costo pendiente de todos los
+  importados lo volvería ruido. Los listados no cambian su búsqueda ni sus filtros.
+
+**Validación.** Pruebas xUnit del servicio y HTTP (permisos, parcial, enlaces, antiforgery, mensaje de la revisión). Chromium a 390, 768,
+1366 y 1920 sobre una base descartable con un paquete sintético: las cinco pestañas, estado vacío, sin resultados, popover (Escape devuelve
+el foco), búsqueda en vivo, filtro por problema, página 2, lo ya resuelto, la confirmación y el resultado de «Revisar todos», completar un
+domicilio desde la pantalla (sale de lo que falta y aparece en lo resuelto) y el enlace de un producto (abre su modal de edición); los
+avisos de las cinco pantallas anfitrionas. Sin desborde horizontal de la página ni errores de consola. Queda la aceptación del propietario
+y un lector de pantalla real.
+
+### Descargar la lista y corregir con una planilla (2026-12-24)
+
+Para completar muchos datos de una vez (por ejemplo los CUIT de los proveedores importados) sin pasar registro por registro.
+
+- **Acceso.** Encima de la tabla de Calidad de datos, solo si hay resultados: «Descargar la lista» (`calidaddatos.export`, un CSV con una fila
+  por dato, de lo filtrado) y «Corregir con una planilla» (además `calidaddatos.correct` y el permiso de edición del maestro; no se ofrece en
+  lo ya resuelto).
+- **`CalidadDatos/Corregir`.** Tres pasos numerados: descargar la planilla de lo filtrado (hasta 5.000 registros; si son más, se pide filtrar),
+  completar solo las columnas listadas (celda vacía = sin cambio) y subirla. El campo de archivo es el nativo con `::file-selector-button`
+  (Modern Web Guidance), etiqueta visible y ayuda en `aria-describedby`. Debajo, «Tus planillas anteriores» con su estado.
+- **`CalidadDatos/Correccion/{id}`.** Vista previa antes de aplicar: qué cambia en cada fila (antes tachado → después), qué dato se resuelve
+  o aparece, y las filas con errores con su motivo («Con errores», «Cambió después de descargar», «Ya no existe»). «Aplicar N cambios» pide
+  confirmación (`data-confirm`, tono primario) y se aplica una sola vez; «Descartar la planilla» no cambia nada. Después, la misma página
+  muestra el resultado (aplicada, descartada o interrumpida) según lo que de verdad se aplicó en cada fila.
+- **Mensajes.** Éxito si se aplicó todo lo que la vista previa mostraba para cambiar (las filas con errores ya estaban a la vista); error solo
+  si algo falló al aplicar. Singular y plural concuerdan («Se corrigió 1 proveedor», «1 no se pudo corregir»).
+
+**Validación.** Pruebas HTTP (permisos de cada acción, antiforgery, descarga filtrada, vista previa sin cambios, aplicar una sola vez, firma
+alterada, registro modificado o borrado, cambio entre la vista previa y aplicar, fórmulas, costos sin `precios.apply`, archivos ajenos,
+descartar) y unitarias de la lectura de celdas. Chromium a 390, 768, 1366 y 1920: listado con herramientas, Corregir (con y sin planillas
+anteriores), vista previa de clientes y de productos, planilla sin nada para cambiar, archivo ajeno, diálogo de confirmación (también abierto
+directamente en teléfono), cancelar (el foco vuelve a «Aplicar»), resultado, descartada, foco visible del campo de archivo con el teclado.
+Sin desborde ni errores de consola. Queda la aceptación del propietario y un lector de pantalla real.
+
+### Costo sin cargar en pantallas cerradas (2026-12-24, misma tanda)
+
+Los productos importados entran con costo 0 («Sin costo», DEC-02: un costo desconocido nunca se trata como cero). Cambios acotados, con la
+convención D-15 que ya usaban reportes, catálogo, valoración y kardex:
+- **Inventario / modal de edición** (`producto-precio-calculo.js`): sin costo, «Ganancia %» y «Ganancia en pesos» quedan vacíos con el texto
+  «Sin costo» en vez de mostrar el precio entero como ganancia. Al cargar el costo, el precio de venta no cambia (antes pasaba a ser igual al
+  costo, porque el margen era 0 %): se calcula la ganancia, también mientras se escribe tecla por tecla, y borrar el margen para escribir
+  otro no lo reescribe. Prueba del arnés `producto-editar-costo-real` (falla con el script anterior).
+- **Inventario / alertas** (`Criticos`, `Estadisticas`): «Valor en riesgo» agrega «Quedan fuera N sin costo registrado.» y la fila muestra
+  «Sin costo». Regla local `.inv-resumen dd .inv-ayuda-texto` (en su línea, peso normal): `.inv-sub` no sirve porque corta con puntos
+  suspensivos.
+- **Lotes de precios / vista previa**: el margen sin costo se muestra «—» (la vista ya lo admitía; el servicio guardaba 0). Un lote
+  «% sobre el costo» con productos sin costo avisa en la simulación y, al aplicar, dice cuántos no tienen costo en vez de pedir que se
+  corrija el porcentaje.
+- **Listas de precio** (`Precios`, Fijar precio) e **historial de precios del producto** (`CambiosPrecios/Historial`): costo «Sin costo» y
+  margen «—». El Excel del historial escribe «Sin costo registrado» y deja el margen vacío; el de valoración deja vacía «Costo de ficha».
+- **Proveedor / ficha** (productos, `proveedor-module.js`) y **Precios en dólares**: el producto sin costo dice «Sin costo».
+
+**Validación.** Chromium a 390, 768, 1366 y 1920 sobre una base descartable con el paquete sintético: modal (abrir un importado y cargarle
+el costo: el precio queda en 101.500, ganancia 41.500, margen 69,17 %), Productos críticos y Estadísticas con dos productos sin costo y uno
+con costo. Segunda pasada, misma matriz, otra base descartable: `Precios` y Fijar precio con un precio fijado desde la pantalla a un
+producto sin costo y a otro con costo, el historial de ambos, la ficha del proveedor con dos productos vinculados (filas temporales) y
+Precios en dólares en modo dolarizado (estado fijado en la base descartable como en `DolarizacionHttpTests`). Sin desborde ni errores de
+consola, log sin errores. Mercado Libre (`Listing`) queda fuera de esta tanda: no tiene que ver con la importación y sigue estimando la
+ganancia con el costo en 0 (pendiente).

@@ -219,6 +219,29 @@
                 </select>
                 <span asp-validation-for="EstadoCivil" class="err-text"></span>
             </div>
+            <div>
+                @* DEC-12: la condición se elige por cliente. «Pendiente de determinar» solo aparece si ya está así (importados). *@
+                <label asp-for="CondicionIva" class="label">Condición frente al IVA <span class="req">*</span></label>
+                <select asp-for="CondicionIva" class="field" aria-describedby="@(Model.CondicionIva == CondicionIvaCliente.PendienteDeterminar ? "CondicionIva-ayuda" : null)">
+                    @if (Model.CondicionIva is null)
+                    {
+                        <option value="">Seleccionar...</option>
+                    }
+                    @foreach (var condicion in CondicionesIva.Elegibles)
+                    {
+                        <option value="@condicion">@CondicionesIva.Texto(condicion)</option>
+                    }
+                    @if (Model.CondicionIva == CondicionIvaCliente.PendienteDeterminar)
+                    {
+                        <option value="@CondicionIvaCliente.PendienteDeterminar">@CondicionesIva.Texto(CondicionIvaCliente.PendienteDeterminar)</option>
+                    }
+                </select>
+                @if (Model.CondicionIva == CondicionIvaCliente.PendienteDeterminar)
+                {
+                    <p class="hint" id="CondicionIva-ayuda">Sin la condición no se emiten facturas a este cliente.</p>
+                }
+                <span asp-validation-for="CondicionIva" class="err-text"></span>
+            </div>
         </div>
     </section>
 

@@ -30,6 +30,14 @@ builder.Logging.AddSimpleConsole(o =>
     o.TimestampFormat = "yyyy-MM-ddTHH:mm:ssZ ";
 });
 
+// Importación de maestros por consola: los servicios de dominio registran cada alta con su documento («Cliente creado …
+// Documento …»). En miles de filas eso vuelca datos personales a la consola; el informe del importador ya trae lo necesario.
+if (args.Contains("--importar-maestros"))
+{
+    builder.Logging.AddFilter("TheBuryProject.Services", LogLevel.Warning);
+    builder.Logging.AddFilter("TheBuryProject.Services.ImportacionMaestros", LogLevel.Information);
+}
+
 // 0. Alícuota general de IVA (fallback interno, no visible en UI). Configurable por
 // appsettings "Iva:PorcentajeDefault"; si no está definida se mantiene 21.
 ProductoIvaResolver.Configurar(builder.Configuration.GetValue<decimal?>("Iva:PorcentajeDefault"));
@@ -205,6 +213,9 @@ builder.Services.AddScoped<IOrdenCompraService, OrdenCompraService>();
 builder.Services.AddScoped<IMovimientoStockService, MovimientoStockService>();
 builder.Services.AddScoped<IMovimientoStockReferenciaResolver, MovimientoStockReferenciaResolver>();
 builder.Services.AddScoped<IClienteService, ClienteService>();
+builder.Services.AddScoped<TheBuryProject.Services.ImportacionMaestros.ImportadorMaestrosService>();
+builder.Services.AddScoped<TheBuryProject.Services.CalidadDatos.CalidadDatosService>();
+builder.Services.AddScoped<TheBuryProject.Services.CalidadDatos.CorreccionCsvService>();
 builder.Services.AddScoped<IGaranteService, GaranteService>();
 builder.Services.AddScoped<IClienteReferenciaService, ClienteReferenciaService>();
 builder.Services.AddScoped<ICuentaPorPagarService, CuentaPorPagarService>();
@@ -462,6 +473,13 @@ if (bcraEndpoint.EsSimulador)
 if (args.Contains("--migrate"))
 {
     return await DbMigrationRunner.RunAsync(app);
+}
+
+// 7.2 bis Modo `--importar-maestros`: importa un paquete de maestros (validar, simular o aplicar) y termina, sin levantar Kestrel.
+// Aplicar exige --base y --confirmar (ver ImportacionMaestrosCli y docs/importacion-maestros/).
+if (args.Contains("--importar-maestros"))
+{
+    return await TheBuryProject.Services.ImportacionMaestros.ImportacionMaestrosCli.RunAsync(app, args);
 }
 
 // 7.3 Modo `--configurar-documentos`: crea (idempotente, sin pisar lo existente) la configuración documental de la venta a

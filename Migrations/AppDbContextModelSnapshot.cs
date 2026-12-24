@@ -1831,6 +1831,9 @@ namespace TheBuryProject.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<int>("CondicionIva")
+                        .HasColumnType("int");
+
                     b.Property<string>("ConyugeNombreCompleto")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
@@ -6110,6 +6113,170 @@ namespace TheBuryProject.Migrations
                     b.ToTable("HistorialContactos", (string)null);
                 });
 
+            modelBuilder.Entity("TheBuryProject.Models.Entities.ImportacionLote", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ArchivoHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("ArchivoNombre")
+                        .HasMaxLength(260)
+                        .HasColumnType("nvarchar(260)");
+
+                    b.Property<int>("Conflictos")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Creados")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("Entidad")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Errores")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("Fin")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("Inicio")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Modificados")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PaqueteHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("PaqueteVersion")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Resumen")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SinCambios")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SistemaOrigen")
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TotalFilas")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Usuario")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Tipo", "Estado");
+
+                    b.ToTable("ImportacionLotes", (string)null);
+                });
+
+            modelBuilder.Entity("TheBuryProject.Models.Entities.ImportacionLoteItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Accion")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Aplicado")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("CambiosJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ClaveOrigen")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("EntidadId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EntidadTipo")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("Fila")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ImportacionLoteId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Mensaje")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("VersionEsperada")
+                        .HasColumnType("varbinary(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImportacionLoteId", "Accion");
+
+                    b.ToTable("ImportacionLoteItems", (string)null);
+                });
+
             modelBuilder.Entity("TheBuryProject.Models.Entities.ImputacionNotaCredito", b =>
                 {
                     b.Property<int>("Id")
@@ -6174,6 +6341,89 @@ namespace TheBuryProject.Migrations
                     b.HasIndex("NotaCreditoId", "ClaveIdempotencia");
 
                     b.ToTable("ImputacionesNotaCredito");
+                });
+
+            modelBuilder.Entity("TheBuryProject.Models.Entities.InconsistenciaDato", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Campo")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Detalle")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("DetectadaEn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EntidadId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EntidadTipo")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Gravedad")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Origen")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Regla")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<DateTime?>("ResueltaEn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ResueltaPor")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTime>("UltimaRevisionEn")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Estado", "EntidadTipo", "Regla");
+
+                    b.HasIndex("EntidadTipo", "EntidadId", "Regla", "Campo")
+                        .IsUnique()
+                        .HasDatabaseName("UX_InconsistenciasDatos_Abierta")
+                        .HasFilter("[IsDeleted] = 0 AND [Estado] = 1");
+
+                    b.ToTable("InconsistenciasDatos", (string)null);
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.ListaPrecio", b =>
@@ -11144,7 +11394,7 @@ namespace TheBuryProject.Migrations
 
                     b.HasIndex("Cuit")
                         .IsUnique()
-                        .HasFilter("IsDeleted = 0");
+                        .HasFilter("IsDeleted = 0 AND Cuit <> '00000000000'");
 
                     b.ToTable("Proveedores");
                 });
@@ -11579,6 +11829,91 @@ namespace TheBuryProject.Migrations
                     b.HasIndex("ProveedorId");
 
                     b.ToTable("RMAs", (string)null);
+                });
+
+            modelBuilder.Entity("TheBuryProject.Models.Entities.RegistroOrigen", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ClaveOrigen")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("CodigoAsignado")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("DatosOrigen")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("EntidadId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("EntidadTipo")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FechaImportacion")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("HashNormalizado")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("HashOrigen")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("ImportacionLoteId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("MotivosEstado")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SistemaOrigen")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("nvarchar(30)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UpdatedBy")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ImportacionLoteId");
+
+                    b.HasIndex("EntidadTipo", "EntidadId");
+
+                    b.HasIndex("SistemaOrigen", "EntidadTipo", "ClaveOrigen")
+                        .IsUnique()
+                        .HasDatabaseName("UX_RegistrosOrigen_Clave");
+
+                    b.ToTable("RegistrosOrigen", (string)null);
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.ReglaDocumento", b =>
@@ -13985,6 +14320,17 @@ namespace TheBuryProject.Migrations
                     b.Navigation("Cliente");
                 });
 
+            modelBuilder.Entity("TheBuryProject.Models.Entities.ImportacionLoteItem", b =>
+                {
+                    b.HasOne("TheBuryProject.Models.Entities.ImportacionLote", "ImportacionLote")
+                        .WithMany("Items")
+                        .HasForeignKey("ImportacionLoteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("ImportacionLote");
+                });
+
             modelBuilder.Entity("TheBuryProject.Models.Entities.ImputacionNotaCredito", b =>
                 {
                     b.HasOne("TheBuryProject.Models.Entities.ComprobanteProveedor", "Comprobante")
@@ -14835,6 +15181,17 @@ namespace TheBuryProject.Migrations
                     b.Navigation("Proveedor");
                 });
 
+            modelBuilder.Entity("TheBuryProject.Models.Entities.RegistroOrigen", b =>
+                {
+                    b.HasOne("TheBuryProject.Models.Entities.ImportacionLote", "ImportacionLote")
+                        .WithMany()
+                        .HasForeignKey("ImportacionLoteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ImportacionLote");
+                });
+
             modelBuilder.Entity("TheBuryProject.Models.Entities.ReglaDocumento", b =>
                 {
                     b.HasOne("TheBuryProject.Models.Entities.PaqueteDocumental", "PaqueteDocumental")
@@ -15193,6 +15550,11 @@ namespace TheBuryProject.Migrations
                     b.Navigation("NotaCredito");
 
                     b.Navigation("RMA");
+                });
+
+            modelBuilder.Entity("TheBuryProject.Models.Entities.ImportacionLote", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.ListaPrecio", b =>

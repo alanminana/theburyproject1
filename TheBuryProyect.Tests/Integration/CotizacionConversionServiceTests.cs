@@ -665,6 +665,22 @@ public sealed partial class CotizacionConversionServiceTests : IDisposable
         Assert.Equal(_cliente.Id, venta.ClienteId);
     }
 
+    // DEC-13: convertir crea una venta nueva (y quizá un crédito): un cliente que quedó inactivo después de cotizar no la inicia.
+    [Fact]
+    public async Task Convertir_ConClienteInactivo_NoCreaVenta()
+    {
+        var cotizacion = CotizacionEmitida(conCliente: true);
+        _context.Cotizaciones.Add(cotizacion);
+        _cliente.Activo = false;
+        await _context.SaveChangesAsync();
+
+        var resultado = await _service.ConvertirAVentaAsync(cotizacion.Id, RequestDefault(), "carlos");
+
+        Assert.False(resultado.Exitoso);
+        Assert.Contains(resultado.Errores, e => e.Contains("inactivo"));
+        Assert.False(await _context.Ventas.AnyAsync());
+    }
+
     // P-02 / P5: la venta nacida de una cotización congela versión fiscal y alícuota de servicios (no queda null).
     [Fact]
     public async Task Convertir_EstampaVersionFiscalYAlicuotaDeServicios_YUnCambioPosteriorDeConfiguracionNoLaAltera()

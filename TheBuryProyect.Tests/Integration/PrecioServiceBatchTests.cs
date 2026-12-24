@@ -223,6 +223,29 @@ public class PrecioServiceBatchTests : IDisposable
     }
 
     [Fact]
+    public async Task Simular_SinCosto_ElMargenNoSeConoce_YNoSeAdvierteComoNegativo()
+    {
+        // 0 = «Sin costo» (D-15, DEC-02): la vista previa muestra «—» en vez de un margen de 0 %.
+        var prod = await SeedProductoAsync(precioCompra: 0m);
+        var lista = await SeedListaAsync();
+        await SeedPrecioVigenteAsync(prod.Id, lista.Id, precio: 100m, costo: 0m);
+
+        var batch = await _service.SimularCambioMasivoAsync(
+            nombre: "Sube 10%",
+            tipoCambio: TipoCambio.PorcentajeSobrePrecioActual,
+            tipoAplicacion: TipoAplicacion.Aumento,
+            valorCambio: 10m,
+            listasIds: new List<int> { lista.Id },
+            productoIds: new List<int> { prod.Id });
+
+        var item = await _context.PriceChangeItems.FirstAsync(i => i.BatchId == batch.Id);
+        Assert.Equal(110m, item.PrecioNuevo);
+        Assert.Null(item.MargenAnterior);
+        Assert.Null(item.MargenNuevo);
+        Assert.False(item.TieneAdvertencia);
+    }
+
+    [Fact]
     public async Task Simular_ProductoSinPrecioEnLista_OmiteItem()
     {
         var prod = await SeedProductoAsync();
@@ -445,6 +468,37 @@ public class PrecioServiceBatchTests : IDisposable
             .Where(p => p.ProductoId == prod.Id && p.ListaId == lista.Id && p.EsVigente && !p.IsDeleted).ToListAsync();
         Assert.Equal(100m, Assert.Single(vigentes).Precio);
         Assert.Equal(EstadoBatch.Aprobado, (await _context.PriceChangeBatches.AsNoTracking().SingleAsync(b => b.Id == batch.Id)).Estado);
+    }
+
+    [Fact]
+    public async Task PorcentajeSobreCosto_SinCosto_DiceQueFaltaElCosto_YNoCambiaElPrecio()
+    {
+        // Costo 0 = «Sin costo» (D-15): el % sobre el costo da cero; el mensaje nombra la causa en vez de «corregí el porcentaje».
+        var prod = await SeedProductoAsync();
+        var lista = await SeedListaAsync();
+        await SeedPrecioVigenteAsync(prod.Id, lista.Id, precio: 100m, costo: 0m);
+
+        var batch = await _service.SimularCambioMasivoAsync(
+            "Sobre costo", TipoCambio.PorcentajeSobreCosto, TipoAplicacion.Aumento,
+            30, new List<int> { lista.Id }, productoIds: new List<int> { prod.Id });
+
+        var item = await _context.Set<PriceChangeItem>().AsNoTracking().SingleAsync(i => i.BatchId == batch.Id);
+        Assert.Contains("no tiene costo registrado", item.MensajeAdvertencia);
+
+        await _context.Entry(batch).ReloadAsync();
+        batch = await _service.AprobarBatchAsync(batch.Id, "sup", batch.RowVersion!);
+        await _context.Entry(batch).ReloadAsync();
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _service.AplicarBatchAsync(batch.Id, "admin", batch.RowVersion!));
+        Assert.Contains("cero o negativos", ex.Message);
+        Assert.Contains("1 no tiene(n) costo registrado", ex.Message);
+        Assert.DoesNotContain("Corregí el porcentaje", ex.Message);
+
+        _context.ChangeTracker.Clear();
+        var vigente = await _context.ProductosPrecios
+            .SingleAsync(p => p.ProductoId == prod.Id && p.ListaId == lista.Id && p.EsVigente && !p.IsDeleted);
+        Assert.Equal(100m, vigente.Precio);
     }
 
     [Fact]

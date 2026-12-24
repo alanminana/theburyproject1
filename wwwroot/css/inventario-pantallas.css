@@ -829,6 +829,12 @@
     display: block;
 }
 
+/* Aclaración bajo un total (p. ej. los productos sin costo que quedan fuera): en su línea, con peso normal y sin cortarse. */
+.inv-resumen dd .inv-ayuda-texto {
+    display: block;
+    font-weight: 400;
+}
+
 .inv-grid-2 {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));

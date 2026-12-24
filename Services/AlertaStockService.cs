@@ -594,6 +594,13 @@ namespace TheBuryProject.Services
                 ValorTotalStockCritico = alertasPendientes
                     .Where(a => a.Tipo == TipoAlertaStock.StockCritico || a.Tipo == TipoAlertaStock.StockAgotado)
                     .Sum(a => a.Producto.PrecioCompra * a.Producto.StockActual),
+                // Un costo en 0 es «Sin costo» (D-15): ese stock no suma, y se dice cuántos quedan fuera.
+                ProductosSinCostoStockCritico = alertasPendientes
+                    .Where(a => (a.Tipo == TipoAlertaStock.StockCritico || a.Tipo == TipoAlertaStock.StockAgotado)
+                                && a.Producto.PrecioCompra <= 0m && a.Producto.StockActual > 0m)
+                    .Select(a => a.ProductoId)
+                    .Distinct()
+                    .Count(),
 
                 // Listas detalladas
                 UltimasAlertas = await _context.AlertasStock

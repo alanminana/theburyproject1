@@ -1,0 +1,40 @@
+using Microsoft.AspNetCore.Mvc;
+using TheBuryProject.Helpers;
+using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.CalidadDatos;
+using TheBuryProject.ViewModels;
+
+namespace TheBuryProject.ViewComponents
+{
+    /// <summary>
+    /// Aviso de Calidad de datos. Sin <c>id</c>, en un listado: cuántos registros del maestro tienen datos por completar, con
+    /// el enlace a Calidad de datos (solo con calidaddatos.view). Con <c>id</c>, en la edición de un registro: qué le falta y qué
+    /// impide mientras tanto (a quien lo está editando; el enlace, solo con calidaddatos.view). Sin nada abierto no dibuja nada.
+    /// </summary>
+    public class CalidadDatosAvisoViewComponent : ViewComponent
+    {
+        private readonly CalidadDatosService _calidad;
+
+        public CalidadDatosAvisoViewComponent(CalidadDatosService calidad) => _calidad = calidad;
+
+        /// <param name="clase">Clases que agrega la pantalla (por ejemplo, su margen); no se dibujan si no hay aviso.</param>
+        public async Task<IViewComponentResult> InvokeAsync(EntidadMaestra entidad, int? id = null, string? clase = null)
+        {
+            ViewData["CalidadClase"] = clase;
+            if (id is { } registro)
+            {
+                var abiertas = await _calidad.AbiertasDeAsync(entidad, registro);
+                return abiertas.Count == 0
+                    ? Content(string.Empty)
+                    : View("Registro", new CalidadDatosAvisoViewModel(entidad, 1, abiertas));
+            }
+
+            if (!UserClaimsPrincipal.TienePermiso("calidaddatos", "view"))
+                return Content(string.Empty);
+            var cantidad = await _calidad.ContarAbiertosAsync(entidad);
+            return cantidad == 0
+                ? Content(string.Empty)
+                : View(new CalidadDatosAvisoViewModel(entidad, cantidad, []));
+        }
+    }
+}

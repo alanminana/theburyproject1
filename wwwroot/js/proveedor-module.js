@@ -176,7 +176,8 @@
 
             const tdPrecio = document.createElement('td');
             tdPrecio.className = 'px-6 py-4 text-right';
-            tdPrecio.textContent = '$' + formatInteger(producto.precio);
+            // Costo 0 = «Sin costo» (D-15): no es un precio de compra de $0.
+            tdPrecio.textContent = Number(producto.precio) > 0 ? '$' + formatInteger(producto.precio) : 'Sin costo';
 
             tr.appendChild(tdNombre);
             tr.appendChild(tdCodigo);

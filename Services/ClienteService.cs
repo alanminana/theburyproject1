@@ -199,8 +199,8 @@ namespace TheBuryProject.Services
             if (transaccionCuil != null)
                 await transaccionCuil.CommitAsync();
 
-            _logger.LogInformation("Cliente creado - Id {ClienteId} - Documento {TipoDocumento} {NumeroDocumento}",
-                cliente.Id, cliente.TipoDocumento, cliente.NumeroDocumento);
+            // Sin el número de documento: el log no lleva datos personales.
+            _logger.LogInformation("Cliente creado - Id {ClienteId} - Documento {TipoDocumento}", cliente.Id, cliente.TipoDocumento);
 
             return cliente;
         }
@@ -316,6 +316,7 @@ namespace TheBuryProject.Services
             // COM-S-014: el formulario de edición los envía y antes se descartaban sin aviso.
             clienteExistente.CodigoPostal = cliente.CodigoPostal;
             clienteExistente.Observaciones = cliente.Observaciones;
+            clienteExistente.CondicionIva = cliente.CondicionIva;
 
             // Datos laborales / financieros
             clienteExistente.TipoEmpleo = cliente.TipoEmpleo;
@@ -428,6 +429,15 @@ namespace TheBuryProject.Services
         }
 
         public Task<string?> ObtenerMotivoBloqueoBajaAsync(int id) => ObtenerMotivoBloqueoBajaInternoAsync(id);
+
+        public async Task<CondicionIvaCliente?> ObtenerCondicionIvaPorDefectoAsync()
+        {
+            var texto = await _context.EmpresasConfiguracion.AsNoTracking()
+                .OrderBy(e => e.Id)
+                .Select(e => e.CondicionFiscalClientePorDefecto)
+                .FirstOrDefaultAsync();
+            return CondicionesIva.DesdeTexto(texto);
+        }
 
         /// <summary>Motivo por el que NO se puede dar de baja al cliente (créditos vigentes o cuotas impagas); null si se puede.</summary>
         private async Task<string?> ObtenerMotivoBloqueoBajaInternoAsync(int id)

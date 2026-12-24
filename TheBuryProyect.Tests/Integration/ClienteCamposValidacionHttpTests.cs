@@ -50,6 +50,7 @@ public class ClienteCamposValidacionHttpTests : IClassFixture<CustomWebApplicati
         ["Apellido"] = "Pérez",
         ["Nombre"] = "Juan",
         ["Domicilio"] = "Calle Falsa 123",
+        ["CondicionIva"] = "ConsumidorFinal",
     };
 
     private static string NuevoDni() => (40_000_000 + Interlocked.Increment(ref _counter)).ToString();
@@ -93,6 +94,25 @@ public class ClienteCamposValidacionHttpTests : IClassFixture<CustomWebApplicati
 
         Assert.True(await CrearAsync(form));
         Assert.Equal(1, await ClientesConDniAsync(dni));
+    }
+
+    [Fact]
+    public async Task Alta_SinCondicionIva_SeRechaza_YConCondicionGuardaLaElegida()
+    {
+        var dni = NuevoDni();
+        var form = FormCliente(dni);
+        form.Remove("CondicionIva");
+        Assert.False(await CrearAsync(form));
+        Assert.Equal(0, await ClientesConDniAsync(dni));
+
+        await AssertAltaRechazadaAsync("CondicionIva", "7");
+
+        form = FormCliente(dni);
+        form["CondicionIva"] = "ResponsableInscripto";
+        Assert.True(await CrearAsync(form));
+        await using var ctx = await NuevoContextoAsync();
+        Assert.Equal(CondicionIvaCliente.ResponsableInscripto,
+            (await ctx.Clientes.AsNoTracking().SingleAsync(c => c.NumeroDocumento == dni)).CondicionIva);
     }
 
     [Theory]

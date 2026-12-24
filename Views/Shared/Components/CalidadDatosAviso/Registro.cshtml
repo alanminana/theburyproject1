@@ -1,0 +1,26 @@
+@model CalidadDatosAvisoViewModel
+@* Aviso de la edición de un registro: qué le falta y qué impide mientras tanto (CalidadDatosAvisoViewComponent). *@
+@{
+    var puedeVer = User.TienePermiso("calidaddatos", "view");
+}
+<div class="alert-erp alert-erp-warning items-start @ViewData["CalidadClase"]" data-calidad-aviso-registro="@Model.Entidad">
+    <span class="material-symbols-outlined" aria-hidden="true">checklist</span>
+    <div>
+        <p>@(Model.DelRegistro.Count == 1 ? "Hay un dato por completar o revisar:" : "Hay datos por completar o revisar:")</p>
+        <ul class="list-disc pl-5 font-normal">
+            @foreach (var i in Model.DelRegistro)
+            {
+                <li>
+                    @i.Descripcion
+                    @if (i.AccionSugerida != null) { <text> @i.AccionSugerida</text> }
+                    @if (Model.Entidad == EntidadMaestra.Cliente && CalidadDatosUi.SolapaCliente(i.Campo) is { } solapa) { <text> Está en la solapa «@solapa».</text> }
+                    @if (i.Restringe != null) { <strong> Mientras tanto no se puede: @CalidadDatosUi.EnFrase(i.Restringe).</strong> }
+                </li>
+            }
+        </ul>
+        @if (puedeVer)
+        {
+            <a class="underline underline-offset-2" href="@Url.Action("Index", "CalidadDatos", new { Entidad = Model.Entidad })">Ver todos en Calidad de datos</a>
+        }
+    </div>
+</div>

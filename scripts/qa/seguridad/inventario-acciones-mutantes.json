@@ -529,6 +529,115 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "CalidadDatos.Aplicar:POST",
+    "controller": "CalidadDatos",
+    "accion": "Aplicar",
+    "verbo": "POST",
+    "ruta": "/CalidadDatos/Aplicar",
+    "permisos": [
+      "calidaddatos.correct",
+      "calidaddatos.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "CalidadDatos.Corregir:POST",
+    "controller": "CalidadDatos",
+    "accion": "Corregir",
+    "verbo": "POST",
+    "ruta": "/CalidadDatos/Corregir",
+    "permisos": [
+      "calidaddatos.correct",
+      "calidaddatos.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "archivo",
+        "tipo": "IFormFile",
+        "fuente": "FormFile"
+      },
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "entidad",
+        "tipo": "EntidadMaestra",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "CalidadDatos.Descartar:POST",
+    "controller": "CalidadDatos",
+    "accion": "Descartar",
+    "verbo": "POST",
+    "ruta": "/CalidadDatos/Descartar",
+    "permisos": [
+      "calidaddatos.correct",
+      "calidaddatos.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "CalidadDatos.Revisar:POST",
+    "controller": "CalidadDatos",
+    "accion": "Revisar",
+    "verbo": "POST",
+    "ruta": "/CalidadDatos/Revisar",
+    "permisos": [
+      "calidaddatos.revalidate",
+      "calidaddatos.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "entidad",
+        "tipo": "EntidadMaestra",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "CambiosPrecios.AplicarConfirmed:POST",
     "controller": "CambiosPrecios",
     "accion": "AplicarConfirmed",

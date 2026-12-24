@@ -24,6 +24,12 @@ namespace TheBuryProject.Services.Interfaces
 
         /// <summary>H-24: motivo por el que no se puede dar de baja al cliente (créditos vigentes / cuotas impagas); null si se puede.</summary>
         Task<string?> ObtenerMotivoBloqueoBajaAsync(int id);
+
+        /// <summary>
+        /// Condición frente al IVA con la que se preselecciona el alta: la condición por defecto de la empresa, si se puede
+        /// traducir (DEC-12). Null si no hay o no coincide con ninguna: el usuario la elige.
+        /// </summary>
+        Task<CondicionIvaCliente?> ObtenerCondicionIvaPorDefectoAsync() => Task.FromResult<CondicionIvaCliente?>(null);
         Task<IEnumerable<Cliente>> SearchAsync(
             string? searchTerm = null,
             string? tipoDocumento = null,

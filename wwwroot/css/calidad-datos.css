@@ -1,0 +1,177 @@
+/* calidad-datos.css — Configuración › Datos y documentos › Calidad de datos. Sobre erp-legible y erp-listado: solo suma la columna
+   «Qué falta o hay que revisar» (data-col="problemas") y su lugar en la tarjeta del teléfono. */
+
+/* Nombres de productos largos: bajan de renglón en lugar de ensanchar la tabla. */
+.calidad-tabla .erp-listado__numero {
+    white-space: normal;
+}
+
+.calidad-tabla [data-col="problemas"] {
+    min-width: 20rem;
+}
+
+/* Con varios problemas en una fila, el registro y su acción quedan a la altura del primero. */
+@media (width >= 640px) {
+    .calidad-tabla > tbody > tr > td {
+        vertical-align: top;
+    }
+}
+
+.calidad-problemas {
+    display: grid;
+    gap: .625rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.calidad-problemas > li {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: .25rem .75rem;
+}
+
+.calidad-problemas .badge-erp {
+    justify-self: start;
+    white-space: nowrap;
+}
+
+.calidad-problemas__texto {
+    min-width: 0;
+    color: var(--erp-text);
+}
+
+.calidad-problemas__impide {
+    font-weight: 600;
+}
+
+/* Teléfono: el registro y su estado arriba, lo que falta debajo a todo el ancho, y la acción al pie. */
+@media (width < 640px) {
+    .calidad-tabla > tbody > tr > td[data-col="problemas"] {
+        grid-row: 2;
+        grid-column: 1 / -1;
+        min-width: 0;
+    }
+
+    .calidad-problemas > li {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Descargas y corrección con planilla, a la derecha de las pestañas (abajo en teléfono). */
+.calidad-herramientas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+/* Corregir con una planilla */
+.calidad-pasos {
+    display: grid;
+    gap: 1.25rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: paso;
+}
+
+.calidad-pasos > li {
+    display: grid;
+    grid-template-columns: 2.25rem minmax(0, 1fr);
+    gap: .25rem 1rem;
+    counter-increment: paso;
+}
+
+.calidad-pasos > li::before {
+    content: counter(paso);
+    display: grid;
+    place-items: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--erp-border);
+    border-radius: 999px;
+    font-weight: 700;
+}
+
+.calidad-pasos > li > * {
+    grid-column: 2;
+}
+
+.calidad-pasos__titulo {
+    margin: .4rem 0 .25rem;
+    font-weight: 700;
+}
+
+.calidad-columnas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .375rem;
+    margin: .5rem 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.calidad-archivo {
+    display: grid;
+    gap: .5rem;
+    max-width: 32rem;
+}
+
+/* Campo de archivo nativo: el botón se estiliza con ::file-selector-button; el nombre del archivo puede ocupar dos líneas. */
+.calidad-archivo__campo {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .375rem;
+    border: 1px dashed var(--pal-neutral-700);
+    border-radius: .625rem;
+    background-color: var(--pal-neutral-875);
+    color: var(--erp-fg-2);
+    font-size: .875rem;
+    cursor: pointer;
+}
+
+.calidad-archivo__campo::file-selector-button {
+    min-height: 2rem;
+    margin-inline-end: .75rem;
+    padding: .375rem .875rem;
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: .5rem;
+    background-color: transparent;
+    color: var(--pal-neutral-200);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.calidad-archivo__campo:hover::file-selector-button {
+    border-color: var(--pal-accent);
+}
+
+.calidad-archivo__campo:focus-visible {
+    outline: 2px solid var(--pal-accent);
+    outline-offset: 2px;
+}
+
+/* Vista previa: antes → después */
+.calidad-cambios {
+    display: grid;
+    gap: .375rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.calidad-cambios__antes {
+    color: var(--erp-fg-2);
+    text-decoration: line-through;
+}
+
+.calidad-resumen {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem 1.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}

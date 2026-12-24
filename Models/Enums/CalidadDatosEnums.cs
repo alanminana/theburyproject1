@@ -1,0 +1,73 @@
+namespace TheBuryProject.Models.Enums;
+
+/// <summary>
+/// Maestros que cubren la importación y Calidad de datos. Se guarda como entero: no cambiar los valores.
+/// </summary>
+public enum EntidadMaestra
+{
+    Categoria = 1,
+    Marca = 2,
+    Proveedor = 3,
+    Producto = 4,
+    Cliente = 5
+}
+
+/// <summary>Gravedad de una regla de calidad.</summary>
+public enum GravedadInconsistencia
+{
+    /// <summary>Impide operaciones concretas (las que la regla declara) hasta corregirla.</summary>
+    Bloqueante = 1,
+    Advertencia = 2,
+    /// <summary>Dato faltante o provisional que hay que completar.</summary>
+    PendienteCompletar = 3,
+    Informativa = 4
+}
+
+public enum EstadoInconsistencia
+{
+    Abierta = 1,
+    /// <summary>La revalidación dejó de encontrarla. No hay resolución manual.</summary>
+    Resuelta = 2
+}
+
+/// <summary>Cómo se detectó la inconsistencia por primera vez.</summary>
+public enum OrigenInconsistencia
+{
+    Importacion = 1,
+    Edicion = 2,
+    RevisionIntegral = 3
+}
+
+public enum TipoImportacionLote
+{
+    /// <summary>Importación inicial de maestros desde un paquete (crea registros).</summary>
+    MaestrosInicial = 1,
+    /// <summary>Corrección por CSV desde Calidad de datos (solo modifica registros existentes).</summary>
+    Correccion = 2
+}
+
+public enum EstadoImportacionLote
+{
+    EnCurso = 1,
+    /// <summary>Vista previa lista para confirmar (corrección) o simulación terminada.</summary>
+    Simulado = 2,
+    Aplicado = 3,
+    Fallido = 4,
+    Descartado = 5
+}
+
+/// <summary>Resultado de una fila del lote.</summary>
+public enum AccionImportacionItem
+{
+    Crear = 1,
+    SinCambios = 2,
+    /// <summary>El origen cambió desde la importación anterior: se informa y no se pisa lo que hay en el ERP.</summary>
+    OrigenModificado = 3,
+    /// <summary>Choca con un registro existente sin vínculo de origen (código o CUIT real ya usados).</summary>
+    Conflicto = 4,
+    Error = 5,
+    Modificar = 6,
+    NoEncontrado = 7,
+    /// <summary>La versión del registro cambió desde la exportación.</summary>
+    ConflictoVersion = 8
+}

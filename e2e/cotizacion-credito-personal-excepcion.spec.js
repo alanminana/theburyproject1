@@ -58,6 +58,7 @@ async function crearClienteSinDocumentacion(page, dni) {
     await page.getByRole('textbox', { name: 'Número de documento *' }).fill(dni);
     await page.getByRole('textbox', { name: 'Apellido *' }).fill('ExcepcionQA');
     await page.getByRole('textbox', { name: 'Nombre *' }).fill('Cliente');
+    await page.getByLabel('Condición frente al IVA').selectOption({ label: 'Consumidor Final' });
     await page.getByRole('tab', { name: /Contacto/ }).click();
     await page.locator('#Telefono').fill('1122334455');
     await page.locator('#Domicilio').fill('Calle Falsa 123');

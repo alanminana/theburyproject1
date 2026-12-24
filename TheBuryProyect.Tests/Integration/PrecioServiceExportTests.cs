@@ -165,6 +165,24 @@ public class PrecioServiceExportTests : IDisposable
     }
 
     [Fact]
+    public async Task ExportarHistorial_SinCosto_NoEscribeCostoNiMargenEnCero()
+    {
+        // Costo 0 = «Sin costo» (D-15): como el Excel de márgenes, el costo dice «Sin costo registrado» y el margen queda vacío.
+        var producto = await SeedProductoAsync();
+        var lista = await SeedListaAsync();
+        await SeedPrecioAsync(producto.Id, lista.Id, precio: 100m, costo: 0m, vigenciaDesde: DateTime.UtcNow.AddDays(-10));
+
+        var bytes = await _service.ExportarHistorialPreciosAsync(
+            new List<int> { producto.Id }, DateTime.UtcNow.AddMonths(-1), DateTime.UtcNow.AddDays(1));
+
+        using var wb = new ClosedXML.Excel.XLWorkbook(new MemoryStream(bytes));
+        var fila = wb.Worksheet(1).Row(2);
+        Assert.Equal(100d, fila.Cell(7).GetDouble());
+        Assert.Equal("Sin costo registrado", fila.Cell(8).GetString());
+        Assert.True(fila.Cell(9).IsEmpty());
+    }
+
+    [Fact]
     public async Task ExportarHistorial_SinPreciosEnRango_RetornaExcelSoloHeaders()
     {
         var producto = await SeedProductoAsync();

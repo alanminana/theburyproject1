@@ -24,6 +24,7 @@ public static class NavegacionConfiguracion
     public const string Cliente = "cliente";
     public const string Prefijos = "prefijos";
     public const string Documentos = "documentos";
+    public const string CalidadDatos = "calidad-datos";
 
     private sealed record Seccion(string Clave, string Titulo, DestinoNav Destino, Func<ClaimsPrincipal, bool> Permitida);
 
@@ -63,7 +64,8 @@ public static class NavegacionConfiguracion
             new(Cliente, "Datos de cliente", new("ConfiguracionCliente"), Configura),
             new(Prefijos, "Prefijos", new("PrefijosNumeracion"), Configura),
             new(Documentos, "Documentos", new("DocumentosConfig"),
-                u => u.TieneCualquierPermiso(("documentos", "managetemplates"), ("documentos", "managerules"), ("documentos", "managetypes")))
+                u => u.TieneCualquierPermiso(("documentos", "managetemplates"), ("documentos", "managerules"), ("documentos", "managetypes"))),
+            new(CalidadDatos, "Calidad de datos", new("CalidadDatos"), u => u.TienePermiso("calidaddatos", "view"))
         ])
     ];
 

@@ -277,6 +277,12 @@ namespace TheBuryProject.Models.Entities
         // Estado
         public bool Activo { get; set; } = true;
 
+        /// <summary>
+        /// Condición frente al IVA (DEC-12). Se imprime en los documentos del cliente; PendienteDeterminar no permite
+        /// emitir un comprobante fiscal hasta completarla.
+        /// </summary>
+        public CondicionIvaCliente CondicionIva { get; set; } = CondicionIvaCliente.ConsumidorFinal;
+
         [StringLength(500)]
         public string? Observaciones { get; set; }
 

@@ -21,7 +21,8 @@ public class NavegacionConfiguracionTests
     [InlineData(NavegacionConfiguracion.DolarHoy, "Dólar", "Dólar de hoy|Ajustes|Precios en dólares|Historial")]
     [InlineData(NavegacionConfiguracion.Mora, "Créditos y mora", "Crédito personal|Ventas a crédito sin confirmar|Mora|Recálculo de puntajes")]
     [InlineData(NavegacionConfiguracion.CreditoSinConfirmar, "Créditos y mora", "Crédito personal|Ventas a crédito sin confirmar|Mora|Recálculo de puntajes")]
-    [InlineData(NavegacionConfiguracion.Documentos, "Datos y documentos", "Datos de cliente|Prefijos|Documentos")]
+    [InlineData(NavegacionConfiguracion.Documentos, "Datos y documentos", "Datos de cliente|Prefijos|Documentos|Calidad de datos")]
+    [InlineData(NavegacionConfiguracion.CalidadDatos, "Datos y documentos", "Datos de cliente|Prefijos|Documentos|Calidad de datos")]
     public void SuperAdmin_VeLosCuatroGrupos_YLasSeccionesDelActual(string seccion, string grupo, string secciones)
     {
         var barra = NavegacionConfiguracion.Barra(SuperAdmin, seccion)!;
@@ -33,7 +34,7 @@ public class NavegacionConfiguracionTests
     }
 
     [Fact]
-    public void LasCatorceSecciones_ConservanSuPantalla()
+    public void LasQuinceSecciones_ConservanSuPantalla()
     {
         string[] unaPorGrupo = [NavegacionConfiguracion.Medios, NavegacionConfiguracion.DolarHoy, NavegacionConfiguracion.Credito, NavegacionConfiguracion.Cliente];
 
@@ -44,7 +45,7 @@ public class NavegacionConfiguracionTests
             "ConfiguracionPago/MediosPago", "ServiciosVenta/Index", "ConfiguracionRentabilidad/Index",
             "ConfiguracionMoneda/Index?tab=hoy", "ConfiguracionMoneda/Index?tab=ajustes", "ConfiguracionMoneda/Index?tab=precios", "ConfiguracionMoneda/Index?tab=historial",
             "ConfiguracionPago/CreditoPersonal", "VencimientoCreditos/Index", "Mora/ConfiguracionExpandida", "Mantenimiento/ScoringGlobal",
-            "ConfiguracionCliente/Index", "PrefijosNumeracion/Index", "DocumentosConfig/Index"
+            "ConfiguracionCliente/Index", "PrefijosNumeracion/Index", "DocumentosConfig/Index", "CalidadDatos/Index"
         ], rutas);
     }
 

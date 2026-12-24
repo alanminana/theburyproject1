@@ -114,6 +114,10 @@ Para saber qué código ejecuta, mirar el commit grabado en la DLL (no su fecha)
 3. Aplicarlas con las líneas de `dotnet build` y `--migrate` de «Base nueva» (**sin** el `CREATE DATABASE`). `--migrate` aplica migraciones **y** datos iniciales (roles, permisos, sucursales).
    Si a la base le faltan las migraciones de moneda (por ejemplo, está en 145), `--migrate` termina con error y no aplica nada.
    Hace falta `$env:Database__AllowDolarizacionFase4 = 'true'` solo para esa ejecución, y quitarla después ([compatibilidad-esquema.md](compatibilidad-esquema.md)).
+   Si la base tiene clientes y le falta `ClienteCondicionIva`, `--migrate` también se detiene sin aplicar nada cuando la «Condición fiscal
+   del cliente» de Datos de la empresa está vacía o no se reconoce: se carga antes de migrar ([importacion-maestros/procedimientos.md](importacion-maestros/procedimientos.md)).
+   Pasa también al volver a preparar una base de previsualización vieja con clientes sembrados; ahí, si da igual que queden «pendiente de
+   determinar», alcanza con `$env:Database__AllowCondicionIvaPendiente = 'true'` solo para esa ejecución.
 4. Verificar con `iniciar-erp-local.ps1 -SoloVerificar`.
 
 Volver atrás exige restaurar el respaldo del paso 1 (sobrescribe la base; requiere autorización) con el ERP detenido, y después ejecutar el código anterior:

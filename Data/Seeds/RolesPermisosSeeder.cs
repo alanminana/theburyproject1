@@ -373,6 +373,15 @@ public static class RolesPermisosSeeder
                 // retroactivepunitorio: excluida del grant en bloque de Admin más abajo).
                 ("Recalcular Scoring Global", "recalcularscoringglobal", 6)
             }),
+            // Calidad de datos: consultar qué maestros tienen datos por completar, exportarlos, corregirlos por archivo y pedir la
+            // revisión integral. La corrección por archivo exige además el permiso de edición de cada maestro.
+            ("Calidad de datos", "calidaddatos", "Configuración", "bi-clipboard-check", 95, new List<(string, string, int)>
+            {
+                ("Ver", "view", 1),
+                ("Exportar", "export", 2),
+                ("Corregir por archivo", "correct", 3),
+                ("Revisar todo", "revalidate", 4)
+            }),
             ("Moneda y cotizaciones", "moneda", "Configuración", "bi-currency-exchange", 98, new List<(string, string, int)>
             {
                 ("Ver", "view", 1),

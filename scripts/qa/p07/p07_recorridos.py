@@ -132,7 +132,7 @@ def main():
                 "Nombre": "Juan", "FechaNacimiento": "1985-03-10", "EstadoCivil": "1", "Telefono": "1144445555",
                 "Email": "juan.p07@example.invalid", "CodigoPostal": "1000", "Domicilio": "Calle Falsa 123", "Localidad": "CABA",
                 "Provincia": "Buenos Aires", "TipoEmpleo": "1", "TiempoTrabajo": "5 años", "Empleador": "Empresa SA", "Sueldo": "1500000",
-                "TelefonoLaboral": "1133334444", "TieneReciboSueldo": "true"}
+                "TelefonoLaboral": "1133334444", "TieneReciboSueldo": "true", "CondicionIva": "ConsumidorFinal"}
     n0 = int(q1("select count(*) from Clientes"))
     r, _ = adm.submit("/Cliente/Create", {"Apellido": "", "Nombre": "", "NumeroDocumento": ""}, action_contains="/Cliente/Create", follow=False)
     chk("R1.1", "cliente vacio rechazado (no crea, vuelve al formulario)", r.status == 200 and int(q1("select count(*) from Clientes")) == n0, r.status)

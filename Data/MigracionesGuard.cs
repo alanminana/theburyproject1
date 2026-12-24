@@ -79,6 +79,12 @@ namespace TheBuryProject.Data
 
         public const string ClaveHabilitacionFase4 = "Database:AllowDolarizacionFase4";
 
+        /// <summary>Migración que pasa la condición frente al IVA a cada cliente (DEC-12).</summary>
+        public const string MigracionCondicionIva = "ClienteCondicionIva";
+
+        /// <summary>Migrar igual aunque los clientes existentes queden «pendiente de determinar» (ver <see cref="MotivoCondicionIvaPendiente"/>).</summary>
+        public const string ClaveCondicionIvaPendiente = "Database:AllowCondicionIvaPendiente";
+
         /// <summary>
         /// Las migraciones de la fase 4 NO se aplican a una base con historial salvo en su laboratorio (<see cref="LaboratorioGuard.BaseFase4"/>)
         /// o con <c>Database:AllowDolarizacionFase4=true</c>. A diferencia de <c>AllowMigrations</c> y de <c>--migrate</c>, esta
@@ -105,6 +111,7 @@ namespace TheBuryProject.Data
         public static async Task AsegurarAutorizadoAsync(AppDbContext context, IConfiguration configuration, bool explicitoPorComando = false)
         {
             await ExigirHabilitacionFase4Async(context, configuration);
+            await ExigirCondicionIvaDeterminableAsync(context, configuration);
 
             if (explicitoPorComando || configuration.GetValue(ClaveConfiguracion, false))
                 return;
@@ -141,6 +148,91 @@ namespace TheBuryProject.Data
                 // Si no se puede verificar el estado del esquema tampoco se arranca (falla cerrada).
                 throw new MigracionesNoAutorizadasException(
                     "No se pudo verificar el estado de las migraciones de la base; el arranque se detiene sin modificar nada: " + ex.Message);
+            }
+        }
+
+        /// <summary>
+        /// La migración <see cref="MigracionCondicionIva"/> completa la condición de los clientes existentes con la condición fiscal por
+        /// defecto de la empresa (la que hasta entonces se imprimía para todos). Si hay clientes y esa condición está vacía o no se
+        /// reconoce (<paramref name="condicion"/> 9), todos quedarían «pendiente de determinar» y no se les podría facturar: no se migra
+        /// sin decidirlo. Ni <c>AllowMigrations</c> ni <c>--migrate</c> lo levantan; hace falta cargar la condición o
+        /// <see cref="ClaveCondicionIvaPendiente"/>. Devuelve el motivo para no migrar, o null si se puede.
+        /// </summary>
+        public static string? MotivoCondicionIvaPendiente(int clientes, int condicion, string? condicionEmpresa)
+        {
+            if (clientes == 0 || condicion != (int)TheBuryProject.Models.Enums.CondicionIvaCliente.PendienteDeterminar)
+                return null;
+            var estado = string.IsNullOrWhiteSpace(condicionEmpresa) ? "está vacía" : $"(«{condicionEmpresa.Trim()}») no se reconoce";
+            return $"La base tiene pendiente la migración {MigracionCondicionIva}: la condición fiscal del cliente por defecto de la empresa {estado}, " +
+                   $"así que sus {clientes:N0} clientes quedarían «pendiente de determinar» frente al IVA y no se les podría facturar hasta completarla. " +
+                   "Antes de migrar, cargala en Configuración › Datos y documentos › Documentos › Más › Datos de la empresa › " +
+                   "«Condición fiscal del cliente» (Consumidor Final, Responsable Inscripto, Monotributista o Exento), o habilitá " +
+                   $"{ClaveCondicionIvaPendiente}=true (env Database__AllowCondicionIvaPendiente=true) para migrar igual y completarlos desde " +
+                   "Calidad de datos. No se modificó nada.";
+        }
+
+        private static async Task ExigirCondicionIvaDeterminableAsync(AppDbContext context, IConfiguration configuration)
+        {
+            // El relleno de la migración solo corre en SQL Server; en otro proveedor (las pruebas) la columna nace pendiente.
+            if (configuration.GetValue(ClaveCondicionIvaPendiente, false) || !context.Database.IsSqlServer())
+                return;
+
+            string? motivo;
+            try
+            {
+                if (!await context.GetService<Microsoft.EntityFrameworkCore.Storage.IRelationalDatabaseCreator>().ExistsAsync())
+                    return;
+                if (!(await context.Database.GetAppliedMigrationsAsync()).Any())
+                    return; // base nueva: no tiene clientes que completar
+                if (!(await context.Database.GetPendingMigrationsAsync()).Any(m => m.EndsWith("_" + MigracionCondicionIva, StringComparison.Ordinal)))
+                    return;
+
+                // Consultas sueltas: el modelo ya tiene columnas que esta base todavía no. La condición se calcula con el mismo SQL
+                // que usa la migración; si la columna de la empresa todavía no existe, nacerá vacía.
+                var fila = await PrimeraFilaAsync(context, $"""
+                    DECLARE @clientes int = 0, @condicion int = 9, @texto nvarchar(60) = NULL;
+                    IF OBJECT_ID(N'dbo.Clientes', N'U') IS NOT NULL
+                        EXEC sys.sp_executesql N'SELECT @n = COUNT(*) FROM dbo.Clientes;', N'@n int OUTPUT', @n = @clientes OUTPUT;
+                    IF @clientes > 0 AND COL_LENGTH(N'dbo.EmpresasConfiguracion', N'CondicionFiscalClientePorDefecto') IS NOT NULL
+                        EXEC sys.sp_executesql N'{TheBuryProyect.Migrations.ClienteCondicionIva.CondicionDeLaEmpresaSql.Replace("'", "''")}
+                            SELECT @c = @condicion, @t = @texto;', N'@c int OUTPUT, @t nvarchar(60) OUTPUT', @c = @condicion OUTPUT, @t = @texto OUTPUT;
+                    SELECT @clientes, @condicion, @texto;
+                    """);
+                motivo = MotivoCondicionIvaPendiente((int)fila[0]!, (int)fila[1]!, fila[2] as string);
+            }
+            catch (Exception ex)
+            {
+                throw new MigracionesNoAutorizadasException(
+                    "No se pudo verificar la condición fiscal por defecto antes de la migración " + MigracionCondicionIva +
+                    "; el arranque se detiene sin modificar nada: " + ex.Message);
+            }
+
+            if (motivo != null)
+                throw new MigracionesNoAutorizadasException(motivo);
+        }
+
+        private static async Task<object?[]> PrimeraFilaAsync(AppDbContext context, string sql)
+        {
+            var conexion = context.Database.GetDbConnection();
+            var abierta = conexion.State == System.Data.ConnectionState.Open;
+            if (!abierta)
+                await conexion.OpenAsync();
+            try
+            {
+                await using var comando = conexion.CreateCommand();
+                comando.CommandText = sql;
+                await using var lector = await comando.ExecuteReaderAsync();
+                if (!await lector.ReadAsync())
+                    throw new InvalidOperationException("La consulta no devolvió ninguna fila.");
+                var valores = new object?[lector.FieldCount];
+                for (var i = 0; i < valores.Length; i++)
+                    valores[i] = await lector.IsDBNullAsync(i) ? null : lector.GetValue(i);
+                return valores;
+            }
+            finally
+            {
+                if (!abierta)
+                    await conexion.CloseAsync();
             }
         }
 

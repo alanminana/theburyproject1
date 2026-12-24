@@ -81,6 +81,8 @@
     </div>
 }
 
+@await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, clase = "mb-4" })
+
 <div data-oc-scroll style="--oc-scroll-min-width: 40rem;" class="table-erp-wrapper">
     <div class="border-b border-slate-800 px-5 py-4">
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
@@ -201,9 +203,9 @@
                     <tbody id="proveedores-tbody" class="divide-y divide-slate-800">
                         @foreach (var p in proveedores)
                         {
-                            var cuitFormatted = p.Cuit.Length == 11
-                                ? $"{p.Cuit[..2]}-{p.Cuit[2..10]}-{p.Cuit[10]}"
-                                : p.Cuit;
+                            var cuitFormatted = ValoresProvisionales.EsCuitProvisional(p.Cuit)
+                                ? "CUIT pendiente"
+                                : ValoresProvisionales.CuitParaMostrar(p.Cuit);
                             var categorias = p.CategoriasAsociadas.Take(2).ToList();
                             var categoriasRestantes = p.CategoriasAsociadas.Count - categorias.Count;
                             var cantidadProductos = p.ProductosAsociados.Count;

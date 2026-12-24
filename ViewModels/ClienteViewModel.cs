@@ -219,6 +219,14 @@ namespace TheBuryProject.ViewModels
 
         public bool Activo { get; set; } = true;
 
+        /// <summary>
+        /// Condición frente al IVA (DEC-12). En el alta llega preseleccionada con la condición por defecto de la empresa.
+        /// </summary>
+        [Required(ErrorMessage = "Elegí la condición frente al IVA")]
+        [EnumDataType(typeof(CondicionIvaCliente), ErrorMessage = "Condición frente al IVA inválida")]
+        [Display(Name = "Condición frente al IVA")]
+        public CondicionIvaCliente? CondicionIva { get; set; }
+
         [StringLength(500)]
         public string? Observaciones { get; set; }
 

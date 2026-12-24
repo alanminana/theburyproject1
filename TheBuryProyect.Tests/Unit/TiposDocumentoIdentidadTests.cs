@@ -3,6 +3,7 @@ using AutoMapper;
 using Microsoft.Extensions.Logging.Abstractions;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
 using TheBuryProject.Services.Documentos;
 using TheBuryProject.Validation;
@@ -144,6 +145,7 @@ public class TiposDocumentoIdentidadTests
         Apellido = "Pérez",
         Nombre = "Juan",
         Domicilio = "Calle 1",   // obligatorio: sin él DataAnnotations no llega a Validate() (el CUIL)
+        CondicionIva = CondicionIvaCliente.ConsumidorFinal,   // ídem
     };
 
     [Fact]

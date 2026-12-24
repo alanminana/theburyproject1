@@ -1,9 +1,7 @@
 @model TheBuryProject.ViewModels.ProveedorViewModel
 @{
     ViewData["Title"] = $"Detalle - {Model.RazonSocial}";
-    var cuitFormatted = Model.Cuit.Length == 11
-        ? $"{Model.Cuit[..2]}-{Model.Cuit[2..10]}-{Model.Cuit[10]}"
-        : Model.Cuit;
+    var cuitFormatted = ValoresProvisionales.CuitParaMostrar(Model.Cuit);
     var ciudadProvincia = string.Join(", ",
         new[] { Model.Ciudad, Model.Provincia }.Where(s => !string.IsNullOrWhiteSpace(s)));
 
@@ -47,6 +45,8 @@
              model='new ProveedorContextoViewModel(Model.Id, Model.RazonSocial, PestanaProveedor.Resumen,
                  $"CUIT {cuitFormatted}" + (string.IsNullOrWhiteSpace(Model.NombreFantasia) ? "" : $" · {Model.NombreFantasia}"),
                  Model.Activo, MostrarEditar: true)' />
+
+    @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, id = Model.Id })
 
     <section aria-label="Indicadores del proveedor">
         <dl class="grid grid-cols-2 gap-3 xl:grid-cols-4">

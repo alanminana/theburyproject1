@@ -1795,19 +1795,19 @@ public partial class DevolucionService : IDevolucionService
                     : "Cambio / reposicion";
 
             sb.AppendLine(string.Join(";",
-                EscapeCsv(devolucion.NumeroDevolucion),
-                EscapeCsv(NombreClienteCsv(devolucion.Cliente)),
-                EscapeCsv(devolucion.Cliente?.NumeroDocumento),
-                EscapeCsv(devolucion.Venta?.Numero),
-                EscapeCsv(devolucion.Motivo.GetDisplayName()),
-                EscapeCsv(devolucion.TipoResolucion.GetDisplayName()),
-                EscapeCsv(impacto),
-                EscapeCsv(devolucion.Estado.GetDisplayName()),
-                EscapeCsv(devolucion.FechaDevolucion.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)),
-                EscapeCsv(devolucion.TotalDevolucion.ToString("F2", CultureInfo.InvariantCulture))));
+                CsvErp.Celda(devolucion.NumeroDevolucion),
+                CsvErp.Celda(NombreClienteCsv(devolucion.Cliente)),
+                CsvErp.Celda(devolucion.Cliente?.NumeroDocumento),
+                CsvErp.Celda(devolucion.Venta?.Numero),
+                CsvErp.Celda(devolucion.Motivo.GetDisplayName()),
+                CsvErp.Celda(devolucion.TipoResolucion.GetDisplayName()),
+                CsvErp.Celda(impacto),
+                CsvErp.Celda(devolucion.Estado.GetDisplayName()),
+                CsvErp.Celda(devolucion.FechaDevolucion.ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture)),
+                CsvErp.Celda(devolucion.TotalDevolucion.ToString("F2", CultureInfo.InvariantCulture))));
         }
 
-        return CsvConBom(sb.ToString());
+        return CsvErp.ConBom(sb.ToString());
     }
 
     public byte[] GenerarCsvGarantias(IEnumerable<Garantia> garantias)
@@ -1818,20 +1818,20 @@ public partial class DevolucionService : IDevolucionService
         foreach (var garantia in garantias)
         {
             sb.AppendLine(string.Join(";",
-                EscapeCsv(garantia.NumeroGarantia),
-                EscapeCsv(NombreClienteCsv(garantia.Cliente)),
-                EscapeCsv(garantia.Cliente?.NumeroDocumento),
-                EscapeCsv(garantia.Producto?.Nombre),
-                EscapeCsv(garantia.Producto?.Codigo),
-                EscapeCsv(garantia.Estado.GetDisplayName()),
-                EscapeCsv(garantia.FechaInicio.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)),
-                EscapeCsv(garantia.FechaVencimiento.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)),
-                EscapeCsv(garantia.MesesGarantia.ToString(CultureInfo.InvariantCulture)),
-                EscapeCsv(garantia.GarantiaExtendida ? "Si" : "No"),
-                EscapeCsv(garantia.ObservacionesActivacion)));
+                CsvErp.Celda(garantia.NumeroGarantia),
+                CsvErp.Celda(NombreClienteCsv(garantia.Cliente)),
+                CsvErp.Celda(garantia.Cliente?.NumeroDocumento),
+                CsvErp.Celda(garantia.Producto?.Nombre),
+                CsvErp.Celda(garantia.Producto?.Codigo),
+                CsvErp.Celda(garantia.Estado.GetDisplayName()),
+                CsvErp.Celda(garantia.FechaInicio.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)),
+                CsvErp.Celda(garantia.FechaVencimiento.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)),
+                CsvErp.Celda(garantia.MesesGarantia.ToString(CultureInfo.InvariantCulture)),
+                CsvErp.Celda(garantia.GarantiaExtendida ? "Si" : "No"),
+                CsvErp.Celda(garantia.ObservacionesActivacion)));
         }
 
-        return CsvConBom(sb.ToString());
+        return CsvErp.ConBom(sb.ToString());
     }
 
     private static bool Contiene(string? source, string search)
@@ -1840,36 +1840,9 @@ public partial class DevolucionService : IDevolucionService
                source.Contains(search, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>
-    /// El CSV se abre en Excel: sin BOM, Excel lo interpreta como ANSI y rompe tildes y eñes (clientes, productos, motivos).
-    /// </summary>
-    private static byte[] CsvConBom(string contenido)
-    {
-        var utf8ConBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: true);
-        return utf8ConBom.GetPreamble().Concat(utf8ConBom.GetBytes(contenido)).ToArray();
-    }
-
     /// <summary>"Apellido, Nombre" sin el "- DNI: ..." de ToDisplayName(): el documento ya tiene su propia columna.</summary>
     private static string? NombreClienteCsv(Cliente? cliente) =>
         cliente == null ? null : $"{cliente.Apellido}, {cliente.Nombre}";
-
-    private static string EscapeCsv(string? value)
-    {
-        var texto = value ?? string.Empty;
-
-        // Inyección de fórmulas (CWE-1236): Excel/LibreOffice evalúan una celda que empieza con = + - @ (o tab/CR)
-        // aunque venga entre comillas. El texto libre (nombre de producto, observaciones) se neutraliza con un
-        // apóstrofo inicial; los importes numéricos legítimos (p. ej. "-15.50") no se alteran.
-        if (texto.Length > 0
-            && texto[0] is '=' or '+' or '-' or '@' or '\t' or '\r'
-            && !decimal.TryParse(texto, NumberStyles.Number, CultureInfo.InvariantCulture, out _))
-        {
-            texto = "'" + texto;
-        }
-
-        var sanitized = texto.Replace("\"", "\"\"");
-        return $"\"{sanitized}\"";
-    }
 
     #endregion
 

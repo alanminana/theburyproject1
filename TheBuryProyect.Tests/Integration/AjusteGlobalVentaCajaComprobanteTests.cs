@@ -899,4 +899,84 @@ public class AjusteGlobalVentaCajaComprobanteTests : IDisposable
         Assert.Equal(factura.Total, factura.Subtotal + factura.IVA);
         Assert.True(factura.IVA < 210m);
     }
+    // DEC-12 y DEC-13: la condición pendiente frente al IVA bloquea la factura; un cliente inactivo no inicia una venta nueva,
+    // pero lo ya iniciado (confirmar y facturar una venta existente) sigue.
+    private async Task<Venta> PresupuestoParaAsync(Cliente cliente)
+    {
+        var suffix = Interlocked.Increment(ref _counter).ToString();
+        var categoria = new Categoria { Nombre = $"CatDQ-{suffix}" };
+        var marca = new Marca { Nombre = $"MarcaDQ-{suffix}" };
+        _context.Categorias.Add(categoria);
+        _context.Marcas.Add(marca);
+        cliente.NumeroDocumento = $"DQ{suffix}";
+        cliente.NivelRiesgo = NivelRiesgoCredito.AprobadoTotal;
+        _context.Clientes.Add(cliente);
+        await _context.SaveChangesAsync();
+        var producto = new Producto
+        {
+            Codigo = $"PDQ-{suffix}", Nombre = $"Prod DQ {suffix}", PrecioVenta = 1210m,
+            StockActual = 10, CategoriaId = categoria.Id, MarcaId = marca.Id
+        };
+        _context.Productos.Add(producto);
+        await _context.SaveChangesAsync();
+        var venta = new Venta
+        {
+            ClienteId = cliente.Id, Numero = $"VDQ-{suffix}", Estado = EstadoVenta.Presupuesto, TipoPago = TipoPago.Transferencia,
+            Subtotal = 1000m, IVA = 210m, Total = 1210m, EstadoAutorizacion = EstadoAutorizacionVenta.NoRequiere
+        };
+        _context.Ventas.Add(venta);
+        await _context.SaveChangesAsync();
+        _context.VentaDetalles.Add(new VentaDetalle
+        {
+            VentaId = venta.Id, ProductoId = producto.Id, Cantidad = 1, PrecioUnitario = 1210m, Subtotal = 1210m,
+            SubtotalFinal = 1210m, SubtotalFinalNeto = 1000m, SubtotalFinalIVA = 210m, PorcentajeIVA = 21m
+        });
+        await _context.SaveChangesAsync();
+        return venta;
+    }
+
+    [Fact]
+    public async Task Facturar_ConCondicionIvaPendiente_SeRechaza_SinFactura()
+    {
+        var venta = await PresupuestoParaAsync(new Cliente
+        {
+            Nombre = "Test", Apellido = "IvaPendiente", CondicionIva = CondicionIvaCliente.PendienteDeterminar
+        });
+        Assert.True(await _ventaService.ConfirmarVentaAsync(venta.Id));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _ventaService.FacturarVentaAsync(venta.Id,
+            new FacturaViewModel { VentaId = venta.Id, Tipo = TipoFactura.B, FechaEmision = DateTime.UtcNow }));
+
+        Assert.Contains("pendiente de determinar", ex.Message);
+        Assert.False(await _context.Facturas.AnyAsync(f => f.VentaId == venta.Id));
+    }
+
+    [Fact]
+    public async Task Facturar_ConDomicilioProvisional_SeRechaza_SinFactura()
+    {
+        var venta = await PresupuestoParaAsync(new Cliente
+        {
+            Nombre = "Test", Apellido = "SinDomicilio", Domicilio = ValoresProvisionales.DomicilioCliente
+        });
+        Assert.True(await _ventaService.ConfirmarVentaAsync(venta.Id));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _ventaService.FacturarVentaAsync(venta.Id,
+            new FacturaViewModel { VentaId = venta.Id, Tipo = TipoFactura.B, FechaEmision = DateTime.UtcNow }));
+
+        Assert.Contains("domicilio real", ex.Message);
+        Assert.False(await _context.Facturas.AnyAsync(f => f.VentaId == venta.Id));
+    }
+
+    [Fact]
+    public async Task ClienteInactivo_ConVentaYaIniciada_SePuedeConfirmarYFacturar()
+    {
+        var venta = await PresupuestoParaAsync(new Cliente { Nombre = "Test", Apellido = "Inactivo" });
+        var cliente = await _context.Clientes.SingleAsync(c => c.Id == venta.ClienteId);
+        cliente.Activo = false;
+        await _context.SaveChangesAsync();
+
+        Assert.True(await _ventaService.ConfirmarVentaAsync(venta.Id));
+        Assert.True(await _ventaService.FacturarVentaAsync(venta.Id,
+            new FacturaViewModel { VentaId = venta.Id, Tipo = TipoFactura.B, FechaEmision = DateTime.UtcNow }));
+    }
 }

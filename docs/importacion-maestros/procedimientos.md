@@ -1,0 +1,112 @@
+# Procedimientos: importar, reimportar y recuperar
+
+Lo de este documento se probó solo sobre bases descartables, nunca sobre una base con datos reales. Antes de usarlo sobre una base real hace falta la autorización del propietario (DEC-14) y un respaldo verificado. Nunca se importa sobre la base actual con datos: el importador está pensado para una base recién creada.
+
+Los comandos usan la DLL publicada del ERP (`TheBuryProyect.dll`) y la cadena de conexión de la configuración (`ConnectionStrings__DefaultConnection`). En local, el ERP se arranca con `scripts/iniciar-erp-local.ps1` (`docs/desarrollo-local.md`); el servidor se opera según `docs/operacion-servidor-ubuntu.md`.
+
+## Antes de empezar
+
+1. **Paquete verificado.** En la carpeta del paquete, corré `python scripts\verificar.py`. Tiene que terminar con «VERIFICACIÓN CORRECTA».
+2. **Respaldo del paquete.** Hacé una copia cifrada en un medio local (README del paquete, «Privacidad y respaldo»). El paquete tiene datos personales: no se copia a nubes, conversores ni servicios en línea.
+3. **Base nueva con las migraciones y los datos iniciales del ERP:** `dotnet TheBuryProyect.dll --migrate`. El importador se niega si faltan migraciones, si falta una alícuota de IVA que el paquete usa, si falta una marca sembrada que reutiliza (SAM, LG, WHI) o si falta el límite de crédito del puntaje 0.
+4. **Condición fiscal por defecto de la empresa**, solo si la migración `ClienteCondicionIva` se va a aplicar sobre una base que ya tiene clientes. Revisala en Datos de la empresa antes de migrar.
+   - Con ella se completa la condición frente al IVA de los clientes existentes, la misma que hasta ahora se imprimía para todos. Se aceptan CF o Consumidor final, RI o Responsable inscripto, Monotributista o Monotributo, y Exento.
+   - Si está vacía o dice otra cosa, todos los clientes existentes quedarían «pendiente de determinar» y no se les podría facturar hasta completarla. Por eso el arranque y `--migrate` **no aplican la migración** en ese caso: se detienen con un mensaje que lo explica, sin modificar nada.
+   - Para seguir, cargala en Configuración › Datos y documentos › Documentos › Más › Datos de la empresa › «Condición fiscal del cliente». Si el propietario decide dejarlos pendientes y completarlos uno por uno o con la planilla de Calidad de datos, habilitá `Database__AllowCondicionIvaPendiente=true` solo para esa ejecución.
+   - En una base nueva para importar no hace falta: los clientes importados traen su propia condición.
+5. **Grilla de límites de crédito.** Configurala antes de importar, en la configuración del crédito personal (`ConfiguracionPago/CreditoPersonal`, límites por puntaje).
+   - Los clientes activos entran con puntaje 0, que en lo sembrado vale $200.000 (DEC-13).
+   - El puntaje sube por antigüedad a los 12 meses, y lo sembrado da 0 a los puntajes 1 a 5.
+   - La regla «no bajar» impide guardar la grilla sembrada tal como está.
+   - Es una regla existente: el importador no toca límites.
+
+## Importación inicial
+
+```powershell
+$paquete = 'D:\ruta\al\paquete-importacion'
+$sha = (Get-FileHash "$paquete\manifest.json" -Algorithm SHA256).Hash.ToLowerInvariant()
+
+dotnet TheBuryProyect.dll --importar-maestros --paquete $paquete --modo validar
+dotnet TheBuryProyect.dll --importar-maestros --paquete $paquete --modo simular --informe simular.json
+dotnet TheBuryProyect.dll --importar-maestros --paquete $paquete --modo aplicar --base <nombre de la base> --confirmar $sha --informe aplicar.json
+```
+
+| Modo | Qué hace | Escribe |
+|---|---|---|
+| `validar` | Verifica el paquete y la base. En el paquete: formato, versión del contrato, sumas de control de todos los archivos, el `hash_funcional` del manifiesto recalculado a partir de ellos, archivos fuera del paquete, claves de origen repetidas y largos. En la base: migraciones al día y datos sembrados. No lee filas una por una: una fila fuera del contrato aparece recién al simular | No |
+| `simular` | Hace toda la importación dentro de una transacción que se revierte al final. Informa lo que crearía, lo que rechazaría y las inconsistencias que quedarían | No |
+| `aplicar` | Importa por lotes de 100. Exige `--base` igual al nombre de la base conectada y `--confirmar` igual al sha256 de `manifest.json` | Sí |
+
+El orden es fijo:
+1. categorías padre;
+2. subcategorías;
+3. marcas;
+4. proveedores;
+5. productos, con sus características;
+6. clientes;
+7. conciliación de inconsistencias contra `inconsistencias/esperadas.csv`.
+
+El stock queda en 0, sin movimientos. No se importa ningún dato histórico: ni ventas, ni compras, ni saldos.
+
+### Cómo leer el informe
+
+Por consola y en el `--informe` (JSON) sale, por entidad:
+- filas del paquete;
+- **creados**;
+- **vinculados**: reutilizó un registro existente declarado en el paquete, como las marcas sembradas;
+- **sin cambios**: ya estaba importado con el mismo `HashOrigen`;
+- **origen modificado**: ya estaba importado, pero el paquete trae otro valor, y no se pisa;
+- **conflictos**: un código o CUIT real ya usado por otro registro sin vínculo, y no se crea;
+- **rechazados**: una regla del ERP no lo admite, como un CUIL repetido.
+
+Además, hasta 50 claves de origen no importadas por entidad, con el motivo, y la comparación de inconsistencias por regla contra lo esperado. El informe no trae datos personales: solo claves de origen, códigos de regla y cantidades.
+
+Cada corrida que aplica queda en `ImportacionLotes`, con su detalle por fila en `ImportacionLoteItems`. Lo creado lleva `CreatedBy = importacion:<lote>`.
+
+### Después de importar
+
+1. Verificá en el informe de `aplicar` que las cantidades coinciden con las de `manifest.json` → `cantidades` (normalizados por entidad).
+2. Abrí Configuración › Datos y documentos › «Calidad de datos». Ahí está lo que falta completar, filtrable por entidad, regla y gravedad. El procedimiento sigue en [calidad-datos.md](calidad-datos.md).
+3. Con el costo confirmado (DEC-02), se carga con la planilla de productos (columna «Compra con IVA», que exige el permiso de aplicar precios) o desde el modal de edición del producto. En el modal, cargar el costo de un producto sin costo no cambia su precio de venta: se calcula la ganancia. El costo original del sistema anterior queda en `RegistrosOrigen.DatosOrigen`.
+
+## Si `aplicar` se corta o falla
+
+- Cada lote de 100 filas es una transacción. El lote que falló se revierte entero y la corrida se detiene: el lote de importación queda `Fallido` y el applock se libera. Lo mismo si se cancela la corrida (Ctrl+C).
+- Una falla de la base (deadlock, conexión caída) siempre detiene la corrida, aunque haya ocurrido dentro del servicio que creaba la fila. Una fila que un servicio rechaza por una regla de negocio, en cambio, queda como «error» con su motivo, y la corrida sigue.
+- **Volvé a correr el mismo `aplicar`.** Lo confirmado ya tiene su registro de origen y queda «sin cambios». Sigue desde el lote que falló, sin duplicar y sin dejar huérfanos.
+- Si el error se repite, el informe dice la entidad y el mensaje. Corregí la causa (paquete o configuración del ERP), regenerá y verificá el paquete si hace falta, y volvé a correr `validar` → `simular` → `aplicar`.
+- «Otra importación de maestros está en curso sobre esta base»: hay otra corrida con el applock tomado. Esperá a que termine. No se fuerza.
+
+## Reimportar (paquete regenerado)
+
+Se usa después de aplicar en el paquete una decisión nueva (README del paquete, «Aplicar una decisión nueva»).
+
+1. `python scripts\generar.py` y `python scripts\verificar.py`. Los códigos ya asignados (PRD, CAT, MAR) no cambian; los registros nuevos toman el siguiente número de su secuencia.
+2. `validar` → `simular` → `aplicar` sobre la misma base, con el sha256 del `manifest.json` nuevo.
+3. Resultado esperado:
+   - lo nuevo se crea;
+   - lo igual queda «sin cambios»;
+   - lo que cambió en el origen se informa como «origen modificado» y **no se pisa**: lo corregido en el ERP manda.
+   - Una reimportación nunca cambia `Activo`, límites ni puntaje de crédito.
+
+Para llevar al ERP un valor que cambió en el origen, se corrige en el ERP: con la ficha o con la planilla de Calidad de datos.
+
+## Recuperar: recrear la base y volver a importar
+
+Sirve cuando una base de prueba o de preparación quedó en mal estado antes de empezar a operar.
+
+1. Respaldo verificado de la base, si tiene algo que conservar. Borrar o reemplazar una base real exige autorización específica del propietario.
+2. Base nueva: `--migrate`, y después la grilla de crédito (ver «Antes de empezar»).
+3. El mismo paquete: `validar` → `simular` → `aplicar`.
+
+El resultado es el mismo: mismos códigos visibles (vienen del paquete, en `equivalencias/codigos-asignados.csv`), mismas relaciones y mismas claves de origen. Los Id internos pueden ser otros. Lo que se haya corregido en la base anterior no se recupera con el paquete: hay que volver a cargarlo, por ejemplo con las planillas de corrección descargadas antes.
+
+Una vez que se empezó a operar (ventas, cobros, stock), recrear la base no es una recuperación: se pierde lo operado. En ese caso se corrige sobre la base viva.
+
+## Lo que no se hace
+
+- Importar sobre una base con operaciones o sobre la base actual con datos.
+- Aplicar sin pasar antes por `validar` y `simular`.
+- Editar a mano los CSV de `normalizados/`: el paquete se regenera con `generar.py` y se verifica con `verificar.py`. Un archivo tocado a mano no coincide con su suma de control, y regenerar `checksums.sha256` no alcanza: el `hash_funcional` del manifiesto ya no coincide, y el importador lo rechaza.
+- Modificar la base MARTINEZ o su respaldo original: el paquete se genera desde una copia inmutable (`originales/`).
+- Revertir la migración del CUIT provisional con proveedores importados: el índice anterior no admite el CUIT provisional repetido (ver [README.md](README.md#migraciones)).

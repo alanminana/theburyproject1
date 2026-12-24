@@ -40,6 +40,8 @@
         </div>
     </div>
 
+    @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Cliente, id = Model.Id, clase = "mt-4" })
+
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-4" style="margin-top:1.5rem">
         <form id="clienteForm" asp-action="Edit" method="post" novalidate class="lg:col-span-2 card" style="overflow:hidden">
             @Html.AntiForgeryToken()
