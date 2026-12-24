@@ -139,7 +139,7 @@ module.exports = [
         const rc = await A.postForm('/Cliente/ModalCreate', '/Cliente/CreateAjax', {
           TipoDocumento: 'DNI', NumeroDocumento: dni, Apellido: 'Qadcinco', Nombre: 'Escritura', FechaNacimiento: '1985-03-10', Domicilio: 'Calle Sintetica 123', Localidad: 'CABA',
           Provincia: 'Buenos Aires', CodigoPostal: '1000', Telefono: '1155550000', Email: `qa.d05.${RUN}@example.invalid`, TipoEmpleo: 'Relación de dependencia', Empleador: 'Empresa QA',
-          Sueldo: '1500000', TieneReciboSueldo: 'true', Activo: 'true', EstadoCivil: 'Soltero/a',
+          Sueldo: '1500000', TieneReciboSueldo: 'true', Activo: 'true', EstadoCivil: 'Soltero/a', CondicionIva: 'ConsumidorFinal',
         });
         const jc = await rc.json().catch(() => ({})); S.clienteId = jc.id;
         E.check('alta de cliente sintético', jc.success === true && !!S.clienteId, JSON.stringify(jc).slice(0, 140));

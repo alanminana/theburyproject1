@@ -70,7 +70,7 @@ def preparar():
            "Nombre": "Puesta", "FechaNacimiento": "1985-03-10", "EstadoCivil": "1", "Telefono": "1144445555",
            "Email": "ensayo.p02@example.invalid", "CodigoPostal": "1000", "Domicilio": "Calle Falsa 123", "Localidad": "CABA",
            "Provincia": "Buenos Aires", "TipoEmpleo": "1", "TiempoTrabajo": "5 años", "Empleador": "Empresa SA", "Sueldo": "1500000",
-           "TelefonoLaboral": "1133334444", "TieneReciboSueldo": "true"}
+           "TelefonoLaboral": "1133334444", "TieneReciboSueldo": "true", "CondicionIva": "ConsumidorFinal"}
     r, _ = adm.submit("/Cliente/Create", cli, action_contains="/Cliente/Create", follow=False)
     assert r.status == 302, "cliente no creado (%s)" % r.status
     prod = {"Codigo": "ENS-001", "Nombre": "Producto Ensayo", "Descripcion": "sintetico", "CategoriaId": "2", "MarcaId": "2",
