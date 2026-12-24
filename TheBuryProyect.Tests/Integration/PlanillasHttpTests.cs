@@ -185,6 +185,20 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
     }
 
     [Fact]
+    public async Task ConImportarPeroSinExportar_NoDescargaLaPlanillaNiSube()
+    {
+        // La planilla «Cambiar datos» trae los datos de hasta 5.000 registros: es también una exportación.
+        await _factory.SeedUserWithPlanillasSinExportarAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasSinExportarUserId);
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Planillas?entidad=Cliente")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Planillas/Descargar?entidad=Cliente")).StatusCode);
+        var token = await TokenAsync(client, "/Cliente");
+        var subida = await SubirAsync(client, EntidadMaestra.Cliente, Encoding.UTF8.GetBytes("Id;Documento\r\n"), "planilla.csv", token);
+        Assert.Equal(HttpStatusCode.Forbidden, subida.StatusCode);
+    }
+
+    [Fact]
     public async Task SoloBajar_VeLaLista_SinCambiarDatos_NiElCosto()
     {
         await _factory.SeedUserWithPlanillasBajarAsync();
@@ -266,6 +280,11 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
         Assert.NotEmpty(eventos);
         Assert.Contains(eventos, e => e.Detalle!.Contains("con una búsqueda") && e.Detalle.Contains("solo inactivos"));
         Assert.All(eventos, e => Assert.DoesNotContain("Bajarqa", e.Detalle));
+
+        // La planilla «Cambiar datos» también queda como exportación.
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Planillas/Descargar?entidad=Cliente&SearchTerm=Bajarqa&formato=Csv")).StatusCode);
+        Assert.True(await LeerAsync(db => db.SeguridadEventosAuditoria.AnyAsync(e =>
+            e.Modulo == "clientes" && e.Accion == "export" && e.Detalle!.Contains("Descargó la planilla «Cambiar datos»"))));
     }
 
     // ---- Cambiar datos -------------------------------------------------------------------------------------------------

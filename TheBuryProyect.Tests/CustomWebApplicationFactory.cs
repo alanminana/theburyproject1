@@ -922,6 +922,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public const string PlanillasCambiarUserId = "test-planillas-cambiar-id";
     public const string PlanillasBajarUserId = "test-planillas-bajar-id";
     public const string PlanillasSinImportarUserId = "test-planillas-sin-importar-id";
+    public const string PlanillasSinExportarUserId = "test-planillas-sin-exportar-id";
 
     /// <summary>Planillas: bajar y cambiar datos de clientes, proveedores y productos (sin precios.apply).</summary>
     public Task SeedUserWithPlanillasCambiarAsync() =>
@@ -942,6 +943,12 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         SeedPermissionUserAsync(
             PlanillasSinImportarUserId, "test-planillas-sin-importar-role-id", "TestPlanillasSinImportarRole", 1240,
             "clientes.view", "clientes.edit");
+
+    /// <summary>Planillas: «importar» y edición de clientes, sin «Exportar»: la planilla «Cambiar datos» también es una exportación.</summary>
+    public Task SeedUserWithPlanillasSinExportarAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasSinExportarUserId, "test-planillas-sin-exportar-role-id", "TestPlanillasSinExportarRole", 1260,
+            "clientes.view", "clientes.edit", "clientes.importar");
 
     public const string OrdenCompraSinRecepcionUserId = "test-oc-sin-recepcion-id";
     public const string OrdenCompraConRecepcionUserId = "test-oc-con-recepcion-id";

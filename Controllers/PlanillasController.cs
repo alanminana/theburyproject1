@@ -16,8 +16,9 @@ namespace TheBuryProject.Controllers
     /// <see cref="PlanillaService"/>).
     /// <para>
     /// Los permisos dependen del maestro, así que cada acción los controla adentro: bajar exige verlo y su «Exportar»; cambiar
-    /// datos exige verlo, «Planillas: cambiar datos por planilla» (<c>importar</c>) y su permiso de edición. Las acciones que
-    /// cambian datos figuran con ese motivo en <c>AccionesMutantesTodosLosControllersContractTests</c>.
+    /// datos exige además «Planillas: cambiar datos por planilla» (<c>importar</c>) y su permiso de edición (la planilla trae los
+    /// datos de hasta 5.000 registros: es también una exportación). Las acciones que cambian datos figuran con ese motivo en
+    /// <c>AccionesMutantesTodosLosControllersContractTests</c>.
     /// </para>
     /// </summary>
     [Authorize]
@@ -112,7 +113,7 @@ namespace TheBuryProject.Controllers
 
             var contenido = await _planillas.ArmarAsync(PerfilPlanilla.Datos, entidad, ids, problemas: null, ct);
             var (modulo, _) = PermisoExportar(entidad);
-            await _auditoria.RegistrarEventoAsync(modulo, "importar", entidad.ToString(),
+            await _auditoria.RegistrarEventoAsync(modulo, "export", entidad.ToString(),
                 Detalle("Descargó la planilla «Cambiar datos»", contenido.Filas.Count, entidad, filtro, formato));
             var archivo = EscritorPlanilla.Escribir(formato, Archivo(entidad, "cambiar-datos"), contenido);
             return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
@@ -220,14 +221,17 @@ namespace TheBuryProject.Controllers
             return CalidadDatosUi.PuedeVer(User, entidad) && User.TienePermiso(modulo, accion);
         }
 
-        /// <summary>Cambiar datos: ver el maestro, «Planillas» del maestro y su permiso de edición (el de su pantalla).</summary>
+        /// <summary>
+        /// Cambiar datos: bajar el maestro (verlo y su «Exportar», porque la planilla trae sus datos), «Planillas» del maestro y su
+        /// permiso de edición (el de su pantalla).
+        /// </summary>
         private bool PuedeCambiar(EntidadMaestra entidad)
         {
             if (!PerfilPlanilla.Datos.Entidades.Contains(entidad))
                 return false;
             var (moduloVer, _) = CalidadDatosUi.PermisoVer(entidad);
             var (moduloEdicion, accionEdicion) = CalidadDatosUi.PermisoEdicion(entidad);
-            return CalidadDatosUi.PuedeVer(User, entidad)
+            return PuedeBajar(entidad)
                 && User.TienePermiso(moduloVer, "importar")
                 && User.TienePermiso(moduloEdicion, accionEdicion);
         }
