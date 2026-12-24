@@ -409,6 +409,11 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal("Alfa Hogar", proveedores[a.Id].NombreFantasia);
         Assert.Null(proveedores[b.Id].NombreFantasia);
         Assert.Equal(ValoresProvisionales.CuitProveedor, proveedores[a.Id].Cuit); // el CUIT provisional mostrado no se toma como cambio
+
+        // Subida otra vez después de aplicarla: ya tiene los valores de hoy, así que no pisa nada ni es un conflicto.
+        var otraVez = await PaginaAsync(client, $"/Planillas/Lote/{LoteDe(await SubirAsync(client, EntidadMaestra.Proveedor, planilla.Csv(), "proveedores.csv"))}");
+        Assert.Contains("La planilla no trae nada para cambiar", otraVez);
+        Assert.DoesNotContain("Se modificó después de descargar", otraVez);
     }
 
     [Fact]

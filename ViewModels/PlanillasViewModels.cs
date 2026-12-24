@@ -102,8 +102,8 @@ namespace TheBuryProject.ViewModels
         string Accion);
 
     /// <summary>
-    /// Botón «Planillas» de un listado (<c>Shared/_PlanillasBoton</c>). <paramref name="Clase"/>: el botón secundario de ese
-    /// listado, para que se vea como sus demás acciones.
+    /// Botón «Planillas» de un listado (<c>Shared/_PlanillasBoton</c>). <paramref name="Clase"/> y <paramref name="ClaseIcono"/>:
+    /// los del botón secundario de ese listado, para que se vea como sus demás acciones.
     /// </summary>
-    public sealed record PlanillasBotonVista(EntidadMaestra Entidad, string Clase);
+    public sealed record PlanillasBotonVista(EntidadMaestra Entidad, string Clase, string? ClaseIcono = null);
 }

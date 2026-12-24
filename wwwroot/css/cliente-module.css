@@ -980,15 +980,17 @@ select.field {
         grid-column: auto;
     }
 
-    /* Nuevo cliente + Más en una sola fila (antes dos botones a ancho completo). */
+    /* Las acciones en filas (antes una por fila a ancho completo); cada una en una sola línea: la que no entra baja. */
     .cliente-head-actions {
         flex-direction: row;
+        flex-wrap: wrap;
         align-items: stretch;
     }
 
-    .cliente-head-actions > button.w-full {
+    .cliente-head-actions > :is(button, a).w-full {
         flex: 1 1 auto;
         width: auto;
+        white-space: nowrap;
     }
 
     .cliente-head-actions > details {

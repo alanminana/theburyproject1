@@ -185,12 +185,9 @@ namespace TheBuryProject.Services.Planillas
                     continue;
                 }
                 fila.Nombre = actual.Nombre;
-                if (!Huella(campos, actual).AsSpan().SequenceEqual(fila.Version))
-                {
-                    fila.Accion = AccionImportacionItem.ConflictoVersion;
-                    fila.Errores.Add("Se modificó después de descargar la planilla: descargala de nuevo y volvé a cargar este cambio.");
-                    continue;
-                }
+                // La versión se controla después de ver qué cambia: una fila que ya tiene los valores de hoy (por ejemplo, una
+                // planilla que se vuelve a subir después de aplicarla) no pisa nada y queda sin cambios.
+                var cambioDespues = !Huella(campos, actual).AsSpan().SequenceEqual(fila.Version);
 
                 ctx.CambiosFila = fila.Cambios;
                 for (var k = 0; k < campos.Count; k++)
@@ -227,12 +224,21 @@ namespace TheBuryProject.Services.Planillas
                         continue;
                     }
                     fila.Cambios.Add(new CambioCampo(campo.Clave, campo.Encabezado, valorActual, leido.Valor));
-                    if (campo.Clave == "Cuit")
-                    {
-                        if (!nuevosCuit.TryGetValue(leido.Valor, out var conEseCuit))
-                            nuevosCuit[leido.Valor] = conEseCuit = new List<FilaLeida>();
-                        conEseCuit.Add(fila);
-                    }
+                }
+                if (cambioDespues && (fila.Cambios.Count > 0 || fila.Errores.Count > 0))
+                {
+                    fila.Cambios.Clear();
+                    fila.Errores.Clear();
+                    fila.Avisos.Clear();
+                    fila.Accion = AccionImportacionItem.ConflictoVersion;
+                    fila.Errores.Add("Se modificó después de descargar la planilla: descargala de nuevo y volvé a cargar este cambio.");
+                    continue;
+                }
+                foreach (var cuit in fila.Cambios.Where(c => c.Clave == "Cuit"))
+                {
+                    if (!nuevosCuit.TryGetValue(cuit.Despues, out var conEseCuit))
+                        nuevosCuit[cuit.Despues] = conEseCuit = new List<FilaLeida>();
+                    conEseCuit.Add(fila);
                 }
                 if (fila.Errores.Count == 0 && fila.Cambios.Count > 0)
                     fila.Errores.AddRange(plantilla.RevisarFila(actual, fila.Cambios, ctx));

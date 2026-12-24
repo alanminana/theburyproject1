@@ -117,7 +117,7 @@
                    Con la carga fallida no se ofrece el alta: el error no es un listado vacío. *@
                 @if (!Model.ErrorCarga)
                 {
-                    @await Html.PartialAsync("_PlanillasBoton", new PlanillasBotonVista(EntidadMaestra.Proveedor, "btn-erp-ghost btn-sm prov-touch no-underline sm:w-auto"))
+                    @await Html.PartialAsync("_PlanillasBoton", new PlanillasBotonVista(EntidadMaestra.Proveedor, "btn-erp-ghost btn-sm prov-touch no-underline sm:w-auto", "text-[16px]"))
                 }
                 @if (puedeCrear && !Model.ErrorCarga && (proveedores.Any() || filtroProvActivo || Model.InactivosOcultos > 0))
                 {

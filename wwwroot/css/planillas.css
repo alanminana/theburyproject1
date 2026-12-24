@@ -20,13 +20,16 @@
     min-width: 20rem;
 }
 
-/* Con varios cambios en una fila, el registro queda a la altura del primero; el nombre del registro no se parte en
-   dos líneas por una columna larga al lado. */
+/* Con varios cambios en una fila, el registro queda a la altura del primero. */
 @media (width >= 640px) {
     .planilla-tabla > tbody > tr > td {
         vertical-align: top;
     }
+}
 
+/* Con lugar de sobra, el nombre del registro no se parte en dos líneas por la columna larga de al lado (en una tableta la
+   tabla entraría solo con desplazamiento lateral). */
+@media (width >= 1280px) {
     .planilla-tabla > thead th[data-card="title"] {
         min-width: 14rem;
     }

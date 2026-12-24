@@ -17,7 +17,7 @@
     }
     ruta["entidad"] = Model.Entidad.ToString();
     <a href="@QueryHelpers.AddQueryString(Url.Action("Index", "Planillas")!, ruta)" class="@Model.Clase" data-planillas-boton>
-        <span class="material-symbols-outlined" aria-hidden="true">table_view</span>
+        <span class="material-symbols-outlined @Model.ClaseIcono" aria-hidden="true">table_view</span>
         Planillas
     </a>
 }
