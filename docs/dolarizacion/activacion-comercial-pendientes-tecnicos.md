@@ -31,7 +31,7 @@ Ninguna configuración, variable ni permiso las abre: hace falta una PR de códi
 
 | # | Tarea | Cómo se verifica |
 |---|---|---|
-| O1 | Salida HTTPS desde el contenedor `app` a `dolarapi.com` y `api.bluelytics.com.ar` (solo si se usa actualización automática; viene desactivada) | Consulta manual desde la pantalla de cotización en la notebook |
+| O1 | Salida HTTPS desde el contenedor `app` a `dolarapi.com` y `api.bluelytics.com.ar` (la actualización automática está siempre activa) | Consulta manual desde la pantalla de cotización en la notebook |
 | O2 | Fuente, vigencia (hoy 96 h), variación máxima (15 %) y vuelto máximo (US$ 100): confirmar los valores por defecto | Configuración de moneda |
 | O3 | Resolver cada lote de precios Simulado/Aprobado (A8) | Preflight SQL, control C4 |
 | O4 | Texto legal de plantillas y DNI del vendedor sin puntos (A9) | Preflight SQL, control C6 |

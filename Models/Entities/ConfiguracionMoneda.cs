@@ -4,8 +4,8 @@ using TheBuryProject.Models.Enums;
 namespace TheBuryProject.Models.Entities
 {
     /// <summary>
-    /// Fila única de configuración monetaria (Id = <see cref="IdUnico"/>, sembrada por la migración). Todo nace desactivado:
-    /// modo pesos y sin actualización automática, así el ERP no hace llamadas externas hasta que alguien lo habilite.
+    /// Fila única de configuración monetaria (Id = <see cref="IdUnico"/>, sembrada por la migración). Nace en modo pesos.
+    /// La cotización del dólar se consulta siempre; una carga manual vigente tiene prioridad sobre ella.
     /// </summary>
     public class ConfiguracionMoneda : AuditableEntity
     {
@@ -30,6 +30,7 @@ namespace TheBuryProject.Models.Entities
         /// <summary>Aplicar sola cada cotización vigente a los precios. Si es false, la aplica un usuario.</summary>
         public bool RevaluacionAutomatica { get; set; }
 
+        /// <summary>LEGADO (2026-12-24): la actualización automática ya no se puede apagar. Ningún código la lee; se conserva sin migración.</summary>
         public bool ActualizacionAutomatica { get; set; }
 
         public FuenteCotizacionDolar FuenteAutomatica { get; set; } = FuenteCotizacionDolar.DolarApi;

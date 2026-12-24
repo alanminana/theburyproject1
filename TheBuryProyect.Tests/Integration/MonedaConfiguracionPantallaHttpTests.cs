@@ -148,8 +148,7 @@ public class MonedaConfiguracionPantallaHttpTests : IClassFixture<CustomWebAppli
             ["Config.FuenteAutomatica"] = nameof(FuenteCotizacionDolar.DolarApi),
             ["Config.FrecuenciaMinutos"] = "180",
             ["Config.HorasVigenciaDato"] = "900",
-            ["Config.VariacionMaximaPorcentaje"] = "12",
-            ["Config.ActualizacionAutomatica"] = "false"
+            ["Config.VariacionMaximaPorcentaje"] = "12"
         });
         Assert.Contains("data-dolar-vista=\"ajustes\"", configuracion);
         Assert.Matches("<dialog id=\"dolar-automatica\"[^>]*data-dialogo-al-cargar", configuracion);

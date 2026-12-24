@@ -20,14 +20,7 @@
     <ul class="cfg-reglas" data-config-resumen>
         <li>
             <div class="cfg-reglas__texto">
-                @if (c.ActualizacionAutomatica)
-                {
-                    <p>El dólar <strong>se actualiza solo, @DolarHoyUi.Frecuencia(c.FrecuenciaMinutos)</strong>, desde <strong>@DolarHoyUi.Fuente(c.FuenteAutomatica)</strong>.</p>
-                }
-                else
-                {
-                    <p>El dólar <strong>no se actualiza solo</strong>. «Actualizar ahora» consulta <strong>@DolarHoyUi.Fuente(c.FuenteAutomatica)</strong>.</p>
-                }
+                <p>El dólar <strong>se actualiza solo, @DolarHoyUi.Frecuencia(c.FrecuenciaMinutos)</strong>, desde <strong>@DolarHoyUi.Fuente(c.FuenteAutomatica)</strong>.</p>
             </div>
         </li>
         <li>
@@ -88,10 +81,6 @@
                     <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
                 }
                 <input type="hidden" name="Config.RowVersion" value="@(Model.Config.RowVersion is { } version ? Convert.ToBase64String(version) : "")" />
-                <label class="cfg-interruptor">
-                    <input type="checkbox" role="switch" asp-for="Config.ActualizacionAutomatica" />
-                    Actualizar el dólar automáticamente
-                </label>
                 <div class="erp-campos">
                     <div class="erp-campo">
                         <label asp-for="Config.FrecuenciaMinutos"></label>

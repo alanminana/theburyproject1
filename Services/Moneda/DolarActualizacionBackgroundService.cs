@@ -3,9 +3,8 @@ using TheBuryProject.Services.Interfaces;
 namespace TheBuryProject.Services.Moneda
 {
     /// <summary>
-    /// Revisa periódicamente si corresponde consultar el dólar. La decisión (habilitado, frecuencia, reintentos) se toma
-    /// con lo persistido, así un reinicio no dispara consultas de más. Con la actualización automática desactivada
-    /// no hace ninguna llamada externa.
+    /// Revisa periódicamente si corresponde consultar el dólar. La decisión (frecuencia, reintentos) se toma
+    /// con lo persistido, así un reinicio no dispara consultas de más.
     /// </summary>
     public sealed class DolarActualizacionBackgroundService : BackgroundService
     {

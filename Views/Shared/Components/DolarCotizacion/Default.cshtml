@@ -125,8 +125,7 @@
         </div>
 
         <p class="dolar-card__pie">
-            Fuente automática configurada: <strong>@NombreFuente(Model.Configuracion.FuenteAutomatica)</strong> ·
-            Actualización automática @(Model.Configuracion.ActualizacionAutomatica ? "activada" : "desactivada")
+            Fuente automática configurada: <strong>@NombreFuente(Model.Configuracion.FuenteAutomatica)</strong>
             @if (Model.UltimoIntento is { } intento)
             {
                 <text> · Última consulta a @NombreFuente(intento.Fuente) el <time datetime="@Iso(intento.FechaUtc)">@Fecha(intento.FechaUtc)</time></text>
