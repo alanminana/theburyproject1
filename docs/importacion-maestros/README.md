@@ -50,7 +50,7 @@ Las crea la migración `ImportacionMaestrosYCalidadDatos`.
 
 ## Migraciones
 
-Las tres son aditivas. No se aplicaron a ninguna base con datos, solo a bases descartables de prueba.
+No son todas aditivas: `ProveedorCuitProvisional` recrea el índice único de `Proveedores.Cuit` con un filtro (su `Down` falla si hay más de un CUIT provisional) y `ClienteCondicionIva` agrega una columna obligatoria y la completa con la condición fiscal por defecto de la empresa (con la guarda de `MigracionesGuard`). `ImportacionMaestrosYCalidadDatos` sí es aditiva. El 2026-12-25 se aplicaron a la base local `TheBuryProjectDb` (sin clientes ni proveedores), con respaldo probado y ensayo previo ([compatibilidad-esquema.md](../compatibilidad-esquema.md)).
 
 | Migración | Qué hace | Notas |
 |---|---|---|

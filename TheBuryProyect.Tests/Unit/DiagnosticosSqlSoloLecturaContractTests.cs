@@ -24,7 +24,9 @@ public class DiagnosticosSqlSoloLecturaContractTests
         "documentos-cliente-listado-archivos.sql",
         "consulta-cuentas-2fa.sql",
         // CRE-UX-01: simulación del vencimiento de ventas a crédito sin confirmar (la compara VencimientoCreditosSqlServerTests).
-        "creditos-vencimiento-simulacion.sql"
+        "creditos-vencimiento-simulacion.sql",
+        // QA-006: devoluciones de cambio aprobadas y salidas manuales posteriores (PR-07 bis de preparacion-produccion.md).
+        "devoluciones-cambio-aprobadas-consulta.sql"
     };
 
     private static string LeerScript(string archivo)

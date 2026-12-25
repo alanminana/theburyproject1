@@ -25,7 +25,7 @@ Con `Database:InitializeOnStartup=false`, arrancar **no** migra ni siembra, y **
 
 En desarrollo **no hace falta clave**. AutoMapper funciona igual y solo registra un aviso al arrancar: `LuckyPennySoftware.AutoMapper.License … allowed for development and testing`. La clave Community es para la instalación real ([licencias.md](cierre-final/licencias.md) §2 y §3).
 
-Si el propietario quiere usar en esta PC la clave ya registrada (por ejemplo, para que no aparezca el aviso), va en user-secrets. No se escribe en la línea de comandos, porque queda en el historial de PowerShell. Se pega en una pregunta oculta:
+Cuando el propietario registre la clave Community (pendiente al 2026-12-25, INF-004), si quiere usarla también en esta PC (por ejemplo, para que no aparezca el aviso), va en user-secrets. No se escribe en la línea de comandos, porque queda en el historial de PowerShell. Se pega en una pregunta oculta:
 
 ```powershell
 $s = Read-Host 'Clave de AutoMapper' -AsSecureString
@@ -129,6 +129,20 @@ sqlcmd -S "(localdb)\MSSQLLocalDB" -E -C -d TheBuryProjectDb -h -1 -W -Q "SELECT
 ```
 
 Si el `RESTORE` falla, la base queda en `SINGLE_USER`: volver a `MULTI_USER` y leer el error antes de reintentar.
+
+Los archivos van aparte: `respaldo-local.ps1` no tiene una acción para restaurarlos. Con el ERP detenido, desde la carpeta de ejecución,
+primero se aparta lo actual y después se copia lo del respaldo:
+
+```powershell
+$resp = '<carpeta del respaldo>'; $aparte = "D:\respaldos-erp\apartado-$(Get-Date -Format yyyyMMdd-HHmmss)"
+foreach ($s in 'keys', 'wwwroot\uploads', 'App_Data') {
+    if (Test-Path $s) { New-Item -ItemType Directory -Force (Split-Path (Join-Path $aparte $s)) | Out-Null; Move-Item $s (Join-Path $aparte $s) }
+    if (Test-Path (Join-Path $resp $s)) { Copy-Item (Join-Path $resp $s) $s -Recurse }
+}
+```
+
+`keys` son las claves de Data Protection: si no coinciden con la base, se pierden las sesiones y los datos protegidos con ellas. Por eso se
+restauran siempre junto con la base del mismo respaldo. `-Accion Probar` compara las sha256 de esos archivos con el manifiesto.
 Se ensayó el 2026-12-16 sobre una base sintética, de 164 a 145. Tardó menos de un segundo, y las huellas de las 140 tablas quedaron iguales a las del respaldo ([checklist-infraestructura.md](cierre-final/checklist-infraestructura.md), A4).
 `respaldo-local.ps1` no incluye user-secrets. Los respaldos contienen datos sensibles y no quedan cifrados.
 

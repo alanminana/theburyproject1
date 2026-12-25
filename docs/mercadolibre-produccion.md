@@ -305,12 +305,9 @@ tarjeta, y se avisa a los SuperAdmin.
 
 ## 9. Deuda / endurecimiento recomendado (no bloqueante)
 
-- **Persistencia de claves de Data Protection.** Los tokens se cifran con Data
-  Protection. Si las claves no se persisten en una ubicación estable (hoy se usa el
-  default del host), un reinicio/redeploy puede invalidar la clave y obligar a
-  **re-autorizar la cuenta** (OAuth de nuevo). No hay pérdida de datos, pero conviene
-  configurar `PersistKeysToFileSystem` (o key ring compartido) en producción. Cambio
-  transversal a toda la app → decidir con criterio de infraestructura.
+- ~~**Persistencia de claves de Data Protection.**~~ Resuelto: `Program.cs` persiste las claves con `PersistKeysToFileSystem` en
+  `DataProtection:KeysPath` (por defecto `<contentRoot>/keys`; en contenedores, un volumen). Si se pierden esas claves, hay que volver a
+  autorizar la cuenta: se respaldan con los archivos (`respaldo-local.ps1` y `backup.sh files`).
 - **Seguridad del webhook.** El `user_id` y la retención quedaron resueltos en OP-11 (ver §4). Queda
   opcional un filtro por dirección de origen en el proxy.
 - **Índice por `Resource` en `MercadoLibreWebhookEvents`** (hoy hay índice por `Topic`,

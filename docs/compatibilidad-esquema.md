@@ -59,6 +59,22 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\qa\ensayo-actualizac
 
 El script hace `BACKUP ... WITH COPY_ONLY` de la base de origen (solo lectura), restaura un clon `T2Esq_Ensayo_*`, apunta la aplicación al
 clon con `ASPNETCORE_ENVIRONMENT=Staging` (no carga user-secrets) y al terminar borra clon y `.bak`.
+La comprobación de que `--migrate` falla sin `Database__AllowDolarizacionFase4` solo corre si la fase 4 sigue pendiente en el origen; si ya
+está aplicada, el ensayo la informa como «NO APLICA» y migra sin esa habilitación.
+
+### Resultado del 2026-12-25 (clon de `TheBuryProjectDb`, LocalDB, 164 → 169)
+
+ENSAYO OK, con la fase 4 ya aplicada en el origen (el paso que espera la falla sin la habilitación quedó «NO APLICA»):
+
+- clon atrasado: live 200, ready 503, login 503, sin migraciones aplicadas al arrancar;
+- `--migrate` sin habilitaciones: exit 0, 164 → 169; repetido, sin cambios; CHECKDB sin errores;
+- de 522 agregados (conteos y sumas), solo cambiaron los permisos sembrados: `AccionesModulo` 197 → 205, `ModulosSistema` 37 → 38 y
+  `RolPermisos` 686 → 703;
+- Dashboard y Ventas cargan, y el log no tiene errores.
+
+Después, con los respaldos `respaldo-20261225-023154` (anterior) y `respaldo-20261225-023713` (posterior) probados con `-Accion Probar`, se
+migró `TheBuryProjectDb` a 169: el lanzador verificó OK, `/health/ready` dio 200, y Dashboard, Ventas, Clientes, Catálogo, Calidad de datos,
+Planillas y Ayuda cargaron sin errores en el log. La base quedó con los mismos conteos que el ensayo, más las 4 tablas nuevas de la importación.
 
 ### Resultado del 2026-12-11 (clon de `TheBuryProjectDb`, LocalDB)
 

@@ -28,4 +28,5 @@ Herramientas de diagnóstico de solo lectura (no reparan nada; cualquier correcc
 | `scripts/documentos/verificar-archivos-documentos-cliente.sh` | B4: archivos faltantes o alterados, con cruce opcional contra un respaldo ([documentos-cliente-diagnostico.md](../documentos-cliente-diagnostico.md)) |
 | `scripts/qa/esquema/` | Comparación del esquema físico de SQL Server con el modelo y las migraciones ([README](../../scripts/qa/esquema/README.md)) |
 | `scripts/sql/consulta-cuentas-2fa.sql` | PR-07: cuentas con doble factor activo antes de desplegar |
+| `scripts/sql/devoluciones-cambio-aprobadas-consulta.sql` | PR-07 bis (QA-006): devoluciones de cambio aprobadas y salidas manuales posteriores, antes de actualizar una base con operaciones |
 | `scripts/sql/p07-verificar-cuentas.sql` | PR-07 y PR-08: cuentas sintéticas activas y cantidad de SuperAdmin operativos (`@Cierre = 1`) |
