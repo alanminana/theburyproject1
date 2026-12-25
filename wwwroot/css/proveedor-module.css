@@ -1,87 +1,318 @@
-/* ─────────────────────────────────────────────────────────────
-   proveedor-module.css
-   Styles for the Proveedor module views:
-     Index_tw, Details_tw, _ProveedorModales, _ProveedorFormFields
-   Tailwind se sirve precompilado (sin build en el repo): las clases nuevas de este
-   módulo viven acá, con tokens de palette.css, no como utilidades Tailwind.
-   ───────────────────────────────────────────────────────────── */
+/* proveedor-module.css — Proveedores: listado (sobre erp-listado.css), ficha y drawers de alta y edición. Las piezas comunes y la escala
+   de lectura están en erp-legible.css; acá solo el reparto propio de cada pantalla, con sus tokens (sin tamaños propios). */
 
-
-/* ══════════════════════════════════════════════════════════════
-   INDEX — barra de filtros
-   ══════════════════════════════════════════════════════════════ */
-
-.prov-filters {
+/* ---------- Listado -------------------------------------------------------- */
+.proveedores-herramientas {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 0.75rem 1rem;
-    padding: 1rem 1.25rem;
+    gap: .5rem;
+    margin-inline-start: auto;
 }
 
-.prov-filters__search { flex: 1 1 16rem; min-width: 0; }
-.prov-filters__sort { flex: 0 1 11rem; min-width: 0; }
+/* «Ordenar»: la etiqueta al lado del selector, a la derecha de los filtros rápidos. */
+.erp-campo.proveedores-orden {
+    flex-direction: row;
+    align-items: center;
+    gap: .625rem;
+}
 
-.prov-filters__label {
+.proveedores-orden > label {
+    white-space: nowrap;
+}
+
+.proveedores-orden > .select-erp {
+    width: auto;
+    min-width: 15rem;
+}
+
+/* El nombre es el enlace de toda la fila: largo, baja de renglón en lugar de ensanchar la tabla. */
+.proveedores-tabla .erp-listado__numero {
+    font-size: var(--erp-fs-lectura);
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.proveedores-tabla [data-col="numero"] {
+    min-width: 14rem;
+}
+
+.proveedores-compra {
     display: block;
-    margin-bottom: 0.375rem;
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
-    color: var(--erp-fg-2, var(--pal-neutral-400));
+    color: var(--erp-fg-1);
 }
 
-/* Objetivos táctiles de 44px en filtros, botones de cabecera y acciones por fila. */
-.prov-touch,
-.prov-filters input[type="search"],
-.prov-filters select,
-.prov-filters .btn-erp-primary,
-.prov-filters .btn-erp-secondary,
-.prov-filters .btn-erp-ghost { min-height: 2.75rem; }
-
-@media (min-width: 640px) {
-    [data-erp-cards] .row-action { width: 2.75rem; height: 2.75rem; }
+.proveedores-telefono {
+    white-space: nowrap;
 }
 
-/* La cruz nativa del type="search" viene azul del navegador y no pertenece a la paleta; "Limpiar filtros" cubre esa acción. */
-.prov-filters input[type="search"]::-webkit-search-cancel-button { display: none; -webkit-appearance: none; }
-
-@media (max-width: 639px) {
-    /* En mobile la búsqueda ocupa el ancho completo y el resto se reparte debajo. */
-    .prov-filters { padding: 0.875rem 1rem; }
-    .prov-filters__search { flex-basis: 100%; }
-    .prov-filters__sort { flex: 1 1 8rem; }
+.proveedores-sin-dato {
+    color: var(--erp-fg-3);
 }
 
+.proveedores-tabla [data-col="estado"] {
+    white-space: nowrap;
+}
 
-/* Tablet y laptop chica (640–1279px; con el sidebar visible el contenido mide ~700px a 1024): celdas más
-   compactas para que las cinco columnas, con sus acciones, entren sin desplazar la tabla (Editar y
-   Eliminar quedaban fuera de la vista). */
-@media (min-width: 640px) and (max-width: 1279px) {
-    #proveedores-tbody td,
-    #proveedores-tbody + * th,
-    table:has(#proveedores-tbody) th {
-        padding-left: 0.625rem;
-        padding-right: 0.625rem;
+.proveedores-vacio__icono {
+    font-size: 2.25rem;
+    color: var(--erp-fg-2);
+}
+
+.proveedores-vacio__icono--error {
+    color: var(--pal-danger-300);
+}
+
+/* Tablet y ventana chica: la búsqueda ocupa su renglón y Planillas y «Nuevo proveedor» quedan juntos debajo, a la derecha
+   (si no, «Nuevo proveedor» bajaba solo a la izquierda). */
+@media (640px <= width < 1140px) {
+    .proveedores .erp-listado__buscar {
+        flex-basis: 100%;
+        max-width: none;
+    }
+}
+
+/* Lo que se compra cuenta solo con ancho de escritorio. */
+@media (width < 1280px) {
+    .proveedores-tabla [data-col="compra"] {
+        display: none;
+    }
+}
+
+@media (width < 640px) {
+    .proveedores-herramientas {
+        flex: 1 1 100%;
     }
 
-    #proveedores-tbody .prov-cobertura .chip-erp {
-        display: inline-block;
-        max-width: 7rem;
-        overflow: hidden;
-        text-overflow: ellipsis;
+    .proveedores-herramientas > a {
+        flex: 1 1 auto;
         white-space: nowrap;
     }
 
-    #proveedores-tbody .prov-contact { max-width: 11rem; }
+    .erp-campo.proveedores-orden {
+        flex: 1 1 100%;
+    }
+
+    .proveedores-orden > .select-erp {
+        flex: 1;
+        min-width: 0;
+    }
+
+    /* Tarjeta: el nombre y el CUIT con el estado al lado; debajo, el teléfono. */
+    .proveedores-tabla > tbody > tr > td[data-col="telefono"] {
+        grid-row: 2;
+        grid-column: 1 / -1;
+    }
+
+    .proveedores-tabla [data-col="numero"] {
+        min-width: 0;
+    }
 }
 
+/* ---------- Ficha ---------------------------------------------------------- */
+.proveedor-ficha {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+}
 
-/* ══════════════════════════════════════════════════════════════
-   DRAWERS de alta / edición
-   ══════════════════════════════════════════════════════════════ */
+.proveedor-ficha > * {
+    min-width: 0;
+}
 
+/* El encabezado común trae su propio margen inferior: en la ficha lo da el espacio entre secciones. */
+.proveedor-ficha > .proveedor-contexto {
+    margin-bottom: 0;
+}
+
+.proveedor-ficha__resumen {
+    display: grid;
+    gap: 1.25rem 2.5rem;
+}
+
+.proveedor-ficha__principal {
+    display: grid;
+    justify-items: start;
+    gap: .5rem;
+}
+
+.proveedor-ficha__principal .erp-total__otra {
+    max-width: 34rem;
+}
+
+.proveedor-ficha__datos {
+    align-content: center;
+}
+
+/* erp-datos anula el margen que deja el título de la sección: se devuelve. */
+.proveedor-ficha .erp-seccion__titulo + .erp-datos {
+    margin-top: .875rem;
+}
+
+/* Datos del proveedor: columnas que entran un email entero. */
+.proveedor-ficha__info > .erp-datos {
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+}
+
+.proveedor-ficha__aclaracion {
+    display: block;
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 400;
+    color: var(--erp-fg-2);
+}
+
+.proveedor-ficha__cuerpo {
+    display: grid;
+    gap: 1rem;
+}
+
+.proveedor-ficha__lateral {
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+}
+
+.proveedor-ficha__subtitulo {
+    margin-top: 1.5rem;
+    font-size: var(--erp-fs-lectura);
+    font-weight: 700;
+}
+
+.proveedor-ficha__nota {
+    margin-top: .5rem;
+    padding: .75rem 1rem;
+    color: var(--erp-fg-1);
+    white-space: pre-line;
+    background: var(--pal-neutral-800);
+    border-radius: .75rem;
+}
+
+.proveedor-ficha__subtitulo + .proveedor-ficha__vacio {
+    margin-top: .375rem;
+}
+
+.proveedor-ficha__vacio {
+    color: var(--erp-fg-2);
+}
+
+.proveedor-ficha__etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.proveedor-ficha__etiquetas > li {
+    padding: .25rem .75rem;
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 600;
+    color: var(--erp-fg-1);
+    background: var(--pal-neutral-800);
+    border: 1px solid var(--pal-neutral-600);
+    border-radius: 999px;
+}
+
+/* Productos: la tabla llega a los bordes de la sección. */
+.erp-seccion.proveedor-ficha__productos {
+    padding: 1.25rem 0 0;
+    overflow: clip;
+}
+
+.proveedor-ficha__productos-encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    padding: 0 1.25rem 1rem;
+}
+
+.proveedor-ficha__productos-encabezado > * {
+    margin-top: 0;
+}
+
+.proveedor-ficha__tabla {
+    overflow-x: auto;
+}
+
+.proveedor-ficha__tabla:focus-visible {
+    outline: 2px solid var(--erp-primary);
+    outline-offset: -2px;
+}
+
+.proveedor-productos__nombre {
+    display: block;
+    font-weight: 600;
+    color: var(--erp-text);
+}
+
+.proveedor-productos__dato {
+    display: block;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+.erp-tabla tbody .proveedor-productos__mensaje {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: var(--erp-fg-1);
+}
+
+.erp-tabla tbody .proveedor-productos__mensaje--error {
+    color: var(--pal-danger-300);
+}
+
+/* Tablet: categorías y marcas, una al lado de la otra. */
+@media (640px <= width < 1024px) {
+    .proveedor-ficha__lateral {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (width >= 1024px) {
+    /* El dato principal a la izquierda con ancho propio; los demás datos, en columnas a su derecha. */
+    .proveedor-ficha__resumen {
+        grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+        align-items: center;
+    }
+
+    /* Sin dato principal (sin permiso de órdenes ni de cuenta corriente), los datos usan todo el ancho. */
+    .proveedor-ficha__resumen > .proveedor-ficha__datos:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .proveedor-ficha__cuerpo {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+
+    .proveedor-ficha__productos {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (width < 640px) {
+    /* Teléfono: los datos del resumen, de a dos; «Qué le compramos» en su renglón. */
+    .proveedor-ficha__datos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .proveedor-ficha__datos > [data-prov-indicador="compra"] {
+        grid-column: 1 / -1;
+    }
+
+    .erp-seccion.proveedor-ficha__productos {
+        padding-top: 1rem;
+    }
+
+    .proveedor-ficha__productos-encabezado {
+        padding-inline: 1rem;
+    }
+
+    /* Tarjetas: cada producto es una tarjeta dentro de la sección. */
+    .proveedor-ficha__tabla {
+        padding: 0 1rem 1rem;
+    }
+}
+
+/* ---------- Drawers de alta y edición -------------------------------------- */
 .prov-drawer__header {
     display: flex;
     align-items: center;
@@ -92,38 +323,37 @@
 }
 
 .prov-drawer__crumb {
-    margin: 0 0 0.125rem;
-    font-size: 0.75rem;
+    margin: 0 0 .125rem;
+    font-size: var(--erp-fs-apoyo);
     font-weight: 600;
-    color: var(--erp-fg-3, var(--pal-neutral-400));
+    color: var(--erp-fg-2);
 }
 
 .prov-drawer__title {
     margin: 0;
-    font-size: 1.375rem;
-    font-weight: 800;
-    letter-spacing: -0.01em;
-    color: var(--pal-neutral-50);
+    font-size: var(--erp-fs-titulo);
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--erp-text);
 }
 
-.prov-drawer__body { padding: 1.5rem; }
+/* Cerrar el drawer: objetivo táctil de 44px. */
+.prov-drawer__header .btn-erp-icon {
+    min-width: var(--erp-control-principal);
+    min-height: var(--erp-control-principal);
+}
+
+.prov-drawer__body {
+    padding: 1.5rem;
+}
 
 .prov-drawer__footer {
     display: flex;
     justify-content: flex-end;
-    gap: 0.75rem;
-    padding: 0.875rem 1.5rem;
+    gap: .75rem;
+    padding: .875rem 1.5rem;
     border-top: 1px solid var(--pal-neutral-800);
     background: var(--pal-neutral-925);
-}
-
-@media (max-width: 639px) {
-    .prov-drawer__header { padding: 0.875rem 1rem; }
-    .prov-drawer__title { font-size: 1.125rem; }
-    .prov-drawer__body { padding: 1rem; }
-    /* Guardar y Cancelar quedan al alcance del pulgar y con el mismo peso. */
-    .prov-drawer__footer { padding: 0.75rem 1rem; }
-    .prov-drawer__footer > * { flex: 1 1 0; justify-content: center; }
 }
 
 .prov-loading {
@@ -134,83 +364,92 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 0.75rem;
+    gap: .75rem;
     background: color-mix(in srgb, var(--pal-neutral-900) 70%, transparent);
 }
 
-.prov-loading[hidden] { display: none; }
-
-
-/* ── Secciones y campos ─────────────────────────────────────── */
-
-.prov-section + .prov-section {
-    margin-top: 1.75rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--pal-neutral-800);
+.prov-loading[hidden] {
+    display: none;
 }
 
-.prov-section__title {
-    margin: 0 0 0.875rem;
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--pal-neutral-100);
+.prov-loading__texto {
+    font-weight: 600;
+    color: var(--erp-fg-1);
 }
 
-/* Cobertura: el título lleva una línea de ayuda debajo. */
-.prov-section > div:first-child { margin-bottom: 0.875rem; }
-.prov-section > div:first-child > .prov-section__title { margin-bottom: 0.25rem; }
+@media (width < 640px) {
+    .prov-drawer__header {
+        padding: .875rem 1rem;
+    }
 
-.prov-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1rem;
+    .prov-drawer__body {
+        padding: 1rem;
+    }
+
+    /* Guardar y Cancelar quedan al alcance del pulgar y con el mismo peso. */
+    .prov-drawer__footer {
+        padding: .75rem 1rem;
+    }
+
+    .prov-drawer__footer > * {
+        flex: 1 1 auto;
+        justify-content: center;
+        white-space: nowrap;
+    }
 }
 
-.prov-section .prov-field + .prov-grid { margin-top: 1rem; }
-
-@media (min-width: 640px) {
-    .prov-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem 1.25rem; }
-    .prov-field--wide { grid-column: 1 / -1; }
-}
-
-.prov-field {
+/* Resumen de errores del servidor (arriba del formulario). */
+.prov-summary {
     display: flex;
-    flex-direction: column;
-    gap: 0.375rem;
-    min-width: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
+    align-items: flex-start;
+    gap: .75rem;
+    margin-bottom: 1.25rem;
+    padding: .875rem 1rem;
+    color: var(--pal-danger-300);
+    background: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);
+    border: 1px solid color-mix(in srgb, var(--pal-danger-400) 30%, transparent);
+    border-radius: .75rem;
 }
 
-.prov-label {
-    padding: 0;
-    font-size: 0.875rem;
-    font-weight: 600;
-    color: var(--pal-neutral-200);
+.prov-summary[hidden] {
+    display: none;
 }
 
-.prov-required { color: var(--pal-danger-400); }
-
-.prov-optional {
-    font-weight: 400;
-    color: var(--erp-fg-3, var(--pal-neutral-400));
+.prov-summary:focus {
+    outline: 2px solid var(--pal-danger-400);
+    outline-offset: 2px;
 }
 
-.prov-hint {
-    margin: 0;
-    font-size: 0.75rem;
-    color: var(--erp-fg-3, var(--pal-neutral-400));
-}
-
-.prov-field-error {
-    margin: 0;
-    font-size: 0.75rem;
-    font-weight: 600;
+.prov-summary__icon {
+    flex: none;
     color: var(--pal-danger-400);
 }
 
-.prov-field-error[hidden] { display: none; }
+.prov-summary__title {
+    margin: 0 0 .25rem;
+    font-weight: 700;
+}
+
+.prov-summary__list {
+    margin: 0;
+    padding-left: 1.25rem;
+    list-style: disc;
+}
+
+/* Campos */
+.prov-obligatorios {
+    margin-bottom: 1rem;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+.prov-requerido {
+    color: var(--pal-danger-300);
+}
+
+.prov-field-error[hidden] {
+    display: none;
+}
 
 .input-erp.prov-invalid,
 .select-erp.prov-invalid {
@@ -218,375 +457,315 @@
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-danger-500) 18%, transparent);
 }
 
-.prov-textarea {
-    height: auto;
-    min-height: 5.5rem;
-    resize: vertical;
-    line-height: 1.5;
+/* Aviso no bloqueante bajo el CUIT (dígito verificador). */
+.prov-hint.prov-hint--warn {
+    font-weight: 600;
+    color: var(--pal-warning-300);
 }
 
-.prov-search-input { padding-left: 2.5rem; }
+.prov-plegables {
+    margin-top: 1.5rem;
+}
 
-/* Categorías y marcas: listas de checkboxes con scroll propio (recognition over recall). */
+/* Lo que tiene cada plegable, en un renglón: si no entra, se corta. */
+.prov-plegables summary > .erp-seccion__resumen {
+    min-width: 0;
+    max-width: 60%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* En el teléfono va debajo del título, entero. */
+@media (width < 640px) {
+    .prov-plegables > details > summary {
+        flex-wrap: wrap;
+        row-gap: .125rem;
+    }
+
+    .prov-plegables summary > .erp-seccion__resumen {
+        flex-basis: 100%;
+        max-width: none;
+        margin-inline-start: 1.25rem;
+        white-space: normal;
+        text-align: start;
+    }
+}
+
+.prov-compra {
+    display: grid;
+    gap: 1rem;
+}
+
+.prov-fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.prov-fieldset > legend {
+    margin-bottom: .375rem;
+    padding: 0;
+}
+
+.prov-cuenta {
+    font-weight: 400;
+    color: var(--erp-fg-2);
+}
+
+.prov-cantidad {
+    font-weight: 700;
+    color: var(--erp-fg-1);
+}
+
+.prov-activo {
+    align-items: flex-start;
+    margin-top: 1.25rem;
+    padding: .75rem 1rem;
+    border: 1px solid var(--erp-seccion-borde);
+    border-radius: .75rem;
+}
+
+.prov-activo > input {
+    margin-top: .125rem;
+}
+
+.prov-activo__titulo {
+    display: block;
+    font-weight: 600;
+}
+
+/* Buscador de productos */
+.prov-search-input {
+    padding-left: 2.5rem;
+}
+
+.prov-buscar__icono {
+    position: absolute;
+    top: 50%;
+    left: .75rem;
+    translate: 0 -50%;
+    font-size: 1.25rem;
+    color: var(--erp-fg-2);
+    pointer-events: none;
+}
+
+.picker-chips-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .75rem;
+}
+
+.picker-chips-container:empty {
+    display: none;
+}
+
+.picker-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: .125rem;
+    max-width: 100%;
+    padding-left: .75rem;
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 600;
+    color: var(--erp-fg-1);
+    background: var(--pal-neutral-800);
+    border: 1px solid var(--pal-neutral-600);
+    border-radius: .625rem;
+}
+
+.picker-chip__texto {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* Quitar un producto: un botón de 40 px, no una cruz chiquita. */
+.picker-chip-remove {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--erp-control);
+    height: var(--erp-control);
+    color: var(--erp-fg-2);
+    border-radius: .5rem;
+}
+
+.picker-chip-remove:hover {
+    color: var(--erp-text);
+    background: var(--pal-neutral-700);
+}
+
+.picker-chip-remove:focus-visible {
+    outline: 2px solid var(--erp-primary);
+    outline-offset: -2px;
+}
+
+.picker-chip-remove .material-symbols-outlined {
+    font-size: 1.25rem;
+}
+
+.picker-auto-note {
+    margin-top: .5rem;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-1);
+}
+
+.picker-auto-note:empty {
+    display: none;
+}
+
+/* La lista de resultados se dibuja en <body> (fuera de .erp-legible): sus tamaños van acá. */
+.picker-lista {
+    margin: 0;
+    padding: .25rem 0;
+    overflow-y: auto;
+    list-style: none;
+}
+
+.picker-opcion {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-height: var(--erp-control-principal);
+    padding: .5rem .875rem;
+    cursor: pointer;
+}
+
+.picker-opcion + .picker-opcion {
+    border-top: 1px solid var(--pal-neutral-800);
+}
+
+.picker-opcion:hover,
+.picker-opcion[aria-selected="true"] {
+    background: color-mix(in srgb, var(--pal-accent) 14%, transparent);
+}
+
+.picker-opcion--elegida {
+    cursor: default;
+}
+
+.picker-opcion--elegida:hover {
+    background: transparent;
+}
+
+.picker-opcion__texto {
+    flex: 1;
+    min-width: 0;
+}
+
+.picker-opcion__nombre,
+.picker-opcion__dato {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.picker-opcion__nombre {
+    font-size: var(--erp-fs-lectura);
+    font-weight: 600;
+    color: var(--erp-text);
+}
+
+.picker-opcion--elegida .picker-opcion__nombre {
+    color: var(--erp-fg-3);
+}
+
+.picker-opcion__dato {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+.picker-opcion__icono {
+    flex: none;
+    font-size: 1.25rem;
+    color: var(--erp-fg-2);
+}
+
+.picker-opcion--elegida .picker-opcion__icono {
+    color: var(--erp-primary);
+}
+
+.picker-lista__aviso {
+    padding: .75rem 1rem;
+    font-size: var(--erp-fs-apoyo);
+    text-align: center;
+    color: var(--erp-fg-2);
+}
+
+/* Categorías y marcas: listas de casillas con scroll propio, y su filtro (texto y «Solo marcadas»). */
+.prov-check-filter {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .5rem;
+}
+
+.prov-check-search {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* La cruz nativa del type="search" viene azul del navegador y no pertenece a la paleta. */
+.prov-check-search::-webkit-search-cancel-button {
+    display: none;
+    -webkit-appearance: none;
+}
+
+.prov-check-only {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: .5rem;
+    min-height: var(--erp-control-principal);
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 600;
+    color: var(--erp-fg-1);
+    white-space: nowrap;
+    cursor: pointer;
+}
+
 .prov-check-list {
     display: flex;
     flex-direction: column;
-    max-height: 11rem;
+    max-height: 12rem;
     overflow-y: auto;
-    padding: 0.25rem;
-    border: 1px solid var(--pal-neutral-700);
-    border-radius: 0.625rem;
+    padding: .25rem;
     background: var(--pal-neutral-875);
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: .625rem;
 }
 
 .prov-check {
     display: flex;
     align-items: center;
-    gap: 0.625rem;
-    min-height: 2.75rem;
-    padding: 0.25rem 0.625rem;
-    border-radius: 0.5rem;
-    font-size: 0.875rem;
-    color: var(--pal-neutral-200);
+    gap: .625rem;
+    min-height: var(--erp-control-principal);
+    padding: .25rem .625rem;
+    color: var(--erp-fg-1);
+    border-radius: .5rem;
     cursor: pointer;
 }
 
-.prov-check:hover { background: color-mix(in srgb, var(--pal-neutral-50) 6%, transparent); }
-.prov-check input { flex: none; width: 1.25rem; height: 1.25rem; accent-color: var(--pal-accent); }
-
-.prov-check--card {
-    align-items: flex-start;
-    margin-top: 1rem;
-    padding: 0.875rem 1rem;
-    border: 1px solid var(--pal-neutral-800);
-    background: color-mix(in srgb, var(--pal-neutral-800) 30%, transparent);
+.prov-check:hover {
+    background: color-mix(in srgb, var(--pal-neutral-50) 6%, transparent);
 }
 
-.prov-check--card input { margin-top: 0.125rem; }
-.prov-check__title { display: block; font-size: 0.875rem; font-weight: 700; color: var(--pal-neutral-50); }
-
-/* Resumen de errores del servidor (arriba del formulario) */
-.prov-summary {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.75rem;
-    margin-bottom: 1.5rem;
-    padding: 0.875rem 1rem;
-    border: 1px solid color-mix(in srgb, var(--pal-danger-400) 30%, transparent);
-    border-radius: 0.625rem;
-    background: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);
+.prov-check[hidden] {
+    display: none;
 }
 
-.prov-summary[hidden] { display: none; }
-.prov-summary:focus { outline: 2px solid var(--pal-danger-400); outline-offset: 2px; }
-.prov-summary__icon { color: var(--pal-danger-400); }
-.prov-summary__title { margin: 0 0 0.25rem; font-size: 0.875rem; font-weight: 700; color: var(--pal-danger-300); }
-.prov-summary__list { margin: 0; padding-left: 1.125rem; list-style: disc; font-size: 0.875rem; color: var(--pal-danger-300); }
+@media (width < 480px) {
+    .prov-check-filter {
+        flex-wrap: wrap;
+    }
 
-
-/* ══════════════════════════════════════════════════════════════
-   DETAILS
-   ══════════════════════════════════════════════════════════════ */
-
-/* Ficha de datos: pares término/valor, no labels sin control. */
-.prov-dl {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.25rem 2rem;
-    /* Sin margin propio: Tailwind v4 espacia con margin-block-end (space-y-*) y un margin: 0 acá lo anularía. */
-}
-
-@media (min-width: 768px) {
-    .prov-dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-
-.prov-dl dt,
-.prov-dl-heading {
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--erp-fg-3, var(--pal-neutral-400));
-}
-
-.prov-dl dt { margin: 0 0 0.25rem; }
-
-.prov-dl dd {
-    margin: 0;
-    min-width: 0;
-    font-size: 1rem;
-    font-weight: 500;
-    color: var(--pal-neutral-50);
-    overflow-wrap: anywhere;
-}
-
-/* Objetivo táctil de 44px en campos y botones de esta pantalla (el estándar del ERP es 40px). */
-#main-content :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea, .btn-erp-primary, .btn-erp-secondary, .btn-erp-ghost) {
-    min-height: 2.75rem;
-}
-
-#main-content table a.block.truncate { display: flex; align-items: center; min-height: 2.75rem; }
-#main-content :is(a, button)[class~="h-10"] { min-height: 2.75rem; }
-#main-content table a[href^="mailto:"], #main-content table a[href^="tel:"] { min-height: 2.75rem; display: flex; align-items: center; }
-
-/* Paginación del listado (25 por página): mismo lenguaje que Cliente/Venta, reglas propias del módulo. */
-.prov-pagination {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.875rem 1.25rem;
-    border-top: 1px solid var(--pal-neutral-800);
-}
-
-.prov-pagination__info,
-.prov-pagination__compact {
-    margin: 0;
-    font-size: 0.75rem;
-    color: var(--erp-fg-3, var(--pal-neutral-400));
-}
-
-.prov-pagination__controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.375rem;
-}
-
-.prov-pagination__pages {
-    display: flex;
-    align-items: center;
-    gap: 0.125rem;
-}
-
-.prov-pagination__page {
-    display: inline-flex;
-    min-width: 2.75rem;
-    height: 2.75rem;
-    align-items: center;
-    justify-content: center;
-    border-radius: 0.5rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--pal-neutral-200);
-}
-
-a.prov-pagination__page:hover,
-a.prov-pagination__page:focus-visible {
-    background: color-mix(in srgb, var(--pal-neutral-50) 8%, transparent);
-}
-
-.prov-pagination__page.is-current {
-    background: var(--pal-accent);
-    color: var(--pal-neutral-950);
-}
-
-.prov-pagination__ellipsis {
-    padding-inline: 0.25rem;
-    color: var(--erp-fg-3, var(--pal-neutral-400));
-}
-
-.prov-pagination__compact { display: none; }
-
-@media (max-width: 640px) {
-    .prov-pagination { justify-content: center; text-align: center; }
-    .prov-pagination__info { width: 100%; }
-    .prov-pagination__pages { display: none; }
-    .prov-pagination__compact { display: inline; }
-}
-
-/* Fila clickeable (abre la ficha) y acción destructiva separada de las otras dos. */
-.prov-row[data-row-href] { cursor: pointer; }
-.prov-row-danger {
-    display: inline-flex;
-    margin-left: 0.375rem;
-    padding-left: 0.375rem;
-    border-left: 1px solid var(--pal-neutral-800);
-}
-
-/* Aviso no bloqueante bajo el CUIT. */
-.prov-hint--warn { color: var(--pal-warning-400, var(--pal-neutral-200)); font-weight: 600; }
-
-/* Cerrar el drawer: objetivo táctil de 44px. */
-.prov-drawer__header .btn-erp-icon { min-width: 2.75rem; min-height: 2.75rem; }
-
-@media (max-width: 639.98px) {
-    .prov-row-danger { margin-left: 0; padding-left: 0; border-left: 0; }
-}
-
-/* ── Listado (Index): jerarquía, tipografía y reparto de columnas ─────────────────── */
-.prov-chip { max-width: 8.5rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.prov-empty { color: var(--erp-fg-3, var(--pal-neutral-400)); font-size: 1rem; }
-.prov-row > td { vertical-align: middle; }
-
-/* Mobile: con menos de 16px iOS hace zoom al enfocar un campo del drawer. */
-@media (max-width: 639.98px) {
-    .prov-drawer__body :is(input:not([type="checkbox"]), select, textarea) { font-size: 1rem; }
-}
-
-/* Tipografía y ritmo de las filas. Los links de la tabla heredaban un alto táctil de 44px (regla de más arriba) que
-   separaba el nombre de su CUIT: con mouse se compactan; en pantallas táctiles se conserva. Los íconos de contacto
-   eran de 24px porque las clases text-[Npx] no existen en el CSS compilado. */
-@media (hover: hover) and (pointer: fine) {
-    #main-content table a.prov-name.block.truncate,
-    #main-content .prov-row .prov-contact a,
-    #main-content .prov-row .prov-prod-link { min-height: 0; }
-}
-
-.prov-table th { font-size: 0.75rem; letter-spacing: 0.1em; }
-.prov-table .prov-row > td { padding-block: 1.125rem; }
-.prov-table th:last-child, .prov-table td:last-child { white-space: nowrap; width: 1%; }
-
-.prov-row a.prov-name { font-size: 1.0625rem; line-height: 1.3; letter-spacing: -0.005em; }
-.prov-row .prov-meta { margin-top: 0.3rem; font-size: 0.875rem; line-height: 1.3; }
-.prov-row .prov-meta .font-mono { color: var(--pal-neutral-300); }
-
-/* Cobertura: chips en una línea, marcas como par rótulo/valor y productos como link de acento */
-.prov-chips { display: flex; flex-wrap: wrap; gap: 0.375rem; }
-.prov-chips .chip-erp { font-size: 0.8125rem; padding-block: 0.3rem; }
-.prov-marcas { display: flex; gap: 0.5rem; margin: 0.625rem 0 0; font-size: 0.875rem; line-height: 1.35; }
-.prov-chips + .prov-marcas { margin-top: 0.625rem; }
-.prov-marcas__label {
-    flex: none;
-    font-size: 0.75rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--erp-fg-3, var(--pal-neutral-400));
-    padding-top: 0.1rem;
-}
-.prov-marcas__valor {
-    min-width: 0;
-    color: var(--pal-neutral-200);
-    /* Puede partirse en 2 líneas: con nowrap la celda imponía su ancho completo y la tabla se desbordaba. */
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-}
-.prov-prod-link,
-.prov-prod-count {
-    display: inline-flex;
-    align-items: center;
-    margin-top: 0.5rem;
-    font-size: 0.875rem;
-    font-weight: 700;
-    line-height: 1.3;
-}
-.prov-prod-link { color: var(--pal-accent); }
-.prov-prod-link:hover { text-decoration: underline; }
-.prov-prod-count { color: var(--pal-neutral-200); }
-
-/* Contacto: persona, email y teléfono con el mismo ritmo */
-.prov-row .prov-contact { gap: 0.375rem; }
-.prov-row .prov-contact a,
-.prov-row .prov-contact > span { gap: 0.5rem; font-size: 0.875rem; line-height: 1.35; }
-.prov-row .prov-contact .material-symbols-outlined { font-size: 1.125rem; width: 1.125rem; flex: none; }
-.prov-row .prov-contact > span.truncate { font-weight: 600; color: var(--pal-neutral-300); }
-
-.prov-empty { color: var(--erp-fg-3, var(--pal-neutral-400)); font-size: 1rem; }
-.prov-row > td { vertical-align: middle; }
-
-/* Pantallas anchas: las columnas se reparten el ancho en vez de dejar vacíos de 400-500px entre datos
-   de una misma fila; estado y acciones quedan juntos al final. */
-@media (min-width: 1500px) {
-    .prov-table { table-layout: fixed; }
-    .prov-table th:nth-child(1) { width: 28%; }
-    .prov-table th:nth-child(2) { width: 27%; }
-    .prov-table th:nth-child(3) { width: auto; }
-    .prov-table th:nth-child(4) { width: 9rem; }
-    .prov-table th:nth-child(5) { width: 12rem; }
-    .prov-table .prov-row a.prov-name { max-width: 100%; }
-}
-
-/* Entre 1024 y 1499px la tabla compacta paddings, limita el ancho del contacto y la cobertura para entrar sin scroll. */
-@media (max-width: 1499.98px) {
-    .prov-table th,
-    .prov-table td { padding-inline: 0.75rem; }
-    .prov-row .prov-contact { max-width: 14rem; }
-    .prov-chips { max-width: 17rem; }
-    .prov-chip { max-width: 7.5rem; }
-    .prov-marcas { max-width: 17rem; }
-    .prov-row a.prov-name { font-size: 1rem; }
-}
-
-@media (min-width: 1280px) and (max-width: 1499.98px) {
-    .prov-table { table-layout: fixed; }
-    .prov-table th:nth-child(1) { width: 25%; }
-    .prov-table th:nth-child(2) { width: 29%; }
-    .prov-table th:nth-child(3) { width: auto; }
-    .prov-table th:nth-child(4) { width: 6.5rem; }
-    .prov-table th:nth-child(5) { width: 9.75rem; }
-    .prov-table th:last-child, .prov-table td:last-child { width: 9.75rem; }
-    .prov-table td:nth-child(5) .row-action { min-width: 2.5rem; min-height: 2.5rem; padding-inline: 0.5rem; }
-    .prov-row-danger { margin-left: 0.125rem; padding-left: 0.125rem; }
-    .prov-chips, .prov-marcas, .prov-row .prov-contact { max-width: 100%; }
-}
-
-/* El nombre puede ocupar hasta 2 líneas: una regla previa lo vuelve flex y el recorte con "…" no se aplicaba. */
-#main-content table a.prov-name.block.truncate {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    white-space: normal;
-    overflow: hidden;
-    overflow-wrap: anywhere;
-}
-
-/* Estado en línea bajo el nombre: solo donde se oculta la columna Estado (640–1279px). */
-.prov-estado-inline { display: none; margin-top: 0.5rem; }
-@media (min-width: 640px) and (max-width: 1279.98px) {
-    .prov-col-estado { display: none; }
-    .prov-estado-inline { display: inline-flex; }
-    [data-oc-scroll-table].prov-table { min-width: 42rem; }
-}
-
-/* Acciones por fila: más claras y con feedback de hover visible; el ojo abre la ficha. */
-.prov-table .row-action { color: var(--pal-neutral-300); }
-.prov-table .row-action:hover { background: color-mix(in srgb, var(--pal-neutral-50) 10%, transparent); color: var(--pal-neutral-50); }
-.prov-table .row-action--primary:hover { color: var(--pal-accent); }
-.prov-table .row-action--danger:hover { background: color-mix(in srgb, var(--pal-danger-500) 18%, transparent); color: var(--pal-danger-300); }
-.prov-table .row-action .material-symbols-outlined { font-size: 1.25rem; }
-
-/* Pantallas muy anchas (1800px+): todo un escalón más grande para que no parezca chico sobre tanto ancho. */
-@media (min-width: 1800px) {
-    .prov-table th { font-size: 0.8125rem; }
-    .prov-row a.prov-name { font-size: 1.1875rem; }
-    .prov-row .prov-meta,
-    .prov-marcas,
-    .prov-prod-link,
-    .prov-prod-count,
-    .prov-row .prov-contact a,
-    .prov-row .prov-contact > span { font-size: 1rem; }
-    .prov-marcas__label { font-size: 0.8125rem; }
-    .prov-chips .chip-erp { font-size: 0.875rem; }
-    .prov-row .prov-contact .material-symbols-outlined { font-size: 1.25rem; width: 1.25rem; }
-    .prov-table .prov-row > td { padding-block: 1.25rem; }
-    .prov-table .row-action .material-symbols-outlined { font-size: 1.375rem; }
-}
-
-/* Filtro de las listas de categorías y marcas (texto + "solo marcadas"). */
-.prov-check-filter { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
-.prov-check-search { flex: 1 1 auto; min-width: 0; }
-.prov-check-only {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 0.375rem;
-    min-height: 2.75rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--pal-neutral-300);
-    white-space: nowrap;
-    cursor: pointer;
-}
-.prov-check-only input { width: 1.25rem; height: 1.25rem; accent-color: var(--pal-accent); }
-.prov-check[hidden] { display: none; }
-@media (max-width: 479.98px) {
-    .prov-check-filter { flex-wrap: wrap; }
-    .prov-check-search { flex-basis: 100%; }
+    .prov-check-search {
+        flex-basis: 100%;
+    }
 }

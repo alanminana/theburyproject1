@@ -91,9 +91,9 @@ public class ProveedorIndexErrorCargaHttpTests : IClassFixture<ProveedorIndexErr
         Assert.Contains("orderDirection=desc", href);
         Assert.Contains("pageNumber=2", href);
 
-        // El formulario de filtros sigue mostrando lo que se pidió.
+        // El formulario de búsqueda sigue mostrando lo que se pidió y lleva el estado elegido.
         Assert.Matches("id=\"filtro-buscar\"[^>]*value=\"acme\"", html);
-        Assert.Matches("<option value=\"inactivos\" selected", html);
+        Assert.Contains("<input type=\"hidden\" name=\"estado\" value=\"inactivos\" />", html);
     }
 }
 

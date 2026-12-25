@@ -137,7 +137,7 @@ test('las vistas reales declaran la confirmación, el anti doble envío y el ton
     expect(usuarios).not.toMatch(/asp-action="Desbloquear"/);
     expect(usuarios).toMatch(/data-seguridad-user-id="@user\.Id" data-seguridad-return-url="@currentUrl"\s+class="btn-unlock-user row-action"/);
     expect(leer('Views/Usuarios/_DesbloquearUsuarioModal_tw.cshtml')).toMatch(/<textarea id="unlockMotivo" name="motivo"[^>]*maxlength=/);
-    expect(leer('Views/Proveedor/Index_tw.cshtml')).toMatch(
+    expect(leer('Views/Proveedor/_ProveedoresResultados.cshtml')).toMatch(
         /data-proveedor-delete-form[^\n]*data-confirm="[^\n]*@p\.RazonSocial[^\n]*data-prevent-double-submit/);
     for (const [vista, cantidad] of /** @type {const} */ ([['Details_tw', 1], ['_DocumentoFila', 1]])) {
         const html = leer(`Views/DocumentoCliente/${vista}.cshtml`);
