@@ -47,18 +47,10 @@
         </div>
         <p class="page-sub">@subtitle</p>
     </div>
-    @if (isWizard)
-    {
-        <button type="button" id="modal-cliente-close" class="icon-btn btn btn-ghost" style="margin-left:auto" aria-label="Cerrar">
-            <span class="material-symbols-outlined" aria-hidden="true">close</span>
-        </button>
-    }
-    else
-    {
-        <button type="button" id="modal-cliente-cancel" class="btn btn-ghost" style="margin-left:auto">
-            Cancelar
-        </button>
-    }
+    @* DEF-004: Cancelar va solo en el pie; el encabezado lleva la X, en alta y en edición. *@
+    <button type="button" id="modal-cliente-close" class="icon-btn btn btn-ghost" style="margin-left:auto" aria-label="Cerrar">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+    </button>
 </header>
 
 <form id="cliente-modal-form" action="@formAction" method="post" novalidate class="flex min-h-0 flex-1 flex-col" data-cliente-wizard="@(isWizard ? "create" : null)">
@@ -78,8 +70,9 @@
     }
 
     <div class="drawer-body">
-        <div id="cliente-modal-validation" class="alert alert-bad hidden" style="margin-bottom:1rem">
-            <span class="material-symbols-outlined">error</span>
+        @* Errores del servidor (proveedor-modal-base.js): arriba todos, los de un campo también junto a él. *@
+        <div id="cliente-modal-validation" class="alert alert-bad" role="alert" tabindex="-1" hidden style="margin-bottom:1rem">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
             <ul id="cliente-modal-error-list" class="m-0 list-disc pl-4"></ul>
         </div>
 

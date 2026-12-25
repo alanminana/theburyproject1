@@ -1,13 +1,24 @@
 /**
  * proveedor-modal-base.js
  *
- * Comportamiento común de los drawers de proveedor (alta y edición):
- * abrir/cerrar con foco atrapado y devuelto, aviso de cambios sin guardar, errores del servidor
- * junto a cada campo, botón de guardar bloqueado mientras se envía y recarga de la página al
- * guardar (el aviso de éxito viaja por TempData y lo dibuja el servidor).
+ * Base compartida de los paneles modales que no son <dialog> (drawers con formulario y modales chicos). El nombre del
+ * archivo es histórico: nació en Proveedor y hoy lo usan Proveedor y Cliente.
  *
- * Expone: window.TheBury.createProveedorModal(config)
- *   config: { modalId, formId, summaryId, listId, url }
+ * Expone:
+ *   window.TheBury.capaModal(elemento, opciones)
+ *     Lo que un <dialog> con showModal() da solo: al abrir deja inerte el resto de la página (atributo inert), Tab no sale
+ *     de la capa y al cerrar el foco vuelve al disparador. No muestra ni oculta la capa: eso lo hace quien la usa.
+ *     opciones.excluir: selector de piezas de <body> que deben seguir activas (p. ej. la lista de un buscador que se
+ *     dibuja fuera del panel). Devuelve { abrir(disparador), cerrar(), abierta() }.
+ *   window.TheBury.formularioModal(config)
+ *     Drawer con formulario: capa modal, aviso de cambios sin guardar (foto del formulario al abrir), errores del servidor
+ *     junto a cada campo y arriba los generales, botón de guardar bloqueado mientras se envía y recarga al guardar.
+ *     config: { modalId, formId, summaryId, listId, url?, submitSelector?, invalidClass?, fieldSelector?, busyLabel?,
+ *               fallbackError?, discard?: { message, title, confirmLabel }, excluir?, antesDeEnviar?, prepararEnvio?,
+ *               mostrarCampos?, alAbrir?, alCerrar?, alEscape? }
+ *   window.TheBury.createProveedorModal(config)
+ *     formularioModal más lo propio de Proveedor (CUIT, filtros de categorías/marcas, Activo desmarcado).
+ *     config: { modalId, formId, summaryId, listId, url }
  */
 (() => {
     window.TheBury = window.TheBury || {};
@@ -21,6 +32,9 @@
     const MSG_NETWORK = 'No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.';
     const MSG_DISCARD = 'Hay cambios sin guardar. Si cerrás ahora, se pierden.';
     const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    // Fuera de la capa pero nunca inertes: los <dialog> (el confirmador global se abre encima), lo que no se ve y la región
+    // de avisos flotantes (un aviso dentro de algo inerte no se anuncia).
+    const NUNCA_INERTE = 'dialog, script, style, template, link, [aria-live], #avisos-flotantes';
 
     // Convierte una respuesta fetch en JSON o en un error con mensaje entendible.
     async function readJson(res) {
@@ -34,31 +48,105 @@
         return error && error.message && error.message !== 'Failed to fetch' ? error.message : MSG_NETWORK;
     }
 
-    function confirmDiscard(onConfirm) {
+    function confirmDiscard(onConfirm, discard) {
         const ui = window.TheBury;
+        const message = (discard && discard.message) || MSG_DISCARD;
         if (typeof ui.confirmAction === 'function') {
-            ui.confirmAction(MSG_DISCARD, onConfirm);
+            const options = discard && (discard.title || discard.confirmLabel)
+                ? { title: discard.title, confirmLabel: discard.confirmLabel }
+                : undefined;
+            ui.confirmAction(message, onConfirm, options);
             return;
         }
-        if (window.confirm(MSG_DISCARD)) onConfirm();
+        // Sin el confirmador global, confirm() nativo: nunca descartar sin preguntar.
+        if (window.confirm(message)) onConfirm();
     }
 
-    function createProveedorModal(config) {
+    const valor = (opcion, ...args) => (typeof opcion === 'function' ? opcion(...args) : opcion);
+
+    // ── Capa modal: foco de vuelta, fondo inerte y Tab contenido ──────────────────
+    function capaModal(elemento, opciones = {}) {
+        let disparador = null;
+        let inertes = [];
+        let abierta = false;
+
+        // Todo lo que no es la capa ni la contiene queda inerte: los hermanos de la capa y de cada contenedor hasta <body>.
+        function inertizarFondo() {
+            inertes = [];
+            for (let nodo = elemento; nodo.parentElement && nodo !== document.body; nodo = nodo.parentElement) {
+                for (const hermano of nodo.parentElement.children) {
+                    if (hermano === nodo || hermano.inert || hermano.matches(NUNCA_INERTE)) continue;
+                    if (opciones.excluir && hermano.matches(opciones.excluir)) continue;
+                    hermano.inert = true;
+                    inertes.push(hermano);
+                }
+            }
+        }
+
+        function abrir(origen) {
+            if (abierta) return;
+            const activo = origen || document.activeElement;
+            disparador = activo && activo !== document.body && !elemento.contains(activo) ? activo : null;
+            abierta = true;
+            inertizarFondo();
+        }
+
+        function cerrar() {
+            if (!abierta) return;
+            abierta = false;
+            inertes.forEach(nodo => { nodo.inert = false; });
+            inertes = [];
+            const destino = disparador;
+            disparador = null;
+            if (destino && destino.isConnected && typeof destino.focus === 'function') destino.focus({ preventScroll: true });
+        }
+
+        // Con el confirmador compartido abierto, Tab no llega acá (shared-ui.js lo retiene).
+        document.addEventListener('keydown', event => {
+            if (!abierta || event.key !== 'Tab') return;
+            const items = [...elemento.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length > 0);
+            if (!items.length) {
+                event.preventDefault();
+                return;
+            }
+            const first = items[0];
+            const last = items[items.length - 1];
+            const active = document.activeElement;
+            if (!elemento.contains(active)) {
+                event.preventDefault();
+                first.focus();
+            } else if (event.shiftKey && active === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && active === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        });
+
+        return { abrir, cerrar, abierta: () => abierta };
+    }
+
+    // ── Drawer con formulario ─────────────────────────────────────────────────────
+    function formularioModal(config) {
         const modal = () => document.getElementById(config.modalId);
         const form = () => document.getElementById(config.formId);
         const summary = () => document.getElementById(config.summaryId);
         const errorList = () => document.getElementById(config.listId);
-        const submitButton = () => modal()?.querySelector('[data-proveedor-modal-action="submit"]');
+        const submitButton = () => modal()?.querySelector(config.submitSelector || '[data-proveedor-modal-action="submit"]');
+        const invalidClass = config.invalidClass || 'prov-invalid';
 
-        let opener = null;
+        let capa = null;
         let snapshot = '';
         let busy = false;
         let reloading = false;
-        let submitLabel = '';
+        let submitHtml = '';
 
+        const obtenerCapa = () => capa || (capa = modal() ? capaModal(modal(), { excluir: config.excluir }) : null);
         const isOpen = () => !!modal() && !modal().classList.contains('hidden');
-        const serialize = () => new URLSearchParams(new FormData(form())).toString();
-        const isDirty = () => serialize() !== snapshot;
+        const serialize = () => (form() ? new URLSearchParams(new FormData(form())).toString() : '');
+        // Compara contra la foto tomada al abrir: escribir y volver al valor original no cuenta como cambio.
+        const isDirty = () => !!form() && serialize() !== snapshot;
 
         function takeSnapshot() {
             snapshot = serialize();
@@ -69,10 +157,11 @@
             const button = submitButton();
             if (!button) return;
             if (value) {
-                submitLabel = button.textContent;
-                button.textContent = 'Guardando…';
-            } else if (submitLabel) {
-                button.textContent = submitLabel;
+                submitHtml = button.innerHTML;
+                button.textContent = valor(config.busyLabel) || 'Guardando…';
+            } else if (submitHtml) {
+                button.innerHTML = submitHtml;
+                submitHtml = '';
             }
             button.disabled = value;
             button.setAttribute('aria-busy', value ? 'true' : 'false');
@@ -86,26 +175,63 @@
 
         // ── Errores ─────────────────────────────────────────────────────────────
         function labelText(input) {
-            const label = input.id ? form().querySelector(`label[for="${input.id}"]`) : null;
-            const text = label ? label.textContent : input.name;
-            return text.replace(/\*/g, '').replace(/\(opcional\)/i, '').trim();
+            const label = (input.id && form().querySelector(`label[for="${CSS.escape(input.id)}"]`)) || input.closest('label');
+            const text = label ? label.textContent : (input.getAttribute('aria-label') || input.name);
+            return text.replace(/\*/g, '').replace(/\(opcional\)/i, '').replace(/\s+/g, ' ').trim();
+        }
+
+        // Dónde va el mensaje de un campo: el <p data-field-error> de su bloque o, en formularios de Razor con
+        // asp-validation-for, el contenedor [data-valmsg-for] (el mismo donde jQuery Validate muestra los suyos).
+        function fieldMessage(input) {
+            const holder = input.closest(config.fieldSelector || '.prov-field');
+            return (holder && holder.querySelector('[data-field-error]'))
+                || (input.name ? form().querySelector(`[data-valmsg-for="${CSS.escape(input.name)}"]`) : null);
+        }
+
+        function setMessage(message, text) {
+            message.textContent = text;
+            if (message.hasAttribute('data-field-error')) {
+                message.hidden = !text;
+                return;
+            }
+            message.classList.toggle('field-validation-error', !!text);
+            message.classList.toggle('field-validation-valid', !text);
+        }
+
+        function describedBy(input) {
+            return (input.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
         }
 
         function clearFieldError(input) {
             input.removeAttribute('aria-invalid');
-            input.classList.remove('prov-invalid');
-            const holder = input.closest('.prov-field');
-            const message = holder && holder.querySelector('[data-field-error]');
-            if (message) {
-                message.hidden = true;
-                message.textContent = '';
+            input.classList.remove(invalidClass);
+            const message = fieldMessage(input);
+            if (!message) return;
+            setMessage(message, '');
+            if (message.id) {
+                const ids = describedBy(input).filter(id => id !== message.id);
+                if (ids.length) input.setAttribute('aria-describedby', ids.join(' '));
+                else input.removeAttribute('aria-describedby');
             }
         }
 
+        function markField(input, text) {
+            input.setAttribute('aria-invalid', 'true');
+            input.classList.add(invalidClass);
+            const message = fieldMessage(input);
+            if (!message) return;
+            // jQuery Validate llama "<id>-error" al mensaje que pone adentro del contenedor: el contenedor usa otro id.
+            message.id = message.id || `${input.id || input.name}-${message.hasAttribute('data-field-error') ? 'error' : 'servidor'}`;
+            setMessage(message, text);
+            const ids = describedBy(input);
+            if (!ids.includes(message.id)) ids.push(message.id);
+            input.setAttribute('aria-describedby', ids.join(' '));
+        }
+
         function clearErrors() {
-            summary().hidden = true;
-            errorList().innerHTML = '';
-            form().querySelectorAll('[aria-invalid="true"]').forEach(clearFieldError);
+            if (summary()) summary().hidden = true;
+            if (errorList()) errorList().innerHTML = '';
+            if (form()) form().querySelectorAll('[aria-invalid="true"]').forEach(clearFieldError);
         }
 
         // Varias reglas de un mismo campo pueden decir casi lo mismo ("…11 dígitos" / "…11 dígitos numéricos"):
@@ -114,6 +240,132 @@
             const unique = [...new Set(messages)];
             return unique.filter(m => !unique.some(o => o !== m && o.startsWith(m)));
         }
+
+        // errors: { campo: [mensajes] } con "" para los generales (la forma de ProveedorController y ClienteController).
+        // Una lista plana (respuesta anterior) se muestra entera arriba.
+        function showErrors(errors) {
+            clearErrors();
+            const porCampo = Array.isArray(errors) ? { '': errors } : (errors || {});
+            const items = [];
+
+            Object.entries(porCampo).forEach(([field, allMessages]) => {
+                const messages = distinctMessages([].concat(allMessages || []).filter(Boolean));
+                if (!messages.length) return;
+                const input = field ? form().querySelector(`[name="${CSS.escape(field)}"]:not([type="hidden"])`) : null;
+                messages.forEach(text => items.push(input ? `${labelText(input)}: ${text}` : text));
+                if (input) markField(input, messages.join(' '));
+            });
+            if (!items.length) items.push(valor(config.fallbackError) || 'No se pudo guardar.');
+
+            items.forEach(text => {
+                const li = document.createElement('li');
+                li.textContent = text;
+                errorList().appendChild(li);
+            });
+            summary().hidden = false;
+
+            // El primero en el orden del formulario. Si está en otra solapa o paso, quien usa la base la muestra antes.
+            const invalidos = [...form().querySelectorAll('[aria-invalid="true"]')];
+            if (invalidos.length && config.mostrarCampos) config.mostrarCampos(invalidos);
+            const firstInvalid = invalidos[0];
+            (firstInvalid || summary()).focus({ preventScroll: false });
+            if (!firstInvalid) summary().scrollIntoView({ block: 'nearest' });
+        }
+
+        // ── Abrir / cerrar ──────────────────────────────────────────────────────
+        function focusFirst() {
+            const first = form()?.querySelector('input:not([type="hidden"]):not([disabled]), select, textarea');
+            if (first) first.focus({ preventScroll: true });
+        }
+
+        // origen: el botón que abrió el panel (si no se pasa, el elemento con foco).
+        function show(origen) {
+            if (!modal()) return;
+            modal().classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            obtenerCapa()?.abrir(origen);
+            if (config.alAbrir) config.alAbrir();
+            requestAnimationFrame(focusFirst);
+        }
+
+        function hide() {
+            if (!modal()) return;
+            modal().classList.add('hidden');
+            document.body.style.overflow = '';
+            if (config.alCerrar) config.alCerrar();
+            obtenerCapa()?.cerrar();
+        }
+
+        function requestClose() {
+            if (!isOpen() || busy) return;
+            if (isDirty()) {
+                confirmDiscard(hide, config.discard);
+                return;
+            }
+            hide();
+        }
+
+        // ── Guardar ─────────────────────────────────────────────────────────────
+        async function submit() {
+            if (busy || !form()) return;
+            clearErrors();
+            if (config.antesDeEnviar && config.antesDeEnviar() === false) return;
+
+            const params = new URLSearchParams(new FormData(form()));
+            if (config.prepararEnvio) config.prepararEnvio(params);
+
+            setBusy(true);
+            try {
+                const res = await fetch(valor(config.url) || form().action, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: params.toString()
+                });
+                const data = await readJson(res);
+
+                if (data.success) {
+                    reloading = true;
+                    takeSnapshot();
+                    window.location.reload();
+                    return;
+                }
+                showErrors(data.errors || { '': [valor(config.fallbackError) || 'No se pudo guardar.'] });
+            } catch (error) {
+                showErrors({ '': [describeFailure(error)] });
+            } finally {
+                if (!reloading) setBusy(false);
+            }
+        }
+
+        // ── Teclado: ESC pide cerrar (Tab lo contiene la capa) ──────────────────
+        // Con el confirmador compartido abierto ESC no llega acá (shared-ui.js lo retiene).
+        // El pedido de cierre se difiere: abrir un <dialog> durante el mismo ESC lo cerraría enseguida.
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || !isOpen()) return;
+            if (config.alEscape && config.alEscape(event)) return;
+            window.setTimeout(requestClose, 0);
+        });
+
+        // Al corregir un campo, su error deja de mostrarse.
+        document.addEventListener('input', event => {
+            if (!form() || !form().contains(event.target)) return;
+            if (event.target.getAttribute && event.target.getAttribute('aria-invalid') === 'true') {
+                clearFieldError(event.target);
+            }
+        });
+
+        return {
+            show, hide, requestClose, submit, clearErrors, showErrors, takeSnapshot, isDirty, setBusy, setLocked,
+            readJson, describeFailure, focusFirst, form, modal
+        };
+    }
+
+    // ── Proveedor: formularioModal + CUIT, filtros de categorías/marcas y Activo ─
+    function createProveedorModal(config) {
+        const form = () => document.getElementById(config.formId);
 
         // ── Contadores de categorías/marcas marcadas ────────────────────────────
         function refreshCounts() {
@@ -154,140 +406,28 @@
             });
         }
 
-        function showErrors(errors) {
-            clearErrors();
-            const items = [];
-            let firstInvalid = null;
-
-            Object.entries(errors).forEach(([field, allMessages]) => {
-                const messages = distinctMessages(allMessages);
-                const input = field ? form().querySelector(`[name="${field}"]:not([type="hidden"])`) : null;
-                messages.forEach(text => {
-                    items.push(input ? `${labelText(input)}: ${text}` : text);
-                });
-                if (!input) return;
-
-                input.setAttribute('aria-invalid', 'true');
-                input.classList.add('prov-invalid');
-                const message = input.closest('.prov-field')?.querySelector('[data-field-error]');
-                if (message) {
-                    message.id = message.id || `${input.id}-error`;
-                    message.textContent = messages.join(' ');
-                    message.hidden = false;
-                    const described = (input.getAttribute('aria-describedby') || '').split(' ').filter(Boolean);
-                    if (!described.includes(message.id)) described.push(message.id);
-                    input.setAttribute('aria-describedby', described.join(' '));
-                }
-                firstInvalid = firstInvalid || input;
-            });
-
-            items.forEach(text => {
-                const li = document.createElement('li');
-                li.textContent = text;
-                errorList().appendChild(li);
-            });
-            summary().hidden = false;
-            (firstInvalid || summary()).focus({ preventScroll: false });
-            if (!firstInvalid) summary().scrollIntoView({ block: 'nearest' });
-        }
-
-        // ── Abrir / cerrar ──────────────────────────────────────────────────────
-        function show() {
-            opener = document.activeElement;
-            modal().classList.remove('hidden');
-            document.body.style.overflow = 'hidden';
-            refreshCounts();
-            resetCheckFilters();
-            requestAnimationFrame(() => {
-                const first = form().querySelector('input:not([type="hidden"]):not([disabled]), select, textarea');
-                if (first) first.focus({ preventScroll: true });
-            });
-        }
-
-        function hide() {
-            modal().classList.add('hidden');
-            document.body.style.overflow = '';
-            if (opener && document.contains(opener)) opener.focus({ preventScroll: true });
-            opener = null;
-        }
-
-        function requestClose() {
-            if (!isOpen() || busy) return;
-            if (isDirty()) {
-                confirmDiscard(hide);
-                return;
-            }
-            hide();
-        }
-
-        // ── Guardar ─────────────────────────────────────────────────────────────
-        async function submit() {
-            if (busy) return;
-            clearErrors();
-
-            const params = new URLSearchParams(new FormData(form()));
+        const base = formularioModal(Object.assign({
+            fallbackError: 'No se pudo guardar el proveedor.',
+            // La lista del buscador de productos se dibuja en <body> (proveedor-product-picker.js): sigue activa.
+            excluir: '.picker-dropdown',
             // Un checkbox desmarcado no viaja: sin esto no habría forma de desactivar un proveedor.
-            if (!params.has('Activo')) params.append('Activo', 'false');
-
-            setBusy(true);
-            try {
-                const res = await fetch(config.url, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/x-www-form-urlencoded',
-                        'X-Requested-With': 'XMLHttpRequest'
-                    },
-                    body: params.toString()
-                });
-                const data = await readJson(res);
-
-                if (data.success) {
-                    reloading = true;
-                    takeSnapshot();
-                    window.location.reload();
-                    return;
-                }
-                showErrors(data.errors || { '': ['No se pudo guardar el proveedor.'] });
-            } catch (error) {
-                showErrors({ '': [describeFailure(error)] });
-            } finally {
-                if (!reloading) setBusy(false);
-            }
-        }
-
-        // ── Teclado: ESC cierra, Tab queda dentro del drawer ────────────────────
-        // Con el confirmador compartido abierto estas teclas no llegan acá (shared-ui.js las retiene).
-        // El pedido de cierre se difiere: abrir un <dialog> durante el mismo ESC lo cerraría enseguida.
-        document.addEventListener('keydown', event => {
-            if (!isOpen()) return;
-
-            if (event.key === 'Escape') {
+            prepararEnvio: params => { if (!params.has('Activo')) params.append('Activo', 'false'); },
+            alAbrir: () => {
+                refreshCounts();
+                resetCheckFilters();
+            },
+            alEscape: event => {
                 // En el filtro de categorías/marcas, el primer ESC borra el texto en vez de cerrar el drawer.
                 const target = event.target;
                 if (target && target.matches && target.matches('[data-prov-check-search]') && target.value) {
                     target.value = '';
                     applyCheckFilter(target.closest('fieldset'));
-                    return;
+                    return true;
                 }
                 // El primer ESC cierra la lista de productos del buscador, no el drawer.
-                if (document.querySelector('.picker-dropdown:not([hidden])')) return;
-                window.setTimeout(requestClose, 0);
-                return;
+                return !!document.querySelector('.picker-dropdown:not([hidden])');
             }
-
-            if (event.key !== 'Tab') return;
-            const items = [...modal().querySelectorAll(FOCUSABLE)].filter(el => el.offsetParent !== null);
-            if (!items.length) return;
-            const first = items[0];
-            const last = items[items.length - 1];
-            if (event.shiftKey && document.activeElement === first) {
-                event.preventDefault();
-                last.focus();
-            } else if (!event.shiftKey && document.activeElement === last) {
-                event.preventDefault();
-                first.focus();
-            }
-        });
+        }, config));
 
         document.addEventListener('change', event => {
             if (!form() || !form().contains(event.target)) return;
@@ -347,19 +487,10 @@
             hint.classList.toggle('prov-hint--warn', warn);
         }
 
-        // Al corregir un campo, su error deja de mostrarse.
-        document.addEventListener('input', event => {
-            if (!form() || !form().contains(event.target)) return;
-            if (event.target.getAttribute && event.target.getAttribute('aria-invalid') === 'true') {
-                clearFieldError(event.target);
-            }
-        });
-
-        return {
-            show, hide, requestClose, submit, clearErrors, showErrors, takeSnapshot, setBusy, setLocked, readJson, describeFailure, refreshCounts, refreshCuitAdvice,
-            form, modal
-        };
+        return Object.assign(base, { refreshCounts, refreshCuitAdvice });
     }
 
+    window.TheBury.capaModal = capaModal;
+    window.TheBury.formularioModal = formularioModal;
     window.TheBury.createProveedorModal = createProveedorModal;
 })();
