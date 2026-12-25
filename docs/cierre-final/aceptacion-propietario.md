@@ -122,6 +122,29 @@ Guion con lector de pantalla (NVDA en Windows, sobre la previsualización; Voice
 | Tablas (Clientes, Ventas) | Encabezados de columna leídos; acciones con nombre accesible | |
 | Mensajes de éxito o error | Anunciados sin mover el foco | |
 
+**Guion paso a paso con NVDA (QA-010).** NVDA 2024 o posterior, en Chrome o Edge, sobre la
+previsualización con datos de prueba. Teclas: `Insert` es la tecla NVDA. `H` y `Shift+H` saltan entre
+títulos; `D` entre regiones; `F` entre campos; `B` entre botones; `T` entre tablas; `Ctrl+Alt+flechas`
+recorren las celdas; `Insert+F7` abre la lista de elementos; `Insert+Espacio` alterna entre los modos
+de exploración y de foco; `Ctrl` calla la lectura. Anotar en «Resultado» lo que NVDA dijo cuando no
+coincide con lo esperado.
+
+| # | Pantalla | Qué hacer | Qué tiene que decir NVDA | Resultado |
+|---|---|---|---|---|
+| N1 | Iniciar sesión | `Tab` por los campos; enviar con una contraseña errónea | «Usuario, edición», «Contraseña, edición protegida»; al fallar lee el error sin que haya que buscarlo | |
+| N2 | Cualquier pantalla | Primer `Tab` después de cargar | «Saltar al contenido principal, enlace»; con `Enter` el foco pasa al contenido | |
+| N3 | Menú lateral | `D` hasta la navegación y `Tab` por los módulos; en el celular, el botón del menú | Cada módulo por su nombre y el activo, «página actual»; el botón del menú dice si está «contraído» o «expandido» | |
+| N4 | Ventas › Nueva venta | `F` por los campos; «Cobrar ahora» sin productos | Cada campo con su etiqueta; el error se anuncia y el foco va al primer campo con error | |
+| N5 | Clientes › Nuevo cliente (panel lateral) | Abrir, avanzar de paso con un campo obligatorio vacío, `Escape` | Al abrir: el título del panel; el error del campo; en el paso siguiente, «Paso 2 de N» y el botón del paso, «paso actual»; `Escape` con cambios pregunta si descartar; al cerrar, el foco vuelve a «Nuevo cliente» | |
+| N6 | Crédito › cobrar una cuota | Abrir el diálogo de cobro y cerrarlo con `Escape` | «Diálogo» y su título; el importe y la moneda se leen juntos («$ 12.500,00»; en dólares, «US$ 100,00»); al cerrar, el foco vuelve al botón | |
+| N7 | Clientes y Ventas (listados) | `T` hasta la tabla; `Ctrl+Alt+flechas` | Los encabezados de columna al cambiar de columna; cada acción de la fila con su nombre («Ver venta 1234», no «Ver» solo) | |
+| N8 | Confirmación de una acción (por ejemplo, cancelar una orden) | Abrir la confirmación | El título nombra la acción y el texto, la consecuencia; el foco empieza en la opción segura | |
+| N9 | Guardar algo que sale bien | Guardar un cambio | El aviso de éxito se lee una vez, sin mover el foco | |
+| N10 | Ayuda (`¿Cómo funciona?` y `/Ayuda`) | Abrir la ayuda de la pantalla y recorrer una guía | El buscador con su etiqueta; cada paso del recorrido se lee al aparecer; `Escape` lo cierra y el foco vuelve | |
+| N11 | Configuración › Dólar | Recorrer «Dólar de hoy» | La cotización que usa el sistema y su fuente; el aviso de un valor por revisar se lee al cargar la pantalla, sin mover el foco | |
+
+Con VoiceOver (iPhone o Mac) alcanza con N1, N3, N4, N6 y N9.
+
 ## C4. Impresión
 
 Automático: `scripts/qa/ui-stack/impresion-render.js` (A4 en pantalla de impresión, sin controles impresos, PDF válido). Falta comparar con papel real en la impresora del local, desde la previsualización.
