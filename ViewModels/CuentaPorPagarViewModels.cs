@@ -86,4 +86,40 @@ namespace TheBuryProject.ViewModels
         public List<ProveedorOpcion> Proveedores { get; set; } = new();
         public int? ProveedorId { get; set; }
     }
+
+    /// <summary>
+    /// H-09: un error del formulario con el campo que lo produjo (la clave de ModelState, p. ej. <c>Imputaciones[0].Monto</c>).
+    /// <c>_CxpAlertas</c> los muestra todos juntos, con un enlace a cada campo. Clave vacía = error general.
+    /// </summary>
+    public sealed record ErrorFormularioCxp(string Campo, string Mensaje);
+
+    /// <summary>
+    /// Anulación con motivo obligatorio (<c>_CxpAnular</c>): la acción del controller, el registro, el texto del botón y la
+    /// consecuencia. <see cref="ComprobanteId"/> y <see cref="AnticipoId"/> viajan como campos ocultos cuando la acción los pide.
+    /// </summary>
+    public sealed record AnulacionCxpViewModel(string Accion, int Id, string Etiqueta, string Ayuda)
+    {
+        public int? ComprobanteId { get; init; }
+        public int? AnticipoId { get; init; }
+    }
+
+    /// <summary>
+    /// Tabla de imputación compartida (<c>_CxpImputacion</c>): «Registrar pago», «Aplicar anticipo» y «Aplicar nota de crédito».
+    /// En el pago (<see cref="Limite"/> nulo) cada fila tiene la casilla «Pagar el saldo» y el total es el importe del pago; al
+    /// aplicar un saldo a favor, cada fila completa como máximo lo disponible. Solo presentación: el servidor valida todo.
+    /// </summary>
+    public sealed class ImputacionTablaViewModel
+    {
+        public List<ComprobanteProveedorItem> Pendientes { get; init; } = new();
+        public List<ImputacionRequest> Previas { get; init; } = new();
+        /// <summary>Prefijo del nombre de los campos: <c>Imputaciones</c> en el pago, <c>imputaciones</c> en las aplicaciones.</summary>
+        public string Prefijo { get; init; } = "Imputaciones";
+        /// <summary>Saldo a favor disponible para aplicar; nulo en el pago.</summary>
+        public decimal? Limite { get; init; }
+        /// <summary><c>anticipo</c> o nulo (nota de crédito): cambia los textos del resumen.</summary>
+        public string? Origen { get; init; }
+        public string Titulo { get; init; } = string.Empty;
+        public string Ayuda { get; init; } = string.Empty;
+        public bool EsPago => Limite is null;
+    }
 }

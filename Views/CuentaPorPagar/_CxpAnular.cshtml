@@ -1,25 +1,33 @@
-@* D-03: anulación con motivo obligatorio, sin JavaScript. Model = (accion, rutaId, etiqueta, hiddenExtra). Antiforgery incluido por el form tag helper. *@
-@model (string Accion, int Id, string Etiqueta, string Ayuda, int? ComprobanteId)
-@using TheBuryProject.Helpers
+@* D-03: anulación con motivo obligatorio, sin JavaScript (el motivo es required). La usan el comprobante, el pago, el anticipo y
+   las aplicaciones de anticipos y notas de crédito (H-22: una sola pieza). El form tag helper agrega el antiforgery. *@
+@model AnulacionCxpViewModel
+@{
+    var campo = "motivo-" + Model.Accion + "-" + Model.Id;
+}
 <details class="max-w-2xl rounded-lg border border-rose-500/30 bg-slate-900">
-    <summary class="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-semibold text-rose-300">
-        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">block</span>
+    <summary class="flex cursor-pointer items-center gap-2 px-3 py-2 font-semibold text-rose-300">
+        <span class="material-symbols-outlined" aria-hidden="true">block</span>
         @Model.Etiqueta
     </summary>
-    <form asp-controller="CuentaPorPagar" asp-action="@Model.Accion" asp-route-id="@Model.Id" method="post" data-prevent-double-submit class="space-y-3 px-3 pb-3 pt-1">
+    <form asp-controller="CuentaPorPagar" asp-action="@Model.Accion" asp-route-id="@Model.Id" method="post" data-prevent-double-submit class="grid gap-3 px-3 pb-3 pt-1">
         @if (Model.ComprobanteId.HasValue)
         {
             <input type="hidden" name="comprobanteId" value="@Model.ComprobanteId" />
         }
-        <p class="text-xs text-slate-400">@Model.Ayuda</p>
-        <div>
-            <label class="@CuentaPorPagarUiHelper.LabelClass" for="motivo-@Model.Accion-@Model.Id">Motivo de la anulación</label>
-            <textarea id="motivo-@Model.Accion-@Model.Id" name="motivo" rows="2" maxlength="500" required
-                      class="@CuentaPorPagarUiHelper.InputClass"></textarea>
+        @if (Model.AnticipoId.HasValue)
+        {
+            <input type="hidden" name="anticipoId" value="@Model.AnticipoId" />
+        }
+        <p class="erp-campo__ayuda" id="@(campo)-ayuda">@Model.Ayuda</p>
+        <div class="erp-campo">
+            <label for="@campo">Motivo de la anulación</label>
+            <textarea id="@campo" name="motivo" rows="2" maxlength="500" required aria-describedby="@(campo)-ayuda" class="input-erp"></textarea>
         </div>
-        <button type="submit" class="btn-erp-danger btn-sm">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">block</span>
-            Confirmar anulación
-        </button>
+        <div>
+            <button type="submit" class="btn-erp-danger btn-erp-sm">
+                <span class="material-symbols-outlined" aria-hidden="true">block</span>
+                Confirmar anulación
+            </button>
+        </div>
     </form>
 </details>

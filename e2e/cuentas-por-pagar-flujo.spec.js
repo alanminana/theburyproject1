@@ -89,7 +89,8 @@ async function registrarComprobante(page, proveedorId, { tipo, numero, emision, 
     if (vencimiento) await page.locator('#FechaVencimiento').fill(vencimiento);
     await page.locator('#ImporteNeto').fill(neto);
     await page.locator('#ImporteIva').fill(iva);
-    await page.locator('#ImporteTotal').fill(total);
+    // D9: el total no se escribe; es neto + IVA, a la vista y en el campo oculto que viaja al servidor.
+    await expect(page.locator('#ImporteTotal')).toHaveValue(total);
     await page.getByRole('button', { name: 'Registrar comprobante' }).click();
     await expect(page).toHaveURL(/\/CuentaPorPagar\/Detalle\/\d+/);
     await expect(page.getByText('Comprobante registrado.')).toBeVisible();
@@ -101,7 +102,7 @@ async function crearOrigen(page, sufijo) {
     await page.goto('/Tesoreria/Crear', { waitUntil: 'domcontentloaded' });
     await page.locator('#Codigo').fill(`E2E-${sufijo}`);
     await page.locator('#Nombre').fill(`Origen E2E ${sufijo}`);
-    await page.locator('#Tipo').selectOption('2');
+    await page.getByRole('radio', { name: 'Cuenta bancaria' }).check();
     await page.getByRole('button', { name: 'Guardar' }).click();
     await expect(page).toHaveURL(/\/Tesoreria$/);
     await expect(page.getByText('Origen de fondos creado.')).toBeVisible();
@@ -131,33 +132,67 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await page.locator('#FechaEmision').fill('2020-01-11');
         await page.locator('#ImporteNeto').fill('100');
         await page.locator('#ImporteIva').fill('0');
-        await page.locator('#ImporteTotal').fill('100');
         await enviar(page, 'Registrar comprobante');
         await expect(page.locator('#cxp-error')).toContainText('Ya existe un comprobante');
 
-        // Importes incoherentes (neto + IVA != total) se rechazan.
+        // Importes incoherentes (neto + IVA != total) se rechazan en el servidor. Con D9 la pantalla ya no lo permite: se
+        // altera el total oculto a mano para probar que la regla sigue en el servidor.
         await page.locator('#NumeroComprobante').fill(`A-E2E-OTRA-${sufijo}`);
-        await page.locator('#ImporteTotal').fill('150');
+        await page.locator('#ImporteTotal').evaluate((campo) => { campo.value = '150'; });
         await enviar(page, 'Registrar comprobante');
         await expect(page.locator('#cxp-error')).toContainText('no coincide con el total');
 
-        // 2) Pago parcial de $ 400,00: el helper visual muestra lo imputado y el servidor recalcula saldo y estado.
+        // 2) Pago parcial de $ 400,00. El monto del pago no se escribe: es la suma de lo imputado (H-02). Entrando desde la
+        // factura, ya viene marcada «Pagar el saldo».
         await page.goto(`/CuentaPorPagar/Pagar?proveedorId=${proveedorId}&comprobanteId=${facturaId}`, { waitUntil: 'domcontentloaded' });
+        const pagarSaldo = page.getByLabel(`Pagar el saldo de A-E2E-${sufijo}`);
+        const importePago = page.getByLabel(/Importe a imputar al comprobante/);
+        const totalPago = page.locator('[data-cxp-total]');
+        await expect(pagarSaldo).toBeChecked();
+        await expect(totalPago).toHaveText(/1\.210,00/);
+        await expect(page.locator('#Monto')).toHaveValue('1210.00');
+        await importePago.fill('400');
+        await expect(pagarSaldo).not.toBeChecked();
+        await expect(totalPago).toHaveText(/400,00/);
+        await expect(page.locator('#Monto')).toHaveValue('400.00');
+
+        // H-09: los datos que faltan se muestran todos juntos, con enlace a cada campo, sin enviar el formulario.
+        const fechaPago = await page.locator('#Fecha').inputValue();
+        await page.locator('#Fecha').fill('');
+        await page.getByRole('button', { name: 'Registrar pago' }).click();
+        const faltan = page.locator('[data-cxp-resumen-errores]');
+        await expect(faltan).toBeVisible();
+        await expect(faltan.locator('li')).toHaveCount(2);
+        await expect(faltan).toContainText('Fecha del pago');
+        await expect(faltan).toContainText('Origen de los fondos');
+        await expect(page).toHaveURL(/\/CuentaPorPagar\/Pagar\?/);
+        await page.locator('#Fecha').fill(fechaPago);
         await page.locator('#OrigenFondosId').selectOption({ label: origen });
-        await page.locator('#Monto').fill('400');
-        await page.getByLabel(/Importe a imputar al comprobante/).fill('400');
-        await expect(page.locator('[data-cxp-diferencia]')).toContainText('Coincide con el monto del pago');
-        await page.getByLabel(/Importe a imputar al comprobante/).fill('450');
-        await expect(page.locator('[data-cxp-diferencia]')).toContainText('de más');
-        // El servidor rechaza sobreimputar aunque la UI deje enviar: monto 400 con imputacion 450.
+
+        // El servidor rechaza imputar más que el saldo aunque se saltee el límite de la pantalla.
+        await importePago.evaluate((campo) => campo.removeAttribute('max'));
+        await importePago.fill('1300');
         await enviar(page, 'Registrar pago');
-        await expect(page.locator('#cxp-error')).toContainText('superan el monto del pago');
-        await page.getByLabel(/Importe a imputar al comprobante/).fill('400');
+        await expect(page.locator('#cxp-error')).toContainText('supera su saldo pendiente');
+        await importePago.fill('400');
         await page.locator('#Referencia').fill(`TRF-${sufijo}`);
+
+        // La regla monto = suma imputada sigue en el servidor: un monto alterado a mano se rechaza y no registra nada.
+        const formPago = page.locator('form[data-cxp-imputacion]');
+        const campos = await formPago.evaluate((form) => Object.fromEntries(new FormData(/** @type {HTMLFormElement} */ (form))));
+        expect(campos.Monto).toBe('400.00');
+        const alterado = await page.request.post('/CuentaPorPagar/Pagar', { form: { ...campos, Monto: '450' } });
+        expect(await alterado.text()).toContain('El pago debe imputarse por completo');
+
         await page.getByRole('button', { name: 'Registrar pago' }).click();
         await expect(page).toHaveURL(/\/CuentaPorPagar\/Pago\/\d+/);
         await expect(page.getByText('Pago registrado.')).toBeVisible();
         const pagoUrl = page.url();
+
+        // Idempotencia: el mismo envío otra vez (misma ClaveIdempotencia) no duplica el pago; lleva al ya registrado.
+        const repetido = await page.request.post('/CuentaPorPagar/Pagar', { form: campos });
+        expect(repetido.url()).toBe(pagoUrl);
+        expect(await repetido.text()).toContain('Ese pago ya estaba registrado; no se duplicó.');
 
         await page.goto(`/CuentaPorPagar/Detalle/${facturaId}`, { waitUntil: 'domcontentloaded' });
         await expect(page.getByText('Pago parcial').first()).toBeVisible();
@@ -248,6 +283,41 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await expectSinDesbordeHorizontal(page);
         expectNoFailures(failures);
     });
+    test('un pago a varias facturas: el total es la suma de los saldos marcados', async ({ page }) => {
+        test.setTimeout(90_000);
+        const failures = trackFailures(page);
+        const sufijo = Date.now().toString().slice(-7);
+        const proveedorId = await crearProveedor(page, `E2E Pago varias ${sufijo}`);
+        const origen = await crearOrigen(page, `V${sufijo}`);
+        await registrarComprobante(page, proveedorId, { tipo: 'Factura', numero: `A-PV1-${sufijo}`, emision: '2020-01-10', vencimiento: '2020-02-10', neto: '300.00', iva: '0.00', total: '300.00' });
+        await registrarComprobante(page, proveedorId, { tipo: 'Factura', numero: `A-PV2-${sufijo}`, emision: '2020-01-11', vencimiento: '2020-02-11', neto: '413.22', iva: '86.78', total: '500.00' });
+
+        await page.goto(`/CuentaPorPagar/Pagar?proveedorId=${proveedorId}`, { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('[data-cxp-total]')).toHaveText(/0,00/);
+        // Sin ninguna factura, no envía y lo dice.
+        await page.locator('#OrigenFondosId').selectOption({ label: origen });
+        await page.getByRole('button', { name: 'Registrar pago' }).click();
+        await expect(page.locator('[data-cxp-resumen-errores]')).toContainText('Elegí al menos una factura y cuánto le pagás.');
+
+        await page.getByLabel(`Pagar el saldo de A-PV1-${sufijo}`).check();
+        await page.getByLabel(`Pagar el saldo de A-PV2-${sufijo}`).check();
+        await expect(page.locator('[data-cxp-total]')).toHaveText(/800,00/);
+        await expect(page.locator('#Monto')).toHaveValue('800.00');
+        await expect(page.locator('[data-cxp-diferencia]')).toContainText('Pagás 2 facturas.');
+        await page.getByRole('radio', { name: 'Efectivo' }).check();
+        await page.getByRole('button', { name: 'Registrar pago' }).click();
+        await expect(page).toHaveURL(/\/CuentaPorPagar\/Pago\/\d+/);
+        await expect(page.getByText('Pago registrado.')).toBeVisible();
+        const imputaciones = page.getByRole('region', { name: 'Imputaciones del pago' });
+        await expect(imputaciones).toContainText(`A-PV1-${sufijo}`);
+        await expect(imputaciones).toContainText(`A-PV2-${sufijo}`);
+        await expect(page.locator('dl').getByText(/800,00/).first()).toBeVisible();
+
+        await page.goto(`/CuentaPorPagar/Pagar?proveedorId=${proveedorId}`, { waitUntil: 'domcontentloaded' });
+        await expect(page.locator('[data-cxp-vacio]')).toContainText('no tiene comprobantes con saldo pendiente');
+        expectNoFailures(failures);
+    });
+
     test('anticipo -> aplicacion a dos facturas -> reversion, sin tocar la Caja (D-03 Tesoreria)', async ({ page }) => {
         test.setTimeout(120_000);
         const failures = trackFailures(page);

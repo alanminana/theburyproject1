@@ -115,7 +115,7 @@ namespace TheBuryProject.Controllers
         {
             if (!ModelState.IsValid)
             {
-                ViewBag.Error = PrimerError();
+                ViewBag.Errores = ErroresDelFormulario();
                 return View("Crear_tw", await ArmarFormularioComprobanteAsync(datos));
             }
 
@@ -174,7 +174,7 @@ namespace TheBuryProject.Controllers
         {
             if (!ModelState.IsValid)
             {
-                ViewBag.Error = PrimerError();
+                ViewBag.Errores = ErroresDelFormulario();
                 return View("Pagar_tw", await ArmarFormularioPagoAsync(datos));
             }
 
@@ -225,7 +225,7 @@ namespace TheBuryProject.Controllers
         {
             if (!ModelState.IsValid)
             {
-                ViewBag.Error = PrimerError();
+                ViewBag.Errores = ErroresDelFormulario();
                 return View("Anticipar_tw", await ArmarFormularioAnticipoAsync(datos));
             }
 
@@ -270,7 +270,7 @@ namespace TheBuryProject.Controllers
                 var invalido = await ArmarAplicacionAnticipoAsync(id, imputaciones, claveIdempotencia);
                 if (invalido is null)
                     return NotFound();
-                ViewBag.Error = PrimerError();
+                ViewBag.Errores = ErroresDelFormulario();
                 return View("AplicarAnticipo_tw", invalido);
             }
 
@@ -324,7 +324,7 @@ namespace TheBuryProject.Controllers
                 var invalido = await ArmarImputacionNotaCreditoAsync(id, imputaciones, claveIdempotencia);
                 if (invalido is null)
                     return NotFound();
-                ViewBag.Error = PrimerError();
+                ViewBag.Errores = ErroresDelFormulario();
                 return View("ImputarNotaCredito_tw", invalido);
             }
 
@@ -459,8 +459,17 @@ namespace TheBuryProject.Controllers
                 TempData["Error"] = resultado.Error;
         }
 
-        private string PrimerError() =>
-            ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage)
-                .FirstOrDefault(m => !string.IsNullOrWhiteSpace(m)) ?? "Datos inválidos.";
+        /// <summary>
+        /// H-09: todos los errores de los datos recibidos, cada uno con su campo, para mostrarlos juntos (<c>_CxpAlertas</c>) y no
+        /// de a uno por envío. No valida nada nuevo: son los que ya dejó el model binding.
+        /// </summary>
+        private List<ErrorFormularioCxp> ErroresDelFormulario()
+        {
+            var errores = ModelState
+                .SelectMany(e => e.Value!.Errors.Select(x => new ErrorFormularioCxp(e.Key, x.ErrorMessage)))
+                .Where(e => !string.IsNullOrWhiteSpace(e.Mensaje))
+                .ToList();
+            return errores.Count > 0 ? errores : new List<ErrorFormularioCxp> { new(string.Empty, "Datos inválidos.") };
+        }
     }
 }
