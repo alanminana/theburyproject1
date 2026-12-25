@@ -12,7 +12,7 @@ namespace TheBuryProject.Tests.Integration;
 /// D-03 AC-03-7 (permisos separados) y recorrido completo por el pipeline HTTP real (antiforgery + autorización + binding +
 /// servicio + vistas Razor): orden de compra → factura → pago parcial → nota de crédito → saldo final.
 /// </summary>
-[Collection("HttpIntegration.4")]
+[Collection("HttpIntegration.3")]
 public class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
 {
     private static long _cuit = 30_000_000_000;

@@ -415,29 +415,7 @@ jobs:
       - name: gitleaks - solo commits nuevos
         run: ./gitleaks git --log-opts="${{ env.LOG_OPTS }}" --redact -v --exit-code 1
 
-  # ---------------------------------------------------------------------------------------------
-  # Build+test en Windows: informativo/paridad, NO bloquea merge (runtime productivo es Linux).
-  # ---------------------------------------------------------------------------------------------
-  build-test-windows:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    continue-on-error: true
-
-    steps:
-      - uses: actions/checkout@v7
-
-      - uses: actions/setup-dotnet@v6
-        with:
-          global-json-file: global.json
-
-      - name: Restore
-        run: dotnet restore TheBuryProyect.Tests/TheBuryProyect.Tests.csproj
-
-      - name: Build (Release)
-        run: dotnet build TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-restore
-
-      - name: Test (Release)
-        run: dotnet test TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-build
+  # La paridad informativa en Windows (build + tests .NET) vive en windows-paridad.yml: corre en main y a pedido.
 
   # ---------------------------------------------------------------------------------------------
   # Scripts de Windows (Check-ErpHealth simulado + instalador de Windows Server sin Hyper-V): OBLIGATORIO (sin continue-on-error).

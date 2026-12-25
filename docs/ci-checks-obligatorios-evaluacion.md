@@ -49,6 +49,9 @@ reintentos. Si aparece un fallo intermitente, corregir la causa antes.
 
 0 fallos y por debajo de la duración de `test`. Es integridad financiera más que seguridad o infraestructura: decisión del propietario.
 
+Desde el 2026-12-25 el workflow corre en cuatro jobs, uno por modo RCSI y mitad (`sqlserver-concurrencia (0, A)`, `(0, B)`, `(1, A)` y `(1, B)`):
+exigirlo es exigir los cuatro. La tabla de arriba es la medición anterior, con dos jobs.
+
 ### No exigir como están: los cinco con filtro de rutas
 
 Si un check obligatorio no se dispara, GitHub lo deja en «Expected» y **el PR no se puede fusionar nunca**. Para exigirlos hace falta antes un

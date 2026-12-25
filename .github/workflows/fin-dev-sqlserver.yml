@@ -41,6 +41,9 @@ jobs:
         # 0 = READ COMMITTED con locks (default de SQL Server); 1 = READ_COMMITTED_SNAPSHOT (default de Azure SQL).
         # UPDLOCK fuerza lectura con locks en ambos: la exclusion mutua debe valer en los dos modos.
         rcsi: [ '0', '1' ]
+        # Dos mitades por modo RCSI: cada paso de pruebas va con su verificacion «no omitidos» (A: caja, cobros y facturacion;
+        # B: stock, precios, tesoreria y acuerdos). En serie el job tardaba 37 min; cada mitad, la mitad.
+        parte: [ 'A', 'B' ]
 
     steps:
       - uses: actions/checkout@v7
@@ -83,6 +86,7 @@ jobs:
           dotnet build TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-restore
 
       - name: Concurrencia devolucion/cancelacion (R-06, R-07, R-08, R-11, R-12, R-13, R-14)
+        if: matrix.parte == 'A'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -99,6 +103,7 @@ jobs:
       # era victima del deadlock 1205 en 6 de 6 ejecuciones); ahora debe figurar Passed en ambos modos RCSI junto con
       # R-02..R-05 y los CAJA-4-xx (pago multiple, adelanto, doble cobro, caja cerrada tras la seleccion, caja ajena).
       - name: Cobro de cuota vs cierre FIN-CAJA-4-P0 (R-01..R-05, CAJA-4-04..CAJA-4-10)
+        if: matrix.parte == 'A'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -108,6 +113,7 @@ jobs:
           dotnet test TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-build             --filter "FullyQualifiedName~FinResidualSqlServerTests.R01_|FullyQualifiedName~FinResidualSqlServerTests.R02_|FullyQualifiedName~FinResidualSqlServerTests.R03_|FullyQualifiedName~FinResidualSqlServerTests.R04_|FullyQualifiedName~FinResidualSqlServerTests.R05_|FullyQualifiedName~FinResidualSqlServerTests.C4_"             --logger "trx;LogFileName=fin-caja4-sql-rcsi${{ matrix.rcsi }}.trx"             --logger "console;verbosity=detailed"             --results-directory ./TestResults
 
       - name: Locks de credito CONC-P0 (orden Credito -> Venta intacto)
+        if: matrix.parte == 'A'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -121,6 +127,7 @@ jobs:
             --results-directory ./TestResults
 
       - name: Anticipos FIN-ANT-P0 (confirmacion con anticipo vs cancelacion y cierre de caja)
+        if: matrix.parte == 'A'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -130,6 +137,7 @@ jobs:
           dotnet test TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-build             --filter "FullyQualifiedName~FinAntSqlServerTests"             --logger "trx;LogFileName=fin-ant-sql-rcsi${{ matrix.rcsi }}.trx"             --logger "console;verbosity=detailed"             --results-directory ./TestResults
 
       - name: Cierre de caja FIN-CAJA-P0 + FIN-CAJA-2-P0 (H-CAJA-1/H-CAJA-2, lock de apertura compartido)
+        if: matrix.parte == 'A'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -139,6 +147,7 @@ jobs:
           dotnet test TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-build             --filter "FullyQualifiedName~FinCajaSqlServerTests"             --logger "trx;LogFileName=fin-caja-sql-rcsi${{ matrix.rcsi }}.trx"             --logger "console;verbosity=detailed"             --results-directory ./TestResults
 
       - name: Apertura de caja unica H-11 / H-05 (una apertura activa por caja y por usuario)
+        if: matrix.parte == 'A'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -148,6 +157,7 @@ jobs:
           dotnet test TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-build             --filter "FullyQualifiedName~CajaAperturaUnicaSqlServerTests|FullyQualifiedName~ClienteBajaVsCreditoSqlServerTests"             --logger "trx;LogFileName=caja-apertura-sql-rcsi${{ matrix.rcsi }}.trx"             --logger "console;verbosity=detailed"             --results-directory ./TestResults
 
       - name: Dolar - carga manual con dos instancias y exclusion de conversiones
+        if: matrix.parte == 'A'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -160,6 +170,7 @@ jobs:
       # Concurrencia de dolares (creditos, cobranza, cierre de caja por moneda, traslados, venta en USD). La autorizacion general de la instalacion
       # (A10) se retiro en la tanda de permisos de dolares (2026-12-19): sus pruebas SQL ya no existen.
       - name: Dolarizacion - creditos, cobranza, caja y traslados
+        if: matrix.parte == 'B'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -172,6 +183,7 @@ jobs:
           ! grep -q 'outcome="NotExecuted"' "./TestResults/dolar-a10-sql-rcsi${{ matrix.rcsi }}.trx"
 
       - name: Idempotencia de movimientos manuales FIN-IDEM-P0 (H-IDEM-1)
+        if: matrix.parte == 'A'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -183,6 +195,7 @@ jobs:
       # FIN-S-006: la autorizacion de /Caja/AcreditarMovimiento se decide sobre la apertura real del movimiento.
       # Un omitido no es un aprobado: cada escenario debe figurar con outcome="Passed".
       - name: FIN-S-006 - acreditar movimiento, autorizacion por apertura real (S006-01..05)
+        if: matrix.parte == 'A'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -206,6 +219,7 @@ jobs:
 
       # H10: cheque recibido (acreditar / rechazar, orden de locks, duplicado concurrente). Un omitido no es un aprobado.
       - name: H10 - cheque recibido, concurrencia e integridad contable (CHQ-01..06, H1a..H4b, B13a..B13m)
+        if: matrix.parte == 'B'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -229,6 +243,7 @@ jobs:
 
       # H3-Q1: recepcion de OC (formulario reenviado sobre orden En transito, recepciones simultaneas). Un omitido no es un aprobado.
       - name: H3-Q1 - recepcion de orden de compra (OC-REC-01, OC-REC-02)
+        if: matrix.parte == 'B'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -248,6 +263,7 @@ jobs:
 
       # D-01: concurrencia de la lista predeterminada unica y de los precios manuales / lotes (D01-CONC-01..10). Un omitido no es un aprobado.
       - name: D-01 - lista predeterminada y precios manuales (D01-CONC-01..10)
+        if: matrix.parte == 'B'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -267,6 +283,7 @@ jobs:
 
       # T5: planilla de precios de productos (dos «Aplicar» simultaneos, falla a mitad). Un omitido no es un aprobado.
       - name: T5 - planilla de precios (PLA-B-01, PLA-B-02)
+        if: matrix.parte == 'B'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -286,6 +303,7 @@ jobs:
 
       # T6: altas por planilla e importador de maestros (bloqueo del importador, dos «Aplicar» simultaneos, mismo archivo dos veces). Un omitido no es un aprobado.
       - name: T6 - altas por planilla (PLA-C-01, PLA-C-02, PLA-C-03)
+        if: matrix.parte == 'B'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -304,6 +322,7 @@ jobs:
           exit $RC
 
       - name: D-02 - autorizacion parcial concurrente por razon (D02-CONC-01..03)
+        if: matrix.parte == 'B'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -322,6 +341,7 @@ jobs:
           exit $RC
 
       - name: D-03 - Tesoreria, anticipos, cheque unico y migracion (D03-CONC-01..09, D03-MIG-01, cuentas por pagar)
+        if: matrix.parte == 'B'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -343,6 +363,7 @@ jobs:
       # baja de creditos (DEF-006 del cierre integral): ya no hay baja de credito que compita con un cobro.
       # Un omitido no es un aprobado: cada escenario debe figurar con outcome="Passed".
       - name: DEF-22 - bajas simultaneas (doble baja de usuario)
+        if: matrix.parte == 'B'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -368,6 +389,7 @@ jobs:
       # Control del modo real de Mercado Libre: activacion serializable frente a la asignacion de una venta (P6), vueltas a simulacion y Guardar.
       # Un omitido no es un aprobado: cada escenario debe figurar con outcome="Passed".
       - name: Mercado Libre - control del modo real (activacion, vuelta a simulacion, Guardar y P6)
+        if: matrix.parte == 'B'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -393,6 +415,7 @@ jobs:
       # Clases de concurrencia que ningun workflow ejecutaba: en ci.yml se omiten (falta QA_FIN_CONC_SQL) y no figuraban en ningun filtro.
       # Un omitido no es un aprobado: cada caso debe figurar con outcome="Passed" y el total debe ser exactamente el esperado.
       - name: Acuerdos de pago, confirmar y facturar, edicion vs confirmacion, NC de canje, R-15 y carreras de stock, cotizacion, proveedor, Mercado Libre y plantillas de contrato
+        if: matrix.parte == 'B'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -473,7 +496,7 @@ jobs:
 
       # Un omitido no es un aprobado: cada escenario requerido debe figurar con outcome="Passed".
       - name: Verificar que se ejecutaron (no omitidos)
-        if: always()
+        if: always() && matrix.parte == 'A'
         run: |
           set -uo pipefail
           TRX=./TestResults/fin-dev-sql-rcsi${{ matrix.rcsi }}.trx
@@ -495,7 +518,7 @@ jobs:
           exit $RC
 
       - name: Verificar anticipos FIN-ANT-P0 (no omitidos)
-        if: always()
+        if: always() && matrix.parte == 'A'
         run: |
           set -uo pipefail
           TRX=./TestResults/fin-ant-sql-rcsi${{ matrix.rcsi }}.trx
@@ -517,7 +540,7 @@ jobs:
           exit $RC
 
       - name: Verificar cierre de caja FIN-CAJA-P0 (no omitidos)
-        if: always()
+        if: always() && matrix.parte == 'A'
         run: |
           set -uo pipefail
           TRX=./TestResults/fin-caja-sql-rcsi${{ matrix.rcsi }}.trx
@@ -541,7 +564,7 @@ jobs:
       # FIN-CAJA-3-P0 (H-CAJA-3): acreditacion vs. cierre sobre el mismo lock de apertura. Se ejecutan dentro de
       # FinCajaSqlServerTests (mismo TRX); aca se exige que cada escenario figure como Passed (omitido/no encontrado = falla).
       - name: Verificar acreditacion vs cierre FIN-CAJA-3-P0 (no omitidos)
-        if: always()
+        if: always() && matrix.parte == 'A'
         run: |
           set -uo pipefail
           TRX=./TestResults/fin-caja-sql-rcsi${{ matrix.rcsi }}.trx
@@ -566,6 +589,7 @@ jobs:
       # R-10 (ingreso huerfano de ventas legadas) es el escenario que motivo la correccion: debe figurar Passed en
       # ambos modos RCSI; un omitido, un timeout o un "no encontrado" hacen fallar el job.
       - name: Facturacion FIN-FACT-P0 + HARDENING (R-09, R-09B, R-10, R-10B, R-10C, R-10D, R-10E)
+        if: matrix.parte == 'A'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -579,7 +603,7 @@ jobs:
             --results-directory ./TestResults
 
       - name: Verificar facturacion FIN-FACT-P0 (no omitidos)
-        if: always()
+        if: always() && matrix.parte == 'A'
         run: |
           set -uo pipefail
           TRX=./TestResults/fin-fact-sql-rcsi${{ matrix.rcsi }}.trx
@@ -601,7 +625,7 @@ jobs:
           exit $RC
 
       - name: Verificar cobro vs cierre FIN-CAJA-4-P0 (no omitidos)
-        if: always()
+        if: always() && matrix.parte == 'A'
         run: |
           set -uo pipefail
           TRX=./TestResults/fin-caja4-sql-rcsi${{ matrix.rcsi }}.trx
@@ -627,6 +651,7 @@ jobs:
       # historico legitimo, conceptos ajenos, Referencia de otra venta, cancelacion concurrente, rollback, transaccion
       # ambiental, caja cerrada y todos los medios de pago. Un omitido, un timeout o un "no encontrado" hacen fallar el job.
       - name: Facturacion FIN-FACT-REFERENCIA-P0 (FACT-REF-01 a FACT-REF-10)
+        if: matrix.parte == 'A'
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -640,7 +665,7 @@ jobs:
             --results-directory ./TestResults
 
       - name: Verificar facturacion FIN-FACT-REFERENCIA-P0 (no omitidos)
-        if: always()
+        if: always() && matrix.parte == 'A'
         run: |
           set -uo pipefail
           TRX=./TestResults/fin-fact-ref-sql-rcsi${{ matrix.rcsi }}.trx
@@ -665,13 +690,13 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: fin-dev-sql-trx-rcsi${{ matrix.rcsi }}
+          name: fin-dev-sql-trx-rcsi${{ matrix.rcsi }}-${{ matrix.parte }}
           path: TestResults/**/*.trx
           retention-days: 14
           if-no-files-found: warn
 
       - name: Verificar idempotencia FIN-IDEM-P0 (no omitidos)
-        if: always()
+        if: always() && matrix.parte == 'A'
         run: |
           set -uo pipefail
           TRX=./TestResults/fin-idem-sql-rcsi${{ matrix.rcsi }}.trx
