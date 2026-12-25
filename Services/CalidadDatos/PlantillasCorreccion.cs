@@ -95,7 +95,9 @@ namespace TheBuryProject.Services.CalidadDatos
     /// planilla pasa por las mismas reglas que una edición en pantalla. Nunca cambia límites, saldos, stock ni permisos: no son
     /// columnas.
     /// <list type="bullet">
-    /// <item><see cref="Campos"/>: la corrección de Calidad de datos (datos de contacto, fiscales y de catálogo; nunca el estado).</item>
+    /// <item><see cref="Campos"/>: la corrección de Calidad de datos (datos de contacto, fiscales y de catálogo; nunca el estado).
+    /// Q-11.3: tampoco el costo ni el precio del producto, que se cambian con la planilla de precios
+    /// (<c>Services/Planillas/PlanillaPreciosService</c>), con su vista previa, su evento de precios y su deshacer.</item>
     /// <item><see cref="CamposDatos"/>: la planilla «Cambiar datos», que suma más datos y el estado «Activo». No incluye el
     /// documento ni el CUIL del cliente, el código del producto, la alícuota de IVA ni los precios (D3).</item>
     /// </list>
@@ -542,16 +544,9 @@ namespace TheBuryProject.Services.CalidadDatos
 
     internal sealed class PlantillaProducto : PlantillaCorreccion
     {
-        private static decimal Gastos(Producto p) => p.CostoEnvio + p.PercepcionesCompra + p.OtrosCostosCompra;
-
-        /// <summary>Compra con IVA = costo real menos los gastos (nunca negativa, como la muestra el formulario).</summary>
-        private static decimal Compra(Producto p) => Math.Max(0m, p.PrecioCompra - Gastos(p));
-
+        // Q-11.3: el costo y el precio de venta salieron de esta corrección; se cambian con la planilla de precios.
         private static readonly CampoCorreccion[] CamposProducto =
         {
-            // La compra con IVA, como en el formulario: el costo real (PrecioCompra) le suma envío, percepciones y otros costos.
-            new("PrecioCompra", "Compra con IVA", TipoCampoCorreccion.Importe, EsImporte: true),
-            new("PrecioVenta", "Precio de venta", TipoCampoCorreccion.Importe, EsImporte: true),
             new("Subcategoria", "Subcategoría (código)", TipoCampoCorreccion.Opcion),
             new("CodigoBarras", "Código de barras", TipoCampoCorreccion.Numero),
         };
@@ -614,8 +609,6 @@ namespace TheBuryProject.Services.CalidadDatos
                 Entidad = p,
                 Valores = new Dictionary<string, string>
                 {
-                    ["PrecioCompra"] = Importe(Compra(p)),
-                    ["PrecioVenta"] = Importe(p.PrecioVenta),
                     ["Subcategoria"] = p.SubcategoriaId is { } sub && categorias.TryGetValue(sub, out var s) ? s.Codigo : string.Empty,
                     ["CodigoBarras"] = string.Join(SeparadorValores, CodigosBarras(p)),
                     ["Nombre"] = Texto(p.Nombre),
@@ -701,22 +694,6 @@ namespace TheBuryProject.Services.CalidadDatos
             var producto = (Producto)actual.Entidad;
             switch (campo.Clave)
             {
-                case "PrecioCompra":
-                    if (LeerImporte(celda, out var compra) is { } errorCompra)
-                        return Interpretacion.Falla(errorCompra);
-                    if (ValidarComo<ProductoViewModel>(nameof(ProductoViewModel.PrecioCompraTotalConIva), compra) is { } compraInvalida)
-                        return Interpretacion.Falla(compraInvalida);
-                    // La misma regla que el formulario (ProductoController.ResolverCostoReal).
-                    if (compra + Gastos(producto) > MontoArgentinoAttribute.Maximo)
-                        return Interpretacion.Falla("El costo real (compra con IVA, envío, percepciones y otros costos) no puede superar "
-                            + MontoArgentinoAttribute.Maximo.ToString("N0", CultureInfo.GetCultureInfo("es-AR")) + ".");
-                    return Interpretacion.Ok(Importe(compra));
-                case "PrecioVenta":
-                    if (LeerImporte(celda, out var importe) is { } error)
-                        return Interpretacion.Falla(error);
-                    return ValidarComo<ProductoViewModel>(campo.Clave, importe) is { } invalido
-                        ? Interpretacion.Falla(invalido)
-                        : Interpretacion.Ok(Importe(importe));
                 case "Subcategoria":
                     if (!ctx.SubcategoriaPorCodigo.TryGetValue(celda, out var sub))
                         return Interpretacion.Falla($"No hay una subcategoría con el código «{celda}».");
@@ -757,10 +734,6 @@ namespace TheBuryProject.Services.CalidadDatos
         public override void Asignar(AuditableEntity entidad, IReadOnlyList<CambioCampo> cambios, ContextoCorreccion ctx)
         {
             var p = (Producto)entidad;
-            if (Cambia(cambios, "PrecioCompra") && LeerImporte(Valor(cambios, "PrecioCompra", "0"), out var compra) == null)
-                p.PrecioCompra = compra + Gastos(p);
-            if (Cambia(cambios, "PrecioVenta") && LeerImporte(Valor(cambios, "PrecioVenta", "0"), out var precio) == null)
-                p.PrecioVenta = precio;
             if (Cambia(cambios, "Subcategoria") && ctx.SubcategoriaPorCodigo.TryGetValue(Valor(cambios, "Subcategoria", string.Empty), out var sub))
                 p.SubcategoriaId = sub.Id;
             if (Cambia(cambios, "Nombre")) p.Nombre = Valor(cambios, "Nombre", p.Nombre);
