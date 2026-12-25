@@ -88,7 +88,7 @@ public sealed class FaultyUserManager : UserManager<ApplicationUser>
             : base.AddToRoleAsync(user, role);
 }
 
-[Collection("HttpIntegration.2")]
+[Collection("HttpIntegration.3")]
 public class BulkActionAtomicidadHttpTests : IClassFixture<FaultyUserManagerFactory>, IAsyncLifetime
 {
     private readonly FaultyUserManagerFactory _factory;

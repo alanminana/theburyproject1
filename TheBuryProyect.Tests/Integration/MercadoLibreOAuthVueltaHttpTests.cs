@@ -16,7 +16,7 @@ namespace TheBuryProject.Tests.Integration;
 /// La vuelta de Mercado Libre solo la completa quien apretó «Conectar», en el mismo navegador y una sola vez; y si Mercado Libre contesta mal,
 /// se vuelve a Conexión con un motivo entendible en lugar de un error 500 con el code y el state en la dirección.
 /// </summary>
-[Collection("HttpIntegration.2")]
+[Collection("HttpIntegration.1")]
 public class MercadoLibreOAuthVueltaHttpTests(CustomWebApplicationFactory factory) : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
 {
     /// <summary>Mercado Libre simulado dentro del proceso: no hay red.</summary>
