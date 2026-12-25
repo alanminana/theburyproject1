@@ -99,6 +99,11 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
                 options.DefaultAuthenticateScheme = TestAuthHandler.SchemeName;
                 options.DefaultChallengeScheme = TestAuthHandler.SchemeName;
             }).AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.SchemeName, _ => { });
+
+            // Identity guarda las claves con PBKDF2 de 100.000 iteraciones: en la suite eso es CPU pura en cada alta de
+            // usuario (cientos por corrida) y alarga los grupos seriales de HTTP. Las pruebas no verifican la fortaleza
+            // del hash; la configuracion de produccion no cambia (este override vive solo en la factory de pruebas).
+            services.Configure<PasswordHasherOptions>(o => o.IterationCount = 1);
         });
     }
 
