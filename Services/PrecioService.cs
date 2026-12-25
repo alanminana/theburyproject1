@@ -731,12 +731,35 @@ public class PrecioService : IPrecioService
             detalle.ListaPrecioAnteriorUsd = cambio.precioListaAnterior?.PrecioUsd;
             detalle.ListaCostoAnteriorUsd = cambio.precioListaAnterior?.CostoUsd;
 
-            cambio.producto.PrecioVenta = cambio.nuevo;
-            cambio.producto.PrecioVentaUsd = nuevoUsd;
-            cambio.producto.UpdatedAt = now;
-            cambio.producto.UpdatedBy = usuario;
+            // N-04: un cambio sobre una lista cambia solo la fila de esa lista. El precio base y su historial quedan como estaban
+            // (antes el base también tomaba el precio nuevo de la lista).
+            if (!listaPrecioIdObjetivo.HasValue)
+            {
+                cambio.producto.PrecioVenta = cambio.nuevo;
+                cambio.producto.PrecioVentaUsd = nuevoUsd;
+                cambio.producto.UpdatedAt = now;
+                cambio.producto.UpdatedBy = usuario;
 
-            if (listaPrecioIdObjetivo.HasValue)
+                historicos.Add(new PrecioHistorico
+                {
+                    ProductoId = cambio.producto.Id,
+                    PrecioCompraAnterior = cambio.producto.PrecioCompra,
+                    PrecioCompraNuevo = cambio.producto.PrecioCompra,
+                    PrecioVentaAnterior = cambio.anterior,
+                    PrecioVentaNuevo = cambio.nuevo,
+                    PrecioCompraAnteriorUsd = cambio.producto.PrecioCompraUsd,
+                    PrecioCompraNuevoUsd = cambio.producto.PrecioCompraUsd,
+                    PrecioVentaAnteriorUsd = anteriorUsd,
+                    PrecioVentaNuevoUsd = nuevoUsd,
+                    MotivoCambio = motivoFinal,
+                    FechaCambio = now,
+                    UsuarioModificacion = usuario,
+                    PuedeRevertirse = true,
+                    CreatedAt = now,
+                    CreatedBy = usuario
+                });
+            }
+            else
             {
                 if (cambio.precioListaAnterior != null)
                 {
@@ -769,27 +792,6 @@ public class PrecioService : IPrecioService
 
                 nuevosPreciosLista.Add(nuevoPrecioLista);
             }
-
-            historicos.Add(new PrecioHistorico
-            {
-                ProductoId = cambio.producto.Id,
-                PrecioCompraAnterior = cambio.producto.PrecioCompra,
-                PrecioCompraNuevo = cambio.producto.PrecioCompra,
-                PrecioVentaAnterior = cambio.anterior,
-                PrecioVentaNuevo = cambio.nuevo,
-                PrecioCompraAnteriorUsd = cambio.producto.PrecioCompraUsd,
-                PrecioCompraNuevoUsd = cambio.producto.PrecioCompraUsd,
-                PrecioVentaAnteriorUsd = anteriorUsd,
-                PrecioVentaNuevoUsd = nuevoUsd,
-                MotivoCambio = motivoFinal,
-                FechaCambio = now,
-                UsuarioModificacion = usuario,
-                // En modo dolarizado, un cambio hecho sobre una lista se revierte por su evento (que restaura lista y
-                // base): revertir solo el historial copiaría el precio de la lista al precio base.
-                PuedeRevertirse = !(referencia.Dolarizado && listaPrecioIdObjetivo.HasValue),
-                CreatedAt = now,
-                CreatedBy = usuario
-            });
         }
 
         try
@@ -819,12 +821,12 @@ public class PrecioService : IPrecioService
 
         _logger.LogInformation(
             "Cambio directo aplicado: {Count} productos por {User}",
-            historicos.Count, usuario);
+            cambios.Count, usuario);
 
         // B8: venta por debajo del costo = advertencia no bloqueante (misma política que la simulación y el batch).
         var bajoCosto = cambios.Where(c => c.nuevo < c.producto.PrecioCompra).ToList();
         var advertencias = new List<string>();
-        var mensajeExito = $"Se actualizaron {historicos.Count} productos correctamente.";
+        var mensajeExito = $"Se actualizaron {cambios.Count} productos correctamente.";
         if (bajoCosto.Count > 0)
         {
             var codigos = string.Join(", ", bajoCosto.Take(5).Select(c => c.producto.Codigo));
@@ -838,7 +840,7 @@ public class PrecioService : IPrecioService
         {
             Exitoso = true,
             Mensaje = mensajeExito,
-            ProductosActualizados = historicos.Count,
+            ProductosActualizados = cambios.Count,
             ProductosEnAlcance = productos.Count,
             Advertencias = advertencias,
             FechaAplicacion = now,
@@ -949,6 +951,18 @@ public class PrecioService : IPrecioService
         if (faltantes.Count > 0)
             return (false, "No se encontraron todos los productos para revertir.", null);
 
+        // N-04: un cambio sobre una lista cambió solo esa lista y no dejó historial del precio base. Un evento sobre una lista
+        // anterior a la corrección también pisó el precio base (y dejó su historial en el instante del evento): ese se sigue
+        // deshaciendo entero, base y lista.
+        var cambiaLista = evento.ListaPrecioId.HasValue;
+        var cambiaBase = !cambiaLista || await _context.PreciosHistoricos.AnyAsync(h =>
+            !h.IsDeleted && h.FechaCambio == evento.Fecha && h.MotivoCambio == evento.Motivo && productoIds.Contains(h.ProductoId));
+
+        // En pesos ese evento viejo no guardó el precio base anterior (el detalle y el historial tienen el de la lista): deshacerlo
+        // copiaría el precio de la lista al base. Se bloquea entero; en dólares el detalle sí lo guardó y se deshace como siempre.
+        if (cambiaLista && cambiaBase && !referencia.Dolarizado)
+            return (false, MensajeEventoListaSinBase, null);
+
         // B6: solo se revierte si nadie tocó el precio desde el evento (precio actual == PrecioNuevo del detalle).
         // Con un cambio posterior la reversión pisaría un precio vigente: se bloquea el evento completo, sin
         // escribir nada y sin marcarlo como revertido. (Revertir parcial o "forzar" son decisiones de negocio
@@ -956,6 +970,7 @@ public class PrecioService : IPrecioService
         // En modo dolarizado se compara la referencia en USD: una revaluación cambia los pesos sin que nadie haya
         // tocado el precio.
         var conflictos = evento.Detalles
+            .Where(_ => cambiaBase)
             .Select(d => (Detalle: d, Producto: productos.First(p => p.Id == d.ProductoId)))
             .Where(x => referencia.Dolarizado
                 ? x.Producto.PrecioVentaUsd != x.Detalle.PrecioNuevoUsd
@@ -982,10 +997,11 @@ public class PrecioService : IPrecioService
         var now = DateTime.UtcNow;
         var historicos = new List<PrecioHistorico>();
 
-        // Cambio sobre una lista en modo dolarizado: además del precio base hay que restaurar la lista, y solo si su
-        // precio vigente sigue siendo exactamente el que creó el evento.
+        // Cambio sobre una lista: se restaura la lista, en pesos y en dólares (N-04: antes, en pesos, la fila quedaba), y solo si
+        // su precio vigente sigue siendo exactamente el que creó el evento.
         var filasDeLista = new Dictionary<int, ProductoPrecioLista>();
-        if (referencia.Dolarizado && evento.ListaPrecioId is { } listaId)
+        var filasAnteriores = new Dictionary<int, ProductoPrecioLista>();
+        if (evento.ListaPrecioId is { } listaId)
         {
             var vigentes = await _context.ProductosPrecios
                 .Where(p => !p.IsDeleted && p.EsVigente && p.ListaId == listaId && productoIds.Contains(p.ProductoId))
@@ -994,9 +1010,24 @@ public class PrecioService : IPrecioService
             foreach (var detalle in evento.Detalles)
             {
                 var fila = vigentes.FirstOrDefault(p => p.ProductoId == detalle.ProductoId);
-                if (fila == null || fila.PrecioUsd != detalle.PrecioNuevoUsd || fila.VigenciaDesde != evento.Fecha)
+                var sigueIgual = fila != null && fila.VigenciaDesde == evento.Fecha
+                    && (referencia.Dolarizado ? fila.PrecioUsd == detalle.PrecioNuevoUsd : fila.Precio == detalle.PrecioNuevo);
+                if (!sigueIgual)
                     return (false, "No se puede revertir: el precio de la lista cambió después de este evento.", null);
-                filasDeLista[detalle.ProductoId] = fila;
+                filasDeLista[detalle.ProductoId] = fila!;
+            }
+
+            // En pesos vuelve la fila que el evento cerró (misma lista, cerrada en el instante del evento). Sin ella el producto
+            // no estaba en la lista: se cierra la del evento y rige otra vez el precio base. En dólares el detalle guarda la
+            // referencia anterior de la lista.
+            if (!referencia.Dolarizado)
+            {
+                var cerradas = await _context.ProductosPrecios.AsNoTracking()
+                    .Where(p => !p.IsDeleted && !p.EsVigente && p.ListaId == listaId && productoIds.Contains(p.ProductoId)
+                                && p.VigenciaHasta == evento.Fecha)
+                    .ToListAsync();
+                foreach (var grupo in cerradas.GroupBy(p => p.ProductoId))
+                    filasAnteriores[grupo.Key] = grupo.OrderByDescending(p => p.VigenciaDesde).First();
             }
         }
 
@@ -1008,6 +1039,80 @@ public class PrecioService : IPrecioService
             var producto = productos.First(p => p.Id == detalle.ProductoId);
             var precioActual = producto.PrecioVenta;
             var actualUsd = producto.PrecioVentaUsd;
+
+            ProductoPrecioLista? filaRestaurada = null;
+            if (filasDeLista.TryGetValue(producto.Id, out var filaActual))
+            {
+                filaActual.EsVigente = false;
+                filaActual.VigenciaHasta = now;
+                filaActual.UpdatedAt = now;
+                filaActual.UpdatedBy = usuario;
+
+                if (referencia.Dolarizado && detalle.ListaPrecioAnteriorUsd is { } precioListaUsd)
+                {
+                    var costoListaUsd = detalle.ListaCostoAnteriorUsd ?? 0m;
+                    var precio = ConversionPrecios.APesos(precioListaUsd, referencia.Compra!.Value);
+                    var costo = ConversionPrecios.APesos(costoListaUsd, referencia.Compra.Value);
+                    filaRestaurada = new ProductoPrecioLista
+                    {
+                        ProductoId = producto.Id,
+                        ListaId = filaActual.ListaId,
+                        VigenciaDesde = now,
+                        Precio = precio,
+                        Costo = costo,
+                        PrecioUsd = precioListaUsd,
+                        CostoUsd = costoListaUsd,
+                        MargenValor = precio - costo,
+                        MargenPorcentaje = costo > 0 ? Math.Round((precio - costo) / costo * 100m, 2) : 0,
+                        EsManual = true,
+                        EsVigente = true,
+                        CreadoPor = usuario,
+                        Notas = $"Reversion evento #{evento.Id}",
+                        CreatedAt = now,
+                        CreatedBy = usuario
+                    };
+                }
+                else if (!referencia.Dolarizado && filasAnteriores.TryGetValue(producto.Id, out var anterior))
+                {
+                    filaRestaurada = new ProductoPrecioLista
+                    {
+                        ProductoId = producto.Id,
+                        ListaId = filaActual.ListaId,
+                        VigenciaDesde = now,
+                        Precio = anterior.Precio,
+                        Costo = anterior.Costo,
+                        MargenValor = anterior.MargenValor,
+                        MargenPorcentaje = anterior.MargenPorcentaje,
+                        EsManual = anterior.EsManual,
+                        EsVigente = true,
+                        CreadoPor = usuario,
+                        Notas = $"Reversion evento #{evento.Id}",
+                        CreatedAt = now,
+                        CreatedBy = usuario
+                    };
+                }
+
+                if (filaRestaurada != null)
+                    nuevasFilas.Add(filaRestaurada);
+            }
+
+            if (!cambiaBase)
+            {
+                // N-04: solo la lista. El detalle muestra el precio de la lista antes y después; sin fila anterior, rige el base.
+                detallesReversion.Add(new CambioPrecioDetalle
+                {
+                    ProductoId = producto.Id,
+                    PrecioAnterior = filaActual!.Precio,
+                    PrecioNuevo = filaRestaurada?.Precio ?? precioActual,
+                    PrecioAnteriorUsd = filaActual.PrecioUsd,
+                    PrecioNuevoUsd = filaRestaurada != null ? filaRestaurada.PrecioUsd : actualUsd,
+                    PrecioBaseAnteriorUsd = actualUsd,
+                    CreatedAt = now,
+                    CreatedBy = usuario
+                });
+                continue;
+            }
+
             var restauradoUsd = referencia.Dolarizado
                 ? detalle.PrecioBaseAnteriorUsd
                     ?? throw new InvalidOperationException("El evento no guardó la referencia en dólares anterior.")
@@ -1027,39 +1132,6 @@ public class PrecioService : IPrecioService
                 CreatedAt = now,
                 CreatedBy = usuario
             });
-
-            if (filasDeLista.TryGetValue(producto.Id, out var filaActual))
-            {
-                filaActual.EsVigente = false;
-                filaActual.VigenciaHasta = now;
-                filaActual.UpdatedAt = now;
-                filaActual.UpdatedBy = usuario;
-
-                if (detalle.ListaPrecioAnteriorUsd is { } precioListaUsd)
-                {
-                    var costoListaUsd = detalle.ListaCostoAnteriorUsd ?? 0m;
-                    var precio = ConversionPrecios.APesos(precioListaUsd, referencia.Compra!.Value);
-                    var costo = ConversionPrecios.APesos(costoListaUsd, referencia.Compra.Value);
-                    nuevasFilas.Add(new ProductoPrecioLista
-                    {
-                        ProductoId = producto.Id,
-                        ListaId = filaActual.ListaId,
-                        VigenciaDesde = now,
-                        Precio = precio,
-                        Costo = costo,
-                        PrecioUsd = precioListaUsd,
-                        CostoUsd = costoListaUsd,
-                        MargenValor = precio - costo,
-                        MargenPorcentaje = costo > 0 ? Math.Round((precio - costo) / costo * 100m, 2) : 0,
-                        EsManual = true,
-                        EsVigente = true,
-                        CreadoPor = usuario,
-                        Notas = $"Reversion evento #{evento.Id}",
-                        CreatedAt = now,
-                        CreatedBy = usuario
-                    });
-                }
-            }
 
             producto.PrecioVentaUsd = restauradoUsd;
             producto.PrecioVenta = precioRevertido;
@@ -1095,6 +1167,7 @@ public class PrecioService : IPrecioService
             Motivo = $"Reversion evento #{evento.Id}",
             FiltrosJson = evento.FiltrosJson,
             CantidadProductos = evento.Detalles.Count,
+            ListaPrecioId = evento.ListaPrecioId,
             CreatedAt = now,
             CreatedBy = usuario,
             Detalles = detallesReversion
@@ -1123,6 +1196,13 @@ public class PrecioService : IPrecioService
             await transaction.RollbackAsync();
             _logger.LogWarning(ex, "Conflicto de concurrencia al revertir el evento {EventoId}.", eventoId);
             return (false, "Un producto del evento fue modificado mientras se revertía. No se aplicó ningún cambio: revisá los precios e intentá nuevamente.", null);
+        }
+        catch (DbUpdateException ex) when (EsViolacionIndicePrecioVigente(ex))
+        {
+            // Otro precio de la lista quedó vigente entre la lectura y el alta de la fila restaurada.
+            await transaction.RollbackAsync();
+            _logger.LogWarning(ex, "Conflicto de precio vigente al revertir el evento {EventoId}.", eventoId);
+            return (false, "Un precio de la lista cambió mientras se revertía. No se aplicó ningún cambio: revisá los precios e intentá nuevamente.", null);
         }
         catch (Exception ex)
         {
@@ -1871,8 +1951,12 @@ public class PrecioService : IPrecioService
             throw new InvalidOperationException(
                 "No se puede cancelar un batch ya aplicado. Use Revertir en su lugar.");
 
+        // N-05: cada paso deja quién lo hizo. La cancelación usa sus propios campos (antes el motivo iba a MotivoRechazo, que la
+        // vista del lote no muestra para un lote cancelado, y no quedaba quién ni cuándo).
         batch.Estado = EstadoBatch.Cancelado;
-        batch.MotivoRechazo = motivo;
+        batch.CanceladoPor = canceladoPor;
+        batch.FechaCancelacion = DateTime.UtcNow;
+        batch.MotivoCancelacion = motivo;
 
         await _context.SaveChangesAsync();
 
@@ -1963,35 +2047,45 @@ public class PrecioService : IPrecioService
             var nuevosPrecios = new List<ProductoPrecioLista>();
             var now = DateTime.UtcNow;
 
+            // N-03: el lote se calculó sobre los precios de la simulación. Si alguno cambió desde entonces (precio manual, cambio
+            // directo u otro lote), aplicarlo pisaría ese cambio con un importe calculado sobre un precio viejo. Todo o nada: se
+            // compara ítem por ítem antes de escribir y, ante cualquier diferencia, no se aplica ninguno.
+            var vigentesAnteriores = await LeerVigentesDelLoteAsync(batchId);
+            var desactualizados = batch.Items
+                .Where(i => !vigentesAnteriores.TryGetValue((i.ProductoId, i.ListaId), out var v)
+                            || !SigueComoEnLaSimulacion(v, i, referencia.Dolarizado))
+                .ToList();
+            if (desactualizados.Count > 0)
+            {
+                _logger.LogWarning(
+                    "Aplicación del batch {BatchId} rechazada por {User}: {Cantidad} precio(s) cambiaron desde la simulación",
+                    batchId, aplicadoPor, desactualizados.Count);
+                throw new InvalidOperationException(
+                    $"{MensajeLoteDesactualizado} {desactualizados.Count} precio(s) del lote ya no son los de la simulación " +
+                    $"(por ejemplo {desactualizados[0].ProductoCodigo}). No se aplicó ningún precio.");
+            }
+
             foreach (var item in batch.Items)
             {
                 // Precio vigente que este lote reemplaza. Se lo cierra por Id y solo si sigue vigente: si otro usuario lo cambió
                 // entre la lectura y la sentencia (precio manual simultáneo) no se pisa su precio; se rechaza el lote completo.
-                var vigenteAnterior = await _context.ProductosPrecios.AsNoTracking()
-                    .Where(p => p.ProductoId == item.ProductoId && p.ListaId == item.ListaId && p.EsVigente && !p.IsDeleted)
-                    .OrderByDescending(p => p.VigenciaDesde)
-                    .Select(p => new { p.Id, p.VigenciaDesde })
-                    .FirstOrDefaultAsync();
+                var vigenteAnterior = vigentesAnteriores[(item.ProductoId, item.ListaId)];
 
                 // La vigencia nueva nunca puede ser anterior o igual a la del precio que reemplaza (invertiría el historial).
                 var desde = fechaVigencia.Value;
-                if (vigenteAnterior != null && desde <= vigenteAnterior.VigenciaDesde)
+                if (desde <= vigenteAnterior.VigenciaDesde)
                     desde = vigenteAnterior.VigenciaDesde.AddSeconds(1);
 
-                if (vigenteAnterior != null)
-                {
-                    var hastaDelAnterior = Max(desde.AddSeconds(-1), vigenteAnterior.VigenciaDesde);
-                    var cerrados = await _context.ProductosPrecios
-                        .Where(p => p.Id == vigenteAnterior.Id && p.EsVigente && !p.IsDeleted)
-                        .ExecuteUpdateAsync(setters => setters
-                            .SetProperty(p => p.EsVigente, false)
-                            .SetProperty(p => p.VigenciaHasta, hastaDelAnterior)
-                            .SetProperty(p => p.UpdatedAt, now)
-                            .SetProperty(p => p.UpdatedBy, aplicadoPor));
-                    if (cerrados != 1)
-                        throw new InvalidOperationException(
-                            "Otro usuario cambió el precio de un producto del lote al mismo tiempo. Recargá e intentá de nuevo.");
-                }
+                var hastaDelAnterior = Max(desde.AddSeconds(-1), vigenteAnterior.VigenciaDesde);
+                var cerrados = await _context.ProductosPrecios
+                    .Where(p => p.Id == vigenteAnterior.Id && p.EsVigente && !p.IsDeleted)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(p => p.EsVigente, false)
+                        .SetProperty(p => p.VigenciaHasta, hastaDelAnterior)
+                        .SetProperty(p => p.UpdatedAt, now)
+                        .SetProperty(p => p.UpdatedBy, aplicadoPor));
+                if (cerrados != 1)
+                    throw new InvalidOperationException(MensajeConflictoPrecioLote);
 
                 // Crear nuevo precio
                 var nuevoPrecio = new ProductoPrecioLista
@@ -2058,6 +2152,52 @@ public class PrecioService : IPrecioService
         "No se puede: el cambio es anterior a una activación o desactivación de la dolarización y sus importes ya no " +
         "significan lo mismo. Corregí los precios manualmente.";
 
+    /// <summary>N-03: el lote no se aplica si algún precio cambió desde la simulación.</summary>
+    internal const string MensajeEventoListaSinBase =
+        "No se puede revertir: este cambio sobre una lista es anterior a la corrección que separa la lista del precio base, y en " +
+        "pesos no guardó el precio base anterior. Corregí a mano el precio base y el de la lista.";
+    internal const string MensajeLoteDesactualizado = "Los precios cambiaron desde la simulación; volvé a simular.";
+
+    /// <summary>N-02: el lote no se deshace si algún precio que dejó cambió después de aplicarlo.</summary>
+    internal const string MensajeLotePisado = "No se puede revertir: algún precio del lote cambió después de aplicarlo.";
+
+    private sealed record PrecioVigenteDelLote(
+        int Id, DateTime VigenciaDesde, decimal Precio, decimal Costo, decimal? PrecioUsd, decimal? CostoUsd);
+
+    /// <summary>
+    /// Precio vigente de cada producto y lista de los ítems del lote (el más reciente si hubiera más de uno). La consulta cruza
+    /// con los ítems en la base: no arma una lista de ids, así que no depende del tamaño del lote.
+    /// </summary>
+    private async Task<Dictionary<(int ProductoId, int ListaId), PrecioVigenteDelLote>> LeerVigentesDelLoteAsync(int batchId)
+    {
+        var filas = await _context.ProductosPrecios.AsNoTracking()
+            .Where(p => p.EsVigente && !p.IsDeleted
+                        && _context.PriceChangeItems.Any(i => i.BatchId == batchId && !i.IsDeleted
+                                                              && i.ProductoId == p.ProductoId && i.ListaId == p.ListaId))
+            .Select(p => new { p.Id, p.ProductoId, p.ListaId, p.VigenciaDesde, p.Precio, p.Costo, p.PrecioUsd, p.CostoUsd })
+            .ToListAsync();
+
+        return filas
+            .GroupBy(f => (f.ProductoId, f.ListaId))
+            .ToDictionary(
+                g => g.Key,
+                g =>
+                {
+                    var f = g.OrderByDescending(x => x.VigenciaDesde).First();
+                    return new PrecioVigenteDelLote(f.Id, f.VigenciaDesde, f.Precio, f.Costo, f.PrecioUsd, f.CostoUsd);
+                });
+    }
+
+    /// <summary>
+    /// True si el precio vigente es todavía el que leyó la simulación. En pesos se comparan precio y costo; en modo dolarizado, la
+    /// referencia en dólares (una revaluación cambia los pesos sin que nadie haya tocado el precio). El costo cuenta porque el lote
+    /// lo vuelve a escribir: con un costo cargado en el medio, aplicarlo lo pisaría.
+    /// </summary>
+    private static bool SigueComoEnLaSimulacion(PrecioVigenteDelLote vigente, PriceChangeItem item, bool dolarizado) =>
+        dolarizado
+            ? vigente.PrecioUsd == item.PrecioAnteriorUsd && vigente.CostoUsd == item.CostoUsd
+            : vigente.Precio == item.PrecioAnterior && vigente.Costo == item.Costo;
+
     private static void ProyectarDesdeUsd(
         ProductoPrecioLista fila, decimal? precioUsd, decimal? costoUsd, ReferenciaMonetaria referencia)
     {
@@ -2121,18 +2261,26 @@ public class PrecioService : IPrecioService
             if (!referencia.EsDeEstePeriodo(batch.EpocaMonetaria))
                 throw new InvalidOperationException(MensajeOtroPeriodo);
 
-            if (referencia.Dolarizado)
+            // Misma época no alcanza: cada precio vigente tiene que ser todavía el que dejó este lote. N-02: el control vale en
+            // pesos y en dólares; antes solo se hacía en modo dolarizado y en pesos deshacer pisaba un precio cargado después.
+            // Como en la reversión de un cambio directo (B6), un solo precio cambiado bloquea el lote entero: no hay reversión
+            // parcial ni forzada.
+            var vigentes = await _context.ProductosPrecios.AsNoTracking()
+                .Where(p => p.BatchId == batchId && p.EsVigente && !p.IsDeleted)
+                .ToListAsync();
+            var pisados = batch.Items.Where(i => i.Aplicado).Where(i => !vigentes.Any(v =>
+                v.ProductoId == i.ProductoId && v.ListaId == i.ListaId
+                && (referencia.Dolarizado
+                    ? v.PrecioUsd == i.PrecioNuevoUsd && v.CostoUsd == (i.CostoUsd ?? 0m)
+                    : v.Precio == i.PrecioNuevo && v.Costo == (i.Costo ?? 0m)))).ToList();
+            if (pisados.Count > 0)
             {
-                // Misma época no alcanza: cada precio vigente tiene que ser todavía el que dejó este lote.
-                var vigentes = await _context.ProductosPrecios.AsNoTracking()
-                    .Where(p => p.BatchId == batchId && p.EsVigente && !p.IsDeleted)
-                    .ToListAsync();
-                var pisado = batch.Items.Where(i => i.Aplicado).Any(i => !vigentes.Any(v =>
-                    v.ProductoId == i.ProductoId && v.ListaId == i.ListaId
-                    && v.PrecioUsd == i.PrecioNuevoUsd && v.CostoUsd == (i.CostoUsd ?? 0m)));
-                if (pisado)
-                    throw new InvalidOperationException(
-                        "No se puede revertir: algún precio del lote cambió después de aplicarlo.");
+                _logger.LogWarning(
+                    "Reversión del batch {BatchId} rechazada por {User}: {Cantidad} precio(s) cambiaron después de aplicarlo",
+                    batchId, revertidoPor, pisados.Count);
+                throw new InvalidOperationException(
+                    $"{MensajeLotePisado} {pisados.Count} precio(s) ya no son los que dejó el lote (por ejemplo " +
+                    $"{pisados[0].ProductoCodigo}). Deshacerlo pisaría ese cambio: corregí esos precios a mano.");
             }
 
             var fechaReversion = DateTime.UtcNow;
@@ -2173,8 +2321,9 @@ public class PrecioService : IPrecioService
 
             foreach (var item in batch.Items.Where(i => i.Aplicado))
             {
-                // Marcar precio actual (del batch) como no vigente
-                await _context.ProductosPrecios
+                // Marcar precio actual (del batch) como no vigente. Si otro usuario lo reemplazó después del control de arriba
+                // (precio manual simultáneo), no queda nada que cerrar: se rechaza todo en vez de dejar dos vigentes o pisarlo.
+                var cerrados = await _context.ProductosPrecios
                     .Where(p => p.ProductoId == item.ProductoId
                              && p.ListaId == item.ListaId
                              && p.BatchId == batchId
@@ -2185,6 +2334,8 @@ public class PrecioService : IPrecioService
                         .SetProperty(p => p.VigenciaHasta, fechaReversion.AddSeconds(-1))
                         .SetProperty(p => p.UpdatedAt, now)
                         .SetProperty(p => p.UpdatedBy, revertidoPor));
+                if (cerrados != 1)
+                    throw new InvalidOperationException(MensajeConflictoPrecioLote);
 
                 // Restaurar precio anterior
                 var nuevoPrecio = new ProductoPrecioLista
