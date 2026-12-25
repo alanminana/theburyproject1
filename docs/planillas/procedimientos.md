@@ -52,6 +52,7 @@ Qué son, permisos y garantías: [README.md](README.md). Cada columna de cada pl
 5. Si hay filas que no se pueden crear, no se crea ninguna. Tocar «Bajar las filas para corregir» (Excel o CSV): traen las celdas como se escribieron y, al final, «Qué hay que corregir». Trae solo esas filas: corregirlas, copiarle las filas que estaban bien y subirla (la última columna no se lee). También se puede corregir la planilla original y subir esa.
 6. Con todo bien, tocar «Crear» y confirmar. Se crea todo junto. Si entre la vista previa y «Crear» alguien dio de alta uno de esos registros, no se crea nada y la pantalla muestra cuáles.
 7. Si algo no convence antes de crear, tocar «Descartar la planilla». No se crea nada.
+8. Una planilla de cientos o miles de filas conviene subirla en un momento de poco uso. Mientras se arma la vista previa y mientras se crea, los listados de ese maestro esperan a que termine (Q-38).
 
 ## Deshacer una planilla de altas
 
