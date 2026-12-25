@@ -174,6 +174,32 @@ public class VentaControllerIndexPaginacionTests : IDisposable
         Assert.Equal(20, paginacion.Items.Count);
     }
 
+    [Fact]
+    public async Task Index_VencioSinActividad_SaleDelEventoDeAuditoria_NoDelTextoDelMotivo()
+    {
+        // DEF-007: las dos tienen el mismo motivo; solo la que tiene el evento del vencimiento se etiqueta como vencida.
+        var motivo = TheBuryProject.Helpers.VencimientoSinActividadTexto.MotivoVenta(7);
+        var ventas = CrearVentas(2);
+        foreach (var v in ventas)
+        {
+            v.Estado = EstadoVenta.Cancelada;
+            v.MotivoCancelacion = motivo;
+        }
+        _context.SeguridadEventosAuditoria.Add(new SeguridadEventoAuditoria
+        {
+            UsuarioNombre = "Sistema", Modulo = "Ventas", Accion = "VencimientoSinActividad", Entidad = "Venta:1",
+            Detalle = $"Caso={CasoVencimientoCredito.BorradorSinPlan}; Credito=5; Venta=1 (V-00001); Plazo=7 días"
+        });
+        await _context.SaveChangesAsync();
+        var controller = CreateController(new StubVentaService { Ventas = ventas });
+
+        var result = await controller.Index(new VentaFilterViewModel());
+
+        var modelo = Assert.IsAssignableFrom<IEnumerable<VentaViewModel>>(Assert.IsType<ViewResult>(result).Model).ToList();
+        Assert.Equal("Venció sin actividad (7 días)", TheBuryProject.Helpers.VentaEstadoUi.Texto(modelo.Single(v => v.Id == 1)));
+        Assert.Equal("Cancelada", TheBuryProject.Helpers.VentaEstadoUi.Texto(modelo.Single(v => v.Id == 2)));
+    }
+
     private static List<VentaViewModel> CrearVentas(int cantidad)
     {
         var lista = new List<VentaViewModel>();

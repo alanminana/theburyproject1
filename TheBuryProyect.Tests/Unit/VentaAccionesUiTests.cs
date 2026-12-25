@@ -166,15 +166,49 @@ public class VentaAccionesUiTests
     [Fact]
     public void Estado_LaVentaQueVencioSola_DiceCuantosDiasEspero()
     {
-        var vencida = Venta(EstadoVenta.Cancelada, v => v.MotivoCancelacion = VencimientoSinActividadTexto.MotivoVenta(7));
+        // DEF-007: la marca estructurada (evento de auditoría del vencimiento) decide; el motivo solo aporta el plazo.
+        var vencida = Venta(EstadoVenta.Cancelada, v =>
+        {
+            v.MotivoCancelacion = VencimientoSinActividadTexto.MotivoVenta(7);
+            v.VencidaSinActividad = true;
+        });
 
         Assert.Equal("Venció sin actividad (7 días)", VentaEstadoUi.Texto(vencida));
         Assert.Equal("Venció sin actividad (7 días)", vencida.VencioSinActividad);
-        Assert.Equal("Venció sin actividad (1 día)",
-            VentaEstadoUi.Texto(Venta(EstadoVenta.Cancelada, v => v.MotivoCancelacion = VencimientoSinActividadTexto.MotivoVenta(1))));
+        Assert.Equal("Venció sin actividad (1 día)", VentaEstadoUi.Texto(Venta(EstadoVenta.Cancelada, v =>
+        {
+            v.MotivoCancelacion = VencimientoSinActividadTexto.MotivoVenta(1);
+            v.VencidaSinActividad = true;
+        })));
         // La que se canceló a mano sigue diciendo «Cancelada»; una venta vigente nunca dice que venció.
         Assert.Equal("Cancelada", VentaEstadoUi.Texto(Venta(EstadoVenta.Cancelada, v => v.MotivoCancelacion = "Se arrepintió")));
         Assert.Equal("Cancelada", VentaEstadoUi.Texto(Venta(EstadoVenta.Cancelada)));
-        Assert.Null(Venta(EstadoVenta.Presupuesto, v => v.MotivoCancelacion = VencimientoSinActividadTexto.MotivoVenta(7)).VencioSinActividad);
+        Assert.Null(Venta(EstadoVenta.Presupuesto, v =>
+        {
+            v.MotivoCancelacion = VencimientoSinActividadTexto.MotivoVenta(7);
+            v.VencidaSinActividad = true;
+        }).VencioSinActividad);
+    }
+
+    [Fact]
+    public void Estado_UnMotivoManualConElTextoDelVencimiento_NoLaEtiquetaComoVencida()
+    {
+        // DEF-007: antes bastaba que el motivo empezara con «Venció sin actividad (»; un motivo escrito a mano la etiquetaba.
+        var manual = Venta(EstadoVenta.Cancelada, v => v.MotivoCancelacion = VencimientoSinActividadTexto.MotivoVenta(7));
+
+        Assert.Null(manual.VencioSinActividad);
+        Assert.Equal("Cancelada", VentaEstadoUi.Texto(manual));
+    }
+
+    [Fact]
+    public void Estado_VencidaConUnMotivoQueNoTraeElPlazo_DiceSoloQueVencio()
+    {
+        var vencida = Venta(EstadoVenta.Cancelada, v =>
+        {
+            v.MotivoCancelacion = "otro texto";
+            v.VencidaSinActividad = true;
+        });
+
+        Assert.Equal(VencimientoSinActividadTexto.Prefijo, VentaEstadoUi.Texto(vencida));
     }
 }
