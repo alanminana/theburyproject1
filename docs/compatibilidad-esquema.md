@@ -31,7 +31,10 @@ Una vez compatible, el proceso **no vuelve a comprobar** hasta reiniciarse. Es i
 atendiendo mientras `migrate` de la nueva actualiza la base. Consecuencias: las migraciones deben seguir siendo compatibles con la versión
 anterior (`deploy-rollback.md` §14-15), y después de restaurar una base hay que reiniciar la aplicación.
 
-## Rollback de imagen (decisión del propietario pendiente)
+## Rollback de imagen
+
+Decisión (Q-29 del cierre integral, 2026-12-25, `docs/cierre-final/decisiones-cierre-integral.md`): `ERP_MIGRACIONES_TOLERADAS` queda vacía por
+defecto y se usa solo durante un rollback planificado, con la lista exacta de las migraciones posteriores, que deben ser aditivas.
 
 Una imagen **que incluya este control**, levantada sobre una base más nueva, queda bloqueada aunque el cambio sea de categoría A. Las
 imágenes anteriores a este control no cambian de comportamiento.
