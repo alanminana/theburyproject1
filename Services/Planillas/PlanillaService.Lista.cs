@@ -36,6 +36,21 @@ namespace TheBuryProject.Services.Planillas
             "Id", "Código", "Nombre", "Precio actual en la lista", EncabezadoPrecioNuevo, EncabezadoQuitar, PerfilPlanilla.EncabezadoControl,
         ];
 
+        /// <summary>Las columnas de la planilla de una lista, con su ayuda (las usan la planilla y su diccionario).</summary>
+        public static readonly IReadOnlyList<ColumnaPlanilla> ColumnasLista =
+        [
+            new("Id", TipoColumnaPlanilla.Entero, Ayuda: "De referencia: no la cambies."),
+            new("Código", Ayuda: "De referencia: no la cambies."),
+            new("Nombre", Ayuda: "De referencia: no la cambies."),
+            new("Precio actual en la lista", TipoColumnaPlanilla.Numero,
+                Ayuda: "El precio de hoy en la lista. Vacía: el producto no tiene precio en esta lista y se vende al precio base."),
+            new(EncabezadoPrecioNuevo, TipoColumnaPlanilla.Numero, Editable: true,
+                Ayuda: "El precio nuevo en la lista, con IVA. En un producto sin precio en la lista, lo agrega. Vacía: no cambia."),
+            new(EncabezadoQuitar, Editable: true, Lista: ListaSiNo,
+                Ayuda: "SI: el producto sale de la lista y se vende al precio base (dejá vacío «Precio nuevo»). NO: queda como está."),
+            new(PerfilPlanilla.EncabezadoControl, TipoColumnaPlanilla.Control),
+        ];
+
         private const int ColumnaListaPrecioNuevo = 4;
         private const int ColumnaListaQuitar = 5;
 
@@ -74,24 +89,11 @@ namespace TheBuryProject.Services.Planillas
                 ];
             }).ToList();
 
-            var columnas = new List<ColumnaPlanilla>
-            {
-                new("Id", TipoColumnaPlanilla.Entero, Ayuda: "De referencia: no la cambies."),
-                new("Código", Ayuda: "De referencia: no la cambies."),
-                new("Nombre", Ayuda: "De referencia: no la cambies."),
-                new("Precio actual en la lista", TipoColumnaPlanilla.Numero,
-                    Ayuda: "El precio de hoy en la lista. Vacía: el producto no tiene precio en esta lista y se vende al precio base."),
-                new(EncabezadoPrecioNuevo, TipoColumnaPlanilla.Numero, Editable: true,
-                    Ayuda: "El precio nuevo en la lista, con IVA. En un producto sin precio en la lista, lo agrega. Vacía: no cambia."),
-                new(EncabezadoQuitar, Editable: true, Lista: ListaSiNo,
-                    Ayuda: "SI: el producto sale de la lista y se vende al precio base (dejá vacío «Precio nuevo»). NO: queda como está."),
-                new(PerfilPlanilla.EncabezadoControl, TipoColumnaPlanilla.Control),
-            };
             var listas = new Dictionary<string, IReadOnlyList<ValorLista>>(StringComparer.Ordinal)
             {
                 [ListaSiNo] = [new ValorLista(PlantillaCorreccion.SiNo(true)), new ValorLista(PlantillaCorreccion.SiNo(false))],
             };
-            return new ContenidoPlanilla($"Precios de la lista {lista.Nombre}", columnas, filas, PasosLista, listas, Proteger: true);
+            return new ContenidoPlanilla($"Precios de la lista {lista.Nombre}", ColumnasLista, filas, PasosLista, listas, Proteger: true);
         }
 
         private static readonly IReadOnlyList<string> PasosLista =
