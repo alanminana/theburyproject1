@@ -1085,6 +1085,8 @@ public class PrecioService : IPrecioService
                         MargenPorcentaje = anterior.MargenPorcentaje,
                         EsManual = anterior.EsManual,
                         EsVigente = true,
+                        // Vuelve el mismo precio que dejó un lote: conserva su BatchId para que ese lote se pueda deshacer después.
+                        BatchId = anterior.BatchId,
                         CreadoPor = usuario,
                         Notas = $"Reversion evento #{evento.Id}",
                         CreatedAt = now,

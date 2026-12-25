@@ -740,6 +740,34 @@ public class PrecioServiceBatchTests : IDisposable
     }
 
     [Fact]
+    public async Task N02_CambioDirectoSobreLaListaDeshecho_DejaDeshacerElLoteDespues()
+    {
+        var prod = await SeedProductoAsync();
+        var lista = await SeedListaAsync();
+        var aplicado = await CrearBatchAplicadoAsync(prod.Id, lista.Id, precioOriginal: 100m);
+
+        var servicio = ServicioNuevo();
+        var cambio = await servicio.AplicarCambioPrecioDirectoAsync(new TheBuryProject.ViewModels.AplicarCambioPrecioDirectoViewModel
+        {
+            Alcance = "seleccionados", ProductoIdsText = prod.Id.ToString(), ValorPorcentaje = 10m,
+            ListaPrecioId = lista.Id, Motivo = "N-04 sobre el lote"
+        });
+        Assert.True(cambio.Exitoso, cambio.Mensaje);
+        var (deshecho, mensaje, _) = await ServicioNuevo().RevertirCambioPrecioEventoAsync(cambio.CambioPrecioEventoId!.Value);
+        Assert.True(deshecho, mensaje);
+
+        _context.ChangeTracker.Clear();
+        var restaurada = Assert.Single(await VigentesAsync(prod.Id, lista.Id));
+        Assert.Equal((110m, aplicado.Id), (restaurada.Precio, restaurada.BatchId));
+
+        await ServicioNuevo().RevertirBatchAsync(aplicado.Id, "admin", await VersionAsync(aplicado.Id), "vuelta atrás");
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(100m, Assert.Single(await VigentesAsync(prod.Id, lista.Id)).Precio);
+        Assert.Equal(EstadoBatch.Revertido, (await _context.PriceChangeBatches.AsNoTracking().SingleAsync(b => b.Id == aplicado.Id)).Estado);
+    }
+
+    [Fact]
     public async Task N02_Revertir_EnPesos_SinCambiosPosteriores_SigueRestaurando()
     {
         var prod = await SeedProductoAsync();
