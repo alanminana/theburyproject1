@@ -4465,6 +4465,21 @@ desde el listado, aprobar un rechazado y rechazar un verificado en la ficha, y l
 Sin desborde horizontal ni errores de consola. axe-core 4.14.1 con WCAG 2.2 AA (`wcag22aa` se suma a los barridos de
 `scripts/qa`): sin violaciones en esas pantallas ni en los modales.
 
+**Documentos por rol y por acceso directo (QA-005, 2026-12-25).** Se probó en un clon de `TheBuryProjectDb` con dos documentos
+sintéticos que el vendedor subió desde la interfaz. Por rol se revisaron la pestaña Documentación de la ficha del cliente (a 390 y
+1366), las URL directas (listado, vista previa, descarga, alta, `Documento`, plantillas) y los POST de verificar, rechazar y
+eliminar enviados con el token y sin pasar por la interfaz:
+
+- **Gerente:** todo, incluidas las plantillas de documentos.
+- **Vendedor:** el clon venía de una base anterior a P6 y el rol tenía los cuatro permisos. Con ellos veía Aprobar y Rechazar, y los
+  POST se ejecutaban. Se le quitaron desde Seguridad › Permisos de rol: 46 → 42, el mismo conjunto que en una instalación nueva.
+  Después, la ficha muestra solo «Ver» y «Subir», y los tres POST terminan en AccessDenied.
+- **Cajero:** conserva los permisos heredados de la equivalencia de DEF-01, así que ve y ejecuta las tres acciones.
+- **Contador**, sin `clientes.viewdocs`: la pestaña no aparece y todas las URL dan AccessDenied.
+
+Coincide con lo decidido en P6: en una base existente, el sembrador no quita permisos. Si la base de producción no es una instalación
+nueva, hay que quitárselos al Vendedor (y al Cajero, si corresponde) desde Seguridad › Permisos de rol.
+
 **No validado en la app.** `Mora/FichaCliente` (el clon no tiene créditos ni acuerdos; las confirmaciones las cubre
 `e2e-js/mora-confirmaciones.spec.js`), la vista previa de plantilla sin permiso (la cubre su prueba HTTP) y un lector de pantalla
 real. Sigue pendiente la aceptación del propietario.
