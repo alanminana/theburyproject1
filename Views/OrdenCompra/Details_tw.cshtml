@@ -1,300 +1,216 @@
 @model TheBuryProject.ViewModels.OrdenCompraViewModel
-@using TheBuryProject.Models.Enums
 @{
     ViewData["Title"] = $"Orden {Model.Numero}";
 
-    var estadoBadgeClass = OrdenCompraUiHelper.EstadoBadgeClass(Model.Estado);
     var estadoNombre = OrdenCompraUiHelper.EstadoNombre(Model.Estado);
+    // Las acciones salen del mismo cálculo que el listado (OrdenCompraAccionesUi): solo lo que el servidor deja hacer a este usuario.
+    var acciones = OrdenCompraAccionesUi.Para(Model.Estado, PermisosOrdenCompraUi.De(User));
+    var principal = acciones.Principal;
+    var recibe = acciones.Ofrece(AccionOrdenCompra.Recibir);
+    var puedeCancelar = acciones.Ofrece(AccionOrdenCompra.Cancelar);
+    var cancelada = Model.Estado == EstadoOrdenCompra.Cancelada;
+    var terminada = Model.Estado is EstadoOrdenCompra.Recibida or EstadoOrdenCompra.Cancelada;
+    var vencida = OrdenCompraUiHelper.EntregaVencida(Model.Estado, Model.FechaEntregaEstimada, Reloj.HoyComercial());
+    var puedeVerProveedor = User.TienePermiso("proveedores", "view");
 
-    // Las acciones se muestran solo a quien el servidor las deja ejecutar (CambiarEstado: update; Recepcionar: receive).
-    var estadoEditable = Model.Estado != EstadoOrdenCompra.Recibida && Model.Estado != EstadoOrdenCompra.Cancelada;
-    var tienePermisoActualizar = User.TienePermiso("ordenescompra", "update");
-    var tienePermisoRecepcion = User.TienePermiso("ordenescompra", "receive");
-    var puedeCambiarEstado = estadoEditable && tienePermisoActualizar;
-    var puedeRecepcionar = (Model.Estado == EstadoOrdenCompra.Confirmada || Model.Estado == EstadoOrdenCompra.EnTransito) && tienePermisoRecepcion;
     var totalUnidades = Model.Detalles.Sum(d => d.Cantidad);
     var totalRecibidas = Model.Detalles.Sum(d => Math.Min(d.CantidadRecibida, d.Cantidad));
     var totalPendientes = Model.Detalles.Sum(d => Math.Max(d.Cantidad - d.CantidadRecibida, 0));
-    var porcentajeRecepcion = totalUnidades > 0
-        ? (int)Math.Round((double)totalRecibidas / totalUnidades * 100d, MidpointRounding.AwayFromZero)
-        : 0;
-    var hayPendientes = Model.Detalles.Any(d => d.CantidadRecibida < d.Cantidad);
-    var cancelada = Model.Estado == EstadoOrdenCompra.Cancelada;
-    var permisoCancelar = User.TienePermiso("ordenescompra", "cancel");
-    var scrollMinWidth = "40rem";
+    var ar = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+    string Pesos(decimal importe) => "$ " + importe.ToString("N2", ar);
 
-    // Los nombres salen del helper: el selector dice lo mismo que la pastilla y el listado («En tránsito»).
-    var estadoOptions = new[]
+    var enTransitoEnMas = acciones.EsSecundaria(AccionOrdenCompra.MarcarEnTransito);
+    var facturaEnMas = acciones.EsSecundaria(AccionOrdenCompra.RegistrarFactura);
+    var salidas = puedeCancelar || acciones.Ofrece(AccionOrdenCompra.Eliminar);
+}
+
+<div id="ordencompra-detalle" class="erp-legible oc-ficha" data-oc-ficha>
+    @if (TempData["Success"] is string successMsg)
     {
-        EstadoOrdenCompra.Borrador, EstadoOrdenCompra.Enviada, EstadoOrdenCompra.Confirmada,
-        EstadoOrdenCompra.EnTransito, EstadoOrdenCompra.Recibida, EstadoOrdenCompra.Cancelada,
-    }.Select(e => (e, OrdenCompraUiHelper.EstadoNombre(e))).ToArray();
+        <div id="toast-success" class="toast-msg alert-erp alert-erp-success" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <span>@successMsg</span>
+        </div>
+    }
+    @* El error queda a la vista: ordencompra-details.js no lo descarta. *@
+    @if (TempData["Error"] is string errorMsg)
+    {
+        <div id="toast-error" class="alert-erp alert-erp-error" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <span>@errorMsg</span>
+        </div>
+    }
 
-    // Singular o plural según la cantidad, sin «(s)».
-    string Plural(int cantidad, string singular, string plural) => cantidad == 1 ? singular : plural;
-}
-
-<!-- Alerts -->
-@if (TempData["Success"] is string successMsg)
-{
-    <div id="toast-success" role="status" aria-live="polite" class="flex items-center gap-3 p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 mb-3">
-        <span class="material-symbols-outlined">check_circle</span>
-        <p class="text-sm font-medium">@successMsg</p>
-    </div>
-}
-@if (TempData["Error"] is string errorMsg)
-{
-    <div id="toast-error" role="alert" class="flex items-center gap-3 p-3 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 mb-3">
-        <span class="material-symbols-outlined">error</span>
-        <p class="text-sm font-medium">@errorMsg</p>
-    </div>
-}
-
-<!-- Header compacto: breadcrumb + título + estado + acciones + meta + stats -->
-<section class="card-erp-panel p-4 mb-4">
-    <div class="oc-head">
-        <div class="oc-head__title">
-            <nav aria-label="Ruta de navegación" class="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-400">
-                <a asp-action="Index" class="hover:text-primary no-underline transition-colors">Órdenes de compra</a>
-                <span class="material-symbols-outlined text-xs" aria-hidden="true">chevron_right</span>
-                <span class="text-primary">@Model.Numero</span>
-            </nav>
-            <div class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h1 class="text-lg font-bold tracking-tight text-white">Orden @Model.Numero</h1>
-                <span class="@estadoBadgeClass">@estadoNombre</span>
+    <header class="erp-seccion oc-ficha__cabecera">
+        <nav aria-label="Ruta de navegación" class="oc-ficha__ruta">
+            <a asp-action="Index" class="erp-enlace">Órdenes de compra</a>
+            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+            <span aria-current="page">@Model.Numero</span>
+        </nav>
+        <div class="erp-encabezado">
+            <div class="erp-encabezado__texto">
+                <h1 class="erp-encabezado__titulo">Orden @Model.Numero</h1>
+                <span class="@OrdenCompraUiHelper.EstadoBadgeClass(Model.Estado)">@estadoNombre</span>
+                @if (vencida)
+                {
+                    <span class="badge-erp badge-erp-danger">Entrega vencida</span>
+                }
+            </div>
+            <div class="erp-encabezado__acciones">
+                @switch (principal)
+                {
+                    case AccionOrdenCompra.Recibir:
+                        <button type="button" id="btn-recibir" class="btn-erp-primary" aria-controls="recepcion-panel" aria-expanded="false" data-oc-abrir-recepcion>
+                            <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+                            Recibir mercadería
+                        </button>
+                        break;
+                    case AccionOrdenCompra.RegistrarFactura:
+                        <a asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-ordenCompraId="@Model.Id" class="btn-erp-primary">
+                            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                            Registrar factura
+                        </a>
+                        break;
+                    case { } accion when OrdenCompraAccionesUi.Destino(accion) is { } destino:
+                        <form asp-action="CambiarEstado" method="post" id="form-cambiar-estado" data-prevent-double-submit
+                              data-oc-estado="@OrdenCompraUiHelper.EstadoNombre(destino)" data-oc-accion="@OrdenCompraAccionesUi.Texto(accion)"
+                              data-oc-aviso="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, destino, puedeCancelar)">
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="nuevoEstado" value="@((int)destino)" />
+                            <button type="submit" id="btn-cambiar-estado" class="btn-erp-primary">
+                                <span class="material-symbols-outlined" aria-hidden="true">@(destino == EstadoOrdenCompra.Enviada ? "send" : destino == EstadoOrdenCompra.Confirmada ? "task_alt" : "local_shipping")</span>
+                                @OrdenCompraAccionesUi.Texto(accion)
+                            </button>
+                        </form>
+                        break;
+                }
+                <button type="button" class="btn-erp-secondary" popovertarget="oc-mas-acciones">
+                    Más <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                </button>
+                <div id="oc-mas-acciones" class="erp-menu" popover="auto" role="group" aria-label="Más acciones de la orden">
+                    @if (acciones.Ofrece(AccionOrdenCompra.Editar))
+                    {
+                        <a asp-action="Edit" asp-route-id="@Model.Id" class="erp-menu__item">
+                            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                            Editar
+                        </a>
+                    }
+                    @if (enTransitoEnMas)
+                    {
+                        <form asp-action="CambiarEstado" method="post" id="form-marcar-en-transito" data-prevent-double-submit
+                              data-oc-estado="@OrdenCompraUiHelper.EstadoNombre(EstadoOrdenCompra.EnTransito)" data-oc-accion="@OrdenCompraAccionesUi.Texto(AccionOrdenCompra.MarcarEnTransito)"
+                              data-oc-aviso="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, EstadoOrdenCompra.EnTransito, puedeCancelar)">
+                            <input type="hidden" name="id" value="@Model.Id" />
+                            <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.EnTransito)" />
+                            <button type="submit" class="erp-menu__item">
+                                <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
+                                @OrdenCompraAccionesUi.Texto(AccionOrdenCompra.MarcarEnTransito)
+                            </button>
+                        </form>
+                    }
+                    @if (facturaEnMas)
+                    {
+                        <a asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-ordenCompraId="@Model.Id" class="erp-menu__item">
+                            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                            Registrar factura
+                        </a>
+                    }
+                    <button type="button" id="btn-imprimir-orden" class="erp-menu__item">
+                        <span class="material-symbols-outlined" aria-hidden="true">print</span>
+                        Imprimir
+                    </button>
+                    @if (salidas)
+                    {
+                        <hr />
+                        if (puedeCancelar)
+                        {
+                            <form asp-action="CambiarEstado" method="post" id="form-cancelar-orden" data-prevent-double-submit
+                                  data-oc-estado="@OrdenCompraUiHelper.EstadoNombre(EstadoOrdenCompra.Cancelada)"
+                                  data-oc-aviso="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, EstadoOrdenCompra.Cancelada, true)">
+                                <input type="hidden" name="id" value="@Model.Id" />
+                                <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.Cancelada)" />
+                                <button type="submit" class="erp-menu__item erp-menu__item--danger">
+                                    <span class="material-symbols-outlined" aria-hidden="true">block</span>
+                                    Cancelar orden
+                                </button>
+                            </form>
+                        }
+                        if (acciones.Ofrece(AccionOrdenCompra.Eliminar))
+                        {
+                            <a asp-action="Delete" asp-route-id="@Model.Id" class="erp-menu__item erp-menu__item--danger">
+                                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                                Eliminar
+                            </a>
+                        }
+                    }
+                </div>
             </div>
         </div>
-        <div class="oc-head__actions">
-            <a asp-action="Index" class="btn-erp-ghost btn-sm no-underline">
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_back</span>
-                Volver
-            </a>
-            @if (User.TienePermiso("ordenescompra", "update"))
+        <p class="oc-ficha__proveedor">
+            Proveedor:
+            @if (puedeVerProveedor)
             {
-                if (Model.Estado == EstadoOrdenCompra.Borrador || Model.Estado == EstadoOrdenCompra.Enviada)
-                {
-                    <a asp-action="Edit" asp-route-id="@Model.Id" class="btn-erp-ghost btn-sm no-underline">
-                        <span class="material-symbols-outlined text-sm" aria-hidden="true">edit</span>
-                        Editar
-                    </a>
-                }
-                else
-                {
-                    <span class="btn-erp-ghost btn-sm opacity-60 cursor-not-allowed"
-                          aria-disabled="true"
-                          title="Solo se pueden editar órdenes en estado Borrador o Enviada">
-                        <span class="material-symbols-outlined text-sm" aria-hidden="true">edit</span>
-                        Editar
-                    </span>
-                }
-            }
-            @if (User.TienePermiso("cuentasporpagar", "createinvoice") && Model.Estado != EstadoOrdenCompra.Cancelada && Model.Estado != EstadoOrdenCompra.Borrador)
-            {
-                <a asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-ordenCompraId="@Model.Id" class="btn-erp-ghost btn-sm no-underline">
-                    <span class="material-symbols-outlined text-sm" aria-hidden="true">receipt_long</span>
-                    Registrar factura
-                </a>
-            }
-            <button type="button" id="btn-imprimir-orden" class="btn-erp-ghost btn-sm">
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">print</span>
-                Imprimir
-            </button>
-            @if (puedeRecepcionar)
-            {
-                <a href="#recepcion-panel" class="btn-erp-primary btn-sm no-underline">
-                    <span class="material-symbols-outlined text-sm" aria-hidden="true">inventory_2</span>
-                    Recepcionar
-                </a>
-            }
-        </div>
-    </div>
-
-    <dl class="oc-meta mt-3">
-        <div>
-            <dt>Proveedor</dt>
-            <dd>@(Model.ProveedorNombre ?? "—")</dd>
-        </div>
-        <div>
-            <dt>Fecha de emisión</dt>
-            <dd>@Model.FechaEmision.ToString("dd/MM/yyyy")</dd>
-        </div>
-        <div>
-            <dt>Entrega estimada</dt>
-            <dd>@(Model.FechaEntregaEstimada?.ToString("dd/MM/yyyy") ?? "No definida")</dd>
-        </div>
-        <div>
-            <dt>Fecha de recepción</dt>
-            @if (Model.FechaRecepcion.HasValue)
-            {
-                <dd class="text-emerald-400">@Model.FechaRecepcion.Value.AHoraComercial().ToString("dd/MM/yyyy")</dd>
+                <a asp-controller="Proveedor" asp-action="Details" asp-route-id="@Model.ProveedorId" class="erp-enlace">@(Model.ProveedorNombre ?? "—")</a>
             }
             else
             {
-                <dd class="text-slate-400 italic">Pendiente</dd>
+                <strong>@(Model.ProveedorNombre ?? "—")</strong>
             }
-        </div>
-    </dl>
-
-    @if (!string.IsNullOrWhiteSpace(Model.Observaciones))
-    {
-        <p class="mt-2 text-xs text-slate-400">
-            <span class="font-bold uppercase tracking-wider">Observaciones:</span>
-            <span class="text-slate-300">@Model.Observaciones</span>
         </p>
-    }
+        @if (principal == null && !puedeCancelar && !terminada)
+        {
+            <p class="oc-ficha__nota">Tu usuario no tiene permiso para cambiar el estado de esta orden.</p>
+        }
+    </header>
 
-    <div class="oc-stat-strip mt-3" style="--oc-stats: 4;">
-        <div class="oc-stat">
-            <span class="oc-stat__label">Productos</span>
-            <p class="oc-stat__value">@Model.Detalles.Count</p>
-            <p class="oc-stat__sub">@totalUnidades @Plural(totalUnidades, "unidad solicitada", "unidades solicitadas")</p>
-        </div>
-        <div class="oc-stat">
-            <span class="oc-stat__label">Recepción</span>
-            <p class="oc-stat__value">@porcentajeRecepcion%</p>
-            <p class="oc-stat__sub">@totalRecibidas de @totalUnidades recepcionadas</p>
-        </div>
-        <div class="oc-stat">
-            <span class="oc-stat__label">@(cancelada ? "Pendiente cancelado" : "Pendientes")</span>
-            <p class="oc-stat__value">@totalPendientes</p>
-            <p class="oc-stat__sub">@(cancelada ? Plural(totalPendientes, "unidad que ya no se recibirá", "unidades que ya no se recibirán") : Plural(totalPendientes, "unidad por ingresar", "unidades por ingresar"))</p>
-        </div>
-        <div class="oc-stat">
-            <span class="oc-stat__label">Total ordenado</span>
-            <p class="oc-stat__value oc-stat__value--accent">$ @Model.Total.ToString("N2")</p>
-            <p class="oc-stat__sub">impuestos y descuentos incluidos</p>
-        </div>
-    </div>
-</section>
-
-<div class="oc-details-grid grid grid-cols-1 gap-4 lg:grid-cols-3">
-    <!-- Products Table Section -->
-    <section class="lg:col-span-2 card-erp-panel flex flex-col"
-             data-oc-scroll
-             style="--oc-scroll-min-width: @scrollMinWidth; --oc-scroll-fade-light: color-mix(in srgb, var(--pal-neutral-50) 98%, transparent); --oc-scroll-fade-dark: color-mix(in srgb, var(--pal-neutral-925) 95%, transparent);">
-        <div class="px-4 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-                <span class="material-symbols-outlined text-primary" aria-hidden="true">list_alt</span>
-                <h2 class="text-base font-bold text-white">Productos de la orden</h2>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <span class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold uppercase tracking-wide border-slate-700 bg-slate-800 text-slate-300">
-                    @Model.Detalles.Count @Plural(Model.Detalles.Count, "producto", "productos")
-                </span>
-                @if (hayPendientes && cancelada)
-                {
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 border border-slate-700 text-xs font-bold uppercase">
-                        @totalPendientes @Plural(totalPendientes, "cancelado", "cancelados")
-                    </span>
-                }
-                else if (hayPendientes)
-                {
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-primary/10 text-primary border border-primary/20 text-xs font-bold uppercase">
-                        @totalPendientes @Plural(totalPendientes, "pendiente", "pendientes")
-                    </span>
-                }
-                else if (Model.Detalles.Any())
-                {
-                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-xs font-bold uppercase">
-                        Recepción completa
-                    </span>
-                }
-            </div>
-        </div>
-        <div data-oc-scroll-hint
-             class="mx-4 mt-3 flex items-center justify-between gap-3 rounded-lg border px-3 py-2 text-xs border-slate-700 bg-slate-800/60 text-slate-300"
-             hidden>
-            <div class="flex items-center gap-2 font-semibold">
-                <span class="material-symbols-outlined text-base text-primary" aria-hidden="true">swipe</span>
-                <span id="ordencompra-details-scroll-hint">Deslizá la tabla para ver todos los importes</span>
-            </div>
-            <span class="rounded-full px-2 py-1 text-[11px] font-bold uppercase tracking-wide bg-slate-900/80 text-slate-400">
-                Scroll horizontal
-            </span>
-        </div>
-        <div class="relative" data-oc-scroll-shell>
-            <div data-oc-scroll-fade="left"
-                 class="pointer-events-none absolute inset-y-0 left-0 z-10 w-5"
-                 hidden></div>
-            <div data-oc-scroll-fade="right"
-                 class="pointer-events-none absolute inset-y-0 right-0 z-10 w-8"
-                 hidden></div>
-            <div data-oc-scroll-region
-                 class="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-50 dark:focus-visible:ring-offset-background-dark"
-                 role="region"
-                 aria-label="Detalle de productos de la orden"
-                 aria-describedby="ordencompra-details-scroll-hint"
-                 tabindex="0">
-                <table data-oc-scroll-table class="ocd-products-table @(puedeRecepcionar ? "ocd-products-table--recepcion" : "") w-full text-left border-collapse">
-                    <caption class="oc-visually-hidden">Productos incluidos en la orden de compra y estado de recepción.</caption>
-                    <thead>
-                        <tr class="bg-slate-800/50">
-                            <th scope="col" class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800">Producto</th>
-                            <th scope="col" class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800 text-center">Cantidad</th>
-                            <th scope="col" class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800 text-center">Recibida</th>
-                            @if (puedeRecepcionar)
-                            {
-                                <th scope="col" class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800 text-center">Pendiente</th>
-                            }
-                            <th scope="col" class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800 text-right">Precio unitario</th>
-                            <th scope="col" class="text-xs font-semibold text-slate-400 uppercase tracking-wider border-b border-slate-800 text-right">Subtotal</th>
-                            @if (puedeRecepcionar)
-                            {
-                                <th scope="col" class="text-xs font-bold text-primary uppercase tracking-wider border-b border-slate-800 text-right">A recepcionar</th>
-                            }
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-800">
-                        @if (Model.Detalles.Any())
-                        {
+    <div class="oc-ficha__cuerpo">
+        <section class="erp-seccion oc-ficha__productos" aria-labelledby="oc-productos-titulo">
+            <h2 id="oc-productos-titulo" class="erp-seccion__titulo">Productos</h2>
+            @if (recibe)
+            {
+                <p class="oc-ficha__nota" data-oc-recibo>
+                    Cargá en «Recibo ahora» solo las unidades que llegaron. El stock cambia al confirmar; si falta algo, la orden queda esperando el resto.
+                </p>
+            }
+            @if (Model.Detalles.Any())
+            {
+                <div class="oc-ficha__tabla" role="region" aria-labelledby="oc-productos-titulo" tabindex="0">
+                    <table class="erp-tabla oc-ficha__lista" data-erp-cards>
+                        <thead>
+                            <tr>
+                                <th scope="col" data-card="title">Producto</th>
+                                @if (recibe)
+                                {
+                                    <th scope="col" class="erp-tabla__num" data-oc-recibo>Recibo ahora</th>
+                                }
+                                <th scope="col" class="erp-tabla__num" data-card="third">Pedidas</th>
+                                <th scope="col" class="erp-tabla__num" data-card="third">Recibidas</th>
+                                <th scope="col" class="erp-tabla__num" data-card="third">@(cancelada ? "Sin recibir" : "Faltan")</th>
+                                <th scope="col" class="erp-tabla__num" data-card="half">Precio</th>
+                                <th scope="col" class="erp-tabla__num" data-card="half">Subtotal</th>
+                            </tr>
+                        </thead>
+                        <tbody>
                             @for (int i = 0; i < Model.Detalles.Count; i++)
                             {
                                 var d = Model.Detalles[i];
                                 var pendiente = Math.Max(d.Cantidad - d.CantidadRecibida, 0);
-                                <tr class="hover:bg-slate-800/30 transition-colors">
+                                <tr>
                                     <td>
-                                        @if (puedeRecepcionar)
-                                        {
-                                            <input type="hidden" form="form-recepcionar" name="detalles[@i].DetalleId" value="@d.Id" />
-                                            <input type="hidden" form="form-recepcionar" name="detalles[@i].ProductoId" value="@d.ProductoId" />
-                                        }
-                                        <p class="text-sm font-bold text-slate-100">@d.ProductoNombre</p>
+                                        <strong>@d.ProductoNombre</strong>
                                         @if (!string.IsNullOrEmpty(d.ProductoCodigo))
                                         {
-                                            <p class="text-xs text-primary font-mono">SKU: @d.ProductoCodigo</p>
+                                            <span class="oc-ficha__codigo">Código @d.ProductoCodigo</span>
                                         }
                                     </td>
-                                    <td class="text-center text-sm font-medium text-white">@d.Cantidad</td>
-                                    <td class="text-center">
-                                        @if (d.CantidadRecibida >= d.Cantidad && d.Cantidad > 0)
-                                        {
-                                            <span class="px-2 py-0.5 rounded bg-emerald-900/30 text-emerald-400 text-xs font-bold">@d.CantidadRecibida</span>
-                                        }
-                                        else if (d.CantidadRecibida > 0)
-                                        {
-                                            <span class="px-2 py-0.5 rounded bg-amber-900/30 text-amber-400 text-xs font-bold">@d.CantidadRecibida</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="px-2 py-0.5 rounded bg-slate-800 text-slate-400 text-xs font-bold">@d.CantidadRecibida</span>
-                                        }
-                                    </td>
-                                    @if (puedeRecepcionar)
+                                    @if (recibe)
                                     {
-                                        <td class="text-center text-sm font-medium @(pendiente <= 0 ? "text-emerald-500" : "text-amber-500")">@pendiente</td>
-                                    }
-                                    <td class="text-right text-sm font-medium text-slate-300">$ @d.PrecioUnitario.ToString("N2")</td>
-                                    <td class="text-right text-sm font-bold text-white">$ @d.Subtotal.ToString("N2")</td>
-                                    @if (puedeRecepcionar)
-                                    {
-                                        <td class="text-right w-28">
+                                        <td class="erp-tabla__num" data-oc-recibo>
+                                            <input type="hidden" form="form-recepcionar" name="detalles[@i].DetalleId" value="@d.Id" />
+                                            <input type="hidden" form="form-recepcionar" name="detalles[@i].ProductoId" value="@d.ProductoId" />
                                             @if (pendiente <= 0)
                                             {
-                                                <input type="number" form="form-recepcionar"
-                                                       name="detalles[@i].CantidadARecepcionar"
-                                                       value="0" disabled
-                                                       aria-label="Cantidad a recepcionar de @d.ProductoNombre no disponible"
-                                                       class="w-full rounded-lg border px-3 py-1.5 text-right text-sm text-slate-400 cursor-not-allowed border-slate-800 bg-slate-900/50" />
+                                                <span class="oc-ficha__completo">Completo</span>
                                             }
                                             else
                                             {
@@ -304,173 +220,116 @@
                                                        inputmode="numeric"
                                                        data-pendiente="@pendiente"
                                                        aria-label="Cantidad a recepcionar de @d.ProductoNombre"
-                                                       class="input-recepcion w-full rounded-lg border px-3 py-1.5 text-right text-sm focus:border-primary focus:ring-2 focus:ring-primary/40 border-slate-700 bg-slate-800 text-white" />
+                                                       class="input-erp input-recepcion" />
                                             }
                                         </td>
                                     }
+                                    <td class="erp-tabla__num">@d.Cantidad</td>
+                                    <td class="erp-tabla__num">@d.CantidadRecibida</td>
+                                    <td class="erp-tabla__num">@pendiente</td>
+                                    <td class="erp-tabla__num">@Pesos(d.PrecioUnitario)</td>
+                                    <td class="erp-tabla__num">@Pesos(d.Subtotal)</td>
                                 </tr>
                             }
+                        </tbody>
+                    </table>
+                </div>
+            }
+            else
+            {
+                <div class="erp-vacio">
+                    <p class="erp-vacio__titulo">Esta orden no tiene productos</p>
+                </div>
+            }
+
+            @if (recibe)
+            {
+                @* Los campos «Recibo ahora» de la tabla se asocian con form="form-recepcionar". *@
+                <form asp-action="Recepcionar" asp-route-id="@Model.Id" method="post" id="form-recepcionar" data-prevent-double-submit>
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
+                </form>
+            }
+        </section>
+
+        <div class="oc-ficha__lateral">
+            <section class="erp-seccion" aria-labelledby="oc-datos-titulo">
+                <h2 id="oc-datos-titulo" class="erp-seccion__titulo">Datos de la orden</h2>
+                <dl class="erp-datos erp-datos--renglones">
+                    <div><dt>Emitida</dt><dd>@Model.FechaEmision.ToString("dd/MM/yyyy")</dd></div>
+                    <div><dt>Entrega estimada</dt><dd>@(Model.FechaEntregaEstimada?.ToString("dd/MM/yyyy") ?? "Sin fecha")</dd></div>
+                    <div>
+                        <dt>Fecha de recepción</dt>
+                        @if (Model.FechaRecepcion.HasValue)
+                        {
+                            <dd class="text-emerald-400">@Model.FechaRecepcion.Value.AHoraComercial().ToString("dd/MM/yyyy")</dd>
                         }
                         else
                         {
-                            <tr>
-                                <td colspan="@(puedeRecepcionar ? 7 : 5)" class="px-6 py-10 text-center">
-                                    <div class="flex flex-col items-center gap-2 text-slate-400">
-                                        <span class="material-symbols-outlined text-3xl" aria-hidden="true">inbox</span>
-                                        <p class="text-sm font-medium">No hay productos en esta orden</p>
-                                    </div>
-                                </td>
-                            </tr>
+                            <dd>Todavía no se recibió</dd>
                         }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-        @if (Model.Detalles.Any())
-        {
-            <div class="mt-auto border-t border-slate-800 bg-slate-800/20 px-4 py-3">
-                <div class="flex flex-wrap items-center justify-end gap-x-6 gap-y-1 text-sm">
-                    <span class="text-slate-400">Subtotal <span class="ml-1 font-bold text-white">$ @Model.Subtotal.ToString("N2")</span></span>
+                    </div>
+                    <div><dt>Unidades pedidas</dt><dd>@totalUnidades</dd></div>
+                    <div><dt>Recibidas</dt><dd>@totalRecibidas</dd></div>
+                    <div><dt>@(cancelada ? "Ya no se reciben" : "Faltan")</dt><dd>@totalPendientes</dd></div>
+                </dl>
+                @if (cancelada && totalRecibidas > 0)
+                {
+                    <p class="oc-ficha__nota">Lo que se recibió antes de cancelarla quedó en el stock.</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.Observaciones))
+                {
+                    <p class="oc-ficha__observaciones"><strong>Observaciones:</strong> @Model.Observaciones</p>
+                }
+            </section>
+
+            <section class="erp-seccion" aria-labelledby="oc-importes-titulo">
+                <h2 id="oc-importes-titulo" class="erp-seccion__titulo">Importes</h2>
+                <dl class="erp-datos erp-datos--renglones">
+                    <div><dt>Subtotal</dt><dd>@Pesos(Model.Subtotal)</dd></div>
                     @if (Model.Descuento > 0)
                     {
-                        <span class="text-slate-400">Descuento <span class="ml-1 font-bold text-rose-400">- $ @Model.Descuento.ToString("N2")</span></span>
+                        <div><dt>Descuento</dt><dd>- @Pesos(Model.Descuento)</dd></div>
                     }
                     @if (Model.Iva > 0)
                     {
-                        <span class="text-slate-400">IVA incluido <span class="ml-1 font-bold text-white">$ @Model.Iva.ToString("N2")</span></span>
+                        <div><dt>IVA incluido</dt><dd>@Pesos(Model.Iva)</dd></div>
                     }
-                    <span class="text-slate-400">Total <span class="ml-1 text-lg font-black text-primary">$ @Model.Total.ToString("N2")</span></span>
-                </div>
-            </div>
-        }
-    </section>
+                </dl>
+                <p class="erp-total oc-ficha__total">
+                    <span class="erp-total__etiqueta">Total</span>
+                    <strong class="erp-total__importe">@Pesos(Model.Total)</strong>
+                </p>
+            </section>
+        </div>
+    </div>
 
-    <aside class="oc-details-aside flex h-fit flex-col gap-4 lg:sticky lg:top-4">
-    @if (puedeRecepcionar)
+    @if (recibe)
     {
-        <!-- Recepción de mercadería (los inputs de la tabla se asocian con form="form-recepcionar") -->
-        <form asp-action="Recepcionar" asp-route-id="@Model.Id" method="post" id="form-recepcionar" data-prevent-double-submit>
-            @Html.AntiForgeryToken()
-            <input type="hidden" name="id" value="@Model.Id" />
-            <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
-        </form>
-        <section id="recepcion-panel" data-total-pendiente="@totalPendientes" class="card-erp-panel p-4 scroll-mt-4">
-            <h2 class="text-base font-bold text-white flex items-center gap-2">
-                <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">fact_check</span>
-                Recepcionar mercadería
-            </h2>
-            <p class="mt-2 text-xs text-slate-300">
-                Cargá en la tabla únicamente las unidades que efectivamente ingresaron.
-                <span class="font-semibold text-white">Esto actualiza el stock inmediatamente.</span>
-            </p>
-
-            <div class="oc-stat-strip mt-3" style="--oc-stats: 3;">
-                <div class="oc-stat">
-                    <span class="oc-stat__label">Con carga</span>
-                    <p id="lbl-productos-seleccionados" class="oc-stat__value">0</p>
-                    <p class="oc-stat__sub">productos</p>
-                </div>
-                <div class="oc-stat">
-                    <span class="oc-stat__label">A ingresar</span>
-                    <p id="lbl-ingresar" class="oc-stat__value oc-stat__value--accent">0</p>
-                    <p class="oc-stat__sub">unidades</p>
-                </div>
-                <div class="oc-stat">
-                    <span class="oc-stat__label">Restante</span>
-                    <p id="lbl-pendientes" data-initial="@totalPendientes" class="oc-stat__value">@totalPendientes</p>
-                    <p class="oc-stat__sub">pendientes</p>
+        @* La barra de la recepción es lo último de la pantalla, fija al pie mientras se recibe (erp-barra-accion). *@
+        <section id="recepcion-panel" class="erp-barra-accion oc-recepcion" data-total-pendiente="@totalPendientes" aria-labelledby="oc-recepcion-titulo" data-oc-recibo>
+            <div class="oc-recepcion__resumen">
+                <h3 id="oc-recepcion-titulo" class="oc-recepcion__titulo">Recibir mercadería</h3>
+                <dl class="oc-recepcion__cuenta">
+                    <div><dt>Unidades que recibís</dt><dd id="lbl-ingresar">0</dd></div>
+                    <div><dt>Productos</dt><dd id="lbl-productos-seleccionados">0</dd></div>
+                    <div><dt>Siguen faltando</dt><dd id="lbl-pendientes" data-initial="@totalPendientes">@totalPendientes</dd></div>
+                </dl>
+                <div id="recepcionar-feedback" class="oc-recepcion__aviso" hidden role="alert" aria-live="polite">
+                    <span id="recepcionar-feedback-icon" class="material-symbols-outlined" aria-hidden="true">error</span>
+                    <p id="recepcionar-feedback-text"></p>
                 </div>
             </div>
-
-            <div class="mt-3 rounded-xl border border-slate-800 bg-slate-800/40 p-3">
-                <div class="flex items-center justify-between gap-3">
-                    <span class="text-xs font-bold uppercase tracking-[0.14em] text-slate-400">Avance de esta recepción</span>
-                    <span id="recepcionar-progress-text" class="text-sm font-bold text-white">0%</span>
-                </div>
-                <div class="mt-2 h-2 overflow-hidden rounded-full bg-slate-800">
-                    <div id="recepcionar-progress-bar" class="h-full rounded-full bg-primary transition-all duration-200" style="width: 0%;"></div>
-                </div>
+            <div class="erp-barra-accion__botones">
+                <button type="button" id="btn-cerrar-recepcion" class="btn-erp-ghost">Cerrar sin recibir</button>
+                <button type="button" id="btn-recibir-todo" class="btn-erp-secondary">Recibir todo lo que falta</button>
+                <button type="submit" form="form-recepcionar" id="btn-confirmar" class="btn-erp-primary">
+                    <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                    Confirmar recepción
+                </button>
             </div>
-
-            <div id="recepcionar-feedback"
-                 class="mt-3 hidden items-start gap-3 rounded-lg border px-4 py-3 text-sm"
-                 hidden role="alert" aria-live="polite">
-                <span id="recepcionar-feedback-icon" class="material-symbols-outlined text-base" aria-hidden="true">error</span>
-                <p id="recepcionar-feedback-text" class="font-medium"></p>
-            </div>
-
-            <button type="submit" form="form-recepcionar" id="btn-confirmar"
-                    class="mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-bold text-white shadow-lg shadow-primary/30 transition-all hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
-                <span class="material-symbols-outlined text-lg" aria-hidden="true">check_circle</span>
-                Confirmar recepción
-            </button>
-            <p class="mt-3 text-xs leading-relaxed text-slate-400">
-                Si ingresás menos unidades que las pendientes, la orden queda disponible para futuras recepciones.
-            </p>
         </section>
     }
-
-    <!-- Status Update Panel -->
-    <section class="card-erp-panel p-4 flex flex-col gap-3">
-        <div>
-            <h2 class="text-base font-bold text-white flex items-center gap-2">
-                <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">sync</span>
-                Cambiar estado
-            </h2>
-        </div>
-        @if (puedeCambiarEstado)
-        {
-            <form asp-action="CambiarEstado" method="post" id="form-cambiar-estado" class="flex flex-col gap-3" data-prevent-double-submit>
-                @Html.AntiForgeryToken()
-                <input type="hidden" name="id" value="@Model.Id" />
-                <div class="flex flex-col gap-1.5">
-                    <label for="select-estado" class="text-xs font-semibold text-slate-400 uppercase">Nuevo estado</label>
-                    <div class="relative">
-                        <select name="nuevoEstado" id="select-estado"
-                                aria-describedby="estado-ayuda"
-                                class="w-full bg-slate-800 border border-slate-700 rounded-lg h-10 text-sm appearance-none px-3 focus:ring-primary focus:border-primary text-white">
-                            @foreach (var opt in estadoOptions.Where(o => o.Item1 == Model.Estado || (OrdenCompraTransiciones.EsValida(Model.Estado, o.Item1) && o.Item1 != EstadoOrdenCompra.Recibida && (o.Item1 != EstadoOrdenCompra.Cancelada || permisoCancelar))))
-                            {
-                                <option value="@((int)opt.Item1)" selected="@(opt.Item1 == Model.Estado)">@opt.Item2</option>
-                            }
-                        </select>
-                        <span class="material-symbols-outlined absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400" aria-hidden="true">expand_more</span>
-                    </div>
-                </div>
-                <button type="submit" id="btn-cambiar-estado"
-                        class="inline-flex w-full items-center justify-center gap-2 bg-primary/10 text-primary border border-primary/20 font-bold h-10 rounded-lg hover:bg-primary hover:text-white transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-900">
-                    <span class="material-symbols-outlined text-sm" aria-hidden="true">published_with_changes</span>
-                    Actualizar estado
-                </button>
-                <p id="estado-ayuda" class="text-xs text-slate-400">
-                    El sistema pide confirmación antes de aplicar el cambio. Los estados solo avanzan: después no se puede volver al anterior.
-                </p>
-                @if (totalRecibidas > 0 && permisoCancelar)
-                {
-                    <p id="estado-ayuda-cancelar" class="text-xs text-amber-400">
-                        Si cancelás esta orden, @Plural(totalRecibidas, "la unidad ya recepcionada queda", $"las {totalRecibidas} unidades ya recepcionadas quedan") en stock (no se revierte el ingreso) y @Plural(totalPendientes, "la unidad pendiente no se recibirá", $"las {totalPendientes} pendientes no se recibirán").
-                    </p>
-                }
-            </form>
-        }
-        else
-        {
-            <div class="flex items-center gap-3 p-3 rounded-lg bg-slate-800 border border-slate-700">
-                <span class="material-symbols-outlined text-slate-400" aria-hidden="true">lock</span>
-                <p class="text-sm text-slate-400">
-                    @if (estadoEditable)
-                    {
-                        <text>Tu usuario no tiene permiso para cambiar el estado de esta orden.</text>
-                    }
-                    else
-                    {
-                        <text>Esta orden está <strong>@estadoNombre</strong> y no permite cambios de estado.</text>
-                    }
-                </p>
-            </div>
-        }
-    </section>
-    </aside>
 </div>
 
 @section Styles {
@@ -478,6 +337,5 @@
 }
 
 @section Scripts {
-    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
     <script src="~/js/ordencompra-details.js" asp-append-version="true"></script>
 }

@@ -98,17 +98,17 @@ namespace TheBuryProject.Services
         }
 
         /// <summary>
-        /// COM-S-006: una orden nueva solo puede nacer en un estado inicial del circuito (Borrador, Enviada, Confirmada o
-        /// Cancelada, los que ofrece el formulario), sin recepción previa: EnTransito y Recibida solo se alcanzan
-        /// recorriendo el circuito (Recepcionar ingresa el stock), y CantidadRecibida/FechaRecepcion no vienen del cliente.
+        /// COM-S-006 y D3: una orden nueva nace en Borrador o, si ya se la mandaron al proveedor (la casilla del formulario),
+        /// Enviada. Los demás estados solo se alcanzan recorriendo el circuito: confirmarla, ponerla en tránsito, recibirla
+        /// (Recepcionar ingresa el stock) o cancelarla. CantidadRecibida/FechaRecepcion no vienen del cliente.
         /// Además, cantidades, precios y descuento deben ser coherentes (un descuento negativo subiría el total).
         /// </summary>
         private static void PrepararOrdenNueva(OrdenCompra ordenCompra)
         {
-            if (ordenCompra.Estado is EstadoOrdenCompra.EnTransito or EstadoOrdenCompra.Recibida)
+            if (ordenCompra.Estado is not (EstadoOrdenCompra.Borrador or EstadoOrdenCompra.Enviada))
             {
                 throw new InvalidOperationException(
-                    "Una orden nueva no puede crearse En tránsito ni Recibida: avance el estado desde el circuito y registre la recepción.");
+                    "Una orden nueva se crea como Borrador o, si ya se la mandaste al proveedor, como Enviada. Los demás estados se alcanzan desde la ficha de la orden.");
             }
 
             ordenCompra.FechaRecepcion = null;
@@ -357,29 +357,16 @@ namespace TheBuryProject.Services
 
         #region Búsqueda
 
-        public async Task<IEnumerable<OrdenCompra>> SearchAsync(
-            string? searchTerm = null,
-            int? proveedorId = null,
-            EstadoOrdenCompra? estado = null,
-            DateTime? fechaDesde = null,
-            DateTime? fechaHasta = null,
-            string? orderBy = null,
-            string? orderDirection = "asc",
-            int? marcaId = null,
-            string? productoTerm = null)
+        /// <summary>Órdenes por página del listado (D8: de a 25, como Cuentas por pagar).</summary>
+        public const int TamanoPaginaListado = 25;
+
+        public async Task<OrdenesCompraPagina> SearchAsync(OrdenCompraFilterViewModel? filtro = null)
         {
-            var query = _context.OrdenesCompra
-                .AsNoTracking()
-                .Include(o => o.Proveedor)
-                .Include(o => o.Detalles.Where(d => !d.IsDeleted))
-                    .ThenInclude(d => d.Producto)
-                        .ThenInclude(p => p!.Marca)
-                .AsSplitQuery()
-                .AsQueryable();
+            filtro ??= new OrdenCompraFilterViewModel();
+            var query = _context.OrdenesCompra.AsNoTracking().Where(o => !o.IsDeleted);
 
-            query = query.Where(o => !o.IsDeleted);
-
-            if (!string.IsNullOrWhiteSpace(searchTerm))
+            var searchTerm = filtro.SearchTerm?.Trim();
+            if (!string.IsNullOrEmpty(searchTerm))
             {
                 query = query.Where(o =>
                     o.Numero.Contains(searchTerm) ||
@@ -388,40 +375,90 @@ namespace TheBuryProject.Services
                     (o.Observaciones != null && o.Observaciones.Contains(searchTerm)));
             }
 
-            if (marcaId.HasValue)
-                query = query.Where(o => o.Detalles.Any(d => !d.IsDeleted && d.Producto != null && d.Producto.MarcaId == marcaId.Value));
+            if (filtro.MarcaId is { } marcaId)
+                query = query.Where(o => o.Detalles.Any(d => !d.IsDeleted && d.Producto != null && d.Producto.MarcaId == marcaId));
 
-            if (!string.IsNullOrWhiteSpace(productoTerm))
+            var productoTerm = filtro.ProductoTerm?.Trim();
+            if (!string.IsNullOrEmpty(productoTerm))
             {
-                var termino = productoTerm.Trim();
                 query = query.Where(o => o.Detalles.Any(d => !d.IsDeleted && d.Producto != null &&
-                    (d.Producto.Nombre.Contains(termino) || d.Producto.Codigo.Contains(termino))));
+                    (d.Producto.Nombre.Contains(productoTerm) || d.Producto.Codigo.Contains(productoTerm))));
             }
 
-            if (proveedorId.HasValue)
-                query = query.Where(o => o.ProveedorId == proveedorId.Value);
+            if (filtro.ProveedorId is { } proveedorId)
+                query = query.Where(o => o.ProveedorId == proveedorId);
 
-            if (estado.HasValue)
-                query = query.Where(o => o.Estado == estado.Value);
+            if (filtro.FechaDesde is { } fechaDesde)
+                query = query.Where(o => o.FechaEmision >= fechaDesde);
 
-            if (fechaDesde.HasValue)
-                query = query.Where(o => o.FechaEmision >= fechaDesde.Value);
+            if (filtro.FechaHasta is { } fechaHasta)
+                query = query.Where(o => o.FechaEmision <= fechaHasta);
 
-            if (fechaHasta.HasValue)
-                query = query.Where(o => o.FechaEmision <= fechaHasta.Value);
-
-            query = orderBy?.ToLower() switch
+            // Entrega vencida: espera mercadería y su fecha estimada ya pasó (mismo criterio que la marca de la fila).
+            if (filtro.SoloVencidas)
             {
-                "numero" => orderDirection == "desc" ? query.OrderByDescending(o => o.Numero) : query.OrderBy(o => o.Numero),
-                "proveedor" => orderDirection == "desc" ? query.OrderByDescending(o => o.Proveedor.RazonSocial) : query.OrderBy(o => o.Proveedor.RazonSocial),
-                "fechaemision" => orderDirection == "desc" ? query.OrderByDescending(o => o.FechaEmision) : query.OrderBy(o => o.FechaEmision),
-                "estado" => orderDirection == "desc" ? query.OrderByDescending(o => o.Estado) : query.OrderBy(o => o.Estado),
-                "total" => orderDirection == "desc" ? query.OrderByDescending(o => o.Total) : query.OrderBy(o => o.Total),
+                var hoy = RelojComercial.Sistema.InicioDiaComercial;
+                query = query.Where(o => EsperandoMercaderia.Contains(o.Estado)
+                    && o.FechaEntregaEstimada != null && o.FechaEntregaEstimada < hoy);
+            }
+
+            // Los conteos de los filtros rápidos llevan los demás filtros, pero no el estado.
+            var porEstado = await query.GroupBy(o => o.Estado)
+                .Select(g => new { Estado = g.Key, Cantidad = g.Count() })
+                .ToDictionaryAsync(x => x.Estado, x => x.Cantidad);
+            int Contar(params EstadoOrdenCompra[] estados) => estados.Sum(e => porEstado.GetValueOrDefault(e));
+            var conteos = new ConteosOrdenesCompra(
+                Todas: porEstado.Values.Sum(),
+                PorEnviar: Contar(EstadoOrdenCompra.Borrador),
+                Esperando: Contar(EsperandoMercaderia),
+                Recibidas: Contar(EstadoOrdenCompra.Recibida),
+                Canceladas: Contar(EstadoOrdenCompra.Cancelada));
+
+            query = filtro.Vista switch
+            {
+                VistaOrdenesCompra.PorEnviar => query.Where(o => o.Estado == EstadoOrdenCompra.Borrador),
+                VistaOrdenesCompra.Esperando => query.Where(o => EsperandoMercaderia.Contains(o.Estado)),
+                VistaOrdenesCompra.Recibidas => query.Where(o => o.Estado == EstadoOrdenCompra.Recibida),
+                VistaOrdenesCompra.Canceladas => query.Where(o => o.Estado == EstadoOrdenCompra.Cancelada),
+                _ => query
+            };
+
+            if (filtro.Estado is { } estado)
+                query = query.Where(o => o.Estado == estado);
+
+            var total = await query.CountAsync();
+            // D2: sin las canceladas, sobre todo lo filtrado. Los importes se suman acá: Sqlite (pruebas) no suma decimales en la consulta.
+            var importes = await query.Where(o => o.Estado != EstadoOrdenCompra.Cancelada).Select(o => o.Total).ToListAsync();
+
+            var paginas = Math.Max(1, (int)Math.Ceiling(total / (double)TamanoPaginaListado));
+            var pagina = Math.Clamp(filtro.PageNumber, 1, paginas);
+
+            var desc = string.Equals(filtro.OrderDirection, "desc", StringComparison.OrdinalIgnoreCase);
+            IOrderedQueryable<OrdenCompra> ordenada = filtro.OrderBy?.ToLowerInvariant() switch
+            {
+                "numero" => desc ? query.OrderByDescending(o => o.Numero) : query.OrderBy(o => o.Numero),
+                "proveedor" => desc ? query.OrderByDescending(o => o.Proveedor.RazonSocial) : query.OrderBy(o => o.Proveedor.RazonSocial),
+                "fechaemision" => desc ? query.OrderByDescending(o => o.FechaEmision) : query.OrderBy(o => o.FechaEmision),
+                "estado" => desc ? query.OrderByDescending(o => o.Estado) : query.OrderBy(o => o.Estado),
+                "total" => desc ? query.OrderByDescending(o => o.Total) : query.OrderBy(o => o.Total),
                 _ => query.OrderByDescending(o => o.FechaEmision)
             };
 
-            return await query.ToListAsync();
+            var items = await ordenada.ThenByDescending(o => o.Id)
+                .Skip((pagina - 1) * TamanoPaginaListado).Take(TamanoPaginaListado)
+                .Include(o => o.Proveedor)
+                .Include(o => o.Detalles.Where(d => !d.IsDeleted))
+                    .ThenInclude(d => d.Producto)
+                        .ThenInclude(p => p!.Marca)
+                .AsSplitQuery()
+                .ToListAsync();
+
+            return new OrdenesCompraPagina(items, total, pagina, TamanoPaginaListado, importes.Sum(), conteos);
         }
+
+        /// <summary>Esperan la mercadería: el filtro rápido «Esperando mercadería» y la entrega vencida.</summary>
+        private static readonly EstadoOrdenCompra[] EsperandoMercaderia =
+            [EstadoOrdenCompra.Enviada, EstadoOrdenCompra.Confirmada, EstadoOrdenCompra.EnTransito];
 
         public async Task<IEnumerable<OrdenCompra>> GetByProveedorIdAsync(int proveedorId)
         {

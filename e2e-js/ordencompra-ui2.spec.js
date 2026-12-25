@@ -126,13 +126,16 @@ test('alta: 9.5 unidades no se agregan como 9', async ({ page }) => {
     await expect(page.locator('#lbl-productos')).toHaveText('1 · 9 unidades');
 });
 
-test('listado: cancelar la confirmación de envío no envía ni bloquea el botón', async ({ page }) => {
+test('listado: cancelar la confirmación del cambio de estado no envía ni bloquea el botón', async ({ page }) => {
     const parcial = leer('Views/Shared/_ConfirmModal.cshtml').replace(/@\*[\s\S]*?\*@/g, '');
-    const vista = leer('Views/OrdenCompra/Index_tw.cshtml');
+    // La acción principal de cada orden está en la fila del listado (_OrdenCompraFila); su texto lo da OrdenCompraAccionesUi.
+    const vista = leer('Views/OrdenCompra/_OrdenCompraFila.cshtml');
     const inicio = vista.indexOf('<form asp-action="CambiarEstado"');
     const formulario = vista.slice(inicio, vista.indexOf('</form>', inicio) + 7)
         .replace('asp-action="CambiarEstado"', 'action="/x"')
-        .replace(/@\(\(int\)sig\)/g, '1')
+        .replace(/@texto/g, 'Marcar como enviada')
+        .replace(/data-confirm-message="[^"]*"/, 'data-confirm-message="La orden OC-1 pasa a Enviada."')
+        .replace(/@\(\(int\)[\w.]+\)/g, '1')
         .replace(/@[\w.]+(\([^()"<>]*\))?/g, '1');
     await page.setContent(`<!doctype html><body>${formulario}${parcial}</body>`);
     await page.addScriptTag({ path: JS('csp-actions.js') });
@@ -147,7 +150,7 @@ test('listado: cancelar la confirmación de envío no envía ni bloquea el botó
         });
     });
 
-    const boton = page.getByRole('button', { name: /Avanzar envío/ });
+    const boton = page.getByRole('button', { name: /Marcar como enviada/ });
     await boton.click();
     await expect(page.locator('#confirmModal')).toBeVisible();
     await page.keyboard.press('Escape');

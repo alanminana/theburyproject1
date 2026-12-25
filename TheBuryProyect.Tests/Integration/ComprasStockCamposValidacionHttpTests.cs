@@ -167,6 +167,37 @@ public class ComprasStockCamposValidacionHttpTests : IClassFixture<CustomWebAppl
             $"Estado forjado '{valor}' persistió como {oc?.Estado}.");
     }
 
+    // D3: el alta nace en Borrador o, con la casilla «Ya se la mandé al proveedor», Enviada. Confirmada y Cancelada se
+    // alcanzan desde la ficha: si llegan en el alta (formulario forjado), el servidor no crea la orden.
+    [Theory]
+    [InlineData("Confirmada")]
+    [InlineData("Cancelada")]
+    [InlineData("2")]
+    [InlineData("5")]
+    public Task Oc_Alta_ConfirmadaOCancelada_SeRechaza(string valor) => AssertOcRechazadaAsync("Estado", valor);
+
+    [Theory]
+    [InlineData(true, TheBuryProject.Models.Enums.EstadoOrdenCompra.Enviada)]
+    [InlineData(false, TheBuryProject.Models.Enums.EstadoOrdenCompra.Borrador)]
+    public async Task Oc_Alta_CasillaYaEnviada_DecideElEstadoInicial(bool marcada, TheBuryProject.Models.Enums.EstadoOrdenCompra esperado)
+    {
+        var numero = NuevoNumeroOc();
+        var client = _factory.CreateAuthenticatedClient();
+        // Como el formulario: la casilla (si está marcada) va antes del campo oculto con Borrador.
+        var campos = FormOc(numero).Where(c => c.Key != "Estado").ToList();
+        if (marcada)
+            campos.Add(new("Estado", "Enviada"));
+        campos.Add(new("Estado", "Borrador"));
+        campos.Add(new("__RequestVerificationToken", await TokenAsync(client)));
+
+        var resp = await client.PostAsync("/OrdenCompra/Create", new FormUrlEncodedContent(campos));
+
+        Assert.True(resp.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found, $"Esperaba redirect y fue {(int)resp.StatusCode}.");
+        await using var ctx = await NuevoContextoAsync();
+        var oc = await ctx.OrdenesCompra.AsNoTracking().SingleAsync(o => o.Numero == numero);
+        Assert.Equal(esperado, oc.Estado);
+    }
+
     [Theory]
     [InlineData("ProveedorId", "0")]
     [InlineData("ProveedorId", "99999999")]

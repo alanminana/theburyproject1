@@ -73,6 +73,10 @@ public class OrdenCompraBacklogHttpTests : IClassFixture<CustomWebApplicationFac
         return (html, WebUtility.HtmlDecode(m.Groups[1].Value));
     }
 
+    // Los cambios de estado que ofrece la ficha: un formulario por acción (H-06), cada uno con su nuevoEstado oculto.
+    private static List<int> EstadosOfrecidos(string html) =>
+        Regex.Matches(html, "name=\"nuevoEstado\" value=\"(\\d+)\"").Select(m => int.Parse(m.Groups[1].Value)).ToList();
+
     private static Task<HttpResponseMessage> CambiarEstadoAsync(HttpClient client, string token, int id, EstadoOrdenCompra nuevo) =>
         client.PostAsync("/OrdenCompra/CambiarEstado", new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -102,7 +106,8 @@ public class OrdenCompraBacklogHttpTests : IClassFixture<CustomWebApplicationFac
 
         Assert.DoesNotContain("id=\"form-cambiar-estado\"", html);
         Assert.DoesNotContain("id=\"form-recepcionar\"", html);
-        Assert.DoesNotContain("href=\"#recepcion-panel\"", html);
+        Assert.DoesNotContain("id=\"btn-recibir\"", html);
+        Assert.Empty(EstadosOfrecidos(html));
         Assert.Contains("no tiene permiso para cambiar el estado", html);
 
         var post = await client.PostAsync("/OrdenCompra/CambiarEstado", new FormUrlEncodedContent(new Dictionary<string, string>
@@ -123,9 +128,10 @@ public class OrdenCompraBacklogHttpTests : IClassFixture<CustomWebApplicationFac
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.OrdenCompraSinRecepcionUserId);
         var (html, token) = await DetailsAsync(client, id);
 
-        var select = Regex.Match(html, "<select\\b[^>]*\\bid=\"select-estado\"[^>]*>.*?</select>", RegexOptions.Singleline).Value;
-        Assert.NotEmpty(select);
-        Assert.DoesNotContain($"value=\"{(int)EstadoOrdenCompra.Recibida}\"", select);
+        // Sin recepción, lo siguiente de una orden confirmada es ponerla en tránsito; Recibida no se ofrece.
+        Assert.Contains("id=\"form-cambiar-estado\"", html);
+        Assert.Equal([(int)EstadoOrdenCompra.EnTransito], EstadosOfrecidos(html));
+        Assert.DoesNotContain("id=\"form-recepcionar\"", html);
 
         var response = await CambiarEstadoAsync(client, token, id, EstadoOrdenCompra.Recibida);
 
@@ -157,10 +163,11 @@ public class OrdenCompraBacklogHttpTests : IClassFixture<CustomWebApplicationFac
         var id = await SeedOrdenConfirmadaAsync();
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.OrdenCompraConRecepcionUserId);
         var (html, token) = await DetailsAsync(client, id);
-        var select = Regex.Match(html, "<select\\b[^>]*\\bid=\"select-estado\"[^>]*>.*?</select>", RegexOptions.Singleline).Value;
-        Assert.NotEmpty(select);
-        Assert.DoesNotContain($"value=\"{(int)EstadoOrdenCompra.Recibida}\"", select);
-        Assert.Contains("Recepcionar", html);
+        // Lo principal es recibir la mercadería (Recepcionar); poner la orden en tránsito queda en «Más».
+        Assert.Contains("id=\"btn-recibir\"", html);
+        Assert.Contains("id=\"form-recepcionar\"", html);
+        Assert.DoesNotContain((int)EstadoOrdenCompra.Recibida, EstadosOfrecidos(html));
+        Assert.Contains((int)EstadoOrdenCompra.EnTransito, EstadosOfrecidos(html));
 
         await CambiarEstadoAsync(client, token, id, EstadoOrdenCompra.Recibida);
 
@@ -177,9 +184,9 @@ public class OrdenCompraBacklogHttpTests : IClassFixture<CustomWebApplicationFac
         var id = await SeedOrdenConfirmadaAsync();
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.OrdenCompraSinRecepcionUserId);
         var (html, token) = await DetailsAsync(client, id);
-        var select = Regex.Match(html, "<select\\b[^>]*\\bid=\"select-estado\"[^>]*>.*?</select>", RegexOptions.Singleline).Value;
-        Assert.NotEmpty(select);
-        Assert.DoesNotContain($"value=\"{(int)EstadoOrdenCompra.Cancelada}\"", select);
+        Assert.NotEmpty(EstadosOfrecidos(html));
+        Assert.DoesNotContain((int)EstadoOrdenCompra.Cancelada, EstadosOfrecidos(html));
+        Assert.DoesNotContain("id=\"form-cancelar-orden\"", html);
 
         await CambiarEstadoAsync(client, token, id, EstadoOrdenCompra.Cancelada);
 
