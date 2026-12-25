@@ -40,7 +40,7 @@ file sealed class StubWebHostEnvironment : IWebHostEnvironment
 /// - VerificarTodosAsync: cantidad correcta, sin pendientes→0
 /// - MarcarVencidosAsync: vencidos marcados, no-vencidos intactos
 /// </summary>
-public class DocumentoClienteServiceTests : IDisposable
+public partial class DocumentoClienteServiceTests : IDisposable
 {
     private readonly SqliteConnection _connection;
     private readonly AppDbContext _context;
@@ -69,7 +69,9 @@ public class DocumentoClienteServiceTests : IDisposable
             _context,
             mapper,
             NullLogger<DocumentoClienteService>.Instance,
-            new StubWebHostEnvironment());
+            new StubWebHostEnvironment(),
+            reloj: null,
+            auditoria: new AuditoriaEnContexto(_context));
     }
 
     public void Dispose()
@@ -284,7 +286,9 @@ public class DocumentoClienteServiceTests : IDisposable
         var actualizado = await _context.DocumentosCliente.FindAsync(doc.Id);
         Assert.NotNull(actualizado);
         Assert.Equal(EstadoDocumento.Rechazado, actualizado!.Estado);
-        Assert.Equal("revisor02", actualizado.VerificadoPor);
+        // SEG-001 / N-06: el rechazo ya no pisa VerificadoPor (ni la fecha de verificación); quién rechazó queda en la auditoría.
+        Assert.Null(actualizado.VerificadoPor);
+        Assert.Null(actualizado.FechaVerificacion);
         Assert.Equal("Foto borrosa", actualizado.MotivoRechazo);
     }
 

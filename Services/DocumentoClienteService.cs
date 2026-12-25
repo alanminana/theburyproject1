@@ -20,6 +20,7 @@ namespace TheBuryProject.Services
         private readonly ILogger<DocumentoClienteService> _logger;
         private readonly IWebHostEnvironment _environment;
         private readonly IRelojComercial _reloj;
+        private readonly ISeguridadAuditoriaService? _auditoria;
         private const string UPLOAD_FOLDER = "uploads/documentos-clientes";
 
         /// <summary>Marca en <see cref="Exception.Data"/> de los mensajes redactados para mostrarse al usuario.</summary>
@@ -38,13 +39,41 @@ namespace TheBuryProject.Services
             IMapper mapper,
             ILogger<DocumentoClienteService> logger,
             IWebHostEnvironment environment,
-            IRelojComercial? reloj = null)
+            IRelojComercial? reloj = null,
+            ISeguridadAuditoriaService? auditoria = null)
         {
             _context = context;
             _mapper = mapper;
             _logger = logger;
             _environment = environment;
             _reloj = reloj ?? RelojComercial.Sistema;
+            _auditoria = auditoria;
+        }
+
+        // SEG-001 / N-06 (P6 bis): se verifica un documento pendiente o rechazado y se rechaza uno pendiente o verificado. Un vencido
+        // se reemplaza subiendo uno nuevo.
+        internal static bool PuedeVerificarse(EstadoDocumento estado) => estado is EstadoDocumento.Pendiente or EstadoDocumento.Rechazado;
+        internal static bool PuedeRechazarse(EstadoDocumento estado) => estado is EstadoDocumento.Pendiente or EstadoDocumento.Verificado;
+
+        public const string AccionAuditoriaVerificar = "VerificarDocumento";
+        public const string AccionAuditoriaRechazar = "RechazarDocumento";
+
+        private static string Estado(EstadoDocumento estado) => estado switch
+        {
+            EstadoDocumento.Pendiente => "pendiente",
+            EstadoDocumento.Verificado => "verificado",
+            EstadoDocumento.Rechazado => "rechazado",
+            EstadoDocumento.Vencido => "vencido",
+            _ => estado.ToString()
+        };
+
+        // Un evento por documento en el mismo SaveChanges que el cambio (si el guardado falla, no queda ninguno de los dos). El rechazo
+        // ya no pisa VerificadoPor: quién lo rechazó y cuándo queda acá.
+        private void AuditarRevision(DocumentoCliente documento, string accion, EstadoDocumento previo, string actor, string? motivo)
+        {
+            var detalle = $"Cliente={documento.ClienteId}; Tipo={documento.TipoDocumento}; EstadoPrevio={previo}; EstadoNuevo={documento.Estado}; " +
+                          $"Actor={actor}; Motivo={motivo}";
+            _auditoria?.AgregarEvento("clientes", accion, $"DocumentoCliente:{documento.Id}", detalle.Length <= 1000 ? detalle : detalle[..1000]);
         }
 
         #endregion
@@ -243,13 +272,17 @@ namespace TheBuryProject.Services
 
                 if (documento == null)
                     return false;
+                if (!PuedeVerificarse(documento.Estado))
+                    throw ErrorParaUsuario($"No se puede verificar un documento {Estado(documento.Estado)}: solo uno pendiente o rechazado.");
 
+                var previo = documento.Estado;
                 documento.Estado = EstadoDocumento.Verificado;
                 documento.FechaVerificacion = DateTime.UtcNow;
                 documento.VerificadoPor = verificadoPor;
                 documento.MotivoRechazo = null; // el de un rechazo anterior ya no describe su estado
                 if (!string.IsNullOrEmpty(observaciones))
                     documento.Observaciones = observaciones;
+                AuditarRevision(documento, AccionAuditoriaVerificar, previo, verificadoPor, observaciones);
 
                 await _context.SaveChangesAsync();
 
@@ -275,11 +308,15 @@ namespace TheBuryProject.Services
 
                 if (documento == null)
                     return false;
+                if (!PuedeRechazarse(documento.Estado))
+                    throw ErrorParaUsuario($"No se puede rechazar un documento {Estado(documento.Estado)}: solo uno pendiente o verificado.");
 
+                // SEG-001: el rechazo no pisa VerificadoPor ni la fecha de verificación (siguen siendo los de la última verificación, si la
+                // hubo); quién rechazó y cuándo queda en la auditoría.
+                var previo = documento.Estado;
                 documento.Estado = EstadoDocumento.Rechazado;
-                documento.FechaVerificacion = DateTime.UtcNow;
-                documento.VerificadoPor = rechazadoPor;
                 documento.MotivoRechazo = motivo;
+                AuditarRevision(documento, AccionAuditoriaRechazar, previo, rechazadoPor, motivo);
 
                 await _context.SaveChangesAsync();
 
@@ -597,6 +634,7 @@ namespace TheBuryProject.Services
                     documento.VerificadoPor = verificadoPor;
                     if (!string.IsNullOrEmpty(observaciones))
                         documento.Observaciones = observaciones;
+                    AuditarRevision(documento, AccionAuditoriaVerificar, EstadoDocumento.Pendiente, verificadoPor, observaciones);
                 }
 
                 await _context.SaveChangesAsync();
@@ -678,22 +716,25 @@ namespace TheBuryProject.Services
                         continue;
                     }
 
-                    if (doc.Estado != EstadoDocumento.Pendiente)
+                    if (!PuedeVerificarse(doc.Estado))
                     {
                         resultado.Fallidos++;
                         resultado.Errores.Add(new BatchItemError 
                         { 
                             Id = id, 
-                            Mensaje = $"No se puede verificar: estado actual es {doc.Estado}" 
+                            Mensaje = $"No se puede verificar: el documento está {Estado(doc.Estado)} (solo uno pendiente o rechazado)" 
                         });
                         continue;
                     }
 
+                    var previo = doc.Estado;
                     doc.Estado = EstadoDocumento.Verificado;
                     doc.FechaVerificacion = ahora;
                     doc.VerificadoPor = verificadoPor;
+                    doc.MotivoRechazo = null; // como en la verificación individual
                     if (!string.IsNullOrEmpty(observaciones))
                         doc.Observaciones = observaciones;
+                    AuditarRevision(doc, AccionAuditoriaVerificar, previo, verificadoPor, observaciones);
 
                     resultado.Exitosos++;
                 }
@@ -747,8 +788,6 @@ namespace TheBuryProject.Services
                     .Where(d => idsList.Contains(d.Id) && !d.IsDeleted)
                     .ToListAsync();
 
-                var ahora = DateTime.UtcNow;
-                
                 foreach (var id in idsList)
                 {
                     var doc = documentos.FirstOrDefault(d => d.Id == id);
@@ -764,21 +803,22 @@ namespace TheBuryProject.Services
                         continue;
                     }
 
-                    if (doc.Estado != EstadoDocumento.Pendiente)
+                    if (!PuedeRechazarse(doc.Estado))
                     {
                         resultado.Fallidos++;
                         resultado.Errores.Add(new BatchItemError 
                         { 
                             Id = id, 
-                            Mensaje = $"No se puede rechazar: estado actual es {doc.Estado}" 
+                            Mensaje = $"No se puede rechazar: el documento está {Estado(doc.Estado)} (solo uno pendiente o verificado)" 
                         });
                         continue;
                     }
 
+                    // SEG-001: como en el rechazo individual, no pisa VerificadoPor ni la fecha de verificación.
+                    var previo = doc.Estado;
                     doc.Estado = EstadoDocumento.Rechazado;
-                    doc.FechaVerificacion = ahora;
-                    doc.VerificadoPor = rechazadoPor;
                     doc.MotivoRechazo = motivo;
+                    AuditarRevision(doc, AccionAuditoriaRechazar, previo, rechazadoPor, motivo);
 
                     resultado.Exitosos++;
                 }
