@@ -53,6 +53,36 @@ por defecto, no tolera ninguna.
 Alternativas descartadas: tolerar por defecto las desconocidas (el código viejo escribiría sobre un esquema que no conoce) y un interruptor
 general que apague el control (queda puesto y deja de proteger).
 
+### Ensayo de vuelta atrás del 2026-12-25 (Docker local, 169 → 164 → 169)
+
+Pila descartable propia: un SQL Server 2022 Express (la imagen fijada en `docker-compose.yml`), con la base vacía, y dos imágenes de la
+app construidas para el ensayo: 164 desde `03328098` (#433) y 169 desde la rama de la ola 1. La app corre en `Production` con un login
+SQL propio, porque `ProductionSecrets` rechaza `ErpDb:User=sa`. El ensayo creó todos sus contenedores y su red y los borró al terminar.
+
+| Paso | `migrate` | App (`/health/live`, `/health/ready`, login) |
+|---|---|---|
+| 1. Imagen 169 sobre la base vacía | exit 0, 169 migraciones | 200 / 200 / 200 |
+| 2. Imagen 164 **sin** tolerancia | exit 1: «esquema incompatible (5 en la base que este código no conoce: …)» | 200 / **503** / 503, y el log crítico «ESQUEMA INCOMPATIBLE» |
+| 3. Imagen 164 con las 5 posteriores en `Database__MigracionesPosterioresToleradas` | exit 0, sin cambios (169) | 200 / 200 / 200, y el aviso «Esquema aceptado por configuración: 5 posterior(es) tolerada(s)» |
+| 4. Vuelta a la imagen 169, sin tolerancia | exit 0, sin cambios | 200 / 200 / 200 |
+
+Al final, `DBCC CHECKDB` no informó errores. `rollback.sh` no ejecuta `migrate`, y para la app comprueba lo mismo que el ensayo:
+`/health/live`, `/health/ready` y el login con 200. Por eso, sin la variable, la vuelta atrás falla en esa comprobación (paso 2) y con
+la lista exacta de las migraciones la pasa (paso 3). Las dos imágenes declaran `com.theburyproject.dolares.soporte=2`, así que la guarda de
+dólares (A10) no impide la vuelta.
+
+Las cinco migraciones entre 164 y 169 son de categoría A, así que el código 164 puede escribir sobre el esquema 169:
+
+- las columnas nuevas aceptan nulos (`TipoDocumento*`, `TiempoTrabajo`), salvo `Clientes.CondicionIva`, que es NOT NULL con DEFAULT 9;
+- `DniClienteLibre` ya aceptaba nulos y solo creció de 8 a 20 caracteres;
+- el índice único de `Proveedores.Cuit` ahora excluye el CUIT provisional, una restricción menor;
+- `ImportacionLotes` e `InconsistenciasDatos` son tablas nuevas que 164 no usa.
+
+Mientras la app sea 164 no se pueden cargar importaciones ni planillas ni revisar la calidad de datos. Además, cada cliente que se dé de
+alta queda con `CondicionIva = 9` (`PendienteDeterminar`): al volver a 169, esos clientes no permiten emitir un comprobante fiscal hasta
+completar la condición. Después de una vuelta atrás que haya durado, buscarlos (`SELECT Id FROM Clientes WHERE CondicionIva = 9`) y
+completarlos.
+
 ## Ensayo de actualización sobre un clon
 
 ```powershell
