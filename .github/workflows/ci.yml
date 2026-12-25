@@ -4,6 +4,8 @@ on:
   push:
     branches: [ main ]
   pull_request:
+  # A pedido: corre todo el workflow, incluida la paridad Windows, sobre la rama elegida.
+  workflow_dispatch:
 
 # Minimo privilegio: este workflow solo lee codigo, compila, testea y valida. No publica nada.
 permissions:
@@ -417,8 +419,11 @@ jobs:
 
   # ---------------------------------------------------------------------------------------------
   # Build+test en Windows: informativo/paridad, NO bloquea merge (runtime productivo es Linux).
+  # Repite la suite completa (~25 min de runner): corre en cada push a main y a pedido (workflow_dispatch),
+  # no en cada PR. Para un cambio sensible a Windows (rutas, cultura, procesos), lanzarlo a mano sobre la rama.
   # ---------------------------------------------------------------------------------------------
   build-test-windows:
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     timeout-minutes: 30
     continue-on-error: true
