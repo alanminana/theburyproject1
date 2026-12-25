@@ -112,6 +112,7 @@
         // (Sueldo, Monto máximo), bloqueando un guardado válido. El resto lo
         // sigue validando el servidor.
         validator.settings.ignore = 'input[type="hidden"], :not([data-val-required])';
+        ignorarErroresDelServidor(validator);
 
         jq(form).on('invalid-form.validate', function (event, v) {
             v.errorList.forEach(function (item) {
@@ -235,6 +236,15 @@
      * adaptador nativo) — el resto se sigue validando en el servidor, sin
      * reimplementar esas reglas de negocio en JS.
      */
+    // Un campo con el error que devolvió el servidor ([data-error-servidor], modal-form-base.js) no lo valida jQuery Validate hasta que
+    // la persona lo cambia: al salir del campo sin corregirlo, el error del servidor (que el cliente no conoce: formato del documento,
+    // dígito verificador del CUIL…) se borraba y el paso quedaba «Completado».
+    function ignorarErroresDelServidor(validator) {
+        if (!validator) return;
+        var ignore = validator.settings.ignore;
+        validator.settings.ignore = ignore ? ignore + ', [data-error-servidor]' : '[data-error-servidor]';
+    }
+
     function patchValidatorAria(form) {
         var validator = window.jQuery && jQuery(form).data('validator');
         if (!validator) return;
@@ -559,8 +569,8 @@
             // Un paso marcado con errores (del navegador o del servidor) deja de
             // estarlo al salir si ya se corrigió: obligatorios completos y ningún
             // campo todavía marcado.
-            if (stepState[current] === 'error' && validateStep(current)
-                && !steps[current].panel.querySelector('[aria-invalid="true"]')) {
+            if (stepState[current] === 'error'
+                && !steps[current].panel.querySelector('[aria-invalid="true"]') && validateStep(current)) {
                 stepState[current] = 'complete';
             }
 
@@ -701,6 +711,7 @@
         if (wizardReady) {
             jQuery.validator.unobtrusive.parse(form);
             patchValidatorAria(form);
+            ignorarErroresDelServidor(jQuery(form).data('validator'));
             initWizard(form);
         } else {
             // Edición (y cualquier fallback sin jQuery Validate disponible):

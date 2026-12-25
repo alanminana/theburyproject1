@@ -373,6 +373,16 @@ test('wizard de alta: el error de un campo que devuelve el servidor abre su paso
     ]);
     await expect(submit).toBeEnabled();
 
+    // Salir del campo o del paso sin corregirlo no borra el error del servidor: jQuery Validate no conoce esa regla y, al
+    // validar el campo al perder el foco, lo daba por bueno (revisión de la PR #442).
+    await page.keyboard.press('Tab');
+    await expect(apellido).toHaveAttribute('aria-invalid', 'true');
+    await expect(form.locator('[data-valmsg-for="Apellido"]')).toHaveText('El apellido no es válido');
+    await form.locator('[data-cliente-tab="t-contacto"]').click();
+    await expect(personalTab).toHaveAttribute('data-step-state', 'error');
+    await personalTab.click();
+    await expect(apellido).toHaveAttribute('aria-invalid', 'true');
+
     // Corregido el campo, salir del paso lo deja completo.
     await apellido.fill('Gomez Ruiz');
     await expect(apellido).not.toHaveAttribute('aria-invalid', 'true');

@@ -35,9 +35,12 @@ public class MercadoLibreVistasContratoTests
         foreach (var contador in new[]
                  {
                      "Model.Webhooks.Procesados", "Model.Webhooks.RetenidosSimulacion", "Model.Webhooks.Pendientes",
-                     "Model.Webhooks.ConError", "Model.Webhooks.Informativos", "Model.Webhooks.ReintentosAgotados"
+                     "Model.Webhooks.ConError", "Model.Webhooks.Informativos"
                  })
             Assert.Contains(contador, html);
+        // Error = reintentos agotados (MercadoLibreWebhookClasificacion): un solo mosaico, sin contar dos veces la misma notificación.
+        Assert.Contains("Webhooks con error (reintentos agotados)", html);
+        Assert.DoesNotContain("Model.Webhooks.ReintentosAgotados", html);
     }
 
     private static string BuscarRaiz()

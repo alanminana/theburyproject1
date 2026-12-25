@@ -203,6 +203,7 @@
         }
 
         function clearFieldError(input) {
+            input.removeAttribute('data-error-servidor');
             input.removeAttribute('aria-invalid');
             input.classList.remove(invalidClass);
             const message = fieldMessage(input);
@@ -215,7 +216,10 @@
             }
         }
 
+        // data-error-servidor: el error vino del servidor y sigue hasta que la persona cambia el campo. Quien valida en el cliente
+        // (jQuery Validate en cliente-modal.js) suma [data-error-servidor] a su ignore, para no borrarlo al salir del campo sin corregirlo.
         function markField(input, text) {
+            input.setAttribute('data-error-servidor', '');
             input.setAttribute('aria-invalid', 'true');
             input.classList.add(invalidClass);
             const message = fieldMessage(input);
@@ -231,7 +235,7 @@
         function clearErrors() {
             if (summary()) summary().hidden = true;
             if (errorList()) errorList().innerHTML = '';
-            if (form()) form().querySelectorAll('[aria-invalid="true"]').forEach(clearFieldError);
+            if (form()) form().querySelectorAll('[aria-invalid="true"], [data-error-servidor]').forEach(clearFieldError);
         }
 
         // Varias reglas de un mismo campo pueden decir casi lo mismo ("…11 dígitos" / "…11 dígitos numéricos"):
@@ -352,7 +356,8 @@
         // Al corregir un campo, su error deja de mostrarse.
         document.addEventListener('input', event => {
             if (!form() || !form().contains(event.target)) return;
-            if (event.target.getAttribute && event.target.getAttribute('aria-invalid') === 'true') {
+            if (event.target.getAttribute
+                && (event.target.getAttribute('aria-invalid') === 'true' || event.target.hasAttribute('data-error-servidor'))) {
                 clearFieldError(event.target);
             }
         });

@@ -197,11 +197,11 @@ else
         <div class="tile"><div class="tl">Monto bruto vendido</div><div class="tv">@Model.Ordenes.MontoBrutoTotal.ToString("N0")</div></div>
         <div class="tile"><div class="tl">Neto real acreditado</div><div class="tv green">@Model.Liquidaciones.NetoRealAcreditado.ToString("N0")</div></div>
         <div class="tile"><div class="tl">Dif. est. vs real</div><div class="tv @(Model.Liquidaciones.DiferenciaEstimadoVsReal < 0 ? "amber" : "green")">@Model.Liquidaciones.DiferenciaEstimadoVsReal.ToString("N0")</div></div>
-        @* DEF-009 / N-28: un contador por estado de la notificación (Services.MercadoLibreWebhookClasificacion). *@
+        @* DEF-009 / N-28: un contador por estado de la notificación (Services.MercadoLibreWebhookClasificacion). Un error es una
+           notificación que agotó sus reintentos: un solo mosaico, para que los seis sumen el total sin contarla dos veces. *@
         <div class="tile"><div class="tl">Webhooks procesados</div><div class="tv">@Model.Webhooks.Procesados</div></div>
         <div class="tile"><div class="tl">Webhooks pendientes o en reintento</div><div class="tv">@Model.Webhooks.Pendientes</div></div>
-        <div class="tile"><div class="tl">Webhooks con error</div><div class="tv @(Model.Webhooks.ConError > 0 ? "amber" : "")">@Model.Webhooks.ConError</div></div>
-        <div class="tile"><div class="tl">Webhooks con reintentos agotados</div><div class="tv @(Model.Webhooks.ReintentosAgotados > 0 ? "amber" : "")">@Model.Webhooks.ReintentosAgotados</div></div>
+        <div class="tile"><div class="tl">Webhooks con error (reintentos agotados)</div><div class="tv @(Model.Webhooks.ConError > 0 ? "amber" : "")">@Model.Webhooks.ConError</div></div>
         <div class="tile"><div class="tl">Webhooks retenidos por simulación</div><div class="tv">@Model.Webhooks.RetenidosSimulacion</div></div>
         <div class="tile"><div class="tl">Webhooks descartados o informativos</div><div class="tv">@Model.Webhooks.Informativos</div></div>
     </div>
