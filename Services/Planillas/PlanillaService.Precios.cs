@@ -65,26 +65,27 @@ namespace TheBuryProject.Services.Planillas
                 ]);
             }
 
-            var columnas = new List<ColumnaPlanilla>
-            {
-                new("Id", TipoColumnaPlanilla.Entero, Ayuda: "De referencia: no la cambies."),
-                new("Código", Ayuda: "De referencia: no la cambies."),
-                new("Nombre", Ayuda: "De referencia: no la cambies."),
-                new("Costo actual", TipoColumnaPlanilla.Numero,
-                    Ayuda: "El costo con IVA de hoy: lo que se le paga al proveedor, sin envío, percepciones ni otros costos."),
-                new("Precio actual", TipoColumnaPlanilla.Numero, Ayuda: "El precio de venta base de hoy (con IVA)."),
-                new("Margen (%)", TipoColumnaPlanilla.Numero,
-                    Ayuda: "De referencia: el margen de hoy sobre el costo real (costo con IVA más envío, percepciones y otros costos)."),
-                new(EncabezadoCostoNuevo, TipoColumnaPlanilla.Numero, Editable: true,
-                    Ayuda: "El costo con IVA nuevo. El envío, las percepciones y los otros costos del producto se le suman solos. Vacía: el costo no cambia."),
-                new(EncabezadoPrecioNuevo, TipoColumnaPlanilla.Numero, Editable: true,
-                    Ayuda: "El precio de venta base nuevo, con IVA, mayor que cero. Vacía: el precio no cambia."),
-                new(PerfilPlanilla.EncabezadoControl, TipoColumnaPlanilla.Control),
-            };
-
-            return new ContenidoPlanilla("Cambiar precios de productos", columnas, filas, PasosPrecios,
+            return new ContenidoPlanilla("Cambiar precios de productos", ColumnasPrecios, filas, PasosPrecios,
                 new Dictionary<string, IReadOnlyList<ValorLista>>(), Proteger: true);
         }
+
+        /// <summary>Las columnas de la planilla de precios, con su ayuda (las usan la planilla y su diccionario).</summary>
+        public static readonly IReadOnlyList<ColumnaPlanilla> ColumnasPrecios =
+        [
+            new("Id", TipoColumnaPlanilla.Entero, Ayuda: "De referencia: no la cambies."),
+            new("Código", Ayuda: "De referencia: no la cambies."),
+            new("Nombre", Ayuda: "De referencia: no la cambies."),
+            new("Costo actual", TipoColumnaPlanilla.Numero,
+                Ayuda: "El costo con IVA de hoy: lo que se le paga al proveedor, sin envío, percepciones ni otros costos."),
+            new("Precio actual", TipoColumnaPlanilla.Numero, Ayuda: "El precio de venta base de hoy (con IVA)."),
+            new("Margen (%)", TipoColumnaPlanilla.Numero,
+                Ayuda: "De referencia: el margen de hoy sobre el costo real (costo con IVA más envío, percepciones y otros costos)."),
+            new(EncabezadoCostoNuevo, TipoColumnaPlanilla.Numero, Editable: true,
+                Ayuda: "El costo con IVA nuevo. El envío, las percepciones y los otros costos del producto se le suman solos. Vacía: el costo no cambia."),
+            new(EncabezadoPrecioNuevo, TipoColumnaPlanilla.Numero, Editable: true,
+                Ayuda: "El precio de venta base nuevo, con IVA, mayor que cero. Vacía: el precio no cambia."),
+            new(PerfilPlanilla.EncabezadoControl, TipoColumnaPlanilla.Control),
+        ];
 
         private static readonly IReadOnlyList<string> PasosPrecios =
         [

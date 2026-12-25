@@ -95,11 +95,15 @@ namespace TheBuryProject.ViewModels
         public bool ConCalidad => SiempreConCalidad || ACambiar.Any(f => f.Resuelve.Count > 0 || f.Aparece.Count > 0);
     }
 
-    /// <summary>Lista «Tus planillas anteriores», con el enlace a cada una.</summary>
+    /// <summary>
+    /// Lista «Tus planillas anteriores», con el enlace a cada una. Con <paramref name="AccionAlta"/> (pantalla Planillas de un
+    /// maestro) suma la columna «Planilla» y las planillas de altas (PLA-003) abren esa acción.
+    /// </summary>
     public sealed record PlanillasAnterioresVista(
         IReadOnlyList<ImportacionLote> Lotes,
         string Controlador,
-        string Accion);
+        string Accion,
+        string? AccionAlta = null);
 
     /// <summary>
     /// Botón «Planillas» de un listado (<c>Shared/_PlanillasBoton</c>). <paramref name="Clase"/> y <paramref name="ClaseIcono"/>:

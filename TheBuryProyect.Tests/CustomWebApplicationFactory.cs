@@ -994,6 +994,42 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             PlanillasVerCostoUserId, "test-planillas-ver-costo-role-id", "TestPlanillasVerCostoRole", 1340,
             "productos.view", "productos.export", "precios.view");
 
+    public const string PlanillasAltasUserId = "test-planillas-altas-id";
+    public const string PlanillasAltasSinBorrarUserId = "test-planillas-altas-sin-borrar-id";
+    public const string PlanillasAltasSinImportarUserId = "test-planillas-altas-sin-importar-id";
+    public const string PlanillasAltasSinCrearUserId = "test-planillas-altas-sin-crear-id";
+
+    /// <summary>
+    /// PLA-003/PLA-004: dar de alta y deshacer altas de los cinco maestros (ver, crear, eliminar y «importar»; categorías y marcas
+    /// van con el «importar» de Productos). Sin exportar ni editar: no cambia datos ni baja listas.
+    /// </summary>
+    public Task SeedUserWithPlanillasAltasAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasAltasUserId, "test-planillas-altas-role-id", "TestPlanillasAltasRole", 1400,
+            "categorias.view", "categorias.create", "categorias.delete",
+            "marcas.view", "marcas.create", "marcas.delete",
+            "productos.view", "productos.create", "productos.delete", "productos.importar",
+            "proveedores.view", "proveedores.create", "proveedores.delete", "proveedores.importar",
+            "clientes.view", "clientes.create", "clientes.delete", "clientes.importar");
+
+    /// <summary>PLA-004: da de alta por planilla sin «Eliminar»: no deshace las altas.</summary>
+    public Task SeedUserWithPlanillasAltasSinBorrarAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasAltasSinBorrarUserId, "test-planillas-altas-sin-borrar-role-id", "TestPlanillasAltasSinBorrarRole", 1440,
+            "clientes.view", "clientes.create", "clientes.importar");
+
+    /// <summary>PLA-003: crea clientes por su pantalla, sin «importar»: no da de alta por planilla.</summary>
+    public Task SeedUserWithPlanillasAltasSinImportarAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasAltasSinImportarUserId, "test-planillas-altas-sin-importar-role-id", "TestPlanillasAltasSinImportarRole", 1460,
+            "clientes.view", "clientes.create");
+
+    /// <summary>PLA-003: «importar» de clientes sin «Crear»: cambia datos por planilla, no da de alta.</summary>
+    public Task SeedUserWithPlanillasAltasSinCrearAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasAltasSinCrearUserId, "test-planillas-altas-sin-crear-role-id", "TestPlanillasAltasSinCrearRole", 1480,
+            "clientes.view", "clientes.edit", "clientes.export", "clientes.importar");
+
     public const string OrdenCompraSinRecepcionUserId = "test-oc-sin-recepcion-id";
     public const string OrdenCompraConRecepcionUserId = "test-oc-con-recepcion-id";
 

@@ -1,0 +1,56 @@
+@model TheBuryProject.Services.Planillas.DeshacerPlanillaVista
+@* PLA-004: deshacer una planilla aplicada («Cambiar datos» o altas). Va todo junto o nada: si algo lo impide, no se deshace nada y
+   queda la lista de las filas que lo impidieron (la del último intento). *@
+@using TheBuryProject.Models.Enums
+@{
+    string Cuando(DateTime utc)
+    {
+        var hora = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Reloj.ZonaComercial);
+        return $"el {hora:dd/MM/yyyy} a las {hora:HH:mm}";
+    }
+    var resumen = Model.Resumen;
+    var bloqueos = Model.Estado == EstadoImportacionLote.Aplicado && resumen is { Deshecha: null } ? resumen.Bloqueos : [];
+}
+
+@if (Model.Estado == EstadoImportacionLote.Deshecho)
+{
+    <p class="mt-3" data-planilla-deshecha>Se deshizo@(resumen?.Deshecha is { } deshecha ? $" {Cuando(deshecha)}" : "").</p>
+}
+else if (Model.Estado == EstadoImportacionLote.Aplicado)
+{
+    @if (Model.Puede)
+    {
+        <div class="flex flex-wrap gap-3 mt-6">
+            <form asp-action="@Model.Accion" asp-route-id="@Model.LoteId" method="post" data-prevent-double-submit
+                  data-confirm-title="Deshacer la planilla" data-confirm-label="Deshacer" data-confirm="@Model.Confirmar">
+                <button type="submit" class="btn-erp-secondary">
+                    <span class="material-symbols-outlined" aria-hidden="true">undo</span>
+                    Deshacer la planilla
+                </button>
+            </form>
+        </div>
+    }
+    <p class="mt-3">@Model.Explicacion</p>
+    @if (bloqueos.Count > 0)
+    {
+        <div class="alert-erp alert-erp-warning mt-4" data-planilla-bloqueos>
+            <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+            <div>
+                <p>
+                    <strong>No se pudo deshacer @Cuando(resumen!.Intento)</strong> y no se cambió nada.
+                    @(resumen.TotalBloqueos == 1 ? "Lo impide esta fila:" : $"Lo impiden estas {resumen.TotalBloqueos:N0} filas:")
+                </p>
+                <ul class="list-disc pl-5 mt-2">
+                    @foreach (var bloqueo in bloqueos)
+                    {
+                        <li>Fila @bloqueo.Fila: @bloqueo.Motivo</li>
+                    }
+                </ul>
+                @if (resumen.TotalBloqueos > bloqueos.Count)
+                {
+                    <p class="mt-2">Y @((resumen.TotalBloqueos - bloqueos.Count).ToString("N0")) filas más.</p>
+                }
+            </div>
+        </div>
+    }
+}

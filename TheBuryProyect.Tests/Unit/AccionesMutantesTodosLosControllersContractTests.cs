@@ -31,6 +31,13 @@ public class AccionesMutantesTodosLosControllersContractTests
         ["PlanillasController.Subir"] = "exige <maestro>.importar y la edición del maestro dentro del handler",
         ["PlanillasController.Aplicar"] = "exige <maestro>.importar y la edición del maestro dentro del handler",
         ["PlanillasController.Descartar"] = "exige <maestro>.importar y la edición del maestro dentro del handler",
+        ["PlanillasController.Deshacer"] = "exige <maestro>.importar y la edición del maestro dentro del handler",
+        // Altas por planilla (PLA-003/PLA-004): de los cinco maestros; exigen en el handler ver el maestro, su «importar» (categorías y
+        // marcas, el de Productos) y su «Crear»; deshacer, además su «Eliminar» (PlanillasUi.PuedeDarDeAlta / PuedeDeshacerAltas).
+        ["PlanillasController.SubirAlta"] = "exige <maestro>.importar y <maestro>.create dentro del handler",
+        ["PlanillasController.AplicarAlta"] = "exige <maestro>.importar y <maestro>.create dentro del handler",
+        ["PlanillasController.DescartarAlta"] = "exige <maestro>.importar y <maestro>.create dentro del handler",
+        ["PlanillasController.DeshacerAlta"] = "exige <maestro>.importar, <maestro>.create y <maestro>.delete dentro del handler",
     };
 
     private static bool EsExcepcion(Type t, MethodInfo m) =>

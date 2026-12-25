@@ -5,7 +5,7 @@
     var plural = CalidadDatosUi.Plural(Model.Entidad).ToLowerInvariant();
     ViewData["Title"] = Model.VolverTexto;
     ViewData["ControladorDelMenu"] = TheBuryProject.Services.Planillas.PlanillasUi.ControladorDelListado(Model.Entidad);
-    ViewData["MetaDescription"] = $"Planillas de {plural}: bajar lo filtrado y cambiar datos de muchos registros con una planilla.";
+    ViewData["MetaDescription"] = $"Planillas de {plural}: bajar lo filtrado, dar de alta y cambiar datos de muchos registros con una planilla.";
 
     var cantidad = CalidadDatosUi.Cantidad(Model.Entidad, Model.Registros);
     var filtrado = Model.Filtrado.Count > 0 ? $" ({string.Join(", ", Model.Filtrado)})" : "";
@@ -27,8 +27,13 @@
         AccionSubir: "Subir",
         MaximoEnTexto: PerfilPlanilla.Datos.MaximoEnTexto,
         Id: "planilla-datos");
-    var anteriores = new PlanillasAnterioresVista(Model.Anteriores, "Planillas", "Lote");
     var entraBajar = Model.Registros > 0 && Model.Registros <= ListadosPlanillaService.MaximoListado;
+
+    // PLA-003: dar de alta con una planilla vacía.
+    var puedeDarDeAlta = PlanillasUi.PuedeDarDeAlta(User, Model.Entidad);
+    var altaDolarizada = ViewData["AltaDolarizada"] is true;
+    var obligatorias = puedeDarDeAlta ? AltasPlanilla.Columnas(Model.Entidad).Where(c => c.Obligatoria).Select(c => c.Encabezado).ToList() : [];
+    string EnlaceAlta(FormatoPlanilla formato) => Url.Action("DescargarAlta", "Planillas", new { entidad = Model.Entidad, formato })!;
 }
 
 @section Styles {
@@ -72,6 +77,68 @@
                 Para cambiar muchos datos de una vez. La planilla trae <strong>@cantidad</strong>, lo que muestra el listado@(filtrado).
             </p>
             <partial name="_PlanillaPasos" model="pasos" />
+        </section>
+    }
+
+    @if (puedeDarDeAlta)
+    {
+        <section class="card-erp-panel p-6" aria-labelledby="planillas-alta" data-planilla-alta>
+            <h2 id="planillas-alta" class="text-lg font-bold mb-3">Dar de alta con una planilla</h2>
+            <p class="mb-6">
+                Para cargar @CalidadDatosUi.Concordar(Model.Entidad, "muchos", "muchas") @plural @CalidadDatosUi.Concordar(Model.Entidad, "nuevos", "nuevas") de una vez, @CalidadDatosUi.Concordar(Model.Entidad, "uno", "una") por fila. Solo crea registros nuevos: si uno ya existe, esa fila no se
+                crea y no se cambia el que ya estaba.
+            </p>
+            @if (altaDolarizada)
+            {
+                <p>@PlanillaService.MensajeAltaProductosDolarizada</p>
+            }
+            else
+            {
+                <ol class="planilla-pasos">
+                    <li>
+                        <p class="planilla-pasos__titulo">Descargá la planilla vacía</p>
+                        <p class="planilla-descarga">
+                            <a class="btn-erp-primary" href="@EnlaceAlta(FormatoPlanilla.Excel)">
+                                <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                                Descargar la planilla vacía en Excel
+                            </a>
+                            <a class="erp-enlace" href="@EnlaceAlta(FormatoPlanilla.Csv)">o en CSV</a>
+                        </p>
+                    </li>
+                    <li>
+                        <p class="planilla-pasos__titulo">Completá @(plural) @CalidadDatosUi.Concordar(Model.Entidad, "nuevos", "nuevas"), @CalidadDatosUi.Concordar(Model.Entidad, "uno", "una") por fila</p>
+                        <p>Desde la fila 2. Estas columnas son obligatorias:</p>
+                        <ul class="planilla-columnas" aria-label="Columnas obligatorias">
+                            @foreach (var columna in obligatorias)
+                            {
+                                <li class="badge-erp badge-erp-neutral">@columna</li>
+                            }
+                        </ul>
+                        <p class="mt-3">
+                            En el Excel, la hoja «Instrucciones» explica cada columna y «Listas válidas» trae los códigos que se pueden usar.
+                            No agregues, quites ni muevas columnas.
+                        </p>
+                    </li>
+                    <li>
+                        <p class="planilla-pasos__titulo">Subila y revisá antes de crear</p>
+                        <form asp-controller="Planillas" asp-action="SubirAlta" method="post" enctype="multipart/form-data"
+                              class="planilla-archivo" aria-labelledby="planilla-alta-subir" data-prevent-double-submit>
+                            <input type="hidden" name="entidad" value="@Model.Entidad" />
+                            <label id="planilla-alta-subir" for="planilla-alta-archivo" class="font-semibold">
+                                Planilla (Excel o CSV, hasta @PerfilPlanilla.Datos.MaximoEnTexto)
+                            </label>
+                            <input id="planilla-alta-archivo" class="planilla-archivo__campo" type="file" name="archivo" required
+                                   accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                                   aria-describedby="planilla-alta-archivo-ayuda" />
+                            <p id="planilla-alta-archivo-ayuda">Todavía no se crea nada: primero vas a ver qué se crea en cada fila.</p>
+                            <p><button type="submit" class="btn-erp-secondary">
+                                <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                                Ver qué se va a crear
+                            </button></p>
+                        </form>
+                    </li>
+                </ol>
+            }
         </section>
     }
 
@@ -119,5 +186,5 @@
         </section>
     }
 
-    <partial name="_PlanillasAnteriores" model="anteriores" />
+    <partial name="_PlanillasAnteriores" model="@(new PlanillasAnterioresVista(Model.Anteriores, "Planillas", "Lote", "LoteAlta"))" />
 </div>

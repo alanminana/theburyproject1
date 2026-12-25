@@ -49,7 +49,9 @@ public enum TipoImportacionLote
     /// <summary>Planilla de costos y precios de venta de productos (PLA-001): se aplica con un evento de precios y se puede deshacer.</summary>
     Precios = 4,
     /// <summary>Planilla de los precios de una lista (PLA-002): arma un lote de precios que sigue su circuito de aprobación.</summary>
-    PreciosLista = 5
+    PreciosLista = 5,
+    /// <summary>Planilla de altas de un maestro (PLA-003): crea registros nuevos, todo junto o nada, y se puede deshacer (Q-14).</summary>
+    Alta = 6
 }
 
 public enum EstadoImportacionLote
@@ -59,7 +61,12 @@ public enum EstadoImportacionLote
     Simulado = 2,
     Aplicado = 3,
     Fallido = 4,
-    Descartado = 5
+    Descartado = 5,
+    /// <summary>
+    /// Planilla aplicada y después deshecha (PLA-004): «Cambiar datos» volvió los valores de antes y una de altas dio de baja lo que
+    /// creó. Solo la usan las planillas de Planillas; las de precios se deshacen con su evento de precios.
+    /// </summary>
+    Deshecho = 6
 }
 
 /// <summary>Resultado de una fila del lote.</summary>

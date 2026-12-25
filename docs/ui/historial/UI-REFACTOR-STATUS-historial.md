@@ -4515,6 +4515,49 @@ Pantallas nuevas de la tanda T5 (PLA-001 y PLA-002), con las decisiones Q-08, Q-
 
 **Pendiente.** La aceptación del propietario y la prueba con un lector de pantalla real.
 
+## Planillas — altas por planilla y deshacer (2026-12-25)
+
+Tanda T6 (PLA-003, PLA-004 y PLA-005), con las decisiones Q-14, Q-15, Q-36, Q-38 y Q-39.
+
+**Dar de alta con una planilla (`Index`, `LoteAlta/{id}`).**
+- Hay una tarjeta en las Planillas de cada maestro: clientes, proveedores, productos, categorías y marcas. La planilla vacía se baja en Excel o CSV, con instrucciones y listas válidas.
+- La vista previa separa «Qué se va a crear» de «No se pueden crear», con el motivo, y permite bajar las filas para corregir.
+- «Crear N» pide confirmación, con el foco en «Cancelar». Crea todo junto, con el servicio de cada maestro (`AltaMaestros`, extraído del importador).
+- «Descartar la planilla» no crea nada. Con la dolarización activa, los productos no se dan de alta por planilla.
+
+**Deshacer (PLA-004).**
+- Las altas se deshacen todo o nada (Q-14): si un registro ya se usó, no se da de baja ninguno y la pantalla lista cuáles lo impiden.
+- La alerta de stock agotado que el sistema genera para un producto nuevo no cuenta como uso (Q-39). La QA encontró que, sin esa regla, un producto creado por planilla no se podía deshacer nunca.
+- «Cambiar datos» se deshace con el mismo criterio de todo o nada (Q-36). Vuelve a vaciar los campos que estaban vacíos, incluidos un teléfono obligatorio y una subcategoría.
+
+**Compartido.** «Tus planillas anteriores» vuelve a ser el parcial `_PlanillasAnteriores` (REGISTRY), con la columna opcional «Planilla» y el estado «Deshecha». Se retiró `_TusPlanillas`.
+
+**Textos.** Concuerdan en género para categorías y marcas (`CalidadDatosUi.Concordar`). La fila muestra el nombre, sin repetir el código.
+
+**Validación.**
+- Pruebas HTTP de Planillas (permisos, todo o nada, no duplica, deshacer con uso y con cambios posteriores, campos vaciados).
+- Pruebas SQL Server PLA-C-01..03 en `fin-dev-sqlserver.yml`.
+- QA en navegador sobre un clon descartable con admin, con 13 estados: Index de categoría y de cliente; LoteAlta con errores, descartada, en vista previa y creada; el producto creado; el deshacer bloqueado; «Tus planillas anteriores»; los deshechos; y los diálogos.
+- Desborde 0 a 390, 768, 1366 y 1920. axe con WCAG 2.2 AA sin violaciones. Consola sin errores y ninguna respuesta 4xx/5xx.
+- Revisión propia del diff, sin Codex: H-1, H-2 y M-1 corregidos. M-2 se decidió en Q-38. L-1 y L-2 quedan como riesgos aceptados.
+
+**Pendiente.** La aceptación del propietario y la prueba con un lector de pantalla real. El botón nativo del archivo dice «Choose File» en el Chromium en inglés (es del navegador).
+
+## Contratos — edición de plantillas con SuperAdmin en navegador (QA-002, 2026-12-25)
+
+Pantallas de `PlantillaContratoCredito`, revisadas con admin (SuperAdmin) en un clon descartable, sin guardar:
+- el listado, «Nueva plantilla» y la edición, con desborde 0 a 390, 768, 1366 y 1920 y axe con WCAG 2.2 AA sin violaciones;
+- las pestañas General, Vendedor, Contrato y Pagaré;
+- la vista previa con datos de ejemplo y sin ellos (muestra las variables `{{…}}`).
+
+Consola sin errores y ninguna respuesta 4xx/5xx.
+
+**Cobertura sin recorrido.**
+- El usuario sin `configuracion.update` lo cubre la prueba HTTP por rol `PlantillaDeContrato_EsEditableExactamenteParaQuienPuedeGuardarla`.
+- La vista previa con una operación real queda NO VALIDADA en navegador: el clon no tiene créditos. La cubren las pruebas de `ContratoVentaCreditoService`.
+
+**Estado.** El módulo sigue en REQUIERE AJUSTE por lo pendiente del 2026-12-14.
+
 ## Proveedores, Órdenes de compra, Cuentas por pagar y Tesorería — lote L1 de textos y avisos (2026-12-25)
 
 Primer lote (L1) de la propuesta de Proveedores, Compras, Cuentas por pagar y Tesorería, con las decisiones D1-A y D5-A. Solo textos, avisos y diálogos: sin reglas de negocio nuevas, sin migraciones y sin recursos compartidos.

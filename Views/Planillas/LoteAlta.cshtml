@@ -1,0 +1,213 @@
+@model TheBuryProject.Services.Planillas.LoteAltaViewModel
+@* PLA-003: vista previa (o resultado) de una planilla de altas: lo que se crea, lo que no se puede crear y por qué (fila y columna),
+   «Aplicar» (todo junto o nada) y, aplicada, «Deshacer» (PLA-004). Estilos: planillas.css y erp-listado.css. *@
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.Planillas
+@{
+    var lote = Model.Lote;
+    var paraCrear = Model.ParaCrear.ToList();
+    var rechazadas = Model.Rechazadas.ToList();
+    var pendiente = lote.Estado == EstadoImportacionLote.Simulado;
+    var descartada = lote.Estado == EstadoImportacionLote.Descartado;
+    var hecha = lote.Estado is EstadoImportacionLote.Aplicado or EstadoImportacionLote.Deshecho;
+    var plural = CalidadDatosUi.Plural(Model.Entidad).ToLowerInvariant();
+    var singular = CalidadDatosUi.Singular(Model.Entidad);
+    ViewData["Title"] = CalidadDatosUi.Plural(Model.Entidad);
+    ViewData["ControladorDelMenu"] = PlanillasUi.ControladorDelListado(Model.Entidad);
+    ViewData["MetaDescription"] = "Qué crea una planilla de altas antes de aplicarla, y su resultado.";
+
+    var titulo = lote.Estado switch
+    {
+        EstadoImportacionLote.Simulado => "Revisá lo que se va a crear",
+        EstadoImportacionLote.Descartado => "Planilla descartada: no se creó nada",
+        EstadoImportacionLote.EnCurso => "La planilla se está aplicando",
+        EstadoImportacionLote.Deshecho => "Planilla deshecha: se dio de baja lo que había creado",
+        _ => "Resultado de la planilla",
+    };
+    var (estado, claseEstado) = CalidadDatosUi.EstadoCorreccion(lote.Estado);
+    var subida = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(lote.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
+    var cantidad = CalidadDatosUi.Cantidad(Model.Entidad, paraCrear.Count);
+    var confirmar = $"Se van a crear {cantidad} tal como se ve en esta página. Va todo junto: si algo cambió desde la vista previa, no se crea nada.";
+    var deshacer = new DeshacerPlanillaVista(lote.Id, lote.Estado, Model.Deshacer, "DeshacerAlta",
+        Puede: PlanillasUi.PuedeDeshacerAltas(User, Model.Entidad),
+        Confirmar: $"Se van a dar de baja {CalidadDatosUi.Cantidad(Model.Entidad, lote.Creados)} que creó esta planilla. "
+            + "Va todo junto: si algún registro ya se usó, no se da de baja nada.",
+        Explicacion: $"Deshacerla da de baja lo que creó. Si algún registro ya se usó (por ejemplo, en una venta, una compra o un producto), no "
+            + "se deshace nada: abajo vas a ver cuáles, para darlos de baja desde su pantalla si hace falta.");
+
+    var columnaClave = Model.Entidad switch
+    {
+        EntidadMaestra.Proveedor => "CUIT",
+        EntidadMaestra.Cliente => "Documento",
+        _ => "Código",
+    };
+
+    string Motivo(AccionImportacionItem accion) => accion == AccionImportacionItem.Conflicto ? "Ya existe" : "Con errores";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/planillas.css" asp-append-version="true" />
+}
+
+<div id="planillas-lote-alta" class="erp-legible planillas-page">
+    <header class="erp-encabezado">
+        <div class="erp-encabezado__texto">
+            <h1 class="erp-encabezado__titulo">Alta de @plural con una planilla</h1>
+        </div>
+        <div class="erp-encabezado__acciones">
+            <a class="btn-erp-ghost" asp-action="Index" asp-route-entidad="@Model.Entidad">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                Volver a las planillas
+            </a>
+        </div>
+    </header>
+
+    @if (TempData["Success"] is string exito)
+    {
+        <div class="alert-erp alert-erp-success" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <span>@exito</span>
+        </div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert-erp alert-erp-error" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <span>@error</span>
+        </div>
+    }
+
+    <section class="card-erp-panel p-6" aria-labelledby="lote-titulo">
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+            <h2 id="lote-titulo" class="text-lg font-bold">@titulo</h2>
+            <span class="@claseEstado">@estado</span>
+        </div>
+        <p class="mb-4">
+            «@(string.IsNullOrWhiteSpace(lote.ArchivoNombre) ? "planilla" : lote.ArchivoNombre)»,
+            subida el @subida.ToString("dd/MM/yyyy") a las @subida.ToString("HH:mm").
+        </p>
+
+        <ul class="planilla-resumen" aria-label="Resumen">
+            <li><strong>@paraCrear.Count.ToString("N0")</strong> @(pendiente ? "para crear" : CalidadDatosUi.Concordar(Model.Entidad, descartada ? "descartados" : paraCrear.Count == 1 ? "creado" : "creados", descartada ? "descartadas" : paraCrear.Count == 1 ? "creada" : "creadas"))</li>
+            <li><strong>@rechazadas.Count.ToString("N0")</strong> @(rechazadas.Count == 1 ? "no se puede crear" : "no se pueden crear")</li>
+        </ul>
+
+        @if (pendiente)
+        {
+            <div class="flex flex-wrap gap-3 mt-6">
+                @if (paraCrear.Count > 0 && rechazadas.Count == 0)
+                {
+                    <form asp-action="AplicarAlta" asp-route-id="@lote.Id" method="post" data-prevent-double-submit
+                          data-confirm-tone="primary" data-confirm-title="Crear con la planilla" data-confirm-label="Crear"
+                          data-confirm="@confirmar">
+                        <button type="submit" class="btn-erp-primary">
+                            <span class="material-symbols-outlined" aria-hidden="true">check</span>
+                            Crear @cantidad
+                        </button>
+                    </form>
+                }
+                <form asp-action="DescartarAlta" asp-route-id="@lote.Id" method="post" data-prevent-double-submit>
+                    <button type="submit" class="btn-erp-ghost">Descartar la planilla</button>
+                </form>
+            </div>
+            @if (rechazadas.Count > 0)
+            {
+                <p class="mt-3">
+                    La planilla se crea toda junta y @(rechazadas.Count == 1 ? "una fila no se puede crear" : $"{rechazadas.Count:N0} filas no se pueden crear"):
+                    mientras tanto no se crea nada. Corregilas y subí la planilla de nuevo.
+                </p>
+                <p class="planilla-descarga mt-3">
+                    <a class="btn-erp-secondary" asp-action="ErroresAlta" asp-route-id="@lote.Id" asp-route-formato="@FormatoPlanilla.Excel">
+                        <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                        Bajar las filas para corregir en Excel
+                    </a>
+                    <a class="erp-enlace" asp-action="ErroresAlta" asp-route-id="@lote.Id" asp-route-formato="@FormatoPlanilla.Csv">o en CSV</a>
+                </p>
+            }
+            else if (paraCrear.Count == 0)
+            {
+                <p class="mt-3">La planilla no trae nada para crear.</p>
+            }
+        }
+        else if (hecha)
+        {
+            <partial name="_DeshacerPlanilla" model="deshacer" />
+        }
+    </section>
+
+    @if (paraCrear.Count > 0)
+    {
+        <section class="card-erp-panel mt-6" aria-labelledby="planilla-crear">
+            <h2 id="planilla-crear" class="text-lg font-bold p-4 pb-0">@(pendiente ? "Qué se va a crear" : descartada ? "Qué se iba a crear" : "Qué se creó")</h2>
+            <div class="erp-listado__region" role="region" aria-label="Tabla de lo que se crea" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla planilla-tabla" data-erp-cards>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-card="title">@singular</th>
+                            <th scope="col">@columnaClave</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var fila in paraCrear)
+                        {
+                            <tr>
+                                <td data-col="numero">
+                                    <span class="erp-listado__cliente">@(string.IsNullOrEmpty(fila.Nombre) ? $"Fila {fila.Fila}" : fila.Nombre)</span>
+                                    <span class="erp-listado__dato">Fila @fila.Fila</span>
+                                </td>
+                                <td>@fila.Clave</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    @if (rechazadas.Count > 0)
+    {
+        <section class="card-erp-panel mt-6" aria-labelledby="planilla-errores">
+            <h2 id="planilla-errores" class="text-lg font-bold p-4 pb-0">No se pueden crear</h2>
+            <div class="erp-listado__region" role="region" aria-label="Tabla de filas que no se pueden crear" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla planilla-tabla" data-erp-cards>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-card="title">@singular</th>
+                            <th scope="col">Motivo</th>
+                            <th scope="col">Qué hay que corregir</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var fila in rechazadas)
+                        {
+                            <tr>
+                                <td data-col="numero">
+                                    <span class="erp-listado__cliente">@(string.IsNullOrEmpty(fila.Nombre) ? $"Fila {fila.Fila}" : fila.Nombre)</span>
+                                    <span class="erp-listado__dato">Fila @fila.Fila</span>
+                                </td>
+                                <td data-col="estado">
+                                    <span class="badge-erp @(fila.Accion == AccionImportacionItem.Conflicto ? "badge-erp-warning" : "badge-erp-danger")">@Motivo(fila.Accion)</span>
+                                </td>
+                                <td data-col="problemas">
+                                    <ul class="planilla-cambios">
+                                        @foreach (var e in fila.Errores)
+                                        {
+                                            <li>
+                                                @if (e.Columna != null)
+                                                {
+                                                    <span class="font-semibold">@e.Columna:</span>
+                                                }
+                                                <span>@e.Mensaje</span>
+                                            </li>
+                                        }
+                                    </ul>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</div>

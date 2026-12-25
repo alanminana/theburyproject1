@@ -6718,6 +6718,29 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "Planillas.AplicarAlta:POST",
+    "controller": "Planillas",
+    "accion": "AplicarAlta",
+    "verbo": "POST",
+    "ruta": "/Planillas/AplicarAlta",
+    "permisos": [],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "Planillas.AplicarPrecios:POST",
     "controller": "Planillas",
     "accion": "AplicarPrecios",
@@ -6791,6 +6814,29 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "Planillas.DescartarAlta:POST",
+    "controller": "Planillas",
+    "accion": "DescartarAlta",
+    "verbo": "POST",
+    "ruta": "/Planillas/DescartarAlta",
+    "permisos": [],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "Planillas.DescartarLista:POST",
     "controller": "Planillas",
     "accion": "DescartarLista",
@@ -6841,6 +6887,52 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "Planillas.Deshacer:POST",
+    "controller": "Planillas",
+    "accion": "Deshacer",
+    "verbo": "POST",
+    "ruta": "/Planillas/Deshacer",
+    "permisos": [],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Planillas.DeshacerAlta:POST",
+    "controller": "Planillas",
+    "accion": "DeshacerAlta",
+    "verbo": "POST",
+    "ruta": "/Planillas/DeshacerAlta",
+    "permisos": [],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "Planillas.DeshacerPrecios:POST",
     "controller": "Planillas",
     "accion": "DeshacerPrecios",
@@ -6871,6 +6963,34 @@
     "accion": "Subir",
     "verbo": "POST",
     "ruta": "/Planillas/Subir",
+    "permisos": [],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "archivo",
+        "tipo": "IFormFile",
+        "fuente": "FormFile"
+      },
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "entidad",
+        "tipo": "EntidadMaestra",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Planillas.SubirAlta:POST",
+    "controller": "Planillas",
+    "accion": "SubirAlta",
+    "verbo": "POST",
+    "ruta": "/Planillas/SubirAlta",
     "permisos": [],
     "rolesRequeridos": [],
     "consumes": "",

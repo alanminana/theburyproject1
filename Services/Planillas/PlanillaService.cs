@@ -88,11 +88,7 @@ namespace TheBuryProject.Services.Planillas
                 filas.Add(celdas);
             }
 
-            var columnas = identificacion.Select(c => new ColumnaPlanilla(c.Encabezado, c.Tipo, Ayuda: "De referencia: no la cambies.")).ToList();
-            if (perfil.Modo == ModoPlanilla.Calidad)
-                columnas.Add(new ColumnaPlanilla(PerfilPlanilla.EncabezadoProblemas, Ayuda: "Lo que hay que completar o revisar en el registro."));
-            columnas.AddRange(campos.Select(c => new ColumnaPlanilla(c.Encabezado, TipoColumna(c), Editable: true, c.Lista, c.Ayuda)));
-            columnas.Add(new ColumnaPlanilla(PerfilPlanilla.EncabezadoControl, TipoColumnaPlanilla.Control));
+            var columnas = Columnas(perfil, entidad);
 
             var listas = campos.Where(c => c.Lista != null).Select(c => c.Lista!).Distinct()
                 .ToDictionary(l => l, l => plantilla.ValoresLista(l, ctx), StringComparer.Ordinal);
@@ -100,6 +96,20 @@ namespace TheBuryProject.Services.Planillas
             return new ContenidoPlanilla(
                 $"{(perfil.Modo == ModoPlanilla.Calidad ? "Corregir" : "Cambiar datos de")} {CalidadDatosUi.Plural(entidad).ToLowerInvariant()}",
                 columnas, filas, Pasos(perfil), listas, Proteger: true);
+        }
+
+        /// <summary>
+        /// Las columnas de la planilla del maestro, en orden: referencia, (en Calidad) qué falta, las que se pueden cambiar y la firma.
+        /// Las usan la planilla y su diccionario (<see cref="DiccionarioPlanillas"/>).
+        /// </summary>
+        public static IReadOnlyList<ColumnaPlanilla> Columnas(PerfilPlanilla perfil, EntidadMaestra entidad)
+        {
+            var columnas = perfil.Identificacion(entidad).Select(c => new ColumnaPlanilla(c.Encabezado, c.Tipo, Ayuda: "De referencia: no la cambies.")).ToList();
+            if (perfil.Modo == ModoPlanilla.Calidad)
+                columnas.Add(new ColumnaPlanilla(PerfilPlanilla.EncabezadoProblemas, Ayuda: "Lo que hay que completar o revisar en el registro."));
+            columnas.AddRange(perfil.Campos(entidad).Select(c => new ColumnaPlanilla(c.Encabezado, TipoColumna(c), Editable: true, c.Lista, c.Ayuda)));
+            columnas.Add(new ColumnaPlanilla(PerfilPlanilla.EncabezadoControl, TipoColumnaPlanilla.Control));
+            return columnas;
         }
 
         private static TipoColumnaPlanilla TipoColumna(CampoCorreccion campo) => campo.Tipo switch
