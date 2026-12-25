@@ -1,5 +1,4 @@
 using System.Data.Common;
-using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Text.Json;
 using AutoMapper;
@@ -12,6 +11,7 @@ using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.CalidadDatos;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Planillas;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services.ImportacionMaestros
@@ -99,7 +99,8 @@ namespace TheBuryProject.Services.ImportacionMaestros
     /// <summary>
     /// Importador inicial de maestros desde un paquete (decisiones DEC-01 a DEC-14). Idempotente: una clave de origen ya
     /// vinculada no se vuelve a crear y una reimportación nunca pisa lo corregido en el ERP. Crea con los servicios
-    /// canónicos y valida cada fila con el ViewModel del formulario, igual que un alta manual.
+    /// canónicos y valida cada fila con el ViewModel del formulario, igual que un alta manual: el alta de cada maestro es
+    /// <see cref="AltaMaestros"/>, la misma que usa la planilla de altas.
     /// </summary>
     public sealed class ImportadorMaestrosService
     {
@@ -121,12 +122,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
         };
 
         private readonly AppDbContext _db;
-        private readonly ICategoriaService _categorias;
-        private readonly IMarcaService _marcas;
-        private readonly IProveedorService _proveedores;
-        private readonly IProductoService _productos;
-        private readonly IClienteService _clientes;
-        private readonly IMapper _mapper;
+        private readonly AltaMaestros _altas;
         private readonly ILogger<ImportadorMaestrosService> _logger;
 
         public ImportadorMaestrosService(
@@ -140,12 +136,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
             ILogger<ImportadorMaestrosService> logger)
         {
             _db = db;
-            _categorias = categorias;
-            _marcas = marcas;
-            _proveedores = proveedores;
-            _productos = productos;
-            _clientes = clientes;
-            _mapper = mapper;
+            _altas = new AltaMaestros(db, categorias, marcas, proveedores, productos, clientes, mapper);
             _logger = logger;
         }
 
@@ -671,15 +662,13 @@ namespace TheBuryProject.Services.ImportacionMaestros
             new(AccionImportacionItem.Error, null, mensaje, DelServicio: delServicio);
         private static ResultadoFila Conflicto(string mensaje, int? id = null) => new(AccionImportacionItem.Conflicto, id, mensaje);
 
-        private static string? Validar(object viewModel, params string[] ignorar)
+        /// <summary>El resultado del alta compartida (<see cref="AltaMaestros"/>), con el conflicto en los términos de la importación.</summary>
+        private static ResultadoFila Fila(ResultadoAlta alta) => alta.Accion switch
         {
-            var errores = new List<ValidationResult>();
-            Validator.TryValidateObject(viewModel, new ValidationContext(viewModel), errores, validateAllProperties: true);
-            var relevantes = errores.Where(e => !e.MemberNames.Any(m => ignorar.Contains(m))).ToList();
-            return relevantes.Count == 0
-                ? null
-                : string.Join(" ", relevantes.Select(e => $"[{string.Join(",", e.MemberNames)}] {e.ErrorMessage}"));
-        }
+            AccionImportacionItem.Crear => new ResultadoFila(AccionImportacionItem.Crear, alta.EntidadId, null),
+            AccionImportacionItem.Conflicto => Conflicto(alta.Mensaje!.TrimEnd('.') + " sin vínculo de origen."),
+            _ => Error(alta.Mensaje!),
+        };
 
         private async Task<ResultadoFila> CrearCategoriaAsync(Corrida corrida, FilaPaquete fila, CancellationToken ct)
         {
@@ -697,19 +686,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
                 Codigo = codigo, Nombre = fila.Requerido("nombre"), Descripcion = fila["descripcion"], ParentId = padre,
                 Activo = Activo(fila),
             };
-            if (Validar(vm) is { } error)
-                return Error(error);
-            if (await _db.Categorias.AnyAsync(c => c.Codigo == codigo && !c.IsDeleted, ct))
-                return Conflicto($"Ya existe una categoría con el código {codigo} sin vínculo de origen.");
-
-            // Igual que CategoriaController.Create: el formulario se copia campo a campo.
-            var categoria = new Categoria
-            {
-                Codigo = vm.Codigo, Nombre = vm.Nombre, Descripcion = vm.Descripcion, ParentId = vm.ParentId, Activo = vm.Activo,
-                CreatedBy = corrida.Usuario,
-            };
-            await _categorias.CreateAsync(categoria);
-            return new ResultadoFila(AccionImportacionItem.Crear, categoria.Id, null);
+            return Fila(await _altas.CategoriaAsync(vm, corrida.Usuario, ct));
         }
 
         private async Task<ResultadoFila> CrearMarcaAsync(Corrida corrida, FilaPaquete fila, CancellationToken ct)
@@ -731,19 +708,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
                 Codigo = codigo, Nombre = fila.Requerido("nombre"), Descripcion = fila["descripcion"], PaisOrigen = fila["pais_origen"],
                 Activo = Activo(fila),
             };
-            if (Validar(vm) is { } error)
-                return Error(error);
-            if (await _db.Marcas.AnyAsync(m => m.Codigo == codigo && !m.IsDeleted, ct))
-                return Conflicto($"Ya existe una marca con el código {codigo} sin vínculo de origen.");
-
-            // Igual que MarcaController.Create: el formulario se copia campo a campo.
-            var marca = new Marca
-            {
-                Codigo = vm.Codigo, Nombre = vm.Nombre, Descripcion = vm.Descripcion, PaisOrigen = vm.PaisOrigen, Activo = vm.Activo,
-                CreatedBy = corrida.Usuario,
-            };
-            await _marcas.CreateAsync(marca);
-            return new ResultadoFila(AccionImportacionItem.Crear, marca.Id, null);
+            return Fila(await _altas.MarcaAsync(vm, corrida.Usuario, ct));
         }
 
         private async Task<ResultadoFila> CrearProveedorAsync(Corrida corrida, FilaPaquete fila, CancellationToken ct)
@@ -764,15 +729,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
             };
             if (fila.Si("cuit_provisional") != ValoresProvisionales.EsCuitProvisional(vm.Cuit))
                 return Error("La marca cuit_provisional no coincide con el CUIT.");
-            if (Validar(vm) is { } error)
-                return Error(error);
-            if (await _proveedores.ExistsCuitAsync(vm.Cuit))
-                return Conflicto("Ya existe un proveedor con ese CUIT sin vínculo de origen.");
-
-            var proveedor = _mapper.Map<Proveedor>(vm);
-            proveedor.CreatedBy = corrida.Usuario;
-            await _proveedores.CreateAsync(proveedor);
-            return new ResultadoFila(AccionImportacionItem.Crear, proveedor.Id, null);
+            return Fila(await _altas.ProveedorAsync(vm, corrida.Usuario, ct));
         }
 
         private async Task<ResultadoFila> CrearProductoAsync(
@@ -821,17 +778,8 @@ namespace TheBuryProject.Services.ImportacionMaestros
             var precioFaltanteAutorizado = precioVenta == 0m && !activo && motivos.Contains("PRD_PRECIO_FALTANTE");
             if (precioVenta == 0m && !precioFaltanteAutorizado)
                 return Error("Precio de venta 0 sin el motivo PRD_PRECIO_FALTANTE en un producto inactivo.");
-            if (Validar(vm, precioFaltanteAutorizado ? new[] { nameof(ProductoViewModel.PrecioVenta) } : Array.Empty<string>()) is { } error)
-                return Error(error);
-            if (await _productos.ExistsCodigoAsync(codigo))
-                return Conflicto($"Ya existe un producto con el código {codigo} sin vínculo de origen.");
-
-            var producto = _mapper.Map<Producto>(vm);
-            producto.UnidadMedida = fila["unidad_medida"] ?? producto.UnidadMedida;
-            producto.CreatedBy = corrida.Usuario;
-            await _productos.ResolverIvaVentaAsync(producto);
-            await _productos.CreateAsync(producto);
-            return new ResultadoFila(AccionImportacionItem.Crear, producto.Id, null);
+            return Fila(await _altas.ProductoAsync(vm, fila["unidad_medida"], corrida.Usuario,
+                precioFaltanteAutorizado ? new[] { nameof(ProductoViewModel.PrecioVenta) } : Array.Empty<string>(), ct));
         }
 
         private async Task<ResultadoFila> CrearClienteAsync(Corrida corrida, FilaPaquete fila, CancellationToken ct)
@@ -862,20 +810,7 @@ namespace TheBuryProject.Services.ImportacionMaestros
             if (fila.Si("telefono_provisional") != ValoresProvisionales.TieneAreaProvisional(vm.Telefono)
                 || fila.Si("telefono_alternativo_provisional") != ValoresProvisionales.TieneAreaProvisional(vm.TelefonoAlternativo))
                 return Error("La marca de teléfono provisional no coincide con el teléfono.");
-            if (Validar(vm) is { } error)
-                return Error(error);
-
-            var tipo = TiposDocumentoIdentidad.NormalizarTipo(vm.TipoDocumento) ?? vm.TipoDocumento;
-            var numero = TiposDocumentoIdentidad.NormalizarNumero(tipo, vm.NumeroDocumento);
-            var formas = TiposDocumentoIdentidad.FormasGuardadas(tipo, numero).ToList();
-            if (await _db.Clientes.AnyAsync(c => !c.IsDeleted && c.TipoDocumento == tipo && formas.Contains(c.NumeroDocumento), ct))
-                return Conflicto("Ya existe un cliente con ese tipo y número de documento sin vínculo de origen.");
-
-            var cliente = _mapper.Map<Cliente>(vm);
-            cliente.CreatedBy = corrida.Usuario;
-            // DEC-13: el alta canónica fija el puntaje 0, que da el límite inicial configurado; no se toca ningún límite.
-            await _clientes.CreateAsync(cliente);
-            return new ResultadoFila(AccionImportacionItem.Crear, cliente.Id, null);
+            return Fila(await _altas.ClienteAsync(vm, corrida.Usuario, ct));
         }
 
         // ------------------------------------------------------------------ conciliación y cierre
