@@ -4413,3 +4413,17 @@ primer arranque; las pruebas .NET no, porque el host de pruebas quita el servici
 1920: «Dólar de hoy», «Ajustes», la ventana «Cambiar» (con un SuperAdmin temporal en la base sintética: entra entera en el
 teléfono, Esc la cierra y el foco vuelve al botón; guardar cambia la regla y se volvió al valor anterior), la tarjeta del
 Dashboard y la del encabezado. La consulta automática a DolarApi se hizo sola al arrancar. Sin desborde ni errores de consola.
+
+## Listados — el aviso de Calidad de datos es un botón de la barra de acciones (2026-12-24)
+
+Decisión del propietario: de la PR #437 se integra solo el aviso; lo de mostrar u ocultar inactivos ya lo resolvió la #438 con el
+filtro «Estado», y la #437 se cierra. En Clientes, Proveedores y el Catálogo, el cartel amarillo sobre el listado pasa a ser el
+botón «N por completar» de la barra de acciones (`CalidadDatosAviso`, vista `Default`), que lleva a Calidad de datos de ese
+maestro. Cada pantalla le da el aspecto de sus otros botones (`clase`, como `_PlanillasBoton`). El nombre accesible es el texto
+visible seguido de «: ver cuáles», y el título explica cuántos registros y qué les falta. Sin `calidaddatos.view` no se dibuja.
+El aviso de la edición de un registro (vista `Registro`) no cambia.
+
+**Validación.** Prueba HTTP nueva (los tres listados: enlace en la barra, destino y texto); grupos de Calidad de datos, Clientes,
+Proveedores, Catálogo, Planillas e Inventario. Previsualización propia `:5360` con datos sintéticos, Chromium a 390, 768, 1366 y
+1920: sin desborde, foco visible, Tab y Enter llegan a Calidad de datos, nombre accesible correcto; con vendedor (sin el permiso)
+no aparece. Consola sin errores.
