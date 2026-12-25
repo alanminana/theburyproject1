@@ -51,9 +51,9 @@ namespace TheBuryProject.Services
         }
 
         // SEG-001 / N-06 (P6 bis): se verifica un documento pendiente o rechazado y se rechaza uno pendiente o verificado. Un vencido
-        // se reemplaza subiendo uno nuevo.
-        internal static bool PuedeVerificarse(EstadoDocumento estado) => estado is EstadoDocumento.Pendiente or EstadoDocumento.Rechazado;
-        internal static bool PuedeRechazarse(EstadoDocumento estado) => estado is EstadoDocumento.Pendiente or EstadoDocumento.Verificado;
+        // se reemplaza subiendo uno nuevo. Las vistas usan las mismas reglas para ofrecer los botones.
+        public static bool PuedeVerificarse(EstadoDocumento estado) => estado is EstadoDocumento.Pendiente or EstadoDocumento.Rechazado;
+        public static bool PuedeRechazarse(EstadoDocumento estado) => estado is EstadoDocumento.Pendiente or EstadoDocumento.Verificado;
 
         public const string AccionAuditoriaVerificar = "VerificarDocumento";
         public const string AccionAuditoriaRechazar = "RechazarDocumento";

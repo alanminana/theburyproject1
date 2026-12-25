@@ -1045,7 +1045,6 @@ else
                     {
                         @foreach (var doc in Model.Documentos)
                         {
-                            var esPendiente = doc.Estado == EstadoDocumento.Pendiente;
                             var esVerificado = doc.Estado == EstadoDocumento.Verificado;
                             <div class="doc-row">
                                 <div class="doc-ic"><span class="material-symbols-outlined">description</span></div>
@@ -1056,14 +1055,14 @@ else
                                 <span class="chip @DocumentoChip(doc)"><span class="material-symbols-outlined">@DocumentoIcon(doc)</span>@doc.EstadoNombre</span>
                                 <div class="flex items-center gap-1">
                                     <a asp-controller="DocumentoCliente" asp-action="Descargar" asp-route-id="@doc.Id" class="btn btn-ghost btn-sm" title="Ver documento"><span class="material-symbols-outlined">download</span></a>
-                                    @if (esPendiente && puedeVerificarDocs)
+                                    @if (puedeVerificarDocs && TheBuryProject.Services.DocumentoClienteService.PuedeVerificarse(doc.Estado))
                                     {
                                         <form asp-controller="DocumentoCliente" asp-action="Verificar" asp-route-id="@doc.Id" asp-route-returnUrl="@returnToDocumentacion" method="post">
                                             @Html.AntiForgeryToken()
                                             <button type="submit" class="btn btn-ghost btn-sm" title="Aprobar documento"><span class="material-symbols-outlined">task_alt</span></button>
                                         </form>
                                     }
-                                    @if (esPendiente && puedeRechazarDocs)
+                                    @if (puedeRechazarDocs && TheBuryProject.Services.DocumentoClienteService.PuedeRechazarse(doc.Estado))
                                     {
                                         <form asp-controller="DocumentoCliente" asp-action="Rechazar" asp-route-id="@doc.Id" asp-route-returnUrl="@returnToDocumentacion" method="post" data-cliente-reject-form>
                                             @Html.AntiForgeryToken()

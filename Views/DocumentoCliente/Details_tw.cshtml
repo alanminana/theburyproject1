@@ -233,7 +233,7 @@
             <section class="rounded-xl border p-6 shadow-sm border-slate-800 bg-slate-900">
                 <h3 class="mb-3 text-sm font-bold uppercase tracking-[0.18em] text-slate-400">Acciones</h3>
                 <div class="space-y-3">
-                    @if (Model.Estado == EstadoDocumento.Pendiente && puedeVerificarDocs)
+                    @if (puedeVerificarDocs && TheBuryProject.Services.DocumentoClienteService.PuedeVerificarse(Model.Estado))
                     {
                         <form asp-action="Verificar" asp-route-id="@Model.Id"
                               asp-route-returnUrl="@Url.Action("Details", new { id = Model.Id })"
@@ -247,7 +247,7 @@
                         </form>
                     }
 
-                    @if (Model.Estado == EstadoDocumento.Pendiente && puedeRechazarDocs)
+                    @if (puedeRechazarDocs && TheBuryProject.Services.DocumentoClienteService.PuedeRechazarse(Model.Estado))
                     {
                         <form asp-action="Rechazar" asp-route-id="@Model.Id"
                               asp-route-returnUrl="@Url.Action("Details", new { id = Model.Id })"
