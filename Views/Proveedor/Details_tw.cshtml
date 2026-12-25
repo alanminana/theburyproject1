@@ -11,9 +11,14 @@
     // manda esos datos sin el permiso.
     var puedeVerOrdenes = User.TienePermiso("ordenescompra", "view");
     var puedeVerCheques = User.TienePermiso("cheques", "view");
-    // DEF-008: sin alguno de esos permisos hay menos indicadores; la grilla ancha toma tantas columnas como tarjetas.
-    var columnasIndicadores = (1 + (puedeVerOrdenes ? 2 : 0) + (puedeVerCheques ? 1 : 0)) switch { >= 4 => "xl:grid-cols-4", 3 => "xl:grid-cols-3", _ => (string?)null };
-    var puedeVerCuentaCorriente = User.TienePermiso("cuentasporpagar", "view");
+    // D11: «Le debés» (saldo neto de la cuenta corriente) es el dato principal con cuentasporpagar.view; el controlador solo lo
+    // carga con ese permiso. Sin él, el principal es «Total en órdenes».
+    var saldo = Model.SaldoCuentaCorriente;
+    // D1: «Cheques vigentes» solo si hay alguno (no hay pantalla para cargarlos).
+    var mostrarCheques = puedeVerCheques && Model.ChequesVigentes > 0;
+    // D7: el costo de compra, como en el Catálogo, solo con productos.update (GetProductos no lo manda sin el permiso).
+    var puedeVerCosto = User.TienePermiso("productos", "update");
+    var totalOrdenes = CuentaPorPagarUiHelper.Moneda(Model.TotalDeuda);
     // El producto se edita en el modal del Catálogo (cotizaciones.view abre el Catálogo; productos.view carga el producto; productos.edit lo exige el guardado).
     var puedeEditarProductos = User.TienePermiso("productos", "view") && User.TienePermiso("productos", "edit") && User.TienePermiso("cotizaciones", "view");
     var modales = new ProveedorModalesViewModel
@@ -30,7 +35,7 @@
     <partial name="_ProveedorModuleStyles" />
 }
 
-<div data-proveedor-details data-proveedor-id="@Model.Id" class="space-y-6">
+<div data-proveedor-details data-proveedor-id="@Model.Id" class="erp-legible proveedor-ficha">
     @if (TempData["Success"] != null)
     {
         <div class="alert-erp alert-erp-success toast-msg" role="status">
@@ -53,67 +58,91 @@
 
     @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, id = Model.Id })
 
-    <section aria-label="Indicadores del proveedor">
-        <dl class="grid grid-cols-2 gap-3 @columnasIndicadores">
+    <section class="erp-seccion proveedor-ficha__resumen" aria-label="Resumen del proveedor">
+        @if (saldo is { } saldoNeto)
+        {
+            <div class="proveedor-ficha__principal" data-prov-indicador="saldo">
+                <p class="erp-total">
+                    <span class="erp-total__etiqueta">@(saldoNeto < 0 ? "Saldo a tu favor" : "Le debés")</span>
+                    <strong class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(Math.Abs(saldoNeto))</strong>
+                    <span class="erp-total__otra">
+                        @(saldoNeto > 0 ? "Facturas y notas de débito, menos notas de crédito, pagos y anticipos."
+                            : saldoNeto == 0 ? "No tenés deuda con este proveedor."
+                            : "Pagaste o anticipaste más de lo facturado: se descuenta de las próximas facturas.")
+                    </span>
+                </p>
+                <a class="erp-enlace" asp-controller="CuentaPorPagar" asp-action="EstadoCuenta" asp-route-proveedorId="@Model.Id">Ver la cuenta corriente</a>
+            </div>
+        }
+        else if (puedeVerOrdenes)
+        {
+            <div class="proveedor-ficha__principal" data-prov-indicador="total-ordenes">
+                <p class="erp-total">
+                    <span class="erp-total__etiqueta">Total en órdenes</span>
+                    <strong class="erp-total__importe">@totalOrdenes</strong>
+                    <span class="erp-total__otra">Lo que suman sus órdenes de compra, sin contar las canceladas. No es lo que le debés.</span>
+                </p>
+            </div>
+        }
+
+        <dl class="erp-datos proveedor-ficha__datos">
             @if (puedeVerOrdenes)
             {
-                <div class="card-erp-metric" data-prov-indicador="ordenes">
-                    <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Órdenes de compra</dt>
-                    <dd class="mt-2 text-2xl font-black text-white">@Model.TotalOrdenesCompra</dd>
-                    <dd class="mt-1 text-xs text-slate-400">registradas</dd>
+                <div data-prov-indicador="ordenes">
+                    <dt>Órdenes de compra</dt>
+                    <dd>@Model.TotalOrdenesCompra.ToString("N0")</dd>
                 </div>
+                if (saldo is not null)
+                {
+                    <div data-prov-indicador="total-ordenes">
+                        <dt>Total en órdenes</dt>
+                        <dd>@totalOrdenes <span class="proveedor-ficha__aclaracion">sin las canceladas</span></dd>
+                    </div>
+                }
             }
-            @if (puedeVerCheques)
+            @if (mostrarCheques)
             {
-                <div class="card-erp-metric" data-prov-indicador="cheques">
-                    <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Cheques vigentes</dt>
-                    <dd class="mt-2 text-2xl font-black text-white">@Model.ChequesVigentes</dd>
-                    <dd class="mt-1 text-xs text-slate-400">sin cobrar ni anular</dd>
+                <div data-prov-indicador="cheques">
+                    <dt>Cheques vigentes</dt>
+                    <dd>@Model.ChequesVigentes.ToString("N0") <span class="proveedor-ficha__aclaracion">sin cobrar ni anular</span></dd>
                 </div>
             }
-            @if (puedeVerOrdenes)
-            {
-                <div class="card-erp-metric" data-prov-indicador="total-ordenes">
-                    <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Total en órdenes</dt>
-                    <dd class="mt-2 text-2xl font-black text-white">$@Model.TotalDeuda.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))</dd>
-                    <dd class="mt-1 text-xs text-slate-400">sin contar las canceladas</dd>
-                </div>
-            }
-            <div class="card-erp-metric">
-                <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Cobertura</dt>
-                <dd class="mt-2 text-2xl font-black text-white">@Model.CategoriasAsociadas.Count</dd>
-                <dd class="mt-1 text-xs text-slate-400">categoría@(Model.CategoriasAsociadas.Count == 1 ? "" : "s") · @Model.MarcasAsociadas.Count marca@(Model.MarcasAsociadas.Count == 1 ? "" : "s")</dd>
+            <div data-prov-indicador="compra">
+                <dt>Qué le compramos</dt>
+                <dd>
+                    @Model.CategoriasAsociadas.Count @(Model.CategoriasAsociadas.Count == 1 ? "categoría" : "categorías")
+                    · @Model.MarcasAsociadas.Count @(Model.MarcasAsociadas.Count == 1 ? "marca" : "marcas")
+                </dd>
             </div>
         </dl>
     </section>
 
-    <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <section class="card-erp-panel lg:col-span-2" aria-labelledby="prov-info-title">
-            <div class="px-6 py-4 border-b border-slate-800 bg-slate-800/30">
-                <h2 id="prov-info-title" class="text-lg font-bold">Información general</h2>
-            </div>
-            <div class="p-6 space-y-6">
-                @{
-                    var tieneContacto = !string.IsNullOrWhiteSpace(Model.Contacto) || !string.IsNullOrWhiteSpace(Model.Email) || !string.IsNullOrWhiteSpace(Model.Telefono);
-                    var tieneUbicacion = !string.IsNullOrWhiteSpace(Model.Direccion) || !string.IsNullOrEmpty(ciudadProvincia) || !string.IsNullOrWhiteSpace(Model.CodigoPostal);
-                }
-                @* Solo se muestran los datos cargados: ocho "—" seguidos escondían lo único que importa. *@
-                <dl class="prov-dl">
-                    @if (!string.IsNullOrWhiteSpace(Model.NombreFantasia))
+    @{
+        var tieneContacto = !string.IsNullOrWhiteSpace(Model.Contacto) || !string.IsNullOrWhiteSpace(Model.Email) || !string.IsNullOrWhiteSpace(Model.Telefono);
+        var tieneUbicacion = !string.IsNullOrWhiteSpace(Model.Direccion) || !string.IsNullOrEmpty(ciudadProvincia) || !string.IsNullOrWhiteSpace(Model.CodigoPostal);
+    }
+    <div class="proveedor-ficha__cuerpo">
+        <section class="erp-seccion proveedor-ficha__info" aria-labelledby="prov-info-title">
+            <h2 id="prov-info-title" class="erp-seccion__titulo">Datos del proveedor</h2>
+            @* Solo se muestran los datos cargados: ocho «—» seguidos escondían lo único que importa. *@
+            @if (tieneContacto || tieneUbicacion || !string.IsNullOrWhiteSpace(Model.NombreFantasia))
+            {
+                <dl class="erp-datos">
+                    @if (!string.IsNullOrWhiteSpace(Model.Telefono))
                     {
-                        <div><dt>Nombre de fantasía</dt><dd>@Model.NombreFantasia</dd></div>
+                        <div><dt>Teléfono</dt><dd><a href="tel:@Model.Telefono" class="erp-enlace">@Model.Telefono</a></dd></div>
+                    }
+                    @if (!string.IsNullOrWhiteSpace(Model.Email))
+                    {
+                        <div><dt>Email</dt><dd><a href="mailto:@Model.Email" class="erp-enlace">@Model.Email</a></dd></div>
                     }
                     @if (!string.IsNullOrWhiteSpace(Model.Contacto))
                     {
                         <div><dt>Persona de contacto</dt><dd>@Model.Contacto</dd></div>
                     }
-                    @if (!string.IsNullOrWhiteSpace(Model.Email))
+                    @if (!string.IsNullOrWhiteSpace(Model.NombreFantasia))
                     {
-                        <div><dt>Email</dt><dd><a href="mailto:@Model.Email" class="text-primary-on-dark hover:underline no-underline break-all">@Model.Email</a></dd></div>
-                    }
-                    @if (!string.IsNullOrWhiteSpace(Model.Telefono))
-                    {
-                        <div><dt>Teléfono</dt><dd><a href="tel:@Model.Telefono" class="text-primary-on-dark hover:underline no-underline">@Model.Telefono</a></dd></div>
+                        <div><dt>Nombre de fantasía</dt><dd>@Model.NombreFantasia</dd></div>
                     }
                     @if (!string.IsNullOrWhiteSpace(Model.Direccion))
                     {
@@ -121,117 +150,99 @@
                     }
                     @if (!string.IsNullOrEmpty(ciudadProvincia))
                     {
-                        <div><dt>Ciudad / provincia</dt><dd>@ciudadProvincia</dd></div>
+                        <div><dt>Ciudad y provincia</dt><dd>@ciudadProvincia</dd></div>
                     }
                     @if (!string.IsNullOrWhiteSpace(Model.CodigoPostal))
                     {
                         <div><dt>Código postal</dt><dd>@Model.CodigoPostal</dd></div>
                     }
                 </dl>
-                @if (!tieneContacto && !tieneUbicacion && string.IsNullOrWhiteSpace(Model.NombreFantasia))
-                {
-                    <p class="text-sm text-slate-400">
-                        Sin datos de contacto ni dirección cargados@(puedeEditar ? ". Usá «Editar proveedor» para agregarlos." : ".")
-                    </p>
-                }
+            }
+            else
+            {
+                <p class="proveedor-ficha__vacio">
+                    Sin datos de contacto ni dirección cargados@(puedeEditar ? ". Usá «Editar proveedor» para agregarlos." : ".")
+                </p>
+            }
 
-                <div class="border-t border-slate-800 pt-6">
-                    <h3 class="prov-dl-heading">Aclaraciones</h3>
-                    @if (!string.IsNullOrWhiteSpace(Model.Aclaraciones))
-                    {
-                        <p class="mt-2 rounded-lg bg-slate-800 p-4 text-sm text-slate-300 whitespace-pre-line">@Model.Aclaraciones</p>
-                    }
-                    else
-                    {
-                        <p class="mt-2 text-sm text-slate-400 italic">Sin aclaraciones.</p>
-                    }
-                </div>
-            </div>
+            <h3 class="proveedor-ficha__subtitulo">Aclaraciones</h3>
+            @if (!string.IsNullOrWhiteSpace(Model.Aclaraciones))
+            {
+                <p class="proveedor-ficha__nota">@Model.Aclaraciones</p>
+            }
+            else
+            {
+                <p class="proveedor-ficha__vacio">Sin aclaraciones.</p>
+            }
         </section>
 
-        <div class="space-y-6">
-            <section class="card-erp-panel-padded" aria-labelledby="prov-cat-title">
-                <h2 id="prov-cat-title" class="prov-dl-heading mb-4">Categorías asociadas</h2>
+        <div class="proveedor-ficha__lateral">
+            <section class="erp-seccion" aria-labelledby="prov-cat-title">
+                <h2 id="prov-cat-title" class="erp-seccion__titulo">Categorías</h2>
                 @if (Model.CategoriasAsociadas.Any())
                 {
-                    <ul class="flex flex-wrap gap-2">
+                    <ul class="proveedor-ficha__etiquetas">
                         @foreach (var cat in Model.CategoriasAsociadas)
                         {
-                            <li class="px-3 py-1 bg-primary/10 text-primary rounded-full text-xs font-semibold border border-primary/20">@cat</li>
+                            <li>@cat</li>
                         }
                     </ul>
                 }
                 else
                 {
-                    <p class="text-sm text-slate-400 italic">Sin categorías asignadas.</p>
+                    <p class="proveedor-ficha__vacio">Sin categorías asignadas.</p>
                 }
             </section>
 
-            <section class="card-erp-panel-padded" aria-labelledby="prov-marca-title">
-                <h2 id="prov-marca-title" class="prov-dl-heading mb-4">Marcas asociadas</h2>
+            <section class="erp-seccion" aria-labelledby="prov-marca-title">
+                <h2 id="prov-marca-title" class="erp-seccion__titulo">Marcas</h2>
                 @if (Model.MarcasAsociadas.Any())
                 {
-                    <ul class="flex flex-wrap gap-2">
+                    <ul class="proveedor-ficha__etiquetas">
                         @foreach (var marca in Model.MarcasAsociadas)
                         {
-                            <li class="px-3 py-1 bg-slate-800 text-slate-300 rounded-full text-xs font-semibold border border-slate-700">@marca</li>
+                            <li>@marca</li>
                         }
                     </ul>
                 }
                 else
                 {
-                    <p class="text-sm text-slate-400 italic">Sin marcas asignadas.</p>
+                    <p class="proveedor-ficha__vacio">Sin marcas asignadas.</p>
                 }
             </section>
         </div>
 
-        <section id="prov-productos" data-oc-scroll data-puede-editar-productos="@(puedeEditarProductos ? "true" : "false")" style="--oc-scroll-min-width: 56rem;" class="card-erp-panel lg:col-span-3" aria-labelledby="prov-prod-title">
-            <div class="border-b border-slate-800 bg-slate-800/30 px-6 py-4">
-                <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div>
-                        <h2 id="prov-prod-title" class="text-lg font-bold text-white">Productos asociados</h2>
-                        <p class="text-sm text-slate-400">Código, marca, categoría, stock y precio de compra de los productos vinculados a este proveedor@(puedeEditarProductos ? ". Editá un producto desde su fila." : ".")</p>
-                    </div>
-                    <span id="productos-badge" class="chip-erp self-start" role="status">
-                        <span class="material-symbols-outlined text-sm" aria-hidden="true">inventory_2</span>
-                        <span data-productos-badge-text>Cargando</span>
-                    </span>
-                </div>
-                <p data-oc-scroll-hint hidden class="mt-3 text-xs font-medium text-slate-400">
-                    Deslizá la tabla para ver stock y precio completos.
-                </p>
+        <section id="prov-productos" class="erp-seccion proveedor-ficha__productos" aria-labelledby="prov-prod-title"
+                 data-puede-editar-productos="@(puedeEditarProductos ? "true" : "false")" data-puede-ver-costo="@(puedeVerCosto ? "true" : "false")">
+            <div class="proveedor-ficha__productos-encabezado">
+                <h2 id="prov-prod-title" class="erp-seccion__titulo">Productos que le compramos</h2>
+                <span id="productos-badge" class="badge-erp badge-erp-neutral" role="status">
+                    <span data-productos-badge-text>Cargando</span>
+                </span>
             </div>
-            <div data-oc-scroll-shell>
-                <div data-oc-scroll-fade="left" hidden></div>
-                <div data-oc-scroll-fade="right" hidden></div>
-                <div data-oc-scroll-region tabindex="0" role="region" aria-label="Productos asociados del proveedor">
-                    <table data-erp-cards data-oc-scroll-table class="w-full text-left text-sm">
-                        <thead class="text-slate-400 uppercase text-[10px] font-bold tracking-widest bg-slate-800/30">
-                            <tr>
-                                <th scope="col" data-card="title" class="px-6 py-3">Producto</th>
-                                <th scope="col" data-card="half" class="px-6 py-3 text-center">Código</th>
-                                <th scope="col" data-card="half" class="px-6 py-3">Marca</th>
-                                <th scope="col" data-card="half" class="px-6 py-3">Categoría</th>
-                                <th scope="col" data-card="half" class="px-6 py-3 text-center">Stock</th>
-                                <th scope="col" data-card="half" class="px-6 py-3 text-right">Precio de compra</th>
-                                @if (puedeEditarProductos)
-                                {
-                                    <th scope="col" data-card="actions" class="px-6 py-3 text-right"><span class="sr-only">Acciones</span></th>
-                                }
-                            </tr>
-                        </thead>
-                        <tbody id="productos-tbody" class="divide-y divide-slate-800">
-                            <tr>
-                                <td colspan="@(puedeEditarProductos ? 7 : 6)" class="px-6 py-8 text-center text-sm text-slate-400">
-                                    <div class="flex items-center justify-center gap-2">
-                                        <div class="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin" aria-hidden="true"></div>
-                                        Cargando productos…
-                                    </div>
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </div>
+            <div class="proveedor-ficha__tabla" role="region" aria-label="Productos del proveedor" tabindex="0">
+                <table data-erp-cards class="erp-tabla proveedor-productos">
+                    <thead>
+                        <tr>
+                            <th scope="col" data-card="title">Producto</th>
+                            <th scope="col" data-card="half">Marca</th>
+                            <th scope="col" data-card="half" class="erp-tabla__num">Stock</th>
+                            @if (puedeVerCosto)
+                            {
+                                <th scope="col" data-card="half" class="erp-tabla__num">Costo</th>
+                            }
+                            @if (puedeEditarProductos)
+                            {
+                                <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody id="productos-tbody">
+                        <tr>
+                            <td colspan="@(3 + (puedeVerCosto ? 1 : 0) + (puedeEditarProductos ? 1 : 0))" class="proveedor-productos__mensaje">Cargando productos…</td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </section>
     </div>
@@ -243,7 +254,6 @@
 }
 
 @section Scripts {
-    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
     <script src="~/js/proveedor-product-picker.js" asp-append-version="true"></script>
     <script src="~/js/modal-form-base.js" asp-append-version="true"></script>
     <script src="~/js/proveedor-module.js" asp-append-version="true"></script>

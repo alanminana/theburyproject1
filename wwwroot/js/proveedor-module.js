@@ -4,7 +4,7 @@
  * Shared frontend module for Proveedor pages.
  * Keeps page-specific wrappers small while centralizing:
  * - delegated modal actions
- * - horizontal scroll affordance init
+ * - los plegables del drawer (qué tiene cada uno, y abrirlo si un error del servidor cae adentro)
  * - details AJAX loading
  */
 (() => {
@@ -18,7 +18,8 @@
 
     const getCreateModalApi = () => typeof ProveedorCrearModal !== 'undefined' ? ProveedorCrearModal : null;
     const getEditModalApi = () => typeof ProveedorEditarModal !== 'undefined' ? ProveedorEditarModal : null;
-    const formatInteger = value => Number(value || 0).toLocaleString('es-AR', { minimumFractionDigits: 0 });
+    // Cantidades de stock (no son importes: los importes van con TheBury.formatCurrency).
+    const formatCantidad = value => Number(value || 0).toLocaleString('es-AR', { maximumFractionDigits: 2 });
 
     function getUi() {
         return globalThis.TheBury;
@@ -68,17 +69,6 @@
         }
     }
 
-    function initScrollAffordances() {
-        const ui = getUi();
-        if (!ui || typeof ui.initHorizontalScrollAffordance !== 'function') {
-            return [];
-        }
-
-        return [...document.querySelectorAll('[data-oc-scroll]')]
-            .map(root => ui.initHorizontalScrollAffordance(root))
-            .filter(Boolean);
-    }
-
     function bindModuleEvents() {
         if (eventsBound) {
             return;
@@ -90,6 +80,9 @@
             const modalTrigger = event.target.closest('[data-proveedor-modal-action]');
             if (modalTrigger) {
                 event.preventDefault();
+                // Desde el menú «Más» (fila o encabezado): el menú se cierra antes de abrir el drawer, que si no queda tapado.
+                const menu = modalTrigger.closest('[popover]');
+                if (menu && menu.matches(':popover-open')) menu.hidePopover();
 
                 const action = modalTrigger.getAttribute('data-proveedor-modal-action');
                 const target = modalTrigger.getAttribute('data-proveedor-modal');
@@ -98,6 +91,66 @@
                 invokeModalAction(target, action, proveedorId);
                 return;
             }
+        });
+
+        // Lo que dice cada plegable cerrado se mantiene al día mientras se completa el formulario.
+        const alCambiar = event => {
+            const form = event.target.closest && event.target.closest('form');
+            if (form && form.querySelector('details[data-prov-plegable]')) resumirPlegables(form);
+        };
+        document.addEventListener('input', alCambiar);
+        document.addEventListener('change', alCambiar);
+        // toggle no burbujea: se escucha en captura. Al cerrar un plegable, su resumen refleja lo elegido adentro.
+        document.addEventListener('toggle', event => {
+            const details = event.target;
+            if (details.matches && details.matches('details[data-prov-plegable]')) resumirPlegables(details.closest('form'));
+        }, true);
+    }
+
+    // ── Plegables del drawer (Dirección, Qué le compramos, Más datos y notas) ─────────
+    const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
+
+    function resumirPlegables(form) {
+        if (!form) return;
+        const valor = name => {
+            const el = form.elements.namedItem(name);
+            return el && typeof el.value === 'string' ? el.value.trim() : '';
+        };
+        const marcadas = name => form.querySelectorAll(`input[type="checkbox"][name="${name}"]:checked`).length;
+        const textos = {
+            direccion: () => [valor('Direccion'), valor('Ciudad'), valor('Provincia'), valor('CodigoPostal') ? `CP ${valor('CodigoPostal')}` : '']
+                .filter(Boolean).join(', '),
+            compra: () => {
+                const partes = [];
+                const productos = form.querySelectorAll('.picker-hidden-inputs input').length;
+                const categorias = marcadas('CategoriasSeleccionadas');
+                const marcas = marcadas('MarcasSeleccionadas');
+                if (productos) partes.push(plural(productos, 'producto', 'productos'));
+                if (categorias) partes.push(plural(categorias, 'categoría', 'categorías'));
+                if (marcas) partes.push(plural(marcas, 'marca', 'marcas'));
+                return partes.join(' · ');
+            },
+            notas: () => [valor('NombreFantasia'), valor('Contacto'), valor('Aclaraciones') ? 'con aclaraciones' : ''].filter(Boolean).join(' · ')
+        };
+        form.querySelectorAll('details[data-prov-plegable]').forEach(details => {
+            const resumen = details.querySelector('[data-prov-resumen]');
+            const texto = textos[details.dataset.provPlegable];
+            if (resumen && texto) resumen.textContent = texto() || 'Sin cargar';
+        });
+    }
+
+    // Al abrir el drawer los plegables arrancan cerrados, cada uno diciendo qué tiene.
+    function prepararPlegables(form) {
+        if (!form) return;
+        form.querySelectorAll('details[data-prov-plegable]').forEach(details => { details.open = false; });
+        resumirPlegables(form);
+    }
+
+    // Un error del servidor en un campo de un plegable cerrado: se abre para que se vea junto al campo (formularioModal.mostrarCampos).
+    function mostrarCampos(invalidos) {
+        invalidos.forEach(input => {
+            const details = input.closest('details');
+            if (details) details.open = true;
         });
     }
 
@@ -121,85 +174,72 @@
         target.textContent = text;
     }
 
+    const productosRoot = () => document.getElementById('prov-productos');
+    const puedeEditarProductos = () => productosRoot()?.getAttribute('data-puede-editar-productos') === 'true';
+    // D7: el costo solo con productos.update; sin el permiso el servidor ni lo manda y la columna no existe.
+    const puedeVerCosto = () => productosRoot()?.getAttribute('data-puede-ver-costo') === 'true';
+
     function columnasProductos() {
-        return document.querySelector('[data-puede-editar-productos="true"]') ? 7 : 6;
+        return 3 + (puedeVerCosto() ? 1 : 0) + (puedeEditarProductos() ? 1 : 0);
     }
 
-    function setProductosLoadingState(tbody) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="${columnasProductos()}" class="px-6 py-8 text-center text-sm text-slate-400">
-                    <div class="flex items-center justify-center gap-2">
-                        <div class="w-5 h-5 border-2 border-primary border-t-transparent rounded-full animate-spin"></div>
-                        Cargando productos…
-                    </div>
-                </td>
-            </tr>`;
+    function setProductosMensaje(tbody, texto, clase) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = columnasProductos();
+        td.className = `proveedor-productos__mensaje${clase ? ` ${clase}` : ''}`;
+        td.textContent = texto;
+        tr.appendChild(td);
+        tbody.replaceChildren(tr);
     }
 
-    function renderProductosEmptyState(tbody, badge) {
-        tbody.innerHTML = `
-            <tr>
-                <td colspan="${columnasProductos()}" class="px-6 py-12 text-center">
-                    <div class="flex flex-col items-center gap-2 text-slate-400">
-                        <span class="material-symbols-outlined text-3xl">inventory_2</span>
-                        <span class="text-sm">No hay productos asociados</span>
-                    </div>
-                </td>
-            </tr>`;
-
-        setBadge(badge, 'Sin productos');
+    function celda(texto, clase) {
+        const td = document.createElement('td');
+        if (clase) td.className = clase;
+        td.textContent = texto;
+        return td;
     }
 
     function renderProductos(data, tbody, badge) {
         tbody.replaceChildren();
-        const puedeEditar = Boolean(document.querySelector('[data-puede-editar-productos="true"]'));
+        const puedeEditar = puedeEditarProductos();
+        const verCosto = puedeVerCosto();
+        const ui = getUi();
 
         data.forEach(producto => {
             const tr = document.createElement('tr');
-            tr.className = 'hover:bg-white/5 transition-colors';
 
-            const tdNombre = document.createElement('td');
-            tdNombre.className = 'px-6 py-4 font-medium text-white';
-            tdNombre.textContent = producto.nombre;
+            // Producto: el nombre y, debajo, el código y la categoría.
+            const tdProducto = document.createElement('td');
+            const nombre = document.createElement('span');
+            nombre.className = 'proveedor-productos__nombre';
+            nombre.textContent = producto.nombre;
+            tdProducto.appendChild(nombre);
+            const dato = [producto.codigo ? `Código ${producto.codigo}` : '', producto.categoria || ''].filter(Boolean).join(' · ');
+            if (dato) {
+                const detalle = document.createElement('span');
+                detalle.className = 'proveedor-productos__dato';
+                detalle.textContent = dato;
+                tdProducto.appendChild(detalle);
+            }
+            tr.appendChild(tdProducto);
+            tr.appendChild(celda(producto.marca || '—'));
+            tr.appendChild(celda(formatCantidad(producto.stock), 'erp-tabla__num'));
 
-            const tdCodigo = document.createElement('td');
-            tdCodigo.className = 'px-6 py-4 text-center font-mono text-xs';
-            tdCodigo.textContent = producto.codigo || '—';
-
-            const tdMarca = document.createElement('td');
-            tdMarca.className = 'px-6 py-4';
-            tdMarca.textContent = producto.marca || '—';
-
-            const tdCategoria = document.createElement('td');
-            tdCategoria.className = 'px-6 py-4';
-            tdCategoria.textContent = producto.categoria || '—';
-
-            const tdStock = document.createElement('td');
-            tdStock.className = 'px-6 py-4 text-center';
-            tdStock.textContent = formatInteger(producto.stock);
-
-            const tdPrecio = document.createElement('td');
-            tdPrecio.className = 'px-6 py-4 text-right';
-            // Costo 0 = «Sin costo» (D-15): no es un precio de compra de $0.
-            tdPrecio.textContent = Number(producto.precio) > 0 ? '$' + formatInteger(producto.precio) : 'Sin costo';
-
-            tr.appendChild(tdNombre);
-            tr.appendChild(tdCodigo);
-            tr.appendChild(tdMarca);
-            tr.appendChild(tdCategoria);
-            tr.appendChild(tdStock);
-            tr.appendChild(tdPrecio);
+            if (verCosto) {
+                // Costo 0 = «Sin costo» (D-15): no es un precio de compra de $0.
+                const costo = Number(producto.precio);
+                tr.appendChild(celda(costo > 0 && ui && typeof ui.formatCurrency === 'function' ? ui.formatCurrency(costo) : 'Sin costo', 'erp-tabla__num'));
+            }
 
             if (puedeEditar) {
                 // Abre el modal de edición del Catálogo con este producto ya cargado.
                 const tdAcciones = document.createElement('td');
-                tdAcciones.className = 'px-6 py-4 text-right';
                 const link = document.createElement('a');
                 link.href = `/Catalogo?searchTerm=${encodeURIComponent(producto.codigo || producto.nombre)}&editarProducto=${encodeURIComponent(producto.id)}`;
-                link.className = 'inline-flex min-h-11 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-sm font-semibold text-slate-200 no-underline transition-colors hover:border-slate-600 hover:bg-slate-800 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary';
+                link.className = 'btn-erp-secondary btn-erp-sm no-underline';
                 link.setAttribute('aria-label', `Editar producto ${producto.nombre}`);
-                link.innerHTML = '<span class="material-symbols-outlined text-lg" aria-hidden="true">edit</span><span>Editar</span>';
+                link.textContent = 'Editar';
                 tdAcciones.appendChild(link);
                 tr.appendChild(tdAcciones);
             }
@@ -207,11 +247,10 @@
             tbody.appendChild(tr);
         });
 
-        const label = `${data.length} producto${data.length !== 1 ? 's' : ''} asociado${data.length !== 1 ? 's' : ''}`;
-        setBadge(badge, label);
+        setBadge(badge, plural(data.length, 'producto', 'productos'));
     }
 
-    async function loadProductos(scrollAffordance) {
+    async function loadProductos() {
         const proveedorId = getProveedorId();
         const tbody = document.getElementById('productos-tbody');
         const badge = document.getElementById('productos-badge');
@@ -220,7 +259,7 @@
             return;
         }
 
-        setProductosLoadingState(tbody);
+        setProductosMensaje(tbody, 'Cargando productos…');
 
         try {
             const response = await fetch(`/Proveedor/GetProductos/${proveedorId}`);
@@ -229,29 +268,20 @@
             const data = await response.json();
 
             if (!Array.isArray(data) || !data.length) {
-                renderProductosEmptyState(tbody, badge);
+                setProductosMensaje(tbody, 'No hay productos asociados a este proveedor.');
+                setBadge(badge, 'Sin productos');
             } else {
                 renderProductos(data, tbody, badge);
             }
         } catch {
-            tbody.innerHTML = `
-                <tr>
-                    <td colspan="${columnasProductos()}" class="px-6 py-8 text-center text-sm text-red-400">
-                        No se pudieron cargar los productos. Recargá la página para reintentar.
-                    </td>
-                </tr>`;
+            setProductosMensaje(tbody, 'No se pudieron cargar los productos. Recargá la página para reintentar.', 'proveedor-productos__mensaje--error');
             setBadge(badge, 'Error');
-        } finally {
-            if (scrollAffordance && typeof scrollAffordance.update === 'function') {
-                scrollAffordance.update();
-            }
         }
     }
 
     function initIndex() {
         bindModuleEvents();
         initToastDismiss();
-        initScrollAffordances();
         if (typeof ProveedorProductPicker !== 'undefined') {
             ProveedorProductPicker.init();
         }
@@ -265,12 +295,14 @@
         if (typeof ProveedorProductPicker !== 'undefined') {
             ProveedorProductPicker.init();
         }
-        const [scrollAffordance] = initScrollAffordances();
-        loadProductos(scrollAffordance);
+        loadProductos();
     }
 
     window.TheBury.ProveedorModule = {
         initIndex,
-        initDetails
+        initDetails,
+        prepararPlegables,
+        resumirPlegables,
+        mostrarCampos
     };
 })();

@@ -12,7 +12,9 @@ const ProveedorEditarModal = (() => {
         formId: 'form-editar-proveedor',
         summaryId: 'edit-validation-summary',
         listId: 'edit-error-list',
-        url: '/Proveedor/EditAjax'
+        url: '/Proveedor/EditAjax',
+        // Un error en un campo de un plegable cerrado: se abre para que se vea junto al campo.
+        mostrarCampos: invalidos => window.TheBury.ProveedorModule?.mostrarCampos(invalidos)
     });
 
     const loading = () => document.getElementById('edit-loading-overlay');
@@ -61,6 +63,8 @@ const ProveedorEditarModal = (() => {
             throw new Error('No se pudo preparar el selector de productos. Recargá la página e intentá de nuevo.');
         }
         picker._picker.preload(data.productosSeleccionados || []);
+        // Cada plegable cerrado dice lo que ya tiene cargado el proveedor.
+        window.TheBury.ProveedorModule?.resumirPlegables(base.form());
     }
 
     async function open(id) {
@@ -70,6 +74,7 @@ const ProveedorEditarModal = (() => {
         base.form().reset();
         const picker = base.form().querySelector('.proveedor-product-picker');
         if (picker && picker._picker) picker._picker.reset();
+        window.TheBury.ProveedorModule?.prepararPlegables(base.form());
 
         base.show();
         loading().hidden = false;

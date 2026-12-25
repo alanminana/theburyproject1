@@ -1,58 +1,55 @@
 /**
  * proveedor-index.js
  *
- * Thin page wrapper for the shared Proveedor module + filtros automáticos del listado.
+ * Listado de proveedores. La búsqueda en vivo es erp-listado.js (reemplaza #proveedores-resultados); acá queda lo propio:
+ * el selector «Ordenar», la fila entera como enlace a la ficha y el botón «Planillas» al día con lo que se ve.
  */
 (() => {
-    const SEARCH_FOCUS_KEY = 'proveedor-index:search-focus';
-    const SEARCH_DEBOUNCE_MS = 500;
-
-    // Los filtros se aplican solos: al cambiar un select (estado u orden) y al dejar de escribir en la búsqueda.
-    function initAutoFilters() {
-        const form = document.querySelector('[data-proveedor-auto-filter]');
-        if (!form) return;
-
-        const search = form.querySelector('input[type="search"]');
-        const apply = () => (form.requestSubmit ? form.requestSubmit() : form.submit());
-
-        form.addEventListener('change', event => {
-            if (event.target.matches('select')) apply();
+    // «Ordenar» es un solo selector con el campo y el sentido («razonsocial:desc»): los pasa a orderBy y orderDirection del
+    // formulario de búsqueda y lo envía (vuelve a la primera página, con la búsqueda y el estado actuales).
+    function initOrden() {
+        document.addEventListener('change', event => {
+            const select = event.target.closest('[data-proveedor-orden]');
+            const form = document.getElementById('form-filtros');
+            if (!select || !form) return;
+            const [campo, sentido] = select.value.split(':');
+            [['orderBy', campo], ['orderDirection', sentido]].forEach(([name, value]) => {
+                let input = form.elements.namedItem(name);
+                if (!input) {
+                    input = document.createElement('input');
+                    input.type = 'hidden';
+                    input.name = name;
+                    form.appendChild(input);
+                }
+                input.value = value || '';
+            });
+            if (form.requestSubmit) form.requestSubmit(); else form.submit();
         });
-
-        if (!search) return;
-
-        let timer = 0;
-        search.addEventListener('input', () => {
-            window.clearTimeout(timer);
-            timer = window.setTimeout(() => {
-                try { sessionStorage.setItem(SEARCH_FOCUS_KEY, '1'); } catch { /* sin storage: solo se pierde el foco */ }
-                apply();
-            }, SEARCH_DEBOUNCE_MS);
-        });
-
-        // La página se recarga al filtrar: se devuelve el foco (y el cursor al final) para seguir escribiendo.
-        let restore = false;
-        try {
-            restore = sessionStorage.getItem(SEARCH_FOCUS_KEY) === '1';
-            sessionStorage.removeItem(SEARCH_FOCUS_KEY);
-        } catch { /* sin storage */ }
-        if (restore) {
-            search.focus({ preventScroll: true });
-            const end = search.value.length;
-            search.setSelectionRange(end, end);
-        }
     }
 
-    // Toda la fila abre la ficha; los links, botones y formularios de la fila conservan su propia acción.
+    // Toda la fila abre la ficha; los links, botones y formularios de la fila conservan su propia acción. Delegado en el documento:
+    // la tabla se reemplaza en cada búsqueda.
     function initRowNavigation() {
-        const body = document.getElementById('proveedores-tbody');
-        if (!body) return;
-        body.addEventListener('click', event => {
-            const row = event.target.closest('tr[data-row-href]');
-            if (!row || event.target.closest('a, button, summary, form, input, select, textarea, label')) return;
+        document.addEventListener('click', event => {
+            const row = event.target.closest('#proveedores-tbody tr[data-row-href]');
+            if (!row || event.target.closest('a, button, summary, form, input, select, textarea, label, [popover]')) return;
             if (window.getSelection && String(window.getSelection())) return;
             window.location.assign(row.dataset.rowHref);
         });
+    }
+
+    // La planilla trae lo mismo que se ve: al buscar sin recargar, su enlace toma el filtro de la dirección (como el Catálogo).
+    function actualizarPlanillas() {
+        const boton = document.querySelector('[data-planillas-boton][data-planillas-filtro]');
+        if (!boton) return;
+        const permitidos = boton.getAttribute('data-planillas-filtro').toLowerCase().split(' ');
+        const destino = new URL(boton.href, window.location.href);
+        const filtro = new URLSearchParams();
+        new URLSearchParams(window.location.search).forEach((valor, clave) => {
+            if (permitidos.includes(clave.toLowerCase()) && valor.trim() !== '') filtro.set(clave, valor.trim());
+        });
+        filtro.set('entidad', destino.searchParams.get('entidad'));
+        boton.setAttribute('href', `${destino.pathname}?${filtro}`);
     }
 
     function init() {
@@ -61,8 +58,9 @@
             moduleApi.initIndex();
         }
 
-        initAutoFilters();
+        initOrden();
         initRowNavigation();
+        document.addEventListener('listado:resultados', actualizarPlanillas);
         // Los avisos los retira initIndex (proveedor-module.js): solo el de éxito, nunca el error ni la advertencia.
     }
 

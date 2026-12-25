@@ -20,15 +20,18 @@ namespace TheBuryProject.Controllers
         private readonly ILogger<ProveedorController> _logger;
         private readonly IMapper _mapper;
         private readonly ICatalogLookupService _catalogLookupService;
+        private readonly ICuentaPorPagarService _cuentaPorPagarService;
 
         public ProveedorController(
             IProveedorService proveedorService,
             ICatalogLookupService catalogLookupService,
+            ICuentaPorPagarService cuentaPorPagarService,
             ILogger<ProveedorController> logger,
             IMapper mapper)
         {
             _proveedorService = proveedorService;
             _catalogLookupService = catalogLookupService;
+            _cuentaPorPagarService = cuentaPorPagarService;
             _logger = logger;
             _mapper = mapper;
         }
@@ -41,8 +44,13 @@ namespace TheBuryProject.Controllers
             string? estado = null,
             string? orderBy = null,
             string? orderDirection = "asc",
-            int pageNumber = 1)
+            int pageNumber = 1,
+            bool parcial = false)
         {
+            // parcial=true: la búsqueda en vivo (erp-listado.js) pide solo la región de resultados.
+            IActionResult Responder(ProveedorFilterViewModel vm) =>
+                parcial ? PartialView("_ProveedoresResultados", vm) : View("Index_tw", vm);
+
             try
             {
                 const int pageSize = 25;
@@ -58,11 +66,14 @@ namespace TheBuryProject.Controllers
 
                 var viewModels = _mapper.Map<IEnumerable<ProveedorViewModel>>(pagina.Items);
 
-                var (categorias, marcas, productos) = await _catalogLookupService.GetCategoriasMarcasYProductosAsync();
+                // Cantidades de los filtros rápidos (Activos, Inactivos, Todos) con la misma búsqueda. Con «Todos» ya las trae la página.
+                var conteo = EstadoActividadListado.Normalizar(estado) == EstadoActividadListado.Todos
+                    ? pagina
+                    : await _proveedorService.SearchPagedAsync(searchTerm, activo: null, null, null, 1, 1);
 
                 // Si no quedó ningún activo, el listado vacío dice cuántos inactivos coinciden.
                 var inactivosOcultos = pagina.Total == 0 && EstadoActividadListado.EsPorDefecto(estado)
-                    ? (await _proveedorService.SearchPagedAsync(searchTerm, activo: false, null, null, 1, 1)).Total
+                    ? conteo.Total - conteo.TotalActivos
                     : 0;
 
                 var filterViewModel = new ProveedorFilterViewModel
@@ -75,22 +86,30 @@ namespace TheBuryProject.Controllers
                     Proveedores = viewModels,
                     TotalResultados = pagina.Total,
                     TotalActivos = pagina.TotalActivos,
+                    ConteoTodos = conteo.Total,
+                    ConteoActivos = conteo.TotalActivos,
                     PageNumber = pagina.PageNumber,
-                    PageSize = pageSize,
-                    CategoriasDisponibles = categorias.OrderBy(c => c.Nombre).Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Nombre }).ToList(),
-                    MarcasDisponibles = marcas.OrderBy(m => m.Nombre).Select(m => new SelectListItem { Value = m.Id.ToString(), Text = m.Nombre }).ToList(),
-                    ProductosDisponibles = productos.OrderBy(p => p.Nombre).Select(p => new SelectListItem { Value = p.Id.ToString(), Text = string.IsNullOrWhiteSpace(p.Codigo) ? p.Nombre : $"{p.Codigo} - {p.Nombre}" }).ToList(),
-                    ProductosPickerJson = BuildProductosPickerJson(productos)
+                    PageSize = pageSize
                 };
 
-                return View("Index_tw", filterViewModel);
+                // Los datos de los drawers de alta y edición solo hacen falta en la página entera.
+                if (!parcial)
+                {
+                    var (categorias, marcas, productos) = await _catalogLookupService.GetCategoriasMarcasYProductosAsync();
+                    filterViewModel.CategoriasDisponibles = categorias.OrderBy(c => c.Nombre).Select(c => new SelectListItem { Value = c.Id.ToString(), Text = c.Nombre }).ToList();
+                    filterViewModel.MarcasDisponibles = marcas.OrderBy(m => m.Nombre).Select(m => new SelectListItem { Value = m.Id.ToString(), Text = m.Nombre }).ToList();
+                    filterViewModel.ProductosDisponibles = productos.OrderBy(p => p.Nombre).Select(p => new SelectListItem { Value = p.Id.ToString(), Text = string.IsNullOrWhiteSpace(p.Codigo) ? p.Nombre : $"{p.Codigo} - {p.Nombre}" }).ToList();
+                    filterViewModel.ProductosPickerJson = BuildProductosPickerJson(productos);
+                }
+
+                return Responder(filterViewModel);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al obtener listado de proveedores");
                 // Estado de error propio de la vista (persistente, con «Reintentar» sobre los mismos filtros): un aviso que
                 // se oculta solo dejaba debajo el estado vacío y parecía que no había proveedores.
-                return View("Index_tw", new ProveedorFilterViewModel
+                return Responder(new ProveedorFilterViewModel
                 {
                     ErrorCarga = true,
                     SearchTerm = searchTerm,
@@ -114,6 +133,9 @@ namespace TheBuryProject.Controllers
 
                 var viewModel = _mapper.Map<ProveedorViewModel>(proveedor);
                 OcultarIndicadoresSinPermiso(viewModel);
+                // D11: «Le debés» es el saldo neto de la cuenta corriente, el mismo de Cuentas por pagar › Cuenta corriente.
+                if (User.TienePermiso("cuentasporpagar", "view"))
+                    viewModel.SaldoCuentaCorriente = (await _cuentaPorPagarService.ObtenerEstadoCuentaAsync(proveedor.Id))?.SaldoNeto;
                 await CargarAsociacionesAsync(viewModel);
                 return View("Details_tw", viewModel);
             }
@@ -319,6 +341,9 @@ namespace TheBuryProject.Controllers
             try
             {
                 var productos = await _proveedorService.GetProductosActivosProveedorAsync(id);
+                // D7: el costo de compra, con el mismo permiso que en el Catálogo. Sin él, el dato no sale del servidor.
+                if (!User.TienePermiso("productos", "update"))
+                    productos.ForEach(p => p.Precio = null);
                 return Json(productos);
             }
             catch (Exception ex)

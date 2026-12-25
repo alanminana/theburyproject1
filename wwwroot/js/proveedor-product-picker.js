@@ -72,7 +72,7 @@ const ProveedorProductPicker = (() => {
         // ── Portal: mover dropdown al body para escapar overflow:auto del modal ──
         // Construimos el contenido del dropdown dentro del elemento
         const resultsList = document.createElement('ul');
-        resultsList.className = 'divide-y divide-slate-700/50 py-1 max-h-64 overflow-y-auto';
+        resultsList.className = 'picker-lista';
         dropdownEl.appendChild(resultsList);
 
         // Semántica de autocompletado (combobox + listbox) para lectores de pantalla y teclado.
@@ -169,6 +169,8 @@ const ProveedorProductPicker = (() => {
             if (countEl) countEl.textContent = selectedIds.size;
             const labelEl = containerEl.querySelector('.picker-count-label');
             if (labelEl) labelEl.textContent = selectedIds.size === 1 ? 'producto seleccionado' : 'productos seleccionados';
+            // Avisa al formulario (el resumen del plegable «Qué le compramos» cuenta los productos elegidos).
+            hiddenEl.dispatchEvent(new Event('change', { bubbles: true }));
         }
 
         function getSelectedProducts() {
@@ -180,11 +182,12 @@ const ProveedorProductPicker = (() => {
             chipsEl.innerHTML = '';
             getSelectedProducts().forEach(p => {
                 const chip = document.createElement('span');
-                chip.className = 'picker-chip inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800/80 pl-2.5 pr-1.5 py-1 text-[11px] font-semibold text-slate-200';
+                // El botón para quitarlo mide 40 px: se puede tocar sin acertarle a una cruz chiquita.
+                chip.className = 'picker-chip';
                 chip.innerHTML =
-                    `<span class="truncate max-w-[18rem]">${escHtml(productLabel(p))}</span>` +
-                    `<button type="button" class="picker-chip-remove shrink-0 flex items-center justify-center w-4 h-4 rounded-full text-slate-500 hover:text-white hover:bg-slate-700 transition-colors ml-0.5" data-id="${p.id}" aria-label="Quitar ${escHtml(p.nombre)}">` +
-                    `<span class="material-symbols-outlined text-[12px]" style="font-size:12px">close</span></button>`;
+                    `<span class="picker-chip__texto">${escHtml(productLabel(p))}</span>` +
+                    `<button type="button" class="picker-chip-remove" data-id="${p.id}" aria-label="Quitar ${escHtml(p.nombre)}">` +
+                    `<span class="material-symbols-outlined" aria-hidden="true">close</span></button>`;
                 chipsEl.appendChild(chip);
             });
 
@@ -193,6 +196,8 @@ const ProveedorProductPicker = (() => {
                     selectedIds.delete(parseInt(btn.dataset.id, 10));
                     renderChips();
                     syncHiddenInputs();
+                    // El botón desaparece con el chip: el foco vuelve al buscador y no se pierde al principio de la página.
+                    searchInput.focus();
                 });
             });
         }
@@ -236,7 +241,7 @@ const ProveedorProductPicker = (() => {
             }
             if (!note) {
                 note = document.createElement('p');
-                note.className = 'picker-auto-note mt-2 text-xs text-primary';
+                note.className = 'picker-auto-note';
                 note.setAttribute('role', 'status');
                 note.setAttribute('aria-live', 'polite');
                 chipsEl.insertAdjacentElement('afterend', note);
@@ -263,7 +268,7 @@ const ProveedorProductPicker = (() => {
 
             if (results.length === 0) {
                 const li = document.createElement('li');
-                li.className = 'px-4 py-3 text-sm text-slate-400 italic text-center';
+                li.className = 'picker-lista__aviso';
                 li.setAttribute('role', 'presentation');
                 li.textContent = 'Sin resultados para esta búsqueda';
                 resultsList.appendChild(li);
@@ -277,20 +282,16 @@ const ProveedorProductPicker = (() => {
                 li.setAttribute('role', 'option');
                 li.setAttribute('aria-selected', 'false');
                 if (isSelected) li.setAttribute('aria-disabled', 'true');
-                li.className = isSelected
-                    ? 'flex items-center gap-3 px-3 py-2 cursor-default opacity-50'
-                    : 'flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-indigo-500/10 transition-colors';
+                li.className = isSelected ? 'picker-opcion picker-opcion--elegida' : 'picker-opcion';
 
                 const meta = [p.marca, p.categoria].filter(Boolean).join(' · ');
 
                 li.innerHTML =
-                    `<div class="flex-1 min-w-0">` +
-                    `<p class="text-sm font-semibold ${isSelected ? 'text-slate-400' : 'text-white'} truncate">${escHtml(productLabel(p))}</p>` +
-                    (meta ? `<p class="text-xs text-slate-500 truncate">${escHtml(meta)}</p>` : '') +
-                    `</div>` +
-                    (isSelected
-                        ? `<span class="material-symbols-outlined text-primary/60 shrink-0" style="font-size:16px">check_circle</span>`
-                        : `<span class="material-symbols-outlined text-slate-600 shrink-0" style="font-size:16px">add_circle</span>`);
+                    `<span class="picker-opcion__texto">` +
+                    `<span class="picker-opcion__nombre">${escHtml(productLabel(p))}</span>` +
+                    (meta ? `<span class="picker-opcion__dato">${escHtml(meta)}</span>` : '') +
+                    `</span>` +
+                    `<span class="material-symbols-outlined picker-opcion__icono" aria-hidden="true">${isSelected ? 'check_circle' : 'add_circle'}</span>`;
 
                 if (!isSelected) {
                     li.dataset.selectable = '1';
@@ -303,7 +304,7 @@ const ProveedorProductPicker = (() => {
             // El corte tiene que ser visible: sin esto parece que el producto buscado no existe.
             if (todos.length > MAX_RESULTADOS) {
                 const aviso = document.createElement('li');
-                aviso.className = 'px-4 py-2 text-xs text-slate-400 text-center';
+                aviso.className = 'picker-lista__aviso';
                 aviso.setAttribute('role', 'presentation');
                 aviso.textContent = `Mostrando ${MAX_RESULTADOS} de ${todos.length}. Escribí más para acotar la búsqueda.`;
                 resultsList.appendChild(aviso);
@@ -328,7 +329,7 @@ const ProveedorProductPicker = (() => {
             activeIndex = (i + items.length) % items.length;
             items.forEach((li, idx) => {
                 const on = idx === activeIndex;
-                li.classList.toggle('bg-indigo-500/20', on);
+                // El resaltado lo da el CSS con aria-selected (proveedor-module.css).
                 li.setAttribute('aria-selected', on ? 'true' : 'false');
             });
             searchInput.setAttribute('aria-activedescendant', items[activeIndex].id);
