@@ -152,6 +152,28 @@ test('cambio de estado: un solo POST, botón bloqueado y sin segunda confirmaci�
     await expect(page.locator('#btn-cambiar-estado')).toBeEnabled();
 });
 
+// F7 y H-01: el diálogo nombra el destino y dice que no se vuelve atrás; cancelar lleva su propio título y es rojo.
+test('cambio de estado: el diálogo dice el destino y la consecuencia; cancelar es rojo', async ({ page }) => {
+    const { envios, errores } = await montar(page, CAMBIAR_ESTADO, SCRIPTS_DETALLE);
+    await page.locator('#btn-cambiar-estado').click();
+    await expect(page.locator('#confirmModalLabel')).toHaveText('Pasar a Enviada');
+    await expect(page.locator('#confirmModalBody')).toHaveText('La orden pasa a Enviada. Los estados solo avanzan: después no se puede volver al anterior.');
+    await expect(aceptar(page)).toHaveText('Pasar a Enviada');
+    await expect(aceptar(page)).not.toHaveClass(/bg-red-600/);
+    await page.keyboard.press('Escape');
+
+    await page.selectOption('#select-estado', '5');
+    await page.locator('#btn-cambiar-estado').click();
+    await expect(page.locator('#confirmModalLabel')).toHaveText('Cancelar la orden');
+    await expect(page.locator('#confirmModalBody')).toContainText('no se puede volver atrás');
+    await expect(page.locator('#confirmModalBody')).toContainText('lo ya recibido queda en stock');
+    await expect(aceptar(page)).toHaveText('Sí, cancelar la orden');
+    await expect(aceptar(page)).toHaveClass(/bg-red-600/);
+    await page.keyboard.press('Escape');
+    expect(envios).toEqual([]);
+    expect(errores).toEqual([]);
+});
+
 test('avanzar envío desde el listado (data-confirm-message): un solo POST', async ({ page }) => {
     const { envios, errores } = await montar(page, AVANZAR);
     const boton = page.getByRole('button', { name: /Avanzar envío/ });

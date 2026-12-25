@@ -413,7 +413,7 @@ namespace TheBuryProject.Controllers
                 var resultado = await _ordenCompraService.CambiarEstadoAsync(id, nuevoEstado);
                 if (resultado)
                 {
-                    TempData["Success"] = $"Estado cambiado a {nuevoEstado} exitosamente";
+                    TempData["Success"] = $"Estado cambiado a {OrdenCompraUiHelper.EstadoNombre(nuevoEstado)} exitosamente";
                 }
                 else
                 {

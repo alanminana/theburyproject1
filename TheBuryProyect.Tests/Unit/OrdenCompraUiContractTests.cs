@@ -1,6 +1,7 @@
 using System.Reflection;
 using TheBuryProject.Controllers;
 using TheBuryProject.Filters;
+using TheBuryProject.Helpers;
 
 namespace TheBuryProject.Tests.Unit;
 
@@ -38,6 +39,37 @@ public class OrdenCompraUiContractTests
         Assert.Contains("data-confirm-title", vista);
         Assert.Contains("data-confirm-label", vista);
         Assert.Contains("pasa de @OrdenCompraUiHelper.EstadoNombre(o.Estado) a @OrdenCompraUiHelper.EstadoNombre(sig)", vista);
+        // H-01 (D5-A): el circuito solo avanza (OrdenCompraTransiciones); el aviso no promete volver a cambiar el estado.
+        Assert.Contains("Los estados solo avanzan: después no se puede volver al anterior.", vista);
+        Assert.DoesNotContain("podés cambiar el estado de nuevo", vista);
+        // Cancelar es la salida real, y solo se ofrece a quien tiene el permiso de cancelar.
+        Assert.Contains("permCancelarOC ? \"Si te equivocaste, podés cancelarla desde el detalle de la orden.\"", vista);
+    }
+
+    [Fact]
+    public void LaFichaYElListadoDicenLoQueElSistemaHace()
+    {
+        var ficha = Leer("Views", "OrdenCompra", "Details_tw.cshtml");
+        var js = Leer("wwwroot", "js", "ordencompra-details.js");
+
+        // F5: no hay notificación al proveedor en el circuito de compras.
+        Assert.DoesNotContain("notifica al proveedor", ficha);
+        // H-20: tilde, miga con nombre accesible, mayúscula inicial y plurales sin «(s)».
+        Assert.Contains("aria-label=\"Ruta de navegación\"", ficha);
+        Assert.Contains(">Órdenes de compra</a>", ficha);
+        Assert.DoesNotContain("Ordenes de Compra", ficha);
+        Assert.DoesNotContain("Actualizar Estado", ficha);
+        foreach (var texto in new[] { "unidad(es)", "producto(s)", "pendiente(s)", "cancelado(s)", "solicitada(s)" })
+        {
+            Assert.DoesNotContain(texto, ficha);
+            Assert.DoesNotContain(texto, js);
+        }
+        Assert.Equal("En tránsito", OrdenCompraUiHelper.EstadoNombre(TheBuryProject.Models.Enums.EstadoOrdenCompra.EnTransito));
+        // F7: la recepción dice que mueve stock y los diálogos llevan título propio.
+        Assert.Contains("al stock de", js);
+        Assert.Contains("title: 'Recibir mercadería'", js);
+        Assert.Contains("title: 'Cancelar la orden'", js);
+        Assert.Contains("Los estados solo avanzan", js);
     }
 
     [Fact]

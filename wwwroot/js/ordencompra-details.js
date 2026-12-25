@@ -1,13 +1,17 @@
 /**
  * ordencompra-details.js - Orden de Compra Details page
  *
- * - Auto-dismiss inline alerts
- * - Confirm estado change via shared modal
+ * - Auto-dismiss del aviso de éxito; el error (#toast-error) queda a la vista
+ * - Confirm estado change via shared modal (título y consecuencia propios)
  * - Bind print action
  * - Show horizontal scroll affordance for products table
  */
 (() => {
-    window.TheBury?.autoDismissToasts?.(4500);
+    // autoDismissToasts (shared-ui.js) descarta todos los avisos de la página, incluido el error: con un error a la
+    // vista no se llama, para que la persona alcance a leer por qué falló la operación.
+    if (!document.getElementById('toast-error')) {
+        window.TheBury?.autoDismissToasts?.(4500);
+    }
 
     const scrollAffordance = window.TheBury?.initHorizontalScrollAffordance?.(
         document.querySelector('[data-oc-scroll]')
@@ -47,12 +51,19 @@
             e.preventDefault();
 
             const label = sel.options[sel.selectedIndex]?.text?.trim() || '';
+            const cancelar = sel.value === ESTADO_CANCELADA;
 
+            // Título y consecuencia según el destino: el circuito solo avanza (OrdenCompraTransiciones) y cancelar
+            // no revierte lo ya recibido (OrdenCompraService.CambiarEstadoAsync).
             // Sin confirmador no se envía: confirmAction ya cae a confirm() nativo si falta el diálogo.
             window.TheBury.confirmAction(
-                `¿Confirmás cambiar el estado de la orden a "${label}"?`,
+                cancelar
+                    ? 'La orden queda cancelada y no se puede volver atrás. Lo que falta recibir ya no se recibe; lo ya recibido queda en stock.'
+                    : `La orden pasa a ${label}. Los estados solo avanzan: después no se puede volver al anterior.`,
                 () => reenviarConfirmado(form),
-                { tone: sel.value === ESTADO_CANCELADA ? 'danger' : 'primary' }
+                cancelar
+                    ? { title: 'Cancelar la orden', confirmLabel: 'Sí, cancelar la orden', tone: 'danger' }
+                    : { title: `Pasar a ${label}`, confirmLabel: `Pasar a ${label}`, tone: 'primary' }
             );
         });
     }
@@ -256,10 +267,13 @@
 
             setFeedback('', '');
 
+            // La recepción mueve stock: el diálogo lo dice, como el panel.
+            const unidades = totalIngresar === 1 ? '1 unidad' : `${totalIngresar} unidades`;
+            const productos = productosSeleccionados === 1 ? '1 producto' : `${productosSeleccionados} productos`;
             window.TheBury.confirmAction(
-                `¿Confirmás la recepción de ${totalIngresar} unidad(es) distribuidas en ${productosSeleccionados} producto(s)?`,
+                `Vas a sumar ${unidades} al stock de ${productos}. El stock cambia al confirmar.`,
                 () => reenviarConfirmado(recForm),
-                { tone: 'primary' }
+                { title: 'Recibir mercadería', confirmLabel: 'Confirmar recepción', tone: 'primary' }
             );
         });
 

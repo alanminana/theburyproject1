@@ -559,7 +559,7 @@ html.dark .ordencompra-summary-totals {
    genérico, que se leía como una acción secundaria. */
 .btn-erp-danger.oc-danger-solid {
     background-color: var(--pal-danger-700);
-    color: #fff;
+    color: var(--pal-white);
     box-shadow: 0 0 0 1px color-mix(in srgb, var(--pal-danger-400) 55%, transparent);
 }
 .btn-erp-danger.oc-danger-solid:hover { background-color: var(--pal-danger-600); }
