@@ -98,6 +98,21 @@ public class OrdenCompraUiContractTests
         Assert.Contains("Vencida", vista);
     }
 
+    [Fact]
+    public void ElNombreAccesibleDeLasAccionesDelListadoContieneSuTextoVisible()
+    {
+        // WCAG 2.5.3 (axe label-content-name-mismatch): quien dicta por voz dice lo que ve. Se vio en el navegador:
+        // «0 de 7 recib.» frente a «… recibidos», y «Recibir» (la etiqueta visible a 390 px) frente a «Recepcionar mercadería».
+        var vista = Leer("Views", "OrdenCompra", "Index_tw.cshtml");
+
+        Assert.Contains("<span>@o.TotalRecibido de @o.TotalItems recibidos</span>", vista);
+        Assert.Contains("aria-label=\"Ver productos solicitados: @o.TotalRecibido de @o.TotalItems recibidos\"", vista);
+        Assert.DoesNotContain("recib.<", vista);
+        Assert.Contains("aria-label=\"Recibir mercadería\"", vista);
+        Assert.Contains("<span class=\"row-action__label\">Recibir</span>", vista);
+        Assert.DoesNotContain("aria-label=\"Recepcionar mercadería\"", vista);
+    }
+
     private static string Leer(params string[] segmentos)
     {
         var ruta = Path.Combine(new[] { FindRepoRoot() }.Concat(segmentos).ToArray());
