@@ -44,7 +44,9 @@ Solo cuatro:
 - **vulnerabilidad urgente**;
 - **bloqueo operativo**: CI roto en `main`, servicio caído, imposibilidad de seguir trabajando;
 - **cambio que requiera rollback independiente**, como una migración o una activación que debe poder revertirse sola;
-- **cambio de directivas de trabajo pedido por el propietario**, que rige para las tandas siguientes y tiene que estar en `main` antes de que empiecen. Documentar el motivo en la PR. Los gates no cambian: siguen los cinco checks sobre el SHA final.
+- **cambio de directivas de trabajo pedido por el propietario**, que rige para las tandas siguientes y tiene que estar en `main` antes de que empiecen.
+
+Documentar el motivo en la PR. Los gates no cambian: siguen los cinco checks sobre el SHA final.
 
 ## 5. Diagnóstico obligatorio ante un check rojo
 1. Identificar workflow, job, paso y mensaje exacto (`gh run list`, `gh run view <id> --log-failed`).
