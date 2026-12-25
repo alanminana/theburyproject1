@@ -41,7 +41,7 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
   - QA-001 (laboratorio de dólares) pasa a la aceptación C1 (Q-40).
   - El propietario hace la aceptación visual al final, después de todos los módulos («doy aceptación visual de última, después los cambiamos»).
   - Previsualización pública para esa aceptación: `D:\git\theburyproject1-previsualizacion-ngrok` en `853027df`, puerto 18787, base `TheBuryNgrok_Preview` (copia sintética de la de aceptación), detrás de ngrok con autenticación básica; las credenciales están en `bin\ngrok-cred.txt` de ese worktree, que git ignora. La URL cambia en cada arranque de ngrok.
-  - En curso: T9-L2 a L7, en `task/cierre-t9` (L2: encabezado común del proveedor), con L3 Proveedores, L4+L5 Órdenes de compra y L6 Cuentas por pagar y Tesorería en worktrees `-t9p`, `-t9oc` y `-t9cxp`. Va en una sola PR.
+  - T9-L2 a L7 (rediseño legible de Proveedores, Órdenes de compra, Cuentas por pagar y Tesorería, y su ayuda) en `task/cierre-t9`, integrada desde `-t9p`, `-t9oc` y `-t9cxp`, en una sola PR. Decisiones Q-41 y Q-42; historial «rediseño legible, lotes L2 a L7». Falta la aceptación del propietario, que la hace al final.
   - Pendiente con el propietario o el servidor:
     - T11b y T12 (servidor e instalación);
     - la importación definitiva;
