@@ -2914,32 +2914,6 @@
     "excluidaPorDiseno": false
   },
   {
-    "id": "Credito.Delete:POST",
-    "controller": "Credito",
-    "accion": "Delete",
-    "verbo": "POST",
-    "ruta": "/Credito/Delete",
-    "permisos": [
-      "creditos.delete",
-      "creditos.view"
-    ],
-    "rolesRequeridos": [],
-    "consumes": "",
-    "parametros": [
-      {
-        "nombre": "id",
-        "tipo": "Int32",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "returnUrl",
-        "tipo": "String",
-        "fuente": "Auto"
-      }
-    ],
-    "excluidaPorDiseno": false
-  },
-  {
     "id": "Credito.Edit:POST",
     "controller": "Credito",
     "accion": "Edit",
@@ -4302,6 +4276,11 @@
         "fuente": "Auto"
       },
       {
+        "nombre": "plantillaId",
+        "tipo": "Int32?",
+        "fuente": "Auto"
+      },
+      {
         "nombre": "variablesRequeridas",
         "tipo": "String",
         "fuente": "Auto"
@@ -4348,6 +4327,11 @@
       },
       {
         "nombre": "pagoCuotaId",
+        "tipo": "Int32?",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "plantillaId",
         "tipo": "Int32?",
         "fuente": "Auto"
       },
@@ -8182,7 +8166,7 @@
         "fuente": "Auto"
       },
       {
-        "nombre": "returnUrl",
+        "nombre": "motivo",
         "tipo": "String",
         "fuente": "Auto"
       }

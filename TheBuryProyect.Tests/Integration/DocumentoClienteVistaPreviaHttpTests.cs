@@ -207,20 +207,27 @@ public class DocumentoClienteVistaPreviaHttpTests(CustomWebApplicationFactory fa
     }
 
     [Fact]
-    public async Task Listado_OfreceRechazarSoloEnPendientesYAQuienPuedeEditar_YElRechazoQuedaConSuMotivo()
+    public async Task Listado_OfreceRechazarEnPendientesYVerificados_AQuienPuedeRechazar_YElRechazoQuedaConSuMotivo()
     {
         var pendiente = await CrearAsync(Pdf, ".pdf");
         var clienteId = await ClienteDeAsync(pendiente);
+        // SEG-001 / Q-04 (2026-12-25): también se rechaza un documento verificado; uno rechazado o vencido no.
+        var rechazables = new List<int>();
         var otros = new List<int>();
         foreach (var estado in Enum.GetValues<EstadoDocumento>().Where(e => e != EstadoDocumento.Pendiente))
-            otros.Add(await CrearAsync(Pdf, ".pdf", estado: estado, clienteId: clienteId));
+            (TheBuryProject.Services.DocumentoClienteService.PuedeRechazarse(estado) ? rechazables : otros)
+                .Add(await CrearAsync(Pdf, ".pdf", estado: estado, clienteId: clienteId));
+        Assert.NotEmpty(rechazables);
+        Assert.NotEmpty(otros);
         var soloVer = await SoloVerDocumentosAsync();
-        using var vendedor = await ClienteHttpAsync(Roles.Vendedor);
+        // P6 (2026-12-25): el Vendedor ya no recibe «rechazar documentos» por tener «editar clientes»; el Gerente sí.
+        using var vendedor = await ClienteHttpAsync(Roles.Gerente);
 
         var html = WebUtility.HtmlDecode(await vendedor.GetStringAsync($"/DocumentoCliente?clienteId={clienteId}"));
         var destino = Regex.Match(html, $"data-documento-rechazar=\"(/DocumentoCliente/Rechazar/{pendiente}[^\"]*)\"").Groups[1].Value;
         Assert.NotEmpty(destino);
         Assert.Contains("id=\"modal-rechazar-documento\"", html);
+        Assert.All(rechazables, id => Assert.Contains($"data-documento-rechazar=\"/DocumentoCliente/Rechazar/{id}", html));
         Assert.All(otros, id => Assert.DoesNotContain($"/DocumentoCliente/Rechazar/{id}", html));
 
         var htmlSoloVer = WebUtility.HtmlDecode(await soloVer.GetStringAsync($"/DocumentoCliente?clienteId={clienteId}"));

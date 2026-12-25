@@ -379,9 +379,9 @@
 
 /* small stat tiles */
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
-.tile{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:13px 15px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:13px 15px;display:flex;flex-direction:column}
 .tile .tl{font-size:var(--erp-fs-min, 0.75rem);letter-spacing:.05em;text-transform:uppercase;color:var(--faint);font-weight:600}
-.tile .tv{font-family:var(--mono);font-size:21px;font-weight:600;margin-top:5px;letter-spacing:-.02em}
+.tile .tv{font-family:var(--mono);font-size:21px;font-weight:600;margin-top:auto;padding-top:5px;letter-spacing:-.02em}
 .tile .tv.green{color:var(--green)} .tile .tv.amber{color:var(--amber)} .tile .tv.blue{color:var(--blue)}
 @media(max-width:900px){.tiles{grid-template-columns:repeat(2,1fr)}}
 

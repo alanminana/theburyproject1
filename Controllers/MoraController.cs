@@ -446,7 +446,7 @@ namespace TheBuryProject.Controllers
                 var resultado = await _moraService.RegistrarPagoAcuerdoAsync(acuerdoId, clienteId, medioPago, comprobante, pasoEsperado);
                 TempData["Success"] = resultado.AcuerdoCumplido
                     ? $"Pago registrado ({resultado.Concepto}: {resultado.ImportePagado:C2}). El acuerdo quedó cumplido."
-                      + (resultado.DeudaVencidaRestante is > 0m ? $" Ojo: el crédito todavía tiene {resultado.DeudaVencidaRestante:C2} de deuda vencida fuera del acuerdo." : "")
+                      + (resultado.DeudaVencidaRestante is > 0m ? $" El crédito todavía tiene {resultado.DeudaVencidaRestante:C2} de deuda vencida que el acuerdo no cubre: se cobra por el circuito normal de cuotas." : "")
                     : $"Pago registrado ({resultado.Concepto}: {resultado.ImportePagado:C2}).";
             }
             catch (InvalidOperationException ex)

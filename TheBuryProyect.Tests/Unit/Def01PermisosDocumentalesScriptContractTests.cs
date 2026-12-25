@@ -5,8 +5,9 @@ namespace TheBuryProject.Tests.Unit;
 /// <summary>
 /// DEF-01 (A6): el script para bases existentes crea las 4 acciones documentales con los mismos datos que el sembrador y las otorga
 /// por equivalencia (clientes.update/edit → verificar, rechazar y eliminar documentos; documentos.generate → regenerar firmados) a
-/// cualquier rol, sin quitar nada, sin tocar usuarios, sin nombres de rol en el código; transaccional, serializado, con ensayo
-/// obligatorio e idempotente. El ensayo contra SQL Server real está en Def01PermisosDocumentalesSqlServerTests.
+/// cualquier rol salvo el Vendedor del sistema (P6), sin quitar nada, sin tocar usuarios, sin otros nombres de rol en el código;
+/// transaccional, serializado, con ensayo obligatorio e idempotente. El ensayo contra SQL Server real está en
+/// Def01PermisosDocumentalesSqlServerTests.
 /// </summary>
 public class Def01PermisosDocumentalesScriptContractTests
 {
@@ -59,12 +60,16 @@ public class Def01PermisosDocumentalesScriptContractTests
         Assert.DoesNotMatch(@"(?i)AspNetRoleClaims", sql);
     }
 
+    // P6 (cierre integral): el único nombre de rol en el código es el del Vendedor del sistema, y solo para EXCLUIRLO de los candidatos
+    // (igual que el sembrador). Ningún otro rol se nombra: el resto se otorga por equivalencia.
     [Fact]
-    public void NoFiltraPorNombreDeRol()
+    public void SoloNombraAlVendedor_ParaExcluirloDeLosCandidatos()
     {
         var sql = SinComentarios(Script());
-        foreach (var rol in new[] { "SuperAdmin", "Administrador", "Gerente", "Vendedor", "Cajero", "Contador", "Repositor", "Tecnico" })
+        foreach (var rol in new[] { "SuperAdmin", "Administrador", "Gerente", "Cajero", "Contador", "Repositor", "Tecnico" })
             Assert.DoesNotContain($"N'{rol}'", sql);
+        Assert.Single(Regex.Matches(sql, "N'Vendedor'"));
+        Assert.Matches(@"WHERE ISNULL\(r\.Name, N''\) <> N'Vendedor';", sql);
     }
 
     [Fact]

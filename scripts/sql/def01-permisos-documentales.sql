@@ -14,6 +14,8 @@
     2) Las otorga por EQUIVALENCIA a cualquier rol, del sistema o creado desde Seguridad, que EN ESTA BASE tenga vigente:
          clientes.update (o su alias clientes.edit) -> clientes.verifydocs, clientes.rejectdocs, clientes.deletedocs
          documentos.generate                        -> documentos.regeneratesigned
+       salvo al rol del sistema Vendedor (P6, decision del propietario): verificar, rechazar y eliminar documentos de cliente y
+       regenerar firmados no se le otorgan, igual que en una instalacion nueva. Si ya los tiene, no se le quitan (Seguridad > Roles).
 
   NO quita ni da de baja nada, NO revive una asignacion quitada (si el rol ya tiene una fila del permiso nuevo, vigente o dada de
   baja desde Seguridad, se respeta), NO toca usuarios, roles ni otros permisos y NO ejecuta el sembrador. Una accion nueva que ya
@@ -100,7 +102,8 @@ INSERT @Equivalencias (Permiso, Equivalente) VALUES
     (N'clientes.deletedocs', N'clientes.edit'),
     (N'documentos.regeneratesigned', N'documentos.generate');
 
--- 3a) Candidatos: cualquier rol existente con el equivalente vigente (el permiso efectivo sale de RolPermisos.ClaimValue).
+-- 3a) Candidatos: cualquier rol existente con el equivalente vigente (el permiso efectivo sale de RolPermisos.ClaimValue), salvo
+--     el rol del sistema Vendedor (P6: mismo criterio que el sembrador).
 --     Las tablas de trabajo que llevan RoleId no tienen clave primaria (nvarchar(450) supera los 900 bytes de una clave y SQL Server
 --     avisaria en cada corrida); las filas salen de SELECT DISTINCT y ModuloId/Permiso dependen de AccionId: no hay duplicados.
 DECLARE @Candidatos TABLE (RoleId nvarchar(450) NOT NULL, ModuloId int NOT NULL, AccionId int NOT NULL, Permiso nvarchar(200) NOT NULL);
@@ -110,7 +113,8 @@ FROM @Acciones n
 JOIN dbo.AccionesModulo a ON a.ModuloId = n.ModuloId AND a.Clave = n.Clave AND a.IsDeleted = 0
 JOIN @Equivalencias e ON e.Permiso = n.Permiso
 JOIN dbo.RolPermisos eq WITH (UPDLOCK, HOLDLOCK) ON LOWER(LTRIM(RTRIM(eq.ClaimValue))) = e.Equivalente AND eq.IsDeleted = 0
-JOIN dbo.AspNetRoles r WITH (UPDLOCK, HOLDLOCK) ON r.Id = eq.RoleId;
+JOIN dbo.AspNetRoles r WITH (UPDLOCK, HOLDLOCK) ON r.Id = eq.RoleId
+WHERE ISNULL(r.Name, N'') <> N'Vendedor';
 
 -- 3b) Plan: solo los candidatos SIN ninguna fila del permiso nuevo (ni vigente ni quitada desde Seguridad).
 DECLARE @Plan TABLE (RoleId nvarchar(450) NOT NULL, ModuloId int NOT NULL, AccionId int NOT NULL, Permiso nvarchar(200) NOT NULL);

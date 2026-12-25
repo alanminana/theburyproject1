@@ -1,0 +1,66 @@
+@model TheBuryProject.ViewModels.DesbloquearUsuarioViewModel
+@* DEF-011: mismo marco que _BloquearUsuarioModal_tw (seguridad-index.js lo abre con openInjectedModal y lo envía con bindAjaxModal). *@
+
+<div id="unlockUserBackdrop"
+     class="fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-sm opacity-0 transition-opacity duration-300">
+</div>
+
+<div class="fixed inset-0 z-[60] flex items-center justify-center p-2 sm:p-4 pointer-events-none">
+    <div id="unlockUserCard" data-modal-foco role="dialog" aria-modal="true" aria-labelledby="unlockUserTitle" aria-describedby="unlockUserDescription"
+         class="w-full max-w-lg max-h-[92dvh] flex flex-col bg-slate-900 rounded-xl shadow-2xl border border-slate-800 overflow-hidden pointer-events-auto scale-95 opacity-0 transition-all duration-300">
+        <div class="px-4 sm:px-6 py-4 border-b border-slate-800 flex justify-between items-center gap-3 shrink-0">
+            <div class="flex items-center gap-3 min-w-0">
+                <div class="p-2 bg-primary/10 rounded-lg" aria-hidden="true">
+                    <span class="material-symbols-outlined text-primary">lock_open</span>
+                </div>
+                <div class="min-w-0">
+                    <h2 id="unlockUserTitle" class="text-lg font-bold text-white">Desbloquear usuario</h2>
+                    <p class="text-sm font-semibold text-slate-200 break-all">@Model.UserName</p>
+                </div>
+            </div>
+            <button type="button" id="closeUnlockUser" class="btn-erp-icon" aria-label="Cerrar">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+        </div>
+
+        <form id="formUnlockUser" asp-controller="Usuarios" asp-action="Desbloquear" method="post" class="flex flex-col min-h-0">
+            @Html.AntiForgeryToken()
+            <input type="hidden" name="id" value="@Model.Id" />
+            @* El nombre en minúscula es el que lee seguridad.resolveReturnUrl para volver a la misma página tras confirmar. *@
+            <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
+
+            <div class="min-h-0 overflow-y-auto p-4 sm:p-6 space-y-4">
+                <div id="unlockUserDescription" class="space-y-1 text-sm text-slate-300">
+                    <p class="font-semibold text-slate-200" data-desbloqueo-estado>@Model.BloqueoActual</p>
+                    <p>Podrá volver a iniciar sesión en cuanto confirmes.</p>
+                </div>
+
+                <div id="unlockUserErrors" role="alert"
+                     class="hidden rounded-lg border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-300">
+                    <div id="unlockUserErrorList" class="space-y-1"></div>
+                </div>
+
+                <div class="space-y-1.5">
+                    <label for="unlockMotivo" class="text-sm font-semibold text-slate-200">
+                        Motivo del desbloqueo <span class="text-rose-400" aria-hidden="true">*</span>
+                    </label>
+                    <textarea id="unlockMotivo" name="motivo" rows="3" maxlength="250"
+                              aria-required="true" aria-describedby="unlockMotivoHelp"
+                              class="input-erp w-full min-h-24"
+                              placeholder="Describí el motivo del desbloqueo.">@Model.Motivo</textarea>
+                    <p id="unlockMotivoHelp" class="text-xs text-slate-400">Obligatorio, hasta 250 caracteres. Queda en la auditoría de seguridad.</p>
+                </div>
+            </div>
+
+            <div class="px-4 sm:px-6 py-3 bg-slate-800/30 flex items-center justify-end gap-3 border-t border-slate-800 shrink-0">
+                <button type="button" id="cancelUnlockUser" class="btn-erp-ghost">
+                    Cancelar
+                </button>
+                <button type="submit" id="submitUnlockUser" class="btn-erp-primary inline-flex items-center justify-center gap-2">
+                    <span class="material-symbols-outlined icon-erp-sm" aria-hidden="true">lock_open</span>
+                    Confirmar desbloqueo
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

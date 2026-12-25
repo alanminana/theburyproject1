@@ -791,6 +791,9 @@ public class UsuariosController : Controller
                 var habilitar = await _userManager.SetLockoutEnabledAsync(user, true);
                 var fijar = await _userManager.SetLockoutEndDateAsync(user, lockoutEnd);
                 bloqueado = habilitar.Succeeded && fijar.Succeeded;
+                // DEF-011: la guardia confirma el evento junto con el bloqueo (si se revierte, tampoco queda el evento).
+                if (bloqueado)
+                    AgregarEventoBloqueo(user, model.MotivoBloqueo, lockoutEnd);
                 return bloqueado;
             }, [user.Id]);
             if (!invariante.Permitido)
@@ -810,11 +813,6 @@ public class UsuariosController : Controller
                 model.BloqueadoHasta?.ToString("O") ?? "indefinido");
 
             TempData["Success"] = $"Usuario {user.UserName} bloqueado correctamente {bloqueoLabel}.";
-            await _seguridadAuditoria.RegistrarEventoAsync(
-                "Seguridad",
-                "Bloquear",
-                $"Usuario \"{user.UserName}\"",
-                $"Motivo: {model.MotivoBloqueo}. Vigencia: {bloqueoLabel}.");
             return Json(new { success = true });
         }
         catch (Exception ex)
@@ -825,51 +823,99 @@ public class UsuariosController : Controller
     }
 
     /// <summary>
-    /// Desbloquea un usuario (remueve lockout)
+    /// Devuelve el partial del modal para desbloquear usuario (AJAX). DEF-011: el desbloqueo pide un motivo, como el bloqueo.
+    /// </summary>
+    [HttpGet]
+    [PermisoRequerido(Modulo = "usuarios", Accion = "update")]
+    public async Task<IActionResult> Desbloquear(string id, string? returnUrl)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            return NotFound();
+
+        var user = await _userManager.FindByIdAsync(id);
+        if (user == null)
+            return NotFound();
+
+        return PartialView("_DesbloquearUsuarioModal_tw", new DesbloquearUsuarioViewModel
+        {
+            Id = user.Id,
+            UserName = user.UserName ?? string.Empty,
+            BloqueoActual = BloqueoUsuario.Descripcion(TipoDeBloqueo(user.LockoutEnd), user.LockoutEnd),
+            ReturnUrl = Url.GetSafeReturnUrl(returnUrl)
+        });
+    }
+
+    /// <summary>
+    /// Desbloquea un usuario (remueve lockout). DEF-011: exige motivo (hasta 250 caracteres) y audita quién, a quién, por qué y qué
+    /// bloqueo levantó (por intentos o administrativo).
     /// </summary>
     [HttpPost]
     [ValidateAntiForgeryToken]
     [PermisoRequerido(Modulo = "usuarios", Accion = "update")]
-    public async Task<IActionResult> Desbloquear(string id, string? returnUrl)
+    [ActionName(nameof(Desbloquear))]
+    public async Task<IActionResult> DesbloquearConfirmado(string id, string? motivo)
     {
+        // Parámetros sueltos (no un ViewModel) para conservar el contrato del POST (id) que recorre AutorizacionMutantesSinEfectosHttpTests.
+        var motivoLimpio = motivo?.Trim() ?? string.Empty;
+        if (motivoLimpio.Length == 0)
+            return Json(new { success = false, errors = new[] { DesbloquearUsuarioViewModel.MensajeMotivoRequerido } });
+        if (motivoLimpio.Length > DesbloquearUsuarioViewModel.LargoMaximoMotivo)
+            return Json(new { success = false, errors = new[] { DesbloquearUsuarioViewModel.MensajeMotivoLargo } });
+
         try
         {
-            var user = await _userManager.FindByIdAsync(id);
-            if (user == null) return NotFound();
+            var user = string.IsNullOrWhiteSpace(id) ? null : await _userManager.FindByIdAsync(id);
+            if (user == null)
+                return Json(new { success = false, errors = new[] { "Usuario no encontrado." } });
 
             var guardiaUsuario = await _guardia.ValidarGestionUsuarioAsync(user.Id);
             if (!guardiaUsuario.Permitido)
-                return await DenegarRedirectAsync("Desbloquear usuario", user, guardiaUsuario.Motivo!, returnUrl);
+                return await DenegarJsonAsync("Desbloquear usuario", $"Usuario \"{user.UserName}\"", guardiaUsuario.Motivo!);
 
+            var finPrevio = user.LockoutEnd;
             var desbloqueado = false;
             var invariante = await _guardia.EjecutarConservandoSuperAdminAsync(async () =>
             {
                 desbloqueado = (await _userManager.SetLockoutEndDateAsync(user, null)).Succeeded;
+                if (desbloqueado)
+                    _seguridadAuditoria.AgregarEvento("Seguridad", "Desbloquear", $"Usuario \"{user.UserName}\"", Recortar(
+                        $"UsuarioId={user.Id}; Usuario={user.UserName}; Motivo={motivoLimpio}; " +
+                        $"BloqueoLevantado={DescribirBloqueo(finPrevio)}; Actor={_currentUser.GetUsername()}", 1000));
                 return desbloqueado;
             }, [user.Id]);
             if (!invariante.Permitido)
-                return await DenegarRedirectAsync("Desbloquear usuario", user, invariante.Motivo!, returnUrl);
+                return await DenegarJsonAsync("Desbloquear usuario", $"Usuario \"{user.UserName}\"", invariante.Motivo!);
             if (!desbloqueado)
-            {
-                TempData["Error"] = "No se pudo desbloquear al usuario.";
-                return RedirectToReturnUrlOrIndex(returnUrl);
-            }
+                return Json(new { success = false, errors = new[] { "No se pudo desbloquear al usuario. Reintentá." } });
 
-            _logger.LogInformation("Usuario {UserId} desbloqueado por {Admin}", id, _currentUser.GetUsername());
+            _logger.LogInformation("Usuario {UserId} desbloqueado por {Admin}", user.Id, _currentUser.GetUsername());
             TempData["Success"] = $"Usuario {user.UserName} desbloqueado correctamente.";
-            await _seguridadAuditoria.RegistrarEventoAsync(
-                "Seguridad",
-                "Desbloquear",
-                $"Usuario \"{user.UserName}\"",
-                "Desbloqueo manual de usuario.");
+            return Json(new { success = true });
         }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Error al desbloquear usuario {UserId}", id);
-            TempData["Error"] = "Error al desbloquear el usuario.";
+            return Json(new { success = false, errors = new[] { "Error al desbloquear el usuario." } });
         }
-        return RedirectToReturnUrlOrIndex(returnUrl);
     }
+
+    private const string MotivoBloqueoMasivo = "Bloqueo masivo desde Seguridad.";
+
+    /// <summary>DEF-011: evento de un bloqueo administrativo (individual o masivo); se confirma con el cambio, dentro de la guardia.</summary>
+    private void AgregarEventoBloqueo(ApplicationUser user, string? motivo, DateTimeOffset fin) =>
+        _seguridadAuditoria.AgregarEvento("Seguridad", "Bloquear", $"Usuario \"{user.UserName}\"", Recortar(
+            $"Tipo={TipoBloqueoUsuario.Administrativo}; UsuarioId={user.Id}; Usuario={user.UserName}; Motivo={motivo?.Trim()}; " +
+            $"Vigencia={BloqueoUsuario.Vigencia(fin)}; Actor={_currentUser.GetUsername()}", 1000));
+
+    private TipoBloqueoUsuario TipoDeBloqueo(DateTimeOffset? fin) =>
+        BloqueoUsuario.Clasificar(fin, DateTimeOffset.UtcNow, _userManager.Options.Lockout.DefaultLockoutTimeSpan);
+
+    /// <summary>Para la auditoría: «Administrativo (indefinida)», «PorIntentos (hasta …)» o «Ninguno».</summary>
+    private string DescribirBloqueo(DateTimeOffset? fin) => TipoDeBloqueo(fin) is var tipo && tipo == TipoBloqueoUsuario.Ninguno
+        ? tipo.ToString()
+        : $"{tipo} ({BloqueoUsuario.Vigencia(fin)})";
+
+    private static string Recortar(string texto, int maximo) => texto.Length <= maximo ? texto : texto[..maximo];
 
     #endregion
 
@@ -1059,7 +1105,9 @@ public class UsuariosController : Controller
                             break;
 
                         case "bloquear":
-                            if (user.LockoutEnabled && user.LockoutEnd.HasValue && user.LockoutEnd > DateTimeOffset.UtcNow)
+                            // DEF-011: solo un bloqueo administrativo vigente deja la cuenta «sin cambios». El de intentos fallidos
+                            // vence solo en minutos: se reemplaza por el administrativo, como en el bloqueo individual.
+                            if (user.LockoutEnabled && TipoDeBloqueo(user.LockoutEnd) == TipoBloqueoUsuario.Administrativo)
                             {
                                 sinCambios.Add(Nombre(user));
                                 continue;
@@ -1068,6 +1116,8 @@ public class UsuariosController : Controller
                             if (Falla(user, await _userManager.SetLockoutEnabledAsync(user, true)) ||
                                 Falla(user, await _userManager.SetLockoutEndDateAsync(user, DateTimeOffset.MaxValue)))
                                 return false;
+                            // DEF-011: además del resumen de la acción masiva, cada cuenta bloqueada tiene su evento.
+                            AgregarEventoBloqueo(user, MotivoBloqueoMasivo, DateTimeOffset.MaxValue);
                             aplicados.Add(Nombre(user));
                             break;
 

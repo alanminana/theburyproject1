@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Mora/FichaCliente — confirmación al cancelar, marcar incumplido y registrar un pago de acuerdo.
+ * Mora/FichaCliente — confirmación al activar, cancelar, marcar incumplido y registrar un pago de acuerdo.
  * Mora/ConfiguracionExpandida — mensajes junto al campo y opciones que dependen de otra.
  *
  * Sin app ni base: los <form> salen de Views/Mora/FichaCliente.cshtml (las expresiones Razor se reemplazan por valores
@@ -31,6 +31,7 @@ function renderizar(razor, estado) {
         'Model.ClienteId': '3',
         'ac.ProximoPagoPaso': '1',
         'ac.NumeroAcuerdo': 'ACU-1',
+        'ac.MontoTotal.ToString("C2")': '$ 9.000,00',
         'ac.ProximoPagoConcepto': 'Cuota 1 del acuerdo',
         'ac.ProximoPagoPendiente.ToString("C2")': '$ 1.500,00',
         '((int)EstadoAcuerdo.Activo)': '2',
@@ -105,12 +106,22 @@ const CASOS = [
         nombre: 'registrar un pago', marca: 'data-mora-acuerdo-pago', estado: 'Activo',
         boton: 'Registrar pago', titulo: 'Registrar pago del acuerdo', rotulo: 'Registrar pago', motivo: false,
         texto: '¿Registrar este pago del acuerdo ACU-1? Cuota 1 del acuerdo, pendiente $ 1.500,00. El cobro se asienta en tu caja abierta con el medio de pago elegido (con su recargo o descuento, si tiene) y no hay una opción para anularlo.',
+        // DEC-001 (2026-12-25): registrar un pago no es destructivo; la confirmación usa el tono principal.
+        tono: 'primary',
         envio: { ruta: '/Mora/RegistrarPagoAcuerdo', campos: { acuerdoId: '7', clienteId: '3', pasoEsperado: '1', medioPago: 'Transferencia', comprobante: 'TR-99' } },
+    },
+    {
+        // DEC-002 (2026-12-25): activar fija la deuda del acuerdo y no vuelve a borrador, así que pregunta antes.
+        nombre: 'activar un borrador', marca: 'data-mora-acuerdo-activar', estado: 'Borrador',
+        boton: 'Activar', titulo: 'Activar acuerdo', rotulo: 'Activar acuerdo', motivo: false, sinMedio: true, tono: 'primary',
+        texto: '¿Activar el acuerdo ACU-1 por $ 9.000,00? Desde ahora la deuda que cubre queda fijada en el acuerdo y se cobra según su calendario. No vuelve a borrador: si algo cambia, habrá que cancelarlo y crear otro.',
+        envio: { ruta: '/Mora/CambiarEstadoAcuerdo', campos: { acuerdoId: '7', clienteId: '3', estado: '2' } },
     },
 ];
 
 async function completar(page, caso) {
     if (caso.motivo) await page.locator('input[name="motivo"]').fill('Pedido del cliente');
+    else if (caso.sinMedio) return;
     else {
         await page.locator('select[name="medioPago"]').selectOption('Transferencia');
         await page.locator('input[name="comprobante"]').fill('TR-99');
@@ -127,7 +138,7 @@ for (const caso of CASOS) {
         await expect(page.locator('#confirmModalLabel')).toHaveText(caso.titulo);
         await expect(page.locator('#confirmModalBody')).toHaveText(caso.texto);
         await expect(aceptar(page)).toHaveText(caso.rotulo);
-        await expect(aceptar(page)).toHaveClass(/bg-red-600/);
+        await expect(aceptar(page)).toHaveClass(caso.tono === 'primary' ? /bg-primary/ : /bg-red-600/);
         await page.keyboard.press('Escape');
         await expect(dialogo(page)).toBeHidden();
         await expect(boton).toBeFocused();
@@ -155,7 +166,7 @@ for (const caso of CASOS.filter((c) => c.motivo)) {
 }
 
 test('registrar un pago: un segundo envío antes de la respuesta no registra dos veces', async ({ page }) => {
-    const caso = CASOS[3];
+    const caso = CASOS.find((c) => c.marca === 'data-mora-acuerdo-pago');
     const { envios } = await montar(page, formulario(caso.marca), caso.estado);
     await completar(page, caso);
     await page.getByRole('button', { name: caso.boton, exact: true }).click();

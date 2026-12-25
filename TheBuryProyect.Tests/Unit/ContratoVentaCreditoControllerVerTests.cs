@@ -34,6 +34,7 @@ file sealed class DescuentoVerStub : IDescuentoVisibilidadService
     public Task<IReadOnlySet<int>> DocumentosRestringidosAsync(IReadOnlyCollection<int> documentoIds) => throw new NotImplementedException();
     public Task<bool> DebeDenegarGrupoDocumentosAsync(Guid grupoImpresionId) => Task.FromResult(false);
     public Task<bool> DebeDenegarDocumentosDePagoAsync(int pagoId) => Task.FromResult(false);
+    public Task<bool> DebeDenegarPagoCuotaAsync(int pagoCuotaId) => Task.FromResult(false);
 }
 
 file sealed class UsuarioVerStub : ICurrentUserService

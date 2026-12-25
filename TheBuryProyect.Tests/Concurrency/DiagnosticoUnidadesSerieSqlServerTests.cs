@@ -44,6 +44,7 @@ public class DiagnosticoUnidadesSerieSqlServerTests : IClassFixture<DiagnosticoU
         public int VentaEliminada, LineaEliminada, Cancelada, SinConfirmar, SinLinea, DisponibleVendida,
             LineaSinUnidad, UnidadBorrada, MovimientoDistinto, Reservada, EnStockConRestos;
         public int ProductoSobrante, ProductoConStockSinUnidad;
+        public int FlexibleSobrante, FlexibleConStockNoTrazado;
     }
 
     [SqlServerConcFact(DisplayName = "B5 [DIAG-UNI-01] el diagnóstico de unidades con serie marca cada caso sintético, no marca las sanas y no escribe")]
@@ -82,6 +83,10 @@ public class DiagnosticoUnidadesSerieSqlServerTests : IClassFixture<DiagnosticoU
         Marca("UNI-12", c.EnStockConRestos);
         Assert.Contains(r.Detalle, d => d.Control == "UNI-11" && d.ProductoId == c.ProductoSobrante);
         Assert.Contains(r.Detalle, d => d.Control == "UNI-13" && d.ProductoId == c.ProductoConStockSinUnidad);
+        // N-12: un flexible con más unidades en stock que stock actual es UNI-11 (residuo posible de DEF-001); un flexible con
+        // stock común sin unidad (stock no trazado) es legítimo y no aparece en UNI-11 ni en UNI-13.
+        Assert.Contains(r.Detalle, d => d.Control == "UNI-11" && d.ProductoId == c.FlexibleSobrante);
+        Assert.DoesNotContain(r.Detalle, d => d.ProductoId == c.FlexibleConStockNoTrazado);
 
         foreach (var sana in new[] { c.SanaVendida, c.SanaEnStock, c.DevueltaYReintegrada })
             Assert.DoesNotContain(r.Detalle, d => d.UnidadId == sana);
@@ -111,7 +116,9 @@ public class DiagnosticoUnidadesSerieSqlServerTests : IClassFixture<DiagnosticoU
         var producto = NuevoProducto(s + "P", stock: 0);
         var sobrante = NuevoProducto(s + "S", stock: 0);
         var conStockSinUnidad = NuevoProducto(s + "F", stock: 5);
-        ctx.AddRange(cliente, producto, sobrante, conStockSinUnidad);
+        var flexibleSobrante = NuevoProducto(s + "X", stock: 0, requiereNumeroSerie: false);
+        var flexibleNoTrazado = NuevoProducto(s + "N", stock: 5, requiereNumeroSerie: false);
+        ctx.AddRange(cliente, producto, sobrante, conStockSinUnidad, flexibleSobrante, flexibleNoTrazado);
         await ctx.SaveChangesAsync();
 
         var n = 0;
@@ -175,10 +182,14 @@ public class DiagnosticoUnidadesSerieSqlServerTests : IClassFixture<DiagnosticoU
             Reservada = await Unidad(producto.Id),
             EnStockConRestos = await Unidad(producto.Id),
             ProductoSobrante = sobrante.Id,
-            ProductoConStockSinUnidad = conStockSinUnidad.Id
+            ProductoConStockSinUnidad = conStockSinUnidad.Id,
+            FlexibleSobrante = flexibleSobrante.Id,
+            FlexibleConStockNoTrazado = flexibleNoTrazado.Id
         };
         var unidadSobrante = await Unidad(sobrante.Id);
         var unidadConStock = await Unidad(conStockSinUnidad.Id);
+        var unidadFlexibleSobrante = await Unidad(flexibleSobrante.Id);
+        var unidadFlexibleNoTrazado = await Unidad(flexibleNoTrazado.Id);
 
         var sana = await VentaConLinea(EstadoVenta.Confirmada, c.SanaVendida);
         var devuelta = await VentaConLinea(EstadoVenta.Confirmada, c.DevueltaYReintegrada);
@@ -196,7 +207,7 @@ public class DiagnosticoUnidadesSerieSqlServerTests : IClassFixture<DiagnosticoU
         {
             c.SanaVendida, c.SanaEnStock, c.DevueltaYReintegrada, c.VentaEliminada, c.LineaEliminada, c.Cancelada, c.SinConfirmar,
             c.SinLinea, c.DisponibleVendida, c.LineaSinUnidad, c.UnidadBorrada, c.MovimientoDistinto, c.Reservada, c.EnStockConRestos,
-            unidadSobrante, unidadConStock
+            unidadSobrante, unidadConStock, unidadFlexibleSobrante, unidadFlexibleNoTrazado
         };
         foreach (var id in todas)
             Movimiento(ctx, id, EstadoUnidad.EnStock, EstadoUnidad.EnStock, t0);
@@ -237,7 +248,7 @@ public class DiagnosticoUnidadesSerieSqlServerTests : IClassFixture<DiagnosticoU
         return c;
     }
 
-    private static Producto NuevoProducto(string codigo, decimal stock) => new()
+    private static Producto NuevoProducto(string codigo, decimal stock, bool requiereNumeroSerie = true) => new()
     {
         Codigo = codigo,
         Nombre = "Diag-" + codigo,
@@ -246,7 +257,7 @@ public class DiagnosticoUnidadesSerieSqlServerTests : IClassFixture<DiagnosticoU
         PorcentajeIVA = 21m,
         StockActual = stock,
         Activo = true,
-        RequiereNumeroSerie = true,
+        RequiereNumeroSerie = requiereNumeroSerie,
         Categoria = new Categoria { Codigo = codigo, Nombre = "Cat-" + codigo, Activo = true },
         Marca = new Marca { Codigo = codigo, Nombre = "Marca-" + codigo, Activo = true }
     };

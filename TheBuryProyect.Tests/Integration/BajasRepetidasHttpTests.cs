@@ -68,8 +68,10 @@ public class BajasRepetidasHttpTests : IClassFixture<CustomWebApplicationFactory
         Assert.Equal(primera.ConcurrencyStamp, despues.ConcurrencyStamp);
     }
 
+    // DEF-006: la baja de créditos se retiró (ninguna pantalla la enlazaba). La ruta ya no existe: ni la pantalla ni el POST
+    // directo, que antes rechazaba la baja de un crédito con pagos, pueden tocar un crédito.
     [Fact]
-    public async Task BajaDeCreditoConCuotaParcial_PorPostDirecto_NoModificaNada()
+    public async Task BajaDeCredito_LaRutaFueRetirada_NoExisteNiModificaNada()
     {
         int creditoId;
         using (var scope = _factory.Services.CreateScope())
@@ -96,7 +98,8 @@ public class BajasRepetidasHttpTests : IClassFixture<CustomWebApplicationFactory
             creditoId = credito.Id;
         }
 
-        var (_, html) = await PostAsync($"/Credito/Delete/{creditoId}", new() { ["id"] = creditoId.ToString() });
+        var (estadoPost, _) = await PostAsync($"/Credito/Delete/{creditoId}", new() { ["id"] = creditoId.ToString() });
+        Assert.Equal(HttpStatusCode.NotFound, estadoPost);
 
         using var check = _factory.Services.CreateScope();
         var db = check.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -108,8 +111,6 @@ public class BajasRepetidasHttpTests : IClassFixture<CustomWebApplicationFactory
         Assert.Equal((EstadoCuota.Parcial, 300m), (cuota.Estado, cuota.MontoPagado));
 
         var client = _factory.CreateAuthenticatedClient();
-        var pantalla = WebUtility.HtmlDecode(await client.GetStringAsync($"/Credito/Delete/{creditoId}"));
-        Assert.Contains("data-motivo-baja", pantalla);
-        Assert.DoesNotContain("Eliminar definitivamente", pantalla);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Credito/Delete/{creditoId}")).StatusCode);
     }
 }

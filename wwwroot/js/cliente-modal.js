@@ -9,11 +9,16 @@
  * La edición conserva exactamente el comportamiento anterior (tabs libres,
  * un solo botón de guardar siempre visible) — initWizard() nunca se llama
  * para ese caso.
+ *
+ * Abrir, cerrar, foco, fondo inerte, cambios sin guardar, errores del
+ * servidor por campo y envío: TheBury.formularioModal (modal-form-base.js),
+ * la misma base que los drawers de Proveedor. Acá queda lo propio de Cliente:
+ * el wizard, las solapas y la validación del navegador antes de enviar.
  */
 (function () {
     'use strict';
 
-    var modal, backdrop, panel, loadingEl, contentEl;
+    var modal, backdrop, loadingEl, contentEl, base;
 
     /* ── helpers compartidos (alta y edición) ─────────────────────── */
 
@@ -79,26 +84,7 @@
         return true;
     }
 
-    function showErrors(errors) {
-        var box  = document.getElementById('cliente-modal-validation');
-        var list = document.getElementById('cliente-modal-error-list');
-        if (!box || !list) return;
-        list.innerHTML = '';
-        errors.forEach(function (msg) {
-            var li = document.createElement('li');
-            li.textContent = msg;
-            list.appendChild(li);
-        });
-        box.classList.remove('hidden');
-        box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    }
-
-    function clearErrors() {
-        var box = document.getElementById('cliente-modal-validation');
-        if (box) box.classList.add('hidden');
-    }
-
-    /* ── edición: validación entre solapas y cambios sin guardar ───
+    /* ── edición: validación entre solapas ─────────────────────────
      * Misma lógica que cliente-form.js en las páginas Create/Edit: jQuery
      * Validation ignora los campos ocultos y las solapas inactivas lo están,
      * así que un obligatorio vacío en otra solapa no se veía. Solo aplica a
@@ -126,9 +112,9 @@
         // (Sueldo, Monto máximo), bloqueando un guardado válido. El resto lo
         // sigue validando el servidor.
         validator.settings.ignore = 'input[type="hidden"], :not([data-val-required])';
+        ignorarErroresDelServidor(validator);
 
         jq(form).on('invalid-form.validate', function (event, v) {
-            clearErrors();
             v.errorList.forEach(function (item) {
                 var panel = item.element.closest('.tab-panel');
                 if (panel) marcarSolapa(panel);
@@ -142,37 +128,18 @@
         });
     }
 
-    function isEditDirty() {
+    function isWizardForm() {
         var form = document.getElementById('cliente-modal-form');
-        return !!form && form.getAttribute('data-cliente-wizard') !== 'create' && form.dataset.dirty === '1';
-    }
-
-    // Cerrar por Escape, fondo o Cancelar: en edición, con datos modificados y
-    // sin guardar, pide confirmación en vez de descartarlos en silencio.
-    function requestClose() {
-        if (!isEditDirty()) {
-            close();
-            return;
-        }
-        var mensaje = 'Hay cambios sin guardar. ¿Descartarlos y cerrar?';
-        // Confirmador global; si no cargó, confirm() nativo: nunca descartar sin preguntar.
-        if (window.TheBury && typeof window.TheBury.confirmAction === 'function') {
-            window.TheBury.confirmAction(mensaje, close, { title: 'Descartar cambios', confirmLabel: 'Descartar' });
-        } else if (window.confirm(mensaje)) {
-            close();
-        }
+        return !!form && form.getAttribute('data-cliente-wizard') === 'create';
     }
 
     /* ── open / close ───────────────────────────────────────────── */
 
-    function openModal() {
-        modal.classList.remove('hidden');
-        document.body.style.overflow = 'hidden';
-    }
-
     function showLoading() {
         loadingEl.classList.remove('hidden');
         contentEl.classList.add('hidden');
+        // El foco entra al panel mientras carga: el botón que lo abrió queda inerte.
+        loadingEl.focus({ preventScroll: true });
     }
 
     function showContent() {
@@ -180,18 +147,18 @@
         contentEl.classList.remove('hidden');
     }
 
-    function close() {
-        modal.classList.add('hidden');
+    // Lo propio de cerrar en Cliente (la base oculta el panel, libera el fondo y
+    // devuelve el foco): el formulario se descarta y vuelve el estado de carga.
+    function resetContent() {
         contentEl.innerHTML = '';
         contentEl.classList.add('hidden');
         loadingEl.classList.remove('hidden');
-        document.body.style.overflow = '';
     }
 
     /* ── load partial ──────────────────────────────────────────── */
 
-    function loadPartial(url) {
-        openModal();
+    function loadPartial(url, disparador) {
+        base.show(disparador);
         showLoading();
 
         fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
@@ -206,11 +173,58 @@
                     window.ClienteCuilAutocomplete.init(contentEl);
                 }
                 initFormHandlers();
+                base.focusFirst();
+                // La foto para "cambios sin guardar" se toma después de los ajustes
+                // automáticos de los campos (fecha-defaults.js los aplica desde un
+                // MutationObserver, en una microtarea anterior a esta) y antes de que
+                // el usuario pueda escribir: abrir y cerrar sin tocar nada no pregunta.
+                queueMicrotask(base.takeSnapshot);
             })
             .catch(function (err) {
                 console.error('ClienteModal: error cargando formulario', err);
-                close();
+                base.hide();
             });
+    }
+
+    /* ── errores del servidor: mostrar la solapa o el paso del campo ── */
+
+    function mostrarCamposConError(invalidos) {
+        var form = document.getElementById('cliente-modal-form');
+        if (!form) return;
+        if (typeof form.wizardMostrarError === 'function') {
+            form.wizardMostrarError(invalidos);
+            return;
+        }
+        invalidos.forEach(function (input) {
+            var panel = input.closest('.tab-panel');
+            if (panel) marcarSolapa(panel);
+        });
+        var panelPrimero = invalidos[0].closest('.tab-panel');
+        if (panelPrimero) activateTab(panelPrimero.id.replace(/^t-/, ''));
+    }
+
+    function limpiarSolapasConError(form) {
+        form.querySelectorAll('.tab.has-error').forEach(function (t) {
+            t.classList.remove('has-error');
+            var h = t.querySelector('[data-tab-error-hint]');
+            if (h) h.remove();
+        });
+    }
+
+    // Validación del navegador antes de enviar (solo ayuda: el servidor revalida todo).
+    function validarAntesDeEnviar() {
+        var form = document.getElementById('cliente-modal-form');
+        if (!form) return false;
+        if (isWizardForm() && typeof form.wizardValidateAll === 'function') {
+            return form.wizardValidateAll();
+        }
+        limpiarSolapasConError(form);
+        if (!validarMontos()) {
+            toggleSection('credito', true);
+            return false;
+        }
+        var validator = window.jQuery && jQuery(form).data('validator');
+        return !(validator && !jQuery(form).valid());
     }
 
     /* ── validación cliente-side: solo ayuda de UX ─────────────────
@@ -222,6 +236,15 @@
      * adaptador nativo) — el resto se sigue validando en el servidor, sin
      * reimplementar esas reglas de negocio en JS.
      */
+    // Un campo con el error que devolvió el servidor ([data-error-servidor], modal-form-base.js) no lo valida jQuery Validate hasta que
+    // la persona lo cambia: al salir del campo sin corregirlo, el error del servidor (que el cliente no conoce: formato del documento,
+    // dígito verificador del CUIL…) se borraba y el paso quedaba «Completado».
+    function ignorarErroresDelServidor(validator) {
+        if (!validator) return;
+        var ignore = validator.settings.ignore;
+        validator.settings.ignore = ignore ? ignore + ', [data-error-servidor]' : '[data-error-servidor]';
+    }
+
     function patchValidatorAria(form) {
         var validator = window.jQuery && jQuery(form).data('validator');
         if (!validator) return;
@@ -244,7 +267,10 @@
             var id = element.attr('id');
             if (!id) return;
             error.attr('id', id + '-error');
-            element.attr('aria-describedby', id + '-error');
+            // Se suma a la ayuda que el campo ya tenía (p. ej. la regla del documento), no la reemplaza.
+            var ids = (element.attr('aria-describedby') || '').split(/\s+/).filter(Boolean);
+            if (ids.indexOf(id + '-error') === -1) ids.push(id + '-error');
+            element.attr('aria-describedby', ids.join(' '));
         };
     }
 
@@ -540,6 +566,14 @@
         function goTo(target) {
             if (target < 0 || target > steps.length - 1 || target === current) return;
 
+            // Un paso marcado con errores (del navegador o del servidor) deja de
+            // estarlo al salir si ya se corrigió: obligatorios completos y ningún
+            // campo todavía marcado.
+            if (stepState[current] === 'error'
+                && !steps[current].panel.querySelector('[aria-invalid="true"]') && validateStep(current)) {
+                stepState[current] = 'complete';
+            }
+
             // Pasos ya alcanzados (completos o el actual) se pueden reabrir
             // libremente, sin repetir validación.
             if (target <= maxReached) {
@@ -616,6 +650,21 @@
             return true;
         };
 
+        // Errores que devolvió el servidor (DEF-002): cada paso con un campo
+        // marcado queda "Con errores" y se abre el del primero, con el foco ahí.
+        form.wizardMostrarError = function (invalidos) {
+            var primero = -1;
+            invalidos.forEach(function (input) {
+                var idx = steps.findIndex(function (step) { return step.panel.contains(input); });
+                if (idx === -1) return;
+                stepState[idx] = 'error';
+                if (primero === -1) primero = idx;
+            });
+            if (primero === -1) return;
+            current = primero;
+            render(invalidos[0]);
+        };
+
         render();
     }
 
@@ -633,17 +682,11 @@
         // comportamiento previo también en ese caso límite.
         var wizardReady = isWizardMode && !!(window.jQuery && jQuery.validator && jQuery.validator.unobtrusive);
 
-        var cancelBtn = document.getElementById('modal-cliente-cancel');
-        if (cancelBtn) cancelBtn.addEventListener('click', requestClose);
-
-        var closeBtn = document.getElementById('modal-cliente-close');
-        if (closeBtn) closeBtn.addEventListener('click', requestClose);
-
-        var cancelBottomBtn = document.getElementById('modal-cliente-cancel-bottom');
-        if (cancelBottomBtn) cancelBottomBtn.addEventListener('click', requestClose);
-
-        var wizardCancelBtn = document.getElementById('cliente-wizard-cancel');
-        if (wizardCancelBtn) wizardCancelBtn.addEventListener('click', requestClose);
+        // La X del encabezado y Cancelar del pie (DEF-004: uno solo por formulario).
+        ['modal-cliente-close', 'modal-cliente-cancel-bottom', 'cliente-wizard-cancel'].forEach(function (id) {
+            var btn = document.getElementById(id);
+            if (btn) btn.addEventListener('click', base.requestClose);
+        });
 
         // updatePreview() es la vista previa genérica de edición (Apellido,
         // Nombre) — se preserva intacta para ese caso. El wizard de alta
@@ -668,12 +711,11 @@
         if (wizardReady) {
             jQuery.validator.unobtrusive.parse(form);
             patchValidatorAria(form);
+            ignorarErroresDelServidor(jQuery(form).data('validator'));
             initWizard(form);
         } else {
             // Edición (y cualquier fallback sin jQuery Validate disponible):
             // navegación libre entre tabs, como siempre.
-            form.addEventListener('input', function () { form.dataset.dirty = '1'; });
-            form.addEventListener('change', function () { form.dataset.dirty = '1'; });
             if (!isWizardMode) iniciarValidacionEntreSolapas(form);
             document.querySelectorAll('#modal-cliente [data-cliente-tab]').forEach(function (tab) {
                 tab.addEventListener('click', function () {
@@ -682,104 +724,62 @@
             });
         }
 
+        // Validar, enviar y mostrar la respuesta lo hace la base (base.submit):
+        // un solo envío a la vez, errores por campo y recarga al guardar.
         form.addEventListener('submit', function (e) {
             e.preventDefault();
-            if (form.dataset.submitting === '1') return; // evita doble submit
-            clearErrors();
-
-            if (isWizardMode && typeof form.wizardValidateAll === 'function') {
-                if (!form.wizardValidateAll()) return;
-            } else {
-                if (!validarMontos()) {
-                    toggleSection('credito', true);
-                    return;
-                }
-                form.querySelectorAll('.tab.has-error').forEach(function (t) {
-                    t.classList.remove('has-error');
-                    var h = t.querySelector('[data-tab-error-hint]');
-                    if (h) h.remove();
-                });
-                var validator = window.jQuery && jQuery(form).data('validator');
-                if (validator && !jQuery(form).valid()) return;
-            }
-
-            submitForm(form, isWizardMode);
-        });
-    }
-
-    function submitForm(form, isWizardMode) {
-        var submitBtn = form.querySelector('button[type="submit"]');
-        var originalHtml = submitBtn ? submitBtn.innerHTML : null;
-
-        form.dataset.submitting = '1';
-        if (submitBtn) {
-            submitBtn.disabled = true;
-            if (isWizardMode) {
-                submitBtn.setAttribute('aria-busy', 'true');
-                submitBtn.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">hourglass_empty</span>Creando cliente...';
-            }
-        }
-
-        function restoreSubmitButton() {
-            form.dataset.submitting = '0';
-            if (!submitBtn) return;
-            submitBtn.disabled = false;
-            submitBtn.removeAttribute('aria-busy');
-            if (originalHtml !== null) submitBtn.innerHTML = originalHtml;
-        }
-
-        var data = new URLSearchParams(new FormData(form));
-
-        fetch(form.action, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/x-www-form-urlencoded',
-                'X-Requested-With': 'XMLHttpRequest'
-            },
-            body: data
-        })
-        .then(function (res) { return res.json(); })
-        .then(function (json) {
-            if (json.success) {
-                close();
-                window.location.reload();
-            } else {
-                restoreSubmitButton();
-                var fallback = isWizardMode
-                    ? 'No pudimos crear el cliente. Revisá los datos e intentá nuevamente.'
-                    : 'Error al guardar el cliente.';
-                showErrors(json.errors || [fallback]);
-            }
-        })
-        .catch(function (err) {
-            console.error('ClienteModal: error en submit', err);
-            restoreSubmitButton();
-            showErrors(['Error de conexión. Intentá nuevamente.']);
+            base.submit();
         });
     }
 
     /* ── public API ─────────────────────────────────────────────── */
 
+    // disparador: el botón que abre el formulario; al cerrar, el foco vuelve ahí.
     window.ClienteModal = {
-        openCreate: function () {
-            loadPartial('/Cliente/ModalCreate');
+        openCreate: function (disparador) {
+            loadPartial('/Cliente/ModalCreate', disparador);
         },
-        openEdit: function (id) {
-            loadPartial('/Cliente/ModalEdit/' + id);
+        openEdit: function (id, disparador) {
+            loadPartial('/Cliente/ModalEdit/' + id, disparador);
         },
-        close: close
+        close: function () {
+            if (base) base.hide();
+        }
     };
 
-    /* ── init (delegated events, ESC, backdrop) ─────────────────── */
+    /* ── init (delegated events, backdrop) ──────────────────────── */
 
     function init() {
         modal     = document.getElementById('modal-cliente');
         backdrop  = document.getElementById('modal-cliente-backdrop');
-        panel     = document.getElementById('modal-cliente-panel');
         loadingEl = document.getElementById('modal-cliente-loading');
         contentEl = document.getElementById('modal-cliente-content');
 
         if (!modal) return;
+        if (!window.TheBury || typeof window.TheBury.formularioModal !== 'function') {
+            console.error('ClienteModal: falta modal-form-base.js (TheBury.formularioModal).');
+            return;
+        }
+
+        base = window.TheBury.formularioModal({
+            modalId: 'modal-cliente',
+            formId: 'cliente-modal-form',
+            summaryId: 'cliente-modal-validation',
+            listId: 'cliente-modal-error-list',
+            submitSelector: 'button[type="submit"]',
+            invalidClass: 'input-validation-error',
+            busyLabel: function () { return isWizardForm() ? 'Creando cliente…' : 'Guardando…'; },
+            fallbackError: function () {
+                return isWizardForm()
+                    ? 'No pudimos crear el cliente. Revisá los datos e intentá nuevamente.'
+                    : 'Error al guardar el cliente.';
+            },
+            // DEF-005: en alta y en edición se compara contra la foto tomada al abrir.
+            discard: { message: 'Hay cambios sin guardar. ¿Descartarlos y cerrar?', title: 'Descartar cambios', confirmLabel: 'Descartar' },
+            antesDeEnviar: validarAntesDeEnviar,
+            mostrarCampos: mostrarCamposConError,
+            alCerrar: resetContent
+        });
 
         /* Accordion delegated (inside modal content). En modo wizard la
            navegación la maneja initWizard(): este handler solo aplica a la
@@ -793,28 +793,9 @@
             toggleSection(btn.getAttribute('data-cliente-section'));
         });
 
-        /* Backdrop click */
-        backdrop.addEventListener('click', requestClose);
-
-        /* ESC key */
-        document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
-                // Sin esto, la acción por defecto de este mismo Esc puede cerrar la confirmación recién abierta.
-                if (isEditDirty()) e.preventDefault();
-                requestClose();
-            }
-        });
-
-        /* Foco confinado al dialogo modal (aria-modal="true"): Tab/Shift+Tab ciclan dentro. */
-        document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Tab' || modal.classList.contains('hidden')) return;
-            var f = Array.prototype.filter.call(modal.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'), function (el) { return el.getClientRects().length > 0; });
-            if (!f.length) { e.preventDefault(); return; }
-            var first = f[0], last = f[f.length - 1], a = document.activeElement;
-            if (!modal.contains(a)) { e.preventDefault(); first.focus(); }
-            else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); }
-            else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
-        });
+        /* Click en el fondo: mismo pedido de cierre que Escape, la X y Cancelar
+           (Escape y el Tab contenido los atiende la base). */
+        backdrop.addEventListener('click', base.requestClose);
 
         /* Delegated open-create button */
         document.addEventListener('click', function (e) {
@@ -822,10 +803,10 @@
             if (!btn) return;
             var mode = btn.getAttribute('data-cliente-modal-open');
             if (mode === 'create') {
-                window.ClienteModal.openCreate();
+                window.ClienteModal.openCreate(btn);
             } else if (mode === 'edit') {
                 var id = btn.getAttribute('data-cliente-id');
-                if (id) window.ClienteModal.openEdit(id);
+                if (id) window.ClienteModal.openEdit(id, btn);
             }
         });
     }

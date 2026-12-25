@@ -669,6 +669,280 @@ public class PrecioServiceBatchTests : IDisposable
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _service.RevertirBatchAsync(99999, "admin", new byte[8], "motivo"));
     }
+
+    // -------------------------------------------------------------------------
+    // N-02: deshacer un lote en pesos no pisa un cambio posterior (en dólares lo cubre DolarizacionTests).
+    // -------------------------------------------------------------------------
+
+    /// <summary>Servicio sobre el mismo contexto, sin entidades rastreadas de pasos anteriores (como un request nuevo).</summary>
+    private PrecioService ServicioNuevo()
+    {
+        _context.ChangeTracker.Clear();
+        return new PrecioService(_context, NullLogger<PrecioService>.Instance, new StubCurrentUserServiceBatch(),
+            new ConfigurationBuilder().Build());
+    }
+
+    private async Task<byte[]> VersionAsync(int batchId) =>
+        (await _context.PriceChangeBatches.AsNoTracking().SingleAsync(b => b.Id == batchId)).RowVersion!;
+
+    private Task<List<ProductoPrecioLista>> VigentesAsync(int productoId, int listaId) =>
+        _context.ProductosPrecios.AsNoTracking()
+            .Where(p => p.ProductoId == productoId && p.ListaId == listaId && p.EsVigente && !p.IsDeleted)
+            .ToListAsync();
+
+    [Fact]
+    public async Task N02_Revertir_EnPesos_ConUnPrecioManualPosterior_NoPisaElCambio_NiMarcaElLote()
+    {
+        var prod = await SeedProductoAsync();
+        var lista = await SeedListaAsync();
+        var aplicado = await CrearBatchAplicadoAsync(prod.Id, lista.Id, precioOriginal: 100m);
+        var servicio = ServicioNuevo();
+        await servicio.SetPrecioManualAsync(prod.Id, lista.Id, 125m, 60m);
+
+        servicio = ServicioNuevo();
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            servicio.RevertirBatchAsync(aplicado.Id, "admin", aplicado.RowVersion!, "vuelta atrás"));
+
+        Assert.StartsWith(PrecioService.MensajeLotePisado, ex.Message);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(125m, Assert.Single(await VigentesAsync(prod.Id, lista.Id)).Precio);
+        var lote = await _context.PriceChangeBatches.AsNoTracking().SingleAsync(b => b.Id == aplicado.Id);
+        Assert.Equal(EstadoBatch.Aplicado, lote.Estado);
+        Assert.Null(lote.RevertidoPor);
+        Assert.False(await _context.PriceChangeBatches.AsNoTracking().AnyAsync(b => b.BatchPadreId == aplicado.Id));
+    }
+
+    [Fact]
+    public async Task N02_Revertir_EnPesos_UnSoloItemCambiado_BloqueaElLoteEntero()
+    {
+        // Mismo criterio que en dólares y que la reversión de un cambio directo (B6): no hay reversión parcial.
+        var prod = await SeedProductoAsync();
+        var otro = await SeedProductoAsync();
+        var lista = await SeedListaAsync();
+        await SeedPrecioVigenteAsync(prod.Id, lista.Id, precio: 100m, costo: 60m);
+        await SeedPrecioVigenteAsync(otro.Id, lista.Id, precio: 200m, costo: 60m);
+        var batch = await _service.SimularCambioMasivoAsync(
+            "Aumento 10%", TipoCambio.PorcentajeSobrePrecioActual, TipoAplicacion.Aumento,
+            10m, new List<int> { lista.Id }, productoIds: new List<int> { prod.Id, otro.Id });
+        await _service.AprobarBatchAsync(batch.Id, "sup", await VersionAsync(batch.Id));
+        var servicio = ServicioNuevo();
+        await servicio.AplicarBatchAsync(batch.Id, "admin", await VersionAsync(batch.Id));
+        servicio = ServicioNuevo();
+        await servicio.SetPrecioManualAsync(otro.Id, lista.Id, 250m, 60m);
+
+        servicio = ServicioNuevo();
+        await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await servicio.RevertirBatchAsync(batch.Id, "admin", await VersionAsync(batch.Id), "vuelta atrás"));
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(110m, Assert.Single(await VigentesAsync(prod.Id, lista.Id)).Precio);
+        Assert.Equal(250m, Assert.Single(await VigentesAsync(otro.Id, lista.Id)).Precio);
+    }
+
+    [Fact]
+    public async Task N02_CambioDirectoSobreLaListaDeshecho_DejaDeshacerElLoteDespues()
+    {
+        var prod = await SeedProductoAsync();
+        var lista = await SeedListaAsync();
+        var aplicado = await CrearBatchAplicadoAsync(prod.Id, lista.Id, precioOriginal: 100m);
+
+        var servicio = ServicioNuevo();
+        var cambio = await servicio.AplicarCambioPrecioDirectoAsync(new TheBuryProject.ViewModels.AplicarCambioPrecioDirectoViewModel
+        {
+            Alcance = "seleccionados", ProductoIdsText = prod.Id.ToString(), ValorPorcentaje = 10m,
+            ListaPrecioId = lista.Id, Motivo = "N-04 sobre el lote"
+        });
+        Assert.True(cambio.Exitoso, cambio.Mensaje);
+        var (deshecho, mensaje, _) = await ServicioNuevo().RevertirCambioPrecioEventoAsync(cambio.CambioPrecioEventoId!.Value);
+        Assert.True(deshecho, mensaje);
+
+        _context.ChangeTracker.Clear();
+        var restaurada = Assert.Single(await VigentesAsync(prod.Id, lista.Id));
+        Assert.Equal((110m, aplicado.Id), (restaurada.Precio, restaurada.BatchId));
+
+        await ServicioNuevo().RevertirBatchAsync(aplicado.Id, "admin", await VersionAsync(aplicado.Id), "vuelta atrás");
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(100m, Assert.Single(await VigentesAsync(prod.Id, lista.Id)).Precio);
+        Assert.Equal(EstadoBatch.Revertido, (await _context.PriceChangeBatches.AsNoTracking().SingleAsync(b => b.Id == aplicado.Id)).Estado);
+    }
+
+    [Fact]
+    public async Task N02_Revertir_EnPesos_SinCambiosPosteriores_SigueRestaurando()
+    {
+        var prod = await SeedProductoAsync();
+        var lista = await SeedListaAsync();
+        var aplicado = await CrearBatchAplicadoAsync(prod.Id, lista.Id, precioOriginal: 100m);
+
+        var servicio = ServicioNuevo();
+        await servicio.RevertirBatchAsync(aplicado.Id, "admin", aplicado.RowVersion!, "vuelta atrás");
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(100m, Assert.Single(await VigentesAsync(prod.Id, lista.Id)).Precio);
+    }
+
+    // -------------------------------------------------------------------------
+    // N-03: aplicar compara contra el precio de la simulación (todo o nada).
+    // -------------------------------------------------------------------------
+
+    private async Task<PriceChangeBatch> SimularYAprobarAsync(params (int ProductoId, int ListaId)[] pares)
+    {
+        var batch = await _service.SimularCambioMasivoAsync(
+            "Aumento 10%", TipoCambio.PorcentajeSobrePrecioActual, TipoAplicacion.Aumento,
+            10m, pares.Select(p => p.ListaId).Distinct().ToList(), productoIds: pares.Select(p => p.ProductoId).Distinct().ToList());
+        await _service.AprobarBatchAsync(batch.Id, "sup", await VersionAsync(batch.Id));
+        _context.ChangeTracker.Clear();
+        return batch;
+    }
+
+    [Fact]
+    public async Task N03_Aplicar_ConUnPrecioManualCargadoDespuesDeSimular_SeRechazaEntero_YNoPisaNada()
+    {
+        var prod = await SeedProductoAsync();
+        var otro = await SeedProductoAsync();
+        var lista = await SeedListaAsync();
+        await SeedPrecioVigenteAsync(prod.Id, lista.Id, precio: 100m, costo: 60m);
+        await SeedPrecioVigenteAsync(otro.Id, lista.Id, precio: 200m, costo: 60m);
+        var batch = await SimularYAprobarAsync((prod.Id, lista.Id), (otro.Id, lista.Id));
+
+        var servicio = ServicioNuevo();
+        await servicio.SetPrecioManualAsync(otro.Id, lista.Id, 205m, 60m);
+
+        servicio = ServicioNuevo();
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await servicio.AplicarBatchAsync(batch.Id, "admin", await VersionAsync(batch.Id)));
+
+        Assert.StartsWith(PrecioService.MensajeLoteDesactualizado, ex.Message);
+        Assert.Contains("1 precio(s)", ex.Message);
+        _context.ChangeTracker.Clear();
+        // Todo o nada: tampoco se aplicó el ítem que no había cambiado.
+        Assert.Equal(100m, Assert.Single(await VigentesAsync(prod.Id, lista.Id)).Precio);
+        Assert.Equal(205m, Assert.Single(await VigentesAsync(otro.Id, lista.Id)).Precio);
+        Assert.Equal(0, await _context.ProductosPrecios.AsNoTracking().CountAsync(p => p.BatchId == batch.Id));
+        var lote = await _context.PriceChangeBatches.AsNoTracking().Include(b => b.Items).SingleAsync(b => b.Id == batch.Id);
+        Assert.Equal(EstadoBatch.Aprobado, lote.Estado);
+        Assert.All(lote.Items, i => Assert.False(i.Aplicado));
+    }
+
+    [Fact]
+    public async Task N03_Aplicar_ConElCostoCambiadoDespuesDeSimular_SeRechaza()
+    {
+        // El lote reescribe el costo de la simulación: con otro costo cargado en el medio, aplicarlo lo pisaría.
+        var prod = await SeedProductoAsync();
+        var lista = await SeedListaAsync();
+        await SeedPrecioVigenteAsync(prod.Id, lista.Id, precio: 100m, costo: 60m);
+        var batch = await SimularYAprobarAsync((prod.Id, lista.Id));
+
+        var servicio = ServicioNuevo();
+        await servicio.SetPrecioManualAsync(prod.Id, lista.Id, 100m, 70m);
+
+        servicio = ServicioNuevo();
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await servicio.AplicarBatchAsync(batch.Id, "admin", await VersionAsync(batch.Id)));
+
+        Assert.StartsWith(PrecioService.MensajeLoteDesactualizado, ex.Message);
+        _context.ChangeTracker.Clear();
+        var vigente = Assert.Single(await VigentesAsync(prod.Id, lista.Id));
+        Assert.Equal((100m, 70m), (vigente.Precio, vigente.Costo));
+    }
+
+    [Fact]
+    public async Task N03_Aplicar_SiElPrecioSimuladoYaNoTieneVigente_SeRechaza()
+    {
+        var prod = await SeedProductoAsync();
+        var lista = await SeedListaAsync();
+        var original = await SeedPrecioVigenteAsync(prod.Id, lista.Id, precio: 100m, costo: 60m);
+        var batch = await SimularYAprobarAsync((prod.Id, lista.Id));
+        await _context.ProductosPrecios.Where(p => p.Id == original.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.EsVigente, false).SetProperty(p => p.VigenciaHasta, DateTime.UtcNow));
+
+        var servicio = ServicioNuevo();
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await servicio.AplicarBatchAsync(batch.Id, "admin", await VersionAsync(batch.Id)));
+
+        Assert.StartsWith(PrecioService.MensajeLoteDesactualizado, ex.Message);
+        _context.ChangeTracker.Clear();
+        Assert.Empty(await VigentesAsync(prod.Id, lista.Id));
+    }
+
+    [Fact]
+    public async Task N03_Aplicar_SinCambiosDesdeLaSimulacion_AplicaTodosLosItems()
+    {
+        var prod = await SeedProductoAsync();
+        var otro = await SeedProductoAsync();
+        var lista = await SeedListaAsync();
+        await SeedPrecioVigenteAsync(prod.Id, lista.Id, precio: 100m, costo: 60m);
+        await SeedPrecioVigenteAsync(otro.Id, lista.Id, precio: 200m, costo: 60m);
+        var batch = await SimularYAprobarAsync((prod.Id, lista.Id), (otro.Id, lista.Id));
+
+        var servicio = ServicioNuevo();
+        await servicio.AplicarBatchAsync(batch.Id, "admin", await VersionAsync(batch.Id));
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(110m, Assert.Single(await VigentesAsync(prod.Id, lista.Id)).Precio);
+        Assert.Equal(220m, Assert.Single(await VigentesAsync(otro.Id, lista.Id)).Precio);
+    }
+
+    // -------------------------------------------------------------------------
+    // N-05: el mismo usuario puede simular, aprobar y aplicar su lote (decisión: negocio chico); cada paso registra su actor.
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task N05_ElMismoUsuarioSimulaApruebaAplicaYRevierte_YCadaPasoRegistraSuActorYFecha()
+    {
+        var prod = await SeedProductoAsync();
+        var lista = await SeedListaAsync();
+        await SeedPrecioVigenteAsync(prod.Id, lista.Id, precio: 100m, costo: 60m);
+
+        var batch = await _service.SimularCambioMasivoAsync(
+            "Propio", TipoCambio.PorcentajeSobrePrecioActual, TipoAplicacion.Aumento,
+            10m, new List<int> { lista.Id }, productoIds: new List<int> { prod.Id });
+        await _service.AprobarBatchAsync(batch.Id, "testuser", await VersionAsync(batch.Id));
+        var servicio = ServicioNuevo();
+        await servicio.AplicarBatchAsync(batch.Id, "testuser", await VersionAsync(batch.Id));
+        servicio = ServicioNuevo();
+        var reversion = await servicio.RevertirBatchAsync(batch.Id, "testuser", await VersionAsync(batch.Id), "propio");
+
+        _context.ChangeTracker.Clear();
+        var lote = await _context.PriceChangeBatches.AsNoTracking().SingleAsync(b => b.Id == batch.Id);
+        Assert.Equal(("testuser", "testuser", "testuser", "testuser"),
+            (lote.SolicitadoPor, lote.AprobadoPor, lote.AplicadoPor, lote.RevertidoPor));
+        Assert.NotNull(lote.FechaAprobacion);
+        Assert.NotNull(lote.FechaAplicacion);
+        Assert.NotNull(lote.FechaReversion);
+        Assert.Equal("testuser", (await _context.PriceChangeBatches.AsNoTracking().SingleAsync(b => b.Id == reversion.Id)).AplicadoPor);
+    }
+
+    [Fact]
+    public async Task N05_Cancelar_RegistraQuienCuandoYElMotivoDeLaCancelacion()
+    {
+        var batch = await SeedBatchSimuladoAsync();
+
+        await _service.CancelarBatchAsync(batch.Id, "operador", batch.RowVersion!, "ya no hace falta");
+
+        _context.ChangeTracker.Clear();
+        var lote = await _context.PriceChangeBatches.AsNoTracking().SingleAsync(b => b.Id == batch.Id);
+        Assert.Equal(EstadoBatch.Cancelado, lote.Estado);
+        Assert.Equal("operador", lote.CanceladoPor);
+        Assert.NotNull(lote.FechaCancelacion);
+        Assert.Equal("ya no hace falta", lote.MotivoCancelacion);
+        Assert.Null(lote.MotivoRechazo);
+    }
+
+    [Fact]
+    public async Task N05_Cancelar_UnLoteRechazado_ConservaElMotivoDelRechazo()
+    {
+        var batch = await SeedBatchSimuladoAsync();
+        var rechazado = await _service.RechazarBatchAsync(batch.Id, "supervisor", batch.RowVersion!, "margen bajo");
+        await _context.Entry(rechazado).ReloadAsync();
+
+        await _service.CancelarBatchAsync(batch.Id, "operador", rechazado.RowVersion!, "limpieza");
+
+        _context.ChangeTracker.Clear();
+        var lote = await _context.PriceChangeBatches.AsNoTracking().SingleAsync(b => b.Id == batch.Id);
+        Assert.Equal(("supervisor", "margen bajo"), (lote.AprobadoPor, lote.MotivoRechazo));
+        Assert.Equal(("operador", "limpieza"), (lote.CanceladoPor, lote.MotivoCancelacion));
+    }
 }
 
 file sealed class StubCurrentUserServiceBatch : ICurrentUserService

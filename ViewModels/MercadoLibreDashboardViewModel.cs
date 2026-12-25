@@ -181,10 +181,18 @@ namespace TheBuryProject.ViewModels
     /// <summary>KPIs del procesamiento de webhooks/background.</summary>
     public class MercadoLibreWebhooksResumen
     {
+        // DEF-009 / N-28: cada notificación cuenta en uno solo de los cinco estados de Services.MercadoLibreWebhookClasificacion.
         public int Recibidos { get; set; }
+        /// <summary>Procesadas con acción.</summary>
         public int Procesados { get; set; }
+        /// <summary>Retenidas por modo simulación.</summary>
+        public int RetenidosSimulacion { get; set; }
+        /// <summary>Pendientes o esperando un reintento.</summary>
         public int Pendientes { get; set; }
+        /// <summary>Errores reales: fallaron en todos los reintentos.</summary>
         public int ConError { get; set; }
+        /// <summary>Descartadas o informativas: procesadas sin acción, con una nota.</summary>
+        public int Informativos { get; set; }
         public int ReintentosAgotados { get; set; }
         public int TopicItems { get; set; }
         public int TopicOrders { get; set; }

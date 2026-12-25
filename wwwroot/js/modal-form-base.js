@@ -1,0 +1,501 @@
+/**
+ * modal-form-base.js
+ *
+ * Base compartida de los paneles modales que no son <dialog> (drawers con formulario y modales chicos). Nació en
+ * Proveedor (proveedor-modal-base.js) y se promovió el 2026-12-25 al sumarse Cliente.
+ *
+ * Expone:
+ *   window.TheBury.capaModal(elemento, opciones)
+ *     Lo que un <dialog> con showModal() da solo: al abrir deja inerte el resto de la página (atributo inert), Tab no sale
+ *     de la capa y al cerrar el foco vuelve al disparador. No muestra ni oculta la capa: eso lo hace quien la usa.
+ *     opciones.excluir: selector de piezas de <body> que deben seguir activas (p. ej. la lista de un buscador que se
+ *     dibuja fuera del panel). Devuelve { abrir(disparador), cerrar(), abierta() }.
+ *   window.TheBury.formularioModal(config)
+ *     Drawer con formulario: capa modal, aviso de cambios sin guardar (foto del formulario al abrir), errores del servidor
+ *     junto a cada campo y arriba los generales, botón de guardar bloqueado mientras se envía y recarga al guardar.
+ *     config: { modalId, formId, summaryId, listId, url?, submitSelector?, invalidClass?, fieldSelector?, busyLabel?,
+ *               fallbackError?, discard?: { message, title, confirmLabel }, excluir?, antesDeEnviar?, prepararEnvio?,
+ *               mostrarCampos?, alAbrir?, alCerrar?, alEscape? }
+ *   window.TheBury.createProveedorModal(config)
+ *     formularioModal más lo propio de Proveedor (CUIT, filtros de categorías/marcas, Activo desmarcado).
+ *     config: { modalId, formId, summaryId, listId, url }
+ */
+(() => {
+    window.TheBury = window.TheBury || {};
+
+    if (window.TheBury.createProveedorModal) {
+        return;
+    }
+
+    const MSG_FORBIDDEN = 'No tenés permiso para esta acción.';
+    const MSG_SESSION = 'Tu sesión venció. Recargá la página e iniciá sesión de nuevo.';
+    const MSG_NETWORK = 'No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.';
+    const MSG_DISCARD = 'Hay cambios sin guardar. Si cerrás ahora, se pierden.';
+    const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    // Fuera de la capa pero nunca inertes: los <dialog> (el confirmador global se abre encima), lo que no se ve y la región
+    // de avisos flotantes (un aviso dentro de algo inerte no se anuncia).
+    const NUNCA_INERTE = 'dialog, script, style, template, link, [aria-live], #avisos-flotantes';
+
+    // Convierte una respuesta fetch en JSON o en un error con mensaje entendible.
+    async function readJson(res) {
+        if (res.status === 403) throw new Error(MSG_FORBIDDEN);
+        const contentType = res.headers.get('content-type') || '';
+        if (res.status === 401 || res.redirected || !contentType.includes('json')) throw new Error(MSG_SESSION);
+        return res.json();
+    }
+
+    function describeFailure(error) {
+        return error && error.message && error.message !== 'Failed to fetch' ? error.message : MSG_NETWORK;
+    }
+
+    function confirmDiscard(onConfirm, discard) {
+        const ui = window.TheBury;
+        const message = (discard && discard.message) || MSG_DISCARD;
+        if (typeof ui.confirmAction === 'function') {
+            const options = discard && (discard.title || discard.confirmLabel)
+                ? { title: discard.title, confirmLabel: discard.confirmLabel }
+                : undefined;
+            ui.confirmAction(message, onConfirm, options);
+            return;
+        }
+        // Sin el confirmador global, confirm() nativo: nunca descartar sin preguntar.
+        if (window.confirm(message)) onConfirm();
+    }
+
+    const valor = (opcion, ...args) => (typeof opcion === 'function' ? opcion(...args) : opcion);
+
+    // ── Capa modal: foco de vuelta, fondo inerte y Tab contenido ──────────────────
+    function capaModal(elemento, opciones = {}) {
+        let disparador = null;
+        let inertes = [];
+        let abierta = false;
+
+        // Todo lo que no es la capa ni la contiene queda inerte: los hermanos de la capa y de cada contenedor hasta <body>.
+        function inertizarFondo() {
+            inertes = [];
+            for (let nodo = elemento; nodo.parentElement && nodo !== document.body; nodo = nodo.parentElement) {
+                for (const hermano of nodo.parentElement.children) {
+                    if (hermano === nodo || hermano.inert || hermano.matches(NUNCA_INERTE)) continue;
+                    if (opciones.excluir && hermano.matches(opciones.excluir)) continue;
+                    hermano.inert = true;
+                    inertes.push(hermano);
+                }
+            }
+        }
+
+        function abrir(origen) {
+            if (abierta) return;
+            const activo = origen || document.activeElement;
+            disparador = activo && activo !== document.body && !elemento.contains(activo) ? activo : null;
+            abierta = true;
+            inertizarFondo();
+        }
+
+        function cerrar() {
+            if (!abierta) return;
+            abierta = false;
+            inertes.forEach(nodo => { nodo.inert = false; });
+            inertes = [];
+            const destino = disparador;
+            disparador = null;
+            if (destino && destino.isConnected && typeof destino.focus === 'function') destino.focus({ preventScroll: true });
+        }
+
+        // Con el confirmador compartido abierto, Tab no llega acá (shared-ui.js lo retiene).
+        document.addEventListener('keydown', event => {
+            if (!abierta || event.key !== 'Tab') return;
+            const items = [...elemento.querySelectorAll(FOCUSABLE)].filter(el => el.getClientRects().length > 0);
+            if (!items.length) {
+                event.preventDefault();
+                return;
+            }
+            const first = items[0];
+            const last = items[items.length - 1];
+            const active = document.activeElement;
+            if (!elemento.contains(active)) {
+                event.preventDefault();
+                first.focus();
+            } else if (event.shiftKey && active === first) {
+                event.preventDefault();
+                last.focus();
+            } else if (!event.shiftKey && active === last) {
+                event.preventDefault();
+                first.focus();
+            }
+        });
+
+        return { abrir, cerrar, abierta: () => abierta };
+    }
+
+    // ── Drawer con formulario ─────────────────────────────────────────────────────
+    function formularioModal(config) {
+        const modal = () => document.getElementById(config.modalId);
+        const form = () => document.getElementById(config.formId);
+        const summary = () => document.getElementById(config.summaryId);
+        const errorList = () => document.getElementById(config.listId);
+        const submitButton = () => modal()?.querySelector(config.submitSelector || '[data-proveedor-modal-action="submit"]');
+        const invalidClass = config.invalidClass || 'prov-invalid';
+
+        let capa = null;
+        let snapshot = '';
+        let busy = false;
+        let reloading = false;
+        let submitHtml = '';
+
+        const obtenerCapa = () => capa || (capa = modal() ? capaModal(modal(), { excluir: config.excluir }) : null);
+        const isOpen = () => !!modal() && !modal().classList.contains('hidden');
+        const serialize = () => (form() ? new URLSearchParams(new FormData(form())).toString() : '');
+        // Compara contra la foto tomada al abrir: escribir y volver al valor original no cuenta como cambio.
+        const isDirty = () => !!form() && serialize() !== snapshot;
+
+        function takeSnapshot() {
+            snapshot = serialize();
+        }
+
+        function setBusy(value) {
+            busy = value;
+            const button = submitButton();
+            if (!button) return;
+            if (value) {
+                submitHtml = button.innerHTML;
+                button.textContent = valor(config.busyLabel) || 'Guardando…';
+            } else if (submitHtml) {
+                button.innerHTML = submitHtml;
+                submitHtml = '';
+            }
+            button.disabled = value;
+            button.setAttribute('aria-busy', value ? 'true' : 'false');
+        }
+
+        // Bloquea el guardado sin cambiar el texto del botón (p. ej. mientras se cargan los datos).
+        function setLocked(value) {
+            const button = submitButton();
+            if (button) button.disabled = value;
+        }
+
+        // ── Errores ─────────────────────────────────────────────────────────────
+        function labelText(input) {
+            const label = (input.id && form().querySelector(`label[for="${CSS.escape(input.id)}"]`)) || input.closest('label');
+            const text = label ? label.textContent : (input.getAttribute('aria-label') || input.name);
+            return text.replace(/\*/g, '').replace(/\(opcional\)/i, '').replace(/\s+/g, ' ').trim();
+        }
+
+        // Dónde va el mensaje de un campo: el <p data-field-error> de su bloque o, en formularios de Razor con
+        // asp-validation-for, el contenedor [data-valmsg-for] (el mismo donde jQuery Validate muestra los suyos).
+        function fieldMessage(input) {
+            const holder = input.closest(config.fieldSelector || '.prov-field');
+            return (holder && holder.querySelector('[data-field-error]'))
+                || (input.name ? form().querySelector(`[data-valmsg-for="${CSS.escape(input.name)}"]`) : null);
+        }
+
+        function setMessage(message, text) {
+            message.textContent = text;
+            if (message.hasAttribute('data-field-error')) {
+                message.hidden = !text;
+                return;
+            }
+            message.classList.toggle('field-validation-error', !!text);
+            message.classList.toggle('field-validation-valid', !text);
+        }
+
+        function describedBy(input) {
+            return (input.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean);
+        }
+
+        function clearFieldError(input) {
+            input.removeAttribute('data-error-servidor');
+            input.removeAttribute('aria-invalid');
+            input.classList.remove(invalidClass);
+            const message = fieldMessage(input);
+            if (!message) return;
+            setMessage(message, '');
+            if (message.id) {
+                const ids = describedBy(input).filter(id => id !== message.id);
+                if (ids.length) input.setAttribute('aria-describedby', ids.join(' '));
+                else input.removeAttribute('aria-describedby');
+            }
+        }
+
+        // data-error-servidor: el error vino del servidor y sigue hasta que la persona cambia el campo. Quien valida en el cliente
+        // (jQuery Validate en cliente-modal.js) suma [data-error-servidor] a su ignore, para no borrarlo al salir del campo sin corregirlo.
+        function markField(input, text) {
+            input.setAttribute('data-error-servidor', '');
+            input.setAttribute('aria-invalid', 'true');
+            input.classList.add(invalidClass);
+            const message = fieldMessage(input);
+            if (!message) return;
+            // jQuery Validate llama "<id>-error" al mensaje que pone adentro del contenedor: el contenedor usa otro id.
+            message.id = message.id || `${input.id || input.name}-${message.hasAttribute('data-field-error') ? 'error' : 'servidor'}`;
+            setMessage(message, text);
+            const ids = describedBy(input);
+            if (!ids.includes(message.id)) ids.push(message.id);
+            input.setAttribute('aria-describedby', ids.join(' '));
+        }
+
+        function clearErrors() {
+            if (summary()) summary().hidden = true;
+            if (errorList()) errorList().innerHTML = '';
+            if (form()) form().querySelectorAll('[aria-invalid="true"], [data-error-servidor]').forEach(clearFieldError);
+        }
+
+        // Varias reglas de un mismo campo pueden decir casi lo mismo ("…11 dígitos" / "…11 dígitos numéricos"):
+        // se descarta el mensaje que es el comienzo de otro más específico.
+        function distinctMessages(messages) {
+            const unique = [...new Set(messages)];
+            return unique.filter(m => !unique.some(o => o !== m && o.startsWith(m)));
+        }
+
+        // errors: { campo: [mensajes] } con "" para los generales (la forma de ProveedorController y ClienteController).
+        // Una lista plana (respuesta anterior) se muestra entera arriba.
+        function showErrors(errors) {
+            clearErrors();
+            const porCampo = Array.isArray(errors) ? { '': errors } : (errors || {});
+            const items = [];
+
+            Object.entries(porCampo).forEach(([field, allMessages]) => {
+                const messages = distinctMessages([].concat(allMessages || []).filter(Boolean));
+                if (!messages.length) return;
+                const input = field ? form().querySelector(`[name="${CSS.escape(field)}"]:not([type="hidden"])`) : null;
+                messages.forEach(text => items.push(input ? `${labelText(input)}: ${text}` : text));
+                if (input) markField(input, messages.join(' '));
+            });
+            if (!items.length) items.push(valor(config.fallbackError) || 'No se pudo guardar.');
+
+            items.forEach(text => {
+                const li = document.createElement('li');
+                li.textContent = text;
+                errorList().appendChild(li);
+            });
+            summary().hidden = false;
+
+            // El primero en el orden del formulario. Si está en otra solapa o paso, quien usa la base la muestra antes.
+            const invalidos = [...form().querySelectorAll('[aria-invalid="true"]')];
+            if (invalidos.length && config.mostrarCampos) config.mostrarCampos(invalidos);
+            const firstInvalid = invalidos[0];
+            (firstInvalid || summary()).focus({ preventScroll: false });
+            if (!firstInvalid) summary().scrollIntoView({ block: 'nearest' });
+        }
+
+        // ── Abrir / cerrar ──────────────────────────────────────────────────────
+        function focusFirst() {
+            const first = form()?.querySelector('input:not([type="hidden"]):not([disabled]), select, textarea');
+            if (first) first.focus({ preventScroll: true });
+        }
+
+        // origen: el botón que abrió el panel (si no se pasa, el elemento con foco).
+        function show(origen) {
+            if (!modal()) return;
+            modal().classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+            obtenerCapa()?.abrir(origen);
+            if (config.alAbrir) config.alAbrir();
+            requestAnimationFrame(focusFirst);
+        }
+
+        function hide() {
+            if (!modal()) return;
+            modal().classList.add('hidden');
+            document.body.style.overflow = '';
+            if (config.alCerrar) config.alCerrar();
+            obtenerCapa()?.cerrar();
+        }
+
+        function requestClose() {
+            if (!isOpen() || busy) return;
+            if (isDirty()) {
+                confirmDiscard(hide, config.discard);
+                return;
+            }
+            hide();
+        }
+
+        // ── Guardar ─────────────────────────────────────────────────────────────
+        async function submit() {
+            if (busy || !form()) return;
+            clearErrors();
+            if (config.antesDeEnviar && config.antesDeEnviar() === false) return;
+
+            const params = new URLSearchParams(new FormData(form()));
+            if (config.prepararEnvio) config.prepararEnvio(params);
+
+            setBusy(true);
+            try {
+                const res = await fetch(valor(config.url) || form().action, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        'X-Requested-With': 'XMLHttpRequest'
+                    },
+                    body: params.toString()
+                });
+                const data = await readJson(res);
+
+                if (data.success) {
+                    reloading = true;
+                    takeSnapshot();
+                    window.location.reload();
+                    return;
+                }
+                showErrors(data.errors || { '': [valor(config.fallbackError) || 'No se pudo guardar.'] });
+            } catch (error) {
+                showErrors({ '': [describeFailure(error)] });
+            } finally {
+                if (!reloading) setBusy(false);
+            }
+        }
+
+        // ── Teclado: ESC pide cerrar (Tab lo contiene la capa) ──────────────────
+        // Con el confirmador compartido abierto ESC no llega acá (shared-ui.js lo retiene).
+        // El pedido de cierre se difiere: abrir un <dialog> durante el mismo ESC lo cerraría enseguida.
+        document.addEventListener('keydown', event => {
+            if (event.key !== 'Escape' || !isOpen()) return;
+            if (config.alEscape && config.alEscape(event)) return;
+            window.setTimeout(requestClose, 0);
+        });
+
+        // Al corregir un campo, su error deja de mostrarse.
+        document.addEventListener('input', event => {
+            if (!form() || !form().contains(event.target)) return;
+            if (event.target.getAttribute
+                && (event.target.getAttribute('aria-invalid') === 'true' || event.target.hasAttribute('data-error-servidor'))) {
+                clearFieldError(event.target);
+            }
+        });
+
+        return {
+            show, hide, requestClose, submit, clearErrors, showErrors, takeSnapshot, isDirty, setBusy, setLocked,
+            readJson, describeFailure, focusFirst, form, modal
+        };
+    }
+
+    // ── Proveedor: formularioModal + CUIT, filtros de categorías/marcas y Activo ─
+    function createProveedorModal(config) {
+        const form = () => document.getElementById(config.formId);
+
+        // ── Contadores de categorías/marcas marcadas ────────────────────────────
+        function refreshCounts() {
+            form().querySelectorAll('[data-prov-check-group]').forEach(group => {
+                const total = group.querySelectorAll('input[type="checkbox"]:checked').length;
+                const counter = group.closest('fieldset')?.querySelector('[data-prov-count]');
+                if (counter) counter.textContent = total ? `· ${total} ${total === 1 ? 'seleccionada' : 'seleccionadas'}` : '';
+            });
+        }
+
+        // ── Filtro de categorías/marcas: texto + "solo marcadas" (sin name: no viaja en el formulario) ──
+        const normalize = text => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+        function applyCheckFilter(fieldset) {
+            const search = fieldset.querySelector('[data-prov-check-search]');
+            const onlyChecked = fieldset.querySelector('[data-prov-check-only]');
+            const list = fieldset.querySelector('[data-prov-check-group]');
+            if (!search || !list) return;
+            const term = normalize(search.value.trim());
+            let visible = 0;
+            list.querySelectorAll('.prov-check').forEach(label => {
+                const matches = !term || normalize(label.textContent).includes(term);
+                const keep = matches && (!onlyChecked.checked || label.querySelector('input').checked);
+                label.hidden = !keep;
+                if (keep) visible++;
+            });
+            const empty = fieldset.querySelector('[data-prov-check-empty]');
+            if (empty) empty.hidden = visible > 0;
+        }
+
+        function resetCheckFilters() {
+            form().querySelectorAll('fieldset').forEach(fieldset => {
+                const search = fieldset.querySelector('[data-prov-check-search]');
+                if (!search) return;
+                search.value = '';
+                fieldset.querySelector('[data-prov-check-only]').checked = false;
+                applyCheckFilter(fieldset);
+            });
+        }
+
+        const base = formularioModal(Object.assign({
+            fallbackError: 'No se pudo guardar el proveedor.',
+            // La lista del buscador de productos se dibuja en <body> (proveedor-product-picker.js): sigue activa.
+            excluir: '.picker-dropdown',
+            // Un checkbox desmarcado no viaja: sin esto no habría forma de desactivar un proveedor.
+            prepararEnvio: params => { if (!params.has('Activo')) params.append('Activo', 'false'); },
+            alAbrir: () => {
+                refreshCounts();
+                resetCheckFilters();
+            },
+            alEscape: event => {
+                // En el filtro de categorías/marcas, el primer ESC borra el texto en vez de cerrar el drawer.
+                const target = event.target;
+                if (target && target.matches && target.matches('[data-prov-check-search]') && target.value) {
+                    target.value = '';
+                    applyCheckFilter(target.closest('fieldset'));
+                    return true;
+                }
+                // El primer ESC cierra la lista de productos del buscador, no el drawer.
+                return !!document.querySelector('.picker-dropdown:not([hidden])');
+            }
+        }, config));
+
+        document.addEventListener('change', event => {
+            if (!form() || !form().contains(event.target)) return;
+            if (event.target.matches('[data-prov-check-only]')) {
+                applyCheckFilter(event.target.closest('fieldset'));
+                return;
+            }
+            if (event.target.type === 'checkbox') refreshCounts();
+        });
+
+        document.addEventListener('input', event => {
+            if (form() && form().contains(event.target) && event.target.matches('[data-prov-check-search]')) {
+                applyCheckFilter(event.target.closest('fieldset'));
+            }
+        });
+
+        // El CUIT se muestra como 30-12345678-9 en todo el sistema: se acepta pegado con guiones o espacios
+        // y se guarda solo con dígitos (maxlength=11 cortaría el texto pegado antes de poder limpiarlo).
+        const onlyDigits = text => text.replace(/\D/g, '');
+        document.addEventListener('paste', event => {
+            const target = event.target;
+            if (!form() || !form().contains(target) || target.name !== 'Cuit') return;
+            event.preventDefault();
+            const pasted = onlyDigits((event.clipboardData || window.clipboardData).getData('text'));
+            const start = target.selectionStart ?? target.value.length;
+            const end = target.selectionEnd ?? target.value.length;
+            target.value = (target.value.slice(0, start) + pasted + target.value.slice(end)).slice(0, 11);
+            target.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+        document.addEventListener('input', event => {
+            const target = event.target;
+            if (form() && form().contains(target) && target.name === 'Cuit') {
+                if (/\D/.test(target.value)) target.value = onlyDigits(target.value);
+                refreshCuitAdvice(target);
+            }
+        });
+
+        // Aviso anticipado: el servidor rechaza un CUIT nuevo o modificado cuyo dígito verificador no coincide (casi
+        // seguro es un error de tipeo). Un CUIT antiguo que no se toca se puede seguir guardando.
+        const CUIT_WEIGHTS = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
+        function cuitVerifierOk(digits) {
+            const sum = CUIT_WEIGHTS.reduce((acc, w, i) => acc + w * Number(digits[i]), 0);
+            let check = 11 - (sum % 11);
+            if (check === 11) check = 0;
+            else if (check === 10) check = 9;
+            return check === Number(digits[10]);
+        }
+
+        function refreshCuitAdvice(input) {
+            const hint = document.getElementById(`${input.id}-hint`);
+            if (!hint) return;
+            if (!hint.dataset.defaultText) hint.dataset.defaultText = hint.textContent;
+            const warn = input.value.length === 11 && !cuitVerifierOk(input.value);
+            hint.textContent = warn
+                ? 'El dígito verificador no coincide: revisá que el CUIT esté bien escrito.'
+                : hint.dataset.defaultText;
+            hint.classList.toggle('prov-hint--warn', warn);
+        }
+
+        return Object.assign(base, { refreshCounts, refreshCuitAdvice });
+    }
+
+    window.TheBury.capaModal = capaModal;
+    window.TheBury.formularioModal = formularioModal;
+    window.TheBury.createProveedorModal = createProveedorModal;
+})();

@@ -216,6 +216,7 @@
             datos.append('firmantes', $('FirmantesRequeridos').value);
             var id = operacion.value === 'otra' ? numero.value : operacion.value;
             if (id) datos.append(PARAMETRO[ancla()], id);
+            if (form.elements.Id) datos.append('plantillaId', form.elements.Id.value); // para la auditoría de la vista previa con datos reales
             datos.append('__RequestVerificationToken', form.elements.__RequestVerificationToken.value);
             return datos;
         }
@@ -249,7 +250,7 @@
             }
             fetch(previa.dataset.url, { method: 'POST', body: datosPrevia(), credentials: 'same-origin' })
                 .then(function (r) {
-                    if (!r.ok) throw new Error();
+                    if (!r.ok && r.status !== 403) throw new Error(); // 403: sin permiso para ver esa operación; trae el motivo
                     return r.json();
                 })
                 .then(function (d) {

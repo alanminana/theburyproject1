@@ -130,15 +130,22 @@ try {
     Stop-Process -Id $app.Id -Force; $app.WaitForExit(); $app = $null
     Test-Paso ((Get-Migraciones $clon) -eq $migrOrigen) 'arrancar la aplicacion no aplico ninguna migracion'
 
-    # 2. --migrate sin la habilitacion especifica de la fase 4: debe fallar sin tocar nada
+    # 2. Si la fase 4 sigue pendiente en el origen, --migrate sin su habilitacion especifica debe fallar sin tocar nada.
+    #    Si ya esta aplicada, la guarda no interviene: el paso no aplica y el paso 3 migra sin la habilitacion.
+    $fase4Pendiente = [int]@(Get-Sql $clon "SELECT COUNT(*) FROM __EFMigrationsHistory WHERE MigrationId LIKE N'%[_]Credito_Dolarizacion_Fase4_Modelo'")[0] -eq 0
     $ErrorActionPreference = 'Continue'
-    Push-Location $raiz
-    dotnet $Dll --migrate *> (Join-Path $trabajo 'migrate-sin-flag.log'); $c1 = $LASTEXITCODE
-    Pop-Location
-    Test-Paso ($c1 -ne 0 -and (Get-Migraciones $clon) -eq $migrOrigen) "--migrate sin Database:AllowDolarizacionFase4 falla (exit $c1) y no aplica nada"
+    if ($fase4Pendiente) {
+        Push-Location $raiz
+        dotnet $Dll --migrate *> (Join-Path $trabajo 'migrate-sin-flag.log'); $c1 = $LASTEXITCODE
+        Pop-Location
+        Test-Paso ($c1 -ne 0 -and (Get-Migraciones $clon) -eq $migrOrigen) "--migrate sin Database:AllowDolarizacionFase4 falla (exit $c1) y no aplica nada"
+    }
+    else {
+        Write-Host 'NO APLICA la fase 4 ya esta aplicada en el origen: --migrate no necesita Database:AllowDolarizacionFase4'
+    }
 
-    # 3. --migrate habilitando SOLO el esquema de la fase 4 (en el clon)
-    $env:Database__AllowDolarizacionFase4 = 'true'
+    # 3. --migrate (habilitando SOLO el esquema de la fase 4 cuando sigue pendiente; en el clon)
+    if ($fase4Pendiente) { $env:Database__AllowDolarizacionFase4 = 'true' }
     Push-Location $raiz
     dotnet $Dll --migrate *> (Join-Path $trabajo 'migrate.log'); $c2 = $LASTEXITCODE
     Pop-Location

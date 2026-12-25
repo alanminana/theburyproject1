@@ -679,8 +679,10 @@ public partial class VentaReferenciasCreditoServiceTests : IDisposable
         public bool IsAuthenticated() => true;
         public string? GetEmail() => null;
         public bool IsInRole(string role) => false;
+        public HashSet<string> Permisos { get; } = new(StringComparer.OrdinalIgnoreCase);
         public bool HasPermission(string modulo, string accion) =>
-            modulo == "ventas" && ((accion == "authorize" && Autoriza) || accion == "create" || accion == "update");
+            (modulo == "ventas" && ((accion == "authorize" && Autoriza) || accion == "create" || accion == "update"))
+            || Permisos.Contains($"{modulo}.{accion}");
         public string? GetIpAddress() => null;
     }
 

@@ -23,7 +23,7 @@ const MAXP = Number(arg('--max-paginas', '30'));
 const NO_VISITAR = /logout|logoff|signout|\/delete|\/eliminar|\/anular|\/cancelar|\/borrar|descargar|exportar|\.(pdf|xlsx|csv)(\?|$)|\/api\/|\/hubs?\/|health|swagger|imprimir|comprobante/i;
 const R = { navegador: browserName, teclado: [], modales: [], errores: [], reflow: [], moviles: [], reducedMotion: [], forcedColors: [], fallos: [], info: [] };
 const fallo = (m) => { R.fallos.push(m); console.log('  FALLO:', m); };
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'];
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
 
 async function login(page, user, pass) {
   await page.goto(`${BASE}/Identity/Account/Login`, { waitUntil: 'networkidle' });

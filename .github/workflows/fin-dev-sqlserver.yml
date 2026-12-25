@@ -301,9 +301,10 @@ jobs:
           done
           exit $RC
 
-      # DEF-18 / DEF-22: baja de credito contra pago de cuota (ambos ordenes) y dos bajas simultaneas del mismo usuario.
+      # DEF-22: dos bajas simultaneas del mismo usuario. Los casos de DEF-18 (baja de credito contra pago de cuota) se retiraron con la
+      # baja de creditos (DEF-006 del cierre integral): ya no hay baja de credito que compita con un cobro.
       # Un omitido no es un aprobado: cada escenario debe figurar con outcome="Passed".
-      - name: DEF-18 / DEF-22 - bajas simultaneas (credito vs pago, doble baja de usuario)
+      - name: DEF-22 - bajas simultaneas (doble baja de usuario)
         env:
           QA_RELEASE_TURNO: '1'
           QA_FIN_CONC_RCSI: ${{ matrix.rcsi }}
@@ -317,11 +318,11 @@ jobs:
             --results-directory ./TestResults
           TRX=./TestResults/bajas-simultaneas-sql-rcsi${{ matrix.rcsi }}.trx
           RC=0
-          for R in PagoEnVuelo_LaBajaEsperaYSeRechaza BajaEnVuelo_ElPagoEsperaYNoCobra DosBajasSimultaneasDeUsuario_SoloRegistraLaPrimera; do
+          for R in DosBajasSimultaneasDeUsuario_SoloRegistraLaPrimera; do
             LINE=$(grep -o "<UnitTestResult [^>]*testName=\"[^\"]*BajasSimultaneasSqlServerTests\.$R\"[^>]*>" "$TRX" | head -n1 || true)
             if [ -z "$LINE" ]; then OUT="NO ENCONTRADO"; else OUT=$(echo "$LINE" | grep -o 'outcome="[^"]*"' | head -n1 | cut -d'"' -f2); fi
             echo "$R -> $OUT"
-            echo "- DEF-18/22 (RCSI=${{ matrix.rcsi }}) $R -> $OUT" >> "$GITHUB_STEP_SUMMARY"
+            echo "- DEF-22 (RCSI=${{ matrix.rcsi }}) $R -> $OUT" >> "$GITHUB_STEP_SUMMARY"
             if [ "$OUT" != "Passed" ]; then RC=1; fi
           done
           exit $RC

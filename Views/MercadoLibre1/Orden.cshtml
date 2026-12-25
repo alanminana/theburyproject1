@@ -13,7 +13,8 @@
         MercadoLibreOrderEstadoInterno.VentaCreada => "Venta creada",
         _ => Model.EstadoInterno.ToString()
     };
-    var envioTexto = System.Text.RegularExpressions.Regex.Replace(Model.EstadoEnvioInterno.ToString(), "(?<=[a-z])[A-Z]", m => " " + char.ToLowerInvariant(m.Value[0]));
+    // DEF-010: textos del envío desde el mapa único (estado interno en español; el de Mercado Libre con su código).
+    var envioTexto = MercadoLibreEnvioTexto.Interno(Model.EstadoEnvioInterno);
     var mlStag = Model.Status == "paid" ? "paused" : Model.Status == "cancelled" ? "inactive" : "review";
 }
 
@@ -97,7 +98,8 @@
                 </div>
                 <div class="cell"><span class="lbl">Método</span><span class="val">@(Model.TrackingMethod ?? "—")</span></div>
                 <div class="cell"><span class="lbl">Tracking</span><span class="val muted">@(Model.TrackingNumber ?? "—")</span></div>
-                <div class="cell"><span class="lbl">Sub-estado</span><span class="val muted">@(Model.ShipmentSubStatus ?? "—")</span></div>
+                <div class="cell"><span class="lbl">Estado en Mercado Libre</span><span class="val muted">@(MercadoLibreEnvioTexto.Estado(Model.ShipmentStatus) ?? "—")</span></div>
+                <div class="cell"><span class="lbl">Sub-estado</span><span class="val muted">@(MercadoLibreEnvioTexto.Subestado(Model.ShipmentSubStatus) ?? "—")</span></div>
             </div>
             @if (Model.ShipmentId.HasValue)
             {

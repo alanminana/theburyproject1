@@ -196,7 +196,7 @@ public class Def01PermisosDocumentalesSqlServerTests
             var esperadas = new List<(string Rol, string Permiso)>();
             foreach (var rol in new[] { "SuperAdmin", "Administrador", "Gerente", "Supervisor documental" })
                 esperadas.AddRange(Nuevos.Select(n => (rol, n)));
-            esperadas.Add(("Vendedor", "documentos.regeneratesigned"));
+            // P6 (cierre integral): el Vendedor del sistema no recibe ninguno, ni «Regenerar firmados» aunque tenga documentos.generate.
             esperadas.AddRange(DeCliente.Select(n => ("Legado edit", n)));
             esperadas = Ordenar(esperadas);
             var antes = await HuellaAsync(cs);
@@ -229,7 +229,7 @@ public class Def01PermisosDocumentalesSqlServerTests
 
                 foreach (var rol in new[] { "SuperAdmin", "Administrador", "Gerente", "Supervisor documental" })
                     Assert.Equal(Ordenados(Nuevos), await NuevosVigentesAsync(cn, rol));
-                Assert.Equal(new[] { "documentos.regeneratesigned" }, await NuevosVigentesAsync(cn, "Vendedor"));
+                Assert.Empty(await NuevosVigentesAsync(cn, "Vendedor"));   // P6
                 Assert.Equal(Ordenados(DeCliente), await NuevosVigentesAsync(cn, "Legado edit"));
                 foreach (var rol in new[] { "Cajero", "Repositor", "Tecnico", "Contador", "Equivalente quitado", "Solo lectura" })
                     Assert.Empty(await NuevosVigentesAsync(cn, rol));
@@ -259,8 +259,8 @@ public class Def01PermisosDocumentalesSqlServerTests
             }
 
             // 7) Despliegue con el servicio migrate: el sembrador corre después del script. No duplica asignaciones, no revive lo quitado y
-            //    otorga por la misma equivalencia que el script: el Vendedor, sin clientes.update, no recibe los permisos de documentos de
-            //    cliente (revisión de Codex del candidato 2). El script no encuentra nada para revisar.
+            //    otorga por la misma equivalencia que el script, con la misma excepción: el Vendedor no recibe ninguno de los cuatro (P6).
+            //    El script no encuentra nada para revisar.
             await using (var ctx = new AppDbContext(options))
                 await SembrarAsync(ctx);
             await using (var cn = new SqlConnection(cs))
@@ -269,9 +269,7 @@ public class Def01PermisosDocumentalesSqlServerTests
                 Assert.Equal(0, await EscalarAsync<int>(cn,
                     "SELECT COUNT(*) FROM (SELECT RoleId, AccionId FROM RolPermisos GROUP BY RoleId, AccionId HAVING COUNT(*) > 1) d"));
                 Assert.DoesNotContain("clientes.deletedocs", await NuevosVigentesAsync(cn, "Gerente"));
-                var vendedor = await NuevosVigentesAsync(cn, "Vendedor");
-                foreach (var n in DeCliente)
-                    Assert.DoesNotContain(n, vendedor);
+                Assert.Empty(await NuevosVigentesAsync(cn, "Vendedor"));
             }
             var revision = await EjecutarScriptAsync(cs, dryRun: true);
             Assert.Equal(0, revision.AsignacionesInsertadas);

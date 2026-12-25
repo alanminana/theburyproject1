@@ -158,6 +158,11 @@ Siempre con `rclone crypt` y las dos contraseñas de cifrado en el gestor, fuera
 sudo scripts/backup/install-schedule.sh --install --user "$USUARIO" --project "$PROY" --env-file "$PWD/.env" --offsite-restore-test-dom 3
 ```
 
+Horario y retención (decisión del 2026-12-25): rigen los valores por defecto, copia completa a las 02:30 (hora del servidor) y 30 días en la
+copia externa (`BACKUP_REMOTE_RETENTION_DAYS=30` de `.env.example`), porque más días dan más puntos de recuperación fuera del local. Las 03:00 y
+los 14 días de [backup-restore.md](backup-restore.md) §6.7 son del piloto con la PC como destino y su tope de 50 GB: usarlos solo si el destino
+definitivo es esa PC (`--full-at 03:00` y `BACKUP_REMOTE_RETENTION_DAYS=14`).
+
 ### Paquete de recuperación y custodia (N-14)
 
 ```bash

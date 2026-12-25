@@ -435,7 +435,8 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al verificar documento {Id}", id);
-                TempData["Error"] = "Error al verificar el documento";
+                // SEG-001: el estado que no admite la verificación llega redactado para el usuario.
+                TempData["Error"] = ex.Data.Contains(DocumentoClienteService.MensajeParaUsuario) ? ex.Message : "Error al verificar el documento";
                 return RedirectToReturnUrlOrIndex(returnUrl);
             }
         }
@@ -469,7 +470,7 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al rechazar documento {Id}", id);
-                TempData["Error"] = "Error al rechazar el documento";
+                TempData["Error"] = ex.Data.Contains(DocumentoClienteService.MensajeParaUsuario) ? ex.Message : "Error al rechazar el documento";
                 return RedirectToReturnUrlOrIndex(returnUrl);
             }
         }

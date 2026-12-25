@@ -675,7 +675,8 @@ public sealed partial class DolarizacionTests : IDisposable
         await ActivarAsync(1000m);
         var evento = await CambioDirectoAsync(10m, _listaId);
         Assert.Equal(99m, (await FilaVigenteAsync()).PrecioUsd);
-        Assert.Equal(99m, (await ProductoAsync(_productoId)).PrecioVentaUsd);
+        // N-04: el cambio sobre la lista no toca el precio base (antes también pasaba a 99 USD) ni deja su historial.
+        Assert.Equal(100m, (await ProductoAsync(_productoId)).PrecioVentaUsd);
         await RevaluarAsync(1500m);
 
         var (exitoso, mensaje, _) = await Precios().RevertirCambioPrecioEventoAsync(evento);
@@ -684,7 +685,33 @@ public sealed partial class DolarizacionTests : IDisposable
         Assert.Equal(100m, (await ProductoAsync(_productoId)).PrecioVentaUsd);
         var fila = await FilaVigenteAsync();
         Assert.Equal(((decimal?)90m, (decimal?)65m, 135_000m, 97_500m), (fila.PrecioUsd, fila.CostoUsd, fila.Precio, fila.Costo));
-        Assert.All(await _context.PreciosHistoricos.AsNoTracking().ToListAsync(), h => Assert.False(h.PuedeRevertirse));
+        Assert.Empty(await _context.PreciosHistoricos.AsNoTracking().ToListAsync());
+    }
+
+    [Fact]
+    public async Task CambioDirectoSobreLista_AnteriorALaCorreccion_SeDeshaceEnteroConElBaseQueGuardo()
+    {
+        // N-04: un evento viejo sobre una lista también había pisado el base (99 USD) y dejado su historial; en dólares el
+        // detalle guardó el base anterior, así que deshacerlo restaura base y lista como antes.
+        await ActivarAsync(1000m);
+        var evento = await CambioDirectoAsync(10m, _listaId);
+        var e = await _context.CambioPrecioEventos.AsNoTracking().SingleAsync(x => x.Id == evento);
+        await _context.Productos.Where(p => p.Id == _productoId)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.PrecioVentaUsd, 99m).SetProperty(p => p.PrecioVenta, 99_000m));
+        _context.PreciosHistoricos.Add(new PrecioHistorico
+        {
+            ProductoId = _productoId, PrecioCompraAnterior = 70_000m, PrecioCompraNuevo = 70_000m,
+            PrecioVentaAnterior = 90_000m, PrecioVentaNuevo = 99_000m, PrecioVentaAnteriorUsd = 90m, PrecioVentaNuevoUsd = 99m,
+            MotivoCambio = e.Motivo, FechaCambio = e.Fecha, UsuarioModificacion = "t", PuedeRevertirse = false
+        });
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var (exitoso, mensaje, _) = await Precios().RevertirCambioPrecioEventoAsync(evento);
+
+        Assert.True(exitoso, mensaje);
+        Assert.Equal(100m, (await ProductoAsync(_productoId)).PrecioVentaUsd);
+        Assert.Equal(90m, (await FilaVigenteAsync()).PrecioUsd);
     }
 
     [Fact]
@@ -789,6 +816,47 @@ public sealed partial class DolarizacionTests : IDisposable
 
         _context.ChangeTracker.Clear();
         Assert.Equal(95m, (await FilaVigenteAsync()).PrecioUsd);
+    }
+
+    [Fact]
+    public async Task Lote_ConUnCambioDirectoSobreLaListaDeshecho_SeRevierteDespues()
+    {
+        // Como en pesos (N02_CambioDirectoSobreLaListaDeshecho_DejaDeshacerElLoteDespues): la fila que vuelve al deshacer el cambio
+        // directo es el precio que dejó el lote y conserva su BatchId.
+        await ActivarAsync(1000m);
+        var lote = await SimularYAprobarAsync(10m);
+        await Precios().AplicarBatchAsync(lote, "t", await VersionDeLoteAsync(lote));
+        var evento = await CambioDirectoAsync(10m, _listaId);
+        var (deshecho, mensaje, _) = await Precios().RevertirCambioPrecioEventoAsync(evento);
+        Assert.True(deshecho, mensaje);
+
+        _context.ChangeTracker.Clear();
+        var restaurada = await FilaVigenteAsync();
+        Assert.Equal(((decimal?)99m, (int?)lote), (restaurada.PrecioUsd, restaurada.BatchId));
+
+        await Precios().RevertirBatchAsync(lote, "t", await VersionDeLoteAsync(lote), "vuelta atrás");
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(90m, (await FilaVigenteAsync()).PrecioUsd);
+    }
+
+    [Fact]
+    public async Task Lote_ConUnPrecioCambiadoDespuesDeSimular_NoSeAplica()
+    {
+        // N-03: en dólares se compara la referencia en USD (una revaluación no bloquea; un precio manual sí).
+        await ActivarAsync(1000m);
+        var lote = await SimularYAprobarAsync(10m);
+        await DeclararAsync();
+        await Precios().SetPrecioManualAsync(_productoId, _listaId, 95_000m, 65_000m);
+        _context.ChangeTracker.Clear();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Precios().AplicarBatchAsync(lote, "t", await VersionDeLoteAsync(lote)));
+
+        Assert.StartsWith(PrecioService.MensajeLoteDesactualizado, error.Message);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(95m, (await FilaVigenteAsync()).PrecioUsd);
+        Assert.Equal(EstadoBatch.Aprobado, (await _context.PriceChangeBatches.AsNoTracking().SingleAsync(b => b.Id == lote)).Estado);
     }
 
     // ------------------------------------------------------------------ apoyo

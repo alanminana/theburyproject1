@@ -165,3 +165,27 @@ public class BloquearUsuarioViewModel
 
     public string? ReturnUrl { get; set; }
 }
+
+/// <summary>
+/// DEF-011: modal para desbloquear un usuario. El POST recibe <c>id</c> y <c>motivo</c> sueltos y valida con estas mismas reglas.
+/// </summary>
+public class DesbloquearUsuarioViewModel
+{
+    public const int LargoMaximoMotivo = 250;
+    public const string MensajeMotivoRequerido = "El motivo del desbloqueo es requerido.";
+    public const string MensajeMotivoLargo = "El motivo no puede exceder 250 caracteres.";
+
+    public string Id { get; set; } = string.Empty;
+
+    public string UserName { get; set; } = string.Empty;
+
+    /// <summary>Qué bloqueo tiene hoy (por intentos o administrativo, con su vigencia), para que se sepa qué se levanta.</summary>
+    public string BloqueoActual { get; set; } = string.Empty;
+
+    [Required(ErrorMessage = MensajeMotivoRequerido)]
+    [StringLength(LargoMaximoMotivo, ErrorMessage = MensajeMotivoLargo)]
+    [Display(Name = "Motivo del desbloqueo")]
+    public string Motivo { get; set; } = string.Empty;
+
+    public string? ReturnUrl { get; set; }
+}

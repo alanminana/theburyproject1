@@ -254,9 +254,21 @@ namespace TheBuryProject.ViewModels
 
         public string EstadoDisplay => Helpers.EnumHelper.GetDisplayName(Estado);
 
-        /// <summary>«Venció sin actividad (N días)» si la venta se canceló sola por falta de movimiento; null en cualquier otro caso.</summary>
+        /// <summary>
+        /// DEF-007: la venta se canceló sola por falta de movimiento. Lo marca <see cref="Services.VencimientoSinActividadConsulta"/>
+        /// desde el evento de auditoría del vencimiento, nunca desde el texto del motivo.
+        /// </summary>
+        public bool VencidaSinActividad { get; set; }
+
+        /// <summary>
+        /// «Venció sin actividad (N días)» si la venta se canceló sola por falta de movimiento; null en cualquier otro caso. Un motivo
+        /// manual con el mismo texto no basta (DEF-007): hace falta <see cref="VencidaSinActividad"/>. El plazo sale del motivo que
+        /// escribió el vencimiento; si no se puede leer, queda solo «Venció sin actividad».
+        /// </summary>
         public string? VencioSinActividad =>
-            Estado == EstadoVenta.Cancelada ? Helpers.VencimientoSinActividadTexto.Etiqueta(MotivoCancelacion) : null;
+            Estado == EstadoVenta.Cancelada && VencidaSinActividad
+                ? Helpers.VencimientoSinActividadTexto.Etiqueta(MotivoCancelacion) ?? Helpers.VencimientoSinActividadTexto.Prefijo
+                : null;
 
         public string EstadoBadgeClass => Estado switch
         {

@@ -13,6 +13,28 @@
         'Otro': '99'
     };
 
+    // Paneles de la ficha (garante en cliente-garante.js; acá puntaje manual, rechazo y carga de documentos): al cerrar,
+    // el foco vuelve al botón que los abrió y, mientras están abiertos, el resto de la página queda inerte. Es la capa
+    // de modal-form-base.js (TheBury.capaModal), la misma de los drawers de Cliente y Proveedor. Sin esa base el
+    // panel abre y cierra igual, sin esas dos ayudas.
+    var capas = new WeakMap();
+
+    function capaDe(modal) {
+        if (!modal || !window.TheBury || typeof window.TheBury.capaModal !== 'function') return null;
+        if (!capas.has(modal)) capas.set(modal, window.TheBury.capaModal(modal));
+        return capas.get(modal);
+    }
+
+    function abrirCapa(modal, disparador) {
+        var capa = capaDe(modal);
+        if (capa) capa.abrir(disparador);
+    }
+
+    function cerrarCapa(modal) {
+        var capa = capaDe(modal);
+        if (capa) capa.cerrar();
+    }
+
     function setSectionState(button, expanded) {
         if (!button) return;
 
@@ -27,7 +49,7 @@
         button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
     }
 
-    function openUploadModal(tipoDocValue, tipoDocLabel, replaceId) {
+    function openUploadModal(tipoDocValue, tipoDocLabel, replaceId, disparador) {
         var modal = document.getElementById('uploadDocModal');
         var select = document.getElementById('modalTipoDocumento');
         var subtitle = document.getElementById('uploadModalSubtitle');
@@ -91,6 +113,8 @@
 
         modal.classList.remove('hidden');
         modal.classList.add('flex');
+        abrirCapa(modal, disparador);
+        if (select) select.focus();
     }
 
     function closeUploadModal() {
@@ -98,6 +122,7 @@
         if (!modal) return;
         modal.classList.add('hidden');
         modal.classList.remove('flex');
+        cerrarCapa(modal);
     }
 
     function actualizarBcra(clienteId) {
@@ -371,7 +396,8 @@
                 openUploadModal(
                     button.getAttribute('data-tipo-documento-value'),
                     button.getAttribute('data-tipo-documento-label'),
-                    button.getAttribute('data-replace-id')
+                    button.getAttribute('data-replace-id'),
+                    button
                 );
             });
         });
@@ -411,11 +437,12 @@
             if (nivelManualNuevoDisponible) nivelManualNuevoDisponible.textContent = formatMoney(disponible);
         }
 
-        function openNivelManualModal() {
+        function openNivelManualModal(disparador) {
             if (!nivelManualModal) return;
             updateNivelManualPreview();
             nivelManualModal.classList.remove('hidden');
             nivelManualModal.classList.add('flex');
+            abrirCapa(nivelManualModal, disparador);
             if (nivelManualSelect) nivelManualSelect.focus();
         }
 
@@ -423,10 +450,11 @@
             if (!nivelManualModal) return;
             nivelManualModal.classList.add('hidden');
             nivelManualModal.classList.remove('flex');
+            cerrarCapa(nivelManualModal);
         }
 
         document.querySelectorAll('[data-cliente-open-nivel-manual]').forEach(function (button) {
-            button.addEventListener('click', openNivelManualModal);
+            button.addEventListener('click', function () { openNivelManualModal(button); });
         });
 
         document.querySelectorAll('[data-cliente-close-nivel-manual]').forEach(function (button) {
@@ -459,13 +487,14 @@
         var rejectCloseBtn    = document.getElementById('rejectDocModalClose');
         var pendingRejectForm = null;
 
-        function openRejectModal(form) {
+        function openRejectModal(form, disparador) {
             if (!rejectModal) return false;
             pendingRejectForm = form;
             if (rejectMotivo) rejectMotivo.value = '';
             if (rejectError) rejectError.classList.add('hidden');
             rejectModal.classList.remove('hidden');
             rejectModal.classList.add('flex');
+            abrirCapa(rejectModal, disparador || form.querySelector('[type="submit"]'));
             if (rejectMotivo) rejectMotivo.focus();
             return true;
         }
@@ -475,6 +504,7 @@
             rejectModal.classList.add('hidden');
             rejectModal.classList.remove('flex');
             pendingRejectForm = null;
+            cerrarCapa(rejectModal);
         }
 
         if (rejectConfirmBtn) {
@@ -507,7 +537,7 @@
         document.querySelectorAll('[data-cliente-reject-form]').forEach(function (form) {
             form.addEventListener('submit', function (event) {
                 event.preventDefault();
-                openRejectModal(form);
+                openRejectModal(form, event.submitter);
             });
         });
 

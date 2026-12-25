@@ -29,4 +29,10 @@ public interface IDescuentoVisibilidadService
 
     /// <summary>Documentos de un pago de cuota/cobranza (el id es el del pago ancla).</summary>
     Task<bool> DebeDenegarDocumentosDePagoAsync(int pagoId);
+
+    /// <summary>
+    /// Un pago de cuota como operación (la vista previa de plantillas con sus datos): deniega si la venta de su crédito tiene
+    /// descuentos, o si alguno de sus documentos emitidos los tiene. El mismo criterio que un documento anclado al crédito.
+    /// </summary>
+    Task<bool> DebeDenegarPagoCuotaAsync(int pagoCuotaId);
 }

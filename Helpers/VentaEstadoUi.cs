@@ -65,8 +65,9 @@ public static class VentaEstadoUi
 }
 
 /// <summary>
-/// Texto único del vencimiento por falta de movimiento. Lo escribe quien vence (motivo de la venta y observación del crédito) y lo
-/// reconoce quien lo muestra (estado de la venta): cambiar <see cref="Prefijo"/> deja de reconocer las ventas que ya vencieron.
+/// Texto único del vencimiento por falta de movimiento. Lo escribe quien vence (motivo de la venta y observación del crédito). Qué
+/// venta venció no se decide por este texto sino por el evento de auditoría (DEF-007, <see cref="Services.VencimientoSinActividadConsulta"/>);
+/// del motivo solo se toma el plazo para la etiqueta.
 /// </summary>
 public static class VencimientoSinActividadTexto
 {
@@ -85,7 +86,7 @@ public static class VencimientoSinActividadTexto
     public static string MotivoCredito(int dias, string causa) =>
         $"{Titulo(dias)}: {causa}. Se canceló solo y el cupo del cliente quedó libre.";
 
-    /// <summary>«Venció sin actividad (N días)» si el motivo es de un vencimiento; null si no.</summary>
+    /// <summary>«Venció sin actividad (N días)» leído del motivo; null si no tiene esa forma. No dice por sí solo que la venta venció.</summary>
     public static string? Etiqueta(string? motivo)
     {
         if (motivo is null || !motivo.StartsWith(Prefijo + " (", StringComparison.Ordinal))

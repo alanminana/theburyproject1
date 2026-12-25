@@ -215,6 +215,8 @@ namespace TheBuryProject.Controllers
 
                 // Ejecutar secuencialmente: el DbContext compartido no soporta operaciones concurrentes.
                 var ventas = await _ventaService.GetAllAsync(filter);
+                // DEF-007: «Venció sin actividad» sale del evento de auditoría, antes de ordenar por estado.
+                await VencimientoSinActividadConsulta.MarcarAsync(_context, ventas);
                 // Conteos de los filtros rápidos antes de aplicar el elegido.
                 ViewBag.Conteos = ListadoVentas.Contar(ventas);
                 ventas = ListadoVentas.Preparar(ventas, filter);
@@ -339,6 +341,9 @@ namespace TheBuryProject.Controllers
                     TempData["Error"] = "Venta no encontrada";
                     return RedirectToAction(nameof(Index));
                 }
+
+                // DEF-007: «Venció sin actividad» sale del evento de auditoría, no del texto del motivo.
+                await VencimientoSinActividadConsulta.MarcarAsync(_context, [venta]);
 
                 ViewBag.PuedeOperarVentas = await UsuarioTieneCajaAbiertaAsync();
                 // Circuito vendedor / cajero: editar, configurar el crédito y preparar admiten la caja del padrón; cobrar y facturar, no.

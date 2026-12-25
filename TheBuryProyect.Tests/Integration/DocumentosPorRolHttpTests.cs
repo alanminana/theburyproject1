@@ -33,7 +33,7 @@ public class DocumentosPorRolHttpTests(CustomWebApplicationFactory factory) : IC
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
-    public async Task Caracterizacion_Vendedor_SubeDescargaVerificaRechazaYEliminaDocumentosDeCualquierCliente()
+    public async Task Caracterizacion_Vendedor_SubeYDescargaDocumentosDeCualquierCliente_PeroNoLosVerificaRechazaNiElimina()
     {
         var clienteId = await CrearClienteAsync();
         using var client = await ClienteHttpAsync(Roles.Vendedor);
@@ -50,16 +50,14 @@ public class DocumentosPorRolHttpTests(CustomWebApplicationFactory factory) : IC
                  })
             Assert.Equal(HttpStatusCode.OK, (await client.GetAsync(ruta)).StatusCode);
 
-        // Verificar, rechazar y eliminar exigen clientes.verifydocs/rejectdocs/deletedocs (DEF-01): el Vendedor sembrado los tiene.
-        await PostAsync(client, token, "/DocumentoCliente/Verificar", ("id", $"{verificado}"));
-        await PostAsync(client, token, "/DocumentoCliente/Rechazar", ("id", $"{rechazado}"), ("motivo", "Ilegible"));
-        Assert.Equal((EstadoDocumento.Verificado, false), await EstadoAsync(verificado));
-        Assert.Equal((EstadoDocumento.Rechazado, false), await EstadoAsync(rechazado));
-
+        // Verificar, rechazar y eliminar exigen clientes.verifydocs/rejectdocs/deletedocs (DEF-01). P6 (cierre integral): el Vendedor
+        // sembrado ya no los recibe, así que se le deniegan y el documento queda como estaba.
+        Assert.True(Denegado(await PostAsync(client, token, "/DocumentoCliente/Verificar", ("id", $"{verificado}"))));
+        Assert.True(Denegado(await PostAsync(client, token, "/DocumentoCliente/Rechazar", ("id", $"{rechazado}"), ("motivo", "Ilegible"))));
         foreach (var id in new[] { verificado, rechazado })
         {
-            await PostAsync(client, token, "/DocumentoCliente/Delete", ("id", $"{id}"));
-            Assert.True((await EstadoAsync(id)).Eliminado);
+            Assert.True(Denegado(await PostAsync(client, token, "/DocumentoCliente/Delete", ("id", $"{id}"))));
+            Assert.Equal((EstadoDocumento.Pendiente, false), await EstadoAsync(id));
         }
     }
 
@@ -144,7 +142,7 @@ public class DocumentosPorRolHttpTests(CustomWebApplicationFactory factory) : IC
     public async Task FichaDelCliente_TrasResolverUnDocumento_VuelveALaPestanaDocumentacion(string accion)
     {
         var clienteId = await CrearClienteAsync();
-        using var client = await ClienteHttpAsync(Roles.Vendedor);
+        using var client = await ClienteHttpAsync(Roles.Gerente);   // P6: el Vendedor ya no resuelve documentos
         var token = await TokenAsync(client);
         await SubirAsync(client, token, clienteId, TipoDocumentoCliente.DNI);
 

@@ -61,7 +61,7 @@
                 <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Descargar</span>
             </a>
 
-            @if (Model.Estado == EstadoDocumento.Pendiente && puedeVerificarDocs)
+            @if (puedeVerificarDocs && TheBuryProject.Services.DocumentoClienteService.PuedeVerificarse(Model.Estado))
             {
                 <form asp-action="Verificar" asp-route-id="@Model.Id" asp-route-returnUrl="@returnUrlFila"
                       method="post" class="inline" data-prevent-double-submit>
@@ -74,7 +74,7 @@
                 </form>
             }
 
-            @if (Model.Estado == EstadoDocumento.Pendiente && puedeRechazarDocs)
+            @if (puedeRechazarDocs && TheBuryProject.Services.DocumentoClienteService.PuedeRechazarse(Model.Estado))
             {
                 <button type="button" class="documento-index-row-action row-action row-action--danger"
                         title="Rechazar documento" aria-label="Rechazar @Model.TipoDocumentoNombre" aria-haspopup="dialog"

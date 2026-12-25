@@ -192,7 +192,7 @@ Decisión del propietario para el piloto: la PC administradora recibe las copias
 a las dos máquinas se lleva todo. El servidor sube cifrado (`crypt`) y la PC solo guarda datos ilegibles.
 
 1. En el servidor, clave dedicada en un directorio 700 fuera del repo (`~/.bury-offsite-sftp/id_ed25519`); pasar a la PC solo la parte pública.
-2. En la PC, como administrador: `scripts/backup/destino-pc-windows.ps1 -ClienteIp <ip del servidor> -ClavePublica <.pub> -Raiz E:ury-respaldo-pc -TopeGB 50`.
+2. En la PC, como administrador: `scripts/backup/destino-pc-windows.ps1 -ClienteIp <ip del servidor> -ClavePublica <.pub> -Raiz E:\bury-respaldo-pc -TopeGB 50`.
    Usuario sin privilegios, SFTP encerrado en la carpeta, solo clave y solo desde esa IP, puerto 2022 (el 22 puede estar tomado por WSL), cuota NTFS como tope.
    El informe imprime la clave de host: es la que va en `known_hosts` del servidor (nunca `ssh-keyscan` sin comparar). `-Quitar` cierra el acceso sin borrar copias.
 3. En el servidor: `.env` con `COMPOSE_PATH_SEPARATOR=,`, `COMPOSE_FILE=docker-compose.yml,docker-compose.offsite-sftp.yml`, `BACKUP_OFFSITE_SSH_DIR`,
@@ -208,7 +208,7 @@ a las dos máquinas se lleva todo. El servidor sube cifrado (`crypt`) y la PC so
    archivos espera a la próxima corrida `all`/`files` (o ejecutarla a mano).
 4. **Regenerar el paquete de recuperación** (`recovery-package.sh create`) y llevar copia fuera del servidor: sin las passwords crypt las copias no se leen.
 5. Programar `restore-test.sh --offsite` mensual: `install-schedule.sh --offsite-restore-test-dom N` ([backup-custodia.md](backup-custodia.md)).
-6. Alertas: el observador de la PC (`instalar-observador.ps1 -DestinoRuta E:ury-respaldo-pc\datos\erp`) avisa si el servicio cae, si dejan de llegar los logs
+6. Alertas: el observador de la PC (`instalar-observador.ps1 -DestinoRuta E:\bury-respaldo-pc\datos\erp`) avisa si el servicio cae, si dejan de llegar los logs
    (45 min), si falta la copia diaria (27 h) y por espacio (80 % / 95 % del tope). El monitor del servidor marca además `backup.offsite-*` y `backup.run-*`.
 
 Límite de tamaño: la retención remota es por días; el tope real es la cuota. Si se llena, la subida falla (exit 6), se avisa y las copias locales siguen.

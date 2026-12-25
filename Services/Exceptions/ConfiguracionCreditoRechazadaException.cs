@@ -10,7 +10,12 @@ namespace TheBuryProject.Services.Exceptions
         NoEncontrado = 0,
 
         /// <summary>Crédito, venta y cliente no son consistentes, o el estado no admite configurar (HTTP 409).</summary>
-        Conflicto = 1
+        Conflicto = 1,
+
+        /// <summary>
+        /// SEG-002: reconfigurar anularía documentos firmados del contrato y el usuario no tiene «Regenerar firmados» (HTTP 403).
+        /// </summary>
+        SinPermiso = 2
     }
 
     /// <summary>

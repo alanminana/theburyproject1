@@ -409,17 +409,13 @@
                                         {
                                             @if (isLocked)
                                             {
-                                                <form asp-controller="Usuarios" asp-action="Desbloquear" method="post" class="inline-flex" data-seguridad-user-name="@user.UserName" data-confirm="¿Desbloquear a @user.UserName?" data-confirm-tone="primary" data-prevent-double-submit>
-                                                    @Html.AntiForgeryToken()
-                                                    <input type="hidden" name="id" value="@user.Id" />
-                                                    <input type="hidden" name="returnUrl" value="@currentUrl" />
-                                                    <button type="submit"
-                                                            class="row-action"
-                                                            title="Desbloquear">
-                                                        <span class="material-symbols-outlined" aria-hidden="true">lock_open</span>
-                                                        <span class="row-action__label">Desbloquear</span>
-                                                    </button>
-                                                </form>
+                                                @* DEF-011: abre el modal que pide el motivo (antes, una confirmación sin motivo). *@
+                                                <button type="button" data-seguridad-user-id="@user.Id" data-seguridad-return-url="@currentUrl"
+                                                        class="btn-unlock-user row-action"
+                                                        title="Desbloquear">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">lock_open</span>
+                                                    <span class="row-action__label">Desbloquear</span>
+                                                </button>
                                             }
                                             else if (user.Activo)
                                             {
@@ -510,6 +506,7 @@
 <div id="createUserContainer"></div>
 <div id="changePassContainer"></div>
 <div id="blockUserContainer"></div>
+<div id="unlockUserContainer"></div>
 <div id="bulkConfigContainer" class="hidden">
     <div id="bulkConfigBackdrop"
          class="fixed inset-0 z-[60] bg-slate-950/80 backdrop-blur-sm opacity-0 transition-opacity duration-300"></div>

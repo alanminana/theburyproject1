@@ -110,7 +110,7 @@ async function enlaces(page, soloDetalle) {
             await page.evaluate(AXE_SRC);
             v = await page.evaluate(async () => {
               if (typeof axe === 'undefined') throw new Error('axe no esta definido tras inyectar el script');
-              const x = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] } });
+              const x = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } });
               return x.violations.map((y) => ({ id: y.id, impacto: y.impact, nodos: y.nodes.length, ejemplo: y.nodes[0] ? y.nodes[0].html.slice(0, 140) : '' }));
             });
           } catch (e) { r.axeFallidas.push(`${tam} ${ruta}: ${String(e.message).slice(0, 100)}`); continue; }

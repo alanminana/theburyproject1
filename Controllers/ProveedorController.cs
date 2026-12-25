@@ -113,6 +113,7 @@ namespace TheBuryProject.Controllers
                 if (proveedor == null) return NotFound();
 
                 var viewModel = _mapper.Map<ProveedorViewModel>(proveedor);
+                OcultarIndicadoresSinPermiso(viewModel);
                 await CargarAsociacionesAsync(viewModel);
                 return View("Details_tw", viewModel);
             }
@@ -122,6 +123,21 @@ namespace TheBuryProject.Controllers
                 TempData["Error"] = "Error al cargar los detalles del proveedor. Intentá nuevamente.";
                 return RedirectToAction(nameof(Index));
             }
+        }
+
+        /// <summary>
+        /// DEF-008: las órdenes de compra (cantidad y total) solo con ordenescompra.view y los cheques vigentes solo con cheques.view
+        /// (el permiso del módulo de cheques emitidos). Sin el permiso el dato ni llega a la vista: la vista tampoco muestra la tarjeta.
+        /// </summary>
+        private void OcultarIndicadoresSinPermiso(ProveedorViewModel viewModel)
+        {
+            if (!User.TienePermiso("ordenescompra", "view"))
+            {
+                viewModel.TotalOrdenesCompra = 0;
+                viewModel.TotalDeuda = 0;
+            }
+            if (!User.TienePermiso("cheques", "view"))
+                viewModel.ChequesVigentes = 0;
         }
 
         // GET: Proveedor/Create → redirige a Index (la creación es modal)

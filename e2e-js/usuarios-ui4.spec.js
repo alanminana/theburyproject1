@@ -48,7 +48,7 @@ async function montar(page, { parcial, abrir, respuesta = { success: false, erro
     const pagina = `<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="icon" href="data:,">
 <style>.hidden{display:none}.opacity-0{opacity:1}</style></head><body>
 <button type="button" class="${abrir}" data-seguridad-user-id="u1">Abrir</button>
-<div id="createUserContainer"></div><div id="changePassContainer"></div><div id="blockUserContainer"></div>
+<div id="createUserContainer"></div><div id="changePassContainer"></div><div id="blockUserContainer"></div><div id="unlockUserContainer"></div>
 <script src="/js/seguridad-module.js"></script><script src="/js/seguridad-index.js"></script></body></html>`;
 
     await page.route(`${ORIGIN}/**`, async (route) => {
@@ -74,11 +74,13 @@ async function montar(page, { parcial, abrir, respuesta = { success: false, erro
 const CREAR = 'Views/Usuarios/_CreateModal_tw.cshtml';
 const BLOQUEAR = 'Views/Usuarios/_BloquearUsuarioModal_tw.cshtml';
 const CLAVE = 'Views/Usuarios/_CambiarPasswordModal_tw.cshtml';
+const DESBLOQUEAR = 'Views/Usuarios/_DesbloquearUsuarioModal_tw.cshtml';
 
 for (const [nombre, parcial, abrir, titulo] of [
     ['crear', CREAR, 'btn-open-create-user', 'createUserTitle'],
     ['bloquear', BLOQUEAR, 'btn-block-user', 'blockUserTitle'],
     ['contraseña', CLAVE, 'btn-change-pass', 'changePassTitle'],
+    ['desbloquear', DESBLOQUEAR, 'btn-unlock-user', 'unlockUserTitle'],
 ]) {
     test(`modal ${nombre}: es un diálogo con nombre, etiquetas asociadas y se cierra sin enviar`, async ({ page }) => {
         const { posts, errores } = await montar(page, { parcial, abrir });
@@ -120,6 +122,22 @@ test('bloquear: sin motivo no hay POST; con motivo, doble clic envía uno solo',
     await page.locator('#submitBlockUser').dblclick();
     await expect(page.locator('#blockUserErrorList')).toContainText('Rechazo de prueba');
     expect(posts).toEqual(['/Usuarios/Bloquear']);
+});
+
+// DEF-011: el desbloqueo pide motivo, como el bloqueo.
+test('desbloquear: sin motivo no hay POST; con motivo, doble clic envía uno solo', async ({ page }) => {
+    const { posts } = await montar(page, { parcial: DESBLOQUEAR, abrir: 'btn-unlock-user' });
+    await expect(page.getByLabel('Motivo del desbloqueo')).toHaveAttribute('maxlength', '250');
+    await page.getByLabel('Motivo del desbloqueo').fill('   ');
+    await page.click('#submitUnlockUser');
+    await expect(page.locator('#unlockUserErrors[role=alert]')).toContainText('El motivo del desbloqueo es requerido.');
+    expect(posts).toEqual([]);
+    await page.getByLabel('Motivo del desbloqueo').fill('Prueba sintética');
+    await expect(page.locator('#unlockUserErrors')).toBeHidden();
+    await page.locator('#submitUnlockUser').dblclick();
+    await expect(page.locator('#unlockUserErrorList')).toContainText('Rechazo de prueba');
+    await expect(page.locator('#submitUnlockUser')).toBeEnabled();
+    expect(posts).toEqual(['/Usuarios/Desbloquear']);
 });
 
 test('contraseña: débil no envía; mostrar/ocultar y coincidencia funcionan; válida envía un solo POST', async ({ page }) => {
@@ -174,6 +192,7 @@ for (const [nombre, parcial, abrir, tarjeta] of [
     ['crear', CREAR, 'btn-open-create-user', '#createUserCard'],
     ['bloquear', BLOQUEAR, 'btn-block-user', '#blockUserCard'],
     ['contraseña', CLAVE, 'btn-change-pass', '#changePassCard'],
+    ['desbloquear', DESBLOQUEAR, 'btn-unlock-user', '#unlockUserCard'],
 ]) {
     test(`foco ${nombre}: empieza en el primer campo, Tab no sale del diálogo y Escape lo devuelve`, async ({ page }) => {
         await montar(page, { parcial, abrir });

@@ -132,8 +132,11 @@ test('las vistas reales declaran la confirmación, el anti doble envío y el ton
     const roles = leer('Views/Shared/_SeguridadRolesTab.cshtml');
     expect(roles).toMatch(/data-confirm="@\(rol\.Activo \?[^\n]*CantidadUsuarios[^\n]*: null\)"\s+data-confirm-tone="primary"\s+data-prevent-double-submit/);
     expect(roles).toMatch(/data-seguridad-has-users="[^\n]*\s+data-prevent-double-submit>/);
-    expect(leer('Views/Shared/_SeguridadUsuariosTab.cshtml')).toMatch(
-        /asp-action="Desbloquear"[^\n]*data-confirm="¿Desbloquear a @user\.UserName\?" data-confirm-tone="primary" data-prevent-double-submit/);
+    // DEF-011: el desbloqueo ya no es una confirmación declarativa: abre el modal que pide el motivo (anti doble envío por bindAjaxModal).
+    const usuarios = leer('Views/Shared/_SeguridadUsuariosTab.cshtml');
+    expect(usuarios).not.toMatch(/asp-action="Desbloquear"/);
+    expect(usuarios).toMatch(/data-seguridad-user-id="@user\.Id" data-seguridad-return-url="@currentUrl"\s+class="btn-unlock-user row-action"/);
+    expect(leer('Views/Usuarios/_DesbloquearUsuarioModal_tw.cshtml')).toMatch(/<textarea id="unlockMotivo" name="motivo"[^>]*maxlength=/);
     expect(leer('Views/Proveedor/Index_tw.cshtml')).toMatch(
         /data-proveedor-delete-form[^\n]*data-confirm="[^\n]*@p\.RazonSocial[^\n]*data-prevent-double-submit/);
     for (const [vista, cantidad] of /** @type {const} */ ([['Details_tw', 1], ['_DocumentoFila', 1]])) {

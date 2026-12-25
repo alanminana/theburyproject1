@@ -418,8 +418,29 @@ public sealed class MercadoLibreModoServiceTests : IAsyncLifetime
         Assert.Equal(MercadoLibreModoService.MensajeReautenticacion, conIncorrecta.Mensaje);
         Assert.Equal(MercadoLibreModoService.MensajeBloqueado, conCorrecta.Mensaje);
         Assert.True((await ConfigAsync()).ModoSimulacion);
-        Assert.Contains("bloqueado", (await EventosAsync()).Last().Detalle);
+        Assert.Contains("bloqueado por intentos fallidos", (await EventosAsync()).Last().Detalle);
         Assert.DoesNotContain(await EventosAsync(), e => e.Accion == MercadoLibreModoService.AccionActivar);
+    }
+
+    // DEF-011: un bloqueo de un administrador (indefinido o con fecha lejana) no se informa como «por intentos fallidos».
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Activar_UsuarioBloqueadoPorUnAdministrador_LoInformaComoTal(bool conFecha)
+    {
+        // Por el mismo UserManager (y contexto) que usa el servicio, como lo hace Seguridad > Usuarios > Bloquear.
+        var usuario = (await _userManager.FindByIdAsync(_usuario.Id))!;
+        Assert.True((await _userManager.SetLockoutEnabledAsync(usuario, true)).Succeeded);
+        Assert.True((await _userManager.SetLockoutEndDateAsync(usuario, conFecha ? DateTimeOffset.UtcNow.AddDays(2) : DateTimeOffset.MaxValue)).Succeeded);
+
+        var conCorrecta = await Servicio().ActivarModoRealAsync(await SolicitudValidaAsync());
+        var conIncorrecta = await Servicio().ActivarModoRealAsync(await SolicitudValidaAsync("Incorrecta-QA-999"));
+
+        Assert.Equal(MercadoLibreModoService.MensajeBloqueadoAdministrativo, conCorrecta.Mensaje);
+        Assert.Equal(MercadoLibreModoService.MensajeReautenticacion, conIncorrecta.Mensaje);
+        Assert.True((await ConfigAsync()).ModoSimulacion);
+        Assert.All(await EventosAsync(), e => Assert.Contains("usuario bloqueado por un administrador", e.Detalle));
+        Assert.Equal(0, (await UsuarioActualAsync()).AccessFailedCount);
     }
 
     [Fact]

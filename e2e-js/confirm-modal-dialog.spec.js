@@ -2,7 +2,7 @@
 /**
  * GLOB-02A — confirmador global sobre <dialog> nativo.
  *
- * Sin app ni base: carga el partial, csp-actions.js, shared-ui.js, proveedor-modal-base.js y tailwind.css reales en una página sintética.
+ * Sin app ni base: carga el partial, csp-actions.js, shared-ui.js, modal-form-base.js y tailwind.css reales en una página sintética.
  *
  * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js confirm-modal-dialog
  * Otros motores:  agregar --browser=firefox  o  --browser=webkit

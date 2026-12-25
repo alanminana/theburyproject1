@@ -7,7 +7,12 @@
 
     // La edición exige proveedores.update en ProveedorController; sin el permiso no se ofrece ni el botón ni el drawer.
     var puedeEditar = User.TienePermiso("proveedores", "update");
+    // DEF-008: órdenes (cantidad y total) solo con ordenescompra.view; cheques vigentes solo con cheques.view. El controlador ya no
+    // manda esos datos sin el permiso.
     var puedeVerOrdenes = User.TienePermiso("ordenescompra", "view");
+    var puedeVerCheques = User.TienePermiso("cheques", "view");
+    // DEF-008: sin alguno de esos permisos hay menos indicadores; la grilla ancha toma tantas columnas como tarjetas.
+    var columnasIndicadores = (1 + (puedeVerOrdenes ? 2 : 0) + (puedeVerCheques ? 1 : 0)) switch { >= 4 => "xl:grid-cols-4", 3 => "xl:grid-cols-3", _ => (string?)null };
     var puedeVerCuentaCorriente = User.TienePermiso("cuentasporpagar", "view");
     // El producto se edita en el modal del Catálogo (cotizaciones.view abre el Catálogo; productos.view carga el producto; productos.edit lo exige el guardado).
     var puedeEditarProductos = User.TienePermiso("productos", "view") && User.TienePermiso("productos", "edit") && User.TienePermiso("cotizaciones", "view");
@@ -49,22 +54,31 @@
     @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, id = Model.Id })
 
     <section aria-label="Indicadores del proveedor">
-        <dl class="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <div class="card-erp-metric">
-                <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Órdenes de compra</dt>
-                <dd class="mt-2 text-2xl font-black text-white">@Model.TotalOrdenesCompra</dd>
-                <dd class="mt-1 text-xs text-slate-400">registradas</dd>
-            </div>
-            <div class="card-erp-metric">
-                <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Cheques vigentes</dt>
-                <dd class="mt-2 text-2xl font-black text-white">@Model.ChequesVigentes</dd>
-                <dd class="mt-1 text-xs text-slate-400">sin cobrar ni anular</dd>
-            </div>
-            <div class="card-erp-metric">
-                <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Total en órdenes</dt>
-                <dd class="mt-2 text-2xl font-black text-white">$@Model.TotalDeuda.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))</dd>
-                <dd class="mt-1 text-xs text-slate-400">sin contar las canceladas</dd>
-            </div>
+        <dl class="grid grid-cols-2 gap-3 @columnasIndicadores">
+            @if (puedeVerOrdenes)
+            {
+                <div class="card-erp-metric" data-prov-indicador="ordenes">
+                    <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Órdenes de compra</dt>
+                    <dd class="mt-2 text-2xl font-black text-white">@Model.TotalOrdenesCompra</dd>
+                    <dd class="mt-1 text-xs text-slate-400">registradas</dd>
+                </div>
+            }
+            @if (puedeVerCheques)
+            {
+                <div class="card-erp-metric" data-prov-indicador="cheques">
+                    <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Cheques vigentes</dt>
+                    <dd class="mt-2 text-2xl font-black text-white">@Model.ChequesVigentes</dd>
+                    <dd class="mt-1 text-xs text-slate-400">sin cobrar ni anular</dd>
+                </div>
+            }
+            @if (puedeVerOrdenes)
+            {
+                <div class="card-erp-metric" data-prov-indicador="total-ordenes">
+                    <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Total en órdenes</dt>
+                    <dd class="mt-2 text-2xl font-black text-white">$@Model.TotalDeuda.ToString("N2", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))</dd>
+                    <dd class="mt-1 text-xs text-slate-400">sin contar las canceladas</dd>
+                </div>
+            }
             <div class="card-erp-metric">
                 <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Cobertura</dt>
                 <dd class="mt-2 text-2xl font-black text-white">@Model.CategoriasAsociadas.Count</dd>
@@ -231,7 +245,7 @@
 @section Scripts {
     <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
     <script src="~/js/proveedor-product-picker.js" asp-append-version="true"></script>
-    <script src="~/js/proveedor-modal-base.js" asp-append-version="true"></script>
+    <script src="~/js/modal-form-base.js" asp-append-version="true"></script>
     <script src="~/js/proveedor-module.js" asp-append-version="true"></script>
     <script src="~/js/proveedor-detalles.js" asp-append-version="true"></script>
     <script src="~/js/proveedor-editar-modal.js" asp-append-version="true"></script>

@@ -1045,7 +1045,6 @@ else
                     {
                         @foreach (var doc in Model.Documentos)
                         {
-                            var esPendiente = doc.Estado == EstadoDocumento.Pendiente;
                             var esVerificado = doc.Estado == EstadoDocumento.Verificado;
                             <div class="doc-row">
                                 <div class="doc-ic"><span class="material-symbols-outlined">description</span></div>
@@ -1055,26 +1054,26 @@ else
                                 </div>
                                 <span class="chip @DocumentoChip(doc)"><span class="material-symbols-outlined">@DocumentoIcon(doc)</span>@doc.EstadoNombre</span>
                                 <div class="flex items-center gap-1">
-                                    <a asp-controller="DocumentoCliente" asp-action="Descargar" asp-route-id="@doc.Id" class="btn btn-ghost btn-sm" title="Ver documento"><span class="material-symbols-outlined">download</span></a>
-                                    @if (esPendiente && puedeVerificarDocs)
+                                    <a asp-controller="DocumentoCliente" asp-action="Descargar" asp-route-id="@doc.Id" class="btn btn-ghost btn-sm" title="Ver documento" aria-label="Ver @doc.TipoDocumentoNombre"><span class="material-symbols-outlined" aria-hidden="true">download</span></a>
+                                    @if (puedeVerificarDocs && TheBuryProject.Services.DocumentoClienteService.PuedeVerificarse(doc.Estado))
                                     {
                                         <form asp-controller="DocumentoCliente" asp-action="Verificar" asp-route-id="@doc.Id" asp-route-returnUrl="@returnToDocumentacion" method="post">
                                             @Html.AntiForgeryToken()
-                                            <button type="submit" class="btn btn-ghost btn-sm" title="Aprobar documento"><span class="material-symbols-outlined">task_alt</span></button>
+                                            <button type="submit" class="btn btn-ghost btn-sm" title="Aprobar documento" aria-label="Aprobar @doc.TipoDocumentoNombre"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span></button>
                                         </form>
                                     }
-                                    @if (esPendiente && puedeRechazarDocs)
+                                    @if (puedeRechazarDocs && TheBuryProject.Services.DocumentoClienteService.PuedeRechazarse(doc.Estado))
                                     {
                                         <form asp-controller="DocumentoCliente" asp-action="Rechazar" asp-route-id="@doc.Id" asp-route-returnUrl="@returnToDocumentacion" method="post" data-cliente-reject-form>
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="motivo" class="motivo-hidden" />
-                                            <button type="submit" class="btn btn-ghost btn-sm" title="Rechazar documento"><span class="material-symbols-outlined">block</span></button>
+                                            <button type="submit" class="btn btn-ghost btn-sm" title="Rechazar documento" aria-label="Rechazar @doc.TipoDocumentoNombre"><span class="material-symbols-outlined" aria-hidden="true">block</span></button>
                                         </form>
                                     }
                                     @if (!esVerificado && puedeReemplazarDocs)
                                     {
-                                        <button type="button" data-cliente-upload-open data-tipo-documento-value="@((int)doc.TipoDocumento)" data-tipo-documento-label="@doc.TipoDocumentoNombre" data-replace-id="@doc.Id" class="btn btn-ghost btn-sm" title="Reemplazar archivo">
-                                            <span class="material-symbols-outlined">upload</span>
+                                        <button type="button" data-cliente-upload-open data-tipo-documento-value="@((int)doc.TipoDocumento)" data-tipo-documento-label="@doc.TipoDocumentoNombre" data-replace-id="@doc.Id" class="btn btn-ghost btn-sm" title="Reemplazar archivo" aria-label="Reemplazar el archivo de @doc.TipoDocumentoNombre">
+                                            <span class="material-symbols-outlined" aria-hidden="true">upload</span>
                                         </button>
                                     }
                                 </div>
@@ -1506,6 +1505,8 @@ else
     <partial name="_ActualizarDatosClienteModal" />
     <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
     <script src="~/js/cliente-index.js" asp-append-version="true"></script>
+    @* TheBury.capaModal: foco de vuelta y fondo inerte en los paneles de garante, puntaje manual y documentos. *@
+    <script src="~/js/modal-form-base.js" asp-append-version="true"></script>
     <script src="~/js/cliente-details.js" asp-append-version="true"></script>
     <script src="~/js/cliente-garante.js" asp-append-version="true"></script>
     <script src="~/js/cliente-referencias.js" asp-append-version="true"></script>

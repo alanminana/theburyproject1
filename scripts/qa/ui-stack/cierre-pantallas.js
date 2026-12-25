@@ -39,7 +39,7 @@ async function login(page, user, pass) {
 async function axe(page) {
   await page.evaluate(() => document.fonts && document.fonts.ready).catch(() => {});
   await page.evaluate(AXE_SRC);
-  return page.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'best-practice'] } })).violations.map((v) => `${v.id} x${v.nodes.length}`));
+  return page.evaluate(async () => (await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'] } })).violations.map((v) => `${v.id} x${v.nodes.length}`));
 }
 async function medir(page, rol, ruta, etiqueta) {
   const errores = []; const h = (e) => errores.push(String(e.message).slice(0, 100)); page.on('pageerror', h);

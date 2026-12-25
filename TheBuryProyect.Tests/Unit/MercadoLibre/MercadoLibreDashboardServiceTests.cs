@@ -449,15 +449,69 @@ public class MercadoLibreDashboardServiceTests
 
         var vm = await servicio.GetDashboardAsync();
 
+        // DEF-009 / N-28: los retenidos tienen su propio contador y ya no suman como procesados.
         Assert.Equal(2, vm.Webhooks.Recibidos);
-        Assert.Equal(2, vm.Webhooks.Procesados);
+        Assert.Equal(2, vm.Webhooks.RetenidosSimulacion);
+        Assert.Equal(0, vm.Webhooks.Procesados);
         Assert.Equal(0, vm.Webhooks.ConError);
         Assert.Equal(0, vm.Webhooks.Pendientes);
+        Assert.Equal(0, vm.Webhooks.Informativos);
+        Assert.DoesNotContain(vm.Alertas, a => a.Titulo == "Webhooks con error");
+    }
+
+    private static MercadoLibreWebhookEvent Webhook(string topic, bool procesado, string? nota, int intentos = 0) => new()
+    {
+        Topic = topic, Resource = $"/{topic}/{Guid.NewGuid():N}", MeliUserId = 1, RawBody = "{}",
+        Procesado = procesado, ProcesadoUtc = procesado ? DateTime.UtcNow : null,
+        IntentosProcesamiento = intentos, ErrorProcesamiento = nota
+    };
+
+    [Fact]
+    public async Task Dashboard_un_webhook_en_reintento_es_pendiente_y_no_error()
+    {
+        // DEF-009 / N-28: antes este evento contaba como error y disparaba la alerta; todavía puede salir bien en el próximo intento.
+        var (servicio, factory) = BuildServicio();
+        var cuentaId = await SembrarCuentaAsync(factory);
+        await SembrarConfigAsync(factory, true, cuentaId);
+        await using (var ctx = factory.CreateDbContext())
+        {
+            ctx.MercadoLibreWebhookEvents.AddRange(
+                Webhook("questions", true, MercadoLibreVerificacionWebhook.NotaModoSimulacion),
+                Webhook("orders_v2", false, "Error de red simulado", intentos: 1));
+            await ctx.SaveChangesAsync();
+        }
+
+        var vm = await servicio.GetDashboardAsync();
+
+        Assert.Equal(1, vm.Webhooks.Pendientes);
+        Assert.Equal(0, vm.Webhooks.ConError);
+        Assert.Equal(0, vm.Webhooks.ReintentosAgotados);
         Assert.DoesNotContain(vm.Alertas, a => a.Titulo == "Webhooks con error");
     }
 
     [Fact]
-    public async Task Dashboard_sigue_contando_los_webhooks_que_fallaron()
+    public async Task Dashboard_sigue_contando_los_webhooks_que_agotaron_los_reintentos()
+    {
+        var (servicio, factory) = BuildServicio();
+        var cuentaId = await SembrarCuentaAsync(factory);
+        await SembrarConfigAsync(factory, true, cuentaId);
+        await using (var ctx = factory.CreateDbContext())
+        {
+            ctx.MercadoLibreWebhookEvents.Add(
+                Webhook("orders_v2", true, "Error de red simulado", intentos: MercadoLibreWebhookProcessor.MaxIntentos));
+            await ctx.SaveChangesAsync();
+        }
+
+        var vm = await servicio.GetDashboardAsync();
+
+        Assert.Equal(1, vm.Webhooks.ConError);
+        Assert.Equal(1, vm.Webhooks.ReintentosAgotados);
+        Assert.Equal(0, vm.Webhooks.Pendientes);
+        Assert.Contains(vm.Alertas, a => a.Severidad == MercadoLibreAlertaSeveridad.Error && a.Titulo == "Webhooks con error" && a.Contador == 1);
+    }
+
+    [Fact]
+    public async Task Dashboard_separa_cada_estado_de_webhook_en_su_contador()
     {
         var (servicio, factory) = BuildServicio();
         var cuentaId = await SembrarCuentaAsync(factory);
@@ -465,25 +519,49 @@ public class MercadoLibreDashboardServiceTests
         await using (var ctx = factory.CreateDbContext())
         {
             ctx.MercadoLibreWebhookEvents.AddRange(
-                new MercadoLibreWebhookEvent
-                {
-                    Topic = "questions", Resource = "/questions/1", MeliUserId = 1, RawBody = "{}",
-                    Procesado = true, ProcesadoUtc = DateTime.UtcNow,
-                    ErrorProcesamiento = MercadoLibreVerificacionWebhook.NotaModoSimulacion
-                },
-                new MercadoLibreWebhookEvent
-                {
-                    Topic = "orders_v2", Resource = "/orders/3", MeliUserId = 1, RawBody = "{}",
-                    Procesado = false, IntentosProcesamiento = 1,
-                    ErrorProcesamiento = "Error de red simulado"
-                });
+                Webhook("orders_v2", true, null),                                       // procesado con acción
+                Webhook("items", true, null, intentos: 2),                              // salió bien al tercer intento
+                Webhook("messages", true, MercadoLibreVerificacionWebhook.NotaModoSimulacion),
+                Webhook("orders_v2", false, null),                                      // en la cola
+                Webhook("questions", false, MercadoLibreWebhookProcessor.NotaReencolado), // reencolado al pasar a modo real
+                Webhook("shipments", false, "HTTP 503", intentos: 3),                   // esperando reintento
+                Webhook("orders_v2", true, "HTTP 503", intentos: 5),                    // agotó los reintentos
+                Webhook("orders_v2", true, "Importación automática de órdenes desactivada en configuración."),
+                Webhook("claims", true, "Claim almacenado. Gestión de claims/reclamos: revisar manualmente en Mercado Libre."),
+                Webhook("questions", true, "Sin cuenta ML activa que coincida con el user_id del evento."));
             await ctx.SaveChangesAsync();
         }
 
-        var vm = await servicio.GetDashboardAsync();
+        var w = (await servicio.GetDashboardAsync()).Webhooks;
 
-        Assert.Equal(1, vm.Webhooks.ConError);
-        Assert.Contains(vm.Alertas, a => a.Severidad == MercadoLibreAlertaSeveridad.Error && a.Titulo == "Webhooks con error");
+        Assert.Equal(10, w.Recibidos);
+        Assert.Equal(2, w.Procesados);
+        Assert.Equal(1, w.RetenidosSimulacion);
+        Assert.Equal(3, w.Pendientes);
+        Assert.Equal(1, w.ConError);
+        Assert.Equal(3, w.Informativos);
+        Assert.Equal(w.Recibidos, w.Procesados + w.RetenidosSimulacion + w.Pendientes + w.ConError + w.Informativos);
+        Assert.Equal(1, w.ReintentosAgotados);
+    }
+
+    [Theory]
+    [InlineData(false, null, 0, MercadoLibreWebhookEstado.PendienteOReintento)]
+    [InlineData(false, "HTTP 503", 4, MercadoLibreWebhookEstado.PendienteOReintento)]
+    [InlineData(true, "HTTP 503", 5, MercadoLibreWebhookEstado.Error)]
+    [InlineData(true, "HTTP 503", 6, MercadoLibreWebhookEstado.Error)]
+    [InlineData(true, null, 0, MercadoLibreWebhookEstado.Procesado)]
+    [InlineData(true, "", 1, MercadoLibreWebhookEstado.Procesado)]
+    [InlineData(true, "Tópico 'x' sin handler; evento almacenado.", 0, MercadoLibreWebhookEstado.Informativo)]
+    public void Clasificacion_de_webhooks(bool procesado, string? nota, int intentos, MercadoLibreWebhookEstado esperado) =>
+        Assert.Equal(esperado, MercadoLibreWebhookClasificacion.Clasificar(procesado, nota, intentos));
+
+    [Fact]
+    public void Clasificacion_la_nota_de_simulacion_es_retenido()
+    {
+        Assert.Equal(MercadoLibreWebhookEstado.RetenidoSimulacion,
+            MercadoLibreWebhookClasificacion.Clasificar(true, MercadoLibreVerificacionWebhook.NotaModoSimulacion, 0));
+        Assert.Equal(MercadoLibreWebhookEstado.PendienteOReintento,
+            MercadoLibreWebhookClasificacion.Clasificar(false, MercadoLibreWebhookProcessor.NotaReencolado, 0));
     }
 
     // ------------------------------------------------------------------

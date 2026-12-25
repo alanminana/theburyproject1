@@ -47,9 +47,12 @@ INSERT @c VALUES
  (8,  N'UNI-08', N'INCONSISTENCIA', N'Linea vigente que apunta a una unidad dada de baja logica'),
  (9,  N'UNI-09', N'INCONSISTENCIA', N'Unidad cuyo estado no coincide con el estado nuevo de su ultimo movimiento, o sin movimientos'),
  (10, N'UNI-10', N'INCONSISTENCIA', N'Unidad en estado Reservada (ningun flujo vigente usa ese estado)'),
- (11, N'UNI-11', N'INCONSISTENCIA', N'Producto con numero de serie con mas unidades EnStock que stock actual'),
+ (11, N'UNI-11', N'INCONSISTENCIA', N'Producto (con numero de serie o flexible) con mas unidades EnStock que stock actual'),
  (12, N'UNI-12', N'REVISAR',        N'Unidad EnStock que conserva vinculo de venta, cliente o fecha de venta (puede venir de una reparacion finalizada)'),
  (13, N'UNI-13', N'REVISAR',        N'Producto con numero de serie con stock actual mayor que sus unidades EnStock (stock sin unidad identificada)');
+-- N-12: UNI-11 incluye los productos flexibles (RequiereNumeroSerie = 0), donde podia quedar un residuo de DEF-001: cada unidad
+-- EnStock tambien suma en el stock actual, asi que mas unidades que stock es inconsistente en los dos modos. UNI-13 sigue solo
+-- para los de numero de serie: en un flexible, stock sin unidad identificada es el stock no trazado y es legitimo.
 
 -- UNI-01: ocupada por una venta o linea eliminada.
 INSERT @d
@@ -151,15 +154,17 @@ SELECT N'UNI-10', u.Id, u.CodigoInternoUnidad, u.ProductoId, u.Estado, u.VentaDe
 FROM ProductoUnidades u
 WHERE u.IsDeleted = 0 AND u.Estado = 1;
 
--- UNI-11 y UNI-13: stock actual frente a unidades EnStock, solo productos con numero de serie.
+-- UNI-11 y UNI-13: stock actual frente a unidades EnStock. UNI-11 en todo producto; UNI-13 solo con numero de serie (N-12).
 INSERT @d
 SELECT CASE WHEN s.EnStock > p.StockActual THEN N'UNI-11' ELSE N'UNI-13' END,
        NULL, NULL, p.Id, NULL, NULL, NULL, NULL, NULL,
-       CONCAT(N'stock actual ', p.StockActual, N', unidades EnStock ', s.EnStock)
+       CONCAT(N'stock actual ', p.StockActual, N', unidades EnStock ', s.EnStock,
+              CASE WHEN p.RequiereNumeroSerie = 1 THEN N'' ELSE N' (producto flexible)' END)
 FROM Productos p
 CROSS APPLY (SELECT COUNT(*) AS EnStock FROM ProductoUnidades u
              WHERE u.ProductoId = p.Id AND u.IsDeleted = 0 AND u.Estado = 0) s
-WHERE p.IsDeleted = 0 AND p.RequiereNumeroSerie = 1 AND s.EnStock <> p.StockActual;
+WHERE p.IsDeleted = 0
+  AND (s.EnStock > p.StockActual OR (p.RequiereNumeroSerie = 1 AND s.EnStock < p.StockActual));
 
 -- UNI-12: EnStock con restos de una venta.
 INSERT @d
