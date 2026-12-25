@@ -53,7 +53,7 @@
   "sin-internet.spec.js": 2,
   "ticket-panel-fechas.spec.js": 3,
   "usuarios-lote-filtrado.spec.js": 3,
-  "usuarios-ui4.spec.js": 14,
+  "usuarios-ui4.spec.js": 17,
   "validacion-cliente.spec.js": 3,
   "venta-descuento-general.spec.js": 5,
   "venta-origen-stock-advertencia.spec.js": 3,

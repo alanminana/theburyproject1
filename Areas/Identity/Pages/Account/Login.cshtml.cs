@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Services.Interfaces;
 
@@ -29,6 +30,9 @@ namespace TheBuryProject.Areas.Identity.Pages.Account
         internal static readonly TimeSpan VentanaAuditoriaAcceso = TimeSpan.FromMinutes(5);
         internal const string AccionAuditoria2FANoDisponible = "Login2FANoDisponible";
         internal const string Mensaje2FANoDisponible = "No se pudo ingresar con esta cuenta. Contactá al administrador.";
+        /// <summary>DEF-011: «Bloqueo» es el automático por intentos; un intento sobre una cuenta bloqueada por un administrador va aparte.</summary>
+        internal const string AccionAuditoriaBloqueoPorIntentos = "Bloqueo";
+        internal const string AccionAuditoriaIngresoConBloqueoAdministrativo = "IngresoConBloqueoAdministrativo";
 
         public LoginModel(
             SignInManager<ApplicationUser> signInManager,
@@ -231,8 +235,16 @@ namespace TheBuryProject.Areas.Identity.Pages.Account
 
                 if (result.IsLockedOut)
                 {
-                    _logger.LogWarning("Cuenta bloqueada: {UserId}", idUsuario);
-                    await RegistrarAccesoAsync("Bloqueo", idUsuario, "Cuenta bloqueada por intentos fallidos");
+                    // DEF-011: antes todo bloqueo se registraba «por intentos fallidos», también el de un administrador.
+                    var finBloqueo = usuarioIntento == null ? null : await _userManager.GetLockoutEndDateAsync(usuarioIntento);
+                    var tipo = BloqueoUsuario.Clasificar(finBloqueo, DateTimeOffset.UtcNow, _userManager.Options.Lockout.DefaultLockoutTimeSpan);
+                    _logger.LogWarning("Cuenta bloqueada ({Tipo}): {UserId}", tipo, idUsuario);
+                    if (tipo == TipoBloqueoUsuario.Administrativo)
+                        await RegistrarAccesoAsync(AccionAuditoriaIngresoConBloqueoAdministrativo, idUsuario,
+                            $"Intento de ingreso con la cuenta bloqueada por un administrador. Vigencia: {BloqueoUsuario.Vigencia(finBloqueo)}.");
+                    else
+                        await RegistrarAccesoAsync(AccionAuditoriaBloqueoPorIntentos, idUsuario,
+                            $"Cuenta bloqueada por intentos fallidos. Vigencia: {BloqueoUsuario.Vigencia(finBloqueo)}.");
 
                     // R-D4 (decisión del propietario, 2026-12-15): el aviso de bloqueo confirmaría que la cuenta existe. Solo lo ve
                     // quien escribió la contraseña correcta; con una incorrecta, el mismo mensaje que un usuario inexistente. El

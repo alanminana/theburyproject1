@@ -943,7 +943,8 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | Delete | GET | C:usuarios.view & M:usuarios.delete | Authorize() |
 | DeleteConfirmed | POST | C:usuarios.view & M:usuarios.delete | Authorize() |
 | Desactivar | POST | C:usuarios.view & M:usuarios.delete | Authorize() |
-| Desbloquear | POST | C:usuarios.view & M:usuarios.update | Authorize() |
+| Desbloquear | GET | C:usuarios.view & M:usuarios.update | Authorize() |
+| DesbloquearConfirmado | POST | C:usuarios.view & M:usuarios.update | Authorize() |
 | Details | GET | C:usuarios.view | Authorize() |
 | Reactivar | POST | C:usuarios.view & M:usuarios.delete | Authorize() |
 

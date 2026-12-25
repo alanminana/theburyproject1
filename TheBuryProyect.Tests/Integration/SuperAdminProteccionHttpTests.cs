@@ -87,7 +87,7 @@ public class SuperAdminProteccionHttpTests : IClassFixture<CustomWebApplicationF
         // Un SuperAdmin ya bloqueado (por otro SuperAdmin) tampoco lo desbloquea un no-SuperAdmin.
         await BloquearEnBdAsync(_super2Id);
         var desbloquear = await client.PostAsync("/Usuarios/Desbloquear", Form(
-            ("__RequestVerificationToken", token), ("id", _super2Id)));
+            ("__RequestVerificationToken", token), ("id", _super2Id), ("motivo", "intento")));
         Assert.True(desbloquear.StatusCode is HttpStatusCode.Found or HttpStatusCode.Forbidden);
         Assert.NotNull((await EstadoAsync(_super2Id)).LockoutEnd);
 
@@ -156,7 +156,7 @@ public class SuperAdminProteccionHttpTests : IClassFixture<CustomWebApplicationF
             ("__RequestVerificationToken", token), ("UserId", _normalId), ("UserName", $"normal_{_sfx}"), ("MotivoBloqueo", "x")));
         Assert.Equal(HttpStatusCode.OK, bloquear.StatusCode);
         Assert.NotNull((await EstadoAsync(_normalId)).LockoutEnd);
-        await client.PostAsync("/Usuarios/Desbloquear", Form(("__RequestVerificationToken", token), ("id", _normalId)));
+        await client.PostAsync("/Usuarios/Desbloquear", Form(("__RequestVerificationToken", token), ("id", _normalId), ("motivo", "x")));
         Assert.Null((await EstadoAsync(_normalId)).LockoutEnd);
 
         // Otro SuperAdmin, existiendo uno más utilizable (el actor): se puede.
@@ -417,7 +417,7 @@ public class SuperAdminProteccionHttpTests : IClassFixture<CustomWebApplicationF
 
         var otro = _factory.CreateClientWithUserId(_super2Id);
         var token2 = await TokenAsync(otro);
-        await otro.PostAsync("/Usuarios/Desbloquear", Form(("__RequestVerificationToken", token2), ("id", _super1Id)));
+        await otro.PostAsync("/Usuarios/Desbloquear", Form(("__RequestVerificationToken", token2), ("id", _super1Id), ("motivo", "recuperación")));
         Assert.Null((await EstadoAsync(_super1Id)).LockoutEnd);
         Assert.Equal(2, await ContarSuperAdminActivosAsync());
     }
