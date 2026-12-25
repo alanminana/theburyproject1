@@ -31,11 +31,13 @@ push a main / pull_request
         ├── compose-validate (ubuntu) ── docker compose config --quiet (normal / dev / tools / monitoring) → pruebas de scripts de instalacion, despliegue, respaldo y monitor
         ├── network-security (ubuntu) ── firewall/CA/Tailscale con Docker efimero y el bootstrap real
         ├── secret-scan (ubuntu) ── gitleaks sobre los commits NUEVOS del push/PR
-        ├── windows-scripts (windows, obligatorio en el workflow) ── pruebas simuladas de scripts/install/*.ps1
+        └── windows-scripts (windows, obligatorio en el workflow) ── pruebas simuladas de scripts/install/*.ps1
+
+push a main / workflow_dispatch (windows-paridad.yml)
         └── build-test-windows (windows, informativo, no bloquea) ── restore → build → test
 ```
 
-Los ocho jobs corren en paralelo (no hay dependencias `needs` entre ellos): ningun gate espera a
+Los siete jobs de `ci.yml` corren en paralelo (no hay dependencias `needs` entre ellos): ningun gate espera a
 otro innecesariamente. Los cinco obligatorios de `main` son `build-test`, `docker-build`, `compose-validate`, `secret-scan` y `test`
 (este ultimo, de `playwright.yml`).
 
@@ -53,7 +55,7 @@ las cuatro suites SQL (`fin-dev-sqlserver`, `fin-s-002-sqlserver`, `sec-configur
 | `compose-validate` | Valida sintaxis de `docker-compose.yml` (+ overlay dev, profile `tools`, monitoring) y corre las pruebas de scripts sin Docker real: respaldo (`test-hardening.sh` y afines), lector del `.env` con la sintaxis de Compose (`scripts/lib/test-dotenv.sh`), preflight (`test-preflight-*.sh`, incluido `test-preflight-instalacion.sh`), instalador (`test-install.sh`), `verificar-servidor.sh`, `cerrar-credito-inicial.py`, monitor (`test_monitor.py`, `test_status_chain.py`, `test-instalar-instancia.sh`, `test-instalar-servicio.sh`) | Si |
 | `frontend-css` | `npm run css:check`: el CSS compilado de Tailwind coincide con su fuente | Si en el workflow |
 | `secret-scan` | Detecta secretos nuevos en los commits del push/PR (no re-escanea todo el historial) | Si |
-| `build-test-windows` | Paridad informativa en Windows (build + tests .NET) | No (`continue-on-error: true`) |
+| `build-test-windows` | Paridad informativa en Windows (build + tests .NET), en `windows-paridad.yml`. Corre en cada push a `main` y a pedido (`workflow_dispatch`), no en las PR: repite la suite completa (~25 min de runner). Para un cambio sensible a Windows (rutas, cultura, procesos), lanzarlo a mano sobre la rama. Vive aparte de `ci.yml` para que lanzarlo a mano no re-emita los checks obligatorios (`secret-scan` con otro rango de commits) sobre el SHA de una PR | No (no es check obligatorio) |
 | `windows-scripts` | Pruebas simuladas de los scripts de Windows (acceso, `Check-ErpHealth`, instalador, CA) y del lanzador local (28 casos, desde el 2026-11-27; usa el SDK de `global.json`) | **Si en el workflow** (sin `continue-on-error`); en la rama protegida solo si se agrega a los required checks |
 | `network-security` | P-05: firewall/CA/Tailscale con Docker efimero; desde el 2026-11-27, falla cerrada y vigilancia del firewall con el bootstrap y el systemd reales del runner (reinicia Docker; limite 25 min). Evaluacion para exigirlo: [ci-checks-obligatorios-evaluacion.md](ci-checks-obligatorios-evaluacion.md) | Falla el workflow; no esta en los required checks |
 
@@ -250,27 +252,56 @@ test            # workflow "Playwright Tests"
 
 Son cinco los checks obligatorios vigentes en `main` (verificado con `gh api repos/:owner/:repo/branches/main/protection/required_status_checks`).
 
-`build-test-windows` **no** deberia ser required check (es informativo, `continue-on-error: true`).
+`build-test-windows` **no** deberia ser required check (es informativo; desde el 2026-12-25 vive en `windows-paridad.yml` y no corre en las PR).
 
 ## Politica de integracion por tandas
 
 Cada push a una rama con PR abierta dispara `ci.yml` y `playwright.yml` completos. Para reducir minutos sin tocar gates: pruebas focalizadas locales, commits locales intermedios (permitidos), una revision de Codex por tanda, **una PR por tanda compatible** (planificada de antemano y amplia, con varios modulos compatibles cuando sea viable; sin PR por agente, modulo, correccion menor ni solo documental), suite completa local solo por riesgo o cierre de fase, y un unico push de la tanda consolidada y validada (mientras corre el CI se avanza en tareas independientes); excepciones: vulnerabilidad urgente, bloqueo operativo y cambios con rollback independiente; el CI completo corre sobre el commit final. Los cinco checks obligatorios nunca se omiten y, si cambia el commit, se esperan los del nuevo SHA. Procedimiento y diagnostico de fallos: `.claude/skills/integracion-por-tandas/SKILL.md`; autorizaciones: `AGENTS.md`.
 
-## Optimizacion de tiempos (propuestas, sin aplicar)
+## Optimizacion de tiempos
+
+### Aplicado el 2026-12-25
+
+Medicion previa (PR #445, dos corridas): unos 40 min de reloj por push. El camino critico era `fin-dev-sqlserver` (37 min), despues
+`playwright.yml` (~25 min con todos sus pasos), `build-test` (24,5 min) y `build-test-windows` (~25 min, repitiendo la suite).
+
+| Cambio | Causa medida | Efecto |
+|---|---|---|
+| Las colecciones seriales HTTP arrancan primero (`ColeccionesSerialesPrimero`, `[assembly: TestCollectionOrderer]`) | En el runner hay 4 hilos; con el orden por defecto `HttpIntegration.4` (67 clases, en serie y en orden alfabetico) arrancaba en el minuto 8 y corria sola los ultimos 7 de los 21 minutos de pruebas | Junto con el reparto: en local (18 nucleos) la suite completa paso de 15:14 a 12:22, sin fallas (13.050 pruebas) |
+| Reparto de las clases HTTP pesadas entre las cuatro particiones | `.4` tenia `AutorizacionPorRolCajaVentaMercadoLibre`, `PerfilesPorRolQa` y `RolesReservados`: 5,3 min seguidos aun en una maquina de 18 nucleos | Las cuatro particiones quedan en ~5,3 min de trabajo serial cada una (antes `.4` tenia 7,7 y `.1` 2,9); se movieron 7 clases |
+| La factory de pruebas hashea las claves con 1 iteracion (`PasswordHasherOptions`) | Identity usa PBKDF2 de 100.000 iteraciones en cada alta de usuario: las tres clases de arriba bajaron de 5,2 a 3,0 min solo con esto | Menos CPU en toda la suite; produccion no cambia |
+| `build-test-windows` pasa a `windows-paridad.yml`: push a `main` y `workflow_dispatch` (propuesta 2) | Informativo y repetia las 13.048 pruebas en cada push de PR. No se agrega `workflow_dispatch` a `ci.yml`: re-emitiria `secret-scan` sobre el SHA de una PR mirando solo el ultimo commit | ~25 min de runner menos por push |
+| `fin-dev-sqlserver` en cuatro jobs: RCSI 0/1 por mitad A/B (`sqlserver-concurrencia (0, A)`, etc.) | 23 invocaciones de `dotnet test` en serie, cada una con su arranque | De 37 min a la mitad; cada mitad conserva sus verificaciones «no omitidos» |
+
+Sin cambios: los cinco checks obligatorios, sus nombres y lo que verifican. La duracion real se mide en la primera PR posterior.
+
+Queda abierto en las pruebas .NET: la primera prueba de cada grupo HTTP tarda ~7 min en local (3 a 8 en el CI) y todas terminan
+cuando se vacian las ~600 colecciones cortas. No es el arranque del host (sacar el contexto de sincronizacion en `CreateHost` no
+cambio nada, 12:49): la hipotesis es que cada `await` de esas pruebas vuelve a la cola de xUnit 2.5 (algoritmo agresivo,
+`maxParallelThreads` = nucleos) detras de todas las colecciones activas. Probarlo exige tocar la concurrencia de toda la suite
+(`maxParallelThreads` o actualizar xUnit a 2.8+ con `parallelAlgorithm`), con el antecedente de inanicion de CPU registrado en
+`HttpIntegrationCollection`: va en un lote propio, medido.
+
+Siguiente candidato: `playwright.yml` (~25 min, check `test`). Sus pasos largos son gates (recorrido CSP por roles y navegadores 6,7 min,
+suite E2E 5,6 min, harness 3,3 min); sacarlos del job obligatorio debilitaria el control. Lo que queda sin tocar gates: superponer la
+compilacion de `TheBuryProyect.Tests` (3 min) con el build de la imagen (3,6 min) y reusar la cache `type=gha` de `docker-build`
+(propuestas 3 y 4).
+
+### Propuestas (2026-11-14)
 
 Auditoria de `ci.yml` y `playwright.yml` (2026-11-14). Ya existen: `concurrency` con `cancel-in-progress`, cache NuGet, cache `type=gha` de Docker en `docker-build`. Ninguna propuesta se aplica sin evaluarla; las que cambian cuando corre un check requerido deben preservar un estado verde real (un check requerido que no corre queda `Pending` y bloquea el merge).
 
 | # | Propuesta | Ahorro estimado | Riesgo / condicion |
 |---|---|---|---|
 | 1 | `playwright.yml`: cache de `~/.npm` (`setup-node` con `cache: npm`) y de browsers de Playwright (`~/.cache/ms-playwright`, clave por `package-lock.json`) | 1-3 min por corrida | Bajo; no toca checks requeridos |
-| 2 | `build-test-windows` (informativo, 8,7-14,5 min, `continue-on-error`): correrlo solo en `push` a `main` y `workflow_dispatch`, no en cada PR | 9-14 min de runner por push de PR | Bajo: no es check requerido; se pierde paridad Windows en PR |
+| 2 | **Aplicada el 2026-12-25.** `build-test-windows` (informativo, 8,7-14,5 min, `continue-on-error`): correrlo solo en `push` a `main` y `workflow_dispatch`, no en cada PR | 9-14 min de runner por push de PR | Bajo: no es check requerido; se pierde paridad Windows en PR |
 | 3 | `playwright.yml`: cache de capas Docker de la imagen `app` (`type=gha`) en lugar de `compose up --build` sin cache | varios min | Medio: ajustar el overlay compose |
 | 4 | `playwright.yml` recompila `TheBuryProyect.Tests` en Release aunque `ci.yml` ya lo hizo: compartir `obj/bin` por cache con clave por `hashFiles` de fuentes, o unir en un workflow con `needs` | 1-2 min | Medio: workflows distintos |
 | 5 | Particionar los tests .NET en 2 jobs paralelos con `--filter` | segun suite (~6000 tests) | Medio: nuevos nombres de job obligan a actualizar la proteccion de `main` (consulta previa) |
 | 6 | `paths-ignore` para `docs/**` y `*.md` | evita CI completo en PRs documentales | **Alto**: requiere un job "gate" que siempre reporte los cinco nombres; consulta previa por tocar la proteccion de `main` |
 | 7 | PRs en Draft sin CI (`draft == false` + `ready_for_review`) | elimina corridas durante el desarrollo | **Alto**: mismo problema de checks pendientes; la politica de tandas (un push por tanda) logra casi lo mismo sin tocar workflows |
 
-Recomendacion: aplicar primero 1 y 2 (bajo riesgo, en una PR propia) y decidir 5-7 con el propietario.
+Recomendacion: aplicar primero 1 y 2 (bajo riesgo, en una PR propia) y decidir 5-7 con el propietario. La 2 se aplico el 2026-12-25 (ver arriba).
 
 ## Ejecucion local
 
