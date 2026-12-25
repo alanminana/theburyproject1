@@ -453,12 +453,13 @@
                                 {
                                     <form method="post" asp-controller="Mora" asp-action="RegistrarPagoAcuerdo" asp-route-returnUrl="@volverUrl" class="mt-2 flex flex-wrap items-end gap-2" data-mora-acuerdo-pago data-prevent-double-submit
                                           data-confirm="¿Registrar este pago del acuerdo @ac.NumeroAcuerdo? @ac.ProximoPagoConcepto, pendiente @ac.ProximoPagoPendiente.ToString("C2"). El cobro se asienta en tu caja abierta con el medio de pago elegido (con su recargo o descuento, si tiene) y no hay una opción para anularlo."
-                                          data-confirm-title="Registrar pago del acuerdo" data-confirm-label="Registrar pago">
+                                          data-confirm-title="Registrar pago del acuerdo" data-confirm-label="Registrar pago" data-confirm-tone="primary">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="acuerdoId" value="@ac.AcuerdoId" />
                                         <input type="hidden" name="clienteId" value="@Model.ClienteId" />
                                         <input type="hidden" name="pasoEsperado" value="@ac.ProximoPagoPaso" />
-                                        <div class="w-full text-sm text-slate-200">Próximo pago: <strong>@ac.ProximoPagoConcepto</strong> · @ac.ProximoPagoPendiente.ToString("C2")</div>
+                                        <div class="w-full text-sm text-slate-200">Próximo pago: <strong>@ac.ProximoPagoConcepto</strong> · @ac.ProximoPagoPendiente.ToString("C2")
+                                            <span class="block text-xs text-slate-400" data-mora-acuerdo-pago-recargo>Sin el recargo o descuento del medio de pago: se suma al cobrar, según el medio elegido.</span></div>
                                         <div>
                                             <label class="sr-only" for="pago-medio-@ac.AcuerdoId">Medio de pago</label>
                                             <select id="pago-medio-@ac.AcuerdoId" name="medioPago" class="select-erp" required>
@@ -480,7 +481,9 @@
                                     <div class="mt-2 flex flex-wrap gap-2" data-mora-acuerdo-acciones>
                                         @if (ac.Estado == EstadoAcuerdo.Borrador)
                                         {
-                                            <form method="post" asp-controller="Mora" asp-action="CambiarEstadoAcuerdo" asp-route-returnUrl="@volverUrl">
+                                            <form method="post" asp-controller="Mora" asp-action="CambiarEstadoAcuerdo" asp-route-returnUrl="@volverUrl" data-mora-acuerdo-activar data-prevent-double-submit
+                                                  data-confirm="¿Activar el acuerdo @ac.NumeroAcuerdo por @ac.MontoTotal.ToString("C2")? Desde ahora la deuda que cubre queda fijada en el acuerdo y se cobra según su calendario. No vuelve a borrador: si algo cambia, habrá que cancelarlo y crear otro."
+                                                  data-confirm-title="Activar acuerdo" data-confirm-label="Activar acuerdo" data-confirm-tone="primary">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="acuerdoId" value="@ac.AcuerdoId" />
                                                 <input type="hidden" name="clienteId" value="@Model.ClienteId" />
