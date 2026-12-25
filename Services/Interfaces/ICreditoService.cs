@@ -14,9 +14,6 @@ namespace TheBuryProject.Services.Interfaces
         Task<CreditoViewModel> CreateAsync(CreditoViewModel viewModel);
         Task<CreditoViewModel> CreatePendienteConfiguracionAsync(int clienteId, decimal montoTotal);
         Task<bool> UpdateAsync(CreditoViewModel viewModel);
-        Task<bool> DeleteAsync(int id);
-        /// <summary>Null si el crédito puede eliminarse; si no, el motivo (misma regla que <see cref="DeleteAsync"/>).</summary>
-        Task<string?> ObtenerMotivoBajaNoPermitidaAsync(int id);
 
         // Operaciones de crédito
         Task<bool> AprobarCreditoAsync(int creditoId, string aprobadoPor);

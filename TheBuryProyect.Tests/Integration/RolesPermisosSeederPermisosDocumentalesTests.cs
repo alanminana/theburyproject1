@@ -15,6 +15,7 @@ namespace TheBuryProject.Tests.Integration;
 /// otorga por EQUIVALENCIA (misma regla que scripts/sql/def01-permisos-documentales.sql): los recibe cualquier rol, del sistema o propio,
 /// que tenga vigente el permiso con el que ya hacía la acción (clientes.update o documentos.generate). Así nadie gana ni pierde acceso, en
 /// una base nueva o en una existente con roles ajustados. Un permiso quitado desde Seguridad no se revive.
+/// P6 (cierre integral): el rol del sistema Vendedor no los recibe aunque tenga el equivalente; si ya los tiene, no se le quitan.
 /// </summary>
 public class RolesPermisosSeederPermisosDocumentalesTests : IDisposable
 {
@@ -63,7 +64,6 @@ public class RolesPermisosSeederPermisosDocumentalesTests : IDisposable
     [InlineData(Roles.SuperAdmin, true, true)]
     [InlineData(Roles.Administrador, true, true)]
     [InlineData(Roles.Gerente, true, true)]
-    [InlineData(Roles.Vendedor, true, true)]
     [InlineData(Roles.Cajero, false, false)]
     [InlineData(Roles.Repositor, false, false)]
     [InlineData(Roles.Tecnico, false, false)]
@@ -81,9 +81,9 @@ public class RolesPermisosSeederPermisosDocumentalesTests : IDisposable
         }
     }
 
+    // P6: el Vendedor ya no recibe ninguno de los cuatro (ver Seed_ElVendedorDelSistema...); se prueba con Gerente y Administrador.
     [Theory]
-    [InlineData(Roles.Vendedor, "clientes.verifydocs")]
-    [InlineData(Roles.Vendedor, "documentos.regeneratesigned")]
+    [InlineData(Roles.Gerente, "clientes.verifydocs")]
     [InlineData(Roles.Gerente, "clientes.deletedocs")]
     [InlineData(Roles.Gerente, "documentos.regeneratesigned")]
     [InlineData(Roles.Administrador, "clientes.rejectdocs")]
@@ -148,7 +148,6 @@ public class RolesPermisosSeederPermisosDocumentalesTests : IDisposable
     }
 
     [Theory]
-    [InlineData(Roles.Vendedor)]
     [InlineData(Roles.Gerente)]
     [InlineData(Roles.Administrador)]
     public async Task Reseed_EnUnaBaseAnteriorQuienTieneElEquivalenteRecibeLosPermisosNuevos(string rol)
@@ -162,6 +161,65 @@ public class RolesPermisosSeederPermisosDocumentalesTests : IDisposable
         var claims = await ClaimsActivosPorIdAsync(roleId);
         foreach (var (nuevo, _) in Equivalencias)
             Assert.Contains(nuevo, claims);
+    }
+
+    // ------------------------------------------------------------------ P6: el Vendedor del sistema
+
+    [Fact]
+    public async Task Seed_ElVendedorDelSistemaNoRecibeLosPermisosDocumentales_AunqueTengaLosEquivalentes()
+    {
+        await SembrarAsync();
+
+        var claims = await ClaimsActivosAsync(Roles.Vendedor);
+        Assert.Contains("clientes.update", claims);
+        Assert.Contains("documentos.generate", claims);
+        foreach (var (nuevo, _) in Equivalencias)
+            Assert.DoesNotContain(nuevo, claims);
+        // Gerente y Administrador los conservan.
+        foreach (var rol in new[] { Roles.Gerente, Roles.Administrador })
+        {
+            var otros = await ClaimsActivosAsync(rol);
+            Assert.All(Equivalencias, e => Assert.Contains(e.Nuevo, otros));
+        }
+    }
+
+    [Fact]
+    public async Task Reseed_EnUnaBaseAnterior_ElVendedorTampocoLosRecibe()
+    {
+        await SembrarAsync();
+        var roleId = await _context.Roles.Where(r => r.Name == Roles.Vendedor).Select(r => r.Id).SingleAsync();
+        await SimularBaseAnteriorADef01Async();
+
+        await SembrarAsync();
+
+        var claims = await ClaimsActivosPorIdAsync(roleId);
+        foreach (var (nuevo, _) in Equivalencias)
+            Assert.DoesNotContain(nuevo, claims);
+    }
+
+    [Fact]
+    public async Task Reseed_SiElVendedorYaLosTiene_NoSeLeQuitan()
+    {
+        // Una base donde un sembrador anterior ya se los otorgó (o el propietario se los dio desde Seguridad): el sembrador solo agrega.
+        await SembrarAsync();
+        var roleId = await _context.Roles.Where(r => r.Name == Roles.Vendedor).Select(r => r.Id).SingleAsync();
+        foreach (var (nuevo, _) in Equivalencias)
+        {
+            var partes = nuevo.Split('.');
+            var accion = await _context.AccionesModulo.Include(a => a.Modulo).SingleAsync(a => a.Modulo.Clave == partes[0] && a.Clave == partes[1]);
+            _context.RolPermisos.Add(new RolPermiso { RoleId = roleId, ModuloId = accion.ModuloId, AccionId = accion.Id, ClaimValue = nuevo });
+        }
+        await _context.SaveChangesAsync();
+
+        await SembrarAsync();
+
+        _context.ChangeTracker.Clear();
+        var claims = await ClaimsActivosPorIdAsync(roleId);
+        foreach (var (nuevo, _) in Equivalencias)
+        {
+            Assert.Contains(nuevo, claims);
+            Assert.Equal(1, await _context.RolPermisos.IgnoreQueryFilters().CountAsync(rp => rp.RoleId == roleId && rp.ClaimValue == nuevo));
+        }
     }
 
     // Una base sembrada antes de DEF-01 no tiene ninguna fila de los permisos nuevos.

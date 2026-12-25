@@ -149,6 +149,19 @@ namespace TheBuryProject.Controllers
                 TempData["Error"] = "No se pudo generar el contrato: " + ex.Message;
                 return RedirectToAction(nameof(Preparar), new { ventaId });
             }
+            catch (ContratoConDocumentosFirmadosException ex)
+            {
+                // SEG-002: regenerar anularía documentos firmados y falta «Regenerar firmados». No se cambió nada.
+                _logger.LogWarning("Regenerar el contrato de la venta {VentaId} denegado: hay documentos firmados", ventaId);
+                if (isAjax)
+                {
+                    Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return Json(new { success = false, message = ex.Message });
+                }
+
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(Preparar), new { ventaId });
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al generar contrato para venta {VentaId}", ventaId);

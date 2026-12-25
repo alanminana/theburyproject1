@@ -34,6 +34,10 @@ namespace TheBuryProject.Services
 
         private readonly VentaNumberGenerator? _generadorNumerosVenta;
 
+        // SEG-002: quién invalida un contrato con documentos firmados (permiso «Regenerar firmados») y dónde queda la auditoría.
+        private readonly ICurrentUserService? _usuarioActual;
+        private readonly ISeguridadAuditoriaService? _auditoria;
+
         public ContratoVentaCreditoService(
             AppDbContext context,
             IFinancialCalculationService financialService,
@@ -44,9 +48,13 @@ namespace TheBuryProject.Services
             IDocumentoNumeracionService? numeracion = null,
             IRelojComercial? reloj = null,
             VentaNumberGenerator? generadorNumerosVenta = null,
-            TheBuryProject.Services.Moneda.ICriteriosDolares? criterios = null)
+            TheBuryProject.Services.Moneda.ICriteriosDolares? criterios = null,
+            ICurrentUserService? usuarioActual = null,
+            ISeguridadAuditoriaService? auditoria = null)
         {
             _criterios = criterios;
+            _usuarioActual = usuarioActual;
+            _auditoria = auditoria;
             _generadorNumerosVenta = generadorNumerosVenta;
             _context = context;
             _financialService = financialService;
@@ -120,7 +128,7 @@ namespace TheBuryProject.Services
                 // Revisión de Codex (etapa 2): a un contrato en dólares le cancelaron el contrato o el pagaré del motor documental (es su
                 // única versión imprimible). Ya no sirve para confirmar: se invalida con sus documentos y se emite uno nuevo completo.
                 await ContratoVentaCreditoInvalidacion.InvalidarAsync(_context, existente, usuario.Trim(), _reloj.AhoraUtc,
-                    $"Contrato {existente.NumeroContrato} regenerado: le faltaba el contrato o el pagaré vigente.");
+                    $"Contrato {existente.NumeroContrato} regenerado: le faltaba el contrato o el pagaré vigente.", _usuarioActual, _auditoria);
                 await _context.SaveChangesAsync();
                 _logger.LogWarning(
                     "Contrato {NumeroContrato} de la venta {VentaId} invalidado al regenerar: le faltaba un documento vigente",

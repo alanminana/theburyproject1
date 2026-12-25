@@ -22,8 +22,9 @@ public sealed class BajasConcSqlHostFixture : ConcSqlHostFixture
 }
 
 /// <summary>
-/// DEF-18 / DEF-22 contra SQL Server real, con el solapamiento forzado por compuerta: baja de crédito contra pago de cuota
-/// (mismo lock de la fila del crédito) y dos bajas simultáneas del mismo usuario (ConcurrencyStamp de Identity).
+/// DEF-22 contra SQL Server real, con el solapamiento forzado por compuerta: dos bajas simultáneas del mismo usuario
+/// (ConcurrencyStamp de Identity). Los casos de DEF-18 (baja de crédito contra pago de cuota) se retiraron con la baja de créditos
+/// (DEF-006): ya no hay baja de crédito que pueda competir con un cobro.
 /// </summary>
 public class BajasSimultaneasSqlServerTests : IClassFixture<BajasConcSqlHostFixture>
 {
@@ -56,88 +57,10 @@ public class BajasSimultaneasSqlServerTests : IClassFixture<BajasConcSqlHostFixt
         }
     }
 
-    private Task<string> EliminarAsync(int creditoId, GatePlan? plan = null) => Task.Run(() => EnScopeAsync(plan,
-        async sp => "OK " + await sp.GetRequiredService<ICreditoService>().DeleteAsync(creditoId)));
-
-    private Task<string> PagarAsync(EscenarioSembrado s, GatePlan? plan = null) => Task.Run(() => EnScopeAsync(plan,
-        async sp => "OK " + await sp.GetRequiredService<ICreditoService>().PagarCuotaAsync(new PagarCuotaViewModel
-        {
-            CreditoId = s.CreditoId,
-            CuotaId = s.CuotaIds[0],
-            MontoPagado = 100m,
-            MedioPago = "Efectivo"
-        })));
-
-    private async Task<EscenarioSembrado> SembrarCreditoSolicitadoAsync()
-    {
-        using var scope = _fx.Services.CreateScope();
-        var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var s = await ConcSeed.SembrarAsync(ctx, _fx.AperturaCajaId, conIngresoDeVenta: false);
-        var credito = await ctx.Creditos.FirstAsync(c => c.Id == s.CreditoId);
-        credito.Estado = EstadoCredito.Solicitado;
-        await ctx.SaveChangesAsync();
-        return s;
-    }
-
-    private async Task<(bool Eliminado, int Pagos, int Cobros, decimal Pagado)> FotoAsync(EscenarioSembrado s)
-    {
-        using var scope = _fx.Services.CreateScope();
-        var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var credito = await ctx.Creditos.IgnoreQueryFilters().AsNoTracking().FirstAsync(c => c.Id == s.CreditoId);
-        var pagos = await ctx.PagosCuota.IgnoreQueryFilters().CountAsync(p => p.Cuota.CreditoId == s.CreditoId);
-        var cobros = await ctx.MovimientosCaja.CountAsync(m => m.Concepto == ConceptoMovimientoCaja.CobroCuota
-            && m.ReferenciaId != null && s.CuotaIds.Contains(m.ReferenciaId.Value));
-        var pagado = await ctx.Cuotas.IgnoreQueryFilters().Where(c => c.CreditoId == s.CreditoId).SumAsync(c => c.MontoPagado);
-        return (credito.IsDeleted, pagos, cobros, pagado);
-    }
-
     private static async Task LlegarAsync(GatePlan plan, Task<string> operacion)
     {
         Assert.True(await Task.WhenAny(plan.Reached.Task, operacion) == plan.Reached.Task,
             "No llegó a la compuerta: " + (operacion.IsCompleted ? operacion.Result : "?"));
-    }
-
-    [SqlServerConcFact]
-    public async Task PagoEnVuelo_LaBajaEsperaYSeRechaza()
-    {
-        var s = await SembrarCreditoSolicitadoAsync();
-        var plan = new GatePlan("pago/en-vuelo", sql => sql.Contains("INSERT INTO [PagosCuota]", StringComparison.Ordinal));
-        var pagar = PagarAsync(s, plan);
-        await LlegarAsync(plan, pagar);
-
-        var eliminar = EliminarAsync(s.CreditoId);
-        await Task.WhenAny(eliminar, Task.Delay(Observacion));
-        var esperaba = !eliminar.IsCompleted;
-        plan.Release.TrySetResult();
-
-        var (pago, baja) = (await pagar, await eliminar);
-        _out.WriteLine($"pago: {pago}\nbaja: {baja}");
-        Assert.True(esperaba, "La baja no esperó al pago en vuelo.");
-        Assert.Equal("OK True", pago);
-        Assert.Contains("pagos registrados", baja);
-        Assert.Equal((false, 1, 1, 100m), await FotoAsync(s));
-    }
-
-    [SqlServerConcFact]
-    public async Task BajaEnVuelo_ElPagoEsperaYNoCobra()
-    {
-        var s = await SembrarCreditoSolicitadoAsync();
-        var plan = new GatePlan("baja/antes-de-escribir", sql => sql.Contains("UPDATE [Cre", StringComparison.Ordinal)
-                                                              || sql.Contains("UPDATE [Cuotas]", StringComparison.Ordinal));
-        var eliminar = EliminarAsync(s.CreditoId, plan);
-        await LlegarAsync(plan, eliminar);
-
-        var pagar = PagarAsync(s);
-        await Task.WhenAny(pagar, Task.Delay(Observacion));
-        var esperaba = !pagar.IsCompleted;
-        plan.Release.TrySetResult();
-
-        var (baja, pago) = (await eliminar, await pagar);
-        _out.WriteLine($"baja: {baja}\npago: {pago}");
-        Assert.True(esperaba, "El pago no esperó a la baja en vuelo.");
-        Assert.Equal("OK True", baja);
-        Assert.NotEqual("OK True", pago);
-        Assert.Equal((true, 0, 0, 0m), await FotoAsync(s));
     }
 
     private Task<string> BajaDeUsuarioAsync(string id, string motivo, GatePlan? plan = null) => Task.Run(() => EnScopeAsync(plan, async sp =>

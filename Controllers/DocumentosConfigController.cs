@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TheBuryProject.Filters;
@@ -19,12 +20,20 @@ namespace TheBuryProject.Controllers
     {
         private readonly IDocumentoConfiguracionService _config;
         private readonly IDocumentoPdfService _pdf;
+        private readonly ISeguridadAuditoriaService _auditoria;
         private readonly ILogger<DocumentosConfigController> _logger;
 
-        public DocumentosConfigController(IDocumentoConfiguracionService config, IDocumentoPdfService pdf, ILogger<DocumentosConfigController> logger)
+        /// <summary>SEG-004: la vista previa en vivo se pide cada vez que se escribe; se audita una vez por usuario, plantilla y operación en esta ventana.</summary>
+        internal static readonly TimeSpan VentanaAuditoriaVistaPrevia = TimeSpan.FromMinutes(10);
+        internal const string AccionAuditoriaVistaPrevia = "VistaPreviaConDatosReales";
+        internal const string AccionAuditoriaVistaPreviaPdf = "VistaPreviaPdfConDatosReales";
+
+        public DocumentosConfigController(IDocumentoConfiguracionService config, IDocumentoPdfService pdf, ISeguridadAuditoriaService auditoria,
+            ILogger<DocumentosConfigController> logger)
         {
             _config = config;
             _pdf = pdf;
+            _auditoria = auditoria;
             _logger = logger;
         }
 
@@ -136,14 +145,19 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "documentos", Accion = "managetemplates")]
         public async Task<IActionResult> PlantillaPreview(
             string? contenido, string? variablesRequeridas, string? evento,
-            int? ventaId, int? pagoCuotaId, int? cotizacionId)
+            int? ventaId, int? pagoCuotaId, int? cotizacionId, int? plantillaId)
         {
+            if (FaltaPermisoDeOperacion(ventaId, pagoCuotaId, cotizacionId) is string sinPermiso)
+                return StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = sinPermiso });
+
             try
             {
                 var preview = await _config.PrevisualizarAsync(
                     contenido ?? string.Empty, variablesRequeridas,
                     string.IsNullOrWhiteSpace(evento) ? EventosDocumentales.ContratoCreditoSolicitado : evento,
                     ventaId, pagoCuotaId, cotizacionId);
+                if (preview.UsaDatosReales)
+                    await AuditarDatosRealesAsync(AccionAuditoriaVistaPrevia, plantillaId, evento, ventaId, pagoCuotaId, cotizacionId, agrupar: true);
 
                 return Json(new
                 {
@@ -164,12 +178,58 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        // SEG-004: con una operación real, la vista previa muestra sus datos (cliente, importes, cuotas): exige además el permiso de la
+        // pantalla de detalle de esa operación (venta → ventas.view; pago de cuota → creditos.view, se ve en el detalle del crédito;
+        // presupuesto → cotizaciones.view). Sin operación, datos de ejemplo como siempre.
+        private string? FaltaPermisoDeOperacion(int? ventaId, int? pagoCuotaId, int? cotizacionId)
+        {
+            var faltan = new List<string>();
+            if (ventaId != null && !User.TienePermiso("ventas", "view")) faltan.Add("ver ventas");
+            if (pagoCuotaId != null && !User.TienePermiso("creditos", "view")) faltan.Add("ver créditos");
+            if (cotizacionId != null && !User.TienePermiso("cotizaciones", "view")) faltan.Add("ver cotizaciones");
+            if (faltan.Count == 0) return null;
+            _logger.LogWarning("Vista previa de plantilla con datos reales rechazada por permisos ({Faltan}) para {Usuario}",
+                string.Join(", ", faltan), User.Identity?.Name);
+            return $"Para ver la vista previa con los datos de esa operación hace falta el permiso de {string.Join(" y ", faltan)}. " +
+                   "Podés usar los datos de ejemplo.";
+        }
+
+        // SEG-004: quién (el usuario del evento), qué plantilla y qué operación; solo si la vista previa mostró datos reales (una operación
+        // inexistente o que no se pudo leer cae en los datos de ejemplo y no se audita). La vista previa en vivo se agrupa por usuario, plantilla y
+        // operación (la clave de agrupación no incluye al usuario, por eso va en la entidad); el PDF se pide con un clic y se audita siempre.
+        private async Task AuditarDatosRealesAsync(string accion, int? plantillaId, string? evento, int? ventaId, int? pagoCuotaId, int? cotizacionId,
+            bool agrupar)
+        {
+            var recursos = new List<string>();
+            if (ventaId is int venta) recursos.Add($"Venta:{venta}");
+            if (pagoCuotaId is int pago) recursos.Add($"PagoCuota:{pago}");
+            if (cotizacionId is int cotizacion) recursos.Add($"Cotizacion:{cotizacion}");
+            if (recursos.Count == 0) return;
+
+            var plantilla = plantillaId is int id && id > 0 ? id.ToString(System.Globalization.CultureInfo.InvariantCulture) : "nueva (sin guardar)";
+            var recurso = string.Join(", ", recursos);
+            var entidad = Recortar($"{recurso} | Plantilla:{plantilla} | Usuario:{User.FindFirstValue(ClaimTypes.NameIdentifier)}", 200);
+            var detalle = Recortar($"Plantilla={plantilla}; Evento={evento}; Operacion={recurso}; Actor={User.Identity?.Name}", 1000);
+            if (agrupar)
+                await _auditoria.RegistrarEventoAgrupadoAsync("documentos", accion, entidad, detalle, VentanaAuditoriaVistaPrevia);
+            else
+                await _auditoria.RegistrarEventoAsync("documentos", accion, entidad, detalle);
+        }
+
+        private static string Recortar(string texto, int maximo) => texto.Length <= maximo ? texto : texto[..maximo];
+
         // Lo que la pantalla muestra además de lo que se edita: con lo guardado, aunque lo escrito se haya rechazado.
         private async Task CargarListasPlantillaAsync(int plantillaId)
         {
             ViewBag.Tipos = await _config.ListarTiposAsync();
             ViewBag.Eventos = EventosDocumentales.Todos;
-            ViewBag.Operaciones = await _config.ListarOperacionesRecientesAsync();
+            // SEG-004: el selector «Con los datos de» solo ofrece las operaciones que el usuario puede ver (su nombre ya trae cliente e importe).
+            var operaciones = await _config.ListarOperacionesRecientesAsync();
+            ViewBag.Operaciones = new OperacionesParaVistaPrevia
+            {
+                Ventas = User.TienePermiso("ventas", "view") ? operaciones.Ventas : Array.Empty<OperacionVistaPrevia>(),
+                Cobros = User.TienePermiso("creditos", "view") ? operaciones.Cobros : Array.Empty<OperacionVistaPrevia>()
+            };
             ViewBag.Guardada = plantillaId == 0 ? null : await _config.ObtenerPlantillaAsync(plantillaId);
 
             var paquetes = await _config.ListarPaquetesAsync();
@@ -189,14 +249,19 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "documentos", Accion = "managetemplates")]
         public async Task<IActionResult> PlantillaPreviewPdf(
             string? contenido, string? variablesRequeridas, string? evento, string? firmantes,
-            int? ventaId, int? pagoCuotaId, int? cotizacionId)
+            int? ventaId, int? pagoCuotaId, int? cotizacionId, int? plantillaId)
         {
+            if (FaltaPermisoDeOperacion(ventaId, pagoCuotaId, cotizacionId) is string sinPermiso)
+                return StatusCode(StatusCodes.Status403Forbidden, sinPermiso);
+
             try
             {
                 var preview = await _config.PrevisualizarAsync(
                     contenido ?? string.Empty, variablesRequeridas,
                     string.IsNullOrWhiteSpace(evento) ? EventosDocumentales.ContratoCreditoSolicitado : evento,
                     ventaId, pagoCuotaId, cotizacionId);
+                if (preview.UsaDatosReales)
+                    await AuditarDatosRealesAsync(AccionAuditoriaVistaPreviaPdf, plantillaId, evento, ventaId, pagoCuotaId, cotizacionId, agrupar: false);
 
                 var documento = new DocumentoGenerado
                 {

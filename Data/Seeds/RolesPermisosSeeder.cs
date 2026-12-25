@@ -729,7 +729,10 @@ public static class RolesPermisosSeeder
     /// EQUIVALENCIA, con la misma regla que <c>scripts/sql/def01-permisos-documentales.sql</c>: las recibe cualquier rol (del
     /// sistema o creado desde Seguridad) que tenga VIGENTE el permiso con el que hacía la acción y ninguna fila del permiso nuevo
     /// (si se la quitaron desde Seguridad, se respeta). Así nadie gana ni pierde acceso aunque los roles se hayan ajustado: un
-    /// Vendedor al que le quitaron «clientes.update» no recibe «clientes.verifydocs».
+    /// rol al que le quitaron «clientes.update» no recibe «clientes.verifydocs».
+    /// P6 (decisión del propietario, cierre integral): el rol del sistema Vendedor NO los recibe en una instalación nueva (verificar,
+    /// rechazar y eliminar documentos de cliente y regenerar firmados quedan para Gerente y Administrador). El sembrador solo agrega:
+    /// en una base donde el Vendedor ya los tiene, no se le quitan (se ajusta desde Seguridad > Roles).
     /// </summary>
     private static readonly (string Permiso, string[] Equivalentes)[] PermisosPorEquivalencia =
     {
@@ -739,13 +742,18 @@ public static class RolesPermisosSeeder
         ("documentos.regeneratesigned", new[] { "documentos.generate" })
     };
 
+    private static readonly string[] RolesSinPermisosPorEquivalencia = { Roles.Vendedor };
+
     private static bool SeOtorgaPorEquivalencia(string claimValue) =>
         PermisosPorEquivalencia.Any(p => string.Equals(p.Permiso, claimValue, StringComparison.Ordinal));
 
     private static async Task OtorgarPermisosPorEquivalenciaAsync(AppDbContext context, List<ModuloSistema> modulos)
     {
         var todas = await context.RolPermisos.IgnoreQueryFilters().ToListAsync();
-        var rolesExistentes = (await context.Roles.AsNoTracking().Select(r => r.Id).ToListAsync()).ToHashSet(StringComparer.Ordinal);
+        var rolesExistentes = (await context.Roles.AsNoTracking()
+                .Where(r => r.Name == null || !RolesSinPermisosPorEquivalencia.Contains(r.Name))
+                .Select(r => r.Id).ToListAsync())
+            .ToHashSet(StringComparer.Ordinal);
 
         foreach (var (permiso, equivalentes) in PermisosPorEquivalencia)
         {

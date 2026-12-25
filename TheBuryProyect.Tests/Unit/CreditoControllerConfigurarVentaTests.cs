@@ -629,6 +629,28 @@ public class CreditoControllerConfigurarVentaTests
         Assert.Equal(StatusCodes.Status409Conflict, controller.Response.StatusCode);
     }
 
+    [Fact]
+    public async Task ConfigurarVentaPost_ServicioRechazaPorDocumentosFirmadosSinPermiso_Devuelve403ConElMensaje()
+    {
+        // SEG-002: reconfigurar anularía un documento firmado del contrato y falta «Regenerar firmados».
+        var creditoService = new RecordingCreditoService(CreditoBase())
+        {
+            ConfigurarThrows = new TheBuryProject.Services.Exceptions.ConfiguracionCreditoRechazadaException(
+                TheBuryProject.Services.Exceptions.MotivoRechazoConfiguracionCreditoServicio.SinPermiso,
+                "El contrato de esta venta tiene un documento firmado (PAG-1). Para anularlo hace falta el permiso «Regenerar firmados».")
+        };
+        var controller = CrearController(creditoService, ConfigService(tasaGlobal: 5m));
+
+        var embebido = await controller.ConfigurarVenta(
+            ModeloPost(FuenteConfiguracionCredito.Global, MetodoCalculoCredito.Global), embedded: true);
+        Assert.IsType<JsonResult>(embebido);
+        Assert.Equal(StatusCodes.Status403Forbidden, controller.Response.StatusCode);
+
+        var pantalla = await controller.ConfigurarVenta(ModeloPost(FuenteConfiguracionCredito.Global, MetodoCalculoCredito.Global));
+        AssertViewWithModelError(pantalla, controller, string.Empty, "Regenerar firmados");
+        Assert.Equal(StatusCodes.Status403Forbidden, controller.Response.StatusCode);
+    }
+
     // ---- Fase 4.2: crédito en dólares en el asistente de ventas (la autorización sale del usuario autenticado en el servidor) ----
 
     [Fact]
@@ -941,8 +963,6 @@ public class CreditoControllerConfigurarVentaTests
         public Task<CreditoViewModel> CreateAsync(CreditoViewModel viewModel) => throw new NotImplementedException();
         public Task<CreditoViewModel> CreatePendienteConfiguracionAsync(int clienteId, decimal montoTotal) => throw new NotImplementedException();
         public Task<bool> UpdateAsync(CreditoViewModel viewModel) => throw new NotImplementedException();
-        public Task<bool> DeleteAsync(int id) => throw new NotImplementedException();
-        public Task<string?> ObtenerMotivoBajaNoPermitidaAsync(int id) => throw new NotImplementedException();
         public Task<bool> AprobarCreditoAsync(int creditoId, string aprobadoPor) => throw new NotImplementedException();
         public Task<bool> RechazarCreditoAsync(int creditoId, string motivo) => throw new NotImplementedException();
         public Task<bool> CancelarCreditoAsync(int creditoId, string motivo) => throw new NotImplementedException();

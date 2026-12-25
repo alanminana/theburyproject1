@@ -458,75 +458,6 @@ namespace TheBuryProject.Services
             }
         }
 
-        public async Task<bool> DeleteAsync(int id)
-        {
-            try
-            {
-                // Misma serialización que los cobros (lock de la fila del crédito, tomado antes de leer cuotas y pagos):
-                // un pago simultáneo confirma antes y la baja lo ve, o espera y ya no encuentra la cuota.
-                await using var transaccion = _context.Database.CurrentTransaction == null
-                    ? await _context.Database.BeginTransactionAsync()
-                    : null;
-                await CreditoConcurrencia.BloquearAsync(_context, id);
-
-                var credito = await _context.Creditos
-                    .Include(c => c.Cuotas.Where(cu => !cu.IsDeleted))
-                    .Include(c => c.Cliente)
-                    .FirstOrDefaultAsync(c => c.Id == id &&
-                                              !c.IsDeleted &&
-                                              c.Cliente != null);
-
-                if (credito == null)
-                    return false;
-
-                if (await ResolverMotivoBajaNoPermitidaAsync(credito) is { } motivo)
-                    throw new InvalidOperationException(motivo);
-
-                credito.IsDeleted = true;
-                foreach (var cuota in credito.Cuotas)
-                    cuota.IsDeleted = true;
-                await _context.SaveChangesAsync();
-                if (transaccion != null)
-                    await transaccion.CommitAsync();
-                return true;
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al eliminar crédito: {Id}", id);
-                throw;
-            }
-        }
-
-        public async Task<string?> ObtenerMotivoBajaNoPermitidaAsync(int id)
-        {
-            var credito = await _context.Creditos
-                .AsNoTracking()
-                .Include(c => c.Cuotas.Where(cu => !cu.IsDeleted))
-                .FirstOrDefaultAsync(c => c.Id == id && !c.IsDeleted);
-
-            return credito == null ? "Crédito no encontrado" : await ResolverMotivoBajaNoPermitidaAsync(credito);
-        }
-
-        /// <summary>
-        /// Única regla de la baja de un crédito (la usan el POST y la pantalla): estado Solicitado y ningún pago registrado,
-        /// ni en los importes de las cuotas ni en el ledger <see cref="PagoCuota"/>.
-        /// </summary>
-        private async Task<string?> ResolverMotivoBajaNoPermitidaAsync(Credito credito)
-        {
-            if (credito.Estado != EstadoCredito.Solicitado)
-                return "Solo se pueden eliminar créditos en estado Solicitado";
-
-            var tienePagos = credito.Cuotas.Any(c => c.Estado is EstadoCuota.Pagada or EstadoCuota.Parcial
-                    || c.MontoPagado > 0m || c.MontoPagadoUsd > 0m)
-                || await _context.PagosCuota
-                    .IgnoreQueryFilters()
-                    .AnyAsync(p => !p.IsDeleted && p.Estado == EstadoPagoCuota.Aplicado && p.Cuota.CreditoId == credito.Id);
-
-            return tienePagos
-                ? "No se puede eliminar un crédito con cuotas pagadas total o parcialmente o con pagos registrados"
-                : null;
-        }
-
         #endregion
 
         #region Operaciones de Crédito
@@ -2819,8 +2750,18 @@ namespace TheBuryProject.Services
                 if (contratoExistente != null)
                 {
                     // El contrato y el pagaré emitidos para el contrato invalidado tienen los importes viejos: se cancelan con él.
-                    await ContratoVentaCreditoInvalidacion.InvalidarAsync(_context, contratoExistente, _currentUserService?.GetUsername() ?? "Sistema",
-                        DateTime.UtcNow, $"Crédito reconfigurado: el contrato {contratoExistente.NumeroContrato} quedó invalidado.");
+                    // SEG-002: si alguno está firmado y falta «Regenerar firmados», se rechaza la reconfiguración entera (nada se guardó todavía
+                    // y la transacción propia se revierte al salir).
+                    try
+                    {
+                        await ContratoVentaCreditoInvalidacion.InvalidarAsync(_context, contratoExistente, _currentUserService?.GetUsername() ?? "Sistema",
+                            DateTime.UtcNow, $"Crédito reconfigurado: el contrato {contratoExistente.NumeroContrato} quedó invalidado.",
+                            _currentUserService, _auditoria);
+                    }
+                    catch (ContratoConDocumentosFirmadosException ex)
+                    {
+                        throw new ConfiguracionCreditoRechazadaException(MotivoRechazoConfiguracionCreditoServicio.SinPermiso, ex.Message);
+                    }
                     _logger.LogWarning(
                         "Contrato {NumeroContrato} invalidado por re-configuración del crédito {CreditoId} (venta {VentaId})",
                         contratoExistente.NumeroContrato, cmd.CreditoId, cmd.VentaId.Value);

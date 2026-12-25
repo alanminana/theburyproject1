@@ -101,32 +101,6 @@ public class CierreIntegridadPresentacionHttpTests(CustomWebApplicationFactory f
     }
 
     [Fact]
-    public async Task BajaDeCredito_SinPermiso_NoOfreceEliminar_YElServidorLaSigueNegando()
-    {
-        await factory.SeedTestUserAsync();
-        await factory.SeedUserWithCreditoViewPermissionAsync();
-        var (creditoId, _, _) = await SembrarCreditoAsync(conVenta: false);
-        using var admin = factory.CreateAuthenticatedClient();
-        using var soloVer = factory.CreateClientWithUserId(CustomWebApplicationFactory.CreditoViewPermsUserId);
-
-        var conPermiso = await HtmlAsync(admin, $"/Credito/Delete/{creditoId}");
-        var sinPermiso = await HtmlAsync(soloVer, $"/Credito/Delete/{creditoId}");
-
-        Assert.Contains("Eliminar definitivamente", conPermiso);
-        Assert.DoesNotContain("Eliminar definitivamente", sinPermiso);
-        Assert.DoesNotContain($"action=\"/Credito/Delete/{creditoId}", sinPermiso);
-        Assert.Contains("No tenés permiso para eliminar créditos.", sinPermiso);
-        Assert.Contains("Volver al detalle", sinPermiso);
-
-        var token = Regex.Match(conPermiso, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
-        await soloVer.PostAsync($"/Credito/Delete/{creditoId}", new FormUrlEncodedContent(new Dictionary<string, string>
-        {
-            ["__RequestVerificationToken"] = token, ["id"] = creditoId.ToString()
-        }));
-        Assert.True(await ConContextoAsync(ctx => ctx.Creditos.AnyAsync(c => c.Id == creditoId && !c.IsDeleted)));
-    }
-
-    [Fact]
     public async Task Cotizacion_ElRecargoDelPlan_SeMuestraUnaSolaVez_YLosNombresLlevanTilde()
     {
         await factory.SeedTestUserAsync();

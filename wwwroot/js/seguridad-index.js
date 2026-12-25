@@ -435,6 +435,32 @@
         bloqueadoHastaInput?.addEventListener('input', () => ajaxModal?.hideErrors());
     }
 
+    // DEF-011: el desbloqueo pide motivo, con el mismo envío AJAX que el bloqueo.
+    function bindUnlockUserModal(modal) {
+        const form = $('formUnlockUser');
+        const motivoInput = form?.querySelector('[name="motivo"]');
+        const submitButton = $('submitUnlockUser');
+        const cancelButton = $('cancelUnlockUser');
+
+        applyModalFooterLayout(submitButton?.closest('div'), [cancelButton, submitButton]);
+
+        const ajaxModal = seguridad.bindAjaxModal({
+            formId: 'formUnlockUser',
+            errorBoxId: 'unlockUserErrors',
+            errorListId: 'unlockUserErrorList',
+            submitButtonId: 'submitUnlockUser',
+            loadingHtml: '<span class="material-symbols-outlined text-sm animate-spin">progress_activity</span> Desbloqueando...',
+            defaultErrorMessage: 'Error al desbloquear el usuario.',
+            validate: () => ((motivoInput?.value || '').trim() ? [] : ['El motivo del desbloqueo es requerido.']),
+            onSuccess: (result, form) => {
+                modal.close();
+                navigateTo(resolveReturnUrl(form, result));
+            }
+        });
+
+        motivoInput?.addEventListener('input', () => ajaxModal?.hideErrors());
+    }
+
     function openCreateModal() {
         openInjectedModal({ url: '/Usuarios/Create', container: $('createUserContainer'), backdropId: 'createUserBackdrop', cardId: 'createUserCard', closeButtonId: 'closeCreateUser', cancelButtonId: 'cancelCreateUser', onOpen: bindCreateModal });
     }
@@ -447,6 +473,12 @@
         const params = new URLSearchParams({ id: userId });
         if (returnUrl) params.set('returnUrl', returnUrl);
         openInjectedModal({ url: `/Usuarios/Bloquear?${params.toString()}`, container: $('blockUserContainer'), backdropId: 'blockUserBackdrop', cardId: 'blockUserCard', closeButtonId: 'closeBlockUser', cancelButtonId: 'cancelBlockUser', onOpen: bindBlockUserModal });
+    }
+
+    function openUnlockUserModal(userId, returnUrl) {
+        const params = new URLSearchParams({ id: userId });
+        if (returnUrl) params.set('returnUrl', returnUrl);
+        openInjectedModal({ url: `/Usuarios/Desbloquear?${params.toString()}`, container: $('unlockUserContainer'), backdropId: 'unlockUserBackdrop', cardId: 'unlockUserCard', closeButtonId: 'closeUnlockUser', cancelButtonId: 'cancelUnlockUser', onOpen: bindUnlockUserModal });
     }
 
     // Sin parámetros: si recibe el evento, applyFilters lo toma como skipHide y no oculta ninguna fila.
@@ -537,7 +569,7 @@
 
     // Safari no enfoca un botón al hacer clic: sin esto el diálogo no sabe quién lo abrió y, al cerrarse, pierde el foco.
     document.addEventListener('click', event => {
-        event.target.closest('.btn-open-create-user, #btnNuevoUsuario, .btn-change-pass, .btn-block-user, [data-seguridad-bulk-modal]')
+        event.target.closest('.btn-open-create-user, #btnNuevoUsuario, .btn-change-pass, .btn-block-user, .btn-unlock-user, [data-seguridad-bulk-modal]')
             ?.focus({ preventScroll: true });
     }, true);
 
@@ -555,6 +587,11 @@
         const blockUserButton = event.target.closest('.btn-block-user');
         if (blockUserButton) {
             openBlockUserModal(seguridad.getUserId(blockUserButton), seguridad.getReturnUrl(blockUserButton));
+            return;
+        }
+        const unlockUserButton = event.target.closest('.btn-unlock-user');
+        if (unlockUserButton) {
+            openUnlockUserModal(seguridad.getUserId(unlockUserButton), seguridad.getReturnUrl(unlockUserButton));
         }
     });
 

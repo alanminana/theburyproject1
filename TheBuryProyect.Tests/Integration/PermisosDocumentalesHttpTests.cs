@@ -177,7 +177,7 @@ public class PermisosDocumentalesHttpTests(CustomWebApplicationFactory factory) 
     [Theory]
     [InlineData(Roles.Administrador, true)]
     [InlineData(Roles.Gerente, true)]
-    [InlineData(Roles.Vendedor, true)]
+    [InlineData(Roles.Vendedor, false)]   // P6 (cierre integral): el Vendedor sembrado ya no verifica, rechaza, elimina ni regenera firmados
     [InlineData(Roles.Cajero, false)]
     [InlineData(Roles.Contador, false)]
     public async Task RolesSembrados_ConservanElAccesoEfectivoDeAntes(string rol, bool puede)

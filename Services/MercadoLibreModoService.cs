@@ -138,6 +138,9 @@ namespace TheBuryProject.Services
         public const string MensajeReautenticacion = "No se pudo verificar tu contraseña. No se activó nada.";
         public const string MensajeBloqueado =
             "Tu usuario está bloqueado temporalmente por intentos fallidos. Esperá unos minutos y volvé a intentarlo. No se activó nada.";
+        /// <summary>DEF-011: el bloqueo de un administrador no se levanta esperando.</summary>
+        public const string MensajeBloqueadoAdministrativo =
+            "Tu usuario está bloqueado por un administrador. Contactá al administrador. No se activó nada.";
 
         private const int MaxDetalle = 1000;
 
@@ -468,9 +471,14 @@ namespace TheBuryProject.Services
 
             if (await userManager.IsLockedOutAsync(usuarioIdentity))
             {
-                // CheckPasswordAsync no cuenta intentos ni levanta el bloqueo.
+                // CheckPasswordAsync no cuenta intentos ni levanta el bloqueo. DEF-011: el tipo de bloqueo se informa como es (antes, siempre
+                // «por intentos fallidos», también el de un administrador).
                 var correcta = await userManager.CheckPasswordAsync(usuarioIdentity, contrasena);
-                return ("usuario bloqueado por intentos fallidos", correcta ? MensajeBloqueado : MensajeReautenticacion);
+                var administrativo = BloqueoUsuario.Clasificar(await userManager.GetLockoutEndDateAsync(usuarioIdentity), DateTimeOffset.UtcNow,
+                    userManager.Options.Lockout.DefaultLockoutTimeSpan) == TipoBloqueoUsuario.Administrativo;
+                return administrativo
+                    ? ("usuario bloqueado por un administrador", correcta ? MensajeBloqueadoAdministrativo : MensajeReautenticacion)
+                    : ("usuario bloqueado por intentos fallidos", correcta ? MensajeBloqueado : MensajeReautenticacion);
             }
 
             if (await userManager.CheckPasswordAsync(usuarioIdentity, contrasena))

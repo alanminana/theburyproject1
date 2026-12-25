@@ -3598,10 +3598,12 @@ namespace TheBuryProject.Services
                 throw new InvalidOperationException("El crédito de esta venta ya está confirmado: no se puede cambiar la forma de pago.");
 
             // El contrato sin confirmar era de ese crédito. Si la venta vuelve a ser a crédito, se genera otro con las condiciones nuevas.
+            // SEG-002: con un documento firmado y sin «Regenerar firmados» lanza ContratoConDocumentosFirmadosException (InvalidOperationException)
+            // antes de que la edición guarde nada: el cambio de forma de pago se rechaza entero.
             var contrato = await _context.ContratosVentaCredito.ConCreditosEnDolares().FirstOrDefaultAsync(c => c.VentaId == venta.Id);
             if (contrato != null)
                 await ContratoVentaCreditoInvalidacion.InvalidarAsync(_context, contrato, _currentUserService.GetUsername(), DateTime.UtcNow,
-                    $"La venta cambió de forma de pago: el contrato {contrato.NumeroContrato} quedó invalidado.");
+                    $"La venta cambió de forma de pago: el contrato {contrato.NumeroContrato} quedó invalidado.", _currentUserService, _auditoria);
 
             CerrarAutorizacionPendiente(venta, "la venta cambió de forma de pago");
             QuedaComoVentaSinCredito(venta);
