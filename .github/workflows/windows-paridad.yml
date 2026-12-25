@@ -1,0 +1,39 @@
+name: Paridad Windows
+
+# Build + tests .NET en Windows: informativo, NO es check obligatorio (el runtime productivo es Linux, en Docker).
+# Repite la suite completa (~25 min de runner), por eso no corre en cada PR: corre en cada push a main y a pedido
+# (workflow_dispatch) sobre la rama elegida, para un cambio sensible a Windows (rutas, cultura, procesos).
+# Vive aparte de ci.yml a proposito: lanzar ci.yml a mano re-emitiria sus checks obligatorios (secret-scan, build-test...)
+# sobre el SHA de una PR con otro rango de commits.
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-paridad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-test-windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: dotnet restore TheBuryProyect.Tests/TheBuryProyect.Tests.csproj
+
+      - name: Build (Release)
+        run: dotnet build TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-restore
+
+      - name: Test (Release)
+        run: dotnet test TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-build
