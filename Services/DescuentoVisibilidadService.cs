@@ -135,6 +135,12 @@ public class DescuentoVisibilidadService : IDescuentoVisibilidadService
     public async Task<bool> DebeDenegarDocumentosDePagoAsync(int pagoId)
         => !PuedeVerDescuentos && await DocumentosConDescuentos(d => d.PagoCuotaId == pagoId);
 
+    public async Task<bool> DebeDenegarPagoCuotaAsync(int pagoCuotaId)
+        => !PuedeVerDescuentos
+            && (await VentasConDescuentos(v => v.CreditoId.HasValue
+                    && _context.PagosCuota.Any(p => p.Id == pagoCuotaId && p.Cuota.CreditoId == v.CreditoId.Value)).AnyAsync()
+                || await DocumentosConDescuentos(d => d.PagoCuotaId == pagoCuotaId));
+
     // Descuento comercial manual = descuento general, descuento (%) de línea o su prorrateo persistido. Los ajustes
     // automáticos del medio de pago (recargo/descuento por plan) NO cuentan: no los gobierna este permiso.
     private IQueryable<Venta> VentasConDescuentos(System.Linq.Expressions.Expression<Func<Venta, bool>> filtro)

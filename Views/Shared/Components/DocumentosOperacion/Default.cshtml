@@ -86,6 +86,8 @@
                     var activo = d.Estado != EstadoDocumentoGenerado.Cancelado && d.Estado != EstadoDocumentoGenerado.Reemplazado;
                     // DEF-01: un documento Firmado solo se ofrece a regenerar con «Regenerar firmados» (el motor lo vuelve a exigir).
                     var puedeRegenerarEste = Model.PuedeGenerar && (d.Estado != EstadoDocumentoGenerado.Firmado || Model.PuedeRegenerarFirmado);
+                    // SEG-002: cancelar un Firmado también exige «Regenerar firmados» (el motor lo vuelve a exigir).
+                    var puedeCancelarEste = Model.PuedeCancelar && (d.Estado != EstadoDocumentoGenerado.Firmado || Model.PuedeRegenerarFirmado);
                     var firmas = DocumentoPdfService.LeerFirmas(d.FirmasJson);
                     var faltan = (d.FirmantesRequeridos ?? string.Empty)
                         .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
@@ -143,7 +145,7 @@
                             }
                         </div>
 
-                        @if (activo && !Model.Compacto && ((Model.PuedeFirmar && d.Estado == EstadoDocumentoGenerado.PendienteFirma) || Model.PuedeCancelar || puedeRegenerarEste))
+                        @if (activo && !Model.Compacto && ((Model.PuedeFirmar && d.Estado == EstadoDocumentoGenerado.PendienteFirma) || puedeCancelarEste || puedeRegenerarEste))
                         {
                             <details class="doc-op-more">
                                 <summary>Más acciones</summary>
@@ -184,7 +186,7 @@
                                         <button type="submit" class="doc-btn">Regenerar</button>
                                     </form>
                                 }
-                                @if (Model.PuedeCancelar)
+                                @if (puedeCancelarEste)
                                 {
                                     <p class="doc-hint doc-hint-flush doc-op-aviso">
                                         @(puedeRegenerarEste

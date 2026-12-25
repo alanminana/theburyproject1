@@ -72,6 +72,24 @@ public class DocumentoRegenerarFirmadoPermisoTests : DocumentoTestBase
     }
 
     [Fact]
+    public async Task SinRegenerarFirmados_UnFirmadoNoSeCancela_YUnNoFirmadoSi()
+    {
+        // SEG-002: cancelar a mano un firmado no saltea «Regenerar firmados» (la invalidación excluye los cancelados).
+        var (contrato, pagare) = await EmitirYFirmarPagareAsync();
+
+        var ex = await Assert.ThrowsAsync<DocumentoException>(() => MotorSinRegenerarFirmados().CancelarAsync(pagare, "Firmado con un error"));
+        await MotorSinRegenerarFirmados().CancelarAsync(contrato, "Datos del cliente incorrectos");
+
+        Assert.Contains("requiere el permiso «Regenerar firmados»", ex.Message);
+        Context.ChangeTracker.Clear();
+        Assert.Equal(EstadoDocumentoGenerado.Firmado, (await Context.DocumentosGenerados.AsNoTracking().SingleAsync(d => d.Id == pagare)).Estado);
+        Assert.Equal(EstadoDocumentoGenerado.Cancelado, (await Context.DocumentosGenerados.AsNoTracking().SingleAsync(d => d.Id == contrato)).Estado);
+        await Motor.CancelarAsync(pagare, "Firmado con un error");                     // con el permiso, como antes
+        Context.ChangeTracker.Clear();
+        Assert.Equal(EstadoDocumentoGenerado.Cancelado, (await Context.DocumentosGenerados.AsNoTracking().SingleAsync(d => d.Id == pagare)).Estado);
+    }
+
+    [Fact]
     public async Task ConRegenerarFirmados_UnFirmadoSeReemplazaConLaConfirmacion()
     {
         var (_, pagare) = await EmitirYFirmarPagareAsync();

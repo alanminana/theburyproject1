@@ -987,6 +987,16 @@ namespace TheBuryProject.Services.Documentos
             if (doc.Estado is EstadoDocumentoGenerado.Cancelado or EstadoDocumentoGenerado.Reemplazado)
                 throw new DocumentoException(DocumentoErrores.Operacion, "El documento ya fue cancelado o reemplazado.");
 
+            // SEG-002: cancelar un documento firmado deja la operación sin ese documento firmado, igual que invalidarlo al reconfigurar el
+            // crédito o regenerarlo: exige «Regenerar firmados» además de «Cancelar», para que esta vía no saltee ese permiso.
+            if (doc.Estado == EstadoDocumentoGenerado.Firmado && !_currentUser.HasPermission("documentos", "regeneratesigned"))
+            {
+                _logger.LogWarning("Cancelación del documento firmado {Numero} denegada a {Usuario}: falta documentos.regeneratesigned",
+                    doc.Numero, _currentUser.GetUsername());
+                throw new DocumentoException(DocumentoErrores.Operacion,
+                    "El documento está firmado: cancelarlo requiere el permiso «Regenerar firmados».");
+            }
+
             doc.Estado = EstadoDocumentoGenerado.Cancelado;
             doc.CanceladoPor = _currentUser.GetUsername();
             doc.FechaCancelacionUtc = DateTime.UtcNow;

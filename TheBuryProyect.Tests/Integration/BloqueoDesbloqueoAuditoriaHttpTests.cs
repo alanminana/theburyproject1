@@ -219,6 +219,22 @@ public sealed class BloqueoDesbloqueoAuditoriaHttpTests(CustomWebApplicationFact
         }
     }
 
+    [Fact]
+    public async Task BloqueoMasivo_ReemplazaUnBloqueoPorIntentos_YDejaSinCambiosUnoAdministrativo()
+    {
+        // El bloqueo por intentos vence solo en minutos: si el masivo lo dejara «sin cambios», la cuenta volvería a entrar.
+        var porIntentos = await CuentaAsync(DateTimeOffset.UtcNow.AddMinutes(5));
+        var administrativo = await CuentaAsync(DateTimeOffset.MaxValue);
+        var (_, client) = await factory.UsuarioConPermisosAsync("usuarios.view", "usuarios.update");
+        using (client)
+            await client.PostFormularioAsync("/Usuarios/BulkAction", ("ids", $"{porIntentos.Id},{administrativo.Id}"), ("accion", "bloquear"));
+
+        Assert.Equal(DateTimeOffset.MaxValue, await FinBloqueoAsync(porIntentos.Id));
+        var evento = Assert.Single(await EventosAsync("Bloquear", $"Usuario \"{porIntentos.UserName}\""));
+        Assert.Contains("Motivo=Bloqueo masivo desde Seguridad.;", evento.Detalle);
+        Assert.Empty(await EventosAsync("Bloquear", $"Usuario \"{administrativo.UserName}\""));
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

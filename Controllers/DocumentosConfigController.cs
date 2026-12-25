@@ -21,6 +21,7 @@ namespace TheBuryProject.Controllers
         private readonly IDocumentoConfiguracionService _config;
         private readonly IDocumentoPdfService _pdf;
         private readonly ISeguridadAuditoriaService _auditoria;
+        private readonly IDescuentoVisibilidadService _descuentoVisibilidad;
         private readonly ILogger<DocumentosConfigController> _logger;
 
         /// <summary>SEG-004: la vista previa en vivo se pide cada vez que se escribe; se audita una vez por usuario, plantilla y operación en esta ventana.</summary>
@@ -29,11 +30,12 @@ namespace TheBuryProject.Controllers
         internal const string AccionAuditoriaVistaPreviaPdf = "VistaPreviaPdfConDatosReales";
 
         public DocumentosConfigController(IDocumentoConfiguracionService config, IDocumentoPdfService pdf, ISeguridadAuditoriaService auditoria,
-            ILogger<DocumentosConfigController> logger)
+            IDescuentoVisibilidadService descuentoVisibilidad, ILogger<DocumentosConfigController> logger)
         {
             _config = config;
             _pdf = pdf;
             _auditoria = auditoria;
+            _descuentoVisibilidad = descuentoVisibilidad;
             _logger = logger;
         }
 
@@ -147,7 +149,7 @@ namespace TheBuryProject.Controllers
             string? contenido, string? variablesRequeridas, string? evento,
             int? ventaId, int? pagoCuotaId, int? cotizacionId, int? plantillaId)
         {
-            if (FaltaPermisoDeOperacion(ventaId, pagoCuotaId, cotizacionId) is string sinPermiso)
+            if (await FaltaPermisoDeOperacionAsync(ventaId, pagoCuotaId, cotizacionId) is string sinPermiso)
                 return StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = sinPermiso });
 
             try
@@ -180,14 +182,25 @@ namespace TheBuryProject.Controllers
 
         // SEG-004: con una operación real, la vista previa muestra sus datos (cliente, importes, cuotas): exige además el permiso de la
         // pantalla de detalle de esa operación (venta → ventas.view; pago de cuota → creditos.view, se ve en el detalle del crédito;
-        // presupuesto → cotizaciones.view). Sin operación, datos de ejemplo como siempre.
-        private string? FaltaPermisoDeOperacion(int? ventaId, int? pagoCuotaId, int? cotizacionId)
+        // presupuesto → cotizaciones.view). Sin operación, datos de ejemplo como siempre. Una operación con descuentos comerciales exige
+        // además ventas.discount, con el mismo criterio que su contrato o sus documentos (IDescuentoVisibilidadService).
+        private async Task<string?> FaltaPermisoDeOperacionAsync(int? ventaId, int? pagoCuotaId, int? cotizacionId)
         {
             var faltan = new List<string>();
             if (ventaId != null && !User.TienePermiso("ventas", "view")) faltan.Add("ver ventas");
             if (pagoCuotaId != null && !User.TienePermiso("creditos", "view")) faltan.Add("ver créditos");
             if (cotizacionId != null && !User.TienePermiso("cotizaciones", "view")) faltan.Add("ver cotizaciones");
-            if (faltan.Count == 0) return null;
+            if (faltan.Count == 0)
+            {
+                var conDescuentos = (ventaId is int venta && await _descuentoVisibilidad.DebeDenegarVentaAsync(venta))
+                    || (pagoCuotaId is int pago && await _descuentoVisibilidad.DebeDenegarPagoCuotaAsync(pago))
+                    || (cotizacionId is int cotizacion && await _descuentoVisibilidad.DebeDenegarCotizacionAsync(cotizacion));
+                if (!conDescuentos) return null;
+                _logger.LogWarning("Vista previa de plantilla con datos reales rechazada por descuentos comerciales para {Usuario}",
+                    User.Identity?.Name);
+                return "Esa operación tiene descuentos comerciales: para ver la vista previa con sus datos hace falta el permiso de " +
+                       "descuentos de ventas. Podés usar los datos de ejemplo.";
+            }
             _logger.LogWarning("Vista previa de plantilla con datos reales rechazada por permisos ({Faltan}) para {Usuario}",
                 string.Join(", ", faltan), User.Identity?.Name);
             return $"Para ver la vista previa con los datos de esa operación hace falta el permiso de {string.Join(" y ", faltan)}. " +
@@ -251,7 +264,7 @@ namespace TheBuryProject.Controllers
             string? contenido, string? variablesRequeridas, string? evento, string? firmantes,
             int? ventaId, int? pagoCuotaId, int? cotizacionId, int? plantillaId)
         {
-            if (FaltaPermisoDeOperacion(ventaId, pagoCuotaId, cotizacionId) is string sinPermiso)
+            if (await FaltaPermisoDeOperacionAsync(ventaId, pagoCuotaId, cotizacionId) is string sinPermiso)
                 return StatusCode(StatusCodes.Status403Forbidden, sinPermiso);
 
             try

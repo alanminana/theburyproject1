@@ -1105,7 +1105,9 @@ public class UsuariosController : Controller
                             break;
 
                         case "bloquear":
-                            if (user.LockoutEnabled && user.LockoutEnd.HasValue && user.LockoutEnd > DateTimeOffset.UtcNow)
+                            // DEF-011: solo un bloqueo administrativo vigente deja la cuenta «sin cambios». El de intentos fallidos
+                            // vence solo en minutos: se reemplaza por el administrativo, como en el bloqueo individual.
+                            if (user.LockoutEnabled && TipoDeBloqueo(user.LockoutEnd) == TipoBloqueoUsuario.Administrativo)
                             {
                                 sinCambios.Add(Nombre(user));
                                 continue;

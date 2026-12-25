@@ -44,8 +44,11 @@ public class PlantillaPreviewPermisoHttpTests(CustomWebApplicationFactory factor
     private static int IdUnico() => Random.Shared.Next(5_000_000, 9_000_000);
     private static int _contador;
 
-    /// <summary>Una venta a crédito en pesos con un pago de su cuota y un presupuesto: lo mínimo para que la vista previa use datos reales.</summary>
-    private async Task<int> SembrarOperacionAsync(string parametro)
+    /// <summary>
+    /// Una venta a crédito en pesos con un pago de su cuota y un presupuesto: lo mínimo para que la vista previa use datos reales.
+    /// Con <paramref name="conDescuento"/>, la operación (o la venta del crédito del pago) tiene un descuento comercial.
+    /// </summary>
+    private async Task<int> SembrarOperacionAsync(string parametro, bool conDescuento = false)
     {
         using var scope = factory.Services.CreateScope();
         var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -65,7 +68,7 @@ public class PlantillaPreviewPermisoHttpTests(CustomWebApplicationFactory factor
                 var venta = new Venta
                 {
                     Numero = $"VTS4{n}", ClienteId = cliente.Id, Estado = EstadoVenta.Presupuesto, TipoPago = TipoPago.Efectivo,
-                    FechaVenta = DateTime.UtcNow, Subtotal = 900m, Total = 900m, VendedorNombre = "Vendedor QA",
+                    FechaVenta = DateTime.UtcNow, Subtotal = 900m, Total = 900m, VendedorNombre = "Vendedor QA", Descuento = conDescuento ? 50m : 0m,
                     Detalles = [new VentaDetalle { ProductoId = producto.Id, Cantidad = 1, PrecioUnitario = 900m, Subtotal = 900m, SubtotalFinal = 900m }]
                 };
                 ctx.Ventas.Add(venta);
@@ -84,6 +87,16 @@ public class PlantillaPreviewPermisoHttpTests(CustomWebApplicationFactory factor
                 });
                 ctx.Creditos.Add(credito);
                 await ctx.SaveChangesAsync();
+                if (conDescuento)
+                {
+                    ctx.Ventas.Add(new Venta
+                    {
+                        Numero = $"VTC4{n}", ClienteId = cliente.Id, Estado = EstadoVenta.Confirmada, TipoPago = TipoPago.CreditoPersonal,
+                        FechaVenta = DateTime.UtcNow, Subtotal = 950m, Descuento = 50m, Total = 900m, VendedorNombre = "Vendedor QA", CreditoId = credito.Id,
+                        Detalles = [new VentaDetalle { ProductoId = producto.Id, Cantidad = 1, PrecioUnitario = 950m, Subtotal = 950m, SubtotalFinal = 950m }]
+                    });
+                    await ctx.SaveChangesAsync();
+                }
                 var pago = new PagoCuota
                 {
                     CuotaId = credito.Cuotas.Single().Id, FechaPagoComercial = DateOnly.FromDateTime(DateTime.UtcNow), ImporteTotal = 100m,
@@ -96,7 +109,7 @@ public class PlantillaPreviewPermisoHttpTests(CustomWebApplicationFactory factor
                 var cotizacion = new Cotizacion
                 {
                     Numero = $"COTS4{n}", Fecha = DateTime.UtcNow, Estado = EstadoCotizacion.Emitida, ClienteId = cliente.Id,
-                    Subtotal = 900m, TotalBase = 900m, TotalSeleccionado = 900m,
+                    Subtotal = 900m, TotalBase = 900m, TotalSeleccionado = 900m, DescuentoTotal = conDescuento ? 50m : 0m,
                     Detalles = { new CotizacionDetalle { ProductoId = producto.Id, CodigoProductoSnapshot = producto.Codigo, NombreProductoSnapshot = producto.Nombre, Cantidad = 1, PrecioUnitarioSnapshot = 900m, Subtotal = 900m } }
                 };
                 ctx.Cotizaciones.Add(cotizacion);
@@ -178,6 +191,39 @@ public class PlantillaPreviewPermisoHttpTests(CustomWebApplicationFactory factor
             var impreso = Assert.Single(eventos, e => e.Accion == DocumentosConfigController.AccionAuditoriaVistaPreviaPdf);
             Assert.Contains($"{recurso}:{idPdf}", impreso.Entidad);
             Assert.Contains("Plantilla=nueva (sin guardar);", impreso.Detalle);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Operaciones))]
+    public async Task VistaPrevia_DeUnaOperacionConDescuentos_ExigeVerDescuentos_ComoSuContratoOSusDocumentos(
+        string parametro, string permisoPantalla, string evento)
+    {
+        // Sin ventas.discount, el contrato o los documentos de una operación con descuentos comerciales responden 403
+        // (IDescuentoVisibilidadService): la vista previa de una plantilla con esa operación no los muestra por otra vía.
+        var (usuario, client) = await factory.UsuarioConPermisosAsync($"documentos.{Plantilla}", permisoPantalla);
+        var (conDescuentos, clientDescuentos) = await factory.UsuarioConPermisosAsync($"documentos.{Plantilla}", permisoPantalla, "ventas.discount");
+        using (client)
+        using (clientDescuentos)
+        {
+            var id = await SembrarOperacionAsync(parametro, conDescuento: true);
+            var json = await client.PostFormularioAsync("/DocumentosConfig/PlantillaPreview", Campos(evento, parametro, id));
+            var pdf = await client.PostFormularioAsync("/DocumentosConfig/PlantillaPreviewPdf", Campos(evento, parametro, id));
+            var permitido = await clientDescuentos.PostFormularioAsync("/DocumentosConfig/PlantillaPreview", Campos(evento, parametro, id));
+
+            Assert.Equal(HttpStatusCode.Forbidden, json.StatusCode);
+            using var cuerpo = JsonDocument.Parse(await json.Content.ReadAsStringAsync());
+            Assert.Contains("descuentos comerciales", cuerpo.RootElement.GetProperty("message").GetString());
+            Assert.False(cuerpo.RootElement.TryGetProperty("texto", out _));
+            Assert.Equal(HttpStatusCode.Forbidden, pdf.StatusCode);
+            Assert.NotEqual("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+            Assert.Empty(await EventosAsync(usuario.Id));
+
+            var textoPermitido = await permitido.Content.ReadAsStringAsync();
+            Assert.Equal(HttpStatusCode.OK, permitido.StatusCode);
+            using var cuerpoPermitido = JsonDocument.Parse(textoPermitido);
+            Assert.True(cuerpoPermitido.RootElement.GetProperty("datosReales").GetBoolean(), textoPermitido);
+            Assert.Single(await EventosAsync(conDescuentos.Id));
         }
     }
 
