@@ -67,7 +67,7 @@
             var cuerpo = document.createElement('div');
             var titulo = document.createElement('p');
             titulo.className = 'font-semibold';
-            titulo.textContent = invalidos.length === 1 ? 'Falta revisar un dato:' : 'Faltan revisar ' + invalidos.length + ' datos:';
+            titulo.textContent = invalidos.length === 1 ? 'Hay un dato para revisar:' : 'Hay ' + invalidos.length + ' datos para revisar:';
             var lista = document.createElement('ul');
             lista.className = 'mt-1 list-disc space-y-1 pl-5';
             invalidos.forEach(function (campo) {

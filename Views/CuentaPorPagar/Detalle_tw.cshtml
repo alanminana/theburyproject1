@@ -55,38 +55,40 @@
             </div>
         </div>
 
-        <dl class="erp-datos mt-4">
-            <div class="erp-total">
-                <dt class="erp-total__etiqueta">@(esNc ? "Sin aplicar" : "Saldo pendiente")</dt>
-                <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(c.SaldoPendiente)</dd>
-            </div>
-            <div>
-                <dt>Total informado</dt>
-                <dd>
-                    @CuentaPorPagarUiHelper.Moneda(c.ImporteTotal)
-                    <span class="erp-campo__ayuda block">Neto @CuentaPorPagarUiHelper.Moneda(Model.ImporteNeto) + IVA @CuentaPorPagarUiHelper.Moneda(Model.ImporteIva)</span>
-                </dd>
-            </div>
-            <div>
-                <dt>Proveedor</dt>
-                <dd>@c.ProveedorNombre</dd>
-            </div>
-            <div>
-                <dt>Emisión</dt>
-                <dd>@CuentaPorPagarUiHelper.Fecha(c.FechaEmision)</dd>
-            </div>
-            <div>
-                <dt>Vencimiento</dt>
-                <dd>@(c.FechaVencimiento.HasValue ? CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento) : "Sin vencimiento")</dd>
-            </div>
-            @if (Model.OrdenCompraId.HasValue)
-            {
-                <div>
-                    <dt>Orden de compra</dt>
-                    <dd><a asp-controller="OrdenCompra" asp-action="Details" asp-route-id="@Model.OrdenCompraId" class="erp-enlace">@Model.OrdenCompraNumero</a></dd>
+        <div class="mt-4">
+            <dl class="erp-datos">
+                <div class="erp-total">
+                    <dt class="erp-total__etiqueta">@(esNc ? "Sin aplicar" : "Saldo pendiente")</dt>
+                    <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(c.SaldoPendiente)</dd>
                 </div>
-            }
-        </dl>
+                <div>
+                    <dt>Total informado</dt>
+                    <dd>
+                        @CuentaPorPagarUiHelper.Moneda(c.ImporteTotal)
+                        <span class="erp-campo__ayuda block">Neto <span class="whitespace-nowrap">@CuentaPorPagarUiHelper.Moneda(Model.ImporteNeto)</span> + IVA <span class="whitespace-nowrap">@CuentaPorPagarUiHelper.Moneda(Model.ImporteIva)</span></span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Proveedor</dt>
+                    <dd>@c.ProveedorNombre</dd>
+                </div>
+                <div>
+                    <dt>Emisión</dt>
+                    <dd>@CuentaPorPagarUiHelper.Fecha(c.FechaEmision)</dd>
+                </div>
+                <div>
+                    <dt>Vencimiento</dt>
+                    <dd>@(c.FechaVencimiento.HasValue ? CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento) : "Sin vencimiento")</dd>
+                </div>
+                @if (Model.OrdenCompraId.HasValue)
+                {
+                    <div>
+                        <dt>Orden de compra</dt>
+                        <dd><a asp-controller="OrdenCompra" asp-action="Details" asp-route-id="@Model.OrdenCompraId" class="erp-enlace">@Model.OrdenCompraNumero</a></dd>
+                    </div>
+                }
+            </dl>
+        </div>
 
         <p class="erp-campo__ayuda mt-4">
             Importes tal como los informó el proveedor: el ERP no calcula IVA crédito fiscal ni modifica costos o stock.

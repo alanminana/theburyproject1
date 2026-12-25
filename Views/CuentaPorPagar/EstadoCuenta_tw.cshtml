@@ -17,34 +17,36 @@
 
     <section class="erp-seccion" aria-labelledby="cxp-ec-saldos">
         <h2 id="cxp-ec-saldos" class="erp-seccion__titulo">Saldos</h2>
-        <dl class="erp-datos">
-            <div class="erp-total">
-                <dt class="erp-total__etiqueta">Saldo neto con el proveedor</dt>
-                <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(cuenta.SaldoNeto)</dd>
-                <dd class="erp-total__otra erp-campo__ayuda">Facturas y notas de débito, menos notas de crédito, pagos y anticipos vigentes.</dd>
-            </div>
-            <div>
-                <dt>Saldo de comprobantes</dt>
-                <dd>
-                    @CuentaPorPagarUiHelper.Moneda(cuenta.SaldoComprobantes)
-                    <span class="erp-campo__ayuda block">@Model.Pendientes.Count comprobante@(Model.Pendientes.Count == 1 ? "" : "s") con saldo</span>
-                </dd>
-            </div>
-            <div>
-                <dt>Notas de crédito sin aplicar</dt>
-                <dd>
-                    @CuentaPorPagarUiHelper.Moneda(cuenta.NotasCreditoSinAplicar)
-                    <span class="erp-campo__ayuda block">Pendientes de aplicar a facturas</span>
-                </dd>
-            </div>
-            <div>
-                <dt>Anticipos sin aplicar</dt>
-                <dd>
-                    @CuentaPorPagarUiHelper.Moneda(cuenta.AnticiposSinAplicar)
-                    <span class="erp-campo__ayuda block">Saldo a favor, ya incluido en el saldo neto</span>
-                </dd>
-            </div>
-        </dl>
+        <div>
+            <dl class="erp-datos">
+                <div class="erp-total">
+                    <dt class="erp-total__etiqueta">Saldo neto con el proveedor</dt>
+                    <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(cuenta.SaldoNeto)</dd>
+                    <dd class="erp-total__otra erp-campo__ayuda">Facturas y notas de débito, menos notas de crédito, pagos y anticipos vigentes.</dd>
+                </div>
+                <div>
+                    <dt>Saldo de comprobantes</dt>
+                    <dd>
+                        @CuentaPorPagarUiHelper.Moneda(cuenta.SaldoComprobantes)
+                        <span class="erp-campo__ayuda block">@Model.Pendientes.Count comprobante@(Model.Pendientes.Count == 1 ? "" : "s") con saldo</span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Notas de crédito sin aplicar</dt>
+                    <dd>
+                        @CuentaPorPagarUiHelper.Moneda(cuenta.NotasCreditoSinAplicar)
+                        <span class="erp-campo__ayuda block">Pendientes de aplicar a facturas</span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Anticipos sin aplicar</dt>
+                    <dd>
+                        @CuentaPorPagarUiHelper.Moneda(cuenta.AnticiposSinAplicar)
+                        <span class="erp-campo__ayuda block">Saldo a favor, ya incluido en el saldo neto</span>
+                    </dd>
+                </div>
+            </dl>
+        </div>
     </section>
 
     @if (Model.Pendientes.Any())

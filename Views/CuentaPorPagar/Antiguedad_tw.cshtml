@@ -43,16 +43,18 @@
         <h2 id="cxp-ant-tabla" class="erp-seccion__titulo">Deuda por proveedor y antigüedad</h2>
         @if (a.Proveedores.Any())
         {
-            <dl class="erp-datos mb-4">
-                <div class="erp-total">
-                    <dt class="erp-total__etiqueta">Deuda total</dt>
-                    <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(a.Total)</dd>
-                </div>
-                <div>
-                    <dt>Vencido hace más de 60 días</dt>
-                    <dd class="@(a.VencidoMas60 > 0m ? "text-rose-300" : "")">@CuentaPorPagarUiHelper.Moneda(a.VencidoMas60)</dd>
-                </div>
-            </dl>
+            <div class="mb-4">
+                <dl class="erp-datos">
+                    <div class="erp-total">
+                        <dt class="erp-total__etiqueta">Deuda total</dt>
+                        <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(a.Total)</dd>
+                    </div>
+                    <div>
+                        <dt>Vencido hace más de 60 días</dt>
+                        <dd class="@(a.VencidoMas60 > 0m ? "text-rose-300" : "")">@CuentaPorPagarUiHelper.Moneda(a.VencidoMas60)</dd>
+                    </div>
+                </dl>
+            </div>
             <div class="overflow-x-auto" role="region" aria-label="Antigüedad de deuda por proveedor" tabindex="0">
                 <table class="erp-tabla" data-erp-cards>
                     <thead>

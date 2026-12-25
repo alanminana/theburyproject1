@@ -36,38 +36,40 @@
             </div>
         </div>
 
-        <dl class="erp-datos mt-4">
-            <div class="erp-total">
-                <dt class="erp-total__etiqueta">Saldo a favor sin aplicar</dt>
-                <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(Model.SaldoSinAplicar)</dd>
-            </div>
-            <div>
-                <dt>Monto del anticipo</dt>
-                <dd>@CuentaPorPagarUiHelper.Moneda(Model.Monto)</dd>
-            </div>
-            <div>
-                <dt>Fecha</dt>
-                <dd>@CuentaPorPagarUiHelper.Fecha(Model.Fecha)</dd>
-            </div>
-            <div>
-                <dt>Medio</dt>
-                <dd>
-                    @CuentaPorPagarUiHelper.NombreMedio(Model.Medio)
-                    @if (!string.IsNullOrWhiteSpace(Model.ChequeNumero))
-                    {
-                        <span class="erp-campo__ayuda block">Cheque Nº @Model.ChequeNumero</span>
-                    }
-                </dd>
-            </div>
-            <div>
-                <dt>Origen de los fondos</dt>
-                <dd>@Model.OrigenFondosNombre</dd>
-            </div>
-            <div>
-                <dt>Referencia</dt>
-                <dd>@(string.IsNullOrWhiteSpace(Model.Referencia) ? "—" : Model.Referencia)</dd>
-            </div>
-        </dl>
+        <div class="mt-4">
+            <dl class="erp-datos">
+                <div class="erp-total">
+                    <dt class="erp-total__etiqueta">Saldo a favor sin aplicar</dt>
+                    <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(Model.SaldoSinAplicar)</dd>
+                </div>
+                <div>
+                    <dt>Monto del anticipo</dt>
+                    <dd>@CuentaPorPagarUiHelper.Moneda(Model.Monto)</dd>
+                </div>
+                <div>
+                    <dt>Fecha</dt>
+                    <dd>@CuentaPorPagarUiHelper.Fecha(Model.Fecha)</dd>
+                </div>
+                <div>
+                    <dt>Medio</dt>
+                    <dd>
+                        @CuentaPorPagarUiHelper.NombreMedio(Model.Medio)
+                        @if (!string.IsNullOrWhiteSpace(Model.ChequeNumero))
+                        {
+                            <span class="erp-campo__ayuda block">Cheque Nº @Model.ChequeNumero</span>
+                        }
+                    </dd>
+                </div>
+                <div>
+                    <dt>Origen de los fondos</dt>
+                    <dd>@Model.OrigenFondosNombre</dd>
+                </div>
+                <div>
+                    <dt>Referencia</dt>
+                    <dd>@(string.IsNullOrWhiteSpace(Model.Referencia) ? "—" : Model.Referencia)</dd>
+                </div>
+            </dl>
+        </div>
         <p class="erp-campo__ayuda mt-4">Registrado por @(Model.CreadoPor ?? "—"). Registro administrativo: no generó movimientos de Caja.</p>
         @if (!string.IsNullOrWhiteSpace(Model.Observaciones))
         {

@@ -55,12 +55,14 @@
 
         @if (r.Origenes.Any())
         {
-            <dl class="erp-datos mt-4">
-                <div class="erp-total">
-                    <dt class="erp-total__etiqueta">Total del período</dt>
-                    <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(r.Total)</dd>
-                </div>
-            </dl>
+            <div class="mt-4">
+                <dl class="erp-datos">
+                    <div class="erp-total">
+                        <dt class="erp-total__etiqueta">Total del período</dt>
+                        <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(r.Total)</dd>
+                    </div>
+                </dl>
+            </div>
             <div class="mt-3 overflow-x-auto" role="region" aria-label="Tabla de egresos por origen" tabindex="0">
                 <table class="erp-tabla" data-erp-cards>
                     <thead>

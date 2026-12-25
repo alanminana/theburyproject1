@@ -64,7 +64,7 @@
         <form asp-action="Crear" method="post" data-prevent-double-submit data-cxp-errores data-cxp-comprobante aria-label="Alta de comprobante de proveedor" class="grid gap-4">
             <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
 
-            <div class="grid gap-4 xl:grid-cols-2 xl:items-start">
+            <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
                 <section class="erp-seccion" aria-labelledby="cxp-comprobante-datos">
                     <h2 id="cxp-comprobante-datos" class="erp-seccion__titulo">Comprobante</h2>
                     <div class="grid gap-4">
@@ -144,7 +144,7 @@
                 </p>
                 <div class="erp-barra-accion__botones">
                     <a asp-action="Index" class="btn-erp-ghost">Cancelar</a>
-                    <button type="submit" class="btn-erp-primary">
+                    <button type="submit" class="btn-erp-primary whitespace-nowrap">
                         <span class="material-symbols-outlined" aria-hidden="true">save</span>
                         Registrar comprobante
                     </button>
