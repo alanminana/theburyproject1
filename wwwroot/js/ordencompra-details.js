@@ -66,7 +66,7 @@
                 aviso,
                 () => reenviarConfirmado(form),
                 cancelar
-                    ? { title: 'Cancelar la orden', confirmLabel: 'Sí, cancelar la orden', tone: 'danger' }
+                    ? { title: 'Cancelar la orden', confirmLabel: 'Sí, cancelar la orden', cancelLabel: 'No, volver', tone: 'danger' }
                     : { title: accion, confirmLabel: accion, tone: 'primary' }
             );
         });

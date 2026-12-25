@@ -136,7 +136,7 @@
                 if (acciones.Ofrece(AccionOrdenCompra.Cancelar))
                 {
                     <form asp-action="CambiarEstado" method="post" data-prevent-double-submit
-                          data-confirm-tone="danger" data-confirm-title="Cancelar la orden" data-confirm-label="Sí, cancelar la orden"
+                          data-confirm-tone="danger" data-confirm-title="Cancelar la orden" data-confirm-label="Sí, cancelar la orden" data-confirm-cancel-label="No, volver"
                           data-confirm-message="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, EstadoOrdenCompra.Cancelada, true)">
                         <input type="hidden" name="id" value="@Model.Id" />
                         <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.Cancelada)" />
