@@ -24,6 +24,7 @@ DEC-006 (#433), DEC-008 / P5 (licencias, 2026-12-15), DEC-010 / O-1 (2026-12-18)
 | Q-05 | SEG-005, cuentas con 2FA | Habilitar 2FA · mantenerlo deshabilitado y avisar · deshabilitarlo en las cuentas | **Mantenerlo deshabilitado**, con mensaje y evento propios | La consulta del 2026-12-25 sobre la base local dio 0 cuentas. La base productiva nace nueva. PR-07 la repite antes de desplegar |
 | Q-06 | DEF-011, motivo al desbloquear | Obligatorio · opcional | **Obligatorio** | Deja constancia de quién y por qué devolvió el acceso |
 | Q-07 | DEF-006, baja de créditos `Credito/Delete` | Retirarla · dejarla oculta · exponerla | **Retirarla** (salvo que un flujo real la use) | Es una baja sin auditoría y sin acceso desde la interfaz. Ningún flujo crea créditos en «Solicitado» |
+| Q-31 | SEG-002, contrato con firmas parciales (observación de la revisión del 2026-12-25) | A: «firmado» es el documento con todas las firmas, como en DEF-01 · B: cualquier firma registrada exige `regeneratesigned`, también al regenerar · C: solo en la invalidación | **A** | Un único criterio para regenerar e invalidar. B cambia una regla cerrada (DEF-01) y su interfaz por un riesgo bajo: el documento a medio firmar no es todavía un contrato firmado y su cancelación queda auditada con `EstadoPrevio=PendienteFirma`. C dejaría dos criterios distintos |
 
 ## Dinero, inventario y operación
 
