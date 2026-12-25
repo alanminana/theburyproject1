@@ -118,6 +118,8 @@ Hay tres pasos, en `/CalidadDatos/Corregir?Entidad=<entidad>`:
 
 ### Formato del archivo
 
+La planilla de corrección usa el formato común de las planillas del ERP (el mismo motor que «Cambiar datos», las de precios y las de altas: `Services/Planillas`). Lo común y cada columna de esas planillas están en [docs/planillas/diccionario-columnas.md](../planillas/diccionario-columnas.md), generado desde el código; lo propio de la corrección es esto:
+
 | Aspecto | Regla |
 |---|---|
 | Codificación | UTF-8. La planilla se descarga con BOM. Si llega en otra codificación, se lee como Windows-1252: Excel en español guarda así «CSV (delimitado por comas)». En ese caso, un valor que no cambió no cuenta como cambio aunque tenga un carácter que Windows-1252 no tiene |
