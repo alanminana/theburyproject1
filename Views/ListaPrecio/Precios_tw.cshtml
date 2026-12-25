@@ -136,7 +136,7 @@
                                         @if (puedeFijar)
                                         {
                                             <a asp-action="FijarPrecio" asp-route-listaId="@lista.Id" asp-route-productoId="@p.ProductoId"
-                                               class="inv-btn inv-btn--ghost inv-btn--sm" aria-label="Fijar el precio de @p.Codigo en @lista.Nombre">Fijar precio</a>
+                                               class="inv-btn inv-btn--ghost inv-btn--sm" aria-label="Fijar precio de @p.Codigo en @lista.Nombre">Fijar precio</a>
                                         }
                                         <a asp-controller="CambiosPrecios" asp-action="Historial" asp-route-productoId="@p.ProductoId" asp-route-listaId="@lista.Id"
                                            class="inv-icon-btn" aria-label="Historial de precios de @p.Codigo en @lista.Nombre" title="Historial">
