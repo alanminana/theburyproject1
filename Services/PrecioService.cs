@@ -1019,16 +1019,13 @@ public class PrecioService : IPrecioService
 
             // En pesos vuelve la fila que el evento cerró (misma lista, cerrada en el instante del evento). Sin ella el producto
             // no estaba en la lista: se cierra la del evento y rige otra vez el precio base. En dólares el detalle guarda la
-            // referencia anterior de la lista.
-            if (!referencia.Dolarizado)
-            {
-                var cerradas = await _context.ProductosPrecios.AsNoTracking()
-                    .Where(p => !p.IsDeleted && !p.EsVigente && p.ListaId == listaId && productoIds.Contains(p.ProductoId)
-                                && p.VigenciaHasta == evento.Fecha)
-                    .ToListAsync();
-                foreach (var grupo in cerradas.GroupBy(p => p.ProductoId))
-                    filasAnteriores[grupo.Key] = grupo.OrderByDescending(p => p.VigenciaDesde).First();
-            }
+            // referencia anterior de la lista; de la fila cerrada se toma solo su lote (BatchId), si es el mismo precio.
+            var cerradas = await _context.ProductosPrecios.AsNoTracking()
+                .Where(p => !p.IsDeleted && !p.EsVigente && p.ListaId == listaId && productoIds.Contains(p.ProductoId)
+                            && p.VigenciaHasta == evento.Fecha)
+                .ToListAsync();
+            foreach (var grupo in cerradas.GroupBy(p => p.ProductoId))
+                filasAnteriores[grupo.Key] = grupo.OrderByDescending(p => p.VigenciaDesde).First();
         }
 
         var nuevasFilas = new List<ProductoPrecioLista>();
@@ -1053,6 +1050,11 @@ public class PrecioService : IPrecioService
                     var costoListaUsd = detalle.ListaCostoAnteriorUsd ?? 0m;
                     var precio = ConversionPrecios.APesos(precioListaUsd, referencia.Compra!.Value);
                     var costo = ConversionPrecios.APesos(costoListaUsd, referencia.Compra.Value);
+                    // Como en pesos: vuelve el mismo precio que dejó un lote, conserva su BatchId para que ese lote se pueda deshacer.
+                    var loteAnterior = filasAnteriores.TryGetValue(producto.Id, out var cerradaUsd)
+                        && cerradaUsd.PrecioUsd == precioListaUsd && cerradaUsd.CostoUsd == costoListaUsd
+                        ? cerradaUsd.BatchId
+                        : null;
                     filaRestaurada = new ProductoPrecioLista
                     {
                         ProductoId = producto.Id,
@@ -1066,6 +1068,7 @@ public class PrecioService : IPrecioService
                         MargenPorcentaje = costo > 0 ? Math.Round((precio - costo) / costo * 100m, 2) : 0,
                         EsManual = true,
                         EsVigente = true,
+                        BatchId = loteAnterior,
                         CreadoPor = usuario,
                         Notas = $"Reversion evento #{evento.Id}",
                         CreatedAt = now,

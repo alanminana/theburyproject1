@@ -819,6 +819,28 @@ public sealed partial class DolarizacionTests : IDisposable
     }
 
     [Fact]
+    public async Task Lote_ConUnCambioDirectoSobreLaListaDeshecho_SeRevierteDespues()
+    {
+        // Como en pesos (N02_CambioDirectoSobreLaListaDeshecho_DejaDeshacerElLoteDespues): la fila que vuelve al deshacer el cambio
+        // directo es el precio que dejó el lote y conserva su BatchId.
+        await ActivarAsync(1000m);
+        var lote = await SimularYAprobarAsync(10m);
+        await Precios().AplicarBatchAsync(lote, "t", await VersionDeLoteAsync(lote));
+        var evento = await CambioDirectoAsync(10m, _listaId);
+        var (deshecho, mensaje, _) = await Precios().RevertirCambioPrecioEventoAsync(evento);
+        Assert.True(deshecho, mensaje);
+
+        _context.ChangeTracker.Clear();
+        var restaurada = await FilaVigenteAsync();
+        Assert.Equal(((decimal?)99m, (int?)lote), (restaurada.PrecioUsd, restaurada.BatchId));
+
+        await Precios().RevertirBatchAsync(lote, "t", await VersionDeLoteAsync(lote), "vuelta atrás");
+
+        _context.ChangeTracker.Clear();
+        Assert.Equal(90m, (await FilaVigenteAsync()).PrecioUsd);
+    }
+
+    [Fact]
     public async Task Lote_ConUnPrecioCambiadoDespuesDeSimular_NoSeAplica()
     {
         // N-03: en dólares se compara la referencia en USD (una revaluación no bloquea; un precio manual sí).
