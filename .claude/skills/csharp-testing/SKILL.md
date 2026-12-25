@@ -165,8 +165,10 @@ concreta y el costo/beneficio, y esperar autorización explícita. No agregarlo 
 ## Ejecución
 
 Seguir [[timeouts-y-procesos]] para ejecución focalizada (`dotnet test --filter
-"FullyQualifiedName~NombreDelTest"`, `--no-build` cuando corresponda). No correr la suite completa
-salvo pre-merge o pedido explícito.
+"FullyQualifiedName~NombreDelTest"`, `--no-build` cuando corresponda). Filtrar por nombre de
+clase, no con filtros amplios. La suite completa la corre el CI. En local, solo en las excepciones de
+AGENTS.md → «Validación»: cambio en la infraestructura de pruebas, reproducción de una falla del CI o
+pedido explícito.
 
 ## Playwright / E2E de navegador
 

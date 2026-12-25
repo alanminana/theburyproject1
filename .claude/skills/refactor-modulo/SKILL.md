@@ -85,7 +85,7 @@ La intervención de menor riesgo que fortalezca el camino canónico. Un foco; ar
 Extraer privados, deduplicar, mover lógica de controller a service. Firmas públicas intactas. Borrar activos muertos solo tras verificar 0 referencias con las sondas de `purga-segura`.
 
 ### Paso 6 — Validar
-- Build y tests focalizados del módulo y de cada consumidor entrante crítico. Comandos y cuelgues: `timeouts-y-procesos`. Suite completa solo con riesgo alto o cierre de fase (`integracion-por-tandas` §2); un hub de dinero es riesgo alto.
+- Build y tests focalizados del módulo y de cada consumidor entrante crítico. Comandos y cuelgues: `timeouts-y-procesos`. La suite completa la corre el CI (`integracion-por-tandas` §2). El riesgo alto, como un hub de dinero, se cubre con las clases de prueba del módulo y de sus consumidores, y con los workflows de SQL Server del CI.
 - Si se tocó Razor, CSS o JS: levantar el ERP con `scripts/iniciar-erp-local.ps1`, recorrer todas las vistas del módulo con la matriz de viewports y estados de `ui-responsive-protocolo`, consola y requests. Sin prueba visual real no se afirma "CSS refactorizado OK". Utilidades Tailwind agregadas o quitadas: `npm run css:build` y `npm run css:check`.
 - Reportes, PDF y exportes: comparar la salida antes y después.
 - E2E existentes del módulo (`e2e*/`): no eliminar comportamiento cubierto por un e2e sin decisión explícita (CLAUDE.md → Evitar sobrevalidación).

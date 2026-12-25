@@ -2,7 +2,9 @@
 
 Decisión del propietario (2026-12-15): C2 se hace **antes** de producción, sobre la previsualización ([previsualizacion.md](previsualizacion.md)). Los resultados se anotan en [aceptacion-propietario.md](aceptacion-propietario.md), C2.
 
-La previsualización escucha solo en `127.0.0.1`. Para que un celular llegue hay dos caminos; ninguno cambia el código ni reinicia la instancia.
+La previsualización es la instancia de pruebas, en el puerto 18787 ([sincronizacion-entornos.md](../sincronizacion-entornos.md), «Los dos entornos»). Cualquier dispositivo la abre por la dirección de ngrok, sin tocar la red (§0 de [aceptacion-propietario.md](aceptacion-propietario.md)).
+
+Sin ngrok, la instancia escucha solo en `127.0.0.1`, y para que un celular llegue hay dos caminos. Ninguno cambia el código ni reinicia la instancia.
 
 ## 1. Conectar el dispositivo
 
@@ -16,11 +18,11 @@ Sirve para cualquier Android con el cable USB. No cambia el firewall ni la red d
 
    ```powershell
    C:\platform-tools\adb.exe devices                  # el teléfono figura como «device»
-   C:\platform-tools\adb.exe reverse tcp:5288 tcp:5288
+   C:\platform-tools\adb.exe reverse tcp:18787 tcp:18787
    ```
 
-4. En Chrome del teléfono: `http://localhost:5288`.
-5. Al terminar: `C:\platform-tools\adb.exe reverse --remove tcp:5288` y desactivar la depuración por USB.
+4. En Chrome del teléfono: `http://localhost:18787`.
+5. Al terminar: `C:\platform-tools\adb.exe reverse --remove tcp:18787` y desactivar la depuración por USB.
 
 ### Camino B: red local, por unas horas (iPhone, iPad, Mac y Android sin cable)
 
@@ -37,16 +39,16 @@ Sirve para cualquier Android con el cable USB. No cambia el firewall ni la red d
 
    ```powershell
    $ip = '<IP de la PC>'
-   netsh interface portproxy add v4tov4 listenaddress=$ip listenport=5288 connectaddress=127.0.0.1 connectport=5288
-   New-NetFirewallRule -DisplayName 'TBP previsualizacion temporal' -Direction Inbound -Protocol TCP -LocalPort 5288 -RemoteAddress LocalSubnet -Profile Private -Action Allow
+   netsh interface portproxy add v4tov4 listenaddress=$ip listenport=18787 connectaddress=127.0.0.1 connectport=18787
+   New-NetFirewallRule -DisplayName 'TBP previsualizacion temporal' -Direction Inbound -Protocol TCP -LocalPort 18787 -RemoteAddress LocalSubnet -Profile Private -Action Allow
    ```
 
    El reenvío usa el servicio «Aplicación auxiliar IP» de Windows, que normalmente ya está en ejecución.
-4. En el dispositivo: `http://<IP de la PC>:5288`.
+4. En el dispositivo: `http://<IP de la PC>:18787`.
 5. Al terminar, el mismo día:
 
    ```powershell
-   netsh interface portproxy delete v4tov4 listenaddress=$ip listenport=5288
+   netsh interface portproxy delete v4tov4 listenaddress=$ip listenport=18787
    Remove-NetFirewallRule -DisplayName 'TBP previsualizacion temporal'
    netsh interface portproxy show all               # no debe listar nada
    ```

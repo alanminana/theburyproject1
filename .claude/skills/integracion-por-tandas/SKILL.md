@@ -15,13 +15,13 @@ Objetivo: menos corridas de CI, mismos gates. El CI es la **verificación final*
 ## 1. Armar la tanda
 - **Planificar la tanda completa antes de empezar** y dimensionarla amplia: agrupar tareas técnicas **compatibles**, incluso de varios módulos cuando sea viable (sin archivos en común, sin mezclar reglas fiscales/financieras pendientes de decisión con trabajo ya decidido). No hay frecuencia diaria ni cantidad de módulos obligatoria; el límite es la compatibilidad y poder revisar el diff consolidado.
 - No abrir una PR por agente, por módulo ni por corrección menor: se acumulan en la tanda.
-- Un cambio solo documental **no** abre PR propia: queda en commit local (rama o worktree propio) y se incorpora a la próxima tanda compatible.
+- Un cambio solo documental **no** abre PR propia: queda en commit local (rama o worktree propio) y se incorpora a la próxima tanda compatible. La excepción es un cambio de directivas de trabajo pedido por el propietario (ver «Excepciones»).
 - Cada tanda declara: objetivo, tareas incluidas, archivos esperados, criterios de aceptación y qué queda fuera.
 - Separar en tanda distinta: migraciones EF con datos, cambios de seguridad/permisos sensibles y todo lo que dependa de una decisión del propietario.
 
 ## 2. Desarrollo local (sin CI)
 - Pruebas **focalizadas** (`--filter`, un proyecto, un spec) durante el desarrollo; AGENTS.md → Validación. No repetir suites extensas ajenas al cambio.
-- **Suite completa local** solo cuando corresponda: riesgo alto (dinero, permisos, migraciones, concurrencia, refactor transversal) o cierre de fase / pre-merge. Una tanda de bajo riesgo no la requiere.
+- **Suite completa:** la corre el CI sobre el commit final, también en las tandas de riesgo alto. En local se corre solo en tres casos: un cambio en la infraestructura de pruebas, reproducir una falla del CI o un pedido explícito. El riesgo alto se cubre con las clases de prueba del área (dinero, permisos, migraciones o concurrencia) y con los workflows de SQL Server del CI.
 - **Commits locales intermedios: permitidos y recomendados** (puntos de retorno, un commit por unidad lógica). Lo que se evita es el **push** innecesario, no el commit.
 - Antes de pushear, una sola pasada local: build del proyecto afectado, tests focalizados, `git diff --check`, análisis estático aplicable (`dotnet build` con warnings del cambio, `dotnet ef migrations has-pending-model-changes` si tocó el modelo) y control de secretos (`gitleaks git --log-opts=<rango>` o equivalente local si está instalado).
 - Agentes y worktrees paralelos solo para tareas **independientes** (sin archivos compartidos). Cada uno trabaja en su worktree/rama propia `D:\git\theburyproject1-t-<slug>`; el coordinador reparte archivos antes de lanzar y consolida después. Nunca `git stash` (compartido entre worktrees).
@@ -39,7 +39,12 @@ Objetivo: menos corridas de CI, mismos gates. El CI es la **verificación final*
 - Si **cambia el commit** (push, rebase, amend, merge de `main`), los checks anteriores dejan de valer: esperar los checks del nuevo SHA. No justificar una fusión con checks de un commit anterior.
 
 ### Excepciones (PR/CI aparte)
-Solo tres: **vulnerabilidad urgente**, **bloqueo operativo** (CI roto en `main`, servicio caído, imposibilidad de seguir trabajando) y **cambio que requiera rollback independiente** (p. ej. migración o activación que debe poder revertirse sola). Documentar el motivo en la PR. Los gates no cambian: siguen los cinco checks sobre el SHA final.
+Solo cuatro:
+
+- **vulnerabilidad urgente**;
+- **bloqueo operativo**: CI roto en `main`, servicio caído, imposibilidad de seguir trabajando;
+- **cambio que requiera rollback independiente**, como una migración o una activación que debe poder revertirse sola;
+- **cambio de directivas de trabajo pedido por el propietario**, que rige para las tandas siguientes y tiene que estar en `main` antes de que empiecen. Documentar el motivo en la PR. Los gates no cambian: siguen los cinco checks sobre el SHA final.
 
 ## 5. Diagnóstico obligatorio ante un check rojo
 1. Identificar workflow, job, paso y mensaje exacto (`gh run list`, `gh run view <id> --log-failed`).
@@ -52,6 +57,7 @@ Solo tres: **vulnerabilidad urgente**, **bloqueo operativo** (CI roto en `main`,
 ## 6. Fusión y limpieza
 - Fusionar con el flujo normal de GitHub (**sin `--admin`**) cuando los cinco checks obligatorios estén verdes **sobre el SHA actual** y la revisión de Codex esté cerrada. Es autónomo; no requiere OK del usuario salvo lo listado en "Autorizaciones".
 - Limpiar solo worktrees y ramas propios (`git worktree remove`, `git branch -d`, ramas remotas de la tanda); dejar `main` local actualizado (`git switch main; git pull --ff-only`). No tocar trabajo ajeno ni WIP de otros agentes.
+- En la misma sesión, retirar todo lo temporal de la tanda: clones de base, instancias de QA (por su PID) y carpetas de trabajo. Después, pasar la instancia de pruebas a `main` y comprobar los dos entornos. Comandos: `docs/sincronizacion-entornos.md`, «Pasar la instancia de pruebas a `main`» y «Comprobar los dos entornos». La tanda no se cierra con algo de esto pendiente.
 - Orden de limpieza: `git worktree remove` (sin `--force`), luego `git branch -d` **antes** de borrar la rama remota: con el upstream presente, `-d` la acepta aunque `HEAD` no la contenga. `git branch -D` y `git worktree remove --force` se saltean las verificaciones de Git (commits sin integrar, cambios sin commit): no usarlos para limpiar.
 
 ## 7. Informe único por tanda
