@@ -192,7 +192,8 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         // Idempotencia: el mismo envío otra vez (misma ClaveIdempotencia) no duplica el pago; lleva al ya registrado.
         const repetido = await page.request.post('/CuentaPorPagar/Pagar', { form: campos });
         expect(repetido.url()).toBe(pagoUrl);
-        expect(await repetido.text()).toContain('Ese pago ya estaba registrado; no se duplicó.');
+        // El HTML codifica los acentos de los textos dinámicos (duplic&#xF3;): se compara la parte sin acentos.
+        expect(await repetido.text()).toContain('Ese pago ya estaba registrado; no se duplic');
 
         await page.goto(`/CuentaPorPagar/Detalle/${facturaId}`, { waitUntil: 'domcontentloaded' });
         await expect(page.getByText('Pago parcial').first()).toBeVisible();
