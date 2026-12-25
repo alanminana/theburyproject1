@@ -954,6 +954,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public const string PlanillasPreciosSinImportarUserId = "test-planillas-precios-sin-importar-id";
     public const string PlanillasPreciosSinAplicarUserId = "test-planillas-precios-sin-aplicar-id";
     public const string PlanillasVerCostoUserId = "test-planillas-ver-costo-id";
+    public const string PlanillasPreciosSinVerUserId = "test-planillas-precios-sin-ver-id";
 
     /// <summary>Planillas de precios (T5): bajar productos, ver el costo, «importar» de Precios, aplicar y simular.</summary>
     public Task SeedUserWithPlanillasPreciosAsync() =>
@@ -972,6 +973,12 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         SeedPermissionUserAsync(
             PlanillasPreciosSinAplicarUserId, "test-planillas-precios-sin-aplicar-role-id", "TestPlanillasPreciosSinAplicarRole", 1320,
             "productos.view", "productos.export", "precios.view", "precios.importar", "precios.simulate");
+
+    /// <summary>N-37: todo lo de las planillas de precios menos «Ver» de Precios (el costo): no entra a ninguna.</summary>
+    public Task SeedUserWithPlanillasPreciosSinVerAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasPreciosSinVerUserId, "test-planillas-precios-sin-ver-role-id", "TestPlanillasPreciosSinVerRole", 1360,
+            "productos.view", "productos.export", "precios.importar", "precios.apply", "precios.simulate");
 
     /// <summary>N-37: baja productos y ve el costo (precios.view), sin editar productos.</summary>
     public Task SeedUserWithPlanillasVerCostoAsync() =>

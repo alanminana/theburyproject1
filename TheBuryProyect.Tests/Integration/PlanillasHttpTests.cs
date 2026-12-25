@@ -25,7 +25,7 @@ namespace TheBuryProject.Tests.Integration;
 /// del maestro (ver, exportar, «importar» y su edición) y el costo solo se baja con el permiso que lo muestra en el catálogo.
 /// </summary>
 [Collection("HttpIntegration")]
-public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
+public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
 {
     private static int _seq;
     private readonly CustomWebApplicationFactory _factory;
