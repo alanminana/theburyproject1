@@ -185,8 +185,9 @@ public class CalidadDatosHttpTests : IClassFixture<CustomWebApplicationFactory>
         var aviso = Regex.Match(html, $"<a [^>]*data-calidad-aviso=\"{entidad}\"[^>]*>(.*?)</a>", RegexOptions.Singleline);
         Assert.True(aviso.Success, "El aviso tiene que ser un enlace.");
         Assert.Contains($"href=\"/CalidadDatos?Entidad={entidad}\"", aviso.Value);
-        Assert.Matches(@"^\d[\d.]* por completar: ver cuáles$",
-            Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(aviso.Groups[1].Value, "<[^>]+>", "")), @"\s+", " ").Replace("warning", "").Trim());
+        var etiqueta = Regex.Match(aviso.Value, "aria-label=\"([^\"]+)\"");
+        Assert.Matches(@"^\d[\d.]* por completar: ver cuáles$", WebUtility.HtmlDecode(etiqueta.Groups[1].Value));
+        Assert.Matches(@"<span>\d[\d.]* por completar</span>", aviso.Groups[1].Value);
         Assert.DoesNotContain("alert-erp-warning", aviso.Value);
 
         var inicioBarra = html.LastIndexOf(barra, aviso.Index, StringComparison.Ordinal);
