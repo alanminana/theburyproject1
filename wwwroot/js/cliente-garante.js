@@ -9,8 +9,11 @@
     var modal, buscador, resultados, selBox, selNombre, selInfo, obsInput, errBox, btnConfirmar;
     var selectedClienteId = null;
     var activoClienteId = null; // clienteId del titular
+    // Foco de vuelta al botón que abrió el panel, fondo inerte y Tab contenido: TheBury.capaModal
+    // (proveedor-modal-base.js), la misma capa de los demás paneles de la ficha.
+    var capa = null;
 
-    function abrirModal(clienteId) {
+    function abrirModal(clienteId, disparador) {
         activoClienteId = clienteId;
         selectedClienteId = null;
         if (buscador) buscador.value = '';
@@ -20,11 +23,13 @@
         if (errBox) { errBox.textContent = ''; errBox.classList.add('hidden'); }
         if (btnConfirmar) btnConfirmar.disabled = true;
         modal.classList.remove('hidden');
+        if (capa) capa.abrir(disparador);
         buscador && buscador.focus();
     }
 
     function cerrarModal() {
         modal.classList.add('hidden');
+        if (capa) capa.cerrar();
     }
 
     function seleccionarCandidato(row) {
@@ -82,10 +87,11 @@
         obsInput = document.getElementById('garanteObservacion');
         errBox = document.getElementById('garanteError');
         btnConfirmar = document.getElementById('garanteConfirmar');
+        if (window.TheBury && typeof window.TheBury.capaModal === 'function') capa = window.TheBury.capaModal(modal);
 
         document.querySelectorAll('[data-garante-asignar],[data-garante-cambiar]').forEach(function (btn) {
             btn.addEventListener('click', function () {
-                abrirModal(btn.dataset.clienteId ?? btn.dataset.garanteAsignar ?? btn.dataset.garanteCambiar);
+                abrirModal(btn.dataset.clienteId ?? btn.dataset.garanteAsignar ?? btn.dataset.garanteCambiar, btn);
             });
         });
 
@@ -99,17 +105,6 @@
 
         document.addEventListener('keydown', function (e) {
             if (e.key === 'Escape' && !modal.classList.contains('hidden')) cerrarModal();
-        });
-
-        /* Foco confinado al dialogo modal (aria-modal="true"): Tab/Shift+Tab ciclan dentro. */
-        document.addEventListener('keydown', function (e) {
-            if (e.key !== 'Tab' || modal.classList.contains('hidden')) return;
-            var f = Array.prototype.filter.call(modal.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])'), function (el) { return el.getClientRects().length > 0; });
-            if (!f.length) { e.preventDefault(); return; }
-            var first = f[0], last = f[f.length - 1], a = document.activeElement;
-            if (!modal.contains(a)) { e.preventDefault(); first.focus(); }
-            else if (e.shiftKey && a === first) { e.preventDefault(); last.focus(); }
-            else if (!e.shiftKey && a === last) { e.preventDefault(); first.focus(); }
         });
 
         // ── Búsqueda AJAX ────────────────────────────────────────────────────

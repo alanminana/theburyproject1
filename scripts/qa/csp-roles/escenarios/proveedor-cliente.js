@@ -92,10 +92,10 @@ module.exports = [
       const crear = page.locator('#cliente-modal-form button[type=submit]').first();
       if (await crear.isVisible().catch(() => false)) { await crear.click(); E.interacciones++; }
       await page.waitForTimeout(900);
-      const val = await page.evaluate(() => ({ resumen: !document.getElementById('cliente-modal-validation').classList.contains('hidden'), inv: document.querySelectorAll('#cliente-modal-form :invalid, #cliente-modal-form .field-error, #cliente-modal-form [aria-invalid=true]').length, abierto: !document.getElementById('modal-cliente').classList.contains('hidden') }));
+      const val = await page.evaluate(() => ({ resumen: !document.getElementById('cliente-modal-validation').hidden, inv: document.querySelectorAll('#cliente-modal-form :invalid, #cliente-modal-form .field-error, #cliente-modal-form [aria-invalid=true]').length, abierto: !document.getElementById('modal-cliente').classList.contains('hidden') }));
       E.check('alta vacia: errores de validacion visibles y el modal sigue abierto', val.abierto && (val.resumen || val.inv > 0), JSON.stringify(val));
       await page.keyboard.press('Escape'); E.interacciones++;
-      E.check('Escape cierra el modal de alta (sin confirm en alta)', await page.waitForFunction(() => document.getElementById('modal-cliente').classList.contains('hidden'), null, { timeout: 3000 }).then(() => true).catch(() => false));
+      E.check('Escape cierra el modal de alta (sin datos escritos no pregunta, DEF-005)', await page.waitForFunction(() => document.getElementById('modal-cliente').classList.contains('hidden'), null, { timeout: 3000 }).then(() => true).catch(() => false));
       // edicion: partial remoto, tabs, confirmacion (modal compartido) por cambios sin guardar
       const [re] = await Promise.all([esperar(page, /\/Cliente\/ModalEdit\//), E.click(page, page.locator('[data-cliente-modal-open=edit]').first())]);
       E.check('ModalEdit responde 200 HTML', re.status() === 200, re.status());

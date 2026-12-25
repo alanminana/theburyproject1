@@ -325,6 +325,72 @@ test('resumen dinámico: se conserva al navegar Anterior/Siguiente y al editar e
     expectNoFailures(failures);
 });
 
+// DEF-002, DEF-003 y DEF-005 del requerimiento maestro (2026-12-25). La respuesta de CreateAjax se simula (misma forma
+// que devuelve ClienteController: { success, errors: { Campo: [...], "": [...] } }): no se crea ningún cliente.
+test('wizard de alta: el error de un campo que devuelve el servidor abre su paso y lo enfoca; descartar devuelve el foco', async ({ page }) => {
+    const failures = trackFailures(page);
+    await page.route('**/Cliente/CreateAjax', route => route.fulfill({
+        contentType: 'application/json',
+        body: JSON.stringify({
+            success: false,
+            errors: { '': ['Ya existe un cliente con ese tipo y número de documento.'], Apellido: ['El apellido no es válido'] },
+        }),
+    }));
+    await page.goto('/Cliente', { waitUntil: 'domcontentloaded' });
+    const nuevo = page.locator('[data-cliente-modal-open="create"]:visible').first();
+    await nuevo.click();
+
+    const form = page.locator('#cliente-modal-form');
+    await expect(form).toBeVisible();
+    // DEF-003: el fondo queda inerte mientras el drawer está abierto.
+    await expect(page.locator('#erp-columna > header')).toHaveJSProperty('inert', true);
+    // El foco entra al formulario (primer campo).
+    await expect.poll(() => page.evaluate(() => document.getElementById('cliente-modal-form').contains(document.activeElement))).toBe(true);
+
+    const personalTab = form.locator('[data-cliente-tab="t-personal"]');
+    await form.locator('#NumeroDocumento').fill('30111999');
+    await form.locator('#Apellido').fill('Gomez');
+    await form.locator('#Nombre').fill('Ana');
+    await elegirCondicionIva(form);
+    await form.locator('#f-civil').selectOption('Soltero/a');
+    await form.locator('#cliente-wizard-next').click();
+    await form.locator('#Domicilio').fill('Calle 123');
+    const submit = form.locator('#cliente-wizard-submit');
+    for (let i = 0; i < 5 && !(await submit.isVisible()); i++) await form.locator('#cliente-wizard-next').click();
+    await submit.click();
+
+    // DEF-002: el paso del campo se abre marcado, el campo queda con su mensaje y el foco; los generales van arriba.
+    const apellido = form.locator('#Apellido');
+    await expect(personalTab).toHaveAttribute('aria-current', 'step');
+    await expect(personalTab).toHaveAttribute('data-step-state', 'error');
+    await expect(apellido).toBeFocused();
+    await expect(apellido).toHaveAttribute('aria-invalid', 'true');
+    await expect(form.locator('[data-valmsg-for="Apellido"]')).toHaveText('El apellido no es válido');
+    await expect(form.locator('[data-valmsg-for="Apellido"]')).toBeVisible();
+    await expect(page.locator('#cliente-modal-error-list li')).toHaveText([
+        'Ya existe un cliente con ese tipo y número de documento.',
+        'Apellido: El apellido no es válido',
+    ]);
+    await expect(submit).toBeEnabled();
+
+    // Corregido el campo, salir del paso lo deja completo.
+    await apellido.fill('Gomez Ruiz');
+    await expect(apellido).not.toHaveAttribute('aria-invalid', 'true');
+    await form.locator('[data-cliente-tab="t-contacto"]').click();
+    await expect(personalTab).toHaveAttribute('data-step-state', 'complete');
+
+    // DEF-005: en alta, con datos escritos, Escape pregunta; descartar cierra y el foco vuelve a "Nuevo cliente".
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#confirmModal')).toBeVisible();
+    await expect(page.locator('#confirmModalLabel')).toHaveText('Descartar cambios');
+    await page.locator('#confirmModalAction').click();
+    await expect(page.locator('#modal-cliente')).toBeHidden();
+    await expect(nuevo).toBeFocused();
+    await expect(page.locator('#erp-columna > header')).toHaveJSProperty('inert', false);
+
+    expectNoFailures(failures);
+});
+
 test('resumen dinámico: no se activa en drawer Edit, /Cliente/Create ni /Cliente/Edit/{id}', async ({ page }) => {
     const failures = trackFailures(page);
 
@@ -341,7 +407,8 @@ test('resumen dinámico: no se activa en drawer Edit, /Cliente/Create ni /Client
     await expect(editForm).toBeVisible();
     await expect(editForm).not.toHaveAttribute('data-cliente-wizard', 'create');
     await expect(page.locator('#pv-contact')).toHaveCount(0);
-    await page.locator('#modal-cliente-cancel, #modal-cliente-cancel-bottom').first().click();
+    // DEF-004: en edición, Cancelar está solo en el pie.
+    await page.locator('#modal-cliente-cancel-bottom').click();
 
     // /Cliente/Create (full-page): tampoco existe el bloque.
     await page.goto('/Cliente/Create', { waitUntil: 'domcontentloaded' });

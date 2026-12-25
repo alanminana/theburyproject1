@@ -421,14 +421,7 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> CreateAjax(ClienteViewModel viewModel)
         {
             if (!ModelState.IsValid)
-            {
-                var errors = ModelState.Values
-                    .SelectMany(v => v.Errors)
-                    .Select(e => e.ErrorMessage)
-                    .Where(m => !string.IsNullOrEmpty(m))
-                    .ToList();
-                return Json(new { success = false, errors });
-            }
+                return Json(new { success = false, errors = ErroresPorCampo() });
 
             try
             {
@@ -440,12 +433,12 @@ namespace TheBuryProject.Controllers
             }
             catch (InvalidOperationException ex)
             {
-                return Json(new { success = false, errors = new[] { ex.Message } });
+                return Json(new { success = false, errors = ErrorGeneral(ex.Message) });
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al crear cliente vía AJAX");
-                return Json(new { success = false, errors = new[] { "Error al crear el cliente." } });
+                return Json(new { success = false, errors = ErrorGeneral("Error al crear el cliente.") });
             }
         }
 
@@ -456,14 +449,7 @@ namespace TheBuryProject.Controllers
         {
             await AceptarValoresHistoricosDeCreditoAsync(viewModel);
             if (!ModelState.IsValid)
-            {
-                var errors = ModelState.Values
-                    .SelectMany(v => v.Errors)
-                    .Select(e => e.ErrorMessage)
-                    .Where(m => !string.IsNullOrEmpty(m))
-                    .ToList();
-                return Json(new { success = false, errors });
-            }
+                return Json(new { success = false, errors = ErroresPorCampo() });
 
             try
             {
@@ -475,14 +461,27 @@ namespace TheBuryProject.Controllers
             }
             catch (InvalidOperationException ex)
             {
-                return Json(new { success = false, errors = new[] { ex.Message } });
+                return Json(new { success = false, errors = ErrorGeneral(ex.Message) });
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al actualizar cliente {Id} vía AJAX", viewModel.Id);
-                return Json(new { success = false, errors = new[] { "Error al actualizar el cliente." } });
+                return Json(new { success = false, errors = ErrorGeneral("Error al actualizar el cliente.") });
             }
         }
+
+        // DEF-002: errores por campo, con la misma forma que Proveedor (ProveedorController.CreateAjax): { "Campo": [mensajes] }.
+        // La clave "" junta los generales (reglas del servicio, errores del modelo entero), que el drawer muestra arriba.
+        private Dictionary<string, string[]> ErroresPorCampo() => ModelState
+            .Where(x => x.Value!.Errors.Count > 0)
+            .Select(x => (Campo: x.Key, Mensajes: x.Value!.Errors
+                .Select(e => e.ErrorMessage)
+                .Where(m => !string.IsNullOrEmpty(m))
+                .ToArray()))
+            .Where(x => x.Mensajes.Length > 0)
+            .ToDictionary(x => x.Campo, x => x.Mensajes);
+
+        private static Dictionary<string, string[]> ErrorGeneral(string mensaje) => new() { [""] = new[] { mensaje } };
 
         #endregion
 
