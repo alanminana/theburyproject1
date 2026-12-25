@@ -25,7 +25,7 @@ namespace TheBuryProject.Tests.Integration;
 /// del maestro (ver, exportar, «importar» y su edición) y el costo solo se baja con el permiso que lo muestra en el catálogo.
 /// </summary>
 [Collection("HttpIntegration")]
-public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
+public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
 {
     private static int _seq;
     private readonly CustomWebApplicationFactory _factory;
@@ -206,9 +206,11 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
     {
         await _factory.SeedUserWithPlanillasBajarAsync();
         await _factory.SeedUserWithPlanillasCambiarAsync();
+        await _factory.SeedUserWithPlanillasVerCostoAsync();
         await ProductoAsync("Costoqa Heladera");
         using var bajar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasBajarUserId);
         using var cambiar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
+        using var verCosto = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasVerCostoUserId);
 
         var pantalla = await PaginaAsync(bajar, "/Planillas?entidad=Cliente");
         Assert.Contains("Bajar la lista", pantalla);
@@ -217,12 +219,16 @@ public class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(HttpStatusCode.Forbidden, (await bajar.GetAsync("/Planillas?entidad=Proveedor")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await bajar.GetAsync("/Planillas/Bajar?entidad=Categoria")).StatusCode);
 
-        // El costo y el margen se bajan con el mismo permiso que los muestra en el catálogo (editar productos).
+        // N-37 (R-22): el costo y el margen se bajan con «Ver» de Precios, no con la edición de productos.
         var sinCosto = LeerCsv(await (await bajar.GetAsync("/Planillas/Bajar?entidad=Producto&SearchTerm=Costoqa&formato=Csv")).Content.ReadAsByteArrayAsync());
-        var conCosto = LeerCsv(await (await cambiar.GetAsync("/Planillas/Bajar?entidad=Producto&SearchTerm=Costoqa&formato=Csv")).Content.ReadAsByteArrayAsync());
+        var editaSinVerPrecios = LeerCsv(await (await cambiar.GetAsync("/Planillas/Bajar?entidad=Producto&SearchTerm=Costoqa&formato=Csv")).Content.ReadAsByteArrayAsync());
+        var conCosto = LeerCsv(await (await verCosto.GetAsync("/Planillas/Bajar?entidad=Producto&SearchTerm=Costoqa&formato=Csv")).Content.ReadAsByteArrayAsync());
         Assert.DoesNotContain("Costo", sinCosto.Encabezado);
         Assert.DoesNotContain("Margen (%)", sinCosto.Encabezado);
+        Assert.DoesNotContain("Costo", editaSinVerPrecios.Encabezado);
+        Assert.DoesNotContain("Margen (%)", editaSinVerPrecios.Encabezado);
         Assert.Contains("Costo", conCosto.Encabezado);
+        Assert.Contains("Margen (%)", conCosto.Encabezado);
         Assert.Equal("500,00", conCosto.Valor(conCosto.De("Costoqa Heladera"), "Costo"));
     }
 

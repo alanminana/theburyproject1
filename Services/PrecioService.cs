@@ -14,6 +14,7 @@ using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Moneda;
+using TheBuryProject.Services.Planillas;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services;
@@ -936,6 +937,10 @@ public class PrecioService : IPrecioService
         if (string.Equals(evento.Alcance, "reversion", StringComparison.OrdinalIgnoreCase))
             return (false, "No se puede revertir un evento de reversion.", null);
 
+        // T5 / Q-11: una planilla de precios también cambió costos. Se deshace desde la planilla, que vuelve los dos atrás.
+        if (string.Equals(evento.Alcance, AlcancePlanilla, StringComparison.OrdinalIgnoreCase))
+            return (false, MensajeEventoDePlanilla, null);
+
         if (evento.Detalles == null || evento.Detalles.Count == 0)
             return (false, "El evento no tiene detalles para revertir.", null);
 
@@ -1218,6 +1223,628 @@ public class PrecioService : IPrecioService
 
         return (true, "Cambio revertido correctamente.", eventoReversion.Id);
     }
+
+    #region Planillas de precios (T5)
+
+    /// <summary>Alcance del <see cref="CambioPrecioEvento"/> de una planilla de precios de productos (PLA-001).</summary>
+    internal const string AlcancePlanilla = "planilla";
+
+    /// <summary>D5: con la dolarización activa los precios se cambian en dólares; la planilla de precios en pesos no se usa.</summary>
+    internal const string MensajePlanillaDolarizada =
+        "Con la dolarización activa los precios se cambian en dólares, en «Precios en dólares»: la planilla de precios en pesos no se puede usar.";
+
+    internal const string MensajeEventoDePlanilla =
+        "Este cambio se hizo con una planilla de precios, que también cambia costos: deshacelo desde esa planilla " +
+        "(Productos › Planillas › Cambiar precios), así vuelven atrás el precio y el costo.";
+
+    internal const string MensajePlanillaYaUsada = "Esta planilla ya se aplicó o se descartó.";
+
+    /// <summary>El motivo del evento y del historial de una planilla: también los vincula para deshacerla.</summary>
+    private static string MotivoPlanilla(int importacionLoteId) => $"Planilla de precios #{importacionLoteId}";
+
+    internal static string FiltrosPlanilla(int importacionLoteId) => $"{{\"importacionLoteId\":{importacionLoteId}}}";
+
+    /// <summary>Envío, percepciones y otros costos de compra: el costo real (<see cref="Producto.PrecioCompra"/>) los incluye.</summary>
+    internal static decimal GastosDeCompra(Producto producto) =>
+        producto.CostoEnvio + producto.PercepcionesCompra + producto.OtrosCostosCompra;
+
+    /// <summary>
+    /// Q-11.1 y las reglas del formulario del producto: el importe no se redondea (más de 2 decimales es un error) y no supera el
+    /// tope de montos del ERP. El precio tiene que ser mayor que cero; el costo con IVA puede ser cero.
+    /// </summary>
+    internal static string? ProblemaDeImportePlanilla(decimal valor, bool esPrecio)
+    {
+        if (decimal.Round(valor, 2) != valor)
+            return "tiene más de 2 decimales: escribilo con 2 como máximo (no se redondea).";
+        if (esPrecio ? valor <= 0 : valor < 0)
+            return esPrecio ? "el precio tiene que ser mayor que cero." : "el costo no puede ser negativo.";
+        if (valor > Validation.MontoArgentinoAttribute.Maximo)
+            return $"no puede superar {Validation.MontoArgentinoAttribute.Maximo:N0}.";
+        return null;
+    }
+
+    /// <summary>La misma regla que el formulario (ProductoController.ResolverCostoReal): el costo real tiene el tope de montos.</summary>
+    internal static string? ProblemaDeCostoRealPlanilla(decimal compraConIva, decimal gastos) =>
+        compraConIva + gastos > Validation.MontoArgentinoAttribute.Maximo
+            ? "el costo real (costo con IVA, envío, percepciones y otros costos) no puede superar "
+              + Validation.MontoArgentinoAttribute.Maximo.ToString("N0", System.Globalization.CultureInfo.GetCultureInfo("es-AR")) + "."
+            : null;
+
+    /// <summary>Margen sobre el costo, dentro de lo que guardan las columnas de margen (5,2), como en Referencia de precios.</summary>
+    private static decimal? MargenPlanilla(decimal precio, decimal costo) =>
+        costo > 0 ? Math.Clamp(Math.Round((precio - costo) / costo * 100m, 2), -999.99m, 999.99m) : null;
+
+    private static decimal PorcentajePlanilla(decimal anterior, decimal nuevo) =>
+        anterior > 0 ? Math.Clamp(Math.Round((nuevo - anterior) / anterior * 100m, 2), -999.99m, 999.99m) : 0m;
+
+    public async Task<ResultadoAplicacionPrecios> AplicarPreciosPorPlanillaAsync(
+        int importacionLoteId, IReadOnlyList<CambioPrecioPlanilla> cambios)
+    {
+        if (cambios == null || cambios.Count == 0)
+            return FallaPlanilla("La planilla no trae costos ni precios para cambiar.");
+        if (cambios.Select(c => c.ProductoId).Distinct().Count() != cambios.Count)
+            return FallaPlanilla("La planilla trae un producto más de una vez.");
+        foreach (var c in cambios)
+        {
+            if (c.CompraConIvaNueva == null && c.PrecioNuevo == null)
+                return FallaPlanilla($"{c.Codigo}: la fila no cambia el costo ni el precio.");
+            var problema = (c.CompraConIvaNueva is { } compra
+                               ? ProblemaDeImportePlanilla(compra, esPrecio: false) ?? ProblemaDeCostoRealPlanilla(compra, c.GastosAnteriores)
+                               : null)
+                           ?? (c.PrecioNuevo is { } precio ? ProblemaDeImportePlanilla(precio, esPrecio: true) : null);
+            if (problema != null)
+                return FallaPlanilla($"{c.Codigo}: {problema}");
+        }
+
+        var usuario = GetCurrentUser();
+        var now = DateTime.UtcNow;
+
+        // Primero el bloqueo de precios (el mismo orden que cualquier cambio de precios) y después la vista previa. Toda salida
+        // sin commit deshace la transacción: la vista previa vuelve a quedar pendiente y ningún producto cambia.
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var referencia = await ReferenciaMonetaria.BloquearYLeerAsync(_context);
+        if (referencia.Dolarizado)
+            return FallaPlanilla(MensajePlanillaDolarizada);
+
+        // Una sola vez: la vista previa pasa de Simulado a Aplicado dentro de esta transacción. Un segundo «Aplicar» simultáneo
+        // espera el bloqueo de esa fila y, cuando el primero confirma, ya no la encuentra pendiente.
+        var tomada = await _context.ImportacionLotes
+            .Where(l => l.Id == importacionLoteId && l.Tipo == TipoImportacionLote.Precios && l.Estado == EstadoImportacionLote.Simulado)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(l => l.Estado, EstadoImportacionLote.Aplicado)
+                .SetProperty(l => l.Fin, now));
+        if (tomada == 0)
+            return FallaPlanilla(MensajePlanillaYaUsada);
+
+        var ids = cambios.Select(c => c.ProductoId).ToList();
+        var productos = await _context.Productos
+            .Where(p => ids.Contains(p.Id) && !p.IsDeleted)
+            .ToDictionaryAsync(p => p.Id);
+
+        var faltantes = cambios.Where(c => !productos.ContainsKey(c.ProductoId)).ToList();
+        if (faltantes.Count > 0)
+            return FallaPlanilla(
+                $"{faltantes.Count} producto(s) de la planilla ya no existen (por ejemplo {faltantes[0].Codigo}). " +
+                "No se cambió nada: descargá la planilla de nuevo.");
+
+        // Todo o nada: cada producto tiene que seguir como en la vista previa (costo real, gastos y precio).
+        var distintos = cambios.Where(c =>
+        {
+            var p = productos[c.ProductoId];
+            return p.PrecioCompra != c.CostoAnterior || GastosDeCompra(p) != c.GastosAnteriores || p.PrecioVenta != c.PrecioAnterior;
+        }).ToList();
+        if (distintos.Count > 0)
+        {
+            _logger.LogWarning(
+                "Planilla de precios {LoteId} rechazada por {User}: {Cantidad} producto(s) cambiaron desde la vista previa",
+                importacionLoteId, usuario, distintos.Count);
+            return FallaPlanilla(
+                $"{distintos.Count} producto(s) cambiaron de costo o de precio desde la vista previa (por ejemplo {distintos[0].Codigo}). " +
+                "No se cambió nada: descargá la planilla de nuevo.");
+        }
+
+        var motivo = MotivoPlanilla(importacionLoteId);
+        var detalles = new List<CambioPrecioDetalle>();
+        var historicos = new List<PrecioHistorico>();
+        var porcentajes = new List<decimal>();
+        foreach (var c in cambios)
+        {
+            var p = productos[c.ProductoId];
+            var costoNuevo = c.CompraConIvaNueva is { } compra ? compra + c.GastosAnteriores : p.PrecioCompra;
+            var precioNuevo = c.PrecioNuevo ?? p.PrecioVenta;
+            if (costoNuevo == p.PrecioCompra && precioNuevo == p.PrecioVenta)
+                continue;
+
+            if (precioNuevo != p.PrecioVenta)
+            {
+                detalles.Add(new CambioPrecioDetalle
+                {
+                    ProductoId = p.Id,
+                    PrecioAnterior = p.PrecioVenta,
+                    PrecioNuevo = precioNuevo,
+                    CreatedAt = now,
+                    CreatedBy = usuario
+                });
+                if (p.PrecioVenta > 0)
+                    porcentajes.Add((precioNuevo - p.PrecioVenta) / p.PrecioVenta * 100m);
+            }
+
+            // El historial guarda costo y precio, antes y después: es lo que usa «Deshacer». No se revierte fila por fila
+            // (volvería solo una parte de la planilla).
+            historicos.Add(new PrecioHistorico
+            {
+                ProductoId = p.Id,
+                PrecioCompraAnterior = p.PrecioCompra,
+                PrecioCompraNuevo = costoNuevo,
+                PrecioVentaAnterior = p.PrecioVenta,
+                PrecioVentaNuevo = precioNuevo,
+                MotivoCambio = motivo,
+                FechaCambio = now,
+                UsuarioModificacion = usuario,
+                PuedeRevertirse = false,
+                CreatedAt = now,
+                CreatedBy = usuario
+            });
+
+            p.PrecioCompra = costoNuevo;
+            p.PrecioVenta = precioNuevo;
+            p.UpdatedAt = now;
+            p.UpdatedBy = usuario;
+        }
+
+        if (historicos.Count == 0)
+            return FallaPlanilla("La planilla no cambia ningún costo ni precio.");
+
+        var evento = new CambioPrecioEvento
+        {
+            Fecha = now,
+            Usuario = usuario,
+            Alcance = AlcancePlanilla,
+            ValorPorcentaje = porcentajes.Count > 0 ? Math.Round(porcentajes.Average(), 2, MidpointRounding.AwayFromZero) : 0m,
+            Motivo = motivo,
+            FiltrosJson = FiltrosPlanilla(importacionLoteId),
+            CantidadProductos = historicos.Count,
+            CreatedAt = now,
+            CreatedBy = usuario,
+            Detalles = detalles
+        };
+
+        try
+        {
+            _context.CambioPrecioEventos.Add(evento);
+            _context.PreciosHistoricos.AddRange(historicos);
+            await _context.SaveChangesAsync();
+
+            var aplicados = historicos.Select(h => h.ProductoId).ToList();
+            await _context.ImportacionLoteItems
+                .Where(i => i.ImportacionLoteId == importacionLoteId && i.Accion == AccionImportacionItem.Modificar
+                            && i.EntidadId != null && aplicados.Contains(i.EntidadId.Value))
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.Aplicado, true));
+            await _context.ImportacionLotes
+                .Where(l => l.Id == importacionLoteId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(l => l.Modificados, historicos.Count)
+                    .SetProperty(l => l.Resumen, $"Evento de precios #{evento.Id}"));
+            await transaction.CommitAsync();
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            await transaction.RollbackAsync();
+            _context.ChangeTracker.Clear();
+            _logger.LogWarning(ex, "Conflicto de concurrencia al aplicar la planilla de precios {LoteId}.", importacionLoteId);
+            return FallaPlanilla("Un producto de la planilla cambió mientras se aplicaba. No se cambió nada: descargá la planilla de nuevo.");
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            _context.ChangeTracker.Clear();
+            _logger.LogError(ex, "Error al aplicar la planilla de precios {LoteId}.", importacionLoteId);
+            throw;
+        }
+
+        _logger.LogInformation(
+            "Planilla de precios {LoteId} aplicada por {User}: {Cantidad} producto(s), evento {EventoId}",
+            importacionLoteId, usuario, historicos.Count, evento.Id);
+
+        var bajoCosto = productos.Values.Where(p => p.PrecioVenta < p.PrecioCompra && historicos.Any(h => h.ProductoId == p.Id)).ToList();
+        var advertencias = bajoCosto.Count > 0
+            ? new List<string>
+            {
+                $"{bajoCosto.Count} producto(s) quedaron con precio de venta por debajo del costo " +
+                $"({string.Join(", ", bajoCosto.Take(5).Select(p => p.Codigo))}{(bajoCosto.Count > 5 ? $" y {bajoCosto.Count - 5} más" : string.Empty)})."
+            }
+            : new List<string>();
+
+        return new ResultadoAplicacionPrecios
+        {
+            Exitoso = true,
+            Mensaje = $"Se cambiaron {historicos.Count} producto(s).",
+            ProductosActualizados = historicos.Count,
+            ProductosEnAlcance = cambios.Count,
+            Advertencias = advertencias,
+            FechaAplicacion = now,
+            CambioPrecioEventoId = evento.Id
+        };
+
+        // Lo que quedó en el contexto no puede colarse en otro guardado de la misma petición (por ejemplo, la auditoría).
+        ResultadoAplicacionPrecios FallaPlanilla(string mensaje)
+        {
+            _context.ChangeTracker.Clear();
+            return new ResultadoAplicacionPrecios { Exitoso = false, Mensaje = mensaje };
+        }
+    }
+
+    public async Task<(bool Exitoso, string Mensaje)> DeshacerPreciosPorPlanillaAsync(int importacionLoteId)
+    {
+        var usuario = GetCurrentUser();
+        var now = DateTime.UtcNow;
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var referencia = await ReferenciaMonetaria.BloquearYLeerAsync(_context);
+        if (referencia.Dolarizado)
+            return Falla(MensajePlanillaDolarizada);
+
+        var filtros = FiltrosPlanilla(importacionLoteId);
+        var evento = await _context.CambioPrecioEventos.AsNoTracking()
+            .Where(e => !e.IsDeleted && e.Alcance == AlcancePlanilla && e.FiltrosJson == filtros)
+            .OrderBy(e => e.Id)
+            .FirstOrDefaultAsync();
+        if (evento == null)
+            return Falla("Esta planilla no se aplicó: no hay nada para deshacer.");
+        if (evento.RevertidoEn.HasValue)
+            return Falla("Esta planilla ya se deshizo.");
+        if (!referencia.EsDeEstePeriodo(evento.EpocaMonetaria))
+            return Falla(MensajeOtroPeriodo);
+
+        // Una sola vez: el evento se marca como deshecho dentro de la transacción; un segundo «Deshacer» simultáneo espera esa
+        // fila y después ya no lo encuentra pendiente.
+        var tomado = await _context.CambioPrecioEventos
+            .Where(e => e.Id == evento.Id && e.RevertidoEn == null)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(e => e.RevertidoEn, now)
+                .SetProperty(e => e.RevertidoPor, usuario)
+                .SetProperty(e => e.UpdatedAt, now)
+                .SetProperty(e => e.UpdatedBy, usuario));
+        if (tomado == 0)
+            return Falla("Esta planilla ya se deshizo.");
+
+        var historicos = await _context.PreciosHistoricos.AsNoTracking()
+            .Where(h => !h.IsDeleted && h.FechaCambio == evento.Fecha && h.MotivoCambio == evento.Motivo)
+            .ToListAsync();
+        if (historicos.Count == 0 || historicos.Count != evento.CantidadProductos
+            || historicos.Select(h => h.ProductoId).Distinct().Count() != historicos.Count)
+            return Falla("No se encontró todo lo que cambió la planilla: no se puede deshacer. Corregí los precios a mano.");
+
+        var ids = historicos.Select(h => h.ProductoId).ToList();
+        var productos = await _context.Productos
+            .Where(p => ids.Contains(p.Id) && !p.IsDeleted)
+            .ToDictionaryAsync(p => p.Id);
+        if (productos.Count != ids.Count)
+            return Falla("Algún producto de la planilla ya no existe: no se puede deshacer. Corregí los precios a mano.");
+
+        // Q-11.2: solo si nadie tocó el costo ni el precio de ningún producto desde la planilla. Con un cambio posterior, deshacer
+        // pisaría un valor vigente: se rechaza entera, sin escribir nada (no hay deshacer parcial ni forzado).
+        // Cuenta tanto el valor de hoy como cualquier historial posterior (un cambio que después volvió al mismo importe).
+        var conHistorialPosterior = (await _context.PreciosHistoricos.AsNoTracking()
+                .Where(h => !h.IsDeleted && ids.Contains(h.ProductoId) && h.FechaCambio > evento.Fecha)
+                .Select(h => h.ProductoId)
+                .Distinct()
+                .ToListAsync())
+            .ToHashSet();
+        var conflictos = historicos
+            .Where(h => productos[h.ProductoId].PrecioCompra != h.PrecioCompraNuevo || productos[h.ProductoId].PrecioVenta != h.PrecioVentaNuevo
+                        || conHistorialPosterior.Contains(h.ProductoId))
+            .ToList();
+        if (conflictos.Count > 0)
+        {
+            var resumen = string.Join("; ", conflictos.Take(5).Select(h => productos[h.ProductoId].Codigo));
+            var resto = conflictos.Count > 5 ? $" y {conflictos.Count - 5} más" : string.Empty;
+            _logger.LogWarning(
+                "Deshacer la planilla de precios {LoteId} rechazado por {User}: {Cantidad} producto(s) cambiaron después ({Resumen}{Resto})",
+                importacionLoteId, usuario, conflictos.Count, resumen, resto);
+            return Falla(
+                $"No se puede deshacer: {conflictos.Count} producto(s) cambiaron de costo o de precio después de la planilla " +
+                $"({resumen}{resto}). Deshacerla pisaría esos cambios: corregilos a mano.");
+        }
+
+        var motivo = $"Reversion evento #{evento.Id}";
+        var detalles = new List<CambioPrecioDetalle>();
+        var nuevos = new List<PrecioHistorico>();
+        foreach (var h in historicos)
+        {
+            var p = productos[h.ProductoId];
+            if (h.PrecioVentaNuevo != h.PrecioVentaAnterior)
+                detalles.Add(new CambioPrecioDetalle
+                {
+                    ProductoId = p.Id,
+                    PrecioAnterior = p.PrecioVenta,
+                    PrecioNuevo = h.PrecioVentaAnterior,
+                    CreatedAt = now,
+                    CreatedBy = usuario
+                });
+            nuevos.Add(new PrecioHistorico
+            {
+                ProductoId = p.Id,
+                PrecioCompraAnterior = p.PrecioCompra,
+                PrecioCompraNuevo = h.PrecioCompraAnterior,
+                PrecioVentaAnterior = p.PrecioVenta,
+                PrecioVentaNuevo = h.PrecioVentaAnterior,
+                MotivoCambio = $"Deshacer planilla de precios #{importacionLoteId}",
+                FechaCambio = now,
+                UsuarioModificacion = usuario,
+                PuedeRevertirse = false,
+                CreatedAt = now,
+                CreatedBy = usuario
+            });
+            p.PrecioCompra = h.PrecioCompraAnterior;
+            p.PrecioVenta = h.PrecioVentaAnterior;
+            p.UpdatedAt = now;
+            p.UpdatedBy = usuario;
+        }
+
+        var reversion = new CambioPrecioEvento
+        {
+            Fecha = now,
+            Usuario = usuario,
+            Alcance = "reversion",
+            ValorPorcentaje = 0m,
+            Motivo = motivo,
+            FiltrosJson = evento.FiltrosJson,
+            CantidadProductos = historicos.Count,
+            CreatedAt = now,
+            CreatedBy = usuario,
+            Detalles = detalles
+        };
+
+        try
+        {
+            _context.CambioPrecioEventos.Add(reversion);
+            _context.PreciosHistoricos.AddRange(nuevos);
+            await _context.SaveChangesAsync();
+            await _context.ImportacionLotes
+                .Where(l => l.Id == importacionLoteId)
+                .ExecuteUpdateAsync(s => s.SetProperty(l => l.Resumen, $"Evento de precios #{evento.Id}; deshecha con el evento #{reversion.Id}"));
+            await transaction.CommitAsync();
+        }
+        catch (DbUpdateConcurrencyException ex)
+        {
+            await transaction.RollbackAsync();
+            _context.ChangeTracker.Clear();
+            _logger.LogWarning(ex, "Conflicto de concurrencia al deshacer la planilla de precios {LoteId}.", importacionLoteId);
+            return (false, "Un producto de la planilla cambió mientras se deshacía. No se cambió nada: revisá los precios e intentá de nuevo.");
+        }
+        catch (Exception ex)
+        {
+            await transaction.RollbackAsync();
+            _context.ChangeTracker.Clear();
+            _logger.LogError(ex, "Error al deshacer la planilla de precios {LoteId}.", importacionLoteId);
+            throw;
+        }
+
+        _logger.LogInformation(
+            "Planilla de precios {LoteId} deshecha por {User}: {Cantidad} producto(s), evento {EventoId}",
+            importacionLoteId, usuario, historicos.Count, reversion.Id);
+        return (true, $"Se deshizo la planilla: volvieron el costo y el precio de {historicos.Count} producto(s).");
+
+        (bool, string) Falla(string mensaje)
+        {
+            _context.ChangeTracker.Clear();
+            return (false, mensaje);
+        }
+    }
+
+    public async Task<PriceChangeBatch> CrearLoteDesdePlanillaAsync(
+        int importacionLoteId, int listaId, string nombre, IReadOnlyList<CambioListaPlanilla> cambios)
+    {
+        if (cambios == null || cambios.Count == 0)
+            throw new InvalidOperationException("La planilla no trae cambios para la lista.");
+        if (cambios.Select(c => c.ProductoId).Distinct().Count() != cambios.Count)
+            throw new InvalidOperationException("La planilla trae un producto más de una vez.");
+        foreach (var c in cambios)
+        {
+            var problema = c.Movimiento switch
+            {
+                MovimientoListaPlanilla.Cambiar when c.PrecioAnterior == null || c.CostoAnterior == null => "no tiene precio en la lista.",
+                MovimientoListaPlanilla.Agregar when c.PrecioAnterior != null => "ya tiene precio en la lista.",
+                MovimientoListaPlanilla.Quitar when c.PrecioAnterior == null || c.CostoAnterior == null => "no tiene precio en la lista.",
+                MovimientoListaPlanilla.Quitar => null,
+                MovimientoListaPlanilla.Cambiar or MovimientoListaPlanilla.Agregar => c.PrecioNuevo is { } precio
+                    ? ProblemaDeImportePlanilla(precio, esPrecio: true)
+                    : "falta el precio nuevo.",
+                _ => "la fila no se entiende.",
+            };
+            if (problema != null)
+                throw new InvalidOperationException($"{c.Codigo}: {problema}");
+        }
+
+        var usuario = GetCurrentUser();
+        var now = DateTime.UtcNow;
+
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var referencia = await ReferenciaMonetaria.BloquearYLeerAsync(_context);
+        if (referencia.Dolarizado)
+            throw new InvalidOperationException(MensajePlanillaDolarizada);
+
+        var lista = await _context.ListasPrecios.AsNoTracking()
+            .FirstOrDefaultAsync(l => l.Id == listaId && !l.IsDeleted && l.Activa)
+            ?? throw new InvalidOperationException("La lista de precios no existe o no está activa.");
+
+        // Una sola vez, como la planilla de precios: la vista previa pasa a Aplicado en esta transacción.
+        var tomada = await _context.ImportacionLotes
+            .Where(l => l.Id == importacionLoteId && l.Tipo == TipoImportacionLote.PreciosLista && l.Estado == EstadoImportacionLote.Simulado)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(l => l.Estado, EstadoImportacionLote.Aplicado)
+                .SetProperty(l => l.Fin, now));
+        if (tomada == 0)
+            throw new InvalidOperationException(MensajePlanillaYaUsada);
+
+        var ids = cambios.Select(c => c.ProductoId).ToList();
+        var productos = await _context.Productos.AsNoTracking()
+            .Where(p => ids.Contains(p.Id) && !p.IsDeleted)
+            .ToDictionaryAsync(p => p.Id);
+        var faltantes = cambios.Where(c => !productos.ContainsKey(c.ProductoId)).ToList();
+        if (faltantes.Count > 0)
+            throw new InvalidOperationException(
+                $"{faltantes.Count} producto(s) de la planilla ya no existen (por ejemplo {faltantes[0].Codigo}). No se armó el lote: descargá la planilla de nuevo.");
+
+        var vigentes = (await _context.ProductosPrecios.AsNoTracking()
+                .Where(p => p.ListaId == listaId && p.EsVigente && !p.IsDeleted && ids.Contains(p.ProductoId))
+                .ToListAsync())
+            .GroupBy(p => p.ProductoId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(p => p.VigenciaDesde).First());
+
+        // Todo o nada: la lista tiene que seguir como en la vista previa (el mismo control que hace el lote al aplicarse).
+        var distintos = cambios.Where(c => vigentes.TryGetValue(c.ProductoId, out var v)
+                ? c.Movimiento == MovimientoListaPlanilla.Agregar || v.Precio != c.PrecioAnterior || v.Costo != c.CostoAnterior
+                : c.Movimiento != MovimientoListaPlanilla.Agregar)
+            .ToList();
+        if (distintos.Count > 0)
+            throw new InvalidOperationException(
+                $"{distintos.Count} precio(s) de la lista cambiaron desde la vista previa (por ejemplo {distintos[0].Codigo}). " +
+                "No se armó el lote: descargá la planilla de nuevo.");
+
+        // D1: quitar un producto de la lista deja que la venta cobre su precio base: sin precio base, se quedaría sin precio.
+        var sinBase = cambios.Where(c => c.Movimiento == MovimientoListaPlanilla.Quitar && productos[c.ProductoId].PrecioVenta <= 0).ToList();
+        if (sinBase.Count > 0)
+            throw new InvalidOperationException(
+                $"{sinBase[0].Codigo} no tiene precio de venta base: si se quita de la lista no tendría precio. No se armó el lote.");
+
+        var items = new List<PriceChangeItem>();
+        foreach (var c in cambios)
+        {
+            var p = productos[c.ProductoId];
+            var (anterior, nuevo, costo, margenAnterior) = c.Movimiento switch
+            {
+                MovimientoListaPlanilla.Agregar => (p.PrecioVenta, c.PrecioNuevo!.Value, p.PrecioCompra, MargenPlanilla(p.PrecioVenta, p.PrecioCompra)),
+                MovimientoListaPlanilla.Quitar => (c.PrecioAnterior!.Value, p.PrecioVenta, c.CostoAnterior!.Value,
+                    MargenPlanilla(c.PrecioAnterior!.Value, c.CostoAnterior!.Value)),
+                _ => (c.PrecioAnterior!.Value, c.PrecioNuevo!.Value, c.CostoAnterior!.Value,
+                    MargenPlanilla(c.PrecioAnterior!.Value, c.CostoAnterior!.Value)),
+            };
+            var margenNuevo = MargenPlanilla(nuevo, costo);
+            var item = new PriceChangeItem
+            {
+                ProductoId = p.Id,
+                ListaId = listaId,
+                ProductoCodigo = p.Codigo.Length <= 50 ? p.Codigo : p.Codigo[..50],
+                ProductoNombre = p.Nombre.Length <= 200 ? p.Nombre : p.Nombre[..200],
+                PrecioAnterior = anterior,
+                PrecioNuevo = nuevo,
+                DiferenciaValor = nuevo - anterior,
+                DiferenciaPorcentaje = PorcentajePlanilla(anterior, nuevo),
+                Costo = costo,
+                MargenAnterior = margenAnterior,
+                MargenNuevo = margenNuevo,
+            };
+            (item.TieneAdvertencia, item.MensajeAdvertencia) = c.Movimiento switch
+            {
+                MovimientoListaPlanilla.Agregar => (true, "Se agrega a la lista (hasta ahora se vende al precio base)."),
+                MovimientoListaPlanilla.Quitar => (true, "Se quita de la lista: se va a vender al precio base."),
+                _ when margenNuevo < 0 => (true, $"Margen negativo: {margenNuevo:F2}%"),
+                _ => (false, (string?)null),
+            };
+            items.Add(item);
+        }
+
+        var agregados = cambios.Where(c => c.Movimiento == MovimientoListaPlanilla.Agregar).Select(c => c.ProductoId).Order().ToList();
+        var quitados = cambios.Where(c => c.Movimiento == MovimientoListaPlanilla.Quitar).Select(c => c.ProductoId).Order().ToList();
+        var promedio = Math.Clamp(Math.Round(items.Average(i => Math.Abs(i.DiferenciaPorcentaje)), 2), 0m, 999.99m);
+        var conSigno = Math.Round(items.Average(i => i.DiferenciaPorcentaje), 2);
+        var nombreLote = string.IsNullOrWhiteSpace(nombre) ? $"Planilla de la lista {lista.Nombre}" : nombre.Trim();
+
+        var batch = new PriceChangeBatch
+        {
+            Nombre = nombreLote.Length <= 200 ? nombreLote : nombreLote[..200],
+            TipoCambio = TipoCambio.AsignacionDirecta,
+            // El lote no tiene un valor único: se muestra el cambio promedio de los precios.
+            TipoAplicacion = conSigno < 0 ? TipoAplicacion.Disminucion : TipoAplicacion.Aumento,
+            ValorCambio = Math.Abs(conSigno),
+            AlcanceJson = JsonSerializer.Serialize(new { origen = "planilla", importacionLoteId, listaId, agregados, quitados }),
+            ListasAfectadasJson = JsonSerializer.Serialize(new[] { listaId }),
+            Estado = EstadoBatch.Simulado,
+            SolicitadoPor = usuario,
+            FechaSolicitud = now,
+            CantidadProductos = items.Count,
+            PorcentajePromedioCambio = promedio,
+            Notas = $"Armado con la planilla de la lista «{lista.Nombre}» (planilla #{importacionLoteId}).",
+            SimulacionJson = JsonSerializer.Serialize(new
+            {
+                totalProductos = items.Count,
+                totalItems = items.Count,
+                promedioAumento = promedio,
+                itemsConAdvertencia = items.Count(i => i.TieneAdvertencia),
+                agregados = agregados.Count,
+                quitados = quitados.Count
+            }),
+            Items = items
+        };
+
+        try
+        {
+            _context.PriceChangeBatches.Add(batch);
+            await _context.SaveChangesAsync();
+            batch.RequiereAutorizacion = await RequiereAutorizacionAsync(batch.Id);
+            await _context.SaveChangesAsync();
+            await _context.ImportacionLotes
+                .Where(l => l.Id == importacionLoteId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(l => l.Modificados, items.Count)
+                    .SetProperty(l => l.Resumen, $"Lote de precios #{batch.Id}"));
+            await _context.ImportacionLoteItems
+                .Where(i => i.ImportacionLoteId == importacionLoteId && i.Accion == AccionImportacionItem.Modificar)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.Aplicado, true));
+            await transaction.CommitAsync();
+        }
+        catch
+        {
+            await transaction.RollbackAsync();
+            _context.ChangeTracker.Clear();
+            throw;
+        }
+
+        _logger.LogInformation(
+            "Lote {BatchId} armado con la planilla {LoteId} de la lista {ListaId} por {User}: {Items} precio(s), {Agregados} agregado(s), {Quitados} quitado(s)",
+            batch.Id, importacionLoteId, listaId, usuario, items.Count, agregados.Count, quitados.Count);
+        return batch;
+    }
+
+    /// <summary>
+    /// PLA-002: productos que el lote agrega a la lista (no tenían precio en ella) y que quita (cierra su precio: la venta cobra
+    /// el precio base). Solo los lotes armados con la planilla de una lista, y sus reversiones, los tienen; en los demás, vacíos.
+    /// </summary>
+    private static (HashSet<int> Agregados, HashSet<int> Quitados) MovimientosDeLista(string? alcanceJson)
+    {
+        var agregados = new HashSet<int>();
+        var quitados = new HashSet<int>();
+        if (string.IsNullOrWhiteSpace(alcanceJson))
+            return (agregados, quitados);
+        try
+        {
+            using var documento = JsonDocument.Parse(alcanceJson);
+            if (documento.RootElement.ValueKind != JsonValueKind.Object)
+                return (agregados, quitados);
+            foreach (var (propiedad, destino) in new[] { ("agregados", agregados), ("quitados", quitados) })
+                if (documento.RootElement.TryGetProperty(propiedad, out var ids) && ids.ValueKind == JsonValueKind.Array)
+                    foreach (var id in ids.EnumerateArray())
+                        if (id.ValueKind == JsonValueKind.Number && id.TryGetInt32(out var productoId))
+                            destino.Add(productoId);
+        }
+        catch (JsonException)
+        {
+        }
+        return (agregados, quitados);
+    }
+
+    /// <summary>La reversión de un lote que agrega o quita productos hace lo contrario: quita los agregados y vuelve los quitados.</summary>
+    private static string AlcanceDeLaReversion(string alcanceJson, int batchId)
+    {
+        var (agregados, quitados) = MovimientosDeLista(alcanceJson);
+        return agregados.Count + quitados.Count == 0
+            ? alcanceJson
+            : JsonSerializer.Serialize(new { origen = "reversion", batchId, agregados = quitados.Order().ToList(), quitados = agregados.Order().ToList() });
+    }
+
+    #endregion
 
     private static bool EsMontoFijo(string? tipoCambio)
         => tipoCambio?.Trim().ToLowerInvariant() is "montofijo" or "monto" or "absoluto" or "valorabsoluto";
@@ -2012,9 +2639,13 @@ public class PrecioService : IPrecioService
 
         _context.Entry(batch).Property(e => e.RowVersion).OriginalValue = rowVersion;
 
+        // PLA-002: un lote armado con la planilla de una lista también agrega productos a la lista y los quita. Al quitado no se
+        // le escribe un precio (su «precio nuevo» es el base, informativo): no entra en los controles de importe.
+        var (agregados, quitados) = MovimientosDeLista(batch.AlcanceJson);
+
         // Un precio vigente de cero o negativo rompería ventas, márgenes y listas: un descuento mayor al 100 % o un valor
         // absoluto que supera el precio solo producía una advertencia en la simulación y se aplicaba igual.
-        var preciosInvalidos = batch.Items.Where(i => i.PrecioNuevo <= 0).ToList();
+        var preciosInvalidos = batch.Items.Where(i => !quitados.Contains(i.ProductoId) && i.PrecioNuevo <= 0).ToList();
         if (preciosInvalidos.Count > 0)
         {
             var ejemplo = preciosInvalidos[0];
@@ -2027,7 +2658,7 @@ public class PrecioService : IPrecioService
                     : "Corregí el porcentaje o el valor antes de aplicar."));
         }
 
-        var preciosExcesivos = batch.Items.Where(i => i.PrecioNuevo > Validation.MontoArgentinoAttribute.Maximo).ToList();
+        var preciosExcesivos = batch.Items.Where(i => !quitados.Contains(i.ProductoId) && i.PrecioNuevo > Validation.MontoArgentinoAttribute.Maximo).ToList();
         if (preciosExcesivos.Count > 0)
         {
             var ejemplo = preciosExcesivos[0];
@@ -2037,6 +2668,11 @@ public class PrecioService : IPrecioService
         }
 
         fechaVigencia ??= DateTime.UtcNow;
+
+        // PLA-002: quitar un producto cierra su precio en la lista al aplicar el lote, no en la fecha elegida. Con vigencia
+        // futura, la venta cobraría el precio base desde hoy.
+        if (quitados.Count > 0 && fechaVigencia.Value > DateTime.UtcNow.AddMinutes(1))
+            throw new InvalidOperationException(MensajeQuitadosConVigenciaFutura);
 
         // Aplicar en transacción
         using var transaction = await _context.Database.BeginTransactionAsync();
@@ -2055,10 +2691,27 @@ public class PrecioService : IPrecioService
             // N-03: el lote se calculó sobre los precios de la simulación. Si alguno cambió desde entonces (precio manual, cambio
             // directo u otro lote), aplicarlo pisaría ese cambio con un importe calculado sobre un precio viejo. Todo o nada: se
             // compara ítem por ítem antes de escribir y, ante cualquier diferencia, no se aplica ninguno.
+            // Un producto que se agrega a la lista tiene que seguir sin precio en ella: si alguien le cargó uno, se pisaría.
             var vigentesAnteriores = await LeerVigentesDelLoteAsync(batchId);
+            // PLA-002: el agregado toma el costo del producto y el quitado pasa a cobrar el precio base, los dos del momento en
+            // que se armó el lote. Si cambiaron después (otra planilla, el catálogo), lo aprobado ya no es lo que se aplicaría.
+            var movidos = agregados.Concat(quitados).ToList();
+            var productosMovidos = movidos.Count == 0
+                ? new Dictionary<int, (decimal PrecioCompra, decimal PrecioVenta)>()
+                : (await _context.Productos.AsNoTracking()
+                    .Where(p => movidos.Contains(p.Id) && !p.IsDeleted)
+                    .Select(p => new { p.Id, p.PrecioCompra, p.PrecioVenta })
+                    .ToListAsync())
+                    .ToDictionary(p => p.Id, p => (p.PrecioCompra, p.PrecioVenta));
             var desactualizados = batch.Items
-                .Where(i => !vigentesAnteriores.TryGetValue((i.ProductoId, i.ListaId), out var v)
-                            || !SigueComoEnLaSimulacion(v, i, referencia.Dolarizado))
+                .Where(i => agregados.Contains(i.ProductoId)
+                    ? vigentesAnteriores.ContainsKey((i.ProductoId, i.ListaId))
+                      || !productosMovidos.TryGetValue(i.ProductoId, out var agregado) || agregado.PrecioCompra != (i.Costo ?? 0)
+                    : !vigentesAnteriores.TryGetValue((i.ProductoId, i.ListaId), out var v)
+                      || !SigueComoEnLaSimulacion(v, i, referencia.Dolarizado)
+                      || (quitados.Contains(i.ProductoId)
+                          && (!productosMovidos.TryGetValue(i.ProductoId, out var quitado)
+                              || quitado.PrecioVenta <= 0 || quitado.PrecioVenta != i.PrecioNuevo)))
                 .ToList();
             if (desactualizados.Count > 0)
             {
@@ -2072,25 +2725,35 @@ public class PrecioService : IPrecioService
 
             foreach (var item in batch.Items)
             {
-                // Precio vigente que este lote reemplaza. Se lo cierra por Id y solo si sigue vigente: si otro usuario lo cambió
-                // entre la lectura y la sentencia (precio manual simultáneo) no se pisa su precio; se rechaza el lote completo.
-                var vigenteAnterior = vigentesAnteriores[(item.ProductoId, item.ListaId)];
-
-                // La vigencia nueva nunca puede ser anterior o igual a la del precio que reemplaza (invertiría el historial).
                 var desde = fechaVigencia.Value;
-                if (desde <= vigenteAnterior.VigenciaDesde)
-                    desde = vigenteAnterior.VigenciaDesde.AddSeconds(1);
+                if (!agregados.Contains(item.ProductoId))
+                {
+                    // Precio vigente que este lote reemplaza. Se lo cierra por Id y solo si sigue vigente: si otro usuario lo cambió
+                    // entre la lectura y la sentencia (precio manual simultáneo) no se pisa su precio; se rechaza el lote completo.
+                    var vigenteAnterior = vigentesAnteriores[(item.ProductoId, item.ListaId)];
 
-                var hastaDelAnterior = Max(desde.AddSeconds(-1), vigenteAnterior.VigenciaDesde);
-                var cerrados = await _context.ProductosPrecios
-                    .Where(p => p.Id == vigenteAnterior.Id && p.EsVigente && !p.IsDeleted)
-                    .ExecuteUpdateAsync(setters => setters
-                        .SetProperty(p => p.EsVigente, false)
-                        .SetProperty(p => p.VigenciaHasta, hastaDelAnterior)
-                        .SetProperty(p => p.UpdatedAt, now)
-                        .SetProperty(p => p.UpdatedBy, aplicadoPor));
-                if (cerrados != 1)
-                    throw new InvalidOperationException(MensajeConflictoPrecioLote);
+                    // La vigencia nueva nunca puede ser anterior o igual a la del precio que reemplaza (invertiría el historial).
+                    if (desde <= vigenteAnterior.VigenciaDesde)
+                        desde = vigenteAnterior.VigenciaDesde.AddSeconds(1);
+
+                    var hastaDelAnterior = Max(desde.AddSeconds(-1), vigenteAnterior.VigenciaDesde);
+                    var cerrados = await _context.ProductosPrecios
+                        .Where(p => p.Id == vigenteAnterior.Id && p.EsVigente && !p.IsDeleted)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(p => p.EsVigente, false)
+                            .SetProperty(p => p.VigenciaHasta, hastaDelAnterior)
+                            .SetProperty(p => p.UpdatedAt, now)
+                            .SetProperty(p => p.UpdatedBy, aplicadoPor));
+                    if (cerrados != 1)
+                        throw new InvalidOperationException(MensajeConflictoPrecioLote);
+                }
+
+                // D1: quitar el producto de la lista es solo cerrar su precio; desde ahí la venta cobra el precio base.
+                if (quitados.Contains(item.ProductoId))
+                {
+                    item.Aplicado = true;
+                    continue;
+                }
 
                 // Crear nuevo precio
                 var nuevoPrecio = new ProductoPrecioLista
@@ -2162,6 +2825,10 @@ public class PrecioService : IPrecioService
         "No se puede revertir: este cambio sobre una lista es anterior a la corrección que separa la lista del precio base, y en " +
         "pesos no guardó el precio base anterior. Corregí a mano el precio base y el de la lista.";
     internal const string MensajeLoteDesactualizado = "Los precios cambiaron desde la simulación; volvé a simular.";
+
+    internal const string MensajeQuitadosConVigenciaFutura =
+        "Este lote quita productos de la lista, y quitarlos rige desde que se aplica: no admite una fecha de vigencia futura. " +
+        "Aplicalo sin fecha, o armá los cambios con fecha futura en otra planilla sin quitar productos.";
 
     /// <summary>N-02: el lote no se deshace si algún precio que dejó cambió después de aplicarlo.</summary>
     internal const string MensajeLotePisado = "No se puede revertir: algún precio del lote cambió después de aplicarlo.";
@@ -2273,11 +2940,28 @@ public class PrecioService : IPrecioService
             var vigentes = await _context.ProductosPrecios.AsNoTracking()
                 .Where(p => p.BatchId == batchId && p.EsVigente && !p.IsDeleted)
                 .ToListAsync();
-            var pisados = batch.Items.Where(i => i.Aplicado).Where(i => !vigentes.Any(v =>
-                v.ProductoId == i.ProductoId && v.ListaId == i.ListaId
-                && (referencia.Dolarizado
-                    ? v.PrecioUsd == i.PrecioNuevoUsd && v.CostoUsd == (i.CostoUsd ?? 0m)
-                    : v.Precio == i.PrecioNuevo && v.Costo == (i.Costo ?? 0m)))).ToList();
+            // PLA-002: un producto que el lote quitó de la lista no dejó un precio del lote. Tiene que seguir sin precio en la lista:
+            // si alguien le cargó uno después, volver el anterior lo pisaría.
+            var (agregados, quitados) = MovimientosDeLista(batch.AlcanceJson);
+            var quitadosConPrecio = new HashSet<(int ProductoId, int ListaId)>();
+            if (quitados.Count > 0)
+            {
+                var idsQuitados = quitados.ToList();
+                var listasQuitados = batch.Items.Where(i => quitados.Contains(i.ProductoId)).Select(i => i.ListaId).Distinct().ToList();
+                quitadosConPrecio = (await _context.ProductosPrecios.AsNoTracking()
+                        .Where(p => p.EsVigente && !p.IsDeleted && idsQuitados.Contains(p.ProductoId) && listasQuitados.Contains(p.ListaId))
+                        .Select(p => new { p.ProductoId, p.ListaId })
+                        .ToListAsync())
+                    .Select(p => (p.ProductoId, p.ListaId))
+                    .ToHashSet();
+            }
+            var pisados = batch.Items.Where(i => i.Aplicado).Where(i => quitados.Contains(i.ProductoId)
+                ? quitadosConPrecio.Contains((i.ProductoId, i.ListaId))
+                : !vigentes.Any(v =>
+                    v.ProductoId == i.ProductoId && v.ListaId == i.ListaId
+                    && (referencia.Dolarizado
+                        ? v.PrecioUsd == i.PrecioNuevoUsd && v.CostoUsd == (i.CostoUsd ?? 0m)
+                        : v.Precio == i.PrecioNuevo && v.Costo == (i.Costo ?? 0m)))).ToList();
             if (pisados.Count > 0)
             {
                 _logger.LogWarning(
@@ -2300,7 +2984,7 @@ public class PrecioService : IPrecioService
                     ? TipoAplicacion.Disminucion 
                     : TipoAplicacion.Aumento,
                 ValorCambio = batch.ValorCambio,
-                AlcanceJson = batch.AlcanceJson,
+                AlcanceJson = AlcanceDeLaReversion(batch.AlcanceJson, batchId),
                 ListasAfectadasJson = batch.ListasAfectadasJson,
                 Estado = EstadoBatch.Aplicado,
                 CantidadProductos = batch.CantidadProductos,
@@ -2326,24 +3010,29 @@ public class PrecioService : IPrecioService
 
             foreach (var item in batch.Items.Where(i => i.Aplicado))
             {
-                // Marcar precio actual (del batch) como no vigente. Si otro usuario lo reemplazó después del control de arriba
-                // (precio manual simultáneo), no queda nada que cerrar: se rechaza todo en vez de dejar dos vigentes o pisarlo.
-                var cerrados = await _context.ProductosPrecios
-                    .Where(p => p.ProductoId == item.ProductoId
-                             && p.ListaId == item.ListaId
-                             && p.BatchId == batchId
-                             && p.EsVigente
-                             && !p.IsDeleted)
-                    .ExecuteUpdateAsync(setters => setters
-                        .SetProperty(p => p.EsVigente, false)
-                        .SetProperty(p => p.VigenciaHasta, fechaReversion.AddSeconds(-1))
-                        .SetProperty(p => p.UpdatedAt, now)
-                        .SetProperty(p => p.UpdatedBy, revertidoPor));
-                if (cerrados != 1)
-                    throw new InvalidOperationException(MensajeConflictoPrecioLote);
+                // Un producto quitado de la lista no dejó un precio del lote que cerrar: solo vuelve su precio anterior.
+                if (!quitados.Contains(item.ProductoId))
+                {
+                    // Marcar precio actual (del batch) como no vigente. Si otro usuario lo reemplazó después del control de arriba
+                    // (precio manual simultáneo), no queda nada que cerrar: se rechaza todo en vez de dejar dos vigentes o pisarlo.
+                    var cerrados = await _context.ProductosPrecios
+                        .Where(p => p.ProductoId == item.ProductoId
+                                 && p.ListaId == item.ListaId
+                                 && p.BatchId == batchId
+                                 && p.EsVigente
+                                 && !p.IsDeleted)
+                        .ExecuteUpdateAsync(setters => setters
+                            .SetProperty(p => p.EsVigente, false)
+                            .SetProperty(p => p.VigenciaHasta, fechaReversion.AddSeconds(-1))
+                            .SetProperty(p => p.UpdatedAt, now)
+                            .SetProperty(p => p.UpdatedBy, revertidoPor));
+                    if (cerrados != 1)
+                        throw new InvalidOperationException(MensajeConflictoPrecioLote);
+                }
 
-                // Restaurar precio anterior
-                var nuevoPrecio = new ProductoPrecioLista
+                // Restaurar precio anterior. Un producto que el lote agregó no tenía precio en la lista: se lo vuelve a quitar
+                // (la venta vuelve a cobrar el precio base).
+                var nuevoPrecio = agregados.Contains(item.ProductoId) ? null : new ProductoPrecioLista
                 {
                     ProductoId = item.ProductoId,
                     ListaId = item.ListaId,
@@ -2359,10 +3048,13 @@ public class PrecioService : IPrecioService
                     Notas = $"Revertido desde batch #{batchId}: {motivo}"
                 };
 
-                if (referencia.Dolarizado)
-                    ProyectarDesdeUsd(nuevoPrecio, item.PrecioAnteriorUsd, item.CostoUsd, referencia);
+                if (nuevoPrecio != null)
+                {
+                    if (referencia.Dolarizado)
+                        ProyectarDesdeUsd(nuevoPrecio, item.PrecioAnteriorUsd, item.CostoUsd, referencia);
 
-                nuevosPrecios.Add(nuevoPrecio);
+                    nuevosPrecios.Add(nuevoPrecio);
+                }
 
                 // Crear item de reversión para el nuevo batch
                 var itemReversion = new PriceChangeItem

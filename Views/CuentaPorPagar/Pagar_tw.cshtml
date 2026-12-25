@@ -51,6 +51,17 @@ else if (!filas.Any())
         <a asp-action="Index" asp-route-ProveedorId="@Model.Proveedor.Id" class="btn-erp-secondary btn-sm mt-3 inline-flex no-underline">Ver comprobantes</a>
     </section>
 }
+else if (!Model.Origenes.Any())
+{
+    @* El servidor exige el origen de los fondos (CuentaPorPagarService): sin orígenes activos el pago no se puede terminar.
+       Se bloquea antes de completar el formulario, igual que «Registrar anticipo» (Anticipar_tw.cshtml). *@
+    <section class="card-erp-panel px-6 py-12 text-center" data-cxp-vacio>
+        <span class="material-symbols-outlined text-4xl text-slate-500" aria-hidden="true">account_balance</span>
+        <p class="mt-2 text-base font-semibold text-slate-200">No hay orígenes de fondos activos.</p>
+        <p class="mt-1 text-sm text-slate-400">Un administrador debe crear al menos uno en Tesorería antes de registrar anticipos o pagos.</p>
+        <a asp-controller="Tesoreria" asp-action="Index" class="btn-erp-secondary btn-sm mt-3 inline-flex no-underline">Ir a Tesorería</a>
+    </section>
+}
 else
 {
     <form asp-action="Pagar" method="post" data-prevent-double-submit class="space-y-4" data-cxp-imputacion aria-label="Registro de pago a proveedor">
@@ -95,21 +106,27 @@ else
                             <option value="@o.Id" selected="@(d.OrigenFondosId == o.Id)">@o.Nombre</option>
                         }
                     </select>
-                    @if (!Model.Origenes.Any())
-                    {
-                        <p class="mt-1 text-xs text-amber-300">No hay orígenes de fondos activos: un administrador debe crearlos en <a asp-controller="Tesoreria" asp-action="Index" class="underline">Tesorería</a>.</p>
-                    }
                 </div>
-                <div class="md:col-span-6">
-                    <label class="@CuentaPorPagarUiHelper.LabelClass" for="ChequeId">Cheque emitido (solo con medio Cheque)</label>
-                    <select id="ChequeId" name="ChequeId" aria-describedby="cxp-pago-cheque-ayuda" class="@CuentaPorPagarUiHelper.InputClass">
-                        <option value="">Sin cheque</option>
-                        @foreach (var c in Model.Cheques)
-                        {
-                            <option value="@c.Id" selected="@(d.ChequeId == c.Id)">@c.Descripcion</option>
-                        }
-                    </select>
-                    <p id="cxp-pago-cheque-ayuda" class="mt-1 text-xs text-slate-400">Un cheque físico respalda un único pago (que puede imputarse a varias facturas) y su importe debe coincidir con el monto.</p>
+                @* D1-A: el cheque emitido solo se ofrece con medio Cheque (el servidor rechaza un cheque con otro medio). Con otro medio
+                   el bloque queda oculto y el selector deshabilitado, así no viaja; lo alterna cuenta-por-pagar-imputacion.js. No hay
+                   pantalla para cargar cheques emitidos: sin ninguno, una línea dice que el número va en Referencia. *@
+                <div class="md:col-span-6" data-cxp-cheque="@MedioPagoProveedor.Cheque" hidden="@(d.Medio != MedioPagoProveedor.Cheque)">
+                    @if (Model.Cheques.Any())
+                    {
+                        <label class="@CuentaPorPagarUiHelper.LabelClass" for="ChequeId">Cheque emitido</label>
+                        <select id="ChequeId" name="ChequeId" aria-describedby="cxp-pago-cheque-ayuda" disabled="@(d.Medio != MedioPagoProveedor.Cheque)" class="@CuentaPorPagarUiHelper.InputClass">
+                            <option value="">Sin cheque</option>
+                            @foreach (var c in Model.Cheques)
+                            {
+                                <option value="@c.Id" selected="@(d.ChequeId == c.Id)">@c.Descripcion</option>
+                            }
+                        </select>
+                        <p id="cxp-pago-cheque-ayuda" class="mt-1 text-xs text-slate-400">Un cheque físico respalda un único pago (que puede imputarse a varias facturas) y su importe debe coincidir con el monto.</p>
+                    }
+                    else
+                    {
+                        <p id="cxp-pago-cheque-nota" class="text-sm text-slate-300" data-cxp-cheque-nota>El número del cheque va en Referencia.</p>
+                    }
                 </div>
                 <div class="md:col-span-6">
                     <label class="@CuentaPorPagarUiHelper.LabelClass" for="Observaciones">Observaciones (opcional)</label>

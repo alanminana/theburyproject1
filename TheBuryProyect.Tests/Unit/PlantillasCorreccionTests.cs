@@ -59,7 +59,7 @@ public class PlantillasCorreccionTests
         // Excel pierde los ceros de adelante y los guiones: sigue siendo el mismo número.
         Assert.True(proveedores.Igual(Campo(EntidadMaestra.Proveedor, "Cuit"), "0", "00-00000000-0"));
         Assert.True(proveedores.Igual(Campo(EntidadMaestra.Proveedor, "Email"), "VENTAS@EJEMPLO.COM", "ventas@ejemplo.com"));
-        Assert.True(productos.Igual(Campo(EntidadMaestra.Producto, "PrecioCompra"), "1500,00", "1500"));
+        Assert.True(productos.Igual(new CampoCorreccion("Importe", "Importe", TipoCampoCorreccion.Importe), "1500,00", "1500"));
         Assert.True(productos.Igual(Campo(EntidadMaestra.Producto, "CodigoBarras"),
             "7791234567898 | 7790001001238", "7790001001238 | 7791234567898"));
 
@@ -81,17 +81,15 @@ public class PlantillasCorreccionTests
     }
 
     [Fact]
-    public void CompraConIva_SeMuestraSinLosGastos_YAlAplicarlosSeSuman()
+    public void Producto_LaCorreccionNoTraeCostoNiPrecio()
     {
-        var productos = PlantillaCorreccion.De(EntidadMaestra.Producto);
-        var producto = new Producto { PrecioCompra = 1300m, CostoEnvio = 100m, PercepcionesCompra = 150m, OtrosCostosCompra = 50m };
+        // Q-11.3 (T5): el costo y el precio de venta se cambian con la planilla de precios (vista previa, evento de precios y deshacer).
+        var claves = PlantillaCorreccion.De(EntidadMaestra.Producto).Campos.Select(c => c.Clave).ToList();
 
-        Assert.Equal("Compra con IVA", Campo(EntidadMaestra.Producto, "PrecioCompra").Encabezado);
-        productos.Asignar(producto, new[] { new CambioCampo("PrecioCompra", "Compra con IVA", "1000,00", "1200,00") }, new ContextoCorreccion());
-        Assert.Equal(1500m, producto.PrecioCompra);
-
-        var tope = new Producto { CostoEnvio = 1m };
-        Assert.Contains("costo real", Interpretar(EntidadMaestra.Producto, "PrecioCompra", "20.000.000,00", tope).Error);
+        Assert.DoesNotContain("PrecioCompra", claves);
+        Assert.DoesNotContain("PrecioVenta", claves);
+        Assert.DoesNotContain(PlantillaCorreccion.De(EntidadMaestra.Producto).Campos, c => c.EsImporte);
+        Assert.Equal(new[] { "Subcategoria", "CodigoBarras" }, claves);
     }
 
     [Fact]
@@ -133,7 +131,6 @@ public class PlantillasCorreccionTests
         Assert.Equal("CAT0002", Interpretar(EntidadMaestra.Producto, "Subcategoria", "cat0002", producto, ctx).Valor);
         Assert.Contains("no es de la categoría", Interpretar(EntidadMaestra.Producto, "Subcategoria", "CAT0009", producto, ctx).Error);
         Assert.Contains("No hay una subcategoría", Interpretar(EntidadMaestra.Producto, "Subcategoria", "CAT9999", producto, ctx).Error);
-        Assert.Equal("1500,50", Interpretar(EntidadMaestra.Producto, "PrecioCompra", "1.500,50", producto, ctx).Valor);
     }
 
     [Fact]

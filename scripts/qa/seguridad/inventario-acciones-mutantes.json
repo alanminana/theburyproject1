@@ -6718,12 +6718,137 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "Planillas.AplicarPrecios:POST",
+    "controller": "Planillas",
+    "accion": "AplicarPrecios",
+    "verbo": "POST",
+    "ruta": "/Planillas/AplicarPrecios",
+    "permisos": [
+      "precios.importar"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Planillas.ConfirmarLista:POST",
+    "controller": "Planillas",
+    "accion": "ConfirmarLista",
+    "verbo": "POST",
+    "ruta": "/Planillas/ConfirmarLista",
+    "permisos": [
+      "precios.importar"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "Planillas.Descartar:POST",
     "controller": "Planillas",
     "accion": "Descartar",
     "verbo": "POST",
     "ruta": "/Planillas/Descartar",
     "permisos": [],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Planillas.DescartarLista:POST",
+    "controller": "Planillas",
+    "accion": "DescartarLista",
+    "verbo": "POST",
+    "ruta": "/Planillas/DescartarLista",
+    "permisos": [
+      "precios.importar"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Planillas.DescartarPrecios:POST",
+    "controller": "Planillas",
+    "accion": "DescartarPrecios",
+    "verbo": "POST",
+    "ruta": "/Planillas/DescartarPrecios",
+    "permisos": [
+      "precios.importar"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Planillas.DeshacerPrecios:POST",
+    "controller": "Planillas",
+    "accion": "DeshacerPrecios",
+    "verbo": "POST",
+    "ruta": "/Planillas/DeshacerPrecios",
+    "permisos": [
+      "precios.importar"
+    ],
     "rolesRequeridos": [],
     "consumes": "",
     "parametros": [
@@ -6764,6 +6889,56 @@
         "nombre": "entidad",
         "tipo": "EntidadMaestra",
         "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Planillas.SubirLista:POST",
+    "controller": "Planillas",
+    "accion": "SubirLista",
+    "verbo": "POST",
+    "ruta": "/Planillas/SubirLista",
+    "permisos": [
+      "precios.importar"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "archivo",
+        "tipo": "IFormFile",
+        "fuente": "FormFile"
+      },
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Planillas.SubirPrecios:POST",
+    "controller": "Planillas",
+    "accion": "SubirPrecios",
+    "verbo": "POST",
+    "ruta": "/Planillas/SubirPrecios",
+    "permisos": [
+      "precios.importar"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "archivo",
+        "tipo": "IFormFile",
+        "fuente": "FormFile"
+      },
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
       }
     ],
     "excluidaPorDiseno": false

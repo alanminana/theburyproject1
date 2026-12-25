@@ -141,7 +141,8 @@ for (const [idioma, textos] of Object.entries(CASOS)) {
                 expect(await cantidad('Producto B').evaluate((el) => /** @type {HTMLInputElement} */ (el).validationMessage)).toBe('');
 
                 await page.locator('#btn-confirmar').click();
-                await expect(page.locator('#confirmModal')).toContainText('5 unidad(es) distribuidas en 2 producto(s)');
+                await expect(page.locator('#confirmModalLabel')).toHaveText('Recibir mercadería');
+                await expect(page.locator('#confirmModal')).toContainText('Vas a sumar 5 unidades al stock de 2 productos.');
                 await page.locator('#confirmModalAction').click();
                 await expect.poll(() => envios.length).toBe(1);
                 expect(envios[0]).toMatchObject({ metodo: 'POST', ruta: '/OrdenCompra/Recepcionar/1' });

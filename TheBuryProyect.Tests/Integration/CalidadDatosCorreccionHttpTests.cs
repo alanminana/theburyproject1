@@ -9,6 +9,7 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.CalidadDatos;
+using TheBuryProject.Services.Planillas;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -458,20 +459,22 @@ public class CalidadDatosCorreccionHttpTests : IClassFixture<CustomWebApplicatio
     }
 
     [Fact]
-    public async Task CostosSinPermisoDePrecios_NoSeAplican()
+    public async Task Productos_LaCorreccionYaNoTraeCostoNiPrecio()
     {
+        // Q-11.3 (T5): el costo y el precio salen de esta planilla; se cambian con la planilla de precios (Planillas de productos).
         await _factory.SeedUserWithCalidadCorregirAsync();
         var producto = await ProductoSinCostoAsync("Costoqa heladera");
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);
         var planilla = Leer(await (await DescargarAsync(client, "Entidad=Producto&Buscar=Costoqa&tipo=correccion")).Content.ReadAsByteArrayAsync());
-        Assert.Equal("0,00", planilla.Valor(planilla.Filas.Single(), "Compra con IVA"));
-        planilla.Poner(planilla.Filas.Single(), "Compra con IVA", "1500,50");
+
+        Assert.DoesNotContain("Compra con IVA", planilla.Encabezado);
+        Assert.DoesNotContain("Precio de venta", planilla.Encabezado);
+        // Lo que falta se sigue informando: el producto sin costo está en la planilla, pero el costo se carga en otra.
+        Assert.Contains("costo", planilla.Valor(planilla.Filas.Single(), PerfilPlanilla.EncabezadoProblemas), StringComparison.OrdinalIgnoreCase);
 
         var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Producto, planilla.Bytes()));
-
         var item = await LeerAsync(db => db.ImportacionLoteItems.SingleAsync(i => i.ImportacionLoteId == lote));
-        Assert.Equal(AccionImportacionItem.Error, item.Accion);
-        Assert.Contains("no permite cambiar costos ni precios", item.Mensaje);
+        Assert.Equal(AccionImportacionItem.SinCambios, item.Accion);
         Assert.Equal(0m, await LeerAsync(db => db.Productos.Where(p => p.Id == producto.Id).Select(p => p.PrecioCompra).SingleAsync()));
     }
 

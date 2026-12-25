@@ -90,6 +90,21 @@ public class OrdenCompraControllerMensajesTests
         Assert.Equal(esperado, controller.TempData[clave]);
     }
 
+    [Theory]
+    [InlineData(TheBuryProject.Models.Enums.EstadoOrdenCompra.EnTransito, "Estado cambiado a En tránsito exitosamente")]
+    [InlineData(TheBuryProject.Models.Enums.EstadoOrdenCompra.Enviada, "Estado cambiado a Enviada exitosamente")]
+    public async Task CambiarEstado_Exito_NombraElEstadoParaPersonas(TheBuryProject.Models.Enums.EstadoOrdenCompra nuevo, string esperado)
+    {
+        // H-18: antes decía «Estado cambiado a EnTransito», el nombre interno del enum.
+        var controller = Crear(metodo => metodo == nameof(IOrdenCompraService.CambiarEstadoAsync) ? Task.FromResult(true) : null);
+
+        var result = await controller.CambiarEstado(7, nuevo);
+
+        Assert.Equal(esperado, controller.TempData["Success"]);
+        Assert.Null(controller.TempData["Error"]);
+        Assert.Equal("Details", Assert.IsType<RedirectToActionResult>(result).ActionName);
+    }
+
     [Fact]
     public async Task Recepcionar_Get_EstadoNoPermitido_SinCaracteresRotos()
     {

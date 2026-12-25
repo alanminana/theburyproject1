@@ -47,6 +47,15 @@ else
     <h1 class="sr-only">Órdenes de Compra</h1>
 }
 
+@* El error queda en la página hasta que la persona sigue: ordencompra-index.js no lo descarta (solo el aviso de éxito se va solo). *@
+@if (TempData["Error"] != null)
+{
+    <div id="toast-error" role="alert" class="alert-erp alert-erp-error mb-4">
+        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+        @TempData["Error"]
+    </div>
+}
+
 <!-- Filters -->
 <form asp-action="Index" method="get" id="form-filtros">
     <div class="filter-panel-erp mb-4">
@@ -72,8 +81,8 @@ else
             @if (permCrearOC && proveedorEnContexto is null)
             {
                 <a asp-action="Create" class="oc-touch oc-filter-head__new btn-erp-primary btn-sm no-underline shrink-0">
-                    <span class="material-symbols-outlined text-[18px]">add_circle</span>
-                    Nueva Orden
+                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_circle</span>
+                    Nueva orden
                 </a>
             }
         </div>
@@ -284,7 +293,7 @@ else
                         <details class="oc-items-details text-xs">
                             <summary class="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-slate-400"
                                      aria-label="Ver productos solicitados: @o.TotalRecibido de @o.TotalItems recibidos">
-                                <span>@o.TotalRecibido de @o.TotalItems recib.</span>
+                                <span>@o.TotalRecibido de @o.TotalItems recibidos</span>
                                 <span class="material-symbols-outlined text-[18px] oc-items-details__icon" aria-hidden="true">expand_more</span>
                             </summary>
                             <ul class="mt-2 space-y-1.5 border-l border-slate-700 pl-3 text-xs">
@@ -340,10 +349,14 @@ else
                             {
                                 if (siguienteEstado is { } sig)
                                 {
+                                    // El circuito solo avanza (OrdenCompraTransiciones): el aviso no promete volver atrás. Desde Enviada,
+                                    // Confirmada o En tránsito la orden se puede cancelar en su detalle, pero solo con el permiso de cancelar.
+                                    var accionAvance = $"Marcar como {OrdenCompraUiHelper.EstadoNombre(sig).ToLowerInvariant()}";
+                                    var salidaAvance = permCancelarOC ? "Si te equivocaste, podés cancelarla desde el detalle de la orden." : "";
                                     <form asp-action="CambiarEstado" method="post" class="inline-flex" data-prevent-double-submit data-confirm-tone="primary"
-                                          data-confirm-title="Avanzar envío"
-                                          data-confirm-label="Confirmar envío"
-                                          data-confirm-message="La orden @o.Numero pasa de @OrdenCompraUiHelper.EstadoNombre(o.Estado) a @OrdenCompraUiHelper.EstadoNombre(sig). Si te equivocás, podés cambiar el estado de nuevo desde el detalle de la orden.">
+                                          data-confirm-title="@accionAvance"
+                                          data-confirm-label="@accionAvance"
+                                          data-confirm-message="La orden @o.Numero pasa de @OrdenCompraUiHelper.EstadoNombre(o.Estado) a @OrdenCompraUiHelper.EstadoNombre(sig). Los estados solo avanzan: después no se puede volver al anterior. @salidaAvance">
                                         <input type="hidden" name="id" value="@o.Id" />
                                         <input type="hidden" name="nuevoEstado" value="@((int)sig)" />
                                         <input type="hidden" name="desdeIndex" value="true" />
@@ -373,8 +386,8 @@ else
                                 {
                                     <a asp-action="Recepcionar" asp-route-id="@o.Id"
                                        class="row-action row-action--warning no-underline"
-                                       aria-label="Recepcionar mercadería"
-                                       title="Recepcionar mercadería">
+                                       aria-label="Recibir mercadería"
+                                       title="Recibir mercadería">
                                         <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
                                         <span class="row-action__label">Recibir</span>
                                     </a>
@@ -466,13 +479,6 @@ else
     <span class="text-slate-400">Mostrando <span class="font-semibold text-white">@ordenes.Count</span> órdenes</span>
 </footer>
 
-@if (TempData["Error"] != null)
-{
-    <div id="toast-error" role="alert" class="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-lg bg-red-600 text-white shadow-xl text-sm font-semibold animate-fade-in">
-        <span class="material-symbols-outlined text-lg">error</span>
-        @TempData["Error"]
-    </div>
-}
 @if (TempData["Success"] != null)
 {
     <div id="toast-success" role="status" class="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-lg bg-emerald-600 text-white shadow-xl text-sm font-semibold animate-fade-in">

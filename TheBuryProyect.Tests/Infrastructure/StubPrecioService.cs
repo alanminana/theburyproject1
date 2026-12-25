@@ -1,6 +1,7 @@
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Planillas;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Tests.Infrastructure;
@@ -78,6 +79,16 @@ public sealed class StubPrecioService : IPrecioService
         => Task.FromResult<CambioPrecioEvento?>(null);
 
     public Task<(bool Exitoso, string Mensaje, int? EventoReversionId)> RevertirCambioPrecioEventoAsync(int eventoId)
+        => throw new NotImplementedException();
+
+    public Task<ResultadoAplicacionPrecios> AplicarPreciosPorPlanillaAsync(int importacionLoteId, IReadOnlyList<CambioPrecioPlanilla> cambios)
+        => throw new NotImplementedException();
+
+    public Task<(bool Exitoso, string Mensaje)> DeshacerPreciosPorPlanillaAsync(int importacionLoteId)
+        => throw new NotImplementedException();
+
+    public Task<PriceChangeBatch> CrearLoteDesdePlanillaAsync(
+        int importacionLoteId, int listaId, string nombre, IReadOnlyList<CambioListaPlanilla> cambios)
         => throw new NotImplementedException();
 
     public Task<PriceChangeBatch> SimularCambioMasivoAsync(string nombre, TipoCambio tipoCambio,

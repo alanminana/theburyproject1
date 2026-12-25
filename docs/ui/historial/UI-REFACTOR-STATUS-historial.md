@@ -4483,3 +4483,58 @@ nueva, hay que quitárselos al Vendedor (y al Cajero, si corresponde) desde Segu
 **No validado en la app.** `Mora/FichaCliente` (el clon no tiene créditos ni acuerdos; las confirmaciones las cubre
 `e2e-js/mora-confirmaciones.spec.js`), la vista previa de plantilla sin permiso (la cubre su prueba HTTP) y un lector de pantalla
 real. Sigue pendiente la aceptación del propietario.
+
+## Planillas — cambiar costos y precios de productos y los precios de una lista (2026-12-25)
+
+Pantallas nuevas de la tanda T5 (PLA-001 y PLA-002), con las decisiones Q-08, Q-11, Q-12, Q-13, Q-32 y Q-33. Sin componentes compartidos nuevos: usan las tarjetas, la tabla de cambios y el diálogo de confirmación (`data-confirm`) de las planillas existentes.
+
+**Cambiar precios de productos (`Precios`, `LotePrecios/{id}`).**
+- Se entra desde Planillas › Productos, con una tarjeta propia. Se baja en Excel o CSV lo que muestra el listado, con el costo con IVA y el precio de venta de hoy; solo se completan «Costo nuevo» y «Precio nuevo».
+- La vista previa muestra por producto el antes y el después del precio, el costo y el margen. Las filas con error se listan aparte con su motivo, y entonces no se ofrece aplicar.
+- «Aplicar N cambios» pide confirmación (Q-32), aplica todo junto y lo informa. «Deshacer la planilla» también pide confirmación. Aparece solo con «Revertir cambio» de Precios y vuelve el costo y el precio. La planilla deshecha queda como «Deshecha» con su fecha y usuario.
+- «Tus planillas anteriores» lista las subidas con su estado.
+
+**Planilla de una lista (`Lista/{id}`, `LoteLista/{id}`).**
+- Se entra desde los precios de la lista, con el botón «Planilla de la lista». Se puede traer también los productos sin precio, para agregarlos.
+- La vista previa dice cuántos cambian, se agregan y se quitan. Un quitado se muestra con el precio base al que se va a vender.
+- «Armar el lote de precios» pide confirmación y crea un lote en Cambios de precios. Ahí se aprueba, se aplica y se revierte con el circuito y los permisos de siempre (Q-12). Un lote que quita productos rechaza una vigencia futura con un mensaje que dice por qué.
+
+**Dolarización activa (D5, Q-33).** Las dos pantallas reemplazan el formulario por un aviso y el enlace «Ir a Precios en dólares». Las entradas siguen visibles para que se entienda por qué no se usan.
+
+**Accesibilidad.** El nombre accesible de «Fijar precio» en los precios de la lista contiene su texto visible (WCAG 2.5.3); el caso venía de antes.
+
+**Validación.**
+- Pruebas HTTP, unitarias y de SQL Server de la tanda (permisos, decimales, firma de control, todo o nada, doble aplicación, deshacer con cambios posteriores, lote de lista, D5).
+- QA en navegador sobre una copia de la base de laboratorio con admin: el circuito completo de las dos planillas (error, descarte, aplicar, deshacer; armar, aprobar, aplicar con y sin vigencia futura y revertir) y D5.
+- Desborde revisado a 390, 768, 1366 y 1920. axe con WCAG 2.2 AA sin violaciones a 390 y 1366. Consola sin errores.
+
+**Observaciones para la aceptación.**
+- En la vista del lote de una lista, «Cambio» es el promedio con signo y «Variación promedio» el promedio sin signo: son dos números distintos.
+- En «Tus planillas anteriores», una planilla deshecha figura como «Aplicada»; la pantalla de la planilla dice «Deshecha».
+- Los mensajes usan «producto(s)», como el resto de `PrecioService`.
+
+**Pendiente.** La aceptación del propietario y la prueba con un lector de pantalla real.
+
+## Proveedores, Órdenes de compra, Cuentas por pagar y Tesorería — lote L1 de textos y avisos (2026-12-25)
+
+Primer lote (L1) de la propuesta de Proveedores, Compras, Cuentas por pagar y Tesorería, con las decisiones D1-A y D5-A. Solo textos, avisos y diálogos: sin reglas de negocio nuevas, sin migraciones y sin recursos compartidos.
+
+**Órdenes de compra.**
+- El aviso de avance y la ayuda del cambio de estado ya no prometen volver atrás ni avisar al proveedor: los estados solo avanzan. Desde el listado, a quien tiene el permiso se le indica que puede cancelar en el detalle.
+- Los diálogos de avance, cambio de estado, cancelación y recepción tienen título y botón propios y dicen la consecuencia. Cancelar la orden es rojo («Sí, cancelar la orden»), para no confundirlo con el «Cancelar» del diálogo.
+- El éxito nombra el estado para personas («En tránsito») y se va solo. El error queda arriba, como aviso de la página, hasta que se cierra.
+- Mayúsculas de oración, «Órdenes de compra» en la ruta de navegación y plurales sin «(s)».
+- El nombre accesible de las acciones del listado contiene su texto visible (WCAG 2.5.3): «0 de 7 recibidos» y «Recibir mercadería».
+
+**Proveedores.** Salir del buscador de productos del drawer con Tab o Mayús+Tab cierra la lista; un clic en una opción la sigue eligiendo. Con un error o una advertencia a la vista, los avisos no se borran solos.
+
+**Cuentas por pagar.** «Registrar pago» sin orígenes de fondos activos se bloquea como «Registrar anticipo»: un mensaje y el camino a Tesorería, sin el formulario. El cheque emitido se muestra y se envía solo con el medio Cheque; sin cheques, una línea dice que el número va en Referencia y se suma a la descripción accesible del campo.
+
+**Tesorería.** Eliminar un origen de fondos pide confirmación con el diálogo compartido y su botón rojo.
+
+**Validación.**
+- Contratos, pruebas HTTP y harness de navegador con la spec nueva `compras-avisos-error` (con reloj simulado).
+- QA en navegador sobre una copia de la base de laboratorio, a 1366 y 390, con desborde revisado también a 768 y 1920: listado y detalle de órdenes (los cuatro diálogos y la recepción), Pagar y Anticipar con y sin orígenes, el bloque del cheque, la baja de un origen y la persistencia del error y la advertencia en el listado de Proveedores.
+- axe con WCAG 2.2 AA sin violaciones en las pantallas y los diálogos del lote. Consola sin errores.
+
+**Pendiente.** Los lotes L2–L7 de la propuesta (entre ellos H-04, la etiqueta de los botones de avance), la prueba con un lector de pantalla real y la aceptación del propietario.

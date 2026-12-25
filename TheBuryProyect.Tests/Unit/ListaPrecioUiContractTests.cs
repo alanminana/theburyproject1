@@ -86,6 +86,16 @@ public class ListaPrecioUiContractTests
     }
 
     [Fact]
+    public void ElNombreAccesibleDeFijarPrecioContieneSuTextoVisible()
+    {
+        // WCAG 2.5.3 (axe label-content-name-mismatch): quien dicta por voz dice «Fijar precio», lo que ve en el botón.
+        var html = Leer("Views", "ListaPrecio", "Precios_tw.cshtml");
+
+        Assert.Contains("aria-label=\"Fijar precio de @p.Codigo en @lista.Nombre\">Fijar precio</a>", html);
+        Assert.DoesNotContain("aria-label=\"Fijar el precio de", html);
+    }
+
+    [Fact]
     public void CadaControlDeFormularioTieneLabelAsociado()
     {
         foreach (var vista in new[] { "Form_tw", "Precios_tw", "FijarPrecio_tw" })

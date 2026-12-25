@@ -20,7 +20,7 @@ public static class OrdenCompraUiHelper
         EstadoOrdenCompra.Borrador   => "Borrador",
         EstadoOrdenCompra.Enviada    => "Enviada",
         EstadoOrdenCompra.Confirmada => "Confirmada",
-        EstadoOrdenCompra.EnTransito => "En Tránsito",
+        EstadoOrdenCompra.EnTransito => "En tránsito",
         EstadoOrdenCompra.Recibida   => "Recibida",
         EstadoOrdenCompra.Cancelada  => "Cancelada",
         _                            => estado.ToString()

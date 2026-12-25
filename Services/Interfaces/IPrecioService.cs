@@ -1,6 +1,7 @@
 
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Planillas;
 using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Services.Interfaces;
@@ -141,6 +142,32 @@ public interface IPrecioService
     /// Revierte un evento de cambio directo de precios.
     /// </summary>
     Task<(bool Exitoso, string Mensaje, int? EventoReversionId)> RevertirCambioPrecioEventoAsync(int eventoId);
+
+    // ============================================
+    // PLANILLAS DE PRECIOS (T5)
+    // ============================================
+
+    /// <summary>
+    /// PLA-001: aplica la vista previa de una planilla de precios de productos (costo con IVA y precio de venta base), todo o
+    /// nada y una sola vez: en una transacción toma la vista previa (<paramref name="importacionLoteId"/>, de Simulado a
+    /// Aplicado), controla que cada producto siga como en la vista previa, guarda un <see cref="CambioPrecioEvento"/> de alcance
+    /// «planilla» con su historial (costo y precio, antes y después) y marca el lote. Rechaza el modo dolarizado (D5).
+    /// </summary>
+    Task<ResultadoAplicacionPrecios> AplicarPreciosPorPlanillaAsync(int importacionLoteId, IReadOnlyList<CambioPrecioPlanilla> cambios);
+
+    /// <summary>
+    /// PLA-001 / Q-11: deshace una planilla de precios aplicada: vuelve el precio y el costo de cada producto, en una
+    /// transacción. Se rechaza entera si algún producto cambió de costo o de precio después de la planilla.
+    /// </summary>
+    Task<(bool Exitoso, string Mensaje)> DeshacerPreciosPorPlanillaAsync(int importacionLoteId);
+
+    /// <summary>
+    /// PLA-002 / Q-12: arma, con la vista previa de la planilla de una lista, un lote de precios Simulado (asignación directa por
+    /// producto) que también agrega productos a la lista y los quita (cierra su vigencia: la venta cobra el precio base). Todo o
+    /// nada y una sola vez: toma la vista previa en la misma transacción. Aprobar, aplicar y revertir siguen el circuito del lote.
+    /// </summary>
+    Task<PriceChangeBatch> CrearLoteDesdePlanillaAsync(
+        int importacionLoteId, int listaId, string nombre, IReadOnlyList<CambioListaPlanilla> cambios);
 
     // ============================================
     // CAMBIOS MASIVOS - SIMULACIÓN

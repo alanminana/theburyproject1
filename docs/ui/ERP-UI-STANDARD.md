@@ -145,6 +145,46 @@ centra la pestaña activa y se atenúa el borde que todavía tiene pestañas ocu
 - No crear controles falsamente interactivos o deshabilitados sin explicación
   (title/aria-label) accesible.
 
+## 8 bis. Reglas generales de interacción (UX-002)
+
+Valen para toda pantalla nueva o rediseñada. Lo específico de cada componente sigue en su sección.
+
+- **Una acción principal por pantalla** (o por estado del registro, como Venta › Detalle): un solo
+  `btn-erp-primary` a la vista. Lo demás va como secundario (`btn-erp-secondary`, `btn-erp-ghost`) o en
+  «Más acciones». Lo destructivo usa `btn-erp-danger` y queda separado (§8).
+- **Qué dice una confirmación** (diálogo compartido: `TheBury.confirmAction` o `data-confirm` /
+  `data-confirm-message` con `data-confirm-title` y `data-confirm-label`):
+  - el título nombra la acción («Cancelar la orden», «Eliminar origen de fondos»);
+  - el texto dice la consecuencia: qué cambia, para quién y si se puede deshacer, sin «¿Estás seguro?»;
+  - el botón repite el verbo de la acción («Sí, cancelar la orden», «Confirmar recepción»), nunca «Aceptar»
+    ni «Sí» solo;
+  - tono `danger` si borra, anula o no tiene vuelta atrás; `primary` para el resto. El foco inicial de
+    una confirmación destructiva va a la opción segura (§10).
+- **Cambios sin guardar**: un formulario en drawer o modal compara contra la foto tomada al abrirlo
+  (`TheBury.formularioModal`). Cerrar con cambios (Escape, la X, el fondo, Cancelar) pregunta «Descartar
+  cambios»; sin cambios cierra directo. Una matriz larga sigue la regla de §8 (barra con conteo y
+  `beforeunload`).
+- **Estados de carga y envío**: todo formulario que cambia datos lleva `data-prevent-double-submit`
+  (`shared-ui.js` marca `aria-busy` y deshabilita el envío hasta la respuesta, sin reenviar nada solo).
+  Una carga AJAX deja el contenedor con `aria-busy="true"` mientras dura y anuncia el resultado en una
+  región `aria-live`; no se usa un spinner sin texto como única señal.
+- **Importes en dos monedas**: el servidor decide la moneda y la conversión (componentes del circuito de
+  dólares del catálogo; no recalcular en vistas ni JS). Un importe en dólares se escribe con
+  `Helpers/FormatoUsd` («US$ 1.234,56»). Un equivalente informativo lleva «≈» y la cotización usada a la
+  vista o a un clic. Nunca se muestran dos importes sin decir cuál es el que se cobra o se debe.
+- **Impresión**: los documentos con valor (contratos, pagarés, recibos y comprobantes del motor
+  documental) se imprimen desde su PDF. Una pantalla que también se imprime (Venta › Detalle, el detalle del
+  crédito, el cierre de caja) oculta en `@media print`, en su CSS de módulo, la barra lateral, la barra
+  superior y los botones, y deja fluir el contenido en todas las hojas que haga falta (`venta-detalle.css`
+  es la referencia).
+- **WCAG 2.2 AA**: axe corre con las etiquetas `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` y `wcag22aa`.
+  Además de §11:
+  - el nombre accesible contiene el texto visible (2.5.3), sin abreviar ni cambiar el verbo;
+  - el foco no queda tapado por barras fijas ni drawers (2.4.11);
+  - los controles miden al menos 24×24 px (2.5.8; el estándar de la casa es 44 px en táctil);
+  - lo que se arrastra tiene alternativa con un clic (2.5.7);
+  - un dato ya cargado no se vuelve a pedir en el mismo flujo (3.3.7).
+
 ## 9. Filtros y paginación
 
 - Filtros server-rendered vía querystring: la URL con filtros aplicados debe ser
@@ -334,8 +374,7 @@ Antes de marcar una pantalla como cerrada, como mínimo:
 
 ```
 Playwright contra la app real (no solo tests HTTP)
-Viewports: 1440x900, 1280x720, 768x1024, 390x844, 360x800
-  (+ 1024x720 / 900x720 si el problema está cerca de un breakpoint)
+Viewports: la matriz de abajo, según el nivel del cambio
 Navegación por teclado (tabs, modal, paginación)
 Sin overflow horizontal de página
 Consola sin errores nuevos
@@ -343,6 +382,18 @@ dotnet build del proyecto afectado
 Tests focalizados relevantes
 git diff revisado
 ```
+
+**Matriz de anchos (fuente única, N-39 / Q-37).** `ui-responsive-protocolo` y la aceptación del
+propietario remiten a esta tabla; no repiten otra lista.
+
+| Nivel | Cuándo | Anchos |
+|---|---|---|
+| 1. Pantalla completa | Pantalla nueva o rediseñada, cierre de una pantalla, drawer, modal complejo, tabla o navegación responsive | 360x800, 390x844, 768x1024, 1024x720, 1280x720, 1366x768, 1440x900 y 1920x1080; 900x720 si el problema está cerca de un breakpoint |
+| 2. Ajuste acotado | Corrección puntual o cierre de una tanda sobre pantallas ya validadas (regla del propietario del 2026-12-19) | Chromium a 390, 768, 1366 y 1920; Firefox y WebKit solo ante una incompatibilidad concreta y en el CI |
+| Aceptación | Recorrido del propietario (`docs/cierre-final/aceptacion-propietario.md`, C1-b) | 1440x900, 1366x768, 1024x768 y 390x844, en su navegador |
+
+Las pruebas Playwright versionadas (`playwright.config.js`) son la regresión automática: sus proyectos
+(1366x768, 1280x720, 768x1024, 390x844, 1440x900, 360x740 y 412x915) no reemplazan la QA de esta matriz.
 
 Playwright observa, además de responsive: estado vacío, con datos, errores/bloqueos,
 prioridad de acciones, scroll, redundancias visibles, modales, feedback y mobile — no

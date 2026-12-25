@@ -1,0 +1,141 @@
+@model TheBuryProject.Services.Planillas.LoteListaViewModel
+@using TheBuryProject.Models.Enums
+@{
+    var lote = Model.Lote;
+    var filas = new PlanillaFilasVista(EntidadMaestra.Producto, lote.Estado, Model.Filas, SiempreConCalidad: false);
+    var pendiente = filas.Pendiente;
+    var descartada = filas.Descartada;
+    var aCambiar = filas.ACambiar;
+    var noSeAplican = filas.NoSeAplican;
+    var nombreLista = Model.Lista?.Nombre ?? "lista";
+    ViewData["Title"] = $"Planilla de {nombreLista}";
+    ViewData["ControladorDelMenu"] = TheBuryProject.Services.Planillas.PlanillasUi.ControladorDelListado(EntidadMaestra.Producto);
+    ViewData["MetaDescription"] = "Qué cambia la planilla de una lista de precios antes de armar el lote de precios.";
+
+    var titulo = lote.Estado switch
+    {
+        EstadoImportacionLote.Simulado => "Revisá los cambios antes de armar el lote de precios",
+        EstadoImportacionLote.Descartado => "Planilla descartada: no se cambió ningún precio",
+        _ => "Se armó el lote de precios",
+    };
+    var (estado, claseEstado) = lote.Estado == EstadoImportacionLote.Aplicado
+        ? ("Lote armado", "badge-erp badge-erp-success")
+        : CalidadDatosUi.EstadoCorreccion(lote.Estado);
+    var subida = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(lote.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
+    var cambian = aCambiar.Count - Model.Agregados - Model.Quitados;
+    var partes = new List<string>();
+    if (cambian > 0) partes.Add(cambian == 1 ? "1 cambia de precio" : $"{cambian:N0} cambian de precio");
+    if (Model.Agregados > 0) partes.Add(Model.Agregados == 1 ? "1 se agrega a la lista" : $"{Model.Agregados:N0} se agregan a la lista");
+    if (Model.Quitados > 0) partes.Add(Model.Quitados == 1 ? "1 se quita de la lista" : $"{Model.Quitados:N0} se quitan de la lista");
+    var detalle = string.Join(", ", partes);
+    var confirmar = $"Se arma un lote de precios de «{nombreLista}» con {CalidadDatosUi.Cantidad(EntidadMaestra.Producto, aCambiar.Count)} ({detalle}). "
+        + "Todavía no cambia ningún precio: el lote se aprueba y se aplica en Cambios de precios.";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/planillas.css" asp-append-version="true" />
+}
+
+<div id="planillas-lote-lista" class="erp-legible planillas-page">
+    <header class="erp-encabezado">
+        <div class="erp-encabezado__texto">
+            <h1 class="erp-encabezado__titulo">Planilla de la lista «@nombreLista»</h1>
+        </div>
+        <div class="erp-encabezado__acciones">
+            @if (Model.Lista != null)
+            {
+                <a class="btn-erp-ghost" asp-action="Lista" asp-route-id="@Model.Lista.Id">
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    Volver a la planilla de la lista
+                </a>
+            }
+        </div>
+    </header>
+
+    @if (TempData["Success"] is string exito)
+    {
+        <div class="alert-erp alert-erp-success" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <span>@exito</span>
+        </div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert-erp alert-erp-error" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <span>@error</span>
+        </div>
+    }
+
+    <section class="card-erp-panel p-6" aria-labelledby="lote-titulo">
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+            <h2 id="lote-titulo" class="text-lg font-bold">@titulo</h2>
+            <span class="@claseEstado">@estado</span>
+        </div>
+        <p class="mb-4">
+            «@(string.IsNullOrWhiteSpace(lote.ArchivoNombre) ? "planilla" : lote.ArchivoNombre)»,
+            subida el @subida.ToString("dd/MM/yyyy") a las @subida.ToString("HH:mm").
+        </p>
+
+        <ul class="planilla-resumen" aria-label="Resumen">
+            <li><strong>@aCambiar.Count.ToString("N0")</strong> @(descartada ? "descartados" : "en el lote")</li>
+            <li><strong>@noSeAplican.Count.ToString("N0")</strong> con errores</li>
+            <li><strong>@filas.SinCambios.ToString("N0")</strong> sin cambios</li>
+        </ul>
+        @if (detalle.Length > 0 && !descartada)
+        {
+            <p class="mt-3" data-planilla-lista-movimientos>
+                <span class="material-symbols-outlined align-middle" aria-hidden="true">info</span>
+                De los productos, @detalle.
+            </p>
+        }
+
+        @if (pendiente)
+        {
+            <div class="flex flex-wrap gap-3 mt-6">
+                @if (aCambiar.Count > 0 && noSeAplican.Count == 0 && !Model.Dolarizado && Model.Lista is { Activa: true })
+                {
+                    <form asp-action="ConfirmarLista" asp-route-id="@lote.Id" method="post" data-prevent-double-submit
+                          data-confirm-tone="primary" data-confirm-title="Armar el lote de precios" data-confirm-label="Armar el lote"
+                          data-confirm="@confirmar">
+                        <button type="submit" class="btn-erp-primary">
+                            <span class="material-symbols-outlined" aria-hidden="true">check</span>
+                            Armar el lote de precios
+                        </button>
+                    </form>
+                }
+                <form asp-action="DescartarLista" asp-route-id="@lote.Id" method="post" data-prevent-double-submit>
+                    <button type="submit" class="btn-erp-ghost">Descartar la planilla</button>
+                </form>
+            </div>
+            @if (Model.Dolarizado)
+            {
+                <p class="mt-3">Con la dolarización activa los precios se cambian en dólares: esta planilla ya no se puede usar. Descartala.</p>
+            }
+            else if (noSeAplican.Count > 0)
+            {
+                <p class="mt-3">
+                    La planilla va toda junta y tiene filas con errores: corregilas en la planilla y subila de nuevo. Mientras tanto no se
+                    arma ningún lote.
+                </p>
+            }
+            else if (aCambiar.Count == 0)
+            {
+                <p class="mt-3">La planilla no trae nada para cambiar. Escribí los precios nuevos o SI en «Quitar de la lista» y subila de nuevo.</p>
+            }
+        }
+        else if (Model.BatchId is { } batchId)
+        {
+            <p class="mt-6">
+                <a class="btn-erp-primary" asp-controller="CambiosPrecios" asp-action="Preview" asp-route-id="@batchId">
+                    <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                    Ver el lote de precios #@batchId
+                </a>
+            </p>
+            <p class="mt-3">Ahí se aprueba, se aplica y, si hace falta, se revierte, cada paso con su permiso.</p>
+        }
+    </section>
+
+    <partial name="_PlanillaFilas" model="filas" />
+</div>
