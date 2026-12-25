@@ -1,9 +1,12 @@
 /* cuenta-por-pagar-imputacion.js — ayuda visual de los formularios de imputación (D-03).
-   Solo muestra cuánto se imputó frente al monto del pago (o al saldo de la nota de crédito) y completa el saldo de una
-   fila. En nota de crédito y anticipo ([data-cxp-limite]) «Saldo» completa como máximo lo disponible menos lo imputado
-   en las otras filas; el pago no tiene tope. [data-cxp-usar-total] copia el total imputado al monto del pago, solo al
-   tocarlo. NO decide nada: las reglas (no sobreimputar, suma = monto, saldos) las valida y aplica el servidor.
-   El anti doble envío lo pone el formulario con data-prevent-double-submit (shared-ui.js).
+   Pago ([data-cxp-monto-pago], campo oculto Monto): el importe del pago no se escribe; es la suma de lo que se le paga a cada
+   factura (H-02). Este script la muestra y la copia al campo oculto, en centavos exactos. «Pagar el saldo»
+   ([data-cxp-pagar-saldo]) pone el saldo de su fila, y se desmarca sola si el importe de la fila deja de ser ese saldo.
+   Nota de crédito y anticipo ([data-cxp-limite]): muestra lo que queda o lo que excede, y «Completar» ([data-cxp-saldo]) pone
+   como máximo lo disponible menos lo aplicado en las otras filas.
+   NO decide nada: las reglas (no sobreimputar, suma = monto, saldos) las valida y aplica el servidor.
+   El anti doble envío lo pone el formulario con data-prevent-double-submit (shared-ui.js); el resumen de errores antes de
+   enviar, cuenta-por-pagar-errores.js (evento cxp:validar).
    También alterna el bloque del cheque emitido ([data-cxp-cheque], pago y anticipo): solo se ve con el medio que nombra. */
 (function () {
     'use strict';
@@ -15,10 +18,11 @@
 
     function centavos(valor) { return Math.round(valor * 100); }
 
+    function filaDe(el) { return el.closest('[data-cxp-fila]') || el.parentElement; }
+
     function iniciar(form) {
         var campos = Array.prototype.slice.call(form.querySelectorAll('[data-cxp-imputar]'));
         var montoPago = form.querySelector('[data-cxp-monto-pago]');
-        var usarTotal = montoPago && form.querySelector('[data-cxp-usar-total]');
         var limite = form.querySelector('[data-cxp-limite]');
         var total = form.querySelector('[data-cxp-total]');
         var detalle = form.querySelector('[data-cxp-diferencia]');
@@ -27,6 +31,16 @@
         var anticipo = limite && limite.getAttribute('data-cxp-origen') === 'anticipo';
         var aviso = null; // explicación visible junto al botón cuando no queda disponible
 
+        function casillaDe(campo) {
+            var fila = filaDe(campo);
+            return fila ? fila.querySelector('[data-cxp-pagar-saldo]') : null;
+        }
+
+        function campoDe(el) {
+            var fila = filaDe(el);
+            return fila ? fila.querySelector('[data-cxp-imputar]') : null;
+        }
+
         function quitarAviso() {
             if (!aviso) return;
             aviso.campo.removeAttribute('aria-describedby');
@@ -34,7 +48,7 @@
             aviso = null;
         }
 
-        // Centavos que «Saldo» puede poner en la fila: su saldo, sin pasar lo que dejan libre las OTRAS filas.
+        // Centavos que «Completar» puede poner en la fila: su saldo, sin pasar lo que dejan libre las OTRAS filas.
         function importeSaldo(campo, saldo) {
             if (!limite) return centavos(saldo);
             var libre = campos.reduce(function (acc, c) {
@@ -45,10 +59,10 @@
 
         function avisarSinDisponible(campo) {
             var texto = 'No queda saldo disponible ' + (anticipo ? 'del anticipo' : 'de la nota de crédito') +
-                '. Para usar «Saldo» en esta fila, reducí el importe de otra.';
+                '. Para usar «Completar» en esta fila, reducí el importe de otra.';
             var nota = document.createElement('p');
             nota.id = 'cxp-sin-disponible';
-            nota.className = 'mt-1 text-xs text-amber-300';
+            nota.className = 'mt-1 font-semibold text-amber-300';
             nota.setAttribute('data-cxp-aviso', '');
             nota.textContent = texto;
             campo.parentElement.after(nota);
@@ -58,9 +72,8 @@
             marcar('exceso');
         }
 
-        // Refuerzo visual del texto (nunca lo reemplaza): verde si cierra, ámbar si sobra.
+        // Refuerzo visual del texto (nunca lo reemplaza): ámbar si sobra.
         function marcar(tono) {
-            detalle.classList.toggle('text-emerald-300', tono === 'ok');
             detalle.classList.toggle('text-amber-300', tono === 'exceso');
         }
 
@@ -68,23 +81,25 @@
             return campos.reduce(function (acc, c) { return acc + centavos(numero(c.value)); }, 0);
         }
 
+        // «Pagar el saldo» marcada solo si la fila tiene exactamente su saldo.
+        function sincronizarCasilla(campo) {
+            var casilla = casillaDe(campo);
+            if (!casilla) return;
+            var saldo = centavos(numero(casilla.getAttribute('data-cxp-pagar-saldo')));
+            casilla.checked = saldo > 0 && centavos(numero(campo.value)) === saldo;
+        }
+
         function actualizar() {
             var suma = sumaImputada();
             total.textContent = TheBury.formatCurrency(suma / 100);
-            if (usarTotal) usarTotal.disabled = suma <= 0;
 
             if (montoPago) {
-                var objetivo = centavos(numero(montoPago.value));
-                marcar(!objetivo || suma < objetivo ? '' : suma === objetivo ? 'ok' : 'exceso');
-                if (!objetivo) {
-                    detalle.textContent = 'Ingresá el monto del pago.';
-                } else if (suma === objetivo) {
-                    detalle.textContent = 'Coincide con el monto del pago.';
-                } else if (suma < objetivo) {
-                    detalle.textContent = 'Faltan ' + TheBury.formatCurrency((objetivo - suma) / 100) + ' por imputar.';
-                } else {
-                    detalle.textContent = 'Se imputó ' + TheBury.formatCurrency((suma - objetivo) / 100) + ' de más.';
-                }
+                // El importe del pago es la suma: el servidor sigue exigiendo que coincidan.
+                montoPago.value = suma > 0 ? (suma / 100).toFixed(2) : '';
+                var pagadas = campos.filter(function (c) { return centavos(numero(c.value)) > 0; }).length;
+                detalle.textContent = suma <= 0
+                    ? 'Marcá «Pagar el saldo» o escribí cuánto le pagás a cada factura.'
+                    : 'Pagás ' + pagadas + (pagadas === 1 ? ' factura.' : ' facturas.');
             } else if (limite) {
                 var tope = centavos(numero(limite.getAttribute('data-cxp-limite')));
                 marcar(suma > tope ? 'exceso' : '');
@@ -94,14 +109,22 @@
             }
         }
 
-        form.addEventListener('input', function () {
+        form.addEventListener('input', function (e) {
+            var el = e.target;
+            if (el.matches && el.matches('[data-cxp-pagar-saldo]')) {
+                var campo = campoDe(el);
+                if (campo) campo.value = el.checked ? el.getAttribute('data-cxp-pagar-saldo') : '';
+            } else if (el.matches && el.matches('[data-cxp-imputar]')) {
+                sincronizarCasilla(el);
+            }
+            campos[0].setCustomValidity('');
             quitarAviso();
             actualizar();
         });
         form.addEventListener('click', function (e) {
             var boton = e.target.closest('[data-cxp-saldo]');
             if (!boton || !form.contains(boton)) return;
-            var campo = boton.parentElement.querySelector('[data-cxp-imputar]');
+            var campo = campoDe(boton);
             if (!campo) return;
             var saldo = boton.getAttribute('data-cxp-saldo');
             var importe = importeSaldo(campo, numero(saldo));
@@ -117,14 +140,22 @@
             actualizar();
             campo.focus();
         });
-        // El foco queda en el botón: el resultado lo anuncia el resumen, que ya es la región viva.
-        if (usarTotal) usarTotal.addEventListener('click', function () {
-            var suma = sumaImputada();
-            if (suma <= 0) return;
-            montoPago.value = (suma / 100).toFixed(2);
-            actualizar();
+        // Antes de enviar (cuenta-por-pagar-errores.js): sin ningún importe no hay nada que registrar. El servidor lo rechaza
+        // igual; así el aviso sale junto con los demás datos que falten, en lugar de en otra vuelta.
+        form.addEventListener('cxp:validar', function () {
+            campos[0].setCustomValidity(sumaImputada() > 0 ? ''
+                : montoPago ? 'Elegí al menos una factura y cuánto le pagás.' : 'Escribí cuánto aplicás a al menos una factura.');
         });
+        campos.forEach(sincronizarCasilla);
         actualizar();
+    }
+
+    // Medio del pago o del anticipo: botones de opción (o, en pantallas viejas, un select).
+    function medioElegido(form) {
+        var lista = form.querySelector('select[name="Medio"]');
+        if (lista) return lista.value;
+        var opcion = form.querySelector('input[name="Medio"]:checked');
+        return opcion ? opcion.value : '';
     }
 
     // Cheque emitido (D1-A): el bloque [data-cxp-cheque="Cheque"] solo se ve con ese medio. Oculto, su selector queda
@@ -132,8 +163,7 @@
     // cheques para elegir, la línea [data-cxp-cheque-nota] (el número va en Referencia) también describe a Referencia.
     function iniciarCheque(bloque) {
         var form = bloque.closest('form');
-        var medio = form && form.querySelector('select[name="Medio"]');
-        if (!medio) return;
+        if (!form || !form.querySelector('[name="Medio"]')) return;
         var selector = bloque.querySelector('select[name="ChequeId"]');
         var nota = bloque.querySelector('[data-cxp-cheque-nota]');
         var referencia = form.querySelector('[name="Referencia"]');
@@ -148,13 +178,15 @@
         }
 
         function aplicar() {
-            var visible = medio.value === bloque.getAttribute('data-cxp-cheque');
+            var visible = medioElegido(form) === bloque.getAttribute('data-cxp-cheque');
             bloque.hidden = !visible;
             if (selector) selector.disabled = !visible;
             describirReferencia(visible);
         }
 
-        medio.addEventListener('change', aplicar);
+        form.addEventListener('change', function (e) {
+            if (e.target && e.target.name === 'Medio') aplicar();
+        });
         aplicar();
     }
 

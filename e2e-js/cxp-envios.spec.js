@@ -1,6 +1,7 @@
 // @ts-check
 /**
- * Cuentas por pagar: un solo POST por operación, motivo obligatorio sin JavaScript y resumen de imputación.
+ * Cuentas por pagar: un solo POST por operación, motivo obligatorio sin JavaScript, el monto del pago como suma de lo imputado
+ * y el resumen de errores antes de enviar.
  *
  * Sin app ni base: la etiqueta <form ...> de cada formulario POST se extrae de la vista real (así se prueba el
  * atributo real de anti doble envío) y los campos son sintéticos con el mismo contrato data-cxp-*. El JS es el real.
@@ -31,7 +32,7 @@ const CAMPOS = `
 <p><strong data-cxp-total></strong> <span data-cxp-diferencia></span></p>
 <button type="submit" id="go" data-cxp-submit>Registrar</button>`;
 
-async function montar(page, cuerpo, scripts = ['shared-ui.js', 'cuenta-por-pagar-imputacion.js']) {
+async function montar(page, cuerpo, scripts = ['shared-ui.js', 'cuenta-por-pagar-imputacion.js', 'cuenta-por-pagar-errores.js']) {
     const envios = [];
     const errores = [];
     page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
@@ -65,7 +66,15 @@ const FORMULARIOS = VISTAS.flatMap((nombre) => formsPost(vista(nombre)).map((tag
 
 test('el inventario de formularios POST es el esperado', () => {
     expect(FORMULARIOS.map((f) => f.nombre).sort()).toEqual(
-        ['Anticipar_tw', 'Anticipo_tw', 'AplicarAnticipo_tw', 'Crear_tw', 'ImputarNotaCredito_tw', 'Pagar_tw', '_CxpAnular']);
+        ['Anticipar_tw', 'AplicarAnticipo_tw', 'Crear_tw', 'ImputarNotaCredito_tw', 'Pagar_tw', '_CxpAnular']);
+});
+
+test('las anulaciones usan la pieza común _CxpAnular (H-22)', () => {
+    for (const nombre of ['Detalle_tw', 'Pago_tw', 'Anticipo_tw']) {
+        expect(vista(nombre), nombre).toContain('<partial name="_CxpAnular"');
+        expect(vista(nombre), nombre).not.toContain('<textarea');
+    }
+    expect(vista('Anticipo_tw')).toContain('new AnulacionCxpViewModel("AnularAplicacionAnticipo"');
 });
 
 for (const { nombre, tag } of FORMULARIOS) {
@@ -91,8 +100,6 @@ test.describe('sin JavaScript', () => {
     test('la anulación exige motivo antes de enviar', async ({ page }) => {
         const textarea = /<textarea\b(?:"[^"]*"|[^>"])*>/.exec(vista('_CxpAnular'));
         expect(textarea?.[0]).toContain('required');
-        const aplicacion = /<textarea\b(?:"[^"]*"|[^>"])*>/.exec(vista('Anticipo_tw'));
-        expect(aplicacion?.[0]).toContain('required');
 
         const campo = textarea[0].replace(/\s(id|class)="[^"]*"/g, '');
         const { envios } = await montar(page, `${sinRazor(formsPost(vista('_CxpAnular'))[0])}
@@ -106,28 +113,122 @@ ${campo}</textarea><button type="submit" id="go">Confirmar anulación</button></
     });
 });
 
-test('el resumen de imputación conserva textos, formato argentino y no envía nada por su cuenta', async ({ page }) => {
-    const { envios, errores } = await montar(page, `<form data-cxp-imputacion>
-<input type="number" step="0.01" id="monto" data-cxp-monto-pago>
-<div><input type="number" step="0.01" id="fila" data-cxp-imputar><button type="button" data-cxp-saldo="1234567.89">Saldo</button></div>
-<p><strong data-cxp-total></strong> <span data-cxp-diferencia></span></p></form>`);
+// Resumen real de Pagar_tw (el total del pago); el importe inicial lo pone Razor.
+const RESUMEN_PAGO = (/<p\b[^>]*data-cxp-resumen>[\s\S]*?<\/p>/.exec(vista('Pagar_tw'))?.[0] ?? '')
+    .replace('@CuentaPorPagarUiHelper.Moneda(totalInicial)', '$ 0,00');
+
+/** Formulario sintético del pago con el contrato de _CxpImputacion: una fila por factura con «Pagar el saldo» y su importe. */
+const conPago = (filas) => `<form data-cxp-imputacion>
+<input type="hidden" id="monto" name="Monto" data-cxp-monto-pago>
+<table><tbody>${filas.map(([saldo, valor], i) => `
+<tr data-cxp-fila><td><input type="hidden" name="Imputaciones[${i}].ComprobanteId" value="${i + 1}">
+<label><input type="checkbox" id="c${i}" data-cxp-pagar-saldo="${saldo}"> Pagar el saldo<span> de F${i}</span></label>
+<input type="number" step="0.01" min="0" max="${saldo}" id="f${i}" name="Imputaciones[${i}].Monto" data-cxp-imputar aria-label="Importe F${i}" value="${valor}"></td></tr>`).join('')}
+</tbody></table>${RESUMEN_PAGO}</form>`;
+
+test('el monto del pago es la suma de lo imputado, en centavos exactos y con formato argentino, sin enviar nada', async ({ page }) => {
+    expect(RESUMEN_PAGO).toContain('data-cxp-total');
+    const { envios, errores } = await montar(page, conPago([['1234567.89', ''], ['0.20', '']]));
     const total = page.locator('[data-cxp-total]');
-    const diferencia = page.locator('[data-cxp-diferencia]');
+    const monto = page.locator('#monto');
+    const estado = page.getByRole('status');
     const texto = async (loc) => (await loc.textContent())?.replace(/\u00a0/g, ' ');
 
-    await expect(diferencia).toHaveText('Ingresá el monto del pago.');
+    await expect(estado).toContainText('Marcá «Pagar el saldo» o escribí cuánto le pagás a cada factura.');
     expect(await texto(total)).toBe('$ 0,00');
-    await page.getByRole('button', { name: 'Saldo' }).click();
-    await expect(page.locator('#fila')).toBeFocused();
+    await expect(monto).toHaveValue('');
+
+    await page.getByLabel('Pagar el saldo de F0').check();
+    await expect(page.locator('#f0')).toHaveValue('1234567.89');
     expect(await texto(total)).toBe('$ 1.234.567,89');
-    await page.locator('#monto').fill('1234567.89');
-    await expect(diferencia).toHaveText('Coincide con el monto del pago.');
-    await page.locator('#monto').fill('2000000');
-    expect(await texto(diferencia)).toBe('Faltan $ 765.432,11 por imputar.');
-    await page.locator('#monto').fill('1000');
-    expect(await texto(diferencia)).toBe('Se imputó $ 1.233.567,89 de más.');
-    await page.locator('#fila').fill('-1500.5');
+    await expect(monto).toHaveValue('1234567.89');
+    await expect(estado).toContainText('Pagás 1 factura.');
+
+    // Escribir otro importe desmarca la casilla; el monto sigue a la suma.
+    await page.locator('#f0').fill('0.1');
+    await expect(page.locator('#c0')).not.toBeChecked();
+    await page.locator('#f1').fill('0.2');
+    await expect(page.locator('#c1')).toBeChecked(); // 0,20 es su saldo
+    await expect(monto).toHaveValue('0.30'); // sin 0.30000000000000004
+    await expect(estado).toContainText('Pagás 2 facturas.');
+
+    await page.locator('#c1').uncheck();
+    await expect(page.locator('#f1')).toHaveValue('');
+    await expect(monto).toHaveValue('0.10');
+
+    await page.locator('#f0').fill('-1500.5');
     expect(await texto(total)).toBe('-$ 1.500,50');
+    await expect(monto).toHaveValue(''); // nada que pagar: el servidor rechaza un monto no positivo
+    await asentar(page);
+    expect(envios).toEqual([]);
+    expect(errores).toEqual([]);
+});
+
+test('al volver con importes cargados, «Pagar el saldo» se marca sola en las filas pagadas completas', async ({ page }) => {
+    await montar(page, conPago([['810.00', '810.00'], ['50.00', '20']]));
+    await expect(page.locator('#c0')).toBeChecked();
+    await expect(page.locator('#c1')).not.toBeChecked();
+    await expect(page.locator('#monto')).toHaveValue('830.00');
+});
+
+test('sin ninguna factura elegida no envía: el resumen de errores lo dice y lleva al primer importe', async ({ page }) => {
+    const { envios, errores } = await montar(page, `<form id="f" method="post" action="/CuentaPorPagar/x" data-prevent-double-submit data-cxp-errores${conPago([['300.00', ''], ['500.00', '']]).slice('<form'.length).replace('</form>', '')}
+<label for="Fecha">Fecha del pago</label><input id="Fecha" name="Fecha" type="date" required>
+<label for="Origen">Origen de los fondos</label><select id="Origen" name="OrigenFondosId" required><option value="">Elegí…</option><option value="1">Banco</option></select>
+<button type="submit" id="go">Registrar pago</button></form>`);
+    await page.locator('#go').click();
+    const resumen = page.locator('[data-cxp-resumen-errores]');
+    await expect(resumen).toBeVisible();
+    await expect(resumen).toBeFocused();
+    await expect(resumen).toHaveAttribute('role', 'alert');
+    await expect(resumen.locator('li')).toHaveText([
+        'Elegí al menos una factura y cuánto le pagás.', 'Fecha del pago: completalo.', 'Origen de los fondos: elegí una opción.']);
+    await expect(page.locator('#Fecha')).toHaveAttribute('aria-invalid', 'true');
+    await resumen.getByRole('link', { name: 'Fecha del pago: completalo.' }).click();
+    await expect(page.locator('#Fecha')).toBeFocused();
+    expect(envios).toEqual([]);
+
+    // Un importe por encima del saldo se informa con el máximo en pesos.
+    await page.locator('#f1').fill('600');
+    await page.locator('#Fecha').fill('2026-12-01');
+    await page.locator('#Origen').selectOption('1');
+    await expect(page.locator('#Fecha')).not.toHaveAttribute('aria-invalid', /./);
+    await page.locator('#go').click();
+    await expect(resumen.locator('li')).toHaveText([/^Importe F1: no puede superar \$\s500,00\.$/]);
+    expect(envios).toEqual([]);
+
+    await page.getByLabel('Pagar el saldo de F1').check();
+    await page.locator('#go').click();
+    await expect.poll(() => envios.length).toBe(1);
+    await expect(resumen).toHaveCount(0);
+    expect(envios[0].datos).toContain('Monto=500.00');
+    expect(envios[0].datos).toContain('Imputaciones%5B1%5D.Monto=500.00');
+    expect(errores).toEqual([]);
+});
+
+test('nuevo comprobante (D9): el total es neto + IVA, a la vista y en el campo oculto, en centavos exactos', async ({ page }) => {
+    const total = (/<input type="hidden" id="ImporteTotal"[^>]*>/.exec(vista('Crear_tw'))?.[0] ?? '').replace(/value="[^"]*"/, 'value=""');
+    const importe = (/<strong class="erp-total__importe" data-cxp-total-comprobante-texto>[^<]*<\/strong>/.exec(vista('Crear_tw'))?.[0] ?? '')
+        .replace(/>[^<]*</, '><');
+    expect(total).toContain('data-cxp-total-comprobante');
+    expect(importe).not.toBe('');
+    const { envios, errores } = await montar(page, `<form data-cxp-comprobante>
+<label for="ImporteNeto">Neto</label><input id="ImporteNeto" type="number" step="0.01" data-cxp-neto>
+<label for="ImporteIva">IVA</label><input id="ImporteIva" type="number" step="0.01" data-cxp-iva>${total}<p>${importe}</p></form>`,
+    ['shared-ui.js', 'cuenta-por-pagar-comprobante.js']);
+    const oculto = page.locator('#ImporteTotal');
+    const texto = async () => (await page.locator('[data-cxp-total-comprobante-texto]').textContent())?.replace(/\u00a0/g, ' ');
+
+    await expect(oculto).toHaveValue('');
+    expect(await texto()).toBe('$ 0,00');
+    await page.getByLabel('Neto').fill('1000');
+    await page.getByLabel('IVA').fill('210');
+    await expect(oculto).toHaveValue('1210.00');
+    expect(await texto()).toBe('$ 1.210,00');
+    await page.getByLabel('Neto').fill('0.1');
+    await page.getByLabel('IVA').fill('0.2');
+    await expect(oculto).toHaveValue('0.30');
+    await asentar(page);
     expect(envios).toEqual([]);
     expect(errores).toEqual([]);
 });
@@ -157,7 +258,7 @@ test('al aplicar un anticipo el resumen no habla de nota de crédito', async ({ 
     await expect(diferencia).not.toContainText('nota de crédito');
 });
 
-/** Formulario sintético de «Saldo» con el contrato de las vistas: una fila por saldo y, opcional, el disponible. */
+/** Formulario sintético de «Completar» con el contrato de las vistas: una fila por saldo y, opcional, el disponible. */
 const conSaldo = (saldos, limite, origen) => `<form data-cxp-imputacion>${saldos.map((s, i) => `
 <div><div><input type="number" step="0.01" min="0" max="${s}" id="f${i}" name="imputaciones[${i}].Monto" data-cxp-imputar>
 <button type="button" id="s${i}" data-cxp-saldo="${s}">Saldo</button></div></div>`).join('')}
@@ -165,7 +266,7 @@ const conSaldo = (saldos, limite, origen) => `<form data-cxp-imputacion>${saldos
 
 const valores = (page) => page.locator('[data-cxp-imputar]').evaluateAll((c) => c.map((i) => /** @type {HTMLInputElement} */ (i).value));
 
-test('«Saldo» se limita a lo disponible menos las otras filas, en cualquier orden y al recompletar', async ({ page }) => {
+test('«Completar» se limita a lo disponible menos las otras filas, en cualquier orden y al recompletar', async ({ page }) => {
     const { envios, errores } = await montar(page, conSaldo(['810.00', '50.00', '300.00'], '100.00'));
     await page.locator('#s1').click();
     expect(await valores(page)).toEqual(['', '50.00', '']);
@@ -185,7 +286,7 @@ test('«Saldo» se limita a lo disponible menos las otras filas, en cualquier or
     expect(errores).toEqual([]);
 });
 
-test('«Saldo» opera a centavos exactos con disponibles decimales', async ({ page }) => {
+test('«Completar» opera a centavos exactos con disponibles decimales', async ({ page }) => {
     await montar(page, conSaldo(['5.00', '5.00', '5.00'], '0.60'));
     await page.locator('#f0').fill('0.1');
     await page.locator('#f1').fill('0.2');
@@ -196,7 +297,7 @@ test('«Saldo» opera a centavos exactos con disponibles decimales', async ({ pa
 });
 
 for (const [origen, nombre] of [['', 'de la nota de crédito'], ['anticipo', 'del anticipo']]) {
-    test(`«Saldo» sin disponible ${nombre}: no completa y explica el motivo`, async ({ page }) => {
+    test(`«Completar» sin disponible ${nombre}: no completa y explica el motivo`, async ({ page }) => {
         const { errores } = await montar(page, conSaldo(['810.00', '50.00'], '100.00', origen));
         await page.locator('#f0').fill('120'); // sobreimputado a mano: nunca da negativo
         await page.locator('#s1').click();
@@ -217,63 +318,12 @@ for (const [origen, nombre] of [['', 'de la nota de crédito'], ['anticipo', 'de
     });
 }
 
-test('«Saldo» en el pago, sin disponible declarado, completa siempre el saldo de la fila', async ({ page }) => {
+test('«Completar» sin disponible declarado completa siempre el saldo de la fila', async ({ page }) => {
     await montar(page, conSaldo(['810.00', '50.00'], null));
     await page.locator('#f1').fill('999');
     await page.locator('#s0').click();
     expect(await valores(page)).toEqual(['810.00', '999']);
     await expect(page.locator('[data-cxp-aviso]')).toHaveCount(0);
-});
-
-// DEF-11: resumen y botón reales de Pagar_tw (desde el resumen hasta el cierre del grupo).
-const RESUMEN_PAGO = /<p\b[^>]*data-cxp-resumen>[\s\S]*?<\/p>\s*<button\b[^>]*data-cxp-usar-total[^>]*>[^<]*<\/button>/.exec(vista('Pagar_tw'))?.[0] ?? '';
-const conMonto = (monto) => `<form data-cxp-imputacion><input type="number" step="0.01" min="0.01" id="monto" value="${monto}" data-cxp-monto-pago>
-<input type="number" step="0.01" id="f0" data-cxp-imputar><input type="number" step="0.01" id="f1" data-cxp-imputar>${RESUMEN_PAGO}</form>`;
-
-test('«Usar el total imputado como monto» copia el total solo al tocarlo, sin enviar ni perder el foco', async ({ page }) => {
-    expect(RESUMEN_PAGO).not.toBe('');
-    const { envios, errores } = await montar(page, conMonto(''));
-    const monto = page.locator('#monto');
-    const boton = page.getByRole('button', { name: 'Usar el total imputado como monto' });
-
-    // Sin nada imputado no hay total que copiar.
-    await expect(boton).toBeDisabled();
-    await page.locator('#f0').fill('0.1');
-    await page.locator('#f1').fill('0.2');
-    await expect(monto).toHaveValue(''); // no actúa solo
-    await boton.focus();
-    await page.keyboard.press('Enter');
-    await expect(monto).toHaveValue('0.30'); // centavos exactos
-    await expect(monto).toHaveJSProperty('validity.valid', true);
-    await expect(boton).toBeFocused();
-    await expect(page.getByRole('status')).toHaveCount(1);
-    await expect(page.getByRole('status')).toContainText('Coincide con el monto del pago.');
-
-    await page.locator('#f0').fill('');
-    await page.locator('#f1').fill('0');
-    await expect(boton).toBeDisabled();
-    await expect(monto).toHaveValue('0.30');
-    await asentar(page);
-    expect(envios).toEqual([]);
-    expect(errores).toEqual([]);
-});
-
-test('«Usar el total imputado como monto» respeta un monto distinto hasta que se lo pide', async ({ page }) => {
-    const { envios } = await montar(page, conMonto('500'));
-    const monto = page.locator('#monto');
-    await page.locator('#f0').fill('1210');
-    await page.locator('#f1').fill('35.5');
-    await expect(monto).toHaveValue('500');
-    await expect(page.getByRole('status')).toContainText('de más.');
-    await page.getByRole('button', { name: 'Usar el total imputado como monto' }).click();
-    await expect(monto).toHaveValue('1245.50');
-    await expect(page.getByRole('status')).toContainText('Coincide con el monto del pago.');
-    // Cambiar una imputación después no vuelve a tocar el monto.
-    await page.locator('#f1').fill('');
-    await expect(monto).toHaveValue('1245.50');
-    await expect(page.getByRole('status')).toContainText('Faltan');
-    await asentar(page);
-    expect(envios).toEqual([]);
 });
 
 test('TheBury.formatCurrency produce la misma salida que el formateador que reemplaza', async ({ page }) => {
@@ -288,23 +338,25 @@ test('TheBury.formatCurrency produce la misma salida que el formateador que reem
     expect(diferencias).toEqual([]);
 });
 
-// Backlog residual (DEF-06): a 390 px el saldo pendiente se salía de su tarjeta.
+// Backlog residual (DEF-06): a 390 px el saldo pendiente se salía de su tarjeta. Ahora es un erp-total dentro de erp-datos.
 for (const importe of ['$ 987.762.362,49', '-$ 9.999.999.999,99']) {
-    test(`Index: el saldo ${importe} no sale de su tarjeta a 390 px`, async ({ page }) => {
-        const raiz = require('path').join(__dirname, '..');
-        const vista = require('fs').readFileSync(require('path').join(raiz, 'Views/CuentaPorPagar/Index_tw.cshtml'), 'utf8');
-        const resumen = vista.match(/<dl class="mt-4 grid[\s\S]*?<\/dl>/)[0]
+    test(`Index: el saldo ${importe} no sale de su recuadro a 390 px`, async ({ page }) => {
+        const raiz = path.join(__dirname, '..');
+        const resumen = (/<dl class="erp-datos[\s\S]*?<\/dl>/.exec(vista('Index_tw'))?.[0] ?? '')
             .replace('@CuentaPorPagarUiHelper.Moneda(l.SaldoDeuda)', importe)
-            .replace(/@\(filtroActivo[^)]*\)|@l\.Total/g, '3');
+            .replace(/@\(filtroActivo[^)]*\)/g, '')
+            .replace(/@l\.Total/g, '3');
+        expect(resumen).toContain(importe);
         await page.setViewportSize({ width: 390, height: 800 });
-        await page.setContent(`<!doctype html><html class="dark"><body><main style="padding:16px"><section style="padding:16px">${resumen}</section></main></body></html>`);
-        for (const hoja of ['tailwind.css', 'shared-components.css']) {
-            await page.addStyleTag({ path: require('path').join(raiz, 'wwwroot', 'css', hoja) });
+        await page.setContent(`<!doctype html><html class="dark"><body><main style="padding:16px"><div class="erp-legible"><section class="erp-seccion">${resumen}</section></div></main></body></html>`);
+        for (const hoja of ['theme-ml.css', 'tailwind.css', 'shared-components.css', 'erp-legible.css']) {
+            await page.addStyleTag({ path: path.join(raiz, 'wwwroot', 'css', hoja) });
         }
-        const sobresale = await page.locator('.card-erp-metric').nth(1).evaluate((tarjeta) => {
+        const sobresale = await page.locator('.erp-seccion').evaluate((seccion) => {
             const rango = document.createRange();
-            rango.selectNodeContents(tarjeta.querySelectorAll('dd')[0]);
-            return rango.getBoundingClientRect().right - tarjeta.getBoundingClientRect().right;
+            rango.selectNodeContents(seccion.querySelector('.erp-total__importe'));
+            const estilo = getComputedStyle(seccion);
+            return rango.getBoundingClientRect().right - (seccion.getBoundingClientRect().right - parseFloat(estilo.paddingRight));
         });
         expect(sobresale).toBeLessThanOrEqual(0);
     });
@@ -335,6 +387,28 @@ test('cheque emitido: el selector aparece solo con medio Cheque y, oculto, el ch
     await page.locator('#go').click();
     await expect.poll(() => envios.length).toBe(1);
     expect(envios[0].datos).toBe('Medio=Efectivo&Referencia=');
+    expect(errores).toEqual([]);
+});
+
+test('cheque emitido con el medio como botones de opción (Pagar_tw y Anticipar_tw)', async ({ page }) => {
+    const { envios, errores } = await montar(page, `<form id="f" method="post" action="/CuentaPorPagar/x">
+<fieldset><legend>Medio</legend>
+<label><input type="radio" id="Medio-Efectivo" name="Medio" value="Efectivo" checked> Efectivo</label>
+<label><input type="radio" id="Medio-Cheque" name="Medio" value="Cheque"> Cheque</label></fieldset>
+<div data-cxp-cheque="Cheque" hidden><label for="ChequeId">Cheque emitido</label>
+<select id="ChequeId" name="ChequeId" disabled><option value="">Sin cheque</option><option value="7">Cheque 7</option></select></div>
+<button type="submit" id="go">Registrar</button></form>`);
+    const cheque = page.getByLabel('Cheque emitido');
+    await expect(cheque).toBeHidden();
+    await page.getByRole('radio', { name: 'Cheque' }).check();
+    await expect(cheque).toBeVisible();
+    await expect(cheque).toBeEnabled();
+    await page.selectOption('#ChequeId', '7');
+    await page.getByRole('radio', { name: 'Efectivo' }).check();
+    await expect(cheque).toBeHidden();
+    await page.locator('#go').click();
+    await expect.poll(() => envios.length).toBe(1);
+    expect(envios[0].datos).toBe('Medio=Efectivo');
     expect(errores).toEqual([]);
 });
 
