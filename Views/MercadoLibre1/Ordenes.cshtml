@@ -131,7 +131,7 @@ else
                             @if (orden.ShipmentId.HasValue)
                             {
                                 var envCls = orden.EnvioRequiereAtencion ? "bad" : orden.EstadoEnvioInterno == MercadoLibreShipmentEstadoInterno.Entregado ? "ok" : "info";
-                                <span class="chip @envCls"><span class="dot"></span>@System.Text.RegularExpressions.Regex.Replace(orden.EstadoEnvioInterno.ToString(), "(?<=[a-z])[A-Z]", m => " " + char.ToLowerInvariant(m.Value[0]))</span>
+                                <span class="chip @envCls"><span class="dot"></span>@MercadoLibreEnvioTexto.Interno(orden.EstadoEnvioInterno)</span>
                                 @if (!string.IsNullOrEmpty(orden.TrackingNumber))
                                 {
                                     <div class="le" style="font-family:var(--mono);font-size:var(--erp-fs-min, 0.75rem);color:var(--faint);margin-top:3px;max-width:150px;overflow:hidden;text-overflow:ellipsis" title="@orden.TrackingNumber">@orden.TrackingNumber</div>
