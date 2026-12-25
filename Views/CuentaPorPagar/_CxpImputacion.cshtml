@@ -1,0 +1,71 @@
+@model ImputacionTablaViewModel
+@* Facturas con saldo y cuánto se le aplica a cada una (H-22: la misma tabla en «Registrar pago», «Aplicar anticipo» y «Aplicar
+   nota de crédito»). En el pago, «Pagar el saldo» pone el saldo completo; al aplicar un saldo a favor, «Completar» pone lo
+   disponible. Lo calcula cuenta-por-pagar-imputacion.js y el servidor valida todo (que ninguna fila supere su saldo y la suma).
+   Si el envío falló, se conservan los importes cargados (las filas se reenvían en el mismo orden que las pendientes). *@
+@{
+    var inv = System.Globalization.CultureInfo.InvariantCulture;
+    decimal? Previo(int comprobanteId) => Model.Previas.FirstOrDefault(i => i.ComprobanteId == comprobanteId)?.Monto;
+    var esPago = Model.EsPago;
+}
+<section class="erp-seccion" aria-labelledby="cxp-imputar-titulo">
+    <h2 id="cxp-imputar-titulo" class="erp-seccion__titulo">@Model.Titulo</h2>
+    <p class="erp-campo__ayuda">@Model.Ayuda</p>
+    <div class="mt-3 overflow-x-auto" role="region" aria-label="Facturas con saldo pendiente" tabindex="0">
+        <table class="erp-tabla" data-erp-cards>
+            <thead>
+                <tr>
+                    <th scope="col" data-card="title">Comprobante</th>
+                    <th scope="col" data-card="half">Vencimiento</th>
+                    <th scope="col" data-card="half" class="erp-tabla__num">Saldo</th>
+                    <th scope="col">@(esPago ? "Cuánto le pagás" : "Cuánto aplicás")</th>
+                </tr>
+            </thead>
+            <tbody>
+                @for (var i = 0; i < Model.Pendientes.Count; i++)
+                {
+                    var c = Model.Pendientes[i];
+                    var previo = Previo(c.Id);
+                    var saldo = c.SaldoPendiente.ToString(inv);
+                    var id = Model.Prefijo + "_" + i + "__Monto";
+                    <tr data-cxp-fila>
+                        <td>
+                            <span class="block whitespace-nowrap font-semibold">@c.NumeroComprobante</span>
+                            <span class="erp-campo__ayuda block">@CuentaPorPagarUiHelper.NombreTipo(c.Tipo)</span>
+                        </td>
+                        <td class="whitespace-nowrap">
+                            @CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento)
+                            @if (c.DiasVencido > 0)
+                            {
+                                <span class="block font-semibold text-rose-300">Vencido hace @c.DiasVencido día@(c.DiasVencido == 1 ? "" : "s")</span>
+                            }
+                        </td>
+                        <td class="erp-tabla__num">@CuentaPorPagarUiHelper.Moneda(c.SaldoPendiente)</td>
+                        <td>
+                            <input type="hidden" name="@(Model.Prefijo)[@i].ComprobanteId" value="@c.Id" />
+                            <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+                                @if (esPago)
+                                {
+                                    <label class="erp-opcion">
+                                        <input type="checkbox" data-cxp-pagar-saldo="@saldo" checked="@(previo == c.SaldoPendiente)" />
+                                        Pagar el saldo<span class="sr-only"> de @c.NumeroComprobante</span>
+                                    </label>
+                                }
+                                <input type="number" id="@id" name="@(Model.Prefijo)[@i].Monto" step="0.01" min="0" max="@saldo" inputmode="decimal"
+                                       data-cxp-imputar
+                                       aria-label="@(esPago ? "Importe a imputar al comprobante" : "Importe a aplicar a la factura") @c.NumeroComprobante"
+                                       value="@(previo.HasValue && previo.Value != 0 ? previo.Value.ToString(inv) : "")"
+                                       class="input-erp max-w-xs" />
+                                @if (!esPago)
+                                {
+                                    <button type="button" class="btn-erp-secondary btn-erp-sm" data-cxp-saldo="@saldo"
+                                            aria-label="Completar con el saldo disponible de @c.NumeroComprobante">Completar</button>
+                                }
+                            </div>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</section>

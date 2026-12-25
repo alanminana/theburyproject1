@@ -1,18 +1,58 @@
-@* D-03: avisos de éxito/error de las pantallas de cuentas por pagar (TempData tras redirección, ViewBag.Error al re-renderizar un formulario). *@
+@* D-03: avisos de las pantallas de cuentas por pagar y Tesorería. Éxito: TempData tras redirección. Errores: TempData["Error"],
+   ViewBag.Error (lo que rechazó el servicio) y ViewBag.Errores (H-09: todos los datos mal escritos juntos, cada uno con un enlace
+   a su campo). El de error no se va solo: queda hasta el próximo envío. *@
+@{
+    var errores = (ViewBag.Errores as IEnumerable<ErrorFormularioCxp> ?? Enumerable.Empty<ErrorFormularioCxp>()).ToList();
+    var general = TempData["Error"] as string ?? ViewBag.Error as string;
+    if (!string.IsNullOrWhiteSpace(general))
+    {
+        errores.Insert(0, new ErrorFormularioCxp(string.Empty, general));
+    }
+    string? Destino(ErrorFormularioCxp e) => string.IsNullOrEmpty(e.Campo) ? null : "#" + Html.GenerateIdFromName(e.Campo);
+}
 @if (TempData["Success"] is string exito)
 {
     <div class="alert-erp alert-erp-success mb-4" role="status">
         <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-        @exito
+        <span>@exito</span>
     </div>
 }
-@{
-    var error = TempData["Error"] as string ?? ViewBag.Error as string;
-}
-@if (!string.IsNullOrWhiteSpace(error))
+@if (errores.Count == 1)
 {
-    <div id="cxp-error" class="alert-erp alert-erp-error mb-4" role="alert">
+    var e = errores[0];
+    <div id="cxp-error" class="alert-erp alert-erp-error mb-4" role="alert" tabindex="-1" autofocus>
         <span class="material-symbols-outlined" aria-hidden="true">error</span>
-        @error
+        @if (Destino(e) is { } destino)
+        {
+            <a class="erp-enlace" href="@destino">@e.Mensaje</a>
+        }
+        else
+        {
+            <span>@e.Mensaje</span>
+        }
+    </div>
+}
+else if (errores.Count > 1)
+{
+    <div id="cxp-error" class="alert-erp alert-erp-error mb-4" role="alert" tabindex="-1" autofocus>
+        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+        <div>
+            <p class="font-semibold">Hay @errores.Count datos para revisar:</p>
+            <ul class="mt-1 list-disc space-y-1 pl-5">
+                @foreach (var e in errores)
+                {
+                    <li>
+                        @if (Destino(e) is { } destino)
+                        {
+                            <a class="erp-enlace" href="@destino">@e.Mensaje</a>
+                        }
+                        else
+                        {
+                            @e.Mensaje
+                        }
+                    </li>
+                }
+            </ul>
+        </div>
     </div>
 }

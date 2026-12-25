@@ -4,51 +4,16 @@
     ViewData["Title"] = "Gestión de Proveedores";
     ViewData["MetaDescription"] = "Administración de proveedores, contactos y órdenes de compra en el ERP TheBuryProject.";
     var proveedores = Model.Proveedores.ToList();
-    var total = Model.TotalResultados;
-    var activos = Model.TotalActivos;
-    var totalPaginas = Model.PageSize > 0 ? (int)Math.Ceiling(total / (double)Model.PageSize) : 1;
-    var primerRegistro = total == 0 ? 0 : ((Model.PageNumber - 1) * Model.PageSize) + 1;
-    var ultimoRegistro = Math.Min(Model.PageNumber * Model.PageSize, total);
 
-    // Cada acción exige su permiso propio en ProveedorController (create/update/delete): la vista solo
-    // ofrece lo que el servidor va a aceptar. Con solo lectura la fila queda con "Ver".
+    // Cada acción exige su permiso propio en ProveedorController (create/update/delete): la vista solo ofrece lo que el servidor
+    // va a aceptar. Editar y eliminar (proveedores.delete) están en la fila (_ProveedoresResultados); con solo lectura la fila
+    // queda con «Ver». Acá, el alta y los drawers.
     var puedeCrear = User.TienePermiso("proveedores", "create");
     var puedeEditar = User.TienePermiso("proveedores", "update");
-    var puedeEliminar = User.TienePermiso("proveedores", "delete");
 
-    // Solo activos es el estado por defecto (un proveedor inactivo no recibe órdenes de compra ni reclamos nuevos):
-    // no cuenta como filtro aplicado, y los otros dos estados viajan explícitos.
+    // Solo activos es el estado por defecto (un proveedor inactivo no recibe órdenes de compra ni reclamos nuevos): no cuenta
+    // como filtro aplicado, y los otros dos estados viajan explícitos.
     var filtroProvActivo = !string.IsNullOrWhiteSpace(Model.SearchTerm) || !EstadoActividadListado.EsPorDefecto(Model.Estado);
-    string SufijoEstado(int cantidad) => Model.EstadoEfectivo switch
-    {
-        EstadoActividadListado.Activos => cantidad == 1 ? " activo" : " activos",
-        EstadoActividadListado.Inactivos => cantidad == 1 ? " inactivo" : " inactivos",
-        _ => "",
-    };
-    // Los enlaces de página conservan búsqueda, orden y estado.
-    Dictionary<string, string> RutaPagina(int pagina)
-    {
-        var dict = new Dictionary<string, string>();
-        if (!string.IsNullOrWhiteSpace(Model.SearchTerm)) dict["searchTerm"] = Model.SearchTerm;
-        if (!EstadoActividadListado.EsPorDefecto(Model.Estado)) dict["estado"] = Model.EstadoEfectivo;
-        if (!string.IsNullOrWhiteSpace(Model.OrderBy)) dict["orderBy"] = Model.OrderBy;
-        if (!string.IsNullOrWhiteSpace(Model.OrderDirection)) dict["orderDirection"] = Model.OrderDirection;
-        dict["pageNumber"] = pagina.ToString();
-        return dict;
-    }
-
-    List<int> VentanaPaginas(int actual, int cantidad)
-    {
-        if (cantidad <= 7) return Enumerable.Range(1, cantidad).ToList();
-        var numeros = new List<int> { 1 };
-        var inicio = Math.Max(2, actual - 1);
-        var fin = Math.Min(cantidad - 1, actual + 1);
-        if (inicio > 2) numeros.Add(-1);
-        for (var p = inicio; p <= fin; p++) numeros.Add(p);
-        if (fin < cantidad - 1) numeros.Add(-1);
-        numeros.Add(cantidad);
-        return numeros;
-    }
 
     var modales = new ProveedorModalesViewModel
     {
@@ -60,416 +25,86 @@
     };
 }
 
-@section Styles {
-    <partial name="_ProveedorModuleStyles" />
-}
+<div class="erp-legible erp-listado proveedores">
+    <h1 class="sr-only">Gestión de Proveedores</h1>
 
-<h1 class="sr-only">Gestión de Proveedores</h1>
+    @if (TempData["Success"] != null)
+    {
+        <div class="alert-erp alert-erp-success toast-msg" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            @TempData["Success"]
+        </div>
+    }
+    @if (TempData["Warning"] != null)
+    {
+        <div class="alert-erp alert-erp-warning toast-msg" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+            @TempData["Warning"]
+        </div>
+    }
+    @if (TempData["Error"] != null)
+    {
+        <div class="alert-erp alert-erp-error toast-msg" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            @TempData["Error"]
+        </div>
+    }
 
-@if (TempData["Success"] != null)
-{
-    <div class="alert-erp alert-erp-success toast-msg mb-4" role="status">
-        <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-        @TempData["Success"]
-    </div>
-}
-@if (TempData["Warning"] != null)
-{
-    <div class="alert-erp alert-erp-warning toast-msg mb-4" role="alert">
-        <span class="material-symbols-outlined" aria-hidden="true">warning</span>
-        @TempData["Warning"]
-    </div>
-}
-@if (TempData["Error"] != null)
-{
-    <div class="alert-erp alert-erp-error toast-msg mb-4" role="alert">
-        <span class="material-symbols-outlined" aria-hidden="true">error</span>
-        @TempData["Error"]
-    </div>
-}
+    <section class="card-erp-panel" aria-label="Listado de proveedores">
+        <div class="erp-listado__barra">
+            @* Búsqueda en vivo (erp-listado.js): pide solo la región de resultados con ?parcial=true. Estado y orden viajan ocultos. *@
+            <form asp-action="Index" method="get" id="form-filtros" data-listado="proveedores-resultados" class="erp-listado__buscar" role="search">
+                @if (!EstadoActividadListado.EsPorDefecto(Model.Estado))
+                {
+                    <input type="hidden" name="estado" value="@Model.EstadoEfectivo" />
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.OrderBy))
+                {
+                    <input type="hidden" name="orderBy" value="@Model.OrderBy" />
+                    <input type="hidden" name="orderDirection" value="@Model.OrderDirection" />
+                }
+                <label class="sr-only" for="filtro-buscar">Buscar por nombre, CUIT o email</label>
+                <input type="search" id="filtro-buscar" name="searchTerm" value="@Model.SearchTerm" class="input-erp" autocomplete="off"
+                       placeholder="Nombre, CUIT o email" />
+                <button type="submit" class="btn-erp-secondary">
+                    <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                    Buscar
+                </button>
+            </form>
 
-<div data-oc-scroll style="--oc-scroll-min-width: 40rem;" class="table-erp-wrapper">
-    <div class="border-b border-slate-800 px-5 py-4">
-        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-            <div class="min-w-0">
-                <h2 class="text-base font-bold text-white">Listado de proveedores</h2>
-                @* Si la carga falló no hay conteo real: «0 proveedores» haría creer que no hay datos. *@
+            <div class="proveedores-herramientas">
+                @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, clase = "btn-erp-ghost" })
+                @* Con la carga fallida no se ofrecen la planilla ni el alta: el error no es un listado vacío. *@
                 @if (!Model.ErrorCarga)
                 {
-                    <p class="text-sm text-slate-400" aria-live="polite">
-                        @total @(total == 1 ? "proveedor" : "proveedores")@SufijoEstado(total)
-                        @if (total > 0 && Model.EstadoEfectivo == EstadoActividadListado.Todos)
-                        {
-                            <span>· @activos @(activos == 1 ? "activo" : "activos")</span>
-                        }
-                        @if (filtroProvActivo)
-                        {
-                            <span>· con filtros aplicados</span>
-                        }
-                    </p>
+                    @await Html.PartialAsync("_PlanillasBoton", new PlanillasBotonVista(EntidadMaestra.Proveedor, "btn-erp-ghost no-underline"))
                 }
             </div>
-            <div class="flex flex-col gap-2 sm:flex-row sm:items-center lg:justify-end">
-                @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, clase = "btn-erp-ghost btn-sm prov-touch sm:w-auto" })
-                @* Sin proveedores cargados el estado vacío ya ofrece la acción: un solo CTA primario por pantalla.
-                   Con la carga fallida no se ofrece el alta: el error no es un listado vacío. *@
-                @if (!Model.ErrorCarga)
-                {
-                    @await Html.PartialAsync("_PlanillasBoton", new PlanillasBotonVista(EntidadMaestra.Proveedor, "btn-erp-ghost btn-sm prov-touch no-underline sm:w-auto", "text-[16px]"))
-                }
-                @if (puedeCrear && !Model.ErrorCarga && (proveedores.Any() || filtroProvActivo || Model.InactivosOcultos > 0))
-                {
-                    <button type="button" data-proveedor-modal-action="open" data-proveedor-modal="create"
-                            class="btn-erp-primary btn-sm prov-touch sm:w-auto">
-                        <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
-                        Nuevo proveedor
-                    </button>
-                }
-            </div>
-        </div>
-    </div>
 
-    @* Los filtros se aplican solos (proveedor-index.js): al elegir una opción, o al dejar de escribir en la búsqueda. *@
-    <form asp-action="Index" method="get" id="form-filtros" role="search" data-proveedor-auto-filter
-          class="prov-filters border-b border-slate-800 bg-slate-900/30">
-        <div class="prov-filters__search">
-            <label for="filtro-buscar" class="prov-filters__label">Buscar</label>
-            <div class="relative">
-                <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-lg text-slate-400" aria-hidden="true">search</span>
-                <input type="search" id="filtro-buscar" name="searchTerm" value="@Model.SearchTerm"
-                       autocomplete="off"
-                       class="filter-input-erp filter-input-erp-icon"
-                       placeholder="Nombre o CUIT" />
-            </div>
-        </div>
-        <div class="prov-filters__sort">
-            <label for="filtro-orden" class="prov-filters__label">Ordenar por</label>
-            <select id="filtro-orden" name="orderBy" class="filter-select-erp">
-                <option value="razonsocial" selected="@(Model.OrderBy == "razonsocial" || string.IsNullOrEmpty(Model.OrderBy))">Razón social</option>
-                <option value="cuit" selected="@(Model.OrderBy == "cuit")">CUIT</option>
-                <option value="email" selected="@(Model.OrderBy == "email")">Email</option>
-                <option value="telefono" selected="@(Model.OrderBy == "telefono")">Teléfono</option>
-            </select>
-        </div>
-        <div class="prov-filters__sort">
-            <label for="filtro-sentido" class="prov-filters__label">Sentido</label>
-            <select id="filtro-sentido" name="orderDirection" class="filter-select-erp">
-                <option value="asc" selected="@(Model.OrderDirection == "asc" || string.IsNullOrEmpty(Model.OrderDirection))">Ascendente</option>
-                <option value="desc" selected="@(Model.OrderDirection == "desc")">Descendente</option>
-            </select>
-        </div>
-        <div class="prov-filters__sort">
-            <label for="filtro-estado" class="prov-filters__label">Estado</label>
-            <select id="filtro-estado" name="estado" class="filter-select-erp">
-                <option value="@EstadoActividadListado.Activos" selected="@(Model.EstadoEfectivo == EstadoActividadListado.Activos)">Activos</option>
-                <option value="@EstadoActividadListado.Inactivos" selected="@(Model.EstadoEfectivo == EstadoActividadListado.Inactivos)">Inactivos</option>
-                <option value="@EstadoActividadListado.Todos" selected="@(Model.EstadoEfectivo == EstadoActividadListado.Todos)">Todos</option>
-            </select>
-        </div>
-        @if (filtroProvActivo)
-        {
-            <a asp-action="Index" class="btn-erp-ghost btn-sm no-underline prov-filters__clear">
-                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">filter_alt_off</span>
-                Limpiar filtros
-            </a>
-        }
-        <noscript>
-            <button type="submit" class="btn-erp-primary btn-sm">Aplicar</button>
-        </noscript>
-    </form>
-
-    @if (Model.ErrorCarga)
-    {
-        @* Error de carga persistente (no es un toast que se oculta) y distinto del listado vacío: sin el alta como CTA.
-           «Reintentar» vuelve a pedir la misma página con los mismos filtros. *@
-        <div class="flex flex-col items-center justify-center py-16 px-6 text-center" role="alert" data-proveedor-error-carga>
-            <div class="w-14 h-14 bg-slate-800 rounded-full flex items-center justify-center mb-4">
-                <span class="material-symbols-outlined text-red-400 text-3xl" aria-hidden="true">cloud_off</span>
-            </div>
-            <h3 class="text-lg font-bold text-white">No pudimos cargar los proveedores</h3>
-            <p class="text-slate-400 max-w-sm mt-1">Ocurrió un error al consultar el listado. Probá de nuevo en unos segundos; si sigue fallando, avisá a quien administra el sistema.</p>
-            <a asp-action="Index" asp-all-route-data="@RutaPagina(Model.PageNumber)" class="btn-erp-secondary btn-sm no-underline mt-5">
-                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">refresh</span>
-                Reintentar
-            </a>
-        </div>
-    }
-    else if (proveedores.Any())
-    {
-        <p data-oc-scroll-hint hidden class="px-5 pt-4 text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 lg:hidden">
-            Deslizá la tabla para ver contacto y acciones completas.
-        </p>
-
-        <div data-oc-scroll-shell>
-            <div data-oc-scroll-fade="left" hidden></div>
-            <div data-oc-scroll-fade="right" hidden></div>
-            <div data-oc-scroll-region tabindex="0" role="region" aria-label="Listado de proveedores">
-                <table data-erp-cards data-oc-scroll-table class="prov-table w-full text-left border-collapse">
-                    <thead>
-                        <tr class="border-b border-slate-800 bg-slate-800/30">
-                            <th scope="col" data-card="title" class="px-5 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Proveedor</th>
-                            <th scope="col" class="px-5 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Cobertura</th>
-                            <th scope="col" class="px-5 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Contacto</th>
-                            <th scope="col" class="prov-col-estado px-5 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Estado</th>
-                            <th scope="col" data-card="actions" class="px-5 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 text-right">Acciones</th>
-                        </tr>
-                    </thead>
-                    <tbody id="proveedores-tbody" class="divide-y divide-slate-800">
-                        @foreach (var p in proveedores)
-                        {
-                            var cuitFormatted = ValoresProvisionales.EsCuitProvisional(p.Cuit)
-                                ? "CUIT pendiente"
-                                : ValoresProvisionales.CuitParaMostrar(p.Cuit);
-                            var categorias = p.CategoriasAsociadas.Take(2).ToList();
-                            var categoriasRestantes = p.CategoriasAsociadas.Count - categorias.Count;
-                            var cantidadProductos = p.ProductosAsociados.Count;
-
-                            <tr data-proveedor-row-id="@p.Id" data-row-href="@Url.Action("Details", new { id = p.Id })" class="prov-row transition-colors hover:bg-white/5">
-                                <td class="px-5 py-3">
-                                    <div class="min-w-0">
-                                        <a asp-action="Details" asp-route-id="@p.Id"
-                                           title="@p.RazonSocial" class="prov-name block truncate text-sm font-bold text-white no-underline hover:underline">@p.RazonSocial</a>
-                                        <p class="prov-meta mt-0.5 flex flex-wrap items-center gap-1.5 text-slate-400">
-                                            <span class="font-mono">@cuitFormatted</span>
-                                            @if (!string.IsNullOrEmpty(p.NombreFantasia))
-                                            {
-                                                <span class="h-1 w-1 rounded-full bg-slate-700" aria-hidden="true"></span>
-                                                <span class="truncate max-w-56">@p.NombreFantasia</span>
-                                            }
-                                        </p>
-                                        @* Solo entre 640 y 1279px: la columna Estado se oculta y el estado queda bajo el nombre. *@
-                                        <span class="prov-estado-inline chip-erp @(p.Activo ? "chip-erp-success" : "")">
-                                            <span class="h-1.5 w-1.5 rounded-full @(p.Activo ? "bg-emerald-500" : "bg-slate-400")" aria-hidden="true"></span>
-                                            @(p.Activo ? "Activo" : "Inactivo")
-                                        </span>
-                                    </div>
-                                </td>
-                                <td class="prov-cobertura px-5 py-3">
-                                    @if (categorias.Any())
-                                    {
-                                        <div class="prov-chips">
-                                            @foreach (var cat in categorias)
-                                            {
-                                                <span class="chip-erp prov-chip" title="@cat">@cat</span>
-                                            }
-                                            @if (categoriasRestantes > 0)
-                                            {
-                                                <span class="chip-erp chip-erp-primary prov-chip-more" title="y @categoriasRestantes más">+@categoriasRestantes</span>
-                                            }
-                                        </div>
-                                    }
-                                    else if (cantidadProductos > 0)
-                                    {
-                                        <span class="prov-prod-count">@cantidadProductos @(cantidadProductos == 1 ? "producto" : "productos")</span>
-                                    }
-                                    else if (p.MarcasAsociadas.Count == 0)
-                                    {
-                                        <span class="prov-empty" role="img" aria-label="Sin cobertura cargada" title="Sin cobertura cargada">—</span>
-                                    }
-                                    @if (p.MarcasAsociadas.Count > 0)
-                                    {
-                                        var marcas = p.MarcasAsociadas.Select(m => m.Trim()).ToList();
-                                        var marcasTexto = string.Join(", ", marcas.Take(3)) + (marcas.Count > 3 ? $" +{marcas.Count - 3}" : "");
-                                        <p class="prov-marcas" title="@string.Join(", ", marcas)">
-                                            <span class="prov-marcas__label">Marcas</span>
-                                            <span class="prov-marcas__valor">@marcasTexto</span>
-                                        </p>
-                                    }
-                                    @if (cantidadProductos > 0)
-                                    {
-                                        <a asp-action="Details" asp-route-id="@p.Id" asp-fragment="prov-productos"
-                                           class="prov-prod-link no-underline"
-                                           aria-label="Ver los @cantidadProductos @(cantidadProductos == 1 ? "producto" : "productos") de @p.RazonSocial">
-                                            @cantidadProductos @(cantidadProductos == 1 ? "producto" : "productos")
-                                        </a>
-                                    }
-                                </td>
-                                <td class="px-5 py-3">
-                                    <div class="prov-contact flex flex-col">
-                                        @if (!string.IsNullOrEmpty(p.Contacto))
-                                        {
-                                            <span class="truncate font-semibold text-slate-200">@p.Contacto</span>
-                                        }
-                                        @if (!string.IsNullOrEmpty(p.Email))
-                                        {
-                                            <a href="mailto:@p.Email" title="@p.Email" class="flex items-center gap-1 truncate text-xs text-primary-on-dark hover:underline no-underline">
-                                                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">mail</span>
-                                                <span class="truncate">@p.Email</span>
-                                            </a>
-                                        }
-                                        @if (!string.IsNullOrEmpty(p.Telefono))
-                                        {
-                                            <span class="flex items-center gap-1 text-xs text-slate-400">
-                                                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">phone</span>
-                                                @p.Telefono
-                                            </span>
-                                        }
-                                        @if (string.IsNullOrEmpty(p.Contacto) && string.IsNullOrEmpty(p.Email) && string.IsNullOrEmpty(p.Telefono))
-                                        {
-                                            <span class="prov-empty" role="img" aria-label="Sin contacto" title="Sin contacto">—</span>
-                                        }
-                                    </div>
-                                </td>
-                                <td class="prov-col-estado px-5 py-3">
-                                    @if (p.Activo)
-                                    {
-                                        <span class="chip-erp chip-erp-success">
-                                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
-                                            Activo
-                                        </span>
-                                    }
-                                    else
-                                    {
-                                        <span class="chip-erp">
-                                            <span class="h-1.5 w-1.5 rounded-full bg-slate-400" aria-hidden="true"></span>
-                                            Inactivo
-                                        </span>
-                                    }
-                                </td>
-                                <td class="px-5 py-3 text-right">
-                                    <div class="flex items-center justify-end gap-0.5">
-                                        <a asp-action="Details" asp-route-id="@p.Id"
-                                           class="row-action row-action--primary no-underline"
-                                           title="Ver detalle"
-                                           aria-label="Ver detalle de @p.RazonSocial">
-                                            <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
-                                            <span class="row-action__label">Ver</span>
-                                        </a>
-                                        @if (puedeEditar)
-                                        {
-                                            <button type="button" data-proveedor-modal-action="open" data-proveedor-modal="edit" data-proveedor-id="@p.Id"
-                                                    class="row-action"
-                                                    title="Editar"
-                                                    aria-label="Editar @p.RazonSocial">
-                                                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
-                                                <span class="row-action__label">Editar</span>
-                                            </button>
-                                        }
-                                        @if (puedeEliminar)
-                                        {
-                                            <form asp-action="Delete" asp-route-id="@p.Id" method="post" data-proveedor-delete-form data-proveedor-name="@p.RazonSocial" class="prov-row-danger" data-confirm="¿Estás seguro de eliminar &quot;@p.RazonSocial&quot;? Esta acción no se puede deshacer." data-prevent-double-submit>
-                                                @Html.AntiForgeryToken()
-                                                <button type="submit"
-                                                        class="row-action row-action--danger"
-                                                        title="Eliminar"
-                                                        aria-label="Eliminar @p.RazonSocial">
-                                                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                                                    <span class="row-action__label">Eliminar</span>
-                                                </button>
-                                            </form>
-                                        }
-                                    </div>
-                                </td>
-                            </tr>
-                        }
-                    </tbody>
-                </table>
-            </div>
-        </div>
-
-        @if (totalPaginas > 1)
-        {
-            <nav class="prov-pagination" aria-label="Paginación de proveedores">
-                <p class="prov-pagination__info">Mostrando @primerRegistro–@ultimoRegistro de @total</p>
-                <div class="prov-pagination__controls">
-                    @if (Model.PageNumber > 1)
-                    {
-                        <a asp-action="Index" asp-all-route-data="@RutaPagina(Model.PageNumber - 1)" rel="prev"
-                           class="btn-erp-ghost btn-sm prov-touch no-underline">
-                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_left</span>
-                            Anterior
-                        </a>
-                    }
-                    <div class="prov-pagination__pages">
-                        @foreach (var n in VentanaPaginas(Model.PageNumber, totalPaginas))
-                        {
-                            if (n == -1)
-                            {
-                                <span class="prov-pagination__ellipsis" aria-hidden="true">&hellip;</span>
-                            }
-                            else if (n == Model.PageNumber)
-                            {
-                                <span class="prov-pagination__page is-current" aria-current="page">@n</span>
-                            }
-                            else
-                            {
-                                <a asp-action="Index" asp-all-route-data="@RutaPagina(n)" class="prov-pagination__page no-underline"
-                                   aria-label="Ir a la página @n">@n</a>
-                            }
-                        }
-                    </div>
-                    <span class="prov-pagination__compact">Página @Model.PageNumber de @totalPaginas</span>
-                    @if (Model.PageNumber < totalPaginas)
-                    {
-                        <a asp-action="Index" asp-all-route-data="@RutaPagina(Model.PageNumber + 1)" rel="next"
-                           class="btn-erp-ghost btn-sm prov-touch no-underline">
-                            Siguiente
-                            <span class="material-symbols-outlined text-[16px]" aria-hidden="true">chevron_right</span>
-                        </a>
-                    }
-                </div>
-            </nav>
-        }
-    }
-    else if (Model.InactivosOcultos > 0)
-    {
-        var rutaInactivos = RutaPagina(1);
-        rutaInactivos["estado"] = EstadoActividadListado.Inactivos;
-        <div class="flex flex-col items-center justify-center py-16 px-6 text-center">
-            <div class="w-14 h-14 bg-slate-800 rounded-full flex items-center justify-center mb-4">
-                <span class="material-symbols-outlined text-slate-400 text-3xl" aria-hidden="true">visibility_off</span>
-            </div>
-            <h3 class="text-lg font-bold text-white">No hay proveedores activos@(filtroProvActivo ? " con esta búsqueda" : "")</h3>
-            <p class="text-slate-400 max-w-sm mt-1">
-                @(Model.InactivosOcultos == 1
-                    ? "Hay 1 proveedor inactivo que coincide. Los inactivos no se muestran salvo que los elijas en «Estado»."
-                    : $"Hay {Model.InactivosOcultos:N0} proveedores inactivos que coinciden. Los inactivos no se muestran salvo que los elijas en «Estado».")
-            </p>
-            <a asp-action="Index" asp-all-route-data="@rutaInactivos" class="btn-erp-secondary btn-sm no-underline mt-5">
-                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">visibility</span>
-                Ver los inactivos
-            </a>
-        </div>
-    }
-    else if (filtroProvActivo)
-    {
-        <div class="flex flex-col items-center justify-center py-16 px-6 text-center">
-            <div class="w-14 h-14 bg-slate-800 rounded-full flex items-center justify-center mb-4">
-                <span class="material-symbols-outlined text-slate-400 text-3xl" aria-hidden="true">search_off</span>
-            </div>
-            <h3 class="text-lg font-bold text-white">Ningún proveedor coincide</h3>
-            <p class="text-slate-400 max-w-sm mt-1">Probá con otra búsqueda o limpiá los filtros.</p>
-            <a asp-action="Index" class="btn-erp-secondary btn-sm no-underline mt-5">
-                <span class="material-symbols-outlined text-[16px]" aria-hidden="true">filter_alt_off</span>
-                Limpiar filtros
-            </a>
-        </div>
-    }
-    else
-    {
-        <div class="flex flex-col items-center justify-center py-16 px-6 text-center">
-            <div class="w-14 h-14 bg-slate-800 rounded-full flex items-center justify-center mb-4">
-                <span class="material-symbols-outlined text-slate-400 text-3xl" aria-hidden="true">local_shipping</span>
-            </div>
-            <h3 class="text-lg font-bold text-white">Todavía no cargaste proveedores</h3>
-            <p class="text-slate-400 max-w-sm mt-1">Cargá el primero para asociarle productos y armar órdenes de compra.</p>
-            @if (puedeCrear)
+            @* Sin proveedores cargados el estado vacío ya ofrece la acción: una sola primaria por pantalla. *@
+            @if (puedeCrear && !Model.ErrorCarga && (proveedores.Any() || filtroProvActivo || Model.InactivosOcultos > 0))
             {
-                <button type="button" data-proveedor-modal-action="open" data-proveedor-modal="create"
-                        class="btn-erp-primary btn-sm mt-5">
-                    <span class="material-symbols-outlined text-[16px]" aria-hidden="true">add</span>
+                <button type="button" data-proveedor-modal-action="open" data-proveedor-modal="create" class="btn-erp-primary erp-listado__nueva">
+                    <span class="material-symbols-outlined" aria-hidden="true">add</span>
                     Nuevo proveedor
                 </button>
             }
         </div>
-    }
+
+        <partial name="_ProveedoresResultados" model="Model" />
+    </section>
 </div>
 
 <partial name="_ProveedorModales" model="modales" />
+<partial name="_AyudaProveedores" />
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <partial name="_ProveedorModuleStyles" />
+}
 
 @section Scripts {
-    <script src="~/js/module-index.js" asp-append-version="true"></script>
-    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
+    <script src="~/js/erp-listado.js" asp-append-version="true"></script>
     <script src="~/js/proveedor-product-picker.js" asp-append-version="true"></script>
     <script src="~/js/modal-form-base.js" asp-append-version="true"></script>
     <script src="~/js/proveedor-module.js" asp-append-version="true"></script>

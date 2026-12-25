@@ -17,7 +17,9 @@
     const inpPrecio = document.getElementById('inp-precio');
     const btnAgregar = document.getElementById('btn-agregar');
     const inpDescuento = document.getElementById('inp-descuento');
+    // Un <select>, o un campo oculto cuando el proveedor viene fijo desde su ficha (no se elige ni se filtra).
     const selectProveedor = document.getElementById('ProveedorId');
+    const proveedorElegible = selectProveedor instanceof HTMLSelectElement;
 
     const lblSubtotal = document.getElementById('lbl-subtotal');
     const lblDescuento = document.getElementById('lbl-descuento');
@@ -38,9 +40,6 @@
     const feedbackIcon = document.querySelector('[data-feedback-icon]');
     const feedbackLink = document.querySelector('[data-feedback-link]');
     const feedbackClose = document.querySelector('[data-feedback-close]');
-    const scrollAffordance = (window.TheBury && typeof window.TheBury.initHorizontalScrollAffordance === 'function')
-        ? window.TheBury.initHorizontalScrollAffordance(document.querySelector('[data-oc-scroll]'))
-        : null;
 
     const normalizeText = (window.TheBury && typeof window.TheBury.normalizeText === 'function')
         ? window.TheBury.normalizeText
@@ -127,9 +126,14 @@
         return parseFloat(value || 0).toFixed(2);
     }
 
-    // Importes para mostrar (miles con punto, decimales con coma): solo texto en pantalla, nunca se envían.
-    function fmt(value) {
-        return (parseFloat(value) || 0).toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    // Importes para mostrar ($ 1.234,56, el formato de todo el sistema): solo texto en pantalla, nunca se envían.
+    function money(value) {
+        return window.TheBury.formatCurrency(parseFloat(value) || 0);
+    }
+
+    // Unidades con separador de miles (1.200).
+    function unidadesTexto(cantidad) {
+        return cantidad.toLocaleString('es-AR');
     }
 
     // Formato de los campos hidden que viajan al servidor (Detalles[i].PrecioUnitario/Subtotal, Subtotal, Descuento,
@@ -166,11 +170,11 @@
     }
 
     function renderProveedorOptions(proveedoresPermitidos, selectedValue) {
-        if (!selectProveedor || !proveedores.length) return;
+        if (!proveedorElegible || !proveedores.length) return;
 
         const selected = selectedValue != null ? `${selectedValue || ''}` : selectProveedor.value;
         const permitidos = proveedoresPermitidos instanceof Set ? proveedoresPermitidos : null;
-        const options = ['<option value="">Seleccione un proveedor</option>'];
+        const options = ['<option value="">Elegí un proveedor</option>'];
 
         proveedores.forEach((proveedor) => {
             if (permitidos && !permitidos.has(proveedor.id)) return;
@@ -201,7 +205,7 @@
     function actualizarProveedoresPorProductoContexto() {
         sinProveedorParaProducto = false;
         btnAgregar?.removeAttribute('aria-disabled');
-        if (!selectProveedor || !proveedores.length) return;
+        if (!proveedorElegible || !proveedores.length) return;
 
         const proveedorId = getProveedorIdSeleccionado();
         if (proveedorId > 0) {
@@ -323,7 +327,7 @@
                     <span class="block text-sm font-bold text-slate-900 dark:text-white break-words" title="${esc(producto.nombre)}">${esc(producto.nombre)}</span>
                     <span class="block text-xs text-slate-500 truncate">${esc(producto.codigo)}</span>
                 </span>
-                <span class="text-xs font-medium text-primary shrink-0">$ ${fmt(producto.precioCompra)}</span>
+                <span class="text-xs font-medium text-primary shrink-0">${money(producto.precioCompra)}</span>
             </button>
         `).join('');
 
@@ -360,10 +364,6 @@
 
         // En pantallas chicas el buscador queda al borde: el aviso tiene que verse sin scrollear a mano.
         if (aviso) dropdown.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
-
-    function syncTableOverflow() {
-        scrollAffordance?.update();
     }
 
     function hideFeedback() {
@@ -466,7 +466,7 @@
         }
 
         if (!proveedorPermiteProducto(productoSeleccionado.id)) {
-            showFeedback('El producto seleccionado no esta asociado al proveedor elegido.', {
+            showFeedback('El producto seleccionado no está asociado al proveedor elegido.', {
                 variant: 'error',
                 title: 'Producto no asociado'
             });
@@ -550,12 +550,9 @@
         const tr = document.createElement('tr');
         tr.id = 'empty-state';
         tr.innerHTML = `
-            <td colspan="5" class="py-12 text-center">
-                <div class="flex flex-col items-center gap-2">
-                    <span class="material-symbols-outlined text-4xl text-slate-500" aria-hidden="true">inventory</span>
-                    <p class="text-slate-300 text-sm font-semibold">No hay productos agregados</p>
-                    <p class="text-slate-400 text-xs">Buscalos por nombre o código en el campo de arriba.</p>
-                </div>
+            <td colspan="5" class="oc-alta__vacio">
+                <p class="erp-vacio__titulo">Todavía no agregaste productos</p>
+                <p>Buscalos por nombre o código en el campo de arriba.</p>
             </td>
         `;
         return tr;
@@ -569,25 +566,21 @@
         if (lblProductos) {
             const unidades = filas.reduce((sum, fila) => sum + fila.cantidad, 0);
             lblProductos.textContent = filas.length
-                ? `${filas.length} · ${unidades} unidad${unidades === 1 ? '' : 'es'}`
+                ? `${filas.length} · ${unidadesTexto(unidades)} unidad${unidades === 1 ? '' : 'es'}`
                 : 'Sin productos';
         }
 
         if (!filas.length) {
             tbody.appendChild(crearEmptyState());
-            requestAnimationFrame(syncTableOverflow);
             return;
         }
 
         filas.forEach((fila, index) => {
             const tr = document.createElement('tr');
-            tr.className = 'hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors';
             tr.innerHTML = `
-                <td class="py-4 px-2">
-                    <div class="flex flex-col gap-1">
-                        <span class="text-sm font-bold text-slate-900 dark:text-white">${esc(fila.nombre)}</span>
-                        <span class="text-xs text-slate-500">${esc(fila.codigo)}</span>
-                    </div>
+                <td>
+                    <strong>${esc(fila.nombre)}</strong>
+                    <span class="oc-alta__codigo">${esc(fila.codigo)}</span>
                     <input type="hidden" name="Detalles[${index}].Id" value="${fila.id || 0}" />
                     <input type="hidden" name="Detalles[${index}].ProductoId" value="${fila.productoId}" />
                     <input type="hidden" name="Detalles[${index}].ProductoNombre" value="${esc(fila.nombre)}" />
@@ -596,24 +589,19 @@
                     <input type="hidden" name="Detalles[${index}].PrecioUnitario" value="${numForPost(fila.precio)}" />
                     <input type="hidden" name="Detalles[${index}].Subtotal" value="${numForPost(fila.subtotal)}" />
                 </td>
-                <td class="py-4 px-2 text-center font-medium text-slate-900 dark:text-white">${fila.cantidad}</td>
-                <td class="py-4 px-2 text-right font-medium whitespace-nowrap text-slate-700 dark:text-slate-300">$ ${fmt(fila.precio)}</td>
-                <td class="py-4 px-2 text-right font-bold whitespace-nowrap text-slate-900 dark:text-white">$ ${fmt(fila.subtotal)}</td>
-                <td class="py-4 px-2 text-center">
-                    <button type="button"
-                            data-remove="${index}"
-                            aria-label="Quitar ${esc(fila.nombre)}"
-                            class="inline-flex items-center gap-1 rounded-lg px-2 py-2 text-red-500 hover:bg-red-100 dark:hover:bg-red-900/30 transition-colors">
-                        <span class="material-symbols-outlined text-[20px]">delete</span>
-                        <span class="text-xs font-semibold">Quitar</span>
+                <td class="erp-tabla__num">${unidadesTexto(fila.cantidad)}</td>
+                <td class="erp-tabla__num">${money(fila.precio)}</td>
+                <td class="erp-tabla__num"><strong>${money(fila.subtotal)}</strong></td>
+                <td class="oc-alta__quitar">
+                    <button type="button" data-remove="${index}" aria-label="Quitar ${esc(fila.nombre)}" class="btn-erp-ghost btn-erp-sm">
+                        <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                        Quitar
                     </button>
                 </td>
             `;
 
             tbody.appendChild(tr);
         });
-
-        requestAnimationFrame(syncTableOverflow);
     }
 
     // Los precios unitarios ya incluyen IVA: el total es subtotal - descuento y el IVA
@@ -631,10 +619,10 @@
             return sum + (base - base / (1 + pct / 100));
         }, 0);
 
-        if (lblSubtotal) lblSubtotal.textContent = `$ ${fmt(subtotal)}`;
-        if (lblDescuento) lblDescuento.textContent = `- $ ${fmt(descuento)}`;
-        if (lblIva) lblIva.textContent = `$ ${fmt(iva)}`;
-        if (lblTotal) lblTotal.textContent = `$ ${fmt(total)}`;
+        if (lblSubtotal) lblSubtotal.textContent = money(subtotal);
+        if (lblDescuento) lblDescuento.textContent = `- ${money(descuento)}`;
+        if (lblIva) lblIva.textContent = money(iva);
+        if (lblTotal) lblTotal.textContent = money(total);
 
         if (hdnSubtotal) hdnSubtotal.value = numForPost(subtotal);
         if (hdnDescuento) hdnDescuento.value = numForPost(descuento);
@@ -656,7 +644,7 @@
         hideFeedback();
 
         if (productoSeleccionado && !proveedorPermiteProducto(productoSeleccionado.id)) {
-            showFeedback('El producto seleccionado no esta asociado al proveedor elegido.', {
+            showFeedback('El producto seleccionado no está asociado al proveedor elegido.', {
                 variant: 'warning',
                 title: 'Producto no asociado'
             });
@@ -769,9 +757,9 @@
 
         event.preventDefault();
         const nombres = noPermitidos.map(fila => fila.nombre).join(', ');
-        showFeedback(`Estos productos no estan asociados al proveedor elegido: ${nombres}.`, {
+        showFeedback(`Estos productos no están asociados al proveedor elegido: ${nombres}.`, {
             variant: 'error',
-            title: 'Revisa proveedor y productos'
+            title: 'Revisá proveedor y productos'
         });
     });
 
@@ -781,5 +769,4 @@
     calcularTotales();
     actualizarProveedoresPorProductoContexto();
     actualizarInfoProveedor();
-    requestAnimationFrame(syncTableOverflow);
 })();

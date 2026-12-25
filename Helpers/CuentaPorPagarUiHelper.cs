@@ -11,12 +11,6 @@ namespace TheBuryProject.Helpers
     {
         private static readonly CultureInfo Ar = CultureInfo.GetCultureInfo("es-AR");
 
-        /// <summary>Clases de los controles de formulario (mismas que los filtros de Órdenes de Compra).</summary>
-        public const string InputClass =
-            "w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white placeholder:text-slate-500 transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50";
-
-        public const string LabelClass = "mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400";
-
         public static string Moneda(decimal valor) => valor.ToString("C2", Ar);
 
         public static string Fecha(DateTime? fecha) => fecha.HasValue ? fecha.Value.ToString("dd/MM/yyyy", Ar) : "—";

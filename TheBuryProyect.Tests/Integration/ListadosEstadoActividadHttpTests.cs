@@ -121,7 +121,7 @@ public class ListadosEstadoActividadHttpTests : IClassFixture<CustomWebApplicati
         Assert.Contains("Estadoprovqa Visible", porDefecto);
         Assert.DoesNotContain("Estadoprovqa Oculto", porDefecto);
         Assert.Matches(@">\s*1 proveedor activo\b", porDefecto);
-        Assert.Contains("<option value=\"activos\" selected", porDefecto);
+        Assert.Matches(@"<a[^>]*aria-current=""true""[^>]*>\s*Activos\b", porDefecto);
 
         var inactivos = await GetAsync("/Proveedor?searchTerm=Estadoprovqa&estado=inactivos");
         Assert.Contains("Estadoprovqa Oculto", inactivos);
@@ -132,7 +132,7 @@ public class ListadosEstadoActividadHttpTests : IClassFixture<CustomWebApplicati
         Assert.Contains("Estadoprovqa Visible", todos);
         Assert.Contains("Estadoprovqa Oculto", todos);
         Assert.Contains("· 1 activo", todos);
-        Assert.Contains("<option value=\"todos\" selected", todos);
+        Assert.Matches(@"<a[^>]*aria-current=""true""[^>]*>\s*Todos\b", todos);
     }
 
     [Fact]

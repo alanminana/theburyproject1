@@ -1,0 +1,161 @@
+@model OrdenCompraViewModel
+@* Una orden del listado: la misma fila es tarjeta en el teléfono (erp-listado.css). Una sola acción con texto, la que decide el
+   servidor para su estado y el usuario (OrdenCompraAccionesUi); lo demás va en «Más». Lo que no se puede usar no se dibuja. *@
+@{
+    var permisos = (PermisosOrdenCompraUi)ViewData["Permisos"]!;
+    var hoy = (DateTime)ViewData["Hoy"]!;
+    var acciones = OrdenCompraAccionesUi.Para(Model.Estado, permisos);
+    var principal = acciones.PrincipalEnListado;
+    var detalle = Url.Action("Details", "OrdenCompra", new { id = Model.Id });
+    var menu = $"oc-mas-{Model.Id}";
+    var ar = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+    var vencida = OrdenCompraUiHelper.EntregaVencida(Model.Estado, Model.FechaEntregaEstimada, hoy);
+    var muestraRecibido = Model.TotalRecibido > 0
+        || Model.Estado is EstadoOrdenCompra.Confirmada or EstadoOrdenCompra.EnTransito or EstadoOrdenCompra.Recibida;
+    var enTransitoEnMas = acciones.EsSecundaria(AccionOrdenCompra.MarcarEnTransito);
+    var facturaEnMas = acciones.Ofrece(AccionOrdenCompra.RegistrarFactura);
+    var salidas = acciones.Ofrece(AccionOrdenCompra.Cancelar) || acciones.Ofrece(AccionOrdenCompra.Eliminar);
+    var otras = principal != null || acciones.Ofrece(AccionOrdenCompra.Editar) || enTransitoEnMas || facturaEnMas;
+}
+<tr>
+    <td data-col="numero">
+        <a class="erp-listado__numero" href="@detalle">@Model.Numero</a>
+        <span class="erp-listado__dato erp-listado__solo-tablet">Emitida @Model.FechaEmision.ToString("dd/MM/yyyy")</span>
+    </td>
+    <td data-col="fecha">@Model.FechaEmision.ToString("dd/MM/yyyy")</td>
+    <td data-col="cliente">
+        <span class="erp-listado__cliente">@Model.ProveedorNombre</span>
+        @if (!string.IsNullOrWhiteSpace(Model.MarcasResumen))
+        {
+            <span class="erp-listado__dato">@Model.MarcasResumen</span>
+        }
+    </td>
+    <td data-col="estado">
+        <span class="@OrdenCompraUiHelper.EstadoBadgeClass(Model.Estado)">@OrdenCompraUiHelper.EstadoNombre(Model.Estado)</span>
+        @* Entre tableta y escritorio con la barra lateral, la columna «Entrega» se esconde y su dato pasa acá (ordencompra-module.css). *@
+        <span class="oc-listado__entrega-junto">
+            <span class="erp-listado__dato">@(Model.FechaEntregaEstimada is { } fechaEntrega ? $"Entrega {fechaEntrega:dd/MM/yyyy}" : "Sin fecha de entrega")</span>
+            @if (vencida)
+            {
+                <span class="badge-erp badge-erp-danger oc-listado__vencida">Entrega vencida</span>
+            }
+        </span>
+    </td>
+    <td data-col="entrega">
+        @if (Model.FechaEntregaEstimada is { } entrega)
+        {
+            <span><span class="erp-listado__solo-tarjeta">Entrega </span>@entrega.ToString("dd/MM/yyyy")</span>
+            if (vencida)
+            {
+                <span class="badge-erp badge-erp-danger oc-listado__vencida">Entrega vencida</span>
+            }
+        }
+        else
+        {
+            <span class="erp-listado__dato">Sin fecha de entrega</span>
+        }
+    </td>
+    <td data-col="total" class="erp-tabla__num">
+        <span class="erp-listado__total">$ @Model.Total.ToString("N2", ar)</span>
+        @if (muestraRecibido)
+        {
+            <span class="erp-listado__dato">@Model.TotalRecibido de @Model.TotalItems unidades recibidas</span>
+        }
+    </td>
+    <td class="erp-listado__acciones">
+        @switch (principal)
+        {
+            case AccionOrdenCompra.Recibir:
+                <a class="btn-erp-secondary btn-erp-sm" href="@(detalle)#recibir" aria-label="Recibir mercadería de la orden @Model.Numero">Recibir mercadería</a>
+                break;
+            case { } accion when OrdenCompraAccionesUi.Destino(accion) is { } destino:
+                var texto = OrdenCompraAccionesUi.Texto(accion);
+                <form asp-action="CambiarEstado" method="post" data-prevent-double-submit
+                      data-confirm-tone="primary" data-confirm-title="@texto" data-confirm-label="@texto"
+                      data-confirm-message="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, destino, acciones.Ofrece(AccionOrdenCompra.Cancelar))">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <input type="hidden" name="nuevoEstado" value="@((int)destino)" />
+                    <input type="hidden" name="desdeIndex" value="true" />
+                    <button type="submit" class="btn-erp-secondary btn-erp-sm" aria-label="@texto: orden @Model.Numero">@texto</button>
+                </form>
+                break;
+            default:
+                <a class="btn-erp-secondary btn-erp-sm" href="@detalle" aria-label="Ver orden @Model.Numero">Ver</a>
+                break;
+        }
+        @if (otras || salidas)
+        {
+        <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="@menu" aria-label="Más acciones de la orden @Model.Numero">
+            Más
+            <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+        </button>
+        <div id="@menu" class="erp-menu" popover="auto">
+            <p class="erp-menu__titulo">@Model.Numero · @Model.ProveedorNombre</p>
+            @if (principal != null)
+            {
+                <a class="erp-menu__item" href="@detalle">
+                    <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                    Ver orden
+                </a>
+            }
+            @if (acciones.Ofrece(AccionOrdenCompra.Editar))
+            {
+                <a class="erp-menu__item" asp-action="Edit" asp-route-id="@Model.Id">
+                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                    Editar
+                </a>
+            }
+            @if (enTransitoEnMas)
+            {
+                var texto = OrdenCompraAccionesUi.Texto(AccionOrdenCompra.MarcarEnTransito);
+                <form asp-action="CambiarEstado" method="post" data-prevent-double-submit
+                      data-confirm-tone="primary" data-confirm-title="@texto" data-confirm-label="@texto"
+                      data-confirm-message="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, EstadoOrdenCompra.EnTransito, acciones.Ofrece(AccionOrdenCompra.Cancelar))">
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.EnTransito)" />
+                    <input type="hidden" name="desdeIndex" value="true" />
+                    <button type="submit" class="erp-menu__item">
+                        <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
+                        @texto
+                    </button>
+                </form>
+            }
+            @if (facturaEnMas)
+            {
+                <a class="erp-menu__item" asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-ordenCompraId="@Model.Id">
+                    <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                    Registrar factura
+                </a>
+            }
+            @if (salidas)
+            {
+                if (otras)
+                {
+                    <hr />
+                }
+                if (acciones.Ofrece(AccionOrdenCompra.Cancelar))
+                {
+                    <form asp-action="CambiarEstado" method="post" data-prevent-double-submit
+                          data-confirm-tone="danger" data-confirm-title="Cancelar la orden" data-confirm-label="Sí, cancelar la orden" data-confirm-cancel-label="No, volver"
+                          data-confirm-message="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, EstadoOrdenCompra.Cancelada, true)">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.Cancelada)" />
+                        <input type="hidden" name="desdeIndex" value="true" />
+                        <button type="submit" class="erp-menu__item erp-menu__item--danger">
+                            <span class="material-symbols-outlined" aria-hidden="true">block</span>
+                            Cancelar orden
+                        </button>
+                    </form>
+                }
+                if (acciones.Ofrece(AccionOrdenCompra.Eliminar))
+                {
+                    <a class="erp-menu__item erp-menu__item--danger" asp-action="Delete" asp-route-id="@Model.Id">
+                        <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                        Eliminar
+                    </a>
+                }
+            }
+        </div>
+        }
+    </td>
+</tr>

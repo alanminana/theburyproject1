@@ -22,6 +22,11 @@ namespace TheBuryProject.ViewModels
         public int TotalResultados { get; set; }
         public int TotalActivos { get; set; }
 
+        /// <summary>Cuántos proveedores coinciden con la búsqueda en cada estado (filtros rápidos Activos, Inactivos y Todos).</summary>
+        public int ConteoTodos { get; set; }
+        public int ConteoActivos { get; set; }
+        public int ConteoInactivos => ConteoTodos - ConteoActivos;
+
         /// <summary>
         /// Con el estado por defecto y ningún activo en el resultado: cuántos inactivos coinciden con la búsqueda, para que el
         /// listado vacío no diga «Todavía no cargaste proveedores» cuando solo están ocultos.

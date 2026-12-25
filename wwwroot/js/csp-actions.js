@@ -7,7 +7,8 @@
  *  data-confirm="mensaje"            en <form> (submit) o en botón/enlace (click): pide confirmación con el diálogo
  *                                    global (shared-ui.js) y recién al aceptar sigue; si se cancela no se ejecuta nada.
  *  data-confirm-message="mensaje"    solo en <form>: lo mismo (nombre usado por documentos, caja y compras).
- *                                    Opcionales en ambos: data-confirm-title, data-confirm-label, data-confirm-tone="primary".
+ *                                    Opcionales en ambos: data-confirm-title, data-confirm-label, data-confirm-cancel-label,
+ *                                    data-confirm-tone="primary".
  *  data-submit-fn="nombreFn"         en <form>: fn(form) === false cancela el envío.
  *  data-change-fn                    en inputs/selects: llama fn() en change.
  *  data-fn + data-args='[...]'       argumentos JSON; el literal "$el" se reemplaza por el elemento.
@@ -89,6 +90,7 @@
             ui.confirmAction(mensaje, function () { repetir(el, accion); }, {
                 title: el.getAttribute('data-confirm-title') || undefined,
                 confirmLabel: el.getAttribute('data-confirm-label') || undefined,
+                cancelLabel: el.getAttribute('data-confirm-cancel-label') || undefined,
                 tone: el.getAttribute('data-confirm-tone') || undefined
             });
         }

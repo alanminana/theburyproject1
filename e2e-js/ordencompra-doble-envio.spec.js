@@ -2,7 +2,7 @@
 /**
  * GLOB-04 — anti doble envío en Órdenes de compra.
  *
- * Sin app ni base: el markup de los formularios se extrae de las vistas reales (Details, Delete, Index, Create),
+ * Sin app ni base: el markup de los formularios se extrae de las vistas reales (Details, Delete, la fila del listado y Create),
  * con el JS real (csp-actions.js, shared-ui.js, ordencompra-details.js) y el diálogo real, bajo CSP estricta.
  * Cada POST se cuenta con page.route y se responde 204: el documento no cambia, igual que mientras el
  * servidor todavía no respondió.
@@ -31,8 +31,12 @@ const sinRazor = (html, accion) => html
     .replace(/@Html\.AntiForgeryToken\(\)/g, '')
     .replace(/<form asp-action="[^"]*"/, `<form action="${accion}"`)
     .replace(/\sasp-[\w-]+="(?:@\([^)]*\)|[^"])*"/g, '')
-    .replace(/@\(\(int\)sig\)/g, '1')
+    .replace(/@\(\(int\)[\w.]+\)/g, '1')
     .replace(/@[\w.]+(\([^()"<>]*\))?/g, '1');
+
+/** Los data-* que la vista arma con OrdenCompraUiHelper/OrdenCompraAccionesUi, con lo que el servidor genera para OC-1. */
+const conDatos = (html, datos) => Object.entries(datos)
+    .reduce((h, [nombre, valor]) => h.replace(new RegExp(`${nombre}="[^"]*"`), `${nombre}="${valor}"`), html);
 
 const RECEPCION = `
 ${sinRazor(fragmento('Details_tw.cshtml', /<form asp-action="Recepcionar"/, '</form>'), '/OrdenCompra/Recepcionar/1')}
@@ -40,13 +44,28 @@ ${sinRazor(fragmento('Details_tw.cshtml', /<form asp-action="Recepcionar"/, '</f
        class="input-recepcion" aria-label="Cantidad">
 ${sinRazor(fragmento('Details_tw.cshtml', /<section id="recepcion-panel"/, '</section>'), '')}`;
 
-const CAMBIAR_ESTADO = sinRazor(fragmento('Details_tw.cshtml', /<form asp-action="CambiarEstado"/, '</form>'), '/OrdenCompra/CambiarEstado')
-    // El <select> de la vista arma sus opciones con un foreach: se reemplaza por dos opciones fijas.
-    .replace(/(<select[^>]*>)[\s\S]*?(<\/select>)/, '$1<option value="1">Enviada</option><option value="5">Cancelada</option>$2')
-    .replace(/@?if \([^\n]*\n\s*\{|^\s*\}\s*$/gm, '');
+// H-06: la ficha no tiene selector de estado; la acción principal (aquí «Marcar como enviada») y «Cancelar orden» son formularios propios.
+const CAMBIAR_ESTADO = conDatos(
+    sinRazor(fragmento('Details_tw.cshtml', /<form asp-action="CambiarEstado" method="post" id="form-cambiar-estado"/, '</form>'), '/OrdenCompra/CambiarEstado'),
+    {
+        'data-oc-estado': 'Enviada',
+        'data-oc-accion': 'Marcar como enviada',
+        'data-oc-aviso': 'La orden OC-1 pasa a Enviada. Esto no se puede volver atrás; si te equivocaste, podés cancelarla.',
+    })
+    .replace(/(<button type="submit" id="btn-cambiar-estado"[^>]*>[\s\S]*?<\/span>)\s*1\s*/, '$1 Marcar como enviada ');
+const CANCELAR = conDatos(
+    sinRazor(fragmento('Details_tw.cshtml', /<form asp-action="CambiarEstado" method="post" id="form-cancelar-orden"/, '</form>')
+        .replace('@((int)EstadoOrdenCompra.Cancelada)', '5'), '/OrdenCompra/CambiarEstado'),
+    {
+        'data-oc-estado': 'Cancelada',
+        'data-oc-aviso': 'La orden OC-1 queda cancelada y no se puede volver atrás. Lo que falta recibir ya no se recibe; lo ya recibido queda en stock.',
+    });
 
 const ELIMINAR = sinRazor(fragmento('Delete_tw.cshtml', /<form asp-action="Delete"/, '</form>'), '/OrdenCompra/Delete/1');
-const AVANZAR = sinRazor(fragmento('Index_tw.cshtml', /<form asp-action="CambiarEstado"/, '</form>'), '/OrdenCompra/CambiarEstado');
+// La acción principal de una fila del listado: el texto lo pone OrdenCompraAccionesUi.Texto.
+const AVANZAR = sinRazor(fragmento('_OrdenCompraFila.cshtml', /<form asp-action="CambiarEstado"/, '</form>')
+    .replace(/@texto/g, 'Marcar como enviada')
+    .replace(/data-confirm-message="[^"]*"/, 'data-confirm-message="La orden OC-1 pasa a Enviada. Esto no se puede volver atrás."'), '/OrdenCompra/CambiarEstado');
 // La etiqueta de alta/edición arma la ruta con expresiones Razor anidadas: se conserva desde method= en adelante.
 const ALTA = `<form action="/OrdenCompra/Create" ${fragmento('Create_tw.cshtml', /method="post" id="form-orden"/, '>')}
 <button type="submit" id="btn-guardar">Guardar</button></form>`;
@@ -119,6 +138,13 @@ test('recepción: ni la validación sin unidades ni cancelar dejan el formulario
     const { envios } = await montar(page, RECEPCION, SCRIPTS_DETALLE);
     await page.locator('#btn-confirmar').click();
     await expect(page.locator('#recepcionar-feedback')).toBeVisible();
+    // F2: «Recibir todo lo que falta» completa cada campo con lo pendiente, quita el aviso y lleva a confirmar (no envía).
+    await page.locator('#btn-recibir-todo').click();
+    await expect(page.locator('.input-recepcion')).toHaveValue('5');
+    await expect(page.locator('#lbl-ingresar')).toHaveText('5');
+    await expect(page.locator('#recepcionar-feedback')).toBeHidden();
+    await expect(page.locator('#btn-confirmar')).toBeFocused();
+    expect(envios).toEqual([]);
     await page.locator('.input-recepcion').fill('2');
     await page.locator('#btn-confirmar').click();
     await page.keyboard.press('Escape');
@@ -152,18 +178,17 @@ test('cambio de estado: un solo POST, botón bloqueado y sin segunda confirmaci�
     await expect(page.locator('#btn-cambiar-estado')).toBeEnabled();
 });
 
-// F7 y H-01: el diálogo nombra el destino y dice que no se vuelve atrás; cancelar lleva su propio título y es rojo.
-test('cambio de estado: el diálogo dice el destino y la consecuencia; cancelar es rojo', async ({ page }) => {
-    const { envios, errores } = await montar(page, CAMBIAR_ESTADO, SCRIPTS_DETALLE);
+// F7 y H-01: el diálogo nombra la acción y dice que no se vuelve atrás; cancelar lleva su propio título y es rojo.
+test('cambio de estado: el diálogo dice la acción y la consecuencia; cancelar es rojo', async ({ page }) => {
+    const { envios, errores } = await montar(page, CAMBIAR_ESTADO + CANCELAR, SCRIPTS_DETALLE);
     await page.locator('#btn-cambiar-estado').click();
-    await expect(page.locator('#confirmModalLabel')).toHaveText('Pasar a Enviada');
-    await expect(page.locator('#confirmModalBody')).toHaveText('La orden pasa a Enviada. Los estados solo avanzan: después no se puede volver al anterior.');
-    await expect(aceptar(page)).toHaveText('Pasar a Enviada');
+    await expect(page.locator('#confirmModalLabel')).toHaveText('Marcar como enviada');
+    await expect(page.locator('#confirmModalBody')).toHaveText('La orden OC-1 pasa a Enviada. Esto no se puede volver atrás; si te equivocaste, podés cancelarla.');
+    await expect(aceptar(page)).toHaveText('Marcar como enviada');
     await expect(aceptar(page)).not.toHaveClass(/bg-red-600/);
     await page.keyboard.press('Escape');
 
-    await page.selectOption('#select-estado', '5');
-    await page.locator('#btn-cambiar-estado').click();
+    await page.locator('#form-cancelar-orden button[type="submit"]').click();
     await expect(page.locator('#confirmModalLabel')).toHaveText('Cancelar la orden');
     await expect(page.locator('#confirmModalBody')).toContainText('no se puede volver atrás');
     await expect(page.locator('#confirmModalBody')).toContainText('lo ya recibido queda en stock');
@@ -174,9 +199,9 @@ test('cambio de estado: el diálogo dice el destino y la consecuencia; cancelar 
     expect(errores).toEqual([]);
 });
 
-test('avanzar envío desde el listado (data-confirm-message): un solo POST', async ({ page }) => {
+test('acción principal del listado (data-confirm-message): un solo POST', async ({ page }) => {
     const { envios, errores } = await montar(page, AVANZAR);
-    const boton = page.getByRole('button', { name: /Avanzar envío/ });
+    const boton = page.getByRole('button', { name: /Marcar como enviada/ });
     await boton.click();
     await aceptar(page).click();
     await expect.poll(() => envios.length).toBe(1);

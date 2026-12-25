@@ -79,20 +79,26 @@ public class ProveedorModuloContractTests
     public void LasAccionesDeEscrituraDeLasVistasRespetanLosPermisos()
     {
         var index = Leer("Views", "Proveedor", "Index_tw.cshtml");
+        // Las filas (con Editar y Eliminar en «Más») se dibujan en la parcial que también responde la búsqueda en vivo.
+        var resultados = Leer("Views", "Proveedor", "_ProveedoresResultados.cshtml");
         var details = Leer("Views", "Proveedor", "Details_tw.cshtml");
 
-        foreach (var permiso in new[] { "create", "update", "delete" })
+        Assert.Contains("User.TienePermiso(\"proveedores\", \"create\")", index);
+        foreach (var permiso in new[] { "update", "delete" })
         {
-            Assert.Contains($"User.TienePermiso(\"proveedores\", \"{permiso}\")", index);
+            Assert.Contains($"User.TienePermiso(\"proveedores\", \"{permiso}\")", resultados);
         }
         Assert.Contains("User.TienePermiso(\"proveedores\", \"update\")", details);
 
         Assert.True(index.IndexOf("@if (puedeCrear", StringComparison.Ordinal)
                     < index.IndexOf("data-proveedor-modal=\"create\"", StringComparison.Ordinal));
-        Assert.True(index.IndexOf("@if (puedeEditar)", StringComparison.Ordinal)
-                    < index.IndexOf("data-proveedor-modal=\"edit\"", StringComparison.Ordinal));
-        Assert.True(index.IndexOf("@if (puedeEliminar)", StringComparison.Ordinal)
-                    < index.IndexOf("data-proveedor-delete-form", StringComparison.Ordinal));
+        Assert.True(resultados.IndexOf("@if (puedeEditar)", StringComparison.Ordinal)
+                    < resultados.IndexOf("data-proveedor-modal=\"edit\"", StringComparison.Ordinal));
+        Assert.True(resultados.IndexOf("@if (puedeEliminar)", StringComparison.Ordinal)
+                    < resultados.IndexOf("data-proveedor-delete-form", StringComparison.Ordinal));
+        // El vacío ofrece el alta solo con el permiso.
+        Assert.True(resultados.IndexOf("@if (User.TienePermiso(\"proveedores\", \"create\"))", StringComparison.Ordinal)
+                    < resultados.IndexOf("data-proveedor-modal=\"create\"", StringComparison.Ordinal));
         // El botón Editar de la ficha vive en el encabezado común del proveedor, con el mismo permiso.
         Assert.DoesNotContain("data-proveedor-modal=\"edit\"", details);
         var contexto = Leer("Views", "Shared", "_ProveedorContexto.cshtml");
@@ -104,12 +110,15 @@ public class ProveedorModuloContractTests
     [Fact]
     public void LaBajaConfirmaDeclarativamenteYSinHandlerPropio()
     {
-        var index = Leer("Views", "Proveedor", "Index_tw.cshtml");
-        var formulario = index.Split('\n').Single(linea => linea.Contains("data-proveedor-delete-form", StringComparison.Ordinal));
+        var resultados = Leer("Views", "Proveedor", "_ProveedoresResultados.cshtml");
+        var formulario = resultados.Split('\n').Single(linea => linea.Contains("data-proveedor-delete-form", StringComparison.Ordinal));
 
         Assert.Contains("data-confirm=\"", formulario);
         Assert.Contains("@p.RazonSocial", formulario);
         Assert.Contains("data-prevent-double-submit", formulario);
+        // La confirmación nombra la consecuencia y lo que lo impide (reglas de ProveedorService.DeleteAsync).
+        Assert.Contains("data-confirm-title=\"Eliminar proveedor\"", formulario);
+        Assert.Contains("No se puede si tiene órdenes de compra, cheques vigentes o saldo en la cuenta corriente.", formulario);
         // Un handler propio volvería a preguntar o a enviar por fuera del confirmador global (csp-actions.js).
         Assert.DoesNotContain("data-proveedor-delete-form", Leer("wwwroot", "js", "proveedor-module.js"));
     }
@@ -136,10 +145,12 @@ public class ProveedorModuloContractTests
 
         Assert.Contains("Marca  = pp.Producto.Marca", servicio);
         Assert.Contains("Categoria = pp.Producto.Categoria", servicio);
+        // La categoría va debajo del nombre, junto al código (columnas: Producto, Marca, Stock y Costo).
         Assert.Contains(">Marca</th>", details);
-        Assert.Contains(">Categoría</th>", details);
         Assert.Contains("producto.marca", modulo);
         Assert.Contains("producto.categoria", modulo);
+        // Los importes con el formateador común (H-23), no con uno propio.
+        Assert.Contains("ui.formatCurrency(costo)", modulo);
 
         // El picker recibe los ids para tildar marca y categoría del producto elegido.
         Assert.Contains("marcaId = p.MarcaId", controller);

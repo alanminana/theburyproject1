@@ -6609,6 +6609,11 @@
     "consumes": "",
     "parametros": [
       {
+        "nombre": "proveedorFijo",
+        "tipo": "Boolean",
+        "fuente": "Auto"
+      },
+      {
         "nombre": "viewModel",
         "tipo": "OrdenCompraViewModel",
         "fuente": "Auto"

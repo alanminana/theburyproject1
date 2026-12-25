@@ -1,0 +1,40 @@
+@* Guía «Hacer una orden de compra y seguirla» (CatalogoAyuda: orden-de-compra). Única fuente del texto; también la muestra el diálogo de
+   Órdenes de compra (_AyudaOrdenCompra). Describe OrdenCompraTransiciones (el circuito solo avanza), OrdenCompraService.PrepararOrdenNueva
+   (nace Borrador o Enviada, D3) y DeleteAsync, OrdenCompraAccionesUi (una acción principal por estado; eliminar solo un borrador, D6) y
+   el listado (filtros rápidos, «Entrega vencida», total sin canceladas, D2). No usa importes. *@
+<p class="lp-lead">Una orden de compra es el pedido que le hacés a un proveedor. Pasa por estados que solo avanzan.</p>
+
+<div class="lp-scroll">
+    <table class="lp-tabla">
+        <caption class="sr-only">Estados de una orden de compra</caption>
+        <thead><tr><th scope="col">Estado</th><th scope="col">Qué quiere decir</th></tr></thead>
+        <tbody>
+            <tr><th scope="row">Borrador</th><td>La armaste, pero todavía no se la mandaste.</td></tr>
+            <tr><th scope="row">Enviada</th><td>Se la mandaste al proveedor.</td></tr>
+            <tr><th scope="row">Confirmada</th><td>El proveedor la aceptó. Desde acá ya se puede recibir la mercadería.</td></tr>
+            <tr><th scope="row">En tránsito</th><td>La mercadería viene en camino, o ya llegó una parte.</td></tr>
+            <tr><th scope="row">Recibida</th><td>Llegó todo.</td></tr>
+            <tr><th scope="row">Cancelada</th><td>Ya no se espera nada más.</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<h3>Hacer una orden</h3>
+<ol class="lp-pasos">
+    <li>Tocá <strong>«Nueva orden»</strong>, en Órdenes de compra o en la ficha del proveedor. Desde la ficha, el proveedor ya viene elegido.</li>
+    <li>Buscá cada producto, poné la cantidad (en números enteros) y el precio, y tocá <strong>«Agregar producto»</strong>.</li>
+    <li>Si ya se la mandaste al proveedor, marcá <strong>«Ya se la mandé al proveedor»</strong> y nace Enviada. Si no, queda en Borrador.</li>
+    <li>Tocá <strong>«Guardar orden»</strong>.</li>
+</ol>
+
+<h3>Seguirla</h3>
+<p>En el listado y en la ficha, cada orden tiene un botón con el paso que sigue: <strong>«Marcar como enviada»</strong>, <strong>«Marcar como confirmada»</strong> o <strong>«Recibir mercadería»</strong>. Lo demás está en <strong>«Más»</strong>. Cada cambio pide confirmación y no se puede deshacer.</p>
+<p>Los filtros de arriba agrupan las órdenes: <strong>Por enviar</strong> (los borradores), <strong>Esperando mercadería</strong> (enviadas, confirmadas y en tránsito), <strong>Recibidas</strong> y <strong>Canceladas</strong>. Si una orden espera mercadería y ya pasó su fecha de entrega, lleva la marca <strong>«Entrega vencida»</strong>. El total del listado no suma las canceladas.</p>
+
+<h3>Corregir, cancelar o eliminar</h3>
+<div class="lp-tarjetas">
+    <article><h4>Editar</h4><p>Solo mientras está en Borrador o Enviada.</p></article>
+    <article><h4>Cancelar orden</h4><p>Hasta que llega todo. Lo que ya llegó queda en el stock; lo que falta ya no se recibe.</p></article>
+    <article><h4>Eliminar</h4><p>Solo un borrador. En los demás estados se cancela, así queda constancia.</p></article>
+</div>
+<p class="lp-nota">Cancelar y eliminar piden su propio permiso. Si no lo tenés, esos botones no aparecen.</p>

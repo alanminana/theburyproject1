@@ -94,7 +94,7 @@ public class CuentaPorPagarUiContractTests
     [InlineData("Antiguedad_tw")]
     public void LasTablasTienenRegionConNombreAccesibleYEncabezadosConScope(string vista)
     {
-        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+        var html = ConParciales(vista);
 
         Assert.Contains("role=\"region\"", html);
         Assert.Contains("aria-label=", html);
@@ -123,20 +123,94 @@ public class CuentaPorPagarUiContractTests
     public void LosCamposDeLosFormulariosTienenLabelAsociado()
     {
         var crear = Leer("Views", "CuentaPorPagar", "Crear_tw.cshtml");
-        foreach (var campo in new[] { "Tipo", "NumeroComprobante", "OrdenCompraId", "FechaEmision", "FechaVencimiento", "ImporteNeto", "ImporteIva", "ImporteTotal", "Observaciones" })
+        foreach (var campo in new[] { "NumeroComprobante", "OrdenCompraId", "FechaEmision", "FechaVencimiento", "ImporteNeto", "ImporteIva", "Observaciones" })
         {
             Assert.Contains($"for=\"{campo}\"", crear);
             Assert.Contains($"id=\"{campo}\"", crear);
         }
+        // El tipo es un grupo de opciones con su leyenda.
+        Assert.Contains("<legend class=\"erp-campo__etiqueta mb-2\">Tipo</legend>", crear);
+        Assert.Contains("type=\"radio\" id=\"Tipo-@t\" name=\"Tipo\"", crear);
 
         var pagar = Leer("Views", "CuentaPorPagar", "Pagar_tw.cshtml");
-        foreach (var campo in new[] { "Fecha", "Medio", "Monto", "Referencia", "ChequeId", "Observaciones" })
+        foreach (var campo in new[] { "Fecha", "OrigenFondosId", "Referencia", "ChequeId", "Observaciones" })
         {
             Assert.Contains($"for=\"{campo}\"", pagar);
             Assert.Contains($"id=\"{campo}\"", pagar);
         }
-        // Cada importe de imputación tiene nombre accesible propio.
-        Assert.Contains("aria-label=\"Importe a imputar al comprobante", pagar);
+        Assert.Contains("<legend class=\"erp-campo__etiqueta mb-2\">Medio</legend>", pagar);
+        Assert.Contains("type=\"radio\" id=\"Medio-@m\" name=\"Medio\"", pagar);
+        // Cada importe de imputación tiene nombre accesible propio (la tabla es la parcial común).
+        Assert.Contains("aria-label=\"@(esPago ? \"Importe a imputar al comprobante\" : \"Importe a aplicar a la factura\") @c.NumeroComprobante\"",
+            Leer("Views", "CuentaPorPagar", "_CxpImputacion.cshtml"));
+    }
+
+    [Fact]
+    public void ElMontoDelPagoNoSeEscribe_EsLaSumaImputadaEnUnCampoOculto()
+    {
+        // H-02: el importe del pago dejaba de coincidir con lo imputado porque se escribía dos veces. Ahora viaja oculto y lo completa
+        // el script con la suma; la regla del servidor (monto = suma imputada) y la idempotencia no cambian.
+        var pagar = Leer("Views", "CuentaPorPagar", "Pagar_tw.cshtml");
+        Assert.Contains("<input type=\"hidden\" id=\"Monto\" name=\"Monto\"", pagar);
+        Assert.Contains("data-cxp-monto-pago", pagar);
+        Assert.DoesNotMatch(@"id=""Monto""[^>]*type=""number""", pagar);
+        Assert.Contains("name=\"ClaveIdempotencia\"", pagar);
+        Assert.Contains("data-prevent-double-submit", pagar);
+        Assert.Contains("data-cxp-imputacion", pagar);
+        Assert.DoesNotContain("Usar el total imputado", pagar);
+
+        var js = Leer("wwwroot", "js", "cuenta-por-pagar-imputacion.js");
+        Assert.Contains("montoPago.value = suma > 0 ? (suma / 100).toFixed(2) : ''", js);
+        Assert.Contains("[data-cxp-pagar-saldo]", js);
+
+        var parcial = Leer("Views", "CuentaPorPagar", "_CxpImputacion.cshtml");
+        Assert.Contains("data-cxp-pagar-saldo=\"@saldo\"", parcial);
+        Assert.Contains("name=\"@(Model.Prefijo)[@i].ComprobanteId\"", parcial);
+        Assert.Contains("name=\"@(Model.Prefijo)[@i].Monto\"", parcial);
+    }
+
+    [Theory]
+    [InlineData("Pagar_tw")]
+    [InlineData("AplicarAnticipo_tw")]
+    [InlineData("ImputarNotaCredito_tw")]
+    public void LasImputacionesUsanLaTablaComun(string vista)
+    {
+        // H-22: la tabla de imputación estaba triplicada; ahora es la parcial local _CxpImputacion.
+        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+        Assert.Contains("<partial name=\"_CxpImputacion\"", html);
+        Assert.DoesNotContain("<table", html);
+        Assert.Contains("data-cxp-errores", html);
+        Assert.Contains("<script src=\"~/js/cuenta-por-pagar-errores.js\"", html);
+    }
+
+    [Fact]
+    public void ElTotalDelComprobanteEsNetoMasIvaYElServidorLoSigueControlando()
+    {
+        // D9 A: el total no se escribe; se muestra y viaja oculto. El servidor sigue validando neto + IVA = total.
+        var crear = Leer("Views", "CuentaPorPagar", "Crear_tw.cshtml");
+        Assert.Contains("<input type=\"hidden\" id=\"ImporteTotal\" name=\"ImporteTotal\"", crear);
+        Assert.Contains("data-cxp-total-comprobante-texto", crear);
+        Assert.Contains("<script src=\"~/js/cuenta-por-pagar-comprobante.js\"", crear);
+
+        var js = Leer("wwwroot", "js", "cuenta-por-pagar-comprobante.js");
+        Assert.Contains("centavos(neto.value) + centavos(iva.value)", js);
+    }
+
+    [Fact]
+    public void LosErroresDelFormularioSeMuestranTodosJuntos()
+    {
+        // H-09: antes se mostraba solo el primer error del modelo.
+        var controller = Leer("Controllers", "CuentaPorPagarController.cs");
+        Assert.DoesNotContain("PrimerError", controller);
+        Assert.Contains("ViewBag.Errores = ErroresDelFormulario();", controller);
+
+        var alertas = Leer("Views", "CuentaPorPagar", "_CxpAlertas.cshtml");
+        Assert.Contains("ViewBag.Errores as IEnumerable<ErrorFormularioCxp>", alertas);
+        Assert.Contains("Html.GenerateIdFromName(e.Campo)", alertas);
+
+        var js = Leer("wwwroot", "js", "cuenta-por-pagar-errores.js");
+        Assert.Contains("form[data-cxp-errores]", js);
+        Assert.Contains("data-cxp-resumen-errores", js);
     }
 
     [Theory]
@@ -185,6 +259,10 @@ public class CuentaPorPagarUiContractTests
     [InlineData("ImputarNotaCredito_tw")]
     [InlineData("EstadoCuenta_tw")]
     [InlineData("Antiguedad_tw")]
+    [InlineData("Anticipar_tw")]
+    [InlineData("Anticipo_tw")]
+    [InlineData("AplicarAnticipo_tw")]
+    [InlineData("_CxpImputacion")]
     public void LosImportesSeFormateanConElHelperArgentinoYNoConSignoDolarHardcodeado(string vista)
     {
         var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
@@ -204,10 +282,13 @@ public class CuentaPorPagarUiContractTests
         Assert.Contains("ToString(\"C2\", Ar)", helper);
     }
 
-    [Fact]
-    public void ElScriptSoloAyudaVisualmenteYNoContieneReglasDeNegocio()
+    [Theory]
+    [InlineData("cuenta-por-pagar-imputacion.js")]
+    [InlineData("cuenta-por-pagar-comprobante.js")]
+    [InlineData("cuenta-por-pagar-errores.js")]
+    public void ElScriptSoloAyudaVisualmenteYNoContieneReglasDeNegocio(string archivo)
     {
-        var js = Leer("wwwroot", "js", "cuenta-por-pagar-imputacion.js");
+        var js = Leer("wwwroot", "js", archivo);
 
         Assert.Contains("NO decide nada", js);
         Assert.DoesNotContain("fetch(", js);
@@ -225,8 +306,11 @@ public class CuentaPorPagarUiContractTests
         var proveedor = Leer("Views", "Shared", "_ProveedorContexto.cshtml");
         Assert.Contains("User.TienePermiso(\"cuentasporpagar\", \"view\")", proveedor);
 
+        // «Registrar factura» en la ficha de la orden: la ofrece OrdenCompraAccionesUi, el cálculo único de las acciones de una orden,
+        // con el permiso de cargar comprobantes (qué se ofrece en cada estado: OrdenCompraUiContractTests).
         var orden = Leer("Views", "OrdenCompra", "Details_tw.cshtml");
-        Assert.Contains("User.TienePermiso(\"cuentasporpagar\", \"createinvoice\")", orden);
+        Assert.Contains("PermisosOrdenCompraUi.De(User)", orden);
+        Assert.Contains("RegistrarFactura: user.TienePermiso(\"cuentasporpagar\", \"createinvoice\")", Leer("Helpers", "OrdenCompraUiHelper.cs"));
     }
 
     [Fact]
@@ -247,6 +331,15 @@ public class CuentaPorPagarUiContractTests
         Assert.DoesNotContain("InsertData", codigo);
         Assert.DoesNotContain("onDelete: ReferentialAction.Cascade", codigo);
         Assert.Contains("onDelete: ReferentialAction.Restrict", codigo);
+    }
+
+    /// <summary>La vista y, si la usa, la tabla de imputación común (_CxpImputacion), que es donde vive su tabla.</summary>
+    private static string ConParciales(string vista)
+    {
+        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+        return html.Contains("<partial name=\"_CxpImputacion\"", StringComparison.Ordinal)
+            ? html + Leer("Views", "CuentaPorPagar", "_CxpImputacion.cshtml")
+            : html;
     }
 
     private static string FindRepoRoot()

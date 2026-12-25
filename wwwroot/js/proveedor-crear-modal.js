@@ -12,7 +12,9 @@ const ProveedorCrearModal = (() => {
         formId: 'form-crear-proveedor',
         summaryId: 'proveedor-validation-summary',
         listId: 'proveedor-error-list',
-        url: '/Proveedor/CreateAjax'
+        url: '/Proveedor/CreateAjax',
+        // Un error en un campo de un plegable cerrado: se abre para que se vea junto al campo.
+        mostrarCampos: invalidos => window.TheBury.ProveedorModule?.mostrarCampos(invalidos)
     });
 
     function resetForm() {
@@ -24,6 +26,8 @@ const ProveedorCrearModal = (() => {
         if (activo) activo.checked = true;
         const picker = form.querySelector('.proveedor-product-picker');
         if (picker && picker._picker) picker._picker.reset();
+        // Dirección, Qué le compramos y Más datos arrancan cerrados, cada uno diciendo qué tiene.
+        window.TheBury.ProveedorModule?.prepararPlegables(form);
     }
 
     function open() {

@@ -1,0 +1,30 @@
+@* Guía «Cargar y consultar un proveedor» (CatalogoAyuda: cargar-un-proveedor). Única fuente del texto; también la muestra el diálogo de
+   Proveedores (_AyudaProveedores). Describe Views/Proveedor (listado, alta y edición en el panel lateral, ficha), _ProveedorContexto,
+   ProveedorService (CUIT con dígito verificador y único; qué impide eliminar) y ProveedorController (el costo con productos.update, D7;
+   «Le debés» con cuentasporpagar.view, D11). No usa importes. *@
+<p class="lp-lead">Un proveedor es a quien le comprás. Con sus datos armás las órdenes de compra y llevás lo que le debés.</p>
+
+<h3>Cargar un proveedor</h3>
+<ol class="lp-pasos">
+    <li>En <strong>Proveedores</strong>, tocá <strong>«Nuevo proveedor»</strong>. Se abre un panel al costado.</li>
+    <li>Completá la <strong>razón social</strong> y el <strong>CUIT</strong> (11 dígitos, sin guiones). Son los únicos obligatorios.</li>
+    <li>Si querés, sumá teléfono, email y dirección, y en <strong>«Qué le compramos»</strong> los productos, categorías y marcas que trae.</li>
+    <li>Tocá <strong>«Guardar proveedor»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">info</span>
+    <span>El ERP revisa el CUIT: si el último dígito no corresponde, no lo guarda y te dice cuál debería ser. Tampoco deja cargar dos proveedores con el mismo CUIT.</span>
+</p>
+
+<h3>La ficha del proveedor</h3>
+<p>Arriba están las pestañas <strong>Resumen</strong>, <strong>Órdenes de compra</strong> y <strong>Cuenta corriente</strong>, y un solo botón principal: <strong>«Nueva orden»</strong> o, según tus permisos, <strong>«Registrar pago»</strong>. Lo demás está en <strong>«Más»</strong>.</p>
+<div class="lp-tarjetas">
+    <article><h4>Le debés</h4><p>Lo que le debés según su cuenta corriente. Si es negativo, dice «Saldo a tu favor». Lo ve quien tiene acceso a Cuentas por pagar.</p></article>
+    <article><h4>Total en órdenes</h4><p>Lo que suman sus órdenes de compra, sin las canceladas. No es lo que le debés.</p></article>
+    <article><h4>Productos que le compramos</h4><p>Con su stock. El costo de compra lo ve solo quien puede modificar productos, como en el Catálogo.</p></article>
+</div>
+
+<h3>Dejar de usar un proveedor</h3>
+<p>Editalo y sacale la marca <strong>«Proveedor activo»</strong>. Deja de ofrecerse al crear órdenes de compra y conservás toda su historia. En el listado lo encontrás con el filtro <strong>«Inactivos»</strong>.</p>
+<p><strong>Eliminar</strong>, en «Más» de cada fila, solo se puede si no tiene órdenes de compra, cheques vigentes ni saldos pendientes.</p>

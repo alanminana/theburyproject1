@@ -1,128 +1,162 @@
 @model TheBuryProject.ViewModels.ComprobanteProveedorFormViewModel
 @using TheBuryProject.Models.Enums
+@* C03 «Nuevo comprobante»: los datos tal como figuran en el comprobante del proveedor. D9 A: se escriben el neto y el IVA, y el total
+   (neto + IVA) se muestra solo y viaja en el campo oculto ImporteTotal (cuenta-por-pagar-comprobante.js). El servidor sigue
+   controlando que neto más IVA sea el total. *@
 @{
     ViewData["Title"] = "Nuevo comprobante de proveedor";
     var d = Model.Datos;
     // Formulario nuevo = importes vacíos; si se re-renderiza tras un error, se conserva lo escrito (incluido un IVA en 0).
     var sinImportes = d.ImporteNeto == 0 && d.ImporteIva == 0 && d.ImporteTotal == 0;
     string Importe(decimal v) => sinImportes ? "" : v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+    var titulo = Model.Proveedor is null ? "Nuevo comprobante de proveedor" : "Nuevo comprobante de " + Model.Proveedor.Nombre;
 }
 
-<partial name="_CxpAlertas" />
+<div class="erp-legible grid gap-4">
+    <partial name="_CxpAlertas" />
 
-<section class="card-erp-panel mb-4 p-4">
-    <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-400">
-        <a asp-action="Index" class="no-underline hover:text-primary">Cuentas por pagar</a>
-        <span class="material-symbols-outlined text-xs" aria-hidden="true">chevron_right</span>
-        <span class="text-primary">Nuevo comprobante</span>
-    </nav>
-    <h1 class="mt-2 text-lg font-bold tracking-tight text-white">Nuevo comprobante de proveedor</h1>
-    <p class="mt-1 max-w-3xl text-sm text-slate-400">Cargá los datos tal como figuran en el comprobante del proveedor. El ERP no calcula IVA ni modifica costos o stock.</p>
-</section>
-
-@if (Model.Proveedor is null)
-{
-    <section class="card-erp-panel p-4" aria-labelledby="cxp-elegir-proveedor">
-        <h2 id="cxp-elegir-proveedor" class="text-base font-bold text-white">1. Elegí el proveedor</h2>
-        <form asp-action="Crear" method="get" class="mt-3 grid grid-cols-1 gap-4 md:grid-cols-12">
-            <div class="md:col-span-8">
-                <label class="@CuentaPorPagarUiHelper.LabelClass" for="proveedorId">Proveedor</label>
-                <select id="proveedorId" name="proveedorId" required class="@CuentaPorPagarUiHelper.InputClass">
-                    <option value="">Seleccioná un proveedor…</option>
-                    @foreach (var p in Model.Proveedores)
-                    {
-                        <option value="@p.Id">@p.Nombre</option>
-                    }
-                </select>
+    <header class="erp-seccion">
+        <nav aria-label="Ruta de navegación" class="flex flex-wrap items-center gap-2 text-slate-400">
+            <a asp-action="Index" class="erp-enlace">Cuentas por pagar</a>
+            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+            <span aria-current="page">Nuevo comprobante</span>
+        </nav>
+        <div class="erp-encabezado mt-2">
+            <div class="erp-encabezado__texto">
+                <h1 class="erp-encabezado__titulo">@titulo</h1>
             </div>
-            <input type="hidden" name="tipo" value="@d.Tipo" />
-            <div class="flex items-end md:col-span-4">
-                <button type="submit" class="btn-erp-primary btn-sm w-full">Continuar</button>
+            @if (Model.Proveedor is not null)
+            {
+                <div class="erp-encabezado__acciones">
+                    <a asp-action="Crear" asp-route-tipo="@d.Tipo" class="btn-erp-ghost">Cambiar proveedor</a>
+                </div>
+            }
+        </div>
+        <p class="mt-2">Cargá los datos tal como figuran en el comprobante del proveedor. El ERP no calcula el IVA ni modifica costos o stock.</p>
+    </header>
+
+    @if (Model.Proveedor is null)
+    {
+        <section class="erp-seccion" aria-labelledby="cxp-elegir-proveedor">
+            <h2 id="cxp-elegir-proveedor" class="erp-seccion__titulo">¿De qué proveedor es el comprobante?</h2>
+            <form asp-action="Crear" method="get" class="flex flex-wrap items-end gap-3">
+                <div class="erp-campo min-w-0 max-w-xl flex-1">
+                    <label for="proveedorId">Proveedor</label>
+                    <select id="proveedorId" name="proveedorId" required class="select-erp">
+                        <option value="">Elegí un proveedor…</option>
+                        @foreach (var p in Model.Proveedores)
+                        {
+                            <option value="@p.Id">@p.Nombre</option>
+                        }
+                    </select>
+                </div>
+                <input type="hidden" name="tipo" value="@d.Tipo" />
+                <button type="submit" class="btn-erp-primary">Continuar</button>
+            </form>
+            @if (!Model.Proveedores.Any())
+            {
+                <p class="mt-3">No hay proveedores cargados. Creá uno desde Proveedores para poder registrar comprobantes.</p>
+            }
+        </section>
+    }
+    else
+    {
+        <form asp-action="Crear" method="post" data-prevent-double-submit data-cxp-errores data-cxp-comprobante aria-label="Alta de comprobante de proveedor" class="grid gap-4">
+            <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
+
+            <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
+                <section class="erp-seccion" aria-labelledby="cxp-comprobante-datos">
+                    <h2 id="cxp-comprobante-datos" class="erp-seccion__titulo">Comprobante</h2>
+                    <div class="grid gap-4">
+                        <fieldset class="erp-campo">
+                            <legend class="erp-campo__etiqueta mb-2">Tipo</legend>
+                            <div class="flex flex-wrap gap-x-6">
+                                @foreach (var t in Enum.GetValues<TipoComprobanteProveedor>())
+                                {
+                                    <label class="erp-opcion">
+                                        <input type="radio" id="Tipo-@t" name="Tipo" value="@t" checked="@(d.Tipo == t)" />
+                                        @CuentaPorPagarUiHelper.NombreTipo(t)
+                                    </label>
+                                }
+                            </div>
+                        </fieldset>
+                        <div class="erp-campo">
+                            <label for="NumeroComprobante">Número de comprobante</label>
+                            <input id="NumeroComprobante" name="NumeroComprobante" type="text" maxlength="50" required autocomplete="off" class="input-erp"
+                                   value="@d.NumeroComprobante" aria-describedby="cxp-comprobante-numero-ayuda" />
+                            <p id="cxp-comprobante-numero-ayuda" class="erp-campo__ayuda">Como figura en el papel. Por ejemplo: A-0001-00001234.</p>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="OrdenCompraId">Orden de compra (opcional)</label>
+                            <select id="OrdenCompraId" name="OrdenCompraId" class="select-erp">
+                                <option value="">Sin orden de compra</option>
+                                @foreach (var oc in Model.OrdenesCompra)
+                                {
+                                    <option value="@oc.Id" selected="@(d.OrdenCompraId == oc.Id)">@oc.Numero</option>
+                                }
+                            </select>
+                        </div>
+                        <div class="erp-campos">
+                            <div class="erp-campo">
+                                <label for="FechaEmision">Fecha de emisión</label>
+                                <input id="FechaEmision" name="FechaEmision" type="date" required class="input-erp"
+                                       value="@((d.FechaEmision ?? Reloj.HoyComercial()).ToString("yyyy-MM-dd"))" />
+                            </div>
+                            <div class="erp-campo">
+                                <label for="FechaVencimiento">Vencimiento (opcional)</label>
+                                <input id="FechaVencimiento" name="FechaVencimiento" type="date" class="input-erp"
+                                       value="@d.FechaVencimiento?.ToString("yyyy-MM-dd")" />
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="erp-seccion" aria-labelledby="cxp-comprobante-importes">
+                    <h2 id="cxp-comprobante-importes" class="erp-seccion__titulo">Importes</h2>
+                    <div class="grid gap-4">
+                        <div class="erp-campos">
+                            <div class="erp-campo">
+                                <label for="ImporteNeto">Neto</label>
+                                <input id="ImporteNeto" name="ImporteNeto" type="number" step="0.01" min="0" inputmode="decimal" required class="input-erp"
+                                       value="@Importe(d.ImporteNeto)" data-cxp-neto />
+                            </div>
+                            <div class="erp-campo">
+                                <label for="ImporteIva">IVA</label>
+                                <input id="ImporteIva" name="ImporteIva" type="number" step="0.01" min="0" inputmode="decimal" required class="input-erp"
+                                       value="@Importe(d.ImporteIva)" aria-describedby="cxp-comprobante-iva-ayuda" data-cxp-iva />
+                                <p id="cxp-comprobante-iva-ayuda" class="erp-campo__ayuda">Sin IVA, escribí 0.</p>
+                            </div>
+                        </div>
+                        <input type="hidden" id="ImporteTotal" name="ImporteTotal" value="@Importe(d.ImporteTotal)" data-cxp-total-comprobante />
+                        <div class="erp-campo">
+                            <label for="Observaciones">Observaciones (opcional)</label>
+                            <textarea id="Observaciones" name="Observaciones" rows="2" maxlength="1000" class="input-erp">@d.Observaciones</textarea>
+                        </div>
+                    </div>
+                </section>
+            </div>
+
+            <div class="erp-barra-accion">
+                <p class="erp-total" role="status" aria-live="polite">
+                    <span class="erp-total__etiqueta">Total del comprobante</span>
+                    <strong class="erp-total__importe" data-cxp-total-comprobante-texto>@CuentaPorPagarUiHelper.Moneda(sinImportes ? 0m : d.ImporteNeto + d.ImporteIva)</strong>
+                    <span class="erp-total__otra">Neto más IVA.</span>
+                </p>
+                <div class="erp-barra-accion__botones">
+                    <a asp-action="Index" class="btn-erp-ghost">Cancelar</a>
+                    <button type="submit" class="btn-erp-primary whitespace-nowrap">
+                        <span class="material-symbols-outlined" aria-hidden="true">save</span>
+                        Registrar comprobante
+                    </button>
+                </div>
             </div>
         </form>
-        @if (!Model.Proveedores.Any())
-        {
-            <p class="mt-3 text-sm text-slate-400">No hay proveedores cargados. Creá uno desde Proveedores para poder registrar comprobantes.</p>
-        }
-    </section>
-}
-else
-{
-    <form asp-action="Crear" method="post" data-prevent-double-submit class="card-erp-panel space-y-4 p-4" aria-label="Alta de comprobante de proveedor">
-        <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
-        <p class="text-sm text-slate-300">Proveedor: <strong class="text-white">@Model.Proveedor.Nombre</strong>
-            <a asp-action="Crear" class="ml-2 inline-block py-2 text-xs text-primary">cambiar</a></p>
-
-        <div class="grid grid-cols-1 items-end gap-4 md:grid-cols-12">
-            <div class="md:col-span-3">
-                <label class="@CuentaPorPagarUiHelper.LabelClass" for="Tipo">Tipo</label>
-                <select id="Tipo" name="Tipo" class="@CuentaPorPagarUiHelper.InputClass">
-                    @foreach (var t in Enum.GetValues<TipoComprobanteProveedor>())
-                    {
-                        <option value="@t" selected="@(d.Tipo == t)">@CuentaPorPagarUiHelper.NombreTipo(t)</option>
-                    }
-                </select>
-            </div>
-            <div class="md:col-span-5">
-                <label class="@CuentaPorPagarUiHelper.LabelClass" for="NumeroComprobante">Número de comprobante</label>
-                <input id="NumeroComprobante" name="NumeroComprobante" type="text" maxlength="50" required autocomplete="off"
-                       value="@d.NumeroComprobante" class="@CuentaPorPagarUiHelper.InputClass" placeholder="Ej.: A-0001-00001234" />
-            </div>
-            <div class="md:col-span-4">
-                <label class="@CuentaPorPagarUiHelper.LabelClass" for="OrdenCompraId">Orden de compra (opcional)</label>
-                <select id="OrdenCompraId" name="OrdenCompraId" class="@CuentaPorPagarUiHelper.InputClass">
-                    <option value="">Sin orden de compra</option>
-                    @foreach (var oc in Model.OrdenesCompra)
-                    {
-                        <option value="@oc.Id" selected="@(d.OrdenCompraId == oc.Id)">@oc.Numero</option>
-                    }
-                </select>
-            </div>
-            <div class="md:col-span-3">
-                <label class="@CuentaPorPagarUiHelper.LabelClass" for="FechaEmision">Fecha de emisión</label>
-                <input id="FechaEmision" name="FechaEmision" type="date" required
-                       value="@((d.FechaEmision ?? Reloj.HoyComercial()).ToString("yyyy-MM-dd"))" class="@CuentaPorPagarUiHelper.InputClass" />
-            </div>
-            <div class="md:col-span-3">
-                <label class="@CuentaPorPagarUiHelper.LabelClass" for="FechaVencimiento">Vencimiento (opcional)</label>
-                <input id="FechaVencimiento" name="FechaVencimiento" type="date"
-                       value="@d.FechaVencimiento?.ToString("yyyy-MM-dd")" class="@CuentaPorPagarUiHelper.InputClass" />
-            </div>
-        </div>
-
-        <fieldset class="grid grid-cols-1 gap-4 md:grid-cols-12">
-            <legend class="@CuentaPorPagarUiHelper.LabelClass">Importes informados por el proveedor</legend>
-            <div class="md:col-span-4">
-                <label class="text-sm text-slate-300" for="ImporteNeto">Neto</label>
-                <input id="ImporteNeto" name="ImporteNeto" type="number" step="0.01" min="0" inputmode="decimal" required
-                       value="@Importe(d.ImporteNeto)" class="@CuentaPorPagarUiHelper.InputClass" />
-            </div>
-            <div class="md:col-span-4">
-                <label class="text-sm text-slate-300" for="ImporteIva">IVA</label>
-                <input id="ImporteIva" name="ImporteIva" type="number" step="0.01" min="0" inputmode="decimal" required
-                       value="@Importe(d.ImporteIva)" class="@CuentaPorPagarUiHelper.InputClass" />
-            </div>
-            <div class="md:col-span-4">
-                <label class="text-sm text-slate-300" for="ImporteTotal">Total</label>
-                <input id="ImporteTotal" name="ImporteTotal" type="number" step="0.01" min="0.01" inputmode="decimal" required
-                       value="@Importe(d.ImporteTotal)" class="@CuentaPorPagarUiHelper.InputClass" />
-            </div>
-            <p class="text-xs text-slate-400 md:col-span-12">Neto + IVA debe coincidir con el total (tolerancia de $0,01). Con cero IVA ingresá 0.</p>
-        </fieldset>
-
-        <div>
-            <label class="@CuentaPorPagarUiHelper.LabelClass" for="Observaciones">Observaciones (opcional)</label>
-            <textarea id="Observaciones" name="Observaciones" rows="2" maxlength="1000" class="@CuentaPorPagarUiHelper.InputClass">@d.Observaciones</textarea>
-        </div>
-
-        <div class="flex flex-wrap justify-end gap-2">
-            <a asp-action="Index" class="btn-erp-ghost btn-sm no-underline">Cancelar</a>
-            <button type="submit" class="btn-erp-primary btn-sm">
-                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">save</span>
-                Registrar comprobante
-            </button>
-        </div>
-    </form>
-}
+    }
+</div>
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />
+
+@section Scripts {
+    <script src="~/js/cuenta-por-pagar-comprobante.js" asp-append-version="true"></script>
+    <script src="~/js/cuenta-por-pagar-errores.js" asp-append-version="true"></script>
+}

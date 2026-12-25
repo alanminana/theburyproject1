@@ -90,7 +90,8 @@
     white-space: nowrap;
 }
 
-/* Tarjetas de una tabla en el teléfono (erp-table-cards.css): contorno que se ve y etiquetas sin mayúsculas. */
+/* Tarjetas de una tabla en el teléfono (erp-table-cards.css): contorno que se ve y etiquetas sin mayúsculas. La etiqueta puede
+   partirse aunque su celda sea un importe (.erp-tabla__num no corta): una larga, como «Vencido más de 60 días», no invade el relleno. */
 .erp-legible table[data-erp-cards] > tbody > tr {
     border-color: var(--erp-seccion-borde);
 }
@@ -100,6 +101,7 @@
     font-weight: 500;
     letter-spacing: 0;
     text-transform: none;
+    white-space: normal;
 }
 
 /* La barra de solapas y los listados son una sección más. */

@@ -207,6 +207,11 @@ TheBury.autoDismissToasts = function (delay) {
             actionBtn.textContent = (options && options.confirmLabel) || 'Confirmar';
         }
 
+        // Rótulo del botón que no hace nada (options.cancelLabel): cuando la acción misma es «cancelar algo», «Cancelar»
+        // al lado de «Sí, cancelar…» es ambiguo. Se restaura en cada apertura.
+        var cancelBtn = modal.querySelector('.border-t [data-confirm-modal-close]');
+        if (cancelBtn) cancelBtn.textContent = (options && options.cancelLabel) || 'Cancelar';
+
         pending = typeof onConfirm === 'function' ? { run: onConfirm, withNote: showNote } : null;
 
         if (!modal.open) modal.showModal();

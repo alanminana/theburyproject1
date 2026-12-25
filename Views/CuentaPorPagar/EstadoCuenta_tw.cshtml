@@ -1,153 +1,191 @@
 @model TheBuryProject.ViewModels.EstadoCuentaViewModel
 @using TheBuryProject.Services.Models
+@* C10 Cuenta corriente del proveedor: el saldo neto con él, los movimientos con saldo corrido y lo que queda por pagar
+   (con «Pagar» por fila para quien registra pagos). *@
 @{
     var cuenta = Model.Cuenta;
-    ViewData["Title"] = $"Estado de cuenta - {cuenta.ProveedorNombre}";
+    ViewData["Title"] = "Cuenta corriente de " + cuenta.ProveedorNombre;
     var cuit = ValoresProvisionales.CuitParaMostrar(cuenta.ProveedorCuit);
 }
-
-<partial name="_CxpAlertas" />
 
 <partial name="_ProveedorContexto"
          model='new ProveedorContextoViewModel(cuenta.ProveedorId, cuenta.ProveedorNombre, PestanaProveedor.Cuenta,
              string.IsNullOrWhiteSpace(cuit) ? null : $"CUIT {cuit}")' />
 
-<section class="card-erp-panel mb-4 p-4" aria-label="Saldos del proveedor">
-    <dl class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <div class="card-erp-metric">
-            <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Saldo neto con el proveedor</dt>
-            <dd class="mt-2 whitespace-nowrap text-xl font-black text-white sm:text-2xl">@CuentaPorPagarUiHelper.Moneda(cuenta.SaldoNeto)</dd>
-            <dd class="mt-1 text-xs text-slate-400">facturas y notas de débito − notas de crédito − pagos y anticipos vigentes</dd>
-        </div>
-        <div class="card-erp-metric">
-            <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Saldo de comprobantes</dt>
-            <dd class="mt-2 whitespace-nowrap text-xl font-black text-white sm:text-2xl">@CuentaPorPagarUiHelper.Moneda(cuenta.SaldoComprobantes)</dd>
-            <dd class="mt-1 text-xs text-slate-400">@Model.Pendientes.Count comprobante@(Model.Pendientes.Count == 1 ? "" : "s") con saldo</dd>
-        </div>
-        <div class="card-erp-metric">
-            <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Notas de crédito sin aplicar</dt>
-            <dd class="mt-2 whitespace-nowrap text-xl font-black text-white sm:text-2xl">@CuentaPorPagarUiHelper.Moneda(cuenta.NotasCreditoSinAplicar)</dd>
-            <dd class="mt-1 text-xs text-slate-400">pendientes de aplicar a facturas</dd>
-        </div>
-        <div class="card-erp-metric">
-            <dt class="text-[11px] font-bold uppercase tracking-[0.18em] text-slate-400">Anticipos sin aplicar</dt>
-            <dd class="mt-2 whitespace-nowrap text-xl font-black text-white sm:text-2xl">@CuentaPorPagarUiHelper.Moneda(cuenta.AnticiposSinAplicar)</dd>
-            <dd class="mt-1 text-xs text-slate-400">saldo a favor, ya incluido en el saldo neto</dd>
-        </div>
-    </dl>
-</section>
+<div class="erp-legible grid gap-4">
+    <partial name="_CxpAlertas" />
 
-<section class="card-erp-panel mb-4" aria-labelledby="cxp-ec-libro">
-    <div class="border-b border-slate-800 px-4 py-3"><h2 id="cxp-ec-libro" class="text-base font-bold text-white">Movimientos</h2></div>
-    @if (cuenta.Movimientos.Any())
-    {
-        <div class="table-erp-wrapper" role="region" aria-label="Movimientos del estado de cuenta" tabindex="0">
-            <table data-erp-cards class="w-full border-collapse text-left text-sm">
-                <thead>
-                    <tr class="border-b border-slate-800">
-                        <th scope="col" data-card="half" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Fecha</th>
-                        <th scope="col" data-card="title" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Movimiento</th>
-                        <th scope="col" data-card="half" class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Debe</th>
-                        <th scope="col" data-card="half" class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Haber</th>
-                        <th scope="col" data-card="half" class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Saldo</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-800">
-                    @foreach (var m in cuenta.Movimientos)
-                    {
-                        <tr>
-                            <td class="px-3 py-2 whitespace-nowrap text-slate-400">@CuentaPorPagarUiHelper.Fecha(m.Fecha)</td>
-                            <td class="px-3 py-2">
-                                @if (m.ComprobanteId.HasValue)
-                                {
-                                    <a asp-action="Detalle" asp-route-id="@m.ComprobanteId" class="text-primary">@m.Descripcion</a>
-                                }
-                                else if (m.PagoId.HasValue)
-                                {
-                                    <a asp-action="Pago" asp-route-id="@m.PagoId" class="text-primary">@m.Descripcion</a>
-                                }
-                                else if (m.AnticipoId.HasValue)
-                                {
-                                    <a asp-action="Anticipo" asp-route-id="@m.AnticipoId" class="text-primary">@m.Descripcion</a>
-                                }
-                                else
-                                {
-                                    @m.Descripcion
-                                }
-                            </td>
-                            <td class="px-3 py-2 text-right whitespace-nowrap">@(m.Debe == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Debe))</td>
-                            <td class="px-3 py-2 text-right whitespace-nowrap">@(m.Haber == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Haber))</td>
-                            <td class="px-3 py-2 text-right whitespace-nowrap font-bold">@CuentaPorPagarUiHelper.Moneda(m.SaldoCorrido)</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
-    }
-    else
-    {
-        <p class="px-4 py-10 text-center text-sm text-slate-400" data-cxp-vacio>Este proveedor todavía no tiene movimientos.</p>
-    }
-</section>
-
-@if (Model.Pendientes.Any())
-{
-    <section class="card-erp-panel" aria-labelledby="cxp-ec-pend">
-        <div class="border-b border-slate-800 px-4 py-3"><h2 id="cxp-ec-pend" class="text-base font-bold text-white">Comprobantes con saldo</h2></div>
-        <div class="table-erp-wrapper" role="region" aria-label="Comprobantes con saldo pendiente" tabindex="0">
-            <table data-erp-cards class="w-full border-collapse text-left text-sm">
-                <thead><tr class="border-b border-slate-800">
-                    <th scope="col" data-card="title" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Comprobante</th>
-                    <th scope="col" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Vencimiento</th>
-                    <th scope="col" data-card="half" class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Saldo</th>
-                    <th scope="col" data-card="half" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Estado</th>
-                </tr></thead>
-                <tbody class="divide-y divide-slate-800">
-                    @foreach (var p in Model.Pendientes)
-                    {
-                        <tr>
-                            <td class="px-3 py-2"><a asp-action="Detalle" asp-route-id="@p.Id" class="text-primary">@CuentaPorPagarUiHelper.NombreTipo(p.Tipo) @p.NumeroComprobante</a></td>
-                            <td class="px-3 py-2 whitespace-nowrap @(p.DiasVencido > 0 ? "text-rose-300 font-semibold" : "text-slate-400")">
-                                @CuentaPorPagarUiHelper.Fecha(p.FechaVencimiento)@(p.DiasVencido > 0 ? $" · vencido hace {p.DiasVencido} día{(p.DiasVencido == 1 ? "" : "s")}" : "")
-                            </td>
-                            <td class="px-3 py-2 text-right whitespace-nowrap font-bold">@CuentaPorPagarUiHelper.Moneda(p.SaldoPendiente)</td>
-                            <td class="px-3 py-2"><span class="@CuentaPorPagarUiHelper.EstadoBadgeClass(p.Estado)">@CuentaPorPagarUiHelper.NombreEstado(p.Estado, p.Tipo)</span></td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
+    <section class="erp-seccion" aria-labelledby="cxp-ec-saldos">
+        <h2 id="cxp-ec-saldos" class="erp-seccion__titulo">Saldos</h2>
+        <div>
+            <dl class="erp-datos">
+                <div class="erp-total">
+                    <dt class="erp-total__etiqueta">Saldo neto con el proveedor</dt>
+                    <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(cuenta.SaldoNeto)</dd>
+                    <dd class="erp-total__otra erp-campo__ayuda">Facturas y notas de débito, menos notas de crédito, pagos y anticipos vigentes.</dd>
+                </div>
+                <div>
+                    <dt>Saldo de comprobantes</dt>
+                    <dd>
+                        @CuentaPorPagarUiHelper.Moneda(cuenta.SaldoComprobantes)
+                        <span class="erp-campo__ayuda block">@Model.Pendientes.Count comprobante@(Model.Pendientes.Count == 1 ? "" : "s") con saldo</span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Notas de crédito sin aplicar</dt>
+                    <dd>
+                        @CuentaPorPagarUiHelper.Moneda(cuenta.NotasCreditoSinAplicar)
+                        <span class="erp-campo__ayuda block">Pendientes de aplicar a facturas</span>
+                    </dd>
+                </div>
+                <div>
+                    <dt>Anticipos sin aplicar</dt>
+                    <dd>
+                        @CuentaPorPagarUiHelper.Moneda(cuenta.AnticiposSinAplicar)
+                        <span class="erp-campo__ayuda block">Saldo a favor, ya incluido en el saldo neto</span>
+                    </dd>
+                </div>
+            </dl>
         </div>
     </section>
-}
 
-@if (Model.Anticipos.Any())
-{
-    <section class="card-erp-panel mt-4" aria-labelledby="cxp-ec-anticipos">
-        <div class="border-b border-slate-800 px-4 py-3"><h2 id="cxp-ec-anticipos" class="text-base font-bold text-white">Anticipos</h2></div>
-        <div class="table-erp-wrapper" role="region" aria-label="Anticipos al proveedor" tabindex="0">
-            <table data-erp-cards class="w-full border-collapse text-left text-sm">
-                <thead><tr class="border-b border-slate-800">
-                    <th scope="col" data-card="title" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Anticipo</th>
-                    <th scope="col" data-card="half" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Origen</th>
-                    <th scope="col" data-card="half" class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Monto</th>
-                    <th scope="col" data-card="half" class="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-slate-400">Sin aplicar</th>
-                    <th scope="col" data-card="half" class="px-3 py-2 text-xs font-bold uppercase tracking-wider text-slate-400">Estado</th>
-                </tr></thead>
-                <tbody class="divide-y divide-slate-800">
-                    @foreach (var a in Model.Anticipos)
-                    {
+    @if (Model.Pendientes.Any())
+    {
+        <section class="erp-seccion" aria-labelledby="cxp-ec-pend">
+            <h2 id="cxp-ec-pend" class="erp-seccion__titulo">Comprobantes con saldo</h2>
+            <div class="overflow-x-auto" role="region" aria-label="Comprobantes con saldo pendiente" tabindex="0">
+                <table class="erp-tabla" data-erp-cards>
+                    <thead>
                         <tr>
-                            <td class="px-3 py-2"><a asp-action="Anticipo" asp-route-id="@a.Id" class="text-primary">Anticipo del @CuentaPorPagarUiHelper.Fecha(a.Fecha)</a></td>
-                            <td class="px-3 py-2">@a.OrigenFondosNombre</td>
-                            <td class="px-3 py-2 text-right whitespace-nowrap">@CuentaPorPagarUiHelper.Moneda(a.Monto)</td>
-                            <td class="px-3 py-2 text-right whitespace-nowrap font-bold">@CuentaPorPagarUiHelper.Moneda(a.SaldoSinAplicar)</td>
-                            <td class="px-3 py-2"><span class="@(a.Anulado ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(a.Anulado ? "Anulado" : "Vigente")</span></td>
+                            <th scope="col" data-card="title">Comprobante</th>
+                            <th scope="col">Vencimiento</th>
+                            <th scope="col" data-card="half" class="erp-tabla__num">Saldo</th>
+                            <th scope="col" data-card="half">Estado</th>
+                            @if (Model.PuedeRegistrarPagos)
+                            {
+                                <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
+                            }
                         </tr>
-                    }
-                </tbody>
-            </table>
-        </div>
+                    </thead>
+                    <tbody>
+                        @foreach (var p in Model.Pendientes)
+                        {
+                            <tr>
+                                <td><a asp-action="Detalle" asp-route-id="@p.Id" class="erp-enlace">@CuentaPorPagarUiHelper.NombreTipo(p.Tipo) @p.NumeroComprobante</a></td>
+                                <td>
+                                    <span class="whitespace-nowrap">@(p.FechaVencimiento.HasValue ? CuentaPorPagarUiHelper.Fecha(p.FechaVencimiento) : "Sin vencimiento")</span>
+                                    @if (p.DiasVencido > 0)
+                                    {
+                                        <span class="block font-semibold text-rose-300">Vencido hace @p.DiasVencido día@(p.DiasVencido == 1 ? "" : "s")</span>
+                                    }
+                                </td>
+                                <td class="erp-tabla__num font-semibold">@CuentaPorPagarUiHelper.Moneda(p.SaldoPendiente)</td>
+                                <td><span class="@CuentaPorPagarUiHelper.EstadoBadgeClass(p.Estado)">@CuentaPorPagarUiHelper.NombreEstado(p.Estado, p.Tipo)</span></td>
+                                @if (Model.PuedeRegistrarPagos)
+                                {
+                                    <td>
+                                        <a asp-action="Pagar" asp-route-proveedorId="@cuenta.ProveedorId" asp-route-comprobanteId="@p.Id"
+                                           class="btn-erp-secondary btn-erp-sm" aria-label="Pagar el comprobante @p.NumeroComprobante">Pagar</a>
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    <section class="erp-seccion" aria-labelledby="cxp-ec-libro">
+        <h2 id="cxp-ec-libro" class="erp-seccion__titulo">Movimientos</h2>
+        @if (cuenta.Movimientos.Any())
+        {
+            <div class="overflow-x-auto" role="region" aria-label="Movimientos del estado de cuenta" tabindex="0">
+                <table class="erp-tabla" data-erp-cards>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-card="half">Fecha</th>
+                            <th scope="col" data-card="title">Movimiento</th>
+                            <th scope="col" data-card="half" class="erp-tabla__num">Debe</th>
+                            <th scope="col" data-card="half" class="erp-tabla__num">Haber</th>
+                            <th scope="col" data-card="half" class="erp-tabla__num">Saldo</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var m in cuenta.Movimientos)
+                        {
+                            <tr>
+                                <td class="whitespace-nowrap">@CuentaPorPagarUiHelper.Fecha(m.Fecha)</td>
+                                <td>
+                                    @if (m.ComprobanteId.HasValue)
+                                    {
+                                        <a asp-action="Detalle" asp-route-id="@m.ComprobanteId" class="erp-enlace">@m.Descripcion</a>
+                                    }
+                                    else if (m.PagoId.HasValue)
+                                    {
+                                        <a asp-action="Pago" asp-route-id="@m.PagoId" class="erp-enlace">@m.Descripcion</a>
+                                    }
+                                    else if (m.AnticipoId.HasValue)
+                                    {
+                                        <a asp-action="Anticipo" asp-route-id="@m.AnticipoId" class="erp-enlace">@m.Descripcion</a>
+                                    }
+                                    else
+                                    {
+                                        @m.Descripcion
+                                    }
+                                </td>
+                                <td class="erp-tabla__num">@(m.Debe == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Debe))</td>
+                                <td class="erp-tabla__num">@(m.Haber == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Haber))</td>
+                                <td class="erp-tabla__num font-semibold">@CuentaPorPagarUiHelper.Moneda(m.SaldoCorrido)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+        else
+        {
+            <div class="erp-vacio" data-cxp-vacio>
+                <p class="erp-vacio__titulo">Este proveedor todavía no tiene movimientos.</p>
+                @if (Model.PuedeRegistrarComprobantes)
+                {
+                    <a asp-action="Crear" asp-route-proveedorId="@cuenta.ProveedorId" class="btn-erp-secondary">Registrar un comprobante</a>
+                }
+            </div>
+        }
     </section>
-}
+
+    @if (Model.Anticipos.Any())
+    {
+        <section class="erp-seccion" aria-labelledby="cxp-ec-anticipos">
+            <h2 id="cxp-ec-anticipos" class="erp-seccion__titulo">Anticipos</h2>
+            <div class="overflow-x-auto" role="region" aria-label="Anticipos al proveedor" tabindex="0">
+                <table class="erp-tabla" data-erp-cards>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-card="title">Anticipo</th>
+                            <th scope="col" data-card="half">Origen</th>
+                            <th scope="col" data-card="half" class="erp-tabla__num">Monto</th>
+                            <th scope="col" data-card="half" class="erp-tabla__num">Sin aplicar</th>
+                            <th scope="col" data-card="half">Estado</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var a in Model.Anticipos)
+                        {
+                            <tr>
+                                <td><a asp-action="Anticipo" asp-route-id="@a.Id" class="erp-enlace">Anticipo del @CuentaPorPagarUiHelper.Fecha(a.Fecha)</a></td>
+                                <td>@a.OrigenFondosNombre</td>
+                                <td class="erp-tabla__num">@CuentaPorPagarUiHelper.Moneda(a.Monto)</td>
+                                <td class="erp-tabla__num font-semibold">@CuentaPorPagarUiHelper.Moneda(a.SaldoSinAplicar)</td>
+                                <td><span class="@(a.Anulado ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(a.Anulado ? "Anulado" : "Vigente")</span></td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+</div>
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />

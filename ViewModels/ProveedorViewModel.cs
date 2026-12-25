@@ -77,6 +77,12 @@ namespace TheBuryProject.ViewModels
         public int ChequesVigentes { get; set; }
         public decimal TotalDeuda { get; set; }
 
+        /// <summary>
+        /// Saldo neto de la cuenta corriente (D11): lo que se le debe al proveedor; negativo, saldo a favor. Solo se carga en la ficha y
+        /// con cuentasporpagar.view; null sin el permiso (la ficha muestra «Total en órdenes» en su lugar).
+        /// </summary>
+        public decimal? SaldoCuentaCorriente { get; set; }
+
         // Propiedades para las asociaciones con el catálogo
         [Display(Name = "Categorías")]
         public List<int> CategoriasSeleccionadas { get; set; } = new List<int>();
@@ -134,7 +140,9 @@ namespace TheBuryProject.ViewModels
         public string Nombre { get; set; } = string.Empty;
         public string? Marca { get; set; }
         public string? Categoria { get; set; }
-        public decimal Precio { get; set; }
+        /// <summary>Costo de compra. Solo con productos.update, como en el Catálogo (D7): sin el permiso no viaja en el JSON.</summary>
+        [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+        public decimal? Precio { get; set; }
         public decimal Stock { get; set; }
         public bool Activo { get; set; }
     }

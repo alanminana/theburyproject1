@@ -4581,3 +4581,49 @@ Primer lote (L1) de la propuesta de Proveedores, Compras, Cuentas por pagar y Te
 - axe con WCAG 2.2 AA sin violaciones en las pantallas y los diálogos del lote. Consola sin errores.
 
 **Pendiente.** Los lotes L2–L7 de la propuesta (entre ellos H-04, la etiqueta de los botones de avance), la prueba con un lector de pantalla real y la aceptación del propietario.
+
+## Proveedores, Órdenes de compra, Cuentas por pagar y Tesorería — rediseño legible, lotes L2 a L7 (2026-12-25)
+
+Lotes L2 a L7 de la propuesta de Proveedores, Compras, Cuentas por pagar y Tesorería, con las decisiones D1 a D11 en su opción recomendada (Q-41 de `docs/cierre-final/decisiones-cierre-integral.md`). Todas las pantallas pasan a `erp-legible`. Sin migraciones y sin dependencias nuevas. Ninguna regla de importes, saldos ni stock cambia; D3 y D7 restringen.
+
+**L2, encabezado común del proveedor** (`_ProveedorContexto`): ruta de navegación, una sola acción principal según el permiso («Nueva orden», si no «Registrar pago», si no «Editar proveedor») y el resto en «Más» (`.erp-menu[popover]`). Los botones no se parten a 390.
+
+**L3, Proveedores.**
+- Listado con búsqueda en vivo (`_ProveedoresResultados`, `?parcial=true`), filtros rápidos Activos, Inactivos y Todos con su cantidad, «Ordenar», «Ver» y «Más» por fila, de a 25. Los estados vacíos explican el motivo.
+- Drawers de alta y edición: cuatro datos de uso diario arriba y tres plegables («Dirección», «Qué le compramos», «Más datos y notas») que dicen cerrados lo que tienen. Un error del servidor abre su plegable.
+- Ficha: el dato principal es «Le debés» (o «Saldo a tu favor»), el saldo neto de la cuenta corriente, con `cuentasporpagar.view` (D11). Sin ese permiso, «Total en órdenes». El costo de compra solo sale del servidor con `productos.update` (D7). «Cheques vigentes» aparece solo si hay alguno (D1).
+
+**L4 y L5, Órdenes de compra.**
+- Listado: filtros rápidos con conteos (Por enviar, Esperando mercadería, Recibidas, Canceladas), de a 25 (D8) y total sin canceladas sobre todo lo filtrado (D2). Marca y filtro «Entrega vencida».
+- Una sola definición de lo que se ofrece por estado y permiso (`OrdenCompraAccionesUi`): la usan la fila, la ficha y `CambiarEstado` desde el listado.
+- Alta: nace en Borrador o, con «Ya se la mandé al proveedor», Enviada. El servidor rechaza los demás estados (D3). Desde la ficha del proveedor, el proveedor viene fijo.
+- «Eliminar» solo en Borrador, en «Más»; «Cancelar orden», a la vista (D6). Eliminar conserva su página (D4).
+- Ficha: modo recepción con «Recibo ahora», «Recibir todo lo que falta» y la barra fija; «Completo» en lo ya recibido. Impresión A4 (F3).
+
+**L6, Cuentas por pagar y Tesorería.**
+- «Registrar pago»: qué facturas se pagan (tabla común `_CxpImputacion` con «Pagar el saldo»), cómo se paga y una barra con el total. El monto es la suma de lo imputado y ya no se escribe dos veces. El servidor sigue exigiendo igualdad, saldos y `ClaveIdempotencia`.
+- Todos los errores juntos, con un enlace a cada campo, en el servidor y antes de enviar (H-09).
+- Nuevo comprobante: el Total es Neto + IVA (D9). El código del origen de fondos sigue obligatorio, mejor explicado (D10).
+- Listado con saldo pendiente, filtros rápidos y tarjetas en el teléfono. Cuenta corriente con «Comprobantes con saldo» primero. Antigüedad y Tesorería se aplican con «Ver», no al elegir (WCAG 3.2.2).
+
+**L7, ayuda.** Módulo «Proveedores y compras» del centro de ayuda con tres guías (`cargar-un-proveedor`, `orden-de-compra`, `recibir-mercaderia`) y el «¿Cómo funciona?» propio de Proveedores y de Órdenes de compra (`_AyudaProveedores`, `_AyudaOrdenCompra`). Cuentas por pagar y Tesorería conservan el suyo. Los comentarios de esas ayudas ya no citan una prueba que no existe (H-29).
+
+**Compartido.**
+- `TheBury.confirmAction` acepta `cancelLabel` (`data-confirm-cancel-label`): al cancelar una orden, el diálogo dice «No, volver» al lado de «Sí, cancelar la orden».
+- En `erp-legible.css`, la etiqueta de una tarjeta se parte aunque su celda sea un importe.
+- `tailwind.css`, regenerado sin 49 utilidades que dejaron de usarse.
+
+**Validación.**
+- Cada lote, en su base copiada de la de aceptación: QA en Chromium a 390, 768, 1366 y 1920, axe WCAG 2.2 AA a 390 y 1366 sin violaciones, y flujos reales: alta y edición, recepción parcial y total con el stock comprobado en la base, doble clic sin doble ingreso, pago a una y a varias facturas, roles restringidos.
+- e2e `cuentas-por-pagar-flujo` a 1366 y 390.
+- Integrado: 781 pruebas .NET focalizadas (709 superadas, 71 omitidas de SQL Server, la única falla corregida) y 85 del harness. QA de lo que cambió al integrar (encabezado, ayuda, «No, volver», tarjetas de Antigüedad) sin desborde ni errores de consola. Capturas en `D:\git\QA-AUDITORIA\cierre-integral-20261225\t9-*`.
+
+**No validado en el navegador.**
+- La vista de error de carga de Proveedores: la cubre su prueba HTTP.
+- Las anulaciones de Cuentas por pagar: las ejecuta el e2e sobre sus propios datos.
+- Un lector de pantalla real.
+
+**Pendiente.**
+- La aceptación del propietario.
+- Un filtro «Por pagar» que junte pendientes y parciales: el servicio no lo tiene.
+- `.erp-datos { margin: 0 }` le gana al margen después del título de sección. Corregirlo cambia el espaciado de pantallas ya aceptadas, así que queda para una pasada visual propia.

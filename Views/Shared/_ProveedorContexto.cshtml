@@ -1,6 +1,7 @@
 @model ProveedorContextoViewModel
-@* Ficha de proveedor integrada: mismas pestañas y acciones en Resumen, Órdenes de compra y Cuenta corriente.
-   Todas las acciones llevan el proveedor ya elegido. *@
+@* Encabezado común de un proveedor: el mismo en Resumen, Órdenes de compra y Cuenta corriente. Todas las acciones llevan el
+   proveedor ya elegido. Una sola acción principal según el permiso (Nueva orden; si no, Registrar pago; si no, Editar
+   proveedor) y las demás en «Más» (STANDARD §4: una primaria por pantalla). *@
 @{
     var veProveedores = User.TienePermiso("proveedores", "view");
     var veOrdenes = User.TienePermiso("ordenescompra", "view");
@@ -9,85 +10,103 @@
     var registraPagos = veCuenta && User.TienePermiso("cuentasporpagar", "pay");
     var registraComprobantes = veCuenta && User.TienePermiso("cuentasporpagar", "createinvoice");
     var puedeEditar = Model.MostrarEditar && User.TienePermiso("proveedores", "update");
+    var principal = creaOrdenes ? "orden" : registraPagos ? "pago" : puedeEditar ? "editar" : null;
+    var hayMas = registraComprobantes || registraPagos || veCuenta || (puedeEditar && principal != "editar");
     string? Actual(PestanaProveedor p) => Model.Activa == p ? "page" : null;
 }
 
-<section class="proveedor-contexto card-erp-panel mb-4 p-4 pb-0" aria-labelledby="proveedor-contexto-titulo" data-proveedor-contexto>
+<section class="proveedor-contexto erp-legible card-erp-panel mb-4 p-4 pb-0" aria-labelledby="proveedor-contexto-titulo" data-proveedor-contexto>
     @if (veProveedores)
     {
-        <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-400">
-            <a asp-controller="Proveedor" asp-action="Index" class="no-underline hover:text-primary">Proveedores</a>
-            <span class="material-symbols-outlined text-xs" aria-hidden="true">chevron_right</span>
-            <span class="text-primary">@Model.Nombre</span>
+        <nav aria-label="Ruta de navegación" class="mb-2 flex flex-wrap items-center gap-2 text-slate-400">
+            <a asp-controller="Proveedor" asp-action="Index" class="erp-enlace">Proveedores</a>
+            <span class="material-symbols-outlined text-base" aria-hidden="true">chevron_right</span>
+            <span aria-current="page">@Model.Nombre</span>
         </nav>
     }
 
-    <div class="mt-2 flex flex-wrap items-center justify-between gap-3">
-        <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-2">
-                <h1 id="proveedor-contexto-titulo" class="text-xl font-black tracking-tight text-white sm:text-2xl">@Model.Nombre</h1>
-                @if (Model.Vigente.HasValue)
-                {
-                    <span class="@(Model.Vigente.Value ? "chip-erp chip-erp-success" : "chip-erp")">@(Model.Vigente.Value ? "Activo" : "Inactivo")</span>
-                }
-            </div>
+    <div class="erp-encabezado">
+        <div class="erp-encabezado__texto">
+            <h1 id="proveedor-contexto-titulo" class="erp-encabezado__titulo">@Model.Nombre</h1>
+            @if (Model.Vigente.HasValue)
+            {
+                <span class="@(Model.Vigente.Value ? "chip-erp chip-erp-success" : "chip-erp")">@(Model.Vigente.Value ? "Activo" : "Inactivo")</span>
+            }
             @if (!string.IsNullOrWhiteSpace(Model.Detalle))
             {
-                <p class="text-sm text-slate-400">@Model.Detalle</p>
+                <p class="w-full text-slate-400">@Model.Detalle</p>
             }
         </div>
 
-        <div class="flex flex-wrap items-center gap-2" data-proveedor-acciones>
-            @if (creaOrdenes)
+        <div class="erp-encabezado__acciones" data-proveedor-acciones>
+            @if (principal == "orden")
             {
-                <a asp-controller="OrdenCompra" asp-action="Create" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-primary btn-sm no-underline">
-                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_shopping_cart</span>
+                <a asp-controller="OrdenCompra" asp-action="Create" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-primary whitespace-nowrap no-underline">
+                    <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
                     Nueva orden
                 </a>
             }
-            @if (registraComprobantes)
+            else if (principal == "pago")
             {
-                <a asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-secondary btn-sm no-underline">
-                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
-                    Nuevo comprobante
-                </a>
-            }
-            @if (registraPagos)
-            {
-                <a asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-secondary btn-sm no-underline">
-                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span>
+                <a asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-primary whitespace-nowrap no-underline">
+                    <span class="material-symbols-outlined" aria-hidden="true">payments</span>
                     Registrar pago
                 </a>
             }
             @if (puedeEditar)
             {
-                <button type="button" data-proveedor-modal-action="open" data-proveedor-modal="edit" data-proveedor-id="@Model.ProveedorId"
-                        class="btn-erp-ghost btn-sm">
-                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">edit</span>
-                    Editar proveedor
-                </button>
+                if (principal == "editar")
+                {
+                    <button type="button" data-proveedor-modal-action="open" data-proveedor-modal="edit" data-proveedor-id="@Model.ProveedorId"
+                            class="btn-erp-primary whitespace-nowrap">
+                        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                        Editar proveedor
+                    </button>
+                }
             }
-            @if (veCuenta)
+            @if (hayMas)
             {
-                <details class="modulo-mas" data-modulo-mas>
-                    <summary class="btn-erp-ghost btn-sm cursor-pointer">
-                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">more_horiz</span>
-                        Más
-                    </summary>
-                    <div class="modulo-mas__menu">
-                        @if (registraPagos)
-                        {
-                            <a asp-controller="CuentaPorPagar" asp-action="Anticipar" asp-route-proveedorId="@Model.ProveedorId" class="modulo-mas__item">
-                                <span class="material-symbols-outlined" aria-hidden="true">savings</span>
-                                Registrar anticipo
-                            </a>
-                        }
-                        <a asp-controller="CuentaPorPagar" asp-action="Antiguedad" asp-route-proveedorId="@Model.ProveedorId" class="modulo-mas__item">
+                <button type="button" class="btn-erp-secondary whitespace-nowrap" popovertarget="proveedor-contexto-mas">
+                    Más <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                </button>
+                <div id="proveedor-contexto-mas" class="erp-menu" popover="auto" role="group" aria-label="Más acciones del proveedor">
+                    @if (registraComprobantes)
+                    {
+                        <a asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-proveedorId="@Model.ProveedorId" class="erp-menu__item">
+                            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                            Nuevo comprobante
+                        </a>
+                    }
+                    @if (registraPagos && principal != "pago")
+                    {
+                        <a asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@Model.ProveedorId" class="erp-menu__item">
+                            <span class="material-symbols-outlined" aria-hidden="true">payments</span>
+                            Registrar pago
+                        </a>
+                    }
+                    @if (registraPagos)
+                    {
+                        <a asp-controller="CuentaPorPagar" asp-action="Anticipar" asp-route-proveedorId="@Model.ProveedorId" class="erp-menu__item">
+                            <span class="material-symbols-outlined" aria-hidden="true">savings</span>
+                            Registrar anticipo
+                        </a>
+                    }
+                    @if (veCuenta)
+                    {
+                        <a asp-controller="CuentaPorPagar" asp-action="Antiguedad" asp-route-proveedorId="@Model.ProveedorId" class="erp-menu__item">
                             <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
                             Antigüedad de deuda
                         </a>
-                    </div>
-                </details>
+                    }
+                    @if (puedeEditar && principal != "editar")
+                    {
+                        <button type="button" data-proveedor-modal-action="open" data-proveedor-modal="edit" data-proveedor-id="@Model.ProveedorId"
+                                class="erp-menu__item">
+                            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                            Editar proveedor
+                        </button>
+                    }
+                </div>
             }
         </div>
     </div>

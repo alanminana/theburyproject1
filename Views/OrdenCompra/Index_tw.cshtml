@@ -1,498 +1,146 @@
-﻿@model TheBuryProject.ViewModels.OrdenCompraFilterViewModel
-@using TheBuryProject.Models.Enums
+﻿@model OrdenCompraListadoViewModel
 @{
-    ViewData["Title"] = "Órdenes de Compra";
-    ViewData["MetaDescription"] = "Gestión de órdenes de compra a proveedores, seguimiento de estados y recepción de mercadería.";
-    var ordenes = (ViewBag.Ordenes as IEnumerable<TheBuryProject.ViewModels.OrdenCompraViewModel>
-                   ?? Enumerable.Empty<TheBuryProject.ViewModels.OrdenCompraViewModel>()).ToList();
-    var proveedores = ViewBag.Proveedores as Microsoft.AspNetCore.Mvc.Rendering.SelectList;
-    var marcas = ViewBag.Marcas as Microsoft.AspNetCore.Mvc.Rendering.SelectList;
-    int totalOrdenes = ViewBag.TotalOrdenes ?? 0;
-    decimal totalValorizado = ViewBag.TotalValorizado ?? 0m;
+    ViewData["Title"] = "Órdenes de compra";
+    ViewData["MetaDescription"] = "Órdenes de compra a proveedores: buscar, seguir su estado y recibir la mercadería.";
+
+    var filtro = Model.Filtro;
     var permCrearOC = User.TienePermiso("ordenescompra", "create");
-    var proveedorEnContexto = Model.ProveedorId.HasValue
-        ? proveedores?.FirstOrDefault(p => p.Value == Model.ProveedorId.Value.ToString())?.Text
-        : null;
-    var permActualizarOC = User.TienePermiso("ordenescompra", "update");
-    var permRecibirOC = User.TienePermiso("ordenescompra", "receive");
-    var permCancelarOC = User.TienePermiso("ordenescompra", "cancel");
-    var orderBy = string.IsNullOrWhiteSpace(Model.OrderBy)
-        ? "fechaemision"
-        : Model.OrderBy.Trim().ToLowerInvariant();
+    // En la pestaña «Órdenes» de un proveedor, el proveedor es el contexto y no un filtro puesto por la persona.
+    var enContexto = Model.ProveedorEnContexto is not null;
+    var ordenActual = filtro.OrderBy?.Trim().ToLowerInvariant();
+    var enPanel = new[]
+    {
+        filtro.FechaDesde != null, filtro.FechaHasta != null, filtro.ProveedorId != null && !enContexto,
+        filtro.MarcaId != null, !string.IsNullOrWhiteSpace(filtro.ProductoTerm), filtro.SoloVencidas
+    }.Count(x => x);
 }
 
-
-@{
-    // En la ficha de un proveedor, ese filtro es el contexto y no un criterio puesto por el usuario: no abre el panel.
-    var hayCriterios = !string.IsNullOrEmpty(Model.SearchTerm)
-                    || (Model.ProveedorId.HasValue && proveedorEnContexto is null)
-                    || Model.MarcaId.HasValue
-                    || !string.IsNullOrEmpty(Model.ProductoTerm)
-                    || Model.Estado.HasValue
-                    || Model.FechaDesde.HasValue
-                    || Model.FechaHasta.HasValue;
-    var filtroOCExpanded = hayCriterios ? "true" : "false";
-    var filtroOCHidden   = hayCriterios ? "false" : "true";
-}
-
-@if (proveedorEnContexto is not null)
+@if (enContexto)
 {
     @* Órdenes de UN proveedor: es una pestaña de su ficha; reemplaza la barra del módulo y el título propio. *@
     ViewData["SinBarraModulo"] = true;
     <partial name="_ProveedorContexto"
-             model='new ProveedorContextoViewModel(Model.ProveedorId!.Value, proveedorEnContexto, PestanaProveedor.Ordenes)' />
-}
-else
-{
-    <h1 class="sr-only">Órdenes de Compra</h1>
+             model='new ProveedorContextoViewModel(filtro.ProveedorId!.Value, Model.ProveedorEnContexto!, PestanaProveedor.Ordenes)' />
 }
 
-@* El error queda en la página hasta que la persona sigue: ordencompra-index.js no lo descarta (solo el aviso de éxito se va solo). *@
-@if (TempData["Error"] != null)
-{
-    <div id="toast-error" role="alert" class="alert-erp alert-erp-error mb-4">
-        <span class="material-symbols-outlined" aria-hidden="true">error</span>
-        @TempData["Error"]
-    </div>
-}
+<div id="ordencompra-index" class="erp-legible erp-listado oc-listado">
+    @if (!enContexto)
+    {
+        <h1 class="sr-only">Órdenes de compra</h1>
+    }
 
-<!-- Filters -->
-<form asp-action="Index" method="get" id="form-filtros">
-    <div class="filter-panel-erp mb-4">
-        <div class="oc-filter-head">
-            <button type="button"
-                    id="btn-toggle-filtros"
-                    data-expanded="@filtroOCExpanded"
-                    aria-expanded="@filtroOCExpanded"
-                    aria-controls="filtros-body"
-                    class="oc-touch oc-filter-head__toggle flex items-center justify-between gap-3 text-left">
-                <div class="flex items-center gap-3">
-                    <span class="material-symbols-outlined text-primary text-[18px]">filter_alt</span>
-                    <div>
-                        <p class="text-xs font-bold uppercase tracking-[0.18em] text-primary">Filtros</p>
-                        <p class="oc-filter-head__hint text-sm text-slate-400">Buscá por orden, proveedor, marca, producto o fecha.</p>
+    @* El error queda en la página hasta que la persona sigue: ordencompra-index.js no lo descarta (solo el aviso de éxito se va solo). *@
+    @if (TempData["Error"] is string errorMsg)
+    {
+        <div id="toast-error" class="alert-erp alert-erp-error" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <span>@errorMsg</span>
+        </div>
+    }
+    @if (TempData["Success"] is string successMsg)
+    {
+        <div id="toast-success" class="toast-msg alert-erp alert-erp-success" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <span>@successMsg</span>
+        </div>
+    }
+
+    <section class="card-erp-panel" aria-label="Listado de órdenes de compra">
+        <div class="erp-listado__barra">
+            <form asp-action="Index" method="get" data-listado="ordenes-resultados" class="erp-listado__buscar" role="search">
+                @if (filtro.Vista != VistaOrdenesCompra.Todas)
+                {
+                    <input type="hidden" name="Vista" value="@filtro.Vista" />
+                }
+                @if (enContexto)
+                {
+                    <input type="hidden" name="ProveedorId" value="@filtro.ProveedorId" />
+                }
+                @if (filtro.Estado != null)
+                {
+                    <input type="hidden" name="Estado" value="@filtro.Estado" />
+                }
+                @if (ordenActual != null)
+                {
+                    <input type="hidden" name="OrderBy" value="@ordenActual" />
+                    <input type="hidden" name="OrderDirection" value="@filtro.OrderDirection" />
+                }
+                <label class="sr-only" for="oc-buscar">Buscar por número de orden, proveedor u observaciones</label>
+                <input id="oc-buscar" class="input-erp" type="search" name="SearchTerm" value="@filtro.SearchTerm" maxlength="100"
+                       autocomplete="off" placeholder="Número, proveedor u observaciones" />
+                <button type="submit" class="btn-erp-secondary">
+                    <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                    Buscar
+                </button>
+                <button type="button" class="btn-erp-ghost" popovertarget="oc-filtros">
+                    <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                    Más filtros@(enPanel > 0 ? $" ({enPanel})" : "")
+                </button>
+
+                <div id="oc-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">
+                    <div class="erp-campos">
+                        <div class="erp-campo">
+                            <label for="oc-filtro-desde">Emitida desde</label>
+                            <input id="oc-filtro-desde" class="input-erp" type="date" name="FechaDesde" value="@filtro.FechaDesde?.ToString("yyyy-MM-dd")" />
+                        </div>
+                        <div class="erp-campo">
+                            <label for="oc-filtro-hasta">Emitida hasta</label>
+                            <input id="oc-filtro-hasta" class="input-erp" type="date" name="FechaHasta" value="@filtro.FechaHasta?.ToString("yyyy-MM-dd")" />
+                        </div>
+                        @if (!enContexto)
+                        {
+                            <div class="erp-campo">
+                                <label for="oc-filtro-proveedor">Proveedor</label>
+                                <select id="oc-filtro-proveedor" class="select-erp" name="ProveedorId" asp-items="Model.Proveedores">
+                                    <option value="">Todos</option>
+                                </select>
+                            </div>
+                        }
+                        <div class="erp-campo">
+                            <label for="oc-filtro-marca">Marca</label>
+                            <select id="oc-filtro-marca" class="select-erp" name="MarcaId" asp-items="Model.Marcas">
+                                <option value="">Todas</option>
+                            </select>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="oc-filtro-producto">Producto</label>
+                            <input id="oc-filtro-producto" class="input-erp" type="text" name="ProductoTerm" value="@filtro.ProductoTerm" maxlength="100"
+                                   autocomplete="off" placeholder="Nombre o código" />
+                        </div>
+                        <label class="erp-opcion erp-campo--ancho">
+                            <input type="checkbox" name="SoloVencidas" value="true" checked="@filtro.SoloVencidas" />
+                            Solo las que tienen la entrega vencida
+                        </label>
+                    </div>
+                    <div class="erp-listado__filtros-pie">
+                        <button type="submit" class="btn-erp-primary">Aplicar filtros</button>
                     </div>
                 </div>
-                <div class="flex shrink-0 items-center gap-2">
-                    <span class="badge-erp badge-erp-neutral">@totalOrdenes resultado@(totalOrdenes == 1 ? "" : "s")</span>
-                    <span class="material-symbols-outlined filter-panel-erp__toggle-icon text-slate-400">expand_more</span>
-                </div>
-            </button>
-            @if (permCrearOC && proveedorEnContexto is null)
+            </form>
+
+            @* En la ficha del proveedor, «Nueva orden» ya está en su encabezado. *@
+            @if (permCrearOC && !enContexto)
             {
-                <a asp-action="Create" class="oc-touch oc-filter-head__new btn-erp-primary btn-sm no-underline shrink-0">
-                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_circle</span>
+                <a asp-action="Create" class="btn-erp-primary erp-listado__nueva">
+                    <span class="material-symbols-outlined" aria-hidden="true">add</span>
                     Nueva orden
                 </a>
             }
         </div>
 
-        <div id="filtros-body" class="filter-panel-erp__body" data-hidden="@filtroOCHidden">
-        <div class="filter-panel-erp__inner">
-        <!-- Fila 1: búsqueda + proveedor + estado -->
-        <div class="grid grid-cols-1 gap-4 pt-4 md:grid-cols-12">
-            <div class="md:col-span-5">
-                <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Búsqueda rápida</label>
-                <div class="relative">
-                    <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">search</span>
-                    <input type="text" name="SearchTerm" value="@Model.SearchTerm"
-                           aria-label="Buscar por Nº de orden o referencia"
-                           class="w-full rounded-lg border border-slate-700 bg-slate-900 py-2 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50"
-                           placeholder="Nº de orden o referencia..." />
-                </div>
-            </div>
-            <div class="md:col-span-4">
-                <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Proveedor</label>
-                <select name="ProveedorId"
-                        aria-label="Proveedor"
-                        class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50">
-                    <option value="">Todos</option>
-                    @if (proveedores != null)
-                    {
-                        @foreach (var p in proveedores)
-                        {
-                            <option value="@p.Value" selected="@(p.Value == Model.ProveedorId?.ToString())">@p.Text</option>
-                        }
-                    }
-                </select>
-            </div>
-            <div class="md:col-span-3">
-                <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Estado</label>
-                <select name="Estado"
-                        aria-label="Estado de orden"
-                        class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50">
-                    <option value="">Cualquier estado</option>
-                    <option value="@EstadoOrdenCompra.Borrador" selected="@(Model.Estado == EstadoOrdenCompra.Borrador)">Borrador</option>
-                    <option value="@EstadoOrdenCompra.Enviada" selected="@(Model.Estado == EstadoOrdenCompra.Enviada)">Enviada</option>
-                    <option value="@EstadoOrdenCompra.Confirmada" selected="@(Model.Estado == EstadoOrdenCompra.Confirmada)">Confirmada</option>
-                    <option value="@EstadoOrdenCompra.EnTransito" selected="@(Model.Estado == EstadoOrdenCompra.EnTransito)">En tránsito</option>
-                    <option value="@EstadoOrdenCompra.Recibida" selected="@(Model.Estado == EstadoOrdenCompra.Recibida)">Recibida</option>
-                    <option value="@EstadoOrdenCompra.Cancelada" selected="@(Model.Estado == EstadoOrdenCompra.Cancelada)">Cancelada</option>
-                </select>
-            </div>
-        </div>
-        <!-- Fila 1b: marca + producto -->
-        <div class="mt-4 grid grid-cols-1 gap-4 md:grid-cols-12">
-            <div class="md:col-span-5">
-                <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Marca</label>
-                <select name="MarcaId"
-                        aria-label="Marca"
-                        class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50">
-                    <option value="">Todas</option>
-                    @if (marcas != null)
-                    {
-                        @foreach (var m in marcas)
-                        {
-                            <option value="@m.Value" selected="@(m.Value == Model.MarcaId?.ToString())">@m.Text</option>
-                        }
-                    }
-                </select>
-            </div>
-            <div class="md:col-span-7">
-                <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Producto</label>
-                <div class="relative">
-                    <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">inventory_2</span>
-                    <input type="text" name="ProductoTerm" value="@Model.ProductoTerm"
-                           aria-label="Buscar por producto"
-                           class="w-full rounded-lg border border-slate-700 bg-slate-900 py-2 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50"
-                           placeholder="Nombre o código de producto..." />
-                </div>
-            </div>
-        </div>
-        <!-- Fila 2: ordenar + dirección + fechas + botones -->
-        <div class="mt-4 grid grid-cols-1 gap-4 border-t border-slate-800 pt-4 md:grid-cols-12">
-            <div class="md:col-span-3">
-                <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Ordenar por</label>
-                <select name="OrderBy"
-                        aria-label="Ordenar por"
-                        class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50">
-                    <option value="fechaemision" selected="@(orderBy == "fechaemision")">Fecha Emisión</option>
-                    <option value="numero" selected="@(orderBy == "numero")">Nº Orden</option>
-                    <option value="proveedor" selected="@(orderBy == "proveedor")">Proveedor</option>
-                    <option value="estado" selected="@(orderBy == "estado")">Estado</option>
-                    <option value="total" selected="@(orderBy == "total")">Total</option>
-                </select>
-            </div>
-            <div class="md:col-span-3">
-                <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Dirección</label>
-                <select name="OrderDirection"
-                        aria-label="Dirección de orden"
-                        class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50">
-                    <option value="desc" selected="@(Model.OrderDirection == "desc")">Descendente</option>
-                    <option value="asc" selected="@(Model.OrderDirection == "asc")">Ascendente</option>
-                </select>
-            </div>
-            <div class="md:col-span-3">
-                <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Desde</label>
-                <input type="date" name="FechaDesde" value="@Model.FechaDesde?.ToString("yyyy-MM-dd")"
-                       aria-label="Fecha desde"
-                       class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50" />
-            </div>
-            <div class="md:col-span-3">
-                <label class="mb-2 block text-xs font-bold uppercase tracking-wider text-slate-400">Hasta</label>
-                <input type="date" name="FechaHasta" value="@Model.FechaHasta?.ToString("yyyy-MM-dd")"
-                       aria-label="Fecha hasta"
-                       class="w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-white transition-colors focus:border-primary focus:ring-2 focus:ring-primary/50" />
-            </div>
-            <div class="flex items-end gap-2 md:col-span-12 md:justify-end xl:col-span-3">
-                <button type="submit" class="inline-flex oc-touch flex-1 items-center justify-center rounded-xl bg-primary px-6 text-sm md:flex-none md:px-10 xl:flex-1 xl:px-6 font-bold text-white transition-colors hover:bg-primary/90">Buscar</button>
-                <a asp-action="Index" class="inline-flex oc-touch items-center justify-center rounded-xl border border-slate-700 px-3 text-slate-400 transition-colors hover:bg-slate-800 no-underline" title="Limpiar filtros">
-                    <span class="material-symbols-outlined">filter_alt_off</span>
-                </a>
-            </div>
-        </div>
-        </div>@* /filter-panel-erp__inner *@
-        </div>@* /filtros-body *@
-    </div>
-</form>
-
-<!-- Table -->
-<section class="mb-4"
-         data-oc-scroll
-         style="--oc-scroll-fade-light: color-mix(in srgb, var(--pal-neutral-50) 98%, transparent); --oc-scroll-fade-dark: color-mix(in srgb, var(--pal-neutral-925) 95%, transparent);">
-    <div data-oc-scroll-hint
-         class="mb-3 flex items-center justify-between gap-3 rounded-lg border bg-slate-100/80 px-3 py-2 text-xs text-slate-600 border-slate-700 bg-slate-800/60 text-slate-300 lg:hidden"
-         hidden>
-        <div class="flex items-center gap-2 font-semibold">
-            <span class="material-symbols-outlined text-base text-primary" aria-hidden="true">swipe</span>
-            <span id="ordencompra-scroll-hint-text">Deslizá la tabla para ver más columnas</span>
-        </div>
-        <span class="rounded-full px-2 py-1 text-[11px] font-bold uppercase tracking-wide text-slate-500 bg-slate-900/80 text-slate-400">
-            Scroll horizontal
-        </span>
-    </div>
-
-    <div class="relative" data-oc-scroll-shell>
-        <div data-oc-scroll-fade="left"
-             class="pointer-events-none absolute inset-y-0 left-0 z-10 w-5"
-             hidden></div>
-        <div data-oc-scroll-fade="right"
-             class="pointer-events-none absolute inset-y-0 right-0 z-10 w-8"
-             hidden></div>
-
-        <div data-oc-scroll-region
-             class="table-erp-wrapper focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:ring-offset-2 focus-visible:ring-offset-background-dark"
-             role="region"
-             aria-label="Tabla de órdenes de compra"
-             aria-describedby="ordencompra-scroll-hint-text"
-             tabindex="0">
-    @if (ordenes.Any())
-    {
-    <table data-erp-cards data-oc-scroll-table class="oc-list w-full text-left border-collapse">
-        <thead>
-            <tr class="border-b border-slate-800">
-                <th scope="col" data-card="title" class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Orden</th>
-                <th scope="col" class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Proveedor y marcas</th>
-                <th scope="col" data-card="half" class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Estado y entrega</th>
-                <th scope="col" data-card="half" class="px-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400">Total y recibido</th>
-                <th scope="col" data-card="actions" class="pl-3 pr-3 py-3 text-xs font-bold uppercase tracking-wider text-slate-400 text-right">Acciones</th>
-            </tr>
-        </thead>
-        <tbody class="divide-y divide-slate-800">
-            @foreach (var o in ordenes)
-            {
-                var puedeRecepcionar = o.Estado == EstadoOrdenCompra.Confirmada || o.Estado == EstadoOrdenCompra.EnTransito;
-                EstadoOrdenCompra? siguienteEstado = o.Estado switch
-                {
-                    EstadoOrdenCompra.Borrador => EstadoOrdenCompra.Enviada,
-                    EstadoOrdenCompra.Enviada => EstadoOrdenCompra.Confirmada,
-                    EstadoOrdenCompra.Confirmada => EstadoOrdenCompra.EnTransito,
-                    _ => null
-                };
-                var puedeEliminar = o.Estado != EstadoOrdenCompra.Recibida && o.Estado != EstadoOrdenCompra.EnTransito;
-                var entregaVencida = o.FechaEntregaEstimada.HasValue
-                    && o.FechaEntregaEstimada.Value.Date < Reloj.HoyComercial()
-                    && (o.Estado == EstadoOrdenCompra.Enviada || o.Estado == EstadoOrdenCompra.Confirmada || o.Estado == EstadoOrdenCompra.EnTransito);
-
-                <tr class="hover:bg-slate-800/50 transition-colors">
-                    <td class="px-3 py-3">
-                        <a asp-action="Details" asp-route-id="@o.Id" class="oc-list__numero font-bold text-primary no-underline hover:underline whitespace-nowrap">@o.Numero</a>
-                        <span data-oc-wrap class="block text-xs text-slate-400 whitespace-nowrap">Emitida @o.FechaEmision.ToString("dd/MM/yyyy")</span>
-                    </td>
-                    <td class="px-3 py-3">
-                        <span class="block font-medium">@o.ProveedorNombre</span>
-                        <span class="block text-xs text-slate-400">@(string.IsNullOrWhiteSpace(o.MarcasResumen) ? "Sin marcas" : o.MarcasResumen)</span>
-                    </td>
-                    <td class="px-3 py-3">
-                        <span class="@OrdenCompraUiHelper.EstadoBadgeClass(o.Estado) whitespace-nowrap">
-                            @OrdenCompraUiHelper.EstadoNombre(o.Estado)
-                        </span>
-                        <span class="mt-1 block text-xs whitespace-nowrap @(entregaVencida ? "text-rose-300 font-semibold" : "text-slate-400")">
-                            @(o.FechaEntregaEstimada.HasValue ? $"Entrega {o.FechaEntregaEstimada.Value:dd/MM/yyyy}" : "Sin fecha de entrega")
-                        </span>
-                        @if (entregaVencida)
-                        {
-                            <span class="inline-flex items-center gap-1 text-xs font-bold uppercase tracking-wide text-rose-300">
-                                <span class="material-symbols-outlined text-[14px]" aria-hidden="true">schedule</span>
-                                Vencida
-                            </span>
-                        }
-                    </td>
-                    <td class="px-3 py-3 align-top">
-                        <span class="block font-bold whitespace-nowrap">$@o.Total.ToString("N2")</span>
-                        <details class="oc-items-details text-xs">
-                            <summary class="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap text-slate-400"
-                                     aria-label="Ver productos solicitados: @o.TotalRecibido de @o.TotalItems recibidos">
-                                <span>@o.TotalRecibido de @o.TotalItems recibidos</span>
-                                <span class="material-symbols-outlined text-[18px] oc-items-details__icon" aria-hidden="true">expand_more</span>
-                            </summary>
-                            <ul class="mt-2 space-y-1.5 border-l border-slate-700 pl-3 text-xs">
-                                @foreach (var d in o.Detalles)
-                                {
-                                    <li class="flex items-start justify-between gap-3">
-                                        <span class="min-w-0 break-words text-slate-300">
-                                            @(d.ProductoNombre ?? "Producto")
-                                            @if (!string.IsNullOrWhiteSpace(d.ProductoCodigo))
-                                            {
-                                                <span class="block text-slate-400">@d.ProductoCodigo</span>
-                                            }
-                                        </span>
-                                        <span class="shrink-0 whitespace-nowrap font-semibold @(d.CantidadRecibida >= d.Cantidad ? "text-emerald-300" : "text-slate-200")">@d.CantidadRecibida de @d.Cantidad</span>
-                                    </li>
-                                }
-                            </ul>
-                        </details>
-                    </td>
-                    <td class="pl-3 pr-3 py-3 text-right">
-                        <div class="oc-actions">
-                            <a asp-action="Details" asp-route-id="@o.Id"
-                               class="row-action row-action--primary no-underline"
-                               aria-label="Ver detalle de la orden"
-                               title="Ver detalle">
-                                <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
-                                <span class="row-action__label">Ver</span>
-                            </a>
-                            @if (permActualizarOC)
-                            {
-                                if (o.Estado == EstadoOrdenCompra.Borrador || o.Estado == EstadoOrdenCompra.Enviada)
-                                {
-                                    <a asp-action="Edit" asp-route-id="@o.Id"
-                                       class="row-action row-action--primary no-underline"
-                                       aria-label="Editar orden"
-                                       title="Editar orden">
-                                        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
-                                        <span class="row-action__label">Editar</span>
-                                    </a>
-                                }
-                                else
-                                {
-                                    <button type="button" disabled
-                                            class="row-action row-action--disabled"
-                                            aria-label="Editar no disponible"
-                                            title="Solo se pueden editar órdenes en estado Borrador o Enviada">
-                                        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
-                                        <span class="row-action__label">Editar</span>
-                                    </button>
-                                }
-                            }
-                            @if (permActualizarOC)
-                            {
-                                if (siguienteEstado is { } sig)
-                                {
-                                    // El circuito solo avanza (OrdenCompraTransiciones): el aviso no promete volver atrás. Desde Enviada,
-                                    // Confirmada o En tránsito la orden se puede cancelar en su detalle, pero solo con el permiso de cancelar.
-                                    var accionAvance = $"Marcar como {OrdenCompraUiHelper.EstadoNombre(sig).ToLowerInvariant()}";
-                                    var salidaAvance = permCancelarOC ? "Si te equivocaste, podés cancelarla desde el detalle de la orden." : "";
-                                    <form asp-action="CambiarEstado" method="post" class="inline-flex" data-prevent-double-submit data-confirm-tone="primary"
-                                          data-confirm-title="@accionAvance"
-                                          data-confirm-label="@accionAvance"
-                                          data-confirm-message="La orden @o.Numero pasa de @OrdenCompraUiHelper.EstadoNombre(o.Estado) a @OrdenCompraUiHelper.EstadoNombre(sig). Los estados solo avanzan: después no se puede volver al anterior. @salidaAvance">
-                                        <input type="hidden" name="id" value="@o.Id" />
-                                        <input type="hidden" name="nuevoEstado" value="@((int)sig)" />
-                                        <input type="hidden" name="desdeIndex" value="true" />
-                                        <button type="submit"
-                                                class="row-action row-action--primary"
-                                                aria-label="Avanzar envío a @OrdenCompraUiHelper.EstadoNombre(sig)"
-                                                title="Avanzar envío: pasar a @OrdenCompraUiHelper.EstadoNombre(sig)">
-                                            <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
-                                            <span class="row-action__label">Envío</span>
-                                        </button>
-                                    </form>
-                                }
-                                else
-                                {
-                                    <button type="button" disabled
-                                            class="row-action row-action--disabled"
-                                            aria-label="Envío no disponible"
-                                            title="El envío ya no se puede avanzar en este estado">
-                                        <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
-                                        <span class="row-action__label">Envío</span>
-                                    </button>
-                                }
-                            }
-                            @if (permRecibirOC)
-                            {
-                                if (puedeRecepcionar)
-                                {
-                                    <a asp-action="Recepcionar" asp-route-id="@o.Id"
-                                       class="row-action row-action--warning no-underline"
-                                       aria-label="Recibir mercadería"
-                                       title="Recibir mercadería">
-                                        <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
-                                        <span class="row-action__label">Recibir</span>
-                                    </a>
-                                }
-                                else
-                                {
-                                    <button type="button" disabled
-                                            class="row-action row-action--disabled"
-                                            aria-label="Recepción no disponible"
-                                            title="Solo se puede recepcionar en estado Confirmada o En tránsito">
-                                        <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
-                                        <span class="row-action__label">Recibir</span>
-                                    </button>
-                                }
-                            }
-                            @if (!permCancelarOC)
-                            {
-                            }
-                            else if (puedeEliminar)
-                            {
-                                <a asp-action="Delete" asp-route-id="@o.Id"
-                                   class="row-action row-action--danger no-underline"
-                                   aria-label="Eliminar orden"
-                                   title="Eliminar">
-                                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                                    <span class="row-action__label">Eliminar</span>
-                                </a>
-                            }
-                            else
-                            {
-                                <button type="button" disabled
-                                        class="row-action row-action--disabled"
-                                        aria-label="Eliminar no disponible"
-                                        title="No se puede eliminar una orden en tránsito o recibida">
-                                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                                    <span class="row-action__label">Eliminar</span>
-                                </button>
-                            }
-                        </div>
-                    </td>
-                </tr>
-            }
-        </tbody>
-    </table>
-    }
-
-    <!-- Empty State -->
-    @if (!ordenes.Any())
-    {
-        var soloProveedor = proveedorEnContexto is not null && !hayCriterios;
-        var sinOrdenes = !hayCriterios;
-        <div class="flex flex-col items-center justify-center py-12 px-6 text-center">
-            <div class="w-16 h-16 bg-slate-800 rounded-full flex items-center justify-center mb-4">
-                <span class="material-symbols-outlined text-slate-400 text-3xl" aria-hidden="true">@(sinOrdenes ? "shopping_cart" : "search_off")</span>
-            </div>
-            @if (sinOrdenes)
-            {
-                <h2 class="text-lg font-bold text-white">@(soloProveedor ? "Este proveedor todavía no tiene órdenes" : "Todavía no hay órdenes de compra")</h2>
-                <p class="text-slate-400 max-w-xs mt-1">Cuando registres una orden vas a ver acá su estado, entrega y recepción.</p>
-                @if (permCrearOC)
-                {
-                    <a asp-action="Create" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-primary mt-5 no-underline">
-                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">add_circle</span>
-                        Crear la primera orden
-                    </a>
-                }
-            }
-            else
-            {
-                <h2 class="text-lg font-bold text-white">No se encontraron órdenes</h2>
-                <p class="text-slate-400 max-w-xs mt-1">Ninguna orden de compra coincide con los filtros aplicados.</p>
-                <a asp-action="Index" class="btn-erp-secondary mt-5 no-underline">
-                    <span class="material-symbols-outlined text-[18px]" aria-hidden="true">filter_alt_off</span>
-                    Limpiar filtros
-                </a>
-            }
-        </div>
-    }
+        @* Al buscar se vuelve a pedir solo esta región (?parcial=true, erp-listado.js). *@
+        <partial name="_OrdenesResultados" />
+    </section>
 </div>
-    </div>
-</section>
 
-<!-- Footer -->
-<footer class="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl border border-slate-800 bg-slate-900/80 px-4 py-2.5 text-sm">
-    <div class="flex flex-wrap items-center gap-x-6 gap-y-1">
-        <span class="text-slate-400">Total órdenes <span class="ml-1 font-black text-white">@totalOrdenes.ToString("N0")</span></span>
-        <span class="text-slate-400">Total valorizado <span class="ml-1 font-black text-primary">$@totalValorizado.ToString("N2")</span></span>
-    </div>
-    <span class="text-slate-400">Mostrando <span class="font-semibold text-white">@ordenes.Count</span> órdenes</span>
-</footer>
-
-@if (TempData["Success"] != null)
-{
-    <div id="toast-success" role="status" class="fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3 rounded-lg bg-emerald-600 text-white shadow-xl text-sm font-semibold animate-fade-in">
-        <span class="material-symbols-outlined text-lg">check_circle</span>
-        @TempData["Success"]
-    </div>
-}
+<partial name="_AyudaOrdenCompra" />
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <partial name="_OrdenCompraModuleStyles" />
 }
 
 @section Scripts {
-    <script src="~/js/module-index.js" asp-append-version="true"></script>
-    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
+    <script src="~/js/erp-listado.js" asp-append-version="true"></script>
     <script src="~/js/ordencompra-index.js" asp-append-version="true"></script>
 }

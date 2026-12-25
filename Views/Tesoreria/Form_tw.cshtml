@@ -1,74 +1,117 @@
 @model TheBuryProject.ViewModels.OrigenFondosFormViewModel
 @using TheBuryProject.Models.Enums
+@* T02 Origen de fondos: nombre, tipo y código a la vista; orden y descripción plegados en «Opciones avanzadas». D10 B: el código
+   sigue siendo obligatorio (lo exige el servidor y lo usan los listados), con una ayuda más clara. Conserva RowVersion. *@
 @{
     var d = Model.Datos;
     ViewData["Title"] = Model.EsEdicion ? "Editar origen de fondos" : "Nuevo origen de fondos";
+    var tipos = new (TipoOrigenFondos Valor, string Nombre)[]
+    {
+        (TipoOrigenFondos.Efectivo, "Efectivo"),
+        (TipoOrigenFondos.CuentaBancaria, "Cuenta bancaria"),
+        (TipoOrigenFondos.Otro, "Otro")
+    };
+    var avanzadasAbiertas = d.Orden != 0 || !string.IsNullOrWhiteSpace(d.Descripcion);
 }
 
-<partial name="~/Views/CuentaPorPagar/_CxpAlertas.cshtml" />
+<div class="erp-legible grid gap-4">
+    <partial name="~/Views/CuentaPorPagar/_CxpAlertas.cshtml" />
 
-<section class="card-erp-panel mb-4 p-4">
-    <nav aria-label="Breadcrumb" class="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-slate-400">
-        <a asp-action="Index" class="no-underline hover:text-primary">Tesorería</a>
-        <span class="material-symbols-outlined text-xs" aria-hidden="true">chevron_right</span>
-        <span class="text-primary">@ViewData["Title"]</span>
-    </nav>
-    <h1 class="mt-2 text-lg font-bold tracking-tight text-white">@ViewData["Title"]</h1>
-    <p class="mt-1 text-sm text-slate-400">De dónde sale el dinero de los pagos y anticipos a proveedores (efectivo administrativo, una cuenta bancaria…). No es una caja de ventas y no lleva saldo.</p>
-</section>
+    <header class="erp-seccion">
+        <nav aria-label="Ruta de navegación" class="flex flex-wrap items-center gap-2 text-slate-400">
+            <a asp-action="Index" class="erp-enlace">Tesorería</a>
+            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+            <span aria-current="page">@ViewData["Title"]</span>
+        </nav>
+        <div class="erp-encabezado mt-2">
+            <div class="erp-encabezado__texto">
+                <h1 class="erp-encabezado__titulo">@ViewData["Title"]</h1>
+            </div>
+        </div>
+        <p class="mt-2">De dónde sale el dinero de los pagos y anticipos a proveedores: efectivo administrativo, una cuenta bancaria… No es una caja de ventas y no lleva saldo.</p>
+    </header>
 
-<form asp-action="Guardar" method="post" data-prevent-double-submit class="card-erp-panel space-y-4 p-4" aria-label="Origen de fondos">
-    @if (Model.EsEdicion)
-    {
-        <input type="hidden" name="Id" value="@d.Id" />
-        <input type="hidden" name="RowVersion" value="@(d.RowVersion is null ? "" : Convert.ToBase64String(d.RowVersion))" />
-    }
-    <div class="grid grid-cols-1 gap-4 md:grid-cols-12">
-        <div class="md:col-span-3">
-            <label class="@CuentaPorPagarUiHelper.LabelClass" for="Codigo">Código</label>
-            <input id="Codigo" name="Codigo" type="text" maxlength="30" required autocomplete="off" aria-describedby="tes-codigo-ayuda"
-                   value="@d.Codigo" class="@CuentaPorPagarUiHelper.InputClass" />
-            <p id="tes-codigo-ayuda" class="mt-1 text-xs text-slate-400">Único. Letras, números, guion y guion bajo.</p>
+    <form asp-action="Guardar" method="post" data-prevent-double-submit data-cxp-errores aria-label="Origen de fondos" class="grid gap-4">
+        @if (Model.EsEdicion)
+        {
+            <input type="hidden" name="Id" value="@d.Id" />
+            <input type="hidden" name="RowVersion" value="@(d.RowVersion is null ? "" : Convert.ToBase64String(d.RowVersion))" />
+        }
+
+        <section class="erp-seccion max-w-3xl" aria-labelledby="tes-datos">
+            <h2 id="tes-datos" class="erp-seccion__titulo">Datos del origen</h2>
+            <div class="grid gap-4">
+                <div class="erp-campo">
+                    <label for="Nombre">Nombre</label>
+                    <input id="Nombre" name="Nombre" type="text" maxlength="100" required value="@d.Nombre" class="input-erp"
+                           aria-describedby="tes-nombre-ayuda" />
+                    <p id="tes-nombre-ayuda" class="erp-campo__ayuda">Como aparece al registrar un pago. Por ejemplo: Banco Nación cuenta corriente.</p>
+                </div>
+
+                <fieldset class="erp-campo">
+                    <legend class="erp-campo__etiqueta mb-2">Tipo</legend>
+                    <div class="flex flex-wrap gap-x-6">
+                        @foreach (var t in tipos)
+                        {
+                            <label class="erp-opcion">
+                                <input type="radio" id="Tipo-@((int)t.Valor)" name="Tipo" value="@((int)t.Valor)" checked="@(d.Tipo == t.Valor)" />
+                                @t.Nombre
+                            </label>
+                        }
+                    </div>
+                </fieldset>
+
+                <div class="erp-campo max-w-md">
+                    <label for="Codigo">Código</label>
+                    <input id="Codigo" name="Codigo" type="text" maxlength="30" required autocomplete="off" aria-describedby="tes-codigo-ayuda"
+                           value="@d.Codigo" class="input-erp" />
+                    <p id="tes-codigo-ayuda" class="erp-campo__ayuda">Una abreviatura corta que no repita otro origen, por ejemplo BNA-CC. Usá letras, números, guion o guion bajo, sin espacios.</p>
+                </div>
+
+                <details class="erp-seccion" open="@avanzadasAbiertas">
+                    <summary class="erp-seccion__resumen cursor-pointer font-semibold">Opciones avanzadas</summary>
+                    <div class="erp-seccion__cuerpo grid gap-4">
+                        <div class="erp-campo max-w-xs">
+                            <label for="Orden">Orden en las listas</label>
+                            <input id="Orden" name="Orden" type="number" min="0" max="9999" value="@d.Orden" class="input-erp" aria-describedby="tes-orden-ayuda" />
+                            <p id="tes-orden-ayuda" class="erp-campo__ayuda">Los números más bajos aparecen primero.</p>
+                        </div>
+                        <div class="erp-campo">
+                            <label for="Descripcion">Descripción (opcional)</label>
+                            <input id="Descripcion" name="Descripcion" type="text" maxlength="500" value="@d.Descripcion" class="input-erp" />
+                        </div>
+                    </div>
+                </details>
+
+                <div>
+                    <label class="erp-opcion" for="Activo">
+                        <input id="Activo" name="Activo" type="checkbox" value="true" checked="@d.Activo" />
+                        Activo: se ofrece para nuevos pagos y anticipos
+                    </label>
+                    <input type="hidden" name="Activo" value="false" />
+                    @if (Model.Movimientos > 0)
+                    {
+                        <p class="erp-campo__ayuda">Tiene @Model.Movimientos movimiento@(Model.Movimientos == 1 ? "" : "s"): no se puede eliminar, solo desactivar.</p>
+                    }
+                </div>
+            </div>
+        </section>
+
+        <div class="erp-barra-accion">
+            <p>@(Model.EsEdicion ? "Los cambios se ven en los próximos pagos y anticipos." : "El origen queda disponible para pagos y anticipos.")</p>
+            <div class="erp-barra-accion__botones">
+                <a asp-action="Index" class="btn-erp-ghost">Cancelar</a>
+                <button type="submit" class="btn-erp-primary">
+                    <span class="material-symbols-outlined" aria-hidden="true">save</span>
+                    Guardar
+                </button>
+            </div>
         </div>
-        <div class="md:col-span-5">
-            <label class="@CuentaPorPagarUiHelper.LabelClass" for="Nombre">Nombre</label>
-            <input id="Nombre" name="Nombre" type="text" maxlength="100" required value="@d.Nombre" class="@CuentaPorPagarUiHelper.InputClass" />
-        </div>
-        <div class="md:col-span-2">
-            <label class="@CuentaPorPagarUiHelper.LabelClass" for="Tipo">Tipo</label>
-            <select id="Tipo" name="Tipo" class="@CuentaPorPagarUiHelper.InputClass">
-                <option value="@((int)TipoOrigenFondos.Efectivo)" selected="@(d.Tipo == TipoOrigenFondos.Efectivo)">Efectivo</option>
-                <option value="@((int)TipoOrigenFondos.CuentaBancaria)" selected="@(d.Tipo == TipoOrigenFondos.CuentaBancaria)">Cuenta bancaria</option>
-                <option value="@((int)TipoOrigenFondos.Otro)" selected="@(d.Tipo == TipoOrigenFondos.Otro)">Otro</option>
-            </select>
-        </div>
-        <div class="md:col-span-2">
-            <label class="@CuentaPorPagarUiHelper.LabelClass" for="Orden">Orden</label>
-            <input id="Orden" name="Orden" type="number" min="0" max="9999" value="@d.Orden" class="@CuentaPorPagarUiHelper.InputClass" />
-        </div>
-        <div class="md:col-span-12">
-            <label class="@CuentaPorPagarUiHelper.LabelClass" for="Descripcion">Descripción (opcional)</label>
-            <input id="Descripcion" name="Descripcion" type="text" maxlength="500" value="@d.Descripcion" class="@CuentaPorPagarUiHelper.InputClass" />
-        </div>
-        <div class="md:col-span-12">
-            <label class="flex items-center gap-2 text-sm text-slate-200" for="Activo">
-                <input id="Activo" name="Activo" type="checkbox" value="true" checked="@d.Activo" class="size-4 rounded border-slate-600 bg-slate-900" />
-                Activo (se ofrece para nuevos pagos y anticipos)
-            </label>
-            <input type="hidden" name="Activo" value="false" />
-            @if (Model.Movimientos > 0)
-            {
-                <p class="mt-1 text-xs text-slate-400">Tiene @Model.Movimientos movimiento@(Model.Movimientos == 1 ? "" : "s"): no se puede eliminar, solo desactivar.</p>
-            }
-        </div>
-    </div>
-    <div class="flex justify-end gap-2">
-        <a asp-action="Index" class="btn-erp-ghost btn-sm no-underline">Cancelar</a>
-        <button type="submit" class="btn-erp-primary btn-sm">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">save</span>
-            Guardar
-        </button>
-    </div>
-</form>
+    </form>
+</div>
 
 <partial name="~/Views/Tesoreria/_AyudaTesoreria.cshtml" />
+
+@section Scripts {
+    <script src="~/js/cuenta-por-pagar-errores.js" asp-append-version="true"></script>
+}
