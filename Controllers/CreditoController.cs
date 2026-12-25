@@ -1539,57 +1539,8 @@ namespace TheBuryProject.Controllers
 
         #endregion
 
-        #region Eliminar
-
-        // GET: Credito/Delete/5
-        public async Task<IActionResult> Delete(int id, string? returnUrl = null)
-        {
-            try
-            {
-                ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
-
-                var credito = await _creditoService.GetByIdAsync(id);
-                if (credito == null)
-                {
-                    TempData["Error"] = "Crédito no encontrado";
-                    return RedirectToAction(nameof(Index));
-                }
-
-                ViewData["MotivoBajaNoPermitida"] = await _creditoService.ObtenerMotivoBajaNoPermitidaAsync(id);
-                return View("Delete_tw", credito);
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al cargar crédito para eliminar: {Id}", id);
-                TempData["Error"] = "Error al cargar el crédito";
-                return RedirectToAction(nameof(Index));
-            }
-        }
-
-        // POST: Credito/Delete/5
-        [HttpPost, ActionName("Delete")]
-        [ValidateAntiForgeryToken]
-        [PermisoRequerido(Modulo = "creditos", Accion = "delete")]
-        public async Task<IActionResult> DeleteConfirmed(int id, string? returnUrl = null)
-        {
-            try
-            {
-                var resultado = await _creditoService.DeleteAsync(id);
-                if (resultado)
-                    TempData["Success"] = "Crédito eliminado exitosamente";
-                else
-                    TempData["Error"] = "No se pudo eliminar el crédito";
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al eliminar crédito: {Id}", id);
-                TempData["Error"] = "Error al eliminar el crédito: " + ex.Message;
-            }
-
-            return this.RedirectToReturnUrlOrIndex(returnUrl);
-        }
-
-        #endregion
+        // DEF-006: la baja de créditos (Delete GET/POST y Delete_tw) se retiró: ninguna pantalla la enlazaba y la anulación de un
+        // crédito sigue su circuito (cancelar la venta o el crédito). El permiso creditos.delete queda sembrado y sin uso.
 
         #region Pagar / Adelantar cuota
 

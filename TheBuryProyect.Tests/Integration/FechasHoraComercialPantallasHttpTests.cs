@@ -354,10 +354,6 @@ public class FechasHoraComercialPantallasHttpTests(CustomWebApplicationFactory f
         Assert.Contains($"Solicitado {Dia}", detalle);
         SinUtc(detalle);
 
-        var baja = await HtmlAsync($"/Credito/Delete/{creditoId}");
-        Assert.Contains($"<dt>Fecha solicitud</dt><dd>{Dia}</dd>", baja);
-        SinUtc(baja);
-
         var ficha = await HtmlAsync($"/Cliente/Details/{clienteId}");
         Assert.Contains($"mt-1\">{Dia}</div>", ficha);                     // última venta
         Assert.Contains($"Alta {Dia}", ficha);                             // garante
