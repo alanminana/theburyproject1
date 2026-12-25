@@ -152,11 +152,12 @@ namespace TheBuryProject.Controllers
 
             try
             {
-                await AuditarDatosRealesAsync(AccionAuditoriaVistaPrevia, plantillaId, evento, ventaId, pagoCuotaId, cotizacionId, agrupar: true);
                 var preview = await _config.PrevisualizarAsync(
                     contenido ?? string.Empty, variablesRequeridas,
                     string.IsNullOrWhiteSpace(evento) ? EventosDocumentales.ContratoCreditoSolicitado : evento,
                     ventaId, pagoCuotaId, cotizacionId);
+                if (preview.UsaDatosReales)
+                    await AuditarDatosRealesAsync(AccionAuditoriaVistaPrevia, plantillaId, evento, ventaId, pagoCuotaId, cotizacionId, agrupar: true);
 
                 return Json(new
                 {
@@ -193,7 +194,8 @@ namespace TheBuryProject.Controllers
                    "Podés usar los datos de ejemplo.";
         }
 
-        // SEG-004: quién (el usuario del evento), qué plantilla y qué operación. La vista previa en vivo se agrupa por usuario, plantilla y
+        // SEG-004: quién (el usuario del evento), qué plantilla y qué operación; solo si la vista previa mostró datos reales (una operación
+        // inexistente o que no se pudo leer cae en los datos de ejemplo y no se audita). La vista previa en vivo se agrupa por usuario, plantilla y
         // operación (la clave de agrupación no incluye al usuario, por eso va en la entidad); el PDF se pide con un clic y se audita siempre.
         private async Task AuditarDatosRealesAsync(string accion, int? plantillaId, string? evento, int? ventaId, int? pagoCuotaId, int? cotizacionId,
             bool agrupar)
@@ -254,11 +256,12 @@ namespace TheBuryProject.Controllers
 
             try
             {
-                await AuditarDatosRealesAsync(AccionAuditoriaVistaPreviaPdf, plantillaId, evento, ventaId, pagoCuotaId, cotizacionId, agrupar: false);
                 var preview = await _config.PrevisualizarAsync(
                     contenido ?? string.Empty, variablesRequeridas,
                     string.IsNullOrWhiteSpace(evento) ? EventosDocumentales.ContratoCreditoSolicitado : evento,
                     ventaId, pagoCuotaId, cotizacionId);
+                if (preview.UsaDatosReales)
+                    await AuditarDatosRealesAsync(AccionAuditoriaVistaPreviaPdf, plantillaId, evento, ventaId, pagoCuotaId, cotizacionId, agrupar: false);
 
                 var documento = new DocumentoGenerado
                 {
