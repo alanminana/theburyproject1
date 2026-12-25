@@ -13,9 +13,6 @@ namespace TheBuryProject.Services
     /// </summary>
     public class MercadoLibreDashboardService : IMercadoLibreDashboardService
     {
-        // Umbral de reintentos de webhook a partir del cual se consideran agotados.
-        private const int ReintentosAgotadosUmbral = 5;
-
         // Tamaño de las listas "recientes" del dashboard.
         private const int TopRecientes = 8;
 
@@ -394,12 +391,17 @@ namespace TheBuryProject.Services
 
             var w = vm.Webhooks;
             w.Recibidos = eventos.Count;
-            w.Procesados = eventos.Count(x => x.Procesado);
-            // La nota de modo simulación no es un error: la notificación se retuvo a propósito y vuelve a la cola al pasar a modo real.
-            w.ConError = eventos.Count(x => !string.IsNullOrEmpty(x.ErrorProcesamiento)
-                && x.ErrorProcesamiento != MercadoLibreVerificacionWebhook.NotaModoSimulacion);
-            w.Pendientes = eventos.Count(x => !x.Procesado && string.IsNullOrEmpty(x.ErrorProcesamiento));
-            w.ReintentosAgotados = eventos.Count(x => x.IntentosProcesamiento >= ReintentosAgotadosUmbral);
+            // DEF-009 / N-28: un contador por estado, con la clasificación única (ni las notas sin acción ni los reintentos en curso son errores).
+            var porEstado = eventos
+                .GroupBy(x => MercadoLibreWebhookClasificacion.Clasificar(x.Procesado, x.ErrorProcesamiento, x.IntentosProcesamiento))
+                .ToDictionary(g => g.Key, g => g.Count());
+            int Contar(MercadoLibreWebhookEstado estado) => porEstado.GetValueOrDefault(estado);
+            w.Procesados = Contar(MercadoLibreWebhookEstado.Procesado);
+            w.RetenidosSimulacion = Contar(MercadoLibreWebhookEstado.RetenidoSimulacion);
+            w.Pendientes = Contar(MercadoLibreWebhookEstado.PendienteOReintento);
+            w.ConError = Contar(MercadoLibreWebhookEstado.Error);
+            w.Informativos = Contar(MercadoLibreWebhookEstado.Informativo);
+            w.ReintentosAgotados = eventos.Count(x => MercadoLibreWebhookClasificacion.AgotoReintentos(x.IntentosProcesamiento));
             w.TopicItems = eventos.Count(x => x.Topic == "items");
             w.TopicOrders = eventos.Count(x => x.Topic == "orders_v2" || x.Topic == "orders");
             w.TopicShipments = eventos.Count(x => x.Topic == "shipments");
@@ -570,7 +572,7 @@ namespace TheBuryProject.Services
             {
                 Agregar(alertas, MercadoLibreAlertaSeveridad.Error,
                     "Webhooks con error",
-                    "Notificaciones de Mercado Libre que fallaron al procesarse.",
+                    "Notificaciones de Mercado Libre que fallaron en todos los reintentos y ya no se vuelven a intentar.",
                     vm.Webhooks.ConError, null, null, "Sin pantalla dedicada");
             }
 
