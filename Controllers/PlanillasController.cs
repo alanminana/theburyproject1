@@ -24,6 +24,11 @@ namespace TheBuryProject.Controllers
     /// <c>AccionesMutantesTodosLosControllersContractTests</c>.
     /// </para>
     /// <para>
+    /// Altas por planilla (PLA-003) de los cinco maestros: exigen verlo, «importar» de su módulo y su «Crear»; deshacer una planilla
+    /// de altas (PLA-004) exige además su «Eliminar» (<see cref="PlanillasUi.PuedeDarDeAlta"/>). Deshacer «Cambiar datos» exige lo
+    /// mismo que aplicarla. También se controlan adentro.
+    /// </para>
+    /// <para>
     /// Planillas de precios (T5): costos y precios de productos (PLA-001) y precios de una lista (PLA-002). Todas exigen
     /// «Planillas: cambiar precios por planilla» (<c>precios.importar</c>) con el atributo; el resto de los permisos, adentro
     /// (<see cref="PlanillasUi.PuedeCambiarPrecios"/> y <see cref="PlanillasUi.PuedeCambiarLista"/>).
@@ -52,8 +57,11 @@ namespace TheBuryProject.Controllers
                 return NotFound();
             var puedeBajar = PuedeBajar(entidad);
             var puedeCambiar = PuedeCambiar(entidad);
+            var puedeDarDeAlta = PlanillasUi.PuedeDarDeAlta(User, entidad);
             if (!PlanillasUi.PuedeEntrar(User, entidad))
                 return Forbid();
+            // D5: con la dolarización activa los productos no se dan de alta por planilla; la pantalla lo dice antes de bajarla.
+            ViewData["AltaDolarizada"] = puedeDarDeAlta && entidad == EntidadMaestra.Producto && await _planillas.DolarizadoAsync(ct);
 
             return View(new PlanillasViewModel
             {
@@ -64,9 +72,8 @@ namespace TheBuryProject.Controllers
                 PuedeBajar = puedeBajar,
                 PuedeCambiar = puedeCambiar,
                 Columnas = puedeCambiar ? PerfilPlanilla.Datos.Campos(entidad).Select(c => c.Encabezado).ToList() : [],
-                Anteriores = puedeCambiar
-                    ? await _planillas.UltimasAsync(PerfilPlanilla.Datos, entidad, User.Identity?.Name, PlanillasAnteriores, ct)
-                    : [],
+                Anteriores = await _planillas.UltimasDelMaestroAsync(
+                    entidad, User.Identity?.Name, puedeCambiar, puedeDarDeAlta, PlanillasAnteriores, ct),
                 VolverUrl = Volver(entidad, filtro),
                 VolverTexto = Listado(entidad),
             });
@@ -215,6 +222,158 @@ namespace TheBuryProject.Controllers
             else
                 TempData["Error"] = "Esta vista previa ya se aplicó o se descartó.";
             return RedirectToAction(nameof(Index), new { entidad = previa.Entidad });
+        }
+
+        /// <summary>PLA-004 (Q-36): deshace una planilla «Cambiar datos» aplicada, todo junto o nada.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Deshacer(int id, CancellationToken ct = default)
+        {
+            var planilla = await _planillas.ObtenerAsync(PerfilPlanilla.Datos, id, User.Identity?.Name, ct);
+            if (planilla == null)
+                return NotFound();
+            if (!PuedeCambiar(planilla.Entidad))
+                return Forbid();
+            var (exitoso, mensaje) = await _planillas.DeshacerDatosAsync(id, User.Identity?.Name, Permisos(planilla.Entidad), ct);
+            TempData[exitoso ? "Success" : "Error"] = mensaje;
+            return RedirectToAction(nameof(Lote), new { id });
+        }
+
+        // ---- PLA-003: altas por planilla ---------------------------------------------------------------------------------
+        // Cada acción controla adentro el permiso del maestro (PlanillasUi.PuedeDarDeAlta; deshacer, PuedeDeshacerAltas).
+
+        /// <summary>La planilla de altas vacía (con instrucciones y listas válidas), para completar y subir.</summary>
+        [HttpGet]
+        public async Task<IActionResult> DescargarAlta(EntidadMaestra entidad, FormatoPlanilla formato = FormatoPlanilla.Excel,
+            CancellationToken ct = default)
+        {
+            if (!AltasPlanilla.Entidades.Contains(entidad) || !Enum.IsDefined(formato))
+                return NotFound();
+            if (!PlanillasUi.PuedeDarDeAlta(User, entidad))
+                return Forbid();
+
+            var contenido = await _planillas.ArmarPlantillaAltaAsync(entidad, ct);
+            var archivo = await EscritorPlanilla.EscribirAsync(formato, Archivo(entidad, "dar-de-alta"), contenido, ct);
+            if (archivo == null)
+            {
+                TempData["Error"] = EscritorPlanilla.SinTurno;
+                return RedirectToAction(nameof(Index), new { entidad });
+            }
+            return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
+        }
+
+        /// <summary>Sube la planilla de altas y arma la vista previa. No crea nada.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [RequestSizeLimit(2 * PerfilPlanilla.MaximoBytesDatos)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 2 * PerfilPlanilla.MaximoBytesDatos)]
+        public async Task<IActionResult> SubirAlta(EntidadMaestra entidad, IFormFile? archivo, CancellationToken ct = default)
+        {
+            if (!AltasPlanilla.Entidades.Contains(entidad))
+                return NotFound();
+            if (!PlanillasUi.PuedeDarDeAlta(User, entidad))
+                return Forbid();
+            if (archivo == null || archivo.Length == 0)
+            {
+                TempData["Error"] = "Elegí el archivo de la planilla.";
+                return RedirectToAction(nameof(Index), new { entidad });
+            }
+
+            await using var contenido = archivo.OpenReadStream();
+            var (loteId, error) = await _planillas.PrepararAltaAsync(entidad, archivo.FileName, contenido, User.Identity?.Name, ct);
+            if (loteId == null)
+            {
+                TempData["Error"] = error;
+                return RedirectToAction(nameof(Index), new { entidad });
+            }
+            return RedirectToAction(nameof(LoteAlta), new { id = loteId });
+        }
+
+        /// <summary>Vista previa (o resultado) de una planilla de altas propia.</summary>
+        [HttpGet]
+        public async Task<IActionResult> LoteAlta(int id, CancellationToken ct = default)
+        {
+            var modelo = await _planillas.ObtenerAltaAsync(id, User.Identity?.Name, ct);
+            if (modelo == null)
+                return NotFound();
+            return PlanillasUi.PuedeDarDeAlta(User, modelo.Entidad) ? View(modelo) : Forbid();
+        }
+
+        /// <summary>Las filas de una planilla de altas que no se pueden crear, con qué corregir, para volver a subirlas.</summary>
+        [HttpGet]
+        public async Task<IActionResult> ErroresAlta(int id, FormatoPlanilla formato = FormatoPlanilla.Excel, CancellationToken ct = default)
+        {
+            if (!Enum.IsDefined(formato))
+                return NotFound();
+            var previa = await _planillas.ObtenerAltaAsync(id, User.Identity?.Name, ct);
+            if (previa == null)
+                return NotFound();
+            if (!PlanillasUi.PuedeDarDeAlta(User, previa.Entidad))
+                return Forbid();
+            var contenido = await _planillas.ArmarErroresAltaAsync(id, User.Identity?.Name, ct);
+            if (contenido == null)
+            {
+                TempData["Error"] = "Esta planilla no tiene filas para corregir.";
+                return RedirectToAction(nameof(LoteAlta), new { id });
+            }
+            var archivo = await EscritorPlanilla.EscribirAsync(formato, Archivo(previa.Entidad, "para-corregir"), contenido, ct);
+            if (archivo == null)
+            {
+                TempData["Error"] = EscritorPlanilla.SinTurno;
+                return RedirectToAction(nameof(LoteAlta), new { id });
+            }
+            return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
+        }
+
+        /// <summary>Crea lo de la vista previa: todo junto o nada, una sola vez.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AplicarAlta(int id, CancellationToken ct = default)
+        {
+            var previa = await _planillas.ObtenerAltaAsync(id, User.Identity?.Name, ct);
+            if (previa == null)
+                return NotFound();
+            if (!PlanillasUi.PuedeDarDeAlta(User, previa.Entidad))
+                return Forbid();
+
+            var (lote, error) = await _planillas.AplicarAltaAsync(id, User.Identity?.Name, ct);
+            if (lote == null)
+                TempData["Error"] = error;
+            else
+                TempData["Success"] = $"{(lote.Creados == 1 ? "Se creó" : "Se crearon")} {CalidadDatosUi.Cantidad(previa.Entidad, lote.Creados)}.";
+            return RedirectToAction(nameof(LoteAlta), new { id });
+        }
+
+        /// <summary>Descarta la vista previa de altas sin crear nada.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DescartarAlta(int id, CancellationToken ct = default)
+        {
+            var previa = await _planillas.ObtenerAltaAsync(id, User.Identity?.Name, ct);
+            if (previa == null)
+                return NotFound();
+            if (!PlanillasUi.PuedeDarDeAlta(User, previa.Entidad))
+                return Forbid();
+            if (await _planillas.DescartarAltaAsync(id, User.Identity?.Name, ct))
+                TempData["Success"] = "Se descartó la planilla: no se creó nada.";
+            else
+                TempData["Error"] = PrecioService.MensajePlanillaYaUsada;
+            return RedirectToAction(nameof(Index), new { entidad = previa.Entidad });
+        }
+
+        /// <summary>PLA-004 (Q-14): da de baja lo que creó una planilla de altas, todo junto o nada.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> DeshacerAlta(int id, CancellationToken ct = default)
+        {
+            var planilla = await _planillas.ObtenerAltaAsync(id, User.Identity?.Name, ct);
+            if (planilla == null)
+                return NotFound();
+            if (!PlanillasUi.PuedeDeshacerAltas(User, planilla.Entidad))
+                return Forbid();
+            var (exitoso, mensaje) = await _planillas.DeshacerAltaAsync(id, User.Identity?.Name, ct);
+            TempData[exitoso ? "Success" : "Error"] = mensaje;
+            return RedirectToAction(nameof(LoteAlta), new { id });
         }
 
         // ---- PLA-001: costos y precios de productos ----------------------------------------------------------------------

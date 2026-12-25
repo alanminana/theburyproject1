@@ -41,7 +41,14 @@ namespace TheBuryProject.Services.Planillas
         IReadOnlyList<IReadOnlyList<string>> Filas,
         IReadOnlyList<string> Pasos,
         IReadOnlyDictionary<string, IReadOnlyList<ValorLista>> Listas,
-        bool Proteger);
+        bool Proteger)
+    {
+        /// <summary>
+        /// En Excel, hasta qué fila de datos llegan los desplegables y el filtro aunque la planilla venga con menos filas: la planilla
+        /// de altas se baja vacía y se completa hacia abajo.
+        /// </summary>
+        public int FilasParaCompletar { get; init; }
+    }
 
     public sealed record ArchivoPlanilla(byte[] Contenido, string Nombre, string TipoContenido);
 
@@ -108,7 +115,7 @@ namespace TheBuryProject.Services.Planillas
             using var libro = new XLWorkbook();
             var datos = libro.AddWorksheet(LectorPlanilla.HojaDatos);
             var columnas = contenido.Columnas;
-            var ultimaFila = Math.Max(2, contenido.Filas.Count + 1);
+            var ultimaFila = Math.Max(2, Math.Max(contenido.Filas.Count, contenido.FilasParaCompletar) + 1);
 
             for (var c = 0; c < columnas.Count; c++)
             {

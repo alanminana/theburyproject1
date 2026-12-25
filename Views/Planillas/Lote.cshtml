@@ -1,5 +1,6 @@
 @model CorreccionCalidadViewModel
 @using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.Planillas
 @{
     var lote = Model.Lote;
     var filas = new PlanillaFilasVista(Model.Entidad, lote.Estado, Model.Filas, SiempreConCalidad: false);
@@ -19,9 +20,10 @@
         EstadoImportacionLote.Simulado => "Revisá los cambios antes de aplicarlos",
         EstadoImportacionLote.Descartado => "Planilla descartada: no se cambió ningún dato",
         EstadoImportacionLote.EnCurso => "La planilla se está aplicando",
+        EstadoImportacionLote.Deshecho => "Planilla deshecha: volvieron los datos de antes",
         _ => "Resultado de la planilla",
     };
-    var (estado, claseEstado) = CalidadDatosUi.EstadoCorreccion(lote.Estado);
+    var (estado, claseEstado) = PlanillasUi.EstadoPlanilla(lote.Estado);
     var subida = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(lote.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
 
     // «Activo» se cuenta aparte: dejar de usar un registro lo saca de las búsquedas y de las ventas.
@@ -37,6 +39,14 @@
     var confirmar = $"Se van a cambiar {CalidadDatosUi.Cantidad(Model.Entidad, aCambiar.Count)} tal como se ve en esta página."
         + (desactiva + reactiva > 0 ? $" De esos, {Activos(futuro: true)}." : "")
         + " Las filas con errores no se aplican.";
+
+    // PLA-004 (Q-36): deshacer lo aplicado, todo junto o nada.
+    var deshacer = new DeshacerPlanillaVista(lote.Id, lote.Estado, PlanillaService.ResumenDeshacerDe(lote), "Deshacer",
+        Puede: aCambiar.Count > 0 && PlanillasUi.PuedeCambiar(User, Model.Entidad),
+        Confirmar: $"Vuelven los datos que tenían {CalidadDatosUi.Cantidad(Model.Entidad, aCambiar.Count)} antes de la planilla. "
+            + "Va todo junto: si alguno cambió después, no se deshace nada.",
+        Explicacion: "Deshacerla vuelve cada registro cambiado a los datos que tenía antes. Si alguien cambió alguno después, no se "
+            + "deshace nada: abajo vas a ver cuáles, para corregirlos a mano.");
 }
 
 @section Styles {
@@ -121,6 +131,10 @@
             {
                 <p class="mt-3">Las filas con errores no se aplican: corregilas en la planilla y subila de nuevo.</p>
             }
+        }
+        else if (aCambiar.Count > 0)
+        {
+            <partial name="_DeshacerPlanilla" model="deshacer" />
         }
     </section>
 

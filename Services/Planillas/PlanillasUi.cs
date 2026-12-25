@@ -49,8 +49,41 @@ namespace TheBuryProject.Services.Planillas
                 && usuario.TienePermiso(moduloEdicion, accionEdicion);
         }
 
-        /// <summary>Entrar a «Planillas de …»: cambiar datos exige poder bajar, así que alcanza con eso.</summary>
-        public static bool PuedeEntrar(ClaimsPrincipal usuario, EntidadMaestra entidad) => PuedeBajar(usuario, entidad);
+        /// <summary>Entrar a «Planillas de …»: bajar (cambiar datos exige poder bajar) o dar de alta con una planilla.</summary>
+        public static bool PuedeEntrar(ClaimsPrincipal usuario, EntidadMaestra entidad) =>
+            PuedeBajar(usuario, entidad) || PuedeDarDeAlta(usuario, entidad);
+
+        /// <summary>El módulo de permisos del maestro (el de su pantalla: ver, crear, editar, dar de baja).</summary>
+        public static string ModuloDe(EntidadMaestra entidad) => CalidadDatosUi.PermisoVer(entidad).Modulo;
+
+        /// <summary>
+        /// «Planillas: cambiar datos por planilla» (<c>importar</c>) de cada maestro. Categorías y marcas no tienen uno propio: van con
+        /// el de Productos, como su exportación (son parte del catálogo).
+        /// </summary>
+        public static string ModuloPlanillas(EntidadMaestra entidad) =>
+            entidad is EntidadMaestra.Categoria or EntidadMaestra.Marca ? "productos" : ModuloDe(entidad);
+
+        /// <summary>
+        /// PLA-003, dar de alta con una planilla: ver el maestro, «Planillas» (<c>importar</c>) de su módulo y su «Crear» (el de su
+        /// pantalla de alta). La plantilla se baja vacía: no exige «Exportar».
+        /// </summary>
+        public static bool PuedeDarDeAlta(ClaimsPrincipal usuario, EntidadMaestra entidad) =>
+            AltasPlanilla.Entidades.Contains(entidad)
+            && CalidadDatosUi.PuedeVer(usuario, entidad)
+            && usuario.TienePermiso(ModuloPlanillas(entidad), "importar")
+            && usuario.TienePermiso(ModuloDe(entidad), "create");
+
+        /// <summary>
+        /// El estado de una planilla de este módulo para mostrar: el de Calidad de datos, más «Deshecha» (PLA-004), que solo tienen
+        /// las planillas «Cambiar datos» y de altas.
+        /// </summary>
+        public static (string Texto, string Clase) EstadoPlanilla(EstadoImportacionLote estado) => estado == EstadoImportacionLote.Deshecho
+            ? ("Deshecha", "badge-erp badge-erp-neutral")
+            : CalidadDatosUi.EstadoCorreccion(estado);
+
+        /// <summary>PLA-004: deshacer una planilla de altas es dar de baja lo creado, así que exige además el «Eliminar» del maestro.</summary>
+        public static bool PuedeDeshacerAltas(ClaimsPrincipal usuario, EntidadMaestra entidad) =>
+            PuedeDarDeAlta(usuario, entidad) && usuario.TienePermiso(ModuloDe(entidad), "delete");
 
         /// <summary>N-37 (R-22): ver o bajar el costo y el margen exige «Ver» de Precios, no la edición de productos.</summary>
         public static bool PuedeVerCosto(ClaimsPrincipal usuario) => usuario.TienePermiso("precios", "view");
