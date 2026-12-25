@@ -2819,8 +2819,18 @@ namespace TheBuryProject.Services
                 if (contratoExistente != null)
                 {
                     // El contrato y el pagaré emitidos para el contrato invalidado tienen los importes viejos: se cancelan con él.
-                    await ContratoVentaCreditoInvalidacion.InvalidarAsync(_context, contratoExistente, _currentUserService?.GetUsername() ?? "Sistema",
-                        DateTime.UtcNow, $"Crédito reconfigurado: el contrato {contratoExistente.NumeroContrato} quedó invalidado.");
+                    // SEG-002: si alguno está firmado y falta «Regenerar firmados», se rechaza la reconfiguración entera (nada se guardó todavía
+                    // y la transacción propia se revierte al salir).
+                    try
+                    {
+                        await ContratoVentaCreditoInvalidacion.InvalidarAsync(_context, contratoExistente, _currentUserService?.GetUsername() ?? "Sistema",
+                            DateTime.UtcNow, $"Crédito reconfigurado: el contrato {contratoExistente.NumeroContrato} quedó invalidado.",
+                            _currentUserService, _auditoria);
+                    }
+                    catch (ContratoConDocumentosFirmadosException ex)
+                    {
+                        throw new ConfiguracionCreditoRechazadaException(MotivoRechazoConfiguracionCreditoServicio.SinPermiso, ex.Message);
+                    }
                     _logger.LogWarning(
                         "Contrato {NumeroContrato} invalidado por re-configuración del crédito {CreditoId} (venta {VentaId})",
                         contratoExistente.NumeroContrato, cmd.CreditoId, cmd.VentaId.Value);

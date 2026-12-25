@@ -1074,10 +1074,13 @@ namespace TheBuryProject.Controllers
             return Json(new { success = false, message = mensaje, guardarVentaDeNuevo });
         }
 
-        private static int StatusPorMotivoRelacion(MotivoRechazoConfiguracionCreditoServicio? motivo) =>
-            motivo == MotivoRechazoConfiguracionCreditoServicio.NoEncontrado
-                ? StatusCodes.Status404NotFound
-                : StatusCodes.Status409Conflict;
+        private static int StatusPorMotivoRelacion(MotivoRechazoConfiguracionCreditoServicio? motivo) => motivo switch
+        {
+            MotivoRechazoConfiguracionCreditoServicio.NoEncontrado => StatusCodes.Status404NotFound,
+            // SEG-002: reconfigurar anularía documentos firmados del contrato y falta «Regenerar firmados».
+            MotivoRechazoConfiguracionCreditoServicio.SinPermiso => StatusCodes.Status403Forbidden,
+            _ => StatusCodes.Status409Conflict
+        };
 
         [HttpPost]
         [ValidateAntiForgeryToken]
