@@ -11,6 +11,8 @@
     // manda esos datos sin el permiso.
     var puedeVerOrdenes = User.TienePermiso("ordenescompra", "view");
     var puedeVerCheques = User.TienePermiso("cheques", "view");
+    // DEF-008: sin alguno de esos permisos hay menos indicadores; la grilla ancha toma tantas columnas como tarjetas.
+    var columnasIndicadores = (1 + (puedeVerOrdenes ? 2 : 0) + (puedeVerCheques ? 1 : 0)) switch { >= 4 => "xl:grid-cols-4", 3 => "xl:grid-cols-3", _ => (string?)null };
     var puedeVerCuentaCorriente = User.TienePermiso("cuentasporpagar", "view");
     // El producto se edita en el modal del Catálogo (cotizaciones.view abre el Catálogo; productos.view carga el producto; productos.edit lo exige el guardado).
     var puedeEditarProductos = User.TienePermiso("productos", "view") && User.TienePermiso("productos", "edit") && User.TienePermiso("cotizaciones", "view");
@@ -52,7 +54,7 @@
     @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, id = Model.Id })
 
     <section aria-label="Indicadores del proveedor">
-        <dl class="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <dl class="grid grid-cols-2 gap-3 @columnasIndicadores">
             @if (puedeVerOrdenes)
             {
                 <div class="card-erp-metric" data-prov-indicador="ordenes">

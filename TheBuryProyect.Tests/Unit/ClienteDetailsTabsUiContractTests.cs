@@ -129,6 +129,20 @@ public class ClienteDetailsTabsUiContractTests
     }
 
     [Fact]
+    public void DetailsView_PanelDocumentacion_LosBotonesDeSoloIconoSeNombranPorSuAccionYDocumento()
+    {
+        // Sin aria-label, el lector de pantalla anunciaba el nombre del ícono («task_alt», «block»), como ya evitaba _DocumentoFila.
+        var panel = ExtraerPanel(ReadView(), "panel-documentacion", "panel-datos");
+
+        Assert.Contains("aria-label=\"Ver @doc.TipoDocumentoNombre\"", panel);
+        Assert.Contains("aria-label=\"Aprobar @doc.TipoDocumentoNombre\"", panel);
+        Assert.Contains("aria-label=\"Rechazar @doc.TipoDocumentoNombre\"", panel);
+        Assert.Contains("aria-label=\"Reemplazar el archivo de @doc.TipoDocumentoNombre\"", panel);
+        foreach (var icono in new[] { "download", "task_alt", "block", "upload" })
+            Assert.Contains($"<span class=\"material-symbols-outlined\" aria-hidden=\"true\">{icono}</span>", panel);
+    }
+
+    [Fact]
     public void DetailsView_PanelDatosConservaDatosPersonalesContactoYZonaSensible()
     {
         var view = ReadView();

@@ -61,6 +61,7 @@ public class ProveedorDetailsIndicadoresPermisoHttpTests(CustomWebApplicationFac
         Assert.DoesNotContain(TotalOrdenesTexto, html);
         Assert.DoesNotContain("Cheques vigentes", html);
         Assert.Contains("Cobertura", html);   // lo que no depende de otro módulo sigue
+        Assert.Contains(Grilla(null), html);
     }
 
     [Fact]
@@ -72,6 +73,7 @@ public class ProveedorDetailsIndicadoresPermisoHttpTests(CustomWebApplicationFac
         Assert.Contains("data-prov-indicador=\"total-ordenes\"", html);
         Assert.Contains(TotalOrdenesTexto, html);
         Assert.DoesNotContain("data-prov-indicador=\"cheques\"", html);
+        Assert.Contains(Grilla("xl:grid-cols-3"), html);   // tres tarjetas: sin hueco a la derecha en pantalla ancha
     }
 
     [Fact]
@@ -83,6 +85,7 @@ public class ProveedorDetailsIndicadoresPermisoHttpTests(CustomWebApplicationFac
         Assert.Contains("Cheques vigentes", html);
         Assert.DoesNotContain("data-prov-indicador=\"ordenes\"", html);
         Assert.DoesNotContain(TotalOrdenesTexto, html);
+        Assert.Contains(Grilla(null), html);
     }
 
     [Fact]
@@ -93,5 +96,10 @@ public class ProveedorDetailsIndicadoresPermisoHttpTests(CustomWebApplicationFac
         Assert.Contains("data-prov-indicador=\"ordenes\"", html);
         Assert.Contains("data-prov-indicador=\"total-ordenes\"", html);
         Assert.Contains("data-prov-indicador=\"cheques\"", html);
+        Assert.Contains(Grilla("xl:grid-cols-4"), html);
     }
+
+    /// <summary>La grilla de indicadores toma tantas columnas anchas como tarjetas hay (con una o dos, las dos de siempre).</summary>
+    private static string Grilla(string? columnasAnchas) =>
+        columnasAnchas is null ? "<dl class=\"grid grid-cols-2 gap-3\">" : $"<dl class=\"grid grid-cols-2 gap-3 {columnasAnchas}\">";
 }
