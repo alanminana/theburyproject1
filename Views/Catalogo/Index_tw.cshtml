@@ -79,6 +79,7 @@
             @if (seccion == "productos")
             {
                 <div class="inv-card__actions">
+                    @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Producto, clase = "inv-btn inv-btn--ghost" })
                     <a asp-controller="Producto" asp-action="UnidadesGlobal" class="inv-btn inv-btn--ghost">
                         <span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span>
                         Unidades físicas

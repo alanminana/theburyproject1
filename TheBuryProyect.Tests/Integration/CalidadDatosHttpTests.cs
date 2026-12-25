@@ -156,6 +156,44 @@ public class CalidadDatosHttpTests : IClassFixture<CustomWebApplicationFactory>
         ["entidad"] = entidad
     });
 
+    private async Task InconsistenciaAbiertaAsync(EntidadMaestra entidad)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.InconsistenciasDatos.Add(new InconsistenciaDato
+        {
+            EntidadTipo = entidad, EntidadId = 900_000 + Interlocked.Increment(ref _seq), Regla = "qa-aviso", Campo = "Nombre",
+            Gravedad = GravedadInconsistencia.Advertencia, Origen = OrigenInconsistencia.Edicion,
+            DetectadaEn = DateTime.UtcNow, UltimaRevisionEn = DateTime.UtcNow,
+        });
+        await db.SaveChangesAsync();
+    }
+
+    // El aviso de un listado es un botón de su barra de acciones (no un cartel sobre el listado) que lleva a Calidad de datos.
+    [Theory]
+    [InlineData("/Cliente", EntidadMaestra.Cliente, "cliente-head-actions")]
+    [InlineData("/Proveedor", EntidadMaestra.Proveedor, "sm:flex-row sm:items-center lg:justify-end")]
+    [InlineData("/Catalogo", EntidadMaestra.Producto, "inv-card__actions")]
+    public async Task Listado_ElAvisoEsUnBotonDeLaBarraDeAcciones_QueLlevaACalidadDeDatos(string url, EntidadMaestra entidad, string barra)
+    {
+        await _factory.SeedUserWithCalidadVerAsync();
+        await InconsistenciaAbiertaAsync(entidad);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadVerUserId);
+
+        var html = await client.GetStringAsync(url);
+
+        var aviso = Regex.Match(html, $"<a [^>]*data-calidad-aviso=\"{entidad}\"[^>]*>(.*?)</a>", RegexOptions.Singleline);
+        Assert.True(aviso.Success, "El aviso tiene que ser un enlace.");
+        Assert.Contains($"href=\"/CalidadDatos?Entidad={entidad}\"", aviso.Value);
+        Assert.Matches(@"^\d[\d.]* por completar: ver cuáles$",
+            Regex.Replace(WebUtility.HtmlDecode(Regex.Replace(aviso.Groups[1].Value, "<[^>]+>", "")), @"\s+", " ").Replace("warning", "").Trim());
+        Assert.DoesNotContain("alert-erp-warning", aviso.Value);
+
+        var inicioBarra = html.LastIndexOf(barra, aviso.Index, StringComparison.Ordinal);
+        Assert.True(inicioBarra >= 0, "El aviso tiene que estar en la barra de acciones del listado.");
+        Assert.DoesNotContain("</div>", html[inicioBarra..aviso.Index]);
+    }
+
     private static async Task<string> TokenAsync(HttpClient client)
     {
         var html = await (await client.GetAsync(Url)).Content.ReadAsStringAsync();

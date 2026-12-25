@@ -1,9 +1,13 @@
 @model CalidadDatosAvisoViewModel
-@* Aviso de un listado: cuántos registros del maestro tienen datos por completar o revisar (CalidadDatosAvisoViewComponent). *@
-<div class="alert-erp alert-erp-warning @ViewData["CalidadClase"]" data-calidad-aviso="@Model.Entidad">
-    <span class="material-symbols-outlined" aria-hidden="true">checklist</span>
-    <span>
-        @CalidadDatosUi.Cantidad(Model.Entidad, Model.Registros) con datos por completar o revisar.
-        <a class="underline underline-offset-2 whitespace-nowrap" href="@Url.Action("Index", "CalidadDatos", new { Entidad = Model.Entidad })">Ver cuáles</a>
-    </span>
-</div>
+@* Aviso de un listado (CalidadDatosAvisoViewComponent): botón discreto «N por completar» en la barra de acciones, que lleva a
+   Calidad de datos. La pantalla pasa en «clase» el aspecto del botón de su barra (como _PlanillasBoton). El texto visible es el
+   comienzo del nombre accesible; el detalle queda en el título. *@
+@{
+    var resumen = $"{CalidadDatosUi.Cantidad(Model.Entidad, Model.Registros)} con datos por completar o revisar";
+    var clase = ViewData["CalidadClase"] as string ?? "btn-erp-ghost btn-sm";
+}
+<a class="@clase no-underline" data-calidad-aviso="@Model.Entidad" title="@resumen"
+   href="@Url.Action("Index", "CalidadDatos", new { Entidad = Model.Entidad })">
+    <span class="material-symbols-outlined text-[16px] text-amber-400" aria-hidden="true">warning</span>
+    <span>@Model.Registros.ToString("N0") por completar</span><span class="sr-only">: ver cuáles</span>
+</a>

@@ -17,7 +17,7 @@ namespace TheBuryProject.ViewComponents
 
         public CalidadDatosAvisoViewComponent(CalidadDatosService calidad) => _calidad = calidad;
 
-        /// <param name="clase">Clases que agrega la pantalla (por ejemplo, su margen); no se dibujan si no hay aviso.</param>
+        /// <param name="clase">En un listado, el aspecto del botón de su barra de acciones; en un registro, el margen del aviso. No se dibujan si no hay aviso.</param>
         public async Task<IViewComponentResult> InvokeAsync(EntidadMaestra entidad, int? id = null, string? clase = null)
         {
             ViewData["CalidadClase"] = clase;
