@@ -3464,6 +3464,11 @@
       grid-column: span 2 / span 2;
     }
   }
+  .sm\:mr-auto {
+    @media (width >= 40rem) {
+      margin-right: auto;
+    }
+  }
   .sm\:flex {
     @media (width >= 40rem) {
       display: flex;

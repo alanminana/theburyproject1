@@ -213,7 +213,6 @@ else
 
 <div class="shell cliente-index">
     <h1 class="sr-only">Gestión de Clientes</h1>
-    @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Cliente, clase = "mb-4" })
     <!-- Header de página (ERP-UI-STANDARD §4, patrón sin hero — ver Catálogo/Index_tw.cshtml):
          sin card de título propio; el título ya aparece en la barra superior global
          (_Layout.cshtml). Las acciones principales se integran como toolbar del mismo card
@@ -250,6 +249,8 @@ else
            ============================================================ *@
             <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end mb-3 cliente-head-actions"
                  aria-label="Acciones principales de clientes">
+                @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Cliente, clase = "btn-erp-ghost btn-sm w-full sm:w-auto sm:mr-auto" })
+
                 @if (puedeCrear)
                 {
                     <button type="button" class="btn-erp-primary btn-sm w-full sm:w-auto" data-cliente-modal-open="create">
