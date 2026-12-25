@@ -32,6 +32,14 @@
     </td>
     <td data-col="estado">
         <span class="@OrdenCompraUiHelper.EstadoBadgeClass(Model.Estado)">@OrdenCompraUiHelper.EstadoNombre(Model.Estado)</span>
+        @* Entre tableta y escritorio con la barra lateral, la columna «Entrega» se esconde y su dato pasa acá (ordencompra-module.css). *@
+        <span class="oc-listado__entrega-junto">
+            <span class="erp-listado__dato">@(Model.FechaEntregaEstimada is { } fechaEntrega ? $"Entrega {fechaEntrega:dd/MM/yyyy}" : "Sin fecha de entrega")</span>
+            @if (vencida)
+            {
+                <span class="badge-erp badge-erp-danger oc-listado__vencida">Entrega vencida</span>
+            }
+        </span>
     </td>
     <td data-col="entrega">
         @if (Model.FechaEntregaEstimada is { } entrega)

@@ -78,7 +78,7 @@
                             <input type="hidden" name="id" value="@Model.Id" />
                             <input type="hidden" name="nuevoEstado" value="@((int)destino)" />
                             <button type="submit" id="btn-cambiar-estado" class="btn-erp-primary">
-                                <span class="material-symbols-outlined" aria-hidden="true">@(destino == EstadoOrdenCompra.Enviada ? "send" : "local_shipping")</span>
+                                <span class="material-symbols-outlined" aria-hidden="true">@(destino == EstadoOrdenCompra.Enviada ? "send" : destino == EstadoOrdenCompra.Confirmada ? "task_alt" : "local_shipping")</span>
                                 @OrdenCompraAccionesUi.Texto(accion)
                             </button>
                         </form>
@@ -249,28 +249,6 @@
                     <input type="hidden" name="id" value="@Model.Id" />
                     <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
                 </form>
-                <section id="recepcion-panel" class="erp-barra-accion oc-recepcion" data-total-pendiente="@totalPendientes" aria-labelledby="oc-recepcion-titulo" data-oc-recibo>
-                    <div class="oc-recepcion__resumen">
-                        <h3 id="oc-recepcion-titulo" class="oc-recepcion__titulo">Recibir mercadería</h3>
-                        <dl class="oc-recepcion__cuenta">
-                            <div><dt>Unidades que recibís</dt><dd id="lbl-ingresar">0</dd></div>
-                            <div><dt>Productos</dt><dd id="lbl-productos-seleccionados">0</dd></div>
-                            <div><dt>Siguen faltando</dt><dd id="lbl-pendientes" data-initial="@totalPendientes">@totalPendientes</dd></div>
-                        </dl>
-                        <div id="recepcionar-feedback" class="oc-recepcion__aviso" hidden role="alert" aria-live="polite">
-                            <span id="recepcionar-feedback-icon" class="material-symbols-outlined" aria-hidden="true">error</span>
-                            <p id="recepcionar-feedback-text"></p>
-                        </div>
-                    </div>
-                    <div class="erp-barra-accion__botones">
-                        <button type="button" id="btn-cerrar-recepcion" class="btn-erp-ghost">Cerrar sin recibir</button>
-                        <button type="button" id="btn-recibir-todo" class="btn-erp-secondary">Recibir todo lo que falta</button>
-                        <button type="submit" form="form-recepcionar" id="btn-confirmar" class="btn-erp-primary">
-                            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-                            Confirmar recepción
-                        </button>
-                    </div>
-                </section>
             }
         </section>
 
@@ -325,6 +303,33 @@
             </section>
         </div>
     </div>
+
+    @if (recibe)
+    {
+        @* La barra de la recepción es lo último de la pantalla, fija al pie mientras se recibe (erp-barra-accion). *@
+        <section id="recepcion-panel" class="erp-barra-accion oc-recepcion" data-total-pendiente="@totalPendientes" aria-labelledby="oc-recepcion-titulo" data-oc-recibo>
+            <div class="oc-recepcion__resumen">
+                <h3 id="oc-recepcion-titulo" class="oc-recepcion__titulo">Recibir mercadería</h3>
+                <dl class="oc-recepcion__cuenta">
+                    <div><dt>Unidades que recibís</dt><dd id="lbl-ingresar">0</dd></div>
+                    <div><dt>Productos</dt><dd id="lbl-productos-seleccionados">0</dd></div>
+                    <div><dt>Siguen faltando</dt><dd id="lbl-pendientes" data-initial="@totalPendientes">@totalPendientes</dd></div>
+                </dl>
+                <div id="recepcionar-feedback" class="oc-recepcion__aviso" hidden role="alert" aria-live="polite">
+                    <span id="recepcionar-feedback-icon" class="material-symbols-outlined" aria-hidden="true">error</span>
+                    <p id="recepcionar-feedback-text"></p>
+                </div>
+            </div>
+            <div class="erp-barra-accion__botones">
+                <button type="button" id="btn-cerrar-recepcion" class="btn-erp-ghost">Cerrar sin recibir</button>
+                <button type="button" id="btn-recibir-todo" class="btn-erp-secondary">Recibir todo lo que falta</button>
+                <button type="submit" form="form-recepcionar" id="btn-confirmar" class="btn-erp-primary">
+                    <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                    Confirmar recepción
+                </button>
+            </div>
+        </section>
+    }
 </div>
 
 @section Styles {

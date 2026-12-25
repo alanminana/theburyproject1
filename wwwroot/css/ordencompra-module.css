@@ -55,6 +55,64 @@
     margin-top: .25rem;
 }
 
+/* Lo recibido acompaña al total en su columna y baja de renglón en lugar de ensancharla. */
+.oc-listado [data-col="total"] .erp-listado__dato {
+    white-space: normal;
+}
+
+.oc-listado__entrega-junto {
+    display: none;
+}
+
+/* La acción con texto es larga («Marcar como confirmada»): hasta 1536 px (barra lateral abierta) la fecha de emisión pasa
+   debajo del número y la entrega debajo del estado, como hace erp-listado con la fecha entre 640 y 1280 px. */
+@media (640px <= width < 1536px) {
+    .oc-listado .erp-listado__tabla :is([data-col="fecha"], [data-col="entrega"]),
+    .oc-listado .erp-listado__acciones [popovertarget] .material-symbols-outlined {
+        display: none;
+    }
+
+    .oc-listado [data-col="numero"] .erp-listado__solo-tablet,
+    .oc-listado__entrega-junto {
+        display: block;
+    }
+
+    .oc-listado__entrega-junto {
+        margin-top: .25rem;
+    }
+}
+
+/* Tableta: la acción y «Más» van una debajo de la otra, con el mismo ancho; el texto largo usa dos renglones. */
+@media (640px <= width < 1280px) {
+    .oc-listado .erp-listado__tabla .erp-listado__acciones {
+        white-space: normal;
+    }
+
+    .oc-listado .erp-listado__acciones :is(.btn-erp-secondary, .btn-erp-ghost) {
+        width: 9.5rem;
+        margin-block: .1875rem;
+        line-height: 1.25;
+        text-align: center;
+        white-space: normal;
+    }
+}
+
+/* Teléfono: la acción ocupa el resto del pie de la tarjeta (aunque esté dentro de su formulario) y «Más» solo su ancho;
+   en una pantalla más angosta el texto largo baja de renglón en lugar de salirse del botón. */
+@media (width < 640px) {
+    .oc-listado .erp-listado__acciones > :is(a, button):not([popovertarget]),
+    .oc-listado .erp-listado__acciones > form > button {
+        flex: 1 1 auto;
+        min-width: 0;
+        line-height: 1.25;
+        white-space: normal;
+    }
+
+    .oc-listado .erp-listado__acciones > [popovertarget] {
+        flex: 0 0 auto;
+    }
+}
+
 /* ---------- Ficha de la orden -------------------------------------------- */
 .oc-ficha {
     display: grid;
@@ -86,8 +144,11 @@
     min-width: 0;
 }
 
+/* Al costado es una columna; debajo de los productos (tableta, o recibiendo), datos e importes van lado a lado si entran. */
 .oc-ficha__lateral {
     display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+    align-items: start;
     gap: .75rem;
 }
 
@@ -139,6 +200,13 @@
 
 .oc-ficha[data-recibiendo] [data-oc-abrir-recepcion] {
     display: none;
+}
+
+/* Recibiendo, la tabla suma «Recibo ahora»: hasta 1600 px los datos de la orden pasan debajo para que entre entera. */
+@media (1200px <= width < 1600px) {
+    .oc-ficha[data-recibiendo] .oc-ficha__cuerpo {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 /* La barra de recepción es la última pieza de la pantalla: sin ella a la vista, se devuelve el aire del pie que el layout
@@ -279,17 +347,43 @@
     gap: .25rem 1rem;
 }
 
-/* Buscar, cantidad, precio y agregar en una fila cuando hay lugar; en teléfono, uno debajo del otro. */
-.oc-alta__agregar {
+.oc-alta__productos {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    align-items: end;
+    gap: .875rem;
+}
+
+.oc-alta__productos > .erp-seccion__titulo + * {
+    margin-top: 0;
+}
+
+/* Buscar, cantidad, precio y agregar en una fila cuando hay lugar; si no, el buscador conserva su ancho y lo demás baja. */
+.oc-alta__agregar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
     gap: .75rem;
 }
 
-@media (width >= 768px) {
-    .oc-alta__agregar {
-        grid-template-columns: minmax(0, 1fr) 7.5rem 9rem auto;
+.oc-alta__buscar {
+    flex: 1 1 18rem;
+}
+
+.oc-alta__corto {
+    flex: 1 1 6.5rem;
+    max-width: 9rem;
+}
+
+.oc-alta__boton-agregar {
+    flex: 0 0 auto;
+}
+
+@media (width < 640px) {
+    .oc-alta__corto {
+        max-width: none;
+    }
+
+    .oc-alta__boton-agregar {
+        flex: 1 1 100%;
     }
 }
 
@@ -520,6 +614,13 @@
         height: auto;
         overflow: visible;
         padding: 0 !important;
+    }
+
+    /* Hoja blanca aunque se impriman los fondos (el tema oscuro pinta la página). */
+    html:has(#ordencompra-detalle),
+    body:has(#ordencompra-detalle),
+    body:has(#ordencompra-detalle) :is(#erp-app-shell, #erp-columna, #main-content) {
+        background: var(--pal-white) !important;
     }
 
     .oc-ficha :is(.alert-erp, .erp-encabezado__acciones, .oc-ficha__ruta, .oc-ficha__nota, [data-oc-recibo], [popover]) {
