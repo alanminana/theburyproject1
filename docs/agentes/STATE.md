@@ -1,6 +1,6 @@
 # STATE — estado vigente para el coordinador (Codex)
 
-Última actualización: 2026-12-25 (cierre integral: base local a 169 migraciones con respaldos probados, ola 1 de seguridad, integridad y Clientes, y correcciones de infraestructura; plan en `D:\tmp\cierre-integral-20261225\plan-consolidacion.md`, fuera del repositorio)
+Última actualización: 2026-12-25, noche (cierre integral: #442, #443 y #444 fusionadas, `main` = `853027df`; tanda T9 de Proveedores, Compras, Cuentas por pagar y Tesorería en curso; plan en `D:\tmp\cierre-integral-20261225\plan-consolidacion.md`, fuera del repositorio)
 Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHub antes de actuar (comandos al final).
 
 ## 1. Reglas vigentes (no negociables)
@@ -16,7 +16,7 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
 
 ## 2. Git (verificado el 2026-10-23)
 
-- `origin/main` = `167d4e9a` al 2026-12-25 (antes `43b0118b`, verificado el 2026-10-26 con `git fetch origin main` + `git rev-parse origin/main`; el SHA cambia con cada merge, incluido el de este archivo: re-verificar).
+- `origin/main` = `853027df` al 2026-12-25 (después de #444; a la mañana era `167d4e9a`) (antes `43b0118b`, verificado el 2026-10-26 con `git fetch origin main` + `git rev-parse origin/main`; el SHA cambia con cada merge, incluido el de este archivo: re-verificar).
 - PRs abiertas (verificado con `gh pr list --state open`): ver `gh pr list --state open` (al cerrar esta ronda: solo este archivo). Fusionadas desde la auditoría QA: #96-#100, #103, #106, #108-#135 (detalle en la sección 3).
 - **2026-12-20 (conciliación)**: el checkout principal `D:\git\theburyproject1` quedó en `main` = `origin/main` (`2765edd1`), limpio y compilado. Sus 3 commits propios ya estaban integrados por contenido y siguen en `respaldo/main-local-f9ddee10-20261217`. Las copias viejas sin versionar de `.agents/skills` y `.codex/agents` y el `settings.local.json` anterior están en `D:\respaldos-erp\conciliacion-20261220\principal\`. `TheBuryProjectDb` pasó de 137 a 164/164 migraciones con autorización del propietario. Antes hubo un ensayo OK sobre un clon (`scripts/qa/ensayo-actualizacion-esquema.ps1`) y un respaldo probado (`D:\respaldos-erp\respaldo-20261220-033428`). Después dieron OK `iniciar-erp-local.ps1 -SoloVerificar`, el inicio de sesión, Dashboard y Ventas en :18787 y `permisos-dolares-preflight.sql` (GO). **No trabajar en el principal**: usar worktrees.
 - Hay ~50 worktrees `D:\git\theburyproject1-*` de tareas previas: no modificarlos. Retirarlos requiere autorización (Bloque 3 del rescate Git). **2026-12-18**: retiro autorizado y ejecutado; quedan 6 worktrees (`worktrees-historicos.md` §8).
@@ -31,6 +31,23 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
 - **2026-12-24**: tanda `task/planillas` en `D:\git\theburyproject1-t-planillas`, desde `e4016e37` (con `main` en `9f679e5a` incorporado: #438 y #439): tanda A del plan de planillas (D1–D6 del propietario; solo botón, sin API; Excel y CSV). Motor común con Calidad de datos (`Services/Planillas/`), «Bajar la lista» de clientes, proveedores, productos, categorías y marcas, y «Cambiar datos» de clientes, proveedores y productos, con vista previa, firma por fila y aplicación única; botón «Planillas» en los listados; permisos `<maestro>.importar` y `proveedores.export` (639 permisos en una base limpia). Commits locales sin push, a la espera de la aceptación del propietario en la previsualización propia `:5350` (base sintética `TheBuryPlanillas_Preview`). Con OK del propietario viaja también el dólar siempre automático (19f07248, sin el interruptor). Siguen las tandas B (precios, con Codex) y C (altas y deshacer). Detalle: `docs/ui/historial/UI-REFACTOR-STATUS-historial.md` § Planillas.
 - **2026-12-24**: fusionadas, después de la tanda de planillas, #434 (tipos de documento), #435 y #436 (importación de maestros y Calidad de datos), #438 y #439 (proveedor inactivo en órdenes de compra; catálogo solo activos), #440 (planillas, tanda A, con el dólar siempre automático) y #441 (aviso de Calidad de datos como botón): `main` = `167d4e9a`. #433, #434, #435, #436 y #440 (y antes #430) se fusionaron sin revisión de Codex (sin cupo hasta el 2026-12-26 18:48; respaldo con `csharp-reviewer`): queda la revisión posterior.
 - **2026-12-25**: cierre integral (requerimiento maestro de 84 ítems). T0: `TheBuryProjectDb` pasó de 164 a 169 migraciones con respaldo anterior y posterior probados (`D:\respaldos-erp\respaldo-20261225-023154` y `-023713`) y ensayo en un clon. Ola 1 en worktrees `D:\git\theburyproject1-t-cierre-{seg,int,cli,ola1}` (ramas `task/cierre-*`), integrada en una sola PR: seguridad y permisos (SEG-001 a SEG-005, DEF-006, DEF-008, DEF-011), integridad (precios N-02 a N-05, vencimiento sin actividad, webhooks y envíos de Mercado Libre), Clientes (errores por campo, `modal-form-base.js`), Mora (DEC-001 a DEC-003) y datos de origen mínimos de personas en la importación. Suite completa, harness y QA visual con datos sintéticos (Chromium 390 a 1920, axe WCAG 2.2 AA) hechos; decisiones con opciones y motivo en `docs/cierre-final/decisiones-cierre-integral.md`. **No fusionar sin la revisión de Codex** (toca permisos, dinero e importación; cupo desde el 2026-12-26 18:48). Re-verificar con `gh pr list --state all --head task/cierre-ola1`.
+- **2026-12-25 (tarde y noche)**: cierre integral, continuación.
+  - Con «seguí sin Codex o revisá vos», la revisión independiente antes de fusionar la hace Claude, y Codex queda como revisión posterior (cupo desde el 2026-12-26 18:48).
+  - Fusionadas:
+    - #442, la ola 1 (`e6cbd92c`);
+    - #443, T5 planillas de precios, T9-L1 textos de Compras y los documentos de T10 (`3c3a03fe`);
+    - #444, T6 altas por planilla, deshacer y diccionario (`853027df`).
+  - Decisiones Q-01 a Q-40, con opciones y motivo, en `docs/cierre-final/decisiones-cierre-integral.md`.
+  - QA-001 (laboratorio de dólares) pasa a la aceptación C1 (Q-40).
+  - El propietario hace la aceptación visual al final, después de todos los módulos («doy aceptación visual de última, después los cambiamos»).
+  - Previsualización pública para esa aceptación: `D:\git\theburyproject1-previsualizacion-ngrok` en `853027df`, puerto 18787, base `TheBuryNgrok_Preview` (copia sintética de la de aceptación), detrás de ngrok con autenticación básica; las credenciales están en `bin\ngrok-cred.txt` de ese worktree, que git ignora. La URL cambia en cada arranque de ngrok.
+  - En curso: T9-L2 a L7, en `task/cierre-t9` (L2: encabezado común del proveedor), con L3 Proveedores, L4+L5 Órdenes de compra y L6 Cuentas por pagar y Tesorería en worktrees `-t9p`, `-t9oc` y `-t9cxp`. Va en una sola PR.
+  - Pendiente con el propietario o el servidor:
+    - T11b y T12 (servidor e instalación);
+    - la importación definitiva;
+    - Mercado Libre con la cuenta real;
+    - el lector de pantalla (NVDA);
+    - la revisión posterior de Codex de #430 a #444.
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 
