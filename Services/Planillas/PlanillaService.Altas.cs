@@ -1118,9 +1118,10 @@ namespace TheBuryProject.Services.Planillas
 
         /// <summary>
         /// Qué registros de <paramref name="ids"/> ya se usaron: cualquier fila de otra tabla que los referencia (ventas, cotizaciones,
-        /// órdenes de compra, créditos, pagos, movimientos de stock, documentos, listas de precios, unidades, productos…), incluso dada
-        /// de baja. Se recorren las claves foráneas del modelo, así un uso nuevo queda cubierto sin tocar esto. Una subcategoría creada
-        /// por la misma planilla no cuenta como uso de su categoría.
+        /// órdenes de compra, créditos, pagos, movimientos de stock, documentos, listas de precios, unidades, productos…). Se recorren
+        /// las claves foráneas del modelo, así un uso nuevo queda cubierto sin tocar esto. Un movimiento (venta, compra, crédito…) cuenta
+        /// aunque se haya dado de baja: es historia. Un maestro dado de baja (un producto de la categoría) ya no cuenta, como en la baja
+        /// por pantalla. Una subcategoría creada por la misma planilla no cuenta como uso de su categoría.
         /// </summary>
         private async Task<List<(int Id, string Motivo)>> UsosAsync(
             EntidadMaestra entidad, IReadOnlyCollection<int> ids, IReadOnlyCollection<int> delLote, CancellationToken ct)
@@ -1132,12 +1133,15 @@ namespace TheBuryProject.Services.Planillas
             foreach (var fk in principal.GetReferencingForeignKeys())
             {
                 var dependiente = fk.DeclaringEntityType;
-                if (dependiente.IsOwned() || dependiente.HasSharedClrType || fk.Properties.Count != 1)
+                if (dependiente.IsOwned() || dependiente.HasSharedClrType || fk.Properties.Count != 1 || !fk.PrincipalKey.IsPrimaryKey())
                     continue;
                 var propiedad = fk.Properties[0];
+                if ((Nullable.GetUnderlyingType(propiedad.ClrType) ?? propiedad.ClrType) != typeof(int))
+                    continue;
                 var mismoTipo = dependiente.ClrType == tipo;
+                var soloVigentes = EsMaestro(dependiente.ClrType) && dependiente.FindProperty("IsDeleted") != null;
                 var consulta = (Task<List<int>>)MetodoReferencias.MakeGenericMethod(dependiente.ClrType, propiedad.ClrType)
-                    .Invoke(this, [propiedad.Name, ids, mismoTipo ? delLote.ToHashSet() : null, ct])!;
+                    .Invoke(this, [propiedad.Name, ids, mismoTipo ? delLote.ToHashSet() : null, soloVigentes, ct])!;
                 foreach (var id in await consulta)
                 {
                     if (!usos.TryGetValue(id, out var etiquetas))
@@ -1151,15 +1155,18 @@ namespace TheBuryProject.Services.Planillas
         /// <summary>
         /// Los ids de <paramref name="ids"/> que alguna fila de <typeparamref name="TDependiente"/> referencia por
         /// <paramref name="propiedad"/>. Con <paramref name="excluir"/> (una referencia a la misma tabla), las filas con esos Id no
-        /// cuentan (se filtran en memoria: la lista puede pasar del máximo de parámetros de una consulta).
+        /// cuentan (se filtran en memoria: la lista puede pasar del máximo de parámetros de una consulta). Con
+        /// <paramref name="soloVigentes"/>, las dadas de baja tampoco.
         /// </summary>
         private async Task<List<int>> ReferenciasAsync<TDependiente, TClave>(
-            string propiedad, IReadOnlyCollection<int> ids, IReadOnlySet<int>? excluir, CancellationToken ct)
+            string propiedad, IReadOnlyCollection<int> ids, IReadOnlySet<int>? excluir, bool soloVigentes, CancellationToken ct)
             where TDependiente : class
         {
             var claves = ids.Select(i => (TClave)(object)i).ToList();
             var consulta = _db.Set<TDependiente>().IgnoreQueryFilters().AsNoTracking()
                 .Where(e => claves.Contains(EF.Property<TClave>(e, propiedad)));
+            if (soloVigentes)
+                consulta = consulta.Where(e => !EF.Property<bool>(e, "IsDeleted"));
             List<TClave> usados;
             if (excluir == null)
                 usados = await consulta.Select(e => EF.Property<TClave>(e, propiedad)).Distinct().ToListAsync(ct);
@@ -1168,6 +1175,9 @@ namespace TheBuryProject.Services.Planillas
                     .Where(r => !excluir.Contains(r.Id)).Select(r => r.Clave).Distinct().ToList();
             return usados.Where(v => v != null).Select(v => (int)(object)v!).ToList();
         }
+
+        private static bool EsMaestro(Type tipo) =>
+            tipo == typeof(Categoria) || tipo == typeof(Marca) || tipo == typeof(Proveedor) || tipo == typeof(Producto) || tipo == typeof(Cliente);
 
         private static Type TipoDe(EntidadMaestra entidad) => entidad switch
         {
