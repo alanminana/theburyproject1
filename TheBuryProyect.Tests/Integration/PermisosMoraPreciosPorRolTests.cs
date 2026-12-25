@@ -50,6 +50,44 @@ public class PermisosMoraPreciosPorRolTests : IClassFixture<CustomWebApplication
         Assert.DoesNotContain("precios.delete", claims);
     }
 
+    [Fact]
+    public async Task Gerente_VeYBajaProductos_SinEditarlos_NiCambiarPreciosPorPlanilla()
+    {
+        // Q-13 y N-34 (T5): ve el catálogo y baja sus planillas de consulta; la planilla de precios (D6) no le llega por el bloque «precios».
+        var claims = await ClaimsDelRolAsync(Roles.Gerente);
+
+        Assert.Contains("productos.view", claims);
+        Assert.Contains("productos.export", claims);
+        Assert.DoesNotContain("productos.update", claims);
+        Assert.DoesNotContain("productos.importar", claims);
+        Assert.DoesNotContain("precios.importar", claims);
+    }
+
+    [Theory]
+    [InlineData(Roles.SuperAdmin)]
+    [InlineData(Roles.Administrador)]
+    public async Task SuperAdminYAdministrador_CambianPreciosPorPlanilla(string rol)
+    {
+        // D6: «Planillas: cambiar precios por planilla» solo en SuperAdmin y Administrador en una instalación nueva.
+        var claims = await ClaimsDelRolAsync(rol);
+
+        Assert.Contains("precios.importar", claims);
+        Assert.Contains("precios.apply", claims);
+    }
+
+    [Theory]
+    [InlineData(Roles.Vendedor)]
+    [InlineData(Roles.Cajero)]
+    [InlineData(Roles.Contador)]
+    [InlineData(Roles.Repositor)]
+    [InlineData(Roles.Tecnico)]
+    public async Task ElRestoDeLosRoles_NoCambiaPreciosPorPlanilla(string rol)
+    {
+        var claims = await ClaimsDelRolAsync(rol);
+
+        Assert.DoesNotContain("precios.importar", claims);
+    }
+
     [Theory]
     [InlineData("Cajero")]
     [InlineData("Contador")]

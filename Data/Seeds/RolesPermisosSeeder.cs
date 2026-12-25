@@ -81,7 +81,10 @@ public static class RolesPermisosSeeder
                 ("Crear Lista", "create", 6),
                 ("Editar Lista", "update", 7),
                 ("Eliminar Lista", "delete", 8),
-                ("Ver Historial", "history", 9)
+                ("Ver Historial", "history", 9),
+                // T5 (planillas de precios, D6): cambiar costos y precios de productos, o los precios de una lista, con una planilla.
+                // Solo SuperAdmin y Administrador por defecto (N-34: Gerente no lo recibe por el bloque del módulo).
+                ("Planillas: cambiar precios por planilla", "importar", 10)
             }),
 
             // CLIENTES
@@ -600,6 +603,8 @@ public static class RolesPermisosSeeder
                     "clientes.delete",
                     // D6 (planillas, 2026-12-24): cambiar datos por planilla es de SuperAdmin y Administrador; se asigna a mano.
                     "clientes.importar", "proveedores.importar",
+                    // N-34: tampoco los precios por planilla, aunque recibe el resto del módulo «precios».
+                    "precios.importar",
                     // P-02 / P3: el vínculo con la NC fiscal externa no entra en el grant en bloque del módulo «notascredito».
                     "notascredito.linkfiscal",
                     // Fase 4.5 (C-15): otorgar créditos en dólares no entra en el grant en bloque de «creditos».
@@ -610,9 +615,11 @@ public static class RolesPermisosSeeder
 
             // Documentos: gestiona plantillas y reglas, pero no los tipos documentales (alta/baja de clases de documento).
             // DEF-01: «Regenerar firmados» y los permisos de documentos de cliente se otorgan por equivalencia (ver PermisosPorEquivalencia).
+            // Q-13: ve el catálogo y baja sus planillas de consulta; no edita productos.
             await AsignarPermisosEspecificosAsync(context, gerenteRole.Id, modulos, new Dictionary<string, string[]>
             {
-                { "documentos", new[] { "view", "generate", "reprint", "sign", "cancel", "managetemplates", "managerules" } }
+                { "documentos", new[] { "view", "generate", "reprint", "sign", "cancel", "managetemplates", "managerules" } },
+                { "productos", new[] { "view", "export" } }
             });
         }
 

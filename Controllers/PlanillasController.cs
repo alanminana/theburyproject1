@@ -74,8 +74,8 @@ namespace TheBuryProject.Controllers
             if (!PuedeBajar(entidad))
                 return Forbid();
 
-            // El costo y el margen, con el mismo permiso que en la tabla del catálogo.
-            var (contenido, total) = await _listados.ListadoAsync(entidad, filtro, verCosto: User.TienePermiso("productos", "update"));
+            // N-37: el costo y el margen se ven con «Ver» de Precios (R-22), no con la edición de productos.
+            var (contenido, total) = await _listados.ListadoAsync(entidad, filtro, verCosto: PlanillasUi.PuedeVerCosto(User));
             if (contenido == null)
             {
                 TempData["Error"] = $"Lo filtrado tiene {total:N0} registros y se pueden bajar hasta {ListadosPlanillaService.MaximoListado:N0} "

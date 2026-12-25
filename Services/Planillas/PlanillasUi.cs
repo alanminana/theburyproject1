@@ -52,6 +52,26 @@ namespace TheBuryProject.Services.Planillas
         /// <summary>Entrar a «Planillas de …»: cambiar datos exige poder bajar, así que alcanza con eso.</summary>
         public static bool PuedeEntrar(ClaimsPrincipal usuario, EntidadMaestra entidad) => PuedeBajar(usuario, entidad);
 
+        /// <summary>N-37 (R-22): ver o bajar el costo y el margen exige «Ver» de Precios, no la edición de productos.</summary>
+        public static bool PuedeVerCosto(ClaimsPrincipal usuario) => usuario.TienePermiso("precios", "view");
+
+        /// <summary>
+        /// PLA-001, cambiar costos y precios de productos con una planilla: la planilla trae el costo (ver Precios) y es una
+        /// exportación del catálogo (bajar productos); cambiarla exige «Planillas: cambiar precios por planilla» (<c>importar</c>)
+        /// y «Aplicar cambio» de Precios.
+        /// </summary>
+        public static bool PuedeCambiarPrecios(ClaimsPrincipal usuario) =>
+            PuedeBajar(usuario, EntidadMaestra.Producto) && PuedeVerCosto(usuario)
+            && usuario.TienePermiso("precios", "importar") && usuario.TienePermiso("precios", "apply");
+
+        /// <summary>
+        /// PLA-002, la planilla de una lista de precios: arma un lote de precios (una simulación), así que exige «Planillas»
+        /// (<c>importar</c>) y «Simular cambio» de Precios. Aprobar, aplicar y revertir el lote siguen con sus propios permisos.
+        /// </summary>
+        public static bool PuedeCambiarLista(ClaimsPrincipal usuario) =>
+            PuedeBajar(usuario, EntidadMaestra.Producto) && PuedeVerCosto(usuario)
+            && usuario.TienePermiso("precios", "importar") && usuario.TienePermiso("precios", "simulate");
+
         /// <summary>El controlador del listado del maestro: el menú marca ese módulo en las pantallas de Planillas.</summary>
         public static string ControladorDelListado(EntidadMaestra entidad) => entidad switch
         {

@@ -950,6 +950,35 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             PlanillasSinExportarUserId, "test-planillas-sin-exportar-role-id", "TestPlanillasSinExportarRole", 1260,
             "clientes.view", "clientes.edit", "clientes.importar");
 
+    public const string PlanillasPreciosUserId = "test-planillas-precios-id";
+    public const string PlanillasPreciosSinImportarUserId = "test-planillas-precios-sin-importar-id";
+    public const string PlanillasPreciosSinAplicarUserId = "test-planillas-precios-sin-aplicar-id";
+    public const string PlanillasVerCostoUserId = "test-planillas-ver-costo-id";
+
+    /// <summary>Planillas de precios (T5): bajar productos, ver el costo, «importar» de Precios, aplicar y simular.</summary>
+    public Task SeedUserWithPlanillasPreciosAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasPreciosUserId, "test-planillas-precios-role-id", "TestPlanillasPreciosRole", 1280,
+            "productos.view", "productos.export", "precios.view", "precios.importar", "precios.apply", "precios.simulate");
+
+    /// <summary>Planillas de precios: todo menos «Planillas: cambiar precios por planilla».</summary>
+    public Task SeedUserWithPlanillasPreciosSinImportarAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasPreciosSinImportarUserId, "test-planillas-precios-sin-importar-role-id", "TestPlanillasPreciosSinImportarRole", 1300,
+            "productos.view", "productos.export", "precios.view", "precios.apply", "precios.simulate");
+
+    /// <summary>Planillas de precios: «importar» y simular, sin «Aplicar cambio» (arma la planilla de una lista, no la de costos y precios).</summary>
+    public Task SeedUserWithPlanillasPreciosSinAplicarAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasPreciosSinAplicarUserId, "test-planillas-precios-sin-aplicar-role-id", "TestPlanillasPreciosSinAplicarRole", 1320,
+            "productos.view", "productos.export", "precios.view", "precios.importar", "precios.simulate");
+
+    /// <summary>N-37: baja productos y ve el costo (precios.view), sin editar productos.</summary>
+    public Task SeedUserWithPlanillasVerCostoAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasVerCostoUserId, "test-planillas-ver-costo-role-id", "TestPlanillasVerCostoRole", 1340,
+            "productos.view", "productos.export", "precios.view");
+
     public const string OrdenCompraSinRecepcionUserId = "test-oc-sin-recepcion-id";
     public const string OrdenCompraConRecepcionUserId = "test-oc-con-recepcion-id";
 
