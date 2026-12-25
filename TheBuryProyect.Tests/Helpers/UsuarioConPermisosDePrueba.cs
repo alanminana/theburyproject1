@@ -52,4 +52,20 @@ internal static class UsuarioConPermisosDePrueba
         Assert.True((await um.AddToRoleAsync(usuario, rol.Name!)).Succeeded);
         return (usuario, factory.CreateClientWithUserId(usuario.Id));
     }
+
+    /// <summary>Token antiforgery del cliente (el de la página de ingreso, como en el resto de las pruebas HTTP).</summary>
+    public static async Task<string> TokenAntiforgeryAsync(this HttpClient client)
+    {
+        var html = await client.GetStringAsync("/Identity/Account/Login");
+        return System.Net.WebUtility.HtmlDecode(System.Text.RegularExpressions.Regex
+            .Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
+    }
+
+    /// <summary>POST de formulario con el token antiforgery.</summary>
+    public static async Task<HttpResponseMessage> PostFormularioAsync(this HttpClient client, string ruta, params (string Clave, string Valor)[] campos)
+    {
+        var datos = campos.ToDictionary(c => c.Clave, c => c.Valor);
+        datos["__RequestVerificationToken"] = await client.TokenAntiforgeryAsync();
+        return await client.PostAsync(ruta, new FormUrlEncodedContent(datos));
+    }
 }

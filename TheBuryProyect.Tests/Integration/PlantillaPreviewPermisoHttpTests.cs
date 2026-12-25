@@ -1,0 +1,145 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TheBuryProject.Controllers;
+using TheBuryProject.Data;
+using TheBuryProject.Models.Entities;
+using TheBuryProject.Services.Documentos;
+
+namespace TheBuryProject.Tests.Integration;
+
+/// <summary>
+/// SEG-004: la vista previa de una plantilla (en pantalla y en PDF) con una operación real muestra sus datos (cliente, importes,
+/// cuotas). Además de <c>documentos.managetemplates</c> exige el permiso de la pantalla de detalle de esa operación: venta →
+/// <c>ventas.view</c>, pago de cuota → <c>creditos.view</c>, presupuesto → <c>cotizaciones.view</c>; sin él, 403 sin datos.
+/// Sin operación, datos de ejemplo como siempre. Cada vista previa con datos reales queda auditada (quién, plantilla, operación).
+/// </summary>
+[Collection("HttpIntegration.1")]
+public class PlantillaPreviewPermisoHttpTests(CustomWebApplicationFactory factory)
+    : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
+{
+    private const string Plantilla = "managetemplates";
+    private const string Contenido = "Hola {{cliente.nombre}}";
+
+    public Task InitializeAsync() => factory.SembrarPermisosAsync();
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    public static TheoryData<string, string, string> Operaciones => new()
+    {
+        { "ventaId", "ventas.view", EventosDocumentales.ContratoCreditoSolicitado },
+        { "pagoCuotaId", "creditos.view", EventosDocumentales.PagoRegistrado },
+        { "cotizacionId", "cotizaciones.view", EventosDocumentales.PresupuestoGenerado },
+    };
+
+    private static string RecursoDe(string parametro) => parametro switch
+    {
+        "ventaId" => "Venta",
+        "pagoCuotaId" => "PagoCuota",
+        _ => "Cotizacion"
+    };
+
+    private static int IdUnico() => Random.Shared.Next(5_000_000, 9_000_000);
+
+    private static (string, string)[] Campos(string evento, string? parametro = null, int id = 0, int plantillaId = 0)
+    {
+        var campos = new List<(string, string)> { ("contenido", Contenido), ("evento", evento), ("plantillaId", $"{plantillaId}") };
+        if (parametro != null) campos.Add((parametro, $"{id}"));
+        return campos.ToArray();
+    }
+
+    private async Task<List<SeguridadEventoAuditoria>> EventosAsync(string usuarioId)
+    {
+        using var scope = factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<AppDbContext>().Set<SeguridadEventoAuditoria>().AsNoTracking()
+            .Where(e => e.UsuarioId == usuarioId && e.Modulo == "documentos"
+                        && (e.Accion == DocumentosConfigController.AccionAuditoriaVistaPrevia || e.Accion == DocumentosConfigController.AccionAuditoriaVistaPreviaPdf))
+            .ToListAsync();
+    }
+
+    [Theory]
+    [MemberData(nameof(Operaciones))]
+    public async Task VistaPrevia_ConOperacionReal_SinElPermisoDeSuPantalla_Devuelve403YNoAudita(string parametro, string permisoPantalla, string evento)
+    {
+        _ = permisoPantalla;
+        var (usuario, client) = await factory.UsuarioConPermisosAsync($"documentos.{Plantilla}");
+        using (client)
+        {
+            var json = await client.PostFormularioAsync("/DocumentosConfig/PlantillaPreview", Campos(evento, parametro, IdUnico()));
+            var pdf = await client.PostFormularioAsync("/DocumentosConfig/PlantillaPreviewPdf", Campos(evento, parametro, IdUnico()));
+
+            Assert.Equal(HttpStatusCode.Forbidden, json.StatusCode);
+            using var cuerpo = JsonDocument.Parse(await json.Content.ReadAsStringAsync());
+            Assert.False(cuerpo.RootElement.GetProperty("success").GetBoolean());
+            Assert.Contains("datos de ejemplo", cuerpo.RootElement.GetProperty("message").GetString());
+            Assert.False(cuerpo.RootElement.TryGetProperty("texto", out _));
+            Assert.Equal(HttpStatusCode.Forbidden, pdf.StatusCode);
+            Assert.NotEqual("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+            Assert.Empty(await EventosAsync(usuario.Id));
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Operaciones))]
+    public async Task VistaPrevia_ConOperacionReal_ConElPermisoDeSuPantalla_Responde_YAuditaQuienPlantillaYOperacion(
+        string parametro, string permisoPantalla, string evento)
+    {
+        var (usuario, client) = await factory.UsuarioConPermisosAsync($"documentos.{Plantilla}", permisoPantalla);
+        using (client)
+        {
+            var idJson = IdUnico();
+            var idPdf = idJson + 1;
+            var json = await client.PostFormularioAsync("/DocumentosConfig/PlantillaPreview", Campos(evento, parametro, idJson, plantillaId: 42));
+            var json2 = await client.PostFormularioAsync("/DocumentosConfig/PlantillaPreview", Campos(evento, parametro, idJson, plantillaId: 42));
+            var pdf = await client.PostFormularioAsync("/DocumentosConfig/PlantillaPreviewPdf", Campos(evento, parametro, idPdf));
+
+            Assert.Equal(HttpStatusCode.OK, json.StatusCode);
+            Assert.Equal(HttpStatusCode.OK, json2.StatusCode);
+            using var cuerpo = JsonDocument.Parse(await json.Content.ReadAsStringAsync());
+            Assert.True(cuerpo.RootElement.GetProperty("success").GetBoolean());
+            Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+            Assert.Equal("application/pdf", pdf.Content.Headers.ContentType?.MediaType);
+
+            var eventos = await EventosAsync(usuario.Id);
+            var recurso = RecursoDe(parametro);
+            // La vista previa en vivo se pide al escribir: dos pedidos seguidos dejan un solo evento.
+            var enVivo = Assert.Single(eventos, e => e.Accion == DocumentosConfigController.AccionAuditoriaVistaPrevia);
+            Assert.Contains($"{recurso}:{idJson}", enVivo.Entidad);
+            Assert.Contains("Plantilla=42;", enVivo.Detalle);
+            Assert.Contains($"Evento={evento};", enVivo.Detalle);
+            Assert.Contains($"Operacion={recurso}:{idJson};", enVivo.Detalle);
+            Assert.Contains("Actor=", enVivo.Detalle);
+            var impreso = Assert.Single(eventos, e => e.Accion == DocumentosConfigController.AccionAuditoriaVistaPreviaPdf);
+            Assert.Contains($"{recurso}:{idPdf}", impreso.Entidad);
+            Assert.Contains("Plantilla=nueva (sin guardar);", impreso.Detalle);
+        }
+    }
+
+    [Fact]
+    public async Task VistaPrevia_SinOperacion_SoloConGestionarPlantillas_UsaDatosDeEjemploYNoAudita()
+    {
+        var (usuario, client) = await factory.UsuarioConPermisosAsync($"documentos.{Plantilla}");
+        using (client)
+        {
+            var json = await client.PostFormularioAsync("/DocumentosConfig/PlantillaPreview", Campos(EventosDocumentales.ContratoCreditoSolicitado));
+            var pdf = await client.PostFormularioAsync("/DocumentosConfig/PlantillaPreviewPdf", Campos(EventosDocumentales.ContratoCreditoSolicitado));
+
+            Assert.Equal(HttpStatusCode.OK, json.StatusCode);
+            using var cuerpo = JsonDocument.Parse(await json.Content.ReadAsStringAsync());
+            Assert.True(cuerpo.RootElement.GetProperty("success").GetBoolean());
+            Assert.False(cuerpo.RootElement.GetProperty("datosReales").GetBoolean());
+            Assert.Equal(HttpStatusCode.OK, pdf.StatusCode);
+            Assert.Empty(await EventosAsync(usuario.Id));
+        }
+    }
+
+    [Fact]
+    public async Task VistaPrevia_SinGestionarPlantillas_Devuelve403AunqueVeaLaVenta()
+    {
+        using var client = await factory.ClienteConPermisosAsync("ventas.view");
+
+        var json = await client.PostFormularioAsync("/DocumentosConfig/PlantillaPreview", Campos(EventosDocumentales.ContratoCreditoSolicitado, "ventaId", IdUnico()));
+
+        Assert.Equal(HttpStatusCode.Forbidden, json.StatusCode);
+    }
+}
