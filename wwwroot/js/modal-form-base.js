@@ -1,8 +1,8 @@
 /**
- * proveedor-modal-base.js
+ * modal-form-base.js
  *
- * Base compartida de los paneles modales que no son <dialog> (drawers con formulario y modales chicos). El nombre del
- * archivo es histórico: nació en Proveedor y hoy lo usan Proveedor y Cliente.
+ * Base compartida de los paneles modales que no son <dialog> (drawers con formulario y modales chicos). Nació en
+ * Proveedor (proveedor-modal-base.js) y se promovió el 2026-12-25 al sumarse Cliente.
  *
  * Expone:
  *   window.TheBury.capaModal(elemento, opciones)

@@ -270,7 +270,7 @@ const FICHA = leer('Views/Cliente/Details_tw.cshtml');
 const MODAL_RECHAZO = /<div id="rejectDocModal"[\s\S]*?(?=<div id="uploadDocModal")/.exec(FICHA)?.[0] ?? '';
 const FORM_RECHAZO = (/<form [^>]*data-cliente-reject-form>[\s\S]*?<\/form>/.exec(FICHA)?.[0] ?? '').replace('@Html.AntiForgeryToken()', '');
 const filaRechazo = (id) => FORM_RECHAZO.replace(/asp-controller="DocumentoCliente".*? method=/, `action="/DocumentoCliente/Rechazar/${id}" aria-label="doc ${id}" method=`);
-const montarFicha = (page) => montar(page, `${filaRechazo(7)}${filaRechazo(8)}${MODAL_RECHAZO}`, ['csp-actions.js', 'shared-ui.js', 'proveedor-modal-base.js', 'cliente-details.js']);
+const montarFicha = (page) => montar(page, `${filaRechazo(7)}${filaRechazo(8)}${MODAL_RECHAZO}`, ['csp-actions.js', 'shared-ui.js', 'modal-form-base.js', 'cliente-details.js']);
 
 test('ficha del cliente: «Confirmar rechazo» envía una sola vez el documento elegido, con su motivo', async ({ page }) => {
     expect(MODAL_RECHAZO).toContain('rejectDocModalConfirmBtn');
@@ -302,7 +302,7 @@ test('ficha del cliente: «Confirmar rechazo» envía una sola vez el documento 
 });
 
 // DEF-003 / N-30 del requerimiento maestro (2026-12-25): el panel de rechazo no es un <dialog>; TheBury.capaModal
-// (proveedor-modal-base.js) deja inerte el resto y devuelve el foco al botón que lo abrió.
+// (modal-form-base.js) deja inerte el resto y devuelve el foco al botón que lo abrió.
 test('ficha del cliente: el rechazo deja inerte el fondo y al cerrarlo el foco vuelve al botón que lo abrió', async ({ page }) => {
     const { posts, errores } = await montarFicha(page);
     // Por CSS y no por rol: lo inerte sale del árbol de accesibilidad.

@@ -3,9 +3,9 @@
  * GLOB-03B (Cliente) — quitar garante y descartar cambios del modal pasan a TheBury.confirmAction.
  * Cierre integral (requerimiento maestro, 2026-12-25): DEF-005 (alta y edición comparan contra la foto del formulario
  * al abrir), DEF-003 (foco de vuelta al disparador y fondo inerte), DEF-004 (Cancelar solo en el pie) y DEF-002
- * (errores del servidor junto a cada campo), con la base compartida de Proveedor (proveedor-modal-base.js).
+ * (errores del servidor junto a cada campo), con la base compartida de Proveedor (modal-form-base.js).
  *
- * Sin app ni base: proveedor-modal-base.js, cliente-garante.js, cliente-modal.js, shared-ui.js, el partial de
+ * Sin app ni base: modal-form-base.js, cliente-garante.js, cliente-modal.js, shared-ui.js, el partial de
  * confirmación y el shell del modal reales, en una página sintética con CSP estricta (script-src 'self'); los requests
  * se cuentan con page.route.
  *
@@ -65,7 +65,7 @@ async function montar(page, { confirmador = true, respuestaPost = {} } = {}) {
     page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
     page.on('pageerror', (e) => errores.push(e.message));
     page.on('dialog', async (d) => { nativos.push(d.message()); await (respuesta.aceptar ? d.accept() : d.dismiss()); });
-    const scripts = ['csp-actions.js', ...(confirmador ? ['shared-ui.js'] : []), 'proveedor-modal-base.js', 'cliente-garante.js', 'cliente-modal.js'];
+    const scripts = ['csp-actions.js', ...(confirmador ? ['shared-ui.js'] : []), 'modal-form-base.js', 'cliente-garante.js', 'cliente-modal.js'];
     const html = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title>
 <link rel="icon" href="data:,">${CSS.map((c) => `<link rel="stylesheet" href="/css/${c}">`).join('')}</head>
 <body class="bg-slate-950 text-slate-100">${CUERPO}${razor('Views/Shared/_ConfirmModal.cshtml')}

@@ -10,7 +10,7 @@
     var selectedClienteId = null;
     var activoClienteId = null; // clienteId del titular
     // Foco de vuelta al botón que abrió el panel, fondo inerte y Tab contenido: TheBury.capaModal
-    // (proveedor-modal-base.js), la misma capa de los demás paneles de la ficha.
+    // (modal-form-base.js), la misma capa de los demás paneles de la ficha.
     var capa = null;
 
     function abrirModal(clienteId, disparador) {

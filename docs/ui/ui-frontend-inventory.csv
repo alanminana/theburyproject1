@@ -499,7 +499,7 @@ js,propio,wwwroot/js,wwwroot/js/proveedor-crear-modal.js,38
 js,propio,wwwroot/js,wwwroot/js/proveedor-detalles.js,19
 js,propio,wwwroot/js,wwwroot/js/proveedor-editar-modal.js,100
 js,propio,wwwroot/js,wwwroot/js/proveedor-index.js,77
-js,propio,wwwroot/js,wwwroot/js/proveedor-modal-base.js,365
+js,propio,wwwroot/js,wwwroot/js/modal-form-base.js,365
 js,propio,wwwroot/js,wwwroot/js/proveedor-module.js,270
 js,propio,wwwroot/js,wwwroot/js/proveedor-product-picker.js,396
 js,propio,wwwroot/js,wwwroot/js/reportes-ui.js,116

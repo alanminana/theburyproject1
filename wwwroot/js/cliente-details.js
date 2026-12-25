@@ -15,7 +15,7 @@
 
     // Paneles de la ficha (garante en cliente-garante.js; acá puntaje manual, rechazo y carga de documentos): al cerrar,
     // el foco vuelve al botón que los abrió y, mientras están abiertos, el resto de la página queda inerte. Es la capa
-    // de proveedor-modal-base.js (TheBury.capaModal), la misma de los drawers de Cliente y Proveedor. Sin esa base el
+    // de modal-form-base.js (TheBury.capaModal), la misma de los drawers de Cliente y Proveedor. Sin esa base el
     // panel abre y cierra igual, sin esas dos ayudas.
     var capas = new WeakMap();
 

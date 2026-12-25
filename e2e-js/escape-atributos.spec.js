@@ -96,7 +96,7 @@ test('Proveedor: con la lista de productos abierta, el primer Escape cierra la l
     await page.evaluate(() => {
         // @ts-ignore
         window.ProveedorProductPicker.init();
-        // El drawer (proveedor-modal-base.js) escucha Escape en document.
+        // El drawer (modal-form-base.js) escucha Escape en document.
         // @ts-ignore
         window.escapesAlDrawer = 0;
         // @ts-ignore

@@ -11,7 +11,7 @@
  * para ese caso.
  *
  * Abrir, cerrar, foco, fondo inerte, cambios sin guardar, errores del
- * servidor por campo y envío: TheBury.formularioModal (proveedor-modal-base.js),
+ * servidor por campo y envío: TheBury.formularioModal (modal-form-base.js),
  * la misma base que los drawers de Proveedor. Acá queda lo propio de Cliente:
  * el wizard, las solapas y la validación del navegador antes de enviar.
  */
@@ -746,7 +746,7 @@
 
         if (!modal) return;
         if (!window.TheBury || typeof window.TheBury.formularioModal !== 'function') {
-            console.error('ClienteModal: falta proveedor-modal-base.js (TheBury.formularioModal).');
+            console.error('ClienteModal: falta modal-form-base.js (TheBury.formularioModal).');
             return;
         }
 
