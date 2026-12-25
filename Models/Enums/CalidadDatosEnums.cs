@@ -45,7 +45,11 @@ public enum TipoImportacionLote
     /// <summary>Corrección por CSV desde Calidad de datos (solo modifica registros existentes).</summary>
     Correccion = 2,
     /// <summary>Planilla «Cambiar datos» de un maestro (solo modifica registros existentes).</summary>
-    Modificacion = 3
+    Modificacion = 3,
+    /// <summary>Planilla de costos y precios de venta de productos (PLA-001): se aplica con un evento de precios y se puede deshacer.</summary>
+    Precios = 4,
+    /// <summary>Planilla de los precios de una lista (PLA-002): arma un lote de precios que sigue su circuito de aprobación.</summary>
+    PreciosLista = 5
 }
 
 public enum EstadoImportacionLote
