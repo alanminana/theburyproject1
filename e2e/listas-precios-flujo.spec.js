@@ -166,7 +166,7 @@ test.describe.serial('Listas de precios (D-01)', () => {
         await page.getByRole('button', { name: 'Buscar' }).click();
         const fila = page.locator('tr', { hasText: `PRD${SUFIJO}` });
         await expect(fila).toContainText('Sin precio');
-        await fila.getByRole('link', { name: /fijar el precio/i }).click();
+        await fila.getByRole('link', { name: /^fijar precio de /i }).click();
         await expect(page.getByRole('heading', { name: /Fijar precio de/ })).toBeVisible();
 
         // Costo 1000 y minimo 20 %: 1100 (10 %) se rechaza.
@@ -188,12 +188,12 @@ test.describe.serial('Listas de precios (D-01)', () => {
         await expect(page.locator('tr', { hasText: `PRD${SUFIJO}` })).toContainText('1.450,50');
 
         // Segundo precio: el anterior queda en el historial.
-        await page.locator('tr', { hasText: `PRD${SUFIJO}` }).getByRole('link', { name: /fijar el precio/i }).click();
+        await page.locator('tr', { hasText: `PRD${SUFIJO}` }).getByRole('link', { name: /^fijar precio de /i }).click();
         await page.locator('#precio').fill('1600');
         await enviar(page, 'Fijar precio');
         await expect(page).toHaveURL(/\/ListaPrecio\/Precios\//);
         await buscar();
-        await page.locator('tr', { hasText: `PRD${SUFIJO}` }).getByRole('link', { name: /fijar el precio/i }).click();
+        await page.locator('tr', { hasText: `PRD${SUFIJO}` }).getByRole('link', { name: /^fijar precio de /i }).click();
         const historial = page.getByRole('region', { name: 'Historial de precios del producto en la lista' });
         await expect(historial.locator('tbody tr')).toHaveCount(2);
         await expect(historial).toContainText('1.600,00');
@@ -237,7 +237,7 @@ test.describe.serial('Listas de precios (D-01)', () => {
 
             await page.getByLabel('Producto', { exact: true }).fill(`PRD${SUFIJO}`);
             await page.getByRole('button', { name: 'Buscar' }).click();
-            await page.locator('tr', { hasText: `PRD${SUFIJO}` }).getByRole('link', { name: /fijar el precio/i }).click();
+            await page.locator('tr', { hasText: `PRD${SUFIJO}` }).getByRole('link', { name: /^fijar precio de /i }).click();
             await expectSinDesbordeHorizontal(page);
             await captura(page, `${vp.nombre}-4-fijar`);
             expectNoFailures(failures);
