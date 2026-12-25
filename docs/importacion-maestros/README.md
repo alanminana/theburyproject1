@@ -43,7 +43,7 @@ Las crea la migración `ImportacionMaestrosYCalidadDatos`.
 
 | Tabla | Para qué |
 |---|---|
-| `RegistrosOrigen` | Vínculo entre el registro del ERP y su clave en el sistema anterior. Columnas: `SistemaOrigen`, `EntidadTipo`, `ClaveOrigen`, `EntidadId`, `CodigoAsignado`, `HashOrigen`, `DatosOrigen` (JSON acotado: códigos de origen, costo original, motivos de estado) y `LoteId`. El índice único es (`SistemaOrigen`, `EntidadTipo`, `ClaveOrigen`). Es la base de la idempotencia |
+| `RegistrosOrigen` | Vínculo entre el registro del ERP y su clave en el sistema anterior. Columnas: `SistemaOrigen`, `EntidadTipo`, `ClaveOrigen`, `EntidadId`, `CodigoAsignado`, `HashOrigen`, `DatosOrigen` (JSON con las reglas de origen y, solo en categorías, marcas y productos, los valores originales y normalizados, como el costo original; de clientes y proveedores no guarda valores, para no copiar datos personales ni las notas que no se migran: N-22, 2026-12-25) y `LoteId`. El índice único es (`SistemaOrigen`, `EntidadTipo`, `ClaveOrigen`). Es la base de la idempotencia |
 | `ImportacionLotes` | Cada corrida del importador (tipo Inicial) o cada planilla de corrección (tipo Corrección). Registra estado, hash del paquete o del archivo, usuario, inicio y fin, y cantidades |
 | `ImportacionLoteItems` | Una fila por registro procesado: acción (crear, vincular, sin cambios, origen modificado, conflicto, rechazado, modificar, error, conflicto de versión, no encontrado), mensaje y cambios antes y después (`CambiosJson`) |
 | `InconsistenciasDatos` | Lo que una regla encontró en un registro: regla, campo, gravedad, estado (Abierta o Resuelta), fechas y usuario. Tiene un índice único filtrado: una sola inconsistencia abierta por registro y regla |

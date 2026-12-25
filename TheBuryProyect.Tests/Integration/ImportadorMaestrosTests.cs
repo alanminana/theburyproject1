@@ -147,6 +147,20 @@ public sealed class ImportadorMaestrosTests : IAsyncLifetime
             Assert.Contains("PRD_DISCONTINUADO_B", origenProducto.MotivosEstado);
             Assert.Contains("500.00", origenProducto.DatosOrigen);
 
+            // N-22 (2026-12-25): de clientes y proveedores no se guardan valores originales ni normalizados (datos personales).
+            var origenesPersonas = await db.RegistrosOrigen
+                .Where(r => r.SistemaOrigen == "SINTETICO" && (r.EntidadTipo == EntidadMaestra.Cliente || r.EntidadTipo == EntidadMaestra.Proveedor))
+                .ToListAsync();
+            Assert.NotEmpty(origenesPersonas);
+            Assert.All(origenesPersonas, r =>
+            {
+                var datos = TheBuryProject.Services.CalidadDatos.DatosOrigenRegistro.Leer(r.DatosOrigen);
+                Assert.NotNull(datos);
+                Assert.Empty(datos!.Origen);
+                Assert.Empty(datos.Importado);
+                Assert.DoesNotContain("SINTETICO", r.DatosOrigen);
+            });
+
             var lote = await db.ImportacionLotes.SingleAsync();
             Assert.Equal(EstadoImportacionLote.Aplicado, lote.Estado);
             return 0;

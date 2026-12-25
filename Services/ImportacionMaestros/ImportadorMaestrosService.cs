@@ -636,10 +636,15 @@ namespace TheBuryProject.Services.ImportacionMaestros
 
         private async Task RegistrarOrigenAsync(Corrida corrida, EntidadMaestra entidad, FilaPaquete fila, int entidadId, CancellationToken ct)
         {
+            // Minimización de datos personales (N-22, decisión del 2026-12-25): de clientes y proveedores no se guardan los valores
+            // originales ni los normalizados. Los originales pueden traer notas comerciales, referencias del domicilio u
+            // ocupación, que no se migran. Los normalizados (contactos y domicilio) ya están en la ficha: guardarlos acá dejaría una
+            // copia que no se corrige con ella. La trazabilidad queda en ClaveOrigen, los hashes y MotivosEstado.
+            var esPersona = entidad is EntidadMaestra.Cliente or EntidadMaestra.Proveedor;
             var datos = new DatosOrigenRegistro
             {
-                Origen = fila.Origen(),
-                Importado = fila.Normalizadas(),
+                Origen = esPersona ? new SortedDictionary<string, string?>(StringComparer.Ordinal) : fila.Origen(),
+                Importado = esPersona ? new SortedDictionary<string, string?>(StringComparer.Ordinal) : fila.Normalizadas(),
                 Reglas = corrida.ReglasOrigenPorClave.GetValueOrDefault(fila.ClaveOrigen) ?? new List<string>(),
             };
             _db.RegistrosOrigen.Add(new RegistroOrigen
