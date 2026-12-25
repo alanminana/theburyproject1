@@ -4514,3 +4514,27 @@ Pantallas nuevas de la tanda T5 (PLA-001 y PLA-002), con las decisiones Q-08, Q-
 - Los mensajes usan «producto(s)», como el resto de `PrecioService`.
 
 **Pendiente.** La aceptación del propietario y la prueba con un lector de pantalla real.
+
+## Proveedores, Órdenes de compra, Cuentas por pagar y Tesorería — lote L1 de textos y avisos (2026-12-25)
+
+Primer lote (L1) de la propuesta de Proveedores, Compras, Cuentas por pagar y Tesorería, con las decisiones D1-A y D5-A. Solo textos, avisos y diálogos: sin reglas de negocio nuevas, sin migraciones y sin recursos compartidos.
+
+**Órdenes de compra.**
+- El aviso de avance y la ayuda del cambio de estado ya no prometen volver atrás ni avisar al proveedor: los estados solo avanzan. Desde el listado, a quien tiene el permiso se le indica que puede cancelar en el detalle.
+- Los diálogos de avance, cambio de estado, cancelación y recepción tienen título y botón propios y dicen la consecuencia. Cancelar la orden es rojo («Sí, cancelar la orden»), para no confundirlo con el «Cancelar» del diálogo.
+- El éxito nombra el estado para personas («En tránsito») y se va solo. El error queda arriba, como aviso de la página, hasta que se cierra.
+- Mayúsculas de oración, «Órdenes de compra» en la ruta de navegación y plurales sin «(s)».
+- El nombre accesible de las acciones del listado contiene su texto visible (WCAG 2.5.3): «0 de 7 recibidos» y «Recibir mercadería».
+
+**Proveedores.** Salir del buscador de productos del drawer con Tab o Mayús+Tab cierra la lista; un clic en una opción la sigue eligiendo. Con un error o una advertencia a la vista, los avisos no se borran solos.
+
+**Cuentas por pagar.** «Registrar pago» sin orígenes de fondos activos se bloquea como «Registrar anticipo»: un mensaje y el camino a Tesorería, sin el formulario. El cheque emitido se muestra y se envía solo con el medio Cheque; sin cheques, una línea dice que el número va en Referencia y se suma a la descripción accesible del campo.
+
+**Tesorería.** Eliminar un origen de fondos pide confirmación con el diálogo compartido y su botón rojo.
+
+**Validación.**
+- Contratos, pruebas HTTP y harness de navegador con la spec nueva `compras-avisos-error` (con reloj simulado).
+- QA en navegador sobre una copia de la base de laboratorio, a 1366 y 390, con desborde revisado también a 768 y 1920: listado y detalle de órdenes (los cuatro diálogos y la recepción), Pagar y Anticipar con y sin orígenes, el bloque del cheque, la baja de un origen y la persistencia del error y la advertencia en el listado de Proveedores.
+- axe con WCAG 2.2 AA sin violaciones en las pantallas y los diálogos del lote. Consola sin errores.
+
+**Pendiente.** Los lotes L2–L7 de la propuesta (entre ellos H-04, la etiqueta de los botones de avance), la prueba con un lector de pantalla real y la aceptación del propietario.
