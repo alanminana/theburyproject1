@@ -75,6 +75,22 @@
         </section>
     }
 
+    @if (Model.Entidad == EntidadMaestra.Producto && PlanillasUi.PuedeCambiarPrecios(User))
+    {
+        <section class="card-erp-panel p-6" aria-labelledby="planillas-precios">
+            <h2 id="planillas-precios" class="text-lg font-bold mb-3">Cambiar precios con una planilla</h2>
+            <p class="mb-4">
+                El costo con IVA y el precio de venta de muchos productos de una vez, con vista previa y la posibilidad de deshacerlo.
+            </p>
+            <p>
+                <a class="btn-erp-secondary" href="@QueryHelpers.AddQueryString(Url.Action("Precios", "Planillas")!, Model.Ruta)">
+                    <span class="material-symbols-outlined" aria-hidden="true">price_change</span>
+                    Cambiar precios
+                </a>
+            </p>
+        </section>
+    }
+
     @if (Model.PuedeBajar)
     {
         <section class="card-erp-panel p-6" aria-labelledby="planillas-bajar">

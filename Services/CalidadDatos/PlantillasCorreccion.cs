@@ -97,7 +97,8 @@ namespace TheBuryProject.Services.CalidadDatos
     /// <list type="bullet">
     /// <item><see cref="Campos"/>: la corrección de Calidad de datos (datos de contacto, fiscales y de catálogo; nunca el estado).
     /// Q-11.3: tampoco el costo ni el precio del producto, que se cambian con la planilla de precios
-    /// (<c>Services/Planillas/PlanillaPreciosService</c>), con su vista previa, su evento de precios y su deshacer.</item>
+    /// (<c>Services/Planillas/PlanillaService.Precios.cs</c>), con su vista previa, su evento de precios y su
+    /// deshacer.</item>
     /// <item><see cref="CamposDatos"/>: la planilla «Cambiar datos», que suma más datos y el estado «Activo». No incluye el
     /// documento ni el CUIL del cliente, el código del producto, la alícuota de IVA ni los precios (D3).</item>
     /// </list>

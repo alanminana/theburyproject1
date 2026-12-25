@@ -28,7 +28,7 @@ namespace TheBuryProject.Services.Planillas
     /// <item>Una vista previa se aplica una sola vez (pasa de Simulado a En curso de forma atómica) y solo quien la preparó.</item>
     /// </list>
     /// </summary>
-    public sealed class PlanillaService
+    public sealed partial class PlanillaService
     {
         public const int MaximoFilas = 5000;
         public const int MaximoLargoCelda = 2000;
@@ -49,6 +49,8 @@ namespace TheBuryProject.Services.Planillas
         {
             _db = db;
             _firmas = PerfilPlanilla.Todos.ToDictionary(p => p.Modo, p => dataProtection.CreateProtector(p.PropositoFirma));
+            _firmaPrecios = dataProtection.CreateProtector(PropositoFirmaPrecios);
+            _firmaLista = dataProtection.CreateProtector(PropositoFirmaLista);
             _servicios = servicios;
             _auditoria = auditoria;
             _logger = logger;
@@ -538,9 +540,12 @@ namespace TheBuryProject.Services.Planillas
         }
 
         /// <summary>Descarta una vista previa sin aplicar. False si no es de este usuario o ya no está pendiente.</summary>
-        public async Task<bool> DescartarAsync(PerfilPlanilla perfil, int loteId, string? usuario, CancellationToken ct = default)
+        public Task<bool> DescartarAsync(PerfilPlanilla perfil, int loteId, string? usuario, CancellationToken ct = default) =>
+            DescartarAsync(perfil.TipoLote, loteId, usuario, ct);
+
+        private async Task<bool> DescartarAsync(TipoImportacionLote tipo, int loteId, string? usuario, CancellationToken ct)
         {
-            if (await BuscarLoteAsync(perfil, loteId, usuario, ct) == null)
+            if (await BuscarLoteAsync(tipo, loteId, usuario, ct) == null)
                 return false;
             return await _db.ImportacionLotes
                 .Where(l => l.Id == loteId && l.Estado == EstadoImportacionLote.Simulado)
@@ -577,15 +582,22 @@ namespace TheBuryProject.Services.Planillas
         /// <summary>Últimas planillas de este tipo del usuario en ese maestro (para retomarlas o ver su resultado).</summary>
         public async Task<IReadOnlyList<ImportacionLote>> UltimasAsync(
             PerfilPlanilla perfil, EntidadMaestra entidad, string? usuario, int cantidad, CancellationToken ct = default) =>
+            await UltimasAsync(perfil.TipoLote, entidad, usuario, cantidad, ct);
+
+        private async Task<IReadOnlyList<ImportacionLote>> UltimasAsync(
+            TipoImportacionLote tipo, EntidadMaestra entidad, string? usuario, int cantidad, CancellationToken ct) =>
             await _db.ImportacionLotes.AsNoTracking()
-                .Where(l => l.Tipo == perfil.TipoLote && l.Entidad == entidad && l.Usuario == usuario)
+                .Where(l => l.Tipo == tipo && l.Entidad == entidad && l.Usuario == usuario)
                 .OrderByDescending(l => l.Id)
                 .Take(cantidad)
                 .ToListAsync(ct);
 
         private Task<ImportacionLote?> BuscarLoteAsync(PerfilPlanilla perfil, int loteId, string? usuario, CancellationToken ct) =>
+            BuscarLoteAsync(perfil.TipoLote, loteId, usuario, ct);
+
+        private Task<ImportacionLote?> BuscarLoteAsync(TipoImportacionLote tipo, int loteId, string? usuario, CancellationToken ct) =>
             _db.ImportacionLotes.AsNoTracking()
-                .FirstOrDefaultAsync(l => l.Id == loteId && l.Tipo == perfil.TipoLote && l.Usuario == usuario, ct);
+                .FirstOrDefaultAsync(l => l.Id == loteId && l.Tipo == tipo && l.Usuario == usuario, ct);
 
         // ---- Filas de la planilla -----------------------------------------------------------------------------------------
 
@@ -595,6 +607,8 @@ namespace TheBuryProject.Services.Planillas
             public required string[] Celdas { get; init; }
             public int? Id { get; set; }
             public byte[] Version { get; set; } = [];
+            /// <summary>En las planillas de precios: los números de la firma (el Id del producto va último).</summary>
+            public int[] Firma { get; set; } = [];
             public string? Nombre { get; set; }
             public AccionImportacionItem? Accion { get; set; }
             public List<string> Errores { get; } = new();

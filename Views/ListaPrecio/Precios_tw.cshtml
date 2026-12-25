@@ -36,6 +36,15 @@
                 }
             </p>
         </div>
+        @if (TheBuryProject.Services.Planillas.PlanillasUi.PuedeCambiarLista(User))
+        {
+            <div class="inv-head__acciones">
+                <a class="inv-btn inv-btn--ghost" asp-controller="Planillas" asp-action="Lista" asp-route-id="@lista.Id">
+                    <span class="material-symbols-outlined" aria-hidden="true">table_view</span>
+                    Planilla de la lista
+                </a>
+            </div>
+        }
     </header>
 
     <partial name="_ListaPrecioAlertas" />

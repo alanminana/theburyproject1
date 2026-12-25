@@ -1,8 +1,11 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
+using TheBuryProject.Filters;
 using TheBuryProject.Helpers;
+using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services;
 using TheBuryProject.Services.CalidadDatos;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Planillas;
@@ -19,6 +22,11 @@ namespace TheBuryProject.Controllers
     /// datos exige además «Planillas: cambiar datos por planilla» (<c>importar</c>) y su permiso de edición (la planilla trae los
     /// datos de hasta 5.000 registros: es también una exportación). Las acciones que cambian datos figuran con ese motivo en
     /// <c>AccionesMutantesTodosLosControllersContractTests</c>.
+    /// </para>
+    /// <para>
+    /// Planillas de precios (T5): costos y precios de productos (PLA-001) y precios de una lista (PLA-002). Todas exigen
+    /// «Planillas: cambiar precios por planilla» (<c>precios.importar</c>) con el atributo; el resto de los permisos, adentro
+    /// (<see cref="PlanillasUi.PuedeCambiarPrecios"/> y <see cref="PlanillasUi.PuedeCambiarLista"/>).
     /// </para>
     /// </summary>
     [Authorize]
@@ -208,6 +216,308 @@ namespace TheBuryProject.Controllers
                 TempData["Error"] = "Esta vista previa ya se aplicó o se descartó.";
             return RedirectToAction(nameof(Index), new { entidad = previa.Entidad });
         }
+
+        // ---- PLA-001: costos y precios de productos ----------------------------------------------------------------------
+        // Las acciones exigen «Planillas: cambiar precios por planilla» (precios.importar) con el atributo y, adentro, lo demás:
+        // bajar productos, ver el costo (precios.view) y aplicar precios (precios.apply). D5: con la dolarización activa la
+        // planilla en pesos no se ofrece y el servidor la rechaza.
+
+        /// <summary>«Cambiar precios con una planilla»: lo filtrado en el listado de productos.</summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
+        public async Task<IActionResult> Precios(FiltroPlanilla filtro, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCambiarPrecios(User))
+                return Forbid();
+
+            return View(new PlanillaPreciosViewModel
+            {
+                Ruta = filtro.Ruta(EntidadMaestra.Producto),
+                Filtrado = filtro.Descripcion(EntidadMaestra.Producto),
+                Registros = await _listados.ContarAsync(EntidadMaestra.Producto, filtro),
+                Dolarizado = await _planillas.DolarizadoAsync(ct),
+                Anteriores = await _planillas.UltimasPreciosAsync(User.Identity?.Name, PlanillasAnteriores, ct),
+                VolverUrl = QueryHelpers.AddQueryString(Url.Action(nameof(Index))!, Ruta(EntidadMaestra.Producto, filtro)),
+            });
+        }
+
+        /// <summary>La planilla de precios de lo filtrado (firmada fila por fila), para completar y subir.</summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
+        public async Task<IActionResult> DescargarPrecios(FiltroPlanilla filtro, FormatoPlanilla formato = FormatoPlanilla.Excel,
+            CancellationToken ct = default)
+        {
+            if (!Enum.IsDefined(formato))
+                return NotFound();
+            if (!PlanillasUi.PuedeCambiarPrecios(User))
+                return Forbid();
+            var ruta = filtro.Ruta(EntidadMaestra.Producto);
+            if (await _planillas.DolarizadoAsync(ct))
+            {
+                TempData["Error"] = PrecioService.MensajePlanillaDolarizada;
+                return RedirectToAction(nameof(Precios), ruta);
+            }
+
+            var (ids, total) = await _listados.IdsAsync(EntidadMaestra.Producto, filtro, PlanillaService.MaximoFilas);
+            if (total == 0 || total > PlanillaService.MaximoFilas)
+            {
+                TempData["Error"] = total == 0
+                    ? "No hay productos en lo filtrado."
+                    : $"Lo filtrado tiene {total:N0} productos y la planilla admite hasta {PlanillaService.MaximoFilas:N0}: filtrá el listado antes de descargarla.";
+                return RedirectToAction(nameof(Precios), ruta);
+            }
+
+            var contenido = await _planillas.ArmarPreciosAsync(ids, ct);
+            var archivo = await EscritorPlanilla.EscribirAsync(formato, "productos-cambiar-precios", contenido, ct);
+            if (archivo == null)
+            {
+                TempData["Error"] = EscritorPlanilla.SinTurno;
+                return RedirectToAction(nameof(Precios), ruta);
+            }
+            await _auditoria.RegistrarEventoAsync(ModuloPrecios, "export", nameof(EntidadMaestra.Producto),
+                Detalle("Descargó la planilla de precios", contenido.Filas.Count, EntidadMaestra.Producto, filtro, formato));
+            return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
+        }
+
+        /// <summary>Sube la planilla de precios y arma la vista previa. No cambia ningún precio.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
+        [RequestSizeLimit(2 * PerfilPlanilla.MaximoBytesDatos)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 2 * PerfilPlanilla.MaximoBytesDatos)]
+        public async Task<IActionResult> SubirPrecios(IFormFile? archivo, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCambiarPrecios(User))
+                return Forbid();
+            if (archivo == null || archivo.Length == 0)
+            {
+                TempData["Error"] = "Elegí el archivo de la planilla.";
+                return RedirectToAction(nameof(Precios));
+            }
+
+            await using var contenido = archivo.OpenReadStream();
+            var (loteId, error) = await _planillas.PrepararPreciosAsync(archivo.FileName, contenido, User.Identity?.Name, ct);
+            if (loteId == null)
+            {
+                TempData["Error"] = error;
+                return RedirectToAction(nameof(Precios));
+            }
+            return RedirectToAction(nameof(LotePrecios), new { id = loteId });
+        }
+
+        /// <summary>Vista previa (o resultado) de una planilla de precios propia.</summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
+        public async Task<IActionResult> LotePrecios(int id, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCambiarPrecios(User))
+                return Forbid();
+            var modelo = await _planillas.ObtenerPreciosAsync(id, User.Identity?.Name, ct);
+            return modelo == null ? NotFound() : View(modelo);
+        }
+
+        /// <summary>Aplica la planilla de precios: todo junto o nada, una sola vez.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
+        public async Task<IActionResult> AplicarPrecios(int id, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCambiarPrecios(User))
+                return Forbid();
+            if (await _planillas.ObtenerPreciosAsync(id, User.Identity?.Name, ct) == null)
+                return NotFound();
+
+            var (resultado, error) = await _planillas.AplicarPreciosAsync(id, User.Identity?.Name, ct);
+            if (resultado == null)
+                TempData["Error"] = error;
+            else
+                TempData["Success"] = string.Join(" ", new[] { resultado.Mensaje }.Concat(resultado.Advertencias.Select(a => "Atención: " + a)));
+            return RedirectToAction(nameof(LotePrecios), new { id });
+        }
+
+        /// <summary>Deshace una planilla de precios aplicada: vuelven el precio y el costo (Q-11.2).</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
+        public async Task<IActionResult> DeshacerPrecios(int id, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCambiarPrecios(User))
+                return Forbid();
+            if (await _planillas.ObtenerPreciosAsync(id, User.Identity?.Name, ct) == null)
+                return NotFound();
+
+            var (exitoso, mensaje) = await _planillas.DeshacerPreciosAsync(id, User.Identity?.Name, ct);
+            TempData[exitoso ? "Success" : "Error"] = mensaje;
+            return RedirectToAction(nameof(LotePrecios), new { id });
+        }
+
+        /// <summary>Descarta la vista previa de precios sin cambiar nada.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
+        public async Task<IActionResult> DescartarPrecios(int id, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCambiarPrecios(User))
+                return Forbid();
+            if (await _planillas.ObtenerPreciosAsync(id, User.Identity?.Name, ct) == null)
+                return NotFound();
+            if (await _planillas.DescartarPreciosAsync(id, User.Identity?.Name, ct))
+                TempData["Success"] = "Se descartó la planilla: no se cambió ningún precio.";
+            else
+                TempData["Error"] = PrecioService.MensajePlanillaYaUsada;
+            return RedirectToAction(nameof(Precios));
+        }
+
+        // ---- PLA-002: precios de una lista --------------------------------------------------------------------------------
+        // Arma un lote de precios (Q-12): además de precios.importar exige «Simular cambio» de Precios; aprobar, aplicar y
+        // revertir el lote siguen en Cambios de precios, con sus permisos.
+
+        /// <summary>«Planilla de la lista»: bajar los precios de una lista y cambiarlos, agregar productos o quitarlos.</summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
+        public async Task<IActionResult> Lista(int id, bool incluirSinPrecio = false, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCambiarLista(User))
+                return Forbid();
+            var lista = await _planillas.BuscarListaAsync(id, ct);
+            if (lista == null)
+                return NotFound();
+            TempData[PistaLista] = id;
+
+            return View(new PlanillaListaViewModel
+            {
+                Lista = lista,
+                IncluirSinPrecio = incluirSinPrecio,
+                Registros = await _planillas.ContarListaAsync(id, incluirSinPrecio, ct),
+                Dolarizado = await _planillas.DolarizadoAsync(ct),
+            });
+        }
+
+        /// <summary>La planilla de la lista (firmada fila por fila), para completar y subir.</summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
+        public async Task<IActionResult> DescargarLista(int id, bool incluirSinPrecio = false, FormatoPlanilla formato = FormatoPlanilla.Excel,
+            CancellationToken ct = default)
+        {
+            if (!Enum.IsDefined(formato))
+                return NotFound();
+            if (!PlanillasUi.PuedeCambiarLista(User))
+                return Forbid();
+            var lista = await _planillas.BuscarListaAsync(id, ct);
+            if (lista == null)
+                return NotFound();
+            if (await _planillas.DolarizadoAsync(ct))
+            {
+                TempData["Error"] = PrecioService.MensajePlanillaDolarizada;
+                return RedirectToAction(nameof(Lista), new { id, incluirSinPrecio });
+            }
+            var total = await _planillas.ContarListaAsync(id, incluirSinPrecio, ct);
+            if (total == 0 || total > PlanillaService.MaximoFilas)
+            {
+                TempData["Error"] = total == 0
+                    ? "La lista no tiene productos con precio. Para agregarle productos, descargala con los que no tienen precio en ella."
+                    : $"La planilla tendría {total:N0} productos y admite hasta {PlanillaService.MaximoFilas:N0}.";
+                return RedirectToAction(nameof(Lista), new { id, incluirSinPrecio });
+            }
+
+            var contenido = await _planillas.ArmarListaAsync(lista, incluirSinPrecio, ct);
+            var archivo = await EscritorPlanilla.EscribirAsync(formato, $"lista-{lista.Id}-precios", contenido, ct);
+            if (archivo == null)
+            {
+                TempData["Error"] = EscritorPlanilla.SinTurno;
+                return RedirectToAction(nameof(Lista), new { id, incluirSinPrecio });
+            }
+            await _auditoria.RegistrarEventoAsync(ModuloPrecios, "export", nameof(ListaPrecio),
+                $"Descargó la planilla de la lista {lista.Id}: {contenido.Filas.Count:N0} productos"
+                + (incluirSinPrecio ? " (con los que no tienen precio en ella)" : string.Empty)
+                + $", en {(formato == FormatoPlanilla.Excel ? "Excel" : "CSV")}.");
+            return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
+        }
+
+        /// <summary>Sube la planilla de una lista y arma la vista previa. No cambia ningún precio.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
+        [RequestSizeLimit(2 * PerfilPlanilla.MaximoBytesDatos)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 2 * PerfilPlanilla.MaximoBytesDatos)]
+        public async Task<IActionResult> SubirLista(IFormFile? archivo, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCambiarLista(User))
+                return Forbid();
+            // Solo para volver a la pantalla de donde se subió si el archivo no dice de qué lista es.
+            var pista = TempData.Peek(PistaLista) as int?;
+            if (archivo == null || archivo.Length == 0)
+            {
+                TempData["Error"] = "Elegí el archivo de la planilla.";
+                return VolverALaLista(pista);
+            }
+
+            await using var contenido = archivo.OpenReadStream();
+            var (loteId, listaId, error) = await _planillas.PrepararListaAsync(archivo.FileName, contenido, User.Identity?.Name, ct);
+            if (loteId == null)
+            {
+                TempData["Error"] = error;
+                return VolverALaLista(listaId ?? pista);
+            }
+            return RedirectToAction(nameof(LoteLista), new { id = loteId });
+        }
+
+        /// <summary>Vista previa (o resultado) de una planilla de lista propia.</summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
+        public async Task<IActionResult> LoteLista(int id, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCambiarLista(User))
+                return Forbid();
+            var modelo = await _planillas.ObtenerListaAsync(id, User.Identity?.Name, ct);
+            return modelo == null ? NotFound() : View(modelo);
+        }
+
+        /// <summary>Arma el lote de precios con la vista previa (una sola vez). El lote sigue su circuito de aprobación.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
+        public async Task<IActionResult> ConfirmarLista(int id, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCambiarLista(User))
+                return Forbid();
+            if (await _planillas.ObtenerListaAsync(id, User.Identity?.Name, ct) == null)
+                return NotFound();
+
+            var (batchId, error) = await _planillas.ConfirmarListaAsync(id, User.Identity?.Name, ct);
+            if (batchId == null)
+                TempData["Error"] = error;
+            else
+                TempData["Success"] = $"Se armó el lote de precios #{batchId}. Todavía no cambió ningún precio: falta aprobarlo y aplicarlo.";
+            return RedirectToAction(nameof(LoteLista), new { id });
+        }
+
+        /// <summary>Descarta la vista previa de una lista sin armar el lote.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
+        public async Task<IActionResult> DescartarLista(int id, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCambiarLista(User))
+                return Forbid();
+            var previa = await _planillas.ObtenerListaAsync(id, User.Identity?.Name, ct);
+            if (previa == null)
+                return NotFound();
+            if (await _planillas.DescartarListaAsync(id, User.Identity?.Name, ct))
+                TempData["Success"] = "Se descartó la planilla: no se cambió ningún precio.";
+            else
+                TempData["Error"] = PrecioService.MensajePlanillaYaUsada;
+            return VolverALaLista(previa.Lista?.Id);
+        }
+
+        private const string ModuloPrecios = "precios";
+        private const string AccionPlanillas = "importar";
+
+        /// <summary>TempData con la última lista abierta en «Planilla de la lista».</summary>
+        private const string PistaLista = "PlanillaListaId";
+
+        private IActionResult VolverALaLista(int? listaId) =>
+            listaId is { } id ? RedirectToAction(nameof(Lista), new { id }) : RedirectToAction("Index", "ListaPrecio");
 
         // ---- Permisos ---------------------------------------------------------------------------------------------------
 
