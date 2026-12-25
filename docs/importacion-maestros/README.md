@@ -117,3 +117,22 @@ No son todas aditivas: `ProveedorCuitProvisional` recrea el índice único de `P
 | Paquete real | `simular` y `aplicar` dos veces sobre bases LocalDB descartables, borradas al terminar. Valida el applock, el índice filtrado del CUIT y la idempotencia con el volumen real |
 
 Las pruebas automatizadas usan solo datos sintéticos. CUIT de ejemplo: `30123456781` y `20123456786`.
+
+### Ensayo del paquete vigente (2026-12-25)
+
+Paquete regenerado el 2026-12-25 con las decisiones delegadas por el propietario (`docs/cierre-final/decisiones-cierre-integral.md`, Q-18 y Q-19): `hash_funcional` `e84690ac…`, sha256 de `manifest.json` `f96cf794…`. `verificar.py` terminó con «VERIFICACIÓN CORRECTA». Quedan pendientes solo las revisiones registro por registro: N-15, N-16, P5 y P6.
+
+Lo corrió `--migrate` → `validar` → `simular` → `aplicar` → `aplicar` otra vez, en modo Staging, sobre una base LocalDB nueva y descartable (borrada al terminar):
+
+| Control | Resultado |
+|---|---|
+| Filas por entidad | categorías 82, subcategorías 410, marcas 243 (240 nuevas y 3 sembradas vinculadas), proveedores 152 (25 activos), productos 1863 (724 activos), clientes 3334 (430 activos). Coinciden con `manifest.json` → `cantidades`. 0 errores, 0 conflictos y 0 avisos |
+| Segunda corrida | todo «sin cambios» |
+| Inconsistencias | las 12 reglas esperadas coinciden con las detectadas: ninguna sobra y ninguna falta |
+| Importes | suma de precios de venta $ 283.685.944,00 y de compra con IVA $ 180.104.815,73, iguales en el paquete y en la base. Los productos con marca (1863) y con subcategoría (1770) también coinciden |
+| Datos personales en `RegistrosOrigen` | 0 registros de clientes o proveedores con valores originales o normalizados |
+| Integridad | `DBCC CHECKDB` sin errores |
+| Restauración | respaldo con `CHECKSUM`, `RESTORE VERIFYONLY`, restauración con otro nombre: los mismos conteos y sumas, y `CHECKDB` sin errores |
+
+Falta lo de la importación definitiva (T12): servidor instalado, autorización del propietario, grilla de cupos cargada (Q-20) y la baja de las categorías sembradas `ELEC` y `FRIO` (Q-21).
+
