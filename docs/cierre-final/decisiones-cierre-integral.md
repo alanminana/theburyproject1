@@ -25,6 +25,7 @@ DEC-006 (#433), DEC-008 / P5 (licencias, 2026-12-15), DEC-010 / O-1 (2026-12-18)
 | Q-06 | DEF-011, motivo al desbloquear | Obligatorio · opcional | **Obligatorio** | Deja constancia de quién y por qué devolvió el acceso |
 | Q-07 | DEF-006, baja de créditos `Credito/Delete` | Retirarla · dejarla oculta · exponerla | **Retirarla** (salvo que un flujo real la use) | Es una baja sin auditoría y sin acceso desde la interfaz. Ningún flujo crea créditos en «Solicitado» |
 | Q-31 | SEG-002, contrato con firmas parciales (observación de la revisión del 2026-12-25) | A: «firmado» es el documento con todas las firmas, como en DEF-01 · B: cualquier firma registrada exige `regeneratesigned`, también al regenerar · C: solo en la invalidación | **A** | Un único criterio para regenerar e invalidar. B cambia una regla cerrada (DEF-01) y su interfaz por un riesgo bajo: el documento a medio firmar no es todavía un contrato firmado y su cancelación queda auditada con `EstadoPrevio=PendienteFirma`. C dejaría dos criterios distintos |
+| Q-34 | SEG-002 y SEG-004, hallazgos de la revisión propia de la PR #442 (2026-12-25) | Cancelar un documento firmado: A: exigir `regeneratesigned`, como regenerarlo o invalidarlo · B: dejarlo con `documentos.cancel` y la auditoría. Vista previa con una operación con descuentos: C: exigir `ventas.discount` · D: dejarla | **A y C** | A cierra la única vía que dejaba la operación sin su documento firmado sin ese permiso; con los roles sembrados no cambia nada (Gerente y Administrador tienen los dos). C aplica el mismo criterio que el contrato y los documentos de esa operación, que ya responden 403 sin `ventas.discount`: el Gerente por defecto no tiene ese permiso |
 
 ## Dinero, inventario y operación
 
@@ -38,6 +39,7 @@ DEC-006 (#433), DEC-008 / P5 (licencias, 2026-12-15), DEC-010 / O-1 (2026-12-18)
 | Q-23 | DEC-004, cancelar una orden de compra con recepciones | Opción 1 (conservar lo recibido) · 2 · 3 | **Opción 1**, que es la vigente | Lo recibido ya está en stock y en la deuda con el proveedor |
 | Q-24 | DEC-001 / DEC-002 / DEC-003, Mora | — | DEC-001: la confirmación del pago en tono principal y sin «Ojo:» · DEC-002: «Activar» pregunta antes · DEC-003: aclarar que el pendiente no incluye el recargo del medio de pago | Registrar un pago no es destructivo; activar sí es irreversible; calcular el recargo en la pantalla llevaría una regla al cliente |
 | Q-26 | QA-004, órdenes abiertas de un proveedor inactivo | Bloquearlas · que sigan | **Que sigan** (recibir y pagar), con el aviso de proveedor inactivo | Lo pedido ya está en camino; desactivar al proveedor solo impide pedirle de nuevo |
+| Q-35 | N-04, deshacer dos cambios directos seguidos sobre una lista, del último al primero (revisión propia de la PR #442) | A: dejar el rechazo («el precio de la lista cambió después de este evento») · B: guardar de qué evento viene la fila restaurada para aceptarlo | **A** | El rechazo es conservador: no pisa ningún precio y el mensaje dice qué hacer. En dólares ya era así. B suma un dato nuevo a la fila de precio (migración) por un caso poco frecuente |
 
 ## Planillas
 
