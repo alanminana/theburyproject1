@@ -333,6 +333,165 @@ public class PrecioServiceCambioDirectoTests : IDisposable
         Assert.Equal(Math.Round((12600.99m - 12500m) / 12500m * 100m, 2), evento.ValorPorcentaje);
     }
 
+    // -------------------------------------------------------------------------
+    // N-04: cambio directo sobre una lista (solo esa lista; deshacerlo la restaura)
+    // -------------------------------------------------------------------------
+
+    private async Task<int> SeedListaAsync(Producto? conFila = null, decimal precio = 90m, decimal costo = 60m)
+    {
+        var lista = new ListaPrecio { Codigo = Guid.NewGuid().ToString("N")[..6], Nombre = "Mayorista", Activa = true };
+        _context.ListasPrecios.Add(lista);
+        await _context.SaveChangesAsync();
+        if (conFila != null)
+        {
+            _context.ProductosPrecios.Add(new ProductoPrecioLista
+            {
+                ProductoId = conFila.Id, ListaId = lista.Id, Precio = precio, Costo = costo,
+                MargenValor = precio - costo, MargenPorcentaje = 50m, EsManual = false, EsVigente = true,
+                VigenciaDesde = DateTime.UtcNow.AddDays(-1), CreadoPor = "seed"
+            });
+            await _context.SaveChangesAsync();
+        }
+        _context.ChangeTracker.Clear();
+        return lista.Id;
+    }
+
+    private async Task<ResultadoAplicacionPrecios> CambioSobreListaAsync(int productoId, int listaId, decimal porcentaje = 10m)
+    {
+        _context.ChangeTracker.Clear();
+        var r = await _service.AplicarCambioPrecioDirectoAsync(new AplicarCambioPrecioDirectoViewModel
+        {
+            Alcance = "seleccionados", ProductoIdsText = productoId.ToString(), ValorPorcentaje = porcentaje,
+            ListaPrecioId = listaId, Motivo = "N-04"
+        });
+        _context.ChangeTracker.Clear();
+        return r;
+    }
+
+    private Task<List<ProductoPrecioLista>> VigentesListaAsync(int productoId, int listaId) =>
+        _context.ProductosPrecios.AsNoTracking()
+            .Where(p => p.ProductoId == productoId && p.ListaId == listaId && p.EsVigente && !p.IsDeleted).ToListAsync();
+
+    private Task<Producto> ProductoAsync(int id) => _context.Productos.AsNoTracking().SingleAsync(p => p.Id == id);
+
+    [Fact]
+    public async Task N04_CambioSobreLista_CambiaSoloLaFilaDeEsaLista_NoElPrecioBase()
+    {
+        var prod = await SeedProductoAsync(precioVenta: 100m);
+        var lista = await SeedListaAsync(prod, precio: 90m);
+
+        var r = await CambioSobreListaAsync(prod.Id, lista);
+
+        Assert.True(r.Exitoso, r.Mensaje);
+        Assert.Equal(1, r.ProductosActualizados);
+        Assert.Equal(99m, Assert.Single(await VigentesListaAsync(prod.Id, lista)).Precio);
+        Assert.Equal(100m, (await ProductoAsync(prod.Id)).PrecioVenta);
+        // El historial es del precio base: un cambio de la lista no lo toca (ni lo deja revertible desde ahí).
+        Assert.Empty(await _context.PreciosHistoricos.AsNoTracking().ToListAsync());
+        var evento = await _context.CambioPrecioEventos.AsNoTracking().Include(e => e.Detalles).SingleAsync();
+        Assert.Equal(lista, evento.ListaPrecioId);
+        Assert.Equal((90m, 99m), (evento.Detalles.Single().PrecioAnterior, evento.Detalles.Single().PrecioNuevo));
+    }
+
+    [Fact]
+    public async Task N04_CambioSinLista_SigueCambiandoElPrecioBaseYSuHistorial()
+    {
+        var prod = await SeedProductoAsync(precioVenta: 100m);
+        var lista = await SeedListaAsync(prod, precio: 90m);
+
+        var r = await _service.AplicarCambioPrecioDirectoAsync(new AplicarCambioPrecioDirectoViewModel
+        {
+            Alcance = "seleccionados", ProductoIdsText = prod.Id.ToString(), ValorPorcentaje = 10m
+        });
+
+        Assert.True(r.Exitoso, r.Mensaje);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(110m, (await ProductoAsync(prod.Id)).PrecioVenta);
+        Assert.True(Assert.Single(await _context.PreciosHistoricos.AsNoTracking().ToListAsync()).PuedeRevertirse);
+        Assert.Equal(90m, Assert.Single(await VigentesListaAsync(prod.Id, lista)).Precio);
+    }
+
+    [Fact]
+    public async Task N04_DeshacerCambioSobreLista_EnPesos_RestauraLaFilaAnterior_YNoTocaElBase()
+    {
+        var prod = await SeedProductoAsync(precioVenta: 100m);
+        var lista = await SeedListaAsync(prod, precio: 90m, costo: 60m);
+        var evento = (await CambioSobreListaAsync(prod.Id, lista)).CambioPrecioEventoId!.Value;
+
+        var (exitoso, mensaje, reversionId) = await _service.RevertirCambioPrecioEventoAsync(evento);
+
+        Assert.True(exitoso, mensaje);
+        _context.ChangeTracker.Clear();
+        var fila = Assert.Single(await VigentesListaAsync(prod.Id, lista));
+        Assert.Equal((90m, 60m, 30m), (fila.Precio, fila.Costo, fila.MargenValor));
+        Assert.Equal(100m, (await ProductoAsync(prod.Id)).PrecioVenta);
+        Assert.Empty(await _context.PreciosHistoricos.AsNoTracking().ToListAsync());
+        var reversion = await _context.CambioPrecioEventos.AsNoTracking().Include(e => e.Detalles).SingleAsync(e => e.Id == reversionId);
+        Assert.Equal(lista, reversion.ListaPrecioId);
+        Assert.Equal((99m, 90m), (reversion.Detalles.Single().PrecioAnterior, reversion.Detalles.Single().PrecioNuevo));
+        Assert.NotNull((await _context.CambioPrecioEventos.AsNoTracking().SingleAsync(e => e.Id == evento)).RevertidoEn);
+    }
+
+    [Fact]
+    public async Task N04_ProductoQueNoEstabaEnLaLista_DeshacerCierraSuFila_YRigeOtraVezElBase()
+    {
+        var prod = await SeedProductoAsync(precioVenta: 100m);
+        var lista = await SeedListaAsync();
+        var evento = (await CambioSobreListaAsync(prod.Id, lista)).CambioPrecioEventoId!.Value;
+        Assert.Equal(110m, Assert.Single(await VigentesListaAsync(prod.Id, lista)).Precio);   // parte del precio base
+
+        var (exitoso, mensaje, _) = await _service.RevertirCambioPrecioEventoAsync(evento);
+
+        Assert.True(exitoso, mensaje);
+        _context.ChangeTracker.Clear();
+        Assert.Empty(await VigentesListaAsync(prod.Id, lista));
+        Assert.Equal(100m, (await ProductoAsync(prod.Id)).PrecioVenta);
+    }
+
+    [Fact]
+    public async Task N04_DeshacerCambioSobreLista_EnPesos_ConUnPrecioPosterior_NoPisaNada()
+    {
+        var prod = await SeedProductoAsync(precioVenta: 100m);
+        var lista = await SeedListaAsync(prod, precio: 90m);
+        var evento = (await CambioSobreListaAsync(prod.Id, lista)).CambioPrecioEventoId!.Value;
+        await _service.SetPrecioManualAsync(prod.Id, lista, 140m, 60m);
+        _context.ChangeTracker.Clear();
+
+        var (exitoso, mensaje, _) = await _service.RevertirCambioPrecioEventoAsync(evento);
+
+        Assert.False(exitoso);
+        Assert.Contains("el precio de la lista cambió", mensaje);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(140m, Assert.Single(await VigentesListaAsync(prod.Id, lista)).Precio);
+        Assert.Null((await _context.CambioPrecioEventos.AsNoTracking().SingleAsync(e => e.Id == evento)).RevertidoEn);
+    }
+
+    [Fact]
+    public async Task N04_EventoSobreListaAnteriorALaCorreccion_EnPesos_NoSeDeshace()
+    {
+        // Lo que dejaba el código anterior: lista y base con el precio nuevo, e historial del base en el instante del evento.
+        var prod = await SeedProductoAsync(precioVenta: 100m);
+        var lista = await SeedListaAsync(prod, precio: 90m);
+        var evento = (await CambioSobreListaAsync(prod.Id, lista)).CambioPrecioEventoId!.Value;
+        var e = await _context.CambioPrecioEventos.AsNoTracking().SingleAsync(x => x.Id == evento);
+        await _context.Productos.Where(p => p.Id == prod.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.PrecioVenta, 99m));
+        _context.PreciosHistoricos.Add(new PrecioHistorico
+        {
+            ProductoId = prod.Id, PrecioCompraAnterior = 60m, PrecioCompraNuevo = 60m, PrecioVentaAnterior = 90m, PrecioVentaNuevo = 99m,
+            MotivoCambio = e.Motivo, FechaCambio = e.Fecha, UsuarioModificacion = "testuser", PuedeRevertirse = true
+        });
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+
+        var (exitoso, mensaje, _) = await _service.RevertirCambioPrecioEventoAsync(evento);
+
+        Assert.False(exitoso);
+        Assert.Equal(PrecioService.MensajeEventoListaSinBase, mensaje);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(99m, (await ProductoAsync(prod.Id)).PrecioVenta);
+        Assert.Equal(99m, Assert.Single(await VigentesListaAsync(prod.Id, lista)).Precio);
+    }
+
     [Fact]
     public async Task SimularCambioPrecioBase_PorMarca_SoloActivosDeEsaMarca()
     {

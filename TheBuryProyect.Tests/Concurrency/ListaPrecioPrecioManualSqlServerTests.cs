@@ -610,6 +610,94 @@ public class ListaPrecioPrecioManualSqlServerTests : IClassFixture<ListaPrecioPr
         await AssertHistorialCoherenteAsync(producto, lista, "D01-CONC-10");
     }
 
+    private async Task<int> CambioDirectoSobreListaAsync(int producto, int lista)
+    {
+        using var scope = _fx.Services.CreateScope();
+        var r = await scope.ServiceProvider.GetRequiredService<IPrecioService>().AplicarCambioPrecioDirectoAsync(
+            new ViewModels.AplicarCambioPrecioDirectoViewModel
+            {
+                Alcance = "seleccionados", ProductoIdsText = producto.ToString(), ValorPorcentaje = 10m,
+                TipoCambio = "porcentaje", ListaPrecioId = lista, Motivo = "N-04"
+            });
+        Assert.True(r.Exitoso, r.Mensaje);
+        return r.CambioPrecioEventoId!.Value;
+    }
+
+    private async Task<decimal> PrecioBaseAsync(int producto)
+    {
+        using var scope = _fx.Services.CreateScope();
+        return (await scope.ServiceProvider.GetRequiredService<AppDbContext>().Productos.AsNoTracking()
+            .SingleAsync(p => p.Id == producto)).PrecioVenta;
+    }
+
+    [SqlServerConcFact(DisplayName = "N04-CONC-01 cambio directo sobre una lista y deshacerlo en pesos: solo cambia la lista, vuelve su fila anterior y el base queda")]
+    public async Task N04_Cambio_Directo_Sobre_Lista_Y_Deshacerlo_En_Pesos()
+    {
+        await LimpiarListasAsync();
+        var lista = await SembrarListaAsync(false);
+        var producto = await SembrarProductoAsync(lista, 90m);
+        using (var scope = _fx.Services.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            await ctx.Productos.Where(p => p.Id == producto).ExecuteUpdateAsync(s => s.SetProperty(p => p.PrecioVenta, 100m));
+        }
+
+        var evento = await CambioDirectoSobreListaAsync(producto, lista);
+        Assert.Equal(99m, await PrecioVigenteAsync(producto, lista));
+        Assert.Equal(100m, await PrecioBaseAsync(producto));
+
+        var resultados = await EnParaleloAsync(async svc =>
+        {
+            var (exitoso, mensaje, _) = await svc.RevertirCambioPrecioEventoAsync(evento);
+            if (!exitoso) throw new InvalidOperationException(mensaje);
+        });
+
+        Assert.Equal("OK", resultados[0]);
+        Assert.Equal(90m, await PrecioVigenteAsync(producto, lista));
+        Assert.Equal(100m, await PrecioBaseAsync(producto));
+    }
+
+    [SqlServerConcFact(DisplayName = "N04-CONC-02 deshacer un cambio directo sobre la lista mientras entra un precio manual: rechazo controlado, sin pisar el manual")]
+    public async Task N04_Deshacer_Cambio_Sobre_Lista_Contra_Precio_Manual_Concurrente()
+    {
+        await LimpiarListasAsync();
+        var lista = await SembrarListaAsync(false);
+        var producto = await SembrarProductoAsync(lista, 100m);
+        var evento = await CambioDirectoSobreListaAsync(producto, lista);
+
+        var plan = new GatePlan("deshacer-antes-de-cerrar-la-fila", sql => sql.Contains("UPDATE [ProductosPrecios]", StringComparison.Ordinal));
+        var deshacer = Task.Run(async () =>
+        {
+            try
+            {
+                ConcGateInterceptor.Plan.Value = plan;
+                using var scope = _fx.Services.CreateScope();
+                var (exitoso, mensaje, _) = await scope.ServiceProvider.GetRequiredService<IPrecioService>().RevertirCambioPrecioEventoAsync(evento);
+                return exitoso ? "OK" : "RECHAZADA: " + mensaje;
+            }
+            catch (Exception ex) { return "EXCEPCION: " + ex.GetType().Name + " " + ex.Message; }
+            finally { ConcGateInterceptor.Plan.Value = null; }
+        });
+
+        Assert.True(await Task.WhenAny(plan.Reached.Task, deshacer, Task.Delay(TimeSpan.FromSeconds(30))) == plan.Reached.Task,
+            "deshacer no llego a la compuerta");
+
+        using (var scope = _fx.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<IPrecioService>().SetPrecioManualAsync(producto, lista, 140m, 50m);
+
+        plan.Release.TrySetResult();
+        var resultado = await deshacer;
+
+        Assert.True(resultado.StartsWith("RECHAZADA") && resultado.Contains("mientras se revertía"), $"debia fallar de forma controlada: {resultado}");
+        Assert.Equal(140m, await PrecioVigenteAsync(producto, lista));
+        Assert.Equal(100m, await PrecioBaseAsync(producto));
+        using (var scope = _fx.Services.CreateScope())
+        {
+            var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Null((await ctx.CambioPrecioEventos.AsNoTracking().SingleAsync(e => e.Id == evento)).RevertidoEn);
+        }
+    }
+
     [SqlServerConcFact(DisplayName = "D01-CONC-08 el indice unico del precio vigente impide dos vigentes aunque se salte el servicio")]
     public async Task El_Indice_Unico_De_La_Base_Impide_Dos_Vigentes()
     {
