@@ -35,5 +35,26 @@ namespace TheBuryProject.ViewModels
 
         [Display(Name = "Dirección")]
         public string OrderDirection { get; set; } = "desc";
+
+        /// <summary>Filtro rápido del listado (los enlaces de arriba de la tabla).</summary>
+        public VistaOrdenesCompra Vista { get; set; } = VistaOrdenesCompra.Todas;
+
+        /// <summary>Solo las que esperan mercadería y ya pasaron su fecha de entrega.</summary>
+        [Display(Name = "Entrega vencida")]
+        public bool SoloVencidas { get; set; }
+
+        public int PageNumber { get; set; } = 1;
+    }
+
+    /// <summary>Filtros rápidos del listado de órdenes de compra.</summary>
+    public enum VistaOrdenesCompra
+    {
+        Todas,
+        /// <summary>Borrador: falta mandársela al proveedor.</summary>
+        PorEnviar,
+        /// <summary>Enviada, Confirmada o En tránsito: falta recibir la mercadería.</summary>
+        Esperando,
+        Recibidas,
+        Canceladas
     }
 }

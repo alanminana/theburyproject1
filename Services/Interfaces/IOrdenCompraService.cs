@@ -11,16 +11,11 @@ namespace TheBuryProject.Services.Interfaces
         Task<OrdenCompra> CreateAsync(OrdenCompra ordenCompra);
         Task<OrdenCompra> UpdateAsync(OrdenCompra ordenCompra);
         Task<bool> DeleteAsync(int id);
-        Task<IEnumerable<OrdenCompra>> SearchAsync(
-            string? searchTerm = null,
-            int? proveedorId = null,
-            EstadoOrdenCompra? estado = null,
-            DateTime? fechaDesde = null,
-            DateTime? fechaHasta = null,
-            string? orderBy = null,
-            string? orderDirection = "asc",
-            int? marcaId = null,
-            string? productoTerm = null);
+        /// <summary>
+        /// Una página del listado (<see cref="OrdenCompraService.TamanoPaginaListado"/> órdenes), con los conteos de los filtros
+        /// rápidos y el total sin canceladas de todo lo filtrado.
+        /// </summary>
+        Task<OrdenesCompraPagina> SearchAsync(OrdenCompraFilterViewModel? filtro = null);
         Task<IEnumerable<OrdenCompra>> GetByProveedorIdAsync(int proveedorId);
         Task<bool> CambiarEstadoAsync(int id, EstadoOrdenCompra nuevoEstado);
         Task<bool> NumeroOrdenExisteAsync(string numero, int? excludeId = null);

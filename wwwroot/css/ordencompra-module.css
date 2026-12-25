@@ -1,234 +1,401 @@
-/* ─────────────────────────────────────────────────────────────
-   ordencompra-module.css
-   Styles for the OrdenCompra module views:
-     Index_tw, Create_tw, Details_tw, Recepcionar_tw
-   Rediseño compacto: headers de una línea, stat-strips densos,
-   tablas con celdas reducidas. Objetivo: 1 pantalla sin scroll.
-   ───────────────────────────────────────────────────────────── */
+/* ordencompra-module.css — Órdenes de compra: listado, ficha con la recepción, alta/edición y eliminación.
+   Las piezas comunes (encabezado, secciones, datos, total, campos, tabla, filtros rápidos, barra de acción) están en
+   erp-legible.css y el listado en erp-listado.css; acá va solo la composición propia del módulo. */
 
-
-/* ── Scroll-hint affordance (hide on desktop) ───────────────── */
-@media (min-width: 1024px) {
-    [data-oc-scroll-hint] {
-        display: none !important;
-    }
-}
-
-
-/* ══════════════════════════════════════════════════════════════
-   PATRONES COMPARTIDOS DEL MÓDULO (prefix: oc-)
-   ══════════════════════════════════════════════════════════════ */
-
-/* Header compacto de página: breadcrumb + título + acciones en 1-2 líneas */
-.oc-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.5rem 1rem;
-}
-
-.oc-head__title {
-    min-width: 0;
-}
-
-.oc-head__actions {
+/* ---------- Comunes a las pantallas de una orden ------------------------- */
+.oc-ficha__ruta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: .25rem .375rem;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
 }
 
-/* Meta inline: pares label/valor sin cajas */
-.oc-meta {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.5rem 1.25rem;
+.oc-ficha__ruta .material-symbols-outlined {
+    font-size: 1rem;
 }
 
-@media (min-width: 640px) {
-    .oc-meta {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-    }
-}
-
-.oc-meta dt {
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--pal-neutral-450);
-}
-
-.oc-meta dd {
-    margin-top: 0.125rem;
-    font-size: 0.85rem;
-    font-weight: 600;
-    color: var(--pal-neutral-50);
-}
-
-/* Tira de stats densa: celdas divididas por gap de 1px */
-.oc-stat-strip {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1px;
-    overflow: hidden;
-    border: 1px solid var(--pal-neutral-800);
-    border-radius: 0.75rem;
-    background: var(--pal-neutral-800);
-}
-
-@media (min-width: 768px) {
-    .oc-stat-strip {
-        grid-template-columns: repeat(var(--oc-stats, 4), minmax(0, 1fr));
-    }
-}
-
-.oc-stat {
-    padding: 0.5rem 0.875rem;
-    background: color-mix(in srgb, var(--pal-neutral-925) 92%, transparent);
-}
-
-.oc-stat__label {
+.oc-ficha__codigo {
     display: block;
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 800;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--pal-neutral-450);
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 400;
+    color: var(--erp-fg-2);
 }
 
-.oc-stat__value {
-    margin-top: 0.2rem;
-    font-size: 1.05rem;
-    font-weight: 900;
-    line-height: 1.1;
-    color: var(--pal-neutral-50);
+.oc-ficha__nota {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-1);
 }
 
-.oc-stat__value--accent {
-    color: var(--pal-accent);
+/* Contenedor con desplazamiento propio para la tabla de productos: solo aparece cuando no entra (tableta). */
+.oc-ficha__tabla {
+    overflow-x: auto;
+    border-radius: .5rem;
 }
 
-.oc-stat__sub {
-    margin-top: 0.1rem;
-    font-size: var(--erp-fs-min, 0.75rem);
-    color: var(--pal-neutral-450);
+.oc-ficha__tabla:focus-visible {
+    outline: 2px solid var(--erp-primary);
+    outline-offset: 2px;
 }
 
-.oc-visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+/* ---------- Listado ------------------------------------------------------ */
+/* El formulario de la acción principal no agrega una caja: su botón queda en la misma fila que los demás. */
+.oc-listado .erp-listado__acciones > form {
+    display: contents;
 }
 
-
-/* ══════════════════════════════════════════════════════════════
-   INDEX
-   Acciones por fila migradas a .row-action (shared-components.css)
-   ══════════════════════════════════════════════════════════════ */
-
-.oc-touch { min-height: 2.75rem; min-width: 2.75rem; }
-
-/* Encabezado del panel de filtros: el alta baja a su propia línea cuando no entra al lado. */
-.oc-filter-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
+.oc-listado__total {
+    justify-content: flex-end;
+    padding: .875rem 1.25rem;
+    border-top: 1px solid var(--erp-linea);
 }
 
-.oc-filter-head__toggle {
-    flex: 1 1 18rem;
+.oc-listado__vencida {
+    margin-top: .25rem;
+}
+
+/* ---------- Ficha de la orden -------------------------------------------- */
+.oc-ficha {
+    display: grid;
+    gap: .75rem;
     min-width: 0;
 }
 
-.oc-filter-head__new {
-    justify-content: center;
+.oc-ficha > * {
+    min-width: 0;
 }
 
-@media (max-width: 639.98px) {
-    .oc-filter-head__hint { display: none; }
-    .oc-filter-head__new { width: 100%; }
+.oc-ficha__cabecera {
+    display: grid;
+    gap: .625rem;
 }
 
-/* Cinco columnas: orden, proveedor, estado, importe y acciones. */
-.oc-list td { vertical-align: top; }
-.oc-list__numero { display: inline-block; }
+.oc-ficha__proveedor {
+    color: var(--erp-fg-1);
+}
 
-.oc-actions {
+.oc-ficha__cuerpo {
+    display: grid;
+    align-items: start;
+    gap: .75rem;
+}
+
+.oc-ficha__cuerpo > *,
+.oc-ficha__lateral > * {
+    min-width: 0;
+}
+
+.oc-ficha__lateral {
+    display: grid;
+    gap: .75rem;
+}
+
+@media (width >= 1200px) {
+    .oc-ficha__cuerpo {
+        grid-template-columns: minmax(0, 1.9fr) minmax(20rem, 1fr);
+    }
+}
+
+.oc-ficha__productos {
+    display: grid;
+    gap: .875rem;
+}
+
+.oc-ficha__productos > .erp-seccion__titulo + * {
+    margin-top: 0;
+}
+
+.oc-ficha__lista tbody td {
+    vertical-align: top;
+}
+
+.oc-ficha__lista strong {
+    font-weight: 600;
+}
+
+.oc-ficha__completo {
+    font-weight: 600;
+    color: var(--pal-success-300);
+}
+
+.oc-ficha__observaciones {
+    margin-top: .75rem;
+    white-space: pre-line;
+}
+
+.oc-ficha__total {
+    justify-content: space-between;
+    margin-top: .75rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--erp-linea);
+}
+
+/* Modo recepción: la columna «Recibo ahora», la ayuda y la barra solo están mientras se recibe (el botón «Recibir
+   mercadería» lo abre y «Cerrar sin recibir» lo cierra; ordencompra-details.js). */
+.oc-ficha:not([data-recibiendo]) [data-oc-recibo] {
+    display: none !important;
+}
+
+.oc-ficha[data-recibiendo] [data-oc-abrir-recepcion] {
+    display: none;
+}
+
+/* La barra de recepción es la última pieza de la pantalla: sin ella a la vista, se devuelve el aire del pie que el layout
+   reserva para el botón flotante (erp-legible lo quita cuando hay una barra de acción). */
+.oc-ficha:not([data-recibiendo]):has(.erp-barra-accion) {
+    padding-block-end: 6rem;
+}
+
+.input-recepcion {
+    width: 6.5rem;
+    margin-inline-start: auto;
+    text-align: end;
+}
+
+.oc-recepcion {
+    --erp-barra-borde: var(--erp-primary);
+}
+
+.oc-recepcion__resumen {
+    display: grid;
+    gap: .375rem;
+    min-width: 0;
+}
+
+.oc-recepcion__titulo {
+    font-size: var(--erp-fs-seccion);
+    font-weight: 700;
+}
+
+.oc-recepcion__cuenta {
     display: flex;
     flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 0.25rem;
+    gap: .25rem 1.5rem;
+    margin: 0;
 }
 
-/* Con poco ancho (barra lateral abierta a 1024/1280) las acciones pasan a dos filas de tres. */
-@media (min-width: 640px) {
-    [data-oc-scroll]:has(.oc-list) { container-type: inline-size; }
-    .oc-actions { margin-left: auto; width: max-content; }
+.oc-recepcion__cuenta > div {
+    display: flex;
+    align-items: baseline;
+    gap: .5rem;
 }
 
-@container (max-width: 60rem) {
-    @media (min-width: 640px) {
-        .oc-actions { width: 8rem; }
-        /* Con la barra lateral abierta (1024) la tabla de cinco columnas no entra con anchos automáticos: el
-           proveedor se partía en cuatro líneas y el desplegable de productos empujaba las acciones fuera de vista.
-           Anchos fijos por columna (suman 100 %): nada ensancha la tabla y las acciones quedan siempre visibles. */
-        .oc-list { table-layout: fixed; }
-        .oc-list th:nth-child(1) { width: 18%; }
-        .oc-list th:nth-child(2) { width: 25%; }
-        .oc-list th:nth-child(3) { width: 19%; }
-        .oc-list th:nth-child(4) { width: 17%; }
-        .oc-list th:nth-child(5) { width: 21%; }
-        .oc-list [data-oc-wrap] { white-space: normal; }
-        /* Objetivo de 40px (estándar del ERP) en vez de 44px para que las cinco acciones entren en dos filas de tres. */
-        [data-oc-scroll-table].oc-list .row-action { width: 2.5rem; height: 2.5rem; }
-        /* Productos solicitados dentro de la columna angosta: la cantidad baja debajo del nombre en vez de
-           comerle el ancho (las palabras se partían letra por letra). */
-        .oc-items-details ul { padding-left: 0.5rem; }
-        .oc-items-details li { flex-direction: column; gap: 0.125rem; }
+.oc-recepcion__cuenta dt {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-1);
+}
+
+.oc-recepcion__cuenta dd {
+    margin: 0;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.oc-recepcion__aviso {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 600;
+}
+
+.oc-recepcion__aviso[hidden] {
+    display: none;
+}
+
+.oc-recepcion__aviso[data-variant="error"] {
+    color: var(--pal-danger-300);
+}
+
+.oc-recepcion__aviso[data-variant="info"] {
+    color: var(--pal-info-300);
+}
+
+.oc-recepcion__aviso .material-symbols-outlined {
+    font-size: 1.25rem;
+}
+
+/* ---------- Alta y edición ------------------------------------------------ */
+.oc-alta,
+.oc-alta__form,
+.oc-alta__principal {
+    display: grid;
+    gap: .75rem;
+    min-width: 0;
+}
+
+.oc-alta > *,
+.oc-alta__form > *,
+.oc-alta__principal > * {
+    min-width: 0;
+}
+
+.oc-alta__cabecera {
+    display: grid;
+    gap: .5rem;
+}
+
+.oc-alta__numero {
+    color: var(--erp-fg-1);
+}
+
+.oc-alta__cuerpo {
+    display: grid;
+    align-items: start;
+    gap: .75rem;
+}
+
+@media (width >= 1200px) {
+    .oc-alta__cuerpo {
+        grid-template-columns: minmax(0, 1.9fr) minmax(20rem, 1fr);
+    }
+
+    .oc-alta__total {
+        position: sticky;
+        top: 1rem;
     }
 }
 
-@container (max-width: 48rem) {
-    @media (min-width: 640px) {
-        .oc-list th,
-        .oc-list td { padding-inline: 0.5rem; }
+.oc-alta__errores {
+    align-items: flex-start;
+}
+
+.oc-alta__errores-texto {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.oc-alta__errores-texto ul {
+    margin-top: .25rem;
+    padding-inline-start: 1.25rem;
+    list-style: disc;
+}
+
+.oc-alta__fijo {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem 1rem;
+}
+
+/* Buscar, cantidad, precio y agregar en una fila cuando hay lugar; en teléfono, uno debajo del otro. */
+.oc-alta__agregar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: end;
+    gap: .75rem;
+}
+
+@media (width >= 768px) {
+    .oc-alta__agregar {
+        grid-template-columns: minmax(0, 1fr) 7.5rem 9rem auto;
     }
 }
 
-@media (max-width: 639.98px) {
-    .oc-actions {
-        display: grid;
-        grid-template-columns: repeat(3, minmax(0, 1fr));
-        width: 100%;
-    }
-
-    .oc-actions > * { min-height: 2.75rem; justify-content: center; }
-    .oc-actions > form > button { width: 100%; min-height: 2.75rem; justify-content: center; }
+.oc-alta__combo {
+    position: relative;
 }
 
-/* Objetivo táctil de 44px en las acciones del listado (el estándar del ERP es 40px). */
-@media (min-width: 640px) {
-    [data-oc-scroll-table] .row-action {
-        width: 2.75rem;
-        height: 2.75rem;
-    }
+.oc-dropdown {
+    position: absolute;
+    inset-inline: 0;
+    top: calc(100% + .25rem);
+    z-index: 30;
+    max-height: 24rem;
+    background: var(--pal-neutral-800);
+    border: 1px solid var(--pal-neutral-600);
+    border-radius: .75rem;
+    box-shadow: 0 12px 32px color-mix(in srgb, var(--pal-black) 45%, transparent);
 }
 
+/* El aviso de productos no asociados queda fijo al pie y siempre a la vista; solo scrollea la lista de opciones. */
+.oc-dropdown:not(.hidden) {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
 
-/* ══════════════════════════════════════════════════════════════
-   CREATE
-   ══════════════════════════════════════════════════════════════ */
+.oc-dropdown > #oc-lista-productos {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+}
 
-/* Feedback banner */
+.oc-dropdown > [role="note"] {
+    flex-shrink: 0;
+}
+
+.oc-option[aria-selected="true"] {
+    background: color-mix(in srgb, var(--pal-accent) 16%, transparent);
+    box-shadow: inset 3px 0 0 var(--pal-accent);
+}
+
+.oc-alta__lista tbody td {
+    vertical-align: top;
+}
+
+.oc-alta__codigo {
+    display: block;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+.oc-alta__quitar {
+    text-align: end;
+}
+
+.oc-alta__vacio {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: var(--erp-fg-1);
+}
+
+.oc-alta__vacio > * + * {
+    margin-top: .375rem;
+}
+
+/* La fila vacía no es una tarjeta con rótulos: ocupa el ancho de la tabla en todos los tamaños. */
+.oc-alta__lista #empty-state td::before {
+    content: none;
+}
+
+.oc-alta__total .erp-datos {
+    margin-top: .75rem;
+}
+
+.oc-alta__descuento {
+    margin-top: .5rem;
+    border-top: 1px solid var(--erp-linea);
+    padding-top: .5rem;
+}
+
+.oc-alta__descuento > summary {
+    display: flex;
+    align-items: center;
+    min-height: var(--erp-control-principal);
+    font-weight: 600;
+    color: var(--erp-primary);
+    cursor: pointer;
+}
+
+.oc-alta__descuento > .erp-campo {
+    margin-block: .25rem .75rem;
+}
+
+.oc-alta__total .erp-total {
+    justify-content: space-between;
+    margin-top: .5rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--erp-linea);
+}
+
+.oc-alta__barra-texto {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-1);
+}
+
+/* Aviso del alta (proveedor y productos): lo maneja ordencompra-form.js con data-variant. */
 .ordencompra-feedback[hidden] {
     display: none !important;
 }
@@ -236,330 +403,160 @@
 .ordencompra-feedback {
     display: flex;
     align-items: flex-start;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-    padding: 0.75rem 1rem;
+    gap: .75rem;
+    padding: .75rem 1rem;
     border: 1px solid transparent;
-    border-radius: 0.75rem;
-    transition: opacity 0.2s ease, transform 0.2s ease;
+    border-radius: .75rem;
+}
+
+.ordencompra-feedback__texto {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: grid;
+    gap: .25rem;
+}
+
+.ordencompra-feedback__titulo {
+    font-weight: 700;
 }
 
 .ordencompra-feedback[data-variant="error"] {
-    background: color-mix(in srgb, var(--pal-danger-500) 10%, transparent);
-    border-color: transparent;
-    color: var(--pal-danger-700);
+    background: color-mix(in srgb, var(--pal-danger-500) 12%, transparent);
+    border-color: color-mix(in srgb, var(--pal-danger-500) 35%, transparent);
+    color: var(--pal-danger-300);
 }
 
 .ordencompra-feedback[data-variant="warning"] {
     background: color-mix(in srgb, var(--pal-warning-500) 10%, transparent);
-    border-color: color-mix(in srgb, var(--pal-warning-500) 25%, transparent);
-    color: var(--pal-warning-700);
+    border-color: color-mix(in srgb, var(--pal-warning-500) 35%, transparent);
+    color: var(--pal-warning-300);
 }
 
 .ordencompra-feedback[data-variant="success"] {
     background: color-mix(in srgb, var(--pal-success-500) 10%, transparent);
-    border-color: color-mix(in srgb, var(--pal-success-500) 25%, transparent);
-    color: var(--pal-success-700);
-}
-
-html.dark .ordencompra-feedback[data-variant="error"] {
-    color: var(--pal-danger-400);
-}
-
-html.dark .ordencompra-feedback[data-variant="warning"] {
-    color: var(--pal-warning-300);
-}
-
-html.dark .ordencompra-feedback[data-variant="success"] {
+    border-color: color-mix(in srgb, var(--pal-success-500) 35%, transparent);
     color: var(--pal-success-300);
 }
 
-.ordencompra-feedback__dismiss {
-    margin-left: auto;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 2rem;
-    height: 2rem;
-    border-radius: 9999px;
-    color: inherit;
-    background: transparent;
-    border: 0;
-    cursor: pointer;
-    opacity: 0.7;
-    transition: opacity 0.2s ease, background 0.2s ease;
-}
-
-.ordencompra-feedback__dismiss:hover,
-.ordencompra-feedback__dismiss:focus-visible {
-    opacity: 1;
-    background: color-mix(in srgb, var(--pal-neutral-925) 6%, transparent);
-    outline: none;
-}
-
-html.dark .ordencompra-feedback__dismiss:hover,
-html.dark .ordencompra-feedback__dismiss:focus-visible {
-    background: color-mix(in srgb, var(--pal-white) 8%, transparent);
-}
-
-/* Product toolbar */
-.ordencompra-product-toolbar {
+/* ---------- Eliminar ----------------------------------------------------- */
+.oc-eliminar {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: 0.75rem;
-    margin-bottom: 1rem;
-    padding: 0.75rem;
-    border: 1px solid var(--pal-neutral-200);
-    border-radius: 0.75rem;
-    background: var(--pal-neutral-50);
+    gap: .75rem;
+    width: min(44rem, 100%);
+    margin-inline: auto;
 }
 
-html.dark .ordencompra-product-toolbar {
-    border-color: var(--pal-neutral-700);
-    background: color-mix(in srgb, var(--pal-neutral-800) 45%, transparent);
-}
-
-.ordencompra-product-toolbar__search {
+.oc-eliminar > * {
     min-width: 0;
 }
 
-.ordencompra-product-toolbar__field {
-    width: 100%;
+.oc-eliminar__aviso {
+    display: grid;
+    gap: .5rem;
+    background: color-mix(in srgb, var(--pal-danger-500) 8%, var(--erp-seccion));
+    border-color: color-mix(in srgb, var(--pal-danger-500) 45%, transparent);
 }
 
-.ordencompra-add-button {
-    width: 100%;
-    min-height: 2.75rem;
-    padding-inline: 1rem;
-    gap: 0.5rem;
+.oc-eliminar__aviso > .erp-seccion__titulo + * {
+    margin-top: 0;
 }
 
-.oc-dropdown {
-    max-height: 24rem;
+.oc-eliminar__observaciones {
+    margin-top: .75rem;
+    white-space: pre-line;
 }
 
-/* El aviso de productos no asociados queda fijo al pie y siempre a la vista; solo scrollea la lista de opciones
-   (antes todo el desplegable scrolleaba y en teléfono el aviso quedaba cortado). */
-.oc-dropdown:not(.hidden) {
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-}
-.oc-dropdown > #oc-lista-productos {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-}
-.oc-dropdown > [role="note"] { flex-shrink: 0; }
-
-.oc-option[aria-selected="true"] {
-    background: color-mix(in srgb, var(--pal-accent) 16%, transparent);
-    box-shadow: inset 3px 0 0 var(--pal-accent);
-}
-
-/* Product table */
-.ordencompra-product-table-shell {
-    border: 1px solid var(--pal-neutral-200);
-    border-radius: 0.75rem;
-    background: color-mix(in srgb, var(--pal-neutral-50) 60%, transparent);
-    overflow: hidden;
-}
-
-html.dark .ordencompra-product-table-shell {
-    border-color: var(--pal-neutral-800);
-    background: color-mix(in srgb, var(--pal-neutral-925) 35%, transparent);
-}
-
-.ordencompra-scroll-hint {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.625rem 0.875rem;
-    border-bottom: 1px solid var(--pal-neutral-200);
-    color: var(--pal-neutral-600);
-    background: var(--pal-neutral-100);
-    font-size: 0.8125rem;
-    font-weight: 600;
-}
-
-html.dark .ordencompra-scroll-hint {
-    border-bottom-color: var(--pal-neutral-800);
-    color: var(--pal-neutral-450);
-    background: color-mix(in srgb, var(--pal-neutral-925) 65%, transparent);
-}
-
-.ordencompra-product-scroll {
-    padding-bottom: 0.5rem;
-}
-
-/* Celdas densas: cubre thead del Razor y filas generadas por JS
-   (mayor especificidad que las utilities py-4/px-2 del markup) */
-.ordencompra-product-scroll th,
-.ordencompra-product-scroll td {
-    padding: 0.625rem 0.5rem;
-}
-
-#empty-state td {
-    padding: 1.75rem 0.625rem;
-}
-
-/* Summary card */
-.ordencompra-summary-card {
-    position: static;
-}
-
-.ordencompra-summary-meta {
-    margin-bottom: 0.75rem;
-    color: var(--pal-neutral-500);
-    font-size: var(--erp-fs-min, 0.75rem);
-    line-height: 1.45;
-}
-
-html.dark .ordencompra-summary-meta {
-    color: var(--pal-neutral-450);
-}
-
-.ordencompra-summary-totals {
-    border: 1px solid var(--pal-neutral-200);
-    border-radius: 0.75rem;
-    padding: 0.875rem;
-    background: color-mix(in srgb, var(--pal-neutral-50) 75%, transparent);
-}
-
-html.dark .ordencompra-summary-totals {
-    border-color: var(--pal-neutral-800);
-    background: color-mix(in srgb, var(--pal-neutral-925) 35%, transparent);
-}
-
-.ordencompra-summary-actions {
+.oc-eliminar__subtitulo {
     margin-top: 1rem;
+    padding-top: .75rem;
+    border-top: 1px solid var(--erp-linea);
+    font-weight: 700;
+}
+
+.oc-eliminar__productos > li {
     display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-block: .5rem;
 }
 
-@media (min-width: 768px) {
-    .ordencompra-product-toolbar {
-        grid-template-columns: minmax(6rem, 8rem) minmax(8rem, 12rem) 1fr;
-        align-items: end;
-    }
-
-    .ordencompra-product-toolbar__search {
-        grid-column: 1 / -1;
-    }
-
-    .ordencompra-add-button {
-        width: auto;
-        min-width: 10rem;
-        justify-content: center;
-        justify-self: end;
-    }
+.oc-eliminar__productos > li + li {
+    border-top: 1px solid var(--erp-linea);
 }
 
-@media (min-width: 1280px) {
-    .ordencompra-summary-card {
-        position: sticky;
-        top: 1rem;
-    }
+.oc-eliminar__productos strong {
+    white-space: nowrap;
 }
 
-
-/* ══════════════════════════════════════════════════════════════
-   DETAILS  (prefix: ocd = orden-compra-details)
-   ══════════════════════════════════════════════════════════════ */
-
-.ocd-products-table th,
-.ocd-products-table td {
-    padding: 0.625rem 1rem;
-}
-
-@media (min-width: 768px) {
-    .ocd-products-table th,
-    .ocd-products-table td {
-        padding: 0.7rem 1.25rem;
-    }
-}
-
-
-/* ══════════════════════════════════════════════════════════════
-   RECEPCIÓN (integrada en Details)
-   ══════════════════════════════════════════════════════════════ */
-
-/* Modo recepción: 7 columnas, padding lateral más compacto para evitar scroll horizontal en desktop */
-@media (min-width: 768px) {
-    .ocd-products-table--recepcion th,
-    .ocd-products-table--recepcion td {
-        padding: 0.7rem 0.75rem;
-    }
-}
-
-/* Recepcionar feedback variants */
-#recepcionar-feedback[data-variant="error"] {
+.oc-eliminar__acciones {
     display: flex;
-    border-color: color-mix(in srgb, var(--pal-danger-400) 25%, transparent);
-    background: color-mix(in srgb, var(--pal-danger-50) 90%, transparent);
-    color: var(--pal-danger-600);
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .5rem;
 }
 
-.dark #recepcionar-feedback[data-variant="error"] {
-    background: color-mix(in srgb, var(--pal-danger-950) 45%, transparent);
-    color: var(--pal-danger-400);
-}
-
-#recepcionar-feedback[data-variant="info"] {
-    display: flex;
-    border-color: color-mix(in srgb, var(--pal-info-500) 20%, transparent);
-    background: color-mix(in srgb, var(--pal-info-50) 90%, transparent);
-    color: var(--pal-info-600);
-}
-
-.dark #recepcionar-feedback[data-variant="info"] {
-    background: color-mix(in srgb, var(--pal-neutral-925) 70%, transparent);
-    color: var(--pal-info-400);
-}
-
-/* Objetivo táctil de 44px en campos y botones de esta pantalla (el estándar del ERP es 40px). */
-#main-content :is(input:not([type="checkbox"], [type="radio"], [type="hidden"], [type="file"]), select, textarea, .btn-erp-primary, .btn-erp-secondary, .btn-erp-ghost) {
-    min-height: 2.75rem;
-}
-#main-content :is(a, button)[class~="h-10"] { min-height: 2.75rem; }
-
-/* Index: desplegable de productos solicitados (recibido de pedido) */
-.oc-items-details > summary { list-style: none; min-height: 1.75rem; }
-.oc-items-details > summary::-webkit-details-marker { display: none; }
-/* Solo con ancho de sobra el desplegable ensancha su columna; con poco ancho se queda en la columna y el
-   listado no genera scroll horizontal que esconda las acciones. */
-@container (min-width: 60rem) {
-    @media (min-width: 640px) {
-        .oc-items-details[open] { min-width: 12rem; }
-    }
-}
-.oc-items-details__icon { transition: transform 0.15s ease; }
-.oc-items-details[open] .oc-items-details__icon { transform: rotate(180deg); }
-
-/* Details con recepción a 1024-1535px (sidebar abierta): tabla de 7 columnas + panel lateral no
-   entran lado a lado y el input "A recepcionar" quedaba fuera de vista. Se apila el panel debajo.
-   H-06 (auditoría 2026-11-05): el rango llegaba solo a 1279px, pero a 1280-1366px la tabla (735px) seguía
-   desbordando su contenedor (623-680px) y ocultaba la columna clave; se extiende hasta 1535px. */
-@media (min-width: 1024px) and (max-width: 1535.98px) {
-    .oc-details-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
-    .oc-details-grid > * {
-        grid-column: auto;
-    }
-
-    .oc-details-aside {
-        position: static;
+@media (width < 640px) {
+    .oc-eliminar__acciones > :is(a, button) {
+        flex: 1 1 9rem;
     }
 }
 
-/* Delete: la acción irreversible lleva peso visual propio (relleno sólido), no el tinte tenue del botón de peligro
-   genérico, que se leía como una acción secundaria. */
-.btn-erp-danger.oc-danger-solid {
-    background-color: var(--pal-danger-700);
-    color: var(--pal-white);
-    box-shadow: 0 0 0 1px color-mix(in srgb, var(--pal-danger-400) 55%, transparent);
+/* ---------- Impresión de la ficha (A4) ----------------------------------- */
+@media print {
+    @page {
+        size: A4;
+        margin: 15mm;
+    }
+
+    /* La aplicación es una caja con desplazamiento propio: en papel fluye en todas las hojas que haga falta. */
+    body:has(#ordencompra-detalle) :is(#sidebar, #erp-columna > header),
+    body:has(#ordencompra-detalle) > :not(#erp-app-shell) {
+        display: none !important;
+    }
+
+    body:has(#ordencompra-detalle) :is(#erp-app-shell, #erp-columna, #main-content) {
+        display: block;
+        height: auto;
+        overflow: visible;
+        padding: 0 !important;
+    }
+
+    .oc-ficha :is(.alert-erp, .erp-encabezado__acciones, .oc-ficha__ruta, .oc-ficha__nota, [data-oc-recibo], [popover]) {
+        display: none !important;
+    }
+
+    .oc-ficha {
+        padding: 0 !important;
+        font-size: 11pt;
+    }
+
+    .oc-ficha :is(*, .badge-erp) {
+        color: var(--pal-black) !important;
+        background: none !important;
+        border-color: var(--pal-neutral-300) !important;
+        box-shadow: none !important;
+    }
+
+    .oc-ficha .erp-enlace {
+        text-decoration: none;
+    }
+
+    .oc-ficha__cuerpo {
+        display: block;
+    }
+
+    .oc-ficha .erp-seccion {
+        margin-top: 4mm;
+        padding: 3mm 4mm;
+        break-inside: avoid;
+    }
+
+    .oc-ficha__tabla {
+        overflow: visible;
+    }
+
+    .oc-ficha__lista tr {
+        break-inside: avoid;
+    }
 }
-.btn-erp-danger.oc-danger-solid:hover { background-color: var(--pal-danger-600); }

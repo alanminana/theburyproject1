@@ -2,13 +2,14 @@ using System.Reflection;
 using TheBuryProject.Controllers;
 using TheBuryProject.Filters;
 using TheBuryProject.Helpers;
+using TheBuryProject.Models.Enums;
 
 namespace TheBuryProject.Tests.Unit;
 
 /// <summary>
-/// Contratos de la UI de Órdenes de compra (tickets QA 27 y 29): el avance de estado desde el listado
-/// pide confirmación y exige su permiso en el servidor, y el formulario explica por qué el buscador
-/// no ofrece un producto en vez de quedar vacío.
+/// Contratos de la UI de Órdenes de compra (tickets QA 27 y 29, y el rediseño T9-L4/L5): el cambio de estado pide
+/// confirmación y exige su permiso en el servidor, la acción siguiente sale de un solo cálculo (OrdenCompraAccionesUi),
+/// y el formulario explica por qué el buscador no ofrece un producto en vez de quedar vacío.
 /// </summary>
 public class OrdenCompraUiContractTests
 {
@@ -29,21 +30,71 @@ public class OrdenCompraUiContractTests
     }
 
     [Fact]
-    public void AvanzarElEnvioDesdeElListadoPideConfirmacion()
+    public void CambiarElEstadoDesdeElListadoPideConfirmacion()
     {
-        var vista = Leer("Views", "OrdenCompra", "Index_tw.cshtml");
+        var fila = Leer("Views", "OrdenCompra", "_OrdenCompraFila.cshtml");
 
-        Assert.Contains("data-confirm-message", vista);
-        // No destruye nada: confirmación en tono primario, con título y rótulo propios y el cambio de estado dicho.
-        Assert.Contains("data-confirm-tone=\"primary\"", vista);
-        Assert.Contains("data-confirm-title", vista);
-        Assert.Contains("data-confirm-label", vista);
-        Assert.Contains("pasa de @OrdenCompraUiHelper.EstadoNombre(o.Estado) a @OrdenCompraUiHelper.EstadoNombre(sig)", vista);
+        Assert.Contains("data-confirm-message", fila);
+        // Avanzar no destruye nada: confirmación en tono primario, con título y rótulo propios; cancelar va en rojo.
+        Assert.Contains("data-confirm-tone=\"primary\" data-confirm-title=\"@texto\" data-confirm-label=\"@texto\"", fila);
+        Assert.Contains("data-confirm-tone=\"danger\" data-confirm-title=\"Cancelar la orden\" data-confirm-label=\"Sí, cancelar la orden\"", fila);
+        Assert.Contains("OrdenCompraUiHelper.AvisoCambio(", fila);
+    }
+
+    [Fact]
+    public void ElAvisoDelCambioDiceQueNoHayVueltaAtrasYCancelarSoloAQuienPuede()
+    {
+        var conCancelar = OrdenCompraUiHelper.AvisoCambio("OC-1", EstadoOrdenCompra.Enviada, puedeCancelar: true);
+        var sinCancelar = OrdenCompraUiHelper.AvisoCambio("OC-1", EstadoOrdenCompra.Enviada, puedeCancelar: false);
+        var cancelar = OrdenCompraUiHelper.AvisoCambio("OC-1", EstadoOrdenCompra.Cancelada, puedeCancelar: true);
+
         // H-01 (D5-A): el circuito solo avanza (OrdenCompraTransiciones); el aviso no promete volver a cambiar el estado.
-        Assert.Contains("Los estados solo avanzan: después no se puede volver al anterior.", vista);
-        Assert.DoesNotContain("podés cambiar el estado de nuevo", vista);
-        // Cancelar es la salida real, y solo se ofrece a quien tiene el permiso de cancelar.
-        Assert.Contains("permCancelarOC ? \"Si te equivocaste, podés cancelarla desde el detalle de la orden.\"", vista);
+        Assert.Contains("La orden OC-1 pasa a Enviada. Esto no se puede volver atrás", conCancelar);
+        Assert.Contains("podés cancelarla", conCancelar);
+        Assert.DoesNotContain("cancelarla", sinCancelar);
+        Assert.DoesNotContain("podés cambiar el estado de nuevo", conCancelar);
+        Assert.Contains("queda cancelada y no se puede volver atrás", cancelar);
+        Assert.Contains("lo ya recibido queda en stock", cancelar);
+    }
+
+    // H-19: una sola cuenta de «qué sigue» para el listado, la ficha y el controlador.
+    [Theory]
+    [InlineData(EstadoOrdenCompra.Borrador, AccionOrdenCompra.MarcarEnviada)]
+    [InlineData(EstadoOrdenCompra.Enviada, AccionOrdenCompra.MarcarConfirmada)]
+    [InlineData(EstadoOrdenCompra.Confirmada, AccionOrdenCompra.Recibir)]
+    [InlineData(EstadoOrdenCompra.EnTransito, AccionOrdenCompra.Recibir)]
+    [InlineData(EstadoOrdenCompra.Recibida, AccionOrdenCompra.RegistrarFactura)]
+    [InlineData(EstadoOrdenCompra.Cancelada, null)]
+    public void LaAccionSiguienteSaleDelEstadoYLosPermisos(EstadoOrdenCompra estado, AccionOrdenCompra? esperada)
+    {
+        var acciones = OrdenCompraAccionesUi.Para(estado, Todos);
+
+        Assert.Equal(esperada, acciones.Principal);
+        // Recibida solo se alcanza registrando la recepción: ningún estado la ofrece como cambio directo.
+        Assert.False(acciones.OfreceCambioA(EstadoOrdenCompra.Recibida));
+        // D6: Cancelar mientras la orden siga abierta; Eliminar solo en Borrador.
+        Assert.Equal(estado is not (EstadoOrdenCompra.Recibida or EstadoOrdenCompra.Cancelada), acciones.Ofrece(AccionOrdenCompra.Cancelar));
+        Assert.Equal(estado == EstadoOrdenCompra.Borrador, acciones.Ofrece(AccionOrdenCompra.Eliminar));
+        Assert.Equal(estado is EstadoOrdenCompra.Borrador or EstadoOrdenCompra.Enviada, acciones.Ofrece(AccionOrdenCompra.Editar));
+    }
+
+    [Fact]
+    public void SinPermisosLaAccionSiguienteNoSeOfrece()
+    {
+        var sinRecepcion = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Confirmada, new PermisosOrdenCompraUi(true, false, false, false));
+        var soloRecepcion = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Confirmada, new PermisosOrdenCompraUi(false, true, false, false));
+        var soloVer = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Enviada, new PermisosOrdenCompraUi(false, false, false, false));
+        var recibida = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Recibida, Todos);
+
+        Assert.Equal(AccionOrdenCompra.MarcarEnTransito, sinRecepcion.Principal);
+        Assert.False(sinRecepcion.Ofrece(AccionOrdenCompra.Cancelar));
+        Assert.Equal(AccionOrdenCompra.Recibir, soloRecepcion.Principal);
+        Assert.False(soloRecepcion.Ofrece(AccionOrdenCompra.MarcarEnTransito));
+        Assert.Null(soloVer.Principal);
+        Assert.False(soloVer.OfreceCambioA(EstadoOrdenCompra.Confirmada));
+        // En el listado, registrar la factura va en «Más»: la acción con texto es la del circuito de la orden.
+        Assert.Null(recibida.PrincipalEnListado);
+        Assert.True(recibida.Ofrece(AccionOrdenCompra.RegistrarFactura));
     }
 
     [Fact]
@@ -64,12 +115,18 @@ public class OrdenCompraUiContractTests
             Assert.DoesNotContain(texto, ficha);
             Assert.DoesNotContain(texto, js);
         }
-        Assert.Equal("En tránsito", OrdenCompraUiHelper.EstadoNombre(TheBuryProject.Models.Enums.EstadoOrdenCompra.EnTransito));
+        // H-06: sin el panel «Cambiar estado» con su selector; cada cambio es un botón con su nombre.
+        Assert.DoesNotContain("select-estado", ficha);
+        Assert.DoesNotContain("Cambiar estado", ficha);
+        Assert.Equal("En tránsito", OrdenCompraUiHelper.EstadoNombre(EstadoOrdenCompra.EnTransito));
         // F7: la recepción dice que mueve stock y los diálogos llevan título propio.
         Assert.Contains("al stock de", js);
         Assert.Contains("title: 'Recibir mercadería'", js);
         Assert.Contains("title: 'Cancelar la orden'", js);
         Assert.Contains("Los estados solo avanzan", js);
+        // F2: «Recibir todo lo que falta» y el número de unidades pendientes en cada campo.
+        Assert.Contains("id=\"btn-recibir-todo\"", ficha);
+        Assert.Contains("data-pendiente=\"@pendiente\"", ficha);
     }
 
     [Fact]
@@ -84,34 +141,51 @@ public class OrdenCompraUiContractTests
         // El aviso fijo ofrece un enlace para resolver el bloqueo y elegir el producto lleva a Cantidad.
         Assert.Contains("hrefLabel: 'Ir a Proveedores'", js);
         Assert.Contains("inpCantidad.focus()", js);
+        // H-23: los importes con el formato de todo el sistema.
+        Assert.Contains("TheBury.formatCurrency", js);
+        Assert.DoesNotContain("function fmt(", js);
+    }
+
+    [Fact]
+    public void ElAltaNaceEnBorradorOEnviadaSegunLaCasilla()
+    {
+        var vista = Leer("Views", "OrdenCompra", "Create_tw.cshtml");
+
+        // D3: la casilla va antes del campo oculto con Borrador (sin marcarla, llega solo Borrador).
+        var casilla = vista.IndexOf("name=\"Estado\" value=\"@EstadoOrdenCompra.Enviada\"", StringComparison.Ordinal);
+        var oculto = vista.IndexOf("<input type=\"hidden\" name=\"Estado\" value=\"@EstadoOrdenCompra.Borrador\" />", StringComparison.Ordinal);
+        Assert.True(casilla > 0 && oculto > casilla, "La casilla «Ya se la mandé al proveedor» debe ir antes del oculto con Borrador.");
+        Assert.Contains("Ya se la mandé al proveedor", vista);
+        Assert.DoesNotContain("asp-items=\"ViewBag.Estados\"", vista);
+        Assert.Contains("Elegí un proveedor", vista);
     }
 
     [Fact]
     public void AgregarProductoSeBloqueaCuandoNingunProveedorLoTieneYElListadoMarcaEntregasVencidas()
     {
         var js = Leer("wwwroot", "js", "ordencompra-form.js");
-        var vista = Leer("Views", "OrdenCompra", "Index_tw.cshtml");
+        var fila = Leer("Views", "OrdenCompra", "_OrdenCompraFila.cshtml");
 
         Assert.Contains("sinProveedorParaProducto", js);
         Assert.Contains("aria-disabled", js);
-        Assert.Contains("entregaVencida", vista);
-        Assert.Contains("Vencida", vista);
+        Assert.Contains("OrdenCompraUiHelper.EntregaVencida(", fila);
+        Assert.Contains(">Entrega vencida</span>", fila);
     }
 
     [Fact]
     public void ElNombreAccesibleDeLasAccionesDelListadoContieneSuTextoVisible()
     {
-        // WCAG 2.5.3 (axe label-content-name-mismatch): quien dicta por voz dice lo que ve. Se vio en el navegador:
-        // «0 de 7 recib.» frente a «… recibidos», y «Recibir» (la etiqueta visible a 390 px) frente a «Recepcionar mercadería».
-        var vista = Leer("Views", "OrdenCompra", "Index_tw.cshtml");
+        // WCAG 2.5.3 (axe label-content-name-mismatch): quien dicta por voz dice lo que ve.
+        var fila = Leer("Views", "OrdenCompra", "_OrdenCompraFila.cshtml");
 
-        Assert.Contains("<span>@o.TotalRecibido de @o.TotalItems recibidos</span>", vista);
-        Assert.Contains("aria-label=\"Ver productos solicitados: @o.TotalRecibido de @o.TotalItems recibidos\"", vista);
-        Assert.DoesNotContain("recib.<", vista);
-        Assert.Contains("aria-label=\"Recibir mercadería\"", vista);
-        Assert.Contains("<span class=\"row-action__label\">Recibir</span>", vista);
-        Assert.DoesNotContain("aria-label=\"Recepcionar mercadería\"", vista);
+        Assert.Contains("aria-label=\"Recibir mercadería de la orden @Model.Numero\">Recibir mercadería</a>", fila);
+        Assert.Contains("aria-label=\"@texto: orden @Model.Numero\">@texto</button>", fila);
+        Assert.Contains("aria-label=\"Ver orden @Model.Numero\">Ver</a>", fila);
+        Assert.Contains("@Model.TotalRecibido de @Model.TotalItems unidades recibidas", fila);
+        Assert.DoesNotContain("recib.<", fila);
     }
+
+    private static readonly PermisosOrdenCompraUi Todos = new(Actualizar: true, Recepcionar: true, Cancelar: true, RegistrarFactura: true);
 
     private static string Leer(params string[] segmentos)
     {

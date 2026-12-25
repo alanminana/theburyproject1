@@ -1,0 +1,154 @@
+@model OrdenCompraListadoViewModel
+@using Microsoft.AspNetCore.WebUtilities
+@* Filtros rápidos, tabla, total y páginas del listado. Se dibuja con la pantalla y se vuelve a pedir sola al buscar (?parcial=true). *@
+@{
+    var filtro = Model.Filtro;
+    var pagina = Model.Pagina;
+    var enContexto = Model.ProveedorEnContexto is not null;
+    var filaDatos = new ViewDataDictionary(ViewData) { ["Permisos"] = PermisosOrdenCompraUi.De(User), ["Hoy"] = Reloj.HoyComercial() };
+    var ar = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+
+    // Los enlaces de la pantalla conservan la búsqueda; cambiar algo vuelve a la primera página.
+    var consulta = Context.Request.Query
+        .Where(q => !string.IsNullOrEmpty(q.Value) && q.Key is not ("PageNumber" or "parcial"))
+        .ToDictionary(q => q.Key, q => (string?)q.Value.ToString(), StringComparer.OrdinalIgnoreCase);
+    string Enlace(params (string Clave, string? Valor)[] cambios)
+    {
+        var parametros = new Dictionary<string, string?>(consulta, StringComparer.OrdinalIgnoreCase);
+        foreach (var (clave, valor) in cambios)
+        {
+            if (valor is null) { parametros.Remove(clave); } else { parametros[clave] = valor; }
+        }
+        return QueryHelpers.AddQueryString(Url.Action("Index", "OrdenCompra")!, parametros);
+    }
+
+    string? Nombre(IEnumerable<SelectListItem> lista, int? id) => id is null ? null : lista.FirstOrDefault(i => i.Value == id.ToString())?.Text;
+
+    // Todo lo que OrdenCompraService filtra, tenga o no control en la pantalla (Estado llega por enlace).
+    var aplicados = new List<string>();
+    if (!string.IsNullOrWhiteSpace(filtro.SearchTerm)) { aplicados.Add($"«{filtro.SearchTerm.Trim()}»"); }
+    if (!enContexto && filtro.ProveedorId != null) { aplicados.Add($"proveedor {Nombre(Model.Proveedores, filtro.ProveedorId) ?? "elegido"}"); }
+    if (filtro.MarcaId != null) { aplicados.Add($"marca {Nombre(Model.Marcas, filtro.MarcaId) ?? "elegida"}"); }
+    if (!string.IsNullOrWhiteSpace(filtro.ProductoTerm)) { aplicados.Add($"producto «{filtro.ProductoTerm.Trim()}»"); }
+    if (filtro.FechaDesde != null) { aplicados.Add($"emitidas desde el {filtro.FechaDesde:dd/MM/yyyy}"); }
+    if (filtro.FechaHasta != null) { aplicados.Add($"emitidas hasta el {filtro.FechaHasta:dd/MM/yyyy}"); }
+    if (filtro.SoloVencidas) { aplicados.Add("con la entrega vencida"); }
+    if (filtro.Estado is { } estado) { aplicados.Add(OrdenCompraUiHelper.EstadoNombre(estado).ToLowerInvariant()); }
+    var filtrado = aplicados.Count > 0;
+    var sinFiltros = Url.Action("Index", "OrdenCompra", new
+    {
+        ProveedorId = enContexto ? filtro.ProveedorId : null,
+        Vista = filtro.Vista == VistaOrdenesCompra.Todas ? (VistaOrdenesCompra?)null : filtro.Vista
+    });
+
+    var rapidos = new (VistaOrdenesCompra Vista, string Texto)[]
+    {
+        (VistaOrdenesCompra.Todas, "Todas"),
+        (VistaOrdenesCompra.PorEnviar, "Por enviar"),
+        (VistaOrdenesCompra.Esperando, "Esperando mercadería"),
+        (VistaOrdenesCompra.Recibidas, "Recibidas"),
+        (VistaOrdenesCompra.Canceladas, "Canceladas")
+    };
+}
+
+<div id="ordenes-resultados">
+    <div class="erp-listado__barra erp-listado__barra--filtros">
+        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
+            @foreach (var r in rapidos)
+            {
+                <a href="@Enlace(("Vista", r.Vista == VistaOrdenesCompra.Todas ? null : r.Vista.ToString()), ("Estado", null))"
+                   aria-current="@(r.Vista == filtro.Vista ? "true" : null)">
+                    @r.Texto <span class="erp-filtros-rapidos__cantidad">@Model.Conteos.De(r.Vista)</span>
+                </a>
+            }
+        </nav>
+    </div>
+
+    <p id="ordenes-conteo" class="@(filtrado ? "erp-listado__aplicados" : "sr-only")" role="status">
+        <span>@pagina.TotalRecords @(pagina.TotalRecords == 1 ? "orden" : "órdenes")@(filtrado ? ": " + string.Join(", ", aplicados) : "")</span>
+        @if (filtrado)
+        {
+            <a class="erp-enlace" href="@sinFiltros">Quitar filtros</a>
+        }
+    </p>
+
+    @if (pagina.TotalRecords == 0)
+    {
+        <div class="erp-vacio">
+            @if (filtrado)
+            {
+                <p class="erp-vacio__titulo">No encontramos órdenes con esa búsqueda</p>
+                <p>Probá con otro número o proveedor, o quitá los filtros.</p>
+                <a class="btn-erp-secondary" href="@sinFiltros">Quitar filtros</a>
+            }
+            else
+            {
+                <p class="erp-vacio__titulo">
+                    @(filtro.Vista switch
+                    {
+                        VistaOrdenesCompra.PorEnviar => "No hay órdenes por enviar",
+                        VistaOrdenesCompra.Esperando => "No hay órdenes esperando mercadería",
+                        VistaOrdenesCompra.Recibidas => "No hay órdenes recibidas",
+                        VistaOrdenesCompra.Canceladas => "No hay órdenes canceladas",
+                        _ => enContexto ? "Este proveedor todavía no tiene órdenes de compra" : "Todavía no hay órdenes de compra"
+                    })
+                </p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="erp-listado__region" role="region" aria-label="Órdenes de compra" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla" data-erp-cards>
+                <thead>
+                    <tr>
+                        <th scope="col" data-col="numero">Orden</th>
+                        <th scope="col" data-col="fecha" data-card="hide">Emitida</th>
+                        @* «cliente»: el lugar de la contraparte en la tarjeta del teléfono (erp-listado.css). *@
+                        <th scope="col" data-col="cliente">Proveedor</th>
+                        <th scope="col" data-col="estado">Estado</th>
+                        <th scope="col" data-col="entrega">Entrega</th>
+                        <th scope="col" data-col="total" class="erp-tabla__num">Total</th>
+                        <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var o in pagina.Items)
+                    {
+                        <partial name="_OrdenCompraFila" model="o" view-data="filaDatos" />
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @* D2: el total lo calcula el servidor sobre todo lo filtrado, sin las canceladas (como la ficha del proveedor). *@
+        @if (filtro.Vista != VistaOrdenesCompra.Canceladas && filtro.Estado != EstadoOrdenCompra.Cancelada)
+        {
+            <p class="erp-total oc-listado__total">
+                <span class="erp-total__etiqueta">Total, sin contar las canceladas</span>
+                <strong class="erp-total__importe">$ @Model.TotalSinCanceladas.ToString("N2", ar)</strong>
+            </p>
+        }
+
+        @if (pagina.TotalPages > 1)
+        {
+            <nav class="erp-listado__paginas" aria-label="Páginas de órdenes de compra">
+                @if (pagina.HasPreviousPage)
+                {
+                    <a class="btn-erp-ghost" rel="prev" href="@Enlace(("PageNumber", (pagina.PageNumber - 1).ToString()))">
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                        Anterior
+                    </a>
+                }
+                <span>Página @pagina.PageNumber de @pagina.TotalPages</span>
+                @if (pagina.HasNextPage)
+                {
+                    <a class="btn-erp-ghost" rel="next" href="@Enlace(("PageNumber", (pagina.PageNumber + 1).ToString()))">
+                        Siguiente
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                    </a>
+                }
+            </nav>
+        }
+    }
+</div>

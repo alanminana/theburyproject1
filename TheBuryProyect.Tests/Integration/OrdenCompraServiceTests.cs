@@ -814,10 +814,10 @@ public partial class OrdenCompraServiceTests : IDisposable
         await SeedOrdenAsync(proveedor.Id, producto.Id, estado: EstadoOrdenCompra.Borrador);
         await SeedOrdenAsync(proveedor.Id, producto.Id, estado: EstadoOrdenCompra.Confirmada);
 
-        var resultado = await _service.SearchAsync(estado: EstadoOrdenCompra.Borrador);
+        var resultado = await _service.SearchAsync(new OrdenCompraFilterViewModel { Estado = EstadoOrdenCompra.Borrador });
 
-        Assert.Single(resultado);
-        Assert.All(resultado, o => Assert.Equal(EstadoOrdenCompra.Borrador, o.Estado));
+        Assert.Single(resultado.Items);
+        Assert.All(resultado.Items, o => Assert.Equal(EstadoOrdenCompra.Borrador, o.Estado));
     }
 
     [Fact]
@@ -830,7 +830,8 @@ public partial class OrdenCompraServiceTests : IDisposable
 
         var resultado = await _service.SearchAsync();
 
-        Assert.Equal(2, resultado.Count());
+        Assert.Equal(2, resultado.Items.Count);
+        Assert.Equal(2, resultado.Total);
     }
 
     [Fact]
@@ -842,7 +843,7 @@ public partial class OrdenCompraServiceTests : IDisposable
         var ordenA = await SeedOrdenAsync(proveedor.Id, productoA.Id);
         await SeedOrdenAsync(proveedor.Id, productoB.Id);
 
-        var resultado = (await _service.SearchAsync(marcaId: productoA.MarcaId)).ToList();
+        var resultado = (await _service.SearchAsync(new OrdenCompraFilterViewModel { MarcaId = productoA.MarcaId })).Items;
 
         Assert.Single(resultado);
         Assert.Equal(ordenA.Id, resultado[0].Id);
@@ -857,11 +858,52 @@ public partial class OrdenCompraServiceTests : IDisposable
         var ordenA = await SeedOrdenAsync(proveedor.Id, productoA.Id);
         await SeedOrdenAsync(proveedor.Id, productoB.Id);
 
-        var porNombre = (await _service.SearchAsync(productoTerm: productoA.Nombre)).ToList();
-        var porCodigo = (await _service.SearchAsync(productoTerm: productoA.Codigo)).ToList();
+        var porNombre = (await _service.SearchAsync(new OrdenCompraFilterViewModel { ProductoTerm = productoA.Nombre })).Items;
+        var porCodigo = (await _service.SearchAsync(new OrdenCompraFilterViewModel { ProductoTerm = productoA.Codigo })).Items;
 
         Assert.Equal(ordenA.Id, Assert.Single(porNombre).Id);
         Assert.Equal(ordenA.Id, Assert.Single(porCodigo).Id);
+    }
+
+    // D8 y D2: el listado va de a 25, los conteos de los filtros rápidos no dependen de la vista elegida y el total suma
+    // todo lo filtrado (no solo la página) sin las canceladas.
+    [Fact]
+    public async Task Search_PaginaDeA25_ConConteosYTotalSinCanceladas()
+    {
+        var proveedor = await SeedProveedorAsync();
+        var producto = await SeedProductoAsync();
+        var estados = Enumerable.Repeat(EstadoOrdenCompra.Borrador, 26)
+            .Concat([EstadoOrdenCompra.Enviada, EstadoOrdenCompra.Confirmada, EstadoOrdenCompra.EnTransito,
+                     EstadoOrdenCompra.Recibida, EstadoOrdenCompra.Cancelada, EstadoOrdenCompra.Cancelada])
+            .ToList();
+        for (var i = 0; i < estados.Count; i++)
+        {
+            _context.Set<OrdenCompra>().Add(new OrdenCompra
+            {
+                Numero = $"OC-PAG-{i:D3}", ProveedorId = proveedor.Id, Estado = estados[i],
+                FechaEmision = DateTime.UtcNow.AddMinutes(-i), Total = 100m,
+                Detalles = [new() { ProductoId = producto.Id, Cantidad = 1, PrecioUnitario = 100m, Subtotal = 100m }]
+            });
+        }
+        await _context.SaveChangesAsync();
+
+        var primera = await _service.SearchAsync();
+        var segunda = await _service.SearchAsync(new OrdenCompraFilterViewModel { PageNumber = 2 });
+        var fueraDeRango = await _service.SearchAsync(new OrdenCompraFilterViewModel { PageNumber = 99 });
+        var esperando = await _service.SearchAsync(new OrdenCompraFilterViewModel { Vista = VistaOrdenesCompra.Esperando });
+        var canceladas = await _service.SearchAsync(new OrdenCompraFilterViewModel { Vista = VistaOrdenesCompra.Canceladas });
+
+        Assert.Equal(OrdenCompraService.TamanoPaginaListado, primera.Items.Count);
+        Assert.Equal(32, primera.Total);
+        Assert.Equal(7, segunda.Items.Count);
+        Assert.Equal(2, fueraDeRango.Pagina);
+        Assert.Equal("OC-PAG-000", primera.Items[0].Numero); // la más nueva primero
+        Assert.Equal(new ConteosOrdenesCompra(32, 26, 3, 1, 2), primera.Conteos);
+        Assert.Equal(primera.Conteos, esperando.Conteos);
+        Assert.Equal(30 * 100m, primera.TotalSinCanceladas);
+        Assert.Equal(3, esperando.Total);
+        Assert.Equal(300m, esperando.TotalSinCanceladas);
+        Assert.Equal(0m, canceladas.TotalSinCanceladas);
     }
 
     // -------------------------------------------------------------------------
@@ -1010,9 +1052,12 @@ public partial class OrdenCompraServiceTests : IDisposable
         }
     };
 
+    // D3: una orden nueva nace en Borrador o Enviada; confirmarla, ponerla en tránsito, recibirla o cancelarla se hace después.
     [Theory]
-    [InlineData(EstadoOrdenCompra.Recibida)]
+    [InlineData(EstadoOrdenCompra.Confirmada)]
     [InlineData(EstadoOrdenCompra.EnTransito)]
+    [InlineData(EstadoOrdenCompra.Recibida)]
+    [InlineData(EstadoOrdenCompra.Cancelada)]
     public async Task Create_EstadoInicialQueSoloSeAlcanzaPorElCircuito_Rechaza(EstadoOrdenCompra estado)
     {
         var proveedor = await SeedProveedorAsync();
@@ -1027,8 +1072,6 @@ public partial class OrdenCompraServiceTests : IDisposable
     [Theory]
     [InlineData(EstadoOrdenCompra.Borrador)]
     [InlineData(EstadoOrdenCompra.Enviada)]
-    [InlineData(EstadoOrdenCompra.Confirmada)]
-    [InlineData(EstadoOrdenCompra.Cancelada)]
     public async Task Create_EstadosInicialesQueOfreceElFormulario_SePermiten(EstadoOrdenCompra estado)
     {
         var proveedor = await SeedProveedorAsync();

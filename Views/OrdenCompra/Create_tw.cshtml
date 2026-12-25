@@ -1,9 +1,8 @@
 @model TheBuryProject.ViewModels.OrdenCompraViewModel
-@using TheBuryProject.Models.Enums
 @using System.Text.Json
 @{
     var esEdicion = Model != null && Model.Id > 0;
-    var tituloPagina = esEdicion ? $"Editar Orden {Model!.Numero}" : "Nueva Orden de Compra";
+    var tituloPagina = esEdicion ? $"Editar la orden {Model!.Numero}" : "Nueva orden de compra";
     ViewData["Title"] = tituloPagina;
     var proveedores = ViewBag.Proveedores as Microsoft.AspNetCore.Mvc.Rendering.SelectList;
     var jsonOptions = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
@@ -28,309 +27,268 @@
             jsonOptions)
         : "[]";
     var descuentoInicial = Model?.Descuento.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) ?? "0.00";
+
+    // Desde la ficha del proveedor (Create?proveedorId=) el proveedor viene fijo; «Elegir otro proveedor» vuelve al selector.
+    var nombreFijo = !esEdicion && ViewData["ProveedorFijo"] is true && Model?.ProveedorId > 0
+        ? proveedores?.FirstOrDefault(p => p.Value == Model.ProveedorId.ToString())?.Text
+        : null;
+    var productoInicial = Context.Request.Query["productoId"].ToString();
+    var elegirOtro = Url.Action("Create", "OrdenCompra", new { productoId = string.IsNullOrEmpty(productoInicial) ? null : productoInicial });
 }
 
 @section Styles {
     <partial name="_OrdenCompraModuleStyles" />
 }
 
-<!-- Header compacto -->
-<div class="oc-head mb-4">
-    <div class="oc-head__title">
-        <nav class="flex items-center gap-2 text-xs font-medium text-slate-400">
-            <a asp-controller="OrdenCompra" asp-action="Index" class="hover:text-primary no-underline">Órdenes de Compra</a>
-            <span class="material-symbols-outlined text-[14px]" aria-hidden="true">chevron_right</span>
-            <span class="text-slate-100">@(esEdicion ? $"Editar {Model!.Numero}" : "Nueva Orden")</span>
+<div id="ordencompra-form" class="erp-legible oc-alta">
+    <header class="oc-alta__cabecera">
+        <nav aria-label="Ruta de navegación" class="oc-ficha__ruta">
+            <a asp-controller="OrdenCompra" asp-action="Index" class="erp-enlace">Órdenes de compra</a>
+            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+            @if (esEdicion)
+            {
+                <a asp-action="Details" asp-route-id="@Model!.Id" class="erp-enlace">@Model.Numero</a>
+                <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                <span aria-current="page">Editar</span>
+            }
+            else
+            {
+                <span aria-current="page">Nueva orden</span>
+            }
         </nav>
-        <h1 class="mt-1 text-lg font-bold tracking-tight text-white">@tituloPagina</h1>
-    </div>
-    <div class="oc-head__actions">
-        <a asp-action="Index" class="btn-erp-secondary btn-sm no-underline">
-            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_back</span>
-            Volver al listado
-        </a>
-    </div>
-</div>
-
-@if (!ViewData.ModelState.IsValid)
-{
-    var etiquetas = new Dictionary<string, string>
-    {
-        ["ProveedorId"] = "Proveedor",
-        ["FechaEmision"] = "Fecha de emisión",
-        ["FechaEntregaEstimada"] = "Fecha de entrega estimada",
-        ["Estado"] = "Estado",
-        ["Observaciones"] = "Observaciones"
-    };
-    <div id="banner-errores" role="alert" tabindex="-1" class="mb-4 flex items-start gap-3 rounded-xl border border-red-500/30 bg-red-500/10 p-4">
-        <span class="material-symbols-outlined text-red-500" aria-hidden="true">error</span>
-        <div class="min-w-0 flex-1">
-            <p class="text-white text-sm font-bold leading-tight">Corregí los errores antes de continuar</p>
-            <ul class="mt-1 space-y-1 text-sm text-slate-300">
-                @foreach (var entrada in ViewData.ModelState)
+        <div class="erp-encabezado">
+            <div class="erp-encabezado__texto">
+                <h1 class="erp-encabezado__titulo">@tituloPagina</h1>
+                @if (esEdicion)
                 {
-                    foreach (var error in entrada.Value!.Errors)
-                    {
-                        <li>
-                            @if (etiquetas.TryGetValue(entrada.Key, out var etiqueta))
-                            {
-                                <a href="#@entrada.Key" class="font-semibold text-white underline">@etiqueta</a><span>: @error.ErrorMessage</span>
-                            }
-                            else
-                            {
-                                @error.ErrorMessage
-                            }
-                        </li>
-                    }
+                    <span class="@OrdenCompraUiHelper.EstadoBadgeClass(Model!.Estado)">@OrdenCompraUiHelper.EstadoNombre(Model.Estado)</span>
                 }
-            </ul>
+            </div>
         </div>
-        <button type="button" data-dismiss-target="banner-errores" aria-label="Cerrar errores"
-                class="oc-touch inline-flex items-center justify-center rounded-lg text-white hover:bg-red-500/10">
-            <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
-        </button>
-    </div>
-}
+        @* F12: el número lo asigna el sistema; se muestra como dato, no como un campo que no se puede tocar. *@
+        <p class="oc-alta__numero">Número de orden: <strong>@Model!.Numero</strong></p>
+    </header>
 
-<form asp-action="@(esEdicion ? "Edit" : "Create")" asp-route-id="@(esEdicion ? Model!.Id : (int?)null)" method="post" id="form-orden" data-prevent-double-submit>
-    @Html.AntiForgeryToken()
-    @if (esEdicion)
+    @if (!ViewData.ModelState.IsValid)
     {
-        <input type="hidden" asp-for="Id" />
-        <input type="hidden" asp-for="RowVersion" />
+        var etiquetas = new Dictionary<string, string>
+        {
+            ["ProveedorId"] = "Proveedor",
+            ["FechaEmision"] = "Fecha de emisión",
+            ["FechaEntregaEstimada"] = "Entrega estimada",
+            ["Observaciones"] = "Observaciones"
+        };
+        <div id="banner-errores" role="alert" tabindex="-1" class="alert-erp alert-erp-error oc-alta__errores">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <div class="oc-alta__errores-texto">
+                <p><strong>Corregí estos datos para guardar la orden</strong></p>
+                <ul>
+                    @foreach (var entrada in ViewData.ModelState)
+                    {
+                        foreach (var error in entrada.Value!.Errors)
+                        {
+                            <li>
+                                @if (etiquetas.TryGetValue(entrada.Key, out var etiqueta) && !(entrada.Key == "ProveedorId" && nombreFijo != null))
+                                {
+                                    <a href="#@entrada.Key" class="erp-enlace">@etiqueta</a><span>: @error.ErrorMessage</span>
+                                }
+                                else
+                                {
+                                    @error.ErrorMessage
+                                }
+                            </li>
+                        }
+                    }
+                </ul>
+            </div>
+            <button type="button" data-dismiss-target="banner-errores" aria-label="Cerrar errores" class="btn-erp-ghost btn-erp-sm">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+        </div>
     }
 
-    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4">
-        <!-- Left Column: Form Details -->
-        <div class="xl:col-span-2 flex flex-col gap-4">
-            <!-- Datos Generales Card -->
-            <div class="rounded-xl border border-slate-800 bg-slate-900/50 p-4 shadow-sm">
-                <h2 class="text-white text-base font-bold mb-3 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">description</span>
-                    Datos Generales
-                </h2>
-                <div class="grid grid-cols-1 md:grid-cols-6 gap-3">
-                    <div class="flex flex-col gap-1.5 md:col-span-4">
-                    <label class="flex flex-col gap-1.5">
-                        <span class="text-slate-300 text-sm font-medium">Proveedor</span>
-                        <select asp-for="ProveedorId" aria-describedby="ordencompra-proveedor-info"
-                                class="rounded-lg border border-slate-700 bg-slate-800 text-white h-10 px-3 focus:border-primary focus:ring-1 focus:ring-primary outline-none">
-                            <option value="">Seleccione un proveedor</option>
-                            @if (proveedores != null)
-                            {
-                                @foreach (var p in proveedores)
-                                {
-                                    <option value="@p.Value" selected="@p.Selected">@p.Text</option>
-                                }
-                            }
-                        </select>
-                    </label>
-                        <span asp-validation-for="ProveedorId" class="text-xs font-semibold text-rose-400 empty:hidden"></span>
-                        <p id="ordencompra-proveedor-info" class="text-xs text-slate-400" aria-live="polite"></p>
-                    </div>
-                    <label class="flex flex-col gap-1.5 md:col-span-2">
-                        <span class="text-slate-300 text-sm font-medium">Número de Orden</span>
-                        <input type="text" asp-for="Numero" readonly
-                               class="rounded-lg border border-slate-700 bg-slate-800 text-slate-500 cursor-not-allowed h-10 px-3 focus:ring-0" />
-                    </label>
-                    <div class="flex flex-col gap-1.5 md:col-span-2">
-                    <label class="flex flex-col gap-1.5">
-                        <span class="text-slate-300 text-sm font-medium">Fecha Emisión</span>
-                        <input type="date" data-fecha="hoy" asp-for="FechaEmision"
-                               class="rounded-lg border border-slate-700 bg-slate-800 text-white h-10 px-3 focus:border-primary focus:ring-1 focus:ring-primary outline-none" />
-                    </label>
-                        <span asp-validation-for="FechaEmision" class="text-xs font-semibold text-rose-400 empty:hidden"></span>
-                    </div>
-                    <div class="flex flex-col gap-1.5 md:col-span-2">
-                    <label class="flex flex-col gap-1.5">
-                        <span class="text-slate-300 text-sm font-medium">Fecha Entrega Estimada</span>
-                        <input type="date" data-fecha="futura" asp-for="FechaEntregaEstimada"
-                               class="rounded-lg border border-slate-700 bg-slate-800 text-white h-10 px-3 focus:border-primary focus:ring-1 focus:ring-primary outline-none" />
-                    </label>
-                        <span asp-validation-for="FechaEntregaEstimada" class="text-xs font-semibold text-rose-400 empty:hidden"></span>
-                    </div>
-                    <label class="flex flex-col gap-1.5 md:col-span-2">
-                        <span class="text-slate-300 text-sm font-medium">Estado</span>
-                        @if (esEdicion)
+    <form asp-action="@(esEdicion ? "Edit" : "Create")" asp-route-id="@(esEdicion ? Model!.Id : (int?)null)" method="post" id="form-orden" data-prevent-double-submit class="oc-alta__form">
+        <input type="hidden" asp-for="Numero" />
+        @if (esEdicion)
+        {
+            <input type="hidden" asp-for="Id" />
+            <input type="hidden" asp-for="RowVersion" />
+            @* El estado no se cambia acá: se avanza desde el listado o la ficha de la orden. *@
+            <input type="hidden" asp-for="Estado" />
+        }
+
+        <div class="oc-alta__cuerpo">
+            <div class="oc-alta__principal">
+                <section class="erp-seccion" aria-labelledby="oc-alta-proveedor-titulo">
+                    <h2 id="oc-alta-proveedor-titulo" class="erp-seccion__titulo">Proveedor y fechas</h2>
+                    <div class="erp-campos">
+                        @if (nombreFijo != null)
                         {
-                            <input type="hidden" asp-for="Estado" />
-                            <input type="text" value="@OrdenCompraUiHelper.EstadoNombre(Model!.Estado)" readonly
-                                   title="El estado se avanza desde el listado o el detalle de la orden"
-                                   class="rounded-lg border border-slate-700 bg-slate-800 text-slate-500 cursor-not-allowed h-10 px-3 focus:ring-0" />
+                            <div class="erp-campo erp-campo--ancho">
+                                <span class="erp-campo__etiqueta">Proveedor</span>
+                                <p class="oc-alta__fijo">
+                                    <strong>@nombreFijo</strong>
+                                    <a class="erp-enlace" href="@elegirOtro">Elegir otro proveedor</a>
+                                </p>
+                                <input type="hidden" asp-for="ProveedorId" />
+                                <input type="hidden" name="proveedorFijo" value="true" />
+                                <p id="ordencompra-proveedor-info" class="erp-campo__ayuda" aria-live="polite"></p>
+                            </div>
                         }
                         else
                         {
-                            <select asp-for="Estado"
-                                    class="rounded-lg border border-slate-700 bg-slate-800 text-white h-10 px-3 focus:border-primary focus:ring-1 focus:ring-primary outline-none">
-                                <option value="@((int)EstadoOrdenCompra.Borrador)">Borrador</option>
-                                <option value="@((int)EstadoOrdenCompra.Enviada)">Enviada</option>
-                                <option value="@((int)EstadoOrdenCompra.Confirmada)">Confirmada</option>
-                                <option value="@((int)EstadoOrdenCompra.Cancelada)">Cancelada</option>
-                            </select>
+                            <div class="erp-campo erp-campo--ancho">
+                                <label for="ProveedorId">Proveedor</label>
+                                <select asp-for="ProveedorId" class="select-erp" aria-describedby="ordencompra-proveedor-info">
+                                    <option value="">Elegí un proveedor</option>
+                                    @if (proveedores != null)
+                                    {
+                                        @foreach (var p in proveedores)
+                                        {
+                                            <option value="@p.Value" selected="@p.Selected">@p.Text</option>
+                                        }
+                                    }
+                                </select>
+                                <span asp-validation-for="ProveedorId" class="erp-campo__error"></span>
+                                <p id="ordencompra-proveedor-info" class="erp-campo__ayuda" aria-live="polite"></p>
+                            </div>
                         }
-                    </label>
-                    <label class="flex flex-col gap-1.5 md:col-span-6">
-                        <span class="text-slate-300 text-sm font-medium">Observaciones</span>
-                        <textarea asp-for="Observaciones" rows="2"
-                                  class="rounded-lg border border-slate-700 bg-slate-800 text-white px-3 py-2 min-h-10 focus:border-primary focus:ring-1 focus:ring-primary outline-none resize-y"
-                                  placeholder="Notas adicionales sobre la orden..."></textarea>
-                    </label>
-                </div>
-            </div>
-
-            <!-- Productos Card -->
-            <div class="rounded-xl border border-slate-800 bg-slate-900/50 p-4 shadow-sm">
-                <h2 class="text-white text-base font-bold mb-3 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-primary text-[20px]" aria-hidden="true">inventory_2</span>
-                    Productos
-                </h2>
-                <div id="ordencompra-feedback" class="ordencompra-feedback" data-variant="warning" role="status" aria-live="polite" hidden>
-                    <span class="material-symbols-outlined text-[20px]" data-feedback-icon aria-hidden="true">warning</span>
-                    <div class="min-w-0 flex-1">
-                        <p class="text-sm font-bold leading-tight" data-feedback-title>Revisá este paso</p>
-                        <p class="text-sm opacity-90" data-feedback-message></p>
-                        <a data-feedback-link href="#" hidden
-                           class="mt-1 inline-flex items-center gap-1 text-sm font-semibold text-primary no-underline hover:underline"></a>
-                    </div>
-                    <button type="button" class="ordencompra-feedback__dismiss" data-feedback-close aria-label="Cerrar mensaje">
-                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">close</span>
-                    </button>
-                </div>
-                <!-- Search and Add Bar -->
-                <div class="ordencompra-product-toolbar">
-                    <label class="flex flex-col gap-1.5 ordencompra-product-toolbar__search">
-                        <span class="text-slate-300 text-xs font-semibold uppercase">Buscar Producto</span>
-                        <div class="relative">
-                            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[20px]" aria-hidden="true">search</span>
-                            <input type="text" id="inp-buscar-producto" role="combobox"
-                                   aria-controls="dropdown-productos"
-                                   aria-expanded="false"
-                                   aria-autocomplete="list"
-                                   class="w-full rounded-lg border border-slate-700 bg-slate-900 text-white h-10 pl-10 pr-4 focus:border-primary focus:ring-1 focus:ring-primary outline-none"
-                                   placeholder="Código o nombre..." autocomplete="off" />
-                            <!-- Dropdown de resultados -->
-                            <div id="dropdown-productos" class="oc-dropdown absolute z-30 left-0 right-0 top-full mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-xl overflow-y-auto hidden"></div>
+                        <div class="erp-campo">
+                            <label for="FechaEmision">Fecha de emisión</label>
+                            <input type="date" data-fecha="hoy" asp-for="FechaEmision" class="input-erp" />
+                            <span asp-validation-for="FechaEmision" class="erp-campo__error"></span>
                         </div>
-                    </label>
-                    <label class="flex flex-col gap-1.5 ordencompra-product-toolbar__field">
-                        <span class="text-slate-300 text-xs font-semibold uppercase">Cant.</span>
-                        <input type="number" id="inp-cantidad" min="1" step="1" value="1"
-                               class="rounded-lg border border-slate-700 bg-slate-900 text-white h-10 px-3 focus:border-primary focus:ring-1 focus:ring-primary outline-none text-center" />
-                    </label>
-                    <label class="flex flex-col gap-1.5 ordencompra-product-toolbar__field">
-                        <span class="text-slate-300 text-xs font-semibold uppercase">Precio</span>
-                        <input data-rule="monto" type="number" id="inp-precio" step="0.01" placeholder="0.00"
-                               class="rounded-lg border border-slate-700 bg-slate-900 text-white h-10 px-3 focus:border-primary focus:ring-1 focus:ring-primary outline-none" />
-                    </label>
-                    <button type="button" id="btn-agregar" data-exige-montos="#inp-precio"
-                            aria-label="Agregar producto a la orden"
-                            class="ordencompra-add-button bg-primary text-white rounded-lg flex items-center justify-center hover:bg-primary/90 transition-colors shadow-lg shadow-primary/20">
-                        <span class="material-symbols-outlined" aria-hidden="true">add</span>
-                        <span class="text-sm font-bold">Agregar producto</span>
-                    </button>
-                </div>
-                <!-- Table of Products -->
-                <p class="sr-only" id="ordencompra-resultados-estado" role="status"></p>
-                <div class="ordencompra-product-table-shell"
-                     data-oc-scroll
-                     style="--oc-scroll-min-width: 42rem; --oc-scrollbar-gutter: stable both-edges; --oc-scroll-fade-bottom: 0.5rem;">
-                    <div data-oc-scroll-hint class="ordencompra-scroll-hint" hidden>
-                        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">swipe</span>
-                        <span id="ordencompra-scroll-hint-text">Deslizá la tabla para revisar cantidades, precios y quitar productos.</span>
-                    </div>
-                    <div class="ordencompra-product-scroll-shell" data-oc-scroll-shell>
-                        <div data-oc-scroll-fade="left" aria-hidden="true" hidden></div>
-                        <div data-oc-scroll-fade="right" aria-hidden="true" hidden></div>
-                        <div data-oc-scroll-region class="ordencompra-product-scroll" tabindex="0" role="region" aria-label="Productos agregados a la orden" aria-describedby="ordencompra-scroll-hint-text">
-                            <table data-erp-cards data-oc-scroll-table class="w-full text-left border-collapse">
-                                <thead>
-                            <tr class="border-b border-slate-800">
-                                <th data-card="title" class="text-slate-400 font-semibold text-sm">Producto</th>
-                                <th data-card="half" class="text-slate-400 font-semibold text-sm text-center">Cantidad</th>
-                                <th data-card="half" class="text-slate-400 font-semibold text-sm text-right">Precio Unit.</th>
-                                <th data-card="half" class="text-slate-400 font-semibold text-sm text-right">Subtotal</th>
-                                <th data-card="actions" class="text-slate-400 font-semibold text-sm text-center w-16"><span class="sr-only">Acciones</span></th>
-                            </tr>
-                                </thead>
-                                <tbody id="tabla-productos" class="divide-y divide-slate-800/50">
-                                    <!-- Empty State (visible when no products) -->
-                                    <tr id="empty-state">
-                                        <td colspan="5" class="text-center">
-                                            <div class="flex flex-col items-center gap-2">
-                                                <span class="material-symbols-outlined text-4xl text-slate-500" aria-hidden="true">inventory</span>
-                                                <p class="text-slate-300 text-sm font-semibold">No hay productos agregados</p>
-                                                <p class="text-slate-400 text-xs">Buscalos por nombre o código en el campo de arriba.</p>
-                                            </div>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
+                        <div class="erp-campo">
+                            <label for="FechaEntregaEstimada">Entrega estimada</label>
+                            <input type="date" data-fecha="futura" asp-for="FechaEntregaEstimada" class="input-erp" />
+                            <span asp-validation-for="FechaEntregaEstimada" class="erp-campo__error"></span>
+                        </div>
+                        @if (!esEdicion)
+                        {
+                            @* D3: nace en Borrador; con la casilla, Enviada. El campo oculto va después: sin la casilla manda Borrador. *@
+                            <div class="erp-campo erp-campo--ancho">
+                                <label class="erp-opcion">
+                                    <input type="checkbox" id="oc-ya-enviada" name="Estado" value="@EstadoOrdenCompra.Enviada"
+                                           checked="@(Model!.Estado == EstadoOrdenCompra.Enviada)" aria-describedby="oc-ya-enviada-ayuda" />
+                                    Ya se la mandé al proveedor
+                                </label>
+                                <input type="hidden" name="Estado" value="@EstadoOrdenCompra.Borrador" />
+                                <p id="oc-ya-enviada-ayuda" class="erp-campo__ayuda">Si la marcás, la orden queda Enviada. Si no, queda en Borrador para revisarla antes de mandarla.</p>
+                            </div>
+                        }
+                        <div class="erp-campo erp-campo--ancho">
+                            <label for="Observaciones">Observaciones</label>
+                            <textarea asp-for="Observaciones" rows="2" class="input-erp" placeholder="Notas para vos o para el proveedor"></textarea>
+                            <span asp-validation-for="Observaciones" class="erp-campo__error"></span>
                         </div>
                     </div>
-                </div>
-            </div>
-        </div>
+                </section>
 
-        <!-- Right Column: Totals & Actions -->
-        <div class="flex flex-col gap-4">
-            <div class="ordencompra-summary-card rounded-xl border border-slate-800 bg-slate-900/50 p-4 shadow-sm">
-                <h2 class="text-white text-base font-bold mb-2">Resumen de Totales</h2>
-                <p class="ordencompra-summary-meta">
-                    Los precios unitarios ya incluyen IVA; el IVA se muestra desglosado sin sumarse al total.
+                <section class="erp-seccion" aria-labelledby="oc-alta-productos-titulo">
+                    <h2 id="oc-alta-productos-titulo" class="erp-seccion__titulo">Productos</h2>
+                    <div id="ordencompra-feedback" class="ordencompra-feedback" data-variant="warning" role="status" aria-live="polite" hidden>
+                        <span class="material-symbols-outlined" data-feedback-icon aria-hidden="true">warning</span>
+                        <div class="ordencompra-feedback__texto">
+                            <p class="ordencompra-feedback__titulo" data-feedback-title>Revisá este paso</p>
+                            <p data-feedback-message></p>
+                            <a data-feedback-link href="#" hidden class="erp-enlace"></a>
+                        </div>
+                        <button type="button" class="btn-erp-ghost btn-erp-sm" data-feedback-close aria-label="Cerrar mensaje">
+                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                        </button>
+                    </div>
+                    <div class="oc-alta__agregar">
+                        <div class="erp-campo oc-alta__buscar">
+                            <label for="inp-buscar-producto">Buscar producto</label>
+                            <div class="oc-alta__combo">
+                                <input type="text" id="inp-buscar-producto" role="combobox"
+                                       aria-controls="dropdown-productos"
+                                       aria-expanded="false"
+                                       aria-autocomplete="list"
+                                       class="input-erp"
+                                       placeholder="Nombre o código" autocomplete="off" />
+                                <div id="dropdown-productos" class="oc-dropdown hidden"></div>
+                            </div>
+                        </div>
+                        <div class="erp-campo oc-alta__corto">
+                            <label for="inp-cantidad">Cantidad</label>
+                            <input type="number" id="inp-cantidad" min="1" step="1" value="1" inputmode="numeric" class="input-erp" />
+                        </div>
+                        <div class="erp-campo oc-alta__corto">
+                            <label for="inp-precio">Precio</label>
+                            <input data-rule="monto" type="number" id="inp-precio" step="0.01" placeholder="0,00" class="input-erp" />
+                        </div>
+                        <button type="button" id="btn-agregar" data-exige-montos="#inp-precio" class="btn-erp-secondary oc-alta__boton-agregar">
+                            <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                            Agregar producto
+                        </button>
+                    </div>
+                    <p class="sr-only" id="ordencompra-resultados-estado" role="status"></p>
+                    <div class="oc-ficha__tabla" role="region" aria-label="Productos agregados a la orden" tabindex="0">
+                        <table data-erp-cards class="erp-tabla oc-alta__lista">
+                            <thead>
+                                <tr>
+                                    <th scope="col" data-card="title">Producto</th>
+                                    <th scope="col" data-card="third" class="erp-tabla__num">Cantidad</th>
+                                    <th scope="col" data-card="third" class="erp-tabla__num">Precio</th>
+                                    <th scope="col" data-card="third" class="erp-tabla__num">Subtotal</th>
+                                    <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabla-productos">
+                                <tr id="empty-state">
+                                    <td colspan="5" class="oc-alta__vacio">
+                                        <p class="erp-vacio__titulo">Todavía no agregaste productos</p>
+                                        <p>Buscalos por nombre o código en el campo de arriba.</p>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+
+            <section class="erp-seccion oc-alta__total" aria-labelledby="oc-alta-total-titulo">
+                <h2 id="oc-alta-total-titulo" class="erp-seccion__titulo">Total</h2>
+                <p class="erp-campo__ayuda">Los precios ya incluyen IVA; el IVA se muestra aparte y no se suma al total.</p>
+                <dl class="erp-datos erp-datos--renglones">
+                    <div><dt>Productos</dt><dd id="lbl-productos">Sin productos</dd></div>
+                    <div><dt>Subtotal</dt><dd id="lbl-subtotal">$ 0,00</dd></div>
+                    <div><dt>Descuento</dt><dd id="lbl-descuento">- $ 0,00</dd></div>
+                    <div><dt>IVA incluido</dt><dd id="lbl-iva">$ 0,00</dd></div>
+                </dl>
+                <details class="oc-alta__descuento" open="@(Model!.Descuento > 0)">
+                    <summary>Descuento</summary>
+                    <div class="erp-campo">
+                        <label for="inp-descuento">Descuento en pesos</label>
+                        <input data-rule="monto" type="number" id="inp-descuento" step="0.01" min="0" placeholder="0,00" value="@descuentoInicial" class="input-erp" />
+                    </div>
+                </details>
+                <p class="erp-total">
+                    <span class="erp-total__etiqueta">Total</span>
+                    <strong class="erp-total__importe" id="lbl-total">$ 0,00</strong>
                 </p>
-                <div class="space-y-3 ordencompra-summary-totals">
-                    <div class="flex justify-between items-center text-slate-400 text-sm">
-                        <span>Productos</span>
-                        <span class="font-semibold text-white" id="lbl-productos">Sin productos</span>
-                    </div>
-                    <label class="flex flex-col gap-1.5 pb-3 border-b border-slate-800">
-                        <span class="text-slate-300 text-sm font-medium">Aplicar Descuento ($)</span>
-                        <input data-rule="monto" type="number" id="inp-descuento" step="0.01" placeholder="0.00" value="@descuentoInicial"
-                               class="rounded-lg border border-slate-700 bg-slate-800 text-white h-10 px-3 focus:border-primary focus:ring-1 focus:ring-primary outline-none" />
-                    </label>
-                    <div class="flex justify-between items-center text-slate-400 text-sm">
-                        <span>Subtotal</span>
-                        <span class="font-semibold text-white" id="lbl-subtotal">$ 0,00</span>
-                    </div>
-                    <div class="flex justify-between items-center text-slate-400 text-sm">
-                        <span>Descuento</span>
-                        <span class="font-semibold text-red-500" id="lbl-descuento">- $ 0,00</span>
-                    </div>
-                    <div class="flex justify-between items-center text-slate-400 text-sm">
-                        <span>IVA incluido</span>
-                        <span class="font-semibold text-white" id="lbl-iva">$ 0,00</span>
-                    </div>
-                    <div class="pt-3 border-t border-slate-700">
-                        <div class="flex justify-between items-end">
-                            <span class="text-white font-bold text-base">Total</span>
-                            <span class="text-primary font-black text-2xl" id="lbl-total">$ 0,00</span>
-                        </div>
-                    </div>
-                </div>
-                <!-- Form Actions -->
-                <div class="ordencompra-summary-actions">
-                    <button type="submit"
-                            class="w-full bg-primary text-white font-bold h-11 rounded-xl shadow-lg shadow-primary/30 hover:bg-primary/90 transition-all flex items-center justify-center gap-2">
-                        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">save</span>
-                        @(esEdicion ? "Guardar cambios" : "Guardar Orden")
-                    </button>
-                    <a asp-action="Index"
-                       class="oc-touch flex items-center justify-center w-full py-2 text-center text-slate-400 font-medium hover:text-white transition-colors no-underline">
-                        Cancelar
-                    </a>
-                </div>
-                <!-- Hidden fields for totals -->
                 <input type="hidden" asp-for="Subtotal" id="hdn-subtotal" />
                 <input type="hidden" asp-for="Descuento" id="hdn-descuento" />
                 <input type="hidden" asp-for="Iva" id="hdn-iva" />
                 <input type="hidden" asp-for="Total" id="hdn-total" />
+            </section>
+        </div>
+
+        <div class="erp-barra-accion oc-alta__barra">
+            <p class="oc-alta__barra-texto">@(esEdicion ? "Los cambios se guardan en esta orden." : "Revisá el proveedor y los productos antes de guardar.")</p>
+            <div class="erp-barra-accion__botones">
+                <a asp-action="@(esEdicion ? "Details" : "Index")" asp-route-id="@(esEdicion ? Model!.Id : (int?)null)" class="btn-erp-ghost">Cancelar</a>
+                <button type="submit" class="btn-erp-primary">
+                    <span class="material-symbols-outlined" aria-hidden="true">save</span>
+                    @(esEdicion ? "Guardar cambios" : "Guardar orden")
+                </button>
             </div>
         </div>
-    </div>
-</form>
+    </form>
+</div>
 
 @section Scripts {
-    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
     <script id="ordencompra-productos-data" type="application/json">@Html.Raw(productosJson)</script>
     <script id="ordencompra-proveedores-data" type="application/json">@Html.Raw(proveedoresJson)</script>
     <script id="ordencompra-detalles-data" type="application/json">@Html.Raw(detallesJson)</script>

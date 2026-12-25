@@ -50,43 +50,49 @@ namespace TheBuryProject.Controllers
         #region CRUD — Index / Detalle / Crear / Editar / Eliminar
 
         // GET: OrdenCompra
+        // Con parcial=true responde solo la región de resultados: la búsqueda en vivo (erp-listado.js) la reemplaza.
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionVer)]
-        public async Task<IActionResult> Index(OrdenCompraFilterViewModel filter)
+        public async Task<IActionResult> Index(OrdenCompraFilterViewModel filter, bool parcial = false)
         {
+            var proveedores = await _proveedorService.GetAllAsync();
+            var proveedorEnContexto = filter.ProveedorId is { } proveedorId
+                ? proveedores.FirstOrDefault(p => p.Id == proveedorId)?.RazonSocial
+                : null;
+            var marcas = (await _marcaService.GetAllAsync()).OrderBy(m => m.Nombre)
+                .Select(m => new { m.Id, Nombre = m.Activo ? m.Nombre : m.Nombre + " (inactiva)" });
+
+            OrdenCompraListadoViewModel Modelo(OrdenesCompraPagina? resultado) => new()
+            {
+                Filtro = filter,
+                Pagina = new PaginatedResult<OrdenCompraViewModel>
+                {
+                    Items = resultado is null ? [] : _mapper.Map<List<OrdenCompraViewModel>>(resultado.Items),
+                    TotalRecords = resultado?.Total ?? 0,
+                    PageNumber = resultado?.Pagina ?? 1,
+                    PageSize = resultado?.TamanoPagina ?? OrdenCompraService.TamanoPaginaListado
+                },
+                Conteos = resultado?.Conteos ?? new ConteosOrdenesCompra(0, 0, 0, 0, 0),
+                TotalSinCanceladas = resultado?.TotalSinCanceladas ?? 0m,
+                ProveedorEnContexto = proveedorEnContexto,
+                Proveedores = new SelectList(proveedores.OrderBy(p => p.RazonSocial), "Id", "RazonSocial", filter.ProveedorId),
+                Marcas = new SelectList(marcas, "Id", "Nombre", filter.MarcaId)
+            };
+
+            OrdenCompraListadoViewModel modelo;
             try
             {
-                var ordenes = await _ordenCompraService.SearchAsync(
-                    searchTerm: filter.SearchTerm,
-                    proveedorId: filter.ProveedorId,
-                    estado: filter.Estado,
-                    fechaDesde: filter.FechaDesde,
-                    fechaHasta: filter.FechaHasta,
-                    orderBy: filter.OrderBy,
-                    orderDirection: filter.OrderDirection,
-                    marcaId: filter.MarcaId,
-                    productoTerm: filter.ProductoTerm);
-
-                var viewModels = _mapper.Map<IEnumerable<OrdenCompraViewModel>>(ordenes);
-
-                // Cargar proveedores para el filtro
-                var proveedores = await _proveedorService.GetAllAsync();
-                ViewBag.Proveedores = new SelectList(proveedores, "Id", "RazonSocial", filter.ProveedorId);
-                var marcas = (await _marcaService.GetAllAsync()).OrderBy(m => m.Nombre).Select(m => new { m.Id, Nombre = m.Activo ? m.Nombre : m.Nombre + " (inactiva)" });
-                ViewBag.Marcas = new SelectList(marcas, "Id", "Nombre", filter.MarcaId);
-                ViewBag.Estados = new SelectList(Enum.GetValues(typeof(EstadoOrdenCompra)));
-                ViewBag.Filter = filter;
-                ViewBag.Ordenes = viewModels;
-                ViewBag.TotalOrdenes = viewModels.Count();
-                ViewBag.TotalValorizado = viewModels.Sum(o => o.Total);
-
-                return View("Index_tw", filter);
+                modelo = Modelo(await _ordenCompraService.SearchAsync(filter));
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al obtener las órdenes de compra");
+                // La búsqueda en vivo, ante un error, recarga la pantalla entera: ahí se muestra el aviso.
+                if (parcial) return StatusCode(StatusCodes.Status500InternalServerError);
                 TempData["Error"] = "Error al cargar las órdenes de compra";
-                return View("Index_tw", filter);
+                modelo = Modelo(null);
             }
+
+            return parcial ? PartialView("_OrdenesResultados", modelo) : View("Index_tw", modelo);
         }
 
         // GET: OrdenCompra/Details/5
@@ -131,10 +137,13 @@ namespace TheBuryProject.Controllers
                     Estado = EstadoOrdenCompra.Borrador
                 };
 
-                // Pre-selecciona el proveedor cuando se llega desde su ficha. Es solo un valor inicial del
-                // formulario: el alta valida el proveedor igual que siempre.
+                // Desde la ficha del proveedor el formulario lo muestra fijo (con «Elegir otro proveedor»). Es solo un valor
+                // inicial: el alta valida el proveedor igual que siempre.
                 if (proveedorId.HasValue)
+                {
                     viewModel.ProveedorId = proveedorId.Value;
+                    ViewData["ProveedorFijo"] = true;
+                }
 
                 // Pre-cargar un detalle cuando se llega desde "Reponer" (dashboard / alertas de stock)
                 if (productoId.HasValue)
@@ -171,8 +180,10 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionCrear)]
-        public async Task<IActionResult> Create(OrdenCompraViewModel viewModel)
+        public async Task<IActionResult> Create(OrdenCompraViewModel viewModel, bool proveedorFijo = false)
         {
+            // Si vuelve al formulario por un error, el proveedor sigue como venía (fijo desde su ficha o a elegir).
+            ViewData["ProveedorFijo"] = proveedorFijo;
             try
             {
                 if (!ModelState.IsValid)
@@ -394,16 +405,10 @@ namespace TheBuryProject.Controllers
             {
                 if (desdeIndex)
                 {
-                    // Desde el listado solo se avanza un paso del circuito de envío; la recepción va por Recepcionar.
+                    // Desde el listado solo vale el cambio que ofrecía la fila (OrdenCompraAccionesUi, el mismo cálculo que la
+                    // dibuja): si la orden cambió mientras tanto, la fila quedó vieja. La recepción va por Recepcionar.
                     var actual = (await _ordenCompraService.GetByIdAsync(id))?.Estado;
-                    var siguiente = actual switch
-                    {
-                        EstadoOrdenCompra.Borrador => EstadoOrdenCompra.Enviada,
-                        EstadoOrdenCompra.Enviada => EstadoOrdenCompra.Confirmada,
-                        EstadoOrdenCompra.Confirmada => EstadoOrdenCompra.EnTransito,
-                        _ => (EstadoOrdenCompra?)null
-                    };
-                    if (siguiente == null || siguiente != nuevoEstado)
+                    if (actual is null || !OrdenCompraAccionesUi.Para(actual.Value, PermisosOrdenCompraUi.De(User)).OfreceCambioA(nuevoEstado))
                     {
                         TempData["Error"] = "El estado de la orden cambió o la transición no es válida";
                         return Volver();

@@ -1,10 +1,10 @@
 /**
- * ordencompra-details.js - Orden de Compra Details page
+ * ordencompra-details.js - ficha de una orden de compra
  *
  * - Auto-dismiss del aviso de éxito; el error (#toast-error) queda a la vista
- * - Confirm estado change via shared modal (título y consecuencia propios)
- * - Bind print action
- * - Show horizontal scroll affordance for products table
+ * - Confirmación de los cambios de estado (la acción principal, «Marcar en tránsito» y «Cancelar orden») con el diálogo compartido
+ * - Imprimir (la hoja A4 la arma ordencompra-module.css con @media print)
+ * - Recepción: «Recibir mercadería» abre la columna «Recibo ahora» y su barra; resumen en vivo y confirmación
  */
 (() => {
     // autoDismissToasts (shared-ui.js) descarta todos los avisos de la página, incluido el error: con un error a la
@@ -13,15 +13,13 @@
         window.TheBury?.autoDismissToasts?.(4500);
     }
 
-    const scrollAffordance = window.TheBury?.initHorizontalScrollAffordance?.(
-        document.querySelector('[data-oc-scroll]')
-    );
-
     const printBtn = document.getElementById('btn-imprimir-orden');
-    printBtn?.addEventListener('click', () => window.print());
+    printBtn?.addEventListener('click', () => {
+        // Desde «Más»: el menú no va al papel.
+        printBtn.closest('[popover]')?.hidePopover?.();
+        window.print();
+    });
 
-    const form = document.getElementById('form-cambiar-estado');
-    const sel = document.getElementById('select-estado');
     const ESTADO_CANCELADA = '5'; // EstadoOrdenCompra.Cancelada: la única destructiva (tono rojo)
     let confirmedSubmit = false;
 
@@ -42,7 +40,12 @@
         }
     };
 
-    if (form && sel) {
+    // Cambios de estado: cada formulario lleva el estado destino (nuevoEstado) y, desde la vista, el nombre del estado
+    // (data-oc-estado), el texto del botón (data-oc-accion) y la consecuencia (data-oc-aviso, OrdenCompraUiHelper.AvisoCambio).
+    document.querySelectorAll('#form-cambiar-estado, form[data-oc-estado]').forEach((form) => {
+        const campo = form.elements.namedItem('nuevoEstado');
+        if (!campo) return;
+
         form.addEventListener('submit', (e) => {
             if (confirmedSubmit || yaEnviando(form, e)) {
                 return;
@@ -50,31 +53,31 @@
 
             e.preventDefault();
 
-            const label = sel.options[sel.selectedIndex]?.text?.trim() || '';
-            const cancelar = sel.value === ESTADO_CANCELADA;
+            const label = form.dataset.ocEstado || campo.options?.[campo.selectedIndex]?.text?.trim() || '';
+            const accion = form.dataset.ocAccion || `Pasar a ${label}`;
+            const cancelar = campo.value === ESTADO_CANCELADA;
 
-            // Título y consecuencia según el destino: el circuito solo avanza (OrdenCompraTransiciones) y cancelar
-            // no revierte lo ya recibido (OrdenCompraService.CambiarEstadoAsync).
-            // Sin confirmador no se envía: confirmAction ya cae a confirm() nativo si falta el diálogo.
+            // El circuito solo avanza (OrdenCompraTransiciones) y cancelar no revierte lo ya recibido
+            // (OrdenCompraService.CambiarEstadoAsync). Sin confirmador no se envía: confirmAction ya cae a confirm() nativo.
+            const aviso = form.dataset.ocAviso || (cancelar
+                ? 'La orden queda cancelada y no se puede volver atrás. Lo que falta recibir ya no se recibe; lo ya recibido queda en stock.'
+                : `La orden pasa a ${label}. Los estados solo avanzan: después no se puede volver al anterior.`);
             window.TheBury.confirmAction(
-                cancelar
-                    ? 'La orden queda cancelada y no se puede volver atrás. Lo que falta recibir ya no se recibe; lo ya recibido queda en stock.'
-                    : `La orden pasa a ${label}. Los estados solo avanzan: después no se puede volver al anterior.`,
+                aviso,
                 () => reenviarConfirmado(form),
                 cancelar
                     ? { title: 'Cancelar la orden', confirmLabel: 'Sí, cancelar la orden', tone: 'danger' }
-                    : { title: `Pasar a ${label}`, confirmLabel: `Pasar a ${label}`, tone: 'primary' }
+                    : { title: accion, confirmLabel: accion, tone: 'primary' }
             );
         });
-    }
+    });
 
     initRecepcion();
 
-    window.addEventListener('load', () => scrollAffordance?.update());
-
     /**
-     * Recepción de mercadería (solo existe cuando la orden es recepcionable):
-     * resumen y progreso en vivo, feedback inline y confirmación vía modal compartido.
+     * Recepción de mercadería (solo existe cuando la orden es recepcionable y el usuario puede recibir):
+     * «Recibir mercadería» muestra la columna «Recibo ahora» y su barra; resumen en vivo, aviso en la barra y confirmación
+     * con el diálogo compartido. También se abre sola al llegar con #recibir (la acción de la fila del listado).
      */
     function initRecepcion() {
         const recForm = document.getElementById('form-recepcionar');
@@ -88,8 +91,6 @@
         const lblIngresar = document.getElementById('lbl-ingresar');
         const lblPendientes = document.getElementById('lbl-pendientes');
         const lblProductos = document.getElementById('lbl-productos-seleccionados');
-        const progressBar = document.getElementById('recepcionar-progress-bar');
-        const progressText = document.getElementById('recepcionar-progress-text');
         const feedback = document.getElementById('recepcionar-feedback');
         const feedbackIcon = document.getElementById('recepcionar-feedback-icon');
         const feedbackText = document.getElementById('recepcionar-feedback-text');
@@ -199,21 +200,14 @@
             });
 
             const restante = Math.max(totalPendienteInicial - totalIngresar, 0);
-            const porcentaje = totalPendienteInicial > 0
-                ? Math.min(Math.round((totalIngresar / totalPendienteInicial) * 100), 100)
-                : 0;
 
             if (lblIngresar) lblIngresar.textContent = String(totalIngresar);
             if (lblPendientes) lblPendientes.textContent = String(restante);
             if (lblProductos) lblProductos.textContent = String(productosSeleccionados);
-            if (progressBar) progressBar.style.width = `${porcentaje}%`;
-            if (progressText) progressText.textContent = `${porcentaje}%`;
 
+            // El botón no se deshabilita: sin unidades, al tocarlo se explica qué falta (feedback de la barra).
             if (btnConfirmar) {
-                const hasUnits = totalIngresar > 0;
-                btnConfirmar.dataset.state = hasUnits ? 'ready' : 'idle';
-                btnConfirmar.classList.toggle('opacity-60', !hasUnits);
-                btnConfirmar.classList.toggle('shadow-none', !hasUnits);
+                btnConfirmar.dataset.state = totalIngresar > 0 ? 'ready' : 'idle';
             }
 
             if (noEnteras > 0) {
@@ -277,6 +271,43 @@
             );
         });
 
+        // Modo recepción: la columna «Recibo ahora» y la barra se ven solo mientras se está recibiendo (ordencompra-module.css).
+        const ficha = document.querySelector('[data-oc-ficha]');
+        const abrir = document.getElementById('btn-recibir');
+        const cerrar = document.getElementById('btn-cerrar-recepcion');
+        const recibirTodo = document.getElementById('btn-recibir-todo');
+
+        function abrirRecepcion() {
+            if (!ficha) return;
+            ficha.dataset.recibiendo = '';
+            abrir?.setAttribute('aria-expanded', 'true');
+            inputs[0]?.focus();
+        }
+
+        function cerrarRecepcion() {
+            if (!ficha) return;
+            inputs.forEach((input) => { input.value = '0'; });
+            setFeedback('', '');
+            updateSummary();
+            delete ficha.dataset.recibiendo;
+            abrir?.setAttribute('aria-expanded', 'false');
+            abrir?.focus();
+        }
+
+        abrir?.addEventListener('click', abrirRecepcion);
+        cerrar?.addEventListener('click', cerrarRecepcion);
+
+        // Solo completa los campos con lo que falta de cada producto; el servidor valida igual al confirmar.
+        recibirTodo?.addEventListener('click', () => {
+            inputs.forEach((input) => { input.value = input.dataset.pendiente || input.getAttribute('max') || '0'; });
+            updateSummary({ clearInfoFeedback: true });
+            btnConfirmar?.focus();
+        });
+
         updateSummary();
+
+        if (window.location.hash === '#recibir') {
+            abrirRecepcion();
+        }
     }
 })();
