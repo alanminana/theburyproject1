@@ -40,17 +40,21 @@ salvo que el cambio altere layout, responsive, contraste, interacción o exista 
 
 ### Matriz mínima de viewports
 
-Probar:
+La fuente única es la matriz de `docs/ui/ERP-UI-STANDARD.md` §15 (N-39). Nivel 1, pantalla completa:
 
+* `1920x1080` — desktop ancho;
 * `1440x900` — desktop;
+* `1366x768` — laptop;
 * `1280x720` — laptop de baja altura;
 * `1024x720` — desktop pequeño o tablet landscape;
-* `900x720` — breakpoint intermedio;
+* `900x720` — breakpoint intermedio (si el problema está cerca);
 * `768x1024` — tablet;
 * `390x844` — mobile;
 * `360x800` — mobile pequeño.
 
-No todos los casos requieren documentar capturas de los siete viewports, pero todos deben validarse cuando el cambio afecta una pantalla completa, modal complejo, drawer, tabla o navegación responsive.
+Nivel 2, ajuste acotado o cierre de una tanda sobre pantallas ya validadas: Chromium a 390, 768, 1366 y 1920.
+
+No todos los casos requieren documentar capturas de cada viewport, pero todos los del nivel 1 deben validarse cuando el cambio afecta una pantalla completa, modal complejo, drawer, tabla o navegación responsive.
 
 ### Validaciones por viewport
 

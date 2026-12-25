@@ -70,7 +70,7 @@ Probar primero. Cada flujo atraviesa varios módulos y es como se trabaja todos 
 
 ### C1-b. Recorrido por módulo
 
-Viewports: escritorio 1440×900 y 1366×768; tableta 1024×768; celular 390×844 (en el navegador del equipo, con la emulación de dispositivo). Ya automatizado en la pila sintética para estas pantallas (sin desborde, sin errores de consola, axe): `cierre-pantallas.js` y el rastreo global de `ronda.sh`. Lo que falta es el juicio del propietario: que la pantalla sirva para el trabajo diario.
+Viewports: escritorio 1440×900 y 1366×768; tableta 1024×768; celular 390×844 (en el navegador del equipo, con la emulación de dispositivo). Es la fila «Aceptación» de la matriz única de `docs/ui/ERP-UI-STANDARD.md` §15. Ya automatizado en la pila sintética para estas pantallas (sin desborde, sin errores de consola, axe): `cierre-pantallas.js` y el rastreo global de `ronda.sh`. Lo que falta es el juicio del propietario: que la pantalla sirva para el trabajo diario.
 
 Prioridad: **1** = se usa todos los días; **2** = semanal o de gestión; **3** = configuración o uso ocasional.
 
