@@ -1,0 +1,21 @@
+@* Guía «Recibir la mercadería de una orden» (CatalogoAyuda: recibir-mercaderia). Única fuente del texto; también la muestra el diálogo de
+   Órdenes de compra (_AyudaOrdenCompra). Describe OrdenCompraService.RecepcionarAsync (solo Confirmada o En tránsito; cantidades
+   enteras; nunca más de lo pedido; el stock entra al registrarla; una parte deja la orden En tránsito y todo la cierra como Recibida;
+   un formulario viejo o repetido no ingresa dos veces) y el modo recepción de la ficha (Details_tw, ordencompra-details.js). No usa importes. *@
+<p class="lp-lead">Cuando llega la mercadería de una orden confirmada o en tránsito, la registrás en la ficha de la orden. Recién ahí entra al stock.</p>
+
+<ol class="lp-pasos">
+    <li>Abrí la orden y tocá <strong>«Recibir mercadería»</strong>. Aparece la columna <strong>«Recibo ahora»</strong>.</li>
+    <li>Escribí cuántas unidades llegaron de cada producto, en números enteros. <strong>«Recibir todo lo que falta»</strong> completa todas las filas de una vez.</li>
+    <li>Tocá <strong>«Confirmar recepción»</strong>.</li>
+</ol>
+
+<div class="lp-tarjetas">
+    <article><h4>Si llegó una parte</h4><p>La orden queda En tránsito y el resto lo recibís cuando llegue.</p></article>
+    <article><h4>Si llegó todo</h4><p>La orden pasa a Recibida. Cada producto completo dice «Completo».</p></article>
+    <article><h4>Lo que no se puede</h4><p>Recibir más de lo pedido, ni registrar dos veces lo mismo por tocar el botón dos veces o usar una pestaña vieja.</p></article>
+</div>
+
+<h3>Después de recibir</h3>
+<p>Cuando llega la factura del proveedor, <strong>«Registrar factura»</strong>, en la ficha de la orden, la carga en Cuentas por pagar.</p>
+<p class="lp-nota">Recibir mercadería y registrar facturas piden su propio permiso. Si no lo tenés, ves la orden pero no esos botones.</p>

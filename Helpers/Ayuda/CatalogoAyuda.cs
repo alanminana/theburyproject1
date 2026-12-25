@@ -74,19 +74,34 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PermisoAyuda MonedaVer = new("moneda", "view");
         private static readonly PermisoAyuda MonedaActualizar = new("moneda", "updaterate");
         private static readonly PermisoAyuda MonedaConfigurar = new("moneda", "configure");
+        private static readonly PermisoAyuda ProveedoresVer = new("proveedores", "view");
+        private static readonly PermisoAyuda ProveedoresCrear = new("proveedores", "create");
+        private static readonly PermisoAyuda ProveedoresEditar = new("proveedores", "update");
+        private static readonly PermisoAyuda ComprasVer = new("ordenescompra", "view");
+        private static readonly PermisoAyuda ComprasCrear = new("ordenescompra", "create");
+        private static readonly PermisoAyuda ComprasEditar = new("ordenescompra", "update");
+        private static readonly PermisoAyuda ComprasRecibir = new("ordenescompra", "receive");
 
         private static readonly PantallaAyuda VentaCreate = new("Venta", "Create");
         private static readonly PantallaAyuda VentaEdit = new("Venta", "Edit");
         private static readonly PantallaAyuda VentaConfirmacion = new("Venta", "Confirmacion");
         private static readonly PantallaAyuda VentaDetails = new("Venta", "Details");
         private static readonly PantallaAyuda MonedaIndex = new("ConfiguracionMoneda", "Index");
+        private static readonly PantallaAyuda ProveedorIndex = new("Proveedor", "Index");
+        private static readonly PantallaAyuda ProveedorDetails = new("Proveedor", "Details");
+        private static readonly PantallaAyuda OrdenCompraIndex = new("OrdenCompra", "Index");
+        private static readonly PantallaAyuda OrdenCompraCreate = new("OrdenCompra", "Create");
+        private static readonly PantallaAyuda OrdenCompraEdit = new("OrdenCompra", "Edit");
+        private static readonly PantallaAyuda OrdenCompraDetails = new("OrdenCompra", "Details");
 
         public static readonly IReadOnlyList<ModuloAyuda> Modulos =
         [
             new("ventas", "Ventas", "point_of_sale",
                 "Cómo preparar una venta, cobrarla y facturarla, y cómo pasar de una cotización a una venta."),
             new("moneda", "Dólar", "currency_exchange",
-                "Qué cotización del dólar usa el ERP, cómo se actualiza y qué cambia según la moneda en que mirás los importes.")
+                "Qué cotización del dólar usa el ERP, cómo se actualiza y qué cambia según la moneda en que mirás los importes."),
+            new("proveedores", "Proveedores y compras", "local_shipping",
+                "Cómo cargar un proveedor, hacerle una orden de compra, seguirla y recibir la mercadería.")
         ];
 
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
@@ -201,7 +216,34 @@ namespace TheBuryProject.Helpers.Ayuda
                 "~/Views/Ayuda/Guias/Moneda/_AutomaticaYVuelto.cshtml",
                 null,
                 [],
-                ["docs/dolarizacion/permisos-y-configuracion.md", "Services/Moneda/VueltoDolares.cs", "Services/Moneda/ConversionPrecios.cs"])
+                ["docs/dolarizacion/permisos-y-configuracion.md", "Services/Moneda/VueltoDolares.cs", "Services/Moneda/ConversionPrecios.cs"]),
+            new("cargar-un-proveedor", "proveedores", "Cargar y consultar un proveedor",
+                "Qué datos pide, qué muestra su ficha (lo que le debés, sus órdenes y sus productos) y cómo dejar de usarlo.",
+                ["proveedor", "proveedores", "alta", "nuevo", "cuit", "razon social", "ficha", "le debes", "deuda", "inactivo", "eliminar", "baja"],
+                [ProveedoresVer, ProveedoresCrear, ProveedoresEditar],
+                [ProveedorIndex, ProveedorDetails],
+                "~/Views/Ayuda/Guias/Proveedores/_CargarUnProveedor.cshtml",
+                null,
+                [],
+                ["docs/cierre-final/decisiones-cierre-integral.md (Q-41: D7 y D11)", "Services/ProveedorService.cs", "Controllers/ProveedorController.cs"]),
+            new("orden-de-compra", "proveedores", "Hacer una orden de compra y seguirla",
+                "Los estados de una orden, cómo se arma, cómo avanza y cuándo se puede editar, cancelar o eliminar.",
+                ["orden", "ordenes", "compra", "compras", "pedido", "pedir", "estado", "borrador", "enviada", "confirmada", "transito", "cancelar", "vencida"],
+                [ComprasVer, ComprasCrear, ComprasEditar],
+                [OrdenCompraIndex, OrdenCompraCreate, OrdenCompraEdit, OrdenCompraDetails, ProveedorDetails],
+                "~/Views/Ayuda/Guias/Compras/_OrdenDeCompra.cshtml",
+                null,
+                [],
+                ["docs/cierre-final/decisiones-cierre-integral.md (Q-41: D2, D3 y D6)", "Helpers/OrdenCompraTransiciones.cs", "Helpers/OrdenCompraUiHelper.cs", "Services/OrdenCompraService.cs"]),
+            new("recibir-mercaderia", "proveedores", "Recibir la mercadería de una orden",
+                "Cómo registrar lo que llegó, qué pasa con el stock y con la orden si llega una parte, y cuándo se registra la factura.",
+                ["recibir", "recepcion", "mercaderia", "llego", "stock", "ingreso", "parcial", "completo", "factura"],
+                [ComprasRecibir],
+                [OrdenCompraDetails],
+                "~/Views/Ayuda/Guias/Compras/_RecibirMercaderia.cshtml",
+                null,
+                [],
+                ["Services/OrdenCompraService.cs (RecepcionarAsync)", "wwwroot/js/ordencompra-details.js"])
         ];
 
         public static ModuloAyuda? Modulo(string? clave) =>
