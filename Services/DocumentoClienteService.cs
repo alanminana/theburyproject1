@@ -722,7 +722,7 @@ namespace TheBuryProject.Services
                         resultado.Errores.Add(new BatchItemError 
                         { 
                             Id = id, 
-                            Mensaje = $"No se puede verificar: el documento está {Estado(doc.Estado)} (solo uno pendiente o rechazado)" 
+                            Mensaje = $"No se puede verificar: el documento está {Estado(doc.Estado)} (solo uno pendiente o rechazado)"
                         });
                         continue;
                     }
@@ -809,7 +809,7 @@ namespace TheBuryProject.Services
                         resultado.Errores.Add(new BatchItemError 
                         { 
                             Id = id, 
-                            Mensaje = $"No se puede rechazar: el documento está {Estado(doc.Estado)} (solo uno pendiente o verificado)" 
+                            Mensaje = $"No se puede rechazar: el documento está {Estado(doc.Estado)} (solo uno pendiente o verificado)"
                         });
                         continue;
                     }
