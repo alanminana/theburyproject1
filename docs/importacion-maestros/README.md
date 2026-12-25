@@ -135,4 +135,3 @@ Lo corrió `--migrate` → `validar` → `simular` → `aplicar` → `aplicar` o
 | Restauración | respaldo con `CHECKSUM`, `RESTORE VERIFYONLY`, restauración con otro nombre: los mismos conteos y sumas, y `CHECKDB` sin errores |
 
 Falta lo de la importación definitiva (T12): servidor instalado, autorización del propietario, grilla de cupos cargada (Q-20) y la baja de las categorías sembradas `ELEC` y `FRIO` (Q-21).
-
