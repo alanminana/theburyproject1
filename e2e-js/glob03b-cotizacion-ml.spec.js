@@ -53,8 +53,9 @@ const dialogo = (page) => page.locator('#confirmModal');
 const aceptar = (page) => page.locator('#confirmModalAction');
 const mensaje = (page) => page.locator('#confirmModalBody');
 const asentar = (page) => page.waitForTimeout(250);
-const cancelar = async (page) => {
-    await dialogo(page).getByRole('button', { name: 'Cancelar', exact: true }).click();
+// El botón que vuelve dice «Cancelar», salvo que la acción misma sea cancelar algo (cancelLabel): ahí, «No, volver».
+const cancelar = async (page, nombre = 'Cancelar') => {
+    await dialogo(page).getByRole('button', { name: nombre, exact: true }).click();
     await expect(dialogo(page)).toBeHidden();
 };
 
@@ -130,7 +131,7 @@ test('orden de compra: tono según estado, cancelar no envía y cada envío vuel
     await page.locator('#select-estado').selectOption('5');
     await page.locator('#cambiar').click();
     await expect(aceptar(page)).toHaveClass(/bg-red-600/);
-    await cancelar(page);
+    await cancelar(page, 'No, volver');
 
     await page.locator('#btn-confirmar').click();
     await expect(dialogo(page)).toBeHidden(); // sin unidades
