@@ -4427,3 +4427,44 @@ El aviso de la edición de un registro (vista `Registro`) no cambia.
 Proveedores, Catálogo, Planillas e Inventario. Previsualización propia `:5360` con datos sintéticos, Chromium a 390, 768, 1366 y
 1920: sin desborde, foco visible, Tab y Enter llegan a Calidad de datos, nombre accesible correcto; con vendedor (sin el permiso)
 no aparece. Consola sin errores.
+
+## Cierre integral, ola 1 — clientes, proveedores, usuarios, Mercado Libre, documentos y mora (2026-12-25)
+
+Primera tanda del cierre integral (decisiones en `docs/cierre-final/decisiones-cierre-integral.md`). Reaperturas acotadas; ninguna
+cambia el estado de su pantalla.
+
+- **Cliente.** El alta y la edición comparten `TheBury.formularioModal` (`modal-form-base.js`, antes `proveedor-modal-base.js`,
+  promovido al sumarse Cliente). `CreateAjax` y `EditAjax` devuelven los errores por campo (la clave vacía es el error general):
+  cada uno se marca en su campo y el resumen, con `role="alert"`, recibe el foco. El cierre queda en el encabezado y hay un solo
+  «Cancelar» al pie. En la ficha, Documentación ofrece aprobar un pendiente o un rechazado y rechazar un pendiente o un
+  verificado (`DocumentoClienteService.PuedeVerificarse` y `PuedeRechazarse`, las mismas reglas que el servicio); sus botones de
+  solo ícono se nombran por la acción y el documento, con el ícono oculto al lector, como `_DocumentoFila`.
+- **Proveedor.** La ficha muestra órdenes y total solo con `ordenescompra.view`, y cheques vigentes solo con `cheques.view`
+  (DEF-008); la grilla ancha toma tantas columnas como tarjetas quedan. Con el drawer abierto, el fondo queda inerte.
+- **Seguridad y Usuarios.** «Desbloquear» abre un modal que dice qué bloqueo tiene la cuenta (por intentos fallidos o de un
+  administrador, con su vigencia) y pide un motivo obligatorio de hasta 250 caracteres; el desbloqueo queda en la auditoría de
+  seguridad con el motivo y el bloqueo levantado (DEF-011).
+- **Documentos.** `DocumentoCliente` (listado y detalle) aplica las mismas transiciones que la ficha del cliente. En
+  `DocumentosConfig`, la vista previa de una plantilla con una operación real exige el permiso de la pantalla de esa operación y
+  queda auditada (SEG-004); sin permiso, la vista previa muestra el motivo en lugar de un error genérico.
+- **Venta.** La etiqueta «Venció sin actividad (N días)» sale del evento de auditoría que escribe el vencimiento, no del texto del
+  motivo (DEF-007): un motivo escrito a mano con las mismas palabras ya no la muestra. Sin cambio visual.
+- **Mercado Libre.** Diagnóstico avanzado tiene un contador por estado de los webhooks (procesados, pendientes o en reintento, con
+  error, con reintentos agotados, retenidos por simulación, descartados o informativos; DEF-009), y el valor de cada mosaico se
+  alinea abajo para que los títulos de dos renglones no desparejen la fila. La orden y Órdenes dicen el estado del envío en
+  castellano, con el código de Mercado Libre entre paréntesis (DEF-010).
+- **Mora.** `FichaCliente` pide confirmación al activar un acuerdo y al registrar su pago; el pago aclara que el recargo o
+  descuento del medio se suma al cobrar (DEC-001 a DEC-003).
+- **Crédito.** Se retira `Credito/Delete` (DEF-006): ninguna pantalla lo enlazaba.
+
+**Validación.** Suite .NET completa, harness e2e-js completo con `verificar-harness`, `css:check` y pruebas focalizadas
+posteriores. Clon descartable con datos sintéticos, Chromium a 390, 768, 1366 y 1920 (los modales a 390 y 1366): Ventas (listado
+y detalle de una venta vencida), Mercado Libre (panel, orden y órdenes), ficha de Proveedor como administrador y como gerente
+(sin cheques), alta de proveedor, desbloqueo con y sin motivo, alta de cliente (validación del paso y error del servidor), edición
+desde el listado, aprobar un rechazado y rechazar un verificado en la ficha, y la vista previa de una plantilla con una venta real.
+Sin desborde horizontal ni errores de consola. axe-core 4.14.1 con WCAG 2.2 AA (`wcag22aa` se suma a los barridos de
+`scripts/qa`): sin violaciones en esas pantallas ni en los modales.
+
+**No validado en la app.** `Mora/FichaCliente` (el clon no tiene créditos ni acuerdos; las confirmaciones las cubre
+`e2e-js/mora-confirmaciones.spec.js`), la vista previa de plantilla sin permiso (la cubre su prueba HTTP) y un lector de pantalla
+real. Sigue pendiente la aceptación del propietario.
