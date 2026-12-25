@@ -424,6 +424,24 @@ public partial class PlanillasHttpTests
             .Select(e => e.RevertidoEn).SingleAsync()));
     }
 
+    [Fact]
+    public async Task Deshacer_ExigeRevertirCambioDePrecios_ComoDesdeElCatalogo()
+    {
+        await _factory.SeedUserWithPlanillasPreciosSinRevertirAsync();
+        var producto = await ProductoConPreciosAsync("Revertirqa Mesa", costoReal: 500m, precio: 1000m);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasPreciosSinRevertirUserId);
+        var planilla = await BajarPreciosCsvAsync(client, "Revertirqa");
+        planilla.Poner(planilla.De("Revertirqa Mesa"), PlanillaService.EncabezadoPrecioNuevo, "1100");
+        var lote = LoteDe(await SubirPreciosAsync(client, planilla.Csv(), "precios.csv"), "LotePrecios");
+        await PostPreciosAsync(client, "AplicarPrecios", lote);
+        Assert.Equal(1100m, (await ProductoLeidoAsync(producto.Id)).PrecioVenta);
+
+        // Aplica la planilla, pero deshacerla es revertir un cambio de precios: sin «Revertir cambio» no se ofrece ni se acepta.
+        Assert.DoesNotContain($"/Planillas/DeshacerPrecios/{lote}", await PaginaAsync(client, $"/Planillas/LotePrecios/{lote}"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostPreciosAsync(client, "DeshacerPrecios", lote)).StatusCode);
+        Assert.Equal(1100m, (await ProductoLeidoAsync(producto.Id)).PrecioVenta);
+    }
+
     // ---- D5: con la dolarización activa ------------------------------------------------------------------------------------
 
     [Fact]
@@ -562,6 +580,63 @@ public partial class PlanillasHttpTests
         Assert.Equal([1200m], await VigentesEnListaAsync(cambia.Id, otra.Id));
         Assert.Equal(3000m, (await PrecioDeVentaAsync(entra.Id, lista.Id))!.PrecioFinalConIva);
         Assert.Equal(2100m, (await PrecioDeVentaAsync(sale.Id, lista.Id))!.PrecioFinalConIva);
+    }
+
+    [Fact]
+    public async Task PlanillaDeUnaLista_ElLoteNoSeAplica_ConVigenciaFutura_NiSiElProductoCambioDespues()
+    {
+        await _factory.SeedUserWithPlanillasPreciosAsync();
+        var lista = await ListaAsync("Vigenciaqa Lista");
+        var sale = await ProductoConPreciosAsync("Vigenciaqa Sale", costoReal: 1400m, precio: 2000m);
+        var entra = await ProductoConPreciosAsync("Vigenciaqa Entra", costoReal: 2000m, precio: 3000m);
+        await PrecioEnListaAsync(sale.Id, lista.Id, 2100m, 1400m);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasPreciosUserId);
+        var planilla = LeerCsv(await (await client.GetAsync($"/Planillas/DescargarLista/{lista.Id}?incluirSinPrecio=true&formato=Csv"))
+            .Content.ReadAsByteArrayAsync());
+        planilla.Poner(planilla.De("Vigenciaqa Sale"), PlanillaService.EncabezadoQuitar, "SI");
+        planilla.Poner(planilla.De("Vigenciaqa Entra"), PlanillaService.EncabezadoPrecioNuevo, "3300");
+        var lote = LoteDe(await SubirListaAsync(client, lista.Id, planilla.Csv(), "vigencia.csv"), "LoteLista");
+        await PostPlanillaAsync(client, "ConfirmarLista", lote, $"/Planillas/Lista/{lista.Id}");
+        var batchId = await LeerAsync(db => db.PriceChangeBatches.AsNoTracking()
+            .Where(b => b.AlcanceJson.Contains($"\"importacionLoteId\":{lote},")).Select(b => b.Id).SingleAsync());
+        using (var scope = _factory.Services.CreateScope())
+            await scope.ServiceProvider.GetRequiredService<IPrecioService>()
+                .AprobarBatchAsync(batchId, "aprobador", await VersionDelLoteDePreciosAsync(batchId));
+
+        async Task<string?> AplicarAsync(DateTime? vigencia)
+        {
+            using var scope = _factory.Services.CreateScope();
+            try
+            {
+                await scope.ServiceProvider.GetRequiredService<IPrecioService>()
+                    .AplicarBatchAsync(batchId, "aplicador", await VersionDelLoteDePreciosAsync(batchId), vigencia);
+                return null;
+            }
+            catch (InvalidOperationException ex)
+            {
+                return ex.Message;
+            }
+        }
+
+        // Quitar rige desde que se aplica: con vigencia futura, la venta cobraría el precio base desde hoy.
+        Assert.Equal(PrecioService.MensajeQuitadosConVigenciaFutura, await AplicarAsync(DateTime.UtcNow.AddDays(3)));
+        Assert.Equal([2100m], await VigentesEnListaAsync(sale.Id, lista.Id));
+
+        // El agregado toma el costo del producto de cuando se armó el lote: si cambió después, no se aplica nada.
+        await CambiarAsync(async db => (await db.Productos.SingleAsync(p => p.Id == entra.Id)).PrecioCompra = 2100m);
+        Assert.StartsWith(PrecioService.MensajeLoteDesactualizado, await AplicarAsync(null));
+        await CambiarAsync(async db => (await db.Productos.SingleAsync(p => p.Id == entra.Id)).PrecioCompra = 2000m);
+
+        // El quitado pasa a venderse al precio base que vio quien aprobó: si cambió después, tampoco.
+        await CambiarAsync(async db => (await db.Productos.SingleAsync(p => p.Id == sale.Id)).PrecioVenta = 2500m);
+        Assert.StartsWith(PrecioService.MensajeLoteDesactualizado, await AplicarAsync(null));
+        Assert.Equal([2100m], await VigentesEnListaAsync(sale.Id, lista.Id));
+        Assert.Empty(await VigentesEnListaAsync(entra.Id, lista.Id));
+        await CambiarAsync(async db => (await db.Productos.SingleAsync(p => p.Id == sale.Id)).PrecioVenta = 2000m);
+
+        Assert.Null(await AplicarAsync(null));
+        Assert.Empty(await VigentesEnListaAsync(sale.Id, lista.Id));
+        Assert.Equal([3300m], await VigentesEnListaAsync(entra.Id, lista.Id));
     }
 
     [Fact]

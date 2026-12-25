@@ -121,7 +121,7 @@
         else if (lote.Estado == EstadoImportacionLote.Aplicado && !deshecha && Model.EventoId != null)
         {
             <div class="flex flex-wrap gap-3 mt-6">
-                @if (!Model.Dolarizado)
+                @if (!Model.Dolarizado && TheBuryProject.Services.Planillas.PlanillasUi.PuedeDeshacerPrecios(User))
                 {
                     <form asp-action="DeshacerPrecios" asp-route-id="@lote.Id" method="post" data-prevent-double-submit
                           data-confirm-title="Deshacer la planilla de precios" data-confirm-label="Deshacer"

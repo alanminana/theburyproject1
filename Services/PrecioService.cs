@@ -2669,6 +2669,11 @@ public class PrecioService : IPrecioService
 
         fechaVigencia ??= DateTime.UtcNow;
 
+        // PLA-002: quitar un producto cierra su precio en la lista al aplicar el lote, no en la fecha elegida. Con vigencia
+        // futura, la venta cobraría el precio base desde hoy.
+        if (quitados.Count > 0 && fechaVigencia.Value > DateTime.UtcNow.AddMinutes(1))
+            throw new InvalidOperationException(MensajeQuitadosConVigenciaFutura);
+
         // Aplicar en transacción
         using var transaction = await _context.Database.BeginTransactionAsync();
         try
@@ -2688,11 +2693,25 @@ public class PrecioService : IPrecioService
             // compara ítem por ítem antes de escribir y, ante cualquier diferencia, no se aplica ninguno.
             // Un producto que se agrega a la lista tiene que seguir sin precio en ella: si alguien le cargó uno, se pisaría.
             var vigentesAnteriores = await LeerVigentesDelLoteAsync(batchId);
+            // PLA-002: el agregado toma el costo del producto y el quitado pasa a cobrar el precio base, los dos del momento en
+            // que se armó el lote. Si cambiaron después (otra planilla, el catálogo), lo aprobado ya no es lo que se aplicaría.
+            var movidos = agregados.Concat(quitados).ToList();
+            var productosMovidos = movidos.Count == 0
+                ? new Dictionary<int, (decimal PrecioCompra, decimal PrecioVenta)>()
+                : (await _context.Productos.AsNoTracking()
+                    .Where(p => movidos.Contains(p.Id) && !p.IsDeleted)
+                    .Select(p => new { p.Id, p.PrecioCompra, p.PrecioVenta })
+                    .ToListAsync())
+                    .ToDictionary(p => p.Id, p => (p.PrecioCompra, p.PrecioVenta));
             var desactualizados = batch.Items
                 .Where(i => agregados.Contains(i.ProductoId)
                     ? vigentesAnteriores.ContainsKey((i.ProductoId, i.ListaId))
+                      || !productosMovidos.TryGetValue(i.ProductoId, out var agregado) || agregado.PrecioCompra != (i.Costo ?? 0)
                     : !vigentesAnteriores.TryGetValue((i.ProductoId, i.ListaId), out var v)
-                      || !SigueComoEnLaSimulacion(v, i, referencia.Dolarizado))
+                      || !SigueComoEnLaSimulacion(v, i, referencia.Dolarizado)
+                      || (quitados.Contains(i.ProductoId)
+                          && (!productosMovidos.TryGetValue(i.ProductoId, out var quitado)
+                              || quitado.PrecioVenta <= 0 || quitado.PrecioVenta != i.PrecioNuevo)))
                 .ToList();
             if (desactualizados.Count > 0)
             {
@@ -2806,6 +2825,10 @@ public class PrecioService : IPrecioService
         "No se puede revertir: este cambio sobre una lista es anterior a la corrección que separa la lista del precio base, y en " +
         "pesos no guardó el precio base anterior. Corregí a mano el precio base y el de la lista.";
     internal const string MensajeLoteDesactualizado = "Los precios cambiaron desde la simulación; volvé a simular.";
+
+    internal const string MensajeQuitadosConVigenciaFutura =
+        "Este lote quita productos de la lista, y quitarlos rige desde que se aplica: no admite una fecha de vigencia futura. " +
+        "Aplicalo sin fecha, o armá los cambios con fecha futura en otra planilla sin quitar productos.";
 
     /// <summary>N-02: el lote no se deshace si algún precio que dejó cambió después de aplicarlo.</summary>
     internal const string MensajeLotePisado = "No se puede revertir: algún precio del lote cambió después de aplicarlo.";

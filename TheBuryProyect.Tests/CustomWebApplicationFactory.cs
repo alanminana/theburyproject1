@@ -955,11 +955,19 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
     public const string PlanillasPreciosSinAplicarUserId = "test-planillas-precios-sin-aplicar-id";
     public const string PlanillasVerCostoUserId = "test-planillas-ver-costo-id";
     public const string PlanillasPreciosSinVerUserId = "test-planillas-precios-sin-ver-id";
+    public const string PlanillasPreciosSinRevertirUserId = "test-planillas-precios-sin-revertir-id";
 
-    /// <summary>Planillas de precios (T5): bajar productos, ver el costo, «importar» de Precios, aplicar y simular.</summary>
+    /// <summary>Planillas de precios (T5): bajar productos, ver el costo, «importar» de Precios, aplicar, simular y revertir.</summary>
     public Task SeedUserWithPlanillasPreciosAsync() =>
         SeedPermissionUserAsync(
             PlanillasPreciosUserId, "test-planillas-precios-role-id", "TestPlanillasPreciosRole", 1280,
+            "productos.view", "productos.export", "precios.view", "precios.importar", "precios.apply", "precios.simulate",
+            "precios.revert");
+
+    /// <summary>Planillas de precios sin «Revertir cambio»: aplica la planilla de costos y precios, no la deshace.</summary>
+    public Task SeedUserWithPlanillasPreciosSinRevertirAsync() =>
+        SeedPermissionUserAsync(
+            PlanillasPreciosSinRevertirUserId, "test-planillas-precios-sin-revertir-role-id", "TestPlanillasPreciosSinRevertirRole", 1380,
             "productos.view", "productos.export", "precios.view", "precios.importar", "precios.apply", "precios.simulate");
 
     /// <summary>Planillas de precios: todo menos «Planillas: cambiar precios por planilla».</summary>

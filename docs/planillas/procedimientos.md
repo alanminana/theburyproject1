@@ -39,7 +39,7 @@ Qué son, permisos y garantías: [README.md](README.md).
 ## Deshacer una planilla de precios de productos
 
 1. Abrir la planilla aplicada: desde «Cambiar precios», en «Tus planillas anteriores».
-2. Tocar «Deshacer la planilla» y confirmar. Vuelven el costo y el precio de todos los productos de la planilla.
+2. Tocar «Deshacer la planilla» y confirmar. Vuelven el costo y el precio de todos los productos de la planilla. El botón aparece solo con «Revertir cambio» de Precios.
 3. Si alguno cambió después, no se deshace nada. El mensaje nombra hasta cinco de esos productos, y hay que corregirlos a mano. No hay deshacer parcial.
 4. Una planilla deshecha queda como «Deshecha» en su pantalla. En la lista de planillas anteriores se sigue viendo como «Aplicada».
 
@@ -64,5 +64,7 @@ Qué son, permisos y garantías: [README.md](README.md).
 | «Si lo quitás de la lista, dejá vacío «Precio nuevo»» | Las dos cosas a la vez | Elegir una |
 | «No tiene precio de venta base…» | Un producto sin precio base se quedaría sin precio si se quita de la lista | Cargarle antes un precio base |
 | «No se puede deshacer: N producto(s) cambiaron de costo o de precio después de la planilla» | Hubo cambios posteriores | Corregir esos productos a mano |
+| «Este lote quita productos de la lista… no admite una fecha de vigencia futura» | Se quiso aplicar con fecha futura un lote que quita productos | Aplicarlo sin fecha, o armar los cambios con fecha futura en otra planilla sin quitar productos |
+| «Los precios cambiaron desde la simulación; volvé a simular.» al aplicar el lote de una lista | Después de armar el lote cambió un precio de la lista, el costo de un producto que se agrega o el precio base de uno que se quita | Descargar la planilla de la lista de nuevo y armar otro lote |
 | «Con la dolarización activa los precios se cambian en dólares…» | D5 | Usar «Precios en dólares» |
 | «No se pudo aplicar la planilla y no se cambió nada» | Falla inesperada; la transacción se deshizo entera | Reintentar en unos minutos; si sigue, revisar el registro del servidor |

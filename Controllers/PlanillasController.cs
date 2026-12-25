@@ -341,7 +341,7 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
         public async Task<IActionResult> DeshacerPrecios(int id, CancellationToken ct = default)
         {
-            if (!PlanillasUi.PuedeCambiarPrecios(User))
+            if (!PlanillasUi.PuedeDeshacerPrecios(User))
                 return Forbid();
             if (await _planillas.ObtenerPreciosAsync(id, User.Identity?.Name, ct) == null)
                 return NotFound();

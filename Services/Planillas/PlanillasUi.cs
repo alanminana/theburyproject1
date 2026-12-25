@@ -65,6 +65,13 @@ namespace TheBuryProject.Services.Planillas
             && usuario.TienePermiso("precios", "importar") && usuario.TienePermiso("precios", "apply");
 
         /// <summary>
+        /// Deshacer una planilla de precios aplicada es revertir un cambio de precios: además de poder cambiarlos por planilla,
+        /// exige «Revertir cambio» de Precios, como revertir desde el Catálogo.
+        /// </summary>
+        public static bool PuedeDeshacerPrecios(ClaimsPrincipal usuario) =>
+            PuedeCambiarPrecios(usuario) && usuario.TienePermiso("precios", "revert");
+
+        /// <summary>
         /// PLA-002, la planilla de una lista de precios: arma un lote de precios (una simulación), así que exige «Planillas»
         /// (<c>importar</c>) y «Simular cambio» de Precios. Aprobar, aplicar y revertir el lote siguen con sus propios permisos.
         /// </summary>

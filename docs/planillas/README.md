@@ -21,6 +21,8 @@ Estado al 2026-12-25: tanda T5 del cierre integral (rama `task/cierre-pla-b`), s
    - Al subirla se arma una vista previa. Al confirmarla se crea un lote de precios en Cambios de precios (Q-12). El lote agrega, cambia y quita productos de la lista.
    - El lote sigue su circuito habitual: aprobar, aplicar y revertir, cada paso con su permiso. Hasta que se aplica, no cambia ningún precio.
    - Quitar un producto cierra su precio en la lista: desde ahí la venta cobra el precio base (D1). Las demás listas no cambian.
+   - Quitar rige desde que se aplica el lote: un lote que quita productos no admite fecha de vigencia futura.
+   - Al aplicar, el lote vuelve a comparar lo que vio quien lo aprobó: los precios de la lista, el costo del producto de cada agregado y el precio base de cada quitado. Si algo cambió, no se aplica nada y hay que volver a armarlo.
 
 La corrección de productos de Calidad de datos ya no trae el costo ni el precio (Q-11.3): se cambian con la planilla de precios.
 
@@ -30,6 +32,7 @@ La corrección de productos de Calidad de datos ya no trae el costo ni el precio
 |---|---|
 | Entrar a cualquiera de las dos planillas | «Planillas: cambiar precios por planilla» (`precios.importar`), «Ver» de Precios (`precios.view`, el costo) y «Ver» y «Exportar» de Productos |
 | Cambiar precios de productos | Además, «Aplicar cambio» de Precios (`precios.apply`) |
+| Deshacer una planilla de precios de productos | Además, «Revertir cambio» de Precios (`precios.revert`), como revertir un cambio desde el Catálogo |
 | Planilla de una lista | Además, «Simular cambio» de Precios (`precios.simulate`). Aprobar, aplicar y revertir el lote se hacen en Cambios de precios, con sus permisos |
 | Ver el costo en «Bajar la lista» de productos | «Ver» de Precios (N-37) |
 
