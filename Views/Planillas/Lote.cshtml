@@ -23,7 +23,7 @@
         EstadoImportacionLote.Deshecho => "Planilla deshecha: volvieron los datos de antes",
         _ => "Resultado de la planilla",
     };
-    var (estado, claseEstado) = PlanillasUi.EstadoPlanilla(lote.Estado);
+    var (estado, claseEstado) = CalidadDatosUi.EstadoCorreccion(lote.Estado);
     var subida = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(lote.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
 
     // «Activo» se cuenta aparte: dejar de usar un registro lo saca de las búsquedas y de las ventas.

@@ -104,7 +104,7 @@ Se entra desde las Planillas de cada maestro (`/Planillas?entidad=<maestro>`), t
   - `Services/Planillas/AltaMaestros.cs`: el alta de cada maestro con su servicio, compartida con el importador de maestros;
   - `AltasPlanilla.cs` (columnas de cada maestro), `PlanillaService.Altas.cs` (plantilla, vista previa, crear, filas para corregir y los dos deshacer) y `PlanillaAltasModelos.cs`;
   - las vistas previas de altas son `ImportacionLote` de tipo `Alta` (6) y el estado de una planilla deshecha es `Deshecho` (6): valores nuevos de los enums, sin migración;
-  - `Views/Planillas/LoteAlta.cshtml`, `_DeshacerPlanilla.cshtml` (el bloque «Deshacer la planilla», en `Lote` y `LoteAlta`) y `_TusPlanillas.cshtml`;
+  - `Views/Planillas/LoteAlta.cshtml`, `_DeshacerPlanilla.cshtml` (el bloque «Deshacer la planilla», en `Lote` y `LoteAlta`); «Tus planillas anteriores» es el parcial compartido `Shared/_PlanillasAnteriores` con `AccionAlta`, que suma la columna «Planilla»;
   - rutas: `DescargarAlta`, `SubirAlta`, `LoteAlta/{id}`, `ErroresAlta/{id}`, `AplicarAlta`, `DescartarAlta`, `DeshacerAlta` y `Deshacer` (de «Cambiar datos»).
 - Diccionario: `Services/Planillas/DiccionarioPlanillas.cs` lo genera desde las mismas columnas que arman cada planilla; `DiccionarioPlanillasTests` falla si el documento difiere. Para regenerarlo: `BURY_DICCIONARIO_OUT="$PWD/docs/planillas/diccionario-columnas.md" dotnet test TheBuryProyect.Tests --filter DiccionarioPlanillasTests`.
 - Pruebas:

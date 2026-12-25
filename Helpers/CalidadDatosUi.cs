@@ -96,6 +96,7 @@ public static class CalidadDatosUi
         EstadoImportacionLote.EnCurso => ("Aplicándose", "badge-erp badge-erp-info"),
         EstadoImportacionLote.Aplicado => ("Aplicada", "badge-erp badge-erp-success"),
         EstadoImportacionLote.Descartado => ("Descartada", "badge-erp badge-erp-neutral"),
+        EstadoImportacionLote.Deshecho => ("Deshecha", "badge-erp badge-erp-neutral"),
         _ => ("Interrumpida", "badge-erp badge-erp-danger"),
     };
 

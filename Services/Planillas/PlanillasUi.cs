@@ -77,10 +77,6 @@ namespace TheBuryProject.Services.Planillas
         /// El estado de una planilla de este módulo para mostrar: el de Calidad de datos, más «Deshecha» (PLA-004), que solo tienen
         /// las planillas «Cambiar datos» y de altas.
         /// </summary>
-        public static (string Texto, string Clase) EstadoPlanilla(EstadoImportacionLote estado) => estado == EstadoImportacionLote.Deshecho
-            ? ("Deshecha", "badge-erp badge-erp-neutral")
-            : CalidadDatosUi.EstadoCorreccion(estado);
-
         /// <summary>PLA-004: deshacer una planilla de altas es dar de baja lo creado, así que exige además el «Eliminar» del maestro.</summary>
         public static bool PuedeDeshacerAltas(ClaimsPrincipal usuario, EntidadMaestra entidad) =>
             PuedeDarDeAlta(usuario, entidad) && usuario.TienePermiso(ModuloDe(entidad), "delete");

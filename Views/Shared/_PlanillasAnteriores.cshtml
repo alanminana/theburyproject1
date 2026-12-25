@@ -1,17 +1,27 @@
 @model PlanillasAnterioresVista
 @* «Tus planillas anteriores»: las últimas planillas del usuario en ese maestro, con su estado y resultado. Lo usan Calidad de
-   datos (Corregir) y Planillas. *@
+   datos (Corregir) y Planillas (maestro y precios). Con AccionAlta suma la columna «Planilla» y las de altas (PLA-003). *@
 @using TheBuryProject.Models.Enums
 @{
     static string Resultado(TheBuryProject.Models.Entities.ImportacionLote l)
     {
         var otras = l.Errores + l.Conflictos;
+        if (l.Tipo == TipoImportacionLote.Alta)
+            return l.Estado switch
+            {
+                EstadoImportacionLote.Descartado => "No se creó nada",
+                EstadoImportacionLote.Deshecho => $"{l.Creados:N0} {(l.Creados == 1 ? "creado y dado de baja" : "creados y dados de baja")}",
+                EstadoImportacionLote.Simulado or EstadoImportacionLote.EnCurso =>
+                    (l.Creados > 0 ? $"{l.Creados:N0} para crear" : "Nada para crear") + (otras > 0 ? $", {otras:N0} con errores" : ""),
+                _ => $"{l.Creados:N0} {(l.Creados == 1 ? "creado" : "creados")}",
+            };
         var hechos = l.Tipo == TipoImportacionLote.Correccion
             ? (l.Modificados == 1 ? "corregido" : "corregidos")
             : (l.Modificados == 1 ? "cambiado" : "cambiados");
         return l.Estado switch
         {
             EstadoImportacionLote.Descartado => "No se cambió nada",
+            EstadoImportacionLote.Deshecho => $"{l.Modificados:N0} {hechos} y vueltos atrás",
             EstadoImportacionLote.Simulado or EstadoImportacionLote.EnCurso =>
                 (l.Modificados > 0 ? $"{l.Modificados:N0} para cambiar" : "Nada para cambiar") + (otras > 0 ? $", {otras:N0} con errores" : ""),
             _ => $"{l.Modificados:N0} {hechos}" + (otras > 0 ? $", {otras:N0} sin aplicar" : ""),
@@ -28,6 +38,10 @@
                 <thead>
                     <tr>
                         <th scope="col" data-card="title">Archivo</th>
+                        @if (Model.AccionAlta is not null)
+                        {
+                            <th scope="col">Planilla</th>
+                        }
                         <th scope="col">Estado</th>
                         <th scope="col">Resultado</th>
                         <th scope="col"><span class="sr-only">Acciones</span></th>
@@ -38,15 +52,20 @@
                     {
                         var (texto, clase) = CalidadDatosUi.EstadoCorreccion(l.Estado);
                         var cuando = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(l.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
+                        var alta = Model.AccionAlta is not null && l.Tipo == TipoImportacionLote.Alta;
                         <tr>
                             <td data-col="numero">
                                 <span class="erp-listado__cliente">@(string.IsNullOrWhiteSpace(l.ArchivoNombre) ? "Planilla" : l.ArchivoNombre)</span>
                                 <span class="erp-listado__dato">@cuando.ToString("dd/MM/yyyy HH:mm")</span>
                             </td>
+                            @if (Model.AccionAlta is not null)
+                            {
+                                <td data-col="tipo">@(alta ? "Dar de alta" : "Cambiar datos")</td>
+                            }
                             <td data-col="estado"><span class="@clase">@texto</span></td>
                             <td>@Resultado(l)</td>
                             <td class="erp-listado__acciones">
-                                <a class="btn-erp-ghost" asp-controller="@Model.Controlador" asp-action="@Model.Accion" asp-route-id="@l.Id"
+                                <a class="btn-erp-ghost" asp-controller="@Model.Controlador" asp-action="@(alta ? Model.AccionAlta : Model.Accion)" asp-route-id="@l.Id"
                                    aria-label="Ver la planilla del @cuando.ToString("dd/MM/yyyy HH:mm")">Ver</a>
                             </td>
                         </tr>

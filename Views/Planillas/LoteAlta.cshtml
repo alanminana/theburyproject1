@@ -24,7 +24,7 @@
         EstadoImportacionLote.Deshecho => "Planilla deshecha: se dio de baja lo que había creado",
         _ => "Resultado de la planilla",
     };
-    var (estado, claseEstado) = PlanillasUi.EstadoPlanilla(lote.Estado);
+    var (estado, claseEstado) = CalidadDatosUi.EstadoCorreccion(lote.Estado);
     var subida = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(lote.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
     var cantidad = CalidadDatosUi.Cantidad(Model.Entidad, paraCrear.Count);
     var confirmar = $"Se van a crear {cantidad} tal como se ve en esta página. Va todo junto: si algo cambió desde la vista previa, no se crea ninguno.";
