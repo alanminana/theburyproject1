@@ -27,6 +27,8 @@ namespace TheBuryProject.Areas.Identity.Pages.Account
 
         /// <summary>SEG-BAJA: un evento de login fallido/bloqueo por usuario+IP cada esta ventana (acota el volumen de la tabla).</summary>
         internal static readonly TimeSpan VentanaAuditoriaAcceso = TimeSpan.FromMinutes(5);
+        internal const string AccionAuditoria2FANoDisponible = "Login2FANoDisponible";
+        internal const string Mensaje2FANoDisponible = "No se pudo ingresar con esta cuenta. Contactá al administrador.";
 
         public LoginModel(
             SignInManager<ApplicationUser> signInManager,
@@ -213,6 +215,19 @@ namespace TheBuryProject.Areas.Identity.Pages.Account
                 // nombre tipeado (puede ser una contraseña pegada por error).
                 var usuarioIntento = await _userManager.FindByNameAsync(userName);
                 var idUsuario = usuarioIntento?.Id ?? "desconocido";
+
+                if (result.RequiresTwoFactor)
+                {
+                    // SEG-005 / N-08: la contraseña es correcta, pero la cuenta tiene 2FA activo y el ERP no ofrece el segundo paso
+                    // (no hay página LoginWith2fa). Antes caía en «Usuario o contraseña incorrectos». El 2FA no se habilita: se descarta
+                    // el estado parcial que dejó PasswordSignInAsync, se audita y se deriva al administrador. Solo llega acá quien
+                    // escribió la contraseña correcta, así que el mensaje no revela nada a quien no la conoce.
+                    await HttpContext.SignOutAsync(IdentityConstants.TwoFactorUserIdScheme);
+                    _logger.LogWarning("Ingreso rechazado: la cuenta {UserId} tiene 2FA activo y el 2FA no está disponible", idUsuario);
+                    await RegistrarAccesoAsync(AccionAuditoria2FANoDisponible, idUsuario, "La cuenta tiene 2FA activo y el 2FA no está disponible");
+                    ModelState.AddModelError(string.Empty, Mensaje2FANoDisponible);
+                    return Page();
+                }
 
                 if (result.IsLockedOut)
                 {
