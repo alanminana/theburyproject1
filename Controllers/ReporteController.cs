@@ -284,7 +284,10 @@ namespace TheBuryProject.Controllers
                 nameof(Morosidad));
 
         // GET: Reporte/ExportarMovimientosValorizadosExcel
+        // SEG-003: exportar exige además el permiso de la pantalla (reportes.stock). Cada [PermisoRequerido] es un filtro de autorización
+        // propio (AllowMultiple): se exigen todos.
         [PermisoRequerido(Modulo = "reportes", Accion = "export")]
+        [PermisoRequerido(Modulo = "reportes", Accion = "stock")]
         public async Task<IActionResult> ExportarMovimientosValorizadosExcel([FromQuery] ReporteMovimientosValorizadosFiltroViewModel filtro)
             => RechazarRango(filtro.FechaDesde, filtro.FechaHasta, nameof(MovimientosValorizados)) ?? await ExportarExcel(
                 () => _reporteService.ExportarMovimientosValorizadosExcelAsync(filtro),
