@@ -309,3 +309,50 @@ for (const importe of ['$ 987.762.362,49', '-$ 9.999.999.999,99']) {
         expect(sobresale).toBeLessThanOrEqual(0);
     });
 }
+
+// H-11 con D1-A: el cheque emitido solo se ofrece con medio Cheque (el servidor rechaza un cheque con otro medio). El bloque
+// tiene el mismo contrato que Pagar_tw y Anticipar_tw: [data-cxp-cheque="Cheque"], oculto y deshabilitado si el medio es otro.
+const MEDIO = `<label for="Medio">Medio</label>
+<select id="Medio" name="Medio"><option value="Efectivo" selected>Efectivo</option><option value="Cheque">Cheque</option></select>
+<p id="ayuda-ref">Nº de transferencia o recibo</p>
+<label for="Referencia">Referencia</label><input id="Referencia" name="Referencia" aria-describedby="ayuda-ref">`;
+
+test('cheque emitido: el selector aparece solo con medio Cheque y, oculto, el cheque elegido no viaja', async ({ page }) => {
+    const { envios, errores } = await montar(page, `<form id="f" method="post" action="/CuentaPorPagar/x">${MEDIO}
+<div data-cxp-cheque="Cheque" hidden><label for="ChequeId">Cheque emitido</label>
+<select id="ChequeId" name="ChequeId" disabled><option value="">Sin cheque</option><option value="7">Cheque 7</option></select></div>
+<button type="submit" id="go">Registrar</button></form>`);
+    const cheque = page.getByLabel('Cheque emitido');
+    await expect(cheque).toBeHidden();
+
+    await page.selectOption('#Medio', 'Cheque');
+    await expect(cheque).toBeVisible();
+    await expect(cheque).toBeEnabled();
+    await page.selectOption('#ChequeId', '7');
+
+    await page.selectOption('#Medio', 'Efectivo');
+    await expect(cheque).toBeHidden();
+    await page.locator('#go').click();
+    await expect.poll(() => envios.length).toBe(1);
+    expect(envios[0].datos).toBe('Medio=Efectivo&Referencia=');
+    expect(errores).toEqual([]);
+});
+
+test('cheque emitido: sin cheques para elegir, con medio Cheque una línea dice que el número va en Referencia', async ({ page }) => {
+    const { errores } = await montar(page, `<form id="f" method="post" action="/CuentaPorPagar/x">${MEDIO}
+<div data-cxp-cheque="Cheque" hidden><p id="nota-cheque" data-cxp-cheque-nota>El número del cheque va en Referencia.</p></div></form>`);
+    const nota = page.getByText('El número del cheque va en Referencia.');
+    const referencia = page.getByLabel('Referencia');
+    await expect(nota).toBeHidden();
+    await expect(referencia).toHaveAttribute('aria-describedby', 'ayuda-ref');
+
+    await page.selectOption('#Medio', 'Cheque');
+    await expect(nota).toBeVisible();
+    await expect(referencia).toHaveAttribute('aria-describedby', 'ayuda-ref nota-cheque');
+    await expect(referencia).toHaveAccessibleDescription('Nº de transferencia o recibo El número del cheque va en Referencia.');
+
+    await page.selectOption('#Medio', 'Efectivo');
+    await expect(nota).toBeHidden();
+    await expect(referencia).toHaveAttribute('aria-describedby', 'ayuda-ref');
+    expect(errores).toEqual([]);
+});

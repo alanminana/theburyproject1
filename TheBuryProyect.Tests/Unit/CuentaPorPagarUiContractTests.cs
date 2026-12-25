@@ -140,6 +140,44 @@ public class CuentaPorPagarUiContractTests
     }
 
     [Theory]
+    [InlineData("Pagar_tw")]
+    [InlineData("Anticipar_tw")]
+    public void ElChequeEmitidoSoloSeOfreceConMedioChequeYSinChequesRemiteAReferencia(string vista)
+    {
+        // H-11 con D1-A: no hay pantalla para cargar cheques emitidos (ChequeController retirado). El bloque solo se ve con
+        // medio Cheque (el servidor rechaza un cheque con otro medio) y, sin cheques, una línea dice dónde va el número.
+        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+
+        Assert.Contains("data-cxp-cheque=\"@MedioPagoProveedor.Cheque\" hidden=\"@(d.Medio != MedioPagoProveedor.Cheque)\"", html);
+        Assert.Contains("disabled=\"@(d.Medio != MedioPagoProveedor.Cheque)\"", html);
+        Assert.Contains("data-cxp-cheque-nota>El número del cheque va en Referencia.</p>", html);
+        Assert.DoesNotContain("(solo con medio Cheque)", html);
+        Assert.Contains("<script src=\"~/js/cuenta-por-pagar-imputacion.js\"", html);
+
+        var js = Leer("wwwroot", "js", "cuenta-por-pagar-imputacion.js");
+        Assert.Contains("querySelectorAll('[data-cxp-cheque]'), iniciarCheque", js);
+        Assert.Contains("selector.disabled = !visible", js);
+    }
+
+    [Fact]
+    public void RegistrarPagoSinOrigenesDeFondosSeBloqueaComoElAnticipo()
+    {
+        // H-10: el origen es obligatorio en el servidor; sin orígenes activos el formulario no se muestra y se indica el camino.
+        var pagar = Leer("Views", "CuentaPorPagar", "Pagar_tw.cshtml");
+        var anticipar = Leer("Views", "CuentaPorPagar", "Anticipar_tw.cshtml");
+
+        var bloqueo = pagar.IndexOf("else if (!Model.Origenes.Any())", StringComparison.Ordinal);
+        Assert.True(bloqueo > 0, "Pagar_tw.cshtml debe bloquear sin orígenes de fondos.");
+        Assert.True(bloqueo < pagar.IndexOf("<form asp-action=\"Pagar\" method=\"post\"", StringComparison.Ordinal),
+            "El bloqueo va antes del formulario del pago.");
+        foreach (var texto in new[] { "No hay orígenes de fondos activos.", "asp-controller=\"Tesoreria\" asp-action=\"Index\"", "Ir a Tesorería" })
+        {
+            Assert.Contains(texto, pagar);
+            Assert.Contains(texto, anticipar);
+        }
+    }
+
+    [Theory]
     [InlineData("Index_tw")]
     [InlineData("Detalle_tw")]
     [InlineData("Pagar_tw")]

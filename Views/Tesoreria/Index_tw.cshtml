@@ -127,7 +127,11 @@
                                         <a asp-action="Editar" asp-route-id="@o.Id" class="btn-erp-ghost btn-sm no-underline" aria-label="Editar el origen @o.Nombre">Editar</a>
                                         @if (o.Movimientos == 0)
                                         {
-                                            <form asp-action="Eliminar" asp-route-id="@o.Id" method="post" class="inline">
+                                            @* Baja lógica de un origen sin movimientos (TesoreriaService.EliminarOrigenAsync): confirma con el diálogo compartido. *@
+                                            <form asp-action="Eliminar" asp-route-id="@o.Id" method="post" class="inline" data-prevent-double-submit
+                                                  data-confirm="Se elimina el origen @o.Nombre: deja de aparecer en Tesorería y de ofrecerse para pagos y anticipos a proveedores."
+                                                  data-confirm-title="Eliminar origen de fondos"
+                                                  data-confirm-label="Eliminar">
                                                 <button type="submit" class="btn-erp-danger btn-sm" aria-label="Eliminar el origen @o.Nombre">Eliminar</button>
                                             </form>
                                         }

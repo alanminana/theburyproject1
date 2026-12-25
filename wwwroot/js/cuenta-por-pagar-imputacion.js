@@ -3,7 +3,8 @@
    fila. En nota de crédito y anticipo ([data-cxp-limite]) «Saldo» completa como máximo lo disponible menos lo imputado
    en las otras filas; el pago no tiene tope. [data-cxp-usar-total] copia el total imputado al monto del pago, solo al
    tocarlo. NO decide nada: las reglas (no sobreimputar, suma = monto, saldos) las valida y aplica el servidor.
-   El anti doble envío lo pone el formulario con data-prevent-double-submit (shared-ui.js). */
+   El anti doble envío lo pone el formulario con data-prevent-double-submit (shared-ui.js).
+   También alterna el bloque del cheque emitido ([data-cxp-cheque], pago y anticipo): solo se ve con el medio que nombra. */
 (function () {
     'use strict';
 
@@ -126,7 +127,39 @@
         actualizar();
     }
 
+    // Cheque emitido (D1-A): el bloque [data-cxp-cheque="Cheque"] solo se ve con ese medio. Oculto, su selector queda
+    // deshabilitado y no viaja: un cheque elegido antes de cambiar el medio no llega al servidor, que lo rechazaría. Sin
+    // cheques para elegir, la línea [data-cxp-cheque-nota] (el número va en Referencia) también describe a Referencia.
+    function iniciarCheque(bloque) {
+        var form = bloque.closest('form');
+        var medio = form && form.querySelector('select[name="Medio"]');
+        if (!medio) return;
+        var selector = bloque.querySelector('select[name="ChequeId"]');
+        var nota = bloque.querySelector('[data-cxp-cheque-nota]');
+        var referencia = form.querySelector('[name="Referencia"]');
+
+        function describirReferencia(visible) {
+            if (!nota || !nota.id || !referencia) return;
+            var ids = (referencia.getAttribute('aria-describedby') || '').split(/\s+/)
+                .filter(function (id) { return id && id !== nota.id; });
+            if (visible) ids.push(nota.id);
+            if (ids.length) referencia.setAttribute('aria-describedby', ids.join(' '));
+            else referencia.removeAttribute('aria-describedby');
+        }
+
+        function aplicar() {
+            var visible = medio.value === bloque.getAttribute('data-cxp-cheque');
+            bloque.hidden = !visible;
+            if (selector) selector.disabled = !visible;
+            describirReferencia(visible);
+        }
+
+        medio.addEventListener('change', aplicar);
+        aplicar();
+    }
+
     document.addEventListener('DOMContentLoaded', function () {
         Array.prototype.forEach.call(document.querySelectorAll('[data-cxp-imputacion]'), iniciar);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-cxp-cheque]'), iniciarCheque);
     });
 })();

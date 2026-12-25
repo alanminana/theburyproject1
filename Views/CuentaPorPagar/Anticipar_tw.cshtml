@@ -95,16 +95,26 @@ else
                     <input id="Referencia" name="Referencia" type="text" maxlength="100" autocomplete="off"
                            value="@d.Referencia" class="@CuentaPorPagarUiHelper.InputClass" placeholder="Nº de transferencia, recibo…" />
                 </div>
-                <div class="md:col-span-4">
-                    <label class="@CuentaPorPagarUiHelper.LabelClass" for="ChequeId">Cheque emitido (solo con medio Cheque)</label>
-                    <select id="ChequeId" name="ChequeId" aria-describedby="cxp-ant-cheque-ayuda" class="@CuentaPorPagarUiHelper.InputClass">
-                        <option value="">Sin cheque</option>
-                        @foreach (var c in Model.Cheques)
-                        {
-                            <option value="@c.Id" selected="@(d.ChequeId == c.Id)">@c.Descripcion</option>
-                        }
-                    </select>
-                    <p id="cxp-ant-cheque-ayuda" class="mt-1 text-xs text-slate-400">Un cheque físico respalda un único pago o anticipo y su importe debe coincidir con el monto.</p>
+                @* D1-A: el cheque emitido solo se ofrece con medio Cheque (el servidor rechaza un cheque con otro medio). Con otro medio
+                   el bloque queda oculto y el selector deshabilitado, así no viaja; lo alterna cuenta-por-pagar-imputacion.js. No hay
+                   pantalla para cargar cheques emitidos: sin ninguno, una línea dice que el número va en Referencia. *@
+                <div class="md:col-span-4" data-cxp-cheque="@MedioPagoProveedor.Cheque" hidden="@(d.Medio != MedioPagoProveedor.Cheque)">
+                    @if (Model.Cheques.Any())
+                    {
+                        <label class="@CuentaPorPagarUiHelper.LabelClass" for="ChequeId">Cheque emitido</label>
+                        <select id="ChequeId" name="ChequeId" aria-describedby="cxp-ant-cheque-ayuda" disabled="@(d.Medio != MedioPagoProveedor.Cheque)" class="@CuentaPorPagarUiHelper.InputClass">
+                            <option value="">Sin cheque</option>
+                            @foreach (var c in Model.Cheques)
+                            {
+                                <option value="@c.Id" selected="@(d.ChequeId == c.Id)">@c.Descripcion</option>
+                            }
+                        </select>
+                        <p id="cxp-ant-cheque-ayuda" class="mt-1 text-xs text-slate-400">Un cheque físico respalda un único pago o anticipo y su importe debe coincidir con el monto.</p>
+                    }
+                    else
+                    {
+                        <p id="cxp-ant-cheque-nota" class="text-sm text-slate-300" data-cxp-cheque-nota>El número del cheque va en Referencia.</p>
+                    }
                 </div>
                 <div class="md:col-span-4">
                     <label class="@CuentaPorPagarUiHelper.LabelClass" for="Observaciones">Observaciones (opcional)</label>
@@ -124,3 +134,7 @@ else
 }
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />
+
+@section Scripts {
+    <script src="~/js/cuenta-por-pagar-imputacion.js" asp-append-version="true"></script>
+}

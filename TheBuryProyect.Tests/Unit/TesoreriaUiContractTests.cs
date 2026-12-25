@@ -57,6 +57,21 @@ public class TesoreriaUiContractTests
     }
 
     [Fact]
+    public void EliminarUnOrigenPideConfirmacionConElDialogoCompartidoYUnSoloEnvio()
+    {
+        // F4: el formulario «Eliminar» se enviaba sin preguntar. Confirma con data-confirm (csp-actions.js), en tono de peligro.
+        var html = Leer("Views", "Tesoreria", "Index_tw.cshtml");
+        var inicio = html.IndexOf("<form asp-action=\"Eliminar\"", StringComparison.Ordinal);
+        Assert.True(inicio >= 0);
+        var etiqueta = html[inicio..html.IndexOf('>', inicio)];
+
+        Assert.Contains("data-confirm=\"Se elimina el origen @o.Nombre", etiqueta);
+        Assert.Contains("data-confirm-title=\"Eliminar origen de fondos\"", etiqueta);
+        Assert.Contains("data-prevent-double-submit", etiqueta);
+        Assert.DoesNotContain("data-confirm-tone", etiqueta); // destructiva: el tono por defecto (rojo)
+    }
+
+    [Fact]
     public void LosFormulariosDeTesoreriaYAnticiposTienenLabelAsociadoACadaCampo()
     {
         foreach (var vista in new[]
