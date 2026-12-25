@@ -2,7 +2,7 @@
 
 Lo de este documento se probó solo sobre bases descartables, nunca sobre una base con datos reales. Antes de usarlo sobre una base real hace falta la autorización del propietario (DEC-14) y un respaldo verificado. Nunca se importa sobre la base actual con datos: el importador está pensado para una base recién creada.
 
-Los comandos usan la DLL publicada del ERP (`TheBuryProyect.dll`) y la cadena de conexión de la configuración (`ConnectionStrings__DefaultConnection`). En local, el ERP se arranca con `scripts/iniciar-erp-local.ps1` (`docs/desarrollo-local.md`); el servidor se opera según `docs/operacion-servidor-ubuntu.md`.
+Los comandos usan la DLL publicada del ERP (`TheBuryProyect.dll`) y la cadena de conexión de la configuración (`ConnectionStrings__DefaultConnection`). En local, el ERP se arranca con `scripts/iniciar-erp-local.ps1` (`docs/desarrollo-local.md`); el servidor se opera según `docs/operacion-servidor-ubuntu.md`, y la importación en él está en «En el servidor (Docker)».
 
 ## Antes de empezar
 
@@ -118,6 +118,61 @@ Sirve cuando una base de prueba o de preparación quedó en mal estado antes de 
 El resultado es el mismo: mismos códigos visibles (vienen del paquete, en `equivalencias/codigos-asignados.csv`), mismas relaciones y mismas claves de origen. Los Id internos pueden ser otros. Lo que se haya corregido en la base anterior no se recupera con el paquete: hay que volver a cargarlo, por ejemplo con las planillas de corrección descargadas antes.
 
 Una vez que se empezó a operar (ventas, cobros, stock), recrear la base no es una recuperación: se pierde lo operado. En ese caso se corrige sobre la base viva.
+
+## En el servidor (Docker)
+
+Los comandos de arriba valen para Windows con la DLL. En el servidor Ubuntu (`docs/operacion-servidor-ubuntu.md`) el importador corre con la misma imagen del ERP, como un contenedor de una sola vez. Usa el servicio `app`: su usuario de base puede escribir datos. El de `migrate` solo puede cambiar el esquema. **Todavía no se probó en un servidor**: no hay uno instalado (INF-001). La primera vez se ensaya completo sobre una base descartable del mismo servidor.
+
+### Llevar el paquete al servidor
+
+El paquete tiene datos personales de clientes y proveedores. No viaja por email, chat, nube ni conversores en línea.
+
+1. En la PC, `python scripts\verificar.py` dentro del paquete. Tiene que terminar con «VERIFICACIÓN CORRECTA».
+2. Comprimirlo con 7-Zip en formato 7z, con cifrado AES-256 y «Cifrar nombres de archivo», y una contraseña de 20 caracteres o más guardada en el gestor de contraseñas. La contraseña nunca va junto con el archivo.
+3. Anotar el sha256 del `.7z`: `Get-FileHash paquete.7z -Algorithm SHA256`.
+4. Copiarlo al servidor por la red privada (Tailscale) con `scp`, o en el disco USB cifrado de los respaldos, a una carpeta que solo pueda leer root:
+
+   ```bash
+   sudo install -d -m 700 -o root -g root /srv/bury-importacion
+   sudo sha256sum /srv/bury-importacion/paquete.7z          # igual al anotado en la PC
+   sudo 7z x -o/srv/bury-importacion/paquete /srv/bury-importacion/paquete.7z
+   sudo sha256sum /srv/bury-importacion/paquete/manifest.json
+   ```
+
+   La carpeta `/srv/bury-importacion` (700, de root) impide que otros usuarios del servidor lean el paquete. Adentro del contenedor se monta solo para lectura.
+
+### Importar
+
+Primero se instala y se arranca el ERP (`install.sh`). La grilla de límites de crédito se configura desde la pantalla, como en «Antes de empezar». Después se detiene la aplicación web para que nadie cargue datos durante la importación:
+
+```bash
+cd <carpeta del despliegue>
+export ERP_IMAGE="$(cat .deploy-state/${COMPOSE_PROJECT_NAME:-theburyproject}/current-image)"
+test -n "$ERP_IMAGE" && docker image inspect "$ERP_IMAGE" >/dev/null || echo "NO SEGUIR: falta ERP_IMAGE (§0 de operacion-servidor-ubuntu.md)"
+docker compose stop app
+
+P=/srv/bury-importacion/paquete
+SHA="$(sudo sha256sum "$P/manifest.json" | cut -d' ' -f1)"
+BASE="$(grep -E '^MSSQL_DATABASE=' .env | cut -d= -f2)"; BASE="${BASE:-TheBuryProjectDb}"
+UID_APP="$(docker compose run --rm --no-deps --entrypoint id app -u)"
+sudo install -d -m 700 -o "$UID_APP" /srv/bury-importacion/informes
+imp() { docker compose run --rm --no-deps -v "$P:/paquete:ro" -v /srv/bury-importacion/informes:/informes app --importar-maestros --paquete /paquete "$@"; }
+
+imp --modo validar
+imp --modo simular --informe /informes/simular.json
+imp --modo aplicar --base "$BASE" --confirmar "$SHA" --informe /informes/aplicar.json
+
+docker compose start app
+```
+
+- `--no-deps` evita que `run` arranque `db-init` y `migrate`. La base tiene que estar en marcha, como queda después de la instalación.
+- Lo que dice «Cómo leer el informe» y «Si `aplicar` se corta o falla» vale igual. Volver a correr `imp --modo aplicar …` sigue donde quedó.
+- Los informes tienen claves de origen y mensajes por fila. Se tratan con el mismo cuidado que el paquete.
+
+### Al terminar
+
+1. Hacer el respaldo de la base recién importada (§3 de `operacion-servidor-ubuntu.md`) y probarlo.
+2. Borrar del servidor el paquete descomprimido y los informes: `sudo rm -rf /srv/bury-importacion/paquete /srv/bury-importacion/informes`. El `.7z` cifrado queda en custodia del propietario, junto con los respaldos, para una reimportación o una auditoría.
 
 ## Lo que no se hace
 
