@@ -495,6 +495,45 @@ public partial class PlanillasHttpTests
     }
 
     [Fact]
+    public async Task DeshacerCambiarDatos_VuelveAVaciarUnTelefonoObligatorio_YUnaSubcategoriaQueNoTenia()
+    {
+        await _factory.SeedUserWithPlanillasCambiarAsync();
+        var cliente = await ClienteAsync("Vacioqa Gama");
+        await CambiarAsync(async db => (await db.Clientes.SingleAsync(c => c.Id == cliente.Id)).Telefono = string.Empty);
+        var producto = await ProductoAsync("Vacioqa Mesa");
+        var subcategoria = "SB" + producto.Codigo;
+        await CambiarAsync(async db => db.Categorias.Add(new Categoria
+        {
+            Codigo = subcategoria, Nombre = "Sub " + producto.Codigo, ParentId = producto.CategoriaId, Activo = true,
+        }));
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
+
+        // La planilla completa el teléfono que faltaba (Teléfono es obligatorio en la base: antes era «», no null).
+        var clientes = LeerCsv(await (await client.GetAsync("/Planillas/Descargar?entidad=Cliente&SearchTerm=Vacioqa&formato=Csv")).Content.ReadAsByteArrayAsync());
+        clientes.Poner(clientes.De("Vacioqa Gama"), "Teléfono", "02226 405555");
+        var loteClientes = LoteDe(await SubirAsync(client, EntidadMaestra.Cliente, clientes.Csv(), "clientes.csv"));
+        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(client, "Aplicar", loteClientes, EntidadMaestra.Cliente)).StatusCode);
+        Assert.Equal("02226 405555", await LeerAsync(db => db.Clientes.Where(c => c.Id == cliente.Id).Select(c => c.Telefono).SingleAsync()));
+
+        var deshechaClientes = await PostAsync(client, "Deshacer", loteClientes, EntidadMaestra.Cliente);
+        Assert.Contains("Se deshizo la planilla", await PaginaAsync(client, deshechaClientes.Headers.Location!.OriginalString));
+        Assert.Equal(string.Empty, await LeerAsync(db => db.Clientes.Where(c => c.Id == cliente.Id).Select(c => c.Telefono).SingleAsync()));
+        Assert.Equal(EstadoImportacionLote.Deshecho, await EstadoDelLoteAsync(loteClientes));
+
+        // La planilla le pone una subcategoría a un producto que no tenía: deshacer la quita (SubcategoriaId vuelve a null).
+        var productos = LeerCsv(await (await client.GetAsync("/Planillas/Descargar?entidad=Producto&SearchTerm=Vacioqa&formato=Csv")).Content.ReadAsByteArrayAsync());
+        productos.Poner(productos.De("Vacioqa Mesa"), "Subcategoría (código)", subcategoria);
+        var loteProductos = LoteDe(await SubirAsync(client, EntidadMaestra.Producto, productos.Csv(), "productos.csv"));
+        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(client, "Aplicar", loteProductos, EntidadMaestra.Producto)).StatusCode);
+        Assert.NotNull(await LeerAsync(db => db.Productos.Where(p => p.Id == producto.Id).Select(p => p.SubcategoriaId).SingleAsync()));
+
+        var deshechaProductos = await PostAsync(client, "Deshacer", loteProductos, EntidadMaestra.Producto);
+        Assert.Contains("Se deshizo la planilla", await PaginaAsync(client, deshechaProductos.Headers.Location!.OriginalString));
+        Assert.Null(await LeerAsync(db => db.Productos.Where(p => p.Id == producto.Id).Select(p => p.SubcategoriaId).SingleAsync()));
+        Assert.Equal(EstadoImportacionLote.Deshecho, await EstadoDelLoteAsync(loteProductos));
+    }
+
+    [Fact]
     public async Task DeshacerCambiarDatos_SinPermisoDeCambiar_Es403_YDeOtraPersonaNoSeEncuentra()
     {
         await _factory.SeedUserWithPlanillasCambiarAsync();

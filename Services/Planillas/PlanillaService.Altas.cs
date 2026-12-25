@@ -471,13 +471,8 @@ namespace TheBuryProject.Services.Planillas
                             bloqueos.Add(new BloqueoDeshacer(item.Fila ?? 0, "El registro ya no existe o fue dado de baja."));
                             continue;
                         }
-                        var cambiadas = detalles[item.Id].Cambios
-                            .Where(c => !porClave.TryGetValue(c.Clave, out var campo) || !actual.Valores.TryGetValue(c.Clave, out var hoy)
-                                        || !plantilla.Igual(campo, hoy, c.Despues))
-                            .Select(c => c.Encabezado)
-                            .ToList();
-                        if (cambiadas.Count > 0)
-                            bloqueos.Add(new BloqueoDeshacer(item.Fila ?? 0, $"Se cambió después de aplicar la planilla: {string.Join(", ", cambiadas)}."));
+                        if (CambiadoDespues(plantilla, porClave, actual, detalles[item.Id].Cambios) is { } motivo)
+                            bloqueos.Add(new BloqueoDeshacer(item.Fila ?? 0, motivo));
                     }
 
                     if (bloqueos.Count == 0)
@@ -546,6 +541,10 @@ namespace TheBuryProject.Services.Planillas
             _db.ChangeTracker.Clear();
             if (!(await plantilla.CargarAsync(_db, [id], ct)).TryGetValue(id, out var actual))
                 return "El registro ya no existe o fue dado de baja.";
+            // Se compara otra vez sobre lo recién leído: otra persona pudo cambiar la fila mientras se volvían las anteriores.
+            // Desde acá hasta guardar lo cubre la versión del registro (DbUpdateConcurrencyException).
+            if (CambiadoDespues(plantilla, porClave, actual, cambios) is { } cambiado)
+                return cambiado;
 
             // El cambio al revés: lo de antes vuelve a pasar por las validaciones de hoy (un valor vacío se vacía).
             var reversa = cambios.Select(c => new CambioCampo(c.Clave, c.Encabezado, c.Despues, c.Antes)).ToList();
@@ -577,18 +576,39 @@ namespace TheBuryProject.Services.Planillas
             }
         }
 
+        /// <summary>Las columnas de la fila que ya no tienen el valor que dejó la planilla, o null si están todas igual.</summary>
+        private static string? CambiadoDespues(
+            PlantillaCorreccion plantilla, IReadOnlyDictionary<string, CampoCorreccion> porClave, RegistroCorregible actual,
+            IReadOnlyList<CambioCampo> cambios)
+        {
+            var cambiadas = cambios
+                .Where(c => !porClave.TryGetValue(c.Clave, out var campo) || !actual.Valores.TryGetValue(c.Clave, out var hoy)
+                            || !plantilla.Igual(campo, hoy, c.Despues))
+                .Select(c => c.Encabezado)
+                .ToList();
+            return cambiadas.Count > 0 ? $"Se cambió después de aplicar la planilla: {string.Join(", ", cambiadas)}." : null;
+        }
+
         /// <summary>
         /// Lo que estaba vacío antes vuelve a quedar vacío: <see cref="PlantillaCorreccion.Asignar"/> no vacía las fechas ni las
-        /// referencias (una celda vacía no cambia nada en una planilla), así que se vacían acá.
+        /// referencias (una celda vacía no cambia nada en una planilla), así que se vacían acá. Una referencia se vacía en su clave
+        /// foránea («Subcategoria» → SubcategoriaId); un texto obligatorio (Teléfono o Domicilio del cliente) vuelve a «», no a null.
         /// </summary>
         private static void VaciarCampos(object entidad, IReadOnlyList<CambioCampo> reversa)
         {
+            var tipo = entidad.GetType();
+            var anulabilidad = new NullabilityInfoContext();
             foreach (var cambio in reversa.Where(c => c.Despues.Length == 0))
             {
-                var propiedad = entidad.GetType().GetProperty(cambio.Clave) ?? entidad.GetType().GetProperty(cambio.Clave + "Id");
-                if (propiedad is { CanWrite: true }
-                    && (propiedad.PropertyType == typeof(string) || Nullable.GetUnderlyingType(propiedad.PropertyType) != null))
+                var propiedad = tipo.GetProperty(cambio.Clave);
+                if (propiedad is null || !(propiedad.PropertyType == typeof(string) || propiedad.PropertyType.IsValueType))
+                    propiedad = tipo.GetProperty(cambio.Clave + "Id");
+                if (propiedad is not { CanWrite: true })
+                    continue;
+                if (Nullable.GetUnderlyingType(propiedad.PropertyType) != null)
                     propiedad.SetValue(entidad, null);
+                else if (propiedad.PropertyType == typeof(string))
+                    propiedad.SetValue(entidad, anulabilidad.Create(propiedad).WriteState == NullabilityState.Nullable ? null : string.Empty);
             }
         }
 
