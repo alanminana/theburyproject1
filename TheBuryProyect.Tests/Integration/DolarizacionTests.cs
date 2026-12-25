@@ -791,6 +791,25 @@ public sealed partial class DolarizacionTests : IDisposable
         Assert.Equal(95m, (await FilaVigenteAsync()).PrecioUsd);
     }
 
+    [Fact]
+    public async Task Lote_ConUnPrecioCambiadoDespuesDeSimular_NoSeAplica()
+    {
+        // N-03: en dólares se compara la referencia en USD (una revaluación no bloquea; un precio manual sí).
+        await ActivarAsync(1000m);
+        var lote = await SimularYAprobarAsync(10m);
+        await DeclararAsync();
+        await Precios().SetPrecioManualAsync(_productoId, _listaId, 95_000m, 65_000m);
+        _context.ChangeTracker.Clear();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(async () =>
+            await Precios().AplicarBatchAsync(lote, "t", await VersionDeLoteAsync(lote)));
+
+        Assert.StartsWith(PrecioService.MensajeLoteDesactualizado, error.Message);
+        _context.ChangeTracker.Clear();
+        Assert.Equal(95m, (await FilaVigenteAsync()).PrecioUsd);
+        Assert.Equal(EstadoBatch.Aprobado, (await _context.PriceChangeBatches.AsNoTracking().SingleAsync(b => b.Id == lote)).Estado);
+    }
+
     // ------------------------------------------------------------------ apoyo
 
     private ConversionMonetariaService Conversiones()
