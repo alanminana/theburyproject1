@@ -40,21 +40,23 @@ salvo que el cambio altere layout, responsive, contraste, interacción o exista 
 
 ### Matriz mínima de viewports
 
-La fuente única es la matriz de `docs/ui/ERP-UI-STANDARD.md` §15 (N-39). Nivel 1, pantalla completa:
+La fuente única es la matriz de `docs/ui/ERP-UI-STANDARD.md` §15 (N-39), reducida el 2026-12-25 por pedido del propietario. Todo en Chromium.
+
+Nivel 1, pantalla completa:
 
 * `1920x1080` — desktop ancho;
-* `1440x900` — desktop;
 * `1366x768` — laptop;
-* `1280x720` — laptop de baja altura;
-* `1024x720` — desktop pequeño o tablet landscape;
-* `900x720` — breakpoint intermedio (si el problema está cerca);
 * `768x1024` — tablet;
-* `390x844` — mobile;
-* `360x800` — mobile pequeño.
+* `390x844` — mobile.
 
-Nivel 2, ajuste acotado o cierre de una tanda sobre pantallas ya validadas: Chromium a 390, 768, 1366 y 1920.
+A ese nivel se suman `360x800`, `900x720`, `1024x720`, `1280x720` o `1440x900` solo si el problema está cerca de ese ancho.
 
-No todos los casos requieren documentar capturas de cada viewport, pero todos los del nivel 1 deben validarse cuando el cambio afecta una pantalla completa, modal complejo, drawer, tabla o navegación responsive.
+Nivel 2, ajuste acotado o cierre de una tanda sobre pantallas ya validadas:
+
+* `390` y `1366`;
+* `768` y `1920` solo si el cambio toca la grilla, las columnas, los anchos o un breakpoint.
+
+Solo se validan las pantallas que cambió la tanda. Los anchos del nivel 1 se validan todos cuando el cambio afecta una pantalla completa, un modal complejo, un drawer, una tabla o la navegación responsive. No hace falta documentar una captura de cada ancho.
 
 ### Validaciones por viewport
 

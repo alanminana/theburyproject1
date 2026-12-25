@@ -424,21 +424,12 @@ repetir el flujo;
 
 revisar consola y requests;
 
-validar como mínimo:
+validar los anchos de la matriz de `docs/ui/ERP-UI-STANDARD.md` §15, en Chromium:
 
-1440x900;
+- pantalla completa: 390x844, 768x1024, 1366x768 y 1920x1080;
+- ajuste acotado: 390 y 1366, más 768 y 1920 si el cambio toca la grilla, las columnas, los anchos o un breakpoint.
 
-1280x720;
-
-768x1024;
-
-390x844;
-
-360x800.
-
-Agregar 1024x720 o 900x720 cuando el problema esté cerca de un breakpoint.
-
-Agregar 1920x1080 o el viewport de la referencia cuando el problema sea composición, aprovechamiento del ancho o similitud visual en desktop amplio.
+Agregar 360x800, 900x720, 1024x720, 1280x720, 1440x900 o el ancho de la referencia solo cuando el problema esté cerca de ese ancho.
 
 Observar, además de responsive:
 
@@ -488,7 +479,7 @@ git diff --check;
 
 revisión del diff final.
 
-No ejecutar la suite completa salvo cierre de fase, pre-merge o pedido explícito.
+La suite completa la corre el CI. En local, solo en las excepciones de AGENTS.md → «Validación» (tiempo de pruebas).
 
 Los tests son una red de seguridad funcional/técnica; no sustituyen la validación visual.
 

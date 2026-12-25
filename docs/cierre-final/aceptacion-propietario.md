@@ -9,17 +9,17 @@ Cómo registrar: en cada fila, «Resultado» = **OK**, **Falla** (con captura y 
 Guía única, de punta a punta. Las secciones C0 a C6 tienen el detalle de cada fila.
 
 1. **Abrir la versión correcta.** La aceptación definitiva se hace sobre el commit de `main` que se va a instalar (G-1 de
-   [instalacion-definitiva.md](../instalacion-definitiva.md)). Desde el 2026-12-18 la previsualización de aceptación es una instancia propia
-   en el puerto 5289; la del 5288 corre una versión vieja (`8386d5fb`) y no sirve para la aceptación definitiva. Para prepararla (desde el
-   checkout principal, en PowerShell):
+   [instalacion-definitiva.md](../instalacion-definitiva.md)).
+   - **Dónde:** desde el 2026-12-25 se hace en la **instancia de pruebas**, la única previsualización permanente: puerto 18787, base
+     `TheBuryNgrok_Preview`, siempre en `main`. Su ficha está en «Los dos entornos» de
+     [sincronizacion-entornos.md](../sincronizacion-entornos.md).
+   - **Cómo entrar:** desde fuera del equipo, por la dirección de ngrok, con el usuario y la contraseña del túnel. Están en
+     `bin\ngrok-cred.txt` de su worktree, que no se versiona, y los da el agente. En el equipo donde corre:
+     `http://preview.localhost:18787`.
+   - **Ponerla al día:** «Pasar la instancia de pruebas a `main`», en el mismo documento.
+   - **Ver qué commit corre:** `-Accion Estado` con esos parámetros.
 
-   ```powershell
-   scripts\previsualizacion-erp.ps1 -Accion Preparar -Ref origin/main -Worktree D:\git\theburyproject1-previsualizacion-acept -Base TheBuryAceptacion_Preview -Puerto 5289
-   $env:Fiscal__CriterioV2Desde = '2026-12-15T18:05:41Z'
-   scripts\previsualizacion-erp.ps1 -Accion Iniciar  -Worktree D:\git\theburyproject1-previsualizacion-acept -Base TheBuryAceptacion_Preview -Puerto 5289
-   ```
-
-   y abrir `http://preview.localhost:5289`. `-Accion Estado` con los mismos parámetros dice qué commit corre. La variable fija el
+   La variable fija el
    criterio fiscal aprobado (V2 desde la instalación, sin retroactividad; fecha de [previsualizacion.md](previsualizacion.md)): sin ella el
    proceso corre con V1. El log debe decir `[FISCAL] … CriterioFiscal vigente en este proceso = V2.`
 2. **Usuarios por rol** (solo en la previsualización, nunca en el servidor): `administrador` para recorrer todo; `vendedor`, `cajero`,
@@ -40,10 +40,10 @@ Guía única, de punta a punta. Las secciones C0 a C6 tienen el detalle de cada 
 
 Dónde probar: la instancia de previsualización ([previsualizacion.md](previsualizacion.md)), con base sintética y usuarios de prueba. Nunca con la base real.
 
-1. Abrir la previsualización de aceptación, `http://preview.localhost:5289` (§0), en el equipo donde corre (escucha solo en ese equipo).
+1. Abrir la instancia de pruebas (§0), por la dirección de ngrok o, en el equipo donde corre, en `http://preview.localhost:18787`.
 2. Entrar con `administrador` / `Admin123!`. Para probar permisos por rol: `gerente` / `Gerente123!`, `vendedor` / `Vendedor123!`, `cajero` / `Cajero123!`, `contador` / `Contador123!`.
 3. La previsualización ya trae datos de todos los módulos; la tabla «Aceptación preliminar en curso» de [previsualizacion.md](previsualizacion.md) dice qué hay y dónde.
-4. Si la instancia no responde: `scripts\previsualizacion-erp.ps1 -Accion Estado` y, si está detenida, iniciarla con el criterio fiscal V2 (mismo documento, paso 2).
+4. Si la instancia no responde: `-Accion Estado` con los parámetros de la instancia de pruebas (§0) y, si está detenida, iniciarla como dice [sincronizacion-entornos.md](../sincronizacion-entornos.md), con el criterio fiscal V2.
 
 | Etapa | Sobre qué versión | Qué se acepta | Cuándo |
 |---|---|---|---|

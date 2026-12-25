@@ -8,11 +8,18 @@ Plataforma de referencia del servidor: Ubuntu con Docker Engine. Entorno princip
 
 ## Entornos
 
-- El checkout principal queda en `main` y sin cambios de código. Todo cambio va en un worktree propio con su rama.
+Hay **dos entornos permanentes**, y ninguno queda atrás de `main` (decisión del propietario, 2026-12-25). Inventario, nombres y comprobación: `docs/sincronizacion-entornos.md`.
+
+1. **Desarrollo y pruebas**, en el equipo Windows: el checkout principal, en `main` y sin cambios de código, y **una sola instancia de pruebas** en marcha.
+2. **Producción**, en el servidor Ubuntu con Docker. Se actualiza solo con autorización del propietario y con un respaldo previo.
+
+- Todo cambio va en un worktree propio con su rama.
+- Todo lo demás es **temporal y de una sola tarea**: el worktree, el clon de base, la instancia de QA y la carpeta de trabajo. Se retira al cerrar esa tarea, en la misma sesión. No se crean previsualizaciones permanentes ni bases de prueba que sobrevivan a su tarea.
+- Si el propietario pide ver una rama antes de fusionarla, se levanta una previsualización temporal de esa rama, que se retira al fusionar.
+- **Después de cada fusión** que cambie lo que ejecuta la aplicación, la instancia de pruebas pasa a `main` y se comprueba su versión. La tanda no se cierra antes de eso.
 - Arrancar el ERP local con `scripts/iniciar-erp-local.ps1`, no con `dotnet run` (`docs/desarrollo-local.md`).
 - No aplicar migraciones a bases con datos sin autorización y respaldo probado.
 - En el servidor no se edita código y no se ejecuta `docker compose up` sin `ERP_IMAGE` (`docs/operacion-servidor-ubuntu.md` §0).
-- Sincronización: `docs/sincronizacion-entornos.md`.
 
 Actuar como desarrollador senior. Priorizar mantenibilidad, estabilidad, accesibilidad y mejoras incrementales seguras.
 
@@ -144,7 +151,17 @@ Elegir validaciones proporcionales:
 - consola y requests para flujos de navegador;
 - `git diff --check` antes de cerrar.
 
-No ejecutar la suite completa salvo pre-merge, cierre de fase o pedido explícito.
+**Tiempo de pruebas.** El propietario lo pidió el 2026-12-25: «evitar pruebas infinitas o de horas que no tienen sentido». El CI corre todo en cada push, así que en local se prueba solo lo que cambió:
+
+- **Durante el desarrollo:** el build y las clases de prueba de lo tocado, filtradas por nombre de clase. Unos 5 minutos.
+- **Suite completa:** ni la de .NET ni la E2E completa se corren en local; las corre el CI, una vez por tanda. Excepciones:
+  - un cambio en la infraestructura de pruebas (factory, colecciones, orden o configuración de xUnit);
+  - reproducir una falla del CI, y solo con las pruebas que fallaron;
+  - un pedido explícito.
+- **Harness `e2e-js`:** se corre entero antes del push si la tanda toca componentes, textos o atributos compartidos. Tarda menos de un minuto.
+- **QA visual:** solo las pantallas que cambió la tanda, con los anchos de la matriz de `docs/ui/ERP-UI-STANDARD.md` §15. No se repite la QA de pantallas que no cambiaron ni la evidencia ya obtenida sobre código que no cambió.
+- **Límite por comando:** ninguna prueba dura más de 15 minutos; poner el timeout explícito. Si se pasa o se cuelga: detenerla, diagnosticar y no relanzarla igual. Solo se reintenta con evidencia de intermitencia.
+- **Presupuesto de la tanda:** al planificarla, estimar cuánto lleva validarla. Si ese tiempo se duplica, parar e informar antes de seguir.
 
 Si un comando queda colgado, detenerlo, diagnosticar y no repetirlo indefinidamente. Cerrar únicamente procesos iniciados por la ejecución actual.
 
@@ -166,16 +183,19 @@ Política para minimizar corridas de CI sin perder gates. Procedimiento: `.claud
 
 - **Planificar antes de empezar** tandas suficientemente amplias, con objetivo y criterios de aceptación, y agrupar **varios módulos compatibles** cuando sea técnicamente viable (sin archivos en común ni decisiones pendientes mezcladas). **Una PR por tanda compatible**; no se abre una PR por agente, por módulo ni por corrección menor. Sin frecuencias rígidas por día ni cantidad obligatoria de módulos: manda la compatibilidad técnica.
 - Durante el desarrollo: pruebas **focalizadas** locales. Los **commits locales intermedios están permitidos y recomendados**; lo que se evita son los **pushes innecesarios**, porque cada push a una rama con PR dispara el CI completo. Se pushea una vez, con la tanda ya consolidada y validada: todos los commits locales que hagan falta, nada de pushes "para ver si pasa".
-- La **suite completa local** se ejecuta solo cuando el riesgo lo exige o al cerrar una fase (ver Validación); no en cada tanda.
+- La **suite completa** la corre el CI. En local, solo en las excepciones de "Validación".
 - Antes del push: pruebas focalizadas, `git diff --check`, análisis estático aplicable y control de secretos.
 - **Una revisión de Codex por tanda** sobre el diff consolidado. Revisiones adicionales solo si el riesgo lo justifica (hallazgo `high`/`critical` corregido, nuevo código sensible); presupuesto en `codex-review-protocolo`.
 - **CI completo sobre el commit final** de la PR. Si cambia el commit (push, rebase, amend, merge de `main`), se esperan los checks del SHA nuevo; nunca se justifica una fusión con checks de un commit anterior.
 - Mientras el CI de una PR corre, **avanzar en tareas independientes** (siguiente tanda en otro worktree, diagnóstico, documentación) sin pushear a la rama de esa PR.
 - **No abrir PR exclusivamente documental** si el cambio puede viajar en una tanda compatible: se prepara en commit local y se incorpora a la próxima tanda. Se admite PR propia solo bajo las excepciones de abajo.
-- **Excepciones** que justifican PR/CI aparte: vulnerabilidad urgente, bloqueo operativo (p. ej. CI roto en `main`, servicio caído) y cambio que requiera rollback independiente. Se documenta el motivo en la PR.
+- **Excepciones** que justifican PR/CI aparte: vulnerabilidad urgente, bloqueo operativo (p. ej. CI roto en `main`, servicio caído), cambio que requiera rollback independiente y cambio de las directivas de trabajo pedido por el propietario (rige para las tandas siguientes, así que tiene que estar en `main` antes de que empiecen). Se documenta el motivo en la PR.
 - Los cinco checks obligatorios de `main` (`build-test`, `docker-build`, `compose-validate`, `secret-scan`, `test`) no se omiten ni se debilitan.
 - Ante un check rojo: workflow, job, paso y mensaje exacto → logs → causa raíz → clasificar (código, test, configuración, permisos Git, Docker, runner, dependencia externa) → corregir la causa real. Si parece intermitente, evidencia antes de reintentar. Prohibido ocultarlo con excepciones, `continue-on-error`, skips o allowlists.
-- Fusión normal, limpiar solo worktrees y ramas propios y dejar `main` actualizado.
+- Fusión normal. Después, en la misma sesión:
+  - retirar lo temporal propio de la tanda: worktrees, ramas, clones de base, instancias y carpetas;
+  - dejar `main` local actualizado;
+  - pasar la instancia de pruebas a `main` y comprobar los dos entornos (`docs/sincronizacion-entornos.md`).
 - Agentes/worktrees paralelos solo para tareas independientes, con archivos repartidos de antemano. Un único informe por tanda.
 
 ## Revisión independiente (Claude ↔ Codex)

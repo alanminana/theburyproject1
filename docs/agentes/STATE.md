@@ -1,6 +1,6 @@
 # STATE — estado vigente para el coordinador (Codex)
 
-Última actualización: 2026-12-25, noche (cierre integral: #442, #443 y #444 fusionadas, `main` = `853027df`; tanda T9 de Proveedores, Compras, Cuentas por pagar y Tesorería en curso; plan en `D:\tmp\cierre-integral-20261225\plan-consolidacion.md`, fuera del repositorio)
+Última actualización: 2026-12-25, última hora (cierre integral: #442 a #446 fusionadas, `main` = `4d690538`; dos entornos y tiempo de pruebas en las directivas; plan en `D:\tmp\cierre-integral-20261225\plan-consolidacion.md`, fuera del repositorio)
 Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHub antes de actuar (comandos al final).
 
 ## 1. Reglas vigentes (no negociables)
@@ -47,7 +47,17 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
     - la importación definitiva;
     - Mercado Libre con la cuenta real;
     - el lector de pantalla (NVDA);
-    - la revisión posterior de Codex de #430 a #444.
+    - la revisión posterior de Codex de #430 a #446.
+- **2026-12-25 (última hora)**: T9 fusionada por #445 (`8851297e`) y tiempos de CI por #446 (`4d690538`): el reloj por push bajó de unos 40 a 20 minutos (`docs/ci.md`, «Optimizacion de tiempos»).
+  - Decisión del propietario: **dos entornos permanentes**, desarrollo y pruebas en Windows y producción en el servidor, sin copias sueltas ni desfasadas.
+    - Reglas: AGENTS.md → «Entornos».
+    - Inventario y comprobación: `docs/sincronizacion-entornos.md`, «Los dos entornos».
+    - La instancia de pruebas es la de ngrok (puerto 18787), y ahí se hace la aceptación.
+    - Retirar las previsualizaciones viejas (5288 a 5320, 5340 y 5610), sus worktrees y bases, y las carpetas sueltas espera la autorización del propietario.
+  - Decisión del propietario: **tiempo de pruebas acotado** (AGENTS.md → «Validación»).
+    - La suite completa la corre solo el CI.
+    - La QA visual cubre solo las pantallas cambiadas, con la matriz reducida de `ERP-UI-STANDARD.md` §15.
+    - Ningún comando de prueba pasa de 15 minutos.
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 

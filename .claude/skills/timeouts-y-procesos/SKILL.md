@@ -9,11 +9,11 @@ No ejecutar comandos largos indefinidamente.
 
 ### Reglas generales
 
-1. Si un comando tarda más de lo razonable, detenerlo y diagnosticar.
-2. No repetir el mismo comando largo más de dos veces.
-3. No ejecutar suites completas por defecto.
+1. Ninguna prueba dura más de **15 minutos**: poner el timeout explícito (`timeout` de la herramienta, `--blame-hang-timeout`). Si se pasa, detenerla y diagnosticar.
+2. No relanzar igual un comando largo que falló o se colgó. Primero hay que cambiar algo o tener evidencia de intermitencia. Como máximo, un reintento.
+3. No ejecutar suites completas en local: las corre el CI (AGENTS.md → «Validación», tiempo de pruebas).
 4. Separar validaciones pesadas.
-5. Usar timeouts razonables.
+5. Al planificar, estimar cuánto lleva validar la tanda. Si ese tiempo se duplica, parar e informar al usuario antes de seguir.
 6. No continuar relanzando comandos sin comprender la causa.
 
 ### Si un build o test queda colgado
@@ -35,7 +35,7 @@ Ejecutar por separado:
 4. test unitario filtrado;
 5. test de integración filtrado;
 6. test Playwright focalizado;
-7. suite completa solo en pre-merge o por pedido explícito.
+7. suite completa: en el CI; en local, solo en las excepciones de AGENTS.md → «Validación».
 
 ### Opciones útiles
 

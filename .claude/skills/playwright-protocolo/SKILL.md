@@ -178,7 +178,7 @@ Preferir:
 1. test del caso modificado;
 2. archivo de tests del módulo;
 3. proyecto o navegador necesario;
-4. suite completa solo en pre-merge o por pedido explícito.
+4. suite completa: la corre el CI. En local, solo en las excepciones de AGENTS.md → «Validación». El harness `e2e-js` entero, que tarda menos de un minuto, se corre antes del push si la tanda toca componentes, textos o atributos compartidos.
 
 ### Escritura de tests
 

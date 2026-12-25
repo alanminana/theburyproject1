@@ -388,12 +388,14 @@ propietario remiten a esta tabla; no repiten otra lista.
 
 | Nivel | Cuándo | Anchos |
 |---|---|---|
-| 1. Pantalla completa | Pantalla nueva o rediseñada, cierre de una pantalla, drawer, modal complejo, tabla o navegación responsive | 360x800, 390x844, 768x1024, 1024x720, 1280x720, 1366x768, 1440x900 y 1920x1080; 900x720 si el problema está cerca de un breakpoint |
-| 2. Ajuste acotado | Corrección puntual o cierre de una tanda sobre pantallas ya validadas (regla del propietario del 2026-12-19) | Chromium a 390, 768, 1366 y 1920; Firefox y WebKit solo ante una incompatibilidad concreta y en el CI |
+| 1. Pantalla completa | Pantalla nueva o rediseñada, cierre de una pantalla, drawer, modal complejo, tabla o navegación responsive | Chromium a 390x844, 768x1024, 1366x768 y 1920x1080. 360x800, 900x720, 1024x720, 1280x720 o 1440x900 solo si el problema está cerca de ese ancho |
+| 2. Ajuste acotado | Corrección puntual o cierre de una tanda sobre pantallas ya validadas | Chromium a 390 y 1366. 768 y 1920 solo si el cambio toca la grilla, las columnas, los anchos o un breakpoint |
 | Aceptación | Recorrido del propietario (`docs/cierre-final/aceptacion-propietario.md`, C1-b) | 1440x900, 1366x768, 1024x768 y 390x844, en su navegador |
 
 Las pruebas Playwright versionadas (`playwright.config.js`) son la regresión automática: sus proyectos
 (1366x768, 1280x720, 768x1024, 390x844, 1440x900, 360x740 y 412x915) no reemplazan la QA de esta matriz.
+
+Los anchos se fijaron el 2026-12-19 y se redujeron el 2026-12-25, por pedido del propietario de no gastar tiempo en pruebas sin sentido. La QA visual cubre solo las pantallas que cambió la tanda; las demás no se vuelven a recorrer. Firefox y WebKit se prueban solo en el CI, o ante una incompatibilidad concreta.
 
 Playwright observa, además de responsive: estado vacío, con datos, errores/bloqueos,
 prioridad de acciones, scroll, redundancias visibles, modales, feedback y mobile — no
