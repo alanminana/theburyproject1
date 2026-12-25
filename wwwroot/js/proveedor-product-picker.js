@@ -355,6 +355,14 @@ const ProveedorProductPicker = (() => {
             }
         });
 
+        // Al salir del buscador con Tab (o Mayús+Tab) la lista se cierra: si no, quedaba abierta sobre los botones del
+        // drawer («Guardar cambios»). Sin destino de foco (clic en una opción, que no es enfocable, o en la página) decide
+        // el clic afuera de abajo, para no cerrar la lista antes de que se elija la opción.
+        searchInput.addEventListener('focusout', e => {
+            if (dropdownEl.hidden || !e.relatedTarget || dropdownEl.contains(e.relatedTarget)) return;
+            closeDropdown();
+        });
+
         // Cerrar al click fuera
         document.addEventListener('click', e => {
             if (!containerEl.contains(e.target) && !dropdownEl.contains(e.target)) {

@@ -116,3 +116,34 @@ test('Proveedor: con la lista de productos abierta, el primer Escape cierra la l
     // @ts-ignore
     expect(await page.evaluate(() => window.escapesAlDrawer)).toBe(1);
 });
+
+// F10: con la lista abierta, salir del buscador con Tab la dejaba abierta sobre «Guardar cambios» del drawer.
+test('Proveedor: salir del buscador con Tab cierra la lista de productos; elegir con el mouse sigue funcionando', async ({ page }) => {
+    await page.setContent(`<!doctype html><body>
+        <script type="application/json" id="productos-picker-data">${json([{ id: 1, codigo: 'P1', nombre: 'Producto 1' }, { id: 2, codigo: 'P2', nombre: 'Producto 2' }])}</script>
+        <form><div class="proveedor-product-picker"><div><input class="picker-search-input" aria-label="Buscar producto"><div class="picker-dropdown" hidden></div></div>
+        <div class="picker-chips-container"></div><div class="picker-hidden-inputs"></div></div>
+        <button type="submit" id="guardar">Guardar cambios</button></form></body>`);
+    await page.addScriptTag({ path: JS('shared-ui.js') });
+    await page.addScriptTag({ path: JS('proveedor-product-picker.js') });
+    await page.evaluate(() => {
+        // @ts-ignore
+        window.ProveedorProductPicker.init();
+    });
+    const buscador = page.locator('.picker-search-input');
+    await buscador.fill('Producto');
+    await expect(page.getByRole('listbox')).toBeVisible();
+
+    await buscador.press('Tab');
+    await expect(page.locator('#guardar')).toBeFocused();
+    await expect(page.getByRole('listbox')).toBeHidden();
+    await expect(buscador).toHaveAttribute('aria-expanded', 'false');
+
+    // Shift+Tab vuelve al buscador; al escribir la lista se abre y un clic en una opción la elige (no se cierra antes).
+    await page.keyboard.press('Shift+Tab');
+    await expect(buscador).toBeFocused();
+    await buscador.fill('Producto 2');
+    await page.getByRole('option', { name: /Producto 2/ }).click();
+    await expect(page.locator('input[type="hidden"][name="ProductosSeleccionados"]')).toHaveValue('2');
+    await expect(page.getByRole('listbox')).toBeHidden();
+});

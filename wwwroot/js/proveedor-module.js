@@ -56,8 +56,13 @@
         }
     }
 
+    // autoDismissToasts (shared-ui.js) descarta todos los .toast-msg de la página, incluidos el error y la advertencia:
+    // con uno de ellos a la vista no se llama, para que la persona alcance a leerlo. Solo el aviso de éxito se va solo.
     function initToastDismiss() {
         const ui = getUi();
+        if (document.querySelector('.toast-msg:not(.alert-erp-success)')) {
+            return;
+        }
         if (ui && typeof ui.autoDismissToasts === 'function') {
             ui.autoDismissToasts(4000);
         }

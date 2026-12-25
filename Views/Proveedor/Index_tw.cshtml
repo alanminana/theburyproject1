@@ -15,7 +15,6 @@
     var puedeCrear = User.TienePermiso("proveedores", "create");
     var puedeEditar = User.TienePermiso("proveedores", "update");
     var puedeEliminar = User.TienePermiso("proveedores", "delete");
-    var puedeVerOrdenes = User.TienePermiso("ordenescompra", "view");
 
     // Solo activos es el estado por defecto (un proveedor inactivo no recibe órdenes de compra ni reclamos nuevos):
     // no cuenta como filtro aplicado, y los otros dos estados viajan explícitos.

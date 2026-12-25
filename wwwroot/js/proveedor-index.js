@@ -63,10 +63,7 @@
 
         initAutoFilters();
         initRowNavigation();
-
-        if (window.TheBury && typeof window.TheBury.autoDismissToasts === 'function') {
-            window.TheBury.autoDismissToasts();
-        }
+        // Los avisos los retira initIndex (proveedor-module.js): solo el de éxito, nunca el error ni la advertencia.
     }
 
     if (document.readyState === 'loading') {
