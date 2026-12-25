@@ -172,7 +172,7 @@ public class CalidadDatosHttpTests : IClassFixture<CustomWebApplicationFactory>
     // El aviso de un listado es un botón de su barra de acciones (no un cartel sobre el listado) que lleva a Calidad de datos.
     [Theory]
     [InlineData("/Cliente", EntidadMaestra.Cliente, "cliente-head-actions")]
-    [InlineData("/Proveedor", EntidadMaestra.Proveedor, "sm:flex-row sm:items-center lg:justify-end")]
+    [InlineData("/Proveedor", EntidadMaestra.Proveedor, "proveedores-herramientas")]
     [InlineData("/Catalogo", EntidadMaestra.Producto, "inv-card__actions")]
     public async Task Listado_ElAvisoEsUnBotonDeLaBarraDeAcciones_QueLlevaACalidadDeDatos(string url, EntidadMaestra entidad, string barra)
     {
