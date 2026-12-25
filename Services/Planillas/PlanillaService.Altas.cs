@@ -293,7 +293,7 @@ namespace TheBuryProject.Services.Planillas
             }
 
             await _auditoria.RegistrarEventoAsync(PlanillasUi.ModuloDe(entidad), "importar", entidad.ToString(),
-                $"Aplicó la planilla de altas {loteId}: {CalidadDatosUi.Cantidad(entidad, filas.Count)} creados.");
+                $"Aplicó la planilla de altas {loteId}: {CalidadDatosUi.Cantidad(entidad, filas.Count)} {CalidadDatosUi.Concordar(entidad, filas.Count == 1 ? "creado" : "creados", filas.Count == 1 ? "creada" : "creadas")}.");
             return (await _db.ImportacionLotes.AsNoTracking().FirstAsync(l => l.Id == loteId, sinCorte), null);
         }
 
@@ -721,7 +721,7 @@ namespace TheBuryProject.Services.Planillas
                         }
                         fila.Clave = Celda("Codigo");
                         fila.ClaveUnica = fila.Clave.ToUpperInvariant();
-                        fila.Nombre = Recortar($"{Celda("Codigo")} {Celda("Nombre")}".Trim(), 200);
+                        fila.Nombre = Recortar(Celda("Nombre").Length > 0 ? Celda("Nombre") : Celda("Codigo"), 200);
                         break;
 
                     case EntidadMaestra.Marca:
@@ -732,7 +732,7 @@ namespace TheBuryProject.Services.Planillas
                         };
                         fila.Clave = Celda("Codigo");
                         fila.ClaveUnica = fila.Clave.ToUpperInvariant();
-                        fila.Nombre = Recortar($"{Celda("Codigo")} {Celda("Nombre")}".Trim(), 200);
+                        fila.Nombre = Recortar(Celda("Nombre").Length > 0 ? Celda("Nombre") : Celda("Codigo"), 200);
                         break;
 
                     case EntidadMaestra.Proveedor:
@@ -767,7 +767,7 @@ namespace TheBuryProject.Services.Planillas
                         formulario = InterpretarProducto(fila, refs, Celda, Opcional, Error);
                         fila.Clave = Celda("Codigo");
                         fila.ClaveUnica = fila.Clave.ToUpperInvariant();
-                        fila.Nombre = Recortar($"{Celda("Codigo")} {Celda("Nombre")}".Trim(), 200);
+                        fila.Nombre = Recortar(Celda("Nombre").Length > 0 ? Celda("Nombre") : Celda("Codigo"), 200);
                         break;
 
                     default:
@@ -1141,7 +1141,8 @@ namespace TheBuryProject.Services.Planillas
         /// órdenes de compra, créditos, pagos, movimientos de stock, documentos, listas de precios, unidades, productos…). Se recorren
         /// las claves foráneas del modelo, así un uso nuevo queda cubierto sin tocar esto. Un movimiento (venta, compra, crédito…) cuenta
         /// aunque se haya dado de baja: es historia. Un maestro dado de baja (un producto de la categoría) ya no cuenta, como en la baja
-        /// por pantalla. Una subcategoría creada por la misma planilla no cuenta como uso de su categoría.
+        /// por pantalla. Una subcategoría creada por la misma planilla no cuenta como uso de su categoría. Lo que el sistema genera solo
+        /// (<see cref="Derivadas"/>) tampoco: si no, un producto nuevo, que nace sin stock, no se podría deshacer nunca.
         /// </summary>
         private async Task<List<(int Id, string Motivo)>> UsosAsync(
             EntidadMaestra entidad, IReadOnlyCollection<int> ids, IReadOnlyCollection<int> delLote, CancellationToken ct)
@@ -1153,7 +1154,8 @@ namespace TheBuryProject.Services.Planillas
             foreach (var fk in principal.GetReferencingForeignKeys())
             {
                 var dependiente = fk.DeclaringEntityType;
-                if (dependiente.IsOwned() || dependiente.HasSharedClrType || fk.Properties.Count != 1 || !fk.PrincipalKey.IsPrimaryKey())
+                if (dependiente.IsOwned() || dependiente.HasSharedClrType || fk.Properties.Count != 1 || !fk.PrincipalKey.IsPrimaryKey()
+                    || Derivadas.Contains(dependiente.ClrType))
                     continue;
                 var propiedad = fk.Properties[0];
                 if ((Nullable.GetUnderlyingType(propiedad.ClrType) ?? propiedad.ClrType) != typeof(int))
@@ -1195,6 +1197,13 @@ namespace TheBuryProject.Services.Planillas
                     .Where(r => !excluir.Contains(r.Id)).Select(r => r.Clave).Distinct().ToList();
             return usados.Where(v => v != null).Select(v => (int)(object)v!).ToList();
         }
+
+        /// <summary>
+        /// Registros que el sistema crea solo y que no son uso de negocio: la alerta de stock agotado que recibe todo producto nuevo.
+        /// Dado de baja el producto, su alerta deja de mostrarse (el listado de alertas excluye los productos dados de baja), como en la
+        /// baja por pantalla.
+        /// </summary>
+        private static readonly HashSet<Type> Derivadas = [typeof(AlertaStock)];
 
         private static bool EsMaestro(Type tipo) =>
             tipo == typeof(Categoria) || tipo == typeof(Marca) || tipo == typeof(Proveedor) || tipo == typeof(Producto) || tipo == typeof(Cliente);

@@ -57,7 +57,7 @@ Qué son, permisos y garantías: [README.md](README.md). Cada columna de cada pl
 
 1. Abrir la planilla creada desde «Tus planillas anteriores» (columna «Planilla»: Dar de alta).
 2. Tocar «Deshacer la planilla» y confirmar. Se da de baja todo lo que creó la planilla. El botón aparece solo con «Eliminar» del maestro.
-3. Si alguno ya se usó (una venta, una compra, stock, un crédito, productos de una categoría o marca…), no se da de baja nada. La pantalla lista cada registro que lo impide y por qué. Lo usado se da de baja desde su pantalla, si corresponde; después se puede volver a intentar.
+3. Si alguno ya se usó (una venta, una compra, stock, un crédito, productos de una categoría o marca…), no se da de baja nada. La alerta de stock agotado que el sistema genera solo para un producto nuevo no cuenta como uso. La pantalla lista cada registro que lo impide y por qué. Lo usado se da de baja desde su pantalla, si corresponde; después se puede volver a intentar.
 4. Una planilla deshecha queda «Deshecha», en su pantalla y en «Tus planillas anteriores».
 
 ## Deshacer «Cambiar datos»

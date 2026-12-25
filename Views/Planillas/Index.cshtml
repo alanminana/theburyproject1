@@ -85,7 +85,7 @@
         <section class="card-erp-panel p-6" aria-labelledby="planillas-alta" data-planilla-alta>
             <h2 id="planillas-alta" class="text-lg font-bold mb-3">Dar de alta con una planilla</h2>
             <p class="mb-6">
-                Para cargar muchos @plural nuevos de una vez, uno por fila. Solo crea registros nuevos: si uno ya existe, esa fila no se
+                Para cargar @CalidadDatosUi.Concordar(Model.Entidad, "muchos", "muchas") @plural @CalidadDatosUi.Concordar(Model.Entidad, "nuevos", "nuevas") de una vez, @CalidadDatosUi.Concordar(Model.Entidad, "uno", "una") por fila. Solo crea registros nuevos: si uno ya existe, esa fila no se
                 crea y no se cambia el que ya estaba.
             </p>
             @if (altaDolarizada)
@@ -106,7 +106,7 @@
                         </p>
                     </li>
                     <li>
-                        <p class="planilla-pasos__titulo">Completá @(plural) nuevos, uno por fila</p>
+                        <p class="planilla-pasos__titulo">Completá @(plural) @CalidadDatosUi.Concordar(Model.Entidad, "nuevos", "nuevas"), @CalidadDatosUi.Concordar(Model.Entidad, "uno", "una") por fila</p>
                         <p>Desde la fila 2. Estas columnas son obligatorias:</p>
                         <ul class="planilla-columnas" aria-label="Columnas obligatorias">
                             @foreach (var columna in obligatorias)

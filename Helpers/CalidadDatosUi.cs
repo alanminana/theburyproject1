@@ -36,8 +36,11 @@ public static class CalidadDatosUi
     };
 
     /// <summary>«todos los clientes», «todas las marcas».</summary>
-    public static string Todos(EntidadMaestra entidad) =>
-        (entidad is EntidadMaestra.Categoria or EntidadMaestra.Marca ? "todas las " : "todos los ") + Plural(entidad).ToLowerInvariant();
+    public static string Todos(EntidadMaestra entidad) => Concordar(entidad, "todos los ", "todas las ") + Plural(entidad).ToLowerInvariant();
+
+    /// <summary>La forma que concuerda con el maestro: categorías y marcas son femeninas («2 creadas»), el resto masculino.</summary>
+    public static string Concordar(EntidadMaestra? entidad, string masculino, string femenino) =>
+        entidad is EntidadMaestra.Categoria or EntidadMaestra.Marca ? femenino : masculino;
 
     public static string Cantidad(EntidadMaestra entidad, int cantidad) => (entidad, cantidad == 1) switch
     {

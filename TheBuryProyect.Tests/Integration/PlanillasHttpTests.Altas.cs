@@ -349,6 +349,14 @@ public partial class PlanillasHttpTests
         var loteProducto = await CrearConPlanillaAsync(client, EntidadMaestra.Producto, FilaAlta(EntidadMaestra.Producto, ("Codigo", codigo),
             ("Nombre", "Producto " + codigo), ("Categoria", categoria), ("Marca", marca), ("Alicuota", "IVA_10_5"), ("PrecioVenta", "100")));
 
+        // El producto nace sin stock y el sistema le genera la alerta de agotado: no es un uso y no frena el deshacer.
+        var productoId = Assert.Single(await CreadosAsync(loteProducto));
+        await CambiarAsync(async db => db.AlertasStock.Add(new AlertaStock
+        {
+            ProductoId = productoId, Tipo = TipoAlertaStock.StockAgotado, Prioridad = PrioridadAlerta.Critica, Estado = EstadoAlerta.Pendiente,
+            Mensaje = "Agotado", StockActual = 0, StockMinimo = 0, FechaAlerta = DateTime.UtcNow, NotificacionUrgente = true,
+        }));
+
         // Primero lo último: deshecho el producto (sin uso), la categoría ya no tiene productos y se deshace.
         Assert.Contains("Se deshizo la planilla", await PaginaAsync(client, (await PostAsync(client, "DeshacerAlta", loteProducto, EntidadMaestra.Producto)).Headers.Location!.OriginalString));
         Assert.Contains("Se deshizo la planilla", await PaginaAsync(client, (await PostAsync(client, "DeshacerAlta", loteCategoria, EntidadMaestra.Categoria)).Headers.Location!.OriginalString));

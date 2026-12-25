@@ -27,12 +27,12 @@
     var (estado, claseEstado) = CalidadDatosUi.EstadoCorreccion(lote.Estado);
     var subida = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(lote.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
     var cantidad = CalidadDatosUi.Cantidad(Model.Entidad, paraCrear.Count);
-    var confirmar = $"Se van a crear {cantidad} tal como se ve en esta página. Va todo junto: si algo cambió desde la vista previa, no se crea ninguno.";
+    var confirmar = $"Se van a crear {cantidad} tal como se ve en esta página. Va todo junto: si algo cambió desde la vista previa, no se crea nada.";
     var deshacer = new DeshacerPlanillaVista(lote.Id, lote.Estado, Model.Deshacer, "DeshacerAlta",
         Puede: PlanillasUi.PuedeDeshacerAltas(User, Model.Entidad),
         Confirmar: $"Se van a dar de baja {CalidadDatosUi.Cantidad(Model.Entidad, lote.Creados)} que creó esta planilla. "
-            + "Va todo junto: si alguno ya se usó, no se da de baja ninguno.",
-        Explicacion: $"Deshacerla da de baja lo que creó. Si alguno ya se usó (por ejemplo, en una venta, una compra o un producto), no "
+            + "Va todo junto: si algún registro ya se usó, no se da de baja nada.",
+        Explicacion: $"Deshacerla da de baja lo que creó. Si algún registro ya se usó (por ejemplo, en una venta, una compra o un producto), no "
             + "se deshace nada: abajo vas a ver cuáles, para darlos de baja desde su pantalla si hace falta.");
 
     var columnaClave = Model.Entidad switch
@@ -89,7 +89,7 @@
         </p>
 
         <ul class="planilla-resumen" aria-label="Resumen">
-            <li><strong>@paraCrear.Count.ToString("N0")</strong> @(pendiente ? "para crear" : descartada ? "descartados" : paraCrear.Count == 1 ? "creado" : "creados")</li>
+            <li><strong>@paraCrear.Count.ToString("N0")</strong> @(pendiente ? "para crear" : CalidadDatosUi.Concordar(Model.Entidad, descartada ? "descartados" : paraCrear.Count == 1 ? "creado" : "creados", descartada ? "descartadas" : paraCrear.Count == 1 ? "creada" : "creadas"))</li>
             <li><strong>@rechazadas.Count.ToString("N0")</strong> @(rechazadas.Count == 1 ? "no se puede crear" : "no se pueden crear")</li>
         </ul>
 

@@ -44,7 +44,7 @@ Se entra desde las Planillas de cada maestro (`/Planillas?entidad=<maestro>`), t
 
 | Planilla | Qué hace | Cuándo se rechaza entera |
 |---|---|---|
-| Dar de alta (Q-14) | Da de baja (baja lógica, con el `DeleteAsync` de cada servicio) todo lo que creó, en una transacción | Si cualquiera de los registros ya se usó: ventas, compras, movimientos de stock, créditos, productos de una categoría o marca, etc. La pantalla lista cuáles lo impiden y por qué. Un registro hijo que ya se dio de baja (por ejemplo un producto borrado) no frena a su categoría o marca |
+| Dar de alta (Q-14) | Da de baja (baja lógica, con el `DeleteAsync` de cada servicio) todo lo que creó, en una transacción | Si cualquiera de los registros ya se usó: ventas, compras, movimientos de stock, créditos, productos de una categoría o marca, etc. La pantalla lista cuáles lo impiden y por qué. Un registro hijo que ya se dio de baja (por ejemplo un producto borrado) no frena a su categoría o marca, ni la alerta de stock agotado que el sistema genera solo para todo producto nuevo |
 | Cambiar datos (Q-36) | Vuelve cada registro a los datos de antes de la planilla, con el servicio del maestro, en una transacción | Si cualquier fila cambió después de aplicar la planilla (el valor de hoy no es el que dejó la planilla), si el registro se dio de baja o si el valor de antes ya no pasa las validaciones de hoy. Lista las filas y las columnas |
 
 - No hay deshacer parcial ni forzado. Un rechazo no cambia nada y queda guardado en la planilla (los primeros 200 motivos y el total) para verlo después.

@@ -10,18 +10,20 @@
             return l.Estado switch
             {
                 EstadoImportacionLote.Descartado => "No se creó nada",
-                EstadoImportacionLote.Deshecho => $"{l.Creados:N0} {(l.Creados == 1 ? "creado y dado de baja" : "creados y dados de baja")}",
+                EstadoImportacionLote.Deshecho => $"{l.Creados:N0} " + CalidadDatosUi.Concordar(l.Entidad,
+                    l.Creados == 1 ? "creado y dado de baja" : "creados y dados de baja", l.Creados == 1 ? "creada y dada de baja" : "creadas y dadas de baja"),
                 EstadoImportacionLote.Simulado or EstadoImportacionLote.EnCurso =>
                     (l.Creados > 0 ? $"{l.Creados:N0} para crear" : "Nada para crear") + (otras > 0 ? $", {otras:N0} con errores" : ""),
-                _ => $"{l.Creados:N0} {(l.Creados == 1 ? "creado" : "creados")}",
+                _ => $"{l.Creados:N0} " + CalidadDatosUi.Concordar(l.Entidad, l.Creados == 1 ? "creado" : "creados", l.Creados == 1 ? "creada" : "creadas"),
             };
+        var uno = l.Modificados == 1;
         var hechos = l.Tipo == TipoImportacionLote.Correccion
-            ? (l.Modificados == 1 ? "corregido" : "corregidos")
-            : (l.Modificados == 1 ? "cambiado" : "cambiados");
+            ? CalidadDatosUi.Concordar(l.Entidad, uno ? "corregido" : "corregidos", uno ? "corregida" : "corregidas")
+            : CalidadDatosUi.Concordar(l.Entidad, uno ? "cambiado" : "cambiados", uno ? "cambiada" : "cambiadas");
         return l.Estado switch
         {
             EstadoImportacionLote.Descartado => "No se cambió nada",
-            EstadoImportacionLote.Deshecho => $"{l.Modificados:N0} {hechos} y vueltos atrás",
+            EstadoImportacionLote.Deshecho => $"{l.Modificados:N0} {hechos} y " + CalidadDatosUi.Concordar(l.Entidad, uno ? "vuelto atrás" : "vueltos atrás", uno ? "vuelta atrás" : "vueltas atrás"),
             EstadoImportacionLote.Simulado or EstadoImportacionLote.EnCurso =>
                 (l.Modificados > 0 ? $"{l.Modificados:N0} para cambiar" : "Nada para cambiar") + (otras > 0 ? $", {otras:N0} con errores" : ""),
             _ => $"{l.Modificados:N0} {hechos}" + (otras > 0 ? $", {otras:N0} sin aplicar" : ""),
