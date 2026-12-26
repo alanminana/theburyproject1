@@ -6771,6 +6771,31 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "Planillas.AplicarStock:POST",
+    "controller": "Planillas",
+    "accion": "AplicarStock",
+    "verbo": "POST",
+    "ruta": "/Planillas/AplicarStock",
+    "permisos": [
+      "movimientos.create"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "Planillas.ConfirmarLista:POST",
     "controller": "Planillas",
     "accion": "ConfirmarLista",
@@ -6892,6 +6917,31 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "Planillas.DescartarStock:POST",
+    "controller": "Planillas",
+    "accion": "DescartarStock",
+    "verbo": "POST",
+    "ruta": "/Planillas/DescartarStock",
+    "permisos": [
+      "movimientos.create"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "Planillas.Deshacer:POST",
     "controller": "Planillas",
     "accion": "Deshacer",
@@ -6945,6 +6995,31 @@
     "ruta": "/Planillas/DeshacerPrecios",
     "permisos": [
       "precios.importar"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Planillas.DeshacerStock:POST",
+    "controller": "Planillas",
+    "accion": "DeshacerStock",
+    "verbo": "POST",
+    "ruta": "/Planillas/DeshacerStock",
+    "permisos": [
+      "movimientos.create"
     ],
     "rolesRequeridos": [],
     "consumes": "",
@@ -7051,6 +7126,31 @@
     "ruta": "/Planillas/SubirPrecios",
     "permisos": [
       "precios.importar"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "archivo",
+        "tipo": "IFormFile",
+        "fuente": "FormFile"
+      },
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Planillas.SubirStock:POST",
+    "controller": "Planillas",
+    "accion": "SubirStock",
+    "verbo": "POST",
+    "ruta": "/Planillas/SubirStock",
+    "permisos": [
+      "movimientos.create"
     ],
     "rolesRequeridos": [],
     "consumes": "",

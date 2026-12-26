@@ -304,6 +304,9 @@ namespace TheBuryProject.Services.Planillas
         private async Task<(AccionImportacionItem Accion, string? Mensaje)> AplicarFilaStockAsync(
             int loteId, ImportacionLoteItem item, string? usuario, CancellationToken ct)
         {
+            // Lo primero, antes de leer el producto: una conversión de moneda no se intercala entre el control del stock y el
+            // ajuste (el del ajuste, anidado, no hace nada). Es por fila, para no frenar una conversión durante toda la planilla.
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_db, ct);
             _db.ChangeTracker.Clear();
             if (item.EntidadId is not { } id || DetalleStock(item).Cambio is not { } cambio)
                 return (AccionImportacionItem.SinCambios, null);
@@ -423,6 +426,8 @@ namespace TheBuryProject.Services.Planillas
         /// <summary>Vuelve un producto al stock de antes de la planilla. Devuelve por qué no se pudo, o null si se deshizo.</summary>
         private async Task<string?> DeshacerFilaStockAsync(int loteId, int productoId, string? usuario, CancellationToken ct)
         {
+            // Como al aplicar: el bloqueo de precios antes de cualquier lectura.
+            await using var precios = await Moneda.MonedaBloqueo.AsegurarPreciosAsync(_db, ct);
             _db.ChangeTracker.Clear();
             var requestId = RequestIdStock(loteId, productoId, deshacer: true);
             if (await _db.MovimientosStock.IgnoreQueryFilters().AnyAsync(m => m.RequestId == requestId, ct))
