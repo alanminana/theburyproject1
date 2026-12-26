@@ -51,7 +51,12 @@ public enum TipoImportacionLote
     /// <summary>Planilla de los precios de una lista (PLA-002): arma un lote de precios que sigue su circuito de aprobación.</summary>
     PreciosLista = 5,
     /// <summary>Planilla de altas de un maestro (PLA-003): crea registros nuevos, todo junto o nada, y se puede deshacer (Q-14).</summary>
-    Alta = 6
+    Alta = 6,
+    /// <summary>
+    /// Planilla de stock contado de productos (stock inicial): cada fila con diferencia es un ajuste de stock; se deshace solo en los
+    /// productos que no tuvieron movimientos después.
+    /// </summary>
+    StockInicial = 7
 }
 
 public enum EstadoImportacionLote

@@ -1,0 +1,80 @@
+@model TheBuryProject.Services.Planillas.PlanillaStockViewModel
+@using Microsoft.AspNetCore.WebUtilities
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.Planillas
+@{
+    ViewData["Title"] = "Cargar el stock contado";
+    ViewData["ControladorDelMenu"] = PlanillasUi.ControladorDelListado(EntidadMaestra.Producto);
+    ViewData["MetaDescription"] = "Cargar el stock contado de muchos productos con una planilla.";
+
+    var cantidad = CalidadDatosUi.Cantidad(EntidadMaestra.Producto, Model.Registros);
+    var filtrado = Model.Filtrado.Count > 0 ? $" ({string.Join(", ", Model.Filtrado)})" : "";
+    string Enlace(FormatoPlanilla formato) => QueryHelpers.AddQueryString(Url.Action("DescargarStock", "Planillas")!,
+        new Dictionary<string, string?>(Model.Ruta) { ["formato"] = formato.ToString() });
+
+    var entra = Model.Registros > 0 && Model.Registros <= PlanillaService.MaximoFilas;
+    var pasos = new PlanillaPasosVista(
+        EntidadMaestra.Producto,
+        UrlExcel: entra ? Enlace(FormatoPlanilla.Excel) : null,
+        UrlCsv: entra ? Enlace(FormatoPlanilla.Csv) : null,
+        SinDescarga: Model.Registros == 0
+            ? "No hay productos activos en lo filtrado: volvé al listado y cambiá el filtro."
+            : $"Son más de {PlanillaService.MaximoFilas:N0} productos: volvé al listado y filtrá (por ejemplo, por categoría) para cargar menos de una vez.",
+        TituloCambiar: "Escribí lo que contaste",
+        Verbo: "completá",
+        Columnas: [PlanillaService.EncabezadoStockContado],
+        Controlador: "Planillas",
+        AccionSubir: "SubirStock",
+        MaximoEnTexto: PerfilPlanilla.Datos.MaximoEnTexto,
+        Id: "planilla-stock");
+    var anteriores = new PlanillasAnterioresVista(Model.Anteriores, "Planillas", "LoteStock");
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/planillas.css" asp-append-version="true" />
+}
+
+<div id="planillas-stock" class="erp-legible planillas-page">
+    <header class="erp-encabezado">
+        <div class="erp-encabezado__texto">
+            <h1 class="erp-encabezado__titulo">Cargar el stock contado</h1>
+        </div>
+        <div class="erp-encabezado__acciones">
+            <a class="btn-erp-ghost" href="@Model.VolverUrl">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                @Model.VolverTexto
+            </a>
+        </div>
+    </header>
+
+    @if (TempData["Success"] is string exito)
+    {
+        <div class="alert-erp alert-erp-success" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <span>@exito</span>
+        </div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert-erp alert-erp-error" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <span>@error</span>
+        </div>
+    }
+
+    <section class="card-erp-panel p-6" aria-labelledby="stock-cargar">
+        <h2 id="stock-cargar" class="text-lg font-bold mb-3">El stock de muchos productos de una vez</h2>
+        <p class="mb-2">
+            La planilla trae <strong>@cantidad</strong>, lo que muestra el listado@(filtrado), con su stock de hoy.
+        </p>
+        <p class="mb-6">
+            Escribí cuántas unidades contaste de cada uno: el producto queda con ese stock y la diferencia se registra como un ajuste de
+            stock. Antes de cargar nada vas a ver la diferencia de cada producto. Después se puede deshacer en los productos que no
+            tuvieron otro movimiento.
+        </p>
+        <partial name="_PlanillaPasos" model="pasos" />
+    </section>
+
+    <partial name="_PlanillasAnteriores" model="anteriores" />
+</div>

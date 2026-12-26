@@ -101,6 +101,19 @@ Listas de precios › la planilla de una lista: el precio de cada producto en es
 | Quitar de la lista | No (vacía: no cambia) | Texto | SI, NO | SI: el producto sale de la lista y se vende al precio base (dejá vacío «Precio nuevo»). NO: queda como está. |
 | Control (no modificar) | Sí, tal como se bajó | Firma del ERP |  | La firma de la fila: identifica el registro y lo que valía al bajarla. En Excel está oculta. |
 
+## Cargar el stock contado
+
+Planillas de productos › «Cargar el stock»: el stock contado de los productos activos. El producto queda con lo contado y la diferencia se registra como un ajuste de stock, fila por fila.
+
+| Columna | Obligatoria | Formato | Valores válidos | Notas |
+|---|---|---|---|---|
+| Id | Referencia | Número entero |  | De referencia: no la cambies. |
+| Código | Referencia | Texto |  | De referencia. En el CSV podés agregar una fila al final con solo el código y el stock contado: el producto se busca por su código. |
+| Producto | Referencia | Texto |  | De referencia: no la cambies. |
+| Stock actual | Referencia | Número entero |  | De referencia: el stock que tenía el producto al descargar la planilla. |
+| Stock contado | No (vacía: no cambia) | Número entero |  | Las unidades que contaste: un número entero, 0 o más. El producto queda con ese stock y se registra la diferencia como un ajuste de stock. Vacía: el stock no cambia. |
+| Control (no modificar) | Sí, tal como se bajó | Firma del ERP |  | La firma de la fila: identifica el registro y lo que valía al bajarla. En Excel está oculta. |
+
 ## Dar de alta
 
 Planillas de cada maestro › «Dar de alta con una planilla»: se baja vacía, un registro nuevo por fila, todo junto o nada. Un código, CUIT o documento que ya existe es un conflicto en su fila (la planilla no modifica lo que ya existe). La planilla de las filas para corregir trae al final «Qué hay que corregir», que al subirla no se lee.

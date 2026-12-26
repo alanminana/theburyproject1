@@ -1,0 +1,165 @@
+@model TheBuryProject.Services.Planillas.LoteStockViewModel
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.Planillas
+@{
+    var lote = Model.Lote;
+    var filas = new PlanillaFilasVista(EntidadMaestra.Producto, lote.Estado, Model.Filas, SiempreConCalidad: false);
+    var pendiente = filas.Pendiente;
+    var descartada = filas.Descartada;
+    var previa = filas.Previa;
+    var aCambiar = filas.ACambiar;
+    var noSeAplican = filas.NoSeAplican;
+    var deshecha = lote.Estado == EstadoImportacionLote.Deshecho;
+    ViewData["Title"] = "Planilla de stock";
+    ViewData["ControladorDelMenu"] = PlanillasUi.ControladorDelListado(EntidadMaestra.Producto);
+    ViewData["MetaDescription"] = "Qué stock carga una planilla antes de aplicarla, y su resultado.";
+
+    var titulo = deshecha
+        ? "Planilla deshecha: volvió el stock anterior"
+        : lote.Estado switch
+        {
+            EstadoImportacionLote.Simulado => "Revisá las diferencias antes de cargarlas",
+            EstadoImportacionLote.Descartado => "Planilla descartada: no se cargó ningún stock",
+            _ => "Resultado de la planilla",
+        };
+    var (estado, claseEstado) = CalidadDatosUi.EstadoCorreccion(lote.Estado);
+    var subida = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(lote.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
+    var productos = CalidadDatosUi.Cantidad(EntidadMaestra.Producto, aCambiar.Count);
+    string Unidades(decimal cantidad) => cantidad == 1 ? "1 unidad" : $"{cantidad:#,##0.##} unidades";
+
+    var confirmar = $"Se va a cargar el stock contado de {productos} tal como se ve en esta página. Cada producto queda con lo que "
+        + "contaste. Si el stock de alguno cambió desde que subiste la planilla, ese no se carga.";
+    var deshacer = new DeshacerPlanillaVista(
+        lote.Id, lote.Estado, Model.Deshacer, "DeshacerStock",
+        Puede: PlanillasUi.PuedeCargarStock(User),
+        Confirmar: $"Vuelve el stock que tenían {productos} antes de la planilla. Los que tuvieron otro movimiento después (una venta, "
+                   + "una compra u otro ajuste) no se tocan: quedan listados para corregirlos a mano.",
+        Explicacion: "Deshacerla vuelve cada producto al stock que tenía antes, con otro ajuste de stock. Si un producto tuvo otro "
+                     + "movimiento después, ese no se deshace.");
+    var omitidos = deshecha && Model.Deshacer is { TotalBloqueos: > 0 } resumen ? resumen : null;
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/planillas.css" asp-append-version="true" />
+}
+
+<div id="planillas-lote-stock" class="erp-legible planillas-page">
+    <header class="erp-encabezado">
+        <div class="erp-encabezado__texto">
+            <h1 class="erp-encabezado__titulo">Planilla de stock</h1>
+        </div>
+        <div class="erp-encabezado__acciones">
+            <a class="btn-erp-ghost" asp-action="Stock">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                Volver a cargar el stock
+            </a>
+        </div>
+    </header>
+
+    @if (TempData["Success"] is string exito)
+    {
+        <div class="alert-erp alert-erp-success" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <span>@exito</span>
+        </div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert-erp alert-erp-error" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <span>@error</span>
+        </div>
+    }
+
+    <section class="card-erp-panel p-6" aria-labelledby="lote-titulo">
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+            <h2 id="lote-titulo" class="text-lg font-bold">@titulo</h2>
+            <span class="@claseEstado">@estado</span>
+        </div>
+        <p class="mb-4">
+            «@(string.IsNullOrWhiteSpace(lote.ArchivoNombre) ? "planilla" : lote.ArchivoNombre)»,
+            subida el @subida.ToString("dd/MM/yyyy") a las @subida.ToString("HH:mm").
+        </p>
+
+        <ul class="planilla-resumen" aria-label="Resumen">
+            <li><strong>@aCambiar.Count.ToString("N0")</strong> @(pendiente ? "para cargar" : descartada ? (aCambiar.Count == 1 ? "carga descartada" : "cargas descartadas") : (aCambiar.Count == 1 ? "cargado" : "cargados"))</li>
+            <li><strong>@noSeAplican.Count.ToString("N0")</strong> @(previa ? "con errores" : noSeAplican.Count == 1 ? "no se aplicó" : "no se aplicaron")</li>
+            <li><strong>@filas.SinCambios.ToString("N0")</strong> sin cambios</li>
+        </ul>
+
+        @if (aCambiar.Count > 0)
+        {
+            <p class="mt-3">
+                En total @(pendiente ? "se suman" : descartada ? "se iban a sumar" : "se sumaron") <strong>@Unidades(Model.Suben)</strong>
+                y @(pendiente ? "se restan" : descartada ? "se iban a restar" : "se restaron") <strong>@Unidades(Model.Bajan)</strong>.
+            </p>
+        }
+        @if (Model.ConNumeroSerie > 0)
+        {
+            <p class="mt-3">
+                @(Model.ConNumeroSerie == 1 ? "1 de estos productos pide" : $"{Model.ConNumeroSerie:N0} de estos productos piden") número de serie:
+                el stock que se carga queda sin números de serie, como en un ajuste de stock.
+            </p>
+        }
+
+        @if (pendiente)
+        {
+            <div class="flex flex-wrap gap-3 mt-6">
+                @if (aCambiar.Count > 0)
+                {
+                    <form asp-action="AplicarStock" asp-route-id="@lote.Id" method="post" data-prevent-double-submit
+                          data-confirm-tone="primary" data-confirm-title="Cargar el stock contado" data-confirm-label="Cargar"
+                          data-confirm="@confirmar">
+                        <button type="submit" class="btn-erp-primary">
+                            <span class="material-symbols-outlined" aria-hidden="true">check</span>
+                            Cargar el stock de @productos
+                        </button>
+                    </form>
+                }
+                <form asp-action="DescartarStock" asp-route-id="@lote.Id" method="post" data-prevent-double-submit>
+                    <button type="submit" class="btn-erp-ghost">Descartar la planilla</button>
+                </form>
+            </div>
+            @if (aCambiar.Count == 0)
+            {
+                <p class="mt-3">La planilla no trae ninguna diferencia para cargar. Escribí lo que contaste en «@PlanillaService.EncabezadoStockContado» y subila de nuevo.</p>
+            }
+            else if (noSeAplican.Count > 0)
+            {
+                <p class="mt-3">
+                    Las filas con errores no se cargan; las demás, sí. Si querés cargarlas también, corregilas en la planilla y subila de
+                    nuevo antes de cargar.
+                </p>
+            }
+        }
+        else if (aCambiar.Count > 0 && lote.Estado is EstadoImportacionLote.Aplicado or EstadoImportacionLote.Deshecho)
+        {
+            <partial name="_DeshacerPlanilla" model="deshacer" />
+            @if (omitidos != null)
+            {
+                <div class="alert-erp alert-erp-warning mt-4">
+                    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                    <div>
+                        <p>
+                            @(omitidos.TotalBloqueos == 1 ? "Este producto no se deshizo:" : $"Estos {omitidos.TotalBloqueos:N0} productos no se deshicieron:")
+                            si hace falta, corregilos a mano desde Movimientos de stock.
+                        </p>
+                        <ul class="list-disc pl-5 mt-2">
+                            @foreach (var bloqueo in omitidos.Bloqueos)
+                            {
+                                <li>Fila @bloqueo.Fila: @bloqueo.Motivo</li>
+                            }
+                        </ul>
+                        @if (omitidos.TotalBloqueos > omitidos.Bloqueos.Count)
+                        {
+                            <p class="mt-2">Y @((omitidos.TotalBloqueos - omitidos.Bloqueos.Count).ToString("N0")) más.</p>
+                        }
+                    </div>
+                </div>
+            }
+        }
+    </section>
+
+    <partial name="_PlanillaFilas" model="filas" />
+</div>

@@ -108,6 +108,14 @@ namespace TheBuryProject.Services.Planillas
             PuedeBajar(usuario, EntidadMaestra.Producto) && PuedeVerCosto(usuario)
             && usuario.TienePermiso("precios", "importar") && usuario.TienePermiso("precios", "simulate");
 
+        /// <summary>
+        /// La planilla de stock contado: es el ajuste de stock de muchos productos, así que exige lo mismo que el ajuste de su pantalla
+        /// (Movimientos de stock: «Ver» y «Crear»). Trae código, nombre y stock, lo mismo que esa pantalla muestra. Deshacerla es otro
+        /// ajuste: el mismo permiso.
+        /// </summary>
+        public static bool PuedeCargarStock(ClaimsPrincipal usuario) =>
+            usuario.TienePermiso("movimientos", "view") && usuario.TienePermiso("movimientos", "create");
+
         /// <summary>El controlador del listado del maestro: el menú marca ese módulo en las pantallas de Planillas.</summary>
         public static string ControladorDelListado(EntidadMaestra entidad) => entidad switch
         {

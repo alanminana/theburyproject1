@@ -521,7 +521,8 @@ namespace TheBuryProject.Services.Planillas
         /// <summary>El último intento de deshacer la planilla, si hubo (lo guarda <see cref="ImportacionLote.Resumen"/>).</summary>
         public static ResumenDeshacer? ResumenDeshacerDe(ImportacionLote lote)
         {
-            if (lote.Tipo is not (TipoImportacionLote.Alta or TipoImportacionLote.Modificacion) || string.IsNullOrWhiteSpace(lote.Resumen))
+            if (lote.Tipo is not (TipoImportacionLote.Alta or TipoImportacionLote.Modificacion or TipoImportacionLote.StockInicial)
+                || string.IsNullOrWhiteSpace(lote.Resumen))
                 return null;
             try
             {

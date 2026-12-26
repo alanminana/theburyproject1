@@ -51,6 +51,10 @@ namespace TheBuryProject.Services.Planillas
             Seccion(md, null, PlanillaService.ColumnasLista.Select(c => Fila(
                 c, Formato(c.Tipo), c.Lista == null ? string.Empty : Valores(c.Lista, siNo.ValoresLista(c.Lista, new ContextoCorreccion())))));
 
+            md.Append("\n## Cargar el stock contado\n\nPlanillas de productos › «Cargar el stock»: el stock contado de los productos activos. ");
+            md.Append("El producto queda con lo contado y la diferencia se registra como un ajuste de stock, fila por fila.\n");
+            Seccion(md, null, PlanillaService.ColumnasStock.Select(c => Fila(c, Formato(c.Tipo), string.Empty)));
+
             md.Append("\n## Dar de alta\n\nPlanillas de cada maestro › «Dar de alta con una planilla»: se baja vacía, un registro nuevo por fila, todo junto o nada. ");
             md.Append("Un código, CUIT o documento que ya existe es un conflicto en su fila (la planilla no modifica lo que ya existe). ");
             md.Append($"La planilla de las filas para corregir trae al final «{AltasPlanilla.EncabezadoCorregir}», que al subirla no se lee.\n");

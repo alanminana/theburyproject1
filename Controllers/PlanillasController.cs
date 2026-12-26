@@ -33,6 +33,10 @@ namespace TheBuryProject.Controllers
     /// «Planillas: cambiar precios por planilla» (<c>precios.importar</c>) con el atributo; el resto de los permisos, adentro
     /// (<see cref="PlanillasUi.PuedeCambiarPrecios"/> y <see cref="PlanillasUi.PuedeCambiarLista"/>).
     /// </para>
+    /// <para>
+    /// Stock contado (stock inicial): el ajuste de stock de muchos productos. Exige lo mismo que el ajuste de MovimientoStock
+    /// (<c>movimientos.create</c> con el atributo y <c>movimientos.view</c> adentro, <see cref="PlanillasUi.PuedeCargarStock"/>).
+    /// </para>
     /// </summary>
     [Authorize]
     public class PlanillasController : Controller
@@ -669,8 +673,175 @@ namespace TheBuryProject.Controllers
             return VolverALaLista(previa.Lista?.Id);
         }
 
+        // ---- Stock contado (stock inicial) ------------------------------------------------------------------------------------
+        // Es el ajuste de stock de muchos productos: exige lo mismo que el ajuste de MovimientoStock, «Crear» de Movimientos de stock
+        // con el atributo y «Ver» adentro (PlanillasUi.PuedeCargarStock). Deshacer es otro ajuste: el mismo permiso.
+
+        /// <summary>«Cargar el stock contado»: los productos activos de lo filtrado en el listado de productos.</summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = ModuloStock, Accion = AccionAjusteStock)]
+        public async Task<IActionResult> Stock(FiltroPlanilla filtro, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCargarStock(User))
+                return Forbid();
+            filtro.Estado = EstadoActividadListado.Activos;
+            var conPlanillas = PlanillasUi.PuedeEntrar(User, EntidadMaestra.Producto);
+
+            return View(new PlanillaStockViewModel
+            {
+                Ruta = filtro.Ruta(EntidadMaestra.Producto),
+                Filtrado = filtro.Descripcion(EntidadMaestra.Producto),
+                Registros = await _listados.ContarAsync(EntidadMaestra.Producto, filtro),
+                Anteriores = await _planillas.UltimasStockAsync(User.Identity?.Name, PlanillasAnteriores, ct),
+                VolverUrl = conPlanillas
+                    ? QueryHelpers.AddQueryString(Url.Action(nameof(Index))!, Ruta(EntidadMaestra.Producto, filtro))
+                    : Url.Action("Index", "MovimientoStock")!,
+                VolverTexto = conPlanillas ? "Volver a las planillas" : "Volver a Movimientos de stock",
+            });
+        }
+
+        /// <summary>La planilla de stock de lo filtrado (solo activos, firmada fila por fila), para completar y subir.</summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = ModuloStock, Accion = AccionAjusteStock)]
+        public async Task<IActionResult> DescargarStock(FiltroPlanilla filtro, FormatoPlanilla formato = FormatoPlanilla.Excel,
+            CancellationToken ct = default)
+        {
+            if (!Enum.IsDefined(formato))
+                return NotFound();
+            if (!PlanillasUi.PuedeCargarStock(User))
+                return Forbid();
+            filtro.Estado = EstadoActividadListado.Activos;
+            var ruta = filtro.Ruta(EntidadMaestra.Producto);
+
+            var (ids, total) = await _listados.IdsAsync(EntidadMaestra.Producto, filtro, PlanillaService.MaximoFilas);
+            if (total == 0 || total > PlanillaService.MaximoFilas)
+            {
+                TempData["Error"] = total == 0
+                    ? "No hay productos activos en lo filtrado."
+                    : $"Lo filtrado tiene {total:N0} productos y la planilla admite hasta {PlanillaService.MaximoFilas:N0}: filtrá el listado "
+                      + "(por ejemplo, por categoría) antes de descargarla.";
+                return RedirectToAction(nameof(Stock), ruta);
+            }
+
+            var contenido = await _planillas.ArmarStockAsync(ids, ct);
+            var archivo = await EscritorPlanilla.EscribirAsync(formato, "productos-stock-contado", contenido, ct);
+            if (archivo == null)
+            {
+                TempData["Error"] = EscritorPlanilla.SinTurno;
+                return RedirectToAction(nameof(Stock), ruta);
+            }
+            await _auditoria.RegistrarEventoAsync(ModuloStock, "export", nameof(EntidadMaestra.Producto),
+                Detalle("Descargó la planilla de stock", contenido.Filas.Count, EntidadMaestra.Producto, filtro, formato));
+            return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
+        }
+
+        /// <summary>Sube la planilla de stock y arma la vista previa. No cambia ningún stock.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = ModuloStock, Accion = AccionAjusteStock)]
+        [RequestSizeLimit(2 * PerfilPlanilla.MaximoBytesDatos)]
+        [RequestFormLimits(MultipartBodyLengthLimit = 2 * PerfilPlanilla.MaximoBytesDatos)]
+        public async Task<IActionResult> SubirStock(IFormFile? archivo, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCargarStock(User))
+                return Forbid();
+            if (archivo == null || archivo.Length == 0)
+            {
+                TempData["Error"] = "Elegí el archivo de la planilla.";
+                return RedirectToAction(nameof(Stock));
+            }
+
+            await using var contenido = archivo.OpenReadStream();
+            var (loteId, error) = await _planillas.PrepararStockAsync(archivo.FileName, contenido, User.Identity?.Name, ct);
+            if (loteId == null)
+            {
+                TempData["Error"] = error;
+                return RedirectToAction(nameof(Stock));
+            }
+            return RedirectToAction(nameof(LoteStock), new { id = loteId });
+        }
+
+        /// <summary>Vista previa (o resultado) de una planilla de stock propia.</summary>
+        [HttpGet]
+        [PermisoRequerido(Modulo = ModuloStock, Accion = AccionAjusteStock)]
+        public async Task<IActionResult> LoteStock(int id, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCargarStock(User))
+                return Forbid();
+            var modelo = await _planillas.ObtenerStockAsync(id, User.Identity?.Name, ct);
+            return modelo == null ? NotFound() : View(modelo);
+        }
+
+        /// <summary>Carga el stock contado de la vista previa, fila por fila y una sola vez.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = ModuloStock, Accion = AccionAjusteStock)]
+        public async Task<IActionResult> AplicarStock(int id, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCargarStock(User))
+                return Forbid();
+            var previa = await _planillas.ObtenerStockAsync(id, User.Identity?.Name, ct);
+            if (previa == null)
+                return NotFound();
+
+            // Las filas con errores ya se veían en la vista previa: solo es un problema lo que no se pudo cargar al aplicar.
+            var problemasPrevios = previa.Filas.Count(f => f.Accion is AccionImportacionItem.Error
+                or AccionImportacionItem.ConflictoVersion or AccionImportacionItem.NoEncontrado);
+            var (lote, error) = await _planillas.AplicarStockAsync(id, User.Identity?.Name, ct);
+            if (lote == null || error != null)
+                TempData["Error"] = error;
+            else
+            {
+                var cargados = $"Se cargó el stock contado de {CalidadDatosUi.Cantidad(EntidadMaestra.Producto, lote.Modificados)}.";
+                var fallaron = lote.Conflictos + lote.Errores - problemasPrevios;
+                if (fallaron <= 0)
+                    TempData["Success"] = cargados;
+                else
+                    TempData["Error"] = $"{cargados} " + (fallaron == 1 ? "1 no se pudo cargar" : $"{fallaron:N0} no se pudieron cargar")
+                        + ": abajo, en «No se aplicaron», está el motivo.";
+            }
+            return RedirectToAction(nameof(LoteStock), new { id });
+        }
+
+        /// <summary>Deshace una planilla de stock aplicada, en los productos que no tuvieron movimientos después.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = ModuloStock, Accion = AccionAjusteStock)]
+        public async Task<IActionResult> DeshacerStock(int id, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCargarStock(User))
+                return Forbid();
+            if (await _planillas.ObtenerStockAsync(id, User.Identity?.Name, ct) == null)
+                return NotFound();
+
+            var (exitoso, mensaje) = await _planillas.DeshacerStockAsync(id, User.Identity?.Name, ct);
+            TempData[exitoso ? "Success" : "Error"] = mensaje;
+            return RedirectToAction(nameof(LoteStock), new { id });
+        }
+
+        /// <summary>Descarta la vista previa de stock sin cargar nada.</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = ModuloStock, Accion = AccionAjusteStock)]
+        public async Task<IActionResult> DescartarStock(int id, CancellationToken ct = default)
+        {
+            if (!PlanillasUi.PuedeCargarStock(User))
+                return Forbid();
+            if (await _planillas.ObtenerStockAsync(id, User.Identity?.Name, ct) == null)
+                return NotFound();
+            if (await _planillas.DescartarStockAsync(id, User.Identity?.Name, ct))
+                TempData["Success"] = "Se descartó la planilla: no se cargó ningún stock.";
+            else
+                TempData["Error"] = PrecioService.MensajePlanillaYaUsada;
+            return RedirectToAction(nameof(Stock));
+        }
+
         private const string ModuloPrecios = "precios";
         private const string AccionPlanillas = "importar";
+
+        /// <summary>El permiso del ajuste de stock de MovimientoStockController (su «Ver» se controla adentro).</summary>
+        private const string ModuloStock = "movimientos";
+        private const string AccionAjusteStock = "create";
 
         /// <summary>TempData con la última lista abierta en «Planilla de la lista».</summary>
         private const string PistaLista = "PlanillaListaId";
