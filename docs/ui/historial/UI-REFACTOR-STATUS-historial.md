@@ -4543,6 +4543,40 @@ Tanda T6 (PLA-003, PLA-004 y PLA-005), con las decisiones Q-14, Q-15, Q-36, Q-38
 
 **Pendiente.** La aceptación del propietario y la prueba con un lector de pantalla real. El botón nativo del archivo dice «Choose File» en el Chromium en inglés (es del navegador).
 
+## Planillas — cargar el stock contado (2026-12-26)
+
+La importación de maestros deja el stock en 0, y con 0 el ERP no vende. Esta planilla carga de una vez el stock que se contó, por ejemplo el primer día.
+
+**Pantallas (`Stock`, `LoteStock/{id}`).**
+- La entrada es una tarjeta en las Planillas de productos. Solo la ve quien tiene `movimientos.view` y `movimientos.create`, los mismos permisos del ajuste de stock, y el servidor los exige en cada acción.
+- La planilla trae los productos activos de lo filtrado, con «Stock actual» de referencia y «Stock contado» para completar. Una celda vacía no cambia nada.
+- La vista previa muestra «Qué va a cambiar», con la diferencia de cada producto, y «Con errores», con el motivo. También dice cuántas unidades se suman y cuántas se restan, y avisa de los productos que piden número de serie.
+- «Cargar el stock de N productos» pide confirmación. «Descartar la planilla» no carga nada.
+
+**Reglas.**
+- El ajuste es absoluto y va por `MovimientoStockService.RegistrarAjusteAsync`. Cada fila tiene un `RequestId` fijo por planilla y producto, así que reaplicar no duplica.
+- Se aplica fila por fila, no todo o nada. Un negativo, un decimal, un texto, un número ambiguo («1.500») o un código inexistente es un error de su fila.
+- Si el stock cambió después de bajar la planilla, o entre la vista previa y «Cargar», esa fila no se carga y se informa.
+- El deshacer es parcial. Es una excepción a PLA-004, escrita en `docs/planillas/README.md`: vuelve el stock solo en los productos sin movimientos posteriores y lista los demás.
+- No hay migración: el lote es un `ImportacionLote` de tipo `StockInicial` (7).
+
+**Compartido.** `_PlanillasAnteriores` suma un caso para este tipo (REGISTRY). Los demás tipos no cambian.
+
+**Validación.**
+- `PlanillaStockHttpTests`, 5 de 5: carga sin duplicar; errores por fila; conflictos; deshacer parcial; 403 sin uno de los dos permisos, con la tarjeta oculta.
+- Las clases de Planillas y de Calidad de datos, 54 de 54.
+- QA en navegador sobre una base sintética descartable, a 390 y 1366: vista previa con errores y conflicto, confirmación, aplicada, deshecha en parte y planillas anteriores. Sin desborde ni errores de consola.
+- En la base se comprobaron el stock y los movimientos: reaplicar no agregó movimientos, y el deshacer omitió el producto que tuvo un movimiento después.
+- Revisión propia del diff, sin Codex.
+
+**No validado en navegador.** La subida de un Excel y el rechazo por permisos (los cubren las pruebas HTTP), y «Descartar». Tampoco 768 ni 1920: las pantallas reusan los parciales y la grilla no cambia.
+
+**Riesgos aceptados.**
+- A 390, en la tarjeta de un error, un código muy largo junto a «Cambió después de descargar» queda en una columna angosta. Pasa igual en Precios, y los códigos reales tienen hasta 9 caracteres.
+- El cambio entre el control y el guardado lo frena la RowVersion. En SQLite no hay prueba de ese caso.
+
+**Pendiente.** La aceptación del propietario y la prueba con un lector de pantalla real.
+
 ## Contratos — edición de plantillas con SuperAdmin en navegador (QA-002, 2026-12-25)
 
 Pantallas de `PlantillaContratoCredito`, revisadas con admin (SuperAdmin) en un clon descartable, sin guardar:
