@@ -793,6 +793,24 @@ public class CuentaPorPagarServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Listado_PorPagar_JuntaSinPagarYParciales_SinPagadasNiNotasDeCredito()
+    {
+        var prov = await SeedProveedorAsync();
+        var sinPagar = await NuevoComprobanteAsync(prov.Id, "F-1", 100m, vencimiento: new DateTime(2026, 11, 1));
+        var parcial = await NuevoComprobanteAsync(prov.Id, "F-2", 200m, vencimiento: new DateTime(2026, 12, 20));
+        var pagada = await NuevoComprobanteAsync(prov.Id, "F-3", 300m);
+        await NuevoComprobanteAsync(prov.Id, "NC-1", 50m, TipoComprobanteProveedor.NotaCredito);
+        Assert.True((await _service.RegistrarPagoAsync(Pago(prov.Id, 80m, (parcial, 80m)), "t")).Ok);
+        Assert.True((await _service.RegistrarPagoAsync(Pago(prov.Id, 300m, (pagada, 300m)), "t")).Ok);
+
+        var porPagar = await _service.ListarComprobantesAsync(new FiltroComprobantesProveedor { SoloPorPagar = true });
+
+        Assert.Equal(2, porPagar.Total);
+        Assert.Equal(new[] { sinPagar, parcial }.OrderBy(id => id), porPagar.Items.Select(i => i.Id).OrderBy(id => id));
+        Assert.Equal(220m, porPagar.SaldoDeuda); // 100 sin pagar + 120 que le quedan a la parcial
+    }
+
+    [Fact]
     public async Task Detalle_MuestraLasImputacionesDePagosYNotasDeCredito()
     {
         var prov = await SeedProveedorAsync();

@@ -495,6 +495,9 @@ namespace TheBuryProject.Services
                 query = query.Where(c => c.Tipo != TipoComprobanteProveedor.NotaCredito
                     && (c.Estado == EstadoComprobanteProveedor.Pendiente || c.Estado == EstadoComprobanteProveedor.ParcialmentePagado)
                     && c.FechaVencimiento != null && c.FechaVencimiento < inicioHoy);
+            if (filtro.SoloPorPagar)
+                query = query.Where(c => c.Tipo != TipoComprobanteProveedor.NotaCredito
+                    && (c.Estado == EstadoComprobanteProveedor.Pendiente || c.Estado == EstadoComprobanteProveedor.ParcialmentePagado));
             if (filtro.VencimientoDesde.HasValue)
             {
                 var desde = filtro.VencimientoDesde.Value.Date;
