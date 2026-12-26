@@ -150,7 +150,7 @@ namespace TheBuryProject.Services.Planillas
             try
             {
                 var refs = await ReferenciasAltaAsync(entidad, ct);
-                InterpretarFilasAlta(entidad, filas, refs);
+                InterpretarFilasAlta(entidad, filas, refs, OpcionesAlta.Altas);
                 await ProbarAltasAsync(entidad, filas, refs, Usuario(usuario), ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -247,7 +247,7 @@ namespace TheBuryProject.Services.Planillas
 
                     // Con los datos de ahora: si alguien creó el mismo código mientras tanto, esa fila es un conflicto y no se crea nada.
                     var refs = await ReferenciasAltaAsync(entidad, sinCorte);
-                    InterpretarFilasAlta(entidad, filas, refs);
+                    InterpretarFilasAlta(entidad, filas, refs, OpcionesAlta.Altas);
                     if (filas.All(f => f.Errores.Count == 0))
                         await CrearFilasAltaAsync(entidad, filas, refs, Usuario(usuario), sinCorte);
 
@@ -615,7 +615,8 @@ namespace TheBuryProject.Services.Planillas
 
         // ---- Auxiliares -------------------------------------------------------------------------------------------------------
 
-        private sealed class FilaAlta
+        /// <summary>Una fila que crea un registro (internal: la leen las pruebas de la planilla única).</summary>
+        internal sealed class FilaAlta
         {
             public required int Numero { get; init; }
             public required string[] Celdas { get; init; }
@@ -632,10 +633,14 @@ namespace TheBuryProject.Services.Planillas
             /// <summary>Errores de lectura: no se vuelven a leer al aplicar.</summary>
             public List<ErrorAlta> ErroresDeLectura { get; } = new();
             public List<ErrorAlta> Errores { get; } = new();
+            /// <summary>Lo que la fila tiene que saber y no la frena (planilla única: un obligatorio completado con su provisional).</summary>
+            public List<ErrorAlta> Avisos { get; } = new();
+            /// <summary>Propiedades del formulario que no se validan (planilla única: el precio de un producto inactivo).</summary>
+            public string[] IgnorarEnFormulario { get; set; } = [];
         }
 
         /// <summary>Datos de referencia de una planilla de altas (se leen una vez por archivo).</summary>
-        private sealed class ReferenciasAlta
+        internal sealed class ReferenciasAlta
         {
             public ContextoCorreccion Catalogo { get; } = new();
             public Dictionary<string, AlicuotaIVA> Alicuotas { get; set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -643,7 +648,7 @@ namespace TheBuryProject.Services.Planillas
             public Dictionary<string, int> Creadas { get; } = new(StringComparer.OrdinalIgnoreCase);
         }
 
-        private async Task<ReferenciasAlta> ReferenciasAltaAsync(EntidadMaestra entidad, CancellationToken ct)
+        internal async Task<ReferenciasAlta> ReferenciasAltaAsync(EntidadMaestra entidad, CancellationToken ct)
         {
             var refs = new ReferenciasAlta();
             if (entidad is EntidadMaestra.Producto or EntidadMaestra.Categoria)
@@ -672,16 +677,21 @@ namespace TheBuryProject.Services.Planillas
 
         /// <summary>
         /// Lee cada fila con el formulario del maestro: obligatorias, formatos, referencias por código, los atributos del ViewModel y
-        /// las filas repetidas. Deja en cada fila su formulario o sus errores (columna y motivo).
+        /// las filas repetidas. Deja en cada fila su formulario o sus errores (columna y motivo) y, con las opciones de la planilla
+        /// única, sus avisos. Las celdas se ubican por la clave de su columna (<see cref="OpcionesAlta.Columnas"/>): una columna que
+        /// la fila no tiene se lee vacía.
         /// </summary>
-        private static void InterpretarFilasAlta(EntidadMaestra entidad, IReadOnlyList<FilaAlta> filas, ReferenciasAlta refs)
+        internal static void InterpretarFilasAlta(EntidadMaestra entidad, IReadOnlyList<FilaAlta> filas, ReferenciasAlta refs, OpcionesAlta opciones)
         {
             var columnas = AltasPlanilla.Columnas(entidad);
-            var indice = columnas.Select((c, i) => (c.Clave, i)).ToDictionary(p => p.Clave, p => p.i);
-            var encabezado = columnas.ToDictionary(c => c.Clave, c => c.Encabezado);
+            var disposicion = opciones.Columnas ?? columnas.Select(c => (c.Clave, c.Encabezado)).ToList();
+            var indice = disposicion.Select((c, i) => (c.Clave, i)).ToDictionary(p => p.Clave, p => p.i, StringComparer.Ordinal);
+            var encabezado = disposicion.ToDictionary(c => c.Clave, c => c.Encabezado, StringComparer.Ordinal);
+            string CeldaDe(FilaAlta fila, string clave) =>
+                indice.TryGetValue(clave, out var i) && i < fila.Celdas.Length ? fila.Celdas[i] : string.Empty;
             // Las principales que trae la planilla (para las subcategorías que las nombran).
             var principalesDelArchivo = entidad == EntidadMaestra.Categoria
-                ? filas.Where(f => f.Celdas[indice["Padre"]].Length == 0).Select(f => f.Celdas[indice["Codigo"]])
+                ? filas.Where(f => CeldaDe(f, "Padre").Length == 0).Select(f => CeldaDe(f, "Codigo"))
                     .Where(c => c.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase)
                 : [];
 
@@ -689,18 +699,43 @@ namespace TheBuryProject.Services.Planillas
             {
                 fila.Errores.Clear();
                 fila.Errores.AddRange(fila.ErroresDeLectura);
+                fila.Avisos.Clear();
+                fila.IgnorarEnFormulario = [];
                 fila.Formulario = null;
                 fila.Accion = null;
                 fila.EntidadId = null;
                 if (fila.Errores.Count > 0)
                     continue;
 
-                string Celda(string clave) => fila.Celdas[indice[clave]];
+                string Celda(string clave) => CeldaDe(fila, clave);
                 string? Opcional(string clave) => Celda(clave) is { Length: > 0 } valor ? valor : null;
-                void Error(string clave, string mensaje) => fila.Errores.Add(new ErrorAlta(encabezado[clave], mensaje));
+                void Error(string clave, string mensaje) => fila.Errores.Add(new ErrorAlta(encabezado.GetValueOrDefault(clave), mensaje));
+                void Aviso(string clave, string mensaje) => fila.Avisos.Add(new ErrorAlta(encabezado.GetValueOrDefault(clave), mensaje));
+
+                // Q-43: con qué estado se crea. Sin la columna o vacía, activo (como en el formulario).
+                var activo = true;
+                if (opciones.LeerEstado && Opcional(PlantillaCorreccion.ClaveEstado) is { } estado)
+                {
+                    if (PlantillaCorreccion.LeerEstado(estado) is { } leido)
+                        activo = leido;
+                    else
+                        Error(PlantillaCorreccion.ClaveEstado, PlantillaCorreccion.MensajeEstadoInvalido);
+                }
 
                 foreach (var columna in columnas.Where(c => c.Obligatoria && Celda(c.Clave).Length == 0))
+                {
+                    // Q-43: vacía, se completa con su valor provisional (abajo, con un aviso en la fila).
+                    if (opciones.PermitirProvisionales && AltasPlanilla.SeCompletaConProvisional(entidad, columna.Clave))
+                        continue;
+                    // Q-43: un producto inactivo se crea sin precio de venta, como en la importación inicial (DEC-04).
+                    if (opciones.LeerEstado && (entidad, columna.Clave) == (EntidadMaestra.Producto, "PrecioVenta"))
+                    {
+                        if (activo)
+                            Error(columna.Clave, "Es obligatoria en un producto activo. Para crearlo sin precio, escribí «Inactivo» en «Estado».");
+                        continue;
+                    }
                     Error(columna.Clave, "Es obligatoria.");
+                }
 
                 object formulario;
                 switch (entidad)
@@ -708,7 +743,7 @@ namespace TheBuryProject.Services.Planillas
                     case EntidadMaestra.Categoria:
                         formulario = new CategoriaViewModel
                         {
-                            Codigo = Celda("Codigo"), Nombre = Celda("Nombre"), Descripcion = Opcional("Descripcion"), Activo = true,
+                            Codigo = Celda("Codigo"), Nombre = Celda("Nombre"), Descripcion = Opcional("Descripcion"), Activo = activo,
                         };
                         fila.Padre = Opcional("Padre");
                         if (fila.Padre is { } padre)
@@ -729,7 +764,7 @@ namespace TheBuryProject.Services.Planillas
                         formulario = new MarcaViewModel
                         {
                             Codigo = Celda("Codigo"), Nombre = Celda("Nombre"), Descripcion = Opcional("Descripcion"),
-                            PaisOrigen = Opcional("PaisOrigen"), Activo = true,
+                            PaisOrigen = Opcional("PaisOrigen"), Activo = activo,
                         };
                         fila.Clave = Celda("Codigo");
                         fila.ClaveUnica = fila.Clave.ToUpperInvariant();
@@ -738,48 +773,61 @@ namespace TheBuryProject.Services.Planillas
 
                     case EntidadMaestra.Proveedor:
                         var cuit = PlantillaCorreccion.Digitos(Celda("Cuit"));
-                        if (Celda("Cuit").Length > 0)
+                        if (Celda("Cuit").Length == 0 && opciones.PermitirProvisionales)
                         {
-                            // Q-15 (N-38): en la planilla, el CUIT tiene que ser real.
+                            // Q-43: sin CUIT, el provisional (no identifica a ninguno: siempre crea). Calidad de datos lo marca.
+                            cuit = ValoresProvisionales.CuitProveedor;
+                            Aviso("Cuit", $"Vacía: se completó con el CUIT provisional ({ValoresProvisionales.CuitProveedor}). "
+                                          + "Calidad de datos lo marca para cargar el real.");
+                        }
+                        else if (Celda("Cuit").Length > 0)
+                        {
+                            // Q-15 (N-38): en «Dar de alta», el CUIT tiene que ser real. La planilla única (Q-43) acepta el provisional.
                             if (Celda("Cuit").Any(c => !char.IsDigit(c) && c is not ('-' or ' ' or '.')))
                                 Error("Cuit", "Escribí solo los 11 números del CUIT (con o sin guiones).");
                             else if (cuit.Length != 11)
                                 Error("Cuit", "El CUIT tiene 11 números.");
                             else if (ValoresProvisionales.EsCuitProvisional(cuit))
-                                Error("Cuit", "Es el CUIT provisional: en la planilla el CUIT tiene que ser real. Este proveedor se da de alta desde su pantalla.");
+                            {
+                                if (!opciones.PermitirProvisionales)
+                                    Error("Cuit", "Es el CUIT provisional: en la planilla el CUIT tiene que ser real. Este proveedor se da de alta desde su pantalla.");
+                            }
                             else if (!CuilCuitArgentinoAttribute.EsValido(cuit))
                                 Error("Cuit", "No es un CUIT válido: revisá los números y el dígito verificador.");
                         }
-                        if (ValoresProvisionales.TieneAreaProvisional(Opcional("Telefono")))
+                        if (!opciones.PermitirProvisionales && ValoresProvisionales.TieneAreaProvisional(Opcional("Telefono")))
                             Error("Telefono", "El código de área 000 es provisional: escribí el teléfono real.");
                         formulario = new ProveedorViewModel
                         {
                             Cuit = cuit, RazonSocial = Celda("RazonSocial"), NombreFantasia = Opcional("NombreFantasia"),
                             Email = Opcional("Email"), Telefono = Opcional("Telefono"), Direccion = Opcional("Direccion"),
                             Ciudad = Opcional("Ciudad"), Provincia = Opcional("Provincia"), CodigoPostal = Opcional("CodigoPostal"),
-                            Contacto = Opcional("Contacto"), Aclaraciones = Opcional("Aclaraciones"), Activo = true,
+                            Contacto = Opcional("Contacto"), Aclaraciones = Opcional("Aclaraciones"), Activo = activo,
                         };
                         fila.Clave = cuit.Length == 11 ? ValoresProvisionales.CuitParaMostrar(cuit) : Celda("Cuit");
-                        fila.ClaveUnica = cuit.Length > 0 ? cuit : null;
+                        // El CUIT provisional no es una clave: en la planilla única, dos filas con él son dos proveedores.
+                        fila.ClaveUnica = cuit.Length > 0 && !(opciones.PermitirProvisionales && ValoresProvisionales.EsCuitProvisional(cuit))
+                            ? cuit
+                            : null;
                         fila.Nombre = Recortar(Celda("RazonSocial"), 200);
                         break;
 
                     case EntidadMaestra.Producto:
-                        formulario = InterpretarProducto(fila, refs, Celda, Opcional, Error);
+                        formulario = InterpretarProducto(fila, refs, Celda, Opcional, Error, opciones, activo);
                         fila.Clave = Celda("Codigo");
                         fila.ClaveUnica = fila.Clave.ToUpperInvariant();
                         fila.Nombre = Recortar(Celda("Nombre").Length > 0 ? Celda("Nombre") : Celda("Codigo"), 200);
                         break;
 
                     default:
-                        formulario = InterpretarCliente(fila, Celda, Opcional, Error);
+                        formulario = InterpretarCliente(fila, Celda, Opcional, Error, Aviso, opciones, activo);
                         break;
                 }
 
                 // Los atributos del formulario del maestro, en la columna que corresponde (si la columna ya tiene su error, no se repite).
-                foreach (var error in AltaMaestros.ErroresDelFormulario(formulario))
+                foreach (var error in AltaMaestros.ErroresDelFormulario(formulario, fila.IgnorarEnFormulario))
                 {
-                    var columna = error.MemberNames.Select(m => AltasPlanilla.ColumnaDe(entidad, m)).FirstOrDefault(c => c != null);
+                    var columna = error.MemberNames.Select(m => encabezado.GetValueOrDefault(AltasPlanilla.ClaveDe(entidad, m))).FirstOrDefault(c => c != null);
                     if (columna == null || fila.Errores.All(e => e.Columna != columna))
                         fila.Errores.Add(new ErrorAlta(columna, error.ErrorMessage ?? "No es válido."));
                 }
@@ -802,11 +850,12 @@ namespace TheBuryProject.Services.Planillas
         }
 
         private static ProductoViewModel InterpretarProducto(
-            FilaAlta fila, ReferenciasAlta refs, Func<string, string> celda, Func<string, string?> opcional, Action<string, string> error)
+            FilaAlta fila, ReferenciasAlta refs, Func<string, string> celda, Func<string, string?> opcional, Action<string, string> error,
+            OpcionesAlta opciones, bool activo)
         {
             var vm = new ProductoViewModel
             {
-                Codigo = celda("Codigo"), Nombre = celda("Nombre"), Descripcion = opcional("Descripcion"), Activo = true,
+                Codigo = celda("Codigo"), Nombre = celda("Nombre"), Descripcion = opcional("Descripcion"), Activo = activo,
                 // D4: el alta por planilla no carga stock.
                 StockActual = 0m,
             };
@@ -859,12 +908,35 @@ namespace TheBuryProject.Services.Planillas
             if (Importe(opcional("PrecioVenta"), out var precio) is { } errorPrecio)
                 error("PrecioVenta", errorPrecio);
             vm.PrecioVenta = precio ?? 0m;
+            // Q-43: un producto inactivo se crea sin precio (vacío o 0), como en la importación inicial (DEC-04). Activo, lo exige el formulario.
+            if (opciones.LeerEstado && !activo && vm.PrecioVenta == 0m)
+                fila.IgnorarEnFormulario = [nameof(ProductoViewModel.PrecioVenta)];
             if (opcional("StockMinimo") is { } stockMinimo)
             {
                 if (PlantillaCorreccion.LeerImporte(stockMinimo, out var minimo) is { } errorMinimo)
                     error("StockMinimo", errorMinimo.Replace("importe", "número", StringComparison.Ordinal));
                 else
                     vm.StockMinimo = minimo;
+            }
+            // La comisión y el código de barras (planilla única; «Dar de alta» no tiene esas columnas y se leen vacías).
+            if (opcional("ComisionPorcentaje") is { } comision)
+            {
+                if (PlantillaCorreccion.LeerImporte(comision, out var porcentaje) is { } errorComision)
+                    error("ComisionPorcentaje", errorComision.Replace("importe", "número", StringComparison.Ordinal));
+                else
+                    vm.ComisionPorcentaje = porcentaje;
+            }
+            if (opcional("CodigoBarras") is { } codigosBarras)
+            {
+                var (codigos, errorCodigo) = PlantillaProducto.LeerCodigosBarras(codigosBarras);
+                if (PlantillaCorreccion.EsNotacionCientifica(codigosBarras))
+                    error("CodigoBarras", $"La planilla lo trae en notación científica («{codigosBarras}»): escribí el código completo.");
+                else if (errorCodigo != null)
+                    error("CodigoBarras", errorCodigo);
+                else
+                    vm.Caracteristicas = codigos
+                        .Select(c => new ProductoCaracteristicaViewModel { Nombre = CodigoBarras.NombreCaracteristica, Valor = c })
+                        .ToList();
             }
             if (opcional("RequiereNumeroSerie") is { } serie)
             {
@@ -893,7 +965,8 @@ namespace TheBuryProject.Services.Planillas
         }
 
         private static ClienteViewModel InterpretarCliente(
-            FilaAlta fila, Func<string, string> celda, Func<string, string?> opcional, Action<string, string> error)
+            FilaAlta fila, Func<string, string> celda, Func<string, string?> opcional, Action<string, string> error,
+            Action<string, string> aviso, OpcionesAlta opciones, bool activo)
         {
             var tipo = TiposDocumentoIdentidad.Buscar(opcional("TipoDocumento"));
             if (opcional("TipoDocumento") is { } tipoEscrito && tipo == null)
@@ -912,20 +985,47 @@ namespace TheBuryProject.Services.Planillas
                 TelefonoAlternativo = opcional("TelefonoAlternativo"),
                 Email = opcional("Email"),
                 Observaciones = opcional("Observaciones"),
-                Activo = true,
+                // Planilla única; «Dar de alta» no tiene esas columnas y se leen vacías.
+                Empleador = opcional("Empleador"),
+                TelefonoLaboral = opcional("TelefonoLaboral"),
+                Activo = activo,
             };
-            if (ValoresProvisionales.EsDomicilioProvisional(vm.Domicilio))
-                error("Domicilio", $"«{ValoresProvisionales.DomicilioCliente}» es provisional: escribí el domicilio real.");
-            if (ValoresProvisionales.TieneAreaProvisional(vm.Telefono))
-                error("Telefono", "El código de área 000 es provisional: escribí el teléfono real.");
-            if (ValoresProvisionales.TieneAreaProvisional(vm.TelefonoAlternativo))
-                error("TelefonoAlternativo", "El código de área 000 es provisional: escribí el teléfono real.");
+            if (opciones.PermitirProvisionales)
+            {
+                // Q-43: se aceptan el domicilio y el código de área provisionales; el domicilio vacío se completa con el provisional.
+                if (vm.Domicilio == null)
+                {
+                    vm.Domicilio = ValoresProvisionales.DomicilioCliente;
+                    aviso("Domicilio", $"Vacía: se completó con «{ValoresProvisionales.DomicilioCliente}». Calidad de datos lo marca para cargar el real.");
+                }
+            }
+            else
+            {
+                if (ValoresProvisionales.EsDomicilioProvisional(vm.Domicilio))
+                    error("Domicilio", $"«{ValoresProvisionales.DomicilioCliente}» es provisional: escribí el domicilio real.");
+                if (ValoresProvisionales.TieneAreaProvisional(vm.Telefono))
+                    error("Telefono", "El código de área 000 es provisional: escribí el teléfono real.");
+                if (ValoresProvisionales.TieneAreaProvisional(vm.TelefonoAlternativo))
+                    error("TelefonoAlternativo", "El código de área 000 es provisional: escribí el teléfono real.");
+                if (ValoresProvisionales.TieneAreaProvisional(vm.TelefonoLaboral))
+                    error("TelefonoLaboral", "El código de área 000 es provisional: escribí el teléfono real.");
+            }
+            var pendiente = CondicionesIva.Texto(CondicionIvaCliente.PendienteDeterminar);
             if (opcional("CondicionIva") is { } condicionEscrita)
             {
                 if (CondicionesIva.DesdeTexto(condicionEscrita) is { } condicion && CondicionesIva.Elegibles.Contains(condicion))
                     vm.CondicionIva = condicion;
+                else if (opciones.PermitirProvisionales && string.Equals(condicionEscrita.Trim(), pendiente, StringComparison.OrdinalIgnoreCase))
+                    vm.CondicionIva = CondicionIvaCliente.PendienteDeterminar;
                 else
-                    error("CondicionIva", "Escribí una de estas condiciones: " + string.Join(", ", CondicionesIva.Elegibles.Select(CondicionesIva.Texto)) + ".");
+                    error("CondicionIva", "Escribí una de estas condiciones: " + string.Join(", ", CondicionesIva.Elegibles.Select(CondicionesIva.Texto)) + "."
+                                          + (opciones.PermitirProvisionales ? $" Si no la sabés, dejala vacía: queda «{pendiente}»." : string.Empty));
+            }
+            else if (opciones.PermitirProvisionales)
+            {
+                // Q-43: sin condición, queda pendiente de determinar (nunca consumidor final por omisión). Calidad de datos la marca.
+                vm.CondicionIva = CondicionIvaCliente.PendienteDeterminar;
+                aviso("CondicionIva", $"Vacía: queda «{pendiente}». Calidad de datos la marca para completarla.");
             }
             if (opcional("FechaNacimiento") is { } fecha)
             {
@@ -970,7 +1070,7 @@ namespace TheBuryProject.Services.Planillas
         /// Crea las filas sin errores, en orden (en Categorías, primero las principales: sus subcategorías las necesitan), con el alta
         /// de siempre. Cada fila queda creada, en conflicto o con el error del servicio. No abre transacción: la del llamador.
         /// </summary>
-        private async Task CrearFilasAltaAsync(
+        internal async Task CrearFilasAltaAsync(
             EntidadMaestra entidad, IReadOnlyList<FilaAlta> filas, ReferenciasAlta refs, string usuario, CancellationToken ct)
         {
             var altas = ActivatorUtilities.CreateInstance<AltaMaestros>(_servicios);
@@ -1003,7 +1103,8 @@ namespace TheBuryProject.Services.Planillas
                         CategoriaViewModel categoria => await altas.CategoriaAsync(categoria, usuario, ct),
                         MarcaViewModel marca => await altas.MarcaAsync(marca, usuario, ct),
                         ProveedorViewModel proveedor => await altas.ProveedorAsync(proveedor, usuario, ct),
-                        ProductoViewModel producto => await altas.ProductoAsync(producto, null, usuario, [], ct),
+                        // Planilla única: el precio de un producto inactivo no se valida (DEC-04); en «Dar de alta», nada.
+                        ProductoViewModel producto => await altas.ProductoAsync(producto, null, usuario, fila.IgnorarEnFormulario, ct),
                         _ => await altas.ClienteAsync((ClienteViewModel)fila.Formulario, usuario, ct),
                     };
                 }
@@ -1067,8 +1168,10 @@ namespace TheBuryProject.Services.Planillas
                 Fila = fila.Numero,
                 EntidadTipo = entidad,
                 Accion = accion,
-                Mensaje = Mensaje(fila.Errores.Select(e => e.Texto)),
-                CambiosJson = JsonSerializer.Serialize(new DetalleAltaPlanilla(fila.Nombre, fila.Clave, fila.Celdas, fila.Errores), Json),
+                // Los avisos (planilla única) van después de los errores; en «Dar de alta» no hay avisos y todo queda como antes.
+                Mensaje = Mensaje(fila.Errores.Concat(fila.Avisos).Select(e => e.Texto)),
+                CambiosJson = JsonSerializer.Serialize(
+                    new DetalleAltaPlanilla(fila.Nombre, fila.Clave, fila.Celdas, fila.Errores, fila.Avisos.Count > 0 ? fila.Avisos : null), Json),
             };
         }
 
