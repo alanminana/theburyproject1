@@ -44,7 +44,10 @@ const PAGINA = `<!doctype html><html lang="es" class="dark"><head><meta charset=
     <div data-ayuda-buscador-defecto><button type="button" data-erp-recorrido-iniciar="prueba">Recorrer esta pantalla</button><p id="guias-modulo">Guías del módulo</p></div>
   </div></div></dialog>
 <script type="application/json" id="erp-recorridos">${JSON.stringify(RECORRIDOS).replace(/</g, '\\u003c')}</script>
-<script src="/lib/driver.js/dist/driver.js.iife.js"></script><script src="/js/erp-ayuda.js"></script><script src="/js/erp-recorrido.js"></script>
+<script src="/lib/driver.js/dist/driver.js.iife.js"></script>
+<script>/* Solo de la prueba: guarda la instancia que crea erp-recorrido.js para leer si Driver.js está en transición. */
+(function () { var crear = window.driver.js.driver; window.driver.js.driver = function (opciones) { return (window.__recorridoDriver = crear(opciones)); }; })();</script>
+<script src="/js/erp-ayuda.js"></script><script src="/js/erp-recorrido.js"></script>
 </body></html>`;
 
 /** Sirve la página y los estáticos reales; cuenta las búsquedas y los envíos del formulario. */
@@ -130,6 +133,9 @@ for (const [ancho, alto] of [[390, 844], [768, 1024], [1366, 768], [1920, 1080]]
 
         const titulos = [];
         for (let i = 0; i < 3; i++) {
+            // Driver.js muestra el globo a mitad de la animación del paso y descarta las flechas hasta que termina:
+            // en el CI, una flecha apretada en ese intervalo dejaba el recorrido en «1 de 4» (1366 y 1920).
+            await page.waitForFunction(() => window.__recorridoDriver && !window.__recorridoDriver.getState('__transitionCallback'));
             await page.keyboard.press('ArrowRight');
             await expect(page.locator('.driver-popover-progress-text')).toHaveText(`${i + 2} de 4`);
             titulos.push(await page.locator('.driver-popover-title').textContent());
