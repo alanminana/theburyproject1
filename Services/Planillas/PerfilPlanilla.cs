@@ -11,6 +11,11 @@ namespace TheBuryProject.Services.Planillas
         Calidad = 1,
         /// <summary>«Cambiar datos» de un maestro: los registros filtrados con todas las columnas que se pueden cambiar.</summary>
         Datos = 2,
+        /// <summary>
+        /// «Subir planilla» de un maestro (la planilla única, <see cref="PlanillaUnica"/>): cada fila modifica un registro (por su Id
+        /// firmado o por su clave natural) o crea uno nuevo.
+        /// </summary>
+        Unica = 3,
     }
 
     /// <summary>Columna de referencia de una planilla (no se modifica): Id, código, nombre, documento.</summary>
@@ -18,8 +23,9 @@ namespace TheBuryProject.Services.Planillas
 
     /// <summary>
     /// Cada tipo de planilla para modificar registros existentes: qué columnas lleva, con qué firma, qué tipo de lote guarda y
-    /// cuánto puede pesar el archivo. Las dos comparten el motor (<see cref="PlanillaService"/>): vista previa, firma por fila,
-    /// guardado con el servicio de cada maestro y traza en <c>ImportacionLotes</c>.
+    /// cuánto puede pesar el archivo. Comparten el motor (<see cref="PlanillaService"/>): vista previa, firma por fila, guardado
+    /// con el servicio de cada maestro y traza en <c>ImportacionLotes</c>. La planilla única (<see cref="Unica"/>) además crea
+    /// registros: sus filas sin Id se leen con el alta de cada maestro.
     /// </summary>
     public sealed class PerfilPlanilla
     {
@@ -52,21 +58,36 @@ namespace TheBuryProject.Services.Planillas
             ModoPlanilla.Datos, "TheBuryProject.Planillas.Datos.v1", TipoImportacionLote.Modificacion,
             MaximoBytesDatos, [EntidadMaestra.Cliente, EntidadMaestra.Proveedor, EntidadMaestra.Producto]);
 
-        public static IReadOnlyList<PerfilPlanilla> Todos { get; } = [Calidad, Datos];
+        /// <summary>
+        /// «Subir planilla» (la planilla única): los cinco maestros, con sus columnas de <see cref="PlanillaUnica"/>. La firma de
+        /// cada fila que modifica identifica el registro por su Id, con la huella de lo que se puede cambiar.
+        /// </summary>
+        public static readonly PerfilPlanilla Unica = new(
+            ModoPlanilla.Unica, "TheBuryProject.Planillas.Unica.v1", TipoImportacionLote.Planilla,
+            MaximoBytesDatos, PlanillaUnica.Entidades);
+
+        public static IReadOnlyList<PerfilPlanilla> Todos { get; } = [Calidad, Datos, Unica];
 
         public string MaximoEnTexto => $"{MaximoBytes / (1024 * 1024)} MB";
 
-        /// <summary>Columnas que se pueden cambiar en esta planilla.</summary>
-        public IReadOnlyList<CampoCorreccion> Campos(EntidadMaestra entidad) =>
-            Modo == ModoPlanilla.Datos ? PlantillaCorreccion.De(entidad).CamposDatos : PlantillaCorreccion.De(entidad).Campos;
+        /// <summary>Columnas que se pueden cambiar en esta planilla (en la única, las que modifican un registro existente).</summary>
+        public IReadOnlyList<CampoCorreccion> Campos(EntidadMaestra entidad) => Modo switch
+        {
+            ModoPlanilla.Datos => PlantillaCorreccion.De(entidad).CamposDatos,
+            ModoPlanilla.Unica => PlanillaUnica.CamposModificables(entidad),
+            _ => PlantillaCorreccion.De(entidad).Campos,
+        };
 
         /// <summary>
         /// Columnas de referencia. En «Cambiar datos» no va el nombre (es una columna que se puede cambiar) ni el estado (lo
-        /// reemplaza la columna «Activo»).
+        /// reemplaza la columna «Activo»). En la planilla única, solo el Id: las claves (código, documento, CUIT) se escriben
+        /// para crear, y el orden de sus columnas lo da <see cref="PlanillaUnica"/>.
         /// </summary>
         public IReadOnlyList<ColumnaIdentificacion> Identificacion(EntidadMaestra entidad)
         {
             var columnas = new List<ColumnaIdentificacion> { new("Id", r => r.Id.ToString(CultureInfo.InvariantCulture), TipoColumnaPlanilla.Entero) };
+            if (Modo == ModoPlanilla.Unica)
+                return columnas;
             if (entidad is EntidadMaestra.Producto or EntidadMaestra.Categoria or EntidadMaestra.Marca)
                 columnas.Add(new("Código", r => r.Codigo ?? string.Empty));
             if (Modo == ModoPlanilla.Calidad)
@@ -85,6 +106,8 @@ namespace TheBuryProject.Services.Planillas
         /// <summary>Encabezado exacto de la planilla del maestro.</summary>
         public IReadOnlyList<string> Encabezados(EntidadMaestra entidad)
         {
+            if (Modo == ModoPlanilla.Unica)
+                return PlanillaUnica.Encabezados(entidad);
             var encabezados = Identificacion(entidad).Select(c => c.Encabezado).ToList();
             if (Modo == ModoPlanilla.Calidad)
                 encabezados.Add(EncabezadoProblemas);
@@ -104,9 +127,12 @@ namespace TheBuryProject.Services.Planillas
             };
 
         /// <summary>Dónde se sube una planilla de este tipo (para el aviso cuando se sube en otra pantalla).</summary>
-        public string DondeSeSube(EntidadMaestra entidad) => Modo == ModoPlanilla.Calidad
-            ? $"Configuración › Calidad de datos, pestaña {CalidadDatosUi.Plural(entidad)}"
-            : $"Planillas de {CalidadDatosUi.Plural(entidad).ToLowerInvariant()}, «Cambiar datos»";
+        public string DondeSeSube(EntidadMaestra entidad) => Modo switch
+        {
+            ModoPlanilla.Calidad => $"Configuración › Calidad de datos, pestaña {CalidadDatosUi.Plural(entidad)}",
+            ModoPlanilla.Unica => $"Planillas de {CalidadDatosUi.Plural(entidad).ToLowerInvariant()}, «Subir planilla»",
+            _ => $"Planillas de {CalidadDatosUi.Plural(entidad).ToLowerInvariant()}, «Cambiar datos»",
+        };
 
         /// <summary>Evento de auditoría al aplicar: módulo y acción.</summary>
         public (string Modulo, string Accion) Auditoria(EntidadMaestra entidad) => Modo == ModoPlanilla.Calidad

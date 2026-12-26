@@ -56,7 +56,12 @@ public enum TipoImportacionLote
     /// Planilla de stock contado de productos (stock inicial): cada fila con diferencia es un ajuste de stock; se deshace solo en los
     /// productos que no tuvieron movimientos después.
     /// </summary>
-    StockInicial = 7
+    StockInicial = 7,
+    /// <summary>
+    /// «Subir planilla» de un maestro (la planilla única): cada fila modifica un registro existente (por su Id firmado o por su clave
+    /// natural) o crea uno nuevo; todo junto o nada, y se puede deshacer. Un valor nuevo del enum, sin migración (se guarda como int).
+    /// </summary>
+    Planilla = 8
 }
 
 public enum EstadoImportacionLote

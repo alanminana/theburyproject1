@@ -100,7 +100,11 @@ namespace TheBuryProject.Services.CalidadDatos
     /// (<c>Services/Planillas/PlanillaService.Precios.cs</c>), con su vista previa, su evento de precios y su
     /// deshacer.</item>
     /// <item><see cref="CamposDatos"/>: la planilla «Cambiar datos», que suma más datos y el estado «Activo». No incluye el
-    /// documento ni el CUIL del cliente, el código del producto, la alícuota de IVA ni los precios (D3).</item>
+    /// documento ni el CUIL del cliente, el código del producto, la alícuota de IVA ni los precios (D3). Categorías y marcas no
+    /// tienen «Cambiar datos»: sus <see cref="CamposDatos"/> son las columnas que modifica la planilla única (Nombre, Descripción
+    /// y, en marcas, País de origen).</item>
+    /// <item><see cref="CampoEstado"/>: la columna «Estado» de la planilla única (<see cref="Planillas.PlanillaUnica"/>), con su
+    /// propia clave: Activo o Inactivo (también SI o NO). Reemplaza a «Activo» en esa planilla; la corrección no la tiene.</item>
     /// </list>
     /// </summary>
     public abstract class PlantillaCorreccion
@@ -108,13 +112,23 @@ namespace TheBuryProject.Services.CalidadDatos
         public const string SeparadorValores = " | ";
         public const string ListaSiNo = "SI o NO";
         public const string ListaCondicionIva = "Condición frente al IVA";
+        public const string ListaEstado = "Activo o Inactivo";
         public const string AyudaActivo = "SI: se puede usar. NO: deja de usarse (no se borra y se puede volver a habilitar).";
+        public const string ClaveEstado = "Estado";
+        public const string EstadoActivo = "Activo";
+        public const string EstadoInactivo = "Inactivo";
 
         public abstract EntidadMaestra Entidad { get; }
         public abstract IReadOnlyList<CampoCorreccion> Campos { get; }
 
         /// <summary>Columnas de la planilla «Cambiar datos» (por omisión, las mismas de la corrección).</summary>
         public virtual IReadOnlyList<CampoCorreccion> CamposDatos => Campos;
+
+        private static readonly CampoCorreccion EstadoComun = new(ClaveEstado, "Estado", TipoCampoCorreccion.Opcion, Lista: ListaEstado,
+            Ayuda: "Activo o Inactivo (también SI o NO). Inactivo deja de usarse: no se borra y se puede volver a habilitar.");
+
+        /// <summary>La columna «Estado» de la planilla única: Activo o Inactivo, también SI o NO (<see cref="LeerEstado"/>).</summary>
+        public virtual CampoCorreccion CampoEstado => EstadoComun;
 
         public abstract Task<Dictionary<int, RegistroCorregible>> CargarAsync(
             AppDbContext db, IReadOnlyCollection<int> ids, CancellationToken ct);
@@ -135,6 +149,7 @@ namespace TheBuryProject.Services.CalidadDatos
         {
             ListaSiNo => [new("SI"), new("NO")],
             ListaCondicionIva => CondicionesIva.Elegibles.Select(c => new ValorLista(CondicionesIva.Texto(c))).ToList(),
+            ListaEstado => [new(EstadoActivo), new(EstadoInactivo)],
             _ => [],
         };
 
@@ -227,6 +242,26 @@ namespace TheBuryProject.Services.CalidadDatos
 
         protected static Interpretacion InterpretarSiNo(string celda) =>
             LeerSiNo(celda) is { } valor ? Interpretacion.Ok(SiNo(valor)) : Interpretacion.Falla("Escribí SI o NO.");
+
+        /// <summary>El texto de la columna «Estado»: Activo o Inactivo.</summary>
+        public static string Estado(bool activo) => activo ? EstadoActivo : EstadoInactivo;
+
+        /// <summary>Activo o Inactivo (también Activa, Inactiva y lo que acepta <see cref="LeerSiNo"/>: SI, NO, S, N, 1, 0…).</summary>
+        public static bool? LeerEstado(string celda) => celda.Trim().ToUpperInvariant() switch
+        {
+            "ACTIVO" or "ACTIVA" => true,
+            "INACTIVO" or "INACTIVA" => false,
+            var otro => LeerSiNo(otro),
+        };
+
+        public const string MensajeEstadoInvalido = "Escribí Activo o Inactivo (también SI o NO).";
+
+        protected static Interpretacion InterpretarEstado(string celda) =>
+            LeerEstado(celda) is { } activo ? Interpretacion.Ok(Estado(activo)) : Interpretacion.Falla(MensajeEstadoInvalido);
+
+        /// <summary>El estado que deja la fila, si cambia la columna «Estado».</summary>
+        protected static bool? EstadoNuevo(IReadOnlyList<CambioCampo> cambios) =>
+            Cambia(cambios, ClaveEstado) ? LeerEstado(Valor(cambios, ClaveEstado, string.Empty)) : null;
 
         public static string Fecha(DateTime? fecha) => fecha?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? string.Empty;
 
@@ -340,6 +375,7 @@ namespace TheBuryProject.Services.CalidadDatos
                     ["TelefonoLaboral"] = Texto(c.TelefonoLaboral),
                     ["Observaciones"] = Texto(c.Observaciones),
                     ["Activo"] = SiNo(c.Activo),
+                    [ClaveEstado] = Estado(c.Activo),
                 },
             });
         }
@@ -365,6 +401,8 @@ namespace TheBuryProject.Services.CalidadDatos
                         : Interpretacion.Ok(Fecha(fecha));
                 case "Activo":
                     return InterpretarSiNo(celda);
+                case ClaveEstado:
+                    return InterpretarEstado(celda);
                 case "CondicionIva":
                     var condicion = CondicionesIva.DesdeTexto(celda);
                     return condicion is { } c && CondicionesIva.Elegibles.Contains(c)
@@ -398,6 +436,8 @@ namespace TheBuryProject.Services.CalidadDatos
             if (Cambia(cambios, "Observaciones")) c.Observaciones = Valor(cambios, "Observaciones", string.Empty);
             if (Cambia(cambios, "Activo") && LeerSiNo(Valor(cambios, "Activo", string.Empty)) is { } activo)
                 c.Activo = activo;
+            if (EstadoNuevo(cambios) is { } estado)
+                c.Activo = estado;
         }
 
         public override Task GuardarAsync(IServiceProvider servicios, AuditableEntity entidad) =>
@@ -476,6 +516,7 @@ namespace TheBuryProject.Services.CalidadDatos
                     ["NombreFantasia"] = Texto(p.NombreFantasia),
                     ["Aclaraciones"] = Texto(p.Aclaraciones),
                     ["Activo"] = SiNo(p.Activo),
+                    [ClaveEstado] = Estado(p.Activo),
                 },
             });
         }
@@ -512,6 +553,8 @@ namespace TheBuryProject.Services.CalidadDatos
                     return Telefono<ProveedorViewModel>(campo.Clave, celda);
                 case "Activo":
                     return InterpretarSiNo(celda);
+                case ClaveEstado:
+                    return InterpretarEstado(celda);
                 default:
                     return Texto<ProveedorViewModel>(campo.Clave, celda);
             }
@@ -534,6 +577,8 @@ namespace TheBuryProject.Services.CalidadDatos
             if (Cambia(cambios, "Aclaraciones")) p.Aclaraciones = Valor(cambios, "Aclaraciones", string.Empty);
             if (Cambia(cambios, "Activo") && LeerSiNo(Valor(cambios, "Activo", string.Empty)) is { } activo)
                 p.Activo = activo;
+            if (EstadoNuevo(cambios) is { } estado)
+                p.Activo = estado;
         }
 
         public override Task GuardarAsync(IServiceProvider servicios, AuditableEntity entidad) =>
@@ -574,9 +619,13 @@ namespace TheBuryProject.Services.CalidadDatos
                 Ayuda: "SI: se vende. NO: deja de venderse (no se borra). Para volver a venderlo necesita un precio de venta."),
         };
 
+        private static readonly CampoCorreccion EstadoProducto = new(ClaveEstado, "Estado", TipoCampoCorreccion.Opcion, Lista: ListaEstado,
+            Ayuda: "Activo: se vende. Inactivo: deja de venderse (no se borra). Para venderlo necesita un precio de venta.");
+
         public override EntidadMaestra Entidad => EntidadMaestra.Producto;
         public override IReadOnlyList<CampoCorreccion> Campos => CamposProducto;
         public override IReadOnlyList<CampoCorreccion> CamposDatos => DatosProducto;
+        public override CampoCorreccion CampoEstado => EstadoProducto;
 
         public override async Task<Dictionary<int, RegistroCorregible>> CargarAsync(
             AppDbContext db, IReadOnlyCollection<int> ids, CancellationToken ct)
@@ -619,6 +668,7 @@ namespace TheBuryProject.Services.CalidadDatos
                     ["StockMinimo"] = Cantidad(p.StockMinimo),
                     ["ComisionPorcentaje"] = Cantidad(p.ComisionPorcentaje),
                     ["Activo"] = SiNo(p.Activo),
+                    [ClaveEstado] = Estado(p.Activo),
                 },
             });
         }
@@ -676,6 +726,8 @@ namespace TheBuryProject.Services.CalidadDatos
                 yield return "Marca (código): el producto tiene una submarca de la marca actual. Cambiá la marca desde la pantalla del producto.";
             if (Cambia(cambios, "Activo") && LeerSiNo(Valor(cambios, "Activo", string.Empty)) == true && !p.Activo && p.PrecioVenta <= 0)
                 yield return "Activo: el producto no tiene precio de venta. Cargale el precio antes de volver a venderlo.";
+            if (EstadoNuevo(cambios) == true && !p.Activo && p.PrecioVenta <= 0)
+                yield return "Estado: el producto no tiene precio de venta. Cargale el precio antes de volver a venderlo.";
         }
 
         /// <summary>Los códigos de barras se comparan como conjunto de dígitos (sin ceros adelante, en cualquier orden).</summary>
@@ -721,15 +773,27 @@ namespace TheBuryProject.Services.CalidadDatos
                     return Cantidad<ProductoViewModel>(campo.Clave, celda);
                 case "Activo":
                     return InterpretarSiNo(celda);
+                case ClaveEstado:
+                    return InterpretarEstado(celda);
                 case "CodigoBarras":
-                    var codigos = Lista(celda).Select(Digitos).ToList();
-                    var invalidos = codigos.Where(c => !CodigoBarras.EsValido(c)).ToList();
-                    return invalidos.Count > 0
-                        ? Interpretacion.Falla($"Código de barras inválido: {string.Join(", ", invalidos)} (tiene que ser un EAN o UPC con su dígito verificador).")
-                        : Interpretacion.Ok(string.Join(SeparadorValores, codigos.Distinct()));
+                    var (codigos, error) = LeerCodigosBarras(celda);
+                    return error != null ? Interpretacion.Falla(error) : Interpretacion.Ok(string.Join(SeparadorValores, codigos));
                 default:
                     return Interpretacion.Falla("Columna desconocida.");
             }
+        }
+
+        /// <summary>
+        /// Los códigos de barras de una celda (varios, separados por «|»): solo los dígitos, sin repetidos, cada uno un EAN o UPC con su
+        /// dígito verificador. La misma lectura al modificar y al crear (planilla única).
+        /// </summary>
+        public static (IReadOnlyList<string> Codigos, string? Error) LeerCodigosBarras(string celda)
+        {
+            var codigos = Lista(celda).Select(Digitos).ToList();
+            var invalidos = codigos.Where(c => !CodigoBarras.EsValido(c)).ToList();
+            return invalidos.Count > 0
+                ? ([], $"Código de barras inválido: {string.Join(", ", invalidos)} (tiene que ser un EAN o UPC con su dígito verificador).")
+                : (codigos.Distinct().ToList(), null);
         }
 
         public override void Asignar(AuditableEntity entidad, IReadOnlyList<CambioCampo> cambios, ContextoCorreccion ctx)
@@ -748,6 +812,8 @@ namespace TheBuryProject.Services.CalidadDatos
                 p.ComisionPorcentaje = comision;
             if (Cambia(cambios, "Activo") && LeerSiNo(Valor(cambios, "Activo", string.Empty)) is { } activo)
                 p.Activo = activo;
+            if (EstadoNuevo(cambios) is { } estado)
+                p.Activo = estado;
             if (Cambia(cambios, "CodigoBarras"))
             {
                 var nuevos = Lista(Valor(cambios, "CodigoBarras", string.Empty)).ToList();
@@ -793,6 +859,9 @@ namespace TheBuryProject.Services.CalidadDatos
         public override EntidadMaestra Entidad => EntidadMaestra.Categoria;
         public override IReadOnlyList<CampoCorreccion> Campos => CamposCategoria;
 
+        /// <summary>La planilla única modifica lo mismo que la corrección: la categoría padre se elige solo al crear.</summary>
+        public override IReadOnlyList<CampoCorreccion> CamposDatos => CamposCategoria;
+
         public override async Task<Dictionary<int, RegistroCorregible>> CargarAsync(
             AppDbContext db, IReadOnlyCollection<int> ids, CancellationToken ct)
         {
@@ -806,18 +875,23 @@ namespace TheBuryProject.Services.CalidadDatos
                 Nombre = c.Nombre,
                 Activo = c.Activo,
                 Entidad = c,
-                Valores = new Dictionary<string, string> { ["Nombre"] = Texto(c.Nombre), ["Descripcion"] = Texto(c.Descripcion) },
+                Valores = new Dictionary<string, string>
+                {
+                    ["Nombre"] = Texto(c.Nombre), ["Descripcion"] = Texto(c.Descripcion), [ClaveEstado] = Estado(c.Activo),
+                },
             });
         }
 
         public override Interpretacion Interpretar(CampoCorreccion campo, string celda, RegistroCorregible actual, ContextoCorreccion ctx) =>
-            Texto<CategoriaViewModel>(campo.Clave, celda);
+            campo.Clave == ClaveEstado ? InterpretarEstado(celda) : Texto<CategoriaViewModel>(campo.Clave, celda);
 
         public override void Asignar(AuditableEntity entidad, IReadOnlyList<CambioCampo> cambios, ContextoCorreccion ctx)
         {
             var c = (Categoria)entidad;
             c.Nombre = Valor(cambios, "Nombre", c.Nombre);
             if (Cambia(cambios, "Descripcion")) c.Descripcion = Valor(cambios, "Descripcion", string.Empty);
+            if (EstadoNuevo(cambios) is { } estado)
+                c.Activo = estado;
         }
 
         public override async Task GuardarAsync(IServiceProvider servicios, AuditableEntity entidad) =>
@@ -835,8 +909,16 @@ namespace TheBuryProject.Services.CalidadDatos
             new("Descripcion", "Descripción", TipoCampoCorreccion.Texto),
         };
 
+        /// <summary>La planilla única suma el país de origen (la corrección de Calidad no lo tiene).</summary>
+        private static readonly CampoCorreccion[] DatosMarca =
+        [
+            .. CamposMarca,
+            new("PaisOrigen", "País de origen", TipoCampoCorreccion.Texto, Ayuda: "Hasta 100 caracteres."),
+        ];
+
         public override EntidadMaestra Entidad => EntidadMaestra.Marca;
         public override IReadOnlyList<CampoCorreccion> Campos => CamposMarca;
+        public override IReadOnlyList<CampoCorreccion> CamposDatos => DatosMarca;
 
         public override async Task<Dictionary<int, RegistroCorregible>> CargarAsync(
             AppDbContext db, IReadOnlyCollection<int> ids, CancellationToken ct)
@@ -851,18 +933,25 @@ namespace TheBuryProject.Services.CalidadDatos
                 Nombre = m.Nombre,
                 Activo = m.Activo,
                 Entidad = m,
-                Valores = new Dictionary<string, string> { ["Nombre"] = Texto(m.Nombre), ["Descripcion"] = Texto(m.Descripcion) },
+                Valores = new Dictionary<string, string>
+                {
+                    ["Nombre"] = Texto(m.Nombre), ["Descripcion"] = Texto(m.Descripcion), ["PaisOrigen"] = Texto(m.PaisOrigen),
+                    [ClaveEstado] = Estado(m.Activo),
+                },
             });
         }
 
         public override Interpretacion Interpretar(CampoCorreccion campo, string celda, RegistroCorregible actual, ContextoCorreccion ctx) =>
-            Texto<MarcaViewModel>(campo.Clave, celda);
+            campo.Clave == ClaveEstado ? InterpretarEstado(celda) : Texto<MarcaViewModel>(campo.Clave, celda);
 
         public override void Asignar(AuditableEntity entidad, IReadOnlyList<CambioCampo> cambios, ContextoCorreccion ctx)
         {
             var m = (Marca)entidad;
             m.Nombre = Valor(cambios, "Nombre", m.Nombre);
             if (Cambia(cambios, "Descripcion")) m.Descripcion = Valor(cambios, "Descripcion", string.Empty);
+            if (Cambia(cambios, "PaisOrigen")) m.PaisOrigen = Valor(cambios, "PaisOrigen", string.Empty);
+            if (EstadoNuevo(cambios) is { } estado)
+                m.Activo = estado;
         }
 
         public override async Task GuardarAsync(IServiceProvider servicios, AuditableEntity entidad) =>

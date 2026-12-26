@@ -105,6 +105,8 @@ namespace TheBuryProject.Services.Planillas
         /// </summary>
         public static IReadOnlyList<ColumnaPlanilla> Columnas(PerfilPlanilla perfil, EntidadMaestra entidad)
         {
+            if (perfil.Modo == ModoPlanilla.Unica)
+                return PlanillaUnica.ColumnasPlanilla(entidad);
             var columnas = perfil.Identificacion(entidad).Select(c => new ColumnaPlanilla(c.Encabezado, c.Tipo, Ayuda: "De referencia: no la cambies.")).ToList();
             if (perfil.Modo == ModoPlanilla.Calidad)
                 columnas.Add(new ColumnaPlanilla(PerfilPlanilla.EncabezadoProblemas, Ayuda: "Lo que hay que completar o revisar en el registro."));
@@ -113,7 +115,7 @@ namespace TheBuryProject.Services.Planillas
             return columnas;
         }
 
-        private static TipoColumnaPlanilla TipoColumna(CampoCorreccion campo) => campo.Tipo switch
+        internal static TipoColumnaPlanilla TipoColumna(CampoCorreccion campo) => campo.Tipo switch
         {
             TipoCampoCorreccion.Importe or TipoCampoCorreccion.Cantidad => TipoColumnaPlanilla.Numero,
             TipoCampoCorreccion.Fecha => TipoColumnaPlanilla.Fecha,
@@ -322,7 +324,12 @@ namespace TheBuryProject.Services.Planillas
                     if (otroPerfil == perfil && perfil.Modo == ModoPlanilla.Calidad)
                         return $"Esta planilla es de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}: subila desde la pestaña {CalidadDatosUi.Plural(otra)}.";
                     return $"Esta planilla es de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}"
-                           + (otroPerfil.Modo == ModoPlanilla.Calidad ? " (corrección de Calidad de datos)" : " («Cambiar datos»)")
+                           + otroPerfil.Modo switch
+                           {
+                               ModoPlanilla.Calidad => " (corrección de Calidad de datos)",
+                               ModoPlanilla.Unica => " («Subir planilla»)",
+                               _ => " («Cambiar datos»)",
+                           }
                            + $": subila desde {otroPerfil.DondeSeSube(otra)}.";
                 }
             return null;
