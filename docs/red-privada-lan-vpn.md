@@ -29,6 +29,14 @@ Clientes LAN/VPN ── https://tbp ──> Caddy (443) ──> app:8080 ──>
 que el servidor sea alcanzable desde la VPN.
 
 **Alternativa:** registro DNS local `tbp` → IP del servidor en el router o DNS del local, si lo permite. No se exige un servidor DNS propio.
+Ojo: Windows no consulta al DNS por nombres de una sola palabra si la red no tiene sufijo DNS, y muchos celulares usan su propio DNS
+(DNS privado de Android, DNS seguro del navegador), así que el registro del router no siempre alcanza.
+
+**Por IP (cualquier equipo o celular, sin hosts ni DNS):** `ERP_DOMAIN=<IP-LAN-DEL-SERVIDOR>` en el `.env`. Caddy emite el
+certificado para la IP (`IP Address:` en el SAN) y el Caddyfile fija `default_sni`, porque un navegador que entra por IP no manda SNI.
+Se entra con `https://<IP>`. Exige reservar la IP en el router; si cambia, actualizar `ERP_DOMAIN`, recrear `caddy`
+(`ERP_IMAGE="$(cat .deploy-state/<proyecto>/current-image)" docker compose -p <proyecto> --env-file .env up -d --no-deps caddy`) y
+el `base_url` del monitor (`/etc/bury-monitor/config.json`). La CA raíz no cambia.
 
 ## 2. Confianza TLS (CA raíz de Caddy)
 
