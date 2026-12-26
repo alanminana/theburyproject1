@@ -221,7 +221,7 @@ sudo bash scripts/monitoring/activar-canales.sh --telegram --heartbeat
 |---|---|---|---|
 | N-20 | Cuentas (más abajo) | Los dos SuperAdmin ingresaron y la cuenta de instalación está desactivada; `consulta-cuentas-2fa.sql` sin filas | — |
 | N-21 | Configuración inicial por pantalla (más abajo) | `verificar-servidor.sh --cierre` sin FAIL (V07, V08 y V24); `p07-verificar-credito-cerrado.sql` con `@Cierre = 1` sin FALLA; `permisos-circuito-venta.sh verificar` OK; `def01-permisos-documentales.sql` con `DryRun = 1` sin pendientes | Corregir por pantalla |
-| N-22 | Catálogo, stock inicial, clientes y proveedores | Diagnósticos de unidades y documentos e invariantes financieros en 0 | Corregir por pantalla |
+| N-22 | Catálogo, stock inicial, clientes y proveedores: los maestros con `--importar-maestros` ([procedimientos](importacion-maestros/procedimientos.md)) y el stock contado con la planilla de stock ([«Cargar el stock contado»](planillas/procedimientos.md#cargar-el-stock-contado)) | Diagnósticos de unidades y documentos e invariantes financieros en 0 | Corregir por pantalla |
 | N-23 | CSP en `ReportOnly`, con la autorización 1 (responsable y suplente del archivado diario) | El centinela registra a través de Caddy | Volver a `Off` |
 | N-24 | Clientes: `hosts` o DNS; `Install-ErpCa.ps1 -Sha256 <huella>`; Firefox aparte; la CA en el teléfono | `https://<DOMINIO>` sin avisos en cada equipo | `Install-ErpCa.ps1 -Remove` |
 | N-25 | `verificar-post-despliegue.py` una vez por rol | Todos los roles OK | Ajustar permisos por pantalla |
@@ -332,6 +332,24 @@ dólar ([fase-6-aceptacion.md](dolarizacion/fase-6-aceptacion.md)).
 **D. Ya decidido, no se vuelve a preguntar:** Ruta N; Ubuntu con Docker Engine; SQL Server 2022 CU28-GDR1; Healthchecks.io (OP-09) y
 Telegram; AutoMapper Community con clave; sin 2FA; criterios 1 a 12; P7, P9, P11 y P14 en opción A; R-D1 a R-D4; A6; A7 y el circuito
 Vendedor → Cajero → Gerente; V2 = reloj del sistema en el momento del corte; crédito cerrado con cupos en $0; Trivy 0.70.0.
+
+**Respuestas del propietario del 2026-12-26 (A y parte de B).** Los nombres de las cuentas y la razón social van en la ficha de
+instalación, fuera del repositorio (este es público).
+
+- Equipo: una PC aparte con Ubuntu, todavía sin definir. La instalación sigue esta guía cuando llegue.
+- Sin UPS. N-01 y N-15 se hacen sin la UPS: el BIOS en «Restore on AC power loss» y un corte de energía real en lugar del corte por la UPS.
+- Tailscale: la tailnet la administra el propietario.
+- Copia externa: un disco externo conectado al servidor. No protege de un robo ni de un incendio, así que V22 queda en WARN con esta
+  aceptación, salvo que el disco se rote fuera del local.
+- Custodia: una sola persona, el propietario, en lugar de dos. Si pierde la passphrase no se pueden abrir los respaldos cifrados.
+- Cuentas: el propietario es el SuperAdmin; el administrador inicial es otra persona, con el rol Administrador. Se recomienda igual el
+  SuperAdmin de recuperación de N-20, bajo la misma custodia.
+- Empresa: la razón social ya está definida, con una sola sucursal, «Casa Central».
+- AutoMapper: licencia Community, con la clave cargada después (`AUTOMAPPER_LICENSE_MODE=community` hasta entonces; [licencias](cierre-final/licencias.md)).
+- Sin convivencia: desde el primer día se usa solo el ERP. No se importan cuotas, saldos ni ventas del sistema anterior: se empieza de
+  nuevo con los maestros, y lo que falta queda en Calidad de datos.
+- F1, F2, F4, L1 y L4: se sale sin esas validaciones, con los criterios de facturación ya definidos. Esta es la constancia escrita de B.
+- Fechas: lo antes posible, cuando esté el equipo. Falta la autorización expresa para instalar.
 
 ## Documentos
 

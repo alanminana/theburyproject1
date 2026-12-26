@@ -51,6 +51,20 @@ Se entra desde las Planillas de cada maestro (`/Planillas?entidad=<maestro>`), t
 - Se deshace una sola vez: la planilla pasa de aplicada a deshecha dentro de la misma transacción. Un segundo intento dice «Esta planilla ya se deshizo».
 - Queda un evento de auditoría con el resultado. La planilla queda «Deshecha», también en «Tus planillas anteriores», que ahora tiene la columna «Planilla» (Dar de alta o Cambiar datos).
 
+## Cargar el stock contado (stock inicial)
+
+Se entra desde Productos › Planillas › «Cargar el stock» (`/Planillas/Stock`). Sirve para cargar el stock contado de muchos productos de una vez: por ejemplo el primer día, porque la importación de maestros y las altas por planilla dejan el stock en 0 y sin stock no se vende.
+
+- La planilla trae los productos **activos** de lo filtrado en el listado, con su stock de hoy. Se completa solo «Stock contado»: una cantidad entera, 0 o más (las ventas descuentan unidades enteras). Vacía, el stock no cambia.
+- **El ajuste es absoluto.** El producto queda con lo contado y el movimiento registra la diferencia (contado − actual), con el ajuste de stock de siempre (`MovimientoStockService.RegistrarAjusteAsync`, tipo Ajuste). Motivo: «Stock inicial por planilla, lote N».
+- **Fila por fila.** Una fila con un error (negativo, decimales, texto, un código que no existe) no se carga y las demás sí, a diferencia de las planillas de precios.
+- **Lo que cambió no se pisa.** La firma de cada fila guarda el stock del momento de la descarga: si cambió antes de subirla, la fila es un conflicto. Al aplicar, cada fila vuelve a comparar el stock con el de la vista previa; si cambió (una venta en el medio), no se carga y se informa. La RowVersion del producto cubre un cambio entre ese control y el guardado.
+- **No duplica.** Cada ajuste lleva un RequestId fijo por planilla y producto, y la vista previa se aplica una sola vez. Subir de nuevo la misma planilla ya no trae diferencias.
+- **Productos con número de serie.** Se cargan como en un ajuste de stock: el stock queda sin números de serie. La vista previa dice cuántos son y lo avisa en cada fila.
+- **Deshacer.** Vuelve cada producto al stock de antes con otro ajuste (motivo «Deshacer el stock inicial por planilla, lote N»), solo si el producto no tuvo movimientos después de la planilla y sigue con el stock que ella le dejó. **A diferencia de PLA-004, es parcial:** los productos que tuvieron una venta, una compra u otro ajuste después no se tocan y quedan listados, para corregirlos a mano.
+- En el CSV se puede agregar una fila con solo el «Código» y el «Stock contado»: el producto se busca por su código. Un código que no existe, o de un producto desactivado, es un error de esa fila.
+- La vista previa es un `ImportacionLote` de tipo `StockInicial` (7): un valor nuevo del enum, sin migración.
+
 ## Permisos
 
 | Acción | Permisos |
@@ -63,6 +77,7 @@ Se entra desde las Planillas de cada maestro (`/Planillas?entidad=<maestro>`), t
 | Dar de alta por planilla | «Ver» del maestro, «Planillas» del maestro (`<maestro>.importar`; categorías y marcas usan `productos.importar`) y «Crear» del maestro (`<maestro>.create`) |
 | Deshacer una planilla de altas | Además, «Eliminar» del maestro (`<maestro>.delete`) |
 | Deshacer «Cambiar datos» | Los mismos permisos que «Cambiar datos» (y `precios.apply` si la planilla cambió importes) |
+| Cargar el stock contado y deshacerlo | Los del ajuste de stock de su pantalla: «Ver» y «Crear» de Movimientos de stock (`movimientos.view` y `movimientos.create`). La tarjeta aparece en las Planillas de productos para quien además puede entrar a ellas |
 
 - Por defecto, `precios.importar` lo tienen solo SuperAdmin y Administrador (D6). El Gerente no lo recibe (N-34): ve y baja productos (`productos.view` y `productos.export`, Q-13), pero no los edita.
 - El servidor controla cada permiso en cada acción. Sin el permiso, la respuesta es 403. Cada planilla se ve y se aplica solo por quien la subió.

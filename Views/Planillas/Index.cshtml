@@ -158,6 +158,23 @@
         </section>
     }
 
+    @if (Model.Entidad == EntidadMaestra.Producto && PlanillasUi.PuedeCargarStock(User))
+    {
+        <section class="card-erp-panel p-6" aria-labelledby="planillas-stock">
+            <h2 id="planillas-stock" class="text-lg font-bold mb-3">Cargar el stock con una planilla</h2>
+            <p class="mb-4">
+                El stock contado de muchos productos de una vez, por ejemplo el primer día o después de un recuento. Antes de cargar
+                nada vas a ver la diferencia de cada producto.
+            </p>
+            <p>
+                <a class="btn-erp-secondary" href="@QueryHelpers.AddQueryString(Url.Action("Stock", "Planillas")!, Model.Ruta)">
+                    <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+                    Cargar el stock
+                </a>
+            </p>
+        </section>
+    }
+
     @if (Model.PuedeBajar)
     {
         <section class="card-erp-panel p-6" aria-labelledby="planillas-bajar">

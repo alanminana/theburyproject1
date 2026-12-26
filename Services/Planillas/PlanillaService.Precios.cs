@@ -510,8 +510,14 @@ namespace TheBuryProject.Services.Planillas
             _logger.LogInformation(
                 "Vista previa de planilla {LoteId} ({Tipo}): {Filas} filas, {Modificar} a modificar, {Errores} con error, {Conflictos} con conflicto",
                 lote.Id, tipo, lote.TotalFilas, lote.Modificados, lote.Errores, lote.Conflictos);
-            await _auditoria.RegistrarEventoAsync("precios", "importar", nameof(EntidadMaestra.Producto),
-                $"Subió la planilla {lote.Id} ({(tipo == TipoImportacionLote.Precios ? "precios de productos" : "precios de una lista")}): "
+            var (modulo, planilla) = tipo switch
+            {
+                TipoImportacionLote.Precios => ("precios", "precios de productos"),
+                TipoImportacionLote.StockInicial => (ModuloStock, "stock contado"),
+                _ => ("precios", "precios de una lista"),
+            };
+            await _auditoria.RegistrarEventoAsync(modulo, "importar", nameof(EntidadMaestra.Producto),
+                $"Subió la planilla {lote.Id} ({planilla}): "
                 + $"{lote.TotalFilas} filas, {lote.Modificados} para cambiar, {lote.Errores + lote.Conflictos} con errores.");
             return lote;
         }

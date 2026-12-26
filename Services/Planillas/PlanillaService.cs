@@ -51,6 +51,7 @@ namespace TheBuryProject.Services.Planillas
             _firmas = PerfilPlanilla.Todos.ToDictionary(p => p.Modo, p => dataProtection.CreateProtector(p.PropositoFirma));
             _firmaPrecios = dataProtection.CreateProtector(PropositoFirmaPrecios);
             _firmaLista = dataProtection.CreateProtector(PropositoFirmaLista);
+            _firmaStock = dataProtection.CreateProtector(PropositoFirmaStock);
             _servicios = servicios;
             _auditoria = auditoria;
             _logger = logger;

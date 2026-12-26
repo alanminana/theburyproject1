@@ -1,6 +1,6 @@
 # STATE — estado vigente para el coordinador (Codex)
 
-Última actualización: 2026-12-26 (cierre integral: #442 a #448 fusionadas, `main` = `c956c048`; dos entornos y tiempo de pruebas en las directivas; lo viejo retirado; plan en `D:\tmp\cierre-integral-20261225\plan-consolidacion.md`, fuera del repositorio)
+Última actualización: 2026-12-26 (cierre integral: #442 a #449 fusionadas, `main` = `b7170f1b`; base local reimportada y planilla de stock; dos entornos y tiempo de pruebas en las directivas; lo viejo retirado; plan en `D:\tmp\cierre-integral-20261225\plan-consolidacion.md`, fuera del repositorio)
 Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHub antes de actuar (comandos al final).
 
 ## 1. Reglas vigentes (no negociables)
@@ -66,7 +66,14 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
     - los stacks Docker `bury*`, con sus volúmenes e imágenes del ERP.
   - Tanda `task/produccion`: filtro rápido «Por pagar» en Cuentas por pagar (pendiente de T9).
   - La revisión posterior de Codex abarca de #430 a #448 y la PR de `task/produccion`.
-  - Para instalar producción falta lo del propietario: las decisiones A de `docs/instalacion-definitiva.md` (equipo, red, copia externa, custodios, cuentas, sucursal, fechas), la autorización expresa de T11b y T12 y la clave de AutoMapper (INF-004).
+  - `task/produccion` se fusionó por #449 (`b7170f1b`), con el arreglo del recorrido de ayuda del harness.
+  - Respuestas del propietario a las decisiones A, en `docs/instalacion-definitiva.md` (sección de decisiones, sin nombres de cuentas). Sigue faltando el equipo Ubuntu y la autorización expresa de T11b y T12. AutoMapper sale en modo Community y la clave se carga después.
+  - Con su autorización expresa («se dropea la base de datos y se reimporta»), `TheBuryProjectDb` se borró y se recreó.
+    - Respaldo verificado antes, en `D:\respaldos-erp\respaldo-20261226-043112`.
+    - Se recreó con 169 migraciones y se importaron los maestros del paquete e84690ac, sin cuotas ni saldos, con 0 errores.
+    - Quedó con 3334 clientes, 1863 productos y 152 proveedores. Las 12 reglas de Calidad de datos coinciden con lo esperado.
+    - Desde ahora tiene datos personales reales: la QA va en bases sintéticas.
+  - Tanda `task/stock-inicial`: la planilla de stock contado («Cargar el stock contado»). La importación deja el stock en 0 y sin stock no se vende.
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 

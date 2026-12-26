@@ -67,6 +67,24 @@ Qué son, permisos y garantías: [README.md](README.md). Cada columna de cada pl
 2. Tocar «Deshacer la planilla» y confirmar. Cada registro vuelve a los datos que tenía antes de la planilla.
 3. Si alguna fila cambió después (otra persona, otra planilla o el formulario), no vuelve ninguna: la pantalla lista las filas y las columnas que cambiaron. Hay que corregirlas a mano. No hay deshacer parcial.
 
+## Cargar el stock contado
+
+1. En Productos, filtrar el listado si hace falta (por ejemplo, por categoría, para contar por sectores). Tocar «Planillas» y después «Cargar el stock».
+2. Descargar la planilla en Excel o CSV. Trae los productos activos de ese filtro con su stock de hoy.
+3. Escribir en «Stock contado» cuántas unidades se contaron de cada producto: un número entero, sin puntos ni comas. Si no hay ninguno, 0. Dejar vacíos los que no se contaron.
+4. Subir el archivo. La vista previa muestra, por producto, el stock de hoy, el contado y la diferencia, cuántas unidades se suman y se restan en total y cuántos productos piden número de serie.
+5. Tocar «Cargar el stock de N productos» y confirmar. Las filas con errores no se cargan; las demás, sí.
+6. Para volver atrás: abrir la planilla desde «Tus planillas anteriores» y tocar «Deshacer la planilla». Los productos que tuvieron otro movimiento después no se deshacen y quedan listados.
+
+| Mensaje | Qué pasó | Qué hacer |
+|---|---|---|
+| «No puede ser negativo» / «Tiene decimales» / «no es una cantidad» | Lo contado no es un entero de 0 o más | Corregirlo en la planilla y subirla de nuevo |
+| «se puede leer de dos maneras» | Un número como 1.500 (¿mil quinientos o uno y medio?) | Escribirlo sin puntos ni comas: 1500 |
+| «No hay ningún producto con el código…» | Una fila agregada en el CSV con un código que no existe | Revisar el código |
+| «El stock cambió después de descargar la planilla» | Hubo una venta o una compra después de la descarga | Descargar la planilla de nuevo |
+| «El stock cambió después de subir la planilla (era X, ahora es Y)» al aplicar | Hubo un movimiento entre la vista previa y «Cargar» | Subir la planilla de nuevo: muestra la diferencia de hoy |
+| «Tuvo movimientos después de la planilla» al deshacer | Ese producto ya se vendió, se compró o se ajustó | Corregirlo a mano desde Movimientos de stock |
+
 ## Qué significa cada error
 
 | Mensaje | Qué pasó | Qué hacer |
