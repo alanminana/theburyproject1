@@ -68,6 +68,8 @@ docker cp "$T/caddy-root-ca.crt" $P-client:/tmp/ca.crt
 check "HTTPS al ERP con la CA: 200 y contenido del ERP" bash -c 'docker exec $1 curl -sS --max-time 8 --cacert /tmp/ca.crt https://$2/ 2>/dev/null | grep -q ERP-OK' _ $P-client $DOMAIN
 check "el certificado de hoja cubre el nombre $DOMAIN (SAN)" bash -c 'docker exec $1 sh -c "openssl s_client -connect $2:443 -servername $2 </dev/null 2>/dev/null | openssl x509 -noout -ext subjectAltName" | grep -q "DNS:$2"' _ $P-client $DOMAIN
 check "la hoja la emite la CA extraida (verify return code 0)" bash -c 'docker exec $1 sh -c "openssl s_client -connect $2:443 -servername $2 -CAfile /tmp/ca.crt </dev/null 2>&1" | grep -q "Verify return code: 0"' _ $P-client $DOMAIN
+# Un navegador que entra por https://<IP> no manda SNI: sin default_sni en el Caddyfile, Caddy corta el handshake (alerta internal error).
+check "sin SNI (como un navegador que entra por IP) Caddy presenta el certificado del sitio" bash -c 'o=$(docker exec $1 sh -c "openssl s_client -connect $2:443 -noservername -CAfile /tmp/ca.crt </dev/null 2>&1"); grep -q "Verify return code: 0" <<<"$o" && ! grep -q "alert internal error" <<<"$o"' _ $P-client $DOMAIN
 
 echo "== Cliente que NO confia =="
 check "sin la CA, curl rechaza el certificado (no hay confianza implicita)" bash -c '! docker exec $1 curl -sS --max-time 8 https://$2/ >/dev/null 2>&1' _ $P-client $DOMAIN
