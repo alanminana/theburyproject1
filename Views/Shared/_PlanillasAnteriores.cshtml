@@ -1,6 +1,6 @@
 @model PlanillasAnterioresVista
 @* «Tus planillas anteriores»: las últimas planillas del usuario en ese maestro, con su estado y resultado. Lo usan Calidad de
-   datos (Corregir) y Planillas (maestro y precios). Con AccionAlta suma la columna «Planilla» y las de altas (PLA-003). *@
+   datos (Corregir) y Planillas (maestro, precios y stock). Con AccionAlta suma la columna «Planilla» y las de altas (PLA-003). *@
 @using TheBuryProject.Models.Enums
 @{
     static string Resultado(TheBuryProject.Models.Entities.ImportacionLote l)
@@ -16,6 +16,24 @@
                     (l.Creados > 0 ? $"{l.Creados:N0} para crear" : "Nada para crear") + (otras > 0 ? $", {otras:N0} con errores" : ""),
                 _ => $"{l.Creados:N0} " + CalidadDatosUi.Concordar(l.Entidad, l.Creados == 1 ? "creado" : "creados", l.Creados == 1 ? "creada" : "creadas"),
             };
+        if (l.Tipo == TipoImportacionLote.StockInicial)
+        {
+            // El deshacer del stock es parcial: los productos con movimientos posteriores no vuelven (su resumen los cuenta).
+            var cargados = l.Modificados == 1 ? "1 cargado" : $"{l.Modificados:N0} cargados";
+            var omitidos = l.Estado == EstadoImportacionLote.Deshecho
+                ? TheBuryProject.Services.Planillas.PlanillaService.ResumenDeshacerDe(l)?.TotalBloqueos ?? 0
+                : 0;
+            var vueltos = l.Modificados - omitidos;
+            return l.Estado switch
+            {
+                EstadoImportacionLote.Descartado => "No se cargó nada",
+                EstadoImportacionLote.Deshecho when omitidos == 0 => $"{cargados} y {(l.Modificados == 1 ? "vuelto" : "vueltos")} atrás",
+                EstadoImportacionLote.Deshecho => $"{cargados}, {vueltos:N0} {(vueltos == 1 ? "vuelto" : "vueltos")} atrás",
+                EstadoImportacionLote.Simulado or EstadoImportacionLote.EnCurso =>
+                    (l.Modificados > 0 ? $"{l.Modificados:N0} para cargar" : "Nada para cargar") + (otras > 0 ? $", {otras:N0} con errores" : ""),
+                _ => cargados + (otras > 0 ? $", {otras:N0} sin aplicar" : ""),
+            };
+        }
         var uno = l.Modificados == 1;
         var hechos = l.Tipo == TipoImportacionLote.Correccion
             ? CalidadDatosUi.Concordar(l.Entidad, uno ? "corregido" : "corregidos", uno ? "corregida" : "corregidas")
