@@ -32,7 +32,7 @@ No se crean previsualizaciones permanentes. Si el propietario quiere ver una ram
 
 ### Pasar la instancia de pruebas a `main`
 
-Hay que hacerlo después de cada fusión que cambie lo que ejecuta la aplicación: código, vistas, `wwwroot`, migraciones o configuración. Las fusiones que solo tocan `docs/`, las pruebas, `.github/`, `scripts/` o la configuración de agentes no lo necesitan.
+Hay que hacerlo después de cada fusión que cambie lo que ejecuta la aplicación: código, vistas, `wwwroot`, migraciones o configuración. Las fusiones que solo tocan `docs/`, las pruebas, `.github/`, `scripts/`, la configuración de agentes o los `.md` de la raíz (`AGENTS.md`, `CLAUDE.md`) no lo necesitan. Los `.md` de otras carpetas sí cuentan, porque la aplicación puede leerlos, como `terminos/`.
 
 ```powershell
 # Desde el checkout principal, ya en main
@@ -58,7 +58,7 @@ cd D:/git/theburyproject1 && git fetch -q origin
 git rev-list --left-right --count origin/main...main
 # 2. La instancia de pruebas: la versión compilada contra main, sin contar lo que la aplicación no ejecuta
 v=$(powershell -NoProfile -Command "(Get-Item D:\git\theburyproject1-previsualizacion-ngrok\bin\preview\TheBuryProyect.dll).VersionInfo.ProductVersion" | tr -d '\r'); sha=${v##*+}
-git diff --quiet "$sha" origin/main -- . ':!docs' ':!TheBuryProyect.Tests' ':!.github' ':!.claude' ':!.agents' ':!.codex' ':!e2e*' ':!scripts' \
+git diff --quiet "$sha" origin/main -- . ':!docs' ':!TheBuryProyect.Tests' ':!.github' ':!.claude' ':!.agents' ':!.codex' ':!.impeccable' ':!e2e*' ':!scripts' ':(exclude,glob)*.md' \
   && echo "pruebas al día" || echo "pruebas DESFASADA: pasarla a main"
 # 3. Nada suelto: el principal, -base, -agent-e1, la instancia de pruebas y los worktrees de tareas abiertas
 git worktree list
