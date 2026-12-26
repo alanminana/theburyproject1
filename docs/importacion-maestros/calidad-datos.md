@@ -52,6 +52,7 @@ El catálogo está en código (`Services/CalidadDatos/CatalogoReglasCalidad.cs`)
 | `PRV-TEL-AREA-PROVISIONAL` | Proveedor | Pendiente | Teléfono con código de área 000 | Mensajería |
 | `PRV-CUIT-INVALIDO` | Proveedor | Advertencia | CUIT con dígito verificador inválido | — |
 | `PRV-RAZON-INVALIDA` | Proveedor | Advertencia | Razón social con 5 o más dígitos seguidos (parece un teléfono o documento) | — |
+| `PRV-POSIBLE-DUPLICADO` | Proveedor | Advertencia | Otro proveedor con la misma razón social (sin tildes, mayúsculas ni espacios de más) cuando alguno de los dos tiene el CUIT provisional. Con CUIT reales distintos no se marca: pueden ser sucursales con CUIT propio | — (el proveedor se guarda igual: solo el mismo CUIT real se rechaza) |
 | `PRV-TEL-INVALIDO` | Proveedor | Advertencia | Teléfono con formato inválido | — |
 | `PRV-EMAIL-INVALIDO` | Proveedor | Advertencia | Email con formato inválido | — |
 | `PRD-COSTO-PENDIENTE` | Producto | Pendiente | Sin costo: no entra en márgenes ni en rentabilidad (ver «Costo sin cargar» abajo) | — (no bloquea la venta, por decisión del propietario) |

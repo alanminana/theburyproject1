@@ -116,6 +116,26 @@ public class EvaluadorCalidadTests
     }
 
     [Fact]
+    public void Proveedor_EnUnGrupoDeDuplicados_EsPosibleDuplicado_YSoloAdvierte()
+    {
+        var p = new Proveedor { Id = 1, Cuit = "30123456781", RazonSocial = "Proveedor SA", Direccion = "Calle 1" };
+        var ctx = new ContextoEvaluacion();
+        Assert.Empty(EvaluadorCalidad.Proveedor(p, ctx));
+
+        ctx.Duplicados.Add(1);
+        Assert.Equal(new[] { "PRV-POSIBLE-DUPLICADO" }, Reglas(EvaluadorCalidad.Proveedor(p, ctx)));
+
+        // «Un posible duplicado se guarda y se marca»: no restringe ninguna operación.
+        var regla = CatalogoReglasCalidad.Buscar("PRV-POSIBLE-DUPLICADO");
+        Assert.NotNull(regla);
+        Assert.Equal(EntidadMaestra.Proveedor, regla.Entidad);
+        Assert.Equal("RazonSocial", regla.Campo);
+        Assert.Equal(GravedadInconsistencia.Advertencia, regla.Gravedad);
+        Assert.Null(regla.Restringe);
+        Assert.False(regla.DeOrigen);
+    }
+
+    [Fact]
     public void Producto_ReglasDeOrigen_SiguenMientrasElPrecioNoCambie()
     {
         var p = new Producto { Id = 7, Nombre = "Heladera", PrecioCompra = 0m, PrecioVenta = 100m };
