@@ -106,6 +106,9 @@ internal sealed class PlanillaUnicaPrueba(CustomWebApplicationFactory factory)
     public async Task<LotePlanillaViewModel> VerAsync(int loteId, string usuario = Usuario) =>
         await ConServicioAsync(s => s.ObtenerUnicaAsync(loteId, usuario)) ?? throw new InvalidOperationException("No está la vista previa.");
 
+    public Task<(ImportacionLote? Lote, string? Error)> AplicarAsync(int loteId, PermisosPlanillaUnica? permisos = null, string usuario = Usuario) =>
+        ConServicioAsync(s => s.AplicarUnicaAsync(loteId, usuario, permisos ?? Todos));
+
     // ---- Registros de partida ---------------------------------------------------------------------------------------------
 
     public async Task<T> GuardarAsync<T>(T registro) where T : class

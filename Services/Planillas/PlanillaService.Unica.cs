@@ -711,5 +711,202 @@ namespace TheBuryProject.Services.Planillas
                 Deshacer = ResumenDeshacerDe(lote),
             };
         }
+
+        // ---- Aplicar --------------------------------------------------------------------------------------------------------
+
+        /// <summary>§1.9: una fila que creaba y al aplicar encuentra su clave no pasa a modificar.</summary>
+        internal const string MensajeCambioDesdeVistaPrevia =
+            "Cambió desde la vista previa: subila de nuevo (ahora esta fila cambia el registro que ya existe).";
+
+        private const string MensajeUnicaFallida = "No se pudo aplicar la planilla y no se cambió nada. Intentá de nuevo en unos minutos.";
+
+        /// <summary>
+        /// Aplica la vista previa: todo junto o nada, una sola vez (el lote pasa de Simulado a En curso dentro de la transacción) y solo
+        /// quien la subió. Con los datos de ahora: cada modificación vuelve a controlar la versión de su registro y sus validaciones, y
+        /// cada alta se vuelve a leer; una fila que creaba y ahora encuentra su clave no pasa a modificar. Si algo no pasa, no se
+        /// aplica nada, cada fila dice su motivo y la planilla queda sin aplicar. Devuelve el lote aplicado o el motivo.
+        /// </summary>
+        public async Task<(ImportacionLote? Lote, string? Error)> AplicarUnicaAsync(
+            int loteId, string? usuario, PermisosPlanillaUnica permisos, CancellationToken ct = default)
+        {
+            var lote = await BuscarLoteAsync(TipoImportacionLote.Planilla, loteId, usuario, ct);
+            if (lote?.Entidad is not { } entidad)
+                return (null, "No se encontró la vista previa.");
+            if (lote.Estado != EstadoImportacionLote.Simulado)
+                return (null, PrecioService.MensajePlanillaYaUsada);
+            var items = await ItemsAsync(loteId, ct);
+            var rechazadas = items.Count(i => EsRechazada(i.Accion));
+            if (rechazadas > 0)
+                return (null, (rechazadas == 1 ? "Una fila no se puede aplicar" : $"{rechazadas:N0} filas no se pueden aplicar")
+                              + ". La planilla se aplica toda junta o nada: corregilas (podés bajar solo esas filas) y subila de nuevo.");
+            var crean = items.Where(i => i.Accion == AccionImportacionItem.Crear).ToList();
+            var modifican = items.Where(i => i.Accion == AccionImportacionItem.Modificar).ToList();
+            if (crean.Count == 0 && modifican.Count == 0)
+                return (null, "La planilla no trae nada para crear ni para cambiar.");
+            // §1.11: los permisos se vuelven a controlar (pudieron cambiar desde la vista previa).
+            if (crean.Count > 0 && !permisos.Crear)
+                return (null, $"Tu rol no permite crear {PluralMinuscula(entidad)}: la planilla no se aplicó.");
+            if (modifican.Count > 0 && !permisos.Editar)
+                return (null, $"Tu rol no permite editar {PluralMinuscula(entidad)}: la planilla no se aplicó.");
+            if (entidad == EntidadMaestra.Producto && crean.Count > 0 && await DolarizadoAsync(ct))
+                return (null, MensajeAltaProductosDolarizada);
+
+            // Tomado el lote, se termina aunque se cierre la pestaña: una transacción a medias no se deja colgada.
+            var sinCorte = CancellationToken.None;
+            var detalles = items.ToDictionary(i => i.Id, DetalleUnica);
+            var cantidad = PlanillaUnica.Columnas(entidad).Count;
+            var altas = crean.Select(i => new FilaAlta { Numero = i.Fila ?? 0, ItemId = i.Id, Celdas = Rellenar(detalles[i.Id].Celdas, cantidad) }).ToList();
+            var plantilla = PlantillaCorreccion.De(entidad);
+            var campos = PerfilPlanilla.Unica.Campos(entidad);
+            // Las modificaciones que ya no pasan: el ítem, con su acción y su motivo.
+            var noAplicadas = new Dictionary<int, (AccionImportacionItem Accion, string Mensaje)>();
+
+            var aplicada = false;
+            string? falla = null;
+            await using (var tx = await _db.Database.BeginTransactionAsync(sinCorte))
+            {
+                try
+                {
+                    // Una sola vez: un segundo «Aplicar» espera el bloqueo de esta fila y después la encuentra usada.
+                    if (await TomarLoteAsync(loteId, EstadoImportacionLote.Simulado, sinCorte) == 0)
+                        return (null, PrecioService.MensajePlanillaYaUsada);
+
+                    // 1. Las modificaciones, con la versión y las validaciones de ahora. No se revalidan una por una: Calidad de datos
+                    // junta lo guardado en la transacción y lo revalida una vez al confirmarla (o nada, si se revierte).
+                    var ctx = new ContextoCorreccion();
+                    await plantilla.CargarContextoAsync(_db, ctx, sinCorte);
+                    var permisosCambio = new PermisosCorreccion(EditarEntidad: true, CambiarImportes: false);
+                    foreach (var item in modifican)
+                    {
+                        var (accion, mensaje) = await AplicarFilaAsync(plantilla, campos, ctx, item, permisosCambio, sinCorte);
+                        _db.ChangeTracker.Clear();
+                        if (accion != AccionImportacionItem.Modificar)
+                            noAplicadas[item.Id] = (accion, MotivoNoAplicada(accion, mensaje, detalles[item.Id]));
+                    }
+
+                    // 2. Las altas, leídas otra vez con los datos de ahora. Una cuya clave ahora existe no pasa a modificar (§1.9).
+                    var refs = await ReferenciasAltaAsync(entidad, sinCorte);
+                    InterpretarFilasAlta(entidad, altas, refs, OpcionesAlta.Unica(entidad));
+                    if (altas.Count > 0)
+                    {
+                        var existentes = await ClavesExistentesAsync(entidad, sinCorte);
+                        foreach (var alta in altas.Where(a => a.Errores.Count == 0 && a.ClaveUnica != null && existentes.ContainsKey(a.ClaveUnica)))
+                        {
+                            alta.Errores.Add(new ErrorAlta(ColumnaClave(entidad), MensajeCambioDesdeVistaPrevia));
+                            alta.Accion = AccionImportacionItem.Conflicto;
+                        }
+                    }
+                    if (noAplicadas.Count == 0 && altas.All(f => f.Errores.Count == 0))
+                        await CrearFilasAltaAsync(entidad, altas, refs, Usuario(usuario), sinCorte, MensajeCambioDesdeVistaPrevia);
+
+                    if (noAplicadas.Count == 0 && altas.All(f => f.Errores.Count == 0 && f.Accion == AccionImportacionItem.Crear))
+                    {
+                        await CerrarUnicaAsync(loteId, altas, sinCorte);
+                        await tx.CommitAsync(sinCorte);
+                        aplicada = true;
+                    }
+                    else
+                        await tx.RollbackAsync(sinCorte);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "La planilla única {LoteId} no se pudo aplicar", loteId);
+                    falla = MensajeUnicaFallida;
+                    // Lo guardado antes de la falla se revierte con la transacción: Calidad de datos no lo revalida.
+                    _db.DescartarCalidadTrasConfirmar();
+                }
+                finally
+                {
+                    _db.ChangeTracker.Clear();
+                }
+            }
+
+            if (falla != null)
+                return (null, falla);
+            if (!aplicada)
+            {
+                // Revertido todo, la planilla sigue sin aplicar: cada fila dice qué cambió y «Aplicar» queda frenado hasta subirla de nuevo.
+                var rechazadasAhora = await GuardarFilasUnicaAsync(entidad, loteId, altas, noAplicadas, sinCorte);
+                return (null, $"Desde la vista previa cambió algo: {(rechazadasAhora == 1 ? "una fila ya no se puede aplicar" : $"{rechazadasAhora:N0} filas ya no se pueden aplicar")}. "
+                              + "No se aplicó nada: abajo está el motivo de cada una.");
+            }
+
+            var aplicado = await _db.ImportacionLotes.AsNoTracking().FirstAsync(l => l.Id == loteId, sinCorte);
+            await _auditoria.RegistrarEventoAsync(PlanillasUi.ModuloDe(entidad), "importar", entidad.ToString(),
+                $"Aplicó la planilla {loteId} («Subir planilla»): {CalidadDatosUi.Cantidad(entidad, aplicado.Creados)} "
+                + $"{CalidadDatosUi.Concordar(entidad, aplicado.Creados == 1 ? "creado" : "creados", aplicado.Creados == 1 ? "creada" : "creadas")}, "
+                + $"{CalidadDatosUi.Cantidad(entidad, aplicado.Modificados)} con cambios y {aplicado.SinCambios:N0} sin cambios.");
+            return (aplicado, null);
+        }
+
+        /// <summary>Por qué una modificación ya no se aplica, dicho para quien subió la planilla.</summary>
+        private static string MotivoNoAplicada(AccionImportacionItem accion, string? mensaje, DetalleFilaUnica detalle)
+        {
+            // Encontrada por su clave (sin Id), la fila se compara con lo de hoy al subirla de nuevo; con Id, hay que bajarla otra vez.
+            var porClave = detalle.Celdas.Length == 0 || detalle.Celdas[0].Length == 0;
+            return accion switch
+            {
+                AccionImportacionItem.ConflictoVersion => porClave
+                    ? "Cambió desde la vista previa: subila de nuevo."
+                    : "Se modificó después de descargar la planilla: descargala de nuevo y volvé a cargar este cambio.",
+                _ => mensaje ?? "No se pudo guardar este registro.",
+            };
+        }
+
+        /// <summary>Aplicada: cada fila queda aplicada (las que crean, con el Id creado) y el lote, con sus conteos.</summary>
+        private async Task CerrarUnicaAsync(int loteId, IReadOnlyList<FilaAlta> altas, CancellationToken ct)
+        {
+            await _db.ImportacionLoteItems
+                .Where(i => i.ImportacionLoteId == loteId && i.Accion == AccionImportacionItem.Modificar)
+                .ExecuteUpdateAsync(s => s.SetProperty(i => i.Aplicado, true), ct);
+            if (altas.Count > 0)
+            {
+                var porItem = altas.ToDictionary(f => f.ItemId);
+                foreach (var item in await _db.ImportacionLoteItems
+                             .Where(i => i.ImportacionLoteId == loteId && i.Accion == AccionImportacionItem.Crear).ToListAsync(ct))
+                {
+                    item.EntidadId = porItem[item.Id].EntidadId;
+                    item.Aplicado = true;
+                }
+            }
+            var lote = await _db.ImportacionLotes.FirstAsync(l => l.Id == loteId, ct);
+            Contar(lote, await _db.ImportacionLoteItems.AsNoTracking().Where(i => i.ImportacionLoteId == loteId).ToListAsync(ct));
+            lote.Estado = EstadoImportacionLote.Aplicado;
+            lote.Fin = DateTime.UtcNow;
+            await _db.SaveChangesAsync(ct);
+        }
+
+        /// <summary>
+        /// Al aplicar, lo que cambió desde la vista previa queda en cada fila (fuera de la transacción revertida) y el lote, con sus
+        /// conteos nuevos, sigue sin aplicar. Devuelve cuántas filas quedaron rechazadas.
+        /// </summary>
+        private async Task<int> GuardarFilasUnicaAsync(
+            EntidadMaestra entidad, int loteId, IReadOnlyList<FilaAlta> altas,
+            IReadOnlyDictionary<int, (AccionImportacionItem Accion, string Mensaje)> noAplicadas, CancellationToken ct)
+        {
+            var porItem = altas.ToDictionary(f => f.ItemId);
+            var items = await _db.ImportacionLoteItems.Where(i => i.ImportacionLoteId == loteId).ToListAsync(ct);
+            foreach (var item in items)
+            {
+                if (porItem.TryGetValue(item.Id, out var alta))
+                {
+                    item.Accion = AccionAlta(alta);
+                    item.Mensaje = Mensaje(alta.Errores.Concat(alta.Avisos).Select(e => e.Texto));
+                    item.CambiosJson = JsonSerializer.Serialize(DetalleDeAlta(alta), Json);
+                }
+                else if (noAplicadas.TryGetValue(item.Id, out var motivo))
+                {
+                    var detalle = DetalleUnica(item);
+                    item.Accion = motivo.Accion;
+                    item.Mensaje = Recortar(motivo.Mensaje, LargoMensaje);
+                    item.CambiosJson = JsonSerializer.Serialize(detalle with { Errores = [new ErrorAlta(null, motivo.Mensaje)] }, Json);
+                }
+            }
+            var lote = await _db.ImportacionLotes.FirstAsync(l => l.Id == loteId, ct);
+            Contar(lote, items);
+            await _db.SaveChangesAsync(ct);
+            _db.ChangeTracker.Clear();
+            return items.Count(i => EsRechazada(i.Accion));
+        }
     }
 }
