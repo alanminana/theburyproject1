@@ -22,7 +22,7 @@ Valores de esta instalación (completarlos antes de empezar; los comandos los us
 | Variable | Qué es | Ejemplo de forma (no usar tal cual) |
 |---|---|---|
 | `PROY` | Proyecto Compose. Con uno solo en el equipo, dejar el predeterminado | `theburyproject` |
-| `DOMINIO` | Nombre del ERP en la red. No reutilizar `tbp`, que era la VM retirada | `erp-<empresa>` |
+| `DOMINIO` | Dirección del ERP: la IP del servidor en la LAN, reservada en el router (decisión P-1: la misma en el local y por Tailscale) | `192.168.10.10` |
 | `LAN_CIDR` | Redes que acceden al ERP por HTTPS (con Tailscale, agregar `100.64.0.0/10`) | `192.168.10.0/24` |
 | `ADMIN_FROM` | Equipos que administran por SSH: IPv4 `/32` concretos o `100.64.0.0/10` | `192.168.10.20/32` |
 | `USUARIO` | Usuario Linux que administra el ERP (queda en el grupo `docker`, que equivale a root) | `bury` |
@@ -47,7 +47,7 @@ PROY=theburyproject DOMINIO=<nombre> LAN_CIDR=<cidr> ADMIN_FROM=<ip>/32 USUARIO=
 
 | # | Qué hacer | Pasa si | Reversión |
 |---|---|---|---|
-| N-01 | SSD; 16 GB de RAM recomendados (con 8, swap: con 4,5 GB sin swap el build se colgó); UPS; BIOS en «Restore on AC power loss»; cable de red; IP reservada | `free -h`; tras cortar la energía en la UPS el equipo arranca solo | — |
+| N-01 | SSD; 16 GB de RAM recomendados (con 8, swap: con 4,5 GB sin swap el build se colgó; con la imagen precompilada alcanzan 8); sin UPS (decisión del propietario); BIOS con el encendido al volver la luz en «Power On» («AC Recovery», «After Power Loss» o «Restore on AC power loss», según el fabricante); cable de red; IP reservada en el router | `free -h`; desenchufado 30 segundos y vuelto a enchufar, el equipo arranca solo | — |
 | N-02 | Ubuntu Server LTS, zona horaria comercial (el cron usa la hora local; los nombres de archivo, UTC), parches al día | `timedatectl`; sin reinicio pendiente | Reinstalar el sistema: no hay datos |
 | N-03 | Clonar con `git clone` el candidato, **nunca** copiarlo desde Windows (los CRLF rompen el smoke) | `git -C ~/theburyproject status --porcelain` vacío y `git rev-parse HEAD` = `SHA` | — |
 | N-04 | Bootstrap: Docker, firewall que falla cerrado, `ufw` y carpeta de respaldos. Primero `--dry-run`, revisar, y ejecutar **con la consola del equipo delante** | `systemctl is-active docker bury-firewall bury-firewall-watch` y `sudo bury-firewall verify` | Secuencia `guard` de [Reversión](#reversión); nunca `bury-firewall remove` |
@@ -130,7 +130,7 @@ scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --lan-ci
 | N-12 | Primer `backup.sh all` y `restore-test.sh` | VERIFYONLY y sha256 bien; restore-test en verde; V18 y V18b en PASS (el cron apunta a este clon, este proyecto y este `.env`) | — |
 | N-13 | Copia externa (más abajo) | `restore-test.sh --offsite` en verde | `BACKUP_REQUIRE_OFFSITE=false`, con la alerta a la vista |
 | N-14 | Paquete de recuperación y custodia (más abajo) | `recovery-package.sh verify` **desde otro equipo**, con la passphrase sacada del gestor; `check-custody.sh` sin FAIL | Regenerarlo antes de cargar datos |
-| N-15 | `test-host-independence.sh` desde un clon aparte, un reinicio y un corte por la UPS: es la condición de P-04 para este hardware | Sin FAIL; el equipo arranca solo y `/health/ready` da 200 | Revisar BIOS y servicios |
+| N-15 | `test-host-independence.sh` desde un clon aparte, un reinicio y un desenchufe real (sin UPS): es la condición de P-04 para este hardware | Sin FAIL; el equipo arranca solo y `/health/ready` da 200 | Revisar BIOS y servicios |
 
 ```bash
 scripts/backup/backup.sh all && scripts/backup/restore-test.sh
@@ -247,7 +247,8 @@ sudo bash scripts/monitoring/activar-canales.sh --telegram --heartbeat
 5. Envío y armado.
 6. **Mora → Configuración:** gracia 12 días. **Punitorios:** 0 % / 30 días / gracia 12, activa (criterio 9; la instalación no los siembra).
 7. **Configuración de pagos → Crédito personal** (`/ConfiguracionPago/CreditoPersonal`): revisar y guardar una vez (ADV2-1).
-8. Crédito cerrado: los cupos quedan en $0 (N-09). Abrirlo es una decisión posterior, por pantalla.
+8. Crédito cerrado: los cupos quedan en $0 (N-09) y la importación de maestros se hace así. Abrirlo es una decisión posterior, por
+   pantalla (Clientes → «Límites por puntaje»), con la escala provisoria de P-7 ($200.000 en los puntajes 0 a 5).
 9. Control de cierre (cuentas de N-20 y criterio 9):
    `scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --lan-cidr "$LAN_CIDR" --sudo-cmd sudo --cierre`, sin FAIL.
 
@@ -349,7 +350,24 @@ instalación, fuera del repositorio (este es público).
 - Sin convivencia: desde el primer día se usa solo el ERP. No se importan cuotas, saldos ni ventas del sistema anterior: se empieza de
   nuevo con los maestros, y lo que falta queda en Calidad de datos.
 - F1, F2, F4, L1 y L4: se sale sin esas validaciones, con los criterios de facturación ya definidos. Esta es la constancia escrita de B.
-- Fechas: lo antes posible, cuando esté el equipo. Falta la autorización expresa para instalar.
+- Fechas: lo antes posible, cuando esté el equipo. La autorización expresa para instalar se dio el 2026-12-26 y vale solo para ese equipo.
+
+**Respuestas del propietario del 2026-12-26 a la auditoría de la instalación de prueba (P-1 a P-9).**
+
+- Acceso (P-1, opción A): la misma dirección en el local y afuera, `https://<IP del servidor>`. Afuera se entra por Tailscale: el servidor
+  anuncia una sola ruta /32, la de su propia IP en la LAN, y la ruta se aprueba a mano en la consola. No hace falta un nombre aparte ni
+  tocar `hosts`.
+- Tailscale (P-2 y P-3): plan gratuito. Entran dos personas: el propietario como administrador (web y SSH) y el dueño del negocio como
+  usuario (solo la web).
+- Copia externa (P-4): el propietario acepta por escrito que un disco en el mismo local no protege de robo, incendio ni ransomware.
+- Pérdida máxima en una recuperación completa (P-5): 15 minutos. La recuperación aplica los logs (`recover.sh --with-logs`).
+- Clave de la CA (P-6): aparte (`BACKUP_CA_KEY=seal`), con la clave de sellado en el gestor de contraseñas del propietario.
+- Crédito (P-7): se instala y se importa con los cupos en $0. Al abrir el crédito, por pantalla, la escala provisoria es de $200.000 en los
+  puntajes 0 a 5, hasta que el propietario defina la suya. Los permisos de excepción de Administrador y Gerente no se quitan: se asignan por
+  casilla en Seguridad.
+- SuperAdmin de recuperación (P-8): se crea en N-20, bajo la custodia del propietario.
+- Administración por SSH (P-9): se reserva en el router solo la IP de la PC principal del propietario; desde los demás equipos se entra por
+  Tailscale.
 
 ## Documentos
 

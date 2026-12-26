@@ -6,6 +6,11 @@ equipo de desarrollo, no se abrió ningún puerto, no se tocó `TheBuryProjectDb
 > **Actualización 2026-11-12 (permisos diferenciados):** el modelo de "dos personas iguales" de §3-§4 fue reemplazado por tres perfiles (LAN solo web; usuario remoto solo web; administrador remoto web + administración) con
 > grupos `group:erp-usuarios` y `group:erp-admins`, dos perfiles de política por plataforma y administración con mínimo privilegio. Ver [p05-permisos-acceso-remoto.md](p05-permisos-acceso-remoto.md). Donde este documento hable de "las dos personas" con el mismo acceso, rige el nuevo.
 
+> **Actualización 2026-12-26 (opción A del propietario):** la dirección del ERP es la IP del servidor en la LAN, `https://<IP>`, la misma en el local
+> y afuera. Para eso el servidor anuncia **una sola ruta /32: su propia IP en la LAN**, y la ruta se aprueba a mano en la consola (sin `autoApprovers`).
+> Windows, macOS, Android e iOS aceptan las rutas de subred sin configurar nada; Linux necesita `--accept-routes`. La política suma ese destino como
+> alias `erp-lan`, con los mismos puertos que `tag:erp`. Esto rige sobre lo que digan §2 a §4 del nombre `tbp`, de MagicDNS y de «sin subnet router».
+
 Decisiones del propietario (2026-11-12): dos personas acceden por Tailscale, cada una con su **cuenta independiente**; el acceso se **revoca individualmente**;
 el ERP **no se expone a Internet**; el servidor definitivo **no está decidido** (Windows 11 Pro + Docker Desktop/WSL2, o Windows Server + Hyper-V + VM Ubuntu).
 Complementa (no reemplaza) `red-privada-lan-vpn.md`, `p07-preparacion-windows-docker-tailscale.md` e `instalacion-windows-server.md`.
@@ -29,7 +34,7 @@ Complementa (no reemplaza) `red-privada-lan-vpn.md`, `p07-preparacion-windows-do
 Persona 1 (cuenta SSO propia, su equipo) ─┐                               ┌─ tag:erp (el servidor, nodo propio en la tailnet)
 Persona 2 (cuenta SSO propia, su equipo) ─┴─ Tailscale (WireGuard) ──────>│  Caddy :443  ──> app:8080 ──> db:1433  (solo red bury-net)
                                               ACL: solo tcp/udp 443        └─ firewall del host: 443 solo desde la LAN y 100.64.0.0/10 por tailscale0
-Internet público ──X── sin port-forwarding, sin Funnel, sin subnet router, sin exit node
+Internet público ──X── sin port-forwarding, sin Funnel, sin exit node; una sola ruta /32 (la IP del propio servidor en la LAN)
 ```
 
 Cuatro capas. **Solo las dos primeras niegan acceso de red** (Docker publica el 443 tal cual y la aplicación autentica pero no limita el alcance); ninguna reemplaza a las otras.
@@ -46,6 +51,8 @@ compatibilidad y deben ajustarse a esa decisión (§10, punto 4). Mientras la LA
 - `group:erp-usuarios`: **una línea por persona**. Quitar la línea revoca solo a esa persona.
 - Un único grant: `group:erp-usuarios → tag:erp`, `tcp:443` y `udp:443` (HTTP/3 de Caddy). Nada de 22, 3389, 1433, 8080.
 - `tag:erp` solo lo puede asignar `autogroup:admin`; los usuarios del ERP no pueden crear nodos con esa etiqueta.
+- `hosts.erp-lan`: la IP del servidor en la LAN, como /32. Es el mismo equipo que `tag:erp` y lleva los mismos puertos. El validador acepta un solo
+  alias, /32 y privado (RFC 1918), y con `--lan-ip` exige que sea la IP real.
 - Sin `acls` legacy, `autoApprovers`, `ssh`, `nodeAttrs` de Funnel. Las personas no se alcanzan entre sí.
 - La sección `tests` la ejecuta la consola de Tailscale **antes de aceptar** la política; el validador offline las evalúa igual.
 
@@ -68,13 +75,13 @@ de la consola. El ejemplo usa `example.com`: **reemplazar por las identidades re
 3. *Settings → Device management*: activar **Device approval** (un dispositivo nuevo no entra hasta que un administrador lo aprueba) y **deshabilitar Node sharing** (nadie puede compartir el servidor con terceros).
 4. *Settings → Keys*: dejar la expiración de clave de usuarios activa (re-autenticación periódica) y **deshabilitar la expiración de clave solo en el nodo del servidor** (si no, sale de la tailnet sin aviso).
 5. *DNS*: activar MagicDNS. **No** activar *HTTPS certificates* de Tailscale (decisión de certificado: §5). **No** habilitar Funnel.
-6. En el servidor Linux: `sudo tailscale up --hostname=tbp --advertise-tags=tag:erp --accept-dns=false --accept-routes=false --ssh=false --netfilter-mode=nodivert` (en Windows: la app de Tailscale + `tailscale up` equivalente). **`--netfilter-mode=nodivert` es obligatorio en Linux** (verificado en la VM, §9b): con el modo por defecto `tailscaled` pone `ts-input`/`ts-forward` al principio de `INPUT`/`FORWARD` y el firewall del host (`ufw`, `DOCKER-USER`/`bury-firewall.sh`) **no ve** el tráfico de la tailnet: el 22 queda abierto para quien la ACL permita aunque no exista regla `ufw`. Con `nodivert` decide también el host. Si el nodo ya estaba unido: `sudo tailscale set --netfilter-mode=nodivert`. **Con `nodivert` el firewall del host pasa a ser responsable de lo que `tailscaled` aceptaba solo:** (a) el puerto UDP de WireGuard (41641 por defecto) ya no se acepta automáticamente en `INPUT`; sin una regla propia la conexión **directa** entre nodos depende del NAT y de las conexiones salientes (puede usar un relevo DERP o no conectar, según la red); (b) el filtro anti-suplantación del rango CGNAT (`100.64.0.0/10` que no entra por `tailscale0`) deja de aplicarlo `tailscaled`: en este diseño lo cubren `ufw` con denegación por defecto en `INPUT` y la regla `@tailscale0` de `bury-firewall.sh` en `FORWARD` (443). No se midió que `nodivert` afecte a DERP ni a ICMP.
-   Con MagicDNS y `ERP_DOMAIN=tbp`, `https://tbp` resuelve en los clientes de la tailnet **sin editar `hosts`**. No usar `--advertise-routes` ni `--advertise-exit-node`.
-7. Verificar en *Machines*: el servidor aparece con `tag:erp`, sin rutas anunciadas, con expiración deshabilitada.
+6. En el servidor Linux: `sudo scripts/install/tailscale-conectar.sh --lan-ip <IP del servidor>`, que corre `tailscale up --advertise-tags=tag:erp --advertise-routes=<IP>/32 --accept-dns=false --accept-routes=false --ssh=false --netfilter-mode=nodivert` y comprueba el modo y la ruta (en Windows: la app de Tailscale + `tailscale up` equivalente). **`--netfilter-mode=nodivert` es obligatorio en Linux** (verificado en la VM, §9b): con el modo por defecto `tailscaled` pone `ts-input`/`ts-forward` al principio de `INPUT`/`FORWARD` y el firewall del host (`ufw`, `DOCKER-USER`/`bury-firewall.sh`) **no ve** el tráfico de la tailnet: el 22 queda abierto para quien la ACL permita aunque no exista regla `ufw`. Con `nodivert` decide también el host. Si el nodo ya estaba unido: `sudo tailscale set --netfilter-mode=nodivert`. **Con `nodivert` el firewall del host pasa a ser responsable de lo que `tailscaled` aceptaba solo:** (a) el puerto UDP de WireGuard (41641 por defecto) ya no se acepta automáticamente en `INPUT`; sin una regla propia la conexión **directa** entre nodos depende del NAT y de las conexiones salientes (puede usar un relevo DERP o no conectar, según la red); (b) el filtro anti-suplantación del rango CGNAT (`100.64.0.0/10` que no entra por `tailscale0`) deja de aplicarlo `tailscaled`: en este diseño lo cubren `ufw` con denegación por defecto en `INPUT` y la regla `@tailscale0` de `bury-firewall.sh` en `FORWARD` (443). No se midió que `nodivert` afecte a DERP ni a ICMP.
+   Con la opción A, `ERP_DOMAIN` es la IP del servidor y los clientes de la tailnet abren la misma `https://<IP>` que en el local, **sin editar `hosts`**. La única ruta que se anuncia es la /32 del propio servidor; nunca `--advertise-exit-node` ni rutas más anchas.
+7. Aprobar la ruta: *Machines* → el servidor → *Edit route settings* → marcar `<IP>/32`. Verificar que el servidor aparece con `tag:erp`, una sola ruta (esa) y la expiración deshabilitada.
 
 ### Alta de una persona
 Agregar su correo a `group:erp-usuarios` → aplicar la política → la persona instala Tailscale en SU equipo, entra con SU cuenta → un administrador aprueba el dispositivo →
-instala la CA (§5) → prueba `https://tbp`. Después: usuario y rol en el ERP (control aparte).
+instala la CA (§5) → prueba `https://<IP del servidor>` con Tailscale encendido, fuera del local. Después: usuario y rol en el ERP (control aparte).
 
 ### Baja / revocación individual
 1. Quitar su correo de `group:erp-usuarios` y aplicar (efecto inmediato: ya no alcanza `tag:erp`).
