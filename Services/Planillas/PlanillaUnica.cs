@@ -104,6 +104,41 @@ namespace TheBuryProject.Services.Planillas
                 Ayuda(entidad, c)),
         }).ToList();
 
+        /// <summary>El título de la planilla (hoja «Instrucciones»).</summary>
+        public static string Titulo(EntidadMaestra entidad) => $"Planilla de {CalidadDatosUi.Plural(entidad).ToLowerInvariant()}: crear o cambiar";
+
+        /// <summary>Qué hacer con la planilla (hoja «Instrucciones»).</summary>
+        public static IReadOnlyList<string> Pasos(EntidadMaestra entidad)
+        {
+            var pasos = new List<string>
+            {
+                "1. En la hoja «Datos», cada fila es un registro. Con Id, la fila cambia ese registro. Sin Id, si el código, documento o CUIT "
+                + "ya está en el ERP, la fila cambia ese registro; si no, lo crea.",
+                "2. En un registro que ya existe, una celda vacía no cambia nada. Para crear, las columnas obligatorias lo dicen en «Qué escribir».",
+                "3. No agregues, quites ni muevas columnas, y no cambies el Id ni «Control». Para sumar registros, escribilos en filas nuevas, "
+                + "con el Id vacío. Podés borrar las filas que no vas a cambiar.",
+                "4. Las columnas «solo al crear» no cambian lo que ya existe. El stock nunca se carga con esta planilla.",
+                "5. Guardá el archivo (Excel o CSV) y subilo en la misma pantalla. Vas a ver qué se crea y qué cambia: se aplica todo junto o nada.",
+                "6. Si alguien cambió un registro después de que descargaste la planilla, esa fila no se aplica: descargala de nuevo.",
+            };
+            pasos.Add(entidad switch
+            {
+                EntidadMaestra.Proveedor =>
+                    $"7. Sin CUIT, el proveedor se crea con el CUIT provisional ({ValoresProvisionales.CuitProveedor}) y Calidad de datos lo marca. "
+                    + "El provisional no identifica a ninguno: esa fila siempre crea un proveedor (si la razón social se repite, se avisa).",
+                EntidadMaestra.Cliente =>
+                    $"7. Sin domicilio, el cliente se crea con «{ValoresProvisionales.DomicilioCliente}»; sin condición frente al IVA, queda "
+                    + "«Pendiente de determinar». Calidad de datos los marca para completarlos.",
+                EntidadMaestra.Producto =>
+                    "7. Categoría, subcategoría, marca y alícuota de IVA van por su código (hoja «Listas válidas»). El costo, el precio y la "
+                    + "alícuota se cargan al crear; después se cambian con la planilla de costos y precios. Un producto inactivo se puede crear sin precio.",
+                EntidadMaestra.Categoria =>
+                    "7. Para crear una subcategoría, escribí en «Categoría padre (código)» el código de su categoría principal (puede estar en otra fila).",
+                _ => "7. En «Estado», Inactivo deja de usar el registro: no se borra y se puede volver a habilitar.",
+            });
+            return pasos;
+        }
+
         private const string AyudaId = "Vacía en una fila nueva: la fila crea el registro. Con Id, la fila modifica ese registro: no lo cambies.";
 
         private static string Ayuda(EntidadMaestra entidad, ColumnaUnica c)

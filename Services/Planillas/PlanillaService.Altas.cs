@@ -81,10 +81,14 @@ namespace TheBuryProject.Services.Planillas
         private static List<ColumnaPlanilla> ColumnasAlta(IReadOnlyList<ColumnaAlta> columnas) =>
             columnas.Select(c => new ColumnaPlanilla(c.Encabezado, c.Tipo, Editable: true, c.Lista, AltasPlanilla.Ayuda(c))).ToList();
 
-        private async Task<Dictionary<string, IReadOnlyList<ValorLista>>> ListasAltaAsync(IReadOnlyList<ColumnaAlta> columnas, CancellationToken ct)
+        private Task<Dictionary<string, IReadOnlyList<ValorLista>>> ListasAltaAsync(IReadOnlyList<ColumnaAlta> columnas, CancellationToken ct) =>
+            ListasAsync(columnas.Select(c => c.Lista), ct);
+
+        /// <summary>Los valores válidos de cada lista nombrada (hoja «Listas válidas»): la de altas y la planilla única.</summary>
+        private async Task<Dictionary<string, IReadOnlyList<ValorLista>>> ListasAsync(IEnumerable<string?> listasDeColumnas, CancellationToken ct)
         {
             var listas = new Dictionary<string, IReadOnlyList<ValorLista>>(StringComparer.Ordinal);
-            var nombres = columnas.Where(c => c.Lista != null).Select(c => c.Lista!).Distinct().ToList();
+            var nombres = listasDeColumnas.Where(l => l != null).Select(l => l!).Distinct().ToList();
             if (nombres.Count == 0)
                 return listas;
             // Las listas del catálogo (categorías, subcategorías, marcas) y SI o NO y condición frente al IVA son las de «Cambiar datos».
@@ -1070,8 +1074,11 @@ namespace TheBuryProject.Services.Planillas
         /// Crea las filas sin errores, en orden (en Categorías, primero las principales: sus subcategorías las necesitan), con el alta
         /// de siempre. Cada fila queda creada, en conflicto o con el error del servicio. No abre transacción: la del llamador.
         /// </summary>
+        /// <param name="conflicto">Lo que se le dice a una fila cuyo código, CUIT o documento ya existe (después del mensaje del
+        /// alta). Null: el de «Dar de alta», que manda a «Cambiar datos».</param>
         internal async Task CrearFilasAltaAsync(
-            EntidadMaestra entidad, IReadOnlyList<FilaAlta> filas, ReferenciasAlta refs, string usuario, CancellationToken ct)
+            EntidadMaestra entidad, IReadOnlyList<FilaAlta> filas, ReferenciasAlta refs, string usuario, CancellationToken ct,
+            string? conflicto = null)
         {
             var altas = ActivatorUtilities.CreateInstance<AltaMaestros>(_servicios);
             refs.Creadas.Clear();
@@ -1128,7 +1135,7 @@ namespace TheBuryProject.Services.Planillas
                 }
                 fila.Errores.Add(new ErrorAlta(resultado.Accion == AccionImportacionItem.Conflicto ? ColumnaClave(entidad) : null,
                     resultado.Accion == AccionImportacionItem.Conflicto
-                        ? $"{resultado.Mensaje} La planilla solo crea registros nuevos: para cambiar el que ya existe, usá «Cambiar datos»."
+                        ? $"{resultado.Mensaje} {conflicto ?? "La planilla solo crea registros nuevos: para cambiar el que ya existe, usá «Cambiar datos»."}"
                         : resultado.Mensaje ?? "No se pudo crear."));
             }
         }
@@ -1158,11 +1165,15 @@ namespace TheBuryProject.Services.Planillas
                 fila.EntidadId = null;
         }
 
-        private static ImportacionLoteItem ItemAlta(EntidadMaestra entidad, FilaAlta fila)
-        {
-            var accion = fila.Errores.Count == 0 && fila.Accion == AccionImportacionItem.Crear
+        /// <summary>Lo que queda de una fila de alta: creada (o se crearía), en conflicto o con error.</summary>
+        private static AccionImportacionItem AccionAlta(FilaAlta fila) =>
+            fila.Errores.Count == 0 && fila.Accion == AccionImportacionItem.Crear
                 ? AccionImportacionItem.Crear
                 : fila.Accion == AccionImportacionItem.Conflicto ? AccionImportacionItem.Conflicto : AccionImportacionItem.Error;
+
+        private static ImportacionLoteItem ItemAlta(EntidadMaestra entidad, FilaAlta fila)
+        {
+            var accion = AccionAlta(fila);
             return new ImportacionLoteItem
             {
                 Fila = fila.Numero,

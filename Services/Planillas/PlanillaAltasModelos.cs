@@ -61,9 +61,13 @@ namespace TheBuryProject.Services.Planillas
     public sealed record DeshacerPlanillaVista(
         int LoteId, EstadoImportacionLote Estado, ResumenDeshacer? Resumen, string Accion, bool Puede, string Confirmar, string Explicacion);
 
-    /// <summary>Una fila de la vista previa (o del resultado) de una planilla de altas.</summary>
+    /// <summary>
+    /// Una fila de la vista previa (o del resultado) de una planilla de altas o de una fila que crea en la planilla única. Los avisos
+    /// (planilla única: un obligatorio completado con su provisional, un posible duplicado) no frenan la fila; «Dar de alta» no tiene.
+    /// </summary>
     public sealed record FilaAltaVista(
-        int Fila, string Nombre, string? Clave, AccionImportacionItem Accion, bool Aplicado, int? EntidadId, IReadOnlyList<ErrorAlta> Errores);
+        int Fila, string Nombre, string? Clave, AccionImportacionItem Accion, bool Aplicado, int? EntidadId, IReadOnlyList<ErrorAlta> Errores,
+        IReadOnlyList<ErrorAlta>? Avisos = null);
 
     /// <summary>Vista previa (o resultado) de una planilla de altas (PLA-003).</summary>
     public sealed class LoteAltaViewModel
