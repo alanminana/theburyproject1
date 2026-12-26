@@ -14,8 +14,11 @@
     ViewData["ControladorDelMenu"] = PlanillasUi.ControladorDelListado(EntidadMaestra.Producto);
     ViewData["MetaDescription"] = "Qué stock carga una planilla antes de aplicarla, y su resultado.";
 
+    var omitidos = deshecha && Model.Deshacer is { TotalBloqueos: > 0 } resumen ? resumen : null;
     var titulo = deshecha
-        ? "Planilla deshecha: volvió el stock anterior"
+        ? omitidos == null
+            ? "Planilla deshecha: volvió el stock anterior"
+            : $"Planilla deshecha, salvo {CalidadDatosUi.Cantidad(EntidadMaestra.Producto, omitidos.TotalBloqueos)}"
         : lote.Estado switch
         {
             EstadoImportacionLote.Simulado => "Revisá las diferencias antes de cargarlas",
@@ -36,7 +39,7 @@
                    + "una compra u otro ajuste) no se tocan: quedan listados para corregirlos a mano.",
         Explicacion: "Deshacerla vuelve cada producto al stock que tenía antes, con otro ajuste de stock. Si un producto tuvo otro "
                      + "movimiento después, ese no se deshace.");
-    var omitidos = deshecha && Model.Deshacer is { TotalBloqueos: > 0 } resumen ? resumen : null;
+    var nombres = Model.Filas.GroupBy(f => f.Fila).ToDictionary(g => g.Key, g => g.First().Nombre);
 }
 
 @section Styles {
@@ -142,13 +145,25 @@
                     <span class="material-symbols-outlined" aria-hidden="true">warning</span>
                     <div>
                         <p>
-                            @(omitidos.TotalBloqueos == 1 ? "Este producto no se deshizo:" : $"Estos {omitidos.TotalBloqueos:N0} productos no se deshicieron:")
-                            si hace falta, corregilos a mano desde Movimientos de stock.
+                            @(omitidos.TotalBloqueos == 1
+                                ? "Este producto no se deshizo: si hace falta, corregilo a mano desde Movimientos de stock."
+                                : $"Estos {omitidos.TotalBloqueos:N0} productos no se deshicieron: si hace falta, corregilos a mano desde Movimientos de stock.")
                         </p>
                         <ul class="list-disc pl-5 mt-2">
                             @foreach (var bloqueo in omitidos.Bloqueos)
                             {
-                                <li>Fila @bloqueo.Fila: @bloqueo.Motivo</li>
+                                var nombre = nombres.GetValueOrDefault(bloqueo.Fila);
+                                <li>
+                                    @if (nombre != null)
+                                    {
+                                        <span class="font-semibold">@nombre</span> <text>(fila @bloqueo.Fila):</text>
+                                    }
+                                    else
+                                    {
+                                        <text>Fila @bloqueo.Fila:</text>
+                                    }
+                                    @bloqueo.Motivo
+                                </li>
                             }
                         </ul>
                         @if (omitidos.TotalBloqueos > omitidos.Bloqueos.Count)

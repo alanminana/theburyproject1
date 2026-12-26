@@ -206,8 +206,9 @@ public class PlanillaStockHttpTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Equal(1, resumen.TotalBloqueos);
         Assert.Contains("movimientos después", Assert.Single(resumen.Bloqueos).Motivo);
         var pagina = await PaginaAsync(client, $"/Planillas/LoteStock/{lote}");
-        Assert.Contains("Planilla deshecha", pagina);
-        Assert.Contains("Este producto no se deshizo", pagina);
+        Assert.Contains("Planilla deshecha, salvo 1 producto", pagina);
+        Assert.Contains("Este producto no se deshizo: si hace falta, corregilo a mano", pagina);
+        Assert.Contains($"{System.Net.WebUtility.HtmlEncode(movido.Nombre)}</span> (fila", pagina);
 
         // Una sola vez.
         await PostAsync(client, "DeshacerStock", lote);

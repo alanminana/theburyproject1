@@ -403,15 +403,21 @@ namespace TheBuryProject.Services.Planillas
                 + (cortada ? " (se cortó antes de terminar)." : "."));
 
             var productos = CalidadDatosUi.Cantidad(EntidadMaestra.Producto, deshechos);
-            var omitidos = bloqueos.Count == 1 ? "1 producto no se deshizo" : $"{bloqueos.Count:N0} productos no se deshicieron";
             if (cortada)
                 return (false, $"Se cortó antes de terminar: {productos} {(deshechos == 1 ? "volvió" : "volvieron")} al stock anterior. "
                                + "Intentá de nuevo en unos minutos: lo ya deshecho no se repite.");
             if (!deshecha)
-                return (false, $"No se deshizo nada: {omitidos} porque tuvieron movimientos después de la planilla. Abajo están cuáles; "
-                               + "si hace falta, corregilos a mano desde Movimientos de stock.");
+                return (false, bloqueos.Count switch
+                {
+                    0 => "No había nada para deshacer: la planilla no cargó el stock de ningún producto.",
+                    1 => "No se deshizo nada: el producto de la planilla tuvo otro movimiento o cambió después. Abajo está por qué; "
+                         + "si hace falta, corregilo a mano desde Movimientos de stock.",
+                    _ => $"No se deshizo nada: los {bloqueos.Count:N0} productos de la planilla tuvieron otro movimiento o cambiaron después. "
+                         + "Abajo está por qué; si hace falta, corregilos a mano desde Movimientos de stock.",
+                });
+            var omitidos = bloqueos.Count == 1 ? "1 producto no se deshizo" : $"{bloqueos.Count:N0} productos no se deshicieron";
             return (true, $"Se deshizo la planilla: {productos} {(deshechos == 1 ? "volvió" : "volvieron")} al stock anterior."
-                          + (bloqueos.Count > 0 ? $" {omitidos} porque tuvieron movimientos después: abajo están cuáles." : string.Empty));
+                          + (bloqueos.Count > 0 ? $" {omitidos}: abajo está por qué." : string.Empty));
         }
 
         /// <summary>Vuelve un producto al stock de antes de la planilla. Devuelve por qué no se pudo, o null si se deshizo.</summary>
