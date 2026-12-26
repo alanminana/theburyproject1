@@ -58,6 +58,8 @@ namespace TheBuryProject.Services.Models
         public TipoComprobanteProveedor? Tipo { get; set; }
         /// <summary>Solo facturas/notas de débito con saldo y vencimiento anterior al día comercial de hoy.</summary>
         public bool SoloVencidos { get; set; }
+        /// <summary>Solo facturas/notas de débito con saldo: sin pagar o con pago parcial, vencidas o no.</summary>
+        public bool SoloPorPagar { get; set; }
         public DateTime? VencimientoDesde { get; set; }
         public DateTime? VencimientoHasta { get; set; }
         public string? Busqueda { get; set; }

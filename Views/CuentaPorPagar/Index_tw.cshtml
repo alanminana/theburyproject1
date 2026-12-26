@@ -18,6 +18,7 @@
         ["Estado"] = f.Estado?.ToString(),
         ["Tipo"] = f.Tipo?.ToString(),
         ["SoloVencidos"] = f.SoloVencidos ? "true" : null,
+        ["SoloPorPagar"] = f.SoloPorPagar ? "true" : null,
         ["VencimientoDesde"] = f.VencimientoDesde?.ToString("yyyy-MM-dd"),
         ["VencimientoHasta"] = f.VencimientoHasta?.ToString("yyyy-MM-dd"),
         ["Busqueda"] = string.IsNullOrWhiteSpace(f.Busqueda) ? null : f.Busqueda
@@ -33,14 +34,16 @@
             parametros.Where(p => !string.IsNullOrEmpty(p.Value)).ToDictionary(p => p.Key, p => p.Value));
     }
 
-    // Filtros rápidos por estado. «Vencidos» = con saldo y vencimiento anterior a hoy (SoloVencidos del servicio).
-    var rapidos = new (string Texto, EstadoComprobanteProveedor? Estado, bool Vencidos)[]
+    // Filtros rápidos por estado. «Por pagar» = con saldo, sin pagar o con pago parcial (SoloPorPagar del servicio);
+    // «Vencidos» = con saldo y vencimiento anterior a hoy (SoloVencidos del servicio).
+    var rapidos = new (string Texto, EstadoComprobanteProveedor? Estado, bool Vencidos, bool PorPagar)[]
     {
-        ("Todos", null, false),
-        ("Sin pagar", EstadoComprobanteProveedor.Pendiente, false),
-        ("Pago parcial", EstadoComprobanteProveedor.ParcialmentePagado, false),
-        ("Vencidos", null, true),
-        ("Pagados", EstadoComprobanteProveedor.Pagado, false)
+        ("Todos", null, false, false),
+        ("Por pagar", null, false, true),
+        ("Sin pagar", EstadoComprobanteProveedor.Pendiente, false, false),
+        ("Pago parcial", EstadoComprobanteProveedor.ParcialmentePagado, false, false),
+        ("Vencidos", null, true, false),
+        ("Pagados", EstadoComprobanteProveedor.Pagado, false, false)
     };
 
     var aplicados = new List<string>();
@@ -48,6 +51,7 @@
     if (f.ProveedorId.HasValue) { aplicados.Add(proveedor is null ? "un proveedor" : proveedor.Nombre); }
     if (f.Tipo is { } tipo) { aplicados.Add(CuentaPorPagarUiHelper.NombreTipo(tipo).ToLowerInvariant()); }
     if (f.Estado is { } estado) { aplicados.Add(CuentaPorPagarUiHelper.NombreEstado(estado, f.Tipo ?? TipoComprobanteProveedor.Factura).ToLowerInvariant()); }
+    if (f.SoloPorPagar) { aplicados.Add("por pagar"); }
     if (f.SoloVencidos) { aplicados.Add("vencidos"); }
     if (f.VencimientoDesde is { } desde) { aplicados.Add($"vencen desde el {desde:dd/MM/yyyy}"); }
     if (f.VencimientoHasta is { } hasta) { aplicados.Add($"vencen hasta el {hasta:dd/MM/yyyy}"); }
@@ -97,6 +101,10 @@
                 @if (f.SoloVencidos)
                 {
                     <input type="hidden" name="SoloVencidos" value="true" />
+                }
+                @if (f.SoloPorPagar)
+                {
+                    <input type="hidden" name="SoloPorPagar" value="true" />
                 }
                 <label class="sr-only" for="f-busqueda">Número de comprobante</label>
                 <input id="f-busqueda" class="input-erp" type="search" name="Busqueda" value="@f.Busqueda" maxlength="50" autocomplete="off"
@@ -170,8 +178,8 @@
             <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
                 @foreach (var r in rapidos)
                 {
-                    var actual = r.Vencidos ? f.SoloVencidos && f.Estado is null : !f.SoloVencidos && f.Estado == r.Estado;
-                    <a href="@Enlace(("Estado", r.Estado?.ToString()), ("SoloVencidos", r.Vencidos ? "true" : null))"
+                    var actual = f.SoloVencidos == r.Vencidos && f.SoloPorPagar == r.PorPagar && f.Estado == r.Estado;
+                    <a href="@Enlace(("Estado", r.Estado?.ToString()), ("SoloVencidos", r.Vencidos ? "true" : null), ("SoloPorPagar", r.PorPagar ? "true" : null))"
                        aria-current="@(actual ? "true" : null)">@r.Texto</a>
                 }
             </nav>

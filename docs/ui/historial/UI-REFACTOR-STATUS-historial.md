@@ -4627,3 +4627,24 @@ Lotes L2 a L7 de la propuesta de Proveedores, Compras, Cuentas por pagar y Tesor
 - La aceptación del propietario.
 - Un filtro «Por pagar» que junte pendientes y parciales: el servicio no lo tiene.
 - `.erp-datos { margin: 0 }` le gana al margen después del título de sección. Corregirlo cambia el espaciado de pantallas ya aceptadas, así que queda para una pasada visual propia.
+
+## Cuentas por pagar — filtro «Por pagar» (2026-12-26)
+
+Rama `task/produccion`. Resuelve el pendiente de T9 «un filtro "Por pagar" que junte pendientes y parciales».
+
+**Cambio.**
+- `FiltroComprobantesProveedor.SoloPorPagar`: facturas y notas de débito sin pagar o con pago parcial, vencidas o no. Deja afuera las pagadas, las anuladas y las notas de crédito, igual que el saldo del resumen.
+- `Index_tw`: «Por pagar» es el segundo filtro rápido, entre «Todos» y «Sin pagar». Se conserva al buscar, figura en los filtros aplicados y elegir otro filtro rápido lo quita. Los demás filtros no cambian.
+- Sin componentes nuevos: usa `erp-filtros-rapidos` de `erp-listado.css`.
+
+**Validación.**
+- `CuentaPorPagarServiceTests`: 61 superadas, con la nueva `Listado_PorPagar_JuntaSinPagarYParciales_SinPagadasNiNotasDeCredito`.
+- Navegador, en una instancia temporal de la rama (puerto 5401, base sintética con una factura sin pagar, una parcial, una pagada y una nota de crédito):
+  - «Por pagar» muestra 2 comprobantes, la sin pagar y la parcial, con saldo de $ 263.000,00;
+  - buscar «102» con el filtro puesto deja 1 comprobante y el filtro sigue marcado;
+  - pasar a «Sin pagar» quita «Por pagar».
+- 1366: los seis filtros entran en una fila. 390: pasan a tres renglones sin desborde horizontal.
+
+**No validado.** Un lector de pantalla real.
+
+**Pendiente.** La aceptación del propietario, junto con la de T9.

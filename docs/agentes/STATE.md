@@ -1,6 +1,6 @@
 # STATE — estado vigente para el coordinador (Codex)
 
-Última actualización: 2026-12-25, última hora (cierre integral: #442 a #446 fusionadas, `main` = `4d690538`; dos entornos y tiempo de pruebas en las directivas; plan en `D:\tmp\cierre-integral-20261225\plan-consolidacion.md`, fuera del repositorio)
+Última actualización: 2026-12-26 (cierre integral: #442 a #448 fusionadas, `main` = `c956c048`; dos entornos y tiempo de pruebas en las directivas; lo viejo retirado; plan en `D:\tmp\cierre-integral-20261225\plan-consolidacion.md`, fuera del repositorio)
 Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHub antes de actuar (comandos al final).
 
 ## 1. Reglas vigentes (no negociables)
@@ -47,17 +47,26 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
     - la importación definitiva;
     - Mercado Libre con la cuenta real;
     - el lector de pantalla (NVDA);
-    - la revisión posterior de Codex de #430 a #446.
+    - la revisión posterior de Codex (alcance actualizado el 2026-12-26, abajo).
 - **2026-12-25 (última hora)**: T9 fusionada por #445 (`8851297e`) y tiempos de CI por #446 (`4d690538`): el reloj por push bajó de unos 40 a 20 minutos (`docs/ci.md`, «Optimizacion de tiempos»).
   - Decisión del propietario: **dos entornos permanentes**, desarrollo y pruebas en Windows y producción en el servidor, sin copias sueltas ni desfasadas.
     - Reglas: AGENTS.md → «Entornos».
     - Inventario y comprobación: `docs/sincronizacion-entornos.md`, «Los dos entornos».
     - La instancia de pruebas es la de ngrok (puerto 18787), y ahí se hace la aceptación.
-    - Retirar las previsualizaciones viejas (5288 a 5320, 5340 y 5610), sus worktrees y bases, y las carpetas sueltas espera la autorización del propietario.
+    - Lo viejo se retiró el 2026-12-26 (ver abajo).
   - Decisión del propietario: **tiempo de pruebas acotado** (AGENTS.md → «Validación»).
     - La suite completa la corre solo el CI.
     - La QA visual cubre solo las pantallas cambiadas, con la matriz reducida de `ERP-UI-STANDARD.md` §15.
     - Ningún comando de prueba pasa de 15 minutos.
+- **2026-12-26**: las directivas de los dos entornos se fusionaron por #447 y #448 (`c956c048`).
+  - Retirado lo viejo, con «tomá las decisiones que creas adecuadas» del propietario:
+    - las previsualizaciones 5288 a 5320, 5340 y 5610, sus 9 worktrees y 47 bases de prueba (quedan `TheBuryProjectDb` y `TheBuryNgrok_Preview`);
+    - las carpetas sueltas de `D:\git` y `D:\tmp`, archivadas antes en `D:\respaldos-erp\archivo-20261226` (36 zips verificados);
+    - los respaldos `.bak` dispersos, movidos a `D:\respaldos-erp\historicos`;
+    - los stacks Docker `bury*`, con sus volúmenes e imágenes del ERP.
+  - Tanda `task/produccion`: filtro rápido «Por pagar» en Cuentas por pagar (pendiente de T9).
+  - La revisión posterior de Codex abarca de #430 a #448 y la PR de `task/produccion`.
+  - Para instalar producción falta lo del propietario: las decisiones A de `docs/instalacion-definitiva.md` (equipo, red, copia externa, custodios, cuentas, sucursal, fechas), la autorización expresa de T11b y T12 y la clave de AutoMapper (INF-004).
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 
