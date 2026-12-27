@@ -43,6 +43,26 @@ reinicio durante `backup.sh all`) no vuelven: usar el bloque de §0. Comprobar a
 
 ## 2. Actualizar a una versión nueva
 
+**Con un comando** (lo habitual): `scripts/install/actualizar.sh` hace los pasos 1 a 5 de abajo, en ese orden, y se detiene en el primero
+que falla.
+
+- Si el ERP ya está en el último commit de `main`, lo dice y corre `verificar-servidor.sh`, sin cambiar nada.
+- Si hay una versión nueva, exige el CI en verde en GitHub, con los cinco checks obligatorios. Después muestra los commits y avisa si traen
+  migraciones o cambios del firewall, del cron, del monitor o de `.env.example`.
+- Antes de instalar, pregunta `[s/N]`. Sin respuesta, por ejemplo desde un cron, no actualiza.
+- Compila la imagen nueva con `git archive`, sin tocar el clon, y la escanea con `escanear-imagen.sh`. Después hace el respaldo `all`
+  y la prueba de restauración, e instala con `install.sh --image`.
+- Si la instalación falla antes de reemplazar el ERP, el clon vuelve a como estaba.
+- Si falla el health o el smoke y la versión **no** trae migraciones, vuelve solo a la imagen anterior (`rollback.sh`). Con migraciones
+  no vuelve solo: se sigue «fallo después de migrar» de [deploy-rollback.md](deploy-rollback.md).
+
+`--revisar` solo informa: sale con 0 si está al día y con 3 si hay una versión lista para instalar. Los demás códigos de salida y las
+opciones `--project` y `--env-file` están en la cabecera del script. Cada actualización queda anotada en
+`.deploy-state/<proyecto>/actualizaciones.log`. El paso 6 (registrar y crear el paquete de recuperación) sigue siendo a mano: el script
+lo recuerda al terminar.
+
+Los pasos a mano, que son también lo que el script hace por dentro:
+
 1. **Verificar el origen** en GitHub: el commit de `main` que se va a instalar tiene el CI en verde.
 2. **Ver qué cambia en la base**, antes de tocar nada:
 

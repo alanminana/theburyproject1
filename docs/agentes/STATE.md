@@ -88,6 +88,11 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
     hechas; revisión de código corregida (incluye PLA-U-06, «Aplicar» víctima de un deadlock). Falta la aceptación del
     propietario. La carga inicial grande va de a 1.000 filas y sin nadie usando el sistema, y lo cargado por planilla no
     convive con una importación posterior en la misma base.
+- **2026-12-27**: #452 (`task/instalacion-a`) y #453 (`task/planilla-unica`) fusionadas. La notebook de prueba se purgó y se está reinstalando a mano
+  con el instructivo nuevo de `docs/instalacion-definitiva.md` (22 pasos). Tanda `task/instructivo-instalacion`: ese instructivo y
+  `scripts/install/actualizar.sh`, que actualiza a la última versión de `main` con un comando y la confirmación del operador (CI en verde,
+  respaldo probado, vuelta atrás sola solo sin migraciones), o informa que ya está al día. Sin actualización automática: el
+  propietario eligió la variante con confirmación.
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 
