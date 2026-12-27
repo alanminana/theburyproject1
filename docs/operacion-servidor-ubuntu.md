@@ -54,6 +54,9 @@ que falla.
 - Compila la imagen nueva con `git archive`, sin tocar el clon, y la escanea con `escanear-imagen.sh`. Después hace el respaldo `all`
   y la prueba de restauración, e instala con `install.sh --image`. Antes de verificar, espera hasta 3 minutos a que Docker dé el
   contenedor `app` por sano.
+- Si salió bien, borra las imágenes del ERP salvo la instalada y la anterior (la de `previous-image`) y deja la caché de compilación
+  de Docker en 3 GB como máximo (`BURY_ACT_CACHE_MAX`). Cada actualización deja unos 300 MB de imagen propia y más de 1 GB de caché:
+  sin limpiar, el disco se llena con los meses.
 - Si la instalación falla antes de reemplazar el ERP, el clon vuelve a como estaba.
 - Si falla el health o el smoke y la versión **no** trae migraciones, vuelve solo a la imagen anterior (`rollback.sh`). Con migraciones
   no vuelve solo: se sigue «fallo después de migrar» de [deploy-rollback.md](deploy-rollback.md).

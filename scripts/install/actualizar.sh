@@ -27,7 +27,8 @@
 #         instalo nada) | 5 la actualizacion fallo y sigue funcionando la version anterior | 6 requiere intervencion |
 #         7 verificar-servidor.sh marco FAIL
 # Pruebas: scripts/install/test-actualizar.sh. BURY_ACT_GITHUB_REPO=<duenio>/<repo> reemplaza el repositorio deducido del remoto origin;
-# BURY_ACT_FIREWALL, el firewall instalado (default /usr/local/sbin/bury-firewall); BURY_ACT_ESPERA_SEG, la pausa entre consultas de salud.
+# BURY_ACT_FIREWALL, el firewall instalado (default /usr/local/sbin/bury-firewall); BURY_ACT_ESPERA_SEG, la pausa entre consultas de salud;
+# BURY_ACT_CACHE_MAX, cuanta cache de compilacion de Docker se conserva (default 3gb).
 set -Eeuo pipefail
 
 # Todo el script va en un bloque: bash lo lee entero antes de ejecutarlo. Asi, cuando el paso 7 cambia el clon (y con el, este archivo),
@@ -125,14 +126,17 @@ fi
 
 log "Comprobando el CI de ${TARGET:0:8} en GitHub..."
 # Sin cuenta, GitHub admite 60 consultas por hora por conexion publica, contando las de todos los equipos de la red: un 403 o 429
-# casi siempre es ese limite, que se renueva solo.
-resp=$(curl -sS --max-time 30 -w '\n%{http_code}' -H 'Accept: application/vnd.github+json' \
+# casi siempre es ese limite, que se renueva solo a la hora que GitHub manda en x-ratelimit-reset (%header{} pide curl 7.84 o mas nuevo;
+# con uno mas viejo queda vacio y el aviso no da la hora).
+resp=$(curl -sS --max-time 30 -w '\n%{http_code} %header{x-ratelimit-reset}' -H 'Accept: application/vnd.github+json' \
          "https://api.github.com/repos/$GH_REPO/commits/$TARGET/check-runs?per_page=100") \
   || die 2 "no se pudo conectar con GitHub para ver el CI (¿hay Internet?): sin esa confirmacion no se instala (no se cambio nada)"
-http=${resp##*$'\n'}; json=${resp%$'\n'*}
+fin=${resp##*$'\n'}; json=${resp%$'\n'*}
+http=${fin%% *}; renueva=""
+[[ "${fin#* }" =~ ^[0-9]+$ ]] && renueva=$(date -d "@${fin#* }" +%H:%M 2>/dev/null) && renueva="desde las $renueva"
 case "$http" in
   200) ;;
-  403|429) die 2 "GitHub limito las consultas sin cuenta desde esta conexion (60 por hora, sumando los demas equipos de la red): probar de nuevo en un rato. No se cambio nada" ;;
+  403|429) die 2 "GitHub limito las consultas sin cuenta desde esta conexion (60 por hora, sumando los demas equipos de la red): probar de nuevo ${renueva:-en un rato}. No se cambio nada" ;;
   404) die 2 "GitHub no encuentra el repositorio $GH_REPO o el commit ${TARGET:0:8} (¿el repositorio dejo de ser publico?): no se instala" ;;
   *) die 2 "GitHub respondio $http al consultar el CI: sin esa confirmacion no se instala (no se cambio nada)" ;;
 esac
@@ -259,6 +263,20 @@ esperar_app_sana() {
   aviso "el ERP nuevo sigue en '${st:-?}' para Docker: la verificacion lo va a mostrar"
   return 1
 }
+# Cada actualizacion deja una imagen (unos 300 MB propios) y cache de compilacion (mas de 1 GB): sin limpiar, el disco se llena con los
+# meses. Quedan la imagen instalada y la anterior (la de rollback.sh y previous-image); `docker image rm` sin -f no borra una en uso. De la
+# cache queda lo usado mas recientemente, hasta BURY_ACT_CACHE_MAX, para que la proxima compilacion reuse lo que no cambio.
+limpiar_espacio() {
+  local img prev="" n=0
+  [[ -r "$STATE_DIR/previous-image" ]] && prev=$(head -n1 "$STATE_DIR/previous-image")
+  while read -r img; do
+    case "$img" in "$TAG"|"$ANTERIOR"|"$prev"|*:"<none>") continue ;; esac
+    docker image rm "$img" >/dev/null 2>&1 && n=$((n + 1))
+  done < <(docker images --format '{{.Repository}}:{{.Tag}}' "${TAG%%:*}" 2>/dev/null)
+  docker builder prune -f --max-used-space "${BURY_ACT_CACHE_MAX:-3gb}" >/dev/null 2>&1 \
+    || aviso "no se pudo achicar la cache de compilacion de Docker (no afecta al ERP)"
+  log "Espacio: $n imagen(es) viejas del ERP borradas (quedan la instalada y la anterior) y cache de compilacion achicada"
+}
 registrar() {
   printf '%s de=%s a=%s resultado=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ANTERIOR" "$TAG" "$1" >>"$STATE_DIR/actualizaciones.log"
 }
@@ -306,6 +324,7 @@ fi
 
 fijar_clon
 registrar "ok"
+limpiar_espacio
 log "ERP actualizado a $TAG."
 
 # ---------------------------------------------------------------------------------------------------------------- 8. verificar

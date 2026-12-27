@@ -106,7 +106,12 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
     Fusionada por #456 (`11a2d02e`). La segunda actualización real (a `11a2d02e`) volvió a marcar V01: corre el `actualizar.sh` de la
     versión instalada antes, así que sus arreglos rigen desde la siguiente. Tanda `task/actualizar-limite-github`: la espera va también
     en `verificar-servidor.sh` (V01 espera a un contenedor en «starting»), y un 403/429 de GitHub (60 consultas por hora sin cuenta, por
-    conexión) se explica en lugar de un error genérico.
+    conexión) se explica en lugar de un error genérico. Fusionada por #457 (`80088935`).
+  - Tercera actualización real (a `80088935`, ya con el actualizador de #456): rc 0, esperó 5 s la salud, verificación sin FAIL y sin el
+    aviso del bootstrap. Mostró dos cosas más, en `task/actualizar-hora-limite`:
+    - el límite de GitHub lo gastó otro equipo de la red: el aviso dice desde qué hora reintentar (`x-ratelimit-reset`);
+    - cada actualización dejaba unos 290 MB de imagen y más de 1 GB de caché de compilación (6,6 GB tras 4 compilaciones): ahora borra
+      las imágenes del ERP salvo la instalada y la anterior y deja la caché en 3 GB.
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 
