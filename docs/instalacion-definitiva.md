@@ -121,13 +121,21 @@ nano ~/datos-instalacion.sh
 Pegá estas seis líneas con tus datos en lugar de los `<...>`, guardá con Ctrl+O y salí con Ctrl+X:
 
 ```bash
-PROY=theburyproject
+PROY=theburyproject                 # nombre interno de la instalación: dejarlo así
 USUARIO=<tu usuario de Ubuntu>
-RESP=/srv/bury-backups
-DOMINIO=<IP del servidor>
-LAN_CIDR=<red del local, por ejemplo 192.168.1.0/24>
-ADMIN_FROM=<IP de tu PC>
+RESP=/srv/bury-backups              # carpeta de respaldos: la crea el paso 4, no hay que crearla
+DOMINIO=<IP del servidor>           # la dirección del ERP: https://<esta IP>, en el local y desde afuera
+LAN_CIDR=<red del local, por ejemplo 192.168.1.0/24>   # quién puede ABRIR el ERP: todos los equipos de esa red
+ADMIN_FROM=<IP de tu PC>            # quién puede ADMINISTRAR el servidor por SSH: solo esa PC
 ```
+
+Son datos de la red donde está **el servidor**, no de donde estés vos:
+
+- Las PCs y los celulares del local entran porque están en `LAN_CIDR`.
+- Desde afuera, por ejemplo desde tu casa, se entra a la misma dirección con Tailscale. El paso 17 suma esos equipos a `LAN_CIDR`, y
+  tu equipo de afuera a `ADMIN_FROM`.
+- Si el servidor se muda a otra red, estos datos cambian y la instalación también.
+- Si cambia la IP de tu PC, solo se corrige `ADMIN_FROM`, y solo afecta el SSH: por eso conviene reservarla en el router.
 
 **Cada vez que abras una terminal nueva** en el servidor, empezá por:
 
