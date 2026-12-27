@@ -224,19 +224,22 @@ fi
 ANTERIOR=$CUR_IMAGE
 # El clon pasa al commit nuevo SIN mover la rama: si la instalacion falla, volver_clon lo deja exactamente como estaba.
 volver_clon() {
-  if [[ -n "$ORIG_BRANCH" ]]; then git switch -q "$ORIG_BRANCH"; else git switch -q --detach "$ORIG_SHA"; fi
+  if [[ -n "$ORIG_BRANCH" ]]; then git switch -q "$ORIG_BRANCH"; else git switch -q --detach "$ORIG_SHA"; fi \
+    || aviso "no se pudo devolver el clon a ${ORIG_BRANCH:-${ORIG_SHA:0:8}}: revisarlo con 'git status' antes de volver a actualizar"
 }
 # Con exito, la rama main avanza al commit instalado (solo si es un avance directo: nunca descarta commits).
 fijar_clon() {
   if [[ "$ORIG_BRANCH" == main ]] && git merge-base --is-ancestor "$ORIG_SHA" "$TARGET"; then
-    git branch -q -f main "$TARGET" && git switch -q main
+    git branch -q -f main "$TARGET" && git switch -q main \
+      || aviso "el ERP quedo actualizado, pero la rama main del clon no se pudo mover a ${TARGET:0:8}: revisarlo con 'git status'"
   fi
 }
 registrar() {
   printf '%s de=%s a=%s resultado=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ANTERIOR" "$TAG" "$1" >>"$STATE_DIR/actualizaciones.log"
 }
 log "Version anterior, para volver atras: $ANTERIOR"
-git switch -q --detach "$TARGET"
+git switch -q --detach "$TARGET" \
+  || die 5 "no se pudo pasar el clon a ${TARGET:0:8} (ver el mensaje de git): no se instalo nada y el ERP sigue en la version anterior"
 log "Instalando $TAG..."
 rc=0
 bash "$REPO_DIR/scripts/install/install.sh" --yes --image "$TAG" --project "$PROY" --env-file "$ENV_FILE" || rc=$?
