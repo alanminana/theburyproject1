@@ -27,7 +27,8 @@
 #         instalo nada) | 5 la actualizacion fallo y sigue funcionando la version anterior | 6 requiere intervencion |
 #         7 verificar-servidor.sh marco FAIL
 # Pruebas: scripts/install/test-actualizar.sh. BURY_ACT_GITHUB_REPO=<duenio>/<repo> reemplaza el repositorio deducido del remoto origin;
-# BURY_ACT_FIREWALL, el firewall instalado (default /usr/local/sbin/bury-firewall); BURY_ACT_ESPERA_SEG, la pausa entre consultas de salud.
+# BURY_ACT_FIREWALL, el firewall instalado (default /usr/local/sbin/bury-firewall); BURY_ACT_ESPERA_SEG, la pausa entre consultas de salud;
+# BURY_ACT_CACHE_MAX, cuanta cache de compilacion de Docker se conserva (default 3gb).
 set -Eeuo pipefail
 
 # Todo el script va en un bloque: bash lo lee entero antes de ejecutarlo. Asi, cuando el paso 7 cambia el clon (y con el, este archivo),
@@ -262,6 +263,20 @@ esperar_app_sana() {
   aviso "el ERP nuevo sigue en '${st:-?}' para Docker: la verificacion lo va a mostrar"
   return 1
 }
+# Cada actualizacion deja una imagen (unos 300 MB propios) y cache de compilacion (mas de 1 GB): sin limpiar, el disco se llena con los
+# meses. Quedan la imagen instalada y la anterior (la de rollback.sh y previous-image); `docker image rm` sin -f no borra una en uso. De la
+# cache queda lo usado mas recientemente, hasta BURY_ACT_CACHE_MAX, para que la proxima compilacion reuse lo que no cambio.
+limpiar_espacio() {
+  local img prev="" n=0
+  [[ -r "$STATE_DIR/previous-image" ]] && prev=$(head -n1 "$STATE_DIR/previous-image")
+  while read -r img; do
+    case "$img" in "$TAG"|"$ANTERIOR"|"$prev"|*:"<none>") continue ;; esac
+    docker image rm "$img" >/dev/null 2>&1 && n=$((n + 1))
+  done < <(docker images --format '{{.Repository}}:{{.Tag}}' "${TAG%%:*}" 2>/dev/null)
+  docker builder prune -f --max-used-space "${BURY_ACT_CACHE_MAX:-3gb}" >/dev/null 2>&1 \
+    || aviso "no se pudo achicar la cache de compilacion de Docker (no afecta al ERP)"
+  log "Espacio: $n imagen(es) viejas del ERP borradas (quedan la instalada y la anterior) y cache de compilacion achicada"
+}
 registrar() {
   printf '%s de=%s a=%s resultado=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ANTERIOR" "$TAG" "$1" >>"$STATE_DIR/actualizaciones.log"
 }
@@ -309,6 +324,7 @@ fi
 
 fijar_clon
 registrar "ok"
+limpiar_espacio
 log "ERP actualizado a $TAG."
 
 # ---------------------------------------------------------------------------------------------------------------- 8. verificar

@@ -700,10 +700,14 @@ scripts/install/actualizar.sh
 
 - **«YA ESTA EN LA ULTIMA VERSION»:** no hay nada nuevo. Pide la contraseña de Ubuntu y revisa la instalación, sin cambiar nada.
 - **Hay una versión nueva:** muestra qué trae y pregunta `¿Actualizar ...? [s/N]`. Con `s` la instala; con Enter no cambia nada.
-  Antes de instalar compila la imagen, la revisa con Trivy y hace un respaldo completo con prueba de restauración.
+  Antes de instalar compila la imagen, la revisa con Trivy y hace un respaldo completo con prueba de restauración. Al terminar borra
+  las imágenes viejas del ERP, salvo la instalada y la anterior, que sirve para volver atrás, y achica la caché de compilación de Docker.
+  Así el disco no se llena con los meses.
 - **«CAMBIA LA BASE»:** la versión trae migraciones y se aplican solas al instalar. Con datos reales, responder `s` es autorizarlas.
 - **«el CI de esa version todavia no termino»:** GitHub todavía está probando esa versión. Repetir en unos minutos.
 - **«esta en ROJO»:** esa versión falló las pruebas y no se instala.
+- **«GitHub limito las consultas»:** sin cuenta, GitHub responde 60 consultas por hora a cada conexión a Internet, sumando las de todos
+  los equipos de la red. Repetir desde la hora que indica el mensaje. No se cambió nada.
 
 **Salió bien si** termina con `ERP actualizado a theburyproject/erp:...` y `Verificacion sin FAIL`. Después:
 

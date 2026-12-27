@@ -26,6 +26,7 @@ cat >"$T/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 if [[ "$1" == build ]]; then cat >/dev/null; echo "docker $*" >>"$FAKE_LOG"; exit "${FAKE_BUILD_RC:-0}"; fi
 echo "docker $*" >>"$FAKE_LOG"
+[[ "$1" == images && -r "${FAKE_IMAGES:-}" ]] && cat "$FAKE_IMAGES"
 if [[ "$1" == inspect ]]; then
   st=healthy
   if [[ -s "${FAKE_HEALTH:-}" ]]; then st=$(head -n1 "$FAKE_HEALTH"); sed -i 1d "$FAKE_HEALTH"; fi
@@ -42,7 +43,7 @@ if [[ "${FAKE_HTTP:-200}" == 200 ]]; then cat "$FAKE_CI_JSON"; else echo '{"mess
 printf '\n%s %s' "${FAKE_HTTP:-200}" "${FAKE_RESET:-}"
 EOF
 chmod +x "$T/bin/docker" "$T/bin/curl"
-export PATH="$T/bin:$PATH" FAKE_LOG="$T/llamadas.log" FAKE_HEALTH="$T/salud" BURY_ACT_ESPERA_SEG=0
+export PATH="$T/bin:$PATH" FAKE_LOG="$T/llamadas.log" FAKE_HEALTH="$T/salud" FAKE_IMAGES="$T/imagenes" BURY_ACT_ESPERA_SEG=0
 
 # Simulaciones de los scripts del clon. install.sh imita a deploy.sh: escribe current-image solo si FAKE_INSTALL_WRITES=1.
 mkdir -p "$T/fakes/scripts/install" "$T/fakes/scripts/backup" "$T/fakes/scripts/deploy"
@@ -109,7 +110,7 @@ preparar() {
   echo "theburyproject/erp:20261226-${C1:0:8}" >"$C/.deploy-state/theburyproject/current-image"
   : >"$C/.env"
   git -C "$O" update-ref refs/heads/main "$1"
-  : >"$FAKE_LOG"; : >"$FAKE_HEALTH"
+  : >"$FAKE_LOG"; : >"$FAKE_HEALTH"; : >"$FAKE_IMAGES"
   export BURY_ACT_FIREWALL="$T/sin-firewall-instalado"
   unset FAKE_HTTP FAKE_RESET FAKE_BUILD_RC FAKE_SCAN_RC FAKE_BACKUP_RC FAKE_RESTORE_RC FAKE_INSTALL_RC FAKE_INSTALL_WRITES FAKE_ROLLBACK_RC FAKE_VERIF_RC FAKE_CURL_RC
   ci_json verde
@@ -186,9 +187,9 @@ check "sin entrada (cron): no actualiza" bash -c '[[ $1 == 0 ]] && ! grep -q "^d
 # ---------------------------------------------------------------------------------------------------------------- actualizacion completa
 preparar "$C2"; correr "s"
 check "actualizacion: sale 0" test "$RC" = 0
-orden=$(grep -oE '^(docker build|scripts/install/escanear-imagen.sh|scripts/backup/backup.sh all|scripts/backup/restore-test.sh|scripts/install/install.sh|scripts/install/verificar-servidor.sh)' "$FAKE_LOG" | tr '\n' '|')
+orden=$(grep -oE '^(docker build -t|scripts/install/escanear-imagen.sh|scripts/backup/backup.sh all|scripts/backup/restore-test.sh|scripts/install/install.sh|scripts/install/verificar-servidor.sh)' "$FAKE_LOG" | tr '\n' '|')
 check "actualizacion: compila, escanea, respalda, prueba el respaldo, instala y verifica, en ese orden" \
-  test "$orden" = "docker build|scripts/install/escanear-imagen.sh|scripts/backup/backup.sh all|scripts/backup/restore-test.sh|scripts/install/install.sh|scripts/install/verificar-servidor.sh|"
+  test "$orden" = "docker build -t|scripts/install/escanear-imagen.sh|scripts/backup/backup.sh all|scripts/backup/restore-test.sh|scripts/install/install.sh|scripts/install/verificar-servidor.sh|"
 check "actualizacion: compila con la etiqueta del commit nuevo" has "$FAKE_LOG" "docker build -t $TAG2 -"
 check "actualizacion: el respaldo usa el proyecto y el .env de la instalacion" has "$FAKE_LOG" "proyecto=theburyproject env=$C/.env"
 check "actualizacion: instala esa imagen sin volver a preguntar" has "$FAKE_LOG" "scripts/install/install.sh --yes --image $TAG2 --project theburyproject --env-file $C/.env"
@@ -196,6 +197,21 @@ check "actualizacion: el clon queda en main, en el commit nuevo" test "$(rama_de
 check "actualizacion: no corrio el actualizar.sh nuevo a mitad de camino" hasnt "$OUT" "ESTE-ES-EL-SCRIPT-NUEVO"
 check "actualizacion: queda registrada" grep -qE "de=theburyproject/erp:20261226-${C1:0:8} a=$TAG2 resultado=ok" "$C/.deploy-state/theburyproject/actualizaciones.log"
 check "actualizacion: recuerda el paquete de recuperacion" has "$OUT" "paquete de recuperacion nuevo"
+check "actualizacion: achica la cache de compilacion" has "$FAKE_LOG" "docker builder prune -f --max-used-space 3gb"
+
+# imagenes en el equipo: dos viejas, la registrada como previa, la instalada antes y la nueva, ademas de una sin etiqueta
+preparar "$C2"; VIEJA="theburyproject/erp:20261201-aaaaaaaa"; PREVIA="theburyproject/erp:20261220-bbbbbbbb"
+printf '%s\n' "theburyproject/erp:20261115-cccccccc" "$VIEJA" "$PREVIA" "theburyproject/erp:20261226-${C1:0:8}" "$TAG2" "theburyproject/erp:<none>" >"$FAKE_IMAGES"
+echo "$PREVIA" >"$C/.deploy-state/theburyproject/previous-image"; correr "s"
+check "limpieza: busca solo las imagenes del ERP" has "$FAKE_LOG" "docker images --format {{.Repository}}:{{.Tag}} theburyproject/erp"
+check "limpieza: borra las imagenes viejas, sin forzar" bash -c 'grep -qx "docker image rm $2" "$1" && grep -qx "docker image rm theburyproject/erp:20261115-cccccccc" "$1"' _ "$FAKE_LOG" "$VIEJA"
+check "limpieza: conserva la nueva, la anterior y la registrada como previa" \
+  bash -c '! grep -qE "^docker image rm .*($2|$3|$4|<none>)" "$1"' _ "$FAKE_LOG" "$TAG2" "${C1:0:8}" "$PREVIA"
+check "limpieza: lo informa" has "$OUT" "Espacio: 2 imagen(es) viejas del ERP borradas"
+preparar "$C2"; printf '%s\n' "theburyproject/erp:20261115-cccccccc" >"$FAKE_IMAGES"; export FAKE_INSTALL_RC=1; correr "s"
+check "limpieza: si la instalacion falla no se borra nada" bash -c '! grep -qE "^docker (image rm|builder prune)" "$1"' _ "$FAKE_LOG"
+
+preparar "$C2"; correr "s"
 check "actualizacion: el aviso del clon adelantado explica que pasa tras un git pull" bash -c '! grep -q "alguien cambio el clon" "$1"' _ "$OUT"
 
 preparar "$C2"; printf 'starting\nstarting\nhealthy\n' >"$FAKE_HEALTH"; correr "s"
