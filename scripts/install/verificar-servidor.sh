@@ -9,11 +9,15 @@
 #   --project    proyecto Compose de ESTA instalacion (default: COMPOSE_PROJECT_NAME o el de install.sh)
 #   --ca         CA publica de Caddy (default: ./caddy-root-ca.crt, la deja install.sh)
 #   --lan-cidr   origenes autorizados, separados por coma; admite CIDR@INTERFAZ como en firewall.conf (p. ej. 192.168.1.0/24,100.64.0.0/10@tailscale0): cada uno debe
-#                poder entrar por tcp y udp y NINGUN otro origen puede estar permitido. Solo IPv4 (si Caddy publica en IPv6, falla)
+#                poder entrar por tcp y udp y NINGUN otro origen puede estar permitido. Solo IPv4 (si Caddy publica en IPv6, falla).
+#                Sin --lan-cidr se toman los de ALLOW_FROM en /etc/bury/firewall.conf (o firewall-<nombre>.conf de --fw-chain), los que dejo el bootstrap
 #   --fw-chain   cadena de DOCKER-USER de esta instalacion (default BURY-ERP; una segunda instalacion usa otra)
-#   --cierre     exige ademas p07-verificar-cuentas.sql @Cierre=1 (>= 2 SuperAdmin reales, 0 cuentas sinteticas) y que ADMIN_PASSWORD ya no este
-#                en el .env (V24): SOLO para produccion, al cerrar la instalacion
-#   --sudo-cmd   como obtener root para leer ufw/iptables (default "sudo -n"; si no hay permiso esas comprobaciones se marcan SKIP)
+#   --cierre     cierre de la instalacion (SOLO produccion): exige el credito cerrado con p07-verificar-credito-cerrado.sql @Cierre=1 (V07; sin --cierre un
+#                credito abierto es WARN, lo normal despues de abrirlo por pantalla), p07-verificar-cuentas.sql @Cierre=1 (>= 2 SuperAdmin reales,
+#                0 cuentas sinteticas) y que ADMIN_PASSWORD ya no este en el .env (V24)
+#   --sudo-cmd   como obtener root para leer ufw/iptables/sshd (default "sudo -n"; si no hay permiso esas comprobaciones se marcan SKIP)
+# Tambien: Tailscale (V25, si esta conectado: modo nodivert y, si ERP_DOMAIN es una IP, su ruta /32 anunciada y aprobada) y el equipo
+# (V26: SSH sin contrasena, sin suspension, zona horaria local).
 #
 # Salida: PASS / FAIL / WARN / SKIP / INFO por comprobacion y un resumen. Exit 0 = ningun FAIL; 1 = hay FAIL; 2 = no se pudo empezar.
 # WARN = condicion conocida y aceptada o pendiente de la persona responsable (p. ej. sin copia externa); no invalida la instalacion tecnica.
@@ -25,7 +29,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --project) need "$@"; PROJECT="$2"; shift 2 ;; --env-file) need "$@"; ENV_FILE="$2"; shift 2 ;; --ca) need "$@"; CA="$2"; shift 2 ;;
     --lan-cidr) need "$@"; LAN_CIDR="$2"; shift 2 ;; --fw-chain) need "$@"; FW_CHAIN="$2"; shift 2 ;; --cierre) CIERRE=1; shift ;;
-    --sudo-cmd) [[ $# -ge 2 ]] || { echo "falta el valor de --sudo-cmd (puede ser vacio: --sudo-cmd \"\")" >&2; exit 2; }; SUDO="$2"; shift 2 ;; -h|--help) sed -n '2,16p' "$0"; exit 0 ;;
+    --sudo-cmd) [[ $# -ge 2 ]] || { echo "falta el valor de --sudo-cmd (puede ser vacio: --sudo-cmd \"\")" >&2; exit 2; }; SUDO="$2"; shift 2 ;; -h|--help) sed -n '2,/^set -uo/{/^#/p}' "$0"; exit 0 ;;
     *) echo "argumento desconocido: $1" >&2; exit 2 ;;
   esac
 done
@@ -48,6 +52,19 @@ check() { local n=$1; shift; if "$@" >/dev/null 2>&1; then pass "$n"; else fail 
 source "$(dirname "${BASH_SOURCE[0]}")/verificar-servidor-lib.sh"
 # shellcheck source=../lib/dotenv.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../lib/dotenv.sh"   # dotenv_val: el .env como lo lee Compose
+# fw_conf_de_cadena CADENA: el firewall.conf de esa cadena, como lo nombra bury-firewall.sh (BURY-ERP -> firewall.conf; BURY-ERP-<N> ->
+#   firewall-<n>.conf). BURY_FW_CONF lo fija (igual que en bury-firewall.sh). Vacio si no existe.
+fw_conf_de_cadena() {
+  local d="/etc/bury" f n
+  if [[ -n "${BURY_FW_CONF:-}" ]]; then printf '%s' "$BURY_FW_CONF"; return 0; fi
+  if [[ "$1" == BURY-ERP ]]; then [[ -e "$d/firewall.conf" ]] && printf '%s' "$d/firewall.conf"; return 0; fi
+  for f in "$d"/firewall-*.conf; do
+    [[ -e "$f" ]] || continue
+    n=${f##*/firewall-}; n=${n%.conf}
+    [[ "BURY-ERP-${n^^}" == "$1" ]] && { printf '%s' "$f"; return 0; }
+  done
+  return 0
+}
 
 echo "== verificar-servidor: proyecto=$PROJECT dominio=$DOMAIN https=$PORT respaldos=$BDIR =="
 # --- 1. contenedores y salud
@@ -83,11 +100,12 @@ sqlfile() {  # sqlfile <archivo.sql> [cierre]: con "cierre" fija @Cierre = 1 en 
   docker exec "${PROJECT}-db-1" bash -c 'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" exec /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -d "$1" -I -b -W -i "$0"' "/tmp/v-$1" "$DBN" >/dev/null 2>&1
 }
 sqlfile p02-verificar-instalacion.sql && pass "V06 p02-verificar-instalacion.sql (exit 0)" || fail "V06 p02-verificar-instalacion.sql (exit != 0)"
-# con --cierre, ademas, el punitorio 0 %/30/12 y la gracia de mora 12 (criterio 9) son obligatorios (@Cierre = 1)
+# V07 es obligatorio SOLO con --cierre (cierre de la instalacion): credito cerrado y, ademas, el punitorio 0 %/30/12 y la gracia de mora 12
+# (criterio 9) (@Cierre = 1). Sin --cierre es informativo: el propietario abre el credito por pantalla y desde entonces el script ya no da 0.
 if [[ $CIERRE = 1 ]]; then
   sqlfile p07-verificar-credito-cerrado.sql cierre && pass "V07 p07-verificar-credito-cerrado.sql @Cierre=1 (credito cerrado; punitorio y gracia de mora del criterio 9)" || fail "V07 p07-verificar-credito-cerrado.sql @Cierre=1 (exit != 0: cupos, punitorio o gracia de mora)"
 else
-  sqlfile p07-verificar-credito-cerrado.sql && pass "V07 p07-verificar-credito-cerrado.sql (exit 0: credito cerrado)" || fail "V07 p07-verificar-credito-cerrado.sql (exit != 0)"
+  sqlfile p07-verificar-credito-cerrado.sql && pass "V07 p07-verificar-credito-cerrado.sql (exit 0: credito cerrado)" || warn "V07 credito abierto (p07-verificar-credito-cerrado.sql exit != 0): normal despues de abrirlo por pantalla; solo --cierre lo exige cerrado"
 fi
 if [[ $CIERRE = 1 ]]; then
   sqlfile p07-verificar-cuentas.sql cierre && pass "V08 p07-verificar-cuentas.sql (>= 2 SuperAdmin reales, sin cuentas sinteticas)" || fail "V08 p07-verificar-cuentas.sql @Cierre=1 (exit != 0)"
@@ -107,7 +125,22 @@ if $SUDO true >/dev/null 2>&1; then
   DUF="$(mktemp)"; $SUDO iptables -S DOCKER-USER >"$DUF" 2>/dev/null
   docker_user_alcanza_cadena "$DUF" "$FW_CHAIN" && pass "V14 $FW_CHAIN esta enganchada en DOCKER-USER y el trafico LLEGA a ella (salto incondicional, sin RETURN/ACCEPT previo)" || fail "V14 $FW_CHAIN no esta enganchada en DOCKER-USER, el salto es condicional o una regla anterior (RETURN/ACCEPT/DROP) evita el filtro"
   rm -f "$DUF"
-  cadena_firewall_ok "$FWF" "$PORT" "$LAN_CIDR" && pass "V15 la cadena permite ${LAN_CIDR:-un origen concreto} y DESPUES descarta el resto en :$PORT (tcp y udp, en ese orden)" || fail "V15 la cadena $FW_CHAIN no restringe :$PORT a ${LAN_CIDR:-un origen concreto} (falta el RETURN permitido, el DROP final o su orden)"
+  # Sin --lan-cidr, los origenes que el bootstrap escribio en firewall.conf (mismo formato que la cadena: 100.64.0.0/10@tailscale0).
+  ORIGEN_LAN="--lan-cidr"
+  if [[ -z "$LAN_CIDR" ]]; then
+    FWCONF="$(fw_conf_de_cadena "$FW_CHAIN")"
+    if [[ -n "$FWCONF" ]]; then
+      CONFTXT="$(mktemp)"; { cat "$FWCONF" 2>/dev/null || $SUDO cat "$FWCONF" 2>/dev/null; } >"$CONFTXT"
+      LAN_CIDR="$(allow_from_de_conf "$CONFTXT")"; rm -f "$CONFTXT"
+      [[ -n "$LAN_CIDR" ]] && ORIGEN_LAN="$FWCONF" || info "V15 no se pudo leer ALLOW_FROM de $FWCONF: se toma el origen de la primera regla"
+    fi
+  fi
+  if cadena_firewall_ok "$FWF" "$PORT" "$LAN_CIDR"; then pass "V15 la cadena permite ${LAN_CIDR:-un origen concreto}${LAN_CIDR:+ (de $ORIGEN_LAN)} y DESPUES descarta el resto en :$PORT (tcp y udp, en ese orden)"
+  else
+    fail "V15 la cadena $FW_CHAIN no restringe :$PORT a ${LAN_CIDR:-un origen concreto}${LAN_CIDR:+ (de $ORIGEN_LAN)} (falta el RETURN permitido, el DROP final o su orden)"
+    [[ "$ORIGEN_LAN" == --lan-cidr && ",$LAN_CIDR," =~ ,100\.(6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7])\.[0-9.]+(/[0-9]+)?, ]] \
+      && info "V15 la tailnet en --lan-cidr va con su interfaz, como la deja el bootstrap (p. ej. 100.64.0.0/10@tailscale0); sin --lan-cidr se toma de firewall.conf"
+  fi
   rm -f "$FWF"
   $SUDO python3 "$REPO_DIR/scripts/install/access-model-audit.py" >/dev/null 2>&1 && pass "V16 modelo de acceso (ufw activo, SSH solo desde equipos concretos, 1433/8080 no expuestos)" || fail "V16 access-model-audit.py incumple"
   $SUDO systemctl is-enabled docker >/dev/null 2>&1 && pass "V17 Docker arranca con el sistema" || fail "V17 Docker no esta habilitado al arranque"
@@ -151,5 +184,44 @@ elif [[ -n "$(dotenv_val "$ENV_FILE" ADMIN_PASSWORD)" ]]; then   # con export, e
   if [[ $CIERRE = 1 ]]; then fail "V24 ADMIN_PASSWORD sigue en el .env: cambiar la contrasena inicial, quitarla y ejecutar docker compose -p $PROJECT rm -f migrate"
   else warn "V24 ADMIN_PASSWORD sigue en el .env (normal hasta el primer ingreso; --cierre lo exige quitado)"; fi
 else pass "V24 ADMIN_PASSWORD ya no esta en el .env"; fi
+# --- 8. Tailscale (solo si esta instalado y conectado). Sin nodivert ufw y DOCKER-USER no ven la tailnet (docs/p05-tailscale-acceso-remoto.md 9b).
+if command -v tailscale >/dev/null 2>&1; then
+  TSD="$(mktemp -d)"
+  tailscale status --json >"$TSD/s.json" 2>/dev/null || $SUDO tailscale status --json >"$TSD/s.json" 2>/dev/null || : >"$TSD/s.json"
+  tsst="$(json_lista "$TSD/s.json" BackendState)"
+  if [[ "$tsst" != Running ]]; then info "V25 Tailscale instalado pero no conectado (estado: ${tsst:-?}): no se comprueba"
+  elif tailscale debug prefs >"$TSD/p.json" 2>/dev/null || $SUDO tailscale debug prefs >"$TSD/p.json" 2>/dev/null; then
+    nf="$(ts_netfilter "$TSD/p.json")"
+    [[ "$nf" == nodivert ]] && pass "V25 Tailscale en modo netfilter nodivert (ufw y DOCKER-USER filtran tambien la tailnet)" \
+      || fail "V25 Tailscale en modo netfilter '$nf': debe ser nodivert (sudo tailscale set --netfilter-mode=nodivert)"
+    if es_ipv4 "$DOMAIN"; then
+      if ! json_lista_tiene "$TSD/p.json" AdvertiseRoutes "$DOMAIN/32"; then
+        warn "V25b ERP_DOMAIN=$DOMAIN es una IP y el servidor no anuncia la ruta $DOMAIN/32: desde afuera no se llega a https://$DOMAIN (sudo scripts/install/tailscale-conectar.sh --lan-ip $DOMAIN)"
+      elif json_lista_tiene "$TSD/s.json" Self.PrimaryRoutes "$DOMAIN/32" || json_lista_tiene "$TSD/s.json" Self.AllowedIPs "$DOMAIN/32"; then
+        pass "V25b la ruta $DOMAIN/32 (la direccion del ERP) esta anunciada y aprobada"
+      else warn "V25b la ruta $DOMAIN/32 esta anunciada pero falta aprobarla en la consola (Machines -> el servidor -> Edit route settings)"; fi
+    fi
+  else skip "V25 no se pudo leer la configuracion de Tailscale (tailscale debug prefs; reintentar con --sudo-cmd 'sudo')"; fi
+  rm -rf "$TSD"
+fi
+# --- 9. el equipo (server-linux-bootstrap.sh --harden-ssh --no-sleep --timezone): solo avisos
+if $SUDO true >/dev/null 2>&1; then
+  SSHD_BIN="$(command -v sshd 2>/dev/null || echo /usr/sbin/sshd)"
+  pa="$($SUDO "$SSHD_BIN" -T 2>/dev/null | sed -n 's/^passwordauthentication //p')"
+  case "$pa" in
+    no) pass "V26 SSH solo con clave (sshd -T: passwordauthentication no)" ;;
+    yes) warn "V26 SSH acepta contrasena (sshd -T: passwordauthentication yes): server-linux-bootstrap.sh --harden-ssh" ;;
+    *) skip "V26 no se pudo leer la configuracion efectiva de SSH (sshd -T)" ;;
+  esac
+else skip "V26 sin root ($SUDO): configuracion de SSH no verificada"; fi
+if command -v systemctl >/dev/null 2>&1; then
+  sl="$(systemctl is-enabled sleep.target suspend.target hibernate.target hybrid-sleep.target 2>/dev/null | sort -u | paste -sd ' ' -)"
+  [[ "$sl" == masked ]] && pass "V26b suspension enmascarada (sleep, suspend, hibernate, hybrid-sleep)" \
+    || warn "V26b la suspension no esta enmascarada (${sl:-?}): el servidor podria suspenderse (server-linux-bootstrap.sh --no-sleep)"
+else skip "V26b sin systemctl: suspension no verificada"; fi
+tz="$(timedatectl show -p Timezone --value 2>/dev/null)"; [[ -n "$tz" ]] || tz="$(cat /etc/timezone 2>/dev/null)"
+if [[ -z "$tz" || "$tz" == UTC || "$tz" == Etc/* ]]; then
+  warn "V26c zona horaria ${tz:-desconocida}: el cron de respaldos usa la hora local (server-linux-bootstrap.sh --timezone America/Argentina/Buenos_Aires)"
+else pass "V26c zona horaria $tz"; fi
 echo "== resumen: $NP PASS, $NF FAIL, $NW WARN, $NS SKIP =="
 [[ $NF -eq 0 ]]
