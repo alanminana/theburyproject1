@@ -20,13 +20,17 @@
 #           (los scripts de backup y Compose leen la configuracion de ahi). Sin la opcion, el .env del clon, como hasta ahora.
 #           --offsite-restore-test-dom N  (1-28, opcional) agrega la prueba de restore DESDE LA COPIA EXTERNA (restore-test.sh --offsite)
 #           el dia N de cada mes, 4 h despues del full. Solo con la copia externa ya configurada y probada a mano una vez.
-# Programa:  full+archivos diario | log de transacciones cada N min | prueba de restore semanal | verificacion de custodia semanal
+#           --midday-files-at HH:MM  hora del respaldo de ARCHIVOS de media jornada (default 13:30, HORA LOCAL)
+#           --no-midday-files        no programa el respaldo de archivos de media jornada
+# Programa:  full+archivos diario | log de transacciones cada N min | archivos de media jornada SIN detener app (BACKUP_STOP_APP=false
+#            backup.sh files: acota a medio dia la perdida de documentos subidos) | prueba de restore semanal | verificacion de custodia semanal
 #            (check-custody.sh, solo lectura) | con --offsite-restore-test-dom, prueba de restore desde la copia externa mensual
 #            (restore-test.sh --offsite: pesada; sin la opcion NO se programa, ver docs/backup-custodia.md).
 # Los nombres de archivo de backup usan siempre UTC; solo los HORARIOS de cron usan la hora local del servidor.
 set -Eeuo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ACTION="" FULL_AT="02:30" LOG_EVERY=15 RT_DAY=0 RUN_USER=root PROJECT="" LOG_OFFSET=0 ENV_FILE_OPT="" OFFSITE_DOM="" ENV_FILE_SET=0 OFFSITE_SET=0
+MIDDAY_AT="13:30" MIDDAY=1
 while (( $# )); do
   case "$1" in
     --print|--print-logrotate|--install|--uninstall) ACTION="${1#--}"; shift ;;
@@ -38,12 +42,15 @@ while (( $# )); do
     --log-offset) LOG_OFFSET="${2:-}"; shift 2 ;;
     --env-file) ENV_FILE_OPT="${2:-}"; ENV_FILE_SET=1; shift 2 ;;
     --offsite-restore-test-dom) OFFSITE_DOM="${2:-}"; OFFSITE_SET=1; shift 2 ;;
+    --midday-files-at) MIDDAY_AT="${2:-}"; shift 2 ;;
+    --no-midday-files) MIDDAY=0; shift ;;
     -h|--help) sed -n '2,29p' "$0"; exit 0 ;;
     *) echo "argumento desconocido: $1" >&2; exit 1 ;;
   esac
 done
 [[ -n "$ACTION" ]] || { sed -n '2,29p' "$0"; exit 1; }
 [[ "$FULL_AT" =~ ^([01][0-9]|2[0-3]):([0-5][0-9])$ ]] || { echo "--full-at debe ser HH:MM" >&2; exit 1; }
+[[ "$MIDDAY_AT" =~ ^([01][0-9]|2[0-3]):([0-5][0-9])$ ]] || { echo "--midday-files-at debe ser HH:MM" >&2; exit 1; }
 [[ "$LOG_EVERY" =~ ^[0-9]+$ ]] && (( LOG_EVERY >= 1 && LOG_EVERY <= 60 && 60 % LOG_EVERY == 0 )) || { echo "--log-every debe dividir 60 (1,2,3,5,10,15,20,30,60)" >&2; exit 1; }
 [[ "$LOG_OFFSET" =~ ^[0-9]+$ ]] && (( LOG_OFFSET < LOG_EVERY )) || { echo "--log-offset debe ser un entero entre 0 y --log-every menos 1" >&2; exit 1; }
 [[ "$RT_DAY" =~ ^[0-6]$ ]] || { echo "--restore-test-day debe ser 0-6" >&2; exit 1; }
@@ -77,6 +84,7 @@ HH=${FULL_AT%%:*}; MM=${FULL_AT##*:}; HH=$((10#$HH)); MM=$((10#$MM))
 RT_MM=$(( (MM + 60) % 60 )); RT_HH=$(( (HH + 2) % 24 ))
 CU_HH=$(( (HH + 3) % 24 ))   # custodia: una hora despues del restore-test
 OF_HH=$(( (HH + 4) % 24 ))   # restore-test desde la copia externa (mensual, opcional): despues de la custodia
+MD_HH=${MIDDAY_AT%%:*}; MD_MM=${MIDDAY_AT##*:}; MD_HH=$((10#$MD_HH)); MD_MM=$((10#$MD_MM))
 S="$REPO_DIR/scripts/backup"
 render() {
 cat <<CRON
@@ -90,6 +98,14 @@ PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 $MM $HH * * *  $RUN_USER  cd $REPO_DIR && $PROJ_ENV/bin/bash $S/backup.sh all >/dev/null 2>>$ERR_LOG
 # backup del log de transacciones (RPO ~ $LOG_EVERY min)
 $LOG_SPEC * * * *  $RUN_USER  cd $REPO_DIR && $PROJ_ENV/bin/bash $S/backup.sh log >/dev/null 2>>$ERR_LOG
+CRON
+if (( MIDDAY )); then
+cat <<CRON
+# archivos de media jornada (uploads, claves, App_Data, caddy-data) SIN detener app, + copia externa: acota la perdida de documentos subidos
+$MD_MM $MD_HH * * *  $RUN_USER  cd $REPO_DIR && ${PROJ_ENV}BACKUP_STOP_APP=false /bin/bash $S/backup.sh files >/dev/null 2>>$ERR_LOG
+CRON
+fi
+cat <<CRON
 # prueba de restore (base temporal <db>_RestoreTest; no toca la base real), semanal
 $RT_MM $RT_HH * * $RT_DAY  $RUN_USER  cd $REPO_DIR && $PROJ_ENV/bin/bash $S/restore-test.sh >/dev/null 2>>$ERR_LOG
 # verificacion de custodia de claves (solo lectura; publica monitor-status/custody.json; exit 11 = custodia insegura), semanal
