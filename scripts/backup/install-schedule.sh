@@ -20,7 +20,7 @@
 #           (los scripts de backup y Compose leen la configuracion de ahi). Sin la opcion, el .env del clon, como hasta ahora.
 #           --offsite-restore-test-dom N  (1-28, opcional) agrega la prueba de restore DESDE LA COPIA EXTERNA (restore-test.sh --offsite)
 #           el dia N de cada mes, 4 h despues del full. Solo con la copia externa ya configurada y probada a mano una vez.
-#           --midday-files-at HH:MM  hora del respaldo de ARCHIVOS de media jornada (default 13:30, HORA LOCAL)
+#           --midday-files-at HH:MM  hora del respaldo de ARCHIVOS de media jornada (default 13:40, HORA LOCAL: no coincide con el log de las y media, que no espera el lock)
 #           --no-midday-files        no programa el respaldo de archivos de media jornada
 # Programa:  full+archivos diario | log de transacciones cada N min | archivos de media jornada SIN detener app (BACKUP_STOP_APP=false
 #            backup.sh files: acota a medio dia la perdida de documentos subidos) | prueba de restore semanal | verificacion de custodia semanal
@@ -30,7 +30,7 @@
 set -Eeuo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 ACTION="" FULL_AT="02:30" LOG_EVERY=15 RT_DAY=0 RUN_USER=root PROJECT="" LOG_OFFSET=0 ENV_FILE_OPT="" OFFSITE_DOM="" ENV_FILE_SET=0 OFFSITE_SET=0
-MIDDAY_AT="13:30" MIDDAY=1
+MIDDAY_AT="13:40" MIDDAY=1
 while (( $# )); do
   case "$1" in
     --print|--print-logrotate|--install|--uninstall) ACTION="${1#--}"; shift ;;

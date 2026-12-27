@@ -23,9 +23,9 @@ USER_NOW=$(id -un); SB="$T/sb"; mkdir -p "$SB"
 out=$(BURY_SCHEDULE_SANDBOX="$SB" bash "$HERE/install-schedule.sh" --print --user "$USER_NOW"); rc=$?
 check "--print rc=0 y genera 5 jobs (full, log, archivos de media jornada, restore-test, custodia)" bash -c '[[ '"$rc"' == 0 && $(grep -c "^[0-9*]" <<<"$1") == 5 ]]' _ "$out"
 check "--print incluye la verificacion de custodia (check-custody.sh --quiet)" grep -q "check-custody.sh --quiet" <<<"$out"
-# archivos de media jornada: 13:30 hora local, SIN detener app (BACKUP_STOP_APP=false en la linea), mismo log de errores
-check "--print: archivos de media jornada a las 13:30 con BACKUP_STOP_APP=false backup.sh files" \
-  grep -Eq "^30 13 \* \* \*  $USER_NOW  cd [^ ]+ && BACKUP_STOP_APP=false /bin/bash [^ ]+/scripts/backup/backup.sh files >/dev/null 2>>/var/log/bury-backup-errors.log\$" <<<"$out"
+# archivos de media jornada: 13:40 hora local, SIN detener app (BACKUP_STOP_APP=false en la linea), mismo log de errores
+check "--print: archivos de media jornada a las 13:40 con BACKUP_STOP_APP=false backup.sh files" \
+  grep -Eq "^40 13 \* \* \*  $USER_NOW  cd [^ ]+ && BACKUP_STOP_APP=false /bin/bash [^ ]+/scripts/backup/backup.sh files >/dev/null 2>>/var/log/bury-backup-errors.log\$" <<<"$out"
 check "--no-midday-files: sin la linea de archivos de media jornada (4 jobs)" bash -c 'o=$(bash "$1/install-schedule.sh" --print --user "$2" --no-midday-files); ! grep -q "backup.sh files" <<<"$o" && [[ $(grep -c "^[0-9*]" <<<"$o") == 4 ]]' _ "$HERE" "$USER_NOW"
 check "--midday-files-at 12:05 -> minuto 5, hora 12" bash -c 'bash "$1/install-schedule.sh" --print --midday-files-at 12:05 | grep -Eq "^5 12 \* \* \* .*BACKUP_STOP_APP=false /bin/bash .*backup.sh files "' _ "$HERE"
 check "--midday-files-at invalido (25:00) se rechaza" bash -c '! bash "$1/install-schedule.sh" --print --midday-files-at 25:00 >/dev/null 2>&1' _ "$HERE"
