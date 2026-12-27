@@ -1,7 +1,7 @@
 # DESTINO DE RESPALDOS EN UNA PC WINDOWS (SFTP con el OpenSSH Server de Windows). La copia la CIFRA el servidor (rclone crypt, ver
 # docs/backup-restore.md seccion 6): esta PC solo guarda datos ilegibles. Ejecutar como ADMINISTRADOR en la PC que va a recibir las copias.
 #
-#   destino-pc-windows.ps1 -ClienteIp 192.168.50.223 -ClavePublica .\servidor.pub -Raiz E:\bury-respaldo-pc -TopeGB 50
+#   destino-pc-windows.ps1 -ClienteIp 192.168.1.20 -ClavePublica .\servidor.pub -Raiz E:\bury-respaldo-pc -TopeGB 50
 #   destino-pc-windows.ps1 -CortePruebaMinutos 4      # detiene el servicio N minutos y lo vuelve a iniciar (prueba de alertas)
 #   destino-pc-windows.ps1 -Quitar                    # cierra el acceso (servicio, firewall, usuario). NO borra las copias
 #

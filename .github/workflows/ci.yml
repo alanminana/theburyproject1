@@ -319,6 +319,7 @@ jobs:
           bash scripts/deploy/test-preflight-instalacion.sh
           bash scripts/install/test-install.sh
           bash scripts/install/test-verificar-servidor.sh
+          bash scripts/install/test-bootstrap-host.sh
           python3 -m unittest discover -s scripts/install -p 'test_cerrar_credito_inicial.py'
           bash scripts/install/test-verificadores-sql.sh
           bash scripts/documentos/test-verificar-archivos-documentos-cliente.sh
@@ -367,6 +368,10 @@ jobs:
 
       - name: Caddy tls internal + confianza de la CA raiz
         run: bash scripts/install/test-caddy-tls.sh
+
+      # Paquete de imagenes para instalar sin compilar en el servidor: un byte alterado no carga nada (H-08).
+      - name: Transporte de imagen (exportar, verificar sha256 y cargar)
+        run: bash scripts/install/test-imagen.sh
 
       - name: Instalacion de la CA en clientes (PowerShell 7, solo -VerifyOnly)
         shell: pwsh

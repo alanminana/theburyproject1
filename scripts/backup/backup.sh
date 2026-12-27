@@ -264,6 +264,17 @@ offsite() {
   fi
   [[ "$BACKUP_REMOTE" =~ ^[A-Za-z0-9_-]+:.+ ]] || { fail $EX_OFFSITE "BACKUP_REMOTE debe tener la forma <remoto>:<ruta> (p.ej. offsite:bucket/erp)"; return 1; }
 
+  # Disco externo en el host (overlay docker-compose.offsite-disk.yml): ANTES del centinela y de subir nada, el directorio tiene que existir y
+  # estar en otro dispositivo que BACKUP_DIR y que / (lib.sh offsite_disk_check). Cubre tambien una instalacion sin BACKUP_OFFSITE_MARKER.
+  local odisk; odisk=$(cfg BACKUP_OFFSITE_DISK_DIR "")
+  if [[ -n "$odisk" ]]; then
+    if ! offsite_disk_check "$odisk"; then
+      monitor_status offsite-disk "$EX_OFFSITE" false
+      fail $EX_OFFSITE "copia externa: $OFFSITE_DISK_WHY. No se sube nada (conectar el disco y comprobar con scripts/backup/preparar-disco-externo.sh comprobar)"; return 1
+    fi
+    monitor_status offsite-disk 0 true
+  fi
+
   # Centinela: con disco externo/NAS montado en el host, un punto de montaje vacio (disco desconectado) aceptaria la copia y la dejaria
   # en el disco del servidor. Si BACKUP_OFFSITE_MARKER esta definido, el remoto debe contener ese archivo (se crea una vez con
   # `rclone touch`); si no esta, se aborta ANTES de subir nada.
@@ -469,11 +480,23 @@ fi
 
 if (( APP_STOPPED == 1 )); then start_app || true; fi
 
-BACKUP_RUN_OK=0; if (( RC == 0 )); then BACKUP_RUN_OK=1; fi   # el backup local salio bien (la copia extraible no depende de la externa)
-if (( RC == 0 )); then offsite || true; fi
-if (( RC == 0 )) && [[ "$MODE" != log ]]; then retention || true; fi
-if (( RC == 0 )); then capacity_step || true; fi          # retencion por capacidad (solo si hay limites; ver docs §8.2)
-if (( BACKUP_RUN_OK )) && [[ "$MODE" != log ]]; then removable_sync 1 || true; fi   # copia al disco extraible si esta conectado (nunca falla el backup)
+# Tras el backup local: copia externa, retencion por dias, retencion por capacidad y copia extraible.
+# Si la UNICA falla es la copia externa (disco desconectado, remoto caido: RC == EX_OFFSITE con el backup local bien) NO corre la retencion por
+# dias (tras un fallo no se borra historial por antiguedad) pero SI la de capacidad: solo borra cuando el disco no alcanza y nunca baja de
+# BACKUP_CAPACITY_MIN_CHAINS; sin ella, con el disco externo ausente varios dias, el disco del servidor (donde vive tambien la base) se llenaria.
+after_backup() {
+  BACKUP_RUN_OK=0; if (( RC == 0 )); then BACKUP_RUN_OK=1; fi   # el backup local salio bien (la copia extraible no depende de la externa)
+  if (( RC == 0 )); then offsite || true; fi
+  if (( RC == 0 )) && [[ "$MODE" != log ]]; then retention || true; fi
+  if (( RC == 0 )); then
+    capacity_step || true          # retencion por capacidad (solo si hay limites; ver docs §8.2)
+  elif (( BACKUP_RUN_OK && RC == EX_OFFSITE )); then
+    log WARN "copia externa fallida: se omite la retencion por dias (no se borra historial tras un fallo) pero corre la retencion por capacidad (el disco del servidor no se puede llenar)"
+    capacity_step || true
+  fi
+  if (( BACKUP_RUN_OK )) && [[ "$MODE" != log ]]; then removable_sync 1 || true; fi   # copia al disco extraible si esta conectado (nunca falla el backup)
+}
+after_backup
 
 DUR=$(( $(date +%s) - START ))
 if (( RC == 0 )); then log INFO "=== backup '$MODE' OK (${DUR}s) ==="; else log ERROR "=== backup '$MODE' FALLO codigo=$RC (${DUR}s) ==="; fi

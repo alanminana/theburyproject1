@@ -22,7 +22,7 @@ Valores de esta instalación (completarlos antes de empezar; los comandos los us
 | Variable | Qué es | Ejemplo de forma (no usar tal cual) |
 |---|---|---|
 | `PROY` | Proyecto Compose. Con uno solo en el equipo, dejar el predeterminado | `theburyproject` |
-| `DOMINIO` | Nombre del ERP en la red. No reutilizar `tbp`, que era la VM retirada | `erp-<empresa>` |
+| `DOMINIO` | Dirección del ERP: la IP del servidor en la LAN, reservada en el router (decisión P-1: la misma en el local y por Tailscale) | `192.168.10.10` |
 | `LAN_CIDR` | Redes que acceden al ERP por HTTPS (con Tailscale, agregar `100.64.0.0/10`) | `192.168.10.0/24` |
 | `ADMIN_FROM` | Equipos que administran por SSH: IPv4 `/32` concretos o `100.64.0.0/10` | `192.168.10.20/32` |
 | `USUARIO` | Usuario Linux que administra el ERP (queda en el grupo `docker`, que equivale a root) | `bury` |
@@ -30,7 +30,7 @@ Valores de esta instalación (completarlos antes de empezar; los comandos los us
 | `SHA` | Commit candidato congelado (G-1) | 40 caracteres |
 
 ```bash
-PROY=theburyproject DOMINIO=<nombre> LAN_CIDR=<cidr> ADMIN_FROM=<ip>/32 USUARIO=<usuario> RESP=/srv/bury-backups
+PROY=theburyproject DOMINIO=<IP del servidor> LAN_CIDR=<cidr> ADMIN_FROM=<ip>/32 USUARIO=<usuario> RESP=/srv/bury-backups
 ```
 
 ## 0. Compuertas previas (sin servidor)
@@ -47,20 +47,37 @@ PROY=theburyproject DOMINIO=<nombre> LAN_CIDR=<cidr> ADMIN_FROM=<ip>/32 USUARIO=
 
 | # | Qué hacer | Pasa si | Reversión |
 |---|---|---|---|
-| N-01 | SSD; 16 GB de RAM recomendados (con 8, swap: con 4,5 GB sin swap el build se colgó); UPS; BIOS en «Restore on AC power loss»; cable de red; IP reservada | `free -h`; tras cortar la energía en la UPS el equipo arranca solo | — |
+| N-01 | SSD; 16 GB de RAM recomendados (con 8, swap: con 4,5 GB sin swap el build se colgó; con la imagen precompilada alcanzan 8); sin UPS (decisión del propietario); BIOS con el encendido al volver la luz en «Power On» («AC Recovery», «After Power Loss» o «Restore on AC power loss», según el fabricante); cable de red; IP reservada en el router | `free -h`; desenchufado 30 segundos y vuelto a enchufar, el equipo arranca solo | — |
 | N-02 | Ubuntu Server LTS, zona horaria comercial (el cron usa la hora local; los nombres de archivo, UTC), parches al día | `timedatectl`; sin reinicio pendiente | Reinstalar el sistema: no hay datos |
 | N-03 | Clonar con `git clone` el candidato, **nunca** copiarlo desde Windows (los CRLF rompen el smoke) | `git -C ~/theburyproject status --porcelain` vacío y `git rev-parse HEAD` = `SHA` | — |
-| N-04 | Bootstrap: Docker, firewall que falla cerrado, `ufw` y carpeta de respaldos. Primero `--dry-run`, revisar, y ejecutar **con la consola del equipo delante** | `systemctl is-active docker bury-firewall bury-firewall-watch` y `sudo bury-firewall verify` | Secuencia `guard` de [Reversión](#reversión); nunca `bury-firewall remove` |
+| N-04 | Bootstrap: el equipo (SSH solo con clave, sin suspensión, zona horaria), Docker con las versiones fijadas, el firewall que falla cerrado, `ufw` y la carpeta de respaldos. Antes, copiar la clave SSH de la PC (`ssh-copy-id`). Primero `--dry-run`, revisar, y ejecutar **con la consola del equipo delante** | `systemctl is-active docker bury-firewall bury-firewall-watch`, `sudo bury-firewall verify` y, en **otra** terminal, que el SSH con clave sigue entrando | Secuencia `guard` de [Reversión](#reversión); nunca `bury-firewall remove` |
 | N-05 | Prueba de red (más abajo) | Desde la LAN autorizada entra; desde otra red no; 1433, 8080 y 2019 cerrados | Igual que N-04 |
-| N-06 | Solo con Tailscale: `sudo tailscale up --netfilter-mode=nodivert` y la política con identidades reales | `python3 scripts/install/tailscale-policy-check.py --require-real-identities`; pruebas por rol de [p05-permisos-acceso-remoto.md](p05-permisos-acceso-remoto.md) §6 | `sudo tailscale down`: queda solo la LAN |
+| N-06 | Tailscale, opción A (más abajo): la política con las identidades y la IP reales, `tailscale-conectar.sh`, la ruta aprobada a mano y el segundo bootstrap | `tailscale-conectar.sh --verificar` sin FALLA; desde un celular fuera del local, con Tailscale encendido, `https://$DOMINIO` abre el ERP; pruebas por rol de [p05-permisos-acceso-remoto.md](p05-permisos-acceso-remoto.md) §6 | `sudo tailscale down`: queda solo la LAN |
 
 ```bash
 git clone <url del repositorio> ~/theburyproject && cd ~/theburyproject && git switch --detach "$SHA"
 sudo scripts/install/server-linux-bootstrap.sh --user "$USUARIO" --allow-from "$LAN_CIDR" --admin-from "$ADMIN_FROM" \
-     --backup-dir "$RESP" --dry-run          # revisar; repetir sin --dry-run (con --tailscale si corresponde)
+     --backup-dir "$RESP" --tailscale --harden-ssh --no-sleep --timezone America/Argentina/Buenos_Aires \
+     --dry-run                               # revisar; repetir sin --dry-run
 ```
 
 `--admin-from` tiene que incluir la IP desde la que se está conectado por SSH: si no, la sesión se corta y solo se corrige desde la consola.
+El bootstrap la detecta y se detiene si no la encuentra; desde la consola física, agregar `--console`. `--harden-ssh` se niega si el
+usuario no tiene una clave en `~/.ssh/authorized_keys`, y valida la configuración con `sshd -t` antes de aplicarla. Docker queda con las
+versiones fijadas (`apt-mark hold`): `apt upgrade` no lo cambia solo, porque un Docker nuevo puede disparar el «falla cerrado» del
+firewall. Para actualizarlo a propósito, ver la cabecera del script.
+
+**Tailscale, opción A (N-06).** La misma dirección `https://$DOMINIO` en el local y afuera ([p05-tailscale-acceso-remoto.md](p05-tailscale-acceso-remoto.md) §4):
+
+1. En la consola de Tailscale, la política `deploy/tailscale/policy.hujson` con los dos correos reales y `"erp-lan": "<IP del servidor>/32"`,
+   validada antes con `python3 scripts/install/tailscale-policy-check.py deploy/tailscale/policy.hujson --profile linux-vm --require-real-identities --lan-ip "$DOMINIO"`.
+   Va primero: sin ella Tailscale rechaza la etiqueta `tag:erp`.
+2. `sudo scripts/install/tailscale-conectar.sh --lan-ip "$DOMINIO"`: abre un enlace para entrar con la cuenta administradora, anuncia la
+   ruta `/32` y comprueba `nodivert`. Muestra la IP 100.x del servidor.
+3. Consola → *Machines* → el servidor → *Edit route settings*: aprobar `<IP>/32` (sin «exit node») y *Disable key expiry*.
+4. Segundo bootstrap, igual que el primero pero con la tailnet:
+   `--allow-from "$LAN_CIDR,100.64.0.0/10" --admin-from "$ADMIN_FROM,<IP 100.x del equipo del administrador>"`. Las reglas de SSH viejas que
+   marcó el primero se quitan solas.
 
 **Firewall y certificados**
 
@@ -83,16 +100,43 @@ sudo scripts/install/server-linux-bootstrap.sh --user "$USUARIO" --allow-from "$
 
 | # | Qué hacer | Pasa si | Reversión |
 |---|---|---|---|
-| N-07 | Escaneo de la imagen con Trivy 0.70.0 ([redespliegue-net-10016.md](redespliegue-net-10016.md)) | 0 CRITICAL de la aplicación con arreglo disponible; los del sistema base se revisan a mano | No instalar |
+| N-07 | La imagen, compilada y escaneada en una PC con Docker y llevada al servidor (más abajo); o compilada en el servidor, si tiene 8 GB de RAM libres e Internet | `escanear-imagen.sh` termina con 0 (la compuerta del CI: 0 CRITICAL de la aplicación con arreglo disponible); `imagen-cargar.sh` verifica todos los sha256 y termina bien | No instalar |
 | N-08 | `install.sh` (más abajo) | `[migrate] OK` con 0 pendientes; `/health/ready` 200; edición Express (tope de 10 GB por base: vigilarlo) | Antes de cargar datos: reinstalar ([Reversión](#reversión)) |
 | N-09 | Cerrar el crédito **antes** de cambiar la contraseña del administrador inicial | `cerrar-credito-inicial.py` termina bien; V07 sin FAIL | Repetirlo: es idempotente |
 | N-10 | Contraseña definitiva del administrador, quitar `ADMIN_PASSWORD` del `.env`, borrar el contenedor `migrate` y cargar la clave de AutoMapper | El log de `app` dice «valid license key… expires on…» (anotar el vencimiento) | Con la clave mal la app funciona igual: corregir y recrear |
 | N-11 | `verificar-servidor.sh` | 0 FAIL | Corregir lo que señale |
 
+**Imagen precompilada (N-07).** En una PC con Docker, en un clon en el mismo commit `SHA`:
+
 ```bash
-scripts/install/install.sh --admin-email <correo real del responsable> --domain "$DOMINIO" --backup-dir "$RESP" \
+TAG="theburyproject/erp:$(date -u +%Y%m%d)-$(git rev-parse --short HEAD)"
+docker build -t "$TAG" .
+bash scripts/install/escanear-imagen.sh --image "$TAG"            # 0 = sigue; 1 = hallazgos que bloquean
+bash scripts/install/imagen-exportar.sh --image "$TAG" --out <carpeta nueva en un pendrive> --con-dependencias
+```
+
+`--con-dependencias` suma SQL Server, Caddy, alpine y rclone, fijados por digest. El paquete pesa unos 520 MB más la imagen del ERP, y cada
+archivo lleva su sha256 en `manifiesto.txt`. Trivy necesita Internet la primera vez, para su base de vulnerabilidades. En el servidor:
+
+```bash
+bash scripts/install/imagen-cargar.sh --dir <carpeta del paquete>   # verifica TODO antes de cargar; imprime el --image a usar
+```
+
+Para usar las dependencias sin Internet, el Docker del servidor tiene que usar el almacén containerd (`docker info` con
+`io.containerd.snapshotter`), que es lo que trae un Docker 29 instalado de cero. Con el almacén clásico, solo la imagen del ERP funciona
+sin Internet. Compilar en el servidor sigue siendo posible: `docker build` y después el mismo `--image`.
+
+```bash
+scripts/install/install.sh --admin-email <correo real del responsable> --image "$TAG" --backup-dir "$RESP" \
      --fiscal-v2-desde <instante del corte, UTC> --schedule                    # con otro proyecto: --project "$PROY"
 ```
+
+- Sin `--domain`, un `.env` nuevo usa la IP del servidor (la de su ruta principal) y la muestra en un recuadro: tiene que ser `$DOMINIO`,
+  la reservada en el router. Si no puede detectarla, se detiene y pide `--domain <IP>`. Un `.env` existente no cambia nunca.
+- En un `.env` nuevo, `BACKUP_MIN_FREE_GB` queda en 20: con un solo disco interno, la retención por capacidad deja ese espacio para la
+  base ([backup-restore.md](backup-restore.md) §8.2).
+- Si un `git pull` trajo un Caddyfile nuevo, `install.sh` recrea solo `caddy` y comprueba que el contenedor use el actual. HTTPS se corta
+  unos segundos.
 
 - `--schedule` instala el cron de respaldos con el proyecto y el `.env` de esta instalación (`COMPOSE_PROJECT_NAME` y `COMPOSE_ENV_FILES` en
   cada línea).
@@ -116,12 +160,18 @@ python3 scripts/install/cerrar-credito-inicial.py --base "https://$DOMINIO" --ca
 ```bash
 docker compose -p "$PROY" rm -f migrate
 export ERP_IMAGE="$(cat .deploy-state/$PROY/current-image)" && docker compose -p "$PROY" --env-file .env up -d --no-deps app
-scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --lan-cidr "$LAN_CIDR" --sudo-cmd sudo
+scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --sudo-cmd sudo
 ```
 
 `verificar-servidor.sh` sin `--cierre` admite avisos (WARN) de lo que todavía no se hizo: copia externa, monitor, primer respaldo. Con
 `--cierre` (al terminar N-21, cuando ya están las cuentas y la configuración del criterio 9) exige además dos SuperAdmin reales,
 `ADMIN_PASSWORD` fuera del `.env` (V24) y el punitorio y la gracia de mora del criterio 9 (V07).
+
+Desde el 2026-12-26 (H-39), el crédito abierto da FAIL solo con `--cierre`. En una corrida de rutina da WARN, porque abrirlo por pantalla es
+lo esperado. V15 toma las redes permitidas de `/etc/bury/firewall.conf`, así que no hace falta `--lan-cidr`. Si se pasa, la tailnet va
+como `100.64.0.0/10@tailscale0`. Con Tailscale también se controla el modo `nodivert` (V25, FAIL) y que la ruta `/32` del ERP esté
+anunciada y aprobada (V25b, WARN). Del equipo se avisan tres cosas: el SSH con contraseña (V26), la suspensión sin bloquear (V26b) y la
+zona horaria en UTC (V26c).
 
 ## 3. Respaldo, copia externa y custodia
 
@@ -130,7 +180,7 @@ scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --lan-ci
 | N-12 | Primer `backup.sh all` y `restore-test.sh` | VERIFYONLY y sha256 bien; restore-test en verde; V18 y V18b en PASS (el cron apunta a este clon, este proyecto y este `.env`) | — |
 | N-13 | Copia externa (más abajo) | `restore-test.sh --offsite` en verde | `BACKUP_REQUIRE_OFFSITE=false`, con la alerta a la vista |
 | N-14 | Paquete de recuperación y custodia (más abajo) | `recovery-package.sh verify` **desde otro equipo**, con la passphrase sacada del gestor; `check-custody.sh` sin FAIL | Regenerarlo antes de cargar datos |
-| N-15 | `test-host-independence.sh` desde un clon aparte, un reinicio y un corte por la UPS: es la condición de P-04 para este hardware | Sin FAIL; el equipo arranca solo y `/health/ready` da 200 | Revisar BIOS y servicios |
+| N-15 | `test-host-independence.sh` desde un clon aparte, un reinicio y un desenchufe real (sin UPS): es la condición de P-04 para este hardware | Sin FAIL; el equipo arranca solo y `/health/ready` da 200 | Revisar BIOS y servicios |
 
 ```bash
 scripts/backup/backup.sh all && scripts/backup/restore-test.sh
@@ -138,7 +188,29 @@ scripts/backup/backup.sh all && scripts/backup/restore-test.sh
 
 ### Copia externa (N-13)
 
-La PC del local **no** es una copia fuera del local. Opciones, con sus overlays ya probados ([backup-restore.md](backup-restore.md) §6):
+Decisión del propietario (P-4): un disco USB conectado al servidor, cifrado. Si el disco falta o no está montado, `backup.sh` no sube nada
+y lo marca como falla, aunque el centinela no esté configurado (la guarda compara el dispositivo con el de `/` y el de `$RESP`). Pasos:
+
+```bash
+scripts/backup/preparar-disco-externo.sh listar                       # solo lectura; el disco del sistema sale como NO USAR
+sudo scripts/backup/preparar-disco-externo.sh preparar --device /dev/sdX --serial <SERIE> --user "$USUARIO" --dry-run
+sudo scripts/backup/preparar-disco-externo.sh preparar --device /dev/sdX --serial <SERIE> --user "$USUARIO"   # BORRA el disco: pide la serie
+scripts/backup/preparar-disco-externo.sh configurar --mount /mnt/bury-respaldo --env-file "$PWD/.env"   # como $USUARIO, sin sudo
+scripts/backup/preparar-disco-externo.sh comprobar --mount /mnt/bury-respaldo --env-file "$PWD/.env"    # todo en PASS
+scripts/backup/backup.sh full && scripts/backup/restore-test.sh --offsite && scripts/backup/check-custody.sh
+```
+
+- `preparar` se niega con el disco del sistema, con algo montado, con la serie distinta o si el gabinete no informa la serie. Formatea en
+  ext4 y monta por UUID con `nofail`, así el servidor arranca aunque el disco falte. El punto de montaje queda inmutable: sin el disco,
+  nadie escribe ahí.
+- `configurar` genera `backup-offsite.env` (0600) con las dos contraseñas de `rclone crypt` y completa el `.env`: overlay, directorio,
+  `BACKUP_REMOTE`, centinela y `BACKUP_REQUIRE_OFFSITE=true`. No imprime las contraseñas: copiarlas del archivo al gestor del propietario y
+  regenerar el paquete de recuperación (N-14).
+- Agregar `/mnt/bury-respaldo` a `disk_paths` del monitor (N-16).
+- Con el disco ausente no se borra historial por días. Sí corre la retención por capacidad, para que el disco interno no se llene
+  ([backup-restore.md](backup-restore.md) §6.4).
+
+Otros destinos, con sus overlays ya probados ([backup-restore.md](backup-restore.md) §6). La PC del local **no** es una copia fuera del local:
 
 | Opción | Cómo | Protege de robo o incendio |
 |---|---|---|
@@ -158,10 +230,18 @@ Siempre con `rclone crypt` y las dos contraseñas de cifrado en el gestor, fuera
 sudo scripts/backup/install-schedule.sh --install --user "$USUARIO" --project "$PROY" --env-file "$PWD/.env" --offsite-restore-test-dom 3
 ```
 
+Con el disco externo, `configurar` ya deja `BACKUP_REQUIRE_OFFSITE=true`: los pasos 1 y 4 los hace el script, y queda el cron con la prueba
+mensual.
+
 Horario y retención (decisión del 2026-12-25): rigen los valores por defecto, copia completa a las 02:30 (hora del servidor) y 30 días en la
 copia externa (`BACKUP_REMOTE_RETENTION_DAYS=30` de `.env.example`), porque más días dan más puntos de recuperación fuera del local. Las 03:00 y
 los 14 días de [backup-restore.md](backup-restore.md) §6.7 son del piloto con la PC como destino y su tope de 50 GB: usarlos solo si el destino
 definitivo es esa PC (`--full-at 03:00` y `BACKUP_REMOTE_RETENTION_DAYS=14`).
+
+Además, a las 13:40 se respaldan los archivos (documentos subidos, claves y la CA) sin detener el ERP, y van también al disco externo. Así,
+una pérdida del equipo deja como máximo media jornada de documentos, y la base hasta el último log. No coincide con el log de las y media,
+que no espera. `--midday-files-at HH:MM` cambia la hora y `--no-midday-files` lo quita. Para recuperar con ese respaldo:
+`recover.sh --with-logs --archive <tar de las 13:40> --full <full de las 02:30>` ([backup-restore.md](backup-restore.md) §10.2).
 
 ### Paquete de recuperación y custodia (N-14)
 
@@ -247,9 +327,10 @@ sudo bash scripts/monitoring/activar-canales.sh --telegram --heartbeat
 5. Envío y armado.
 6. **Mora → Configuración:** gracia 12 días. **Punitorios:** 0 % / 30 días / gracia 12, activa (criterio 9; la instalación no los siembra).
 7. **Configuración de pagos → Crédito personal** (`/ConfiguracionPago/CreditoPersonal`): revisar y guardar una vez (ADV2-1).
-8. Crédito cerrado: los cupos quedan en $0 (N-09). Abrirlo es una decisión posterior, por pantalla.
+8. Crédito cerrado: los cupos quedan en $0 (N-09) y la importación de maestros se hace así. Abrirlo es una decisión posterior, por
+   pantalla (Clientes → «Límites por puntaje»), con la escala provisoria de P-7 ($200.000 en los puntajes 0 a 5).
 9. Control de cierre (cuentas de N-20 y criterio 9):
-   `scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --lan-cidr "$LAN_CIDR" --sudo-cmd sudo --cierre`, sin FAIL.
+   `scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --sudo-cmd sudo --cierre`, sin FAIL.
 
 Controles de solo lectura, sin aplicar nada:
 
@@ -349,7 +430,24 @@ instalación, fuera del repositorio (este es público).
 - Sin convivencia: desde el primer día se usa solo el ERP. No se importan cuotas, saldos ni ventas del sistema anterior: se empieza de
   nuevo con los maestros, y lo que falta queda en Calidad de datos.
 - F1, F2, F4, L1 y L4: se sale sin esas validaciones, con los criterios de facturación ya definidos. Esta es la constancia escrita de B.
-- Fechas: lo antes posible, cuando esté el equipo. Falta la autorización expresa para instalar.
+- Fechas: lo antes posible, cuando esté el equipo. La autorización expresa para instalar se dio el 2026-12-26 y vale solo para ese equipo.
+
+**Respuestas del propietario del 2026-12-26 a la auditoría de la instalación de prueba (P-1 a P-9).**
+
+- Acceso (P-1, opción A): la misma dirección en el local y afuera, `https://<IP del servidor>`. Afuera se entra por Tailscale: el servidor
+  anuncia una sola ruta /32, la de su propia IP en la LAN, y la ruta se aprueba a mano en la consola. No hace falta un nombre aparte ni
+  tocar `hosts`.
+- Tailscale (P-2 y P-3): plan gratuito. Entran dos personas: el propietario como administrador (web y SSH) y el dueño del negocio como
+  usuario (solo la web).
+- Copia externa (P-4): el propietario acepta por escrito que un disco en el mismo local no protege de robo, incendio ni ransomware.
+- Pérdida máxima en una recuperación completa (P-5): 15 minutos. La recuperación aplica los logs (`recover.sh --with-logs`).
+- Clave de la CA (P-6): aparte (`BACKUP_CA_KEY=seal`), con la clave de sellado en el gestor de contraseñas del propietario.
+- Crédito (P-7): se instala y se importa con los cupos en $0. Al abrir el crédito, por pantalla, la escala provisoria es de $200.000 en los
+  puntajes 0 a 5, hasta que el propietario defina la suya. Los permisos de excepción de Administrador y Gerente no se quitan: se asignan por
+  casilla en Seguridad.
+- SuperAdmin de recuperación (P-8): se crea en N-20, bajo la custodia del propietario.
+- Administración por SSH (P-9): se reserva en el router solo la IP de la PC principal del propietario; desde los demás equipos se entra por
+  Tailscale.
 
 ## Documentos
 

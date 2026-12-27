@@ -58,7 +58,7 @@ export COMPOSE_FILE="docker-compose.yml:docker-compose.offsite-disk.yml:$T/overl
 export BURY_NET_SUBNET; BURY_NET_SUBNET=$(free_subnet)
 export MSSQL_SA_PASSWORD="$SA_PASS" MSSQL_DATABASE="$DB" MSSQL_PID=Express DB_MEMORY=2g DB_CPUS=2
 export ADMIN_EMAIL=ca@example.invalid ERP_DB_USER=caapp ERP_DB_PASSWORD="Bb2!$(rnd 8)" ERP_MIGRATION_USER=camig ERP_MIGRATION_PASSWORD="Cc3!$(rnd 8)" ERP_DOMAIN="$DOMAIN"
-export BACKUP_DIR="$T/backups" BACKUP_OFFSITE_DISK_DIR="$T/offsite"
+export BACKUP_DIR="$T/backups" BACKUP_OFFSITE_DISK_DIR="$T/offsite" BURY_ALLOW_OFFSITE_SAME_DISK=1   # el "disco externo" es un directorio temporal del mismo disco
 export BACKUP_REMOTE='secure:erp' BACKUP_REQUIRE_OFFSITE=true BACKUP_OFFSITE_MARKER=centinela.txt
 export BACKUP_REMOTE_RETENTION_DAYS=30 BACKUP_REMOTE_MIN_KEEP=3 BACKUP_RETENTION_DAYS=14 BACKUP_RETENTION_MIN_KEEP=3
 export BACKUP_STOP_APP=true BACKUP_INCLUDE_CADDY=true

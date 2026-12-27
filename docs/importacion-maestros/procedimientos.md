@@ -14,10 +14,11 @@ Los comandos usan la DLL publicada del ERP (`TheBuryProyect.dll`) y la cadena de
    - Si está vacía o dice otra cosa, todos los clientes existentes quedarían «pendiente de determinar» y no se les podría facturar hasta completarla. Por eso el arranque y `--migrate` **no aplican la migración** en ese caso: se detienen con un mensaje que lo explica, sin modificar nada.
    - Para seguir, cargala en Configuración › Datos y documentos › Documentos › Más › Datos de la empresa › «Condición fiscal del cliente». Si el propietario decide dejarlos pendientes y completarlos uno por uno o con la planilla de Calidad de datos, habilitá `Database__AllowCondicionIvaPendiente=true` solo para esa ejecución.
    - En una base nueva para importar no hace falta: los clientes importados traen su propia condición.
-5. **Grilla de límites de crédito.** Configurala antes de importar, en la configuración del crédito personal (`ConfiguracionPago/CreditoPersonal`, límites por puntaje).
-   - Los clientes activos entran con puntaje 0, que en lo sembrado vale $200.000 (DEC-13).
-   - El puntaje sube por antigüedad a los 12 meses, y lo sembrado da 0 a los puntajes 1 a 5.
-   - La regla «no bajar» impide guardar la grilla sembrada tal como está.
+5. **Grilla de límites de crédito.** En una instalación nueva se importa con los cupos en $0 (N-09 de [instalacion-definitiva.md](../instalacion-definitiva.md); decisión del propietario del 2026-11-22, confirmada el 2026-12-26).
+   - El importador solo exige que exista la fila activa del puntaje 0 (`ImportadorMaestrosService`). No copia límites a los clientes: el cupo se calcula al vender, con la grilla vigente.
+   - Los clientes activos entran con puntaje 0 (DEC-13). El puntaje sube por antigüedad a los 12 meses.
+   - Al abrir el crédito, por pantalla (Clientes → «Límites por puntaje»), la escala provisoria es de $200.000 en los puntajes 0 a 5 (Q-20), así nadie pierde el cupo a los 12 meses.
+   - La regla «no bajar» impide guardar la grilla sembrada tal como está (puntaje 0 en $200.000 y el resto en $0).
    - Es una regla existente: el importador no toca límites.
 
 ## Importación inicial

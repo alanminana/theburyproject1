@@ -164,7 +164,11 @@ PORT=0; for _ in $(seq 1 50); do c=$(( 20000 + RANDOM % 30000 )); ss -ltn 2>/dev
 USED="$(docker network inspect $(docker network ls -q) --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}' 2>/dev/null)"
 SUBNET=""; for _ in $(seq 1 50); do n=$(( 100 + RANDOM % 150 )); [[ "$USED" == *"172.29.$n.0/24"* ]] || { SUBNET="172.29.$n.0/24"; break; }; done
 [[ "$PORT" != 0 && -n "$SUBNET" ]] || { echo "sin puerto/subred libre"; exit 2; }
-sed -i -e "s|^ERP_HTTPS_PORT=.*|ERP_HTTPS_PORT=$PORT|" -e "s|^ERP_BIND_ADDRESS=.*|ERP_BIND_ADDRESS=127.0.0.1|" -e "s|^BURY_NET_SUBNET=.*|BURY_NET_SUBNET=$SUBNET|" "$ENVF"
+# install.sh deja BACKUP_MIN_FREE_GB=20 en un .env nuevo (un solo disco: protege a la base). Esta pila es sintetica y sus respaldos van a un
+# directorio temporal: el minimo se apaga para que el resultado no dependa del disco libre del equipo de prueba (no es lo que se prueba aqui).
+check "install.sh fijo BACKUP_MIN_FREE_GB=20 en el .env nuevo" test "$(grep -E '^BACKUP_MIN_FREE_GB=' "$ENVF" | tail -n1 | cut -d= -f2-)" = 20
+sed -i -e "s|^ERP_HTTPS_PORT=.*|ERP_HTTPS_PORT=$PORT|" -e "s|^ERP_BIND_ADDRESS=.*|ERP_BIND_ADDRESS=127.0.0.1|" -e "s|^BURY_NET_SUBNET=.*|BURY_NET_SUBNET=$SUBNET|" \
+  -e "s|^BACKUP_MIN_FREE_GB=.*|BACKUP_MIN_FREE_GB=0|" "$ENVF"
 
 if [[ -z "$IMAGE" ]]; then IMAGE="theburyproject/erp:p04hi-$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo nogit)"; fi
 (( REBUILD )) && docker rmi "$IMAGE" >/dev/null 2>&1
@@ -175,7 +179,9 @@ echo "  install.sh: exit=$IEC en $(( $(now) - T0 )) s (log: $LOG)"
 (( IEC == 0 )) && ok "install.sh completo (preflight, backup previo, db-init, migrate, app, health, smoke, Caddy)" || { bad "install.sh fallo (exit $IEC)"; tail -15 "$LOG"; exit 1; }
 
 check "db, app y caddy corriendo y sanos" bash -c "true"
-for s in db app; do healthy "$s" && ok "$s healthy" || bad "$s healthy ($(cstate $s))"; done
+# install.sh termina con /health/ready = 200, pero el HEALTHCHECK de Docker de app puede no haber corrido aun (running/starting): se espera
+# como en los reinicios de mas abajo, en vez de leer el estado una sola vez (H-20: carrera vista en la notebook).
+for s in db app; do wait_for 120 healthy "$s" && ok "$s healthy" || bad "$s healthy ($(cstate $s))"; done
 [[ "$(cstate caddy)" == running/* ]] && ok "caddy running" || bad "caddy running ($(cstate caddy))"
 for s in db-init migrate; do
   ec="$(docker inspect -f '{{.State.ExitCode}}' "$(dc ps -aq "$s" | head -n1)" 2>/dev/null)"; [[ "$ec" == 0 ]] && ok "$s termino con exit 0" || bad "$s exit=$ec"

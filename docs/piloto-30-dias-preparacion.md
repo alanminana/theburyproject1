@@ -76,6 +76,6 @@ Procedimiento completo y criterios GO/NO-GO: `docs/csp-enforce-activacion.md` (�
 
 ## 6. Pendientes exclusivos del propietario
 
-Sacar de la notebook los paquetes de custodia y las passphrases (`D:\tmp\procedimientos-propietario-20261125.md` §2); destino del respaldo independiente en disco externo cifrado (§1 del mismo archivo) o aceptación escrita del riesgo; cambiar la contraseña de `snowsh`; reservar IPs en el router; Telegram o heartbeat externo para el monitor; datos de §2; identidades de los dos SuperAdmin y del personal; autorización y fecha del corte de Fiscal V2; autorización de la ventana CSP.
+Sacar de la notebook los paquetes de custodia y las passphrases (`D:\tmp\procedimientos-propietario-20261125.md` §2); destino del respaldo independiente en disco externo cifrado (§1 del mismo archivo) o aceptación escrita del riesgo; cambiar la contraseña de `«usuario»`; reservar IPs en el router; Telegram o heartbeat externo para el monitor; datos de §2; identidades de los dos SuperAdmin y del personal; autorización y fecha del corte de Fiscal V2; autorización de la ventana CSP.
 
 El piloto no debe iniciarse hasta cumplir, como mínimo: custodia fuera de la notebook, respaldo independiente (o riesgo aceptado), dos SuperAdmin reales, datos de empresa/cajas/medios de pago cargados, instante de V2 persistido y primera venta de verificación.

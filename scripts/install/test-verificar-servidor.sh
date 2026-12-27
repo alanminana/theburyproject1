@@ -110,7 +110,14 @@ unset -f fw_dump_chain
 no "sin funcion de lectura de cadenas, un salto previo a otra cadena -> falla cerrado" docker_user_alcanza_cadena "$(fx '-A DOCKER-USER -j EARLY' "$J")" BURY-ERP-PROV
 no "salto previo CONDICIONAL a otra cadena -> falla cerrado" docker_user_alcanza_cadena "$(fx '-A DOCKER-USER -s 10.0.0.0/8 -j EARLY' "$J")" BURY-ERP-PROV
 # ---- V24: ADMIN_PASSWORD en el .env (corrida completa con un docker FALSO: todo lo demas falla o se omite, solo se mira V24)
-mkdir -p "$T/vbin" "$T/vbk"; printf '#!/usr/bin/env bash\nexit 0\n' >"$T/vbin/docker"; chmod +x "$T/vbin/docker"
+mkdir -p "$T/vbin" "$T/vbk"
+# docker falso: todo da 0 salvo, con VS_CREDITO_ABIERTO=1, el verificador de credito (simula un credito ya abierto por pantalla)
+cat >"$T/vbin/docker" <<'STUB'
+#!/usr/bin/env bash
+[[ -n "${VS_CREDITO_ABIERTO:-}" && "$*" == *v-p07-verificar-credito-cerrado.sql* ]] && exit 1
+exit 0
+STUB
+chmod +x "$T/vbin/docker"
 vcorrer() { PATH="$T/vbin:$PATH" timeout 180 bash "$HERE/verificar-servidor.sh" --project bury-tvs --env-file "$1" --ca "$T/no-existe.crt" --sudo-cmd false "${@:2}" 2>&1; }
 printf 'ERP_DOMAIN=erp.invalid\nADMIN_PASSWORD=sintetica-v24-sintetica\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/v.env"
 o1=$(vcorrer "$T/v.env"); o2=$(vcorrer "$T/v.env" --cierre)
@@ -145,5 +152,103 @@ no "V18b: ...ese mismo cron contra otro .env -> no ok" cron_env_ok "$CRON_REAL" 
 si "V18b: ...y reconoce cada tarea de respaldo (al menos 4)" test "$(cron_env_efectivos "$CRON_REAL" | wc -l)" -ge 4
 no "V18b: cron sin tareas de respaldo -> no ok" cron_env_ok "$(fx 'SHELL=/bin/bash' '# 30 2 * * * root cd /srv/erp && /bin/bash scripts/backup/backup.sh all')" /srv/erp/.env
 no "la ayuda no trae valores del laboratorio (tbp-prov, BURY-ERP-PROV, 192.168.50.)" bash -c 'bash "$1" --help | grep -qE "theburyproject-prov|BURY-ERP-PROV|192\.168\.50\."' _ "$HERE/verificar-servidor.sh"
+si "la ayuda documenta --cierre para V07 y la lectura de firewall.conf" bash -c 'h=$(bash "$1" --help); grep -q "V07" <<<"$h" && grep -q "firewall.conf" <<<"$h"' _ "$HERE/verificar-servidor.sh"
+
+# ---- V07 (H-39): el credito cerrado solo es obligatorio con --cierre
+printf 'ERP_DOMAIN=erp.invalid\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/v.env"
+si "V07: credito cerrado y sin --cierre -> PASS" grep -q '^PASS  V07 ' <<<"$(vcorrer "$T/v.env")"
+o7=$(VS_CREDITO_ABIERTO=1 vcorrer "$T/v.env")
+si "V07: credito abierto y sin --cierre -> WARN (normal despues de abrirlo por pantalla)" grep -q '^WARN  V07 credito abierto' <<<"$o7"
+no "V07: credito abierto y sin --cierre -> nunca FAIL" grep -q '^FAIL  V07 ' <<<"$o7"
+si "V07: credito abierto con --cierre -> FAIL" grep -q '^FAIL  V07 ' <<<"$(VS_CREDITO_ABIERTO=1 vcorrer "$T/v.env" --cierre)"
+si "V07: credito cerrado con --cierre -> PASS" grep -q '^PASS  V07 .*@Cierre=1' <<<"$(vcorrer "$T/v.env" --cierre)"
+
+# ---- funciones puras nuevas de la lib: firewall.conf, Tailscale, IPv4
+printf 'ALLOW_FROM="192.168.1.0/24 100.64.0.0/10@tailscale0"\nHTTPS_PORT=443\n' >"$T/fw.conf"
+si "allow_from_de_conf: el ALLOW_FROM del bootstrap queda con comas" test "$(allow_from_de_conf "$T/fw.conf")" = "192.168.1.0/24,100.64.0.0/10@tailscale0"
+printf "ALLOW_FROM='10.0.0.0/8'\n" >"$T/fw1.conf"
+si "allow_from_de_conf: un solo origen (comillas simples)" test "$(allow_from_de_conf "$T/fw1.conf")" = "10.0.0.0/8"
+si "allow_from_de_conf: sin ALLOW_FROM -> vacio" test -z "$(allow_from_de_conf "$(fx 'HTTPS_PORT=443')")"
+si "allow_from_de_conf: archivo inexistente -> vacio" test -z "$(allow_from_de_conf "$T/no-existe.conf")"
+for par in '1 nodivert' '2 on' '0 off' '"nodivert" nodivert' '"on" on' '7 ?' 'null ?'; do
+  read -r nfv nfe <<<"$par"
+  si "ts_netfilter: NetfilterMode=$nfv -> $nfe" test "$(ts_netfilter "$(fx "{\"NetfilterMode\":$nfv}")")" = "$nfe"
+done
+si "ts_netfilter: JSON roto -> ?" test "$(ts_netfilter "$(fx '{roto')")" = "?"
+si "ts_netfilter: archivo inexistente -> ?" test "$(ts_netfilter "$T/no-existe.json")" = "?"
+fx '{"AdvertiseRoutes":["192.168.1.10/32"],"Self":{"PrimaryRoutes":["192.168.1.10/32"],"TailscaleIPs":["100.101.2.3","fd7a::1"]}}' >/dev/null; cp "$T/f" "$T/ts.json"
+si "json_lista_tiene: ruta anunciada" json_lista_tiene "$T/ts.json" AdvertiseRoutes 192.168.1.10/32
+no "json_lista_tiene: otra ruta no" json_lista_tiene "$T/ts.json" AdvertiseRoutes 192.168.1.11/32
+no "json_lista_tiene: no confunde un prefijo (192.168.1.1/32)" json_lista_tiene "$T/ts.json" AdvertiseRoutes 192.168.1.1/32
+si "json_lista_tiene: ruta anidada (Self.PrimaryRoutes)" json_lista_tiene "$T/ts.json" Self.PrimaryRoutes 192.168.1.10/32
+no "json_lista_tiene: clave inexistente" json_lista_tiene "$T/ts.json" Self.Nada 192.168.1.10/32
+si "json_lista: escalares tal cual" test "$(json_lista "$(fx '{"BackendState":"Running"}')" BackendState)" = Running
+for v in 10.1.2.3 172.16.0.1 172.31.255.254 192.168.1.10; do si "es_privada_rfc1918 $v" es_privada_rfc1918 "$v"; done
+for v in 8.8.8.8 172.32.0.1 100.64.0.1 192.169.1.1 192.168.1.256 192.168.01.1 192.168.1.0/24 erp.invalid ''; do no "es_privada_rfc1918 rechaza '$v'" es_privada_rfc1918 "$v"; done
+
+# ---- corridas completas con comandos falsos (iptables, tailscale, systemctl, timedatectl, sshd): V15, V25 y V26
+mkdir -p "$T/tbin" "$T/ipt"; cp "$T/vbin/docker" "$T/tbin/docker"
+cat >"$T/tbin/iptables" <<'STUB'
+#!/usr/bin/env bash
+[[ "$1" == -S && -f "$VS_IPT/$2" ]] && exec cat "$VS_IPT/$2"
+exit 1
+STUB
+cat >"$T/tbin/tailscale" <<'STUB'
+#!/usr/bin/env bash
+case "$1 $2" in
+  "status --json") printf '{"BackendState":"%s","Self":{"TailscaleIPs":["100.101.2.3"],"PrimaryRoutes":%s,"AllowedIPs":["100.101.2.3/32"]}}\n' "${VS_TS_ESTADO:-Running}" "${VS_TS_PRIM:-null}" ;;
+  "debug prefs") printf '{"NetfilterMode":%s,"AdvertiseRoutes":%s}\n' "${VS_TS_NF:-1}" "${VS_TS_RUTAS:-null}" ;;
+  *) exit 1 ;;
+esac
+STUB
+cat >"$T/tbin/systemctl" <<'STUB'
+#!/usr/bin/env bash
+[[ "$1" == is-enabled ]] || exit 1
+shift; for u in "$@"; do echo "${VS_SLEEP:-masked}"; done
+STUB
+printf '#!/usr/bin/env bash\necho "${VS_TZ:-America/Argentina/Buenos_Aires}"\n' >"$T/tbin/timedatectl"
+printf '#!/usr/bin/env bash\n[[ "$1" == -T ]] && echo "passwordauthentication ${VS_PA:-no}"\n' >"$T/tbin/sshd"
+chmod +x "$T/tbin/"*
+# tcorrer ENV ARGS...: corrida con los comandos falsos y root simulado (--sudo-cmd "")
+tcorrer() { PATH="$T/tbin:$PATH" VS_IPT="$T/ipt" timeout 180 bash "$HERE/verificar-servidor.sh" --project bury-tvs --env-file "$1" --ca "$T/no-existe.crt" --sudo-cmd "" "${@:2}" 2>&1; }
+L4='-A BURY-ERP -s 192.168.1.0/24 -p tcp -m conntrack --ctstate DNAT --ctorigdstport 443 --ctdir ORIGINAL -j RETURN'
+L6='-A BURY-ERP -s 192.168.1.0/24 -p udp -m conntrack --ctstate DNAT --ctorigdstport 443 --ctdir ORIGINAL -j RETURN'
+TT='-A BURY-ERP -s 100.64.0.0/10 -i tailscale0 -p tcp -m conntrack --ctstate DNAT --ctorigdstport 443 --ctdir ORIGINAL -j RETURN'
+TU='-A BURY-ERP -s 100.64.0.0/10 -i tailscale0 -p udp -m conntrack --ctstate DNAT --ctorigdstport 443 --ctdir ORIGINAL -j RETURN'
+DT='-A BURY-ERP -p tcp -m conntrack --ctstate DNAT --ctorigdstport 443 --ctdir ORIGINAL -j DROP'
+DU='-A BURY-ERP -p udp -m conntrack --ctstate DNAT --ctorigdstport 443 --ctdir ORIGINAL -j DROP'
+printf '%s\n' '-N DOCKER-USER' '-A DOCKER-USER -j BURY-ERP' '-A DOCKER-USER -j RETURN' >"$T/ipt/DOCKER-USER"
+printf '%s\n' '-N BURY-ERP' "$L4" "$L6" "$TT" "$TU" "$DT" "$DU" '-A BURY-ERP -j RETURN' >"$T/ipt/BURY-ERP"
+printf 'ERP_DOMAIN=192.168.1.10\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/t.env"
+o=$(BURY_FW_CONF="$T/fw.conf" tcorrer "$T/t.env")
+si "V15: sin --lan-cidr toma ALLOW_FROM de firewall.conf (LAN y tailnet@tailscale0) -> PASS" grep -q "^PASS  V15 .*100.64.0.0/10@tailscale0 (de $T/fw.conf)" <<<"$o"
+printf '%s\n' '-N BURY-ERP' "$L4" "$L6" "$DT" "$DU" '-A BURY-ERP -j RETURN' >"$T/ipt/BURY-ERP"
+si "V15: firewall.conf pide la tailnet pero la cadena no la deja entrar -> FAIL" grep -q '^FAIL  V15 ' <<<"$(BURY_FW_CONF="$T/fw.conf" tcorrer "$T/t.env")"
+printf '%s\n' '-N BURY-ERP' "$L4" "$L6" "$TT" "$TU" "$DT" "$DU" '-A BURY-ERP -j RETURN' >"$T/ipt/BURY-ERP"
+si "V15: --lan-cidr explicito con la interfaz -> PASS (sin leer firewall.conf)" grep -q '^PASS  V15 .*(de --lan-cidr)' <<<"$(BURY_FW_CONF="$T/no-existe.conf" tcorrer "$T/t.env" --lan-cidr 192.168.1.0/24,100.64.0.0/10@tailscale0)"
+o=$(BURY_FW_CONF="$T/fw.conf" tcorrer "$T/t.env" --lan-cidr 192.168.1.0/24,100.64.0.0/10)
+si "V15: --lan-cidr sin la interfaz de la tailnet conserva su significado (FAIL) ..." grep -q '^FAIL  V15 ' <<<"$o"
+si "...y explica como pasarla" grep -q '^INFO  V15 la tailnet en --lan-cidr va con su interfaz' <<<"$o"
+o=$(BURY_FW_CONF="$T/fw.conf" VS_TS_RUTAS='["192.168.1.10/32"]' VS_TS_PRIM='["192.168.1.10/32"]' tcorrer "$T/t.env")
+si "V25: Tailscale conectado en nodivert -> PASS" grep -q '^PASS  V25 ' <<<"$o"
+si "V25b: ERP_DOMAIN es una IP con su ruta /32 anunciada y aprobada -> PASS" grep -q '^PASS  V25b ' <<<"$o"
+si "V26: SSH solo con clave -> PASS" grep -q '^PASS  V26 ' <<<"$o"
+si "V26b: suspension enmascarada -> PASS" grep -q '^PASS  V26b ' <<<"$o"
+si "V26c: zona horaria local -> PASS" grep -q '^PASS  V26c ' <<<"$o"
+si "V25: Tailscale en modo netfilter 'on' -> FAIL" grep -q "^FAIL  V25 .*'on'" <<<"$(VS_TS_NF=2 tcorrer "$T/t.env")"
+si "V25: NetfilterMode como texto \"nodivert\" -> PASS" grep -q '^PASS  V25 ' <<<"$(VS_TS_NF='"nodivert"' tcorrer "$T/t.env")"
+si "V25b: ruta /32 de ERP_DOMAIN sin anunciar -> WARN" grep -q '^WARN  V25b .*no anuncia la ruta 192.168.1.10/32' <<<"$(tcorrer "$T/t.env")"
+si "V25b: ruta anunciada sin aprobar -> WARN" grep -q '^WARN  V25b .*falta aprobarla' <<<"$(VS_TS_RUTAS='["192.168.1.10/32"]' tcorrer "$T/t.env")"
+o=$(VS_TS_ESTADO=NeedsLogin VS_TS_NF=2 tcorrer "$T/t.env")
+si "V25: Tailscale sin conectar -> INFO, no se comprueba" grep -q '^INFO  V25 Tailscale instalado pero no conectado' <<<"$o"
+no "V25: ...y no da FAIL aunque el modo no sea nodivert" grep -q '^FAIL  V25' <<<"$o"
+printf 'ERP_DOMAIN=erp.invalid\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/t2.env"
+no "V25b: ERP_DOMAIN que no es una IP -> no se mira la ruta" grep -q 'V25b' <<<"$(tcorrer "$T/t2.env")"
+o=$(VS_PA=yes VS_SLEEP=enabled VS_TZ=Etc/UTC tcorrer "$T/t.env")
+si "V26: SSH con contrasena -> WARN" grep -q '^WARN  V26 .*passwordauthentication yes' <<<"$o"
+si "V26b: suspension sin enmascarar -> WARN" grep -q '^WARN  V26b ' <<<"$o"
+si "V26c: zona horaria Etc/UTC -> WARN" grep -q '^WARN  V26c ' <<<"$o"
+no "V26: los controles del equipo nunca dan FAIL" grep -q '^FAIL  V26' <<<"$o"
+si "V26: sin root -> SKIP" grep -q '^SKIP  V26 ' <<<"$(PATH="$T/tbin:$PATH" timeout 180 bash "$HERE/verificar-servidor.sh" --project bury-tvs --env-file "$T/t.env" --ca "$T/no-existe.crt" --sudo-cmd false 2>&1)"
 
 echo; echo "verificar-servidor tests: $PASS PASS, $FAIL FAIL"; (( FAIL == 0 ))
