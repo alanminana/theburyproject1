@@ -109,6 +109,21 @@ internal sealed class PlanillaUnicaPrueba(CustomWebApplicationFactory factory)
     public Task<(ImportacionLote? Lote, string? Error)> AplicarAsync(int loteId, PermisosPlanillaUnica? permisos = null, string usuario = Usuario) =>
         ConServicioAsync(s => s.AplicarUnicaAsync(loteId, usuario, permisos ?? Todos));
 
+    /// <summary>Para deshacer: dar de baja y editar.</summary>
+    public static readonly PermisosDeshacerUnica DeshacerTodo = new(Eliminar: true, Editar: true);
+
+    public Task<(bool Exitoso, string Mensaje)> DeshacerAsync(int loteId, PermisosDeshacerUnica? permisos = null, string usuario = Usuario) =>
+        ConServicioAsync(s => s.DeshacerUnicaAsync(loteId, usuario, permisos ?? DeshacerTodo));
+
+    /// <summary>Un cambio hecho a mano (como desde la pantalla del maestro), en su propio scope.</summary>
+    public async Task CambiarAsync(Func<AppDbContext, Task> cambio)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await cambio(db);
+        await db.SaveChangesAsync();
+    }
+
     // ---- Registros de partida ---------------------------------------------------------------------------------------------
 
     public async Task<T> GuardarAsync<T>(T registro) where T : class

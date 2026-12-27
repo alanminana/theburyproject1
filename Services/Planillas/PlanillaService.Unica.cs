@@ -23,6 +23,8 @@ namespace TheBuryProject.Services.Planillas
     /// cambia nada, pero ve exactamente qué fila no pasa y por qué.</item>
     /// <item>«Aplicar» hace todo junto o nada (también las modificaciones), una sola vez y solo quien la subió, con los datos de ese
     /// momento. Calidad de datos revalida lo creado y lo modificado una sola vez, al confirmar (<c>CalidadDatosAlGuardar</c>).</item>
+    /// <item>«Deshacer» (§1.10) también es todo junto o nada: vuelve lo modificado a sus datos de antes y da de baja lo creado, salvo
+    /// que algo creado ya se haya usado o algo modificado haya cambiado después (<see cref="DeshacerUnicaAsync"/>).</item>
     /// </list>
     /// </summary>
     public sealed partial class PlanillaService
@@ -907,6 +909,84 @@ namespace TheBuryProject.Services.Planillas
             await _db.SaveChangesAsync(ct);
             _db.ChangeTracker.Clear();
             return items.Count(i => EsRechazada(i.Accion));
+        }
+
+        // ---- Deshacer -------------------------------------------------------------------------------------------------------
+
+        /// <summary>
+        /// §1.10: deshace una planilla única aplicada, todo junto o nada. Lo impide un registro creado que ya se usó (como en el deshacer
+        /// de altas, <see cref="UsosAsync"/>) o uno modificado que cambió después (como en el de «Cambiar datos»): entonces no cambia nada y
+        /// guarda cuáles lo impiden. Si no, en una transacción, primero vuelve las filas que modificaron a sus datos de antes (un valor
+        /// provisional de antes vuelve tal cual) y después da de baja lo creado (las subcategorías antes que sus principales). Calidad de
+        /// datos revalida todo al confirmar: lo dado de baja deja de estar pendiente y lo vuelto atrás, con sus inconsistencias de antes.
+        /// Solo quien la subió; pide el «Eliminar» del maestro si creó algo y su edición si cambió algo.
+        /// </summary>
+        public async Task<(bool Exitoso, string Mensaje)> DeshacerUnicaAsync(
+            int loteId, string? usuario, PermisosDeshacerUnica permisos, CancellationToken ct = default)
+        {
+            var lote = await BuscarLoteAsync(TipoImportacionLote.Planilla, loteId, usuario, ct);
+            if (lote?.Entidad is not { } entidad)
+                return (false, "No se encontró la planilla.");
+            if (lote.Estado == EstadoImportacionLote.Deshecho)
+                return (false, "Esta planilla ya se deshizo.");
+            if (lote.Estado != EstadoImportacionLote.Aplicado)
+                return (false, "Esta planilla no se aplicó: no hay nada para deshacer.");
+
+            var aplicadas = (await ItemsAsync(loteId, ct)).Where(i => i.Aplicado && i.EntidadId != null).ToList();
+            var filaDe = FilasDeCreados(aplicadas.Where(i => i.Accion == AccionImportacionItem.Crear));
+            var modificadas = aplicadas.Where(i => i.Accion == AccionImportacionItem.Modificar)
+                .Select(i => new FilaAVolver(i.Fila ?? 0, i.EntidadId!.Value, Detalle(i).Cambios))
+                .Where(f => f.Cambios.Count > 0)
+                .ToList();
+            if (filaDe.Count == 0 && modificadas.Count == 0)
+                return (false, "La planilla no creó ni cambió nada: no hay nada para deshacer.");
+            var plural = PluralMinuscula(entidad);
+            if (filaDe.Count > 0 && !permisos.Eliminar)
+                return (false, $"Tu rol no permite dar de baja {plural}: deshacer esta planilla da de baja lo que creó.");
+            if (modificadas.Count > 0 && !permisos.Editar)
+                return (false, $"Tu rol no permite editar {plural}: deshacer esta planilla vuelve a sus datos de antes lo que cambió.");
+
+            var plantilla = PlantillaCorreccion.De(entidad);
+            var porClave = PerfilPlanilla.Unica.Campos(entidad).ToDictionary(c => c.Clave);
+            var (fin, bloqueos) = await DeshacerEnTransaccionAsync(loteId, lote.Tipo,
+                async c =>
+                [
+                    .. await BloqueosDeCreadosAsync(entidad, filaDe, c),
+                    .. await BloqueosDeModificacionesAsync(plantilla, porClave, modificadas, c),
+                ],
+                [
+                    c => VolverModificacionesAsync(plantilla, porClave, modificadas, provisionales: true, c),
+                    c => DarDeBajaCreadosAsync(entidad, filaDe, c),
+                ]);
+            switch (fin)
+            {
+                case FinDeshacer.YaTomada:
+                    return (false, MensajeDeshaciendose);
+                case FinDeshacer.Fallida:
+                    return (false, "No se pudo deshacer la planilla y no se cambió nada. Intentá de nuevo en unos minutos.");
+                case FinDeshacer.Bloqueada:
+                    return (false, $"No se deshizo: {(bloqueos.Count == 1 ? "una fila no se puede deshacer" : $"{bloqueos.Count:N0} filas no se pueden deshacer")} "
+                                   + "y la planilla se deshace toda junta o nada. No se cambió ni se dio de baja nada: abajo están cuáles lo impiden "
+                                   + "(lo que ya se usó se da de baja desde su pantalla).");
+            }
+
+            var resumen = ResumenDeshecha(entidad, filaDe.Count, modificadas.Count);
+            await _auditoria.RegistrarEventoAsync(PlanillasUi.ModuloDe(entidad), "importar", entidad.ToString(),
+                $"Deshizo la planilla {loteId} («Subir planilla»): {resumen}.");
+            return (true, $"Se deshizo la planilla: {resumen}.");
+        }
+
+        /// <summary>«2 clientes dados de baja y 1 cliente vuelto a sus datos de antes» (sin la parte que no hubo).</summary>
+        private static string ResumenDeshecha(EntidadMaestra entidad, int dadosDeBaja, int vueltos)
+        {
+            var partes = new List<string>(2);
+            if (dadosDeBaja > 0)
+                partes.Add($"{CalidadDatosUi.Cantidad(entidad, dadosDeBaja)} "
+                           + CalidadDatosUi.Concordar(entidad, dadosDeBaja == 1 ? "dado" : "dados", dadosDeBaja == 1 ? "dada" : "dadas") + " de baja");
+            if (vueltos > 0)
+                partes.Add($"{CalidadDatosUi.Cantidad(entidad, vueltos)} "
+                           + CalidadDatosUi.Concordar(entidad, vueltos == 1 ? "vuelto" : "vueltos", vueltos == 1 ? "vuelta" : "vueltas") + " a sus datos de antes");
+            return string.Join(" y ", partes);
         }
     }
 }

@@ -425,7 +425,7 @@ namespace TheBuryProject.Services.CalidadDatos
             if (Cambia(cambios, "Telefono")) c.Telefono = Valor(cambios, "Telefono", c.Telefono);
             if (Cambia(cambios, "TelefonoAlternativo")) c.TelefonoAlternativo = Valor(cambios, "TelefonoAlternativo", string.Empty);
             if (Cambia(cambios, "Email")) c.Email = Valor(cambios, "Email", string.Empty);
-            if (Cambia(cambios, "CondicionIva") && CondicionesIva.DesdeTexto(Valor(cambios, "CondicionIva", string.Empty)) is { } condicion)
+            if (Cambia(cambios, "CondicionIva") && LeerCondicionIva(Valor(cambios, "CondicionIva", string.Empty)) is { } condicion)
                 c.CondicionIva = condicion;
             if (Cambia(cambios, "Apellido")) c.Apellido = Valor(cambios, "Apellido", c.Apellido);
             if (Cambia(cambios, "Nombre")) c.Nombre = Valor(cambios, "Nombre", c.Nombre);
@@ -439,6 +439,17 @@ namespace TheBuryProject.Services.CalidadDatos
             if (EstadoNuevo(cambios) is { } estado)
                 c.Activo = estado;
         }
+
+        /// <summary>
+        /// La condición tal como la muestra la planilla (<see cref="CondicionesIva.Texto"/>). «Pendiente de determinar» solo llega al
+        /// deshacer una planilla única (vuelve el provisional que tenía el cliente): la lectura de una celda la rechaza antes
+        /// (<see cref="Interpretar"/>).
+        /// </summary>
+        private static CondicionIvaCliente? LeerCondicionIva(string texto) =>
+            CondicionesIva.DesdeTexto(texto)
+            ?? (string.Equals(texto.Trim(), CondicionesIva.Texto(CondicionIvaCliente.PendienteDeterminar), StringComparison.OrdinalIgnoreCase)
+                ? CondicionIvaCliente.PendienteDeterminar
+                : null);
 
         public override Task GuardarAsync(IServiceProvider servicios, AuditableEntity entidad) =>
             servicios.GetRequiredService<IClienteService>().UpdateAsync((Cliente)entidad);

@@ -359,66 +359,20 @@ namespace TheBuryProject.Services.Planillas
             if (lote.Estado != EstadoImportacionLote.Aplicado)
                 return (false, "Esta planilla no se aplicó: no hay nada para deshacer.");
 
-            var creados = (await ItemsAsync(loteId, ct)).Where(i => i.Aplicado && i.EntidadId != null).ToList();
-            var filaDe = creados.GroupBy(i => i.EntidadId!.Value).ToDictionary(g => g.Key, g => g.First().Fila ?? 0);
-            var sinCorte = CancellationToken.None;
-            var bloqueos = new List<BloqueoDeshacer>();
-            var deshecha = false;
-            string? falla = null;
-            await using (var tx = await _db.Database.BeginTransactionAsync(sinCorte))
+            var filaDe = FilasDeCreados((await ItemsAsync(loteId, ct)).Where(i => i.Aplicado && i.EntidadId != null));
+            var (fin, bloqueos) = await DeshacerEnTransaccionAsync(loteId, lote.Tipo,
+                c => BloqueosDeCreadosAsync(entidad, filaDe, c),
+                [c => DarDeBajaCreadosAsync(entidad, filaDe, c)]);
+            switch (fin)
             {
-                try
-                {
-                    if (await TomarLoteAsync(loteId, EstadoImportacionLote.Aplicado, sinCorte) == 0)
-                        return (false, "Esta planilla ya se deshizo o se está deshaciendo.");
-
-                    foreach (var tanda in filaDe.Keys.Chunk(LoteCarga))
-                        foreach (var (id, motivo) in await UsosAsync(entidad, tanda, filaDe.Keys, sinCorte))
-                            bloqueos.Add(new BloqueoDeshacer(filaDe[id], motivo));
-
-                    if (bloqueos.Count == 0)
-                        foreach (var id in await OrdenDeBajaAsync(entidad, filaDe.Keys.ToList(), sinCorte))
-                        {
-                            try
-                            {
-                                await DarDeBajaAsync(entidad, id);
-                            }
-                            catch (InvalidOperationException ex) when (!ImportadorMaestrosService.EsFallaDeBase(ex))
-                            {
-                                bloqueos.Add(new BloqueoDeshacer(filaDe[id], Recortar(ex.Message, 300)));
-                            }
-                            finally
-                            {
-                                _db.ChangeTracker.Clear();
-                            }
-                        }
-
-                    if (bloqueos.Count == 0)
-                    {
-                        await CerrarDeshacerAsync(loteId, sinCorte);
-                        await tx.CommitAsync(sinCorte);
-                        deshecha = true;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "La planilla de altas {LoteId} no se pudo deshacer", loteId);
-                    falla = "No se pudo deshacer la planilla y no se dio de baja nada. Intentá de nuevo en unos minutos.";
-                }
-                finally
-                {
-                    _db.ChangeTracker.Clear();
-                }
-            }
-
-            if (falla != null)
-                return (false, falla);
-            if (!deshecha)
-            {
-                await GuardarBloqueosAsync(loteId, bloqueos, sinCorte);
-                return (false, $"No se deshizo: {(bloqueos.Count == 1 ? "un registro ya se usó" : $"{bloqueos.Count:N0} registros ya se usaron")} "
-                               + "y la planilla se deshace toda junta o nada. No se dio de baja nada: abajo están cuáles lo impiden "
-                               + "(lo usado se da de baja desde su pantalla).");
+                case FinDeshacer.YaTomada:
+                    return (false, MensajeDeshaciendose);
+                case FinDeshacer.Fallida:
+                    return (false, "No se pudo deshacer la planilla y no se dio de baja nada. Intentá de nuevo en unos minutos.");
+                case FinDeshacer.Bloqueada:
+                    return (false, $"No se deshizo: {(bloqueos.Count == 1 ? "un registro ya se usó" : $"{bloqueos.Count:N0} registros ya se usaron")} "
+                                   + "y la planilla se deshace toda junta o nada. No se dio de baja nada: abajo están cuáles lo impiden "
+                                   + "(lo usado se da de baja desde su pantalla).");
             }
 
             await _auditoria.RegistrarEventoAsync(PlanillasUi.ModuloDe(entidad), "importar", entidad.ToString(),
@@ -456,63 +410,19 @@ namespace TheBuryProject.Services.Planillas
             if (!permisos.CambiarImportes && detalles.Values.Any(d => d.Cambios.Any(c => porClave.TryGetValue(c.Clave, out var campo) && campo.EsImporte)))
                 return (false, "Tu rol no permite cambiar costos ni precios (permiso «Aplicar cambio» de Precios).");
 
-            var sinCorte = CancellationToken.None;
-            var bloqueos = new List<BloqueoDeshacer>();
-            var deshecha = false;
-            string? falla = null;
-            await using (var tx = await _db.Database.BeginTransactionAsync(sinCorte))
+            var filas = aplicadas.Select(i => new FilaAVolver(i.Fila ?? 0, i.EntidadId!.Value, detalles[i.Id].Cambios)).ToList();
+            var (fin, bloqueos) = await DeshacerEnTransaccionAsync(loteId, lote.Tipo,
+                c => BloqueosDeModificacionesAsync(plantilla, porClave, filas, c),
+                [c => VolverModificacionesAsync(plantilla, porClave, filas, provisionales: false, c)]);
+            switch (fin)
             {
-                try
-                {
-                    if (await TomarLoteAsync(loteId, EstadoImportacionLote.Aplicado, sinCorte) == 0)
-                        return (false, "Esta planilla ya se deshizo o se está deshaciendo.");
-
-                    var actuales = await CargarAsync(plantilla, aplicadas.Select(i => i.EntidadId!.Value).Distinct().ToList(), sinCorte);
-                    foreach (var item in aplicadas)
-                    {
-                        if (!actuales.TryGetValue(item.EntidadId!.Value, out var actual))
-                        {
-                            bloqueos.Add(new BloqueoDeshacer(item.Fila ?? 0, "El registro ya no existe o fue dado de baja."));
-                            continue;
-                        }
-                        if (CambiadoDespues(plantilla, porClave, actual, detalles[item.Id].Cambios) is { } motivo)
-                            bloqueos.Add(new BloqueoDeshacer(item.Fila ?? 0, motivo));
-                    }
-
-                    if (bloqueos.Count == 0)
-                    {
-                        var ctx = new ContextoCorreccion();
-                        await plantilla.CargarContextoAsync(_db, ctx, sinCorte);
-                        foreach (var item in aplicadas)
-                            if (await VolverFilaAsync(plantilla, porClave, ctx, item.EntidadId!.Value, detalles[item.Id].Cambios, sinCorte) is { } motivo)
-                                bloqueos.Add(new BloqueoDeshacer(item.Fila ?? 0, motivo));
-                    }
-
-                    if (bloqueos.Count == 0)
-                    {
-                        await CerrarDeshacerAsync(loteId, sinCorte);
-                        await tx.CommitAsync(sinCorte);
-                        deshecha = true;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "La planilla {LoteId} no se pudo deshacer", loteId);
-                    falla = "No se pudo deshacer la planilla y no se cambió nada. Intentá de nuevo en unos minutos.";
-                }
-                finally
-                {
-                    _db.ChangeTracker.Clear();
-                }
-            }
-
-            if (falla != null)
-                return (false, falla);
-            if (!deshecha)
-            {
-                await GuardarBloqueosAsync(loteId, bloqueos, sinCorte);
-                return (false, $"No se deshizo: {(bloqueos.Count == 1 ? "una fila no se puede volver atrás" : $"{bloqueos.Count:N0} filas no se pueden volver atrás")} "
-                               + "y la planilla se deshace toda junta o nada. No se cambió nada: abajo están cuáles lo impiden.");
+                case FinDeshacer.YaTomada:
+                    return (false, MensajeDeshaciendose);
+                case FinDeshacer.Fallida:
+                    return (false, "No se pudo deshacer la planilla y no se cambió nada. Intentá de nuevo en unos minutos.");
+                case FinDeshacer.Bloqueada:
+                    return (false, $"No se deshizo: {(bloqueos.Count == 1 ? "una fila no se puede volver atrás" : $"{bloqueos.Count:N0} filas no se pueden volver atrás")} "
+                                   + "y la planilla se deshace toda junta o nada. No se cambió nada: abajo están cuáles lo impiden.");
             }
 
             var (modulo, accion) = perfil.Auditoria(entidad);
@@ -522,10 +432,160 @@ namespace TheBuryProject.Services.Planillas
                           + (aplicadas.Count == 1 ? "volvió" : "volvieron") + " a sus datos de antes.");
         }
 
+        private const string MensajeDeshaciendose = "Esta planilla ya se deshizo o se está deshaciendo.";
+
+        /// <summary>Cómo terminó un deshacer (<see cref="DeshacerEnTransaccionAsync"/>).</summary>
+        private enum FinDeshacer
+        {
+            /// <summary>Se deshizo todo y el lote quedó Deshecho.</summary>
+            Deshecha,
+            /// <summary>Otro pedido ya lo deshizo o lo está deshaciendo: no se hizo nada.</summary>
+            YaTomada,
+            /// <summary>Algo lo impide: no se cambió nada y lo que lo impide quedó guardado en el lote.</summary>
+            Bloqueada,
+            /// <summary>Falló la base u otra cosa inesperada: no se cambió nada.</summary>
+            Fallida,
+        }
+
+        /// <summary>Una fila aplicada que cambió un registro: su número, el registro y lo que le cambió (con el valor de antes).</summary>
+        private sealed record FilaAVolver(int Fila, int EntidadId, IReadOnlyList<CambioCampo> Cambios);
+
+        /// <summary>
+        /// Lo común de los tres «Deshacer» (altas, «Cambiar datos» y la planilla única), todo junto o nada, en una transacción: toma el
+        /// lote (de Aplicado a En curso, una sola vez), junta todo lo que lo impide (<paramref name="controlar"/>) y, si no hay nada,
+        /// corre <paramref name="pasos"/> en orden mientras ninguno encuentre algo que lo impida. Sin bloqueos, deja el lote Deshecho y
+        /// confirma: Calidad de datos revalida lo tocado una sola vez, al confirmar (<c>CalidadDatosAlGuardar</c>). Con bloqueos, revierte
+        /// todo (el lote sigue Aplicado) y los guarda en el lote (<see cref="GuardarBloqueosAsync"/>, los primeros 200). Empezado, se
+        /// termina aunque se cierre la pestaña: una transacción a medias no se deja colgada.
+        /// </summary>
+        private async Task<(FinDeshacer Fin, IReadOnlyList<BloqueoDeshacer> Bloqueos)> DeshacerEnTransaccionAsync(
+            int loteId, TipoImportacionLote tipo, Func<CancellationToken, Task<List<BloqueoDeshacer>>> controlar,
+            IReadOnlyList<Func<CancellationToken, Task<List<BloqueoDeshacer>>>> pasos)
+        {
+            var sinCorte = CancellationToken.None;
+            var bloqueos = new List<BloqueoDeshacer>();
+            var fin = FinDeshacer.Bloqueada;
+            await using (var tx = await _db.Database.BeginTransactionAsync(sinCorte))
+            {
+                try
+                {
+                    if (await TomarLoteAsync(loteId, EstadoImportacionLote.Aplicado, sinCorte) == 0)
+                        return (FinDeshacer.YaTomada, []);
+
+                    bloqueos.AddRange(await controlar(sinCorte));
+                    foreach (var paso in pasos)
+                    {
+                        if (bloqueos.Count > 0)
+                            break;
+                        bloqueos.AddRange(await paso(sinCorte));
+                    }
+
+                    if (bloqueos.Count == 0)
+                    {
+                        await CerrarDeshacerAsync(loteId, sinCorte);
+                        await tx.CommitAsync(sinCorte);
+                        fin = FinDeshacer.Deshecha;
+                    }
+                    else
+                        await tx.RollbackAsync(sinCorte);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "La planilla {LoteId} ({Tipo}) no se pudo deshacer", loteId, tipo);
+                    fin = FinDeshacer.Fallida;
+                    // Lo guardado antes de la falla se revierte con la transacción: Calidad de datos no lo revalida.
+                    _db.DescartarCalidadTrasConfirmar();
+                }
+                finally
+                {
+                    _db.ChangeTracker.Clear();
+                }
+            }
+
+            if (fin == FinDeshacer.Bloqueada)
+                await GuardarBloqueosAsync(loteId, bloqueos, sinCorte);
+            return (fin, bloqueos);
+        }
+
+        /// <summary>Lo que creó la planilla: el Id de cada registro creado → su número de fila.</summary>
+        private static Dictionary<int, int> FilasDeCreados(IEnumerable<ImportacionLoteItem> creados) =>
+            creados.GroupBy(i => i.EntidadId!.Value).ToDictionary(g => g.Key, g => g.First().Fila ?? 0);
+
+        /// <summary>Q-14: lo creado que ya se usó (<see cref="UsosAsync"/>), una fila por registro.</summary>
+        private async Task<List<BloqueoDeshacer>> BloqueosDeCreadosAsync(EntidadMaestra entidad, Dictionary<int, int> filaDe, CancellationToken ct)
+        {
+            var bloqueos = new List<BloqueoDeshacer>();
+            foreach (var tanda in filaDe.Keys.Chunk(LoteCarga))
+                foreach (var (id, motivo) in await UsosAsync(entidad, tanda, filaDe.Keys, ct))
+                    bloqueos.Add(new BloqueoDeshacer(filaDe[id], motivo));
+            return bloqueos;
+        }
+
+        /// <summary>
+        /// Da de baja lo creado con el servicio del maestro, las subcategorías antes que sus principales (<see cref="OrdenDeBajaAsync"/>).
+        /// Lo que el servicio no deja dar de baja es un bloqueo (se siguen probando los demás, para listarlos todos).
+        /// </summary>
+        private async Task<List<BloqueoDeshacer>> DarDeBajaCreadosAsync(EntidadMaestra entidad, Dictionary<int, int> filaDe, CancellationToken ct)
+        {
+            var bloqueos = new List<BloqueoDeshacer>();
+            foreach (var id in await OrdenDeBajaAsync(entidad, filaDe.Keys.ToList(), ct))
+            {
+                try
+                {
+                    await DarDeBajaAsync(entidad, id);
+                }
+                catch (InvalidOperationException ex) when (!ImportadorMaestrosService.EsFallaDeBase(ex))
+                {
+                    bloqueos.Add(new BloqueoDeshacer(filaDe[id], Recortar(ex.Message, 300)));
+                }
+                finally
+                {
+                    _db.ChangeTracker.Clear();
+                }
+            }
+            return bloqueos;
+        }
+
+        /// <summary>Q-36: las filas cuyo registro ya no existe o cambió después de aplicar la planilla (<see cref="CambiadoDespues"/>).</summary>
+        private async Task<List<BloqueoDeshacer>> BloqueosDeModificacionesAsync(
+            PlantillaCorreccion plantilla, IReadOnlyDictionary<string, CampoCorreccion> porClave, IReadOnlyList<FilaAVolver> filas,
+            CancellationToken ct)
+        {
+            var bloqueos = new List<BloqueoDeshacer>();
+            if (filas.Count == 0)
+                return bloqueos;
+            var actuales = await CargarAsync(plantilla, filas.Select(f => f.EntidadId).Distinct().ToList(), ct);
+            foreach (var fila in filas)
+            {
+                if (!actuales.TryGetValue(fila.EntidadId, out var actual))
+                    bloqueos.Add(new BloqueoDeshacer(fila.Fila, "El registro ya no existe o fue dado de baja."));
+                else if (CambiadoDespues(plantilla, porClave, actual, fila.Cambios) is { } motivo)
+                    bloqueos.Add(new BloqueoDeshacer(fila.Fila, motivo));
+            }
+            return bloqueos;
+        }
+
+        /// <summary>Vuelve cada fila a sus valores de antes (<see cref="VolverFilaAsync"/>); la que no se puede es un bloqueo.</summary>
+        private async Task<List<BloqueoDeshacer>> VolverModificacionesAsync(
+            PlantillaCorreccion plantilla, IReadOnlyDictionary<string, CampoCorreccion> porClave, IReadOnlyList<FilaAVolver> filas,
+            bool provisionales, CancellationToken ct)
+        {
+            var bloqueos = new List<BloqueoDeshacer>();
+            if (filas.Count == 0)
+                return bloqueos;
+            var ctx = new ContextoCorreccion();
+            await plantilla.CargarContextoAsync(_db, ctx, ct);
+            foreach (var fila in filas)
+                if (await VolverFilaAsync(plantilla, porClave, ctx, fila.EntidadId, fila.Cambios, provisionales, ct) is { } motivo)
+                    bloqueos.Add(new BloqueoDeshacer(fila.Fila, motivo));
+            return bloqueos;
+        }
+
         /// <summary>El último intento de deshacer la planilla, si hubo (lo guarda <see cref="ImportacionLote.Resumen"/>).</summary>
         public static ResumenDeshacer? ResumenDeshacerDe(ImportacionLote lote)
         {
-            if (lote.Tipo is not (TipoImportacionLote.Alta or TipoImportacionLote.Modificacion or TipoImportacionLote.StockInicial)
+            if (lote.Tipo is not (TipoImportacionLote.Alta or TipoImportacionLote.Modificacion or TipoImportacionLote.StockInicial
+                    or TipoImportacionLote.Planilla)
                 || string.IsNullOrWhiteSpace(lote.Resumen))
                 return null;
             try
@@ -539,9 +599,14 @@ namespace TheBuryProject.Services.Planillas
         }
 
         /// <summary>Vuelve una fila a sus valores de antes. Devuelve el motivo por el que no se pudo (null si volvió).</summary>
+        /// <param name="provisionales">
+        /// Q-43 (planilla única): un valor provisional de antes (CUIT 00000000000, «SIN DOMICILIO», área 000, condición pendiente) vuelve
+        /// tal cual. Lo tenía el registro antes de la planilla; la lectura de la planilla lo rechaza solo cuando pisa un dato real, y
+        /// Calidad de datos lo vuelve a marcar al confirmar. En «Cambiar datos» (false) pasa por las validaciones como cualquier otro.
+        /// </param>
         private async Task<string?> VolverFilaAsync(
             PlantillaCorreccion plantilla, IReadOnlyDictionary<string, CampoCorreccion> porClave, ContextoCorreccion ctx, int id,
-            IReadOnlyList<CambioCampo> cambios, CancellationToken ct)
+            IReadOnlyList<CambioCampo> cambios, bool provisionales, CancellationToken ct)
         {
             _db.ChangeTracker.Clear();
             if (!(await plantilla.CargarAsync(_db, [id], ct)).TryGetValue(id, out var actual))
@@ -556,8 +621,12 @@ namespace TheBuryProject.Services.Planillas
             var errores = new List<string>();
             ctx.CambiosFila = reversa;
             foreach (var cambio in reversa.Where(c => c.Despues.Length > 0))
+            {
+                if (provisionales && EsProvisional(plantilla.Entidad, cambio.Clave, cambio.Despues))
+                    continue;
                 if (plantilla.Interpretar(porClave[cambio.Clave], cambio.Despues, actual, ctx).Error != null)
                     errores.Add($"{cambio.Encabezado}: el valor de antes ya no pasa las validaciones de hoy.");
+            }
             if (errores.Count == 0)
                 errores.AddRange(plantilla.RevisarFila(actual, reversa, ctx));
             ctx.CambiosFila = [];

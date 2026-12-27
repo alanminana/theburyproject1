@@ -11,6 +11,12 @@ namespace TheBuryProject.Services.Planillas
     public sealed record PermisosPlanillaUnica(bool Crear, bool Editar);
 
     /// <summary>
+    /// Lo que hace falta para deshacer una planilla única aplicada (Q-43, §1.10): si creó algo, el «Eliminar» del maestro (deshacer da de
+    /// baja lo creado); si cambió algo, su edición (deshacer vuelve los datos de antes). Sin el que hace falta, no se deshace nada.
+    /// </summary>
+    public sealed record PermisosDeshacerUnica(bool Eliminar, bool Editar);
+
+    /// <summary>
     /// Lo que se guarda de cada fila de la planilla única (en <see cref="ImportacionLoteItem.CambiosJson"/>). Su JSON contiene el de una
     /// fila que modifica (<see cref="DetalleFilaCorreccion"/>: Nombre, Cambios, Resuelve, Aparece) y el de una fila de altas
     /// (<see cref="DetalleAltaPlanilla"/>: Nombre, Clave, Celdas, Errores, Avisos), así los mismos lectores de «Cambiar datos» y de
