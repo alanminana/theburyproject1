@@ -21,8 +21,18 @@ done
 modecheck() { if (( MODES )); then check "$@"; fi; }
 USER_NOW=$(id -un); SB="$T/sb"; mkdir -p "$SB"
 out=$(BURY_SCHEDULE_SANDBOX="$SB" bash "$HERE/install-schedule.sh" --print --user "$USER_NOW"); rc=$?
-check "--print rc=0 y genera 4 jobs (full, log, restore-test, custodia)" bash -c '[[ '"$rc"' == 0 && $(grep -c "^[0-9*]" <<<"$1") == 4 ]]' _ "$out"
+check "--print rc=0 y genera 5 jobs (full, log, archivos de media jornada, restore-test, custodia)" bash -c '[[ '"$rc"' == 0 && $(grep -c "^[0-9*]" <<<"$1") == 5 ]]' _ "$out"
 check "--print incluye la verificacion de custodia (check-custody.sh --quiet)" grep -q "check-custody.sh --quiet" <<<"$out"
+# archivos de media jornada: 13:30 hora local, SIN detener app (BACKUP_STOP_APP=false en la linea), mismo log de errores
+check "--print: archivos de media jornada a las 13:30 con BACKUP_STOP_APP=false backup.sh files" \
+  grep -Eq "^30 13 \* \* \*  $USER_NOW  cd [^ ]+ && BACKUP_STOP_APP=false /bin/bash [^ ]+/scripts/backup/backup.sh files >/dev/null 2>>/var/log/bury-backup-errors.log\$" <<<"$out"
+check "--no-midday-files: sin la linea de archivos de media jornada (4 jobs)" bash -c 'o=$(bash "$1/install-schedule.sh" --print --user "$2" --no-midday-files); ! grep -q "backup.sh files" <<<"$o" && [[ $(grep -c "^[0-9*]" <<<"$o") == 4 ]]' _ "$HERE" "$USER_NOW"
+check "--midday-files-at 12:05 -> minuto 5, hora 12" bash -c 'bash "$1/install-schedule.sh" --print --midday-files-at 12:05 | grep -Eq "^5 12 \* \* \* .*BACKUP_STOP_APP=false /bin/bash .*backup.sh files "' _ "$HERE"
+check "--midday-files-at invalido (25:00) se rechaza" bash -c '! bash "$1/install-schedule.sh" --print --midday-files-at 25:00 >/dev/null 2>&1' _ "$HERE"
+# la variable de la linea del cron gana al .env: cfg da prioridad al entorno (BACKUP_STOP_APP=true en el .env -> false)
+printf 'BACKUP_STOP_APP=true\n' >"$T/stop.env"
+check "cfg: BACKUP_STOP_APP=false del entorno gana a BACKUP_STOP_APP=true del .env" \
+  bash -c 'source "$1/lib.sh" >/dev/null 2>&1; [[ "$(COMPOSE_ENV_FILES="$2" BACKUP_STOP_APP=false cfg BACKUP_STOP_APP true)" == false && "$(COMPOSE_ENV_FILES="$2" cfg BACKUP_STOP_APP true)" == true ]]' _ "$HERE" "$T/stop.env"
 check "--print no toca el filesystem" bash -c '[[ -z "$(find "$1" -mindepth 1)" ]]' _ "$SB"
 check "--print-logrotate no toca el filesystem" bash -c 'BURY_SCHEDULE_SANDBOX="$1" bash "$2/install-schedule.sh" --print-logrotate --user "$3" >/dev/null && [[ -z "$(find "$1" -mindepth 1)" ]]' _ "$SB" "$HERE" "$USER_NOW"
 
@@ -64,7 +74,7 @@ hlegacy=$(sha256sum "$SB2/etc/cron.d/bury-backup" | cut -d' ' -f1)
 BURY_SCHEDULE_SANDBOX="$SB2" bash "$HERE/install-schedule.sh" --install --user "$USER_NOW" --project theburyproject-prod >/dev/null; rc=$?
 check "--project theburyproject-prod: rc=0 y archivos propios (cron, logrotate, log de errores)" bash -c '[[ '"$rc"' == 0 && -f "$1/etc/cron.d/bury-backup-prod" && -f "$1/etc/logrotate.d/bury-backup-prod" && -f "$1/var/log/bury-backup-prod-errors.log" ]]' _ "$SB2"
 check "--project: NO toca el cron de la otra instalacion" test "$(sha256sum "$SB2/etc/cron.d/bury-backup" | cut -d' ' -f1)" = "$hlegacy"
-check "--project: los 4 jobs llevan COMPOSE_PROJECT_NAME y su propio log de errores" bash -c '[[ $(grep -c "COMPOSE_PROJECT_NAME=theburyproject-prod /bin/bash" "$1") == 4 && $(grep -c "2>>/var/log/bury-backup-prod-errors.log" "$1") == 4 && $(grep -c "bury-backup-errors.log" "$1") == 0 ]]' _ "$SB2/etc/cron.d/bury-backup-prod"
+check "--project: los 5 jobs llevan COMPOSE_PROJECT_NAME y su propio log de errores" bash -c '[[ $(grep -c "COMPOSE_PROJECT_NAME=theburyproject-prod /bin/bash" "$1") == 4 && $(grep -c "COMPOSE_PROJECT_NAME=theburyproject-prod BACKUP_STOP_APP=false /bin/bash .*backup.sh files" "$1") == 1 && $(grep -c "2>>/var/log/bury-backup-prod-errors.log" "$1") == 5 && $(grep -c "bury-backup-errors.log" "$1") == 0 ]]' _ "$SB2/etc/cron.d/bury-backup-prod"
 check "sin --project el cron legado NO lleva COMPOSE_PROJECT_NAME ni cambia de nombre" bash -c '! grep -q COMPOSE_PROJECT_NAME "$1" && grep -q "bury-backup-errors.log" "$1"' _ "$SB2/etc/cron.d/bury-backup"
 check "--log-offset 7 con --log-every 15 -> minutos 7,22,37,52" bash -c 'bash "$1/install-schedule.sh" --print --user "$2" --log-offset 7 | grep -q "^7,22,37,52 \* \* \* \* "' _ "$HERE" "$USER_NOW"
 check "--log-offset fuera de rango se rechaza" bash -c '! bash "$1/install-schedule.sh" --print --log-offset 15 >/dev/null 2>&1' _ "$HERE"
@@ -89,7 +99,7 @@ check "reinstalar el mismo proyecto desde el mismo clon sigue permitido" test "$
 # --env-file: el .env de ESTA instalacion viaja en cada linea del cron (install.sh --schedule con --project/--env-file propios)
 ENVI="$T/inst/erp.env"; mkdir -p "$T/inst"; printf 'MSSQL_DATABASE=x\n' >"$ENVI"
 BURY_SCHEDULE_SANDBOX="$SB2" bash "$HERE/install-schedule.sh" --install --user "$USER_NOW" --project theburyproject-prod --env-file "$ENVI" >/dev/null; rc=$?
-check "--env-file: los 4 jobs llevan COMPOSE_PROJECT_NAME y COMPOSE_ENV_FILES de esta instalacion" bash -c '[[ '"$rc"' == 0 && $(grep -c "COMPOSE_PROJECT_NAME=theburyproject-prod COMPOSE_ENV_FILES=$2 /bin/bash" "$1") == 4 ]]' _ "$SB2/etc/cron.d/bury-backup-prod" "$ENVI"
+check "--env-file: los 5 jobs llevan COMPOSE_PROJECT_NAME y COMPOSE_ENV_FILES de esta instalacion" bash -c '[[ '"$rc"' == 0 && $(grep -c "COMPOSE_PROJECT_NAME=theburyproject-prod COMPOSE_ENV_FILES=$2 /bin/bash" "$1") == 4 && $(grep -c "COMPOSE_PROJECT_NAME=theburyproject-prod COMPOSE_ENV_FILES=$2 BACKUP_STOP_APP=false /bin/bash .*backup.sh files" "$1") == 1 ]]' _ "$SB2/etc/cron.d/bury-backup-prod" "$ENVI"
 check "--env-file: no programa la prueba desde la copia externa sin pedirla" bash -c '! grep -q "restore-test.sh --offsite" "$1"' _ "$SB2/etc/cron.d/bury-backup-prod"
 check "--env-file relativo se rechaza" bash -c '! bash "$1/install-schedule.sh" --print --env-file rel/.env >/dev/null 2>&1' _ "$HERE"
 check "--env-file con '..' se rechaza" bash -c '! bash "$1/install-schedule.sh" --print --env-file /srv/a/../b/.env >/dev/null 2>&1' _ "$HERE"
@@ -222,6 +232,75 @@ check "la retencion remota se ejecuta solo DESPUES de subir y verificar" bash -c
 unset -f dc fail rclone_verify remote_retention
 BACKUP_OFFSITE_MARKER=""; REMOTE_RETENTION_DAYS=0
 source "$HERE/lib.sh" >/dev/null 2>&1; set +e   # restaura rclone_verify real
+
+# --- offsite(): guarda de "mismo disco" del disco externo (BACKUP_OFFSITE_DISK_DIR), ANTES del centinela y de subir ----------------------
+# Sin discos reales: `stat -c %d` simulado por funcion (gana al binario) para el directorio del disco y para BACKUP_DIR; el resto, real.
+CALLS="$T/dc-calls"; FAILCODE="" FAILMSG=""; fail() { FAILCODE=$1; FAILMSG=$2; }
+dc() { echo "$*" >>"$CALLS"; if [[ "$*" == *" lsf "* ]]; then echo ".bury-offsite-ok"; fi; return 0; }
+rclone_verify() { return 0; }; remote_retention() { :; }
+BACKUP_DIR="$T/bkd"; mkdir -p "$BACKUP_DIR/logs"; BACKUP_REMOTE="secure:erp"; BACKUP_OFFSITE_MARKER=".bury-offsite-ok"
+MODE=full; RUN_SQL=(TheBuryProjectDb_full_2026-01-01_000000Z.bak); RUN_FILES=(); REMOTE_RETENTION_DAYS=0
+DISK="$T/disco-externo/bury"; mkdir -p "$DISK"; FAKE_DEV_DIR="" FAKE_DEV_BK=""
+stat() {
+  if [[ "${1:-}" == -c && "${2:-}" == %d ]]; then
+    case "${3:-}" in
+      "$DISK") if [[ -n "$FAKE_DEV_DIR" ]]; then echo "$FAKE_DEV_DIR"; return 0; fi ;;
+      "$BACKUP_DIR") if [[ -n "$FAKE_DEV_BK" ]]; then echo "$FAKE_DEV_BK"; return 0; fi ;;
+    esac
+  fi
+  command stat "$@"
+}
+ROOT_DEV=$(command stat -c %d /)
+guarda() { # guarda <dir del disco> -> corre offsite() con estado limpio; deja FAILCODE/FAILMSG, las llamadas en $CALLS y la salida en $T/guarda.out
+  FAILCODE="" FAILMSG=""; : >"$CALLS"; rm -f "$BACKUP_DIR/monitor-status/offsite-disk.json"
+  BACKUP_OFFSITE_DISK_DIR=$1; offsite >"$T/guarda.out" 2>&1
+}
+DSTAT="$BACKUP_DIR/monitor-status/offsite-disk.json"
+guarda "$T/no-montado/bury"
+check "guarda disco: directorio inexistente (disco no montado) -> exit 6, mensaje claro y NO sube ni consulta el centinela" \
+  bash -c '[[ "$1" == 6 && "$2" == *"no montado"* ]] && ! grep -qE " (copy|lsf|touch) " "$3"' _ "$FAILCODE" "$FAILMSG" "$CALLS"
+check "guarda disco: monitor-status/offsite-disk.json exit 6 verified false" grep -q '"exit":6,"verified":false' "$DSTAT"
+guarda "$DISK"
+check "guarda disco: directorio en el MISMO disco que / y BACKUP_DIR (punto de montaje vacio) -> exit 6 y no sube nada" \
+  bash -c '[[ "$1" == 6 && "$2" == *"disco del sistema"* ]] && ! grep -q " copy " "$3"' _ "$FAILCODE" "$FAILMSG" "$CALLS"
+FAKE_DEV_DIR=4242
+guarda "$DISK"
+check "guarda disco: directorio en OTRO disco que / y BACKUP_DIR -> sin fallo, centinela y subida" \
+  bash -c '[[ -z "$1" ]] && grep -q " lsf " "$2" && grep -q " copy " "$2"' _ "$FAILCODE" "$CALLS"
+check "guarda disco: exito publica offsite-disk.json exit 0 verified true" grep -q '"exit":0,"verified":true' "$DSTAT"
+FAKE_DEV_DIR=$ROOT_DEV FAKE_DEV_BK=4343
+guarda "$DISK"
+check "guarda disco: BACKUP_DIR en otro disco pero el directorio en el de / -> exit 6 (disco del sistema)" \
+  bash -c '[[ "$1" == 6 && "$2" == *"disco del sistema"* ]] && ! grep -q " copy " "$3"' _ "$FAILCODE" "$FAILMSG" "$CALLS"
+FAKE_DEV_DIR=4242 FAKE_DEV_BK=4242
+guarda "$DISK"
+check "guarda disco: mismo disco que BACKUP_DIR (aunque no sea el de /) -> exit 6" \
+  bash -c '[[ "$1" == 6 && "$2" == *"mismo disco que BACKUP_DIR"* ]] && ! grep -q " copy " "$3"' _ "$FAILCODE" "$FAILMSG" "$CALLS"
+FAKE_DEV_DIR="" FAKE_DEV_BK=""
+BURY_ALLOW_OFFSITE_SAME_DISK=1 guarda "$DISK"
+check "guarda disco: BURY_ALLOW_OFFSITE_SAME_DISK=1 (solo pruebas) -> pasa y avisa por WARN" \
+  bash -c '[[ -z "$1" ]] && grep -q "BURY_ALLOW_OFFSITE_SAME_DISK=1" "$2" && grep -q " copy " "$3"' _ "$FAILCODE" "$T/guarda.out" "$CALLS"
+guarda ""
+check "guarda disco: sin BACKUP_OFFSITE_DISK_DIR (nube/SFTP) no aplica ni publica offsite-disk" bash -c '[[ -z "$1" && ! -e "$2" ]] && grep -q " copy " "$3"' _ "$FAILCODE" "$DSTAT" "$CALLS"
+unset -f stat dc fail rclone_verify remote_retention; unset BACKUP_OFFSITE_DISK_DIR
+BACKUP_OFFSITE_MARKER=""; BACKUP_REMOTE=""
+source "$HERE/lib.sh" >/dev/null 2>&1; set +e
+
+# --- after_backup(): tras una falla SOLO de la copia externa corre la retencion por capacidad, nunca la de dias -----------------------------
+eval "$(sed -n '/^after_backup() {/,/^}/p' "$HERE/backup.sh")"
+STEPS="$T/steps"
+offsite()        { echo offsite >>"$STEPS"; if [[ -n "$OFF_RC" ]]; then fail "$OFF_RC" "copia externa simulada"; fi; return 0; }
+retention()      { echo retencion-dias >>"$STEPS"; }
+capacity_step()  { echo capacidad >>"$STEPS"; }
+removable_sync() { echo extraible >>"$STEPS"; }
+fail() { if (( RC == 0 )); then RC=$1; fi; }
+run_after() { MODE=$1; RC=$2; OFF_RC=$3; : >"$STEPS"; after_backup >/dev/null 2>&1; echo "$(paste -sd, "$STEPS")|rc=$RC"; }   # run_after <modo> <rc previo> <rc de offsite>
+check "after_backup: todo bien -> externa, dias, capacidad y extraible" test "$(run_after all 0 "")" = "offsite,retencion-dias,capacidad,extraible|rc=0"
+check "after_backup: falla SOLO la externa (6) -> capacidad SI, dias NO, extraible SI; exit 6" test "$(run_after all 0 6)" = "offsite,capacidad,extraible|rc=6"
+check "after_backup: modo log con la externa caida -> capacidad SI (cada 15 min), dias y extraible NO" test "$(run_after log 0 6)" = "offsite,capacidad|rc=6"
+check "after_backup: falla el backup local (2) -> no corre nada mas" test "$(run_after full 2 "")" = "|rc=2"
+check "after_backup: la falla de la externa en un 'files' de media jornada tambien deja correr la capacidad" test "$(run_after files 0 6)" = "offsite,capacidad,extraible|rc=6"
+unset -f offsite retention capacity_step removable_sync fail after_backup run_after
 
 # --- rclone_errtext: la causa real no queda oculta por las lineas NOTICE ---------------------------------------------------
 r=$(rclone_errtext "2026/01/01 NOTICE: Config file not found - using defaults

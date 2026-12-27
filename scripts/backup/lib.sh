@@ -220,6 +220,26 @@ check_prereqs() {
   sql_exec "SELECT 1" >/dev/null 2>&1 || die $EX_PREREQ "SQL Server no responde"
 }
 
+# Disco externo montado en el host (BACKUP_OFFSITE_DISK_DIR, overlay docker-compose.offsite-disk.yml): el directorio tiene que existir y estar en
+# OTRO dispositivo que BACKUP_DIR y que `/`. Con el disco desconectado, el directorio no existe (preparar-disco-externo.sh deja el punto de montaje
+# vacio e inmutable) o cae en el disco del sistema; sin esta guarda rclone escribiria la copia en el disco del servidor y la daria por verificada.
+# offsite_disk_check <dir> -> rc 0 ok | 1 no (OFFSITE_DISK_WHY = motivo). Lo usan backup.sh y preparar-disco-externo.sh.
+# BURY_ALLOW_OFFSITE_SAME_DISK=1: opt-in EXPLICITO solo para pruebas con un directorio temporal como "disco". Nunca en un .env ni en un cron: avisa por WARN.
+OFFSITE_DISK_WHY=""
+offsite_disk_check() {
+  local d=$1 dd bd rd
+  OFFSITE_DISK_WHY=""
+  [[ -d "$d" ]] || { OFFSITE_DISK_WHY="BACKUP_OFFSITE_DISK_DIR=$d no existe o no es un directorio (¿disco externo desconectado o no montado?)"; return 1; }
+  if [[ "${BURY_ALLOW_OFFSITE_SAME_DISK:-0}" == 1 ]]; then
+    log WARN "BURY_ALLOW_OFFSITE_SAME_DISK=1: no se comprueba que BACKUP_OFFSITE_DISK_DIR este en otro disco (uso explicito de pruebas; nunca en produccion)"; return 0
+  fi
+  dd=$(stat -c %d "$d" 2>/dev/null) && bd=$(stat -c %d "$BACKUP_DIR" 2>/dev/null) && rd=$(stat -c %d / 2>/dev/null) \
+    || { OFFSITE_DISK_WHY="no se pudo leer el dispositivo de BACKUP_OFFSITE_DISK_DIR=$d, de BACKUP_DIR o de /"; return 1; }
+  [[ "$dd" != "$rd" ]] || { OFFSITE_DISK_WHY="BACKUP_OFFSITE_DISK_DIR=$d esta en el disco del sistema (/), no en un disco externo (¿disco externo no montado?)"; return 1; }
+  [[ "$dd" != "$bd" ]] || { OFFSITE_DISK_WHY="BACKUP_OFFSITE_DISK_DIR=$d esta en el mismo disco que BACKUP_DIR: no es una copia externa (¿disco externo no montado?)"; return 1; }
+  return 0
+}
+
 # Comprueba, SIN cambiar nada, que el usuario actual puede usar el BACKUP_DIR existente. Si no, falla con el comando de remediacion
 # exacto (que NO se ejecuta: un directorio con backups reales nunca se "arregla" solo). Lo usan prepare-dir.sh, backup.sh y restore-files.sh.
 backup_dir_usable() {
