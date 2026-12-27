@@ -25,6 +25,8 @@ cat >"$T/bin/systemctl" <<'STUB'
 [[ "${1:-}" == get-default ]] && echo "${VS_TARGET:-multi-user.target}"
 exit 0
 STUB
+# Sin paquetes de Docker instalados: el resultado no depende del equipo (el runner del CI trae algunos y el --dry-run listaria solo esos)
+printf '#!/usr/bin/env bash\nexit 1\n' >"$T/bin/dpkg-query"
 printf '#!/usr/bin/env bash\necho "${VS_TZ:-Etc/UTC}"\n' >"$T/bin/timedatectl"
 printf '#!/usr/bin/env bash\necho "Filesystem 1024-blocks Used Available Capacity Mounted on"\necho "/dev/x 200000000 1 ${VS_DF_KB:-100000000} 1%% /"\n' >"$T/bin/df"
 chmod +x "$T/bin/"*
