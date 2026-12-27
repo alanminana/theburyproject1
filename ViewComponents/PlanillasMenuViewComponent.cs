@@ -58,6 +58,8 @@ namespace TheBuryProject.ViewComponents
 
             // La ventana que se rechazó (o la de la dirección de antes), solo si es de este maestro, con su error.
             var abrir = PlanillasUi.VentanaDe(TempData[PlanillasUi.ClaveVentana] as string, entidad);
+            // Se lee siempre: sin leerlo, TempData lo guardaría para otra página.
+            var errorArchivo = TempData[PlanillasUi.ErrorArchivo] as string;
             var vista = new PlanillasMenuVista
             {
                 Entidad = entidad,
@@ -79,7 +81,7 @@ namespace TheBuryProject.ViewComponents
                 AnterioresPrecios = precios ? await _planillas.UltimasPreciosAsync(nombre, Ultimas, ct) : [],
                 AnterioresStock = stock ? await _planillas.UltimasStockAsync(nombre, Ultimas, ct) : [],
                 Abrir = abrir,
-                ErrorArchivo = abrir != null ? TempData[PlanillasUi.ErrorArchivo] as string : null,
+                ErrorArchivo = abrir != null ? errorArchivo : null,
             };
             // Solo puede crear productos y la dolarización está activa: no queda nada para ofrecer.
             return vista.Exporta || vista.Importa || precios || stock ? View(vista) : Content(string.Empty);
