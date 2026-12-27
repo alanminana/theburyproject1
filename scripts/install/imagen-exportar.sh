@@ -86,30 +86,48 @@ done
 
 mkdir -p "$OUT" || die $EX_USAGE "no se pudo crear $OUT"
 OUT=$(cd "$OUT" && pwd)
-cleanup() { rm -f "$OUT"/.*.partial 2>/dev/null || true; }
+cleanup() { rm -f "$OUT"/.*.partial "$OUT"/.*.partial.why 2>/dev/null || true; }
 trap cleanup EXIT
 trap 'log ERROR "interrumpido: el paquete en $OUT queda incompleto (sin manifiesto)"; exit $EX_INTERRUPTED' INT TERM
 
+# archive_identity ARCHIVO.tar.gz -> imprime "<config> <oci|->": las identidades que no dependen del almacen de imagenes del servidor (la config
+# de manifest.json y el manifiesto OCI de index.json). Antes exige que el archivo sea autosuficiente: la config y TODAS las capas que lista
+# manifest.json tienen que estar adentro. `docker save` puede salir 0 con solo el manifiesto si la copia local de la imagen no tiene su
+# contenido (visto con SQL Server en Docker Desktop: 6 KB en vez de ~480 MB); sin esta comprobacion el error recien aparece en el servidor.
+# Si falta algo, lo explica en stderr y sale 1. Descomprime el archivo dos veces: tambien prueba que el gzip es valido.
+archive_identity() {
+  local f=$1 meta members refs r cfg oci missing=0 total
+  members=$(gzip -dc "$f" | tar -tf - 2>/dev/null | sed 's#^\./##') || { echo "no es un tar.gz valido" >&2; return 1; }
+  meta=$(mktemp -d)
+  gzip -dc "$f" | tar -xf - -C "$meta" manifest.json index.json 2>/dev/null || true
+  refs=$(grep -oE '"(blobs/sha256/[0-9a-f]{64}|[0-9a-f]{64}\.json|[0-9a-f]{64}/layer\.tar)"' "$meta/manifest.json" 2>/dev/null | tr -d '"' | sort -u || true)
+  cfg=$(grep -oE '"Config":"[^"]*"' "$meta/manifest.json" 2>/dev/null | head -n1 | grep -oE '[0-9a-f]{64}' | head -n1 || true)
+  oci=$(grep -oE '"digest":"sha256:[0-9a-f]{64}"' "$meta/index.json" 2>/dev/null | head -n1 | grep -oE '[0-9a-f]{64}' || true)
+  rm -rf "$meta"
+  [[ -n "$cfg" && -n "$refs" ]] || { echo "sin manifest.json legible (config y capas)" >&2; return 1; }
+  total=$(wc -l <<<"$refs")
+  while IFS= read -r r; do grep -qxF "$r" <<<"$members" || missing=$((missing + 1)); done <<<"$refs"
+  (( missing == 0 )) || { echo "incompleto: faltan $missing de $total blobs (config y capas) dentro del archivo" >&2; return 1; }
+  printf 'sha256:%s %s\n' "$cfg" "${oci:+sha256:}${oci:--}"
+}
+
 MANIFEST_LINES=()
 export_one() { # export_one ROL REF
-  local rol=$1 ref=$2 file part id cfg oci sum meta
+  local rol=$1 ref=$2 file part id ids why sum
   file=$(file_for "$ref"); part="$OUT/.$file.partial"
   [[ ! -e "$OUT/$file" ]] || die $EX_IMAGE "dos imagenes darian el mismo archivo ($file)"
   id=$(docker image inspect --format '{{.Id}}' "$ref") || die $EX_IMAGE "no se pudo leer la identidad de $ref"
   log INFO "exportando $ref -> $file"
   docker save "$ref" | gzip -c >"$part" || die $EX_IMAGE "docker save/gzip fallo para $ref (revisar espacio libre en $OUT)"
-  # Identidades que no dependen del almacen de imagenes del servidor: la config (manifest.json) y el manifiesto OCI (index.json) del archivo.
-  # Leerlas descomprime el archivo entero: tambien prueba que el gzip es valido.
-  meta=$(mktemp -d)
-  gzip -dc "$part" | tar -xf - -C "$meta" manifest.json index.json 2>/dev/null || true
-  cfg=$(grep -oE '"Config":"[^"]*"' "$meta/manifest.json" 2>/dev/null | head -n1 | grep -oE '[0-9a-f]{64}' | head -n1 || true)
-  oci=$(grep -oE '"digest":"sha256:[0-9a-f]{64}"' "$meta/index.json" 2>/dev/null | head -n1 | grep -oE '[0-9a-f]{64}' || true)
-  rm -rf "$meta"
-  [[ -n "$cfg" ]] || die $EX_IMAGE "el archivo exportado de $ref no es legible (sin manifest.json)"
+  if ! ids=$(archive_identity "$part" 2>"$part.why"); then
+    why=$(cat "$part.why" 2>/dev/null); rm -f "$part.why"
+    die $EX_IMAGE "el archivo exportado de $ref no sirve ($why): la copia local de esa imagen no tiene todo su contenido. Volver a descargarla en esta PC (docker image rm $ref && docker pull $ref, si ningun contenedor la usa) o exportar desde otro equipo, y repetir con un --out nuevo"
+  fi
+  rm -f "$part.why"
   mv -f "$part" "$OUT/$file"
   sum=$(sha256sum "$OUT/$file" | awk '{print $1}')
   printf '%s  %s\n' "$sum" "$file" >"$OUT/$file.sha256"
-  MANIFEST_LINES+=("$rol $ref $id sha256:$cfg ${oci:+sha256:}${oci:--} $(platform_of "$ref") $file $sum")
+  MANIFEST_LINES+=("$rol $ref $id $ids $(platform_of "$ref") $file $sum")
   log INFO "OK   $file ($(du -h "$OUT/$file" | cut -f1), sha256 ${sum:0:12})"
 }
 

@@ -126,7 +126,7 @@ detect_server_ip() { # imprime la IPv4 principal o sale 1
 
 # Con un solo disco interno la base, Docker y los respaldos comparten el filesystem: la retencion por capacidad debe dejar espacio libre
 # para la base (docs/backup-restore.md §8.2). Solo en un .env NUEVO y solo si la plantilla trae 0 (sin limite).
-INSTALL_BACKUP_MIN_FREE_GB=15
+INSTALL_BACKUP_MIN_FREE_GB=20   # docs/backup-restore.md §8.2: 20-30 GB con un solo disco
 
 generate_env() {
   local target=$1 template="$REPO_DIR/.env.example"

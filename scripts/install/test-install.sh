@@ -45,7 +45,7 @@ check "MSSQL_PID=Express" test "$(val "$E" MSSQL_PID)" = Express
 check "licencia community sin key" test "$(val "$E" AUTOMAPPER_LICENSE_MODE)" = community -a -z "$(val "$E" AUTOMAPPER_LICENSE_KEY)"
 check "BACKUP_REQUIRE_OFFSITE=false" test "$(val "$E" BACKUP_REQUIRE_OFFSITE)" = false
 check "BACKUP_DIR configurado" test "$(val "$E" BACKUP_DIR)" = /srv/bury-test
-check "BACKUP_MIN_FREE_GB=15 en un .env nuevo (un solo disco: la retencion por capacidad deja lugar a la base)" test "$(val "$E" BACKUP_MIN_FREE_GB)" = 15
+check "BACKUP_MIN_FREE_GB=20 en un .env nuevo (un solo disco: la retencion por capacidad deja lugar a la base)" test "$(val "$E" BACKUP_MIN_FREE_GB)" = 20
 check "usuario de app != usuario de migracion" test "$(val "$E" ERP_DB_USER)" != "$(val "$E" ERP_MIGRATION_USER)"
 check "las 3 passwords SQL son distintas entre si" bash -c '[[ "$1" != "$2" && "$2" != "$3" && "$1" != "$3" ]]' _ \
   "$(val "$E" MSSQL_SA_PASSWORD)" "$(val "$E" ERP_DB_PASSWORD)" "$(val "$E" ERP_MIGRATION_PASSWORD)"
@@ -314,6 +314,27 @@ deps=$(source "$T/deps.sh"; deps_from_compose "$HERE/../../docker-compose.yml" "
 want=$(grep -E '^[[:space:]]*image:[[:space:]]*[^[:space:]]+@sha256:[0-9a-f]{64}' "$HERE/../../docker-compose.yml" | awk '{print $2}' | sort -u)
 check "--con-dependencias: todas las imagenes fijadas de Compose, sin repetir" test -n "$want" -a "$deps" = "$want"
 check "--con-dependencias: incluye SQL Server, Caddy, alpine y rclone" bash -c 'for n in mssql/server caddy: alpine: rclone/rclone; do grep -q "$n" <<<"$1" || exit 1; done' _ "$deps"
+# archive_identity: un archivo exportado solo sirve si trae la config y todas las capas de su manifest.json (docker save puede salir 0 sin ellas)
+sed -n '/^archive_identity() {/,/^}/p' "$EXP" >"$T/arch.sh"
+C1=$(printf 'c%.0s' {1..64}); L1=$(printf 'd%.0s' {1..64}); I1=$(printf 'e%.0s' {1..64})
+mkoci() { # mkoci DIR [sin-capa|solo-manifiesto] -> DIR.tar.gz con layout OCI sintetico
+  local d=$1; rm -rf "$d"; mkdir -p "$d/blobs/sha256"
+  printf '[{"Config":"blobs/sha256/%s","RepoTags":["a/b:c"],"Layers":["blobs/sha256/%s"]}]' "$C1" "$L1" >"$d/manifest.json"
+  printf '{"schemaVersion":2,"manifests":[{"digest":"sha256:%s"}]}' "$I1" >"$d/index.json"
+  [[ "${2:-}" == solo-manifiesto ]] || echo cfg >"$d/blobs/sha256/$C1"
+  [[ -n "${2:-}" ]] || echo capa >"$d/blobs/sha256/$L1"
+  echo manifiesto >"$d/blobs/sha256/$I1"
+  tar -C "$d" -czf "$d.tar.gz" manifest.json index.json blobs   # sin ./ al principio, como docker save
+}
+arch_id() { ( source "$T/arch.sh"; archive_identity "$1" ) 2>"$T/arch.err"; }
+mkoci "$T/oci-ok"; out=$(arch_id "$T/oci-ok.tar.gz"); rc=$?
+check "exportar: archivo completo -> identidades config y oci" test "$rc" = 0 -a "$out" = "sha256:$C1 sha256:$I1"
+mkoci "$T/oci-sin-capa" sin-capa; arch_id "$T/oci-sin-capa.tar.gz" >/dev/null; rc=$?
+check "exportar: falta una capa -> se rechaza" bash -c '[[ $1 != 0 ]] && grep -q "faltan 1 de 2" "$2"' _ "$rc" "$T/arch.err"
+mkoci "$T/oci-solo" solo-manifiesto; arch_id "$T/oci-solo.tar.gz" >/dev/null; rc=$?
+check "exportar: solo el manifiesto (como SQL Server en Docker Desktop) -> se rechaza" bash -c '[[ $1 != 0 ]] && grep -q "faltan 2 de 2" "$2"' _ "$rc" "$T/arch.err"
+head -c 512 /dev/urandom >"$T/basura.tar.gz"; arch_id "$T/basura.tar.gz" >/dev/null
+check "exportar: un archivo que no es tar.gz -> se rechaza" test $? != 0
 xrej() { bash "$EXP" "$@" >/dev/null 2>&1; [[ $? == 1 ]]; }
 check "exportar: sin argumentos -> rc 1" xrej
 check "exportar: --image sin valor -> rc 1" xrej --image

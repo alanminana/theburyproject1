@@ -164,9 +164,9 @@ PORT=0; for _ in $(seq 1 50); do c=$(( 20000 + RANDOM % 30000 )); ss -ltn 2>/dev
 USED="$(docker network inspect $(docker network ls -q) --format '{{range .IPAM.Config}}{{.Subnet}} {{end}}' 2>/dev/null)"
 SUBNET=""; for _ in $(seq 1 50); do n=$(( 100 + RANDOM % 150 )); [[ "$USED" == *"172.29.$n.0/24"* ]] || { SUBNET="172.29.$n.0/24"; break; }; done
 [[ "$PORT" != 0 && -n "$SUBNET" ]] || { echo "sin puerto/subred libre"; exit 2; }
-# install.sh deja BACKUP_MIN_FREE_GB=15 en un .env nuevo (un solo disco: protege a la base). Esta pila es sintetica y sus respaldos van a un
+# install.sh deja BACKUP_MIN_FREE_GB=20 en un .env nuevo (un solo disco: protege a la base). Esta pila es sintetica y sus respaldos van a un
 # directorio temporal: el minimo se apaga para que el resultado no dependa del disco libre del equipo de prueba (no es lo que se prueba aqui).
-check "install.sh fijo BACKUP_MIN_FREE_GB=15 en el .env nuevo" test "$(grep -E '^BACKUP_MIN_FREE_GB=' "$ENVF" | tail -n1 | cut -d= -f2-)" = 15
+check "install.sh fijo BACKUP_MIN_FREE_GB=20 en el .env nuevo" test "$(grep -E '^BACKUP_MIN_FREE_GB=' "$ENVF" | tail -n1 | cut -d= -f2-)" = 20
 sed -i -e "s|^ERP_HTTPS_PORT=.*|ERP_HTTPS_PORT=$PORT|" -e "s|^ERP_BIND_ADDRESS=.*|ERP_BIND_ADDRESS=127.0.0.1|" -e "s|^BURY_NET_SUBNET=.*|BURY_NET_SUBNET=$SUBNET|" \
   -e "s|^BACKUP_MIN_FREE_GB=.*|BACKUP_MIN_FREE_GB=0|" "$ENVF"
 
