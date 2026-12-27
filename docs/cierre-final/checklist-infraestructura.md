@@ -445,7 +445,7 @@ propietario.
 
 ## B0. El servidor Ubuntu de pruebas
 
-La notebook `192.168.50.223` es **solo de pruebas**. Tiene dos instancias: `theburyproject-prov` (puerto 8443) y `theburyproject-notebook` (puerto 443). No se usa, no se consulta y no hace falta encenderla para cerrar el desarrollo.
+La notebook `«IP de la notebook»` es **solo de pruebas**. Tiene dos instancias: `theburyproject-prov` (puerto 8443) y `theburyproject-notebook` (puerto 443). No se usa, no se consulta y no hace falta encenderla para cerrar el desarrollo.
 
 La plataforma de referencia es Ubuntu con Docker Engine (AGENTS.md) y el servidor definitivo se instala con la Ruta N ([instalacion-definitiva.md](../instalacion-definitiva.md)). Los comandos de §2 usan la instancia de pruebas como ejemplo.
 
@@ -486,7 +486,7 @@ Los comandos usan la instancia de pruebas como ejemplo (B0).
 **Desde la PC** (PowerShell). SSH con el cliente de Windows y la clave cargada en `ssh-agent`, porque el `ssh` de Git Bash no la ve:
 
 ```powershell
-$S='snowsh@192.168.50.223'; $SSH='C:\Windows\System32\OpenSSH\ssh.exe'; $SCP='C:\Windows\System32\OpenSSH\scp.exe'
+$S='«usuario»@«IP de la notebook»'; $SSH='C:\Windows\System32\OpenSSH\ssh.exe'; $SCP='C:\Windows\System32\OpenSSH\scp.exe'
 ```
 
 **En el servidor**, al abrir cada sesión, desde el clon de la instancia. Estas funciones solo leen: la contraseña de `sa` no sale del contenedor `db`, y `sqlro` es la misma técnica que usa `verificar-servidor.sh`:
@@ -532,9 +532,9 @@ $R='D:\git\theburyproject1-infra'   # o el worktree del commit aceptado
 Desde la PC:
 
 ```powershell
-Test-Connection 192.168.50.223 -Count 2
+Test-Connection «IP de la notebook» -Count 2
 Get-Content D:\bury-observador\eventos.log -Tail 6        # EQUIPO_RECUPERADO y CORRIENTE_RESTABLECIDA
-curl.exe -s -o NUL -w "%{http_code}`n" --cacert D:\bury-observador\ca.crt --resolve tbp-prov:8443:192.168.50.223 https://tbp-prov:8443/health/ready   # 200
+curl.exe -s -o NUL -w "%{http_code}`n" --cacert D:\bury-observador\ca.crt --resolve tbp-prov:8443:«IP de la notebook» https://tbp-prov:8443/health/ready   # 200
 ```
 
 En el servidor:
@@ -633,7 +633,7 @@ upower -i "$(upower -e | grep -m1 BAT)" | grep -E 'state|percentage|energy-full|
 Desde la PC:
 
 ```powershell
-22,443,8443,1433,8080,2019 | ForEach-Object { '{0} {1}' -f $_, (Test-NetConnection 192.168.50.223 -Port $_ -WarningAction SilentlyContinue).TcpTestSucceeded }   # True solo 22, 443 y 8443
+22,443,8443,1433,8080,2019 | ForEach-Object { '{0} {1}' -f $_, (Test-NetConnection «IP de la notebook» -Port $_ -WarningAction SilentlyContinue).TcpTestSucceeded }   # True solo 22, 443 y 8443
 (Get-ScheduledTask BuryObservador).State     # Running [V]
 ```
 
@@ -799,7 +799,7 @@ Ninguno bloquea el desarrollo.
 | B7 | Copia LUKS caída y nada fuera del local | Recuperar ante robo o incendio | [P] 12/12 | Propietario |
 | B8 | Un solo SuperAdmin | `p07 --cierre` y el piloto | [P] 12/12 | Propietario (PR-08; ensayado en A7) |
 | B9 | Clave de AutoMapper | Quitar el aviso del log (no impide operar) | [licencias.md](licencias.md) | Propietario |
-| B10 | `sudo` y la contraseña de `snowsh` sin cambiar desde el 24/11 | FW-1 y cualquier verificación con root en ese equipo | [P] | Propietario |
+| B10 | `sudo` y la contraseña de `«usuario»` sin cambiar desde el 24/11 | FW-1 y cualquier verificación con root en ese equipo | [P] | Propietario |
 | B11 | Actualizaciones de SQL Server, Docker y del sistema (Caddy, rclone y alpine ya actualizados, A12) | Cerrar las brechas de §3 | §3 [V] | Decisión del propietario sobre SQL Server y una ventana de mantenimiento del equipo |
 
 ## 5. Autorizaciones que van a hacer falta, en orden

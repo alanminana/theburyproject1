@@ -6,6 +6,30 @@ esta versión del documento.
 **Vigente** = sirve para sostener la guía actual. Vigente no significa probado sobre el commit actual: cada fila indica sobre cuál se midió.
 **Histórica** = se conserva como registro; no usarla para afirmar que algo funciona hoy.
 
+## Instalación de prueba en la notebook, Ruta N a mano (2026-12-26)
+
+Notebook física con Ubuntu **Desktop** 26.04.1 (kernel 7.0), 8 núcleos, 30 GB de RAM y 8 GB de swap, por Wi-Fi. Antes, la instalación vieja
+se retiró por completo (contenedores, volúmenes, imágenes, caché, servicios y cron). Instalación limpia y base vacía, con el commit `9f794730`;
+después el clon pasó a `0f8b3546` (#451). No se configuraron Tailscale, el disco externo, el paquete de recuperación ni los canales del monitor.
+
+| Medición | Resultado |
+|---|---|
+| Duración total de la sesión | 127 min; 79 de espera de personas y unos 48 de trabajo activo |
+| Instalación central, N-02 a N-16 | 14,8 min de reloj, con unos 12,9 min de máquina en serie |
+| `docker build` de la imagen | 3 min 32 s |
+| `install.sh` | 2,6 min: 169 migraciones en 55 s, `/health/ready` y la prueba de humo en verde |
+| `backup.sh all` más `restore-test.sh` | 23 s, con CHECKDB en verde |
+| Trivy 0.70.0 | Compuerta en verde; 2 HIGH del sistema base |
+| `test-host-independence.sh` | 59 PASS y 1 FAIL por una carrera de la prueba (H-20, corregida en la tanda de instalación A) |
+| `verificar-servidor.sh` | 25 PASS, 0 FAIL y 3 WARN (copia externa, monitor sin canales y `ADMIN_PASSWORD` todavía en el `.env`) |
+| Reinicio final | El ERP volvió solo y quedó sano unos 49 s después de arrancar Docker |
+
+Lo que la Ruta N no decía y hubo que resolver: compilar antes de Trivy y los flags de Trivy 0.70; el formato de `--fiscal-v2-desde`; que
+`--schedule` y `--sudo-cmd sudo` piden la contraseña a mitad de camino; el orden de los Términos y del cierre del crédito; y, sobre todo, el
+acceso desde otros equipos. Por nombre no anduvo: Windows no consulta nombres de una sola palabra y los celulares usan su propio DNS. Por IP
+hizo falta `default_sni` en el Caddyfile (#451), porque un navegador que entra por IP no manda SNI. El informe completo, con los datos
+personales, quedó fuera del repositorio.
+
 ## Laboratorio del 2026-11-27 (VM Ubuntu)
 
 Ubuntu Server 24.04.5 (imagen cloud oficial, suma verificada) en una VM KVM con systemd y reinicios reales, Docker Engine 29.10.1, 4,5 GB de RAM
@@ -92,12 +116,12 @@ Esto reemplaza la afirmación anterior de este documento de que no había ningun
 
 ## No validado
 
-- Ubuntu **26.04** y hardware físico con estas correcciones: lo físico más reciente es del 24–25/11 y usa el firewall anterior.
-- La notebook provisional sigue con el firewall y los scripts anteriores (última evidencia): no se modificó.
+- Ubuntu **Server** 26.04 limpio: la instalación del 2026-12-26 fue en un Ubuntu Desktop que ya tenía Docker, el SSH solo con clave y la
+  suspensión bloqueada, hechos a mano en noviembre. El bootstrap nunca instaló Docker de verdad en un equipo limpio.
 - Instalación con 8 GB de RAM sin swap.
 - Recuperación en otra máquina **física**, y desde el destino real de la PC administradora.
 - Vuelta atrás de **archivos subidos**; vuelta atrás entre otras versiones o con volúmenes de datos grandes.
 - Actualización de una instalación con datos comerciales reales.
-- Clientes remotos reales por VPN o Tailscale, y el corte de energía real con UPS.
+- Clientes remotos reales por Tailscale con la ruta /32 de la opción A, y un desenchufe real (no hay UPS).
 - Detección de reglas borradas con Docker en marcha: ningún monitor incluido lo avisa.
 - `install-windows.ps1` con efectos reales sobre un servidor de destino.

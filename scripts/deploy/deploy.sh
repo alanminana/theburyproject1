@@ -87,11 +87,24 @@ fi
 log INFO "db-init OK (exit 0, idempotente)"
 
 # --- 3) backup pre-migracion (si corresponde) ---
+# contar_tablas_base <base> -> imprime cuantas tablas tiene la base (0 si no existe) y sale 0. Sale 1 si la consulta fallo (sqlcmd con error,
+# db sin responder, credencial de sa que no abre la base) o si la respuesta no es un numero: falla CERRADO. Antes un `|| echo 0` tomaba
+# cualquier error como «base vacia» y se migraba sin respaldo previo (H-21).
+contar_tablas_base() {
+  local db=${1:-} out n
+  [[ "$db" =~ ^[A-Za-z_][A-Za-z0-9_]{0,127}$ ]] || return 1   # mismo formato que exige db-init (docker/db-init/init-db.sh)
+  out=$(dc exec -T db bash -c "SQLCMDPASSWORD=\"\$MSSQL_SA_PASSWORD\" exec /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -h -1 -W -Q \"SET NOCOUNT ON; IF DB_ID(N'$db') IS NULL SELECT 0 ELSE SELECT COUNT(*) FROM [$db].sys.tables\"" 2>/dev/null) || return 1
+  n=$(printf '%s\n' "$out" | tr -d '\r' | sed '/^[[:space:]]*$/d' | tail -n1)
+  is_uint "$n" || return 1
+  printf '%s' "$n"
+}
 DB_NAME=$(grep -E '^MSSQL_DATABASE=' "$DP_ENV_FILE" | tail -n1 | cut -d= -f2-)
 DB_NAME=${DB_NAME:-TheBuryProjectDb}
 if [[ "$BACKUP_MODE" == auto ]]; then
-  DB_HAS_TABLES=$(dc exec -T db bash -c "SQLCMDPASSWORD=\"\$MSSQL_SA_PASSWORD\" exec /opt/mssql-tools18/bin/sqlcmd -C -b -S localhost -U sa -h -1 -W -Q \"SET NOCOUNT ON; IF DB_ID(N'$DB_NAME') IS NULL SELECT 0 ELSE SELECT COUNT(*) FROM [$DB_NAME].sys.tables\"" 2>/dev/null | tr -d '\r' | tail -n1 || echo 0)
-  if is_uint "$DB_HAS_TABLES" && (( DB_HAS_TABLES > 0 )); then
+  if ! DB_HAS_TABLES=$(contar_tablas_base "$DB_NAME"); then
+    die $EX_BACKUP "no se pudo consultar si la base '$DB_NAME' ya tiene datos (sqlcmd fallo o no devolvio un numero): sin esa certeza no se migra sin respaldo previo (migrate NO se ejecuto; la app anterior sigue igual). Revisar 'docker compose -p $DP_PROJECT logs db' y la password de sa del .env, y repetir el deploy"
+  fi
+  if (( DB_HAS_TABLES > 0 )); then
     log INFO "--- backup pre-migracion (DB con $DB_HAS_TABLES tablas existentes) ---"
     if [[ -x "$REPO_DIR/scripts/backup/backup.sh" ]]; then
       if COMPOSE_PROJECT_NAME="$DP_PROJECT" COMPOSE_ENV_FILES="$DP_ENV_FILE" "$REPO_DIR/scripts/backup/backup.sh" full; then

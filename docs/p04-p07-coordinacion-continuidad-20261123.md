@@ -98,7 +98,7 @@ PR #359 (`docs/p04-diagnostico-bugcheck-20261123.md`) informa, con elevación ap
 ### 3.4 VMware Autostart (preparado, sin aplicar)
 
 1. Mover la VM (§3.3) y **compartirla** en VMware Workstation (*VM → Manage → Share*), que la registra en el entorno de VMware Workstation Server (`vmAutoStart.xml` en `C:\ProgramData\VMware\VMware Workstation Server\`).
-2. En el servicio **«VMware Autostart Service»** (`VmwareAutostartService`): Inicio = **Automático (retardo)**, cuenta de servicio con permisos sobre `E:\vm\tbp` y `vmrun` (no una sesión interactiva). Reemplaza el arranque manual del usuario `snowsh`.
+2. En el servicio **«VMware Autostart Service»** (`VmwareAutostartService`): Inicio = **Automático (retardo)**, cuenta de servicio con permisos sobre `E:\vm\tbp` y `vmrun` (no una sesión interactiva). Reemplaza el arranque manual del usuario `«usuario»`.
 3. Configurar en `vmAutoStart.xml`: arranque `poweron`, retardo 60 s, parada `poweroff soft` (cierre ordenado) con tiempo de espera ≥ 120 s (la VM necesita ~60 s para parar Docker/SQL).
 4. Alternativa si falla el servicio: tarea programada «Al iniciar el sistema» (cuenta de servicio, sin sesión) con `vmrun -T ws start "E:\vm\tbp\tbp.vmx" nogui`.
 5. Política de reinicio de Windows Update: horas activas y no reiniciar con sesión, para no volver a depender de la intervención.

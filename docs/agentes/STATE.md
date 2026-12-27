@@ -74,7 +74,20 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
     - Quedó con 3334 clientes, 1863 productos y 152 proveedores. Las 12 reglas de Calidad de datos coinciden con lo esperado.
     - Desde ahora tiene datos personales reales: la QA va en bases sintéticas.
   - Tanda `task/stock-inicial`: la planilla de stock contado («Cargar el stock contado»). La importación deja el stock en 0 y sin stock no se vende.
-  - Tanda `task/planilla-unica` (Q-43, aprobada por el propietario, sin fusionar): un solo botón «Subir planilla» por maestro que crea o cambia, con provisionales al crear (reemplaza Q-15) y todo o nada. Cerrado técnico; faltan la aceptación del propietario, la QA de lo no validado y la medición en SQL Server. Lo cargado por planilla no convive con una importación posterior en la misma base.
+    Fusionada por #450 (`9f794730`).
+  - Autorización expresa del propietario para instalar en el equipo definitivo (2026-12-26). El equipo todavía no está.
+  - Instalación de prueba en la notebook («buryprueba», a mano por Ruta N), en marcha hasta que el propietario diga. De ahí salió #451
+    (`default_sni` en el Caddyfile, para entrar por IP; `0f8b3546`) y la auditoría de la instalación (informe fuera del repositorio).
+  - Respuestas P-1 a P-9 de esa auditoría en `docs/instalacion-definitiva.md`. La principal es la opción A: la misma `https://<IP>` en el
+    local y por Tailscale, con una ruta /32.
+  - Tanda `task/instalacion-a` (Fases 1 y 2 de la auditoría y H-39): el bootstrap configura el equipo y fija Docker; `tailscale-conectar.sh`
+    y el alias `erp-lan`; la guarda del disco externo y `preparar-disco-externo.sh`; los archivos de las 13:40; el respaldo previo que falla
+    cerrado; el Caddyfile nuevo; `install.sh` por IP; la imagen precompilada y Trivy; V07 obligatorio solo con `--cierre`.
+  - Tanda `task/planilla-unica` (Q-43, aprobada por el propietario, sin fusionar): un solo botón «Subir planilla» por maestro
+    que crea o cambia, con provisionales al crear (reemplaza Q-15) y todo o nada. Medición en SQL Server y QA del coordinador
+    hechas; revisión de código corregida (incluye PLA-U-06, «Aplicar» víctima de un deadlock). Falta la aceptación del
+    propietario. La carga inicial grande va de a 1.000 filas y sin nadie usando el sistema, y lo cargado por planilla no
+    convive con una importación posterior en la misma base.
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 

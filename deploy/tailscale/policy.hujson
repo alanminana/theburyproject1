@@ -10,17 +10,27 @@
 //
 // PRINCIPIOS
 //  - Denegar por defecto: Tailscale no permite nada que no este en `grants`.
-//  - Un solo destino: el servidor del ERP (tag:erp). Nunca 1433/8080/80. La administracion es SOLO para group:erp-admins.
+//  - Un solo destino: el servidor del ERP, por su nodo (tag:erp) y por su IP de la LAN (erp-lan), con los MISMOS puertos. Nunca 1433/8080/80.
+//    La administracion es SOLO para group:erp-admins.
+//  - Una unica ruta /32, la IP del propio servidor en la LAN (alias erp-lan en `hosts`): asi la direccion del ERP es la misma en el local y
+//    afuera (https://<IP LAN>). El servidor la anuncia con scripts/install/tailscale-conectar.sh y se APRUEBA A MANO en la consola
+//    (Machines -> el servidor -> Edit route settings). Nunca una red entera, una IP publica ni un exit node.
 //  - Los grupos son disjuntos: una identidad no puede ser a la vez usuario y administrador (los privilegios no se acumulan por error).
 //  - Revocar = quitar el correo de su grupo (y borrar sus dispositivos en la consola); la otra identidad no se entera.
 //  - Las personas NO se alcanzan entre si: no hay grant usuario->usuario.
-//  - Sin `autoApprovers` (subnet routers / exit nodes), sin `ssh` de Tailscale, sin `nodeAttrs` de Funnel: el servidor no amplia su alcance ni se publica en Internet.
+//  - Sin `autoApprovers` (ninguna ruta ni exit node se aprueba sola), sin `ssh` de Tailscale, sin `nodeAttrs` de Funnel: el servidor no amplia su alcance ni se publica en Internet.
 //  - Que la politica conceda el puerto de administracion NO lo abre: el firewall del host lo mantiene cerrado hasta que se habilite
 //    explicitamente (--admin-from en Linux; Enable-ErpRemoteAdmin.ps1 -Apply en Windows). Ambas capas deben coincidir.
 //
 // ANTES DE APLICAR (requiere la tailnet real; ver docs/p05-permisos-acceso-remoto.md): reemplazar los dos correos de ejemplo
-// por las identidades reales y validar con `python scripts/install/tailscale-policy-check.py --require-real-identities`.
+// por las identidades reales y la IP de ejemplo de erp-lan por la IP real del servidor, y validar con
+// `python scripts/install/tailscale-policy-check.py <este archivo> --profile linux-vm --require-real-identities --lan-ip <IP del servidor>`.
 {
+	// La IP del servidor en la LAN (la reservada en el router), SIEMPRE /32: el destino de la ruta que anuncia el servidor. Solo destino.
+	"hosts": {
+		"erp-lan": "192.168.1.10/32",
+	},
+
 	"groups": {
 		// Una linea por persona. Quitar la linea revoca solo a esa persona.
 		"group:erp-usuarios": [
@@ -41,13 +51,13 @@
 		// Usuario remoto: solo la web.
 		{
 			"src": ["group:erp-usuarios"],
-			"dst": ["tag:erp"],
+			"dst": ["tag:erp", "erp-lan"],
 			"ip":  ["tcp:443", "udp:443"],
 		},
 		// Administrador remoto: la web + administracion del servidor (SSH 22; en el perfil Windows, RDP 3389).
 		{
 			"src": ["group:erp-admins"],
-			"dst": ["tag:erp"],
+			"dst": ["tag:erp", "erp-lan"],
 			"ip":  ["tcp:443", "udp:443", "tcp:22"],
 		},
 	],
@@ -57,18 +67,20 @@
 	"tests": [
 		{
 			"src":    "usuario-remoto@example.com",
-			"accept": ["tag:erp:443"],
-			"deny":   ["tag:erp:22", "tag:erp:3389", "tag:erp:1433", "tag:erp:8080", "admin-remoto@example.com:443"],
+			"accept": ["tag:erp:443", "erp-lan:443"],
+			"deny":   ["tag:erp:22", "tag:erp:3389", "tag:erp:1433", "tag:erp:8080", "erp-lan:22", "erp-lan:3389", "erp-lan:1433",
+			           "admin-remoto@example.com:443"],
 		},
 		{
 			"src":    "admin-remoto@example.com",
-			"accept": ["tag:erp:443", "tag:erp:22"],
-			"deny":   ["tag:erp:3389", "tag:erp:1433", "tag:erp:8080", "tag:erp:80", "usuario-remoto@example.com:443"],
+			"accept": ["tag:erp:443", "tag:erp:22", "erp-lan:443", "erp-lan:22"],
+			"deny":   ["tag:erp:3389", "tag:erp:1433", "tag:erp:8080", "tag:erp:80", "erp-lan:3389", "erp-lan:1433", "erp-lan:8080",
+			           "usuario-remoto@example.com:443"],
 		},
 		{
 			// Una cuenta que no esta en ningun grupo (p. ej. alguien invitado a la tailnet o un nodo compartido) no alcanza nada.
 			"src":  "intruso@example.org",
-			"deny": ["tag:erp:443", "tag:erp:22", "tag:erp:3389"],
+			"deny": ["tag:erp:443", "tag:erp:22", "tag:erp:3389", "erp-lan:443", "erp-lan:22", "erp-lan:3389"],
 		},
 	],
 }

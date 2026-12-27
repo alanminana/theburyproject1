@@ -9,7 +9,7 @@ y **no equivale** a una primera venta comercial real ni a los 10 días hábiles 
 |---|---|
 | Equipo | notebook x86_64, 8 núcleos, 30 GiB RAM, SSD interno 238 GB (`sda`), pendrive USB 14,6 GB (`sdb`) |
 | Sistema | Ubuntu 26.04.1 LTS, kernel 7.0.0-44 |
-| Red | **solo Wi-Fi** (`wlp5s0`, 192.168.50.223/24, DHCP); el puerto Ethernet está sin cable. Recomendado: reserva DHCP en el router y cable |
+| Red | **solo Wi-Fi** (`wlp5s0`, «IP de la notebook»/24, DHCP); el puerto Ethernet está sin cable. Recomendado: reserva DHCP en el router y cable |
 | Software | Docker Engine 29.10.0, Compose 5.8.0, git 2.53.0, OpenSSL 3.5.5, Python 3.14.4 (repositorio oficial de Docker, codename `resolute`) |
 | ERP | commit `ab27a838` (main, PR #365), imagen `theburyproject/erp:20261124-ab27a838` |
 | Instancia | proyecto Compose `theburyproject-notebook`, dominio `tbp-nb` (`https://tbp-nb`, resolver a la IP del equipo), CA de Caddy propia |

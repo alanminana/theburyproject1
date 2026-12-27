@@ -3,7 +3,7 @@
 > **Histórico (2026-12-18).** Desde el 2026-12-16 la notebook es solo de pruebas. Para instalar el servidor definitivo seguir
 > [instalacion-definitiva.md](instalacion-definitiva.md). Se conserva como registro; no se sigue.
 
-Decisión del propietario: hasta tener el servidor físico definitivo, la notebook Ubuntu `192.168.50.223` hace de **servidor provisional** que simula las condiciones de producción. La VM `tbp` queda descartada. **No hay datos comerciales reales** y esta instancia **no inicia la operación comercial ni la ventana CSP productiva** (`CSP_MODE=Off`).
+Decisión del propietario: hasta tener el servidor físico definitivo, la notebook Ubuntu `«IP de la notebook»` hace de **servidor provisional** que simula las condiciones de producción. La VM `tbp` queda descartada. **No hay datos comerciales reales** y esta instancia **no inicia la operación comercial ni la ventana CSP productiva** (`CSP_MODE=Off`).
 Código de la **aplicación**: tag `cierre-tecnico-software-20261125` (= `main` 41775ca5, CI verde). Los procedimientos y scripts de este documento (`verificar-servidor.sh`, `cerrar-credito-inicial.py`, `exportar-custodia.sh`) se agregaron después, solo como scripts y documentación (el código de la aplicación no cambió): para reproducirlos usar el tag **`servidor-provisional-20261125`** (el `main` que incluye la PR #373). Matriz de requisitos: [`matriz-lista-b-20261125.md`](matriz-lista-b-20261125.md).
 
 ## 1. Dos instalaciones independientes en la misma notebook
@@ -87,11 +87,11 @@ sudo scripts/backup/exportar-custodia.sh create --out /mnt/bury-pendrive/recover
 scripts/backup/recovery-package.sh verify <paquete>.gpg --passphrase-file ...        # idem exportar-custodia.sh verify
 ```
 **Qué debe hacer el propietario (no se puede hacer desde el servidor):**
-1. Copiar los `.gpg` y `.gpg.sha256` a un dispositivo **fuera de la notebook** (p. ej. `scp snowsh@192.168.50.223:/mnt/bury-pendrive/recovery-prov/*.gpg .` desde su PC y de ahí a un USB guardado aparte o a otra cuenta).
+1. Copiar los `.gpg` y `.gpg.sha256` a un dispositivo **fuera de la notebook** (p. ej. `scp «usuario»@«IP de la notebook»:/mnt/bury-pendrive/recovery-prov/*.gpg .` desde su PC y de ahí a un USB guardado aparte o a otra cuenta).
 2. Guardar las dos passphrases (A) en un gestor de contraseñas o impresas en un lugar **distinto** al de los paquetes.
 3. Verificar **una vez** en otro equipo: `scripts/backup/recovery-package.sh verify <paquete>.gpg` (pide la passphrase) y `exportar-custodia.sh verify`.
 4. Decidir la clave privada de la CA de Caddy: hoy `BACKUP_CA_KEY=include` (viaja en el tar de archivos, protegida por la copia LUKS); alternativa `seal` (`docs/backup-ca-key-custodia.md`). Sin ella, un servidor nuevo emite otra CA y hay que reinstalarla en los clientes.
-5. Rotar la contraseña de `snowsh` (quedó escrita en el chat) y reservar la IP del equipo administrador (ufw solo admite SSH desde `192.168.50.164`).
+5. Rotar la contraseña de `«usuario»` (quedó escrita en el chat) y reservar la IP del equipo administrador (ufw solo admite SSH desde `«IP de la PC»`).
 
 ## 5. Respaldo independiente del equipo (B4) — procedimiento y estado
 
@@ -132,4 +132,4 @@ scripts/install/verificar-servidor.sh --project theburyproject --sudo-cmd "sudo 
 
 * Estado: `scripts/install/verificar-servidor.sh ...` (o `docker compose -p theburyproject-prov ps`).
 * Reinicio: los 3 servicios `restart: unless-stopped`; Docker, `bury-firewall*` y `bury-monitor` arrancan con el sistema (verificado en reinicio completo y corte brusco del laboratorio, 2026-11-24).
-* Acceso: `https://tbp-prov:8443` (resolver `tbp-prov` a `192.168.50.223` en el hosts del cliente + instalar `caddy-root-ca.crt`). Notebook solo Wi-Fi/DHCP: reservar la IP en el router.
+* Acceso: `https://tbp-prov:8443` (resolver `tbp-prov` a `«IP de la notebook»` en el hosts del cliente + instalar `caddy-root-ca.crt`). Notebook solo Wi-Fi/DHCP: reservar la IP en el router.

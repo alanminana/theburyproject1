@@ -247,9 +247,13 @@ sudo umount /mnt/recup && sudo cryptsetup close recup && sudo rm -rf /dev/shm/lu
 ```bash
 export ERP_IMAGE="theburyproject/erp:$(date -u +%Y%m%d)-$(git rev-parse --short HEAD)"
 docker build -t "$ERP_IMAGE" .
-scripts/backup/recover.sh --plan          # muestra el par elegido (con --with-logs, también los logs); no cambia nada
-scripts/backup/recover.sh --apply         # agregar --with-logs para lo más reciente (leer backup-restore.md §10.2)
+scripts/backup/recover.sh --plan --with-logs    # muestra el par elegido y los logs que aplica; no cambia nada
+scripts/backup/recover.sh --apply --with-logs   # recupera hasta el último log (cada 15 minutos)
 ```
+
+`--with-logs` es lo que decidió el propietario el 2026-12-26 (P-5): perder como máximo 15 minutos de la base. El costo está en
+[backup-restore.md](backup-restore.md) §10.2: la base puede mencionar documentos subidos después del último respaldo de archivos. Sin
+`--with-logs` se vuelve al par coherente del último respaldo diario, con hasta 24 horas de pérdida.
 
 `recover.sh` verifica los sha256 antes de tocar nada, restaura, exige base ONLINE con migraciones, usuarios y `DBCC CHECKDB`, y recién entonces
 levanta `app`. Si falla, **no ejecutar `docker compose up` a mano**: `migrate` crearía una base vacía que parecería sana. Corregir y reintentar

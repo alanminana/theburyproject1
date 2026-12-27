@@ -11,7 +11,7 @@ Estado: **ensayado en pilas descartables** (autorizaciones A1, A3, A4 y A5; ver 
 | Migraciones | `main` 145 → rama 163: 18 nuevas, todas aditivas (§6); A10 agrega la 164 (`Moneda_A10_AutorizacionInstalacionDolares`, aditiva: 4 columnas, instalación desautorizada). |
 | #383 (firewall) | No se toca. |
 
-**Instalación real del ERP:** la notebook Ubuntu `192.168.50.223`, proyecto Compose `theburyproject-prov` (`https://tbp-prov:8443`), la del piloto. Según el último registro corre la imagen de `1ba62e7a` (145 migraciones, fiscal V2 activo). La base `TheBuryProjectDb` de la PC de desarrollo (LocalDB, 137 migraciones) **no es** la instalación real.
+**Instalación real del ERP:** la notebook Ubuntu `«IP de la notebook»`, proyecto Compose `theburyproject-prov` (`https://tbp-prov:8443`), la del piloto. Según el último registro corre la imagen de `1ba62e7a` (145 migraciones, fiscal V2 activo). La base `TheBuryProjectDb` de la PC de desarrollo (LocalDB, 137 migraciones) **no es** la instalación real.
 
 **La notebook está apagada desde el 2026-11-30 23:27** (el observador registró la batería agotándose sin corriente). Por eso el preflight sobre el destino, la medición de rendimiento ahí y la confirmación de su imagen e historial **siguen pendientes**; no hay respaldos externos posteriores al 2026-11-30.
 

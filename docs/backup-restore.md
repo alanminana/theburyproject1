@@ -121,6 +121,10 @@ Sea cual sea: guardar `.env`, `backup-offsite.env` y las **dos passwords de cryp
 
 ### 6.2 Procedimiento: disco externo / NAS (probado el 2026-10-29)
 
+**Disco USB en el servidor Linux (desde el 2026-12-26):** `scripts/backup/preparar-disco-externo.sh` hace los pasos 1 a 4. `preparar`
+formatea y monta por UUID con `nofail`; `configurar` escribe el `.env`, `backup-offsite.env` y el centinela; `comprobar` revisa todo. Los
+comandos están en [instalacion-definitiva.md](instalacion-definitiva.md) N-13. Los pasos de abajo quedan para un NAS o un montaje propio.
+
 1. Montar el disco/NAS en el host (Linux: `/mnt/bury-offsite` por `fstab`/`systemd.mount`; Windows+WSL2: ruta visible en WSL). Debe ser **otro
    disco o equipo**, no `BACKUP_DIR` ni el volumen de datos.
 2. En `.env` (el cron/Task Scheduler no heredan variables de entorno: va todo aquí):
@@ -139,6 +143,10 @@ Sea cual sea: guardar `.env`, `backup-offsite.env` y las **dos passwords de cryp
    Si el disco se desconecta, el directorio queda vacío; sin centinela rclone escribiría igual en el disco del servidor y el log diría
    «subida y VERIFICADA» (reproducido). Con `BACKUP_OFFSITE_MARKER` el backup falla con exit 6 antes de subir nada.
 5. Probar: `scripts/backup/backup.sh full` → `copia externa sql: subida y VERIFICADA`, exit 0; `scripts/backup/fetch-offsite.sh --list`.
+
+Desde el 2026-12-26, además del centinela, `backup.sh` exige que `BACKUP_OFFSITE_DISK_DIR` exista y esté en otro dispositivo que `/` y que
+`BACKUP_DIR` (`stat -c %d`). Si no, sale con exit 6 antes de subir nada (estado `offsite-disk` del monitor). La guarda rige aunque
+`BACKUP_OFFSITE_MARKER` no esté configurado.
 
 ### 6.3 Cifrado (crypt) y otros proveedores
 
@@ -161,7 +169,12 @@ y, en SFTP, la host key (`KNOWN_HOSTS_FILE`); el centinela no hace falta.
   comprometido usar además la retención/inmutabilidad del proveedor (versionado u «object lock»); esta guarda no la reemplaza.
 - `BACKUP_REQUIRE_OFFSITE=true`: exit 6 si `BACKUP_REMOTE` está vacío **o** el remoto no responde (SFTP caído, disco sin centinela, credenciales
   inválidas); el mensaje de `backup.log` incluye la causa real (`connection refused`, `no such host`, `permission denied`).
-  No se ejecuta la retención local tras un fallo y no se borra ningún backup histórico.
+  Tras un fallo no corre la retención local por días: no se borra historial por antigüedad.
+- Si la **única** falla de la corrida es la copia externa (exit 6 con el respaldo local bien), sí corre la retención por **capacidad** (§8.2),
+  desde el 2026-12-26. Solo borra cuando el disco no alcanza (`BACKUP_MIN_FREE_GB` o `BACKUP_MAX_TOTAL_GB` mayores que 0) y nunca baja de
+  `BACKUP_CAPACITY_MIN_CHAINS`. El motivo: con un disco externo ausente varios días, el disco del servidor, donde está también la base, no
+  puede llenarse. El costo: puede borrar cadenas locales que nunca llegaron afuera. El monitor marca la corrida como CRITICAL.
+  La retención remota no corre.
 - Sin `BACKUP_REMOTE`, cada corrida avisa con `WARN` que los backups están solo en este servidor.
 
 ### 6.5 SFTP: configuración y simulacros (2026-11-12)

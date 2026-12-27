@@ -5,6 +5,9 @@
 #   docker compose -f docker-compose.yml -f docker-compose.offsite-disk.yml ...
 # Con `backup-offsite.env`: RCLONE_CONFIG_OFFSITE_TYPE=local  y  BACKUP_REMOTE=secure:erp (crypt sobre offsite:/offsite-disk/erp).
 # El directorio debe ser OTRO disco/equipo (no el volumen de datos ni BACKUP_DIR): si no, no protege de perder el servidor.
+# Disco USB: scripts/backup/preparar-disco-externo.sh (listar | preparar | comprobar | configurar) lo formatea, lo monta por UUID con nofail
+# (el servidor arranca aunque falte), deja el punto de montaje vacio e inmutable y configura .env, backup-offsite.env y el centinela.
+# backup.sh no sube nada (exit 6) si BACKUP_OFFSITE_DISK_DIR no existe o esta en el mismo dispositivo que BACKUP_DIR o que / (disco no montado).
 services:
   backup-offsite:
     volumes:

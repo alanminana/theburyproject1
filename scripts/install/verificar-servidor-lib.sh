@@ -141,3 +141,51 @@ cron_env_efectivos() {
 }
 # cron_env_ok ARCHIVO_CRON ENV_ABS: exito solo si el cron tiene al menos una tarea y TODAS leen ENV_ABS.
 cron_env_ok() { local e; e="$(cron_env_efectivos "$1")"; [[ -n "$e" && -z "$(grep -vxF -- "$2" <<<"$e")" ]]; }
+
+# --- V15: origenes autorizados tal como los dejo el bootstrap
+# allow_from_de_conf ARCHIVO: ARCHIVO = /etc/bury/firewall.conf (o firewall-<nombre>.conf). Imprime ALLOW_FROM separado por comas
+#   (el formato de --lan-cidr), sin ejecutar el archivo. Vacio si no hay ALLOW_FROM.
+allow_from_de_conf() {
+  local v
+  v="$(sed -nE 's/^[[:space:]]*ALLOW_FROM=["'\'']?([^"'\'']*)["'\'']?[[:space:]]*$/\1/p' "$1" 2>/dev/null | tail -1)"
+  v="$(tr -s ' \t' ',,' <<<"$v")"; v="${v#,}"; printf '%s' "${v%,}"
+}
+
+# --- Tailscale (V25) y tailscale-conectar.sh: leen la salida JSON de `tailscale debug prefs` y `tailscale status --json` guardada en un archivo
+# ts_netfilter ARCHIVO_PREFS: imprime off | nodivert | on segun NetfilterMode (0/1/2, o el texto) o "?" si no se puede leer.
+ts_netfilter() {
+  python3 -I -c '
+import json, sys
+try:
+    v = json.load(open(sys.argv[1], encoding="utf-8")).get("NetfilterMode")
+except Exception:
+    v = None
+print({0: "off", 1: "nodivert", 2: "on", "off": "off", "nodivert": "nodivert", "on": "on"}.get(v, "?"))' "$1" 2>/dev/null || echo "?"
+}
+# json_lista ARCHIVO CLAVE[.CLAVE...]: imprime, uno por linea, los elementos de la lista JSON en esa ruta (nada si falta o es null).
+#   Si el valor no es una lista lo imprime tal cual (p. ej. BackendState).
+json_lista() {
+  python3 -I -c '
+import json, sys
+try:
+    v = json.load(open(sys.argv[1], encoding="utf-8"))
+    for k in sys.argv[2].split("."):
+        v = v.get(k) if isinstance(v, dict) else None
+except Exception:
+    v = None
+for x in (v if isinstance(v, list) else ([] if v is None else [v])):
+    print(x)' "$1" "$2" 2>/dev/null
+}
+# json_lista_tiene ARCHIVO CLAVE VALOR: exito si la lista de esa ruta contiene VALOR (p. ej. AdvertiseRoutes 192.168.1.10/32).
+json_lista_tiene() { json_lista "$1" "$2" | grep -qxF -- "$3"; }
+# es_ipv4 VALOR: IPv4 con octetos 0-255 y sin ceros a la izquierda.
+es_ipv4() {
+  [[ "$1" =~ ^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})$ ]] || return 1
+  local o; for o in "${BASH_REMATCH[@]:1}"; do (( 10#$o <= 255 )) && [[ "$o" == 0 || "$o" != 0* ]] || return 1; done
+}
+# es_privada_rfc1918 IPv4: 10/8, 172.16/12 o 192.168/16.
+es_privada_rfc1918() {
+  es_ipv4 "$1" || return 1
+  local a b; IFS=. read -r a b _ _ <<<"$1"
+  (( a == 10 )) || (( a == 172 && b >= 16 && b <= 31 )) || (( a == 192 && b == 168 ))
+}

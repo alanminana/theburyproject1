@@ -43,7 +43,7 @@ Lo que la documentación daba por verificado en la VM (`theburyproject-prod`, `t
 
 | Elemento | Estado propuesto | Respaldo |
 |---|---|---|
-| Infraestructura | **VM `tbp` fuera del plan (decisión 2026-11-24). Notebook Ubuntu 192.168.50.223 = entorno independiente de pruebas hasta finalizar el ERP. Sin datos comerciales reales** | `notebook-laboratorio-independiente.md` |
+| Infraestructura | **VM `tbp` fuera del plan (decisión 2026-11-24). Notebook Ubuntu «IP de la notebook» = entorno independiente de pruebas hasta finalizar el ERP. Sin datos comerciales reales** | `notebook-laboratorio-independiente.md` |
 | Instalación notebook | Instalada y verificada técnicamente: ERP `ab27a838`, 145 migraciones, HTTPS propio, solo 443 | §4 |
 | Reinicio y recuperación | Reinicio completo y corte brusco superados sin intervención; recuperación desde instalación limpia con respaldos reales demostrada | §4 |
 | P-02 | En progreso: técnico listo; falta operación real (B) y contador (C) | §2 |
