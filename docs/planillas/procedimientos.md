@@ -89,8 +89,18 @@ Si una fila que cambia trae otro valor en esas columnas, la vista previa lo avis
 ### La carga inicial
 
 1. Cargar los maestros en este orden: categorías, marcas, proveedores, productos y clientes. Los productos usan los códigos de las categorías y de las marcas, por eso van antes. Una subcategoría puede ir en la misma planilla que su categoría principal.
-2. Para cada maestro, bajar la planilla vacía, completarla, subirla y aplicarla.
+2. Para cada maestro, bajar la planilla vacía, completarla, subirla y aplicarla. Si son más de 1.000 filas, en varias planillas (ver abajo).
 3. Al final, cargar el stock con «Cargar el stock»: la planilla deja el stock de los productos en 0.
+
+**Planillas grandes: de a 1.000 filas y sin nadie usando el sistema.** Medido en SQL Server con 3.334 clientes (Q-38, `PlanillaUnicaRendimientoSqlServerTests`):
+
+- la vista previa tardó unos 38 s y aplicar unos 34 s;
+- con la base sin RCSI, como en producción (A2), el listado de clientes de otra persona esperó lo mismo, y una consulta que espera más de 30 s termina con error;
+- el proxy corta una página que tarda más de 1 minuto sin responder.
+
+Por eso la carga inicial se hace antes de empezar a usar el sistema, con los archivos partidos en planillas de hasta 1.000 filas. Cada una se aplica toda junta o nada.
+
+Una planilla del uso diario, de decenas de filas, tarda unos segundos y no frena a nadie.
 
 **Atención: un solo camino por base.** En una misma base, la carga inicial se hace con el importador de maestros o con esta planilla, no con los dos. Lo creado por planilla no queda vinculado al sistema anterior: si después se corre el importador, lo que ya existe da conflicto y no se importa, y los proveedores con CUIT provisional se crean otra vez, duplicados. Después de importar sí se puede usar la planilla para cambiar lo importado. Más detalle en el [README](README.md#subir-planilla-crear-o-cambiar-pla-003-q-43).
 
