@@ -371,6 +371,47 @@ public partial class PlanillasHttpTests
         Assert.Equal(HttpStatusCode.Forbidden, (await sinBorrar.GetAsync("/Planillas/Descargar?entidad=Marca&vacia=true")).StatusCode);
     }
 
+    /// <summary>
+    /// Categorías y marcas: «Descargar» de la tarjeta baja todas (su listado no filtra), con su Id y su control, para cambiarlas y
+    /// subirlas de nuevo. Lo encontró la QA: antes la tarjeta ofrecía el enlace y el servidor respondía con un error.
+    /// </summary>
+    [Theory]
+    [InlineData(EntidadMaestra.Categoria)]
+    [InlineData(EntidadMaestra.Marca)]
+    public async Task CategoriasYMarcas_Descargar_BajaTodas_ParaCambiarlas(EntidadMaestra entidad)
+    {
+        await _factory.SeedTestUserAsync();
+        using var client = _factory.CreateClient();
+        var p = new PlanillaUnicaPrueba(_factory);
+        int id;
+        string codigo;
+        if (entidad == EntidadMaestra.Categoria)
+        {
+            var categoria = await p.CategoriaAsync();
+            (id, codigo) = (categoria.Id, categoria.Codigo);
+        }
+        else
+        {
+            var marca = await p.MarcaAsync();
+            (id, codigo) = (marca.Id, marca.Codigo);
+        }
+        var enlace = $"/Planillas/Descargar?entidad={entidad}&formato=Csv";
+        Assert.Contains(enlace, await PaginaAsync(client, $"/Planillas?entidad={entidad}")); // el «Descargar» de la tarjeta
+
+        var descarga = await client.GetAsync(enlace);
+
+        Assert.Equal(HttpStatusCode.OK, descarga.StatusCode);
+        var planilla = LeerCsv(await descarga.Content.ReadAsByteArrayAsync());
+        Assert.Equal(PlanillaUnica.Encabezados(entidad), planilla.Encabezado);
+        // Todas las que no se dieron de baja (otra prueba de esta clase da de baja categorías al deshacer).
+        Assert.Equal(await LeerAsync(db => entidad == EntidadMaestra.Categoria
+            ? db.Categorias.CountAsync(x => !x.IsDeleted)
+            : db.Marcas.CountAsync(x => !x.IsDeleted)), planilla.Filas.Count);
+        var fila = Assert.Single(planilla.Filas, f => planilla.Valor(f, "Código") == codigo);
+        Assert.Equal(id.ToString(), fila[0]);
+        Assert.NotEqual(string.Empty, fila[1]); // el control que identifica la fila al subirla
+    }
+
     [Fact]
     public async Task ConDolarizacion_LosProductosNoSeCreanPorPlanilla()
     {

@@ -141,6 +141,14 @@ namespace TheBuryProject.Services.Planillas
                 case EntidadMaestra.Producto:
                     var filas = (await _catalogo.ObtenerCatalogoAsync(Catalogo(filtro))).Filas.ToList();
                     return filas.Count > maximo ? ([], filas.Count) : (filas.Select(f => f.ProductoId).ToList(), filas.Count);
+                case EntidadMaestra.Categoria:
+                case EntidadMaestra.Marca:
+                    // Su listado no filtra: van todas, las mismas que cuenta ContarAsync (la tarjeta ofrece «Descargar» con ese número).
+                    var (categorias, marcas) = await _lookup.GetCategoriasYMarcasAsync();
+                    var todas = (entidad == EntidadMaestra.Categoria
+                        ? categorias.Where(c => !c.IsDeleted).Select(c => c.Id)
+                        : marcas.Where(m => !m.IsDeleted).Select(m => m.Id)).ToList();
+                    return todas.Count > maximo ? ([], todas.Count) : (todas, todas.Count);
                 default:
                     throw new ArgumentOutOfRangeException(nameof(entidad), entidad, null);
             }
