@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Pruebas de la politica de Tailscale (deploy/tailscale/policy.hujson = perfil linux-vm; policy.windows.hujson = perfil windows).
 # Cubre: acceso autorizado por rol (usuario remoto = solo web; administrador remoto = web + administracion), acceso denegado,
-# aislamiento entre personas, revocacion individual de cada rol y rechazo de politicas demasiado permisivas.
+# aislamiento entre personas, revocacion individual de cada rol y rechazo de politicas demasiado permisivas. Cada destino se prueba por el
+# nodo (tag:erp) y por la IP del servidor en la LAN (alias erp-lan, la ruta /32 de la opcion A).
 # Offline, sin Tailscale ni red; solo Python 3 (biblioteca estandar).
 #   bash scripts/install/test-tailscale-policy.sh        (exit 0 = todo OK)
 set -uo pipefail
@@ -54,7 +55,7 @@ spec = importlib.util.spec_from_file_location("chk", sys.argv[1]); m = importlib
 def norm(path, swap):
     s = json.dumps(m.load(Path(path)))
     if swap:
-        s = re.sub(r"(tcp:|tag:erp:)(22|3389)\b", lambda x: x.group(1) + ("3389" if x.group(2) == "22" else "22"), s)
+        s = re.sub(r"(tcp:|tag:erp:|erp-lan:)(22|3389)\b", lambda x: x.group(1) + ("3389" if x.group(2) == "22" else "22"), s)
     p = json.loads(s)
     for g in p["grants"]: g["ip"].sort()
     for t in p["tests"]:
@@ -83,7 +84,25 @@ for prof in linux-vm windows; do
   check "[$prof] administrador NO alcanza al usuario (aislamiento)" cannot "$P" "$A" "$U" tcp 443
   check "[$prof] cuenta fuera de los grupos: denegada en 443 y en administracion" bash -c '! "$1" -I "$2" --policy "$3" --can intruso@example.org tag:erp tcp 443 >/dev/null 2>&1 && ! "$1" -I "$2" --policy "$3" --can intruso@example.org tag:erp tcp "$4" >/dev/null 2>&1' _ "$PY" "$CHK" "$P" "$MG"
   check "[$prof] dispositivo etiquetado (tag:erp) no origina trafico hacia el ERP" cannot "$P" tag:erp tag:erp tcp 443
+  # la misma direccion en el local y afuera: la IP de la LAN (erp-lan) tiene exactamente los puertos de tag:erp
+  for proto in tcp udp; do
+    check "[$prof] usuario remoto -> erp-lan:443/$proto permitido" can "$P" "$U" erp-lan "$proto" 443
+    check "[$prof] administrador remoto -> erp-lan:443/$proto permitido" can "$P" "$A" erp-lan "$proto" 443
+  done
+  check "[$prof] usuario remoto -> erp-lan:22 denegado" cannot "$P" "$U" erp-lan tcp 22
+  check "[$prof] usuario remoto -> erp-lan:3389 denegado" cannot "$P" "$U" erp-lan tcp 3389
+  check "[$prof] administrador remoto -> erp-lan:$MG/tcp (administracion) permitido" can "$P" "$A" erp-lan tcp "$MG"
+  check "[$prof] administrador remoto -> erp-lan:$NOMG denegado" cannot "$P" "$A" erp-lan tcp "$NOMG"
+  for port in 80 1433 445 5985 8080; do
+    check "[$prof] nadie alcanza erp-lan:$port" bash -c '! "$1" -I "$2" --policy "$3" --can "$4" erp-lan tcp "$6" >/dev/null 2>&1 && ! "$1" -I "$2" --policy "$3" --can "$5" erp-lan tcp "$6" >/dev/null 2>&1' _ "$PY" "$CHK" "$P" "$U" "$A" "$port"
+  done
+  check "[$prof] cuenta fuera de los grupos: denegada en erp-lan:443" cannot "$P" intruso@example.org erp-lan tcp 443
+  check "[$prof] --lan-ip con la IP del ejemplo (192.168.1.10) -> valida" chk "$P" --profile "$prof" --lan-ip 192.168.1.10
+  check "[$prof] --lan-ip con otra IP -> rechazada (el alias no es esa /32)" bash -c '! "$1" -I "$2" "$3" --lan-ip 192.168.1.11 >/dev/null 2>&1' _ "$PY" "$CHK" "$P"
 done
+check "--lan-ip con una IP publica -> rechazada" bash -c '! "$1" -I "$2" --lan-ip 8.8.8.8 >/dev/null 2>&1' _ "$PY" "$CHK"
+check "--lan-ip sin valor -> error de uso (exit 2)" bash -c '"$1" -I "$2" --lan-ip >/dev/null 2>&1; [[ $? == 2 ]]' _ "$PY" "$CHK"
+check "--lan-ip que no es una IPv4 -> rechazada" bash -c '! "$1" -I "$2" --lan-ip 192.168.1.10/24 >/dev/null 2>&1 && ! "$1" -I "$2" --lan-ip erp.local >/dev/null 2>&1' _ "$PY" "$CHK"
 
 # --- revocacion individual (cada rol por separado) --------------------------------------------------------------------------------------
 cat >"$T/eval.py" <<'PYEOF'
@@ -157,7 +176,36 @@ check "rechaza sin prueba de cuenta ajena a los grupos" rejects 'p["tests"]=p["t
 check "rechaza sin prueba del acceso de administracion" rejects 'p["tests"][1]["accept"]=["tag:erp:443"]; p["grants"][1]["ip"]=["tcp:443","udp:443","tcp:22"]'
 check "rechaza grants vacios" rejects 'p["grants"]=[]'
 check "rechaza clave de nivel superior no prevista (nodeAttrs)" rejects 'p["nodeAttrs"]=[{"target":["*"],"attr":["mullvad"]}]'
-check "rechaza clave de nivel superior no prevista (hosts)" rejects 'p["hosts"]={"x":"1.2.3.4"}'
+check "rechaza hosts con un alias ajeno y una IP publica (x = 1.2.3.4)" rejects 'p["hosts"]={"x":"1.2.3.4"}'
+# --- alias erp-lan (opcion A): UNO, /32, privado, solo destino, mismos puertos que tag:erp -------------------------------------------------
+check "rechaza un segundo alias en hosts" rejects 'p["hosts"]["otra-lan"]="192.168.1.11/32"'
+check "rechaza el alias con otro nombre" rejects 'p["hosts"]={"servidor":"192.168.1.10/32"}'
+check "rechaza el alias con una red entera (/24)" rejects 'p["hosts"]["erp-lan"]="192.168.1.0/24"'
+check "rechaza el alias con un prefijo mas ancho que /32 (/31)" rejects 'p["hosts"]["erp-lan"]="192.168.1.10/31"'
+check "rechaza el alias con una IP publica" rejects 'p["hosts"]["erp-lan"]="8.8.8.8/32"'
+check "rechaza el alias con una IP de la tailnet (CGNAT, no RFC 1918)" rejects 'p["hosts"]["erp-lan"]="100.101.2.3/32"'
+check "rechaza el alias IPv6" rejects 'p["hosts"]["erp-lan"]="fd00::10/128"'
+check "rechaza el alias con texto que no es una IP" rejects 'p["hosts"]["erp-lan"]="servidor.local"'
+check "rechaza hosts vacio" rejects 'p["hosts"]={}'
+check "rechaza un grant solo hacia el alias (sin tag:erp)" rejects 'p["grants"][0]["dst"]=["erp-lan"]'
+check "rechaza un grant sin el alias habiendo hosts (destinos con distinto alcance)" rejects 'p["grants"][1]["dst"]=["tag:erp"]'
+check "rechaza el alias repetido en dst" rejects 'p["grants"][0]["dst"]=["tag:erp","erp-lan","erp-lan"]'
+check "rechaza un grant aparte para el alias con otros puertos" rejects 'p["grants"].append({"src":["group:erp-usuarios"],"dst":["erp-lan"],"ip":["tcp:22"]})'
+check "rechaza el alias como origen de un grant" rejects 'p["grants"][0]["src"]=["erp-lan"]'
+check "rechaza el alias como origen de una prueba" rejects 'p["tests"].append({"src":"erp-lan","deny":["tag:erp:443"]})'
+check "rechaza sin prueba de la web por la IP de la LAN (erp-lan:443)" rejects 'p["tests"][0]["accept"].remove("erp-lan:443")'
+check "rechaza sin prueba de la administracion por la IP de la LAN (erp-lan:22)" rejects 'p["tests"][1]["accept"].remove("erp-lan:22")'
+check "rechaza sin negarle al usuario el 22 por la IP de la LAN" rejects 'p["tests"][0]["deny"].remove("erp-lan:22")'
+check "rechaza sin negarle a la cuenta ajena la web por la IP de la LAN" rejects 'p["tests"][2]["deny"].remove("erp-lan:443")'
+check "rechaza autoApprovers para la ruta /32 del servidor" rejects 'p["autoApprovers"]={"routes":{"192.168.1.10/32":["tag:erp"]}}'
+check "rechaza autoApprovers de exit node" rejects 'p["autoApprovers"]={"exitNode":["tag:erp"]}'
+SINALIAS='p.pop("hosts"); [g.update(dst=["tag:erp"]) for g in p["grants"]]; [t.update(accept=[x for x in t.get("accept", []) if not x.startswith("erp-lan:")], deny=[x for x in t.get("deny", []) if not x.startswith("erp-lan:")]) for t in p["tests"]]'
+check "acepta la politica sin alias (solo tag:erp)" accepts "$SINALIAS"
+mut "$POL" "$SINALIAS"
+check "...pero sin alias --lan-ip la rechaza" bash -c '! "$1" -I "$2" "$3" --lan-ip 192.168.1.10 >/dev/null 2>&1' _ "$PY" "$CHK" "$T/m.json"
+check "acepta el alias como IP suelta (equivale a /32)" accepts 'p["hosts"]["erp-lan"]="192.168.1.10"'
+check "acepta el alias en 10/8" accepts 'p["hosts"]["erp-lan"]="10.0.0.5/32"'
+check "acepta el alias en 172.16/12" accepts 'p["hosts"]["erp-lan"]="172.20.1.2/32"'
 check "rechaza identidad con comodin (*@dominio)" rejects 'p["groups"]["group:erp-usuarios"]=["*@empresa.com"]'
 check "[windows] rechaza al usuario remoto con RDP" rejectsw 'p["grants"][0]["ip"]=["tcp:443","udp:443","tcp:3389"]'
 check "[windows] rechaza al administrador con SQL 1433" rejectsw 'p["grants"][1]["ip"]=["tcp:443","udp:443","tcp:3389","tcp:1433"]'
@@ -170,6 +218,7 @@ REAL='import json as _j; s=_j.dumps(p).replace("usuario-remoto@example.com","ana
 check "acepta una politica equivalente con otros correos" accepts "$REAL"
 mut "$POL" "$REAL"
 check "identidades reales pasan --require-real-identities" chk "$T/m.json" --require-real-identities --profile linux-vm
+check "...y con --lan-ip de la IP real del servidor" chk "$T/m.json" --require-real-identities --profile linux-vm --lan-ip 192.168.1.10
 
 echo
 echo "tailscale policy tests: $PASS PASS, $FAIL FAIL"

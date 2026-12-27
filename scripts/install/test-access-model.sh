@@ -69,6 +69,13 @@ check "FALLA: linea que no se puede interpretar (fallo cerrado)" ko "$HDR"$'
 algo raro sin accion'
 check "OK: OpenSSH solo por tailscale0" ok "$HDR"$'
 OpenSSH on tailscale0       ALLOW       100.64.0.0/10'
+check "OK: reglas del bootstrap con su comentario de ufw (# bury-ssh)" ok "$HDR"$'
+22/tcp on tailscale0       ALLOW       100.101.2.3                # bury-ssh
+22/tcp                     ALLOW       192.168.1.20               # bury-ssh'
+check "FALLA: el comentario no oculta una red completa (LAN /24 # bury-ssh)" ko "$HDR"$'
+22/tcp                     ALLOW       192.168.1.0/24             # bury-ssh'
+check "FALLA: el comentario no oculta la tailnet sin tailscale0" ko "$HDR"$'
+22/tcp                     ALLOW       100.101.2.3                # bury-ssh'
 check "OK: reglas DENY no cuentan" ok "$HDR"$'
 22/tcp                     DENY        192.168.1.0/24'
 check "el auditor no produce traceback con entradas raras" bash -c '! grep -q Traceback "$1"' _ "$T/out.txt"
