@@ -3,9 +3,11 @@
 @using TheBuryProject.Services.Planillas
 @{
     var plural = CalidadDatosUi.Plural(Model.Entidad).ToLowerInvariant();
+    // Categorías y marcas: su listado no filtra, así que la pantalla habla de «todas» y no de «lo filtrado».
+    var filtra = PlanillasUi.ListadoFiltra(Model.Entidad);
     ViewData["Title"] = Model.VolverTexto;
     ViewData["ControladorDelMenu"] = TheBuryProject.Services.Planillas.PlanillasUi.ControladorDelListado(Model.Entidad);
-    ViewData["MetaDescription"] = $"Planillas de {plural}: subir una planilla que crea y cambia muchos registros de una vez, y bajar lo filtrado.";
+    ViewData["MetaDescription"] = $"Planillas de {plural}: subir una planilla que crea y cambia muchos registros de una vez, y bajar {(filtra ? "lo filtrado" : "la lista")}.";
 
     var cantidad = CalidadDatosUi.Cantidad(Model.Entidad, Model.Registros);
     var filtrado = Model.Filtrado.Count > 0 ? $" ({string.Join(", ", Model.Filtrado)})" : "";
@@ -24,8 +26,12 @@
         UrlCsv: entraFiltrado ? Enlace("Descargar", FormatoPlanilla.Csv) : null,
         SinDescarga: !Model.PuedeModificar ? null
             : Model.Registros == 0
-                ? $"No hay {plural} en lo filtrado para cambiar: volvé al listado y cambiá el filtro."
-                : $"Son más de {PlanillaService.MaximoFilas:N0} {plural}: volvé al listado y filtrá para cambiar menos de una vez.",
+                ? filtra
+                    ? $"No hay {plural} en lo filtrado para cambiar: volvé al listado y cambiá el filtro."
+                    : $"Todavía no hay {plural} para cambiar."
+                : filtra
+                    ? $"Son más de {PlanillaService.MaximoFilas:N0} {plural}: volvé al listado y filtrá para cambiar menos de una vez."
+                    : $"Son más de {PlanillaService.MaximoFilas:N0} {plural}: no entran en una planilla.",
         TituloCambiar: "Completá la planilla",
         Verbo: "cambiá",
         Columnas: Model.Columnas,
@@ -35,6 +41,7 @@
         Id: "planilla")
     {
         CreaYCambia = true,
+        TraeTodos = !filtra,
         DescargaVacia = creaPorPlanilla ? new PlanillaDescargaVista(EnlaceVacia(FormatoPlanilla.Excel), EnlaceVacia(FormatoPlanilla.Csv)) : null,
         ObligatoriasAlCrear = creaPorPlanilla ? Model.ObligatoriasAlCrear : [],
         ErrorArchivo = TempData[TheBuryProject.Controllers.PlanillasController.ErrorArchivo] as string,
@@ -97,7 +104,14 @@
                 }
                 @if (entraFiltrado)
                 {
-                    @(" ")<text>Lo filtrado trae <strong>@cantidad</strong>@(filtrado).</text>
+                    if (filtra)
+                    {
+                        @(" ")<text>Lo filtrado trae <strong>@cantidad</strong>@(filtrado).</text>
+                    }
+                    else
+                    {
+                        @(" ")<text>Hay <strong>@cantidad</strong>.</text>
+                    }
                 }
             </p>
             @if (altaDolarizada)
@@ -163,11 +177,11 @@
             }
             else if (Model.Registros == 0)
             {
-                <p>No hay @plural en lo filtrado: volvé al listado y cambiá el filtro.</p>
+                <p>@(filtra ? $"No hay {plural} en lo filtrado: volvé al listado y cambiá el filtro." : $"Todavía no hay {plural}.")</p>
             }
             else
             {
-                <p>Son más de @ListadosPlanillaService.MaximoListado.ToString("N0") @plural: volvé al listado y filtrá para bajar menos.</p>
+                <p>Son más de @ListadosPlanillaService.MaximoListado.ToString("N0") @plural: @(filtra ? "volvé al listado y filtrá para bajar menos." : "no entran en una planilla.")</p>
             }
         </section>
     }

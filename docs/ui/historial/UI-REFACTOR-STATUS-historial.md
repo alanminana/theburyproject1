@@ -4690,6 +4690,7 @@ Rama `task/planilla-unica`, sin fusionar. Decisión Q-43 de `docs/cierre-final/d
 **Pantallas (`Index`, `LotePlanilla`).**
 - `Index`: la tarjeta (`section aria-labelledby="planillas-subir"`, `data-planilla-subir`) usa `_PlanillaPasos` con Id `planilla`. Ofrece «Bajar lo filtrado en Excel» (primaria) y «Bajar la planilla vacía en Excel» (secundaria; primaria si no hay nada filtrado), las columnas obligatorias al crear y el campo del archivo con «Subir planilla».
 - Con la dolarización activa no ofrece la vacía ni las obligatorias, y muestra `MensajeAltaProductosDolarizada`. Si el usuario puede cambiar, sigue ofreciendo lo filtrado.
+- Categorías y marcas: su listado no filtra (`PlanillasUi.ListadoFiltra`), así que la tarjeta dice «Hay N categorías» y «Bajar todas en Excel» (`TraeTodos`) en lugar de «Lo filtrado trae N» y «Bajar lo filtrado en Excel». La descarga trae todas las que no están dadas de baja; antes respondía con un error 500 (2026-12-27).
 - Sin archivo, el error «Elegí el archivo de la planilla.» aparece junto al campo (`planilla-archivo.js`), con `aria-invalid` y el foco en el campo. Sin JavaScript, lo pinta el servidor en el mismo lugar.
 - `LotePlanilla` (`#planillas-lote-planilla`):
   - un resumen de cuántos se crean, cuántos cambian, cuántos quedan sin cambios, cuántos tienen errores y cuántos tienen un aviso;

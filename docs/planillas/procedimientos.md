@@ -48,7 +48,8 @@ Qué son, permisos y garantías: [README.md](README.md). Cada columna de cada pl
 Sirve para cargar o cambiar muchos clientes, proveedores, productos, categorías o marcas de una vez. La misma planilla **crea los que no están y cambia los que ya están**.
 
 1. **Bajar la planilla.** Entrar a las Planillas del maestro (por ejemplo, Clientes › Planillas). En la tarjeta «Subir planilla»:
-   - para cambiar los que ya están, filtrar antes el listado y tocar «Bajar lo filtrado en Excel» (o «en CSV»). Trae esos registros, hasta 5.000;
+   - para cambiar los que ya están, filtrar antes el listado y tocar «Bajar lo filtrado en Excel» (o «en CSV»). Trae esos registros, hasta 5.000.
+     Categorías y marcas no se filtran: el botón dice «Bajar todas en Excel» y trae todas;
    - para cargar nuevos, tocar «Bajar la planilla vacía en Excel» (o «en CSV»).
 2. **Completarla.**
    - Para cambiar un registro, escribir lo nuevo en su fila. Una celda vacía no cambia nada. Las filas que no se cambian se pueden borrar.

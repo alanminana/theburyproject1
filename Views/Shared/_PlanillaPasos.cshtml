@@ -8,7 +8,7 @@
     var error = $"{campo}-error";
     var conError = !string.IsNullOrEmpty(Model.ErrorArchivo);
     var describe = conError ? $"{campo}-ayuda {error}" : $"{campo}-ayuda";
-    // Una acción principal: «Bajar lo filtrado» si está; si no, la planilla vacía.
+    // Una acción principal: «Bajar lo filtrado» (o «todas», si el listado no filtra) si está; si no, la planilla vacía.
     var vaciaPrincipal = Model.UrlExcel == null;
     string Segun(string masculino, string femenino) => CalidadDatosUi.Concordar(Model.Entidad, masculino, femenino);
     var plural = CalidadDatosUi.Plural(Model.Entidad).ToLowerInvariant();
@@ -25,7 +25,7 @@
                 <p class="planilla-descarga">
                     <a class="btn-erp-primary" href="@Model.UrlExcel">
                         <span class="material-symbols-outlined" aria-hidden="true">download</span>
-                        Bajar lo filtrado en Excel
+                        @(Model.TraeTodos ? $"Bajar {Segun("todos", "todas")} en Excel" : "Bajar lo filtrado en Excel")
                     </a>
                     @if (Model.UrlCsv != null)
                     {

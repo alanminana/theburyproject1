@@ -156,6 +156,12 @@ namespace TheBuryProject.Services.Planillas
             _ => "Catalogo",
         };
 
+        /// <summary>
+        /// El listado del maestro filtra (clientes, proveedores y productos). Los de categorías y marcas no filtran: sus planillas traen
+        /// todas, y la pantalla dice «todas» en lugar de «lo filtrado».
+        /// </summary>
+        public static bool ListadoFiltra(EntidadMaestra entidad) => entidad is not (EntidadMaestra.Categoria or EntidadMaestra.Marca);
+
         /// <summary>Los parámetros del filtro de los listados que la planilla entiende (los nombres de <see cref="FiltroPlanilla"/>).</summary>
         public static readonly IReadOnlySet<string> ParametrosDelFiltro = typeof(FiltroPlanilla).GetProperties()
             .Where(p => p.CanWrite)

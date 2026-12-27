@@ -71,6 +71,12 @@ namespace TheBuryProject.ViewModels
         /// </summary>
         public bool CreaYCambia { get; init; }
 
+        /// <summary>
+        /// La descarga trae todos los registros porque el listado no filtra (categorías y marcas, <c>PlanillasUi.ListadoFiltra</c>): el
+        /// botón dice «Bajar todas en Excel» en lugar de «Bajar lo filtrado en Excel».
+        /// </summary>
+        public bool TraeTodos { get; init; }
+
         /// <summary>Con <see cref="CreaYCambia"/>: las columnas sin las que no se crea un registro.</summary>
         public IReadOnlyList<string> ObligatoriasAlCrear { get; init; } = [];
 

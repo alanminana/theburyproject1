@@ -372,7 +372,7 @@ public partial class PlanillasHttpTests
     }
 
     /// <summary>
-    /// Categorías y marcas: «Descargar» de la tarjeta baja todas (su listado no filtra), con su Id y su control, para cambiarlas y
+    /// Categorías y marcas: «Bajar todas» de la tarjeta baja todas (su listado no filtra), con su Id y su control, para cambiarlas y
     /// subirlas de nuevo. Lo encontró la QA: antes la tarjeta ofrecía el enlace y el servidor respondía con un error.
     /// </summary>
     [Theory]
@@ -396,7 +396,12 @@ public partial class PlanillasHttpTests
             (id, codigo) = (marca.Id, marca.Codigo);
         }
         var enlace = $"/Planillas/Descargar?entidad={entidad}&formato=Csv";
-        Assert.Contains(enlace, await PaginaAsync(client, $"/Planillas?entidad={entidad}")); // el «Descargar» de la tarjeta
+        var pantalla = await PaginaAsync(client, $"/Planillas?entidad={entidad}");
+        Assert.Contains(enlace, pantalla); // el «Descargar» de la tarjeta
+        // Su listado no filtra: la tarjeta dice «todas», no «lo filtrado».
+        Assert.Contains("Bajar todas en Excel", pantalla);
+        Assert.Matches(@"Hay <strong>\d+ (categorías|marcas)</strong>\.", pantalla);
+        Assert.DoesNotContain("filtrado", pantalla, StringComparison.OrdinalIgnoreCase);
 
         var descarga = await client.GetAsync(enlace);
 
