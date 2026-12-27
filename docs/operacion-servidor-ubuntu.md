@@ -48,10 +48,12 @@ que falla.
 
 - Si el ERP ya está en el último commit de `main`, lo dice y corre `verificar-servidor.sh`, sin cambiar nada.
 - Si hay una versión nueva, exige el CI en verde en GitHub, con los cinco checks obligatorios. Después muestra los commits y avisa si traen
-  migraciones o cambios del firewall, del cron, del monitor o de `.env.example`.
+  migraciones o cambios del cron, del monitor o de `.env.example`, y si el firewall instalado en `/usr/local/sbin` no es el de la versión
+  nueva: solo entonces hay que repetir el bootstrap.
 - Antes de instalar, pregunta `[s/N]`. Sin respuesta, por ejemplo desde un cron, no actualiza.
 - Compila la imagen nueva con `git archive`, sin tocar el clon, y la escanea con `escanear-imagen.sh`. Después hace el respaldo `all`
-  y la prueba de restauración, e instala con `install.sh --image`.
+  y la prueba de restauración, e instala con `install.sh --image`. Antes de verificar, espera hasta 3 minutos a que Docker dé el
+  contenedor `app` por sano.
 - Si la instalación falla antes de reemplazar el ERP, el clon vuelve a como estaba.
 - Si falla el health o el smoke y la versión **no** trae migraciones, vuelve solo a la imagen anterior (`rollback.sh`). Con migraciones
   no vuelve solo: se sigue «fallo después de migrar» de [deploy-rollback.md](deploy-rollback.md).

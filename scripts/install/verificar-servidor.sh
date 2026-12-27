@@ -169,6 +169,8 @@ if [[ -d "$BDIR/sql" ]] || $SUDO test -d "$BDIR/sql" 2>/dev/null; then
   if [[ -n "$lastfull" ]]; then
     ts="$(stat -c %Y "$BDIR/sql/$lastfull" 2>/dev/null || $SUDO stat -c %Y "$BDIR/sql/$lastfull" 2>/dev/null)"; age=$(( ($(date +%s) - ${ts:-0}) / 3600 ))
     [[ $age -le 36 ]] && pass "V19 ultimo respaldo full hace ${age} h (<= 36 h)" || fail "V19 ultimo respaldo full hace ${age} h (> 36 h)"
+  elif ! { [[ -r "$BDIR/sql" && -x "$BDIR/sql" ]] || $SUDO test -r "$BDIR/sql" 2>/dev/null; }; then
+    skip "V19 sin root no se puede leer $BDIR/sql (la carpeta es de SQL Server): reintentar con --sudo-cmd 'sudo'"
   else warn "V19 todavia no hay un respaldo full en $BDIR/sql (esperable en una instalacion recien hecha; correr backup.sh all)"; fi
 else warn "V19 $BDIR/sql no existe o no es legible"; fi
 BACKUP_DIR="$BDIR" COMPOSE_PROJECT_NAME="$PROJECT" COMPOSE_ENV_FILES="$ENV_FILE" bash "$REPO_DIR/scripts/backup/check-custody.sh" --no-status --quiet >/dev/null 2>&1 \

@@ -21,10 +21,16 @@ G=(git -c user.name=prueba -c user.email=prueba@example.invalid -c commit.gpgsig
 
 # ---------------------------------------------------------------------------------------------------------------- simulaciones
 mkdir -p "$T/bin"
+# docker inspect responde la salud del contenedor: una linea de $FAKE_HEALTH por consulta (sin archivo o ya vacio, «healthy»).
 cat >"$T/bin/docker" <<'EOF'
 #!/usr/bin/env bash
 if [[ "$1" == build ]]; then cat >/dev/null; echo "docker $*" >>"$FAKE_LOG"; exit "${FAKE_BUILD_RC:-0}"; fi
 echo "docker $*" >>"$FAKE_LOG"
+if [[ "$1" == inspect ]]; then
+  st=healthy
+  if [[ -s "${FAKE_HEALTH:-}" ]]; then st=$(head -n1 "$FAKE_HEALTH"); sed -i 1d "$FAKE_HEALTH"; fi
+  echo "$st"
+fi
 EOF
 cat >"$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
@@ -33,7 +39,7 @@ echo "curl ${*: -1}" >>"$FAKE_LOG"
 cat "$FAKE_CI_JSON"
 EOF
 chmod +x "$T/bin/docker" "$T/bin/curl"
-export PATH="$T/bin:$PATH" FAKE_LOG="$T/llamadas.log"
+export PATH="$T/bin:$PATH" FAKE_LOG="$T/llamadas.log" FAKE_HEALTH="$T/salud" BURY_ACT_ESPERA_SEG=0
 
 # Simulaciones de los scripts del clon. install.sh imita a deploy.sh: escribe current-image solo si FAKE_INSTALL_WRITES=1.
 mkdir -p "$T/fakes/scripts/install" "$T/fakes/scripts/backup" "$T/fakes/scripts/deploy"
@@ -66,7 +72,8 @@ echo uno >"$W/LEEME"
 C1=$(git -C "$W" rev-parse HEAD)
 echo dos >"$W/LEEME"
 printf '#!/usr/bin/env bash\necho ESTE-ES-EL-SCRIPT-NUEVO\nexit 99\n' >"$W/scripts/install/actualizar.sh"
-"${G[@]}" -C "$W" commit -qam "pantalla nueva"
+echo "# bootstrap con otro mensaje" >"$W/scripts/install/server-linux-bootstrap.sh"   # cambia el bootstrap, no el firewall
+"${G[@]}" -C "$W" add . && "${G[@]}" -C "$W" commit -qm "pantalla nueva"
 C2=$(git -C "$W" rev-parse HEAD)
 mkdir -p "$W/Migrations"; echo "// migracion" >"$W/Migrations/20261227000000_Columna.cs"; echo "// diseno" >"$W/Migrations/20261227000000_Columna.Designer.cs"
 echo "# firewall" >"$W/scripts/install/bury-firewall.sh"
@@ -99,7 +106,8 @@ preparar() {
   echo "theburyproject/erp:20261226-${C1:0:8}" >"$C/.deploy-state/theburyproject/current-image"
   : >"$C/.env"
   git -C "$O" update-ref refs/heads/main "$1"
-  : >"$FAKE_LOG"
+  : >"$FAKE_LOG"; : >"$FAKE_HEALTH"
+  export BURY_ACT_FIREWALL="$T/sin-firewall-instalado"
   unset FAKE_BUILD_RC FAKE_SCAN_RC FAKE_BACKUP_RC FAKE_RESTORE_RC FAKE_INSTALL_RC FAKE_INSTALL_WRITES FAKE_ROLLBACK_RC FAKE_VERIF_RC FAKE_CURL_RC
   ci_json verde
 }
@@ -131,12 +139,17 @@ check "--revisar con version nueva: sale 3" test "$RC" = 3
 check "--revisar: consulta el CI del commit nuevo" has "$FAKE_LOG" "curl https://api.github.com/repos/duenio/repo/commits/$C2/check-runs?per_page=100"
 check "--revisar: muestra el commit nuevo" has "$OUT" "pantalla nueva"
 check "--revisar: sin migraciones no avisa de la base" hasnt "$OUT" "CAMBIA LA BASE"
+check "--revisar: un cambio del bootstrap que no toca el firewall no pide repetirlo" hasnt "$OUT" "repetir el bootstrap"
 check "--revisar: no pregunta, no compila ni instala" bash -c '! grep -qF "¿Actualizar" "$1" && ! grep -qE "^(docker|scripts/install/install.sh|scripts/backup)" "$2"' _ "$OUT" "$FAKE_LOG"
 
 preparar "$C3"; correr "" --revisar
 check "--revisar con migracion: avisa que cambia la base" has "$OUT" "CAMBIA LA BASE (1 archivo(s)"
 check "--revisar con migracion: lista la migracion y omite el Designer" bash -c 'grep -qF "Migrations/20261227000000_Columna.cs" "$1" && ! grep -qF "Columna.Designer.cs" "$1"' _ "$OUT"
-check "--revisar con cambio de firewall: avisa que hay que repetir el bootstrap" has "$OUT" "repetir el bootstrap"
+check "--revisar sin firewall instalado: no pide repetir el bootstrap" hasnt "$OUT" "repetir el bootstrap"
+preparar "$C3"; echo "# firewall viejo" >"$T/fw"; export BURY_ACT_FIREWALL="$T/fw"; correr "" --revisar
+check "--revisar con el firewall instalado distinto del nuevo: pide repetir el bootstrap" has "$OUT" "repetir el bootstrap"
+preparar "$C3"; git -C "$O" show "$C3:scripts/install/bury-firewall.sh" >"$T/fw"; export BURY_ACT_FIREWALL="$T/fw"; correr "" --revisar
+check "--revisar con el firewall instalado igual al nuevo: no pide repetirlo" hasnt "$OUT" "repetir el bootstrap"
 
 # ---------------------------------------------------------------------------------------------------------------- el CI manda
 for estado in pendiente rojo faltan; do
@@ -167,6 +180,14 @@ check "actualizacion: el clon queda en main, en el commit nuevo" test "$(rama_de
 check "actualizacion: no corrio el actualizar.sh nuevo a mitad de camino" hasnt "$OUT" "ESTE-ES-EL-SCRIPT-NUEVO"
 check "actualizacion: queda registrada" grep -qE "de=theburyproject/erp:20261226-${C1:0:8} a=$TAG2 resultado=ok" "$C/.deploy-state/theburyproject/actualizaciones.log"
 check "actualizacion: recuerda el paquete de recuperacion" has "$OUT" "paquete de recuperacion nuevo"
+check "actualizacion: el aviso del clon adelantado explica que pasa tras un git pull" bash -c '! grep -q "alguien cambio el clon" "$1"' _ "$OUT"
+
+preparar "$C2"; printf 'starting\nstarting\nhealthy\n' >"$FAKE_HEALTH"; correr "s"
+check "Docker todavia en «starting»: espera a «healthy» y recien verifica" \
+  bash -c '[[ $1 == 0 ]] && [[ $(grep -c "^docker inspect" "$2") == 3 ]] && [[ $(grep -n "^docker inspect" "$2" | tail -1 | cut -d: -f1) -lt $(grep -n "^scripts/install/verificar-servidor.sh" "$2" | cut -d: -f1) ]]' _ "$RC" "$FAKE_LOG"
+check "...consulta el contenedor app de esta instalacion" has "$FAKE_LOG" "theburyproject-app-1"
+preparar "$C2"; echo unhealthy >"$FAKE_HEALTH"; export FAKE_VERIF_RC=1; correr "s"
+check "Docker en «unhealthy»: avisa, verifica igual y sale 7" bash -c '[[ $1 == 7 ]] && grep -q "sigue en .unhealthy." "$2" && grep -q "^scripts/install/verificar-servidor.sh" "$3"' _ "$RC" "$OUT" "$FAKE_LOG"
 
 preparar "$C2"; export FAKE_VERIF_RC=1; correr "s"
 check "actualizado pero el verificador marca FAIL: sale 7" test "$RC" = 7

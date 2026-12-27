@@ -97,7 +97,12 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
   - En la notebook, el propietario conectó Tailscale (opción A: `tag:erp`, ruta /32 aprobada) y repitió el bootstrap con la tailnet en
     `--allow-from`: el celular con datos móviles abre la misma `https://<IP>`. Sin ese bootstrap, la ruta llega pero `BURY-ERP` descarta
     el origen 100.x. Tanda `task/manual-tailscale`: el paso 17 del instructivo con lo probado, el README y el aviso final del bootstrap,
-    que ya no manda a `install.sh` cuando el ERP está instalado.
+    que ya no manda a `install.sh` cuando el ERP está instalado. Fusionada por #455 (`3014a2de`).
+  - Primera actualización real con `actualizar.sh` en la notebook (de `64f2b4a4` a `3014a2de`, 3 min 30 s, respaldo y restore-test OK).
+    Mostró tres defectos, corregidos en `task/actualizar-ajustes`:
+    - verificaba antes de que Docker diera `app` por sana (V01 en FAIL);
+    - pedía repetir el bootstrap por cualquier cambio de ese script: ahora compara el firewall instalado con el de la versión nueva;
+    - sin root, V19 decía «todavía no hay un respaldo full» porque no puede leer `sql/`: ahora es SKIP.
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 
