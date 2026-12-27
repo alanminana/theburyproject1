@@ -100,16 +100,43 @@ firewall. Para actualizarlo a propósito, ver la cabecera del script.
 
 | # | Qué hacer | Pasa si | Reversión |
 |---|---|---|---|
-| N-07 | Escaneo de la imagen con Trivy 0.70.0 ([redespliegue-net-10016.md](redespliegue-net-10016.md)) | 0 CRITICAL de la aplicación con arreglo disponible; los del sistema base se revisan a mano | No instalar |
+| N-07 | La imagen, compilada y escaneada en una PC con Docker y llevada al servidor (más abajo); o compilada en el servidor, si tiene 8 GB de RAM libres e Internet | `escanear-imagen.sh` termina con 0 (la compuerta del CI: 0 CRITICAL de la aplicación con arreglo disponible); `imagen-cargar.sh` verifica todos los sha256 y termina bien | No instalar |
 | N-08 | `install.sh` (más abajo) | `[migrate] OK` con 0 pendientes; `/health/ready` 200; edición Express (tope de 10 GB por base: vigilarlo) | Antes de cargar datos: reinstalar ([Reversión](#reversión)) |
 | N-09 | Cerrar el crédito **antes** de cambiar la contraseña del administrador inicial | `cerrar-credito-inicial.py` termina bien; V07 sin FAIL | Repetirlo: es idempotente |
 | N-10 | Contraseña definitiva del administrador, quitar `ADMIN_PASSWORD` del `.env`, borrar el contenedor `migrate` y cargar la clave de AutoMapper | El log de `app` dice «valid license key… expires on…» (anotar el vencimiento) | Con la clave mal la app funciona igual: corregir y recrear |
 | N-11 | `verificar-servidor.sh` | 0 FAIL | Corregir lo que señale |
 
+**Imagen precompilada (N-07).** En una PC con Docker, en un clon en el mismo commit `SHA`:
+
 ```bash
-scripts/install/install.sh --admin-email <correo real del responsable> --domain "$DOMINIO" --backup-dir "$RESP" \
+TAG="theburyproject/erp:$(date -u +%Y%m%d)-$(git rev-parse --short HEAD)"
+docker build -t "$TAG" .
+bash scripts/install/escanear-imagen.sh --image "$TAG"            # 0 = sigue; 1 = hallazgos que bloquean
+bash scripts/install/imagen-exportar.sh --image "$TAG" --out <carpeta nueva en un pendrive> --con-dependencias
+```
+
+`--con-dependencias` suma SQL Server, Caddy, alpine y rclone, fijados por digest. El paquete pesa unos 520 MB más la imagen del ERP, y cada
+archivo lleva su sha256 en `manifiesto.txt`. Trivy necesita Internet la primera vez, para su base de vulnerabilidades. En el servidor:
+
+```bash
+bash scripts/install/imagen-cargar.sh --dir <carpeta del paquete>   # verifica TODO antes de cargar; imprime el --image a usar
+```
+
+Para usar las dependencias sin Internet, el Docker del servidor tiene que usar el almacén containerd (`docker info` con
+`io.containerd.snapshotter`), que es lo que trae un Docker 29 instalado de cero. Con el almacén clásico, solo la imagen del ERP funciona
+sin Internet. Compilar en el servidor sigue siendo posible: `docker build` y después el mismo `--image`.
+
+```bash
+scripts/install/install.sh --admin-email <correo real del responsable> --image "$TAG" --backup-dir "$RESP" \
      --fiscal-v2-desde <instante del corte, UTC> --schedule                    # con otro proyecto: --project "$PROY"
 ```
+
+- Sin `--domain`, un `.env` nuevo usa la IP del servidor (la de su ruta principal) y la muestra en un recuadro: tiene que ser `$DOMINIO`,
+  la reservada en el router. Si no puede detectarla, se detiene y pide `--domain <IP>`. Un `.env` existente no cambia nunca.
+- En un `.env` nuevo, `BACKUP_MIN_FREE_GB` queda en 20: con un solo disco interno, la retención por capacidad deja ese espacio para la
+  base ([backup-restore.md](backup-restore.md) §8.2).
+- Si un `git pull` trajo un Caddyfile nuevo, `install.sh` recrea solo `caddy` y comprueba que el contenedor use el actual. HTTPS se corta
+  unos segundos.
 
 - `--schedule` instala el cron de respaldos con el proyecto y el `.env` de esta instalación (`COMPOSE_PROJECT_NAME` y `COMPOSE_ENV_FILES` en
   cada línea).
@@ -161,7 +188,29 @@ scripts/backup/backup.sh all && scripts/backup/restore-test.sh
 
 ### Copia externa (N-13)
 
-La PC del local **no** es una copia fuera del local. Opciones, con sus overlays ya probados ([backup-restore.md](backup-restore.md) §6):
+Decisión del propietario (P-4): un disco USB conectado al servidor, cifrado. Si el disco falta o no está montado, `backup.sh` no sube nada
+y lo marca como falla, aunque el centinela no esté configurado (la guarda compara el dispositivo con el de `/` y el de `$RESP`). Pasos:
+
+```bash
+scripts/backup/preparar-disco-externo.sh listar                       # solo lectura; el disco del sistema sale como NO USAR
+sudo scripts/backup/preparar-disco-externo.sh preparar --device /dev/sdX --serial <SERIE> --user "$USUARIO" --dry-run
+sudo scripts/backup/preparar-disco-externo.sh preparar --device /dev/sdX --serial <SERIE> --user "$USUARIO"   # BORRA el disco: pide la serie
+scripts/backup/preparar-disco-externo.sh configurar --mount /mnt/bury-respaldo --env-file "$PWD/.env"   # como $USUARIO, sin sudo
+scripts/backup/preparar-disco-externo.sh comprobar --mount /mnt/bury-respaldo --env-file "$PWD/.env"    # todo en PASS
+scripts/backup/backup.sh full && scripts/backup/restore-test.sh --offsite && scripts/backup/check-custody.sh
+```
+
+- `preparar` se niega con el disco del sistema, con algo montado, con la serie distinta o si el gabinete no informa la serie. Formatea en
+  ext4 y monta por UUID con `nofail`, así el servidor arranca aunque el disco falte. El punto de montaje queda inmutable: sin el disco,
+  nadie escribe ahí.
+- `configurar` genera `backup-offsite.env` (0600) con las dos contraseñas de `rclone crypt` y completa el `.env`: overlay, directorio,
+  `BACKUP_REMOTE`, centinela y `BACKUP_REQUIRE_OFFSITE=true`. No imprime las contraseñas: copiarlas del archivo al gestor del propietario y
+  regenerar el paquete de recuperación (N-14).
+- Agregar `/mnt/bury-respaldo` a `disk_paths` del monitor (N-16).
+- Con el disco ausente no se borra historial por días. Sí corre la retención por capacidad, para que el disco interno no se llene
+  ([backup-restore.md](backup-restore.md) §6.4).
+
+Otros destinos, con sus overlays ya probados ([backup-restore.md](backup-restore.md) §6). La PC del local **no** es una copia fuera del local:
 
 | Opción | Cómo | Protege de robo o incendio |
 |---|---|---|
@@ -181,10 +230,18 @@ Siempre con `rclone crypt` y las dos contraseñas de cifrado en el gestor, fuera
 sudo scripts/backup/install-schedule.sh --install --user "$USUARIO" --project "$PROY" --env-file "$PWD/.env" --offsite-restore-test-dom 3
 ```
 
+Con el disco externo, `configurar` ya deja `BACKUP_REQUIRE_OFFSITE=true`: los pasos 1 y 4 los hace el script, y queda el cron con la prueba
+mensual.
+
 Horario y retención (decisión del 2026-12-25): rigen los valores por defecto, copia completa a las 02:30 (hora del servidor) y 30 días en la
 copia externa (`BACKUP_REMOTE_RETENTION_DAYS=30` de `.env.example`), porque más días dan más puntos de recuperación fuera del local. Las 03:00 y
 los 14 días de [backup-restore.md](backup-restore.md) §6.7 son del piloto con la PC como destino y su tope de 50 GB: usarlos solo si el destino
 definitivo es esa PC (`--full-at 03:00` y `BACKUP_REMOTE_RETENTION_DAYS=14`).
+
+Además, a las 13:40 se respaldan los archivos (documentos subidos, claves y la CA) sin detener el ERP, y van también al disco externo. Así,
+una pérdida del equipo deja como máximo media jornada de documentos, y la base hasta el último log. No coincide con el log de las y media,
+que no espera. `--midday-files-at HH:MM` cambia la hora y `--no-midday-files` lo quita. Para recuperar con ese respaldo:
+`recover.sh --with-logs --archive <tar de las 13:40> --full <full de las 02:30>` ([backup-restore.md](backup-restore.md) §10.2).
 
 ### Paquete de recuperación y custodia (N-14)
 

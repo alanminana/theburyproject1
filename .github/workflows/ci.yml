@@ -369,6 +369,10 @@ jobs:
       - name: Caddy tls internal + confianza de la CA raiz
         run: bash scripts/install/test-caddy-tls.sh
 
+      # Paquete de imagenes para instalar sin compilar en el servidor: un byte alterado no carga nada (H-08).
+      - name: Transporte de imagen (exportar, verificar sha256 y cargar)
+        run: bash scripts/install/test-imagen.sh
+
       - name: Instalacion de la CA en clientes (PowerShell 7, solo -VerifyOnly)
         shell: pwsh
         run: pwsh -NoProfile -File scripts/install/Test-InstallErpCa.ps1
