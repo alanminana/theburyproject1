@@ -10,11 +10,11 @@ Sirve para pasar los maestros del sistema anterior (base MARTINEZ) al ERP: categ
 | [procedimientos.md](procedimientos.md) | Importar, reintentar, reimportar y recuperar (recrear la base) |
 | [calidad-datos.md](calidad-datos.md) | Reglas, controles en el servidor, pantalla, permisos y planillas de corrección (formato CSV) |
 
-> **Atención: el importador y «Subir planilla» no se mezclan en una misma base.** Para la carga inicial de una base hay que elegir un solo camino: este importador o «Subir planilla» (las Planillas de cada maestro, Q-43, [docs/planillas](../planillas/README.md)).
+> **Atención: el importador y «Importar planilla» no se mezclan en una misma base.** Para la carga inicial de una base hay que elegir un solo camino: este importador o «Importar planilla» («Importar / Exportar» de cada listado; antes «Subir planilla», Q-43, [docs/planillas](../planillas/README.md)).
 > - Lo que crea la planilla no queda vinculado al sistema anterior: no tiene `RegistrosOrigen`. Para un importador posterior es un registro «sin vínculo».
 > - Por eso, si se importa después de cargar por planilla, cada código, documento o CUIT real que ya existe es un conflicto y no se importa, y tampoco lo que depende de él (por ejemplo, los productos de una categoría en conflicto).
 > - Y los proveedores con CUIT provisional se crean otra vez, duplicados: el CUIT provisional no es una clave.
-> - Al revés sí se puede: después de importar, «Subir planilla» encuentra cada registro por su código, su documento o su CUIT real y lo cambia. Un proveedor que quedó con el CUIT provisional se cambia desde la planilla de lo filtrado, en su fila, con su Id: una fila sin Id lo crearía de nuevo.
+> - Al revés sí se puede: después de importar, «Importar planilla» encuentra cada registro por su código, su documento o su CUIT real y lo cambia. Un proveedor que quedó con el CUIT provisional se cambia desde la planilla de lo filtrado, en su fila, con su Id: una fila sin Id lo crearía de nuevo.
 
 ## Piezas
 

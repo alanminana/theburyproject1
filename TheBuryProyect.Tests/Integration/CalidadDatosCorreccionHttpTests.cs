@@ -461,7 +461,7 @@ public class CalidadDatosCorreccionHttpTests : IClassFixture<CustomWebApplicatio
     [Fact]
     public async Task Productos_LaCorreccionYaNoTraeCostoNiPrecio()
     {
-        // Q-11.3 (T5): el costo y el precio salen de esta planilla; se cambian con la planilla de precios (Planillas de productos).
+        // Q-11.3 (T5): el costo y el precio salen de esta planilla; se cambian con la planilla de precios (Productos › Importar / Exportar › Importar precios).
         await _factory.SeedUserWithCalidadCorregirAsync();
         var producto = await ProductoSinCostoAsync("Costoqa heladera");
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);

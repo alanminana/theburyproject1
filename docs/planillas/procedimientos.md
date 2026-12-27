@@ -2,13 +2,15 @@
 
 Qué son, permisos y garantías: [README.md](README.md). Cada columna de cada planilla: [diccionario-columnas.md](diccionario-columnas.md).
 
+Todo empieza en el listado de cada maestro, con el botón **«Importar / Exportar»**. El **«?»** que está al lado explica qué columnas se pueden cambiar y cuáles hacen falta para crear. Cada ventana muestra «Tus últimas planillas» (las cinco más recientes), con «Ver» para volver a la vista previa o deshacer.
+
 ## Bajar la planilla
 
 **Productos:**
 
 1. En Productos, filtrar el listado: búsqueda, categoría, marca, lista, estado.
-2. Tocar «Planillas» y después «Cambiar precios».
-3. Elegir Excel o CSV. La planilla trae los productos de ese filtro, hasta 5.000.
+2. Tocar «Importar / Exportar» y después «Importar precios…».
+3. En la ventana, tocar «Lo que ves en la lista, en Excel» (o «o en CSV»). La planilla trae los productos de ese filtro, hasta 5.000.
 
 **Una lista:**
 
@@ -21,7 +23,7 @@ Qué son, permisos y garantías: [README.md](README.md). Cada columna de cada pl
 
 1. En la hoja «Datos», escribir solo en «Costo nuevo» y «Precio nuevo». Una celda vacía no cambia nada, y las filas que no se cambian se pueden borrar.
 2. En «Costo nuevo» va el costo con IVA. El envío, las percepciones y los otros costos del producto se le suman solos.
-3. Guardar el archivo y subirlo en la misma pantalla.
+3. Guardar el archivo y subirlo en la misma ventana («Importar precios…»): elegir el archivo y tocar «Subir y revisar».
 4. Revisar la vista previa: qué cambia en cada producto, el margen nuevo y los avisos (por ejemplo, un precio por debajo del costo).
 5. Tocar «Aplicar» y confirmar. Se aplica todo junto o nada.
 6. Si algo no convence, tocar «Descartar la planilla». No cambia nada.
@@ -38,7 +40,7 @@ Qué son, permisos y garantías: [README.md](README.md). Cada columna de cada pl
 
 ## Deshacer una planilla de precios de productos
 
-1. Abrir la planilla aplicada: desde «Cambiar precios», en «Tus planillas anteriores».
+1. Abrir la planilla aplicada: en Productos, «Importar / Exportar» › «Importar precios…», en «Tus últimas planillas», tocar «Ver».
 2. Tocar «Deshacer la planilla» y confirmar. Vuelven el costo y el precio de todos los productos de la planilla. El botón aparece solo con «Revertir cambio» de Precios.
 3. Si alguno cambió después, no se deshace nada. El mensaje nombra hasta cinco de esos productos, y hay que corregirlos a mano. No hay deshacer parcial.
 4. Una planilla deshecha queda como «Deshecha» en su pantalla. En la lista de planillas anteriores se sigue viendo como «Aplicada».
@@ -47,16 +49,16 @@ Qué son, permisos y garantías: [README.md](README.md). Cada columna de cada pl
 
 Sirve para cargar o cambiar muchos clientes, proveedores, productos, categorías o marcas de una vez. La misma planilla **crea los que no están y cambia los que ya están**.
 
-1. **Bajar la planilla.** Entrar a las Planillas del maestro (por ejemplo, Clientes › Planillas). En la tarjeta «Subir planilla»:
-   - para cambiar los que ya están, filtrar antes el listado y tocar «Bajar lo filtrado en Excel» (o «en CSV»). Trae esos registros, hasta 5.000.
-     Categorías y marcas no se filtran: el botón dice «Bajar todas en Excel» y trae todas;
-   - para cargar nuevos, tocar «Bajar la planilla vacía en Excel» (o «en CSV»).
+1. **Bajar la planilla.** En el listado del maestro (por ejemplo, Clientes):
+   - para cambiar los que ya están, filtrar antes el listado y tocar «Importar / Exportar» › «Exportar a Excel» (o «Exportar en CSV»). Trae esos registros, hasta 5.000. Es lo mismo que «Lo que ves en la lista, en Excel» dentro de la ventana «Importar planilla…».
+     Categorías y marcas no se filtran: trae todas;
+   - para cargar nuevos, tocar «Importar / Exportar» › «Importar planilla…» y, en la ventana, «Vacía, para cargar nuevos» (o «o en CSV»).
 2. **Completarla.**
    - Para cambiar un registro, escribir lo nuevo en su fila. Una celda vacía no cambia nada. Las filas que no se cambian se pueden borrar.
-   - Para crear uno, escribirlo en una fila nueva, con el «Id» vacío. La tarjeta y la hoja «Instrucciones» dicen qué columnas son obligatorias para crear; la hoja «Listas válidas» trae los códigos que se pueden usar (categorías, marcas, alícuotas, tipos de documento, condiciones frente al IVA).
+   - Para crear uno, escribirlo en una fila nueva, con el «Id» vacío. El «?» («¿Qué columnas?» en la ventana) y la hoja «Instrucciones» dicen qué columnas son obligatorias para crear; la hoja «Listas válidas» trae los códigos que se pueden usar (categorías, marcas, alícuotas, tipos de documento, condiciones frente al IVA).
    - No agregar, quitar ni mover columnas, y no tocar el «Id» ni «Control (no modificar)».
    - Una fila sin Id se busca por su código, por su tipo y número de documento o por su CUIT real: si ya está en el ERP, lo cambia; si no, lo crea.
-3. **Subirla.** En la misma tarjeta, elegir el archivo y tocar «Subir planilla». Todavía no cambia nada.
+3. **Subirla.** En «Importar / Exportar» › «Importar planilla…», elegir el archivo y tocar «Subir y revisar». Todavía no cambia nada. Si falta el archivo o la planilla no es la que corresponde, la ventana vuelve a abrirse con el motivo junto al campo.
 4. **Revisar la vista previa.** Arriba dice cuántos se crean, cuántos cambian, cuántos quedan igual, cuántas filas tienen errores y cuántas tienen un aviso. Abajo, «Con errores» explica qué corregir en cada fila, «Qué se va a crear» muestra los nuevos y «Qué va a cambiar» muestra el dato de antes y el de después.
 5. **Si hay filas con error, no se aplica nada**, porque la planilla va toda junta. Para corregirlas:
    - tocar «Bajar las filas con error en Excel» (o «en CSV»). Trae solo esas filas, como se escribieron, y al final la columna «Qué hay que corregir»;
@@ -64,7 +66,7 @@ Sirve para cargar o cambiar muchos clientes, proveedores, productos, categorías
    - también se pueden corregir las filas bajadas, pegarles las filas que estaban bien y subir esa planilla (la última columna no se lee).
 6. **Aplicar.** Con todo bien, tocar «Aplicar la planilla» y confirmar. Se crea y se cambia todo junto. Si entre la vista previa y «Aplicar» algo cambió (otra persona tocó uno de esos registros, o creó a mano un código de la planilla), no se aplica nada y cada fila dice el motivo: hay que subirla de nuevo.
 7. **Descartar.** Si algo no convence antes de aplicar, tocar «Descartar la planilla». No cambia nada.
-8. **Deshacer**, si hace falta, desde «Tus planillas anteriores» (ver «Deshacer «Subir planilla»», más abajo).
+8. **Deshacer**, si hace falta, desde «Tus últimas planillas» (ver «Deshacer «Subir planilla»», más abajo). «Volver a Clientes» (o al listado que corresponda) lleva de la vista previa al listado.
 
 **Datos que todavía no tenés (provisionales).** Al crear, la planilla igual carga el registro con un valor provisional y la fila lo avisa:
 - un proveedor sin CUIT queda con el CUIT 00000000000;
@@ -77,8 +79,8 @@ Calidad de datos los marca para completarlos después. Mientras tanto, a un clie
 
 **Lo que esta planilla no cambia en lo que ya existe:**
 - el código y el documento: se corrigen desde la pantalla del registro;
-- el costo, el precio de venta y la alícuota de los productos: **se cambian con la planilla de precios** (Productos › Planillas › «Cambiar precios»);
-- el stock: se carga con «Cargar el stock»;
+- el costo, el precio de venta y la alícuota de los productos: **se cambian con la planilla de precios** (Inventario › Productos › «Importar / Exportar» › «Importar precios…»);
+- el stock: se carga con «Importar stock contado…»;
 - «Requiere número de serie», la categoría padre y el CUIL/CUIT del cliente: solo cuentan al crear.
 
 Si una fila que cambia trae otro valor en esas columnas, la vista previa lo avisa y no lo cambia.
@@ -91,7 +93,7 @@ Si una fila que cambia trae otro valor en esas columnas, la vista previa lo avis
 
 1. Cargar los maestros en este orden: categorías, marcas, proveedores, productos y clientes. Los productos usan los códigos de las categorías y de las marcas, por eso van antes. Una subcategoría puede ir en la misma planilla que su categoría principal.
 2. Para cada maestro, bajar la planilla vacía, completarla, subirla y aplicarla. Si son más de 1.000 filas, en varias planillas (ver abajo).
-3. Al final, cargar el stock con «Cargar el stock»: la planilla deja el stock de los productos en 0.
+3. Al final, cargar el stock con «Importar stock contado…»: la planilla deja el stock de los productos en 0.
 
 **Planillas grandes: de a 1.000 filas y sin nadie usando el sistema.** Medido en SQL Server con 3.334 clientes (Q-38, `PlanillaUnicaRendimientoSqlServerTests`):
 
@@ -107,26 +109,26 @@ Una planilla del uso diario, de decenas de filas, tarda unos segundos y no frena
 
 ## Deshacer «Subir planilla»
 
-1. Abrir la planilla aplicada desde «Tus planillas anteriores» (columna «Planilla»: Subir planilla).
+1. Abrir la planilla aplicada: en el listado, «Importar / Exportar» › «Importar planilla…», en «Tus últimas planillas», tocar «Ver».
 2. Tocar «Deshacer la planilla» y confirmar. Lo que la planilla cambió vuelve a los datos de antes y lo que creó se da de baja, todo junto. El botón aparece solo con los permisos de lo que hizo la planilla: «Eliminar» del maestro si creó, y el de editar si cambió.
 3. Si algo creado ya se usó (una venta, una compra, stock, un crédito, productos de una categoría o marca…) o si alguien cambió después algo de lo cambiado, no se deshace nada. La alerta de stock agotado que el sistema genera solo para un producto nuevo no cuenta como uso. La pantalla lista cada fila que lo impide y por qué. Lo usado se da de baja desde su pantalla, si corresponde; lo cambiado después se corrige a mano. Después se puede volver a intentar.
-4. Una planilla deshecha queda «Deshecha», en su pantalla y en «Tus planillas anteriores».
+4. Una planilla deshecha queda «Deshecha», en su pantalla y en «Tus últimas planillas».
 
 ## Deshacer las planillas de antes («Dar de alta» y «Cambiar datos»)
 
-Las planillas que se subieron antes de «Subir planilla» se siguen abriendo desde «Tus planillas anteriores» (columna «Planilla»: Dar de alta o Cambiar datos), y se deshacen como antes, todo junto o nada:
+Las planillas que se subieron antes de «Subir planilla» se siguen abriendo desde «Tus últimas planillas» de la ventana «Importar planilla…» (dicen «Dar de alta» o «Cambiar datos»), y se deshacen como antes, todo junto o nada:
 
 - **Dar de alta:** se da de baja todo lo que creó la planilla. El botón aparece solo con «Eliminar» del maestro. Si alguno ya se usó, no se da de baja nada y la pantalla lista cada registro que lo impide.
 - **Cambiar datos:** cada registro vuelve a los datos que tenía antes de la planilla. Si alguna fila cambió después (otra persona, otra planilla o el formulario), no vuelve ninguna: la pantalla lista las filas y las columnas que cambiaron, para corregirlas a mano.
 
 ## Cargar el stock contado
 
-1. En Productos, filtrar el listado si hace falta (por ejemplo, por categoría, para contar por sectores). Tocar «Planillas» y después «Cargar el stock».
-2. Descargar la planilla en Excel o CSV. Trae los productos activos de ese filtro con su stock de hoy.
+1. En Productos, filtrar el listado si hace falta (por ejemplo, por categoría, para contar por sectores). Tocar «Importar / Exportar» y después «Importar stock contado…».
+2. En la ventana, tocar «Lo que ves en la lista, en Excel» (o «o en CSV»). Trae los productos activos de ese filtro con su stock de hoy.
 3. Escribir en «Stock contado» cuántas unidades se contaron de cada producto: un número entero, sin puntos ni comas. Si no hay ninguno, 0. Dejar vacíos los que no se contaron.
-4. Subir el archivo. La vista previa muestra, por producto, el stock de hoy, el contado y la diferencia, cuántas unidades se suman y se restan en total y cuántos productos piden número de serie.
+4. Elegir el archivo y tocar «Subir y revisar». La vista previa muestra, por producto, el stock de hoy, el contado y la diferencia, cuántas unidades se suman y se restan en total y cuántos productos piden número de serie.
 5. Tocar «Cargar el stock de N productos» y confirmar. Las filas con errores no se cargan; las demás, sí.
-6. Para volver atrás: abrir la planilla desde «Tus planillas anteriores» y tocar «Deshacer la planilla». Los productos que tuvieron otro movimiento después no se deshacen y quedan listados.
+6. Para volver atrás: abrir la planilla desde «Tus últimas planillas» de la misma ventana («Ver») y tocar «Deshacer la planilla». Los productos que tuvieron otro movimiento después no se deshacen y quedan listados.
 
 | Mensaje | Qué pasó | Qué hacer |
 |---|---|---|
@@ -167,9 +169,9 @@ Las planillas que se subieron antes de «Subir planilla» se siguen abriendo des
 
 | Mensaje | Qué pasó | Qué hacer |
 |---|---|---|
-| «Elegí el archivo de la planilla.» | Se tocó «Subir planilla» sin elegir el archivo | Elegir el archivo y subirlo |
+| «Elegí el archivo de la planilla.» | Se tocó «Subir y revisar» sin elegir el archivo | Elegir el archivo y subirlo |
 | «Las columnas no coinciden con la planilla…» | Se agregaron, quitaron o movieron columnas, o se guardó en otro formato | Bajar la planilla de nuevo; guardarla como Excel o como CSV separado por punto y coma |
-| «Es la planilla de antes: bajá la nueva desde esta pantalla.» | Es una planilla «Cambiar datos» o «Dar de alta» bajada antes del cambio | Bajar la planilla nueva (lo filtrado o vacía) y pasar ahí los datos |
+| «Es la planilla de antes: bajá la nueva en el paso 1 y pasale tus datos.» | Es una planilla «Cambiar datos» o «Dar de alta» bajada antes del cambio | Bajar la planilla nueva (lo filtrado o vacía) y pasar ahí los datos |
 | «Esta planilla es de …: subila desde …» / «Es la planilla de antes, de …» | Se subió en las Planillas de otro maestro | Subirla donde dice el mensaje |
 | «La planilla no tiene filas…» | Solo trae el encabezado | Escribir un registro por fila, desde la fila 2 |
 | «Es obligatoria.» | En una fila que crea falta una columna obligatoria | Completarla. Si la fila tenía que cambiar uno que ya está, revisar su código, su documento o su CUIT |
@@ -183,7 +185,7 @@ Las planillas que se subieron antes de «Subir planilla» se siguen abriendo des
 | «No es un CUIT válido: revisá los números y el dígito verificador.» / «El CUIT tiene 11 números.» | CUIT mal escrito | Corregirlo. Si todavía no se sabe, dejarlo vacío: el proveedor se crea con el CUIT provisional |
 | «Escribí Activo o Inactivo (también SI o NO).» | Otro valor en «Estado» | Corregirlo |
 | «Es obligatoria en un producto activo. Para crearlo sin precio, escribí «Inactivo» en «Estado».» | Un producto nuevo, activo y sin precio de venta | Escribir el precio, o crearlo inactivo |
-| «Estado: el producto no tiene precio de venta. Cargale el precio antes de volver a venderlo.» | Se quiso activar un producto que no tiene precio | Cargarle el precio con «Cambiar precios» y después activarlo |
+| «Estado: el producto no tiene precio de venta. Cargale el precio antes de volver a venderlo.» | Se quiso activar un producto que no tiene precio | Cargarle el precio con «Importar precios…» y después activarlo |
 | «Tu rol no permite crear …: esta fila no está en el ERP…» / «Tu rol no permite editar …: esta fila cambia uno que ya existe.» | El rol no tiene el permiso de lo que hace esa fila | Quitar la fila o pedirle el permiso a un administrador |
 | «No hay una categoría con el código …» / «No hay una marca…» / «No hay una alícuota de IVA activa…» | Un código que no está en «Listas válidas» | Usar uno de la lista |
 | «… es una subcategoría…» / «La subcategoría … no es de la categoría …» | Categoría y subcategoría cruzadas | Poner la categoría principal y su subcategoría |

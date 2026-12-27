@@ -659,7 +659,8 @@ planilla de stock. Sin stock no se vende.
 
 - Importación en el servidor: [importacion-maestros/procedimientos.md](importacion-maestros/procedimientos.md), «En el servidor (Docker)».
   Hace falta `sudo apt install -y p7zip-full` para abrir el paquete.
-- Stock: [«Cargar el stock contado»](planillas/procedimientos.md#cargar-el-stock-contado).
+- Stock: [«Cargar el stock contado»](planillas/procedimientos.md#cargar-el-stock-contado), desde Inventario › Productos › «Importar / Exportar» ›
+  «Importar stock contado…».
 
 **Salió bien si:** los diagnósticos de unidades y documentos y los invariantes financieros dan 0.
 
