@@ -43,20 +43,25 @@ public class PlanillaUnicaRendimientoTests
         return char.ToUpperInvariant(texto[0]) + texto[1..];
     }
 
+    /// <summary>
+    /// La planilla única de <paramref name="cantidad"/> clientes sintéticos (DNI desde 50.000.000), todos en
+    /// <paramref name="localidad"/>. Uno de cada tres, sin domicilio ni condición (quedan los provisionales), como la carga real. La usa
+    /// también la medición en SQL Server (<c>PlanillaUnicaRendimientoSqlServerTests</c>).
+    /// </summary>
+    internal static byte[] PlanillaDeClientes(int cantidad, string localidad) =>
+        PlanillaUnicaPrueba.Csv(EntidadMaestra.Cliente, Enumerable.Range(0, cantidad).Select(i => (IReadOnlyList<string>)Fila(EntidadMaestra.Cliente,
+            ("TipoDocumento", "DNI"), ("NumeroDocumento", (50_000_000 + i).ToString()), ("Apellido", Letras(i)), ("Nombre", "Persona"),
+            ("Domicilio", i % 3 == 0 ? "" : $"Calle {i} 100"), ("Localidad", localidad), ("Telefono", $"02226 4{i:D5}"),
+            ("CondicionIva", i % 3 == 0 ? "" : "Consumidor Final"))).ToArray());
+
     [PlanillaUnicaRendimientoFact]
     public async Task TresMilClientes_VistaPreviaYAplicar_TardanMenosDeUnMinutoPorPaso()
     {
         // Sin IClassFixture: xUnit crearía la base aunque la medición esté omitida.
         await using var factory = new CustomWebApplicationFactory();
         var p = new PlanillaUnicaPrueba(factory);
-        var documentos = Enumerable.Range(0, Clientes).Select(i => (50_000_000 + i).ToString()).ToList();
-        string[] Cliente(int i, string localidad) => Fila(EntidadMaestra.Cliente,
-            ("TipoDocumento", "DNI"), ("NumeroDocumento", documentos[i]), ("Apellido", Letras(i)), ("Nombre", "Persona"),
-            // Uno de cada tres, sin domicilio ni condición (quedan los provisionales), como la carga real.
-            ("Domicilio", i % 3 == 0 ? "" : $"Calle {i} 100"), ("Localidad", localidad), ("Telefono", $"02226 4{i:D5}"),
-            ("CondicionIva", i % 3 == 0 ? "" : "Consumidor Final"));
-        var inicial = PlanillaUnicaPrueba.Csv(EntidadMaestra.Cliente, Enumerable.Range(0, Clientes).Select(i => Cliente(i, "Ciudad")).ToArray());
-        var cambio = PlanillaUnicaPrueba.Csv(EntidadMaestra.Cliente, Enumerable.Range(0, Clientes).Select(i => Cliente(i, "Otra ciudad")).ToArray());
+        var inicial = PlanillaDeClientes(Clientes, "Ciudad");
+        var cambio = PlanillaDeClientes(Clientes, "Otra ciudad");
         _salida.WriteLine($"Archivo: {Clientes:N0} filas, {inicial.Length / 1024:N0} KB.");
 
         var tiempos = new List<(string Paso, TimeSpan Tiempo)>();
