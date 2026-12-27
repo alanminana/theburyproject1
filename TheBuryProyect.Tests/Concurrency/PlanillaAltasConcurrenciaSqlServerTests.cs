@@ -7,6 +7,7 @@ using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
 using TheBuryProject.Services.ImportacionMaestros;
+using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Planillas;
 using TheBuryProject.Tests.Helpers;
 using Xunit;
@@ -21,6 +22,15 @@ namespace TheBuryProject.Tests.Concurrency;
 //    cuando este confirma, ya no la encuentra pendiente. Cada registro se crea una sola vez.
 //  - [PLA-C-03] Dos planillas con el mismo archivo, aplicadas a la vez: una crea y la otra no crea nada (el índice único del
 //    código frena la segunda en SQL Server, con o sin RCSI).
+// PLA-C-02/03 prueban el camino de «Dar de alta», que sigue para las planillas de altas que ya se subieron. La pantalla usa la
+// planilla única («Subir planilla», Q-43), que crea y modifica en la misma transacción:
+//  - [PLA-U-01] Dos «Aplicar» simultáneos de la misma planilla (una fila que crea y una que modifica): se aplica una sola vez.
+//  - [PLA-U-02] Dos planillas que crean el mismo código a la vez: una crea; la otra no aplica nada y, subida otra vez, queda en
+//    conflicto (el índice único del código frena su alta en SQL Server).
+//  - [PLA-U-03] Lo mismo con el CUIT real de un proveedor (índice único filtrado: el provisional queda fuera).
+//  - [PLA-U-04] «Aplicar» mientras otro usuario edita uno de sus registros: espera, ve el cambio, queda en conflicto y no aplica
+//    nada (ni las otras filas que modificaban ni las que creaban).
+//  - [PLA-U-05] «Deshacer» mientras alguien usa lo que la planilla creó (un producto nuevo en la categoría creada): no deshace nada.
 //
 // Mismo gate que los demas harness: QA_RELEASE_TURNO=1 + QA_FIN_CONC_SQL con catalogo "qa_fin_conc*".
 // ---------------------------------------------------------------------------------------------
@@ -190,5 +200,239 @@ public class PlanillaAltasConcurrenciaSqlServerTests : IClassFixture<PlanillaAlt
         Assert.Equal(2, await LeerAsync(db => db.ImportacionLoteItems.CountAsync(i => i.ImportacionLoteId == primeraPlanilla
             && (i.Accion == AccionImportacionItem.Conflicto || i.Accion == AccionImportacionItem.Error))));
         Assert.Equal(EstadoImportacionLote.Simulado, await EstadoAsync(primeraPlanilla));
+    }
+
+    // ---- Planilla única («Subir planilla», Q-43) --------------------------------------------------------------------------
+
+    private const string MensajeUnicaFallida = "No se pudo aplicar la planilla y no se cambió nada. Intentá de nuevo en unos minutos.";
+    private const string CambioUnaFila = "Desde la vista previa cambió algo: una fila ya no se puede aplicar.";
+
+    private PlanillaUnicaPrueba Unica => new(() => _fx.Services);
+
+    /// <summary>Sube la planilla única con esas filas (desde la fila 2) y devuelve el Id de su vista previa, lista para aplicar.</summary>
+    private async Task<int> SubirUnicaAsync(EntidadMaestra entidad, params IReadOnlyList<string>[] filas)
+    {
+        var p = Unica;
+        var (loteId, error) = await p.SubirAsync(entidad, PlanillaUnicaPrueba.Csv(entidad, filas));
+        Assert.True(loteId != null, error);
+        var vista = await p.VerAsync(loteId!.Value);
+        Assert.True(vista.SePuedeAplicar, string.Join(" | ", vista.Altas.SelectMany(a => a.Errores).Select(e => e.Texto)
+            .Concat(vista.Modificaciones.Select(m => m.Mensaje ?? string.Empty))));
+        return loteId.Value;
+    }
+
+    private async Task<(ImportacionLote? Lote, string? Error)> AplicarUnicaAsync(int loteId, GatePlan? compuerta = null)
+    {
+        ConcGateInterceptor.Plan.Value = compuerta;
+        try
+        {
+            return await Unica.AplicarAsync(loteId);
+        }
+        finally
+        {
+            ConcGateInterceptor.Plan.Value = null;
+        }
+    }
+
+    private Task<string> NombreCategoriaAsync(int id) =>
+        LeerAsync(db => db.Categorias.IgnoreQueryFilters().Where(c => c.Id == id).Select(c => c.Nombre).SingleAsync());
+
+    private Task<int> AplicadasAsync(int loteId) =>
+        LeerAsync(db => db.ImportacionLoteItems.CountAsync(i => i.ImportacionLoteId == loteId && i.Aplicado));
+
+    [SqlServerConcFact(DisplayName = "T6 [PLA-U-01] planilla unica: dos «Aplicar» simultaneos de la misma planilla: se aplica una sola vez")]
+    public async Task Unica_Dos_Aplicar_Simultaneos_Se_Aplica_Una_Sola_Vez()
+    {
+        var p = Unica;
+        var existente = await p.CategoriaAsync();
+        var nueva = Codigo();
+        var bajada = (await p.BajarAsync(EntidadMaestra.Categoria, existente.Id)).Single();
+        var loteId = await SubirUnicaAsync(EntidadMaestra.Categoria,
+            PlanillaUnicaPrueba.Con(EntidadMaestra.Categoria, bajada, ("Nombre", "Cambiada " + nueva)),
+            PlanillaUnicaPrueba.Fila(EntidadMaestra.Categoria, ("Codigo", nueva), ("Nombre", "Cat " + nueva)));
+
+        // El primero se detiene con la planilla tomada y la modificación hecha, dentro de su transacción, antes de crear la categoría.
+        var compuerta = AlCrearCategoria("pla-u-aplicar");
+        var primero = Task.Run(() => AplicarUnicaAsync(loteId, compuerta));
+        await compuerta.Reached.Task.WaitAsync(TimeSpan.FromSeconds(60));
+
+        var segundo = Task.Run(() => AplicarUnicaAsync(loteId));
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        Assert.False(segundo.IsCompleted, "El segundo «Aplicar» tenía que esperar la planilla tomada por el primero.");
+
+        compuerta.Release.TrySetResult();
+        var resultados = await Task.WhenAll(primero, segundo).WaitAsync(TimeSpan.FromSeconds(90));
+
+        Assert.True(resultados[0].Lote is { Creados: 1, Modificados: 1 }, resultados[0].Error);
+        Assert.Null(resultados[1].Lote);
+        Assert.Equal(PrecioService.MensajePlanillaYaUsada, resultados[1].Error);
+        Assert.Equal(1, await CategoriasAsync(nueva));
+        Assert.Equal("Cambiada " + nueva, await NombreCategoriaAsync(existente.Id));
+        Assert.Equal(EstadoImportacionLote.Aplicado, await EstadoAsync(loteId));
+        Assert.Equal(2, await AplicadasAsync(loteId));
+    }
+
+    /// <summary>
+    /// Dos planillas que crean el mismo registro, aplicadas a la vez. La primera se detiene justo antes de crearlo (ya controló que su
+    /// clave no existía) y la segunda lo crea y confirma mientras tanto. Al seguir, la primera choca con el índice único de SQL Server:
+    /// no aplica nada (tampoco su otra fila) y la planilla sigue sin aplicar. Aplicada otra vez, con los datos de hoy, la fila repetida
+    /// queda en conflicto («cambió desde la vista previa») y sigue sin aplicar nada.
+    /// </summary>
+    private async Task DosPlanillasConLaMismaClaveAsync(
+        EntidadMaestra entidad, string tabla, IReadOnlyList<string> repetida, IReadOnlyList<string> propia,
+        Func<AppDbContext, Task<int>> cuantasRepetida, Func<AppDbContext, Task<int>> cuantasPropia)
+    {
+        var primera = await SubirUnicaAsync(entidad, repetida, propia); // fila 2: la repetida; fila 3: la que es solo suya
+        var segunda = await SubirUnicaAsync(entidad, repetida);
+
+        var compuerta = new GatePlan("pla-u-" + tabla, sql => sql.Contains($"INSERT INTO [{tabla}]") || sql.Contains($"MERGE [{tabla}]"));
+        var aplicarPrimera = Task.Run(() => AplicarUnicaAsync(primera, compuerta));
+        await compuerta.Reached.Task.WaitAsync(TimeSpan.FromSeconds(60));
+        var (lote, error) = await Task.Run(() => AplicarUnicaAsync(segunda)).WaitAsync(TimeSpan.FromSeconds(60));
+        Assert.True(lote is { Creados: 1 }, error);
+
+        compuerta.Release.TrySetResult();
+        var resultado = await aplicarPrimera.WaitAsync(TimeSpan.FromSeconds(90));
+        Assert.Null(resultado.Lote);
+        Assert.Equal(MensajeUnicaFallida, resultado.Error);
+        Assert.Equal(1, await LeerAsync(cuantasRepetida));
+        Assert.Equal(0, await LeerAsync(cuantasPropia));
+        Assert.Equal(EstadoImportacionLote.Simulado, await EstadoAsync(primera));
+        Assert.Equal(0, await AplicadasAsync(primera));
+
+        (lote, error) = await AplicarUnicaAsync(primera);
+        Assert.Null(lote);
+        Assert.StartsWith(CambioUnaFila, error);
+        var fila = Assert.Single((await Unica.VerAsync(primera)).Altas, a => a.Fila == 2);
+        Assert.Equal(AccionImportacionItem.Conflicto, fila.Accion);
+        Assert.Contains(fila.Errores, e => e.Mensaje == PlanillaService.MensajeCambioDesdeVistaPrevia);
+        Assert.Equal(1, await LeerAsync(cuantasRepetida));
+        Assert.Equal(0, await LeerAsync(cuantasPropia));
+        Assert.Equal(EstadoImportacionLote.Simulado, await EstadoAsync(primera));
+        Assert.Equal(0, await AplicadasAsync(primera));
+    }
+
+    [SqlServerConcFact(DisplayName = "T6 [PLA-U-02] planilla unica: dos planillas que crean el mismo codigo a la vez: una crea y la otra queda en conflicto sin aplicar nada")]
+    public async Task Unica_Dos_Planillas_Con_El_Mismo_Codigo_Una_Sola_Entra()
+    {
+        var (repetido, propio) = (Codigo(), Codigo());
+        await DosPlanillasConLaMismaClaveAsync(EntidadMaestra.Categoria, "Categorias",
+            PlanillaUnicaPrueba.Fila(EntidadMaestra.Categoria, ("Codigo", repetido), ("Nombre", "Cat " + repetido)),
+            PlanillaUnicaPrueba.Fila(EntidadMaestra.Categoria, ("Codigo", propio), ("Nombre", "Cat " + propio)),
+            db => db.Categorias.CountAsync(c => c.Codigo == repetido && !c.IsDeleted),
+            db => db.Categorias.IgnoreQueryFilters().CountAsync(c => c.Codigo == propio));
+    }
+
+    [SqlServerConcFact(DisplayName = "T6 [PLA-U-03] planilla unica: dos planillas que crean el mismo CUIT real a la vez: una crea y la otra queda en conflicto sin aplicar nada")]
+    public async Task Unica_Dos_Planillas_Con_El_Mismo_Cuit_Real_Una_Sola_Entra()
+    {
+        var (repetido, propio) = ("Repetido " + Codigo() + " SA", "Propio " + Codigo() + " SA");
+        await DosPlanillasConLaMismaClaveAsync(EntidadMaestra.Proveedor, "Proveedores",
+            PlanillaUnicaPrueba.Fila(EntidadMaestra.Proveedor, ("Cuit", PlanillaUnicaPrueba.CuitValido()), ("RazonSocial", repetido)),
+            PlanillaUnicaPrueba.Fila(EntidadMaestra.Proveedor, ("Cuit", PlanillaUnicaPrueba.CuitValido()), ("RazonSocial", propio)),
+            db => db.Proveedores.CountAsync(x => x.RazonSocial == repetido && !x.IsDeleted),
+            db => db.Proveedores.IgnoreQueryFilters().CountAsync(x => x.RazonSocial == propio));
+    }
+
+    [SqlServerConcFact(DisplayName = "T6 [PLA-U-04] planilla unica: «Aplicar» mientras otro usuario edita el mismo registro: conflicto y no se aplica nada")]
+    public async Task Unica_Aplicar_Mientras_Otro_Edita_El_Mismo_Registro_No_Aplica_Nada()
+    {
+        var p = Unica;
+        var (porClave, editada) = (await p.CategoriaAsync(), await p.CategoriaAsync());
+        var nombreAntes = porClave.Nombre;
+        var nueva = Codigo();
+        var bajada = (await p.BajarAsync(EntidadMaestra.Categoria, editada.Id)).Single();
+        var loteId = await SubirUnicaAsync(EntidadMaestra.Categoria,
+            PlanillaUnicaPrueba.Fila(EntidadMaestra.Categoria, ("Codigo", porClave.Codigo), ("Nombre", "Por clave " + nueva)),
+            PlanillaUnicaPrueba.Con(EntidadMaestra.Categoria, bajada, ("Nombre", "Por la planilla " + nueva)),
+            PlanillaUnicaPrueba.Fila(EntidadMaestra.Categoria, ("Codigo", nueva), ("Nombre", "Cat " + nueva)));
+
+        // Otro usuario guarda la categoría desde su pantalla (el servicio de siempre) y su transacción sigue abierta.
+        using var edicion = _fx.Services.CreateScope();
+        var db = edicion.ServiceProvider.GetRequiredService<AppDbContext>();
+        var tx = await db.Database.BeginTransactionAsync();
+        var cambio = await db.Categorias.AsNoTracking().SingleAsync(c => c.Id == editada.Id);
+        cambio.Nombre = "Editada a mano " + nueva;
+        await edicion.ServiceProvider.GetRequiredService<ICategoriaService>().UpdateAsync(cambio);
+
+        var aplicar = Task.Run(() => AplicarUnicaAsync(loteId));
+        await Task.Delay(TimeSpan.FromSeconds(2));
+        Assert.False(aplicar.IsCompleted, "«Aplicar» tenía que esperar la edición en curso del mismo registro.");
+
+        // Al confirmar, Calidad de datos revalida la categoría editada: puede esperar a que «Aplicar» termine (no al revés).
+        var confirmar = tx.CommitAsync();
+        var (lote, error) = await aplicar.WaitAsync(TimeSpan.FromSeconds(90));
+        await confirmar.WaitAsync(TimeSpan.FromSeconds(90));
+        await tx.DisposeAsync();
+
+        Assert.Null(lote);
+        Assert.Equal(CambioUnaFila + " No se aplicó nada: abajo está el motivo de cada una.", error);
+        Assert.Equal("Editada a mano " + nueva, await NombreCategoriaAsync(editada.Id));
+        Assert.Equal(nombreAntes, await NombreCategoriaAsync(porClave.Id));
+        Assert.Equal(0, await CategoriasAsync(nueva));
+        Assert.Equal(EstadoImportacionLote.Simulado, await EstadoAsync(loteId));
+        Assert.Equal(0, await AplicadasAsync(loteId));
+        var vista = await p.VerAsync(loteId);
+        var enConflicto = Assert.Single(vista.Modificaciones, m => m.Fila == 3);
+        // Sin RCSI, «Aplicar» espera para leerla y ve la versión nueva; con RCSI la lee de antes y lo frena la versión al guardar.
+        Assert.True(enConflicto.Accion is AccionImportacionItem.ConflictoVersion or AccionImportacionItem.Error,
+            $"{enConflicto.Accion}: {enConflicto.Mensaje}");
+        Assert.Contains("modific", enConflicto.Mensaje, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [SqlServerConcFact(DisplayName = "T6 [PLA-U-05] planilla unica: «Deshacer» mientras se usa lo que creo: no se deshace nada")]
+    public async Task Unica_Deshacer_Mientras_Se_Usa_Lo_Creado_No_Deshace_Nada()
+    {
+        var p = Unica;
+        var modificada = await p.CategoriaAsync();
+        var marca = await p.MarcaAsync();
+        var nueva = Codigo();
+        var bajada = (await p.BajarAsync(EntidadMaestra.Categoria, modificada.Id)).Single();
+        var loteId = await SubirUnicaAsync(EntidadMaestra.Categoria,
+            PlanillaUnicaPrueba.Con(EntidadMaestra.Categoria, bajada, ("Nombre", "Por la planilla " + nueva)),
+            PlanillaUnicaPrueba.Fila(EntidadMaestra.Categoria, ("Codigo", nueva), ("Nombre", "Cat " + nueva)));
+        var (aplicado, error) = await AplicarUnicaAsync(loteId);
+        Assert.True(aplicado is { Creados: 1, Modificados: 1 }, error);
+        var creada = await LeerAsync(db => db.Categorias.AsNoTracking().SingleAsync(c => c.Codigo == nueva));
+
+        // «Deshacer» se detiene con todo controlado (lo creado todavía sin usar) y lo modificado ya vuelto atrás, justo antes de dar de
+        // baja la categoría creada.
+        var compuerta = new GatePlan("pla-u-deshacer", sql => sql.Contains("UPDATE [Categorias]") && sql.Contains("[IsDeleted]"));
+        var deshacer = Task.Run(async () =>
+        {
+            ConcGateInterceptor.Plan.Value = compuerta;
+            try
+            {
+                return await p.DeshacerAsync(loteId);
+            }
+            finally
+            {
+                ConcGateInterceptor.Plan.Value = null;
+            }
+        });
+        await compuerta.Reached.Task.WaitAsync(TimeSpan.FromSeconds(60));
+
+        // Mientras tanto, otro usuario da de alta un producto en la categoría nueva. El producto queda guardado enseguida; la
+        // revalidación de Calidad de datos que sigue al guardado puede esperar a que «Deshacer» termine.
+        var producto = Codigo();
+        var uso = Task.Run(() => p.ProductoAsync(creada, marca, x => x.Codigo = producto));
+        var reloj = System.Diagnostics.Stopwatch.StartNew();
+        while (!await LeerAsync(db => db.Productos.AnyAsync(x => x.Codigo == producto)))
+        {
+            Assert.True(reloj.Elapsed < TimeSpan.FromSeconds(60) && !uso.IsFaulted, "El producto nuevo no se llegó a guardar.");
+            await Task.Delay(200);
+        }
+
+        compuerta.Release.TrySetResult();
+        var (exitoso, mensaje) = await deshacer.WaitAsync(TimeSpan.FromSeconds(90));
+        await uso.WaitAsync(TimeSpan.FromSeconds(90));
+
+        Assert.False(exitoso, mensaje);
+        Assert.StartsWith("No se deshizo: una fila no se puede deshacer", mensaje);
+        Assert.Equal(EstadoImportacionLote.Aplicado, await EstadoAsync(loteId));
+        Assert.False(await LeerAsync(db => db.Categorias.IgnoreQueryFilters().Where(c => c.Id == creada.Id).Select(c => c.IsDeleted).SingleAsync()));
+        Assert.Equal("Por la planilla " + nueva, await NombreCategoriaAsync(modificada.Id));
+        var bloqueo = Assert.Single((await p.VerAsync(loteId)).Deshacer!.Bloqueos);
+        Assert.Equal((3, "Ya se usó: tiene productos."), (bloqueo.Fila, bloqueo.Motivo));
     }
 }

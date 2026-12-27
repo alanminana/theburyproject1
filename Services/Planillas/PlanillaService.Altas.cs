@@ -528,7 +528,11 @@ namespace TheBuryProject.Services.Planillas
 
         /// <summary>
         /// Da de baja lo creado con el servicio del maestro, las subcategorías antes que sus principales (<see cref="OrdenDeBajaAsync"/>).
-        /// Lo que el servicio no deja dar de baja es un bloqueo (se siguen probando los demás, para listarlos todos).
+        /// Lo que el servicio no deja dar de baja es un bloqueo (se siguen probando los demás, para listarlos todos). Dado de baja todo,
+        /// vuelve a buscar los usos (<see cref="BloqueosDeCreadosAsync"/>): lo que se usó entre el primer control y la baja (un producto
+        /// nuevo en la categoría creada, una venta al cliente creado) también lo impide. Desde la baja, ese registro queda tomado por esta
+        /// transacción: lo que se guarde después espera a que termine y lo tiene que rechazar su propio servicio, como con la baja por
+        /// pantalla.
         /// </summary>
         private async Task<List<BloqueoDeshacer>> DarDeBajaCreadosAsync(EntidadMaestra entidad, Dictionary<int, int> filaDe, CancellationToken ct)
         {
@@ -548,6 +552,8 @@ namespace TheBuryProject.Services.Planillas
                     _db.ChangeTracker.Clear();
                 }
             }
+            if (bloqueos.Count == 0)
+                bloqueos.AddRange(await BloqueosDeCreadosAsync(entidad, filaDe, ct));
             return bloqueos;
         }
 

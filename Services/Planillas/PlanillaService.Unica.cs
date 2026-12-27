@@ -900,7 +900,9 @@ namespace TheBuryProject.Services.Planillas
             {
                 if (porItem.TryGetValue(item.Id, out var alta))
                 {
-                    item.Accion = AccionAlta(alta);
+                    // Una fila que crea y no tiene problemas, pero no se llegó a crear porque otra fila ya frenaba la planilla, sigue
+                    // para crear: no es una de las que «ya no se pueden aplicar».
+                    item.Accion = alta.Errores.Count == 0 && alta.Accion == null ? AccionImportacionItem.Crear : AccionAlta(alta);
                     item.Mensaje = Mensaje(alta.Errores.Concat(alta.Avisos).Select(e => e.Texto));
                     item.CambiosJson = JsonSerializer.Serialize(DetalleDeAlta(alta), Json);
                 }

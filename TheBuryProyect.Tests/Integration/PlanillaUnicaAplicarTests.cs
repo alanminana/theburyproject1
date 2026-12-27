@@ -259,6 +259,38 @@ public class PlanillaUnicaAplicarTests : IClassFixture<CustomWebApplicationFacto
         Assert.Equal(2, errores!.Filas.Count);
     }
 
+    /// <summary>
+    /// L9: una fila que crea y está bien no cuenta como rechazada cuando otra fila (una que modifica) frena la planilla: sigue para
+    /// crear, sin motivo, y no baja entre las filas con error. Antes quedaba como error, sin mensaje.
+    /// </summary>
+    [Fact]
+    public async Task SiUnaModificacionCambioDesdeLaVistaPrevia_LaFilaQueCreaYEstaBien_SigueParaCrear()
+    {
+        var marca = await _p.MarcaAsync();
+        var bajada = Assert.Single(await _p.BajarAsync(EntidadMaestra.Marca, marca.Id));
+        var nueva = Nuevo(EntidadMaestra.Marca);
+        var vista = await _p.PrepararAsync(EntidadMaestra.Marca,
+            Con(EntidadMaestra.Marca, bajada, ("Nombre", "Por Id " + Codigo(""))),
+            Fila(EntidadMaestra.Marca, nueva));
+        Assert.True(vista.SePuedeAplicar);
+        await _p.CambiarAsync(async db => (await db.Marcas.SingleAsync(m => m.Id == marca.Id)).Descripcion = "Cambiada a mano");
+
+        var (lote, error) = await _p.AplicarAsync(vista.Lote.Id);
+
+        Assert.Null(lote);
+        Assert.Equal("Desde la vista previa cambió algo: una fila ya no se puede aplicar. No se aplicó nada: abajo está el motivo de cada una.", error);
+        Assert.Equal(0, await _p.LeerAsync(db => db.Marcas.CountAsync(m => m.Codigo == nueva[0].Valor)));
+        var despues = await _p.VerAsync(vista.Lote.Id);
+        Assert.Equal(AccionImportacionItem.ConflictoVersion, Modifica(despues, 2).Accion);
+        var alta = Crea(despues, 3);
+        Assert.Equal(AccionImportacionItem.Crear, alta.Accion);
+        Assert.Empty(alta.Errores);
+        Assert.False(alta.Aplicado);
+        Assert.Equal((1, 1, 0), (despues.Lote.Creados, despues.Lote.Conflictos, despues.Lote.Errores));
+        var errores = await _p.ConServicioAsync(s => s.ErroresUnicaAsync(vista.Lote.Id, Usuario));
+        Assert.Single(errores!.Filas);
+    }
+
     // ---- Permisos, Estado, precios y stock ------------------------------------------------------------------------------
 
     [Fact]

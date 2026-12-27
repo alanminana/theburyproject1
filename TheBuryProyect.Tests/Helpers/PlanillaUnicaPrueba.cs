@@ -14,10 +14,14 @@ namespace TheBuryProject.Tests.Helpers;
 /// <summary>
 /// Q-43: lo común de las pruebas de servicio de la planilla única (SQLite, datos sintéticos). Arma los archivos (el CSV del ERP, con
 /// las celdas por su clave), baja, sube, aplica y lee, cada paso en su propio scope (como un pedido web), y crea los registros de
-/// partida directo en la base.
+/// partida directo en la base. Con <paramref name="servicios"/> sirve también para el host de SQL Server de las pruebas de concurrencia.
 /// </summary>
-internal sealed class PlanillaUnicaPrueba(CustomWebApplicationFactory factory)
+internal sealed class PlanillaUnicaPrueba(Func<IServiceProvider> servicios)
 {
+    public PlanillaUnicaPrueba(CustomWebApplicationFactory factory) : this(() => factory.Services)
+    {
+    }
+
     public const string Usuario = "planilla-unica";
     public static readonly PermisosPlanillaUnica Todos = new(Crear: true, Editar: true);
     private static int _seq;
@@ -74,13 +78,13 @@ internal sealed class PlanillaUnicaPrueba(CustomWebApplicationFactory factory)
 
     public async Task<T> ConServicioAsync<T>(Func<PlanillaService, Task<T>> paso)
     {
-        using var scope = factory.Services.CreateScope();
+        using var scope = servicios().CreateScope();
         return await paso(scope.ServiceProvider.GetRequiredService<PlanillaService>());
     }
 
     public async Task<T> LeerAsync<T>(Func<AppDbContext, Task<T>> consulta)
     {
-        using var scope = factory.Services.CreateScope();
+        using var scope = servicios().CreateScope();
         return await consulta(scope.ServiceProvider.GetRequiredService<AppDbContext>());
     }
 
@@ -118,7 +122,7 @@ internal sealed class PlanillaUnicaPrueba(CustomWebApplicationFactory factory)
     /// <summary>Un cambio hecho a mano (como desde la pantalla del maestro), en su propio scope.</summary>
     public async Task CambiarAsync(Func<AppDbContext, Task> cambio)
     {
-        using var scope = factory.Services.CreateScope();
+        using var scope = servicios().CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await cambio(db);
         await db.SaveChangesAsync();
@@ -128,7 +132,7 @@ internal sealed class PlanillaUnicaPrueba(CustomWebApplicationFactory factory)
 
     public async Task<T> GuardarAsync<T>(T registro) where T : class
     {
-        using var scope = factory.Services.CreateScope();
+        using var scope = servicios().CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         db.Add(registro);
         await db.SaveChangesAsync();
