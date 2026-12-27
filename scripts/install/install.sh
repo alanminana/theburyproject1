@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Instalador de TheBuryProject en un servidor (Linux, o WSL2 dentro de Windows). Deja el ERP corriendo con Docker.
 #
-#   scripts/install/install.sh --admin-email correo@dominio [--domain tbp] [--license community|commercial]
+#   scripts/install/install.sh --admin-email correo@dominio [--domain IP|nombre] [--license community|commercial]
 #                              [--automapper-key KEY] [--backup-dir /srv/bury-backups] [--admin-user admin]
 #                              [--image repo:tag] [--env-file RUTA] [--project theburyproject]
 #                              [--fiscal-v2-desde 2026-12-01T03:00:00Z]
@@ -17,12 +17,16 @@
 #
 #   --env-only   solo genera .env (sin docker; lo usa test-install.sh)      --no-deploy  deja todo listo pero no despliega
 #   --yes        no pide confirmacion
+#   --domain     direccion con la que los equipos entran al ERP (ERP_DOMAIN). Sin --domain, un .env NUEVO usa la IPv4 principal de este
+#                servidor (debe ser la IP reservada en el router); si no se puede detectar, se detiene. Un .env existente no se cambia nunca.
+#   --image      imagen ya cargada (p. ej. con scripts/install/imagen-cargar.sh): no se compila en el servidor
 # Nunca imprime secretos salvo la password inicial del administrador, UNA vez, justo cuando este run genera el .env.
 # Documentacion: docs/instalacion-servidor.md
 # shellcheck source=../deploy/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../deploy/lib.sh"
 
-DOMAIN="tbp"
+DOMAIN=""          # vacio = la IP del servidor, detectada al generar un .env nuevo (H-23: acceso por IP)
+DOMAIN_EXPLICIT=0
 ADMIN_EMAIL_ARG=""
 ADMIN_USER="admin"
 LICENSE_MODE="community"
@@ -35,10 +39,10 @@ NO_DEPLOY=0
 ASSUME_YES=0
 FISCAL_V2_DESDE=""
 
-usage() { sed -n '2,20p' "$0"; }
+usage() { sed -n '2,24p' "$0"; }
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --domain) DOMAIN="${2:-}"; shift 2 ;;
+    --domain) DOMAIN="${2:-}"; DOMAIN_EXPLICIT=1; shift 2 ;;
     --admin-email) ADMIN_EMAIL_ARG="${2:-}"; shift 2 ;;
     --admin-user) ADMIN_USER="${2:-}"; shift 2 ;;
     --license) LICENSE_MODE="${2:-}"; shift 2 ;;
@@ -59,7 +63,9 @@ done
 recompute_state_paths
 
 # ---------------------------------------------------------------- validaciones de argumentos
-[[ "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || die $EX_USAGE "--domain invalido: '$DOMAIN' (hostname, p. ej. tbp)"
+if (( DOMAIN_EXPLICIT )); then
+  [[ "$DOMAIN" =~ ^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$ ]] || die $EX_USAGE "--domain invalido: '$DOMAIN' (IP del servidor, p. ej. 192.168.1.10, o un hostname, p. ej. tbp)"
+fi
 [[ "$ADMIN_USER" =~ ^[A-Za-z0-9_.-]{3,40}$ ]] || die $EX_USAGE "--admin-user invalido (3-40 caracteres: letras, digitos, _ . -)"
 case "$LICENSE_MODE" in
   community) ;;
@@ -101,12 +107,38 @@ set_env_value() { # set_env_value ARCHIVO CLAVE VALOR  (reemplaza la linea CLAVE
   cat "$tmp" >"$file"; rm -f "$tmp"
 }
 
+# H-23: acceso por IP. La direccion del ERP es la IPv4 principal del servidor (la de la ruta hacia afuera; debe ser la IP reservada para
+# el servidor en el router). `ip route get` no envia nada: solo consulta la tabla de rutas. Se descartan loopback, 0.x y link-local.
+valid_server_ipv4() {
+  local ip=${1:-} o
+  [[ "$ip" =~ ^(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(\.(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}$ ]] || return 1
+  o=${ip%%.*}
+  [[ "$o" != 0 && "$o" != 127 && "$ip" != 169.254.* && "$ip" != 255.255.255.255 ]]
+}
+detect_server_ip() { # imprime la IPv4 principal o sale 1
+  local out ip
+  command -v ip >/dev/null 2>&1 || return 1
+  out=$(ip -4 route get 1.1.1.1 2>/dev/null) || return 1
+  ip=$(sed -nE 's/.* src ([0-9.]+).*/\1/p' <<<"$out" | head -n1)
+  valid_server_ipv4 "$ip" || return 1
+  printf '%s' "$ip"
+}
+
+# Con un solo disco interno la base, Docker y los respaldos comparten el filesystem: la retencion por capacidad debe dejar espacio libre
+# para la base (docs/backup-restore.md §8.2). Solo en un .env NUEVO y solo si la plantilla trae 0 (sin limite).
+INSTALL_BACKUP_MIN_FREE_GB=15
+
 generate_env() {
   local target=$1 template="$REPO_DIR/.env.example"
   [[ -f "$template" ]] || die $EX_USAGE "no existe $template"
   [[ -n "$ADMIN_EMAIL_ARG" ]] || die $EX_USAGE "--admin-email es obligatorio para generar el .env"
   [[ "$ADMIN_EMAIL_ARG" =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] || die $EX_USAGE "--admin-email no parece un correo valido"
   command -v openssl >/dev/null 2>&1 || die $EX_PREREQ "openssl no esta disponible"
+  local domain_detected=0
+  if [[ -z "$DOMAIN" ]]; then
+    DOMAIN=$(detect_server_ip) || die $EX_USAGE "no se pudo detectar la IPv4 de este servidor (ip -4 route get 1.1.1.1): indicar la direccion del ERP con --domain <IP reservada del servidor> (o un nombre, p. ej. tbp). No se genero el .env."
+    domain_detected=1
+  fi
 
   local old_umask; old_umask=$(umask); umask 077
   local tmp; tmp=$(mktemp "${target}.XXXXXX")
@@ -130,6 +162,9 @@ generate_env() {
   # Solo copias locales al instalar: sin destino externo no se exige copia offsite. Para activarla despues (con el destino ya probado
   # con restore-test.sh --offsite): BACKUP_REMOTE=secure:erp y BACKUP_REQUIRE_OFFSITE=true (docs/instalacion-definitiva.md, N-13).
   set_env_value "$tmp" BACKUP_REQUIRE_OFFSITE "false"
+  if [[ "$(grep -E '^BACKUP_MIN_FREE_GB=' "$tmp" | tail -n1 | cut -d= -f2-)" =~ ^0*$ ]]; then
+    set_env_value "$tmp" BACKUP_MIN_FREE_GB "$INSTALL_BACKUP_MIN_FREE_GB"
+  fi
   # preflight.sh rechaza cualquier .env que contenga la palabra CHANGE_ME, tambien en comentarios: la plantilla la usa
   # en sus textos de ayuda, asi que esas lineas de comentario no se copian al .env generado.
   grep -viE '^[[:space:]]*#.*CHANGE_ME' "$tmp" >"${tmp}.clean" && cat "${tmp}.clean" >"$tmp"; rm -f "${tmp}.clean"
@@ -137,6 +172,17 @@ generate_env() {
   umask "$old_umask"
   ENV_GENERATED=1
   log INFO "OK   .env generado en $target (permisos 600, secretos aleatorios)"
+  # La direccion no es secreta: se muestra siempre (tambien con --env-only) para que se confirme antes de repartirla.
+  echo
+  echo "=============================================================================="
+  if (( domain_detected )); then
+    echo " Direccion del ERP: https://$DOMAIN   (IP detectada de este servidor; no se paso --domain)"
+    echo " Debe ser la IP RESERVADA para este servidor en el router: si cambia, los equipos dejan de entrar."
+    echo " Si no es la correcta: ERP_DOMAIN en $target y volver a ejecutar install.sh."
+  else
+    echo " Direccion del ERP: https://$DOMAIN   (--domain)"
+  fi
+  echo "=============================================================================="
   # Se muestra aqui, una sola vez y a stdout (no al log), para que no se pierda si un paso posterior falla.
   if (( ! ENV_ONLY )); then
     echo
@@ -157,10 +203,18 @@ project_has_volumes() {
   (( n > 0 ))
 }
 
+env_domain() { grep -E '^ERP_DOMAIN=' "$1" 2>/dev/null | tail -n1 | cut -d= -f2- | tr -d '\r'; }
+
 ensure_env() {
   if [[ -f "$DP_ENV_FILE" ]]; then
     log INFO "OK   .env ya existe ($DP_ENV_FILE): se conserva sin cambios"
     if grep -qi 'CHANGE_ME' "$DP_ENV_FILE"; then die $EX_USAGE "$DP_ENV_FILE conserva valores CHANGE_ME sin reemplazar"; fi
+    # Un .env existente NUNCA cambia: tampoco ERP_DOMAIN (ni con --domain ni con la IP detectada).
+    local current; current=$(env_domain "$DP_ENV_FILE")
+    if (( DOMAIN_EXPLICIT )) && [[ "$DOMAIN" != "$current" ]]; then
+      log WARN "--domain $DOMAIN no se aplica: el .env existente conserva ERP_DOMAIN=$current (install.sh no modifica un .env existente; para cambiarla, editar ERP_DOMAIN y volver a ejecutar)"
+    fi
+    DOMAIN=$current
   else
     if project_has_volumes; then
       die $EX_USAGE "el proyecto Compose '$DP_PROJECT' ya tiene volumenes y no hay $DP_ENV_FILE: un .env nuevo no abre esa base. Para una base NUEVA usar otro proyecto y otro .env (--project theburyproject-prod --env-file <ruta>); para esa base, restaurar su .env original. No se modifica nada."
@@ -223,9 +277,30 @@ build_image() {
 #   --no-deps: caddy depende de app, y app de migrate; sin esto `up` recrearia esos servicios al detectar otra definicion de imagen.
 #   ERP_IMAGE se exporta en main (deploy.sh lo exporta solo en su proceso hijo): sin ella compose resolveria el fallback
 #   theburyproject/erp:local y recrearia app y migrate con una imagen antigua (defecto reproducido en la VM, 2026-11-23).
+# H-22: Compose compara la definicion del servicio, no el contenido del Caddyfile montado. Un `git pull` reemplaza el archivo y el
+# contenedor seguiria con el viejo (el montaje de un archivo apunta al archivo que existia al crearlo). Se compara el sha256 del Caddyfile
+# del clon con el que ve el contenedor; si difieren, o no se puede saber (contenedor ausente o detenido), se recrea solo caddy. Al final se
+# verifica que el contenedor vea el Caddyfile actual. Recrear caddy corta HTTPS unos segundos; la CA y los certificados quedan en caddy-data.
+caddyfile_sha_in_container() {
+  dc exec -T caddy sha256sum /etc/caddy/Caddyfile 2>/dev/null | awk 'NR==1 && $1 ~ /^[0-9a-f]{64}$/ {print $1}'
+}
 start_caddy() {
-  dc up -d --no-deps caddy >/dev/null 2>&1 || die $EX_PREREQ "no se pudo levantar caddy (docker compose -p $DP_PROJECT logs caddy); si el puerto 443 esta ocupado definir ERP_HTTPS_PORT en .env"
-  log INFO "OK   caddy en ejecucion (unico servicio publicado: HTTPS)"
+  local want got recreate=() i
+  want=$(sha256sum "$REPO_DIR/Caddyfile" 2>/dev/null | awk '{print $1}')
+  [[ "$want" =~ ^[0-9a-f]{64}$ ]] || die $EX_PREREQ "no se pudo leer $REPO_DIR/Caddyfile"
+  got=$(caddyfile_sha_in_container || true)
+  if [[ "$got" != "$want" ]]; then
+    recreate=(--force-recreate)
+    [[ -z "$got" ]] || log INFO "el Caddyfile cambio (en uso ${got:0:12}, en el clon ${want:0:12}): se recrea caddy para aplicarlo"
+  fi
+  dc up -d --no-deps ${recreate[@]+"${recreate[@]}"} caddy >/dev/null 2>&1 || die $EX_PREREQ "no se pudo levantar caddy (docker compose -p $DP_PROJECT logs caddy); si el puerto 443 esta ocupado definir ERP_HTTPS_PORT en .env"
+  for i in 1 2 3 4 5; do
+    got=$(caddyfile_sha_in_container || true)
+    [[ "$got" == "$want" ]] && break
+    sleep 2
+  done
+  [[ "$got" == "$want" ]] || die $EX_PREREQ "caddy no esta usando el Caddyfile actual (sha256 ${want:0:12}; en el contenedor: ${got:-ilegible}): revisar docker compose -p $DP_PROJECT logs caddy (un Caddyfile invalido hace que caddy se reinicie)"
+  log INFO "OK   caddy en ejecucion con el Caddyfile actual (sha256 ${want:0:12}; unico servicio publicado: HTTPS)"
 }
 
 # ---------------------------------------------------------------- identidad efectiva de las imagenes
@@ -262,7 +337,7 @@ export_caddy_ca() {
 }
 
 # ---------------------------------------------------------------- main
-log INFO "=== instalacion: dominio=$DOMAIN licencia=$LICENSE_MODE proyecto=$DP_PROJECT ==="
+log INFO "=== instalacion: dominio=${DOMAIN:-<IP del servidor o la del .env existente>} licencia=$LICENSE_MODE proyecto=$DP_PROJECT ==="
 
 if (( ENV_ONLY )); then
   if [[ -f "$DP_ENV_FILE" ]]; then die $EX_USAGE "--env-only no pisa un .env existente ($DP_ENV_FILE)"; fi
@@ -306,7 +381,11 @@ fi
 
 log INFO "=== instalacion completa ==="
 echo
-echo "ERP:      https://$DOMAIN   (los clientes deben resolver '$DOMAIN' y confiar en caddy-root-ca.crt)"
+if valid_server_ipv4 "$DOMAIN"; then
+  echo "ERP:      https://$DOMAIN   (por IP: reservarla en el router; los equipos deben confiar en caddy-root-ca.crt)"
+else
+  echo "ERP:      https://$DOMAIN   (los clientes deben resolver '$DOMAIN' y confiar en caddy-root-ca.crt)"
+fi
 echo "Imagen:   $IMAGE"
 if (( ENV_GENERATED )); then
   echo

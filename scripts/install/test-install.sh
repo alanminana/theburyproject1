@@ -12,6 +12,17 @@ bad()  { FAIL=$((FAIL+1)); echo "FAIL $1"; }
 check() { local name=$1; shift; if "$@"; then ok "$name"; else bad "$name"; fi; }
 val() { grep -E "^$2=" "$1" | tail -n1 | cut -d= -f2-; }   # val ARCHIVO CLAVE
 
+# H-23: `ip` simulado para que la deteccion de la IP del servidor sea determinista (192.0.2.10, TEST-NET-1) en todos los casos.
+# FAKE_IP_OUT reemplaza la salida de `ip -4 route get`; FAKE_IP_FAIL=1 simula que no hay ruta.
+mkdir -p "$T/ipbin"
+cat >"$T/ipbin/ip" <<'STUB'
+#!/usr/bin/env bash
+[[ "${FAKE_IP_FAIL:-0}" == 1 ]] && { echo "RTNETLINK answers: Network is unreachable" >&2; exit 2; }
+printf '%s\n' "${FAKE_IP_OUT:-1.1.1.1 via 192.0.2.1 dev eth0 src 192.0.2.10 uid 1000}" "    cache"
+STUB
+chmod +x "$T/ipbin/ip"
+export PATH="$T/ipbin:$PATH"
+
 check "bash -n install.sh" bash -n "$INSTALL"
 check "bash -n test-install.sh" bash -n "${BASH_SOURCE[0]}"
 
@@ -34,6 +45,7 @@ check "MSSQL_PID=Express" test "$(val "$E" MSSQL_PID)" = Express
 check "licencia community sin key" test "$(val "$E" AUTOMAPPER_LICENSE_MODE)" = community -a -z "$(val "$E" AUTOMAPPER_LICENSE_KEY)"
 check "BACKUP_REQUIRE_OFFSITE=false" test "$(val "$E" BACKUP_REQUIRE_OFFSITE)" = false
 check "BACKUP_DIR configurado" test "$(val "$E" BACKUP_DIR)" = /srv/bury-test
+check "BACKUP_MIN_FREE_GB=15 en un .env nuevo (un solo disco: la retencion por capacidad deja lugar a la base)" test "$(val "$E" BACKUP_MIN_FREE_GB)" = 15
 check "usuario de app != usuario de migracion" test "$(val "$E" ERP_DB_USER)" != "$(val "$E" ERP_MIGRATION_USER)"
 check "las 3 passwords SQL son distintas entre si" bash -c '[[ "$1" != "$2" && "$2" != "$3" && "$1" != "$3" ]]' _ \
   "$(val "$E" MSSQL_SA_PASSWORD)" "$(val "$E" ERP_DB_PASSWORD)" "$(val "$E" ERP_MIGRATION_PASSWORD)"
@@ -80,6 +92,25 @@ check "rechaza licencia desconocida" rej --admin-email a@example.com --license g
 check "rechaza backup-dir relativo" rej --admin-email a@example.com --backup-dir relativo/dir
 check "rechaza backup-dir con caracteres raros" rej --admin-email a@example.com --backup-dir '/srv/a b;rm'
 check "rechaza argumento desconocido" rej --admin-email a@example.com --foo
+check "rechaza --domain vacio" rej --admin-email a@example.com --domain ''
+
+# --- H-23: acceso por IP. Sin --domain, un .env nuevo usa la IPv4 principal del servidor ---------------------------------------
+out=$(bash "$INSTALL" --env-only --env-file "$T/ip.env" --admin-email a@example.com 2>&1); rc=$?
+check "sin --domain: el .env nuevo usa la IP detectada del servidor" test "$rc" = 0 -a "$(val "$T/ip.env" ERP_DOMAIN)" = 192.0.2.10
+check "sin --domain: muestra la direccion detectada y que debe estar reservada" bash -c 'grep -q "Direccion del ERP: https://192.0.2.10 .*IP detectada" <<<"$1" && grep -q "RESERVADA" <<<"$1"' _ "$out"
+check "sin --domain: --env-only no muestra la password inicial" bash -c '! grep -qF "$2" <<<"$1"' _ "$out" "$(val "$T/ip.env" ADMIN_PASSWORD)"
+FAKE_IP_FAIL=1 bash "$INSTALL" --env-only --env-file "$T/noip.env" --admin-email a@example.com >"$T/noip.out" 2>&1; rc=$?
+check "sin --domain y sin IP detectable: se detiene sin crear el .env" test "$rc" != 0 -a ! -e "$T/noip.env"
+check "sin --domain y sin IP detectable: pide --domain" grep -q -- '--domain <IP' "$T/noip.out"
+check "sin --domain y sin IP detectable: no deja temporales con secretos" bash -c '! ls "$1"/noip.env.* >/dev/null 2>&1' _ "$T"
+for o in "1.1.1.1 via 10.0.0.1 dev lo src 127.0.0.1" "1.1.1.1 dev eth0 src 169.254.3.4" "1.1.1.1 dev eth0" "1.1.1.1 dev eth0 src 300.1.1.1" "1.1.1.1 dev eth0 src 010.1.1.1"; do
+  FAKE_IP_OUT="$o" bash "$INSTALL" --env-only --env-file "$T/badip.env" --admin-email a@example.com >/dev/null 2>&1; rc=$?
+  check "rechaza una IP detectada inservible ('$o')" test "$rc" != 0 -a ! -e "$T/badip.env"
+done
+bash "$INSTALL" --env-only --env-file "$T/lit.env" --admin-email a@example.com --domain 192.168.1.10 >/dev/null 2>&1
+check "--domain acepta la IP del servidor" test "$(val "$T/lit.env" ERP_DOMAIN)" = 192.168.1.10
+FAKE_IP_FAIL=1 bash "$INSTALL" --env-only --env-file "$T/explicit.env" --admin-email a@example.com --domain tbp >/dev/null 2>&1; rc=$?
+check "--domain explicito no depende de la deteccion" test "$rc" = 0 -a "$(val "$T/explicit.env" ERP_DOMAIN)" = tbp
 
 # --- Windows Server (VM Hyper-V): bootstrap Linux y firewall de puertos publicados ----------------------------------------------
 BOOT="$HERE/server-linux-bootstrap.sh"; FW="$HERE/bury-firewall.sh"
@@ -195,6 +226,12 @@ check "proyecto con volumenes y sin .env: se rechaza y no crea .env" test "$rc" 
 check "el rechazo explica como usar otro proyecto" grep -q -- '--project' "$T/g.out"
 PATH="$T/fakebin:$PATH" FAKE_VOLUMES= bash "$INSTALL" --no-deploy --yes --env-file "$T/h.env" --project tbp-prod --admin-email a@example.com --backup-dir "$T/bk" >"$T/h.out" 2>&1; rc=$?
 check "proyecto sin volumenes: genera el .env" test -s "$T/h.env"
+before=$(cksum <"$T/h.env")
+PATH="$T/fakebin:$PATH" bash "$INSTALL" --no-deploy --yes --env-file "$T/h.env" --project tbp-prod --domain otro.nombre >"$T/h2.out" 2>&1; rc=$?
+check ".env existente y --domain distinto: el .env no cambia (ERP_DOMAIN incluido)" test "$rc" = 0 -a "$(cksum <"$T/h.env")" = "$before"
+check ".env existente y --domain distinto: avisa que no se aplica" grep -q 'domain otro.nombre no se aplica' "$T/h2.out"
+FAKE_IP_OUT="1.1.1.1 dev eth0 src 192.0.2.99" PATH="$T/fakebin:$PATH" bash "$INSTALL" --no-deploy --yes --env-file "$T/h.env" --project tbp-prod >/dev/null 2>&1; rc=$?
+check ".env existente y otra IP detectada: el .env no cambia" test "$rc" = 0 -a "$(cksum <"$T/h.env")" = "$before"
 
 # --- identidad efectiva de la imagen (defecto 2026-11-23: `dc up -d caddy` recreaba app/migrate con theburyproject/erp:local) -----
 # 1) contrato estatico: ERP_IMAGE se exporta en install.sh ANTES de deploy.sh y Caddy se levanta sin recrear dependencias
@@ -233,9 +270,112 @@ check "verify_image_identity: migrate con otra imagen -> falla" test "$rc" != 0
 check "verify_image_identity: el mensaje nombra migrate" grep -q 'FAIL migrate NO usa' "$T/vi.out"
 FAKE_REL_ID=aaaaaaaaaaaaaaaaaaaaaaaa FAKE_ID_app=aaaaaaaaaaaaaaaaaaaaaaaa run_fns verify_image_identity >"$T/vi.out"; rc=$?
 check "verify_image_identity: contenedor ausente -> falla (no se da por bueno)" test "$rc" != 0
-run_fns start_caddy >/dev/null; check "start_caddy usa --no-deps (no recrea app/migrate)" grep -q '^dc up -d --no-deps caddy$' "$T/dc.log"
+
+# --- H-22: un Caddyfile nuevo (git pull) se aplica al actualizar -----------------------------------------------------------------
+# caddy simulado: $CADDY_STATE guarda el sha256 del Caddyfile que ve el contenedor (vacio = no hay contenedor). `up` lo actualiza al crear
+# o con --force-recreate, como Docker (FAKE_RECREATE_BROKEN=1 simula un contenedor que sigue con el archivo viejo).
+mkdir -p "$T/crepo"; printf 'caddyfile nuevo\n' >"$T/crepo/Caddyfile"
+NEW_SHA=$(sha256sum "$T/crepo/Caddyfile" | awk '{print $1}')
+{ echo 'log() { shift; echo "$*"; }; die() { shift; echo "DIE: $*" >&2; exit 1; }; sleep() { :; }; EX_PREREQ=10; DP_PROJECT=t; REPO_DIR="$CREPO"'
+  cat <<'STUB'
+dc() {
+  echo "dc $*" >>"$DC_LOG"
+  case "$1" in
+    exec) [[ -s "$CADDY_STATE" ]] || return 1; echo "$(cat "$CADDY_STATE")  /etc/caddy/Caddyfile" ;;
+    up) if [[ "${FAKE_RECREATE_BROKEN:-0}" != 1 && ( " $* " == *" --force-recreate "* || ! -s "$CADDY_STATE" ) ]]; then
+          sha256sum "$REPO_DIR/Caddyfile" | awk '{print $1}' >"$CADDY_STATE"; fi ;;
+  esac
+}
+STUB
+  extract_fn caddyfile_sha_in_container; extract_fn start_caddy; } >"$T/caddy-fns.sh"
+caddy_run() { ( export DC_LOG="$T/cdc.log" CADDY_STATE="$T/caddy.state" CREPO="$T/crepo"; : >"$DC_LOG"; source "$T/caddy-fns.sh"; start_caddy ) >"$T/caddy.out" 2>&1; }
+ups() { grep '^dc up' "$T/cdc.log"; }
+printf '%s\n' "$NEW_SHA" >"$T/caddy.state"; caddy_run; rc=$?
+check "Caddyfile sin cambios: no recrea caddy (up -d --no-deps caddy)" test "$rc" = 0 -a "$(ups)" = "dc up -d --no-deps caddy"
+printf '%064d\n' 0 >"$T/caddy.state"; caddy_run; rc=$?
+check "Caddyfile cambiado (git pull): recrea solo caddy (--no-deps --force-recreate)" test "$rc" = 0 -a "$(ups)" = "dc up -d --no-deps --force-recreate caddy"
+check "Caddyfile cambiado: lo informa" grep -q 'el Caddyfile cambio' "$T/caddy.out"
+check "Caddyfile cambiado: el contenedor queda con el Caddyfile del clon" test "$(cat "$T/caddy.state")" = "$NEW_SHA"
+: >"$T/caddy.state"; caddy_run; rc=$?
+check "sin contenedor de caddy (instalacion nueva): lo crea con --no-deps" test "$rc" = 0 -a "$(ups)" = "dc up -d --no-deps --force-recreate caddy"
+printf '%064d\n' 0 >"$T/caddy.state"; FAKE_RECREATE_BROKEN=1 caddy_run; rc=$?
+check "caddy sigue con el Caddyfile viejo despues de recrear: falla (no se da por bueno)" test "$rc" != 0
+check "ese fallo lo explica" grep -q 'no esta usando el Caddyfile actual' "$T/caddy.out"
 
 check "test-verificar-servidor.sh: validacion de puertos publicados y de la cadena de firewall (21 casos)" bash "$HERE/test-verificar-servidor.sh" >/dev/null 2>&1
+check "test-deploy-respaldo-previo.sh: el respaldo previo a migrar falla cerrado (H-21)" bash "$HERE/../deploy/test-deploy-respaldo-previo.sh" >/dev/null 2>&1
+
+# --- H-08 / H-09: transporte y escaneo de imagenes, sin docker (argumentos, manifiesto e integridad; la carga real: test-imagen.sh) -------
+EXP="$HERE/imagen-exportar.sh"; LOADI="$HERE/imagen-cargar.sh"; SCAN="$HERE/escanear-imagen.sh"
+for s in "$EXP" "$LOADI" "$SCAN" "$HERE/test-imagen.sh"; do check "bash -n $(basename "$s")" bash -n "$s"; done
+# --con-dependencias exporta exactamente las imagenes fijadas por digest de docker-compose.yml (el overlay del disco externo no agrega)
+sed -n '/^deps_from_compose() {/,/^}/p' "$EXP" >"$T/deps.sh"
+deps=$(source "$T/deps.sh"; deps_from_compose "$HERE/../../docker-compose.yml" "$HERE/../../docker-compose.offsite-disk.yml" | sort)
+want=$(grep -E '^[[:space:]]*image:[[:space:]]*[^[:space:]]+@sha256:[0-9a-f]{64}' "$HERE/../../docker-compose.yml" | awk '{print $2}' | sort -u)
+check "--con-dependencias: todas las imagenes fijadas de Compose, sin repetir" test -n "$want" -a "$deps" = "$want"
+check "--con-dependencias: incluye SQL Server, Caddy, alpine y rclone" bash -c 'for n in mssql/server caddy: alpine: rclone/rclone; do grep -q "$n" <<<"$1" || exit 1; done' _ "$deps"
+xrej() { bash "$EXP" "$@" >/dev/null 2>&1; [[ $? == 1 ]]; }
+check "exportar: sin argumentos -> rc 1" xrej
+check "exportar: --image sin valor -> rc 1" xrej --image
+check "exportar: imagen por digest -> rc 1" xrej --image "alpine@sha256:$(printf '%064d' 0)" --out "$T/x1"
+check "exportar: sin --out -> rc 1" xrej --image a/b:c
+check "exportar: --compose-file sin --con-dependencias -> rc 1" xrej --image a/b:c --out "$T/x1" --compose-file "$HERE/../../docker-compose.yml"
+check "exportar: argumento desconocido -> rc 1" xrej --image a/b:c --out "$T/x1" --foo
+check "exportar: ningun rechazo creo el directorio de salida" test ! -e "$T/x1"
+# imagen-cargar.sh verifica TODO antes de llamar a docker: con un docker que solo registra llamadas, un paquete alterado no lo invoca nunca
+mkdir -p "$T/logbin" "$T/pk"
+printf '#!/usr/bin/env bash\necho "docker $*" >>"$DOCKER_LOG"\nexit 1\n' >"$T/logbin/docker"; chmod +x "$T/logbin/docker"
+head -c 4096 /dev/urandom >"$T/pk/a_b_c.tar.gz"
+sum=$(sha256sum "$T/pk/a_b_c.tar.gz" | awk '{print $1}'); printf '%s  %s\n' "$sum" a_b_c.tar.gz >"$T/pk/a_b_c.tar.gz.sha256"
+Z="sha256:$(printf '%064d' 0)"
+printf '# prueba\nerp a/b:c %s %s - linux/amd64 a_b_c.tar.gz %s\n' "$Z" "$Z" "$sum" >"$T/pk/manifiesto.txt"
+cargar() { ( export DOCKER_LOG="$T/docker.log"; : >"$DOCKER_LOG"; PATH="$T/logbin:$PATH"; bash "$LOADI" --dir "$1" ) >"$T/cargar.out" 2>&1; }
+cargar "$T/pk"; rc=$?
+check "cargar: paquete integro con docker caido -> rc 10, sin docker load" bash -c '[[ $1 == 10 ]] && ! grep -q "docker load" "$2"' _ "$rc" "$T/docker.log"
+cp -r "$T/pk" "$T/pk-alt"; printf 'X' | dd of="$T/pk-alt/a_b_c.tar.gz" bs=1 seek=100 conv=notrunc 2>/dev/null
+[[ "$(sha256sum "$T/pk-alt/a_b_c.tar.gz" | awk '{print $1}')" != "$sum" ]] || printf 'Y' | dd of="$T/pk-alt/a_b_c.tar.gz" bs=1 seek=100 conv=notrunc 2>/dev/null
+cargar "$T/pk-alt"; rc=$?
+check "cargar: un byte alterado -> rc 2 sin llamar a docker" test "$rc" = 2 -a ! -s "$T/docker.log"
+check "cargar: el mensaje dice que no se cargo nada" grep -q 'no se cargo ninguna imagen' "$T/cargar.out"
+cp -r "$T/pk" "$T/pk-side"; rm -f "$T/pk-side/a_b_c.tar.gz.sha256"; cargar "$T/pk-side"; rc=$?
+check "cargar: falta el .sha256 -> rc 2 sin llamar a docker" test "$rc" = 2 -a ! -s "$T/docker.log"
+cp -r "$T/pk" "$T/pk-nomani"; rm -f "$T/pk-nomani/manifiesto.txt"; cargar "$T/pk-nomani"; rc=$?
+check "cargar: sin manifiesto (exportacion incompleta) -> rc 2" test "$rc" = 2 -a ! -s "$T/docker.log"
+cp -r "$T/pk" "$T/pk-dos"; grep '^erp' "$T/pk/manifiesto.txt" >>"$T/pk-dos/manifiesto.txt"; cargar "$T/pk-dos"; rc=$?
+check "cargar: manifiesto con dos imagenes del ERP o archivo repetido -> rc 2" test "$rc" = 2 -a ! -s "$T/docker.log"
+cp -r "$T/pk" "$T/pk-ruta"; sed -i 's# a_b_c.tar.gz # ../a_b_c.tar.gz #' "$T/pk-ruta/manifiesto.txt"; cargar "$T/pk-ruta"; rc=$?
+check "cargar: archivo con ruta en el manifiesto -> rc 2" test "$rc" = 2 -a ! -s "$T/docker.log"
+bash "$LOADI" >/dev/null 2>&1; check "cargar: sin --dir -> rc 1" test $? = 1
+# escanear-imagen.sh con un docker simulado: argumentos de Trivy (los del CI) y traduccion de codigos
+mkdir -p "$T/scanbin"
+cat >"$T/scanbin/docker" <<'FAKE'
+#!/usr/bin/env bash
+echo "docker $*" >>"$DOCKER_LOG"
+case "$1" in
+  info) exit 0 ;;
+  image) [[ "$2" == inspect && "${FAKE_NO_IMAGE:-0}" != 1 ]] && exit 0; exit 1 ;;
+  run) if [[ " $* " == *" --ignore-unfixed "* ]]; then exit "${FAKE_GATE_RC:-0}"; else exit "${FAKE_REPORT_RC:-0}"; fi ;;
+esac
+exit 0
+FAKE
+chmod +x "$T/scanbin/docker"
+scan() { ( export DOCKER_LOG="$T/scan.log"; : >"$DOCKER_LOG"; PATH="$T/scanbin:$PATH"; unset DOCKER_HOST; bash "$SCAN" "$@" ) >"$T/scan.out" 2>&1; }
+scan; check "escanear: sin --image -> rc 2" test $? = 2
+scan --image 'x;id'; check "escanear: imagen invalida -> rc 2" test $? = 2
+scan --image a/b:c --foo; check "escanear: argumento desconocido -> rc 2" test $? = 2
+bash "$SCAN" --help >/dev/null 2>&1; check "escanear: --help -> rc 0" test $? = 0
+FAKE_NO_IMAGE=1 scan --image a/b:c; check "escanear: imagen inexistente -> rc 3 (no se escanea un registro)" test $? = 3
+scan --image theburyproject/erp:t1; rc=$?
+check "escanear: sin hallazgos -> rc 0" test "$rc" = 0
+check "escanear: Trivy 0.70.0 fijado por digest" grep -qE '^docker run .* aquasec/trivy:0\.70\.0@sha256:[0-9a-f]{64} image ' "$T/scan.log"
+check "escanear: socket de Docker en solo lectura y volumen de cache" grep -qF -- '-v /var/run/docker.sock:/var/run/docker.sock:ro -v bury-trivy-cache:/root/.cache/trivy' "$T/scan.log"
+check "escanear: compuerta del CI (--pkg-types library, CRITICAL, --ignore-unfixed)" grep -qE -- '--pkg-types library --severity CRITICAL --ignore-unfixed --exit-code [0-9]+ theburyproject/erp:t1$' "$T/scan.log"
+check "escanear: reporte Critical/High que no bloquea" grep -qE -- '--severity CRITICAL,HIGH --exit-code 0 theburyproject/erp:t1$' "$T/scan.log"
+check "escanear: sin --vuln-type (eliminado en Trivy 0.70)" bash -c '! grep -q -- --vuln-type "$1"' _ "$T/scan.log"
+FAKE_GATE_RC=9 scan --image theburyproject/erp:t1; check "escanear: hallazgos bloqueantes -> rc 1" test $? = 1
+FAKE_GATE_RC=1 scan --image theburyproject/erp:t1; check "escanear: un error de Trivy no pasa por hallazgo ni por OK -> rc 3" test $? = 3
+FAKE_REPORT_RC=1 scan --image theburyproject/erp:t1; check "escanear: error en el reporte -> rc 3" test $? = 3
+scan --image theburyproject/erp:t1 --solo-compuerta; check "escanear: --solo-compuerta corre solo la compuerta" test "$(grep -c '^docker run' "$T/scan.log")" = 1
 
 echo
 echo "install tests: $PASS PASS, $FAIL FAIL"
