@@ -452,4 +452,9 @@ if (( WANT_TS )); then
   run systemctl enable --now tailscaled
 else log "7/7 sin --tailscale"; fi
 
-log "OK bootstrap completo. Siguiente: scripts/install/install.sh (como $RUN_USER, sesion nueva para tomar el grupo docker)."
+# Al repetir el bootstrap (por ejemplo, para sumar Tailscale) el ERP ya esta instalado: install.sh no se vuelve a correr.
+if compgen -G "$REPO_DIR/.deploy-state/*/current-image" >/dev/null; then
+  log "OK bootstrap completo. El ERP ya esta instalado en este clon: no hace falta repetir install.sh (comprobarlo con scripts/install/verificar-servidor.sh)."
+else
+  log "OK bootstrap completo. Siguiente: scripts/install/install.sh (como $RUN_USER, sesion nueva para tomar el grupo docker)."
+fi

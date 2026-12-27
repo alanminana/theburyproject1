@@ -48,6 +48,13 @@ check "...Docker fijado: apt-mark hold de los cinco paquetes (y como actualizarl
 check "...la cabecera explica apt-mark unhold" bash -c 'bash "$1" --help | grep -q "apt-mark unhold"' _ "$BOOT"
 OUT=$(VS_MEM="$T/mem4" boot); check "RAM de 4 GB -> AVISO (no error)" bash -c 'grep -q "AVISO: RAM de 4.1 GB" <<<"$1" && grep -q "OK bootstrap completo" <<<"$1"' _ "$OUT"
 OUT=$(VS_DF_KB=5000000 boot); check "5 GB libres en / -> AVISO" said "AVISO: quedan 5.1 GB libres en /"
+
+# --- aviso final: en una instalacion nueva manda a install.sh; al repetirlo con el ERP ya instalado, no
+OUT=$(boot); check "sin ERP instalado -> el siguiente paso es install.sh" said "Siguiente: scripts/install/install.sh"
+mkdir -p "$T/clon/scripts" "$T/clon/.deploy-state/theburyproject"; cp -r "$HERE" "$T/clon/scripts/install"
+echo "theburyproject/erp:20261227-0123abcd" >"$T/clon/.deploy-state/theburyproject/current-image"
+OUT=$(BOOT="$T/clon/scripts/install/server-linux-bootstrap.sh" boot)
+check "con el ERP ya instalado -> no manda a repetir install.sh" bash -c 'grep -q "El ERP ya esta instalado en este clon" <<<"$1" && ! grep -q "Siguiente: scripts/install/install.sh" <<<"$1"' _ "$OUT"
 OUT=$(VS_TARGET=graphical.target boot); check "arranque grafico (Ubuntu Desktop) -> AVISO" said "arranca en modo grafico (graphical.target"
 
 # --- zona horaria

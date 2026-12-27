@@ -497,45 +497,97 @@ prueba no toca la base real: usa una aparte, que borra al terminar.
 
 ### Paso 17. Tailscale, opción A (N-06)
 
-**Para qué:** entrar al ERP desde afuera del local con la misma dirección, `https://<IP del servidor>`, sin abrir puertos en el router.
-Entran dos personas: el propietario, con la web y el SSH, y el dueño del negocio, solo con la web. **En la notebook de prueba:**
-opcional.
+**Dónde:** en la consola de Tailscale (login.tailscale.com), en el servidor y en el celular. **Tarda:** 30 minutos. **Para qué:** entrar
+al ERP desde afuera del local con la misma dirección, `https://<IP del servidor>`, sin abrir puertos en el router. Entran dos personas:
+el propietario, con la web y el SSH, y el dueño del negocio, solo con la web. **En la notebook de prueba:** opcional; se probó el
+2026-12-27 con un celular Android con datos móviles.
 
 1. **Cuentas:**
-   1. Crear la tailnet en login.tailscale.com, con tu cuenta, en el plan gratuito.
-   2. Instalar la app de Tailscale en tu PC y en tu celular, y entrar con tu cuenta.
-   3. El dueño del negocio entra en la suya con la cuenta que invites.
-2. **La política,** en la PC, en la carpeta del repositorio:
-   1. Copiar `deploy/tailscale/policy.hujson` **fuera del repositorio**, por ejemplo a Documentos: la copia lleva los correos reales y
-      el repositorio es público.
-   2. Poner los dos correos reales en los grupos y `"erp-lan": "<IP del servidor>/32"`.
-   3. Validarla, con `python` en la PC o con `python3` en el servidor:
-
-      ```bash
-      python3 scripts/install/tailscale-policy-check.py <copia> --profile linux-vm --require-real-identities --lan-ip <IP del servidor>
-      ```
-
-   4. Pegarla en la consola, en *Access controls*. Va antes del punto 3: sin ella, Tailscale rechaza la etiqueta del servidor.
-3. **En el servidor:** `sudo scripts/install/tailscale-conectar.sh --lan-ip "$DOMINIO"`. Muestra un enlace: abrilo y entrá con tu
-   cuenta. Al final muestra la IP 100.x del servidor.
-4. **En la consola,** en *Machines* → el servidor:
-   - *Edit route settings*: aprobar `<IP>/32`, sin marcar «exit node»;
-   - *Disable key expiry*.
-5. **Repetir el bootstrap del paso 4** con la red de Tailscale. En `--admin-from` van tu PC del local y la IP 100.x de **cada** equipo
-   desde el que vas a administrar desde afuera, separadas por comas. La app de Tailscale de cada equipo muestra su IP 100.x, que no
-   cambia mientras el equipo siga en la tailnet:
+   1. Entrar a la consola con tu cuenta (Google u otra), crear la tailnet en el plan gratuito y activar la verificación en dos pasos de
+      esa cuenta.
+   2. Si la tailnet ya tenía una política propia, guardar una copia (*Access controls* → *JSON editor*): la del punto 2 la reemplaza
+      entera.
+   3. *Users* → *Invite users*: invitar al dueño del negocio como *Member*. Él abre la invitación con **su** cuenta, no con un alias de
+      la tuya, y elige esta tailnet. Si la consola pide aprobar su equipo, aprobarlo.
+   4. Instalar la app de Tailscale en tu PC y en tu celular, y entrar con tu cuenta.
+2. **La política,** en el servidor. La copia con los correos queda en tu carpeta personal, fuera del repositorio, que es público:
 
    ```bash
-   sudo scripts/install/server-linux-bootstrap.sh --user "$USUARIO" --allow-from "$LAN_CIDR,100.64.0.0/10" \
-        --admin-from "$ADMIN_FROM,<IP 100.x de tu PC de tu casa>,<IP 100.x de otro equipo>" --backup-dir "$RESP" --tailscale --harden-ssh --no-sleep \
-        --timezone America/Argentina/Buenos_Aires
+   sed -e 's/admin-remoto@example.com/<tu correo de Tailscale>/g' \
+       -e 's/usuario-remoto@example.com/<correo del dueño>/g' \
+       -e "s#192.168.1.10/32#$DOMINIO/32#g" deploy/tailscale/policy.hujson > ~/politica-tailscale.hujson
+   python3 scripts/install/tailscale-policy-check.py ~/politica-tailscale.hujson --profile linux-vm --require-real-identities --lan-ip "$DOMINIO"
+   cat ~/politica-tailscale.hujson
    ```
+
+   - Los dos correos tienen que ser exactamente los que muestra *Users*. Cada uno aparece varias veces, en los grupos y en las pruebas
+     de la política, y el `sed` los cambia todos.
+   - Si el validador da error, corregir los correos y repetir. Nunca borrar pruebas para que pase.
+   - Copiar lo que muestra `cat`, desde la primera `{` hasta la última `}`, y pegarlo en *Access controls* → *JSON editor* → *Save*. La
+     consola corre las pruebas: tienen que pasar.
+   - Va antes del punto 3: sin la política, Tailscale rechaza la etiqueta del servidor.
+3. **Conectar el servidor:**
+
+   ```bash
+   scripts/install/tailscale-conectar.sh --lan-ip "$DOMINIO" --dry-run     # solo muestra lo que va a hacer
+   sudo scripts/install/tailscale-conectar.sh --lan-ip "$DOMINIO"
+   ```
+
+   - El modo prueba tiene que mostrar una sola ruta, `<IP del servidor>/32`, la etiqueta `tag:erp` y `--netfilter-mode=nodivert`.
+   - El segundo comando muestra un enlace: abrilo, entrá con tu cuenta y autorizá el equipo. No lo compartas.
+   - El servidor queda en la tailnet con el nombre `tbp` (`--hostname` lo cambia). Puede terminar avisando que la ruta está pendiente:
+     se aprueba en el punto 4.
+4. **En la consola,** en *Machines* → `tbp`:
+   - *Edit route settings*: marcar solo `<IP del servidor>/32` y guardar, sin «exit node»;
+   - *Key expiry*: si dice que vence, *Disable key expiry*. Un equipo que entró con etiqueta suele tenerla desactivada.
+
+   Después, `sudo scripts/install/tailscale-conectar.sh --lan-ip "$DOMINIO" --verificar`, que no cambia nada, tiene que mostrar
+   nodivert, `tag:erp` y la ruta anunciada y aprobada.
+5. **Abrir la web a Tailscale.** Hasta acá el celular ya llega al servidor, pero la página no abre: el firewall del ERP solo deja entrar
+   a la red del local, y Chrome muestra `ERR_CONNECTION_ABORTED` o tarda y corta. Hay que sumar la red de Tailscale a quién puede abrir
+   el ERP:
+   1. `nano ~/datos-instalacion.sh` y, al final de la línea `LAN_CIDR`, agregar `,100.64.0.0/10`, sin espacios. Por ejemplo:
+      `LAN_CIDR=192.168.1.0/24,100.64.0.0/10`. Guardar, salir y cargar el cambio con `source ~/datos-instalacion.sh`.
+   2. Repetir el comando del paso 4, primero con `--dry-run`. Tiene que mostrar tu red y `100.64.0.0/10@tailscale0`: el firewall ata la
+      red de Tailscale a su interfaz, para que ningún equipo del local se haga pasar por ella. Después, el mismo comando sin `--dry-run`.
+
+   Hacerlo sin nadie usando el ERP y con la consola del equipo a mano. Si el firewall no se puede aplicar, detiene Docker y el ERP queda
+   cortado, porque falla cerrado. El SSH queda igual, porque `ADMIN_FROM` no cambió. Al terminar dice «El ERP ya esta instalado en este
+   clon»: no hay que repetir `install.sh`.
+
+   **Salió bien si** `sudo cat /etc/bury/firewall.conf` muestra `ALLOW_FROM="<tu red> 100.64.0.0/10@tailscale0"` y
+   `sudo bury-firewall verify` no da error.
+6. **SSH desde afuera,** opcional y solo para vos:
+   - En la línea `ADMIN_FROM`, agregar la IP 100.x de cada equipo desde el que vas a administrar, separadas por comas. Por ejemplo:
+     `ADMIN_FROM=192.168.1.20,100.101.2.3`. La muestra la app de Tailscale de ese equipo, y en una PC también `tailscale ip -4`; no
+     cambia mientras el equipo siga en la tailnet.
+   - `source ~/datos-instalacion.sh` y repetir el paso 4, como en el punto 5.
+   - Antes de cerrar la sesión, probar entrar desde otra ventana.
+   - Si después sacás una IP de esa línea y repetís el paso 4, el bootstrap le quita el acceso a ese equipo.
 
 **Salió bien si:**
 
-- `scripts/install/tailscale-conectar.sh --lan-ip "$DOMINIO" --verificar` no muestra ninguna FALLA;
-- desde el celular, con datos móviles y Tailscale encendido, `https://<IP del servidor>` abre el ERP;
-- con Tailscale apagado, no abre.
+- `sudo scripts/install/tailscale-conectar.sh --lan-ip "$DOMINIO" --verificar` no muestra ninguna FALLA;
+- desde el celular, con el Wi-Fi apagado y Tailscale encendido, `https://<IP del servidor>` abre el ERP sin aviso de certificado. Para
+  eso el celular tiene instalada la CA (paso 8);
+- con Tailscale apagado, no abre;
+- desde la PC del local, sigue abriendo como antes;
+- el dueño, con su cuenta y fuera del local, abre la web pero no el SSH. En una PC con Windows y PowerShell:
+  `Test-NetConnection <IP del servidor> -Port 443 -InformationLevel Quiet` da `True` y con `-Port 22` da `False`.
+
+Windows, macOS, Android e iOS aceptan la ruta del servidor sin configurar nada. Una PC con Linux necesita
+`sudo tailscale set --accept-routes=true`.
+
+**Si falla:**
+
+- **El celular se conecta a Tailscale pero la página no abre:** falta el punto 5, o se repitió el paso 4 sin el `source`. Mirar
+  `sudo cat /etc/bury/firewall.conf`.
+- **Tailscale rechaza la etiqueta `tag:erp`:** la política no está guardada en la consola, o tu correo no es exactamente el de
+  *Users*. Repetir el punto 2.
+- **El celular no ve el servidor:** la app tiene que estar en la misma tailnet, y el equipo aprobado en la consola.
+- **La ruta sigue pendiente:** aprobarla en *Machines* (punto 4) y repetir `--verificar`.
+- **Para cerrar el acceso desde afuera:** sacar `,100.64.0.0/10` de la línea `LAN_CIDR`, hacer `source` y repetir el paso 4. Después,
+  en la consola, desmarcar la ruta del servidor.
 
 Detalle: [p05-tailscale-acceso-remoto.md](p05-tailscale-acceso-remoto.md).
 
@@ -673,7 +725,7 @@ Para solo mirar si hay algo nuevo, sin instalar ni revisar: `scripts/install/act
 |---|---|
 | El navegador dice «la conexión no es privada» | Falta la CA en ese equipo (paso 8), o está la de una instalación anterior: sacarla e instalar la nueva |
 | El celular no abre `https://<IP>` en el local | ¿Está en el Wi-Fi del local? ¿La IP es la reservada? `Test-NetConnection` desde la PC (paso 5) |
-| No abre desde afuera | Tailscale encendido en el celular; en la consola, la ruta aprobada (paso 17) |
+| No abre desde afuera | Tailscale encendido en el celular; en la consola, la ruta aprobada (paso 17, punto 4); en el servidor, la red de Tailscale en `/etc/bury/firewall.conf` (paso 17, punto 5) |
 | El SSH ya no entra | Desde la consola del equipo: `sudo ufw status numbered` para ver desde dónde se permite, y repetir el bootstrap con la IP correcta en `--admin-from` y con `--console` |
 | La IP del servidor cambió | Volver a la reservada: revisar la reserva en el router y reiniciar el servidor. Cambiar la dirección del ERP ya instalado no está cubierto acá: es una tarea aparte |
 | Perdí la contraseña inicial | `grep ^ADMIN_PASSWORD= .env` (solo hasta el paso 10) |
