@@ -6,8 +6,8 @@ using TheBuryProject.Services.Planillas;
 namespace TheBuryProject.ViewModels
 {
     /// <summary>
-    /// Pantalla «Planillas» de un maestro (se abre con el botón «Planillas» de su listado): bajar lo filtrado, cambiar datos con
-    /// una planilla y las planillas anteriores del usuario.
+    /// Pantalla «Planillas» de un maestro (se abre con el botón «Planillas» de su listado): «Subir planilla» (crear lo que no existe y
+    /// cambiar lo que ya existe, Q-43), bajar la lista y las planillas anteriores del usuario.
     /// </summary>
     public sealed class PlanillasViewModel
     {
@@ -24,11 +24,20 @@ namespace TheBuryProject.ViewModels
 
         public required bool PuedeBajar { get; init; }
 
-        /// <summary>Cambiar datos: el maestro la admite y el usuario tiene «Planillas» y la edición del maestro.</summary>
-        public required bool PuedeCambiar { get; init; }
+        /// <summary>«Subir planilla»: el usuario puede crear o modificar con ella (<see cref="PlanillasUi.PuedeSubir"/>).</summary>
+        public required bool PuedeSubir { get; init; }
 
-        /// <summary>Las columnas que se pueden cambiar en la planilla.</summary>
+        /// <summary>Puede crear con la planilla (su «Crear», <see cref="PlanillasUi.PuedeDarDeAlta"/>).</summary>
+        public required bool PuedeCrear { get; init; }
+
+        /// <summary>Puede modificar con la planilla y bajar lo filtrado para eso (<see cref="PlanillasUi.PuedeModificar"/>).</summary>
+        public required bool PuedeModificar { get; init; }
+
+        /// <summary>Las columnas que cambian un registro que ya existe (vacía si no puede modificar).</summary>
         public required IReadOnlyList<string> Columnas { get; init; }
+
+        /// <summary>Las columnas sin las que no se crea un registro (vacía si no puede crear).</summary>
+        public required IReadOnlyList<string> ObligatoriasAlCrear { get; init; }
 
         public required IReadOnlyList<ImportacionLote> Anteriores { get; init; }
 
@@ -38,7 +47,7 @@ namespace TheBuryProject.ViewModels
 
     /// <summary>
     /// Los tres pasos de una planilla para cambiar datos (descargar, completar y subir), comunes a Calidad de datos y a Planillas.
-    /// Sin <see cref="UrlExcel"/> no hay descarga y se muestra <see cref="SinDescarga"/>.
+    /// Sin <see cref="UrlExcel"/> no hay descarga de lo filtrado y se muestra <see cref="SinDescarga"/> (si hay).
     /// </summary>
     public sealed record PlanillaPasosVista(
         EntidadMaestra Entidad,
@@ -51,7 +60,26 @@ namespace TheBuryProject.ViewModels
         string Controlador,
         string AccionSubir,
         string MaximoEnTexto,
-        string Id);
+        string Id)
+    {
+        /// <summary>«Bajar la planilla vacía», para cargar registros nuevos («Subir planilla»). Null: no se ofrece.</summary>
+        public PlanillaDescargaVista? DescargaVacia { get; init; }
+
+        /// <summary>
+        /// «Subir planilla» (Q-43): la planilla crea lo que no existe y cambia lo que ya existe. Los pasos lo explican con
+        /// <see cref="Columnas"/> (lo que cambia; vacía si no puede modificar) y <see cref="ObligatoriasAlCrear"/> (vacía si no puede crear).
+        /// </summary>
+        public bool CreaYCambia { get; init; }
+
+        /// <summary>Con <see cref="CreaYCambia"/>: las columnas sin las que no se crea un registro.</summary>
+        public IReadOnlyList<string> ObligatoriasAlCrear { get; init; } = [];
+
+        /// <summary>El error del campo de archivo que devolvió el servidor (por ejemplo, se envió sin archivo). Null: sin error.</summary>
+        public string? ErrorArchivo { get; init; }
+    }
+
+    /// <summary>Un enlace para bajar una planilla en Excel y, al lado, en CSV.</summary>
+    public sealed record PlanillaDescargaVista(string UrlExcel, string UrlCsv);
 
     /// <summary>Las filas de una vista previa (o de su resultado): lo que cambia, lo que no se aplica y los avisos.</summary>
     /// <remarks>

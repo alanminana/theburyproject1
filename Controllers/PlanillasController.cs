@@ -14,19 +14,21 @@ using TheBuryProject.ViewModels;
 namespace TheBuryProject.Controllers
 {
     /// <summary>
-    /// Planillas de un maestro (botón «Planillas» de Clientes, Proveedores e Inventario › Productos): bajar lo filtrado en Excel o
-    /// CSV y cambiar datos con una planilla (vista previa, confirmación y aplicación con el servicio de cada maestro; ver
-    /// <see cref="PlanillaService"/>).
+    /// Planillas de un maestro (botón «Planillas» de Clientes, Proveedores, Inventario › Productos, Categorías y Marcas): bajar lo
+    /// filtrado en Excel o CSV y «Subir planilla», que crea lo que no existe y cambia lo que ya existe (Q-43; vista previa,
+    /// confirmación y aplicación todo junto o nada, ver <see cref="PlanillaService"/>).
     /// <para>
-    /// Los permisos dependen del maestro, así que cada acción los controla adentro: bajar exige verlo y su «Exportar»; cambiar
-    /// datos exige además «Planillas: cambiar datos por planilla» (<c>importar</c>) y su permiso de edición (la planilla trae los
-    /// datos de hasta 5.000 registros: es también una exportación). Las acciones que cambian datos figuran con ese motivo en
-    /// <c>AccionesMutantesTodosLosControllersContractTests</c>.
+    /// Los permisos dependen del maestro, así que cada acción los controla adentro: bajar exige verlo y su «Exportar»; «Subir
+    /// planilla» exige verlo, «Planillas» de su módulo (<c>importar</c>) y su «Crear» o su permiso de edición (modificar exige además
+    /// poder bajar: la planilla de lo filtrado trae los datos de hasta 5.000 registros, es también una exportación). Cada fila se
+    /// controla con lo que el usuario puede: sin «Crear», una fila nueva es un error de esa fila; sin la edición, también una fila que
+    /// cambia (<see cref="PlanillasUi.PuedeSubir"/>). Deshacer exige además el «Eliminar» si la planilla creó. Las acciones que cambian
+    /// datos figuran con ese motivo en <c>AccionesMutantesTodosLosControllersContractTests</c>.
     /// </para>
     /// <para>
-    /// Altas por planilla (PLA-003) de los cinco maestros: exigen verlo, «importar» de su módulo y su «Crear»; deshacer una planilla
-    /// de altas (PLA-004) exige además su «Eliminar» (<see cref="PlanillasUi.PuedeDarDeAlta"/>). Deshacer «Cambiar datos» exige lo
-    /// mismo que aplicarla. También se controlan adentro.
+    /// Las planillas de antes, «Cambiar datos» y de altas (PLA-003), ya no se suben; las que ya se subieron se siguen viendo,
+    /// aplicando y deshaciendo, con los permisos de antes (<see cref="PlanillasUi.PuedeCambiar"/>, <see cref="PlanillasUi.PuedeDarDeAlta"/>
+    /// y <see cref="PlanillasUi.PuedeDeshacerAltas"/>).
     /// </para>
     /// <para>
     /// Planillas de precios (T5): costos y precios de productos (PLA-001) y precios de una lista (PLA-002). Todas exigen
@@ -42,6 +44,12 @@ namespace TheBuryProject.Controllers
     public class PlanillasController : Controller
     {
         private const int PlanillasAnteriores = 10;
+
+        /// <summary>Clave de TempData del error del campo de archivo de «Subir planilla» (se muestra junto al campo).</summary>
+        public const string ErrorArchivo = "PlanillaErrorArchivo";
+
+        /// <summary>Se apretó «Subir planilla» sin elegir el archivo.</summary>
+        public const string MensajeSinArchivo = "Elegí el archivo de la planilla.";
 
         private readonly ListadosPlanillaService _listados;
         private readonly PlanillaService _planillas;
@@ -59,13 +67,12 @@ namespace TheBuryProject.Controllers
         {
             if (!PlanillasUi.SeBajan.Contains(entidad))
                 return NotFound();
-            var puedeBajar = PuedeBajar(entidad);
-            var puedeCambiar = PuedeCambiar(entidad);
-            var puedeDarDeAlta = PlanillasUi.PuedeDarDeAlta(User, entidad);
             if (!PlanillasUi.PuedeEntrar(User, entidad))
                 return Forbid();
-            // D5: con la dolarización activa los productos no se dan de alta por planilla; la pantalla lo dice antes de bajarla.
-            ViewData["AltaDolarizada"] = puedeDarDeAlta && entidad == EntidadMaestra.Producto && await _planillas.DolarizadoAsync(ct);
+            var puedeCrear = PlanillasUi.PuedeDarDeAlta(User, entidad);
+            var puedeModificar = PlanillasUi.PuedeModificar(User, entidad);
+            // D5: con la dolarización activa los productos no se crean por planilla (sí se cambian); la pantalla lo dice antes de bajarla.
+            ViewData["AltaDolarizada"] = puedeCrear && entidad == EntidadMaestra.Producto && await _planillas.DolarizadoAsync(ct);
 
             return View(new PlanillasViewModel
             {
@@ -73,11 +80,16 @@ namespace TheBuryProject.Controllers
                 Ruta = filtro.Ruta(entidad),
                 Filtrado = filtro.Descripcion(entidad),
                 Registros = await _listados.ContarAsync(entidad, filtro),
-                PuedeBajar = puedeBajar,
-                PuedeCambiar = puedeCambiar,
-                Columnas = puedeCambiar ? PerfilPlanilla.Datos.Campos(entidad).Select(c => c.Encabezado).ToList() : [],
-                Anteriores = await _planillas.UltimasDelMaestroAsync(
-                    entidad, User.Identity?.Name, puedeCambiar, puedeDarDeAlta, PlanillasAnteriores, ct),
+                PuedeBajar = PuedeBajar(entidad),
+                PuedeSubir = puedeCrear || puedeModificar,
+                PuedeCrear = puedeCrear,
+                PuedeModificar = puedeModificar,
+                Columnas = puedeModificar ? PerfilPlanilla.Unica.Campos(entidad).Select(c => c.Encabezado).ToList() : [],
+                ObligatoriasAlCrear = puedeCrear
+                    ? PlanillaUnica.Columnas(entidad).Where(c => c.ObligatoriaAlCrear).Select(c => c.Encabezado).ToList()
+                    : [],
+                Anteriores = await _planillas.UltimasDelMaestroAsync(entidad, User.Identity?.Name, cambiarDatos: PuedeCambiar(entidad),
+                    altas: puedeCrear, subir: puedeCrear || puedeModificar, PlanillasAnteriores, ct),
                 VolverUrl = Volver(entidad, filtro),
                 VolverTexto = Listado(entidad),
             });
@@ -113,58 +125,77 @@ namespace TheBuryProject.Controllers
             return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
         }
 
-        /// <summary>La planilla «Cambiar datos» de lo filtrado (firmada fila por fila), para completar y subir.</summary>
+        // ---- «Subir planilla» (Q-43): crear lo que no existe y cambiar lo que ya existe -------------------------------------
+        // Cada acción controla adentro el permiso del maestro (PlanillasUi.PuedeSubir y, por fila, PermisosUnica). Las planillas
+        // «Cambiar datos» de antes que ya se subieron se siguen viendo, aplicando y deshaciendo con las mismas rutas (Lote, Aplicar,
+        // Descartar, Deshacer), que eligen por el tipo de la planilla.
+
+        /// <summary>
+        /// La planilla para «Subir planilla»: lo filtrado (firmado fila por fila, para cambiarlo y sumarle filas nuevas) o, con
+        /// <paramref name="vacia"/>, vacía para cargar registros nuevos.
+        /// </summary>
         [HttpGet]
         public async Task<IActionResult> Descargar(EntidadMaestra entidad, FiltroPlanilla filtro, FormatoPlanilla formato = FormatoPlanilla.Excel,
-            CancellationToken ct = default)
+            bool vacia = false, CancellationToken ct = default)
         {
-            if (!PerfilPlanilla.Datos.Entidades.Contains(entidad) || !Enum.IsDefined(formato))
+            if (!PerfilPlanilla.Unica.Entidades.Contains(entidad) || !Enum.IsDefined(formato))
                 return NotFound();
-            if (!PuedeCambiar(entidad))
+            // La vacía es para crear (no trae datos). Lo filtrado es para modificar y también una exportación (PuedeModificar exige bajar).
+            if (vacia ? !PlanillasUi.PuedeDarDeAlta(User, entidad) : !PlanillasUi.PuedeModificar(User, entidad))
                 return Forbid();
 
-            var (ids, total) = await _listados.IdsAsync(entidad, filtro, PlanillaService.MaximoFilas);
-            if (total == 0 || total > PlanillaService.MaximoFilas)
+            ContenidoPlanilla contenido;
+            if (vacia)
+                contenido = await _planillas.ArmarUnicaAsync(entidad, null, vacia: true, ct);
+            else
             {
-                TempData["Error"] = total == 0
-                    ? $"No hay {CalidadDatosUi.Plural(entidad).ToLowerInvariant()} en lo filtrado."
-                    : $"Lo filtrado tiene {total:N0} registros y la planilla admite hasta {PlanillaService.MaximoFilas:N0}: filtrá el listado antes de descargarla.";
-                return RedirectToAction(nameof(Index), Ruta(entidad, filtro));
+                var (ids, total) = await _listados.IdsAsync(entidad, filtro, PlanillaService.MaximoFilas);
+                if (total == 0 || total > PlanillaService.MaximoFilas)
+                {
+                    TempData["Error"] = total == 0
+                        ? $"No hay {CalidadDatosUi.Plural(entidad).ToLowerInvariant()} en lo filtrado."
+                        : $"Lo filtrado tiene {total:N0} registros y la planilla admite hasta {PlanillaService.MaximoFilas:N0}: filtrá el listado antes de descargarla.";
+                    return RedirectToAction(nameof(Index), Ruta(entidad, filtro));
+                }
+                contenido = await _planillas.ArmarUnicaAsync(entidad, ids, vacia: false, ct);
             }
 
-            var contenido = await _planillas.ArmarAsync(PerfilPlanilla.Datos, entidad, ids, problemas: null, ct);
-            var archivo = await EscritorPlanilla.EscribirAsync(formato, Archivo(entidad, "cambiar-datos"), contenido, ct);
+            var archivo = await EscritorPlanilla.EscribirAsync(formato, Archivo(entidad, vacia ? "planilla-vacia" : "planilla"), contenido, ct);
             if (archivo == null)
             {
                 TempData["Error"] = EscritorPlanilla.SinTurno;
                 return RedirectToAction(nameof(Index), Ruta(entidad, filtro));
             }
-            var (modulo, _) = PlanillasUi.PermisoExportar(entidad);
-            await _auditoria.RegistrarEventoAsync(modulo, "export", entidad.ToString(),
-                Detalle("Descargó la planilla «Cambiar datos»", contenido.Filas.Count, entidad, filtro, formato));
+            if (!vacia)
+            {
+                var (modulo, _) = PlanillasUi.PermisoExportar(entidad);
+                await _auditoria.RegistrarEventoAsync(modulo, "export", entidad.ToString(),
+                    Detalle("Descargó la planilla para «Subir planilla»", contenido.Filas.Count, entidad, filtro, formato));
+            }
             return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
         }
 
-        /// <summary>Sube la planilla «Cambiar datos» y arma la vista previa. No cambia ningún dato.</summary>
+        /// <summary>Sube la planilla y arma la vista previa: qué se crea y qué cambia. No cambia ningún dato.</summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
         [RequestSizeLimit(2 * PerfilPlanilla.MaximoBytesDatos)]
         [RequestFormLimits(MultipartBodyLengthLimit = 2 * PerfilPlanilla.MaximoBytesDatos)]
         public async Task<IActionResult> Subir(EntidadMaestra entidad, IFormFile? archivo, CancellationToken ct = default)
         {
-            if (!PerfilPlanilla.Datos.Entidades.Contains(entidad))
+            if (!PerfilPlanilla.Unica.Entidades.Contains(entidad))
                 return NotFound();
-            if (!PuedeCambiar(entidad))
+            if (!PlanillasUi.PuedeSubir(User, entidad))
                 return Forbid();
             if (archivo == null || archivo.Length == 0)
             {
-                TempData["Error"] = "Elegí el archivo de la planilla.";
+                // Junto al campo de archivo (sin JavaScript, o si el navegador no lo frenó).
+                TempData[ErrorArchivo] = MensajeSinArchivo;
                 return RedirectToAction(nameof(Index), new { entidad });
             }
 
             await using var contenido = archivo.OpenReadStream();
-            var (loteId, error) = await _planillas.PrepararAsync(PerfilPlanilla.Datos, entidad, archivo.FileName, contenido,
-                User.Identity?.Name, Permisos(entidad), ct);
+            var (loteId, error) = await _planillas.PrepararUnicaAsync(entidad, archivo.FileName, contenido, User.Identity?.Name,
+                PlanillasUi.PermisosUnica(User, entidad), ct);
             if (loteId == null)
             {
                 TempData["Error"] = error;
@@ -173,21 +204,72 @@ namespace TheBuryProject.Controllers
             return RedirectToAction(nameof(Lote), new { id = loteId });
         }
 
-        /// <summary>Vista previa (o resultado) de una planilla propia.</summary>
+        /// <summary>Vista previa (o resultado) de una planilla propia: «Subir planilla» o una «Cambiar datos» de antes.</summary>
         [HttpGet]
         public async Task<IActionResult> Lote(int id, CancellationToken ct = default)
         {
+            var lote = await _planillas.PlanillaDelMaestroAsync(id, User.Identity?.Name, ct);
+            if (lote?.Entidad is not { } entidad)
+                return NotFound();
+            if (lote.Tipo == TipoImportacionLote.Planilla)
+            {
+                if (!PlanillasUi.PuedeSubir(User, entidad))
+                    return Forbid();
+                var unica = await _planillas.ObtenerUnicaAsync(id, User.Identity?.Name, ct);
+                return unica == null ? NotFound() : View("LotePlanilla", unica);
+            }
             var modelo = await _planillas.ObtenerAsync(PerfilPlanilla.Datos, id, User.Identity?.Name, ct);
             if (modelo == null)
                 return NotFound();
             return PuedeCambiar(modelo.Entidad) ? View(modelo) : Forbid();
         }
 
-        /// <summary>Aplica la vista previa (una sola vez).</summary>
+        /// <summary>«Subir planilla»: las filas que no se pueden aplicar, con qué corregir, para volver a subirlas.</summary>
+        [HttpGet]
+        public async Task<IActionResult> Errores(int id, FormatoPlanilla formato = FormatoPlanilla.Excel, CancellationToken ct = default)
+        {
+            if (!Enum.IsDefined(formato))
+                return NotFound();
+            var lote = await _planillas.PlanillaDelMaestroAsync(id, User.Identity?.Name, ct);
+            if (lote is not { Tipo: TipoImportacionLote.Planilla, Entidad: { } entidad })
+                return NotFound();
+            if (!PlanillasUi.PuedeSubir(User, entidad))
+                return Forbid();
+            var contenido = await _planillas.ErroresUnicaAsync(id, User.Identity?.Name, ct);
+            if (contenido == null)
+            {
+                TempData["Error"] = "Esta planilla no tiene filas para corregir.";
+                return RedirectToAction(nameof(Lote), new { id });
+            }
+            var archivo = await EscritorPlanilla.EscribirAsync(formato, Archivo(entidad, "para-corregir"), contenido, ct);
+            if (archivo == null)
+            {
+                TempData["Error"] = EscritorPlanilla.SinTurno;
+                return RedirectToAction(nameof(Lote), new { id });
+            }
+            return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
+        }
+
+        /// <summary>Aplica la vista previa, una sola vez. «Subir planilla»: todo junto o nada.</summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Aplicar(int id, CancellationToken ct = default)
         {
+            var lote = await _planillas.PlanillaDelMaestroAsync(id, User.Identity?.Name, ct);
+            if (lote?.Entidad is not { } entidad)
+                return NotFound();
+            if (lote.Tipo == TipoImportacionLote.Planilla)
+            {
+                if (!PlanillasUi.PuedeSubir(User, entidad))
+                    return Forbid();
+                var (aplicado, motivo) = await _planillas.AplicarUnicaAsync(id, User.Identity?.Name, PlanillasUi.PermisosUnica(User, entidad), ct);
+                if (aplicado == null)
+                    TempData["Error"] = motivo;
+                else
+                    TempData["Success"] = $"Se aplicó la planilla: {Hecho(entidad, aplicado.Creados, aplicado.Modificados)}.";
+                return RedirectToAction(nameof(Lote), new { id });
+            }
+
             var previa = await _planillas.ObtenerAsync(PerfilPlanilla.Datos, id, User.Identity?.Name, ct);
             if (previa == null)
                 return NotFound();
@@ -196,15 +278,15 @@ namespace TheBuryProject.Controllers
 
             // Las filas con errores ya se veían en la vista previa: solo es un problema lo que falló al aplicar.
             var aCambiar = previa.Filas.Count(f => f.Accion == AccionImportacionItem.Modificar);
-            var (lote, error) = await _planillas.AplicarAsync(PerfilPlanilla.Datos, id, User.Identity?.Name, Permisos(previa.Entidad), ct);
-            if (lote == null)
+            var (resultado, error) = await _planillas.AplicarAsync(PerfilPlanilla.Datos, id, User.Identity?.Name, Permisos(previa.Entidad), ct);
+            if (resultado == null)
                 TempData["Error"] = error;
-            else if (lote.Modificados >= aCambiar)
-                TempData["Success"] = $"{Cambiados(previa.Entidad, lote.Modificados)}.";
+            else if (resultado.Modificados >= aCambiar)
+                TempData["Success"] = $"{Cambiados(previa.Entidad, resultado.Modificados)}.";
             else
             {
-                var fallaron = aCambiar - lote.Modificados;
-                TempData["Error"] = $"{Cambiados(previa.Entidad, lote.Modificados)}. "
+                var fallaron = aCambiar - resultado.Modificados;
+                TempData["Error"] = $"{Cambiados(previa.Entidad, resultado.Modificados)}. "
                     + (fallaron == 1 ? "1 no se pudo cambiar" : $"{fallaron:N0} no se pudieron cambiar")
                     + ": abajo, en «No se aplicaron», está el motivo.";
             }
@@ -216,81 +298,61 @@ namespace TheBuryProject.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Descartar(int id, CancellationToken ct = default)
         {
-            var previa = await _planillas.ObtenerAsync(PerfilPlanilla.Datos, id, User.Identity?.Name, ct);
-            if (previa == null)
+            var lote = await _planillas.PlanillaDelMaestroAsync(id, User.Identity?.Name, ct);
+            if (lote?.Entidad is not { } entidad)
                 return NotFound();
-            if (!PuedeCambiar(previa.Entidad))
+            var unica = lote.Tipo == TipoImportacionLote.Planilla;
+            if (unica ? !PlanillasUi.PuedeSubir(User, entidad) : !PuedeCambiar(entidad))
                 return Forbid();
-            if (await _planillas.DescartarAsync(PerfilPlanilla.Datos, id, User.Identity?.Name, ct))
-                TempData["Success"] = "Se descartó la planilla: no se cambió ningún dato.";
+            if (await _planillas.DescartarAsync(unica ? PerfilPlanilla.Unica : PerfilPlanilla.Datos, id, User.Identity?.Name, ct))
+                TempData["Success"] = unica ? "Se descartó la planilla: no se creó ni se cambió nada." : "Se descartó la planilla: no se cambió ningún dato.";
             else
-                TempData["Error"] = "Esta vista previa ya se aplicó o se descartó.";
-            return RedirectToAction(nameof(Index), new { entidad = previa.Entidad });
+                TempData["Error"] = unica ? PrecioService.MensajePlanillaYaUsada : "Esta vista previa ya se aplicó o se descartó.";
+            return RedirectToAction(nameof(Index), new { entidad });
         }
 
-        /// <summary>PLA-004 (Q-36): deshace una planilla «Cambiar datos» aplicada, todo junto o nada.</summary>
+        /// <summary>
+        /// Deshace una planilla aplicada, todo junto o nada. «Subir planilla» (§1.10): vuelve lo cambiado a sus datos de antes y da de baja
+        /// lo creado. «Cambiar datos» de antes (PLA-004, Q-36): vuelve los datos de antes.
+        /// </summary>
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Deshacer(int id, CancellationToken ct = default)
         {
-            var planilla = await _planillas.ObtenerAsync(PerfilPlanilla.Datos, id, User.Identity?.Name, ct);
-            if (planilla == null)
+            var lote = await _planillas.PlanillaDelMaestroAsync(id, User.Identity?.Name, ct);
+            if (lote?.Entidad is not { } entidad)
                 return NotFound();
-            if (!PuedeCambiar(planilla.Entidad))
-                return Forbid();
-            var (exitoso, mensaje) = await _planillas.DeshacerDatosAsync(id, User.Identity?.Name, Permisos(planilla.Entidad), ct);
+            bool exitoso;
+            string mensaje;
+            if (lote.Tipo == TipoImportacionLote.Planilla)
+            {
+                // Si creó, dar de baja; si cambió, editar (el servicio lo vuelve a controlar).
+                if (!PlanillasUi.PuedeDeshacerUnica(User, entidad, lote.Creados, lote.Modificados))
+                    return Forbid();
+                (exitoso, mensaje) = await _planillas.DeshacerUnicaAsync(id, User.Identity?.Name, PlanillasUi.PermisosDeshacerUnica(User, entidad), ct);
+            }
+            else
+            {
+                if (!PuedeCambiar(entidad))
+                    return Forbid();
+                (exitoso, mensaje) = await _planillas.DeshacerDatosAsync(id, User.Identity?.Name, Permisos(entidad), ct);
+            }
             TempData[exitoso ? "Success" : "Error"] = mensaje;
             return RedirectToAction(nameof(Lote), new { id });
         }
 
-        // ---- PLA-003: altas por planilla ---------------------------------------------------------------------------------
-        // Cada acción controla adentro el permiso del maestro (PlanillasUi.PuedeDarDeAlta; deshacer, PuedeDeshacerAltas).
+        // ---- PLA-003: altas por planilla de antes ------------------------------------------------------------------------
+        // «Dar de alta con una planilla» se reemplazó por «Subir planilla» (Q-43): ya no se sube. Las que ya se subieron se siguen
+        // viendo, aplicando, descartando y deshaciendo. Cada acción controla adentro el permiso del maestro (PlanillasUi.PuedeDarDeAlta;
+        // deshacer, PuedeDeshacerAltas).
 
-        /// <summary>La planilla de altas vacía (con instrucciones y listas válidas), para completar y subir.</summary>
+        /// <summary>La planilla vacía de antes: ahora es la de «Subir planilla» (los enlaces guardados siguen andando).</summary>
         [HttpGet]
-        public async Task<IActionResult> DescargarAlta(EntidadMaestra entidad, FormatoPlanilla formato = FormatoPlanilla.Excel,
-            CancellationToken ct = default)
+        public IActionResult DescargarAlta(EntidadMaestra entidad, FormatoPlanilla formato = FormatoPlanilla.Excel)
         {
             if (!AltasPlanilla.Entidades.Contains(entidad) || !Enum.IsDefined(formato))
                 return NotFound();
-            if (!PlanillasUi.PuedeDarDeAlta(User, entidad))
-                return Forbid();
-
-            var contenido = await _planillas.ArmarPlantillaAltaAsync(entidad, ct);
-            var archivo = await EscritorPlanilla.EscribirAsync(formato, Archivo(entidad, "dar-de-alta"), contenido, ct);
-            if (archivo == null)
-            {
-                TempData["Error"] = EscritorPlanilla.SinTurno;
-                return RedirectToAction(nameof(Index), new { entidad });
-            }
-            return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
-        }
-
-        /// <summary>Sube la planilla de altas y arma la vista previa. No crea nada.</summary>
-        [HttpPost]
-        [ValidateAntiForgeryToken]
-        [RequestSizeLimit(2 * PerfilPlanilla.MaximoBytesDatos)]
-        [RequestFormLimits(MultipartBodyLengthLimit = 2 * PerfilPlanilla.MaximoBytesDatos)]
-        public async Task<IActionResult> SubirAlta(EntidadMaestra entidad, IFormFile? archivo, CancellationToken ct = default)
-        {
-            if (!AltasPlanilla.Entidades.Contains(entidad))
-                return NotFound();
-            if (!PlanillasUi.PuedeDarDeAlta(User, entidad))
-                return Forbid();
-            if (archivo == null || archivo.Length == 0)
-            {
-                TempData["Error"] = "Elegí el archivo de la planilla.";
-                return RedirectToAction(nameof(Index), new { entidad });
-            }
-
-            await using var contenido = archivo.OpenReadStream();
-            var (loteId, error) = await _planillas.PrepararAltaAsync(entidad, archivo.FileName, contenido, User.Identity?.Name, ct);
-            if (loteId == null)
-            {
-                TempData["Error"] = error;
-                return RedirectToAction(nameof(Index), new { entidad });
-            }
-            return RedirectToAction(nameof(LoteAlta), new { id = loteId });
+            return RedirectToAction(nameof(Descargar), new { entidad, formato, vacia = true });
         }
 
         /// <summary>Vista previa (o resultado) de una planilla de altas propia.</summary>
@@ -863,6 +925,17 @@ namespace TheBuryProject.Controllers
 
         private static string Cambiados(EntidadMaestra entidad, int cantidad) =>
             (cantidad == 1 ? "Se cambió " : "Se cambiaron ") + CalidadDatosUi.Cantidad(entidad, cantidad);
+
+        /// <summary>Lo que hizo una planilla única aplicada: «se crearon 2 clientes y se cambió 1 cliente».</summary>
+        private static string Hecho(EntidadMaestra entidad, int creados, int modificados)
+        {
+            var partes = new List<string>();
+            if (creados > 0)
+                partes.Add((creados == 1 ? "se creó " : "se crearon ") + CalidadDatosUi.Cantidad(entidad, creados));
+            if (modificados > 0)
+                partes.Add((modificados == 1 ? "se cambió " : "se cambiaron ") + CalidadDatosUi.Cantidad(entidad, modificados));
+            return partes.Count == 0 ? "no se creó ni se cambió nada" : string.Join(" y ", partes);
+        }
 
         private static Dictionary<string, string?> Ruta(EntidadMaestra entidad, FiltroPlanilla filtro) =>
             new(filtro.Ruta(entidad)) { ["entidad"] = entidad.ToString() };

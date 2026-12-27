@@ -35,23 +35,59 @@ namespace TheBuryProject.Services.Planillas
         }
 
         /// <summary>
-        /// Cambiar datos: bajar el maestro (la planilla trae sus datos: es también una exportación), «Planillas» del maestro
-        /// (<c>importar</c>) y su permiso de edición (el de su pantalla).
+        /// Las planillas «Cambiar datos» de antes (clientes, proveedores y productos): ver, aplicar y deshacer las que ya se subieron.
+        /// Exige lo mismo que modificar con «Subir planilla» (<see cref="PuedeModificar"/>).
         /// </summary>
-        public static bool PuedeCambiar(ClaimsPrincipal usuario, EntidadMaestra entidad)
+        public static bool PuedeCambiar(ClaimsPrincipal usuario, EntidadMaestra entidad) =>
+            PerfilPlanilla.Datos.Entidades.Contains(entidad) && PuedeModificar(usuario, entidad);
+
+        /// <summary>
+        /// Q-43, modificar registros con «Subir planilla» (y bajar lo filtrado para eso): bajar el maestro (la planilla trae sus datos:
+        /// es también una exportación), «Planillas» del maestro (<c>importar</c>; categorías y marcas, el de Productos) y su permiso de
+        /// edición (el de su pantalla). Para clientes, proveedores y productos es lo mismo que exigía «Cambiar datos».
+        /// </summary>
+        public static bool PuedeModificar(ClaimsPrincipal usuario, EntidadMaestra entidad)
         {
-            if (!PerfilPlanilla.Datos.Entidades.Contains(entidad))
+            if (!PerfilPlanilla.Unica.Entidades.Contains(entidad))
                 return false;
-            var (moduloVer, _) = CalidadDatosUi.PermisoVer(entidad);
             var (moduloEdicion, accionEdicion) = CalidadDatosUi.PermisoEdicion(entidad);
             return PuedeBajar(usuario, entidad)
-                && usuario.TienePermiso(moduloVer, "importar")
+                && usuario.TienePermiso(ModuloPlanillas(entidad), "importar")
                 && usuario.TienePermiso(moduloEdicion, accionEdicion);
         }
 
-        /// <summary>Entrar a «Planillas de …»: bajar (cambiar datos exige poder bajar) o dar de alta con una planilla.</summary>
+        /// <summary>
+        /// Q-43 (§1.11), «Subir planilla»: ver el maestro, «Planillas» (<c>importar</c>) y crear (<see cref="PuedeDarDeAlta"/>) o
+        /// modificar (<see cref="PuedeModificar"/>). La tarjeta aparece exactamente cuando el servidor acepta alguna fila: sin «Crear»,
+        /// una fila nueva es un error de esa fila; sin la edición, también lo es una fila que cambia un registro.
+        /// </summary>
+        public static bool PuedeSubir(ClaimsPrincipal usuario, EntidadMaestra entidad) =>
+            PuedeDarDeAlta(usuario, entidad) || PuedeModificar(usuario, entidad);
+
+        /// <summary>Lo que puede hacer con las filas de «Subir planilla» quien la sube: crear (su «Crear») y modificar (su edición).</summary>
+        public static PermisosPlanillaUnica PermisosUnica(ClaimsPrincipal usuario, EntidadMaestra entidad) =>
+            new(Crear: PuedeDarDeAlta(usuario, entidad), Editar: PuedeModificar(usuario, entidad));
+
+        /// <summary>
+        /// Deshacer «Subir planilla» (§1.10): da de baja lo que creó (el «Eliminar» del maestro, como deshacer altas) y vuelve a sus
+        /// datos de antes lo que cambió (su edición, <see cref="PuedeModificar"/>).
+        /// </summary>
+        public static PermisosDeshacerUnica PermisosDeshacerUnica(ClaimsPrincipal usuario, EntidadMaestra entidad) =>
+            new(Eliminar: usuario.TienePermiso(ModuloDe(entidad), "delete"), Editar: PuedeModificar(usuario, entidad));
+
+        /// <summary>
+        /// Si se ofrece «Deshacer» de una planilla única aplicada: puede subirla y tiene el permiso de lo que la planilla hizo (si creó,
+        /// dar de baja; si cambió, editar). El servicio lo vuelve a controlar.
+        /// </summary>
+        public static bool PuedeDeshacerUnica(ClaimsPrincipal usuario, EntidadMaestra entidad, int creados, int modificados)
+        {
+            var permisos = PermisosDeshacerUnica(usuario, entidad);
+            return PuedeSubir(usuario, entidad) && (creados == 0 || permisos.Eliminar) && (modificados == 0 || permisos.Editar);
+        }
+
+        /// <summary>Entrar a «Planillas de …»: bajar la lista o subir una planilla (modificar exige poder bajar).</summary>
         public static bool PuedeEntrar(ClaimsPrincipal usuario, EntidadMaestra entidad) =>
-            PuedeBajar(usuario, entidad) || PuedeDarDeAlta(usuario, entidad);
+            PuedeBajar(usuario, entidad) || PuedeSubir(usuario, entidad);
 
         /// <summary>El módulo de permisos del maestro (el de su pantalla: ver, crear, editar, dar de baja).</summary>
         public static string ModuloDe(EntidadMaestra entidad) => CalidadDatosUi.PermisoVer(entidad).Modulo;
@@ -73,10 +109,6 @@ namespace TheBuryProject.Services.Planillas
             && usuario.TienePermiso(ModuloPlanillas(entidad), "importar")
             && usuario.TienePermiso(ModuloDe(entidad), "create");
 
-        /// <summary>
-        /// El estado de una planilla de este módulo para mostrar: el de Calidad de datos, más «Deshecha» (PLA-004), que solo tienen
-        /// las planillas «Cambiar datos» y de altas.
-        /// </summary>
         /// <summary>PLA-004: deshacer una planilla de altas es dar de baja lo creado, así que exige además el «Eliminar» del maestro.</summary>
         public static bool PuedeDeshacerAltas(ClaimsPrincipal usuario, EntidadMaestra entidad) =>
             PuedeDarDeAlta(usuario, entidad) && usuario.TienePermiso(ModuloDe(entidad), "delete");

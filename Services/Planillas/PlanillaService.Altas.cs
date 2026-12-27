@@ -325,11 +325,16 @@ namespace TheBuryProject.Services.Planillas
             };
         }
 
-        /// <summary>Las últimas planillas «Cambiar datos» y de altas del usuario en ese maestro (las que puede ver).</summary>
+        /// <summary>
+        /// Las últimas planillas del usuario en ese maestro (las que puede ver): «Subir planilla» y las de antes, «Cambiar datos» y de
+        /// altas.
+        /// </summary>
         public async Task<IReadOnlyList<ImportacionLote>> UltimasDelMaestroAsync(
-            EntidadMaestra entidad, string? usuario, bool cambiarDatos, bool altas, int cantidad, CancellationToken ct = default)
+            EntidadMaestra entidad, string? usuario, bool cambiarDatos, bool altas, bool subir, int cantidad, CancellationToken ct = default)
         {
             var tipos = new List<TipoImportacionLote>();
+            if (subir)
+                tipos.Add(PerfilPlanilla.Unica.TipoLote);
             if (cambiarDatos)
                 tipos.Add(PerfilPlanilla.Datos.TipoLote);
             if (altas)

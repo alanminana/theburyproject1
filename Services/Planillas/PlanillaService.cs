@@ -370,6 +370,10 @@ namespace TheBuryProject.Services.Planillas
                         continue;
                     if (otroPerfil == perfil && perfil.Modo == ModoPlanilla.Calidad)
                         return $"Esta planilla es de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}: subila desde la pestaña {CalidadDatosUi.Plural(otra)}.";
+                    // «Cambiar datos» ya no se sube (Q-43): se reemplazó por «Subir planilla».
+                    if (otroPerfil.Modo == ModoPlanilla.Datos)
+                        return $"Es la planilla de antes, de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}: bajá la nueva desde Planillas de "
+                               + $"{CalidadDatosUi.Plural(otra).ToLowerInvariant()}.";
                     return $"Esta planilla es de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}"
                            + otroPerfil.Modo switch
                            {

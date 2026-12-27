@@ -26,15 +26,17 @@ public class AccionesMutantesTodosLosControllersContractTests
         ["MercadoLibreWebhookController.Recibir"] = "webhook externo anónimo (firma pendiente, diferido por el usuario)",
         ["DiagnosticoController.*"] = "solo SuperAdmin y solo Development",
         ["MonedaVisualizacionController.Cambiar"] = "preferencia personal de visualización (ARS/USD) del propio usuario: no cambia importes ni operaciones",
-        // Planillas: el permiso depende del maestro de la planilla (clientes, proveedores o productos). Cada acción exige en el
-        // handler ver el maestro, su «importar» y su edición (PlanillasController.PuedeCambiar); lo prueba PlanillasHttpTests.
-        ["PlanillasController.Subir"] = "exige <maestro>.importar y la edición del maestro dentro del handler",
-        ["PlanillasController.Aplicar"] = "exige <maestro>.importar y la edición del maestro dentro del handler",
-        ["PlanillasController.Descartar"] = "exige <maestro>.importar y la edición del maestro dentro del handler",
-        ["PlanillasController.Deshacer"] = "exige <maestro>.importar y la edición del maestro dentro del handler",
-        // Altas por planilla (PLA-003/PLA-004): de los cinco maestros; exigen en el handler ver el maestro, su «importar» (categorías y
-        // marcas, el de Productos) y su «Crear»; deshacer, además su «Eliminar» (PlanillasUi.PuedeDarDeAlta / PuedeDeshacerAltas).
-        ["PlanillasController.SubirAlta"] = "exige <maestro>.importar y <maestro>.create dentro del handler",
+        // Planillas: el permiso depende del maestro de la planilla (los cinco maestros). «Subir planilla» (Q-43) exige en el handler
+        // ver el maestro, su «importar» (categorías y marcas, el de Productos) y su «Crear» o su edición (PlanillasUi.PuedeSubir; cada
+        // fila, lo que el usuario puede); deshacer, además el «Eliminar» si creó. Las planillas «Cambiar datos» de antes (Lote,
+        // Aplicar, Descartar y Deshacer eligen por el tipo) exigen su «importar» y la edición (PlanillasUi.PuedeCambiar). Lo prueban
+        // PlanillasHttpTests.
+        ["PlanillasController.Subir"] = "exige <maestro>.importar y <maestro>.create o la edición del maestro dentro del handler",
+        ["PlanillasController.Aplicar"] = "exige <maestro>.importar y <maestro>.create o la edición del maestro dentro del handler",
+        ["PlanillasController.Descartar"] = "exige <maestro>.importar y <maestro>.create o la edición del maestro dentro del handler",
+        ["PlanillasController.Deshacer"] = "exige <maestro>.importar, <maestro>.create o la edición y, si creó, <maestro>.delete dentro del handler",
+        // Altas por planilla de antes (PLA-003/PLA-004; ya no se suben): exigen en el handler ver el maestro, su «importar» y su
+        // «Crear»; deshacer, además su «Eliminar» (PlanillasUi.PuedeDarDeAlta / PuedeDeshacerAltas).
         ["PlanillasController.AplicarAlta"] = "exige <maestro>.importar y <maestro>.create dentro del handler",
         ["PlanillasController.DescartarAlta"] = "exige <maestro>.importar y <maestro>.create dentro del handler",
         ["PlanillasController.DeshacerAlta"] = "exige <maestro>.importar, <maestro>.create y <maestro>.delete dentro del handler",

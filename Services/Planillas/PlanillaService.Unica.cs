@@ -687,6 +687,14 @@ namespace TheBuryProject.Services.Planillas
 
         // ---- Consultar ------------------------------------------------------------------------------------------------------
 
+        /// <summary>
+        /// Una planilla de este usuario que se ve en <c>Planillas/Lote/{id}</c>: «Subir planilla» o una «Cambiar datos» de antes, sin sus
+        /// filas. Sirve para elegir qué mostrar, aplicar, descartar o deshacer según su tipo. Null si no es de este usuario o es de otro tipo.
+        /// </summary>
+        public Task<ImportacionLote?> PlanillaDelMaestroAsync(int loteId, string? usuario, CancellationToken ct = default) =>
+            _db.ImportacionLotes.AsNoTracking().FirstOrDefaultAsync(l => l.Id == loteId && l.Usuario == usuario
+                && (l.Tipo == TipoImportacionLote.Planilla || l.Tipo == TipoImportacionLote.Modificacion), ct);
+
         /// <summary>La planilla única con sus filas, si es de este usuario.</summary>
         public async Task<LotePlanillaViewModel?> ObtenerUnicaAsync(int loteId, string? usuario, CancellationToken ct = default)
         {

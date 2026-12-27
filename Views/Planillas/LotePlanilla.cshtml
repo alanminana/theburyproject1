@@ -1,0 +1,303 @@
+@model LotePlanillaViewModel
+@* Q-43, «Subir planilla»: vista previa (o resultado) de la planilla única de un maestro. Lo que crea (con sus avisos), lo que cambia
+   (antes → después, _PlanillaFilas), las filas con errores (con la planilla para corregirlas), «Aplicar» todo junto o nada y,
+   aplicada, «Deshacer» (§1.10, _DeshacerPlanilla). Estilos: planillas.css y erp-listado.css. *@
+@using TheBuryProject.Models.Enums
+@using TheBuryProject.Services.Planillas
+@{
+    var lote = Model.Lote;
+    var entidad = Model.Entidad;
+    var paraCrear = Model.ParaCrear;
+    var aCambiar = Model.ACambiar;
+    var sinCambios = Model.SinCambios.Count;
+    var pendiente = Model.Pendiente;
+    var descartada = lote.Estado == EstadoImportacionLote.Descartado;
+    var previa = pendiente || descartada;
+    var hecha = lote.Estado is EstadoImportacionLote.Aplicado or EstadoImportacionLote.Deshecho;
+    var (desactiva, reactiva) = Model.Estado;
+    var plural = CalidadDatosUi.Plural(entidad).ToLowerInvariant();
+    var singular = CalidadDatosUi.Singular(entidad);
+    string Segun(string masculino, string femenino) => CalidadDatosUi.Concordar(entidad, masculino, femenino);
+    ViewData["Title"] = CalidadDatosUi.Plural(entidad);
+    ViewData["ControladorDelMenu"] = PlanillasUi.ControladorDelListado(entidad);
+    ViewData["MetaDescription"] = "Qué crea y qué cambia una planilla antes de aplicarla, y su resultado.";
+
+    var titulo = lote.Estado switch
+    {
+        EstadoImportacionLote.Simulado => "Revisá la planilla antes de aplicarla",
+        EstadoImportacionLote.Descartado => "Planilla descartada: no se creó ni se cambió nada",
+        EstadoImportacionLote.EnCurso => "La planilla se está aplicando",
+        EstadoImportacionLote.Deshecho => "Planilla deshecha: se volvió todo atrás",
+        _ => "Resultado de la planilla",
+    };
+    var (estado, claseEstado) = CalidadDatosUi.EstadoCorreccion(lote.Estado);
+    var subida = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(lote.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
+
+    // Las filas con errores (las que crearían y las que cambiarían) van juntas: con una sola, no se aplica nada.
+    var conError = Model.AltasRechazadas
+        .Select(f => (f.Fila, f.Nombre, Crea: true, f.Accion, Errores: f.Errores))
+        .Concat(Model.ModificacionesRechazadas.Select(f => (f.Fila, f.Nombre, Crea: false, f.Accion,
+            Errores: (IReadOnlyList<ErrorAlta>)new List<ErrorAlta> { new(null, f.Mensaje ?? "Con errores") })))
+        .OrderBy(f => f.Fila)
+        .ToList();
+    string Motivo(AccionImportacionItem accion) => accion switch
+    {
+        AccionImportacionItem.Conflicto => "Ya existe",
+        AccionImportacionItem.ConflictoVersion => "Cambió después de descargar",
+        AccionImportacionItem.NoEncontrado => "Ya no existe",
+        _ => "Con errores",
+    };
+    var conAvisos = paraCrear.Any(f => f.Avisos is { Count: > 0 });
+
+    // «Estado» se cuenta aparte: dejar de usar un registro lo saca de las búsquedas y de las ventas.
+    string Estados(bool futuro)
+    {
+        var partes = new List<string>();
+        if (desactiva > 0)
+            partes.Add(desactiva == 1 ? $"1 {(futuro ? "pasa" : "pasó")} a Inactivo" : $"{desactiva:N0} {(futuro ? "pasan" : "pasaron")} a Inactivo");
+        if (reactiva > 0)
+            partes.Add(reactiva == 1 ? $"1 {(futuro ? "vuelve" : "volvió")} a Activo" : $"{reactiva:N0} {(futuro ? "vuelven" : "volvieron")} a Activo");
+        return string.Join(" y ", partes);
+    }
+
+    string Hace(int creados, int cambiados, bool futuro)
+    {
+        var partes = new List<string>();
+        if (creados > 0)
+            partes.Add($"{(futuro ? "crear" : "se crearon")} {CalidadDatosUi.Cantidad(entidad, creados)}");
+        if (cambiados > 0)
+            partes.Add($"{(futuro ? "cambiar" : "se cambiaron")} {CalidadDatosUi.Cantidad(entidad, cambiados)}");
+        return string.Join(" y ", partes);
+    }
+    var confirmar = $"Se van a {Hace(paraCrear.Count, aCambiar.Count, futuro: true)} tal como se ve en esta página."
+        + (desactiva + reactiva > 0 ? $" De los cambios, {Estados(futuro: true)}." : "")
+        + " Va todo junto: si algo cambió desde la vista previa, no se aplica nada.";
+
+    var bajas = new List<string>();
+    if (lote.Creados > 0)
+        bajas.Add($"se dan de baja {CalidadDatosUi.Cantidad(entidad, lote.Creados)} que creó");
+    if (lote.Modificados > 0)
+        bajas.Add($"{CalidadDatosUi.Cantidad(entidad, lote.Modificados)} {(lote.Modificados == 1 ? "vuelve" : "vuelven")} a los datos de antes");
+    var deshacer = new DeshacerPlanillaVista(lote.Id, lote.Estado, Model.Deshacer, "Deshacer",
+        Puede: PlanillasUi.PuedeDeshacerUnica(User, entidad, lote.Creados, lote.Modificados),
+        Confirmar: $"Con esta planilla {string.Join(" y ", bajas)}. Va todo junto: si algún registro ya se usó o cambió después, no se deshace nada.",
+        Explicacion: "Deshacerla da de baja lo que creó y vuelve lo que cambió a los datos que tenía antes. Si algo creado ya se usó (por "
+            + "ejemplo, en una venta) o alguien cambió después algo de lo cambiado, no se deshace nada: vas a ver cuáles lo impiden.");
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/planillas.css" asp-append-version="true" />
+}
+
+<div id="planillas-lote-planilla" class="erp-legible planillas-page">
+    <header class="erp-encabezado">
+        <div class="erp-encabezado__texto">
+            <h1 class="erp-encabezado__titulo">Planilla de @plural</h1>
+        </div>
+        <div class="erp-encabezado__acciones">
+            <a class="btn-erp-ghost" asp-action="Index" asp-route-entidad="@entidad">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                Volver a las planillas
+            </a>
+        </div>
+    </header>
+
+    @if (TempData["Success"] is string exito)
+    {
+        <div class="alert-erp alert-erp-success" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <span>@exito</span>
+        </div>
+    }
+    @if (TempData["Error"] is string error)
+    {
+        <div class="alert-erp alert-erp-error" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <span>@error</span>
+        </div>
+    }
+
+    <section class="card-erp-panel p-6" aria-labelledby="lote-titulo">
+        <div class="flex flex-wrap items-center gap-3 mb-3">
+            <h2 id="lote-titulo" class="text-lg font-bold">@titulo</h2>
+            <span class="@claseEstado">@estado</span>
+        </div>
+        <p class="mb-4">
+            «@(string.IsNullOrWhiteSpace(lote.ArchivoNombre) ? "planilla" : lote.ArchivoNombre)»,
+            subida el @subida.ToString("dd/MM/yyyy") a las @subida.ToString("HH:mm").
+        </p>
+
+        <ul class="planilla-resumen" aria-label="Resumen" data-planilla-resumen>
+            <li><strong>@paraCrear.Count.ToString("N0")</strong> @(pendiente ? "para crear" : descartada ? "se iban a crear" : Segun(paraCrear.Count == 1 ? "creado" : "creados", paraCrear.Count == 1 ? "creada" : "creadas"))</li>
+            <li><strong>@aCambiar.Count.ToString("N0")</strong> @(pendiente ? "para cambiar" : descartada ? "se iban a cambiar" : Segun(aCambiar.Count == 1 ? "cambiado" : "cambiados", aCambiar.Count == 1 ? "cambiada" : "cambiadas"))</li>
+            <li><strong>@sinCambios.ToString("N0")</strong> sin cambios</li>
+            @if (previa || conError.Count > 0)
+            {
+                <li><strong>@conError.Count.ToString("N0")</strong> con errores</li>
+            }
+            @if (Model.ConAviso > 0)
+            {
+                <li><strong>@Model.ConAviso.ToString("N0")</strong> con un aviso</li>
+            }
+        </ul>
+        @if (desactiva + reactiva > 0 && !descartada)
+        {
+            <p class="mt-3" data-planilla-activos>
+                <span class="material-symbols-outlined align-middle" aria-hidden="true">info</span>
+                De los cambios, @Estados(futuro: pendiente).
+            </p>
+        }
+
+        @if (pendiente)
+        {
+            @if (conError.Count > 0)
+            {
+                <div class="alert-erp alert-erp-warning mt-4" data-planilla-con-errores>
+                    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                    <div>
+                        <p>
+                            <strong>@(conError.Count == 1 ? "Una fila tiene errores" : $"{conError.Count:N0} filas tienen errores"): no se aplica nada hasta corregir@(conError.Count == 1 ? "la" : "las").</strong>
+                            La planilla se aplica toda junta. Corregí la planilla y subila de nuevo; abajo dice qué hay que corregir en cada fila.
+                        </p>
+                        <p class="planilla-descarga mt-3">
+                            <a class="btn-erp-secondary" asp-action="Errores" asp-route-id="@lote.Id" asp-route-formato="@FormatoPlanilla.Excel">
+                                <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                                Bajar las filas con error en Excel
+                            </a>
+                            <a class="erp-enlace" asp-action="Errores" asp-route-id="@lote.Id" asp-route-formato="@FormatoPlanilla.Csv">o en CSV</a>
+                        </p>
+                    </div>
+                </div>
+            }
+            else if (!Model.SePuedeAplicar)
+            {
+                <p class="mt-3">La planilla no trae nada para crear ni para cambiar: todo está igual que en el ERP.</p>
+            }
+            <div class="flex flex-wrap gap-3 mt-6">
+                @if (Model.SePuedeAplicar)
+                {
+                    <form asp-action="Aplicar" asp-route-id="@lote.Id" method="post" data-prevent-double-submit
+                          data-confirm-tone="primary" data-confirm-title="Aplicar la planilla" data-confirm-label="Aplicar"
+                          data-confirm="@confirmar">
+                        <button type="submit" class="btn-erp-primary">
+                            <span class="material-symbols-outlined" aria-hidden="true">check</span>
+                            Aplicar la planilla
+                        </button>
+                    </form>
+                }
+                <form asp-action="Descartar" asp-route-id="@lote.Id" method="post" data-prevent-double-submit>
+                    <button type="submit" class="btn-erp-ghost">Descartar la planilla</button>
+                </form>
+            </div>
+        }
+        else if (hecha)
+        {
+            <partial name="_DeshacerPlanilla" model="deshacer" />
+        }
+    </section>
+
+    @if (conError.Count > 0)
+    {
+        <section class="card-erp-panel mt-6" aria-labelledby="planilla-errores">
+            <h2 id="planilla-errores" class="text-lg font-bold p-4 pb-0">Con errores</h2>
+            <div class="erp-listado__region" role="region" aria-label="Tabla de filas con errores" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla planilla-tabla" data-erp-cards>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-card="title">@singular</th>
+                            <th scope="col">Motivo</th>
+                            <th scope="col">Qué hay que corregir</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var fila in conError)
+                        {
+                            <tr>
+                                <td data-col="numero">
+                                    <span class="erp-listado__cliente">@(string.IsNullOrEmpty(fila.Nombre) ? $"Fila {fila.Fila}" : fila.Nombre)</span>
+                                    <span class="erp-listado__dato">Fila @fila.Fila · @(fila.Crea ? Segun("nuevo", "nueva") : "ya está en el ERP")</span>
+                                </td>
+                                <td data-col="estado">
+                                    <span class="badge-erp @(fila.Accion == AccionImportacionItem.Error ? "badge-erp-danger" : "badge-erp-warning")">@Motivo(fila.Accion)</span>
+                                </td>
+                                <td data-col="problemas">
+                                    <ul class="planilla-cambios">
+                                        @foreach (var e in fila.Errores)
+                                        {
+                                            <li>
+                                                @if (e.Columna != null)
+                                                {
+                                                    <span class="font-semibold">@e.Columna:</span>
+                                                }
+                                                <span>@e.Mensaje</span>
+                                            </li>
+                                        }
+                                    </ul>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    @if (paraCrear.Count > 0)
+    {
+        <section class="card-erp-panel mt-6" aria-labelledby="planilla-crear">
+            <h2 id="planilla-crear" class="text-lg font-bold p-4 pb-0">@(pendiente ? "Qué se va a crear" : descartada ? "Qué se iba a crear" : "Qué se creó")</h2>
+            <div class="erp-listado__region" role="region" aria-label="Tabla de lo que se crea" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla planilla-tabla" data-erp-cards>
+                    <thead>
+                        <tr>
+                            <th scope="col" data-card="title">@singular</th>
+                            <th scope="col">@(entidad switch { EntidadMaestra.Proveedor => "CUIT", EntidadMaestra.Cliente => "Documento", _ => "Código" })</th>
+                            @if (conAvisos)
+                            {
+                                <th scope="col">Avisos</th>
+                            }
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var fila in paraCrear)
+                        {
+                            <tr>
+                                <td data-col="numero">
+                                    <span class="erp-listado__cliente">@(string.IsNullOrEmpty(fila.Nombre) ? $"Fila {fila.Fila}" : fila.Nombre)</span>
+                                    <span class="erp-listado__dato">Fila @fila.Fila</span>
+                                </td>
+                                <td data-col="clave">@fila.Clave</td>
+                                @if (conAvisos)
+                                {
+                                    <td data-col="problemas">
+                                        @if (fila.Avisos is { Count: > 0 } avisos)
+                                        {
+                                            <ul class="planilla-cambios">
+                                                @foreach (var aviso in avisos)
+                                                {
+                                                    <li>
+                                                        @if (aviso.Columna != null)
+                                                        {
+                                                            <span class="font-semibold">@aviso.Columna:</span>
+                                                        }
+                                                        <span>@aviso.Mensaje</span>
+                                                    </li>
+                                                }
+                                            </ul>
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    }
+
+    @* Lo que cambia y lo que queda igual con un aviso; las filas con errores ya están arriba. *@
+    <partial name="_PlanillaFilas" model="@(new PlanillaFilasVista(entidad, lote.Estado,
+        Model.Modificaciones.Where(f => f.Accion is AccionImportacionItem.Modificar or AccionImportacionItem.SinCambios).ToList(),
+        SiempreConCalidad: false))" />
+</div>

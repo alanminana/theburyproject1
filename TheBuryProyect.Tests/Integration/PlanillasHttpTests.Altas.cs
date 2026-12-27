@@ -1,6 +1,4 @@
 using System.Net;
-using System.Net.Http.Headers;
-using System.Text;
 using System.Text.RegularExpressions;
 using ClosedXML.Excel;
 using Microsoft.EntityFrameworkCore;
@@ -10,22 +8,29 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
+using TheBuryProject.Services.CalidadDatos;
 using TheBuryProject.Services.Planillas;
+using TheBuryProject.Tests.Helpers;
 
 namespace TheBuryProject.Tests.Integration;
 
 /// <summary>
-/// PLA-003 y PLA-004 por HTTP real (datos sintéticos): la planilla de altas se baja vacía con instrucciones y listas válidas, la
-/// vista previa no crea nada y dice qué fila y qué columna no pasan, «Aplicar» crea todo junto o nada y una sola vez, subirla dos
-/// veces no duplica (Excel y CSV), el proveedor exige CUIT real (Q-15), deshacer las altas da de baja todo o nada según el uso
-/// (Q-14) y deshacer «Cambiar datos» vuelve los datos de antes salvo que una fila haya cambiado después (Q-36). Cada acción respeta
-/// los permisos del maestro («importar», «Crear» y, para deshacer altas, «Eliminar»).
+/// Crear con «Subir planilla» (Q-43) y deshacer, por HTTP real (datos sintéticos): la planilla se baja vacía con instrucciones y
+/// listas válidas, la vista previa no crea nada y dice qué fila y qué columna no pasan, «Aplicar» crea todo junto o nada y una sola
+/// vez, subirla dos veces no duplica ni cambia nada (Excel y CSV), el proveedor sin CUIT o con el provisional se crea y la vista previa
+/// lo avisa, y deshacer da de baja lo creado. Las planillas de antes («Dar de alta» y «Cambiar datos», que ya no se suben) se siguen
+/// viendo, aplicando y deshaciendo: deshacer las altas da de baja todo o nada según el uso (Q-14) y deshacer «Cambiar datos» vuelve
+/// los datos de antes salvo que una fila haya cambiado después (Q-36). Cada acción respeta los permisos del maestro («importar»,
+/// «Crear», su edición y, para deshacer lo creado, «Eliminar»).
 /// </summary>
 public partial class PlanillasHttpTests
 {
-    // ---- Planillas de altas ----------------------------------------------------------------------------------------------
+    // ---- Planillas -------------------------------------------------------------------------------------------------------
 
-    /// <summary>Una fila de la planilla de altas, con los valores por clave de columna (las demás vacías).</summary>
+    /// <summary>El usuario de las pruebas HTTP (todos se llaman igual): de él son las planillas de antes que se arman con el servicio.</summary>
+    private const string UsuarioDePrueba = "testuser";
+
+    /// <summary>Una fila de la planilla de altas de antes, con los valores por clave de columna (las demás vacías).</summary>
     private static string[] FilaAlta(EntidadMaestra entidad, params (string Clave, string Valor)[] valores)
     {
         var columnas = AltasPlanilla.Columnas(entidad);
@@ -35,42 +40,55 @@ public partial class PlanillasHttpTests
         return fila;
     }
 
-    private static byte[] CsvAlta(EntidadMaestra entidad, IEnumerable<string[]> filas, bool conCorregir = false)
-    {
-        var encabezado = AltasPlanilla.Encabezados(entidad).ToList();
-        if (conCorregir)
-            encabezado.Add(AltasPlanilla.EncabezadoCorregir);
-        return CsvErp.ConBom(string.Concat(new[] { encabezado.ToArray() }.Concat(filas.Select(f => conCorregir ? [.. f, "lo de antes"] : f))
+    private static byte[] CsvAlta(EntidadMaestra entidad, IEnumerable<string[]> filas) =>
+        CsvErp.ConBom(string.Concat(new[] { AltasPlanilla.Encabezados(entidad).ToArray() }.Concat(filas)
             .Select(f => string.Join(CsvErp.Separador, f.Select(CsvErp.Celda)) + "\r\n")));
+
+    /// <summary>
+    /// Una planilla de altas de antes («Dar de alta con una planilla» ya no se sube): subida con el servicio, como quedó en la base,
+    /// para ver, aplicar y deshacer por HTTP.
+    /// </summary>
+    private async Task<int> LoteAltaDeAntesAsync(EntidadMaestra entidad, params string[][] filas)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var (lote, error) = await scope.ServiceProvider.GetRequiredService<PlanillaService>()
+            .PrepararAltaAsync(entidad, "altas.csv", new MemoryStream(CsvAlta(entidad, filas)), UsuarioDePrueba);
+        Assert.True(lote != null, error);
+        return lote!.Value;
     }
 
-    private static async Task<HttpResponseMessage> SubirAltaAsync(
-        HttpClient client, EntidadMaestra entidad, byte[] archivo, string nombre, string? token = null)
+    /// <summary>Una planilla de altas de antes, aplicada por HTTP (falla si no se creó todo).</summary>
+    private async Task<int> CrearConPlanillaDeAntesAsync(HttpClient client, EntidadMaestra entidad, params string[][] filas)
     {
-        var contenido = new MultipartFormDataContent
-        {
-            { new StringContent(token ?? await TokenAsync(client, $"/Planillas?entidad={entidad}")), "__RequestVerificationToken" },
-            { new StringContent(entidad.ToString()), "entidad" },
-        };
-        var parte = new ByteArrayContent(archivo);
-        parte.Headers.ContentType = new MediaTypeHeaderValue(nombre.EndsWith(".xlsx") ? EscritorPlanilla.TipoExcel : "text/csv");
-        contenido.Add(parte, "archivo", nombre);
-        return await client.PostAsync("/Planillas/SubirAlta", contenido);
-    }
-
-    private static int LoteAltaDe(HttpResponseMessage subida)
-    {
-        Assert.Equal(HttpStatusCode.Redirect, subida.StatusCode);
-        var match = Regex.Match(subida.Headers.Location!.OriginalString, @"/Planillas/LoteAlta/(\d+)$");
-        Assert.True(match.Success, $"La subida no llevó a la vista previa de altas: {subida.Headers.Location}");
-        return int.Parse(match.Groups[1].Value);
-    }
-
-    /// <summary>Sube la planilla, la aplica y devuelve el lote (falla si no se creó todo).</summary>
-    private async Task<int> CrearConPlanillaAsync(HttpClient client, EntidadMaestra entidad, params string[][] filas)
-    {
-        var lote = LoteAltaDe(await SubirAltaAsync(client, entidad, CsvAlta(entidad, filas), "altas.csv"));
+        var lote = await LoteAltaDeAntesAsync(entidad, filas);
         var aplicado = await PostAsync(client, "AplicarAlta", lote, entidad);
+        Assert.Equal(HttpStatusCode.Redirect, aplicado.StatusCode);
+        Assert.Equal(EstadoImportacionLote.Aplicado, await EstadoDelLoteAsync(lote));
+        return lote;
+    }
+
+    /// <summary>
+    /// Una planilla «Cambiar datos» de antes (ya no se sube): bajada y subida con el servicio, con lo que <paramref name="cambiar"/> le
+    /// cambie, para aplicarla y deshacerla por HTTP.
+    /// </summary>
+    private async Task<int> LoteCambiarDatosDeAntesAsync(EntidadMaestra entidad, IReadOnlyList<int> ids, Action<Grilla> cambiar)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var servicio = scope.ServiceProvider.GetRequiredService<PlanillaService>();
+        var contenido = await servicio.ArmarAsync(PerfilPlanilla.Datos, entidad, ids, problemas: null);
+        var planilla = new Grilla { Encabezado = contenido.Columnas.Select(c => c.Encabezado).ToList(), Filas = contenido.Filas.Select(f => f.ToArray()).ToList() };
+        cambiar(planilla);
+        var (lote, error) = await servicio.PrepararAsync(PerfilPlanilla.Datos, entidad, "cambiar-datos.csv", new MemoryStream(planilla.Csv()),
+            UsuarioDePrueba, new PermisosCorreccion(EditarEntidad: true, CambiarImportes: false));
+        Assert.True(lote != null, error);
+        return lote!.Value;
+    }
+
+    /// <summary>Sube con «Subir planilla» y aplica (falla si no se aplicó).</summary>
+    private async Task<int> CrearConPlanillaAsync(HttpClient client, EntidadMaestra entidad, params IReadOnlyList<string>[] filas)
+    {
+        var lote = LoteDe(await SubirAsync(client, entidad, PlanillaUnicaPrueba.Csv(entidad, filas), "planilla.csv"));
+        var aplicado = await PostAsync(client, "Aplicar", lote, entidad);
         Assert.Equal(HttpStatusCode.Redirect, aplicado.StatusCode);
         Assert.Equal(EstadoImportacionLote.Aplicado, await EstadoDelLoteAsync(lote));
         return lote;
@@ -101,21 +119,31 @@ public partial class PlanillasHttpTests
         }
     }
 
-    private static string[] ClienteAlta(string documento, string nombre) => FilaAlta(EntidadMaestra.Cliente,
-        ("TipoDocumento", "DNI"), ("NumeroDocumento", documento), ("Apellido", "Altaqa"), ("Nombre", nombre),
-        ("Domicilio", "Calle 2 200"), ("CondicionIva", CondicionesIva.Texto(CondicionIvaCliente.ConsumidorFinal)));
+    private static readonly (string Clave, string Valor)[] DatosDeCliente =
+    [
+        ("TipoDocumento", "DNI"), ("Apellido", "Altaqa"), ("Domicilio", "Calle 2 200"),
+        ("CondicionIva", CondicionesIva.Texto(CondicionIvaCliente.ConsumidorFinal)),
+    ];
 
-    // ---- PLA-003 -----------------------------------------------------------------------------------------------------
+    /// <summary>Un cliente nuevo para «Subir planilla».</summary>
+    private static string[] ClienteNuevo(string documento, string nombre) =>
+        PlanillaUnicaPrueba.Fila(EntidadMaestra.Cliente, [.. DatosDeCliente, ("NumeroDocumento", documento), ("Nombre", nombre)]);
+
+    /// <summary>Un cliente nuevo para la planilla de altas de antes.</summary>
+    private static string[] ClienteAlta(string documento, string nombre) =>
+        FilaAlta(EntidadMaestra.Cliente, [.. DatosDeCliente, ("NumeroDocumento", documento), ("Nombre", nombre)]);
+
+    // ---- Crear con «Subir planilla» ----------------------------------------------------------------------------------------
 
     [Fact]
-    public async Task AltaDeClientes_ConLaPlantillaVacia_CreaUnaSolaVez_YSubirlaDosVecesNoDuplica_EnExcelYEnCsv()
+    public async Task AltaDeClientes_ConLaPlanillaVacia_CreaUnaSolaVez_YSubirlaDosVecesNoCambiaNada_EnExcelYEnCsv()
     {
         await _factory.SeedUserWithPlanillasAltasAsync();
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasUserId);
-        Assert.Contains("Dar de alta con una planilla", await PaginaAsync(client, "/Planillas?entidad=Cliente"));
+        Assert.Contains("data-planilla-subir", await PaginaAsync(client, "/Planillas?entidad=Cliente"));
 
-        // La plantilla vacía: los datos, sus instrucciones y las listas válidas salen de la misma definición.
-        var descarga = await client.GetAsync("/Planillas/DescargarAlta?entidad=Cliente");
+        // La planilla vacía: los datos, sus instrucciones y las listas válidas salen de la misma definición.
+        var descarga = await client.GetAsync("/Planillas/Descargar?entidad=Cliente&vacia=true");
         Assert.Equal(HttpStatusCode.OK, descarga.StatusCode);
         Assert.Equal(EscritorPlanilla.TipoExcel, descarga.Content.Headers.ContentType?.MediaType);
         var (uno, dos) = (Documento(), Documento());
@@ -125,9 +153,9 @@ public partial class PlanillasHttpTests
             Assert.Contains(EscritorPlanilla.HojaInstrucciones, libro.Worksheets.Select(h => h.Name));
             Assert.Contains(EscritorPlanilla.HojaListas, libro.Worksheets.Select(h => h.Name));
             var hoja = libro.Worksheet(LectorPlanilla.HojaDatos);
-            Assert.Equal(AltasPlanilla.Encabezados(EntidadMaestra.Cliente), hoja.Row(1).CellsUsed().Select(c => c.GetString()).ToList());
-            Assert.False(hoja.RowsUsed().Skip(1).Any(), "La plantilla de altas se baja vacía.");
-            foreach (var (fila, valores) in new[] { (2, ClienteAlta(uno, "Uno")), (3, ClienteAlta(dos, "Dos")) })
+            Assert.Equal(PlanillaUnica.Encabezados(EntidadMaestra.Cliente), hoja.Row(1).CellsUsed().Select(c => c.GetString()).ToList());
+            Assert.False(hoja.RowsUsed().Skip(1).Any(), "La planilla se baja vacía.");
+            foreach (var (fila, valores) in new[] { (2, ClienteNuevo(uno, "Uno")), (3, ClienteNuevo(dos, "Dos")) })
                 for (var c = 0; c < valores.Length; c++)
                     if (valores[c].Length > 0)
                         hoja.Cell(fila, c + 1).Value = valores[c];
@@ -137,62 +165,61 @@ public partial class PlanillasHttpTests
         }
         Task<int> AltaqaAsync() => LeerAsync(db => db.Clientes.CountAsync(c => c.NumeroDocumento == uno || c.NumeroDocumento == dos));
 
-        var lote = LoteAltaDe(await SubirAltaAsync(client, EntidadMaestra.Cliente, excel, "clientes-nuevos.xlsx"));
-        var previa = await PaginaAsync(client, $"/Planillas/LoteAlta/{lote}");
-        Assert.Contains("Revisá lo que se va a crear", previa);
-        Assert.Contains("Crear 2 clientes", previa);
+        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Cliente, excel, "clientes-nuevos.xlsx"));
+        var previa = await PaginaAsync(client, $"/Planillas/Lote/{lote}");
+        Assert.Contains("Revisá la planilla antes de aplicarla", previa);
+        Assert.Contains("<strong>2</strong> para crear", previa);
+        Assert.Contains("Qué se va a crear", previa);
+        Assert.Contains("Aplicar la planilla", previa);
         Assert.Equal(0, await AltaqaAsync()); // la vista previa no crea nada
 
-        var aplicado = await PostAsync(client, "AplicarAlta", lote, EntidadMaestra.Cliente);
+        var aplicado = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Cliente);
         Assert.Equal(HttpStatusCode.Redirect, aplicado.StatusCode);
-        Assert.Contains("Se crearon 2 clientes.", await PaginaAsync(client, aplicado.Headers.Location!.OriginalString));
+        Assert.Contains("Se aplicó la planilla: se crearon 2 clientes.", await PaginaAsync(client, aplicado.Headers.Location!.OriginalString));
         Assert.Equal(2, await AltaqaAsync());
         var registrado = await LeerAsync(db => db.ImportacionLotes.SingleAsync(l => l.Id == lote));
-        Assert.Equal(TipoImportacionLote.Alta, registrado.Tipo);
+        Assert.Equal(TipoImportacionLote.Planilla, registrado.Tipo);
         Assert.Equal(EstadoImportacionLote.Aplicado, registrado.Estado);
         Assert.Equal(2, registrado.Creados);
         Assert.Equal(2, (await CreadosAsync(lote)).Count);
 
         // Aplicar dos veces no repite.
-        var otraVez = await PostAsync(client, "AplicarAlta", lote, EntidadMaestra.Cliente);
+        var otraVez = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Cliente);
         Assert.Contains(PrecioService.MensajePlanillaYaUsada, await PaginaAsync(client, otraVez.Headers.Location!.OriginalString));
         Assert.Equal(2, await AltaqaAsync());
 
-        // Subir el mismo archivo otra vez: cada fila es un conflicto y no se crea nada (Excel y CSV, la misma lectura).
-        foreach (var (archivo, nombre) in new[] { (excel, "clientes-nuevos.xlsx"), (CsvAlta(EntidadMaestra.Cliente, [ClienteAlta(uno, "Uno"), ClienteAlta(dos, "Dos")]), "clientes-nuevos.csv") })
+        // Subir el mismo archivo otra vez: cada fila encuentra su cliente por el documento y no cambia nada (Excel y CSV, la misma lectura).
+        foreach (var (archivo, nombre) in new[]
+                 {
+                     (excel, "clientes-nuevos.xlsx"),
+                     (PlanillaUnicaPrueba.Csv(EntidadMaestra.Cliente, ClienteNuevo(uno, "Uno"), ClienteNuevo(dos, "Dos")), "clientes-nuevos.csv"),
+                 })
         {
-            var repetida = LoteAltaDe(await SubirAltaAsync(client, EntidadMaestra.Cliente, archivo, nombre));
-            var pagina = await PaginaAsync(client, $"/Planillas/LoteAlta/{repetida}");
-            Assert.Equal(2, Regex.Matches(pagina, "Ya existe un cliente con ese tipo y número de documento").Count);
-            Assert.DoesNotContain("Crear 2 clientes", pagina);
-            var rechazada = await PostAsync(client, "AplicarAlta", repetida, EntidadMaestra.Cliente);
-            Assert.Contains("2 filas no se pueden crear", await PaginaAsync(client, rechazada.Headers.Location!.OriginalString));
+            var repetida = LoteDe(await SubirAsync(client, EntidadMaestra.Cliente, archivo, nombre));
+            var pagina = await PaginaAsync(client, $"/Planillas/Lote/{repetida}");
+            Assert.Contains("<strong>2</strong> sin cambios", pagina);
+            Assert.Contains("La planilla no trae nada para crear ni para cambiar", pagina);
+            Assert.DoesNotContain("Aplicar la planilla", pagina);
+            var rechazada = await PostAsync(client, "Aplicar", repetida, EntidadMaestra.Cliente);
+            Assert.Contains("La planilla no trae nada para crear ni para cambiar.", await PaginaAsync(client, rechazada.Headers.Location!.OriginalString));
             Assert.Equal(EstadoImportacionLote.Simulado, await EstadoDelLoteAsync(repetida));
         }
         Assert.Equal(2, await AltaqaAsync());
 
-        // En CSV también se crea, una sola vez.
-        var tres = Documento();
-        var csv = CsvAlta(EntidadMaestra.Cliente, [ClienteAlta(tres, "Tres")]);
-        await CrearConPlanillaAsync(client, EntidadMaestra.Cliente, ClienteAlta(tres, "Tres"));
-        var deNuevo = LoteAltaDe(await SubirAltaAsync(client, EntidadMaestra.Cliente, csv, "uno-mas.csv"));
-        Assert.Contains("Ya existe un cliente con ese tipo y número de documento", await PaginaAsync(client, $"/Planillas/LoteAlta/{deNuevo}"));
-        Assert.Equal(1, await LeerAsync(db => db.Clientes.CountAsync(c => c.NumeroDocumento == tres)));
-
-        // La planilla aparece en «Tus planillas anteriores».
+        // La planilla aparece en «Tus planillas anteriores», con su enlace.
         var planillas = await PaginaAsync(client, "/Planillas?entidad=Cliente");
         Assert.Contains("2 creados", planillas);
-        Assert.Contains($"/Planillas/LoteAlta/{lote}", planillas);
+        Assert.Contains($"/Planillas/Lote/{lote}", planillas);
     }
 
     [Fact]
-    public async Task AltaDeProveedores_ExigeUnCuitReal_YSinCuitRealNoSeCreaNinguno()
+    public async Task AltaDeProveedores_SinCuitOConElProvisional_SeCrean_YLaVistaPreviaLoAvisa()
     {
         await _factory.SeedUserWithPlanillasAltasAsync();
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasUserId);
         var valido = CuitValido();
         var malVerificador = valido[..10] + (char)('0' + (valido[10] - '0' + 1) % 10);
-        string[] Fila(string cuit, string razon) => FilaAlta(EntidadMaestra.Proveedor, ("Cuit", cuit), ("RazonSocial", razon));
+        string[] Fila(string cuit, string razon) => PlanillaUnicaPrueba.Fila(EntidadMaestra.Proveedor, ("Cuit", cuit), ("RazonSocial", razon));
         var filas = new[]
         {
             Fila("", "Cuitqa Vacio SRL"),
@@ -201,20 +228,25 @@ public partial class PlanillasHttpTests
             Fila(valido[..2] + "-" + valido[2..10] + "-" + valido[10..], "Cuitqa Valido SRL"),
         };
 
-        var lote = LoteAltaDe(await SubirAltaAsync(client, EntidadMaestra.Proveedor, CsvAlta(EntidadMaestra.Proveedor, filas), "proveedores.csv"));
-        var previa = await PaginaAsync(client, $"/Planillas/LoteAlta/{lote}");
-        Assert.Contains("Es obligatoria.", previa);
-        Assert.Contains("Es el CUIT provisional: en la planilla el CUIT tiene que ser real.", previa);
+        // Q-43: sin CUIT o con el provisional, el proveedor se crea con el provisional (Calidad de datos lo marca); un CUIT mal escrito
+        // sigue siendo un error y, con él, no se aplica nada.
+        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Proveedor, PlanillaUnicaPrueba.Csv(EntidadMaestra.Proveedor, filas), "proveedores.csv"));
+        var previa = await PaginaAsync(client, $"/Planillas/Lote/{lote}");
+        Assert.Contains("<strong>3</strong> para crear", previa);
+        Assert.Contains($"Vacía: se completó con el CUIT provisional ({ValoresProvisionales.CuitProveedor}).", previa);
         Assert.Contains("No es un CUIT válido: revisá los números y el dígito verificador.", previa);
-        Assert.DoesNotContain("Crear 1 proveedor", previa);
-
-        var rechazada = await PostAsync(client, "AplicarAlta", lote, EntidadMaestra.Proveedor);
-        Assert.Contains("3 filas no se pueden crear", await PaginaAsync(client, rechazada.Headers.Location!.OriginalString));
+        Assert.Contains("Una fila tiene errores: no se aplica nada hasta corregirla.", previa);
+        Assert.DoesNotContain("Aplicar la planilla", previa);
+        var rechazada = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Proveedor);
+        Assert.Contains("Una fila no se puede aplicar", await PaginaAsync(client, rechazada.Headers.Location!.OriginalString));
         Assert.Equal(0, await LeerAsync(db => db.Proveedores.CountAsync(p => p.RazonSocial.StartsWith("Cuitqa"))));
 
-        // Corregidas (solo la válida), se crea con el CUIT sin guiones.
-        await CrearConPlanillaAsync(client, EntidadMaestra.Proveedor, filas[3]);
-        Assert.Equal(valido, await LeerAsync(db => db.Proveedores.Where(p => p.RazonSocial == "Cuitqa Valido SRL").Select(p => p.Cuit).SingleAsync()));
+        // Sin la fila mal escrita, se crean las tres; la válida, con el CUIT sin guiones.
+        await CrearConPlanillaAsync(client, EntidadMaestra.Proveedor, filas[0], filas[1], filas[3]);
+        var cuits = await LeerAsync(db => db.Proveedores.Where(p => p.RazonSocial.StartsWith("Cuitqa")).ToDictionaryAsync(p => p.RazonSocial, p => p.Cuit));
+        Assert.Equal(valido, cuits["Cuitqa Valido SRL"]);
+        Assert.Equal(ValoresProvisionales.CuitProveedor, cuits["Cuitqa Vacio SRL"]);
+        Assert.Equal(ValoresProvisionales.CuitProveedor, cuits["Cuitqa Provisional SRL"]);
     }
 
     [Fact]
@@ -223,33 +255,32 @@ public partial class PlanillasHttpTests
         await _factory.SeedUserWithPlanillasAltasAsync();
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasUserId);
         var (principal, sub, otra) = (Codigo("CQA"), Codigo("CQB"), Codigo("CQC"));
-        string[] Fila(string codigo, string padre) => FilaAlta(EntidadMaestra.Categoria, ("Codigo", codigo), ("Nombre", "Cat " + codigo), ("Padre", padre));
+        string[] Fila(string codigo, string padre) =>
+            PlanillaUnicaPrueba.Fila(EntidadMaestra.Categoria, ("Codigo", codigo), ("Nombre", "Cat " + codigo), ("Padre", padre));
         Task<int> CreadasAsync() => LeerAsync(db => db.Categorias.IgnoreQueryFilters().CountAsync(c => c.Codigo == principal || c.Codigo == sub || c.Codigo == otra));
 
-        var conError = LoteAltaDe(await SubirAltaAsync(client, EntidadMaestra.Categoria,
-            CsvAlta(EntidadMaestra.Categoria, [Fila(principal, ""), Fila(sub, principal), Fila(otra, "NOEXISTEQA")]), "categorias.csv"));
-        var previa = await PaginaAsync(client, $"/Planillas/LoteAlta/{conError}");
+        var conError = LoteDe(await SubirAsync(client, EntidadMaestra.Categoria,
+            PlanillaUnicaPrueba.Csv(EntidadMaestra.Categoria, Fila(principal, ""), Fila(sub, principal), Fila(otra, "NOEXISTEQA")), "categorias.csv"));
+        var previa = await PaginaAsync(client, $"/Planillas/Lote/{conError}");
         Assert.Contains("Categoría padre (código):", previa);
         Assert.Contains("No hay una categoría principal con el código «NOEXISTEQA», ni en el ERP ni en esta planilla.", previa);
-        Assert.Contains("una fila no se puede crear", previa);
-        var rechazada = await PostAsync(client, "AplicarAlta", conError, EntidadMaestra.Categoria);
-        Assert.Contains("Una fila no se puede crear", await PaginaAsync(client, rechazada.Headers.Location!.OriginalString));
+        Assert.Contains("Una fila tiene errores: no se aplica nada hasta corregirla.", previa);
+        Assert.Contains("Bajar las filas con error", previa);
+        var rechazada = await PostAsync(client, "Aplicar", conError, EntidadMaestra.Categoria);
+        Assert.Contains("Una fila no se puede aplicar", await PaginaAsync(client, rechazada.Headers.Location!.OriginalString));
         Assert.Equal(0, await CreadasAsync());
 
         // Las filas para corregir: las columnas de la planilla y qué corregir al final.
-        var errores = await client.GetAsync($"/Planillas/ErroresAlta/{conError}?formato=Csv");
+        var errores = await client.GetAsync($"/Planillas/Errores/{conError}?formato=Csv");
         Assert.Equal(HttpStatusCode.OK, errores.StatusCode);
         var paraCorregir = LeerCsv(await errores.Content.ReadAsByteArrayAsync());
-        Assert.Equal([.. AltasPlanilla.Encabezados(EntidadMaestra.Categoria), AltasPlanilla.EncabezadoCorregir], paraCorregir.Encabezado);
+        Assert.Equal([.. PlanillaUnica.Encabezados(EntidadMaestra.Categoria), AltasPlanilla.EncabezadoCorregir], paraCorregir.Encabezado);
         var fila = Assert.Single(paraCorregir.Filas);
         Assert.Equal(otra, paraCorregir.Valor(fila, "Código"));
         Assert.Contains("NOEXISTEQA", paraCorregir.Valor(fila, AltasPlanilla.EncabezadoCorregir));
 
-        // Corregida y con la columna «Qué hay que corregir» todavía puesta (no se lee): se crean las tres, las hijas bajo la principal.
-        var corregida = LoteAltaDe(await SubirAltaAsync(client, EntidadMaestra.Categoria,
-            CsvAlta(EntidadMaestra.Categoria, [Fila(principal, ""), Fila(sub, principal), Fila(otra, principal)], conCorregir: true), "categorias.csv"));
-        Assert.Contains("Crear 3 categorías", await PaginaAsync(client, $"/Planillas/LoteAlta/{corregida}"));
-        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(client, "AplicarAlta", corregida, EntidadMaestra.Categoria)).StatusCode);
+        // Corregida, se crean las tres, las hijas bajo la principal.
+        var corregida = await CrearConPlanillaAsync(client, EntidadMaestra.Categoria, Fila(principal, ""), Fila(sub, principal), Fila(otra, principal));
         var categorias = await LeerAsync(db => db.Categorias.Where(c => c.Codigo == principal || c.Codigo == sub || c.Codigo == otra).ToDictionaryAsync(c => c.Codigo));
         Assert.Equal(3, categorias.Count);
         Assert.Null(categorias[principal].ParentId);
@@ -257,16 +288,154 @@ public partial class PlanillasHttpTests
         Assert.Equal(categorias[principal].Id, categorias[otra].ParentId);
 
         // Sin uso: deshacer da de baja las tres (las hijas no cuentan como uso de su principal), una sola vez.
-        var pagina = await PaginaAsync(client, $"/Planillas/LoteAlta/{corregida}");
-        Assert.Contains("Deshacer la planilla", pagina);
-        var deshecha = await PostAsync(client, "DeshacerAlta", corregida, EntidadMaestra.Categoria);
+        Assert.Contains("Deshacer la planilla", await PaginaAsync(client, $"/Planillas/Lote/{corregida}"));
+        var deshecha = await PostAsync(client, "Deshacer", corregida, EntidadMaestra.Categoria);
         var resultado = await PaginaAsync(client, deshecha.Headers.Location!.OriginalString);
-        Assert.Contains("Se deshizo la planilla: se dio de baja lo que había creado (3 categorías).", resultado);
-        Assert.Contains("Deshecha", resultado);
+        Assert.Contains("Se deshizo la planilla: 3 categorías dadas de baja.", resultado);
+        Assert.Contains("Planilla deshecha: se volvió todo atrás", resultado);
         Assert.Equal(EstadoImportacionLote.Deshecho, await EstadoDelLoteAsync(corregida));
         Assert.True(await LeerAsync(db => db.Categorias.IgnoreQueryFilters().Where(c => c.Codigo == principal || c.Codigo == sub || c.Codigo == otra).AllAsync(c => c.IsDeleted)));
-        var otraVez = await PostAsync(client, "DeshacerAlta", corregida, EntidadMaestra.Categoria);
+        var otraVez = await PostAsync(client, "Deshacer", corregida, EntidadMaestra.Categoria);
         Assert.Contains("Esta planilla ya se deshizo.", await PaginaAsync(client, otraVez.Headers.Location!.OriginalString));
+        Assert.Contains("Deshecha", await PaginaAsync(client, "/Planillas?entidad=Categoria"));
+    }
+
+    [Fact]
+    public async Task SubirPlanilla_ExigeImportarYCrearOEditar_YDeshacerLoCreadoExigeEliminar()
+    {
+        await _factory.SeedUserWithPlanillasAltasSinImportarAsync();
+        await _factory.SeedUserWithPlanillasAltasSinCrearAsync();
+        await _factory.SeedUserWithPlanillasAltasSinBorrarAsync();
+        await _factory.SeedUserWithPlanillasAltasAsync();
+        await _factory.SeedUserWithPlanillasCambiarAsync();
+        var csv = PlanillaUnicaPrueba.Csv(EntidadMaestra.Cliente, ClienteNuevo(Documento(), "Permisoqa"));
+
+        // Crea clientes por su pantalla, sin «importar»: no entra, no baja la planilla ni sube.
+        using (var sinImportar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasSinImportarUserId))
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await sinImportar.GetAsync("/Planillas?entidad=Cliente")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await sinImportar.GetAsync("/Planillas/Descargar?entidad=Cliente&vacia=true")).StatusCode);
+            var subida = await SubirAsync(sinImportar, EntidadMaestra.Cliente, csv, "planilla.csv", await TokenAsync(sinImportar, "/Cliente"));
+            Assert.Equal(HttpStatusCode.Forbidden, subida.StatusCode);
+        }
+
+        // «importar» y la edición sin «Crear»: cambia con la planilla, pero no tiene la vacía y una fila nueva es un error de esa fila.
+        using (var sinCrear = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasSinCrearUserId))
+        {
+            var pantalla = await PaginaAsync(sinCrear, "/Planillas?entidad=Cliente");
+            Assert.Contains("data-planilla-subir", pantalla);
+            Assert.Contains("cambia lo que ya existe", pantalla);
+            Assert.DoesNotContain("Bajar la planilla vacía", pantalla);
+            Assert.DoesNotContain("vacia=", pantalla, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(HttpStatusCode.Forbidden, (await sinCrear.GetAsync("/Planillas/Descargar?entidad=Cliente&vacia=true")).StatusCode);
+            var lote = LoteDe(await SubirAsync(sinCrear, EntidadMaestra.Cliente, csv, "planilla.csv"));
+            Assert.Contains("Tu rol no permite crear clientes", await PaginaAsync(sinCrear, $"/Planillas/Lote/{lote}"));
+        }
+        using (var cambiar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId))
+            Assert.DoesNotContain("Bajar la planilla vacía", await PaginaAsync(cambiar, "/Planillas?entidad=Proveedor"));
+
+        // «Crear» sin la edición ni «Exportar»: crea con la planilla vacía, sin bajar lo filtrado; sin «Eliminar» no se le ofrece deshacer
+        // ni lo puede forzar.
+        using var sinBorrar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasSinBorrarUserId);
+        var pantallaSinBorrar = await PaginaAsync(sinBorrar, "/Planillas?entidad=Cliente");
+        Assert.Contains("data-planilla-subir", pantallaSinBorrar);
+        Assert.Contains("crea lo que no existe", pantallaSinBorrar);
+        Assert.Contains("Bajar la planilla vacía", pantallaSinBorrar);
+        Assert.DoesNotContain("Bajar lo filtrado", pantallaSinBorrar);
+        Assert.DoesNotContain("Bajar la lista", pantallaSinBorrar);
+        Assert.Equal(HttpStatusCode.Forbidden, (await sinBorrar.GetAsync("/Planillas/Descargar?entidad=Cliente")).StatusCode);
+        var creada = await CrearConPlanillaAsync(sinBorrar, EntidadMaestra.Cliente, ClienteNuevo(Documento(), "Sinborrar"));
+        Assert.DoesNotContain("Deshacer la planilla", await PaginaAsync(sinBorrar, $"/Planillas/Lote/{creada}"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostAsync(sinBorrar, "Deshacer", creada, EntidadMaestra.Cliente)).StatusCode);
+        Assert.Equal(EstadoImportacionLote.Aplicado, await EstadoDelLoteAsync(creada));
+
+        // La planilla es de quien la subió (por su nombre de usuario; en estas pruebas todos se llaman igual): la de otra persona no
+        // se ve, no se baja con errores, no se aplica, no se descarta ni se deshace.
+        using var todo = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasUserId);
+        var pendiente = LoteDe(await SubirAsync(todo, EntidadMaestra.Cliente, csv, "planilla.csv"));
+        await CambiarAsync(async db =>
+        {
+            foreach (var ajeno in await db.ImportacionLotes.Where(l => l.Id == creada || l.Id == pendiente).ToListAsync())
+                ajeno.Usuario = "otra.persona";
+        });
+        Assert.Equal(HttpStatusCode.NotFound, (await todo.GetAsync($"/Planillas/Lote/{creada}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await todo.GetAsync($"/Planillas/Errores/{pendiente}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(todo, "Aplicar", pendiente, EntidadMaestra.Cliente)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(todo, "Descartar", pendiente, EntidadMaestra.Cliente)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(todo, "Deshacer", creada, EntidadMaestra.Cliente)).StatusCode);
+        Assert.Equal(EstadoImportacionLote.Simulado, await EstadoDelLoteAsync(pendiente));
+        Assert.Equal(EstadoImportacionLote.Aplicado, await EstadoDelLoteAsync(creada));
+
+        // Categorías y marcas: con el «importar» de Productos y su «Crear».
+        Assert.Contains("data-planilla-subir", await PaginaAsync(todo, "/Planillas?entidad=Marca"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await sinBorrar.GetAsync("/Planillas/Descargar?entidad=Marca&vacia=true")).StatusCode);
+    }
+
+    [Fact]
+    public async Task ConDolarizacion_LosProductosNoSeCreanPorPlanilla()
+    {
+        await _factory.SeedUserWithPlanillasAltasAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasUserId);
+        var token = await TokenAsync(client, "/Planillas?entidad=Producto");
+        var antes = await FijarMonedaAsync(ModoMonetario.Dolarizado, 1000m);
+        try
+        {
+            var pantalla = await PaginaAsync(client, "/Planillas?entidad=Producto");
+            Assert.Contains(PlanillaService.MensajeAltaProductosDolarizada, pantalla);
+            Assert.DoesNotContain("vacia=", pantalla, StringComparison.OrdinalIgnoreCase);
+            var csv = PlanillaUnicaPrueba.Csv(EntidadMaestra.Producto, PlanillaUnicaPrueba.Fila(EntidadMaestra.Producto, ("Codigo", Codigo("PQD")), ("Nombre", "Dolarqa")));
+            var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Producto, csv, "productos.csv", token));
+            Assert.Contains(PlanillaService.MensajeAltaProductosDolarizada, await PaginaAsync(client, $"/Planillas/Lote/{lote}"));
+            // Las demás planillas siguen creando.
+            Assert.Contains("vacia=", await PaginaAsync(client, "/Planillas?entidad=Marca"), StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            await FijarMonedaAsync(antes.Modo, antes.Compra);
+        }
+    }
+
+    // ---- Las planillas de altas de antes (PLA-003/PLA-004): se ven, se aplican y se deshacen ----------------------------------
+
+    [Fact]
+    public async Task LaPlanillaDeAltasDeAntes_YaNoSeSube_PeroLaQueYaSeSubioSeVeYSeAplica()
+    {
+        await _factory.SeedUserWithPlanillasAltasAsync();
+        await _factory.SeedUserWithPlanillasAltasSinBorrarAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasUserId);
+
+        // «Dar de alta con una planilla» ya no está: el enlace guardado baja la planilla vacía nueva y el formato viejo se rechaza.
+        var enlaceViejo = await client.GetAsync("/Planillas/DescargarAlta?entidad=Cliente&formato=Csv");
+        Assert.Equal(HttpStatusCode.Redirect, enlaceViejo.StatusCode);
+        Assert.Equal("/Planillas/Descargar?entidad=Cliente&formato=Csv&vacia=true", enlaceViejo.Headers.Location!.OriginalString, ignoreCase: true);
+        var vieja = await SubirAsync(client, EntidadMaestra.Cliente, CsvAlta(EntidadMaestra.Cliente, [ClienteAlta(Documento(), "Viejaqa")]), "altas.csv");
+        Assert.Contains(PlanillaService.MensajePlanillaDeAntes, await PaginaAsync(client, vieja.Headers.Location!.OriginalString));
+
+        // La que ya se había subido: se ve, se baja con errores, se aplica y aparece en «Tus planillas anteriores» como «Dar de alta».
+        var (bien, mal) = (Documento(), "12AB");
+        var conError = await LoteAltaDeAntesAsync(EntidadMaestra.Cliente, ClienteAlta(bien, "Bien"), ClienteAlta(mal, "Mal"));
+        Assert.Contains("No se pueden crear", await PaginaAsync(client, $"/Planillas/LoteAlta/{conError}"));
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync($"/Planillas/ErroresAlta/{conError}?formato=Csv")).StatusCode);
+        var lote = await CrearConPlanillaDeAntesAsync(client, EntidadMaestra.Cliente, ClienteAlta(Documento(), "Antesqa"));
+        var planillas = await PaginaAsync(client, "/Planillas?entidad=Cliente");
+        Assert.Contains($"/Planillas/LoteAlta/{lote}", planillas);
+        Assert.Contains("Dar de alta", planillas);
+
+        // Sin «Eliminar» no se le ofrece deshacerla ni la puede forzar; de otra persona no se encuentra.
+        using var sinBorrar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasSinBorrarUserId);
+        Assert.DoesNotContain("Deshacer la planilla", await PaginaAsync(sinBorrar, $"/Planillas/LoteAlta/{lote}"));
+        Assert.Equal(HttpStatusCode.Forbidden, (await PostAsync(sinBorrar, "DeshacerAlta", lote, EntidadMaestra.Cliente)).StatusCode);
+        await CambiarAsync(async db =>
+        {
+            foreach (var ajeno in await db.ImportacionLotes.Where(l => l.Id == lote || l.Id == conError).ToListAsync())
+                ajeno.Usuario = "otra.persona";
+        });
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Planillas/LoteAlta/{lote}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/Planillas/ErroresAlta/{conError}")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(client, "AplicarAlta", conError, EntidadMaestra.Cliente)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(client, "DescartarAlta", conError, EntidadMaestra.Cliente)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(client, "DeshacerAlta", lote, EntidadMaestra.Cliente)).StatusCode);
+        Assert.Equal(EstadoImportacionLote.Aplicado, await EstadoDelLoteAsync(lote));
     }
 
     [Fact]
@@ -277,15 +446,15 @@ public partial class PlanillasHttpTests
 
         // Marcas y categoría por planilla; después, productos por planilla que las usan.
         var (marcaUsada, marcaLibre, categoria) = (Codigo("MQA"), Codigo("MQB"), Codigo("CQD"));
-        var loteMarcas = await CrearConPlanillaAsync(client, EntidadMaestra.Marca,
+        var loteMarcas = await CrearConPlanillaDeAntesAsync(client, EntidadMaestra.Marca,
             FilaAlta(EntidadMaestra.Marca, ("Codigo", marcaUsada), ("Nombre", "Marca " + marcaUsada)),
             FilaAlta(EntidadMaestra.Marca, ("Codigo", marcaLibre), ("Nombre", "Marca " + marcaLibre)));
-        var loteCategoria = await CrearConPlanillaAsync(client, EntidadMaestra.Categoria,
+        var loteCategoria = await CrearConPlanillaDeAntesAsync(client, EntidadMaestra.Categoria,
             FilaAlta(EntidadMaestra.Categoria, ("Codigo", categoria), ("Nombre", "Cat " + categoria)));
         var (conMovimiento, conVenta) = (Codigo("PQA"), Codigo("PQB"));
         string[] Producto(string codigo) => FilaAlta(EntidadMaestra.Producto, ("Codigo", codigo), ("Nombre", "Producto " + codigo),
             ("Categoria", categoria), ("Marca", marcaUsada), ("Alicuota", "IVA_21"), ("CostoConIva", "800"), ("PrecioVenta", "1500,50"));
-        var loteProductos = await CrearConPlanillaAsync(client, EntidadMaestra.Producto, Producto(conMovimiento), Producto(conVenta));
+        var loteProductos = await CrearConPlanillaDeAntesAsync(client, EntidadMaestra.Producto, Producto(conMovimiento), Producto(conVenta));
         var productos = await CreadosAsync(loteProductos);
         var nuevo = await LeerAsync(db => db.Productos.AsNoTracking().SingleAsync(p => p.Id == productos[1]));
         Assert.Equal(1500.50m, nuevo.PrecioVenta);
@@ -293,9 +462,9 @@ public partial class PlanillasHttpTests
         Assert.Equal(0m, nuevo.StockActual); // D4: sin stock
 
         var documento = Documento();
-        var loteClientes = await CrearConPlanillaAsync(client, EntidadMaestra.Cliente, ClienteAlta(documento, "Conventa"), ClienteAlta(Documento(), "Sinventa"));
+        var loteClientes = await CrearConPlanillaDeAntesAsync(client, EntidadMaestra.Cliente, ClienteAlta(documento, "Conventa"), ClienteAlta(Documento(), "Sinventa"));
         var clientes = await CreadosAsync(loteClientes);
-        var loteProveedor = await CrearConPlanillaAsync(client, EntidadMaestra.Proveedor,
+        var loteProveedor = await CrearConPlanillaDeAntesAsync(client, EntidadMaestra.Proveedor,
             FilaAlta(EntidadMaestra.Proveedor, ("Cuit", CuitValido()), ("RazonSocial", "Usoqa Con OC SRL")));
         var proveedor = Assert.Single(await CreadosAsync(loteProveedor));
 
@@ -344,9 +513,9 @@ public partial class PlanillasHttpTests
         await _factory.SeedUserWithPlanillasAltasAsync();
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasUserId);
         var (categoria, marca, codigo) = (Codigo("CQE"), Codigo("MQE"), Codigo("PQE"));
-        var loteCategoria = await CrearConPlanillaAsync(client, EntidadMaestra.Categoria, FilaAlta(EntidadMaestra.Categoria, ("Codigo", categoria), ("Nombre", "Cat " + categoria)));
-        await CrearConPlanillaAsync(client, EntidadMaestra.Marca, FilaAlta(EntidadMaestra.Marca, ("Codigo", marca), ("Nombre", "Marca " + marca)));
-        var loteProducto = await CrearConPlanillaAsync(client, EntidadMaestra.Producto, FilaAlta(EntidadMaestra.Producto, ("Codigo", codigo),
+        var loteCategoria = await CrearConPlanillaDeAntesAsync(client, EntidadMaestra.Categoria, FilaAlta(EntidadMaestra.Categoria, ("Codigo", categoria), ("Nombre", "Cat " + categoria)));
+        await CrearConPlanillaDeAntesAsync(client, EntidadMaestra.Marca, FilaAlta(EntidadMaestra.Marca, ("Codigo", marca), ("Nombre", "Marca " + marca)));
+        var loteProducto = await CrearConPlanillaDeAntesAsync(client, EntidadMaestra.Producto, FilaAlta(EntidadMaestra.Producto, ("Codigo", codigo),
             ("Nombre", "Producto " + codigo), ("Categoria", categoria), ("Marca", marca), ("Alicuota", "IVA_10_5"), ("PrecioVenta", "100")));
 
         // El producto nace sin stock y el sistema le genera la alerta de agotado: no es un uso y no frena el deshacer.
@@ -364,97 +533,7 @@ public partial class PlanillasHttpTests
         Assert.True(await LeerAsync(db => db.Categorias.IgnoreQueryFilters().Where(c => c.Codigo == categoria).Select(c => c.IsDeleted).SingleAsync()));
     }
 
-    [Fact]
-    public async Task AltasPorPlanilla_ExigenImportarYCrear_YDeshacerlasExigeEliminar()
-    {
-        await _factory.SeedUserWithPlanillasAltasSinImportarAsync();
-        await _factory.SeedUserWithPlanillasAltasSinCrearAsync();
-        await _factory.SeedUserWithPlanillasAltasSinBorrarAsync();
-        await _factory.SeedUserWithPlanillasAltasAsync();
-        await _factory.SeedUserWithPlanillasCambiarAsync();
-        var csv = CsvAlta(EntidadMaestra.Cliente, [ClienteAlta(Documento(), "Permisoqa")]);
-
-        // Crea clientes por su pantalla, sin «importar»: no entra, no baja la plantilla ni sube.
-        using (var sinImportar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasSinImportarUserId))
-        {
-            Assert.Equal(HttpStatusCode.Forbidden, (await sinImportar.GetAsync("/Planillas?entidad=Cliente")).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await sinImportar.GetAsync("/Planillas/DescargarAlta?entidad=Cliente")).StatusCode);
-            var subida = await SubirAltaAsync(sinImportar, EntidadMaestra.Cliente, csv, "altas.csv", await TokenAsync(sinImportar, "/Cliente"));
-            Assert.Equal(HttpStatusCode.Forbidden, subida.StatusCode);
-        }
-
-        // «importar» sin «Crear»: cambia datos por planilla, pero no ve ni usa la de altas.
-        using (var sinCrear = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasSinCrearUserId))
-        {
-            var pantalla = await PaginaAsync(sinCrear, "/Planillas?entidad=Cliente");
-            Assert.Contains("Cambiar datos con una planilla", pantalla);
-            Assert.DoesNotContain("Dar de alta con una planilla", pantalla);
-            Assert.DoesNotContain("/Planillas/DescargarAlta", pantalla);
-            Assert.Equal(HttpStatusCode.Forbidden, (await sinCrear.GetAsync("/Planillas/DescargarAlta?entidad=Cliente")).StatusCode);
-            Assert.Equal(HttpStatusCode.Forbidden, (await SubirAltaAsync(sinCrear, EntidadMaestra.Cliente, csv, "altas.csv")).StatusCode);
-        }
-        using (var cambiar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId))
-            Assert.DoesNotContain("Dar de alta con una planilla", await PaginaAsync(cambiar, "/Planillas?entidad=Proveedor"));
-
-        // Sin «Eliminar»: da de alta, pero no se le ofrece deshacer ni lo puede forzar.
-        using var sinBorrar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasSinBorrarUserId);
-        var pantallaSinBorrar = await PaginaAsync(sinBorrar, "/Planillas?entidad=Cliente");
-        Assert.Contains("Dar de alta con una planilla", pantallaSinBorrar);
-        Assert.DoesNotContain("Cambiar datos con una planilla", pantallaSinBorrar);
-        Assert.DoesNotContain("Bajar la lista", pantallaSinBorrar);
-        var lote = await CrearConPlanillaAsync(sinBorrar, EntidadMaestra.Cliente, ClienteAlta(Documento(), "Sinborrar"));
-        Assert.DoesNotContain("Deshacer la planilla", await PaginaAsync(sinBorrar, $"/Planillas/LoteAlta/{lote}"));
-        Assert.Equal(HttpStatusCode.Forbidden, (await PostAsync(sinBorrar, "DeshacerAlta", lote, EntidadMaestra.Cliente)).StatusCode);
-        Assert.Equal(EstadoImportacionLote.Aplicado, await EstadoDelLoteAsync(lote));
-
-        // La planilla es de quien la subió (por su nombre de usuario; en estas pruebas todos se llaman igual): la de otra persona no
-        // se ve, no se aplica, no se descarta ni se deshace.
-        using var todo = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasUserId);
-        var pendiente = LoteAltaDe(await SubirAltaAsync(todo, EntidadMaestra.Cliente, csv, "altas.csv"));
-        await CambiarAsync(async db =>
-        {
-            foreach (var ajeno in await db.ImportacionLotes.Where(l => l.Id == lote || l.Id == pendiente).ToListAsync())
-                ajeno.Usuario = "otra.persona";
-        });
-        Assert.Equal(HttpStatusCode.NotFound, (await todo.GetAsync($"/Planillas/LoteAlta/{lote}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await todo.GetAsync($"/Planillas/ErroresAlta/{pendiente}")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(todo, "AplicarAlta", pendiente, EntidadMaestra.Cliente)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(todo, "DescartarAlta", pendiente, EntidadMaestra.Cliente)).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await PostAsync(todo, "DeshacerAlta", lote, EntidadMaestra.Cliente)).StatusCode);
-        Assert.Equal(EstadoImportacionLote.Simulado, await EstadoDelLoteAsync(pendiente));
-        Assert.Equal(EstadoImportacionLote.Aplicado, await EstadoDelLoteAsync(lote));
-
-        // Categorías y marcas: con el «importar» de Productos y su «Crear».
-        Assert.Contains("Dar de alta con una planilla", await PaginaAsync(todo, "/Planillas?entidad=Marca"));
-        Assert.Equal(HttpStatusCode.Forbidden, (await sinBorrar.GetAsync("/Planillas/DescargarAlta?entidad=Marca")).StatusCode);
-    }
-
-    [Fact]
-    public async Task ConDolarizacion_LosProductosNoSeDanDeAltaPorPlanilla()
-    {
-        await _factory.SeedUserWithPlanillasAltasAsync();
-        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasAltasUserId);
-        var token = await TokenAsync(client, "/Planillas?entidad=Producto");
-        var antes = await FijarMonedaAsync(ModoMonetario.Dolarizado, 1000m);
-        try
-        {
-            var pantalla = await PaginaAsync(client, "/Planillas?entidad=Producto");
-            Assert.Contains(PlanillaService.MensajeAltaProductosDolarizada, pantalla);
-            Assert.DoesNotContain("/Planillas/DescargarAlta", pantalla);
-            var csv = CsvAlta(EntidadMaestra.Producto, [FilaAlta(EntidadMaestra.Producto, ("Codigo", Codigo("PQD")), ("Nombre", "Dolarqa"))]);
-            var subida = await SubirAltaAsync(client, EntidadMaestra.Producto, csv, "productos.csv", token);
-            Assert.Equal(HttpStatusCode.Redirect, subida.StatusCode);
-            Assert.Contains(PlanillaService.MensajeAltaProductosDolarizada, await PaginaAsync(client, subida.Headers.Location!.OriginalString));
-            // Las demás planillas de altas siguen.
-            Assert.Contains("/Planillas/DescargarAlta", await PaginaAsync(client, "/Planillas?entidad=Marca"));
-        }
-        finally
-        {
-            await FijarMonedaAsync(antes.Modo, antes.Compra);
-        }
-    }
-
-    // ---- PLA-004: deshacer «Cambiar datos» (Q-36) ----------------------------------------------------------------------------
+    // ---- Las planillas «Cambiar datos» de antes: PLA-004, deshacer (Q-36) ----------------------------------------------------
 
     [Fact]
     public async Task DeshacerCambiarDatos_VuelveLosDatosDeAntes_YSiUnaFilaCambioDespuesNoVuelveNinguna()
@@ -464,12 +543,16 @@ public partial class PlanillasHttpTests
         var b = await ClienteAsync("Undoqa Beta");
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
 
-        var planilla = LeerCsv(await (await client.GetAsync("/Planillas/Descargar?entidad=Cliente&SearchTerm=Undoqa&formato=Csv")).Content.ReadAsByteArrayAsync());
-        planilla.Poner(planilla.De("Undoqa Alfa"), "Localidad", "Lobos");
-        planilla.Poner(planilla.De("Undoqa Beta"), "Localidad", "Lobos");
-        planilla.Poner(planilla.De("Undoqa Beta"), "Email", "beta@example.com");
-        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Cliente, planilla.Csv(), "clientes.csv"));
-        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(client, "Aplicar", lote, EntidadMaestra.Cliente)).StatusCode);
+        var lote = await LoteCambiarDatosDeAntesAsync(EntidadMaestra.Cliente, [a.Id, b.Id], planilla =>
+        {
+            planilla.Poner(planilla.De("Undoqa Alfa"), "Localidad", "Lobos");
+            planilla.Poner(planilla.De("Undoqa Beta"), "Localidad", "Lobos");
+            planilla.Poner(planilla.De("Undoqa Beta"), "Email", "beta@example.com");
+        });
+        // La que ya se había subido se ve con su pantalla de antes y se aplica.
+        Assert.Contains("Revisá los cambios antes de aplicarlos", await PaginaAsync(client, $"/Planillas/Lote/{lote}"));
+        var aplicada = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Cliente);
+        Assert.Contains("Se cambiaron 2 clientes.", await PaginaAsync(client, aplicada.Headers.Location!.OriginalString));
         Assert.Contains("Deshacer la planilla", await PaginaAsync(client, $"/Planillas/Lote/{lote}"));
         Task<Cliente> LeidoAsync(int id) => LeerAsync(db => db.Clientes.AsNoTracking().SingleAsync(c => c.Id == id));
         Assert.Equal("beta@example.com", (await LeidoAsync(b.Id)).Email);
@@ -495,7 +578,9 @@ public partial class PlanillasHttpTests
         Assert.Equal("Ciudad", beta.Localidad);
         Assert.True(string.IsNullOrEmpty(beta.Email));
         Assert.Equal(EstadoImportacionLote.Deshecho, await EstadoDelLoteAsync(lote));
-        Assert.Contains("Deshecha", await PaginaAsync(client, "/Planillas?entidad=Cliente"));
+        var planillas = await PaginaAsync(client, "/Planillas?entidad=Cliente");
+        Assert.Contains("Deshecha", planillas);
+        Assert.Contains("Cambiar datos", planillas);
 
         // Deshacer dos veces no repite.
         var otraVez = await PostAsync(client, "Deshacer", lote, EntidadMaestra.Cliente);
@@ -517,9 +602,8 @@ public partial class PlanillasHttpTests
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
 
         // La planilla completa el teléfono que faltaba (Teléfono es obligatorio en la base: antes era «», no null).
-        var clientes = LeerCsv(await (await client.GetAsync("/Planillas/Descargar?entidad=Cliente&SearchTerm=Vacioqa&formato=Csv")).Content.ReadAsByteArrayAsync());
-        clientes.Poner(clientes.De("Vacioqa Gama"), "Teléfono", "02226 405555");
-        var loteClientes = LoteDe(await SubirAsync(client, EntidadMaestra.Cliente, clientes.Csv(), "clientes.csv"));
+        var loteClientes = await LoteCambiarDatosDeAntesAsync(EntidadMaestra.Cliente, [cliente.Id],
+            clientes => clientes.Poner(clientes.De("Vacioqa Gama"), "Teléfono", "02226 405555"));
         Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(client, "Aplicar", loteClientes, EntidadMaestra.Cliente)).StatusCode);
         Assert.Equal("02226 405555", await LeerAsync(db => db.Clientes.Where(c => c.Id == cliente.Id).Select(c => c.Telefono).SingleAsync()));
 
@@ -529,9 +613,8 @@ public partial class PlanillasHttpTests
         Assert.Equal(EstadoImportacionLote.Deshecho, await EstadoDelLoteAsync(loteClientes));
 
         // La planilla le pone una subcategoría a un producto que no tenía: deshacer la quita (SubcategoriaId vuelve a null).
-        var productos = LeerCsv(await (await client.GetAsync("/Planillas/Descargar?entidad=Producto&SearchTerm=Vacioqa&formato=Csv")).Content.ReadAsByteArrayAsync());
-        productos.Poner(productos.De("Vacioqa Mesa"), "Subcategoría (código)", subcategoria);
-        var loteProductos = LoteDe(await SubirAsync(client, EntidadMaestra.Producto, productos.Csv(), "productos.csv"));
+        var loteProductos = await LoteCambiarDatosDeAntesAsync(EntidadMaestra.Producto, [producto.Id],
+            productos => productos.Poner(productos.De("Vacioqa Mesa"), "Subcategoría (código)", subcategoria));
         Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(client, "Aplicar", loteProductos, EntidadMaestra.Producto)).StatusCode);
         Assert.NotNull(await LeerAsync(db => db.Productos.Where(p => p.Id == producto.Id).Select(p => p.SubcategoriaId).SingleAsync()));
 
@@ -548,9 +631,8 @@ public partial class PlanillasHttpTests
         await _factory.SeedUserWithPlanillasBajarAsync();
         var cliente = await ClienteAsync("Undoqa Permiso");
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
-        var planilla = LeerCsv(await (await client.GetAsync("/Planillas/Descargar?entidad=Cliente&SearchTerm=Undoqa%20Permiso&formato=Csv")).Content.ReadAsByteArrayAsync());
-        planilla.Poner(planilla.De("Undoqa Permiso"), "Localidad", "Lobos");
-        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Cliente, planilla.Csv(), "clientes.csv"));
+        var lote = await LoteCambiarDatosDeAntesAsync(EntidadMaestra.Cliente, [cliente.Id],
+            planilla => planilla.Poner(planilla.De("Undoqa Permiso"), "Localidad", "Lobos"));
         await PostAsync(client, "Aplicar", lote, EntidadMaestra.Cliente);
 
         // Solo bajar (sin «importar» ni la edición): no deshace, aunque la planilla lleve su nombre (en estas pruebas todos se llaman igual).
