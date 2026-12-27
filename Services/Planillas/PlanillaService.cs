@@ -10,6 +10,7 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.CalidadDatos;
+using TheBuryProject.Services.ImportacionMaestros;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 
@@ -589,26 +590,32 @@ namespace TheBuryProject.Services.Planillas
                 await plantilla.GuardarAsync(_servicios, actual.Entidad);
                 return (AccionImportacionItem.Modificar, null);
             }
-            catch (DbUpdateConcurrencyException)
+            // Una falla que revirtió la transacción del llamador no se atrapa en ninguna rama (ver TransaccionRevertida).
+            catch (DbUpdateConcurrencyException) when (!TransaccionRevertida())
             {
                 return (AccionImportacionItem.ConflictoVersion, "Se modificó mientras se aplicaba la planilla: no se aplicó.");
             }
-            catch (InvalidOperationException ex)
+            catch (InvalidOperationException ex) when (!ImportadorMaestrosService.EsFallaDeBase(ex))
             {
+                // Una regla del servicio del maestro, antes de guardar: esa fila no se aplica.
                 return (AccionImportacionItem.Error, Recortar(ex.Message, LargoMensaje));
             }
-            catch (DbUpdateException ex)
+            catch (Exception ex) when ((ex is DbUpdateException or InvalidOperationException) && !TransaccionRevertida())
             {
+                // Una falla de la base, incluida la que EF envuelve en InvalidOperationException, con la transacción todavía viva.
                 _logger.LogWarning(ex, "La fila {Fila} de la planilla {LoteId} no se pudo guardar", numeroFila, loteId);
-                // Puede que la base haya revertido la transacción del llamador, por ejemplo en un deadlock. SqlClient la da por terminada
-                // («zombie»: su Connection queda en null) y los guardados siguientes correrían fuera de ella, uno por uno. Por eso se corta
-                // acá. Así la planilla única no queda aplicada a medias, ni su vista previa guarda nada. «Cambiar datos» no abre
-                // transacción, así que no le cambia nada.
-                if (_db.Database.CurrentTransaction is { } enCurso && enCurso.GetDbTransaction().Connection == null)
-                    throw;
                 return (AccionImportacionItem.Error, "No se pudo guardar este registro. Revisá los datos y probá de nuevo desde su pantalla.");
             }
         }
+
+        /// <summary>
+        /// La base revirtió por su cuenta la transacción en curso, por ejemplo en un deadlock. SqlClient la da por terminada («zombie»: su
+        /// Connection queda en null), y los guardados siguientes correrían fuera de ella, cada uno confirmado al instante. Así la planilla
+        /// única quedaría aplicada a medias, o su vista previa guardaría algo. Hay que cortar.
+        /// «Cambiar datos» no abre transacción, así que sus filas siguen como antes.
+        /// </summary>
+        private bool TransaccionRevertida() =>
+            _db.Database.CurrentTransaction is { } enCurso && enCurso.GetDbTransaction().Connection == null;
 
         private async Task<ImportacionLote> CerrarLoteAsync(int loteId, EstadoImportacionLote estado, CancellationToken ct)
         {

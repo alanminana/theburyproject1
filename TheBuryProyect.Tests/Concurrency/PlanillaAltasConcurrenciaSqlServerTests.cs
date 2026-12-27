@@ -31,6 +31,8 @@ namespace TheBuryProject.Tests.Concurrency;
 //  - [PLA-U-04] «Aplicar» mientras otro usuario edita uno de sus registros: espera, ve el cambio, queda en conflicto y no aplica
 //    nada (ni las otras filas que modificaban ni las que creaban).
 //  - [PLA-U-05] «Deshacer» mientras alguien usa lo que la planilla creó (un producto nuevo en la categoría creada): no deshace nada.
+//  - [PLA-U-06] «Aplicar» víctima de un deadlock al guardar una fila: no aplica nada, ni las filas que siguen (no se guardan fuera
+//    de la transacción revertida).
 //
 // Mismo gate que los demas harness: QA_RELEASE_TURNO=1 + QA_FIN_CONC_SQL con catalogo "qa_fin_conc*".
 // ---------------------------------------------------------------------------------------------
@@ -434,5 +436,59 @@ public class PlanillaAltasConcurrenciaSqlServerTests : IClassFixture<PlanillaAlt
         Assert.Equal("Por la planilla " + nueva, await NombreCategoriaAsync(modificada.Id));
         var bloqueo = Assert.Single((await p.VerAsync(loteId)).Deshacer!.Bloqueos);
         Assert.Equal((3, "Ya se usó: tiene productos."), (bloqueo.Fila, bloqueo.Motivo));
+    }
+
+    /// <summary>
+    /// La base elige a «Aplicar» como víctima de un deadlock al guardar una fila y revierte su transacción. Lo que sigue (otra fila que
+    /// modifica y una que crea) no se guarda fuera de ella: no queda nada aplicado y la planilla sigue sin aplicar.
+    /// </summary>
+    [SqlServerConcFact(DisplayName = "T6 [PLA-U-06] planilla unica: «Aplicar» victima de un deadlock: no se aplica nada, tampoco las filas que siguen")]
+    public async Task Unica_Aplicar_Victima_De_Un_Deadlock_No_Aplica_Nada()
+    {
+        var p = Unica;
+        var (disputada, siguiente) = (await p.CategoriaAsync(), await p.CategoriaAsync());
+        var nueva = Codigo();
+        var bajadas = await p.BajarAsync(EntidadMaestra.Categoria, disputada.Id, siguiente.Id);
+        IReadOnlyList<string> Bajada(int id) => bajadas.Single(f => PlanillaUnicaPrueba.Celda(EntidadMaestra.Categoria, f, PlanillaUnica.ClaveId) == id.ToString());
+        var loteId = await SubirUnicaAsync(EntidadMaestra.Categoria,
+            PlanillaUnicaPrueba.Con(EntidadMaestra.Categoria, Bajada(disputada.Id), ("Nombre", "Disputada " + nueva)),
+            PlanillaUnicaPrueba.Con(EntidadMaestra.Categoria, Bajada(siguiente.Id), ("Nombre", "Siguiente " + nueva)),
+            PlanillaUnicaPrueba.Fila(EntidadMaestra.Categoria, ("Codigo", nueva), ("Nombre", "Cat " + nueva)));
+
+        // «Aplicar» toma la planilla (queda bloqueada su fila en ImportacionLotes) y se detiene justo antes de guardar la primera categoría.
+        var compuerta = new GatePlan("pla-u-deadlock", sql => sql.Contains("UPDATE [Categorias]"));
+        var aplicar = Task.Run(() => AplicarUnicaAsync(loteId, compuerta));
+        await compuerta.Reached.Task.WaitAsync(TimeSpan.FromSeconds(60));
+
+        // Otra sesión, con más prioridad ante un deadlock, toma esa categoría y pide la fila de la planilla: queda esperando a «Aplicar».
+        using var otra = _fx.Services.CreateScope();
+        var db = otra.ServiceProvider.GetRequiredService<AppDbContext>();
+        await using var tx = await db.Database.BeginTransactionAsync();
+        await db.Database.ExecuteSqlRawAsync("SET DEADLOCK_PRIORITY HIGH");
+        await db.Categorias.Where(c => c.Id == disputada.Id).ExecuteUpdateAsync(s => s.SetProperty(c => c.Descripcion, "Tomada por otro"));
+        var cruce = db.ImportacionLotes.Where(l => l.Id == loteId).ExecuteUpdateAsync(s => s.SetProperty(l => l.UpdatedBy, "otro"));
+        var reloj = System.Diagnostics.Stopwatch.StartNew();
+        while (await LeerAsync(c => c.Database.SqlQuery<int>(
+                   $"SELECT COUNT(*) AS [Value] FROM sys.dm_exec_requests WHERE blocking_session_id = {compuerta.Spid}").SingleAsync()) == 0)
+        {
+            Assert.True(reloj.Elapsed < TimeSpan.FromSeconds(60) && !cruce.IsCompleted,
+                $"La otra sesión tenía que esperar a «Aplicar». {cruce.Exception?.GetBaseException().Message}");
+            await Task.Delay(200);
+        }
+
+        // Al seguir, «Aplicar» pide la categoría: deadlock, y la base revierte la transacción de «Aplicar». La otra sesión sigue y
+        // termina enseguida: nada frena lo que «Aplicar» intente después.
+        compuerta.Release.TrySetResult();
+        await cruce.WaitAsync(TimeSpan.FromSeconds(90));
+        await tx.RollbackAsync();
+        var (lote, error) = await aplicar.WaitAsync(TimeSpan.FromSeconds(90));
+
+        // Todo junto, para que una falla muestre qué quedó guardado y qué dijo cada fila.
+        Assert.Null(lote);
+        var real = (error, await NombreCategoriaAsync(disputada.Id), await NombreCategoriaAsync(siguiente.Id), await CategoriasAsync(nueva),
+            await EstadoAsync(loteId), await AplicadasAsync(loteId));
+        var filas = (await p.VerAsync(loteId)).Modificaciones.Select(m => $"{m.Fila}:{m.Accion}:{m.Mensaje}");
+        Assert.True(real == (MensajeUnicaFallida, disputada.Nombre, siguiente.Nombre, 0, EstadoImportacionLote.Simulado, 0),
+            $"{real} || {string.Join(" || ", filas)}");
     }
 }
