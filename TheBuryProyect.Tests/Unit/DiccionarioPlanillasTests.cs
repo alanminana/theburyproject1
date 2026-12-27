@@ -1,5 +1,5 @@
 using System.Text;
-using TheBuryProject.Models.Enums;
+using TheBuryProject.Helpers;
 using TheBuryProject.Services.Planillas;
 
 namespace TheBuryProject.Tests.Unit;
@@ -33,18 +33,25 @@ public class DiccionarioPlanillasTests
     public void ElDiccionario_TraeCadaColumnaDeCadaPlanilla()
     {
         var diccionario = DiccionarioPlanillas.Generar();
-        var encabezados = PerfilPlanilla.Datos.Entidades.SelectMany(PerfilPlanilla.Datos.Encabezados)
+        // «Subir planilla» (Q-43) reemplaza a «Cambiar datos» y «Dar de alta», que ya no se suben.
+        var encabezados = PlanillaUnica.Entidades.SelectMany(PlanillaUnica.Encabezados)
             .Concat(PlanillaService.EncabezadosPrecios)
             .Concat(PlanillaService.EncabezadosLista)
-            .Concat(AltasPlanilla.Entidades.SelectMany(AltasPlanilla.Encabezados))
+            .Concat(PlanillaService.ColumnasStock.Select(c => c.Encabezado))
             .Distinct();
         foreach (var encabezado in encabezados)
             Assert.Contains($"| {encabezado} |", diccionario);
 
-        // Las columnas de precios y de lista son las que se leen al subir la planilla.
+        // Las columnas de cada planilla son las que se leen al subirla.
         Assert.Equal(PlanillaService.EncabezadosPrecios, PlanillaService.ColumnasPrecios.Select(c => c.Encabezado));
         Assert.Equal(PlanillaService.EncabezadosLista, PlanillaService.ColumnasLista.Select(c => c.Encabezado));
-        Assert.Equal(PerfilPlanilla.Datos.Encabezados(EntidadMaestra.Cliente), PlanillaService.Columnas(PerfilPlanilla.Datos, EntidadMaestra.Cliente).Select(c => c.Encabezado));
+        foreach (var entidad in PlanillaUnica.Entidades)
+        {
+            Assert.Equal(PlanillaUnica.Encabezados(entidad), PlanillaUnica.ColumnasPlanilla(entidad).Select(c => c.Encabezado));
+            Assert.Contains($"\n### {CalidadDatosUi.Plural(entidad)}\n", diccionario);
+        }
+        Assert.DoesNotContain("Cambiar datos con una planilla", diccionario);
+        Assert.DoesNotContain("Dar de alta con una planilla", diccionario);
     }
 
     private static string BuscarRaiz()

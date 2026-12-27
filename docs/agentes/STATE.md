@@ -74,6 +74,7 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
     - Quedó con 3334 clientes, 1863 productos y 152 proveedores. Las 12 reglas de Calidad de datos coinciden con lo esperado.
     - Desde ahora tiene datos personales reales: la QA va en bases sintéticas.
   - Tanda `task/stock-inicial`: la planilla de stock contado («Cargar el stock contado»). La importación deja el stock en 0 y sin stock no se vende.
+  - Tanda `task/planilla-unica` (Q-43, aprobada por el propietario, sin fusionar): un solo botón «Subir planilla» por maestro que crea o cambia, con provisionales al crear (reemplaza Q-15) y todo o nada. Cerrado técnico; faltan la aceptación del propietario, la QA de lo no validado y la medición en SQL Server. Lo cargado por planilla no convive con una importación posterior en la misma base.
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 

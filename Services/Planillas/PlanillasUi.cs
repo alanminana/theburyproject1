@@ -93,8 +93,8 @@ namespace TheBuryProject.Services.Planillas
         public static string ModuloDe(EntidadMaestra entidad) => CalidadDatosUi.PermisoVer(entidad).Modulo;
 
         /// <summary>
-        /// «Planillas: cambiar datos por planilla» (<c>importar</c>) de cada maestro. Categorías y marcas no tienen uno propio: van con
-        /// el de Productos, como su exportación (son parte del catálogo).
+        /// «Planillas: subir planillas (crear o cambiar datos)» (<c>importar</c>) de cada maestro. Categorías y marcas no tienen uno
+        /// propio: van con el de Productos, como su exportación (son parte del catálogo).
         /// </summary>
         public static string ModuloPlanillas(EntidadMaestra entidad) =>
             entidad is EntidadMaestra.Categoria or EntidadMaestra.Marca ? "productos" : ModuloDe(entidad);

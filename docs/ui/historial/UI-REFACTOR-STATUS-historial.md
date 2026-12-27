@@ -4682,3 +4682,66 @@ Rama `task/produccion`. Resuelve el pendiente de T9 «un filtro "Por pagar" que 
 **No validado.** Un lector de pantalla real.
 
 **Pendiente.** La aceptación del propietario, junto con la de T9.
+
+## Planillas — un solo botón «Subir planilla» que crea o cambia (2026-12-26)
+
+Rama `task/planilla-unica`, sin fusionar. Decisión Q-43 de `docs/cierre-final/decisiones-cierre-integral.md`, aprobada por el propietario el 2026-12-26. En las Planillas de cada maestro, una sola tarjeta «Subir planilla» reemplaza las dos de antes, «Cambiar datos con una planilla» y «Dar de alta con una planilla». La misma planilla crea lo que no existe y cambia lo que ya existe.
+
+**Pantallas (`Index`, `LotePlanilla`).**
+- `Index`: la tarjeta (`section aria-labelledby="planillas-subir"`, `data-planilla-subir`) usa `_PlanillaPasos` con Id `planilla`. Ofrece «Bajar lo filtrado en Excel» (primaria) y «Bajar la planilla vacía en Excel» (secundaria; primaria si no hay nada filtrado), las columnas obligatorias al crear y el campo del archivo con «Subir planilla».
+- Con la dolarización activa no ofrece la vacía ni las obligatorias, y muestra `MensajeAltaProductosDolarizada`. Si el usuario puede cambiar, sigue ofreciendo lo filtrado.
+- Sin archivo, el error «Elegí el archivo de la planilla.» aparece junto al campo (`planilla-archivo.js`), con `aria-invalid` y el foco en el campo. Sin JavaScript, lo pinta el servidor en el mismo lugar.
+- `LotePlanilla` (`#planillas-lote-planilla`):
+  - un resumen de cuántos se crean, cuántos cambian, cuántos quedan sin cambios, cuántos tienen errores y cuántos tienen un aviso;
+  - primero «Con errores», con «Bajar las filas con error»;
+  - después «Qué se va a crear» y «Qué va a cambiar» (`_PlanillaFilas`);
+  - «Aplicar la planilla», con confirmación y los conteos; «Descartar la planilla»; y después de aplicar, «Deshacer la planilla» (`_DeshacerPlanilla`).
+- Se retiraron de `Index` los ids `planilla-datos-*`, `planilla-alta-*` y `data-planilla-alta`: no los usaba ningún JavaScript ni e2e. El POST `SubirAlta` se quitó. `DescargarAlta` lleva a la vacía nueva.
+
+**Reglas.**
+- Cada fila se identifica por su Id firmado; si no, por su clave real (código; tipo y número de documento; CUIT real); y si no, crea. El CUIT provisional nunca es clave.
+- Al crear se aceptan los provisionales: un CUIT, un domicilio o una condición frente al IVA vacíos se completan con el provisional y avisan. Al cambiar, un provisional sobre un dato real es un error.
+- «Estado» (Activo o Inactivo). Las columnas «solo al crear» avisan y no cambian lo que ya existe: los precios siguen por la planilla de precios.
+- Todo o nada al aplicar y al deshacer. Permisos por fila. La planilla de antes se rechaza («Es la planilla de antes: bajá la nueva desde esta pantalla.»).
+- Detalle en `docs/planillas/README.md` y `procedimientos.md`. Sin migración: el lote es un `ImportacionLote` de tipo `Planilla` (8).
+- El permiso `importar` de los maestros se muestra como «Planillas: subir planillas (crear o cambiar datos)», con la misma clave. El seeder actualiza el nombre en las bases existentes al arrancar.
+
+**Compartido (REGISTRY).**
+- `_PlanillaPasos` suma `DescargaVacia`, `CreaYCambia`, `ObligatoriasAlCrear` y `ErrorArchivo`. Precios, Stock, Lista y Calidad › Corregir también muestran ahora el error del archivo junto al campo (sus controllers no cambiaron).
+- `planilla-archivo.js` (nuevo, opcional por vista).
+- `_PlanillasAnteriores` suma el caso `Planilla` («Subir planilla»).
+- `planillas.css` suma `data-col="clave"`: la columna CUIT de «Qué se va a crear» no se parte a 1366, y en el teléfono va arriba a la derecha del nombre.
+
+**Validación.**
+- `PlanillasHttpTests` (las tres partes): 38 de 38.
+- Las clases de Planillas, Calidad de datos, acciones mutantes e importador: 401 correctas, 0 con error y 6 omitidas (las 5 de SQL Server, por su gate, y la medición).
+- Harness `e2e-js` entero: 572 superadas. `tailwind.css` sin cambios.
+- Medición en SQLite con 3.334 clientes: la vista previa de la carga inicial tardó 25,2 s y aplicarla, 15,1 s.
+- QA en navegador sobre una base sintética descartable, a 1366 y 390, con 0 errores de consola. Se vieron:
+  - la tarjeta;
+  - el error sin archivo y el foco con el teclado;
+  - la vista previa mezclada con un error y la lista para aplicar, con su confirmación;
+  - aplicada, deshecha y el deshacer con bloqueos;
+  - descartada (solo a 390);
+  - «Tus planillas anteriores»;
+  - un usuario sin permiso de subir;
+  - Precios como otro consumidor de `_PlanillaPasos` (solo a 1366).
+
+**No validado en navegador.**
+- La confirmación de deshacer a 390: es el mismo diálogo compartido que el de aplicar.
+- Los otros cuatro maestros: las vistas son las mismas y los cubren las pruebas HTTP.
+- La tarjeta con la dolarización activa: la cubre una prueba HTTP.
+- Las pantallas de las planillas de antes, `LoteAlta` y `Lote`, que no cambiaron.
+- Stock, Lista y Calidad › Corregir a otros anchos.
+- En el Chromium sin interfaz, el botón del archivo dice «Choose File». En un Chrome en castellano sale en castellano.
+
+**Riesgos.**
+- Una vista previa de miles de filas que tarde más de 60 s se corta detrás de Caddy (`write_idle`). En SQLite tardó 25 s; falta medir en SQL Server.
+- Lo cargado por planilla no convive con una importación posterior en la misma base: hay que elegir un solo camino. Está en `docs/importacion-maestros/README.md`.
+
+**Pendiente.**
+- La aceptación del propietario.
+- La QA de lo NO VALIDADO.
+- La medición en SQL Server.
+- La prueba con un lector de pantalla real.
+- La decisión sobre los clientes sin documento.

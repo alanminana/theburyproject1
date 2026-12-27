@@ -53,9 +53,10 @@ public static class RolesPermisosSeeder
                 // permiso (Admin/SuperAdmin lo reciben por AsignarTodosLosPermisosAsync; el resto
                 // de los roles lo ve en solo lectura salvo que se les asigne en Seguridad).
                 ("Editar costo de envío", "editshippingcost", 6),
-                // Planillas (D6, 2026-12-24): bajar la planilla «Cambiar datos» y subirla. Solo SuperAdmin y Administrador por
-                // defecto; se asigna desde Seguridad > Roles. Además hace falta el permiso de edición del maestro.
-                ("Planillas: cambiar datos por planilla", "importar", 7)
+                // Planillas (D6, 2026-12-24; Q-43, 2026-12-26): «Subir planilla», que crea y cambia. Solo SuperAdmin y Administrador
+                // por defecto; se asigna desde Seguridad > Roles. Además hace falta «Crear» o el permiso de edición del maestro. Solo
+                // cambió el nombre visible (la clave sigue «importar»): al arrancar, el seeder lo actualiza en las bases existentes.
+                ("Planillas: subir planillas (crear o cambiar datos)", "importar", 7)
             }),
             ("Categorías", "categorias", "Catálogo", "bi-tags", 2, new List<(string, string, int)>
             {
@@ -104,7 +105,7 @@ public static class RolesPermisosSeeder
                 ("Verificar documentos", "verifydocs", 11),
                 ("Rechazar documentos", "rejectdocs", 12),
                 ("Eliminar documentos", "deletedocs", 13),
-                ("Planillas: cambiar datos por planilla", "importar", 14)
+                ("Planillas: subir planillas (crear o cambiar datos)", "importar", 14)
             }),
             ("Evaluación Crédito", "evaluacioncredito", "Clientes", "bi-clipboard-check", 11, new List<(string, string, int)>
             {
@@ -198,7 +199,7 @@ public static class RolesPermisosSeeder
                 ("Editar", "update", 3),
                 ("Eliminar", "delete", 4),
                 ("Exportar", "export", 5),
-                ("Planillas: cambiar datos por planilla", "importar", 6)
+                ("Planillas: subir planillas (crear o cambiar datos)", "importar", 6)
             }),
             ("Órdenes de Compra", "ordenescompra", "Compras", "bi-clipboard-data", 31, new List<(string, string, int)>
             {
@@ -601,7 +602,7 @@ public static class RolesPermisosSeeder
                     "mora.config", "precios.create", "precios.update", "precios.delete",
                     // Regla aprobada: la baja de clientes se reserva a Administrador/SuperAdmin (Gerente cancela ventas, no da de baja clientes).
                     "clientes.delete",
-                    // D6 (planillas, 2026-12-24): cambiar datos por planilla es de SuperAdmin y Administrador; se asigna a mano.
+                    // D6 (planillas, 2026-12-24): subir planillas es de SuperAdmin y Administrador; se asigna a mano.
                     "clientes.importar", "proveedores.importar",
                     // N-34: tampoco los precios por planilla, aunque recibe el resto del módulo «precios».
                     "precios.importar",

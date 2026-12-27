@@ -24,7 +24,8 @@ namespace TheBuryProject.Services.Planillas
     }
 
     /// <summary>
-    /// El alta de cada maestro, la misma para la carga inicial (<c>--importar-maestros</c>) y para la planilla de altas: valida con el
+    /// El alta de cada maestro, la misma para la carga inicial (<c>--importar-maestros</c>) y para las filas que crean de «Subir
+    /// planilla» (y las planillas de altas de antes): valida con el
     /// ViewModel del formulario (sus mismos atributos), controla la clave natural (código, CUIT real, tipo y número de documento) y
     /// crea con el <c>CreateAsync</c> del servicio canónico, igual que un alta manual. Una clave ya usada es un conflicto: nunca
     /// actualiza el registro que la tiene.
@@ -113,8 +114,8 @@ namespace TheBuryProject.Services.Planillas
         }
 
         /// <summary>
-        /// El CUIT provisional (DEC-07) no es una clave: no da conflicto. Quien llama decide si lo admite (la importación sí; la
-        /// planilla de altas no, Q-15).
+        /// El CUIT provisional (DEC-07) no es una clave: no da conflicto. Quien llama decide si lo admite: la importación y «Subir
+        /// planilla» sí (Q-43; un CUIT vacío se completa con el provisional); las planillas «Dar de alta» de antes, no (Q-15).
         /// </summary>
         public async Task<ResultadoAlta> ProveedorAsync(ProveedorViewModel vm, string usuario, CancellationToken ct = default)
         {
