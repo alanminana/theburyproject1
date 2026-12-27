@@ -49,7 +49,8 @@ compatibilidad y deben ajustarse a esa decisión (§10, punto 4). Mientras la LA
 ## 3. Política de Tailscale (`deploy/tailscale/policy.hujson`)
 
 - `group:erp-usuarios`: **una línea por persona**. Quitar la línea revoca solo a esa persona.
-- Un único grant: `group:erp-usuarios → tag:erp`, `tcp:443` y `udp:443` (HTTP/3 de Caddy). Nada de 22, 3389, 1433, 8080.
+- Dos grants, los dos con destino `tag:erp` y `erp-lan`: `group:erp-usuarios` (el dueño) con `tcp:443` y `udp:443` (HTTP/3 de Caddy), y
+  `group:erp-admins` (el propietario) con lo mismo más `tcp:22`. Nada de 3389, 1433 ni 8080.
 - `tag:erp` solo lo puede asignar `autogroup:admin`; los usuarios del ERP no pueden crear nodos con esa etiqueta.
 - `hosts.erp-lan`: la IP del servidor en la LAN, como /32. Es el mismo equipo que `tag:erp` y lleva los mismos puertos. El validador acepta un solo
   alias, /32 y privado (RFC 1918), y con `--lan-ip` exige que sea la IP real.
@@ -60,7 +61,7 @@ Validación (CI y local; solo Python 3, sin red):
 
 ```bash
 python scripts/install/tailscale-policy-check.py                           # política versionada
-python scripts/install/tailscale-policy-check.py --require-real-identities # antes de pegarla en la consola: falla si quedan los correos de ejemplo
+python scripts/install/tailscale-policy-check.py --require-real-identities --lan-ip <IP del servidor> # antes de pegarla en la consola: falla si quedan los correos o la IP de ejemplo
 python scripts/install/tailscale-policy-check.py --can persona1@example.com tag:erp tcp 443
 bash scripts/install/test-tailscale-policy.sh
 ```
@@ -74,10 +75,14 @@ de la consola. El ejemplo usa `example.com`: **reemplazar por las identidades re
 2. *Access controls*: pegar `policy.hujson` con las identidades reales y guardar (la consola corre los `tests`).
 3. *Settings → Device management*: activar **Device approval** (un dispositivo nuevo no entra hasta que un administrador lo aprueba) y **deshabilitar Node sharing** (nadie puede compartir el servidor con terceros).
 4. *Settings → Keys*: dejar la expiración de clave de usuarios activa (re-autenticación periódica) y **deshabilitar la expiración de clave solo en el nodo del servidor** (si no, sale de la tailnet sin aviso).
-5. *DNS*: activar MagicDNS. **No** activar *HTTPS certificates* de Tailscale (decisión de certificado: §5). **No** habilitar Funnel.
+5. *DNS*: MagicDNS no hace falta con la opción A (se entra por IP). **No** activar *HTTPS certificates* de Tailscale (decisión de certificado: §5). **No** habilitar Funnel.
 6. En el servidor Linux: `sudo scripts/install/tailscale-conectar.sh --lan-ip <IP del servidor>`, que corre `tailscale up --advertise-tags=tag:erp --advertise-routes=<IP>/32 --accept-dns=false --accept-routes=false --ssh=false --netfilter-mode=nodivert` y comprueba el modo y la ruta (en Windows: la app de Tailscale + `tailscale up` equivalente). **`--netfilter-mode=nodivert` es obligatorio en Linux** (verificado en la VM, §9b): con el modo por defecto `tailscaled` pone `ts-input`/`ts-forward` al principio de `INPUT`/`FORWARD` y el firewall del host (`ufw`, `DOCKER-USER`/`bury-firewall.sh`) **no ve** el tráfico de la tailnet: el 22 queda abierto para quien la ACL permita aunque no exista regla `ufw`. Con `nodivert` decide también el host. Si el nodo ya estaba unido: `sudo tailscale set --netfilter-mode=nodivert`. **Con `nodivert` el firewall del host pasa a ser responsable de lo que `tailscaled` aceptaba solo:** (a) el puerto UDP de WireGuard (41641 por defecto) ya no se acepta automáticamente en `INPUT`; sin una regla propia la conexión **directa** entre nodos depende del NAT y de las conexiones salientes (puede usar un relevo DERP o no conectar, según la red); (b) el filtro anti-suplantación del rango CGNAT (`100.64.0.0/10` que no entra por `tailscale0`) deja de aplicarlo `tailscaled`: en este diseño lo cubren `ufw` con denegación por defecto en `INPUT` y la regla `@tailscale0` de `bury-firewall.sh` en `FORWARD` (443). No se midió que `nodivert` afecte a DERP ni a ICMP.
    Con la opción A, `ERP_DOMAIN` es la IP del servidor y los clientes de la tailnet abren la misma `https://<IP>` que en el local, **sin editar `hosts`**. La única ruta que se anuncia es la /32 del propio servidor; nunca `--advertise-exit-node` ni rutas más anchas.
-7. Aprobar la ruta: *Machines* → el servidor → *Edit route settings* → marcar `<IP>/32`. Verificar que el servidor aparece con `tag:erp`, una sola ruta (esa) y la expiración deshabilitada.
+7. Aprobar la ruta: *Machines* → el servidor → *Edit route settings* → marcar `<IP>/32`, sin «Use as exit node». En la misma pantalla,
+   *Disable key expiry*. Comprobar desde el servidor, sin cambiar nada: `scripts/install/tailscale-conectar.sh --lan-ip <IP del servidor> --verificar`
+   (nodivert, una sola ruta, ruta aprobada, `tag:erp` y la IP 100.x del servidor).
+8. Repetir el bootstrap con la tailnet: `--allow-from <LAN>,100.64.0.0/10 --admin-from <IP de la PC>,<IP 100.x del equipo del administrador>`
+   (instalacion-definitiva.md N-06). Las reglas de SSH que el bootstrap anterior marcó y ya no corresponden se quitan solas.
 
 ### Alta de una persona
 Agregar su correo a `group:erp-usuarios` → aplicar la política → la persona instala Tailscale en SU equipo, entra con SU cuenta → un administrador aprueba el dispositivo →

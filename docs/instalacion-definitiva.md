@@ -30,7 +30,7 @@ Valores de esta instalación (completarlos antes de empezar; los comandos los us
 | `SHA` | Commit candidato congelado (G-1) | 40 caracteres |
 
 ```bash
-PROY=theburyproject DOMINIO=<nombre> LAN_CIDR=<cidr> ADMIN_FROM=<ip>/32 USUARIO=<usuario> RESP=/srv/bury-backups
+PROY=theburyproject DOMINIO=<IP del servidor> LAN_CIDR=<cidr> ADMIN_FROM=<ip>/32 USUARIO=<usuario> RESP=/srv/bury-backups
 ```
 
 ## 0. Compuertas previas (sin servidor)
@@ -50,17 +50,34 @@ PROY=theburyproject DOMINIO=<nombre> LAN_CIDR=<cidr> ADMIN_FROM=<ip>/32 USUARIO=
 | N-01 | SSD; 16 GB de RAM recomendados (con 8, swap: con 4,5 GB sin swap el build se colgó; con la imagen precompilada alcanzan 8); sin UPS (decisión del propietario); BIOS con el encendido al volver la luz en «Power On» («AC Recovery», «After Power Loss» o «Restore on AC power loss», según el fabricante); cable de red; IP reservada en el router | `free -h`; desenchufado 30 segundos y vuelto a enchufar, el equipo arranca solo | — |
 | N-02 | Ubuntu Server LTS, zona horaria comercial (el cron usa la hora local; los nombres de archivo, UTC), parches al día | `timedatectl`; sin reinicio pendiente | Reinstalar el sistema: no hay datos |
 | N-03 | Clonar con `git clone` el candidato, **nunca** copiarlo desde Windows (los CRLF rompen el smoke) | `git -C ~/theburyproject status --porcelain` vacío y `git rev-parse HEAD` = `SHA` | — |
-| N-04 | Bootstrap: Docker, firewall que falla cerrado, `ufw` y carpeta de respaldos. Primero `--dry-run`, revisar, y ejecutar **con la consola del equipo delante** | `systemctl is-active docker bury-firewall bury-firewall-watch` y `sudo bury-firewall verify` | Secuencia `guard` de [Reversión](#reversión); nunca `bury-firewall remove` |
+| N-04 | Bootstrap: el equipo (SSH solo con clave, sin suspensión, zona horaria), Docker con las versiones fijadas, el firewall que falla cerrado, `ufw` y la carpeta de respaldos. Antes, copiar la clave SSH de la PC (`ssh-copy-id`). Primero `--dry-run`, revisar, y ejecutar **con la consola del equipo delante** | `systemctl is-active docker bury-firewall bury-firewall-watch`, `sudo bury-firewall verify` y, en **otra** terminal, que el SSH con clave sigue entrando | Secuencia `guard` de [Reversión](#reversión); nunca `bury-firewall remove` |
 | N-05 | Prueba de red (más abajo) | Desde la LAN autorizada entra; desde otra red no; 1433, 8080 y 2019 cerrados | Igual que N-04 |
-| N-06 | Solo con Tailscale: `sudo tailscale up --netfilter-mode=nodivert` y la política con identidades reales | `python3 scripts/install/tailscale-policy-check.py --require-real-identities`; pruebas por rol de [p05-permisos-acceso-remoto.md](p05-permisos-acceso-remoto.md) §6 | `sudo tailscale down`: queda solo la LAN |
+| N-06 | Tailscale, opción A (más abajo): la política con las identidades y la IP reales, `tailscale-conectar.sh`, la ruta aprobada a mano y el segundo bootstrap | `tailscale-conectar.sh --verificar` sin FALLA; desde un celular fuera del local, con Tailscale encendido, `https://$DOMINIO` abre el ERP; pruebas por rol de [p05-permisos-acceso-remoto.md](p05-permisos-acceso-remoto.md) §6 | `sudo tailscale down`: queda solo la LAN |
 
 ```bash
 git clone <url del repositorio> ~/theburyproject && cd ~/theburyproject && git switch --detach "$SHA"
 sudo scripts/install/server-linux-bootstrap.sh --user "$USUARIO" --allow-from "$LAN_CIDR" --admin-from "$ADMIN_FROM" \
-     --backup-dir "$RESP" --dry-run          # revisar; repetir sin --dry-run (con --tailscale si corresponde)
+     --backup-dir "$RESP" --tailscale --harden-ssh --no-sleep --timezone America/Argentina/Buenos_Aires \
+     --dry-run                               # revisar; repetir sin --dry-run
 ```
 
 `--admin-from` tiene que incluir la IP desde la que se está conectado por SSH: si no, la sesión se corta y solo se corrige desde la consola.
+El bootstrap la detecta y se detiene si no la encuentra; desde la consola física, agregar `--console`. `--harden-ssh` se niega si el
+usuario no tiene una clave en `~/.ssh/authorized_keys`, y valida la configuración con `sshd -t` antes de aplicarla. Docker queda con las
+versiones fijadas (`apt-mark hold`): `apt upgrade` no lo cambia solo, porque un Docker nuevo puede disparar el «falla cerrado» del
+firewall. Para actualizarlo a propósito, ver la cabecera del script.
+
+**Tailscale, opción A (N-06).** La misma dirección `https://$DOMINIO` en el local y afuera ([p05-tailscale-acceso-remoto.md](p05-tailscale-acceso-remoto.md) §4):
+
+1. En la consola de Tailscale, la política `deploy/tailscale/policy.hujson` con los dos correos reales y `"erp-lan": "<IP del servidor>/32"`,
+   validada antes con `python3 scripts/install/tailscale-policy-check.py deploy/tailscale/policy.hujson --profile linux-vm --require-real-identities --lan-ip "$DOMINIO"`.
+   Va primero: sin ella Tailscale rechaza la etiqueta `tag:erp`.
+2. `sudo scripts/install/tailscale-conectar.sh --lan-ip "$DOMINIO"`: abre un enlace para entrar con la cuenta administradora, anuncia la
+   ruta `/32` y comprueba `nodivert`. Muestra la IP 100.x del servidor.
+3. Consola → *Machines* → el servidor → *Edit route settings*: aprobar `<IP>/32` (sin «exit node») y *Disable key expiry*.
+4. Segundo bootstrap, igual que el primero pero con la tailnet:
+   `--allow-from "$LAN_CIDR,100.64.0.0/10" --admin-from "$ADMIN_FROM,<IP 100.x del equipo del administrador>"`. Las reglas de SSH viejas que
+   marcó el primero se quitan solas.
 
 **Firewall y certificados**
 
@@ -116,12 +133,18 @@ python3 scripts/install/cerrar-credito-inicial.py --base "https://$DOMINIO" --ca
 ```bash
 docker compose -p "$PROY" rm -f migrate
 export ERP_IMAGE="$(cat .deploy-state/$PROY/current-image)" && docker compose -p "$PROY" --env-file .env up -d --no-deps app
-scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --lan-cidr "$LAN_CIDR" --sudo-cmd sudo
+scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --sudo-cmd sudo
 ```
 
 `verificar-servidor.sh` sin `--cierre` admite avisos (WARN) de lo que todavía no se hizo: copia externa, monitor, primer respaldo. Con
 `--cierre` (al terminar N-21, cuando ya están las cuentas y la configuración del criterio 9) exige además dos SuperAdmin reales,
 `ADMIN_PASSWORD` fuera del `.env` (V24) y el punitorio y la gracia de mora del criterio 9 (V07).
+
+Desde el 2026-12-26 (H-39), el crédito abierto da FAIL solo con `--cierre`. En una corrida de rutina da WARN, porque abrirlo por pantalla es
+lo esperado. V15 toma las redes permitidas de `/etc/bury/firewall.conf`, así que no hace falta `--lan-cidr`. Si se pasa, la tailnet va
+como `100.64.0.0/10@tailscale0`. Con Tailscale también se controla el modo `nodivert` (V25, FAIL) y que la ruta `/32` del ERP esté
+anunciada y aprobada (V25b, WARN). Del equipo se avisan tres cosas: el SSH con contraseña (V26), la suspensión sin bloquear (V26b) y la
+zona horaria en UTC (V26c).
 
 ## 3. Respaldo, copia externa y custodia
 
@@ -250,7 +273,7 @@ sudo bash scripts/monitoring/activar-canales.sh --telegram --heartbeat
 8. Crédito cerrado: los cupos quedan en $0 (N-09) y la importación de maestros se hace así. Abrirlo es una decisión posterior, por
    pantalla (Clientes → «Límites por puntaje»), con la escala provisoria de P-7 ($200.000 en los puntajes 0 a 5).
 9. Control de cierre (cuentas de N-20 y criterio 9):
-   `scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --lan-cidr "$LAN_CIDR" --sudo-cmd sudo --cierre`, sin FAIL.
+   `scripts/install/verificar-servidor.sh --project "$PROY" --env-file .env --sudo-cmd sudo --cierre`, sin FAIL.
 
 Controles de solo lectura, sin aplicar nada:
 
