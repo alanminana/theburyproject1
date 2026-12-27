@@ -98,7 +98,8 @@ def audit_ufw(text: str):
         if m.group(1) in ("DENY", "REJECT") or m.group(2) == "OUT":
             continue
         pos = m.start() - 1 if m.start() > 0 else 0
-        to, frm = line[:pos].strip(), line[m.end() - 1:].strip()
+        # El comentario de ufw (" # bury-ssh", lo pone server-linux-bootstrap.sh) va al final, despues de la columna From: no cambia la regla.
+        to, frm = line[:pos].strip(), re.sub(r"\s+#.*$", "", line[m.end() - 1:]).strip()
         ports, iface, unknown = parse_to(to)
         if ports is None:
             errs.append(f"regla que abre TODOS los puertos: '{raw.strip()}'")
