@@ -11,6 +11,10 @@
     var puedeEliminar = ViewBag.PuedeEliminarClientes is true;
     var puedeVerDocumentos = User.TienePermiso("clientes", "viewdocs");
     var puedeVerCreditos = User.TienePermiso("creditos", "view");
+    // Marcar varios clientes: solo si hay alguna acción para los marcados (cada una la vuelve a controlar el servidor).
+    var puedeExportarMarcados = TheBuryProject.Services.Planillas.PlanillasUi.PuedeModificar(User, EntidadMaestra.Cliente)
+                                || TheBuryProject.Services.Planillas.PlanillasUi.PuedeBajar(User, EntidadMaestra.Cliente);
+    var puedeMarcar = puedeExportarMarcados || puedeEditar || puedeEliminar;
 
     var filtroClienteActivo = !string.IsNullOrWhiteSpace(Model.SearchTerm)
                             || !EstadoActividadListado.EsPorDefecto(Model.Estado)
@@ -201,7 +205,7 @@
         @if (TempData["Warning"] != null)
         {
             <div class="alert alert-warn">
-                <span class="material-symbols-outlined" aria-hidden="true">group</span>
+                <span class="material-symbols-outlined" aria-hidden="true">warning</span>
                 <span class="flex-1 self-center">@TempData["Warning"]</span>
             </div>
         }
@@ -486,7 +490,7 @@ else
                valor. Sin esto, el min-width de la tabla quedaba en "auto" (piso 0,
                confirmado en vivo) y la columna Acciones terminaba solapada con Estado
                por debajo de ~1300px. *@
-            <div class="table-erp-wrapper cliente-table-card hide-mobile" data-oc-scroll
+            <div class="table-erp-wrapper cliente-table-card hide-mobile @(puedeMarcar ? "cliente-table-card--marca" : "")" data-oc-scroll
                  style="--oc-scroll-min-width: var(--cliente-table-min);">
 
                 <div class="scroll-hint cliente-scroll-hint hide-mobile" data-oc-scroll-hint hidden>
@@ -515,6 +519,10 @@ else
                             </caption>
 
                             <colgroup>
+                                @if (puedeMarcar)
+                                {
+                                    <col class="cliente-col-marca" />
+                                }
                                 <col class="cliente-col-nombre" />
                                 <col class="cliente-col-documento" />
                                 <col class="cliente-col-contacto" />
@@ -526,6 +534,15 @@ else
 
                             <thead>
                                 <tr>
+                                    @if (puedeMarcar)
+                                    {
+                                        <th scope="col" class="cliente-marca-cell">
+                                            <label class="cliente-marca" title="Marcar o desmarcar los clientes de esta página">
+                                                <input type="checkbox" data-cliente-marcar-pagina />
+                                                <span class="sr-only">Marcar los clientes de esta página</span>
+                                            </label>
+                                        </th>
+                                    }
                                     <th scope="col">
                                         <a asp-action="Index" asp-all-route-data="@RutaOrden("nombre")" class="cliente-th-sort">
                                             Cliente
@@ -607,6 +624,16 @@ else
                                             CuilHelper.EstaCargado(c.CuilCuit) && c.CuilCuit != c.NumeroDocumento;
 
                                         <tr data-cliente-row-id="@c.Id" data-estado="@estado" data-tipodoc="@c.TipoDocumento">
+
+                                            @if (puedeMarcar)
+                                            {
+                                                <td class="cliente-marca-cell">
+                                                    <label class="cliente-marca">
+                                                        <input type="checkbox" value="@c.Id" data-cliente-marca data-estado="@estado" />
+                                                        <span class="sr-only">Marcar a @rowName</span>
+                                                    </label>
+                                                </td>
+                                            }
 
                                             @* CLIENTE *@
                                             <th scope="row" class="text-left font-normal">
@@ -812,6 +839,14 @@ else
             @* ============================================================
            TARJETAS MÓVILES
            ============================================================ *@
+            @if (puedeMarcar && clientes.Any())
+            {
+                <label class="cliente-marcar-pagina-movil">
+                    <input type="checkbox" data-cliente-marcar-pagina />
+                    Marcar los @clientes.Count de esta página
+                </label>
+            }
+
             <div id="clientes-cards" class="m-card cliente-mobile-list" role="group" aria-labelledby="cliente-list-title"
                  aria-describedby="result-count">
 
@@ -851,6 +886,14 @@ else
                         <div class="cliente-card-top">
 
                             <div class="cliente-mobile-person">
+                                @if (puedeMarcar)
+                                {
+                                    <label class="cliente-marca cliente-marca--card">
+                                        <input type="checkbox" value="@c.Id" data-cliente-marca data-estado="@(c.Activo ? "activo" : "inactivo")" />
+                                        <span class="sr-only">Marcar a @rowName</span>
+                                    </label>
+                                }
+
                                 <div class="cliente-mobile-person__text">
 
                                     <h3 class="font-medium @(c.Activo ? "text-white" : "text-slate-400")">
@@ -1015,6 +1058,78 @@ else
                     </article>
                 }
             </div>
+
+            @* ============================================================
+           CLIENTES MARCADOS (cliente-index.js): la marca se conserva entre páginas y búsquedas mientras la pestaña esté
+           abierta. Los ids viajan en «ids»; cada acción la vuelve a controlar el servidor (permisos y regla de la baja).
+           ============================================================ *@
+            @if (puedeMarcar)
+            {
+                <form id="cliente-marcados-form" method="post" asp-action="CambiarActividadMarcados" class="cliente-marcados"
+                      data-cliente-marcados hidden aria-labelledby="cliente-marcados-total">
+                    <input type="hidden" name="ids" value="" data-cliente-marcados-ids />
+                    <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+
+                    <p class="cliente-marcados__info">
+                        <span class="material-symbols-outlined" aria-hidden="true">checklist</span>
+                        <span>
+                            <strong id="cliente-marcados-total" data-cliente-marcados-total>Clientes marcados</strong>
+                            <span class="cliente-marcados__fuera" data-cliente-marcados-fuera></span>
+                        </span>
+                    </p>
+
+                    <div class="cliente-marcados__acciones" role="group" aria-label="Acciones sobre los clientes marcados">
+                        @if (puedeExportarMarcados)
+                        {
+                            <button type="submit" class="btn-erp-ghost btn-sm"
+                                    formaction="@Url.Action("ExportarMarcados", "Planillas", new { entidad = EntidadMaestra.Cliente, formato = TheBuryProject.Services.Planillas.FormatoPlanilla.Excel })">
+                                <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                                <span><span class="cliente-marcados__prefijo">Exportar a </span>Excel</span>
+                            </button>
+                            <button type="submit" class="btn-erp-ghost btn-sm"
+                                    formaction="@Url.Action("ExportarMarcados", "Planillas", new { entidad = EntidadMaestra.Cliente, formato = TheBuryProject.Services.Planillas.FormatoPlanilla.Csv })">
+                                <span class="material-symbols-outlined" aria-hidden="true">csv</span>
+                                <span><span class="cliente-marcados__prefijo">Exportar en </span>CSV</span>
+                            </button>
+                        }
+                        @if (puedeEditar)
+                        {
+                            <button type="submit" name="activo" value="false" class="btn-erp-ghost btn-sm"
+                                    data-cliente-marcados-accion="desactivar"
+                                    data-confirm="¿Desactivar a los clientes marcados?" data-confirm-title="Desactivar clientes"
+                                    data-confirm-label="Desactivar" data-confirm-tone="primary">
+                                <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
+                                Desactivar
+                            </button>
+                            <button type="submit" name="activo" value="true" class="btn-erp-ghost btn-sm"
+                                    data-cliente-marcados-accion="reactivar"
+                                    data-confirm="¿Reactivar a los clientes marcados?" data-confirm-title="Reactivar clientes"
+                                    data-confirm-label="Reactivar" data-confirm-tone="primary">
+                                <span class="material-symbols-outlined" aria-hidden="true">person_check</span>
+                                Reactivar
+                            </button>
+                        }
+                        <button type="button" class="btn-erp-ghost btn-sm" data-cliente-marcados-quitar>
+                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                            Quitar marcas
+                        </button>
+                        @if (puedeEliminar)
+                        {
+                            <button type="submit" formaction="@Url.Action("EliminarMarcados")" class="btn-erp-danger btn-sm cliente-marcados__baja"
+                                    data-cliente-marcados-accion="baja"
+                                    data-confirm="¿Dar de baja a los clientes marcados?" data-confirm-title="Dar de baja clientes"
+                                    data-confirm-label="Dar de baja">
+                                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                                Dar de baja
+                            </button>
+                        }
+                    </div>
+                </form>
+                @* Siempre presente (fuera de la barra, que se oculta) para que el lector de pantalla anuncie la cantidad. *@
+                <div class="cliente-marcados-anuncio">
+                    <p class="sr-only" role="status" data-cliente-marcados-anuncio></p>
+                </div>
+            }
 
             @* ============================================================
            ESTADO VACÍO
