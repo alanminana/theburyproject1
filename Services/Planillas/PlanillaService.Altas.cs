@@ -195,8 +195,8 @@ namespace TheBuryProject.Services.Planillas
             var sinCorregir = encabezado.Count > 0 && encabezado[^1] == AltasPlanilla.EncabezadoCorregir ? encabezado.Take(encabezado.Count - 1) : encabezado;
             foreach (var otra in AltasPlanilla.Entidades.Where(e => e != entidad))
                 if (sinCorregir.SequenceEqual(AltasPlanilla.Encabezados(otra), StringComparer.Ordinal))
-                    return $"Esta planilla es de altas de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}: subila desde Planillas de "
-                           + $"{CalidadDatosUi.Plural(otra).ToLowerInvariant()}.";
+                    return $"Esta planilla es de altas de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}: subila desde "
+                           + $"{PlanillasUi.DondeSeImporta(otra)}.";
             return PerfilPlanilla.Datos.Entidades.Contains(entidad) && encabezado.SequenceEqual(PerfilPlanilla.Datos.Encabezados(entidad), StringComparer.Ordinal)
                 ? "Esta es la planilla «Cambiar datos»: subila en «Cambiar datos con una planilla»."
                 : null;

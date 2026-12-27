@@ -6,43 +6,78 @@ using TheBuryProject.Services.Planillas;
 namespace TheBuryProject.ViewModels
 {
     /// <summary>
-    /// Pantalla «Planillas» de un maestro (se abre con el botón «Planillas» de su listado): «Subir planilla» (crear lo que no existe y
-    /// cambiar lo que ya existe, Q-43), bajar la lista y las planillas anteriores del usuario.
+    /// «Importar / Exportar» de un listado (Clientes, Proveedores y Catálogo: productos, categorías y marcas), el ViewComponent
+    /// <c>PlanillasMenu</c>: el menú (exportar lo que muestra el listado e importar planillas), el botón «?» con la explicación y las
+    /// ventanas para importar. Cada parte aparece solo con su permiso (<see cref="PlanillasUi"/>).
     /// </summary>
-    public sealed class PlanillasViewModel
+    public sealed class PlanillasMenuVista
     {
         public required EntidadMaestra Entidad { get; init; }
 
-        /// <summary>El filtro del listado como parámetros de dirección: lo llevan las descargas.</summary>
+        /// <summary>El aspecto del botón del menú: el de los botones secundarios de ese listado.</summary>
+        public required string Clase { get; init; }
+
+        /// <summary>El filtro del listado como parámetros de dirección (vacío si el listado no filtra): lo llevan las descargas.</summary>
         public required IReadOnlyDictionary<string, string?> Ruta { get; init; }
 
-        /// <summary>El filtro en palabras («solo activos», «de una categoría»…).</summary>
-        public required IReadOnlyList<string> Filtrado { get; init; }
+        /// <summary>El listado filtra (<see cref="PlanillasUi.ListadoFiltra"/>): sus enlaces llevan el filtro y se ponen al día con él.</summary>
+        public required bool LlevaFiltro { get; init; }
 
-        /// <summary>Cuántos registros trae lo filtrado.</summary>
-        public required int Registros { get; init; }
-
+        /// <summary>Bajar la lista para consultar (<see cref="PlanillasUi.PuedeBajar"/>): «Exportar» si no puede modificar.</summary>
         public required bool PuedeBajar { get; init; }
 
-        /// <summary>«Subir planilla»: el usuario puede crear o modificar con ella (<see cref="PlanillasUi.PuedeSubir"/>).</summary>
-        public required bool PuedeSubir { get; init; }
+        /// <summary>
+        /// Modificar con «Importar planilla» (<see cref="PlanillasUi.PuedeModificar"/>): «Exportar» baja la planilla que se vuelve a
+        /// subir.
+        /// </summary>
+        public required bool PuedeModificar { get; init; }
 
-        /// <summary>Puede crear con la planilla (su «Crear», <see cref="PlanillasUi.PuedeDarDeAlta"/>).</summary>
+        /// <summary>Crear con «Importar planilla» (<see cref="PlanillasUi.PuedeDarDeAlta"/>), con la dolarización o sin ella.</summary>
         public required bool PuedeCrear { get; init; }
 
-        /// <summary>Puede modificar con la planilla y bajar lo filtrado para eso (<see cref="PlanillasUi.PuedeModificar"/>).</summary>
-        public required bool PuedeModificar { get; init; }
+        /// <summary>D5: con la dolarización activa los productos no se crean por planilla (sí se cambian).</summary>
+        public required bool AltaDolarizada { get; init; }
+
+        /// <summary>Productos: «Importar precios» (<see cref="PlanillasUi.PuedeCambiarPrecios"/>).</summary>
+        public required bool Precios { get; init; }
+
+        /// <summary>Productos: «Importar stock contado» (<see cref="PlanillasUi.PuedeCargarStock"/>).</summary>
+        public required bool Stock { get; init; }
+
+        /// <summary>D5: con la dolarización activa la planilla de precios (en pesos) no se ofrece.</summary>
+        public required bool Dolarizado { get; init; }
 
         /// <summary>Las columnas que cambian un registro que ya existe (vacía si no puede modificar).</summary>
         public required IReadOnlyList<string> Columnas { get; init; }
 
-        /// <summary>Las columnas sin las que no se crea un registro (vacía si no puede crear).</summary>
+        /// <summary>Las columnas sin las que no se crea un registro (vacía si no crea por planilla).</summary>
         public required IReadOnlyList<string> ObligatoriasAlCrear { get; init; }
 
+        /// <summary>Las últimas planillas del usuario: las del maestro, las de precios y las de stock.</summary>
         public required IReadOnlyList<ImportacionLote> Anteriores { get; init; }
+        public required IReadOnlyList<ImportacionLote> AnterioresPrecios { get; init; }
+        public required IReadOnlyList<ImportacionLote> AnterioresStock { get; init; }
 
-        public required string VolverUrl { get; init; }
-        public required string VolverTexto { get; init; }
+        /// <summary>
+        /// La ventana que se abre al cargar el listado (<see cref="PlanillasUi.VentanaImportar"/>, <see cref="PlanillasUi.VentanaPrecios"/>
+        /// o <see cref="PlanillasUi.VentanaStock"/>): la subida se rechazó, o se llegó por la dirección de la pantalla de antes.
+        /// </summary>
+        public string? Abrir { get; init; }
+
+        /// <summary>Por qué se rechazó la planilla subida: va junto al campo de archivo de la ventana que se abre.</summary>
+        public string? ErrorArchivo { get; init; }
+
+        /// <summary>Crea por planilla: puede crear y la dolarización no lo impide.</summary>
+        public bool CreaPorPlanilla => PuedeCrear && !AltaDolarizada;
+
+        /// <summary>«Importar planilla»: la ventana tiene algo para hacer (crear o modificar).</summary>
+        public bool Importa => CreaPorPlanilla || PuedeModificar;
+
+        /// <summary>Hay algo para exportar: la planilla que se vuelve a subir o la lista para consultar.</summary>
+        public bool Exporta => PuedeModificar || PuedeBajar;
+
+        /// <summary>El sufijo de los ids de este listado: «cliente», «producto»…</summary>
+        public string Sufijo => Entidad.ToString().ToLowerInvariant();
     }
 
     /// <summary>
@@ -82,6 +117,18 @@ namespace TheBuryProject.ViewModels
 
         /// <summary>El error del campo de archivo que devolvió el servidor (por ejemplo, se envió sin archivo). Null: sin error.</summary>
         public string? ErrorArchivo { get; init; }
+
+        /// <summary>
+        /// En una ventana de «Importar / Exportar»: el id de la ventana «?». Los pasos se acortan (qué columnas completar lo explica
+        /// esa ventana, que se abre desde el paso 2) y el botón de subir es el principal. Null: los pasos completos de una pantalla.
+        /// </summary>
+        public string? AyudaId { get; init; }
+
+        /// <summary>
+        /// Con <see cref="AyudaId"/>: los parámetros del filtro que llevan <see cref="UrlExcel"/> y <see cref="UrlCsv"/>
+        /// (<c>data-planillas-filtro</c>), así se ponen al día cuando el listado filtra sin recargar (<c>planillas-menu.js</c>).
+        /// </summary>
+        public string? FiltroDeLaDescarga { get; init; }
     }
 
     /// <summary>Un enlace para bajar una planilla en Excel y, al lado, en CSV.</summary>
@@ -200,18 +247,16 @@ namespace TheBuryProject.ViewModels
     }
 
     /// <summary>
-    /// Lista «Tus planillas anteriores», con el enlace a cada una. Con <paramref name="AccionAlta"/> (pantalla Planillas de un
-    /// maestro) suma la columna «Planilla» y las planillas de altas (PLA-003) abren esa acción.
+    /// Lista «Tus planillas anteriores», con el enlace a cada una. Con <paramref name="AccionAlta"/> (la ventana «Importar planilla»
+    /// de un maestro) suma la columna «Planilla» y las planillas de altas (PLA-003) abren esa acción.
     /// </summary>
+    /// <param name="Id">El id de su título: una página con varias listas (el listado de productos) les da uno distinto a cada una.</param>
+    /// <param name="EnVentana">Dentro de una ventana de «Importar / Exportar»: un desplegable cerrado, sin la tarjeta.</param>
     public sealed record PlanillasAnterioresVista(
         IReadOnlyList<ImportacionLote> Lotes,
         string Controlador,
         string Accion,
-        string? AccionAlta = null);
-
-    /// <summary>
-    /// Botón «Planillas» de un listado (<c>Shared/_PlanillasBoton</c>). <paramref name="Clase"/> y <paramref name="ClaseIcono"/>:
-    /// los del botón secundario de ese listado, para que se vea como sus demás acciones.
-    /// </summary>
-    public sealed record PlanillasBotonVista(EntidadMaestra Entidad, string Clase, string? ClaseIcono = null);
+        string? AccionAlta = null,
+        string Id = "planillas-anteriores",
+        bool EnVentana = false);
 }

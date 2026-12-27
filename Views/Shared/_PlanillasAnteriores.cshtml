@@ -1,7 +1,8 @@
 @model PlanillasAnterioresVista
 @* «Tus planillas anteriores»: las últimas planillas del usuario en ese maestro, con su estado y resultado. Lo usan Calidad de
-   datos (Corregir) y Planillas (maestro, precios y stock). Con AccionAlta suma la columna «Planilla»: «Subir planilla» (Q-43) y
-   las de antes, «Cambiar datos» y «Dar de alta» (PLA-003, se ven con AccionAlta). *@
+   datos (Corregir) y las ventanas de «Importar / Exportar» (maestro, precios y stock; EnVentana: un desplegable cerrado con una
+   lista corta, sin la tarjeta). Con AccionAlta suma la columna «Planilla»: «Subir planilla» (Q-43) y las de antes, «Cambiar
+   datos» y «Dar de alta» (PLA-003, se ven con AccionAlta). Id distingue el título cuando hay varias en la misma página. *@
 @using TheBuryProject.Models.Enums
 @{
     static string Resultado(TheBuryProject.Models.Entities.ImportacionLote l)
@@ -72,10 +73,36 @@
     }
 }
 
-@if (Model.Lotes.Count > 0)
+@if (Model.Lotes.Count > 0 && Model.EnVentana)
 {
-    <section class="card-erp-panel mt-6" aria-labelledby="planillas-anteriores">
-        <h2 id="planillas-anteriores" class="text-lg font-bold p-4 pb-0">Tus planillas anteriores</h2>
+    <details class="erp-seccion planillas-ultimas">
+        <summary id="@Model.Id">Tus últimas planillas <span class="erp-seccion__resumen">@Model.Lotes.Count</span></summary>
+        <ul class="erp-seccion__cuerpo planillas-ultimas__lista" aria-labelledby="@Model.Id">
+            @foreach (var l in Model.Lotes)
+            {
+                var (texto, clase) = CalidadDatosUi.EstadoCorreccion(l.Estado);
+                var cuando = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(l.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
+                var alta = Model.AccionAlta is not null && l.Tipo == TipoImportacionLote.Alta;
+                // Las de antes dicen de qué tipo eran; las de «Subir planilla» no lo necesitan.
+                var deAntes = Model.AccionAlta is null || l.Tipo == TipoImportacionLote.Planilla ? null
+                    : alta ? "Dar de alta · " : "Cambiar datos · ";
+                <li>
+                    <div class="planillas-ultimas__dato">
+                        <span class="planillas-ultimas__archivo">@(string.IsNullOrWhiteSpace(l.ArchivoNombre) ? "Planilla" : l.ArchivoNombre)</span>
+                        <span class="planillas-ultimas__detalle">@(deAntes)@(cuando.ToString("dd/MM/yyyy HH:mm")) · @Resultado(l)</span>
+                    </div>
+                    <span class="@clase">@texto</span>
+                    <a class="btn-erp-ghost btn-erp-sm" asp-controller="@Model.Controlador" asp-action="@(alta ? Model.AccionAlta : Model.Accion)" asp-route-id="@l.Id"
+                       aria-label="Ver la planilla del @cuando.ToString("dd/MM/yyyy HH:mm")">Ver</a>
+                </li>
+            }
+        </ul>
+    </details>
+}
+else if (Model.Lotes.Count > 0)
+{
+    <section class="card-erp-panel mt-6" aria-labelledby="@Model.Id">
+        <h2 id="@Model.Id" class="text-lg font-bold p-4 pb-0">Tus planillas anteriores</h2>
         <div class="erp-listado__region" role="region" aria-label="Tabla de planillas anteriores" tabindex="0">
             <table class="erp-tabla erp-listado__tabla" data-erp-cards>
                 <thead>

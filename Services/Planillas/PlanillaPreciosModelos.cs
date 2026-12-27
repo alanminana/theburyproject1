@@ -55,21 +55,6 @@ namespace TheBuryProject.Services.Planillas
     internal sealed record DetalleListaPlanilla(
         string Nombre, IReadOnlyList<CambioCampo> Cambios, int? ListaId, CambioListaPlanilla? Cambio);
 
-    /// <summary>Página «Cambiar precios con una planilla» (PLA-001).</summary>
-    public sealed class PlanillaPreciosViewModel
-    {
-        /// <summary>El filtro del listado de productos como parámetros de dirección: lo lleva la descarga.</summary>
-        public required IReadOnlyDictionary<string, string?> Ruta { get; init; }
-        public required IReadOnlyList<string> Filtrado { get; init; }
-        public required int Registros { get; init; }
-
-        /// <summary>D5: con la dolarización activa los precios se cambian en dólares; esta planilla (en pesos) no se ofrece.</summary>
-        public required bool Dolarizado { get; init; }
-
-        public required IReadOnlyList<ImportacionLote> Anteriores { get; init; }
-        public required string VolverUrl { get; init; }
-    }
-
     /// <summary>Vista previa (o resultado) de una planilla de precios de productos.</summary>
     public sealed class LotePreciosViewModel
     {

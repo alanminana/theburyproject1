@@ -13,7 +13,7 @@
     <div class="inv-results__bar inv-results__bar--seccion">
         <p class="inv-results__count"><strong>@categoriasOrdenadas.Count</strong> @(categoriasOrdenadas.Count == 1 ? "categoría" : "categorías")</p>
         <div class="flex flex-wrap items-center gap-2">
-            @await Html.PartialAsync("_PlanillasBoton", new PlanillasBotonVista(EntidadMaestra.Categoria, "inv-btn inv-btn--ghost"))
+            @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Categoria, clase = "inv-btn inv-btn--ghost" })
             @if (puedeCrearCategoria)
             {
                 <button type="button" id="btn-crear-categoria" data-catalogo-modal-open="categoria" class="inv-btn inv-btn--primary">

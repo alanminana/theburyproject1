@@ -176,6 +176,7 @@
 
 @section Styles {
     <partial name="_ClienteModuleStyles" />
+    <link rel="stylesheet" href="~/css/planillas.css" asp-append-version="true" />
 }
 
 @if (TempData["Success"] != null || TempData["Error"] != null || TempData["Warning"] != null)
@@ -259,7 +260,7 @@ else
                     </button>
                 }
 
-                @await Html.PartialAsync("_PlanillasBoton", new PlanillasBotonVista(EntidadMaestra.Cliente, "btn-erp-ghost btn-sm w-full sm:w-auto"))
+                @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Cliente, clase = "btn-erp-ghost btn-sm w-full sm:w-auto" })
 
                 @* Créditos y Documentación son pestañas del módulo (barra superior); acá queda solo la acción propia. *@
                 <button type="button" class="btn-erp-ghost btn-sm w-full sm:w-auto" data-cliente-open-limites>

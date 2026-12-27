@@ -46,6 +46,7 @@
   "ordencompra-recepcion-enteros.spec.js": 3,
   "ordencompra-ui2.spec.js": 6,
   "pestanas-teclado.spec.js": 6,
+  "planillas-menu.spec.js": 3,
   "producto-alta-control-serie.spec.js": 3,
   "producto-editar-costo-real.spec.js": 10,
   "producto-editar-modal-dependientes.spec.js": 13,

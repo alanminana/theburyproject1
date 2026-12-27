@@ -378,7 +378,7 @@ public class PlanillaUnicaVistaPreviaTests : IClassFixture<CustomWebApplicationF
         Assert.Equal(PlanillaService.MensajePlanillaDeAntes, await ErrorAsync([.. AltasPlanilla.Encabezados(EntidadMaestra.Cliente), AltasPlanilla.EncabezadoCorregir]));
         Assert.Equal(PlanillaService.MensajePlanillaDeAntes, await ErrorAsync(PerfilPlanilla.Datos.Encabezados(EntidadMaestra.Cliente)));
         Assert.Contains("de proveedores", await ErrorAsync(AltasPlanilla.Encabezados(EntidadMaestra.Proveedor)));
-        Assert.Equal("Esta planilla es de proveedores: subila desde Planillas de proveedores, «Subir planilla».",
+        Assert.Equal("Esta planilla es de proveedores: subila desde Proveedores › Importar / Exportar › Importar planilla.",
             await ErrorAsync(PlanillaUnica.Encabezados(EntidadMaestra.Proveedor)));
         Assert.Contains("Las columnas no coinciden", await ErrorAsync(["A", "B"]));
     }

@@ -9,7 +9,7 @@ using TheBuryProject.ViewModels;
 namespace TheBuryProject.Services.Planillas
 {
     /// <summary>
-    /// El filtro de cada listado tal como llega en su dirección (Clientes, Proveedores, Catálogo): el botón «Planillas» lo pasa
+    /// El filtro de cada listado tal como llega en su dirección (Clientes, Proveedores, Catálogo): «Importar / Exportar» lo pasa
     /// sin cambios, así la planilla trae exactamente lo que muestra el listado.
     /// </summary>
     public sealed class FiltroPlanilla
@@ -210,7 +210,7 @@ namespace TheBuryProject.Services.Planillas
         private static readonly IReadOnlyList<string> PasosListado =
         [
             "Esta planilla es solo para consultar: trae lo que mostraba el listado con sus filtros.",
-            "Para cambiar datos, descargá la planilla «Cambiar datos» desde la misma pantalla: esta no se puede volver a subir.",
+            "No se puede volver a subir. Para cambiar datos con una planilla hace falta el permiso de importar: con él, «Exportar» baja la que se sube.",
         ];
 
         private static ContenidoPlanilla Lectura(string titulo, IReadOnlyList<ColumnaPlanilla> columnas, IReadOnlyList<IReadOnlyList<string>> filas) =>

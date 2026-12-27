@@ -94,7 +94,8 @@ namespace TheBuryProject.Services.Planillas
             "3. El costo es el costo con IVA (lo que se le paga al proveedor): el envío, las percepciones y los otros costos del producto se le suman solos.",
             "4. Los importes van con 2 decimales como máximo. Si tienen más (por ejemplo, el resultado de una fórmula), esa fila no se aplica: no se redondea.",
             "5. No agregues, quites ni muevas columnas, y no cambies el Id.",
-            "6. Guardá el archivo (Excel o CSV) y subilo en la misma pantalla. Vas a ver qué cambia en cada producto: se aplica todo junto o nada, y se puede deshacer.",
+            $"6. Guardá el archivo (Excel o CSV) y subilo desde {PlanillasUi.DondeSeImporta(EntidadMaestra.Producto, "Importar precios")}. "
+            + "Vas a ver qué cambia en cada producto: se aplica todo junto o nada, y se puede deshacer.",
         ];
 
         // ---- Vista previa ---------------------------------------------------------------------------------------------------
@@ -372,7 +373,7 @@ namespace TheBuryProject.Services.Planillas
                 var otra = esperado == EncabezadosPrecios && encabezado.SequenceEqual(EncabezadosLista, StringComparer.Ordinal)
                     ? "Esta planilla es la de una lista de precios: subila desde Listas de precios › Precios de la lista › Planilla."
                     : esperado == EncabezadosLista && encabezado.SequenceEqual(EncabezadosPrecios, StringComparer.Ordinal)
-                        ? "Esta planilla es la de precios de productos: subila desde Productos › Planillas › Cambiar precios."
+                        ? $"Esta planilla es la de precios de productos: subila desde {PlanillasUi.DondeSeImporta(EntidadMaestra.Producto, "Importar precios")}."
                         : null;
                 return (null, bytes, otra
                     ?? "Las columnas no coinciden con la planilla descargada. Descargala de nuevo y no agregues, quites ni muevas columnas "

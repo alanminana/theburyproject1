@@ -1,7 +1,8 @@
 @model PlanillaPasosVista
-@* Pasos de una planilla: descargarla, completarla y subirla. Lo usan Calidad de datos (Corregir), Planillas («Subir planilla»,
-   con CreaYCambia), la planilla de una lista y la de stock; los estilos están en planillas.css. El campo de archivo muestra su
-   error junto al campo (planilla-archivo.js; el del servidor llega en ErrorArchivo). *@
+@* Pasos de una planilla: descargarla, completarla y subirla. Lo usan Calidad de datos (Corregir), la planilla de una lista y las
+   ventanas de «Importar / Exportar» de los listados (con AyudaId: «Importar planilla», con CreaYCambia, precios y stock); los
+   estilos están en planillas.css. El campo de archivo muestra su error junto al campo (planilla-archivo.js; el del servidor llega
+   en ErrorArchivo). *@
 @using TheBuryProject.Services.Planillas
 @{
     var campo = $"{Model.Id}-archivo";
@@ -12,6 +13,80 @@
     var vaciaPrincipal = Model.UrlExcel == null;
     string Segun(string masculino, string femenino) => CalidadDatosUi.Concordar(Model.Entidad, masculino, femenino);
     var plural = CalidadDatosUi.Plural(Model.Entidad).ToLowerInvariant();
+}
+
+@if (Model.AyudaId != null)
+{
+    // En una ventana de «Importar / Exportar»: tres pasos cortos. Las columnas las explica la ventana «?» (se abre encima), el
+    // botón de subir va en el pie de la ventana (form="…-form") y el listado carga planilla-archivo.js una sola vez.
+    var cambia = Model.Columnas.Count > 0;
+    var crea = Model.ObligatoriasAlCrear.Count > 0;
+    var completar = !Model.CreaYCambia
+        ? $"{char.ToUpperInvariant(Model.Verbo[0])}{Model.Verbo[1..]} solo las columnas con el título amarillo."
+        : cambia && crea
+            ? $"Cambiá lo que haga falta y sumá {plural} {Segun("nuevos", "nuevas")} en filas nuevas, con el «Id» vacío."
+            : cambia
+                ? "Cambiá lo que haga falta: una celda vacía no cambia nada."
+                : $"Escribí {Segun("uno", "una")} por fila, con el «Id» vacío.";
+    <ol class="planilla-pasos planilla-pasos--compacta">
+        <li>
+            <p class="planilla-pasos__titulo">Bajá la planilla</p>
+            @if (Model.UrlExcel != null)
+            {
+                <p class="planilla-descarga">
+                    <a class="btn-erp-secondary" href="@Model.UrlExcel" data-planillas-filtro="@Model.FiltroDeLaDescarga">
+                        <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                        @(Model.TraeTodos ? $"{Segun("Todos", "Todas")} en Excel" : "Lo que ves en la lista, en Excel")
+                    </a>
+                    @if (Model.UrlCsv != null)
+                    {
+                        <a class="erp-enlace" href="@Model.UrlCsv" data-planillas-filtro="@Model.FiltroDeLaDescarga">o en CSV</a>
+                    }
+                </p>
+            }
+            else if (Model.SinDescarga != null)
+            {
+                <p>@Model.SinDescarga</p>
+            }
+            @if (Model.DescargaVacia != null)
+            {
+                <p class="planilla-descarga">
+                    <a class="btn-erp-secondary" href="@Model.DescargaVacia.UrlExcel">
+                        <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                        Vacía, para cargar @Segun("nuevos", "nuevas")
+                    </a>
+                    <a class="erp-enlace" href="@Model.DescargaVacia.UrlCsv">o en CSV</a>
+                </p>
+            }
+        </li>
+        <li>
+            <p class="planilla-pasos__titulo">@Model.TituloCambiar</p>
+            <p>
+                @completar
+                <button type="button" class="erp-enlace planilla-pasos__ayuda" data-dialogo-abrir="@Model.AyudaId">¿Qué columnas?</button>
+            </p>
+        </li>
+        <li>
+            <p class="planilla-pasos__titulo">Elegí el archivo</p>
+            <form id="@Model.Id-form" asp-controller="@Model.Controlador" asp-action="@Model.AccionSubir" method="post"
+                  enctype="multipart/form-data" class="planilla-archivo" aria-labelledby="@Model.Id-subir" data-prevent-double-submit>
+                <input type="hidden" name="entidad" value="@Model.Entidad" />
+                <label id="@Model.Id-subir" for="@campo" class="font-semibold">Planilla (Excel o CSV, hasta @Model.MaximoEnTexto)</label>
+                <input id="@campo" class="planilla-archivo__campo" type="file" name="archivo" required
+                       accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
+                       aria-describedby="@describe" aria-invalid="@(conError ? "true" : "false")"
+                       data-planilla-archivo-error="@error" data-planilla-archivo-mensaje="Elegí el archivo de la planilla."
+                       autofocus="@conError" />
+                <p id="@error" class="field-validation-error">@Model.ErrorArchivo</p>
+                <p id="@campo-ayuda">
+                    @(Model.CreaYCambia
+                        ? "Todavía no se cambia nada: primero vas a ver qué se crea y qué cambia en cada fila."
+                        : "Todavía no se cambia nada: primero vas a ver qué cambia en cada fila.")
+                </p>
+            </form>
+        </li>
+    </ol>
+    return;
 }
 
 <ol class="planilla-pasos">

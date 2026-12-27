@@ -374,15 +374,10 @@ namespace TheBuryProject.Services.Planillas
                         return $"Esta planilla es de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}: subila desde la pestaña {CalidadDatosUi.Plural(otra)}.";
                     // «Cambiar datos» ya no se sube (Q-43): se reemplazó por «Subir planilla».
                     if (otroPerfil.Modo == ModoPlanilla.Datos)
-                        return $"Es la planilla de antes, de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}: bajá la nueva desde Planillas de "
-                               + $"{CalidadDatosUi.Plural(otra).ToLowerInvariant()}.";
+                        return $"Es la planilla de antes, de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}: bajá la nueva desde "
+                               + $"{PlanillasUi.DondeSeImporta(otra)}.";
                     return $"Esta planilla es de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}"
-                           + otroPerfil.Modo switch
-                           {
-                               ModoPlanilla.Calidad => " (corrección de Calidad de datos)",
-                               ModoPlanilla.Unica => " («Subir planilla»)",
-                               _ => " («Cambiar datos»)",
-                           }
+                           + (otroPerfil.Modo == ModoPlanilla.Calidad ? " (corrección de Calidad de datos)" : "")
                            + $": subila desde {otroPerfil.DondeSeSube(otra)}.";
                 }
             return null;

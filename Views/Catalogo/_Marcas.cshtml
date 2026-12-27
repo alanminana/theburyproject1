@@ -8,7 +8,7 @@
     <div class="inv-results__bar inv-results__bar--seccion">
         <p class="inv-results__count"><strong>@Model.MarcasListado.Count()</strong> @(Model.MarcasListado.Count() == 1 ? "marca" : "marcas")</p>
         <div class="flex flex-wrap items-center gap-2">
-            @await Html.PartialAsync("_PlanillasBoton", new PlanillasBotonVista(EntidadMaestra.Marca, "inv-btn inv-btn--ghost"))
+            @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Marca, clase = "inv-btn inv-btn--ghost" })
             @if (User.TienePermiso("marcas", "create"))
             {
                 <button type="button" id="btn-crear-marca" data-catalogo-modal-open="marca" class="inv-btn inv-btn--primary">

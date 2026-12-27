@@ -21,7 +21,8 @@ namespace TheBuryProject.Tests.Integration;
 /// no cambia nada y avisa los productos con número de serie, aplicar deja cada producto con lo contado con un ajuste de stock (una
 /// sola vez, con su RequestId), un valor inválido o un código que no existe es un error de su fila y no frena a las demás, un stock
 /// que cambió después de descargar o de la vista previa no se pisa, deshacer vuelve el stock salvo en los productos que tuvieron
-/// movimientos después, y sin «Ver» y «Crear» de Movimientos de stock el servidor rechaza todo.
+/// movimientos después, y sin «Ver» y «Crear» de Movimientos de stock el servidor rechaza todo. Se importa desde la ventana
+/// «Importar stock contado» del listado de productos, que también ve quien solo ajusta stock.
 /// </summary>
 [Collection("HttpIntegration")]
 public class PlanillaStockHttpTests : IClassFixture<CustomWebApplicationFactory>
@@ -29,6 +30,7 @@ public class PlanillaStockHttpTests : IClassFixture<CustomWebApplicationFactory>
     private const string SoloVerUserId = "test-planilla-stock-solo-ver-id";
     private const string SoloCrearUserId = "test-planilla-stock-solo-crear-id";
     private const string AjustaUserId = "test-planilla-stock-ajusta-id";
+    private const string RepositorUserId = "test-planilla-stock-repositor-id";
 
     private static int _seq;
     private readonly CustomWebApplicationFactory _factory;
@@ -209,7 +211,7 @@ public class PlanillaStockHttpTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Contains("Planilla deshecha, salvo 1 producto", pagina);
         Assert.Contains("Este producto no se deshizo: si hace falta, corregilo a mano", pagina);
         Assert.Contains($"{System.Net.WebUtility.HtmlEncode(movido.Nombre)}</span> (fila", pagina);
-        Assert.Contains("2 cargados, 1 vuelto atrás", await PaginaAsync(client, "/Planillas/Stock"));
+        Assert.Contains("2 cargados, 1 vuelto atrás", await PaginaAsync(client, "/Catalogo")); // «Tus últimas planillas» de la ventana
 
         // Una sola vez.
         await PostAsync(client, "DeshacerStock", lote);
@@ -221,7 +223,7 @@ public class PlanillaStockHttpTests : IClassFixture<CustomWebApplicationFactory>
     [Fact]
     public async Task SinVerYCrearDeMovimientosDeStock_ElServidorRechaza_YLaEntradaNoAparece()
     {
-        // Los tres bajan productos (entran a Planillas de productos); solo el último ajusta stock.
+        // Los tres exportan productos (ven «Importar / Exportar»); solo el último ajusta stock.
         await SembrarUsuarioAsync(SoloVerUserId, 1600, "productos.view", "productos.export", "movimientos.view");
         await SembrarUsuarioAsync(SoloCrearUserId, 1620, "productos.view", "productos.export", "movimientos.create");
         await SembrarUsuarioAsync(AjustaUserId, 1640, "productos.view", "productos.export", "movimientos.view", "movimientos.create");
@@ -236,19 +238,45 @@ public class PlanillaStockHttpTests : IClassFixture<CustomWebApplicationFactory>
             using var client = _factory.CreateClientWithUserId(usuario);
             foreach (var url in new[] { "/Planillas/Stock", "/Planillas/DescargarStock?formato=Csv", $"/Planillas/LoteStock/{lote}" })
                 Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync(url)).StatusCode);
-            var token = await TokenAsync(client, "/Planillas?entidad=Producto");
+            var token = await TokenAsync(client, "/Catalogo");
             Assert.Equal(HttpStatusCode.Forbidden, (await SubirAsync(client, Csv(planilla), "stockqa5-sin.csv", token)).StatusCode);
             foreach (var accion in new[] { "AplicarStock", "DeshacerStock", "DescartarStock" })
                 Assert.Equal(HttpStatusCode.Forbidden, (await PostAsync(client, accion, lote, token)).StatusCode);
-            Assert.DoesNotContain("Cargar el stock con una planilla", await PaginaAsync(client, "/Planillas?entidad=Producto"));
+            var catalogo = await PaginaAsync(client, "/Catalogo");
+            Assert.DoesNotContain("Importar stock contado", catalogo);
+            Assert.DoesNotContain("id=\"planillas-stock\"", catalogo);
         }
         Assert.Equal(0m, await StockAsync(producto.Id));
         Assert.False(await LeerAsync(db => db.ImportacionLotes.AnyAsync(l => l.ArchivoNombre == "stockqa5-sin.csv")));
         Assert.Equal(EstadoImportacionLote.Simulado, (await LoteAsync(lote)).Estado);
 
+        // Con los dos, la dirección de antes abre la ventana en el listado, y el menú la ofrece.
         using var ajusta = _factory.CreateClientWithUserId(AjustaUserId);
-        Assert.Equal(HttpStatusCode.OK, (await ajusta.GetAsync("/Planillas/Stock")).StatusCode);
-        Assert.Contains("Cargar el stock con una planilla", await PaginaAsync(ajusta, "/Planillas?entidad=Producto"));
+        var antes = await ajusta.GetAsync("/Planillas/Stock");
+        Assert.Equal(HttpStatusCode.Redirect, antes.StatusCode);
+        Assert.Equal("/Catalogo", antes.Headers.Location!.OriginalString);
+        var conStock = await PaginaAsync(ajusta, "/Catalogo");
+        Assert.Contains("Importar stock contado…", conStock);
+        Assert.Matches("<dialog id=\"planillas-stock\"[^>]*data-dialogo-al-cargar", conStock);
+    }
+
+    [Fact]
+    public async Task SoloAjustaStock_SinExportarNiImportar_VeElMenuSoloConElStock()
+    {
+        // Como el Repositor: ve el catálogo y ajusta stock, sin exportar ni importar productos.
+        await SembrarUsuarioAsync(RepositorUserId, 1660, "productos.view", "movimientos.view", "movimientos.create");
+        using var client = _factory.CreateClientWithUserId(RepositorUserId);
+
+        var catalogo = await PaginaAsync(client, "/Catalogo");
+        var menu = Regex.Match(catalogo, "<div id=\"planillas-menu-producto\"[^>]*>(.*?)</div>", RegexOptions.Singleline);
+        Assert.True(menu.Success, "Sin el menú no tiene dónde cargar el stock contado.");
+        var opciones = menu.Groups[1].Value;
+        Assert.Contains("Importar stock contado…", opciones);
+        Assert.DoesNotContain("Exportar", opciones);
+        Assert.DoesNotContain("Importar planilla", opciones);
+        Assert.DoesNotContain("Importar precios", opciones);
+        Assert.Contains("<dialog id=\"planillas-stock\"", catalogo);
+        Assert.DoesNotContain("id=\"planillas-importar-producto\"", catalogo);
     }
 
     // ---- Datos ---------------------------------------------------------------------------------------------------------
@@ -377,7 +405,7 @@ public class PlanillaStockHttpTests : IClassFixture<CustomWebApplicationFactory>
     {
         var contenido = new MultipartFormDataContent
         {
-            { new StringContent(token ?? await TokenAsync(client, "/Planillas/Stock")), "__RequestVerificationToken" },
+            { new StringContent(token ?? await TokenAsync(client, "/Catalogo")), "__RequestVerificationToken" },
         };
         var parte = new ByteArrayContent(archivo);
         parte.Headers.ContentType = new MediaTypeHeaderValue(nombre.EndsWith(".xlsx") ? EscritorPlanilla.TipoExcel : "text/csv");
@@ -396,7 +424,7 @@ public class PlanillaStockHttpTests : IClassFixture<CustomWebApplicationFactory>
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string accion, int lote, string? token = null) =>
         await client.PostAsync($"/Planillas/{accion}/{lote}", new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["__RequestVerificationToken"] = token ?? await TokenAsync(client, "/Planillas/Stock"),
+            ["__RequestVerificationToken"] = token ?? await TokenAsync(client, "/Catalogo"),
         }));
 
     private static async Task<string> PaginaAsync(HttpClient client, string url) =>

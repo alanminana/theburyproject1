@@ -17,18 +17,6 @@ namespace TheBuryProject.Services.Planillas
     /// <summary>Lo que se guarda de cada fila de la planilla de stock (en <see cref="ImportacionLoteItem.CambiosJson"/>).</summary>
     internal sealed record DetalleStockPlanilla(string Nombre, IReadOnlyList<CambioCampo> Cambios, CambioStockPlanilla? Cambio);
 
-    /// <summary>Página «Cargar el stock contado».</summary>
-    public sealed class PlanillaStockViewModel
-    {
-        /// <summary>El filtro del listado de productos como parámetros de dirección (siempre solo activos): lo lleva la descarga.</summary>
-        public required IReadOnlyDictionary<string, string?> Ruta { get; init; }
-        public required IReadOnlyList<string> Filtrado { get; init; }
-        public required int Registros { get; init; }
-        public required IReadOnlyList<ImportacionLote> Anteriores { get; init; }
-        public required string VolverUrl { get; init; }
-        public required string VolverTexto { get; init; }
-    }
-
     /// <summary>Vista previa (o resultado) de una planilla de stock.</summary>
     public sealed class LoteStockViewModel
     {

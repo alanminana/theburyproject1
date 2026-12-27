@@ -67,7 +67,8 @@ namespace TheBuryProject.Services.Planillas
             "3. Va un número entero, sin puntos ni comas (por ejemplo 1500). No se aceptan negativos ni decimales.",
             "4. El producto queda con el stock que contaste: el sistema registra la diferencia con el stock actual como un ajuste de stock.",
             "5. No agregues, quites ni muevas columnas, y no cambies el Id. Podés borrar las filas de los productos que no contaste.",
-            "6. Guardá el archivo (Excel o CSV) y subilo en la misma pantalla. Antes de cargar nada vas a ver la diferencia de cada producto.",
+            $"6. Guardá el archivo (Excel o CSV) y subilo desde {PlanillasUi.DondeSeImporta(EntidadMaestra.Producto, "Importar stock contado")}. "
+            + "Antes de cargar nada vas a ver la diferencia de cada producto.",
             "7. Si el stock de un producto cambia después de descargar la planilla (por una venta o una compra), esa fila no se carga: descargala de nuevo.",
         ];
 

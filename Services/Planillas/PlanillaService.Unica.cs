@@ -30,7 +30,7 @@ namespace TheBuryProject.Services.Planillas
     public sealed partial class PlanillaService
     {
         /// <summary>§1.12: una planilla «Cambiar datos» o «Dar de alta» bajada antes de la planilla única.</summary>
-        public const string MensajePlanillaDeAntes = "Es la planilla de antes: bajá la nueva desde esta pantalla.";
+        public const string MensajePlanillaDeAntes = "Es la planilla de antes: bajá la nueva en el paso 1 y pasale tus datos.";
 
         /// <summary>
         /// En la vista previa, una fila que crea y el alta encuentra el mismo registro (la búsqueda por clave no lo vio: por ejemplo,
@@ -166,7 +166,7 @@ namespace TheBuryProject.Services.Planillas
             var conCorregir = encabezado.Count == esperado.Count + 1 && encabezado[^1] == AltasPlanilla.EncabezadoCorregir;
             if (!(conCorregir ? encabezado.Take(esperado.Count) : encabezado).SequenceEqual(esperado, StringComparer.Ordinal))
                 return (null, OtraPlanillaUnica(entidad, encabezado)
-                    ?? "Las columnas no coinciden con la planilla. Descargala de nuevo desde esta pantalla y no agregues, quites ni muevas "
+                    ?? "Las columnas no coinciden con la planilla. Bajala de nuevo en el paso 1 y no agregues, quites ni muevas "
                        + "columnas (guardala como libro de Excel o como CSV separado por punto y coma).");
 
             var datos = hoja.Filas.Skip(1).ToList();
@@ -227,7 +227,7 @@ namespace TheBuryProject.Services.Planillas
                 if (deAntes)
                     return otra == entidad
                         ? MensajePlanillaDeAntes
-                        : $"Es la planilla de antes, de {PluralMinuscula(otra)}: bajá la nueva desde Planillas de {PluralMinuscula(otra)}.";
+                        : $"Es la planilla de antes, de {PluralMinuscula(otra)}: bajá la nueva desde {PlanillasUi.DondeSeImporta(otra)}.";
             }
             foreach (var otra in PlanillaUnica.Entidades.Where(e => e != entidad))
                 if (sinCorregir.SequenceEqual(PlanillaUnica.Encabezados(otra), StringComparer.Ordinal))
