@@ -127,7 +127,7 @@ Start-ScheduledTask -TaskName BuryObservador
 ### 6.1 Acceso desde la PC (autorizada)
 
 ```powershell
-foreach ($p in 443, 8443) { Test-NetConnection 192.168.50.223 -Port $p | Select-Object RemotePort, TcpTestSucceeded }
+foreach ($p in 443, 8443) { Test-NetConnection «IP de la notebook» -Port $p | Select-Object RemotePort, TcpTestSucceeded }
 ```
 
 Esperado: `True` en las dos.
@@ -143,7 +143,7 @@ sudo sed -i 's|^ALLOW_FROM=.*|ALLOW_FROM="192.168.50.254/32"|' /etc/bury/firewal
 sudo systemctl restart bury-firewall-prov.service
 ```
 
-Desde la PC, `Test-NetConnection 192.168.50.223 -Port 8443` debe dar `False`, y el 443 seguir en `True`. Restaurar **enseguida**:
+Desde la PC, `Test-NetConnection «IP de la notebook» -Port 8443` debe dar `False`, y el 443 seguir en `True`. Restaurar **enseguida**:
 
 ```bash
 sudo cp -a /root/firewall-prov.conf.prueba /etc/bury/firewall-prov.conf
@@ -235,7 +235,7 @@ En la PC. Antes, en Windows, **desactivar el historial del portapapeles y su sin
 programas que registren el portapapeles y no compartir pantalla. El comando copia la frase **sin mostrarla** y no la escribe en disco:
 
 ```powershell
-& "$env:SystemRoot\System32\OpenSSH\ssh.exe" snowsh@192.168.50.223 "head -n1 .bury-custodia-prov/passphrase | tr -d '\r\n'" | Set-Clipboard
+& "$env:SystemRoot\System32\OpenSSH\ssh.exe" «usuario»@«IP de la notebook» "head -n1 .bury-custodia-prov/passphrase | tr -d '\r\n'" | Set-Clipboard
 ```
 
 Pegarla en una entrada nueva del gestor (por ejemplo, «ERP provisional – passphrase del paquete de recuperación»), guardar, y vaciar el

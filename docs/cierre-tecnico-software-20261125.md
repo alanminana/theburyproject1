@@ -3,7 +3,7 @@
 Documento de entrada. Resume **qué evidencia está vigente** (reproducible hoy sobre `main`) y **qué es histórico** (describe el estado de otro momento o de otra infraestructura y no se debe usar para decidir). El detalle de lo pendiente para operar está en
 [`pendientes-software-vs-operacion-20261124.md`](pendientes-software-vs-operacion-20261124.md) (Lista B, 15 requisitos, **no bloquean** este cierre).
 
-Decisiones vigentes: la notebook Ubuntu `192.168.50.223` es **exclusivamente** el servidor de pruebas; el servidor productivo definitivo se define después; la VM `tbp` no se usa; no hay datos comerciales reales.
+Decisiones vigentes: la notebook Ubuntu `«IP de la notebook»` es **exclusivamente** el servidor de pruebas; el servidor productivo definitivo se define después; la VM `tbp` no se usa; no hay datos comerciales reales.
 
 ## 1. Evidencia VIGENTE (reproducible)
 
