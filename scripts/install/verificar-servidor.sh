@@ -68,8 +68,16 @@ fw_conf_de_cadena() {
 
 echo "== verificar-servidor: proyecto=$PROJECT dominio=$DOMAIN https=$PORT respaldos=$BDIR =="
 # --- 1. contenedores y salud
+# Recien instalado, el chequeo de salud de Docker esta en «starting» unos segundos aunque /health/ready ya responda: se espera hasta
+# BURY_VERIF_ESPERA_SALUD segundos (120 por defecto, consultando cada 5) a que pase a otro estado antes de juzgarlo.
 for s in db app caddy; do
   st="$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "${PROJECT}-${s}-1" 2>/dev/null)"
+  espera=0
+  while [[ "$st" == "running starting" ]] && (( espera < ${BURY_VERIF_ESPERA_SALUD:-120} )); do
+    sleep "${BURY_VERIF_PASO_SALUD:-5}"; espera=$((espera + 5))
+    st="$(docker inspect -f '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{end}}' "${PROJECT}-${s}-1" 2>/dev/null)"
+  done
+  (( espera == 0 )) || info "V01 $s arrancando: se espero ${espera} s a su chequeo de salud"
   case "$s:$st" in db:"running healthy"|app:"running healthy") pass "V01 $s en ejecucion y healthy" ;; caddy:running*) pass "V01 caddy en ejecucion" ;; *) fail "V01 $s: estado '${st:-inexistente}'" ;; esac
 done
 # --- 2. HTTPS con la CA propia (y rechazo sin ella)

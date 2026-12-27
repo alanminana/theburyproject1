@@ -123,6 +123,28 @@ printf 'ERP_DOMAIN=erp.invalid\nADMIN_PASSWORD=sintetica-v24-sintetica\nBACKUP_D
 o1=$(vcorrer "$T/v.env"); o2=$(vcorrer "$T/v.env" --cierre)
 si "V24: con ADMIN_PASSWORD en el .env y sin --cierre -> WARN" grep -q '^WARN  V24 ' <<<"$o1"
 si "V24: con ADMIN_PASSWORD en el .env y --cierre -> FAIL" grep -q '^FAIL  V24 ' <<<"$o2"
+# ---- V01: un contenedor recien creado esta en «starting»: se espera su chequeo de salud antes de juzgarlo
+mkdir -p "$T/hbin"
+cat >"$T/hbin/docker" <<'STUB'
+#!/usr/bin/env bash
+if [[ "$1" == inspect ]]; then
+  case "${*: -1}" in
+    *-app-1) n=$(cat "$VS_N" 2>/dev/null || echo 0); echo $((n + 1)) >"$VS_N"
+             if (( n < ${VS_STARTING:-2} )); then echo "running starting"; else echo "running healthy"; fi ;;
+    *-db-1) echo "running healthy" ;;
+    *) echo "running " ;;
+  esac
+fi
+exit 0
+STUB
+chmod +x "$T/hbin/docker"
+hcorrer() { PATH="$T/hbin:$PATH" VS_N="$T/hn" BURY_VERIF_PASO_SALUD=0 timeout 180 bash "$HERE/verificar-servidor.sh" --project bury-tvs --env-file "$T/v.env" --ca "$T/no-existe.crt" --sudo-cmd false "$@" 2>&1; }
+rm -f "$T/hn"; o=$(hcorrer)
+si "V01: app en «starting» que pasa a «healthy» -> espera y PASS" bash -c 'grep -q "^PASS  V01 app en ejecucion y healthy" <<<"$1" && grep -q "^INFO  V01 app arrancando: se espero 10 s" <<<"$1"' _ "$o"
+rm -f "$T/hn"; o=$(VS_STARTING=99 BURY_VERIF_ESPERA_SALUD=15 hcorrer)
+si "V01: app que sigue en «starting» pasado el plazo -> FAIL" grep -q "^FAIL  V01 app: estado 'running starting'" <<<"$o"
+rm -f "$T/hn"; o=$(VS_STARTING=0 hcorrer)
+no "V01: app ya sana -> sin espera" grep -q "^INFO  V01 app arrancando" <<<"$o"
 no "V24: nunca imprime la contrasena" grep -q 'sintetica-v24-sintetica' <<<"$o1$o2"
 printf 'ERP_DOMAIN=erp.invalid\nADMIN_PASSWORD=\nBACKUP_DIR=%s\n' "$T/vbk" >"$T/v.env"
 si "V24: ADMIN_PASSWORD vacia (ya quitada) con --cierre -> PASS" grep -q '^PASS  V24 ' <<<"$(vcorrer "$T/v.env" --cierre)"

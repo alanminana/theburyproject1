@@ -32,11 +32,13 @@ if [[ "$1" == inspect ]]; then
   echo "$st"
 fi
 EOF
+# curl imita -w '\n%{http_code}': el cuerpo y, en la ultima linea, el codigo HTTP ($FAKE_HTTP, 200 por defecto).
 cat >"$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 echo "curl ${*: -1}" >>"$FAKE_LOG"
 [[ "${FAKE_CURL_RC:-0}" == 0 ]] || exit "$FAKE_CURL_RC"
-cat "$FAKE_CI_JSON"
+if [[ "${FAKE_HTTP:-200}" == 200 ]]; then cat "$FAKE_CI_JSON"; else echo '{"message":"API rate limit exceeded"}'; fi
+printf '\n%s' "${FAKE_HTTP:-200}"
 EOF
 chmod +x "$T/bin/docker" "$T/bin/curl"
 export PATH="$T/bin:$PATH" FAKE_LOG="$T/llamadas.log" FAKE_HEALTH="$T/salud" BURY_ACT_ESPERA_SEG=0
@@ -108,7 +110,7 @@ preparar() {
   git -C "$O" update-ref refs/heads/main "$1"
   : >"$FAKE_LOG"; : >"$FAKE_HEALTH"
   export BURY_ACT_FIREWALL="$T/sin-firewall-instalado"
-  unset FAKE_BUILD_RC FAKE_SCAN_RC FAKE_BACKUP_RC FAKE_RESTORE_RC FAKE_INSTALL_RC FAKE_INSTALL_WRITES FAKE_ROLLBACK_RC FAKE_VERIF_RC FAKE_CURL_RC
+  unset FAKE_HTTP FAKE_BUILD_RC FAKE_SCAN_RC FAKE_BACKUP_RC FAKE_RESTORE_RC FAKE_INSTALL_RC FAKE_INSTALL_WRITES FAKE_ROLLBACK_RC FAKE_VERIF_RC FAKE_CURL_RC
   ci_json verde
 }
 OUT="$T/salida.log"
@@ -158,8 +160,17 @@ for estado in pendiente rojo faltan; do
 done
 preparar "$C2"; ci_json rojo; correr "s"
 check "CI rojo: nombra el check que fallo" has "$OUT" "docker-build (failure)"
-preparar "$C2"; export FAKE_CURL_RC=22; correr "s"
-check "sin poder consultar el CI: sale 2 sin instalar" bash -c '[[ $1 == 2 ]] && ! grep -q "^scripts/install/install.sh" "$2"' _ "$RC" "$FAKE_LOG"
+preparar "$C2"; export FAKE_CURL_RC=6; correr "s"
+check "sin conexion con GitHub: sale 2 sin instalar" bash -c '[[ $1 == 2 ]] && ! grep -q "^scripts/install/install.sh" "$2" && grep -q "no se pudo conectar con GitHub" "$3"' _ "$RC" "$FAKE_LOG" "$OUT"
+for http in 403 429; do
+  preparar "$C2"; export FAKE_HTTP=$http; correr "s"
+  check "GitHub responde $http (limite sin cuenta): sale 2, lo explica y no instala" \
+    bash -c '[[ $1 == 2 ]] && grep -q "GitHub limito las consultas sin cuenta" "$2" && ! grep -q "^scripts/install/install.sh" "$3"' _ "$RC" "$OUT" "$FAKE_LOG"
+done
+preparar "$C2"; export FAKE_HTTP=404; correr "s"
+check "GitHub responde 404: sale 2 y dice que no encuentra el repositorio" bash -c '[[ $1 == 2 ]] && grep -q "no encuentra el repositorio duenio/repo" "$2"' _ "$RC" "$OUT"
+preparar "$C2"; export FAKE_HTTP=500; correr "s"
+check "GitHub responde 500: sale 2 sin instalar" bash -c '[[ $1 == 2 ]] && grep -q "GitHub respondio 500" "$2"' _ "$RC" "$OUT"
 
 # ---------------------------------------------------------------------------------------------------------------- confirmacion
 preparar "$C2"; correr "n"

@@ -103,6 +103,10 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
     - verificaba antes de que Docker diera `app` por sana (V01 en FAIL);
     - pedía repetir el bootstrap por cualquier cambio de ese script: ahora compara el firewall instalado con el de la versión nueva;
     - sin root, V19 decía «todavía no hay un respaldo full» porque no puede leer `sql/`: ahora es SKIP.
+    Fusionada por #456 (`11a2d02e`). La segunda actualización real (a `11a2d02e`) volvió a marcar V01: corre el `actualizar.sh` de la
+    versión instalada antes, así que sus arreglos rigen desde la siguiente. Tanda `task/actualizar-limite-github`: la espera va también
+    en `verificar-servidor.sh` (V01 espera a un contenedor en «starting»), y un 403/429 de GitHub (60 consultas por hora sin cuenta, por
+    conexión) se explica en lugar de un error genérico.
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 
