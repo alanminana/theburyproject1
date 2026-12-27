@@ -636,6 +636,37 @@ La planilla `carga-inicial-piloto.xlsx` (fuera del repositorio) tiene una hoja p
 | 11-Equipos | PCs, teléfonos e impresoras que usan el ERP | Paso 8 |
 | 12-Decisiones | Lo que decide el propietario | [Decisiones](#decisiones-del-propietario) |
 
+## Actualizar el ERP
+
+**Dónde:** en el servidor. **Tarda:** de 10 a 15 minutos con la base vacía (en la prueba, compilar llevó 4 e instalar 3); con datos, más.
+**Para qué:** pasar el ERP a la última versión de GitHub, o comprobar que ya la tiene. El mismo comando sirve para las dos cosas.
+
+```bash
+cd ~/theburyproject
+scripts/install/actualizar.sh
+```
+
+- **«YA ESTA EN LA ULTIMA VERSION»:** no hay nada nuevo. Pide la contraseña de Ubuntu y revisa la instalación, sin cambiar nada.
+- **Hay una versión nueva:** muestra qué trae y pregunta `¿Actualizar ...? [s/N]`. Con `s` la instala; con Enter no cambia nada.
+  Antes de instalar compila la imagen, la revisa con Trivy y hace un respaldo completo con prueba de restauración.
+- **«CAMBIA LA BASE»:** la versión trae migraciones y se aplican solas al instalar. Con datos reales, responder `s` es autorizarlas.
+- **«el CI de esa version todavia no termino»:** GitHub todavía está probando esa versión. Repetir en unos minutos.
+- **«esta en ROJO»:** esa versión falló las pruebas y no se instala.
+
+**Salió bien si** termina con `ERP actualizado a theburyproject/erp:...` y `Verificacion sin FAIL`. Después:
+
+1. hacer de nuevo el [paso 15](#paso-15-paquete-de-recuperación-n-14), el paquete de recuperación;
+2. hacer lo que el script liste en «despues de actualizar va a hacer falta», si lista algo. Por ejemplo, repetir el bootstrap cuando cambió
+   el firewall.
+
+Si la instalación falla, el script dice cómo quedó el ERP:
+
+- **«sigue funcionando la version anterior»** o **«se volvio a la anterior»:** no se perdió nada. Pasar los mensajes a quien mantiene el ERP.
+- **«NO vuelve solo»:** la versión traía migraciones y la base pudo cambiar. No repetir: seguir
+  [deploy-rollback.md](deploy-rollback.md), «fallo después de migrar».
+
+Para solo mirar si hay algo nuevo, sin instalar ni revisar: `scripts/install/actualizar.sh --revisar`.
+
 ## Si algo sale mal
 
 | Qué pasa | Qué hacer |

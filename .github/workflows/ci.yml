@@ -318,6 +318,7 @@ jobs:
           bash scripts/lib/test-dotenv.sh
           bash scripts/deploy/test-preflight-instalacion.sh
           bash scripts/install/test-install.sh
+          bash scripts/install/test-actualizar.sh
           bash scripts/install/test-verificar-servidor.sh
           bash scripts/install/test-bootstrap-host.sh
           python3 -m unittest discover -s scripts/install -p 'test_cerrar_credito_inicial.py'
