@@ -46,7 +46,14 @@
     .inv-card__actions {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
+        /* dense: si un renglón queda con un hueco, el botón que sigue sube a ocuparlo. */
+        grid-auto-flow: row dense;
         width: 100%;
+    }
+
+    /* «Importar / Exportar» y su «?» (planillas.css) van en su propio renglón: en media celda el texto no entra. */
+    .inv-card__actions > .planillas-acciones {
+        grid-column: 1 / -1;
     }
 
     .inv-card__actions .inv-btn {

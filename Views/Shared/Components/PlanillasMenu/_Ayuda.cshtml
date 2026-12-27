@@ -11,7 +11,8 @@
 }
 
 <dialog id="@ayudaId" class="erp-dialogo erp-legible planillas-ventana planillas-ayuda" aria-labelledby="@ayudaId-titulo">
-    <h2 id="@ayudaId-titulo" class="erp-dialogo__titulo">Cómo importar y exportar @plural</h2>
+    @* El foco va al título: en el pie fijo, el navegador bajaría hasta el final y no se vería el principio. *@
+    <h2 id="@ayudaId-titulo" class="erp-dialogo__titulo" tabindex="-1" autofocus>Cómo importar y exportar @plural</h2>
     <div class="erp-dialogo__cuerpo">
         @if (Model.Exporta)
         {
@@ -144,6 +145,6 @@
         }
     </div>
     <div class="erp-dialogo__pie">
-        <button type="button" class="btn-erp-primary" data-dialogo-cerrar autofocus>Entendido</button>
+        <button type="button" class="btn-erp-primary" data-dialogo-cerrar>Entendido</button>
     </div>
 </dialog>
