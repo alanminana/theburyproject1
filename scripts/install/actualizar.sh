@@ -125,14 +125,17 @@ fi
 
 log "Comprobando el CI de ${TARGET:0:8} en GitHub..."
 # Sin cuenta, GitHub admite 60 consultas por hora por conexion publica, contando las de todos los equipos de la red: un 403 o 429
-# casi siempre es ese limite, que se renueva solo.
-resp=$(curl -sS --max-time 30 -w '\n%{http_code}' -H 'Accept: application/vnd.github+json' \
+# casi siempre es ese limite, que se renueva solo a la hora que GitHub manda en x-ratelimit-reset (%header{} pide curl 7.84 o mas nuevo;
+# con uno mas viejo queda vacio y el aviso no da la hora).
+resp=$(curl -sS --max-time 30 -w '\n%{http_code} %header{x-ratelimit-reset}' -H 'Accept: application/vnd.github+json' \
          "https://api.github.com/repos/$GH_REPO/commits/$TARGET/check-runs?per_page=100") \
   || die 2 "no se pudo conectar con GitHub para ver el CI (¿hay Internet?): sin esa confirmacion no se instala (no se cambio nada)"
-http=${resp##*$'\n'}; json=${resp%$'\n'*}
+fin=${resp##*$'\n'}; json=${resp%$'\n'*}
+http=${fin%% *}; renueva=""
+[[ "${fin#* }" =~ ^[0-9]+$ ]] && renueva=$(date -d "@${fin#* }" +%H:%M 2>/dev/null) && renueva="desde las $renueva"
 case "$http" in
   200) ;;
-  403|429) die 2 "GitHub limito las consultas sin cuenta desde esta conexion (60 por hora, sumando los demas equipos de la red): probar de nuevo en un rato. No se cambio nada" ;;
+  403|429) die 2 "GitHub limito las consultas sin cuenta desde esta conexion (60 por hora, sumando los demas equipos de la red): probar de nuevo ${renueva:-en un rato}. No se cambio nada" ;;
   404) die 2 "GitHub no encuentra el repositorio $GH_REPO o el commit ${TARGET:0:8} (¿el repositorio dejo de ser publico?): no se instala" ;;
   *) die 2 "GitHub respondio $http al consultar el CI: sin esa confirmacion no se instala (no se cambio nada)" ;;
 esac

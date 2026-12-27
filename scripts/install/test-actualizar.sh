@@ -32,13 +32,14 @@ if [[ "$1" == inspect ]]; then
   echo "$st"
 fi
 EOF
-# curl imita -w '\n%{http_code}': el cuerpo y, en la ultima linea, el codigo HTTP ($FAKE_HTTP, 200 por defecto).
+# curl imita -w '\n%{http_code} %header{x-ratelimit-reset}': el cuerpo y, en la ultima linea, el codigo HTTP ($FAKE_HTTP, 200 por
+# defecto) y la hora en que GitHub renueva el limite ($FAKE_RESET, en segundos desde 1970; vacio si no la manda).
 cat >"$T/bin/curl" <<'EOF'
 #!/usr/bin/env bash
 echo "curl ${*: -1}" >>"$FAKE_LOG"
 [[ "${FAKE_CURL_RC:-0}" == 0 ]] || exit "$FAKE_CURL_RC"
 if [[ "${FAKE_HTTP:-200}" == 200 ]]; then cat "$FAKE_CI_JSON"; else echo '{"message":"API rate limit exceeded"}'; fi
-printf '\n%s' "${FAKE_HTTP:-200}"
+printf '\n%s %s' "${FAKE_HTTP:-200}" "${FAKE_RESET:-}"
 EOF
 chmod +x "$T/bin/docker" "$T/bin/curl"
 export PATH="$T/bin:$PATH" FAKE_LOG="$T/llamadas.log" FAKE_HEALTH="$T/salud" BURY_ACT_ESPERA_SEG=0
@@ -110,7 +111,7 @@ preparar() {
   git -C "$O" update-ref refs/heads/main "$1"
   : >"$FAKE_LOG"; : >"$FAKE_HEALTH"
   export BURY_ACT_FIREWALL="$T/sin-firewall-instalado"
-  unset FAKE_HTTP FAKE_BUILD_RC FAKE_SCAN_RC FAKE_BACKUP_RC FAKE_RESTORE_RC FAKE_INSTALL_RC FAKE_INSTALL_WRITES FAKE_ROLLBACK_RC FAKE_VERIF_RC FAKE_CURL_RC
+  unset FAKE_HTTP FAKE_RESET FAKE_BUILD_RC FAKE_SCAN_RC FAKE_BACKUP_RC FAKE_RESTORE_RC FAKE_INSTALL_RC FAKE_INSTALL_WRITES FAKE_ROLLBACK_RC FAKE_VERIF_RC FAKE_CURL_RC
   ci_json verde
 }
 OUT="$T/salida.log"
@@ -167,6 +168,10 @@ for http in 403 429; do
   check "GitHub responde $http (limite sin cuenta): sale 2, lo explica y no instala" \
     bash -c '[[ $1 == 2 ]] && grep -q "GitHub limito las consultas sin cuenta" "$2" && ! grep -q "^scripts/install/install.sh" "$3"' _ "$RC" "$OUT" "$FAKE_LOG"
 done
+preparar "$C2"; export FAKE_HTTP=403 FAKE_RESET=$(date -d 'today 14:05' +%s); correr "s"
+check "limite con la hora de renovacion: dice desde que hora reintentar" has "$OUT" "probar de nuevo desde las 14:05"
+preparar "$C2"; export FAKE_HTTP=403; correr "s"
+check "limite sin la hora de renovacion: dice en un rato" has "$OUT" "probar de nuevo en un rato"
 preparar "$C2"; export FAKE_HTTP=404; correr "s"
 check "GitHub responde 404: sale 2 y dice que no encuentra el repositorio" bash -c '[[ $1 == 2 ]] && grep -q "no encuentra el repositorio duenio/repo" "$2"' _ "$RC" "$OUT"
 preparar "$C2"; export FAKE_HTTP=500; correr "s"
