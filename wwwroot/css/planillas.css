@@ -1,8 +1,119 @@
-/* planillas.css — planillas para cambiar datos: Planillas (botón «Planillas» de los listados) y Calidad de datos › Corregir. Sobre
-   erp-legible y erp-listado: la página, los pasos (descargar, completar y subir), el campo de archivo, la vista previa (antes →
-   después) y la tabla con una columna larga (data-col="problemas"). Promovido desde calidad-datos.css el 2026-12-24. */
+/* planillas.css — planillas para cambiar datos: «Importar / Exportar» de los listados (ViewComponent PlanillasMenu), sus vistas
+   previas y Calidad de datos › Corregir. Sobre erp-legible y erp-listado: la página, el botón del listado y sus ventanas, los pasos
+   (descargar, completar y subir), el campo de archivo, la vista previa (antes → después) y la tabla con una columna larga
+   (data-col="problemas"). Promovido desde calidad-datos.css el 2026-12-24. Lo cargan los listados de Clientes, Proveedores y el
+   Catálogo, las vistas previas, Calidad de datos y la planilla de una lista. */
 
-/* ---------- Página «Planillas» ------------------------------------------------- */
+/* ---------- «Importar / Exportar» de un listado -------------------------------- */
+/* El botón del menú y el «?», juntos. Con poco ancho el botón ocupa lo que dejan los demás de su renglón o celda. */
+.planillas-acciones {
+    display: inline-flex;
+    align-items: stretch;
+    gap: .375rem;
+    min-width: 0;
+}
+
+.planillas-acciones > [data-planillas-boton] {
+    flex: 1 1 auto;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+/* El «?»: solo el icono, con el aspecto de los otros botones del listado. */
+.planillas-acciones > .planillas-acciones__ayuda {
+    flex: none;
+    width: auto;
+    padding-inline: .625rem;
+    justify-content: center;
+}
+
+/* Las ventanas llevan pasos y una lista corta: algo más anchas que una confirmación. */
+.planillas-ventana {
+    width: min(40rem, calc(100vw - 1.5rem));
+}
+
+/* «¿Qué columnas?»: un enlace que abre la ventana «?» encima. */
+.planilla-pasos__ayuda {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+/* Ventana «?»: una sección por planilla, separadas por una línea. */
+.planillas-ayuda .erp-dialogo__cuerpo > section {
+    display: grid;
+    gap: .5rem;
+}
+
+.planillas-ayuda .erp-dialogo__cuerpo > section + section {
+    padding-top: 1rem;
+    border-top: 1px solid var(--erp-linea);
+}
+
+.planillas-ayuda__titulo {
+    font-size: var(--erp-fs-seccion);
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.planillas-ayuda .planilla-columnas {
+    margin: 0;
+}
+
+/* «Tus últimas planillas» en una ventana: archivo y resultado, estado y «Ver» en un renglón. */
+.planillas-ultimas__lista {
+    display: grid;
+    margin: 0;
+    list-style: none;
+}
+
+.planillas-ultimas__lista > li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: .375rem .75rem;
+    padding-block: .625rem;
+}
+
+.planillas-ultimas__lista > li + li {
+    border-top: 1px solid var(--erp-linea);
+}
+
+.planillas-ultimas__archivo {
+    display: block;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.planillas-ultimas__detalle {
+    display: block;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+/* Teléfono: el estado y «Ver» bajan debajo del archivo. */
+@media (width < 640px) {
+    .planillas-ultimas__lista > li {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .planillas-ultimas__dato {
+        grid-column: 1 / -1;
+    }
+
+    .planillas-ultimas__lista > li > :is(span, a) {
+        justify-self: start;
+    }
+
+    .planillas-ultimas__lista > li > a {
+        justify-self: end;
+    }
+}
+
+/* ---------- Página de una planilla ---------------------------------------------- */
 .planillas-page {
     display: grid;
     grid-template-columns: minmax(0, 1fr);

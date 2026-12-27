@@ -2,7 +2,7 @@
  * proveedor-index.js
  *
  * Listado de proveedores. La búsqueda en vivo es erp-listado.js (reemplaza #proveedores-resultados); acá queda lo propio:
- * el selector «Ordenar», la fila entera como enlace a la ficha y el botón «Planillas» al día con lo que se ve.
+ * el selector «Ordenar» y la fila entera como enlace a la ficha («Importar / Exportar» sigue el filtro con planillas-menu.js).
  */
 (() => {
     // «Ordenar» es un solo selector con el campo y el sentido («razonsocial:desc»): los pasa a orderBy y orderDirection del
@@ -38,20 +38,6 @@
         });
     }
 
-    // La planilla trae lo mismo que se ve: al buscar sin recargar, su enlace toma el filtro de la dirección (como el Catálogo).
-    function actualizarPlanillas() {
-        const boton = document.querySelector('[data-planillas-boton][data-planillas-filtro]');
-        if (!boton) return;
-        const permitidos = boton.getAttribute('data-planillas-filtro').toLowerCase().split(' ');
-        const destino = new URL(boton.href, window.location.href);
-        const filtro = new URLSearchParams();
-        new URLSearchParams(window.location.search).forEach((valor, clave) => {
-            if (permitidos.includes(clave.toLowerCase()) && valor.trim() !== '') filtro.set(clave, valor.trim());
-        });
-        filtro.set('entidad', destino.searchParams.get('entidad'));
-        boton.setAttribute('href', `${destino.pathname}?${filtro}`);
-    }
-
     function init() {
         const moduleApi = window.TheBury && window.TheBury.ProveedorModule;
         if (moduleApi && typeof moduleApi.initIndex === 'function') {
@@ -60,7 +46,7 @@
 
         initOrden();
         initRowNavigation();
-        document.addEventListener('listado:resultados', actualizarPlanillas);
+        // «Importar / Exportar» toma el filtro nuevo con listado:resultados (planillas-menu.js).
         // Los avisos los retira initIndex (proveedor-module.js): solo el de éxito, nunca el error ni la advertencia.
     }
 

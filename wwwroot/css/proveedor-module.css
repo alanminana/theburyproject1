@@ -62,7 +62,7 @@
     color: var(--pal-danger-300);
 }
 
-/* Tablet y ventana chica: la búsqueda ocupa su renglón y Planillas y «Nuevo proveedor» quedan juntos debajo, a la derecha
+/* Tablet y ventana chica: la búsqueda ocupa su renglón e «Importar / Exportar» y «Nuevo proveedor» quedan juntos debajo, a la derecha
    (si no, «Nuevo proveedor» bajaba solo a la izquierda). */
 @media (640px <= width < 1140px) {
     .proveedores .erp-listado__buscar {
@@ -83,7 +83,7 @@
         flex: 1 1 100%;
     }
 
-    .proveedores-herramientas > a {
+    .proveedores-herramientas > :is(a, .planillas-acciones) {
         flex: 1 1 auto;
         white-space: nowrap;
     }

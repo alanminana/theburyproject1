@@ -20,12 +20,13 @@ using TheBuryProject.ViewModels;
 namespace TheBuryProject.Tests.Integration;
 
 /// <summary>
-/// Planillas por HTTP real (datos sintéticos): «Bajar la lista» trae lo mismo que el listado y queda auditado sin datos personales;
-/// «Subir planilla» (Q-43) con lo filtrado va y vuelve en Excel y en CSV, la vista previa no cambia nada y cuenta aparte lo que pasa a
-/// Inactivo, aplicar cambia una sola vez y todo junto o nada, un registro que cambió después de descargar frena la planilla y descartar
-/// no cambia nada. Cada acción respeta el permiso del maestro (ver, exportar, «importar», su «Crear» y su edición) y el costo solo se
-/// baja con el permiso que lo muestra en el catálogo. Las altas, el deshacer y las planillas de antes: PlanillasHttpTests.Altas.cs y
-/// PlanillasHttpTests.Subir.cs.
+/// Planillas por HTTP real (datos sintéticos), desde «Importar / Exportar» de cada listado: «Exportar» lleva el filtro del listado (la
+/// lista para consultar, que trae lo mismo que el listado y queda auditada sin datos personales, o la planilla que se vuelve a subir);
+/// «Importar planilla» (Q-43) con lo filtrado va y vuelve en Excel y en CSV, la vista previa no cambia nada y cuenta aparte lo que pasa
+/// a Inactivo, aplicar cambia una sola vez y todo junto o nada, un registro que cambió después de descargar frena la planilla y
+/// descartar no cambia nada. Cada acción respeta el permiso del maestro (ver, exportar, «importar», su «Crear» y su edición) y el costo
+/// solo se baja con el permiso que lo muestra en el catálogo. Las direcciones de las pantallas de antes llevan al listado. Las altas, el
+/// deshacer y las planillas de antes: PlanillasHttpTests.Altas.cs y PlanillasHttpTests.Subir.cs.
 /// </summary>
 [Collection("HttpIntegration")]
 public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
@@ -138,16 +139,58 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
     {
         var html = await (await client.GetAsync(pagina)).Content.ReadAsStringAsync();
         var match = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"", RegexOptions.CultureInvariant);
+        if (!match.Success) // sin formularios en la página: el del layout, para fetch
+            match = Regex.Match(html, "<meta name=\"csrf-token\" content=\"([^\"]+)\"", RegexOptions.CultureInvariant);
         Assert.True(match.Success, $"No se encontró el token antiforgery en {pagina}.");
         return WebUtility.HtmlDecode(match.Groups[1].Value);
     }
+
+    /// <summary>El listado del maestro: ahí están «Importar / Exportar» y sus ventanas, y ahí vuelve lo que se rechaza.</summary>
+    private static string Listado(EntidadMaestra entidad) => entidad switch
+    {
+        EntidadMaestra.Cliente => "/Cliente",
+        EntidadMaestra.Proveedor => "/Proveedor",
+        EntidadMaestra.Categoria => "/Catalogo?tab=categorias",
+        EntidadMaestra.Marca => "/Catalogo?tab=marcas",
+        _ => "/Catalogo",
+    };
+
+    /// <summary>El HTML del menú «Importar / Exportar» del maestro en la página de su listado; null si el menú no está.</summary>
+    private static string? Menu(string pagina, EntidadMaestra entidad)
+    {
+        var menu = Regex.Match(pagina, $"<div id=\"planillas-menu-{entidad.ToString().ToLowerInvariant()}\"[^>]*>(.*?)</div>", RegexOptions.Singleline);
+        return menu.Success ? menu.Groups[1].Value : null;
+    }
+
+    /// <summary>Adónde lleva «Exportar a Excel» del menú del maestro: la acción y sus parámetros; null si no se ofrece.</summary>
+    private static (string Accion, Dictionary<string, string> Parametros)? Exportar(string pagina, EntidadMaestra entidad)
+    {
+        var enlace = Regex.Match(Menu(pagina, entidad) ?? string.Empty, "<a class=\"erp-menu__item\" href=\"([^\"]*)\"");
+        if (!enlace.Success)
+            return null;
+        var url = enlace.Groups[1].Value;
+        var signo = url.IndexOf('?');
+        return (url[..signo], Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(url[signo..])
+            .ToDictionary(p => p.Key, p => p.Value.ToString()));
+    }
+
+    /// <summary>El HTML de una ventana (dialog) del listado, por su id; null si no está.</summary>
+    private static string? Ventana(string pagina, string id)
+    {
+        var ventana = Regex.Match(pagina, $"<dialog id=\"{id}\"(.*?)</dialog>", RegexOptions.Singleline);
+        return ventana.Success ? ventana.Value : null;
+    }
+
+    /// <summary>La ventana se abre sola al cargar el listado (data-dialogo-al-cargar).</summary>
+    private static bool SeAbreAlCargar(string ventana) =>
+        Regex.IsMatch(ventana[..(ventana.IndexOf('>') + 1)], "data-dialogo-al-cargar(=\"\")?[ >]");
 
     private static async Task<HttpResponseMessage> SubirAsync(
         HttpClient client, EntidadMaestra entidad, byte[] archivo, string nombre, string? token = null)
     {
         var contenido = new MultipartFormDataContent
         {
-            { new StringContent(token ?? await TokenAsync(client, $"/Planillas?entidad={entidad}")), "__RequestVerificationToken" },
+            { new StringContent(token ?? await TokenAsync(client, Listado(entidad))), "__RequestVerificationToken" },
             { new StringContent(entidad.ToString()), "entidad" },
         };
         var parte = new ByteArrayContent(archivo);
@@ -167,7 +210,7 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
     private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string accion, int lote, EntidadMaestra entidad) =>
         await client.PostAsync($"/Planillas/{accion}/{lote}", new FormUrlEncodedContent(new Dictionary<string, string>
         {
-            ["__RequestVerificationToken"] = await TokenAsync(client, $"/Planillas?entidad={entidad}"),
+            ["__RequestVerificationToken"] = await TokenAsync(client, Listado(entidad)),
         }));
 
     private static async Task<string> PaginaAsync(HttpClient client, string url) =>
@@ -218,13 +261,15 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
         using var cambiar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
         using var verCosto = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasVerCostoUserId);
 
-        var pantalla = await PaginaAsync(bajar, "/Planillas?entidad=Cliente");
-        Assert.Contains("Bajar la lista", pantalla);
-        Assert.DoesNotContain("data-planilla-subir", pantalla);
-        Assert.DoesNotContain("Subir planilla", pantalla);
+        // «Exportar» baja la lista para consultar; no hay nada para importar.
+        var listado = await PaginaAsync(bajar, "/Cliente");
+        Assert.Equal("/Planillas/Bajar", Exportar(listado, EntidadMaestra.Cliente)?.Accion);
+        Assert.DoesNotContain("Importar planilla", Menu(listado, EntidadMaestra.Cliente));
+        Assert.Null(Ventana(listado, "planillas-importar-cliente"));
+        Assert.DoesNotContain("/Planillas/Subir", listado);
         Assert.Equal(HttpStatusCode.Forbidden, (await bajar.GetAsync("/Planillas/Descargar?entidad=Cliente")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await bajar.GetAsync("/Planillas/Descargar?entidad=Cliente&vacia=true")).StatusCode);
-        // Sin la tarjeta tampoco sube: el token sale de la pantalla que sí ve.
+        // Sin la ventana tampoco sube: el token sale del listado que sí ve.
         var subida = await SubirAsync(bajar, EntidadMaestra.Cliente, Encoding.UTF8.GetBytes("Id;Documento\r\n"), "planilla.csv");
         Assert.Equal(HttpStatusCode.Forbidden, subida.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await bajar.GetAsync("/Planillas?entidad=Proveedor")).StatusCode);
@@ -265,42 +310,79 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
             Assert.Equal(new[] { activo.Id, inactivo.Id }.Order(), await BajarAsync(accion, "&estado=todos"));
             Assert.Equal([inactivo.Id], await BajarAsync(accion, "&estado=inactivos"));
         }
-        Assert.Contains("solo inactivos", await PaginaAsync(client, "/Planillas?entidad=Producto&SearchTerm=Estadoqa&estado=inactivos"));
-    }
-
-    /// <summary>El destino del botón «Planillas» de un listado, con sus parámetros; null si el botón no está.</summary>
-    private static Dictionary<string, string>? BotonPlanillas(string pagina)
-    {
-        var enlace = Regex.Match(pagina, "<a href=\"([^\"]*)\"[^>]*data-planillas-boton");
-        if (!enlace.Success)
-            return null;
-        var url = enlace.Groups[1].Value;
-        Assert.StartsWith("/Planillas?", url);
-        return Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(url[url.IndexOf('?')..])
-            .ToDictionary(p => p.Key, p => p.Value.ToString());
     }
 
     [Fact]
-    public async Task ElBotonPlanillas_LlevaElFiltroDelListado_YSoloApareceSiSePuedeEntrar()
+    public async Task Exportar_LlevaElFiltroDelListado_YElMenuSoloApareceSiSePuedeEntrar()
     {
         await _factory.SeedUserWithPlanillasBajarAsync();
+        await _factory.SeedUserWithPlanillasCambiarAsync();
         await _factory.SeedUserWithPlanillasSinImportarAsync();
         using var bajar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasBajarUserId);
+        using var cambiar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
         using var sinExportar = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasSinImportarUserId);
 
-        // El filtro del listado viaja; la página y lo que la planilla no entiende, no.
-        var clientes = BotonPlanillas(await PaginaAsync(bajar, "/Cliente?Estado=todos&SearchTerm=Botonqa&page=2&extra=1"));
-        Assert.Equal(new Dictionary<string, string> { ["Estado"] = "todos", ["SearchTerm"] = "Botonqa", ["entidad"] = "Cliente" }, clientes);
+        // El filtro del listado viaja; la página y lo que la planilla no entiende, no. Quien solo exporta baja la lista para consultar.
+        var clientes = Exportar(await PaginaAsync(bajar, "/Cliente?Estado=todos&SearchTerm=Botonqa&page=2&extra=1"), EntidadMaestra.Cliente);
+        Assert.Equal("/Planillas/Bajar", clientes?.Accion);
+        Assert.Equal(new Dictionary<string, string> { ["Estado"] = "todos", ["SearchTerm"] = "Botonqa", ["entidad"] = "Cliente", ["formato"] = "Excel" },
+            clientes?.Parametros);
 
-        var productos = BotonPlanillas(await PaginaAsync(bajar, "/Catalogo?searchTerm=Botonqa&stockBajo=true&estado=todos"));
-        Assert.Equal(new Dictionary<string, string> { ["searchTerm"] = "Botonqa", ["stockBajo"] = "true", ["estado"] = "todos", ["entidad"] = "Producto" }, productos);
+        var productos = Exportar(await PaginaAsync(bajar, "/Catalogo?searchTerm=Botonqa&stockBajo=true&estado=todos"), EntidadMaestra.Producto);
+        Assert.Equal(new Dictionary<string, string>
+        {
+            ["searchTerm"] = "Botonqa", ["stockBajo"] = "true", ["estado"] = "todos", ["entidad"] = "Producto", ["formato"] = "Excel",
+        }, productos?.Parametros);
 
         // Categorías no se filtran: no llevan la búsqueda de productos.
-        var categorias = BotonPlanillas(await PaginaAsync(bajar, "/Catalogo?tab=categorias&searchTerm=Botonqa"));
-        Assert.Equal(new Dictionary<string, string> { ["entidad"] = "Categoria" }, categorias);
+        var categorias = Exportar(await PaginaAsync(bajar, "/Catalogo?tab=categorias&searchTerm=Botonqa"), EntidadMaestra.Categoria);
+        Assert.Equal(new Dictionary<string, string> { ["entidad"] = "Categoria", ["formato"] = "Excel" }, categorias?.Parametros);
 
-        // Sin «Exportar» la pantalla no deja entrar: el botón no aparece.
-        Assert.Null(BotonPlanillas(await PaginaAsync(sinExportar, "/Cliente")));
+        // Quien puede importar exporta la planilla que se vuelve a subir, con el mismo filtro.
+        var paraImportar = Exportar(await PaginaAsync(cambiar, "/Cliente?SearchTerm=Botonqa"), EntidadMaestra.Cliente);
+        Assert.Equal("/Planillas/Descargar", paraImportar?.Accion);
+        Assert.Equal(new Dictionary<string, string> { ["SearchTerm"] = "Botonqa", ["entidad"] = "Cliente", ["formato"] = "Excel" },
+            paraImportar?.Parametros);
+
+        // Sin «Exportar» no hay nada que ofrecer: el menú no aparece.
+        var sinMenu = await PaginaAsync(sinExportar, "/Cliente");
+        Assert.Null(Menu(sinMenu, EntidadMaestra.Cliente));
+        Assert.DoesNotContain("data-planillas-boton", sinMenu);
+    }
+
+    [Fact]
+    public async Task LasPantallasDeAntes_LlevanAlListado_ConSuFiltro_YPreciosYStockAbrenSuVentana()
+    {
+        await _factory.SeedTestUserAsync();
+        using var client = _factory.CreateAuthenticatedClient();
+        async Task<string> DestinoAsync(string url)
+        {
+            var respuesta = await client.GetAsync(url);
+            Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+            return respuesta.Headers.Location!.OriginalString;
+        }
+
+        // Los enlaces guardados siguen andando: el listado con el mismo filtro (y la solapa del Catálogo).
+        Assert.Equal("/Cliente?SearchTerm=Antesqa&Estado=todos", await DestinoAsync("/Planillas?entidad=Cliente&SearchTerm=Antesqa&Estado=todos"));
+        Assert.Equal("/Catalogo?tab=marcas", await DestinoAsync("/Planillas?entidad=Marca"));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/Planillas?entidad=Venta")).StatusCode);
+
+        // «Cambiar precios» y «Cargar el stock contado» abren su ventana en el listado de productos; nada más se abre solo.
+        var precios = await DestinoAsync("/Planillas/Precios?SearchTerm=Antesqa");
+        Assert.Equal("/Catalogo?SearchTerm=Antesqa", precios);
+        var catalogo = await PaginaAsync(client, precios);
+        Assert.True(SeAbreAlCargar(Ventana(catalogo, "planillas-precios")!));
+        Assert.False(SeAbreAlCargar(Ventana(catalogo, "planillas-stock")!));
+        Assert.False(SeAbreAlCargar(Ventana(catalogo, "planillas-importar-producto")!));
+
+        var stock = await DestinoAsync("/Planillas/Stock");
+        Assert.Equal("/Catalogo", stock);
+        catalogo = await PaginaAsync(client, stock);
+        Assert.True(SeAbreAlCargar(Ventana(catalogo, "planillas-stock")!));
+        Assert.False(SeAbreAlCargar(Ventana(catalogo, "planillas-precios")!));
+
+        // Una vez abierta, la ventana no se vuelve a abrir al recargar.
+        Assert.False(SeAbreAlCargar(Ventana(await PaginaAsync(client, "/Catalogo"), "planillas-stock")!));
     }
 
     [Fact]
@@ -426,10 +508,11 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
         var otraVez = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Cliente);
         Assert.Contains(PrecioService.MensajePlanillaYaUsada, await PaginaAsync(client, otraVez.Headers.Location!.OriginalString));
 
-        // La planilla aparece en «Tus planillas anteriores» con su resultado.
-        var planillas = await PaginaAsync(client, "/Planillas?entidad=Cliente");
-        Assert.Contains("2 cambiados", planillas);
-        Assert.Contains("Subir planilla", planillas);
+        // La planilla aparece en «Tus últimas planillas» de la ventana para importar, con su resultado.
+        var importar = Ventana(await PaginaAsync(client, "/Cliente"), "planillas-importar-cliente");
+        Assert.Contains("Tus últimas planillas", importar);
+        Assert.Contains("2 cambiados", importar);
+        Assert.Contains($"/Planillas/Lote/{lote}", importar);
     }
 
     [Fact]
@@ -581,8 +664,9 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
         var subida = await SubirAsync(client, EntidadMaestra.Proveedor, deCalidad, "calidad.csv");
 
         Assert.Equal(HttpStatusCode.Redirect, subida.StatusCode);
+        Assert.Equal("/Proveedor", subida.Headers.Location!.OriginalString);
         var pantalla = await PaginaAsync(client, subida.Headers.Location!.OriginalString);
-        Assert.Contains("Configuración › Calidad de datos", pantalla);
+        Assert.Contains("Configuración › Calidad de datos", Ventana(pantalla, "planillas-importar-proveedor"));
         Assert.Equal(0, await LeerAsync(db => db.ImportacionLotes.CountAsync(l => l.Usuario == CustomWebApplicationFactory.PlanillasCambiarUserId && l.ArchivoNombre == "calidad.csv")));
     }
 

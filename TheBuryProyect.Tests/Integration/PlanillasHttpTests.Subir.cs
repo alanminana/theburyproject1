@@ -9,9 +9,9 @@ using TheBuryProject.Tests.Helpers;
 namespace TheBuryProject.Tests.Integration;
 
 /// <summary>
-/// «Subir planilla» (Q-43) de punta a punta por HTTP real (datos sintéticos): una sola tarjeta que crea lo que no existe y cambia lo
-/// que ya existe; la misma planilla crea y cambia, se aplica toda junta y se deshace toda junta; subirla otra vez no cambia nada; sin
-/// archivo, el error se dice junto al campo; las planillas de antes se rechazan.
+/// «Importar planilla» (Q-43) de punta a punta por HTTP real (datos sintéticos): una sola ventana en el listado que crea lo que no
+/// existe y cambia lo que ya existe; la misma planilla crea y cambia, se aplica toda junta y se deshace toda junta; subirla otra vez no
+/// cambia nada; sin archivo, el listado vuelve con la ventana abierta y el error junto al campo; las planillas de antes se rechazan.
 /// </summary>
 public partial class PlanillasHttpTests
 {
@@ -23,14 +23,14 @@ public partial class PlanillasHttpTests
         var cambia = await ClienteAsync("Mixtaqa Cambia");
         using var client = _factory.CreateAuthenticatedClient();
 
-        // Una sola tarjeta, con las dos descargas; las de antes ya no están.
-        var pantalla = await PaginaAsync(client, "/Planillas?entidad=Cliente&SearchTerm=Mixtaqa");
-        Assert.Contains("data-planilla-subir", pantalla);
-        Assert.Contains("<strong>crea lo que no existe y cambia lo que ya existe</strong>", pantalla);
-        Assert.Contains("Bajar lo filtrado en Excel", pantalla);
-        Assert.Contains("Bajar la planilla vacía en Excel", pantalla);
-        foreach (var id in new[] { "id=\"planillas-subir\"", "id=\"planilla-subir\"", "id=\"planilla-archivo\"", "id=\"planilla-archivo-ayuda\"" })
+        // Una sola ventana para importar, con las dos descargas; las de antes ya no están.
+        var pantalla = Ventana(await PaginaAsync(client, "/Cliente?SearchTerm=Mixtaqa"), "planillas-importar-cliente")!;
+        Assert.Contains("Crea los que no existen y cambia los que ya están.", pantalla);
+        Assert.Contains("Lo que ves en la lista, en Excel", pantalla);
+        Assert.Contains("Vacía, para cargar nuevos", pantalla);
+        foreach (var id in new[] { "id=\"planilla-cliente-form\"", "id=\"planilla-cliente-subir\"", "id=\"planilla-cliente-archivo\"", "id=\"planilla-cliente-archivo-ayuda\"" })
             Assert.Contains(id, pantalla);
+        Assert.Contains("form=\"planilla-cliente-form\"", pantalla); // «Subir y revisar», en el pie de la ventana
         Assert.DoesNotContain("Cambiar datos con una planilla", pantalla);
         Assert.DoesNotContain("Dar de alta con una planilla", pantalla);
         Assert.DoesNotContain("/Planillas/SubirAlta", pantalla);
@@ -70,7 +70,7 @@ public partial class PlanillasHttpTests
         Assert.Contains("Se aplicó la planilla: se creó 1 cliente y se cambió 1 cliente.", await PaginaAsync(client, aplicado.Headers.Location!.OriginalString));
         Assert.NotNull(await NuevaAsync());
         Assert.Equal("Lobos", await LeerAsync(db => db.Clientes.Where(c => c.Id == cambia.Id).Select(c => c.Localidad).SingleAsync()));
-        Assert.Contains("1 creado y 1 cambiado", await PaginaAsync(client, "/Planillas?entidad=Cliente"));
+        Assert.Contains("1 creado y 1 cambiado", Ventana(await PaginaAsync(client, "/Cliente"), "planillas-importar-cliente"));
 
         // La misma planilla otra vez: todo está como dice, así que no cambia nada.
         var repetida = await PaginaAsync(client, $"/Planillas/Lote/{LoteDe(await SubirAsync(client, EntidadMaestra.Cliente, archivo, "clientes.csv"))}");
@@ -85,7 +85,7 @@ public partial class PlanillasHttpTests
         Assert.True((await NuevaAsync())!.IsDeleted);
         Assert.Equal("Ciudad", await LeerAsync(db => db.Clientes.Where(c => c.Id == cambia.Id).Select(c => c.Localidad).SingleAsync()));
         Assert.Equal(EstadoImportacionLote.Deshecho, await EstadoDelLoteAsync(lote));
-        Assert.Contains("1 creado y 1 cambiado, todo vuelto atrás", await PaginaAsync(client, "/Planillas?entidad=Cliente"));
+        Assert.Contains("1 creado y 1 cambiado, todo vuelto atrás", Ventana(await PaginaAsync(client, "/Cliente"), "planillas-importar-cliente"));
     }
 
     [Fact]
@@ -95,30 +95,35 @@ public partial class PlanillasHttpTests
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
 
         // El campo es obligatorio y su error (vacío) está al lado, para que el script lo complete sin el globo del navegador.
-        var pantalla = await PaginaAsync(client, "/Planillas?entidad=Proveedor");
-        Assert.Contains("data-planilla-archivo-error=\"planilla-archivo-error\"", pantalla);
+        var listado = await PaginaAsync(client, "/Proveedor");
+        var pantalla = Ventana(listado, "planillas-importar-proveedor")!;
+        Assert.Contains("data-planilla-archivo-error=\"planilla-proveedor-archivo-error\"", pantalla);
         Assert.Contains("aria-invalid=\"false\"", pantalla);
-        Assert.Contains("<p id=\"planilla-archivo-error\" class=\"field-validation-error\"></p>", pantalla);
-        Assert.Contains("/js/planilla-archivo.js", pantalla);
+        Assert.Contains("<p id=\"planilla-proveedor-archivo-error\" class=\"field-validation-error\"></p>", pantalla);
+        Assert.False(SeAbreAlCargar(pantalla));
+        Assert.Contains("/js/planilla-archivo.js", listado);
 
-        // Sin JavaScript (o si el navegador no lo frenó), el servidor lo dice en el mismo lugar.
+        // Sin JavaScript (o si el navegador no lo frenó), el servidor vuelve al listado con la ventana abierta y lo dice en el mismo lugar.
         var contenido = new MultipartFormDataContent
         {
-            { new StringContent(await TokenAsync(client, "/Planillas?entidad=Proveedor")), "__RequestVerificationToken" },
+            { new StringContent(await TokenAsync(client, "/Proveedor")), "__RequestVerificationToken" },
             { new StringContent(EntidadMaestra.Proveedor.ToString()), "entidad" },
         };
         var subida = await client.PostAsync("/Planillas/Subir", contenido);
         Assert.Equal(HttpStatusCode.Redirect, subida.StatusCode);
-        var conError = await PaginaAsync(client, subida.Headers.Location!.OriginalString);
-        Assert.Contains("<p id=\"planilla-archivo-error\" class=\"field-validation-error\">Elegí el archivo de la planilla.</p>", conError);
-        Assert.Contains("aria-describedby=\"planilla-archivo-ayuda planilla-archivo-error\" aria-invalid=\"true\"", conError);
+        Assert.Equal("/Proveedor", subida.Headers.Location!.OriginalString);
+        var listadoConError = await PaginaAsync(client, subida.Headers.Location!.OriginalString);
+        var conError = Ventana(listadoConError, "planillas-importar-proveedor")!;
+        Assert.True(SeAbreAlCargar(conError));
+        Assert.Contains("<p id=\"planilla-proveedor-archivo-error\" class=\"field-validation-error\">Elegí el archivo de la planilla.</p>", conError);
+        Assert.Contains("aria-describedby=\"planilla-proveedor-archivo-ayuda planilla-proveedor-archivo-error\" aria-invalid=\"true\"", conError);
         Assert.Contains("autofocus", conError);
-        Assert.DoesNotContain("<span>Elegí el archivo de la planilla.</span>", conError); // no va en el cartel de errores de arriba
+        Assert.DoesNotContain("<span>Elegí el archivo de la planilla.</span>", listadoConError); // no va en el cartel de errores de arriba
 
         // Un archivo vacío es lo mismo.
         var vacio = new MultipartFormDataContent
         {
-            { new StringContent(await TokenAsync(client, "/Planillas?entidad=Proveedor")), "__RequestVerificationToken" },
+            { new StringContent(await TokenAsync(client, "/Proveedor")), "__RequestVerificationToken" },
             { new StringContent(EntidadMaestra.Proveedor.ToString()), "entidad" },
         };
         var parte = new ByteArrayContent([]);

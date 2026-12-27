@@ -1235,7 +1235,7 @@ public class PrecioService : IPrecioService
 
     internal const string MensajeEventoDePlanilla =
         "Este cambio se hizo con una planilla de precios, que también cambia costos: deshacelo desde esa planilla " +
-        "(Productos › Planillas › Cambiar precios), así vuelven atrás el precio y el costo.";
+        "(Inventario › Productos › Importar / Exportar › Importar precios, «Tus últimas planillas»), así vuelven atrás el precio y el costo.";
 
     internal const string MensajePlanillaYaUsada = "Esta planilla ya se aplicó o se descartó.";
 

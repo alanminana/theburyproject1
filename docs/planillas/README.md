@@ -1,6 +1,12 @@
 # Planillas: subir planilla, precios, stock y deshacer
 
-Estado al 2026-12-26: las planillas de precios (T5, #443), las altas y el deshacer (T6, #444) y el stock contado (#450) están en `main`. «Subir planilla» (Q-43, rama `task/planilla-unica`, sin fusionar) junta en una sola tarjeta las dos que había para los maestros: «Cambiar datos con una planilla» (tanda A) y «Dar de alta con una planilla» (PLA-003). «Bajar la lista» se describe en el código (`Services/Planillas/`). Las columnas de cada planilla están en el diccionario.
+Estado al 2026-12-27: las planillas de precios (T5, #443), las altas y el deshacer (T6, #444), el stock contado (#450) y «Subir planilla» (Q-43, #453) están en `main`. «Subir planilla» juntó las dos que había para los maestros: «Cambiar datos con una planilla» (tanda A) y «Dar de alta con una planilla» (PLA-003).
+
+**Dónde se entra (desde el 2026-12-27).** Todo se hace desde el listado de cada maestro (Clientes, Proveedores y, en Inventario, Productos, Categorías y Marcas), con el botón **«Importar / Exportar»** y un **«?»** al lado que lo explica. Ya no hay páginas «Planillas de …»: las direcciones de antes llevan al listado.
+- **Exportar a Excel o en CSV** baja lo que se ve en la lista. Con el permiso de importar, es la misma planilla que se vuelve a subir; sin él, la lista para consultar, que no se sube (se describe en el código, `Services/Planillas/`).
+- **Importar planilla…** abre una ventana con los tres pasos: bajar, completar y elegir el archivo. «Subir y revisar» lleva a la vista previa, que sigue siendo una página y vuelve al listado.
+- En Productos, también **Importar precios…** e **Importar stock contado…**, cada una en su ventana.
+- Un error al subir vuelve al listado con la ventana abierta y el mensaje junto al campo del archivo. Las columnas de cada planilla están en el diccionario.
 
 | Documento | Contenido |
 |---|---|
@@ -10,7 +16,7 @@ Estado al 2026-12-26: las planillas de precios (T5, #443), las altas y el deshac
 
 ## Qué son
 
-1. **Cambiar precios de productos** (PLA-001). Se entra desde Productos › Planillas › «Cambiar precios» (`/Planillas/Precios`).
+1. **Cambiar precios de productos** (PLA-001). Se entra desde Inventario › Productos › «Importar / Exportar» › «Importar precios…», una ventana del listado (`/Planillas/Precios` lleva ahí).
    - La planilla trae lo que muestra el listado de productos, con el mismo filtro.
    - Trae el costo con IVA de hoy, el precio de venta base y el margen de referencia.
    - Se completan solo dos columnas: «Costo nuevo» y «Precio nuevo».
@@ -29,15 +35,15 @@ La corrección de productos de Calidad de datos ya no trae el costo ni el precio
 
 ## Subir planilla: crear o cambiar (PLA-003, Q-43)
 
-Se entra desde las Planillas de cada maestro (`/Planillas?entidad=<maestro>`), tarjeta «Subir planilla», para clientes, proveedores, productos, categorías y marcas. Una planilla por maestro. **Crea lo que no existe y cambia lo que ya existe.** Reemplaza las tarjetas «Cambiar datos con una planilla» y «Dar de alta con una planilla» (decisión Q-43 del propietario, 2026-12-26).
+Se entra desde el listado de cada maestro: «Importar / Exportar» › «Importar planilla…», una ventana, para clientes, proveedores, productos, categorías y marcas. Una planilla por maestro. **Crea lo que no existe y cambia lo que ya existe.** Reemplaza las tarjetas «Cambiar datos con una planilla» y «Dar de alta con una planilla» (decisión Q-43 del propietario, 2026-12-26).
 
 - **Cómo identifica cada fila**, en este orden:
   1. Con «Id» y su «Control (no modificar)» tal como se bajaron: cambia ese registro. Un Id sin su firma, con la firma de otro registro o con la de otra planilla es un error de la fila.
   2. Sin Id, si su clave ya está en el ERP: cambia ese registro. La clave es el código (productos, categorías y marcas), el tipo y número de documento (clientes) o el CUIT real (proveedores).
   3. Si no, crea un registro nuevo. El CUIT provisional 00000000000 nunca es clave: esa fila siempre crea un proveedor.
 - **Dos formas de bajarla** (Excel o CSV, con las hojas «Instrucciones» y «Listas válidas»):
-  - **lo filtrado**, para cambiar: trae los registros del listado, cada uno con su Id y su firma. En Excel, el Id y «Control» están bloqueados y el resto queda libre, también para sumar filas nuevas abajo. Las columnas «solo al crear» vienen vacías, así la planilla nunca muestra el costo;
-  - **vacía**, para cargar registros nuevos: sin datos y sin bloquear.
+  - **lo filtrado** («Exportar» del menú, o «Lo que ves en la lista» en la ventana), para cambiar: trae los registros del listado, cada uno con su Id y su firma. En Excel, el Id y «Control» están bloqueados y el resto queda libre, también para sumar filas nuevas abajo. Las columnas «solo al crear» vienen vacías, así la planilla nunca muestra el costo;
+  - **vacía** («Vacía, para cargar nuevos» en la ventana), para cargar registros nuevos: sin datos y sin bloquear.
   - El detalle de cada columna (qué identifica, qué se cambia, qué solo cuenta al crear y qué hace «Estado») está en el [diccionario](diccionario-columnas.md).
 - **Vista previa.** Al subirla se ve «Qué se va a crear», «Qué va a cambiar» (antes y después), «Con errores» y los avisos. La vista previa hace una prueba completa en una transacción que se deshace: primero los cambios y después las altas, con los servicios de cada maestro.
 - **Todo o nada.** Una fila con un error, un conflicto, un registro que cambió después de bajar la planilla o uno que ya no existe frena la planilla entera: no se crea ni se cambia nada. Las filas con error se bajan aparte («Bajar las filas con error»), con la columna «Qué hay que corregir» al final, que al subirla de nuevo no se lee.
@@ -49,13 +55,13 @@ Se entra desde las Planillas de cada maestro (`/Planillas?entidad=<maestro>`), t
 - **Lo que no cambia en un registro que ya existe:**
   - la clave: el código y el documento no se cambian por planilla (el CUIT del proveedor sí se corrige, en la fila con su Id);
   - las columnas «solo al crear»: la alícuota, el costo, el precio de venta y «Requiere número de serie» del producto, la categoría padre y el CUIL/CUIT del cliente. Si una fila que cambia trae ahí otro valor, avisa sin frenar: «El costo, el precio y la alícuota no cambian con esta planilla: usá la planilla de costos y precios.». **Los precios y costos de lo que ya existe se cambian con la planilla de precios** («Cambiar precios»);
-  - el stock, nunca: se carga con «Cargar el stock».
+  - el stock, nunca: se carga con «Importar stock contado».
 - **Entre filas:** el mismo registro dos veces (por Id, por clave o por los dos) y el mismo CUIT real en dos filas son errores en todas ellas.
 - **Posible duplicado de proveedor:** si la razón social coincide con la de otro proveedor (del ERP o de otra fila) y alguno de los dos tiene el CUIT provisional, la fila avisa «Posible duplicado de …» y se crea igual. Calidad de datos lo marca con `PRV-POSIBLE-DUPLICADO`.
 - **Clientes:** un posible duplicado de persona (el mismo número con otro tipo de documento, por ejemplo DNI y CUIL) se crea y queda marcado en Calidad de datos (`CLI-DOC-POSIBLE-DUPLICADO`). Para crear un cliente hacen falta su tipo y número de documento: los clientes sin documento no se cargan por planilla (pendiente de decisión del propietario).
 - **Productos:** el stock arranca en 0 (D4). Con la dolarización activa la planilla no crea productos (sus precios van en pesos): esas filas son un error y el resto de la planilla tampoco se aplica. Cambiar productos que ya existen sí se puede.
 - Cada registro se crea con el alta del maestro (`AltaMaestros`, la misma pieza que usa `--importar-maestros`) y se cambia con el `UpdateAsync` de su servicio, el mismo de su pantalla, con sus validaciones y su auditoría.
-- **Planillas de antes.** Una planilla «Cambiar datos» o «Dar de alta» bajada antes del cambio se rechaza: «Es la planilla de antes: bajá la nueva desde esta pantalla.». Las que ya se habían subido se siguen viendo, aplicando y deshaciendo como antes. Un enlace guardado a la planilla de altas vacía baja la planilla nueva vacía.
+- **Planillas de antes.** Una planilla «Cambiar datos» o «Dar de alta» bajada antes del cambio se rechaza: «Es la planilla de antes: bajá la nueva en el paso 1 y pasale tus datos.». Las que ya se habían subido se siguen viendo, aplicando y deshaciendo como antes. Un enlace guardado a la planilla de altas vacía baja la planilla nueva vacía.
 
 > **Un solo camino por base para la carga inicial.** En una misma base, lo cargado con «Subir planilla» no convive con una importación posterior con `--importar-maestros`. Lo que crea la planilla no queda vinculado al sistema anterior (no tiene `RegistrosOrigen`), así que el importador no lo reconoce: los códigos, documentos y CUIT reales que ya existen dan conflicto y no se importan, ni tampoco lo que depende de ellos (por ejemplo, los productos de una categoría en conflicto); y los proveedores con CUIT provisional se crean otra vez, duplicados. Hay que elegir: el importador o la planilla. Al revés sí se puede: después de importar, la planilla encuentra cada registro por su clave y lo cambia (un proveedor con CUIT provisional, solo desde lo filtrado, con su Id). Ver [importación de maestros](../importacion-maestros/README.md).
 
@@ -69,11 +75,11 @@ Se entra desde las Planillas de cada maestro (`/Planillas?entidad=<maestro>`), t
 
 - No hay deshacer parcial ni forzado. Un rechazo no cambia nada y queda guardado en la planilla (los primeros 200 motivos y el total) para verlo después.
 - Se deshace una sola vez: la planilla pasa de aplicada a deshecha dentro de la misma transacción. Un segundo intento dice «Esta planilla ya se deshizo».
-- Queda un evento de auditoría con el resultado. La planilla queda «Deshecha», también en «Tus planillas anteriores», que tiene la columna «Planilla» («Subir planilla», o «Dar de alta» y «Cambiar datos» para las de antes). En «Subir planilla» el resultado dice cuántos creó y cuántos cambió.
+- Queda un evento de auditoría con el resultado. La planilla queda «Deshecha», también en «Tus planillas anteriores» (en la ventana del listado, «Tus últimas planillas»), que tiene la columna «Planilla» («Subir planilla», o «Dar de alta» y «Cambiar datos» para las de antes). En «Subir planilla» el resultado dice cuántos creó y cuántos cambió.
 
 ## Cargar el stock contado (stock inicial)
 
-Se entra desde Productos › Planillas › «Cargar el stock» (`/Planillas/Stock`). Sirve para cargar el stock contado de muchos productos de una vez: por ejemplo el primer día, porque la importación de maestros y «Subir planilla» dejan el stock en 0 y sin stock no se vende.
+Se entra desde Inventario › Productos › «Importar / Exportar» › «Importar stock contado…», una ventana del listado (`/Planillas/Stock` lleva ahí). Sirve para cargar el stock contado de muchos productos de una vez: por ejemplo el primer día, porque la importación de maestros y «Subir planilla» dejan el stock en 0 y sin stock no se vende.
 
 - La planilla trae los productos **activos** de lo filtrado en el listado, con su stock de hoy. Se completa solo «Stock contado»: una cantidad entera, 0 o más (las ventas descuentan unidades enteras). Vacía, el stock no cambia.
 - **El ajuste es absoluto.** El producto queda con lo contado y el movimiento registra la diferencia (contado − actual), con el ajuste de stock de siempre (`MovimientoStockService.RegistrarAjusteAsync`, tipo Ajuste). Motivo: «Stock inicial por planilla, lote N».
@@ -93,11 +99,11 @@ Se entra desde Productos › Planillas › «Cargar el stock» (`/Planillas/Stoc
 | Cambiar precios de productos | Además, «Aplicar cambio» de Precios (`precios.apply`) |
 | Deshacer una planilla de precios de productos | Además, «Revertir cambio» de Precios (`precios.revert`), como revertir un cambio desde el Catálogo |
 | Planilla de una lista | Además, «Simular cambio» de Precios (`precios.simulate`). Aprobar, aplicar y revertir el lote se hacen en Cambios de precios, con sus permisos |
-| Ver el costo en «Bajar la lista» de productos | «Ver» de Precios (N-37) |
-| Subir planilla | «Ver» del maestro y «Planillas: subir planillas (crear o cambiar datos)» del maestro (`<maestro>.importar`; categorías y marcas usan `productos.importar`). Para crear, además «Crear» del maestro (`<maestro>.create`); para cambiar, «Exportar» del maestro (la planilla trae sus datos; categorías y marcas, el de Productos) y su permiso de edición (`clientes.edit`, `proveedores.update`, `productos.update`, `categorias.update` o `marcas.update`). Con uno solo de los dos, la tarjeta aparece y la fila que necesita el otro es un error de esa fila. Bajar la vacía pide poder crear; bajar lo filtrado, poder cambiar |
+| Ver el costo en la lista de productos para consultar («Exportar» sin el permiso de importar) | «Ver» de Precios (N-37) |
+| Subir planilla | «Ver» del maestro y «Planillas: subir planillas (crear o cambiar datos)» del maestro (`<maestro>.importar`; categorías y marcas usan `productos.importar`). Para crear, además «Crear» del maestro (`<maestro>.create`); para cambiar, «Exportar» del maestro (la planilla trae sus datos; categorías y marcas, el de Productos) y su permiso de edición (`clientes.edit`, `proveedores.update`, `productos.update`, `categorias.update` o `marcas.update`). Con uno solo de los dos, la ventana aparece y la fila que necesita el otro es un error de esa fila. Bajar la vacía pide poder crear; bajar lo filtrado, poder cambiar |
 | Deshacer «Subir planilla» | Si creó, «Eliminar» del maestro (`<maestro>.delete`); si cambió, los mismos permisos que para cambiar |
 | Ver, aplicar y deshacer las planillas «Dar de alta» y «Cambiar datos» de antes | Los de antes: «Crear» del maestro (y «Eliminar» para deshacer) en las de altas; la edición del maestro (y `precios.apply` si la planilla cambió importes) en las de «Cambiar datos» |
-| Cargar el stock contado y deshacerlo | Los del ajuste de stock de su pantalla: «Ver» y «Crear» de Movimientos de stock (`movimientos.view` y `movimientos.create`). La tarjeta aparece en las Planillas de productos para quien además puede entrar a ellas |
+| Cargar el stock contado y deshacerlo | Los del ajuste de stock de su pantalla: «Ver» y «Crear» de Movimientos de stock (`movimientos.view` y `movimientos.create`). «Importar stock contado…» aparece en «Importar / Exportar» de Productos, también para quien no exporta ni importa (por ejemplo, el Repositor) |
 
 - El permiso `importar` de Clientes, Proveedores y Productos se llamaba «Planillas: cambiar datos por planilla». Desde Q-43 se llama «Planillas: subir planillas (crear o cambiar datos)», porque también sirve para crear. La clave no cambió: los roles que lo tenían lo siguen teniendo, y el nombre nuevo se actualiza solo en las bases existentes al arrancar el ERP (el seeder actualiza el nombre de cada acción), sin migración.
 - Por defecto, `precios.importar` y el `importar` de los maestros lo tienen solo SuperAdmin y Administrador (D6). El Gerente no lo recibe (N-34): ve y baja productos (`productos.view` y `productos.export`, Q-13), pero no los edita.
@@ -135,13 +141,13 @@ Se entra desde Productos › Planillas › «Cargar el stock» (`/Planillas/Stoc
   - `AplicarPreciosPorPlanillaAsync` y `DeshacerPreciosPorPlanillaAsync` para la planilla de productos;
   - `CrearLoteDesdePlanillaAsync` para la de una lista.
 - `AplicarBatchAsync` y `RevertirBatchAsync` reconocen los productos agregados y quitados del lote. Los guardan en su `AlcanceJson`, así que no hace falta una migración.
-- `Controllers/PlanillasController.cs` (acciones `*Precios` y `*Lista`) y `Views/Planillas/Precios.cshtml`, `LotePrecios.cshtml`, `Lista.cshtml` y `LoteLista.cshtml`.
+- `Controllers/PlanillasController.cs` (acciones `*Precios` y `*Lista`), la ventana «Importar precios» de `PlanillasMenu` y `Views/Planillas/LotePrecios.cshtml`, `Lista.cshtml` y `LoteLista.cshtml`.
 - Las vistas previas son `ImportacionLote` de tipo `Precios` (4) y `PreciosLista` (5). Son valores nuevos del enum, sin migración.
 - «Subir planilla» (Q-43):
   - `Services/Planillas/PlanillaUnica.cs`: las columnas de cada maestro y su papel (Id, clave, se cambia, solo al crear, Estado, firma), tomadas de las de altas (`AltasPlanilla`) y de las que se cambian (`PlantillaCorreccion.CamposDatos`), sin copiarlas; el título y las instrucciones;
   - `PlanillaService.Unica.cs` (bajar, vista previa, aplicar, filas con error, deshacer) y `PlanillaUnicaModelos.cs`; el perfil `PerfilPlanilla.Unica` firma las filas con su propio propósito;
   - la vista previa es un `ImportacionLote` de tipo `Planilla` (8): un valor nuevo del enum, sin migración;
-  - `Views/Planillas/Index.cshtml` (la tarjeta, con el parcial `_PlanillaPasos`), `LotePlanilla.cshtml` (vista previa y resultado) y `wwwroot/js/planilla-archivo.js` (el error «Elegí el archivo de la planilla.» junto al campo);
+  - «Importar / Exportar» (2026-12-27): `ViewComponents/PlanillasMenuViewComponent.cs` y `Views/Shared/Components/PlanillasMenu/` (el menú, el «?» en `_Ayuda.cshtml` y las ventanas, con el parcial `_PlanillaPasos`), `wwwroot/js/planillas-menu.js` (los enlaces de Exportar toman el filtro cuando el listado filtra sin recargar) y `wwwroot/js/planilla-archivo.js` (el error «Elegí el archivo de la planilla.» junto al campo); `Views/Planillas/LotePlanilla.cshtml` (vista previa y resultado);
   - rutas: `Descargar` (lo filtrado, o con `vacia=true` la vacía), `Subir`, `Lote/{id}`, `Errores/{id}`, `Aplicar`, `Descartar` y `Deshacer`. Las cuatro últimas y `Lote` eligen por el tipo del lote, así siguen sirviendo para las planillas «Cambiar datos» de antes. `DescargarAlta` lleva a la vacía nueva y se quitó `SubirAlta`;
   - pruebas: `TheBuryProyect.Tests/Unit/PlanillaUnicaColumnasTests.cs`, `PlanillaUnicaAltasTests.cs` e `Integration/PlanillaUnica*Tests.cs` (vista previa, aplicar, deshacer y la medición con muchas filas, que corre con `QA_PLANILLA_UNICA_PERF=1`), y `PlanillasHttpTests.Subir.cs` por HTTP.
 - Altas y deshacer (T6), que «Subir planilla» reutiliza:

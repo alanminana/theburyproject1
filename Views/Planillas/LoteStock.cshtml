@@ -10,7 +10,7 @@
     var aCambiar = filas.ACambiar;
     var noSeAplican = filas.NoSeAplican;
     var deshecha = lote.Estado == EstadoImportacionLote.Deshecho;
-    ViewData["Title"] = "Planilla de stock";
+    ViewData["Title"] = "Importar stock contado";
     ViewData["ControladorDelMenu"] = PlanillasUi.ControladorDelListado(EntidadMaestra.Producto);
     ViewData["MetaDescription"] = "Qué stock carga una planilla antes de aplicarla, y su resultado.";
 
@@ -50,12 +50,12 @@
 <div id="planillas-lote-stock" class="erp-legible planillas-page">
     <header class="erp-encabezado">
         <div class="erp-encabezado__texto">
-            <h1 class="erp-encabezado__titulo">Planilla de stock</h1>
+            <h1 class="erp-encabezado__titulo">Importar stock contado</h1>
         </div>
         <div class="erp-encabezado__acciones">
-            <a class="btn-erp-ghost" asp-action="Stock">
+            <a class="btn-erp-ghost" href="@PlanillasUi.RutaDelListado(Url, EntidadMaestra.Producto)">
                 <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                Volver a cargar el stock
+                Volver a Productos
             </a>
         </div>
     </header>

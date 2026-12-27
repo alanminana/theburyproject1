@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.WebUtilities;
 using TheBuryProject.Filters;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
@@ -14,9 +13,11 @@ using TheBuryProject.ViewModels;
 namespace TheBuryProject.Controllers
 {
     /// <summary>
-    /// Planillas de un maestro (botón «Planillas» de Clientes, Proveedores, Inventario › Productos, Categorías y Marcas): bajar lo
-    /// filtrado en Excel o CSV y «Subir planilla», que crea lo que no existe y cambia lo que ya existe (Q-43; vista previa,
-    /// confirmación y aplicación todo junto o nada, ver <see cref="PlanillaService"/>).
+    /// Planillas de un maestro («Importar / Exportar» de Clientes, Proveedores, Inventario › Productos, Categorías y Marcas, el
+    /// ViewComponent <c>PlanillasMenu</c>): bajar lo filtrado en Excel o CSV e «Importar planilla», que crea lo que no existe y cambia
+    /// lo que ya existe (Q-43; vista previa, confirmación y aplicación todo junto o nada, ver <see cref="PlanillaService"/>). Las
+    /// ventanas para importar están en el listado: lo que se rechaza vuelve a él con la ventana abierta y el motivo junto al campo de
+    /// archivo; las vistas previas son páginas propias que vuelven al listado.
     /// <para>
     /// Los permisos dependen del maestro, así que cada acción los controla adentro: bajar exige verlo y su «Exportar»; «Subir
     /// planilla» exige verlo, «Planillas» de su módulo (<c>importar</c>) y su «Crear» o su permiso de edición (modificar exige además
@@ -43,12 +44,7 @@ namespace TheBuryProject.Controllers
     [Authorize]
     public class PlanillasController : Controller
     {
-        private const int PlanillasAnteriores = 10;
-
-        /// <summary>Clave de TempData del error del campo de archivo de «Subir planilla» (se muestra junto al campo).</summary>
-        public const string ErrorArchivo = "PlanillaErrorArchivo";
-
-        /// <summary>Se apretó «Subir planilla» sin elegir el archivo.</summary>
+        /// <summary>Se apretó «Subir y revisar» sin elegir el archivo.</summary>
         public const string MensajeSinArchivo = "Elegí el archivo de la planilla.";
 
         private readonly ListadosPlanillaService _listados;
@@ -62,37 +58,18 @@ namespace TheBuryProject.Controllers
             _auditoria = auditoria;
         }
 
+        /// <summary>
+        /// La pantalla «Planillas de …» de antes: ahora es «Importar / Exportar» del listado. Lleva al listado con el mismo filtro (los
+        /// enlaces guardados siguen andando); el listado muestra solo lo que el usuario puede usar.
+        /// </summary>
         [HttpGet]
-        public async Task<IActionResult> Index(EntidadMaestra entidad, FiltroPlanilla filtro, CancellationToken ct = default)
+        public IActionResult Index(EntidadMaestra entidad, FiltroPlanilla filtro)
         {
             if (!PlanillasUi.SeBajan.Contains(entidad))
                 return NotFound();
             if (!PlanillasUi.PuedeEntrar(User, entidad))
                 return Forbid();
-            var puedeCrear = PlanillasUi.PuedeDarDeAlta(User, entidad);
-            var puedeModificar = PlanillasUi.PuedeModificar(User, entidad);
-            // D5: con la dolarización activa los productos no se crean por planilla (sí se cambian); la pantalla lo dice antes de bajarla.
-            ViewData["AltaDolarizada"] = puedeCrear && entidad == EntidadMaestra.Producto && await _planillas.DolarizadoAsync(ct);
-
-            return View(new PlanillasViewModel
-            {
-                Entidad = entidad,
-                Ruta = filtro.Ruta(entidad),
-                Filtrado = filtro.Descripcion(entidad),
-                Registros = await _listados.ContarAsync(entidad, filtro),
-                PuedeBajar = PuedeBajar(entidad),
-                PuedeSubir = puedeCrear || puedeModificar,
-                PuedeCrear = puedeCrear,
-                PuedeModificar = puedeModificar,
-                Columnas = puedeModificar ? PerfilPlanilla.Unica.Campos(entidad).Select(c => c.Encabezado).ToList() : [],
-                ObligatoriasAlCrear = puedeCrear
-                    ? PlanillaUnica.Columnas(entidad).Where(c => c.ObligatoriaAlCrear).Select(c => c.Encabezado).ToList()
-                    : [],
-                Anteriores = await _planillas.UltimasDelMaestroAsync(entidad, User.Identity?.Name, cambiarDatos: PuedeCambiar(entidad),
-                    altas: puedeCrear, subir: puedeCrear || puedeModificar, PlanillasAnteriores, ct),
-                VolverUrl = Volver(entidad, filtro),
-                VolverTexto = Listado(entidad),
-            });
+            return Redirect(PlanillasUi.RutaDelListado(Url, entidad, filtro.Ruta(entidad)));
         }
 
         /// <summary>Lo filtrado, con las columnas del listado, para consultar (no se vuelve a subir).</summary>
@@ -109,16 +86,16 @@ namespace TheBuryProject.Controllers
             var (contenido, total) = await _listados.ListadoAsync(entidad, filtro, verCosto: PlanillasUi.PuedeVerCosto(User));
             if (contenido == null)
             {
-                TempData["Error"] = $"Lo filtrado tiene {total:N0} registros y se pueden bajar hasta {ListadosPlanillaService.MaximoListado:N0} "
-                    + "de una vez: filtrá el listado antes de bajarlo.";
-                return RedirectToAction(nameof(Index), Ruta(entidad, filtro));
+                TempData["Error"] = $"Lo filtrado tiene {total:N0} registros y se pueden exportar hasta {ListadosPlanillaService.MaximoListado:N0} "
+                    + "de una vez: filtrá la lista antes de exportarla.";
+                return AlListado(entidad, filtro);
             }
 
             var archivo = await EscritorPlanilla.EscribirAsync(formato, Archivo(entidad, "lista"), contenido, ct);
             if (archivo == null)
             {
                 TempData["Error"] = EscritorPlanilla.SinTurno;
-                return RedirectToAction(nameof(Index), Ruta(entidad, filtro));
+                return AlListado(entidad, filtro);
             }
             var (modulo, _) = PlanillasUi.PermisoExportar(entidad);
             await _auditoria.RegistrarEventoAsync(modulo, "export", entidad.ToString(), Detalle("Bajó la lista", total, entidad, filtro, formato));
@@ -154,8 +131,8 @@ namespace TheBuryProject.Controllers
                 {
                     TempData["Error"] = total == 0
                         ? $"No hay {CalidadDatosUi.Plural(entidad).ToLowerInvariant()} en lo filtrado."
-                        : $"Lo filtrado tiene {total:N0} registros y la planilla admite hasta {PlanillaService.MaximoFilas:N0}: filtrá el listado antes de descargarla.";
-                    return RedirectToAction(nameof(Index), Ruta(entidad, filtro));
+                        : $"Lo filtrado tiene {total:N0} registros y la planilla admite hasta {PlanillaService.MaximoFilas:N0}: filtrá la lista antes de exportarla.";
+                    return AlListado(entidad, filtro);
                 }
                 contenido = await _planillas.ArmarUnicaAsync(entidad, ids, vacia: false, ct);
             }
@@ -164,7 +141,7 @@ namespace TheBuryProject.Controllers
             if (archivo == null)
             {
                 TempData["Error"] = EscritorPlanilla.SinTurno;
-                return RedirectToAction(nameof(Index), Ruta(entidad, filtro));
+                return AlListado(entidad, filtro);
             }
             if (!vacia)
             {
@@ -186,21 +163,15 @@ namespace TheBuryProject.Controllers
                 return NotFound();
             if (!PlanillasUi.PuedeSubir(User, entidad))
                 return Forbid();
+            // Sin archivo (sin JavaScript, o si el navegador no lo frenó) o con la planilla rechazada: al listado, con la ventana abierta.
             if (archivo == null || archivo.Length == 0)
-            {
-                // Junto al campo de archivo (sin JavaScript, o si el navegador no lo frenó).
-                TempData[ErrorArchivo] = MensajeSinArchivo;
-                return RedirectToAction(nameof(Index), new { entidad });
-            }
+                return Rechazada(entidad, PlanillasUi.VentanaImportar, MensajeSinArchivo);
 
             await using var contenido = archivo.OpenReadStream();
             var (loteId, error) = await _planillas.PrepararUnicaAsync(entidad, archivo.FileName, contenido, User.Identity?.Name,
                 PlanillasUi.PermisosUnica(User, entidad), ct);
             if (loteId == null)
-            {
-                TempData["Error"] = error;
-                return RedirectToAction(nameof(Index), new { entidad });
-            }
+                return Rechazada(entidad, PlanillasUi.VentanaImportar, error);
             return RedirectToAction(nameof(Lote), new { id = loteId });
         }
 
@@ -308,7 +279,7 @@ namespace TheBuryProject.Controllers
                 TempData["Success"] = unica ? "Se descartó la planilla: no se creó ni se cambió nada." : "Se descartó la planilla: no se cambió ningún dato.";
             else
                 TempData["Error"] = unica ? PrecioService.MensajePlanillaYaUsada : "Esta vista previa ya se aplicó o se descartó.";
-            return RedirectToAction(nameof(Index), new { entidad });
+            return Redirect(PlanillasUi.RutaDelListado(Url, entidad));
         }
 
         /// <summary>
@@ -424,7 +395,7 @@ namespace TheBuryProject.Controllers
                 TempData["Success"] = "Se descartó la planilla: no se creó nada.";
             else
                 TempData["Error"] = PrecioService.MensajePlanillaYaUsada;
-            return RedirectToAction(nameof(Index), new { entidad = previa.Entidad });
+            return Redirect(PlanillasUi.RutaDelListado(Url, previa.Entidad));
         }
 
         /// <summary>PLA-004 (Q-14): da de baja lo que creó una planilla de altas, todo junto o nada.</summary>
@@ -447,23 +418,18 @@ namespace TheBuryProject.Controllers
         // bajar productos, ver el costo (precios.view) y aplicar precios (precios.apply). D5: con la dolarización activa la
         // planilla en pesos no se ofrece y el servidor la rechaza.
 
-        /// <summary>«Cambiar precios con una planilla»: lo filtrado en el listado de productos.</summary>
+        /// <summary>
+        /// La pantalla «Cambiar precios de productos» de antes: ahora es la ventana «Importar precios» del listado de productos. Lleva al
+        /// listado con el mismo filtro y la ventana abierta (los enlaces guardados siguen andando).
+        /// </summary>
         [HttpGet]
         [PermisoRequerido(Modulo = ModuloPrecios, Accion = AccionPlanillas)]
-        public async Task<IActionResult> Precios(FiltroPlanilla filtro, CancellationToken ct = default)
+        public IActionResult Precios(FiltroPlanilla filtro)
         {
             if (!PlanillasUi.PuedeCambiarPrecios(User))
                 return Forbid();
-
-            return View(new PlanillaPreciosViewModel
-            {
-                Ruta = filtro.Ruta(EntidadMaestra.Producto),
-                Filtrado = filtro.Descripcion(EntidadMaestra.Producto),
-                Registros = await _listados.ContarAsync(EntidadMaestra.Producto, filtro),
-                Dolarizado = await _planillas.DolarizadoAsync(ct),
-                Anteriores = await _planillas.UltimasPreciosAsync(User.Identity?.Name, PlanillasAnteriores, ct),
-                VolverUrl = QueryHelpers.AddQueryString(Url.Action(nameof(Index))!, Ruta(EntidadMaestra.Producto, filtro)),
-            });
+            TempData[PlanillasUi.ClaveVentana] = PlanillasUi.Ventana(PlanillasUi.VentanaPrecios, EntidadMaestra.Producto);
+            return AlListado(EntidadMaestra.Producto, filtro);
         }
 
         /// <summary>La planilla de precios de lo filtrado (firmada fila por fila), para completar y subir.</summary>
@@ -476,11 +442,10 @@ namespace TheBuryProject.Controllers
                 return NotFound();
             if (!PlanillasUi.PuedeCambiarPrecios(User))
                 return Forbid();
-            var ruta = filtro.Ruta(EntidadMaestra.Producto);
             if (await _planillas.DolarizadoAsync(ct))
             {
                 TempData["Error"] = PrecioService.MensajePlanillaDolarizada;
-                return RedirectToAction(nameof(Precios), ruta);
+                return AlListado(EntidadMaestra.Producto, filtro);
             }
 
             var (ids, total) = await _listados.IdsAsync(EntidadMaestra.Producto, filtro, PlanillaService.MaximoFilas);
@@ -488,8 +453,8 @@ namespace TheBuryProject.Controllers
             {
                 TempData["Error"] = total == 0
                     ? "No hay productos en lo filtrado."
-                    : $"Lo filtrado tiene {total:N0} productos y la planilla admite hasta {PlanillaService.MaximoFilas:N0}: filtrá el listado antes de descargarla.";
-                return RedirectToAction(nameof(Precios), ruta);
+                    : $"Lo filtrado tiene {total:N0} productos y la planilla admite hasta {PlanillaService.MaximoFilas:N0}: filtrá la lista antes de bajarla.";
+                return AlListado(EntidadMaestra.Producto, filtro);
             }
 
             var contenido = await _planillas.ArmarPreciosAsync(ids, ct);
@@ -497,7 +462,7 @@ namespace TheBuryProject.Controllers
             if (archivo == null)
             {
                 TempData["Error"] = EscritorPlanilla.SinTurno;
-                return RedirectToAction(nameof(Precios), ruta);
+                return AlListado(EntidadMaestra.Producto, filtro);
             }
             await _auditoria.RegistrarEventoAsync(ModuloPrecios, "export", nameof(EntidadMaestra.Producto),
                 Detalle("Descargó la planilla de precios", contenido.Filas.Count, EntidadMaestra.Producto, filtro, formato));
@@ -515,18 +480,12 @@ namespace TheBuryProject.Controllers
             if (!PlanillasUi.PuedeCambiarPrecios(User))
                 return Forbid();
             if (archivo == null || archivo.Length == 0)
-            {
-                TempData["Error"] = "Elegí el archivo de la planilla.";
-                return RedirectToAction(nameof(Precios));
-            }
+                return Rechazada(EntidadMaestra.Producto, PlanillasUi.VentanaPrecios, MensajeSinArchivo);
 
             await using var contenido = archivo.OpenReadStream();
             var (loteId, error) = await _planillas.PrepararPreciosAsync(archivo.FileName, contenido, User.Identity?.Name, ct);
             if (loteId == null)
-            {
-                TempData["Error"] = error;
-                return RedirectToAction(nameof(Precios));
-            }
+                return Rechazada(EntidadMaestra.Producto, PlanillasUi.VentanaPrecios, error);
             return RedirectToAction(nameof(LotePrecios), new { id = loteId });
         }
 
@@ -590,7 +549,7 @@ namespace TheBuryProject.Controllers
                 TempData["Success"] = "Se descartó la planilla: no se cambió ningún precio.";
             else
                 TempData["Error"] = PrecioService.MensajePlanillaYaUsada;
-            return RedirectToAction(nameof(Precios));
+            return Redirect(PlanillasUi.RutaDelListado(Url, EntidadMaestra.Producto));
         }
 
         // ---- PLA-002: precios de una lista --------------------------------------------------------------------------------
@@ -739,27 +698,18 @@ namespace TheBuryProject.Controllers
         // Es el ajuste de stock de muchos productos: exige lo mismo que el ajuste de MovimientoStock, «Crear» de Movimientos de stock
         // con el atributo y «Ver» adentro (PlanillasUi.PuedeCargarStock). Deshacer es otro ajuste: el mismo permiso.
 
-        /// <summary>«Cargar el stock contado»: los productos activos de lo filtrado en el listado de productos.</summary>
+        /// <summary>
+        /// La pantalla «Cargar el stock contado» de antes: ahora es la ventana «Importar stock contado» del listado de productos. Lleva
+        /// al listado con el mismo filtro y la ventana abierta (los enlaces guardados siguen andando).
+        /// </summary>
         [HttpGet]
         [PermisoRequerido(Modulo = ModuloStock, Accion = AccionAjusteStock)]
-        public async Task<IActionResult> Stock(FiltroPlanilla filtro, CancellationToken ct = default)
+        public IActionResult Stock(FiltroPlanilla filtro)
         {
             if (!PlanillasUi.PuedeCargarStock(User))
                 return Forbid();
-            filtro.Estado = EstadoActividadListado.Activos;
-            var conPlanillas = PlanillasUi.PuedeEntrar(User, EntidadMaestra.Producto);
-
-            return View(new PlanillaStockViewModel
-            {
-                Ruta = filtro.Ruta(EntidadMaestra.Producto),
-                Filtrado = filtro.Descripcion(EntidadMaestra.Producto),
-                Registros = await _listados.ContarAsync(EntidadMaestra.Producto, filtro),
-                Anteriores = await _planillas.UltimasStockAsync(User.Identity?.Name, PlanillasAnteriores, ct),
-                VolverUrl = conPlanillas
-                    ? QueryHelpers.AddQueryString(Url.Action(nameof(Index))!, Ruta(EntidadMaestra.Producto, filtro))
-                    : Url.Action("Index", "MovimientoStock")!,
-                VolverTexto = conPlanillas ? "Volver a las planillas" : "Volver a Movimientos de stock",
-            });
+            TempData[PlanillasUi.ClaveVentana] = PlanillasUi.Ventana(PlanillasUi.VentanaStock, EntidadMaestra.Producto);
+            return AlListado(EntidadMaestra.Producto, filtro);
         }
 
         /// <summary>La planilla de stock de lo filtrado (solo activos, firmada fila por fila), para completar y subir.</summary>
@@ -772,17 +722,18 @@ namespace TheBuryProject.Controllers
                 return NotFound();
             if (!PlanillasUi.PuedeCargarStock(User))
                 return Forbid();
-            filtro.Estado = EstadoActividadListado.Activos;
+            // Vuelve al listado tal como estaba; la planilla trae solo los activos de lo filtrado.
             var ruta = filtro.Ruta(EntidadMaestra.Producto);
+            filtro.Estado = EstadoActividadListado.Activos;
 
             var (ids, total) = await _listados.IdsAsync(EntidadMaestra.Producto, filtro, PlanillaService.MaximoFilas);
             if (total == 0 || total > PlanillaService.MaximoFilas)
             {
                 TempData["Error"] = total == 0
                     ? "No hay productos activos en lo filtrado."
-                    : $"Lo filtrado tiene {total:N0} productos y la planilla admite hasta {PlanillaService.MaximoFilas:N0}: filtrá el listado "
-                      + "(por ejemplo, por categoría) antes de descargarla.";
-                return RedirectToAction(nameof(Stock), ruta);
+                    : $"Lo filtrado tiene {total:N0} productos y la planilla admite hasta {PlanillaService.MaximoFilas:N0}: filtrá la lista "
+                      + "(por ejemplo, por categoría) antes de bajarla.";
+                return Redirect(PlanillasUi.RutaDelListado(Url, EntidadMaestra.Producto, ruta));
             }
 
             var contenido = await _planillas.ArmarStockAsync(ids, ct);
@@ -790,7 +741,7 @@ namespace TheBuryProject.Controllers
             if (archivo == null)
             {
                 TempData["Error"] = EscritorPlanilla.SinTurno;
-                return RedirectToAction(nameof(Stock), ruta);
+                return Redirect(PlanillasUi.RutaDelListado(Url, EntidadMaestra.Producto, ruta));
             }
             await _auditoria.RegistrarEventoAsync(ModuloStock, "export", nameof(EntidadMaestra.Producto),
                 Detalle("Descargó la planilla de stock", contenido.Filas.Count, EntidadMaestra.Producto, filtro, formato));
@@ -808,18 +759,12 @@ namespace TheBuryProject.Controllers
             if (!PlanillasUi.PuedeCargarStock(User))
                 return Forbid();
             if (archivo == null || archivo.Length == 0)
-            {
-                TempData["Error"] = "Elegí el archivo de la planilla.";
-                return RedirectToAction(nameof(Stock));
-            }
+                return Rechazada(EntidadMaestra.Producto, PlanillasUi.VentanaStock, MensajeSinArchivo);
 
             await using var contenido = archivo.OpenReadStream();
             var (loteId, error) = await _planillas.PrepararStockAsync(archivo.FileName, contenido, User.Identity?.Name, ct);
             if (loteId == null)
-            {
-                TempData["Error"] = error;
-                return RedirectToAction(nameof(Stock));
-            }
+                return Rechazada(EntidadMaestra.Producto, PlanillasUi.VentanaStock, error);
             return RedirectToAction(nameof(LoteStock), new { id = loteId });
         }
 
@@ -895,7 +840,7 @@ namespace TheBuryProject.Controllers
                 TempData["Success"] = "Se descartó la planilla: no se cargó ningún stock.";
             else
                 TempData["Error"] = PrecioService.MensajePlanillaYaUsada;
-            return RedirectToAction(nameof(Stock));
+            return Redirect(PlanillasUi.RutaDelListado(Url, EntidadMaestra.Producto));
         }
 
         private const string ModuloPrecios = "precios";
@@ -937,8 +882,20 @@ namespace TheBuryProject.Controllers
             return partes.Count == 0 ? "no se creó ni se cambió nada" : string.Join(" y ", partes);
         }
 
-        private static Dictionary<string, string?> Ruta(EntidadMaestra entidad, FiltroPlanilla filtro) =>
-            new(filtro.Ruta(entidad)) { ["entidad"] = entidad.ToString() };
+        /// <summary>Al listado del maestro, con el filtro que tenía (lo que se bajaba no se pudo bajar: el motivo va en TempData).</summary>
+        private RedirectResult AlListado(EntidadMaestra entidad, FiltroPlanilla filtro) =>
+            Redirect(PlanillasUi.RutaDelListado(Url, entidad, filtro.Ruta(entidad)));
+
+        /// <summary>
+        /// La planilla subida se rechazó: al listado del maestro, con la ventana de donde se subió abierta y el motivo junto a su campo de
+        /// archivo (el POST no trae el filtro del listado, así que vuelve sin filtro).
+        /// </summary>
+        private RedirectResult Rechazada(EntidadMaestra entidad, string ventana, string? motivo)
+        {
+            TempData[PlanillasUi.ClaveVentana] = PlanillasUi.Ventana(ventana, entidad);
+            TempData[PlanillasUi.ErrorArchivo] = motivo;
+            return Redirect(PlanillasUi.RutaDelListado(Url, entidad));
+        }
 
         /// <summary>Qué se bajó, para la auditoría: cantidad, filtro en palabras y formato (sin el texto buscado ni datos personales).</summary>
         private static string Detalle(string que, int cantidad, EntidadMaestra entidad, FiltroPlanilla filtro, FormatoPlanilla formato)
@@ -951,29 +908,5 @@ namespace TheBuryProject.Controllers
 
         private static string Archivo(EntidadMaestra entidad, string que) =>
             $"{CalidadDatosUi.Plural(entidad).ToLowerInvariant().Replace('í', 'i')}-{que}";
-
-        private static string Listado(EntidadMaestra entidad) => entidad switch
-        {
-            EntidadMaestra.Cliente => "Clientes",
-            EntidadMaestra.Proveedor => "Proveedores",
-            EntidadMaestra.Categoria => "Categorías",
-            EntidadMaestra.Marca => "Marcas",
-            _ => "Productos",
-        };
-
-        /// <summary>El listado de donde se vino, con el mismo filtro.</summary>
-        private string Volver(EntidadMaestra entidad, FiltroPlanilla filtro)
-        {
-            var ruta = filtro.Ruta(entidad);
-            var solapa = entidad switch
-            {
-                EntidadMaestra.Categoria => "categorias",
-                EntidadMaestra.Marca => "marcas",
-                _ => null,
-            };
-            if (solapa != null)
-                ruta["tab"] = solapa;
-            return QueryHelpers.AddQueryString(Url.Action("Index", PlanillasUi.ControladorDelListado(entidad))!, ruta);
-        }
     }
 }

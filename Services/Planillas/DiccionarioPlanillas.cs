@@ -31,9 +31,9 @@ namespace TheBuryProject.Services.Planillas
             md.Append("quitan ni mueven columnas. Los importes van con coma decimal y 2 decimales como máximo (no se redondea); las fechas, ");
             md.Append("día/mes/año. En Excel, las hojas «Instrucciones» y «Listas válidas» salen de estas mismas definiciones.\n");
 
-            md.Append("\n## Subir planilla (crear o cambiar)\n\n");
-            md.Append("Planillas de cada maestro › «Subir planilla»: una sola planilla que **crea lo que no existe y cambia lo que ya existe**. ");
-            md.Append("Se baja con lo filtrado (para cambiar; también se pueden sumar filas nuevas) o vacía (para cargar registros nuevos). ");
+            md.Append("\n## Importar planilla (crear o cambiar)\n\n");
+            md.Append("«Importar / Exportar» de cada listado › «Importar planilla»: una sola planilla que **crea lo que no existe y cambia lo que ya existe**. ");
+            md.Append("Se baja con lo filtrado («Exportar», para cambiar; también se pueden sumar filas nuevas) o vacía (para cargar registros nuevos). ");
             md.Append("Antes de aplicarla se ve qué pasa con cada fila, y se aplica toda junta o nada.\n\n");
             md.Append("Cada fila se identifica así, en este orden:\n\n");
             md.Append($"1. Con «Id» y su «{PerfilPlanilla.EncabezadoControl}» tal como se bajaron: cambia ese registro.\n");
@@ -63,7 +63,7 @@ namespace TheBuryProject.Services.Planillas
                 }));
             }
 
-            md.Append("\n## Cambiar precios de productos\n\nPlanillas de productos › «Cambiar precios»: el costo con IVA y el precio de venta base, todo junto o nada.\n\n");
+            md.Append($"\n## Cambiar precios de productos\n\n{PlanillasUi.DondeSeImporta(EntidadMaestra.Producto, "Importar precios")}: el costo con IVA y el precio de venta base, todo junto o nada.\n\n");
             md.Append("En «Obligatoria»: *Referencia* es una columna que trae el ERP y no se cambia; *No (vacía: no cambia)* es una columna que ");
             md.Append("se puede cambiar y, vacía, deja el dato como está; *Sí, tal como se bajó* es la firma de la fila. Lo mismo en la planilla ");
             md.Append("de una lista y en la del stock.\n");
@@ -74,7 +74,7 @@ namespace TheBuryProject.Services.Planillas
             Seccion(md, null, PlanillaService.ColumnasLista.Select(c => Fila(
                 c, Formato(c.Tipo), c.Lista == null ? string.Empty : Valores(c.Lista, siNo.ValoresLista(c.Lista, new ContextoCorreccion())))));
 
-            md.Append("\n## Cargar el stock contado\n\nPlanillas de productos › «Cargar el stock»: el stock contado de los productos activos. ");
+            md.Append($"\n## Cargar el stock contado\n\n{PlanillasUi.DondeSeImporta(EntidadMaestra.Producto, "Importar stock contado")}: el stock contado de los productos activos. ");
             md.Append("El producto queda con lo contado y la diferencia se registra como un ajuste de stock, fila por fila.\n");
             Seccion(md, null, PlanillaService.ColumnasStock.Select(c => Fila(c, Formato(c.Tipo), string.Empty)));
             return md.ToString();

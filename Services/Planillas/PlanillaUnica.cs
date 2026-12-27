@@ -118,7 +118,8 @@ namespace TheBuryProject.Services.Planillas
                 "3. No agregues, quites ni muevas columnas, y no cambies el Id ni «Control». Para sumar registros, escribilos en filas nuevas, "
                 + "con el Id vacío. Podés borrar las filas que no vas a cambiar.",
                 "4. Las columnas «solo al crear» no cambian lo que ya existe. El stock nunca se carga con esta planilla.",
-                "5. Guardá el archivo (Excel o CSV) y subilo en la misma pantalla. Vas a ver qué se crea y qué cambia: se aplica todo junto o nada.",
+                $"5. Guardá el archivo (Excel o CSV) y subilo desde {PlanillasUi.DondeSeImporta(entidad)}. Vas a ver qué se crea y qué "
+                + "cambia: se aplica todo junto o nada.",
                 "6. Si alguien cambió un registro después de que descargaste la planilla, esa fila no se aplica: descargala de nuevo.",
             };
             pasos.Add(entidad switch

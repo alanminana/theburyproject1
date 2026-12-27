@@ -1,6 +1,6 @@
 # STATE — estado vigente para el coordinador (Codex)
 
-Última actualización: 2026-12-27 (planilla única fusionada por #453 y `actualizar.sh` por #454, `main` = `8594eadc`; antes, cierre integral: #442 a #449 fusionadas, `main` = `b7170f1b`; base local reimportada y planilla de stock; dos entornos y tiempo de pruebas en las directivas; lo viejo retirado; plan en `D:\tmp\cierre-integral-20261225\plan-consolidacion.md`, fuera del repositorio)
+Última actualización: 2026-12-27 (planilla única fusionada por #453, `actualizar.sh` por #454 a #458, `main` = `b23c5b12`; «Importar / Exportar» en los listados, tanda `task/planillas-menu`; antes, cierre integral: #442 a #449 fusionadas, `main` = `b7170f1b`; base local reimportada y planilla de stock; dos entornos y tiempo de pruebas en las directivas; lo viejo retirado; plan en `D:\tmp\cierre-integral-20261225\plan-consolidacion.md`, fuera del repositorio)
 Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHub antes de actuar (comandos al final).
 
 ## 1. Reglas vigentes (no negociables)
@@ -112,6 +112,12 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
     - el límite de GitHub lo gastó otro equipo de la red: el aviso dice desde qué hora reintentar (`x-ratelimit-reset`);
     - cada actualización dejaba unos 290 MB de imagen y más de 1 GB de caché de compilación (6,6 GB tras 4 compilaciones): ahora borra
       las imágenes del ERP salvo la instalada y la anterior y deja la caché en 3 GB.
+    Fusionada por #458 (`b23c5b12`).
+  - Tanda `task/planillas-menu` (pedido del propietario: las páginas «Planillas de …» le parecían feas; eligió las cuatro opciones
+    recomendadas): en Clientes, Proveedores y el Catálogo, el botón «Planillas» pasa a ser «Importar / Exportar» con un «?». Exportar
+    baja lo filtrado en la planilla que se vuelve a subir (sin el permiso de importar, la lista para consultar); importar, precios y
+    stock contado son ventanas del listado; las vistas previas siguen y vuelven al listado. `Planillas/Index`, `Precios` y `Stock`
+    solo redirigen. Detalle en el historial de STATUS («Importar / Exportar desde el listado»). Falta la aceptación del propietario.
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 

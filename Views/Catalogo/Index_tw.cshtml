@@ -25,6 +25,7 @@
     <link rel="stylesheet" href="~/css/erp-tabla-columnas.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/horizontal-scroll-affordance.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/catalogo-module.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/planillas.css" asp-append-version="true" />
 }
 
 <div class="erp-page-shell inv-page">
@@ -84,7 +85,7 @@
                         <span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span>
                         Unidades físicas
                     </a>
-                    @await Html.PartialAsync("_PlanillasBoton", new PlanillasBotonVista(EntidadMaestra.Producto, "inv-btn inv-btn--ghost"))
+                    @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Producto, clase = "inv-btn inv-btn--ghost" })
                     @if (User.TienePermiso("precios", "simulate"))
                     {
                         <button type="button" id="btn-ajuste-masivo" data-catalogo-modal-open="precio" class="inv-btn inv-btn--ghost">

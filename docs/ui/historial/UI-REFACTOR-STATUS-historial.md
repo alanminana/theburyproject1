@@ -4746,3 +4746,63 @@ Rama `task/planilla-unica`, sin fusionar. Decisión Q-43 de `docs/cierre-final/d
 - La medición en SQL Server.
 - La prueba con un lector de pantalla real.
 - La decisión sobre los clientes sin documento.
+
+## Planillas — «Importar / Exportar» desde el listado (2026-12-27)
+
+Rama `task/planillas-menu`. El propietario pidió quitar las páginas «Planillas de …», que le resultaban feas y poco amigables, y resolver todo desde el listado: un desplegable con importar y exportar, y un «?» con la explicación. Eligió las cuatro opciones recomendadas:
+- un desplegable «Importar / Exportar ▾» con un «?» al lado;
+- Exportar baja lo filtrado en la planilla que se vuelve a subir, y quien no puede importar baja la lista para consultar;
+- la vista previa sigue siendo una página y vuelve al listado;
+- en Productos, precios y stock contado pasan a ser ventanas.
+
+**Pantallas.**
+- Clientes, Proveedores y el Catálogo (Productos, Categorías y Marcas): donde estaba el botón «Planillas» va el ViewComponent `PlanillasMenu`, que reemplaza a `_PlanillasBoton`. Tiene tres partes:
+  - el menú (`.erp-menu[popover]`) con «Exportar a Excel», «Exportar en CSV», «Importar planilla…» y, en Productos, «Importar precios…» e «Importar stock contado…»;
+  - el «?», con lo que el usuario puede hacer: exportar, las columnas que cambian y las obligatorias al crear, precios y stock;
+  - las ventanas para importar, con los tres pasos en modo compacto, «Tus últimas planillas» en un `<details>` y «Subir y revisar» en el pie.
+- Un error al subir (sin archivo o planilla rechazada) vuelve al listado con esa ventana abierta y el mensaje junto al campo, con `aria-invalid`, `aria-describedby` y el foco en el campo. Un error al bajar vuelve al listado con su filtro y el aviso de error.
+- Se retiraron las vistas `Planillas/Index`, `Precios` y `Stock`. Sus direcciones redirigen al listado con el filtro; Precios y Stock conservan su permiso y abren su ventana, así los enlaces guardados siguen andando.
+- Vistas previas (`Lote`, `LotePlanilla`, `LoteAlta`, `LotePrecios`, `LoteStock`):
+  - «Volver a Clientes | Proveedores | Productos | Categorías | Marcas» lleva al listado;
+  - el título pasa a «Importar {plural}», «Importar precios» o «Importar stock contado»;
+  - Descartar vuelve al listado.
+- Los textos que nombraban la pantalla vieja (mensajes de rechazo, hoja «Instrucciones», auditoría de precios y diccionario de columnas) dicen el camino nuevo, por ejemplo «Clientes › Importar / Exportar › Importar planilla».
+
+**Compartido (REGISTRY).**
+- `PlanillasMenu` (nuevo, canónico) y `planillas-menu.js`. Este script pone al día todos los enlaces con `data-planillas-filtro` cuando el listado filtra sin recargar, y reemplaza las copias de `inventario-productos.js` y `proveedor-index.js`.
+- `_PlanillaPasos` suma `AyudaId` y `FiltroDeLaDescarga`, y `_PlanillasAnteriores` suma `Id` y `EnVentana`. `_PlanillasBoton` se retiró.
+- `planillas.css` suma:
+  - `planillas-acciones`;
+  - `planillas-ventana`;
+  - `planillas-ayuda`;
+  - `planillas-ultimas`.
+- En el teléfono:
+  - `proveedor-module.css`: el par ocupa el renglón;
+  - `cliente-module.css`: el par crece como los demás botones;
+  - `inventario-pantallas.css`: el par va en su propio renglón y `grid-auto-flow: dense` sube el botón siguiente.
+- La ayuda «?» enfoca su título al abrir (`tabindex="-1" autofocus`, como Cotización y Devolución). Con el foco en «Entendido», en el pie fijo, el navegador bajaba hasta el final.
+
+**Validación.**
+- Pruebas por clase, todas correctas:
+  - Planillas, stock, vista previa, diccionario y Calidad › Corrección: 84;
+  - `Unit`, `Architecture` y los contratos de autorización, CSP y landmarks: 4.415.
+- Harness `e2e-js` entero, con el control del registro: 575. Se sumó `planillas-menu.spec.js`, con 3 pruebas.
+- `css:build` y `css:check`: correctos.
+- QA en navegador sobre una previsualización temporal con base sintética, con 0 errores de consola y sin desborde:
+  - a 1366 y 390: los cinco listados con el menú, el «?» y cada ventana (importar, precios y stock), y el error sin archivo que vuelve a abrir la ventana;
+  - a 768 y 1920: la barra con el menú abierto;
+  - el recorrido completo en Clientes: exportar lo filtrado en CSV, cambiar un teléfono, importar, vista previa, aplicar, deshacer, «Volver a Clientes» y «Tus últimas planillas»;
+  - el filtro sin recargar en Productos: Exportar y Precios toman la búsqueda;
+  - el teclado: Enter abre, Tab entra en las opciones y Escape cierra y devuelve el foco;
+  - los roles: el gerente exporta la lista de consulta (`Bajar`) y en Productos ve también el stock; el vendedor y el cajero no ven el menú;
+  - la ventana de precios con la dolarización activa, a 1366 y 390.
+
+**No validado en navegador.**
+- El rechazo de una planilla de otro maestro o de la de antes: lo cubren las pruebas HTTP, con el mismo camino que el error sin archivo.
+- Descartar desde la vista previa (el redireccionamiento lo cubre una prueba HTTP).
+- Un usuario que solo puede crear (sin exportar): lo cubren las pruebas HTTP.
+- En el Chromium sin interfaz, el botón del archivo dice «Choose File»; en un Chrome en castellano sale en castellano.
+
+**Observación (componente compartido, sin cambio).** `.erp-menu` se ubica en el evento `toggle`, que llega justo después de abrir. Una captura tomada en el mismo instante lo muestra arriba a la izquierda; a los pocos milisegundos ya está junto al botón. Es así en todos los menús del ERP.
+
+**Pendiente.** La aceptación del propietario y la prueba con un lector de pantalla real.

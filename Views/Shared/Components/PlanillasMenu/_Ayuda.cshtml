@@ -1,0 +1,150 @@
+@model PlanillasMenuVista
+@* Ventana «?» de «Importar / Exportar»: cómo se exporta y cómo se importa cada planilla, solo lo que el usuario puede hacer. Se abre
+   desde el botón «?» y desde «¿Qué columnas?» de cada ventana para importar (encima de ella). *@
+@using TheBuryProject.Services.Planillas
+@{
+    var plural = CalidadDatosUi.Plural(Model.Entidad).ToLowerInvariant();
+    string Segun(string masculino, string femenino) => CalidadDatosUi.Concordar(Model.Entidad, masculino, femenino);
+    var ayudaId = $"planillas-ayuda-{Model.Sufijo}";
+    var loQueSeVe = Model.LlevaFiltro ? "lo que ves en la lista" : $"{Segun("todos", "todas")} {Segun("los", "las")} {plural}";
+    var maximo = PlanillaService.MaximoFilas.ToString("N0");
+}
+
+<dialog id="@ayudaId" class="erp-dialogo erp-legible planillas-ventana planillas-ayuda" aria-labelledby="@ayudaId-titulo">
+    @* El foco va al título: en el pie fijo, el navegador bajaría hasta el final y no se vería el principio. *@
+    <h2 id="@ayudaId-titulo" class="erp-dialogo__titulo" tabindex="-1" autofocus>Cómo importar y exportar @plural</h2>
+    <div class="erp-dialogo__cuerpo">
+        @if (Model.Exporta)
+        {
+            <section aria-labelledby="@ayudaId-exportar">
+                <h3 id="@ayudaId-exportar" class="planillas-ayuda__titulo">Exportar</h3>
+                @if (Model.PuedeModificar)
+                {
+                    <p>
+                        Baja @loQueSeVe en Excel o CSV, hasta @maximo por vez. Es la misma planilla que se importa: cambiá lo que haga falta
+                        y subila con «Importar planilla».
+                    </p>
+                }
+                else
+                {
+                    <p>
+                        Baja @loQueSeVe en Excel o CSV, con las columnas del listado, para consultar o compartir. Esa planilla no se vuelve
+                        a subir.
+                    </p>
+                }
+                @if (Model.LlevaFiltro)
+                {
+                    <p>Para exportar menos, filtrá la lista antes.</p>
+                }
+            </section>
+        }
+
+        @if (Model.Importa)
+        {
+            <section aria-labelledby="@ayudaId-importar">
+                <h3 id="@ayudaId-importar" class="planillas-ayuda__titulo">Importar planilla</h3>
+                <p>
+                    @(Model.CreaPorPlanilla && Model.PuedeModificar
+                        ? $"Crea {Segun("los", "las")} {plural} que no existen y cambia {Segun("los", "las")} que ya están, {Segun("uno", "una")} por fila."
+                        : Model.PuedeModificar
+                            ? $"Cambia {Segun("los", "las")} {plural} que ya están, {Segun("uno", "una")} por fila."
+                            : $"Crea {plural} {Segun("nuevos", "nuevas")}, {Segun("uno", "una")} por fila.")
+                </p>
+                @if (Model.Columnas.Count > 0)
+                {
+                    <p>Para cambiar @Segun("uno", "una") que ya está, escribí lo nuevo en estas columnas (una celda vacía no cambia nada):</p>
+                    <ul class="planilla-columnas" aria-label="Columnas que se pueden cambiar">
+                        @foreach (var columna in Model.Columnas)
+                        {
+                            <li class="badge-erp badge-erp-neutral">@columna</li>
+                        }
+                    </ul>
+                }
+                @if (Model.ObligatoriasAlCrear.Count > 0)
+                {
+                    <p>
+                        Para crear @Segun("uno nuevo", "una nueva"), @Segun("escribilo", "escribila") en una fila nueva con el «Id» vacío.
+                        Estas columnas son obligatorias:
+                    </p>
+                    <ul class="planilla-columnas" aria-label="Columnas obligatorias para crear">
+                        @foreach (var columna in Model.ObligatoriasAlCrear)
+                        {
+                            <li class="badge-erp badge-erp-neutral">@columna</li>
+                        }
+                    </ul>
+                }
+                @if (Model.AltaDolarizada)
+                {
+                    <p>@PlanillaService.MensajeAltaProductosDolarizada</p>
+                }
+                <p>
+                    En el Excel, la hoja «Instrucciones» explica cada columna y «Listas válidas» trae los códigos que se pueden usar. No
+                    agregues, quites ni muevas columnas, y no cambies el «Id» ni la columna «@PerfilPlanilla.EncabezadoControl» (en Excel
+                    está oculta).
+                </p>
+                <p>
+                    Antes de aplicarla vas a ver qué se crea y qué cambia en cada fila, y se aplica toda junta o nada. Admite hasta
+                    @maximo filas y @PerfilPlanilla.Unica.MaximoEnTexto.
+                </p>
+            </section>
+        }
+
+        @if (Model.Precios)
+        {
+            <section aria-labelledby="@ayudaId-precios">
+                <h3 id="@ayudaId-precios" class="planillas-ayuda__titulo">Importar precios</h3>
+                @if (Model.Dolarizado)
+                {
+                    <p>
+                        Con la dolarización activa, los precios se cambian en dólares, en Configuración › Moneda › Precios en dólares. Esta
+                        planilla trabaja en pesos.
+                    </p>
+                }
+                else
+                {
+                    <p>
+                        Cambia el costo con IVA y el precio de venta de muchos productos de una vez. La planilla trae lo que ves en la
+                        lista, con su costo y su precio de hoy. Escribí lo nuevo en estas columnas (en Excel tienen el título amarillo):
+                    </p>
+                    <ul class="planilla-columnas" aria-label="Columnas de la planilla de precios">
+                        <li class="badge-erp badge-erp-neutral">@PlanillaService.EncabezadoCostoNuevo</li>
+                        <li class="badge-erp badge-erp-neutral">@PlanillaService.EncabezadoPrecioNuevo</li>
+                    </ul>
+                    <p>
+                        Se aplica todo junto o nada, y después se puede deshacer mientras nadie cambie esos costos o precios.
+                    </p>
+                }
+            </section>
+        }
+
+        @if (Model.Stock)
+        {
+            <section aria-labelledby="@ayudaId-stock">
+                <h3 id="@ayudaId-stock" class="planillas-ayuda__titulo">Importar stock contado</h3>
+                <p>
+                    Carga el stock contado de muchos productos de una vez, por ejemplo el primer día o después de un recuento. La planilla
+                    trae los productos activos de lo que ves en la lista, con su stock de hoy. Escribí cuántas unidades contaste en esta
+                    columna (en Excel tiene el título amarillo):
+                </p>
+                <ul class="planilla-columnas" aria-label="Columnas de la planilla de stock">
+                    <li class="badge-erp badge-erp-neutral">@PlanillaService.EncabezadoStockContado</li>
+                </ul>
+                <p>
+                    El producto queda con ese stock y la diferencia se registra como un ajuste de stock. Después se puede deshacer en los
+                    productos que no tuvieron otro movimiento.
+                </p>
+            </section>
+        }
+
+        @if (Model.Precios && !Model.Dolarizado || Model.Stock)
+        {
+            <p>
+                En las planillas de precios y de stock, una celda vacía no cambia nada. No cambies el «Id» ni la columna
+                «@PerfilPlanilla.EncabezadoControl»: las demás son para saber de qué producto es cada fila.
+            </p>
+        }
+    </div>
+    <div class="erp-dialogo__pie">
+        <button type="button" class="btn-erp-primary" data-dialogo-cerrar>Entendido</button>
+    </div>
+</dialog>

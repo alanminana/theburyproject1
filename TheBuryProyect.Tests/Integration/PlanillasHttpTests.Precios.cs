@@ -109,7 +109,7 @@ public partial class PlanillasHttpTests
     }
 
     private static Task<HttpResponseMessage> SubirPreciosAsync(HttpClient client, byte[] archivo, string nombre) =>
-        SubirPlanillaAsync(client, "SubirPrecios", "/Planillas/Precios", archivo, nombre);
+        SubirPlanillaAsync(client, "SubirPrecios", "/Catalogo", archivo, nombre);
 
     private static Task<HttpResponseMessage> SubirListaAsync(HttpClient client, int listaId, byte[] archivo, string nombre) =>
         SubirPlanillaAsync(client, "SubirLista", $"/Planillas/Lista/{listaId}", archivo, nombre);
@@ -129,7 +129,7 @@ public partial class PlanillasHttpTests
         }));
 
     private static Task<HttpResponseMessage> PostPreciosAsync(HttpClient client, string accion, int lote) =>
-        PostPlanillaAsync(client, accion, lote, "/Planillas/Precios");
+        PostPlanillaAsync(client, accion, lote, "/Catalogo");
 
     private async Task<Grilla> BajarPreciosCsvAsync(HttpClient client, string busqueda)
     {
@@ -159,14 +159,16 @@ public partial class PlanillasHttpTests
             foreach (var url in new[] { "/Planillas/Precios", "/Planillas/DescargarPrecios?formato=Csv", $"/Planillas/Lista/{lista.Id}",
                          $"/Planillas/DescargarLista/{lista.Id}?formato=Csv" })
                 Assert.Equal(HttpStatusCode.Forbidden, (await sinImportar.GetAsync(url)).StatusCode);
-            var token = await TokenAsync(sinImportar, "/Planillas?entidad=Producto");
+            var token = await TokenAsync(sinImportar, "/Catalogo");
             var contenido = new MultipartFormDataContent
             {
                 { new StringContent(token), "__RequestVerificationToken" },
                 { new ByteArrayContent(csv), "archivo", "permisoqa-precios.csv" },
             };
             Assert.Equal(HttpStatusCode.Forbidden, (await sinImportar.PostAsync("/Planillas/SubirPrecios", contenido)).StatusCode);
-            Assert.DoesNotContain("Cambiar precios con una planilla", await PaginaAsync(sinImportar, "/Planillas?entidad=Producto"));
+            var catalogo = await PaginaAsync(sinImportar, "/Catalogo");
+            Assert.DoesNotContain("Importar precios", Menu(catalogo, EntidadMaestra.Producto));
+            Assert.Null(Ventana(catalogo, "planillas-precios"));
             Assert.DoesNotContain("Planilla de la lista", await PaginaAsync(sinImportar, $"/ListaPrecio/Precios/{lista.Id}"));
         }
 
@@ -176,7 +178,7 @@ public partial class PlanillasHttpTests
             Assert.Equal(HttpStatusCode.Forbidden, (await sinAplicar.GetAsync("/Planillas/Precios")).StatusCode);
             Assert.Equal(HttpStatusCode.Forbidden, (await sinAplicar.GetAsync("/Planillas/DescargarPrecios?formato=Csv")).StatusCode);
             Assert.Equal(HttpStatusCode.OK, (await sinAplicar.GetAsync($"/Planillas/Lista/{lista.Id}")).StatusCode);
-            Assert.DoesNotContain("Cambiar precios con una planilla", await PaginaAsync(sinAplicar, "/Planillas?entidad=Producto"));
+            Assert.Null(Ventana(await PaginaAsync(sinAplicar, "/Catalogo"), "planillas-precios"));
             Assert.Contains("Planilla de la lista", await PaginaAsync(sinAplicar, $"/ListaPrecio/Precios/{lista.Id}"));
         }
 
@@ -200,10 +202,13 @@ public partial class PlanillasHttpTests
         var lista = await ListaAsync("Entradaqa Lista");
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasPreciosUserId);
 
-        var planillas = await PaginaAsync(client, "/Planillas?entidad=Producto&SearchTerm=Entradaqa");
-        Assert.Contains("Cambiar precios con una planilla", planillas);
-        Assert.Contains("/Planillas/Precios?SearchTerm=Entradaqa", planillas);
-        Assert.Contains("lo que muestra el listado (con una búsqueda", await PaginaAsync(client, "/Planillas/Precios?SearchTerm=Entradaqa"));
+        // «Importar precios…» en el menú de productos; su ventana baja lo que muestra el listado.
+        var catalogo = await PaginaAsync(client, "/Catalogo?SearchTerm=Entradaqa");
+        Assert.Contains("Importar precios…", Menu(catalogo, EntidadMaestra.Producto));
+        var ventana = Ventana(catalogo, "planillas-precios")!;
+        Assert.Contains("/Planillas/DescargarPrecios?formato=Excel&SearchTerm=Entradaqa", ventana);
+        Assert.Contains("Lo que ves en la lista, en Excel", ventana);
+        Assert.Contains("form=\"planilla-precios-form\"", ventana);
         Assert.Contains($"/Planillas/Lista/{lista.Id}", await PaginaAsync(client, $"/ListaPrecio/Precios/{lista.Id}"));
     }
 
@@ -454,13 +459,13 @@ public partial class PlanillasHttpTests
         var planilla = await BajarPreciosCsvAsync(client, "Dolarqa");
         planilla.Poner(planilla.De("Dolarqa Aire"), PlanillaService.EncabezadoPrecioNuevo, "1500");
         var pendiente = LoteDe(await SubirPreciosAsync(client, planilla.Csv(), "precios.csv"), "LotePrecios");
-        var token = await TokenAsync(client, "/Planillas/Precios");
+        var token = await TokenAsync(client, "/Catalogo");
         var lotesAntes = await LeerAsync(db => db.ImportacionLotes.CountAsync());
 
         var antes = await FijarMonedaAsync(ModoMonetario.Dolarizado, 1000m);
         try
         {
-            var pantalla = await PaginaAsync(client, "/Planillas/Precios?SearchTerm=Dolarqa");
+            var pantalla = Ventana(await PaginaAsync(client, "/Catalogo?SearchTerm=Dolarqa"), "planillas-precios")!;
             Assert.Contains("Con la dolarización activa, los precios se cambian en dólares", pantalla);
             Assert.Contains("/ConfiguracionMoneda?tab=precios", pantalla);
             Assert.DoesNotContain("/Planillas/DescargarPrecios", pantalla);
@@ -477,7 +482,11 @@ public partial class PlanillasHttpTests
             };
             var subida = await client.PostAsync("/Planillas/SubirPrecios", contenido);
             Assert.Equal(HttpStatusCode.Redirect, subida.StatusCode);
-            Assert.Contains(PrecioService.MensajePlanillaDolarizada, await PaginaAsync(client, subida.Headers.Location!.OriginalString));
+            Assert.Equal("/Catalogo", subida.Headers.Location!.OriginalString);
+            // Vuelve al listado con la ventana de precios abierta: dice por qué esta planilla no se usa.
+            var rechazada = Ventana(await PaginaAsync(client, subida.Headers.Location!.OriginalString), "planillas-precios")!;
+            Assert.True(SeAbreAlCargar(rechazada));
+            Assert.Contains("Con la dolarización activa, los precios se cambian en dólares", rechazada);
             Assert.Equal(lotesAntes, await LeerAsync(db => db.ImportacionLotes.CountAsync()));
 
             Assert.DoesNotContain("Aplicar 1 cambio", await PaginaAsync(client, $"/Planillas/LotePrecios/{pendiente}"));

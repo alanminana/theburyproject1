@@ -993,6 +993,11 @@ select.field {
         white-space: nowrap;
     }
 
+    /* «Importar / Exportar» y su «?» (planillas.css): el par crece como los demás botones. */
+    .cliente-head-actions > .planillas-acciones {
+        flex: 1 1 auto;
+    }
+
     .cliente-head-actions > details {
         flex: 0 0 auto;
     }

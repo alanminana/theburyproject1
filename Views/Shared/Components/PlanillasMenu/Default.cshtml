@@ -1,0 +1,257 @@
+@model PlanillasMenuVista
+@* «Importar / Exportar» de un listado (ViewComponents/PlanillasMenuViewComponent): el botón del menú (.erp-menu[popover]), el «?» y
+   las ventanas para importar (.erp-dialogo, abiertas con data-dialogo-abrir; la que se rechazó se abre sola al cargar, con el
+   error junto al campo de archivo). Exportar e importar llevan el filtro de la dirección: data-planillas-filtro, que planillas-menu.js
+   pone al día cuando el listado filtra sin recargar. Estilos: planillas.css (la página los carga). *@
+@using Microsoft.AspNetCore.WebUtilities
+@using TheBuryProject.Services.Planillas
+@{
+    var plural = CalidadDatosUi.Plural(Model.Entidad).ToLowerInvariant();
+    string Segun(string masculino, string femenino) => CalidadDatosUi.Concordar(Model.Entidad, masculino, femenino);
+    var menuId = $"planillas-menu-{Model.Sufijo}";
+    var ayudaId = $"planillas-ayuda-{Model.Sufijo}";
+    var importarId = $"planillas-importar-{Model.Sufijo}";
+    // El Catálogo dibuja productos, categorías y marcas en la misma página: cada formulario lleva su maestro en el id.
+    var planillaId = $"planilla-{Model.Sufijo}";
+    var filtro = Model.LlevaFiltro ? string.Join(' ', PlanillasUi.ParametrosDelFiltro) : null;
+
+    string Enlace(string accion, FormatoPlanilla formato, bool conEntidad = true)
+    {
+        var ruta = new Dictionary<string, string?>();
+        if (conEntidad)
+            ruta["entidad"] = Model.Entidad.ToString();
+        ruta["formato"] = formato.ToString();
+        foreach (var (clave, valor) in Model.Ruta)
+            ruta[clave] = valor;
+        return QueryHelpers.AddQueryString(Url.Action(accion, "Planillas")!, ruta);
+    }
+    // Razor escribe un data-* aunque su valor sea null: el atributo entero va o no va (como en ConfiguracionMoneda).
+    string? AlCargar(string ventana) => Model.Abrir == ventana ? "data-dialogo-al-cargar" : null;
+    string? ErrorDe(string ventana) => Model.Abrir == ventana ? Model.ErrorArchivo : null;
+
+    // Exportar: quien importa baja la planilla que se vuelve a subir; quien solo exporta, la lista para consultar.
+    var exportar = Model.PuedeModificar ? "Descargar" : "Bajar";
+
+    var importar = new PlanillaPasosVista(
+        Model.Entidad,
+        UrlExcel: Model.PuedeModificar ? Enlace("Descargar", FormatoPlanilla.Excel) : null,
+        UrlCsv: Model.PuedeModificar ? Enlace("Descargar", FormatoPlanilla.Csv) : null,
+        SinDescarga: null,
+        TituloCambiar: "Completala",
+        Verbo: "cambiá",
+        Columnas: Model.Columnas,
+        Controlador: "Planillas",
+        AccionSubir: "Subir",
+        MaximoEnTexto: PerfilPlanilla.Unica.MaximoEnTexto,
+        Id: planillaId)
+    {
+        CreaYCambia = true,
+        TraeTodos = !Model.LlevaFiltro,
+        DescargaVacia = Model.CreaPorPlanilla
+            ? new PlanillaDescargaVista(
+                Url.Action("Descargar", "Planillas", new { entidad = Model.Entidad, formato = FormatoPlanilla.Excel, vacia = true })!,
+                Url.Action("Descargar", "Planillas", new { entidad = Model.Entidad, formato = FormatoPlanilla.Csv, vacia = true })!)
+            : null,
+        ObligatoriasAlCrear = Model.ObligatoriasAlCrear,
+        ErrorArchivo = ErrorDe(PlanillasUi.VentanaImportar),
+        AyudaId = ayudaId,
+        FiltroDeLaDescarga = filtro,
+    };
+    var precios = new PlanillaPasosVista(
+        EntidadMaestra.Producto,
+        UrlExcel: Enlace("DescargarPrecios", FormatoPlanilla.Excel, conEntidad: false),
+        UrlCsv: Enlace("DescargarPrecios", FormatoPlanilla.Csv, conEntidad: false),
+        SinDescarga: null,
+        TituloCambiar: "Escribí el costo y el precio nuevos",
+        Verbo: "completá",
+        Columnas: [PlanillaService.EncabezadoCostoNuevo, PlanillaService.EncabezadoPrecioNuevo],
+        Controlador: "Planillas",
+        AccionSubir: "SubirPrecios",
+        MaximoEnTexto: PerfilPlanilla.Datos.MaximoEnTexto,
+        Id: "planilla-precios")
+    {
+        ErrorArchivo = ErrorDe(PlanillasUi.VentanaPrecios),
+        AyudaId = ayudaId,
+        FiltroDeLaDescarga = filtro,
+    };
+    var stock = new PlanillaPasosVista(
+        EntidadMaestra.Producto,
+        UrlExcel: Enlace("DescargarStock", FormatoPlanilla.Excel, conEntidad: false),
+        UrlCsv: Enlace("DescargarStock", FormatoPlanilla.Csv, conEntidad: false),
+        SinDescarga: null,
+        TituloCambiar: "Escribí lo que contaste",
+        Verbo: "completá",
+        Columnas: [PlanillaService.EncabezadoStockContado],
+        Controlador: "Planillas",
+        AccionSubir: "SubirStock",
+        MaximoEnTexto: PerfilPlanilla.Datos.MaximoEnTexto,
+        Id: "planilla-stock")
+    {
+        ErrorArchivo = ErrorDe(PlanillasUi.VentanaStock),
+        AyudaId = ayudaId,
+        FiltroDeLaDescarga = filtro,
+    };
+    var importa = Model.Importa;
+}
+
+<div class="planillas-acciones">
+    <button type="button" class="@Model.Clase" popovertarget="@menuId" data-planillas-boton>
+        <span class="material-symbols-outlined" aria-hidden="true">import_export</span>
+        Importar / Exportar
+        <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+    </button>
+    <div id="@menuId" class="erp-menu" popover="auto" role="group" aria-label="Importar y exportar @plural">
+        @if (Model.Exporta)
+        {
+            <p class="erp-menu__titulo">Exportar @(Model.LlevaFiltro ? "lo que ves en la lista" : $"{Segun("todos", "todas")} {Segun("los", "las")} {plural}")</p>
+            <a class="erp-menu__item" href="@Enlace(exportar, FormatoPlanilla.Excel)" data-planillas-filtro="@filtro">
+                <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                Exportar a Excel
+            </a>
+            <a class="erp-menu__item" href="@Enlace(exportar, FormatoPlanilla.Csv)" data-planillas-filtro="@filtro">
+                <span class="material-symbols-outlined" aria-hidden="true">csv</span>
+                Exportar en CSV
+            </a>
+        }
+        @if (Model.Exporta && (importa || Model.Precios || Model.Stock))
+        {
+            <hr />
+        }
+        @if (importa)
+        {
+            <button type="button" class="erp-menu__item" data-dialogo-abrir="@importarId">
+                <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                Importar planilla…
+            </button>
+        }
+        @if (Model.Precios)
+        {
+            <button type="button" class="erp-menu__item" data-dialogo-abrir="planillas-precios">
+                <span class="material-symbols-outlined" aria-hidden="true">price_change</span>
+                Importar precios…
+            </button>
+        }
+        @if (Model.Stock)
+        {
+            <button type="button" class="erp-menu__item" data-dialogo-abrir="planillas-stock">
+                <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+                Importar stock contado…
+            </button>
+        }
+    </div>
+    <button type="button" class="@Model.Clase planillas-acciones__ayuda" data-dialogo-abrir="@ayudaId"
+            aria-label="Cómo importar y exportar @plural" title="Cómo importar y exportar">
+        <span class="material-symbols-outlined" aria-hidden="true">help</span>
+    </button>
+
+    <partial name="~/Views/Shared/Components/PlanillasMenu/_Ayuda.cshtml" model="Model" />
+
+    @if (importa)
+    {
+        <dialog id="@importarId" class="erp-dialogo erp-legible planillas-ventana" aria-labelledby="@importarId-titulo"
+                @AlCargar(PlanillasUi.VentanaImportar)>
+            <h2 id="@importarId-titulo" class="erp-dialogo__titulo">Importar @plural</h2>
+            <div class="erp-dialogo__cuerpo">
+                <p>
+                    @(Model.CreaPorPlanilla && Model.PuedeModificar
+                        ? $"Crea {Segun("los", "las")} que no existen y cambia {Segun("los", "las")} que ya están."
+                        : Model.PuedeModificar
+                            ? $"Cambia {Segun("los", "las")} {plural} que ya están."
+                            : $"Crea {plural} {Segun("nuevos", "nuevas")}.")
+                    Antes de aplicar vas a ver qué pasa con cada fila.
+                </p>
+                @if (Model.AltaDolarizada)
+                {
+                    <p>@PlanillaService.MensajeAltaProductosDolarizada</p>
+                }
+                <partial name="_PlanillaPasos" model="importar" />
+                <partial name="_PlanillasAnteriores"
+                         model="@(new PlanillasAnterioresVista(Model.Anteriores, "Planillas", "Lote", "LoteAlta", Id: $"{importarId}-anteriores", EnVentana: true))" />
+            </div>
+            <div class="erp-dialogo__pie">
+                <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+                <button type="submit" form="@planillaId-form" class="btn-erp-primary">
+                    <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                    Subir y revisar
+                </button>
+            </div>
+        </dialog>
+    }
+
+    @if (Model.Precios)
+    {
+        <dialog id="planillas-precios" class="erp-dialogo erp-legible planillas-ventana" aria-labelledby="planillas-precios-titulo"
+                @AlCargar(PlanillasUi.VentanaPrecios)>
+            <h2 id="planillas-precios-titulo" class="erp-dialogo__titulo">Importar precios</h2>
+            <div class="erp-dialogo__cuerpo">
+                @if (Model.Dolarizado)
+                {
+                    <div class="alert-erp alert-erp-warning" data-planilla-precios-dolarizado>
+                        <span class="material-symbols-outlined" aria-hidden="true">attach_money</span>
+                        <span>
+                            Con la dolarización activa, los precios se cambian en dólares. Esta planilla trabaja en pesos, así que no se
+                            puede usar mientras los precios sigan al dólar.
+                        </span>
+                    </div>
+                }
+                else
+                {
+                    <p>
+                        El costo con IVA y el precio de venta de muchos productos de una vez. Antes de cambiar nada vas a ver qué cambia en
+                        cada producto.
+                    </p>
+                    <partial name="_PlanillaPasos" model="precios" />
+                }
+                <partial name="_PlanillasAnteriores"
+                         model="@(new PlanillasAnterioresVista(Model.AnterioresPrecios, "Planillas", "LotePrecios", Id: "planillas-precios-anteriores", EnVentana: true))" />
+            </div>
+            <div class="erp-dialogo__pie">
+                @if (Model.Dolarizado)
+                {
+                    <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cerrar</button>
+                    <a class="btn-erp-primary" asp-controller="ConfiguracionMoneda" asp-action="Index" asp-route-tab="precios">
+                        <span class="material-symbols-outlined" aria-hidden="true">attach_money</span>
+                        Ir a Precios en dólares
+                    </a>
+                }
+                else
+                {
+                    <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+                    <button type="submit" form="planilla-precios-form" class="btn-erp-primary">
+                        <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                        Subir y revisar
+                    </button>
+                }
+            </div>
+        </dialog>
+    }
+
+    @if (Model.Stock)
+    {
+        <dialog id="planillas-stock" class="erp-dialogo erp-legible planillas-ventana" aria-labelledby="planillas-stock-titulo"
+                @AlCargar(PlanillasUi.VentanaStock)>
+            <h2 id="planillas-stock-titulo" class="erp-dialogo__titulo">Importar stock contado</h2>
+            <div class="erp-dialogo__cuerpo">
+                <p>
+                    El stock contado de muchos productos activos de una vez, por ejemplo el primer día o después de un recuento. Antes de
+                    cargar nada vas a ver la diferencia de cada producto.
+                </p>
+                <partial name="_PlanillaPasos" model="stock" />
+                <partial name="_PlanillasAnteriores"
+                         model="@(new PlanillasAnterioresVista(Model.AnterioresStock, "Planillas", "LoteStock", Id: "planillas-stock-anteriores", EnVentana: true))" />
+            </div>
+            <div class="erp-dialogo__pie">
+                <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+                <button type="submit" form="planilla-stock-form" class="btn-erp-primary">
+                    <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
+                    Subir y revisar
+                </button>
+            </div>
+        </dialog>
+    }
+</div>
+<script src="~/js/planillas-menu.js" asp-append-version="true" defer></script>
+@if (importa || Model.Precios || Model.Stock)
+{
+    <script src="~/js/planilla-archivo.js" asp-append-version="true" defer></script>
+}

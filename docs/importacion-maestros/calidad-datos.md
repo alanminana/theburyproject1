@@ -80,7 +80,7 @@ productos (lote 6: 1863 productos, sin errores).
 - Fuera de esta tanda: la publicación de Mercado Libre (`MercadoLibre1/Listing`) sigue estimando la ganancia con el costo en 0. No tiene que ver con la importación; queda pendiente.
 
 **Cómo se mantienen al día las inconsistencias:**
-- Se detectan al guardar por cualquier camino: formularios, «Completar datos», lotes de precios, la planilla de corrección o «Subir planilla» (las Planillas de cada maestro).
+- Se detectan al guardar por cualquier camino: formularios, «Completar datos», lotes de precios, la planilla de corrección o «Importar planilla» («Importar / Exportar» de cada listado).
 - «Revisar todos» las vuelve a evaluar a pedido. No hay un proceso periódico.
 - Al corregir el dato, la inconsistencia queda Resuelta. Si aparece un problema nuevo, se abre otra.
 - Una regla «de origen» se resuelve cuando se corrige el campo. Por ejemplo, `PRD-PRECIO-DESACTUALIZADO` se resuelve con un precio nuevo cargado en el ERP.
@@ -153,7 +153,7 @@ Las demás columnas son de referencia: código, nombre y «Qué falta o hay que 
 - crear registros;
 - aceptar como corrección un valor provisional: `SIN DOMICILIO`, el CUIT 00000000000, el código de área 000 o «pendiente de determinar».
 
-Esto vale solo para esta planilla de Calidad de datos, que se aplica fila por fila. «Subir planilla», en las Planillas de cada maestro (Q-43), es otra: crea registros, cambia el «Estado», acepta los valores provisionales al crear y se aplica toda junta o nada ([docs/planillas/README.md](../planillas/README.md)). Lo que crea con un provisional, Calidad de datos lo marca al guardar, como cualquier otro alta.
+Esto vale solo para esta planilla de Calidad de datos, que se aplica fila por fila. «Importar planilla», en «Importar / Exportar» de cada listado (Q-43; antes «Subir planilla»), es otra: crea registros, cambia el «Estado», acepta los valores provisionales al crear y se aplica toda junta o nada ([docs/planillas/README.md](../planillas/README.md)). Lo que crea con un provisional, Calidad de datos lo marca al guardar, como cualquier otro alta.
 
 ### Vista previa, aplicación y errores
 

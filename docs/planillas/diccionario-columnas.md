@@ -6,9 +6,9 @@
 
 Lo común a todas: Excel (`.xlsx`, hoja «Datos») o CSV separado por punto y coma, con la misma lectura; hasta 5.000 filas y 5 MB; la primera fila es el encabezado y no se agregan, quitan ni mueven columnas. Los importes van con coma decimal y 2 decimales como máximo (no se redondea); las fechas, día/mes/año. En Excel, las hojas «Instrucciones» y «Listas válidas» salen de estas mismas definiciones.
 
-## Subir planilla (crear o cambiar)
+## Importar planilla (crear o cambiar)
 
-Planillas de cada maestro › «Subir planilla»: una sola planilla que **crea lo que no existe y cambia lo que ya existe**. Se baja con lo filtrado (para cambiar; también se pueden sumar filas nuevas) o vacía (para cargar registros nuevos). Antes de aplicarla se ve qué pasa con cada fila, y se aplica toda junta o nada.
+«Importar / Exportar» de cada listado › «Importar planilla»: una sola planilla que **crea lo que no existe y cambia lo que ya existe**. Se baja con lo filtrado («Exportar», para cambiar; también se pueden sumar filas nuevas) o vacía (para cargar registros nuevos). Antes de aplicarla se ve qué pasa con cada fila, y se aplica toda junta o nada.
 
 Cada fila se identifica así, en este orden:
 
@@ -20,7 +20,7 @@ En «Qué hace»: *Identifica* es la clave del registro (con Id no se cambia, sa
 
 En «Obligatoria al crear»: *Sí* quiere decir que sin ella la fila nueva no se crea; *No (provisional)*, que vacía se completa con el valor provisional, la fila lo avisa y Calidad de datos lo marca para completarlo.
 
-La planilla de las filas con error trae al final «Qué hay que corregir», que al subirla no se lee. Las planillas «Cambiar datos» y «Dar de alta» de antes ya no se suben: «Es la planilla de antes: bajá la nueva desde esta pantalla.»
+La planilla de las filas con error trae al final «Qué hay que corregir», que al subirla no se lee. Las planillas «Cambiar datos» y «Dar de alta» de antes ya no se suben: «Es la planilla de antes: bajá la nueva en el paso 1 y pasale tus datos.»
 
 ### Categorías
 
@@ -113,7 +113,7 @@ La planilla de las filas con error trae al final «Qué hay que corregir», que 
 
 ## Cambiar precios de productos
 
-Planillas de productos › «Cambiar precios»: el costo con IVA y el precio de venta base, todo junto o nada.
+Inventario › Productos › Importar / Exportar › Importar precios: el costo con IVA y el precio de venta base, todo junto o nada.
 
 En «Obligatoria»: *Referencia* es una columna que trae el ERP y no se cambia; *No (vacía: no cambia)* es una columna que se puede cambiar y, vacía, deja el dato como está; *Sí, tal como se bajó* es la firma de la fila. Lo mismo en la planilla de una lista y en la del stock.
 
@@ -145,7 +145,7 @@ Listas de precios › la planilla de una lista: el precio de cada producto en es
 
 ## Cargar el stock contado
 
-Planillas de productos › «Cargar el stock»: el stock contado de los productos activos. El producto queda con lo contado y la diferencia se registra como un ajuste de stock, fila por fila.
+Inventario › Productos › Importar / Exportar › Importar stock contado: el stock contado de los productos activos. El producto queda con lo contado y la diferencia se registra como un ajuste de stock, fila por fila.
 
 | Columna | Obligatoria | Formato | Valores válidos | Notas |
 |---|---|---|---|---|

@@ -130,8 +130,8 @@ namespace TheBuryProject.Services.Planillas
         public string DondeSeSube(EntidadMaestra entidad) => Modo switch
         {
             ModoPlanilla.Calidad => $"Configuración › Calidad de datos, pestaña {CalidadDatosUi.Plural(entidad)}",
-            ModoPlanilla.Unica => $"Planillas de {CalidadDatosUi.Plural(entidad).ToLowerInvariant()}, «Subir planilla»",
-            _ => $"Planillas de {CalidadDatosUi.Plural(entidad).ToLowerInvariant()}, «Cambiar datos»",
+            // «Cambiar datos» ya no se sube (Q-43): su lugar es el de la planilla única.
+            _ => PlanillasUi.DondeSeImporta(entidad),
         };
 
         /// <summary>Evento de auditoría al aplicar: módulo y acción.</summary>
