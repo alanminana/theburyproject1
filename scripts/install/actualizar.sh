@@ -26,7 +26,8 @@
 #         o sin poder consultarlo) | 3 (--revisar) hay una version nueva lista | 4 la imagen nueva no compilo o no paso el escaneo (no se
 #         instalo nada) | 5 la actualizacion fallo y sigue funcionando la version anterior | 6 requiere intervencion |
 #         7 verificar-servidor.sh marco FAIL
-# Pruebas: scripts/install/test-actualizar.sh. BURY_ACT_GITHUB_REPO=<duenio>/<repo> reemplaza el repositorio deducido del remoto origin.
+# Pruebas: scripts/install/test-actualizar.sh. BURY_ACT_GITHUB_REPO=<duenio>/<repo> reemplaza el repositorio deducido del remoto origin;
+# BURY_ACT_FIREWALL, el firewall instalado (default /usr/local/sbin/bury-firewall); BURY_ACT_ESPERA_SEG, la pausa entre consultas de salud.
 set -Eeuo pipefail
 
 # Todo el script va en un bloque: bash lo lee entero antes de ejecutarlo. Asi, cuando el paso 7 cambia el clon (y con el, este archivo),
@@ -96,7 +97,7 @@ CUR_FULL=$(git rev-parse -q --verify "${CUR_SHORT}^{commit}" 2>/dev/null) \
 ORIG_SHA=$(git rev-parse HEAD)
 ORIG_BRANCH=$(git symbolic-ref -q --short HEAD || true)
 [[ "$ORIG_SHA" == "$CUR_FULL" ]] \
-  || aviso "el clon esta en ${ORIG_SHA:0:8} y la version instalada es ${CUR_FULL:0:8}: alguien cambio el clon sin instalar"
+  || aviso "el clon esta en ${ORIG_SHA:0:8} y la version instalada es ${CUR_FULL:0:8} (pasa si se hizo git pull sin instalar)"
 fecha() { git show -s --format='%cd' --date=format:'%Y-%m-%d %H:%M' "$1"; }
 log "Instalada:  $CUR_IMAGE (commit ${CUR_FULL:0:8}, del $(fecha "$CUR_FULL"))"
 log "En GitHub:  main en ${TARGET:0:8}, del $(fecha "$TARGET")"
@@ -176,8 +177,11 @@ if (( ${#MIGR[@]} )); then
 fi
 cambio() { [[ -n "$(git diff --name-only "$CUR_FULL" "$TARGET" -- "$@")" ]]; }
 POST=()
-if cambio scripts/install/bury-firewall.sh scripts/install/server-linux-bootstrap.sh; then
-  POST+=("repetir el bootstrap con los mismos datos (instructivo, paso 4): actualizar el ERP no actualiza el firewall del servidor")
+# El bootstrap copia el firewall a /usr/local/sbin y actualizar el ERP no lo cambia: solo hace falta repetirlo si el instalado difiere
+# del de la version nueva (lo mismo que mide V17c de verificar-servidor.sh). Un cambio en otra parte del bootstrap no lo exige.
+FW_INSTALADO=${BURY_ACT_FIREWALL:-/usr/local/sbin/bury-firewall}
+if [[ -r "$FW_INSTALADO" ]] && ! git show "$TARGET:scripts/install/bury-firewall.sh" 2>/dev/null | cmp -s - "$FW_INSTALADO"; then
+  POST+=("repetir el bootstrap con los mismos datos (instructivo, paso 4): el firewall instalado en el servidor no es el de esta version")
 fi
 if cambio scripts/backup/install-schedule.sh; then
   POST+=("reinstalar el cron de respaldos con las mismas opciones (sudo scripts/backup/install-schedule.sh --install ...)")
@@ -234,6 +238,18 @@ fijar_clon() {
       || aviso "el ERP quedo actualizado, pero la rama main del clon no se pudo mover a ${TARGET:0:8}: revisarlo con 'git status'"
   fi
 }
+# deploy.sh ya comprobo /health/ready, pero el chequeo de salud de Docker tarda en pasar de «starting» a «healthy»: sin esperarlo,
+# verificar-servidor.sh marcaria V01 en FAIL segundos despues de una instalacion buena. Hasta 3 minutos.
+esperar_app_sana() {
+  local i st=""
+  for (( i = 0; i < 36; i++ )); do
+    st=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}sin-chequeo{{end}}' "${PROY}-app-1" 2>/dev/null || echo ausente)
+    case "$st" in healthy|sin-chequeo) return 0 ;; unhealthy) break ;; esac
+    sleep "${BURY_ACT_ESPERA_SEG:-5}"
+  done
+  aviso "el ERP nuevo sigue en '${st:-?}' para Docker: la verificacion lo va a mostrar"
+  return 1
+}
 registrar() {
   printf '%s de=%s a=%s resultado=%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$ANTERIOR" "$TAG" "$1" >>"$STATE_DIR/actualizaciones.log"
 }
@@ -284,6 +300,8 @@ registrar "ok"
 log "ERP actualizado a $TAG."
 
 # ---------------------------------------------------------------------------------------------------------------- 8. verificar
+log "Esperando que el ERP nuevo termine de arrancar..."
+esperar_app_sana || true
 rc=0; verificar || rc=$?
 echo
 log "Falta: generar un paquete de recuperacion nuevo (instructivo, paso 15). Su manifiesto guarda el commit con el que hay que recuperar."
