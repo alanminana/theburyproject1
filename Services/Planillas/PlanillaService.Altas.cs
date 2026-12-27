@@ -81,10 +81,14 @@ namespace TheBuryProject.Services.Planillas
         private static List<ColumnaPlanilla> ColumnasAlta(IReadOnlyList<ColumnaAlta> columnas) =>
             columnas.Select(c => new ColumnaPlanilla(c.Encabezado, c.Tipo, Editable: true, c.Lista, AltasPlanilla.Ayuda(c))).ToList();
 
-        private async Task<Dictionary<string, IReadOnlyList<ValorLista>>> ListasAltaAsync(IReadOnlyList<ColumnaAlta> columnas, CancellationToken ct)
+        private Task<Dictionary<string, IReadOnlyList<ValorLista>>> ListasAltaAsync(IReadOnlyList<ColumnaAlta> columnas, CancellationToken ct) =>
+            ListasAsync(columnas.Select(c => c.Lista), ct);
+
+        /// <summary>Los valores válidos de cada lista nombrada (hoja «Listas válidas»): la de altas y la planilla única.</summary>
+        private async Task<Dictionary<string, IReadOnlyList<ValorLista>>> ListasAsync(IEnumerable<string?> listasDeColumnas, CancellationToken ct)
         {
             var listas = new Dictionary<string, IReadOnlyList<ValorLista>>(StringComparer.Ordinal);
-            var nombres = columnas.Where(c => c.Lista != null).Select(c => c.Lista!).Distinct().ToList();
+            var nombres = listasDeColumnas.Where(l => l != null).Select(l => l!).Distinct().ToList();
             if (nombres.Count == 0)
                 return listas;
             // Las listas del catálogo (categorías, subcategorías, marcas) y SI o NO y condición frente al IVA son las de «Cambiar datos».
@@ -150,7 +154,7 @@ namespace TheBuryProject.Services.Planillas
             try
             {
                 var refs = await ReferenciasAltaAsync(entidad, ct);
-                InterpretarFilasAlta(entidad, filas, refs);
+                InterpretarFilasAlta(entidad, filas, refs, OpcionesAlta.Altas);
                 await ProbarAltasAsync(entidad, filas, refs, Usuario(usuario), ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
@@ -247,7 +251,7 @@ namespace TheBuryProject.Services.Planillas
 
                     // Con los datos de ahora: si alguien creó el mismo código mientras tanto, esa fila es un conflicto y no se crea nada.
                     var refs = await ReferenciasAltaAsync(entidad, sinCorte);
-                    InterpretarFilasAlta(entidad, filas, refs);
+                    InterpretarFilasAlta(entidad, filas, refs, OpcionesAlta.Altas);
                     if (filas.All(f => f.Errores.Count == 0))
                         await CrearFilasAltaAsync(entidad, filas, refs, Usuario(usuario), sinCorte);
 
@@ -321,11 +325,16 @@ namespace TheBuryProject.Services.Planillas
             };
         }
 
-        /// <summary>Las últimas planillas «Cambiar datos» y de altas del usuario en ese maestro (las que puede ver).</summary>
+        /// <summary>
+        /// Las últimas planillas del usuario en ese maestro (las que puede ver): «Subir planilla» y las de antes, «Cambiar datos» y de
+        /// altas.
+        /// </summary>
         public async Task<IReadOnlyList<ImportacionLote>> UltimasDelMaestroAsync(
-            EntidadMaestra entidad, string? usuario, bool cambiarDatos, bool altas, int cantidad, CancellationToken ct = default)
+            EntidadMaestra entidad, string? usuario, bool cambiarDatos, bool altas, bool subir, int cantidad, CancellationToken ct = default)
         {
             var tipos = new List<TipoImportacionLote>();
+            if (subir)
+                tipos.Add(PerfilPlanilla.Unica.TipoLote);
             if (cambiarDatos)
                 tipos.Add(PerfilPlanilla.Datos.TipoLote);
             if (altas)
@@ -355,66 +364,20 @@ namespace TheBuryProject.Services.Planillas
             if (lote.Estado != EstadoImportacionLote.Aplicado)
                 return (false, "Esta planilla no se aplicó: no hay nada para deshacer.");
 
-            var creados = (await ItemsAsync(loteId, ct)).Where(i => i.Aplicado && i.EntidadId != null).ToList();
-            var filaDe = creados.GroupBy(i => i.EntidadId!.Value).ToDictionary(g => g.Key, g => g.First().Fila ?? 0);
-            var sinCorte = CancellationToken.None;
-            var bloqueos = new List<BloqueoDeshacer>();
-            var deshecha = false;
-            string? falla = null;
-            await using (var tx = await _db.Database.BeginTransactionAsync(sinCorte))
+            var filaDe = FilasDeCreados((await ItemsAsync(loteId, ct)).Where(i => i.Aplicado && i.EntidadId != null));
+            var (fin, bloqueos) = await DeshacerEnTransaccionAsync(loteId, lote.Tipo,
+                c => BloqueosDeCreadosAsync(entidad, filaDe, c),
+                [c => DarDeBajaCreadosAsync(entidad, filaDe, c)]);
+            switch (fin)
             {
-                try
-                {
-                    if (await TomarLoteAsync(loteId, EstadoImportacionLote.Aplicado, sinCorte) == 0)
-                        return (false, "Esta planilla ya se deshizo o se está deshaciendo.");
-
-                    foreach (var tanda in filaDe.Keys.Chunk(LoteCarga))
-                        foreach (var (id, motivo) in await UsosAsync(entidad, tanda, filaDe.Keys, sinCorte))
-                            bloqueos.Add(new BloqueoDeshacer(filaDe[id], motivo));
-
-                    if (bloqueos.Count == 0)
-                        foreach (var id in await OrdenDeBajaAsync(entidad, filaDe.Keys.ToList(), sinCorte))
-                        {
-                            try
-                            {
-                                await DarDeBajaAsync(entidad, id);
-                            }
-                            catch (InvalidOperationException ex) when (!ImportadorMaestrosService.EsFallaDeBase(ex))
-                            {
-                                bloqueos.Add(new BloqueoDeshacer(filaDe[id], Recortar(ex.Message, 300)));
-                            }
-                            finally
-                            {
-                                _db.ChangeTracker.Clear();
-                            }
-                        }
-
-                    if (bloqueos.Count == 0)
-                    {
-                        await CerrarDeshacerAsync(loteId, sinCorte);
-                        await tx.CommitAsync(sinCorte);
-                        deshecha = true;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "La planilla de altas {LoteId} no se pudo deshacer", loteId);
-                    falla = "No se pudo deshacer la planilla y no se dio de baja nada. Intentá de nuevo en unos minutos.";
-                }
-                finally
-                {
-                    _db.ChangeTracker.Clear();
-                }
-            }
-
-            if (falla != null)
-                return (false, falla);
-            if (!deshecha)
-            {
-                await GuardarBloqueosAsync(loteId, bloqueos, sinCorte);
-                return (false, $"No se deshizo: {(bloqueos.Count == 1 ? "un registro ya se usó" : $"{bloqueos.Count:N0} registros ya se usaron")} "
-                               + "y la planilla se deshace toda junta o nada. No se dio de baja nada: abajo están cuáles lo impiden "
-                               + "(lo usado se da de baja desde su pantalla).");
+                case FinDeshacer.YaTomada:
+                    return (false, MensajeDeshaciendose);
+                case FinDeshacer.Fallida:
+                    return (false, "No se pudo deshacer la planilla y no se dio de baja nada. Intentá de nuevo en unos minutos.");
+                case FinDeshacer.Bloqueada:
+                    return (false, $"No se deshizo: {(bloqueos.Count == 1 ? "un registro ya se usó" : $"{bloqueos.Count:N0} registros ya se usaron")} "
+                                   + "y la planilla se deshace toda junta o nada. No se dio de baja nada: abajo están cuáles lo impiden "
+                                   + "(lo usado se da de baja desde su pantalla).");
             }
 
             await _auditoria.RegistrarEventoAsync(PlanillasUi.ModuloDe(entidad), "importar", entidad.ToString(),
@@ -452,63 +415,19 @@ namespace TheBuryProject.Services.Planillas
             if (!permisos.CambiarImportes && detalles.Values.Any(d => d.Cambios.Any(c => porClave.TryGetValue(c.Clave, out var campo) && campo.EsImporte)))
                 return (false, "Tu rol no permite cambiar costos ni precios (permiso «Aplicar cambio» de Precios).");
 
-            var sinCorte = CancellationToken.None;
-            var bloqueos = new List<BloqueoDeshacer>();
-            var deshecha = false;
-            string? falla = null;
-            await using (var tx = await _db.Database.BeginTransactionAsync(sinCorte))
+            var filas = aplicadas.Select(i => new FilaAVolver(i.Fila ?? 0, i.EntidadId!.Value, detalles[i.Id].Cambios)).ToList();
+            var (fin, bloqueos) = await DeshacerEnTransaccionAsync(loteId, lote.Tipo,
+                c => BloqueosDeModificacionesAsync(plantilla, porClave, filas, c),
+                [c => VolverModificacionesAsync(plantilla, porClave, filas, provisionales: false, c)]);
+            switch (fin)
             {
-                try
-                {
-                    if (await TomarLoteAsync(loteId, EstadoImportacionLote.Aplicado, sinCorte) == 0)
-                        return (false, "Esta planilla ya se deshizo o se está deshaciendo.");
-
-                    var actuales = await CargarAsync(plantilla, aplicadas.Select(i => i.EntidadId!.Value).Distinct().ToList(), sinCorte);
-                    foreach (var item in aplicadas)
-                    {
-                        if (!actuales.TryGetValue(item.EntidadId!.Value, out var actual))
-                        {
-                            bloqueos.Add(new BloqueoDeshacer(item.Fila ?? 0, "El registro ya no existe o fue dado de baja."));
-                            continue;
-                        }
-                        if (CambiadoDespues(plantilla, porClave, actual, detalles[item.Id].Cambios) is { } motivo)
-                            bloqueos.Add(new BloqueoDeshacer(item.Fila ?? 0, motivo));
-                    }
-
-                    if (bloqueos.Count == 0)
-                    {
-                        var ctx = new ContextoCorreccion();
-                        await plantilla.CargarContextoAsync(_db, ctx, sinCorte);
-                        foreach (var item in aplicadas)
-                            if (await VolverFilaAsync(plantilla, porClave, ctx, item.EntidadId!.Value, detalles[item.Id].Cambios, sinCorte) is { } motivo)
-                                bloqueos.Add(new BloqueoDeshacer(item.Fila ?? 0, motivo));
-                    }
-
-                    if (bloqueos.Count == 0)
-                    {
-                        await CerrarDeshacerAsync(loteId, sinCorte);
-                        await tx.CommitAsync(sinCorte);
-                        deshecha = true;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    _logger.LogError(ex, "La planilla {LoteId} no se pudo deshacer", loteId);
-                    falla = "No se pudo deshacer la planilla y no se cambió nada. Intentá de nuevo en unos minutos.";
-                }
-                finally
-                {
-                    _db.ChangeTracker.Clear();
-                }
-            }
-
-            if (falla != null)
-                return (false, falla);
-            if (!deshecha)
-            {
-                await GuardarBloqueosAsync(loteId, bloqueos, sinCorte);
-                return (false, $"No se deshizo: {(bloqueos.Count == 1 ? "una fila no se puede volver atrás" : $"{bloqueos.Count:N0} filas no se pueden volver atrás")} "
-                               + "y la planilla se deshace toda junta o nada. No se cambió nada: abajo están cuáles lo impiden.");
+                case FinDeshacer.YaTomada:
+                    return (false, MensajeDeshaciendose);
+                case FinDeshacer.Fallida:
+                    return (false, "No se pudo deshacer la planilla y no se cambió nada. Intentá de nuevo en unos minutos.");
+                case FinDeshacer.Bloqueada:
+                    return (false, $"No se deshizo: {(bloqueos.Count == 1 ? "una fila no se puede volver atrás" : $"{bloqueos.Count:N0} filas no se pueden volver atrás")} "
+                                   + "y la planilla se deshace toda junta o nada. No se cambió nada: abajo están cuáles lo impiden.");
             }
 
             var (modulo, accion) = perfil.Auditoria(entidad);
@@ -518,10 +437,166 @@ namespace TheBuryProject.Services.Planillas
                           + (aplicadas.Count == 1 ? "volvió" : "volvieron") + " a sus datos de antes.");
         }
 
+        private const string MensajeDeshaciendose = "Esta planilla ya se deshizo o se está deshaciendo.";
+
+        /// <summary>Cómo terminó un deshacer (<see cref="DeshacerEnTransaccionAsync"/>).</summary>
+        private enum FinDeshacer
+        {
+            /// <summary>Se deshizo todo y el lote quedó Deshecho.</summary>
+            Deshecha,
+            /// <summary>Otro pedido ya lo deshizo o lo está deshaciendo: no se hizo nada.</summary>
+            YaTomada,
+            /// <summary>Algo lo impide: no se cambió nada y lo que lo impide quedó guardado en el lote.</summary>
+            Bloqueada,
+            /// <summary>Falló la base u otra cosa inesperada: no se cambió nada.</summary>
+            Fallida,
+        }
+
+        /// <summary>Una fila aplicada que cambió un registro: su número, el registro y lo que le cambió (con el valor de antes).</summary>
+        private sealed record FilaAVolver(int Fila, int EntidadId, IReadOnlyList<CambioCampo> Cambios);
+
+        /// <summary>
+        /// Lo común de los tres «Deshacer» (altas, «Cambiar datos» y la planilla única), todo junto o nada, en una transacción: toma el
+        /// lote (de Aplicado a En curso, una sola vez), junta todo lo que lo impide (<paramref name="controlar"/>) y, si no hay nada,
+        /// corre <paramref name="pasos"/> en orden mientras ninguno encuentre algo que lo impida. Sin bloqueos, deja el lote Deshecho y
+        /// confirma: Calidad de datos revalida lo tocado una sola vez, al confirmar (<c>CalidadDatosAlGuardar</c>). Con bloqueos, revierte
+        /// todo (el lote sigue Aplicado) y los guarda en el lote (<see cref="GuardarBloqueosAsync"/>, los primeros 200). Empezado, se
+        /// termina aunque se cierre la pestaña: una transacción a medias no se deja colgada.
+        /// </summary>
+        private async Task<(FinDeshacer Fin, IReadOnlyList<BloqueoDeshacer> Bloqueos)> DeshacerEnTransaccionAsync(
+            int loteId, TipoImportacionLote tipo, Func<CancellationToken, Task<List<BloqueoDeshacer>>> controlar,
+            IReadOnlyList<Func<CancellationToken, Task<List<BloqueoDeshacer>>>> pasos)
+        {
+            var sinCorte = CancellationToken.None;
+            var bloqueos = new List<BloqueoDeshacer>();
+            var fin = FinDeshacer.Bloqueada;
+            await using (var tx = await _db.Database.BeginTransactionAsync(sinCorte))
+            {
+                try
+                {
+                    if (await TomarLoteAsync(loteId, EstadoImportacionLote.Aplicado, sinCorte) == 0)
+                        return (FinDeshacer.YaTomada, []);
+
+                    bloqueos.AddRange(await controlar(sinCorte));
+                    foreach (var paso in pasos)
+                    {
+                        if (bloqueos.Count > 0)
+                            break;
+                        bloqueos.AddRange(await paso(sinCorte));
+                    }
+
+                    if (bloqueos.Count == 0)
+                    {
+                        await CerrarDeshacerAsync(loteId, sinCorte);
+                        await tx.CommitAsync(sinCorte);
+                        fin = FinDeshacer.Deshecha;
+                    }
+                    else
+                        await tx.RollbackAsync(sinCorte);
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "La planilla {LoteId} ({Tipo}) no se pudo deshacer", loteId, tipo);
+                    fin = FinDeshacer.Fallida;
+                    // Lo guardado antes de la falla se revierte con la transacción: Calidad de datos no lo revalida.
+                    _db.DescartarCalidadTrasConfirmar();
+                }
+                finally
+                {
+                    _db.ChangeTracker.Clear();
+                }
+            }
+
+            if (fin == FinDeshacer.Bloqueada)
+                await GuardarBloqueosAsync(loteId, bloqueos, sinCorte);
+            return (fin, bloqueos);
+        }
+
+        /// <summary>Lo que creó la planilla: el Id de cada registro creado → su número de fila.</summary>
+        private static Dictionary<int, int> FilasDeCreados(IEnumerable<ImportacionLoteItem> creados) =>
+            creados.GroupBy(i => i.EntidadId!.Value).ToDictionary(g => g.Key, g => g.First().Fila ?? 0);
+
+        /// <summary>Q-14: lo creado que ya se usó (<see cref="UsosAsync"/>), una fila por registro.</summary>
+        private async Task<List<BloqueoDeshacer>> BloqueosDeCreadosAsync(EntidadMaestra entidad, Dictionary<int, int> filaDe, CancellationToken ct)
+        {
+            var bloqueos = new List<BloqueoDeshacer>();
+            foreach (var tanda in filaDe.Keys.Chunk(LoteCarga))
+                foreach (var (id, motivo) in await UsosAsync(entidad, tanda, filaDe.Keys, ct))
+                    bloqueos.Add(new BloqueoDeshacer(filaDe[id], motivo));
+            return bloqueos;
+        }
+
+        /// <summary>
+        /// Da de baja lo creado con el servicio del maestro, las subcategorías antes que sus principales (<see cref="OrdenDeBajaAsync"/>).
+        /// Lo que el servicio no deja dar de baja es un bloqueo (se siguen probando los demás, para listarlos todos). Dado de baja todo,
+        /// vuelve a buscar los usos (<see cref="BloqueosDeCreadosAsync"/>): lo que se usó entre el primer control y la baja (un producto
+        /// nuevo en la categoría creada, una venta al cliente creado) también lo impide. Desde la baja, ese registro queda tomado por esta
+        /// transacción: lo que se guarde después espera a que termine y lo tiene que rechazar su propio servicio, como con la baja por
+        /// pantalla.
+        /// </summary>
+        private async Task<List<BloqueoDeshacer>> DarDeBajaCreadosAsync(EntidadMaestra entidad, Dictionary<int, int> filaDe, CancellationToken ct)
+        {
+            var bloqueos = new List<BloqueoDeshacer>();
+            foreach (var id in await OrdenDeBajaAsync(entidad, filaDe.Keys.ToList(), ct))
+            {
+                try
+                {
+                    await DarDeBajaAsync(entidad, id);
+                }
+                catch (InvalidOperationException ex) when (!ImportadorMaestrosService.EsFallaDeBase(ex))
+                {
+                    bloqueos.Add(new BloqueoDeshacer(filaDe[id], Recortar(ex.Message, 300)));
+                }
+                finally
+                {
+                    _db.ChangeTracker.Clear();
+                }
+            }
+            if (bloqueos.Count == 0)
+                bloqueos.AddRange(await BloqueosDeCreadosAsync(entidad, filaDe, ct));
+            return bloqueos;
+        }
+
+        /// <summary>Q-36: las filas cuyo registro ya no existe o cambió después de aplicar la planilla (<see cref="CambiadoDespues"/>).</summary>
+        private async Task<List<BloqueoDeshacer>> BloqueosDeModificacionesAsync(
+            PlantillaCorreccion plantilla, IReadOnlyDictionary<string, CampoCorreccion> porClave, IReadOnlyList<FilaAVolver> filas,
+            CancellationToken ct)
+        {
+            var bloqueos = new List<BloqueoDeshacer>();
+            if (filas.Count == 0)
+                return bloqueos;
+            var actuales = await CargarAsync(plantilla, filas.Select(f => f.EntidadId).Distinct().ToList(), ct);
+            foreach (var fila in filas)
+            {
+                if (!actuales.TryGetValue(fila.EntidadId, out var actual))
+                    bloqueos.Add(new BloqueoDeshacer(fila.Fila, "El registro ya no existe o fue dado de baja."));
+                else if (CambiadoDespues(plantilla, porClave, actual, fila.Cambios) is { } motivo)
+                    bloqueos.Add(new BloqueoDeshacer(fila.Fila, motivo));
+            }
+            return bloqueos;
+        }
+
+        /// <summary>Vuelve cada fila a sus valores de antes (<see cref="VolverFilaAsync"/>); la que no se puede es un bloqueo.</summary>
+        private async Task<List<BloqueoDeshacer>> VolverModificacionesAsync(
+            PlantillaCorreccion plantilla, IReadOnlyDictionary<string, CampoCorreccion> porClave, IReadOnlyList<FilaAVolver> filas,
+            bool provisionales, CancellationToken ct)
+        {
+            var bloqueos = new List<BloqueoDeshacer>();
+            if (filas.Count == 0)
+                return bloqueos;
+            var ctx = new ContextoCorreccion();
+            await plantilla.CargarContextoAsync(_db, ctx, ct);
+            foreach (var fila in filas)
+                if (await VolverFilaAsync(plantilla, porClave, ctx, fila.EntidadId, fila.Cambios, provisionales, ct) is { } motivo)
+                    bloqueos.Add(new BloqueoDeshacer(fila.Fila, motivo));
+            return bloqueos;
+        }
+
         /// <summary>El último intento de deshacer la planilla, si hubo (lo guarda <see cref="ImportacionLote.Resumen"/>).</summary>
         public static ResumenDeshacer? ResumenDeshacerDe(ImportacionLote lote)
         {
-            if (lote.Tipo is not (TipoImportacionLote.Alta or TipoImportacionLote.Modificacion or TipoImportacionLote.StockInicial)
+            if (lote.Tipo is not (TipoImportacionLote.Alta or TipoImportacionLote.Modificacion or TipoImportacionLote.StockInicial
+                    or TipoImportacionLote.Planilla)
                 || string.IsNullOrWhiteSpace(lote.Resumen))
                 return null;
             try
@@ -535,9 +610,14 @@ namespace TheBuryProject.Services.Planillas
         }
 
         /// <summary>Vuelve una fila a sus valores de antes. Devuelve el motivo por el que no se pudo (null si volvió).</summary>
+        /// <param name="provisionales">
+        /// Q-43 (planilla única): un valor provisional de antes (CUIT 00000000000, «SIN DOMICILIO», área 000, condición pendiente) vuelve
+        /// tal cual. Lo tenía el registro antes de la planilla; la lectura de la planilla lo rechaza solo cuando pisa un dato real, y
+        /// Calidad de datos lo vuelve a marcar al confirmar. En «Cambiar datos» (false) pasa por las validaciones como cualquier otro.
+        /// </param>
         private async Task<string?> VolverFilaAsync(
             PlantillaCorreccion plantilla, IReadOnlyDictionary<string, CampoCorreccion> porClave, ContextoCorreccion ctx, int id,
-            IReadOnlyList<CambioCampo> cambios, CancellationToken ct)
+            IReadOnlyList<CambioCampo> cambios, bool provisionales, CancellationToken ct)
         {
             _db.ChangeTracker.Clear();
             if (!(await plantilla.CargarAsync(_db, [id], ct)).TryGetValue(id, out var actual))
@@ -552,8 +632,12 @@ namespace TheBuryProject.Services.Planillas
             var errores = new List<string>();
             ctx.CambiosFila = reversa;
             foreach (var cambio in reversa.Where(c => c.Despues.Length > 0))
+            {
+                if (provisionales && EsProvisional(plantilla.Entidad, cambio.Clave, cambio.Despues))
+                    continue;
                 if (plantilla.Interpretar(porClave[cambio.Clave], cambio.Despues, actual, ctx).Error != null)
                     errores.Add($"{cambio.Encabezado}: el valor de antes ya no pasa las validaciones de hoy.");
+            }
             if (errores.Count == 0)
                 errores.AddRange(plantilla.RevisarFila(actual, reversa, ctx));
             ctx.CambiosFila = [];
@@ -615,7 +699,8 @@ namespace TheBuryProject.Services.Planillas
 
         // ---- Auxiliares -------------------------------------------------------------------------------------------------------
 
-        private sealed class FilaAlta
+        /// <summary>Una fila que crea un registro (internal: la leen las pruebas de la planilla única).</summary>
+        internal sealed class FilaAlta
         {
             public required int Numero { get; init; }
             public required string[] Celdas { get; init; }
@@ -632,10 +717,14 @@ namespace TheBuryProject.Services.Planillas
             /// <summary>Errores de lectura: no se vuelven a leer al aplicar.</summary>
             public List<ErrorAlta> ErroresDeLectura { get; } = new();
             public List<ErrorAlta> Errores { get; } = new();
+            /// <summary>Lo que la fila tiene que saber y no la frena (planilla única: un obligatorio completado con su provisional).</summary>
+            public List<ErrorAlta> Avisos { get; } = new();
+            /// <summary>Propiedades del formulario que no se validan (planilla única: el precio de un producto inactivo).</summary>
+            public string[] IgnorarEnFormulario { get; set; } = [];
         }
 
         /// <summary>Datos de referencia de una planilla de altas (se leen una vez por archivo).</summary>
-        private sealed class ReferenciasAlta
+        internal sealed class ReferenciasAlta
         {
             public ContextoCorreccion Catalogo { get; } = new();
             public Dictionary<string, AlicuotaIVA> Alicuotas { get; set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -643,7 +732,7 @@ namespace TheBuryProject.Services.Planillas
             public Dictionary<string, int> Creadas { get; } = new(StringComparer.OrdinalIgnoreCase);
         }
 
-        private async Task<ReferenciasAlta> ReferenciasAltaAsync(EntidadMaestra entidad, CancellationToken ct)
+        internal async Task<ReferenciasAlta> ReferenciasAltaAsync(EntidadMaestra entidad, CancellationToken ct)
         {
             var refs = new ReferenciasAlta();
             if (entidad is EntidadMaestra.Producto or EntidadMaestra.Categoria)
@@ -672,16 +761,21 @@ namespace TheBuryProject.Services.Planillas
 
         /// <summary>
         /// Lee cada fila con el formulario del maestro: obligatorias, formatos, referencias por código, los atributos del ViewModel y
-        /// las filas repetidas. Deja en cada fila su formulario o sus errores (columna y motivo).
+        /// las filas repetidas. Deja en cada fila su formulario o sus errores (columna y motivo) y, con las opciones de la planilla
+        /// única, sus avisos. Las celdas se ubican por la clave de su columna (<see cref="OpcionesAlta.Columnas"/>): una columna que
+        /// la fila no tiene se lee vacía.
         /// </summary>
-        private static void InterpretarFilasAlta(EntidadMaestra entidad, IReadOnlyList<FilaAlta> filas, ReferenciasAlta refs)
+        internal static void InterpretarFilasAlta(EntidadMaestra entidad, IReadOnlyList<FilaAlta> filas, ReferenciasAlta refs, OpcionesAlta opciones)
         {
             var columnas = AltasPlanilla.Columnas(entidad);
-            var indice = columnas.Select((c, i) => (c.Clave, i)).ToDictionary(p => p.Clave, p => p.i);
-            var encabezado = columnas.ToDictionary(c => c.Clave, c => c.Encabezado);
+            var disposicion = opciones.Columnas ?? columnas.Select(c => (c.Clave, c.Encabezado)).ToList();
+            var indice = disposicion.Select((c, i) => (c.Clave, i)).ToDictionary(p => p.Clave, p => p.i, StringComparer.Ordinal);
+            var encabezado = disposicion.ToDictionary(c => c.Clave, c => c.Encabezado, StringComparer.Ordinal);
+            string CeldaDe(FilaAlta fila, string clave) =>
+                indice.TryGetValue(clave, out var i) && i < fila.Celdas.Length ? fila.Celdas[i] : string.Empty;
             // Las principales que trae la planilla (para las subcategorías que las nombran).
             var principalesDelArchivo = entidad == EntidadMaestra.Categoria
-                ? filas.Where(f => f.Celdas[indice["Padre"]].Length == 0).Select(f => f.Celdas[indice["Codigo"]])
+                ? filas.Where(f => CeldaDe(f, "Padre").Length == 0).Select(f => CeldaDe(f, "Codigo"))
                     .Where(c => c.Length > 0).ToHashSet(StringComparer.OrdinalIgnoreCase)
                 : [];
 
@@ -689,18 +783,43 @@ namespace TheBuryProject.Services.Planillas
             {
                 fila.Errores.Clear();
                 fila.Errores.AddRange(fila.ErroresDeLectura);
+                fila.Avisos.Clear();
+                fila.IgnorarEnFormulario = [];
                 fila.Formulario = null;
                 fila.Accion = null;
                 fila.EntidadId = null;
                 if (fila.Errores.Count > 0)
                     continue;
 
-                string Celda(string clave) => fila.Celdas[indice[clave]];
+                string Celda(string clave) => CeldaDe(fila, clave);
                 string? Opcional(string clave) => Celda(clave) is { Length: > 0 } valor ? valor : null;
-                void Error(string clave, string mensaje) => fila.Errores.Add(new ErrorAlta(encabezado[clave], mensaje));
+                void Error(string clave, string mensaje) => fila.Errores.Add(new ErrorAlta(encabezado.GetValueOrDefault(clave), mensaje));
+                void Aviso(string clave, string mensaje) => fila.Avisos.Add(new ErrorAlta(encabezado.GetValueOrDefault(clave), mensaje));
+
+                // Q-43: con qué estado se crea. Sin la columna o vacía, activo (como en el formulario).
+                var activo = true;
+                if (opciones.LeerEstado && Opcional(PlantillaCorreccion.ClaveEstado) is { } estado)
+                {
+                    if (PlantillaCorreccion.LeerEstado(estado) is { } leido)
+                        activo = leido;
+                    else
+                        Error(PlantillaCorreccion.ClaveEstado, PlantillaCorreccion.MensajeEstadoInvalido);
+                }
 
                 foreach (var columna in columnas.Where(c => c.Obligatoria && Celda(c.Clave).Length == 0))
+                {
+                    // Q-43: vacía, se completa con su valor provisional (abajo, con un aviso en la fila).
+                    if (opciones.PermitirProvisionales && AltasPlanilla.SeCompletaConProvisional(entidad, columna.Clave))
+                        continue;
+                    // Q-43: un producto inactivo se crea sin precio de venta, como en la importación inicial (DEC-04).
+                    if (opciones.LeerEstado && (entidad, columna.Clave) == (EntidadMaestra.Producto, "PrecioVenta"))
+                    {
+                        if (activo)
+                            Error(columna.Clave, "Es obligatoria en un producto activo. Para crearlo sin precio, escribí «Inactivo» en «Estado».");
+                        continue;
+                    }
                     Error(columna.Clave, "Es obligatoria.");
+                }
 
                 object formulario;
                 switch (entidad)
@@ -708,7 +827,7 @@ namespace TheBuryProject.Services.Planillas
                     case EntidadMaestra.Categoria:
                         formulario = new CategoriaViewModel
                         {
-                            Codigo = Celda("Codigo"), Nombre = Celda("Nombre"), Descripcion = Opcional("Descripcion"), Activo = true,
+                            Codigo = Celda("Codigo"), Nombre = Celda("Nombre"), Descripcion = Opcional("Descripcion"), Activo = activo,
                         };
                         fila.Padre = Opcional("Padre");
                         if (fila.Padre is { } padre)
@@ -729,7 +848,7 @@ namespace TheBuryProject.Services.Planillas
                         formulario = new MarcaViewModel
                         {
                             Codigo = Celda("Codigo"), Nombre = Celda("Nombre"), Descripcion = Opcional("Descripcion"),
-                            PaisOrigen = Opcional("PaisOrigen"), Activo = true,
+                            PaisOrigen = Opcional("PaisOrigen"), Activo = activo,
                         };
                         fila.Clave = Celda("Codigo");
                         fila.ClaveUnica = fila.Clave.ToUpperInvariant();
@@ -738,48 +857,61 @@ namespace TheBuryProject.Services.Planillas
 
                     case EntidadMaestra.Proveedor:
                         var cuit = PlantillaCorreccion.Digitos(Celda("Cuit"));
-                        if (Celda("Cuit").Length > 0)
+                        if (Celda("Cuit").Length == 0 && opciones.PermitirProvisionales)
                         {
-                            // Q-15 (N-38): en la planilla, el CUIT tiene que ser real.
+                            // Q-43: sin CUIT, el provisional (no identifica a ninguno: siempre crea). Calidad de datos lo marca.
+                            cuit = ValoresProvisionales.CuitProveedor;
+                            Aviso("Cuit", $"Vacía: se completó con el CUIT provisional ({ValoresProvisionales.CuitProveedor}). "
+                                          + "Calidad de datos lo marca para cargar el real.");
+                        }
+                        else if (Celda("Cuit").Length > 0)
+                        {
+                            // Q-15 (N-38): en «Dar de alta», el CUIT tiene que ser real. La planilla única (Q-43) acepta el provisional.
                             if (Celda("Cuit").Any(c => !char.IsDigit(c) && c is not ('-' or ' ' or '.')))
                                 Error("Cuit", "Escribí solo los 11 números del CUIT (con o sin guiones).");
                             else if (cuit.Length != 11)
                                 Error("Cuit", "El CUIT tiene 11 números.");
                             else if (ValoresProvisionales.EsCuitProvisional(cuit))
-                                Error("Cuit", "Es el CUIT provisional: en la planilla el CUIT tiene que ser real. Este proveedor se da de alta desde su pantalla.");
+                            {
+                                if (!opciones.PermitirProvisionales)
+                                    Error("Cuit", "Es el CUIT provisional: en la planilla el CUIT tiene que ser real. Este proveedor se da de alta desde su pantalla.");
+                            }
                             else if (!CuilCuitArgentinoAttribute.EsValido(cuit))
                                 Error("Cuit", "No es un CUIT válido: revisá los números y el dígito verificador.");
                         }
-                        if (ValoresProvisionales.TieneAreaProvisional(Opcional("Telefono")))
+                        if (!opciones.PermitirProvisionales && ValoresProvisionales.TieneAreaProvisional(Opcional("Telefono")))
                             Error("Telefono", "El código de área 000 es provisional: escribí el teléfono real.");
                         formulario = new ProveedorViewModel
                         {
                             Cuit = cuit, RazonSocial = Celda("RazonSocial"), NombreFantasia = Opcional("NombreFantasia"),
                             Email = Opcional("Email"), Telefono = Opcional("Telefono"), Direccion = Opcional("Direccion"),
                             Ciudad = Opcional("Ciudad"), Provincia = Opcional("Provincia"), CodigoPostal = Opcional("CodigoPostal"),
-                            Contacto = Opcional("Contacto"), Aclaraciones = Opcional("Aclaraciones"), Activo = true,
+                            Contacto = Opcional("Contacto"), Aclaraciones = Opcional("Aclaraciones"), Activo = activo,
                         };
                         fila.Clave = cuit.Length == 11 ? ValoresProvisionales.CuitParaMostrar(cuit) : Celda("Cuit");
-                        fila.ClaveUnica = cuit.Length > 0 ? cuit : null;
+                        // El CUIT provisional no es una clave: en la planilla única, dos filas con él son dos proveedores.
+                        fila.ClaveUnica = cuit.Length > 0 && !(opciones.PermitirProvisionales && ValoresProvisionales.EsCuitProvisional(cuit))
+                            ? cuit
+                            : null;
                         fila.Nombre = Recortar(Celda("RazonSocial"), 200);
                         break;
 
                     case EntidadMaestra.Producto:
-                        formulario = InterpretarProducto(fila, refs, Celda, Opcional, Error);
+                        formulario = InterpretarProducto(fila, refs, Celda, Opcional, Error, opciones, activo);
                         fila.Clave = Celda("Codigo");
                         fila.ClaveUnica = fila.Clave.ToUpperInvariant();
                         fila.Nombre = Recortar(Celda("Nombre").Length > 0 ? Celda("Nombre") : Celda("Codigo"), 200);
                         break;
 
                     default:
-                        formulario = InterpretarCliente(fila, Celda, Opcional, Error);
+                        formulario = InterpretarCliente(fila, Celda, Opcional, Error, Aviso, opciones, activo);
                         break;
                 }
 
                 // Los atributos del formulario del maestro, en la columna que corresponde (si la columna ya tiene su error, no se repite).
-                foreach (var error in AltaMaestros.ErroresDelFormulario(formulario))
+                foreach (var error in AltaMaestros.ErroresDelFormulario(formulario, fila.IgnorarEnFormulario))
                 {
-                    var columna = error.MemberNames.Select(m => AltasPlanilla.ColumnaDe(entidad, m)).FirstOrDefault(c => c != null);
+                    var columna = error.MemberNames.Select(m => encabezado.GetValueOrDefault(AltasPlanilla.ClaveDe(entidad, m))).FirstOrDefault(c => c != null);
                     if (columna == null || fila.Errores.All(e => e.Columna != columna))
                         fila.Errores.Add(new ErrorAlta(columna, error.ErrorMessage ?? "No es válido."));
                 }
@@ -802,11 +934,12 @@ namespace TheBuryProject.Services.Planillas
         }
 
         private static ProductoViewModel InterpretarProducto(
-            FilaAlta fila, ReferenciasAlta refs, Func<string, string> celda, Func<string, string?> opcional, Action<string, string> error)
+            FilaAlta fila, ReferenciasAlta refs, Func<string, string> celda, Func<string, string?> opcional, Action<string, string> error,
+            OpcionesAlta opciones, bool activo)
         {
             var vm = new ProductoViewModel
             {
-                Codigo = celda("Codigo"), Nombre = celda("Nombre"), Descripcion = opcional("Descripcion"), Activo = true,
+                Codigo = celda("Codigo"), Nombre = celda("Nombre"), Descripcion = opcional("Descripcion"), Activo = activo,
                 // D4: el alta por planilla no carga stock.
                 StockActual = 0m,
             };
@@ -859,12 +992,35 @@ namespace TheBuryProject.Services.Planillas
             if (Importe(opcional("PrecioVenta"), out var precio) is { } errorPrecio)
                 error("PrecioVenta", errorPrecio);
             vm.PrecioVenta = precio ?? 0m;
+            // Q-43: un producto inactivo se crea sin precio (vacío o 0), como en la importación inicial (DEC-04). Activo, lo exige el formulario.
+            if (opciones.LeerEstado && !activo && vm.PrecioVenta == 0m)
+                fila.IgnorarEnFormulario = [nameof(ProductoViewModel.PrecioVenta)];
             if (opcional("StockMinimo") is { } stockMinimo)
             {
                 if (PlantillaCorreccion.LeerImporte(stockMinimo, out var minimo) is { } errorMinimo)
                     error("StockMinimo", errorMinimo.Replace("importe", "número", StringComparison.Ordinal));
                 else
                     vm.StockMinimo = minimo;
+            }
+            // La comisión y el código de barras (planilla única; «Dar de alta» no tiene esas columnas y se leen vacías).
+            if (opcional("ComisionPorcentaje") is { } comision)
+            {
+                if (PlantillaCorreccion.LeerImporte(comision, out var porcentaje) is { } errorComision)
+                    error("ComisionPorcentaje", errorComision.Replace("importe", "número", StringComparison.Ordinal));
+                else
+                    vm.ComisionPorcentaje = porcentaje;
+            }
+            if (opcional("CodigoBarras") is { } codigosBarras)
+            {
+                var (codigos, errorCodigo) = PlantillaProducto.LeerCodigosBarras(codigosBarras);
+                if (PlantillaCorreccion.EsNotacionCientifica(codigosBarras))
+                    error("CodigoBarras", $"La planilla lo trae en notación científica («{codigosBarras}»): escribí el código completo.");
+                else if (errorCodigo != null)
+                    error("CodigoBarras", errorCodigo);
+                else
+                    vm.Caracteristicas = codigos
+                        .Select(c => new ProductoCaracteristicaViewModel { Nombre = CodigoBarras.NombreCaracteristica, Valor = c })
+                        .ToList();
             }
             if (opcional("RequiereNumeroSerie") is { } serie)
             {
@@ -893,7 +1049,8 @@ namespace TheBuryProject.Services.Planillas
         }
 
         private static ClienteViewModel InterpretarCliente(
-            FilaAlta fila, Func<string, string> celda, Func<string, string?> opcional, Action<string, string> error)
+            FilaAlta fila, Func<string, string> celda, Func<string, string?> opcional, Action<string, string> error,
+            Action<string, string> aviso, OpcionesAlta opciones, bool activo)
         {
             var tipo = TiposDocumentoIdentidad.Buscar(opcional("TipoDocumento"));
             if (opcional("TipoDocumento") is { } tipoEscrito && tipo == null)
@@ -912,20 +1069,47 @@ namespace TheBuryProject.Services.Planillas
                 TelefonoAlternativo = opcional("TelefonoAlternativo"),
                 Email = opcional("Email"),
                 Observaciones = opcional("Observaciones"),
-                Activo = true,
+                // Planilla única; «Dar de alta» no tiene esas columnas y se leen vacías.
+                Empleador = opcional("Empleador"),
+                TelefonoLaboral = opcional("TelefonoLaboral"),
+                Activo = activo,
             };
-            if (ValoresProvisionales.EsDomicilioProvisional(vm.Domicilio))
-                error("Domicilio", $"«{ValoresProvisionales.DomicilioCliente}» es provisional: escribí el domicilio real.");
-            if (ValoresProvisionales.TieneAreaProvisional(vm.Telefono))
-                error("Telefono", "El código de área 000 es provisional: escribí el teléfono real.");
-            if (ValoresProvisionales.TieneAreaProvisional(vm.TelefonoAlternativo))
-                error("TelefonoAlternativo", "El código de área 000 es provisional: escribí el teléfono real.");
+            if (opciones.PermitirProvisionales)
+            {
+                // Q-43: se aceptan el domicilio y el código de área provisionales; el domicilio vacío se completa con el provisional.
+                if (vm.Domicilio == null)
+                {
+                    vm.Domicilio = ValoresProvisionales.DomicilioCliente;
+                    aviso("Domicilio", $"Vacía: se completó con «{ValoresProvisionales.DomicilioCliente}». Calidad de datos lo marca para cargar el real.");
+                }
+            }
+            else
+            {
+                if (ValoresProvisionales.EsDomicilioProvisional(vm.Domicilio))
+                    error("Domicilio", $"«{ValoresProvisionales.DomicilioCliente}» es provisional: escribí el domicilio real.");
+                if (ValoresProvisionales.TieneAreaProvisional(vm.Telefono))
+                    error("Telefono", "El código de área 000 es provisional: escribí el teléfono real.");
+                if (ValoresProvisionales.TieneAreaProvisional(vm.TelefonoAlternativo))
+                    error("TelefonoAlternativo", "El código de área 000 es provisional: escribí el teléfono real.");
+                if (ValoresProvisionales.TieneAreaProvisional(vm.TelefonoLaboral))
+                    error("TelefonoLaboral", "El código de área 000 es provisional: escribí el teléfono real.");
+            }
+            var pendiente = CondicionesIva.Texto(CondicionIvaCliente.PendienteDeterminar);
             if (opcional("CondicionIva") is { } condicionEscrita)
             {
                 if (CondicionesIva.DesdeTexto(condicionEscrita) is { } condicion && CondicionesIva.Elegibles.Contains(condicion))
                     vm.CondicionIva = condicion;
+                else if (opciones.PermitirProvisionales && string.Equals(condicionEscrita.Trim(), pendiente, StringComparison.OrdinalIgnoreCase))
+                    vm.CondicionIva = CondicionIvaCliente.PendienteDeterminar;
                 else
-                    error("CondicionIva", "Escribí una de estas condiciones: " + string.Join(", ", CondicionesIva.Elegibles.Select(CondicionesIva.Texto)) + ".");
+                    error("CondicionIva", "Escribí una de estas condiciones: " + string.Join(", ", CondicionesIva.Elegibles.Select(CondicionesIva.Texto)) + "."
+                                          + (opciones.PermitirProvisionales ? $" Si no la sabés, dejala vacía: queda «{pendiente}»." : string.Empty));
+            }
+            else if (opciones.PermitirProvisionales)
+            {
+                // Q-43: sin condición, queda pendiente de determinar (nunca consumidor final por omisión). Calidad de datos la marca.
+                vm.CondicionIva = CondicionIvaCliente.PendienteDeterminar;
+                aviso("CondicionIva", $"Vacía: queda «{pendiente}». Calidad de datos la marca para completarla.");
             }
             if (opcional("FechaNacimiento") is { } fecha)
             {
@@ -970,8 +1154,11 @@ namespace TheBuryProject.Services.Planillas
         /// Crea las filas sin errores, en orden (en Categorías, primero las principales: sus subcategorías las necesitan), con el alta
         /// de siempre. Cada fila queda creada, en conflicto o con el error del servicio. No abre transacción: la del llamador.
         /// </summary>
-        private async Task CrearFilasAltaAsync(
-            EntidadMaestra entidad, IReadOnlyList<FilaAlta> filas, ReferenciasAlta refs, string usuario, CancellationToken ct)
+        /// <param name="conflicto">Lo que se le dice a una fila cuyo código, CUIT o documento ya existe (después del mensaje del
+        /// alta). Null: el de «Dar de alta», que manda a «Cambiar datos».</param>
+        internal async Task CrearFilasAltaAsync(
+            EntidadMaestra entidad, IReadOnlyList<FilaAlta> filas, ReferenciasAlta refs, string usuario, CancellationToken ct,
+            string? conflicto = null)
         {
             var altas = ActivatorUtilities.CreateInstance<AltaMaestros>(_servicios);
             refs.Creadas.Clear();
@@ -1003,7 +1190,8 @@ namespace TheBuryProject.Services.Planillas
                         CategoriaViewModel categoria => await altas.CategoriaAsync(categoria, usuario, ct),
                         MarcaViewModel marca => await altas.MarcaAsync(marca, usuario, ct),
                         ProveedorViewModel proveedor => await altas.ProveedorAsync(proveedor, usuario, ct),
-                        ProductoViewModel producto => await altas.ProductoAsync(producto, null, usuario, [], ct),
+                        // Planilla única: el precio de un producto inactivo no se valida (DEC-04); en «Dar de alta», nada.
+                        ProductoViewModel producto => await altas.ProductoAsync(producto, null, usuario, fila.IgnorarEnFormulario, ct),
                         _ => await altas.ClienteAsync((ClienteViewModel)fila.Formulario, usuario, ct),
                     };
                 }
@@ -1027,7 +1215,7 @@ namespace TheBuryProject.Services.Planillas
                 }
                 fila.Errores.Add(new ErrorAlta(resultado.Accion == AccionImportacionItem.Conflicto ? ColumnaClave(entidad) : null,
                     resultado.Accion == AccionImportacionItem.Conflicto
-                        ? $"{resultado.Mensaje} La planilla solo crea registros nuevos: para cambiar el que ya existe, usá «Cambiar datos»."
+                        ? $"{resultado.Mensaje} {conflicto ?? "La planilla solo crea registros nuevos: para cambiar el que ya existe, usá «Cambiar datos»."}"
                         : resultado.Mensaje ?? "No se pudo crear."));
             }
         }
@@ -1057,18 +1245,24 @@ namespace TheBuryProject.Services.Planillas
                 fila.EntidadId = null;
         }
 
-        private static ImportacionLoteItem ItemAlta(EntidadMaestra entidad, FilaAlta fila)
-        {
-            var accion = fila.Errores.Count == 0 && fila.Accion == AccionImportacionItem.Crear
+        /// <summary>Lo que queda de una fila de alta: creada (o se crearía), en conflicto o con error.</summary>
+        private static AccionImportacionItem AccionAlta(FilaAlta fila) =>
+            fila.Errores.Count == 0 && fila.Accion == AccionImportacionItem.Crear
                 ? AccionImportacionItem.Crear
                 : fila.Accion == AccionImportacionItem.Conflicto ? AccionImportacionItem.Conflicto : AccionImportacionItem.Error;
+
+        private static ImportacionLoteItem ItemAlta(EntidadMaestra entidad, FilaAlta fila)
+        {
+            var accion = AccionAlta(fila);
             return new ImportacionLoteItem
             {
                 Fila = fila.Numero,
                 EntidadTipo = entidad,
                 Accion = accion,
-                Mensaje = Mensaje(fila.Errores.Select(e => e.Texto)),
-                CambiosJson = JsonSerializer.Serialize(new DetalleAltaPlanilla(fila.Nombre, fila.Clave, fila.Celdas, fila.Errores), Json),
+                // Los avisos (planilla única) van después de los errores; en «Dar de alta» no hay avisos y todo queda como antes.
+                Mensaje = Mensaje(fila.Errores.Concat(fila.Avisos).Select(e => e.Texto)),
+                CambiosJson = JsonSerializer.Serialize(
+                    new DetalleAltaPlanilla(fila.Nombre, fila.Clave, fila.Celdas, fila.Errores, fila.Avisos.Count > 0 ? fila.Avisos : null), Json),
             };
         }
 
@@ -1200,11 +1394,15 @@ namespace TheBuryProject.Services.Planillas
         }
 
         /// <summary>
-        /// Registros que el sistema crea solo y que no son uso de negocio: la alerta de stock agotado que recibe todo producto nuevo.
-        /// Dado de baja el producto, su alerta deja de mostrarse (el listado de alertas excluye los productos dados de baja), como en la
-        /// baja por pantalla.
+        /// Registros que no son uso de negocio:
+        /// <list type="bullet">
+        /// <item>la alerta de stock agotado que el sistema crea para todo producto nuevo; dado de baja el producto, su alerta deja de
+        /// mostrarse, porque el listado de alertas excluye los productos dados de baja, igual que en la baja por pantalla;</item>
+        /// <item>las características del propio producto, por ejemplo sus códigos de barras, que se crean con él (también por la
+        /// planilla única).</item>
+        /// </list>
         /// </summary>
-        private static readonly HashSet<Type> Derivadas = [typeof(AlertaStock)];
+        private static readonly HashSet<Type> Derivadas = [typeof(AlertaStock), typeof(ProductoCaracteristica)];
 
         private static bool EsMaestro(Type tipo) =>
             tipo == typeof(Categoria) || tipo == typeof(Marca) || tipo == typeof(Proveedor) || tipo == typeof(Producto) || tipo == typeof(Cliente);

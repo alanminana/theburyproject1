@@ -6,74 +6,116 @@
 
 Lo común a todas: Excel (`.xlsx`, hoja «Datos») o CSV separado por punto y coma, con la misma lectura; hasta 5.000 filas y 5 MB; la primera fila es el encabezado y no se agregan, quitan ni mueven columnas. Los importes van con coma decimal y 2 decimales como máximo (no se redondea); las fechas, día/mes/año. En Excel, las hojas «Instrucciones» y «Listas válidas» salen de estas mismas definiciones.
 
-En «Obligatoria»: *Referencia* es una columna que trae el ERP y no se cambia; *No (vacía: no cambia)* es una columna que se puede cambiar y, vacía, deja el dato como está; *Sí, tal como se bajó* es la firma de la fila.
+## Subir planilla (crear o cambiar)
 
-## Cambiar datos
+Planillas de cada maestro › «Subir planilla»: una sola planilla que **crea lo que no existe y cambia lo que ya existe**. Se baja con lo filtrado (para cambiar; también se pueden sumar filas nuevas) o vacía (para cargar registros nuevos). Antes de aplicarla se ve qué pasa con cada fila, y se aplica toda junta o nada.
 
-Planillas de cada maestro › «Cambiar datos con una planilla»: se baja con los registros filtrados y solo modifica esos registros.
+Cada fila se identifica así, en este orden:
 
-### Clientes
+1. Con «Id» y su «Control (no modificar)» tal como se bajaron: cambia ese registro.
+2. Sin Id, si el código (productos, categorías y marcas), el tipo y número de documento (clientes) o el CUIT real (proveedores) ya está en el ERP: cambia ese registro.
+3. Si no, crea un registro nuevo. El CUIT provisional (00000000000) nunca identifica: esa fila siempre crea un proveedor.
 
-| Columna | Obligatoria | Formato | Valores válidos | Notas |
-|---|---|---|---|---|
-| Id | Referencia | Número entero |  | De referencia: no la cambies. |
-| Documento | Referencia | Texto |  | De referencia: no la cambies. |
-| Apellido | No (vacía: no cambia) | Texto |  | Solo letras. |
-| Nombre | No (vacía: no cambia) | Texto |  | Solo letras. |
-| Domicilio | No (vacía: no cambia) | Texto |  | Calle y número. |
-| Localidad | No (vacía: no cambia) | Texto |  |  |
-| Provincia | No (vacía: no cambia) | Texto |  | Por ejemplo: Buenos Aires, CABA, Córdoba, Santa Fe. |
-| Código postal | No (vacía: no cambia) | Números (teléfono, CUIT, código postal o de barras) |  | Cuatro números o el código nuevo (por ejemplo B1638). |
-| Teléfono | No (vacía: no cambia) | Números (teléfono, CUIT, código postal o de barras) |  | Con código de área, por ejemplo 011 4567-8900. |
-| Teléfono alternativo | No (vacía: no cambia) | Números (teléfono, CUIT, código postal o de barras) |  |  |
-| Email | No (vacía: no cambia) | Email |  |  |
-| Condición frente al IVA | No (vacía: no cambia) | Un valor de la lista | Consumidor Final, Responsable Inscripto, Responsable Monotributo, IVA Exento | Una de la lista «Condición frente al IVA». |
-| Fecha de nacimiento | No (vacía: no cambia) | Fecha día/mes/año |  | Día/mes/año, por ejemplo 25/05/1965. |
-| Empleador | No (vacía: no cambia) | Texto |  |  |
-| Teléfono laboral | No (vacía: no cambia) | Números (teléfono, CUIT, código postal o de barras) |  |  |
-| Observaciones | No (vacía: no cambia) | Texto |  | Hasta 500 caracteres. |
-| Activo | No (vacía: no cambia) | Un valor de la lista | SI, NO | SI: se puede usar. NO: deja de usarse (no se borra y se puede volver a habilitar). |
-| Control (no modificar) | Sí, tal como se bajó | Firma del ERP |  | La firma de la fila: identifica el registro y lo que valía al bajarla. En Excel está oculta. |
+En «Qué hace»: *Identifica* es la clave del registro (con Id no se cambia, salvo el CUIT del proveedor); *Se cambia* se lee al crear y al cambiar (en un registro que ya existe, vacía no cambia el dato); *Solo al crear* se lee solo en una fila nueva: en un registro que ya existe no cambia nada y, si trae otro valor, la fila avisa; *Activo o Inactivo* es el estado (al crear, vacía es Activo; al cambiar, vacía no cambia); *Firma* es la firma de la fila.
+
+En «Obligatoria al crear»: *Sí* quiere decir que sin ella la fila nueva no se crea; *No (provisional)*, que vacía se completa con el valor provisional, la fila lo avisa y Calidad de datos lo marca para completarlo.
+
+La planilla de las filas con error trae al final «Qué hay que corregir», que al subirla no se lee. Las planillas «Cambiar datos» y «Dar de alta» de antes ya no se suben: «Es la planilla de antes: bajá la nueva desde esta pantalla.»
+
+### Categorías
+
+| Columna | Qué hace | Obligatoria al crear | Formato | Valores válidos | Notas |
+|---|---|---|---|---|---|
+| Id | Identifica (con su firma) | No: vacía en una fila nueva | Número entero |  | Vacía en una fila nueva: la fila crea el registro. Con Id, la fila modifica ese registro: no lo cambies. |
+| Código | Identifica | Sí | Texto |  | Obligatoria al crear. Hasta 20 letras sin tilde o números; puede llevar espacios simples, punto, guion o guion bajo (por ejemplo CAT-01). Identifica el registro: si ya existe, la fila lo modifica; si no, lo crea. Con Id, no se cambia. |
+| Nombre | Se cambia | Sí | Texto |  | Obligatoria al crear. Texto de hasta 100 caracteres. Al modificar, vacía: no cambia. |
+| Descripción | Se cambia | No | Texto |  | Texto de hasta 500 caracteres. Al modificar, vacía: no cambia. |
+| Categoría padre (código) | Solo al crear | No | Un valor de la lista | Los de la hoja «Listas válidas», columna «Categorías» (salen del ERP al bajar la planilla) | El código de una categoría principal. Solo al crear: no cambia lo que ya existe. |
+| Estado | Activo o Inactivo | No | Un valor de la lista | Activo, Inactivo | Activo o Inactivo (también SI o NO). Inactivo deja de usarse: no se borra y se puede volver a habilitar. Al crear, vacía: Activo. Al modificar, vacía: no cambia. |
+| Control (no modificar) | Firma | No: vacía en una fila nueva (en una que cambia, tal como se bajó) | Firma del ERP |  | La firma de la fila: identifica el registro y lo que valía al bajarla. En Excel está oculta. |
+
+### Marcas
+
+| Columna | Qué hace | Obligatoria al crear | Formato | Valores válidos | Notas |
+|---|---|---|---|---|---|
+| Id | Identifica (con su firma) | No: vacía en una fila nueva | Número entero |  | Vacía en una fila nueva: la fila crea el registro. Con Id, la fila modifica ese registro: no lo cambies. |
+| Código | Identifica | Sí | Texto |  | Obligatoria al crear. Hasta 20 letras sin tilde o números; puede llevar espacios simples, punto, guion o guion bajo (por ejemplo CAT-01). Identifica el registro: si ya existe, la fila lo modifica; si no, lo crea. Con Id, no se cambia. |
+| Nombre | Se cambia | Sí | Texto |  | Obligatoria al crear. Texto de hasta 100 caracteres. Al modificar, vacía: no cambia. |
+| Descripción | Se cambia | No | Texto |  | Texto de hasta 500 caracteres. Al modificar, vacía: no cambia. |
+| País de origen | Se cambia | No | Texto |  | Hasta 100 caracteres. Al modificar, vacía: no cambia. |
+| Estado | Activo o Inactivo | No | Un valor de la lista | Activo, Inactivo | Activo o Inactivo (también SI o NO). Inactivo deja de usarse: no se borra y se puede volver a habilitar. Al crear, vacía: Activo. Al modificar, vacía: no cambia. |
+| Control (no modificar) | Firma | No: vacía en una fila nueva (en una que cambia, tal como se bajó) | Firma del ERP |  | La firma de la fila: identifica el registro y lo que valía al bajarla. En Excel está oculta. |
 
 ### Proveedores
 
-| Columna | Obligatoria | Formato | Valores válidos | Notas |
-|---|---|---|---|---|
-| Id | Referencia | Número entero |  | De referencia: no la cambies. |
-| CUIT | No (vacía: no cambia) | Números (teléfono, CUIT, código postal o de barras) |  | Los 11 números, con o sin guiones (por ejemplo 30-12345678-1). Se controla el dígito verificador y que no lo tenga otro proveedor. |
-| Razón social | No (vacía: no cambia) | Texto |  |  |
-| Nombre de fantasía | No (vacía: no cambia) | Texto |  |  |
-| Teléfono | No (vacía: no cambia) | Números (teléfono, CUIT, código postal o de barras) |  | Con código de área, por ejemplo 011 4567-8900. |
-| Email | No (vacía: no cambia) | Email |  |  |
-| Dirección | No (vacía: no cambia) | Texto |  |  |
-| Ciudad | No (vacía: no cambia) | Texto |  |  |
-| Provincia | No (vacía: no cambia) | Texto |  | Por ejemplo: Buenos Aires, CABA, Córdoba, Santa Fe. |
-| Código postal | No (vacía: no cambia) | Números (teléfono, CUIT, código postal o de barras) |  |  |
-| Contacto | No (vacía: no cambia) | Texto |  | Nombre de la persona de contacto. |
-| Aclaraciones | No (vacía: no cambia) | Texto |  | Hasta 2.000 caracteres. |
-| Activo | No (vacía: no cambia) | Un valor de la lista | SI, NO | SI: se puede usar. NO: deja de usarse (no se borra y se puede volver a habilitar). |
-| Control (no modificar) | Sí, tal como se bajó | Firma del ERP |  | La firma de la fila: identifica el registro y lo que valía al bajarla. En Excel está oculta. |
+| Columna | Qué hace | Obligatoria al crear | Formato | Valores válidos | Notas |
+|---|---|---|---|---|---|
+| Id | Identifica (con su firma) | No: vacía en una fila nueva | Número entero |  | Vacía en una fila nueva: la fila crea el registro. Con Id, la fila modifica ese registro: no lo cambies. |
+| CUIT | Identifica (con Id, se corrige) | No (provisional) | Números (teléfono, CUIT, código postal o de barras) |  | 11 números, con o sin guiones. Identifica el registro: si ya existe, la fila lo modifica; si no, lo crea. Con Id, se puede corregir. El CUIT provisional (00000000000) no identifica a ninguno: esa fila siempre crea un proveedor. Al crear, vacía: se completa con el valor provisional y Calidad de datos lo marca. |
+| Razón social | Se cambia | Sí | Texto |  | Obligatoria al crear. Texto de hasta 200 caracteres. Al modificar, vacía: no cambia. |
+| Nombre de fantasía | Se cambia | No | Texto |  | Texto de hasta 200 caracteres. Al modificar, vacía: no cambia. |
+| Teléfono | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Con código de área, por ejemplo 011 4567-8900. Al modificar, vacía: no cambia. |
+| Email | Se cambia | No | Email |  | Una dirección de email, de hasta 100 caracteres. Al modificar, vacía: no cambia. |
+| Dirección | Se cambia | No | Texto |  | Texto de hasta 300 caracteres. Al modificar, vacía: no cambia. |
+| Ciudad | Se cambia | No | Texto |  | Texto de hasta 100 caracteres. Al modificar, vacía: no cambia. |
+| Provincia | Se cambia | No | Texto |  | Por ejemplo: Buenos Aires, CABA, Córdoba, Santa Fe. Al modificar, vacía: no cambia. |
+| Código postal | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Cuatro números o el código nuevo (por ejemplo B1638). Al modificar, vacía: no cambia. |
+| Contacto | Se cambia | No | Texto |  | Nombre de la persona de contacto. Al modificar, vacía: no cambia. |
+| Aclaraciones | Se cambia | No | Texto |  | Hasta 2.000 caracteres. Al modificar, vacía: no cambia. |
+| Estado | Activo o Inactivo | No | Un valor de la lista | Activo, Inactivo | Activo o Inactivo (también SI o NO). Inactivo deja de usarse: no se borra y se puede volver a habilitar. Al crear, vacía: Activo. Al modificar, vacía: no cambia. |
+| Control (no modificar) | Firma | No: vacía en una fila nueva (en una que cambia, tal como se bajó) | Firma del ERP |  | La firma de la fila: identifica el registro y lo que valía al bajarla. En Excel está oculta. |
 
 ### Productos
 
-| Columna | Obligatoria | Formato | Valores válidos | Notas |
-|---|---|---|---|---|
-| Id | Referencia | Número entero |  | De referencia: no la cambies. |
-| Código | Referencia | Texto |  | De referencia: no la cambies. |
-| Nombre | No (vacía: no cambia) | Texto |  | Hasta 200 caracteres. |
-| Descripción | No (vacía: no cambia) | Texto |  | Hasta 1.000 caracteres. |
-| Categoría (código) | No (vacía: no cambia) | Un valor de la lista | Los de la hoja «Listas válidas», columna «Categorías» (salen del ERP al bajar la planilla) | El código de una categoría de la lista «Categorías». Si el producto tiene subcategoría, cambiala también. |
-| Subcategoría (código) | No (vacía: no cambia) | Un valor de la lista | Los de la hoja «Listas válidas», columna «Subcategorías» (salen del ERP al bajar la planilla) | El código de una subcategoría de la categoría del producto (lista «Subcategorías»). |
-| Marca (código) | No (vacía: no cambia) | Un valor de la lista | Los de la hoja «Listas válidas», columna «Marcas» (salen del ERP al bajar la planilla) | El código de una marca de la lista «Marcas». |
-| Código de barras | No (vacía: no cambia) | Números (teléfono, CUIT, código postal o de barras) |  | EAN o UPC con su dígito verificador. Varios, separados por « \| ». |
-| Stock mínimo | No (vacía: no cambia) | Número con coma decimal |  | Cantidad desde la que avisa que hay poco stock. |
-| Comisión del vendedor (%) | No (vacía: no cambia) | Número con coma decimal |  | Entre 0 y 100. |
-| Activo | No (vacía: no cambia) | Un valor de la lista | SI, NO | SI: se vende. NO: deja de venderse (no se borra). Para volver a venderlo necesita un precio de venta. |
-| Control (no modificar) | Sí, tal como se bajó | Firma del ERP |  | La firma de la fila: identifica el registro y lo que valía al bajarla. En Excel está oculta. |
+| Columna | Qué hace | Obligatoria al crear | Formato | Valores válidos | Notas |
+|---|---|---|---|---|---|
+| Id | Identifica (con su firma) | No: vacía en una fila nueva | Número entero |  | Vacía en una fila nueva: la fila crea el registro. Con Id, la fila modifica ese registro: no lo cambies. |
+| Código | Identifica | Sí | Texto |  | Obligatoria al crear. Hasta 50 letras sin tilde o números; puede llevar espacios simples, punto, guion o guion bajo. Identifica el registro: si ya existe, la fila lo modifica; si no, lo crea. Con Id, no se cambia. |
+| Nombre | Se cambia | Sí | Texto |  | Obligatoria al crear. Hasta 200 caracteres. Al modificar, vacía: no cambia. |
+| Descripción | Se cambia | No | Texto |  | Hasta 1.000 caracteres. Al modificar, vacía: no cambia. |
+| Categoría (código) | Se cambia | Sí | Un valor de la lista | Los de la hoja «Listas válidas», columna «Categorías» (salen del ERP al bajar la planilla) | Obligatoria al crear. El código de una categoría de la lista «Categorías». Si el producto tiene subcategoría, cambiala también. Al modificar, vacía: no cambia. |
+| Subcategoría (código) | Se cambia | No | Un valor de la lista | Los de la hoja «Listas válidas», columna «Subcategorías» (salen del ERP al bajar la planilla) | El código de una subcategoría de la categoría del producto (lista «Subcategorías»). Al modificar, vacía: no cambia. |
+| Marca (código) | Se cambia | Sí | Un valor de la lista | Los de la hoja «Listas válidas», columna «Marcas» (salen del ERP al bajar la planilla) | Obligatoria al crear. El código de una marca de la lista «Marcas». Al modificar, vacía: no cambia. |
+| Código de barras | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | EAN o UPC con su dígito verificador. Varios, separados por « \| ». Al modificar, vacía: no cambia. |
+| Stock mínimo | Se cambia | No | Número con coma decimal |  | Cantidad desde la que avisa que hay poco stock. Al modificar, vacía: no cambia. |
+| Comisión del vendedor (%) | Se cambia | No | Número con coma decimal |  | Entre 0 y 100. Al modificar, vacía: no cambia. |
+| Alícuota de IVA (código) | Solo al crear | Sí | Un valor de la lista | Los de la hoja «Listas válidas», columna «Alícuotas de IVA» (salen del ERP al bajar la planilla) | Obligatoria al crear. El código de una alícuota activa (por ejemplo IVA_21). Solo al crear: no cambia lo que ya existe. |
+| Costo con IVA | Solo al crear | No | Número con coma decimal |  | Importe con hasta 2 decimales, sin separador de miles (por ejemplo 15000 o 15000,50). Solo al crear: no cambia lo que ya existe. |
+| Precio de venta | Solo al crear | Sí | Número con coma decimal |  | Obligatoria al crear. Importe con hasta 2 decimales, sin separador de miles (por ejemplo 15000 o 15000,50), mayor que cero. Solo al crear: no cambia lo que ya existe. Un producto inactivo se puede crear sin precio. |
+| Requiere número de serie | Solo al crear | No | Un valor de la lista | SI, NO | SI o NO. Solo al crear: no cambia lo que ya existe. |
+| Estado | Activo o Inactivo | No | Un valor de la lista | Activo, Inactivo | Activo: se vende. Inactivo: deja de venderse (no se borra). Para venderlo necesita un precio de venta. Al crear, vacía: Activo. Al modificar, vacía: no cambia. |
+| Control (no modificar) | Firma | No: vacía en una fila nueva (en una que cambia, tal como se bajó) | Firma del ERP |  | La firma de la fila: identifica el registro y lo que valía al bajarla. En Excel está oculta. |
+
+### Clientes
+
+| Columna | Qué hace | Obligatoria al crear | Formato | Valores válidos | Notas |
+|---|---|---|---|---|---|
+| Id | Identifica (con su firma) | No: vacía en una fila nueva | Número entero |  | Vacía en una fila nueva: la fila crea el registro. Con Id, la fila modifica ese registro: no lo cambies. |
+| Tipo de documento | Identifica | Sí | Un valor de la lista | DNI, LE, LC, CI, PASAPORTE, EXTRANJERO, CUIT, CUIL, CDI | Obligatoria al crear. Uno de la lista: DNI, LE, LC, CI, PASAPORTE, EXTRANJERO, CUIT, CUIL, CDI. Identifica el registro: si ya existe, la fila lo modifica; si no, lo crea. Con Id, no se cambia. |
+| Número de documento | Identifica | Sí | Texto |  | Obligatoria al crear. Según el tipo: DNI, 7 u 8 números; LE, de 1 a 8 números; LC, de 1 a 8 números; CI, hasta 20 letras o números; Pasaporte, de 3 a 20 letras o números; Doc. extranjero, de 3 a 20 letras o números; CUIT, 11 números con el dígito verificador correcto; CUIL, 11 números con el dígito verificador correcto; CDI, 11 números. Identifica el registro: si ya existe, la fila lo modifica; si no, lo crea. Con Id, no se cambia. |
+| Apellido | Se cambia | Sí | Texto |  | Obligatoria al crear. Solo letras. Al modificar, vacía: no cambia. |
+| Nombre | Se cambia | Sí | Texto |  | Obligatoria al crear. Solo letras. Al modificar, vacía: no cambia. |
+| Domicilio | Se cambia | No (provisional) | Texto |  | Calle y número. Al modificar, vacía: no cambia. Al crear, vacía: se completa con el valor provisional y Calidad de datos lo marca. |
+| Localidad | Se cambia | No | Texto |  | Texto de hasta 100 caracteres. Al modificar, vacía: no cambia. |
+| Provincia | Se cambia | No | Texto |  | Por ejemplo: Buenos Aires, CABA, Córdoba, Santa Fe. Al modificar, vacía: no cambia. |
+| Código postal | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Cuatro números o el código nuevo (por ejemplo B1638). Al modificar, vacía: no cambia. |
+| Teléfono | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Con código de área, por ejemplo 011 4567-8900. Al modificar, vacía: no cambia. |
+| Teléfono alternativo | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Con código de área. Al modificar, vacía: no cambia. |
+| Email | Se cambia | No | Email |  | Una dirección de email, de hasta 100 caracteres. Al modificar, vacía: no cambia. |
+| Condición frente al IVA | Se cambia | No (provisional) | Un valor de la lista | Consumidor Final, Responsable Inscripto, Responsable Monotributo, IVA Exento, Pendiente de determinar | Una de la lista «Condición frente al IVA». Al modificar, vacía: no cambia. Al crear, vacía: se completa con el valor provisional y Calidad de datos lo marca. |
+| Fecha de nacimiento | Se cambia | No | Fecha día/mes/año |  | Día/mes/año, por ejemplo 25/05/1965. Al modificar, vacía: no cambia. |
+| Empleador | Se cambia | No | Texto |  | Al modificar, vacía: no cambia. |
+| Teléfono laboral | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Al modificar, vacía: no cambia. |
+| Observaciones | Se cambia | No | Texto |  | Hasta 500 caracteres. Al modificar, vacía: no cambia. |
+| CUIL/CUIT | Solo al crear | No | Texto |  | 11 números con su dígito verificador. Solo al crear: no cambia lo que ya existe. |
+| Estado | Activo o Inactivo | No | Un valor de la lista | Activo, Inactivo | Activo o Inactivo (también SI o NO). Inactivo deja de usarse: no se borra y se puede volver a habilitar. Al crear, vacía: Activo. Al modificar, vacía: no cambia. |
+| Control (no modificar) | Firma | No: vacía en una fila nueva (en una que cambia, tal como se bajó) | Firma del ERP |  | La firma de la fila: identifica el registro y lo que valía al bajarla. En Excel está oculta. |
 
 ## Cambiar precios de productos
 
 Planillas de productos › «Cambiar precios»: el costo con IVA y el precio de venta base, todo junto o nada.
+
+En «Obligatoria»: *Referencia* es una columna que trae el ERP y no se cambia; *No (vacía: no cambia)* es una columna que se puede cambiar y, vacía, deja el dato como está; *Sí, tal como se bajó* es la firma de la fila. Lo mismo en la planilla de una lista y en la del stock.
 
 | Columna | Obligatoria | Formato | Valores válidos | Notas |
 |---|---|---|---|---|
@@ -113,77 +155,3 @@ Planillas de productos › «Cargar el stock»: el stock contado de los producto
 | Stock actual | Referencia | Número entero |  | De referencia: el stock que tenía el producto al descargar la planilla. |
 | Stock contado | No (vacía: no cambia) | Número entero |  | Las unidades que contaste: un número entero, 0 o más. El producto queda con ese stock y se registra la diferencia como un ajuste de stock. Vacía: el stock no cambia. |
 | Control (no modificar) | Sí, tal como se bajó | Firma del ERP |  | La firma de la fila: identifica el registro y lo que valía al bajarla. En Excel está oculta. |
-
-## Dar de alta
-
-Planillas de cada maestro › «Dar de alta con una planilla»: se baja vacía, un registro nuevo por fila, todo junto o nada. Un código, CUIT o documento que ya existe es un conflicto en su fila (la planilla no modifica lo que ya existe). La planilla de las filas para corregir trae al final «Qué hay que corregir», que al subirla no se lee.
-
-### Categorías
-
-| Columna | Obligatoria | Formato | Valores válidos | Notas |
-|---|---|---|---|---|
-| Código | Sí | Hasta 20 letras sin tilde o números; puede llevar espacios simples, punto, guion o guion bajo (por ejemplo CAT-01) |  | No se puede repetir: si ya hay una categoría con ese código, la fila no se crea. |
-| Nombre | Sí | Texto de hasta 100 caracteres |  |  |
-| Descripción | No | Texto de hasta 500 caracteres |  |  |
-| Categoría padre (código) | No | El código de una categoría principal | Los de la hoja «Listas válidas», columna «Categorías» (salen del ERP al bajar la planilla) | Vacía: es una categoría principal. Con un código: es una subcategoría de esa categoría, que ya tiene que estar en el ERP o en otra fila de esta planilla. |
-
-### Marcas
-
-| Columna | Obligatoria | Formato | Valores válidos | Notas |
-|---|---|---|---|---|
-| Código | Sí | Hasta 20 letras sin tilde o números; puede llevar espacios simples, punto, guion o guion bajo (por ejemplo CAT-01) |  | No se puede repetir: si ya hay una marca con ese código, la fila no se crea. |
-| Nombre | Sí | Texto de hasta 100 caracteres |  |  |
-| Descripción | No | Texto de hasta 500 caracteres |  |  |
-| País de origen | No | Texto de hasta 100 caracteres |  |  |
-
-### Proveedores
-
-| Columna | Obligatoria | Formato | Valores válidos | Notas |
-|---|---|---|---|---|
-| CUIT | Sí | 11 números, con o sin guiones |  | Tiene que ser un CUIT real, con su dígito verificador correcto: el provisional (00000000000) no se acepta en la planilla (ese proveedor se da de alta desde su pantalla). No se puede repetir: si ya hay un proveedor con ese CUIT, la fila no se crea. |
-| Razón social | Sí | Texto de hasta 200 caracteres |  |  |
-| Nombre de fantasía | No | Texto de hasta 200 caracteres |  |  |
-| Email | No | Una dirección de email, de hasta 100 caracteres |  |  |
-| Teléfono | No | Con código de área, por ejemplo 011 4567-8900 |  |  |
-| Dirección | No | Texto de hasta 300 caracteres |  |  |
-| Ciudad | No | Texto de hasta 100 caracteres |  |  |
-| Provincia | No | Texto de hasta 100 caracteres, solo letras |  |  |
-| Código postal | No | Cuatro números o el código nuevo (por ejemplo B1638) |  |  |
-| Contacto | No | El nombre de la persona de contacto, solo letras |  |  |
-| Aclaraciones | No | Texto de hasta 2.000 caracteres |  |  |
-
-### Productos
-
-| Columna | Obligatoria | Formato | Valores válidos | Notas |
-|---|---|---|---|---|
-| Código | Sí | Hasta 50 letras sin tilde o números; puede llevar espacios simples, punto, guion o guion bajo |  | No se puede repetir: si ya hay un producto con ese código, la fila no se crea. |
-| Nombre | Sí | Texto de hasta 200 caracteres |  |  |
-| Descripción | No | Texto de hasta 1.000 caracteres |  |  |
-| Categoría (código) | Sí | El código de una categoría principal activa | Los de la hoja «Listas válidas», columna «Categorías» (salen del ERP al bajar la planilla) | Lista «Categorías». |
-| Subcategoría (código) | No | El código de una subcategoría de la categoría de la fila | Los de la hoja «Listas válidas», columna «Subcategorías» (salen del ERP al bajar la planilla) | Lista «Subcategorías». |
-| Marca (código) | Sí | El código de una marca activa | Los de la hoja «Listas válidas», columna «Marcas» (salen del ERP al bajar la planilla) | Lista «Marcas». |
-| Alícuota de IVA (código) | Sí | El código de una alícuota activa (por ejemplo IVA_21) | Los de la hoja «Listas válidas», columna «Alícuotas de IVA» (salen del ERP al bajar la planilla) | Lista «Alícuotas de IVA». |
-| Costo con IVA | No | Importe con hasta 2 decimales, sin separador de miles (por ejemplo 15000 o 15000,50) |  | Lo que se le paga al proveedor, con IVA. Vacía: 0 (se carga después con la planilla de precios o en la pantalla del producto). |
-| Precio de venta | Sí | Importe con hasta 2 decimales, sin separador de miles (por ejemplo 15000 o 15000,50), mayor que cero |  | El precio de venta base, con IVA. |
-| Stock mínimo | No | Un número entre 0 y 999999,99 |  | Vacía: 0. El stock arranca en 0: se carga después con una compra o un ajuste de stock. |
-| Requiere número de serie | No | SI o NO | SI, NO | Vacía: NO. |
-
-### Clientes
-
-| Columna | Obligatoria | Formato | Valores válidos | Notas |
-|---|---|---|---|---|
-| Tipo de documento | Sí | Uno de la lista: DNI, LE, LC, CI, PASAPORTE, EXTRANJERO, CUIT, CUIL, CDI | DNI, LE, LC, CI, PASAPORTE, EXTRANJERO, CUIT, CUIL, CDI | Lista «Tipos de documento». |
-| Número de documento | Sí | Según el tipo: DNI, 7 u 8 números; LE, de 1 a 8 números; LC, de 1 a 8 números; CI, hasta 20 letras o números; Pasaporte, de 3 a 20 letras o números; Doc. extranjero, de 3 a 20 letras o números; CUIT, 11 números con el dígito verificador correcto; CUIL, 11 números con el dígito verificador correcto; CDI, 11 números |  | Con o sin puntos. No se puede repetir con su tipo: si ya hay un cliente con ese documento, la fila no se crea. |
-| CUIL/CUIT | No | 11 números con su dígito verificador |  | Con DNI, LE o LC tiene que contener el número de documento. Con CUIT, CUIL o CDI como tipo de documento, dejala vacía: es el mismo número. |
-| Apellido | Sí | Solo letras, hasta 100 caracteres |  |  |
-| Nombre | Sí | Solo letras, hasta 100 caracteres |  |  |
-| Domicilio | Sí | Calle y número, hasta 200 caracteres |  |  |
-| Localidad | No | Texto de hasta 100 caracteres |  |  |
-| Provincia | No | Solo letras, hasta 100 caracteres (por ejemplo Buenos Aires, CABA, Córdoba) |  |  |
-| Código postal | No | Cuatro números o el código nuevo (por ejemplo B1638) |  |  |
-| Teléfono | No | Con código de área, por ejemplo 011 4567-8900 |  |  |
-| Teléfono alternativo | No | Con código de área |  |  |
-| Email | No | Una dirección de email, de hasta 100 caracteres |  |  |
-| Condición frente al IVA | Sí | Una de la lista: Consumidor Final, Responsable Inscripto, Responsable Monotributo, IVA Exento | Consumidor Final, Responsable Inscripto, Responsable Monotributo, IVA Exento | Lista «Condición frente al IVA». |
-| Fecha de nacimiento | No | Día/mes/año, por ejemplo 25/05/1965 |  | Entre el 01/01/1900 y hoy. |
-| Observaciones | No | Texto de hasta 500 caracteres |  |  |

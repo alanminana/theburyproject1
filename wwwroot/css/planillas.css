@@ -35,12 +35,23 @@
     }
 }
 
-/* Teléfono: el registro y su estado arriba, la columna larga debajo a todo el ancho. */
+/* La clave del registro (CUIT, documento o código) no se parte en dos líneas. */
+.planilla-tabla [data-col="clave"] {
+    white-space: nowrap;
+}
+
+/* Teléfono: el registro y su estado (o su clave) arriba, la columna larga debajo a todo el ancho. */
 @media (width < 640px) {
     .planilla-tabla > tbody > tr > td[data-col="problemas"] {
         grid-row: 2;
         grid-column: 1 / -1;
         min-width: 0;
+    }
+
+    .planilla-tabla > tbody > tr > td[data-col="clave"] {
+        grid-row: 1;
+        grid-column: 2;
+        text-align: end;
     }
 }
 

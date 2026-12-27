@@ -83,6 +83,11 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
   - Tanda `task/instalacion-a` (Fases 1 y 2 de la auditoría y H-39): el bootstrap configura el equipo y fija Docker; `tailscale-conectar.sh`
     y el alias `erp-lan`; la guarda del disco externo y `preparar-disco-externo.sh`; los archivos de las 13:40; el respaldo previo que falla
     cerrado; el Caddyfile nuevo; `install.sh` por IP; la imagen precompilada y Trivy; V07 obligatorio solo con `--cierre`.
+  - Tanda `task/planilla-unica` (Q-43, aprobada por el propietario, sin fusionar): un solo botón «Subir planilla» por maestro
+    que crea o cambia, con provisionales al crear (reemplaza Q-15) y todo o nada. Medición en SQL Server y QA del coordinador
+    hechas; revisión de código corregida (incluye PLA-U-06, «Aplicar» víctima de un deadlock). Falta la aceptación del
+    propietario. La carga inicial grande va de a 1.000 filas y sin nadie usando el sistema, y lo cargado por planilla no
+    convive con una importación posterior en la misma base.
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 

@@ -183,18 +183,30 @@ namespace TheBuryProject.Services.Planillas
         /// </summary>
         public static string? ColumnaDe(EntidadMaestra entidad, string propiedad)
         {
-            var clave = (entidad, propiedad) switch
-            {
-                (EntidadMaestra.Producto, "PrecioCompra" or "PrecioCompraTotalConIva") => "CostoConIva",
-                (EntidadMaestra.Producto, "CategoriaId") => "Categoria",
-                (EntidadMaestra.Producto, "SubcategoriaId") => "Subcategoria",
-                (EntidadMaestra.Producto, "MarcaId") => "Marca",
-                (EntidadMaestra.Producto, "AlicuotaIVAId" or "PorcentajeIVA") => "Alicuota",
-                (EntidadMaestra.Categoria, "ParentId") => "Padre",
-                (EntidadMaestra.Cliente, "CuilPrefijo" or "CuilVerificador" or "CuilCuitLibre") => "CuilCuit",
-                _ => propiedad,
-            };
+            var clave = ClaveDe(entidad, propiedad);
             return Columnas(entidad).FirstOrDefault(c => c.Clave == clave)?.Encabezado;
         }
+
+        /// <summary>La clave de la columna que lee cada propiedad del formulario del maestro (la misma propiedad si no tiene otra).</summary>
+        public static string ClaveDe(EntidadMaestra entidad, string propiedad) => (entidad, propiedad) switch
+        {
+            (EntidadMaestra.Producto, "PrecioCompra" or "PrecioCompraTotalConIva") => "CostoConIva",
+            (EntidadMaestra.Producto, "CategoriaId") => "Categoria",
+            (EntidadMaestra.Producto, "SubcategoriaId") => "Subcategoria",
+            (EntidadMaestra.Producto, "MarcaId") => "Marca",
+            (EntidadMaestra.Producto, "AlicuotaIVAId" or "PorcentajeIVA") => "Alicuota",
+            (EntidadMaestra.Producto, "Caracteristicas") => "CodigoBarras",
+            (EntidadMaestra.Categoria, "ParentId") => "Padre",
+            (EntidadMaestra.Cliente, "CuilPrefijo" or "CuilVerificador" or "CuilCuitLibre") => "CuilCuit",
+            _ => propiedad,
+        };
+
+        /// <summary>
+        /// Q-43, planilla única: las columnas obligatorias que tienen un valor provisional (<see cref="ValoresProvisionales"/> y la
+        /// condición frente al IVA pendiente). Vacías, al crear se completan con él y la fila lo avisa; Calidad de datos lo marca.
+        /// La planilla de altas de antes no las completa: las exige.
+        /// </summary>
+        public static bool SeCompletaConProvisional(EntidadMaestra entidad, string clave) => (entidad, clave) is
+            (EntidadMaestra.Proveedor, "Cuit") or (EntidadMaestra.Cliente, "Domicilio") or (EntidadMaestra.Cliente, "CondicionIva");
     }
 }

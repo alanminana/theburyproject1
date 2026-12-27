@@ -9,7 +9,7 @@
 @if (PlanillasUi.PuedeEntrar(User, Model.Entidad))
 {
     var ruta = new Dictionary<string, string?>();
-    var llevaFiltro = Model.Entidad is not (EntidadMaestra.Categoria or EntidadMaestra.Marca);
+    var llevaFiltro = PlanillasUi.ListadoFiltra(Model.Entidad);
     if (llevaFiltro)
     {
         foreach (var (clave, valor) in Context.Request.Query)

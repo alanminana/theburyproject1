@@ -11,6 +11,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services;
 using TheBuryProject.Services.CalidadDatos;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Planillas;
@@ -20,9 +21,11 @@ namespace TheBuryProject.Tests.Integration;
 
 /// <summary>
 /// Planillas por HTTP real (datos sintéticos): «Bajar la lista» trae lo mismo que el listado y queda auditado sin datos personales;
-/// «Cambiar datos» va y vuelve en Excel y en CSV, la vista previa no cambia nada y cuenta aparte lo que se desactiva, aplicar cambia
-/// una sola vez, un registro que cambió después de descargar no se pisa y descartar no cambia nada. Cada acción respeta el permiso
-/// del maestro (ver, exportar, «importar» y su edición) y el costo solo se baja con el permiso que lo muestra en el catálogo.
+/// «Subir planilla» (Q-43) con lo filtrado va y vuelve en Excel y en CSV, la vista previa no cambia nada y cuenta aparte lo que pasa a
+/// Inactivo, aplicar cambia una sola vez y todo junto o nada, un registro que cambió después de descargar frena la planilla y descartar
+/// no cambia nada. Cada acción respeta el permiso del maestro (ver, exportar, «importar», su «Crear» y su edición) y el costo solo se
+/// baja con el permiso que lo muestra en el catálogo. Las altas, el deshacer y las planillas de antes: PlanillasHttpTests.Altas.cs y
+/// PlanillasHttpTests.Subir.cs.
 /// </summary>
 [Collection("HttpIntegration")]
 public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFactory>
@@ -181,6 +184,7 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Planillas?entidad=Cliente")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Planillas/Bajar?entidad=Cliente")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Planillas/Descargar?entidad=Cliente")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Planillas/Descargar?entidad=Cliente&vacia=true")).StatusCode);
         // Edita clientes por su pantalla, pero sin «importar» no sube planillas (el token sale de una página que sí puede abrir).
         var token = await TokenAsync(client, "/Cliente");
         var subida = await SubirAsync(client, EntidadMaestra.Cliente, Encoding.UTF8.GetBytes("Id;Documento\r\n"), "planilla.csv", token);
@@ -190,12 +194,14 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
     [Fact]
     public async Task ConImportarPeroSinExportar_NoDescargaLaPlanillaNiSube()
     {
-        // La planilla «Cambiar datos» trae los datos de hasta 5.000 registros: es también una exportación.
+        // Modificar con «Subir planilla» baja los datos de hasta 5.000 registros: es también una exportación. Sin «Crear», tampoco
+        // tiene la planilla vacía.
         await _factory.SeedUserWithPlanillasSinExportarAsync();
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasSinExportarUserId);
 
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Planillas?entidad=Cliente")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Planillas/Descargar?entidad=Cliente")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/Planillas/Descargar?entidad=Cliente&vacia=true")).StatusCode);
         var token = await TokenAsync(client, "/Cliente");
         var subida = await SubirAsync(client, EntidadMaestra.Cliente, Encoding.UTF8.GetBytes("Id;Documento\r\n"), "planilla.csv", token);
         Assert.Equal(HttpStatusCode.Forbidden, subida.StatusCode);
@@ -214,8 +220,13 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
 
         var pantalla = await PaginaAsync(bajar, "/Planillas?entidad=Cliente");
         Assert.Contains("Bajar la lista", pantalla);
-        Assert.DoesNotContain("Cambiar datos con una planilla", pantalla);
+        Assert.DoesNotContain("data-planilla-subir", pantalla);
+        Assert.DoesNotContain("Subir planilla", pantalla);
         Assert.Equal(HttpStatusCode.Forbidden, (await bajar.GetAsync("/Planillas/Descargar?entidad=Cliente")).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await bajar.GetAsync("/Planillas/Descargar?entidad=Cliente&vacia=true")).StatusCode);
+        // Sin la tarjeta tampoco sube: el token sale de la pantalla que sí ve.
+        var subida = await SubirAsync(bajar, EntidadMaestra.Cliente, Encoding.UTF8.GetBytes("Id;Documento\r\n"), "planilla.csv");
+        Assert.Equal(HttpStatusCode.Forbidden, subida.StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await bajar.GetAsync("/Planillas?entidad=Proveedor")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await bajar.GetAsync("/Planillas/Bajar?entidad=Categoria")).StatusCode);
 
@@ -350,13 +361,13 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
         Assert.Contains(eventos, e => e.Detalle!.Contains("con una búsqueda") && e.Detalle.Contains("solo inactivos"));
         Assert.All(eventos, e => Assert.DoesNotContain("Bajarqa", e.Detalle));
 
-        // La planilla «Cambiar datos» también queda como exportación.
+        // Lo filtrado para «Subir planilla» también queda como exportación.
         Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/Planillas/Descargar?entidad=Cliente&SearchTerm=Bajarqa&formato=Csv")).StatusCode);
         Assert.True(await LeerAsync(db => db.SeguridadEventosAuditoria.AnyAsync(e =>
-            e.Modulo == "clientes" && e.Accion == "export" && e.Detalle!.Contains("Descargó la planilla «Cambiar datos»"))));
+            e.Modulo == "clientes" && e.Accion == "export" && e.Detalle!.Contains("Descargó la planilla para «Subir planilla»"))));
     }
 
-    // ---- Cambiar datos -------------------------------------------------------------------------------------------------
+    // ---- Subir planilla: cambiar lo que ya existe -----------------------------------------------------------------------
 
     [Fact]
     public async Task CambiarClientesEnExcel_LaVistaPreviaCuentaLosQueSeDesactivan_YAplicarCambiaUnaSolaVez()
@@ -374,10 +385,10 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
         using (var libro = new XLWorkbook(new MemoryStream(await descarga.Content.ReadAsByteArrayAsync())))
         {
             var encabezado = libro.Worksheet(LectorPlanilla.HojaDatos).Row(1).CellsUsed().Select(c => c.GetString()).ToList();
-            Assert.Equal(PerfilPlanilla.Datos.Encabezados(EntidadMaestra.Cliente), encabezado);
+            Assert.Equal(PlanillaUnica.Encabezados(EntidadMaestra.Cliente), encabezado);
             PonerEnExcel(libro, "Apellido", "Idaqa Queda", "Localidad", "Lobos");
             PonerEnExcel(libro, "Apellido", "Idaqa Baja", "Localidad", "Lobos");
-            PonerEnExcel(libro, "Apellido", "Idaqa Baja", "Activo", "no");
+            PonerEnExcel(libro, "Apellido", "Idaqa Baja", PlantillaCorreccion.De(EntidadMaestra.Cliente).CampoEstado.Encabezado, PlantillaCorreccion.EstadoInactivo);
             using var salida = new MemoryStream();
             libro.SaveAs(salida);
             subida = salida.ToArray();
@@ -386,18 +397,20 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
         var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Cliente, subida, "clientes.xlsx"));
 
         var previa = await PaginaAsync(client, $"/Planillas/Lote/{lote}");
-        Assert.Contains("Revisá los cambios antes de aplicarlos", previa);
-        Assert.Contains("Aplicar 2 cambios", previa);
-        Assert.Contains("De los cambios, 1 deja de estar activo.", previa);
-        Assert.Contains("De esos, 1 deja de estar activo.", previa); // también en la confirmación
+        Assert.Contains("Revisá la planilla antes de aplicarla", previa);
+        Assert.Contains("<strong>2</strong> para cambiar", previa);
+        Assert.Contains("<strong>0</strong> para crear", previa);
+        Assert.Contains("Aplicar la planilla", previa);
+        Assert.Contains("De los cambios, 1 pasa a Inactivo.", previa);
+        Assert.Contains("Se van a cambiar 2 clientes tal como se ve en esta página. De los cambios, 1 pasa a Inactivo.", previa); // la confirmación
         Assert.DoesNotContain("Datos por completar", previa); // ninguna fila resuelve ni suma un dato por completar
         Assert.Equal("Ciudad", await LeerAsync(db => db.Clientes.Where(c => c.Id == queda.Id).Select(c => c.Localidad).SingleAsync()));
 
         var aplicado = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Cliente);
         Assert.Equal(HttpStatusCode.Redirect, aplicado.StatusCode);
         var resultado = await PaginaAsync(client, aplicado.Headers.Location!.OriginalString);
-        Assert.Contains("Se cambiaron 2 clientes.", resultado);
-        Assert.Contains("De los cambios, 1 dejó de estar activo.", resultado);
+        Assert.Contains("Se aplicó la planilla: se cambiaron 2 clientes.", resultado);
+        Assert.Contains("De los cambios, 1 pasó a Inactivo.", resultado);
 
         var clientes = await LeerAsync(db => db.Clientes.AsNoTracking().Where(c => c.Apellido.StartsWith("Idaqa")).ToDictionaryAsync(c => c.Id));
         Assert.Equal("Lobos", clientes[queda.Id].Localidad);
@@ -406,15 +419,17 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
         Assert.False(clientes[baja.Id].Activo);
         Assert.Equal("Ciudad", clientes[otro.Id].Localidad);
         var registrado = await LeerAsync(db => db.ImportacionLotes.SingleAsync(l => l.Id == lote));
-        Assert.Equal(TipoImportacionLote.Modificacion, registrado.Tipo);
+        Assert.Equal(TipoImportacionLote.Planilla, registrado.Tipo);
         Assert.Equal(EstadoImportacionLote.Aplicado, registrado.Estado);
         Assert.Equal(2, registrado.Modificados);
 
         var otraVez = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Cliente);
-        Assert.Contains("Esta vista previa ya se aplicó o se descartó.", await PaginaAsync(client, otraVez.Headers.Location!.OriginalString));
+        Assert.Contains(PrecioService.MensajePlanillaYaUsada, await PaginaAsync(client, otraVez.Headers.Location!.OriginalString));
 
         // La planilla aparece en «Tus planillas anteriores» con su resultado.
-        Assert.Contains("2 cambiados", await PaginaAsync(client, "/Planillas?entidad=Cliente"));
+        var planillas = await PaginaAsync(client, "/Planillas?entidad=Cliente");
+        Assert.Contains("2 cambiados", planillas);
+        Assert.Contains("Subir planilla", planillas);
     }
 
     [Fact]
@@ -428,13 +443,14 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
         var descarga = await client.GetAsync("/Planillas/Descargar?entidad=Proveedor&SearchTerm=Csvqa&formato=Csv");
         Assert.Equal("text/csv", descarga.Content.Headers.ContentType?.MediaType);
         var planilla = LeerCsv(await descarga.Content.ReadAsByteArrayAsync());
-        Assert.Equal(PerfilPlanilla.Datos.Encabezados(EntidadMaestra.Proveedor), planilla.Encabezado);
+        Assert.Equal(PlanillaUnica.Encabezados(EntidadMaestra.Proveedor), planilla.Encabezado);
         Assert.Equal(2, planilla.Filas.Count);
         planilla.Poner(planilla.De("Csvqa Alfa SRL"), "Nombre de fantasía", "Alfa Hogar");
 
         var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Proveedor, planilla.Csv(), "proveedores.csv"));
         var previa = await PaginaAsync(client, $"/Planillas/Lote/{lote}");
-        Assert.Contains("Aplicar 1 cambio", previa);
+        Assert.Contains("<strong>1</strong> para cambiar", previa);
+        Assert.Contains("<strong>1</strong> sin cambios", previa);
         // El CUIT provisional ya le faltaba antes (nunca se diagnosticó): no lo causa el cambio, así que no se muestra.
         Assert.DoesNotContain("Datos por completar", previa);
         await PostAsync(client, "Aplicar", lote, EntidadMaestra.Proveedor);
@@ -446,12 +462,14 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
 
         // Subida otra vez después de aplicarla: ya tiene los valores de hoy, así que no pisa nada ni es un conflicto.
         var otraVez = await PaginaAsync(client, $"/Planillas/Lote/{LoteDe(await SubirAsync(client, EntidadMaestra.Proveedor, planilla.Csv(), "proveedores.csv"))}");
-        Assert.Contains("La planilla no trae nada para cambiar", otraVez);
+        Assert.Contains("La planilla no trae nada para crear ni para cambiar", otraVez);
+        Assert.Contains("<strong>2</strong> sin cambios", otraVez);
+        Assert.DoesNotContain("Aplicar la planilla", otraVez);
         Assert.DoesNotContain("Se modificó después de descargar", otraVez);
     }
 
     [Fact]
-    public async Task UnProductoCambiadoDespuesDeDescargar_NoSePisa_YDescartarNoCambiaNada()
+    public async Task UnProductoCambiadoDespuesDeDescargar_FrenaLaPlanilla_YDescartarNoCambiaNada()
     {
         await _factory.SeedUserWithPlanillasCambiarAsync();
         var cambiado = await ProductoAsync("Conflictoqa Lavarropas");
@@ -464,23 +482,29 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
 
         var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Producto, planilla.Csv(), "productos.csv"));
         var previa = await PaginaAsync(client, $"/Planillas/Lote/{lote}");
-        Assert.Contains("Aplicar 1 cambio", previa);
+        Assert.Contains("<strong>1</strong> para cambiar", previa);
         Assert.Contains("Cambió después de descargar", previa);
+        // La planilla se aplica toda junta: con una fila que no pasa, no se ofrece aplicar y lo dice.
+        Assert.Contains("Una fila tiene errores: no se aplica nada hasta corregirla.", previa);
+        Assert.DoesNotContain("Aplicar la planilla", previa);
+        var forzada = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Producto);
+        Assert.Contains("Una fila no se puede aplicar", await PaginaAsync(client, forzada.Headers.Location!.OriginalString));
+        Assert.Equal(0m, await LeerAsync(db => db.Productos.Where(p => p.Id == bueno.Id).Select(p => p.StockMinimo).SingleAsync()));
 
         var descartado = await PostAsync(client, "Descartar", lote, EntidadMaestra.Producto);
         Assert.Equal(HttpStatusCode.Redirect, descartado.StatusCode);
-        Assert.Contains("Se descartó la planilla: no se cambió ningún dato.", await PaginaAsync(client, descartado.Headers.Location!.OriginalString));
+        Assert.Contains("Se descartó la planilla: no se creó ni se cambió nada.", await PaginaAsync(client, descartado.Headers.Location!.OriginalString));
         Assert.Equal(0m, await LeerAsync(db => db.Productos.Where(p => p.Id == bueno.Id).Select(p => p.StockMinimo).SingleAsync()));
         Assert.Equal(EstadoImportacionLote.Descartado, await LeerAsync(db => db.ImportacionLotes.Where(l => l.Id == lote).Select(l => l.Estado).SingleAsync()));
 
         // Descartada, ya no se aplica.
         var aplicar = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Producto);
-        Assert.Contains("Esta vista previa ya se aplicó o se descartó.", await PaginaAsync(client, aplicar.Headers.Location!.OriginalString));
+        Assert.Contains(PrecioService.MensajePlanillaYaUsada, await PaginaAsync(client, aplicar.Headers.Location!.OriginalString));
         Assert.Equal(0m, await LeerAsync(db => db.Productos.Where(x => x.Id == bueno.Id).Select(x => x.StockMinimo).SingleAsync()));
     }
 
     [Fact]
-    public async Task UnCorteAMitadDeLaPlanilla_CierraElLote_YMarcaLoQueNoSeAplico()
+    public async Task UnCorteAMitadDeLaPlanilla_NoCambiaNada_YLaPlanillaSePuedeAplicarDespues()
     {
         await _factory.SeedUserWithPlanillasCambiarAsync();
         foreach (var nombre in new[] { "Corteqa Alfa SRL", "Corteqa Beta SRL", "Corteqa Gama SRL" })
@@ -490,6 +514,7 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
         foreach (var fila in planilla.Filas)
             planilla.Poner(fila, "Nombre de fantasía", "Corte " + planilla.Valor(fila, "Id"));
         var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Proveedor, planilla.Csv(), "proveedores.csv"));
+        Task<int> CambiadosAsync() => LeerAsync(db => db.Proveedores.CountAsync(p => p.RazonSocial.StartsWith("Corteqa") && p.NombreFantasia != null));
 
         // El segundo guardado falla de una forma que la planilla no espera (por ejemplo, la base deja de responder).
         var usuario = await LeerAsync(db => db.ImportacionLotes.Where(l => l.Id == lote).Select(l => l.Usuario).SingleAsync());
@@ -499,20 +524,20 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
             var servicio = new PlanillaService(sp.GetRequiredService<AppDbContext>(), sp.GetRequiredService<IDataProtectionProvider>(),
                 new ProveedoresQueFallan(sp, fallaEn: 2), sp.GetRequiredService<ISeguridadAuditoriaService>(),
                 sp.GetRequiredService<ILogger<PlanillaService>>());
-            await Assert.ThrowsAsync<TimeoutException>(() => servicio.AplicarAsync(
-                PerfilPlanilla.Datos, lote, usuario, new PermisosCorreccion(true, false)));
+            var (aplicado, error) = await servicio.AplicarUnicaAsync(lote, usuario, new PermisosPlanillaUnica(Crear: false, Editar: true));
+            Assert.Null(aplicado);
+            Assert.Equal("No se pudo aplicar la planilla y no se cambió nada. Intentá de nuevo en unos minutos.", error);
         }
 
-        // El lote queda cerrado (no «aplicándose» para siempre) y cada fila dice qué pasó con ella.
-        var cerrado = await LeerAsync(db => db.ImportacionLotes.SingleAsync(l => l.Id == lote));
-        Assert.Equal(EstadoImportacionLote.Fallido, cerrado.Estado);
-        Assert.Equal(1, cerrado.Modificados);
-        Assert.Equal(2, cerrado.Errores);
-        var filas = await LeerAsync(db => db.ImportacionLoteItems.Where(i => i.ImportacionLoteId == lote).OrderBy(i => i.Fila).ToListAsync());
-        Assert.Equal([true, false, false], filas.Select(i => i.Aplicado));
-        Assert.All(filas.Skip(1), i => Assert.Equal(AccionImportacionItem.Error, i.Accion));
-        Assert.All(filas.Skip(1), i => Assert.Contains("no se aplicó", i.Mensaje));
-        Assert.Contains("La planilla se cortó antes de terminar", await PaginaAsync(client, $"/Planillas/Lote/{lote}"));
+        // Todo junto o nada: ni la primera fila quedó cambiada, y la planilla sigue sin aplicar (no «aplicándose» para siempre).
+        Assert.Equal(0, await CambiadosAsync());
+        Assert.Equal(EstadoImportacionLote.Simulado, await LeerAsync(db => db.ImportacionLotes.Where(l => l.Id == lote).Select(l => l.Estado).SingleAsync()));
+        Assert.Contains("Aplicar la planilla", await PaginaAsync(client, $"/Planillas/Lote/{lote}"));
+
+        // Con la base respondiendo, se aplica entera.
+        var reintento = await PostAsync(client, "Aplicar", lote, EntidadMaestra.Proveedor);
+        Assert.Contains("Se aplicó la planilla: se cambiaron 3 proveedores.", await PaginaAsync(client, reintento.Headers.Location!.OriginalString));
+        Assert.Equal(3, await CambiadosAsync());
     }
 
     /// <summary>Los servicios de la aplicación, salvo el guardado número <c>fallaEn</c> de proveedores, que no responde.</summary>

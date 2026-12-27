@@ -1,9 +1,11 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services;
 using TheBuryProject.Services.CalidadDatos;
 
 namespace TheBuryProject.Tests.Integration;
@@ -138,6 +140,84 @@ public class CalidadDatosRevalidacionTests : IDisposable
         await _context.SaveChangesAsync();
         Assert.Empty(await AbiertasAsync(EntidadMaestra.Producto, a.Id));
         Assert.Empty(await AbiertasAsync(EntidadMaestra.Producto, b.Id));
+    }
+
+    // ---- PRV-POSIBLE-DUPLICADO: «un posible duplicado se guarda y se marca; solo el mismo CUIT real se rechaza» ----------
+
+    private const string CuitRealA = "30123456781";
+    private const string CuitRealB = "20123456786";
+
+    private async Task<Proveedor> ProveedorAsync(string cuit, string razonSocial)
+    {
+        var proveedor = new Proveedor { Cuit = cuit, RazonSocial = razonSocial, Direccion = "Calle 1", Activo = true };
+        await new ProveedorService(_context, NullLogger<ProveedorService>.Instance).CreateAsync(proveedor);
+        return proveedor;
+    }
+
+    private async Task<bool> PosibleDuplicadoAsync(int proveedorId) =>
+        (await AbiertasAsync(EntidadMaestra.Proveedor, proveedorId)).Any(i => i.Regla == "PRV-POSIBLE-DUPLICADO");
+
+    [Fact]
+    public async Task ProveedorConCuitProvisional_YLaMismaRazonSocial_SeGuarda_YQuedanMarcadosLosDos()
+    {
+        var real = await ProveedorAsync(CuitRealA, "Ferretería del Sur SA");
+        var otro = await ProveedorAsync(ValoresProvisionales.CuitProveedor, "Ferretería del Norte SA");
+        Assert.False(await PosibleDuplicadoAsync(real.Id));
+
+        var provisional = await ProveedorAsync(ValoresProvisionales.CuitProveedor, "  FERRETERIA del  sur sa ");
+
+        Assert.True(provisional.Id > 0);
+        Assert.True(await PosibleDuplicadoAsync(real.Id));
+        Assert.True(await PosibleDuplicadoAsync(provisional.Id));
+        Assert.False(await PosibleDuplicadoAsync(otro.Id));
+        var marcada = (await AbiertasAsync(EntidadMaestra.Proveedor, provisional.Id)).Single(i => i.Regla == "PRV-POSIBLE-DUPLICADO");
+        Assert.Equal(GravedadInconsistencia.Advertencia, marcada.Gravedad);
+        Assert.Equal("RazonSocial", marcada.Campo);
+
+        // Es una advertencia: el proveedor marcado sigue operando.
+        await RestriccionesOperativas.ExigirProveedorActivoAsync(_context, provisional.Id, "crearle una orden de compra");
+    }
+
+    [Fact]
+    public async Task ProveedoresConCuitRealDistinto_YLaMismaRazonSocial_NoSeMarcan()
+    {
+        var a = await ProveedorAsync(CuitRealA, "Distribuidora Oeste SA");
+        var b = await ProveedorAsync(CuitRealB, "distribuidora oeste sa");
+
+        Assert.False(await PosibleDuplicadoAsync(a.Id));
+        Assert.False(await PosibleDuplicadoAsync(b.Id));
+    }
+
+    [Fact]
+    public async Task CorregirLaRazonSocialDeUno_DesmarcaALosDos()
+    {
+        var real = await ProveedorAsync(CuitRealA, "Electro Centro SRL");
+        var provisional = await ProveedorAsync(ValoresProvisionales.CuitProveedor, "Electro Centro SRL");
+        Assert.True(await PosibleDuplicadoAsync(real.Id));
+
+        provisional.RazonSocial = "Electro Centro Sucursal Junín SRL";
+        await _context.SaveChangesAsync();
+
+        Assert.False(await PosibleDuplicadoAsync(real.Id));
+        Assert.False(await PosibleDuplicadoAsync(provisional.Id));
+        var resueltas = await _context.InconsistenciasDatos.AsNoTracking()
+            .Where(i => i.Regla == "PRV-POSIBLE-DUPLICADO" && i.Estado == EstadoInconsistencia.Resuelta)
+            .Select(i => i.EntidadId).OrderBy(id => id).ToListAsync();
+        Assert.Equal(new[] { real.Id, provisional.Id }, resueltas);
+    }
+
+    [Fact]
+    public async Task CargarElCuitRealDelProvisional_DesmarcaALosDos()
+    {
+        var real = await ProveedorAsync(CuitRealA, "Muebles Lopez SA");
+        var provisional = await ProveedorAsync(ValoresProvisionales.CuitProveedor, "Muebles López SA");
+        Assert.True(await PosibleDuplicadoAsync(provisional.Id));
+
+        provisional.Cuit = CuitRealB;
+        await _context.SaveChangesAsync();
+
+        Assert.False(await PosibleDuplicadoAsync(real.Id));
+        Assert.False(await PosibleDuplicadoAsync(provisional.Id));
     }
 
     [Fact]

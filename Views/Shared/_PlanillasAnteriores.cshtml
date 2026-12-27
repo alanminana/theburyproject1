@@ -1,11 +1,34 @@
 @model PlanillasAnterioresVista
 @* «Tus planillas anteriores»: las últimas planillas del usuario en ese maestro, con su estado y resultado. Lo usan Calidad de
-   datos (Corregir) y Planillas (maestro, precios y stock). Con AccionAlta suma la columna «Planilla» y las de altas (PLA-003). *@
+   datos (Corregir) y Planillas (maestro, precios y stock). Con AccionAlta suma la columna «Planilla»: «Subir planilla» (Q-43) y
+   las de antes, «Cambiar datos» y «Dar de alta» (PLA-003, se ven con AccionAlta). *@
 @using TheBuryProject.Models.Enums
 @{
     static string Resultado(TheBuryProject.Models.Entities.ImportacionLote l)
     {
         var otras = l.Errores + l.Conflictos;
+        if (l.Tipo == TipoImportacionLote.Planilla)
+        {
+            // «Subir planilla» crea y cambia; deshacerla es todo junto o nada (§1.10).
+            var creados = l.Creados == 0 ? null : $"{l.Creados:N0} " + CalidadDatosUi.Concordar(l.Entidad,
+                l.Creados == 1 ? "creado" : "creados", l.Creados == 1 ? "creada" : "creadas");
+            var cambiados = l.Modificados == 0 ? null : $"{l.Modificados:N0} " + CalidadDatosUi.Concordar(l.Entidad,
+                l.Modificados == 1 ? "cambiado" : "cambiados", l.Modificados == 1 ? "cambiada" : "cambiadas");
+            var hecho = string.Join(" y ", new[] { creados, cambiados }.Where(p => p != null));
+            var previsto = string.Join(" y ", new[]
+            {
+                l.Creados > 0 ? $"{l.Creados:N0} para crear" : null,
+                l.Modificados > 0 ? $"{l.Modificados:N0} para cambiar" : null,
+            }.Where(p => p != null));
+            return l.Estado switch
+            {
+                EstadoImportacionLote.Descartado => "No se cambió nada",
+                EstadoImportacionLote.Deshecho => (hecho.Length > 0 ? hecho + ", todo vuelto atrás" : "Nada para volver atrás"),
+                EstadoImportacionLote.Simulado or EstadoImportacionLote.EnCurso =>
+                    (previsto.Length > 0 ? previsto : "Nada para crear ni cambiar") + (otras > 0 ? $", {otras:N0} con errores" : ""),
+                _ => hecho.Length > 0 ? hecho : "Nada creado ni cambiado",
+            };
+        }
         if (l.Tipo == TipoImportacionLote.Alta)
             return l.Estado switch
             {
@@ -73,6 +96,12 @@
                         var (texto, clase) = CalidadDatosUi.EstadoCorreccion(l.Estado);
                         var cuando = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(l.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
                         var alta = Model.AccionAlta is not null && l.Tipo == TipoImportacionLote.Alta;
+                        var tipo = l.Tipo switch
+                        {
+                            TipoImportacionLote.Planilla => "Subir planilla",
+                            TipoImportacionLote.Alta => "Dar de alta",
+                            _ => "Cambiar datos",
+                        };
                         <tr>
                             <td data-col="numero">
                                 <span class="erp-listado__cliente">@(string.IsNullOrWhiteSpace(l.ArchivoNombre) ? "Planilla" : l.ArchivoNombre)</span>
@@ -80,7 +109,7 @@
                             </td>
                             @if (Model.AccionAlta is not null)
                             {
-                                <td data-col="tipo">@(alta ? "Dar de alta" : "Cambiar datos")</td>
+                                <td data-col="tipo">@tipo</td>
                             }
                             <td data-col="estado"><span class="@clase">@texto</span></td>
                             <td>@Resultado(l)</td>

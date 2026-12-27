@@ -3,37 +3,52 @@
 @using TheBuryProject.Services.Planillas
 @{
     var plural = CalidadDatosUi.Plural(Model.Entidad).ToLowerInvariant();
+    // Categorías y marcas: su listado no filtra, así que la pantalla habla de «todas» y no de «lo filtrado».
+    var filtra = PlanillasUi.ListadoFiltra(Model.Entidad);
     ViewData["Title"] = Model.VolverTexto;
     ViewData["ControladorDelMenu"] = TheBuryProject.Services.Planillas.PlanillasUi.ControladorDelListado(Model.Entidad);
-    ViewData["MetaDescription"] = $"Planillas de {plural}: bajar lo filtrado, dar de alta y cambiar datos de muchos registros con una planilla.";
+    ViewData["MetaDescription"] = $"Planillas de {plural}: subir una planilla que crea y cambia muchos registros de una vez, y bajar {(filtra ? "lo filtrado" : "la lista")}.";
 
     var cantidad = CalidadDatosUi.Cantidad(Model.Entidad, Model.Registros);
     var filtrado = Model.Filtrado.Count > 0 ? $" ({string.Join(", ", Model.Filtrado)})" : "";
     string Enlace(string accion, FormatoPlanilla formato) => QueryHelpers.AddQueryString(Url.Action(accion, "Planillas")!,
         new Dictionary<string, string?>(Model.Ruta) { ["entidad"] = Model.Entidad.ToString(), ["formato"] = formato.ToString() });
+    string EnlaceVacia(FormatoPlanilla formato) => Url.Action("Descargar", "Planillas", new { entidad = Model.Entidad, formato, vacia = true })!;
 
-    var entraCambiar = Model.Registros > 0 && Model.Registros <= PlanillaService.MaximoFilas;
+    // Q-43, «Subir planilla»: crea lo que no existe y cambia lo que ya existe. D5: con la dolarización activa los productos no se
+    // crean por planilla (sí se cambian).
+    var altaDolarizada = ViewData["AltaDolarizada"] is true;
+    var creaPorPlanilla = Model.PuedeCrear && !altaDolarizada;
+    var entraFiltrado = Model.PuedeModificar && Model.Registros > 0 && Model.Registros <= PlanillaService.MaximoFilas;
     var pasos = new PlanillaPasosVista(
         Model.Entidad,
-        UrlExcel: entraCambiar ? Enlace("Descargar", FormatoPlanilla.Excel) : null,
-        UrlCsv: entraCambiar ? Enlace("Descargar", FormatoPlanilla.Csv) : null,
-        SinDescarga: Model.Registros == 0
-            ? $"No hay {plural} en lo filtrado: volvé al listado y cambiá el filtro."
-            : $"Son más de {PlanillaService.MaximoFilas:N0} {plural}: volvé al listado y filtrá para cambiar menos de una vez.",
-        TituloCambiar: "Cambiá lo que necesites",
+        UrlExcel: entraFiltrado ? Enlace("Descargar", FormatoPlanilla.Excel) : null,
+        UrlCsv: entraFiltrado ? Enlace("Descargar", FormatoPlanilla.Csv) : null,
+        SinDescarga: !Model.PuedeModificar ? null
+            : Model.Registros == 0
+                ? filtra
+                    ? $"No hay {plural} en lo filtrado para cambiar: volvé al listado y cambiá el filtro."
+                    : $"Todavía no hay {plural} para cambiar."
+                : filtra
+                    ? $"Son más de {PlanillaService.MaximoFilas:N0} {plural}: volvé al listado y filtrá para cambiar menos de una vez."
+                    : $"Son más de {PlanillaService.MaximoFilas:N0} {plural}: no entran en una planilla.",
+        TituloCambiar: "Completá la planilla",
         Verbo: "cambiá",
         Columnas: Model.Columnas,
         Controlador: "Planillas",
         AccionSubir: "Subir",
-        MaximoEnTexto: PerfilPlanilla.Datos.MaximoEnTexto,
-        Id: "planilla-datos");
+        MaximoEnTexto: PerfilPlanilla.Unica.MaximoEnTexto,
+        Id: "planilla")
+    {
+        CreaYCambia = true,
+        TraeTodos = !filtra,
+        DescargaVacia = creaPorPlanilla ? new PlanillaDescargaVista(EnlaceVacia(FormatoPlanilla.Excel), EnlaceVacia(FormatoPlanilla.Csv)) : null,
+        ObligatoriasAlCrear = creaPorPlanilla ? Model.ObligatoriasAlCrear : [],
+        ErrorArchivo = TempData[TheBuryProject.Controllers.PlanillasController.ErrorArchivo] as string,
+    };
+    // Sin crear (no puede o el dólar está activo) y sin modificar, la planilla no tiene nada para hacer.
+    var subeAlgo = creaPorPlanilla || Model.PuedeModificar;
     var entraBajar = Model.Registros > 0 && Model.Registros <= ListadosPlanillaService.MaximoListado;
-
-    // PLA-003: dar de alta con una planilla vacía.
-    var puedeDarDeAlta = PlanillasUi.PuedeDarDeAlta(User, Model.Entidad);
-    var altaDolarizada = ViewData["AltaDolarizada"] is true;
-    var obligatorias = puedeDarDeAlta ? AltasPlanilla.Columnas(Model.Entidad).Where(c => c.Obligatoria).Select(c => c.Encabezado).ToList() : [];
-    string EnlaceAlta(FormatoPlanilla formato) => Url.Action("DescargarAlta", "Planillas", new { entidad = Model.Entidad, formato })!;
 }
 
 @section Styles {
@@ -69,75 +84,43 @@
         </div>
     }
 
-    @if (Model.PuedeCambiar)
+    @if (Model.PuedeSubir)
     {
-        <section class="card-erp-panel p-6" aria-labelledby="planillas-cambiar">
-            <h2 id="planillas-cambiar" class="text-lg font-bold mb-3">Cambiar datos con una planilla</h2>
+        <section class="card-erp-panel p-6" aria-labelledby="planillas-subir" data-planilla-subir>
+            <h2 id="planillas-subir" class="text-lg font-bold mb-3">Subir planilla</h2>
             <p class="mb-6">
-                Para cambiar muchos datos de una vez. La planilla trae <strong>@cantidad</strong>, lo que muestra el listado@(filtrado).
-            </p>
-            <partial name="_PlanillaPasos" model="pasos" />
-        </section>
-    }
-
-    @if (puedeDarDeAlta)
-    {
-        <section class="card-erp-panel p-6" aria-labelledby="planillas-alta" data-planilla-alta>
-            <h2 id="planillas-alta" class="text-lg font-bold mb-3">Dar de alta con una planilla</h2>
-            <p class="mb-6">
-                Para cargar @CalidadDatosUi.Concordar(Model.Entidad, "muchos", "muchas") @plural @CalidadDatosUi.Concordar(Model.Entidad, "nuevos", "nuevas") de una vez, @CalidadDatosUi.Concordar(Model.Entidad, "uno", "una") por fila. Solo crea registros nuevos: si uno ya existe, esa fila no se
-                crea y no se cambia el que ya estaba.
+                Para @(creaPorPlanilla && Model.PuedeModificar ? "cargar o cambiar" : Model.PuedeModificar ? "cambiar" : "cargar") @CalidadDatosUi.Concordar(Model.Entidad, "muchos", "muchas") @plural de una vez, @CalidadDatosUi.Concordar(Model.Entidad, "uno", "una") por fila.
+                @if (creaPorPlanilla && Model.PuedeModificar)
+                {
+                    <text>La planilla <strong>crea lo que no existe y cambia lo que ya existe</strong>: antes de aplicarla vas a ver qué pasa con cada fila.</text>
+                }
+                else if (Model.PuedeModificar)
+                {
+                    <text>La planilla <strong>cambia lo que ya existe</strong>: antes de aplicarla vas a ver qué pasa con cada fila.</text>
+                }
+                else if (creaPorPlanilla)
+                {
+                    <text>La planilla <strong>crea lo que no existe</strong>: antes de aplicarla vas a ver qué pasa con cada fila.</text>
+                }
+                @if (entraFiltrado)
+                {
+                    if (filtra)
+                    {
+                        @(" ")<text>Lo filtrado trae <strong>@cantidad</strong>@(filtrado).</text>
+                    }
+                    else
+                    {
+                        @(" ")<text>Hay <strong>@cantidad</strong>.</text>
+                    }
+                }
             </p>
             @if (altaDolarizada)
             {
-                <p>@PlanillaService.MensajeAltaProductosDolarizada</p>
+                <p class="mb-6">@PlanillaService.MensajeAltaProductosDolarizada</p>
             }
-            else
+            @if (subeAlgo)
             {
-                <ol class="planilla-pasos">
-                    <li>
-                        <p class="planilla-pasos__titulo">Descargá la planilla vacía</p>
-                        <p class="planilla-descarga">
-                            <a class="btn-erp-primary" href="@EnlaceAlta(FormatoPlanilla.Excel)">
-                                <span class="material-symbols-outlined" aria-hidden="true">download</span>
-                                Descargar la planilla vacía en Excel
-                            </a>
-                            <a class="erp-enlace" href="@EnlaceAlta(FormatoPlanilla.Csv)">o en CSV</a>
-                        </p>
-                    </li>
-                    <li>
-                        <p class="planilla-pasos__titulo">Completá @(plural) @CalidadDatosUi.Concordar(Model.Entidad, "nuevos", "nuevas"), @CalidadDatosUi.Concordar(Model.Entidad, "uno", "una") por fila</p>
-                        <p>Desde la fila 2. Estas columnas son obligatorias:</p>
-                        <ul class="planilla-columnas" aria-label="Columnas obligatorias">
-                            @foreach (var columna in obligatorias)
-                            {
-                                <li class="badge-erp badge-erp-neutral">@columna</li>
-                            }
-                        </ul>
-                        <p class="mt-3">
-                            En el Excel, la hoja «Instrucciones» explica cada columna y «Listas válidas» trae los códigos que se pueden usar.
-                            No agregues, quites ni muevas columnas.
-                        </p>
-                    </li>
-                    <li>
-                        <p class="planilla-pasos__titulo">Subila y revisá antes de crear</p>
-                        <form asp-controller="Planillas" asp-action="SubirAlta" method="post" enctype="multipart/form-data"
-                              class="planilla-archivo" aria-labelledby="planilla-alta-subir" data-prevent-double-submit>
-                            <input type="hidden" name="entidad" value="@Model.Entidad" />
-                            <label id="planilla-alta-subir" for="planilla-alta-archivo" class="font-semibold">
-                                Planilla (Excel o CSV, hasta @PerfilPlanilla.Datos.MaximoEnTexto)
-                            </label>
-                            <input id="planilla-alta-archivo" class="planilla-archivo__campo" type="file" name="archivo" required
-                                   accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-                                   aria-describedby="planilla-alta-archivo-ayuda" />
-                            <p id="planilla-alta-archivo-ayuda">Todavía no se crea nada: primero vas a ver qué se crea en cada fila.</p>
-                            <p><button type="submit" class="btn-erp-secondary">
-                                <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
-                                Ver qué se va a crear
-                            </button></p>
-                        </form>
-                    </li>
-                </ol>
+                <partial name="_PlanillaPasos" model="pasos" />
             }
         </section>
     }
@@ -185,7 +168,7 @@
                     Para consultar o compartir: trae <strong>@cantidad</strong>@(filtrado) con las columnas del listado. Esta planilla no se vuelve a subir.
                 </p>
                 <p class="planilla-descarga">
-                    <a class="@(Model.PuedeCambiar ? "btn-erp-secondary" : "btn-erp-primary")" href="@Enlace("Bajar", FormatoPlanilla.Excel)">
+                    <a class="@(Model.PuedeSubir ? "btn-erp-secondary" : "btn-erp-primary")" href="@Enlace("Bajar", FormatoPlanilla.Excel)">
                         <span class="material-symbols-outlined" aria-hidden="true">download</span>
                         Bajar la lista en Excel
                     </a>
@@ -194,11 +177,11 @@
             }
             else if (Model.Registros == 0)
             {
-                <p>No hay @plural en lo filtrado: volvé al listado y cambiá el filtro.</p>
+                <p>@(filtra ? $"No hay {plural} en lo filtrado: volvé al listado y cambiá el filtro." : $"Todavía no hay {plural}.")</p>
             }
             else
             {
-                <p>Son más de @ListadosPlanillaService.MaximoListado.ToString("N0") @plural: volvé al listado y filtrá para bajar menos.</p>
+                <p>Son más de @ListadosPlanillaService.MaximoListado.ToString("N0") @plural: @(filtra ? "volvé al listado y filtrá para bajar menos." : "no entran en una planilla.")</p>
             }
         </section>
     }

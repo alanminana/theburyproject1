@@ -81,6 +81,8 @@ namespace TheBuryProject.Services.CalidadDatos
             // Contrato del paquete: un número de 5 dígitos o más seguidos (p. ej. un teléfono pegado al nombre).
             if (NumeroLargo.IsMatch(p.RazonSocial ?? string.Empty))
                 yield return new("PRV-RAZON-INVALIDA", "RazonSocial");
+            if (ctx.Duplicados.Contains(p.Id))
+                yield return new("PRV-POSIBLE-DUPLICADO", "RazonSocial");
             if (string.IsNullOrWhiteSpace(p.Direccion))
                 yield return new("PRV-DIR-FALTANTE", "Direccion");
             foreach (var h in Telefonos("PRV", p.Telefono, "Telefono", p))

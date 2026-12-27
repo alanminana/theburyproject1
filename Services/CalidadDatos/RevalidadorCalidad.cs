@@ -23,7 +23,8 @@ namespace TheBuryProject.Services.CalidadDatos
     {
         private static readonly string[] ReglasDuplicado =
         {
-            "CLI-DOC-POSIBLE-DUPLICADO", "PRD-NOMBRE-REPETIDO", "PRD-CODBARRAS-DUPLICADO", "CAT-NOMBRE-DUPLICADO", "MAR-NOMBRE-DUPLICADO"
+            "CLI-DOC-POSIBLE-DUPLICADO", "PRV-POSIBLE-DUPLICADO", "PRD-NOMBRE-REPETIDO", "PRD-CODBARRAS-DUPLICADO",
+            "CAT-NOMBRE-DUPLICADO", "MAR-NOMBRE-DUPLICADO"
         };
 
         public static async Task<ResultadoRevalidacion> RevalidarAsync(
@@ -115,6 +116,21 @@ namespace TheBuryProject.Services.CalidadDatos
                         .Select(c => new { c.Id, c.TipoDocumento, c.NumeroDocumento })
                         .ToListAsync(ct);
                     MarcarDuplicados(docs.Select(d => (d.Id, TiposDocumentoIdentidad.NumeroDePersona(d.TipoDocumento, d.NumeroDocumento))),
+                        objetivo, ctx.Duplicados);
+                    break;
+                }
+                case EntidadMaestra.Proveedor:
+                {
+                    // Solo cuenta el grupo con algún CUIT provisional: con CUIT reales distintos pueden ser sucursales con
+                    // CUIT propio, y el mismo CUIT real ya lo rechaza la base.
+                    var proveedores = (await db.Proveedores.AsNoTracking().Where(p => !p.IsDeleted)
+                            .Select(p => new { p.Id, p.RazonSocial, p.Cuit })
+                            .ToListAsync(ct))
+                        .Select(p => (p.Id, Clave: EvaluadorCalidad.TextoComparable(p.RazonSocial),
+                            Provisional: ValoresProvisionales.EsCuitProvisional(p.Cuit)))
+                        .ToList();
+                    var conProvisional = proveedores.Where(p => p.Provisional).Select(p => p.Clave).ToHashSet(StringComparer.Ordinal);
+                    MarcarDuplicados(proveedores.Where(p => conProvisional.Contains(p.Clave)).Select(p => (p.Id, (string?)p.Clave)),
                         objetivo, ctx.Duplicados);
                     break;
                 }

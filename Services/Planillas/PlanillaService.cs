@@ -4,11 +4,13 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.CalidadDatos;
+using TheBuryProject.Services.ImportacionMaestros;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 
@@ -67,6 +69,9 @@ namespace TheBuryProject.Services.Planillas
             PerfilPlanilla perfil, EntidadMaestra entidad, IReadOnlyList<int> ids, IReadOnlyDictionary<int, string>? problemas,
             CancellationToken ct = default)
         {
+            // La planilla única tiene sus propias columnas (claves, «solo al crear», Estado): la arma ArmarUnicaAsync.
+            if (perfil.Modo == ModoPlanilla.Unica)
+                return await ArmarUnicaAsync(entidad, ids, vacia: false, ct);
             var plantilla = PlantillaCorreccion.De(entidad);
             var campos = perfil.Campos(entidad);
             var actuales = await CargarAsync(plantilla, ids, ct);
@@ -105,6 +110,8 @@ namespace TheBuryProject.Services.Planillas
         /// </summary>
         public static IReadOnlyList<ColumnaPlanilla> Columnas(PerfilPlanilla perfil, EntidadMaestra entidad)
         {
+            if (perfil.Modo == ModoPlanilla.Unica)
+                return PlanillaUnica.ColumnasPlanilla(entidad);
             var columnas = perfil.Identificacion(entidad).Select(c => new ColumnaPlanilla(c.Encabezado, c.Tipo, Ayuda: "De referencia: no la cambies.")).ToList();
             if (perfil.Modo == ModoPlanilla.Calidad)
                 columnas.Add(new ColumnaPlanilla(PerfilPlanilla.EncabezadoProblemas, Ayuda: "Lo que hay que completar o revisar en el registro."));
@@ -113,7 +120,7 @@ namespace TheBuryProject.Services.Planillas
             return columnas;
         }
 
-        private static TipoColumnaPlanilla TipoColumna(CampoCorreccion campo) => campo.Tipo switch
+        internal static TipoColumnaPlanilla TipoColumna(CampoCorreccion campo) => campo.Tipo switch
         {
             TipoCampoCorreccion.Importe or TipoCampoCorreccion.Cantidad => TipoColumnaPlanilla.Numero,
             TipoCampoCorreccion.Fecha => TipoColumnaPlanilla.Fecha,
@@ -143,6 +150,9 @@ namespace TheBuryProject.Services.Planillas
             PerfilPlanilla perfil, EntidadMaestra entidad, string? nombreArchivo, Stream contenido, string? usuario,
             PermisosCorreccion permisos, CancellationToken ct = default)
         {
+            // La planilla única crea y modifica, con otras columnas: la lee PrepararUnicaAsync.
+            if (perfil.Modo == ModoPlanilla.Unica)
+                return (null, MensajeSoloUnica);
             if (!permisos.EditarEntidad)
                 return (null, $"Tu rol no permite editar {CalidadDatosUi.Plural(entidad).ToLowerInvariant()}.");
 
@@ -173,94 +183,13 @@ namespace TheBuryProject.Services.Planillas
             await plantilla.CargarContextoAsync(_db, ctx, ct);
 
             var filasLeidas = datos.Select(f => LeerFila(perfil, entidad, esperado, f)).ToList();
-
-            // Un registro una sola vez: dos filas del mismo registro no se aplican (no se sabe cuál vale).
-            foreach (var grupo in filasLeidas.Where(f => f.Id != null).GroupBy(f => f.Id!.Value).Where(g => g.Count() > 1))
-            {
-                var numeros = string.Join(", ", grupo.Select(f => f.Numero));
-                foreach (var f in grupo)
-                    f.Errores.Add($"El registro está más de una vez en la planilla (filas {numeros}).");
-            }
+            MarcarRepetidas(filasLeidas);
 
             var ids = filasLeidas.Where(f => f.Id != null).Select(f => f.Id!.Value).Distinct().ToList();
             var actuales = await CargarAsync(plantilla, ids, ct);
             var desde = perfil.Encabezados(entidad).Count - campos.Count - 1;
-
-            var nuevosCuit = new Dictionary<string, List<FilaLeida>>(StringComparer.Ordinal);
-            foreach (var fila in filasLeidas)
-            {
-                if (fila.Id is not { } id || fila.Errores.Count > 0)
-                    continue;
-                if (!actuales.TryGetValue(id, out var actual))
-                {
-                    fila.Accion = AccionImportacionItem.NoEncontrado;
-                    fila.Errores.Add("El registro ya no existe o fue dado de baja.");
-                    continue;
-                }
-                fila.Nombre = actual.Nombre;
-                // La versión se controla después de ver qué cambia: una fila que ya tiene los valores de hoy (por ejemplo, una
-                // planilla que se vuelve a subir después de aplicarla) no pisa nada y queda sin cambios.
-                var cambioDespues = !Huella(campos, actual).AsSpan().SequenceEqual(fila.Version);
-
-                ctx.CambiosFila = fila.Cambios;
-                for (var k = 0; k < campos.Count; k++)
-                {
-                    var campo = campos[k];
-                    var celda = fila.Celdas[desde + k].Trim();
-                    if (celda.Length == 0)
-                        continue;
-                    var valorActual = actual.Valores[campo.Clave];
-                    // Guardada por Excel en ANSI, una celda que nadie tocó vuelve con «?» en lugar de lo que no entra en 1252.
-                    if (hoja.Ansi && celda == LectorPlanilla.ComoAnsi(valorActual).Trim())
-                        continue;
-                    if (campo.Tipo == TipoCampoCorreccion.Numero && PlantillaCorreccion.EsNotacionCientifica(celda))
-                    {
-                        fila.Avisos.Add($"{campo.Encabezado}: la planilla lo trae como número en notación científica («{celda}»), así que se dejó como estaba.");
-                        continue;
-                    }
-                    if (plantilla.Igual(campo, celda, valorActual))
-                        continue;
-
-                    var leido = plantilla.Interpretar(campo, celda, actual, ctx);
-                    if (leido.Error != null)
-                    {
-                        fila.Errores.Add($"{campo.Encabezado}: {leido.Error}");
-                        continue;
-                    }
-                    if (leido.Aviso != null)
-                        fila.Avisos.Add($"{campo.Encabezado}: {leido.Aviso}");
-                    if (leido.Valor == null || plantilla.Igual(campo, leido.Valor, valorActual))
-                        continue;
-                    if (campo.EsImporte && !permisos.CambiarImportes)
-                    {
-                        fila.Errores.Add($"{campo.Encabezado}: tu rol no permite cambiar costos ni precios (permiso «Aplicar cambio» de Precios).");
-                        continue;
-                    }
-                    fila.Cambios.Add(new CambioCampo(campo.Clave, campo.Encabezado, valorActual, leido.Valor));
-                }
-                if (cambioDespues && (fila.Cambios.Count > 0 || fila.Errores.Count > 0))
-                {
-                    fila.Cambios.Clear();
-                    fila.Errores.Clear();
-                    fila.Avisos.Clear();
-                    fila.Accion = AccionImportacionItem.ConflictoVersion;
-                    fila.Errores.Add("Se modificó después de descargar la planilla: descargala de nuevo y volvé a cargar este cambio.");
-                    continue;
-                }
-                foreach (var cuit in fila.Cambios.Where(c => c.Clave == "Cuit"))
-                {
-                    if (!nuevosCuit.TryGetValue(cuit.Despues, out var conEseCuit))
-                        nuevosCuit[cuit.Despues] = conEseCuit = new List<FilaLeida>();
-                    conEseCuit.Add(fila);
-                }
-                if (fila.Errores.Count == 0 && fila.Cambios.Count > 0)
-                    fila.Errores.AddRange(plantilla.RevisarFila(actual, fila.Cambios, ctx));
-            }
-            ctx.CambiosFila = [];
-
-            foreach (var (cuit, conEseCuit) in nuevosCuit.Where(p => p.Value.Count > 1))
-                foreach (var f in conEseCuit)
-                    f.Errores.Add($"CUIT: el mismo CUIT ({ValoresProvisionales.CuitParaMostrar(cuit)}) está en las filas {string.Join(", ", conEseCuit.Select(x => x.Numero))}.");
+            InterpretarModificaciones(perfil, entidad, plantilla, campos, Enumerable.Range(desde, campos.Count).ToList(), ctx, filasLeidas,
+                actuales, hoja.Ansi, permisos);
 
             var aModificar = filasLeidas.Where(f => f.Errores.Count == 0 && f.Cambios.Count > 0).ToList();
             await PreverAsync(perfil, entidad, plantilla, ctx, actuales, aModificar, ct);
@@ -311,6 +240,128 @@ namespace TheBuryProject.Services.Planillas
             return (lote.Id, null);
         }
 
+        /// <summary>Un registro una sola vez: dos filas del mismo registro no se aplican (no se sabe cuál vale).</summary>
+        private static void MarcarRepetidas(IEnumerable<FilaLeida> filas)
+        {
+            foreach (var grupo in filas.Where(f => f.Id != null).GroupBy(f => f.Id!.Value).Where(g => g.Count() > 1))
+            {
+                var numeros = string.Join(", ", grupo.Select(f => f.Numero));
+                foreach (var f in grupo)
+                    f.Errores.Add($"El registro está más de una vez en la planilla (filas {numeros}).");
+            }
+        }
+
+        /// <summary>
+        /// Lo que cambia cada fila que modifica un registro existente, la misma lectura para Calidad de datos, «Cambiar datos» y las
+        /// filas de la planilla única que modifican: compara cada celda con el valor de hoy (una celda vacía no cambia nada), la lee con
+        /// la plantilla del maestro, controla la versión de la fila y sus reglas entre columnas, y marca un mismo CUIT nuevo en dos
+        /// filas. Las filas sin Id o con errores de lectura no se tocan.
+        /// </summary>
+        /// <param name="posiciones">Dónde está, en las celdas de la fila, cada uno de <paramref name="campos"/>.</param>
+        /// <param name="revisar">Lo propio de la planilla única, con el registro ya encontrado y antes de comparar las celdas.</param>
+        private static void InterpretarModificaciones(
+            PerfilPlanilla perfil, EntidadMaestra entidad, PlantillaCorreccion plantilla, IReadOnlyList<CampoCorreccion> campos,
+            IReadOnlyList<int> posiciones, ContextoCorreccion ctx, IReadOnlyList<FilaLeida> filas,
+            IReadOnlyDictionary<int, RegistroCorregible> actuales, bool ansi, PermisosCorreccion permisos,
+            Action<FilaLeida, RegistroCorregible>? revisar = null)
+        {
+            var nuevosCuit = new Dictionary<string, List<FilaLeida>>(StringComparer.Ordinal);
+            foreach (var fila in filas)
+            {
+                if (fila.Id is not { } id || fila.Errores.Count > 0)
+                    continue;
+                if (!actuales.TryGetValue(id, out var actual))
+                {
+                    fila.Accion = AccionImportacionItem.NoEncontrado;
+                    fila.Errores.Add("El registro ya no existe o fue dado de baja.");
+                    continue;
+                }
+                fila.Nombre = actual.Nombre;
+                // La versión se controla después de ver qué cambia: una fila que ya tiene los valores de hoy (por ejemplo, una
+                // planilla que se vuelve a subir después de aplicarla) no pisa nada y queda sin cambios.
+                var cambioDespues = !Huella(campos, actual).AsSpan().SequenceEqual(fila.Version);
+                revisar?.Invoke(fila, actual);
+
+                ctx.CambiosFila = fila.Cambios;
+                for (var k = 0; k < campos.Count; k++)
+                {
+                    var campo = campos[k];
+                    var celda = fila.Celdas[posiciones[k]].Trim();
+                    if (celda.Length == 0)
+                        continue;
+                    var valorActual = actual.Valores[campo.Clave];
+                    // Guardada por Excel en ANSI, una celda que nadie tocó vuelve con «?» en lugar de lo que no entra en 1252.
+                    if (ansi && celda == LectorPlanilla.ComoAnsi(valorActual).Trim())
+                        continue;
+                    // Q-43 (planilla única): un valor provisional sobre otro provisional no cambia nada; sobre un dato real, la
+                    // plantilla lo rechaza como siempre.
+                    if (perfil.Modo == ModoPlanilla.Unica && EsProvisional(entidad, campo.Clave, celda) && EsProvisional(entidad, campo.Clave, valorActual))
+                        continue;
+                    if (campo.Tipo == TipoCampoCorreccion.Numero && PlantillaCorreccion.EsNotacionCientifica(celda))
+                    {
+                        fila.Avisos.Add($"{campo.Encabezado}: la planilla lo trae como número en notación científica («{celda}»), así que se dejó como estaba.");
+                        continue;
+                    }
+                    if (plantilla.Igual(campo, celda, valorActual))
+                        continue;
+
+                    var leido = plantilla.Interpretar(campo, celda, actual, ctx);
+                    if (leido.Error != null)
+                    {
+                        fila.Errores.Add($"{campo.Encabezado}: {leido.Error}");
+                        continue;
+                    }
+                    if (leido.Aviso != null)
+                        fila.Avisos.Add($"{campo.Encabezado}: {leido.Aviso}");
+                    if (leido.Valor == null || plantilla.Igual(campo, leido.Valor, valorActual))
+                        continue;
+                    if (campo.EsImporte && !permisos.CambiarImportes)
+                    {
+                        fila.Errores.Add($"{campo.Encabezado}: tu rol no permite cambiar costos ni precios (permiso «Aplicar cambio» de Precios).");
+                        continue;
+                    }
+                    fila.Cambios.Add(new CambioCampo(campo.Clave, campo.Encabezado, valorActual, leido.Valor));
+                }
+                if (cambioDespues && (fila.Cambios.Count > 0 || fila.Errores.Count > 0))
+                {
+                    fila.Cambios.Clear();
+                    fila.Errores.Clear();
+                    fila.Avisos.Clear();
+                    fila.Accion = AccionImportacionItem.ConflictoVersion;
+                    fila.Errores.Add("Se modificó después de descargar la planilla: descargala de nuevo y volvé a cargar este cambio.");
+                    continue;
+                }
+                foreach (var cuit in fila.Cambios.Where(c => c.Clave == "Cuit"))
+                {
+                    if (!nuevosCuit.TryGetValue(cuit.Despues, out var conEseCuit))
+                        nuevosCuit[cuit.Despues] = conEseCuit = new List<FilaLeida>();
+                    conEseCuit.Add(fila);
+                }
+                if (fila.Errores.Count == 0 && fila.Cambios.Count > 0)
+                    fila.Errores.AddRange(plantilla.RevisarFila(actual, fila.Cambios, ctx));
+            }
+            ctx.CambiosFila = [];
+
+            foreach (var (cuit, conEseCuit) in nuevosCuit.Where(p => p.Value.Count > 1))
+                foreach (var f in conEseCuit)
+                    f.Errores.Add($"CUIT: el mismo CUIT ({ValoresProvisionales.CuitParaMostrar(cuit)}) está en las filas {string.Join(", ", conEseCuit.Select(x => x.Numero))}.");
+        }
+
+        /// <summary>
+        /// Q-43: el valor provisional de un campo (CUIT del proveedor, domicilio del cliente, teléfono con área 000 y la condición
+        /// frente al IVA pendiente), tal como lo muestra la planilla.
+        /// </summary>
+        private static bool EsProvisional(EntidadMaestra entidad, string clave, string valor) => (entidad, clave) switch
+        {
+            (EntidadMaestra.Proveedor, "Cuit") => ValoresProvisionales.EsCuitProvisional(PlantillaCorreccion.Digitos(valor)),
+            (EntidadMaestra.Cliente, "Domicilio") => ValoresProvisionales.EsDomicilioProvisional(valor),
+            (EntidadMaestra.Cliente, "CondicionIva") =>
+                string.Equals(valor.Trim(), CondicionesIva.Texto(CondicionIvaCliente.PendienteDeterminar), StringComparison.OrdinalIgnoreCase),
+            (EntidadMaestra.Cliente or EntidadMaestra.Proveedor, _) when clave.StartsWith("Telefono", StringComparison.Ordinal) =>
+                ValoresProvisionales.TieneAreaProvisional(valor),
+            _ => false,
+        };
+
         /// <summary>Si el encabezado es el de otro maestro o de otro tipo de planilla, dónde se sube.</summary>
         private static string? OtraPlanilla(PerfilPlanilla perfil, EntidadMaestra entidad, IReadOnlyList<string> encabezado)
         {
@@ -321,8 +372,17 @@ namespace TheBuryProject.Services.Planillas
                         continue;
                     if (otroPerfil == perfil && perfil.Modo == ModoPlanilla.Calidad)
                         return $"Esta planilla es de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}: subila desde la pestaña {CalidadDatosUi.Plural(otra)}.";
+                    // «Cambiar datos» ya no se sube (Q-43): se reemplazó por «Subir planilla».
+                    if (otroPerfil.Modo == ModoPlanilla.Datos)
+                        return $"Es la planilla de antes, de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}: bajá la nueva desde Planillas de "
+                               + $"{CalidadDatosUi.Plural(otra).ToLowerInvariant()}.";
                     return $"Esta planilla es de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}"
-                           + (otroPerfil.Modo == ModoPlanilla.Calidad ? " (corrección de Calidad de datos)" : " («Cambiar datos»)")
+                           + otroPerfil.Modo switch
+                           {
+                               ModoPlanilla.Calidad => " (corrección de Calidad de datos)",
+                               ModoPlanilla.Unica => " («Subir planilla»)",
+                               _ => " («Cambiar datos»)",
+                           }
                            + $": subila desde {otroPerfil.DondeSeSube(otra)}.";
                 }
             return null;
@@ -380,6 +440,8 @@ namespace TheBuryProject.Services.Planillas
         public async Task<(ImportacionLote? Lote, string? Error)> AplicarAsync(
             PerfilPlanilla perfil, int loteId, string? usuario, PermisosCorreccion permisos, CancellationToken ct = default)
         {
+            if (perfil.Modo == ModoPlanilla.Unica)
+                return (null, MensajeSoloUnica);
             var lote = await BuscarLoteAsync(perfil, loteId, usuario, ct);
             if (lote?.Entidad is not { } entidad)
                 return (null, "No se encontró la vista previa.");
@@ -472,29 +534,40 @@ namespace TheBuryProject.Services.Planillas
             }
         }
 
-        private async Task<(AccionImportacionItem Accion, string? Mensaje)> AplicarFilaAsync(
+        private Task<(AccionImportacionItem Accion, string? Mensaje)> AplicarFilaAsync(
             PlantillaCorreccion plantilla, IReadOnlyList<CampoCorreccion> campos, ContextoCorreccion ctx, ImportacionLoteItem item,
             PermisosCorreccion permisos, CancellationToken ct)
         {
             _db.ChangeTracker.Clear();
-            var detalle = Detalle(item);
-            if (item.EntidadId is not { } id || detalle.Cambios.Count == 0)
+            return AplicarCambiosAsync(plantilla, campos, ctx, item.EntidadId, item.VersionEsperada, Detalle(item).Cambios, permisos,
+                item.Fila, item.ImportacionLoteId, ct);
+        }
+
+        /// <summary>
+        /// Guarda los cambios de una fila en el registro <paramref name="id"/> con el servicio del maestro, si su huella sigue siendo
+        /// <paramref name="version"/> y los cambios pasan las validaciones de hoy. No abre transacción: la del llamador, si hay.
+        /// </summary>
+        private async Task<(AccionImportacionItem Accion, string? Mensaje)> AplicarCambiosAsync(
+            PlantillaCorreccion plantilla, IReadOnlyList<CampoCorreccion> campos, ContextoCorreccion ctx, int? entidadId, byte[]? version,
+            IReadOnlyList<CambioCampo> cambios, PermisosCorreccion permisos, int? numeroFila, int loteId, CancellationToken ct)
+        {
+            if (entidadId is not { } id || cambios.Count == 0)
                 return (AccionImportacionItem.SinCambios, null);
 
             var porClave = campos.ToDictionary(c => c.Clave);
-            if (detalle.Cambios.Any(c => porClave.TryGetValue(c.Clave, out var campo) && campo.EsImporte) && !permisos.CambiarImportes)
+            if (cambios.Any(c => porClave.TryGetValue(c.Clave, out var campo) && campo.EsImporte) && !permisos.CambiarImportes)
                 return (AccionImportacionItem.Error, "Tu rol no permite cambiar costos ni precios (permiso «Aplicar cambio» de Precios).");
 
             var actuales = await plantilla.CargarAsync(_db, [id], ct);
             if (!actuales.TryGetValue(id, out var actual))
                 return (AccionImportacionItem.NoEncontrado, "El registro ya no existe o fue dado de baja.");
-            if (item.VersionEsperada == null || !Huella(campos, actual).AsSpan().SequenceEqual(item.VersionEsperada))
+            if (version == null || !Huella(campos, actual).AsSpan().SequenceEqual(version))
                 return (AccionImportacionItem.ConflictoVersion, "Se modificó después de descargar la planilla: no se aplicó.");
 
             // Lo que valía en la vista previa se vuelve a controlar contra los datos de ahora (otro proveedor pudo tomar el CUIT).
             var errores = new List<string>();
-            ctx.CambiosFila = detalle.Cambios;
-            foreach (var cambio in detalle.Cambios)
+            ctx.CambiosFila = cambios;
+            foreach (var cambio in cambios)
             {
                 if (!porClave.TryGetValue(cambio.Clave, out var campo))
                 {
@@ -506,31 +579,43 @@ namespace TheBuryProject.Services.Planillas
                     errores.Add($"{campo.Encabezado}: {leido.Error}");
             }
             if (errores.Count == 0)
-                errores.AddRange(plantilla.RevisarFila(actual, detalle.Cambios, ctx));
+                errores.AddRange(plantilla.RevisarFila(actual, cambios, ctx));
             ctx.CambiosFila = [];
             if (errores.Count > 0)
                 return (AccionImportacionItem.Error, Mensaje(errores));
 
             try
             {
-                plantilla.Asignar(actual.Entidad, detalle.Cambios, ctx);
+                plantilla.Asignar(actual.Entidad, cambios, ctx);
                 await plantilla.GuardarAsync(_servicios, actual.Entidad);
                 return (AccionImportacionItem.Modificar, null);
             }
-            catch (DbUpdateConcurrencyException)
+            // Una falla que revirtió la transacción del llamador no se atrapa en ninguna rama (ver TransaccionRevertida).
+            catch (DbUpdateConcurrencyException) when (!TransaccionRevertida())
             {
                 return (AccionImportacionItem.ConflictoVersion, "Se modificó mientras se aplicaba la planilla: no se aplicó.");
             }
-            catch (InvalidOperationException ex)
+            catch (InvalidOperationException ex) when (!ImportadorMaestrosService.EsFallaDeBase(ex))
             {
+                // Una regla del servicio del maestro, antes de guardar: esa fila no se aplica.
                 return (AccionImportacionItem.Error, Recortar(ex.Message, LargoMensaje));
             }
-            catch (DbUpdateException ex)
+            catch (Exception ex) when ((ex is DbUpdateException or InvalidOperationException) && !TransaccionRevertida())
             {
-                _logger.LogWarning(ex, "La fila {Fila} de la planilla {LoteId} no se pudo guardar", item.Fila, item.ImportacionLoteId);
+                // Una falla de la base, incluida la que EF envuelve en InvalidOperationException, con la transacción todavía viva.
+                _logger.LogWarning(ex, "La fila {Fila} de la planilla {LoteId} no se pudo guardar", numeroFila, loteId);
                 return (AccionImportacionItem.Error, "No se pudo guardar este registro. Revisá los datos y probá de nuevo desde su pantalla.");
             }
         }
+
+        /// <summary>
+        /// La base revirtió por su cuenta la transacción en curso, por ejemplo en un deadlock. SqlClient la da por terminada («zombie»: su
+        /// Connection queda en null), y los guardados siguientes correrían fuera de ella, cada uno confirmado al instante. Así la planilla
+        /// única quedaría aplicada a medias, o su vista previa guardaría algo. Hay que cortar.
+        /// «Cambiar datos» no abre transacción, así que sus filas siguen como antes.
+        /// </summary>
+        private bool TransaccionRevertida() =>
+            _db.Database.CurrentTransaction is { } enCurso && enCurso.GetDbTransaction().Connection == null;
 
         private async Task<ImportacionLote> CerrarLoteAsync(int loteId, EstadoImportacionLote estado, CancellationToken ct)
         {
@@ -570,6 +655,9 @@ namespace TheBuryProject.Services.Planillas
         /// <summary>El lote con sus filas, si es una planilla de este tipo y de este usuario.</summary>
         public async Task<CorreccionCalidadViewModel?> ObtenerAsync(PerfilPlanilla perfil, int loteId, string? usuario, CancellationToken ct = default)
         {
+            // La planilla única también crea: la muestra ObtenerUnicaAsync.
+            if (perfil.Modo == ModoPlanilla.Unica)
+                return null;
             var lote = await BuscarLoteAsync(perfil, loteId, usuario, ct);
             if (lote?.Entidad is not { } entidad)
                 return null;
@@ -617,6 +705,8 @@ namespace TheBuryProject.Services.Planillas
             public required int Numero { get; init; }
             public required string[] Celdas { get; init; }
             public int? Id { get; set; }
+            /// <summary>Planilla única: la fila no trae Id y se encontró el registro por su clave natural (código, documento, CUIT).</summary>
+            public bool PorClave { get; set; }
             public byte[] Version { get; set; } = [];
             /// <summary>En las planillas de precios: los números de la firma (el Id del producto va último).</summary>
             public int[] Firma { get; set; } = [];

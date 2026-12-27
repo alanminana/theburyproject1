@@ -52,6 +52,7 @@ El catálogo está en código (`Services/CalidadDatos/CatalogoReglasCalidad.cs`)
 | `PRV-TEL-AREA-PROVISIONAL` | Proveedor | Pendiente | Teléfono con código de área 000 | Mensajería |
 | `PRV-CUIT-INVALIDO` | Proveedor | Advertencia | CUIT con dígito verificador inválido | — |
 | `PRV-RAZON-INVALIDA` | Proveedor | Advertencia | Razón social con 5 o más dígitos seguidos (parece un teléfono o documento) | — |
+| `PRV-POSIBLE-DUPLICADO` | Proveedor | Advertencia | Otro proveedor con la misma razón social (sin tildes, mayúsculas ni espacios de más) cuando alguno de los dos tiene el CUIT provisional. Con CUIT reales distintos no se marca: pueden ser sucursales con CUIT propio | — (el proveedor se guarda igual: solo el mismo CUIT real se rechaza) |
 | `PRV-TEL-INVALIDO` | Proveedor | Advertencia | Teléfono con formato inválido | — |
 | `PRV-EMAIL-INVALIDO` | Proveedor | Advertencia | Email con formato inválido | — |
 | `PRD-COSTO-PENDIENTE` | Producto | Pendiente | Sin costo: no entra en márgenes ni en rentabilidad (ver «Costo sin cargar» abajo) | — (no bloquea la venta, por decisión del propietario) |
@@ -79,7 +80,7 @@ productos (lote 6: 1863 productos, sin errores).
 - Fuera de esta tanda: la publicación de Mercado Libre (`MercadoLibre1/Listing`) sigue estimando la ganancia con el costo en 0. No tiene que ver con la importación; queda pendiente.
 
 **Cómo se mantienen al día las inconsistencias:**
-- Se detectan al guardar por cualquier camino: formularios, «Completar datos», lotes de precios o la planilla de corrección.
+- Se detectan al guardar por cualquier camino: formularios, «Completar datos», lotes de precios, la planilla de corrección o «Subir planilla» (las Planillas de cada maestro).
 - «Revisar todos» las vuelve a evaluar a pedido. No hay un proceso periódico.
 - Al corregir el dato, la inconsistencia queda Resuelta. Si aparece un problema nuevo, se abre otra.
 - Una regla «de origen» se resuelve cuando se corrige el campo. Por ejemplo, `PRD-PRECIO-DESACTUALIZADO` se resuelve con un precio nuevo cargado en el ERP.
@@ -118,7 +119,7 @@ Hay tres pasos, en `/CalidadDatos/Corregir?Entidad=<entidad>`:
 
 ### Formato del archivo
 
-La planilla de corrección usa el formato común de las planillas del ERP (el mismo motor que «Cambiar datos», las de precios y las de altas: `Services/Planillas`). Lo común y cada columna de esas planillas están en [docs/planillas/diccionario-columnas.md](../planillas/diccionario-columnas.md), generado desde el código; lo propio de la corrección es esto:
+La planilla de corrección usa el formato común de las planillas del ERP (el mismo motor que «Subir planilla», las de precios y la de stock: `Services/Planillas`). Lo común y cada columna de esas planillas están en [docs/planillas/diccionario-columnas.md](../planillas/diccionario-columnas.md), generado desde el código; lo propio de la corrección es esto:
 
 | Aspecto | Regla |
 |---|---|
@@ -147,10 +148,12 @@ Las demás columnas son de referencia: código, nombre y «Qué falta o hay que 
 
 «Compra con IVA» es el mismo dato que carga el formulario del producto: el costo real sin envío, percepciones ni otros costos. Al aplicar, el costo real (`PrecioCompra`) es esa compra más los gastos que ya tiene el producto, igual que en el formulario. Con el mismo tope: el costo real no puede pasar de 20.000.000.
 
-**Lo que la planilla nunca hace:**
+**Lo que la planilla de corrección nunca hace:**
 - tocar `Activo`, límites ni puntaje de crédito, saldos o permisos;
 - crear registros;
 - aceptar como corrección un valor provisional: `SIN DOMICILIO`, el CUIT 00000000000, el código de área 000 o «pendiente de determinar».
+
+Esto vale solo para esta planilla de Calidad de datos, que se aplica fila por fila. «Subir planilla», en las Planillas de cada maestro (Q-43), es otra: crea registros, cambia el «Estado», acepta los valores provisionales al crear y se aplica toda junta o nada ([docs/planillas/README.md](../planillas/README.md)). Lo que crea con un provisional, Calidad de datos lo marca al guardar, como cualquier otro alta.
 
 ### Vista previa, aplicación y errores
 

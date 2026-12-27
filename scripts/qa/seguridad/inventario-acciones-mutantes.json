@@ -7066,34 +7066,6 @@
     "excluidaPorDiseno": false
   },
   {
-    "id": "Planillas.SubirAlta:POST",
-    "controller": "Planillas",
-    "accion": "SubirAlta",
-    "verbo": "POST",
-    "ruta": "/Planillas/SubirAlta",
-    "permisos": [],
-    "rolesRequeridos": [],
-    "consumes": "",
-    "parametros": [
-      {
-        "nombre": "archivo",
-        "tipo": "IFormFile",
-        "fuente": "FormFile"
-      },
-      {
-        "nombre": "ct",
-        "tipo": "CancellationToken",
-        "fuente": "Special"
-      },
-      {
-        "nombre": "entidad",
-        "tipo": "EntidadMaestra",
-        "fuente": "Auto"
-      }
-    ],
-    "excluidaPorDiseno": false
-  },
-  {
     "id": "Planillas.SubirLista:POST",
     "controller": "Planillas",
     "accion": "SubirLista",

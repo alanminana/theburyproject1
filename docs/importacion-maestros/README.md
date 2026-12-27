@@ -10,6 +10,12 @@ Sirve para pasar los maestros del sistema anterior (base MARTINEZ) al ERP: categ
 | [procedimientos.md](procedimientos.md) | Importar, reintentar, reimportar y recuperar (recrear la base) |
 | [calidad-datos.md](calidad-datos.md) | Reglas, controles en el servidor, pantalla, permisos y planillas de corrección (formato CSV) |
 
+> **Atención: el importador y «Subir planilla» no se mezclan en una misma base.** Para la carga inicial de una base hay que elegir un solo camino: este importador o «Subir planilla» (las Planillas de cada maestro, Q-43, [docs/planillas](../planillas/README.md)).
+> - Lo que crea la planilla no queda vinculado al sistema anterior: no tiene `RegistrosOrigen`. Para un importador posterior es un registro «sin vínculo».
+> - Por eso, si se importa después de cargar por planilla, cada código, documento o CUIT real que ya existe es un conflicto y no se importa, y tampoco lo que depende de él (por ejemplo, los productos de una categoría en conflicto).
+> - Y los proveedores con CUIT provisional se crean otra vez, duplicados: el CUIT provisional no es una clave.
+> - Al revés sí se puede: después de importar, «Subir planilla» encuentra cada registro por su código, su documento o su CUIT real y lo cambia. Un proveedor que quedó con el CUIT provisional se cambia desde la planilla de lo filtrado, en su fila, con su Id: una fila sin Id lo crearía de nuevo.
+
 ## Piezas
 
 1. **Paquete de importación**, fuera del repositorio.
@@ -97,7 +103,7 @@ No son todas aditivas: `ProveedorCuitProvisional` recrea el índice único de `P
   - El importador y la planilla de corrección la suspenden: el importador revalida por lote, y la planilla una sola vez, al final, con lo aplicado.
 - **Una inconsistencia solo se resuelve al revalidar.** No hay «marcar como resuelta» a mano, porque no se autorizó un mecanismo de excepciones.
 - **Un cliente o un producto inactivo no inicia una operación nueva por ningún camino.** Eso incluye editar una venta para pasarla a un cliente inactivo o para agregarle un producto inactivo, y convertir en venta la cotización de un cliente que quedó inactivo. Lo que una venta ya tenía se conserva, y confirmar o facturar una venta ya iniciada no se bloquea.
-- **Ninguna corrección cambia el estado comercial.** La planilla nunca toca `Activo`, límites ni puntaje de crédito, saldos ni permisos, y nunca crea registros. Inactivo es un estado comercial (DEC-04, DEC-07 y DEC-08), no una inconsistencia.
+- **Ninguna corrección de Calidad de datos cambia el estado comercial.** La planilla de corrección (Calidad de datos › Corregir) nunca toca `Activo`, límites ni puntaje de crédito, saldos ni permisos, y nunca crea registros. Inactivo es un estado comercial (DEC-04, DEC-07 y DEC-08), no una inconsistencia. Esto vale para esa planilla: «Subir planilla», en las Planillas de cada maestro, sí crea registros y cambia el «Estado» (Q-43), con su vista previa, todo junto o nada, y su deshacer.
 - **Ubicación de la pantalla: Configuración › Datos y documentos › «Calidad de datos».** Es una herramienta de administración de datos. La tarea diaria se resuelve desde los avisos de cada listado, que llevan a la pantalla ya filtrada.
 - **CSV canónico `Helpers/CsvErp`**, promovido desde Devoluciones. Escribe UTF-8 con BOM, separa con `;` y neutraliza fórmulas (CWE-1236). Lo usan Devoluciones, Diferencias de cambio y Calidad de datos, con la misma salida que antes.
 - **Decisiones del propietario del 2026-12-24:**

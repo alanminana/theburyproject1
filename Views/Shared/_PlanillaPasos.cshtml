@@ -1,45 +1,121 @@
 @model PlanillaPasosVista
-@* Pasos de una planilla para cambiar datos: descargarla, completarla y subirla. Lo usan Calidad de datos (Corregir) y Planillas
-   (Cambiar datos); los estilos están en planillas.css. *@
+@* Pasos de una planilla: descargarla, completarla y subirla. Lo usan Calidad de datos (Corregir), Planillas («Subir planilla»,
+   con CreaYCambia), la planilla de una lista y la de stock; los estilos están en planillas.css. El campo de archivo muestra su
+   error junto al campo (planilla-archivo.js; el del servidor llega en ErrorArchivo). *@
 @using TheBuryProject.Services.Planillas
 @{
     var campo = $"{Model.Id}-archivo";
+    var error = $"{campo}-error";
+    var conError = !string.IsNullOrEmpty(Model.ErrorArchivo);
+    var describe = conError ? $"{campo}-ayuda {error}" : $"{campo}-ayuda";
+    // Una acción principal: «Bajar lo filtrado» (o «todas», si el listado no filtra) si está; si no, la planilla vacía.
+    var vaciaPrincipal = Model.UrlExcel == null;
+    string Segun(string masculino, string femenino) => CalidadDatosUi.Concordar(Model.Entidad, masculino, femenino);
+    var plural = CalidadDatosUi.Plural(Model.Entidad).ToLowerInvariant();
 }
 
 <ol class="planilla-pasos">
     <li>
-        <p class="planilla-pasos__titulo">Descargá la planilla</p>
-        @if (Model.UrlExcel == null)
+        @if (Model.CreaYCambia)
         {
-            <p>@Model.SinDescarga</p>
+            <p class="planilla-pasos__titulo">Bajá la planilla</p>
+            @if (Model.UrlExcel != null)
+            {
+                <p>Para cambiar @Segun("los", "las") que ya están (también podés sumar filas nuevas):</p>
+                <p class="planilla-descarga">
+                    <a class="btn-erp-primary" href="@Model.UrlExcel">
+                        <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                        @(Model.TraeTodos ? $"Bajar {Segun("todos", "todas")} en Excel" : "Bajar lo filtrado en Excel")
+                    </a>
+                    @if (Model.UrlCsv != null)
+                    {
+                        <a class="erp-enlace" href="@Model.UrlCsv">o en CSV</a>
+                    }
+                </p>
+            }
+            else if (Model.SinDescarga != null)
+            {
+                <p>@Model.SinDescarga</p>
+            }
+            @if (Model.DescargaVacia != null)
+            {
+                <p class="@(Model.UrlExcel != null || Model.SinDescarga != null ? "mt-4" : null)">Para cargar @plural @Segun("nuevos", "nuevas"):</p>
+                <p class="planilla-descarga">
+                    <a class="@(vaciaPrincipal ? "btn-erp-primary" : "btn-erp-secondary")" href="@Model.DescargaVacia.UrlExcel">
+                        <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                        Bajar la planilla vacía en Excel
+                    </a>
+                    <a class="erp-enlace" href="@Model.DescargaVacia.UrlCsv">o en CSV</a>
+                </p>
+            }
         }
         else
         {
-            <p class="planilla-descarga">
-                <a class="btn-erp-primary" href="@Model.UrlExcel">
-                    <span class="material-symbols-outlined" aria-hidden="true">download</span>
-                    Descargar la planilla en Excel
-                </a>
-                @if (Model.UrlCsv != null)
-                {
-                    <a class="erp-enlace" href="@Model.UrlCsv">o en CSV</a>
-                }
-            </p>
+            <p class="planilla-pasos__titulo">Descargá la planilla</p>
+            @if (Model.UrlExcel == null)
+            {
+                <p>@Model.SinDescarga</p>
+            }
+            else
+            {
+                <p class="planilla-descarga">
+                    <a class="btn-erp-primary" href="@Model.UrlExcel">
+                        <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                        Descargar la planilla en Excel
+                    </a>
+                    @if (Model.UrlCsv != null)
+                    {
+                        <a class="erp-enlace" href="@Model.UrlCsv">o en CSV</a>
+                    }
+                </p>
+            }
         }
     </li>
     <li>
         <p class="planilla-pasos__titulo">@Model.TituloCambiar</p>
-        <p>Abrila con Excel o LibreOffice y @Model.Verbo solo estas columnas (en Excel tienen el título amarillo):</p>
-        <ul class="planilla-columnas" aria-label="Columnas que se pueden cambiar">
-            @foreach (var columna in Model.Columnas)
+        @if (Model.CreaYCambia)
+        {
+            @if (Model.Columnas.Count > 0)
             {
-                <li class="badge-erp badge-erp-neutral">@columna</li>
+                <p>Para cambiar @Segun("uno", "una") que ya está, escribí lo nuevo en estas columnas (una celda vacía no cambia nada):</p>
+                <ul class="planilla-columnas" aria-label="Columnas que se pueden cambiar">
+                    @foreach (var columna in Model.Columnas)
+                    {
+                        <li class="badge-erp badge-erp-neutral">@columna</li>
+                    }
+                </ul>
             }
-        </ul>
-        <p class="mt-3">
-            Una celda vacía no cambia nada. No cambies el «Id» ni la columna «@PerfilPlanilla.EncabezadoControl» (en Excel está oculta);
-            las demás son para saber de quién es cada fila.
-        </p>
+            @if (Model.ObligatoriasAlCrear.Count > 0)
+            {
+                <p class="@(Model.Columnas.Count > 0 ? "mt-3" : null)">
+                    Para crear @Segun("uno nuevo", "una nueva"), @Segun("escribilo", "escribila") en una fila nueva con el «Id» vacío. Estas columnas son obligatorias:
+                </p>
+                <ul class="planilla-columnas" aria-label="Columnas obligatorias para crear">
+                    @foreach (var columna in Model.ObligatoriasAlCrear)
+                    {
+                        <li class="badge-erp badge-erp-neutral">@columna</li>
+                    }
+                </ul>
+            }
+            <p class="mt-3">
+                En el Excel, la hoja «Instrucciones» explica cada columna y «Listas válidas» trae los códigos que se pueden usar. No agregues,
+                quites ni muevas columnas, y no cambies el «Id» ni la columna «@PerfilPlanilla.EncabezadoControl» (en Excel está oculta).
+            </p>
+        }
+        else
+        {
+            <p>Abrila con Excel o LibreOffice y @Model.Verbo solo estas columnas (en Excel tienen el título amarillo):</p>
+            <ul class="planilla-columnas" aria-label="Columnas que se pueden cambiar">
+                @foreach (var columna in Model.Columnas)
+                {
+                    <li class="badge-erp badge-erp-neutral">@columna</li>
+                }
+            </ul>
+            <p class="mt-3">
+                Una celda vacía no cambia nada. No cambies el «Id» ni la columna «@PerfilPlanilla.EncabezadoControl» (en Excel está oculta);
+                las demás son para saber de quién es cada fila.
+            </p>
+        }
     </li>
     <li>
         <p class="planilla-pasos__titulo">Subila y revisá antes de aplicar</p>
@@ -49,12 +125,20 @@
             <label id="@Model.Id-subir" for="@campo" class="font-semibold">Planilla (Excel o CSV, hasta @Model.MaximoEnTexto)</label>
             <input id="@campo" class="planilla-archivo__campo" type="file" name="archivo" required
                    accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv"
-                   aria-describedby="@campo-ayuda" />
-            <p id="@campo-ayuda">Todavía no se cambia nada: primero vas a ver qué se modifica en cada fila.</p>
+                   aria-describedby="@describe" aria-invalid="@(conError ? "true" : "false")"
+                   data-planilla-archivo-error="@error" data-planilla-archivo-mensaje="Elegí el archivo de la planilla."
+                   autofocus="@conError" />
+            <p id="@error" class="field-validation-error">@Model.ErrorArchivo</p>
+            <p id="@campo-ayuda">
+                @(Model.CreaYCambia
+                    ? "Todavía no se cambia nada: primero vas a ver qué se crea y qué cambia en cada fila."
+                    : "Todavía no se cambia nada: primero vas a ver qué se modifica en cada fila.")
+            </p>
             <p><button type="submit" class="btn-erp-secondary">
                 <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
-                Ver qué va a cambiar
+                @(Model.CreaYCambia ? "Subir planilla" : "Ver qué va a cambiar")
             </button></p>
         </form>
     </li>
 </ol>
+<script src="~/js/planilla-archivo.js" asp-append-version="true" defer></script>
