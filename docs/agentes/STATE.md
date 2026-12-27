@@ -1,6 +1,6 @@
 # STATE — estado vigente para el coordinador (Codex)
 
-Última actualización: 2026-12-26 (cierre integral: #442 a #449 fusionadas, `main` = `b7170f1b`; base local reimportada y planilla de stock; dos entornos y tiempo de pruebas en las directivas; lo viejo retirado; plan en `D:\tmp\cierre-integral-20261225\plan-consolidacion.md`, fuera del repositorio)
+Última actualización: 2026-12-27 (planilla única fusionada por #453 y `actualizar.sh` por #454, `main` = `8594eadc`; antes, cierre integral: #442 a #449 fusionadas, `main` = `b7170f1b`; base local reimportada y planilla de stock; dos entornos y tiempo de pruebas en las directivas; lo viejo retirado; plan en `D:\tmp\cierre-integral-20261225\plan-consolidacion.md`, fuera del repositorio)
 Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHub antes de actuar (comandos al final).
 
 ## 1. Reglas vigentes (no negociables)
@@ -83,16 +83,21 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
   - Tanda `task/instalacion-a` (Fases 1 y 2 de la auditoría y H-39): el bootstrap configura el equipo y fija Docker; `tailscale-conectar.sh`
     y el alias `erp-lan`; la guarda del disco externo y `preparar-disco-externo.sh`; los archivos de las 13:40; el respaldo previo que falla
     cerrado; el Caddyfile nuevo; `install.sh` por IP; la imagen precompilada y Trivy; V07 obligatorio solo con `--cierre`.
-  - Tanda `task/planilla-unica` (Q-43, aprobada por el propietario, sin fusionar): un solo botón «Subir planilla» por maestro
-    que crea o cambia, con provisionales al crear (reemplaza Q-15) y todo o nada. Medición en SQL Server y QA del coordinador
-    hechas; revisión de código corregida (incluye PLA-U-06, «Aplicar» víctima de un deadlock). Falta la aceptación del
-    propietario. La carga inicial grande va de a 1.000 filas y sin nadie usando el sistema, y lo cargado por planilla no
-    convive con una importación posterior en la misma base.
+  - Tanda `task/planilla-unica` (Q-43, aprobada por el propietario): un solo botón «Subir planilla» por maestro que crea o
+    cambia, con provisionales al crear (reemplaza Q-15) y todo o nada. Fusionada por #453 (`3576b529`, 2026-12-27), con el
+    CI en verde (incluye PLA-U-06, «Aplicar» víctima de un deadlock, en T6). En Categorías y Marcas la tarjeta dice «Bajar
+    todas» porque sus listados no filtran. La carga inicial grande va de a 1.000 filas y sin nadie usando el sistema, y lo
+    cargado por planilla no convive con una importación posterior en la misma base. La instancia de pruebas quedó en
+    `3576b529`; la notebook de prueba la actualiza el propietario.
 - **2026-12-27**: #452 (`task/instalacion-a`) y #453 (`task/planilla-unica`) fusionadas. La notebook de prueba se purgó y se está reinstalando a mano
   con el instructivo nuevo de `docs/instalacion-definitiva.md` (22 pasos). Tanda `task/instructivo-instalacion`: ese instructivo y
   `scripts/install/actualizar.sh`, que actualiza a la última versión de `main` con un comando y la confirmación del operador (CI en verde,
   respaldo probado, vuelta atrás sola solo sin migraciones), o informa que ya está al día. Sin actualización automática: el
-  propietario eligió la variante con confirmación.
+  propietario eligió la variante con confirmación. Fusionada por #454 (`8594eadc`).
+  - En la notebook, el propietario conectó Tailscale (opción A: `tag:erp`, ruta /32 aprobada) y repitió el bootstrap con la tailnet en
+    `--allow-from`: el celular con datos móviles abre la misma `https://<IP>`. Sin ese bootstrap, la ruta llega pero `BURY-ERP` descarta
+    el origen 100.x. Tanda `task/manual-tailscale`: el paso 17 del instructivo con lo probado, el README y el aviso final del bootstrap,
+    que ya no manda a `install.sh` cuando el ERP está instalado.
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 

@@ -83,6 +83,8 @@ de la consola. El ejemplo usa `example.com`: **reemplazar por las identidades re
    (nodivert, una sola ruta, ruta aprobada, `tag:erp` y la IP 100.x del servidor).
 8. Repetir el bootstrap con la tailnet: `--allow-from <LAN>,100.64.0.0/10 --admin-from <IP de la PC>,<IP 100.x del equipo del administrador>`
    (instalacion-definitiva.md N-06). Las reglas de SSH que el bootstrap anterior marcó y ya no corresponden se quitan solas.
+   Sin este paso, la ruta aprobada lleva el tráfico hasta el servidor, pero `BURY-ERP` descarta el origen 100.x: el celular se conecta a
+   Tailscale y el navegador corta (`ERR_CONNECTION_ABORTED`). Probado en la notebook de prueba el 2026-12-27.
 
 ### Alta de una persona
 Agregar su correo a `group:erp-usuarios` → aplicar la política → la persona instala Tailscale en SU equipo, entra con SU cuenta → un administrador aprueba el dispositivo →
