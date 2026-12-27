@@ -260,6 +260,33 @@ public class PlanillaUnicaAplicarTests : IClassFixture<CustomWebApplicationFacto
     }
 
     /// <summary>
+    /// Una fila encontrada por su código (sin Id) no escribe sobre un registro que ya no tiene ese código. La huella no incluye el
+    /// código, así que hay que volver a buscarlo al aplicar. Lo encontró la revisión del código: antes, si alguien le cambiaba el
+    /// código a la marca después de la vista previa, la fila se aplicaba igual sobre ella.
+    /// </summary>
+    [Fact]
+    public async Task SiAlRegistroEncontradoPorSuClaveLeCambiaronLaClave_NoSeAplicaNada()
+    {
+        var marca = await _p.MarcaAsync();
+        var vista = await _p.PrepararAsync(EntidadMaestra.Marca,
+            Fila(EntidadMaestra.Marca, ("Codigo", marca.Codigo), ("Descripcion", "De la planilla")));
+        Assert.True(vista.SePuedeAplicar);
+
+        // Después de la vista previa alguien le cambia el código; el nombre, la descripción y el país (lo que mira la huella) quedan.
+        var codigoNuevo = Codigo("UMX");
+        await _p.LeerAsync(db => db.Marcas.Where(m => m.Id == marca.Id).ExecuteUpdateAsync(s => s.SetProperty(m => m.Codigo, codigoNuevo)));
+
+        var (lote, error) = await _p.AplicarAsync(vista.Lote.Id);
+
+        Assert.Null(lote);
+        Assert.StartsWith("Desde la vista previa cambió algo: una fila ya no se puede aplicar", error);
+        Assert.Null(await _p.LeerAsync(db => db.Marcas.Where(m => m.Id == marca.Id).Select(m => m.Descripcion).SingleAsync()));
+        var despues = await _p.VerAsync(vista.Lote.Id);
+        Assert.Equal(AccionImportacionItem.ConflictoVersion, Modifica(despues, 2).Accion);
+        Assert.Equal("Cambió desde la vista previa: subila de nuevo.", Modifica(despues, 2).Mensaje);
+    }
+
+    /// <summary>
     /// L9: una fila que crea y está bien no cuenta como rechazada cuando otra fila (una que modifica) frena la planilla: sigue para
     /// crear, sin motivo, y no baja entre las filas con error. Antes quedaba como error, sin mensaje.
     /// </summary>

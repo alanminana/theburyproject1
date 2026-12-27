@@ -135,6 +135,35 @@ public class PlanillaUnicaDeshacerTests : IClassFixture<CustomWebApplicationFact
         Assert.True(string.IsNullOrEmpty(await _p.LeerAsync(db => db.Categorias.Where(c => c.Id == existente.Id).Select(c => c.Descripcion).SingleAsync())));
     }
 
+    /// <summary>
+    /// Los códigos de barras de un producto creado por la planilla se guardan como características suyas: no son un uso, así que no
+    /// impiden deshacer. Lo encontró la revisión del código: antes contaban como «producto caracteristica» y bloqueaban el deshacer
+    /// entero.
+    /// </summary>
+    [Fact]
+    public async Task Deshacer_UnProductoCreadoConCodigoDeBarras_SeDaDeBaja()
+    {
+        var (categoria, marca) = (await _p.CategoriaAsync(), await _p.MarcaAsync());
+        await _p.AlicuotaAsync();
+        var ean = Ean13("779" + (100_000_000 + int.Parse(Codigo(""))).ToString()[^9..]);
+        var aplicada = await AplicadaAsync(EntidadMaestra.Producto,
+            Fila(EntidadMaestra.Producto, [.. Nuevo(EntidadMaestra.Producto, categoria, marca), ("CodigoBarras", ean)]));
+        var creado = Creado(aplicada, 2);
+        Assert.Equal(1, await _p.LeerAsync(db => db.Set<ProductoCaracteristica>().CountAsync(c => c.ProductoId == creado)));
+
+        var mensaje = await DeshechaAsync(aplicada.Lote.Id);
+
+        Assert.Equal("Se deshizo la planilla: 1 producto dado de baja.", mensaje);
+        Assert.True(await DadoDeBajaAsync(EntidadMaestra.Producto, creado));
+    }
+
+    /// <summary>EAN-13 con su dígito verificador, a partir de 12 dígitos.</summary>
+    private static string Ean13(string doce)
+    {
+        var suma = doce.Select((c, i) => (c - '0') * (i % 2 == 0 ? 1 : 3)).Sum();
+        return doce + ((10 - suma % 10) % 10);
+    }
+
     // ---- Lo que lo impide: no se deshace nada ----------------------------------------------------------------------------
 
     [Fact]

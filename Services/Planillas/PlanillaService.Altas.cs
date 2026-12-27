@@ -1394,11 +1394,15 @@ namespace TheBuryProject.Services.Planillas
         }
 
         /// <summary>
-        /// Registros que el sistema crea solo y que no son uso de negocio: la alerta de stock agotado que recibe todo producto nuevo.
-        /// Dado de baja el producto, su alerta deja de mostrarse (el listado de alertas excluye los productos dados de baja), como en la
-        /// baja por pantalla.
+        /// Registros que no son uso de negocio:
+        /// <list type="bullet">
+        /// <item>la alerta de stock agotado que el sistema crea para todo producto nuevo; dado de baja el producto, su alerta deja de
+        /// mostrarse, porque el listado de alertas excluye los productos dados de baja, igual que en la baja por pantalla;</item>
+        /// <item>las características del propio producto, por ejemplo sus códigos de barras, que se crean con él (también por la
+        /// planilla única).</item>
+        /// </list>
         /// </summary>
-        private static readonly HashSet<Type> Derivadas = [typeof(AlertaStock)];
+        private static readonly HashSet<Type> Derivadas = [typeof(AlertaStock), typeof(ProductoCaracteristica)];
 
         private static bool EsMaestro(Type tipo) =>
             tipo == typeof(Categoria) || tipo == typeof(Marca) || tipo == typeof(Proveedor) || tipo == typeof(Producto) || tipo == typeof(Cliente);

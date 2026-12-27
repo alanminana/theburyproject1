@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
@@ -599,6 +600,12 @@ namespace TheBuryProject.Services.Planillas
             catch (DbUpdateException ex)
             {
                 _logger.LogWarning(ex, "La fila {Fila} de la planilla {LoteId} no se pudo guardar", numeroFila, loteId);
+                // Puede que la base haya revertido la transacción del llamador, por ejemplo en un deadlock. SqlClient la da por terminada
+                // («zombie»: su Connection queda en null) y los guardados siguientes correrían fuera de ella, uno por uno. Por eso se corta
+                // acá. Así la planilla única no queda aplicada a medias, ni su vista previa guarda nada. «Cambiar datos» no abre
+                // transacción, así que no le cambia nada.
+                if (_db.Database.CurrentTransaction is { } enCurso && enCurso.GetDbTransaction().Connection == null)
+                    throw;
                 return (AccionImportacionItem.Error, "No se pudo guardar este registro. Revisá los datos y probá de nuevo desde su pantalla.");
             }
         }

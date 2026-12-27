@@ -786,8 +786,22 @@ namespace TheBuryProject.Services.Planillas
                     var ctx = new ContextoCorreccion();
                     await plantilla.CargarContextoAsync(_db, ctx, sinCorte);
                     var permisosCambio = new PermisosCorreccion(EditarEntidad: true, CambiarImportes: false);
+                    // Una fila encontrada por su clave (sin Id) tiene que seguir encontrando el mismo registro: la huella no incluye el
+                    // código ni el documento, y si alguien se lo cambió (o se lo dio a otro) la fila escribiría sobre el que ya no es.
+                    var indice = PlanillaUnica.Columnas(entidad).Select((c, i) => (c.Clave, i)).ToDictionary(p => p.Clave, p => p.i, StringComparer.Ordinal);
+                    var clavesAhora = modifican.Any(i => PorClave(detalles[i.Id])) ? await ClavesExistentesAsync(entidad, sinCorte) : null;
                     foreach (var item in modifican)
                     {
+                        if (clavesAhora != null && PorClave(detalles[item.Id]))
+                        {
+                            var celdas = Rellenar(detalles[item.Id].Celdas, cantidad);
+                            if (ClaveDeFila(entidad, clave => celdas[indice[clave]]) is not { } claveFila
+                                || !clavesAhora.TryGetValue(claveFila, out var idAhora) || idAhora != item.EntidadId)
+                            {
+                                noAplicadas[item.Id] = (AccionImportacionItem.ConflictoVersion, MotivoNoAplicada(AccionImportacionItem.ConflictoVersion, null, detalles[item.Id]));
+                                continue;
+                            }
+                        }
                         var (accion, mensaje) = await AplicarFilaAsync(plantilla, campos, ctx, item, permisosCambio, sinCorte);
                         _db.ChangeTracker.Clear();
                         if (accion != AccionImportacionItem.Modificar)
@@ -850,13 +864,15 @@ namespace TheBuryProject.Services.Planillas
         }
 
         /// <summary>Por qué una modificación ya no se aplica, dicho para quien subió la planilla.</summary>
+        /// <summary>La fila se encontró por su clave (sin Id): su primera celda, la del Id, está vacía.</summary>
+        private static bool PorClave(DetalleFilaUnica detalle) => detalle.Celdas.Length == 0 || detalle.Celdas[0].Length == 0;
+
         private static string MotivoNoAplicada(AccionImportacionItem accion, string? mensaje, DetalleFilaUnica detalle)
         {
             // Encontrada por su clave (sin Id), la fila se compara con lo de hoy al subirla de nuevo; con Id, hay que bajarla otra vez.
-            var porClave = detalle.Celdas.Length == 0 || detalle.Celdas[0].Length == 0;
             return accion switch
             {
-                AccionImportacionItem.ConflictoVersion => porClave
+                AccionImportacionItem.ConflictoVersion => PorClave(detalle)
                     ? "Cambió desde la vista previa: subila de nuevo."
                     : "Se modificó después de descargar la planilla: descargala de nuevo y volvé a cargar este cambio.",
                 _ => mensaje ?? "No se pudo guardar este registro.",
