@@ -98,6 +98,14 @@ ssh <usuario>@<IP del servidor>           # tiene que entrar sin pedir la contra
 **Salió bien si:** el último comando entra al servidor sin pedir la contraseña de Ubuntu. A partir de acá, «en el servidor» es esa
 ventana. Para salir: `exit`.
 
+**Para no quedarte afuera.** Después del paso 4, el SSH solo acepta claves: perder la clave es perder el acceso remoto.
+
+- Guardá una copia de la clave privada (`%USERPROFILE%\.ssh\id_ed25519`) en el gestor.
+- Agregá la clave de un segundo equipo, como una notebook o el celular con un cliente SSH. Se agrega desde esta PC, que ya entra:
+  `type <clave pública del otro equipo, .pub> | ssh <usuario>@<IP del servidor> "cat >> ~/.ssh/authorized_keys"`.
+  Ese equipo entra después desde afuera, por Tailscale (paso 17).
+- Si todo falla, queda la consola del servidor, con teclado y pantalla: el firewall nunca la bloquea.
+
 ### Paso 3. Bajar el ERP (N-03)
 
 **Dónde:** en el servidor, en tu carpeta personal. **Tarda:** 1 minuto.
@@ -513,11 +521,13 @@ opcional.
 4. **En la consola,** en *Machines* → el servidor:
    - *Edit route settings*: aprobar `<IP>/32`, sin marcar «exit node»;
    - *Disable key expiry*.
-5. **Repetir el bootstrap del paso 4** con la red de Tailscale. En tu PC o tu celular, la app de Tailscale muestra la IP 100.x del equipo:
+5. **Repetir el bootstrap del paso 4** con la red de Tailscale. En `--admin-from` van tu PC del local y la IP 100.x de **cada** equipo
+   desde el que vas a administrar desde afuera, separadas por comas. La app de Tailscale de cada equipo muestra su IP 100.x, que no
+   cambia mientras el equipo siga en la tailnet:
 
    ```bash
    sudo scripts/install/server-linux-bootstrap.sh --user "$USUARIO" --allow-from "$LAN_CIDR,100.64.0.0/10" \
-        --admin-from "$ADMIN_FROM,<IP 100.x de tu equipo>" --backup-dir "$RESP" --tailscale --harden-ssh --no-sleep \
+        --admin-from "$ADMIN_FROM,<IP 100.x de tu PC de tu casa>,<IP 100.x de otro equipo>" --backup-dir "$RESP" --tailscale --harden-ssh --no-sleep \
         --timezone America/Argentina/Buenos_Aires
    ```
 
