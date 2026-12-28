@@ -9,7 +9,7 @@
 
     var conciliacion = Model.Conciliacion;
     // Registrar un ajuste escribe stock: exige movimientos.create (el servidor lo vuelve a validar).
-    var puedeRegistrarMovimientos = User.TienePermiso("movimientos", "create");
+    var puedeRegistrarMovimientos = User.PuedeAjustarStock();
     ViewData["Title"] = $"Inventario — {Model.Nombre}";
 
     var tabQs = Context.Request.Query["tab"].ToString();

@@ -8,7 +8,7 @@
     var movs = Model?.ToList() ?? new List<TheBuryProject.ViewModels.MovimientoStockViewModel>();
     var movsDesc = movs.OrderByDescending(x => x.Fecha).ToList();
     // Registrar un ajuste escribe stock: exige movimientos.create (el servidor lo vuelve a validar).
-    var puedeRegistrarMovimientos = User.TienePermiso("movimientos", "create");
+    var puedeRegistrarMovimientos = User.PuedeAjustarStock();
 
     // KPIs
     var totalEntradas = movs.Where(m => m.Tipo == TipoMovimiento.Entrada).Sum(m => m.Cantidad);

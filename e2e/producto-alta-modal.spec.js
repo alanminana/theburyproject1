@@ -152,6 +152,8 @@ test.describe.serial('Alta de producto desde el modal del Catálogo (P0-1)', () 
         await expect(page.locator('#modal-editar-producto')).toHaveJSProperty('open', true);
         await expect.poll(() => page.locator('#prod-edit-precioCompraRealFinal').inputValue().then(Number)).toBe(costoEsperado);
 
+        // Formulario único (S-07): la descripción está en la sección plegable «Características».
+        await page.locator('#form-editar-producto details[data-prod-seccion="caracteristicas"] > summary').click();
         await page.locator('#prod-edit-descripcion').fill(`Descripcion editada ${SUFIJO}`);
         const [resp] = await Promise.all([
             page.waitForResponse(r => r.url().includes(`/Producto/EditAjax/${productoId}`) && r.request().method() === 'POST'),

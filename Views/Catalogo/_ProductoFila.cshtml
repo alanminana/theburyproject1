@@ -19,7 +19,7 @@
     var margenClase = Model.MargenPorcentaje < 0 ? "inv-text-danger" : "inv-text-muted";
     var codigo = string.IsNullOrWhiteSpace(Model.Codigo) ? "Sin código" : Model.Codigo;
 
-    var compraUrl = User.TienePermiso("ordenescompra", "create")
+    var compraUrl = User.PuedeGenerarOrdenCompra()
         ? Url.Action("Create", "OrdenCompra", new { productoId = Model.ProductoId }) ?? string.Empty
         : string.Empty;
     var precioListaUrl = listaPredeterminadaId.HasValue && User.TienePermiso("precios", "view")

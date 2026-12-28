@@ -10,7 +10,7 @@
     // En la edición, costos y precio de venta solo cambian con precios.apply (EditAjax lo vuelve a exigir).
     var importesSoloLectura = !alta && !User.TienePermiso("precios", "apply");
     var motivoSoloLectura = importesSoloLectura ? "Requiere el permiso «Aplicar Cambio» de Precios" : null;
-    var puedeAjustarStock = User.TienePermiso("movimientos", "create");
+    var puedeAjustarStock = User.PuedeAjustarStock();
     var obligatorio = "(obligatorio)";
 }
 

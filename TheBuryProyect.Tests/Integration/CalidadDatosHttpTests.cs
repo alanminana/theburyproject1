@@ -204,6 +204,11 @@ public class CalidadDatosHttpTests : IClassFixture<CustomWebApplicationFactory>
     [InlineData("/Cliente", false)]
     [InlineData("https://ejemplo.com/Catalogo", false)]
     [InlineData("//ejemplo.com/Catalogo", false)]
+    // Revisión de la tanda: el navegador normaliza los segmentos «..» y la dirección saldría de Inventario.
+    [InlineData("/Catalogo/../Usuario", false)]
+    [InlineData("/Catalogo/%2e%2e/Usuario", false)]
+    [InlineData("/Catalogo/%2E%2E/Usuario", false)]
+    [InlineData("/Catalogo/./Index", false)]
     public async Task Index_ConVolverA_SoloOfreceVolverAInventario(string volverA, bool ofrece)
     {
         await _factory.SeedUserWithCalidadVerAsync();

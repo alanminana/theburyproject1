@@ -8,9 +8,9 @@
     var filtroActivo = !string.IsNullOrWhiteSpace(filtro.ProductoNombre) || filtro.Tipo.HasValue
                        || filtro.Prioridad.HasValue || (filtro.Estado.HasValue && filtro.Estado != EstadoAlerta.Pendiente)
                        || soloCriticos;
-    var puedeAjustar = User.TienePermiso("movimientos", "create");
+    var puedeAjustar = User.PuedeAjustarStock();
     var puedeResolver = User.TienePermiso("stock", "adjust");
-    var puedeComprar = User.TienePermiso("ordenescompra", "create");
+    var puedeComprar = User.PuedeGenerarOrdenCompra();
     var veMovimientos = User.TienePermiso("movimientos", "view");
 
     // Embebido en la pestaña Alertas de Inventario: filtros y paginado apuntan al catálogo y conservan la pestaña;

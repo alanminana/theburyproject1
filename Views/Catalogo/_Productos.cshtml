@@ -68,7 +68,7 @@
                     <div class="erp-campo">
                         <label for="catalogo-select-listaprecio">Precio que se muestra</label>
                         <select id="catalogo-select-listaprecio" name="listaPrecioId" class="inv-control">
-                            <option value="">Precio base</option>
+                            <option value="">Precio predeterminado</option>
                             @foreach (var lista in Model.ListasPreciosFiltro)
                             {
                                 <option value="@lista.Value" selected="@(listaElegida == lista.Value)">Lista «@lista.Text»</option>
@@ -137,7 +137,7 @@
 @{
     var menuCambiarPrecio = User.TienePermiso("productos", "edit") && User.TienePermiso("precios", "apply");
     var menuPrecioLista = User.TienePermiso("precios", "view") && Model.ListaPredeterminadaId.HasValue;
-    var menuAjustar = User.TienePermiso("movimientos", "create");
+    var menuAjustar = User.PuedeAjustarStock();
 }
 <div id="catalogo-row-actions-menu" class="erp-menu" popover="auto" aria-labelledby="catalogo-row-actions-title">
     <p id="catalogo-row-actions-title" class="erp-menu__titulo"></p>
@@ -175,7 +175,7 @@
             <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span> Stock y unidades
         </a>
     }
-    @if (User.TienePermiso("ordenescompra", "create"))
+    @if (User.PuedeGenerarOrdenCompra())
     {
         <a id="catalogo-menu-compra" href="#" class="erp-menu__item">
             <span class="material-symbols-outlined" aria-hidden="true">shopping_cart</span> Generar orden de compra

@@ -188,4 +188,56 @@ public class PermissionHelperTests
         var user = UserAutenticado(role: "Admin");
         Assert.False(user.EsSuperAdmin());
     }
+
+    // =========================================================================
+    // PuedeAjustarStock / PuedeGenerarOrdenCompra (rediseño de Catálogo, 2026-12-28)
+    // El controlador de destino exige el permiso de ver en la clase y el de crear en la acción: con uno solo, el botón terminaría en 403.
+    // =========================================================================
+
+    private static ClaimsPrincipal UserConPermisos(params string[] permisos)
+        => new(new ClaimsIdentity(permisos.Select(p => new Claim("Permission", p)), "TestAuth"));
+
+    [Theory]
+    [InlineData(new[] { "movimientos.view", "movimientos.create" }, true)]
+    [InlineData(new[] { "movimientos.create" }, false)]
+    [InlineData(new[] { "movimientos.view" }, false)]
+    public void PuedeAjustarStock_RequiereVerYCrearMovimientos(string[] permisos, bool esperado)
+        => Assert.Equal(esperado, UserConPermisos(permisos).PuedeAjustarStock());
+
+    [Theory]
+    [InlineData(new[] { "ordenescompra.view", "ordenescompra.create" }, true)]
+    [InlineData(new[] { "ordenescompra.create" }, false)]
+    [InlineData(new[] { "ordenescompra.view" }, false)]
+    public void PuedeGenerarOrdenCompra_RequiereVerYCrearOrdenes(string[] permisos, bool esperado)
+        => Assert.Equal(esperado, UserConPermisos(permisos).PuedeGenerarOrdenCompra());
+
+    [Fact]
+    public void PuedeAjustarStockYOrdenCompra_SuperAdminSiempre()
+    {
+        var user = UserAutenticado(role: "SuperAdmin");
+        Assert.True(user.PuedeAjustarStock());
+        Assert.True(user.PuedeGenerarOrdenCompra());
+    }
+
+    // Las vistas de Inventario muestran «Ajustar stock» y «Generar orden de compra» con los helpers, no con el permiso de crear solo.
+    [Theory]
+    [InlineData("Views/Catalogo")]
+    [InlineData("Views/AlertaStock")]
+    [InlineData("Views/Producto")]
+    [InlineData("Views/MovimientoStock")]
+    public void VistasDeInventario_NoCondicionanAjusteNiCompraSoloConCrear(string carpeta)
+    {
+        var raiz = new DirectoryInfo(AppContext.BaseDirectory);
+        while (raiz != null && !File.Exists(Path.Combine(raiz.FullName, "TheBuryProyect.csproj")))
+            raiz = raiz.Parent;
+        Assert.NotNull(raiz);
+        var vistas = Directory.GetFiles(Path.Combine(raiz.FullName, carpeta.Replace('/', Path.DirectorySeparatorChar)), "*.cshtml", SearchOption.AllDirectories);
+        Assert.NotEmpty(vistas);
+        foreach (var vista in vistas)
+        {
+            var marcado = File.ReadAllText(vista);
+            Assert.DoesNotContain("TienePermiso(\"movimientos\", \"create\")", marcado);
+            Assert.DoesNotContain("TienePermiso(\"ordenescompra\", \"create\")", marcado);
+        }
+    }
 }

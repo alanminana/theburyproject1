@@ -11,13 +11,18 @@ namespace TheBuryProject.Helpers
         /// <summary>
         /// «Volver a Inventario» en una pantalla vecina (Calidad de datos, Precios en dólares): la dirección de Inventario de la
         /// que vino el usuario (parámetro <c>volverA</c>), solo si es local y de un controlador del módulo; si no, null.
+        /// Una ruta con segmentos <c>.</c> o <c>..</c> (también codificados, <c>%2e%2e</c>) se rechaza: el navegador la normaliza
+        /// y <c>/Catalogo/../Usuario</c> terminaría fuera de Inventario.
         /// </summary>
         public static string? VolverAInventario(this IUrlHelper url, string? volverA)
         {
             var segura = url.GetSafeReturnUrl(volverA);
             if (segura is null)
                 return null;
-            var controlador = segura.Split('?', '#')[0].TrimStart('/').Split('/')[0];
+            var segmentos = Uri.UnescapeDataString(segura.Split('?', '#')[0]).Split('/', '\\');
+            if (segmentos.Any(s => s is "." or ".."))
+                return null;
+            var controlador = segmentos.Length > 1 ? segmentos[1] : string.Empty;
             return NavegacionModulos.PerteneceA("inventario", controlador) ? segura : null;
         }
 

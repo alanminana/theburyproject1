@@ -73,7 +73,7 @@
 </div>
 
 @* «Ajustar stock» de la fila de una alerta (S-17): el diálogo con el producto ya elegido; vuelve a esta lista. *@
-@if (User.TienePermiso("movimientos", "create"))
+@if (User.PuedeAjustarStock())
 {
     @await Html.PartialAsync("~/Views/MovimientoStock/_AjusteStockModal.cshtml", new TheBuryProject.ViewModels.AjusteStockModalViewModel
     {
@@ -83,7 +83,7 @@
 }
 
 @section Scripts {
-    @if (User.TienePermiso("movimientos", "create"))
+    @if (User.PuedeAjustarStock())
     {
         <script src="~/js/ajuste-stock-modal.js" asp-append-version="true"></script>
     }

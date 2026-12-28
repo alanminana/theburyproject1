@@ -4,7 +4,7 @@
 @{
     var puedeEditar = User.TienePermiso("productos", "edit");
     var puedeCambiarPrecio = puedeEditar && User.TienePermiso("precios", "apply");
-    var puedeAjustar = User.TienePermiso("movimientos", "create");
+    var puedeAjustar = User.PuedeAjustarStock();
     var veMovimientos = User.TienePermiso("movimientos", "view");
     var veCambiosPrecio = User.TienePermiso("precios", "view");
     var puedeRevertir = User.TienePermiso("precios", "revert");

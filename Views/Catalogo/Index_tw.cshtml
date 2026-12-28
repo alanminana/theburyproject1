@@ -87,7 +87,7 @@
             {
                 @* «Unidades físicas» va junto a los filtros del listado (_MovimientoStockListadoPartial). *@
                 <div class="inv-card__actions">
-                    @if (User.TienePermiso("movimientos", "create"))
+                    @if (User.PuedeAjustarStock())
                     {
                         <button type="button" class="inv-btn inv-btn--primary" data-ajuste-stock-open>
                             <span class="material-symbols-outlined" aria-hidden="true">add</span>
@@ -174,7 +174,7 @@ else if (entidades)
 }
 @* «Ajustar stock» desde la fila, el panel «Producto» y el formulario de edición (S-06), y desde la pestaña Movimientos. La
    vuelta es la lista filtrada: el script la cambia a la dirección actual al abrir el diálogo. *@
-@if ((seccion is "productos" or "movimientos" or "alertas") && User.TienePermiso("movimientos", "create"))
+@if ((seccion is "productos" or "movimientos" or "alertas") && User.PuedeAjustarStock())
 {
     @await Html.PartialAsync("~/Views/MovimientoStock/_AjusteStockModal.cshtml", new TheBuryProject.ViewModels.AjusteStockModalViewModel
     {

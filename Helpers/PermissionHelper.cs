@@ -47,6 +47,20 @@ namespace TheBuryProject.Helpers
                 TheBuryProject.Models.Constants.VentaConstants.PermisoDescuento.Accion);
 
         /// <summary>
+        /// «Ajustar stock» (diálogo de ajuste y <c>MovimientoStock/Create</c>): el controlador exige <c>movimientos.view</c> en la
+        /// clase y <c>movimientos.create</c> en la acción. Con uno solo, el botón terminaría en 403.
+        /// </summary>
+        public static bool PuedeAjustarStock(this ClaimsPrincipal user)
+            => user.TieneTodosLosPermisos(("movimientos", "view"), ("movimientos", "create"));
+
+        /// <summary>
+        /// «Generar orden de compra» (<c>OrdenCompra/Create</c>): el controlador exige <c>ordenescompra.view</c> en la clase y
+        /// <c>ordenescompra.create</c> en la acción.
+        /// </summary>
+        public static bool PuedeGenerarOrdenCompra(this ClaimsPrincipal user)
+            => user.TieneTodosLosPermisos(("ordenescompra", "view"), ("ordenescompra", "create"));
+
+        /// <summary>
         /// Verifica si el usuario tiene cualquiera de los permisos especificados
         /// </summary>
         public static bool TieneCualquierPermiso(this ClaimsPrincipal user, params (string modulo, string accion)[] permisos)

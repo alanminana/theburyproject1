@@ -23,7 +23,7 @@
     var hayDiferenciaRelevante = comparaUnidades && conciliacion.HayDiferencia;
     // Cada acción visible refleja el permiso que exige su POST (ProductoController); el servidor sigue siendo el control.
     var puedeGestionarUnidades = User.TienePermiso("productos", "edit");
-    var puedeAjustarStock = puedeGestionarUnidades && User.TienePermiso("movimientos", "create");
+    var puedeAjustarStock = puedeGestionarUnidades && User.PuedeAjustarStock();
     var puedeVerKardex = User.TienePermiso("movimientos", "view");
     var puedeVerVentas = User.TienePermiso("ventas", "view");
     var hayDesgloseVisible = conciliacion.UnidadesVendidas > 0
