@@ -3,8 +3,8 @@
 > Estado al 2026-12-28, rama `task/ux-catalogo` sobre `main` dd5266ce. Todo se probó en una previsualización temporal con
 > una base de prueba: unos 300 productos ficticios cargados con las planillas del propio ERP, listas, lotes, unidades,
 > movimientos y alertas. Fusionada por #462 (`main` 4eb2ba6d). El ajuste del zoom de 200 % (162635b6, rama
-> `task/ux-catalogo-zoom`) se probó en otra previsualización temporal con la base sintética. **Falta la aceptación del
-> propietario.**
+> `task/ux-catalogo-zoom`) se probó en otra previsualización temporal con la base sintética y se fusionó por #464 (`main`
+> 68ef1bac). **Aceptada por el propietario el 2026-12-28.**
 
 ## Commits
 
@@ -178,8 +178,8 @@ antes.
 | 8 | Avisos de error persistentes | Cumple |
 | 9 | Mercado Libre pide confirmación | Cumple |
 | 10 | axe sin violaciones y pruebas en verde | Cumple en local; falta el CI |
-| 11 | Ningún estado sin validar sin motivo aceptado | Los de la lista de arriba esperan la aceptación del propietario |
-| 12 | Aceptación del propietario | Pendiente |
+| 11 | Ningún estado sin validar sin motivo aceptado | El propietario aceptó la pantalla el 2026-12-28; los de la lista de arriba quedan documentados como no validados |
+| 12 | Aceptación del propietario | Aceptada el 2026-12-28 |
 | 13 | Permisos en la interfaz y texto en cada acción de fila | Cumple |
 | 14 | Importes en un formato y aviso de precio bajo el costo | Cumple |
 | 15 | Foco visible | Cumple |

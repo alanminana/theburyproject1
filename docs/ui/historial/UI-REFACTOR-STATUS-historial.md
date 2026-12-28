@@ -5015,3 +5015,14 @@ Acotada sobre el rediseño del mismo día (#462), que había dejado pendiente el
 **Pendiente.**
 - La aceptación del propietario.
 - Para subir también el precio habría que mover de barra «Aumentar precios» e «Importar / Exportar», que el propietario pidió en chico junto a la búsqueda, o achicar la barra superior de todo el ERP.
+
+## Inventario — aceptado por el propietario (2026-12-28)
+
+El propietario aceptó Inventario el 2026-12-28, después de ver el rediseño integral (#462) y el ajuste del zoom de 200 % (#464) en la instancia de pruebas. La pantalla pasa a cerrada: no se rediseña de nuevo salvo regresión demostrada o pedido suyo.
+
+**Queda abierto:**
+- la prueba con un lector de pantalla real;
+- a 1366 con zoom de 200 %, el precio de la primera fila queda apenas debajo del borde (ver la sección del zoom);
+- los estados sin validar de `docs/ux-ui/modulos/catalogo/validacion.md`.
+
+Listas de precio tiene su propia fila y su aceptación sigue pendiente.
