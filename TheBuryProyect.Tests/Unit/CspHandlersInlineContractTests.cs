@@ -88,7 +88,9 @@ public class CspHandlersInlineContractTests
     {
         var html = File.ReadAllText(Path.Combine(Root(), "Views", "Producto", "Unidades.cshtml"));
         Assert.Contains("<dialog id=\"modal-manage\"", html);
-        Assert.Contains("InvUI.panelFormulario(dialogo, { cierres: '[data-manage-close]' })", html);
+        // El script de la pantalla está en su archivo (rediseño de Inventario, S-14).
+        var script = File.ReadAllText(Path.Combine(Root(), "wwwroot", "js", "producto-unidades.js"));
+        Assert.Contains("InvUI.panelFormulario(dialogo, { cierres: '[data-manage-close]' })", script);
         var compartido = File.ReadAllText(Path.Combine(Root(), "wwwroot", "js", "inventario-ui.js"));
         Assert.Matches(@"addEventListener\('pointerup'[\s\S]{0,160}afuera\(e\)\) intentarCerrar\(\)", compartido);
     }

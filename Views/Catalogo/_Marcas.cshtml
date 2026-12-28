@@ -4,9 +4,12 @@
     var puedeEliminarMarca = User.TienePermiso("marcas", "delete");
 }
 
-<div id="tab-marcas">
+<section id="tab-marcas" class="inv-entidad" aria-labelledby="tab-marcas-titulo">
     <div class="inv-results__bar inv-results__bar--seccion">
-        <p class="inv-results__count"><strong>@Model.MarcasListado.Count()</strong> @(Model.MarcasListado.Count() == 1 ? "marca" : "marcas")</p>
+        <div class="inv-entidad__encabezado">
+            <h2 id="tab-marcas-titulo" class="inv-entidad__titulo">Marcas</h2>
+            <p class="inv-results__count"><strong>@Model.MarcasListado.Count()</strong> @(Model.MarcasListado.Count() == 1 ? "marca" : "marcas")</p>
+        </div>
         <div class="flex flex-wrap items-center gap-2">
             @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Marca, clase = "inv-btn inv-btn--ghost" })
             @if (User.TienePermiso("marcas", "create"))
@@ -71,7 +74,7 @@
             <p class="inv-empty__title">Todavía no hay marcas</p>
         </div>
     }
-</div>
+</section>
 
 <form id="form-delete-marca" method="post" class="hidden">
     @Html.AntiForgeryToken()

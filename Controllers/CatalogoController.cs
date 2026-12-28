@@ -147,8 +147,9 @@ namespace TheBuryProject.Controllers
                 }
                 viewModel.TabActiva = tabSolicitada;
 
-                // El contador de la pestaña se muestra en todas las secciones; el listado, solo en la propia.
-                if (viewModel.MostrarTabAlertas && tabSolicitada != "alertas")
+                // El contador de la pestaña se muestra en todas las secciones y cuenta todas las pendientes, también en la
+                // propia (no solo las de la búsqueda), como en /AlertaStock. El listado, solo en la propia.
+                if (viewModel.MostrarTabAlertas)
                 {
                     try
                     {
@@ -185,7 +186,6 @@ namespace TheBuryProject.Controllers
                             TotalCriticas = totalCriticas,
                             Embed = true
                         };
-                        viewModel.AlertasPendientes = totalPendientes;
                     }
                     catch (Exception exAlertas)
                     {

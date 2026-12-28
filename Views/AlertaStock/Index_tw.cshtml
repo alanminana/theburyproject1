@@ -12,47 +12,51 @@
     var alertas = Model.Items?.ToList() ?? new List<TheBuryProject.ViewModels.AlertaStockViewModel>();
     // Conteos sobre el total filtrado real (no solo esta página) — ver AlertaStockService.ContarPorEstadoAsync.
     var pendientes = ViewBag.TotalPendientes as int? ?? alertas.Count(a => a.Estado == EstadoAlerta.Pendiente);
-    var criticas = ViewBag.TotalCriticas as int? ?? alertas.Count(a => a.Prioridad == PrioridadAlerta.Critica || a.NotificacionUrgente);
+    var criticas = ViewBag.TotalCriticas as int? ?? 0;
+    // Mismo marco que la pestaña Alertas del catálogo (S-18): las pestañas van dentro de la tarjeta, no en la barra del layout.
+    ViewData["SinBarraModulo"] = true;
 }
 
 
-<div class="inv-screen inv-page">
+@section Styles {
+    @* Panel «Más filtros» del patrón de listados (erp-listado__filtros), como en la pestaña del catálogo. *@
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+}
 
-    <h1 class="sr-only">Alertas de stock</h1>
+<div class="erp-page-shell inv-page">
 
-    <div class="inv-actions">
-        <a asp-action="Criticos" class="inv-btn inv-btn--ghost">Productos críticos</a>
-        <a asp-action="Estadisticas" class="inv-btn inv-btn--ghost">Estadísticas</a>
-        @if (User.TienePermiso("stock", "adjust"))
-        {
-            <form asp-action="GenerarAlertas" method="post" data-prevent-double-submit>
-                <button type="submit" class="inv-btn inv-btn--primary">Generar alertas</button>
-            </form>
-        }
-    </div>
+    <h1 class="sr-only">Inventario — Alertas</h1>
 
     @if (TempData["Success"] != null)
     {
-        <div class="toast-msg flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-400" role="status">
-            <span class="material-symbols-outlined">check_circle</span>
+        <div class="alert-erp alert-erp-success toast-msg" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
             @TempData["Success"]
         </div>
     }
     @if (TempData["Info"] != null)
     {
-        <div class="toast-msg flex items-center gap-3 rounded-xl border border-slate-700 bg-slate-800/50 p-4 text-sm font-semibold text-slate-300" role="status">
-            <span class="material-symbols-outlined">info</span>
+        <div class="alert-erp alert-erp-warning toast-msg" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">info</span>
             @TempData["Info"]
         </div>
     }
     @if (TempData["Error"] != null)
     {
-        <div class="toast-msg flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm font-semibold text-red-400" role="alert">
-            <span class="material-symbols-outlined">error</span>
+        <div class="alert-erp alert-erp-error toast-msg" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
             @TempData["Error"]
         </div>
     }
 
+    <div class="inv-card">
+        <div class="inv-card__nav">
+            @* Sin el número: la pestaña cuenta todas las pendientes, como en el catálogo, no solo las de la búsqueda. *@
+            @await Component.InvokeAsync("InventarioPestanas", new { activa = "alertas" })
+            <partial name="_AlertasCabeceraAcciones" model='Url.Action("Index", "AlertaStock")' />
+        </div>
+
+        <div class="inv-section">
     @await Html.PartialAsync("_AlertaStockListadoPartial", new TheBuryProject.ViewModels.AlertaStockListadoPartialViewModel
     {
         Resultado = Model,
@@ -64,4 +68,23 @@
         TotalCriticas = criticas,
         Embed = false
     })
+        </div>
+    </div>
 </div>
+
+@* «Ajustar stock» de la fila de una alerta (S-17): el diálogo con el producto ya elegido; vuelve a esta lista. *@
+@if (User.TienePermiso("movimientos", "create"))
+{
+    @await Html.PartialAsync("~/Views/MovimientoStock/_AjusteStockModal.cshtml", new TheBuryProject.ViewModels.AjusteStockModalViewModel
+    {
+        Ajuste = new TheBuryProject.ViewModels.AjusteStockViewModel { ReturnUrl = Url.Action("Index", "AlertaStock") },
+        ProductoBloqueado = false
+    })
+}
+
+@section Scripts {
+    @if (User.TienePermiso("movimientos", "create"))
+    {
+        <script src="~/js/ajuste-stock-modal.js" asp-append-version="true"></script>
+    }
+}

@@ -54,9 +54,10 @@ const MODULOS = {
         { name: 'cotizacion-detalles', url: primerDetalle('/Cotizacion/Listado', /^\/Cotizacion\/Detalles\/\d+$/), title: /Cotizaci/ },
     ],
     Producto: [
-        { name: 'catalogo-inventario', url: '/Catalogo', title: /Inventario/, landmark: p => p.getByRole('tab', { name: /Productos/ }) },
-        { name: 'producto-index-redirect', url: '/Producto', title: /Inventario/, landmark: p => p.getByRole('tab', { name: /Productos/ }) },
-        { name: 'producto-unidades-global', url: '/Producto/UnidadesGlobal', title: /Inventario global/, landmark: p => p.getByRole('heading', { name: 'Inventario global' }) },
+        // Las pestañas de Inventario son enlaces de una barra de navegación (aria-current), no role=tab (rediseño de Inventario).
+        { name: 'catalogo-inventario', url: '/Catalogo', title: /Inventario/, landmark: p => p.getByRole('navigation', { name: 'Secciones de Inventario' }).getByRole('link', { name: /Productos/ }) },
+        { name: 'producto-index-redirect', url: '/Producto', title: /Inventario/, landmark: p => p.getByRole('navigation', { name: 'Secciones de Inventario' }).getByRole('link', { name: /Productos/ }) },
+        { name: 'producto-unidades-global', url: '/Producto/UnidadesGlobal', title: /Unidades físicas/, landmark: p => p.getByRole('heading', { name: 'Unidades físicas' }) },
     ],
     Cliente: [
         { name: 'cliente-index', url: '/Cliente', title: /Gestión de Clientes/, landmark: p => p.getByRole('heading', { name: 'Listado de clientes' }) },

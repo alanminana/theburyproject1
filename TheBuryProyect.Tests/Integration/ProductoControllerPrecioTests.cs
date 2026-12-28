@@ -1204,12 +1204,18 @@ public class ProductoControllerPrecioTests : IDisposable
         Assert.DoesNotContain("producto-condiciones-pago-modal.js", html);
     }
 
+    // Rediseño de Inventario (A-8): «Unidades físicas» pasó de la cabecera de Productos a la barra de filtros del listado de
+    // Movimientos, compartido por la pestaña del catálogo y por /MovimientoStock. La cabecera ya no lo repite.
     [Fact]
     public void Catalogo_MuestraBotonUnidades()
     {
-        var html = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Catalogo", "Index_tw.cshtml"));
+        var cabecera = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Catalogo", "Index_tw.cshtml"));
+        Assert.DoesNotContain("asp-action=\"UnidadesGlobal\"", cabecera);
+
+        var html = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "MovimientoStock", "_MovimientoStockListadoPartial.cshtml"));
 
         Assert.Equal(1, html.Split("asp-action=\"UnidadesGlobal\"").Length - 1);
+        Assert.Contains("User.TienePermiso(\"productos\", \"view\")", html);
 
         var inventarioIndex = html.IndexOf("asp-action=\"UnidadesGlobal\"", StringComparison.Ordinal);
         Assert.True(inventarioIndex >= 0);
@@ -1260,7 +1266,10 @@ public class ProductoControllerPrecioTests : IDisposable
         Assert.Contains("id=\"agregar\" role=\"tabpanel\" data-tab-panel=\"agregar\"", html);
         Assert.Contains("id=\"conciliar\" role=\"tabpanel\" data-tab-panel=\"conciliar\"", html);
         Assert.Contains("id=\"trazabilidad\" role=\"tabpanel\" data-tab-panel=\"trazabilidad\"", html);
-        Assert.Contains("activateFromHash", html);
+        // El script de la pantalla pasó a un archivo propio (rediseño de Inventario, S-14).
+        Assert.Contains("<script src=\"~/js/producto-unidades.js\"", html);
+        var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "producto-unidades.js"));
+        Assert.Contains("activateFromHash", script);
         Assert.DoesNotContain("<a href=\"#modo-carga\" class=\"inline-flex min-h-[40px]", html);
         Assert.DoesNotContain("<a href=\"#modo-conciliacion\" class=\"inline-flex min-h-[40px]", html);
         Assert.DoesNotContain("<a href=\"#modo-configuracion\" class=\"inline-flex min-h-[40px]", html);

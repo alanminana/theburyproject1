@@ -9,9 +9,12 @@
     var categoriasOrdenadas = CategoriaJerarquia.Ordenar(Model.CategoriasListado);
 }
 
-<div id="tab-categorias">
+<section id="tab-categorias" class="inv-entidad" aria-labelledby="tab-categorias-titulo">
     <div class="inv-results__bar inv-results__bar--seccion">
-        <p class="inv-results__count"><strong>@categoriasOrdenadas.Count</strong> @(categoriasOrdenadas.Count == 1 ? "categoría" : "categorías")</p>
+        <div class="inv-entidad__encabezado">
+            <h2 id="tab-categorias-titulo" class="inv-entidad__titulo">Categorías</h2>
+            <p class="inv-results__count"><strong>@categoriasOrdenadas.Count</strong> @(categoriasOrdenadas.Count == 1 ? "categoría" : "categorías")</p>
+        </div>
         <div class="flex flex-wrap items-center gap-2">
             @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Categoria, clase = "inv-btn inv-btn--ghost" })
             @if (puedeCrearCategoria)
@@ -91,7 +94,7 @@
             }
         </div>
     }
-</div>
+</section>
 
 <form id="form-delete-categoria" method="post" class="hidden">
     @Html.AntiForgeryToken()

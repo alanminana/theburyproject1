@@ -1,0 +1,19 @@
+@model BarraModulo
+@* Pestañas de un módulo (ERP-UI-STANDARD §5): una URL por pestaña, aria-current en la activa. La usan _ModuloTabs (la barra
+   del layout) y las pantallas que dibujan las pestañas en su propia tarjeta junto a sus acciones (Inventario:
+   Catalogo/Index, AlertaStock/Index y MovimientoStock/Index), así las pestañas son las mismas en todas. El contador usa
+   inv-tab-count (inventario-pantallas.css): por ahora solo Inventario muestra contadores. *@
+<nav class="modulo-tabs" aria-label="Secciones de @Model.ModuloTitulo" data-modulo-tabs>
+    @foreach (var p in Model.Pestanas)
+    {
+        <a class="modulo-tab" data-modulo-tab="@p.Clave" aria-current="@(p.Activa ? "page" : null)"
+           asp-controller="@p.Destino.Controlador" asp-action="@p.Destino.Accion" asp-route-tab="@p.Destino.Tab">
+            <span class="material-symbols-outlined" aria-hidden="true">@p.Icono</span>
+            @p.Titulo
+            @if (p.Contador is > 0)
+            {
+                <span class="inv-tab-count">@p.Contador</span>
+            }
+        </a>
+    }
+</nav>

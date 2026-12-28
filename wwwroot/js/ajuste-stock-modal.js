@@ -5,6 +5,8 @@
  * (stock actual → resultante) y, si el servidor rechazó el envío, lo reabre con lo escrito.
  * Desde la lista de productos, el panel «Producto» y el formulario de edición se abre con el producto ya elegido:
  * InvAjusteStock.abrirPara({ id, nombre, codigo, stock }) o el evento «inventario:ajustar-stock» con esos datos.
+ * Un botón también puede traerlo en sus atributos (fila de una alerta): data-ajuste-stock-producto="id" con
+ * data-producto-nombre, data-producto-codigo y data-stock-actual.
  */
 
 /** Confirmación de un movimiento de stock (qué cambia y cómo queda). La usan el diálogo y el formulario de la ficha. */
@@ -270,7 +272,17 @@ window.InvAjusteStock = (() => {
     window.InvAjusteStock.abrirPara = (datos) => abrir(datos);
     document.addEventListener('inventario:ajustar-stock', (e) => abrir(e.detail));
     document.addEventListener('click', (e) => {
-        if (e.target.closest('[data-ajuste-stock-open]')) abrir(null);
+        if (!(e.target instanceof Element)) return;
+        if (e.target.closest('[data-ajuste-stock-open]')) { abrir(null); return; }
+        const boton = e.target.closest('[data-ajuste-stock-producto]');
+        if (!boton) return;
+        const stock = boton.getAttribute('data-stock-actual');
+        abrir({
+            id: Number(boton.getAttribute('data-ajuste-stock-producto')),
+            nombre: boton.getAttribute('data-producto-nombre') || '',
+            codigo: boton.getAttribute('data-producto-codigo') || '',
+            stock: stock === null || stock === '' ? null : Number(stock)
+        });
     });
     form.addEventListener('input', actualizar);
     form.addEventListener('change', actualizar);

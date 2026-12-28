@@ -482,3 +482,28 @@
 .inv-monto--sufijo > .inv-monto__signo {
     inset-inline: auto .75rem;
 }
+
+/* ── «Categorías y marcas»: una pestaña con dos secciones (S-28) ────────── */
+.inv-entidades {
+    display: grid;
+}
+
+.inv-entidad + .inv-entidad {
+    border-top: 1px solid var(--pal-neutral-800);
+    margin-top: 1.5rem;
+    padding-top: .5rem;
+}
+
+.inv-entidad__encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .75rem;
+}
+
+.inv-entidad__titulo {
+    margin: 0;
+    font-size: var(--erp-fs-seccion);
+    font-weight: 700;
+    color: var(--pal-white);
+}

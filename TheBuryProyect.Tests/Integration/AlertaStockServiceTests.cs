@@ -629,19 +629,44 @@ public class AlertaStockServiceTests : IDisposable
         Assert.Equal(5, pendientes);
     }
 
+    // Rediseño de Inventario (S-16): «crítica» tiene una sola definición, la de la lista de productos críticos: pendiente,
+    // de stock crítico o agotado. La prioridad y la marca de urgente ya no cuentan (antes el contador usaba ese criterio).
     [Fact]
-    public async Task ContarPorEstado_CuentaCriticasPorPrioridadOUrgente()
+    public async Task ContarPorEstado_CuentaCriticasComoLaListaDeProductosCriticos()
     {
-        var p1 = await SeedProductoAsync();
-        var p2 = await SeedProductoAsync();
-        var p3 = await SeedProductoAsync();
-        await SeedAlertaAsync(p1.Id, prioridad: PrioridadAlerta.Critica);
-        await SeedAlertaAsync(p2.Id, urgente: true);
-        await SeedAlertaAsync(p3.Id, prioridad: PrioridadAlerta.Media, urgente: false);
+        var agotado = await SeedProductoAsync();
+        var critico = await SeedProductoAsync();
+        var bajoUrgente = await SeedProductoAsync();
+        var agotadoResuelto = await SeedProductoAsync();
+        await SeedAlertaAsync(agotado.Id, tipo: TipoAlertaStock.StockAgotado);
+        await SeedAlertaAsync(critico.Id, tipo: TipoAlertaStock.StockCritico);
+        await SeedAlertaAsync(bajoUrgente.Id, tipo: TipoAlertaStock.StockBajo, prioridad: PrioridadAlerta.Critica, urgente: true);
+        await SeedAlertaAsync(agotadoResuelto.Id, estado: EstadoAlerta.Resuelta, fechaResolucion: DateTime.UtcNow, tipo: TipoAlertaStock.StockAgotado);
 
         var (_, criticas) = await _service.ContarPorEstadoAsync(new AlertaStockFiltroViewModel { PageNumber = 1, PageSize = 20 });
+        var lista = await _service.GetProductosCriticosAsync();
 
         Assert.Equal(2, criticas);
+        Assert.Equal(new[] { agotado.Id, critico.Id }.Order(), lista.Select(p => p.Id).Order());
+    }
+
+    [Fact]
+    public async Task SoloCriticos_FiltraLaBusqueda_YNoCambiaLosDosContadores()
+    {
+        var agotado = await SeedProductoAsync();
+        var bajo = await SeedProductoAsync();
+        await SeedAlertaAsync(agotado.Id, tipo: TipoAlertaStock.StockAgotado);
+        await SeedAlertaAsync(bajo.Id, tipo: TipoAlertaStock.StockBajo);
+        var filtro = new AlertaStockFiltroViewModel { SoloCriticos = true, PageNumber = 1, PageSize = 20 };
+
+        var resultado = await _service.BuscarAsync(filtro);
+        var (pendientes, criticas) = await _service.ContarPorEstadoAsync(filtro);
+
+        Assert.Equal(agotado.Id, Assert.Single(resultado.Items).ProductoId);
+        // Los filtros rápidos «Pendientes» y «Críticas» muestran los dos números con cualquiera de los dos elegido.
+        Assert.Equal(2, pendientes);
+        Assert.Equal(1, criticas);
+        Assert.True(filtro.SoloCriticos);
     }
 
     [Fact]

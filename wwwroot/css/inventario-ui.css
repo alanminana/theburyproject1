@@ -439,6 +439,19 @@ textarea.inv-control {
     }
 }
 
+/* ---------- Menús de acciones (.erp-menu) ------------------------------- */
+/* El menú compartido usa 14 px; en Inventario sus opciones son botones y van a la escala de lectura, como en las pantallas
+   con erp-legible (menú de la fila de un producto o de una alerta y «Más» de Alertas). */
+.inv-page .erp-menu__item {
+    min-height: 2.75rem;
+    font-size: var(--erp-fs-lectura);
+}
+
+.inv-page .erp-menu__titulo {
+    font-size: var(--erp-fs-etiqueta);
+    color: var(--erp-fg-2);
+}
+
 /* ---------- Diálogo «Ajustar stock» (_AjusteStockModal) --------------------
    Tipo en palabras, en columna; producto buscado por nombre o código; «Queda en N» a la vista (S-06). */
 #modal-ajuste-stock [hidden] {

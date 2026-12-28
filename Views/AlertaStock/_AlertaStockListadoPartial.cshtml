@@ -3,8 +3,15 @@
 @{
     var filtro = Model.Filtro;
     var alertas = Model.Resultado.Items?.ToList() ?? new List<TheBuryProject.ViewModels.AlertaStockViewModel>();
+    // Ver solo las pendientes es lo que se abre por defecto: no cuenta como filtro elegido.
+    var soloCriticos = filtro.SoloCriticos == true;
     var filtroActivo = !string.IsNullOrWhiteSpace(filtro.ProductoNombre) || filtro.Tipo.HasValue
-                       || filtro.Prioridad.HasValue || filtro.Estado.HasValue;
+                       || filtro.Prioridad.HasValue || (filtro.Estado.HasValue && filtro.Estado != EstadoAlerta.Pendiente)
+                       || soloCriticos;
+    var puedeAjustar = User.TienePermiso("movimientos", "create");
+    var puedeResolver = User.TienePermiso("stock", "adjust");
+    var puedeComprar = User.TienePermiso("ordenescompra", "create");
+    var veMovimientos = User.TienePermiso("movimientos", "view");
 
     // Embebido en la pestaña Alertas de Inventario: filtros y paginado apuntan al catálogo y conservan la pestaña;
     // las acciones de fila siempre apuntan a AlertaStockController.
@@ -17,59 +24,97 @@
     if (filtro.Tipo.HasValue) { rutaBase[Nombre("Tipo")] = ((int)filtro.Tipo.Value).ToString(); }
     if (filtro.Prioridad.HasValue) { rutaBase[Nombre("Prioridad")] = ((int)filtro.Prioridad.Value).ToString(); }
     if (filtro.Estado.HasValue) { rutaBase[Nombre("Estado")] = ((int)filtro.Estado.Value).ToString(); }
+    if (soloCriticos) { rutaBase[Nombre("SoloCriticos")] = "true"; }
 
     Dictionary<string, string> RutaPagina(int pagina) => new(rutaBase) { [Nombre("PageNumber")] = pagina.ToString() };
+
+    // Filtros rápidos (S-16): «Críticas» reemplaza a la página «Productos críticos». Conservan la búsqueda, el tipo y la
+    // prioridad; «Pendientes» vuelve a la vista por defecto y «Críticas» ya son pendientes por definición.
+    Dictionary<string, string> RutaRapida(bool criticos)
+    {
+        var ruta = new Dictionary<string, string>(rutaBase);
+        ruta.Remove(Nombre("SoloCriticos"));
+        ruta.Remove(Nombre("Estado"));
+        if (criticos) { ruta[Nombre("SoloCriticos")] = "true"; }
+        else { ruta[Nombre("Estado")] = ((int)EstadoAlerta.Pendiente).ToString(); }
+        return ruta;
+    }
+    var vistaPendientes = !soloCriticos && (!filtro.Estado.HasValue || filtro.Estado == EstadoAlerta.Pendiente);
+    // «Más filtros (n)»: lo elegido en el panel. Ver solo las pendientes es lo de siempre y no cuenta.
+    var filtrosEnPanel = (filtro.Tipo.HasValue ? 1 : 0) + (filtro.Prioridad.HasValue ? 1 : 0)
+        + (filtro.Estado != EstadoAlerta.Pendiente && !soloCriticos ? 1 : 0);
 }
 
 <section class="inv-panel inv-panel--tabla" aria-label="Alertas de stock">
+    @* Patrón de filtros de Productos y Ventas: búsqueda y «Más filtros (n)» con etiquetas a la vista. Es un formulario GET común. *@
     <form id="filterForm" asp-controller="@ctrl" asp-action="Index" method="get" class="inv-filters" role="search" aria-label="Filtrar alertas">
         @if (Model.Embed)
         {
             <input type="hidden" name="tab" value="alertas" />
+        }
+        @if (soloCriticos)
+        {
+            <input type="hidden" name="@Nombre("SoloCriticos")" value="true" />
         }
         <div class="inv-search">
             <label class="sr-only" for="alerta-producto">Producto</label>
             <span class="material-symbols-outlined" aria-hidden="true">search</span>
             <input id="alerta-producto" type="search" name="@Nombre("ProductoNombre")" value="@filtro.ProductoNombre" class="inv-control" placeholder="Nombre del producto" />
         </div>
-        <div class="inv-filtros-linea">
-            <label class="sr-only" for="alerta-estado">Estado</label>
-            <select id="alerta-estado" name="@Nombre("Estado")" class="inv-control">
-                <option value="">Todos los estados</option>
-                @foreach (var estado in Model.Estados)
-                {
-                    <option value="@((int)estado)" selected="@(filtro.Estado == estado)">@AlertaStockUi.Estado(estado).Texto</option>
-                }
-            </select>
-            <label class="sr-only" for="alerta-tipo">Tipo</label>
-            <select id="alerta-tipo" name="@Nombre("Tipo")" class="inv-control">
-                <option value="">Todos los tipos</option>
-                @foreach (var tipo in Model.TiposAlerta)
-                {
-                    <option value="@((int)tipo)" selected="@(filtro.Tipo == tipo)">@AlertaStockUi.Tipo(tipo).Texto</option>
-                }
-            </select>
-            <label class="sr-only" for="alerta-prioridad">Prioridad</label>
-            <select id="alerta-prioridad" name="@Nombre("Prioridad")" class="inv-control">
-                <option value="">Todas las prioridades</option>
-                @foreach (var prioridad in Model.Prioridades)
-                {
-                    <option value="@((int)prioridad)" selected="@(filtro.Prioridad == prioridad)">@AlertaStockUi.Prioridad(prioridad).Texto</option>
-                }
-            </select>
-            <button type="submit" class="inv-btn inv-btn--ghost">Filtrar</button>
+        <button type="submit" class="inv-btn inv-btn--ghost">Buscar</button>
+        <button type="button" class="inv-btn inv-btn--ghost" popovertarget="alerta-filtros">
+            <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+            Más filtros@(filtrosEnPanel > 0 ? $" ({filtrosEnPanel})" : string.Empty)
+        </button>
+
+        <div id="alerta-filtros" class="erp-menu erp-listado__filtros inv-filtros-panel" popover="auto" role="group" aria-label="Más filtros">
+            <div class="erp-campos">
+                <div class="erp-campo">
+                    <label for="alerta-estado">Estado</label>
+                    <select id="alerta-estado" name="@Nombre("Estado")" class="inv-control">
+                        <option value="">Todos los estados</option>
+                        @foreach (var estado in Model.Estados)
+                        {
+                            <option value="@((int)estado)" selected="@(filtro.Estado == estado)">@AlertaStockUi.Estado(estado).Texto</option>
+                        }
+                    </select>
+                </div>
+                <div class="erp-campo">
+                    <label for="alerta-tipo">Tipo de alerta</label>
+                    <select id="alerta-tipo" name="@Nombre("Tipo")" class="inv-control">
+                        <option value="">Todos los tipos</option>
+                        @foreach (var tipo in Model.TiposAlerta)
+                        {
+                            <option value="@((int)tipo)" selected="@(filtro.Tipo == tipo)">@AlertaStockUi.Tipo(tipo).Texto</option>
+                        }
+                    </select>
+                </div>
+                <div class="erp-campo">
+                    <label for="alerta-prioridad">Prioridad</label>
+                    <select id="alerta-prioridad" name="@Nombre("Prioridad")" class="inv-control">
+                        <option value="">Todas las prioridades</option>
+                        @foreach (var prioridad in Model.Prioridades)
+                        {
+                            <option value="@((int)prioridad)" selected="@(filtro.Prioridad == prioridad)">@AlertaStockUi.Prioridad(prioridad).Texto</option>
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="erp-listado__filtros-pie">
+                <button type="submit" class="inv-btn inv-btn--primary">Aplicar filtros</button>
+            </div>
         </div>
     </form>
 
     <div class="inv-results__bar">
-        <p class="inv-results__count">
-            <strong>@Model.TotalPendientes</strong> @(Model.TotalPendientes == 1 ? "pendiente" : "pendientes")
-            @if (Model.TotalCriticas > 0)
-            {
-                @* «Urgentes»: la misma población que «Productos críticos» y que Estadísticas. *@
-                <text> · <strong>@Model.TotalCriticas</strong> @(Model.TotalCriticas == 1 ? "urgente" : "urgentes")</text>
-            }
-        </p>
+        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos de alertas">
+            <a asp-controller="@ctrl" asp-action="Index" asp-all-route-data="RutaRapida(false)" aria-current="@(vistaPendientes ? "true" : null)">
+                Pendientes <span class="erp-filtros-rapidos__cantidad">@Model.TotalPendientes.ToString("N0")</span>
+            </a>
+            <a asp-controller="@ctrl" asp-action="Index" asp-all-route-data="RutaRapida(true)" aria-current="@(soloCriticos ? "true" : null)">
+                Críticas <span class="erp-filtros-rapidos__cantidad">@Model.TotalCriticas.ToString("N0")</span>
+            </a>
+        </nav>
         @if (filtroActivo)
         {
             <a class="inv-link" asp-controller="@ctrl" asp-action="Index" asp-all-route-data="@(Model.Embed ? new Dictionary<string, string> { ["tab"] = "alertas" } : new Dictionary<string, string>())">Limpiar filtros</a>
@@ -95,6 +140,10 @@
                         var tipo = AlertaStockUi.Tipo(a.Tipo);
                         var prioridad = AlertaStockUi.Prioridad(a.Prioridad);
                         var estado = AlertaStockUi.Estado(a.Estado);
+                        var activa = AlertaStockUi.EstaActiva(a.Estado);
+                        // «Más»: comprar y lo que cambia la alerta (si sigue activa), y después los movimientos. El detalle es el nombre.
+                        var masAcciones = activa && (puedeComprar || puedeResolver);
+                        var hayMas = masAcciones || veMovimientos;
                         <tr>
                             <th scope="row" class="inv-cell-producto">
                                 <p class="inv-producto__nombre">
@@ -108,19 +157,58 @@
                             </td>
                             <td data-label="Stock / mínimo" class="inv-col-num">
                                 <span class="inv-importe @(a.StockActual <= 0 ? "inv-text-danger" : null)">@a.StockActual.ToString("N0")</span> / @a.StockMinimo.ToString("N0")
+                                @if (a.CantidadSugeridaReposicion is > 0 && AlertaStockUi.EstaActiva(a.Estado))
+                                {
+                                    @* De la página «Productos críticos», que pasa a ser el filtro «Críticas». *@
+                                    <p class="inv-sub">Reponer @a.CantidadSugeridaReposicion.Value.ToString("N0")</p>
+                                }
                             </td>
                             <td data-label="Estado">
                                 <span class="@estado.Clase">@estado.Texto</span>
                                 <p class="inv-sub">@a.FechaAlerta.AHoraComercial().ToString("dd/MM/yyyy HH:mm")@(a.EstaVencida && AlertaStockUi.EstaActiva(a.Estado) ? " · vencida" : "")</p>
                             </td>
                             <td class="inv-col-actions">
+                                @* S-17: a la vista, reponer (Ajustar stock) y Resolver; el resto en «Más». *@
                                 <div class="inv-row-actions">
-                                    <partial name="~/Views/AlertaStock/_AlertaAcciones.cshtml" model="a" />
-                                    @if (User.TienePermiso("movimientos", "view"))
+                                    @if (puedeAjustar && activa)
                                     {
-                                        <a asp-controller="MovimientoStock" asp-action="Kardex" asp-route-id="@a.ProductoId" class="inv-icon-btn" aria-label="Kardex de @a.ProductoNombre" title="Kardex">
-                                            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
-                                        </a>
+                                        <button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-ajuste-stock-producto="@a.ProductoId"
+                                                data-producto-nombre="@a.ProductoNombre" data-producto-codigo="@a.ProductoCodigo"
+                                                data-stock-actual="@a.StockActual.ToString(System.Globalization.CultureInfo.InvariantCulture)"
+                                                aria-label="Ajustar el stock de @a.ProductoNombre">
+                                            Ajustar stock
+                                        </button>
+                                    }
+                                    <partial name="~/Views/AlertaStock/_AlertaAcciones.cshtml" model="a"
+                                             view-data='new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AlertaAccionesModo"] = "fila" }' />
+                                    @if (hayMas)
+                                    {
+                                        <button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" popovertarget="alerta-menu-@a.Id"
+                                                aria-label="Más acciones para @a.ProductoNombre">
+                                            Más
+                                            <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                                        </button>
+                                        <div id="alerta-menu-@a.Id" class="erp-menu" popover="auto">
+                                            <p class="erp-menu__titulo">@a.ProductoNombre</p>
+                                            @if (puedeComprar && activa)
+                                            {
+                                                <a class="erp-menu__item" asp-controller="OrdenCompra" asp-action="Create" asp-route-productoId="@a.ProductoId">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">shopping_cart</span> Generar orden de compra
+                                                </a>
+                                            }
+                                            <partial name="~/Views/AlertaStock/_AlertaAcciones.cshtml" model="a"
+                                                     view-data='new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AlertaAccionesModo"] = "menu" }' />
+                                            @if (veMovimientos)
+                                            {
+                                                @if (masAcciones)
+                                                {
+                                                    <hr />
+                                                }
+                                                <a class="erp-menu__item" asp-controller="MovimientoStock" asp-action="Kardex" asp-route-id="@a.ProductoId">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span> Movimientos de stock
+                                                </a>
+                                            }
+                                        </div>
                                     }
                                 </div>
                             </td>
@@ -149,7 +237,7 @@
     {
         <div class="inv-empty">
             <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-            <p class="inv-empty__title">No hay alertas con esos filtros.</p>
+            <p class="inv-empty__title">@(filtroActivo ? "No hay alertas con esos filtros." : "No hay alertas pendientes.")</p>
         </div>
     }
 </section>

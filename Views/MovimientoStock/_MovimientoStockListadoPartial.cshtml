@@ -17,32 +17,65 @@
     if (filtro.FechaHasta.HasValue) { rutaBase[Nombre("FechaHasta")] = filtro.FechaHasta.Value.ToString("yyyy-MM-dd"); }
     Dictionary<string, string> RutaPagina(int pagina) => new(rutaBase) { [Nombre("PageNumber")] = pagina.ToString() };
     var hayFiltros = rutaBase.Count > (Model.Embed ? 1 : 0);
+    var filtrosEnPanel = (filtro.Tipo.HasValue ? 1 : 0) + (filtro.FechaDesde.HasValue ? 1 : 0) + (filtro.FechaHasta.HasValue ? 1 : 0);
 }
 
 <section class="inv-panel inv-panel--tabla" aria-label="Movimientos de stock">
-    <form method="get" asp-controller="@ctrl" asp-action="Index" class="inv-filters" role="search" aria-label="Filtrar movimientos">
+    @* Como en Productos: los filtros a la izquierda y la pantalla relacionada a la derecha; al lado de las pestañas queda solo
+       la acción principal («Registrar ajuste»). *@
+    <div class="inv-toolbar">
+    <form method="get" asp-controller="@ctrl" asp-action="Index" class="inv-filters inv-filters--desplegable" role="search" aria-label="Filtrar movimientos">
         @if (Model.Embed)
         {
             <input type="hidden" name="tab" value="movimientos" />
         }
-        <div class="inv-filtros-linea">
+        @* Patrón de filtros de Productos y Alertas: el producto a la vista y el resto en «Más filtros (n)», con etiquetas. *@
+        <div class="inv-search inv-search--sin-icono">
             <label class="sr-only" for="filtro-producto-id">Producto</label>
-            <select id="filtro-producto-id" name="@Nombre("ProductoId")" asp-items="Model.Productos" class="inv-control inv-control--ancho">
+            <select id="filtro-producto-id" name="@Nombre("ProductoId")" asp-items="Model.Productos" class="inv-control">
                 <option value="">Todos los productos</option>
             </select>
-            <label class="sr-only" for="filtro-tipo">Tipo</label>
-            <select id="filtro-tipo" name="@Nombre("Tipo")" asp-items="Model.Tipos" class="inv-control">
-                <option value="">Todos los tipos</option>
-            </select>
-            <label class="inv-fecha"><span>Desde</span>
-                <input id="filtro-fecha-desde" type="date" name="@Nombre("FechaDesde")" value="@filtro.FechaDesde?.ToString("yyyy-MM-dd")" class="inv-control" />
-            </label>
-            <label class="inv-fecha"><span>Hasta</span>
-                <input id="filtro-fecha-hasta" type="date" name="@Nombre("FechaHasta")" value="@filtro.FechaHasta?.ToString("yyyy-MM-dd")" class="inv-control" />
-            </label>
-            <button type="submit" class="inv-btn inv-btn--ghost">Filtrar</button>
+        </div>
+        <button type="submit" class="inv-btn inv-btn--ghost">Filtrar</button>
+        <button type="button" class="inv-btn inv-btn--ghost" popovertarget="movimiento-filtros">
+            <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+            Más filtros@(filtrosEnPanel > 0 ? $" ({filtrosEnPanel})" : string.Empty)
+        </button>
+
+        <div id="movimiento-filtros" class="erp-menu erp-listado__filtros inv-filtros-panel" popover="auto" role="group" aria-label="Más filtros">
+            <div class="erp-campos">
+                <div class="erp-campo">
+                    <label for="filtro-tipo">Tipo de movimiento</label>
+                    <select id="filtro-tipo" name="@Nombre("Tipo")" asp-items="Model.Tipos" class="inv-control">
+                        <option value="">Todos los tipos</option>
+                    </select>
+                </div>
+                <div class="erp-campo">
+                    <label for="filtro-fecha-desde">Desde</label>
+                    <input id="filtro-fecha-desde" type="date" name="@Nombre("FechaDesde")" value="@filtro.FechaDesde?.ToString("yyyy-MM-dd")" class="inv-control" />
+                </div>
+                <div class="erp-campo">
+                    <label for="filtro-fecha-hasta">Hasta</label>
+                    <input id="filtro-fecha-hasta" type="date" name="@Nombre("FechaHasta")" value="@filtro.FechaHasta?.ToString("yyyy-MM-dd")" class="inv-control" />
+                </div>
+            </div>
+            <div class="erp-listado__filtros-pie">
+                <button type="submit" class="inv-btn inv-btn--primary">Aplicar filtros</button>
+            </div>
         </div>
     </form>
+    @* Unidades con número de serie de todos los productos. La pantalla pide productos.view (ProductoController), y
+       /MovimientoStock también la abre quien no lo tiene. *@
+    @if (User.TienePermiso("productos", "view"))
+    {
+        <div class="inv-card__actions inv-toolbar__acciones">
+            <a asp-controller="Producto" asp-action="UnidadesGlobal" class="inv-btn inv-btn--ghost">
+                <span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span>
+                Unidades físicas
+            </a>
+        </div>
+    }
+    </div>
 
     <div class="inv-results__bar">
         <p class="inv-results__count">

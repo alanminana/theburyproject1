@@ -3,7 +3,8 @@
 
 @{
     var producto = ViewBag.Producto as TheBuryProject.Models.Entities.Producto;
-    ViewData["Title"] = producto != null ? $"Kardex — {producto.Nombre}" : "Kardex de Movimientos";
+    // El mismo nombre que en los menús y el panel «Producto» (P-09): «Movimientos de stock», no «Kardex».
+    ViewData["Title"] = producto != null ? $"Movimientos de stock — {producto.Nombre}" : "Movimientos de stock";
     var movs = Model?.ToList() ?? new List<TheBuryProject.ViewModels.MovimientoStockViewModel>();
     var movsDesc = movs.OrderByDescending(x => x.Fecha).ToList();
     // Registrar un ajuste escribe stock: exige movimientos.create (el servidor lo vuelve a validar).
@@ -96,7 +97,7 @@
             {
                 <a asp-controller="MovimientoStock" asp-action="Index" class="inv-crumb inv-no-print"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Movimientos</a>
             }
-            <h1>Kardex de inventario</h1>
+            <h1>Movimientos de stock</h1>
             @if (producto != null)
             {
                 <p>@producto.Nombre · @producto.Codigo · movimientos por producto, sin identificar unidades</p>

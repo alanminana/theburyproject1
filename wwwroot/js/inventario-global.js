@@ -1,5 +1,5 @@
 /* ============================================================
-   Inventario global — experiencia integrada (Unidades + Movimientos)
+   Unidades físicas (antes «Inventario global») — experiencia integrada (Unidades + Movimientos)
    Progressive enhancement sobre /Producto/UnidadesGlobal.
    Sin JS: se ve la tabla de unidades + link a /MovimientoStock/Index.
    Con JS y movimientos.view: pestañas; "Movimientos" carga inline desde el endpoint existente

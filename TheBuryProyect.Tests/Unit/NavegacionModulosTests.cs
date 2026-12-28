@@ -91,6 +91,31 @@ public class NavegacionModulosTests
         Assert.Equal("Clientes en mora", Assert.Single(barra.SubPestanas, p => p.Activa).Titulo);
     }
 
+    // Rediseño de Inventario (S-28): cinco pestañas, Categorías y Marcas en una; las mismas en el catálogo y en las
+    // pantallas propias de Alertas y Movimientos, que las dibujan en su tarjeta.
+    [Fact]
+    public void Inventario_TieneCincoPestanas_EnEseOrden()
+    {
+        var superAdmin = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "SuperAdmin")], "test"));
+
+        var barra = NavegacionModulos.BarraDe(superAdmin, "inventario", "alertas");
+
+        Assert.Equal(["Productos", "Alertas", "Movimientos", "Categorías y marcas", "Listas de precios"], barra.Pestanas.Select(p => p.Titulo));
+        Assert.Equal(["Catalogo/Index?tab=productos", "Catalogo/Index?tab=alertas", "Catalogo/Index?tab=movimientos",
+            "Catalogo/Index?tab=categorias", "ListaPrecio/Index"], barra.Pestanas.Select(p => Ruta(p.Destino)));
+        Assert.Equal("alertas", Assert.Single(barra.Pestanas, p => p.Activa).Clave);
+        Assert.Empty(barra.SubPestanas);
+    }
+
+    [Fact]
+    public void InventarioSinCatalogo_LasPestanasDeLaTarjetaUsanSuPantallaPropia()
+    {
+        var barra = NavegacionModulos.BarraDe(Con("stock.viewalerts", "movimientos.view"), "inventario", "movimientos");
+
+        Assert.Equal(["AlertaStock/Index", "MovimientoStock/Index"], barra.Pestanas.Select(p => Ruta(p.Destino)));
+        Assert.Equal("movimientos", Assert.Single(barra.Pestanas, p => p.Activa).Clave);
+    }
+
     // Quien no ve el catálogo conserva la pantalla completa de alertas y movimientos, sin pestañas que darían 403.
     [Fact]
     public void SinCatalogo_LasPestanasDeInventarioUsanSuPantallaPropia()

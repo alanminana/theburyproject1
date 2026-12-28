@@ -1,35 +1,58 @@
 @model TheBuryProject.ViewModels.MovimientoStockFilterViewModel
 @{
     ViewData["Title"] = "Movimientos de Stock";
+    // Mismo marco que la pestaña Movimientos del catálogo (S-18): las pestañas van dentro de la tarjeta.
+    ViewData["SinBarraModulo"] = true;
 }
 
 
-<div class="inv-screen inv-page">
+@section Styles {
+    @* Panel «Más filtros» del patrón de listados (erp-listado__filtros), como en la pestaña del catálogo. *@
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+}
+
+<div class="erp-page-shell inv-page">
+
+    <h1 class="sr-only">Inventario — Movimientos</h1>
 
     @if (TempData["Success"] != null)
     {
-        <div role="status" class="flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-400">
-            <span class="material-symbols-outlined">check_circle</span>@TempData["Success"]
+        <div class="alert-erp alert-erp-success toast-msg" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            @TempData["Success"]
+        </div>
+    }
+    @if (TempData["Info"] != null)
+    {
+        <div class="alert-erp alert-erp-warning toast-msg" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">info</span>
+            @TempData["Info"]
         </div>
     }
     @if (TempData["Error"] != null)
     {
-        <div role="alert" class="flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm font-semibold text-red-400">
-            <span class="material-symbols-outlined">error</span>@TempData["Error"]
+        <div class="alert-erp alert-erp-error toast-msg" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            @TempData["Error"]
         </div>
     }
 
-    <h1 class="sr-only">Movimientos de stock</h1>
-    @if (User.TienePermiso("movimientos", "create"))
-    {
-        <div class="inv-actions">
-            <button type="button" data-ajuste-stock-open class="inv-btn inv-btn--primary">
-                <span class="material-symbols-outlined" aria-hidden="true">add</span>
-                Registrar ajuste
-            </button>
+    <div class="inv-card">
+        <div class="inv-card__nav">
+            @await Component.InvokeAsync("InventarioPestanas", new { activa = "movimientos" })
+            @* «Unidades físicas» va junto a los filtros del listado (_MovimientoStockListadoPartial). *@
+            <div class="inv-card__actions">
+                @if (User.TienePermiso("movimientos", "create"))
+                {
+                    <button type="button" data-ajuste-stock-open class="inv-btn inv-btn--primary">
+                        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                        Registrar ajuste
+                    </button>
+                }
+            </div>
         </div>
-    }
 
+        <div class="inv-section">
     @await Html.PartialAsync("_MovimientoStockListadoPartial", new TheBuryProject.ViewModels.MovimientoStockListadoPartialViewModel
     {
         Filtro = Model ?? new TheBuryProject.ViewModels.MovimientoStockFilterViewModel(),
@@ -37,7 +60,8 @@
         Tipos = ViewBag.Tipos,
         Embed = false
     })
-
+        </div>
+    </div>
 </div>
 
 @if (User.TienePermiso("movimientos", "create"))

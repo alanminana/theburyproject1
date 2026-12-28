@@ -24,6 +24,24 @@
     max-width: 100%;
 }
 
+/* Con poco alto (zoom de 150-200 %), un renglón menos: las pestañas se desplazan de costado (modulo-tabs.js marca el borde
+   con más pestañas) y las acciones quedan a su lado. */
+@media (max-height: 560px) and (min-width: 640px) {
+    .inv-card__nav {
+        flex-wrap: nowrap;
+    }
+
+    .inv-card__nav .modulo-tabs {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .inv-card__actions {
+        flex: none;
+        flex-wrap: nowrap;
+    }
+}
+
 .inv-card__actions {
     display: flex;
     flex-wrap: wrap;
@@ -111,6 +129,11 @@
 
 .inv-search .inv-control {
     padding-left: 2.25rem;
+}
+
+/* El mismo lugar que la búsqueda para el filtro principal cuando es un desplegable (producto en Movimientos), sin la lupa. */
+.inv-search--sin-icono .inv-control {
+    padding-left: .75rem;
 }
 
 .inv-filters > .inv-btn {
@@ -220,6 +243,15 @@
 
     .inv-toolbar .inv-search {
         flex: 1 1 auto;
+    }
+
+    /* Movimientos: el desplegable de producto lleva nombres largos; va en su línea y los botones debajo. */
+    .inv-toolbar > .inv-filters--desplegable {
+        flex-wrap: wrap;
+    }
+
+    .inv-toolbar .inv-search--sin-icono {
+        flex: 1 1 100%;
     }
 
     .inv-toolbar__acciones.inv-card__actions {
