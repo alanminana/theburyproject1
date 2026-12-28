@@ -201,7 +201,7 @@ razor,propio,Views/Home,Views/Home/Privacy.cshtml,16
 razor,propio,Views/ListaPrecio,Views/ListaPrecio/FijarPrecio_tw.cshtml,95
 razor,propio,Views/ListaPrecio,Views/ListaPrecio/Form_tw.cshtml,198
 razor,propio,Views/ListaPrecio,Views/ListaPrecio/Index_tw.cshtml,132
-razor,propio,Views/ListaPrecio,Views/ListaPrecio/Precios_tw.cshtml,182
+razor,propio,Views/ListaPrecio,Views/ListaPrecio/Precios_tw.cshtml,180
 razor,propio,Views/ListaPrecio,Views/ListaPrecio/_ListaPrecioAlertas.cshtml,18
 razor,propio,Views/ListaPrecio,Views/ListaPrecio/_ListaPrecioAyuda.cshtml,270
 razor,propio,Views/ListaPrecio,Views/ListaPrecio/_ListaPrecioInfo.cshtml,13
@@ -240,7 +240,7 @@ razor,propio,Views/MovimientoStock,Views/MovimientoStock/Create_tw.cshtml,81
 razor,propio,Views/MovimientoStock,Views/MovimientoStock/Index_tw.cshtml,78
 razor,propio,Views/MovimientoStock,Views/MovimientoStock/Kardex_tw.cshtml,300
 razor,propio,Views/MovimientoStock,Views/MovimientoStock/_AjusteStockModal.cshtml,113
-razor,propio,Views/MovimientoStock,Views/MovimientoStock/_MovimientoStockListadoPartial.cshtml,207
+razor,propio,Views/MovimientoStock,Views/MovimientoStock/_MovimientoStockListadoPartial.cshtml,208
 razor,propio,Views/OrdenCompra,Views/OrdenCompra/Create_tw.cshtml,298
 razor,propio,Views/OrdenCompra,Views/OrdenCompra/Delete_tw.cshtml,82
 razor,propio,Views/OrdenCompra,Views/OrdenCompra/Details_tw.cshtml,343
@@ -264,7 +264,7 @@ razor,propio,Views/PreciosDolares,Views/PreciosDolares/Producto_tw.cshtml,119
 razor,propio,Views/PrefijosNumeracion,Views/PrefijosNumeracion/Index_tw.cshtml,79
 razor,propio,Views/Producto,Views/Producto/FichaInventario.cshtml,317
 razor,propio,Views/Producto,Views/Producto/UnidadHistorial.cshtml,56
-razor,propio,Views/Producto,Views/Producto/Unidades.cshtml,827
+razor,propio,Views/Producto,Views/Producto/Unidades.cshtml,825
 razor,propio,Views/Producto,Views/Producto/UnidadesGlobal.cshtml,209
 razor,propio,Views/Producto,Views/Producto/_FichaUnidadesTabla.cshtml,49
 razor,propio,Views/Proveedor,Views/Proveedor/Details_tw.cshtml,264

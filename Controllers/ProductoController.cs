@@ -900,7 +900,7 @@ namespace TheBuryProject.Controllers
                     crearUnidad.Observaciones,
                     User?.Identity?.Name);
 
-                TempData["Success"] = "Unidad fisica creada correctamente. El stock agregado no fue modificado.";
+                TempData["Success"] = "Unidad física creada. El stock del producto no cambió.";
                 return RedirectToAction(nameof(Unidades), new { productoId = crearUnidad.ProductoId });
             }
             catch (InvalidOperationException ex)
@@ -950,7 +950,7 @@ namespace TheBuryProject.Controllers
                     User?.Identity?.Name);
 
                 TempData["Success"] =
-                    $"{cargaMasiva.Preview.Count} unidades fisicas creadas correctamente. El stock agregado no fue modificado.";
+                    $"{cargaMasiva.Preview.Count} unidades físicas creadas. El stock del producto no cambió.";
 
                 return RedirectToAction(nameof(Unidades), new { productoId = cargaMasiva.ProductoId });
             }
@@ -1009,8 +1009,8 @@ namespace TheBuryProject.Controllers
                     User?.Identity?.Name);
 
                 TempData["Success"] = cantidad == 1
-                    ? "1 unidad fisica agregada. El stock agregado no fue modificado."
-                    : $"{cantidad} unidades fisicas agregadas. El stock agregado no fue modificado.";
+                    ? "1 unidad física agregada. El stock del producto no cambió."
+                    : $"{cantidad} unidades físicas agregadas. El stock del producto no cambió.";
             }
             catch (InvalidOperationException ex)
             {
@@ -1073,7 +1073,7 @@ namespace TheBuryProject.Controllers
             => AplicarAjusteUnidadAsync(
                 ajuste,
                 (id, motivo, usuario) => _productoUnidadService.MarcarFaltanteAsync(id, motivo, usuario),
-                "Unidad marcada como faltante. El stock agregado no fue modificado.");
+                "Unidad marcada como faltante. El stock del producto no cambió.");
 
         [HttpPost("Producto/DarUnidadBaja")]
         [ValidateAntiForgeryToken]
@@ -1082,7 +1082,7 @@ namespace TheBuryProject.Controllers
             => AplicarAjusteUnidadAsync(
                 ajuste,
                 (id, motivo, usuario) => _productoUnidadService.MarcarBajaAsync(id, motivo, usuario),
-                "Unidad dada de baja. El stock agregado no fue modificado.");
+                "Unidad dada de baja. El stock del producto no cambió.");
 
         [HttpPost("Producto/ReintegrarUnidadAStock")]
         [ValidateAntiForgeryToken]
@@ -1091,7 +1091,7 @@ namespace TheBuryProject.Controllers
             => AplicarAjusteUnidadAsync(
                 ajuste,
                 (id, motivo, usuario) => _productoUnidadService.ReintegrarAStockAsync(id, motivo, usuario),
-                "Unidad reintegrada a stock. El stock agregado no fue modificado.");
+                "Unidad reintegrada al stock. El stock del producto no cambió.");
 
         [HttpPost("Producto/FinalizarReparacionUnidad")]
         [ValidateAntiForgeryToken]
@@ -1122,7 +1122,7 @@ namespace TheBuryProject.Controllers
                     vm.Motivo.Trim(),
                     User?.Identity?.Name);
 
-                TempData["Success"] = $"Reparación finalizada. Unidad pasó a estado {vm.EstadoDestino}. El stock agregado no fue modificado.";
+                TempData["Success"] = $"Reparación finalizada: la unidad quedó {DevolucionEstadoUi.Unidad(vm.EstadoDestino)}. El stock del producto no cambió.";
             }
             catch (ArgumentException ex)
             {

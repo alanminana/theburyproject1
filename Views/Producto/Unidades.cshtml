@@ -95,7 +95,7 @@
             {
                 <a asp-controller="MovimientoStock" asp-action="Kardex" asp-route-id="@Model.ProductoId" class="inv-btn inv-btn--ghost">
                     <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
-                    Kardex
+                    Movimientos de stock
                 </a>
             }
             @if (puedeGestionarUnidades && !altaComunBloqueada)
@@ -256,10 +256,8 @@
                                                 <button type="button" data-action="call" data-fn="puOpenManage" data-args="@argumentos" class="inv-btn inv-btn--ghost inv-btn--sm"
                                                         aria-label="Gestionar la unidad @unidad.CodigoInternoUnidad">Gestionar</button>
                                             }
-                                            <a asp-controller="Producto" asp-action="UnidadHistorial" asp-route-unidadId="@unidad.Id" class="inv-icon-btn"
-                                               aria-label="Historial de la unidad @unidad.CodigoInternoUnidad" title="Historial">
-                                                <span class="material-symbols-outlined" aria-hidden="true">history</span>
-                                            </a>
+                                            <a asp-controller="Producto" asp-action="UnidadHistorial" asp-route-unidadId="@unidad.Id" class="inv-btn inv-btn--ghost inv-btn--sm"
+                                               aria-label="Historial de la unidad @unidad.CodigoInternoUnidad">Historial</a>
                                         </div>
                                     </td>
                                 </tr>
@@ -297,8 +295,8 @@
                 <div>
                     @if (Model.StockActual <= 0)
                     {
-                        <p class="text-sm font-semibold text-amber-200">Alta bloqueada: stock lógico es 0</p>
-                        <p class="mt-1 text-sm text-amber-100/80">El stock lógico es 0. No hay unidades para registrar. Registrá una entrada en Kardex primero o usá Conciliación.</p>
+                        <p class="text-sm font-semibold text-amber-200">No se pueden agregar unidades: el stock es 0</p>
+                        <p class="mt-1 text-sm text-amber-100/80">No hay unidades para registrar. Primero registrá la entrada de mercadería o usá «Conciliar stock».</p>
                     }
                     else
                     {
@@ -320,7 +318,7 @@
             <div class="rounded-lg border border-blue-500/30 bg-blue-500/5 px-4 py-3 flex gap-3">
                 <span class="material-symbols-outlined text-blue-300 shrink-0">info</span>
                 <p class="text-sm text-blue-100/90">
-                    Crear unidades físicas no modifica el stock del producto ni genera movimientos de Kardex. Esta acción solo registra identificadores para el seguimiento de unidades ya existentes en el inventario.
+                    Crear unidades físicas no modifica el stock del producto ni genera movimientos de stock. Esta acción solo registra identificadores para el seguimiento de unidades ya existentes en el inventario.
                 </p>
             </div>
         }
@@ -601,7 +599,7 @@
                         },
                         consecuencias = new[]
                         {
-                            "Se registra un movimiento en el Kardex con tu usuario.",
+                            "Se registra un movimiento de stock con tu usuario.",
                             "Las unidades físicas no se modifican."
                         },
                         etiquetaConfirmar = "Ajustar stock",

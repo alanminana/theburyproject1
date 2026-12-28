@@ -82,7 +82,7 @@
             <strong>@filtro.TotalResultados</strong> @(filtro.TotalResultados == 1 ? "movimiento" : "movimientos")
             @if (filtro.TotalResultados > 0)
             {
-                <text> · entradas <strong>+@filtro.TotalEntradas.ToString("N0")</strong> · salidas <strong>−@Math.Abs(filtro.TotalSalidas).ToString("N0")</strong> · ajustes <strong>@filtro.TotalAjustes</strong></text>
+                <text> · entradas <strong>@(filtro.TotalEntradas != 0 ? "+" : "")@filtro.TotalEntradas.ToString("N0")</strong> · salidas <strong>@(filtro.TotalSalidas != 0 ? "−" : "")@Math.Abs(filtro.TotalSalidas).ToString("N0")</strong> · ajustes <strong>@filtro.TotalAjustes</strong></text>
             }
         </p>
         @if (hayFiltros)
@@ -177,9 +177,10 @@
                             <td data-label="Usuario">@(m.CreatedBy ?? "—")</td>
                             <td class="inv-col-actions">
                                 <div class="inv-row-actions">
-                                    <a asp-controller="MovimientoStock" asp-action="Kardex" asp-route-id="@m.ProductoId" class="inv-icon-btn"
-                                       aria-label="Kardex de @(m.ProductoNombre ?? "este producto")" title="Kardex">
-                                        <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                                    @* Acción con texto, como en las demás filas del módulo: lleva a «Movimientos de stock» del producto. *@
+                                    <a asp-controller="MovimientoStock" asp-action="Kardex" asp-route-id="@m.ProductoId" class="inv-btn inv-btn--ghost inv-btn--fila"
+                                       aria-label="Historial de movimientos de @(m.ProductoNombre ?? "este producto")">
+                                        <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span> Historial
                                     </a>
                                 </div>
                             </td>

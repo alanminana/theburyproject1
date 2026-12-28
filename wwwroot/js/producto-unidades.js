@@ -102,7 +102,7 @@
     var confirmar = document.getElementById('manage-confirm-btn');
     var unidadActual = null;
 
-    var SIN_KARDEX = 'No ajusta el stock del producto ni genera Kardex: si corresponde, conciliá el stock después.';
+    var SIN_KARDEX = 'No ajusta el stock del producto ni registra un movimiento de stock: si corresponde, conciliá el stock después.';
     var ACCIONES = {
         reintegrar: { boton: 'Reintegrar a stock', tono: 'inv-btn--primary', efectos: ['La unidad vuelve a estado «En stock».'] },
         baja: { boton: 'Dar de baja', tono: 'inv-btn--danger', efectos: ['La unidad queda dada de baja y no se puede vender.', SIN_KARDEX] },
