@@ -112,7 +112,7 @@ public static class NavegacionModulos
                 Fija("precios", "Listas de precios", "price_change", Permiso("precios", "view"), new("ListaPrecio"),
                     ["ListaPrecio/Index", "CambiosPrecios/Index"],
                     [
-                        Fija("precios-listas", "Listas de precios", "sell", Permiso("precios", "view"), new("ListaPrecio"), ["ListaPrecio/Index"]),
+                        Fija("precios-listas", "Listas", "sell", Permiso("precios", "view"), new("ListaPrecio"), ["ListaPrecio/Index"]),
                         Fija("precios-lotes", "Cambios por lotes", "price_change", Permiso("precios", "view"), new("CambiosPrecios"), ["CambiosPrecios/Index"])
                     ])
             ]),

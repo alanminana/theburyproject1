@@ -2,27 +2,38 @@
 @{
     ViewData["Title"] = "Listas de precios";
     ViewData["MetaDescription"] = "Listas de precios del catálogo, lista predeterminada y precios por producto.";
+    // Mismo marco que las demás pestañas de Inventario (S-19): las pestañas y las vistas de la sección van en la tarjeta.
+    ViewData["SinBarraModulo"] = true;
+    var barra = NavegacionModulos.Barra(User, "ListaPrecio", "Index");
 }
 
-<div class="inv-screen inv-page">
-    <h1 class="sr-only">Listas de precios</h1>
+<div class="erp-page-shell inv-page">
+    <h1 class="sr-only">Inventario — Listas de precios</h1>
 
     <partial name="_ListaPrecioAlertas" />
 
-    <section class="inv-panel inv-panel--tabla" aria-labelledby="lp-resumen-titulo">
-        <div class="inv-panel__cabecera">
-            <div>
-                <h2 id="lp-resumen-titulo" class="inv-panel__titulo">Listas de precios</h2>
-                <p class="inv-ayuda-texto">Venta y Cotización usan el precio fijado en la lista predeterminada; si el producto no tiene uno, usan su precio base.</p>
-            </div>
+    <div class="inv-card">
+        <div class="inv-card__nav">
+            @await Component.InvokeAsync("InventarioPestanas", new { activa = "precios" })
             @if (Model.PuedeCrear)
             {
-                <a asp-action="Crear" class="inv-btn inv-btn--primary">
-                    <span class="material-symbols-outlined" aria-hidden="true">add</span>
-                    Nueva lista
-                </a>
+                <div class="inv-card__actions">
+                    <a asp-action="Crear" class="inv-btn inv-btn--primary">
+                        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                        Nueva lista
+                    </a>
+                </div>
             }
         </div>
+        @if (barra is { SubPestanas.Count: > 0 })
+        {
+            <div class="inv-card__subnav">
+                <partial name="_ModuloSubTabsNav" model="barra" />
+            </div>
+        }
+
+    <section class="inv-section" aria-label="Listas de precios">
+        <p class="inv-ayuda-texto">Venta y Cotización usan el precio fijado en la lista predeterminada; si el producto no tiene uno, usan su precio base.</p>
 
         @if (Model.Listas.Any())
         {
@@ -60,16 +71,23 @@
                                 </td>
                                 <td class="inv-col-actions">
                                     <div class="inv-row-actions">
-                                        <a asp-action="Precios" asp-route-id="@l.Id" class="inv-btn inv-btn--ghost inv-btn--sm"
+                                        @* Acciones con texto, como en Productos: «Dar de baja…» queda en «Más». *@
+                                        <a asp-action="Precios" asp-route-id="@l.Id" class="inv-btn inv-btn--ghost inv-btn--fila"
                                            aria-label="Ver los precios de la lista @l.Nombre">Precios</a>
                                         @if (Model.PuedeEditar)
                                         {
-                                            <a asp-action="Editar" asp-route-id="@l.Id" class="inv-icon-btn" aria-label="Editar la lista @l.Nombre" title="Editar">
-                                                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                                            <a asp-action="Editar" asp-route-id="@l.Id" class="inv-btn inv-btn--ghost inv-btn--fila" aria-label="Editar la lista @l.Nombre">
+                                                <span class="material-symbols-outlined" aria-hidden="true">edit</span> Editar
                                             </a>
                                         }
                                         @if (Model.PuedeEliminar && !l.EsPredeterminada)
                                         {
+                                            <button type="button" class="inv-btn inv-btn--ghost inv-btn--fila" popovertarget="lista-menu-@l.Id"
+                                                    aria-label="Más acciones para la lista @l.Nombre">
+                                                Más <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                                            </button>
+                                            <div id="lista-menu-@l.Id" class="erp-menu" popover="auto">
+                                            <p class="erp-menu__titulo">@l.Nombre</p>
                                             <form asp-action="Baja" asp-route-id="@l.Id" method="post"
                                                   data-lp-baja data-prevent-double-submit data-inv-confirm="@System.Text.Json.JsonSerializer.Serialize(new {
                                                       titulo = "¿Dar de baja esta lista de precios?",
@@ -77,10 +95,11 @@
                                                       consecuencias = new[] { "La lista deja de poder usarse.", "Sus precios y su historial se conservan." },
                                                       etiquetaConfirmar = "Dar de baja la lista" })">
                                                 <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(l.RowVersion)" />
-                                                <button type="submit" class="inv-icon-btn inv-icon-btn--danger" aria-label="Dar de baja la lista @l.Nombre" title="Dar de baja">
-                                                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                                                <button type="submit" class="erp-menu__item erp-menu__item--danger">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">delete</span> Dar de baja…
                                                 </button>
                                             </form>
+                                            </div>
                                         }
                                     </div>
                                 </td>
@@ -103,6 +122,7 @@
             </div>
         }
     </section>
+    </div>
 </div>
 
 <partial name="_ListaPrecioAyuda" />

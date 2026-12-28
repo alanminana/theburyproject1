@@ -62,17 +62,25 @@
                             {
                                 <td class="inv-col-actions">
                                     <div class="inv-row-actions">
+                                        @* Acciones con texto, como en Productos: «Editar» a la vista y «Eliminar…» en «Más». *@
                                         @if (puedeEditarCategoria)
                                         {
-                                            <button type="button" data-cat-edit-id="@cat.Id" class="inv-icon-btn" aria-label="Editar categoría @cat.Nombre" title="Editar">
-                                                <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                                            <button type="button" data-cat-edit-id="@cat.Id" class="inv-btn inv-btn--ghost inv-btn--fila" aria-label="Editar categoría @cat.Nombre">
+                                                <span class="material-symbols-outlined" aria-hidden="true">edit</span> Editar
                                             </button>
                                         }
                                         @if (puedeEliminarCategoria)
                                         {
-                                            <button type="button" data-cat-delete-id="@cat.Id" data-cat-delete-nombre="@cat.Nombre" class="inv-icon-btn inv-icon-btn--danger" aria-label="Eliminar categoría @cat.Nombre" title="Eliminar">
-                                                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                                            <button type="button" class="inv-btn inv-btn--ghost inv-btn--fila" popovertarget="categoria-menu-@cat.Id"
+                                                    aria-label="Más acciones para la categoría @cat.Nombre">
+                                                Más <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                                             </button>
+                                            <div id="categoria-menu-@cat.Id" class="erp-menu" popover="auto">
+                                                <p class="erp-menu__titulo">@cat.Nombre</p>
+                                                <button type="button" data-cat-delete-id="@cat.Id" data-cat-delete-nombre="@cat.Nombre" class="erp-menu__item erp-menu__item--danger">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">delete</span> Eliminar…
+                                                </button>
+                                            </div>
                                         }
                                     </div>
                                 </td>

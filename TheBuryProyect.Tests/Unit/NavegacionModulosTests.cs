@@ -131,7 +131,8 @@ public class NavegacionModulosTests
         var barra = NavegacionModulos.Barra(Con("precios.view"), "CambiosPrecios", "Index");
 
         Assert.Empty(barra!.Pestanas);
-        Assert.Equal(["Listas de precios", "Cambios por lotes"], barra.SubPestanas.Select(p => p.Titulo));
+        // Debajo de la pestaña «Listas de precios», la primera vista se llama «Listas» (rediseño de Inventario, S-19).
+        Assert.Equal(["Listas", "Cambios por lotes"], barra.SubPestanas.Select(p => p.Titulo));
     }
 
     // El catálogo tiene sus propias pestañas en la misma tarjeta; formularios y detalles usan miga.

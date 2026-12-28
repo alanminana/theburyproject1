@@ -50,6 +50,24 @@
     margin-left: auto;
 }
 
+/* Vistas de la pestaña activa (Listas de precios: Listas · Cambios por lotes), debajo de las pestañas y en la misma
+   tarjeta. Mismo cuerpo de letra y alto que las pestañas; 44 de alto en pantallas táctiles. */
+.inv-card__subnav {
+    padding: .5rem 1rem;
+    border-bottom: 1px solid var(--pal-neutral-800);
+}
+
+.inv-card__subnav .modulo-subtab {
+    min-height: 2.5rem;
+    font-size: var(--erp-fs-apoyo);
+}
+
+@media (pointer: coarse) {
+    .inv-card__subnav .modulo-subtab {
+        min-height: 2.75rem;
+    }
+}
+
 .inv-card__actions .inv-btn,
 .inv-filters .inv-btn {
     text-decoration: none;
@@ -998,6 +1016,12 @@
     gap: .5rem;
 }
 
+/* En un estado vacío, los botones centrados y separados del texto que explica qué falta. */
+.inv-empty > .inv-actions {
+    justify-content: center;
+    margin-top: .75rem;
+}
+
 .inv-checks {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
@@ -1025,37 +1049,9 @@
     background: color-mix(in srgb, var(--pal-accent) 10%, transparent);
 }
 
-.inv-segmentos {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .25rem;
-}
-
-.inv-segmentos a {
-    min-height: 2.25rem;
-    display: inline-flex;
-    align-items: center;
-    padding: .25rem .75rem;
-    font-size: var(--erp-fs-lectura);
-    font-weight: 600;
-    color: var(--erp-fg-2);
-    text-decoration: none;
-    border: 1px solid var(--pal-neutral-750);
-    border-radius: 999px;
-}
-
-.inv-segmentos a[aria-current="page"] {
-    color: var(--erp-primary);
-    border-color: var(--erp-primary);
-}
-
-.inv-segmentos a:focus-visible {
-    outline: 2px solid var(--erp-primary);
-    outline-offset: 2px;
-}
-
+/* Más compacto a los costados, pero con el alto de todo control del ERP (40, y 44 en pantallas táctiles). */
 .inv-btn--sm {
-    min-height: 2.25rem;
+    min-height: var(--erp-control);
     padding: .25rem .75rem;
     font-size: var(--erp-fs-tabla);
 }

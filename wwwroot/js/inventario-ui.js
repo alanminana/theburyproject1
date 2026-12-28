@@ -323,6 +323,20 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aplicarVolverLista);
     else aplicarVolverLista();
 
+    // Menús «Más» de una fila (popover propio de la fila): al elegir un ítem, el menú se cierra y el foco vuelve a su botón
+    // antes de que corra la acción. Así, si el ítem abre una confirmación y se cancela, el foco vuelve al botón «Más» y no
+    // se pierde en un ítem que ya no se ve. El menú compartido por todas las filas de Productos tiene varios botones y lo
+    // resuelve su propio script (inventario-productos.js).
+    document.addEventListener('click', function (e) {
+        var item = e.target.closest && e.target.closest('.inv-page [popover] .erp-menu__item');
+        if (!item) return;
+        var menu = item.closest('[popover]');
+        var abridores = menu.id ? document.querySelectorAll('[popovertarget="' + CSS.escape(menu.id) + '"]') : [];
+        if (abridores.length !== 1) return;
+        if (menu.matches(':popover-open')) menu.hidePopover();
+        abridores[0].focus({ preventScroll: true });
+    }, true);
+
     window.InvUI = Object.assign(window.InvUI || {}, {
         panelFormulario: panelFormulario,
         confirmar: confirmar,

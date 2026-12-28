@@ -67,8 +67,8 @@ module.exports = [
     async fn(E, page) {
       const sufijo = String(Date.now()).slice(-6);
       for (const k of [
-        { tipo: 'Categoria', tab: 'categorias', abrir: '#btn-crear-categoria', modal: '#modal-categoria', form: '#form-categoria', editAttr: 'data-cat-edit-id', delAttr: 'data-cat-delete-id', json: /\/Categoria\/GetJson\//, editNombre: '#categoria-nombre' },
-        { tipo: 'Marca', tab: 'marcas', abrir: '#btn-crear-marca', modal: '#modal-marca', form: '#form-marca', editAttr: 'data-marca-edit-id', delAttr: 'data-marca-delete-id', json: /\/Marca\/GetJson\//, editNombre: '#marca-nombre' },
+        { tipo: 'Categoria', tab: 'categorias', abrir: '#btn-crear-categoria', modal: '#modal-categoria', form: '#form-categoria', editAttr: 'data-cat-edit-id', delAttr: 'data-cat-delete-id', menu: 'categoria-menu', json: /\/Categoria\/GetJson\//, editNombre: '#categoria-nombre' },
+        { tipo: 'Marca', tab: 'marcas', abrir: '#btn-crear-marca', modal: '#modal-marca', form: '#form-marca', editAttr: 'data-marca-edit-id', delAttr: 'data-marca-delete-id', menu: 'marca-menu', json: /\/Marca\/GetJson\//, editNombre: '#marca-nombre' },
       ]) {
         const nombre = `CSP ${k.tipo} ${sufijo}`; const codigo = `C${k.tipo[0]}${sufijo}`;
         await E.ir(page, `/Catalogo?tab=${k.tab}`);
@@ -105,13 +105,17 @@ module.exports = [
         E.check(`${k.tipo}: con cambios sin guardar, Escape pide confirmar el descarte`, await E.visible(page, confirmacion) && /Descartar los cambios/.test(await page.locator(confirmacion).innerText()));
         await E.click(page, `${confirmacion} [value=confirmar]`);
         E.check(`${k.tipo}: descartar cierra el modal de edicion`, await E.oculto(page, k.modal));
-        // baja: cancelar y luego confirmar en el dialogo de confirmacion de Inventario
+        // baja: cancelar y luego confirmar en el dialogo de confirmacion de Inventario. «Eliminar…» esta en el menu «Mas» de la
+        // fila (rediseno de Inventario: acciones con texto); al cancelar, el foco vuelve a ese boton.
+        await E.click(page, `[popovertarget="${k.menu}-${idNuevo}"]`);
         await E.click(page, `[${k.delAttr}="${idNuevo}"]`);
         E.check(`${k.tipo}: la confirmacion de baja abre`, await E.visible(page, confirmacion));
         E.check(`${k.tipo}: el mensaje de confirmacion nombra el registro`, (await page.locator(confirmacion).innerText()).includes(nombre));
         E.check(`${k.tipo}: el foco inicial esta en la opcion segura`, await page.evaluate(() => document.activeElement && document.activeElement.value === 'cancelar'));
         await E.click(page, `${confirmacion} [value=cancelar]`);
         E.check(`${k.tipo}: Cancelar cierra sin borrar`, await E.oculto(page, confirmacion) && (await page.locator(`[${k.editAttr}="${idNuevo}"]`).count()) === 1);
+        E.check(`${k.tipo}: al cancelar, el foco vuelve al boton Mas de la fila`, await page.evaluate((sel) => document.activeElement === document.querySelector(sel), `[popovertarget="${k.menu}-${idNuevo}"]`));
+        await E.click(page, `[popovertarget="${k.menu}-${idNuevo}"]`);
         await E.click(page, `[${k.delAttr}="${idNuevo}"]`);
         await E.visible(page, confirmacion);
         await Promise.all([page.waitForNavigation({ timeout: 15000 }), E.click(page, `${confirmacion} [value=confirmar]`)]);

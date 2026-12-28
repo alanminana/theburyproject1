@@ -2,6 +2,8 @@
 @{
     var puedeEditarMarca = User.TienePermiso("marcas", "update");
     var puedeEliminarMarca = User.TienePermiso("marcas", "delete");
+    // Como en Categorías: sin permiso de editar ni de eliminar no hay columna de acciones vacía.
+    var mostrarAccionesMarca = puedeEditarMarca || puedeEliminarMarca;
 }
 
 <section id="tab-marcas" class="inv-entidad" aria-labelledby="tab-marcas-titulo">
@@ -30,7 +32,10 @@
                     <th scope="col">Marca padre</th>
                     <th scope="col">País de origen</th>
                     <th scope="col">Estado</th>
-                    <th scope="col" class="inv-col-actions"><span class="sr-only">Acciones</span></th>
+                    @if (mostrarAccionesMarca)
+                    {
+                        <th scope="col" class="inv-col-actions"><span class="sr-only">Acciones</span></th>
+                    }
                 </tr>
             </thead>
             <tbody id="marcas-tbody"
@@ -46,22 +51,33 @@
                         <td data-label="Marca padre">@(marca.ParentNombre ?? "—")</td>
                         <td data-label="País de origen">@(marca.PaisOrigen ?? "—")</td>
                         <td data-label="Estado"><span class="@(marca.Activo ? "inv-pill inv-pill--ok" : "inv-pill inv-pill--muted")">@(marca.Activo ? "Activa" : "Inactiva")</span></td>
-                        <td class="inv-col-actions">
-                            <div class="inv-row-actions">
-                                @if (puedeEditarMarca)
-                                {
-                                    <button type="button" data-marca-edit-id="@marca.Id" class="inv-icon-btn" aria-label="Editar marca @marca.Nombre" title="Editar">
-                                        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
-                                    </button>
-                                }
-                                @if (puedeEliminarMarca)
-                                {
-                                    <button type="button" data-marca-delete-id="@marca.Id" data-marca-delete-nombre="@marca.Nombre" class="inv-icon-btn inv-icon-btn--danger" aria-label="Eliminar marca @marca.Nombre" title="Eliminar">
-                                        <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                                    </button>
-                                }
-                            </div>
-                        </td>
+                        @if (mostrarAccionesMarca)
+                        {
+                            <td class="inv-col-actions">
+                                <div class="inv-row-actions">
+                                    @* Acciones con texto, como en Productos: «Editar» a la vista y «Eliminar…» en «Más». *@
+                                    @if (puedeEditarMarca)
+                                    {
+                                        <button type="button" data-marca-edit-id="@marca.Id" class="inv-btn inv-btn--ghost inv-btn--fila" aria-label="Editar marca @marca.Nombre">
+                                            <span class="material-symbols-outlined" aria-hidden="true">edit</span> Editar
+                                        </button>
+                                    }
+                                    @if (puedeEliminarMarca)
+                                    {
+                                        <button type="button" class="inv-btn inv-btn--ghost inv-btn--fila" popovertarget="marca-menu-@marca.Id"
+                                                aria-label="Más acciones para la marca @marca.Nombre">
+                                            Más <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                                        </button>
+                                        <div id="marca-menu-@marca.Id" class="erp-menu" popover="auto">
+                                            <p class="erp-menu__titulo">@marca.Nombre</p>
+                                            <button type="button" data-marca-delete-id="@marca.Id" data-marca-delete-nombre="@marca.Nombre" class="erp-menu__item erp-menu__item--danger">
+                                                <span class="material-symbols-outlined" aria-hidden="true">delete</span> Eliminar…
+                                            </button>
+                                        </div>
+                                    }
+                                </div>
+                            </td>
+                        }
                     </tr>
                 }
             </tbody>
