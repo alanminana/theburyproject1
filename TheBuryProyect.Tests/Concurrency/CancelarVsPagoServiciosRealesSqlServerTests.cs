@@ -266,6 +266,7 @@ public class ConcSqlHostFixture : IAsyncLifetime
         typeof(AlertaStockBackgroundService),
         typeof(DocumentoVencidoBackgroundService),
         typeof(CotizacionVencimientoBackgroundService),
+        typeof(TheBuryProject.Services.Geografia.CatalogoGeograficoBackgroundService),
     ];
 
     private WebApplicationFactory<Program>? _factory;

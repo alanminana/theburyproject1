@@ -117,6 +117,7 @@ namespace TheBuryProject.Services.CalidadDatos
                         .ToListAsync(ct);
                     MarcarDuplicados(docs.Select(d => (d.Id, TiposDocumentoIdentidad.NumeroDePersona(d.TipoDocumento, d.NumeroDocumento))),
                         objetivo, ctx.Duplicados);
+                    ctx.Geografia = await Geografia.CatalogoGeograficoCache.ObtenerAsync(db, ct);
                     break;
                 }
                 case EntidadMaestra.Proveedor:

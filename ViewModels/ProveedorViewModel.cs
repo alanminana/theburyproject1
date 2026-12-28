@@ -47,12 +47,12 @@ namespace TheBuryProject.ViewModels
 
         [StringLength(100, ErrorMessage = "La ciudad no puede tener más de 100 caracteres")]
         [Display(Name = "Ciudad")]
-        [SoloLetras(MinLength = 2, MaxWordLength = 20, MaxWords = 6, PermitirDigitos = true)]
+        [NombreLugar]
         public string? Ciudad { get; set; }
 
         [StringLength(100, ErrorMessage = "La provincia no puede tener más de 100 caracteres")]
         [Display(Name = "Provincia")]
-        [SoloLetras(MinLength = 2, MaxWordLength = 20, MaxWords = 6)]
+        [NombreLugar(PermitirDigitos = false)]
         public string? Provincia { get; set; }
 
         [StringLength(10, ErrorMessage = "El código postal no puede tener más de 10 caracteres")]

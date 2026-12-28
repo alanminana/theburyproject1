@@ -1005,3 +1005,71 @@ input:is([type="checkbox"], [type="radio"]):not(:checked, :indeterminate) {
     border: 0;
     border-top: 1px solid var(--pal-neutral-800);
 }
+
+/* ══════════════════════════════════════════════════════════════
+   SUGERENCIAS DE LOCALIDAD — .erp-sugerencias (localidad-buscador.js)
+   <input data-localidad data-localidad-provincia="#Provincia">: la lista la crea el script, como popover manual en la capa
+   superior, así no la recortan una tarjeta con overflow, un panel animado ni un <dialog>. El script la ubica junto al campo.
+   ══════════════════════════════════════════════════════════════ */
+
+.erp-sugerencias {
+    position: fixed;
+    inset: auto;
+    z-index: 1000;
+    margin: 0;
+    padding: .25rem;
+    max-height: min(20rem, 45dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    color: var(--erp-text);
+    background: var(--pal-neutral-925);
+    border: 1px solid var(--pal-neutral-750);
+    border-radius: .75rem;
+    box-shadow: 0 18px 44px color-mix(in srgb, var(--pal-black) 50%, transparent);
+}
+
+/* Sin la API de popover el script usa hidden (el navegador ya oculta un popover cerrado). */
+.erp-sugerencias[hidden] {
+    display: none;
+}
+
+.erp-sugerencias__opcion {
+    display: grid;
+    gap: .125rem;
+    min-height: 2.75rem;
+    padding: .5rem .75rem;
+    border-radius: .5rem;
+    cursor: pointer;
+}
+
+.erp-sugerencias__opcion:is(:hover, [aria-selected="true"]) {
+    background: var(--erp-surface-high);
+}
+
+.erp-sugerencias__opcion[aria-selected="true"] {
+    box-shadow: inset 3px 0 0 var(--erp-primary);
+}
+
+.erp-sugerencias__nombre {
+    font-size: var(--erp-fs-lectura);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.erp-sugerencias__dato {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+.erp-sugerencias__vacio {
+    padding: .625rem .75rem;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+@media (forced-colors: active) {
+    .erp-sugerencias__opcion[aria-selected="true"] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+}

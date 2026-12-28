@@ -49,3 +49,40 @@
     flex-wrap: wrap;
     gap: .5rem;
 }
+
+/* Clientes: estado de la lista oficial de localidades y sus dos acciones, entre las pestañas y la tabla. */
+.calidad-lista-oficial {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem 1rem;
+    margin-block: .75rem;
+    padding: .75rem 1rem;
+    background: var(--erp-surface-high);
+    border: 1px solid var(--pal-neutral-800);
+    border-radius: .75rem;
+}
+
+.calidad-lista-oficial__estado {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    min-width: 0;
+    flex: 1 1 18rem;
+    margin: 0;
+    color: var(--erp-fg-1);
+}
+
+.calidad-lista-oficial__estado .material-symbols-outlined {
+    flex: none;
+    font-size: 1.25rem;
+    color: var(--erp-fg-2);
+}
+
+.calidad-lista-oficial__error {
+    display: block;
+    margin-top: .25rem;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--pal-warning-300);
+}

@@ -18,6 +18,7 @@ Generada por reflexión sobre `main` 81ca0839 (tests `MatrizPermisosGeneradorTes
 - Tanda de cierre funcional (2026-12-23, CRE-UX-01): nueva página `VencimientoCreditos` (Configuración › Créditos y mora › «Ventas a crédito sin confirmar»). El GET muestra el plazo, si el vencimiento automático está encendido en la instalación y la simulación de solo lectura, con `configuracion.view`; el POST guarda el plazo y pide además `configuracion.update`, con antiforgery. No hay acción para vencer a mano. Roles sembrados sin cambios.
 
 - Importación de maestros y Calidad de datos (2026-12-24, `task/importacion-maestros`): módulo nuevo `calidaddatos` con `view` (ver la pantalla, Configuración › Datos y documentos › «Calidad de datos»), `revalidate` («Revisar todos», POST `Revisar`), `export` (GET `Exportar`, la lista en CSV) y `correct` (GET `Corregir` y `Correccion`, POST `Corregir`, `Aplicar` y `Descartar`, todos con antiforgery). Cada pestaña (y su descarga) exige además ver ese maestro (`clientes.view`, `proveedores.view`, `productos.view`, `categorias.view` o `marcas.view`), porque la lista muestra nombres, documentos y CUIT; sin ninguno, la pantalla da 403. La planilla para corregir exige además el permiso de edición del maestro (`clientes.edit`, `proveedores.update`, `productos.update`, `categorias.update` o `marcas.update`), y cambiar costos o precios, `precios.apply`. Sembrados solo en SuperAdmin y Administrador; a otros roles se les asignan en Seguridad. Una vista previa es de quien la subió: otro usuario recibe 404.
+- Localidades oficiales (2026-12-28, `task/localidades-oficiales`, Q-44): dos POST nuevos en `CalidadDatos`, con antiforgery y sin permisos nuevos. `CorregirLocalidades` prepara la corrección automática con la lista oficial y pide `calidaddatos.correct` más `clientes.edit` (como la planilla de clientes); la vista previa, Aplicar y Descartar son las de siempre. `ActualizarLocalidades` descarga la lista y pide `calidaddatos.revalidate` («Revisar todos»). `LocalidadesApi/Buscar` (GET) es solo con sesión (sección 3). Roles sembrados sin cambios.
 
 ## 2. Roles de sistema (permisos sembrados)
 
@@ -79,6 +80,7 @@ Administrador recibe todo menos `usuarios.delete, roles.delete, configuracion.up
 | Acción | Motivo |
 |---|---|
 | NotaRapidaApi.* (6) | notas personales: solo el dueño las ve y modifica (filtro por `UsuarioId` en cada consulta) |
+| LocalidadesApi.Buscar (GET) | lista oficial de localidades (datos públicos del Estado, Q-44): solo sesión, porque la usan cliente, proveedor, venta, cotizador y «Completar datos del cliente». No escribe nada |
 | Home.* (Index, Privacy, Error, Estado) | públicas |
 | MercadoLibreWebhook.Recibir | webhook externo anónimo; Mercado Libre no firma: se procesa solo con el `user_id` de una cuenta propia activa y los eventos procesados se borran a los 90 días (OP-11) |
 | Diagnostico.* (11) | `[Authorize(Roles=SuperAdmin)]` y 404 fuera de Development |

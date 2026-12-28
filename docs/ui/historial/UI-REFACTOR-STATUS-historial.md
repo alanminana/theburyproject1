@@ -4858,3 +4858,43 @@ Quedaron fuera a propósito las acciones de crédito (límite, nivel, consulta a
 - La baja que se detiene por un error de la base.
 
 **Pendiente.** La aceptación del propietario y la prueba con un lector de pantalla real.
+
+## Localidades oficiales — buscador, provincia como lista y corrección (2026-12-28)
+
+Rama `task/localidades-oficiales` (Q-44). El propietario pidió que la localidad se busque mientras se escribe, que provincias y localidades salgan de una fuente oficial guardada en la base, que al elegir una localidad se complete la provincia, que pase lo mismo en las demás pantallas con localidad y que se corrijan los clientes ya cargados. Eligió las opciones recomendadas: todas las pantallas, sugerir y dejar escribir, provincias también de la API y corregir lo ya cargado.
+
+**Pantallas.**
+- Cliente (alta, edición y los dos drawers), «Completar datos del cliente» (el `<dialog>` de Nueva venta y del crédito), envío de «Completar venta», envío del cotizador (Nueva venta y Cotización) y ciudad del proveedor (alta y edición): la localidad sugiere la lista oficial desde dos letras, con el partido y la provincia de cada una. Al elegir, escribe el nombre oficial y completa la provincia. Se puede dejar escrita otra. «Completar datos del cliente» no tiene provincia y busca en todo el país.
+- La provincia pasa a ser una lista con los 24 nombres oficiales en cliente, proveedor, venta y cotizador; en venta y cotizador antes era texto. Un valor guardado que no está en la lista se conserva como opción.
+- Calidad de datos › Clientes: una franja con el estado de la lista («Lista oficial de localidades: N, al día el …» o «todavía no se descargó», con el último error), «Corregir localidades con la lista oficial» y «Actualizar la lista».
+- Corrección automática (cambio del propietario del 2026-12-28): la tarea de fondo aplica sola cada hora los mismos cambios seguros, firmados por «Sistema», y la franja dice «Última corrección automática: N clientes, el …». Así la importación inicial en el servidor definitivo queda bien aunque se haga después de bajar la lista.
+- La vista previa de la corrección con el botón usa `Correccion/{id}`: arriba, «Qué se corrige» (está escrito → queda, con la cantidad de clientes) y «Quedan N clientes para revisar a mano», con los motivos; abajo, la tabla de siempre, sin «Fila N». Descartar vuelve a Calidad de datos.
+
+**Compartido (REGISTRY).**
+- `localidad-buscador.js` (nuevo, global desde `_Layout`), `input[data-localidad]` y `.erp-sugerencias` en `shared-components.css`: combobox con la lista en la capa superior (`popover="manual"`), dentro del `<dialog>` o del drawer del campo, así no lo recortan tarjetas, paneles con `transform` ni el fondo inerte de un diálogo.
+- `TheBury.asegurarOpcion` en `shared-ui.js` y el parcial `_ProvinciaOpciones`.
+- La regla `lugar` de `input-rules.js` admite `( ) , °`, como los nombres oficiales.
+- `PlanillaFilasVista.Automatica`.
+
+**Validación.**
+- Pruebas por clase, todas correctas: catálogo, cliente de Georef, servicio de descarga, atributos, evaluador de calidad, HTTP de localidades, Calidad › Corrección, Planillas y los contratos de venta, cotizador, proveedor y cliente.
+- Harness `e2e-js` entero, con el control del registro. Se sumó `localidad-buscador.spec.js`, con 12 pruebas: dos letras, flechas y Enter sin enviar, clic, Escape dentro de un `<dialog>`, respuesta vieja, nombres como texto, sin campos nuevos en el formulario, hacia arriba cerca del borde, sin coincidencias, sin la lista descargada, la regla `lugar` y `asegurarOpcion`.
+- `css:build` y `css:check`: correctos.
+- QA en navegador sobre una previsualización temporal con base sintética y la lista real descargada de Georef, con 0 errores de consola y sin desborde:
+  - a 1366 y 390: Calidad de datos con y sin la lista, la vista previa de la corrección, aplicar y su resultado;
+  - a 1366: `Cliente/Edit` guardando una localidad oficial con paréntesis y su provincia, el drawer de edición de Cliente (la lista por encima de la tarjeta y Escape no cierra el drawer), el envío de «Completar venta» (Enter elige sin avanzar el paso), el envío del cotizador (precarga del cliente), alta y edición de proveedor (una provincia fuera de la lista se conserva y el resumen «Dirección» se actualiza);
+  - a 390: alta de Cliente (Enter elige sin avanzar el asistente, filtro por provincia, sin coincidencias, Tab), el cotizador con la barra fija (la lista se abre hacia arriba) y «Completar datos del cliente» dentro del `<dialog>`;
+  - «Actualizar la lista» con la descarga real.
+- La corrección sobre los datos reales se midió en solo lectura, con agregados de localidad y provincia y el mismo `Identificar`, sin copiar la base ni capturas.
+
+**Correcciones de la QA.**
+- «Para revisar a mano» no contaba al cliente que solo recibe el nombre oficial de su provincia con una localidad que no coincide.
+- «Qué se corrige» en teléfono dejaba un número suelto: pasó a «está escrito → queda» en una celda y «N clientes» arriba.
+- La lista medía lo que el campo: en el envío del cotizador partía los nombres largos en tres renglones. Ahora mide al menos 288 px.
+- Descartar la corrección llevaba a «Corregir clientes con una planilla».
+
+**No validado en navegador.**
+- Descartar con el arreglo: el navegador mostró el defecto (volvía a la planilla) y la vuelta a Calidad de datos la cubre una prueba HTTP.
+- Los roles sin permiso para corregir o actualizar: lo cubren las pruebas HTTP.
+
+**Pendiente.** La aceptación del propietario, la prueba con un lector de pantalla real y, con su autorización expresa, migrar la base real y aplicar la corrección.

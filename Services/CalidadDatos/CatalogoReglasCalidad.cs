@@ -37,6 +37,13 @@ namespace TheBuryProject.Services.CalidadDatos
                 "Falta la localidad.", "Cargar la localidad.", null),
             new("CLI-PROV-DESCONOCIDA", EntidadMaestra.Cliente, "Provincia", Advertencia,
                 "La provincia no es una de la lista.", "Elegir la provincia de la lista."),
+            // Las dos de la lista oficial de localidades solo opinan si esa lista ya se descargó para la provincia.
+            new("CLI-LOC-ESCRITURA", EntidadMaestra.Cliente, "Localidad", Informativa,
+                "La localidad está escrita distinto que en la lista oficial.",
+                "Corregirla con «Corregir localidades con la lista oficial» o elegirla en el buscador."),
+            new("CLI-LOC-NO-OFICIAL", EntidadMaestra.Cliente, "Localidad", Advertencia,
+                "La localidad no figura así en la lista oficial.",
+                "Elegir la localidad en el buscador o revisar la provincia."),
             new("CLI-CP-INVALIDO", EntidadMaestra.Cliente, "CodigoPostal", Advertencia,
                 "El código postal no tiene un formato válido.", "Corregir el código postal (4 dígitos o CPA)."),
             new("CLI-TEL-FALTANTE", EntidadMaestra.Cliente, "Telefono", Pendiente,

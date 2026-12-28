@@ -103,6 +103,11 @@ namespace TheBuryProject.Services.CalidadDatos
             CancellationToken ct = default) =>
             _planillas.PrepararAsync(Perfil, entidad, nombreArchivo, contenido, usuario, permisos, ct);
 
+        /// <summary>Vista previa de la corrección automática de localidades con la lista oficial (no cambia ningún cliente).</summary>
+        public Task<(int? LoteId, string? Error)> PrepararCorreccionLocalidadesAsync(
+            string? usuario, PermisosCorreccion permisos, CancellationToken ct = default) =>
+            _planillas.PrepararCorreccionLocalidadesAsync(usuario, permisos, ct);
+
         /// <summary>Aplica la vista previa una sola vez y solo quien la preparó.</summary>
         public Task<(ImportacionLote? Lote, string? Error)> AplicarAsync(
             int loteId, string? usuario, PermisosCorreccion permisos, CancellationToken ct = default) =>

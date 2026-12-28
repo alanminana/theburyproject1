@@ -58,7 +58,7 @@ La planilla de las filas con error trae al final «Qué hay que corregir», que 
 | Email | Se cambia | No | Email |  | Una dirección de email, de hasta 100 caracteres. Al modificar, vacía: no cambia. |
 | Dirección | Se cambia | No | Texto |  | Texto de hasta 300 caracteres. Al modificar, vacía: no cambia. |
 | Ciudad | Se cambia | No | Texto |  | Texto de hasta 100 caracteres. Al modificar, vacía: no cambia. |
-| Provincia | Se cambia | No | Texto |  | Por ejemplo: Buenos Aires, CABA, Córdoba, Santa Fe. Al modificar, vacía: no cambia. |
+| Provincia | Se cambia | No | Texto |  | Por ejemplo: Buenos Aires, Ciudad Autónoma de Buenos Aires, Córdoba, Santa Fe. Al modificar, vacía: no cambia. |
 | Código postal | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Cuatro números o el código nuevo (por ejemplo B1638). Al modificar, vacía: no cambia. |
 | Contacto | Se cambia | No | Texto |  | Nombre de la persona de contacto. Al modificar, vacía: no cambia. |
 | Aclaraciones | Se cambia | No | Texto |  | Hasta 2.000 caracteres. Al modificar, vacía: no cambia. |
@@ -96,8 +96,8 @@ La planilla de las filas con error trae al final «Qué hay que corregir», que 
 | Apellido | Se cambia | Sí | Texto |  | Obligatoria al crear. Solo letras. Al modificar, vacía: no cambia. |
 | Nombre | Se cambia | Sí | Texto |  | Obligatoria al crear. Solo letras. Al modificar, vacía: no cambia. |
 | Domicilio | Se cambia | No (provisional) | Texto |  | Calle y número. Al modificar, vacía: no cambia. Al crear, vacía: se completa con el valor provisional y Calidad de datos lo marca. |
-| Localidad | Se cambia | No | Texto |  | Texto de hasta 100 caracteres. Al modificar, vacía: no cambia. |
-| Provincia | Se cambia | No | Texto |  | Por ejemplo: Buenos Aires, CABA, Córdoba, Santa Fe. Al modificar, vacía: no cambia. |
+| Localidad | Se cambia | No | Texto |  | Como en la lista oficial, por ejemplo San Miguel del Monte. Al modificar, vacía: no cambia. |
+| Provincia | Se cambia | No | Texto |  | Por ejemplo: Buenos Aires, Ciudad Autónoma de Buenos Aires, Córdoba, Santa Fe. Al modificar, vacía: no cambia. |
 | Código postal | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Cuatro números o el código nuevo (por ejemplo B1638). Al modificar, vacía: no cambia. |
 | Teléfono | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Con código de área, por ejemplo 011 4567-8900. Al modificar, vacía: no cambia. |
 | Teléfono alternativo | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Con código de área. Al modificar, vacía: no cambia. |

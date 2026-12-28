@@ -206,6 +206,11 @@ namespace TheBuryProject.Data
         public DbSet<MercadoLibreCategoryAttribute> MercadoLibreCategoryAttributes { get; set; }
         public DbSet<MercadoLibreCategorySyncState> MercadoLibreCategorySyncStates { get; set; }
 
+        // Lista oficial de provincias y localidades (Georef), descargada por CatalogoGeograficoService
+        public DbSet<ProvinciaOficial> ProvinciasOficiales { get; set; }
+        public DbSet<LocalidadOficial> LocalidadesOficiales { get; set; }
+        public DbSet<CatalogoGeograficoEstado> CatalogoGeograficoEstado { get; set; }
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
@@ -2658,6 +2663,7 @@ namespace TheBuryProject.Data
 
             modelBuilder.ConfigurarMoneda();
             modelBuilder.ConfigurarCreditosDolares();
+            modelBuilder.ConfigurarGeografia();
 
             // =======================
             // LogMora

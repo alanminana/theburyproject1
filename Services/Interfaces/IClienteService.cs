@@ -13,6 +13,13 @@ namespace TheBuryProject.Services.Interfaces
         Task<Cliente> UpdateAsync(Cliente cliente);
 
         /// <summary>
+        /// Guarda solo la localidad y la provincia (corrección automática con la lista oficial), con control de versión. A
+        /// diferencia de <see cref="UpdateAsync(Cliente)"/>, no cuenta como revisión de los datos: conserva
+        /// <c>FechaUltimaActualizacionDatos</c> y el aviso periódico sigue igual.
+        /// </summary>
+        Task CorregirUbicacionAsync(Cliente cliente);
+
+        /// <summary>
         /// Igual que <see cref="UpdateAsync(Cliente)"/> y, solo si <paramref name="actualizarConfiguracionCredito"/>, también
         /// guarda la configuración personalizada de crédito (perfil, tasa, gastos, cuotas máximas, montos). El llamador lo
         /// pide únicamente para usuarios con clientes.configurecredit: sin él, esas columnas ni siquiera entran en el UPDATE,

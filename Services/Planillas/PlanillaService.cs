@@ -466,7 +466,10 @@ namespace TheBuryProject.Services.Planillas
                     .Where(i => i.ImportacionLoteId == loteId && i.Accion == AccionImportacionItem.Modificar)
                     .OrderBy(i => i.Fila)
                     .ToListAsync(sinCorte);
-                var ctx = new ContextoCorreccion();
+                var ctx = new ContextoCorreccion
+                {
+                    SoloUbicacion = lote.SistemaOrigen == OrigenCorreccionLocalidades && entidad == EntidadMaestra.Cliente,
+                };
                 await plantilla.CargarContextoAsync(_db, ctx, sinCorte);
                 foreach (var item in filas)
                 {
@@ -582,7 +585,7 @@ namespace TheBuryProject.Services.Planillas
             try
             {
                 plantilla.Asignar(actual.Entidad, cambios, ctx);
-                await plantilla.GuardarAsync(_servicios, actual.Entidad);
+                await plantilla.GuardarAsync(_servicios, actual.Entidad, ctx);
                 return (AccionImportacionItem.Modificar, null);
             }
             // Una falla que revirtió la transacción del llamador no se atrapa en ninguna rama (ver TransaccionRevertida).

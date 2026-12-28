@@ -24,6 +24,10 @@ const ProveedorEditarModal = (() => {
         if (!el) return;
         if (el.type === 'checkbox') {
             el.checked = !!value;
+        } else if (el.tagName === 'SELECT') {
+            // Una provincia guardada que no está en la lista oficial se conserva como opción en lugar de borrarse.
+            window.TheBury?.asegurarOpcion?.(el, value ?? '');
+            el.value = value ?? '';
         } else {
             el.value = value ?? '';
         }

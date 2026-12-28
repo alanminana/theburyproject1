@@ -15,6 +15,7 @@ Clientes LAN/VPN ── https://tbp ──> Caddy (443) ──> app:8080 ──>
   alcanzables por la red `bury-net`. Consecuencia: `http://tbp` no responde; hay que escribir `https://tbp`.
 - `ERP_DOMAIN=tbp` en el `.env` privado (no versionado). El preflight solo exige que exista y no esté vacío; acepta hostnames sin FQDN.
 - Salida a Internet del host: solo para apt/updates, GitHub, registro Docker, DNS y NTP. MercadoLibre desactivado. Backups locales por ahora.
+  Opcional: HTTPS a `apis.datos.gob.ar` para la lista oficial de localidades (Q-44); sin ella, la localidad se escribe a mano.
 
 ## 1. Resolución del nombre `tbp` desde los clientes
 

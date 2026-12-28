@@ -34,6 +34,8 @@ Todo es **idempotente**: se puede volver a ejecutar sin romper nada. Un `.env` e
 - 8 GB de RAM o más (SQL Server Express usa hasta 1 GB, más Docker y la app), 20 GB de disco libre como mínimo.
 - IP fija para el servidor: reserva DHCP en el router.
 - Salida a Internet del **servidor** (descargar imágenes de Docker y el código). El ERP en sí no necesita Internet.
+  Opcional: con salida HTTPS a `apis.datos.gob.ar` baja y actualiza la lista oficial de localidades (Q-44); sin ella, la localidad
+  se escribe a mano y las 24 provincias están igual.
 - Licencia de AutoMapper: **Community**, gratuita pero con **clave anual** de registro: cargarla en `AUTOMAPPER_LICENSE_KEY`
   ([licencias.md](cierre-final/licencias.md); sin ella la app funciona y el preflight solo avisa).
 

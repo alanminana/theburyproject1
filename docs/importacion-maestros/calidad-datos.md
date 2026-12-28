@@ -13,9 +13,9 @@ Este módulo es permanente. Detecta lo que falta o está mal en clientes, provee
 | Permiso | Qué habilita |
 |---|---|
 | `calidaddatos.view` | Ver la pantalla y los avisos |
-| `calidaddatos.revalidate` | «Revisar todos»: vuelve a evaluar todas las reglas sobre toda la entidad |
+| `calidaddatos.revalidate` | «Revisar todos»: vuelve a evaluar todas las reglas sobre toda la entidad. También «Actualizar la lista» de localidades |
 | `calidaddatos.export` | Descargar la lista en CSV |
-| `calidaddatos.correct` | Descargar la planilla de corrección, subirla, ver la vista previa, aplicarla o descartarla |
+| `calidaddatos.correct` | Descargar la planilla de corrección, subirla, ver la vista previa, aplicarla o descartarla. También «Corregir localidades con la lista oficial» |
 
 **Permisos que se suman a esos:**
 - Cada pestaña, y su descarga, exige ver ese maestro: `clientes.view`, `proveedores.view`, `productos.view`, `categorias.view` o `marcas.view`. La lista muestra nombres, documentos y CUIT. Sin la pestaña pedida se muestra la primera que el usuario puede ver; si no puede ver ninguna, la pantalla da 403.
@@ -40,7 +40,9 @@ El catálogo está en código (`Services/CalidadDatos/CatalogoReglasCalidad.cs`)
 | `CLI-LOC-FALTANTE` | Cliente | Pendiente | Falta la localidad | — |
 | `CLI-TEL-FALTANTE` | Cliente | Pendiente | Falta el teléfono | — |
 | `CLI-TEL-AREA-PROVISIONAL` | Cliente | Pendiente | Teléfono con código de área 000 | Mensajería |
-| `CLI-PROV-DESCONOCIDA` | Cliente | Advertencia | Provincia fuera de la lista | — |
+| `CLI-PROV-DESCONOCIDA` | Cliente | Advertencia | Provincia que no es una de las 24 oficiales ni un nombre equivalente («CABA», «Capital Federal», «Bs As», «Tierra del Fuego») | — |
+| `CLI-LOC-ESCRITURA` | Cliente | Informativa | La localidad está en la lista oficial, pero escrita distinto: mayúsculas, tildes o una abreviatura («GRAL», «PTE»). Solo con la lista descargada | — |
+| `CLI-LOC-NO-OFICIAL` | Cliente | Advertencia | La localidad no figura así en la lista oficial: es un partido («Monte»), está en otra provincia, no aparece o coincide con más de una. Solo con la lista descargada para esa provincia | — |
 | `CLI-CP-INVALIDO` | Cliente | Advertencia | Código postal con formato inválido | — |
 | `CLI-TEL-INVALIDO` | Cliente | Advertencia | Teléfono con formato inválido | — |
 | `CLI-EMAIL-INVALIDO` | Cliente | Advertencia | Email con formato inválido | — |
@@ -105,6 +107,34 @@ Evalúan el registro mismo, no la tabla de inconsistencias. Valen igual por la p
 El mensaje dice qué dato completar. Confirmar, facturar o cobrar una venta ya iniciada no se bloquea porque el cliente o un producto hayan quedado inactivos después.
 
 Los listados de clientes y de proveedores muestran por defecto solo los activos, con el filtro «Estado» (Activos, Inactivos, Todos). Si la búsqueda solo encuentra inactivos, el listado vacío lo dice y ofrece verlos (`EstadoActividadListado`). Calidad de datos sigue mostrando activos e inactivos.
+
+## Lista oficial de localidades (Q-44)
+
+Las provincias y localidades salen de la API Georef del Estado (`https://apis.datos.gob.ar/georef/api/`, datos del INDEC) y se guardan en la base: `ProvinciasOficiales` (las 24, sembradas con la migración: no hace falta Internet), `LocalidadesOficiales` (unas 4.000, se descargan) y `CatalogoGeograficoEstado`.
+
+**Descarga:**
+- Automática: la tarea de fondo revisa cada hora y descarga si nunca se bajó (con un intento por hora como mucho) o si la última es de hace más de 30 días. Después de un error espera 6 horas.
+- A mano: «Actualizar la lista», en la solapa Clientes de Calidad de datos (`calidaddatos.revalidate`). Al lado se ve cuántas hay y de qué fecha, o el último error.
+- Una respuesta incompleta (menos de 20 provincias o de 3.000 localidades, o filas sin datos) se rechaza y se conserva la lista anterior. Una lista igual no se reescribe.
+- El navegador nunca habla con Georef: busca en el ERP (`GET /api/localidades/buscar`, con sesión).
+
+**Sin Internet** las localidades no bajan. Las provincias igual están, el campo de localidad sigue siendo texto libre y las reglas `CLI-LOC-*` no opinan.
+
+**Buscador.** Cliente (alta, edición y paneles), «Completar datos del cliente», envío de Nueva venta y del cotizador, y ciudad del proveedor sugieren la lista oficial mientras se escribe; al elegir se completa la provincia. Se puede dejar escrita otra.
+
+**Corregir localidades con la lista oficial** (solapa Clientes; `calidaddatos.correct` y `clientes.edit`; con la lista descargada):
+- Arma una vista previa con el mismo circuito que una planilla (`ImportacionLotes`, tipo Corrección, `SistemaOrigen = "localidades-oficiales"`): la aplica o la descarta solo quien la preparó, una sola vez.
+- Propone solo lo seguro: la localidad escrita distinto que la oficial («SAN MIGUEL DEL MONTE» → «San Miguel del Monte»), la provincia escrita con otro nombre («CABA» → «Ciudad Autónoma de Buenos Aires») y la provincia que falta cuando la localidad está en una sola.
+- Arriba muestra los cambios agrupados («Está escrito» → «Queda», con la cantidad de clientes) y cuántos quedan para revisar a mano, por motivo. Esos aparecen después de «Revisar todos» como «La localidad no figura así en la lista oficial».
+- Al aplicar guarda solo la localidad y la provincia (`ClienteService.CorregirUbicacionAsync`): no cuenta como revisión de los datos del cliente, así que no reinicia su aviso de datos desactualizados. Un cliente modificado después de preparar la corrección queda como conflicto, sin cambios.
+
+**Corrección automática** (decisión del propietario del 2026-12-28, Q-44): la misma tarea de fondo, cada hora y con la lista en la base, aplica sola los cambios seguros, sin vista previa. Son los mismos que propone el botón. Así una importación, una planilla o un dato escrito a mano quedan con el nombre oficial en la hora siguiente, en el orden que sea.
+- Antes compara solo las combinaciones distintas de localidad y provincia: si no hay nada seguro para corregir, no lee cada cliente ni guarda nada.
+- Queda registrada como un lote más (`SistemaOrigen = "localidades-oficiales"`, usuario «Sistema»), con el evento `calidaddatos.correct` y los cambios de cada cliente. Calidad de datos muestra «Última corrección automática: N clientes, el …».
+- Lo dudoso no se toca y sigue para revisar a mano con `CLI-LOC-NO-OFICIAL`. Un cliente que cambia mientras tanto queda para la vuelta siguiente.
+- Igual que el botón, no reinicia el aviso de datos desactualizados.
+- `Geografia:CorreccionAutomatica = false` la apaga (por defecto está encendida); el botón sigue disponible.
+- Volver atrás exige el respaldo previo: `actualizar.sh` lo hace antes de instalar.
 
 ## Descargar la lista
 

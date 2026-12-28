@@ -1,0 +1,70 @@
+@model TheBuryProject.Services.Planillas.ResumenCorreccionLocalidades
+@* Vista previa de la corrección automática con la lista oficial: qué cambia agrupado («antes → después» y cuántos clientes) y
+   qué queda para revisar a mano. Son nombres de lugar: no muestra datos personales. *@
+@if (Model.Grupos.Count > 0)
+{
+    <section class="mt-6" aria-labelledby="correccion-grupos">
+        <h3 id="correccion-grupos" class="text-base font-bold mb-2">Qué se corrige</h3>
+        <div class="erp-listado__region" role="region" aria-label="Correcciones agrupadas" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla planilla-tabla">
+                <thead>
+                    <tr>
+                        <th scope="col" data-card="title">Dato</th>
+                        <th scope="col">Está escrito → queda</th>
+                        <th scope="col" class="erp-tabla__num">Clientes</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @* En teléfono, el dato y la cantidad arriba y el cambio debajo (planillas.css, data-col). *@
+                    @foreach (var g in Model.Grupos)
+                    {
+                        <tr>
+                            <td data-col="numero" class="font-semibold">@g.Campo</td>
+                            <td data-col="problemas">
+                                @if (string.IsNullOrEmpty(g.Antes))
+                                {
+                                    <span class="sr-only">estaba vacía, se carga</span>
+                                    <span class="planilla-cambios__antes" aria-hidden="true">(vacío)</span>
+                                }
+                                else
+                                {
+                                    <span class="sr-only">está escrito</span>
+                                    <span class="planilla-cambios__antes">@g.Antes</span>
+                                    <span class="sr-only">y queda</span>
+                                }
+                                <span aria-hidden="true">→</span>
+                                <span class="font-semibold">@g.Despues</span>
+                            </td>
+                            <td data-col="clave" class="erp-tabla__num">@g.Cantidad.ToString("N0")<span class="sm:hidden"> @(g.Cantidad == 1 ? "cliente" : "clientes")</span></td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+        @if (Model.OtrosGrupos > 0)
+        {
+            <p class="mt-2">Y @Model.OtrosGrupos.ToString("N0") @(Model.OtrosGrupos == 1 ? "corrección distinta más" : "correcciones distintas más"): están en la lista de abajo.</p>
+        }
+    </section>
+}
+@if (Model.TotalParaRevisar > 0)
+{
+    <section class="mt-6" aria-labelledby="correccion-revisar">
+        <h3 id="correccion-revisar" class="text-base font-bold mb-2">
+            Quedan @Model.TotalParaRevisar.ToString("N0") @(Model.TotalParaRevisar == 1 ? "cliente" : "clientes") para revisar a mano
+        </h3>
+        <p class="mb-2">No se corrigen solos porque no hay una única localidad oficial que les corresponda. Para encontrarlos en Calidad de datos, usá «Revisar todos los clientes»: aparecen con «La localidad no figura así en la lista oficial».</p>
+        <ul class="list-disc pl-6">
+            @foreach (var (motivo, cantidad) in Model.ParaRevisar.OrderByDescending(m => m.Value))
+            {
+                <li>@motivo: @cantidad.ToString("N0")</li>
+            }
+        </ul>
+    </section>
+}
+@if (Model.Pendientes > 0)
+{
+    <p class="mt-4" role="note">
+        Hay @Model.Pendientes.ToString("N0") @(Model.Pendientes == 1 ? "cliente más" : "clientes más") para corregir: aplicá esta corrección y volvé a prepararla.
+    </p>
+}

@@ -1,6 +1,7 @@
 // Reglas de entrada comunes (Argentina): filtran lo que el usuario puede tipear.
 // Solo ayudan a la UX: la autoridad es la validacion del servidor (Validation/ArgentinaValidationAttributes.cs).
-// Uso: data-rule="nombre" | "lugar" (como nombre pero admite digitos: "9 de Julio") | "dni" | "documento" | "telefono" | "monto" | "none" en el input.
+// Uso: data-rule="nombre" | "lugar" (como nombre pero admite digitos y los signos ( ) , ° de la lista oficial: "9 de Julio",
+// "1° de Mayo", "Villa San Martín (Est. Loreto)") | "dni" | "documento" | "telefono" | "monto" | "none" en el input.
 // nombre acepta data-max-words (default 3) y data-max-word (letras por palabra, default 10);
 // documento sigue al select data-tipo="#Selector": la opción elegida trae su regla (data-ident-numerico, data-ident-max,
 // data-ident-ejemplo; ver Views/Shared/_TipoDocumentoOpciones.cshtml). Numérico: solo dígitos hasta el máximo; si no,
@@ -44,8 +45,8 @@
 
     function sanitizeNombre(value, maxWords, maxWord, conDigitos) {
         var v = String(value || '')
-            .replace(conDigitos ? /[^\p{L}\p{M}\d\s'’.\-]/gu : /[^\p{L}\p{M}\s'’.\-]/gu, '')
-            .replace(/^[\s'’.\-]+/, '')
+            .replace(conDigitos ? /[^\p{L}\p{M}\d\s'’.,()°\-]/gu : /[^\p{L}\p{M}\s'’.\-]/gu, '')
+            .replace(conDigitos ? /^[\s'’.,()°\-]+/ : /^[\s'’.\-]+/, '')
             .replace(/\s{2,}/g, ' ');
         // Un tramo = letras seguidas (y digitos si se admiten); se recorta cada uno al maximo de letras por palabra.
         v = v.replace(conDigitos ? /[\p{L}\p{M}\d]+/gu : /[\p{L}\p{M}]+/gu, function (t) { return limitarLetras(t, maxWord); });

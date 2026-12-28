@@ -31,6 +31,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         typeof(DocumentoVencidoBackgroundService),
         typeof(CotizacionVencimientoBackgroundService),
         typeof(TheBuryProject.Services.Moneda.DolarActualizacionBackgroundService),
+        typeof(TheBuryProject.Services.Geografia.CatalogoGeograficoBackgroundService),
     ];
 
     /// <summary>Activa el bloqueo total de TerminosCondicionesMiddleware (producción). Debe fijarse antes del primer uso.</summary>

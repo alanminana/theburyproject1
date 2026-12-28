@@ -1,6 +1,7 @@
 @model CorreccionCalidadViewModel
 @using TheBuryProject.Models.Enums
 @using TheBuryProject.Services.CalidadDatos
+@using TheBuryProject.Services.Planillas
 @{
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = "Calidad de datos";
@@ -8,7 +9,10 @@
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.CalidadDatos;
 
     var lote = Model.Lote;
-    var filas = new PlanillaFilasVista(Model.Entidad, lote.Estado, Model.Filas, SiempreConCalidad: true);
+    // Corrección automática con la lista oficial de localidades: la armó el sistema, no viene de una planilla subida.
+    var automatica = PlanillaService.LeerResumenCorreccionLocalidades(lote);
+    var queEs = automatica != null ? "la corrección" : "la planilla";
+    var filas = new PlanillaFilasVista(Model.Entidad, lote.Estado, Model.Filas, SiempreConCalidad: true, Automatica: automatica != null);
     var pendiente = filas.Pendiente;
     var descartada = filas.Descartada;
     var previa = filas.Previa;
@@ -17,9 +21,9 @@
     var titulo = lote.Estado switch
     {
         EstadoImportacionLote.Simulado => "Revisá los cambios antes de aplicarlos",
-        EstadoImportacionLote.Descartado => "Planilla descartada: no se cambió ningún dato",
-        EstadoImportacionLote.EnCurso => "La planilla se está aplicando",
-        _ => "Resultado de la planilla",
+        EstadoImportacionLote.Descartado => automatica != null ? "Corrección descartada: no se cambió ningún dato" : "Planilla descartada: no se cambió ningún dato",
+        EstadoImportacionLote.EnCurso => $"{(automatica != null ? "La corrección" : "La planilla")} se está aplicando",
+        _ => $"Resultado de {queEs}",
     };
     var (estado, claseEstado) = CalidadDatosUi.EstadoCorreccion(lote.Estado);
     var subida = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(lote.Inicio, DateTimeKind.Utc), Reloj.ZonaComercial);
@@ -40,15 +44,35 @@
                 @titulo
             </h2>
             <span class="@claseEstado">@estado</span>
-            <a class="btn-erp-ghost ml-auto" asp-action="Corregir" asp-route-Entidad="@Model.Entidad">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
-                Volver a las planillas
-            </a>
+            @if (automatica != null)
+            {
+                <a class="btn-erp-ghost ml-auto" asp-action="Index" asp-route-Entidad="@Model.Entidad">
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    Volver a Calidad de datos
+                </a>
+            }
+            else
+            {
+                <a class="btn-erp-ghost ml-auto" asp-action="Corregir" asp-route-Entidad="@Model.Entidad">
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>
+                    Volver a las planillas
+                </a>
+            }
         </div>
-        <p class="mb-4">
-            @CalidadDatosUi.Plural(Model.Entidad): «@(string.IsNullOrWhiteSpace(lote.ArchivoNombre) ? "planilla" : lote.ArchivoNombre)»,
-            subida el @subida.ToString("dd/MM/yyyy") a las @subida.ToString("HH:mm").
-        </p>
+        @if (automatica != null)
+        {
+            <p class="mb-4">
+                @CalidadDatosUi.Plural(Model.Entidad): corrección automática con la lista oficial de localidades,
+                preparada el @subida.ToString("dd/MM/yyyy") a las @subida.ToString("HH:mm"). Solo cambia la localidad y la provincia.
+            </p>
+        }
+        else
+        {
+            <p class="mb-4">
+                @CalidadDatosUi.Plural(Model.Entidad): «@(string.IsNullOrWhiteSpace(lote.ArchivoNombre) ? "planilla" : lote.ArchivoNombre)»,
+                subida el @subida.ToString("dd/MM/yyyy") a las @subida.ToString("HH:mm").
+            </p>
+        }
 
         <ul class="planilla-resumen" aria-label="Resumen">
             <li><strong>@aCambiar.Count.ToString("N0")</strong> @(pendiente ? "para cambiar" : descartada ? (aCambiar.Count == 1 ? "cambio descartado" : "cambios descartados") : (aCambiar.Count == 1 ? "corregido" : "corregidos"))</li>
@@ -56,13 +80,18 @@
             <li><strong>@filas.SinCambios.ToString("N0")</strong> sin cambios</li>
         </ul>
 
+        @if (automatica != null)
+        {
+            <partial name="_CorreccionLocalidadesResumen" model="automatica" />
+        }
+
         @if (pendiente)
         {
             <div class="flex flex-wrap gap-3 mt-6">
                 @if (aCambiar.Count > 0)
                 {
                     <form asp-action="Aplicar" asp-route-id="@lote.Id" method="post" data-prevent-double-submit
-                          data-confirm-tone="primary" data-confirm-title="Aplicar la planilla" data-confirm-label="Aplicar"
+                          data-confirm-tone="primary" data-confirm-title="Aplicar @queEs" data-confirm-label="Aplicar"
                           data-confirm="Se van a cambiar @CalidadDatosUi.Cantidad(Model.Entidad, aCambiar.Count) tal como se ve en esta página. Las filas con errores no se aplican.">
                         <button type="submit" class="btn-erp-primary">
                             <span class="material-symbols-outlined" aria-hidden="true">check</span>
@@ -71,10 +100,17 @@
                     </form>
                 }
                 <form asp-action="Descartar" asp-route-id="@lote.Id" method="post" data-prevent-double-submit>
-                    <button type="submit" class="btn-erp-ghost">Descartar la planilla</button>
+                    <button type="submit" class="btn-erp-ghost">Descartar @queEs</button>
                 </form>
             </div>
-            @if (aCambiar.Count == 0)
+            @if (automatica != null)
+            {
+                if (noSeAplican.Count > 0)
+                {
+                    <p class="mt-3">Las filas con errores no se aplican: quedan para revisar a mano en Calidad de datos.</p>
+                }
+            }
+            else if (aCambiar.Count == 0)
             {
                 <p class="mt-3">La planilla no trae nada para cambiar. Revisá las filas de abajo, corregilas en la planilla y subila de nuevo.</p>
             }
