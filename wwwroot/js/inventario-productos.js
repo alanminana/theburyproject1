@@ -55,6 +55,7 @@
                 resultados().replaceWith(nuevo);
                 if (historial === 'push') window.history.pushState(null, '', url);
                 else if (historial === 'replace') window.history.replaceState(null, '', url);
+                recordarDireccion();
                 pintarSeleccion();
                 document.dispatchEvent(new CustomEvent('inventario:resultados'));
             })
@@ -91,16 +92,36 @@
 
     function buscar() { cargar(urlDelFormulario().toString(), 'replace'); }
 
+    // «Volver» desde la ficha, el Kardex o las unidades regresa a esta lista con su filtro (inventario-ui.js).
+    function recordarDireccion() {
+        if (window.InvUI && typeof window.InvUI.recordarLista === 'function') window.InvUI.recordarLista();
+    }
+
+    var panelFiltros = document.getElementById('catalogo-filtros');
+    var rotuloFiltros = form.querySelector('[data-filtros-rotulo]');
+
+    /** «Más filtros (n)»: cuenta lo elegido en el panel (los filtros rápidos tienen su propia marca). */
+    function pintarRotuloFiltros() {
+        if (!rotuloFiltros) return;
+        var n = ['categoriaId', 'marcaId', 'listaPrecioId'].filter(function (nombre) {
+            var campo = form.elements.namedItem(nombre);
+            return campo && campo.value;
+        }).length;
+        var estado = form.elements.namedItem('estado');
+        if (estado && estado.value === 'todos') n++;
+        rotuloFiltros.textContent = 'Más filtros' + (n > 0 ? ' (' + n + ')' : '');
+    }
+
     buscador.addEventListener('input', function () {
         window.clearTimeout(temporizador);
         temporizador = window.setTimeout(buscar, 300);
     });
-    form.addEventListener('change', function (e) {
-        if (e.target.tagName === 'SELECT') buscar();
-    });
+    // Los filtros del panel se aplican con «Aplicar filtros» (patrón de Ventas); la búsqueda, en vivo.
     form.addEventListener('submit', function (e) {
         e.preventDefault();
         window.clearTimeout(temporizador);
+        if (panelFiltros && panelFiltros.matches(':popover-open')) panelFiltros.hidePopover();
+        pintarRotuloFiltros();
         buscar();
     });
 
@@ -109,28 +130,37 @@
         if (!enlace || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
         e.preventDefault();
         var url = new URL(enlace.href);
-        // El orden forma parte del formulario: la próxima búsqueda lo conserva.
+        // El orden y los filtros rápidos forman parte del formulario: la próxima búsqueda los conserva.
         ['orderBy', 'orderDirection'].forEach(function (nombre) {
             var campo = form.elements.namedItem(nombre);
             campo.value = url.searchParams.get(nombre) || '';
             campo.disabled = !campo.value;
         });
+        ['stockBajo', 'agotados'].forEach(function (nombre) {
+            var campo = form.elements.namedItem(nombre);
+            if (campo) campo.disabled = url.searchParams.get(nombre) !== 'true';
+        });
+        var estado = form.elements.namedItem('estado');
+        if (estado) estado.value = url.searchParams.get('estado') || 'activos';
+        pintarRotuloFiltros();
         cargar(url.toString(), 'push').then(function () {
             var region = resultados();
             if (region.getBoundingClientRect().top < 0) region.scrollIntoView({ block: 'start' });
         });
     });
 
-    window.addEventListener('popstate', function () { window.location.reload(); });
+    // Atrás y Adelante del navegador vuelven a pedir la página con su filtro. Un cambio solo del ancla («Ir al contenido
+    // principal») también dispara popstate y no debe recargar (P-25).
+    var direccionCargada = window.location.pathname + window.location.search;
+    window.addEventListener('popstate', function () {
+        if (window.location.pathname + window.location.search === direccionCargada) return;
+        window.location.reload();
+    });
+    document.addEventListener('inventario:resultados', function () {
+        direccionCargada = window.location.pathname + window.location.search;
+    });
 
     // «Importar / Exportar» toma el filtro nuevo con inventario:resultados (planillas-menu.js).
-
-    // En pantallas anchas los filtros quedan a la vista; en angostas se pliegan.
-    var plegado = form.querySelector('[data-filtros]');
-    var ancho = window.matchMedia('(min-width: 900px)');
-    function ajustarFiltros() { if (plegado) plegado.open = ancho.matches; }
-    ancho.addEventListener('change', ajustarFiltros);
-    ajustarFiltros();
 
     // ── Selección ──────────────────────────────────────────────
 
@@ -164,6 +194,15 @@
         document.getElementById('selection-product-label').textContent = total === 1 ? 'producto seleccionado' : 'productos seleccionados';
         var enBoton = document.getElementById('selection-count-btn');
         if (enBoton) enBoton.textContent = total;
+
+        // «Seleccionar los N resultados»: cuando hay más resultados que los de esta página y todavía no están todos marcados.
+        var todosLosResultados = barra.querySelector('[data-seleccionar-resultados]');
+        if (todosLosResultados) {
+            var region = resultados();
+            var cantidad = region ? Number(region.dataset.total || 0) : 0;
+            todosLosResultados.hidden = !(cantidad > visibles.length && total < cantidad);
+            todosLosResultados.querySelector('[data-seleccionar-total]').textContent = cantidad.toLocaleString('es-AR');
+        }
 
         var ocultos = ocultosSeleccionados();
         var nota = document.getElementById('selection-hidden-note');
@@ -236,7 +275,7 @@
         enlace('catalogo-menu-compra', boton.getAttribute('data-compra-url'));
         dato('catalogo-menu-historial', { 'data-catalogo-producto-id': id });
         dato('catalogo-menu-costos', { 'data-movimientos-producto-id': id, 'data-movimientos-producto-nombre': nombre });
-        dato('catalogo-menu-mercadolibre', { 'data-producto-id': id });
+        dato('catalogo-menu-mercadolibre', { 'data-producto-id': id, 'data-producto-nombre': nombre });
         dato('catalogo-menu-eliminar', { 'data-producto-id': id, 'data-producto-nombre': nombre, 'data-producto-codigo': boton.closest('tr').getAttribute('data-producto-codigo') || '' });
     });
 
@@ -249,11 +288,25 @@
         if (disparador) disparador.focus({ preventScroll: true });
     }, true);
 
+    // Crea un borrador (no publica): se confirma antes, porque es un envío a otro sistema (S-27).
     var botonMl = document.getElementById('catalogo-menu-mercadolibre');
     if (botonMl) {
         botonMl.addEventListener('click', function () {
-            document.getElementById('catalogo-mercadolibre-producto-id').value = botonMl.getAttribute('data-producto-id');
-            document.getElementById('catalogo-mercadolibre-form').submit();
+            var id = botonMl.getAttribute('data-producto-id');
+            window.InvUI.confirmar({
+                titulo: '¿Crear un borrador en Mercado Libre?',
+                datos: [['Producto', botonMl.getAttribute('data-producto-nombre') || '—']],
+                consecuencias: [
+                    'Se crea una publicación en borrador con los datos de este producto.',
+                    'No se publica: la revisás y la publicás desde Mercado Libre en el ERP.'
+                ],
+                etiquetaConfirmar: 'Crear borrador',
+                tono: 'primario'
+            }).then(function (r) {
+                if (!r.ok) return;
+                document.getElementById('catalogo-mercadolibre-producto-id').value = id;
+                document.getElementById('catalogo-mercadolibre-form').submit();
+            });
         });
     }
 
@@ -313,5 +366,6 @@
     });
 
     window.InvProductos = { refrescar: refrescar };
+    recordarDireccion();
     pintarSeleccion();
 })();

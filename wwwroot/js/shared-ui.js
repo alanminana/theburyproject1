@@ -87,13 +87,45 @@ TheBury.show = function (el) { el?.classList.remove('hidden'); };
 TheBury.hide = function (el) { el?.classList.add('hidden'); };
 
 /**
- * Auto-dismiss all toast elements on the page.
- * Targets both `.toast-msg` and elements whose id starts with "toast-".
+ * Cierre automático de los avisos de la página (`.toast-msg` y los elementos con id "toast-…").
+ * Solo se cierran solos los de éxito e información: un error o una advertencia queda hasta que la persona lo cierra
+ * con su botón «Cerrar» (decisión A-2 del rediseño de Inventario, 2026-12-27: a los 4-5 s no alcanzaba a leerlo).
  * @param {number} [delay=5000] ms before fade-out starts
  */
+TheBury.esAvisoPersistente = function (el) {
+    return el.matches('.alert-erp-error, .alert-erp-warning, [role="alert"]');
+};
+
+/** Agrega el botón «Cerrar» a un aviso persistente (una sola vez). */
+TheBury.agregarCerrarAviso = function (el) {
+    if (el.querySelector(':scope > [data-aviso-cerrar]')) return;
+    var boton = document.createElement('button');
+    boton.type = 'button';
+    boton.className = 'alert-erp__cerrar';
+    boton.setAttribute('data-aviso-cerrar', '');
+    boton.setAttribute('aria-label', 'Cerrar aviso');
+    var icono = document.createElement('span');
+    icono.className = 'material-symbols-outlined';
+    icono.setAttribute('aria-hidden', 'true');
+    icono.textContent = 'close';
+    boton.appendChild(icono);
+    el.appendChild(boton);
+};
+
+document.addEventListener('click', function (e) {
+    var boton = e.target instanceof Element ? e.target.closest('[data-aviso-cerrar]') : null;
+    if (boton && boton.parentElement) boton.parentElement.remove();
+});
+
 TheBury.autoDismissToasts = function (delay) {
     delay = delay || 5000;
     document.querySelectorAll('.toast-msg, [id^="toast-"]').forEach(function (el) {
+        if (TheBury.esAvisoPersistente(el)) {
+            TheBury.agregarCerrarAviso(el);
+            return;
+        }
+        if (el.dataset.avisoProgramado) return;
+        el.dataset.avisoProgramado = 'true';
         setTimeout(function () {
             el.style.transition = 'opacity 0.5s ease, transform 0.4s ease';
             el.style.opacity = '0';
@@ -142,6 +174,8 @@ TheBury.autoDismissToasts = function (delay) {
             r = document.createElement('div');
             r.id = 'avisos-flotantes';
             r.className = 'fixed bottom-4 right-4 z-[60] flex flex-col items-end gap-2';
+            r.setAttribute('role', 'region');
+            r.setAttribute('aria-label', 'Avisos');
             document.body.appendChild(r);
         }
         return r;

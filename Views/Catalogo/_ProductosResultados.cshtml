@@ -42,11 +42,45 @@
     var conEquivalente = cotizacionUsd is not null;
     var ar = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
     string? fechaCotizacion = cotizacionUsd?.FechaUtc is { } fechaUtc ? TheBuryProject.Services.Moneda.ReferenciaCotizacion.FechaComercial(fechaUtc) : null;
+
+    // Filtros rápidos (S-29), como en Ventas: cada uno es la misma pantalla con un filtro; conservan la búsqueda, la categoría,
+    // la marca, la lista y el orden. Stock bajo y Agotados parten de «solo activos», como su cantidad.
+    var soloActivos = Model.Estado == EstadoActividadListado.Activos;
+    var rapidos = new (string Texto, int Cantidad, bool Actual, string Url)[]
+    {
+        ("Activos", Model.Conteos.Activos, soloActivos && !Model.StockBajo && !Model.Agotados,
+            Enlace(("estado", null), ("stockBajo", null), ("agotados", null))),
+        ("Stock bajo", Model.Conteos.StockBajo, soloActivos && Model.StockBajo && !Model.Agotados,
+            Enlace(("estado", null), ("stockBajo", "true"), ("agotados", null))),
+        ("Agotados", Model.Conteos.Agotados, soloActivos && Model.Agotados && !Model.StockBajo,
+            Enlace(("estado", null), ("stockBajo", null), ("agotados", "true"))),
+        ("Inactivos", Model.Conteos.Inactivos, Model.Estado == EstadoActividadListado.Inactivos && !Model.StockBajo && !Model.Agotados,
+            Enlace(("estado", EstadoActividadListado.Inactivos), ("stockBajo", null), ("agotados", null))),
+    };
 }
 
 <div id="productos-resultados" class="inv-results"
      data-total="@Model.TotalResultados"
      data-ids-filtrados="@string.Join(',', Model.IdsFiltrados)">
+
+    <div class="inv-results__rapidos">
+        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
+            @foreach (var r in rapidos)
+            {
+                <a href="@r.Url" data-resultados-link aria-current="@(r.Actual ? "true" : null)">
+                    @r.Texto <span class="erp-filtros-rapidos__cantidad">@r.Cantidad.ToString("N0")</span>
+                </a>
+            }
+        </nav>
+        <div class="inv-results__acciones">
+            @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Producto, clase = "inv-btn inv-btn--ghost" })
+            @* Sin JavaScript el panel no hace nada: el script lo muestra. En tarjetas se oculta (su composición es fija). *@
+            <button type="button" class="inv-btn inv-btn--ghost erp-columnas-abrir" popovertarget="catalogo-columnas" data-columnas-abrir hidden>
+                <span class="material-symbols-outlined" aria-hidden="true">view_column</span>
+                Columnas
+            </button>
+        </div>
+    </div>
 
     <div class="inv-results__bar">
         <p class="inv-results__count" id="productos-conteo" role="status">
@@ -78,21 +112,10 @@
                 }
             }
         </p>
-        <div class="inv-results__tools">
-            @* Sin JavaScript el panel no hace nada: el script lo muestra. En tarjetas se oculta (su composición es fija). *@
-            <button type="button" class="inv-btn inv-btn--ghost inv-btn--sm erp-columnas-abrir" popovertarget="catalogo-columnas" data-columnas-abrir hidden>
-                <span class="material-symbols-outlined" aria-hidden="true">view_column</span>
-                Columnas
-            </button>
-            @if (User.TienePermiso("precios", "simulate") && Model.TotalResultados > productos.Count)
-            {
-                <button type="button" class="inv-link" data-seleccionar-resultados>Seleccionar los @Model.TotalResultados resultados</button>
-            }
-            @if (Model.TieneFiltrosActivos)
-            {
-                <a class="inv-link" asp-controller="Catalogo" asp-action="Index" data-limpiar-filtros>Limpiar filtros</a>
-            }
-        </div>
+        @if (Model.TieneFiltrosActivos)
+        {
+            <a class="inv-link" asp-controller="Catalogo" asp-action="Index" data-limpiar-filtros>Limpiar filtros</a>
+        }
     </div>
 
     <div class="inv-table-wrap" tabindex="0" role="region" aria-label="Tabla de productos">

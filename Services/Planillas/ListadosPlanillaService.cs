@@ -31,6 +31,7 @@ namespace TheBuryProject.Services.Planillas
         public int? CategoriaId { get; set; }
         public int? MarcaId { get; set; }
         public bool StockBajo { get; set; }
+        public bool Agotados { get; set; }
         public int? ListaPrecioId { get; set; }
 
         /// <summary>Clientes, proveedores y productos: true solo activos, false solo inactivos, null todos.</summary>
@@ -55,6 +56,7 @@ namespace TheBuryProject.Services.Planillas
                 if (CategoriaId.HasValue) partes.Add("de una categoría");
                 if (MarcaId.HasValue) partes.Add("de una marca");
                 if (StockBajo) partes.Add("con stock bajo");
+                if (Agotados) partes.Add("agotados");
             }
             return partes;
         }
@@ -92,6 +94,7 @@ namespace TheBuryProject.Services.Planillas
                 Poner(nameof(CategoriaId), Entero(CategoriaId));
                 Poner(nameof(MarcaId), Entero(MarcaId));
                 Poner(nameof(StockBajo), Si(StockBajo));
+                Poner(nameof(Agotados), Si(Agotados));
                 Poner(nameof(ListaPrecioId), Entero(ListaPrecioId));
             }
             return ruta;
@@ -369,6 +372,7 @@ namespace TheBuryProject.Services.Planillas
             CategoriaId = f.CategoriaId,
             MarcaId = f.MarcaId,
             SoloStockBajo = f.StockBajo,
+            SoloAgotados = f.Agotados,
             SoloActivos = f.Activo == true,
             SoloInactivos = f.Activo == false,
             OrdenarPor = f.OrderBy,

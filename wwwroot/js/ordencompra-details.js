@@ -7,11 +7,8 @@
  * - Recepción: «Recibir mercadería» abre la columna «Recibo ahora» y su barra; resumen en vivo y confirmación
  */
 (() => {
-    // autoDismissToasts (shared-ui.js) descarta todos los avisos de la página, incluido el error: con un error a la
-    // vista no se llama, para que la persona alcance a leer por qué falló la operación.
-    if (!document.getElementById('toast-error')) {
-        window.TheBury?.autoDismissToasts?.(4500);
-    }
+    // El error queda hasta que se cierra: autoDismissToasts (shared-ui.js) solo cierra los avisos de éxito.
+    window.TheBury?.autoDismissToasts?.(4500);
 
     const printBtn = document.getElementById('btn-imprimir-orden');
     printBtn?.addEventListener('click', () => {

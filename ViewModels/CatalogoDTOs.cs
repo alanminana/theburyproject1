@@ -25,6 +25,9 @@ namespace TheBuryProject.ViewModels
         /// </summary>
         public bool SoloStockBajo { get; set; }
 
+        /// <summary>Mostrar solo productos sin stock (stock actual 0 o menos).</summary>
+        public bool SoloAgotados { get; set; }
+
         /// <summary>
         /// Mostrar solo productos activos
         /// </summary>
@@ -284,6 +287,9 @@ namespace TheBuryProject.ViewModels
 
         /// <summary>Con «solo activos»: cuántos inactivos coinciden con los demás filtros y quedaron ocultos.</summary>
         public int InactivosOcultos { get; set; }
+
+        /// <summary>Cantidades de los filtros rápidos (Activos, Stock bajo, Agotados, Inactivos) con la búsqueda, la categoría y la marca.</summary>
+        public ConteosCatalogo Conteos { get; set; } = new();
 
         // ============================================
         // DATOS DE LA LISTA DE PRECIOS
@@ -645,4 +651,16 @@ namespace TheBuryProject.ViewModels
     }
 
     public record AlicuotaIVAFormItem(int Id, string Porcentaje, string Texto);
+
+    /// <summary>
+    /// Cantidades de los filtros rápidos del catálogo. Stock bajo y Agotados cuentan solo activos, como su filtro (que parte de
+    /// «solo activos»); Stock bajo incluye los agotados (stock actual menor o igual al mínimo), igual que el filtro de siempre.
+    /// </summary>
+    public sealed class ConteosCatalogo
+    {
+        public int Activos { get; init; }
+        public int StockBajo { get; init; }
+        public int Agotados { get; init; }
+        public int Inactivos { get; init; }
+    }
 }

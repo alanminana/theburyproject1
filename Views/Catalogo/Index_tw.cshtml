@@ -26,6 +26,8 @@
     <link rel="stylesheet" href="~/css/horizontal-scroll-affordance.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/catalogo-module.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/planillas.css" asp-append-version="true" />
+    @* Panel «Más filtros» del patrón de listados (erp-listado__filtros). *@
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
 }
 
 <div class="erp-page-shell inv-page">
@@ -79,20 +81,9 @@
 
             @if (seccion == "productos")
             {
+                @* Al lado de las pestañas, solo la acción principal. «Aumentar precios» e «Importar / Exportar» van junto a la
+                   búsqueda (_Productos) y el aviso de Calidad de datos junto a los filtros rápidos (_ProductosResultados). *@
                 <div class="inv-card__actions">
-                    @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Producto, clase = "inv-btn inv-btn--ghost" })
-                    <a asp-controller="Producto" asp-action="UnidadesGlobal" class="inv-btn inv-btn--ghost">
-                        <span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span>
-                        Unidades físicas
-                    </a>
-                    @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Producto, clase = "inv-btn inv-btn--ghost" })
-                    @if (User.TienePermiso("precios", "simulate"))
-                    {
-                        <button type="button" id="btn-ajuste-masivo" data-catalogo-modal-open="precio" class="inv-btn inv-btn--ghost">
-                            <span class="material-symbols-outlined" aria-hidden="true">price_change</span>
-                            Ajustar precio base
-                        </button>
-                    }
                     @if (User.TienePermiso("productos", "create"))
                     {
                         <button type="button" id="btn-crear-producto" data-catalogo-modal-open="producto" class="inv-btn inv-btn--primary">
@@ -125,13 +116,21 @@
                     }
                 </div>
             }
-            else if (seccion == "movimientos" && User.TienePermiso("movimientos", "create"))
+            else if (seccion == "movimientos")
             {
                 <div class="inv-card__actions">
-                    <button type="button" class="inv-btn inv-btn--primary" data-ajuste-stock-open>
-                        <span class="material-symbols-outlined" aria-hidden="true">add</span>
-                        Registrar ajuste
-                    </button>
+                    @* Unidades con número de serie de todos los productos (antes en la cabecera de Productos). *@
+                    <a asp-controller="Producto" asp-action="UnidadesGlobal" class="inv-btn inv-btn--ghost">
+                        <span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span>
+                        Unidades físicas
+                    </a>
+                    @if (User.TienePermiso("movimientos", "create"))
+                    {
+                        <button type="button" class="inv-btn inv-btn--primary" data-ajuste-stock-open>
+                            <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                            Registrar ajuste
+                        </button>
+                    }
                 </div>
             }
         </div>

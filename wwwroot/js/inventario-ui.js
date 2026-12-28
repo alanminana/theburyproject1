@@ -289,9 +289,38 @@
         };
     }
 
+    // ── Volver a la lista con su filtro (P-15) ──────────────────
+    // La lista de Inventario (/Catalogo, cualquier pestaña) guarda su dirección en la pestaña del navegador. Los enlaces
+    // «← Inventario» de la ficha, el Kardex, las unidades y los historiales (a[data-volver-lista]) vuelven a esa dirección;
+    // sin dirección guardada, o sin JavaScript, van al /Catalogo de siempre.
+    var CLAVE_LISTA = 'inventario:lista';
+
+    function recordarLista() {
+        try {
+            if (/^\/catalogo(\/index)?$/i.test(window.location.pathname)) {
+                window.sessionStorage.setItem(CLAVE_LISTA, window.location.pathname + window.location.search);
+            }
+        } catch (e) { /* almacenamiento no disponible: el enlace queda como está */ }
+    }
+
+    function aplicarVolverLista() {
+        var guardada = null;
+        try { guardada = window.sessionStorage.getItem(CLAVE_LISTA); } catch (e) { return; }
+        // Solo una dirección de la misma aplicación que empiece en /Catalogo.
+        if (!guardada || !/^\/catalogo(\/index)?(\?|$)/i.test(guardada)) return;
+        document.querySelectorAll('a[data-volver-lista]').forEach(function (enlace) {
+            enlace.setAttribute('href', guardada);
+        });
+    }
+
+    recordarLista();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aplicarVolverLista);
+    else aplicarVolverLista();
+
     window.InvUI = Object.assign(window.InvUI || {}, {
         panelFormulario: panelFormulario,
         confirmar: confirmar,
-        hayDialogoNativoAbierto: hayDialogoNativoAbierto
+        hayDialogoNativoAbierto: hayDialogoNativoAbierto,
+        recordarLista: recordarLista
     });
 })();

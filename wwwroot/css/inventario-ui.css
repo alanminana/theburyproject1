@@ -38,7 +38,7 @@
 }
 
 .inv-dialog__title {
-    font-size: 1.0625rem;
+    font-size: var(--erp-fs-titulo);
     font-weight: 700;
     line-height: 1.35;
     text-wrap: balance;
@@ -51,7 +51,7 @@
     padding: 1.25rem;
     overflow-y: auto;
     overscroll-behavior: contain;
-    font-size: .875rem;
+    font-size: var(--erp-fs-lectura);
 }
 
 .inv-dialog__lead {
@@ -97,7 +97,7 @@
     max-height: 9rem;
     overflow-y: auto;
     color: var(--erp-fg-2);
-    font-size: .8125rem;
+    font-size: var(--erp-fs-apoyo);
 }
 
 .inv-dialog__elementos li + li {
@@ -123,7 +123,7 @@
 }
 
 .inv-dialog__subtitulo {
-    font-size: .8125rem;
+    font-size: var(--erp-fs-apoyo);
     color: var(--erp-fg-3);
     overflow-wrap: anywhere;
 }
@@ -172,7 +172,7 @@ textarea.inv-control {
     padding: 0;
     border: 0;
     border-top: 1px solid var(--pal-neutral-800);
-    font-size: .8125rem;
+    font-size: var(--erp-fs-lectura);
 }
 
 /* Dos clases: una regla global centra las etiquetas con casilla. */
@@ -253,12 +253,12 @@ textarea.inv-control {
 }
 
 .inv-drawer__header h2 {
-    font-size: 1.125rem;
+    font-size: var(--erp-fs-titulo);
     font-weight: 700;
 }
 
 .inv-drawer__header p {
-    font-size: .8125rem;
+    font-size: var(--erp-fs-apoyo);
     color: var(--erp-fg-3);
 }
 
@@ -280,7 +280,7 @@ textarea.inv-control {
     border: 1px solid;
     border-radius: .5rem;
     padding: .625rem .75rem;
-    font-size: .8125rem;
+    font-size: var(--erp-fs-lectura);
     line-height: 1.45;
 }
 
@@ -321,7 +321,7 @@ textarea.inv-control {
 }
 
 .inv-campo__etiqueta {
-    font-size: .8125rem;
+    font-size: var(--erp-fs-apoyo);
     font-weight: 600;
     color: var(--erp-fg-2);
 }
@@ -332,7 +332,7 @@ textarea.inv-control {
 }
 
 .inv-campo__ayuda {
-    font-size: .8125rem;
+    font-size: var(--erp-fs-apoyo);
     color: var(--erp-fg-3);
 }
 
@@ -345,15 +345,15 @@ textarea.inv-control {
 }
 
 .inv-campo__error {
-    font-size: .8125rem;
+    font-size: var(--erp-fs-apoyo);
     color: var(--pal-danger-300, var(--pal-danger));
 }
 
 .inv-control {
     width: 100%;
-    min-height: 2.5rem;
+    min-height: var(--erp-control);
     padding: .5rem .75rem;
-    font-size: .875rem;
+    font-size: var(--erp-fs-lectura);
     color: var(--erp-text);
     background: var(--erp-bg);
     border: 1px solid var(--pal-neutral-700);
@@ -369,9 +369,9 @@ textarea.inv-control {
     align-items: center;
     justify-content: center;
     gap: .4rem;
-    min-height: 2.5rem;
+    min-height: var(--erp-control);
     padding: .5rem 1rem;
-    font-size: .875rem;
+    font-size: var(--erp-fs-lectura);
     font-weight: 700;
     border: 1px solid transparent;
     border-radius: .5rem;
@@ -393,6 +393,7 @@ textarea.inv-control {
 }
 
 .inv-btn--primary {
+    min-height: var(--erp-control-principal);
     color: var(--pal-on-accent);
     background: var(--erp-primary);
 }
@@ -420,7 +421,7 @@ textarea.inv-control {
 @media (pointer: coarse) {
     .inv-btn,
     .inv-control {
-        min-height: 2.75rem;
+        min-height: var(--erp-control-principal);
     }
 }
 

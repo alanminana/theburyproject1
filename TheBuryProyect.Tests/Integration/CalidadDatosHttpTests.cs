@@ -173,7 +173,8 @@ public class CalidadDatosHttpTests : IClassFixture<CustomWebApplicationFactory>
     [Theory]
     [InlineData("/Cliente", EntidadMaestra.Cliente, "cliente-head-actions")]
     [InlineData("/Proveedor", EntidadMaestra.Proveedor, "proveedores-herramientas")]
-    [InlineData("/Catalogo", EntidadMaestra.Producto, "inv-card__actions")]
+    // Inventario: junto a los filtros rápidos de la lista (rediseño de Catálogo, 2026-12-27; antes, al lado de las pestañas).
+    [InlineData("/Catalogo", EntidadMaestra.Producto, "inv-results__acciones")]
     public async Task Listado_ElAvisoEsUnBotonDeLaBarraDeAcciones_QueLlevaACalidadDeDatos(string url, EntidadMaestra entidad, string barra)
     {
         await _factory.SeedUserWithCalidadVerAsync();

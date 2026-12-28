@@ -58,15 +58,28 @@ namespace TheBuryProject.Services
             // 4. Buscar productos con filtros
             // Estado (2026-12-24): se busca sin filtrar por activo y se separa acá, para poder decir cuántos inactivos
             // quedaron ocultos con «solo activos».
-            var encontrados = (await _productoService.SearchAsync(
+            // Filtros rápidos (2026-12-27): la consulta no filtra el stock; los conteos y el filtro de stock se resuelven acá con el
+            // mismo criterio que SearchAsync (stock bajo: actual <= mínimo; agotado: actual <= 0), sobre una sola consulta.
+            var coincidentes = (await _productoService.SearchAsync(
                 filtros.TextoBusqueda,
                 filtros.CategoriaId,
                 filtros.MarcaId,
-                filtros.SoloStockBajo,
+                false,
                 false,
                 filtros.OrdenarPor,
                 filtros.DireccionOrden
             )).ToList();
+            var conteos = new ConteosCatalogo
+            {
+                Activos = coincidentes.Count(p => p.Activo),
+                StockBajo = coincidentes.Count(p => p.Activo && p.StockActual <= p.StockMinimo),
+                Agotados = coincidentes.Count(p => p.Activo && p.StockActual <= 0),
+                Inactivos = coincidentes.Count(p => !p.Activo)
+            };
+            var encontrados = coincidentes
+                .Where(p => !filtros.SoloStockBajo || p.StockActual <= p.StockMinimo)
+                .Where(p => !filtros.SoloAgotados || p.StockActual <= 0)
+                .ToList();
             var productos = filtros.SoloActivos ? encontrados.Where(p => p.Activo).ToList()
                 : filtros.SoloInactivos ? encontrados.Where(p => !p.Activo).ToList()
                 : encontrados;
@@ -114,6 +127,7 @@ namespace TheBuryProject.Services
                 Filas = filas,
                 TotalResultados = filas.Count,
                 InactivosOcultos = inactivosOcultos,
+                Conteos = conteos,
 
                 // Datos de lista de precios
                 ListaPrecioId = listaActualId,
