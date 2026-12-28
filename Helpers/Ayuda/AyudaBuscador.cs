@@ -35,7 +35,9 @@ namespace TheBuryProject.Helpers.Ayuda
             ["vuelto", "cambio"],
             ["envio", "entrega", "domicilio", "flete"],
             ["descuento", "descuentos", "rebaja"],
-            ["recorrido", "tour", "guia", "tutorial"]
+            ["recorrido", "tour", "guia", "tutorial"],
+            ["producto", "productos", "articulo", "articulos"],
+            ["stock", "existencia", "existencias"]
         ];
 
         /// <summary>Minúsculas y sin tildes, carácter por carácter: el resultado tiene el mismo largo que el original.</summary>

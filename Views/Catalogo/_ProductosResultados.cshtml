@@ -64,7 +64,7 @@
      data-ids-filtrados="@string.Join(',', Model.IdsFiltrados)">
 
     <div class="inv-results__rapidos">
-        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
+        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos" data-ayuda-ancla="inventario-rapidos">
             @foreach (var r in rapidos)
             {
                 <a href="@r.Url" data-resultados-link aria-current="@(r.Actual ? "true" : null)">
@@ -113,7 +113,7 @@
         }
     </div>
 
-    <div class="inv-table-wrap" tabindex="0" role="region" aria-label="Tabla de productos">
+    <div class="inv-table-wrap" tabindex="0" role="region" aria-label="Tabla de productos" data-ayuda-ancla="inventario-tabla">
         <table class="inv-table inv-table--productos@(conEquivalente ? " inv-table--con-equivalente" : "")"
                data-moneda-principal="@(Model.UsdPrimero ? "USD" : "ARS")">
             <thead>

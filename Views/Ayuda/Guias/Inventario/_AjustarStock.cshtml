@@ -1,0 +1,35 @@
+@* Guía «Ajustar el stock y ver los movimientos» (CatalogoAyuda: ajustar-stock). Única fuente del texto; también la muestra el diálogo
+   de Inventario (Catalogo/_AyudaInventario). Describe Views/MovimientoStock/_AjusteStockModal y ajuste-stock-modal.js (Entró, Salió o
+   Conté; «Queda en» mientras se escribe; motivo obligatorio y referencia opcional; confirmación «Registrar movimiento»; una salida sin
+   stock suficiente se rechaza; no toca unidades con número de serie), dónde se abre (menú «Más» de la fila, panel «Producto», edición,
+   fila de una alerta y «Registrar ajuste» de la pestaña Movimientos; PuedeAjustarStock: movimientos.view y movimientos.create), y los
+   movimientos (panel «Producto», Kardex con «Imprimir / PDF» y pestaña Movimientos). Las ventas descuentan el stock al confirmarse
+   (VentaService) y la recepción de una orden de compra lo suma (OrdenCompraService.RecepcionarAsync). No usa importes. *@
+<p class="lp-lead">Las ventas y la mercadería que recibís de una orden de compra mueven el stock solas. Para todo lo demás (un conteo, una rotura, algo que entró sin orden) registrás un ajuste.</p>
+
+<h3>Registrar un ajuste</h3>
+<ol class="lp-pasos">
+    <li>Buscá el producto en la lista, tocá <strong>«Más»</strong> en su fila y elegí <strong>«Ajustar stock»</strong>. También está en el panel del producto y en la pestaña <strong>Movimientos</strong>, con <strong>«Registrar ajuste»</strong>: ahí escribís el nombre o el código del producto.</li>
+    <li>En <strong>«¿Qué pasó?»</strong>, elegí una de las tres opciones de abajo.</li>
+    <li>Escribí la <strong>cantidad</strong>. Debajo ves en cuánto <strong>queda</strong> el stock.</li>
+    <li>Escribí el <strong>motivo</strong>, por ejemplo «inventario físico». La <strong>referencia</strong>, como un número de remito, es opcional.</li>
+    <li>Tocá <strong>«Registrar ajuste»</strong>, revisá el resumen y confirmá con <strong>«Registrar movimiento»</strong>.</li>
+</ol>
+
+<div class="lp-tarjetas">
+    <article><h4>Entró mercadería</h4><p>Suma la cantidad al stock.</p></article>
+    <article><h4>Salió mercadería</h4><p>Resta la cantidad del stock. Si no alcanza, el ajuste no se registra.</p></article>
+    <article><h4>Conté el stock</h4><p>El stock queda en la cantidad que contaste, sin sumar ni restar.</p></article>
+</div>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>Si la mercadería llegó por una orden de compra, registrala con <strong>«Recibir mercadería»</strong> en la orden, no con un ajuste. Si hacés las dos cosas, entra dos veces.</span>
+</p>
+<p class="lp-nota">Cada ajuste queda registrado con tu usuario. En los productos con número de serie, el ajuste cambia la cantidad pero no carga ni da de baja unidades: eso se hace en «Stock y unidades».</p>
+
+<h3>Ver los movimientos</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>De un producto:</strong> en su panel, abrí <strong>«Últimos movimientos de stock»</strong>. <strong>«Ver todos los movimientos»</strong> muestra la historia completa, con quién hizo cada uno, y se puede imprimir con <strong>«Imprimir / PDF»</strong>.</li>
+    <li><strong>De todos los productos:</strong> la pestaña <strong>Movimientos</strong>.</li>
+</ul>

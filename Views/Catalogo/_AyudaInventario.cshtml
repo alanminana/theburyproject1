@@ -1,0 +1,4 @@
+@* Ayuda «¿Cómo funciona?» de Inventario (todas las pestañas de /Catalogo): las guías de Inventario del centro de ayuda que el usuario puede ver. *@
+<partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-inventario", "¿Cómo funciona Inventario?",
+    [new("buscar-un-producto", "Buscar"), new("cargar-un-producto", "Cargar un producto"), new("ajustar-stock", "Stock"),
+     new("alertas-de-stock", "Alertas"), new("aumentar-precios", "Aumentar precios")]))" />
