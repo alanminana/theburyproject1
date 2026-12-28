@@ -436,7 +436,7 @@
         }
     }
 
-    var _validacion = ProductoModalFormUtils.bindValidation(VAL_BOX_ID, VAL_TXT_ID, {});
+    var _validacion = ProductoModalFormUtils.bindValidation(VAL_BOX_ID, VAL_TXT_ID, { scrollIntoView: true });
     function showValidation(text) { _validacion.showValidation(text); }
     function hideValidation() { _validacion.hideValidation(); }
 

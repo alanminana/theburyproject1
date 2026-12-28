@@ -87,6 +87,12 @@
     font-size: var(--erp-fs-lectura);
 }
 
+/* El script de validación alterna `hidden` y `flex`: el título va arriba y el mensaje debajo, no en el mismo renglón. */
+.prod-form__resumen {
+    flex-direction: column;
+    gap: .125rem;
+}
+
 .prod-form__resumen.hidden {
     display: none;
 }
