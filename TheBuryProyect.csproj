@@ -63,4 +63,38 @@
     <PackageReference Include="QuestPDF" Version="2026.2.4" />
   </ItemGroup>
 
+  <!-- Versión visible del ERP (pie del menú lateral, Helpers/VersionErp.cs): el commit con el que se compila y su fecha, como
+       «<commit> <fecha unix>». Fuente, en orden: version-erp.txt cuando ya trae los datos (lo completan git archive, que usa
+       scripts/install/actualizar.sh, y el Dockerfile con ERP_VERSION, que pasa install.sh); si no, el repositorio, cuando se
+       compila en un clon o un worktree. Sin ninguna de las dos el ERP dice «Versión sin identificar». -->
+  <Target Name="VersionErp" BeforeTargets="GetAssemblyAttributes">
+    <PropertyGroup>
+      <_VersionErpArchivo>$(MSBuildProjectDirectory)/version-erp.txt</_VersionErpArchivo>
+      <_VersionErpPatron>^[0-9a-f]{40} [0-9]+$</_VersionErpPatron>
+      <_VersionErp Condition="Exists('$(_VersionErpArchivo)')">$([System.IO.File]::ReadAllText('$(_VersionErpArchivo)').Trim())</_VersionErp>
+      <!-- Exec corre con cmd en Windows (el % va doble) y con sh en Linux. %25 es el % escapado de MSBuild. -->
+      <_VersionErpFormato Condition="'$(OS)' == 'Windows_NT'">%25%25H %25%25ct</_VersionErpFormato>
+      <_VersionErpFormato Condition="'$(OS)' != 'Windows_NT'">%25H %25ct</_VersionErpFormato>
+    </PropertyGroup>
+    <Exec Condition="!$([System.Text.RegularExpressions.Regex]::IsMatch('$(_VersionErp)', '$(_VersionErpPatron)')) And Exists('$(MSBuildProjectDirectory)/.git')"
+          Command="git log -1 --format=&quot;$(_VersionErpFormato)&quot;" WorkingDirectory="$(MSBuildProjectDirectory)"
+          ConsoleToMSBuild="true" IgnoreExitCode="true" IgnoreStandardErrorWarningFormat="true" EchoOff="true"
+          StandardOutputImportance="low" StandardErrorImportance="low">
+      <Output TaskParameter="ConsoleOutput" PropertyName="_VersionErpGit" />
+    </Exec>
+    <PropertyGroup Condition="'$(_VersionErpGit)' != ''">
+      <_VersionErp>$(_VersionErpGit.Trim())</_VersionErp>
+    </PropertyGroup>
+    <ItemGroup Condition="$([System.Text.RegularExpressions.Regex]::IsMatch('$(_VersionErp)', '$(_VersionErpPatron)'))">
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>ErpCommit</_Parameter1>
+        <_Parameter2>$(_VersionErp.Substring(0, 40))</_Parameter2>
+      </AssemblyAttribute>
+      <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+        <_Parameter1>ErpCommitUnix</_Parameter1>
+        <_Parameter2>$(_VersionErp.Substring(41))</_Parameter2>
+      </AssemblyAttribute>
+    </ItemGroup>
+  </Target>
+
 </Project>

@@ -49,6 +49,17 @@ public class LayoutUiContractTests
     }
 
     [Fact]
+    public void Layout_MuestraLaVersionAlPieDelMenuLateral()
+    {
+        var layout = ReadLayout();
+        var version = layout.IndexOf("data-version-erp>@VersionErp.Texto(Reloj.ZonaComercial)</p>", StringComparison.Ordinal);
+
+        Assert.True(version > layout.IndexOf("</nav>", layout.IndexOf("<aside id=\"sidebar\"", StringComparison.Ordinal), StringComparison.Ordinal),
+            "la versión va después del menú");
+        Assert.True(version < layout.IndexOf("</aside>", StringComparison.Ordinal), "la versión va dentro de la barra lateral");
+    }
+
+    [Fact]
     public void Layout_TieneHeader()
     {
         var layout = ReadLayout();

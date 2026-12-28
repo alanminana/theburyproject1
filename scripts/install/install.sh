@@ -268,7 +268,10 @@ build_image() {
     return 0
   fi
   log INFO "construyendo imagen $IMAGE (la primera vez tarda varios minutos)"
-  docker build -t "$IMAGE" "$REPO_DIR" || die $EX_IMAGE "docker build fallo"
+  # Versión visible del ERP («<commit> <fecha unix>», ver el Dockerfile): el contexto no lleva .git
+  local version
+  version=$(git -C "$REPO_DIR" log -1 --format='%H %ct' 2>/dev/null || true)
+  docker build --build-arg "ERP_VERSION=$version" -t "$IMAGE" "$REPO_DIR" || die $EX_IMAGE "docker build fallo"
 }
 
 # ---------------------------------------------------------------- Caddy

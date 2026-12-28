@@ -52,3 +52,6 @@ Caddyfile   text eol=lf
 *.hujson         text eol=lf
 .env.example     text eol=lf
 *.env.example    text eol=lf
+
+# Versión visible del ERP (Helpers/VersionErp.cs): git archive (scripts/install/actualizar.sh) completa el commit y su fecha.
+version-erp.txt  text eol=lf export-subst

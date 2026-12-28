@@ -171,6 +171,9 @@
                 }
             </nav>
 
+            @* Versión del ERP: fecha y código del commit compilado (Helpers/VersionErp.cs). Con el menú plegado no se ve, como las etiquetas. *@
+            <p class="px-6 py-3 text-[13px] text-slate-400 sidebar-label" data-version-erp>@VersionErp.Texto(Reloj.ZonaComercial)</p>
+
             <!-- Collapse toggle desktop -->
             <div class="hidden lg:flex p-3 border-t border-slate-700 justify-center">
                 <button id="collapseSidebar" type="button"
