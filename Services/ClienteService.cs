@@ -376,6 +376,28 @@ namespace TheBuryProject.Services
             return clienteExistente;
         }
 
+        public async Task CorregirUbicacionAsync(Cliente cliente)
+        {
+            var existente = await _context.Clientes.FirstOrDefaultAsync(c => c.Id == cliente.Id && !c.IsDeleted)
+                ?? throw new InvalidOperationException("Cliente no encontrado.");
+
+            existente.Localidad = cliente.Localidad;
+            existente.Provincia = cliente.Provincia;
+            existente.UpdatedAt = DateTime.UtcNow;
+            if (cliente.RowVersion != null)
+                _context.Entry(existente).Property("RowVersion").OriginalValue = cliente.RowVersion;
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException ex)
+            {
+                _logger.LogWarning(ex, "Conflicto de concurrencia al corregir la ubicación del cliente {ClienteId}", cliente.Id);
+                throw new InvalidOperationException("Conflicto de concurrencia: el cliente fue modificado por otro usuario. Recargá e intentá nuevamente.");
+            }
+        }
+
         private static string? NormalizeOptionalDigits(string? value)
         {
             if (string.IsNullOrWhiteSpace(value))

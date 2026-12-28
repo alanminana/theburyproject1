@@ -4,6 +4,7 @@ using TheBuryProject.Filters;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.CalidadDatos;
+using TheBuryProject.Services.Geografia;
 using TheBuryProject.Services.Planillas;
 using TheBuryProject.ViewModels;
 
@@ -23,12 +24,16 @@ namespace TheBuryProject.Controllers
 
         private readonly CalidadDatosService _calidad;
         private readonly CorreccionCsvService _correccion;
+        private readonly ICatalogoGeograficoService _geografia;
         private readonly ILogger<CalidadDatosController> _logger;
 
-        public CalidadDatosController(CalidadDatosService calidad, CorreccionCsvService correccion, ILogger<CalidadDatosController> logger)
+        public CalidadDatosController(
+            CalidadDatosService calidad, CorreccionCsvService correccion, ICatalogoGeograficoService geografia,
+            ILogger<CalidadDatosController> logger)
         {
             _calidad = calidad;
             _correccion = correccion;
+            _geografia = geografia;
             _logger = logger;
         }
 
@@ -210,6 +215,39 @@ namespace TheBuryProject.Controllers
                 TempData["Error"] = "No se pudo terminar la revisión. Lo revisado hasta el error quedó guardado; probá de nuevo.";
             }
             return RedirectToAction(nameof(Index), new { Entidad = entidad });
+        }
+
+        /// <summary>
+        /// Q-44: prepara la corrección automática de las localidades de los clientes con la lista oficial y abre su vista previa.
+        /// No cambia ningún cliente: se aplica desde la vista previa, como una planilla.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "calidaddatos", Accion = "correct")]
+        public async Task<IActionResult> CorregirLocalidades(CancellationToken ct = default)
+        {
+            if (!PuedeEditar(EntidadMaestra.Cliente))
+                return Forbid();
+            var (loteId, error) = await _correccion.PrepararCorreccionLocalidadesAsync(
+                User.Identity?.Name, Permisos(EntidadMaestra.Cliente), ct);
+            if (loteId == null)
+            {
+                TempData["Error"] = error;
+                return RedirectToAction(nameof(Index), new { Entidad = EntidadMaestra.Cliente });
+            }
+            return RedirectToAction(nameof(Correccion), new { id = loteId });
+        }
+
+        /// <summary>Descarga ahora la lista oficial de provincias y localidades (la tarea programada lo hace cada 30 días).</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "calidaddatos", Accion = "revalidate")]
+        public async Task<IActionResult> ActualizarLocalidades(CancellationToken ct = default)
+        {
+            var resultado = await _geografia.ActualizarAsync(
+                DisparadorActualizacionCatalogo.Usuario, User.Identity?.Name ?? "Usuario", ct);
+            TempData[resultado.Exitoso ? "Success" : "Error"] = resultado.Mensaje;
+            return RedirectToAction(nameof(Index), new { Entidad = EntidadMaestra.Cliente });
         }
 
         private static FiltroCalidadDatos Validado(FiltroCalidadDatos filtro)

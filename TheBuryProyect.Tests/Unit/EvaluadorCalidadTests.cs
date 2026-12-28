@@ -2,6 +2,7 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.CalidadDatos;
+using TheBuryProject.Tests.Helpers;
 
 namespace TheBuryProject.Tests.Unit;
 
@@ -93,6 +94,69 @@ public class EvaluadorCalidadTests
         var c = ClienteCompleto();
         c.Provincia = "cordoba";
         Assert.DoesNotContain("CLI-PROV-DESCONOCIDA", Reglas(EvaluadorCalidad.Cliente(c, new ContextoEvaluacion())));
+    }
+
+    // ---- Q-44: localidad y provincia contra la lista oficial ----
+
+    private static HallazgoCalidad? Ubicacion(string? localidad, string? provincia, bool conLista = true)
+    {
+        var c = ClienteCompleto();
+        c.Localidad = localidad;
+        c.Provincia = provincia;
+        var ctx = new ContextoEvaluacion { Geografia = conLista ? CatalogoGeograficoPrueba.Catalogo() : null };
+        return EvaluadorCalidad.Cliente(c, ctx).SingleOrDefault(h => h.Regla.StartsWith("CLI-LOC-") || h.Regla == "CLI-PROV-DESCONOCIDA");
+    }
+
+    [Fact]
+    public void Localidad_EscritaComoEnLaLista_NoTieneHallazgos()
+    {
+        Assert.Null(Ubicacion("San Miguel del Monte", "Buenos Aires"));
+        Assert.Null(Ubicacion("Palermo", "CABA"));
+    }
+
+    [Fact]
+    public void Localidad_EscritaDistinto_EsUnAvisoConElNombreOficial()
+    {
+        var h = Ubicacion("SAN MIGUEL DEL MONTE", "Buenos Aires");
+
+        Assert.Equal("CLI-LOC-ESCRITURA", h?.Regla);
+        Assert.Equal("Localidad", h?.Campo);
+        Assert.Contains("«San Miguel del Monte»", h?.Detalle);
+    }
+
+    [Theory]
+    [InlineData("MONTE", "Buenos Aires", "partido")]
+    [InlineData("Palermo", "Buenos Aires", "Ciudad Autónoma de Buenos Aires")]
+    [InlineData("Udaondo", "Buenos Aires", "lista oficial de Buenos Aires")]
+    [InlineData("Concepción", null, "más de una provincia")]
+    public void Localidad_QueNoFiguraAsi_EsParaRevisar_SinRepetirLoCargado(string localidad, string? provincia, string detalle)
+    {
+        var h = Ubicacion(localidad, provincia);
+
+        Assert.Equal("CLI-LOC-NO-OFICIAL", h?.Regla);
+        Assert.Contains(detalle, h?.Detalle);
+        Assert.DoesNotContain(localidad, h?.Detalle ?? "", StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void SinLista_LasReglasDeLocalidadNoOpinan()
+    {
+        Assert.Null(Ubicacion("SAN MIGUEL DEL MONTE", "Buenos Aires", conLista: false));
+        Assert.Null(Ubicacion("Godoy Cruz", "Mendoza"));
+        // Una localidad única en el país sin provincia se corrige sola: no es un hallazgo.
+        Assert.Null(Ubicacion("Lobos", null));
+    }
+
+    [Theory]
+    [InlineData("CABA", false)]
+    [InlineData("Capital Federal", false)]
+    [InlineData("Tierra del Fuego", false)]
+    [InlineData("Narnia", true)]
+    public void Provincia_ConOtroNombreConocido_NoEsDesconocida(string provincia, bool desconocida)
+    {
+        var c = ClienteCompleto();
+        c.Provincia = provincia;
+        Assert.Equal(desconocida, Reglas(EvaluadorCalidad.Cliente(c, new ContextoEvaluacion())).Contains("CLI-PROV-DESCONOCIDA"));
     }
 
     [Fact]

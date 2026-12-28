@@ -2,6 +2,7 @@
 @using Microsoft.AspNetCore.WebUtilities
 @using TheBuryProject.Models.Enums
 @using TheBuryProject.Services.CalidadDatos
+@inject TheBuryProject.Services.Geografia.ICatalogoGeograficoService CatalogoGeografico
 @* Pestañas por maestro, tabla y páginas. Se dibuja con la pantalla y se vuelve a pedir sola al buscar (?parcial=true). *@
 @{
     var f = Model.Filtro;
@@ -48,6 +49,12 @@
     var puedeDescargar = User.TienePermiso("calidaddatos", "export");
     var puedeCorregir = !resueltas && User.TienePermiso("calidaddatos", "correct") && User.TienePermiso(moduloEdicion, accionEdicion)
         && CalidadDatosUi.PuedeVer(User, f.Entidad);
+
+    // Clientes: estado de la lista oficial de localidades, corrección automática con esa lista y descarga a pedido.
+    var puedeActualizarLista = User.TienePermiso("calidaddatos", "revalidate");
+    var conLista = f.Entidad == EntidadMaestra.Cliente && !resueltas && (puedeCorregir || puedeActualizarLista);
+    var lista = conLista ? await CatalogoGeografico.ObtenerEstadoAsync() : null;
+    var listaDescargada = lista is { Revision: not null, CantidadLocalidades: > 0 };
 }
 
 <div id="calidad-resultados">
@@ -81,6 +88,55 @@
             </div>
         }
     </div>
+
+    @if (lista != null)
+    {
+        <div class="calidad-lista-oficial" role="group" aria-labelledby="calidad-lista-oficial-estado">
+            <p id="calidad-lista-oficial-estado" class="calidad-lista-oficial__estado">
+                <span class="material-symbols-outlined" aria-hidden="true">location_on</span>
+                <span>
+                    @if (listaDescargada)
+                    {
+                        @:Lista oficial de localidades: @lista.CantidadLocalidades.ToString("N0")@(lista.UltimaActualizacionUtc is { } actualizada ? $", al día el {Reloj.UtcAComercial(actualizada):dd/MM/yyyy}" : "").
+                    }
+                    else
+                    {
+                        @:La lista oficial de localidades todavía no se descargó: se pueden escribir a mano.
+                    }
+                    @if (lista.UltimoResultado == ResultadoActualizacionCatalogo.Error && !string.IsNullOrEmpty(lista.UltimoMensaje))
+                    {
+                        <span class="calidad-lista-oficial__error">Último intento sin éxito: @lista.UltimoMensaje</span>
+                    }
+                </span>
+            </p>
+            <div class="calidad-herramientas">
+                @if (puedeCorregir && listaDescargada)
+                {
+                    <form asp-action="CorregirLocalidades" method="post" data-prevent-double-submit data-confirm-tone="primary"
+                          data-confirm-title="Corregir localidades"
+                          data-confirm-label="Preparar la vista previa"
+                          data-confirm="Se buscan los clientes con la localidad o la provincia escrita distinto que en la lista oficial. Primero ves qué cambia; no se modifica ningún cliente hasta que lo apliques.">
+                        <button type="submit" class="btn-erp-secondary">
+                            <span class="material-symbols-outlined" aria-hidden="true">auto_fix_high</span>
+                            Corregir localidades con la lista oficial
+                        </button>
+                    </form>
+                }
+                @if (puedeActualizarLista)
+                {
+                    <form asp-action="ActualizarLocalidades" method="post" data-prevent-double-submit data-confirm-tone="primary"
+                          data-confirm-title="Actualizar la lista oficial"
+                          data-confirm-label="Actualizar"
+                          data-confirm="Se descarga la lista oficial de provincias y localidades del Estado (datos.gob.ar). Tarda unos segundos y no cambia ningún cliente. El sistema ya la actualiza solo una vez por mes.">
+                        <button type="submit" class="btn-erp-ghost">
+                            <span class="material-symbols-outlined" aria-hidden="true">sync</span>
+                            Actualizar la lista
+                        </button>
+                    </form>
+                }
+            </div>
+        </div>
+    }
 
     <p id="calidad-conteo" class="@(filtrado || resueltas ? "erp-listado__aplicados" : "sr-only")" role="status">
         <span>

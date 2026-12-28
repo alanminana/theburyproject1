@@ -17,7 +17,7 @@
     string Motivo(AccionImportacionItem accion) => accion switch
     {
         AccionImportacionItem.Modificar => "No se llegó a aplicar",
-        AccionImportacionItem.ConflictoVersion => "Cambió después de descargar",
+        AccionImportacionItem.ConflictoVersion => Model.Automatica ? "Cambió después de preparar la corrección" : "Cambió después de descargar",
         AccionImportacionItem.NoEncontrado => "Ya no existe",
         _ => "Con errores",
     };
@@ -45,7 +45,10 @@
                         <tr>
                             <td data-col="numero">
                                 <span class="erp-listado__cliente">@fila.Nombre</span>
-                                <span class="erp-listado__dato">Fila @fila.Fila</span>
+                                @if (!Model.Automatica)
+                                {
+                                    <span class="erp-listado__dato">Fila @fila.Fila</span>
+                                }
                             </td>
                             <td data-col="problemas">
                                 <ul class="planilla-cambios">
@@ -119,7 +122,10 @@
                                 else
                                 {
                                     <span class="erp-listado__cliente">@fila.Nombre</span>
-                                    <span class="erp-listado__dato">Fila @fila.Fila</span>
+                                    @if (!Model.Automatica)
+                                    {
+                                        <span class="erp-listado__dato">Fila @fila.Fila</span>
+                                    }
                                 }
                             </td>
                             <td data-col="estado"><span class="badge-erp badge-erp-danger">@Motivo(fila.Accion)</span></td>

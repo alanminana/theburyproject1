@@ -648,6 +648,7 @@ public sealed class CotizacionControllerUiTests
         public Task<Cliente?> GetByIdAsync(int id) => Task.FromResult<Cliente?>(null);
         public Task<Cliente> CreateAsync(Cliente cliente) => Task.FromResult(cliente);
         public Task<Cliente> UpdateAsync(Cliente cliente) => Task.FromResult(cliente);
+        public Task CorregirUbicacionAsync(Cliente cliente) => Task.CompletedTask;
         public Task<bool> DeleteAsync(int id) => Task.FromResult(false);
         public Task<string?> ObtenerMotivoBloqueoBajaAsync(int id) => Task.FromResult<string?>(null);
         public Task<IEnumerable<Cliente>> SearchAsync(string? searchTerm = null, string? tipoDocumento = null, bool? soloActivos = null, bool? conCreditosActivos = null, decimal? puntajeMinimo = null, string? orderBy = null, string? orderDirection = null, string? nivelRiesgo = null) => Task.FromResult<IEnumerable<Cliente>>(Array.Empty<Cliente>());

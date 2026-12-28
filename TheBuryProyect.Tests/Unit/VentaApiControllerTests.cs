@@ -1094,6 +1094,7 @@ public class VentaApiControllerTests
         public Task<Cliente?> GetByIdAsync(int id) => throw new NotImplementedException();
         public Task<Cliente> CreateAsync(Cliente cliente) => throw new NotImplementedException();
         public Task<Cliente> UpdateAsync(Cliente cliente) => throw new NotImplementedException();
+        public Task CorregirUbicacionAsync(Cliente cliente) => throw new NotImplementedException();
         public Task<bool> DeleteAsync(int id) => throw new NotImplementedException();
         public Task<string?> ObtenerMotivoBloqueoBajaAsync(int id) => Task.FromResult<string?>(null);
         public Task<IEnumerable<Cliente>> SearchAsync(string? searchTerm = null, string? tipoDocumento = null, bool? soloActivos = null, bool? conCreditosActivos = null, decimal? puntajeMinimo = null, string? orderBy = null, string? orderDirection = null, string? nivelRiesgo = null) => Task.FromResult<IEnumerable<Cliente>>(Clientes);

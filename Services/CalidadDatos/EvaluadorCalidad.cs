@@ -3,6 +3,7 @@ using System.Globalization;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Geografia;
 using TheBuryProject.Validation;
 
 namespace TheBuryProject.Services.CalidadDatos
@@ -21,6 +22,9 @@ namespace TheBuryProject.Services.CalidadDatos
         public HashSet<int> CodigoBarrasDuplicado { get; } = new();
         public Dictionary<int, List<string>> CodigosBarrasPorProducto { get; } = new();
         public Dictionary<int, bool> CategoriaActivaPorId { get; } = new();
+
+        /// <summary>Lista oficial de provincias y localidades. Sin ella se usan solo las provincias sembradas.</summary>
+        public CatalogoGeografico? Geografia { get; set; }
     }
 
     /// <summary>
@@ -32,8 +36,6 @@ namespace TheBuryProject.Services.CalidadDatos
         private static readonly TelefonoArgentinoAttribute Telefono = new();
         private static readonly CodigoPostalArgentinoAttribute CodigoPostal = new();
         private static readonly EmailAddressAttribute Email = new();
-        private static readonly HashSet<string> Provincias =
-            DropdownConstants.Provincias.Select(TextoComparable).ToHashSet(StringComparer.Ordinal);
 
         private static readonly System.Text.RegularExpressions.Regex NumeroLargo =
             new(@"\d{5,}", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
@@ -42,10 +44,13 @@ namespace TheBuryProject.Services.CalidadDatos
         {
             if (ValoresProvisionales.EsDomicilioProvisional(c.Domicilio))
                 yield return new("CLI-DOM-PROVISIONAL", "Domicilio");
+            var geografia = ctx.Geografia ?? CatalogoGeografico.Inicial;
             if (string.IsNullOrWhiteSpace(c.Localidad))
                 yield return new("CLI-LOC-FALTANTE", "Localidad");
-            if (!string.IsNullOrWhiteSpace(c.Provincia) && !Provincias.Contains(TextoComparable(c.Provincia)))
+            if (!string.IsNullOrWhiteSpace(c.Provincia) && geografia.ResolverProvincia(c.Provincia) == null)
                 yield return new("CLI-PROV-DESCONOCIDA", "Provincia");
+            if (Localidad(geografia.Identificar(c.Localidad, c.Provincia)) is { } localidad)
+                yield return localidad;
             if (!string.IsNullOrWhiteSpace(c.CodigoPostal) && !Valido(CodigoPostal, c.CodigoPostal, c))
                 yield return new("CLI-CP-INVALIDO", "CodigoPostal");
 
@@ -136,6 +141,27 @@ namespace TheBuryProject.Services.CalidadDatos
             if (ctx.Duplicados.Contains(m.Id))
                 yield return new("MAR-NOMBRE-DUPLICADO", "Nombre");
         }
+
+        /// <summary>El detalle no repite lo cargado (puede ser un dato personal): dice qué hay en la lista oficial.</summary>
+        private static HallazgoCalidad? Localidad(IdentificacionLocalidad identificacion) => identificacion.Clasificacion switch
+        {
+            ClasificacionLocalidad.Escritura =>
+                new("CLI-LOC-ESCRITURA", "Localidad", $"En la lista oficial: «{identificacion.Localidad}»."),
+            ClasificacionLocalidad.Partido =>
+                new("CLI-LOC-NO-OFICIAL", "Localidad", "Es el nombre de un partido o departamento: elegí la localidad."),
+            ClasificacionLocalidad.OtraProvincia =>
+                new("CLI-LOC-NO-OFICIAL", "Localidad",
+                    $"No figura en {identificacion.Provincia}; figura en {identificacion.Detalle}. Revisá la provincia."),
+            ClasificacionLocalidad.SinCoincidencia =>
+                new("CLI-LOC-NO-OFICIAL", "Localidad", identificacion.Provincia == null
+                    ? "No figura en la lista oficial de localidades."
+                    : $"No figura en la lista oficial de {identificacion.Provincia}."),
+            ClasificacionLocalidad.Ambigua =>
+                new("CLI-LOC-NO-OFICIAL", "Localidad", identificacion.Provincia == null
+                    ? "Hay localidades con ese nombre en más de una provincia: elegila en el buscador."
+                    : "Coincide con más de una localidad: elegila en el buscador."),
+            _ => null
+        };
 
         /// <summary>Clave para comparar nombres: sin tildes, mayúsculas y espacios colapsados.</summary>
         public static string TextoComparable(string? texto)

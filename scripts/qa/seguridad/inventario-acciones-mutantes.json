@@ -529,6 +529,27 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "CalidadDatos.ActualizarLocalidades:POST",
+    "controller": "CalidadDatos",
+    "accion": "ActualizarLocalidades",
+    "verbo": "POST",
+    "ruta": "/CalidadDatos/ActualizarLocalidades",
+    "permisos": [
+      "calidaddatos.revalidate",
+      "calidaddatos.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "CalidadDatos.Aplicar:POST",
     "controller": "CalidadDatos",
     "accion": "Aplicar",
@@ -581,6 +602,27 @@
         "nombre": "entidad",
         "tipo": "EntidadMaestra",
         "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "CalidadDatos.CorregirLocalidades:POST",
+    "controller": "CalidadDatos",
+    "accion": "CorregirLocalidades",
+    "verbo": "POST",
+    "ruta": "/CalidadDatos/CorregirLocalidades",
+    "permisos": [
+      "calidaddatos.correct",
+      "calidaddatos.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
       }
     ],
     "excluidaPorDiseno": false

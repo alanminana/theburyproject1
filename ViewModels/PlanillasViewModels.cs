@@ -137,13 +137,15 @@ namespace TheBuryProject.ViewModels
     /// <summary>Las filas de una vista previa (o de su resultado): lo que cambia, lo que no se aplica y los avisos.</summary>
     /// <remarks>
     /// Pendiente o descartada: nada se aplicó y se muestra lo que la planilla cambiaría. Aplicada (o interrumpida): lo que se aplicó
-    /// de verdad, fila por fila; lo que no llegó a aplicarse va con lo que no se aplicó.
+    /// de verdad, fila por fila; lo que no llegó a aplicarse va con lo que no se aplicó. <paramref name="Automatica"/>: la armó el
+    /// sistema (corrección con la lista oficial de localidades), sin planilla: las filas no llevan número de fila.
     /// </remarks>
     public sealed record PlanillaFilasVista(
         EntidadMaestra Entidad,
         EstadoImportacionLote Estado,
         IReadOnlyList<FilaCorreccionVista> Filas,
-        bool SiempreConCalidad)
+        bool SiempreConCalidad,
+        bool Automatica = false)
     {
         public bool Pendiente => Estado == EstadoImportacionLote.Simulado;
         public bool Descartada => Estado == EstadoImportacionLote.Descartado;

@@ -87,6 +87,12 @@ namespace TheBuryProject.Services.CalidadDatos
         /// de otra anterior de la misma fila (la subcategoría, de la categoría nueva).
         /// </summary>
         public IReadOnlyList<CambioCampo> CambiosFila { get; set; } = [];
+
+        /// <summary>
+        /// Corrección automática con la lista oficial de localidades: guarda solo la ubicación y no cuenta como revisión de los
+        /// datos del cliente (no reinicia su aviso periódico).
+        /// </summary>
+        public bool SoloUbicacion { get; set; }
     }
 
     /// <summary>
@@ -158,6 +164,10 @@ namespace TheBuryProject.Services.CalidadDatos
 
         /// <summary>Guarda la entidad ya modificada con el servicio del maestro.</summary>
         public abstract Task GuardarAsync(IServiceProvider servicios, AuditableEntity entidad);
+
+        /// <summary>Como <see cref="GuardarAsync(IServiceProvider, AuditableEntity)"/>, con lo que el contexto pida del guardado.</summary>
+        public virtual Task GuardarAsync(IServiceProvider servicios, AuditableEntity entidad, ContextoCorreccion ctx) =>
+            GuardarAsync(servicios, entidad);
 
         /// <summary>Lo que las reglas encontrarían en la entidad (para la vista previa).</summary>
         public abstract IEnumerable<HallazgoCalidad> Evaluar(AuditableEntity entidad, ContextoEvaluacion ctx);
@@ -326,8 +336,8 @@ namespace TheBuryProject.Services.CalidadDatos
             new("Apellido", "Apellido", TipoCampoCorreccion.Texto, Ayuda: "Solo letras."),
             new("Nombre", "Nombre", TipoCampoCorreccion.Texto, Ayuda: "Solo letras."),
             new("Domicilio", "Domicilio", TipoCampoCorreccion.Texto, Ayuda: "Calle y número."),
-            new("Localidad", "Localidad", TipoCampoCorreccion.Texto),
-            new("Provincia", "Provincia", TipoCampoCorreccion.Texto, Ayuda: "Por ejemplo: Buenos Aires, CABA, Córdoba, Santa Fe."),
+            new("Localidad", "Localidad", TipoCampoCorreccion.Texto, Ayuda: "Como en la lista oficial, por ejemplo San Miguel del Monte."),
+            new("Provincia", "Provincia", TipoCampoCorreccion.Texto, Ayuda: "Por ejemplo: Buenos Aires, Ciudad Autónoma de Buenos Aires, Córdoba, Santa Fe."),
             new("CodigoPostal", "Código postal", TipoCampoCorreccion.Numero, Ayuda: "Cuatro números o el código nuevo (por ejemplo B1638)."),
             new("Telefono", "Teléfono", TipoCampoCorreccion.Numero, Ayuda: "Con código de área, por ejemplo 011 4567-8900."),
             new("TelefonoAlternativo", "Teléfono alternativo", TipoCampoCorreccion.Numero),
@@ -454,6 +464,11 @@ namespace TheBuryProject.Services.CalidadDatos
         public override Task GuardarAsync(IServiceProvider servicios, AuditableEntity entidad) =>
             servicios.GetRequiredService<IClienteService>().UpdateAsync((Cliente)entidad);
 
+        public override Task GuardarAsync(IServiceProvider servicios, AuditableEntity entidad, ContextoCorreccion ctx) =>
+            ctx.SoloUbicacion
+                ? servicios.GetRequiredService<IClienteService>().CorregirUbicacionAsync((Cliente)entidad)
+                : GuardarAsync(servicios, entidad);
+
         public override IEnumerable<HallazgoCalidad> Evaluar(AuditableEntity entidad, ContextoEvaluacion ctx) =>
             EvaluadorCalidad.Cliente((Cliente)entidad, ctx);
     }
@@ -482,7 +497,7 @@ namespace TheBuryProject.Services.CalidadDatos
             new("Email", "Email", TipoCampoCorreccion.Email),
             new("Direccion", "Dirección", TipoCampoCorreccion.Texto),
             new("Ciudad", "Ciudad", TipoCampoCorreccion.Texto),
-            new("Provincia", "Provincia", TipoCampoCorreccion.Texto, Ayuda: "Por ejemplo: Buenos Aires, CABA, Córdoba, Santa Fe."),
+            new("Provincia", "Provincia", TipoCampoCorreccion.Texto, Ayuda: "Por ejemplo: Buenos Aires, Ciudad Autónoma de Buenos Aires, Córdoba, Santa Fe."),
             new("CodigoPostal", "Código postal", TipoCampoCorreccion.Numero),
             new("Contacto", "Contacto", TipoCampoCorreccion.Texto, Ayuda: "Nombre de la persona de contacto."),
             new("Aclaraciones", "Aclaraciones", TipoCampoCorreccion.Texto, Ayuda: "Hasta 2.000 caracteres."),
