@@ -34,7 +34,7 @@
                 @* Sin productos.view el catálogo responde «Acceso denegado»: la miga vuelve al listado propio. *@
                 @if (User.TienePermiso("productos", "view"))
                 {
-                    <a asp-controller="Catalogo" asp-action="Index" class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Inventario</a>
+                    <a asp-controller="Catalogo" asp-action="Index" data-volver-lista class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Inventario</a>
                 }
                 else
                 {

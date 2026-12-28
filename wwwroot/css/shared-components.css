@@ -801,6 +801,29 @@ input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) 
     flex-shrink: 0;
 }
 
+/* «Cerrar» de los avisos de error y advertencia, que no se cierran solos (shared-ui.js, decisión A-2). */
+.alert-erp__cerrar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    margin: -.5rem -.5rem -.5rem auto;
+    color: inherit;
+    border-radius: .5rem;
+    cursor: pointer;
+}
+
+.alert-erp__cerrar:hover {
+    background: color-mix(in srgb, currentColor 14%, transparent);
+}
+
+.alert-erp__cerrar:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
 .alert-erp-success {
     background-color: color-mix(in srgb, var(--pal-success-500) 10%, transparent);
     color: var(--pal-success-400);

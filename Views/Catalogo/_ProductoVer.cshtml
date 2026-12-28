@@ -1,0 +1,182 @@
+@* Panel «Producto» en modo Ver (rediseño de Inventario, S-01). Un clic en el nombre de la fila lo abre sin salir de la
+   lista. Cada bloque aparece solo con el permiso de lo que muestra (§9.0): nadie ve acá un dato que la lista no le muestre
+   ya, y ningún bloque pide algo que el servidor le vaya a rechazar. Los datos los trae producto-ver-panel.js. *@
+@{
+    var puedeEditar = User.TienePermiso("productos", "edit");
+    var puedeCambiarPrecio = puedeEditar && User.TienePermiso("precios", "apply");
+    var puedeAjustar = User.PuedeAjustarStock();
+    var veMovimientos = User.TienePermiso("movimientos", "view");
+    var veCambiosPrecio = User.TienePermiso("precios", "view");
+    var puedeRevertir = User.TienePermiso("precios", "revert");
+}
+<dialog id="modal-ver-producto" class="inv-drawer prod-form prod-ver" aria-labelledby="prod-ver-titulo"
+        data-revertir="@(puedeRevertir ? "true" : "false")">
+    <div class="inv-drawer__panel">
+        <header class="inv-drawer__header">
+            <div class="prod-form__encabezado">
+                <h2 id="prod-ver-titulo" data-prod-ver="nombre">Producto</h2>
+                <p data-prod-ver="subtitulo"></p>
+            </div>
+            <button type="button" class="inv-icon-btn" data-prod-ver-cerrar aria-label="Cerrar">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+        </header>
+
+        <div class="prod-form__cuerpo">
+            <p class="inv-empty" data-prod-ver-cargando>Cargando el producto…</p>
+            <p class="inv-aviso inv-aviso--error" data-prod-ver-error role="alert" hidden>
+                No se pudo cargar el producto. Cerrá el panel y volvé a intentarlo.
+            </p>
+
+            <div class="prod-ver__contenido" data-prod-ver-contenido hidden>
+                <dl class="prod-ver__claves">
+                    <div class="prod-ver__clave">
+                        <dt>Se cobra</dt>
+                        <dd>
+                            <strong class="prod-ver__importe" data-prod-ver="precio"></strong>
+                            <span class="prod-ver__nota" data-prod-ver="precio-origen"></span>
+                        </dd>
+                    </div>
+                    <div class="prod-ver__clave">
+                        <dt>Stock</dt>
+                        <dd>
+                            <strong class="prod-ver__importe" data-prod-ver="stock"></strong>
+                            <span class="prod-ver__nota" data-prod-ver="stock-minimo"></span>
+                        </dd>
+                    </div>
+                    <div class="prod-ver__clave">
+                        <dt>Margen</dt>
+                        <dd><strong class="prod-ver__importe" data-prod-ver="margen"></strong></dd>
+                    </div>
+                    <div class="prod-ver__clave">
+                        <dt>Comisión del vendedor</dt>
+                        <dd><strong class="prod-ver__importe" data-prod-ver="comision"></strong></dd>
+                    </div>
+                </dl>
+
+                @if (puedeEditar || puedeAjustar)
+                {
+                    <div class="prod-ver__acciones">
+                        @if (puedeEditar)
+                        {
+                            <button type="button" class="inv-btn inv-btn--primary" data-prod-ver-accion="editar">
+                                <span class="material-symbols-outlined" aria-hidden="true">edit</span> Editar
+                            </button>
+                        }
+                        @if (puedeCambiarPrecio)
+                        {
+                            <button type="button" class="inv-btn inv-btn--ghost" data-prod-ver-accion="precio">
+                                <span class="material-symbols-outlined" aria-hidden="true">sell</span> Cambiar precio
+                            </button>
+                        }
+                        @if (puedeAjustar)
+                        {
+                            <button type="button" class="inv-btn inv-btn--ghost" data-prod-ver-accion="stock">
+                                <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span> Ajustar stock
+                            </button>
+                        }
+                    </div>
+                }
+
+                <section class="erp-seccion erp-plegables prod-form__plegables" aria-label="Más datos del producto">
+                    <details data-prod-ver-seccion="datos">
+                        <summary>
+                            Descripción y características
+                            <span class="erp-seccion__resumen" data-prod-ver="resumen-datos"></span>
+                        </summary>
+                        <div class="prod-form__plegable">
+                            <p class="prod-ver__descripcion" data-prod-ver="descripcion"></p>
+                            <dl class="inv-datos" data-prod-ver="caracteristicas"></dl>
+                        </div>
+                    </details>
+
+                    @if (puedeEditar)
+                    {
+                        <details data-prod-ver-seccion="costo">
+                            <summary>
+                                Costo
+                                <span class="erp-seccion__resumen" data-prod-ver="resumen-costo"></span>
+                            </summary>
+                            <div class="prod-form__plegable">
+                                <dl class="inv-datos" data-prod-ver="costos"></dl>
+                            </div>
+                        </details>
+                    }
+
+                    <details data-prod-ver-seccion="cuotas">
+                        <summary>
+                            Cuotas y crédito personal
+                            <span class="erp-seccion__resumen" data-prod-ver="resumen-cuotas"></span>
+                        </summary>
+                        <div class="prod-form__plegable">
+                            <dl class="inv-datos" data-prod-ver="cuotas"></dl>
+                        </div>
+                    </details>
+
+                    @if (veMovimientos)
+                    {
+                        <details data-prod-ver-seccion="movimientos">
+                            <summary>Últimos movimientos de stock</summary>
+                            <div class="prod-form__plegable">
+                                <p class="inv-campo__ayuda" data-prod-ver="movimientos-estado" aria-live="polite"></p>
+                                <div class="inv-table-wrap" data-prod-ver="movimientos-tabla" hidden>
+                                    <table class="inv-table inv-table--apilable">
+                                        <caption class="sr-only">Últimos movimientos de stock del producto</caption>
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Fecha</th>
+                                                <th scope="col">Movimiento</th>
+                                                <th scope="col" class="inv-col-num">Cantidad</th>
+                                                <th scope="col" class="inv-col-num">Quedó en</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody data-prod-ver="movimientos"></tbody>
+                                    </table>
+                                </div>
+                                <p><a class="inv-link" data-prod-ver="kardex" href="#">Ver todos los movimientos</a></p>
+                            </div>
+                        </details>
+                    }
+
+                    @if (veCambiosPrecio)
+                    {
+                        @* Los ids son los que usa historial-precio-modal.js (cargar): la tabla, la reversión y su confirmación
+                           son las de siempre. *@
+                        <details data-prod-ver-seccion="precios">
+                            <summary>
+                                Cambios de precio
+                                <span class="erp-seccion__resumen" id="historial-precio-count"></span>
+                            </summary>
+                            <div class="prod-form__plegable">
+                                <div id="historial-precio-feedback" aria-live="polite" aria-atomic="true" class="hidden"></div>
+                                <div id="historial-precio-tabla" class="inv-table-wrap" tabindex="0" role="region" aria-label="Cambios de precio" hidden>
+                                    <table class="inv-table inv-table--apilable">
+                                        <thead>
+                                            <tr>
+                                                <th scope="col">Fecha</th>
+                                                <th scope="col">Motivo y usuario</th>
+                                                <th scope="col" class="inv-col-num">Precio anterior</th>
+                                                <th scope="col" class="inv-col-num">Precio nuevo</th>
+                                                <th scope="col" class="inv-col-num">Variación</th>
+                                                <th scope="col" class="inv-col-actions"><span class="sr-only">Acción</span></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="historial-precio-tbody"></tbody>
+                                    </table>
+                                </div>
+                                <p id="historial-precio-loading" class="inv-campo__ayuda hidden" aria-live="polite">Cargando los cambios de precio…</p>
+                                <p id="historial-precio-empty" class="inv-campo__ayuda hidden">Este producto no tuvo cambios de precio.</p>
+                            </div>
+                        </details>
+                    }
+                </section>
+
+                <p class="prod-ver__ficha">
+                    <a class="inv-link" data-prod-ver="ficha" href="#">
+                        <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span> Stock y unidades del producto
+                    </a>
+                </p>
+            </div>
+        </div>
+    </div>
+</dialog>

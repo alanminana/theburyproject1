@@ -97,12 +97,17 @@ public class CategoriaCatalogoContractTests
     public void LasSeccionesSonNavegacionConLaActualMarcadaPorElServidor()
     {
         // Una URL por sección: enlaces con aria-current resuelto en el servidor; ningún script mantiene un segundo estado.
+        // Desde el rediseño de Inventario (S-28) las pestañas salen de NavegacionModulos, las mismas en el catálogo, /AlertaStock
+        // y /MovimientoStock: la vista las pide al componente y el parcial compartido las dibuja.
         var vista = Leer("Views", "Catalogo", "Index_tw.cshtml");
+        var barra = Leer("Views", "Shared", "_ModuloTabsNav.cshtml");
         var js = Leer("wwwroot", "js", "catalogo-index.js");
 
-        Assert.Contains("aria-current=\"@(s.Clave == seccion ? \"page\" : null)\"", vista);
-        Assert.Contains("asp-route-tab=\"@s.Clave\"", vista);
+        Assert.Contains("Component.InvokeAsync(\"InventarioPestanas\"", vista);
+        Assert.Contains("aria-current=\"@(p.Activa ? \"page\" : null)\"", barra);
+        Assert.Contains("asp-route-tab=\"@p.Destino.Tab\"", barra);
         Assert.DoesNotContain("role=\"tab\"", vista);
+        Assert.DoesNotContain("role=\"tab\"", barra);
         Assert.DoesNotContain("aria-selected", js);
     }
 

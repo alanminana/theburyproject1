@@ -80,6 +80,8 @@ async function enviar(page, nombreBoton) {
 async function llenarLista(page, datos) {
     for (const [campo, valor] of Object.entries(datos)) {
         const control = page.locator(`#${campo}`);
+        // Tipo, cuotas, margen mínimo y redondeo están en «Opciones avanzadas» (S-20), plegada en el alta.
+        if (!(await control.isVisible())) await page.locator('details[data-lp-avanzadas] > summary').click();
         if (campo === 'Tipo' || campo === 'ReglaRedondeo') await control.selectOption(String(valor));
         else await control.fill(String(valor));
     }
@@ -106,7 +108,9 @@ test.describe.serial('Listas de precios (D-01)', () => {
         await page.goto('/Catalogo', { waitUntil: 'domcontentloaded' });
         await page.locator('nav[aria-label="Secciones de Inventario"] a[data-modulo-tab="precios"]').click();
         await expect(page).toHaveURL(/\/ListaPrecio$/);
-        await expect(page.getByRole('heading', { name: 'Listas de precios', level: 2 })).toBeVisible();
+        // Dentro del marco de Inventario (S-19): el título de la página es el de la sección.
+        await expect(page.getByRole('heading', { name: 'Inventario — Listas de precios', level: 1 })).toBeAttached();
+        await expect(page.getByRole('region', { name: 'Listas de precios', exact: true })).toBeVisible();
 
         // Alta con margen minimo mayor que el margen: se rechaza y se conserva lo escrito.
         await page.getByRole('link', { name: 'Nueva lista' }).first().click();
@@ -204,6 +208,8 @@ test.describe.serial('Listas de precios (D-01)', () => {
     test('baja de una lista no predeterminada con confirmacion; el historial se conserva', async ({ page }) => {
         const failures = trackFailures(page);
         await page.goto('/ListaPrecio', { waitUntil: 'domcontentloaded' });
+        // «Dar de baja…» quedó en el menú «Más» de la fila, como en Productos.
+        await page.locator('tr', { hasText: codigoA }).getByRole('button', { name: /más acciones para la lista/i }).click();
         await page.locator('tr', { hasText: codigoA }).getByRole('button', { name: /dar de baja/i }).click();
         // Confirmación compartida de Inventario: nombra la lista y enfoca la opción segura.
         const confirmacion = page.getByRole('dialog', { name: /dar de baja esta lista/i });

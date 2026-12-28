@@ -152,7 +152,9 @@ public class ListaPrecioUiContractTests
         var navegacion = Leer("Helpers", "NavegacionModulos.cs");
         Assert.Contains("Permiso(\"precios\", \"view\"), new(\"ListaPrecio\")", navegacion);
         Assert.Contains("Permiso(\"precios\", \"view\"), new(\"CambiosPrecios\")", navegacion);
-        Assert.Contains("asp-controller=\"ListaPrecio\"", Leer("Views", "Catalogo", "Index_tw.cshtml"));
+        // La pestaña «Listas de precios» del catálogo sale de la misma definición (rediseño de Inventario, S-28).
+        Assert.Contains("Fija(\"precios\", \"Listas de precios\"", navegacion);
+        Assert.Contains("Component.InvokeAsync(\"InventarioPestanas\"", Leer("Views", "Catalogo", "Index_tw.cshtml"));
         Assert.Contains("User.TienePermiso(\"precios\", \"history\")", Leer("Views", "CambiosPrecios", "Historial.cshtml"));
     }
 

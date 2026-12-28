@@ -80,5 +80,5 @@ module.exports = [
       E.check(`${ruta}: hay controles dinámicos para accionar`, res.firmas > 0, res.firmas);
     },
   },
-  fija('Catálogo: movimientos de inventario (movimientos-inventario-modal)', '/Catalogo?tab=movimientos'),
+  fija('Catálogo: pestaña Movimientos', '/Catalogo?tab=movimientos'),
 ];

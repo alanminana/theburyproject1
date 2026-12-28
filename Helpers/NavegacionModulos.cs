@@ -5,8 +5,9 @@ namespace TheBuryProject.Helpers;
 /// <summary>Destino MVC de una entrada de navegación. <see cref="Tab"/> es la pestaña interna de Inventario (?tab=).</summary>
 public sealed record DestinoNav(string Controlador, string Accion = "Index", string? Tab = null);
 
-/// <summary>Pestaña de un módulo, ya resuelta para un usuario.</summary>
-public sealed record PestanaVisible(string Clave, string Titulo, string Icono, DestinoNav Destino, bool Activa);
+/// <summary>Pestaña de un módulo, ya resuelta para un usuario. <see cref="Contador"/>: la cantidad que muestra al lado del
+/// título (las alertas pendientes de Inventario); null no muestra nada.</summary>
+public sealed record PestanaVisible(string Clave, string Titulo, string Icono, DestinoNav Destino, bool Activa, int? Contador = null);
 
 /// <summary>Entrada del menú lateral, ya resuelta para un usuario.</summary>
 public sealed record ModuloVisible(string Clave, string Titulo, string Icono, string Grupo, DestinoNav Destino, bool Activo);
@@ -55,13 +56,14 @@ public static class NavegacionModulos
     /// catálogo (productos.view) conserva la pantalla completa propia de la función, si existe.
     /// </summary>
     private static Pestana DelCatalogo(string clave, string titulo, string icono, string tab,
-        Func<ClaimsPrincipal, bool> permiso, string? controladorPropio = null) =>
+        Func<ClaimsPrincipal, bool> permiso, string? controladorPropio = null, Pestana[]? vistas = null) =>
         new(clave, titulo, icono,
             u => controladorPropio is null ? u.TienePermiso("productos", "view") && permiso(u) : permiso(u),
             u => u.TienePermiso("productos", "view")
                 ? new DestinoNav("Catalogo", "Index", tab)
                 : new DestinoNav(controladorPropio!),
-            controladorPropio is null ? [] : [$"{controladorPropio}/Index"]);
+            controladorPropio is null ? [] : [$"{controladorPropio}/Index"],
+            vistas);
 
     private static bool VeMora(ClaimsPrincipal u) =>
         u.TienePermiso("cobranzas", "viewarrears") && u.TienePermiso("mora", "view");
@@ -101,16 +103,22 @@ public static class NavegacionModulos
 
         new("inventario", "Inventario", "inventory_2", "Gestión",
             ["Catalogo", "Producto", "Categoria", "Marca", "MovimientoStock", "AlertaStock", "ListaPrecio", "CambiosPrecios"],
+            // Rediseño de Inventario (S-28): cinco pestañas. Categorías y Marcas comparten una, con una vista para cada una
+            // (?tab=categorias y ?tab=marcas; el propietario las prefirió separadas, 2026-12-28); Alertas y Movimientos siguen
+            // aparte porque piden permisos distintos.
             [
                 DelCatalogo("productos", "Productos", "grid_view", "productos", _ => true),
-                DelCatalogo("categorias", "Categorías", "category", "categorias", _ => true),
-                DelCatalogo("marcas", "Marcas", "sell", "marcas", _ => true),
                 DelCatalogo("alertas", "Alertas", "notifications", "alertas", Permiso("stock", "viewalerts"), "AlertaStock"),
                 DelCatalogo("movimientos", "Movimientos", "sync_alt", "movimientos", Permiso("movimientos", "view"), "MovimientoStock"),
-                Fija("precios", "Precios", "price_change", Permiso("precios", "view"), new("ListaPrecio"),
+                DelCatalogo("categorias", "Categorías y marcas", "category", "categorias", _ => true, vistas:
+                [
+                    DelCatalogo("vista-categorias", "Categorías", "category", "categorias", _ => true),
+                    DelCatalogo("vista-marcas", "Marcas", "sell", "marcas", _ => true)
+                ]),
+                Fija("precios", "Listas de precios", "price_change", Permiso("precios", "view"), new("ListaPrecio"),
                     ["ListaPrecio/Index", "CambiosPrecios/Index"],
                     [
-                        Fija("precios-listas", "Listas de precios", "sell", Permiso("precios", "view"), new("ListaPrecio"), ["ListaPrecio/Index"]),
+                        Fija("precios-listas", "Listas", "sell", Permiso("precios", "view"), new("ListaPrecio"), ["ListaPrecio/Index"]),
                         Fija("precios-lotes", "Cambios por lotes", "price_change", Permiso("precios", "view"), new("CambiosPrecios"), ["CambiosPrecios/Index"])
                     ])
             ]),
@@ -176,6 +184,33 @@ public static class NavegacionModulos
                 sub.Count < 2 ? [] : sub);
         }
         return null;
+    }
+
+    /// <summary>
+    /// Pestañas de un módulo con la indicada como activa, para las pantallas que las dibujan en su propia tarjeta (el
+    /// catálogo y las pantallas propias de Alertas y Movimientos): las mismas pestañas, en el mismo orden, que la barra.
+    /// </summary>
+    public static BarraModulo BarraDe(ClaimsPrincipal user, string moduloClave, string claveActiva)
+    {
+        var modulo = Modulos.First(m => Es(m.Clave, moduloClave));
+        var pestanas = modulo.Pestanas.Where(p => p.Permitida(user))
+            .Select(p => new PestanaVisible(p.Clave, p.Titulo, p.Icono, p.Destino(user), Es(p.Clave, claveActiva)))
+            .ToList();
+        return new BarraModulo(modulo.Clave, modulo.Titulo, pestanas, []);
+    }
+
+    /// <summary>
+    /// Vistas (sub-pestañas) de una pestaña, con la indicada como activa, para las pantallas que las dibujan en su propia
+    /// tarjeta (Categorías · Marcas del catálogo). Con menos de dos vistas visibles, ninguna.
+    /// </summary>
+    public static BarraModulo VistasDe(ClaimsPrincipal user, string moduloClave, string clavePestana, string claveVistaActiva)
+    {
+        var modulo = Modulos.First(m => Es(m.Clave, moduloClave));
+        var pestana = modulo.Pestanas.First(p => Es(p.Clave, clavePestana));
+        var vistas = (pestana.SubPestanas ?? []).Where(p => p.Permitida(user))
+            .Select(p => new PestanaVisible(p.Clave, p.Titulo, p.Icono, p.Destino(user), Es(p.Clave, claveVistaActiva)))
+            .ToList();
+        return new BarraModulo(modulo.Clave, modulo.Titulo, [], vistas.Count < 2 ? [] : vistas);
     }
 
     private static IReadOnlyList<PestanaVisible> Visibles(Pestana[] pestanas, ClaimsPrincipal user, string pagina) =>

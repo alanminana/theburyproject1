@@ -312,6 +312,30 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
         }
     }
 
+    // Rediseño de Inventario (2026-12-27): el filtro rápido «Agotados» también viaja a la planilla, así baja lo que se ve.
+    [Fact]
+    public async Task BajarProductos_ConAgotados_TraeSoloLosDeStockEnCero()
+    {
+        await _factory.SeedUserWithPlanillasCambiarAsync();
+        var agotado = await ProductoAsync("Agotqa Sin stock");
+        var conStock = await ProductoAsync("Agotqa Con stock");
+        await CambiarAsync(async db =>
+        {
+            (await db.Productos.FindAsync(agotado.Id))!.StockActual = 0m;
+            (await db.Productos.FindAsync(conStock.Id))!.StockActual = 8m;
+            await db.SaveChangesAsync();
+        });
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.PlanillasCambiarUserId);
+
+        foreach (var accion in new[] { "Bajar", "Descargar" })
+        {
+            var respuesta = await client.GetAsync($"/Planillas/{accion}?entidad=Producto&SearchTerm=Agotqa&formato=Csv&agotados=true");
+            Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+            var ids = LeerCsv(await respuesta.Content.ReadAsByteArrayAsync()).Filas.Select(f => int.Parse(f[0])).ToList();
+            Assert.Equal([agotado.Id], ids);
+        }
+    }
+
     [Fact]
     public async Task Exportar_LlevaElFiltroDelListado_YElMenuSoloApareceSiSePuedeEntrar()
     {

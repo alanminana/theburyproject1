@@ -59,7 +59,7 @@ function html() {
 <script>
   window.CatalogoData = { categorias: [{id:1,nombre:'Cat 1'},{id:2,nombre:'Cat 2'}],
                           marcas: [{id:10,nombre:'Marca 10'},{id:20,nombre:'Marca 20'},{id:30,nombre:'Marca 30'}] };
-  window.ProductoModalTabs = { wire: function () { return { activate: function () {}, findTabForField: function () { return null; } }; } };
+  window.ProductoFormSecciones = { wire: function () { return { abrir: function () {}, mostrarCampo: function () { return false; }, mostrarErrores: function () {}, reiniciar: function () {} }; } };
   window.ProductoCreditoPersonalUI = { renderCards: function () {}, aplicarModo: function () {}, wireModo: function () {} };
 </script>
 <script src="${ORIGIN}/shared-ui.js"></script>

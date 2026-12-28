@@ -94,7 +94,7 @@ public class ProductoControllerPrecioTests : IDisposable
             HttpContext = new DefaultHttpContext
             {
                 User = new ClaimsPrincipal(new ClaimsIdentity(
-                    new[] { new Claim(ClaimTypes.Name, "operador@test.com"), new Claim("Permission", "precios.apply") },
+                    new[] { new Claim(ClaimTypes.Name, "operador@test.com"), new Claim("Permission", "precios.apply"), new Claim("Permission", "productos.edit") },
                     "TestAuth"))
             }
         };
@@ -141,6 +141,52 @@ public class ProductoControllerPrecioTests : IDisposable
         Assert.Equal(100m, doc.RootElement.GetProperty("precioBase").GetDecimal());
         Assert.False(doc.RootElement.GetProperty("tienePrecioLista").GetBoolean());
         Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("listaPrecioActualNombre").ValueKind);
+    }
+
+    // A-3 (rediseño de Inventario, 2026-12-27): quien ve productos sin editarlos recibe precios, datos y margen, pero no los
+    // importes de costo (en la lista tampoco los ve). Quien edita los recibe: su formulario los devuelve y EditAjax los compara.
+    [Fact]
+    public async Task GetJson_SinEditarProductos_NoEntregaLosImportesDeCosto()
+    {
+        var producto = await SeedProductoConGastosAsync(precioCompra: 1000m, envio: 15m, percepciones: 10m, otros: 5m);
+        _controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
+            new[] { new Claim(ClaimTypes.Name, "vendedor@test.com"), new Claim("Permission", "productos.view") }, "TestAuth"));
+
+        var doc = ParseJson((await _controller.GetJson(producto.Id) as JsonResult)!.Value);
+
+        Assert.False(doc.RootElement.GetProperty("veCosto").GetBoolean());
+        foreach (var campo in new[] { "precioCompra", "costoEnvio", "percepcionesCompra", "otrosCostosCompra", "precioCompraUsd", "costoEnvioUsd" })
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty(campo).ValueKind);
+        Assert.Equal(JsonValueKind.Number, doc.RootElement.GetProperty("precioVenta").ValueKind);
+        Assert.Equal(JsonValueKind.Number, doc.RootElement.GetProperty("margenPorcentaje").ValueKind);
+    }
+
+    [Fact]
+    public async Task GetJson_ConEditarProductos_EntregaLosImportesDeCosto()
+    {
+        var producto = await SeedProductoConGastosAsync(precioCompra: 1000m, envio: 15m, percepciones: 10m, otros: 5m);
+
+        var doc = ParseJson((await _controller.GetJson(producto.Id) as JsonResult)!.Value);
+
+        Assert.True(doc.RootElement.GetProperty("veCosto").GetBoolean());
+        Assert.Equal(1000m, doc.RootElement.GetProperty("precioCompra").GetDecimal());
+        Assert.Equal(15m, doc.RootElement.GetProperty("costoEnvio").GetDecimal());
+    }
+
+    // El panel muestra el precio de la lista elegida en el filtro, el mismo que la fila.
+    [Fact]
+    public async Task GetJson_ConLaListaDelFiltro_DevuelveElPrecioDeEsaLista()
+    {
+        var producto = await SeedProductoAsync(precioVenta: 100m);
+        var predeterminada = await SeedListaAsync(esPredeterminada: true, nombre: "Contado");
+        var otra = await SeedListaAsync(esPredeterminada: false, nombre: "Tarjeta");
+        await SeedPrecioListaAsync(producto.Id, predeterminada.Id, precio: 150m);
+        await SeedPrecioListaAsync(producto.Id, otra.Id, precio: 180m);
+
+        var doc = ParseJson((await _controller.GetJson(producto.Id, otra.Id) as JsonResult)!.Value);
+
+        Assert.Equal(180m, doc.RootElement.GetProperty("precioActual").GetDecimal());
+        Assert.Equal("Tarjeta", doc.RootElement.GetProperty("listaPrecioActualNombre").GetString());
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -558,7 +604,8 @@ public class ProductoControllerPrecioTests : IDisposable
             {
                 new Claim(ClaimTypes.Name, "admin@test.com"),
                 new Claim("Permission", "productos.editshippingcost"),
-                new Claim("Permission", "precios.apply")
+                new Claim("Permission", "precios.apply"),
+                new Claim("Permission", "productos.edit")
             },
             "TestAuth"));
     }
@@ -1157,12 +1204,18 @@ public class ProductoControllerPrecioTests : IDisposable
         Assert.DoesNotContain("producto-condiciones-pago-modal.js", html);
     }
 
+    // Rediseño de Inventario (A-8): «Unidades físicas» pasó de la cabecera de Productos a la barra de filtros del listado de
+    // Movimientos, compartido por la pestaña del catálogo y por /MovimientoStock. La cabecera ya no lo repite.
     [Fact]
     public void Catalogo_MuestraBotonUnidades()
     {
-        var html = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Catalogo", "Index_tw.cshtml"));
+        var cabecera = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "Catalogo", "Index_tw.cshtml"));
+        Assert.DoesNotContain("asp-action=\"UnidadesGlobal\"", cabecera);
+
+        var html = File.ReadAllText(Path.Combine(FindRepoRoot(), "Views", "MovimientoStock", "_MovimientoStockListadoPartial.cshtml"));
 
         Assert.Equal(1, html.Split("asp-action=\"UnidadesGlobal\"").Length - 1);
+        Assert.Contains("User.TienePermiso(\"productos\", \"view\")", html);
 
         var inventarioIndex = html.IndexOf("asp-action=\"UnidadesGlobal\"", StringComparison.Ordinal);
         Assert.True(inventarioIndex >= 0);
@@ -1213,7 +1266,10 @@ public class ProductoControllerPrecioTests : IDisposable
         Assert.Contains("id=\"agregar\" role=\"tabpanel\" data-tab-panel=\"agregar\"", html);
         Assert.Contains("id=\"conciliar\" role=\"tabpanel\" data-tab-panel=\"conciliar\"", html);
         Assert.Contains("id=\"trazabilidad\" role=\"tabpanel\" data-tab-panel=\"trazabilidad\"", html);
-        Assert.Contains("activateFromHash", html);
+        // El script de la pantalla pasó a un archivo propio (rediseño de Inventario, S-14).
+        Assert.Contains("<script src=\"~/js/producto-unidades.js\"", html);
+        var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "producto-unidades.js"));
+        Assert.Contains("activateFromHash", script);
         Assert.DoesNotContain("<a href=\"#modo-carga\" class=\"inline-flex min-h-[40px]", html);
         Assert.DoesNotContain("<a href=\"#modo-conciliacion\" class=\"inline-flex min-h-[40px]", html);
         Assert.DoesNotContain("<a href=\"#modo-configuracion\" class=\"inline-flex min-h-[40px]", html);

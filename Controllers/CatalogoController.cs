@@ -72,6 +72,7 @@ namespace TheBuryProject.Controllers
             int? categoriaId = null,
             int? marcaId = null,
             bool stockBajo = false,
+            bool agotados = false,
             string? estado = null,
             string? orderBy = null,
             string? orderDirection = "asc",
@@ -91,6 +92,7 @@ namespace TheBuryProject.Controllers
                     CategoriaId = categoriaId,
                     MarcaId = marcaId,
                     SoloStockBajo = stockBajo,
+                    SoloAgotados = agotados,
                     // Por defecto solo activos (EstadoActividadListado), como Clientes y Proveedores.
                     SoloActivos = EstadoActividadListado.FiltroActivo(estado) == true,
                     SoloInactivos = EstadoActividadListado.FiltroActivo(estado) == false,
@@ -145,8 +147,9 @@ namespace TheBuryProject.Controllers
                 }
                 viewModel.TabActiva = tabSolicitada;
 
-                // El contador de la pestaña se muestra en todas las secciones; el listado, solo en la propia.
-                if (viewModel.MostrarTabAlertas && tabSolicitada != "alertas")
+                // El contador de la pestaña se muestra en todas las secciones y cuenta todas las pendientes, también en la
+                // propia (no solo las de la búsqueda), como en /AlertaStock. El listado, solo en la propia.
+                if (viewModel.MostrarTabAlertas)
                 {
                     try
                     {
@@ -183,7 +186,6 @@ namespace TheBuryProject.Controllers
                             TotalCriticas = totalCriticas,
                             Embed = true
                         };
-                        viewModel.AlertasPendientes = totalPendientes;
                     }
                     catch (Exception exAlertas)
                     {
@@ -217,9 +219,6 @@ namespace TheBuryProject.Controllers
                         filtroMovimientos.TotalAjustes = totalAjustes;
 
                         var productosParaFiltro = await _productoService.GetAllAsync();
-                        // El diálogo «Registrar ajuste» solo ofrece productos activos; el filtro incluye los dados de baja.
-                        ViewBag.ProductosActivosParaAjuste = new SelectList(
-                            productosParaFiltro.Where(p => p.Activo).OrderBy(p => p.Nombre), "Id", "Nombre");
 
                         viewModel.MovimientosPartial = new MovimientoStockListadoPartialViewModel
                         {

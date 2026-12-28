@@ -1,7 +1,10 @@
 @model TheBuryProject.ViewModels.BatchListViewModel
 @using TheBuryProject.Models.Enums
 @{
-    ViewData["Title"] = "Cambios de Precios";
+    ViewData["Title"] = "Cambios por lotes";
+    // Mismo marco que las demás pestañas de Inventario (S-19): las pestañas y las vistas de la sección van en la tarjeta.
+    ViewData["SinBarraModulo"] = true;
+    var barra = NavegacionModulos.Barra(User, "CambiosPrecios", "Index");
     var puedeSimular = User.TienePermiso("precios", "simulate");
     var puedeAprobar = User.TienePermiso("precios", "approve");
     var puedeAplicar = User.TienePermiso("precios", "apply");
@@ -18,35 +21,42 @@
     };
 }
 
-<div class="inv-screen inv-page">
-    <h1 class="sr-only">Cambios de precios</h1>
+<div class="erp-page-shell inv-page">
+    <h1 class="sr-only">Inventario — Cambios de precios por lotes</h1>
 
     <partial name="~/Views/CambiosPrecios/_LoteAvisos.cshtml" />
 
-    <div class="inv-head">
-        <div class="inv-head__titulo">
-            <p>Cambian precios que ya existen en listas: se simulan, se aprueban y se aplican.</p>
+    <div class="inv-card">
+        <div class="inv-card__nav">
+            @await Component.InvokeAsync("InventarioPestanas", new { activa = "precios" })
+            @if (puedeSimular)
+            {
+                <div class="inv-card__actions">
+                    <a asp-action="Simular" class="inv-btn inv-btn--primary">
+                        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                        Nueva simulación
+                    </a>
+                </div>
+            }
         </div>
-        @if (puedeSimular)
+        @if (barra is { SubPestanas.Count: > 0 })
         {
-            <div class="inv-head__acciones">
-                <a asp-action="Simular" class="inv-btn inv-btn--primary">
-                    <span class="material-symbols-outlined" aria-hidden="true">add</span>
-                    Nueva simulación
-                </a>
+            <div class="inv-card__subnav">
+                <partial name="_ModuloSubTabsNav" model="barra" />
             </div>
         }
-    </div>
 
-    <nav class="inv-segmentos" aria-label="Filtrar por estado">
-        @foreach (var (estado, texto) in estadosNav)
-        {
-            <a asp-action="Index" asp-route-estado="@(estado.HasValue ? ((int)estado.Value).ToString() : "")"
-               aria-current="@(Model.EstadoFiltro == estado ? "page" : null)">@texto</a>
-        }
-    </nav>
+    <section class="inv-section" aria-label="Lotes de cambios de precios">
+        <p class="inv-ayuda-texto">Cambian precios que ya existen en listas: se simulan, se aprueban y se aplican.</p>
 
-    <section class="inv-panel inv-panel--tabla" aria-label="Lotes de cambios de precios">
+        @* Filtro por estado con el mismo patrón que los filtros rápidos del módulo. *@
+        <nav class="erp-filtros-rapidos" aria-label="Filtrar lotes por estado">
+            @foreach (var (estado, texto) in estadosNav)
+            {
+                <a asp-action="Index" asp-route-estado="@(estado.HasValue ? ((int)estado.Value).ToString() : "")"
+                   aria-current="@(Model.EstadoFiltro == estado ? "true" : null)">@texto</a>
+            }
+        </nav>
         @if (Model.Batches.Any())
         {
             <div class="inv-table-wrap" tabindex="0" role="region" aria-label="Tabla de lotes">
@@ -111,9 +121,14 @@
                 {
                     <p><a class="inv-link" asp-action="Index">Ver todos</a></p>
                 }
+                else if (puedeSimular)
+                {
+                    <p>Para cambiar los precios de una o más listas, empezá con «Nueva simulación».</p>
+                }
             </div>
         }
     </section>
+    </div>
 </div>
 
 <partial name="~/Views/ListaPrecio/_ListaPrecioAyuda.cshtml" />

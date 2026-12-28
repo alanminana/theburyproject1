@@ -3,18 +3,20 @@
 @{
     var a = Model.Ajuste;
 }
-@* Diálogo «Registrar ajuste de stock» (Movimientos, Kardex y ficha de inventario). POST real a MovimientoStock/Create
-   con ReturnUrl: el servidor valida y responde con TempData. Antes de enviar se confirma qué cambia; si el servidor
-   rechaza, ajuste-stock-modal.js reabre el diálogo con lo escrito y el motivo del rechazo. *@
+@* Diálogo «Ajustar stock» (lista de productos y pestaña Movimientos de Inventario, Kardex y ficha). POST real a
+   MovimientoStock/Create con ReturnUrl: el servidor valida y responde con TempData. Antes de enviar se confirma qué
+   cambia; si el servidor rechaza, ajuste-stock-modal.js reabre el diálogo con lo escrito y el motivo del rechazo.
+   Con ProductoBloqueado el producto lo fija la pantalla. Si no, se busca por nombre o código (solo activos, como antes
+   el desplegable), o lo fija el script desde la fila, el panel «Producto» o el formulario de edición (S-06). *@
 <dialog id="modal-ajuste-stock" class="inv-dialog" aria-labelledby="modal-ajuste-stock-title"
         data-error="@(TempData.Peek("Error") as string)">
     <form id="form-ajuste-stock" method="post" asp-controller="MovimientoStock" asp-action="Create" class="inv-dialog__panel" data-prevent-double-submit
           data-stock-actual="@(Model.ProductoBloqueado ? a.StockActual.ToString(CultureInfo.InvariantCulture) : "")">
-        <input type="hidden" name="ReturnUrl" value="@a.ReturnUrl" />
+        <input type="hidden" name="ReturnUrl" value="@a.ReturnUrl" data-ajuste-volver />
         <input type="hidden" name="RequestId" value="@(TheBuryProject.Controllers.MovimientoStockController.RequestIdParaFormulario(TempData))" />
 
         <header class="inv-dialog__header">
-            <h2 id="modal-ajuste-stock-title" class="inv-dialog__title">Registrar ajuste de stock</h2>
+            <h2 id="modal-ajuste-stock-title" class="inv-dialog__title">Ajustar stock</h2>
         </header>
 
         <div class="inv-dialog__body">
@@ -36,24 +38,59 @@
             }
             else
             {
-                <div class="inv-campo">
-                    <label class="inv-campo__etiqueta" for="ajuste-stock-producto">Producto</label>
-                    <select name="ProductoId" id="ajuste-stock-producto" asp-items="Model.Productos" required class="inv-control">
-                        <option value="">Seleccioná un producto</option>
-                    </select>
-                    <p id="ajuste-stock-actual" class="inv-campo__ayuda" aria-live="polite"></p>
+                <input type="hidden" name="ProductoId" id="ajuste-stock-producto" value="" />
+                <div class="inv-campo" data-ajuste-buscador>
+                    <label class="inv-campo__etiqueta" for="ajuste-stock-buscar">Producto</label>
+                    <input type="search" id="ajuste-stock-buscar" class="inv-control" autocomplete="off" maxlength="100"
+                           placeholder="Escribí el nombre o el código" aria-describedby="ajuste-stock-buscar-estado" />
+                    <p id="ajuste-stock-buscar-estado" class="inv-campo__ayuda" aria-live="polite"></p>
+                    <ul class="ajuste-resultados" data-ajuste-resultados aria-label="Productos encontrados" hidden></ul>
+                </div>
+                <div class="ajuste-elegido" data-ajuste-elegido hidden>
+                    <dl class="inv-datos">
+                        <div class="inv-datos__fila">
+                            <dt>Producto</dt>
+                            <dd data-ajuste-producto-nombre></dd>
+                        </div>
+                        <div class="inv-datos__fila">
+                            <dt>Stock actual</dt>
+                            <dd data-ajuste-stock-texto></dd>
+                        </div>
+                    </dl>
+                    <button type="button" class="inv-link" data-ajuste-cambiar>Elegir otro producto</button>
                 </div>
             }
 
-            <div class="inv-campo">
-                <label class="inv-campo__etiqueta" for="ajuste-stock-tipo">Tipo de movimiento</label>
-                <select name="Tipo" id="ajuste-stock-tipo" asp-items="Model.Tipos" class="inv-control" aria-describedby="ajuste-stock-hint"></select>
-                <p id="ajuste-stock-hint" class="inv-campo__ayuda"></p>
-            </div>
+            <fieldset class="inv-opciones ajuste-tipos">
+                <legend class="inv-campo__etiqueta">¿Qué pasó?</legend>
+                <label class="inv-opcion">
+                    <input type="radio" name="Tipo" value="Entrada" class="inv-check" checked />
+                    <span>
+                        <span class="inv-opcion__titulo">Entró mercadería</span>
+                        <span class="inv-campo__ayuda">Suma la cantidad al stock.</span>
+                    </span>
+                </label>
+                <label class="inv-opcion">
+                    <input type="radio" name="Tipo" value="Salida" class="inv-check" />
+                    <span>
+                        <span class="inv-opcion__titulo">Salió mercadería</span>
+                        <span class="inv-campo__ayuda">Resta la cantidad del stock.</span>
+                    </span>
+                </label>
+                <label class="inv-opcion">
+                    <input type="radio" name="Tipo" value="Ajuste" class="inv-check" />
+                    <span>
+                        <span class="inv-opcion__titulo">Conté el stock</span>
+                        <span class="inv-campo__ayuda">El stock queda en la cantidad que contaste.</span>
+                    </span>
+                </label>
+            </fieldset>
 
             <div class="inv-campo">
                 <label class="inv-campo__etiqueta" for="ajuste-stock-cantidad">Cantidad</label>
-                <input name="Cantidad" id="ajuste-stock-cantidad" data-rule="monto-libre" type="number" min="0" step="0.01" required inputmode="decimal" class="inv-control" />
+                <input name="Cantidad" id="ajuste-stock-cantidad" data-rule="monto-libre" type="number" min="0" step="0.01" required inputmode="decimal"
+                       class="inv-control inv-control--corto" aria-describedby="ajuste-stock-queda" />
+                <p id="ajuste-stock-queda" class="ajuste-queda" aria-live="polite"></p>
             </div>
 
             <div class="inv-campo">

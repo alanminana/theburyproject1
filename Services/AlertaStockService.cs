@@ -425,11 +425,21 @@ namespace TheBuryProject.Services
         #region Búsqueda y estadísticas
 
         /// <summary>
+        /// Una alerta crítica: pendiente, de stock crítico o agotado. Única definición para el filtro «Críticas» de Alertas,
+        /// su contador y la lista de productos críticos (rediseño de Inventario S-16; antes eran tres criterios distintos).
+        /// </summary>
+        private static readonly System.Linq.Expressions.Expression<Func<AlertaStock, bool>> EsCritica = a =>
+            a.Estado == EstadoAlerta.Pendiente &&
+            (a.Tipo == TipoAlertaStock.StockCritico || a.Tipo == TipoAlertaStock.StockAgotado);
+
+        /// <summary>
         /// Aplica a la query base los mismos filtros que <see cref="BuscarAsync"/> y
         /// <see cref="ContarPorEstadoAsync"/> usan para "qué alertas cuentan como resultado
         /// de esta búsqueda" — una sola autoridad de filtrado para no duplicar criterios.
         /// </summary>
-        private IQueryable<AlertaStock> AplicarFiltros(AlertaStockFiltroViewModel filtro)
+        /// <param name="paraFiltrosRapidos">true: ignora el estado y «Críticas», que son lo que eligen los filtros rápidos
+        /// «Pendientes» y «Críticas»; así cada uno cuenta lo que se ve al elegirlo, con la búsqueda, el tipo y la prioridad.</param>
+        private IQueryable<AlertaStock> AplicarFiltros(AlertaStockFiltroViewModel filtro, bool paraFiltrosRapidos = false)
         {
             var query = _context.AlertasStock
                 .AsNoTracking()
@@ -455,7 +465,7 @@ namespace TheBuryProject.Services
             if (filtro.Prioridad.HasValue)
                 query = query.Where(a => a.Prioridad == filtro.Prioridad.Value);
 
-            if (filtro.Estado.HasValue)
+            if (filtro.Estado.HasValue && !paraFiltrosRapidos)
                 query = query.Where(a => a.Estado == filtro.Estado.Value);
 
             if (filtro.FechaDesde.HasValue)
@@ -472,6 +482,9 @@ namespace TheBuryProject.Services
                 var hace7Dias = DateTime.UtcNow.AddDays(-7);
                 query = query.Where(a => a.Estado == EstadoAlerta.Pendiente && a.FechaAlerta < hace7Dias);
             }
+
+            if (filtro.SoloCriticos == true && !paraFiltrosRapidos)
+                query = query.Where(EsCritica);
 
             return query;
         }
@@ -503,14 +516,15 @@ namespace TheBuryProject.Services
         /// Cuenta pendientes y críticas sobre el resultado completo de la búsqueda (mismos
         /// filtros que <see cref="BuscarAsync"/>), no solo sobre la página actual — evita que
         /// los badges de cabecera de Index muestren un recorte de una sola página como si
-        /// fuera el total real.
+        /// fuera el total real. Son los números de los filtros rápidos «Pendientes» y «Críticas»:
+        /// no dependen del estado elegido ni de «Críticas», y no cambian al elegir uno u otro.
         /// </summary>
         public async Task<(int Pendientes, int Criticas)> ContarPorEstadoAsync(AlertaStockFiltroViewModel filtro)
         {
-            var query = AplicarFiltros(filtro);
+            var query = AplicarFiltros(filtro, paraFiltrosRapidos: true);
 
             var pendientes = await query.CountAsync(a => a.Estado == EstadoAlerta.Pendiente);
-            var criticas = await query.CountAsync(a => a.Prioridad == PrioridadAlerta.Critica || a.NotificacionUrgente);
+            var criticas = await query.CountAsync(EsCritica);
 
             return (pendientes, criticas);
         }
@@ -711,11 +725,8 @@ namespace TheBuryProject.Services
                     .ThenInclude(p => p.Categoria)
                 .Include(a => a.Producto)
                     .ThenInclude(p => p.Marca)
-                .Where(a =>
-                    !a.IsDeleted &&
-                    !a.Producto.IsDeleted &&
-                    a.Estado == EstadoAlerta.Pendiente &&
-                    (a.Tipo == TipoAlertaStock.StockCritico || a.Tipo == TipoAlertaStock.StockAgotado))
+                .Where(a => !a.IsDeleted && !a.Producto.IsDeleted)
+                .Where(EsCritica)
                 .Select(a => a.Producto)
                 .Distinct()
                 .ToListAsync();

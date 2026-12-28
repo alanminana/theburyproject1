@@ -10,7 +10,8 @@ const ProductoModal = (() => {
     const catalogoModule = typeof CatalogoModule !== 'undefined' ? CatalogoModule : null;
 
     let caracteristicaIndex = 0;
-    let _tabs = null;
+    // Secciones desplegables del formulario único (producto-form-secciones.js).
+    let _secciones = null;
 
     function dispatchScrollRefresh() {
         if (catalogoModule && typeof catalogoModule.requestScrollRefresh === 'function') {
@@ -30,17 +31,9 @@ const ProductoModal = (() => {
         dispatchScrollRefresh();
     }
 
-    // ── Solapas ───────────────────────────────────────────────
-    function initTabs() {
-        _tabs = window.ProductoModalTabs.wire({
-            root: el('form-nuevo-producto'),
-            tabAttr: 'data-prod-create-tab',
-            panelAttr: 'data-prod-create-panel',
-            idPrefix: 'prod-create',
-            onActivate: function (name) {
-                if (name === 'caracteristicas') dispatchScrollRefresh();
-            }
-        });
+    // ── Secciones ────────────────────────────────────────────
+    function initSecciones() {
+        if (window.ProductoFormSecciones) _secciones = window.ProductoFormSecciones.wire(el('form-nuevo-producto'));
     }
 
     // ── Abrir / Cerrar ──────────────────────────────────────
@@ -59,7 +52,7 @@ const ProductoModal = (() => {
     function open() {
         resetForm();
         panel().abrir();
-        if (_tabs) _tabs.activate('datos');
+        if (_secciones) _secciones.reiniciar();
         updateCaracteristicasUi();
         cargarCreditoPersonalCandidatos();
         const firstInput = document.querySelector('#form-nuevo-producto input[name="Codigo"]');
@@ -137,7 +130,7 @@ const ProductoModal = (() => {
 
         resetCreditoPersonalModo();
 
-        if (_tabs) _tabs.activate('datos');
+        if (_secciones) _secciones.reiniciar();
 
         // Ocultar errores
         hideValidation();
@@ -531,17 +524,9 @@ const ProductoModal = (() => {
 
     function handleServerErrors(errors) {
         const primero = ProductoModalFormUtils.handleServerErrors(errors, showValidation, null);
-        jumpToFirstErrorTab(errors);
+        // Un campo con error dentro de una sección cerrada no se ve ni recibe el foco: se abre su sección.
+        if (_secciones) _secciones.mostrarErrores(errors);
         if (primero) primero.focus();
-    }
-
-    function jumpToFirstErrorTab(errors) {
-        if (!_tabs) return;
-        const fields = Object.keys(errors || {});
-        for (const field of fields) {
-            const tabName = _tabs.findTabForField(field);
-            if (tabName) { _tabs.activate(tabName); return; }
-        }
     }
 
     // ── Validación visual ───────────────────────────────────
@@ -593,7 +578,7 @@ const ProductoModal = (() => {
 
     // ── Init ────────────────────────────────────────────────
     function init() {
-        initTabs();
+        initSecciones();
         initCascadingDropdowns();
         initSubmit();
         initEnterCaracteristicas();

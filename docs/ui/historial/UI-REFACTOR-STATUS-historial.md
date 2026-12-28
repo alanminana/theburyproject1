@@ -4898,3 +4898,46 @@ Rama `task/localidades-oficiales` (Q-44). El propietario pidió que la localidad
 - Los roles sin permiso para corregir o actualizar: lo cubren las pruebas HTTP.
 
 **Pendiente.** La aceptación del propietario, la prueba con un lector de pantalla real y, con su autorización expresa, migrar la base real y aplicar la corrección.
+
+## Inventario / Rediseño UX/UI integral (2026-12-28)
+
+Reevaluación integral con METODOLOGIA.MD, pedida por el propietario. El plan se aprobó el 2026-12-27, con las decisiones A-1 a A-8 aceptadas como se recomendaron. Rama `task/ux-catalogo`. Los documentos del módulo (descubrimiento, diagnóstico, plan, cobertura y validación) están en `docs/ux-ui/modulos/catalogo/`.
+
+**Qué cambió.**
+- **Escala:** la del ERP (`--erp-fs-*`, controles de 40 y 44 px) en todo el módulo, en lugar del vocabulario `inv-*` de 12 a 14 px.
+- **Pestañas:** cinco, con una sola definición (`NavegacionModulos.BarraDe`, `_ModuloTabsNav`, `InventarioPestanasViewComponent`): Productos, Alertas, Movimientos, Categorías y marcas, y Listas de precios. Las dos últimas tienen vistas (`_ModuloSubTabsNav`): «Categorías · Marcas» y «Listas · Cambios por lotes». `/AlertaStock` y `/MovimientoStock` usan el mismo marco.
+- **Productos:**
+  - filtros como en Ventas: «Más filtros (n)» y filtros rápidos con su cantidad, con «Agotados», que también exporta;
+  - «Aumentar precios», «Importar / Exportar» y el aviso de Calidad de datos escritos en chico, y «Columnas» en el encabezado de las acciones;
+  - fila con «Editar» y «Más ▾», cada ítem según su permiso;
+  - columnas de selección, producto y acciones fijas.
+- **Producto:**
+  - panel «Producto» en modo Ver, con cada sección según su permiso;
+  - formulario único de Nuevo y Editar, con lo esencial arriba y los obligatorios marcados;
+  - la comisión es un campo de Editar.
+- **Stock:** «Ajustar stock» como acción directa desde la fila, el panel, la alerta, la ficha y el Kardex, con «¿Qué pasó?» en palabras y «Queda en N». Desde Movimientos, el producto se busca.
+- **Precios:** «Aumentar precios» (antes «Ajustar precio base») en dos pasos. Parte de lo elegido o lo filtrado, manda la cantidad esperada y ofrece Deshacer.
+- **Alertas:** «Críticas» es un filtro, con una sola definición, y las acciones van en la fila. La página de Productos críticos redirige.
+- **Avisos:** los de error y advertencia quedan hasta cerrarlos, en todo el ERP (`shared-ui.js`).
+- **Vuelta a la lista:** conserva el filtro desde los detalles, y también desde Calidad de datos y Precios en dólares, solo hacia una dirección de Inventario.
+- **Se retiraron:**
+  - las solapas del formulario;
+  - los diálogos «Movimientos y costos» y de comisión;
+  - el formulario en línea de la ficha;
+  - la vista de Productos críticos.
+
+**Pedido del propietario sobre la previsualización.** Categorías y Marcas separadas en dos vistas: juntas obligaban a desplazarse. Las acciones secundarias de Productos van en chico, y «Columnas» en la tabla.
+
+**Validación.**
+- Por bloque: pruebas focalizadas, el harness `e2e-js` y axe sin violaciones.
+- QA a 390, 768, 1366 y 1920, y con zoom de 150 y 200 %.
+- Roles Administrador, Gerente, Vendedor y Repositor; Cajero y Contador no tienen permisos de Inventario.
+- Modo dólar, conflicto de edición, ajuste rechazado por el servidor y producto con número de serie.
+
+El detalle está en `docs/ux-ui/modulos/catalogo/validacion.md`.
+
+**Pendiente.**
+- La aceptación del propietario, el CI y un lector de pantalla real.
+- Con zoom de 200 %, la primera fila de la lista queda debajo del borde.
+- Las pestañas usan 14 px, como el componente compartido.
+- `GetProductosCriticosAsync` quedó sin uso, para la purga.

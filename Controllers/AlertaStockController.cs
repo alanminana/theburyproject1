@@ -80,19 +80,19 @@ namespace TheBuryProject.Controllers
         }
 
         // GET: AlertaStock/Criticos
-        public async Task<IActionResult> Criticos()
+        // «Productos críticos» pasó a ser el filtro rápido «Críticas» de Alertas (rediseño de Inventario, S-16): la dirección
+        // vieja lleva ahí, en la pestaña del catálogo si se la puede abrir y si no en la lista propia.
+        public IActionResult Criticos()
         {
-            try
+            if (User.TienePermiso("productos", "view"))
             {
-                var productosCriticos = await _alertaStockService.GetProductosCriticosAsync();
-                return View("Criticos_tw", productosCriticos);
+                return Redirect(Url.Action("Index", "Catalogo", new Microsoft.AspNetCore.Routing.RouteValueDictionary
+                {
+                    ["tab"] = "alertas",
+                    ["alerta.SoloCriticos"] = true
+                }) ?? "/Catalogo?tab=alertas");
             }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al obtener productos críticos");
-                TempData["Error"] = "Error al cargar los productos críticos";
-                return RedirectToAction(nameof(Index));
-            }
+            return RedirectToAction(nameof(Index), new { SoloCriticos = true });
         }
 
         // GET: AlertaStock/Details/5

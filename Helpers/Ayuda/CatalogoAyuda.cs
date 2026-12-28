@@ -132,7 +132,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 MonedaIndex, [MonedaVer],
                 ["Views/ConfiguracionMoneda/_DolarHoy.cshtml", "Views/ConfiguracionMoneda/_DolarAjustes.cshtml",
                  "Views/ConfiguracionMoneda/_DolarPrecios.cshtml", "Views/ConfiguracionMoneda/_DolarHistorial.cshtml",
-                 "Views/Shared/_ModuloTabs.cshtml", "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",
+                 "Views/Shared/_ModuloTabs.cshtml", "Views/Shared/_ModuloSubTabsNav.cshtml",
+                 "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",
                  "Views/Shared/Components/MonedaVisualizacion/Default.cshtml", "Views/Shared/_Layout.cshtml"],
                 [
                     // Cada vista (hoy, ajustes, precios, historial) dibuja solo sus anclas: el recorrido muestra las que están a la vista.

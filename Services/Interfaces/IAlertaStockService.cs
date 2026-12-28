@@ -32,7 +32,8 @@ namespace TheBuryProject.Services.Interfaces
 
         /// <summary>
         /// Cuenta pendientes y críticas sobre el resultado completo de la búsqueda (mismos
-        /// filtros que <see cref="BuscarAsync"/>), no solo la página actual.
+        /// filtros que <see cref="BuscarAsync"/>, salvo el estado y «Críticas», que son los
+        /// filtros rápidos que estos números rotulan), no solo la página actual.
         /// </summary>
         Task<(int Pendientes, int Criticas)> ContarPorEstadoAsync(AlertaStockFiltroViewModel filtro);
 

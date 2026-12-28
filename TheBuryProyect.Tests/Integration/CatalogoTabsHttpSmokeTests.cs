@@ -39,6 +39,23 @@ public class CatalogoTabsHttpSmokeTests : IClassFixture<CustomWebApplicationFact
         Assert.Contains("Movimientos", body);
     }
 
+    // Categorías y Marcas: la misma pestaña, una vista para cada una; cada dirección dibuja solo su sección (2026-12-28).
+    [Theory]
+    [InlineData("/Catalogo?tab=categorias", "tab-categorias", "tab-marcas")]
+    [InlineData("/Catalogo?tab=marcas", "tab-marcas", "tab-categorias")]
+    public async Task Get_CategoriasYMarcas_CadaVistaDibujaSoloSuSeccion(string url, string seccion, string otra)
+    {
+        await _factory.SeedTestUserAsync();
+        var client = _factory.CreateAuthenticatedClient();
+
+        var body = await (await client.GetAsync(url)).Content.ReadAsStringAsync();
+
+        Assert.Contains($"id=\"{seccion}\"", body);
+        Assert.DoesNotContain($"id=\"{otra}\"", body);
+        Assert.Contains("class=\"modulo-subtabs\"", body);
+        Assert.Contains("aria-current=\"page\"", body);
+    }
+
     [Fact]
     public async Task Get_AlertaStockIndex_Standalone_SigueRenderizandoIgualQueAntes()
     {

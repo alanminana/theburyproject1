@@ -24,7 +24,15 @@
             <h1>Estadísticas de alertas</h1>
         </div>
         <div class="inv-head__acciones">
-            <a asp-action="Criticos" class="inv-btn inv-btn--ghost">Productos críticos</a>
+            @* «Productos críticos» pasó a ser el filtro «Críticas» de Alertas (S-16). *@
+            @if (User.TienePermiso("productos", "view"))
+            {
+                <a href="@Url.Action("Index", "Catalogo", new Microsoft.AspNetCore.Routing.RouteValueDictionary { ["tab"] = "alertas", ["alerta.SoloCriticos"] = true })" class="inv-btn inv-btn--ghost">Alertas críticas</a>
+            }
+            else
+            {
+                <a asp-action="Index" asp-route-SoloCriticos="true" class="inv-btn inv-btn--ghost">Alertas críticas</a>
+            }
         </div>
     </header>
 

@@ -91,6 +91,29 @@ test.describe('P0-4: avisos del evento catalogo:toast fuera de Catálogo', () =>
         await expect(page.locator('#avisos-flotantes > .toast-msg')).toHaveText(/Segundo/);
     });
 
+    // A-2 (rediseño de Inventario, 2026-12-27): el error y la advertencia no se cierran solos; el éxito y el aviso del
+    // servidor que es de éxito, sí. «Cerrar» quita el aviso. Vale para los avisos del evento y para los de la página.
+    test('el error y la advertencia quedan hasta cerrarlos; el éxito se cierra solo', async ({ page }) => {
+        await preparar(page,
+            '<div id="toast-error" class="alert-erp alert-erp-error" role="alert">No se pudo guardar.</div>'
+            + '<div id="toast-success" class="toast-msg alert-erp alert-erp-success" role="status">Guardado.</div>',
+            ['shared-ui.js']);
+        await page.clock.install();
+        await page.evaluate(() => window.TheBury.autoDismissToasts(4000));
+        await avisar(page, { message: 'Precio por debajo del costo', type: 'warning' });
+        await page.clock.runFor(10000);
+        await expect(page.locator('#toast-success')).toHaveCount(0);
+        await expect(page.locator('#toast-error')).toBeVisible();
+        const advertencia = page.locator('#avisos-flotantes > .toast-msg');
+        await expect(advertencia).toHaveText(/Precio por debajo del costo/);
+        await expect(page.locator('#avisos-flotantes')).toHaveAttribute('aria-label', 'Avisos');
+
+        await page.locator('#toast-error').getByRole('button', { name: 'Cerrar aviso' }).click();
+        await expect(page.locator('#toast-error')).toHaveCount(0);
+        await advertencia.getByRole('button', { name: 'Cerrar aviso' }).click();
+        await expect(page.locator('#avisos-flotantes > .toast-msg')).toHaveCount(0);
+    });
+
     test('ticket-panel.js emite sus errores por el evento compartido', async () => {
         const src = fs.readFileSync(path.join(JS_DIR, 'ticket-panel.js'), 'utf8');
         expect(src).toMatch(/new CustomEvent\('catalogo:toast'/);

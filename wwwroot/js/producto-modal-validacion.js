@@ -16,7 +16,9 @@ window.ProductoModalFormUtils = (function () {
      *                    existen (comportamiento previo de producto-crear-modal.js).
      *                    Si false/omitido, cada elemento se actualiza de forma
      *                    independiente (comportamiento previo de producto-editar-modal.js).
-     *   scrollIntoView – si true, hace scroll al summary al mostrarlo (alta).
+     *   scrollIntoView – si true, hace scroll al summary al mostrarlo (alta y edición).
+     * Si el foco quedó en el documento (el botón de guardar se deshabilita mientras envía), pasa al summary: un error que no es
+     * de un campo (versión vieja, sin conexión) queda a la vista y con el foco. Un error de campo lo enfoca después el modal.
      */
     function bindValidation(boxId, txtId, opts) {
         opts = opts || {};
@@ -29,10 +31,16 @@ window.ProductoModalFormUtils = (function () {
                 msg.textContent = text;
                 box.classList.remove('hidden');
                 box.classList.add('flex');
-                if (opts.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
             } else {
                 if (box) { box.classList.remove('hidden'); box.classList.add('flex'); }
                 if (msg) msg.textContent = text;
+            }
+            if (!box) return;
+            if (opts.scrollIntoView) box.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            var activo = document.activeElement;
+            if (!activo || activo === document.body) {
+                if (!box.hasAttribute('tabindex')) box.setAttribute('tabindex', '-1');
+                box.focus({ preventScroll: !!opts.scrollIntoView });
             }
         }
 

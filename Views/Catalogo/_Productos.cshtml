@@ -2,78 +2,102 @@
 @{
     // Sección Productos de Inventario: filtros, resultados, selección y acciones por fila.
     var listaElegida = Context.Request.Query["listaPrecioId"].ToString();
-    var filtrosAplicados = (Model.CategoriaId.HasValue ? 1 : 0) + (Model.MarcaId.HasValue ? 1 : 0)
-        + (Model.StockBajo ? 1 : 0) + (listaElegida.Length > 0 ? 1 : 0)
-        + (Model.Estado != EstadoActividadListado.Activos ? 1 : 0);
+    // «Más filtros (n)»: lo que se elige en el panel. Activos, Stock bajo, Agotados e Inactivos son filtros rápidos (_ProductosResultados).
+    var filtrosEnPanel = (Model.CategoriaId.HasValue ? 1 : 0) + (Model.MarcaId.HasValue ? 1 : 0)
+        + (listaElegida.Length > 0 ? 1 : 0) + (Model.Estado == EstadoActividadListado.Todos ? 1 : 0);
     var puedeAjustarPrecios = User.TienePermiso("precios", "simulate");
 }
 
-<form id="filterForm" class="inv-filters" method="get" asp-controller="Catalogo" asp-action="Index" role="search" aria-label="Buscar y filtrar productos">
-    <input type="hidden" name="orderBy" value="@Model.OrderBy" disabled="@(string.IsNullOrEmpty(Model.OrderBy))" />
-    <input type="hidden" name="orderDirection" value="@Model.OrderDirection" disabled="@(string.IsNullOrEmpty(Model.OrderBy))" />
+@* Patrón de filtros de Ventas: búsqueda en vivo, «Más filtros (n)» con etiquetas a la vista y «Aplicar filtros». Sin JavaScript es un
+   formulario GET común. Los filtros rápidos (_ProductosResultados) escriben estado, stockBajo y agotados en los campos ocultos. *@
+<div class="inv-toolbar">
+    <form id="filterForm" class="inv-filters" method="get" asp-controller="Catalogo" asp-action="Index" role="search" aria-label="Buscar y filtrar productos">
+        <input type="hidden" name="orderBy" value="@Model.OrderBy" disabled="@(string.IsNullOrEmpty(Model.OrderBy))" />
+        <input type="hidden" name="orderDirection" value="@Model.OrderDirection" disabled="@(string.IsNullOrEmpty(Model.OrderBy))" />
+        <input type="hidden" name="stockBajo" value="true" disabled="@(!Model.StockBajo)" />
+        <input type="hidden" name="agotados" value="true" disabled="@(!Model.Agotados)" />
 
-    <div class="inv-search">
-        <label class="sr-only" for="catalogo-search-input">Buscar producto</label>
-        <span class="material-symbols-outlined" aria-hidden="true">search</span>
-        <input id="catalogo-search-input" name="searchTerm" value="@Model.SearchTerm" type="search" class="inv-control"
-               placeholder="Nombre, código, categoría o marca" autocomplete="off" />
-    </div>
-
-    <details class="inv-filters__more" data-filtros>
-        <summary class="inv-btn inv-btn--ghost">
-            <span class="material-symbols-outlined" aria-hidden="true">tune</span>
-            Filtros@(filtrosAplicados > 0 ? $" ({filtrosAplicados})" : string.Empty)
-        </summary>
-        <div class="inv-filters__fields">
-            <label class="sr-only" for="catalogo-select-categoria">Categoría</label>
-            <select id="catalogo-select-categoria" name="categoriaId" class="inv-control">
-                <option value="">Todas las categorías</option>
-                @foreach (var cat in Model.CategoriasFiltro ?? Enumerable.Empty<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>())
-                {
-                    <option value="@cat.Value" selected="@cat.Selected">@cat.Text</option>
-                }
-            </select>
-
-            <label class="sr-only" for="catalogo-select-marca">Marca</label>
-            <select id="catalogo-select-marca" name="marcaId" class="inv-control">
-                <option value="">Todas las marcas</option>
-                @foreach (var marca in Model.MarcasFiltro ?? Enumerable.Empty<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>())
-                {
-                    <option value="@marca.Value" selected="@marca.Selected">@marca.Text</option>
-                }
-            </select>
-
-            @* Por defecto, solo activos: un producto inactivo no entra en ventas ni cotizaciones nuevas. *@
-            <label class="sr-only" for="catalogo-select-estado">Estado del producto</label>
-            <select id="catalogo-select-estado" name="estado" class="inv-control">
-                <option value="@EstadoActividadListado.Activos" selected="@(Model.Estado == EstadoActividadListado.Activos)">Productos activos</option>
-                <option value="@EstadoActividadListado.Inactivos" selected="@(Model.Estado == EstadoActividadListado.Inactivos)">Productos inactivos</option>
-                <option value="@EstadoActividadListado.Todos" selected="@(Model.Estado == EstadoActividadListado.Todos)">Activos e inactivos</option>
-            </select>
-
-            <label class="sr-only" for="catalogo-select-stock">Estado del stock</label>
-            <select id="catalogo-select-stock" name="stockBajo" class="inv-control">
-                <option value="">Cualquier stock</option>
-                <option value="true" selected="@Model.StockBajo">Stock bajo</option>
-            </select>
-
-            @if (Model.ListasPreciosFiltro != null && Model.ListasPreciosFiltro.Any())
-            {
-                <label class="sr-only" for="catalogo-select-listaprecio">Lista de precios a mostrar</label>
-                <select id="catalogo-select-listaprecio" name="listaPrecioId" class="inv-control">
-                    <option value="">Precio predeterminado</option>
-                    @foreach (var lista in Model.ListasPreciosFiltro)
-                    {
-                        <option value="@lista.Value" selected="@(listaElegida == lista.Value)">@lista.Text</option>
-                    }
-                </select>
-            }
+        <div class="inv-search">
+            <label class="sr-only" for="catalogo-search-input">Buscar producto</label>
+            <span class="material-symbols-outlined" aria-hidden="true">search</span>
+            <input id="catalogo-search-input" name="searchTerm" value="@Model.SearchTerm" type="search" class="inv-control"
+                   placeholder="Nombre, código, categoría o marca" autocomplete="off" />
         </div>
-    </details>
-    <noscript><button type="submit" class="inv-btn inv-btn--ghost">Filtrar</button></noscript>
-</form>
 
-@await Component.InvokeAsync("NotaCotizacionAplicada", new { aclaracion = "Los importes en US$ son la referencia; se editan en Precios en dólares.", enlazarEdicion = true })
+        <button type="button" class="inv-btn inv-btn--ghost" popovertarget="catalogo-filtros" data-filtros-abrir>
+            <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+            <span data-filtros-rotulo>Más filtros@(filtrosEnPanel > 0 ? $" ({filtrosEnPanel})" : string.Empty)</span>
+        </button>
+
+        <div id="catalogo-filtros" class="erp-menu erp-listado__filtros inv-filtros-panel" popover="auto" role="group" aria-label="Más filtros">
+            <div class="erp-campos">
+                <div class="erp-campo">
+                    <label for="catalogo-select-categoria">Categoría</label>
+                    <select id="catalogo-select-categoria" name="categoriaId" class="inv-control">
+                        <option value="">Todas</option>
+                        @foreach (var cat in Model.CategoriasFiltro ?? Enumerable.Empty<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>())
+                        {
+                            <option value="@cat.Value" selected="@cat.Selected">@cat.Text</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="erp-campo">
+                    <label for="catalogo-select-marca">Marca</label>
+                    <select id="catalogo-select-marca" name="marcaId" class="inv-control">
+                        <option value="">Todas</option>
+                        @foreach (var marca in Model.MarcasFiltro ?? Enumerable.Empty<Microsoft.AspNetCore.Mvc.Rendering.SelectListItem>())
+                        {
+                            <option value="@marca.Value" selected="@marca.Selected">@marca.Text</option>
+                        }
+                    </select>
+                </div>
+
+                @* Por defecto, solo activos: un producto inactivo no entra en ventas ni cotizaciones nuevas. *@
+                <div class="erp-campo">
+                    <label for="catalogo-select-estado">Mostrar</label>
+                    <select id="catalogo-select-estado" name="estado" class="inv-control">
+                        <option value="@EstadoActividadListado.Activos" selected="@(Model.Estado == EstadoActividadListado.Activos)">Solo activos</option>
+                        <option value="@EstadoActividadListado.Inactivos" selected="@(Model.Estado == EstadoActividadListado.Inactivos)">Solo inactivos</option>
+                        <option value="@EstadoActividadListado.Todos" selected="@(Model.Estado == EstadoActividadListado.Todos)">Activos e inactivos</option>
+                    </select>
+                </div>
+
+                @if (Model.ListasPreciosFiltro != null && Model.ListasPreciosFiltro.Any())
+                {
+                    <div class="erp-campo">
+                        <label for="catalogo-select-listaprecio">Precio que se muestra</label>
+                        <select id="catalogo-select-listaprecio" name="listaPrecioId" class="inv-control">
+                            <option value="">Precio predeterminado</option>
+                            @foreach (var lista in Model.ListasPreciosFiltro)
+                            {
+                                <option value="@lista.Value" selected="@(listaElegida == lista.Value)">Lista «@lista.Text»</option>
+                            }
+                        </select>
+                    </div>
+                }
+            </div>
+            <div class="erp-listado__filtros-pie">
+                <button type="submit" class="inv-btn inv-btn--primary">Aplicar filtros</button>
+            </div>
+        </div>
+    </form>
+
+    @* Afuera del formulario: «Importar / Exportar» tiene sus propios formularios. Las dos van escritas en chico (inv-btn--chico):
+       son acciones de vez en cuando y la búsqueda es lo que se usa todos los días. *@
+    <div class="inv-card__actions inv-toolbar__acciones">
+        @if (puedeAjustarPrecios)
+        {
+            <button type="button" id="btn-ajuste-masivo" data-catalogo-modal-open="precio" class="inv-btn inv-btn--ghost inv-btn--chico">
+                <span class="material-symbols-outlined" aria-hidden="true">trending_up</span>
+                Aumentar precios
+            </button>
+        }
+        @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Producto, clase = "inv-btn inv-btn--ghost inv-btn--chico" })
+    </div>
+</div>
+
+@await Component.InvokeAsync("NotaCotizacionAplicada", new { aclaracion = "Los importes en US$ son la referencia; se editan en Precios en dólares.", enlazarEdicion = true, volverA = Context.Request.DireccionActual() })
 
 <partial name="_ProductosResultados" model="Model" />
 
@@ -83,11 +107,17 @@
         <p id="selection-hidden-note" class="inv-selection__nota" hidden></p>
     </div>
     <div class="inv-selection__acciones">
+        @if (puedeAjustarPrecios)
+        {
+            <button type="button" class="inv-btn inv-btn--ghost" data-seleccionar-resultados hidden>
+                Seleccionar los <span data-seleccionar-total></span> resultados
+            </button>
+        }
         <button type="button" data-catalogo-action="clear-selection" class="inv-btn inv-btn--ghost">Quitar selección</button>
         @if (puedeAjustarPrecios)
         {
             <button type="button" data-catalogo-modal-open="precio-selection" class="inv-btn inv-btn--primary">
-                <span>Ajustar precio base (<span id="selection-count-btn">0</span>)</span>
+                <span>Aumentar precios (<span id="selection-count-btn">0</span>)</span>
             </button>
         }
     </div>
@@ -100,34 +130,52 @@
         + (Model.CotizacionEquivalentes is not null ? " Cada importe se mueve junto con su equivalente en dólares; va primero la moneda elegida en «Ver en»." : ""),
     Evento: "inventario:resultados")' />
 
-@* Menú único de acciones de fila. popover="auto": Escape, clic afuera y retorno de foco los resuelve el navegador. *@
+@* Menú único de acciones de fila. popover="auto": Escape, clic afuera y retorno de foco los resuelve el navegador.
+   Cada ítem aparece solo con el permiso de su acción (B-2: el historial pide precios.view, como su consulta). *@
+@* Menú «Más» de la fila (S-12): las tareas frecuentes arriba, cada una solo con el permiso de su acción. El historial
+   de precios y los movimientos del producto están en el panel «Producto» (clic en el nombre). *@
+@{
+    var menuCambiarPrecio = User.TienePermiso("productos", "edit") && User.TienePermiso("precios", "apply");
+    var menuPrecioLista = User.TienePermiso("precios", "view") && Model.ListaPredeterminadaId.HasValue;
+    var menuAjustar = User.PuedeAjustarStock();
+}
 <div id="catalogo-row-actions-menu" class="erp-menu" popover="auto" aria-labelledby="catalogo-row-actions-title">
     <p id="catalogo-row-actions-title" class="erp-menu__titulo"></p>
-    @if (User.TienePermiso("productos", "view"))
+    @if (menuCambiarPrecio)
     {
-        <a id="catalogo-menu-inventario" href="#" class="erp-menu__item">
-            <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span> Ficha de inventario
+        <button type="button" id="catalogo-menu-precio" data-prod-edit-foco="precio" class="erp-menu__item">
+            <span class="material-symbols-outlined" aria-hidden="true">sell</span> Cambiar precio
+        </button>
+    }
+    @if (menuPrecioLista)
+    {
+        <a id="catalogo-menu-precio-lista" href="#" class="erp-menu__item">
+            <span class="material-symbols-outlined" aria-hidden="true">list_alt</span> Precio en «@Model.ListaPredeterminadaNombre»
         </a>
     }
-    <button type="button" id="catalogo-menu-historial" data-catalogo-modal-open="historial-precio" class="erp-menu__item">
-        <span class="material-symbols-outlined" aria-hidden="true">history</span> Historial de precios
-    </button>
+    @if (menuAjustar)
+    {
+        <button type="button" id="catalogo-menu-ajustar" class="erp-menu__item">
+            <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span> Ajustar stock
+        </button>
+    }
+    @if (menuCambiarPrecio || menuPrecioLista || menuAjustar)
+    {
+        <hr />
+    }
     @if (User.TienePermiso("movimientos", "view"))
     {
         <a id="catalogo-menu-movimientos" href="#" class="erp-menu__item">
-            <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span> Kardex de stock
+            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span> Movimientos de stock
         </a>
-        <button type="button" id="catalogo-menu-costos" class="erp-menu__item">
-            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span> Movimientos y costos
-        </button>
     }
-    @if (User.TienePermiso("precios", "view") && Model.ListaPredeterminadaId.HasValue)
+    @if (User.TienePermiso("productos", "view"))
     {
-        <a id="catalogo-menu-precio-lista" href="#" class="erp-menu__item">
-            <span class="material-symbols-outlined" aria-hidden="true">sell</span> Precio en «@Model.ListaPredeterminadaNombre»
+        <a id="catalogo-menu-inventario" href="#" class="erp-menu__item">
+            <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span> Stock y unidades
         </a>
     }
-    @if (User.TienePermiso("ordenescompra", "create"))
+    @if (User.PuedeGenerarOrdenCompra())
     {
         <a id="catalogo-menu-compra" href="#" class="erp-menu__item">
             <span class="material-symbols-outlined" aria-hidden="true">shopping_cart</span> Generar orden de compra
@@ -135,15 +183,16 @@
     }
     @if (User.TienePermiso("mercadolibre", "sync"))
     {
+        <hr />
         <button type="button" id="catalogo-menu-mercadolibre" class="erp-menu__item">
-            <span class="material-symbols-outlined" aria-hidden="true">storefront</span> Publicar en Mercado Libre
+            <span class="material-symbols-outlined" aria-hidden="true">storefront</span> Crear borrador en Mercado Libre…
         </button>
     }
     @if (User.TienePermiso("productos", "delete"))
     {
         <hr />
         <button type="button" id="catalogo-menu-eliminar" class="erp-menu__item erp-menu__item--danger">
-            <span class="material-symbols-outlined" aria-hidden="true">delete</span> Eliminar producto
+            <span class="material-symbols-outlined" aria-hidden="true">delete</span> Eliminar producto…
         </button>
     }
 </div>

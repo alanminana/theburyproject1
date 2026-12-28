@@ -106,8 +106,10 @@ test.describe.serial('Alta de producto desde el modal del Catálogo (P0-1)', () 
         await elegir(page, 'categoria', `Categoria alta ${SUFIJO}`, categoria.id);
         await elegir(page, 'marca', `Marca alta ${SUFIJO}`, marca.id);
 
-        await page.locator('[data-prod-create-tab="precios"]').click();
+        // Formulario de una sola columna (S-07): el costo está a la vista y el envío, las percepciones y los otros costos,
+        // en la sección plegable «Costos adicionales e IVA».
         await page.locator('#modal-precioCompra').fill('1210');
+        await page.locator('#form-nuevo-producto details[data-prod-seccion="costos"] > summary').click();
         const envioEditable = !(await page.locator('#modal-costoEnvio').evaluate(el => /** @type {HTMLInputElement} */ (el).readOnly));
         const envio = envioEditable ? 100 : 0;
         if (envioEditable) await page.locator('#modal-costoEnvio').fill(String(envio));
@@ -150,6 +152,8 @@ test.describe.serial('Alta de producto desde el modal del Catálogo (P0-1)', () 
         await expect(page.locator('#modal-editar-producto')).toHaveJSProperty('open', true);
         await expect.poll(() => page.locator('#prod-edit-precioCompraRealFinal').inputValue().then(Number)).toBe(costoEsperado);
 
+        // Formulario único (S-07): la descripción está en la sección plegable «Características».
+        await page.locator('#form-editar-producto details[data-prod-seccion="caracteristicas"] > summary').click();
         await page.locator('#prod-edit-descripcion').fill(`Descripcion editada ${SUFIJO}`);
         const [resp] = await Promise.all([
             page.waitForResponse(r => r.url().includes(`/Producto/EditAjax/${productoId}`) && r.request().method() === 'POST'),

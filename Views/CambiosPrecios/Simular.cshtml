@@ -18,6 +18,27 @@
         </div>
     </header>
 
+    @if (!listas.Any())
+    {
+        @* Sin listas activas no hay precios que cambiar por lote (S-22): en lugar de un formulario que no se puede completar,
+           se explica qué falta y se ofrece crearla. *@
+        <section class="inv-panel" aria-labelledby="sim-sin-listas">
+            <div class="inv-empty" data-lote-sin-listas>
+                <span class="material-symbols-outlined" aria-hidden="true">sell</span>
+                <h2 id="sim-sin-listas" class="inv-empty__title">Todavía no hay listas de precios</h2>
+                <p>Un cambio por lotes modifica los precios fijados en una o más listas. Primero hay que crear una lista.</p>
+                <div class="inv-actions">
+                    <a asp-action="Index" class="inv-btn inv-btn--ghost">Volver</a>
+                    @if (User.TienePermiso("precios", "create"))
+                    {
+                        <a asp-controller="ListaPrecio" asp-action="Crear" class="inv-btn inv-btn--primary">Crear una lista</a>
+                    }
+                </div>
+            </div>
+        </section>
+    }
+    else
+    {
     <form asp-action="Simular" method="post" class="inv-screen" data-prevent-double-submit>
         <div asp-validation-summary="All" class="inv-aviso inv-aviso--error inv-resumen-errores" role="alert"></div>
 
@@ -104,4 +125,5 @@
             <button type="submit" class="inv-btn inv-btn--primary">Simular</button>
         </div>
     </form>
+    }
 </div>

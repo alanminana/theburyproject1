@@ -28,13 +28,12 @@ test.describe('UI Catalogo (flujos reales de modales)', () => {
         await form.locator('input[name="Nombre"]').fill(`${code} UI`);
         await pickAc(page, 'categoria', cat);
         await pickAc(page, 'marca', marca);
-        await page.locator('[data-prod-create-tab="precios"]').click();
+        // Desde el rediseño de Inventario (S-07) el formulario es una sola columna, sin solapas: precio y stock están a la vista.
         await page.locator('#modal-precioCompra').fill('1000');
         const margenUi = page.locator('#modal-margenPorcentaje');
         await page.locator('#modal-precioFinal').fill('1500');
         await page.locator('#modal-precioFinal').blur();
         const ui = { margen: await margenUi.inputValue().catch(() => null), ganancia: await page.locator('#modal-montoGanancia').inputValue().catch(() => null) };
-        await page.locator('[data-prod-create-tab="stock"]').click();
         await form.locator('input[name="StockActual"]').fill('8');
         await page.screenshot({ path: `e2e-tx/productos/evidence/U01-modal.png` });
         await page.locator('#btn-guardar-producto').click();
@@ -56,12 +55,9 @@ test.describe('UI Catalogo (flujos reales de modales)', () => {
         await page.locator(`[data-prod-edit-id="${p.id}"]`).first().click();
         await expect(page.locator('#modal-editar-producto')).toBeVisible();
         await expect(page.locator('#prod-edit-codigo')).toHaveValue(code);
-        await page.locator('[data-prod-edit-tab="stock"]').click();
         await expect(page.locator('#prod-edit-stockActual')).toHaveValue('3');
         await expect(page.locator('#prod-edit-stockActual')).toHaveAttribute('readonly', '');
-        await page.locator('[data-prod-edit-tab="datos"]').click();
         await page.locator('#prod-edit-nombre').fill(`${code} Editado UI`);
-        await page.locator('[data-prod-edit-tab="precios"]').click();
         await page.locator('#prod-edit-precioFinal').fill('1600');
         await page.locator('#prod-edit-precioFinal').blur();
         const margenUi = await page.locator('#prod-edit-margenPorcentaje').inputValue();

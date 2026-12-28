@@ -17,13 +17,13 @@ module.exports = [
       E.check('el modal de edicion abre', await E.visible(page, '#modal-editar-producto'));
       await page.waitForFunction(() => document.getElementById('prod-edit-nombre').value.length > 0);
       E.check('formulario poblado desde el JSON (nombre)', (await page.inputValue('#prod-edit-nombre')) === nombreOriginal, await page.inputValue('#prod-edit-nombre'));
-      for (const t of ['precios', 'credito', 'caracteristicas', 'stock', 'datos']) {
-        await E.click(page, `[data-prod-edit-tab="${t}"]`);
-        E.check(`solapa ${t} activa`, (await page.locator(`[data-prod-edit-tab="${t}"]`).getAttribute('aria-selected')) === 'true');
-        E.check(`panel ${t} visible`, await E.visible(page, `[data-prod-edit-panel="${t}"]`, 1500));
+      // Formulario de una sola columna (S-07): lo esencial a la vista y tres secciones plegables (details nativo).
+      for (const s of ['costos', 'cuotas', 'caracteristicas']) {
+        const seccion = `#form-editar-producto details[data-prod-seccion="${s}"]`;
+        await E.click(page, `${seccion} > summary`);
+        E.check(`seccion ${s} abierta`, await page.locator(seccion).evaluate(d => d.open));
       }
       // innerHTML: agregar una caracteristica genera una fila con inputs y boton de quitar
-      await E.click(page, '[data-prod-edit-tab="caracteristicas"]');
       await page.fill('#prod-edit-caract-nombre', 'Color CSP'); await page.fill('#prod-edit-caract-valor', 'Rojo');
       const antes = await page.locator('.prod-edit-remove-caract').count();
       await E.click(page, '[data-prod-edit-add-caract]');
@@ -31,12 +31,10 @@ module.exports = [
       await E.click(page, '.prod-edit-remove-caract >> nth=-1');
       E.check('quitar caracteristica funciona', (await page.locator('.prod-edit-remove-caract').count()) === antes);
       // calculo de precios en vivo (script externo autorizado, listeners)
-      await E.click(page, '[data-prod-edit-tab="precios"]');
       const pf0 = await page.inputValue('#prod-edit-precioFinal');
       await page.fill('#prod-edit-precioCompra', '1234'); await page.locator('#prod-edit-precioCompra').blur();
       E.check('el calculo de precios reacciona al cambio de costo', (await page.inputValue('#prod-edit-precioFinal')) !== pf0 || (await page.inputValue('#prod-edit-ivaCompraImporte')) !== '', pf0);
       // validacion fallida: nombre vacio
-      await E.click(page, '[data-prod-edit-tab="datos"]');
       await page.fill('#prod-edit-nombre', '');
       await E.click(page, '#btn-guardar-producto-edit');
       await page.waitForTimeout(700);
@@ -69,8 +67,8 @@ module.exports = [
     async fn(E, page) {
       const sufijo = String(Date.now()).slice(-6);
       for (const k of [
-        { tipo: 'Categoria', tab: 'categorias', abrir: '#btn-crear-categoria', modal: '#modal-categoria', form: '#form-categoria', editAttr: 'data-cat-edit-id', delAttr: 'data-cat-delete-id', json: /\/Categoria\/GetJson\//, editNombre: '#categoria-nombre' },
-        { tipo: 'Marca', tab: 'marcas', abrir: '#btn-crear-marca', modal: '#modal-marca', form: '#form-marca', editAttr: 'data-marca-edit-id', delAttr: 'data-marca-delete-id', json: /\/Marca\/GetJson\//, editNombre: '#marca-nombre' },
+        { tipo: 'Categoria', tab: 'categorias', abrir: '#btn-crear-categoria', modal: '#modal-categoria', form: '#form-categoria', editAttr: 'data-cat-edit-id', delAttr: 'data-cat-delete-id', menu: 'categoria-menu', json: /\/Categoria\/GetJson\//, editNombre: '#categoria-nombre' },
+        { tipo: 'Marca', tab: 'marcas', abrir: '#btn-crear-marca', modal: '#modal-marca', form: '#form-marca', editAttr: 'data-marca-edit-id', delAttr: 'data-marca-delete-id', menu: 'marca-menu', json: /\/Marca\/GetJson\//, editNombre: '#marca-nombre' },
       ]) {
         const nombre = `CSP ${k.tipo} ${sufijo}`; const codigo = `C${k.tipo[0]}${sufijo}`;
         await E.ir(page, `/Catalogo?tab=${k.tab}`);
@@ -107,13 +105,17 @@ module.exports = [
         E.check(`${k.tipo}: con cambios sin guardar, Escape pide confirmar el descarte`, await E.visible(page, confirmacion) && /Descartar los cambios/.test(await page.locator(confirmacion).innerText()));
         await E.click(page, `${confirmacion} [value=confirmar]`);
         E.check(`${k.tipo}: descartar cierra el modal de edicion`, await E.oculto(page, k.modal));
-        // baja: cancelar y luego confirmar en el dialogo de confirmacion de Inventario
+        // baja: cancelar y luego confirmar en el dialogo de confirmacion de Inventario. «Eliminar…» esta en el menu «Mas» de la
+        // fila (rediseno de Inventario: acciones con texto); al cancelar, el foco vuelve a ese boton.
+        await E.click(page, `[popovertarget="${k.menu}-${idNuevo}"]`);
         await E.click(page, `[${k.delAttr}="${idNuevo}"]`);
         E.check(`${k.tipo}: la confirmacion de baja abre`, await E.visible(page, confirmacion));
         E.check(`${k.tipo}: el mensaje de confirmacion nombra el registro`, (await page.locator(confirmacion).innerText()).includes(nombre));
         E.check(`${k.tipo}: el foco inicial esta en la opcion segura`, await page.evaluate(() => document.activeElement && document.activeElement.value === 'cancelar'));
         await E.click(page, `${confirmacion} [value=cancelar]`);
         E.check(`${k.tipo}: Cancelar cierra sin borrar`, await E.oculto(page, confirmacion) && (await page.locator(`[${k.editAttr}="${idNuevo}"]`).count()) === 1);
+        E.check(`${k.tipo}: al cancelar, el foco vuelve al boton Mas de la fila`, await page.evaluate((sel) => document.activeElement === document.querySelector(sel), `[popovertarget="${k.menu}-${idNuevo}"]`));
+        await E.click(page, `[popovertarget="${k.menu}-${idNuevo}"]`);
         await E.click(page, `[${k.delAttr}="${idNuevo}"]`);
         await E.visible(page, confirmacion);
         await Promise.all([page.waitForNavigation({ timeout: 15000 }), E.click(page, `${confirmacion} [value=confirmar]`)]);

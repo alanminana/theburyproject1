@@ -93,6 +93,8 @@ namespace TheBuryProject.ViewModels
         public DateTime? FechaHasta { get; set; }
         public bool? SoloUrgentes { get; set; }
         public bool? SoloVencidas { get; set; }
+        /// <summary>Solo las críticas: pendientes de tipo crítico o agotado (AlertaStockService.EsCritica).</summary>
+        public bool? SoloCriticos { get; set; }
     }
 
     /// <summary>

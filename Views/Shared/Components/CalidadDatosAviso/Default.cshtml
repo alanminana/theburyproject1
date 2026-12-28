@@ -8,7 +8,7 @@
     var visible = $"{Model.Registros.ToString("N0")} por completar";
 }
 <a class="@clase no-underline" data-calidad-aviso="@Model.Entidad" title="@resumen" aria-label="@($"{visible}: ver cuáles")"
-   href="@Url.Action("Index", "CalidadDatos", new { Entidad = Model.Entidad })">
+   href="@Url.Action("Index", "CalidadDatos", new { Entidad = Model.Entidad, volverA = ViewData["CalidadVolverA"] as string })">
     <span class="material-symbols-outlined text-[16px] text-amber-400" aria-hidden="true">warning</span>
     <span>@visible</span>
 </a>

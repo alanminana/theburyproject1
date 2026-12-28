@@ -27,7 +27,7 @@ const JS_DIR = path.join(__dirname, '..', 'wwwroot', 'js');
 const EDITAR_JS = process.env.EDITAR_MODAL_JS || path.join(JS_DIR, 'producto-editar-modal.js');
 const CALCULO_JS = process.env.PRECIO_CALCULO_JS || path.join(JS_DIR, 'producto-precio-calculo.js');
 
-// Sección de precios con los ids y names reales de Views/Catalogo/_ProductoDialogos.cshtml (modal de edición).
+// Sección de precios con los ids y names reales de Views/Catalogo/_ProductoFormulario.cshtml (modo edición).
 const PRECIOS = `
 <input id="prod-edit-precioCompra" name="PrecioCompraTotalConIva" type="number" step="0.01" min="0">
 <select id="prod-edit-porcentajeIVACompra" name="PorcentajeIVACompra">
@@ -85,7 +85,7 @@ function html() {
 </dialog>
 <script>
   window.CatalogoData = { categorias: [{id:1,nombre:'Cat 1'}], marcas: [{id:10,nombre:'Marca 10'}] };
-  window.ProductoModalTabs = { wire: function () { return { activate: function () {}, findTabForField: function () { return null; } }; } };
+  window.ProductoFormSecciones = { wire: function () { return { abrir: function () {}, mostrarCampo: function () { return false; }, mostrarErrores: function () {}, reiniciar: function () {} }; } };
   window.ProductoCreditoPersonalUI = { renderCards: function () {}, aplicarModo: function () {}, wireModo: function () {} };
 </script>
 <script src="${ORIGIN}/shared-ui.js"></script>
@@ -285,12 +285,16 @@ test.describe('Editar producto: el costo real no se pierde (P0-1)', () => {
         await expect(page.locator('#prod-edit-montoGanancia')).toHaveValue('-100.00');
     });
 
+    // Alta y edición comparten el formulario (_ProductoFormulario, S-07): un solo campo con el id de cada modo.
     test('la vista no limita el margen a 0, ni en el alta ni en la edición', () => {
-        const vista = fs.readFileSync(path.join(__dirname, '..', 'Views', 'Catalogo', '_ProductoDialogos.cshtml'), 'utf8');
+        const leer = (archivo) => fs.readFileSync(path.join(__dirname, '..', ...archivo), 'utf8');
+        const vista = leer(['Views', 'Catalogo', '_ProductoFormulario.cshtml']);
+        const ids = leer(['ViewModels', 'ProductoFormularioVista.cs']);
         for (const id of ['modal-margenPorcentaje', 'prod-edit-margenPorcentaje']) {
-            const tag = vista.match(new RegExp('<input[^>]*\\sid="' + id + '"[^>]*>'));
-            expect(tag, id).not.toBeNull();
-            expect(/** @type {RegExpMatchArray} */ (tag)[0], id).not.toMatch(/\smin=/);
+            expect(ids, id).toContain('Ganancia = "' + id + '"');
         }
+        const tag = vista.match(/<input[^>]*\sid="@ids\.Ganancia"[^>]*>/);
+        expect(tag).not.toBeNull();
+        expect(/** @type {RegExpMatchArray} */ (tag)[0]).not.toMatch(/\smin=/);
     });
 });

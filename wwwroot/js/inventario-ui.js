@@ -239,8 +239,10 @@
             if (o.alCerrar) o.alCerrar();
         }
 
-        function intentarCerrar() {
-            if (!cambios) { cerrar(); return; }
+        // despues: lo que sigue solo si el panel se cerró de verdad (no si el usuario eligió «Seguir editando»).
+        function intentarCerrar(despues) {
+            var seguir = typeof despues === 'function' ? despues : null;
+            if (!cambios) { cerrar(); if (seguir) seguir(); return; }
             if (preguntando) return;
             preguntando = true;
             confirmar({
@@ -250,7 +252,9 @@
                 etiquetaConfirmar: 'Descartar'
             }).then(function (r) {
                 preguntando = false;
-                if (r.ok) cerrar();
+                if (!r.ok) return;
+                cerrar();
+                if (seguir) seguir();
             });
         }
 
@@ -285,13 +289,58 @@
             },
             cerrar: cerrar,
             intentarCerrar: intentarCerrar,
+            // Lo escrito ya se guardó (p. ej. el panel muestra el resultado): cerrar no pregunta.
+            sinCambios: function () { cambios = false; },
             estaAbierto: function () { return dialogo.open; }
         };
     }
 
+    // ── Volver a la lista con su filtro (P-15) ──────────────────
+    // La lista de Inventario (/Catalogo, cualquier pestaña) guarda su dirección en la pestaña del navegador. Los enlaces
+    // «← Inventario» de la ficha, el Kardex, las unidades y los historiales (a[data-volver-lista]) vuelven a esa dirección;
+    // sin dirección guardada, o sin JavaScript, van al /Catalogo de siempre.
+    var CLAVE_LISTA = 'inventario:lista';
+
+    function recordarLista() {
+        try {
+            if (/^\/catalogo(\/index)?$/i.test(window.location.pathname)) {
+                window.sessionStorage.setItem(CLAVE_LISTA, window.location.pathname + window.location.search);
+            }
+        } catch (e) { /* almacenamiento no disponible: el enlace queda como está */ }
+    }
+
+    function aplicarVolverLista() {
+        var guardada = null;
+        try { guardada = window.sessionStorage.getItem(CLAVE_LISTA); } catch (e) { return; }
+        // Solo una dirección de la misma aplicación que empiece en /Catalogo.
+        if (!guardada || !/^\/catalogo(\/index)?(\?|$)/i.test(guardada)) return;
+        document.querySelectorAll('a[data-volver-lista]').forEach(function (enlace) {
+            enlace.setAttribute('href', guardada);
+        });
+    }
+
+    recordarLista();
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aplicarVolverLista);
+    else aplicarVolverLista();
+
+    // Menús «Más» de una fila (popover propio de la fila): al elegir un ítem, el menú se cierra y el foco vuelve a su botón
+    // antes de que corra la acción. Así, si el ítem abre una confirmación y se cancela, el foco vuelve al botón «Más» y no
+    // se pierde en un ítem que ya no se ve. El menú compartido por todas las filas de Productos tiene varios botones y lo
+    // resuelve su propio script (inventario-productos.js).
+    document.addEventListener('click', function (e) {
+        var item = e.target.closest && e.target.closest('.inv-page [popover] .erp-menu__item');
+        if (!item) return;
+        var menu = item.closest('[popover]');
+        var abridores = menu.id ? document.querySelectorAll('[popovertarget="' + CSS.escape(menu.id) + '"]') : [];
+        if (abridores.length !== 1) return;
+        if (menu.matches(':popover-open')) menu.hidePopover();
+        abridores[0].focus({ preventScroll: true });
+    }, true);
+
     window.InvUI = Object.assign(window.InvUI || {}, {
         panelFormulario: panelFormulario,
         confirmar: confirmar,
-        hayDialogoNativoAbierto: hayDialogoNativoAbierto
+        hayDialogoNativoAbierto: hayDialogoNativoAbierto,
+        recordarLista: recordarLista
     });
 })();

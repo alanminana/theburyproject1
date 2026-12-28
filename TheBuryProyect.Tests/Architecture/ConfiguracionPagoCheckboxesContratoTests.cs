@@ -74,9 +74,11 @@ public class ConfiguracionPagoCheckboxesContratoTests
     {
         // H-34: los modales de Producto (alta y edición) y de Marca (edición) enviaban el formulario con FormData: un switch
         // «Activo» desmarcado no se envía y el modelo asume true, así que nunca se podía desactivar desde el modal.
+        // Desde 2026-12-27 el alta y la edición de producto son un solo parcial (_ProductoFormulario): una casilla en el
+        // código, dibujada en los dos modos.
         var lineas = TheBuryProject.Tests.Infrastructure.CatalogoVista.Leer().Split('\n');
         var indices = lineas.Select((l, i) => (l, i)).Where(x => Regex.IsMatch(x.l, "<input [^>]*name=\"Activo\"[^>]*type=\"checkbox\"")).Select(x => x.i).ToList();
-        Assert.True(indices.Count >= 3);
+        Assert.True(indices.Count >= 2);
         foreach (var i in indices)
         {
             var siguientes = string.Join("\n", lineas.Skip(i + 1).Take(3));

@@ -193,6 +193,58 @@ public class ListadosEstadoActividadHttpTests : IClassFixture<CustomWebApplicati
         Assert.DoesNotContain("Todavía no hay productos", oculto);
     }
 
+    // Rediseño de Inventario (2026-12-27): filtros rápidos con su cantidad (Activos · Stock bajo · Agotados · Inactivos), calculada
+    // sobre la misma búsqueda. «Agotados» es stock en cero o menos; «Stock bajo» incluye a los agotados, como siempre.
+    [Fact]
+    public async Task Catalogo_FiltrosRapidos_CuentanSobreLaBusqueda_YAgotadosTraeSoloLosDeStockCero()
+    {
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.RevalidacionCalidadSuspendida = true;
+            var n = Interlocked.Increment(ref _seq);
+            var categoria = new Categoria { Codigo = $"CRQ{n}", Nombre = $"Categoria RQ {n}" };
+            var marca = new Marca { Codigo = $"MRQ{n}", Nombre = $"Marca RQ {n}" };
+            db.AddRange(categoria, marca);
+            await db.SaveChangesAsync();
+            Producto Nuevo(string sufijo, decimal stock, decimal minimo, bool activo = true) => new()
+            {
+                Codigo = $"RQ{n}{sufijo}", Nombre = $"Rapidoprodqa {sufijo}", CategoriaId = categoria.Id, MarcaId = marca.Id,
+                PrecioVenta = 10m, StockActual = stock, StockMinimo = minimo, Activo = activo,
+            };
+            db.Productos.AddRange(Nuevo("Agotado", 0m, 2m), Nuevo("Bajo", 1m, 3m), Nuevo("Normal", 10m, 2m), Nuevo("Inactivo", 0m, 2m, activo: false));
+            await db.SaveChangesAsync();
+        }
+
+        static string Cantidad(string texto, int cantidad) => $"{texto} <span class=\"erp-filtros-rapidos__cantidad\">{cantidad}</span>";
+        static string Marcado(string html) =>
+            Regex.Match(html, "aria-current=\"true\">\\s*([^<]+?) <span class=\"erp-filtros-rapidos__cantidad\">").Groups[1].Value;
+
+        var porDefecto = await GetAsync("/Catalogo?searchTerm=Rapidoprodqa");
+        Assert.Contains(Cantidad("Activos", 3), porDefecto);
+        Assert.Contains(Cantidad("Stock bajo", 2), porDefecto);
+        Assert.Contains(Cantidad("Agotados", 1), porDefecto);
+        Assert.Contains(Cantidad("Inactivos", 1), porDefecto);
+        Assert.Equal("Activos", Marcado(porDefecto));
+
+        var agotados = await GetAsync("/Catalogo?searchTerm=Rapidoprodqa&agotados=true");
+        Assert.Contains("Rapidoprodqa Agotado", agotados);
+        Assert.DoesNotContain("Rapidoprodqa Bajo", agotados);
+        Assert.DoesNotContain("Rapidoprodqa Normal", agotados);
+        Assert.DoesNotContain("Rapidoprodqa Inactivo", agotados);
+        Assert.Equal("Agotados", Marcado(agotados));
+        // La cantidad de cada filtro no depende del filtro rápido elegido.
+        Assert.Contains(Cantidad("Activos", 3), agotados);
+        // El formulario conserva el filtro para la próxima búsqueda (y para «Exportar»).
+        Assert.Matches("<input type=\"hidden\" name=\"agotados\" value=\"true\" />", agotados);
+
+        var bajo = await GetAsync("/Catalogo?searchTerm=Rapidoprodqa&stockBajo=true");
+        Assert.Contains("Rapidoprodqa Agotado", bajo);
+        Assert.Contains("Rapidoprodqa Bajo", bajo);
+        Assert.DoesNotContain("Rapidoprodqa Normal", bajo);
+        Assert.Equal("Stock bajo", Marcado(bajo));
+    }
+
     [Fact]
     public async Task OrdenDeCompra_DeUnProveedorQueQuedoInactivo_ElFormularioConservaSuProveedor()
     {

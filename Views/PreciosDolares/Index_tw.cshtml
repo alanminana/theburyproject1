@@ -9,6 +9,7 @@
     // Los campos numéricos reciben el valor con punto decimal, sea cual sea la cultura.
     string Valor(decimal? valor) => (valor ?? 0m).ToString("0.########", CultureInfo.InvariantCulture);
     var puedeEditarServicios = User.TienePermiso("configuracion", "update");
+    var volverInventario = ViewData["VolverInventario"] as string;
 }
 
 @section Styles {
@@ -17,6 +18,13 @@
 
 <div class="space-y-6">
     <header>
+        @if (volverInventario != null)
+        {
+            @* Se llegó desde Inventario (S-24): vuelve a esa pantalla. *@
+            <a class="btn-erp-ghost no-underline" href="@volverInventario">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Inventario
+            </a>
+        }
         <a class="btn-erp-ghost btn-erp-sm no-underline" asp-controller="ConfiguracionMoneda" asp-action="Index" asp-route-tab="precios">Volver a Precios en dólares</a>
         <h1 class="moneda-titulo">Precios en dólares</h1>
         <p class="moneda-subtitulo">
@@ -47,6 +55,10 @@
                 <h2 id="productos-titulo" class="text-base font-semibold text-slate-100">Productos</h2>
                 <search>
                     <form asp-action="Index" method="get" class="flex flex-wrap items-end gap-2">
+                        @if (volverInventario != null)
+                        {
+                            <input type="hidden" name="volverA" value="@volverInventario" />
+                        }
                         <div class="moneda-campo">
                             <label for="busqueda">Código o nombre</label>
                             <input id="busqueda" name="busqueda" type="search" value="@Model.Busqueda" class="moneda-input" />
@@ -87,7 +99,7 @@
                                     }
                                     <td class="num">@Usd(producto.PrecioVentaUsd)<span class="moneda-equivalente">@Ars(producto.PrecioVenta)</span></td>
                                     <td>
-                                        <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Producto" asp-route-id="@producto.Id">
+                                        <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Producto" asp-route-id="@producto.Id" asp-route-volverA="@volverInventario">
                                             Editar<span class="sr-only"> @producto.Nombre</span>
                                         </a>
                                     </td>
@@ -102,7 +114,7 @@
                         @if (Model.Pagina.Pagina > 1)
                         {
                             <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Index" asp-route-busqueda="@Model.Busqueda"
-                               asp-route-pagina="@(Model.Pagina.Pagina - 1)">Anterior</a>
+                               asp-route-pagina="@(Model.Pagina.Pagina - 1)" asp-route-volverA="@volverInventario">Anterior</a>
                         }
                         else
                         {
@@ -112,7 +124,7 @@
                         @if (Model.Pagina.Pagina < Model.Pagina.TotalPaginas)
                         {
                             <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Index" asp-route-busqueda="@Model.Busqueda"
-                               asp-route-pagina="@(Model.Pagina.Pagina + 1)">Siguiente</a>
+                               asp-route-pagina="@(Model.Pagina.Pagina + 1)" asp-route-volverA="@volverInventario">Siguiente</a>
                         }
                         else
                         {

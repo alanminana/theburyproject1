@@ -23,8 +23,10 @@ namespace TheBuryProject.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(string? busqueda = null, int pagina = 1, CancellationToken cancellationToken = default)
+        public async Task<IActionResult> Index(string? busqueda = null, int pagina = 1, string? volverA = null, CancellationToken cancellationToken = default)
         {
+            // Llegando desde Inventario, «Volver a Inventario» lleva a esa pantalla (S-24).
+            ViewData["VolverInventario"] = Url.VolverAInventario(volverA);
             var referencia = await ReferenciaMonetaria.LeerAsync(_context, cancellationToken);
             return View("Index_tw", new PreciosDolaresViewModel
             {
@@ -36,8 +38,9 @@ namespace TheBuryProject.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Producto(int id, CancellationToken cancellationToken)
+        public async Task<IActionResult> Producto(int id, string? volverA, CancellationToken cancellationToken)
         {
+            ViewData["VolverInventario"] = Url.VolverAInventario(volverA);
             var producto = await _precios.ObtenerProductoAsync(id, cancellationToken);
             if (producto == null)
                 return NotFound();
@@ -65,7 +68,7 @@ namespace TheBuryProject.Controllers
                     User.TienePermiso("productos", "editshippingcost"),
                     Bytes(modelo.RowVersion), modelo.Token ?? string.Empty, Usuario, cancellationToken);
 
-            return VolverAlProducto(modelo.Id, resultado);
+            return VolverAlProducto(modelo.Id, resultado, modelo.VolverA);
         }
 
         [HttpPost]
@@ -79,7 +82,7 @@ namespace TheBuryProject.Controllers
                     modelo.Id, modelo.Precio!.Value, modelo.Costo!.Value, Bytes(modelo.RowVersion),
                     modelo.Token ?? string.Empty, Usuario, cancellationToken);
 
-            return VolverAlProducto(modelo.ProductoId, resultado);
+            return VolverAlProducto(modelo.ProductoId, resultado, modelo.VolverA);
         }
 
         [HttpPost]
@@ -106,10 +109,10 @@ namespace TheBuryProject.Controllers
         private void Avisar(ResultadoOperacionDolar resultado) =>
             TempData[resultado.Exitoso ? "Success" : "Error"] = resultado.Mensaje;
 
-        private IActionResult VolverAlProducto(int id, ResultadoOperacionDolar resultado)
+        private IActionResult VolverAlProducto(int id, ResultadoOperacionDolar resultado, string? volverA)
         {
             Avisar(resultado);
-            return RedirectToAction(nameof(Producto), new { id });
+            return RedirectToAction(nameof(Producto), new { id, volverA = Url.VolverAInventario(volverA) });
         }
 
         private static byte[] Bytes(string? base64)

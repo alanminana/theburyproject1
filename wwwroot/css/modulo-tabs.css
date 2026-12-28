@@ -100,6 +100,12 @@
     outline-offset: -2px;
 }
 
+/* La solapa activa ya es del color de acento: su foco es un anillo oscuro adentro (P-26; con el acento no se veía, 1,97:1). */
+.modulo-tab[aria-current="page"]:focus-visible {
+    outline-color: var(--pal-neutral-950);
+    outline-offset: -4px;
+}
+
 /* La ficha del proveedor ya es una tarjeta: sus pestañas solo se separan con una línea. */
 .proveedor-contexto .modulo-tabs {
     border-top: 1px solid var(--pal-neutral-800);

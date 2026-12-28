@@ -9,22 +9,32 @@ namespace TheBuryProject.Tests.Unit;
 /// </summary>
 public class ProductoEditarModalAccesibilidadContractTests
 {
+    // Desde el rediseño de Inventario (2026-12-27, A-8) el alta y la edición son un solo formulario
+    // (_ProductoFormulario.cshtml) que se dibuja con el juego de ids de cada modo: las etiquetas apuntan a @ids.X, y
+    // ProductoFormularioIdsContractTests fija que esos ids siguen siendo los de siempre.
     [Fact]
-    public void ElModalDeEdicionAsociaCadaEtiquetaConSuControl()
+    public void ElFormularioDeProductoAsociaCadaEtiquetaConSuControl()
     {
-        var vista = TheBuryProject.Tests.Infrastructure.CatalogoVista.Leer();
-        var inicio = vista.IndexOf("<form id=\"form-editar-producto\"", StringComparison.Ordinal);
-        var fin = vista.IndexOf("</form>", inicio, StringComparison.Ordinal);
-        Assert.True(inicio > 0 && fin > inicio);
-        var modal = vista[inicio..fin];
+        var vista = File.ReadAllText(Path.Combine(Raiz(), "Views", "Catalogo", "_ProductoFormulario.cshtml"));
 
-        var conFor = Regex.Matches(modal, "<label for=\"prod-edit-[A-Za-z-]+\"").Count;
+        var conFor = Regex.Matches(vista, "<label for=\"@ids\\.[A-Za-z]+\"").Count;
         Assert.True(conFor >= 20, $"Se esperaban al menos 20 etiquetas asociadas con for=, hay {conFor}.");
+        foreach (Match etiqueta in Regex.Matches(vista, "<label for=\"@ids\\.([A-Za-z]+)\""))
+            Assert.Contains($"id=\"@ids.{etiqueta.Groups[1].Value}\"", vista);
 
-        // Controles sin etiqueta visible propia: nombre accesible explícito.
-        Assert.Contains("id=\"prod-edit-activo\" name=\"Activo\" type=\"checkbox\" value=\"true\" aria-label=\"Producto activo\"", modal);
-        Assert.Contains("aria-label=\"Nueva característica\"", modal);
-        Assert.Contains("aria-label=\"Agregar característica\"", modal);
+        // «Activo» es una casilla con su etiqueta visible (antes, un interruptor sin nombre en el alta: P-27).
+        Assert.Contains("<label for=\"@ids.Activo\" class=\"inv-opcion\">", vista);
+        Assert.Contains("<input id=\"@ids.Activo\" name=\"Activo\" type=\"checkbox\" value=\"true\"", vista);
+        // Las características nuevas se escriben en campos con etiqueta visible.
+        Assert.Contains("<label for=\"@ids.CaracteristicaNombre\"", vista);
+        Assert.Contains("<label for=\"@ids.CaracteristicaValor\"", vista);
+    }
+
+    private static string Raiz()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "TheBuryProyect.csproj"))) dir = dir.Parent;
+        return dir?.FullName ?? throw new DirectoryNotFoundException("No se encontró la raíz del repositorio.");
     }
 
     [Fact]

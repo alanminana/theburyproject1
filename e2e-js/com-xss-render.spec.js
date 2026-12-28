@@ -61,15 +61,13 @@ async function pageWith(page, bodyHtml, scriptPath) {
 }
 
 // ───────────────────────────── COM-S-001 ─────────────────────────────
+// Desde el rediseño de Inventario (S-03) el historial es una sección del panel «Producto», no un diálogo propio: mismos ids.
 const HIST_BODY = `
-<button id="trigger">abrir</button>
-<dialog id="modal-historial-precio">
-  <span id="historial-producto-nombre"></span><span id="historial-producto-codigo"></span>
+<section>
   <span id="historial-precio-count"></span><div id="historial-precio-feedback" class="hidden"></div>
   <div id="historial-precio-loading" class="hidden"></div><div id="historial-precio-empty" class="hidden"></div>
   <div id="historial-precio-tabla" hidden><table><tbody id="historial-precio-tbody"></tbody></table></div>
-  <button type="button" data-catalogo-modal-close="historial-precio">x</button>
-</dialog>`;
+</section>`;
 
 function historialResponse(items) {
     return { success: true, producto: { productoId: 1, codigo: 'C-1', nombre: 'Prod' }, items };
@@ -82,7 +80,7 @@ const evento = (over) => ({
 async function abrirHistorial(page, items) {
     await page.route(`${ORIGIN}/Catalogo/HistorialPrecioProductoApi**`, (route) =>
         route.fulfill({ contentType: 'application/json', body: JSON.stringify(historialResponse(items)) }));
-    await page.evaluate(() => HistorialPrecioModal.open(1));
+    await page.evaluate(() => HistorialPrecioModal.cargar(1));
     await page.waitForFunction(() => document.querySelectorAll('#historial-precio-tbody tr').length > 0);
 }
 

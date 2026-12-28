@@ -14,7 +14,7 @@
     align-items: center;
     justify-content: space-between;
     gap: .75rem 1rem;
-    padding: .75rem 1rem;
+    padding: .625rem 1rem;
     border-bottom: 1px solid var(--pal-neutral-800);
 }
 
@@ -24,12 +24,48 @@
     max-width: 100%;
 }
 
+/* Con poco alto (zoom de 150-200 %), un renglón menos: las pestañas se desplazan de costado (modulo-tabs.js marca el borde
+   con más pestañas) y las acciones quedan a su lado. */
+@media (max-height: 560px) and (min-width: 640px) {
+    .inv-card__nav {
+        flex-wrap: nowrap;
+    }
+
+    .inv-card__nav .modulo-tabs {
+        flex: 1 1 0;
+        min-width: 0;
+    }
+
+    .inv-card__actions {
+        flex: none;
+        flex-wrap: nowrap;
+    }
+}
+
 .inv-card__actions {
     display: flex;
     flex-wrap: wrap;
     justify-content: flex-end;
     gap: .5rem;
     margin-left: auto;
+}
+
+/* Vistas de la pestaña activa (Listas de precios: Listas · Cambios por lotes), debajo de las pestañas y en la misma
+   tarjeta. Mismo cuerpo de letra y alto que las pestañas; 44 de alto en pantallas táctiles. */
+.inv-card__subnav {
+    padding: .5rem 1rem;
+    border-bottom: 1px solid var(--pal-neutral-800);
+}
+
+.inv-card__subnav .modulo-subtab {
+    min-height: 2.5rem;
+    font-size: var(--erp-fs-apoyo);
+}
+
+@media (pointer: coarse) {
+    .inv-card__subnav .modulo-subtab {
+        min-height: 2.75rem;
+    }
 }
 
 .inv-card__actions .inv-btn,
@@ -71,7 +107,7 @@
     min-width: 1.25rem;
     padding: 0 .35rem;
     border-radius: 999px;
-    font-size: .75rem;
+    font-size: var(--erp-fs-etiqueta);
     line-height: 1.25rem;
     text-align: center;
     background: color-mix(in srgb, currentColor 16%, transparent);
@@ -113,48 +149,39 @@
     padding-left: 2.25rem;
 }
 
-.inv-filters__more {
-    flex: 0 1 auto;
-    min-width: 0;
+/* El mismo lugar que la búsqueda para el filtro principal cuando es un desplegable (producto en Movimientos), sin la lupa. */
+.inv-search--sin-icono .inv-control {
+    padding-left: .75rem;
 }
 
-.inv-filters__more > summary {
-    list-style: none;
+.inv-filters > .inv-btn {
+    flex: 0 0 auto;
 }
 
-.inv-filters__more > summary::-webkit-details-marker {
-    display: none;
-}
-
-.inv-filters__fields {
+/* Lista de productos: búsqueda y «Más filtros» a la izquierda; «Aumentar precios» e «Importar / Exportar», en chico, a la derecha. */
+.inv-toolbar {
     display: flex;
     flex-wrap: wrap;
-    gap: .5rem;
+    align-items: flex-start;
+    gap: .5rem 1rem;
+    padding: .625rem 1rem .5rem;
 }
 
-.inv-filters__fields .inv-control {
-    width: 11.5rem;
+.inv-toolbar > .inv-filters {
+    flex: 1 1 24rem;
+    min-width: 0;
+    padding: 0;
 }
 
-@media (min-width: 900px) {
-    .inv-filters__more > summary {
-        display: none;
-    }
+/* Panel «Más filtros» (patrón de Ventas): campos con etiqueta a la vista, uno debajo del otro en pantallas angostas. */
+.inv-filtros-panel .erp-campos {
+    grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
 }
 
-@media (max-width: 899px) {
-    .inv-filters__more[open] {
-        flex-basis: 100%;
-    }
-
-    .inv-filters__more[open] .inv-filters__fields {
-        padding-top: .5rem;
-    }
-
-    .inv-filters__fields .inv-control {
-        flex: 1 1 100%;
-        width: 100%;
-    }
+.inv-filtros-panel .erp-campo > label {
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 600;
+    color: var(--erp-fg-1);
 }
 
 /* ---------- Resultados y tabla ------------------------------------------ */
@@ -170,26 +197,101 @@
     margin: 0 1rem .75rem;
 }
 
-.inv-results__bar {
+/* Filtros rápidos a la izquierda; el aviso de Calidad de datos, en chico, a la derecha («Columnas» va en la tabla). */
+.inv-results__rapidos {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: .5rem 1rem;
-    padding: 0 1rem .625rem;
-    font-size: .8125rem;
+    padding: 0 1rem .375rem;
+}
+
+.inv-results__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+    margin-left: auto;
+}
+
+.inv-results__acciones .inv-btn {
+    white-space: nowrap;
+}
+
+/* Foco de los filtros rápidos (en erp-legible.css va dentro de .erp-legible, que Inventario no usa). */
+.inv-results__rapidos .erp-filtros-rapidos > a:focus-visible {
+    border-radius: 999px;
+    outline: 2px solid var(--erp-primary);
+    outline-offset: 2px;
+}
+
+/* Teléfono: búsqueda y «Más filtros» en una línea, las acciones debajo, cada una a todo el ancho, y los filtros rápidos con
+   el aviso en una sola fila que se desplaza de costado (el que no entra se ve cortado en el borde). Con poco alto (zoom de
+   200 %) también van en una sola fila, para que el primer producto suba. */
+@media (max-width: 639px), (max-height: 560px) {
+    .inv-results__rapidos {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: thin;
+        padding-block: .25rem .5rem;
+    }
+
+    .inv-results__rapidos .erp-filtros-rapidos,
+    .inv-results__acciones {
+        flex-wrap: nowrap;
+        flex-shrink: 0;
+    }
+
+    .inv-results__rapidos .erp-filtros-rapidos > a {
+        flex-shrink: 0;
+        white-space: nowrap;
+    }
+
+    .inv-results__acciones {
+        margin-left: 0;
+    }
+}
+
+@media (max-width: 639px) {
+    .inv-toolbar > .inv-filters {
+        flex: 1 1 100%;
+        flex-wrap: nowrap;
+    }
+
+    .inv-toolbar .inv-search {
+        flex: 1 1 auto;
+    }
+
+    /* Movimientos: el desplegable de producto lleva nombres largos; va en su línea y los botones debajo. */
+    .inv-toolbar > .inv-filters--desplegable {
+        flex-wrap: wrap;
+    }
+
+    .inv-toolbar .inv-search--sin-icono {
+        flex: 1 1 100%;
+    }
+
+    .inv-toolbar__acciones.inv-card__actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.inv-results__bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .25rem 1rem;
+    padding: 0 1rem .5rem;
+    font-size: var(--erp-fs-tabla);
+    line-height: 1.35;
     color: var(--erp-fg-3);
 }
 
 .inv-results__count strong {
     color: var(--erp-fg-1);
     font-variant-numeric: tabular-nums;
-}
-
-.inv-results__tools {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 1rem;
 }
 
 /* L4: cotización de los equivalentes en US$ (una vez por tabla, no en cada fila). */
@@ -232,13 +334,13 @@
 .inv-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: .875rem;
+    font-size: var(--erp-fs-tabla);
     text-align: left;
 }
 
 .inv-table thead th {
     padding: .5rem .75rem;
-    font-size: .75rem;
+    font-size: var(--erp-fs-etiqueta);
     font-weight: 600;
     color: var(--erp-fg-3);
     white-space: nowrap;
@@ -273,13 +375,15 @@
 }
 
 .inv-col-check {
-    width: 2.75rem;
+    width: 3.25rem;
     text-align: center;
 }
 
 .inv-check {
-    width: 1.1rem;
-    height: 1.1rem;
+    display: block;
+    margin-inline: auto;
+    width: 1.5rem;
+    height: 1.5rem;
     accent-color: var(--pal-accent);
     cursor: pointer;
 }
@@ -295,10 +399,15 @@
     white-space: nowrap;
 }
 
+/* «Columnas» en el encabezado de las acciones: con poco relleno, así el encabezado no crece por el botón. */
+.inv-table thead th.inv-col-actions:has(.erp-columnas-abrir:not([hidden])) {
+    padding-block: .125rem;
+}
+
 .inv-cell-producto {
     width: 100%;
     max-width: 0;
-    min-width: 16rem;
+    min-width: 15rem;
 }
 
 .inv-producto {
@@ -318,13 +427,18 @@
     align-items: center;
     gap: .5rem;
     min-width: 0;
+    font-size: var(--erp-fs-lectura);
     font-weight: 600;
 }
 
 .inv-producto__nombre > :first-child {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
+    line-height: 1.3;
     color: var(--erp-text);
     text-decoration: none;
 }
@@ -335,7 +449,7 @@
 
 .inv-producto__meta,
 .inv-sub {
-    font-size: .75rem;
+    font-size: var(--erp-fs-apoyo);
     color: var(--erp-fg-3);
     overflow: hidden;
     text-overflow: ellipsis;
@@ -343,6 +457,7 @@
 }
 
 .inv-importe {
+    font-size: var(--erp-fs-lectura);
     font-weight: 700;
 }
 
@@ -364,7 +479,7 @@
     display: inline-flex;
     flex-shrink: 0;
     padding: .1rem .5rem;
-    font-size: .75rem;
+    font-size: var(--erp-fs-etiqueta);
     font-weight: 600;
     white-space: nowrap;
     color: var(--erp-fg-1);
@@ -393,8 +508,8 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 2.5rem;
+    height: 2.5rem;
     color: var(--erp-fg-2);
     border: 1px solid transparent;
     border-radius: .5rem;
@@ -431,6 +546,16 @@
     gap: .25rem;
 }
 
+.inv-btn.inv-btn--fila {
+    padding: .375rem .625rem;
+    font-size: var(--erp-fs-tabla);
+    white-space: nowrap;
+}
+
+.inv-btn--fila .material-symbols-outlined {
+    font-size: 1.125rem;
+}
+
 .inv-star {
     color: var(--erp-fg-4);
 }
@@ -443,7 +568,7 @@
 .inv-star--fija {
     display: inline-flex;
     justify-content: center;
-    width: 2.25rem;
+    width: 2.5rem;
     flex-shrink: 0;
 }
 
@@ -453,7 +578,7 @@
 }
 
 .inv-quiet-btn {
-    min-height: 2.25rem;
+    min-height: 2.5rem;
     padding: .25rem .5rem;
     font: inherit;
     font-variant-numeric: tabular-nums;
@@ -594,7 +719,7 @@
     .inv-table--productos td[data-label]::before {
         content: attr(data-label);
         display: block;
-        font-size: .75rem;
+        font-size: var(--erp-fs-etiqueta);
         color: var(--erp-fg-3);
     }
 
@@ -661,6 +786,47 @@
 /* ---------- Columnas configurables ------------------------------------- */
 /* Componente compartido: erp-tabla-columnas.css. Acá, lo propio de Productos: es tabla desde 720 px de ancho del contenedor. */
 @container (width >= 720px) {
+    .inv-table--productos :is(thead, tbody) :is(th, td) {
+        padding-inline: .625rem;
+    }
+
+    /* Columnas fijas (P-21): al desplazar la tabla de costado, la selección, el producto y sus acciones quedan a la vista.
+       El fondo es opaco y repite el tinte de la fila (resaltada o seleccionada) para que el contenido no se vea por detrás. */
+    .inv-table--productos tbody tr {
+        --inv-fila-tinte: transparent;
+    }
+
+    .inv-table--productos tbody tr:hover {
+        --inv-fila-tinte: color-mix(in srgb, var(--pal-white) 3%, transparent);
+    }
+
+    .inv-table--productos tbody tr.inv-row--seleccionada {
+        --inv-fila-tinte: color-mix(in srgb, var(--pal-accent) 8%, transparent);
+    }
+
+    .inv-table--productos :is(thead, tbody) :is([data-col="seleccion"], [data-col="producto"], [data-col="acciones"]) {
+        position: sticky;
+        z-index: 1;
+    }
+
+    .inv-table--productos tbody :is([data-col="seleccion"], [data-col="producto"], [data-col="acciones"]) {
+        background: linear-gradient(var(--inv-fila-tinte), var(--inv-fila-tinte)), var(--pal-neutral-875);
+    }
+
+    .inv-table--productos [data-col="seleccion"] {
+        left: 0;
+    }
+
+    .inv-table--productos [data-col="producto"] {
+        left: 3.25rem;
+        box-shadow: inset -1px 0 0 var(--pal-neutral-800);
+    }
+
+    .inv-table--productos [data-col="acciones"] {
+        right: 0;
+        box-shadow: inset 1px 0 0 var(--pal-neutral-800);
+    }
+
     .inv-table--productos [data-col-oculta] {
         display: none;
     }
@@ -726,14 +892,14 @@
     flex-wrap: wrap;
     align-items: center;
     gap: .25rem .625rem;
-    font-size: 1.25rem;
+    font-size: var(--erp-fs-titulo);
     font-weight: 700;
     line-height: 1.3;
     overflow-wrap: anywhere;
 }
 
 .inv-head p {
-    font-size: .875rem;
+    font-size: var(--erp-fs-lectura);
     color: var(--erp-fg-3);
 }
 
@@ -763,7 +929,7 @@
     align-items: center;
     gap: .25rem;
     margin-bottom: .25rem;
-    font-size: .8125rem;
+    font-size: var(--erp-fs-lectura);
     color: var(--erp-fg-3);
     text-decoration: none;
 }
@@ -796,7 +962,7 @@
 }
 
 .inv-panel__titulo {
-    font-size: .9375rem;
+    font-size: var(--erp-fs-seccion);
     font-weight: 700;
 }
 
@@ -810,7 +976,7 @@
 }
 
 .inv-ayuda-texto {
-    font-size: .8125rem;
+    font-size: var(--erp-fs-apoyo);
     color: var(--erp-fg-3);
 }
 
@@ -821,7 +987,7 @@
 }
 
 .inv-resumen dt {
-    font-size: .75rem;
+    font-size: var(--erp-fs-etiqueta);
     color: var(--erp-fg-3);
 }
 
@@ -855,6 +1021,12 @@
     gap: .5rem;
 }
 
+/* En un estado vacío, los botones centrados y separados del texto que explica qué falta. */
+.inv-empty > .inv-actions {
+    justify-content: center;
+    margin-top: .75rem;
+}
+
 .inv-checks {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
@@ -866,7 +1038,7 @@
     align-items: center;
     gap: .5rem;
     min-height: 2.25rem;
-    font-size: .875rem;
+    font-size: var(--erp-fs-lectura);
     cursor: pointer;
 }
 
@@ -882,39 +1054,38 @@
     background: color-mix(in srgb, var(--pal-accent) 10%, transparent);
 }
 
-.inv-segmentos {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .25rem;
-}
-
-.inv-segmentos a {
-    min-height: 2.25rem;
-    display: inline-flex;
-    align-items: center;
-    padding: .25rem .75rem;
-    font-size: .8125rem;
-    font-weight: 600;
-    color: var(--erp-fg-2);
-    text-decoration: none;
-    border: 1px solid var(--pal-neutral-750);
-    border-radius: 999px;
-}
-
-.inv-segmentos a[aria-current="page"] {
-    color: var(--erp-primary);
-    border-color: var(--erp-primary);
-}
-
-.inv-segmentos a:focus-visible {
-    outline: 2px solid var(--erp-primary);
-    outline-offset: 2px;
-}
-
+/* Más compacto a los costados, pero con el alto de todo control del ERP (40, y 44 en pantallas táctiles). */
 .inv-btn--sm {
-    min-height: 2.25rem;
+    min-height: var(--erp-control);
     padding: .25rem .75rem;
-    font-size: .8125rem;
+    font-size: var(--erp-fs-tabla);
+}
+
+/* Acciones secundarias escritas en chico, sin recuadro (pedido del propietario, 2026-12-28): «Aumentar precios»,
+   «Importar / Exportar» y el aviso de Calidad de datos de la lista de Productos («Columnas» va en el encabezado de la tabla).
+   14 px y 32 de alto (el mínimo de WCAG es 24); en pantallas táctiles, el alto de todo control. */
+.inv-btn--chico {
+    min-height: 2rem;
+    padding: .25rem .5rem;
+    gap: .3rem;
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 600;
+    border-color: transparent;
+}
+
+.inv-btn--chico .material-symbols-outlined {
+    font-size: 1.125rem;
+}
+
+@media (pointer: coarse) {
+    .inv-btn--chico {
+        min-height: var(--erp-control);
+    }
+}
+
+/* En chico son más bajas que la búsqueda: van centradas con ella. */
+.inv-toolbar > .inv-toolbar__acciones {
+    align-self: center;
 }
 
 /* Tabla genérica que se apila en contenedores angostos: cada celda lleva su rótulo en data-label;
@@ -955,7 +1126,7 @@
     .inv-table--apilable td[data-label]::before {
         content: attr(data-label);
         display: block;
-        font-size: .75rem;
+        font-size: var(--erp-fs-etiqueta);
         color: var(--erp-fg-3);
     }
 
@@ -1006,7 +1177,7 @@
     display: inline-flex;
     align-items: center;
     gap: .35rem;
-    font-size: .8125rem;
+    font-size: var(--erp-fs-apoyo);
     color: var(--erp-fg-3);
 }
 
@@ -1043,7 +1214,7 @@
     justify-content: space-between;
     gap: .75rem;
     padding: .5rem 0;
-    font-size: .875rem;
+    font-size: var(--erp-fs-tabla);
 }
 
 .inv-lista li + li {
@@ -1055,7 +1226,7 @@
     grid-template-columns: 5rem 1fr 2.5rem;
     align-items: center;
     gap: .75rem;
-    font-size: .875rem;
+    font-size: var(--erp-fs-tabla);
 }
 
 .inv-barra meter {
@@ -1076,7 +1247,7 @@
     gap: .25rem;
     padding: 3rem 1.25rem;
     text-align: center;
-    font-size: .875rem;
+    font-size: var(--erp-fs-lectura);
     color: var(--erp-fg-3);
 }
 
@@ -1096,7 +1267,7 @@
     gap: 1rem;
     padding: .75rem 1rem;
     border-top: 1px solid var(--pal-neutral-800);
-    font-size: .8125rem;
+    font-size: var(--erp-fs-tabla);
     color: var(--erp-fg-2);
 }
 
@@ -1121,7 +1292,7 @@
     gap: .5rem 1rem;
     margin: .75rem 1rem;
     padding: .625rem 1rem;
-    font-size: .875rem;
+    font-size: var(--erp-fs-lectura);
     background: var(--pal-neutral-925);
     border: 1px solid color-mix(in srgb, var(--pal-accent) 45%, transparent);
     border-radius: .75rem;
@@ -1133,7 +1304,7 @@
 }
 
 .inv-selection__nota {
-    font-size: .8125rem;
+    font-size: var(--erp-fs-apoyo);
     color: var(--pal-warning-300);
 }
 
@@ -1214,7 +1385,7 @@ fieldset.inv-panel {
     flex-shrink: 0;
     min-height: 2.75rem;
     padding: .5rem .875rem;
-    font-size: .875rem;
+    font-size: var(--erp-fs-lectura);
     font-weight: 600;
     white-space: nowrap;
     color: var(--erp-fg-3);
@@ -1241,7 +1412,7 @@ fieldset.inv-panel {
     flex-wrap: wrap;
     align-items: center;
     gap: .375rem;
-    font-size: .8125rem;
+    font-size: var(--erp-fs-apoyo);
     color: var(--erp-fg-3);
 }
 
@@ -1264,7 +1435,7 @@ fieldset.inv-panel {
     align-items: center;
     gap: .25rem .75rem;
     min-height: 2.5rem;
-    font-size: .8125rem;
+    font-size: var(--erp-fs-apoyo);
 }
 
 .inv-filtro-opciones label {
@@ -1276,7 +1447,7 @@ fieldset.inv-panel {
 
 .inv-control--mono {
     font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: .8125rem;
+    font-size: var(--erp-fs-tabla);
 }
 
 .inv-pila {
@@ -1333,12 +1504,12 @@ fieldset.inv-panel {
 }
 
 .inv-totales span {
-    font-size: .75rem;
+    font-size: var(--erp-fs-etiqueta);
     color: var(--erp-fg-3);
 }
 
 .inv-totales strong {
-    font-size: 1.125rem;
+    font-size: var(--erp-fs-seccion);
     font-variant-numeric: tabular-nums;
 }
 
@@ -1414,13 +1585,7 @@ fieldset.inv-panel {
     display: none;
 }
 
-/* ---------- Paneles de historial y de movimientos ----------------------- */
-.inv-drawer__cuerpo {
-    flex: 1 1 auto;
-    min-height: 0;
-    overflow-y: auto;
-}
-
+/* ---------- Historial de precios (sección del panel «Producto») ---------- */
 .inv-drawer__aviso {
     margin: .75rem 1.5rem 0;
 }
@@ -1429,44 +1594,8 @@ fieldset.inv-panel {
     display: block;
 }
 
-.inv-contexto {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: .5rem 1rem;
-    padding: .625rem 1.5rem;
-    font-size: .875rem;
-    background: color-mix(in srgb, var(--pal-accent) 8%, transparent);
-}
-
-.inv-contexto.hidden,
 .inv-pill.hidden {
     display: none;
-}
-
-.inv-modal-cuerpo {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-    padding: 1rem 1.5rem 1.5rem;
-}
-
-.inv-pager--extremos {
-    flex-wrap: wrap;
-    justify-content: space-between;
-}
-
-.inv-paginas {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .25rem;
-}
-
-.inv-paginas :disabled {
-    opacity: .4;
-    cursor: default;
 }
 
 /* ---------- Kardex ------------------------------------------------------ */
@@ -1541,7 +1670,7 @@ fieldset.inv-panel {
     .inv-table--apilable tfoot td[data-label]::before {
         content: attr(data-label);
         display: block;
-        font-size: .75rem;
+        font-size: var(--erp-fs-etiqueta);
         font-weight: 400;
         color: var(--erp-fg-3);
     }

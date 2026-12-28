@@ -32,6 +32,12 @@ namespace TheBuryProject.ViewModels
         /// </summary>
         public bool StockBajo { get; set; }
 
+        /// <summary>Mostrar solo productos sin stock.</summary>
+        public bool Agotados { get; set; }
+
+        /// <summary>Cantidades de los filtros rápidos.</summary>
+        public ConteosCatalogo Conteos { get; set; } = new();
+
         /// <summary>
         /// Mostrar solo productos activos
         /// </summary>
@@ -247,6 +253,7 @@ namespace TheBuryProject.ViewModels
             CategoriaId.HasValue ||
             MarcaId.HasValue ||
             StockBajo ||
+            Agotados ||
             Estado != TheBuryProject.Helpers.EstadoActividadListado.Activos;
 
         // ============================================
@@ -300,6 +307,8 @@ namespace TheBuryProject.ViewModels
                 CategoriaId = filtros.CategoriaId,
                 MarcaId = filtros.MarcaId,
                 StockBajo = filtros.SoloStockBajo,
+                Agotados = filtros.SoloAgotados,
+                Conteos = resultado.Conteos,
                 SoloActivos = filtros.SoloActivos,
                 Estado = filtros.SoloActivos ? TheBuryProject.Helpers.EstadoActividadListado.Activos
                     : filtros.SoloInactivos ? TheBuryProject.Helpers.EstadoActividadListado.Inactivos

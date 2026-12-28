@@ -171,10 +171,12 @@ public class CalidadDatosHttpTests : IClassFixture<CustomWebApplicationFactory>
 
     // El aviso de un listado es un botón de su barra de acciones (no un cartel sobre el listado) que lleva a Calidad de datos.
     [Theory]
-    [InlineData("/Cliente", EntidadMaestra.Cliente, "cliente-head-actions")]
-    [InlineData("/Proveedor", EntidadMaestra.Proveedor, "proveedores-herramientas")]
-    [InlineData("/Catalogo", EntidadMaestra.Producto, "inv-card__actions")]
-    public async Task Listado_ElAvisoEsUnBotonDeLaBarraDeAcciones_QueLlevaACalidadDeDatos(string url, EntidadMaestra entidad, string barra)
+    [InlineData("/Cliente", EntidadMaestra.Cliente, "cliente-head-actions", "")]
+    [InlineData("/Proveedor", EntidadMaestra.Proveedor, "proveedores-herramientas", "")]
+    // Inventario: junto a los filtros rápidos de la lista (rediseño de Catálogo, 2026-12-27; antes, al lado de las pestañas), y con
+    // la lista a la que Calidad de datos ofrece volver (S-24).
+    [InlineData("/Catalogo", EntidadMaestra.Producto, "inv-results__acciones", "&amp;volverA=%2FCatalogo")]
+    public async Task Listado_ElAvisoEsUnBotonDeLaBarraDeAcciones_QueLlevaACalidadDeDatos(string url, EntidadMaestra entidad, string barra, string volver)
     {
         await _factory.SeedUserWithCalidadVerAsync();
         await InconsistenciaAbiertaAsync(entidad);
@@ -184,7 +186,7 @@ public class CalidadDatosHttpTests : IClassFixture<CustomWebApplicationFactory>
 
         var aviso = Regex.Match(html, $"<a [^>]*data-calidad-aviso=\"{entidad}\"[^>]*>(.*?)</a>", RegexOptions.Singleline);
         Assert.True(aviso.Success, "El aviso tiene que ser un enlace.");
-        Assert.Contains($"href=\"/CalidadDatos?Entidad={entidad}\"", aviso.Value);
+        Assert.Contains($"href=\"/CalidadDatos?Entidad={entidad}{volver}\"", aviso.Value);
         var etiqueta = Regex.Match(aviso.Value, "aria-label=\"([^\"]+)\"");
         Assert.Matches(@"^\d[\d.]* por completar: ver cuáles$", WebUtility.HtmlDecode(etiqueta.Groups[1].Value));
         Assert.Matches(@"<span>\d[\d.]* por completar</span>", aviso.Groups[1].Value);
@@ -193,6 +195,34 @@ public class CalidadDatosHttpTests : IClassFixture<CustomWebApplicationFactory>
         var inicioBarra = html.LastIndexOf(barra, aviso.Index, StringComparison.Ordinal);
         Assert.True(inicioBarra >= 0, "El aviso tiene que estar en la barra de acciones del listado.");
         Assert.DoesNotContain("</div>", html[inicioBarra..aviso.Index]);
+    }
+
+    // S-24 (rediseño de Catálogo): llegando desde el aviso de Inventario, «Volver a Inventario» lleva a esa lista con su filtro, y
+    // la búsqueda lo conserva. Una dirección de otro sitio o de otro módulo no se ofrece.
+    [Theory]
+    [InlineData("/Catalogo?tab=productos&searchTerm=TV", true)]
+    [InlineData("/Cliente", false)]
+    [InlineData("https://ejemplo.com/Catalogo", false)]
+    [InlineData("//ejemplo.com/Catalogo", false)]
+    // Revisión de la tanda: el navegador normaliza los segmentos «..» y la dirección saldría de Inventario.
+    [InlineData("/Catalogo/../Usuario", false)]
+    [InlineData("/Catalogo/%2e%2e/Usuario", false)]
+    [InlineData("/Catalogo/%2E%2E/Usuario", false)]
+    [InlineData("/Catalogo/./Index", false)]
+    public async Task Index_ConVolverA_SoloOfreceVolverAInventario(string volverA, bool ofrece)
+    {
+        await _factory.SeedUserWithCalidadVerAsync();
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadVerUserId);
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync($"{Url}?volverA={Uri.EscapeDataString(volverA)}"));
+
+        Assert.Equal(ofrece, html.Contains("Volver a Inventario"));
+        Assert.Equal(ofrece, html.Contains("name=\"volverA\""));
+        if (ofrece)
+        {
+            Assert.Contains($"href=\"{volverA}\"", html);
+            Assert.Contains($"name=\"volverA\" value=\"{volverA}\"", html);
+        }
     }
 
     private static async Task<string> TokenAsync(HttpClient client)

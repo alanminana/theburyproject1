@@ -40,16 +40,6 @@
         var modalApi = getModalApi(name);
         if (!modalApi) return;
 
-        if (name === 'historial-precio') {
-            var productoId = trigger
-                ? parseInt(trigger.getAttribute('data-catalogo-producto-id'), 10)
-                : NaN;
-            if (!isNaN(productoId) && typeof modalApi.open === 'function') {
-                modalApi.open(productoId, trigger || null);
-            }
-            return;
-        }
-
         if (typeof modalApi.open === 'function') {
             modalApi.open(trigger || null);
         }

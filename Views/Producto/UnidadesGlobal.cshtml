@@ -1,7 +1,8 @@
 @model ProductoUnidadesGlobalViewModel
 @using TheBuryProject.Models.Enums
 @{
-    ViewData["Title"] = "Inventario global";
+    // Un solo nombre para las unidades en todo Inventario (S-13): antes esta pantalla se llamaba «Inventario global».
+    ViewData["Title"] = "Unidades físicas";
     var resumen = Model.Resumen;
     var filtros = Model.Filtros;
     var puedeVerMovimientos = User.TienePermiso("movimientos", "view");
@@ -32,9 +33,10 @@
 <div class="inv-screen inv-page" data-invg-root>
     <header class="inv-head">
         <div class="inv-head__titulo">
-            <a asp-controller="Catalogo" asp-action="Index" class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Inventario</a>
-            <h1>Inventario global</h1>
-            <p>Unidades físicas individuales de todos los productos. No reemplaza el stock por producto ni el Kardex.</p>
+            @* Se entra desde la pestaña Movimientos: sin JavaScript (sin la lista recordada) vuelve ahí. *@
+            <a asp-controller="Catalogo" asp-action="Index" asp-route-tab="movimientos" data-volver-lista class="inv-crumb"><span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Inventario</a>
+            <h1>Unidades físicas</h1>
+            <p>Las unidades registradas de todos los productos, una por una. El stock de cada producto y sus movimientos siguen en Inventario.</p>
         </div>
         @* Sin JavaScript no hay pestañas: este enlace da acceso a los movimientos. *@
         @if (puedeVerMovimientos)

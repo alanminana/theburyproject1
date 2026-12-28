@@ -4,8 +4,9 @@ using TheBuryProject.Services.Moneda;
 
 namespace TheBuryProject.ViewComponents
 {
-    /// <summary>Datos de la nota que acompaña a una valuación en pesos. <c>Compra</c> es null en modo pesos.</summary>
-    public sealed record NotaCotizacionAplicada(decimal? Compra, string? Aclaracion, bool EnlazarEdicion = false);
+    /// <summary>Datos de la nota que acompaña a una valuación en pesos. <c>Compra</c> es null en modo pesos.
+    /// <c>VolverA</c>: dirección a la que ofrece volver Precios en dólares (hoy, solo desde Inventario).</summary>
+    public sealed record NotaCotizacionAplicada(decimal? Compra, string? Aclaracion, bool EnlazarEdicion = false, string? VolverA = null);
 
     /// <summary>En modo dolarizado indica con qué cotización están expresadas las valuaciones actuales en pesos.</summary>
     public class NotaCotizacionAplicadaViewComponent : ViewComponent
@@ -14,10 +15,10 @@ namespace TheBuryProject.ViewComponents
 
         public NotaCotizacionAplicadaViewComponent(AppDbContext context) => _context = context;
 
-        public async Task<IViewComponentResult> InvokeAsync(string? aclaracion = null, bool enlazarEdicion = false)
+        public async Task<IViewComponentResult> InvokeAsync(string? aclaracion = null, bool enlazarEdicion = false, string? volverA = null)
         {
             var referencia = await ReferenciaMonetaria.LeerAsync(_context, HttpContext.RequestAborted);
-            return View("Default", new NotaCotizacionAplicada(referencia.Compra, aclaracion, enlazarEdicion));
+            return View("Default", new NotaCotizacionAplicada(referencia.Compra, aclaracion, enlazarEdicion, volverA));
         }
     }
 
