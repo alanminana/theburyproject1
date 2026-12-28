@@ -11,6 +11,7 @@
     }
 
     var f = Model.Filtro;
+    var volverInventario = ViewData["VolverInventario"] as string;
     var enPanel = new[] { f.Regla != null, f.Gravedad != null, f.Estado != EstadoInconsistencia.Abierta, f.Activo != null }.Count(x => x);
 }
 
@@ -24,10 +25,22 @@
 <div id="calidad-datos" class="erp-legible cfg-page erp-listado">
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
+    @if (volverInventario != null)
+    {
+        @* Se llegó desde el aviso de Inventario: vuelve a esa lista, con su filtro (S-24). *@
+        <p class="mb-3"><a class="btn-erp-ghost btn-erp-sm no-underline" href="@volverInventario">
+            <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Inventario
+        </a></p>
+    }
+
     <section class="card-erp-panel" aria-label="Datos por completar o revisar">
         <div class="erp-listado__barra">
             <form asp-action="Index" method="get" data-listado="calidad-resultados" class="erp-listado__buscar" role="search">
                 <input type="hidden" name="Entidad" value="@f.Entidad" />
+                @if (volverInventario != null)
+                {
+                    <input type="hidden" name="volverA" value="@volverInventario" />
+                }
                 <label class="sr-only" for="calidad-buscar">Buscar en @CalidadDatosUi.Plural(f.Entidad).ToLowerInvariant()</label>
                 <input id="calidad-buscar" class="input-erp" type="search" name="Buscar" value="@f.Buscar" autocomplete="off"
                        placeholder="@(f.Entidad is EntidadMaestra.Cliente or EntidadMaestra.Proveedor ? "Nombre o documento" : "Nombre o código")" />

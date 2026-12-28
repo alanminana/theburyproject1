@@ -61,7 +61,7 @@ razor,propio,Views/CajaDolares,Views/CajaDolares/RegistrarMovimiento_tw.cshtml,9
 razor,propio,Views/CajaDolares,Views/CajaDolares/Trasladar_tw.cshtml,79
 razor,propio,Views/CalidadDatos,Views/CalidadDatos/Correccion.cshtml,125
 razor,propio,Views/CalidadDatos,Views/CalidadDatos/Corregir.cshtml,77
-razor,propio,Views/CalidadDatos,Views/CalidadDatos/Index.cshtml,95
+razor,propio,Views/CalidadDatos,Views/CalidadDatos/Index.cshtml,108
 razor,propio,Views/CalidadDatos,Views/CalidadDatos/_CalidadResultados.cshtml,307
 razor,propio,Views/CalidadDatos,Views/CalidadDatos/_CorreccionLocalidadesResumen.cshtml,70
 razor,propio,Views/CalidadDatos,Views/CalidadDatos/_RevisarTodo.cshtml,15
@@ -259,8 +259,8 @@ razor,propio,Views/Planillas,Views/Planillas/LoteStock.cshtml,180
 razor,propio,Views/Planillas,Views/Planillas/_DeshacerPlanilla.cshtml,56
 razor,propio,Views/PlantillaContratoCredito,Views/PlantillaContratoCredito/CreateEdit.cshtml,392
 razor,propio,Views/PlantillaContratoCredito,Views/PlantillaContratoCredito/Index.cshtml,263
-razor,propio,Views/PreciosDolares,Views/PreciosDolares/Index_tw.cshtml,160
-razor,propio,Views/PreciosDolares,Views/PreciosDolares/Producto_tw.cshtml,119
+razor,propio,Views/PreciosDolares,Views/PreciosDolares/Index_tw.cshtml,172
+razor,propio,Views/PreciosDolares,Views/PreciosDolares/Producto_tw.cshtml,129
 razor,propio,Views/PrefijosNumeracion,Views/PrefijosNumeracion/Index_tw.cshtml,79
 razor,propio,Views/Producto,Views/Producto/FichaInventario.cshtml,317
 razor,propio,Views/Producto,Views/Producto/UnidadHistorial.cshtml,56
@@ -535,7 +535,7 @@ js,propio,wwwroot/js,wwwroot/js/plantillas-contrato.js,239
 js,propio,wwwroot/js,wwwroot/js/precio-aumento-modal.js,540
 js,propio,wwwroot/js,wwwroot/js/producto-crear-modal.js,606
 js,propio,wwwroot/js,wwwroot/js/producto-credito-personal-ui.js,146
-js,propio,wwwroot/js,wwwroot/js/producto-editar-modal.js,640
+js,propio,wwwroot/js,wwwroot/js/producto-editar-modal.js,642
 js,propio,wwwroot/js,wwwroot/js/producto-form-secciones.js,41
 js,propio,wwwroot/js,wwwroot/js/producto-modal-validacion.js,104
 js,propio,wwwroot/js,wwwroot/js/producto-precio-calculo.js,259

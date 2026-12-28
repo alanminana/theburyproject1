@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 namespace TheBuryProject.Helpers
@@ -6,6 +7,23 @@ namespace TheBuryProject.Helpers
     {
         public static string? GetSafeReturnUrl(this IUrlHelper url, string? returnUrl)
             => !string.IsNullOrWhiteSpace(returnUrl) && url.IsLocalUrl(returnUrl) ? returnUrl : null;
+
+        /// <summary>
+        /// «Volver a Inventario» en una pantalla vecina (Calidad de datos, Precios en dólares): la dirección de Inventario de la
+        /// que vino el usuario (parámetro <c>volverA</c>), solo si es local y de un controlador del módulo; si no, null.
+        /// </summary>
+        public static string? VolverAInventario(this IUrlHelper url, string? volverA)
+        {
+            var segura = url.GetSafeReturnUrl(volverA);
+            if (segura is null)
+                return null;
+            var controlador = segura.Split('?', '#')[0].TrimStart('/').Split('/')[0];
+            return NavegacionModulos.PerteneceA("inventario", controlador) ? segura : null;
+        }
+
+        /// <summary>La dirección de la pantalla actual sin <c>parcial</c>: la que se vuelve a abrir entera.</summary>
+        public static string DireccionActual(this HttpRequest request) =>
+            request.Path + QueryString.Create(request.Query.Where(q => !string.Equals(q.Key, "parcial", StringComparison.OrdinalIgnoreCase)));
 
         /// <summary>
         /// Redirige a returnUrl (si es local) o a la acción Index del controller.

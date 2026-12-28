@@ -182,6 +182,36 @@ public partial class DolarizacionHttpTests : IClassFixture<CustomWebApplicationF
         await context.SaveChangesAsync();
     }
 
+    // S-24 (rediseño de Catálogo): llegando desde Inventario, Precios en dólares ofrece «Volver a Inventario» y lo conserva al
+    // guardar. Una dirección de otro sitio o de otro módulo no se ofrece ni se lleva.
+    [Fact]
+    public async Task PreciosDolares_DesdeInventario_OfreceVolver_YLoConservaAlGuardar()
+    {
+        using var client = _factory.CreateAuthenticatedClient();
+        const string lista = "/Catalogo?tab=productos&searchTerm=TV";
+
+        var conVuelta = await TextoAsync(client, "/PreciosDolares?volverA=" + Uri.EscapeDataString(lista));
+        Assert.Contains("Volver a Inventario", conVuelta);
+        Assert.Contains($"href=\"{lista}\"", conVuelta);
+        foreach (var ajena in new[] { "https://ejemplo.com/Catalogo", "//ejemplo.com/Catalogo", "/Cliente" })
+            Assert.DoesNotContain("Volver a Inventario", await TextoAsync(client, "/PreciosDolares?volverA=" + Uri.EscapeDataString(ajena)));
+
+        // Sin importes el guardado se rechaza sin tocar nada, y vuelve al producto con la misma vuelta.
+        async Task<string?> DestinoAsync(string volverA)
+        {
+            var token = Antiforgery(await client.GetStringAsync("/PreciosDolares"));
+            var respuesta = await client.PostAsync("/PreciosDolares/GuardarProducto", new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token, ["Id"] = "1", ["VolverA"] = volverA,
+            }));
+            Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+            return respuesta.Headers.Location?.OriginalString;
+        }
+
+        Assert.Equal("/PreciosDolares/Producto/1?volverA=" + Uri.EscapeDataString(lista), await DestinoAsync(lista));
+        Assert.Equal("/PreciosDolares/Producto/1", await DestinoAsync("https://ejemplo.com/Catalogo"));
+    }
+
     private static async Task<string> TextoAsync(HttpClient client, string url) =>
         WebUtility.HtmlDecode(await client.GetStringAsync(url));
 

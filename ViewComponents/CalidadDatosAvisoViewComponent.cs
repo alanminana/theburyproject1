@@ -18,9 +18,11 @@ namespace TheBuryProject.ViewComponents
         public CalidadDatosAvisoViewComponent(CalidadDatosService calidad) => _calidad = calidad;
 
         /// <param name="clase">En un listado, el aspecto del botón de su barra de acciones; en un registro, el margen del aviso. No se dibujan si no hay aviso.</param>
-        public async Task<IViewComponentResult> InvokeAsync(EntidadMaestra entidad, int? id = null, string? clase = null)
+        /// <param name="volverA">En un listado, la dirección a la que ofrece volver Calidad de datos (hoy, solo Inventario).</param>
+        public async Task<IViewComponentResult> InvokeAsync(EntidadMaestra entidad, int? id = null, string? clase = null, string? volverA = null)
         {
             ViewData["CalidadClase"] = clase;
+            ViewData["CalidadVolverA"] = volverA;
             if (id is { } registro)
             {
                 var abiertas = await _calidad.AbiertasDeAsync(entidad, registro);

@@ -38,8 +38,10 @@ namespace TheBuryProject.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> Index(FiltroCalidadDatos filtro, bool parcial = false, CancellationToken ct = default)
+        public async Task<IActionResult> Index(FiltroCalidadDatos filtro, bool parcial = false, string? volverA = null, CancellationToken ct = default)
         {
+            // Llegando desde el aviso de Inventario, «Volver a Inventario» lleva a esa lista con su filtro (S-24).
+            ViewData["VolverInventario"] = Url.VolverAInventario(volverA);
             // Sin la pestaña pedida (o sin ninguna elegida), la primera que el usuario puede ver; sin ninguna, nada.
             var visibles = CalidadDatosUi.Visibles(User);
             if (visibles.Count == 0)

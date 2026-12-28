@@ -409,7 +409,9 @@
         el('prod-edit-referencia-usd-texto').textContent =
             'Referencia guardada en dólares y su equivalente vigente: ' + partes.join(' · ') + '.';
         var enlace = el('prod-edit-referencia-usd-link');
-        if (enlace) enlace.href = '/PreciosDolares/Producto/' + encodeURIComponent(data.id);
+        // volverA: Precios en dólares ofrece «Volver a Inventario», a esta misma pantalla (S-24).
+        if (enlace) enlace.href = '/PreciosDolares/Producto/' + encodeURIComponent(data.id) +
+            '?volverA=' + encodeURIComponent(window.location.pathname + window.location.search);
     }
 
     // ── Contexto de precio vigente ──────────────────────────────

@@ -101,6 +101,9 @@ namespace TheBuryProject.ViewModels
         public string? RowVersion { get; set; }
 
         public string? Token { get; set; }
+
+        /// <summary>Si se llegó desde Inventario, a dónde ofrece volver la pantalla después de guardar (solo navegación).</summary>
+        public string? VolverA { get; set; }
     }
 
     public sealed class EditarImporteUsdViewModel
@@ -118,5 +121,8 @@ namespace TheBuryProject.ViewModels
         public string? RowVersion { get; set; }
 
         public string? Token { get; set; }
+
+        /// <summary>Si se llegó desde Inventario, a dónde ofrece volver la pantalla después de guardar (solo navegación).</summary>
+        public string? VolverA { get; set; }
     }
 }

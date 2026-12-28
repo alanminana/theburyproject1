@@ -49,7 +49,7 @@
 
     <partial name="_ListaPrecioAlertas" />
 
-    @await Component.InvokeAsync("NotaCotizacionAplicada", new { aclaracion = "Los importes en US$ son la referencia; se editan en Precios en dólares.", enlazarEdicion = true })
+    @await Component.InvokeAsync("NotaCotizacionAplicada", new { aclaracion = "Los importes en US$ son la referencia; se editan en Precios en dólares.", enlazarEdicion = true, volverA = Context.Request.DireccionActual() })
 
     <section class="inv-panel inv-panel--tabla" aria-label="Precios por producto">
         <form asp-action="Precios" asp-route-id="@lista.Id" method="get" class="inv-filters" role="search" aria-label="Buscar productos">

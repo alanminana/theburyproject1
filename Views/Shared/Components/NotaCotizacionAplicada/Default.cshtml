@@ -6,7 +6,7 @@
         @Model.Aclaracion
         @if (Model.EnlazarEdicion && User.TienePermiso("precios", "view"))
         {
-            <a class="whitespace-nowrap font-semibold underline" asp-controller="PreciosDolares" asp-action="Index">Ir a Precios en dólares</a>
+            <a class="whitespace-nowrap font-semibold underline" asp-controller="PreciosDolares" asp-action="Index" asp-route-volverA="@Model.VolverA">Ir a Precios en dólares</a>
         }
     </p>
 }

@@ -10,6 +10,7 @@
     string Version(byte[]? version) => version is { } v ? Convert.ToBase64String(v) : "";
     var puedeEditar = User.TienePermiso("precios", "apply");
     var puedeEditarEnvio = User.TienePermiso("productos", "editshippingcost");
+    var volverInventario = ViewData["VolverInventario"] as string;
     var campos = new (string Nombre, string Etiqueta, decimal? Usd, decimal Pesos, bool SoloLectura)[]
     {
         ("Venta", "Precio de venta (US$)", producto.PrecioVentaUsd, producto.PrecioVenta, false),
@@ -26,7 +27,14 @@
 
 <div class="space-y-6">
     <header>
-        <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Index">Volver a Precios en dólares</a>
+        @if (volverInventario != null)
+        {
+            @* Se llegó desde Inventario (S-24): vuelve a esa pantalla. *@
+            <a class="btn-erp-ghost no-underline" href="@volverInventario">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Inventario
+            </a>
+        }
+        <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Index" asp-route-volverA="@volverInventario">Volver a Precios en dólares</a>
         <h1 class="moneda-titulo">@producto.Codigo · @producto.Nombre</h1>
         <p class="moneda-subtitulo">
             @if (Model.Referencia.Dolarizado)
@@ -58,6 +66,7 @@
                 <input type="hidden" name="Id" value="@producto.Id" />
                 <input type="hidden" name="RowVersion" value="@Version(producto.RowVersion)" />
                 <input type="hidden" name="Token" value="@Model.Referencia.Token" />
+                <input type="hidden" name="VolverA" value="@volverInventario" disabled="@(volverInventario == null)" />
                 <fieldset class="moneda-campos" disabled="@(!puedeEditar)">
                     <legend class="sr-only">Importes base en dólares</legend>
                     @foreach (var campo in campos)
@@ -94,6 +103,7 @@
                         <input type="hidden" name="ProductoId" value="@producto.Id" />
                         <input type="hidden" name="RowVersion" value="@Version(fila.RowVersion)" />
                         <input type="hidden" name="Token" value="@Model.Referencia.Token" />
+                        <input type="hidden" name="VolverA" value="@volverInventario" disabled="@(volverInventario == null)" />
                         <fieldset class="moneda-campos" disabled="@(!puedeEditar)">
                             <legend class="sr-only">Importes de @fila.Lista.Nombre en dólares</legend>
                             <div class="moneda-campo">
