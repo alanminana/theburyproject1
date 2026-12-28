@@ -748,6 +748,11 @@
         grid-template-columns: 2.25rem minmax(0, 1fr) auto;
     }
 
+    /* Los tres botones de orden entran en un renglón desde unos 380 px de pantalla; si no entran, bajan como antes. */
+    .inv-table--productos thead tr {
+        column-gap: .75rem;
+    }
+
     .inv-table--productos td[data-label="Precio vigente"] {
         grid-row: 3;
         grid-column: 1 / -1;
@@ -780,6 +785,48 @@
     .inv-table--con-equivalente[data-moneda-principal="USD"] td[data-col="precio"] {
         grid-row: 4;
         grid-column: 1 / -1;
+    }
+}
+
+/* Con poco alto (zoom de 150-200 % o un teléfono acostado), el primer producto se ve sin desplazar (criterio 3 del plan):
+   menos relleno sobre la lista y en la barra de orden de las tarjetas. El conteo de Productos queda para el lector de pantalla:
+   los filtros rápidos ya dicen cuántos hay y el paginador, en qué página se está. */
+@media (max-height: 560px) {
+    main:has(> .inv-page) {
+        padding-top: .5rem;
+    }
+
+    .inv-card__nav {
+        padding-block: .25rem;
+    }
+
+    .inv-toolbar {
+        padding-block: .375rem .25rem;
+    }
+
+    .inv-results__rapidos {
+        padding-block: 0 .25rem;
+    }
+
+    .inv-results__bar {
+        padding-bottom: .25rem;
+    }
+
+    #productos-conteo {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        margin: -1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+
+    @container (width < 720px) {
+        .inv-table--productos thead tr,
+        .inv-table--productos thead th {
+            padding-block: 0;
+        }
     }
 }
 
