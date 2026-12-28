@@ -5102,3 +5102,18 @@ Acotada sobre la pantalla aceptada el mismo día, por pedido del propietario con
 **Pendiente.**
 - Un ancho elegido en una pantalla grande se conserva en una más chica del mismo navegador: si no entra, la tabla se desplaza de costado, como con las demás columnas.
 - El lector de pantalla real, como en el resto de Inventario.
+
+## Identity / Login — el pie ya no dice «Sistema v1.0» (2026-12-28)
+
+Decisión del propietario sobre la recomendación: sacarlo. «Sistema v1.0» era un texto fijo, no la versión. Tampoco se pone la real:
+la pantalla de ingreso (y la de Términos, que usa el mismo pie) la ve cualquiera que llegue a la dirección sin usuario, y con el
+repositorio público el commit diría exactamente qué código corre. La versión se ve después de entrar, al pie del menú lateral
+(`## Global / _Layout — versión del ERP al pie del menú lateral (2026-12-28)`).
+
+El pie queda con «Acceso restringido» y el «©». Salen `.id-dot` (`standalone-tokens.css`) y las utilidades `w-1` y `h-1`, que no
+usaba nada más.
+
+**Validación.** Previsualización temporal con base sintética, ingreso y Términos a 390 y 1366: sin desborde, sin errores de consola y
+sin la palabra versión en la página. Harness `e2e-js` completo (incluye `identity-ui.spec.js`), 595 de 595; `css:check`.
+
+**Pendiente.** El resto de la fila sigue igual (REQUIERE AJUSTE del 2026-12-14).

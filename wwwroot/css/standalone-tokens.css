@@ -297,8 +297,6 @@ input:-webkit-autofill:focus {
     color: color-mix(in srgb, var(--pal-neutral-350) 85%, transparent);
 }
 
-.id-dot { background-color: color-mix(in srgb, var(--pal-neutral-650) 50%, transparent); }
-
 /* Foco con teclado: el mismo contorno que los botones del ERP. El anillo de Tailwind no alcanza: es una sombra, y la de
    .id-submit (fuera de capas) la reemplaza, así que el botón principal no mostraba el foco. Se apaga para no dibujar dos. */
 .id-page :focus-visible,
