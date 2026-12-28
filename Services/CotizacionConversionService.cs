@@ -814,7 +814,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
                         : (cliente != null ? $"{cliente.Apellido}, {cliente.Nombre}" : venta.NombreClienteLibre ?? string.Empty),
                     Telefono = !string.IsNullOrWhiteSpace(request.EnvioTelefono)
                         ? request.EnvioTelefono!.Trim()
-                        : cliente?.Telefono ?? venta.TelefonoClienteLibre,
+                        : cliente != null ? TelefonoCliente.Completo(cliente.CodigoArea, cliente.Telefono) : venta.TelefonoClienteLibre,
                     Domicilio = !string.IsNullOrWhiteSpace(request.EnvioDomicilio)
                         ? request.EnvioDomicilio!.Trim()
                         : (cliente?.Domicilio ?? string.Empty),

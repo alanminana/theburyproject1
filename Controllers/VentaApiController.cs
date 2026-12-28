@@ -85,7 +85,8 @@ namespace TheBuryProject.Controllers
                         apellido = c.Apellido,
                         tipoDocumento = TiposDocumentoIdentidad.Abreviatura(c.TipoDocumento),
                         numeroDocumento = c.NumeroDocumento,
-                        telefono = c.Telefono,
+                        // «área número»: el código de área va en su propio campo.
+                        telefono = TelefonoCliente.Completo(c.CodigoArea, c.Telefono),
                         email = c.Email,
                         display = c.ToDisplayName(),
                         // ENVIO-ML4: precarga del paso Envío del wizard al tildar "Tiene envío".

@@ -227,7 +227,13 @@ namespace TheBuryProject.Services
             if (normalizado.Length == 0)
                 return ("El teléfono no es válido.", string.Empty);
 
-            var propios = new[] { cliente.Telefono, cliente.TelefonoAlternativo, cliente.TelefonoLaboral, cliente.ConyugeTelefono }
+            // El principal y el alternativo, con su código de área (va en su propio campo) y sin él.
+            var propios = new[]
+                {
+                    cliente.Telefono, TelefonoCliente.Completo(cliente.CodigoArea, cliente.Telefono),
+                    cliente.TelefonoAlternativo, TelefonoCliente.Completo(cliente.CodigoAreaAlternativo, cliente.TelefonoAlternativo),
+                    cliente.TelefonoLaboral, cliente.ConyugeTelefono
+                }
                 .Select(TelefonoNormalizador.Normalizar)
                 .Where(t => t.Length > 0);
             if (propios.Contains(normalizado))

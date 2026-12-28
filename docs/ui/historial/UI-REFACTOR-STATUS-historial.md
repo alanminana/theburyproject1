@@ -4942,6 +4942,60 @@ El detalle está en `docs/ux-ui/modulos/catalogo/validacion.md`.
 - Las pestañas usan 14 px, como el componente compartido.
 - `GetProductosCriticosAsync` quedó sin uso, para la purga.
 
+## Teléfonos del cliente — código de área separado (2026-12-28)
+
+Rama `task/telefonos-area` (Q-45). El propietario pidió separar el código de área en los dos teléfonos del cliente, validar el formato solo en el navegador, mostrar el `000` como pendiente sin frenar la operación, cargar la corrección con la planilla de siempre y que Calidad de datos marque cada teléfono por separado. Celda vacía: no cambia nada; `CLI-TEL-FALTANTE` se mantiene.
+
+**Pantallas.**
+- Cliente (alta y edición en página y los dos drawers): «Teléfono» y «Teléfono alternativo» son un grupo [Código de área][Teléfono], con el área angosta y monoespaciada, una ayuda corta debajo y el aviso «Código de área pendiente de corregir» cuando el área es `000`.
+  - Al tipear o pegar se quitan los espacios y los guiones. Las letras no se borran: las marca el mensaje.
+  - Solo se valida lo que el usuario cambió. Un valor histórico sin tocar no frena el guardado.
+- «Completar datos del cliente» (Nueva venta y crédito): el área al lado del teléfono, con la misma validación antes de enviar.
+- Listado (fila y tarjeta), legajo y Dar de baja: «área número». Con `000`, la insignia «Área pendiente»; en el listado va en su propia línea.
+- Calidad de datos: reglas por teléfono (tabla en `docs/importacion-maestros/calidad-datos.md`). La lista, la lista descargada y el aviso del cliente dicen «En el teléfono principal» o «En el teléfono alternativo».
+- Planillas: columnas «Código de área» y «Código de área alternativo». La vista previa dice en cuál de los dos teléfonos se resuelve algo.
+
+**Compartido (REGISTRY).**
+- Reglas `codigo-area` y `telefono-cliente` de `input-rules.js`.
+- `telefono-cliente.js` (`TheBury.telefonoCliente`), local compartido, incluido por vista.
+
+**Validación.**
+- Pruebas por clase, todas correctas, entre ellas: planilla única de teléfonos, columnas, altas, corrección, evaluador de calidad, revalidación, servicio y validación HTTP del cliente, «Completar datos», Calidad › Corrección y los atributos argentinos.
+- Harness `e2e-js` entero, con el control del registro. Se sumó `telefono-cliente.spec.js`, con 7 pruebas.
+- `css:check` correcto. La migración no deja cambios pendientes del modelo.
+- QA en navegador sobre una previsualización temporal con base sintética, con navegador propio, a 390 y 1366, con 0 errores de consola y sin desborde:
+  - listado, en fila y en tarjeta;
+  - legajo con área real, y con el formato de antes y las dos insignias;
+  - `Edit`: el aviso del `000` aparece y se va, el área queda angosta y en la misma línea que el número, y el aviso del cliente nombra los dos teléfonos;
+  - `Edit` con un dato histórico sin tocar (`02226-15551234` a 1366 y `000 405678` a 390): se guarda, vuelve al legajo y el teléfono queda igual;
+  - `Create`: «555-123» queda «555123», con los errores de área y de largo;
+  - drawer «Nuevo cliente»: pegar «15 5551-2345» queda «1555512345», con el resumen «0221 1555512345»;
+  - drawer de edición con `000`;
+  - Dar de baja;
+  - «Completar datos del cliente»: precarga el `000`, muestra el aviso y da el error al guardar sin cerrarse;
+  - Calidad de datos filtrada por la regla del `000`;
+  - vista previa de la planilla: el área nueva, el `000` sobre un área real rechazado y el número sin separadores.
+- Prueba con los datos reales en una copia descartable de la base, fuera del repositorio y solo con conteos:
+  - la migración no cambió datos;
+  - la planilla del formato anterior se acepta;
+  - el archivo completo cambia solo las cuatro columnas de teléfono;
+  - volver a subirlo no cambia nada;
+  - deshacer restaura todo.
+
+**Correcciones de la QA.**
+- La insignia «Área pendiente» al lado del número lo cortaba en la columna Contacto a 1366 («000 4…»). Ahora va en su propia línea, en la fila y en la tarjeta.
+- Con la misma regla en los dos teléfonos:
+  - la lista de Calidad mostraba dos renglones iguales;
+  - la vista previa decía «Lo pendiente sigue igual» al corregir uno solo.
+
+  Ahora dicen en cuál de los dos teléfonos está, y la vista previa compara regla y campo.
+
+- El primer intento de guardar `Edit` con el dato histórico lo rechazó el servidor por el CUIL del cliente sintético, con un dígito verificador inválido en el sembrado y ajeno a este cambio. Con un CUIL válido se guardó. Además, una prueba HTTP cubre que el servidor guarde tal cual `000 405678` y `02226-15551234`.
+
+**No validado en navegador.** Nada de lo pedido.
+
+**Pendiente.** La aceptación del propietario y la prueba con un lector de pantalla real. Con su autorización expresa: migrar la base real, «Revisar todo» e importar la planilla corregida.
+
 ## Inventario / Productos — el primer producto se ve con zoom de 200 % (2026-12-28)
 
 Acotada sobre el rediseño del mismo día (#462), que había dejado pendiente el zoom de 200 %: en 1366×768 con ese zoom, la primera fila de la lista quedaba debajo del borde. Rama `task/ux-catalogo-zoom`.

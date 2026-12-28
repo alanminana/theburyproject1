@@ -166,7 +166,9 @@
         // y la regla "number" de jQuery los rechaza: validar eso en solapas ocultas bloqueaba
         // guardar un cliente ya existente. La solapa activa se valida completa y el servidor
         // sigue siendo la autoridad del resto.
-        if (validator) validator.settings.ignore = 'input[type="hidden"], .tab-panel:not(.is-active) :not([data-val-required])';
+        // El teléfono (área y número, telefono-cliente.js) también se controla fuera de su solapa: es solo ayuda y no controla
+        // lo que ya estaba guardado.
+        if (validator) validator.settings.ignore = 'input[type="hidden"], .tab-panel:not(.is-active) :not([data-val-required]):not([data-val-codigoarea]):not([data-val-telefonocliente])';
 
         jq(form).on('invalid-form.validate', function (event, v) {
             v.errorList.forEach(function (item) {

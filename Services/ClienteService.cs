@@ -211,6 +211,9 @@ namespace TheBuryProject.Services
         /// </summary>
         private static void NormalizarDocumentos(Cliente cliente)
         {
+            // El código de área se guarda recortado y como texto (conserva los ceros de adelante y el «000»); vacío, sin dato.
+            cliente.CodigoArea = string.IsNullOrWhiteSpace(cliente.CodigoArea) ? null : cliente.CodigoArea.Trim();
+            cliente.CodigoAreaAlternativo = string.IsNullOrWhiteSpace(cliente.CodigoAreaAlternativo) ? null : cliente.CodigoAreaAlternativo.Trim();
             cliente.TipoDocumento = TiposDocumentoIdentidad.NormalizarTipo(cliente.TipoDocumento) ?? cliente.TipoDocumento;
             cliente.NumeroDocumento = TiposDocumentoIdentidad.NormalizarNumero(cliente.TipoDocumento, cliente.NumeroDocumento);
             var tipoConyuge = TiposDocumentoIdentidad.NormalizarTipo(cliente.ConyugeTipoDocumento);
@@ -307,7 +310,9 @@ namespace TheBuryProject.Services
             clienteExistente.ConyugeTelefono = cliente.ConyugeTelefono;
             clienteExistente.ConyugeSueldo = cliente.ConyugeSueldo;
 
+            clienteExistente.CodigoArea = cliente.CodigoArea;
             clienteExistente.Telefono = cliente.Telefono;
+            clienteExistente.CodigoAreaAlternativo = cliente.CodigoAreaAlternativo;
             clienteExistente.TelefonoAlternativo = cliente.TelefonoAlternativo;
             clienteExistente.Email = cliente.Email;
             clienteExistente.Domicilio = cliente.Domicilio;
@@ -606,6 +611,11 @@ namespace TheBuryProject.Services
                     (c.Email ?? string.Empty).Contains(term) ||
                     (c.Telefono ?? string.Empty).Contains(term) ||
                     (c.TelefonoAlternativo ?? string.Empty).Contains(term) ||
+                    // El área va en su propio campo: «2271 555123» o «2271555123» también encuentran al cliente.
+                    ((c.CodigoArea ?? string.Empty) + " " + (c.Telefono ?? string.Empty)).Contains(term) ||
+                    ((c.CodigoArea ?? string.Empty) + (c.Telefono ?? string.Empty)).Contains(term) ||
+                    ((c.CodigoAreaAlternativo ?? string.Empty) + " " + (c.TelefonoAlternativo ?? string.Empty)).Contains(term) ||
+                    ((c.CodigoAreaAlternativo ?? string.Empty) + (c.TelefonoAlternativo ?? string.Empty)).Contains(term) ||
                     (c.CuilCuit ?? string.Empty).Contains(term));
             }
 

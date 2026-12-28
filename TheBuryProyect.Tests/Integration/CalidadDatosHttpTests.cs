@@ -33,7 +33,7 @@ public class CalidadDatosHttpTests : IClassFixture<CustomWebApplicationFactory>
             TipoDocumento = "DNI",
             NumeroDocumento = (32_000_000 + Interlocked.Increment(ref _seq)).ToString(),
             Apellido = apellido, Nombre = "Ana",
-            Domicilio = ValoresProvisionales.DomicilioCliente, Localidad = "Ciudad", Telefono = "02226 401234",
+            Domicilio = ValoresProvisionales.DomicilioCliente, Localidad = "Ciudad", CodigoArea = "2226", Telefono = "401234",
             CondicionIva = CondicionIvaCliente.ConsumidorFinal,
         };
         db.Clientes.Add(cliente);

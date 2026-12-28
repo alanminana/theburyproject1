@@ -656,7 +656,8 @@ public partial class PlanillasHttpTests
         var loteClientes = await LoteCambiarDatosDeAntesAsync(EntidadMaestra.Cliente, [cliente.Id],
             clientes => clientes.Poner(clientes.De("Vacioqa Gama"), "Teléfono", "02226 405555"));
         Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(client, "Aplicar", loteClientes, EntidadMaestra.Cliente)).StatusCode);
-        Assert.Equal("02226 405555", await LeerAsync(db => db.Clientes.Where(c => c.Id == cliente.Id).Select(c => c.Telefono).SingleAsync()));
+        // La columna del número quita los espacios y guiones; el área no se deduce (Calidad de datos pide cargarla aparte).
+        Assert.Equal("02226405555", await LeerAsync(db => db.Clientes.Where(c => c.Id == cliente.Id).Select(c => c.Telefono).SingleAsync()));
 
         var deshechaClientes = await PostAsync(client, "Deshacer", loteClientes, EntidadMaestra.Cliente);
         Assert.Contains("Se deshizo la planilla", await PaginaAsync(client, deshechaClientes.Headers.Location!.OriginalString));

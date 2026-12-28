@@ -331,7 +331,38 @@ public class PlanillaUnicaAltasTests
         Assert.Empty(fila.Avisos);
         var cliente = Assert.IsType<ClienteViewModel>(fila.Formulario);
         Assert.Equal(CondicionIvaCliente.PendienteDeterminar, cliente.CondicionIva);
-        Assert.Equal("000 4567-8900", cliente.Telefono);
+        // Los espacios y guiones se quitan solos; el 000 del formato de antes queda y lo marca Calidad de datos.
+        Assert.Equal("00045678900", cliente.Telefono);
+    }
+
+    [Fact]
+    public void Cliente_AlCrear_ElAreaQuedaTalCual_YAlNumeroSoloSeLeQuitanEspaciosYGuiones()
+    {
+        var fila = Unica(EntidadMaestra.Cliente, Con(Minimo(EntidadMaestra.Cliente),
+            ("Domicilio", "Calle 1 100"), ("CondicionIva", CondicionesIva.Texto(CondicionIvaCliente.ConsumidorFinal)),
+            ("CodigoArea", "0221"), ("Telefono", "15 5551-2345"),
+            ("CodigoAreaAlternativo", "000"), ("TelefonoAlternativo", "555-123")));
+
+        Assert.True(fila.Errores.Count == 0, Errores(fila));
+        var cliente = Assert.IsType<ClienteViewModel>(fila.Formulario);
+        // Ni ceros de más ni de menos, el 15 se conserva y el área no se deduce del número.
+        Assert.Equal("0221", cliente.CodigoArea);
+        Assert.Equal("1555512345", cliente.Telefono);
+        Assert.Equal("000", cliente.CodigoAreaAlternativo);
+        Assert.Equal("555123", cliente.TelefonoAlternativo);
+    }
+
+    [Fact]
+    public void Cliente_AlCrear_SinArea_ElAreaQuedaVacia()
+    {
+        var fila = Unica(EntidadMaestra.Cliente, Con(Minimo(EntidadMaestra.Cliente),
+            ("Domicilio", "Calle 1 100"), ("CondicionIva", CondicionesIva.Texto(CondicionIvaCliente.ConsumidorFinal)),
+            ("Telefono", "555123")));
+
+        Assert.True(fila.Errores.Count == 0, Errores(fila));
+        var cliente = Assert.IsType<ClienteViewModel>(fila.Formulario);
+        Assert.Null(cliente.CodigoArea);
+        Assert.Equal("555123", cliente.Telefono);
     }
 
     [Fact]

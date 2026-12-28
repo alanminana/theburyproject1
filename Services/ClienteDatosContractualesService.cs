@@ -50,6 +50,7 @@ namespace TheBuryProject.Services
                 NumeroDocumento = cliente.NumeroDocumento ?? string.Empty,
                 Domicilio = cliente.Domicilio ?? string.Empty,
                 Localidad = cliente.Localidad ?? string.Empty,
+                CodigoArea = cliente.CodigoArea ?? string.Empty,
                 Telefono = cliente.Telefono ?? string.Empty,
             };
 
@@ -75,6 +76,7 @@ namespace TheBuryProject.Services
                 NumeroDocumento = TiposDocumentoIdentidad.NormalizarNumero(TiposDocumentoIdentidad.NormalizarTipo(datos.TipoDocumento), datos.NumeroDocumento),
                 Domicilio = (datos.Domicilio ?? string.Empty).Trim(),
                 Localidad = (datos.Localidad ?? string.Empty).Trim(),
+                CodigoArea = (datos.CodigoArea ?? string.Empty).Trim(),
                 Telefono = (datos.Telefono ?? string.Empty).Trim(),
             };
 
@@ -156,6 +158,7 @@ namespace TheBuryProject.Services
                 cliente.CuilCuit = CuilHelper.Efectivo(limpio.TipoDocumento, limpio.NumeroDocumento, cliente.CuilCuit);
             cliente.Domicilio = limpio.Domicilio;
             cliente.Localidad = limpio.Localidad;
+            cliente.CodigoArea = limpio.CodigoArea.Length == 0 ? null : limpio.CodigoArea;
             cliente.Telefono = limpio.Telefono;
             cliente.UpdatedAt = DateTime.UtcNow;
             // Completar estos datos equivale a revisarlos (aviso periódico de actualización).

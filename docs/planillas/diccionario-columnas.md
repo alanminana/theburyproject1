@@ -99,8 +99,10 @@ La planilla de las filas con error trae al final «Qué hay que corregir», que 
 | Localidad | Se cambia | No | Texto |  | Como en la lista oficial, por ejemplo San Miguel del Monte. Al modificar, vacía: no cambia. |
 | Provincia | Se cambia | No | Texto |  | Por ejemplo: Buenos Aires, Ciudad Autónoma de Buenos Aires, Córdoba, Santa Fe. Al modificar, vacía: no cambia. |
 | Código postal | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Cuatro números o el código nuevo (por ejemplo B1638). Al modificar, vacía: no cambia. |
-| Teléfono | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Con código de área, por ejemplo 011 4567-8900. Al modificar, vacía: no cambia. |
-| Teléfono alternativo | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Con código de área. Al modificar, vacía: no cambia. |
+| Código de área | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | De 2 a 4 números, por ejemplo 11, 221 o 2271. 000 si todavía no se sabe (Calidad de datos lo marca). Al modificar, vacía: no cambia. |
+| Teléfono | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Sin el código de área: de 6 a 10 números, con el 15 si lo tiene. Los espacios y guiones se quitan solos. Al modificar, vacía: no cambia. |
+| Código de área alternativo | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | De 2 a 4 números, por ejemplo 11, 221 o 2271. 000 si todavía no se sabe (Calidad de datos lo marca). Al modificar, vacía: no cambia. |
+| Teléfono alternativo | Se cambia | No | Números (teléfono, CUIT, código postal o de barras) |  | Sin el código de área: de 6 a 10 números, con el 15 si lo tiene. Los espacios y guiones se quitan solos. Al modificar, vacía: no cambia. |
 | Email | Se cambia | No | Email |  | Una dirección de email, de hasta 100 caracteres. Al modificar, vacía: no cambia. |
 | Condición frente al IVA | Se cambia | No (provisional) | Un valor de la lista | Consumidor Final, Responsable Inscripto, Responsable Monotributo, IVA Exento, Pendiente de determinar | Una de la lista «Condición frente al IVA». Al modificar, vacía: no cambia. Al crear, vacía: se completa con el valor provisional y Calidad de datos lo marca. |
 | Fecha de nacimiento | Se cambia | No | Fecha día/mes/año |  | Día/mes/año, por ejemplo 25/05/1965. Al modificar, vacía: no cambia. |

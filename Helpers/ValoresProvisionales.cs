@@ -22,7 +22,17 @@ namespace TheBuryProject.Helpers
         public static bool EsDomicilioProvisional(string? domicilio) =>
             string.Equals(domicilio?.Trim(), DomicilioCliente, StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>Un teléfono real nunca empieza con 000: el acceso internacional es 00 seguido del código de país.</summary>
+        /// <summary>
+        /// Código de área del cliente cargado como «000»: pendiente de corregir (el área va en su propio campo desde el
+        /// 2026-12-28). Se acepta al cargar y al importar, y lo marca Calidad de datos.
+        /// </summary>
+        public static bool EsCodigoAreaProvisional(string? codigoArea) =>
+            string.Equals(codigoArea?.Trim(), PrefijoAreaTelefono, StringComparison.Ordinal);
+
+        /// <summary>
+        /// Formato de antes, con el área dentro del número: un teléfono real nunca empieza con 000 (el acceso internacional
+        /// es 00 seguido del código de país).
+        /// </summary>
         public static bool TieneAreaProvisional(string? telefono)
         {
             if (string.IsNullOrWhiteSpace(telefono))

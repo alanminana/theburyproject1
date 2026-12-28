@@ -46,13 +46,27 @@ namespace TheBuryProject.Services.CalidadDatos
                 "Elegir la localidad en el buscador o revisar la provincia."),
             new("CLI-CP-INVALIDO", EntidadMaestra.Cliente, "CodigoPostal", Advertencia,
                 "El código postal no tiene un formato válido.", "Corregir el código postal (4 dígitos o CPA)."),
+            // Teléfonos: cada regla se evalúa por separado en el principal (CodigoArea / Telefono) y en el alternativo
+            // (CodigoAreaAlternativo / TelefonoAlternativo); el campo de la inconsistencia dice cuál. Ninguna frena operaciones.
             new("CLI-TEL-FALTANTE", EntidadMaestra.Cliente, "Telefono", Pendiente,
                 "Falta el teléfono.", "Cargar un teléfono."),
-            new("CLI-TEL-AREA-PROVISIONAL", EntidadMaestra.Cliente, "Telefono", Pendiente,
+            new("CLI-TEL-AREA-PROVISIONAL", EntidadMaestra.Cliente, "CodigoArea", Pendiente,
                 "Teléfono con código de área provisional 000: no sirve para comunicarse.", "Cargar el código de área real.",
                 "Mensajería"),
-            new("CLI-TEL-INVALIDO", EntidadMaestra.Cliente, "Telefono", Advertencia,
-                "El teléfono no tiene un formato válido.", "Corregir el teléfono."),
+            new("CLI-TEL-AREA-FALTANTE", EntidadMaestra.Cliente, "CodigoArea", Pendiente,
+                "Teléfono sin código de área.", "Cargar el código de área (000 si todavía no se sabe)."),
+            new("CLI-TEL-NUMERO-FALTANTE", EntidadMaestra.Cliente, "Telefono", Pendiente,
+                "Código de área sin número de teléfono.", "Cargar el número o borrar el código de área."),
+            new("CLI-TEL-AREA-CARACTERES", EntidadMaestra.Cliente, "CodigoArea", Advertencia,
+                "El código de área tiene caracteres que no son números.", "Dejar solo los números del código de área."),
+            new("CLI-TEL-AREA-LONGITUD", EntidadMaestra.Cliente, "CodigoArea", Advertencia,
+                "El código de área no tiene entre 2 y 4 números.", "Corregir el código de área."),
+            new("CLI-TEL-CARACTERES", EntidadMaestra.Cliente, "Telefono", Advertencia,
+                "El teléfono tiene caracteres que no son números.", "Dejar solo los números del teléfono."),
+            new("CLI-TEL-SEPARADORES", EntidadMaestra.Cliente, "Telefono", Informativa,
+                "El teléfono tiene espacios o guiones guardados.", "Guardarlo solo con números."),
+            new("CLI-TEL-LONGITUD", EntidadMaestra.Cliente, "Telefono", Advertencia,
+                "El teléfono no tiene entre 6 y 10 números.", "Corregir el teléfono (va sin el código de área)."),
             new("CLI-EMAIL-INVALIDO", EntidadMaestra.Cliente, "Email", Advertencia,
                 "El email no tiene un formato válido.", "Corregir el email."),
             new("CLI-IVA-PENDIENTE", EntidadMaestra.Cliente, "CondicionIva", Bloqueante,
@@ -122,5 +136,22 @@ namespace TheBuryProject.Services.CalidadDatos
             codigo != null && PorCodigo.TryGetValue(codigo.Trim(), out var regla) ? regla : null;
 
         public static IEnumerable<ReglaCalidad> De(EntidadMaestra entidad) => Todas.Where(r => r.Entidad == entidad);
+
+        /// <summary>
+        /// Clave de un dato por completar en la vista previa de una planilla: la regla y, si la regla puede estar en los dos
+        /// teléfonos del cliente, también el campo («regla|campo»), para que arreglar uno no se confunda con el otro.
+        /// </summary>
+        public static string Clave(string regla, string campo) =>
+            Helpers.TelefonoCliente.Donde(regla, campo) == null ? regla : $"{regla}|{campo}";
+
+        /// <summary>Texto de una <see cref="Clave"/> (o de un código solo, como en las planillas de antes).</summary>
+        public static string Describir(string clave)
+        {
+            var partes = clave.Split('|', 2);
+            var descripcion = Buscar(partes[0])?.Descripcion ?? partes[0];
+            return partes.Length == 2 && Helpers.TelefonoCliente.Donde(partes[0], partes[1]) is { } donde
+                ? $"{descripcion} {donde}"
+                : descripcion;
+        }
     }
 }

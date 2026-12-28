@@ -84,7 +84,8 @@ public static class CalidadDatosUi
     /// <summary>Solapa del formulario del cliente (Views/Cliente/_ClienteFormCampos) donde está el campo; null si no aplica.</summary>
     public static string? SolapaCliente(string campo) => campo switch
     {
-        "Domicilio" or "Localidad" or "Provincia" or "CodigoPostal" or "Telefono" or "TelefonoAlternativo" or "Email" => "Contacto",
+        "Domicilio" or "Localidad" or "Provincia" or "CodigoPostal" or "CodigoArea" or "Telefono" or "CodigoAreaAlternativo"
+            or "TelefonoAlternativo" or "Email" => "Contacto",
         "CondicionIva" or "NumeroDocumento" or "CuilCuit" => "Personales",
         _ => null
     };

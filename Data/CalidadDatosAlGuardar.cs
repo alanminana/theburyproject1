@@ -35,7 +35,8 @@ namespace TheBuryProject.Data
             [EntidadMaestra.Cliente] = new(StringComparer.Ordinal)
             {
                 nameof(Cliente.Domicilio), nameof(Cliente.Localidad), nameof(Cliente.Provincia), nameof(Cliente.CodigoPostal),
-                nameof(Cliente.Telefono), nameof(Cliente.TelefonoAlternativo), nameof(Cliente.Email), nameof(Cliente.CondicionIva),
+                nameof(Cliente.CodigoArea), nameof(Cliente.Telefono), nameof(Cliente.CodigoAreaAlternativo),
+                nameof(Cliente.TelefonoAlternativo), nameof(Cliente.Email), nameof(Cliente.CondicionIva),
                 nameof(Cliente.TipoDocumento), nameof(Cliente.NumeroDocumento), nameof(Cliente.CuilCuit), nameof(Cliente.IsDeleted),
             },
             [EntidadMaestra.Proveedor] = new(StringComparer.Ordinal)

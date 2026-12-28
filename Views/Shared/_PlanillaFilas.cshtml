@@ -13,7 +13,7 @@
         : ("Qué se cambió", "Resuelto", "Apareció");
     var singular = CalidadDatosUi.Singular(Model.Entidad);
 
-    string Regla(string codigo) => CatalogoReglasCalidad.Buscar(codigo)?.Descripcion ?? codigo;
+    string Regla(string clave) => CatalogoReglasCalidad.Describir(clave);
     string Motivo(AccionImportacionItem accion) => accion switch
     {
         AccionImportacionItem.Modificar => "No se llegó a aplicar",

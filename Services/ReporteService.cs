@@ -845,7 +845,7 @@ namespace TheBuryProject.Services
                             // Apellido, Nombre sin "- DNI:": el documento ya tiene su propia columna.
                             ClienteNombre = $"{cliente.Apellido}, {cliente.Nombre}",
                             ClienteDocumento = cliente.NumeroDocumento,
-                            ClienteTelefono = cliente.Telefono,
+                            ClienteTelefono = TelefonoCliente.Completo(cliente.CodigoArea, cliente.Telefono),
                             CantidadCreditosVencidos = g.Select(c => c.CreditoId).Distinct().Count(),
                             TotalDeudaVencida = g.Sum(CalcularSaldoCuota),
                             TotalDeudaVencidaUsd = g.Sum(SaldoUsd),

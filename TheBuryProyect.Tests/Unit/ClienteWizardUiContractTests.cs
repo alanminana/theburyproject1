@@ -244,7 +244,7 @@ public class ClienteWizardUiContractTests
         // Se conecta a los campos reales del modelo, con el evento correcto
         // según el tipo de control (input para texto, change para el select
         // de tipo de documento).
-        Assert.Contains("['Nombre', 'Apellido', 'NumeroDocumento', 'Telefono', 'Email']", script);
+        Assert.Contains("['Nombre', 'Apellido', 'NumeroDocumento', 'CodigoArea', 'Telefono', 'Email']", script);
         Assert.Contains("tipoDocumentoSelect.addEventListener('change', updateClientSummary)", script);
 
         // updatePreview() (la vista previa de edición) se preserva intacta y

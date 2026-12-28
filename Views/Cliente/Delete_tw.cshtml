@@ -65,7 +65,7 @@
                 <div class="kv-row"><dt>Domicilio</dt><dd>@Dash(Model.Domicilio)</dd></div>
             </dl>
             <dl class="kv">
-                <div class="kv-row"><dt>Teléfono</dt><dd>@Dash(Model.Telefono)</dd></div>
+                <div class="kv-row"><dt>Teléfono</dt><dd>@Dash(TelefonoCliente.Completo(Model.CodigoArea, Model.Telefono))</dd></div>
                 <div class="kv-row"><dt>Email</dt><dd>@Dash(Model.Email)</dd></div>
             </dl>
         </div>
