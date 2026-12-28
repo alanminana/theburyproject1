@@ -48,11 +48,20 @@ namespace TheBuryProject.ViewModels
     /// <param name="Tabla">Selector CSS de la tabla.</param>
     /// <param name="Ayuda">Qué está siempre a la vista en esta tabla.</param>
     /// <param name="Evento">Evento del documento que avisa que la tabla se reemplazó; null si no se reemplaza.</param>
+    /// <param name="Principal">Columna fija que ocupa el espacio libre de la tabla (Producto en Inventario), o null. No se mueve ni
+    /// se oculta, pero se le puede dar un ancho, más angosto o más ancho, desde su borde o desde el panel. La pantalla decide adónde
+    /// va el espacio que deja.</param>
     public sealed record PanelColumnas(
         string Id,
         string Pantalla,
         string Tabla,
         IReadOnlyList<ColumnaTabla> Columnas,
         string Ayuda,
-        string? Evento = null);
+        string? Evento = null,
+        ColumnaPrincipal? Principal = null);
+
+    /// <summary>Columna fija con ancho elegible (<see cref="PanelColumnas.Principal"/>).</summary>
+    /// <param name="Clave">Valor de <c>data-col</c> de su encabezado; también la clave de su ancho en la preferencia guardada.</param>
+    /// <param name="Titulo">Texto del panel.</param>
+    public sealed record ColumnaPrincipal(string Clave, string Titulo);
 }

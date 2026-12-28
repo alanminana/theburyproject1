@@ -123,6 +123,8 @@
                     </th>
                     <th scope="col" data-col="producto" aria-sort="@AriaOrden("nombre")">
                         <a class="erp-col-orden" href="@EnlaceOrden("nombre")" data-resultados-link>Producto <span class="material-symbols-outlined" aria-hidden="true">@IconoOrden("nombre")</span></a>
+                        @* Su ancho se elige con el borde (mouse) o en el panel «Columnas» (teclado); no se mueve ni se oculta. *@
+                        <span class="erp-col-borde" data-col-borde aria-hidden="true"></span>
                     </th>
                     @foreach (var c in columnas)
                     {
