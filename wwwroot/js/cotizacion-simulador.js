@@ -1060,6 +1060,8 @@
             [els.envioCp, c?.codigoPostal]
         ].forEach(([campo, valor]) => {
             if (!campo || (!reemplazar && campo.value.trim())) return;
+            // La provincia es una lista oficial: una guardada que no está en la lista se agrega como opción.
+            if (campo.tagName === 'SELECT') window.TheBury?.asegurarOpcion?.(campo, valor || '');
             campo.value = valor || '';
             if (campo.value) quitarError(campo);
         });

@@ -53,18 +53,15 @@
                 </div>
                 <div class="erp-campo prov-field">
                     <label for="@(p)-Ciudad">Ciudad</label>
-                    <input data-rule="lugar" data-max-words="6" data-max-word="20" type="text" name="Ciudad" id="@(p)-Ciudad" maxlength="100" autocomplete="off"
-                           class="input-erp" />
+                    <input data-rule="lugar" data-max-words="12" data-max-word="30" data-localidad data-localidad-provincia="#@(p)-Provincia"
+                           type="text" name="Ciudad" id="@(p)-Ciudad" maxlength="100" autocomplete="off"
+                           class="input-erp" placeholder="Escribí para buscar" />
                     <p data-field-error class="erp-campo__error prov-field-error" role="alert" hidden></p>
                 </div>
                 <div class="erp-campo prov-field">
                     <label for="@(p)-Provincia">Provincia</label>
                     <select name="Provincia" id="@(p)-Provincia" class="select-erp">
-                        <option value="">Sin especificar</option>
-                        @foreach (var prov in DropdownConstants.Provincias)
-                        {
-                            <option value="@prov">@prov</option>
-                        }
+                        <partial name="_ProvinciaOpciones" model='new ProvinciaOpcionesViewModel(null, "Sin especificar")' />
                     </select>
                     <p data-field-error class="erp-campo__error prov-field-error" role="alert" hidden></p>
                 </div>

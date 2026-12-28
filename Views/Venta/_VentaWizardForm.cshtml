@@ -786,11 +786,14 @@
                             <div class="erp-campos">
                                 <div class="erp-campo">
                                     <label for="envio-localidad">Localidad</label>
-                                    <input data-rule="lugar" data-max-words="6" data-max-word="20" type="text" name="Envio.Localidad" id="envio-localidad" class="input-erp" maxlength="100" />
+                                    <input data-rule="lugar" data-max-words="12" data-max-word="30" data-localidad data-localidad-provincia="#envio-provincia"
+                                           type="text" name="Envio.Localidad" id="envio-localidad" class="input-erp" maxlength="100" autocomplete="off" placeholder="Escribí para buscar" />
                                 </div>
                                 <div class="erp-campo">
                                     <label for="envio-provincia">Provincia</label>
-                                    <input data-rule="nombre" data-max-words="6" data-max-word="20" type="text" name="Envio.Provincia" id="envio-provincia" class="input-erp" maxlength="100" />
+                                    <select name="Envio.Provincia" id="envio-provincia" class="select-erp">
+                                        <partial name="_ProvinciaOpciones" model="new ProvinciaOpcionesViewModel(null)" />
+                                    </select>
                                 </div>
                                 <div class="erp-campo">
                                     <label for="envio-cp">Código postal</label>

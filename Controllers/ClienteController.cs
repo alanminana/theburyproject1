@@ -996,8 +996,8 @@ namespace TheBuryProject.Controllers
             ViewBag.TiposDocumento = new SelectList(TiposDocumentoIdentidad.Todos, nameof(TiposDocumentoIdentidad.Tipo.Codigo), nameof(TiposDocumentoIdentidad.Tipo.Abreviatura));
             ViewBag.EstadosCiviles = new SelectList(DropdownConstants.EstadosCiviles);
             ViewBag.TiposEmpleo = new SelectList(DropdownConstants.TiposEmpleo);
-            ViewBag.Provincias = new SelectList(DropdownConstants.Provincias);
-            
+            // Las provincias las arma el parcial _ProvinciaOpciones desde la lista oficial.
+
             // Niveles de riesgo crediticio (1-5)
             ViewBag.NivelesRiesgo = Enum.GetValues<NivelRiesgoCredito>()
                 .Select(n => new SelectListItem

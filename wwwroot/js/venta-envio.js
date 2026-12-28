@@ -62,11 +62,18 @@
             campos.localidad.value = cliente.localidad;
         }
         if ((forzar || campoVacio(campos.provincia)) && cliente.provincia) {
-            campos.provincia.value = cliente.provincia;
+            asignarProvincia(cliente.provincia);
         }
         if ((forzar || campoVacio(campos.codigoPostal)) && cliente.codigoPostal) {
             campos.codigoPostal.value = cliente.codigoPostal;
         }
+    }
+
+    // La provincia es una lista oficial: una guardada que no está en la lista se agrega como opción en lugar de perderse.
+    function asignarProvincia(valor) {
+        if (!campos.provincia) return;
+        window.TheBury?.asegurarOpcion?.(campos.provincia, valor);
+        campos.provincia.value = valor;
     }
 
     function clienteDisponible() {
@@ -107,7 +114,7 @@
         if (campos.telefono) campos.telefono.value = e.telefono || '';
         if (campos.domicilio) campos.domicilio.value = e.domicilio || '';
         if (campos.localidad) campos.localidad.value = e.localidad || '';
-        if (campos.provincia) campos.provincia.value = e.provincia || '';
+        asignarProvincia(e.provincia || '');
         if (campos.codigoPostal) campos.codigoPostal.value = e.codigoPostal || '';
         if (campos.transportista) campos.transportista.value = e.transportista || '';
         if (campos.tipoEnvio && e.tipoEnvio != null) campos.tipoEnvio.value = String(e.tipoEnvio);

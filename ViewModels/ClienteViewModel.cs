@@ -171,11 +171,11 @@ namespace TheBuryProject.ViewModels
         public string? Domicilio { get; set; }
 
         [StringLength(100)]
-        [SoloLetras(MinLength = 2, MaxWordLength = 20, MaxWords = 6, PermitirDigitos = true)]
+        [NombreLugar]
         public string? Localidad { get; set; }
 
         [StringLength(100)]
-        [SoloLetras(MinLength = 2, MaxWordLength = 20, MaxWords = 6)]
+        [NombreLugar(PermitirDigitos = false)]
         public string? Provincia { get; set; }
 
         [StringLength(10)]

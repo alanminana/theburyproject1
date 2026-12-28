@@ -208,11 +208,15 @@
                                 </div>
                                 <div class="erp-campo">
                                     <label for="cotizacion-envio-localidad">Localidad</label>
-                                    <input id="cotizacion-envio-localidad" data-rule="lugar" data-max-words="6" data-max-word="20" type="text" maxlength="100" class="input-erp" autocomplete="off">
+                                    <input id="cotizacion-envio-localidad" data-rule="lugar" data-max-words="12" data-max-word="30"
+                                           data-localidad data-localidad-provincia="#cotizacion-envio-provincia"
+                                           type="text" maxlength="100" class="input-erp" autocomplete="off" placeholder="Escribí para buscar">
                                 </div>
                                 <div class="erp-campo">
                                     <label for="cotizacion-envio-provincia">Provincia</label>
-                                    <input id="cotizacion-envio-provincia" type="text" maxlength="100" class="input-erp" autocomplete="off">
+                                    <select id="cotizacion-envio-provincia" class="select-erp">
+                                        <partial name="_ProvinciaOpciones" model="new ProvinciaOpcionesViewModel(null)" />
+                                    </select>
                                 </div>
                                 <div class="erp-campo">
                                     <label for="cotizacion-envio-cp">Código postal</label>

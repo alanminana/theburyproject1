@@ -100,6 +100,50 @@ namespace TheBuryProject.Validation
     }
 
     /// <summary>
+    /// Nombre de un lugar (localidad, ciudad o provincia) tal como lo escribe la lista oficial de Georef: letras, números,
+    /// espacios y los signos <c>' ’ . , - ( ) °</c> («1° de Mayo», «Villa San Martín (Est. Loreto)», «Tierra del Fuego,
+    /// Antártida e Islas del Atlántico Sur»). Empieza con letra o número, termina con letra, número, «)» o «.», y tiene al
+    /// menos una letra. Sigue rechazando cualquier otro signo («Córdoba &lt;123&gt;»). Las provincias no llevan números:
+    /// <see cref="PermitirDigitos"/> en falso.
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Property, AllowMultiple = false)]
+    public sealed class NombreLugarAttribute : ValidationAttribute
+    {
+        public const int MinLength = 2;
+        public const int MaxWordLength = 30;
+        public const int MaxWords = 12;
+
+        /// <summary>Localidades sí («9 de Julio»); provincias no.</summary>
+        public bool PermitirDigitos { get; set; } = true;
+
+        private static readonly Regex Pattern = new(
+            @"^[\p{L}\d][\p{L}\p{M}\d\s'’.,()°\-]*[\p{L}\d).]$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
+
+        private static readonly char[] Separadores = { ' ', '\t', '-', '\'', '\u2019', '.', ',', '(', ')', '°' };
+
+        protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
+        {
+            if (value is not string raw || string.IsNullOrWhiteSpace(raw))
+                return ValidationResult.Success;
+
+            var s = raw.Trim();
+            var valido = s.Length >= MinLength
+                && Pattern.IsMatch(s)
+                && s.Any(char.IsLetter)
+                && (PermitirDigitos || !s.Any(char.IsDigit))
+                && s.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Length <= MaxWords
+                && s.Split(Separadores, StringSplitOptions.RemoveEmptyEntries).All(t => t.Count(char.IsLetter) <= MaxWordLength);
+            return valido
+                ? ValidationResult.Success
+                : ValidationHelpers.Fail(FormatErrorMessage(validationContext.DisplayName), validationContext);
+        }
+
+        public override string FormatErrorMessage(string name) =>
+            $"El campo {name} solo puede contener letras{(PermitirDigitos ? ", números" : "")} y los signos . , ' - ( ) ° (hasta {MaxWordLength} letras seguidas y hasta {MaxWords} palabras) y debe tener al menos {MinLength} caracteres.";
+    }
+
+    /// <summary>
     /// CUIL/CUIT argentino: 11 dígitos con dígito verificador válido (módulo 11).
     /// Acepta entrada con o sin guiones/espacios (se normaliza a dígitos).
     /// </summary>

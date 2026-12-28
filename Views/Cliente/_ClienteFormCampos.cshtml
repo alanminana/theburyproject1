@@ -314,13 +314,13 @@
             </div>
             <div>
                 <label asp-for="Localidad" class="label">Localidad</label>
-                <input data-rule="lugar" data-max-words="6" data-max-word="20" asp-for="Localidad" class="field" placeholder="Localidad" />
+                <input data-rule="lugar" data-max-words="12" data-max-word="30" data-localidad data-localidad-provincia="#Provincia" autocomplete="off" asp-for="Localidad" class="field" placeholder="Escribí para buscar" />
                 <span asp-validation-for="Localidad" class="err-text"></span>
             </div>
             <div>
                 <label asp-for="Provincia" class="label">Provincia</label>
-                <select asp-for="Provincia" asp-items="@(ViewBag.Provincias as SelectList)" class="field">
-                    <option value="">Seleccionar...</option>
+                <select asp-for="Provincia" class="field">
+                    <partial name="_ProvinciaOpciones" model="new ProvinciaOpcionesViewModel(Model.Provincia)" />
                 </select>
                 <span asp-validation-for="Provincia" class="err-text"></span>
             </div>

@@ -467,3 +467,16 @@ TheBury.normalizeText = function (value) {
         .replace(/[\u0300-\u036f]/g, '')
         .toLowerCase();
 };
+
+/**
+ * TheBury.asegurarOpcion(select, valor)
+ * Antes de asignar por código un valor guardado a un <select> de lista cerrada (por ejemplo la provincia de la lista oficial):
+ * si ninguna opción tiene ese valor, agrega una al final para que el valor no se borre en silencio. Devuelve el select.
+ */
+TheBury.asegurarOpcion = function (select, valor) {
+    var texto = valor == null ? '' : String(valor);
+    if (!(select instanceof HTMLSelectElement) || texto === '') return select;
+    var existe = Array.prototype.some.call(select.options, function (o) { return o.value === texto; });
+    if (!existe) select.add(new Option(texto, texto));
+    return select;
+};

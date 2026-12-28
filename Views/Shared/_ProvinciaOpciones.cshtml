@@ -1,0 +1,20 @@
+@model ProvinciaOpcionesViewModel
+@inject TheBuryProject.Services.Geografia.ICatalogoGeograficoService CatalogoGeografico
+@* Opciones de un <select> de provincia, desde la lista oficial (ProvinciasOficiales). El valor es el nombre oficial: es lo
+   que guardan cliente, proveedor y envío. Una provincia guardada con otro nombre («CABA») queda elegida en su nombre oficial;
+   una que no está en la lista se conserva como opción para no cambiarla en silencio. Lo usan el cliente, el proveedor, el
+   envío de la venta y el del cotizador. *@
+@{
+    var catalogo = await CatalogoGeografico.ObtenerCatalogoAsync();
+    var guardada = string.IsNullOrWhiteSpace(Model.Seleccionado) ? null : Model.Seleccionado.Trim();
+    var oficial = guardada == null ? null : catalogo.ResolverProvincia(guardada)?.Nombre;
+}
+<option value="" selected="@(guardada == null)">@Model.TextoVacio</option>
+@foreach (var provincia in catalogo.Provincias)
+{
+    <option value="@provincia.Nombre" selected="@(provincia.Nombre == oficial)">@provincia.Nombre</option>
+}
+@if (guardada != null && oficial == null)
+{
+    <option value="@guardada" selected>@guardada (no está en la lista: elegí otra)</option>
+}

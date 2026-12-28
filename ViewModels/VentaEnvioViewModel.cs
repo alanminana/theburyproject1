@@ -31,12 +31,12 @@ namespace TheBuryProject.ViewModels
 
         [Display(Name = "Localidad")]
         [StringLength(100)]
-        [SoloLetras(MinLength = 2, MaxWordLength = 20, MaxWords = 6, PermitirDigitos = true)]
+        [NombreLugar]
         public string? Localidad { get; set; }
 
         [Display(Name = "Provincia")]
         [StringLength(100)]
-        [SoloLetras(MinLength = 2, MaxWordLength = 20, MaxWords = 6)]
+        [NombreLugar(PermitirDigitos = false)]
         public string? Provincia { get; set; }
 
         [Display(Name = "Código postal")]

@@ -270,4 +270,57 @@ public class ArgentinaValidationAttributesTests
     {
         Assert.NotNull(Run(new CodigoPostalArgentinoAttribute(), value));
     }
+
+    // ---------- NombreLugar (Q-44: nombres de la lista oficial de localidades y provincias) ----------
+
+    [Theory]
+    [InlineData("San Miguel del Monte")]
+    [InlineData("Villa San Martín (Est. Loreto)")]
+    [InlineData("1° de Mayo")]
+    [InlineData("9 de Julio")]
+    [InlineData("Tierra del Fuego, Antártida e Islas del Atlántico Sur")]
+    [InlineData("Ciudad Autónoma de Buenos Aires")]
+    [InlineData("Colonia Santa Rosa (Aguas Blancas)")]
+    [InlineData("Presidencia Roque Sáenz Peña")]
+    [InlineData("Barrio Parque Las Acacias - Lomas del Chaco")]
+    [InlineData("Ing. Juárez")]
+    [InlineData("Villa O’Higgins")]
+    [InlineData("Lanús")]
+    public void NombreLugar_AceptaLosNombresOficiales(string value)
+    {
+        Assert.Null(Run(new NombreLugarAttribute(), value));
+    }
+
+    [Theory]
+    [InlineData("Córdoba <123>")]
+    [InlineData("@Lanús")]
+    [InlineData("Lanús_Oeste")]
+    [InlineData("123")]
+    [InlineData("-Lanús")]
+    [InlineData("(Lanús)")]
+    [InlineData("L")]
+    [InlineData("Lanús;")]
+    [InlineData("Uno dos tres cuatro cinco seis siete ocho nueve diez once doce trece")]
+    [InlineData("Abcdefghijklmnopqrstuvwxyzabcde")] // 31 letras seguidas
+    public void NombreLugar_RechazaSimbolosSoloNumerosYTextosDesmedidos(string value)
+    {
+        Assert.NotNull(Run(new NombreLugarAttribute(), value));
+    }
+
+    [Theory]
+    [InlineData("Buenos Aires 2", false)]
+    [InlineData("Tierra del Fuego, Antártida e Islas del Atlántico Sur", true)]
+    [InlineData("Ciudad Autónoma de Buenos Aires", true)]
+    public void NombreLugar_SinDigitos_EsParaLasProvincias(string value, bool valido)
+    {
+        Assert.Equal(valido, Run(new NombreLugarAttribute { PermitirDigitos = false }, value) == null);
+        Assert.Null(Run(new NombreLugarAttribute(), value));
+    }
+
+    [Fact]
+    public void NombreLugar_VacioEsValido_LaObligatoriedadLaDaRequired()
+    {
+        Assert.Null(Run(new NombreLugarAttribute(), null));
+        Assert.Null(Run(new NombreLugarAttribute(), "   "));
+    }
 }
