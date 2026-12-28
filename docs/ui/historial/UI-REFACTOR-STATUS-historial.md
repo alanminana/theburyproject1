@@ -5097,6 +5097,8 @@ Acotada sobre la pantalla aceptada el mismo día, por pedido del propietario con
 
 **Validación.** Previsualización temporal de la rama, a 2000, 1366 y 390 px, con el mouse y con el teclado. Las pruebas del componente (`e2e-js/erp-tabla-columnas.spec.js`, con una prueba nueva) y `CatalogoColumnasHttpTests`.
 
+**OK del propietario** sobre la previsualización temporal de la rama (2026-12-28).
+
 **Pendiente.**
-- El OK del propietario sobre el cambio.
 - Un ancho elegido en una pantalla grande se conserva en una más chica del mismo navegador: si no entra, la tabla se desplaza de costado, como con las demás columnas.
+- El lector de pantalla real, como en el resto de Inventario.
