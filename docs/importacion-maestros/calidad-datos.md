@@ -128,6 +128,14 @@ Las provincias y localidades salen de la API Georef del Estado (`https://apis.da
 - Arriba muestra los cambios agrupados («Está escrito» → «Queda», con la cantidad de clientes) y cuántos quedan para revisar a mano, por motivo. Esos aparecen después de «Revisar todos» como «La localidad no figura así en la lista oficial».
 - Al aplicar guarda solo la localidad y la provincia (`ClienteService.CorregirUbicacionAsync`): no cuenta como revisión de los datos del cliente, así que no reinicia su aviso de datos desactualizados. Un cliente modificado después de preparar la corrección queda como conflicto, sin cambios.
 
+**Corrección automática** (decisión del propietario del 2026-12-28, Q-44): la misma tarea de fondo, cada hora y con la lista en la base, aplica sola los cambios seguros, sin vista previa. Son los mismos que propone el botón. Así una importación, una planilla o un dato escrito a mano quedan con el nombre oficial en la hora siguiente, en el orden que sea.
+- Antes compara solo las combinaciones distintas de localidad y provincia: si no hay nada seguro para corregir, no lee cada cliente ni guarda nada.
+- Queda registrada como un lote más (`SistemaOrigen = "localidades-oficiales"`, usuario «Sistema»), con el evento `calidaddatos.correct` y los cambios de cada cliente. Calidad de datos muestra «Última corrección automática: N clientes, el …».
+- Lo dudoso no se toca y sigue para revisar a mano con `CLI-LOC-NO-OFICIAL`. Un cliente que cambia mientras tanto queda para la vuelta siguiente.
+- Igual que el botón, no reinicia el aviso de datos desactualizados.
+- `Geografia:CorreccionAutomatica = false` la apaga (por defecto está encendida); el botón sigue disponible.
+- Volver atrás exige el respaldo previo: `actualizar.sh` lo hace antes de instalar.
+
 ## Descargar la lista
 
 «Descargar la lista» (`calidaddatos.export`) baja en CSV lo que muestra el filtro aplicado: una fila por registro, con lo que falta o hay que revisar y lo que impide. Es de solo lectura y sirve para repartir el trabajo o revisarlo fuera del ERP.

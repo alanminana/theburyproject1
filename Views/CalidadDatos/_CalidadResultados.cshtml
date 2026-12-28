@@ -55,6 +55,7 @@
     var conLista = f.Entidad == EntidadMaestra.Cliente && !resueltas && (puedeCorregir || puedeActualizarLista);
     var lista = conLista ? await CatalogoGeografico.ObtenerEstadoAsync() : null;
     var listaDescargada = lista is { Revision: not null, CantidadLocalidades: > 0 };
+    var correccionAutomatica = listaDescargada ? await CatalogoGeografico.ObtenerUltimaCorreccionAutomaticaAsync() : null;
 }
 
 <div id="calidad-resultados">
@@ -98,6 +99,10 @@
                     @if (listaDescargada)
                     {
                         @:Lista oficial de localidades: @lista.CantidadLocalidades.ToString("N0")@(lista.UltimaActualizacionUtc is { } actualizada ? $", al día el {Reloj.UtcAComercial(actualizada):dd/MM/yyyy}" : "").
+                        @if (correccionAutomatica != null)
+                        {
+                            @:Última corrección automática: @correccionAutomatica.Clientes.ToString("N0") @(correccionAutomatica.Clientes == 1 ? "cliente" : "clientes"), el @Reloj.UtcAComercial(correccionAutomatica.FinUtc).ToString("dd/MM/yyyy").
+                        }
                     }
                     else
                     {

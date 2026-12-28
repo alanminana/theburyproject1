@@ -7,6 +7,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Planillas;
 using TheBuryProject.Tests.Helpers;
 using TheBuryProject.Tests.Infrastructure;
 
@@ -250,6 +251,55 @@ public class LocalidadesOficialesHttpTests : IClassFixture<CustomWebApplicationF
     }
 
     [Fact]
+    public async Task LaCorreccionAutomatica_AplicaSoloLoSeguro_FirmaSistema_YSinPendientesNoArmaOtra()
+    {
+        await SembrarListaAsync();
+        await _factory.SeedUserWithCalidadCorregirAsync();
+        var escritura = await ClienteAsync("Locqa Auto", "SAN MIGUEL DEL MONTE", "Buenos Aires");
+        var sinProvincia = await ClienteAsync("Locqa Autosinprov", "LOBOS", null);
+        var partido = await ClienteAsync("Locqa Autopartido", "MONTE", "Buenos Aires");
+        var ids = new[] { escritura.Id, sinProvincia.Id, partido.Id };
+        try
+        {
+            var lote = await CorregirSolaAsync();
+
+            Assert.NotNull(lote);
+            Assert.Equal(EstadoImportacionLote.Aplicado, lote!.Estado);
+            Assert.Equal(PlanillaService.UsuarioCorreccionAutomatica, lote.Usuario);
+            Assert.Equal(PlanillaService.OrigenCorreccionLocalidades, lote.SistemaOrigen);
+            var clientes = await LeerAsync(db => db.Clientes.AsNoTracking().Where(c => ids.Contains(c.Id)).ToDictionaryAsync(c => c.Id));
+            Assert.Equal(("San Miguel del Monte", "Buenos Aires"), (clientes[escritura.Id].Localidad, clientes[escritura.Id].Provincia));
+            Assert.Equal(("Lobos", "Buenos Aires"), (clientes[sinProvincia.Id].Localidad, clientes[sinProvincia.Id].Provincia));
+            // Lo dudoso no se toca: sigue para revisar a mano.
+            Assert.Equal(("MONTE", "Buenos Aires"), (clientes[partido.Id].Localidad, clientes[partido.Id].Provincia));
+            Assert.Equal(FechaDatos, clientes[escritura.Id].FechaUltimaActualizacionDatos);
+
+            // Sin nada seguro pendiente, la vuelta siguiente no arma otro lote.
+            var lotes = await LeerAsync(db => db.ImportacionLotes.CountAsync());
+            Assert.Null(await CorregirSolaAsync());
+            Assert.Equal(lotes, await LeerAsync(db => db.ImportacionLotes.CountAsync()));
+
+            using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);
+            Assert.Contains("Última corrección automática:", await PaginaAsync(client, "/CalidadDatos/Index?Entidad=Cliente"));
+        }
+        finally
+        {
+            // Los demás casos cuentan los clientes para revisar: este no deja ninguno.
+            await CambiarAsync(async db =>
+            {
+                foreach (var c in await db.Clientes.Where(c => ids.Contains(c.Id)).ToListAsync())
+                    c.IsDeleted = true;
+            });
+        }
+    }
+
+    private async Task<ImportacionLote?> CorregirSolaAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<PlanillaService>().CorregirLocalidadesAutomaticamenteAsync();
+    }
+
+    [Fact]
     public async Task Corregir_SinNadaParaCorregir_VuelveConElAviso_YSinPermisoSeRechaza()
     {
         await SembrarListaAsync();
@@ -286,6 +336,8 @@ public class LocalidadesOficialesHttpTests : IClassFixture<CustomWebApplicationF
         Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
         Assert.StartsWith("/CalidadDatos", respuesta.Headers.Location!.OriginalString);
         Assert.Contains("Todavía no se descargó la lista oficial", await PaginaAsync(client, respuesta.Headers.Location.OriginalString));
+        // Tampoco la corrección automática: sin la lista no hay contra qué comparar.
+        Assert.Null(await CorregirSolaAsync());
         Assert.Equal(lotes, await LeerAsync(db => db.ImportacionLotes.CountAsync()));
     }
 

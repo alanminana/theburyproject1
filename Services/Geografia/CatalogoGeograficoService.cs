@@ -9,6 +9,9 @@ namespace TheBuryProject.Services.Geografia
 {
     public sealed record ResultadoDescargaCatalogo(bool Exitoso, ResultadoActualizacionCatalogo Resultado, string Mensaje);
 
+    /// <summary>La última corrección que hizo sola la tarea de fondo: cuándo terminó y cuántos clientes cambió.</summary>
+    public sealed record CorreccionAutomaticaLocalidades(DateTime FinUtc, int Clientes);
+
     public interface ICatalogoGeograficoService
     {
         Task<CatalogoGeografico> ObtenerCatalogoAsync(CancellationToken cancellationToken = default);
@@ -16,6 +19,9 @@ namespace TheBuryProject.Services.Geografia
         Task<IReadOnlyList<LocalidadSugerida>> BuscarAsync(string? texto, string? provincia, int cantidad, CancellationToken cancellationToken = default);
 
         Task<CatalogoGeograficoEstado> ObtenerEstadoAsync(CancellationToken cancellationToken = default);
+
+        /// <summary>La última corrección automática de localidades que cambió algún cliente, o null si nunca hubo.</summary>
+        Task<CorreccionAutomaticaLocalidades?> ObtenerUltimaCorreccionAutomaticaAsync(CancellationToken cancellationToken = default);
 
         /// <summary>Descarga la lista oficial y la guarda si cambió. Una respuesta incompleta o fallida conserva lo anterior.</summary>
         Task<ResultadoDescargaCatalogo> ActualizarAsync(
@@ -79,6 +85,15 @@ namespace TheBuryProject.Services.Geografia
             => await _context.CatalogoGeograficoEstado.AsNoTracking()
                    .FirstOrDefaultAsync(e => e.Id == CatalogoGeograficoEstado.IdUnico, cancellationToken)
                ?? new CatalogoGeograficoEstado();
+
+        public async Task<CorreccionAutomaticaLocalidades?> ObtenerUltimaCorreccionAutomaticaAsync(CancellationToken cancellationToken = default)
+            => await _context.ImportacionLotes.AsNoTracking()
+                .Where(l => l.SistemaOrigen == Planillas.PlanillaService.OrigenCorreccionLocalidades
+                            && l.Usuario == Planillas.PlanillaService.UsuarioCorreccionAutomatica
+                            && l.Estado == EstadoImportacionLote.Aplicado && l.Modificados > 0 && l.Fin != null)
+                .OrderByDescending(l => l.Fin)
+                .Select(l => new CorreccionAutomaticaLocalidades(l.Fin!.Value, l.Modificados))
+                .FirstOrDefaultAsync(cancellationToken);
 
         public async Task ActualizarSiCorrespondeAsync(CancellationToken cancellationToken = default)
         {

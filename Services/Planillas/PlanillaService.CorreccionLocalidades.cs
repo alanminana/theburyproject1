@@ -133,6 +133,49 @@ namespace TheBuryProject.Services.Planillas
             return (lote.Id, null);
         }
 
+        /// <summary>Quien firma la corrección que hace sola la tarea de fondo.</summary>
+        public const string UsuarioCorreccionAutomatica = "Sistema";
+
+        /// <summary>
+        /// Corrección sin vista previa (Q-44, decisión del propietario del 2026-12-28): aplica los mismos cambios seguros que el
+        /// botón, para que una importación o un dato escrito a mano queden con el nombre oficial sin depender de nadie, en el
+        /// orden que sea. Lo dudoso sigue para revisar a mano. La llama la tarea de fondo de la lista oficial. Devuelve el lote
+        /// aplicado, o null si no había nada seguro para corregir (en ese caso no guarda nada).
+        /// </summary>
+        public async Task<ImportacionLote?> CorregirLocalidadesAutomaticamenteAsync(CancellationToken ct = default)
+        {
+            var catalogo = await CatalogoGeograficoCache.ObtenerAsync(_db, ct);
+            if (!catalogo.TieneLocalidades)
+                return null;
+            // Previa barata, por combinación distinta: sin ningún cambio seguro no se lee cada cliente ni se arma un lote.
+            var pares = await _db.Clientes.AsNoTracking().Where(c => !c.IsDeleted)
+                .Select(c => new { c.Localidad, c.Provincia }).Distinct().ToListAsync(ct);
+            if (!pares.Any(p => TieneCambioSeguro(catalogo.Identificar(p.Localidad, p.Provincia), p.Localidad, p.Provincia)))
+                return null;
+
+            var permisos = new PermisosCorreccion(EditarEntidad: true, CambiarImportes: false);
+            var (loteId, motivo) = await PrepararCorreccionLocalidadesAsync(UsuarioCorreccionAutomatica, permisos, ct);
+            if (loteId is not { } id)
+            {
+                _logger.LogInformation("Corrección automática de localidades sin cambios: {Motivo}", motivo);
+                return null;
+            }
+            var (lote, error) = await AplicarAsync(PerfilPlanilla.Calidad, id, UsuarioCorreccionAutomatica, permisos, ct);
+            if (lote == null)
+                _logger.LogWarning("La corrección automática de localidades {LoteId} no se aplicó: {Error}", id, error);
+            return lote;
+        }
+
+        /// <summary>Lo mismo que <see cref="CambiosUbicacion"/> decide cambiar, sin leer el cliente.</summary>
+        private static bool TieneCambioSeguro(IdentificacionLocalidad identificacion, string? localidad, string? provincia)
+        {
+            var nuevaLocalidad = identificacion.Clasificacion is ClasificacionLocalidad.Escritura or ClasificacionLocalidad.CompletarProvincia
+                ? identificacion.Localidad
+                : null;
+            return (!string.IsNullOrEmpty(nuevaLocalidad) && !string.Equals(nuevaLocalidad, localidad, StringComparison.Ordinal))
+                || (!string.IsNullOrEmpty(identificacion.Provincia) && !string.Equals(identificacion.Provincia, provincia, StringComparison.Ordinal));
+        }
+
         /// <summary>El resumen de una corrección automática, o null si el lote es de una planilla subida.</summary>
         public static ResumenCorreccionLocalidades? LeerResumenCorreccionLocalidades(ImportacionLote lote)
         {
