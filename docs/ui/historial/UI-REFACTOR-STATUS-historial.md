@@ -4941,3 +4941,23 @@ El detalle está en `docs/ux-ui/modulos/catalogo/validacion.md`.
 - Con zoom de 200 %, la primera fila de la lista queda debajo del borde.
 - Las pestañas usan 14 px, como el componente compartido.
 - `GetProductosCriticosAsync` quedó sin uso, para la purga.
+
+## Inventario / Productos — el primer producto se ve con zoom de 200 % (2026-12-28)
+
+Acotada sobre el rediseño del mismo día (#462), que había dejado pendiente el zoom de 200 %: en 1366×768 con ese zoom, la primera fila de la lista quedaba debajo del borde. Rama `task/ux-catalogo-zoom`.
+
+**Qué cambió** (`inventario-pantallas.css`).
+- **Con poco alto** (`max-height: 560px`: zoom de 150-200 % o un teléfono acostado):
+  - menos relleno arriba de la página, en las pestañas, en la barra de búsqueda, en los filtros rápidos y en la barra de orden de las tarjetas, en todas las pantallas de Inventario que usan esas piezas;
+  - el conteo «1–N de M productos» queda solo para el lector de pantalla, porque el filtro rápido elegido ya dice cuántos hay y el paginador, la página.
+- **En tarjetas angostas:** los botones de orden entran en un renglón desde unos 380 px; si no entran, bajan como antes.
+
+**Resultado.**
+- Con zoom de 200 % sobre 1366 se ven el nombre y el código del primer producto, y su precio queda a un desplazamiento corto. Sobre 1920 se ve la fila entera.
+- A 1366 al 100 %, la primera fila sigue en el mismo lugar.
+
+**Validación.** axe, consola, red y desborde en las pantallas de Inventario con zoom de 150 y 200 %, a 390 y a 1366. También las E2E de diseño y de alta de producto, y las specs `e2e-js` que cargan este CSS.
+
+**Pendiente.**
+- La aceptación del propietario.
+- Para subir también el precio habría que mover de barra «Aumentar precios» e «Importar / Exportar», que el propietario pidió en chico junto a la búsqueda, o achicar la barra superior de todo el ERP.

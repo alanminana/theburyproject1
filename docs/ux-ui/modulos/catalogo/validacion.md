@@ -2,7 +2,9 @@
 
 > Estado al 2026-12-28, rama `task/ux-catalogo` sobre `main` dd5266ce. Todo se probó en una previsualización temporal con
 > una base de prueba: unos 300 productos ficticios cargados con las planillas del propio ERP, listas, lotes, unidades,
-> movimientos y alertas. **Falta la aceptación del propietario**; el CI corre sobre la PR.
+> movimientos y alertas. Fusionada por #462 (`main` 4eb2ba6d). El ajuste del zoom de 200 % (162635b6, rama
+> `task/ux-catalogo-zoom`) se probó en otra previsualización temporal con la base sintética. **Falta la aceptación del
+> propietario.**
 
 ## Commits
 
@@ -17,6 +19,7 @@
 | 60b9459d | «Volver a Inventario» desde Calidad de datos y Precios en dólares (S-24), solo hacia una dirección de Inventario |
 | 43182709 | Pedidos del propietario sobre la previsualización (ver abajo) |
 | 39119ede | Correcciones de la revisión de la tanda (ver «Revisión independiente») |
+| 162635b6 | Zoom de 200 %: con poco alto, menos relleno sobre la lista y el conteo solo para el lector de pantalla; en tarjetas angostas, los botones de orden en un renglón (ver «Ajuste del zoom de 200 %») |
 
 ## Cambios que pidió el propietario sobre la previsualización (2026-12-28)
 
@@ -76,7 +79,9 @@ En la misma pasada aparecieron otras tres fallas, también corregidas en 39119ed
 |---|---|---|
 | Primera fila de la lista | y=465 | y=338 |
 | Zoom 150 % (911×512) | Las acciones de la fila quedaban fuera de la pantalla | A la vista (borde derecho en 876), sin desplazamiento de costado |
-| Zoom 200 % (683×384) | Ningún producto en la primera pantalla | Primera fila en y=434: todavía debajo del borde (residuo) |
+| Zoom 200 % (683×384) | Ningún producto en la primera pantalla | Primera fila en y=327: se ven el nombre y el código; el precio queda 46 px más abajo |
+| 1920 con zoom de 200 % (960×540) | — | Primera fila en y=288, con el precio a la vista |
+| 768 con zoom de 200 % (384×512) | — | Primera fila en y=451 (antes del ajuste, 495): se ven el nombre y el código |
 | Teléfono (390×844) | Ningún producto en la primera pantalla | Primera fila en y=547 |
 | Botones de las filas | Íconos de 36 px, solo con `title` | Texto visible, 40 de alto, 15 px |
 | Desborde horizontal | — | Ninguno a 390, 768, 1366 y 1920 |
@@ -118,8 +123,11 @@ costos», diálogo de comisión, formulario en línea de la ficha, vista de Prod
 
 ## Lo que no quedó validado y los residuos
 
-- **Zoom 200 %:** la primera fila de la lista queda en y=434 con una pantalla de 384: hay que desplazarse para ver el
-  primer producto. Mejoró (antes, y=499), pero no cumple el criterio 3 en ese caso.
+- **Zoom 200 % de una pantalla de 1366:** se ven el nombre y el código del primer producto; para ver su precio hay que
+  desplazarse 46 px. Subirlo más exigiría mover de barra «Aumentar precios» e «Importar / Exportar», que el propietario
+  pidió en chico a la derecha de la búsqueda, o achicar la barra superior de todo el ERP.
+- **Título de la barra superior:** a 384 px de ancho, «Inventario» se parte en dos renglones. Es la barra de todo el ERP,
+  fuera de esta tanda.
 - **Pestañas y vistas a 14 px:** son el componente compartido de todo el ERP; agrandarlas es un cambio aparte.
 - **`GetProductosCriticosAsync`** quedó sin uso: va a la purga.
 - **«Valor en inventario» y «Última venta»** de la vieja página de Productos críticos se perdieron, como estaba previsto en
@@ -136,13 +144,33 @@ costos», diálogo de comisión, formulario en línea de la ficha, vista de Prod
   imprimir el Kardex.
 - **Base de prueba:** quedó con datos de las pruebas; se borra al cerrar la tarea.
 
+## Ajuste del zoom de 200 % (162635b6)
+
+Con poco alto (`max-height: 560px`: zoom de 150-200 % o un teléfono acostado):
+
+- **Menos relleno sobre la lista:** arriba de la página, en las pestañas, en la barra de búsqueda, en los filtros rápidos y
+  en la barra de orden de las tarjetas. Vale para todas las pantallas de Inventario que usan esas piezas.
+- **Conteo «1–N de M productos»:** queda solo para el lector de pantalla, que lo sigue anunciando. El filtro rápido elegido
+  ya dice cuántos hay y el paginador dice la página.
+
+Además, en las tarjetas angostas los tres botones de orden entran en un renglón desde unos 380 px. Si no entran, bajan como
+antes.
+
+**Pruebas:**
+- axe sin violaciones en 42 auditorías: Productos (también con una búsqueda), Alertas, Movimientos, Categorías,
+  `/AlertaStock` y `/MovimientoStock`, a 683×384, 911×512, 384×512, 960×540, 1366×768 y 390×844. En todas, sin errores de
+  consola, sin respuestas de error y sin desborde de costado.
+- E2E `ui-4e-layout-visual` y `producto-alta-modal` contra la previsualización: 28 de 28.
+- Las dos specs `e2e-js` que cargan este CSS: 24 de 24.
+- Revisión visual a esos tamaños y, a 683×384, con «Limpiar filtros» a la vista.
+
 ## Criterios de aceptación (§14 del plan)
 
 | # | Criterio | Estado |
 |---|---|---|
 | 1 | Texto con la escala del ERP | Cumple. Las acciones en chico y las vistas usan 14 px, el tamaño de apoyo |
 | 2 | Controles de 40 px (44 la acción principal y en pantallas táctiles) | Cumple, salvo lo que pidió el propietario: las acciones en chico miden 32 en escritorio (40 en táctil) y «Columnas», 36, como en Ventas |
-| 3 | Primera pantalla | Cumple a 1366, a 390 y con zoom de 150 %. **No cumple con zoom de 200 %** |
+| 3 | Primera pantalla | Cumple a 1366, a 390 y con zoom de 150 y 200 % (a 683×384 se ven el nombre y el código del primer producto; el precio, desplazando 46 px) |
 | 4 | El formulario nombra el producto y marca los obligatorios, sin solapas | Cumple |
 | 5 | Una forma por tarea | Cumple |
 | 6 | Aumentar precios parte de lo elegido, manda la cantidad esperada y refresca | Cumple |
