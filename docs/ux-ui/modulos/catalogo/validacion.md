@@ -2,7 +2,7 @@
 
 > Estado al 2026-12-28, rama `task/ux-catalogo` sobre `main` dd5266ce. Todo se probó en una previsualización temporal con
 > una base de prueba: unos 300 productos ficticios cargados con las planillas del propio ERP, listas, lotes, unidades,
-> movimientos y alertas. **Falta la aceptación del propietario** y el CI (no hubo push).
+> movimientos y alertas. **Falta la aceptación del propietario**; el CI corre sobre la PR.
 
 ## Commits
 
@@ -16,6 +16,7 @@
 | 2cac6e73 | Las últimas acciones que eran solo un ícono llevan texto; «Movimientos de stock» en lugar de «Kardex» en pantalla |
 | 60b9459d | «Volver a Inventario» desde Calidad de datos y Precios en dólares (S-24), solo hacia una dirección de Inventario |
 | 43182709 | Pedidos del propietario sobre la previsualización (ver abajo) |
+| 39119ede | Correcciones de la revisión de la tanda (ver «Revisión independiente») |
 
 ## Cambios que pidió el propietario sobre la previsualización (2026-12-28)
 
@@ -37,6 +38,7 @@
 | Cierre (a982066f y 2cac6e73) | 481 correctas y 15 omitidas (las que piden SQL Server) | 588/588, dos veces | 0 en 6 superficies |
 | S-24 | 62 correctas | — | — |
 | Pedidos del propietario | 136 correctas | 588/588 | 0 en 7 superficies |
+| Revisión de la tanda | 4591 correctas: Unit, Architecture, acciones mutantes y las HTTP de lo tocado | 588/588, con los mínimos por archivo que exige el CI | — |
 
 - Las pruebas .NET se corrieron filtradas por las clases de lo que cambió cada ronda, como pide AGENTS.md; la suite completa
   la corre el CI.
@@ -48,6 +50,25 @@
 - Pruebas nuevas, entre otras: filtros rápidos y «Agotados» en la lista y en la planilla; avisos persistentes; la vuelta a
   Inventario (`CalidadDatosHttpTests`, `DolarizacionHttpTests`); las dos vistas de Categorías y Marcas
   (`NavegacionModulosTests`, `CatalogoTabsHttpSmokeTests`).
+
+## Revisión independiente
+
+Codex revisó en solo lectura el diff de la tanda (nivel N2, esfuerzo `xhigh`); el worktree no cambió durante la revisión.
+Dejó tres hallazgos P2, los tres confirmados en el código y corregidos en 39119ede:
+
+| Hallazgo | Corrección | Prueba |
+|---|---|---|
+| «Ajustar stock» se mostraba con `movimientos.create` solo, y «Generar orden de compra» con `ordenescompra.create` solo; los dos controladores exigen además el permiso de ver, y el botón terminaba en 403 | `PuedeAjustarStock` y `PuedeGenerarOrdenCompra` en `PermissionHelper`, usados por todas las vistas de Inventario | `PermissionHelperTests`, que además impide volver al permiso de crear solo en esas vistas |
+| `volverA=/Catalogo/../Usuario` (también `%2e%2e`) pasaba como dirección de Inventario y el navegador la normalizaba fuera del módulo | `VolverAInventario` rechaza los segmentos `.` y `..`, también codificados | Cuatro casos nuevos en `CalidadDatosHttpTests` |
+| El selector decía «Precio base», pero sin lista elegida se muestra la lista predeterminada | Vuelve a decir «Precio predeterminado», como antes del rediseño | Revisado en el navegador |
+
+En la misma pasada aparecieron otras tres fallas, también corregidas en 39119ede:
+
+- el recorrido de ayuda del dólar buscaba el ancla `modulo-vistas` en `_ModuloTabs`, que ahora la dibuja con `_ModuloSubTabsNav`;
+- dos E2E del check `test` fijaban la interfaz anterior: `producto-alta-modal` (la descripción quedó en «Características») y
+  `listas-precios-flujo` («Opciones avanzadas», el título dentro del marco y «Dar de baja…» en «Más»). Se actualizaron con la
+  autorización de A-8 y pasan, igual que `ui-4e-layout-visual`, contra la previsualización: 35 de 35;
+- el recorrido CSP por roles del CI (`crawl.js`, Chromium) recorre 148 páginas en 7 roles sin 4xx, 5xx ni violaciones.
 
 ## Mediciones (1366×768 salvo que se indique otra cosa)
 
