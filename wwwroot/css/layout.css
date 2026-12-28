@@ -265,6 +265,13 @@ body.app-layout {
         overflow: hidden;
     }
 
+    /* La versión del pie (data-version-erp) tampoco deja su renglón vacío con el menú plegado */
+    #sidebar.collapsed [data-version-erp] {
+        height: 0;
+        padding-block: 0;
+        overflow: hidden;
+    }
+
     #toggleSidebar {
         display: none;
     }
