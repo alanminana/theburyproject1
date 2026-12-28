@@ -644,7 +644,7 @@ namespace TheBuryProject.Services
                     CUITCUIL = CuilHelper.Efectivo(cliente.TipoDocumento, cliente.NumeroDocumento, cliente.CuilCuit),
                     Domicilio = cliente.Domicilio,
                     Localidad = cliente.Localidad ?? string.Empty,
-                    Telefono = cliente.Telefono
+                    Telefono = TelefonoCliente.Completo(cliente.CodigoArea, cliente.Telefono)
                 },
                 Garante = garante == null
                     ? null

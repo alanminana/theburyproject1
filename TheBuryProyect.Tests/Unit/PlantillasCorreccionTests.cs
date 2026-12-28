@@ -80,6 +80,77 @@ public class PlantillasCorreccionTests
         Assert.True(clientes.Igual(telefono, "2226401234", "02226 401234"));
     }
 
+    // Teléfono del cliente con el área en su propia columna: el número solo pierde espacios y guiones; el área queda tal cual.
+    private static Interpretacion InterpretarTelefono(string clave, string celda, string? areaGuardada = null)
+    {
+        var plantilla = PlantillaCorreccion.De(EntidadMaestra.Cliente);
+        var registro = new RegistroCorregible
+        {
+            Id = 1, Version = [1], Nombre = "Registro", Activo = true, Entidad = new Cliente { CodigoArea = areaGuardada },
+            Valores = new Dictionary<string, string>
+            {
+                ["CodigoArea"] = areaGuardada ?? string.Empty,
+                ["CodigoAreaAlternativo"] = areaGuardada ?? string.Empty,
+            },
+        };
+        return plantilla.Interpretar(Campo(EntidadMaestra.Cliente, clave), celda, registro, new ContextoCorreccion());
+    }
+
+    [Theory]
+    [InlineData("Telefono", "555-123", "555123")]
+    [InlineData("Telefono", "15 5551 2345", "1555512345")]
+    [InlineData("Telefono", "1555512345", "1555512345")]
+    [InlineData("TelefonoAlternativo", "5551 23", "555123")]
+    [InlineData("Telefono", "12345678901", "12345678901")]
+    [InlineData("CodigoArea", "000", "000")]
+    [InlineData("CodigoArea", "0221", "0221")]
+    [InlineData("CodigoArea", "11", "11")]
+    [InlineData("CodigoArea", "02226", "02226")]
+    [InlineData("CodigoAreaAlternativo", "2 271", "2271")]
+    public void Telefono_DelCliente_SoloSeLeQuitanEspaciosYGuiones(string clave, string celda, string esperado)
+    {
+        var lectura = InterpretarTelefono(clave, celda);
+
+        Assert.Null(lectura.Error);
+        Assert.Equal(esperado, lectura.Valor);
+    }
+
+    [Theory]
+    [InlineData("Telefono", "ABC123456")]
+    [InlineData("Telefono", "12345")]
+    [InlineData("Telefono", "000 555123")]
+    [InlineData("Telefono", "-")]
+    [InlineData("CodigoArea", "-")]
+    public void Telefono_DelCliente_LoQueNoSePuedeLeer_SeRechazaEnSuColumna(string clave, string celda) =>
+        Assert.NotNull(InterpretarTelefono(clave, celda).Error);
+
+    [Fact]
+    public void CodigoArea_El000NoReemplazaUnAreaReal_PeroSiCompletaUnaVaciaOUnaPendiente()
+    {
+        Assert.Contains("2226", InterpretarTelefono("CodigoArea", "000", areaGuardada: "2226").Error);
+        Assert.Null(InterpretarTelefono("CodigoArea", "000", areaGuardada: null).Error);
+        Assert.Null(InterpretarTelefono("CodigoArea", "2226", areaGuardada: "000").Error);
+    }
+
+    [Fact]
+    public void Telefono_DelCliente_LoMismoConOtroFormato_NoEsUnCambio_YNormalizarSeparadoresSi()
+    {
+        var clientes = PlantillaCorreccion.De(EntidadMaestra.Cliente);
+        var telefono = Campo(EntidadMaestra.Cliente, "Telefono");
+        var area = Campo(EntidadMaestra.Cliente, "CodigoArea");
+
+        // Volver a subir lo que se exportó no cambia nada.
+        Assert.True(clientes.Igual(telefono, "555-123", "555-123"));
+        Assert.True(clientes.Igual(telefono, "555123", "555123"));
+        Assert.True(clientes.Igual(area, "000", "000"));
+        // Excel le saca los ceros de adelante a un área: no es un cambio.
+        Assert.True(clientes.Igual(area, "0", "000"));
+        Assert.True(clientes.Igual(area, "221", "0221"));
+        // Quitar los separadores guardados sí es un cambio, para poder corregirlos con la planilla.
+        Assert.False(clientes.Igual(telefono, "555123", "555-123"));
+        Assert.False(clientes.Igual(area, "2226", "000"));
+    }
+
     [Fact]
     public void Producto_LaCorreccionNoTraeCostoNiPrecio()
     {

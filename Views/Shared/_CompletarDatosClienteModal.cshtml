@@ -17,6 +17,10 @@
     .cdc-input { min-height: 2.75rem; width: 100%; padding: .5rem .75rem; border-radius: 10px; border: 1px solid var(--pal-neutral-700); background: var(--pal-neutral-900, #0f172a); color: var(--pal-neutral-100); font-size: 1rem; }
     .cdc-input:focus-visible { outline: 2px solid var(--pal-warning-400, #fbbf24); outline-offset: 1px; }
     .cdc-input[aria-invalid="true"] { border-color: var(--pal-danger-400, #f87171); }
+    .cdc-tel { display: flex; gap: .4rem; min-width: 0; }
+    .cdc-tel .cdc-area { flex: 0 0 5.5rem; width: 5.5rem; text-align: center; letter-spacing: .04em; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+    .cdc-tel .cdc-input:not(.cdc-area) { flex: 1 1 auto; min-width: 0; }
+    .cdc-hint { margin: 0; font-size: .8rem; line-height: 1.4; color: var(--pal-neutral-300); }
     .cdc-errors { margin: 0 1.25rem; padding: .6rem .8rem; border-radius: 10px; font-size: .85rem; color: var(--pal-danger-300, #fca5a5); background: color-mix(in srgb, var(--pal-danger-500, #ef4444) 14%, transparent); }
     .cdc-errors ul { margin: 0; padding-left: 1.1rem; }
     .cdc-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; padding: .75rem 1.25rem 1.1rem; }
@@ -49,7 +53,16 @@
             <div class="cdc-field"><label class="cdc-label" for="cdc-NumeroDocumento">Número de documento<span class="cdc-miss" hidden>falta</span></label><input class="cdc-input" id="cdc-NumeroDocumento" name="NumeroDocumento" data-rule="documento" data-tipo="#cdc-TipoDocumento" maxlength="20" autocomplete="off" /></div>
             <div class="cdc-field cdc-field--wide"><label class="cdc-label" for="cdc-Domicilio">Domicilio<span class="cdc-miss" hidden>falta</span></label><input class="cdc-input" id="cdc-Domicilio" name="Domicilio" maxlength="200" placeholder="Calle, número, piso, depto" autocomplete="off" /></div>
             <div class="cdc-field"><label class="cdc-label" for="cdc-Localidad">Localidad<span class="cdc-miss" hidden>falta</span></label><input class="cdc-input" id="cdc-Localidad" name="Localidad" maxlength="100" autocomplete="off" data-localidad placeholder="Escribí para buscar" /></div>
-            <div class="cdc-field"><label class="cdc-label" for="cdc-Telefono">Teléfono<span class="cdc-miss" hidden>falta</span></label><input class="cdc-input" id="cdc-Telefono" name="Telefono" data-rule="telefono" type="tel" maxlength="20" placeholder="11 0000-0000" autocomplete="off" /></div>
+            @* Área y número en campos aparte, como en el formulario del cliente (telefono-cliente.js). *@
+            <div class="cdc-field">
+                <span class="cdc-label" id="cdc-tel-titulo">Teléfono<span class="cdc-miss" hidden>falta</span></span>
+                <div class="cdc-tel" role="group" aria-labelledby="cdc-tel-titulo">
+                    <input class="cdc-input cdc-area" id="cdc-CodigoArea" name="CodigoArea" data-rule="codigo-area" type="text" placeholder="Área" autocomplete="off" aria-label="Código de área" aria-describedby="cdc-tel-ayuda" />
+                    <input class="cdc-input" id="cdc-Telefono" name="Telefono" data-rule="telefono-cliente" type="tel" placeholder="Número" autocomplete="off" aria-label="Número de teléfono" aria-describedby="cdc-tel-ayuda" />
+                </div>
+                <p class="cdc-hint" id="cdc-tel-ayuda">Área de 2 a 4 números (000 si no se sabe) y el número sin el área, con el 15 si lo tiene.</p>
+                <p class="cdc-hint" data-area-pendiente="cdc-CodigoArea" hidden><span class="badge-erp badge-erp-warning">Código de área pendiente de corregir</span></p>
+            </div>
         </div>
         <div id="cdc-errors" class="cdc-errors" role="alert" hidden></div>
         <div class="cdc-actions">
@@ -61,4 +74,5 @@
         </div>
     </form>
 </dialog>
+<script src="~/js/telefono-cliente.js" asp-append-version="true"></script>
 <script src="~/js/cliente-datos-contractuales.js" asp-append-version="true"></script>

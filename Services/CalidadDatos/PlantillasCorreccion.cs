@@ -130,6 +130,12 @@ namespace TheBuryProject.Services.CalidadDatos
         /// <summary>Columnas de la planilla «Cambiar datos» (por omisión, las mismas de la corrección).</summary>
         public virtual IReadOnlyList<CampoCorreccion> CamposDatos => Campos;
 
+        /// <summary>
+        /// Columnas editables que se sumaron después: una planilla bajada antes no las trae. Se sube igual, como si esas celdas
+        /// estuvieran vacías (no cambian nada), y su firma se controla con las columnas que tenía (<c>PlanillaService</c>).
+        /// </summary>
+        public virtual IReadOnlySet<string> ColumnasNuevas { get; } = new HashSet<string>();
+
         private static readonly CampoCorreccion EstadoComun = new(ClaveEstado, "Estado", TipoCampoCorreccion.Opcion, Lista: ListaEstado,
             Ayuda: "Activo o Inactivo (también SI o NO). Inactivo deja de usarse: no se borra y se puede volver a habilitar.");
 
@@ -221,6 +227,27 @@ namespace TheBuryProject.Services.CalidadDatos
             if (esTelefono && ValoresProvisionales.TieneAreaProvisional(actual))
                 return a == b;
             return a.Length > 0 && b.Length > 0 && a.TrimStart('0') == b.TrimStart('0');
+        }
+
+        /// <summary>
+        /// El número de un teléfono del cliente, sin el código de área. Los espacios y guiones no cuentan (se quitan al guardar), ni
+        /// los ceros de adelante que Excel le saca a una celda numérica. Sí es un cambio quitarle a lo guardado un separador o un
+        /// carácter que no es número (así se corrige) y sacarle el «000» del formato de antes.
+        /// </summary>
+        protected static bool MismoNumeroSinArea(string celda, string actual)
+        {
+            if (string.Equals(celda, actual, StringComparison.Ordinal))
+                return true;
+            var c = TelefonoCliente.QuitarSeparadores(celda);
+            if (c == actual)
+                return true;
+            if (!TelefonoCliente.SoloDigitos(c) || !SoloNumerico.IsMatch(actual))
+                return false;
+            var b = Digitos(actual);
+            if (ValoresProvisionales.TieneAreaProvisional(actual))
+                return c == b;
+            return b.Length > c.Length && b.TrimStart('0') == c.TrimStart('0') && b.TrimStart('0').Length > 0
+                && TelefonoCliente.QuitarSeparadores(actual).All(char.IsAsciiDigit);
         }
 
         /// <summary>Importe con las mismas reglas que el formulario (DecimalModelBinder): sin ambigüedad de miles.</summary>
@@ -315,6 +342,8 @@ namespace TheBuryProject.Services.CalidadDatos
                 : Texto<TFormulario>(propiedad, celda);
 
         protected static string Texto(string? valor) => valor?.Trim() ?? string.Empty;
+
+        protected static string? Opcional(string valor) => string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
     }
 
     internal sealed class PlantillaCliente : PlantillaCorreccion
@@ -325,11 +354,19 @@ namespace TheBuryProject.Services.CalidadDatos
             new("Localidad", "Localidad", TipoCampoCorreccion.Texto),
             new("Provincia", "Provincia", TipoCampoCorreccion.Texto),
             new("CodigoPostal", "Código postal", TipoCampoCorreccion.Numero),
-            new("Telefono", "Teléfono", TipoCampoCorreccion.Numero),
-            new("TelefonoAlternativo", "Teléfono alternativo", TipoCampoCorreccion.Numero),
+            new("CodigoArea", "Código de área", TipoCampoCorreccion.Numero, Ayuda: AyudaArea),
+            new("Telefono", "Teléfono", TipoCampoCorreccion.Numero, Ayuda: AyudaNumero),
+            new("CodigoAreaAlternativo", "Código de área alternativo", TipoCampoCorreccion.Numero, Ayuda: AyudaArea),
+            new("TelefonoAlternativo", "Teléfono alternativo", TipoCampoCorreccion.Numero, Ayuda: AyudaNumero),
             new("Email", "Email", TipoCampoCorreccion.Email),
             new("CondicionIva", "Condición frente al IVA", TipoCampoCorreccion.Opcion),
         };
+
+        /// <summary>Columnas que se sumaron el 2026-12-28: una planilla de antes no las trae (<see cref="ColumnasNuevas"/>).</summary>
+        public static readonly IReadOnlySet<string> ColumnasArea = new HashSet<string>(StringComparer.Ordinal) { "CodigoArea", "CodigoAreaAlternativo" };
+
+        private const string AyudaArea = "De 2 a 4 números, por ejemplo 11, 221 o 2271. 000 si todavía no se sabe (Calidad de datos lo marca).";
+        private const string AyudaNumero = "Sin el código de área: de 6 a 10 números, con el 15 si lo tiene. Los espacios y guiones se quitan solos.";
 
         private static readonly CampoCorreccion[] DatosCliente =
         {
@@ -339,8 +376,10 @@ namespace TheBuryProject.Services.CalidadDatos
             new("Localidad", "Localidad", TipoCampoCorreccion.Texto, Ayuda: "Como en la lista oficial, por ejemplo San Miguel del Monte."),
             new("Provincia", "Provincia", TipoCampoCorreccion.Texto, Ayuda: "Por ejemplo: Buenos Aires, Ciudad Autónoma de Buenos Aires, Córdoba, Santa Fe."),
             new("CodigoPostal", "Código postal", TipoCampoCorreccion.Numero, Ayuda: "Cuatro números o el código nuevo (por ejemplo B1638)."),
-            new("Telefono", "Teléfono", TipoCampoCorreccion.Numero, Ayuda: "Con código de área, por ejemplo 011 4567-8900."),
-            new("TelefonoAlternativo", "Teléfono alternativo", TipoCampoCorreccion.Numero),
+            new("CodigoArea", "Código de área", TipoCampoCorreccion.Numero, Ayuda: AyudaArea),
+            new("Telefono", "Teléfono", TipoCampoCorreccion.Numero, Ayuda: AyudaNumero),
+            new("CodigoAreaAlternativo", "Código de área alternativo", TipoCampoCorreccion.Numero, Ayuda: AyudaArea),
+            new("TelefonoAlternativo", "Teléfono alternativo", TipoCampoCorreccion.Numero, Ayuda: AyudaNumero),
             new("Email", "Email", TipoCampoCorreccion.Email),
             new("CondicionIva", "Condición frente al IVA", TipoCampoCorreccion.Opcion, Lista: ListaCondicionIva,
                 Ayuda: $"Una de la lista «{ListaCondicionIva}»."),
@@ -354,6 +393,11 @@ namespace TheBuryProject.Services.CalidadDatos
         public override EntidadMaestra Entidad => EntidadMaestra.Cliente;
         public override IReadOnlyList<CampoCorreccion> Campos => CamposCliente;
         public override IReadOnlyList<CampoCorreccion> CamposDatos => DatosCliente;
+        public override IReadOnlySet<string> ColumnasNuevas => ColumnasArea;
+
+        public override bool Igual(CampoCorreccion campo, string celda, string actual) => campo.Clave is "Telefono" or "TelefonoAlternativo"
+            ? MismoNumeroSinArea(celda, actual)
+            : base.Igual(campo, celda, actual);
 
         public override async Task<Dictionary<int, RegistroCorregible>> CargarAsync(
             AppDbContext db, IReadOnlyCollection<int> ids, CancellationToken ct)
@@ -374,7 +418,9 @@ namespace TheBuryProject.Services.CalidadDatos
                     ["Localidad"] = Texto(c.Localidad),
                     ["Provincia"] = Texto(c.Provincia),
                     ["CodigoPostal"] = Texto(c.CodigoPostal),
+                    ["CodigoArea"] = Texto(c.CodigoArea),
                     ["Telefono"] = Texto(c.Telefono),
+                    ["CodigoAreaAlternativo"] = Texto(c.CodigoAreaAlternativo),
                     ["TelefonoAlternativo"] = Texto(c.TelefonoAlternativo),
                     ["Email"] = Texto(c.Email),
                     ["CondicionIva"] = CondicionesIva.Texto(c.CondicionIva),
@@ -398,8 +444,12 @@ namespace TheBuryProject.Services.CalidadDatos
                     return ValoresProvisionales.EsDomicilioProvisional(celda)
                         ? Interpretacion.Falla($"«{ValoresProvisionales.DomicilioCliente}» es provisional: escribí el domicilio real.")
                         : Texto<ClienteViewModel>(nameof(ClienteViewModel.Domicilio), celda);
+                case "CodigoArea":
+                case "CodigoAreaAlternativo":
+                    return CodigoArea(campo.Clave, celda, actual);
                 case "Telefono":
                 case "TelefonoAlternativo":
+                    return NumeroSinArea(campo.Clave, celda);
                 case "TelefonoLaboral":
                     return Telefono<ClienteViewModel>(campo.Clave, celda);
                 case "FechaNacimiento":
@@ -424,6 +474,39 @@ namespace TheBuryProject.Services.CalidadDatos
             }
         }
 
+        // Una celda con solo espacios o guiones no se toma como «borrar»: una celda vacía no cambia nada.
+        private const string SoloSeparadores = "Tiene solo espacios o guiones: escribí los números o dejá la celda vacía para no cambiarlo.";
+
+        /// <summary>
+        /// El área como texto, sin espacios ni guiones: conserva el «000» y los ceros de adelante (no se convierte a número ni se
+        /// completa). Lo que no tenga 2 a 4 números se acepta igual y lo marca Calidad de datos. Lo único que no se acepta es
+        /// reemplazar un área real por el «000» provisional.
+        /// </summary>
+        private static Interpretacion CodigoArea(string clave, string celda, RegistroCorregible actual)
+        {
+            var area = TelefonoCliente.QuitarSeparadores(celda);
+            if (area.Length == 0)
+                return Interpretacion.Falla(SoloSeparadores);
+            var guardada = actual.Valores.GetValueOrDefault(clave, string.Empty);
+            if (ValoresProvisionales.EsCodigoAreaProvisional(area) && guardada.Length > 0 && !ValoresProvisionales.EsCodigoAreaProvisional(guardada))
+                return Interpretacion.Falla($"Ya tiene el código de área {guardada}: el {ValoresProvisionales.PrefijoAreaTelefono} provisional no lo reemplaza.");
+            return Texto<ClienteViewModel>(clave, area);
+        }
+
+        /// <summary>
+        /// El número sin el código de área: se quitan los espacios y los guiones (nada más; el 15 y los demás dígitos quedan). Se
+        /// controla con el mismo atributo que el formulario: caracteres permitidos y cantidad de dígitos.
+        /// </summary>
+        private static Interpretacion NumeroSinArea(string clave, string celda)
+        {
+            var numero = TelefonoCliente.QuitarSeparadores(celda);
+            if (numero.Length == 0)
+                return Interpretacion.Falla(SoloSeparadores);
+            if (ValoresProvisionales.TieneAreaProvisional(numero))
+                return Interpretacion.Falla($"El {ValoresProvisionales.PrefijoAreaTelefono} provisional va en la columna del código de área, no en el teléfono.");
+            return ValidarComo<ClienteViewModel>(clave, numero) is { } error ? Interpretacion.Falla(error) : Interpretacion.Ok(numero);
+        }
+
         public override void Asignar(AuditableEntity entidad, IReadOnlyList<CambioCampo> cambios, ContextoCorreccion ctx)
         {
             var c = (Cliente)entidad;
@@ -432,7 +515,9 @@ namespace TheBuryProject.Services.CalidadDatos
             if (Cambia(cambios, "Localidad")) c.Localidad = Valor(cambios, "Localidad", string.Empty);
             if (Cambia(cambios, "Provincia")) c.Provincia = Valor(cambios, "Provincia", string.Empty);
             if (Cambia(cambios, "CodigoPostal")) c.CodigoPostal = Valor(cambios, "CodigoPostal", string.Empty);
+            if (Cambia(cambios, "CodigoArea")) c.CodigoArea = Opcional(Valor(cambios, "CodigoArea", string.Empty));
             if (Cambia(cambios, "Telefono")) c.Telefono = Valor(cambios, "Telefono", c.Telefono);
+            if (Cambia(cambios, "CodigoAreaAlternativo")) c.CodigoAreaAlternativo = Opcional(Valor(cambios, "CodigoAreaAlternativo", string.Empty));
             if (Cambia(cambios, "TelefonoAlternativo")) c.TelefonoAlternativo = Valor(cambios, "TelefonoAlternativo", string.Empty);
             if (Cambia(cambios, "Email")) c.Email = Valor(cambios, "Email", string.Empty);
             if (Cambia(cambios, "CondicionIva") && LeerCondicionIva(Valor(cambios, "CondicionIva", string.Empty)) is { } condicion)

@@ -69,6 +69,10 @@ public sealed class PaqueteMaestrosSintetico : IDisposable
         p.Esperadas.Add(Fila(("entidad", "Producto"), ("clave_origen", "SINT_ART:0002"), ("regla", "PRD-SUBCAT-FALTANTE"), ("campo", "subcategoria")));
         p.Esperadas.Add(Fila(("entidad", "Producto"), ("clave_origen", "SINT_ART:0002"), ("regla", "PRD-PRECIO-DESACTUALIZADO"), ("campo", "precio_venta")));
         p.Esperadas.Add(Fila(("entidad", "Cliente"), ("clave_origen", "SINT_CLI:0002"), ("regla", "CLI-TEL-AREA-PROVISIONAL"), ("campo", "telefono")));
+        // El paquete trae el área dentro del número («02226 401234»): el ERP la guarda así y Calidad de datos pide separarla
+        // (sin área aparte, con un espacio y con 11 números en el campo del número). Nada se deduce al importar.
+        foreach (var regla in new[] { "CLI-TEL-AREA-FALTANTE", "CLI-TEL-SEPARADORES", "CLI-TEL-LONGITUD" })
+            p.Esperadas.Add(Fila(("entidad", "Cliente"), ("clave_origen", "SINT_CLI:0001"), ("regla", regla), ("campo", "telefono")));
         foreach (var prv in new[] { "SINT_PRV:01", "SINT_PRV:02" })
         {
             p.Esperadas.Add(Fila(("entidad", "Proveedor"), ("clave_origen", prv), ("regla", "PRV-CUIT-PROVISIONAL"), ("campo", "cuit")));

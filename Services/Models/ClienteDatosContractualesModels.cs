@@ -27,8 +27,13 @@ namespace TheBuryProject.Services.Models
         public string Domicilio { get; set; } = string.Empty;
         public string Localidad { get; set; } = string.Empty;
 
+        /// <summary>Opcional, como en el formulario del cliente: el formato lo ayuda a cargar el navegador (telefono-cliente.js).</summary>
+        [Display(Name = "Código de área")]
+        [StringLength(10, ErrorMessage = "El código de área no puede superar 10 caracteres.")]
+        public string CodigoArea { get; set; } = string.Empty;
+
         [Display(Name = "Teléfono")]
-        [TelefonoArgentino]
+        [TelefonoArgentino(MinDigits = 6)]
         public string Telefono { get; set; } = string.Empty;
     }
 

@@ -51,6 +51,13 @@ Se entra desde el listado de cada maestro: «Importar / Exportar» › «Importa
 - **Subir dos veces el mismo archivo no duplica:** la segunda vez cada fila encuentra su registro y queda «sin cambios». La excepción es el proveedor sin CUIT o con el provisional: se vuelve a crear, con el aviso de posible duplicado.
 - **Valores provisionales al crear** (reemplaza Q-15 en esta planilla). Al crear se aceptan el CUIT 00000000000, «SIN DOMICILIO», el código de área 000 y la condición «Pendiente de determinar». Si el CUIT del proveedor, el domicilio del cliente o su condición frente al IVA vienen vacíos, se completan con el provisional y la fila lo avisa. Calidad de datos los marca al guardar, para completarlos después.
 - **Valores provisionales al cambiar.** Poner un provisional sobre un dato real es un error de la fila. Sobre otro provisional, o vacío, no cambia nada.
+- **Teléfonos del cliente** (desde el 2026-12-28): cuatro columnas, «Código de área», «Teléfono», «Código de área alternativo» y «Teléfono alternativo».
+  - Una celda vacía no cambia nada, como en el resto de la planilla.
+  - El código de área se guarda tal cual, como texto: con el `000` (todavía no se sabe) y los ceros de adelante. El `000` completa un área vacía, pero no reemplaza una real.
+  - Al número solo se le quitan los espacios y los guiones: el 15 queda y ningún dígito se agrega ni se quita. Un número que empieza con `000` es un error de la fila: el `000` va en el código de área.
+  - El área nunca se deduce. Lo que no cumple el formato (2 a 4 números de área, 6 a 10 de número) se guarda y queda marcado en Calidad de datos, sin frenar la planilla.
+  - Un `0221` guardado y un `221` en la planilla (Excel quita el cero de adelante) no son un cambio.
+  - **La planilla de clientes de antes**, sin las dos columnas de área (bajada hasta el 2026-12-28), se sigue subiendo: sus filas cambian lo que traen y no tocan las áreas. Una columna que no está no cambia nada, igual que una celda vacía.
 - **«Estado»:** Activo o Inactivo (también SI o NO). Al crear, vacía es Activo e «Inactivo» crea el registro inactivo. Al cambiar, vacía no cambia. Un producto inactivo se puede crear sin precio; uno activo, no.
 - **Lo que no cambia en un registro que ya existe:**
   - la clave: el código y el documento no se cambian por planilla (el CUIT del proveedor sí se corrige, en la fila con su Id);

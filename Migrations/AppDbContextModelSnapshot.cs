@@ -1871,6 +1871,14 @@ namespace TheBuryProject.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
+                    b.Property<string>("CodigoArea")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
+                    b.Property<string>("CodigoAreaAlternativo")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<string>("CodigoPostal")
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");

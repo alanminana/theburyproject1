@@ -598,11 +598,14 @@ else
                                         var tieneTelefono =
                                             !string.IsNullOrWhiteSpace(c.Telefono);
 
+                                        // «área número» y el aviso de área 000, iguales en la fila y en la tarjeta (Helpers/TelefonoCliente).
+                                        var areaPendiente = TelefonoCliente.AreaPendiente(c.CodigoArea, c.Telefono);
+
                                         var tieneEmail =
                                             !string.IsNullOrWhiteSpace(c.Email);
 
                                         var telefono = tieneTelefono
-                                            ? c.Telefono
+                                            ? TelefonoCliente.Completo(c.CodigoArea, c.Telefono)
                                             : "Sin teléfono";
 
                                         var email = tieneEmail
@@ -688,6 +691,12 @@ else
                                                             @telefono
                                                         </span>
                                                     </div>
+
+                                                    @* En su propia línea: al lado del número lo cortaba en la columna angosta. *@
+                                                    @if (areaPendiente)
+                                                    {
+                                                        <div class="pl-6"><span class="badge-erp badge-erp-warning">Área pendiente</span></div>
+                                                    }
 
                                                     <div class="flex min-w-0 items-center gap-2 text-xs @(tieneEmail ? "muted" : "muted-2")"
                                                          title="@email">
@@ -858,11 +867,14 @@ else
                     var tieneTelefono =
                         !string.IsNullOrWhiteSpace(c.Telefono);
 
+                    // «área número» y el aviso de área 000, iguales en la fila y en la tarjeta (Helpers/TelefonoCliente).
+                    var areaPendiente = TelefonoCliente.AreaPendiente(c.CodigoArea, c.Telefono);
+
                     var tieneEmail =
                         !string.IsNullOrWhiteSpace(c.Email);
 
                     var telefono = tieneTelefono
-                        ? c.Telefono
+                        ? TelefonoCliente.Completo(c.CodigoArea, c.Telefono)
                         : "Sin teléfono";
 
                     var email = tieneEmail
@@ -932,6 +944,11 @@ else
                                     @telefono
                                 </span>
                             </div>
+
+                            @if (areaPendiente)
+                            {
+                                <div class="pl-6"><span class="badge-erp badge-erp-warning">Área pendiente</span></div>
+                            }
 
                             <div class="flex min-w-0 items-center gap-2 text-sm @(tieneEmail ? "muted" : "muted-2")"
                                  title="@email">
@@ -1287,6 +1304,7 @@ else
        (el buscador/filtros usa inputs planos sin data-val), así que no activa
        validación en ningún otro lugar de la pantalla. *@
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/telefono-cliente.js" asp-append-version="true"></script>
     <script src="~/js/module-index.js" asp-append-version="true"></script>
     <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
     <script src="~/js/cliente-index.js" asp-append-version="true"></script>

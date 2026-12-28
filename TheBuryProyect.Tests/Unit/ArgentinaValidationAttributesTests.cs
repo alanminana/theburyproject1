@@ -252,6 +252,16 @@ public class ArgentinaValidationAttributesTests
         Assert.NotNull(Run(new TelefonoArgentinoAttribute(), value));
     }
 
+    // El teléfono del cliente va sin el código de área: desde 6 números (MinDigits = 6 en ClienteViewModel).
+    [Theory]
+    [InlineData("555123", true)]
+    [InlineData("12345", false)]
+    public void Telefono_SinArea_DesdeSeisNumeros(string value, bool valido)
+    {
+        var resultado = Run(new TelefonoArgentinoAttribute { MinDigits = 6 }, value);
+        Assert.Equal(valido, resultado == null);
+    }
+
     // ---------- Código Postal ----------
 
     [Theory]

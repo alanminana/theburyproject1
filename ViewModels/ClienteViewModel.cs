@@ -154,12 +154,23 @@ namespace TheBuryProject.ViewModels
         [MontoArgentino]
         public decimal? ConyugeSueldo { get; set; }
 
-        [StringLength(20)]
-        [TelefonoArgentino]
-        public string? Telefono { get; set; }
+        // Código de área y número van en campos separados. El servidor solo pone el límite técnico al área y el filtro
+        // de caracteres al número: el formato (área de 2 a 4 números, número de 6 a 10) lo controla el formulario sobre
+        // lo que el usuario cambia, para no frenar la edición de un cliente con datos históricos (Calidad de datos los marca).
+        [StringLength(10)]
+        [Display(Name = "Código de área")]
+        public string? CodigoArea { get; set; }
 
         [StringLength(20)]
-        [TelefonoArgentino]
+        [TelefonoArgentino(MinDigits = 6)]
+        public string? Telefono { get; set; }
+
+        [StringLength(10)]
+        [Display(Name = "Código de área alternativo")]
+        public string? CodigoAreaAlternativo { get; set; }
+
+        [StringLength(20)]
+        [TelefonoArgentino(MinDigits = 6)]
         public string? TelefonoAlternativo { get; set; }
 
         [EmailAddress(ErrorMessage = "Email inválido")]

@@ -16,7 +16,7 @@ public class EvaluadorCalidadTests
     {
         Id = 1, TipoDocumento = "DNI", NumeroDocumento = "30123456", Apellido = "Perez", Nombre = "Ana",
         Domicilio = "Belgrano 123", Localidad = "Ciudad", Provincia = "Buenos Aires", CodigoPostal = "1740",
-        Telefono = "02226 401234", Email = "ana@example.com", CondicionIva = CondicionIvaCliente.ConsumidorFinal,
+        CodigoArea = "2226", Telefono = "401234", Email = "ana@example.com", CondicionIva = CondicionIvaCliente.ConsumidorFinal,
     };
 
     private static List<string> Reglas(IEnumerable<HallazgoCalidad> hallazgos) => hallazgos.Select(h => h.Regla).ToList();
@@ -30,15 +30,18 @@ public class EvaluadorCalidadTests
     {
         var c = ClienteCompleto();
         c.Domicilio = ValoresProvisionales.DomicilioCliente;
+        // Formato de antes (el 000 dentro del número) en el principal y el área 000 nueva en el alternativo.
+        c.CodigoArea = null;
         c.Telefono = "000 401234";
-        c.TelefonoAlternativo = "000 405678";
+        c.CodigoAreaAlternativo = "000";
+        c.TelefonoAlternativo = "405678";
         c.CondicionIva = CondicionIvaCliente.PendienteDeterminar;
 
         var hallazgos = EvaluadorCalidad.Cliente(c, new ContextoEvaluacion()).ToList();
 
         Assert.Contains(hallazgos, h => h is { Regla: "CLI-DOM-PROVISIONAL", Campo: "Domicilio" });
         Assert.Contains(hallazgos, h => h is { Regla: "CLI-TEL-AREA-PROVISIONAL", Campo: "Telefono" });
-        Assert.Contains(hallazgos, h => h is { Regla: "CLI-TEL-AREA-PROVISIONAL", Campo: "TelefonoAlternativo" });
+        Assert.Contains(hallazgos, h => h is { Regla: "CLI-TEL-AREA-PROVISIONAL", Campo: "CodigoAreaAlternativo" });
         Assert.Contains(hallazgos, h => h is { Regla: "CLI-IVA-PENDIENTE", Campo: "CondicionIva" });
         Assert.DoesNotContain(hallazgos, h => h.Regla == "CLI-TEL-INVALIDO");
     }
@@ -51,21 +54,86 @@ public class EvaluadorCalidadTests
         c.Provincia = "Narnia";
         c.CodigoPostal = "17";
         c.Telefono = null!;
+        c.CodigoArea = null;
+        c.CodigoAreaAlternativo = "11";
         c.TelefonoAlternativo = "12";
         c.Email = "sin-arroba";
         c.NumeroDocumento = "12";
         c.CuilCuit = "20123456780";
 
-        var reglas = Reglas(EvaluadorCalidad.Cliente(c, new ContextoEvaluacion()));
+        var hallazgos = EvaluadorCalidad.Cliente(c, new ContextoEvaluacion()).ToList();
+        var reglas = Reglas(hallazgos);
 
         Assert.Contains("CLI-LOC-FALTANTE", reglas);
         Assert.Contains("CLI-PROV-DESCONOCIDA", reglas);
         Assert.Contains("CLI-CP-INVALIDO", reglas);
         Assert.Contains("CLI-TEL-FALTANTE", reglas);
-        Assert.Contains("CLI-TEL-INVALIDO", reglas);
+        Assert.Contains(hallazgos, h => h is { Regla: "CLI-TEL-LONGITUD", Campo: "TelefonoAlternativo" });
+        Assert.DoesNotContain("CLI-TEL-INVALIDO", reglas);
         Assert.Contains("CLI-EMAIL-INVALIDO", reglas);
         Assert.Contains("CLI-DOC-INVALIDO", reglas);
         Assert.Contains("CLI-CUIL-INVALIDO", reglas);
+    }
+
+    // Cada teléfono se revisa por separado: área y número en sus campos (Helpers/TelefonoCliente). «c» es el campo del área y
+    // «n» el del número; la misma tabla vale para el principal y para el alternativo.
+    [Theory]
+    [InlineData("2226", "401234", "")]
+    [InlineData("11", "1555512345", "")]
+    [InlineData("000", "401234", "CLI-TEL-AREA-PROVISIONAL:c")]
+    [InlineData(null, "000 401234", "CLI-TEL-AREA-PROVISIONAL:n")]
+    [InlineData(null, "401234", "CLI-TEL-AREA-FALTANTE:c")]
+    [InlineData("2226", null, "CLI-TEL-NUMERO-FALTANTE:n")]
+    [InlineData("22a6", "401234", "CLI-TEL-AREA-CARACTERES:c")]
+    [InlineData("2", "401234", "CLI-TEL-AREA-LONGITUD:c")]
+    [InlineData("02226", "401234", "CLI-TEL-AREA-LONGITUD:c")]
+    [InlineData("2226", "401234A", "CLI-TEL-CARACTERES:n")]
+    [InlineData("2226", "555-123", "CLI-TEL-SEPARADORES:n")]
+    [InlineData("2226", "15 5551 2345", "CLI-TEL-SEPARADORES:n")]
+    [InlineData("2226", "12345", "CLI-TEL-LONGITUD:n")]
+    [InlineData("2226", "12345678901", "CLI-TEL-LONGITUD:n")]
+    [InlineData(null, "02226-15551234", "CLI-TEL-AREA-FALTANTE:c,CLI-TEL-SEPARADORES:n,CLI-TEL-LONGITUD:n")]
+    public void Cliente_CadaTelefono_SeRevisaPorSeparado(string? area, string? numero, string esperado)
+    {
+        foreach (var alternativo in new[] { false, true })
+        {
+            var c = ClienteCompleto();
+            if (alternativo) { c.CodigoAreaAlternativo = area; c.TelefonoAlternativo = numero; }
+            else { c.CodigoArea = area; c.Telefono = numero!; }
+            var (campoArea, campoNumero) = alternativo ? ("CodigoAreaAlternativo", "TelefonoAlternativo") : ("CodigoArea", "Telefono");
+
+            var telefonos = EvaluadorCalidad.Cliente(c, new ContextoEvaluacion())
+                .Where(h => h.Regla.StartsWith("CLI-TEL-", StringComparison.Ordinal) && h.Regla != "CLI-TEL-FALTANTE")
+                .Select(h => $"{h.Regla}:{(h.Campo == campoArea ? "c" : h.Campo == campoNumero ? "n" : h.Campo)}")
+                .ToList();
+
+            var esperadas = esperado.Length == 0 ? new List<string>() : esperado.Split(',').ToList();
+            Assert.Equal(esperadas, telefonos);
+        }
+    }
+
+    [Fact]
+    public void Cliente_SinNingunTelefono_SoloFaltaElTelefono_YElAlternativoVacioNoEsInconsistencia()
+    {
+        var c = ClienteCompleto();
+        c.CodigoArea = null;
+        c.Telefono = null!;
+
+        var reglas = Reglas(EvaluadorCalidad.Cliente(c, new ContextoEvaluacion()));
+
+        Assert.Equal(new[] { "CLI-TEL-FALTANTE" }, reglas.Where(r => r.StartsWith("CLI-TEL-", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void Cliente_SoloElArea_NoEsFaltaDeTelefono_SinoNumeroFaltante()
+    {
+        var c = ClienteCompleto();
+        c.Telefono = null!;
+
+        var reglas = Reglas(EvaluadorCalidad.Cliente(c, new ContextoEvaluacion()));
+
+        Assert.DoesNotContain("CLI-TEL-FALTANTE", reglas);
+        Assert.Contains("CLI-TEL-NUMERO-FALTANTE", reglas);
     }
 
     [Fact]

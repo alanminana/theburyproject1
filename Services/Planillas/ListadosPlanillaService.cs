@@ -239,7 +239,8 @@ namespace TheBuryProject.Services.Planillas
         private static ContenidoPlanilla Clientes(IReadOnlyList<Cliente> clientes) => Lectura("Clientes",
             [
                 Col("Id", TipoColumnaPlanilla.Entero), Col("Apellido"), Col("Nombre"), Col("Tipo de documento"), Col("Número de documento"),
-                Col("CUIL/CUIT"), Col("Condición frente al IVA"), Col("Teléfono"), Col("Teléfono alternativo"), Col("Email"),
+                Col("CUIL/CUIT"), Col("Condición frente al IVA"), Col("Código de área"), Col("Teléfono"), Col("Código de área alternativo"),
+                Col("Teléfono alternativo"), Col("Email"),
                 Col("Domicilio"), Col("Localidad"), Col("Provincia"), Col("Código postal"), Col("Fecha de nacimiento", TipoColumnaPlanilla.Fecha),
                 Col("Empleador"), Col("Teléfono laboral"), Col("Calificación"), Col("Créditos activos", TipoColumnaPlanilla.Entero),
                 Col("Activo"), Col("Alta", TipoColumnaPlanilla.Fecha),
@@ -247,8 +248,9 @@ namespace TheBuryProject.Services.Planillas
             clientes.Select(c => (IReadOnlyList<string>)
             [
                 Id(c.Id), c.Apellido, c.Nombre, TiposDocumentoIdentidad.Buscar(c.TipoDocumento)?.Abreviatura ?? c.TipoDocumento,
-                c.NumeroDocumento, c.CuilCuit ?? string.Empty, CondicionesIva.Texto(c.CondicionIva), c.Telefono ?? string.Empty,
-                c.TelefonoAlternativo ?? string.Empty, c.Email ?? string.Empty, c.Domicilio ?? string.Empty, c.Localidad ?? string.Empty,
+                c.NumeroDocumento, c.CuilCuit ?? string.Empty, CondicionesIva.Texto(c.CondicionIva), c.CodigoArea ?? string.Empty,
+                c.Telefono ?? string.Empty, c.CodigoAreaAlternativo ?? string.Empty, c.TelefonoAlternativo ?? string.Empty,
+                c.Email ?? string.Empty, c.Domicilio ?? string.Empty, c.Localidad ?? string.Empty,
                 c.Provincia ?? string.Empty, c.CodigoPostal ?? string.Empty, Fecha(c.FechaNacimiento), c.Empleador ?? string.Empty,
                 c.TelefonoLaboral ?? string.Empty, ClienteHelper.ClasificarRiesgo(c.NivelRiesgo),
                 Id(c.Creditos.Count(cr => !cr.IsDeleted && cr.Estado == EstadoCredito.Activo)),

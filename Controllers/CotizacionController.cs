@@ -213,7 +213,7 @@ public sealed class CotizacionController : Controller
                 display = c.ToDisplayName(),
                 // COTIZACION-MIVENTA-01: mismos campos que ya usa venta-envio.js para
                 // precargar el modal de envío de Venta/Create — no se inventa ningún dato.
-                telefono = c.Telefono,
+                telefono = TelefonoCliente.Completo(c.CodigoArea, c.Telefono),
                 domicilio = c.Domicilio,
                 localidad = c.Localidad,
                 provincia = c.Provincia,

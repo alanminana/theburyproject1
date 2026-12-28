@@ -20,6 +20,10 @@
 
     var modal, backdrop, loadingEl, contentEl, base;
 
+    // Lo que el navegador controla antes de avanzar o de enviar: los obligatorios ([Required] del ViewModel) y el
+    // teléfono (área y número, reglas de telefono-cliente.js). El resto lo valida el servidor.
+    var CAMPOS_CONTROLADOS = '[data-val-required], [data-val-codigoarea], [data-val-telefonocliente]';
+
     /* ── helpers compartidos (alta y edición) ─────────────────────── */
 
     function toggleSection(name, forceOpen) {
@@ -110,8 +114,9 @@
         // Solo [Required], igual que el wizard: los valores decimales llegan
         // con coma (es-AR) y la regla "number" de jQuery los rechazaría
         // (Sueldo, Monto máximo), bloqueando un guardado válido. El resto lo
-        // sigue validando el servidor.
-        validator.settings.ignore = 'input[type="hidden"], :not([data-val-required])';
+        // sigue validando el servidor. El teléfono (área y número, telefono-cliente.js) también: es solo ayuda y no
+        // controla lo que ya estaba guardado.
+        validator.settings.ignore = 'input[type="hidden"], :not(' + CAMPOS_CONTROLADOS + ')';
         ignorarErroresDelServidor(validator);
 
         jq(form).on('invalid-form.validate', function (event, v) {
@@ -375,7 +380,10 @@
             var tipoElegido = tipoDocumentoElegido();
             var tipoDoc = tipoElegido.texto;
             var numeroDoc = fieldValue('NumeroDocumento');
-            var telefono = fieldValue('Telefono');
+            // Mismo armado que Helpers/TelefonoCliente.Completo: «área número»; sin número, nada.
+            var numeroTelefono = fieldValue('Telefono');
+            var areaTelefono = fieldValue('CodigoArea');
+            var telefono = numeroTelefono ? (areaTelefono ? areaTelefono + ' ' + numeroTelefono : numeroTelefono) : '';
             var email = fieldValue('Email');
 
             // Identidad: iniciales y nombre completo derivados solo de
@@ -413,7 +421,7 @@
             if (pvContactEl) pvContactEl.hidden = !telefono && !email;
         }
 
-        ['Nombre', 'Apellido', 'NumeroDocumento', 'Telefono', 'Email'].forEach(function (id) {
+        ['Nombre', 'Apellido', 'NumeroDocumento', 'CodigoArea', 'Telefono', 'Email'].forEach(function (id) {
             var el = document.getElementById(id);
             if (el) el.addEventListener('input', updateClientSummary);
         });
@@ -454,7 +462,7 @@
         }
 
         function requiredFieldsOf(idx) {
-            return Array.prototype.slice.call(steps[idx].panel.querySelectorAll('[data-val-required]'));
+            return Array.prototype.slice.call(steps[idx].panel.querySelectorAll(CAMPOS_CONTROLADOS));
         }
 
         function validateStep(idx) {

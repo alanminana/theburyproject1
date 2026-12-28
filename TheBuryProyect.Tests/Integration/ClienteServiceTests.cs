@@ -232,6 +232,36 @@ public class ClienteServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Update_GuardaLosCodigosDeArea_TalCual_YVacioQuedaSinArea()
+    {
+        var cliente = await SeedClienteAsync();
+        await _context.Entry(cliente).ReloadAsync();
+
+        var actualizado = new Cliente
+        {
+            Id = cliente.Id, RowVersion = cliente.RowVersion, Nombre = cliente.Nombre, Apellido = cliente.Apellido,
+            TipoDocumento = cliente.TipoDocumento, NumeroDocumento = cliente.NumeroDocumento, Email = cliente.Email, Activo = true,
+            CodigoArea = " 0221 ", Telefono = "1555512345", CodigoAreaAlternativo = "000", TelefonoAlternativo = "555123",
+        };
+        await _service.UpdateAsync(actualizado);
+        var guardado = await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == cliente.Id);
+        Assert.Equal("0221", guardado.CodigoArea);
+        Assert.Equal("1555512345", guardado.Telefono);
+        Assert.Equal("000", guardado.CodigoAreaAlternativo);
+
+        actualizado = new Cliente
+        {
+            Id = cliente.Id, RowVersion = guardado.RowVersion, Nombre = cliente.Nombre, Apellido = cliente.Apellido,
+            TipoDocumento = cliente.TipoDocumento, NumeroDocumento = cliente.NumeroDocumento, Email = cliente.Email, Activo = true,
+            CodigoArea = "  ", Telefono = "1555512345", CodigoAreaAlternativo = null, TelefonoAlternativo = "555123",
+        };
+        await _service.UpdateAsync(actualizado);
+        guardado = await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == cliente.Id);
+        Assert.Null(guardado.CodigoArea);
+        Assert.Null(guardado.CodigoAreaAlternativo);
+    }
+
+    [Fact]
     public async Task Update_PersisteLosCamposDelFormularioQueAntesSeDescartaban()
     {
         // COM-S-014: CodigoPostal, Empleador, teléfonos adicionales, Observaciones y la configuración de crédito

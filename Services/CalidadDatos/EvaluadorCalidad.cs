@@ -54,11 +54,11 @@ namespace TheBuryProject.Services.CalidadDatos
             if (!string.IsNullOrWhiteSpace(c.CodigoPostal) && !Valido(CodigoPostal, c.CodigoPostal, c))
                 yield return new("CLI-CP-INVALIDO", "CodigoPostal");
 
-            if (string.IsNullOrWhiteSpace(c.Telefono))
+            if (string.IsNullOrWhiteSpace(c.Telefono) && string.IsNullOrWhiteSpace(c.CodigoArea))
                 yield return new("CLI-TEL-FALTANTE", "Telefono");
-            foreach (var h in Telefonos("CLI", c.Telefono, "Telefono", c))
+            foreach (var h in TelefonoDeCliente(c.CodigoArea, c.Telefono, "CodigoArea", "Telefono"))
                 yield return h;
-            foreach (var h in Telefonos("CLI", c.TelefonoAlternativo, "TelefonoAlternativo", c))
+            foreach (var h in TelefonoDeCliente(c.CodigoAreaAlternativo, c.TelefonoAlternativo, "CodigoAreaAlternativo", "TelefonoAlternativo"))
                 yield return h;
 
             if (!string.IsNullOrWhiteSpace(c.Email) && !Email.IsValid(c.Email.Trim()))
@@ -183,6 +183,56 @@ namespace TheBuryProject.Services.CalidadDatos
             var digitos = new string((cuit ?? string.Empty).Where(char.IsDigit).ToArray());
             return digitos.Length == 11
                 && CuilCuitArgentinoAttribute.CalcularVerificador(digitos[..10]) == digitos[10] - '0';
+        }
+
+        /// <summary>
+        /// Un teléfono del cliente: código de área y número en campos separados, cada problema por su lado. Los dos vacíos
+        /// no son una inconsistencia (que falte el principal lo dice CLI-TEL-FALTANTE). No deduce ni corrige nada.
+        /// </summary>
+        private static IEnumerable<HallazgoCalidad> TelefonoDeCliente(string? area, string? numero, string campoArea, string campoNumero)
+        {
+            var a = area?.Trim() ?? string.Empty;
+            var n = numero?.Trim() ?? string.Empty;
+            if (a.Length == 0 && n.Length == 0)
+                yield break;
+
+            if (a.Length == 0)
+            {
+                // Formato de antes: el «000» provisional dentro del número. Hasta que el área se separe, el número no se
+                // revisa (su espacio y su largo incluyen el área): queda una sola inconsistencia, la de siempre.
+                if (ValoresProvisionales.TieneAreaProvisional(n))
+                {
+                    yield return new("CLI-TEL-AREA-PROVISIONAL", campoNumero);
+                    yield break;
+                }
+                yield return new("CLI-TEL-AREA-FALTANTE", campoArea);
+            }
+            else if (ValoresProvisionales.EsCodigoAreaProvisional(a))
+            {
+                yield return new("CLI-TEL-AREA-PROVISIONAL", campoArea);
+            }
+            else
+            {
+                if (!TelefonoCliente.SoloDigitos(a))
+                    yield return new("CLI-TEL-AREA-CARACTERES", campoArea);
+                var digitosArea = TelefonoCliente.CantidadDigitos(a);
+                if (digitosArea is < TelefonoCliente.AreaMinDigitos or > TelefonoCliente.AreaMaxDigitos)
+                    yield return new("CLI-TEL-AREA-LONGITUD", campoArea);
+            }
+
+            if (n.Length == 0)
+            {
+                yield return new("CLI-TEL-NUMERO-FALTANTE", campoNumero);
+                yield break;
+            }
+            var sinSeparadores = TelefonoCliente.QuitarSeparadores(n);
+            if (!sinSeparadores.All(char.IsAsciiDigit))
+                yield return new("CLI-TEL-CARACTERES", campoNumero);
+            if (TelefonoCliente.TieneSeparadores(n))
+                yield return new("CLI-TEL-SEPARADORES", campoNumero);
+            var digitos = TelefonoCliente.CantidadDigitos(n);
+            if (digitos is < TelefonoCliente.NumeroMinDigitos or > TelefonoCliente.NumeroMaxDigitos)
+                yield return new("CLI-TEL-LONGITUD", campoNumero);
         }
 
         private static IEnumerable<HallazgoCalidad> Telefonos(string prefijo, string? telefono, string campo, object entidad)

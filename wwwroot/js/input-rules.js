@@ -2,6 +2,8 @@
 // Solo ayudan a la UX: la autoridad es la validacion del servidor (Validation/ArgentinaValidationAttributes.cs).
 // Uso: data-rule="nombre" | "lugar" (como nombre pero admite digitos y los signos ( ) , ° de la lista oficial: "9 de Julio",
 // "1° de Mayo", "Villa San Martín (Est. Loreto)") | "dni" | "documento" | "telefono" | "monto" | "none" en el input.
+// Teléfono del cliente (área y número en campos aparte): "codigo-area" y "telefono-cliente" quitan solo los espacios y los
+// guiones, al tipear y al pegar; no cortan dígitos ni completan ceros, y lo que no es un número lo avisa telefono-cliente.js.
 // nombre acepta data-max-words (default 3) y data-max-word (letras por palabra, default 10);
 // documento sigue al select data-tipo="#Selector": la opción elegida trae su regla (data-ident-numerico, data-ident-max,
 // data-ident-ejemplo; ver Views/Shared/_TipoDocumentoOpciones.cshtml). Numérico: solo dígitos hasta el máximo; si no,
@@ -72,6 +74,10 @@
 
     function sanitizeTelefono(value) {
         return String(value || '').replace(/[^\d\s+().\-]/g, '').slice(0, TEL_MAX);
+    }
+
+    function sinSeparadores(value) {
+        return String(value || '').replace(/[\s-]/g, '');
     }
 
     function sanitizeDni(value) {
@@ -575,6 +581,8 @@
             if (regla) apply(el, sanitizeDocumento(el.value, regla));
         } else if (rule === 'telefono') {
             apply(el, sanitizeTelefono(el.value));
+        } else if (rule === 'codigo-area' || rule === 'telefono-cliente') {
+            apply(el, sinSeparadores(el.value));
         } else if (/^monto/.test(rule)) {
             if (el.type === 'number') {
                 onInputMontoNumber(el, e);
@@ -601,6 +609,9 @@
         } else if (rule === 'telefono') {
             el.setAttribute('maxlength', String(TEL_MAX));
             el.setAttribute('inputmode', 'tel');
+        } else if (rule === 'codigo-area' || rule === 'telefono-cliente') {
+            // Sin maxlength: el navegador cortaría lo pegado sin avisar. El largo lo avisa la validación.
+            el.setAttribute('inputmode', 'numeric');
         } else if (rule === 'monto') {
             el.setAttribute('inputmode', 'decimal');
             if (el.type === 'number') {

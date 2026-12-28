@@ -62,9 +62,17 @@ namespace TheBuryProject.Models.Entities
         public decimal? ConyugeSueldo { get; set; }
 
         // Datos de Contacto
+        // El código de área va aparte del número y se guarda como texto: conserva los ceros de adelante y el «000»
+        // provisional. El largo es solo el límite técnico; el formato lo controla el formulario y lo revisa Calidad de datos.
+        [StringLength(10)]
+        public string? CodigoArea { get; set; }
+
         [Required]
         [StringLength(20)]
         public string Telefono { get; set; } = string.Empty;
+
+        [StringLength(10)]
+        public string? CodigoAreaAlternativo { get; set; }
 
         [StringLength(20)]
         public string? TelefonoAlternativo { get; set; }

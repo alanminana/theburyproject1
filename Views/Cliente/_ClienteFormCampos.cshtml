@@ -1,4 +1,4 @@
-@model ClienteViewModel
+﻿@model ClienteViewModel
 @{
     // Campos del formulario de alta/edición de cliente, compartidos entre:
     //  - el modal AJAX (_ClienteFormPartial, usado desde Cliente/Index)
@@ -287,14 +287,28 @@
     <section class="tab-panel" id="t-contacto" role="@(isWizard ? null : "tabpanel")" aria-labelledby="@(isWizard ? "t-contacto-title" : null)" data-cliente-section="contacto">
         <div class="sec-head"><span class="sec-num">3</span><div><div class="sec-title" id="t-contacto-title">Datos de contacto</div><div class="sec-sub">Teléfono, correo y domicilio.</div></div></div>
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            @* Área y número en campos aparte (Helpers/TelefonoCliente.cs): el área conserva sus ceros y el 000 provisional; el
+               formato lo ayuda a cargar telefono-cliente.js y lo que ya estaba guardado sin tocar no frena el guardado. *@
             <div>
-                <label asp-for="Telefono" class="label">Teléfono</label>
-                <div class="field-icon"><span class="material-symbols-outlined">call</span><input data-rule="telefono" asp-for="Telefono" type="tel" class="field" placeholder="11 0000-0000" /></div>
+                <span class="label" id="tel-titulo">Teléfono</span>
+                <div class="tel-group" role="group" aria-labelledby="tel-titulo">
+                    <input asp-for="CodigoArea" data-rule="codigo-area" data-val-codigoarea="" type="text" class="field mono tel-area" placeholder="Área" autocomplete="off" aria-label="Código de área" aria-describedby="tel-ayuda" />
+                    <div class="field-icon tel-numero"><span class="material-symbols-outlined">call</span><input data-rule="telefono-cliente" data-val-telefonocliente="" asp-for="Telefono" type="tel" class="field" placeholder="Número" autocomplete="off" aria-label="Número de teléfono" aria-describedby="tel-ayuda" /></div>
+                </div>
+                <p class="hint" id="tel-ayuda">Área de 2 a 4 números (000 si no se sabe) y el número sin el área, con el 15 si lo tiene.</p>
+                <p class="tel-pendiente" data-area-pendiente="CodigoArea" hidden="@(!ValoresProvisionales.EsCodigoAreaProvisional(Model.CodigoArea))"><span class="badge-erp badge-erp-warning">Código de área pendiente de corregir</span></p>
+                <span asp-validation-for="CodigoArea" class="err-text"></span>
                 <span asp-validation-for="Telefono" class="err-text"></span>
             </div>
             <div>
-                <label asp-for="TelefonoAlternativo" class="label">Teléfono alternativo</label>
-                <div class="field-icon"><span class="material-symbols-outlined">call</span><input data-rule="telefono" asp-for="TelefonoAlternativo" type="tel" class="field" placeholder="11 0000-0000" /></div>
+                <span class="label" id="tel-alt-titulo">Teléfono alternativo</span>
+                <div class="tel-group" role="group" aria-labelledby="tel-alt-titulo">
+                    <input asp-for="CodigoAreaAlternativo" data-rule="codigo-area" data-val-codigoarea="" type="text" class="field mono tel-area" placeholder="Área" autocomplete="off" aria-label="Código de área alternativo" aria-describedby="tel-alt-ayuda" />
+                    <div class="field-icon tel-numero"><span class="material-symbols-outlined">call</span><input data-rule="telefono-cliente" data-val-telefonocliente="" asp-for="TelefonoAlternativo" type="tel" class="field" placeholder="Número" autocomplete="off" aria-label="Número de teléfono alternativo" aria-describedby="tel-alt-ayuda" /></div>
+                </div>
+                <p class="hint" id="tel-alt-ayuda">Igual que el principal. Opcional.</p>
+                <p class="tel-pendiente" data-area-pendiente="CodigoAreaAlternativo" hidden="@(!ValoresProvisionales.EsCodigoAreaProvisional(Model.CodigoAreaAlternativo))"><span class="badge-erp badge-erp-warning">Código de área pendiente de corregir</span></p>
+                <span asp-validation-for="CodigoAreaAlternativo" class="err-text"></span>
                 <span asp-validation-for="TelefonoAlternativo" class="err-text"></span>
             </div>
             <div>

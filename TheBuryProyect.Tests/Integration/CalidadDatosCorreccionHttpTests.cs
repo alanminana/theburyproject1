@@ -54,7 +54,7 @@ public class CalidadDatosCorreccionHttpTests : IClassFixture<CustomWebApplicatio
             TipoDocumento = "DNI",
             NumeroDocumento = (33_000_000 + Interlocked.Increment(ref _seq)).ToString(),
             Apellido = apellido, Nombre = "Ana",
-            Domicilio = ValoresProvisionales.DomicilioCliente, Localidad = "Ciudad", Telefono = "02226 401234",
+            Domicilio = ValoresProvisionales.DomicilioCliente, Localidad = "Ciudad", CodigoArea = "2226", Telefono = "401234",
             CondicionIva = CondicionIvaCliente.PendienteDeterminar,
             Activo = true,
         };
@@ -96,9 +96,10 @@ public class CalidadDatosCorreccionHttpTests : IClassFixture<CustomWebApplicatio
         await db.SaveChangesAsync();
     }
 
-    private Task<bool> AbiertaAsync(EntidadMaestra entidad, int id, string regla) =>
+    private Task<bool> AbiertaAsync(EntidadMaestra entidad, int id, string regla, string? campo = null) =>
         LeerAsync(db => db.InconsistenciasDatos.AnyAsync(i =>
-            i.EntidadTipo == entidad && i.EntidadId == id && i.Regla == regla && i.Estado == EstadoInconsistencia.Abierta));
+            i.EntidadTipo == entidad && i.EntidadId == id && i.Regla == regla && (campo == null || i.Campo == campo)
+            && i.Estado == EstadoInconsistencia.Abierta));
 
     /// <summary>CUIT con dígito verificador válido, distinto en cada llamada.</summary>
     private static string CuitValido()
@@ -406,6 +407,81 @@ public class CalidadDatosCorreccionHttpTests : IClassFixture<CustomWebApplicatio
     }
 
     [Fact]
+    public async Task Clientes_AreaPendiente_SeFiltra_SeBaja_SeCorrige_YQuedaResuelta()
+    {
+        await _factory.SeedUserWithCalidadCorregirAsync();
+        var pendiente = await ClienteAsync("Areaqa Pendiente");
+        var otro = await ClienteAsync("Areaqa Otro");
+        await CambiarAsync(async db =>
+        {
+            var c = await db.Clientes.SingleAsync(x => x.Id == pendiente.Id);
+            c.CodigoArea = "000";
+            c.TelefonoAlternativo = "555-123";
+        });
+        Assert.True(await AbiertaAsync(EntidadMaestra.Cliente, pendiente.Id, "CLI-TEL-AREA-PROVISIONAL"));
+        Assert.True(await AbiertaAsync(EntidadMaestra.Cliente, pendiente.Id, "CLI-TEL-SEPARADORES"));
+        Assert.True(await AbiertaAsync(EntidadMaestra.Cliente, pendiente.Id, "CLI-TEL-AREA-FALTANTE"));
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);
+
+        // Solo los de esa regla.
+        var planilla = Leer(await (await DescargarAsync(client,
+            "Entidad=Cliente&Buscar=Areaqa&Regla=CLI-TEL-AREA-PROVISIONAL&tipo=correccion")).Content.ReadAsByteArrayAsync());
+        var fila = Assert.Single(planilla.Filas);
+        Assert.Contains("Areaqa Pendiente, Ana", fila);
+        Assert.Contains("Código de área", planilla.Encabezado);
+        planilla.Poner(fila, "Código de área", "2271");
+        planilla.Poner(fila, "Código de área alternativo", "0221");
+        planilla.Poner(fila, "Teléfono alternativo", "555123");
+
+        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Cliente, planilla.Bytes()));
+        await AplicarAsync(client, lote, EntidadMaestra.Cliente);
+
+        var despues = await LeerAsync(db => db.Clientes.AsNoTracking().SingleAsync(x => x.Id == pendiente.Id));
+        Assert.Equal("2271", despues.CodigoArea);
+        Assert.Equal("401234", despues.Telefono);
+        Assert.Equal("0221", despues.CodigoAreaAlternativo);
+        Assert.Equal("555123", despues.TelefonoAlternativo);
+        Assert.False(await AbiertaAsync(EntidadMaestra.Cliente, pendiente.Id, "CLI-TEL-AREA-PROVISIONAL"));
+        Assert.False(await AbiertaAsync(EntidadMaestra.Cliente, pendiente.Id, "CLI-TEL-SEPARADORES"));
+        Assert.False(await AbiertaAsync(EntidadMaestra.Cliente, pendiente.Id, "CLI-TEL-AREA-FALTANTE"));
+        Assert.Equal("2226", (await LeerAsync(db => db.Clientes.AsNoTracking().SingleAsync(x => x.Id == otro.Id))).CodigoArea);
+    }
+
+    [Fact]
+    public async Task Clientes_LosDosTelefonosPendientes_CorregirElPrincipal_DiceCualSeResuelveYCualSigue()
+    {
+        await _factory.SeedUserWithCalidadCorregirAsync();
+        var cliente = await ClienteAsync("Dosqa Telefonos");
+        await CambiarAsync(async db =>
+        {
+            var c = await db.Clientes.SingleAsync(x => x.Id == cliente.Id);
+            c.CodigoArea = "000";
+            c.CodigoAreaAlternativo = "000";
+            c.TelefonoAlternativo = "405679";
+        });
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);
+        var planilla = Leer(await (await DescargarAsync(client,
+            "Entidad=Cliente&Buscar=Dosqa&Regla=CLI-TEL-AREA-PROVISIONAL&tipo=correccion")).Content.ReadAsByteArrayAsync());
+        var fila = Assert.Single(planilla.Filas);
+        planilla.Poner(fila, "Código de área", "2271");
+
+        // La misma regla está en los dos teléfonos: la vista previa dice que se resuelve la del principal, no «sigue igual».
+        var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Cliente, planilla.Bytes()));
+        var previa = WebUtility.HtmlDecode(await (await client.GetAsync($"/CalidadDatos/Correccion/{lote}")).Content.ReadAsStringAsync());
+        Assert.Contains("no sirve para comunicarse. En el teléfono principal.", previa);
+        Assert.DoesNotContain("En el teléfono alternativo.", previa);
+        Assert.DoesNotContain("Lo pendiente sigue igual", previa);
+
+        // Aplicada, la lista dice en cuál de los dos sigue pendiente.
+        await AplicarAsync(client, lote, EntidadMaestra.Cliente);
+        Assert.False(await AbiertaAsync(EntidadMaestra.Cliente, cliente.Id, "CLI-TEL-AREA-PROVISIONAL", "CodigoArea"));
+        Assert.True(await AbiertaAsync(EntidadMaestra.Cliente, cliente.Id, "CLI-TEL-AREA-PROVISIONAL", "CodigoAreaAlternativo"));
+        var lista = WebUtility.HtmlDecode(await (await client.GetAsync("/CalidadDatos?Entidad=Cliente&Buscar=Dosqa")).Content.ReadAsStringAsync());
+        Assert.Contains("En el teléfono alternativo.", lista);
+        Assert.DoesNotContain("En el teléfono principal.", lista);
+    }
+
+    [Fact]
     public async Task Clientes_CorrigeDomicilioEIva_SinTocarEstadoNiCredito_YRechazaElValorProvisional()
     {
         await _factory.SeedUserWithCalidadCorregirAsync();
@@ -420,11 +496,14 @@ public class CalidadDatosCorreccionHttpTests : IClassFixture<CustomWebApplicatio
         var filaMal = planilla.Filas.Single(f => f.Contains("Domicilioqa Mal, Ana"));
         planilla.Poner(filaMal, "Domicilio", "sin domicilio ");
         planilla.Poner(filaMal, "Teléfono", "000 401234");
+        planilla.Poner(filaMal, "Código de área", "000");
 
         var lote = LoteDe(await SubirAsync(client, EntidadMaestra.Cliente, planilla.Bytes()));
         var previa = WebUtility.HtmlDecode(await (await client.GetAsync($"/CalidadDatos/Correccion/{lote}")).Content.ReadAsStringAsync());
         Assert.Contains("«SIN DOMICILIO» es provisional", previa);
-        Assert.Contains("El código de área 000 es provisional", previa);
+        // El 000 va en su columna y no reemplaza un área real.
+        Assert.Contains("El 000 provisional va en la columna del código de área, no en el teléfono.", previa);
+        Assert.Contains("Ya tiene el código de área 2226: el 000 provisional no lo reemplaza.", previa);
         await AplicarAsync(client, lote, EntidadMaestra.Cliente);
 
         var despues = await LeerAsync(db => db.Clientes.AsNoTracking().SingleAsync(x => x.Id == bien.Id));
