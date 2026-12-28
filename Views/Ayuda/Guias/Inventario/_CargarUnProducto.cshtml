@@ -1,0 +1,46 @@
+@* Guía «Cargar o modificar un producto» (CatalogoAyuda: cargar-un-producto). Única fuente del texto; también la muestra el diálogo de
+   Inventario (Catalogo/_AyudaInventario). Describe Views/Catalogo/_ProductoFormulario (alta y edición en el panel: «Lo esencial» con los
+   obligatorios marcados, el stock inicial solo en el alta, la comisión solo en la edición, «Activo», el número de serie propuesto por la
+   categoría y que la edición no cambia), producto-precio-calculo.js (costo real + ganancia = precio de venta con IVA, en los dos
+   sentidos; aviso en línea si el precio queda por debajo del costo, que no impide guardar), la confirmación de «Eliminar producto…»
+   (inventario-productos.js), _Categorias y _Marcas («Nueva categoría», «Nueva marca», padre) y el menú «Importar / Exportar»
+   (PlanillasMenu, con su propia ayuda). No usa importes. *@
+<p class="lp-lead">Un producto necesita nombre, código, categoría, marca y precio de venta. Lo demás es opcional y se completa cuando quieras.</p>
+
+<h3>Cargar un producto nuevo</h3>
+<ol class="lp-pasos">
+    <li>En <strong>Inventario › Productos</strong>, tocá <strong>«Nuevo producto»</strong>. Se abre un panel al costado.</li>
+    <li>En <strong>«Lo esencial»</strong>, completá lo que dice <strong>(obligatorio)</strong>: nombre, código, categoría, marca y precio de venta con IVA.</li>
+    <li>Si sabés lo que te cuesta, escribí el <strong>«Costo de compra con IVA»</strong> y la <strong>«Ganancia en %»</strong>: el precio de venta se calcula solo. También podés escribir el precio de venta y se calcula la ganancia.</li>
+    <li>Cargá el <strong>«Stock inicial»</strong> y el <strong>«Stock mínimo»</strong>. Cuando el stock llega al mínimo, el producto aparece en «Stock bajo» y en Alertas.</li>
+    <li>Tocá <strong>«Guardar producto»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>Si el precio de venta queda por debajo del costo, el panel te avisa en el mismo lugar: así se vende con pérdida. Revisalo antes de guardar.</span>
+</p>
+
+<h3>Lo opcional</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Abajo hay secciones que se abren al tocarlas: <strong>«Costos adicionales e IVA»</strong> (envío, percepciones y otros costos), <strong>«Cuotas y crédito personal»</strong> y <strong>«Descripción y características»</strong>.</li>
+    <li><strong>«Requiere número de serie»</strong> se marca solo según la categoría y lo podés cambiar antes de guardar. Si lo lleva, para vender se elige la unidad: las cargás con su número desde «Stock y unidades».</li>
+</ul>
+
+<h3>Modificar un producto</h3>
+<p>Tocá <strong>«Editar»</strong> en la lista o en el panel del producto. El título dice qué producto estás cambiando. Cambiá lo que necesites y tocá <strong>«Guardar cambios»</strong>.</p>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>El <strong>stock</strong> no se escribe acá: se cambia con <strong>«Ajustar stock»</strong>, así queda registrado quién lo cambió y por qué.</li>
+    <li>La <strong>«Comisión del vendedor»</strong> se cambia acá. Si tocás la comisión en la lista, se abre este mismo panel.</li>
+    <li>El número de serie no se cambia acá, sino en <strong>«Cambiar en Trazabilidad»</strong>.</li>
+</ul>
+
+<h3>Dejar de vender un producto</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Editalo y sacale la marca <strong>«Activo»</strong>. Deja de aparecer en Venta y en Cotización, y conservás toda su historia. Lo volvés a encontrar con el filtro <strong>«Inactivos»</strong>.</li>
+    <li><strong>«Eliminar producto…»</strong>, en el «Más» de cada producto, lo saca de Inventario y no se puede deshacer desde el sistema. Si solo querés dejar de venderlo, desactivalo.</li>
+</ul>
+
+<h3>Categorías y marcas</h3>
+<p>Se cargan en la pestaña <strong>«Categorías y marcas»</strong>: elegí <strong>«Categorías»</strong> o <strong>«Marcas»</strong> y tocá <strong>«Nueva categoría»</strong> o <strong>«Nueva marca»</strong>. Una categoría puede ir dentro de otra, que es su «categoría padre». Con las marcas pasa lo mismo.</p>
+<p class="lp-nota">Para cargar o cambiar muchos productos juntos, usá <strong>«Importar / Exportar»</strong>, al lado de la búsqueda. El botón con el signo <strong>?</strong>, al lado, explica cómo armar la planilla.</p>

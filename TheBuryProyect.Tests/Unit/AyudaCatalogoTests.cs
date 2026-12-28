@@ -135,6 +135,7 @@ public class AyudaCatalogoTests
     [InlineData("Views/ConfiguracionMoneda/_AyudaMoneda.cshtml", "moneda", "ConfiguracionMoneda", "Index")]
     [InlineData("Views/Proveedor/_AyudaProveedores.cshtml", "proveedores", "Proveedor", "Details")]
     [InlineData("Views/OrdenCompra/_AyudaOrdenCompra.cshtml", "proveedores", "OrdenCompra", "Details")]
+    [InlineData("Views/Catalogo/_AyudaInventario.cshtml", "inventario", "Catalogo", "Index")]
     public void ElDialogoDeUnaPantalla_MuestraLasGuiasDeSuModulo_SinTextoPropio(string dialogo, string modulo, string controlador, string accion)
     {
         var marcado = File.ReadAllText(Ruta(dialogo));
@@ -159,6 +160,23 @@ public class AyudaCatalogoTests
         Assert.Equal(["hacer-una-venta", "cotizacion-a-venta"], editor);
         Assert.Empty(CatalogoAyuda.GuiasDelDialogo(Usuario(), pestanas));
         Assert.Equal(3, CatalogoAyuda.GuiasDelDialogo(Usuario("ventas.view", "ventas.create"), pestanas).Count);
+    }
+
+    [Fact]
+    public void ElDialogoDeInventario_MuestraSoloLasGuiasQueElUsuarioPuedeVer()
+    {
+        var marcado = File.ReadAllText(Ruta("Views/Catalogo/_AyudaInventario.cshtml"));
+        var pestanas = Regex.Matches(marcado, "new\\(\"(?<clave>[a-z0-9-]+)\", \"(?<etiqueta>[^\"]+)\"\\)")
+            .Select(m => new PestanaAyuda(m.Groups["clave"].Value, m.Groups["etiqueta"].Value)).ToList();
+        Assert.Equal(5, pestanas.Count);
+
+        // Un vendedor solo consulta: ve cómo buscar, no cómo cargar, ajustar el stock, atender alertas ni aumentar precios.
+        Assert.Equal(["buscar-un-producto"], CatalogoAyuda.GuiasDelDialogo(Usuario("productos.view"), pestanas).Select(x => x.Guia.Clave));
+        // Un repositor ajusta el stock y atiende alertas, pero no carga productos ni cambia precios.
+        Assert.Equal(["buscar-un-producto", "ajustar-stock", "alertas-de-stock"],
+            CatalogoAyuda.GuiasDelDialogo(Usuario("productos.view", "movimientos.view", "movimientos.create", "stock.viewalerts"), pestanas).Select(x => x.Guia.Clave));
+        Assert.Single(CatalogoAyuda.RecorridosDePantalla(Usuario("productos.view"), "Catalogo", "Index"));
+        Assert.Empty(CatalogoAyuda.RecorridosDePantalla(Usuario("movimientos.view"), "Catalogo", "Index"));
     }
 
     // ───────────────────────── Permisos ─────────────────────────
@@ -215,6 +233,9 @@ public class AyudaCatalogoTests
     [InlineData("cobr", "confirmar-cobrar-facturar")]
     [InlineData("comprobante", "confirmar-cobrar-facturar")]
     [InlineData("presupuesto", "cotizacion-a-venta")]
+    [InlineData("artículo", "buscar-un-producto")]
+    [InlineData("existencias", "ajustar-stock")]
+    [InlineData("inflación", "aumentar-precios")]
     public void Buscar_IgnoraTildesMayusculasYEntiendeSinonimos(string consulta, string esperada)
     {
         var resultados = AyudaBuscador.Buscar(CatalogoAyuda.Guias, consulta);

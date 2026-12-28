@@ -81,6 +81,13 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PermisoAyuda ComprasCrear = new("ordenescompra", "create");
         private static readonly PermisoAyuda ComprasEditar = new("ordenescompra", "update");
         private static readonly PermisoAyuda ComprasRecibir = new("ordenescompra", "receive");
+        private static readonly PermisoAyuda ProductosVer = new("productos", "view");
+        private static readonly PermisoAyuda ProductosCrear = new("productos", "create");
+        private static readonly PermisoAyuda ProductosEditar = new("productos", "update"); // la pantalla dice «edit»: es el mismo permiso (PermissionAliasHelper)
+        private static readonly PermisoAyuda MovimientosVer = new("movimientos", "view");
+        private static readonly PermisoAyuda MovimientosCrear = new("movimientos", "create");
+        private static readonly PermisoAyuda AlertasVer = new("stock", "viewalerts");
+        private static readonly PermisoAyuda PreciosSimular = new("precios", "simulate");
 
         private static readonly PantallaAyuda VentaCreate = new("Venta", "Create");
         private static readonly PantallaAyuda VentaEdit = new("Venta", "Edit");
@@ -93,6 +100,9 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PantallaAyuda OrdenCompraCreate = new("OrdenCompra", "Create");
         private static readonly PantallaAyuda OrdenCompraEdit = new("OrdenCompra", "Edit");
         private static readonly PantallaAyuda OrdenCompraDetails = new("OrdenCompra", "Details");
+        private static readonly PantallaAyuda CatalogoIndex = new("Catalogo", "Index");
+        private static readonly PantallaAyuda AlertaStockIndex = new("AlertaStock", "Index");
+        private static readonly PantallaAyuda MovimientoStockIndex = new("MovimientoStock", "Index");
 
         public static readonly IReadOnlyList<ModuloAyuda> Modulos =
         [
@@ -101,7 +111,9 @@ namespace TheBuryProject.Helpers.Ayuda
             new("moneda", "Dólar", "currency_exchange",
                 "Qué cotización del dólar usa el ERP, cómo se actualiza y qué cambia según la moneda en que mirás los importes."),
             new("proveedores", "Proveedores y compras", "local_shipping",
-                "Cómo cargar un proveedor, hacerle una orden de compra, seguirla y recibir la mercadería.")
+                "Cómo cargar un proveedor, hacerle una orden de compra, seguirla y recibir la mercadería."),
+            new("inventario", "Inventario", "inventory_2",
+                "Cómo buscar un producto, cargarlo, ajustar su stock, atender las alertas y aumentar precios.")
         ];
 
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
@@ -159,6 +171,35 @@ namespace TheBuryProject.Helpers.Ayuda
                         "En el encabezado ves el dólar oficial desde cualquier pantalla. Si el dato es viejo, lo indica."),
                     new("[data-ayuda-ancla=\"moneda-visualizacion\"]", "Ver los importes en dólares",
                         "Cada usuario elige en qué moneda ve los importes del ERP. No cambia ninguna operación.")
+                ]),
+            new("inventario-productos", "Recorrido por Inventario",
+                "Te mostramos las partes de la pantalla. El recorrido no cambia nada: podés salir con Esc cuando quieras.",
+                CatalogoIndex, [ProductosVer],
+                ["Views/Catalogo/Index_tw.cshtml", "Views/Catalogo/_Productos.cshtml", "Views/Catalogo/_ProductosResultados.cshtml",
+                 "Views/AlertaStock/_AlertaStockListadoPartial.cshtml", "Views/Shared/_ModuloTabsNav.cshtml",
+                 "Views/Shared/_ModuloSubTabsNav.cshtml", "Views/Shared/_Layout.cshtml"],
+                [
+                    // Cada pestaña (Productos, Alertas, Movimientos, Categorías y marcas) dibuja solo lo suyo: el recorrido muestra lo que está a la vista.
+                    new("[data-modulo-tabs]", "Las partes de Inventario",
+                        "Productos, Alertas, Movimientos, Categorías y marcas, y Listas de precios. Ves las que tu usuario puede usar."),
+                    new("#btn-crear-producto", "Nuevo producto",
+                        "Carga un producto. Lo obligatorio está marcado."),
+                    new("[data-ayuda-ancla=\"inventario-buscar\"]", "Buscar",
+                        "Escribí una parte del nombre, el código, la categoría o la marca. «Más filtros» achica la lista por categoría o marca."),
+                    new("#btn-ajuste-masivo", "Aumentar precios",
+                        "Sube de una vez el precio de los productos que elijas. Antes de aplicarlo ves cómo queda cada uno."),
+                    new("[data-ayuda-ancla=\"inventario-rapidos\"]", "Filtros rápidos",
+                        "Activos, Stock bajo, Agotados e Inactivos, con cuántos productos hay en cada uno."),
+                    new("[data-ayuda-ancla=\"inventario-tabla\"]", "La lista",
+                        "Tocá el nombre de un producto para ver su precio, su stock y sus datos. Cada producto tiene «Editar» y «Más»."),
+                    new("[data-ayuda-ancla=\"inventario-alertas\"]", "Alertas",
+                        "Los productos que llegaron a su stock mínimo. Desde cada fila ajustás el stock, generás una orden de compra o resolvés la alerta."),
+                    new("[data-ajuste-stock-open]", "Registrar ajuste",
+                        "Para un conteo, una rotura o algo que entró sin orden de compra. Elegís el producto y decís qué pasó."),
+                    new("[data-ayuda-ancla=\"modulo-vistas\"]", "Categorías o marcas",
+                        "Elegí qué ver. Cada una tiene su botón para cargar una nueva."),
+                    new("#btn-ayuda", "Ayuda de esta pantalla",
+                        "Volvé a «¿Cómo funciona?» cuando quieras repasar algo o buscar otra guía.")
                 ])
         ];
 
@@ -244,7 +285,52 @@ namespace TheBuryProject.Helpers.Ayuda
                 "~/Views/Ayuda/Guias/Compras/_RecibirMercaderia.cshtml",
                 null,
                 [],
-                ["Services/OrdenCompraService.cs (RecepcionarAsync)", "wwwroot/js/ordencompra-details.js"])
+                ["Services/OrdenCompraService.cs (RecepcionarAsync)", "wwwroot/js/ordencompra-details.js"]),
+            new("buscar-un-producto", "inventario", "Buscar y consultar un producto",
+                "Buscar por nombre o código, usar los filtros rápidos y ver el precio, el stock y los datos de un producto sin salir de la lista.",
+                ["buscar", "producto", "codigo", "filtro", "stock bajo", "agotado", "inactivo", "precio", "panel", "columnas", "ver"],
+                [ProductosVer],
+                [CatalogoIndex],
+                "~/Views/Ayuda/Guias/Inventario/_BuscarUnProducto.cshtml",
+                "inventario-productos",
+                [],
+                ["docs/ux-ui/modulos/catalogo/plan.md (S-01, S-12, S-29 y §9.0)", "Views/Catalogo/_ProductoVer.cshtml", "Services/CatalogoService.cs"]),
+            new("cargar-un-producto", "inventario", "Cargar o modificar un producto",
+                "Qué datos son obligatorios, cómo se calcula el precio de venta, cómo dejar de vender un producto y dónde se cargan las categorías y las marcas.",
+                ["nuevo producto", "alta", "editar", "modificar", "precio de venta", "costo", "ganancia", "margen", "comision", "activo", "desactivar", "eliminar", "categoria", "marca", "numero de serie"],
+                [ProductosCrear, ProductosEditar],
+                [CatalogoIndex],
+                "~/Views/Ayuda/Guias/Inventario/_CargarUnProducto.cshtml",
+                null,
+                [],
+                ["docs/ux-ui/modulos/catalogo/plan.md (S-07 a S-11)", "Views/Catalogo/_ProductoFormulario.cshtml", "wwwroot/js/producto-precio-calculo.js"]),
+            new("ajustar-stock", "inventario", "Ajustar el stock y ver los movimientos",
+                "Registrar lo que entró, lo que salió o lo que contaste, y dónde ver la historia del stock de cada producto.",
+                ["stock", "ajuste", "ajustar", "conteo", "inventario fisico", "entro", "salio", "rotura", "movimiento", "movimientos", "kardex", "remito"],
+                [MovimientosVer, MovimientosCrear],
+                [CatalogoIndex, MovimientoStockIndex],
+                "~/Views/Ayuda/Guias/Inventario/_AjustarStock.cshtml",
+                null,
+                [],
+                ["docs/ux-ui/modulos/catalogo/plan.md (S-04 a S-06 y S-15)", "Views/MovimientoStock/_AjusteStockModal.cshtml", "wwwroot/js/ajuste-stock-modal.js"]),
+            new("alertas-de-stock", "inventario", "Alertas de stock",
+                "Cuándo aparece una alerta, qué son las críticas y qué hacer con cada una: reponer, generar una orden de compra o resolverla.",
+                ["alerta", "alertas", "stock minimo", "stock bajo", "critica", "agotado", "reponer", "resolver", "ignorar", "en proceso"],
+                [AlertasVer],
+                [CatalogoIndex, AlertaStockIndex],
+                "~/Views/Ayuda/Guias/Inventario/_AlertasDeStock.cshtml",
+                null,
+                [],
+                ["docs/ux-ui/modulos/catalogo/plan.md (S-16 y S-17)", "Services/AlertaStockService.cs", "Helpers/AlertaStockUi.cs"]),
+            new("aumentar-precios", "inventario", "Aumentar precios",
+                "Subir el precio de muchos productos de una vez, ver antes cómo queda cada uno y deshacerlo si te equivocaste.",
+                ["aumento", "aumentar", "precio", "precios", "inflacion", "porcentaje", "masivo", "redondeo", "deshacer", "revertir", "lista de precios"],
+                [PreciosSimular],
+                [CatalogoIndex],
+                "~/Views/Ayuda/Guias/Inventario/_AumentarPrecios.cshtml",
+                null,
+                [],
+                ["docs/ux-ui/modulos/catalogo/plan.md (S-10)", "wwwroot/js/precio-aumento-modal.js", "Services/PrecioService.cs"])
         ];
 
         public static ModuloAyuda? Modulo(string? clave) =>

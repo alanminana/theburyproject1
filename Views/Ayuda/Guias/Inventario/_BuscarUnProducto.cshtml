@@ -1,0 +1,41 @@
+@* Guía «Buscar y consultar un producto» (CatalogoAyuda: buscar-un-producto). Única fuente del texto; también la muestra el diálogo de
+   Inventario (Catalogo/_AyudaInventario). Describe Views/Catalogo: _Productos (búsqueda en vivo y «Más filtros»), _ProductosResultados
+   (filtros rápidos; Stock bajo y Agotados según CatalogoService: stock en el mínimo o por debajo, y en cero o menos), _ProductoFila
+   («Editar» o «Ver» y «Más», cada opción con su permiso), _ProductoVer (panel «Producto»: el costo solo con productos.edit, los
+   movimientos con movimientos.view y los cambios de precio con precios.view) y el panel «Columnas» (erp-tabla-columnas, guardado en el
+   navegador). La búsqueda distingue tildes (B-14 del plan de Inventario): actualizar el consejo cuando eso cambie. No usa importes. *@
+<p class="lp-lead">En <strong>Inventario › Productos</strong> encontrás cualquier producto y ves su precio y su stock sin salir de la lista.</p>
+
+<h3>Buscar</h3>
+<ol class="lp-pasos">
+    <li>Escribí en <strong>«Buscar producto»</strong> una parte del nombre, el código, la categoría o la marca. La lista cambia mientras escribís.</li>
+    <li>Para achicar la lista, tocá <strong>«Más filtros»</strong>: elegís la categoría, la marca, si ver los activos o los inactivos y qué precio mostrar. Después, <strong>«Aplicar filtros»</strong>.</li>
+</ol>
+<p class="lp-nota">Si no lo encontrás, escribí menos: «motor» encuentra «Motor eléctrico». Las tildes cuentan: escribí la palabra como está cargada, con tilde o sin ella.</p>
+
+<p>Arriba de la lista están los filtros rápidos, con cuántos productos hay en cada uno:</p>
+<div class="lp-tarjetas">
+    <article><h4>Activos</h4><p>Los que se pueden vender. Es lo que ves al entrar.</p></article>
+    <article><h4>Stock bajo</h4><p>Los activos que llegaron a su stock mínimo o quedaron por debajo.</p></article>
+    <article><h4>Agotados</h4><p>Los activos que no tienen stock.</p></article>
+    <article><h4>Inactivos</h4><p>Los que sacaste de la venta. No aparecen en Venta ni en Cotización.</p></article>
+</div>
+
+<h3>Ver un producto</h3>
+<p>Tocá el <strong>nombre</strong> del producto. Al costado se abre el panel <strong>«Producto»</strong>, y la lista queda detrás, como la dejaste.</p>
+<div class="lp-tarjetas">
+    <article><h4>Se cobra</h4><p>El precio con el que se vende: el mismo que muestra la lista.</p></article>
+    <article><h4>Stock</h4><p>Cuántos hay y cuál es su stock mínimo.</p></article>
+    <article><h4>Margen y comisión</h4><p>La ganancia sobre el costo y la comisión del vendedor.</p></article>
+</div>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Más abajo, tocá lo que quieras ver: <strong>«Descripción y características»</strong>, <strong>«Cuotas y crédito personal»</strong>, los <strong>«Últimos movimientos de stock»</strong> o los <strong>«Cambios de precio»</strong>. El costo lo ve solo quien puede modificar productos.</li>
+    <li>Si tu usuario puede, el panel también tiene <strong>«Editar»</strong>, <strong>«Cambiar precio»</strong> y <strong>«Ajustar stock»</strong>.</li>
+    <li>Se cierra con la cruz o con la tecla Esc.</li>
+</ul>
+
+<h3>Cada producto de la lista</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Cada producto tiene <strong>«Editar»</strong> (o <strong>«Ver»</strong>, si no podés modificar productos) y <strong>«Más»</strong>, con el resto: cambiar el precio, ajustar el stock, ver sus movimientos, ver su stock y sus unidades o generar una orden de compra. Cada opción aparece solo si tu usuario la puede hacer.</li>
+    <li><strong>«Columnas»</strong>, arriba de la lista, elige qué datos ver, en qué orden y con qué ancho. Lo que elegís queda guardado en este navegador.</li>
+</ul>

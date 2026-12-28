@@ -5015,3 +5015,50 @@ Acotada sobre el rediseño del mismo día (#462), que había dejado pendiente el
 **Pendiente.**
 - La aceptación del propietario.
 - Para subir también el precio habría que mover de barra «Aumentar precios» e «Importar / Exportar», que el propietario pidió en chico junto a la búsqueda, o achicar la barra superior de todo el ERP.
+
+## Inventario — aceptado por el propietario (2026-12-28)
+
+El propietario aceptó Inventario el 2026-12-28, después de ver el rediseño integral (#462) y el ajuste del zoom de 200 % (#464) en la instancia de pruebas. La pantalla pasa a cerrada: no se rediseña de nuevo salvo regresión demostrada o pedido suyo.
+
+**Queda abierto:**
+- la prueba con un lector de pantalla real;
+- a 1366 con zoom de 200 %, el precio de la primera fila queda apenas debajo del borde (ver la sección del zoom);
+- los estados sin validar de `docs/ux-ui/modulos/catalogo/validacion.md`.
+
+Listas de precio tiene su propia fila y su aceptación sigue pendiente.
+
+## Ayuda / Inventario — cinco guías y recorrido (2026-12-28)
+
+Después de que el propietario aceptó Inventario, se escribieron sus guías del centro de ayuda, como pide la regla de escribirlas recién con el rediseño aceptado. Rama `task/ayuda-inventario`.
+
+**Qué se agregó.**
+- **Cinco guías** en `Views/Ayuda/Guias/Inventario/`, registradas en `CatalogoAyuda` con el módulo «Inventario»:
+  - «Buscar y consultar un producto», con `productos.view`;
+  - «Cargar o modificar un producto», con `productos.create` o `productos.update`;
+  - «Ajustar el stock y ver los movimientos», con `movimientos.view` o `movimientos.create`;
+  - «Alertas de stock», con `stock.viewalerts`;
+  - «Aumentar precios», con `precios.simulate`.
+- **«¿Cómo funciona?»** en todas las pestañas de `/Catalogo` (`Catalogo/_AyudaInventario`): pestañas Buscar · Cargar · Stock · Alertas · Precios, solo las que el usuario puede ver. El Vendedor ve solo «Buscar», sin pestañas. `/AlertaStock` y `/MovimientoStock` muestran sus guías en el panel general.
+- **«Recorrido por Inventario»**: una presentación y 10 pasos sobre anclas `id` o `data-ayuda-ancla` (`inventario-buscar`, `inventario-rapidos`, `inventario-tabla` e `inventario-alertas`). En cada pestaña se saltan los pasos que no se ven: en Productos quedan 8 globos y en Movimientos, Alertas y Categorías y marcas, 4.
+- **Buscador:** sinónimos «artículo» → producto y «existencias» → stock.
+
+**Lo que se corrigió al revisarlo en la previsualización.**
+- El paso «Buscar» caía en el buscador de Alertas, que usa el mismo `id="filterForm"`: pasó a un ancla propia.
+- Los párrafos seguidos quedaban pegados, porque `erp-ayuda.css` no les da margen. Pasaron a listas o tarjetas, sin tocar el CSS compartido.
+- A 390 px no entraban las cinco pestañas: «Cargar un producto» y «Aumentar precios» pasaron a «Cargar» y «Precios».
+- «Al final de cada fila» pasó a «cada producto», porque en el teléfono la lista son tarjetas.
+- El consejo sobre las tildes se comprobó en la base: «electrico» no encuentra «Eléctrico», ni al revés. Ahora dice que se escriba la palabra como está cargada.
+
+**Validación.**
+- `AyudaCatalogoTests`, `AyudaModulosEjemplosTests`, `NavegacionModulosTests` y `CatalogoTabsHttpSmokeTests`: 86 de 86.
+- Harness `ayuda-buscador-recorrido` y `encabezado-titulo-ayuda`: 11 de 11.
+- Diálogo a 390, 768, 1366 y 1920: axe sin violaciones en las cinco pestañas, sin desborde, flechas entre pestañas y Escape que devuelve el foco a «¿Cómo funciona?».
+- Las cinco páginas `/Ayuda/Guia/…` a 390 y 1366: axe sin violaciones y sin desborde.
+- El recorrido con teclado en las cuatro pestañas y a 390, y el diálogo con el Vendedor.
+- Los textos se contrastaron con la previsualización: el ajuste «Conté el stock» con su «Queda en 0» y su confirmación, la alerta que genera, «Generar alertas ahora» y los enlaces del panel «Producto».
+
+**Pendiente.**
+- La aceptación del propietario.
+- La prueba con un lector de pantalla real.
+- Las guías no tienen capturas.
+- En todo el centro de ayuda, el texto de las guías mide 14 px y los párrafos van sin separación. Si se cambia, es en `erp-ayuda.css` y en otra tanda.

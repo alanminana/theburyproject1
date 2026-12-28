@@ -1,0 +1,28 @@
+@* Guía «Aumentar precios» (CatalogoAyuda: aumentar-precios). Única fuente del texto; también la muestra el diálogo de Inventario
+   (Catalogo/_AyudaInventario). Describe Views/Catalogo/_ProductoPaneles y precio-aumento-modal.js: dos pasos («Qué y cuánto» y «Revisá»),
+   el alcance parte de lo seleccionado o de lo filtrado y nunca de todo el catálogo, porcentaje o monto fijo en pesos, redondeo y motivo, la
+   vista previa del servidor (Hoy, Sube, Queda en), el aviso de los productos con precio fijado en una lista de precios, la confirmación y
+   «Deshacer» (con precios.revert). Abrirlo pide precios.simulate (_Productos) y aplicarlo, precios.apply (CatalogoController). «Revertir»
+   en «Cambios de precio» del panel deshace el aumento completo (historial-precio-modal.js). No usa importes. *@
+<p class="lp-lead"><strong>«Aumentar precios»</strong> sube de una vez el precio de muchos productos, por un porcentaje o por un monto fijo. Antes de aplicarlo ves cómo queda cada uno.</p>
+
+<h3>Paso a paso</h3>
+<ol class="lp-pasos">
+    <li>Si querés aumentar solo algunos, marcalos en la lista con su casilla o filtrá la lista, por ejemplo por categoría. Después tocá <strong>«Aumentar precios»</strong>.</li>
+    <li>En <strong>«¿A qué productos?»</strong>, elegí: los que seleccionaste, los que estás viendo, una categoría, una marca o todo el catálogo.</li>
+    <li>En <strong>«¿Cuánto?»</strong>, elegí <strong>«Porcentaje»</strong> o <strong>«Monto fijo en pesos»</strong> y escribí el aumento: 8 sube un 8 %. Elegí también el <strong>redondeo</strong> y el <strong>motivo</strong>.</li>
+    <li>Tocá <strong>«Ver cómo quedan»</strong>. Cada producto aparece con su precio de hoy, cuánto sube y en cuánto queda.</li>
+    <li>Si está bien, tocá <strong>«Aplicar»</strong> y confirmá. Los precios cambian en el momento y la lista ya los muestra.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">info</span>
+    <span>Para que no cambies de más, el panel arranca con lo que seleccionaste o con lo que estás viendo. «Todo el catálogo» hay que elegirlo a propósito, y antes de aplicar ves cuántos productos son.</span>
+</p>
+
+<h3>Si te equivocaste</h3>
+<p>Al terminar, tocá <strong>«Deshacer»</strong> antes de cerrar el panel. Más tarde también se puede: en el panel de cualquiera de esos productos, abrí <strong>«Cambios de precio»</strong> y tocá <strong>«Revertir»</strong>. Vuelven a su precio anterior todos los productos de ese aumento, no solo ese. Si alguno cambió de precio después, no se revierte ninguno.</p>
+
+<h3>Productos con lista de precios</h3>
+<p>El aumento cambia el <strong>precio base</strong>. Si un producto tiene su precio fijado en una lista de precios, Venta y Cotización siguen cobrando el de la lista: la vista previa te avisa cuáles son. Esos se cambian en <strong>Listas de precios</strong>, con <strong>«Cambios por lotes»</strong>.</p>
+<p class="lp-nota">Ver cómo quedan, aplicar y deshacer piden permisos distintos. Si te falta alguno, pedíselo a quien administra los usuarios.</p>

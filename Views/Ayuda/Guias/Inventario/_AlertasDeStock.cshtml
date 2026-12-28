@@ -1,0 +1,24 @@
+@* Guía «Alertas de stock» (CatalogoAyuda: alertas-de-stock). Única fuente del texto; también la muestra el diálogo de Inventario
+   (Catalogo/_AyudaInventario). Describe AlertaStockService (alerta para un producto activo con el stock en el mínimo o por debajo, si no
+   tiene otra abierta; agotada con stock en cero o menos y crítica con hasta el 30 % del mínimo), AlertaStockBackgroundService (revisa cada
+   2 horas), VentaService (revisa al confirmar una venta), _AlertasCabeceraAcciones («Generar alertas ahora», con stock.adjust),
+   _AlertaStockListadoPartial (Pendientes y Críticas; «Ajustar stock», «Resolver» y «Más» por fila; «Reponer N») y _AlertaAcciones con
+   AlertaStockUi (Resolver e Ignorar no cambian el stock). Una alerta resuelta o ignorada no vuelve a abrirse: la próxima revisión crea otra
+   si el stock sigue bajo. No usa importes. *@
+<p class="lp-lead">Una alerta avisa que un producto activo llegó a su stock mínimo o quedó por debajo. Sirve para saber qué reponer.</p>
+
+<h3>Cuándo aparece</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>El sistema revisa el stock cada 2 horas y cada vez que se confirma una venta. Para revisar en el momento, en la pestaña <strong>Alertas</strong> tocá <strong>«Más»</strong>, arriba a la derecha, y después <strong>«Generar alertas ahora»</strong>.</li>
+    <li>La pestaña <strong>Alertas</strong> muestra cuántas hay pendientes. <strong>«Pendientes»</strong> y <strong>«Críticas»</strong> filtran la lista. Las críticas son las de productos agotados o con muy poco stock.</li>
+</ul>
+
+<h3>Qué hacer con una alerta</h3>
+<div class="lp-tarjetas">
+    <article><h4>Ajustar stock</h4><p>Si la mercadería ya está, registrá lo que entró. Se abre el mismo ajuste de Productos, con el producto elegido.</p></article>
+    <article><h4>Generar orden de compra</h4><p>Está en el «Más» de la alerta. Arma una orden para pedírsela al proveedor. Si la alerta dice «Reponer», es cuánto conviene pedir.</p></article>
+    <article><h4>Resolver</h4><p>Cuando ya te ocupaste, la saca de las pendientes. No cambia el stock.</p></article>
+    <article><h4>Marcar en proceso o ignorar</h4><p>Están en «Más». «Marcar en proceso» avisa que alguien ya se ocupa. «Ignorar…» la cierra sin resolver el faltante.</p></article>
+</div>
+
+<p class="lp-nota">Resolver o ignorar una alerta no cambia el stock. Si el producto sigue con stock bajo, en la próxima revisión aparece una alerta nueva.</p>
