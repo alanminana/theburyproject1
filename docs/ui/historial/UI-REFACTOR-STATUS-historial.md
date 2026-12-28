@@ -5063,6 +5063,28 @@ Después de que el propietario aceptó Inventario, se escribieron sus guías del
 - Las guías no tienen capturas.
 - En todo el centro de ayuda, el texto de las guías mide 14 px y los párrafos van sin separación. Si se cambia, es en `erp-ayuda.css` y en otra tanda.
 
+## Global / _Layout — versión del ERP al pie del menú lateral (2026-12-28)
+
+Pedido del propietario: «empezar a versionar y poner el número de versión y que se vea». Eligió el formato automático y solo el pie
+del menú lateral; descartó un número a mano y mostrarla en el ingreso o en la Ayuda.
+
+**Qué se ve.** «Versión 2026.12.28 · 297632f9»: la fecha del commit compilado (hora de Argentina) y sus primeros 8 caracteres, los
+mismos que muestra `scripts/install/actualizar.sh`. Va al pie de `#sidebar`, debajo del menú y arriba del botón para plegarlo, en
+13 px y `text-slate-400` (9,97:1 sobre el fondo del menú). Con el menú plegado no se ve, como las etiquetas, y no deja el renglón
+vacío (`layout.css`). En el teléfono queda al pie del menú abierto.
+
+**De dónde sale.** `Helpers/VersionErp.cs` lee el commit y su fecha que graba la compilación (target `VersionErp` de
+`TheBuryProyect.csproj`): de `version-erp.txt` cuando lo completa `git archive` (`export-subst`, el camino de `actualizar.sh`) o el
+Dockerfile (`ERP_VERSION`, que pasa `install.sh`), y si no, del repositorio. Sin ninguno de los dos dice «Versión sin identificar»
+(por ejemplo, la imagen que arma el CI).
+
+**Validación.** Previsualización temporal con base sintética, a 390 y 1366, con el menú abierto, plegado y vuelto a abrir: sin
+desborde, sin errores de consola y la versión dentro de la pantalla. `VersionErpTests` y `LayoutUiContractTests`, 75 de 75. El target
+se probó en Windows (clon) y en Linux con el SDK 10 (clon, `git archive` y sin datos).
+
+**Pendiente.** La aceptación del propietario y un lector de pantalla real. La pantalla de ingreso sigue diciendo «Sistema v1.0»,
+un texto fijo que no es la versión: queda fuera de este pedido.
+
 ## Inventario / Productos — el ancho de Producto se puede elegir (2026-12-28)
 
 Acotada sobre la pantalla aceptada el mismo día, por pedido del propietario con una captura a unos 2000 px: «no puedo ajustar el tamaño de las columnas y no puedo acercar Stock a Producto». Producto ocupaba todo el espacio libre, no tenía borde para arrastrar ni lugar en el panel, y las demás columnas solo se podían ensanchar. Rama `task/columnas-producto`.

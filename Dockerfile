@@ -38,6 +38,10 @@ COPY global.json TheBuryProyect.csproj ./
 RUN dotnet restore TheBuryProyect.csproj
 
 COPY . .
+# Versión visible del ERP (target VersionErp de TheBuryProyect.csproj), como «<commit> <fecha unix>». Con git archive
+# (actualizar.sh) ya viene en version-erp.txt; install.sh compila desde el clon, sin .git, y la pasa con --build-arg.
+ARG ERP_VERSION=
+RUN if [ -n "$ERP_VERSION" ]; then printf '%s\n' "$ERP_VERSION" > version-erp.txt; fi
 RUN dotnet publish TheBuryProyect.csproj -c Release -o /app/publish --no-restore /p:UseAppHost=false
 
 # ---------- Final ----------
