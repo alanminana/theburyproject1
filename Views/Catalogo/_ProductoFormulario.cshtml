@@ -1,0 +1,520 @@
+@model TheBuryProject.ViewModels.ProductoFormularioVista
+@{
+    // Formulario único de producto (S-07 del rediseño de Inventario, 2026-12-27): se dibuja una vez para el alta y otra para
+    // la edición, cada una con sus ids de siempre (ProductoFormularioIds). Lo esencial arriba, con los obligatorios marcados,
+    // y lo demás en secciones que se abren solas si tienen datos. El envío (CreateAjax y EditAjax) no cambia.
+    var ids = Model.Ids;
+    var alta = Model.EsAlta;
+    // El costo de envío es un valor fijo: solo lo edita quien tenga productos.editshippingcost (el servidor lo vuelve a exigir).
+    var puedeEditarCostoEnvio = User.TienePermiso("productos", "editshippingcost");
+    // En la edición, costos y precio de venta solo cambian con precios.apply (EditAjax lo vuelve a exigir).
+    var importesSoloLectura = !alta && !User.TienePermiso("precios", "apply");
+    var motivoSoloLectura = importesSoloLectura ? "Requiere el permiso «Aplicar Cambio» de Precios" : null;
+    var puedeAjustarStock = User.TienePermiso("movimientos", "create");
+    var obligatorio = "(obligatorio)";
+}
+
+<dialog id="@ids.Dialogo" class="inv-drawer prod-form" aria-labelledby="@ids.Titulo">
+    <div class="inv-drawer__panel">
+        <header class="inv-drawer__header">
+            <div class="prod-form__encabezado">
+                @if (alta)
+                {
+                    <h2 id="@ids.Titulo">Nuevo producto</h2>
+                    <p>Completá lo esencial. Lo demás es opcional y se puede cargar después.</p>
+                }
+                else
+                {
+                    @* El nombre y el código los pone producto-editar-modal.js al abrir: el título dice qué producto se edita. *@
+                    <h2 id="@ids.Titulo">Editar: <span data-prod-edit-titulo>producto</span></h2>
+                    <p data-prod-edit-subtitulo>Los cambios se aplican al guardar.</p>
+                }
+            </div>
+            <button type="button" data-catalogo-modal-close="@(alta ? "producto" : null)" data-prod-edit-modal-close="@(alta ? null : "")"
+                    class="inv-icon-btn" aria-label="Cerrar">
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </button>
+        </header>
+
+        <form id="@ids.Formulario" method="post" action="@(alta ? Url.Action("CreateAjax", "Producto") : "/Producto/EditAjax/0")"
+              class="prod-form__formulario">
+            @Html.AntiForgeryToken()
+            @if (!alta)
+            {
+                <input type="hidden" id="prod-edit-id" name="Id" value="" />
+                <input type="hidden" id="prod-edit-rowversion" name="RowVersion" value="" />
+            }
+
+            <div class="prod-form__cuerpo">
+                <div id="@ids.Resumen" role="alert" aria-live="assertive" aria-atomic="true" class="hidden inv-aviso inv-aviso--error prod-form__resumen">
+                    <p class="prod-form__resumen-titulo">Revisá estos datos antes de guardar</p>
+                    <p id="@ids.ResumenTexto"></p>
+                </div>
+
+                <section class="prod-form__esencial" aria-labelledby="@(ids.Formulario)-esencial">
+                    <h3 id="@(ids.Formulario)-esencial" class="inv-panel__titulo">Lo esencial</h3>
+
+                    <div class="prod-form__grilla">
+                        <div class="inv-campo prod-form__ancho">
+                            <label for="@ids.Nombre" class="inv-campo__etiqueta">Nombre <span class="inv-campo__requerido">@obligatorio</span></label>
+                            <input id="@ids.Nombre" name="Nombre" type="text" class="inv-control" aria-required="true" autocomplete="off"
+                                   placeholder="@(alta ? "Nombre comercial del producto" : null)" />
+                            <span data-valmsg-for="Nombre" class="inv-campo__error hidden"></span>
+                        </div>
+                        <div class="inv-campo">
+                            <label for="@ids.Codigo" class="inv-campo__etiqueta">Código <span class="inv-campo__requerido">@obligatorio</span></label>
+                            <input id="@ids.Codigo" name="Codigo" type="text" class="inv-control" aria-required="true" autocomplete="off"
+                                   placeholder="@(alta ? "Ej: PROD-001" : null)" />
+                            <span data-valmsg-for="Codigo" class="inv-campo__error hidden"></span>
+                        </div>
+
+                        @if (alta)
+                        {
+                            <div class="inv-campo">
+                                <label for="ac-categoria-input" class="inv-campo__etiqueta">Categoría <span class="inv-campo__requerido">@obligatorio</span></label>
+                                <div class="autocomplete-erp" id="ac-categoria">
+                                    <div class="relative">
+                                        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-lg pointer-events-none" aria-hidden="true">search</span>
+                                        <input type="text" id="ac-categoria-input" autocomplete="off" aria-required="true"
+                                               class="inv-control inv-control--icono"
+                                               placeholder="Escribí para buscar" />
+                                        <button type="button" id="ac-categoria-clear" aria-label="Quitar la categoría" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white hidden transition-colors">
+                                            <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
+                                        </button>
+                                    </div>
+                                    <input type="hidden" name="CategoriaId" id="@ids.Categoria" />
+                                    <div id="ac-categoria-dropdown" class="hidden absolute z-50 w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg shadow-xl overflow-hidden max-h-52 overflow-y-auto"></div>
+                                </div>
+                                <span data-valmsg-for="CategoriaId" class="inv-campo__error hidden"></span>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="inv-campo">
+                                <label for="@ids.Categoria" class="inv-campo__etiqueta">Categoría <span class="inv-campo__requerido">@obligatorio</span></label>
+                                <select id="@ids.Categoria" name="CategoriaId" class="inv-control" aria-required="true">
+                                    <option value="">Seleccionar categoría</option>
+                                </select>
+                                <span data-valmsg-for="CategoriaId" class="inv-campo__error hidden"></span>
+                            </div>
+                        }
+                        <div class="inv-campo">
+                            <label for="@ids.Subcategoria" class="inv-campo__etiqueta">Subcategoría</label>
+                            <select id="@ids.Subcategoria" name="SubcategoriaId" class="inv-control">
+                                <option value="">@(alta ? "Seleccionar subcategoría" : "Sin subcategoría")</option>
+                            </select>
+                        </div>
+                        <div class="inv-campo prod-form__vacio" aria-hidden="true"></div>
+
+                        @if (alta)
+                        {
+                            <div class="inv-campo">
+                                <label for="ac-marca-input" class="inv-campo__etiqueta">Marca <span class="inv-campo__requerido">@obligatorio</span></label>
+                                <div class="autocomplete-erp" id="ac-marca">
+                                    <div class="relative">
+                                        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-lg pointer-events-none" aria-hidden="true">search</span>
+                                        <input type="text" id="ac-marca-input" autocomplete="off" aria-required="true"
+                                               class="inv-control inv-control--icono"
+                                               placeholder="Escribí para buscar" />
+                                        <button type="button" id="ac-marca-clear" aria-label="Quitar la marca" class="absolute right-2 top-1/2 -translate-y-1/2 text-slate-500 hover:text-white hidden transition-colors">
+                                            <span class="material-symbols-outlined text-base" aria-hidden="true">close</span>
+                                        </button>
+                                    </div>
+                                    <input type="hidden" name="MarcaId" id="@ids.Marca" />
+                                    <div id="ac-marca-dropdown" class="hidden absolute z-50 w-full mt-1 bg-slate-900 border border-slate-700 rounded-lg shadow-xl overflow-hidden max-h-52 overflow-y-auto"></div>
+                                </div>
+                                <span data-valmsg-for="MarcaId" class="inv-campo__error hidden"></span>
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="inv-campo">
+                                <label for="@ids.Marca" class="inv-campo__etiqueta">Marca <span class="inv-campo__requerido">@obligatorio</span></label>
+                                <select id="@ids.Marca" name="MarcaId" class="inv-control" aria-required="true">
+                                    <option value="">Seleccionar marca</option>
+                                </select>
+                                <span data-valmsg-for="MarcaId" class="inv-campo__error hidden"></span>
+                            </div>
+                        }
+                        <div class="inv-campo">
+                            <label for="@ids.Submarca" class="inv-campo__etiqueta">Submarca</label>
+                            <select id="@ids.Submarca" name="SubmarcaId" class="inv-control">
+                                <option value="">@(alta ? "Seleccionar submarca" : "Sin submarca")</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="prod-form__grupo" role="group" aria-labelledby="@(ids.Formulario)-precio">
+                        <h4 id="@(ids.Formulario)-precio" class="prod-form__subtitulo">Precio</h4>
+                        @if (!alta)
+                        {
+                            <p id="prod-edit-precio-contexto" class="prod-form__nota">
+                                <span id="prod-edit-precio-contexto-texto">El precio de venta ya incluye IVA.</span>
+                            </p>
+                            <div id="prod-edit-referencia-usd" class="prod-form__nota" role="note" hidden>
+                                <p id="prod-edit-referencia-usd-texto"></p>
+                                @if (User.TienePermiso("precios", "view"))
+                                {
+                                    <a id="prod-edit-referencia-usd-link" class="inv-link" href="#">Editar la referencia en Precios en dólares</a>
+                                }
+                            </div>
+                        }
+                        <div class="prod-form__grilla prod-form__grilla--precio">
+                            <div class="inv-campo">
+                                <label for="@ids.CompraConIva" class="inv-campo__etiqueta">Costo de compra con IVA</label>
+                                <div class="inv-monto">
+                                    <span class="inv-monto__signo" aria-hidden="true">$</span>
+                                    <input id="@ids.CompraConIva" name="PrecioCompraTotalConIva" type="number" step="0.01" min="0" inputmode="decimal"
+                                           readonly="@importesSoloLectura" title="@motivoSoloLectura"
+                                           aria-describedby="@(ids.CompraConIva)-ayuda" class="inv-control inv-control--prefijo"
+                                           placeholder="@(alta ? "Ej: 121000" : null)" />
+                                </div>
+                                <p id="@(ids.CompraConIva)-ayuda" class="inv-campo__ayuda">Lo que cobra el proveedor, con IVA. Vacío: queda «Sin costo».</p>
+                                <span data-valmsg-for="PrecioCompra" class="inv-campo__error hidden"></span>
+                            </div>
+                            <div class="inv-campo">
+                                <label for="@ids.Ganancia" class="inv-campo__etiqueta">Ganancia en %</label>
+                                <div class="inv-monto inv-monto--sufijo">
+                                    <input id="@ids.Ganancia" name="MargenPorcentaje" type="number" step="0.01" value="0" inputmode="decimal"
+                                           readonly="@importesSoloLectura" title="@motivoSoloLectura" class="inv-control inv-control--sufijo" />
+                                    <span class="inv-monto__signo" aria-hidden="true">%</span>
+                                </div>
+                            </div>
+                            <div class="inv-campo">
+                                <label for="@ids.GananciaPesos" class="inv-campo__etiqueta">Ganancia en pesos</label>
+                                <div class="inv-monto">
+                                    <span class="inv-monto__signo" aria-hidden="true">$</span>
+                                    <input data-rule="monto-libre" id="@ids.GananciaPesos" type="number" step="0.01" value="0" inputmode="decimal"
+                                           readonly="@importesSoloLectura" class="inv-control inv-control--prefijo" />
+                                </div>
+                            </div>
+                            <div class="inv-campo catalogo-precio-final">
+                                <label for="@ids.PrecioFinal" class="catalogo-precio-final-label inv-campo__etiqueta">Precio de venta con IVA <span class="inv-campo__requerido">@obligatorio</span></label>
+                                <div class="inv-monto">
+                                    <span class="inv-monto__signo catalogo-precio-final-symbol" aria-hidden="true">$</span>
+                                    <input id="@ids.PrecioFinal" name="PrecioVenta" type="number" step="0.01" min="0" inputmode="decimal"
+                                           readonly="@importesSoloLectura" title="@motivoSoloLectura" aria-required="true"
+                                           aria-describedby="@(ids.PrecioFinal)-ayuda @(ids.PrecioFinal)-aviso" class="inv-control inv-control--prefijo inv-control--destacado" />
+                                </div>
+                                <p id="@(ids.PrecioFinal)-ayuda" class="inv-campo__ayuda">Se calcula con la ganancia. Si lo cambiás, la ganancia se recalcula.</p>
+                                <span data-valmsg-for="PrecioVenta" class="inv-campo__error hidden"></span>
+                            </div>
+                        </div>
+                        @* Aviso en el lugar y a la vista mientras el precio quede por debajo del costo (producto-precio-calculo.js).
+                           El servidor también avisa al guardar, sin impedirlo (AdvertenciasDePrecio). *@
+                        <p id="@(ids.PrecioFinal)-aviso" class="inv-aviso inv-aviso--atencion prod-form__aviso-costo" data-prod-aviso-costo hidden>
+                            El precio de venta queda por debajo del costo: así se vende con pérdida.
+                        </p>
+                    </div>
+
+                    <div class="prod-form__grupo" role="group" aria-labelledby="@(ids.Formulario)-stock">
+                        <h4 id="@(ids.Formulario)-stock" class="prod-form__subtitulo">Stock y estado</h4>
+                        <div class="prod-form__grilla">
+                            @if (alta)
+                            {
+                                <div class="inv-campo">
+                                    <label for="@ids.StockActual" class="inv-campo__etiqueta">Stock inicial</label>
+                                    <input id="@ids.StockActual" name="StockActual" type="number" min="0" step="1" value="0" inputmode="numeric" class="inv-control" />
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="inv-campo">
+                                    <label for="@ids.StockActual" class="inv-campo__etiqueta">Stock actual</label>
+                                    <div class="prod-form__stock">
+                                        <input id="@ids.StockActual" name="StockActual" type="number" min="0" step="1" readonly tabindex="-1"
+                                               aria-describedby="@(ids.StockActual)-hint" class="inv-control inv-control--solo-lectura" />
+                                        @if (puedeAjustarStock)
+                                        {
+                                            <button type="button" class="inv-btn inv-btn--ghost" data-prod-edit-ajustar-stock>Ajustar stock</button>
+                                        }
+                                    </div>
+                                    <p id="@(ids.StockActual)-hint" class="inv-campo__ayuda">No se edita acá: cambia con un ajuste de stock, que queda registrado.</p>
+                                </div>
+                            }
+                            <div class="inv-campo">
+                                <label for="@ids.StockMinimo" class="inv-campo__etiqueta">Stock mínimo</label>
+                                <input id="@ids.StockMinimo" name="StockMinimo" type="number" min="0" step="1" value="0" inputmode="numeric"
+                                       aria-describedby="@(ids.StockMinimo)-ayuda" class="inv-control" />
+                                <p id="@(ids.StockMinimo)-ayuda" class="inv-campo__ayuda">Por debajo de este número aparece en «Stock bajo».</p>
+                                <span data-valmsg-for="StockMinimo" class="inv-campo__error hidden"></span>
+                            </div>
+                            @if (!alta)
+                            {
+                                @* La comisión viajaba oculta en este formulario; ahora se ve y se cambia acá (S-11). *@
+                                <div class="inv-campo">
+                                    <label for="prod-edit-comisionPorcentaje" class="inv-campo__etiqueta">Comisión del vendedor</label>
+                                    <div class="inv-monto inv-monto--sufijo">
+                                        <input id="prod-edit-comisionPorcentaje" name="ComisionPorcentaje" type="number" min="0" max="100" step="0.01" value="0" inputmode="decimal"
+                                               class="inv-control inv-control--sufijo" />
+                                        <span class="inv-monto__signo" aria-hidden="true">%</span>
+                                    </div>
+                                    <span data-valmsg-for="ComisionPorcentaje" class="inv-campo__error hidden"></span>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="inv-campo prod-form__vacio" aria-hidden="true"></div>
+                            }
+
+                            <label for="@ids.Activo" class="inv-opcion">
+                                <input id="@ids.Activo" name="Activo" type="checkbox" value="true" checked="@alta" class="inv-check" aria-describedby="@(ids.Activo)-ayuda" />
+                                @* H-34: un checkbox desmarcado no se envía y el modelo asume Activo=true; el hidden va DESPUÉS (el binder toma el primer valor). *@
+                                <input type="hidden" name="Activo" value="false" />
+                                <span>
+                                    <span class="inv-opcion__titulo">Activo</span>
+                                    <span id="@(ids.Activo)-ayuda" class="inv-campo__ayuda">Se puede vender. Desmarcado no aparece en Venta ni en Cotización.</span>
+                                </span>
+                            </label>
+                            @if (alta)
+                            {
+                                @* Solo el alta: el valor lo propone la categoría elegida (producto-crear-modal.js) y se puede cambiar.
+                                   Desmarcado no se envía y el modelo queda en false, que es lo que corresponde. *@
+                                <label for="prod-create-RequiereNumeroSerie" class="inv-opcion prod-form__ancho-2">
+                                    <input id="prod-create-RequiereNumeroSerie" name="RequiereNumeroSerie" type="checkbox" value="true" class="inv-check"
+                                           aria-describedby="prod-create-RequiereNumeroSerie-ayuda"
+                                           data-categorias-control-serie="@Model.CategoriasConControlSerie" />
+                                    <span>
+                                        <span id="prod-create-RequiereNumeroSerie-titulo" class="inv-opcion__titulo">Requiere número de serie</span>
+                                        <span id="prod-create-RequiereNumeroSerie-ayuda" class="inv-campo__ayuda">Se marca según la categoría y lo podés cambiar antes de guardar. Para vender se elige la unidad: cargalas con su número desde «Stock y unidades».</span>
+                                    </span>
+                                </label>
+                            }
+                            else
+                            {
+                                @* La edición no cambia el número de serie (ProductoService.UpdateAsync): se muestra como dato. *@
+                                <div class="prod-form__dato prod-form__ancho-2">
+                                    <span class="inv-opcion__titulo">Número de serie</span>
+                                    <span class="inv-campo__ayuda"><span data-prod-edit-serie>—</span> · <a class="inv-link" href="#" data-prod-edit-trazabilidad>Cambiar en Trazabilidad</a></span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </section>
+
+                <section class="erp-seccion erp-plegables prod-form__plegables" aria-label="Más datos del producto">
+                    <details data-prod-seccion="costos">
+                        <summary>
+                            Costos adicionales e IVA
+                            <span class="erp-seccion__resumen" data-prod-resumen-costos></span>
+                        </summary>
+                        <div class="prod-form__plegable">
+                            <div class="prod-form__grilla">
+                                <div class="inv-campo">
+                                    <label for="@ids.Envio" class="inv-campo__etiqueta">Envío</label>
+                                    <div class="inv-monto">
+                                        <span class="inv-monto__signo" aria-hidden="true">$</span>
+                                        <input id="@ids.Envio" name="CostoEnvio" type="number" step="0.01" min="0" value="0" inputmode="decimal"
+                                               readonly="@(!puedeEditarCostoEnvio)" title="@(puedeEditarCostoEnvio ? null : "Requiere el permiso «Editar costo de envío»")"
+                                               class="inv-control inv-control--prefijo @(puedeEditarCostoEnvio ? "" : "inv-control--solo-lectura")" />
+                                    </div>
+                                    @if (!puedeEditarCostoEnvio)
+                                    {
+                                        <p class="inv-campo__ayuda" data-costo-envio-solo-lectura>Fijo: lo cambia quien tiene el permiso «Editar costo de envío».</p>
+                                    }
+                                </div>
+                                <div class="inv-campo">
+                                    <label for="@ids.Percepciones" class="inv-campo__etiqueta">Percepciones</label>
+                                    <div class="inv-monto">
+                                        <span class="inv-monto__signo" aria-hidden="true">$</span>
+                                        <input data-rule="monto" id="@ids.Percepciones" name="PercepcionesCompra" type="number" step="0.01" min="0" value="0" inputmode="decimal"
+                                               readonly="@importesSoloLectura" title="@motivoSoloLectura" class="inv-control inv-control--prefijo" />
+                                    </div>
+                                </div>
+                                <div class="inv-campo">
+                                    <label for="@ids.OtrosCostos" class="inv-campo__etiqueta">Otros gastos</label>
+                                    <div class="inv-monto">
+                                        <span class="inv-monto__signo" aria-hidden="true">$</span>
+                                        <input id="@ids.OtrosCostos" name="OtrosCostosCompra" type="number" step="0.01" min="0" value="0" inputmode="decimal"
+                                               readonly="@importesSoloLectura" title="@motivoSoloLectura" class="inv-control inv-control--prefijo" />
+                                    </div>
+                                </div>
+                                <div class="inv-campo catalogo-valor-calculado prod-form__ancho">
+                                    <label for="@ids.CostoReal" class="inv-campo__etiqueta">Costo real: compra con IVA más gastos</label>
+                                    <div class="inv-monto">
+                                        <span class="inv-monto__signo" aria-hidden="true">$</span>
+                                        <input data-rule="monto" id="@ids.CostoReal" type="text" readonly value="0.00"
+                                               class="inv-control inv-control--prefijo inv-control--solo-lectura" />
+                                    </div>
+                                    <input type="hidden" name="PrecioCompra" id="@ids.CostoRealOculto" value="0" />
+                                    <p class="inv-campo__ayuda">Es el costo que se guarda y sobre el que se calcula la ganancia.</p>
+                                </div>
+
+                                <div class="inv-campo">
+                                    <label for="@ids.IvaCompra" class="inv-campo__etiqueta">IVA del costo de compra</label>
+                                    <select id="@ids.IvaCompra" name="PorcentajeIVACompra" disabled="@importesSoloLectura" class="inv-control">
+                                        <option value="21" selected="@alta">21%</option>
+                                        <option value="10.5">10.5%</option>
+                                        <option value="27">27%</option>
+                                        <option value="0">0%</option>
+                                    </select>
+                                    <p class="inv-campo__ayuda">Separa el IVA de la compra. No cambia el costo real.</p>
+                                </div>
+                                <div class="inv-campo catalogo-valor-calculado">
+                                    <label for="@ids.CompraSinIva" class="inv-campo__etiqueta">Compra sin IVA</label>
+                                    <div class="inv-monto">
+                                        <span class="inv-monto__signo" aria-hidden="true">$</span>
+                                        <input data-rule="monto" id="@ids.CompraSinIva" type="text" readonly value="0.00"
+                                               class="inv-control inv-control--prefijo inv-control--solo-lectura" />
+                                    </div>
+                                </div>
+                                <div class="inv-campo catalogo-valor-calculado">
+                                    <label for="@ids.IvaCompraImporte" class="inv-campo__etiqueta">IVA de la compra</label>
+                                    <div class="inv-monto">
+                                        <span class="inv-monto__signo" aria-hidden="true">$</span>
+                                        <input data-rule="monto" id="@ids.IvaCompraImporte" type="text" readonly value="0.00"
+                                               class="inv-control inv-control--prefijo inv-control--solo-lectura" />
+                                    </div>
+                                </div>
+
+                                <div class="inv-campo">
+                                    <label for="@ids.Alicuota" class="inv-campo__etiqueta">IVA de la venta</label>
+                                    <select id="@ids.Alicuota" name="AlicuotaIVAId" class="inv-control">
+                                        <option value="">Alícuota general (21%)</option>
+                                        @if (ViewBag.AlicuotasIVADatos != null)
+                                        {
+                                            foreach (var a in ViewBag.AlicuotasIVADatos)
+                                            {
+                                                <option value="@a.Id" data-porcentaje="@a.Porcentaje">@a.Texto</option>
+                                            }
+                                        }
+                                    </select>
+                                    <input type="hidden" id="@ids.PorcentajeIva" name="PorcentajeIVA" value="21" />
+                                    <p class="inv-campo__ayuda">Solo cambia el desglose: el precio de venta no se mueve.</p>
+                                </div>
+                                <div class="inv-campo catalogo-valor-calculado">
+                                    <label for="@ids.VentaSinIva" class="inv-campo__etiqueta">Venta sin IVA</label>
+                                    <div class="inv-monto">
+                                        <span class="inv-monto__signo" aria-hidden="true">$</span>
+                                        <input id="@ids.VentaSinIva" type="text" readonly value="0.00"
+                                               class="inv-control inv-control--prefijo inv-control--solo-lectura" />
+                                    </div>
+                                </div>
+                                <div class="inv-campo catalogo-valor-calculado">
+                                    <label for="@ids.IvaVenta" class="inv-campo__etiqueta">IVA incluido en la venta</label>
+                                    <div class="inv-monto">
+                                        <span class="inv-monto__signo" aria-hidden="true">$</span>
+                                        <input data-rule="monto" id="@ids.IvaVenta" type="text" readonly value="0.00"
+                                               class="inv-control inv-control--prefijo inv-control--solo-lectura" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </details>
+
+                    <details data-prod-seccion="cuotas">
+                        <summary>Cuotas y crédito personal</summary>
+                        <!-- Sección: Crédito personal -->
+                        <div class="prod-form__plegable" data-producto-credito-personal>
+                            <div class="inv-campo">
+                                <label for="@ids.MaxCuotasSinInteres" class="inv-campo__etiqueta">Máximo de cuotas sin interés</label>
+                                <input id="@ids.MaxCuotasSinInteres" name="MaxCuotasSinInteresPermitidas" type="number" min="1" max="60" inputmode="numeric"
+                                       aria-describedby="@(ids.MaxCuotasSinInteres)-ayuda" class="inv-control inv-control--corto" placeholder="Sin límite" />
+                                <span data-valmsg-for="MaxCuotasSinInteresPermitidas" class="inv-campo__error hidden"></span>
+                                <p id="@(ids.MaxCuotasSinInteres)-ayuda" class="inv-campo__ayuda">Vacío: usa el máximo de la tarjeta. Solo vale para tarjetas sin interés.</p>
+                            </div>
+
+                            <p class="prod-form__subtitulo">Crédito personal</p>
+                            <p class="inv-campo__ayuda">
+                                <strong>Recargo total:</strong> el porcentaje se agrega una sola vez al saldo financiado. Elegí el estado de este producto:
+                            </p>
+                            <input type="hidden" id="@(alta ? null : "prod-edit-credito-admite")" name="CreditoPersonal.AdmiteCreditoPersonal" data-cp-admite-hidden value="true" />
+                            <div class="prod-form__opciones" role="radiogroup" aria-label="Estado del crédito personal">
+                                <label class="inv-opcion">
+                                    <input type="radio" name="CreditoPersonal.Modo" value="HeredaGlobal" data-cp-modo class="inv-check" checked />
+                                    <span>
+                                        <span class="inv-opcion__titulo">Como el resto</span>
+                                        <span class="inv-campo__ayuda">Usa los planes de Configuración de Pagos. Es lo normal.</span>
+                                    </span>
+                                </label>
+                                <label class="inv-opcion">
+                                    <input type="radio" name="CreditoPersonal.Modo" value="ConfiguracionPropia" data-cp-modo class="inv-check" />
+                                    <span>
+                                        <span class="inv-opcion__titulo">Planes propios</span>
+                                        <span class="inv-campo__ayuda">Elegí qué cantidades de cuotas ofrece este producto. El recargo de cada una lo fija el plan global.</span>
+                                    </span>
+                                </label>
+                                <label class="inv-opcion">
+                                    <input type="radio" name="CreditoPersonal.Modo" value="NoDisponible" data-cp-modo class="inv-check" />
+                                    <span>
+                                        <span class="inv-opcion__titulo">No disponible</span>
+                                        <span class="inv-campo__ayuda">Este producto no se vende con crédito personal.</span>
+                                    </span>
+                                </label>
+                            </div>
+                            <div class="inv-campo" data-cp-maxcuotas-wrap>
+                                <label for="@ids.CreditoMaxCuotas" class="inv-campo__etiqueta">Máximo de cuotas del crédito personal</label>
+                                <input id="@ids.CreditoMaxCuotas" name="CreditoPersonal.MaxCuotasCredito" type="number" min="1" max="120" step="1" inputmode="numeric"
+                                       class="inv-control inv-control--corto" placeholder="Sin límite" />
+                                <span data-valmsg-for="CreditoPersonal.MaxCuotasCredito" class="inv-campo__error hidden"></span>
+                                <p class="inv-campo__ayuda">Vacío: sin límite propio; vale el del plan global.</p>
+                            </div>
+                            <div class="prod-form__cuotas" data-cp-cards-wrap>
+                                <p class="inv-campo__etiqueta">Planes de cuotas propios</p>
+                                <p class="inv-campo__ayuda">
+                                    Activá las cantidades permitidas para este producto. El recargo de cada una es el del plan global vigente
+                                    (no se cambia acá); las filas inactivas no se aplican y si no activás ninguna, vale el plan global.
+                                </p>
+                                <div id="@ids.CreditoCuotas" data-cp-cards-cont class="prod-form__tarjetas-cuotas"></div>
+                            </div>
+                        </div>
+                    </details>
+
+                    <details data-prod-seccion="caracteristicas">
+                        <summary>
+                            Descripción y características
+                            <span id="@ids.CaracteristicasCantidad" class="erp-seccion__resumen">0 cargadas</span>
+                        </summary>
+                        <!-- Sección: Características -->
+                        <div class="prod-form__plegable">
+                            <div class="inv-campo">
+                                <label for="@ids.Descripcion" class="inv-campo__etiqueta">Descripción</label>
+                                <textarea id="@ids.Descripcion" name="Descripcion" rows="3" class="inv-control"
+                                          placeholder="@(alta ? "Detalles técnicos o comerciales" : null)"></textarea>
+                            </div>
+                            <div class="inv-table-wrap prod-form__caracteristicas">
+                                <table class="inv-table">
+                                    <caption class="sr-only">Características del producto</caption>
+                                    <thead>
+                                        <tr>
+                                            <th scope="col">Característica</th>
+                                            <th scope="col">Valor</th>
+                                            <th scope="col"><span class="sr-only">Quitar</span></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="@ids.CaracteristicasCuerpo"></tbody>
+                                </table>
+                            </div>
+                            <div class="prod-form__nueva-caracteristica">
+                                <div class="inv-campo">
+                                    <label for="@ids.CaracteristicaNombre" class="inv-campo__etiqueta">Nueva característica</label>
+                                    <input id="@ids.CaracteristicaNombre" type="text" class="inv-control" placeholder="Ej: Color" />
+                                </div>
+                                <div class="inv-campo">
+                                    <label for="@ids.CaracteristicaValor" class="inv-campo__etiqueta">Valor</label>
+                                    <input id="@ids.CaracteristicaValor" type="text" class="inv-control" placeholder="Ej: Negro" />
+                                </div>
+                                <button type="button" class="inv-btn inv-btn--ghost"
+                                        data-catalogo-action="@(alta ? "product-add-caracteristica" : null)" data-prod-edit-add-caract="@(alta ? null : "")">
+                                    <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                                    Agregar
+                                </button>
+                            </div>
+                        </div>
+                    </details>
+                </section>
+            </div>
+
+            <footer class="prod-form__pie">
+                <button type="button" data-catalogo-modal-close="@(alta ? "producto" : null)" data-prod-edit-modal-close="@(alta ? null : "")"
+                        class="inv-btn inv-btn--ghost">
+                    Cancelar
+                </button>
+                <button type="submit" id="@ids.Guardar" class="inv-btn inv-btn--primary">
+                    <span class="material-symbols-outlined" aria-hidden="true">save</span>
+                    @(alta ? "Guardar producto" : "Guardar cambios")
+                </button>
+            </footer>
+        </form>
+    </div>
+</dialog>

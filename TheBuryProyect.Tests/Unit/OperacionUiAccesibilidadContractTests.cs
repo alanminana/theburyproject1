@@ -31,14 +31,16 @@ public class OperacionUiAccesibilidadContractTests
         Assert.Contains("aria-labelledby=\"tipo-toggle-label\"", view);
     }
 
+    // El alta y la edición comparten _ProductoFormulario.cshtml (A-8, 2026-12-27): la etiqueta y el control usan el mismo
+    // @ids.X, y ProductoFormularioIdsContractTests fija que en el alta son prod-create-Codigo y modal-precioCompra.
     [Fact]
     public void CatalogoCrearProducto_LabelsConFor()
     {
         var view = TheBuryProject.Tests.Infrastructure.CatalogoVista.Leer();
 
-        Assert.Contains("<label for=\"prod-create-Codigo\"", view);
-        Assert.Contains("id=\"prod-create-Codigo\"", view);
-        Assert.Contains("<label for=\"modal-precioCompra\"", view);
+        Assert.Contains("<label for=\"@ids.Codigo\"", view);
+        Assert.Contains("id=\"@ids.Codigo\"", view);
+        Assert.Contains("<label for=\"@ids.CompraConIva\"", view);
     }
 
     [Fact]
@@ -74,33 +76,24 @@ public class OperacionUiAccesibilidadContractTests
     }
 
     [Theory]
-    [InlineData("modal-precioCompraSinIva")]
-    [InlineData("modal-ivaCompraImporte")]
-    [InlineData("modal-costoRealFinal")]
-    [InlineData("modal-precioFinal")]
-    [InlineData("modal-ventaSinIva")]
-    [InlineData("modal-ivaVentaImporte")]
+    [InlineData("@ids.CompraSinIva")]
+    [InlineData("@ids.IvaCompraImporte")]
+    [InlineData("@ids.CostoReal")]
+    [InlineData("@ids.PrecioFinal")]
+    [InlineData("@ids.VentaSinIva")]
+    [InlineData("@ids.IvaVenta")]
+    [InlineData("@ids.CaracteristicaNombre")]
+    [InlineData("@ids.CaracteristicaValor")]
     [InlineData("precio-valor")]
+    // «Aumentar precios» (S-10): la categoría y la marca se eligen con etiqueta visible, ya no solo con aria-label. Los
+    // filtros del diálogo «Movimientos y costos» (mov-fecha-*, mov-page-size) se fueron con el diálogo (S-02).
+    [InlineData("precio-categoria-id")]
+    [InlineData("precio-marca-id")]
     public void Catalogo_CamposCalculadosYFiltroDePrecios_TienenLabelConFor(string id)
     {
         var view = TheBuryProject.Tests.Infrastructure.CatalogoVista.Leer();
 
         Assert.Contains($"<label for=\"{id}\"", view);
-    }
-
-    [Theory]
-    [InlineData("modal-caract-nombre")]
-    [InlineData("modal-caract-valor")]
-    [InlineData("precio-categoria-id")]
-    [InlineData("precio-marca-id")]
-    [InlineData("mov-fecha-desde")]
-    [InlineData("mov-fecha-hasta")]
-    [InlineData("mov-page-size")]
-    public void Catalogo_ControlesSinLabelVisible_TienenAriaLabel(string id)
-    {
-        var view = TheBuryProject.Tests.Infrastructure.CatalogoVista.Leer();
-
-        Assert.Matches($"id=\"{id}\" aria-label=\"[^\"]+\"", view);
     }
 
     [Fact]

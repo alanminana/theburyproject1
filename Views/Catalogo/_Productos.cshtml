@@ -131,34 +131,48 @@
 
 @* Menú único de acciones de fila. popover="auto": Escape, clic afuera y retorno de foco los resuelve el navegador.
    Cada ítem aparece solo con el permiso de su acción (B-2: el historial pide precios.view, como su consulta). *@
+@* Menú «Más» de la fila (S-12): las tareas frecuentes arriba, cada una solo con el permiso de su acción. El historial
+   de precios y los movimientos del producto están en el panel «Producto» (clic en el nombre). *@
+@{
+    var menuCambiarPrecio = User.TienePermiso("productos", "edit") && User.TienePermiso("precios", "apply");
+    var menuPrecioLista = User.TienePermiso("precios", "view") && Model.ListaPredeterminadaId.HasValue;
+    var menuAjustar = User.TienePermiso("movimientos", "create");
+}
 <div id="catalogo-row-actions-menu" class="erp-menu" popover="auto" aria-labelledby="catalogo-row-actions-title">
     <p id="catalogo-row-actions-title" class="erp-menu__titulo"></p>
+    @if (menuCambiarPrecio)
+    {
+        <button type="button" id="catalogo-menu-precio" data-prod-edit-foco="precio" class="erp-menu__item">
+            <span class="material-symbols-outlined" aria-hidden="true">sell</span> Cambiar precio
+        </button>
+    }
+    @if (menuPrecioLista)
+    {
+        <a id="catalogo-menu-precio-lista" href="#" class="erp-menu__item">
+            <span class="material-symbols-outlined" aria-hidden="true">list_alt</span> Precio en «@Model.ListaPredeterminadaNombre»
+        </a>
+    }
+    @if (menuAjustar)
+    {
+        <button type="button" id="catalogo-menu-ajustar" class="erp-menu__item">
+            <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span> Ajustar stock
+        </button>
+    }
+    @if (menuCambiarPrecio || menuPrecioLista || menuAjustar)
+    {
+        <hr />
+    }
+    @if (User.TienePermiso("movimientos", "view"))
+    {
+        <a id="catalogo-menu-movimientos" href="#" class="erp-menu__item">
+            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span> Movimientos de stock
+        </a>
+    }
     @if (User.TienePermiso("productos", "view"))
     {
         <a id="catalogo-menu-inventario" href="#" class="erp-menu__item">
             <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span> Stock y unidades
         </a>
-    }
-    @if (User.TienePermiso("movimientos", "view"))
-    {
-        <a id="catalogo-menu-movimientos" href="#" class="erp-menu__item">
-            <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span> Movimientos de stock
-        </a>
-        <button type="button" id="catalogo-menu-costos" class="erp-menu__item">
-            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span> Movimientos y costos
-        </button>
-    }
-    @if (User.TienePermiso("precios", "view"))
-    {
-        <button type="button" id="catalogo-menu-historial" data-catalogo-modal-open="historial-precio" class="erp-menu__item">
-            <span class="material-symbols-outlined" aria-hidden="true">history</span> Historial de precios
-        </button>
-        @if (Model.ListaPredeterminadaId.HasValue)
-        {
-            <a id="catalogo-menu-precio-lista" href="#" class="erp-menu__item">
-                <span class="material-symbols-outlined" aria-hidden="true">sell</span> Precio en «@Model.ListaPredeterminadaNombre»
-            </a>
-        }
     }
     @if (User.TienePermiso("ordenescompra", "create"))
     {

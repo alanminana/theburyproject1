@@ -239,8 +239,10 @@
             if (o.alCerrar) o.alCerrar();
         }
 
-        function intentarCerrar() {
-            if (!cambios) { cerrar(); return; }
+        // despues: lo que sigue solo si el panel se cerró de verdad (no si el usuario eligió «Seguir editando»).
+        function intentarCerrar(despues) {
+            var seguir = typeof despues === 'function' ? despues : null;
+            if (!cambios) { cerrar(); if (seguir) seguir(); return; }
             if (preguntando) return;
             preguntando = true;
             confirmar({
@@ -250,7 +252,9 @@
                 etiquetaConfirmar: 'Descartar'
             }).then(function (r) {
                 preguntando = false;
-                if (r.ok) cerrar();
+                if (!r.ok) return;
+                cerrar();
+                if (seguir) seguir();
             });
         }
 
@@ -285,6 +289,8 @@
             },
             cerrar: cerrar,
             intentarCerrar: intentarCerrar,
+            // Lo escrito ya se guardó (p. ej. el panel muestra el resultado): cerrar no pregunta.
+            sinCambios: function () { cambios = false; },
             estaAbierto: function () { return dialogo.open; }
         };
     }

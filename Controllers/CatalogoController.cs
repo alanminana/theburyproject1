@@ -219,9 +219,6 @@ namespace TheBuryProject.Controllers
                         filtroMovimientos.TotalAjustes = totalAjustes;
 
                         var productosParaFiltro = await _productoService.GetAllAsync();
-                        // El diálogo «Registrar ajuste» solo ofrece productos activos; el filtro incluye los dados de baja.
-                        ViewBag.ProductosActivosParaAjuste = new SelectList(
-                            productosParaFiltro.Where(p => p.Activo).OrderBy(p => p.Nombre), "Id", "Nombre");
 
                         viewModel.MovimientosPartial = new MovimientoStockListadoPartialViewModel
                         {

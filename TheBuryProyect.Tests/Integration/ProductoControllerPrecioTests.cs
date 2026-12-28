@@ -94,7 +94,7 @@ public class ProductoControllerPrecioTests : IDisposable
             HttpContext = new DefaultHttpContext
             {
                 User = new ClaimsPrincipal(new ClaimsIdentity(
-                    new[] { new Claim(ClaimTypes.Name, "operador@test.com"), new Claim("Permission", "precios.apply") },
+                    new[] { new Claim(ClaimTypes.Name, "operador@test.com"), new Claim("Permission", "precios.apply"), new Claim("Permission", "productos.edit") },
                     "TestAuth"))
             }
         };
@@ -141,6 +141,52 @@ public class ProductoControllerPrecioTests : IDisposable
         Assert.Equal(100m, doc.RootElement.GetProperty("precioBase").GetDecimal());
         Assert.False(doc.RootElement.GetProperty("tienePrecioLista").GetBoolean());
         Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty("listaPrecioActualNombre").ValueKind);
+    }
+
+    // A-3 (rediseño de Inventario, 2026-12-27): quien ve productos sin editarlos recibe precios, datos y margen, pero no los
+    // importes de costo (en la lista tampoco los ve). Quien edita los recibe: su formulario los devuelve y EditAjax los compara.
+    [Fact]
+    public async Task GetJson_SinEditarProductos_NoEntregaLosImportesDeCosto()
+    {
+        var producto = await SeedProductoConGastosAsync(precioCompra: 1000m, envio: 15m, percepciones: 10m, otros: 5m);
+        _controller.ControllerContext.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
+            new[] { new Claim(ClaimTypes.Name, "vendedor@test.com"), new Claim("Permission", "productos.view") }, "TestAuth"));
+
+        var doc = ParseJson((await _controller.GetJson(producto.Id) as JsonResult)!.Value);
+
+        Assert.False(doc.RootElement.GetProperty("veCosto").GetBoolean());
+        foreach (var campo in new[] { "precioCompra", "costoEnvio", "percepcionesCompra", "otrosCostosCompra", "precioCompraUsd", "costoEnvioUsd" })
+            Assert.Equal(JsonValueKind.Null, doc.RootElement.GetProperty(campo).ValueKind);
+        Assert.Equal(JsonValueKind.Number, doc.RootElement.GetProperty("precioVenta").ValueKind);
+        Assert.Equal(JsonValueKind.Number, doc.RootElement.GetProperty("margenPorcentaje").ValueKind);
+    }
+
+    [Fact]
+    public async Task GetJson_ConEditarProductos_EntregaLosImportesDeCosto()
+    {
+        var producto = await SeedProductoConGastosAsync(precioCompra: 1000m, envio: 15m, percepciones: 10m, otros: 5m);
+
+        var doc = ParseJson((await _controller.GetJson(producto.Id) as JsonResult)!.Value);
+
+        Assert.True(doc.RootElement.GetProperty("veCosto").GetBoolean());
+        Assert.Equal(1000m, doc.RootElement.GetProperty("precioCompra").GetDecimal());
+        Assert.Equal(15m, doc.RootElement.GetProperty("costoEnvio").GetDecimal());
+    }
+
+    // El panel muestra el precio de la lista elegida en el filtro, el mismo que la fila.
+    [Fact]
+    public async Task GetJson_ConLaListaDelFiltro_DevuelveElPrecioDeEsaLista()
+    {
+        var producto = await SeedProductoAsync(precioVenta: 100m);
+        var predeterminada = await SeedListaAsync(esPredeterminada: true, nombre: "Contado");
+        var otra = await SeedListaAsync(esPredeterminada: false, nombre: "Tarjeta");
+        await SeedPrecioListaAsync(producto.Id, predeterminada.Id, precio: 150m);
+        await SeedPrecioListaAsync(producto.Id, otra.Id, precio: 180m);
+
+        var doc = ParseJson((await _controller.GetJson(producto.Id, otra.Id) as JsonResult)!.Value);
+
+        Assert.Equal(180m, doc.RootElement.GetProperty("precioActual").GetDecimal());
+        Assert.Equal("Tarjeta", doc.RootElement.GetProperty("listaPrecioActualNombre").GetString());
     }
 
     // ─────────────────────────────────────────────────────────────
@@ -558,7 +604,8 @@ public class ProductoControllerPrecioTests : IDisposable
             {
                 new Claim(ClaimTypes.Name, "admin@test.com"),
                 new Claim("Permission", "productos.editshippingcost"),
-                new Claim("Permission", "precios.apply")
+                new Claim("Permission", "precios.apply"),
+                new Claim("Permission", "productos.edit")
             },
             "TestAuth"));
     }

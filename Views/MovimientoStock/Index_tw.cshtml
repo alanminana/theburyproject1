@@ -45,9 +45,7 @@
     @await Html.PartialAsync("_AjusteStockModal", new TheBuryProject.ViewModels.AjusteStockModalViewModel
     {
         Ajuste = new TheBuryProject.ViewModels.AjusteStockViewModel { ReturnUrl = Url.Action("Index", "MovimientoStock") },
-        ProductoBloqueado = false,
-        Productos = ViewBag.ProductosActivosParaAjuste,
-        Tipos = ViewBag.Tipos
+        ProductoBloqueado = false
     })
 }
 

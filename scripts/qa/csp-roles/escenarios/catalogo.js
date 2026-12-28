@@ -17,13 +17,13 @@ module.exports = [
       E.check('el modal de edicion abre', await E.visible(page, '#modal-editar-producto'));
       await page.waitForFunction(() => document.getElementById('prod-edit-nombre').value.length > 0);
       E.check('formulario poblado desde el JSON (nombre)', (await page.inputValue('#prod-edit-nombre')) === nombreOriginal, await page.inputValue('#prod-edit-nombre'));
-      for (const t of ['precios', 'credito', 'caracteristicas', 'stock', 'datos']) {
-        await E.click(page, `[data-prod-edit-tab="${t}"]`);
-        E.check(`solapa ${t} activa`, (await page.locator(`[data-prod-edit-tab="${t}"]`).getAttribute('aria-selected')) === 'true');
-        E.check(`panel ${t} visible`, await E.visible(page, `[data-prod-edit-panel="${t}"]`, 1500));
+      // Formulario de una sola columna (S-07): lo esencial a la vista y tres secciones plegables (details nativo).
+      for (const s of ['costos', 'cuotas', 'caracteristicas']) {
+        const seccion = `#form-editar-producto details[data-prod-seccion="${s}"]`;
+        await E.click(page, `${seccion} > summary`);
+        E.check(`seccion ${s} abierta`, await page.locator(seccion).evaluate(d => d.open));
       }
       // innerHTML: agregar una caracteristica genera una fila con inputs y boton de quitar
-      await E.click(page, '[data-prod-edit-tab="caracteristicas"]');
       await page.fill('#prod-edit-caract-nombre', 'Color CSP'); await page.fill('#prod-edit-caract-valor', 'Rojo');
       const antes = await page.locator('.prod-edit-remove-caract').count();
       await E.click(page, '[data-prod-edit-add-caract]');
@@ -31,12 +31,10 @@ module.exports = [
       await E.click(page, '.prod-edit-remove-caract >> nth=-1');
       E.check('quitar caracteristica funciona', (await page.locator('.prod-edit-remove-caract').count()) === antes);
       // calculo de precios en vivo (script externo autorizado, listeners)
-      await E.click(page, '[data-prod-edit-tab="precios"]');
       const pf0 = await page.inputValue('#prod-edit-precioFinal');
       await page.fill('#prod-edit-precioCompra', '1234'); await page.locator('#prod-edit-precioCompra').blur();
       E.check('el calculo de precios reacciona al cambio de costo', (await page.inputValue('#prod-edit-precioFinal')) !== pf0 || (await page.inputValue('#prod-edit-ivaCompraImporte')) !== '', pf0);
       // validacion fallida: nombre vacio
-      await E.click(page, '[data-prod-edit-tab="datos"]');
       await page.fill('#prod-edit-nombre', '');
       await E.click(page, '#btn-guardar-producto-edit');
       await page.waitForTimeout(700);

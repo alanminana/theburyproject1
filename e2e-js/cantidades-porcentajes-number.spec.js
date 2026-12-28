@@ -24,10 +24,10 @@ const leerCampo = (vista, marca) => {
     if (!campo) throw new Error(`No se encontró ${marca} en ${vista}`);
     return campo.replace('asp-for="Cantidad"', 'name="Cantidad"');
 };
+// La ficha de inventario tenía un tercero en línea; desde el rediseño de Inventario (2026-12-27, S-04) usa el diálogo.
 const AJUSTES_DE_STOCK = /** @type {[string, string][]} */ ([
     ['MovimientoStock/Create_tw.cshtml', 'asp-for="Cantidad"'],
     ['MovimientoStock/_AjusteStockModal.cshtml', 'id="ajuste-stock-cantidad"'],
-    ['Producto/FichaInventario.cshtml', 'id="fi-stock-cantidad"'],
 ]);
 
 const CAMPOS = `

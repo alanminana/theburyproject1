@@ -51,7 +51,7 @@ function html() {
 <script>
   window.CatalogoData = { categorias: [{ id: 1, nombre: 'Electrónica' }, { id: 2, nombre: 'Hogar' }],
                           marcas: [{ id: 10, nombre: 'Marca 10' }] };
-  window.ProductoModalTabs = { wire: function () { return { activate: function () {}, findTabForField: function () { return null; } }; } };
+  window.ProductoFormSecciones = { wire: function () { return { abrir: function () {}, mostrarCampo: function () { return false; }, mostrarErrores: function () {}, reiniciar: function () {} }; } };
   window.ProductoCreditoPersonalUI = { renderCards: function () {}, aplicarModo: function () {}, wireModo: function () {} };
 </script>
 <script src="${ORIGIN}/shared-ui.js"></script>

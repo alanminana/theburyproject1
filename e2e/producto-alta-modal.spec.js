@@ -106,8 +106,10 @@ test.describe.serial('Alta de producto desde el modal del Catálogo (P0-1)', () 
         await elegir(page, 'categoria', `Categoria alta ${SUFIJO}`, categoria.id);
         await elegir(page, 'marca', `Marca alta ${SUFIJO}`, marca.id);
 
-        await page.locator('[data-prod-create-tab="precios"]').click();
+        // Formulario de una sola columna (S-07): el costo está a la vista y el envío, las percepciones y los otros costos,
+        // en la sección plegable «Costos adicionales e IVA».
         await page.locator('#modal-precioCompra').fill('1210');
+        await page.locator('#form-nuevo-producto details[data-prod-seccion="costos"] > summary').click();
         const envioEditable = !(await page.locator('#modal-costoEnvio').evaluate(el => /** @type {HTMLInputElement} */ (el).readOnly));
         const envio = envioEditable ? 100 : 0;
         if (envioEditable) await page.locator('#modal-costoEnvio').fill(String(envio));

@@ -71,6 +71,21 @@
             setMoney(cfg.ivaVentaOut, final_ - neto);
         }
 
+        // Formulario único de producto: el aviso de precio bajo el costo queda a la vista mientras dure (S-07), y el
+        // título de «Costos adicionales e IVA» dice el costo real sin abrir la sección. El servidor también avisa al guardar.
+        var formulario = precioFinal && precioFinal.form;
+        var avisoCosto = formulario && formulario.querySelector('[data-prod-aviso-costo]');
+        var resumenCostos = formulario && formulario.querySelector('[data-prod-resumen-costos]');
+        function renderAvisos(costoReal) {
+            var final_ = toNumber(precioFinal);
+            if (avisoCosto) avisoCosto.hidden = !(costoReal > 0 && final_ > 0 && final_ < costoReal);
+            if (resumenCostos) {
+                resumenCostos.textContent = costoReal > 0
+                    ? 'Costo real $ ' + costoReal.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                    : 'Sin costo';
+            }
+        }
+
         // Sin costo cargado (0 = «Sin costo», D-15 y DEC-02) la ganancia no se conoce: los campos quedan vacíos en vez de
         // mostrar el precio entero como ganancia y un 0 % que, al cargar el costo después, llevaría el precio al costo.
         // Desde ahí manda el precio: cargar o cambiar el costo deriva la ganancia en vez de mover el precio, tecla por
@@ -124,6 +139,7 @@
             }
 
             renderDesgloseVenta();
+            renderAvisos(costoReal);
         }
 
         // Reintentos de recálculo al abrir la edición (abajo). Lo que escribe el usuario los corta: cada tecla ya

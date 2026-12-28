@@ -1,10 +1,11 @@
 /**
  * historial-precio-modal.js – Historial de cambios de precio por producto.
  * La confirmación de la reversión usa InvUI.confirmar.
+ * Desde el rediseño de Inventario (2026-12-27) el historial vive en una sección del panel «Producto»
+ * (_ProductoVer.cshtml): producto-ver-panel.js llama a cargar() al abrirla.
  */
 const HistorialPrecioModal = (() => {
     const catalogoModule = typeof CatalogoModule !== 'undefined' ? CatalogoModule : null;
-    const modal = () => document.getElementById('modal-historial-precio');
     const tbody = () => document.getElementById('historial-precio-tbody');
     const loading = () => document.getElementById('historial-precio-loading');
     const empty = () => document.getElementById('historial-precio-empty');
@@ -14,6 +15,9 @@ const HistorialPrecioModal = (() => {
     const count = () => document.getElementById('historial-precio-count');
 
     let productoIdActual = null;
+    let productoNombreActual = '';
+    // Revertir pide precios.revert: sin ese permiso la fila no ofrece el botón (el servidor lo rechazaría).
+    let permitirRevertir = true;
 
     function dispatchScrollRefresh() {
         if (catalogoModule && typeof catalogoModule.requestScrollRefresh === 'function') {
@@ -126,7 +130,7 @@ const HistorialPrecioModal = (() => {
             eventos.set(eventoId, item);
 
             let accion = null;
-            if (item.puedeRevertir) {
+            if (item.puedeRevertir && permitirRevertir) {
                 accion = el('button', 'inv-btn inv-btn--ghost inv-btn--sm', 'Revertir');
                 accion.type = 'button';
                 accion.setAttribute('data-catalogo-action', 'historial-revert');
@@ -176,8 +180,9 @@ const HistorialPrecioModal = (() => {
                 return;
             }
 
-            nombre().textContent = data.producto?.nombre || '';
-            codigo().textContent = data.producto?.codigo || '';
+            productoNombreActual = data.producto?.nombre || '';
+            if (nombre()) nombre().textContent = productoNombreActual;
+            if (codigo()) codigo().textContent = data.producto?.codigo || '';
             renderRows(data.items);
         } catch {
             hide(loading());
@@ -206,6 +211,8 @@ const HistorialPrecioModal = (() => {
                     await fetchHistorial(productoIdActual);
                 }
                 showFeedback(data.mensaje || 'Cambio de precio revertido correctamente.', 'success');
+                // El precio cambió: la lista y el panel del producto se actualizan.
+                document.dispatchEvent(new CustomEvent('inventario:precio-revertido', { detail: { productoId: productoIdActual } }));
             } else {
                 showFeedback(data.mensaje || 'No se pudo revertir el cambio.', 'error');
             }
@@ -221,7 +228,7 @@ const HistorialPrecioModal = (() => {
         const respuesta = await window.InvUI.confirmar({
             titulo: '¿Revertir este ajuste de precios?',
             datos: item
-                ? [['Producto', nombre().textContent], ['Aplicado', item.fecha],
+                ? [['Producto', productoNombreActual], ['Aplicado', item.fecha],
                     ['Precio del ajuste', fmt(item.precioNuevo)], ['Vuelve a', fmt(item.precioAnterior)]]
                 : [],
             avisos: ['Se revierte el ajuste completo: se restaura el precio anterior de todos los productos incluidos en ese ajuste, no solo de este.'],
@@ -231,37 +238,16 @@ const HistorialPrecioModal = (() => {
         if (respuesta.ok) await executeRevertir(eventoId);
     }
 
-    var _panel = null;
-    function panel() {
-        if (!_panel) {
-            _panel = window.InvUI.panelFormulario(document.getElementById('modal-historial-precio'), {
-                soloLectura: true,
-                cierres: '[data-catalogo-modal-close="historial-precio"]',
-                alCerrar: limpiar
-            });
-        }
-        return _panel;
-    }
-
-    function open(productoId) {
+    // Carga el historial en las piezas que ya están en la página (la sección del panel «Producto»).
+    // opciones.revertir: false si el usuario no tiene permiso para revertir.
+    function cargar(productoId, opciones) {
         productoIdActual = productoId;
+        productoNombreActual = '';
+        permitirRevertir = !opciones || opciones.revertir !== false;
         clearFeedback();
-        nombre().textContent = '';
-        codigo().textContent = '';
         updateCount(0);
-        panel().abrir();
-        dispatchScrollRefresh();
-        fetchHistorial(productoId);
+        return fetchHistorial(productoId);
     }
-
-    function limpiar() {
-        tbody().innerHTML = '';
-        clearFeedback();
-        productoIdActual = null;
-        updateCount(0);
-    }
-
-    function close() { panel().cerrar(); }
 
     document.addEventListener('click', function (event) {
         const revertButton = event.target.closest('[data-catalogo-action="historial-revert"]');
@@ -275,9 +261,5 @@ const HistorialPrecioModal = (() => {
         }
     });
 
-    return { open, close, revertir };
+    return { cargar, revertir };
 })();
-
-if (typeof CatalogoModule !== 'undefined' && typeof CatalogoModule.registerModalApi === 'function') {
-    CatalogoModule.registerModalApi('historial-precio', HistorialPrecioModal);
-}

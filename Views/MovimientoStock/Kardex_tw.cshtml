@@ -289,8 +289,7 @@
             StockActual = producto.StockActual,
             ReturnUrl = Url.Action("Kardex", "MovimientoStock", new { id = producto.Id })
         },
-        ProductoBloqueado = true,
-        Tipos = ViewBag.Tipos
+        ProductoBloqueado = true
     })
 }
 

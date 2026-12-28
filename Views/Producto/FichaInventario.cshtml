@@ -156,44 +156,14 @@
         }
         else if (puedeRegistrarMovimientos)
         {
-            @* Stock por cantidad: se registra sin salir de la ficha, contra el mismo endpoint que Movimientos. *@
+            @* Rediseño de Inventario (S-04): el formulario en línea repetía el diálogo «Ajustar stock» de arriba; queda uno. *@
             <div class="inv-panel">
-                <div>
-                    <h2 class="inv-panel__titulo">Registrar un movimiento de stock</h2>
-                    <p class="inv-ayuda-texto">Este producto no usa número de serie: el stock se gestiona por cantidad. El movimiento queda en el Kardex.</p>
+                <p class="inv-ayuda-texto">Este producto no usa número de serie: el stock se gestiona por cantidad. Cada cambio queda en el Kardex.</p>
+                <div class="inv-actions">
+                    <button type="button" data-ajuste-stock-open class="inv-btn inv-btn--primary">
+                        <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span> Ajustar stock
+                    </button>
                 </div>
-                <form method="post" asp-controller="MovimientoStock" asp-action="Create"
-                      data-ajuste-inline data-prevent-double-submit
-                      data-producto="@Model.Nombre" data-stock-actual="@Model.StockActual.ToString(System.Globalization.CultureInfo.InvariantCulture)">
-                    @Html.AntiForgeryToken()
-                    <input type="hidden" name="RequestId" value="@(TheBuryProject.Controllers.MovimientoStockController.RequestIdParaFormulario(TempData))" />
-                    <input type="hidden" name="ProductoId" value="@Model.ProductoId" />
-                    <input type="hidden" name="ReturnUrl"
-                           value="@Url.Action("Inventario", "Producto", new { productoId = Model.ProductoId, tab = "movimientos" })" />
-
-                    <div class="inv-campos">
-                        <div class="inv-campo">
-                            <label for="fi-stock-tipo" class="inv-campo__etiqueta">Tipo</label>
-                            <select id="fi-stock-tipo" name="Tipo" class="inv-control">
-                                <option value="@TipoMovimiento.Entrada" selected>Entrada (+ suma)</option>
-                                <option value="@TipoMovimiento.Salida">Salida (− resta)</option>
-                                <option value="@TipoMovimiento.Ajuste">Ajuste (stock exacto)</option>
-                            </select>
-                        </div>
-                        <div class="inv-campo">
-                            <label for="fi-stock-cantidad" class="inv-campo__etiqueta">Cantidad</label>
-                            <input id="fi-stock-cantidad" name="Cantidad" data-rule="monto-libre" type="number" min="0.01" step="0.01" inputmode="decimal" required class="inv-control" />
-                        </div>
-                        <div class="inv-campo inv-campo--doble">
-                            <label for="fi-stock-motivo" class="inv-campo__etiqueta">Motivo</label>
-                            <input id="fi-stock-motivo" name="Motivo" type="text" maxlength="500" required class="inv-control" placeholder="Ej.: compra a proveedor, inventario físico" />
-                        </div>
-                    </div>
-
-                    <div class="inv-actions">
-                        <button type="submit" class="inv-btn inv-btn--primary">Registrar movimiento</button>
-                    </div>
-                </form>
             </div>
         }
         else
@@ -337,8 +307,7 @@
         StockActual = Model.StockActual,
         ReturnUrl = Url.Action("Inventario", "Producto", new { productoId = Model.ProductoId, tab = "movimientos" })
     },
-    ProductoBloqueado = true,
-    Tipos = ViewBag.Tipos
+    ProductoBloqueado = true
 })
 }
 

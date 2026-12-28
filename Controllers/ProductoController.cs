@@ -231,11 +231,14 @@ namespace TheBuryProject.Controllers
 
         #region API y helpers
 
-        // Devuelve costos, precios y configuración de crédito del producto: exige productos.view
-        // (antes lo leía cualquier usuario autenticado).
+        // Devuelve precios, datos y configuración de crédito del producto: exige productos.view
+        // (antes lo leía cualquier usuario autenticado). Los importes de costo, solo a quien edita productos
+        // (productos.edit, que por alias es productos.update, el permiso que muestra el costo en la lista): son los que
+        // su formulario devuelve y EditAjax compara (decisión A-3 del rediseño de Inventario, 2026-12-27). El margen
+        // sigue a la vista, como en la lista. listaPrecioId: la lista elegida en el filtro, para que el precio sea el de la fila.
         [HttpGet]
         [PermisoRequerido(Modulo = "productos", Accion = "view")]
-        public async Task<IActionResult> GetJson(int id)
+        public async Task<IActionResult> GetJson(int id, int? listaPrecioId = null)
         {
             try
             {
@@ -243,8 +246,9 @@ namespace TheBuryProject.Controllers
                 if (producto == null) return NotFound();
 
                 var vm = _mapper.Map<ProductoViewModel>(producto);
-                var fila = await _catalogoService.ObtenerFilaAsync(id);
+                var fila = await _catalogoService.ObtenerFilaAsync(id, listaPrecioId);
                 var creditoConfig = await _productoCreditoPersonalConfigService.ObtenerAsync(id);
+                var veCosto = User.TienePermiso("productos", "edit");
 
                 return Json(new
                 {
@@ -261,15 +265,20 @@ namespace TheBuryProject.Controllers
                     marcaNombre = vm.MarcaNombre,
                     submarcaId = vm.SubmarcaId,
                     submarcaNombre = vm.SubmarcaNombre,
-                    precioCompra = vm.PrecioCompra,
-                    costoEnvio = vm.CostoEnvio,
-                    percepcionesCompra = vm.PercepcionesCompra,
-                    otrosCostosCompra = vm.OtrosCostosCompra,
+                    veCosto,
+                    precioCompra = veCosto ? vm.PrecioCompra : (decimal?)null,
+                    costoEnvio = veCosto ? vm.CostoEnvio : (decimal?)null,
+                    percepcionesCompra = veCosto ? vm.PercepcionesCompra : (decimal?)null,
+                    otrosCostosCompra = veCosto ? vm.OtrosCostosCompra : (decimal?)null,
                     precioVenta = vm.PrecioVenta,
                     // Referencias en USD (solo lectura); null en modo pesos.
                     precioVentaUsd = producto.PrecioVentaUsd,
-                    precioCompraUsd = producto.PrecioCompra > 0m ? producto.PrecioCompraUsd : null,
-                    costoEnvioUsd = producto.CostoEnvioUsd,
+                    precioCompraUsd = veCosto && producto.PrecioCompra > 0m ? producto.PrecioCompraUsd : null,
+                    costoEnvioUsd = veCosto ? producto.CostoEnvioUsd : null,
+                    // Margen sobre el costo, como la columna de la lista (visible con productos.view).
+                    margenPorcentaje = fila?.MargenPorcentaje,
+                    // Sin costo cargado el margen no dice nada: la lista muestra «Sin costo» (no revela el importe).
+                    tieneCosto = producto.PrecioCompra > 0m,
                     porcentajeIVA = vm.PorcentajeIVA,
                     porcentajeIVACompra = vm.PorcentajeIVACompra,
                     alicuotaIVAId = vm.AlicuotaIVAId,
@@ -278,6 +287,8 @@ namespace TheBuryProject.Controllers
                     stockActual = vm.StockActual,
                     stockMinimo = vm.StockMinimo,
                     activo = vm.Activo,
+                    // Dato de solo lectura en la edición y en el panel: la edición no lo cambia (ProductoService.UpdateAsync).
+                    requiereNumeroSerie = producto.RequiereNumeroSerie,
                     caracteristicas = vm.Caracteristicas.Select(c => new { id = c.Id, nombre = c.Nombre, valor = c.Valor }),
                     precioActual = fila?.PrecioActual ?? vm.PrecioVenta,
                     precioBase = fila?.PrecioBase ?? vm.PrecioVenta,
@@ -799,8 +810,6 @@ namespace TheBuryProject.Controllers
                 var movimientosVm = _mapper.Map<List<MovimientoStockViewModel>>(movimientos);
                 await CompletarDatosDeVentaAsync(movimientosVm);
                 ViewBag.Movimientos = movimientosVm;
-                // Para el modal "Registrar ajuste" embebido en esta vista (producto fijo).
-                ViewBag.Tipos = new SelectList(Enum.GetValues(typeof(TipoMovimiento)));
 
                 return View("FichaInventario", viewModel);
             }

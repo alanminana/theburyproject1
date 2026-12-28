@@ -20,21 +20,18 @@ public class ProductoCreditoPersonalUiContractTests
     private static string LeerJsEditar() =>
         File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "producto-editar-modal.js"));
 
-    private static string LeerSeccionCreditoCrear()
-    {
-        var html = LeerCatalogoIndex();
-        var inicio = html.IndexOf("<!-- Section 3: Crédito personal -->", StringComparison.Ordinal);
-        var fin = html.IndexOf("<!-- Section 4: Características -->", StringComparison.Ordinal);
-        Assert.True(inicio >= 0 && fin > inicio, "No se encontró la sección Crédito personal del modal Crear.");
-        return html[inicio..fin];
-    }
+    // Desde 2026-12-27 Crear y Editar son el mismo formulario (_ProductoFormulario.cshtml, A-8): las dos lecturas
+    // devuelven la misma sección, que se dibuja en los dos modos.
+    private static string LeerSeccionCreditoCrear() => LeerSeccionCredito();
 
-    private static string LeerSeccionCreditoEditar()
+    private static string LeerSeccionCreditoEditar() => LeerSeccionCredito();
+
+    private static string LeerSeccionCredito()
     {
         var html = LeerCatalogoIndex();
-        var inicio = html.IndexOf("<!-- Panel: Crédito personal -->", StringComparison.Ordinal);
-        var fin = html.IndexOf("<!-- Panel: Características -->", StringComparison.Ordinal);
-        Assert.True(inicio >= 0 && fin > inicio, "No se encontró el panel Crédito personal del modal Editar.");
+        var inicio = html.IndexOf("<!-- Sección: Crédito personal -->", StringComparison.Ordinal);
+        var fin = html.IndexOf("<!-- Sección: Características -->", StringComparison.Ordinal);
+        Assert.True(inicio >= 0 && fin > inicio, "No se encontró la sección Crédito personal del formulario de producto.");
         return html[inicio..fin];
     }
 

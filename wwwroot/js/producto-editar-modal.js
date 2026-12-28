@@ -7,7 +7,8 @@
     var VAL_TXT_ID = 'prod-edit-validation-text';
 
     var caractIndex = 0;
-    var _tabs = null;
+    // Secciones desplegables del formulario único (producto-form-secciones.js).
+    var _secciones = null;
     // Cada apertura del modal tiene un número de secuencia: toda respuesta asíncrona (GetJson, subcategorías,
     // submarcas) que llega con una secuencia vieja se descarta.
     var openSeq = 0;
@@ -36,11 +37,12 @@
         return _panel;
     }
 
-    function open() {
+    // foco: campo que recibe el foco al abrir ('precio' para «Cambiar precio», 'comision' desde la columna Comisión).
+    var FOCOS = { precio: 'prod-edit-precioFinal', comision: 'prod-edit-comisionPorcentaje' };
+    function open(foco) {
         panel().abrir();
-        activateTab('datos');
-        var firstInput = el('prod-edit-codigo');
-        if (firstInput) firstInput.focus();
+        var campo = el(FOCOS[foco] || 'prod-edit-nombre');
+        if (campo) campo.focus();
     }
 
     function limpiar() {
@@ -62,8 +64,12 @@
         if (pct !== null && pct !== '') ivaSelect.value = String(pct);
     }
 
+    // Producto abierto: «Ajustar stock» del formulario lo necesita después de cerrar.
+    var _actual = null;
+
     function populate(data) {
         openSeq++;
+        _actual = data;
         el('prod-edit-id').value          = data.id;
         el('prod-edit-rowversion').value  = data.rowVersion || '';
         el('prod-edit-codigo').value      = data.codigo || '';
@@ -125,6 +131,31 @@
 
         renderContextoPrecio(data);
         renderReferenciaUsd(data);
+        renderEncabezado(data);
+        abrirSeccionesConDatos(data);
+    }
+
+    // El título nombra el producto que se edita (P-12).
+    function renderEncabezado(data) {
+        var titulo = document.querySelector('#' + MODAL_ID + ' [data-prod-edit-titulo]');
+        if (titulo) titulo.textContent = data.nombre || 'producto';
+        var subtitulo = document.querySelector('#' + MODAL_ID + ' [data-prod-edit-subtitulo]');
+        if (subtitulo) subtitulo.textContent = [data.codigo, data.categoriaNombre, data.marcaNombre].filter(Boolean).join(' · ');
+        var serie = document.querySelector('#' + MODAL_ID + ' [data-prod-edit-serie]');
+        if (serie) serie.textContent = data.requiereNumeroSerie ? 'lo requiere: cada unidad tiene el suyo' : 'no lo requiere';
+        var trazabilidad = document.querySelector('#' + MODAL_ID + ' [data-prod-edit-trazabilidad]');
+        if (trazabilidad) trazabilidad.href = '/Producto/Unidades/' + encodeURIComponent(data.id) + '#trazabilidad';
+    }
+
+    // Las secciones desplegables arrancan cerradas, salvo las que ya tienen datos de este producto (S-08).
+    function abrirSeccionesConDatos(data) {
+        if (!_secciones) return;
+        _secciones.reiniciar();
+        var gastos = (Number(data.costoEnvio) || 0) + (Number(data.percepcionesCompra) || 0) + (Number(data.otrosCostosCompra) || 0);
+        if (gastos > 0) _secciones.abrir('costos');
+        var cp = data.creditoPersonal || {};
+        if (data.maxCuotasSinInteresPermitidas != null || (cp.modo && cp.modo !== 'HeredaGlobal') || cp.maxCuotasCredito != null) _secciones.abrir('cuotas');
+        if (data.descripcion || (data.caracteristicas && data.caracteristicas.length)) _secciones.abrir('caracteristicas');
     }
 
     function populateCategoriaSelect(categoriaId, subcategoriaId, subcategoriaNombre) {
@@ -348,22 +379,11 @@
         if (radios.length) window.ProductoCreditoPersonalUI.wireModo(radios, creditoPersonalElementos());
     }
 
-    // ── Solapas ─────────────────────────────────────────────────
-    // Autoridad compartida con producto-crear-modal.js (ver producto-modal-tabs.js):
-    // mismo patrón ARIA/teclado para ambos modales, cada uno con sus propios
-    // data-attribute.
+    // ── Secciones ───────────────────────────────────────────────
+    // Compartidas con producto-crear-modal.js (producto-form-secciones.js).
 
-    function initTabs() {
-        _tabs = window.ProductoModalTabs.wire({
-            root: el(FORM_ID),
-            tabAttr: 'data-prod-edit-tab',
-            panelAttr: 'data-prod-edit-panel',
-            idPrefix: 'prod-edit'
-        });
-    }
-
-    function activateTab(name) {
-        if (_tabs) _tabs.activate(name);
+    function initSecciones() {
+        if (window.ProductoFormSecciones) _secciones = window.ProductoFormSecciones.wire(el(FORM_ID));
     }
 
     // El cálculo/desglose de precios vive en producto-precio-calculo.js
@@ -432,17 +452,9 @@
 
     function handleServerErrors(errors) {
         const primero = ProductoModalFormUtils.handleServerErrors(errors, showValidation, '#' + FORM_ID);
-        jumpToFirstErrorTab(errors);
+        // Un campo con error dentro de una sección cerrada no se ve ni recibe el foco: se abre su sección.
+        if (_secciones) _secciones.mostrarErrores(errors);
         if (primero) primero.focus();
-    }
-
-    function jumpToFirstErrorTab(errors) {
-        if (!_tabs) return;
-        var fields = Object.keys(errors || {});
-        for (var i = 0; i < fields.length; i++) {
-            var tabName = _tabs.findTabForField(fields[i]);
-            if (tabName) { _tabs.activate(tabName); return; }
-        }
     }
 
     // Se usa también dentro de atributos: tiene que escapar comillas.
@@ -507,7 +519,7 @@
     }
 
     // ── Apertura ────────────────────────────────────────────────
-    function abrirPorId(id, trigger) {
+    function abrirPorId(id, trigger, foco) {
         var seqClick = ++clickSeq;
         return fetch('/Producto/GetJson/' + encodeURIComponent(id), { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
             .then(function (resp) {
@@ -517,7 +529,7 @@
             .then(function (data) {
                 if (seqClick !== clickSeq) return; // se pidió otro producto después: esta respuesta ya no aplica
                 populate(data);
-                open();
+                open(foco);
             })
             .catch(function () {
                 document.dispatchEvent(new CustomEvent('catalogo:toast', {
@@ -531,9 +543,28 @@
     function initDelegatedEvents() {
         document.addEventListener('click', async function (e) {
             // Abrir modal edit
+            // data-prod-edit-foco: «precio» desde «Cambiar precio» del menú de la fila.
             var editBtn = e.target.closest('[data-prod-edit-id]');
             if (editBtn) {
-                abrirPorId(editBtn.getAttribute('data-prod-edit-id'), editBtn);
+                abrirPorId(editBtn.getAttribute('data-prod-edit-id'), editBtn, editBtn.getAttribute('data-prod-edit-foco'));
+                return;
+            }
+
+            // La comisión se cambia en este formulario (antes tenía un diálogo propio): el valor de la columna lo abre ahí.
+            // (La fila la arma solo el servidor, con sus permisos: acá se lee el id del botón que ya trae.)
+            var comisionBtn = e.target.closest('.comision-edit-btn');
+            if (comisionBtn && comisionBtn.dataset.comisionProductoId) {
+                abrirPorId(comisionBtn.dataset.comisionProductoId, comisionBtn, 'comision');
+                return;
+            }
+
+            // «Ajustar stock»: el stock no se edita en este formulario. Se cierra (pregunta si hay cambios sin guardar)
+            // y se abre el ajuste de ese producto (ajuste-stock-modal.js).
+            if (e.target.closest('[data-prod-edit-ajustar-stock]') && _actual) {
+                var producto = { id: _actual.id, nombre: _actual.nombre, codigo: _actual.codigo, stock: _actual.stockActual };
+                panel().intentarCerrar(function () {
+                    document.dispatchEvent(new CustomEvent('inventario:ajustar-stock', { detail: producto }));
+                });
                 return;
             }
 
@@ -599,7 +630,7 @@
     }
 
     document.addEventListener('DOMContentLoaded', function () {
-        initTabs();
+        initSecciones();
         initSubmit();
         initDelegatedEvents();
         initCreditoPersonalModo();

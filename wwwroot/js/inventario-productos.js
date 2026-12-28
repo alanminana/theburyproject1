@@ -273,8 +273,9 @@
         enlace('catalogo-menu-movimientos', boton.getAttribute('data-kardex-url'));
         enlace('catalogo-menu-precio-lista', boton.getAttribute('data-precio-lista-url'));
         enlace('catalogo-menu-compra', boton.getAttribute('data-compra-url'));
-        dato('catalogo-menu-historial', { 'data-catalogo-producto-id': id });
-        dato('catalogo-menu-costos', { 'data-movimientos-producto-id': id, 'data-movimientos-producto-nombre': nombre });
+        // «Cambiar precio» abre la edición en el precio (producto-editar-modal.js escucha [data-prod-edit-id]).
+        dato('catalogo-menu-precio', { 'data-prod-edit-id': id });
+        dato('catalogo-menu-ajustar', { 'data-producto-id': id, 'data-producto-nombre': nombre });
         dato('catalogo-menu-mercadolibre', { 'data-producto-id': id, 'data-producto-nombre': nombre });
         dato('catalogo-menu-eliminar', { 'data-producto-id': id, 'data-producto-nombre': nombre, 'data-producto-codigo': boton.closest('tr').getAttribute('data-producto-codigo') || '' });
     });
@@ -287,6 +288,24 @@
         menu.hidePopover();
         if (disparador) disparador.focus({ preventScroll: true });
     }, true);
+
+    // «Ajustar stock» de la fila: el diálogo con el producto ya elegido (ajuste-stock-modal.js, S-06).
+    var botonAjustar = document.getElementById('catalogo-menu-ajustar');
+    if (botonAjustar) {
+        botonAjustar.addEventListener('click', function () {
+            var fila = disparador && disparador.closest('tr');
+            var stock = fila ? fila.getAttribute('data-stock-actual') : null;
+            // El stock de la fila se muestra al abrir; el diálogo lo vuelve a pedir al servidor enseguida.
+            document.dispatchEvent(new CustomEvent('inventario:ajustar-stock', {
+                detail: {
+                    id: Number(botonAjustar.getAttribute('data-producto-id')),
+                    nombre: botonAjustar.getAttribute('data-producto-nombre'),
+                    codigo: fila ? fila.getAttribute('data-producto-codigo') : '',
+                    stock: stock === null || stock === '' ? null : Number(stock)
+                }
+            }));
+        });
+    }
 
     // Crea un borrador (no publica): se confirma antes, porque es un envío a otro sistema (S-27).
     var botonMl = document.getElementById('catalogo-menu-mercadolibre');

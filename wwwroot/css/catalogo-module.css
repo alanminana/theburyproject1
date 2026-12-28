@@ -5,44 +5,6 @@
    ───────────────────────────────────────────────────────────── */
 
 
-/* ── Input / Select canónicos del módulo ───────────────── */
-/* catalogo-input: controles del panel de ajuste de precio base */
-.catalogo-input {
-    width: 100%;
-    padding: 0.5rem 0.75rem;
-    background-color: var(--pal-neutral-875);
-    border: 1px solid var(--pal-neutral-800);
-    border-radius: 0.5rem;
-    font-size: var(--erp-fs-lectura);
-    color: var(--pal-neutral-200);
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.catalogo-input::placeholder {
-    color: var(--erp-fg-2, var(--pal-neutral-350));
-}
-
-.catalogo-input:focus {
-    outline: none;
-    border-color: var(--pal-accent);
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pal-accent) 18%, transparent);
-}
-
-select.catalogo-input {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%2364748b'%3E%3Cpath fill-rule='evenodd' d='M5.22 8.22a.75.75 0 0 1 1.06 0L10 11.94l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 9.28a.75.75 0 0 1 0-1.06z' clip-rule='evenodd'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 0.625rem center;
-    background-size: 1.125rem;
-    padding-right: 2rem;
-    cursor: pointer;
-    appearance: none;
-}
-
-select.catalogo-input option {
-    background-color: var(--pal-neutral-875);
-    color: var(--pal-neutral-200);
-}
-
 /* Modal de condiciones de pago por producto */
 /* ── Sub-modal de detalle de medio ──────────────────────── */
 /* ── Cards de medios de pago ────────────────────────────── */
@@ -61,44 +23,6 @@ select.catalogo-input option {
     z-index: 50;
 }
 
-/* CATALOGO-PRODUCTO-MODAL-PRECIOS-01: ancho de modal y proporciones de Precios.
-   Los grids internos de abajo se implementan con CSS plano (no clases responsivas
-   de Tailwind tipo sm:/xl:) porque wwwroot/css/tailwind.css tiene dos bloques
-   @layer utilities duplicados (uno anexado tras el principal); cuando un elemento
-   combina un breakpoint bajo (sm:) declarado en el bloque tardío con uno alto
-   (xl:) declarado en el bloque temprano, el de breakpoint bajo gana por orden de
-   cascada incluso en viewports grandes (confirmado con getComputedStyle en vivo:
-   a 1440px, "sm:grid-cols-3 xl:grid-cols-1" rendereaba 3 columnas, no 1). Mismo
-   criterio ya usado en credito-module.css: CSS explícito en vez de depender de
-   las utilidades responsivas precompiladas para estos casos. */
-.catalogo-costos-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-}
-
-.catalogo-costos-grid > :nth-child(3) {
-    grid-column: 1 / -1;
-}
-
-.catalogo-ganancia-grid {
-    display: grid;
-    grid-template-columns: 2fr 3fr; /* Ganancia $ necesita más ancho que Ganancia % */
-    gap: 1rem;
-}
-
-/* Por debajo de este ancho el 40/60 vuelve a comprimir el valor en pesos
-   (confirmado en vivo a 360px: "529375,00" se cortaba); apilar evita el corte
-   sin tocar el input. */
-@media (max-width: 420px) {
-    .catalogo-ganancia-grid {
-        grid-template-columns: 1fr;
-    }
-}
-
-/* Distingue un valor derivado (no editable) de un input real: sin chrome de
-   control, borde punteado en vez de sólido, valor con más peso tipográfico.
-   No se aplica a alturas/padding-block de ningún input real (§18). */
 .catalogo-valor-calculado {
     border: 1px dashed color-mix(in srgb, var(--pal-neutral-450) 30%, transparent);
     border-radius: 0.5rem;
@@ -132,16 +56,429 @@ select.catalogo-input option {
     opacity: 0.6;
 }
 
-/* Solapas de los modales de producto: en pantallas angostas se recortan por scroll; el degradado y el
-   padding menor muestran que hay más solapas a la derecha. */
-@media (max-width: 639px) {
-    .prod-tabs-scroll {
-        padding-inline: 0.75rem;
-        mask-image: linear-gradient(to right, #000 88%, transparent);
+/* ── Formulario único de producto (_ProductoFormulario.cshtml) ─────────────
+   Rediseño de Inventario, S-07 (2026-12-27): alta y edición con el mismo diseño, sin solapas. Lo esencial arriba,
+   en una grilla que se adapta al ancho del panel (container query), y lo demás en secciones desplegables
+   (.erp-plegables, erp-legible.css). */
+.prod-form__encabezado {
+    min-width: 0;
+}
+
+.prod-form__encabezado h2 {
+    text-wrap: balance;
+}
+
+.prod-form__formulario {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+}
+
+.prod-form__cuerpo {
+    display: grid;
+    flex: 1 1 auto;
+    align-content: start;
+    gap: 1.25rem;
+    min-height: 0;
+    padding: 1.25rem 1.5rem 1.5rem;
+    overflow-y: auto;
+    container-type: inline-size;
+    font-size: var(--erp-fs-lectura);
+}
+
+.prod-form__resumen.hidden {
+    display: none;
+}
+
+.prod-form__resumen-titulo {
+    font-weight: 700;
+}
+
+.prod-form__esencial {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.prod-form__grilla {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem 1.25rem;
+}
+
+.prod-form__grupo {
+    display: grid;
+    gap: .75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--pal-neutral-800);
+}
+
+.prod-form__subtitulo {
+    font-size: var(--erp-fs-seccion);
+    font-weight: 700;
+    line-height: 1.35;
+}
+
+.prod-form__nota {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+.prod-form__nota[hidden],
+.prod-form__aviso-costo[hidden] {
+    display: none;
+}
+
+.prod-form__vacio {
+    display: none;
+}
+
+.prod-form__stock {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.prod-form__stock > .inv-control {
+    flex: 1 1 7rem;
+    max-width: 10rem;
+}
+
+.prod-form .inv-opcion {
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    min-height: var(--erp-control);
+    cursor: pointer;
+}
+
+.prod-form .inv-opcion > .inv-check {
+    flex-shrink: 0;
+    margin: .125rem 0 0;
+}
+
+.prod-form__dato {
+    display: grid;
+    gap: .25rem;
+}
+
+.prod-form__plegable {
+    display: grid;
+    gap: 1rem;
+    padding: 1rem 1.25rem 1.25rem;
+}
+
+.prod-form__opciones {
+    display: grid;
+    gap: .75rem;
+}
+
+.prod-form__cuotas {
+    display: grid;
+    gap: .5rem;
+}
+
+.prod-form__tarjetas-cuotas {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+    gap: .75rem;
+}
+
+.prod-form__nueva-caracteristica {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: .75rem;
+    align-items: end;
+}
+
+.prod-form__caracteristicas input {
+    width: 100%;
+    min-height: var(--erp-control);
+    font-size: var(--erp-fs-tabla);
+}
+
+.prod-form__pie {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: .75rem;
+    padding: .875rem 1.5rem;
+    border-top: 1px solid var(--pal-neutral-800);
+    background: var(--pal-neutral-900);
+}
+
+/* El título de cada desplegable también muestra el foco en Inventario (erp-legible.css lo limita a .erp-legible). */
+.prod-form .erp-plegables > details > summary {
+    border-radius: 0;
+}
+
+.prod-form .erp-plegables > details > summary:focus-visible {
+    outline: 2px solid var(--erp-primary);
+    outline-offset: -2px;
+}
+
+@container (width >= 36rem) {
+    .prod-form__grilla {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
-    .prod-tabs-scroll .prod-edit-tab,
-    .prod-tabs-scroll .prod-create-tab {
-        padding-inline: 0.625rem;
+    .prod-form__ancho,
+    .prod-form__ancho-2 {
+        grid-column: 1 / -1;
     }
+
+    .prod-form__opciones {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .prod-form__nueva-caracteristica {
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+    }
+}
+
+@container (width >= 52rem) {
+    .prod-form__grilla {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* Tres columnas: el código queda junto al nombre y las celdas vacías ordenan categoría y marca en filas propias. */
+    .prod-form__ancho {
+        grid-column: span 2;
+    }
+
+    .prod-form__vacio {
+        display: block;
+    }
+
+    .prod-form__grilla--precio {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .prod-form__ancho-2 {
+        grid-column: span 2;
+    }
+}
+
+/* Con poco alto (zoom o pantalla baja) el panel se desplaza entero: cabecera y pie dejan de quedar fijos (P-28). */
+@media (max-height: 560px) {
+    .prod-form .inv-drawer__panel {
+        overflow-y: auto;
+    }
+
+    .prod-form__formulario,
+    .prod-form__cuerpo {
+        flex: none;
+        overflow: visible;
+    }
+
+    /* El panel se desplaza entero, pero Guardar, Aplicar y Cancelar siguen a la vista: con una vista previa larga quedaban
+       al final de varias pantallas. */
+    .prod-form__pie {
+        position: sticky;
+        bottom: 0;
+        z-index: 1;
+    }
+}
+
+/* ── Panel «Producto», modo Ver (_ProductoVer.cshtml, S-01) ───────────────── */
+.prod-ver__contenido {
+    display: grid;
+    gap: 1.25rem;
+}
+
+.prod-ver__claves {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    gap: .75rem;
+    margin: 0;
+}
+
+.prod-ver__clave {
+    display: grid;
+    align-content: start;
+    gap: .25rem;
+    padding: .75rem 1rem;
+    border: 1px solid var(--pal-neutral-800);
+    border-radius: .5rem;
+}
+
+.prod-ver__clave dt {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-3);
+}
+
+.prod-ver__clave dd {
+    display: grid;
+    gap: .125rem;
+    margin: 0;
+    font-size: var(--erp-fs-lectura);
+    font-variant-numeric: tabular-nums;
+}
+
+.prod-ver__importe {
+    font-size: var(--erp-fs-titulo);
+    line-height: 1.2;
+}
+
+.prod-ver__nota {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-3);
+}
+
+.prod-ver__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .75rem;
+}
+
+.prod-ver__descripcion {
+    margin: 0;
+    white-space: pre-line;
+}
+
+.prod-ver .inv-datos:empty {
+    display: none;
+}
+
+.prod-ver__ficha {
+    margin: 0;
+}
+
+.prod-ver__ficha .inv-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .375rem;
+    min-height: 2.75rem;
+}
+
+/* En los paneles del producto (formulario, Ver y «Aumentar precios») el atributo hidden manda: varias clases de diseño
+   fijan display (botones, enlaces, opciones, grillas) y lo pisarían. */
+.prod-form [hidden] {
+    display: none !important;
+}
+
+/* ── «Aumentar precios» (S-10): 2 pasos y el resultado ───────────────────── */
+.aum-pasos {
+    display: flex;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+    gap: .5rem 1.5rem;
+    margin: 0;
+    padding: .75rem 1.5rem;
+    list-style: none;
+    font-size: var(--erp-fs-lectura);
+    color: var(--erp-fg-3);
+    border-bottom: 1px solid var(--pal-neutral-800);
+}
+
+.aum-pasos > li {
+    display: inline-flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.aum-pasos__numero {
+    display: inline-grid;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    font-weight: 700;
+    border: 2px solid currentColor;
+    border-radius: 50%;
+}
+
+.aum-pasos > [aria-current="step"] {
+    font-weight: 700;
+    color: var(--erp-text);
+}
+
+.aum-pasos > [aria-current="step"] .aum-pasos__numero {
+    color: var(--pal-white);
+    background: var(--pal-accent);
+    border-color: var(--pal-accent);
+}
+
+.aum-pasos__hecho .aum-pasos__numero {
+    color: var(--pal-success-300);
+}
+
+.aum-paso {
+    display: grid;
+    align-content: start;
+    gap: 1.25rem;
+}
+
+.aum-alcances,
+.aum-tipo,
+.aum-redondeo {
+    display: grid;
+    gap: .25rem;
+    border-top: 0;
+}
+
+.aum-alcances > legend,
+.aum-tipo > legend,
+.aum-redondeo > legend {
+    padding: 0;
+}
+
+/* Tipo y redondeo son opciones cortas: en fila cuando entran, así el paso 1 pide menos desplazamiento. */
+.aum-tipo,
+.aum-redondeo {
+    grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr));
+}
+
+.aum-alcance-elegir {
+    margin-inline-start: 2.25rem;
+}
+
+.aum-cuanto {
+    display: grid;
+    gap: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--pal-neutral-800);
+}
+
+.aum-cuanto > .prod-form__subtitulo {
+    margin: 0;
+}
+
+.aum-valor {
+    max-width: 12rem;
+}
+
+.aum-resumen {
+    font-weight: 700;
+}
+
+.aum-pie__volver {
+    margin-inline-end: auto;
+}
+
+/* Teléfono: la acción principal arriba y a todo el ancho; Volver y Cancelar debajo. */
+@media (max-width: 30rem) {
+    .aum-pie > :is(#precio-btn-next, #precio-btn-apply, #precio-btn-cerrar) {
+        flex: 1 1 100%;
+        order: -1;
+    }
+}
+
+/* ── Montos con signo ($ o %) dentro del campo ───────────────────────────── */
+.inv-monto {
+    position: relative;
+}
+
+.inv-monto__signo {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: .75rem;
+    display: flex;
+    align-items: center;
+    color: var(--erp-fg-3);
+    pointer-events: none;
+}
+
+.inv-monto--sufijo > .inv-monto__signo {
+    inset-inline: auto .75rem;
 }
