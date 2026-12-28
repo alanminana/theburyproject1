@@ -11,7 +11,7 @@
 @* Patrón de filtros de Ventas: búsqueda en vivo, «Más filtros (n)» con etiquetas a la vista y «Aplicar filtros». Sin JavaScript es un
    formulario GET común. Los filtros rápidos (_ProductosResultados) escriben estado, stockBajo y agotados en los campos ocultos. *@
 <div class="inv-toolbar">
-    <form id="filterForm" class="inv-filters" method="get" asp-controller="Catalogo" asp-action="Index" role="search" aria-label="Buscar y filtrar productos">
+    <form id="filterForm" class="inv-filters" method="get" asp-controller="Catalogo" asp-action="Index" role="search" aria-label="Buscar y filtrar productos" data-ayuda-ancla="inventario-buscar">
         <input type="hidden" name="orderBy" value="@Model.OrderBy" disabled="@(string.IsNullOrEmpty(Model.OrderBy))" />
         <input type="hidden" name="orderDirection" value="@Model.OrderDirection" disabled="@(string.IsNullOrEmpty(Model.OrderBy))" />
         <input type="hidden" name="stockBajo" value="true" disabled="@(!Model.StockBajo)" />

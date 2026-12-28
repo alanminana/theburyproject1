@@ -184,7 +184,7 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Productos, Alertas, Movimientos, Categorías y marcas, y Listas de precios. Ves las que tu usuario puede usar."),
                     new("#btn-crear-producto", "Nuevo producto",
                         "Carga un producto. Lo obligatorio está marcado."),
-                    new("#filterForm", "Buscar",
+                    new("[data-ayuda-ancla=\"inventario-buscar\"]", "Buscar",
                         "Escribí una parte del nombre, el código, la categoría o la marca. «Más filtros» achica la lista por categoría o marca."),
                     new("#btn-ajuste-masivo", "Aumentar precios",
                         "Sube de una vez el precio de los productos que elijas. Antes de aplicarlo ves cómo queda cada uno."),
