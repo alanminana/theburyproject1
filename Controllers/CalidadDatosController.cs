@@ -186,11 +186,15 @@ namespace TheBuryProject.Controllers
             var previa = await _correccion.ObtenerAsync(id, User.Identity?.Name, ct);
             if (previa == null)
                 return NotFound();
+            // La corrección automática con la lista oficial no viene de una planilla: vuelve a Calidad de datos.
+            var automatica = previa.Lote.SistemaOrigen == PlanillaService.OrigenCorreccionLocalidades;
             if (await _correccion.DescartarAsync(id, User.Identity?.Name, ct))
-                TempData["Success"] = "Se descartó la planilla: no se cambió ningún dato.";
+                TempData["Success"] = $"Se descartó {(automatica ? "la corrección" : "la planilla")}: no se cambió ningún dato.";
             else
                 TempData["Error"] = "Esta vista previa ya se aplicó o se descartó.";
-            return RedirectToAction(nameof(Corregir), new { Entidad = previa.Entidad });
+            return automatica
+                ? RedirectToAction(nameof(Index), new { Entidad = previa.Entidad })
+                : RedirectToAction(nameof(Corregir), new { Entidad = previa.Entidad });
         }
 
         /// <summary>Vuelve a revisar todos los registros vigentes de un maestro. No cambia datos ni estados.</summary>

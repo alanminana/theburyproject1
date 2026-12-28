@@ -172,6 +172,7 @@ public class LocalidadesOficialesHttpTests : IClassFixture<CustomWebApplicationF
         var listado = await PaginaAsync(client, "/CalidadDatos/Index?Entidad=Cliente");
         Assert.Contains("Lista oficial de localidades: 14", listado);
         Assert.Contains("Corregir localidades con la lista oficial", listado);
+        Assert.Contains("action=\"/CalidadDatos/CorregirLocalidades\"", listado);
 
         var lote = LoteDe(await PostAsync(client, "/CalidadDatos/CorregirLocalidades"));
 
@@ -232,6 +233,23 @@ public class LocalidadesOficialesHttpTests : IClassFixture<CustomWebApplicationF
     }
 
     [Fact]
+    public async Task DescartarLaCorreccion_VuelveACalidadDeDatos_SinCambiarNada()
+    {
+        await SembrarListaAsync();
+        await _factory.SeedUserWithCalidadCorregirAsync();
+        var cliente = await ClienteAsync("Locqa Descartar", "LOBOS", "Buenos Aires");
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);
+        var lote = LoteDe(await PostAsync(client, "/CalidadDatos/CorregirLocalidades"));
+
+        var respuesta = await PostAsync(client, $"/CalidadDatos/Descartar/{lote}");
+
+        Assert.Equal(HttpStatusCode.Redirect, respuesta.StatusCode);
+        Assert.Matches(@"^/CalidadDatos(/Index)?\?Entidad=Cliente$", respuesta.Headers.Location!.OriginalString);
+        Assert.Contains("Se descartó la corrección: no se cambió ningún dato.", await PaginaAsync(client, respuesta.Headers.Location.OriginalString));
+        Assert.Equal("LOBOS", await LeerAsync(db => db.Clientes.Where(c => c.Id == cliente.Id).Select(c => c.Localidad).SingleAsync()));
+    }
+
+    [Fact]
     public async Task Corregir_SinNadaParaCorregir_VuelveConElAviso_YSinPermisoSeRechaza()
     {
         await SembrarListaAsync();
@@ -243,7 +261,8 @@ public class LocalidadesOficialesHttpTests : IClassFixture<CustomWebApplicationF
 
         Assert.Equal(HttpStatusCode.BadRequest, (await PostAsync(corregir, "/CalidadDatos/CorregirLocalidades", token: "invalido")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await PostAsync(ver, "/CalidadDatos/CorregirLocalidades", token)).StatusCode);
-        Assert.DoesNotContain("Corregir localidades con la lista oficial", await PaginaAsync(ver, "/CalidadDatos/Index?Entidad=Cliente"));
+        // El botón (su formulario): el texto también aparece en la sugerencia del aviso de escritura.
+        Assert.DoesNotContain("action=\"/CalidadDatos/CorregirLocalidades\"", await PaginaAsync(ver, "/CalidadDatos/Index?Entidad=Cliente"));
     }
 
     [Fact]
@@ -260,7 +279,7 @@ public class LocalidadesOficialesHttpTests : IClassFixture<CustomWebApplicationF
 
         var listado = await PaginaAsync(client, "/CalidadDatos/Index?Entidad=Cliente");
         Assert.Contains("todavía no se descargó", listado);
-        Assert.DoesNotContain("Corregir localidades con la lista oficial", listado);
+        Assert.DoesNotContain("action=\"/CalidadDatos/CorregirLocalidades\"", listado);
 
         var respuesta = await PostAsync(client, "/CalidadDatos/CorregirLocalidades");
 
