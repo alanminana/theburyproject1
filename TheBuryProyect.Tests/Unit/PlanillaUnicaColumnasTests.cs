@@ -73,12 +73,31 @@ public class PlanillaUnicaColumnasTests
     {
         Assert.Equal(["TipoDocumento", "NumeroDocumento"], ClavesCon(EntidadMaestra.Cliente, PapelColumnaUnica.Clave));
         Assert.Equal(
-            ["Apellido", "Nombre", "Domicilio", "Localidad", "Provincia", "CodigoPostal", "Telefono", "TelefonoAlternativo", "Email",
+            ["Apellido", "Nombre", "Domicilio", "Localidad", "Provincia", "CodigoPostal", "CodigoArea", "Telefono",
+             "CodigoAreaAlternativo", "TelefonoAlternativo", "Email",
              "CondicionIva", "FechaNacimiento", "Empleador", "TelefonoLaboral", "Observaciones"],
             ClavesCon(EntidadMaestra.Cliente, PapelColumnaUnica.Editable));
         Assert.Equal(["CuilCuit"], ClavesCon(EntidadMaestra.Cliente, PapelColumnaUnica.SoloAlta));
         // El documento identifica: con Id no se cambia.
         Assert.All(PlanillaUnica.Columnas(EntidadMaestra.Cliente).Where(c => c.Papel == PapelColumnaUnica.Clave), c => Assert.False(c.Modifica));
+    }
+
+    [Fact]
+    public void Cliente_LaPlanillaDeAntesDeLasColumnasDeArea_SeSigueReconociendo()
+    {
+        // El encabezado exacto de la planilla de clientes bajada el 27/12/2026 (antes de separar el código de área).
+        const string deAntes = "Id;Tipo de documento;Número de documento;Apellido;Nombre;Domicilio;Localidad;Provincia;Código postal;Teléfono;"
+            + "Teléfono alternativo;Email;Condición frente al IVA;Fecha de nacimiento;Empleador;Teléfono laboral;Observaciones;CUIL/CUIT;"
+            + "Estado;Control (no modificar)";
+        var anterior = deAntes.Split(';');
+
+        Assert.Equal(anterior, PerfilPlanilla.Unica.EncabezadosAnteriores(EntidadMaestra.Cliente));
+        Assert.True(PerfilPlanilla.Unica.EsEncabezado(EntidadMaestra.Cliente, anterior));
+        Assert.Equal(
+            ["Código de área", "Teléfono", "Código de área alternativo", "Teléfono alternativo"],
+            PlanillaUnica.Encabezados(EntidadMaestra.Cliente).Where(e => e.StartsWith("Código de área") || e.StartsWith("Teléfono") && e != "Teléfono laboral"));
+        // Los demás maestros no sumaron columnas.
+        Assert.Null(PerfilPlanilla.Unica.EncabezadosAnteriores(EntidadMaestra.Proveedor));
     }
 
     [Fact]

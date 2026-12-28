@@ -765,6 +765,30 @@ select.field {
     font-variant-numeric: tabular-nums;
 }
 
+/* Teléfono del cliente: área angosta (hasta 4 números, mono) y número flexible en la misma fila, también a 390 px.
+   Sin maxlength: lo que no entra lo avisa la validación (telefono-cliente.js). */
+.tel-group {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+}
+
+.tel-area {
+    flex: 0 0 5.5rem;
+    width: 5.5rem;
+    text-align: center;
+    letter-spacing: 0.04em;
+}
+
+.tel-numero {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.tel-pendiente {
+    margin-top: 0.4rem;
+}
+
 /* CUIL editable por partes: XX-DNI-X. Prefijo y verificador angostos; DNI central
    flexible y no editable. En pantallas chicas no debe desbordar (no-wrap + min-width:0). */
 .cuil-group {

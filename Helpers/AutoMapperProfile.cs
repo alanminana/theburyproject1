@@ -155,11 +155,13 @@ namespace TheBuryProject.Helpers
             // =======================
             // Cliente
             // =======================
+            // El teléfono que se muestra lleva el código de área, que se guarda en su propio campo.
             CreateMap<Cliente, ClienteResumenViewModel>()
                 .ForMember(d => d.NombreCompleto, o => o.MapFrom(s =>
                     !string.IsNullOrWhiteSpace(s.NombreCompleto)
                         ? s.NombreCompleto
-                        : s.ToDisplayName()));
+                        : s.ToDisplayName()))
+                .ForMember(d => d.Telefono, o => o.MapFrom(s => TelefonoCliente.Completo(s.CodigoArea, s.Telefono)));
 
             CreateMap<Garante, ClienteResumenViewModel>()
                 .ForMember(d => d.Id, o => o.MapFrom(s => s.GaranteClienteId ?? 0))
@@ -174,7 +176,9 @@ namespace TheBuryProject.Helpers
                 .ForMember(d => d.TipoDocumento, o => o.MapFrom(s =>
                     s.GaranteCliente != null ? s.GaranteCliente.TipoDocumento : s.TipoDocumento))
                 .ForMember(d => d.Telefono, o => o.MapFrom(s =>
-                    s.GaranteCliente != null ? s.GaranteCliente.Telefono : s.Telefono ?? string.Empty))
+                    s.GaranteCliente != null
+                        ? TelefonoCliente.Completo(s.GaranteCliente.CodigoArea, s.GaranteCliente.Telefono)
+                        : s.Telefono ?? string.Empty))
                 .ForMember(d => d.Email, o => o.MapFrom(s => s.GaranteCliente != null ? s.GaranteCliente.Email : null))
                 .ForMember(d => d.Domicilio, o => o.MapFrom(s => s.GaranteCliente != null ? s.GaranteCliente.Domicilio : s.Domicilio))
                 .ForMember(d => d.PuntajeRiesgo, o => o.MapFrom(s => s.GaranteCliente != null ? s.GaranteCliente.PuntajeRiesgo :
@@ -274,7 +278,9 @@ namespace TheBuryProject.Helpers
                     src.Cliente != null ? $"{src.Cliente.Apellido}, {src.Cliente.Nombre}" : src.NombreClienteLibre ?? string.Empty))
                 .ForMember(dest => dest.ClienteDocumento, opt => opt.MapFrom(src => src.Cliente != null ? src.Cliente.NumeroDocumento : src.DniClienteLibre ?? string.Empty))
                 .ForMember(dest => dest.ClienteTipoDocumento, opt => opt.MapFrom(src => src.Cliente != null ? src.Cliente.TipoDocumento : src.TipoDocumentoClienteLibre))
-                .ForMember(dest => dest.ClienteTelefono, opt => opt.MapFrom(src => src.Cliente != null ? src.Cliente.Telefono : src.TelefonoClienteLibre))
+                .ForMember(dest => dest.ClienteTelefono, opt => opt.MapFrom(src => src.Cliente != null
+                    ? TelefonoCliente.Completo(src.Cliente.CodigoArea, src.Cliente.Telefono)
+                    : src.TelefonoClienteLibre))
                 .ForMember(dest => dest.ClienteDomicilio, opt => opt.MapFrom(src => src.Cliente != null ? src.Cliente.Domicilio : null))
                 .ForMember(dest => dest.ClienteLocalidad, opt => opt.MapFrom(src => src.Cliente != null ? src.Cliente.Localidad : null))
                 .ForMember(dest => dest.ClienteProvincia, opt => opt.MapFrom(src => src.Cliente != null ? src.Cliente.Provincia : null))

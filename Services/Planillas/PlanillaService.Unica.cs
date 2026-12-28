@@ -163,13 +163,20 @@ namespace TheBuryProject.Services.Planillas
             var encabezado = hoja.Filas[0].Celdas.Select(c => c.Trim()).ToList();
             var esperado = PlanillaUnica.Encabezados(entidad);
             // La planilla de las filas para corregir trae una columna más al final, que no se lee.
-            var conCorregir = encabezado.Count == esperado.Count + 1 && encabezado[^1] == AltasPlanilla.EncabezadoCorregir;
-            if (!(conCorregir ? encabezado.Take(esperado.Count) : encabezado).SequenceEqual(esperado, StringComparer.Ordinal))
+            bool ConCorregir(IReadOnlyList<string> columnas) =>
+                encabezado.Count == columnas.Count + 1 && encabezado[^1] == AltasPlanilla.EncabezadoCorregir;
+            bool Coincide(IReadOnlyList<string> columnas) =>
+                (ConCorregir(columnas) ? encabezado.Take(columnas.Count) : encabezado).SequenceEqual(columnas, StringComparer.Ordinal);
+            // Una planilla bajada antes de sumarse columnas (los códigos de área del cliente) se sube igual: sin esas celdas.
+            var anterior = perfil.EncabezadosAnteriores(entidad);
+            var deAntes = anterior != null && !Coincide(esperado) && Coincide(anterior);
+            var conCorregir = ConCorregir(deAntes ? anterior! : esperado);
+            if (!deAntes && !Coincide(esperado))
                 return (null, OtraPlanillaUnica(entidad, encabezado)
                     ?? "Las columnas no coinciden con la planilla. Bajala de nuevo en el paso 1 y no agregues, quites ni muevas "
                        + "columnas (guardala como libro de Excel o como CSV separado por punto y coma).");
 
-            var datos = hoja.Filas.Skip(1).ToList();
+            var datos = hoja.Filas.Skip(1).Select(f => deAntes ? AlEncabezadoActual(f, anterior!, esperado) : f).ToList();
             if (datos.Count == 0)
                 return (null, "La planilla no tiene filas: escribí un registro por fila, desde la fila 2.");
             if (datos.Count > MaximoFilas)
@@ -178,7 +185,8 @@ namespace TheBuryProject.Services.Planillas
             List<FilaUnica> filas;
             try
             {
-                filas = await InterpretarUnicaAsync(entidad, datos, hoja.Ansi, conCorregir, permisos, Usuario(usuario), ct);
+                filas = await InterpretarUnicaAsync(entidad, datos, hoja.Ansi, conCorregir, permisos, Usuario(usuario),
+                    deAntes ? perfil.CamposAnteriores(entidad) : null, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -221,8 +229,7 @@ namespace TheBuryProject.Services.Planillas
                 : encabezado;
             foreach (var otra in PlanillaUnica.Entidades)
             {
-                var deAntes = (PerfilPlanilla.Datos.Entidades.Contains(otra)
-                               && encabezado.SequenceEqual(PerfilPlanilla.Datos.Encabezados(otra), StringComparer.Ordinal))
+                var deAntes = (PerfilPlanilla.Datos.Entidades.Contains(otra) && PerfilPlanilla.Datos.EsEncabezado(otra, encabezado))
                               || sinCorregir.SequenceEqual(AltasPlanilla.Encabezados(otra), StringComparer.Ordinal);
                 if (deAntes)
                     return otra == entidad
@@ -230,7 +237,7 @@ namespace TheBuryProject.Services.Planillas
                         : $"Es la planilla de antes, de {PluralMinuscula(otra)}: bajá la nueva desde {PlanillasUi.DondeSeImporta(otra)}.";
             }
             foreach (var otra in PlanillaUnica.Entidades.Where(e => e != entidad))
-                if (sinCorregir.SequenceEqual(PlanillaUnica.Encabezados(otra), StringComparer.Ordinal))
+                if (PerfilPlanilla.Unica.EsEncabezado(otra, sinCorregir))
                     return $"Esta planilla es de {PluralMinuscula(otra)}: subila desde {PerfilPlanilla.Unica.DondeSeSube(otra)}.";
             return OtraPlanilla(PerfilPlanilla.Unica, entidad, encabezado);
         }
@@ -249,7 +256,7 @@ namespace TheBuryProject.Services.Planillas
         /// </summary>
         private async Task<List<FilaUnica>> InterpretarUnicaAsync(
             EntidadMaestra entidad, IReadOnlyList<FilaPlanilla> datos, bool ansi, bool conCorregir, PermisosPlanillaUnica permisos,
-            string usuario, CancellationToken ct)
+            string usuario, IReadOnlyList<CampoCorreccion>? camposAnteriores, CancellationToken ct)
         {
             var perfil = PerfilPlanilla.Unica;
             var columnas = PlanillaUnica.Columnas(entidad);
@@ -279,6 +286,8 @@ namespace TheBuryProject.Services.Planillas
             foreach (var fila in modifican.Where(f => f.PorClave))
                 if (actuales.TryGetValue(fila.Id!.Value, out var actual))
                     fila.Version = Huella(campos, actual);
+            if (camposAnteriores != null)
+                ActualizarVersionAnterior(modifican, actuales, camposAnteriores, campos);
             var ctx = new ContextoCorreccion();
             await plantilla.CargarContextoAsync(_db, ctx, ct);
             var refs = await ReferenciasAltaAsync(entidad, ct);

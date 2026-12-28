@@ -116,6 +116,32 @@ namespace TheBuryProject.Services.Planillas
             return encabezados;
         }
 
+        /// <summary>
+        /// Columnas editables de una planilla bajada antes de sumarse <see cref="PlantillaCorreccion.ColumnasNuevas"/> (las de hoy sin
+        /// ellas), o null si el maestro no sumó columnas. Con ellas se controla la firma de esa planilla.
+        /// </summary>
+        public IReadOnlyList<CampoCorreccion>? CamposAnteriores(EntidadMaestra entidad)
+        {
+            var nuevas = PlantillaCorreccion.De(entidad).ColumnasNuevas;
+            var campos = Campos(entidad);
+            return campos.Any(c => nuevas.Contains(c.Clave)) ? campos.Where(c => !nuevas.Contains(c.Clave)).ToList() : null;
+        }
+
+        /// <summary>Encabezado exacto de la planilla bajada antes de sumarse columnas (el de hoy sin ellas), o null.</summary>
+        public IReadOnlyList<string>? EncabezadosAnteriores(EntidadMaestra entidad)
+        {
+            if (CamposAnteriores(entidad) == null)
+                return null;
+            var nuevas = PlantillaCorreccion.De(entidad).ColumnasNuevas;
+            var quitar = Campos(entidad).Where(c => nuevas.Contains(c.Clave)).Select(c => c.Encabezado).ToHashSet(StringComparer.Ordinal);
+            return Encabezados(entidad).Where(e => !quitar.Contains(e)).ToList();
+        }
+
+        /// <summary>Si el encabezado es el de esta planilla del maestro, la de hoy o la bajada antes de sumarse columnas.</summary>
+        public bool EsEncabezado(EntidadMaestra entidad, IReadOnlyList<string> encabezado) =>
+            encabezado.SequenceEqual(Encabezados(entidad), StringComparer.Ordinal)
+            || (EncabezadosAnteriores(entidad) is { } anterior && encabezado.SequenceEqual(anterior, StringComparer.Ordinal));
+
         /// <summary>Columnas con el nombre del registro (para ubicar una fila con error aunque el registro no se encuentre).</summary>
         public IReadOnlyList<string> ColumnasNombre(EntidadMaestra entidad) => Modo == ModoPlanilla.Calidad
             ? [CalidadDatosUi.Singular(entidad)]

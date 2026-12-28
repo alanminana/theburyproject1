@@ -84,6 +84,26 @@ public class ClienteDatosContractualesServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Actualizar_GuardaElCodigoDeArea_YElTelefonoDeSeisNumeros()
+    {
+        var cliente = await SeedAsync();
+        var datos = Completo(cliente);
+        datos.CodigoArea = "2271";
+        datos.Telefono = "555123";
+
+        var resultado = await _service.ActualizarAsync(datos);
+
+        Assert.True(resultado.Exito, string.Join(" ", resultado.Errores));
+        var estado = await _service.ObtenerAsync(cliente.Id);
+        Assert.Equal("2271", estado!.Datos.CodigoArea);
+        Assert.Equal("555123", estado.Datos.Telefono);
+
+        datos.CodigoArea = "";
+        Assert.True((await _service.ActualizarAsync(datos)).Exito);
+        Assert.Null((await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == cliente.Id)).CodigoArea);
+    }
+
+    [Fact]
     public async Task Actualizar_CampoObligatorioVacio_NoGuarda()
     {
         var cliente = await SeedAsync();

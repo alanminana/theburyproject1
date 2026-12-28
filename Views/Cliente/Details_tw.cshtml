@@ -1251,8 +1251,8 @@ else
             <section class="card card-pad">
                 <h2 class="font-semibold text-white mb-3 flex items-center gap-2"><span class="material-symbols-outlined" style="color:var(--erp-fg-2, var(--pal-neutral-350));font-size:20px">call</span>Contacto</h2>
                 <dl class="kv kv--fields">
-                    <div class="kv-row"><dt>Teléfono</dt><dd>@Dash(c.Telefono)</dd></div>
-                    <div class="kv-row"><dt>Teléfono alternativo</dt><dd>@Dash(c.TelefonoAlternativo)</dd></div>
+                    <div class="kv-row"><dt>Teléfono</dt><dd>@Dash(TelefonoCliente.Completo(c.CodigoArea, c.Telefono)) @if (TelefonoCliente.AreaPendiente(c.CodigoArea, c.Telefono)) { <span class="badge-erp badge-erp-warning ml-1">Área pendiente</span> }</dd></div>
+                    <div class="kv-row"><dt>Teléfono alternativo</dt><dd>@Dash(TelefonoCliente.Completo(c.CodigoAreaAlternativo, c.TelefonoAlternativo)) @if (TelefonoCliente.AreaPendiente(c.CodigoAreaAlternativo, c.TelefonoAlternativo)) { <span class="badge-erp badge-erp-warning ml-1">Área pendiente</span> }</dd></div>
                     <div class="kv-row"><dt>Email</dt><dd>@Dash(c.Email)</dd></div>
                     <div class="kv-row"><dt>Domicilio</dt><dd>@Dash(c.Domicilio)</dd></div>
                     <div class="kv-row"><dt>Localidad</dt><dd>@Dash(c.Localidad)</dd></div>

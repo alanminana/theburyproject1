@@ -39,7 +39,7 @@ public class CalidadDatosRevalidacionTests : IDisposable
         TipoDocumento = "DNI",
         NumeroDocumento = (30_000_000 + Interlocked.Increment(ref _seq)).ToString(),
         Apellido = "Perez", Nombre = "Ana",
-        Domicilio = domicilio!, Localidad = "Ciudad", Telefono = "02226 401234",
+        Domicilio = domicilio!, Localidad = "Ciudad", CodigoArea = "2226", Telefono = "401234",
         CondicionIva = CondicionIvaCliente.ConsumidorFinal,
     };
 

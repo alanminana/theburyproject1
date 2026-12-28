@@ -54,6 +54,7 @@
   "reportes-ui4.spec.js": 7,
   "scroll-affordance-fade.spec.js": 3,
   "sin-internet.spec.js": 2,
+  "telefono-cliente.spec.js": 7,
   "ticket-panel-fechas.spec.js": 3,
   "usuarios-lote-filtrado.spec.js": 3,
   "usuarios-ui4.spec.js": 17,

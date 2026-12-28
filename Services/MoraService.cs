@@ -880,6 +880,7 @@ namespace TheBuryProject.Services
                         ClienteNombre = a.Cliente!.Apellido + ", " + a.Cliente.Nombre,
                         ClienteTipoDocumento = a.Cliente.TipoDocumento,
                         ClienteDocumento = a.Cliente.NumeroDocumento,
+                        ClienteCodigoArea = a.Cliente.CodigoArea,
                         ClienteTelefono = a.Cliente.Telefono,
                         ClienteEmail = a.Cliente.Email,
                         a.CreditoId,
@@ -895,14 +896,14 @@ namespace TheBuryProject.Services
 
                 // Agrupar por cliente en memoria con nombre ya calculado
                 var clientesData = alertasRaw
-                    .GroupBy(a => new { a.ClienteId, a.ClienteNombre, a.ClienteTipoDocumento, a.ClienteDocumento, a.ClienteTelefono, a.ClienteEmail })
+                    .GroupBy(a => new { a.ClienteId, a.ClienteNombre, a.ClienteTipoDocumento, a.ClienteDocumento, a.ClienteCodigoArea, a.ClienteTelefono, a.ClienteEmail })
                     .Select(g => new
                     {
                         ClienteId = g.Key.ClienteId,
                         // Igual que ToDisplayName(): "Apellido, Nombre - {tipo}: {documento}".
                         Nombre = g.Key.ClienteNombre + ClienteFormatting.SufijoDocumento(g.Key.ClienteTipoDocumento, g.Key.ClienteDocumento),
                         Documento = g.Key.ClienteDocumento,
-                        Telefono = g.Key.ClienteTelefono,
+                        Telefono = TelefonoCliente.Completo(g.Key.ClienteCodigoArea, g.Key.ClienteTelefono),
                         Email = g.Key.ClienteEmail,
                         CreditosConMora = g.Select(a => a.CreditoId).Distinct().Count(),
                         CuotasVencidas = g.Sum(a => a.CuotasVencidas),
@@ -1103,7 +1104,7 @@ namespace TheBuryProject.Services
                     ClienteId = clienteId,
                     NombreCliente = cliente.ToDisplayName(),
                     DocumentoCliente = cliente.NumeroDocumento ?? "",
-                    Telefono = cliente.Telefono,
+                    Telefono = TelefonoCliente.Completo(cliente.CodigoArea, cliente.Telefono),
                     TelefonoLaboral = cliente.TelefonoLaboral,
                     Email = cliente.Email,
                     Direccion = cliente.Direccion,

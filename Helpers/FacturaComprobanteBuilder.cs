@@ -102,7 +102,9 @@ namespace TheBuryProject.Helpers
                     Nombre = venta.Cliente?.ToDisplayName() ?? venta.NombreClienteLibre ?? string.Empty,
                     Documento = venta.Cliente?.NumeroDocumento ?? venta.DniClienteLibre ?? string.Empty,
                     TipoDocumento = venta.Cliente != null ? venta.Cliente.TipoDocumento : venta.TipoDocumentoClienteLibre,
-                    Telefono = venta.Cliente?.Telefono ?? venta.TelefonoClienteLibre,
+                    Telefono = venta.Cliente != null
+                        ? TelefonoCliente.Completo(venta.Cliente.CodigoArea, venta.Cliente.Telefono)
+                        : venta.TelefonoClienteLibre,
                     Domicilio = venta.Cliente?.Domicilio
                 },
                 Lineas = lineas,

@@ -64,6 +64,12 @@ public class ClienteCamposValidacionHttpTests : IClassFixture<CustomWebApplicati
         return JsonDocument.Parse(await resp.Content.ReadAsStringAsync()).RootElement.GetProperty("success").GetBoolean();
     }
 
+    private async Task<Models.Entities.Cliente> LeerClienteAsync(string dni)
+    {
+        await using var ctx = await NuevoContextoAsync();
+        return await ctx.Clientes.AsNoTracking().SingleAsync(c => c.NumeroDocumento == dni);
+    }
+
     private async Task<int> ClientesConDniAsync(string dni)
     {
         await using var ctx = await NuevoContextoAsync();
@@ -94,6 +100,28 @@ public class ClienteCamposValidacionHttpTests : IClassFixture<CustomWebApplicati
 
         Assert.True(await CrearAsync(form));
         Assert.Equal(1, await ClientesConDniAsync(dni));
+    }
+
+    // El área va aparte y el servidor no le suma reglas (el formato lo ayuda el navegador): un dato viejo mal escrito se sigue
+    // pudiendo guardar y lo marca Calidad de datos. El número, sin el área, desde 6 números.
+    [Theory]
+    [InlineData("2271", "555123")]
+    [InlineData("000", "555123")]
+    [InlineData("02226", "15551234")]
+    [InlineData("", "1555512345")]
+    [InlineData("", "000 405678")]      // formato de antes: el 000 dentro del número
+    [InlineData("", "02226-15551234")]  // formato de antes: área y número juntos, con guion
+    public async Task Alta_ConCodigoDeArea_SeAcepta_YLoGuardaTalCual(string area, string numero)
+    {
+        var dni = NuevoDni();
+        var form = FormCliente(dni);
+        form["CodigoArea"] = area;
+        form["Telefono"] = numero;
+
+        Assert.True(await CrearAsync(form));
+        var guardado = await LeerClienteAsync(dni);
+        Assert.Equal(area.Length == 0 ? null : area, guardado.CodigoArea);
+        Assert.Equal(numero, guardado.Telefono);
     }
 
     [Fact]

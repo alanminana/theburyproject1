@@ -37,6 +37,16 @@ public class ValoresProvisionalesTests
         Assert.Equal(esperado, ValoresProvisionales.TieneAreaProvisional(telefono));
 
     [Theory]
+    [InlineData("000", true)]
+    [InlineData(" 000 ", true)]
+    [InlineData("0", false)]
+    [InlineData("0000", false)]
+    [InlineData("0221", false)]
+    [InlineData(null, false)]
+    public void EsCodigoAreaProvisional(string? area, bool esperado) =>
+        Assert.Equal(esperado, ValoresProvisionales.EsCodigoAreaProvisional(area));
+
+    [Theory]
     [InlineData("00000000000", "pendiente")]
     [InlineData("30714421095", "30-71442109-5")]
     [InlineData("123", "123")]

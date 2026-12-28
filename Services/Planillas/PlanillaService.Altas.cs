@@ -1048,6 +1048,9 @@ namespace TheBuryProject.Services.Planillas
             }
         }
 
+        private static string? SinSeparadores(string? numero) =>
+            numero == null ? null : TelefonoCliente.QuitarSeparadores(numero) is { Length: > 0 } limpio ? limpio : null;
+
         private static ClienteViewModel InterpretarCliente(
             FilaAlta fila, Func<string, string> celda, Func<string, string?> opcional, Action<string, string> error,
             Action<string, string> aviso, OpcionesAlta opciones, bool activo)
@@ -1065,8 +1068,12 @@ namespace TheBuryProject.Services.Planillas
                 Localidad = opcional("Localidad"),
                 Provincia = opcional("Provincia"),
                 CodigoPostal = opcional("CodigoPostal"),
-                Telefono = opcional("Telefono"),
-                TelefonoAlternativo = opcional("TelefonoAlternativo"),
+                // El código de área va en su columna (solo la planilla única la tiene) y se guarda tal cual; al número se le quitan
+                // los espacios y los guiones, nada más.
+                CodigoArea = SinSeparadores(opcional("CodigoArea")),
+                Telefono = SinSeparadores(opcional("Telefono")),
+                CodigoAreaAlternativo = SinSeparadores(opcional("CodigoAreaAlternativo")),
+                TelefonoAlternativo = SinSeparadores(opcional("TelefonoAlternativo")),
                 Email = opcional("Email"),
                 Observaciones = opcional("Observaciones"),
                 // Planilla única; «Dar de alta» no tiene esas columnas y se leen vacías.

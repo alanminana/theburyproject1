@@ -33,18 +33,28 @@ El catálogo está en código (`Services/CalidadDatos/CatalogoReglasCalidad.cs`)
 - **Advertencia:** el dato parece incorrecto.
 - **Informativa:** solo para revisar.
 
+Los teléfonos del cliente (principal y alternativo) se revisan cada uno por separado, con el código de área en su propio campo
+(desde el 2026-12-28). Un teléfono con el área y el número vacíos solo da `CLI-TEL-FALTANTE` si es el principal. `CLI-TEL-INVALIDO`
+se retiró: lo reemplazan las reglas por campo, y las que quedaban abiertas se resuelven en la próxima revisión.
+
 | Código | Entidad | Gravedad | Qué detecta | Qué impide |
 |---|---|---|---|---|
 | `CLI-DOM-PROVISIONAL` | Cliente | Bloqueante | Domicilio «SIN DOMICILIO» | Facturación, contrato, pagaré y envío |
 | `CLI-IVA-PENDIENTE` | Cliente | Bloqueante | Condición frente al IVA pendiente de determinar | Facturación |
 | `CLI-LOC-FALTANTE` | Cliente | Pendiente | Falta la localidad | — |
 | `CLI-TEL-FALTANTE` | Cliente | Pendiente | Falta el teléfono | — |
-| `CLI-TEL-AREA-PROVISIONAL` | Cliente | Pendiente | Teléfono con código de área 000 | Mensajería |
+| `CLI-TEL-AREA-PROVISIONAL` | Cliente | Pendiente | Código de área 000, o sin código de área y el número empieza con 000 (formato de antes de separar el área) | Mensajería |
+| `CLI-TEL-AREA-FALTANTE` | Cliente | Pendiente | Hay número y falta el código de área | — |
+| `CLI-TEL-NUMERO-FALTANTE` | Cliente | Pendiente | Hay código de área y falta el número | — |
 | `CLI-PROV-DESCONOCIDA` | Cliente | Advertencia | Provincia que no es una de las 24 oficiales ni un nombre equivalente («CABA», «Capital Federal», «Bs As», «Tierra del Fuego») | — |
 | `CLI-LOC-ESCRITURA` | Cliente | Informativa | La localidad está en la lista oficial, pero escrita distinto: mayúsculas, tildes o una abreviatura («GRAL», «PTE»). Solo con la lista descargada | — |
 | `CLI-LOC-NO-OFICIAL` | Cliente | Advertencia | La localidad no figura así en la lista oficial: es un partido («Monte»), está en otra provincia, no aparece o coincide con más de una. Solo con la lista descargada para esa provincia | — |
 | `CLI-CP-INVALIDO` | Cliente | Advertencia | Código postal con formato inválido | — |
-| `CLI-TEL-INVALIDO` | Cliente | Advertencia | Teléfono con formato inválido | — |
+| `CLI-TEL-AREA-CARACTERES` | Cliente | Advertencia | El código de área tiene algo que no es un número | — |
+| `CLI-TEL-AREA-LONGITUD` | Cliente | Advertencia | El código de área no tiene entre 2 y 4 números | — |
+| `CLI-TEL-CARACTERES` | Cliente | Advertencia | El teléfono tiene algo que no es número, espacio ni guion | — |
+| `CLI-TEL-SEPARADORES` | Cliente | Informativa | El teléfono tiene espacios o guiones guardados | — |
+| `CLI-TEL-LONGITUD` | Cliente | Advertencia | Sin espacios ni guiones, el teléfono no tiene entre 6 y 10 números (va sin el código de área) | — |
 | `CLI-EMAIL-INVALIDO` | Cliente | Advertencia | Email con formato inválido | — |
 | `CLI-DOC-INVALIDO` | Cliente | Advertencia | Número que no cumple el formato de su tipo de documento | — |
 | `CLI-DOC-POSIBLE-DUPLICADO` | Cliente | Advertencia | Otro cliente con el mismo número de persona | — |
@@ -168,7 +178,7 @@ La planilla de corrección usa el formato común de las planillas del ERP (el mi
 
 | Entidad | Columnas | Permiso del maestro |
 |---|---|---|
-| Cliente | Domicilio, Localidad, Provincia, Código postal, Teléfono, Teléfono alternativo, Email, Condición frente al IVA | `clientes.edit` |
+| Cliente | Domicilio, Localidad, Provincia, Código postal, Código de área, Teléfono, Código de área alternativo, Teléfono alternativo, Email, Condición frente al IVA | `clientes.edit` |
 | Proveedor | CUIT, Razón social, Teléfono, Email, Dirección, Ciudad, Provincia, Código postal, Contacto | `proveedores.update` |
 | Producto | Compra con IVA, Precio de venta (los dos con `precios.apply`), Subcategoría (código), Código de barras | `productos.update` |
 | Categoría | Nombre, Descripción | `categorias.update` |
@@ -181,7 +191,18 @@ Las demás columnas son de referencia: código, nombre y «Qué falta o hay que 
 **Lo que la planilla de corrección nunca hace:**
 - tocar `Activo`, límites ni puntaje de crédito, saldos o permisos;
 - crear registros;
-- aceptar como corrección un valor provisional: `SIN DOMICILIO`, el CUIT 00000000000, el código de área 000 o «pendiente de determinar».
+- aceptar como corrección un valor provisional: `SIN DOMICILIO`, el CUIT 00000000000 o «pendiente de determinar».
+
+**Teléfono del cliente:**
+- el código de área se guarda tal cual: con el `000` y los ceros de adelante, sin pasarlo a número ni completarlo;
+- el `000` sí se acepta en «Código de área» si estaba vacío o ya era `000` (todavía no se sabe); no reemplaza un área real;
+- al número solo se le quitan los espacios y los guiones: se conserva el 15 y ningún dígito se agrega ni se quita;
+- un número que empieza con `000` se rechaza: el `000` va en la columna del código de área;
+- nunca se deduce el área de la localidad ni del número;
+- un `0221` guardado y un `221` en la planilla (Excel quita el cero) no son un cambio;
+- la misma regla puede estar en los dos teléfonos: la lista, el aviso del cliente, la lista descargada y la vista previa dicen
+  «En el teléfono principal» o «En el teléfono alternativo», y la vista previa muestra como resuelto el que se corrige aunque el
+  otro siga pendiente.
 
 Esto vale solo para esta planilla de Calidad de datos, que se aplica fila por fila. «Importar planilla», en «Importar / Exportar» de cada listado (Q-43; antes «Subir planilla»), es otra: crea registros, cambia el «Estado», acepta los valores provisionales al crear y se aplica toda junta o nada ([docs/planillas/README.md](../planillas/README.md)). Lo que crea con un provisional, Calidad de datos lo marca al guardar, como cualquier otro alta.
 

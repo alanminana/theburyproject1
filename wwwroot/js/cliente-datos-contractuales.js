@@ -14,6 +14,10 @@
     const btnGuardar = dialog.querySelector('[data-cdc-save]');
     const btnCancelar = dialog.querySelector('[data-cdc-cancel]');
     const campos = ['Nombre', 'Apellido', 'TipoDocumento', 'NumeroDocumento', 'Domicilio', 'Localidad', 'Telefono'];
+    // Se completan pero no son obligatorios (el servidor no los pide para el contrato).
+    const opcionales = ['CodigoArea'];
+    // Área y número: lo que el usuario cambia se controla antes de enviar (telefono-cliente.js); lo guardado sin tocar, no.
+    const telefono = window.TheBury && window.TheBury.telefonoCliente;
 
     let resolver = null;
     let guardado = false;
@@ -63,8 +67,15 @@
 
         form.elements.ClienteId.value = String(clienteId);
         if (data) {
-            campos.forEach((nombre) => { campo(nombre).value = data.datos[nombre.charAt(0).toLowerCase() + nombre.slice(1)] ?? ''; });
+            // defaultValue = lo guardado: así telefono-cliente.js distingue lo que el usuario cambió.
+            campos.concat(opcionales).forEach((nombre) => {
+                const valor = data.datos[nombre.charAt(0).toLowerCase() + nombre.slice(1)] ?? '';
+                const el = campo(nombre);
+                if (el.tagName === 'INPUT') el.defaultValue = valor;
+                el.value = valor;
+            });
             marcarFaltantes(data.faltantes || []);
+            if (telefono) telefono.actualizarAvisoPendiente(campo('CodigoArea'));
 
             // El documento es la identidad del cliente: sólo se completa si falta (el servidor también lo respeta).
             const documentoCargado = !(data.faltantes || []).some((n) => n === 'TipoDocumento' || n === 'NumeroDocumento');
@@ -85,6 +96,21 @@
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (btnGuardar.disabled) return;
+
+        if (telefono) {
+            const area = campo('CodigoArea');
+            const numero = campo('Telefono');
+            const malArea = telefono.errores(area, null).length > 0;
+            const malNumero = telefono.errores(null, numero).length > 0;
+            area.setAttribute('aria-invalid', String(malArea));
+            if (malNumero) numero.setAttribute('aria-invalid', 'true');
+            if (malArea || malNumero) {
+                mostrarErrores(telefono.errores(area, numero));
+                (malArea ? area : numero).focus();
+                return;
+            }
+        }
+
         btnGuardar.disabled = true;
         mostrarErrores([]);
 

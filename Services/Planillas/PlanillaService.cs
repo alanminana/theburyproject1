@@ -166,12 +166,15 @@ namespace TheBuryProject.Services.Planillas
 
             var encabezado = hoja.Filas[0].Celdas.Select(c => c.Trim()).ToList();
             var esperado = perfil.Encabezados(entidad);
-            if (!encabezado.SequenceEqual(esperado, StringComparer.Ordinal))
+            // Una planilla bajada antes de sumarse columnas (los códigos de área del cliente) se sube igual: sin esas celdas.
+            var anterior = perfil.EncabezadosAnteriores(entidad);
+            var deAntes = anterior != null && encabezado.SequenceEqual(anterior, StringComparer.Ordinal);
+            if (!deAntes && !encabezado.SequenceEqual(esperado, StringComparer.Ordinal))
                 return (null, OtraPlanilla(perfil, entidad, encabezado)
                     ?? "Las columnas no coinciden con la planilla descargada. Descargala de nuevo y no agregues, quites ni muevas columnas "
                        + "(guardala como libro de Excel o como CSV separado por punto y coma).");
 
-            var datos = hoja.Filas.Skip(1).ToList();
+            var datos = hoja.Filas.Skip(1).Select(f => deAntes ? AlEncabezadoActual(f, anterior!, esperado) : f).ToList();
             if (datos.Count == 0)
                 return (null, "La planilla no tiene filas.");
             if (datos.Count > MaximoFilas)
@@ -187,6 +190,8 @@ namespace TheBuryProject.Services.Planillas
 
             var ids = filasLeidas.Where(f => f.Id != null).Select(f => f.Id!.Value).Distinct().ToList();
             var actuales = await CargarAsync(plantilla, ids, ct);
+            if (deAntes)
+                ActualizarVersionAnterior(filasLeidas, actuales, perfil.CamposAnteriores(entidad)!, campos);
             var desde = perfil.Encabezados(entidad).Count - campos.Count - 1;
             InterpretarModificaciones(perfil, entidad, plantilla, campos, Enumerable.Range(desde, campos.Count).ToList(), ctx, filasLeidas,
                 actuales, hoja.Ansi, permisos);
@@ -353,6 +358,7 @@ namespace TheBuryProject.Services.Planillas
         /// </summary>
         private static bool EsProvisional(EntidadMaestra entidad, string clave, string valor) => (entidad, clave) switch
         {
+            (EntidadMaestra.Cliente, "CodigoArea" or "CodigoAreaAlternativo") => ValoresProvisionales.EsCodigoAreaProvisional(valor),
             (EntidadMaestra.Proveedor, "Cuit") => ValoresProvisionales.EsCuitProvisional(PlantillaCorreccion.Digitos(valor)),
             (EntidadMaestra.Cliente, "Domicilio") => ValoresProvisionales.EsDomicilioProvisional(valor),
             (EntidadMaestra.Cliente, "CondicionIva") =>
@@ -368,7 +374,7 @@ namespace TheBuryProject.Services.Planillas
             foreach (var otroPerfil in PerfilPlanilla.Todos)
                 foreach (var otra in otroPerfil.Entidades)
                 {
-                    if ((otroPerfil == perfil && otra == entidad) || !encabezado.SequenceEqual(otroPerfil.Encabezados(otra), StringComparer.Ordinal))
+                    if ((otroPerfil == perfil && otra == entidad) || !otroPerfil.EsEncabezado(otra, encabezado))
                         continue;
                     if (otroPerfil == perfil && perfil.Modo == ModoPlanilla.Calidad)
                         return $"Esta planilla es de {CalidadDatosUi.Plural(otra).ToLowerInvariant()}: subila desde la pestaña {CalidadDatosUi.Plural(otra)}.";
@@ -400,13 +406,13 @@ namespace TheBuryProject.Services.Planillas
             {
                 var lista = await _db.InconsistenciasDatos.AsNoTracking()
                     .Where(i => i.EntidadTipo == entidad && i.Estado == EstadoInconsistencia.Abierta && tanda.Contains(i.EntidadId))
-                    .Select(i => new { i.EntidadId, i.Regla })
+                    .Select(i => new { i.EntidadId, i.Regla, i.Campo })
                     .ToListAsync(ct);
                 foreach (var i in lista)
                 {
                     if (!abiertas.TryGetValue(i.EntidadId, out var reglas))
                         abiertas[i.EntidadId] = reglas = new HashSet<string>(StringComparer.Ordinal);
-                    reglas.Add(i.Regla);
+                    reglas.Add(CatalogoReglasCalidad.Clave(i.Regla, i.Campo));
                 }
             }
 
@@ -417,9 +423,9 @@ namespace TheBuryProject.Services.Planillas
                 var actual = actuales[fila.Id!.Value];
                 var antes = perfil.Modo == ModoPlanilla.Calidad
                     ? abiertas.GetValueOrDefault(actual.Id) ?? []
-                    : plantilla.Evaluar(actual.Entidad, evaluacion).Select(h => h.Regla).ToHashSet(StringComparer.Ordinal);
+                    : plantilla.Evaluar(actual.Entidad, evaluacion).Select(h => CatalogoReglasCalidad.Clave(h.Regla, h.Campo)).ToHashSet(StringComparer.Ordinal);
                 plantilla.Asignar(actual.Entidad, fila.Cambios, ctx);
-                var despues = plantilla.Evaluar(actual.Entidad, evaluacion).Select(h => h.Regla).ToHashSet(StringComparer.Ordinal);
+                var despues = plantilla.Evaluar(actual.Entidad, evaluacion).Select(h => CatalogoReglasCalidad.Clave(h.Regla, h.Campo)).ToHashSet(StringComparer.Ordinal);
                 fila.Resuelve.AddRange(antes.Where(r => !despues.Contains(r)).Order(StringComparer.Ordinal));
                 fila.Aparece.AddRange(despues.Where(r => !antes.Contains(r)).Order(StringComparer.Ordinal));
             }
@@ -762,6 +768,42 @@ namespace TheBuryProject.Services.Planillas
             fila.Id = id;
             fila.Version = version;
             return fila;
+        }
+
+        /// <summary>
+        /// Una fila de una planilla bajada antes de sumarse columnas, en las posiciones del encabezado de hoy: las columnas nuevas
+        /// quedan vacías (no cambian nada) y lo que sobra a la derecha se conserva (la columna para corregir o una celda de más).
+        /// </summary>
+        private static FilaPlanilla AlEncabezadoActual(FilaPlanilla fila, IReadOnlyList<string> anterior, IReadOnlyList<string> actual)
+        {
+            var celdas = new List<string>(actual.Count + Math.Max(0, fila.Celdas.Length - anterior.Count));
+            var k = 0;
+            foreach (var encabezado in actual)
+            {
+                if (k < anterior.Count && anterior[k] == encabezado)
+                {
+                    celdas.Add(k < fila.Celdas.Length ? fila.Celdas[k] : string.Empty);
+                    k++;
+                }
+                else
+                    celdas.Add(string.Empty);
+            }
+            celdas.AddRange(fila.Celdas.Skip(anterior.Count));
+            return fila with { Celdas = celdas.ToArray() };
+        }
+
+        /// <summary>
+        /// La firma de una fila bajada antes de sumarse columnas lleva la huella de las columnas que tenía. Si coincide con el registro
+        /// de hoy, la fila sigue valiendo y pasa a llevar la huella de las columnas de hoy, que es la que se controla al aplicar.
+        /// </summary>
+        private static void ActualizarVersionAnterior(
+            IEnumerable<FilaLeida> filas, IReadOnlyDictionary<int, RegistroCorregible> actuales,
+            IReadOnlyList<CampoCorreccion> anteriores, IReadOnlyList<CampoCorreccion> campos)
+        {
+            foreach (var fila in filas)
+                if (fila.Id is { } id && !fila.PorClave && fila.Version.Length > 0 && actuales.TryGetValue(id, out var actual)
+                    && Huella(anteriores, actual).AsSpan().SequenceEqual(fila.Version))
+                    fila.Version = Huella(campos, actual);
         }
 
         private string Firmar(PerfilPlanilla perfil, EntidadMaestra entidad, IReadOnlyList<CampoCorreccion> campos, RegistroCorregible registro) =>

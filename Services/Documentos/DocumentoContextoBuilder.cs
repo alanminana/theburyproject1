@@ -181,7 +181,7 @@ namespace TheBuryProject.Services.Documentos
             ctx.Set("cliente.direccionCompleta", c == null ? null : DireccionCompleta(c.Domicilio, c.Localidad, c.CodigoPostal));
             ctx.Set("cliente.localidad", c?.Localidad);
             ctx.Set("cliente.codigoPostal", c?.CodigoPostal);
-            ctx.Set("cliente.telefono", c?.Telefono);
+            ctx.Set("cliente.telefono", c == null ? null : TelefonoCliente.Completo(c.CodigoArea, c.Telefono));
             ctx.Set("cliente.email", c?.Email);
             ctx.Set("cliente.codigo", c == null ? null : FormatoArgentino.Codigo(c.Id));
             // La condición es la del cliente (DEC-12); la de la empresa solo queda para un documento sin cliente.

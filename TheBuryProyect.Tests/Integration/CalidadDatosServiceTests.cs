@@ -40,7 +40,7 @@ public class CalidadDatosServiceTests : IDisposable
         TipoDocumento = "DNI",
         NumeroDocumento = (31_000_000 + Interlocked.Increment(ref _seq)).ToString(),
         Apellido = apellido, Nombre = "Ana",
-        Domicilio = domicilio!, Localidad = "Ciudad", Telefono = "02226 401234",
+        Domicilio = domicilio!, Localidad = "Ciudad", CodigoArea = "2226", Telefono = "401234",
         CondicionIva = CondicionIvaCliente.ConsumidorFinal,
     };
 
@@ -55,6 +55,7 @@ public class CalidadDatosServiceTests : IDisposable
     public async Task Listar_AgrupaPorRegistro_DeLoMasGraveALoMasLeve_YCuentaRegistrosPorMaestro()
     {
         var dosProblemas = NuevoCliente("Acosta", ValoresProvisionales.DomicilioCliente);
+        dosProblemas.CodigoArea = null;
         dosProblemas.Telefono = "";
         await GuardarAsync(dosProblemas);
         await GuardarAsync(NuevoCliente("Benitez", ValoresProvisionales.DomicilioCliente));

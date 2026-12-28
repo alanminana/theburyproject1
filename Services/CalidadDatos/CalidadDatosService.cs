@@ -194,8 +194,10 @@ namespace TheBuryProject.Services.CalidadDatos
                 regla?.Descripcion ?? i.Detalle ?? i.Regla,
                 regla?.AccionSugerida,
                 regla?.Restringe,
-                // El detalle guardado agrega información solo cuando difiere de la descripción de la regla.
-                string.Equals(i.Detalle, regla?.Descripcion, StringComparison.Ordinal) ? null : i.Detalle,
+                // El detalle guardado agrega información solo cuando difiere de la descripción de la regla; en un teléfono
+                // del cliente dice cuál de los dos es (la misma regla puede estar en los dos).
+                (string.Equals(i.Detalle, regla?.Descripcion, StringComparison.Ordinal) ? null : i.Detalle)
+                    ?? Helpers.TelefonoCliente.Donde(i.Regla, i.Campo),
                 i.DetectadaEn,
                 i.ResueltaEn);
         }
