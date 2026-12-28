@@ -9,20 +9,33 @@
             <table class="erp-tabla erp-listado__tabla planilla-tabla">
                 <thead>
                     <tr>
-                        <th scope="col">Dato</th>
-                        <th scope="col">Está escrito</th>
-                        <th scope="col">Queda</th>
+                        <th scope="col" data-card="title">Dato</th>
+                        <th scope="col">Está escrito → queda</th>
                         <th scope="col" class="erp-tabla__num">Clientes</th>
                     </tr>
                 </thead>
                 <tbody>
+                    @* En teléfono, el dato y la cantidad arriba y el cambio debajo (planillas.css, data-col). *@
                     @foreach (var g in Model.Grupos)
                     {
                         <tr>
-                            <td>@g.Campo</td>
-                            <td><span class="planilla-cambios__antes">@(string.IsNullOrEmpty(g.Antes) ? "(vacío)" : g.Antes)</span></td>
-                            <td class="font-semibold">@g.Despues</td>
-                            <td class="erp-tabla__num">@g.Cantidad.ToString("N0")</td>
+                            <td data-col="numero" class="font-semibold">@g.Campo</td>
+                            <td data-col="problemas">
+                                @if (string.IsNullOrEmpty(g.Antes))
+                                {
+                                    <span class="sr-only">estaba vacía, se carga</span>
+                                    <span class="planilla-cambios__antes" aria-hidden="true">(vacío)</span>
+                                }
+                                else
+                                {
+                                    <span class="sr-only">está escrito</span>
+                                    <span class="planilla-cambios__antes">@g.Antes</span>
+                                    <span class="sr-only">y queda</span>
+                                }
+                                <span aria-hidden="true">→</span>
+                                <span class="font-semibold">@g.Despues</span>
+                            </td>
+                            <td data-col="clave" class="erp-tabla__num">@g.Cantidad.ToString("N0")<span class="sm:hidden"> @(g.Cantidad == 1 ? "cliente" : "clientes")</span></td>
                         </tr>
                     }
                 </tbody>

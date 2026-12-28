@@ -17,6 +17,7 @@
     var CANTIDAD = 10;
     var MARGEN = 8;
     var ALTO_MAXIMO = 320;
+    var ANCHO_MINIMO = 288;
     var conPopover = typeof HTMLElement !== 'undefined' && Object.prototype.hasOwnProperty.call(HTMLElement.prototype, 'popover');
     var estados = new WeakMap();
     var contador = 0;
@@ -228,7 +229,8 @@
         var techo = vv ? vv.offsetTop : 0;
         var piso = vv ? vv.offsetTop + vv.height : window.innerHeight;
         var anchoVentana = document.documentElement.clientWidth || window.innerWidth;
-        var ancho = Math.min(Math.max(r.width, 240), anchoVentana - 2 * MARGEN);
+        // Un campo angosto (envío del cotizador) no parte en tres renglones los nombres largos.
+        var ancho = Math.min(Math.max(r.width, ANCHO_MINIMO), anchoVentana - 2 * MARGEN);
         var capa = estado.capa;
         capa.style.width = ancho + 'px';
         capa.style.left = Math.min(Math.max(MARGEN, r.left), anchoVentana - ancho - MARGEN) + 'px';

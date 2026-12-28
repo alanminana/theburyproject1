@@ -65,12 +65,11 @@ namespace TheBuryProject.Services.Planillas
                     var cliente = (Cliente)actual.Entidad;
                     var identificacion = catalogo.Identificar(cliente.Localidad, cliente.Provincia);
                     var cambios = CambiosUbicacion(actual, identificacion, porClave, plantilla, ctx);
+                    // También cuenta el que solo recibe la provincia oficial («Capital Federal») con una localidad que no coincide.
+                    if (MotivoRevision(identificacion) is { } motivo)
+                        paraRevisar[motivo] = paraRevisar.GetValueOrDefault(motivo) + 1;
                     if (cambios.Count == 0)
-                    {
-                        if (MotivoRevision(identificacion) is { } motivo)
-                            paraRevisar[motivo] = paraRevisar.GetValueOrDefault(motivo) + 1;
                         continue;
-                    }
                     if (filas.Count == MaximoFilas)
                     {
                         pendientes++;

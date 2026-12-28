@@ -165,6 +165,7 @@ public class LocalidadesOficialesHttpTests : IClassFixture<CustomWebApplicationF
         var sinProvincia = await ClienteAsync("Locqa Sinprov", "LOBOS", null);
         var partido = await ClienteAsync("Locqa Partido", "MONTE", "Buenos Aires");
         var bien = await ClienteAsync("Locqa Bien", "San Miguel del Monte", "Buenos Aires");
+        var otraProvincia = await ClienteAsync("Locqa Otraprov", "Lanús Este", "Capital Federal");
         var antes = await LeerAsync(db => db.Clientes.AsNoTracking().SingleAsync(c => c.Id == escritura.Id));
         using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CalidadCorregirUserId);
 
@@ -181,6 +182,9 @@ public class LocalidadesOficialesHttpTests : IClassFixture<CustomWebApplicationF
         Assert.Contains("SAN MIGUEL DEL MONTE", previa);
         Assert.Contains("para revisar a mano", previa);
         Assert.Contains("Escriben un partido o departamento en lugar de la localidad", previa);
+        // Recibe el nombre oficial de su provincia, pero la localidad sigue para revisar: cuenta entre las de revisar a mano.
+        Assert.Contains("Quedan 2 clientes para revisar a mano", previa);
+        Assert.Contains("La localidad figura en otra provincia", previa);
         Assert.DoesNotContain("Volver a las planillas", previa);
         Assert.Equal("SAN MIGUEL DEL MONTE", await LeerAsync(db => db.Clientes.Where(c => c.Id == escritura.Id).Select(c => c.Localidad).SingleAsync()));
         var registrado = await LeerAsync(db => db.ImportacionLotes.Include(l => l.Items).SingleAsync(l => l.Id == lote));
@@ -196,6 +200,7 @@ public class LocalidadesOficialesHttpTests : IClassFixture<CustomWebApplicationF
         Assert.Equal(("Lobos", "Buenos Aires"), (clientes[sinProvincia.Id].Localidad, clientes[sinProvincia.Id].Provincia));
         Assert.Equal(("MONTE", "Buenos Aires"), (clientes[partido.Id].Localidad, clientes[partido.Id].Provincia));
         Assert.Equal(("San Miguel del Monte", "Buenos Aires"), (clientes[bien.Id].Localidad, clientes[bien.Id].Provincia));
+        Assert.Equal(("Lanús Este", "Ciudad Autónoma de Buenos Aires"), (clientes[otraProvincia.Id].Localidad, clientes[otraProvincia.Id].Provincia));
 
         // Solo cambian localidad y provincia: el aviso de «datos desactualizados» no se apaga por la corrección.
         var despues = clientes[escritura.Id];
