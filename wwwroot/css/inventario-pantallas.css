@@ -860,8 +860,11 @@
         background: linear-gradient(var(--inv-fila-tinte), var(--inv-fila-tinte)), var(--pal-neutral-875);
     }
 
+    /* min-width y no width: con otra columna al 100 % la tabla ignora el ancho de las demás. Producto queda fija a 3.25rem: si la
+       selección fuera más angosta, Producto se correría sobre la columna siguiente. */
     .inv-table--productos [data-col="seleccion"] {
         left: 0;
+        min-width: 3.25rem;
     }
 
     .inv-table--productos [data-col="producto"] {
@@ -876,7 +879,7 @@
 
     /* Producto con un ancho elegido (su borde o el panel «Columnas»): toma ese ancho, los datos quedan pegados a él y el espacio
        que sobra va a la columna de acciones, cuyos botones siguen contra el borde derecho. Sin ancho elegido, Producto ocupa el
-       resto (.inv-cell-producto). */
+       resto (.inv-cell-producto). Sin la línea de las acciones fijas: al final de los datos parecería una columna vacía. */
     .inv-table--productos:has(> thead th[data-col="producto"][data-col-ajustada]) .inv-cell-producto {
         width: auto;
     }
@@ -888,6 +891,7 @@
     .inv-table--productos:has(> thead th[data-col="producto"][data-col-ajustada]) [data-col="acciones"] {
         width: 100%;
         text-align: end;
+        box-shadow: none;
     }
 
     .inv-table--productos [data-col-oculta] {

@@ -60,7 +60,7 @@ function resultados({ usd = false, filas = 2 } = {}) {
         + '<td class="inv-col-actions" data-col="acciones"><button type="button" class="inv-icon-btn" aria-label="Más acciones">…</button></td></tr>';
     return '<div class="inv-results__tools"><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm erp-columnas-abrir" popovertarget="catalogo-columnas" data-columnas-abrir hidden>Columnas</button></div>'
         + `<div class="inv-table-wrap"><table class="inv-table inv-table--productos inv-table--con-equivalente" data-moneda-principal="${usd ? 'USD' : 'ARS'}">`
-        + `<thead><tr><th scope="col" class="inv-col-check" data-col="seleccion"></th><th scope="col" data-col="producto">Producto</th>${encabezados}`
+        + `<thead><tr><th scope="col" class="inv-col-check" data-col="seleccion"></th><th scope="col" data-col="producto">Producto<span class="erp-col-borde" data-col-borde aria-hidden="true"></span></th>${encabezados}`
         + '<th scope="col" class="inv-col-actions" data-col="acciones"></th></tr></thead>'
         + `<tbody id="productos-tbody">${Array.from({ length: filas }, (_, i) => fila(i + 1)).join('')}</tbody></table></div>`;
 }
@@ -71,8 +71,13 @@ function panel(usd) {
     const items = ordenServidor(usd).map((c) => `<li class="erp-columnas__item" data-col="${c.clave}" data-titulo="${c.titulo}" data-defecto="${c.visible ? 'visible' : 'oculta'}" data-par="${c.par || ''}">`
         + `<label class="erp-columnas__nombre"><input type="checkbox" class="inv-check" data-columna-ver${c.visible ? ' checked' : ''}><span>${c.titulo}</span></label>`
         + `<span class="erp-columnas__botones">${botones(c)}</span></li>`).join('');
+    // Producto: columna principal, siempre primera; solo cambia su ancho.
+    const principal = '<li class="erp-columnas__item" data-col-fija="producto" data-titulo="Producto">'
+        + '<label class="erp-columnas__nombre"><input type="checkbox" checked disabled><span>Producto</span></label><span class="erp-columnas__botones">'
+        + '<button type="button" class="btn-erp-icon" disabled aria-label="Subir Producto">S</button><button type="button" class="btn-erp-icon" disabled aria-label="Bajar Producto">B</button>'
+        + '<button type="button" class="btn-erp-icon" data-columna-ancho="-1" aria-label="Achicar Producto">A</button><button type="button" class="btn-erp-icon" data-columna-ancho="1" aria-label="Agrandar Producto">A</button></span></li>';
     return `<div id="catalogo-columnas" class="erp-menu erp-columnas" popover="auto" data-erp-columnas data-columnas-pantalla="inventario:productos" data-columnas-usuario="${USUARIO}" data-columnas-tabla="#productos-resultados .inv-table--productos" data-columnas-evento="inventario:resultados">`
-        + `<ol class="erp-columnas__lista" data-columnas-lista>${items}</ol><p class="sr-only" role="status" data-columnas-estado></p>`
+        + `<ol class="erp-columnas__lista" data-columnas-lista>${principal}${items}</ol><p class="sr-only" role="status" data-columnas-estado></p>`
         + '<button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" data-columnas-restablecer>Restablecer</button></div>';
 }
 
@@ -244,6 +249,47 @@ test('el ancho elegido es un mínimo: agrandar suma, achicar no recorta y Restab
     expect(await guardado(page)).toBeNull();
     expect(Math.abs(await ancho(page, 'margen') - natural)).toBeLessThanOrEqual(1);
     expect(await encabezado(page)).toEqual(POR_DEFECTO);
+});
+
+test('Producto: su ancho se elige con el borde o el panel, los datos quedan pegados y lo que sobra va a las acciones', async ({ page }) => {
+    const errores = await preparar(page, { ancho: 1600 });
+    const lleno = await ancho(page, 'producto');
+    const encabezadoProducto = '.inv-table--productos thead th[data-col="producto"]';
+
+    // Mouse: el borde lo angosta en vivo.
+    await page.hover(encabezadoProducto);
+    const borde = await page.locator(`${encabezadoProducto} [data-col-borde]`).boundingBox();
+    await page.mouse.move(borde.x + borde.width / 2, borde.y + borde.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(borde.x + borde.width / 2 - 400, borde.y + borde.height / 2, { steps: 8 });
+    await page.mouse.up();
+    const elegido = (await guardado(page)).anchos.producto;
+    expect(Math.abs(elegido - (lleno - 400))).toBeLessThanOrEqual(2);
+    expect(Math.abs(await ancho(page, 'producto') - elegido)).toBeLessThanOrEqual(1);
+
+    // Stock queda pegado a Producto y los botones de la fila siguen contra el borde derecho de la tabla.
+    const [producto, stock] = await Promise.all(['producto', 'stock'].map((k) => page.locator(`.inv-table--productos thead th[data-col="${k}"]`).boundingBox()));
+    expect(Math.abs(stock.x - (producto.x + producto.width))).toBeLessThanOrEqual(1);
+    const tabla = await page.locator('.inv-table--productos').boundingBox();
+    const boton = await page.locator('#productos-tbody tr:first-child [data-col="acciones"] button').boundingBox();
+    expect(tabla.x + tabla.width - (boton.x + boton.width)).toBeLessThanOrEqual(16);
+
+    // Teclado: en el panel va primero, no se mueve, y «Achicar» lo angosta un paso.
+    await page.getByRole('button', { name: 'Columnas' }).click();
+    await expect(page.locator('#catalogo-columnas li').first()).toHaveAttribute('data-col-fija', 'producto');
+    await expect(page.getByRole('button', { name: 'Subir Producto' })).toBeDisabled();
+    await page.getByRole('button', { name: 'Achicar Producto' }).click();
+    await expect(estado(page)).toHaveText(`Producto: ${elegido - 48} píxeles de ancho.`);
+    await page.keyboard.press('Escape');
+
+    // Al recargar se conserva; el doble clic en el borde lo devuelve a ocupar el resto.
+    await page.reload();
+    expect(Math.abs(await ancho(page, 'producto') - (elegido - 48))).toBeLessThanOrEqual(1);
+    await page.hover(encabezadoProducto);
+    await page.locator(`${encabezadoProducto} [data-col-borde]`).dblclick();
+    await expect(estado(page)).toHaveText('Producto: ancho automático.');
+    expect(Math.abs(await ancho(page, 'producto') - lleno)).toBeLessThanOrEqual(1);
+    expect(errores).toEqual([]);
 });
 
 test('arrastrar un encabezado con el mouse lo mueve con marca de destino; Escape cancela', async ({ page }) => {
