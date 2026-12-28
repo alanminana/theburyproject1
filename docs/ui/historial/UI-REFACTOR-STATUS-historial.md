@@ -5084,3 +5084,21 @@ se probó en Windows (clon) y en Linux con el SDK 10 (clon, `git archive` y sin 
 
 **Pendiente.** La aceptación del propietario y un lector de pantalla real. La pantalla de ingreso sigue diciendo «Sistema v1.0»,
 un texto fijo que no es la versión: queda fuera de este pedido.
+
+## Inventario / Productos — el ancho de Producto se puede elegir (2026-12-28)
+
+Acotada sobre la pantalla aceptada el mismo día, por pedido del propietario con una captura a unos 2000 px: «no puedo ajustar el tamaño de las columnas y no puedo acercar Stock a Producto». Producto ocupaba todo el espacio libre, no tenía borde para arrastrar ni lugar en el panel, y las demás columnas solo se podían ensanchar. Rama `task/columnas-producto`.
+
+**Qué cambió.**
+- **Producto tiene ancho elegible:** con el borde de su encabezado (mouse o lápiz) o con «Achicar» y «Agrandar» en «Columnas», donde va primera y no se mueve ni se oculta. Se angosta hasta 15rem. El doble clic en el borde y «Restablecer» la devuelven a ocupar el resto. Se guarda con las demás columnas.
+- **Con un ancho elegido**, Stock y los importes quedan pegados al nombre y el espacio que sobra queda antes de «Editar» y «Más», que siguen contra el borde derecho, sin la línea de separación de las acciones fijas. Sin ancho elegido, la tabla queda como estaba.
+- **Componente compartido** (`erp-tabla-columnas`): la columna principal es opcional (`PanelColumnas.Principal`). Ninguna otra pantalla la usa todavía.
+- **Defecto previo corregido:** Producto estaba fija a 3.25rem del borde y la selección mide 2.75rem: se corría 8 px sobre la columna siguiente. Ahora las dos usan 2.75rem.
+
+**Validación.** Previsualización temporal de la rama, a 2000, 1366 y 390 px, con el mouse y con el teclado. Las pruebas del componente (`e2e-js/erp-tabla-columnas.spec.js`, con una prueba nueva) y `CatalogoColumnasHttpTests`.
+
+**OK del propietario** sobre la previsualización temporal de la rama (2026-12-28).
+
+**Pendiente.**
+- Un ancho elegido en una pantalla grande se conserva en una más chica del mismo navegador: si no entra, la tabla se desplaza de costado, como con las demás columnas.
+- El lector de pantalla real, como en el resto de Inventario.
