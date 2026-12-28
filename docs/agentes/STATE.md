@@ -118,6 +118,12 @@ Todo lo de esta página es **punto en el tiempo**: re-verificar contra Git/GitHu
     baja lo filtrado en la planilla que se vuelve a subir (sin el permiso de importar, la lista para consultar); importar, precios y
     stock contado son ventanas del listado; las vistas previas siguen y vuelven al listado. `Planillas/Index`, `Precios` y `Stock`
     solo redirigen. Detalle en el historial de STATUS («Importar / Exportar desde el listado»). Falta la aceptación del propietario.
+    Fusionada por #459 (`5027bb15`).
+  - Tanda `task/clientes-marcados` (pedido del propietario: marcar varios clientes para darlos de baja o exportar solo esos): casillas
+    en el listado de Clientes, con la marca conservada entre páginas y búsquedas, y una barra con Exportar (Excel o CSV), Desactivar,
+    Reactivar, Quitar marcas y Dar de baja (la regla de siempre y H-24, cliente por cliente). Hasta 500 por acción. El filtro «Estado»
+    ya existía. Las acciones de crédito quedaron fuera a propósito. Detalle en el historial de STATUS («marcar varios clientes»).
+    Falta la aceptación del propietario.
 
 ## 3. Pendientes abiertos (cada uno requiere decisión o autorización del usuario antes de ejecutar)
 

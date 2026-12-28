@@ -4806,3 +4806,55 @@ Rama `task/planillas-menu`. El propietario pidió quitar las páginas «Planilla
 **Observación (componente compartido, sin cambio).** `.erp-menu` se ubica en el evento `toggle`, que llega justo después de abrir. Una captura tomada en el mismo instante lo muestra arriba a la izquierda; a los pocos milisegundos ya está junto al botón. Es así en todos los menús del ERP.
 
 **Pendiente.** La aceptación del propietario y la prueba con un lector de pantalla real.
+
+## Cliente / Index — marcar varios clientes y actuar sobre los marcados (2026-12-27)
+
+Rama `task/clientes-marcados`. El propietario pidió poder marcar varios clientes para darlos de baja o exportar solo esos, y ver u ocultar los inactivos. El filtro «Estado» (Activos, Inactivos, Todos; por defecto Activos) ya existía desde el 2026-12-24 y no cambió. Eligió:
+- las acciones: dar de baja, desactivar, reactivar y «las típicas»;
+- que la marca se conserve al cambiar de página o de búsqueda.
+
+Quedaron fuera a propósito las acciones de crédito (límite, nivel, consulta al BCRA): son decisiones financieras o consultas externas, una por cliente.
+
+**Pantalla.**
+- Una columna de casillas en la tabla, con «Marcar o desmarcar los clientes de esta página» en el encabezado (queda a medias si solo algunos están marcados). En el teléfono, «Marcar los N de esta página» arriba de las tarjetas y una casilla a la izquierda del nombre en cada tarjeta.
+- Solo se ven si el usuario puede hacer al menos una acción: exportar (`PlanillasUi.PuedeModificar` o la lista de consulta), editar o dar de baja.
+- La marca vive en `sessionStorage`: se conserva al cambiar de página, de búsqueda o de filtro y se borra al cerrar la pestaña. Por cliente guarda si estaba activo, para ofrecer solo la acción que cambia algo.
+- Con algo marcado aparece una barra fija al pie: «N clientes marcados (M fuera de esta página)» y las acciones:
+  - «Exportar a Excel» y «Exportar en CSV»: la misma planilla que «Importar / Exportar › Exportar» (o la lista de consulta), con los marcados, activos o no, sin el filtro de la pantalla. Conserva la marca;
+  - «Desactivar» (solo si hay activos marcados) y «Reactivar» (solo si hay inactivos marcados), con `clientes.edit`, como «Cliente activo» del formulario de edición;
+  - «Quitar marcas»;
+  - «Dar de baja», en rojo y separada, con la regla del botón de siempre (`clientes.delete` y Administrador o SuperAdmin) y la de H-24 cliente por cliente: los que tienen créditos vigentes o cuotas pendientes no se dan de baja y el aviso dice cuáles y por qué.
+- Cada acción que cambia datos confirma con la cantidad (`data-confirm`) y vuelve a la misma página del listado con el resultado: cuántos cambiaron y cuántos ya estaban así o los dieron de baja mientras tanto. Después se borra la marca.
+- Hasta 500 por acción (`IdsMarcados.MaximoAccion`). Con más, el servidor no cambia nada y pide repetirlo por partes; la página conserva la marca para quitar las que sobran. Exportar admite hasta 5.000, como la planilla.
+- El aviso de la página usa el ícono `warning`; antes era `group`, propio del aviso de cliente duplicado.
+
+**Servidor.**
+- `ClienteController.CambiarActividadMarcados` y `EliminarMarcados`, y `PlanillasController.ExportarMarcados` (solo Clientes), por POST con antifalsificación. Los ids llegan en un solo campo, que lee `Helpers/IdsMarcados`.
+- `IClienteService.CambiarActividadAsync` cambia solo a los que cambian (no dados de baja). `ListadosPlanillaService.ListadoClientesAsync(ids)` arma la lista de consulta de los marcados.
+- Auditoría: `clientes`/`desactivar`, `reactivar` y `delete`, y la exportación como las demás.
+- Revisión antes de fusionar: si guardar una baja fallaba, el cambio quedaba pendiente en el contexto de la solicitud y lo habría guardado la auditoría, fuera de la transacción y de sus locks. `ClienteService.DeleteAsync` ahora lo descarta antes de relanzar el error (prueba nueva en `ClienteServiceTests`).
+
+**Compartido (REGISTRY).**
+- `Helpers/IdsMarcados` (nuevo, canónico): la lista de marcados en un solo campo.
+- La barra y la marca (`cliente-index.js` `initMarcados`, `.cliente-marca*` y `.cliente-marcados*` de `cliente-module.css`) quedan `local`.
+- Lecciones de la QA, anotadas en su fila:
+  - la barra fija compensa el `padding-bottom` de 6rem del `<main>`, como `.cierre-acciones` de Caja;
+  - por encima de 1400 px deja lugar al botón flotante de incidencias;
+  - los `.sr-only` de las tarjetas necesitan un antecesor posicionado: sin él, en el teléfono, alargaban el documento entero.
+
+**Validación.**
+- Pruebas nuevas en `ClientesMarcadosHttpTests` (13): desactivar y reactivar, listas no válidas, repetidos, más de 500, la baja con rechazados, los permisos de cada acción (incluido `clientes.delete` sin el rol), qué ofrece el listado según el rol y la exportación de activos e inactivos. Más la prueba de la baja que no se pudo guardar.
+- Clases relacionadas, todas correctas: `ClienteServiceTests`, `PlanillasHttpTests`, `AutorizacionMatrizPorRolHttpTests` y los contratos de landmarks, accesibilidad y Cliente.
+- QA en navegador sobre una previsualización temporal con un clon de la base de pruebas, sin errores de consola:
+  - a 1366: marcar, la casilla de la página a medias, la marca entre páginas, Desactivar, Reactivar desde «Inactivos», Dar de baja con rechazados, Exportar en CSV (solo los marcados, con la marca conservada), las confirmaciones con la cantidad y más de 500;
+  - a 390: la casilla junto al nombre, «Marcar los N de esta página» y la barra compacta («Excel» y «CSV» a la vista; el lector de pantalla oye «Exportar a Excel»);
+  - a 768 y 1920: la barra (a 1920, en un renglón y sin quedar debajo del botón flotante);
+  - a 1024 y 1280: la tabla con la columna nueva (a 1024 ya se desplazaba antes, con su aviso);
+  - «Quitar marcas»: anuncia «No hay clientes marcados» y deja el foco en la casilla de la página.
+
+**No validado en navegador.**
+- Exportar a Excel (el CSV sí; el Excel lo cubre la prueba HTTP).
+- La exportación como lista de consulta (sin permiso de importar) y la barra de un usuario que solo exporta: las cubren las pruebas HTTP.
+- La baja que se detiene por un error de la base.
+
+**Pendiente.** La aceptación del propietario y la prueba con un lector de pantalla real.

@@ -3045,3 +3045,199 @@ select.field {
         text-align: center;
     }
 }
+
+/* ============================================================
+   CLIENTES MARCADOS (Index): casilla por cliente en la tabla y en las tarjetas, «Marcar los de esta página» y la barra
+   con las acciones. La barra queda pegada al borde inferior de la pantalla mientras se recorre el listado, así marcar no
+   corre las filas de lugar.
+   ============================================================ */
+.cliente-col-marca {
+    width: 3rem;
+}
+
+/* La columna de marcas suma su ancho al mínimo de la tabla (mismo reparto para las demás columnas). */
+.cliente-table-card--marca {
+    --cliente-table-min: calc(960px + 3rem);
+}
+
+@media (min-width: 900px) and (max-width: 1439px) {
+    .cliente-table-card--marca {
+        --cliente-table-min: calc(854px + 3rem);
+    }
+}
+
+.tbl thead th.cliente-marca-cell,
+.tbl tbody td.cliente-marca-cell {
+    padding: 0 0 0 0.75rem;
+}
+
+/* position: relative contiene su texto oculto (.sr-only es absoluto): sin esto, en las tarjetas desbordaba el documento
+   entero, porque no hay otro antecesor posicionado dentro de <main>. Lo mismo con el anuncio de la cantidad. */
+.cliente-marca,
+.cliente-marcados-anuncio {
+    position: relative;
+}
+
+.cliente-marca {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 2.25rem;
+    min-height: 2.25rem;
+    border-radius: 0.5rem;
+    cursor: pointer;
+}
+
+.cliente-marca input,
+.cliente-marcar-pagina-movil input {
+    width: 1.125rem;
+    height: 1.125rem;
+    margin: 0;
+    accent-color: var(--pal-accent);
+    /* Casilla nativa acorde al tema oscuro (sin esto Chromium la dibuja blanca). */
+    color-scheme: dark;
+    cursor: pointer;
+}
+
+.cliente-marca input:focus-visible,
+.cliente-marcar-pagina-movil input:focus-visible {
+    outline: 2px solid var(--cliente-focus);
+    outline-offset: 2px;
+}
+
+.cliente-marca input:disabled,
+.cliente-marcar-pagina-movil input:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+}
+
+@media (pointer: coarse) {
+    .cliente-marca {
+        min-width: 2.75rem;
+        min-height: 2.75rem;
+    }
+}
+
+/* Junto al nombre, alineada con su primer renglón. */
+.cliente-marca--card {
+    flex: none;
+    align-self: flex-start;
+    margin: -0.45rem 0 0 -0.55rem;
+}
+
+.cliente-marcar-pagina-movil {
+    display: none;
+}
+
+@media (max-width: 899px) {
+    .cliente-marcar-pagina-movil {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        min-height: 2.75rem;
+        margin-bottom: 0.35rem;
+        padding-inline: 0.25rem;
+        color: var(--muted);
+        font-size: 0.875rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+}
+
+.cliente-marcados {
+    position: sticky;
+    /* <main> reserva 6rem al pie (_Layout) y sticky se mide desde su caja de contenido: así queda pegada al borde real de la
+       ventana, como .cierre-acciones de Caja. El botón flotante de incidencias se aparta solo si la tapa. */
+    bottom: calc(0.75rem - 6rem);
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
+    margin-top: 0.75rem;
+    padding: 0.75rem 1rem;
+    border: 1px solid color-mix(in srgb, var(--pal-accent) 45%, var(--line));
+    border-radius: var(--cliente-radius);
+    background: var(--pal-neutral-875);
+    box-shadow: 0 10px 24px -10px rgb(0 0 0 / 0.7);
+}
+
+.cliente-marcados[hidden],
+.cliente-marcados [hidden] {
+    display: none;
+}
+
+/* El botón flotante de incidencias (más de 1400 px, layout.css) queda sobre el extremo derecho de la barra: se le deja ese
+   lugar libre para que no tape «Dar de baja». */
+@media (width > 1400px) {
+    body:has(.floating-ticket-action) .cliente-marcados {
+        padding-inline-end: 3.5rem;
+    }
+}
+
+.cliente-marcados__info {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin: 0;
+    color: var(--text);
+    font-size: 0.875rem;
+}
+
+.cliente-marcados__info .material-symbols-outlined {
+    color: var(--pal-accent);
+    font-size: 1.25rem;
+}
+
+.cliente-marcados__fuera {
+    color: var(--muted);
+}
+
+.cliente-marcados__acciones {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* Lo destructivo va al final y separado del resto (ERP-UI-STANDARD §8). */
+.cliente-marcados__baja {
+    margin-inline-start: 0.75rem;
+}
+
+@media (max-width: 640px) {
+    .cliente-marcados {
+        bottom: calc(0.5rem - 6rem);
+        gap: 0.5rem;
+        padding: 0.65rem 0.75rem;
+    }
+
+    .cliente-marcados__info {
+        font-size: 0.8125rem;
+    }
+
+    .cliente-marcados__acciones {
+        gap: 0.4rem;
+        width: 100%;
+    }
+
+    .cliente-marcados__acciones > * {
+        flex: 1 1 auto;
+        padding-inline: 0.6rem;
+    }
+
+    .cliente-marcados__baja {
+        margin-inline-start: 0;
+    }
+
+    /* «Exportar a Excel» se lee completo, pero se ve «Excel»: el botón entra en una fila con los demás. */
+    .cliente-marcados__prefijo {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+    }
+}

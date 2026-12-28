@@ -1263,6 +1263,42 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "Cliente.CambiarActividadMarcados:POST",
+    "controller": "Cliente",
+    "accion": "CambiarActividadMarcados",
+    "verbo": "POST",
+    "ruta": "/Cliente/CambiarActividadMarcados",
+    "permisos": [
+      "clientes.edit",
+      "clientes.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "activo",
+        "tipo": "Boolean",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "auditoria",
+        "tipo": "ISeguridadAuditoriaService",
+        "fuente": "Services"
+      },
+      {
+        "nombre": "ids",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "Cliente.Create:POST",
     "controller": "Cliente",
     "accion": "Create",
@@ -1382,6 +1418,37 @@
       {
         "nombre": "viewModel",
         "tipo": "ClienteViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Cliente.EliminarMarcados:POST",
+    "controller": "Cliente",
+    "accion": "EliminarMarcados",
+    "verbo": "POST",
+    "ruta": "/Cliente/EliminarMarcados",
+    "permisos": [
+      "clientes.delete",
+      "clientes.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "auditoria",
+        "tipo": "ISeguridadAuditoriaService",
+        "fuente": "Services"
+      },
+      {
+        "nombre": "ids",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
         "fuente": "Auto"
       }
     ],
@@ -7032,6 +7099,39 @@
       {
         "nombre": "id",
         "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "Planillas.ExportarMarcados:POST",
+    "controller": "Planillas",
+    "accion": "ExportarMarcados",
+    "verbo": "POST",
+    "ruta": "/Planillas/ExportarMarcados",
+    "permisos": [],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "ct",
+        "tipo": "CancellationToken",
+        "fuente": "Special"
+      },
+      {
+        "nombre": "entidad",
+        "tipo": "EntidadMaestra",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "formato",
+        "tipo": "FormatoPlanilla",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "ids",
+        "tipo": "String",
         "fuente": "Auto"
       }
     ],

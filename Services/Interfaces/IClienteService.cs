@@ -26,6 +26,12 @@ namespace TheBuryProject.Services.Interfaces
         Task<string?> ObtenerMotivoBloqueoBajaAsync(int id);
 
         /// <summary>
+        /// Activa o desactiva de una vez a los clientes indicados (los marcados del listado). Los dados de baja, los que no existen y los
+        /// que ya estaban así no cuentan. Devuelve cuántos cambiaron. Desactivar no tiene otra regla que la del formulario de edición.
+        /// </summary>
+        Task<int> CambiarActividadAsync(IReadOnlyCollection<int> ids, bool activo) => throw new NotSupportedException();
+
+        /// <summary>
         /// Condición frente al IVA con la que se preselecciona el alta: la condición por defecto de la empresa, si se puede
         /// traducir (DEC-12). Null si no hay o no coincide con ninguna: el usuario la elige.
         /// </summary>
