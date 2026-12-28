@@ -860,15 +860,15 @@
         background: linear-gradient(var(--inv-fila-tinte), var(--inv-fila-tinte)), var(--pal-neutral-875);
     }
 
-    /* min-width y no width: con otra columna al 100 % la tabla ignora el ancho de las demás. Producto queda fija a 3.25rem: si la
-       selección fuera más angosta, Producto se correría sobre la columna siguiente. */
+    /* La selección mide lo que su casilla (1.5rem) más el relleno (.625rem por lado): con otra columna al 100 % la tabla ignora el
+       ancho de las demás (no el mínimo). Producto queda fija a esa misma distancia; con más, se corría sobre la columna siguiente. */
     .inv-table--productos [data-col="seleccion"] {
         left: 0;
-        min-width: 3.25rem;
+        min-width: 2.75rem;
     }
 
     .inv-table--productos [data-col="producto"] {
-        left: 3.25rem;
+        left: 2.75rem;
         box-shadow: inset -1px 0 0 var(--pal-neutral-800);
     }
 
