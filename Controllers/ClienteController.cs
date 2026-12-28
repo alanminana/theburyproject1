@@ -537,6 +537,145 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        #region Acciones sobre los clientes marcados
+
+        // La marca vive en el navegador (cliente-index.js) y llega en un solo campo «ids» (IdsMarcados). Cada acción exige lo mismo que
+        // su versión de a uno: desactivar y reactivar, clientes.edit (es «Cliente activo» del formulario de edición); dar de baja, la
+        // regla de Delete (clientes.delete y Administrador o SuperAdmin), cliente por cliente con DeleteAsync.
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "clientes", Accion = "edit")]
+        public async Task<IActionResult> CambiarActividadMarcados(string? ids, bool activo, string? returnUrl,
+            [FromServices] ISeguridadAuditoriaService auditoria)
+        {
+            var (marcados, error) = IdsMarcados.Leer(ids, IdsMarcados.MaximoAccion);
+            if (error != null)
+            {
+                TempData["Error"] = error;
+                return this.RedirectToReturnUrlOrIndex(returnUrl);
+            }
+
+            try
+            {
+                var cambiados = await _clienteService.CambiarActividadAsync(marcados, activo);
+                var resto = marcados.Count - cambiados;
+                var estado = activo ? "activo" : "inactivo";
+                // Los que no cambiaron ya estaban así o los dieron de baja mientras tanto.
+                string YaEstaban(int cantidad, string quienes) => cantidad == 1
+                    ? $"{quienes} ya estaba {estado} o lo dieron de baja."
+                    : $"{quienes} ya estaban {estado}s o los dieron de baja.";
+                if (cambiados == 0)
+                    TempData["Warning"] = "No cambió nada: "
+                        + YaEstaban(marcados.Count, marcados.Count == 1 ? "el cliente marcado" : $"los {marcados.Count} marcados");
+                else
+                    TempData["Success"] = (cambiados == 1
+                            ? $"Se {(activo ? "reactivó" : "desactivó")} 1 cliente."
+                            : $"Se {(activo ? "reactivaron" : "desactivaron")} {cambiados} clientes.")
+                        + (resto > 0 ? " " + YaEstaban(resto, resto == 1 ? "Otro" : $"Otros {resto}") : string.Empty);
+
+                await auditoria.RegistrarEventoAsync("clientes", activo ? "reactivar" : "desactivar", "Cliente",
+                    $"{(activo ? "Reactivó" : "Desactivó")} {cambiados} de {marcados.Count} clientes marcados en el listado");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al {Accion} clientes marcados", activo ? "reactivar" : "desactivar");
+                TempData["Error"] = $"No se pudo {(activo ? "reactivar" : "desactivar")} a los marcados: no cambió nada. Probá de nuevo.";
+            }
+            return this.RedirectToReturnUrlOrIndex(returnUrl);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "clientes", Accion = "delete")]
+        public async Task<IActionResult> EliminarMarcados(string? ids, string? returnUrl, [FromServices] ISeguridadAuditoriaService auditoria)
+        {
+            if (!User.PuedeEliminarClientes())
+                return Forbid();
+            var (marcados, error) = IdsMarcados.Leer(ids, IdsMarcados.MaximoAccion);
+            if (error != null)
+            {
+                TempData["Error"] = error;
+                return this.RedirectToReturnUrlOrIndex(returnUrl);
+            }
+
+            var bajas = 0;
+            var inexistentes = 0;
+            var rechazados = new List<(int Id, string Motivo)>();
+            var detenida = false;
+            foreach (var id in marcados)
+            {
+                try
+                {
+                    if (await _clienteService.DeleteAsync(id))
+                        bajas++;
+                    else
+                        inexistentes++;
+                }
+                catch (InvalidOperationException ex)
+                {
+                    // La regla de la baja (H-24) rechaza antes de tocar el cliente: se sigue con el próximo.
+                    rechazados.Add((id, ex.Message));
+                }
+                catch (Exception ex)
+                {
+                    // Un error de la base puede dejar cambios a medio guardar en el contexto: no se sigue con los demás.
+                    _logger.LogError(ex, "Error al dar de baja al cliente {Id} de los marcados", id);
+                    detenida = true;
+                    break;
+                }
+            }
+
+            if (bajas > 0)
+                TempData["Success"] = bajas == 1 ? "Se dio de baja 1 cliente." : $"Se dieron de baja {bajas} clientes.";
+            var avisos = new List<string>();
+            if (rechazados.Count > 0)
+                avisos.Add(await DescribirRechazadosAsync(rechazados));
+            if (inexistentes > 0)
+                avisos.Add(inexistentes == 1 ? "Uno ya no estaba (dado de baja antes)." : $"{inexistentes} ya no estaban (dados de baja antes).");
+            if (detenida)
+                TempData["Error"] = $"Se detuvo por un error después de {bajas + rechazados.Count + inexistentes} de {marcados.Count}: "
+                    + "los que quedan siguen como estaban. Probá de nuevo con ellos.";
+            if (avisos.Count > 0)
+                TempData["Warning"] = string.Join(" ", avisos);
+
+            await auditoria.RegistrarEventoAsync("clientes", "delete", "Cliente",
+                $"Dio de baja {bajas} de {marcados.Count} clientes marcados en el listado; {rechazados.Count} rechazados por la regla de la baja");
+            return this.RedirectToReturnUrlOrIndex(returnUrl);
+        }
+
+        /// <summary>Los rechazados por la regla de la baja, con su nombre y el motivo (los 3 primeros; el resto, contados).</summary>
+        private async Task<string> DescribirRechazadosAsync(List<(int Id, string Motivo)> rechazados)
+        {
+            const string prefijo = "No se puede dar de baja al cliente: ";
+            var detalles = new List<string>();
+            foreach (var (id, motivo) in rechazados.Take(3))
+            {
+                Cliente? cliente = null;
+                try
+                {
+                    cliente = await _clienteService.GetByIdAsync(id);
+                }
+                catch (Exception ex)
+                {
+                    // Solo es para el mensaje: si la base falló (la baja se detuvo por un error), se lo nombra por su número.
+                    _logger.LogWarning(ex, "No se pudo leer el nombre del cliente {Id} para el aviso de los marcados", id);
+                }
+                var nombre = cliente == null ? $"el cliente {id}" : $"{cliente.Apellido}, {cliente.Nombre}".Trim(' ', ',');
+                // Solo la primera oración («tiene 2 crédito(s) vigente(s)… (números)»); qué hacer se dice una vez al final.
+                var porque = motivo.StartsWith(prefijo, StringComparison.Ordinal) ? motivo[prefijo.Length..] : motivo;
+                var fin = porque.IndexOf(". ", StringComparison.Ordinal);
+                detalles.Add($"{nombre} ({(fin > 0 ? porque[..fin] : porque.TrimEnd('.'))})");
+            }
+            var resto = rechazados.Count - detalles.Count;
+            return (rechazados.Count == 1 ? "No se dio de baja a " : $"No se dieron de baja {rechazados.Count}: ")
+                + string.Join("; ", detalles)
+                + (resto > 0 ? $"; y {resto} más" : string.Empty)
+                + ". Antes hay que finalizar o cancelar sus créditos y cuotas pendientes.";
+        }
+
+        #endregion
+
         #region Crédito y aptitud
 
         /// <summary>

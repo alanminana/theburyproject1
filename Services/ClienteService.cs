@@ -441,7 +441,17 @@ namespace TheBuryProject.Services
             cliente.IsDeleted = true;
             cliente.UpdatedAt = DateTime.UtcNow;
 
-            await _context.SaveChangesAsync();
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch
+            {
+                // Si no se guardó, la baja no queda pendiente en el contexto: la guardaría el próximo SaveChanges de la misma
+                // solicitud (la auditoría de «Dar de baja» de los marcados), fuera de esta transacción y de sus locks.
+                _context.Entry(cliente).State = EntityState.Detached;
+                throw;
+            }
             if (transaccionPropia != null)
                 await transaccionPropia.CommitAsync();
 
@@ -451,6 +461,24 @@ namespace TheBuryProject.Services
         }
 
         public Task<string?> ObtenerMotivoBloqueoBajaAsync(int id) => ObtenerMotivoBloqueoBajaInternoAsync(id);
+
+        public async Task<int> CambiarActividadAsync(IReadOnlyCollection<int> ids, bool activo)
+        {
+            if (ids.Count == 0)
+                return 0;
+
+            // Lo mismo que «Cliente activo» del formulario de edición, sin otra regla. UpdatedAt y UpdatedBy los pone SaveChangesAsync.
+            var clientes = await _context.Clientes
+                .Where(c => ids.Contains(c.Id) && !c.IsDeleted && c.Activo != activo)
+                .ToListAsync();
+            foreach (var cliente in clientes)
+                cliente.Activo = activo;
+
+            await _context.SaveChangesAsync();
+            _logger.LogInformation("Clientes {Accion} de una vez: {Cantidad} de {Marcados} marcados",
+                activo ? "reactivados" : "desactivados", clientes.Count, ids.Count);
+            return clientes.Count;
+        }
 
         public async Task<CondicionIvaCliente?> ObtenerCondicionIvaPorDefectoAsync()
         {

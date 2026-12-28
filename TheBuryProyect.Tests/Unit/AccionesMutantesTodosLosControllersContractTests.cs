@@ -40,6 +40,10 @@ public class AccionesMutantesTodosLosControllersContractTests
         ["PlanillasController.AplicarAlta"] = "exige <maestro>.importar y <maestro>.create dentro del handler",
         ["PlanillasController.DescartarAlta"] = "exige <maestro>.importar y <maestro>.create dentro del handler",
         ["PlanillasController.DeshacerAlta"] = "exige <maestro>.importar, <maestro>.create y <maestro>.delete dentro del handler",
+        // Exportar los clientes marcados del listado: solo lee. Va por POST porque la lista de marcados no entra en una dirección; exige
+        // en el handler lo mismo que el GET Exportar (PlanillasUi.PuedeModificar o el permiso de la lista de consulta). Lo prueba
+        // ClientesMarcadosHttpTests.
+        ["PlanillasController.ExportarMarcados"] = "POST de lectura (exporta los marcados); exige el permiso de exportar de Clientes dentro del handler",
     };
 
     private static bool EsExcepcion(Type t, MethodInfo m) =>

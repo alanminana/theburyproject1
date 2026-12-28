@@ -102,6 +102,52 @@ namespace TheBuryProject.Controllers
             return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
         }
 
+        /// <summary>
+        /// «Exportar» de la barra de los marcados del listado de Clientes: lo mismo que «Exportar» del menú (la planilla para modificar,
+        /// o la lista de consulta si solo puede exportar), pero con los clientes marcados, activos o no, sin el filtro de la pantalla.
+        /// Va por POST: la lista de marcados no entra en una dirección.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ExportarMarcados(EntidadMaestra entidad, string? ids, FormatoPlanilla formato = FormatoPlanilla.Excel,
+            CancellationToken ct = default)
+        {
+            if (entidad != EntidadMaestra.Cliente || !Enum.IsDefined(formato))
+                return NotFound();
+            var modificar = PlanillasUi.PuedeModificar(User, entidad);
+            if (!modificar && !PuedeBajar(entidad))
+                return Forbid();
+
+            var sinFiltro = new FiltroPlanilla();
+            var (marcados, error) = IdsMarcados.Leer(ids, PlanillaService.MaximoFilas);
+            if (error != null)
+            {
+                TempData["Error"] = error;
+                return AlListado(entidad, sinFiltro);
+            }
+
+            var contenido = modificar
+                ? await _planillas.ArmarUnicaAsync(entidad, marcados, vacia: false, ct)
+                : await _listados.ListadoClientesAsync(marcados);
+            if (contenido.Filas.Count == 0)
+            {
+                TempData["Error"] = "Ninguno de los clientes marcados sigue en el ERP (los dieron de baja): no hay nada para exportar.";
+                return AlListado(entidad, sinFiltro);
+            }
+
+            var archivo = await EscritorPlanilla.EscribirAsync(formato, Archivo(entidad, modificar ? "planilla" : "lista"), contenido, ct);
+            if (archivo == null)
+            {
+                TempData["Error"] = EscritorPlanilla.SinTurno;
+                return AlListado(entidad, sinFiltro);
+            }
+            var (modulo, _) = PlanillasUi.PermisoExportar(entidad);
+            await _auditoria.RegistrarEventoAsync(modulo, "export", entidad.ToString(),
+                Detalle(modificar ? "Descargó la planilla de los marcados" : "Bajó la lista de los marcados", contenido.Filas.Count, entidad,
+                    sinFiltro, formato));
+            return File(archivo.Contenido, archivo.TipoContenido, archivo.Nombre);
+        }
+
         // ---- «Subir planilla» (Q-43): crear lo que no existe y cambiar lo que ya existe -------------------------------------
         // Cada acción controla adentro el permiso del maestro (PlanillasUi.PuedeSubir y, por fila, PermisosUnica). Las planillas
         // «Cambiar datos» de antes que ya se subieron se siguen viendo, aplicando y deshaciendo con las mismas rutas (Lote, Aplicar,

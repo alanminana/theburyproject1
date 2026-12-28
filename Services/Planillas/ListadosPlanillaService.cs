@@ -222,6 +222,17 @@ namespace TheBuryProject.Services.Planillas
 
         private static string Fecha(DateTime? fecha) => fecha?.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture) ?? string.Empty;
 
+        /// <summary>
+        /// La lista de consulta de los clientes indicados (los marcados del listado), activos o no, en el orden del listado. Los dados de
+        /// baja no vienen. Lee todos los clientes y se queda con los marcados: es una exportación ocasional y así usa la misma consulta.
+        /// </summary>
+        public async Task<ContenidoPlanilla> ListadoClientesAsync(IReadOnlyCollection<int> ids)
+        {
+            var marcados = ids.ToHashSet();
+            var clientes = await ClientesAsync(new FiltroPlanilla { Estado = EstadoActividadListado.Todos });
+            return Clientes(clientes.Where(c => marcados.Contains(c.Id)).ToList());
+        }
+
         private static ContenidoPlanilla Clientes(IReadOnlyList<Cliente> clientes) => Lectura("Clientes",
             [
                 Col("Id", TipoColumnaPlanilla.Entero), Col("Apellido"), Col("Nombre"), Col("Tipo de documento"), Col("Número de documento"),

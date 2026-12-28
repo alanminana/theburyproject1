@@ -1,5 +1,6 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
@@ -494,6 +495,42 @@ public class ClienteServiceTests : IDisposable
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.DeleteAsync(cliente.Id));
         Assert.Contains("cuotas pendientes", ex.Message);
         Assert.False((await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == cliente.Id)).IsDeleted);
+    }
+
+    [Fact]
+    public async Task DeleteAsync_SiNoSePudoGuardar_LaBajaNoQuedaPendienteEnElContexto()
+    {
+        var cliente = await SeedClienteAsync();
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(_connection)
+            .AddInterceptors(new FallaAlGuardarLaBaja())
+            .Options;
+        await using var contexto = new AppDbContext(options);
+        var servicio = new ClienteService(contexto, NullLogger<ClienteService>.Instance);
+
+        await Assert.ThrowsAsync<DbUpdateException>(() => servicio.DeleteAsync(cliente.Id));
+
+        // Lo que hace después la misma solicitud en «Dar de baja» de los marcados: la auditoría guarda en el mismo contexto.
+        await contexto.SaveChangesAsync();
+        Assert.False((await _context.Clientes.AsNoTracking().SingleAsync(c => c.Id == cliente.Id)).IsDeleted);
+    }
+
+    /// <summary>Hace fallar el primer guardado que da de baja a un cliente, como un error de la base.</summary>
+    private sealed class FallaAlGuardarLaBaja : SaveChangesInterceptor
+    {
+        private bool _fallo;
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (!_fallo && eventData.Context!.ChangeTracker.Entries<Cliente>()
+                    .Any(e => e.State == EntityState.Modified && e.Entity.IsDeleted))
+            {
+                _fallo = true;
+                throw new DbUpdateException("Falla simulada al guardar la baja");
+            }
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
     }
 
     [Fact]
