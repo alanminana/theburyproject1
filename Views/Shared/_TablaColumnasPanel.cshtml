@@ -9,6 +9,30 @@
     <p id="@(Model.Id)-titulo" class="erp-columnas__titulo">Columnas de la tabla</p>
     <p class="erp-columnas__ayuda">@Model.Ayuda</p>
     <ol class="erp-columnas__lista" data-columnas-lista>
+        @if (Model.Principal is { } p)
+        {
+            @* Columna fija con ancho elegible: siempre primera y a la vista; solo cambia su ancho. Sin data-col (no entra en el orden). *@
+            <li class="erp-columnas__item" data-col-fija="@p.Clave" data-titulo="@p.Titulo">
+                <label class="erp-columnas__nombre" title="Siempre visible">
+                    <input type="checkbox" checked disabled />
+                    <span>@p.Titulo</span>
+                </label>
+                <span class="erp-columnas__botones">
+                    <button type="button" class="btn-erp-icon" disabled aria-label="Subir @p.Titulo" title="Va siempre primera">
+                        <span class="material-symbols-outlined" aria-hidden="true">arrow_upward</span>
+                    </button>
+                    <button type="button" class="btn-erp-icon" disabled aria-label="Bajar @p.Titulo" title="Va siempre primera">
+                        <span class="material-symbols-outlined" aria-hidden="true">arrow_downward</span>
+                    </button>
+                    <button type="button" class="btn-erp-icon" data-columna-ancho="-1" aria-label="Achicar @p.Titulo" title="Achicar">
+                        <span class="material-symbols-outlined" aria-hidden="true">remove</span>
+                    </button>
+                    <button type="button" class="btn-erp-icon" data-columna-ancho="1" aria-label="Agrandar @p.Titulo" title="Agrandar">
+                        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                    </button>
+                </span>
+            </li>
+        }
         @foreach (var c in Model.Columnas)
         {
             <li class="erp-columnas__item" data-col="@c.Clave" data-titulo="@c.Titulo" data-defecto="@(c.VisiblePorDefecto ? "visible" : "oculta")" data-par="@c.ParEnPesos" @(c.Protegida ? "data-protegida" : null)>

@@ -874,6 +874,22 @@
         box-shadow: inset 1px 0 0 var(--pal-neutral-800);
     }
 
+    /* Producto con un ancho elegido (su borde o el panel «Columnas»): toma ese ancho, los datos quedan pegados a él y el espacio
+       que sobra va a la columna de acciones, cuyos botones siguen contra el borde derecho. Sin ancho elegido, Producto ocupa el
+       resto (.inv-cell-producto). */
+    .inv-table--productos:has(> thead th[data-col="producto"][data-col-ajustada]) .inv-cell-producto {
+        width: auto;
+    }
+
+    .inv-table--productos thead th[data-col="producto"][data-col-ajustada] {
+        min-width: var(--erp-col-ancho);
+    }
+
+    .inv-table--productos:has(> thead th[data-col="producto"][data-col-ajustada]) [data-col="acciones"] {
+        width: 100%;
+        text-align: end;
+    }
+
     .inv-table--productos [data-col-oculta] {
         display: none;
     }

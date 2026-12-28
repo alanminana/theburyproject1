@@ -17,6 +17,9 @@
  *   - Dentro de cada par pesos/dólares va primero la moneda elegida en «Ver en» (data-moneda-principal de la tabla).
  *   - La tabla lleva data-con-<clave> por cada columna a la vista (para no repetir ese dato en otra celda).
  *   - Mover y cambiar el ancho también se puede con el teclado desde el panel; arrastrar es solo para mouse y lápiz.
+ *   - La columna principal (li[data-col-fija] del panel; Producto en Inventario) es fija y ocupa el espacio libre. Su ancho no es
+ *     un mínimo: se puede angostar o ensanchar. El encabezado con un ancho elegido lleva data-col-ajustada, y la pantalla decide
+ *     adónde va el espacio que deja.
  */
 (function () {
     'use strict';
@@ -30,6 +33,9 @@
         var PASO = 16;
         var ANCHO_MIN = 48;
         var ANCHO_MAX = 512;
+        // La principal parte de todo el espacio libre: pasos más largos y sin el tope de las demás.
+        var PASO_PRINCIPAL = 48;
+        var ANCHO_MAX_PRINCIPAL = 1600;
         var UMBRAL_ARRASTRE = 6;
         var MAX_CLAVES = 40;
 
@@ -54,6 +60,9 @@
             socio[dolares] = pares[dolares];
             socio[pares[dolares]] = dolares;
         });
+        var itemPrincipal = lista.querySelector('li[data-col-fija]');
+        var principal = itemPrincipal ? itemPrincipal.getAttribute('data-col-fija') : null;
+        if (principal) titulos[principal] = itemPrincipal.getAttribute('data-titulo') || principal;
         var defecto = {
             orden: claves.slice(),
             ocultas: items.filter(function (li) { return li.getAttribute('data-defecto') === 'oculta'; })
@@ -63,7 +72,9 @@
         function conocida(clave) { return Object.prototype.hasOwnProperty.call(porClave, clave); }
         function conjunto(arreglo) { var c = {}; arreglo.forEach(function (k) { c[k] = true; }); return c; }
         function iguales(a, b) { return a.length === b.length && a.every(function (v, i) { return v === b[i]; }); }
-        function acotar(px) { return Math.round(Math.min(ANCHO_MAX, Math.max(ANCHO_MIN, px))); }
+        function acotar(px, clave) {
+            return Math.round(Math.min(clave === principal ? ANCHO_MAX_PRINCIPAL : ANCHO_MAX, Math.max(ANCHO_MIN, px)));
+        }
         function textoValido(v) { return typeof v === 'string' && v.length > 0 && v.length <= 40; }
 
         // ── Estado y almacenamiento ────────────────────────────────
@@ -98,7 +109,7 @@
             if (g.anchos && typeof g.anchos === 'object') {
                 Object.keys(g.anchos).slice(0, MAX_CLAVES).forEach(function (k) {
                     var px = g.anchos[k];
-                    if (textoValido(k) && typeof px === 'number' && isFinite(px)) anchos[k] = acotar(px);
+                    if (textoValido(k) && typeof px === 'number' && isFinite(px)) anchos[k] = acotar(px, k);
                 });
             }
             return { orden: orden, ocultas: ocultas, anchos: anchos };
@@ -244,6 +255,7 @@
                     var px = estado.anchos[th.getAttribute('data-col')];
                     if (px) th.style.setProperty('--erp-col-ancho', px + 'px');
                     else th.style.removeProperty('--erp-col-ancho');
+                    th.toggleAttribute('data-col-ajustada', !!px);
                 });
                 claves.forEach(function (k) { t.toggleAttribute('data-con-' + k, !ocultas[k]); });
                 t.setAttribute('data-columnas', '');
@@ -293,12 +305,20 @@
             return natural;
         }
 
-        /** Guarda un ancho solo si agranda la columna: a su ancho natural o menos, la preferencia sobra. */
+        /**
+         * Guarda un ancho solo si agranda la columna: a su ancho natural o menos, la preferencia sobra. La principal guarda
+         * cualquier ancho, y si su pantalla no la deja tan angosta, el que de verdad tomó (así «Agrandar» actúa al primer paso).
+         */
         function fijarAncho(clave, th, px) {
-            if (px > anchoNatural(th)) estado.anchos[clave] = acotar(px);
+            if (clave === principal) estado.anchos[clave] = acotar(px, clave);
+            else if (px > anchoNatural(th)) estado.anchos[clave] = acotar(px, clave);
             else delete estado.anchos[clave];
-            guardar();
             aplicar();
+            if (clave === principal) {
+                var real = acotar(anchoDe(th), clave);
+                if (real > estado.anchos[clave]) { estado.anchos[clave] = real; aplicar(); }
+            }
+            guardar();
         }
 
         // ── Acciones del panel ─────────────────────────────────────
@@ -330,7 +350,7 @@
             var th = thDe(clave);
             if (!th) return;
             var antes = anchoDe(th);
-            fijarAncho(clave, th, antes + delta * PASO);
+            fijarAncho(clave, th, antes + delta * (clave === principal ? PASO_PRINCIPAL : PASO));
             var ahora = anchoDe(th);
             // El ancho elegido funciona como mínimo: el contenido nunca se recorta.
             anunciar(delta < 0 && ahora >= antes
@@ -357,9 +377,9 @@
             var boton = e.target.closest('button');
             if (!boton || boton.disabled) return;
             if (boton.hasAttribute('data-columnas-restablecer')) { restablecer(); return; }
-            var li = boton.closest('li[data-col]');
+            var li = boton.closest('li[data-col], li[data-col-fija]');
             if (!li) return;
-            var clave = li.getAttribute('data-col');
+            var clave = li.getAttribute('data-col') || li.getAttribute('data-col-fija');
             if (boton.hasAttribute('data-columna-mover')) mover(clave, Number(boton.getAttribute('data-columna-mover')), boton);
             else if (boton.hasAttribute('data-columna-ancho')) cambiarAncho(clave, Number(boton.getAttribute('data-columna-ancho')));
         });
@@ -406,7 +426,9 @@
                 th.classList.remove('erp-col--ajustando');
             }
             seguir(borde, e.pointerId, function (ev) {
-                th.style.setProperty('--erp-col-ancho', acotar(ancho0 + ev.clientX - x0) + 'px');
+                // Mientras se arrastra ya cuenta como elegido: la principal se angosta en vivo (Escape lo deshace con aplicar).
+                th.setAttribute('data-col-ajustada', '');
+                th.style.setProperty('--erp-col-ancho', acotar(ancho0 + ev.clientX - x0, clave) + 'px');
             }, function () {
                 terminar();
                 fijarAncho(clave, th, anchoDe(th));

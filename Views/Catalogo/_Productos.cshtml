@@ -128,7 +128,7 @@
     Model.ColumnasTabla(puedeVerCosto: User.TienePermiso("productos", "update")),
     "Elegí cuáles ver, en qué orden y con qué ancho. Producto, la selección y las acciones están siempre."
         + (Model.CotizacionEquivalentes is not null ? " Cada importe se mueve junto con su equivalente en dólares; va primero la moneda elegida en «Ver en»." : ""),
-    Evento: "inventario:resultados")' />
+    Evento: "inventario:resultados", Principal: new ColumnaPrincipal("producto", "Producto"))' />
 
 @* Menú único de acciones de fila. popover="auto": Escape, clic afuera y retorno de foco los resuelve el navegador.
    Cada ítem aparece solo con el permiso de su acción (B-2: el historial pide precios.view, como su consulta). *@
