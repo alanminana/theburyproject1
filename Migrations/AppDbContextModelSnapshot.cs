@@ -1496,6 +1496,50 @@ namespace TheBuryProject.Migrations
                     b.ToTable("CambioPrecioEventos", (string)null);
                 });
 
+            modelBuilder.Entity("TheBuryProject.Models.Entities.CatalogoGeograficoEstado", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<int>("CantidadLocalidades")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Huella")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<Guid?>("Revision")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UltimaActualizacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UltimoIntentoUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UltimoMensaje")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("UltimoResultado")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CatalogoGeograficoEstado", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_CatalogoGeograficoEstado_FilaUnica", "[Id] = 1");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CantidadLocalidades = 0,
+                            UltimoResultado = 0
+                        });
+                });
+
             modelBuilder.Entity("TheBuryProject.Models.Entities.Categoria", b =>
                 {
                     b.Property<int>("Id")
@@ -6524,6 +6568,37 @@ namespace TheBuryProject.Migrations
                     b.ToTable("ListasPrecios", (string)null);
                 });
 
+            modelBuilder.Entity("TheBuryProject.Models.Entities.LocalidadOficial", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(12)
+                        .HasColumnType("nvarchar(12)");
+
+                    b.Property<string>("Categoria")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Departamento")
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ProvinciaId")
+                        .IsRequired()
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProvinciaId");
+
+                    b.ToTable("LocalidadesOficiales", (string)null);
+                });
+
             modelBuilder.Entity("TheBuryProject.Models.Entities.LogMora", b =>
                 {
                     b.Property<int>("Id")
@@ -11534,6 +11609,144 @@ namespace TheBuryProject.Migrations
                     b.ToTable("ProveedorProductos");
                 });
 
+            modelBuilder.Entity("TheBuryProject.Models.Entities.ProvinciaOficial", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(2)
+                        .HasColumnType("nvarchar(2)");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ProvinciasOficiales", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = "06",
+                            Nombre = "Buenos Aires"
+                        },
+                        new
+                        {
+                            Id = "10",
+                            Nombre = "Catamarca"
+                        },
+                        new
+                        {
+                            Id = "22",
+                            Nombre = "Chaco"
+                        },
+                        new
+                        {
+                            Id = "26",
+                            Nombre = "Chubut"
+                        },
+                        new
+                        {
+                            Id = "02",
+                            Nombre = "Ciudad Autónoma de Buenos Aires"
+                        },
+                        new
+                        {
+                            Id = "14",
+                            Nombre = "Córdoba"
+                        },
+                        new
+                        {
+                            Id = "18",
+                            Nombre = "Corrientes"
+                        },
+                        new
+                        {
+                            Id = "30",
+                            Nombre = "Entre Ríos"
+                        },
+                        new
+                        {
+                            Id = "34",
+                            Nombre = "Formosa"
+                        },
+                        new
+                        {
+                            Id = "38",
+                            Nombre = "Jujuy"
+                        },
+                        new
+                        {
+                            Id = "42",
+                            Nombre = "La Pampa"
+                        },
+                        new
+                        {
+                            Id = "46",
+                            Nombre = "La Rioja"
+                        },
+                        new
+                        {
+                            Id = "50",
+                            Nombre = "Mendoza"
+                        },
+                        new
+                        {
+                            Id = "54",
+                            Nombre = "Misiones"
+                        },
+                        new
+                        {
+                            Id = "58",
+                            Nombre = "Neuquén"
+                        },
+                        new
+                        {
+                            Id = "62",
+                            Nombre = "Río Negro"
+                        },
+                        new
+                        {
+                            Id = "66",
+                            Nombre = "Salta"
+                        },
+                        new
+                        {
+                            Id = "70",
+                            Nombre = "San Juan"
+                        },
+                        new
+                        {
+                            Id = "74",
+                            Nombre = "San Luis"
+                        },
+                        new
+                        {
+                            Id = "78",
+                            Nombre = "Santa Cruz"
+                        },
+                        new
+                        {
+                            Id = "82",
+                            Nombre = "Santa Fe"
+                        },
+                        new
+                        {
+                            Id = "86",
+                            Nombre = "Santiago del Estero"
+                        },
+                        new
+                        {
+                            Id = "94",
+                            Nombre = "Tierra del Fuego, Antártida e Islas del Atlántico Sur"
+                        },
+                        new
+                        {
+                            Id = "90",
+                            Nombre = "Tucumán"
+                        });
+                });
+
             modelBuilder.Entity("TheBuryProject.Models.Entities.PunitorioAplicado", b =>
                 {
                     b.Property<int>("Id")
@@ -14348,6 +14561,15 @@ namespace TheBuryProject.Migrations
                     b.Navigation("Comprobante");
 
                     b.Navigation("NotaCredito");
+                });
+
+            modelBuilder.Entity("TheBuryProject.Models.Entities.LocalidadOficial", b =>
+                {
+                    b.HasOne("TheBuryProject.Models.Entities.ProvinciaOficial", null)
+                        .WithMany()
+                        .HasForeignKey("ProvinciaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TheBuryProject.Models.Entities.Marca", b =>
