@@ -191,7 +191,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-ayuda-ancla=\"inventario-rapidos\"]", "Filtros rápidos",
                         "Activos, Stock bajo, Agotados e Inactivos, con cuántos productos hay en cada uno."),
                     new("[data-ayuda-ancla=\"inventario-tabla\"]", "La lista",
-                        "Tocá el nombre de un producto para ver su precio, su stock y sus datos. «Editar» y «Más» están al final de cada fila."),
+                        "Tocá el nombre de un producto para ver su precio, su stock y sus datos. Cada producto tiene «Editar» y «Más»."),
                     new("[data-ayuda-ancla=\"inventario-alertas\"]", "Alertas",
                         "Los productos que llegaron a su stock mínimo. Desde cada fila ajustás el stock, generás una orden de compra o resolvés la alerta."),
                     new("[data-ajuste-stock-open]", "Registrar ajuste",
