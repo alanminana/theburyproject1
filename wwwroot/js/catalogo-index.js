@@ -146,11 +146,6 @@
     initDelegatedActions();
     initScrollAffordances();
 
-    // «Categorías y marcas» es una sola pestaña: ?tab=marcas (y la vuelta tras guardar una marca) abre en la sección Marcas.
-    var inicial = document.querySelector('[data-seccion-inicial]');
-    var seccionInicial = inicial && document.getElementById(inicial.getAttribute('data-seccion-inicial'));
-    if (seccionInicial) seccionInicial.scrollIntoView({ block: 'start' });
-
     if (window.TheBury && typeof window.TheBury.autoDismissToasts === 'function') {
         window.TheBury.autoDismissToasts();
     }

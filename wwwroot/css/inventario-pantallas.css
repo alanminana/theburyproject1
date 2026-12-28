@@ -158,7 +158,7 @@
     flex: 0 0 auto;
 }
 
-/* Lista de productos: búsqueda y «Más filtros» a la izquierda; «Aumentar precios» e «Importar / Exportar» a la derecha. */
+/* Lista de productos: búsqueda y «Más filtros» a la izquierda; «Aumentar precios» e «Importar / Exportar», en chico, a la derecha. */
 .inv-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -197,7 +197,7 @@
     margin: 0 1rem .75rem;
 }
 
-/* Filtros rápidos a la izquierda; aviso de Calidad de datos y «Columnas» a la derecha. */
+/* Filtros rápidos a la izquierda; el aviso de Calidad de datos, en chico, a la derecha («Columnas» va en la tabla). */
 .inv-results__rapidos {
     display: flex;
     flex-wrap: wrap;
@@ -397,6 +397,11 @@
 .inv-col-actions {
     width: 1%;
     white-space: nowrap;
+}
+
+/* «Columnas» en el encabezado de las acciones: con poco relleno, así el encabezado no crece por el botón. */
+.inv-table thead th.inv-col-actions:has(.erp-columnas-abrir:not([hidden])) {
+    padding-block: .125rem;
 }
 
 .inv-cell-producto {
@@ -1054,6 +1059,33 @@
     min-height: var(--erp-control);
     padding: .25rem .75rem;
     font-size: var(--erp-fs-tabla);
+}
+
+/* Acciones secundarias escritas en chico, sin recuadro (pedido del propietario, 2026-12-28): «Aumentar precios»,
+   «Importar / Exportar» y el aviso de Calidad de datos de la lista de Productos («Columnas» va en el encabezado de la tabla).
+   14 px y 32 de alto (el mínimo de WCAG es 24); en pantallas táctiles, el alto de todo control. */
+.inv-btn--chico {
+    min-height: 2rem;
+    padding: .25rem .5rem;
+    gap: .3rem;
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 600;
+    border-color: transparent;
+}
+
+.inv-btn--chico .material-symbols-outlined {
+    font-size: 1.125rem;
+}
+
+@media (pointer: coarse) {
+    .inv-btn--chico {
+        min-height: var(--erp-control);
+    }
+}
+
+/* En chico son más bajas que la búsqueda: van centradas con ella. */
+.inv-toolbar > .inv-toolbar__acciones {
+    align-self: center;
 }
 
 /* Tabla genérica que se apila en contenedores angostos: cada celda lleva su rótulo en data-label;

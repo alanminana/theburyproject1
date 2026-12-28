@@ -489,17 +489,7 @@
     inset-inline: auto .75rem;
 }
 
-/* ── «Categorías y marcas»: una pestaña con dos secciones (S-28) ────────── */
-.inv-entidades {
-    display: grid;
-}
-
-.inv-entidad + .inv-entidad {
-    border-top: 1px solid var(--pal-neutral-800);
-    margin-top: 1.5rem;
-    padding-top: .5rem;
-}
-
+/* ── «Categorías y marcas»: una pestaña con una vista para cada una (S-28) ── */
 .inv-entidad__encabezado {
     display: flex;
     flex-wrap: wrap;

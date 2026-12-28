@@ -4,15 +4,19 @@
     ViewData["MetaDescription"] = "Catálogo de productos, control de stock, listas de precios y movimientos de inventario del ERP TheBuryProject.";
 
     // Una sección por URL (?tab=): cada carga renderiza solo la sección pedida, sus diálogos y sus scripts. Categorías y
-    // Marcas comparten la pestaña «Categorías y marcas» (S-28): ?tab=marcas abre la misma sección, en Marcas.
+    // Marcas comparten la pestaña «Categorías y marcas» (S-28), con una vista para cada una: ?tab=categorias y ?tab=marcas.
     var seccion = Model.TabActiva;
     var entidades = seccion is "categorias" or "marcas";
     var pestanaActiva = entidades ? "categorias" : seccion;
+    var vistasEntidades = entidades
+        ? NavegacionModulos.VistasDe(User, "inventario", "categorias", seccion == "marcas" ? "vista-marcas" : "vista-categorias")
+        : null;
     var tituloSeccion = seccion switch
     {
         "alertas" => "Alertas",
         "movimientos" => "Movimientos",
-        "categorias" or "marcas" => "Categorías y marcas",
+        "categorias" => "Categorías",
+        "marcas" => "Marcas",
         _ => "Productos"
     };
 }
@@ -94,15 +98,20 @@
             }
         </div>
 
+        @if (vistasEntidades is { SubPestanas.Count: > 0 })
+        {
+            <div class="inv-card__subnav">
+                <partial name="_ModuloSubTabsNav" model="vistasEntidades" />
+            </div>
+        }
+
         @switch (seccion)
         {
             case "categorias":
+                <partial name="_Categorias" model="Model" />
+                break;
             case "marcas":
-                @* Dos secciones con su título, su cantidad y sus botones: así los dos «Importar / Exportar» no se confunden. *@
-                <div class="inv-entidades" data-seccion-inicial="@(seccion == "marcas" ? "tab-marcas" : null)">
-                    <partial name="_Categorias" model="Model" />
-                    <partial name="_Marcas" model="Model" />
-                </div>
+                <partial name="_Marcas" model="Model" />
                 break;
             case "alertas":
                 <div class="inv-section">

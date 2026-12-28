@@ -73,7 +73,7 @@ razor,propio,Views/CambiosPrecios,Views/CambiosPrecios/Preview.cshtml,169
 razor,propio,Views/CambiosPrecios,Views/CambiosPrecios/Revertir.cshtml,52
 razor,propio,Views/CambiosPrecios,Views/CambiosPrecios/Simular.cshtml,129
 razor,propio,Views/CambiosPrecios,Views/CambiosPrecios/_LoteAvisos.cshtml,8
-razor,propio,Views/Catalogo,Views/Catalogo/Index_tw.cshtml,211
+razor,propio,Views/Catalogo,Views/Catalogo/Index_tw.cshtml,220
 razor,propio,Views/Catalogo,Views/Catalogo/_Categorias.cshtml,109
 razor,propio,Views/Catalogo,Views/Catalogo/_EntidadDialogo.cshtml,117
 razor,propio,Views/Catalogo,Views/Catalogo/_Marcas.cshtml,97
@@ -82,8 +82,8 @@ razor,propio,Views/Catalogo,Views/Catalogo/_ProductoFila.cshtml,218
 razor,propio,Views/Catalogo,Views/Catalogo/_ProductoFormulario.cshtml,520
 razor,propio,Views/Catalogo,Views/Catalogo/_ProductoPaneles.cshtml,208
 razor,propio,Views/Catalogo,Views/Catalogo/_ProductoVer.cshtml,182
-razor,propio,Views/Catalogo,Views/Catalogo/_Productos.cshtml,209
-razor,propio,Views/Catalogo,Views/Catalogo/_ProductosResultados.cshtml,204
+razor,propio,Views/Catalogo,Views/Catalogo/_Productos.cshtml,210
+razor,propio,Views/Catalogo,Views/Catalogo/_ProductosResultados.cshtml,209
 razor,propio,Views/Cliente,Views/Cliente/Create_tw.cshtml,88
 razor,propio,Views/Cliente,Views/Cliente/Delete_tw.cshtml,127
 razor,propio,Views/Cliente,Views/Cliente/Details_tw.cshtml,1513
@@ -382,7 +382,7 @@ razor,propio,Views,Views/_ViewStart.cshtml,3
 css,propio,wwwroot/css,wwwroot/css/ayuda-centro.css,66
 css,propio,wwwroot/css,wwwroot/css/caja-module.css,770
 css,propio,wwwroot/css,wwwroot/css/calidad-datos.css,88
-css,propio,wwwroot/css,wwwroot/css/catalogo-module.css,515
+css,propio,wwwroot/css,wwwroot/css/catalogo-module.css,505
 css,propio,wwwroot/css,wwwroot/css/cliente-module.css,3243
 css,propio,wwwroot/css,wwwroot/css/configuracion-creditos.css,365
 css,propio,wwwroot/css,wwwroot/css/configuracion-datos.css,671
@@ -404,7 +404,7 @@ css,propio,wwwroot/css,wwwroot/css/erp-responsive-system.css,105
 css,propio,wwwroot/css,wwwroot/css/erp-tabla-columnas.css,283
 css,propio,wwwroot/css,wwwroot/css/erp-table-cards.css,209
 css,propio,wwwroot/css,wwwroot/css/horizontal-scroll-affordance.css,86
-css,propio,wwwroot/css,wwwroot/css/inventario-pantallas.css,1756
+css,propio,wwwroot/css,wwwroot/css/inventario-pantallas.css,1788
 css,propio,wwwroot/css,wwwroot/css/inventario-ui.css,543
 css,propio,wwwroot/css,wwwroot/css/layout.css,796
 css,propio,wwwroot/css,wwwroot/css/local-fonts.css,89
@@ -444,7 +444,7 @@ js,propio,wwwroot/js,wwwroot/js/caja-index.js,278
 js,propio,wwwroot/js,wwwroot/js/caja-recepcion-dolares.js,40
 js,propio,wwwroot/js,wwwroot/js/caja-registrar-movimiento.js,196
 js,propio,wwwroot/js,wwwroot/js/catalogo-entidad-modal.js,212
-js,propio,wwwroot/js,wwwroot/js/catalogo-index.js,157
+js,propio,wwwroot/js,wwwroot/js/catalogo-index.js,152
 js,propio,wwwroot/js,wwwroot/js/catalogo-module.js,42
 js,propio,wwwroot/js,wwwroot/js/cliente-actualizar-datos.js,69
 js,propio,wwwroot/js,wwwroot/js/cliente-cuil.js,110

@@ -73,12 +73,7 @@
             }
         </nav>
         <div class="inv-results__acciones">
-            @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Producto, clase = "inv-btn inv-btn--ghost", volverA = Context.Request.DireccionActual() })
-            @* Sin JavaScript el panel no hace nada: el script lo muestra. En tarjetas se oculta (su composición es fija). *@
-            <button type="button" class="inv-btn inv-btn--ghost erp-columnas-abrir" popovertarget="catalogo-columnas" data-columnas-abrir hidden>
-                <span class="material-symbols-outlined" aria-hidden="true">view_column</span>
-                Columnas
-            </button>
+            @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Producto, clase = "inv-btn inv-btn--ghost inv-btn--chico", volverA = Context.Request.DireccionActual() })
         </div>
     </div>
 
@@ -135,7 +130,17 @@
                             c.Orden is not null && ordenActual == c.Orden ? descendente : null,
                             $"{(c.Numerica ? "inv-col-num" : null)}{(c.EnDolares ? " inv-col-equivalente" : null)}".Trim(), ResultadosParciales: true)' />
                     }
-                    <th scope="col" class="inv-col-actions" data-col="acciones"><span class="sr-only">Acciones</span></th>
+                    @* «Columnas» va en el encabezado de las acciones, como en Ventas (_TablaColumnasBoton), al lado de la última columna
+                       (pedido del propietario, 2026-12-28). La celda es la de Inventario porque es la columna fija. Sin JavaScript el
+                       panel no hace nada: el script lo muestra. En tarjetas esta celda no se ve (composición fija). *@
+                    <th scope="col" class="inv-col-actions" data-col="acciones">
+                        <span class="sr-only">Acciones</span>
+                        <button type="button" class="erp-columnas-abrir erp-columnas-abrir--encabezado" popovertarget="catalogo-columnas"
+                                data-columnas-abrir hidden>
+                            <span class="material-symbols-outlined" aria-hidden="true">view_column</span>
+                            Columnas
+                        </button>
+                    </th>
                 </tr>
             </thead>
             <tbody id="productos-tbody"

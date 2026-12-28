@@ -107,6 +107,20 @@ public class NavegacionModulosTests
         Assert.Empty(barra.SubPestanas);
     }
 
+    // «Categorías y marcas» tiene una vista para cada una (el propietario las prefirió separadas, 2026-12-28).
+    [Theory]
+    [InlineData("vista-categorias", "Categorías")]
+    [InlineData("vista-marcas", "Marcas")]
+    public void CategoriasYMarcas_TieneUnaVistaParaCadaUna(string activa, string titulo)
+    {
+        var barra = NavegacionModulos.VistasDe(Con("productos.view"), "inventario", "categorias", activa);
+
+        Assert.Empty(barra.Pestanas);
+        Assert.Equal(["Categorías", "Marcas"], barra.SubPestanas.Select(p => p.Titulo));
+        Assert.Equal(["Catalogo/Index?tab=categorias", "Catalogo/Index?tab=marcas"], barra.SubPestanas.Select(p => Ruta(p.Destino)));
+        Assert.Equal(titulo, Assert.Single(barra.SubPestanas, p => p.Activa).Titulo);
+    }
+
     [Fact]
     public void InventarioSinCatalogo_LasPestanasDeLaTarjetaUsanSuPantallaPropia()
     {

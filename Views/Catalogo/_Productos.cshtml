@@ -83,16 +83,17 @@
         </div>
     </form>
 
-    @* Afuera del formulario: «Importar / Exportar» tiene sus propios formularios. *@
+    @* Afuera del formulario: «Importar / Exportar» tiene sus propios formularios. Las dos van escritas en chico (inv-btn--chico):
+       son acciones de vez en cuando y la búsqueda es lo que se usa todos los días. *@
     <div class="inv-card__actions inv-toolbar__acciones">
         @if (puedeAjustarPrecios)
         {
-            <button type="button" id="btn-ajuste-masivo" data-catalogo-modal-open="precio" class="inv-btn inv-btn--ghost">
+            <button type="button" id="btn-ajuste-masivo" data-catalogo-modal-open="precio" class="inv-btn inv-btn--ghost inv-btn--chico">
                 <span class="material-symbols-outlined" aria-hidden="true">trending_up</span>
                 Aumentar precios
             </button>
         }
-        @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Producto, clase = "inv-btn inv-btn--ghost" })
+        @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Producto, clase = "inv-btn inv-btn--ghost inv-btn--chico" })
     </div>
 </div>
 
