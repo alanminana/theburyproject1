@@ -925,6 +925,12 @@
     .erp-columnas-abrir {
         display: none;
     }
+
+    /* En tarjetas no hay ancho que elegir. Además, el encabezado de Producto no está posicionado: su borde quedaría como una
+       franja invisible a lo largo de la lista. */
+    .inv-table--productos thead [data-col-borde] {
+        display: none;
+    }
 }
 
 /* ---------- Pantallas de detalle y formulario --------------------------- */

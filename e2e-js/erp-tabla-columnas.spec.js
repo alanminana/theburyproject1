@@ -329,6 +329,11 @@ test('en tarjetas la preferencia no cambia la composición y «Columnas» no se 
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
+test('en tarjetas con mouse (700 px) el borde de Producto no queda suelto sobre la lista', async ({ page }) => {
+    await preparar(page, { ancho: 700 });
+    await expect(page.locator('.inv-table--productos thead th[data-col="producto"] [data-col-borde]')).toBeHidden();
+});
+
 test('una preferencia ilegible se descarta sin errores', async ({ page }) => {
     const errores = await preparar(page, { guardado: '{no es json' });
     expect(await encabezado(page)).toEqual(POR_DEFECTO);
