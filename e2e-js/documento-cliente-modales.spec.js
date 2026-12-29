@@ -214,6 +214,10 @@ test('las vistas usan <dialog> nativo, sin scripts inline y con anti doble enví
     }
     expect(vistas[0]).toContain('<dialog id="modal-cliente-@grupo.ClienteId"');
     expect(vistas[0]).toContain('<dialog id="modal-upload-documento"');
+    // P-27: verificar pide confirmación en el detalle y en la fila (listado y diálogo por cliente), con tono primary.
+    for (const html of [vistas[1], vistas[3]]) {
+        expect(html).toMatch(/<form asp-action="Verificar"[^>]*data-confirm="@Model\.AvisoAlVerificar"\s+data-confirm-title="Verificar el documento"\s+data-confirm-label="Sí, verificar el documento"\s+data-confirm-tone="primary"\s+data-prevent-double-submit>/);
+    }
     // Si se llegó desde una venta, el listado ofrece volver a ella.
     expect(vistas[0]).toMatch(/asp-controller="Venta"\s+asp-action="Details"\s+asp-route-id="@returnToVentaId"[\s\S]{0,300}Volver a la venta/);
 });

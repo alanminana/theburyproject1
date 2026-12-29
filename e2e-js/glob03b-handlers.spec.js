@@ -26,7 +26,7 @@ const CUERPO = [
     form('desbloquear', 'Usuarios/Desbloquear', 'data-confirm="¿Desbloquear a ana?" data-confirm-tone="primary"'),
     form('desactivar', 'Seguridad/ToggleRolActivo', 'class="js-deactivate-role-form" data-confirm="¿Desactivar el rol Caja? Lo tienen asignado 2 usuarios." data-confirm-tone="primary"'),
     form('proveedor', 'Proveedor/Delete/7', 'data-proveedor-delete-form data-confirm="¿Estás seguro de eliminar &quot;ACME&quot;? Esta acción no se puede deshacer."'),
-    form('documento', 'DocumentoCliente/Delete/7', 'data-documento-delete-form data-confirm-message="¿Está seguro de eliminar el documento DNI de Ana? Esta acción no se puede deshacer."'),
+    form('documento', 'DocumentoCliente/Delete/7', 'data-documento-delete-form data-confirm-message="Se borra el documento «DNI» de Prueba, Ana, con su archivo. No se puede deshacer: para recuperarlo hay que volver a subirlo." data-confirm-title="Eliminar el documento" data-confirm-label="Sí, eliminar el documento" data-confirm-tone="danger"'),
     form('rol', 'Seguridad/DeleteRol', 'class="js-delete-role-form" data-seguridad-role-name="Caja" data-seguridad-has-users="false"'),
     form('rolConUsuarios', 'Seguridad/DeleteRol', 'class="js-delete-role-form" data-seguridad-role-name="Ventas" data-seguridad-has-users="true"'),
     '<div id="rolesActionFeedback" class="hidden"></div>',
@@ -80,7 +80,7 @@ for (const [id, ruta, tono, mensaje] of [
     ['desbloquear', '/Usuarios/Desbloquear', 'primary', '¿Desbloquear a ana?'],
     ['desactivar', '/Seguridad/ToggleRolActivo', 'primary', '¿Desactivar el rol Caja? Lo tienen asignado 2 usuarios.'],
     ['proveedor', '/Proveedor/Delete/7', 'danger', '¿Estás seguro de eliminar "ACME"? Esta acción no se puede deshacer.'],
-    ['documento', '/DocumentoCliente/Delete/7', 'danger', '¿Está seguro de eliminar el documento DNI de Ana? Esta acción no se puede deshacer.'],
+    ['documento', '/DocumentoCliente/Delete/7', 'danger', 'Se borra el documento «DNI» de Prueba, Ana, con su archivo. No se puede deshacer: para recuperarlo hay que volver a subirlo.'],
     ['rol', '/Seguridad/DeleteRol', 'danger', '¿Eliminar el rol Caja? Esta acción no se puede deshacer.'],
 ]) {
     test(`${id}: cancelar no envía; aceptar envía una sola vez y los listeners de submit corren`, async ({ page }) => {
@@ -139,9 +139,10 @@ test('las vistas reales declaran la confirmación, el anti doble envío y el ton
     expect(leer('Views/Usuarios/_DesbloquearUsuarioModal_tw.cshtml')).toMatch(/<textarea id="unlockMotivo" name="motivo"[^>]*maxlength=/);
     expect(leer('Views/Proveedor/_ProveedoresResultados.cshtml')).toMatch(
         /data-proveedor-delete-form[^\n]*data-confirm="[^\n]*@p\.RazonSocial[^\n]*data-prevent-double-submit/);
+    // Eliminar un documento: título con la acción, la consecuencia (AvisoAlEliminar) y el verbo en el botón (STANDARD §8 bis).
     for (const [vista, cantidad] of /** @type {const} */ ([['Details_tw', 1], ['_DocumentoFila', 1]])) {
         const html = leer(`Views/DocumentoCliente/${vista}.cshtml`);
-        expect(html.match(/data-confirm-message="¿Está seguro de eliminar @deleteLabel\?[^\n]*\s+data-prevent-double-submit>/g)).toHaveLength(cantidad);
+        expect(html.match(/data-confirm-message="@Model\.AvisoAlEliminar"\s+data-confirm-title="Eliminar el documento"\s+data-confirm-label="Sí, eliminar el documento"\s+data-confirm-tone="danger"\s+data-prevent-double-submit>/g)).toHaveLength(cantidad);
     }
     for (const js of MODULOS.concat('seguridad-index.js')) {
         if (js === 'documento-module.js') continue; // conserva form.submit() solo en "limpiar filtros"

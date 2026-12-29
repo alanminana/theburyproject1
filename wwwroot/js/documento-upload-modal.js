@@ -1,6 +1,6 @@
 /**
  * documento-upload-modal.js
- * Lógica del modal "Subir / Reemplazar Documento" en DocumentoCliente/Index_tw.
+ * Lógica del modal "Subir / Reemplazar documento" en DocumentoCliente/Index_tw.
  */
 (function () {
     'use strict';
@@ -70,7 +70,7 @@
         reemplAv.classList.toggle('hidden', !reemplazo);
         reemplAv.classList.toggle('flex', reemplazo);
         reemplNombre.textContent = reemplazo ? (opts.replaceNombre || 'documento existente') : '';
-        titulo.textContent = reemplazo ? 'Reemplazar Documento' : 'Subir Documento';
+        titulo.textContent = reemplazo ? 'Reemplazar documento' : 'Subir documento';
         tituloCrumb.textContent = reemplazo ? 'Reemplazar' : 'Subir';
         submitLabel.textContent = titulo.textContent;
 
