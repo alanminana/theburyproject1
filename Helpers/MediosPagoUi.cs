@@ -201,14 +201,14 @@ public static class MediosPagoUi
         if (!LlevaPlanes(medio.TipoPago))
             return medio.TipoPago == TipoPago.CreditoPersonal ? "Se configura aparte" : "Sin uso";
         if (LlevaTarjetas(medio.TipoPago))
-            return medio.Tarjetas.Count(t => t.Activa) is var tarjetas and > 0 ? Cantidad(tarjetas, "tarjeta") : "Sin tarjetas";
+            return medio.Tarjetas.Count(t => t.Activa) is var tarjetas and > 0 ? TextoUi.Cantidad(tarjetas, "tarjeta") : "Sin tarjetas";
 
         var planes = PlanesDe(medio, null, activos: true);
         return planes.Count switch
         {
             0 => "Sin recargo",
             1 => Ajuste(planes[0].AjustePorcentaje),
-            _ => Cantidad(planes.Count, "plan", "planes")
+            _ => TextoUi.Cantidad(planes.Count, "plan", "planes")
         };
     }
 
@@ -220,9 +220,6 @@ public static class MediosPagoUi
         tarjetaId is null
             ? LlevaTarjetas(medio.TipoPago) ? "para todas las tarjetas" : $"con {medio.Nombre}"
             : $"de {medio.Tarjetas.FirstOrDefault(t => t.Id == tarjetaId)?.Nombre ?? "la tarjeta"}";
-
-    public static string Cantidad(int cantidad, string singular, string? plural = null) =>
-        $"{cantidad} {(cantidad == 1 ? singular : plural ?? singular + "s")}";
 
     /// <summary>Lo que se aplica al cobrar cuotas y moras: el plan de 1 pago sin tarjeta y, si no hay, el recargo propio del medio.</summary>
     public static string AjusteEnCuotas(MedioPagoGlobalAdminViewModel medio)

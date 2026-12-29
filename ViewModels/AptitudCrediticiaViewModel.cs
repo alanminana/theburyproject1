@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Enums;
 
 namespace TheBuryProject.ViewModels
@@ -203,22 +204,21 @@ namespace TheBuryProject.ViewModels
                 }
 
                 // Los cortes son «>=»: con esa cantidad de días o más ya no es apto o pide autorización.
-                static string Dias(int n) => n == 1 ? "1 día" : $"{n} días";
-                var atraso = $"Tiene una cuota con {Dias(DiasMaximoMora)} de atraso";
+                var atraso = $"Tiene una cuota con {TextoUi.Cantidad(DiasMaximoMora, "día")} de atraso";
 
                 if (DiasParaNoApto.HasValue && DiasMaximoMora >= DiasParaNoApto.Value)
                 {
-                    return $"{atraso}; con {Dias(DiasParaNoApto.Value)} o más no puede sacar crédito.";
+                    return $"{atraso}; con {TextoUi.Cantidad(DiasParaNoApto.Value, "día")} o más no puede sacar crédito.";
                 }
 
                 if (DiasParaRequerirAutorizacion.HasValue && DiasMaximoMora >= DiasParaRequerirAutorizacion.Value)
                 {
-                    return $"{atraso}; con {Dias(DiasParaRequerirAutorizacion.Value)} o más necesita autorización para sacar crédito.";
+                    return $"{atraso}; con {TextoUi.Cantidad(DiasParaRequerirAutorizacion.Value, "día")} o más necesita autorización para sacar crédito.";
                 }
 
                 if (DiasParaRequerirAutorizacion.HasValue)
                 {
-                    return $"{atraso}; con {Dias(DiasParaRequerirAutorizacion.Value)} o más va a necesitar autorización para sacar crédito.";
+                    return $"{atraso}; con {TextoUi.Cantidad(DiasParaRequerirAutorizacion.Value, "día")} o más va a necesitar autorización para sacar crédito.";
                 }
 
                 return $"{atraso}.";

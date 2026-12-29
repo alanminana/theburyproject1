@@ -25,7 +25,7 @@
     // El tono del cupo refleja el cupo (agotado = malo), no la aptitud: la aptitud ya la
     // comunican el KPI, el chip del encabezado y la alerta principal.
     var resultTone = limiteTotal > 0 && limiteDisponible <= 0 ? "is-bad" : "is-ok";
-    var moraLabel = apt?.Mora != null && apt.Mora.TieneMora ? Cantidad(apt.Mora.DiasMaximoMora, "día", "días") : "Al día";
+    var moraLabel = apt?.Mora != null && apt.Mora.TieneMora ? TextoUi.Cantidad(apt.Mora.DiasMaximoMora, "día", "días") : "Al día";
     var moraChip = apt?.Mora != null && apt.Mora.TieneMora ? "chip-warn" : "chip-ok";
     // FASE 11D: el chip/panel BCRA distingue nunca-consultado / consulta OK /
     // error sin ultimo exito / error usando ultima consulta valida (FASE 11C),
@@ -201,7 +201,6 @@
     }
 
     // «1 pendiente», «2 pendientes»: singular y plural reales, sin «(s)».
-    string Cantidad(int n, string singular, string plural) => n == 1 ? $"1 {singular}" : $"{n} {plural}";
 
     // Chip de "Documentacion" en el panel lateral: antes mostraba solo pendientes
     // (podia leerse "0 pendientes" mientras 3 documentos figuraban "Faltante" mas
@@ -210,17 +209,17 @@
     string documentosAsuntoChip;
     if (documentosPendientes > 0 && documentosFaltantes > 0)
     {
-        documentosAsuntoLabel = $"{Cantidad(documentosPendientes, "pendiente", "pendientes")} · {Cantidad(documentosFaltantes, "faltante", "faltantes")}";
+        documentosAsuntoLabel = $"{TextoUi.Cantidad(documentosPendientes, "pendiente", "pendientes")} · {TextoUi.Cantidad(documentosFaltantes, "faltante", "faltantes")}";
         documentosAsuntoChip = "chip-warn";
     }
     else if (documentosFaltantes > 0)
     {
-        documentosAsuntoLabel = Cantidad(documentosFaltantes, "faltante", "faltantes");
+        documentosAsuntoLabel = TextoUi.Cantidad(documentosFaltantes, "faltante", "faltantes");
         documentosAsuntoChip = "chip-warn";
     }
     else if (documentosPendientes > 0)
     {
-        documentosAsuntoLabel = Cantidad(documentosPendientes, "pendiente", "pendientes");
+        documentosAsuntoLabel = TextoUi.Cantidad(documentosPendientes, "pendiente", "pendientes");
         documentosAsuntoChip = "chip-warn";
     }
     else
@@ -338,7 +337,7 @@ else
         <div class="kpi">
             <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">folder_shared</span>Documentos</div>
             <div class="kpi-value">@documentosVerificados<span class="text-base muted-2 font-normal"> / @documentosTotal</span></div>
-            <div class="kpi-foot">@Cantidad(documentosPendientes, "pendiente", "pendientes") · @Cantidad(documentosFaltantes, "faltante", "faltantes")</div>
+            <div class="kpi-foot">@TextoUi.Cantidad(documentosPendientes, "pendiente", "pendientes") · @TextoUi.Cantidad(documentosFaltantes, "faltante", "faltantes")</div>
         </div>
         <div class="kpi">
             <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px">account_balance</span>Situación BCRA</div>
@@ -609,7 +608,7 @@ else
                             }
                         </div>
                         <div class="text-xs muted-2" style="margin-top:.2rem">
-                            Puntaje @garante.PuntajeCliente/5 &bull; @Cantidad(garante.CantidadGarantiasActivas, "garantía activa", "garantías activas") &bull; Alta @garante.FechaAlta.AHoraComercial().ToString("dd/MM/yyyy")
+                            Puntaje @garante.PuntajeCliente/5 &bull; @TextoUi.Cantidad(garante.CantidadGarantiasActivas, "garantía activa", "garantías activas") &bull; Alta @garante.FechaAlta.AHoraComercial().ToString("dd/MM/yyyy")
                         </div>
                         @if (!garante.EsValido && garante.MotivosInvalidez.Any())
                         {
@@ -1270,7 +1269,7 @@ else
                     <div class="kv-row"><dt>Documento</dt><dd class="mono">@TiposDocumentoIdentidad.Texto(c.TipoDocumento, c.NumeroDocumento)</dd></div>
                     <div class="kv-row"><dt>CUIL / CUIT</dt><dd class="mono">@Dash(tieneCuil ? c.CuilCuit : null)</dd></div>
                     <div class="kv-row"><dt>Condición frente al IVA</dt><dd>@(c.CondicionIva is { } condicionIva ? CondicionesIva.Texto(condicionIva) : "-")</dd></div>
-                    <div class="kv-row"><dt>Fecha de nacimiento</dt><dd>@(c.FechaNacimiento.HasValue ? c.FechaNacimiento.Value.ToString("dd/MM/yyyy") : "-")@(c.Edad.HasValue ? $" · {Cantidad(c.Edad.Value, "año", "años")}" : string.Empty)</dd></div>
+                    <div class="kv-row"><dt>Fecha de nacimiento</dt><dd>@(c.FechaNacimiento.HasValue ? c.FechaNacimiento.Value.ToString("dd/MM/yyyy") : "-")@(c.Edad.HasValue ? $" · {TextoUi.Cantidad(c.Edad.Value, "año", "años")}" : string.Empty)</dd></div>
                     <div class="kv-row"><dt>Estado civil</dt><dd>@Dash(c.EstadoCivil)</dd></div>
                     <div class="kv-row"><dt>Cónyuge</dt><dd>@Dash(c.ConyugeNombreCompleto)</dd></div>
                 </dl>

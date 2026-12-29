@@ -37,7 +37,6 @@
     var enDolares = cr.EsEnDolares;
     // 4.6: espacio no separable para que «US$» y el importe no se partan en dos líneas (indicadores a 390 px).
     string Usd(decimal? v, string formato = "N2") => "US$ " + (v ?? 0m).ToString(formato);
-    string Dias(int n) => n == 1 ? "1 día" : $"{n} días";
     // Distribución del plan por estado (solo conteos de presentación; los importes no cambian).
     var cuotasCanceladas = cuotas.Count(c => c.Estado == EstadoCuota.Cancelada);
     var cuotasPorVencer = totalCuotas - cuotasPagadas - cuotasVencidas.Count - cuotasCanceladas;
@@ -219,7 +218,7 @@
             <div class="kpi @(cuotasVencidas.Any() ? "kpi--bad" : "kpi--ok")">
                 <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">event_busy</span>En mora</div>
                 <div class="kpi-value">@cuotasVencidas.Count</div>
-                <div class="kpi-foot">@(primeraMora != null ? $"cuota {primeraMora.NumeroCuota} · {Dias(primeraMora.DiasAtraso)} de atraso" : "sin cuotas vencidas")</div>
+                <div class="kpi-foot">@(primeraMora != null ? $"cuota {primeraMora.NumeroCuota} · {TextoUi.Cantidad(primeraMora.DiasAtraso, "día")} de atraso" : "sin cuotas vencidas")</div>
             </div>
         </div>
 
