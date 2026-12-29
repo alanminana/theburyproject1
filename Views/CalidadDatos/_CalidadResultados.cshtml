@@ -69,19 +69,39 @@
                 </a>
             }
         </nav>
+        @* Descargar y corregir con una planilla van juntos en «Importar / Exportar», como en los otros listados: al lado de las
+           pestañas no las empujan a otro renglón. Con una sola de las dos, el botón directo. *@
         @if (pagina.TotalRecords > 0 && (puedeDescargar || puedeCorregir))
         {
             <div class="calidad-herramientas">
-                @if (puedeDescargar)
+                @if (puedeDescargar && puedeCorregir)
+                {
+                    <button type="button" class="btn-erp-ghost" popovertarget="calidad-planillas">
+                        <span class="material-symbols-outlined" aria-hidden="true">import_export</span>
+                        Importar / Exportar
+                        <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                    </button>
+                    <div id="calidad-planillas" class="erp-menu" popover="auto" role="group" aria-label="Importar y exportar la lista">
+                        <a class="erp-menu__item" href="@ConFiltro("Exportar")">
+                            <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                            Descargar la lista
+                        </a>
+                        <a class="erp-menu__item" href="@ConFiltro("Corregir")">
+                            <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
+                            Corregir con una planilla
+                        </a>
+                    </div>
+                }
+                else if (puedeDescargar)
                 {
                     <a class="btn-erp-ghost" href="@ConFiltro("Exportar")">
                         <span class="material-symbols-outlined" aria-hidden="true">download</span>
                         Descargar la lista
                     </a>
                 }
-                @if (puedeCorregir)
+                else
                 {
-                    <a class="btn-erp-secondary" href="@ConFiltro("Corregir")">
+                    <a class="btn-erp-ghost" href="@ConFiltro("Corregir")">
                         <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
                         Corregir con una planilla
                     </a>

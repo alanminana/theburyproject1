@@ -16,24 +16,18 @@
 
    ══════════════════════════════════════════════════════════════ */
 
-:root {
-    /* Ancho del shell -xl (.erp-page-shell-xl). */
-    --erp-shell-xl: 1480px;
-}
-
 /* ══════════════════════════════════════════════════════════════
-   1. SHELLS — ancho máximo centrado de la página
+   1. SHELL — página a todo el ancho del contenido
    El padding horizontal lo aporta el contenedor de _Layout
-   (px-4 / sm:px-6 / lg:px-8); el shell solo centra y limita.
-   En pantallas ≤ ancho disponible no recorta nada (no-op);
-   solo evita el estiramiento excesivo en 1680px+.
+   (px-4 / sm:px-6 / lg:px-8). El tope de 1480 px (-xl) se retiró el
+   2026-12-29: su última pantalla, Documentación de Clientes, quedaba
+   más angosta que las otras pestañas del módulo.
    ══════════════════════════════════════════════════════════════ */
 
 .erp-page-shell {
     width: 100%;
     margin-inline: auto;
 }
-.erp-page-shell-xl { max-width: var(--erp-shell-xl); }
 
 /* ==========================================================================
    MOBILE-DEBT-01 — deuda mobile transversal (auditoria 2026-09-20)

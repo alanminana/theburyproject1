@@ -57,9 +57,11 @@
    .material-symbols-outlined → ya las cubre Tailwind / layout.css.
    ============================================================ */
 
-.cliente-index button,
-#modal-cliente button,
-#limitesModalContainer button {
+/* Los botones del ERP (btn-erp-*) conservan su contorno: sin el :not, «Importar / Exportar», «?» y «Límites por puntaje» se
+   veían sin borde al lado de «41 por completar», que es un enlace. */
+.cliente-index button:not([class*="btn-erp-"]),
+#modal-cliente button:not([class*="btn-erp-"]),
+#limitesModalContainer button:not([class*="btn-erp-"]) {
     border: 0;
 }
 
@@ -282,6 +284,40 @@
     justify-content: space-between;
     gap: 0.75rem;
     margin-bottom: 0.75rem;
+}
+
+/* Encabezado del listado: título y cantidad a la izquierda, acciones a la derecha en el mismo renglón; si no entran, las
+   acciones bajan al de abajo, alineadas a la derecha. */
+.cliente-encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.75rem 1.5rem;
+    margin-bottom: 0.75rem;
+}
+
+.cliente-encabezado > .cliente-list-head {
+    flex: 0 1 auto;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-start;
+    gap: 0.25rem 1rem;
+    margin-bottom: 0;
+}
+
+.cliente-encabezado > .cliente-head-actions {
+    margin-left: auto;
+}
+
+@media (max-width: 639px) {
+    .cliente-encabezado {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .cliente-encabezado > .cliente-head-actions {
+        margin-left: 0;
+    }
 }
 
 .cliente-list-title {

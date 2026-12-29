@@ -17,11 +17,6 @@
     --erp-linea: var(--pal-neutral-700);
 }
 
-/* El lugar de la barra de desplazamiento está siempre reservado: al pasar de una pantalla corta a una larga nada se corre. */
-#main-content:has(.erp-legible) {
-    scrollbar-gutter: stable;
-}
-
 .erp-legible {
     font-size: var(--erp-fs-lectura);
     line-height: 1.5;

@@ -74,6 +74,14 @@ filtros/toolbar— para que no salten al cambiar de pestaña. La acción primari
 pestaña, nunca al final de la barra scrolleable (en mobile queda fuera de pantalla). Con overflow, se
 centra la pestaña activa y se atenúa el borde que todavía tiene pestañas ocultas.
 
+La barra de pestañas del módulo (`_ModuloTabs`, la del layout) es la excepción: sus pestañas nunca
+quedan ocultas detrás de un desplazamiento. Si no entran en un renglón siguen en el de abajo y, en una
+barra de 40rem o menos (teléfono, zoom grande), van de a dos por renglón, con ícono y nombre a la
+izquierda y el nombre largo en dos renglones (`modulo-tabs.css`, desde el 2026-12-29; antes solo
+Configuración). Las pestañas que una pantalla dibuja en su propia tarjeta (Inventario) siguen
+desplazándose de costado. Debajo de la barra, todas las pestañas de un módulo usan el mismo ancho de
+contenido: ninguna se centra con un tope propio mientras la barra ocupa todo el ancho.
+
 ## 6. Tablas y listados
 
 - Tabla real (`<table>`) con `<thead>`/`th scope="col"`, no divs simulando filas.

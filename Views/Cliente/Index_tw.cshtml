@@ -250,49 +250,50 @@ else
         <section class="cliente-section" aria-labelledby="cliente-list-title">
 
             @* ============================================================
-           ACCIONES (patrón sin hero — mismo card que el contenido)
+           ENCABEZADO DEL LISTADO (patrón sin hero): primero el título y la cantidad, después las acciones, en el mismo
+           renglón cuando entran (a 1366 las acciones bajan, alineadas a la derecha). Botones del tamaño de los demás
+           listados del ERP (Ventas, Proveedores), no los chicos de antes.
            ============================================================ *@
-            <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end mb-3 cliente-head-actions"
-                 aria-label="Acciones principales de clientes">
-                @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Cliente, clase = "btn-erp-ghost btn-sm w-full sm:w-auto sm:mr-auto" })
+            <div class="cliente-encabezado">
+                <div class="cliente-list-head">
+                    <div class="cliente-list-title">
+                        <h2 id="cliente-list-title" class="sec-title">
+                            Listado de clientes
+                        </h2>
+                    </div>
 
-                @if (puedeCrear)
-                {
-                    <button type="button" class="btn-erp-primary btn-sm w-full sm:w-auto" data-cliente-modal-open="create">
-                        <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
-                        Nuevo cliente
-                    </button>
-                }
-
-                @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Cliente, clase = "btn-erp-ghost btn-sm w-full sm:w-auto" })
-
-                @* Créditos y Documentación son pestañas del módulo (barra superior); acá queda solo la acción propia. *@
-                <button type="button" class="btn-erp-ghost btn-sm w-full sm:w-auto" data-cliente-open-limites>
-                    <span class="material-symbols-outlined" aria-hidden="true">tune</span>
-                    Límites por puntaje
-                </button>
-            </div>
-
-            @* ============================================================
-           CABECERA
-           ============================================================ *@
-            <div class="cliente-list-head">
-                <div class="cliente-list-title">
-                    <h2 id="cliente-list-title" class="sec-title">
-                        Listado de clientes
-                    </h2>
+                    <span id="result-count" class="cliente-result-summary" aria-live="polite">
+                        @if (Model.TotalResultados == 0)
+                        {
+                            @:0 clientes@(SufijoEstado(0))
+                        }
+                        else
+                        {
+                            @:Mostrando @primerRegistro–@ultimoRegistro de @Model.TotalResultados @(Model.TotalResultados == 1 ? "cliente" : "clientes")@(SufijoEstado(Model.TotalResultados))
+                        }
+                    </span>
                 </div>
 
-                <span id="result-count" class="cliente-result-summary" aria-live="polite">
-                    @if (Model.TotalResultados == 0)
+                <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end cliente-head-actions"
+                     aria-label="Acciones principales de clientes">
+                    @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Cliente, clase = "btn-erp-ghost w-full sm:w-auto" })
+
+                    @if (puedeCrear)
                     {
-                        @:0 clientes@(SufijoEstado(0))
+                        <button type="button" class="btn-erp-primary w-full sm:w-auto" data-cliente-modal-open="create">
+                            <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
+                            Nuevo cliente
+                        </button>
                     }
-                    else
-                    {
-                        @:Mostrando @primerRegistro–@ultimoRegistro de @Model.TotalResultados @(Model.TotalResultados == 1 ? "cliente" : "clientes")@(SufijoEstado(Model.TotalResultados))
-                    }
-                </span>
+
+                    @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Cliente, clase = "btn-erp-ghost w-full sm:w-auto" })
+
+                    @* Créditos y Documentación son pestañas del módulo (barra superior); acá queda solo la acción propia. *@
+                    <button type="button" class="btn-erp-ghost w-full sm:w-auto" data-cliente-open-limites>
+                        <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                        Límites por puntaje
+                    </button>
+                </div>
             </div>
 
             @* ============================================================
