@@ -188,13 +188,14 @@ Estados: **I+V** implementado y visto en el navegador, con captura · **I+C** im
 | Menú de fila | CLI-04 | I+V | Menú común del ERP; con teclado: abre con Enter, Tab recorre, Escape cierra y el foco vuelve al botón | — |
 | Marcados | CLI-05 | I+V | Confirmaciones de desactivar y de dar de baja, abiertas y canceladas | Desactivar y dar de baja: no se ejecutaron |
 | Drawer de edición | CLI-07 | I+V | Nivel de riesgo con su nombre, sin «Datos preservados» | — |
-| Páginas Nuevo y Editar | CLI-08, 09 | I+V | Títulos; aviso de la solapa Crediticio | Envío: no se probó (el envío no cambió) |
+| Páginas Nuevo y Editar | CLI-08, 09 | I+V | Títulos; ayuda del alta (el teléfono no es obligatorio); aviso de la solapa Crediticio | Envío: no se probó (el envío no cambió) |
 | Dar de baja | CLI-10 | I+V | «Volver a la ficha» | — |
 | Ficha: encabezado y Resumen | CLI-11, 12 | I+V | Título; «Ver cobranza» con el Administrador y sin él con el Vendedor | Avisos de advertencia e información: I+C; hoy ningún recorrido los manda a la ficha |
+| Garante | CLI-13 | I+V | Búsqueda y candidato elegido con singular y plural reales | Asignar: no se confirmó |
 | Solapas Crédito, Documentación y Datos | CLI-15, 18, 20 | I+V | Estados del crédito en palabras, texto de la mora en la aptitud, «Verificar documento» y «1 pendiente» | — |
 | Puntaje manual | CLI-16 | I+V | Textos del diálogo | Guardar: no se probó (configuración del cliente, igual que antes) |
 | Diálogos de documento en la ficha | CLI-19 | I+V | Confirmación de Verificar | Verificar desde la ficha: no se ejecutó |
-| Referencias | CLI-21 | I+V | `#referencias-card` abre la solapa Datos y muestra las referencias | — |
+| Referencias | CLI-21 | I+V | `#referencias-card` abre la solapa Datos y muestra las referencias; el diálogo de alta dice cuándo afectan el crédito | Agregar: no se confirmó |
 
 ### Créditos
 
@@ -216,11 +217,11 @@ Estados: **I+V** implementado y visto en el navegador, con captura · **I+C** im
 | Superficie | Id | Estado | Qué se revisó | NV y motivo |
 |---|---|---|---|---|
 | Panel | MOR-01 a 04 | I+V | Título igual a la pestaña | — |
-| Ejecutar proceso | MOR-05 | I+V | Confirmación abierta y cancelada; un proceso ejecutado, que crea alertas con el texto nuevo | — |
+| Ejecutar proceso | MOR-05 | I+V | Confirmación con el verbo del botón, abierta y cancelada; un proceso ejecutado, que crea alertas con el texto nuevo | — |
 | Bandeja de clientes en mora | MOR-06 a 08 | I+C | Solo cambió el texto del error de carga | No se provoca el error |
 | Ficha de mora | MOR-09 a 12 | I+V | «Ver ficha del cliente», créditos enlazados, plazos de las promesas | — |
-| Promesas | MOR-13 | I+V | Confirmación de «Marcar incumplida» abierta y cancelada | Marcarla: no se ejecutó |
-| Alertas | MOR-19, 20 | I+V | Enlaces a la ficha y a la cobranza con el Administrador y con el Contador | — |
+| Promesas | MOR-13 | I+V | Confirmaciones de «Marcar cumplida» y «Marcar incumplida», abiertas y canceladas | Marcarlas: no se ejecutó |
+| Alertas | MOR-19, 20 | I+V | Enlaces a la ficha y a la cobranza con el Administrador y con el Contador; «Ver cobranza» de 14 px y 28 px de alto | — |
 | Registro de procesos | MOR-21 | I+V | Título y duraciones en segundos | — |
 
 ### Documentación
@@ -242,7 +243,7 @@ Estados: **I+V** implementado y visto en el navegador, con captura · **I+C** im
 | Medios de pago (Configuración) | I+C | Usa el contador común movido a `TextoUi`; el texto no cambia; pruebas de Medios de pago |
 | Desborde horizontal | V | Ninguno en las capturas de estas tandas |
 | Consola | V | Sin errores |
-| axe (WCAG 2.2 AA) | V | Sin violaciones en las 17 pantallas medidas. Las etiquetas de «Límites por puntaje» quedan para su tanda |
+| axe (WCAG 2.2 AA) | V | Sin violaciones en las 15 pantallas medidas. Las etiquetas de «Límites por puntaje» quedan para su tanda |
 | Lector de pantalla | NV | No probado |
 
-**Cantidades.** De las 113 interfaces, estas tandas cambiaron **52** (17 de Clientes, 11 de Créditos, 16 de Cobranza y mora y 8 de Documentación). **48** se vieron en el navegador. Las otras 4 quedan cubiertas por pruebas: la bandeja de mora (MOR-06 a 08), que solo cambió el texto de un error que no se puede provocar, y el comprobante en dólares (CRE-20), porque el modo dólar no está activo en la base. Las otras **61** no cambiaron: siguen como en la sección 3 y van en las tandas 2 a 6.
+**Cantidades.** De las 113 interfaces, estas tandas cambiaron **53** (18 de Clientes, 11 de Créditos, 16 de Cobranza y mora y 8 de Documentación). **49** se vieron en el navegador. Las otras 4 quedan cubiertas por pruebas: la bandeja de mora (MOR-06 a 08), que solo cambió el texto de un error que no se puede provocar, y el comprobante en dólares (CRE-20), porque el modo dólar no está activo en la base. Las otras **60** no cambiaron: siguen como en la sección 3 y van en las tandas 2 a 6.

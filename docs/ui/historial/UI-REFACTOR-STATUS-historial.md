@@ -5135,6 +5135,8 @@ Primeras dos tandas del rediseño del menú Clientes (cuatro pestañas) con METO
 
 **Validación.** Previsualización temporal de la rama con base descartable, a 1366 y 390 px: cada pantalla cambiada de las cuatro pestañas, los menús y las confirmaciones abiertos, el menú «Más» con teclado (abre, recorre, cierra con Escape y devuelve el foco), un cobro y un adelanto en la base descartable, y los enlaces con y sin permiso. Sin desborde horizontal ni errores de consola; axe sin violaciones en las pantallas medidas. Pruebas focalizadas de las cuatro pestañas y harness `e2e-js` completo.
 
+**Revisión.** Codex (revisión nativa, esfuerzo alto): sin hallazgos. Revisión independiente con METODOLOGIA.MD §31: dos hallazgos medios y siete bajos, sin pérdida de funciones, cambios de reglas ni permisos mal puestos. Corregidos: specs de humo con los títulos nuevos, dos textos equivocados (el teléfono del alta, las referencias), un solo nombre por concepto, plurales del garante, tamaño de «Ver cobranza» y las dos acciones de la promesa. Diferidos: el nombre del riesgo en el drawer, que retira A-5 en la tanda 3, y los textos del modo dólar, cubiertos por pruebas y sin validar a la vista.
+
 **Pendiente.**
 - El aviso de advertencia de la ficha no tiene hoy un recorrido que lo produzca (el drawer recarga la pantalla de origen): queda cubierto por la prueba de contrato, sin captura.
 - Lo que el plan asigna a las tandas 2 a 6 (escala del ERP, encabezados, densidad de listados, diálogos canónicos, cobro, Documentación).
