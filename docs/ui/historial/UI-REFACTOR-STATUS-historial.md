@@ -5117,3 +5117,24 @@ usaba nada más.
 sin la palabra versión en la página. Harness `e2e-js` completo (incluye `identity-ui.spec.js`), 595 de 595; `css:check`.
 
 **Pendiente.** El resto de la fila sigue igual (REQUIERE AJUSTE del 2026-12-14).
+
+## Clientes — rediseño integral, tandas 0 y 1: textos, enlaces y confirmaciones (2026-12-28)
+
+Primeras dos tandas del rediseño del menú Clientes (cuatro pestañas) con METODOLOGIA.MD, en modo reevaluación integral. El propietario aprobó el plan y las decisiones A-1 a A-12 el 2026-12-28. Diagnóstico, cobertura y plan en `docs/ux-ui/modulos/clientes/`. Estas tandas no rediseñan pantallas: corrigen lo que se lee y lo que lleva a otro lado. La escala del ERP y los rediseños son las tandas 2 a 6.
+
+**Qué cambió.**
+- **Nombre del cliente:** Créditos y Documentación mostraban solo el nombre de pila (AutoMapper completaba `ClienteNombre` con `Cliente.Nombre`). Ahora es «Apellido, Nombre» (`ClienteFormatting.NombreParaMostrar`).
+- **Nombres en palabras:** estados del crédito (`CreditoEstadoUi`: «Falta configurar», «Pagado»), estados y formato de los documentos («Imagen JPG»), prioridad de las alertas y nivel de riesgo del drawer de edición. Sin jerga de desarrollo («persistido», «servidor», «Identificadores», «(automática)», «override»), con tildes, singular y plural reales y sin mayúsculas de título; títulos alineados con las pestañas.
+- **Enlaces que faltaban:** el número del crédito lleva al detalle desde la cartera y desde la ficha de mora; las alertas llevan a la ficha del cliente y a su cobranza; la ficha ofrece «Ver cobranza» junto a la mora; «Ver documento» lleva al detalle; el adelanto ofrece «Volver al crédito»; `#referencias-card` abre la solapa Datos. Cada enlace sale con el permiso que pide su destino.
+- **Confirmaciones** con la acción en el título, la consecuencia en el texto y el verbo en el botón: desactivar, reactivar y dar de baja clientes marcados, verificar y eliminar documentos, revisar las cuotas vencidas ahora y marcar una promesa incumplida.
+- **Menú «Más» de la fila de clientes:** pasa del `<details>` propio al `.erp-menu[popover]` (se abría hacia arriba, quedaba tapado y perdía el foco).
+- **Avisos que se perdían:** la ficha y la cartera muestran también los de advertencia e información.
+- **Accesibilidad:** el chip de días de atraso de «En mora» llega a 7:1; los campos marcan el foco con contorno en colores forzados.
+- **Aviso de mora de la venta:** lleva a la ficha del cliente (la ficha de mora le respondía «Acceso denegado» al Vendedor).
+- **Texto de las alertas nuevas:** importe con separador de miles y el documento una sola vez. Las alertas ya creadas conservan el texto con que se guardaron.
+
+**Validación.** Previsualización temporal de la rama con base descartable, a 1366 y 390 px: cada pantalla cambiada de las cuatro pestañas, los menús y las confirmaciones abiertos, el menú «Más» con teclado (abre, recorre, cierra con Escape y devuelve el foco), un cobro y un adelanto en la base descartable, y los enlaces con y sin permiso. Sin desborde horizontal ni errores de consola; axe sin violaciones en las pantallas medidas. Pruebas focalizadas de las cuatro pestañas y harness `e2e-js` completo.
+
+**Pendiente.**
+- El aviso de advertencia de la ficha no tiene hoy un recorrido que lo produzca (el drawer recarga la pantalla de origen): queda cubierto por la prueba de contrato, sin captura.
+- Lo que el plan asigna a las tandas 2 a 6 (escala del ERP, encabezados, densidad de listados, diálogos canónicos, cobro, Documentación).
