@@ -1,12 +1,8 @@
 @* Página de una guía del centro de ayuda. El contenido es el mismo parcial que muestra la ayuda de la pantalla (una sola fuente). «Quién
    puede hacerlo» sale de la matriz real de roles; «Recorrer la pantalla» solo aparece si el usuario puede abrir esa pantalla. *@
 @model AyudaGuiaViewModel
-@inject IWebHostEnvironment Entorno
 @{
     ViewData["Title"] = Model.Guia.Titulo;
-    var capturas = Model.Guia.Capturas
-        .Where(c => Entorno.WebRootFileProvider.GetFileInfo($"ayuda/capturas/{c.Archivo}-1366.png").Exists)
-        .ToList();
 }
 
 @section Styles {
@@ -27,27 +23,23 @@
             <h1 class="ayuda-centro__titulo">@Model.Guia.Titulo</h1>
             <p class="ayuda-centro__bajada">@Model.Guia.Resumen</p>
         </div>
-        @if (Model.UrlRecorrido is not null)
-        {
-            <a class="btn-erp-primary no-underline ayuda-guia__recorrer" href="@Model.UrlRecorrido">
-                <span class="material-symbols-outlined icon-erp" aria-hidden="true">tour</span> Recorrer la pantalla
-            </a>
-        }
+        <div class="ayuda-guia__acciones">
+            <button type="button" class="btn-erp-secondary" data-action="print">
+                <span class="material-symbols-outlined icon-erp" aria-hidden="true">print</span> Imprimir esta guía
+            </button>
+            @if (Model.UrlRecorrido is not null)
+            {
+                <a class="btn-erp-primary no-underline" href="@Model.UrlRecorrido">
+                    <span class="material-symbols-outlined icon-erp" aria-hidden="true">tour</span> Recorrer la pantalla
+                </a>
+            }
+        </div>
     </header>
 
     <div class="ayuda-guia__grilla">
         <article class="ayuda-guia__contenido lp-contenido" aria-labelledby="ayuda-guia-contenido">
             <h2 id="ayuda-guia-contenido" class="sr-only">Cómo se hace</h2>
-            @foreach (var captura in capturas)
-            {
-                <figure class="ayuda-captura">
-                    <picture>
-                        <source media="(max-width: 640px)" srcset="@Url.Content($"~/ayuda/capturas/{captura.Archivo}-390.png")" width="390" height="844" />
-                        <img src="@Url.Content($"~/ayuda/capturas/{captura.Archivo}-1366.png")" width="1366" height="768" loading="lazy" decoding="async" alt="@captura.Descripcion" />
-                    </picture>
-                    <figcaption>@captura.Descripcion. Captura con datos de prueba.</figcaption>
-                </figure>
-            }
+            <partial name="_Capturas" model="Model.Guia" />
             <partial name="@Model.Guia.Parcial" />
         </article>
 

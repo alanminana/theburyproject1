@@ -1,33 +1,35 @@
-/* Centro de ayuda (/Ayuda): portada con buscador, guías por módulo y página de cada guía. Las listas de guías y el texto de las guías
-   (.ayuda-resultado*, .lp-*) viven en erp-ayuda.css porque también los usa el panel «¿Cómo funciona?». Colores solo desde palette.css. */
+/* Centro de ayuda (/Ayuda): portada con buscador, guías por módulo, página de cada guía y manual para imprimir. Las listas de guías y el
+   texto de las guías (.ayuda-resultado*, .lp-*) viven en erp-ayuda.css porque también los usa el panel «¿Cómo funciona?». Colores solo desde
+   palette.css. Escala de lectura de theme-ml.css (--erp-fs-*): 16 px el texto, 14 las ayudas y 13 como piso. */
 
 .ayuda-centro { width: 100%; max-width: 72rem; margin: 0 auto; }
 
-.ayuda-migas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.75rem; font-size: 0.8rem; color: var(--pal-neutral-400); }
+.ayuda-migas { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.75rem; font-size: var(--erp-fs-apoyo); color: var(--pal-neutral-400); }
 .ayuda-migas a { color: var(--pal-neutral-250); text-decoration: underline; text-underline-offset: 2px; }
 .ayuda-migas a:hover { color: var(--pal-white); }
 .ayuda-migas [aria-current="page"] { color: var(--pal-neutral-400); }
 
 .ayuda-centro__cabecera { margin-bottom: 1.75rem; }
 .ayuda-centro__titulo { margin: 0; font-size: clamp(1.5rem, 1.2rem + 1.2vw, 2rem); font-weight: 800; line-height: 1.2; color: var(--pal-white); text-wrap: balance; }
-.ayuda-centro__bajada { max-width: 46rem; margin: 0.5rem 0 0; font-size: 0.95rem; line-height: 1.55; color: var(--pal-neutral-300); text-wrap: pretty; }
-.ayuda-centro__subtitulo { margin: 0; font-size: 1.05rem; font-weight: 800; color: var(--pal-white); }
+.ayuda-centro__bajada { max-width: 46rem; margin: 0.5rem 0 0; font-size: var(--erp-fs-lectura); line-height: 1.55; color: var(--pal-neutral-300); text-wrap: pretty; }
+.ayuda-centro__subtitulo { margin: 0; font-size: var(--erp-fs-seccion); font-weight: 800; color: var(--pal-white); }
 .ayuda-centro__subtitulo a { color: inherit; text-decoration: none; }
 .ayuda-centro__subtitulo a:hover { text-decoration: underline; text-underline-offset: 3px; }
 
 .ayuda-centro__buscador { margin-top: 1.25rem; padding: 1rem; border: 1px solid var(--pal-neutral-750); border-radius: 1rem; background: var(--pal-neutral-925); }
 .ayuda-centro__form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(10rem, 14rem) auto; gap: 0.75rem; align-items: end; }
 .ayuda-centro__campo { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
-.ayuda-centro__campo label { font-size: 0.8rem; font-weight: 700; color: var(--pal-neutral-250); }
+.ayuda-centro__campo label { font-size: var(--erp-fs-apoyo); font-weight: 700; color: var(--pal-neutral-250); }
 .ayuda-centro__form .btn-erp-primary { min-height: 2.6rem; justify-content: center; }
+.ayuda-centro__manual { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.85rem; margin: 0.85rem 0 0; font-size: var(--erp-fs-apoyo); color: var(--pal-neutral-300); }
 
 .ayuda-centro__seccion { display: grid; gap: 0.85rem; }
-.ayuda-centro__mas { margin: 0.25rem 0 0; font-size: 0.875rem; }
+.ayuda-centro__mas { margin: 0.25rem 0 0; font-size: var(--erp-fs-lectura); }
 
 .ayuda-modulos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); gap: 1rem; align-items: start; }
 .ayuda-modulo { padding: 1.1rem; border: 1px solid var(--pal-neutral-750); border-radius: 1rem; background: var(--pal-neutral-925); }
 .ayuda-modulo__cabecera { display: flex; gap: 0.85rem; margin-bottom: 0.9rem; }
-.ayuda-modulo__cabecera p { margin: 0.25rem 0 0; font-size: 0.85rem; line-height: 1.5; color: var(--pal-neutral-300); }
+.ayuda-modulo__cabecera p { margin: 0.25rem 0 0; font-size: var(--erp-fs-tabla); line-height: 1.5; color: var(--pal-neutral-300); }
 .ayuda-modulo__icono { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.5rem; height: 2.5rem; border-radius: 0.75rem;
     background: color-mix(in srgb, var(--pal-accent) 14%, transparent); color: var(--pal-accent); }
 
@@ -38,20 +40,49 @@
 
 /* ── Página de una guía ── */
 .ayuda-guia__cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem; }
-.ayuda-guia__recorrer { flex: none; }
+.ayuda-guia__acciones { display: flex; flex: none; flex-wrap: wrap; gap: 0.5rem; }
 .ayuda-guia__grilla { display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 18rem); gap: 1.25rem; align-items: start; }
 .ayuda-guia__contenido { min-width: 0; padding: 1.25rem 1.4rem; border: 1px solid var(--pal-neutral-750); border-radius: 1rem; background: var(--pal-neutral-925); }
 .ayuda-guia__contenido > .lp-lead:first-of-type { margin-top: 0; }
 .ayuda-guia__lateral { display: grid; gap: 1rem; position: sticky; top: 0; }
 
 .ayuda-lateral { padding: 1rem; border: 1px solid var(--pal-neutral-750); border-radius: 1rem; background: var(--pal-neutral-925); }
-.ayuda-lateral__titulo { margin: 0 0 0.6rem; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--pal-neutral-400); }
-.ayuda-lateral__lista { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; font-size: 0.875rem; }
+.ayuda-lateral__titulo { margin: 0 0 0.6rem; font-size: var(--erp-fs-apoyo); font-weight: 800; color: var(--pal-neutral-300); }
+.ayuda-lateral__lista { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; font-size: var(--erp-fs-lectura); }
 .ayuda-roles { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0 0 0.5rem; padding: 0; list-style: none; }
 
 .ayuda-captura { margin: 0 0 1.25rem; }
 .ayuda-captura img { display: block; width: 100%; height: auto; border: 1px solid var(--pal-neutral-750); border-radius: 0.75rem; }
-.ayuda-captura figcaption { margin-top: 0.4rem; font-size: 0.75rem; color: var(--pal-neutral-400); }
+.ayuda-captura figcaption { margin-top: 0.4rem; font-size: var(--erp-fs-apoyo); color: var(--pal-neutral-400); }
+
+/* ── Manual para imprimir (/Ayuda/Manual) ── */
+.ayuda-manual__portada { margin-bottom: 1.25rem; }
+.ayuda-manual__datos { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; margin: 1rem 0 0; font-size: var(--erp-fs-apoyo); }
+.ayuda-manual__datos dt { color: var(--pal-neutral-400); }
+.ayuda-manual__datos dd { margin: 0.1rem 0 0; font-size: var(--erp-fs-lectura); font-weight: 700; color: var(--pal-white); }
+
+.ayuda-manual__acciones { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.5rem;
+    padding: 1rem; border: 1px solid var(--pal-neutral-750); border-radius: 1rem; background: var(--pal-neutral-925); }
+.ayuda-manual__filtro { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem; }
+.ayuda-manual__filtro .ayuda-centro__campo { min-width: min(100%, 14rem); }
+.ayuda-manual__filtro .btn-erp-secondary, .ayuda-manual__imprimir .btn-erp-primary { min-height: 2.6rem; justify-content: center; }
+.ayuda-manual__imprimir { display: flex; flex-direction: column; align-items: flex-end; gap: 0.25rem; }
+.ayuda-manual__imprimir .lp-nota { margin: 0; }
+
+.ayuda-manual__indice { margin-bottom: 2rem; padding: 1.1rem 1.25rem; border: 1px solid var(--pal-neutral-750); border-radius: 1rem; background: var(--pal-neutral-925); }
+.ayuda-manual__indice-modulos { display: grid; gap: 0.85rem; margin: 0.75rem 0 0; padding: 0; list-style: none; font-size: var(--erp-fs-lectura); }
+.ayuda-manual__indice-modulos > li > a { font-weight: 800; color: var(--pal-white); }
+.ayuda-manual__indice-guias { display: grid; gap: 0.35rem; margin: 0.4rem 0 0; padding-left: 1.25rem; list-style: none; }
+.ayuda-manual__indice a { color: var(--pal-neutral-250); text-decoration: underline; text-underline-offset: 3px; }
+.ayuda-manual__indice a:hover { color: var(--pal-white); }
+
+.ayuda-manual__modulo { display: grid; gap: 1rem; margin-bottom: 2.5rem; scroll-margin-top: 1rem; }
+.ayuda-manual__modulo-cabecera { display: flex; align-items: center; gap: 0.85rem; }
+.ayuda-manual__modulo-cabecera p { margin: 0.2rem 0 0; font-size: var(--erp-fs-tabla); line-height: 1.5; color: var(--pal-neutral-300); }
+.ayuda-manual__modulo-titulo { margin: 0; font-size: var(--erp-fs-titulo); font-weight: 800; color: var(--pal-white); }
+.ayuda-manual__guia { padding: 1.25rem 1.4rem; border: 1px solid var(--pal-neutral-750); border-radius: 1rem; background: var(--pal-neutral-925); scroll-margin-top: 1rem; }
+.ayuda-manual__guia-titulo { margin: 0; font-size: var(--erp-fs-seccion); font-weight: 800; color: var(--pal-white); text-wrap: balance; }
+.ayuda-manual__resumen { margin: 0.35rem 0 1rem; color: var(--pal-neutral-300); }
 
 @media (max-width: 900px) {
     .ayuda-guia__grilla { grid-template-columns: minmax(0, 1fr); }
@@ -61,6 +92,41 @@
 @media (max-width: 640px) {
     .ayuda-centro__form { grid-template-columns: minmax(0, 1fr); }
     .ayuda-centro__buscador { padding: 0.85rem; }
-    .ayuda-guia__contenido { padding: 1rem; }
-    .ayuda-guia__recorrer { width: 100%; justify-content: center; }
+    .ayuda-guia__contenido, .ayuda-manual__guia { padding: 1rem; }
+    .ayuda-guia__acciones, .ayuda-guia__acciones > * { width: 100%; justify-content: center; }
+    .ayuda-manual__acciones { padding: 0.85rem; }
+    .ayuda-manual__filtro, .ayuda-manual__imprimir, .ayuda-manual__filtro .ayuda-centro__campo { width: 100%; }
+    .ayuda-manual__imprimir { align-items: stretch; }
+}
+
+/* ── Papel: la guía y el manual se imprimen o se guardan como PDF desde el navegador ── */
+@media print {
+    @page { size: A4; margin: 15mm; }
+
+    /* La aplicación es una caja con desplazamiento propio: en papel fluye en todas las hojas que haga falta. */
+    body:has(.ayuda-centro) :is(#sidebar, #erp-columna > header, .skip-link),
+    body:has(.ayuda-centro) > :not(#erp-app-shell) { display: none !important; }
+    body:has(.ayuda-centro) :is(#erp-app-shell, #erp-columna, #main-content) { display: block; height: auto; min-height: 0; overflow: visible; }
+    body:has(.ayuda-centro), body:has(.ayuda-centro) #main-content { padding: 0 !important; background: var(--pal-white) !important; }
+
+    /* Texto negro sobre blanco y sin las tarjetas de la pantalla. */
+    .ayuda-centro { max-width: none; }
+    .ayuda-centro, .ayuda-centro * { color: var(--pal-black) !important; background: none !important; border-color: var(--pal-neutral-400) !important; box-shadow: none !important; }
+    .ayuda-centro :is(.ayuda-guia__contenido, .ayuda-manual__guia, .ayuda-manual__indice) { padding: 0; border: 0; border-radius: 0; }
+
+    /* Lo que solo sirve en la pantalla: navegación, filtros, botones y los ejemplos que se calculan (la guía avisa con .lp-solo-papel). */
+    .ayuda-centro :is(.ayuda-migas, .ayuda-manual__acciones, .ayuda-guia__acciones, .ayuda-guia__lateral, .lp-sim) { display: none !important; }
+    .ayuda-guia__grilla { display: block; }
+    .ayuda-centro a { text-decoration: none; }
+    .ayuda-centro .lp-scroll { overflow: visible; }
+
+    /* Cada módulo empieza en una hoja nueva; títulos, capturas, avisos y pasos no se parten. */
+    .ayuda-manual__indice { break-after: page; }
+    .ayuda-manual__modulo { display: block; margin: 0; }
+    .ayuda-manual__modulo + .ayuda-manual__modulo { break-before: page; }
+    .ayuda-manual__modulo-cabecera { margin-bottom: 1rem; }
+    .ayuda-manual__guia + .ayuda-manual__guia { margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid var(--pal-neutral-400); }
+    .ayuda-centro :is(h1, h2, h3, h4) { break-after: avoid; }
+    .ayuda-centro :is(.ayuda-captura, .lp-aviso, .lp-tarjetas article, .lp-pasos li, tr) { break-inside: avoid; }
+    .ayuda-captura img { width: auto; max-width: 100%; max-height: 110mm; }
 }

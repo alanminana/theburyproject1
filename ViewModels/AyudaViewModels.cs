@@ -23,6 +23,15 @@ namespace TheBuryProject.ViewModels
         public IReadOnlyList<GrupoGuiasAyuda> Grupos { get; init; } = [];
     }
 
+    /// <summary>Manual para imprimir: las guías que el usuario puede ver (del módulo y del rol elegidos), agrupadas por módulo.</summary>
+    public sealed class AyudaManualViewModel
+    {
+        public ModuloAyuda? Modulo { get; init; }
+        public string? Rol { get; init; }
+        public IReadOnlyList<string> Roles { get; init; } = [];
+        public IReadOnlyList<GrupoGuiasAyuda> Grupos { get; init; } = [];
+    }
+
     public sealed class AyudaGuiaViewModel
     {
         public required GuiaAyuda Guia { get; init; }

@@ -1,7 +1,8 @@
 # Centro de ayuda: cómo agregar o actualizar una guía
 
 El centro de ayuda (`/Ayuda`) y el botón «¿Cómo funciona?» comparten el contenido. Cada guía se escribe **una sola vez** y se muestra
-en el centro, en el buscador y en el diálogo de su pantalla. Regla general: ERP-UI-STANDARD §15 bis.
+en el centro, en el buscador, en el diálogo de su pantalla y en el manual para imprimir (`/Ayuda/Manual`). Regla general:
+ERP-UI-STANDARD §15 bis.
 
 ## Piezas
 
@@ -13,7 +14,8 @@ en el centro, en el buscador y en el diálogo de su pantalla. Regla general: ERP
 | Buscador | `Helpers/Ayuda/AyudaBuscador.cs` | Sin tildes ni mayúsculas, por comienzo de palabra, todas las palabras; sinónimos en `Sinonimos` |
 | Simuladores | `Helpers/Ayuda/AyudaMonedaSimulador.cs` + `AyudaController.Simular*` | Función pura con la regla real del ERP; GET que no lee ni guarda datos |
 | Recorridos | `wwwroot/js/erp-recorrido.js` sobre Driver.js 1.14.0 (`wwwroot/lib/driver.js`) | Solo resaltan y explican |
-| Capturas | `wwwroot/ayuda/capturas/<modulo>/<guia>/<paso>-<1366\|390>.png` + `manifest.json` | Generadas con Playwright sobre datos sintéticos |
+| Capturas | `wwwroot/ayuda/capturas/<modulo>/<guia>/<paso>-<1366\|390>.png` + `manifest.json` | Generadas con Playwright sobre datos sintéticos; las dibuja `Views/Ayuda/_Capturas.cshtml` |
+| Manual para imprimir | `Views/Ayuda/Manual.cshtml` + `@media print` de `ayuda-centro.css` | Portada, índice y las guías que el usuario puede ver, por módulo; filtros de módulo y rol del centro |
 
 ## Agregar una guía
 
@@ -23,13 +25,18 @@ en el centro, en el buscador y en el diálogo de su pantalla. Regla general: ERP
 2. Escribir el parcial en `Views/Ayuda/Guias/<Modulo>/`. Arriba, un comentario Razor con la clave de la guía y los archivos que describe.
    Frases cortas y en voseo; los nombres de botones y pantallas, tal como se ven.
 3. Registrarla en `CatalogoAyuda.Guias`: permisos con los que se ve (alcanza con uno), pantallas (`controller`/`action`) donde aplica,
-   palabras clave con las que la buscaría alguien que no conoce el nombre técnico, y las fuentes (código y documentos).
+   palabras clave con las que la buscaría alguien que no conoce el nombre técnico, y las fuentes (código y documentos). Solo las guías
+   del módulo general (`CatalogoAyuda.ModuloGeneral`, «Para empezar») van sin permisos: las ve cualquiera con sesión iniciada.
 4. Mostrarla en el diálogo de su pantalla: sumar su clave y el nombre de la pestaña al `AyudaDialogoViewModel` que la pantalla pasa a
    `Views/Ayuda/_DialogoGuias.cshtml` (como `Venta/_AyudaVenta`). El diálogo no tiene texto propio, así el centro y la pantalla dicen lo
    mismo, y solo muestra las guías que el usuario puede ver. Si la pantalla no tiene diálogo propio, el panel general ya la lista por
    pantalla y por módulo.
 5. Si tiene un ejemplo con importes, agregar la prueba que lo verifica contra el servicio real (patrón `AyudaModulosEjemplosTests`).
-6. Correr `AyudaCatalogoTests` y revisar la guía en el centro y en el diálogo, en 390, 768, 1366 y 1920 px.
+6. Pensarla también en papel: el manual imprime el parcial tal cual. Un simulador (`.lp-sim`) no sale impreso; antes de él va una
+   `<p class="lp-nota lp-solo-papel">` que lo explica, y ese párrafo solo se ve al imprimir. Nada de contenido plegado (`<details>`) que
+   haga falta leer.
+7. Correr `AyudaCatalogoTests` y revisar la guía en el centro y en el diálogo, en 390, 768, 1366 y 1920 px, y en la vista de impresión
+   del manual.
 
 ## Agregar un recorrido
 
@@ -57,6 +64,14 @@ en el centro, en el buscador y en el diálogo de su pantalla. Regla general: ERP
 - Se versionan porque son parte del manual. Se sirven como cualquier estático de `wwwroot`, sin sesión: solo pueden mostrar datos
   sintéticos.
 - `npm run ayuda:capturas:revisar` lista las capturas cuyas vistas cambiaron después de generarlas (informativo, no bloquea).
+
+## Manual para imprimir
+
+- `/Ayuda/Manual` arma un manual con las guías que el usuario puede ver; admite `?modulo=<clave>` y `?rol=<rol>` como el centro.
+  «Imprimir o guardar como PDF» usa `data-action="print"` (`csp-actions.js`); cada guía tiene además «Imprimir esta guía».
+- La impresión sale en A4 con texto negro sobre blanco: oculta el menú, el encabezado, los filtros, los botones y los simuladores, salta
+  de hoja en cada módulo y no corta capturas, pasos ni tarjetas. Todo eso vive en el `@media print` de `ayuda-centro.css`.
+- Las capturas del manual cargan sin `loading="lazy"`: si no, la impresión las deja en blanco.
 
 ## Cuando cambia una pantalla con guía
 
