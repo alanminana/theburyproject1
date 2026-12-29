@@ -246,4 +246,6 @@ Estados: **I+V** implementado y visto en el navegador, con captura · **I+C** im
 | axe (WCAG 2.2 AA) | V | Sin violaciones en las 15 pantallas medidas. Las etiquetas de «Límites por puntaje» quedan para su tanda |
 | Lector de pantalla | NV | No probado |
 
+**Excepciones aceptadas.** El propietario aprobó las tandas 0 y 1 el 2026-12-28 y aceptó que las superficies marcadas I+C o NV en esta sección queden cubiertas solo por pruebas.
+
 **Cantidades.** De las 113 interfaces, estas tandas cambiaron **53** (18 de Clientes, 11 de Créditos, 16 de Cobranza y mora y 8 de Documentación). **49** se vieron en el navegador. Las otras 4 quedan cubiertas por pruebas: la bandeja de mora (MOR-06 a 08), que solo cambió el texto de un error que no se puede provocar, y el comprobante en dólares (CRE-20), porque el modo dólar no está activo en la base. Las otras **60** no cambiaron: siguen como en la sección 3 y van en las tandas 2 a 6.

@@ -5137,6 +5137,8 @@ Primeras dos tandas del rediseño del menú Clientes (cuatro pestañas) con METO
 
 **Revisión.** Codex (revisión nativa, esfuerzo alto): sin hallazgos. Revisión independiente con METODOLOGIA.MD §31: dos hallazgos medios y siete bajos, sin pérdida de funciones, cambios de reglas ni permisos mal puestos. Corregidos: specs de humo con los títulos nuevos, dos textos equivocados (el teléfono del alta, las referencias), un solo nombre por concepto, plurales del garante, tamaño de «Ver cobranza» y las dos acciones de la promesa. Diferidos: el nombre del riesgo en el drawer, que retira A-5 en la tanda 3, y los textos del modo dólar, cubiertos por pruebas y sin validar a la vista.
 
+**OK del propietario** sobre la previsualización temporal de la rama (2026-12-28). Aceptó que cuatro superficies queden cubiertas solo por pruebas: los avisos de advertencia e información de la ficha, los textos del modo dólar y los textos de dos errores que no se pueden provocar (bandeja de mora y pago múltiple).
+
 **Pendiente.**
 - El aviso de advertencia de la ficha no tiene hoy un recorrido que lo produzca (el drawer recarga la pantalla de origen): queda cubierto por la prueba de contrato, sin captura.
 - Lo que el plan asigna a las tandas 2 a 6 (escala del ERP, encabezados, densidad de listados, diálogos canónicos, cobro, Documentación).
