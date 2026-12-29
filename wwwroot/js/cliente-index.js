@@ -54,14 +54,6 @@
         }
     }
 
-    function closeRowMenus(exceptMenu) {
-        document.querySelectorAll('[data-cliente-row-menu][open]').forEach(function (menu) {
-            if (menu !== exceptMenu) {
-                menu.removeAttribute('open');
-            }
-        });
-    }
-
     function bindFormSubmit() {
         var form = document.getElementById('formLimites');
         if (!form || form.dataset.bound === 'true') return;
@@ -146,20 +138,10 @@
             });
     }
 
+    // El menú «Más» de cada fila es un .erp-menu[popover]: lo abre, ubica y cierra el navegador con shared-ui.js.
     document.addEventListener('click', function (event) {
-        var rowMenuSummary = event.target.closest('[data-cliente-row-menu] > summary');
-        if (rowMenuSummary) {
-            closeRowMenus(rowMenuSummary.parentElement);
-            return;
-        }
-
-        if (!event.target.closest('[data-cliente-row-menu]')) {
-            closeRowMenus();
-        }
-
         if (event.target.closest('[data-cliente-open-limites]')) {
             event.preventDefault();
-            closeRowMenus();
             openLimitesModal();
             return;
         }
@@ -177,10 +159,6 @@
     });
 
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') {
-            closeRowMenus();
-        }
-
         if (event.key === 'Escape' && document.getElementById('limitesModal')) {
             closeLimitesModal();
         }
@@ -261,24 +239,40 @@
             return n === 1 ? '1 cliente' : numero(n) + ' clientes';
         }
 
+        // Cada confirmación dice la consecuencia (ERP-UI-STANDARD §8 bis). Lo que hace cada acción en el servidor:
+        // desactivar y reactivar cambian «Cliente activo» (un inactivo no inicia ventas, cotizaciones ni créditos; los
+        // cobros siguen); la baja es lógica, sin vuelta atrás desde el sistema, y se rechaza con créditos o cuotas pendientes.
         function mensajeDesactivar(n, resto) {
             return (n === 1
-                ? 'Se va a desactivar 1 cliente. Deja de verse en el listado (se ve eligiendo «Inactivos» en Estado) y se puede reactivar cuando quieras.'
-                : 'Se van a desactivar ' + numero(n) + ' clientes. Dejan de verse en el listado (se ven eligiendo «Inactivos» en Estado) y se pueden reactivar cuando quieras.')
+                ? 'Se va a desactivar 1 cliente. Deja de verse en el listado (se ve eligiendo «Inactivos» en Estado) y no se le pueden hacer ventas, cotizaciones ni créditos nuevos; sus cobros siguen igual. Se puede reactivar cuando quieras.'
+                : 'Se van a desactivar ' + numero(n) + ' clientes. Dejan de verse en el listado (se ven eligiendo «Inactivos» en Estado) y no se les pueden hacer ventas, cotizaciones ni créditos nuevos; sus cobros siguen igual. Se pueden reactivar cuando quieras.')
                 + (resto === 0 ? '' : resto === 1 ? ' El otro marcado ya está inactivo.' : ' Los otros ' + numero(resto) + ' marcados ya están inactivos.');
         }
 
         function mensajeReactivar(n, resto) {
             return (n === 1
-                ? 'Se va a reactivar 1 cliente: vuelve a verse en el listado de activos.'
-                : 'Se van a reactivar ' + numero(n) + ' clientes: vuelven a verse en el listado de activos.')
+                ? 'Se va a reactivar 1 cliente: vuelve a verse en el listado de activos y se le puede volver a vender.'
+                : 'Se van a reactivar ' + numero(n) + ' clientes: vuelven a verse en el listado de activos y se les puede volver a vender.')
                 + (resto === 0 ? '' : resto === 1 ? ' El otro marcado ya está activo.' : ' Los otros ' + numero(resto) + ' marcados ya están activos.');
         }
 
         function mensajeBaja(n) {
-            return (n === 1 ? 'Se va a dar de baja 1 cliente. ' : 'Se van a dar de baja ' + numero(n) + ' clientes. ')
-                + 'Se ocultan del listado y se conserva su historial (créditos, ventas y documentos); hoy el sistema no ofrece reactivarlos. '
+            return (n === 1
+                ? 'Se va a dar de baja 1 cliente. No se puede deshacer: deja de aparecer en el listado, también entre los inactivos, y no se puede reactivar. '
+                : 'Se van a dar de baja ' + numero(n) + ' clientes. No se puede deshacer: dejan de aparecer en el listado, también entre los inactivos, y no se pueden reactivar. ')
+                + 'Se conserva su historial (créditos, ventas y documentos). '
                 + 'Los que tengan créditos vigentes o cuotas pendientes no se dan de baja: al terminar se dice cuáles.';
+        }
+
+        // Título con la acción y la cantidad, y el botón que repite el verbo.
+        function confirmacion(boton, mensaje, titulo, etiqueta) {
+            boton.setAttribute('data-confirm', mensaje);
+            boton.setAttribute('data-confirm-title', titulo);
+            boton.setAttribute('data-confirm-label', etiqueta);
+        }
+
+        function aQuienes(n) {
+            return n === 1 ? 'al cliente' : 'a los ' + numero(n);
         }
 
         function actualizar(anunciar) {
@@ -308,14 +302,16 @@
             }
             if (desactivar) {
                 desactivar.hidden = activos === 0;
-                desactivar.setAttribute('data-confirm', mensajeDesactivar(activos, total - activos));
+                confirmacion(desactivar, mensajeDesactivar(activos, total - activos),
+                    'Desactivar ' + clientes(activos), 'Sí, desactivar ' + aQuienes(activos));
             }
             if (reactivar) {
                 reactivar.hidden = activos === total;
-                reactivar.setAttribute('data-confirm', mensajeReactivar(total - activos, activos));
+                confirmacion(reactivar, mensajeReactivar(total - activos, activos),
+                    'Reactivar ' + clientes(total - activos), 'Sí, reactivar ' + aQuienes(total - activos));
             }
             if (baja) {
-                baja.setAttribute('data-confirm', mensajeBaja(total));
+                confirmacion(baja, mensajeBaja(total), 'Dar de baja ' + clientes(total), 'Sí, dar de baja ' + aQuienes(total));
             }
             if (anunciar && anuncio) {
                 anuncio.textContent = total === 0 ? 'No hay clientes marcados' : totalEl.textContent;

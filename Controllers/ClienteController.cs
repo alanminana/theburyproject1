@@ -791,7 +791,7 @@ namespace TheBuryProject.Controllers
             {
                 if (string.IsNullOrWhiteSpace(motivo))
                 {
-                    TempData["Error"] = "El motivo para asignar nivel manual es obligatorio.";
+                    TempData["Error"] = "Escribí el motivo para asignar el puntaje manual.";
                     return RedirectToAction(nameof(Details), new { id = clienteId, returnUrl = Url.GetSafeReturnUrl(returnUrl) });
                 }
 
@@ -803,7 +803,7 @@ namespace TheBuryProject.Controllers
 
                 if (!exito)
                 {
-                    TempData["Error"] = "No se pudo asignar el nivel manual.";
+                    TempData["Error"] = "No se pudo asignar el puntaje manual.";
                     return RedirectToAction(nameof(Details), new { id = clienteId, returnUrl = Url.GetSafeReturnUrl(returnUrl) });
                 }
 
@@ -813,7 +813,7 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al asignar nivel crediticio manual al cliente {ClienteId}", clienteId);
-                TempData["Error"] = "Error al asignar el nivel manual.";
+                TempData["Error"] = "No se pudo asignar el puntaje manual por un error. Probá de nuevo.";
             }
 
             return RedirectToAction(nameof(Details), new { id = clienteId, returnUrl = Url.GetSafeReturnUrl(returnUrl) });
@@ -831,7 +831,7 @@ namespace TheBuryProject.Controllers
             {
                 if (string.IsNullOrWhiteSpace(motivo))
                 {
-                    TempData["Error"] = "El motivo para limpiar el nivel manual es obligatorio.";
+                    TempData["Error"] = "Escribí el motivo para quitar el puntaje manual.";
                     return RedirectToAction(nameof(Details), new { id = clienteId, returnUrl = Url.GetSafeReturnUrl(returnUrl) });
                 }
 
@@ -842,17 +842,17 @@ namespace TheBuryProject.Controllers
 
                 if (!exito)
                 {
-                    TempData["Error"] = "No se pudo limpiar el nivel manual.";
+                    TempData["Error"] = "No se pudo quitar el puntaje manual.";
                     return RedirectToAction(nameof(Details), new { id = clienteId, returnUrl = Url.GetSafeReturnUrl(returnUrl) });
                 }
 
                 await _aptitudService.EvaluarAptitudAsync(clienteId, guardarResultado: true);
-                TempData["Success"] = "Nivel manual limpiado. El cliente vuelve al calculo automatico.";
+                TempData["Success"] = "Se quitó el puntaje manual. El cliente vuelve al cálculo automático.";
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al limpiar nivel crediticio manual del cliente {ClienteId}", clienteId);
-                TempData["Error"] = "Error al limpiar el nivel manual.";
+                TempData["Error"] = "No se pudo quitar el puntaje manual por un error. Probá de nuevo.";
             }
 
             return RedirectToAction(nameof(Details), new { id = clienteId, returnUrl = Url.GetSafeReturnUrl(returnUrl) });

@@ -204,7 +204,9 @@ namespace TheBuryProject.ViewModels
 
                 if (DiasParaNoApto.HasValue && DiasMaximoMora >= DiasParaNoApto.Value)
                 {
-                    return $"Mora activa: {DiasMaximoMora} días. Supera el umbral de NoApto de {DiasParaNoApto.Value} días.";
+                    // El corte es «>=»: con DiasParaNoApto días o más ya no es apto.
+                    static string Dias(int n) => n == 1 ? "1 día" : $"{n} días";
+                    return $"Tiene una cuota con {Dias(DiasMaximoMora)} de atraso; con {Dias(DiasParaNoApto.Value)} o más no puede sacar crédito.";
                 }
 
                 if (DiasParaRequerirAutorizacion.HasValue && DiasMaximoMora >= DiasParaRequerirAutorizacion.Value)

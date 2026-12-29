@@ -1464,79 +1464,6 @@ select.field {
 }
 
 /* ============================================================
-   Row menus
-   ============================================================ */
-
-.cliente-row-menu>summary,
-.cliente-card-menu>summary {
-    list-style: none;
-}
-
-.cliente-row-menu>summary::-webkit-details-marker,
-.cliente-card-menu>summary::-webkit-details-marker {
-    display: none;
-}
-
-.cliente-row-menu[open]>summary,
-.cliente-card-menu[open]>summary {
-    background-color: var(--pal-neutral-800);
-    color: var(--pal-neutral-300);
-}
-
-.cliente-row-menu__content {
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 0.25rem);
-    z-index: 20;
-    min-width: 9rem;
-    overflow: hidden;
-    border: 1px solid var(--pal-neutral-700);
-    border-radius: 0.5rem;
-    background-color: var(--pal-neutral-925);
-    box-shadow: 0 18px 40px color-mix(in srgb, var(--pal-black) 35%, transparent);
-}
-
-.cliente-row-menu__item {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 0.5rem;
-    width: 100%;
-    padding: 0.625rem 0.75rem;
-    border: 0;
-    background: transparent;
-    color: var(--pal-neutral-300);
-    font-size: var(--erp-fs-min, 0.75rem);
-    font-weight: 700;
-    text-align: left;
-    cursor: pointer;
-}
-
-/* Los links del menú llevan ícono + texto, pero la regla global de erp-responsive-system.css
-   (a[href]:has(> .material-symbols-outlined:only-child)) los trata como "solo ícono" y los centra;
-   se restituye la alineación a la izquierda igual que el ítem botón. */
-.cliente-index .cliente-row-menu__content a[href].cliente-row-menu__item {
-    display: flex;
-    justify-content: flex-start;
-}
-
-.cliente-row-menu__item:hover,
-.cliente-row-menu__item:focus-visible {
-    background-color: var(--pal-neutral-800);
-    outline: none;
-}
-
-.cliente-row-menu__item--danger {
-    color: var(--pal-danger-400);
-}
-
-.cliente-row-menu__item--danger:hover,
-.cliente-row-menu__item--danger:focus-visible {
-    background-color: color-mix(in srgb, var(--pal-danger-500) 12%, transparent);
-    color: var(--pal-danger-300);
-}
-
-/* ============================================================
    Progress bars
    ============================================================ */
 
@@ -1662,8 +1589,7 @@ select.field {
     margin-top: 0.85rem;
 }
 
-.cliente-card-actions__primary,
-.cliente-card-menu {
+.cliente-card-actions__primary {
     grid-column: 1 / -1;
 }
 
@@ -1674,26 +1600,9 @@ select.field {
     grid-column: 1 / -1;
 }
 
-.cliente-card-actions .grid > .cliente-card-menu {
-    grid-column: auto;
-}
-
-/* "Editar" (button) no traía borde y "Más" (summary) sí: mismo peso visual entre los dos. */
+/* "Editar" y "Más" (los dos botones de la fila secundaria) con el mismo borde: mismo peso visual entre los dos. */
 .cliente-card-actions .grid > button.btn-ghost {
     border: 1px solid var(--pal-neutral-700);
-}
-
-.cliente-card-menu {
-    position: relative;
-}
-
-.cliente-card-menu__content {
-    position: static;
-    margin-top: 0.45rem;
-    overflow: hidden;
-    border: 1px solid var(--pal-neutral-700);
-    border-radius: 0.6rem;
-    background-color: var(--pal-neutral-925);
 }
 
 /* ============================================================
@@ -2929,8 +2838,7 @@ select.field {
         grid-template-columns: 1fr;
     }
 
-    .cliente-card-actions__primary,
-    .cliente-card-menu {
+    .cliente-card-actions__primary {
         grid-column: auto;
     }
 

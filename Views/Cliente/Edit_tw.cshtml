@@ -23,20 +23,20 @@
     @if (!string.IsNullOrWhiteSpace(returnUrl))
     {
         <a href="@returnUrl" data-cliente-cancel class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
-            <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>Volver al legajo
+            <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>Volver a la ficha
         </a>
     }
     else
     {
         <a asp-action="Details" asp-route-id="@Model.Id" data-cliente-cancel class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
-            <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>Volver al legajo
+            <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span>Volver a la ficha
         </a>
     }
 
     <div class="page-head" style="margin-top:.85rem">
         <div class="min-w-0">
             <h1 class="page-title">Editar cliente</h1>
-            <p class="page-sub">Modificá los datos de <strong>@nombreResumen</strong>. Las métricas crediticias se preservan y no se editan manualmente.</p>
+            <p class="page-sub">Modificá los datos de <strong>@nombreResumen</strong>. El puntaje, los créditos y la deuda los calcula el sistema y no se cambian desde acá.</p>
         </div>
     </div>
 
@@ -91,10 +91,6 @@
                     <div class="kv-row"><dt>Créditos activos</dt><dd class="num">@Model.CreditosActivos</dd></div>
                     <div class="kv-row"><dt>Monto adeudado</dt><dd class="num">@((Model.MontoAdeudado ?? 0m).ToString("C"))@if (Model.MontoAdeudadoUsd > 0m) {<span class="block text-xs" data-monto-adeudado-usd>+ US$ @Model.MontoAdeudadoUsd.ToString("N2")</span>}</dd></div>
                 </dl>
-            </div>
-            <div class="card card-pad">
-                <div class="flex items-center gap-2 mb-3"><span class="material-symbols-outlined" style="color:var(--pal-warning-400);font-size:20px">shield_lock</span><h3 class="font-semibold text-white">Datos preservados</h3></div>
-                <p class="text-sm muted leading-relaxed">Las métricas crediticias, puntaje, nivel de riesgo, créditos, cuotas impagas y monto adeudado se mantienen y no se editan desde este formulario.</p>
             </div>
         </aside>
     </div>

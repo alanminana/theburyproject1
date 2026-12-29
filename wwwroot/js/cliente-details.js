@@ -107,8 +107,8 @@
 
         if (submitBtn) {
             submitBtn.innerHTML = isReplace
-                ? '<span class="material-symbols-outlined text-lg">swap_horiz</span> Reemplazar Documento'
-                : '<span class="material-symbols-outlined text-lg">cloud_upload</span> Subir Documento';
+                ? '<span class="material-symbols-outlined text-lg">swap_horiz</span> Reemplazar documento'
+                : '<span class="material-symbols-outlined text-lg">cloud_upload</span> Subir documento';
         }
 
         modal.classList.remove('hidden');
@@ -199,7 +199,7 @@
                     } else if (data.ok) {
                         chipClass = 'chip-ok'; chipIcon = 'check'; chipLabel = 'Consulta OK';
                     } else if (data.usandoUltimoExito) {
-                        chipClass = 'chip-warn'; chipIcon = 'history'; chipLabel = 'Usando ultima consulta valida';
+                        chipClass = 'chip-warn'; chipIcon = 'history'; chipLabel = 'Usando última consulta válida';
                     } else {
                         chipClass = 'chip-bad'; chipIcon = 'priority_high'; chipLabel = 'Error BCRA';
                     }
@@ -327,6 +327,18 @@
             // La solapa "Historial" se fusionó en Crédito: un #historial viejo (favoritos,
             // links guardados) abre Crédito en vez de caer a Resumen.
             if (hashTab === 'historial') hashTab = 'credito';
+            // P-39: un hash que es un elemento de una solapa (#referencias-card, al que
+            // llevan Venta y Cotización) abre esa solapa y baja hasta el elemento. El
+            // navegador no puede ir solo: al cargar, la solapa del elemento está oculta.
+            var destino = null;
+            if (hashTab && tabNames.indexOf(hashTab) === -1) {
+                var elemento = document.getElementById(hashTab);
+                var panelDelElemento = elemento && elemento.closest('[data-cliente-tab-panel]');
+                if (panelDelElemento && tabNames.indexOf(panelDelElemento.getAttribute('data-cliente-tab-panel')) !== -1) {
+                    hashTab = panelDelElemento.getAttribute('data-cliente-tab-panel');
+                    destino = elemento;
+                }
+            }
             // Fallback: ?tab=credito (Details(id, tab) lo recibe en el controller pero la
             // vista no lo usaba). El hash, si existe, tiene prioridad.
             var queryTab = new URLSearchParams(window.location.search).get('tab') || '';
@@ -334,6 +346,9 @@
                 ? hashTab
                 : (tabNames.indexOf(queryTab) !== -1 ? queryTab : 'resumen');
             setActiveClienteTab(tab, false);
+            if (destino) {
+                destino.scrollIntoView({ block: 'start' });
+            }
         }
 
         activarTabDesdeHash();
@@ -611,9 +626,9 @@
                 var tipo = document.getElementById('modalTipoDocumento');
                 var archivo = document.getElementById('modalArchivoInput');
 
-                if (!tipo || !tipo.value) messages.push('Seleccione un tipo de documento.');
+                if (!tipo || !tipo.value) messages.push('Elegí un tipo de documento.');
                 if (!archivo || !archivo.files || archivo.files.length === 0) {
-                    messages.push('Debe seleccionar un archivo.');
+                    messages.push('Elegí un archivo.');
                 } else if (archivo.files[0].size > 5 * 1024 * 1024) {
                     messages.push('El archivo no puede superar los 5 MB.');
                 }

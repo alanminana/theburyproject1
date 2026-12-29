@@ -11,19 +11,21 @@
     var formAction = isEdit ? Url.Action("EditAjax", "Cliente") : Url.Action("CreateAjax", "Cliente");
     var title = isEdit ? "Editar cliente" : "Nuevo cliente";
     var subtitle = isEdit
-        ? $"Modificá los datos de {Model.Apellido} {Model.Nombre}. Las métricas crediticias se preservan."
+        ? $"Modificá los datos de {Model.Apellido} {Model.Nombre}. El puntaje, los créditos y la deuda los calcula el sistema y no se cambian desde acá."
         : "Registrá un cliente con sus datos personales, de contacto y laborales.";
     var submitIcon = isEdit ? "save" : "person_add";
     var submitText = isEdit ? "Guardar cambios" : "Crear cliente";
     var nombreResumen = string.IsNullOrWhiteSpace(Model.NombreCompleto)
         ? (isEdit ? $"{Model.Apellido}, {Model.Nombre}".Trim(' ', ',') : "Nuevo cliente")
         : Model.NombreCompleto;
-    var nivelRiesgo = Model.NivelRiesgo.ToString();
-    var chipRiesgo = nivelRiesgo.Contains("Rechazado")
-        ? "chip-bad"
-        : nivelRiesgo.Contains("Condicional") || nivelRiesgo.Contains("Limitado")
-            ? "chip-warn"
-            : "chip-ok";
+    // Mismo criterio y mismos textos que Edit_tw y Cliente/Index (ClienteHelper.ClasificarRiesgo):
+    // el nombre del enum ("AprobadoCondicional") es jerga interna y no es la aptitud del cliente.
+    var riesgoBucket = ClienteHelper.ClasificarRiesgo(Model.NivelRiesgo);
+    var riesgoTexto = riesgoBucket switch { "alto" => "Alto", "medio" => "Medio", _ => "Bajo" };
+    var chipRiesgo = riesgoBucket switch { "alto" => "chip-bad", "medio" => "chip-warn", _ => "chip-ok" };
+    var riesgoPct = Model.PuntajeRiesgo <= 0
+        ? 0
+        : Math.Clamp((int)Math.Round((double)Model.PuntajeRiesgo * 10, MidpointRounding.AwayFromZero), 0, 100);
 }
 
 <header class="drawer-head">
@@ -42,7 +44,7 @@
             <h2 class="page-title" style="margin:0">@title</h2>
             @if (isEdit)
             {
-                <span class="chip @chipRiesgo"><span class="material-symbols-outlined">verified</span>@nivelRiesgo</span>
+                <span class="chip @chipRiesgo"><span class="material-symbols-outlined">verified</span>Riesgo @riesgoTexto.ToLowerInvariant()</span>
             }
         </div>
         <p class="page-sub">@subtitle</p>
@@ -108,8 +110,8 @@
                         @if (isEdit)
                         {
                             <div class="kv-row"><dt>Estado</dt><dd><span class="chip @(Model.Activo ? "chip-ok" : "chip-neutral")">@(Model.Activo ? "Activo" : "Inactivo")</span></dd></div>
-                            <div class="kv-row"><dt>Aptitud</dt><dd><span class="chip @chipRiesgo">@nivelRiesgo</span></dd></div>
-                            <div class="kv-row"><dt>Score</dt><dd class="num">@Model.PuntajeRiesgo</dd></div>
+                            <div class="kv-row"><dt>Nivel de riesgo</dt><dd><span class="chip @chipRiesgo">@riesgoTexto</span></dd></div>
+                            <div class="kv-row"><dt>Puntaje de riesgo</dt><dd class="num">@riesgoPct%</dd></div>
                         }
                         else
                         {
@@ -119,20 +121,17 @@
                         }
                     </dl>
                 </div>
-                <div class="card card-pad">
-                    <div class="flex items-center gap-2 mb-3"><span class="material-symbols-outlined" style="color:@(isEdit ? "var(--pal-warning-400)" : "var(--pal-accent)");font-size:20px">@(isEdit ? "shield_lock" : "tips_and_updates")</span><h3 class="font-semibold text-white" aria-level="2">@(isEdit ? "Datos preservados" : "Recordá")</h3></div>
-                    @if (isEdit)
-                    {
-                        <p class="text-sm muted leading-relaxed">Puntaje, nivel de riesgo, créditos, cuotas impagas y monto adeudado se conservan en campos ocultos.</p>
-                    }
-                    else
-                    {
+                @* En edición, lo que no se cambia desde acá ya lo dice el subtítulo; el alta conserva su ayuda. *@
+                @if (!isEdit)
+                {
+                    <div class="card card-pad">
+                        <div class="flex items-center gap-2 mb-3"><span class="material-symbols-outlined" style="color:var(--pal-accent);font-size:20px">tips_and_updates</span><h3 class="font-semibold text-white" aria-level="2">Recordá</h3></div>
                         <ul class="help-list">
                             <li><span class="material-symbols-outlined">badge</span>Documento y CUIL/CUIT deben ser únicos.</li>
                             <li><span class="material-symbols-outlined">gpp_good</span>La aptitud se evalúa después de guardar.</li>
                         </ul>
-                    }
-                </div>
+                    </div>
+                }
             </aside>
         </div>
     </div>

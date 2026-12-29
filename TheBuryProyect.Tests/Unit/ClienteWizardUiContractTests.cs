@@ -224,9 +224,18 @@ public class ClienteWizardUiContractTests
         Assert.Contains("Por puntaje", view);
 
         // No se agrega score/riesgo/límite numérico ficticio al alta: los
-        // kv-row de aptitud calculada (Score numérico) siguen existiendo
-        // solo en la rama de edición.
-        Assert.Contains("<div class=\"kv-row\"><dt>Score</dt><dd class=\"num\">@Model.PuntajeRiesgo</dd></div>", view);
+        // kv-row de aptitud calculada (puntaje numérico) siguen existiendo
+        // solo en la rama de edición. Desde la tanda 1 de Clientes usan los
+        // mismos textos que Edit_tw (nivel Alto/Medio/Bajo y puntaje en %),
+        // no el nombre del enum.
+        Assert.Contains("<div class=\"kv-row\"><dt>Puntaje de riesgo</dt><dd class=\"num\">@riesgoPct%</dd></div>", view);
+        Assert.Contains("ClienteHelper.ClasificarRiesgo(Model.NivelRiesgo)", view);
+        Assert.DoesNotContain("Model.NivelRiesgo.ToString()", view);
+        var ramaEdicion = view.IndexOf("@if (isEdit)", view.IndexOf("<dl class=\"kv\">", StringComparison.Ordinal), StringComparison.Ordinal);
+        var ramaAlta = view.IndexOf("Estado inicial", StringComparison.Ordinal);
+        Assert.True(ramaEdicion >= 0 && ramaEdicion < view.IndexOf("Puntaje de riesgo", StringComparison.Ordinal)
+            && view.IndexOf("Puntaje de riesgo", StringComparison.Ordinal) < ramaAlta,
+            "El puntaje numérico va solo en la rama de edición del resumen.");
     }
 
     [Fact]
