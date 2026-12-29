@@ -42,7 +42,9 @@ html.lp-sin-scroll, html.lp-sin-scroll body, html.lp-sin-scroll main { overflow:
 /* Párrafos seguidos con aire entre ellos. Sin especificidad: cualquier clase (.lp-aviso, .lp-nota, .lp-tarjetas p…) manda sobre esto. */
 :where(.lp-ayuda__cuerpo, .lp-contenido) :where(p:not(:last-child)) { margin-block: 0 0.75rem; }
 .lp-ayuda__cuerpo strong, .lp-contenido strong { color: var(--pal-white); }
-.lp-contenido { font-size: var(--erp-fs-lectura); line-height: 1.55; color: var(--pal-neutral-250); }
+/* position: relative contiene los .sr-only de las guías (los caption de las tablas): sin él se ubican respecto del documento, que pasa
+   a desplazarse y al ir a un enlace del índice esconde el encabezado. */
+.lp-contenido { position: relative; font-size: var(--erp-fs-lectura); line-height: 1.55; color: var(--pal-neutral-250); }
 .lp-lead { margin: 0 0 1rem; font-size: var(--erp-fs-seccion); line-height: 1.5; }
 .lp-nota { margin: 0.4rem 0 0.6rem; font-size: var(--erp-fs-apoyo); color: var(--pal-neutral-400); }
 /* Texto que solo tiene sentido en papel (p. ej., en lugar de un simulador): oculto en la pantalla. */
