@@ -1,0 +1,391 @@
+@model ClienteFilterViewModel
+@* Filtros rápidos, conteo, tabla y páginas del listado de clientes. Se dibuja con la pantalla y se vuelve a pedir sola al buscar
+   (?parcial=true, erp-listado.js). Los data-* de la fila y de las casillas son contrato de cliente-index.js, cliente-modal.js y
+   las pruebas. A 640 px o menos la tabla es una tarjeta por cliente (data-erp-cards, erp-listado.css). *@
+@{
+    var clientes = Model.Clientes?.ToList() ?? new List<ClienteViewModel>();
+    var puedeEditar = ViewBag.PuedeEditarClientes is true;
+    var puedeEliminar = ViewBag.PuedeEliminarClientes is true;
+    var puedeVerCreditos = User.TienePermiso("creditos", "view");
+    // Marcar varios clientes: solo si hay alguna acción para los marcados (cada una la vuelve a controlar el servidor).
+    var puedeExportarMarcados = TheBuryProject.Services.Planillas.PlanillasUi.PuedeModificar(User, EntidadMaestra.Cliente)
+                                || TheBuryProject.Services.Planillas.PlanillasUi.PuedeBajar(User, EntidadMaestra.Cliente);
+    var puedeMarcar = puedeExportarMarcados || puedeEditar || puedeEliminar;
+
+    var buscando = !string.IsNullOrWhiteSpace(Model.SearchTerm);
+    var filtroClienteActivo = buscando
+                            || !EstadoActividadListado.EsPorDefecto(Model.Estado)
+                            || !string.IsNullOrWhiteSpace(Model.TipoDocumento)
+                            || !string.IsNullOrWhiteSpace(Model.NivelRiesgoFiltro);
+
+    string ClienteNombre(ClienteViewModel cliente) => !string.IsNullOrWhiteSpace(cliente.NombreCompleto)
+        ? cliente.NombreCompleto
+        : $"{cliente.Apellido}, {cliente.Nombre}".Trim(' ', ',');
+
+    // Aptitud crediticia persistida (la misma que la ficha): «Disponible» es cupo, no permiso para operar. Solo se avisa cuando
+    // no es apta; Apto y No evaluado no agregan ruido.
+    Microsoft.AspNetCore.Html.IHtmlContent AptitudBadge(ClienteViewModel cliente) => cliente.EstadoCrediticio switch
+    {
+        EstadoCrediticioCliente.NoApto => Html.Raw("<span class=\"badge-erp badge-erp-danger\" title=\"Aptitud crediticia: no puede operar a crédito. Ver detalle en la ficha.\">No apto</span>"),
+        EstadoCrediticioCliente.RequiereAutorizacion => Html.Raw("<span class=\"badge-erp badge-erp-warning\" title=\"Aptitud crediticia: requiere autorización de un supervisor.\">Requiere autorización</span>"),
+        _ => Microsoft.AspNetCore.Html.HtmlString.Empty
+    };
+
+    // ── Enlaces: los filtros vigentes menos uno (los que se quitan) y el orden ──
+    Dictionary<string, string> RutaFiltros(string? campoExcluido = null)
+    {
+        var dict = new Dictionary<string, string>();
+
+        if (buscando && campoExcluido != "SearchTerm")
+            dict["SearchTerm"] = Model.SearchTerm!;
+
+        // Solo activos es el estado por defecto: los otros dos viajan explícitos para conservarse al paginar y ordenar.
+        if (!EstadoActividadListado.EsPorDefecto(Model.Estado) && campoExcluido != "Estado")
+            dict["Estado"] = Model.EstadoEfectivo;
+
+        if (!string.IsNullOrWhiteSpace(Model.TipoDocumento) && campoExcluido != "TipoDocumento")
+            dict["TipoDocumento"] = Model.TipoDocumento;
+
+        // «Riesgo» ya no se ofrece (A-5); un enlace anterior que lo traiga se muestra como filtro aplicado y se puede quitar.
+        if (!string.IsNullOrWhiteSpace(Model.NivelRiesgoFiltro) && campoExcluido != "NivelRiesgoFiltro")
+            dict["NivelRiesgoFiltro"] = Model.NivelRiesgoFiltro;
+
+        if (Model.PageSize != 25)
+            dict["PageSize"] = Model.PageSize.ToString();
+
+        return dict;
+    }
+
+    Dictionary<string, string> RutaEstado(string estado)
+    {
+        var dict = RutaFiltros("Estado");
+        if (!EstadoActividadListado.EsPorDefecto(estado)) dict["Estado"] = estado;
+        if (!string.IsNullOrWhiteSpace(Model.OrderBy)) dict["OrderBy"] = Model.OrderBy;
+        if (!string.IsNullOrWhiteSpace(Model.OrderDirection)) dict["OrderDirection"] = Model.OrderDirection;
+        return dict;
+    }
+
+    Dictionary<string, string> RutaOrden(string campo)
+    {
+        var dict = RutaFiltros();
+        dict["OrderBy"] = campo;
+        dict["OrderDirection"] = (Model.OrderBy == campo && Model.OrderDirection != "desc") ? "desc" : "asc";
+        return dict;
+    }
+
+    Dictionary<string, string> RutaPagina(int pagina)
+    {
+        var dict = RutaFiltros();
+        if (!string.IsNullOrWhiteSpace(Model.OrderBy)) dict["OrderBy"] = Model.OrderBy;
+        if (!string.IsNullOrWhiteSpace(Model.OrderDirection)) dict["OrderDirection"] = Model.OrderDirection;
+        dict["PageNumber"] = pagina.ToString();
+        return dict;
+    }
+
+    // Sin orden elegido rige el de siempre (por fecha de alta, ClienteService.AplicarOrden): la columna no se marca ordenada.
+    var ordenNombre = Model.OrderBy == "nombre";
+    var ordenDesc = ordenNombre && Model.OrderDirection == "desc";
+
+    var total = Model.TotalResultados;
+    var totalPaginas = Model.PageSize > 0 && total > 0 ? (int)Math.Ceiling(total / (double)Model.PageSize) : 0;
+    var primerRegistro = total == 0 ? 0 : ((Model.PageNumber - 1) * Model.PageSize) + 1;
+    var ultimoRegistro = Math.Min(Model.PageNumber * Model.PageSize, total);
+    // El total dice qué se está contando: por defecto el listado oculta los inactivos.
+    var sufijoEstado = Model.EstadoEfectivo switch
+    {
+        EstadoActividadListado.Activos => total == 1 ? " activo" : " activos",
+        EstadoActividadListado.Inactivos => total == 1 ? " inactivo" : " inactivos",
+        _ => "",
+    };
+
+    // Herramientas del listado, en el encabezado de la última columna (o sobre el aviso de vacío): el aviso de Calidad de datos,
+    // las planillas y «Más» con «Límites por puntaje» (A-6). Se vuelven a dibujar con cada búsqueda; sus scripts escuchan en el
+    // documento (shared-ui.js, planillas-menu.js, cliente-index.js).
+    async Task Herramientas()
+    {
+        <div class="erp-listado__herramientas" role="group" aria-label="Herramientas de clientes">@await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Cliente, clase = "btn-erp-ghost btn-erp-sm" })
+            @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Cliente, clase = "btn-erp-ghost btn-erp-sm" })
+            <button type="button" class="btn-erp-ghost btn-erp-sm erp-listado__mas" popovertarget="clientes-mas" aria-label="Más herramientas de clientes" title="Más: límites por puntaje">
+                <span class="material-symbols-outlined" aria-hidden="true">more_horiz</span>
+            </button>
+            <div id="clientes-mas" class="erp-menu" popover="auto">
+                <button type="button" class="erp-menu__item" data-cliente-open-limites>
+                    <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                    Límites por puntaje
+                </button>
+            </div>
+        </div>
+    }
+}
+
+@* Las cantidades de «Mostrar» (Más filtros) para esta búsqueda: cliente-index.js las copia al buscar sin recargar. *@
+<div id="clientes-resultados" data-conteo-activos="@Model.ConteoActivos" data-conteo-inactivos="@Model.ConteoInactivos" data-conteo-todos="@Model.ConteoTodos">
+
+    <p id="result-count" class="erp-listado__aplicados clientes-conteo" role="status">
+        <span>
+            @if (total == 0)
+            {
+                <text>0 clientes@(sufijoEstado)</text>
+            }
+            else if (totalPaginas > 1)
+            {
+                <strong>@primerRegistro.ToString("N0")–@ultimoRegistro.ToString("N0")</strong><text> de </text><strong>@total.ToString("N0")</strong>
+                <text>@(total == 1 ? "cliente" : "clientes")@(sufijoEstado)</text>
+            }
+            else
+            {
+                <strong>@total.ToString("N0")</strong><text> @(total == 1 ? "cliente" : "clientes")@(sufijoEstado)</text>
+            }
+        </span>
+        @if (buscando)
+        {
+            <a asp-action="Index" asp-all-route-data="@RutaFiltros("SearchTerm")" class="clientes-quitar" aria-label="Quitar la búsqueda «@Model.SearchTerm»">
+                «@Model.SearchTerm»
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (!EstadoActividadListado.EsPorDefecto(Model.Estado))
+        {
+            var textoEstado = Model.EstadoEfectivo == EstadoActividadListado.Inactivos ? "Inactivos" : "Activos e inactivos";
+            <a asp-action="Index" asp-all-route-data="@RutaFiltros("Estado")" class="clientes-quitar"
+               aria-label="Quitar filtro de estado @textoEstado.ToLowerInvariant(): volver a solo activos">
+                @textoEstado
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.TipoDocumento))
+        {
+            <a asp-action="Index" asp-all-route-data="@RutaFiltros("TipoDocumento")" class="clientes-quitar" aria-label="Quitar el filtro de tipo de documento">
+                Documento: @TiposDocumentoIdentidad.Abreviatura(Model.TipoDocumento)
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (!string.IsNullOrWhiteSpace(Model.NivelRiesgoFiltro))
+        {
+            <a asp-action="Index" asp-all-route-data="@RutaFiltros("NivelRiesgoFiltro")" class="clientes-quitar" aria-label="Quitar el filtro de riesgo">
+                Riesgo @Model.NivelRiesgoFiltro
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+    </p>
+
+    @if (clientes.Any())
+    {
+        @if (puedeMarcar)
+        {
+            @* En el teléfono la tabla no tiene encabezado: la casilla de la página va acá. *@
+            <label class="cliente-marcar-pagina-movil">
+                <input type="checkbox" data-cliente-marcar-pagina />
+                Marcar los @clientes.Count de esta página
+            </label>
+        }
+
+        <div class="erp-listado__region" role="region" aria-label="Clientes" aria-describedby="result-count" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla clientes-tabla @(puedeMarcar ? "clientes-tabla--marca" : "")" data-erp-cards>
+                <caption class="sr-only">Listado de clientes</caption>
+                <thead>
+                    <tr>
+                        @if (puedeMarcar)
+                        {
+                            <th scope="col" data-col="marca">
+                                <label class="cliente-marca" title="Marcar o desmarcar los clientes de esta página">
+                                    <input type="checkbox" data-cliente-marcar-pagina />
+                                    <span class="sr-only">Marcar los clientes de esta página</span>
+                                </label>
+                            </th>
+                        }
+                        <th scope="col" data-col="numero" aria-sort="@(ordenNombre ? (ordenDesc ? "descending" : "ascending") : null)">
+                            <a asp-action="Index" asp-all-route-data="@RutaOrden("nombre")" class="clientes-orden">
+                                Cliente
+                                <span class="material-symbols-outlined" aria-hidden="true">@(ordenNombre ? (ordenDesc ? "arrow_downward" : "arrow_upward") : "unfold_more")</span>
+                                <span class="sr-only">(ordenar por nombre)</span>
+                            </a>
+                        </th>
+                        <th scope="col" data-col="telefono">Teléfono</th>
+                        <th scope="col" data-col="credito">Crédito disponible</th>
+                        <th scope="col" class="erp-listado__th-herramientas" aria-label="Acciones" data-card-label="Acciones">
+                            @{ await Herramientas(); }
+                        </th>
+                    </tr>
+                </thead>
+                <tbody id="clientes-body">
+                    @foreach (var c in clientes)
+                    {
+                        var estado = c.Activo ? "activo" : "inactivo";
+                        var rowName = ClienteNombre(c);
+                        var detalle = Url.Action("Details", "Cliente", new { id = c.Id });
+
+                        var tieneTelefono = !string.IsNullOrWhiteSpace(c.Telefono);
+                        // «área número» y el aviso de área 000 (Helpers/TelefonoCliente).
+                        var areaPendiente = TelefonoCliente.AreaPendiente(c.CodigoArea, c.Telefono);
+                        var telefono = tieneTelefono ? TelefonoCliente.Completo(c.CodigoArea, c.Telefono) : null;
+
+                        var tipoDocumento = string.IsNullOrWhiteSpace(c.TipoDocumento) ? "Documento" : TiposDocumentoIdentidad.Abreviatura(c.TipoDocumento);
+                        var documento = string.IsNullOrWhiteSpace(c.NumeroDocumento) ? $"{tipoDocumento} sin número" : $"{tipoDocumento} {c.NumeroDocumento}";
+                        // Con CUIT, CUIL o CDI como documento, la clave fiscal es el mismo número: no se repite.
+                        var cuit = CuilHelper.EstaCargado(c.CuilCuit) && c.CuilCuit != c.NumeroDocumento ? $"CUIT/CUIL {c.CuilCuit}" : null;
+                        var menu = $"cliente-menu-{c.Id}";
+
+                        <tr data-cliente-row-id="@c.Id" data-estado="@estado" data-tipodoc="@c.TipoDocumento" class="@(c.Activo ? null : "clientes-fila--inactiva")">
+                            @if (puedeMarcar)
+                            {
+                                <td data-col="marca">
+                                    <label class="cliente-marca">
+                                        <input type="checkbox" value="@c.Id" data-cliente-marca data-estado="@estado" />
+                                        <span class="sr-only">Marcar a @rowName</span>
+                                    </label>
+                                </td>
+                            }
+                            <td data-col="numero">
+                                <span class="clientes-nombre">
+                                    <a class="erp-listado__numero clientes-nombre__enlace" href="@detalle" title="Ver la ficha de @rowName">@rowName</a>
+                                    @if (!c.Activo)
+                                    {
+                                        <span class="badge-erp badge-erp-neutral">Inactivo</span>
+                                    }
+                                    @if (Model.PosiblesDuplicados.Contains(c.Id))
+                                    {
+                                        <span class="badge-erp badge-erp-warning" data-cliente-posible-duplicado>Posible duplicado</span>
+                                    }
+                                </span>
+                                <span class="erp-listado__dato clientes-documento">@documento@(cuit is null ? "" : $" · {cuit}")</span>
+                                @* Entre el teléfono y la tableta la columna Teléfono se esconde y el número va acá. *@
+                                <span class="erp-listado__dato erp-listado__solo-tablet">@(telefono ?? "Sin teléfono")@if (areaPendiente)
+                                    {
+                                        <text> </text><span class="badge-erp badge-erp-warning">Área pendiente</span>
+                                    }</span>
+                            </td>
+                            <td data-col="telefono">
+                                @if (telefono is null)
+                                {
+                                    <span class="clientes-sin-dato">Sin teléfono</span>
+                                }
+                                else
+                                {
+                                    <span class="clientes-telefono"><span class="erp-listado__solo-tarjeta">Tel. </span>@telefono</span>
+                                }
+                                @if (areaPendiente)
+                                {
+                                    <span class="badge-erp badge-erp-warning">Área pendiente</span>
+                                }
+                                @if (!string.IsNullOrWhiteSpace(c.Email))
+                                {
+                                    <span class="erp-listado__dato clientes-email" title="@c.Email">@c.Email</span>
+                                }
+                            </td>
+                            <td data-col="credito">
+                                @if (c.CreditoRequiereConfiguracion)
+                                {
+                                    <span class="clientes-sin-dato" title="@c.CreditoMensajeError">Requiere configuración</span>
+                                }
+                                else
+                                {
+                                    <span class="clientes-credito"><span class="erp-listado__solo-tarjeta">Crédito disponible </span>@((c.CreditoDisponible ?? 0m).ToString("C").Replace(' ', '\u00A0'))</span>
+                                    @AptitudBadge(c)
+                                }
+                            </td>
+                            <td class="erp-listado__acciones">
+                                <a class="btn-erp-secondary btn-erp-sm no-underline" href="@detalle" aria-label="Ver la ficha de @rowName">Ver</a>
+                                @if (puedeEditar)
+                                {
+                                    <button type="button" class="btn-erp-ghost btn-erp-sm" data-cliente-modal-open="edit" data-cliente-id="@c.Id"
+                                            aria-label="Editar a @rowName">
+                                        <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                                        Editar
+                                    </button>
+                                }
+                                @* Menú «Más» canónico (.erp-menu[popover]): shared-ui.js lo ubica junto al botón y lo cierra al elegir. *@
+                                @if (puedeVerCreditos || puedeEliminar)
+                                {
+                                    <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="@menu" aria-label="Más acciones para @rowName">
+                                        Más
+                                        <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                                    </button>
+                                    <div id="@menu" class="erp-menu" popover="auto" data-cliente-row-menu>
+                                        <p class="erp-menu__titulo">@rowName</p>
+                                        @if (puedeVerCreditos)
+                                        {
+                                            <a asp-controller="Credito" asp-action="Index" asp-route-clienteId="@c.Id" class="erp-menu__item">
+                                                <span class="material-symbols-outlined" aria-hidden="true">credit_score</span>
+                                                Ver créditos
+                                            </a>
+                                        }
+                                        @if (puedeEliminar)
+                                        {
+                                            if (puedeVerCreditos)
+                                            {
+                                                <hr />
+                                            }
+                                            <a asp-action="Delete" asp-route-id="@c.Id" class="erp-menu__item erp-menu__item--danger">
+                                                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                                                Dar de baja cliente
+                                            </a>
+                                        }
+                                    </div>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (totalPaginas > 1)
+        {
+            <nav class="erp-listado__paginas" aria-label="Páginas de clientes">
+                @if (Model.PageNumber > 1)
+                {
+                    <a asp-action="Index" asp-all-route-data="@RutaPagina(Model.PageNumber - 1)" class="btn-erp-ghost no-underline" rel="prev">
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                        Anterior
+                    </a>
+                }
+                <span>Página @Model.PageNumber de @totalPaginas</span>
+                @if (Model.PageNumber < totalPaginas)
+                {
+                    <a asp-action="Index" asp-all-route-data="@RutaPagina(Model.PageNumber + 1)" class="btn-erp-ghost no-underline" rel="next">
+                        Siguiente
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                    </a>
+                }
+            </nav>
+        }
+    }
+    else
+    {
+        <div class="erp-listado__herramientas-vacio">
+            @{ await Herramientas(); }
+        </div>
+        <div id="empty-state" class="erp-vacio" role="status">
+            <span class="material-symbols-outlined clientes-vacio__icono" aria-hidden="true">person_search</span>
+            @if (Model.InactivosOcultos > 0)
+            {
+                <p class="erp-vacio__titulo">No hay clientes activos@(filtroClienteActivo ? " con esta búsqueda" : "")</p>
+                <p>
+                    @(Model.InactivosOcultos == 1
+                        ? "Hay 1 cliente inactivo que coincide. Los inactivos se ven eligiéndolos en «Más filtros»."
+                        : $"Hay {Model.InactivosOcultos:N0} clientes inactivos que coinciden. Los inactivos se ven eligiéndolos en «Más filtros».")
+                </p>
+                <a asp-action="Index" asp-all-route-data="@RutaEstado(EstadoActividadListado.Inactivos)" class="btn-erp-secondary no-underline"><span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                    Ver los inactivos</a>
+            }
+            else if (filtroClienteActivo)
+            {
+                <p class="erp-vacio__titulo">No encontramos clientes con esta búsqueda</p>
+                <p>Probá con otro nombre, documento o teléfono, o quitá los filtros.</p>
+                <a asp-action="Index" class="btn-erp-secondary no-underline">
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                    Limpiar filtros
+                </a>
+            }
+            else
+            {
+                <p class="erp-vacio__titulo">No hay clientes registrados</p>
+                @if (ViewBag.PuedeCrearClientes is true)
+                {
+                    <p>Creá tu primer cliente con «Nuevo cliente».</p>
+                }
+            }
+        </div>
+    }
+</div>

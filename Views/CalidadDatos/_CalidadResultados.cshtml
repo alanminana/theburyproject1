@@ -3,7 +3,8 @@
 @using TheBuryProject.Models.Enums
 @using TheBuryProject.Services.CalidadDatos
 @inject TheBuryProject.Services.Geografia.ICatalogoGeograficoService CatalogoGeografico
-@* Pestañas por maestro, tabla y páginas. Se dibuja con la pantalla y se vuelve a pedir sola al buscar (?parcial=true). *@
+@* Conteo, tabla con las herramientas en el encabezado de la última columna, y páginas. Se dibuja con la pantalla y se vuelve a
+   pedir sola al buscar (?parcial=true). *@
 @{
     var f = Model.Filtro;
     var pagina = Model.Pagina;
@@ -38,134 +39,143 @@
     var filtrado = aplicados.Count > 0;
     var sinFiltros = Url.Action("Index", "CalidadDatos", new { Entidad = f.Entidad, Estado = resueltas ? f.Estado : (EstadoInconsistencia?)null });
 
-    // Descargas y corrección con planilla: lo mismo que está filtrado en pantalla.
-    string ConFiltro(string accion, params (string Clave, string? Valor)[] extra)
-    {
-        var parametros = new Dictionary<string, string?>(consulta, StringComparer.OrdinalIgnoreCase) { ["Entidad"] = f.Entidad.ToString() };
-        foreach (var (clave, valor) in extra) { parametros[clave] = valor; }
-        return QueryHelpers.AddQueryString(Url.Action(accion, "CalidadDatos")!, parametros);
-    }
+    // Herramientas (encabezado de la última columna, como en Clientes): descargar y corregir con una planilla envían el formulario de
+    // búsqueda a su acción (formaction), así llevan siempre lo filtrado, también después de buscar sin recargar. «Más»: revisar
+    // todos y, en Clientes, la lista oficial de localidades (su estado y sus acciones).
     var (moduloEdicion, accionEdicion) = CalidadDatosUi.PermisoEdicion(f.Entidad);
     var puedeDescargar = User.TienePermiso("calidaddatos", "export");
     var puedeCorregir = !resueltas && User.TienePermiso("calidaddatos", "correct") && User.TienePermiso(moduloEdicion, accionEdicion)
         && CalidadDatosUi.PuedeVer(User, f.Entidad);
-
-    // Clientes: estado de la lista oficial de localidades, corrección automática con esa lista y descarga a pedido.
-    var puedeActualizarLista = User.TienePermiso("calidaddatos", "revalidate");
+    var planillas = pagina.TotalRecords > 0 && (puedeDescargar || puedeCorregir);
+    var puedeRevisar = User.TienePermiso("calidaddatos", "revalidate");
+    var puedeActualizarLista = puedeRevisar;
     var conLista = f.Entidad == EntidadMaestra.Cliente && !resueltas && (puedeCorregir || puedeActualizarLista);
     var lista = conLista ? await CatalogoGeografico.ObtenerEstadoAsync() : null;
     var listaDescargada = lista is { Revision: not null, CantidadLocalidades: > 0 };
     var correccionAutomatica = listaDescargada ? await CatalogoGeografico.ObtenerUltimaCorreccionAutomaticaAsync() : null;
+    var puedeCorregirLocalidades = puedeCorregir && listaDescargada;
+    // El estado de la lista se ve aunque no se pueda hacer nada con ella (sin descargar, las localidades se escriben a mano).
+    var menuLocalidades = lista != null;
+    var conMas = puedeRevisar || menuLocalidades;
+    var exportar = Url.Action("Exportar", "CalidadDatos");
+    var corregir = Url.Action("Corregir", "CalidadDatos");
+
+    // La cantidad se ve siempre, como en los otros listados: «1–25 de 41 clientes».
+    var desde = (pagina.PageNumber - 1) * pagina.PageSize + 1;
+    var hasta = desde + pagina.Items.Count - 1;
+
+    async Task Herramientas()
+    {
+        <div class="erp-listado__herramientas" role="group" aria-label="Herramientas de Calidad de datos">
+            @if (planillas && puedeDescargar && puedeCorregir)
+            {
+                <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="calidad-planillas">
+                    <span class="material-symbols-outlined" aria-hidden="true">import_export</span>
+                    Importar / Exportar
+                    <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                </button>
+                <div id="calidad-planillas" class="erp-menu" popover="auto" role="group" aria-label="Importar y exportar la lista">
+                    <button type="submit" form="calidad-busqueda" formaction="@exportar" class="erp-menu__item">
+                        <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                        Descargar la lista
+                    </button>
+                    <button type="submit" form="calidad-busqueda" formaction="@corregir" class="erp-menu__item">
+                        <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
+                        Corregir con una planilla
+                    </button>
+                </div>
+            }
+            else if (planillas && puedeDescargar)
+            {
+                <button type="submit" form="calidad-busqueda" formaction="@exportar" class="btn-erp-ghost btn-erp-sm">
+                    <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                    Descargar la lista
+                </button>
+            }
+            else if (planillas)
+            {
+                <button type="submit" form="calidad-busqueda" formaction="@corregir" class="btn-erp-ghost btn-erp-sm">
+                    <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
+                    Corregir con una planilla
+                </button>
+            }
+            @if (conMas)
+            {
+                <button type="button" class="btn-erp-ghost btn-erp-sm erp-listado__mas" popovertarget="calidad-mas"
+                        aria-label="Más herramientas: @(menuLocalidades ? "revisar todo y localidades" : "revisar todo")"
+                        title="Más: @(menuLocalidades ? "revisar todo y localidades" : "revisar todo")">
+                    <span class="material-symbols-outlined" aria-hidden="true">more_horiz</span>
+                </button>
+                <div id="calidad-mas" class="erp-menu calidad-mas" popover="auto" role="group" aria-label="Más herramientas">
+                    @if (puedeRevisar)
+                    {
+                        <partial name="_RevisarTodo" model="Model" />
+                    }
+                    @if (menuLocalidades)
+                    {
+                        @if (puedeRevisar)
+                        {
+                            <hr />
+                        }
+                        <p class="erp-menu__titulo">Localidades</p>
+                        @* El estado de la lista oficial, junto a lo que se hace con ella. *@
+                        <p class="calidad-mas__nota">
+                            @if (listaDescargada)
+                            {
+                                @:Lista oficial de localidades: @lista!.CantidadLocalidades.ToString("N0")@(lista.UltimaActualizacionUtc is { } actualizada ? $", al día el {Reloj.UtcAComercial(actualizada):dd/MM/yyyy}" : "").
+                                @if (correccionAutomatica != null)
+                                {
+                                    @:Última corrección automática: @correccionAutomatica.Clientes.ToString("N0") @(correccionAutomatica.Clientes == 1 ? "cliente" : "clientes"), el @Reloj.UtcAComercial(correccionAutomatica.FinUtc).ToString("dd/MM/yyyy").
+                                }
+                            }
+                            else
+                            {
+                                @:La lista oficial de localidades todavía no se descargó: se pueden escribir a mano.
+                            }
+                            @if (lista!.UltimoResultado == ResultadoActualizacionCatalogo.Error && !string.IsNullOrEmpty(lista.UltimoMensaje))
+                            {
+                                <span class="calidad-mas__error">Último intento sin éxito: @lista.UltimoMensaje</span>
+                            }
+                        </p>
+                        @if (puedeCorregirLocalidades)
+                        {
+                            <form asp-action="CorregirLocalidades" method="post" data-prevent-double-submit data-confirm-tone="primary"
+                                  data-confirm-title="Corregir localidades"
+                                  data-confirm-label="Preparar la vista previa"
+                                  data-confirm="Se buscan los clientes con la localidad o la provincia escrita distinto que en la lista oficial. Primero ves qué cambia; no se modifica ningún cliente hasta que lo apliques.">
+                                <button type="submit" class="erp-menu__item">
+                                    <span class="material-symbols-outlined" aria-hidden="true">auto_fix_high</span>
+                                    Corregir localidades con la lista oficial
+                                </button>
+                            </form>
+                        }
+                        @if (puedeActualizarLista)
+                        {
+                            <form asp-action="ActualizarLocalidades" method="post" data-prevent-double-submit data-confirm-tone="primary"
+                                  data-confirm-title="Actualizar la lista oficial"
+                                  data-confirm-label="Actualizar"
+                                  data-confirm="Se descarga la lista oficial de provincias y localidades del Estado (datos.gob.ar). Tarda unos segundos y no cambia ningún cliente. El sistema ya la actualiza solo una vez por mes.">
+                                <button type="submit" class="erp-menu__item">
+                                    <span class="material-symbols-outlined" aria-hidden="true">sync</span>
+                                    Actualizar la lista oficial
+                                </button>
+                            </form>
+                        }
+                    }
+                </div>
+            }
+        </div>
+    }
 }
 
 <div id="calidad-resultados">
-    <div class="erp-listado__barra erp-listado__barra--filtros">
-        <nav class="erp-filtros-rapidos" aria-label="Qué revisar">
-            @foreach (var e in CalidadDatosUi.Visibles(User))
-            {
-                <a href="@Enlace(("Entidad", e.ToString()), ("Regla", null), ("Gravedad", null))"
-                   aria-current="@(e == f.Entidad ? "true" : null)">
-                    @CalidadDatosUi.Plural(e) <span class="erp-filtros-rapidos__cantidad">@Model.PorEntidad.GetValueOrDefault(e).ToString("N0")</span>
-                </a>
-            }
-        </nav>
-        @* Descargar y corregir con una planilla van juntos en «Importar / Exportar», como en los otros listados: al lado de las
-           pestañas no las empujan a otro renglón. Con una sola de las dos, el botón directo. *@
-        @if (pagina.TotalRecords > 0 && (puedeDescargar || puedeCorregir))
-        {
-            <div class="calidad-herramientas">
-                @if (puedeDescargar && puedeCorregir)
-                {
-                    <button type="button" class="btn-erp-ghost" popovertarget="calidad-planillas">
-                        <span class="material-symbols-outlined" aria-hidden="true">import_export</span>
-                        Importar / Exportar
-                        <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
-                    </button>
-                    <div id="calidad-planillas" class="erp-menu" popover="auto" role="group" aria-label="Importar y exportar la lista">
-                        <a class="erp-menu__item" href="@ConFiltro("Exportar")">
-                            <span class="material-symbols-outlined" aria-hidden="true">download</span>
-                            Descargar la lista
-                        </a>
-                        <a class="erp-menu__item" href="@ConFiltro("Corregir")">
-                            <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
-                            Corregir con una planilla
-                        </a>
-                    </div>
-                }
-                else if (puedeDescargar)
-                {
-                    <a class="btn-erp-ghost" href="@ConFiltro("Exportar")">
-                        <span class="material-symbols-outlined" aria-hidden="true">download</span>
-                        Descargar la lista
-                    </a>
-                }
-                else
-                {
-                    <a class="btn-erp-ghost" href="@ConFiltro("Corregir")">
-                        <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
-                        Corregir con una planilla
-                    </a>
-                }
-            </div>
-        }
-    </div>
-
-    @if (lista != null)
-    {
-        <div class="calidad-lista-oficial" role="group" aria-labelledby="calidad-lista-oficial-estado">
-            <p id="calidad-lista-oficial-estado" class="calidad-lista-oficial__estado">
-                <span class="material-symbols-outlined" aria-hidden="true">location_on</span>
-                <span>
-                    @if (listaDescargada)
-                    {
-                        @:Lista oficial de localidades: @lista.CantidadLocalidades.ToString("N0")@(lista.UltimaActualizacionUtc is { } actualizada ? $", al día el {Reloj.UtcAComercial(actualizada):dd/MM/yyyy}" : "").
-                        @if (correccionAutomatica != null)
-                        {
-                            @:Última corrección automática: @correccionAutomatica.Clientes.ToString("N0") @(correccionAutomatica.Clientes == 1 ? "cliente" : "clientes"), el @Reloj.UtcAComercial(correccionAutomatica.FinUtc).ToString("dd/MM/yyyy").
-                        }
-                    }
-                    else
-                    {
-                        @:La lista oficial de localidades todavía no se descargó: se pueden escribir a mano.
-                    }
-                    @if (lista.UltimoResultado == ResultadoActualizacionCatalogo.Error && !string.IsNullOrEmpty(lista.UltimoMensaje))
-                    {
-                        <span class="calidad-lista-oficial__error">Último intento sin éxito: @lista.UltimoMensaje</span>
-                    }
-                </span>
-            </p>
-            <div class="calidad-herramientas">
-                @if (puedeCorregir && listaDescargada)
-                {
-                    <form asp-action="CorregirLocalidades" method="post" data-prevent-double-submit data-confirm-tone="primary"
-                          data-confirm-title="Corregir localidades"
-                          data-confirm-label="Preparar la vista previa"
-                          data-confirm="Se buscan los clientes con la localidad o la provincia escrita distinto que en la lista oficial. Primero ves qué cambia; no se modifica ningún cliente hasta que lo apliques.">
-                        <button type="submit" class="btn-erp-secondary">
-                            <span class="material-symbols-outlined" aria-hidden="true">auto_fix_high</span>
-                            Corregir localidades con la lista oficial
-                        </button>
-                    </form>
-                }
-                @if (puedeActualizarLista)
-                {
-                    <form asp-action="ActualizarLocalidades" method="post" data-prevent-double-submit data-confirm-tone="primary"
-                          data-confirm-title="Actualizar la lista oficial"
-                          data-confirm-label="Actualizar"
-                          data-confirm="Se descarga la lista oficial de provincias y localidades del Estado (datos.gob.ar). Tarda unos segundos y no cambia ningún cliente. El sistema ya la actualiza solo una vez por mes.">
-                        <button type="submit" class="btn-erp-ghost">
-                            <span class="material-symbols-outlined" aria-hidden="true">sync</span>
-                            Actualizar la lista
-                        </button>
-                    </form>
-                }
-            </div>
-        </div>
-    }
-
-    <p id="calidad-conteo" class="@(filtrado || resueltas ? "erp-listado__aplicados" : "sr-only")" role="status">
+    <p id="calidad-conteo" class="erp-listado__aplicados calidad-conteo" role="status">
         <span>
-            @CalidadDatosUi.Cantidad(f.Entidad, pagina.TotalRecords)
+            @if (pagina.TotalPages > 1)
+            {
+                <text><strong>@desde.ToString("N0")–@hasta.ToString("N0")</strong> de</text>
+            }
+            <strong>@CalidadDatosUi.Cantidad(f.Entidad, pagina.TotalRecords)</strong>
             @(resueltas ? "con datos ya resueltos" : "con datos por completar o revisar")@(filtrado ? ": " + string.Join(", ", aplicados) : "")
         </span>
         @if (filtrado)
@@ -180,6 +190,12 @@
 
     @if (pagina.TotalRecords == 0)
     {
+        @if (conMas)
+        {
+            <div class="erp-listado__herramientas-vacio">
+                @{ await Herramientas(); }
+            </div>
+        }
         <div class="erp-vacio">
             @if (filtrado)
             {
@@ -205,9 +221,13 @@
                 <thead>
                     <tr>
                         <th scope="col" data-card="title">@(f.Entidad switch { EntidadMaestra.Cliente => "Cliente", EntidadMaestra.Proveedor => "Proveedor", EntidadMaestra.Producto => "Producto", EntidadMaestra.Categoria => "Categoría", _ => "Marca" })</th>
-                        <th scope="col">Estado</th>
                         <th scope="col">@(resueltas ? "Qué se resolvió" : "Qué falta o hay que revisar")</th>
-                        <th scope="col"><span class="sr-only">Acciones</span></th>
+                        <th scope="col" class="erp-listado__th-herramientas" aria-label="Acciones" data-card-label="Acciones">
+                            @if (planillas || conMas)
+                            {
+                                await Herramientas();
+                            }
+                        </th>
                     </tr>
                 </thead>
                 <tbody>
@@ -220,14 +240,21 @@
                             : null;
                         <tr>
                             <td data-col="numero">
-                                @if (puedeEditar && !resueltas)
-                                {
-                                    <a class="erp-listado__numero" href="@edicion.Url">@r.Nombre</a>
-                                }
-                                else
-                                {
-                                    <span class="erp-listado__cliente">@r.Nombre</span>
-                                }
+                                <span class="calidad-nombre">
+                                    @if (puedeEditar && !resueltas)
+                                    {
+                                        <a class="erp-listado__numero" href="@edicion.Url">@r.Nombre</a>
+                                    }
+                                    else
+                                    {
+                                        <span class="erp-listado__cliente">@r.Nombre</span>
+                                    }
+                                    @* Casi todos están activos: solo se marca el que no, junto al nombre (como Inventario). *@
+                                    @if (!r.Activo)
+                                    {
+                                        <span class="badge-erp badge-erp-neutral">Inactivo</span>
+                                    }
+                                </span>
                                 @if (!string.IsNullOrWhiteSpace(r.Codigo))
                                 {
                                     <span class="erp-listado__dato">@r.Codigo</span>
@@ -236,9 +263,6 @@
                                 {
                                     <span class="erp-listado__dato">@documento</span>
                                 }
-                            </td>
-                            <td data-col="estado">
-                                <span class="badge-erp @(r.Activo ? "badge-erp-success" : "badge-erp-neutral")">@(r.Activo ? "Activo" : "Inactivo")</span>
                             </td>
                             <td data-col="problemas">
                                 <ul class="calidad-problemas">
@@ -254,25 +278,26 @@
                                             {
                                                 <span class="@CalidadDatosUi.ClaseGravedad(i.Gravedad)">@CalidadDatosUi.Gravedad(i.Gravedad)</span>
                                             }
+                                            @* Qué pasa y, a continuación en gris, dónde y qué hacer: un renglón por problema donde entra. *@
                                             <span class="calidad-problemas__texto">
                                                 @i.Descripcion
                                                 @if (i.Detalle != null)
                                                 {
-                                                    <span class="erp-listado__dato">@i.Detalle</span>
+                                                    <span class="calidad-problemas__ayuda">@i.Detalle</span>
                                                 }
                                                 @if (resueltas && i.ResueltaEn is { } resuelta)
                                                 {
-                                                    <span class="erp-listado__dato">El @TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(resuelta, DateTimeKind.Utc), Reloj.ZonaComercial).ToString("dd/MM/yyyy")</span>
+                                                    <span class="calidad-problemas__ayuda">El @TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(resuelta, DateTimeKind.Utc), Reloj.ZonaComercial).ToString("dd/MM/yyyy").</span>
                                                 }
                                                 else
                                                 {
                                                     @if (i.AccionSugerida != null)
                                                     {
-                                                        <span class="erp-listado__dato">@i.AccionSugerida</span>
+                                                        <span class="calidad-problemas__ayuda">@i.AccionSugerida</span>
                                                     }
                                                     @if (i.Restringe != null)
                                                     {
-                                                        <span class="erp-listado__dato calidad-problemas__impide">Mientras tanto no se puede: @CalidadDatosUi.EnFrase(i.Restringe).</span>
+                                                        <span class="calidad-problemas__impide">Mientras tanto no se puede: @CalidadDatosUi.EnFrase(i.Restringe).</span>
                                                     }
                                                 }
                                             </span>

@@ -53,6 +53,15 @@ namespace TheBuryProject.ViewModels
         [BindNever]
         public int InactivosOcultos { get; set; }
 
+        /// <summary>Cantidades de los filtros rápidos (Activos, Inactivos, Todos) con la misma búsqueda. Las arma el servidor.</summary>
+        [BindNever]
+        public int ConteoActivos { get; set; }
+
+        [BindNever]
+        public int ConteoTodos { get; set; }
+
+        public int ConteoInactivos => Math.Max(0, ConteoTodos - ConteoActivos);
+
         /// <summary>Clientes de la página marcados como posible duplicado (lo arma el servidor; no viene del filtro).</summary>
         [BindNever]
         public IReadOnlySet<int> PosiblesDuplicados { get; set; } = new HashSet<int>();

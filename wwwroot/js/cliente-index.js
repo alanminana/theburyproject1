@@ -1,32 +1,24 @@
 /**
  * cliente-index.js — Lógica del índice de clientes.
- * Mantiene el modal AJAX de límites, feedback inline, affordance estándar para tablas anchas y los clientes marcados.
+ * Mantiene el modal AJAX de límites, feedback inline y los clientes marcados. La búsqueda en vivo es erp-listado.js.
  */
 (function () {
     'use strict';
 
     var modalContainer = document.getElementById('limitesModalContainer');
     var feedbackSlot = document.getElementById('clienteIndexFeedback');
-    var scrollRoot = document.querySelector('[data-oc-scroll]');
-    var filterForm = document.getElementById('cliente-filter-form');
 
-    // ── Filtros automáticos, sin botón "Filtrar" ──
-    // Selects: se re-consulta al servidor apenas cambia la opción.
-    // Búsqueda de texto: debounce corto para no disparar un request por tecla.
-    if (filterForm) {
-        var debounceTimer;
-
-        filterForm.querySelectorAll('[data-cliente-autosubmit="change"]').forEach(function (el) {
-            el.addEventListener('change', function () { filterForm.submit(); });
+    // «Mostrar» (Más filtros) dice cuántos activos e inactivos tiene la búsqueda: al buscar sin recargar, la región nueva trae
+    // las cantidades (data-conteo-* de _ClientesResultados).
+    document.addEventListener('listado:resultados', function () {
+        var region = document.getElementById('clientes-resultados');
+        if (!region) return;
+        document.querySelectorAll('#cliente-filter-estado option[data-cliente-conteo]').forEach(function (opcion) {
+            var valor = region.getAttribute('data-conteo-' + opcion.getAttribute('data-cliente-conteo'));
+            if (valor === null) return;
+            opcion.textContent = opcion.getAttribute('data-texto') + ' (' + Number(valor).toLocaleString('es-AR') + ')';
         });
-
-        filterForm.querySelectorAll('[data-cliente-autosubmit="debounce"]').forEach(function (el) {
-            el.addEventListener('input', function () {
-                window.clearTimeout(debounceTimer);
-                debounceTimer = window.setTimeout(function () { filterForm.submit(); }, 400);
-            });
-        });
-    }
+    });
 
     function clearFeedback() {
         if (!feedbackSlot) return;
@@ -218,7 +210,7 @@
             return Array.prototype.slice.call(document.querySelectorAll('[data-cliente-marca]'));
         }
 
-        // Ids de esta página, sin repetir (la tabla y las tarjetas tienen una casilla cada una).
+        // Ids de esta página, sin repetir.
         function idsDeLaPagina() {
             var ids = [];
             casillas().forEach(function (c) {
@@ -319,11 +311,21 @@
         }
 
         // Los marcados que se ven en esta página toman el estado que muestra la página (pudo cambiar desde que se marcaron).
-        casillas().forEach(function (c) {
-            if (marcados[c.value]) marcados[c.value] = estadoDe(c);
+        function sincronizar() {
+            casillas().forEach(function (c) {
+                if (marcados[c.value]) marcados[c.value] = estadoDe(c);
+            });
+            guardar();
+            actualizar(false);
+        }
+        sincronizar();
+
+        // La búsqueda en vivo cambió la tabla y la dirección: las casillas nuevas toman la marca y las acciones vuelven a esta lista.
+        var vuelta = form.querySelector('input[name="returnUrl"]');
+        document.addEventListener('listado:resultados', function () {
+            if (vuelta) vuelta.value = window.location.pathname + window.location.search;
+            sincronizar();
         });
-        guardar();
-        actualizar(false);
 
         document.addEventListener('change', function (event) {
             var casilla = event.target.closest('[data-cliente-marca]');
@@ -379,9 +381,5 @@
 
     if (window.TheBury && typeof window.TheBury.autoDismissToasts === 'function') {
         window.TheBury.autoDismissToasts();
-    }
-
-    if (window.TheBury && typeof window.TheBury.initHorizontalScrollAffordance === 'function' && scrollRoot) {
-        window.TheBury.initHorizontalScrollAffordance(scrollRoot);
     }
 })();
