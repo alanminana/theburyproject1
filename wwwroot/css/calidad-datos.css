@@ -1,15 +1,30 @@
 /* calidad-datos.css — Configuración › Datos y documentos › Calidad de datos. Sobre erp-legible, erp-listado y planillas.css (la
    tabla con la columna larga «Qué falta o hay que revisar», los pasos y la vista previa de la planilla): solo suma lo propio del
-   listado de Calidad de datos. */
+   listado de Calidad de datos, armado como el de Clientes: todo el ancho, sin título visible (la pestaña lo dice), búsqueda con
+   lupa, herramientas en el encabezado de la última columna (erp-listado.css), la cantidad a la vista y filas compactas. */
 
-/* Nombres de productos largos: bajan de renglón en lugar de ensanchar la tabla. */
+/* Es un listado de trabajo, como Clientes e Inventario: ocupa todo el ancho y no el tope de 76rem de los formularios de
+   Configuración (configuracion-general.css). */
+#calidad-datos.cfg-page {
+    max-width: none;
+}
+
+/* Nombre y, si no está activo, «Inactivo» al lado. Los nombres largos bajan de renglón en lugar de ensanchar la tabla. */
+.calidad-nombre {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .5rem;
+}
+
 .calidad-tabla .erp-listado__numero {
     white-space: normal;
 }
 
+/* Un problema por renglón: importancia, qué pasa y, a continuación en gris, dónde y qué hacer. */
 .calidad-problemas {
     display: grid;
-    gap: .625rem;
+    gap: .375rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -17,8 +32,8 @@
 
 .calidad-problemas > li {
     display: grid;
-    grid-template-columns: 8.5rem minmax(0, 1fr);
-    align-items: start;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    align-items: baseline;
     gap: .25rem .75rem;
 }
 
@@ -32,8 +47,30 @@
     color: var(--erp-text);
 }
 
+.calidad-problemas__ayuda {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+/* Lo que no se puede hacer mientras tanto (solo «Bloquea»): en su propio renglón, para que no se pierda. */
 .calidad-problemas__impide {
+    display: block;
+    font-size: var(--erp-fs-apoyo);
     font-weight: 600;
+    color: var(--erp-fg-1);
+}
+
+/* Tableta y ventana chica: la columna larga cede lugar a las herramientas del encabezado (planillas.css le pide 20rem) y la
+   importancia va encima de cada problema, como en el teléfono, para que el texto use todo el ancho de la columna. */
+@media (640px <= width < 1280px) {
+    .calidad-tabla [data-col="problemas"] {
+        min-width: 16rem;
+    }
+
+    .calidad-problemas > li {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .125rem;
+    }
 }
 
 /* Teléfono: lo que falta va debajo a todo el ancho (planillas.css); cada problema, en un solo renglón de ancho. */
@@ -43,59 +80,31 @@
     }
 }
 
-/* «Importar / Exportar», a la derecha de las pestañas, y las dos acciones de la lista oficial. En teléfono, a todo el ancho
-   y una debajo de la otra, como Buscar y Más filtros. */
-.calidad-herramientas {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
+/* Encima de la tabla: cuántos hay y qué filtros se aplicaron. */
+.calidad-conteo {
+    align-items: baseline;
 }
 
-@media (width < 640px) {
-    .calidad-herramientas {
-        flex-direction: column;
-        width: 100%;
-    }
-
-    .calidad-herramientas :is(.btn-erp-ghost, .btn-erp-secondary) {
-        width: 100%;
-        justify-content: center;
-    }
+.calidad-conteo strong {
+    font-weight: 600;
+    color: var(--erp-text);
 }
 
-/* Clientes: estado de la lista oficial de localidades y sus dos acciones, entre las pestañas y la tabla. */
-.calidad-lista-oficial {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: .75rem 1rem;
-    margin-block: .75rem;
-    padding: .75rem 1rem;
-    background: var(--erp-surface-high);
-    border: 1px solid var(--pal-neutral-800);
-    border-radius: .75rem;
+/* Menú «Más» de las herramientas: el estado de la lista oficial de localidades, encima de sus acciones. */
+.calidad-mas {
+    width: min(22rem, calc(100vw - 1rem));
 }
 
-.calidad-lista-oficial__estado {
-    display: flex;
-    align-items: flex-start;
-    gap: .5rem;
-    min-width: 0;
-    flex: 1 1 18rem;
+.calidad-mas__nota {
     margin: 0;
-    color: var(--erp-fg-1);
-}
-
-.calidad-lista-oficial__estado .material-symbols-outlined {
-    flex: none;
-    font-size: 1.25rem;
+    padding: 0 .625rem .5rem;
+    font-size: var(--erp-fs-apoyo);
+    line-height: 1.4;
     color: var(--erp-fg-2);
 }
 
-.calidad-lista-oficial__error {
+.calidad-mas__error {
     display: block;
     margin-top: .25rem;
-    font-size: var(--erp-fs-apoyo);
     color: var(--pal-warning-300);
 }

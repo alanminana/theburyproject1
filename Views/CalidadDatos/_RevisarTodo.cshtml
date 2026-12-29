@@ -1,5 +1,6 @@
 @model CalidadDatosListadoViewModel
-@* Acción del encabezado: vuelve a revisar todos los registros del maestro elegido. No cambia datos ni estados. *@
+@* Opción del menú «Más» de las herramientas (_CalidadResultados): vuelve a revisar todos los registros del maestro elegido. No
+   cambia datos ni estados. *@
 @{
     var todos = CalidadDatosUi.Todos(Model.Filtro.Entidad);
 }
@@ -8,7 +9,7 @@
       data-confirm-label="Revisar"
       data-confirm="Se vuelven a revisar @todos para encontrar datos que falten o haya que corregir. No se cambia ningún dato. Puede tardar unos segundos.">
     <input type="hidden" name="entidad" value="@Model.Filtro.Entidad" />
-    <button type="submit" class="btn-erp-secondary">
+    <button type="submit" class="erp-menu__item">
         <span class="material-symbols-outlined" aria-hidden="true">fact_check</span>
         Revisar @todos
     </button>

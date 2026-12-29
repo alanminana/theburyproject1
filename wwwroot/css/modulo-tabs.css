@@ -34,25 +34,26 @@
 /* En la barra del módulo las pestañas nunca quedan ocultas detrás de un desplazamiento: si no entran en un renglón siguen
    en el de abajo y, en una barra angosta (teléfono, zoom grande), van de a dos por renglón. Antes, a 390 px se veían dos
    de las cuatro de Clientes y la tercera cortada. Las de Inventario, dentro de su tarjeta, siguen desplazándose de costado
-   (modulo-tabs.js marca con un degradado el borde que tiene más). */
-.modulo-barra {
+   (modulo-tabs.js marca con un degradado el borde que tiene más). Una pantalla que dibuja las pestañas en su propia tarjeta
+   junto a su acción principal (Clientes) usa .modulo-cabeza y se comporta igual que la barra. */
+:is(.modulo-barra, .modulo-cabeza) {
     container: modulo-barra / inline-size;
 }
 
-.modulo-barra :is(.modulo-tabs, .modulo-subtabs) {
+:is(.modulo-barra, .modulo-cabeza) :is(.modulo-tabs, .modulo-subtabs) {
     flex-wrap: wrap;
     overflow: visible;
 }
 
 @container modulo-barra (max-width: 40rem) {
-    .modulo-barra .modulo-tabs {
+    :is(.modulo-barra, .modulo-cabeza) .modulo-tabs {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     /* Un nombre largo («Órdenes de compra») puede ir en dos renglones. Ícono y nombre empiezan a la izquierda en todas:
        centrado, el nombre de dos renglones quedaba lejos de su ícono. */
-    .modulo-barra .modulo-tab {
+    :is(.modulo-barra, .modulo-cabeza) .modulo-tab {
         justify-content: flex-start;
         padding: .5rem .625rem;
         text-align: start;

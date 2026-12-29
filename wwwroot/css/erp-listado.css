@@ -1,5 +1,5 @@
 /* erp-listado.css — pantalla de listado: buscar, filtros rápidos, tabla que en teléfono es tarjeta, y páginas. Va dentro de .erp-legible.
-   La usan Ventas, Cotizaciones y Devoluciones; cada una suma en su CSS qué columnas esconde y dónde va cada dato de la tarjeta.
+   La usan Ventas, Cotizaciones, Devoluciones, Clientes y Calidad de datos; cada una suma en su CSS qué columnas esconde y dónde va cada dato de la tarjeta.
    Las celdas llevan data-col: numero, fecha, cliente, estado, pago y total tienen lugar propio. La búsqueda en vivo es erp-listado.js. */
 
 .erp-listado {
@@ -42,6 +42,38 @@
 .erp-listado__buscar > .input-erp {
     flex: 1 1 14rem;
     width: auto;
+}
+
+/* Búsqueda con la lupa adentro (Clientes, Calidad de datos): sin botón «Buscar», porque filtra mientras se escribe. */
+.erp-listado__buscar:has(> .erp-listado__campo) {
+    flex-wrap: nowrap;
+    align-items: center;
+}
+
+.erp-listado__campo {
+    position: relative;
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+.erp-listado__campo > .material-symbols-outlined {
+    position: absolute;
+    top: 50%;
+    left: .75rem;
+    transform: translateY(-50%);
+    font-size: 1.25rem;
+    color: var(--erp-fg-2);
+    pointer-events: none;
+}
+
+.erp-listado__campo > .input-erp {
+    width: 100%;
+    padding-left: 2.5rem;
+}
+
+/* Un botón con dos textos: el largo y, en el teléfono, el corto («Más filtros» / «Filtros»). */
+.erp-listado__texto-corto {
+    display: none;
 }
 
 .erp-listado__filtros {
@@ -118,6 +150,74 @@
     color: var(--erp-fg-2);
 }
 
+/* Herramientas del listado en el encabezado de la última columna, sobre los botones de cada fila (Clientes, Calidad de datos):
+   planillas, «Más» (erp-listado__mas, solo el ícono) y el aviso de Calidad de datos, que va en su propio renglón. Dos renglones
+   compactos; en un monitor ancho, uno. Se vuelven a dibujar con la búsqueda en vivo: sus scripts escuchan en el documento. Sin
+   filas no hay tabla: van en erp-listado__herramientas-vacio, sobre el aviso. */
+.erp-listado__tabla > thead > tr > th.erp-listado__th-herramientas {
+    padding-block: .5rem;
+    text-align: end;
+}
+
+/* Los botones de cada fila, alineados debajo de las herramientas. */
+.erp-listado__tabla:has(.erp-listado__th-herramientas) > tbody .erp-listado__acciones {
+    text-align: end;
+}
+
+.erp-listado__herramientas {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: end;
+    align-items: center;
+    gap: .375rem;
+    /* Las ventanas de importar y de ayuda viven aquí adentro: no heredan la letra chica ni el «nowrap» del encabezado. */
+    font-size: var(--erp-fs-lectura);
+    font-weight: 400;
+    line-height: 1.5;
+    text-align: start;
+    white-space: normal;
+    color: var(--erp-text);
+}
+
+.erp-listado__herramientas > [data-calidad-aviso] {
+    grid-column: 1 / -1;
+    justify-self: end;
+}
+
+.erp-listado__herramientas > :is(a, button),
+.erp-listado__herramientas > .planillas-acciones > :is(a, button) {
+    white-space: nowrap;
+}
+
+/* La tabla le da a la columna el ancho mínimo de su encabezado: las planillas no se angostan (planillas.css lo permite). */
+.erp-listado__herramientas > .planillas-acciones {
+    gap: .375rem;
+    min-width: max-content;
+}
+
+.erp-listado__herramientas > .planillas-acciones > [data-planillas-boton] {
+    flex: none;
+}
+
+/* Un poco más bajos que los botones de las filas, para no ganarles en peso (le gana a .btn-erp-sm de erp-legible.css). */
+.erp-legible.erp-listado .erp-listado__herramientas > .btn-erp-sm,
+.erp-legible.erp-listado .erp-listado__herramientas > .planillas-acciones > .btn-erp-sm {
+    min-height: 2.25rem;
+    padding: .25rem .75rem;
+    font-size: var(--erp-fs-apoyo);
+}
+
+.erp-legible.erp-listado .erp-listado__herramientas > .erp-listado__mas,
+.erp-legible.erp-listado .erp-listado__herramientas > .planillas-acciones > .planillas-acciones__ayuda {
+    padding-inline: .4375rem;
+}
+
+.erp-listado__herramientas-vacio {
+    display: flex;
+    justify-content: flex-end;
+    padding: 0 1rem;
+}
+
 /* solo-tablet: entre teléfono y escritorio reemplaza a la columna escondida. solo-tarjeta: lo que en la tabla dice el encabezado. */
 :is(.erp-listado__solo-tablet, .erp-listado__solo-tarjeta) {
     display: none;
@@ -177,6 +277,51 @@
 
     .erp-listado__buscar > :is(a, button) {
         flex: 1 1 8rem;
+    }
+
+    /* La búsqueda con lupa y «Filtros» en un renglón, con todo el ancho. */
+    .erp-listado__buscar:has(> .erp-listado__campo) {
+        flex-basis: 100%;
+    }
+
+    .erp-listado__campo {
+        flex: 1 1 8rem;
+    }
+
+    .erp-listado__campo ~ button {
+        flex: none;
+    }
+
+    .erp-listado__texto-largo {
+        display: none;
+    }
+
+    .erp-listado__texto-corto {
+        display: inline;
+    }
+
+    /* Con herramientas en el encabezado, de él queda solo esa celda: una franja sobre las tarjetas. */
+    .erp-listado__tabla > thead:has(.erp-listado__th-herramientas) {
+        display: block !important;
+    }
+
+    .erp-listado__tabla > thead:has(.erp-listado__th-herramientas) > tr > th:not(.erp-listado__th-herramientas) {
+        display: none !important;
+    }
+
+    .erp-listado__tabla > thead > tr > th.erp-listado__th-herramientas {
+        flex: 1 1 100%;
+        padding: 0;
+        background: none;
+    }
+
+    .erp-listado__th-herramientas .erp-listado__herramientas,
+    .erp-listado__herramientas-vacio {
+        justify-content: start;
+    }
+
+    .erp-listado__th-herramientas .erp-listado__herramientas > [data-calidad-aviso] {
+        justify-self: start;
     }
 
     .erp-listado__region {
@@ -243,5 +388,13 @@
 
     .erp-listado__acciones > :is(a, button) {
         flex: 1;
+    }
+}
+
+/* Monitor ancho: sobra lugar en la última columna y las herramientas van en un renglón. */
+@media (width >= 1600px) {
+    .erp-listado__th-herramientas .erp-listado__herramientas {
+        display: flex;
+        flex-wrap: nowrap;
     }
 }

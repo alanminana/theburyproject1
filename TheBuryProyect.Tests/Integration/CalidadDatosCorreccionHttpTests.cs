@@ -217,12 +217,12 @@ public class CalidadDatosCorreccionHttpTests : IClassFixture<CustomWebApplicatio
         Assert.Equal(HttpStatusCode.Forbidden, (await DescargarAsync(descargar, "Entidad=Cliente&tipo=correccion")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await descargar.GetAsync("/CalidadDatos/Corregir?Entidad=Cliente")).StatusCode);
 
-        // La lista muestra nombres y documentos: sin ver proveedores no se descargan ni aparece su pestaña.
+        // La lista muestra nombres y documentos: sin ver proveedores no se descargan ni se ofrecen en «Qué revisar».
         Assert.Equal(HttpStatusCode.OK, (await DescargarAsync(descargar, "Entidad=Cliente")).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await DescargarAsync(descargar, "Entidad=Proveedor")).StatusCode);
         var pantalla = await (await descargar.GetAsync("/CalidadDatos?Entidad=Proveedor")).Content.ReadAsStringAsync();
-        Assert.DoesNotContain("href=\"/CalidadDatos?Entidad=Proveedor", pantalla);
-        Assert.Contains("href=\"/CalidadDatos?Entidad=Cliente\"", pantalla); // se muestra la pestaña que sí puede ver
+        Assert.DoesNotContain("<option value=\"Proveedor\"", pantalla);
+        Assert.Contains("<option value=\"Cliente\" selected=\"selected\"", pantalla); // se muestra el maestro que sí puede ver
     }
 
     // ---- Corrección ----------------------------------------------------------------------------------------------------

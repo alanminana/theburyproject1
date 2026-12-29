@@ -70,8 +70,12 @@ namespace TheBuryProject.Controllers
 
         #region CRUD
 
-        public async Task<IActionResult> Index(ClienteFilterViewModel filter, string? returnUrl = null)
+        public async Task<IActionResult> Index(ClienteFilterViewModel filter, string? returnUrl = null, bool parcial = false)
         {
+            // parcial=true: la búsqueda en vivo (erp-listado.js) pide solo la región de resultados.
+            IActionResult Responder(ClienteFilterViewModel vm) =>
+                parcial ? PartialView("_ClientesResultados", vm) : View("Index_tw", vm);
+
             try
             {
                 ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
@@ -97,20 +101,31 @@ namespace TheBuryProject.Controllers
                     .Keys.ToHashSet();
                 filter.PageNumber = paginaEfectiva; // clampeada si venía fuera de rango (§9 ERP-UI-STANDARD)
 
+                // Cantidades de los filtros rápidos (Activos, Inactivos, Todos) con la misma búsqueda: la página ya trae la de su
+                // estado y una consulta más trae la que falta (con «Todos», los activos; si no, todos).
+                var estado = filter.EstadoEfectivo;
+                var (_, otro, _) = await _clienteService.SearchPagedAsync(
+                    searchTerm: filter.SearchTerm,
+                    tipoDocumento: filter.TipoDocumento,
+                    soloActivos: estado == EstadoActividadListado.Todos ? true : null,
+                    conCreditosActivos: filter.ConCreditosActivos,
+                    puntajeMinimo: filter.PuntajeMinimo,
+                    nivelRiesgo: filter.NivelRiesgoFiltro,
+                    page: 1,
+                    pageSize: 1);
+                filter.ConteoTodos = estado == EstadoActividadListado.Todos ? total : otro;
+                filter.ConteoActivos = estado switch
+                {
+                    EstadoActividadListado.Activos => total,
+                    EstadoActividadListado.Inactivos => otro - total,
+                    _ => otro,
+                };
+
                 // Por defecto se ocultan los inactivos: si no quedó ningún activo, el listado vacío dice cuántos inactivos
                 // coinciden en lugar de «No hay clientes registrados».
                 if (total == 0 && EstadoActividadListado.EsPorDefecto(filter.Estado))
                 {
-                    var (_, inactivos, _) = await _clienteService.SearchPagedAsync(
-                        searchTerm: filter.SearchTerm,
-                        tipoDocumento: filter.TipoDocumento,
-                        soloActivos: false,
-                        conCreditosActivos: filter.ConCreditosActivos,
-                        puntajeMinimo: filter.PuntajeMinimo,
-                        nivelRiesgo: filter.NivelRiesgoFiltro,
-                        page: 1,
-                        pageSize: 1);
-                    filter.InactivosOcultos = inactivos;
+                    filter.InactivosOcultos = filter.ConteoInactivos;
                 }
 
                 // La UI oculta "Editar"/"Eliminar" sin permiso, pero el gate real vive en el
@@ -120,12 +135,20 @@ namespace TheBuryProject.Controllers
                 ViewBag.PuedeEditarClientes = _currentUser.HasPermission("clientes", "edit");
                 ViewBag.PuedeEliminarClientes = User.PuedeEliminarClientes();
 
-                CargarDropdowns();
-                return View("Index_tw", filter);
+                if (!parcial)
+                {
+                    CargarDropdowns();
+                }
+                return Responder(filter);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al obtener clientes");
+                // La búsqueda en vivo, ante un error, pide la página entera (erp-listado.js), que muestra el error de carga.
+                if (parcial)
+                {
+                    return StatusCode(StatusCodes.Status500InternalServerError);
+                }
                 ViewBag.ErrorCarga = true;
 
                 var fallback = new ClienteFilterViewModel();

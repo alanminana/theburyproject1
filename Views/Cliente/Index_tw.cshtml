@@ -2,1286 +2,262 @@
 @{
     ViewData["Title"] = "Gestión de clientes";
     ViewData["MetaDescription"] = "Administración de clientes, límites de crédito y documentación asociada en el ERP TheBuryProject.";
+    // Las pestañas del módulo van en la tarjeta del listado, junto a «Nuevo cliente», como en Inventario (no en la barra del layout).
+    ViewData["SinBarraModulo"] = true;
+    var barra = NavegacionModulos.Barra(User, "Cliente", "Index");
 
-    var clientes = Model.Clientes?.ToList() ?? new List<ClienteViewModel>();
-    var totalEnPagina = clientes.Count;
     var errorCarga = ViewBag.ErrorCarga is true;
     var puedeCrear = ViewBag.PuedeCrearClientes is true;
     var puedeEditar = ViewBag.PuedeEditarClientes is true;
     var puedeEliminar = ViewBag.PuedeEliminarClientes is true;
-    var puedeVerDocumentos = User.TienePermiso("clientes", "viewdocs");
-    var puedeVerCreditos = User.TienePermiso("creditos", "view");
     // Marcar varios clientes: solo si hay alguna acción para los marcados (cada una la vuelve a controlar el servidor).
     var puedeExportarMarcados = TheBuryProject.Services.Planillas.PlanillasUi.PuedeModificar(User, EntidadMaestra.Cliente)
                                 || TheBuryProject.Services.Planillas.PlanillasUi.PuedeBajar(User, EntidadMaestra.Cliente);
     var puedeMarcar = puedeExportarMarcados || puedeEditar || puedeEliminar;
-
-    var filtroClienteActivo = !string.IsNullOrWhiteSpace(Model.SearchTerm)
-                            || !EstadoActividadListado.EsPorDefecto(Model.Estado)
-                            || !string.IsNullOrWhiteSpace(Model.TipoDocumento)
-                            || !string.IsNullOrWhiteSpace(Model.NivelRiesgoFiltro);
-
-    string ClienteNombre(ClienteViewModel cliente)
+    var enPanel = new[] { !EstadoActividadListado.EsPorDefecto(Model.Estado), !string.IsNullOrWhiteSpace(Model.TipoDocumento), Model.PageSize != 25 }.Count(x => x);
+    var estados = new[]
     {
-        if (!string.IsNullOrWhiteSpace(cliente.NombreCompleto))
-        {
-            return cliente.NombreCompleto;
-        }
-
-        return $"{cliente.Apellido}, {cliente.Nombre}".Trim(' ', ',');
-    }
-
-    // Única fuente de verdad para la franja de riesgo (bajo/medio/alto): la misma que usa
-    // el filtro "Riesgo" server-side (ClienteHelper.ClasificarRiesgo / NivelesRiesgoDeBucket),
-    // para que el chip de cada fila nunca pueda contradecir lo que el filtro seleccionó.
-    string RiesgoBucket(ClienteViewModel cliente) => ClienteHelper.ClasificarRiesgo(cliente.NivelRiesgo);
-
-    string RiesgoTexto(ClienteViewModel cliente) => RiesgoBucket(cliente) switch
-    {
-        "alto" => "Alto",
-        "medio" => "Medio",
-        _ => "Bajo"
+        (Valor: EstadoActividadListado.Activos, Texto: "Activos", Cantidad: Model.ConteoActivos),
+        (Valor: EstadoActividadListado.Inactivos, Texto: "Inactivos", Cantidad: Model.ConteoInactivos),
+        (Valor: EstadoActividadListado.Todos, Texto: "Activos e inactivos", Cantidad: Model.ConteoTodos),
     };
-
-    // badge-erp-* (shared-components.css) — convergencia ERP-UI-STANDARD §12.1: mismo
-    // cálculo y textos, solo cambia el componente visual (antes .chip-* local).
-    string RiesgoChip(ClienteViewModel cliente) => RiesgoBucket(cliente) switch
-    {
-        "alto" => "badge-erp badge-erp-danger",
-        "medio" => "badge-erp badge-erp-warning",
-        _ => "badge-erp badge-erp-success"
-    };
-
-    string RiesgoIcon(ClienteViewModel cliente) => RiesgoBucket(cliente) switch
-    {
-        "alto" => "block",
-        "medio" => "gpp_maybe",
-        _ => "verified"
-    };
-
-    // Aptitud crediticia persistida (misma que el semáforo de Details): "Disponible" es cupo,
-    // no permiso para operar. Solo se avisa cuando NO es apta; Apto/No evaluado no agregan ruido.
-    Microsoft.AspNetCore.Html.IHtmlContent AptitudBadge(ClienteViewModel cliente) => cliente.EstadoCrediticio switch
-    {
-        EstadoCrediticioCliente.NoApto => Html.Raw("<span class=\"badge-erp badge-erp-danger cliente-aptitud-badge\" title=\"Aptitud crediticia: no puede operar a crédito. Ver detalle en la ficha.\">No apto</span>"),
-        EstadoCrediticioCliente.RequiereAutorizacion => Html.Raw("<span class=\"badge-erp badge-erp-warning cliente-aptitud-badge\" title=\"Aptitud crediticia: requiere autorización de un supervisor.\">Requiere autorización</span>"),
-        _ => Microsoft.AspNetCore.Html.HtmlString.Empty
-    };
-
-    int RiesgoPct(ClienteViewModel cliente)
-    {
-        if (cliente.PuntajeRiesgo <= 0) return 0;
-
-        return Math.Clamp(
-            (int)Math.Round((double)cliente.PuntajeRiesgo * 10, MidpointRounding.AwayFromZero),
-            0,
-            100
-        );
-    }
-
-    string TextoRiesgoFiltro(string bucket) => bucket switch
-    {
-        "bajo" => "Bajo",
-        "medio" => "Medio",
-        "alto" => "Alto",
-        _ => bucket
-    };
-
-    // ── Helpers de querystring: filtros vigentes menos uno (chips removibles) y orden ──
-    Dictionary<string, string> RutaFiltros(string? campoExcluido = null)
-    {
-        var dict = new Dictionary<string, string>();
-
-        if (!string.IsNullOrWhiteSpace(Model.SearchTerm) && campoExcluido != "SearchTerm")
-            dict["SearchTerm"] = Model.SearchTerm;
-
-        // Solo activos es el estado por defecto: los otros dos viajan explícitos para conservarse al paginar y ordenar.
-        if (!EstadoActividadListado.EsPorDefecto(Model.Estado) && campoExcluido != "Estado")
-            dict["Estado"] = Model.EstadoEfectivo;
-
-        if (!string.IsNullOrWhiteSpace(Model.TipoDocumento) && campoExcluido != "TipoDocumento")
-            dict["TipoDocumento"] = Model.TipoDocumento;
-
-        if (!string.IsNullOrWhiteSpace(Model.NivelRiesgoFiltro) && campoExcluido != "NivelRiesgoFiltro")
-            dict["NivelRiesgoFiltro"] = Model.NivelRiesgoFiltro;
-
-        if (Model.PageSize != 25)
-            dict["PageSize"] = Model.PageSize.ToString();
-
-        return dict;
-    }
-
-    Dictionary<string, string> RutaEstado(string estado)
-    {
-        var dict = RutaFiltros("Estado");
-        dict["Estado"] = estado;
-        return dict;
-    }
-
-    Dictionary<string, string> RutaOrden(string campo)
-    {
-        var dict = RutaFiltros();
-        dict["OrderBy"] = campo;
-        dict["OrderDirection"] = (Model.OrderBy == campo && Model.OrderDirection != "desc") ? "desc" : "asc";
-        return dict;
-    }
-
-    Dictionary<string, string> RutaPagina(int pagina)
-    {
-        var dict = RutaFiltros();
-        if (!string.IsNullOrWhiteSpace(Model.OrderBy)) dict["OrderBy"] = Model.OrderBy;
-        if (!string.IsNullOrWhiteSpace(Model.OrderDirection)) dict["OrderDirection"] = Model.OrderDirection;
-        dict["PageNumber"] = pagina.ToString();
-        return dict;
-    }
-
-    string IconoOrden(string campo) => Model.OrderBy != campo
-        ? "unfold_more"
-        : (Model.OrderDirection == "desc" ? "arrow_downward" : "arrow_upward");
-
-    List<int> VentanaPaginas(int actual, int total)
-    {
-        var numeros = new List<int>();
-        if (total <= 0) return numeros;
-
-        if (total <= 7)
-        {
-            for (var p = 1; p <= total; p++) numeros.Add(p);
-            return numeros;
-        }
-
-        const int elipsis = -1;
-        numeros.Add(1);
-
-        var inicio = Math.Max(2, actual - 1);
-        var fin = Math.Min(total - 1, actual + 1);
-
-        if (inicio > 2) numeros.Add(elipsis);
-        for (var p = inicio; p <= fin; p++) numeros.Add(p);
-        if (fin < total - 1) numeros.Add(elipsis);
-
-        numeros.Add(total);
-        return numeros;
-    }
-
-    var totalPaginas = Model.PageSize > 0 && Model.TotalResultados > 0
-        ? (int)Math.Ceiling(Model.TotalResultados / (double)Model.PageSize)
-        : 0;
-    var primerRegistro = Model.TotalResultados == 0 ? 0 : ((Model.PageNumber - 1) * Model.PageSize) + 1;
-    // El total dice qué se está contando: por defecto el listado oculta los inactivos.
-    string SufijoEstado(int cantidad) => Model.EstadoEfectivo switch
-    {
-        EstadoActividadListado.Activos => cantidad == 1 ? " activo" : " activos",
-        EstadoActividadListado.Inactivos => cantidad == 1 ? " inactivo" : " inactivos",
-        _ => "",
-    };
-    var ultimoRegistro = Math.Min(Model.PageNumber * Model.PageSize, Model.TotalResultados);
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <partial name="_ClienteModuleStyles" />
     <link rel="stylesheet" href="~/css/planillas.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/clientes-listado.css" asp-append-version="true" />
 }
 
-@if (TempData["Success"] != null || TempData["Error"] != null || TempData["Warning"] != null)
-{
-    <div id="clienteIndexFeedback" class="shell cliente-feedback" role="alert" aria-live="polite">
-        @if (TempData["Success"] != null)
-        {
-            <div class="alert alert-ok">
-                <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-                <span class="flex-1 self-center">@TempData["Success"]</span>
-            </div>
-        }
-
-        @if (TempData["Error"] != null)
-        {
-            <div class="alert alert-bad">
-                <span class="material-symbols-outlined" aria-hidden="true">error</span>
-                <span class="flex-1 self-center">@TempData["Error"]</span>
-            </div>
-        }
-
-        @if (TempData["Warning"] != null)
-        {
-            <div class="alert alert-warn">
-                <span class="material-symbols-outlined" aria-hidden="true">warning</span>
-                <span class="flex-1 self-center">@TempData["Warning"]</span>
-            </div>
-        }
-    </div>
-}
-else
-{
-    <div id="clienteIndexFeedback" class="hidden shell cliente-feedback" role="alert" aria-live="polite"></div>
-}
-
-<div class="shell cliente-index">
+<div class="erp-legible erp-listado clientes">
     <h1 class="sr-only">Gestión de clientes</h1>
-    <!-- Header de página (ERP-UI-STANDARD §4, patrón sin hero — ver Catálogo/Index_tw.cshtml):
-         sin card de título propio; el título ya aparece en la barra superior global
-         (_Layout.cshtml). Las acciones principales se integran como toolbar del mismo card
-         de contenido, junto a "Listado de clientes". -->
+
+    @if (TempData["Success"] != null || TempData["Error"] != null || TempData["Warning"] != null)
+    {
+        <div id="clienteIndexFeedback" class="shell cliente-feedback" role="alert" aria-live="polite">
+            @if (TempData["Success"] != null)
+            {
+                <div class="alert alert-ok">
+                    <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+                    <span class="flex-1 self-center">@TempData["Success"]</span>
+                </div>
+            }
+
+            @if (TempData["Error"] != null)
+            {
+                <div class="alert alert-bad">
+                    <span class="material-symbols-outlined" aria-hidden="true">error</span>
+                    <span class="flex-1 self-center">@TempData["Error"]</span>
+                </div>
+            }
+
+            @if (TempData["Warning"] != null)
+            {
+                <div class="alert alert-warn">
+                    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                    <span class="flex-1 self-center">@TempData["Warning"]</span>
+                </div>
+            }
+        </div>
+    }
+    else
+    {
+        <div id="clienteIndexFeedback" class="hidden shell cliente-feedback" role="alert" aria-live="polite"></div>
+    }
 
     @if (errorCarga)
     {
-        <section class="cliente-section" aria-labelledby="cliente-list-title">
+        <section class="card-erp-panel clientes-tarjeta" aria-labelledby="cliente-list-title">
             <h2 id="cliente-list-title" class="sr-only">Listado de clientes</h2>
-
-            <div class="card cliente-empty-card" role="alert" data-cliente-error-carga>
-                <div class="empty">
-                    <div class="empty-ic">
-                        <span class="material-symbols-outlined" aria-hidden="true">cloud_off</span>
-                    </div>
-
-                    <h3>No pudimos cargar los clientes</h3>
-                    <p>Ocurrió un error al consultar el listado. Probá de nuevo en unos segundos.</p>
-
-                    <a asp-action="Index" class="btn btn-soft btn-sm empty-action">
-                        <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
-                        Reintentar
-                    </a>
+            @if (barra is not null)
+            {
+                <div class="modulo-cabeza clientes-cabeza">
+                    <partial name="_ModuloTabsNav" model="barra" />
                 </div>
+            }
+
+            <div class="erp-vacio" role="alert" data-cliente-error-carga>
+                <span class="material-symbols-outlined clientes-vacio__icono" aria-hidden="true">cloud_off</span>
+                <p class="erp-vacio__titulo">No pudimos cargar los clientes</p>
+                <p>Ocurrió un error al consultar el listado. Probá de nuevo en unos segundos.</p>
+                <a asp-action="Index" class="btn-erp-secondary no-underline">
+                    <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
+                    Reintentar
+                </a>
             </div>
         </section>
     }
     else
     {
-        <section class="cliente-section" aria-labelledby="cliente-list-title">
+        <section class="card-erp-panel clientes-tarjeta" aria-labelledby="cliente-list-title">
+            <h2 id="cliente-list-title" class="sr-only">Listado de clientes</h2>
 
-            @* ============================================================
-           ENCABEZADO DEL LISTADO (patrón sin hero): primero el título y la cantidad, después las acciones, en el mismo
-           renglón cuando entran (a 1366 las acciones bajan, alineadas a la derecha). Botones del tamaño de los demás
-           listados del ERP (Ventas, Proveedores), no los chicos de antes.
-           ============================================================ *@
-            <div class="cliente-encabezado">
-                <div class="cliente-list-head">
-                    <div class="cliente-list-title">
-                        <h2 id="cliente-list-title" class="sec-title">
-                            Listado de clientes
-                        </h2>
-                    </div>
-
-                    <span id="result-count" class="cliente-result-summary" aria-live="polite">
-                        @if (Model.TotalResultados == 0)
-                        {
-                            @:0 clientes@(SufijoEstado(0))
-                        }
-                        else
-                        {
-                            @:Mostrando @primerRegistro–@ultimoRegistro de @Model.TotalResultados @(Model.TotalResultados == 1 ? "cliente" : "clientes")@(SufijoEstado(Model.TotalResultados))
-                        }
-                    </span>
-                </div>
-
-                <div class="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end cliente-head-actions"
-                     aria-label="Acciones principales de clientes">
-                    @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Cliente, clase = "btn-erp-ghost w-full sm:w-auto" })
-
-                    @if (puedeCrear)
-                    {
-                        <button type="button" class="btn-erp-primary w-full sm:w-auto" data-cliente-modal-open="create">
-                            <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
-                            Nuevo cliente
-                        </button>
-                    }
-
-                    @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Cliente, clase = "btn-erp-ghost w-full sm:w-auto" })
-
-                    @* Créditos y Documentación son pestañas del módulo (barra superior); acá queda solo la acción propia. *@
-                    <button type="button" class="btn-erp-ghost w-full sm:w-auto" data-cliente-open-limites>
-                        <span class="material-symbols-outlined" aria-hidden="true">tune</span>
-                        Límites por puntaje
-                    </button>
-                </div>
-            </div>
-
-            @* ============================================================
-           FILTROS (se aplican automáticamente, sin botón "Filtrar")
-           ============================================================ *@
-            <form id="cliente-filter-form" method="get" asp-action="Index" class="filter-panel-erp cliente-filters"
-                  role="search" aria-label="Buscar y filtrar clientes">
-
-                @* PageNumber deliberadamente fuera del form: cambiar cualquier filtro
-                   vuelve a la página 1 (ERP-UI-STANDARD §9). *@
-
-                @* BÚSQUEDA *@
-                <div class="cliente-filter-field cliente-filter-search">
-                    <label for="cliente-search-input" class="cliente-filter-label">
-                        Buscar cliente
-                    </label>
-
-                    <div class="cliente-search-control">
-                        <span class="material-symbols-outlined cliente-search-control__icon" aria-hidden="true">
-                            search
-                        </span>
-
-                        <input id="cliente-search-input" name="SearchTerm" value="@Model.SearchTerm" type="search"
-                               class="filter-input-erp cliente-search-control__input"
-                               placeholder="Nombre, DNI, CUIT, teléfono o email..."
-                               autocomplete="off" data-cliente-autosubmit="debounce" />
-                    </div>
-                </div>
-
-                @* ESTADO *@
-                <div class="cliente-filter-field">
-                    <label for="cliente-filter-estado" class="cliente-filter-label">
-                        Estado
-                    </label>
-
-                    @* Por defecto, solo activos: un cliente inactivo no inicia ventas, cotizaciones ni créditos. *@
-                    <select id="cliente-filter-estado" name="Estado" class="filter-select-erp cliente-filter-select"
-                            data-cliente-autosubmit="change">
-                        <option value="@EstadoActividadListado.Activos" selected="@(Model.EstadoEfectivo == EstadoActividadListado.Activos)">Activos</option>
-                        <option value="@EstadoActividadListado.Inactivos" selected="@(Model.EstadoEfectivo == EstadoActividadListado.Inactivos)">Inactivos</option>
-                        <option value="@EstadoActividadListado.Todos" selected="@(Model.EstadoEfectivo == EstadoActividadListado.Todos)">Todos</option>
-                    </select>
-                </div>
-
-                @* RIESGO *@
-                <div class="cliente-filter-field">
-                    <label for="cliente-filter-riesgo" class="cliente-filter-label">
-                        Riesgo
-                    </label>
-
-                    <select id="cliente-filter-riesgo" name="NivelRiesgoFiltro" class="filter-select-erp cliente-filter-select"
-                            data-cliente-autosubmit="change">
-
-                        <option value="">Todos</option>
-
-                        @foreach (var bucket in new[] { "bajo", "medio", "alto" })
-                        {
-                            if (Model.NivelRiesgoFiltro == bucket)
-                            {
-                                <option value="@bucket" selected>@TextoRiesgoFiltro(bucket)</option>
-                            }
-                            else
-                            {
-                                <option value="@bucket">@TextoRiesgoFiltro(bucket)</option>
-                            }
-                        }
-                    </select>
-                </div>
-
-                @* TIPO DE DOCUMENTO *@
-                <div class="cliente-filter-field">
-                    <label for="cliente-filter-documento" class="cliente-filter-label">
-                        Tipo de documento
-                    </label>
-
-                    <select id="cliente-filter-documento" name="TipoDocumento" class="filter-select-erp cliente-filter-select"
-                            data-cliente-autosubmit="change">
-
-                        @if (string.IsNullOrWhiteSpace(Model.TipoDocumento))
-                        {
-                            <option value="" selected>Todos</option>
-                        }
-                        else
-                        {
-                            <option value="">Todos</option>
-                        }
-
-                        @if (ViewBag.TiposDocumento != null)
-                        {
-                            foreach (var tipo in (SelectList)ViewBag.TiposDocumento)
-                            {
-                                var tipoValue = string.IsNullOrWhiteSpace(tipo.Value)
-                                    ? tipo.Text
-                                    : tipo.Value;
-
-                                if (Model.TipoDocumento == tipoValue)
-                                {
-                                    <option value="@tipoValue" selected>@tipo.Text</option>
-                                }
-                                else
-                                {
-                                    <option value="@tipoValue">@tipo.Text</option>
-                                }
-                            }
-                        }
-                    </select>
-                </div>
-
-                @* TAMAÑO DE PÁGINA *@
-                <div class="cliente-filter-field cliente-filter-pagesize">
-                    <label for="cliente-filter-pagesize" class="cliente-filter-label">
-                        Mostrar
-                    </label>
-
-                    <select id="cliente-filter-pagesize" name="PageSize" class="filter-select-erp cliente-filter-select"
-                            data-cliente-autosubmit="change">
-
-                        @foreach (var tam in new[] { 10, 25, 50, 100 })
-                        {
-                            if (Model.PageSize == tam)
-                            {
-                                <option value="@tam" selected>@tam</option>
-                            }
-                            else
-                            {
-                                <option value="@tam">@tam</option>
-                            }
-                        }
-                    </select>
-                </div>
-            </form>
-
-            @* ============================================================
-           FILTROS ACTIVOS (chips removibles individualmente)
-           ============================================================ *@
-            @if (filtroClienteActivo)
+            @* Las pestañas del módulo, solas: «Nuevo cliente» va con la búsqueda (no compite con la pestaña activa). *@
+            @if (barra is not null)
             {
-                <div class="cliente-filter-chips" aria-label="Filtros activos">
-                    @if (!string.IsNullOrWhiteSpace(Model.SearchTerm))
-                    {
-                        <a asp-action="Index" asp-all-route-data="@RutaFiltros("SearchTerm")"
-                           class="chip chip-info chip-removable" aria-label="Quitar filtro de búsqueda">
-                            Búsqueda: "@Model.SearchTerm"
-                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
-                        </a>
-                    }
+                <div class="modulo-cabeza clientes-cabeza">
+                    <partial name="_ModuloTabsNav" model="barra" />
+                </div>
+            }
 
-                    @if (!EstadoActividadListado.EsPorDefecto(Model.Estado))
+            <div class="erp-listado__barra clientes-barra">
+                @* Búsqueda en vivo (erp-listado.js): pide solo la región de resultados con ?parcial=true. El orden viaja oculto;
+                   activos o inactivos, el tipo de documento y la cantidad por página, en «Más filtros». Cambiar algo vuelve a la
+                   página 1. Las herramientas del listado van en el encabezado de la última columna (_ClientesResultados). *@
+                <form id="cliente-filter-form" method="get" asp-action="Index" data-listado="clientes-resultados"
+                      class="erp-listado__buscar" role="search" aria-label="Buscar y filtrar clientes">
+                    @if (!string.IsNullOrWhiteSpace(Model.OrderBy))
                     {
-                        var textoEstado = Model.EstadoEfectivo == EstadoActividadListado.Inactivos ? "Inactivos" : "Activos e inactivos";
-                        <a asp-action="Index" asp-all-route-data="@RutaFiltros("Estado")"
-                           class="chip chip-info chip-removable"
-                           aria-label="Quitar filtro de estado @textoEstado.ToLowerInvariant(): volver a solo activos">
-                            @textoEstado
-                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
-                        </a>
+                        <input type="hidden" name="OrderBy" value="@Model.OrderBy" />
+                        <input type="hidden" name="OrderDirection" value="@Model.OrderDirection" />
                     }
-
                     @if (!string.IsNullOrWhiteSpace(Model.NivelRiesgoFiltro))
                     {
-                        <a asp-action="Index" asp-all-route-data="@RutaFiltros("NivelRiesgoFiltro")"
-                           class="chip chip-info chip-removable" aria-label="Quitar filtro de riesgo">
-                            Riesgo @TextoRiesgoFiltro(Model.NivelRiesgoFiltro)
-                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
-                        </a>
+                        <input type="hidden" name="NivelRiesgoFiltro" value="@Model.NivelRiesgoFiltro" />
                     }
-
-                    @if (!string.IsNullOrWhiteSpace(Model.TipoDocumento))
-                    {
-                        <a asp-action="Index" asp-all-route-data="@RutaFiltros("TipoDocumento")"
-                           class="chip chip-info chip-removable" aria-label="Quitar filtro de tipo de documento">
-                            Documento: @TiposDocumentoIdentidad.Abreviatura(Model.TipoDocumento)
-                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
-                        </a>
-                    }
-
-                    <a asp-action="Index" class="btn btn-ghost btn-sm cliente-filter-clear">
-                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
-                        Limpiar filtros
-                    </a>
-                </div>
-            }
-
-            <p id="cliente-table-help" class="sr-only">
-                Las acciones directas permiten ver la ficha y editar el cliente.
-                Créditos y baja del cliente se encuentran dentro del menú Más acciones.
-            </p>
-
-            @* ============================================================
-           TABLA DE ESCRITORIO
-           ============================================================ *@
-            @* --oc-scroll-min-width: mismo mecanismo que Views/Proveedor/Index_tw.cshtml
-               (horizontal-scroll-affordance.css) — referencia --cliente-table-min
-               (cliente-module.css) como única fuente de verdad en vez de duplicar el
-               valor. Sin esto, el min-width de la tabla quedaba en "auto" (piso 0,
-               confirmado en vivo) y la columna Acciones terminaba solapada con Estado
-               por debajo de ~1300px. *@
-            <div class="table-erp-wrapper cliente-table-card hide-mobile @(puedeMarcar ? "cliente-table-card--marca" : "")" data-oc-scroll
-                 style="--oc-scroll-min-width: var(--cliente-table-min);">
-
-                <div class="scroll-hint cliente-scroll-hint hide-mobile" data-oc-scroll-hint hidden>
-                    <span class="material-symbols-outlined" aria-hidden="true">
-                        swipe
-                    </span>
-
-                    Deslizá horizontalmente para ver crédito, riesgo y acciones.
-                </div>
-
-                <div data-oc-scroll-shell>
-
-                    <div data-oc-scroll-fade="left" class="pointer-events-none" aria-hidden="true" hidden>
+                    <div class="erp-listado__campo">
+                        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+                        <label class="sr-only" for="cliente-search-input">Buscar cliente por nombre, documento, teléfono o email</label>
+                        <input id="cliente-search-input" name="SearchTerm" value="@Model.SearchTerm" type="search" class="input-erp"
+                               placeholder="Nombre, documento o teléfono" autocomplete="off" />
                     </div>
+                    <button type="button" class="btn-erp-ghost" popovertarget="clientes-filtros">
+                        <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                        @* En el teléfono, «Filtros»: deja lugar a la búsqueda en el mismo renglón. *@
+                        <span class="erp-listado__texto-largo">Más filtros</span><span class="erp-listado__texto-corto">Filtros</span>@(enPanel > 0 ? $" ({enPanel})" : "")
+                    </button>
 
-                    <div data-oc-scroll-fade="right" class="pointer-events-none" aria-hidden="true" hidden>
-                    </div>
-
-                    <div class="tbl-wrap" data-oc-scroll-region tabindex="0" role="region"
-                         aria-label="Listado de clientes en tabla" aria-describedby="result-count cliente-table-help">
-
-                        <table class="tbl cliente-table" data-oc-scroll-table>
-
-                            <caption class="sr-only">
-                                Listado de clientes
-                            </caption>
-
-                            <colgroup>
-                                @if (puedeMarcar)
-                                {
-                                    <col class="cliente-col-marca" />
-                                }
-                                <col class="cliente-col-nombre" />
-                                <col class="cliente-col-documento" />
-                                <col class="cliente-col-contacto" />
-                                <col class="cliente-col-credito" />
-                                <col class="cliente-col-riesgo" />
-                                <col class="cliente-col-estado cliente-estado-cell" />
-                                <col class="cliente-col-acciones" />
-                            </colgroup>
-
-                            <thead>
-                                <tr>
-                                    @if (puedeMarcar)
+                    <div id="clientes-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">
+                        <div class="erp-campos">
+                            @* Un cliente inactivo no inicia ventas, cotizaciones ni créditos: por defecto se ven los activos. Las
+                               cantidades son de la búsqueda; cliente-index.js las pone al día al buscar sin recargar. *@
+                            <div class="erp-campo">
+                                <label for="cliente-filter-estado">Mostrar</label>
+                                <select id="cliente-filter-estado" name="Estado" class="select-erp">
+                                    @foreach (var e in estados)
                                     {
-                                        <th scope="col" class="cliente-marca-cell">
-                                            <label class="cliente-marca" title="Marcar o desmarcar los clientes de esta página">
-                                                <input type="checkbox" data-cliente-marcar-pagina />
-                                                <span class="sr-only">Marcar los clientes de esta página</span>
-                                            </label>
-                                        </th>
+                                        <option value="@e.Valor" selected="@(Model.EstadoEfectivo == e.Valor)" data-cliente-conteo="@e.Valor" data-texto="@e.Texto">@e.Texto (@e.Cantidad.ToString("N0"))</option>
                                     }
-                                    <th scope="col">
-                                        <a asp-action="Index" asp-all-route-data="@RutaOrden("nombre")" class="cliente-th-sort">
-                                            Cliente
-                                            <span class="material-symbols-outlined" aria-hidden="true">@IconoOrden("nombre")</span>
-                                        </a>
-                                    </th>
-
-                                    <th scope="col">
-                                        <a asp-action="Index" asp-all-route-data="@RutaOrden("documento")" class="cliente-th-sort">
-                                            Documento
-                                            <span class="material-symbols-outlined" aria-hidden="true">@IconoOrden("documento")</span>
-                                        </a>
-                                    </th>
-
-                                    <th scope="col">
-                                        Contacto
-                                    </th>
-
-                                    <th scope="col">
-                                        Crédito
-                                    </th>
-
-                                    <th scope="col">
-                                        <a asp-action="Index" asp-all-route-data="@RutaOrden("puntaje")" class="cliente-th-sort">
-                                            Riesgo
-                                            <span class="material-symbols-outlined" aria-hidden="true">@IconoOrden("puntaje")</span>
-                                        </a>
-                                    </th>
-
-                                    <th scope="col" class="cliente-estado-cell">
-                                        <a asp-action="Index" asp-all-route-data="@RutaOrden("activo")" class="cliente-th-sort">
-                                            Estado
-                                            <span class="material-symbols-outlined" aria-hidden="true">@IconoOrden("activo")</span>
-                                        </a>
-                                    </th>
-
-                                    <th scope="col" class="text-right">
-                                        Acciones
-                                    </th>
-                                </tr>
-                            </thead>
-
-                            <tbody id="clientes-body">
-
-                                @if (clientes.Any())
-                                {
-                                    foreach (var c in clientes)
+                                </select>
+                            </div>
+                            <div class="erp-campo">
+                                <label for="cliente-filter-documento">Tipo de documento</label>
+                                <select id="cliente-filter-documento" name="TipoDocumento" class="select-erp">
+                                    <option value="" selected="@string.IsNullOrWhiteSpace(Model.TipoDocumento)">Todos</option>
+                                    @if (ViewBag.TiposDocumento is SelectList tipos)
                                     {
-                                        var pct = RiesgoPct(c);
-                                        var estado = c.Activo ? "activo" : "inactivo";
-                                        var rowName = ClienteNombre(c);
-
-                                        var tieneTelefono =
-                                            !string.IsNullOrWhiteSpace(c.Telefono);
-
-                                        // «área número» y el aviso de área 000, iguales en la fila y en la tarjeta (Helpers/TelefonoCliente).
-                                        var areaPendiente = TelefonoCliente.AreaPendiente(c.CodigoArea, c.Telefono);
-
-                                        var tieneEmail =
-                                            !string.IsNullOrWhiteSpace(c.Email);
-
-                                        var telefono = tieneTelefono
-                                            ? TelefonoCliente.Completo(c.CodigoArea, c.Telefono)
-                                            : "Sin teléfono";
-
-                                        var email = tieneEmail
-                                            ? c.Email
-                                            : "Sin email";
-
-                                        var tipoDocumento =
-                                            string.IsNullOrWhiteSpace(c.TipoDocumento)
-                                                ? "Documento"
-                                                : TiposDocumentoIdentidad.Abreviatura(c.TipoDocumento);
-
-                                        var documentoPrincipal =
-                                            string.IsNullOrWhiteSpace(c.NumeroDocumento)
-                                                ? $"{tipoDocumento} sin número"
-                                                : $"{tipoDocumento} {c.NumeroDocumento}";
-
-                                        // Con CUIT, CUIL o CDI como documento, la clave fiscal es el mismo número: no se repite.
-                                        var tieneCuilCuit =
-                                            CuilHelper.EstaCargado(c.CuilCuit) && c.CuilCuit != c.NumeroDocumento;
-
-                                        <tr data-cliente-row-id="@c.Id" data-estado="@estado" data-tipodoc="@c.TipoDocumento">
-
-                                            @if (puedeMarcar)
-                                            {
-                                                <td class="cliente-marca-cell">
-                                                    <label class="cliente-marca">
-                                                        <input type="checkbox" value="@c.Id" data-cliente-marca data-estado="@estado" />
-                                                        <span class="sr-only">Marcar a @rowName</span>
-                                                    </label>
-                                                </td>
-                                            }
-
-                                            @* CLIENTE *@
-                                            <th scope="row" class="text-left font-normal">
-                                                <div class="cliente-name-cell" title="@rowName">
-                                                    <div class="font-medium @(c.Activo ? "text-white" : "text-slate-400")">
-                                                        @rowName
-                                                    </div>
-                                                </div>
-
-                                                @* Solo en la banda estrecha (≈900–1366px): la columna Estado se oculta
-                                                   para darle ancho a Cliente/Contacto y el estado pasa acá, bajo el nombre. *@
-                                                <span class="badge-erp cliente-name-estado @(c.Activo ? "badge-erp-success" : "badge-erp-neutral")">
-                                                    @(c.Activo ? "Activo" : "Inactivo")
-                                                </span>
-                                            </th>
-
-                                            @* DOCUMENTO *@
-                                            <td>
-                                                <div class="mono text-sm text-slate-200 cliente-doc-principal"
-                                                     title="@documentoPrincipal">
-                                                    @tipoDocumento <span class="cliente-doc-secondary__value">@(string.IsNullOrWhiteSpace(c.NumeroDocumento) ? "sin número" : c.NumeroDocumento)</span>
-                                                </div>
-
-                                                @if (tieneCuilCuit)
-                                                {
-                                                    <div class="mono mt-1 text-xs muted-2 cliente-doc-secondary" title="CUIT/CUIL @c.CuilCuit">
-                                                        CUIT/CUIL <span class="cliente-doc-secondary__value">@c.CuilCuit</span>
-                                                    </div>
-                                                }
-
-                                                @if (Model.PosiblesDuplicados.Contains(c.Id))
-                                                {
-                                                    <div class="mt-1" data-cliente-posible-duplicado>
-                                                        <span class="badge-erp badge-erp-warning cliente-doc-duplicado">Posible duplicado</span>
-                                                    </div>
-                                                }
-                                            </td>
-
-                                            @* CONTACTO *@
-                                            <td>
-                                                <div class="flex max-w-64 flex-col gap-1">
-
-                                                    <div class="flex min-w-0 items-center gap-2 text-sm @(tieneTelefono ? "muted" : "muted-2")"
-                                                         title="@telefono">
-
-                                                        <span class="material-symbols-outlined shrink-0 text-base"
-                                                              aria-hidden="true">
-                                                            phone
-                                                        </span>
-
-                                                        <span class="truncate">
-                                                            @telefono
-                                                        </span>
-                                                    </div>
-
-                                                    @* En su propia línea: al lado del número lo cortaba en la columna angosta. *@
-                                                    @if (areaPendiente)
-                                                    {
-                                                        <div class="pl-6"><span class="badge-erp badge-erp-warning">Área pendiente</span></div>
-                                                    }
-
-                                                    <div class="flex min-w-0 items-center gap-2 text-xs @(tieneEmail ? "muted" : "muted-2")"
-                                                         title="@email">
-
-                                                        <span class="material-symbols-outlined shrink-0 text-base"
-                                                              aria-hidden="true">
-                                                            mail
-                                                        </span>
-
-                                                        <span class="truncate">
-                                                            @email
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                            </td>
-
-                                            @* CRÉDITO *@
-                                            <td>
-                                                @if (c.CreditoRequiereConfiguracion)
-                                                {
-                                                    <span class="text-sm muted-2" title="@c.CreditoMensajeError">
-                                                        Requiere configuración
-                                                    </span>
-                                                }
-                                                else
-                                                {
-                                                    <div class="cliente-credit-cell">
-                                                        <span class="text-sm font-semibold text-white num">
-                                                            @((c.CreditoDisponible ?? 0m).ToString("C").Replace(' ', ' '))
-                                                        </span>
-                                                        <span class="text-xs muted-2">Disponible</span>@AptitudBadge(c)
-                                                    </div>
-                                                }
-                                            </td>
-
-                                            @* RIESGO *@
-                                            <td>
-                                                <div class="cliente-risk-cell">
-                                                    <span class="@RiesgoChip(c)">
-                                                        <span class="material-symbols-outlined" aria-hidden="true">
-                                                            @RiesgoIcon(c)
-                                                        </span>
-
-                                                        @RiesgoTexto(c)
-                                                    </span>
-
-                                                    <span class="text-xs muted-2" title="Puntaje de riesgo: @pct%">
-                                                        @pct%
-                                                    </span>
-                                                </div>
-                                            </td>
-
-                                            @* ESTADO *@
-                                            <td class="cliente-estado-cell">
-                                                <span class="badge-erp @(c.Activo ? "badge-erp-success" : "badge-erp-neutral")">
-                                                    @(c.Activo ? "Activo" : "Inactivo")
-                                                </span>
-                                            </td>
-
-                                            @* ACCIONES — convergencia a .row-action (shared-components.css):
-                                               mismos 3 controles, mismos permisos/destinos/data-*, solo
-                                               cambia el componente visual (antes btn/btn-ghost locales).
-                                               A ≥640px .row-action se vuelve ícono-only (label oculto vía
-                                               .row-action__label), igual que AlertaStock/Proveedor — como la
-                                               tabla desktop solo se muestra a partir de 900px (.hide-mobile),
-                                               siempre se ve ícono-only acá, con title/aria-label. *@
-                                            <td>
-                                                <div class="row-actions whitespace-nowrap">
-
-                                                    <a asp-action="Details" asp-route-id="@c.Id"
-                                                       class="row-action row-action--primary"
-                                                       aria-label="Ver ficha de @rowName" title="Ver ficha de @rowName">
-
-                                                        <span class="material-symbols-outlined" aria-hidden="true">
-                                                            visibility
-                                                        </span>
-
-                                                        <span class="row-action__label">Ver</span>
-                                                    </a>
-
-                                                    @if (puedeEditar)
-                                                    {
-                                                        <button type="button" class="row-action"
-                                                                data-cliente-modal-open="edit" data-cliente-id="@c.Id"
-                                                                aria-label="Editar @rowName" title="Editar @rowName">
-
-                                                            <span class="material-symbols-outlined" aria-hidden="true">
-                                                                edit
-                                                            </span>
-
-                                                            <span class="row-action__label">Editar</span>
-                                                        </button>
-                                                    }
-
-                                                    @* Menú «Más» canónico (.erp-menu[popover], shared-components.css): shared-ui.js lo ubica junto
-                                                       al botón; Escape, clic afuera y el foco de vuelta al botón los resuelve el navegador. *@
-                                                    @if (puedeVerCreditos || puedeEliminar)
-                                                    {
-                                                        var menuFila = $"cliente-menu-{c.Id}";
-                                                        <button type="button" class="row-action" popovertarget="@menuFila"
-                                                                aria-label="Más acciones para @rowName" title="Más acciones para @rowName">
-
-                                                            <span class="material-symbols-outlined" aria-hidden="true">
-                                                                more_vert
-                                                            </span>
-
-                                                            <span class="row-action__label">Más</span>
-                                                        </button>
-                                                        <div id="@menuFila" class="erp-menu" popover="auto" data-cliente-row-menu>
-                                                            <p class="erp-menu__titulo">@rowName</p>
-                                                            @if (puedeVerCreditos)
-                                                            {
-                                                                <a asp-controller="Credito" asp-action="Index" asp-route-clienteId="@c.Id" class="erp-menu__item">
-                                                                    <span class="material-symbols-outlined" aria-hidden="true">credit_score</span>
-                                                                    Ver créditos
-                                                                </a>
-                                                            }
-                                                            @if (puedeEliminar)
-                                                            {
-                                                                if (puedeVerCreditos)
-                                                                {
-                                                                    <hr />
-                                                                }
-                                                                <a asp-action="Delete" asp-route-id="@c.Id" class="erp-menu__item erp-menu__item--danger">
-                                                                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                                                                    Dar de baja cliente
-                                                                </a>
-                                                            }
-                                                        </div>
-                                                    }
-                                                </div>
-                                            </td>
-                                        </tr>
+                                        foreach (var tipo in tipos)
+                                        {
+                                            var tipoValue = string.IsNullOrWhiteSpace(tipo.Value) ? tipo.Text : tipo.Value;
+                                            <option value="@tipoValue" selected="@(Model.TipoDocumento == tipoValue)">@tipo.Text</option>
+                                        }
                                     }
-                                }
-                            </tbody>
-                        </table>
+                                </select>
+                            </div>
+                            <div class="erp-campo">
+                                <label for="cliente-filter-pagesize">Clientes por página</label>
+                                <select id="cliente-filter-pagesize" name="PageSize" class="select-erp">
+                                    @foreach (var tam in new[] { 10, 25, 50, 100 })
+                                    {
+                                        <option value="@tam" selected="@(Model.PageSize == tam)">@tam</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="erp-listado__filtros-pie">
+                            <button type="submit" class="btn-erp-primary">Aplicar filtros</button>
+                        </div>
                     </div>
-                </div>
-            </div>
+                </form>
 
-            @* ============================================================
-           TARJETAS MÓVILES
-           ============================================================ *@
-            @if (puedeMarcar && clientes.Any())
-            {
-                <label class="cliente-marcar-pagina-movil">
-                    <input type="checkbox" data-cliente-marcar-pagina />
-                    Marcar los @clientes.Count de esta página
-                </label>
-            }
-
-            <div id="clientes-cards" class="m-card cliente-mobile-list" role="group" aria-labelledby="cliente-list-title"
-                 aria-describedby="result-count">
-
-                @foreach (var c in clientes)
+                @if (puedeCrear)
                 {
-                    var rowName = ClienteNombre(c);
-                    var pct = RiesgoPct(c);
-
-                    var tieneTelefono =
-                        !string.IsNullOrWhiteSpace(c.Telefono);
-
-                    // «área número» y el aviso de área 000, iguales en la fila y en la tarjeta (Helpers/TelefonoCliente).
-                    var areaPendiente = TelefonoCliente.AreaPendiente(c.CodigoArea, c.Telefono);
-
-                    var tieneEmail =
-                        !string.IsNullOrWhiteSpace(c.Email);
-
-                    var telefono = tieneTelefono
-                        ? TelefonoCliente.Completo(c.CodigoArea, c.Telefono)
-                        : "Sin teléfono";
-
-                    var email = tieneEmail
-                        ? c.Email
-                        : "Sin email";
-
-                    var tipoDocumento =
-                        string.IsNullOrWhiteSpace(c.TipoDocumento)
-                            ? "Documento"
-                            : TiposDocumentoIdentidad.Abreviatura(c.TipoDocumento);
-
-                    var documentoPrincipal =
-                        string.IsNullOrWhiteSpace(c.NumeroDocumento)
-                            ? $"{tipoDocumento} sin número"
-                            : $"{tipoDocumento} {c.NumeroDocumento}";
-
-                    <article class="card card-pad cliente-mobile-card" data-cliente-row-id="@c.Id"
-                             data-estado="@(c.Activo ? "activo" : "inactivo")" data-tipodoc="@c.TipoDocumento">
-
-                        @* ENCABEZADO *@
-                        <div class="cliente-card-top">
-
-                            <div class="cliente-mobile-person">
-                                @if (puedeMarcar)
-                                {
-                                    <label class="cliente-marca cliente-marca--card">
-                                        <input type="checkbox" value="@c.Id" data-cliente-marca data-estado="@(c.Activo ? "activo" : "inactivo")" />
-                                        <span class="sr-only">Marcar a @rowName</span>
-                                    </label>
-                                }
-
-                                <div class="cliente-mobile-person__text">
-
-                                    <h3 class="font-medium @(c.Activo ? "text-white" : "text-slate-400")">
-                                        @rowName
-                                    </h3>
-
-                                    <div class="mono mt-1 text-xs muted-2" title="@documentoPrincipal">
-                                        @documentoPrincipal
-                                    </div>
-
-                                    @if (Model.PosiblesDuplicados.Contains(c.Id))
-                                    {
-                                        <div class="mt-1" data-cliente-posible-duplicado>
-                                            <span class="badge-erp badge-erp-warning">Posible duplicado</span>
-                                        </div>
-                                    }
-                                </div>
-                            </div>
-
-                            <span class="badge-erp @(c.Activo ? "badge-erp-success" : "badge-erp-neutral")">
-                                @(c.Activo ? "Activo" : "Inactivo")
-                            </span>
-                        </div>
-
-                        @* CONTACTO *@
-                        <div class="mt-3 grid gap-2">
-
-                            <div class="flex min-w-0 items-center gap-2 text-sm @(tieneTelefono ? "muted" : "muted-2")"
-                                 title="@telefono">
-
-                                <span class="material-symbols-outlined shrink-0 text-base" aria-hidden="true">
-                                    phone
-                                </span>
-
-                                <span class="truncate">
-                                    @telefono
-                                </span>
-                            </div>
-
-                            @if (areaPendiente)
-                            {
-                                <div class="pl-6"><span class="badge-erp badge-erp-warning">Área pendiente</span></div>
-                            }
-
-                            <div class="flex min-w-0 items-center gap-2 text-sm @(tieneEmail ? "muted" : "muted-2")"
-                                 title="@email">
-
-                                <span class="material-symbols-outlined shrink-0 text-base" aria-hidden="true">
-                                    mail
-                                </span>
-
-                                <span class="truncate">
-                                    @email
-                                </span>
-                            </div>
-                        </div>
-
-                        @* CRÉDITO Y RIESGO *@
-                        <div class="mt-3 grid grid-cols-2 gap-2 cliente-mobile-metrics">
-                            <div class="minimetric">
-                                <div class="mm-label">Crédito</div>
-
-                                @if (c.CreditoRequiereConfiguracion)
-                                {
-                                    <div class="text-sm muted-2" title="@c.CreditoMensajeError">Requiere config.</div>
-                                }
-                                else
-                                {
-                                    <div class="mm-value num">@((c.CreditoDisponible ?? 0m).ToString("C").Replace(' ', ' '))</div>
-                                    <div class="text-xs muted-2">Disponible</div>@AptitudBadge(c)
-                                }
-                            </div>
-
-                            <div class="minimetric">
-                                <div class="mm-label">Riesgo</div>
-                                <div class="flex flex-wrap items-center gap-2 mt-1">
-                                    <span class="@RiesgoChip(c)">
-                                        <span class="material-symbols-outlined" aria-hidden="true">
-                                            @RiesgoIcon(c)
-                                        </span>
-                                        @RiesgoTexto(c)
-                                    </span>
-                                    <span class="text-xs muted-2" title="Puntaje de riesgo: @pct%">@pct%</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        @* ACCIONES — se mantienen los botones locales (btn/btn-ghost) acá, sin
-                           converger a .row-action: estas cards se muestran hasta 899px, y
-                           .row-action pasa a ícono-only ya a partir de 640px — adoptarlo acá
-                           ocultaría el label "Editar"/"Más" en la banda 640-899px, cambiando
-                           un comportamiento que hoy funciona con min-[390px]:inline. *@
-                        <div class="cliente-card-actions">
-
-                            <a asp-action="Details" asp-route-id="@c.Id"
-                               class="btn btn-soft btn-sm btn-block cliente-card-actions__primary">
-
-                                <span class="material-symbols-outlined" aria-hidden="true">
-                                    visibility
-                                </span>
-
-                                Ver ficha
-                            </a>
-
-                            <div class="grid @(puedeEditar ? "grid-cols-2" : "grid-cols-1") gap-2">
-
-                                @if (puedeEditar)
-                                {
-                                    <button type="button" class="btn btn-ghost btn-sm" data-cliente-modal-open="edit"
-                                            data-cliente-id="@c.Id" aria-label="Editar @rowName" title="Editar @rowName">
-
-                                        <span class="material-symbols-outlined" aria-hidden="true">
-                                            edit
-                                        </span>
-
-                                        <span>
-                                            Editar
-                                        </span>
-                                    </button>
-                                }
-
-                                @* El mismo menú canónico que la fila de la tabla, con su propio id (la tabla y la tarjeta se dibujan las dos). *@
-                                @if (puedeVerCreditos || puedeEliminar)
-                                {
-                                    var menuTarjeta = $"cliente-menu-tarjeta-{c.Id}";
-                                    <button type="button" class="btn btn-ghost btn-sm btn-block" popovertarget="@menuTarjeta"
-                                            aria-label="Más acciones para @rowName" title="Más acciones para @rowName">
-
-                                        <span class="material-symbols-outlined" aria-hidden="true">
-                                            more_horiz
-                                        </span>
-
-                                        <span>
-                                            Más
-                                        </span>
-                                    </button>
-                                    <div id="@menuTarjeta" class="erp-menu" popover="auto" data-cliente-row-menu>
-                                        <p class="erp-menu__titulo">@rowName</p>
-                                        @if (puedeVerCreditos)
-                                        {
-                                            <a asp-controller="Credito" asp-action="Index" asp-route-clienteId="@c.Id" class="erp-menu__item">
-                                                <span class="material-symbols-outlined" aria-hidden="true">credit_score</span>
-                                                Ver créditos
-                                            </a>
-                                        }
-                                        @if (puedeEliminar)
-                                        {
-                                            if (puedeVerCreditos)
-                                            {
-                                                <hr />
-                                            }
-                                            <a asp-action="Delete" asp-route-id="@c.Id" class="erp-menu__item erp-menu__item--danger">
-                                                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                                                Dar de baja cliente
-                                            </a>
-                                        }
-                                    </div>
-                                }
-                            </div>
-                        </div>
-                    </article>
+                    <button type="button" class="btn-erp-primary erp-listado__nueva" data-cliente-modal-open="create">
+                        <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
+                        Nuevo cliente
+                    </button>
                 }
             </div>
 
-            @* ============================================================
-           CLIENTES MARCADOS (cliente-index.js): la marca se conserva entre páginas y búsquedas mientras la pestaña esté
-           abierta. Los ids viajan en «ids»; cada acción la vuelve a controlar el servidor (permisos y regla de la baja).
-           ============================================================ *@
-            @if (puedeMarcar)
-            {
-                <form id="cliente-marcados-form" method="post" asp-action="CambiarActividadMarcados" class="cliente-marcados"
-                      data-cliente-marcados hidden aria-labelledby="cliente-marcados-total">
-                    <input type="hidden" name="ids" value="" data-cliente-marcados-ids />
-                    <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
-
-                    <p class="cliente-marcados__info">
-                        <span class="material-symbols-outlined" aria-hidden="true">checklist</span>
-                        <span>
-                            <strong id="cliente-marcados-total" data-cliente-marcados-total>Clientes marcados</strong>
-                            <span class="cliente-marcados__fuera" data-cliente-marcados-fuera></span>
-                        </span>
-                    </p>
-
-                    <div class="cliente-marcados__acciones" role="group" aria-label="Acciones sobre los clientes marcados">
-                        @if (puedeExportarMarcados)
-                        {
-                            <button type="submit" class="btn-erp-ghost btn-sm"
-                                    formaction="@Url.Action("ExportarMarcados", "Planillas", new { entidad = EntidadMaestra.Cliente, formato = TheBuryProject.Services.Planillas.FormatoPlanilla.Excel })">
-                                <span class="material-symbols-outlined" aria-hidden="true">download</span>
-                                <span><span class="cliente-marcados__prefijo">Exportar a </span>Excel</span>
-                            </button>
-                            <button type="submit" class="btn-erp-ghost btn-sm"
-                                    formaction="@Url.Action("ExportarMarcados", "Planillas", new { entidad = EntidadMaestra.Cliente, formato = TheBuryProject.Services.Planillas.FormatoPlanilla.Csv })">
-                                <span class="material-symbols-outlined" aria-hidden="true">csv</span>
-                                <span><span class="cliente-marcados__prefijo">Exportar en </span>CSV</span>
-                            </button>
-                        }
-                        @if (puedeEditar)
-                        {
-                            @* El texto, el título y el botón de cada confirmación los completa cliente-index.js con la cantidad marcada. *@
-                            <button type="submit" name="activo" value="false" class="btn-erp-ghost btn-sm"
-                                    data-cliente-marcados-accion="desactivar"
-                                    data-confirm="Los clientes marcados dejan de verse en el listado y no se les pueden hacer ventas, cotizaciones ni créditos nuevos. Se pueden reactivar cuando quieras."
-                                    data-confirm-title="Desactivar los clientes marcados"
-                                    data-confirm-label="Sí, desactivar" data-confirm-tone="primary">
-                                <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
-                                Desactivar
-                            </button>
-                            <button type="submit" name="activo" value="true" class="btn-erp-ghost btn-sm"
-                                    data-cliente-marcados-accion="reactivar"
-                                    data-confirm="Los clientes marcados vuelven a verse en el listado de activos y se les puede volver a vender."
-                                    data-confirm-title="Reactivar los clientes marcados"
-                                    data-confirm-label="Sí, reactivar" data-confirm-tone="primary">
-                                <span class="material-symbols-outlined" aria-hidden="true">person_check</span>
-                                Reactivar
-                            </button>
-                        }
-                        <button type="button" class="btn-erp-ghost btn-sm" data-cliente-marcados-quitar>
-                            <span class="material-symbols-outlined" aria-hidden="true">close</span>
-                            Quitar marcas
-                        </button>
-                        @if (puedeEliminar)
-                        {
-                            <button type="submit" formaction="@Url.Action("EliminarMarcados")" class="btn-erp-danger btn-sm cliente-marcados__baja"
-                                    data-cliente-marcados-accion="baja"
-                                    data-confirm="No se puede deshacer: los clientes marcados dejan de aparecer en el listado, también entre los inactivos, y no se pueden reactivar. Se conserva su historial."
-                                    data-confirm-title="Dar de baja los clientes marcados"
-                                    data-confirm-label="Sí, dar de baja" data-confirm-tone="danger">
-                                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                                Dar de baja
-                            </button>
-                        }
-                    </div>
-                </form>
-                @* Siempre presente (fuera de la barra, que se oculta) para que el lector de pantalla anuncie la cantidad. *@
-                <div class="cliente-marcados-anuncio">
-                    <p class="sr-only" role="status" data-cliente-marcados-anuncio></p>
-                </div>
-            }
-
-            @* ============================================================
-           ESTADO VACÍO
-           ============================================================ *@
-            @if (!clientes.Any())
-            {
-                <div id="empty-state" class="card cliente-empty-card" role="status">
-
-                    <div class="empty">
-
-                        <div class="empty-ic">
-                            <span class="material-symbols-outlined" aria-hidden="true">
-                                person_search
-                            </span>
-                        </div>
-
-                        @if (Model.InactivosOcultos > 0)
-                        {
-                            <h3>
-                                No hay clientes activos@(filtroClienteActivo ? " con esta búsqueda" : "")
-                            </h3>
-
-                            <p>
-                                @(Model.InactivosOcultos == 1
-                                    ? "Hay 1 cliente inactivo que coincide. Los inactivos no se muestran salvo que los elijas en «Estado»."
-                                    : $"Hay {Model.InactivosOcultos:N0} clientes inactivos que coinciden. Los inactivos no se muestran salvo que los elijas en «Estado».")
-                            </p>
-
-                            <a asp-action="Index" asp-all-route-data="@RutaEstado(EstadoActividadListado.Inactivos)" class="btn btn-soft btn-sm empty-action">
-
-                                <span class="material-symbols-outlined" aria-hidden="true">
-                                    visibility
-                                </span>
-
-                                Ver los inactivos
-                            </a>
-                        }
-                        else if (filtroClienteActivo)
-                        {
-                            <h3>
-                                No encontramos clientes con esta búsqueda
-                            </h3>
-
-                            <p>
-                                Probá con otros términos o limpiá los filtros.
-                            </p>
-
-                            <a asp-action="Index" class="btn btn-soft btn-sm empty-action">
-
-                                <span class="material-symbols-outlined" aria-hidden="true">
-                                    close
-                                </span>
-
-                                Limpiar filtros
-                            </a>
-                        }
-                        else
-                        {
-                            <h3>
-                                No hay clientes registrados
-                            </h3>
-
-                            @if (puedeCrear)
-                            {
-                                <p>Creá tu primer cliente para comenzar.</p>
-
-                                <button type="button" class="btn btn-soft btn-sm empty-action" data-cliente-modal-open="create">
-                                    <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
-                                    Nuevo cliente
-                                </button>
-                            }
-                        }
-                    </div>
-                </div>
-            }
-
-            @* ============================================================
-           PAGINACIÓN
-           ============================================================ *@
-            @if (Model.TotalResultados > 0 && totalPaginas > 1)
-            {
-                <nav class="cliente-pagination" aria-label="Paginación de clientes">
-                    <p class="cliente-pagination__info">
-                        Mostrando @primerRegistro–@ultimoRegistro de @Model.TotalResultados
-                    </p>
-
-                    <div class="cliente-pagination__controls">
-                        @if (Model.PageNumber > 1)
-                        {
-                            <a asp-action="Index" asp-all-route-data="@RutaPagina(Model.PageNumber - 1)"
-                               class="btn btn-ghost btn-xs cliente-pagination__nav" rel="prev">
-                                <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
-                                <span>Anterior</span>
-                            </a>
-                        }
-                        else
-                        {
-                            <span class="btn btn-ghost btn-xs cliente-pagination__nav is-disabled" aria-disabled="true">
-                                <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
-                                <span>Anterior</span>
-                            </span>
-                        }
-
-                        <div class="cliente-pagination__pages" aria-label="Páginas">
-                            @foreach (var p in VentanaPaginas(Model.PageNumber, totalPaginas))
-                            {
-                                if (p == -1)
-                                {
-                                    <span class="cliente-pagination__ellipsis" aria-hidden="true">&hellip;</span>
-                                }
-                                else if (p == Model.PageNumber)
-                                {
-                                    <span class="cliente-pagination__page is-current" aria-current="page">@p</span>
-                                }
-                                else
-                                {
-                                    <a asp-action="Index" asp-all-route-data="@RutaPagina(p)"
-                                       class="cliente-pagination__page">@p</a>
-                                }
-                            }
-                        </div>
-
-                        <span class="cliente-pagination__compact">Página @Model.PageNumber de @totalPaginas</span>
-
-                        @if (Model.PageNumber < totalPaginas)
-                        {
-                            <a asp-action="Index" asp-all-route-data="@RutaPagina(Model.PageNumber + 1)"
-                               class="btn btn-ghost btn-xs cliente-pagination__nav" rel="next">
-                                <span>Siguiente</span>
-                                <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-                            </a>
-                        }
-                        else
-                        {
-                            <span class="btn btn-ghost btn-xs cliente-pagination__nav is-disabled" aria-disabled="true">
-                                <span>Siguiente</span>
-                                <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-                            </span>
-                        }
-                    </div>
-                </nav>
-            }
+            <partial name="_ClientesResultados" model="Model" />
         </section>
+
+        @* ============================================================
+       CLIENTES MARCADOS (cliente-index.js): la marca se conserva entre páginas y búsquedas mientras la pestaña esté
+       abierta. Los ids viajan en «ids»; cada acción la vuelve a controlar el servidor (permisos y regla de la baja).
+       ============================================================ *@
+        @if (puedeMarcar)
+        {
+            <form id="cliente-marcados-form" method="post" asp-action="CambiarActividadMarcados" class="cliente-marcados"
+                  data-cliente-marcados hidden aria-labelledby="cliente-marcados-total">
+                <input type="hidden" name="ids" value="" data-cliente-marcados-ids />
+                <input type="hidden" name="returnUrl" value="@(Context.Request.Path + Context.Request.QueryString)" />
+
+                <p class="cliente-marcados__info">
+                    <span class="material-symbols-outlined" aria-hidden="true">checklist</span>
+                    <span>
+                        <strong id="cliente-marcados-total" data-cliente-marcados-total>Clientes marcados</strong>
+                        <span class="cliente-marcados__fuera" data-cliente-marcados-fuera></span>
+                    </span>
+                </p>
+
+                <div class="cliente-marcados__acciones" role="group" aria-label="Acciones sobre los clientes marcados">
+                    @if (puedeExportarMarcados)
+                    {
+                        <button type="submit" class="btn-erp-ghost btn-sm"
+                                formaction="@Url.Action("ExportarMarcados", "Planillas", new { entidad = EntidadMaestra.Cliente, formato = TheBuryProject.Services.Planillas.FormatoPlanilla.Excel })">
+                            <span class="material-symbols-outlined" aria-hidden="true">download</span>
+                            <span><span class="cliente-marcados__prefijo">Exportar a </span>Excel</span>
+                        </button>
+                        <button type="submit" class="btn-erp-ghost btn-sm"
+                                formaction="@Url.Action("ExportarMarcados", "Planillas", new { entidad = EntidadMaestra.Cliente, formato = TheBuryProject.Services.Planillas.FormatoPlanilla.Csv })">
+                            <span class="material-symbols-outlined" aria-hidden="true">csv</span>
+                            <span><span class="cliente-marcados__prefijo">Exportar en </span>CSV</span>
+                        </button>
+                    }
+                    @if (puedeEditar)
+                    {
+                        @* El texto, el título y el botón de cada confirmación los completa cliente-index.js con la cantidad marcada. *@
+                        <button type="submit" name="activo" value="false" class="btn-erp-ghost btn-sm"
+                                data-cliente-marcados-accion="desactivar"
+                                data-confirm="Los clientes marcados dejan de verse en el listado y no se les pueden hacer ventas, cotizaciones ni créditos nuevos. Se pueden reactivar cuando quieras."
+                                data-confirm-title="Desactivar los clientes marcados"
+                                data-confirm-label="Sí, desactivar" data-confirm-tone="primary">
+                            <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
+                            Desactivar
+                        </button>
+                        <button type="submit" name="activo" value="true" class="btn-erp-ghost btn-sm"
+                                data-cliente-marcados-accion="reactivar"
+                                data-confirm="Los clientes marcados vuelven a verse en el listado de activos y se les puede volver a vender."
+                                data-confirm-title="Reactivar los clientes marcados"
+                                data-confirm-label="Sí, reactivar" data-confirm-tone="primary">
+                            <span class="material-symbols-outlined" aria-hidden="true">person_check</span>
+                            Reactivar
+                        </button>
+                    }
+                    <button type="button" class="btn-erp-ghost btn-sm" data-cliente-marcados-quitar>
+                        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                        Quitar marcas
+                    </button>
+                    @if (puedeEliminar)
+                    {
+                        <button type="submit" formaction="@Url.Action("EliminarMarcados")" class="btn-erp-danger btn-sm cliente-marcados__baja"
+                                data-cliente-marcados-accion="baja"
+                                data-confirm="No se puede deshacer: los clientes marcados dejan de aparecer en el listado, también entre los inactivos, y no se pueden reactivar. Se conserva su historial."
+                                data-confirm-title="Dar de baja los clientes marcados"
+                                data-confirm-label="Sí, dar de baja" data-confirm-tone="danger">
+                            <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                            Dar de baja
+                        </button>
+                    }
+                </div>
+            </form>
+            @* Siempre presente (fuera de la barra, que se oculta) para que el lector de pantalla anuncie la cantidad. *@
+            <div class="cliente-marcados-anuncio">
+                <p class="sr-only" role="status" data-cliente-marcados-anuncio></p>
+            </div>
+        }
     }
 </div>
 
@@ -1297,8 +273,7 @@ else
        validación en ningún otro lugar de la pantalla. *@
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/telefono-cliente.js" asp-append-version="true"></script>
-    <script src="~/js/module-index.js" asp-append-version="true"></script>
-    <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
+    <script src="~/js/erp-listado.js" asp-append-version="true"></script>
     <script src="~/js/cliente-index.js" asp-append-version="true"></script>
     <script src="~/js/cliente-cuil.js" asp-append-version="true"></script>
     @* Base de paneles modales (foco, fondo inerte, cambios sin guardar, errores por campo), compartida con Proveedor. *@

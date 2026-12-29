@@ -74,25 +74,45 @@ public class ListadosEstadoActividadHttpTests : IClassFixture<CustomWebApplicati
     {
         await ClientesAsync(("Estadocliqa Visible", true), ("Estadocliqa Oculto", false));
 
+        // El estado se elige en «Más filtros» («Mostrar»), cada opción con su cantidad para la misma búsqueda.
         var porDefecto = await GetAsync("/Cliente?SearchTerm=Estadocliqa");
         Assert.Contains("Estadocliqa Visible", porDefecto);
         Assert.DoesNotContain("Estadocliqa Oculto", porDefecto);
-        Assert.Contains("de 1 cliente activo", porDefecto);
-        Assert.Contains("<option value=\"activos\" selected", porDefecto);
-        Assert.DoesNotContain("volver a solo activos", porDefecto); // el estado por defecto no es un chip
+        Assert.Matches(@"<strong>1</strong> cliente activo\b", porDefecto);
+        Assert.Matches(@"<option value=""activos"" selected=""selected""[^>]*>Activos \(1\)</option>", porDefecto);
+        Assert.Matches(@"<option value=""inactivos""[^>]*>Inactivos \(1\)</option>", porDefecto);
+        Assert.Matches(@"<option value=""todos""[^>]*>Activos e inactivos \(2\)</option>", porDefecto);
+        Assert.DoesNotContain("Quitar filtro de estado", porDefecto); // solo activos es lo normal: no se muestra como filtro
 
         var inactivos = await GetAsync("/Cliente?SearchTerm=Estadocliqa&Estado=inactivos");
         Assert.Contains("Estadocliqa Oculto", inactivos);
         Assert.DoesNotContain("Estadocliqa Visible", inactivos);
-        Assert.Contains("de 1 cliente inactivo", inactivos);
+        Assert.Matches(@"<strong>1</strong> cliente inactivo\b", inactivos);
+        // La búsqueda en vivo conserva el estado elegido (viaja en el formulario) y se puede quitar desde el conteo.
+        Assert.Matches(@"<option value=""inactivos"" selected=""selected""", inactivos);
+        Assert.Contains("Quitar filtro de estado inactivos", inactivos);
 
         var todos = await GetAsync("/Cliente?SearchTerm=Estadocliqa&Estado=todos");
         Assert.Contains("Estadocliqa Visible", todos);
         Assert.Contains("Estadocliqa Oculto", todos);
-        Assert.Contains("<option value=\"todos\" selected", todos);
-        Assert.Contains("Activos e inactivos", todos);
+        Assert.Matches(@"<option value=""todos"" selected=""selected""", todos);
+        Assert.Matches(@"<strong>2</strong> clientes\s*</span>", todos);
         // Ordenar conserva «Todos»: sin el parámetro, el enlace volvería a solo activos.
         Assert.Matches("href=\"/Cliente\\?[^\"]*Estado=todos[^\"]*OrderBy=", todos);
+    }
+
+    // La búsqueda en vivo (erp-listado.js) pide solo la región de resultados, con la misma búsqueda.
+    [Fact]
+    public async Task Clientes_BusquedaEnVivo_DevuelveSoloLaRegionDeResultados()
+    {
+        await ClientesAsync(("Parcialcliqa Uno", true));
+
+        var html = await GetAsync("/Cliente?SearchTerm=Parcialcliqa&parcial=true");
+
+        Assert.StartsWith("<div id=\"clientes-resultados\"", html.TrimStart());
+        Assert.Contains("Parcialcliqa Uno", html);
+        Assert.DoesNotContain("<html", html);
+        Assert.DoesNotContain("cliente-filter-form", html);
     }
 
     [Fact]

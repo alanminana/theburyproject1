@@ -9,7 +9,8 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 1rem;
-    max-width: 76rem; /* todas las secciones: al cambiar de solapa los bordes no se mueven */
+    max-width: 76rem; /* las secciones con formularios: al cambiar de solapa los bordes no se mueven. Calidad de datos, que es un
+                         listado de trabajo como Clientes e Inventario, ocupa todo el ancho (calidad-datos.css) */
     margin-inline: auto;
     container-type: inline-size;
 }

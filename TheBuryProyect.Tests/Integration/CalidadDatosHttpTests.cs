@@ -74,7 +74,8 @@ public class CalidadDatosHttpTests : IClassFixture<CustomWebApplicationFactory>
         Assert.Contains("Tu rol no permite editarlo", html);
         Assert.DoesNotContain($"/Cliente/Edit/{cliente.Id}", html);
         Assert.DoesNotContain("action=\"/CalidadDatos/Revisar\"", html);
-        Assert.Contains("aria-current=\"true\"", html);
+        // Qué se revisa se elige en «Más filtros», con la cantidad de cada maestro.
+        Assert.Matches(@"<option value=""Cliente"" selected=""selected"">Clientes \(\d", html);
     }
 
     [Fact]
@@ -171,7 +172,8 @@ public class CalidadDatosHttpTests : IClassFixture<CustomWebApplicationFactory>
 
     // El aviso de un listado es un botón de su barra de acciones (no un cartel sobre el listado) que lleva a Calidad de datos.
     [Theory]
-    [InlineData("/Cliente", EntidadMaestra.Cliente, "cliente-head-actions", "")]
+    // Clientes: con las herramientas del listado, en el encabezado de la última columna (rediseño del listado, 2026-12-29).
+    [InlineData("/Cliente", EntidadMaestra.Cliente, "erp-listado__herramientas", "")]
     [InlineData("/Proveedor", EntidadMaestra.Proveedor, "proveedores-herramientas", "")]
     // Inventario: junto a los filtros rápidos de la lista (rediseño de Catálogo, 2026-12-27; antes, al lado de las pestañas), y con
     // la lista a la que Calidad de datos ofrece volver (S-24).

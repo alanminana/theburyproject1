@@ -4,23 +4,32 @@
      "CfgSubtitulo"    opcional, solo en los editores (cambia con lo que se edita). En las secciones la explicación va adentro
                        (.cfg-intro): así el contenido empieza a la misma altura en todas
      "CfgAcciones"     opcional: parcial con la acción principal, a la derecha del título
+     "CfgTituloOculto" true en un listado de trabajo (Calidad de datos): la pestaña activa ya dice dónde se está; el título queda
+                       para el lector de pantalla y el listado empieza enseguida
      "CfgSoloLectura"  true si el usuario puede ver la sección pero no cambiarla
      "CfgSinExito"     no null si la pantalla muestra su propio resultado *@
 <partial name="~/Views/ConfiguracionPago/_ConfiguracionPagoTabs.cshtml" />
 
-<header class="erp-encabezado">
-    <div class="cfg-encabezado__texto">
-        <h1 class="erp-encabezado__titulo">@ViewData["Seccion"]</h1>
-        @if (ViewData["CfgSubtitulo"] is string subtitulo)
+@if (ViewData["CfgTituloOculto"] is true)
+{
+    <h1 class="sr-only">@ViewData["Seccion"]</h1>
+}
+else
+{
+    <header class="erp-encabezado">
+        <div class="cfg-encabezado__texto">
+            <h1 class="erp-encabezado__titulo">@ViewData["Seccion"]</h1>
+            @if (ViewData["CfgSubtitulo"] is string subtitulo)
+            {
+                <p class="cfg-subtitulo">@subtitulo</p>
+            }
+        </div>
+        @if (ViewData["CfgAcciones"] is string acciones)
         {
-            <p class="cfg-subtitulo">@subtitulo</p>
+            <div class="erp-encabezado__acciones"><partial name="@acciones" /></div>
         }
-    </div>
-    @if (ViewData["CfgAcciones"] is string acciones)
-    {
-        <div class="erp-encabezado__acciones"><partial name="@acciones" /></div>
-    }
-</header>
+    </header>
+}
 
 @if (ViewData["CfgSinExito"] == null && TempData["Success"] is string exito)
 {
