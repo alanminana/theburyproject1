@@ -1,6 +1,6 @@
 @model ClienteFilterViewModel
 @{
-    ViewData["Title"] = "Gestión de Clientes";
+    ViewData["Title"] = "Gestión de clientes";
     ViewData["MetaDescription"] = "Administración de clientes, límites de crédito y documentación asociada en el ERP TheBuryProject.";
 
     var clientes = Model.Clientes?.ToList() ?? new List<ClienteViewModel>();
@@ -217,7 +217,7 @@ else
 }
 
 <div class="shell cliente-index">
-    <h1 class="sr-only">Gestión de Clientes</h1>
+    <h1 class="sr-only">Gestión de clientes</h1>
     <!-- Header de página (ERP-UI-STANDARD §4, patrón sin hero — ver Catálogo/Index_tw.cshtml):
          sin card de título propio; el título ya aparece en la barra superior global
          (_Layout.cshtml). Las acciones principales se integran como toolbar del mismo card
@@ -477,7 +477,7 @@ else
             }
 
             <p id="cliente-table-help" class="sr-only">
-                Las acciones directas permiten ver el legajo y editar el cliente.
+                Las acciones directas permiten ver la ficha y editar el cliente.
                 Créditos y baja del cliente se encuentran dentro del menú Más acciones.
             </p>
 
@@ -768,7 +768,7 @@ else
 
                                                     <a asp-action="Details" asp-route-id="@c.Id"
                                                        class="row-action row-action--primary"
-                                                       aria-label="Ver legajo de @rowName" title="Ver legajo de @rowName">
+                                                       aria-label="Ver ficha de @rowName" title="Ver ficha de @rowName">
 
                                                         <span class="material-symbols-outlined" aria-hidden="true">
                                                             visibility
@@ -791,48 +791,41 @@ else
                                                         </button>
                                                     }
 
+                                                    @* Menú «Más» canónico (.erp-menu[popover], shared-components.css): shared-ui.js lo ubica junto
+                                                       al botón; Escape, clic afuera y el foco de vuelta al botón los resuelve el navegador. *@
                                                     @if (puedeVerCreditos || puedeEliminar)
                                                     {
-                                                    <details class="cliente-row-menu relative" data-cliente-row-menu>
-
-                                                        <summary
-                                                            class="row-action"
-                                                            aria-label="Más acciones para @rowName"
-                                                            title="Más acciones para @rowName">
+                                                        var menuFila = $"cliente-menu-{c.Id}";
+                                                        <button type="button" class="row-action" popovertarget="@menuFila"
+                                                                aria-label="Más acciones para @rowName" title="Más acciones para @rowName">
 
                                                             <span class="material-symbols-outlined" aria-hidden="true">
                                                                 more_vert
                                                             </span>
 
                                                             <span class="row-action__label">Más</span>
-                                                        </summary>
-
-                                                        <div class="cliente-row-menu__content">
+                                                        </button>
+                                                        <div id="@menuFila" class="erp-menu" popover="auto" data-cliente-row-menu>
+                                                            <p class="erp-menu__titulo">@rowName</p>
                                                             @if (puedeVerCreditos)
                                                             {
-                                                            <a asp-controller="Credito" asp-action="Index" asp-route-clienteId="@c.Id"
-                                                               class="cliente-row-menu__item">
-                                                                <span class="material-symbols-outlined" aria-hidden="true">
-                                                                    credit_score
-                                                                </span>
-                                                                Ver créditos
-                                                            </a>
+                                                                <a asp-controller="Credito" asp-action="Index" asp-route-clienteId="@c.Id" class="erp-menu__item">
+                                                                    <span class="material-symbols-outlined" aria-hidden="true">credit_score</span>
+                                                                    Ver créditos
+                                                                </a>
                                                             }
-
                                                             @if (puedeEliminar)
                                                             {
-                                                                <a asp-action="Delete" asp-route-id="@c.Id"
-   class="cliente-row-menu__item cliente-row-menu__item--danger">
-
-                                                                    <span class="material-symbols-outlined" aria-hidden="true">
-                                                                        delete
-                                                                    </span>
-
+                                                                if (puedeVerCreditos)
+                                                                {
+                                                                    <hr />
+                                                                }
+                                                                <a asp-action="Delete" asp-route-id="@c.Id" class="erp-menu__item erp-menu__item--danger">
+                                                                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                                                                     Dar de baja cliente
-</a>
+                                                                </a>
                                                             }
                                                         </div>
-                                                    </details>
                                                     }
                                                 </div>
                                             </td>
@@ -1007,7 +1000,7 @@ else
                                     visibility
                                 </span>
 
-                                Ver legajo
+                                Ver ficha
                             </a>
 
                             <div class="grid @(puedeEditar ? "grid-cols-2" : "grid-cols-1") gap-2">
@@ -1027,12 +1020,12 @@ else
                                     </button>
                                 }
 
+                                @* El mismo menú canónico que la fila de la tabla, con su propio id (la tabla y la tarjeta se dibujan las dos). *@
                                 @if (puedeVerCreditos || puedeEliminar)
                                 {
-                                <details class="cliente-card-menu" data-cliente-row-menu>
-
-                                    <summary class="btn btn-ghost btn-sm btn-block" aria-label="Más acciones para @rowName"
-                                             title="Más acciones para @rowName">
+                                    var menuTarjeta = $"cliente-menu-tarjeta-{c.Id}";
+                                    <button type="button" class="btn btn-ghost btn-sm btn-block" popovertarget="@menuTarjeta"
+                                            aria-label="Más acciones para @rowName" title="Más acciones para @rowName">
 
                                         <span class="material-symbols-outlined" aria-hidden="true">
                                             more_horiz
@@ -1041,34 +1034,28 @@ else
                                         <span>
                                             Más
                                         </span>
-                                    </summary>
-
-                                    <div class="cliente-card-menu__content">
+                                    </button>
+                                    <div id="@menuTarjeta" class="erp-menu" popover="auto" data-cliente-row-menu>
+                                        <p class="erp-menu__titulo">@rowName</p>
                                         @if (puedeVerCreditos)
                                         {
-                                        <a asp-controller="Credito" asp-action="Index" asp-route-clienteId="@c.Id"
-                                           class="cliente-row-menu__item">
-                                            <span class="material-symbols-outlined" aria-hidden="true">
-                                                credit_score
-                                            </span>
-                                            Ver créditos
-                                        </a>
+                                            <a asp-controller="Credito" asp-action="Index" asp-route-clienteId="@c.Id" class="erp-menu__item">
+                                                <span class="material-symbols-outlined" aria-hidden="true">credit_score</span>
+                                                Ver créditos
+                                            </a>
                                         }
-
                                         @if (puedeEliminar)
                                         {
-                                            <a asp-action="Delete" asp-route-id="@c.Id"
-   class="cliente-row-menu__item cliente-row-menu__item--danger">
-
-                                                <span class="material-symbols-outlined" aria-hidden="true">
-                                                    delete
-                                                </span>
-
+                                            if (puedeVerCreditos)
+                                            {
+                                                <hr />
+                                            }
+                                            <a asp-action="Delete" asp-route-id="@c.Id" class="erp-menu__item erp-menu__item--danger">
+                                                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                                                 Dar de baja cliente
-</a>
+                                            </a>
                                         }
                                     </div>
-                                </details>
                                 }
                             </div>
                         </div>
@@ -1111,17 +1098,20 @@ else
                         }
                         @if (puedeEditar)
                         {
+                            @* El texto, el título y el botón de cada confirmación los completa cliente-index.js con la cantidad marcada. *@
                             <button type="submit" name="activo" value="false" class="btn-erp-ghost btn-sm"
                                     data-cliente-marcados-accion="desactivar"
-                                    data-confirm="¿Desactivar a los clientes marcados?" data-confirm-title="Desactivar clientes"
-                                    data-confirm-label="Desactivar" data-confirm-tone="primary">
+                                    data-confirm="Los clientes marcados dejan de verse en el listado y no se les pueden hacer ventas, cotizaciones ni créditos nuevos. Se pueden reactivar cuando quieras."
+                                    data-confirm-title="Desactivar los clientes marcados"
+                                    data-confirm-label="Sí, desactivar" data-confirm-tone="primary">
                                 <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
                                 Desactivar
                             </button>
                             <button type="submit" name="activo" value="true" class="btn-erp-ghost btn-sm"
                                     data-cliente-marcados-accion="reactivar"
-                                    data-confirm="¿Reactivar a los clientes marcados?" data-confirm-title="Reactivar clientes"
-                                    data-confirm-label="Reactivar" data-confirm-tone="primary">
+                                    data-confirm="Los clientes marcados vuelven a verse en el listado de activos y se les puede volver a vender."
+                                    data-confirm-title="Reactivar los clientes marcados"
+                                    data-confirm-label="Sí, reactivar" data-confirm-tone="primary">
                                 <span class="material-symbols-outlined" aria-hidden="true">person_check</span>
                                 Reactivar
                             </button>
@@ -1134,8 +1124,9 @@ else
                         {
                             <button type="submit" formaction="@Url.Action("EliminarMarcados")" class="btn-erp-danger btn-sm cliente-marcados__baja"
                                     data-cliente-marcados-accion="baja"
-                                    data-confirm="¿Dar de baja a los clientes marcados?" data-confirm-title="Dar de baja clientes"
-                                    data-confirm-label="Dar de baja">
+                                    data-confirm="No se puede deshacer: los clientes marcados dejan de aparecer en el listado, también entre los inactivos, y no se pueden reactivar. Se conserva su historial."
+                                    data-confirm-title="Dar de baja los clientes marcados"
+                                    data-confirm-label="Sí, dar de baja" data-confirm-tone="danger">
                                 <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                                 Dar de baja
                             </button>

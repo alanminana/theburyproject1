@@ -9,6 +9,20 @@ namespace TheBuryProject.Helpers
             return $"{cliente.Apellido}, {cliente.Nombre}{SufijoDocumento(cliente.TipoDocumento, cliente.NumeroDocumento)}";
         }
 
+        /// <summary>
+        /// El nombre del cliente para mostrar cuando la pantalla muestra el documento aparte: el nombre completo
+        /// guardado o, si está vacío (la columna casi nunca se completa), «Apellido, Nombre». Sin el sufijo del
+        /// documento que agrega <see cref="ToDisplayName(Cliente)"/>.
+        /// </summary>
+        public static string NombreParaMostrar(this Cliente cliente) =>
+            !string.IsNullOrWhiteSpace(cliente.NombreCompleto)
+                ? cliente.NombreCompleto
+                : ApellidoNombre(cliente.Apellido, cliente.Nombre);
+
+        /// <summary>«Apellido, Nombre»; si falta uno de los dos, el otro solo, sin la coma.</summary>
+        public static string ApellidoNombre(string? apellido, string? nombre) =>
+            $"{apellido?.Trim()}, {nombre?.Trim()}".Trim(' ', ',');
+
         public static string ToDisplayName(this Garante garante)
         {
             // Si el garante está vinculado a un cliente en el sistema, preferir los datos del cliente asociado.

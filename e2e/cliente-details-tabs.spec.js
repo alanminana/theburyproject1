@@ -129,6 +129,22 @@ test.describe('Cliente Details — solapas (Resumen/Crédito/Documentación/Dato
         expectNoFailures(failures);
     });
 
+    // P-39 (tanda 1 de Clientes): Venta y Cotización llevan a #referencias-card, que vive en la solapa Datos.
+    test('un hash de un elemento de una solapa (#referencias-card) abre esa solapa y lleva hasta el elemento', async ({ page }) => {
+        const href = await primerClienteHref(page);
+        test.skip(!href, 'No hay clientes cargados en esta base para ejercitar el spec.');
+
+        const failures = trackFailures(page);
+        await page.goto(href + '#referencias-card', { waitUntil: 'domcontentloaded' });
+
+        await expect(page.getByRole('tab', { name: /Datos/ })).toHaveAttribute('aria-selected', 'true');
+        await expect(page.locator('#panel-datos')).toBeVisible();
+        await expect(page.locator('#panel-resumen')).toBeHidden();
+        await expect(page.locator('#referencias-card')).toBeInViewport();
+
+        expectNoFailures(failures);
+    });
+
     test('navegación por teclado: ArrowRight/Home/End mueven foco y activan la solapa', async ({ page }) => {
         const href = await primerClienteHref(page);
         test.skip(!href, 'No hay clientes cargados en esta base para ejercitar el spec.');

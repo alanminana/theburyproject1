@@ -206,6 +206,54 @@ public class DocumentoClienteVistaPreviaHttpTests(CustomWebApplicationFactory fa
         Assert.Contains($"href=\"/DocumentoCliente/Descargar/{word}\"", sinVista);
     }
 
+    // P-27 / DOC-11 (rediseño de Clientes, tanda 1): «Reemplazar» nunca es el botón principal; la principal depende del estado
+    // (pendiente: «Verificar documento»; verificado: ninguna). Verificar y eliminar piden confirmación con título, consecuencia
+    // y verbo (STANDARD §8 bis), en el detalle y en la fila del listado.
+    [Fact]
+    public async Task Details_LaAccionPrincipalDependeDelEstado_YVerificarYEliminarPidenConfirmacion()
+    {
+        var pendiente = await CrearAsync(Pdf, ".pdf");
+        var clienteId = await ClienteDeAsync(pendiente);
+        var verificado = await CrearAsync(Pdf, ".pdf", estado: EstadoDocumento.Verificado, clienteId: clienteId);
+        var client = factory.CreateAuthenticatedClient();
+
+        // Del encabezado al panel del cliente: fuera quedan el menú lateral y la ayuda del layout.
+        static string Contenido(string html) =>
+            html[html.IndexOf("class=\"card-erp-panel-padded\"", StringComparison.Ordinal)..html.IndexOf("Ver ficha del cliente", StringComparison.Ordinal)];
+        static string Reemplazar(string html, int id) =>
+            Regex.Match(html, $"<a\\b(?=[^>]*replaceId={id}(?!\\d))[^>]*>").Value;
+        static string FormVerificar(string html, int id) =>
+            Regex.Match(html, $"<form\\b(?=[^>]*action=\"/DocumentoCliente/Verificar/{id}(?!\\d))[^>]*>[\\s\\S]*?</form>").Value;
+
+        var conPendiente = WebUtility.HtmlDecode(await client.GetStringAsync($"/DocumentoCliente/Details/{pendiente}"));
+        Assert.Contains("btn-erp-secondary", Reemplazar(conPendiente, pendiente));
+        Assert.DoesNotContain("btn-erp-primary", Reemplazar(conPendiente, pendiente));
+        var verificar = FormVerificar(conPendiente, pendiente);
+        Assert.Contains("class=\"btn-erp-primary btn-erp-block\"", verificar);
+        Assert.Contains("data-confirm=\"Queda aprobado el documento «DNI» de Previa, Vista y cuenta para la documentación del crédito.", verificar);
+        Assert.Contains("data-confirm-title=\"Verificar el documento\"", verificar);
+        Assert.Contains("data-confirm-label=\"Sí, verificar el documento\"", verificar);
+        Assert.Contains("data-confirm-tone=\"primary\"", verificar);
+        Assert.Single(Regex.Matches(Contenido(conPendiente), "btn-erp-primary"));
+        Assert.Contains("data-confirm-title=\"Eliminar el documento\"", conPendiente);
+        Assert.Contains("data-confirm-label=\"Sí, eliminar el documento\"", conPendiente);
+        Assert.Contains("con su archivo. No se puede deshacer: para recuperarlo hay que volver a subirlo.", conPendiente);
+        Assert.DoesNotContain("¿Está seguro de eliminar", conPendiente);
+        Assert.Contains("<dd class=\"text-sm font-medium text-white\">PDF</dd>", conPendiente);
+
+        var conVerificado = WebUtility.HtmlDecode(await client.GetStringAsync($"/DocumentoCliente/Details/{verificado}"));
+        Assert.Equal("", FormVerificar(conVerificado, verificado));
+        Assert.Contains("btn-erp-secondary", Reemplazar(conVerificado, verificado));
+        Assert.DoesNotContain("btn-erp-primary", Contenido(conVerificado));
+        Assert.Contains("Deja de contar para la documentación del crédito.", conVerificado);
+
+        // La fila del listado (y del diálogo por cliente, que usa la misma) también confirma antes de verificar.
+        var listado = WebUtility.HtmlDecode(await client.GetStringAsync($"/DocumentoCliente?clienteId={clienteId}"));
+        Assert.Contains("data-confirm-title=\"Verificar el documento\"", FormVerificar(listado, pendiente));
+        Assert.Equal("", FormVerificar(listado, verificado));
+        Assert.DoesNotContain("¿Está seguro de eliminar", listado);
+    }
+
     [Fact]
     public async Task Listado_OfreceRechazarEnPendientesYVerificados_AQuienPuedeRechazar_YElRechazoQuedaConSuMotivo()
     {

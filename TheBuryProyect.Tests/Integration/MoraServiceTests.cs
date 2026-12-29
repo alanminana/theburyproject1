@@ -1895,6 +1895,30 @@ public class MoraServiceTests : IDisposable
         Assert.Equal(cliente.Id, alertas[0].ClienteId);
     }
 
+    // Rediseño de Clientes, tanda 1: el texto de la alerta usa singular y plural reales, sin «cuota(s)» ni «día(s)».
+    [Theory]
+    [InlineData(1, "con 1 cuota vencida por ")]
+    [InlineData(2, "con 2 cuotas vencidas por ")]
+    public async Task ProcesarMora_MensajeDeLaAlerta_UsaSingularYPluralReales(int cuotas, string esperado)
+    {
+        var cliente = await SeedClienteAsync();
+        var credito = await SeedCreditoAsync(cliente.Id);
+        for (var i = 0; i < cuotas; i++)
+            await SeedCuotaVencidaAsync(credito.Id, diasVencido: 10 + i);
+
+        await _service.ProcesarMoraAsync();
+
+        var alerta = await _context.AlertasCobranza
+            .SingleAsync(a => a.CreditoId == credito.Id && a.Tipo == TipoAlertaCobranza.CuotaVencida);
+        Assert.Contains(esperado, alerta.Mensaje);
+        Assert.Contains(alerta.DiasAtraso == 1 ? "por 1 día." : $"por {alerta.DiasAtraso} días.", alerta.Mensaje);
+        Assert.DoesNotContain("(s)", alerta.Mensaje);
+        // El importe con separador de miles y el documento una sola vez (ya va junto al nombre).
+        Assert.Matches(@"tiene \$ \d{1,3}(\.\d{3})*,\d{2} en mora", alerta.Mensaje);
+        Assert.DoesNotContain("Documento:", alerta.Mensaje);
+        Assert.EndsWith(".", alerta.Mensaje);
+    }
+
     [Fact]
     public async Task ProcesarMora_ConCuotaVencida_LogRegistraCuotasProcesadas()
     {

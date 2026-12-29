@@ -48,7 +48,7 @@
     </div>
 
     <section class="card card-pad" style="margin-top:1rem" aria-labelledby="recibo-titulo">
-        <h2 id="recibo-titulo" class="sec-title">Cobro #@Model.PagoCuotaId</h2>
+        <h2 id="recibo-titulo" class="sec-title">Cobro n.º @Model.PagoCuotaId</h2>
         <dl class="kv" style="margin-top:.75rem">
             <div class="kv-row"><dt>Fecha comercial</dt><dd>@Model.FechaComercial.ToString("dd/MM/yyyy")</dd></div>
             <div class="kv-row"><dt>Medio de pago</dt><dd>@Model.MedioPago</dd></div>
@@ -64,7 +64,7 @@
             <div class="kv-row"><dt>Diferencia respecto del origen</dt><dd class="num">@Model.DiferenciaRespectoDelOrigen.ToString("C2") <span class="text-xs muted-2">(sin tratamiento contable asignado)</span></dd></div>
             @if (Model.MovimientoCajaId.HasValue)
             {
-                <div class="kv-row"><dt>Movimiento de caja (en pesos)</dt><dd class="mono">#@Model.MovimientoCajaId</dd></div>
+                <div class="kv-row"><dt>Movimiento de caja (en pesos)</dt><dd>n.º <span class="mono">@Model.MovimientoCajaId</span></dd></div>
             }
             @if (!string.IsNullOrWhiteSpace(Model.CotizacionVencidaAutorizadaPor))
             {

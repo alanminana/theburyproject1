@@ -104,7 +104,7 @@ test('/Mora/Logs responde 200 y no desborda', async ({ page }, testInfo) => {
 
     const resp = await page.goto('/Mora/Logs', { waitUntil: 'networkidle' });
     expect(resp?.status()).toBe(200);
-    await expect(page.getByRole('heading', { level: 1, name: 'Historial de ejecuciones' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Registro de procesos de mora' })).toBeVisible();
 
     const historial = page.locator('[data-mora-historial]');
     const error = page.locator('[data-mora-estado="error"]');
@@ -118,9 +118,9 @@ test('los accesos desde /Mora llevan a Alertas y Logs sin 500', async ({ page })
     const errores = await vigilar(page);
     await page.goto('/Mora', { waitUntil: 'domcontentloaded' });
 
-    for (const [nombre, ruta] of [['Alertas', '/Mora/Alertas'], ['Historial', '/Mora/Logs']]) {
-        // El nombre accesible incluye la ligadura del ícono ("notifications_active Alertas").
-        const href = await page.locator('.mora-actions').getByRole('link', { name: new RegExp(`${nombre}$`) }).getAttribute('href');
+    // Los accesos están en la barra de vistas de la sección (antes en .mora-actions, que ahora solo tiene Configuración y Ejecutar).
+    for (const [nombre, ruta] of [['Alertas', '/Mora/Alertas'], ['Registro de procesos', '/Mora/Logs']]) {
+        const href = await page.getByRole('navigation', { name: 'Vistas de la sección' }).getByRole('link', { name: nombre, exact: true }).getAttribute('href');
         expect(href).toBe(ruta);
         const r = await page.request.get(href);
         expect(r.status(), `${ruta}`).toBe(200);

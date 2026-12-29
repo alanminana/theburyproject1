@@ -11,6 +11,8 @@
     var volverHref = !string.IsNullOrWhiteSpace(returnUrl)
         ? returnUrl
         : Url.Action("Details", "Credito", new { id = contexto.CreditoId }) ?? $"/Credito/Details/{contexto.CreditoId}";
+    // Con returnUrl el enlace vuelve a la pantalla de origen (la cartera, la ficha), no necesariamente al crédito.
+    var volverTexto = string.IsNullOrWhiteSpace(returnUrl) ? "Volver al crédito" : "Volver";
     var totalCobrableInvariant = contexto.TotalCobrableActual?.ToString("0.00", CultureInfo.InvariantCulture) ?? string.Empty;
     string Dinero(decimal value) => value.ToString("C2");
     string DineroOpcional(decimal? value) => value.HasValue ? Dinero(value.Value) : "No disponible";
@@ -25,7 +27,7 @@
     <div class="shell cred-shell cred-shell--pago">
         <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
             <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px">arrow_back</span>
-            Volver al crédito
+            @volverTexto
         </a>
 
         <div class="page-head" style="margin-top:.95rem">
@@ -44,7 +46,6 @@
                     <div class="sec-num" aria-hidden="true">✓</div>
                     <div>
                         <h2 id="pago-resultado-titulo" class="sec-title">Pago registrado</h2>
-                        <p class="sec-sub">Éste es el resultado persistido de la operación.</p>
                     </div>
                 </div>
                 @if (resultado.Dolares is not null)
@@ -64,7 +65,7 @@
                     <div class="kv-row"><dt>Estado final</dt><dd>@resultado.EstadoFinalTexto</dd></div>
                     <div class="kv-row"><dt>Fecha comercial</dt><dd>@resultado.FechaComercial.ToString("dd/MM/yyyy")</dd></div>
                     <div class="kv-row"><dt>Medio de pago</dt><dd>@resultado.MedioPago</dd></div>
-                    <div class="kv-row"><dt>Identificadores</dt><dd class="mono">Pago #@resultado.PagoCuotaId · Caja #@resultado.MovimientoCajaId</dd></div>
+                    <div class="kv-row"><dt>Registrado como</dt><dd>Pago n.º <span class="mono">@resultado.PagoCuotaId</span> · Movimiento de caja n.º <span class="mono">@resultado.MovimientoCajaId</span></dd></div>
                 </dl>
                 @* Recibo emitido por el motor documental para este pago (queda asociado a pago, cuota y crédito). *@
                 <div style="margin-top:1rem">
@@ -111,7 +112,6 @@
                         <div class="sec-num" aria-hidden="true">1</div>
                         <div>
                             <h2 id="cuota-contexto-titulo" class="sec-title">Datos de la cuota</h2>
-                            <p class="sec-sub">La fecha y los importes se recalculan en el servidor al confirmar.</p>
                         </div>
                     </div>
 
@@ -124,13 +124,17 @@
                     <dl class="kv cred-facts">
                         <div class="kv-row"><dt>Vencimiento</dt><dd>@contexto.FechaVencimiento.ToString("dd/MM/yyyy")</dd></div>
                         <div class="kv-row"><dt>Fecha comercial</dt><dd>@contexto.FechaComercial.ToString("dd/MM/yyyy") (automática)</dd></div>
-                        <div class="kv-row"><dt>Estado</dt><dd>@contexto.Estado · @contexto.DiasAtraso días de atraso</dd></div>
+                        <div class="kv-row"><dt>Estado</dt><dd>@contexto.Estado · @TextoUi.Cantidad(contexto.DiasAtraso, "día") de atraso</dd></div>
                         <div class="kv-row"><dt>Capital pendiente</dt><dd class="num">@Dinero(contexto.CapitalPendiente)</dd></div>
                         <div class="kv-row">
                             <dt>Punitorio calculado <span class="muted-2">(informativo)</span></dt>
                             <dd class="num">@DineroOpcional(contexto.PunitorioCalculadoInformativo)</dd>
                         </div>
-                        <div class="kv-row"><dt>Estado del cálculo</dt><dd>@contexto.EstadoCalculoPunitorio.Etiqueta(contexto.CuotaNoVencida)</dd></div>
+                        @* Con el cálculo normal la fila no aporta: solo se muestra cuando avisa algo (gracia, sin configuración, historial incompleto…). *@
+                        @if (contexto.EstadoCalculoPunitorio != EstadoCalculoPunitorioDetalle.Calculado)
+                        {
+                            <div class="kv-row"><dt>Cálculo del punitorio</dt><dd>@contexto.EstadoCalculoPunitorio.Etiqueta(contexto.CuotaNoVencida)</dd></div>
+                        }
                         @if (!string.IsNullOrWhiteSpace(contexto.MotivoNoCalculoPunitorio) && !(contexto.EstadoCalculoPunitorio == EstadoCalculoPunitorioDetalle.EntradaInvalida && contexto.CuotaNoVencida))
                         {
                             <div class="kv-row"><dt>Detalle del cálculo</dt><dd>@contexto.MotivoNoCalculoPunitorio</dd></div>
@@ -178,7 +182,7 @@
                             <div class="sec-num" aria-hidden="true">2</div>
                             <div>
                                 <h2 id="datos-pago-titulo" class="sec-title">Datos del pago</h2>
-                                <p class="sec-sub">Ingresá el importe y solicitá una previsualización antes de confirmar.</p>
+                                <p class="sec-sub">Ingresá el importe: antes de confirmar se muestra la vista previa.</p>
                             </div>
                         </div>
 
@@ -237,10 +241,10 @@
                 <section class="card card-pad cred-resumen" aria-labelledby="preview-titulo">
                     <h2 id="preview-titulo" class="font-semibold text-white mb-3 flex items-center gap-2">
                         <span class="material-symbols-outlined" aria-hidden="true" style="color:var(--pal-accent);font-size:20px">receipt</span>
-                        Previsualización del pago
+                        Vista previa del pago
                     </h2>
                     <div data-pago-preview-status class="hint" role="status" aria-live="polite">
-                        @(preview is null ? "Modificá el importe o el medio para solicitar una previsualización." : "Previsualización calculada por el servidor.")
+                        @(preview is null ? "Cambiá el importe o el medio de pago para ver la vista previa." : "Vista previa actualizada.")
                     </div>
                     <dl class="kv mt-3 cred-preview" data-pago-preview>
                         <div class="kv-row"><dt>Importe ingresado</dt><dd class="num" data-preview-field="importeIngresado">@(preview is null ? "—" : Dinero(preview.ImporteIngresado))</dd></div>

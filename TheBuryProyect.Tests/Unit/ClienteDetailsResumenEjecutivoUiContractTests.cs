@@ -37,9 +37,12 @@ public class ClienteDetailsResumenEjecutivoUiContractTests
 
         // EstadoCredito.PendienteConfiguracion se mostraba tal cual ("pegado"); la tabla
         // de créditos debe pasar por el helper de humanización, no interpolar el enum crudo.
-        Assert.Contains("EstadoCredito.PendienteConfiguracion => \"Pendiente de configuracion\"", view);
-        Assert.Contains("EstadoCreditoLabel(credito.Estado)", view);
+        // Desde la tanda 1 de Clientes el helper es el compartido (CreditoEstadoUi.Nombre,
+        // el mismo nombre que la cartera de créditos) y no una función local de la vista.
+        Assert.Contains("CreditoEstadoUi.Nombre(credito.Estado)", view);
+        Assert.DoesNotContain("EstadoCreditoLabel", view);
         Assert.DoesNotContain(">@credito.Estado<", view);
+        Assert.Equal("Falta configurar", TheBuryProject.Helpers.CreditoEstadoUi.Nombre(TheBuryProject.Models.Enums.EstadoCredito.PendienteConfiguracion));
     }
 
     [Fact]

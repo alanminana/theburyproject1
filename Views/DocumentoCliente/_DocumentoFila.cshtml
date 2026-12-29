@@ -8,7 +8,6 @@
     var puedeRechazarDocs = User.TienePermiso("clientes", "rejectdocs");
     var puedeEliminarDocs = User.TienePermiso("clientes", "deletedocs");
     var puedeSubirDocs = User.TienePermiso("clientes", "uploaddocs");
-    var deleteLabel = $"el documento {Model.TipoDocumentoNombre} de {(Model.ClienteNombre ?? "cliente")}";
 
     var (estadoClasses, estadoIcon) = Model.Estado switch
     {
@@ -64,7 +63,12 @@
             @if (puedeVerificarDocs && TheBuryProject.Services.DocumentoClienteService.PuedeVerificarse(Model.Estado))
             {
                 <form asp-action="Verificar" asp-route-id="@Model.Id" asp-route-returnUrl="@returnUrlFila"
-                      method="post" class="inline" data-prevent-double-submit>
+                      method="post" class="inline"
+                      data-confirm="@Model.AvisoAlVerificar"
+                      data-confirm-title="Verificar el documento"
+                      data-confirm-label="Sí, verificar el documento"
+                      data-confirm-tone="primary"
+                      data-prevent-double-submit>
                     @Html.AntiForgeryToken()
                     <button type="submit" class="documento-index-row-action row-action row-action--primary"
                             title="Verificar documento" aria-label="Verificar @Model.TipoDocumentoNombre">
@@ -108,7 +112,10 @@
                       method="post"
                       class="inline"
                       data-documento-delete-form
-                      data-confirm-message="¿Está seguro de eliminar @deleteLabel? Esta acción no se puede deshacer."
+                      data-confirm-message="@Model.AvisoAlEliminar"
+                      data-confirm-title="Eliminar el documento"
+                      data-confirm-label="Sí, eliminar el documento"
+                      data-confirm-tone="danger"
                       data-prevent-double-submit>
                     @Html.AntiForgeryToken()
                     <button type="submit" class="documento-index-row-action row-action row-action--danger"

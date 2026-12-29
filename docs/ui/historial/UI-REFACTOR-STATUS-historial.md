@@ -5117,3 +5117,31 @@ usaba nada más.
 sin la palabra versión en la página. Harness `e2e-js` completo (incluye `identity-ui.spec.js`), 595 de 595; `css:check`.
 
 **Pendiente.** El resto de la fila sigue igual (REQUIERE AJUSTE del 2026-12-14).
+
+## Clientes — rediseño integral, tandas 0 y 1: textos, enlaces y confirmaciones (2026-12-28)
+
+Primeras dos tandas del rediseño del menú Clientes (cuatro pestañas) con METODOLOGIA.MD, en modo reevaluación integral. El propietario aprobó el plan y las decisiones A-1 a A-12 el 2026-12-28. Diagnóstico, cobertura y plan en `docs/ux-ui/modulos/clientes/`. Estas tandas no rediseñan pantallas: corrigen lo que se lee y lo que lleva a otro lado. La escala del ERP y los rediseños son las tandas 2 a 6.
+
+**Qué cambió.**
+- **Nombre del cliente:** Créditos y Documentación mostraban solo el nombre de pila (AutoMapper completaba `ClienteNombre` con `Cliente.Nombre`). Ahora es «Apellido, Nombre» (`ClienteFormatting.NombreParaMostrar`).
+- **Nombres en palabras:** estados del crédito (`CreditoEstadoUi`: «Falta configurar», «Pagado»), estados y formato de los documentos («Imagen JPG»), prioridad de las alertas y nivel de riesgo del drawer de edición. Sin jerga de desarrollo («persistido», «servidor», «Identificadores», «(automática)», «override»), con tildes, singular y plural reales y sin mayúsculas de título; títulos alineados con las pestañas.
+- **Enlaces que faltaban:** el número del crédito lleva al detalle desde la cartera y desde la ficha de mora; las alertas llevan a la ficha del cliente y a su cobranza; la ficha ofrece «Ver cobranza» junto a la mora; «Ver documento» lleva al detalle; el adelanto ofrece «Volver al crédito»; `#referencias-card` abre la solapa Datos. Cada enlace sale con el permiso que pide su destino.
+- **Confirmaciones** con la acción en el título, la consecuencia en el texto y el verbo en el botón: desactivar, reactivar y dar de baja clientes marcados, verificar y eliminar documentos, revisar las cuotas vencidas ahora y marcar una promesa incumplida.
+- **Menú «Más» de la fila de clientes:** pasa del `<details>` propio al `.erp-menu[popover]` (se abría hacia arriba, quedaba tapado y perdía el foco).
+- **Avisos que se perdían:** la ficha y la cartera muestran también los de advertencia e información.
+- **Accesibilidad:** el chip de días de atraso de «En mora» llega a 7:1; los campos marcan el foco con contorno en colores forzados.
+- **Aviso de mora de la venta:** lleva a la ficha del cliente (la ficha de mora le respondía «Acceso denegado» al Vendedor).
+- **Texto de las alertas nuevas:** importe con separador de miles y el documento una sola vez. Las alertas ya creadas conservan el texto con que se guardaron.
+
+**Validación.** Previsualización temporal de la rama con base descartable, a 1366 y 390 px: cada pantalla cambiada de las cuatro pestañas, los menús y las confirmaciones abiertos, el menú «Más» con teclado (abre, recorre, cierra con Escape y devuelve el foco), un cobro y un adelanto en la base descartable, y los enlaces con y sin permiso. Sin desborde horizontal ni errores de consola; axe sin violaciones en las pantallas medidas. Pruebas focalizadas de las cuatro pestañas y harness `e2e-js` completo.
+
+**Revisión.** Codex (revisión nativa, esfuerzo alto): sin hallazgos. Revisión independiente con METODOLOGIA.MD §31: dos hallazgos medios y siete bajos, sin pérdida de funciones, cambios de reglas ni permisos mal puestos. Corregidos: specs de humo con los títulos nuevos, dos textos equivocados (el teléfono del alta, las referencias), un solo nombre por concepto, plurales del garante, tamaño de «Ver cobranza» y las dos acciones de la promesa. Diferidos: el nombre del riesgo en el drawer, que retira A-5 en la tanda 3, y los textos del modo dólar, cubiertos por pruebas y sin validar a la vista.
+
+**OK del propietario** sobre la previsualización temporal de la rama (2026-12-28). Aceptó que cuatro superficies queden cubiertas solo por pruebas: los avisos de advertencia e información de la ficha, los textos del modo dólar y los textos de dos errores que no se pueden provocar (bandeja de mora y pago múltiple).
+
+**Corrección del CI.** La tanda había quitado «(automática)» de la fecha comercial en Pagar cuota, Adelantar y el contexto en dólares; vuelve, porque le dice al usuario que la fecha la pone el sistema, y es lo que comprueba el contrato PUN-ML9-D.
+
+**Pendiente.**
+- El encabezado de Pagar cuota y Adelantar muestra el cliente como «Nombre Apellido» (ya era así antes de estas tandas): va con los textos de la tanda 5.
+- El aviso de advertencia de la ficha no tiene hoy un recorrido que lo produzca (el drawer recarga la pantalla de origen): queda cubierto por la prueba de contrato, sin captura.
+- Lo que el plan asigna a las tandas 2 a 6 (escala del ERP, encabezados, densidad de listados, diálogos canónicos, cobro, Documentación).

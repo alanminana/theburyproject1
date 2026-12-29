@@ -1,7 +1,7 @@
 @using TheBuryProject.Models.Enums
 @model DocumentoClienteViewModel
 @{
-    ViewData["Title"] = "Detalle de Documento";
+    ViewData["Title"] = "Detalle del documento";
     var returnUrl = ViewData["ReturnUrl"] as string;
     // DEF-01: verificar, rechazar y eliminar tienen cada uno su permiso (antes colgaban de clientes.edit).
     var puedeVerificarDocs = User.TienePermiso("clientes", "verifydocs");
@@ -13,7 +13,6 @@
         : Url.Action("Index", new { clienteId = Model.ClienteId }) ?? "/DocumentoCliente";
     var vencimientoTexto = Model.FechaVencimiento?.ToString("dd/MM/yyyy") ?? "Sin vencimiento";
     var tieneNotas = !string.IsNullOrWhiteSpace(Model.Observaciones) || !string.IsNullOrWhiteSpace(Model.MotivoRechazo);
-    var deleteLabel = $"el documento {Model.TipoDocumentoNombre} de {(Model.ClienteNombre ?? "cliente")}";
     // Solo para ofrecer el botón: el servidor vuelve a decidir con la extensión y la firma del archivo.
     var tipoVista = DocumentoValidationHelper.TipoVisualizable(Model.RutaArchivo);
     var tieneVistaPrevia = tipoVista != null;
@@ -119,12 +118,13 @@
                     <span class="material-symbols-outlined text-[20px]" aria-hidden="true">download</span>
                     Descargar
                 </a>
-                @* Reemplazar da de baja el documento anterior: exige subir y eliminar. *@
+                @* Reemplazar da de baja el documento anterior: exige subir y eliminar. Nunca es la acción principal (DOC-11):
+                   la principal depende del estado y es «Verificar documento» en el panel de acciones; uno verificado no tiene. *@
                 @if (puedeSubirDocs && puedeEliminarDocs)
                 {
                 <a asp-action="Upload" asp-route-clienteId="@Model.ClienteId" asp-route-replaceId="@Model.Id"
                    asp-route-returnUrl="@Url.Action("Index", new { clienteId = Model.ClienteId })"
-                   class="documento-details-hero-action btn-erp-primary no-underline">
+                   class="documento-details-hero-action btn-erp-secondary no-underline">
                     <span class="material-symbols-outlined text-[20px]" aria-hidden="true">swap_horiz</span>
                     Reemplazar
                 </a>
@@ -139,7 +139,7 @@
                 <div class="border-b px-6 py-4 border-slate-800">
                     <h2 class="flex items-center gap-2 text-base font-bold text-white">
                         <span class="material-symbols-outlined text-primary" aria-hidden="true">description</span>
-                        Información del Archivo
+                        Información del archivo
                     </h2>
                 </div>
                 <div class="p-6">
@@ -150,14 +150,14 @@
                         </div>
                         <div>
                             <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Formato</dt>
-                            <dd class="text-sm font-medium text-white">@(Model.TipoMIME ?? "—")</dd>
+                            <dd class="text-sm font-medium text-white">@(Model.FormatoNombre ?? "—")</dd>
                         </div>
                         <div>
                             <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Tamaño</dt>
                             <dd class="text-sm font-medium text-white">@Model.TamanoFormateado</dd>
                         </div>
                         <div>
-                            <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Tipo Documento</dt>
+                            <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Tipo de documento</dt>
                             <dd class="text-sm font-medium text-white">@Model.TipoDocumentoNombre</dd>
                         </div>
                     </dl>
@@ -178,11 +178,11 @@
                 <div class="p-6">
                     <dl class="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
                         <div>
-                            <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Fecha de Subida</dt>
+                            <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Fecha de subida</dt>
                             <dd class="text-sm font-medium text-white">@Model.FechaSubida.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</dd>
                         </div>
                         <div>
-                            <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Fecha de Vencimiento</dt>
+                            <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Fecha de vencimiento</dt>
                             <dd class="text-sm font-medium text-white">@vencimientoTexto</dd>
                         </div>
                         @if (Model.FechaVerificacion.HasValue)
@@ -192,7 +192,7 @@
                                 <dd class="text-sm font-medium text-white">@Model.FechaVerificacion.Value.AHoraComercial().ToString("dd/MM/yyyy HH:mm")</dd>
                             </div>
                             <div>
-                                <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Verificado Por</dt>
+                                <dt class="mb-1 text-xs font-bold uppercase tracking-wider text-slate-500">Verificado por</dt>
                                 <dd class="text-sm font-medium text-white">@(Model.VerificadoPor ?? "—")</dd>
                             </div>
                         }
@@ -220,7 +220,7 @@
                         @if (!string.IsNullOrWhiteSpace(Model.MotivoRechazo))
                         {
                             <div class="rounded-lg border border-red-500/20 bg-red-500/10 p-4">
-                                <p class="mb-1 text-xs font-bold uppercase tracking-wider text-red-500">Motivo de Rechazo</p>
+                                <p class="mb-1 text-xs font-bold uppercase tracking-wider text-red-500">Motivo del rechazo</p>
                                 <p class="whitespace-pre-line text-sm text-red-400">@Model.MotivoRechazo</p>
                             </div>
                         }
@@ -235,14 +235,20 @@
                 <div class="space-y-3">
                     @if (puedeVerificarDocs && TheBuryProject.Services.DocumentoClienteService.PuedeVerificarse(Model.Estado))
                     {
+                        @* La acción principal de un documento pendiente o rechazado. *@
                         <form asp-action="Verificar" asp-route-id="@Model.Id"
                               asp-route-returnUrl="@Url.Action("Details", new { id = Model.Id })"
-                              method="post" data-prevent-double-submit>
+                              method="post"
+                              data-confirm="@Model.AvisoAlVerificar"
+                              data-confirm-title="Verificar el documento"
+                              data-confirm-label="Sí, verificar el documento"
+                              data-confirm-tone="primary"
+                              data-prevent-double-submit>
                             @Html.AntiForgeryToken()
                             <button type="submit"
-                                    class="btn-erp-success btn-erp-block">
+                                    class="btn-erp-primary btn-erp-block">
                                 <span class="material-symbols-outlined text-lg" aria-hidden="true">task_alt</span>
-                                Verificar Documento
+                                Verificar documento
                             </button>
                         </form>
                     }
@@ -262,7 +268,7 @@
                             <button type="submit"
                                     class="btn-erp-danger btn-erp-block">
                                 <span class="material-symbols-outlined text-lg" aria-hidden="true">block</span>
-                                Rechazar Documento
+                                Rechazar documento
                             </button>
                         </form>
                     }
@@ -273,13 +279,16 @@
                           asp-route-returnUrl="@Url.Action("Index", new { clienteId = Model.ClienteId })"
                           method="post"
                           data-documento-delete-form
-                          data-confirm-message="¿Está seguro de eliminar @deleteLabel? Esta acción no se puede deshacer."
+                          data-confirm-message="@Model.AvisoAlEliminar"
+                          data-confirm-title="Eliminar el documento"
+                          data-confirm-label="Sí, eliminar el documento"
+                          data-confirm-tone="danger"
                           data-prevent-double-submit>
                         @Html.AntiForgeryToken()
                         <button type="submit"
                                 class="btn-erp-ghost btn-erp-block">
                             <span class="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
-                            Eliminar Documento
+                            Eliminar documento
                         </button>
                     </form>
                     }
@@ -291,7 +300,7 @@
                 <p class="text-base font-semibold text-white">@(Model.ClienteNombre ?? "—")</p>
                 <a asp-controller="Cliente" asp-action="Details" asp-route-id="@Model.ClienteId"
                    class="mt-3 inline-flex items-center gap-1 text-sm font-bold text-primary hover:underline no-underline">
-                    Ver perfil del cliente
+                    Ver ficha del cliente
                     <span class="material-symbols-outlined text-[16px]" aria-hidden="true">arrow_forward</span>
                 </a>
             </section>

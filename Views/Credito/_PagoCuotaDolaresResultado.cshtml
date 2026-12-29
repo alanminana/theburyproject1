@@ -23,7 +23,7 @@
     {
         <div class="kv-row" data-dolares-billete-resultado><dt>Dólares billete recibidos</dt><dd class="num" data-moneda-fija>US$ @billetes.Sum(b => b.MontoUsd).ToString("N2")@(vueltoBilletes > 0m ? $" · vuelto en pesos {vueltoBilletes:C2}" : "")</dd></div>
     }
-    <div class="kv-row"><dt>Identificadores</dt><dd class="mono">Pago #@Model.PagoCuotaId · Caja #@Model.MovimientoCajaId</dd></div>
+    <div class="kv-row"><dt>Registrado como</dt><dd>Pago n.º <span class="mono">@Model.PagoCuotaId</span> · Movimiento de caja n.º <span class="mono">@Model.MovimientoCajaId</span></dd></div>
 </dl>
 <p class="hint" style="margin-top:.75rem">
     Comprobante informativo de laboratorio. No es un recibo legal ni fiscal: los textos y el tratamiento contable de los créditos en dólares están pendientes de aprobación.

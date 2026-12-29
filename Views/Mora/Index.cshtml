@@ -6,7 +6,7 @@
     <link rel="stylesheet" href="~/css/mora-module.css" asp-append-version="true" />
 }
 @{
-    ViewData["Title"] = "Mora y cobranzas";
+    ViewData["Title"] = "Cobranza y mora";
     var returnUrl = ViewData["ReturnUrl"] as string;
 
     // El controller deja ViewBag.KPIs sin asignar cuando falla la carga (catch): la vista lo
@@ -17,10 +17,18 @@
 
     var puedeGestionar = User.TienePermiso("mora", "manage");
     var puedeConfigurar = User.TienePermiso("mora", "config");
+    var puedeVerCliente = User.TienePermiso("clientes", "view");
+    var urlActual = Context.Request.Path + Context.Request.QueryString;
+
+    // MoraService arma ClienteNombre como "Apellido, Nombre - {tipo}: {documento}" y además envía ClienteDocumento.
+    string NombreCliente(TheBuryProject.ViewModels.AlertaCobranzaViewModel a)
+        => string.IsNullOrWhiteSpace(a.ClienteNombre)
+            ? "Cliente sin nombre"
+            : TheBuryProject.Helpers.ClienteFormatting.QuitarSufijoDocumento(a.ClienteNombre, a.ClienteDocumento);
 }
 
 <div class="space-y-6" data-mora-index>
-    <h1 class="sr-only">Mora y cobranzas</h1>
+    <h1 class="sr-only">Cobranza y mora</h1>
 
     @if (puedeConfigurar || puedeGestionar)
     {
@@ -34,7 +42,10 @@
                 }
                 @if (puedeGestionar)
                 {
-                    <form asp-controller="Mora" asp-action="EjecutarJob" method="post">
+                    <form asp-controller="Mora" asp-action="EjecutarJob" method="post"
+                          data-confirm="Se revisan las cuotas vencidas de todos los clientes y se crean o actualizan sus alertas de cobranza, lo mismo que hace solo el proceso automático. No se registra ningún cobro."
+                          data-confirm-title="Ejecutar el proceso de mora ahora" data-confirm-label="Sí, ejecutar ahora" data-confirm-tone="primary"
+                          data-prevent-double-submit>
                         @Html.AntiForgeryToken()
                         @if (!string.IsNullOrEmpty(returnUrl))
                         {
@@ -71,7 +82,7 @@
             <span class="material-symbols-outlined text-4xl text-rose-400" aria-hidden="true">cloud_off</span>
             <h2 class="mt-3 text-lg font-bold text-white">No se pudo cargar el resumen de mora</h2>
             <p class="mx-auto mt-1 max-w-md text-sm text-slate-400">
-                Los indicadores no están disponibles en este momento. Recargá la página; si persiste, revisá el registro del servidor.
+                Los indicadores no están disponibles en este momento. Recargá la página; si sigue fallando, avisá a quien administra el sistema.
             </p>
             <a asp-controller="Mora" asp-action="Index" class="btn-erp-secondary mt-4 inline-flex no-underline">
                 <span class="material-symbols-outlined text-[20px]">refresh</span>
@@ -105,13 +116,13 @@
                 </div>
                 <div class="card-erp-metric">
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Atraso promedio</p>
-                    <p class="mora-kpi-value" data-kpi="atraso-promedio">@kpis.DiasPromedioAtraso.ToString("0.#") días</p>
+                    <p class="mora-kpi-value" data-kpi="atraso-promedio">@kpis.DiasPromedioAtraso.ToString("0.#") @(kpis.DiasPromedioAtraso.ToString("0.#") == "1" ? "día" : "días")</p>
                     <p class="mt-1 text-xs text-slate-500">Sobre las alertas activas</p>
                 </div>
                 <div class="card-erp-metric-info">
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Promesas de pago</p>
                     <p class="mora-kpi-value" data-kpi="promesas-activas">@kpis.PromesasActivas</p>
-                    <p class="mt-1 text-xs text-slate-500">@kpis.PromesasVencenHoy vencen hoy · @kpis.PromesasVencidas vencidas</p>
+                    <p class="mt-1 text-xs text-slate-500">@TextoUi.Cantidad(kpis.PromesasVencenHoy, "vence", "vencen") hoy · @TextoUi.Cantidad(kpis.PromesasVencidas, "vencida")</p>
                 </div>
                 <div class="card-erp-metric-success">
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Acuerdos activos</p>
@@ -177,13 +188,25 @@
                             {
                                 <tr>
                                     <td class="px-4 py-3">
-                                        <span class="block font-semibold text-slate-100">@(string.IsNullOrWhiteSpace(a.ClienteNombre) ? "Cliente sin nombre" : a.ClienteNombre)</span>
+                                        @* P-38: el nombre lleva a la ficha del cliente (con permiso) y «Ver cobranza», a su ficha de mora.
+                                           Como en Alertas, se quita del nombre el sufijo del documento para no mostrarlo dos veces. *@
+                                        @if (puedeVerCliente)
+                                        {
+                                            <a asp-controller="Cliente" asp-action="Details" asp-route-id="@a.ClienteId" asp-route-returnUrl="@urlActual"
+                                               class="inline-block font-semibold text-slate-100 underline underline-offset-2 hover:text-primary"><span>@NombreCliente(a)</span></a>
+                                        }
+                                        else
+                                        {
+                                            <span class="block font-semibold text-slate-100">@NombreCliente(a)</span>
+                                        }
                                         @if (!string.IsNullOrWhiteSpace(a.ClienteDocumento))
                                         {
                                             <span class="block text-xs text-slate-500">@a.ClienteDocumento</span>
                                         }
+                                        <a asp-controller="Mora" asp-action="FichaCliente" asp-route-id="@a.ClienteId" asp-route-returnUrl="@urlActual"
+                                           class="inline-flex items-center py-1 text-sm text-primary no-underline hover:underline">Ver cobranza</a>
                                     </td>
-                                    <td class="px-4 py-3"><span class="badge-erp @ClasePrioridad(a.Prioridad)">@a.Prioridad</span></td>
+                                    <td class="px-4 py-3"><span class="badge-erp @ClasePrioridad(a.Prioridad)">@NombrePrioridad(a.Prioridad)</span></td>
                                     <td class="px-4 py-3 text-slate-300">@a.FechaAlerta.AHoraComercial().ToString("dd/MM/yyyy")</td>
                                     <td class="px-4 py-3 text-right tabular-nums text-slate-300">@a.CuotasVencidas</td>
                                     <td class="px-4 py-3 text-right font-semibold tabular-nums text-slate-100">@a.MontoVencido.ToString("C2")</td>

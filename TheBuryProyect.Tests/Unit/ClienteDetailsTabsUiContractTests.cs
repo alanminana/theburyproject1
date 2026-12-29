@@ -135,11 +135,75 @@ public class ClienteDetailsTabsUiContractTests
         var panel = ExtraerPanel(ReadView(), "panel-documentacion", "panel-datos");
 
         Assert.Contains("aria-label=\"Ver @doc.TipoDocumentoNombre\"", panel);
-        Assert.Contains("aria-label=\"Aprobar @doc.TipoDocumentoNombre\"", panel);
+        // «Verificar», como lo llaman el listado y el detalle del documento (antes decía «Aprobar»).
+        Assert.Contains("aria-label=\"Verificar @doc.TipoDocumentoNombre\"", panel);
+        Assert.Contains("data-confirm=\"@doc.AvisoAlVerificar\"", panel);
         Assert.Contains("aria-label=\"Rechazar @doc.TipoDocumentoNombre\"", panel);
         Assert.Contains("aria-label=\"Reemplazar el archivo de @doc.TipoDocumentoNombre\"", panel);
-        foreach (var icono in new[] { "download", "task_alt", "block", "upload" })
+        // «Ver» lleva al detalle del documento (vista previa y descarga, P-41): su ícono pasó de download a visibility.
+        foreach (var icono in new[] { "visibility", "task_alt", "block", "upload" })
             Assert.Contains($"<span class=\"material-symbols-outlined\" aria-hidden=\"true\">{icono}</span>", panel);
+    }
+
+    /// <summary>
+    /// P-41 (tanda 1 de Clientes): «Ver documento» abría la descarga; ahora lleva al
+    /// detalle del documento, que tiene la vista previa y la descarga, y vuelve a la
+    /// solapa Documentación.
+    /// </summary>
+    [Fact]
+    public void DetailsView_PanelDocumentacion_VerDocumentoLlevaAlDetalleYVuelveALaSolapa()
+    {
+        var panel = ExtraerPanel(ReadView(), "panel-documentacion", "panel-datos");
+
+        Assert.Contains("asp-controller=\"DocumentoCliente\" asp-action=\"Details\" asp-route-id=\"@doc.Id\" asp-route-returnUrl=\"@returnToDocumentacion\"", panel);
+        Assert.DoesNotContain("asp-action=\"Descargar\"", panel);
+    }
+
+    /// <summary>
+    /// La mora de la ficha lleva a la ficha de mora solo con los dos permisos que pide
+    /// MoraController.FichaCliente (cobranzas.viewarrears en la clase y mora.view en la
+    /// acción); sin ellos queda como dato. Está en Resumen y en Crédito.
+    /// </summary>
+    [Fact]
+    public void DetailsView_MoraLlevaALaFichaDeMoraSoloConSusPermisos()
+    {
+        var view = ReadView();
+
+        Assert.Contains("var puedeVerCobranza = User.TienePermiso(\"cobranzas\", \"viewarrears\") && User.TienePermiso(\"mora\", \"view\");", view);
+        Assert.Equal(2, CountOccurrences(view, "@if (moraActiva && puedeVerCobranza)"));
+        Assert.Equal(2, CountOccurrences(view, "asp-controller=\"Mora\" asp-action=\"FichaCliente\" asp-route-id=\"@c.Id\" asp-route-returnUrl=\"@returnToDetails\""));
+        Assert.Contains("Ver cobranza", ExtraerPanel(view, "panel-resumen", "panel-credito"));
+        Assert.Contains("Ver cobranza", ExtraerPanel(view, "panel-credito", "panel-documentacion"));
+    }
+
+    /// <summary>
+    /// P-28: los enlaces a ventas pendientes se muestran solo con el permiso que pide
+    /// VentaController (ventas.view; Autorizar, además, ventas.authorize).
+    /// </summary>
+    [Fact]
+    public void DetailsView_EnlacesAVentasPendientesRespetanLosPermisosDeVenta()
+    {
+        var view = ReadView();
+
+        Assert.Contains("var puedeVerVentas = User.TienePermiso(\"ventas\", \"view\");", view);
+        Assert.Contains("var puedeAutorizarVentas = puedeVerVentas && User.TienePermiso(\"ventas\", \"authorize\");", view);
+        Assert.Contains("else if (puedeVerVentas)", view);
+    }
+
+    /// <summary>
+    /// P-25: la ficha dibuja los cuatro avisos que dejan las acciones que vuelven a ella,
+    /// no solo «Success» y «Error».
+    /// </summary>
+    [Fact]
+    public void DetailsView_DibujaLosCuatroAvisosDeTempData()
+    {
+        var view = ReadView();
+
+        Assert.Contains("TempData[\"Success\"] != null || TempData[\"Error\"] != null || TempData[\"Warning\"] != null || TempData[\"Info\"] != null", view);
+        Assert.Contains("<div class=\"alert-erp alert-erp-warning\">", view);
+        Assert.Contains("@TempData[\"Warning\"]", view);
+        Assert.Contains("<div class=\"alert-erp alert-erp-info\">", view);
+        Assert.Contains("@TempData[\"Info\"]", view);
     }
 
     [Fact]
@@ -228,6 +292,24 @@ public class ClienteDetailsTabsUiContractTests
         // solapa mientras la ficha ya esta abierta, o editar el hash a mano): el
         // navegador no recarga en ese caso, solo dispara este evento.
         Assert.Contains("hashchange", script);
+    }
+
+    /// <summary>
+    /// P-39 (tanda 1 de Clientes): un hash que es un elemento de una solapa
+    /// (#referencias-card, al que llevan Venta y Cotización) abre la solapa que lo
+    /// contiene y baja hasta él; un hash que no existe sigue cayendo en Resumen.
+    /// </summary>
+    [Fact]
+    public void ClienteDetailsJs_HashDeUnElementoAbreSuSolapaYLlevaHastaEl()
+    {
+        var script = File.ReadAllText(Path.Combine(FindRepoRoot(), "wwwroot", "js", "cliente-details.js"));
+
+        Assert.Contains("document.getElementById(hashTab)", script);
+        Assert.Contains("closest('[data-cliente-tab-panel]')", script);
+        Assert.Contains("scrollIntoView", script);
+
+        var panelDatos = ExtraerPanel(ReadView(), "panel-datos", "id=\"limitesModalContainer\"");
+        Assert.Contains("id=\"referencias-card\"", panelDatos);
     }
 
     /// <summary>

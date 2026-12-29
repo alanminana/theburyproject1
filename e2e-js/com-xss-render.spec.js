@@ -219,7 +219,7 @@ test.describe('COM-S-002 buscador de garantes', () => {
         await expect(row).toHaveAttribute('data-nombre', LEGIT);
         await row.click();
         await expect(page.locator('#garanteSelNombre')).toHaveText(LEGIT);
-        await expect(page.locator('#garanteSelInfo')).toHaveText(`DNI <A-1>"'& — Puntaje 4/5 — 3 compra(s) — 1 garantía(s) activa(s)`);
+        await expect(page.locator('#garanteSelInfo')).toHaveText(`DNI <A-1>"'& — Puntaje 4/5 — 3 compras — 1 garantía activa`);
         await expect(page.locator('#garanteBuscador')).toHaveValue(LEGIT);
         await expect(page.locator('#garanteConfirmar')).toBeEnabled();
     });

@@ -267,7 +267,7 @@ namespace TheBuryProject.Controllers
                     // Si viene del inline upload, redirigir con error
                     if (returnToDetails)
                     {
-                        TempData["Error"] = "Por favor corrija los errores en el formulario";
+                        TempData["Error"] = "No se pudo subir el documento: revisá el cliente, el tipo de documento y el archivo.";
                         return RedirectToReturnUrlOrIndex(
                             returnUrl,
                             new { clienteId = viewModel.ClienteId, returnToVentaId = viewModel.ReturnToVentaId });
@@ -289,7 +289,7 @@ namespace TheBuryProject.Controllers
                     });
                 }
 
-                TempData["Success"] = $"Documento '{resultado.TipoDocumentoNombre}' subido exitosamente";
+                TempData["Success"] = $"Se subió el documento «{resultado.TipoDocumentoNombre}».";
 
                 if (viewModel.ReturnToVentaId.HasValue)
                 {
@@ -425,7 +425,7 @@ namespace TheBuryProject.Controllers
                 var resultado = await _documentoService.VerificarAsync(id, usuario, observaciones);
 
                 if (resultado)
-                    TempData["Success"] = "Documento verificado exitosamente";
+                    TempData["Success"] = "Documento verificado.";
                 else
                     TempData["Error"] = "No se pudo verificar el documento";
 
@@ -451,7 +451,7 @@ namespace TheBuryProject.Controllers
             {
                 if (string.IsNullOrWhiteSpace(motivo))
                 {
-                    TempData["Error"] = "Debe especificar el motivo del rechazo";
+                    TempData["Error"] = "Escribí el motivo del rechazo.";
                     return RedirectToReturnUrlOrIndex(returnUrl);
                 }
 
@@ -487,7 +487,7 @@ namespace TheBuryProject.Controllers
                 var resultado = await _documentoService.VerificarTodosAsync(clienteId, usuario, observaciones);
 
                 if (resultado > 0)
-                    TempData["Success"] = $"Se verificaron {resultado} documento(s) exitosamente";
+                    TempData["Success"] = resultado == 1 ? "Se verificó 1 documento." : $"Se verificaron {resultado} documentos.";
                 else
                     TempData["Warning"] = "No había documentos pendientes para verificar";
 
@@ -589,7 +589,7 @@ namespace TheBuryProject.Controllers
                 var resultado = await _documentoService.DeleteAsync(id);
 
                 if (resultado)
-                    TempData["Success"] = "Documento eliminado exitosamente";
+                    TempData["Success"] = "Documento eliminado.";
                 else
                     TempData["Error"] = "No se pudo eliminar el documento";
 
@@ -616,9 +616,10 @@ namespace TheBuryProject.Controllers
                 .Cast<TipoDocumentoCliente>()
                 .Select(t => new { Value = (int)t, Text = new DocumentoClienteViewModel { TipoDocumento = t }.TipoDocumentoNombre }), "Value", "Text");
 
+            // El mismo nombre que la insignia de cada fila (EstadoNombre), no el valor interno del enum.
             ViewBag.Estados = new SelectList(Enum.GetValues(typeof(EstadoDocumento))
                 .Cast<EstadoDocumento>()
-                .Select(e => new { Value = (int)e, Text = e.ToString() }), "Value", "Text");
+                .Select(e => new { Value = (int)e, Text = new DocumentoClienteViewModel { Estado = e }.EstadoNombre }), "Value", "Text");
         }
 
         // GET: API endpoint para obtener documentos por cliente

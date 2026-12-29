@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         previewValida = true;
         form.setAttribute('data-preview-valid', 'true');
-        estado.textContent = 'Previsualización calculada por el servidor.';
+        estado.textContent = 'Vista previa actualizada.';
         actualizarConfirmacion();
     }
 
@@ -137,8 +137,8 @@ document.addEventListener('DOMContentLoaded', function () {
         var propia = new AbortController();
         solicitudActual = propia;
         // La vista previa del medio anterior deja de servir mientras se calcula la nueva.
-        invalidarPreview('Calculando previsualización…');
-        estado.textContent = 'Calculando previsualización…';
+        invalidarPreview('Calculando la vista previa…');
+        estado.textContent = 'Calculando la vista previa…';
 
         try {
             var response = await fetch(endpoint, {
@@ -159,13 +159,13 @@ document.addEventListener('DOMContentLoaded', function () {
                 invalidarPreview(mensajeError(payload,
                     response.status === 409
                         ? 'La cuota cambió. Recargá la pantalla antes de continuar.'
-                        : 'No se pudo calcular la previsualización.'));
+                        : 'No se pudo calcular la vista previa.'));
                 return;
             }
             aplicarPreview(payload);
         } catch (error) {
             if (error.name !== 'AbortError') {
-                invalidarPreview('No se pudo conectar para calcular la previsualización.');
+                invalidarPreview('No se pudo conectar para calcular la vista previa.');
             }
         } finally {
             if (solicitudActual === propia) solicitudActual = null;
@@ -179,7 +179,7 @@ document.addEventListener('DOMContentLoaded', function () {
             event.preventDefault();
             estado.textContent = enviando
                 ? 'El adelanto ya se está enviando.'
-                : 'Esperá una previsualización válida antes de confirmar.';
+                : 'Esperá la vista previa antes de confirmar.';
             return;
         }
         // Se bloquea en el acto; si otro handler del mismo submit (jQuery Validate) cancela el envío, se libera.

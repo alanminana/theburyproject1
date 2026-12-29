@@ -127,7 +127,7 @@
                             </span>
                         }
                     </span>
-                    <span class="chip @estadoChipClass">@credito.Estado</span>
+                    <span class="chip @estadoChipClass">@CreditoEstadoUi.Nombre(credito.Estado)</span>
                     <div class="credit-prog hide-mobile">
                         <div class="bar"><div class="bar-fill @barClass" style="width:@porcentaje%"></div></div>
                         <span class="pl">@cuotasPagas/@cantidadCuotasCredito</span>
@@ -142,6 +142,10 @@
                 <div class="credit-cuotas hidden" data-credito-cuotas-container></div>
 
                 <template data-credito-cuotas-template>
+                    @* P-03: el número del crédito está dentro del botón que despliega las cuotas y un enlace no puede ir adentro; el detalle se ofrece al abrirlo. *@
+                    <div class="px-3 pt-1 pb-2 text-sm">
+                        <a asp-controller="Credito" asp-action="Details" asp-route-id="@credito.Id" class="text-primary no-underline hover:underline">Ver detalle del crédito <span class="mono">@numeroCredito</span></a>
+                    </div>
                     @if (cuotasCredito.Any())
                     {
                         <div class="tbl-wrap">
@@ -199,7 +203,7 @@
                                                            data-credito-id="@credito.Id"
                                                            data-cuota-id="@cuota.Id"
                                                            data-cuota-rowversion="@cuota.CuotaRowVersionBase64"
-                                                           aria-label="Seleccionar cuota #@cuota.NumeroCuota de @numeroCredito"
+                                                           aria-label="Seleccionar cuota n.º @cuota.NumeroCuota de @numeroCredito"
                                                            disabled="@(!cuotaPagable)" />
                                                 </td>
                                             }

@@ -1,6 +1,6 @@
 @model DocumentoClienteViewModel
 @{
-    ViewData["Title"] = Model.ReemplazarExistente ? "Reemplazar Documento" : "Subir Documento";
+    ViewData["Title"] = Model.ReemplazarExistente ? "Reemplazar documento" : "Subir documento";
     var returnUrl = ViewData["ReturnUrl"] as string;
     var clienteBloqueado = ViewBag.ClienteBloqueado as bool? ?? false;
     var tipoPreseleccionado = Context.Request.Query["tipoDocumento"].FirstOrDefault();
@@ -244,7 +244,7 @@
                 <button type="submit"
                         class="documento-upload-footer-action btn-erp-primary">
                     <span class="material-symbols-outlined text-lg" aria-hidden="true">cloud_upload</span>
-                    @(Model.ReemplazarExistente ? "Reemplazar Documento" : "Subir Documento")
+                    @(Model.ReemplazarExistente ? "Reemplazar documento" : "Subir documento")
                 </button>
             </div>
         </section>

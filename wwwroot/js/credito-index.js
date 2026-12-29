@@ -603,7 +603,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     function getResponseErrors(payload) {
         if (!payload) {
-            return ['No se pudo procesar la respuesta del servidor.'];
+            return ['No se pudo confirmar el resultado. Recargá la cartera para ver el estado actual.'];
         }
 
         if (Array.isArray(payload.errors)) {

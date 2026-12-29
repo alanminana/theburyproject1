@@ -2,7 +2,7 @@
 @model CreditoDetalleViewModel
 @inject TheBuryProject.Services.Interfaces.IDescuentoVisibilidadService DescuentoVisibilidad
 @{
-    ViewData["Title"] = "Detalle de Crédito";
+    ViewData["Title"] = "Detalle del crédito";
 
     var cr = Model.Credito;
     var cuotas = cr.Cuotas ?? new List<CuotaViewModel>();
@@ -125,7 +125,7 @@
             <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
                     <h1 class="page-title" style="font-size:1.4rem">Crédito <span class="mono">@creditoNumero</span></h1>
-                    <span class="chip @estadoChipClass"><span class="material-symbols-outlined" aria-hidden="true">@estadoIcon</span>@cr.Estado</span>
+                    <span class="chip @estadoChipClass"><span class="material-symbols-outlined" aria-hidden="true">@estadoIcon</span>@CreditoEstadoUi.Nombre(cr.Estado)</span>
                     @if (cuotasVencidas.Any())
                     {
                         <span class="chip chip-bad"><span class="material-symbols-outlined" aria-hidden="true">error</span>@cuotasVencidas.Count cuota@(cuotasVencidas.Count == 1 ? "" : "s") vencida@(cuotasVencidas.Count == 1 ? "" : "s")</span>
@@ -135,7 +135,11 @@
                 {
                     <p class="text-xs muted-2" style="margin-top:.3rem" data-documento-prueba-dolares>
                         Contrato y pagaré en dólares con texto provisorio: sus cláusulas no están aprobadas por el asesor legal (C-12).
-                        <a href="/Credito/DocumentoPruebaDolares/@cr.Id" class="underline">Vista previa de prueba (solo laboratorio)</a>
+                        @* La vista previa pide documentos.view además de creditos.view (P-28): sin ese permiso no se ofrece. *@
+                        @if (User.TienePermiso("documentos", "view"))
+                        {
+                            <a href="/Credito/DocumentoPruebaDolares/@cr.Id" class="underline">Vista previa de prueba (solo laboratorio)</a>
+                        }
                     </p>
                 }
                 <p class="page-sub" style="margin-top:.3rem">
@@ -214,7 +218,7 @@
             <div class="kpi @(cuotasVencidas.Any() ? "kpi--bad" : "kpi--ok")">
                 <div class="kpi-label"><span class="material-symbols-outlined" style="font-size:15px" aria-hidden="true">event_busy</span>En mora</div>
                 <div class="kpi-value">@cuotasVencidas.Count</div>
-                <div class="kpi-foot">@(primeraMora != null ? $"cuota {primeraMora.NumeroCuota} · {primeraMora.DiasAtraso} días de atraso" : "sin cuotas vencidas")</div>
+                <div class="kpi-foot">@(primeraMora != null ? $"cuota {primeraMora.NumeroCuota} · {TextoUi.Cantidad(primeraMora.DiasAtraso, "día")} de atraso" : "sin cuotas vencidas")</div>
             </div>
         </div>
 
@@ -226,7 +230,6 @@
                     <div class="font-semibold text-white">@cuotasVencidas.Count cuota@(cuotasVencidas.Count == 1 ? "" : "s") en mora</div>
                     <p class="text-sm muted mt-0.5">
                         Consultá el cálculo y el importe aplicado pendiente en el detalle de cada cuota.
-                        Las acciones de pago existentes conservan su comportamiento.
                     </p>
                 </div>
                 @if (puedePagarCuota && primeraMora is not null)
@@ -464,7 +467,7 @@
                         <div class="kv-row"><dt>Crédito disponible</dt><dd class="num">$ @Model.CupoGlobalDisponible.Value.ToString("N2")</dd></div>
                     }
                 </dl>
-                <a asp-controller="Cliente" asp-action="Details" asp-route-id="@cliente.Id" class="btn btn-ghost btn-sm btn-block" style="margin-top:.9rem">Ver legajo del cliente<span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
+                <a asp-controller="Cliente" asp-action="Details" asp-route-id="@cliente.Id" class="btn btn-ghost btn-sm btn-block" style="margin-top:.9rem">Ver ficha del cliente<span class="material-symbols-outlined" aria-hidden="true">chevron_right</span></a>
             </div>
 
             @if (cr.FuenteRestriccionCuotasSnap != null || cr.CuotasMaximasPermitidas.HasValue || cr.MaxCuotasBaseSnap.HasValue)

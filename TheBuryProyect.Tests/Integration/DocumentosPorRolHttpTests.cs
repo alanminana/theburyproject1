@@ -117,7 +117,7 @@ public class DocumentosPorRolHttpTests(CustomWebApplicationFactory factory) : IC
         });
         using var client = await ClienteHttpAsync(rol);
 
-        foreach (var ruta in new[] { $"/DocumentoCliente/Descargar/{documentoId}", $"/DocumentoCliente?clienteId={clienteId}" })
+        foreach (var ruta in new[] { $"/DocumentoCliente/Descargar/{documentoId}", $"/DocumentoCliente/Details/{documentoId}", $"/DocumentoCliente?clienteId={clienteId}" })
             Assert.Equal(ve, !Denegado(await client.GetAsync(ruta)));
 
         var respuesta = await client.GetAsync($"/Cliente/Details/{clienteId}");
@@ -126,13 +126,15 @@ public class DocumentosPorRolHttpTests(CustomWebApplicationFactory factory) : IC
         foreach (var marca in new[]
                  {
                      "id=\"tab-documentacion\"", "id=\"panel-documentacion\"", "id=\"uploadDocModal\"", "id=\"rejectDocModal\"", "Ver toda la documentación",
-                     $"/DocumentoCliente/Descargar/{documentoId}", $"/DocumentoCliente?clienteId={clienteId}"
+                     // «Ver documento» lleva al detalle, con la vista previa y la descarga (P-41); pide el mismo permiso.
+                     $"/DocumentoCliente/Details/{documentoId}", $"/DocumentoCliente?clienteId={clienteId}"
                  })
             Assert.True(html.Contains(marca, StringComparison.Ordinal) == ve, $"{rol}: {marca}");
 
         // El resto de la ficha, incluido el conteo que forma parte de la aptitud, no depende de ese permiso.
-        foreach (var marca in new[] { "id=\"tab-resumen\"", "id=\"tab-credito\"", "id=\"tab-datos\"", "1 pendientes" })
+        foreach (var marca in new[] { "id=\"tab-resumen\"", "id=\"tab-credito\"", "id=\"tab-datos\"", "1 pendiente" })
             Assert.Contains(marca, html);
+        Assert.DoesNotContain("1 pendientes", html);
     }
 
     // Al verificar o rechazar desde la pestaña Documentación de la ficha se volvía a Resumen.

@@ -489,7 +489,7 @@ namespace TheBuryProject.Services
                         ClienteId = cliente.Id,
                         Tipo = TipoAlertaCobranza.ProximoVencimiento,
                         Prioridad = PrioridadAlerta.Baja,
-                        Mensaje = $"Cliente {cliente.ToDisplayName()} tiene cuota por vencer en {diasRestantes} días",
+                        Mensaje = $"Cliente {cliente.ToDisplayName()} tiene una cuota que vence en {TextoUi.Cantidad(diasRestantes, "día")}",
                         MontoVencido = cuota.Credito.Modalidad == ModalidadCredito.PesosFijos ? cuota.MontoTotal : SaldoEnPesos(cuota, cotizacionPreventiva),
                         CuotasVencidas = 1,
                         FechaAlerta = now,
@@ -2677,13 +2677,16 @@ namespace TheBuryProject.Services
 
         private string GenerarMensajeAlerta(Cliente cliente, decimal montoVencido, int cuotasVencidas, int diasAtraso, decimal montoVencidoUsd = 0m)
         {
+            // Singular y plural reales («1 cuota vencida por 1 día», «3 cuotas vencidas por 12 días»), sin «cuota(s)».
+            var detalle = $"con {TextoUi.Cantidad(cuotasVencidas, "cuota vencida", "cuotas vencidas")} " +
+                          $"por {TextoUi.Cantidad(diasAtraso, "día")}. ";
+            // Importes con separador de miles («$ 15.000,00») y el documento una sola vez: ToDisplayName ya lo incluye.
+            var ar = CultureInfo.GetCultureInfo("es-AR");
             if (montoVencidoUsd > 0m)
-                return $"Cliente {cliente.ToDisplayName()} tiene US$ {montoVencidoUsd:F2} en mora (equivalente a hoy ${montoVencido:F2} entre todos sus créditos de la alerta) " +
-                       $"con {cuotasVencidas} cuota(s) vencida(s) por {diasAtraso} día(s). " +
-                       $"Documento: {cliente.NumeroDocumento}";
-            return $"Cliente {cliente.ToDisplayName()} tiene ${montoVencido:F2} en mora " +
-                   $"con {cuotasVencidas} cuota(s) vencida(s) por {diasAtraso} día(s). " +
-                   $"Documento: {cliente.NumeroDocumento}";
+                return $"Cliente {cliente.ToDisplayName()} tiene US$ {montoVencidoUsd.ToString("N2", ar)} en mora (equivalente a hoy $ {montoVencido.ToString("N2", ar)} entre todos sus créditos de la alerta) " +
+                       detalle.TrimEnd();
+            return $"Cliente {cliente.ToDisplayName()} tiene $ {montoVencido.ToString("N2", ar)} en mora " +
+                   detalle.TrimEnd();
         }
 
         internal static List<ClienteMoraViewModel> AplicarFiltros(

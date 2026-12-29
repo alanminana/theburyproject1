@@ -1095,4 +1095,11 @@ input:is([type="checkbox"], [type="radio"]):not(:checked, :indeterminate) {
         outline: 2px solid Highlight;
         outline-offset: -2px;
     }
+
+    /* Los campos marcan el foco con borde y sombra; en colores forzados la sombra desaparece
+       y el borde toma el color del sistema, así que el foco no se ve. El contorno sí queda. */
+    :is(.input-erp, .select-erp, .filter-input-erp, .filter-select-erp):focus {
+        outline: 2px solid Highlight;
+        outline-offset: 1px;
+    }
 }

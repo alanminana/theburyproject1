@@ -1,7 +1,7 @@
 @model List<CuotaViewModel>
 @using TheBuryProject.Models.Enums
 @{
-    ViewData["Title"] = "Cuotas Vencidas";
+    ViewData["Title"] = "Cuotas vencidas";
     var returnUrl = ViewData["ReturnUrl"] as string;
     var cuotas = Model ?? new List<CuotaViewModel>();
     var total = cuotas.Count;

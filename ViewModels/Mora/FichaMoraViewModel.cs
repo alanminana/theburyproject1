@@ -189,7 +189,12 @@ namespace TheBuryProject.ViewModels.Mora
         public DateTime FechaRegistro { get; set; }
         public bool Vencida => FechaPromesa.Date < RelojComercial.Sistema.InicioDiaComercial;
         public int DiasRestantes => (FechaPromesa.Date - RelojComercial.Sistema.InicioDiaComercial).Days;
-        public string EstadoPromesa => Vencida ? "Vencida" : $"{DiasRestantes} días restantes";
+        public string EstadoPromesa => Vencida ? "Vencida" : DiasRestantes switch
+        {
+            0 => "Vence hoy",
+            1 => "Falta 1 día",
+            _ => $"Faltan {DiasRestantes} días"
+        };
     }
 
     /// <summary>

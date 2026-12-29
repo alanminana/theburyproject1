@@ -292,6 +292,8 @@ public class ValidacionVentaServiceTests : IDisposable
         Assert.NotEmpty(result.RequisitosPendientes);
         var req = result.RequisitosPendientes.First();
         Assert.Equal(TipoRequisitoPendiente.ClienteNoApto, req.Tipo);
+        // A la ficha del cliente, que el Vendedor puede abrir (la ficha de mora le responde «Acceso denegado»).
+        Assert.Equal("/Cliente/Details/1", req.UrlAccion);
     }
 
     [Fact]

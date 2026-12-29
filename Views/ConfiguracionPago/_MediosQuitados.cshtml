@@ -6,8 +6,8 @@
     var puedeEditar = ViewData["PuedeEditarMedio"] is true;
     var resumen = string.Join(" y ", new[]
     {
-        tarjetas.Count > 0 ? MediosPagoUi.Cantidad(tarjetas.Count, "tarjeta") : null,
-        planes.Count > 0 ? MediosPagoUi.Cantidad(planes.Count, "plan", "planes") : null
+        tarjetas.Count > 0 ? TextoUi.Cantidad(tarjetas.Count, "tarjeta") : null,
+        planes.Count > 0 ? TextoUi.Cantidad(planes.Count, "plan", "planes") : null
     }.Where(t => t != null));
 }
 @if (tarjetas.Count + planes.Count > 0)
