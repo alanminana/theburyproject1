@@ -1082,9 +1082,12 @@ else
                                     <a asp-controller="DocumentoCliente" asp-action="Details" asp-route-id="@doc.Id" asp-route-returnUrl="@returnToDocumentacion" class="btn btn-ghost btn-sm" title="Ver documento" aria-label="Ver @doc.TipoDocumentoNombre"><span class="material-symbols-outlined" aria-hidden="true">visibility</span></a>
                                     @if (puedeVerificarDocs && TheBuryProject.Services.DocumentoClienteService.PuedeVerificarse(doc.Estado))
                                     {
-                                        <form asp-controller="DocumentoCliente" asp-action="Verificar" asp-route-id="@doc.Id" asp-route-returnUrl="@returnToDocumentacion" method="post">
+                                        @* La misma confirmación que el listado y el detalle del documento (DocumentoClienteViewModel.AvisoAlVerificar). *@
+                                        <form asp-controller="DocumentoCliente" asp-action="Verificar" asp-route-id="@doc.Id" asp-route-returnUrl="@returnToDocumentacion" method="post"
+                                              data-confirm="@doc.AvisoAlVerificar" data-confirm-title="Verificar el documento"
+                                              data-confirm-label="Sí, verificar el documento" data-confirm-tone="primary" data-prevent-double-submit>
                                             @Html.AntiForgeryToken()
-                                            <button type="submit" class="btn btn-ghost btn-sm" title="Aprobar documento" aria-label="Aprobar @doc.TipoDocumentoNombre"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span></button>
+                                            <button type="submit" class="btn btn-ghost btn-sm" title="Verificar documento" aria-label="Verificar @doc.TipoDocumentoNombre"><span class="material-symbols-outlined" aria-hidden="true">task_alt</span></button>
                                         </form>
                                     }
                                     @if (puedeRechazarDocs && TheBuryProject.Services.DocumentoClienteService.PuedeRechazarse(doc.Estado))

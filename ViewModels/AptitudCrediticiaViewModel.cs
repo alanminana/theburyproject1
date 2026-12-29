@@ -202,24 +202,26 @@ namespace TheBuryProject.ViewModels
                     return null;
                 }
 
+                // Los cortes son «>=»: con esa cantidad de días o más ya no es apto o pide autorización.
+                static string Dias(int n) => n == 1 ? "1 día" : $"{n} días";
+                var atraso = $"Tiene una cuota con {Dias(DiasMaximoMora)} de atraso";
+
                 if (DiasParaNoApto.HasValue && DiasMaximoMora >= DiasParaNoApto.Value)
                 {
-                    // El corte es «>=»: con DiasParaNoApto días o más ya no es apto.
-                    static string Dias(int n) => n == 1 ? "1 día" : $"{n} días";
-                    return $"Tiene una cuota con {Dias(DiasMaximoMora)} de atraso; con {Dias(DiasParaNoApto.Value)} o más no puede sacar crédito.";
+                    return $"{atraso}; con {Dias(DiasParaNoApto.Value)} o más no puede sacar crédito.";
                 }
 
                 if (DiasParaRequerirAutorizacion.HasValue && DiasMaximoMora >= DiasParaRequerirAutorizacion.Value)
                 {
-                    return $"Mora activa: {DiasMaximoMora} días. Supera el umbral de autorización de {DiasParaRequerirAutorizacion.Value} días.";
+                    return $"{atraso}; con {Dias(DiasParaRequerirAutorizacion.Value)} o más necesita autorización para sacar crédito.";
                 }
 
                 if (DiasParaRequerirAutorizacion.HasValue)
                 {
-                    return $"Mora activa: {DiasMaximoMora} días. Todavía no supera el umbral de autorización de {DiasParaRequerirAutorizacion.Value} días.";
+                    return $"{atraso}; con {Dias(DiasParaRequerirAutorizacion.Value)} o más va a necesitar autorización para sacar crédito.";
                 }
 
-                return $"Mora activa: {DiasMaximoMora} días.";
+                return $"{atraso}.";
             }
         }
     }

@@ -135,7 +135,9 @@ public class ClienteDetailsTabsUiContractTests
         var panel = ExtraerPanel(ReadView(), "panel-documentacion", "panel-datos");
 
         Assert.Contains("aria-label=\"Ver @doc.TipoDocumentoNombre\"", panel);
-        Assert.Contains("aria-label=\"Aprobar @doc.TipoDocumentoNombre\"", panel);
+        // «Verificar», como lo llaman el listado y el detalle del documento (antes decía «Aprobar»).
+        Assert.Contains("aria-label=\"Verificar @doc.TipoDocumentoNombre\"", panel);
+        Assert.Contains("data-confirm=\"@doc.AvisoAlVerificar\"", panel);
         Assert.Contains("aria-label=\"Rechazar @doc.TipoDocumentoNombre\"", panel);
         Assert.Contains("aria-label=\"Reemplazar el archivo de @doc.TipoDocumentoNombre\"", panel);
         // «Ver» lleva al detalle del documento (vista previa y descarga, P-41): su ícono pasó de download a visibility.
