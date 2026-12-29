@@ -36,7 +36,8 @@
         selectedClienteId = row.dataset.id;
         selNombre.textContent = row.dataset.nombre;
         selInfo.textContent = (row.dataset.tipodoc || 'DNI') + ' ' + row.dataset.dni + ' — Puntaje ' + row.dataset.puntaje + '/5 — ' +
-            row.dataset.compras + ' compra(s) — ' + row.dataset.garantias + ' garantía(s) activa(s)';
+            row.dataset.compras + (row.dataset.compras === '1' ? ' compra — ' : ' compras — ') +
+            row.dataset.garantias + (row.dataset.garantias === '1' ? ' garantía activa' : ' garantías activas');
         selBox.classList.remove('hidden');
         resultados.innerHTML = '';
         if (buscador) buscador.value = row.dataset.nombre;
@@ -148,7 +149,8 @@
                             var detalle = document.createElement('div');
                             detalle.className = 'text-xs muted-2';
                             detalle.textContent = (d.tipoDocumento || 'DNI') + ' ' + d.numeroDocumento + ' • Puntaje ' + d.puntajeCliente + '/5 • ' +
-                                d.cantidadCompras + ' compra(s) • ' + d.garantiasActivas + ' garantia(s)';
+                                d.cantidadCompras + (d.cantidadCompras === 1 ? ' compra • ' : ' compras • ') +
+                                d.garantiasActivas + (d.garantiasActivas === 1 ? ' garantía activa' : ' garantías activas');
                             body.appendChild(nombre);
                             body.appendChild(detalle);
                             row.appendChild(body);

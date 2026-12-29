@@ -104,7 +104,7 @@ test('/Mora/Logs responde 200 y no desborda', async ({ page }, testInfo) => {
 
     const resp = await page.goto('/Mora/Logs', { waitUntil: 'networkidle' });
     expect(resp?.status()).toBe(200);
-    await expect(page.getByRole('heading', { level: 1, name: 'Historial de ejecuciones' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Registro de procesos de mora' })).toBeVisible();
 
     const historial = page.locator('[data-mora-historial]');
     const error = page.locator('[data-mora-estado="error"]');

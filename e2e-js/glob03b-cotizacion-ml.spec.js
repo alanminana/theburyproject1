@@ -193,7 +193,8 @@ const CONTRATO = [
     ['Views/Mantenimiento/ScoringGlobal_tw.cshtml', 'puntajes nuevos de los clientes activos', 'primary', false],
     ['Views/PlantillaContratoCredito/Index.cshtml', '¿Desactivar esta plantilla?', 'primary', false],
     ['Views/Mora/Alertas.cshtml', 'asp-action="Resolver"', 'primary', false],
-    ['Views/Mora/FichaCliente.cshtml', 'asp-action="MarcarPromesaCumplida"', 'primary', false],
+    // Todo formulario que cambia datos lleva anti doble envío (ERP-UI-STANDARD, «Estados de carga y envío»); desde 2026-12-28.
+    ['Views/Mora/FichaCliente.cshtml', 'asp-action="MarcarPromesaCumplida"', 'primary', true],
 ];
 
 test('vistas: tono de cada confirmación y anti doble envío donde mueve stock o dinero', () => {

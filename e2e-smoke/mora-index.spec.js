@@ -37,7 +37,7 @@ test('/Mora responde 200, renderiza la pantalla y no desborda', async ({ page },
     const resp = await page.goto('/Mora', { waitUntil: 'networkidle' });
     expect(resp?.status()).toBe(200);
     await expect(page).not.toHaveURL(/Home\/Error|AccessDenied|[Ll]ogin/);
-    await expect(page.getByRole('heading', { level: 1, name: 'Mora y cobranzas' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Cobranza y mora' })).toBeVisible();
 
     // O hay KPIs (carga correcta) o hay estado de error explícito; nunca una pantalla en blanco.
     const kpis = page.locator('[data-mora-kpis]');

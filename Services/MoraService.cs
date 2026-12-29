@@ -489,7 +489,7 @@ namespace TheBuryProject.Services
                         ClienteId = cliente.Id,
                         Tipo = TipoAlertaCobranza.ProximoVencimiento,
                         Prioridad = PrioridadAlerta.Baja,
-                        Mensaje = $"Cliente {cliente.ToDisplayName()} tiene una cuota que vence en {(diasRestantes == 1 ? "1 día" : $"{diasRestantes} días")}",
+                        Mensaje = $"Cliente {cliente.ToDisplayName()} tiene una cuota que vence en {TextoUi.Cantidad(diasRestantes, "día")}",
                         MontoVencido = cuota.Credito.Modalidad == ModalidadCredito.PesosFijos ? cuota.MontoTotal : SaldoEnPesos(cuota, cotizacionPreventiva),
                         CuotasVencidas = 1,
                         FechaAlerta = now,
@@ -2678,8 +2678,8 @@ namespace TheBuryProject.Services
         private string GenerarMensajeAlerta(Cliente cliente, decimal montoVencido, int cuotasVencidas, int diasAtraso, decimal montoVencidoUsd = 0m)
         {
             // Singular y plural reales («1 cuota vencida por 1 día», «3 cuotas vencidas por 12 días»), sin «cuota(s)».
-            var detalle = $"con {cuotasVencidas} {(cuotasVencidas == 1 ? "cuota vencida" : "cuotas vencidas")} " +
-                          $"por {diasAtraso} {(diasAtraso == 1 ? "día" : "días")}. ";
+            var detalle = $"con {TextoUi.Cantidad(cuotasVencidas, "cuota vencida", "cuotas vencidas")} " +
+                          $"por {TextoUi.Cantidad(diasAtraso, "día")}. ";
             // Importes con separador de miles («$ 15.000,00») y el documento una sola vez: ToDisplayName ya lo incluye.
             var ar = CultureInfo.GetCultureInfo("es-AR");
             if (montoVencidoUsd > 0m)

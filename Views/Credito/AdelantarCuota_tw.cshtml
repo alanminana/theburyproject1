@@ -117,7 +117,7 @@
                     <dl class="kv cred-facts">
                         <div class="kv-row"><dt>Vencimiento</dt><dd>@contexto.FechaVencimiento.ToString("dd/MM/yyyy")</dd></div>
                         <div class="kv-row"><dt>Fecha comercial</dt><dd>@contexto.FechaComercial.ToString("dd/MM/yyyy")</dd></div>
-                        <div class="kv-row"><dt>Estado</dt><dd>@contexto.Estado · @contexto.DiasAtraso @(contexto.DiasAtraso == 1 ? "día" : "días") de atraso</dd></div>
+                        <div class="kv-row"><dt>Estado</dt><dd>@contexto.Estado · @TextoUi.Cantidad(contexto.DiasAtraso, "día") de atraso</dd></div>
                         <div class="kv-row"><dt>Capital pendiente</dt><dd class="num">@Dinero(contexto.CapitalPendiente)</dd></div>
                         <div class="kv-row">
                             <dt>Punitorio calculado <span class="muted-2">(informativo)</span></dt>
@@ -168,7 +168,7 @@
                             <div class="sec-num" aria-hidden="true">2</div>
                             <div>
                                 <h2 id="datos-adelanto-titulo" class="sec-title">Datos del pago</h2>
-                                <p class="sec-sub">El adelanto cancela el total de la previsualización; elegí el medio de pago.</p>
+                                <p class="sec-sub">El adelanto cancela el total de la vista previa; elegí el medio de pago.</p>
                             </div>
                         </div>
 
@@ -206,10 +206,10 @@
                 <section class="card card-pad cred-resumen" aria-labelledby="preview-titulo">
                     <h2 id="preview-titulo" class="font-semibold text-white mb-3 flex items-center gap-2">
                         <span class="material-symbols-outlined" aria-hidden="true" style="color:var(--pal-accent);font-size:20px">receipt</span>
-                        Previsualización del adelanto
+                        Vista previa del adelanto
                     </h2>
                     <div data-adelanto-preview-status class="hint" role="status" aria-live="polite">
-                        @(resultado is not null ? "El adelanto ya quedó registrado. Para adelantar otra cuota, volvé a ingresar desde el crédito." : preview is null ? (Model.CuotaActualizada ? "Revisá los datos actualizados y volvé a previsualizar." : "Calculando previsualización…") : "Vista previa actualizada.")
+                        @(resultado is not null ? "El adelanto ya quedó registrado. Para adelantar otra cuota, volvé a ingresar desde el crédito." : preview is null ? (Model.CuotaActualizada ? "Revisá los datos actualizados y tocá «Revisar con los datos actualizados»." : "Calculando la vista previa…") : "Vista previa actualizada.")
                     </div>
                     <dl class="kv mt-3 cred-preview" data-adelanto-preview>
                         <div class="kv-row"><dt>Capital a cancelar</dt><dd class="num" data-preview-field="aplicadoCapital">@(preview is null ? "—" : Dinero(preview.AplicadoCapital))</dd></div>

@@ -11,7 +11,7 @@
     var formAction = isEdit ? Url.Action("EditAjax", "Cliente") : Url.Action("CreateAjax", "Cliente");
     var title = isEdit ? "Editar cliente" : "Nuevo cliente";
     var subtitle = isEdit
-        ? $"Modificá los datos de {Model.Apellido} {Model.Nombre}. El puntaje, los créditos y la deuda los calcula el sistema y no se cambian desde acá."
+        ? $"Modificá los datos de {ClienteFormatting.ApellidoNombre(Model.Apellido, Model.Nombre)}. El puntaje, los créditos y la deuda los calcula el sistema y no se cambian desde acá."
         : "Registrá un cliente con sus datos personales, de contacto y laborales.";
     var submitIcon = isEdit ? "save" : "person_add";
     var submitText = isEdit ? "Guardar cambios" : "Crear cliente";

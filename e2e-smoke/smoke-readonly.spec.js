@@ -45,8 +45,8 @@ const MODULOS = {
         { name: 'caja-detalle-apertura', url: primerDetalle('/Caja', /^\/Caja\/DetallesApertura\/\d+$/), title: /caja|apertura/i },
     ],
     Credito: [
-        { name: 'credito-index', url: '/Credito', title: /Créditos/, landmark: p => p.getByRole('heading', { name: 'Cartera de créditos' }) },
-        { name: 'credito-details', url: primerDetalle('/Cliente/Details/1', /^\/Credito\/Details\/\d+$/), title: /Crédito|Credito/ },
+        { name: 'credito-index', url: '/Credito', title: /Gestión de créditos/, landmark: p => p.getByRole('heading', { name: 'Cartera de créditos' }) },
+        { name: 'credito-details', url: primerDetalle('/Cliente/Details/1', /^\/Credito\/Details\/\d+$/), title: /Detalle del crédito/ },
     ],
     Cotizacion: [
         { name: 'cotizacion-simulador', url: '/Cotizacion', title: /Cotización/, landmark: p => p.getByRole('heading', { name: 'Productos' }) },
@@ -60,18 +60,18 @@ const MODULOS = {
         { name: 'producto-unidades-global', url: '/Producto/UnidadesGlobal', title: /Unidades físicas/, landmark: p => p.getByRole('heading', { name: 'Unidades físicas' }) },
     ],
     Cliente: [
-        { name: 'cliente-index', url: '/Cliente', title: /Gestión de Clientes/, landmark: p => p.getByRole('heading', { name: 'Listado de clientes' }) },
-        { name: 'cliente-details', url: primerDetalle('/Cliente', /^\/Cliente\/Details\/\d+$/), title: /Cliente/, landmark: p => p.getByRole('tab', { name: /Resumen/ }) },
+        { name: 'cliente-index', url: '/Cliente', title: /Gestión de clientes/, landmark: p => p.getByRole('heading', { name: 'Listado de clientes' }) },
+        { name: 'cliente-details', url: primerDetalle('/Cliente', /^\/Cliente\/Details\/\d+$/), title: /Ficha del cliente/, landmark: p => p.getByRole('tab', { name: /Resumen/ }) },
     ],
     Seguridad: [
         { name: 'seguridad-index', url: '/Seguridad', title: /Seguridad/, landmark: p => p.locator('main table').first() },
         { name: 'seguridad-auditoria', url: '/Seguridad/Auditoria', title: /Seguridad/ },
     ],
     Mora: [
-        { name: 'mora-index', url: '/Mora', title: /Mora/ },
-        { name: 'mora-clientes', url: '/Mora/ClientesMora', title: /Mora/ },
+        { name: 'mora-index', url: '/Mora', title: /Cobranza y mora/ },
+        { name: 'mora-clientes', url: '/Mora/ClientesMora', title: /Clientes en mora/ },
         { name: 'mora-alertas', url: '/Mora/Alertas', title: /Mora|Alertas/ },
-        { name: 'mora-logs', url: '/Mora/Logs', title: /Mora|Logs/ },
+        { name: 'mora-logs', url: '/Mora/Logs', title: /Registro de procesos de mora/ },
         { name: 'mora-configuracion-expandida', url: '/Mora/ConfiguracionExpandida', title: /Configuración/, landmark: p => p.getByRole('heading', { name: 'Mora', exact: true, level: 1 }) },
     ],
 };

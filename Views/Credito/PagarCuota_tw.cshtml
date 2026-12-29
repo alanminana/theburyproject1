@@ -124,7 +124,7 @@
                     <dl class="kv cred-facts">
                         <div class="kv-row"><dt>Vencimiento</dt><dd>@contexto.FechaVencimiento.ToString("dd/MM/yyyy")</dd></div>
                         <div class="kv-row"><dt>Fecha comercial</dt><dd>@contexto.FechaComercial.ToString("dd/MM/yyyy")</dd></div>
-                        <div class="kv-row"><dt>Estado</dt><dd>@contexto.Estado · @contexto.DiasAtraso @(contexto.DiasAtraso == 1 ? "día" : "días") de atraso</dd></div>
+                        <div class="kv-row"><dt>Estado</dt><dd>@contexto.Estado · @TextoUi.Cantidad(contexto.DiasAtraso, "día") de atraso</dd></div>
                         <div class="kv-row"><dt>Capital pendiente</dt><dd class="num">@Dinero(contexto.CapitalPendiente)</dd></div>
                         <div class="kv-row">
                             <dt>Punitorio calculado <span class="muted-2">(informativo)</span></dt>
@@ -182,7 +182,7 @@
                             <div class="sec-num" aria-hidden="true">2</div>
                             <div>
                                 <h2 id="datos-pago-titulo" class="sec-title">Datos del pago</h2>
-                                <p class="sec-sub">Ingresá el importe y solicitá una previsualización antes de confirmar.</p>
+                                <p class="sec-sub">Ingresá el importe: antes de confirmar se muestra la vista previa.</p>
                             </div>
                         </div>
 
@@ -241,10 +241,10 @@
                 <section class="card card-pad cred-resumen" aria-labelledby="preview-titulo">
                     <h2 id="preview-titulo" class="font-semibold text-white mb-3 flex items-center gap-2">
                         <span class="material-symbols-outlined" aria-hidden="true" style="color:var(--pal-accent);font-size:20px">receipt</span>
-                        Previsualización del pago
+                        Vista previa del pago
                     </h2>
                     <div data-pago-preview-status class="hint" role="status" aria-live="polite">
-                        @(preview is null ? "Modificá el importe o el medio para solicitar una previsualización." : "Vista previa actualizada.")
+                        @(preview is null ? "Cambiá el importe o el medio de pago para ver la vista previa." : "Vista previa actualizada.")
                     </div>
                     <dl class="kv mt-3 cred-preview" data-pago-preview>
                         <div class="kv-row"><dt>Importe ingresado</dt><dd class="num" data-preview-field="importeIngresado">@(preview is null ? "—" : Dinero(preview.ImporteIngresado))</dd></div>

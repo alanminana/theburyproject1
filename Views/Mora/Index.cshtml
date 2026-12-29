@@ -44,7 +44,7 @@
                 {
                     <form asp-controller="Mora" asp-action="EjecutarJob" method="post"
                           data-confirm="Se revisan las cuotas vencidas de todos los clientes y se crean o actualizan sus alertas de cobranza, lo mismo que hace solo el proceso automático. No se registra ningún cobro."
-                          data-confirm-title="Revisar las cuotas vencidas ahora" data-confirm-label="Sí, revisar ahora" data-confirm-tone="primary"
+                          data-confirm-title="Ejecutar el proceso de mora ahora" data-confirm-label="Sí, ejecutar ahora" data-confirm-tone="primary"
                           data-prevent-double-submit>
                         @Html.AntiForgeryToken()
                         @if (!string.IsNullOrEmpty(returnUrl))
@@ -122,7 +122,7 @@
                 <div class="card-erp-metric-info">
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Promesas de pago</p>
                     <p class="mora-kpi-value" data-kpi="promesas-activas">@kpis.PromesasActivas</p>
-                    <p class="mt-1 text-xs text-slate-500">@kpis.PromesasVencenHoy @(kpis.PromesasVencenHoy == 1 ? "vence" : "vencen") hoy · @kpis.PromesasVencidas @(kpis.PromesasVencidas == 1 ? "vencida" : "vencidas")</p>
+                    <p class="mt-1 text-xs text-slate-500">@TextoUi.Cantidad(kpis.PromesasVencenHoy, "vence", "vencen") hoy · @TextoUi.Cantidad(kpis.PromesasVencidas, "vencida")</p>
                 </div>
                 <div class="card-erp-metric-success">
                     <p class="text-xs font-semibold uppercase tracking-wide text-slate-400">Acuerdos activos</p>
@@ -204,7 +204,7 @@
                                             <span class="block text-xs text-slate-500">@a.ClienteDocumento</span>
                                         }
                                         <a asp-controller="Mora" asp-action="FichaCliente" asp-route-id="@a.ClienteId" asp-route-returnUrl="@urlActual"
-                                           class="text-xs text-primary no-underline hover:underline">Ver cobranza</a>
+                                           class="inline-flex items-center py-1 text-sm text-primary no-underline hover:underline">Ver cobranza</a>
                                     </td>
                                     <td class="px-4 py-3"><span class="badge-erp @ClasePrioridad(a.Prioridad)">@NombrePrioridad(a.Prioridad)</span></td>
                                     <td class="px-4 py-3 text-slate-300">@a.FechaAlerta.AHoraComercial().ToString("dd/MM/yyyy")</td>
