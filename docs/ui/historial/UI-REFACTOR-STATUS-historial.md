@@ -5162,3 +5162,55 @@ Observación del propietario sobre la instancia de prueba: Calidad de datos de c
 **Lo que no cambió (va en las tandas 2 a 6).** Las fichas y los formularios (detalle del cliente, alta y edición, detalle del crédito, cobro, ficha de mora) siguen con los botones propios del módulo (`btn btn-*`, con otro alto y otra letra que `btn-erp-*`), y Créditos y Mora con letra de 14 px. El plan aprobado los pasa a `btn-erp-*` y a la escala del ERP pantalla por pantalla (P-11). Calidad de datos sigue dentro de Configuración: llegando desde Clientes, no ofrece volver.
 
 **Pendiente.** OK del propietario sobre la previsualización.
+
+## Clientes y Calidad de datos — listados armados como Inventario (2026-12-29)
+
+Observaciones del propietario sobre la instancia de prueba, con la tanda anterior instalada: de Calidad de datos, «esa parte es un asco, inventario quedó mucho mejor»; del listado de clientes, «se ve feo, no seas conservador». Sobre las capturas de la primera vuelta pidió además llevar las herramientas y el aviso «por completar» a la columna que sigue a «Crédito disponible», pasar Activos / Inactivos / Todos a los filtros («roban espacio») y «hacer algo» con «Nuevo cliente». Aprobó el listado («joya») y Calidad de datos («continua») sobre la previsualización. Corresponde a S-07 del plan de Clientes, con A-5 (sin «Riesgo» en el listado) y A-6 («Límites por puntaje» en «Más»); B-14 («Con cuotas vencidas») sigue sin decidir y no se hizo.
+
+**Listado de clientes (`Cliente/Index`).**
+
+- **Una tarjeta.** Las pestañas del módulo van dentro de la tarjeta del listado (`SinBarraModulo` + `_ModuloTabsNav`, como Inventario). `.modulo-cabeza`, en `modulo-tabs.css`, es el contenedor para una pantalla que dibuja la barra en su tarjeta.
+- **Renglón de búsqueda.** Búsqueda con la lupa adentro, que filtra mientras se escribe (`erp-listado.js`: pide `?parcial=true` y reemplaza `_ClientesResultados`). Al lado van «Más filtros» y «Nuevo cliente», que sale del renglón de las pestañas, donde competía con la pestaña activa. En el teléfono, «Nuevo cliente» va arriba y a lo ancho, y la búsqueda comparte renglón con «Filtros».
+- **Más filtros.** Tres campos: «Mostrar» (Activos, Inactivos, Activos e inactivos, cada uno con su cantidad, que `cliente-index.js` pone al día al buscar), el tipo de documento y cuántos por página. Si se elige un estado que no es el normal, aparece junto al conteo con su «×».
+- **Herramientas en el encabezado de la última columna.** Arriba de Ver / Editar / Más van el aviso «N por completar», «Importar / Exportar» con su «?» y «⋯», que tiene «Límites por puntaje». Son dos renglones compactos, y uno a 1600 px o más. En el teléfono forman una franja sobre las tarjetas. Cuando no hay resultados, quedan sobre el aviso. La búsqueda las vuelve a dibujar y sus scripts escuchan en el documento, así que siguen andando.
+- **Filas de dos renglones.** El nombre más grande, con el documento debajo; el teléfono, con «Área pendiente» y el email; el crédito disponible con su aptitud; y Ver / Editar / Más. Toda la fila abre la ficha. Sale la columna «Riesgo» (A-5) y solo se marca «Inactivo». En la tableta el teléfono pasa debajo del nombre; en el teléfono cada cliente es una tarjeta (`data-erp-cards`) y se retiraron las tarjetas duplicadas.
+- **Resultado.** A 1366 entran 5 clientes, contra 3 y medio antes, y la primera fila sube a 372 px; a 1920 entran 9. Retiradas del listado viejo: unas 45 clases de `cliente-module.css`.
+
+**Calidad de datos (`CalidadDatos/Index`).**
+
+- **Ancho completo.** Es la única sección de Configuración sin el tope de 76rem.
+- **Sin título visible.** La pestaña activa ya dice dónde se está. `CfgTituloOculto`, nuevo en `_EncabezadoConfiguracion`, deja el `h1` solo para el lector de pantalla.
+- **Búsqueda con lupa, sin «Buscar».** Filtra mientras se escribe.
+- **«Qué revisar».** El maestro (Clientes, Productos, Proveedores, Categorías, Marcas, cada uno con su cantidad) pasa de botones a «Más filtros». El conteo dice cuál se ve. `CalidadDatosService` ya descarta un «qué falta» de otro maestro.
+- **Herramientas en el encabezado de la última columna, como en Clientes.**
+  - «Importar / Exportar»: Descargar la lista y Corregir con una planilla. Envían el formulario de búsqueda a su acción (`formaction`), así que llevan lo filtrado.
+  - «⋯»: Revisar todos, que antes estaba en el encabezado (`_RevisarTodo` es ahora un ítem de menú), y, en Clientes, Localidades. Localidades trae el estado de la lista oficial, que antes ocupaba un renglón sobre la tabla, y sus dos acciones, con las mismas confirmaciones.
+- **«Completar», a la derecha, debajo de las herramientas.** En la tableta, la importancia va encima de cada problema y la columna larga baja a 16rem.
+- **Resultado.** La primera fila sube de 545 a 414 px a 1366 (3 filas en lugar de 2) y de 1004 a 564 px en el teléfono.
+
+**Componente compartido.** `erp-listado.css` suma lo que usan las dos pantallas:
+
+- la búsqueda con lupa: `__campo`;
+- el texto corto en el teléfono: `__texto-largo` y `__texto-corto`;
+- las herramientas en el encabezado de la última columna: `__th-herramientas`, `__herramientas`, `__herramientas-vacio` y `__mas`;
+- los botones de cada fila alineados debajo de las herramientas.
+
+Registrado en el catálogo.
+
+**Validación.** Previsualización temporal con base descartable, a 390, 768, 1024, 1366 y 1920 px, con la barra lateral abierta y plegada. Sin desborde horizontal ni errores de consola. axe sin infracciones a 390 y 1366 en las dos pantallas.
+
+- **Clientes: 42 controles en el navegador.**
+  - Búsqueda sin recargar, con el foco, la dirección y el chip para quitarla; vacío.
+  - Mostrar activos, inactivos y los dos, con cantidades que siguen a la búsqueda.
+  - Orden A–Z y Z–A; «Más filtros» con por página y páginas.
+  - Ver, Editar, Más y toda la fila; Nuevo cliente; Límites por puntaje.
+  - Importar / Exportar, el «?» y el aviso. Después de buscar, «Exportar a Excel» lleva la búsqueda y «Límites» sigue abriendo.
+  - Marcar: la marca sigue después de buscar y las acciones vuelven a la lista buscada.
+- **Calidad de datos: 25 controles en el navegador.**
+  - Los dos menús; buscar sin recargar. Después de buscar, «Descargar la lista» lleva la búsqueda y «⋯» sigue abriendo.
+  - «Revisar todos los clientes» se ejecutó en la base descartable: no cambió datos.
+  - «Corregir localidades» y «Actualizar la lista oficial» piden confirmación (canceladas).
+  - Cambiar a Productos descarta el «qué falta» de clientes; lo ya resuelto; «Completar».
+- **Pruebas focalizadas: 215 correctas.** Las de estado de los listados, Calidad de datos, Localidades, Configuración, Planillas, marcados y accesibilidad estructural. Una de Localidades detectó que la nota «la lista oficial todavía no se descargó» desaparecía para quien no puede actualizarla; se corrigió.
+
+**Pendiente.** Un lector de pantalla real. Del plan de Clientes: el filtro «Documentación pendiente» (necesita una consulta nueva), columnas configurables y B-14.
