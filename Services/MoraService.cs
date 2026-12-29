@@ -2677,12 +2677,15 @@ namespace TheBuryProject.Services
 
         private string GenerarMensajeAlerta(Cliente cliente, decimal montoVencido, int cuotasVencidas, int diasAtraso, decimal montoVencidoUsd = 0m)
         {
+            // Singular y plural reales («1 cuota vencida por 1 día», «3 cuotas vencidas por 12 días»), sin «cuota(s)».
+            var detalle = $"con {cuotasVencidas} {(cuotasVencidas == 1 ? "cuota vencida" : "cuotas vencidas")} " +
+                          $"por {diasAtraso} {(diasAtraso == 1 ? "día" : "días")}. ";
             if (montoVencidoUsd > 0m)
                 return $"Cliente {cliente.ToDisplayName()} tiene US$ {montoVencidoUsd:F2} en mora (equivalente a hoy ${montoVencido:F2} entre todos sus créditos de la alerta) " +
-                       $"con {cuotasVencidas} cuota(s) vencida(s) por {diasAtraso} día(s). " +
+                       detalle +
                        $"Documento: {cliente.NumeroDocumento}";
             return $"Cliente {cliente.ToDisplayName()} tiene ${montoVencido:F2} en mora " +
-                   $"con {cuotasVencidas} cuota(s) vencida(s) por {diasAtraso} día(s). " +
+                   detalle +
                    $"Documento: {cliente.NumeroDocumento}";
         }
 

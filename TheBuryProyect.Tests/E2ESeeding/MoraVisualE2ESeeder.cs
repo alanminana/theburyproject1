@@ -122,7 +122,7 @@ namespace TheBuryProject.Tests.E2ESeeding
                         ClienteId = cliente.Id,
                         Tipo = TipoAlertaCobranza.CuotaVencida,
                         Prioridad = creditoIdx == 1 ? prioridad : PrioridadAlerta.Alta,
-                        Mensaje = $"Crédito {credito.Numero}: {nCuotas} cuota(s) vencida(s), {diasAtraso} días de atraso.",
+                        Mensaje = $"Crédito {credito.Numero}: {nCuotas} {(nCuotas == 1 ? "cuota vencida" : "cuotas vencidas")}, {diasAtraso} {(diasAtraso == 1 ? "día" : "días")} de atraso.",
                         MontoVencido = montoCuota * nCuotas,
                         MontoMoraCalculada = Math.Round(montoCuota * nCuotas * 0.0015m * diasAtraso, 2),
                         MontoTotal = montoCuota * nCuotas,

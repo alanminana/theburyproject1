@@ -139,7 +139,7 @@ async function pedirPreview(page, importe, medioPago) {
     await page.locator('[data-pago-monto]').blur();
     await expect(form).toHaveAttribute('data-preview-valid', 'true', { timeout: 15_000 });
     await expect(page.locator('[data-pago-preview-status]'))
-        .toHaveText(/calculada por el servidor/i, { timeout: 15_000 });
+        .toHaveText(/Vista previa actualizada/i, { timeout: 15_000 });
 }
 
 async function confirmar(page) {
@@ -362,8 +362,9 @@ test.describe('PUN-ML9-D — confirmación', () => {
 
         const resultado = page.locator('[data-pago-resultado]');
         await expect(resultado).toContainText('Importe recibido');
-        await expect(resultado).toContainText(/Pago #\d+/);
-        await expect(resultado).toContainText(/Caja #\d+/);
+        // Rediseño de Clientes, tanda 1: «Pago n.º N · Movimiento de caja n.º M» en lugar de «Pago #N · Caja #M».
+        await expect(resultado).toContainText(/Pago n\.º \d+/);
+        await expect(resultado).toContainText(/Movimiento de caja n\.º \d+/);
 
         const filas = (await resultado.allInnerTexts()).join(' ').replace(/\s+/g, ' ');
         expect(aNumero(filas.match(/Importe recibido ([^A]+?) Aplicado/)?.[1] || '')).toBeCloseTo(importe, 2);

@@ -16,7 +16,8 @@ namespace TheBuryProject.Tests.Unit;
 public class MoraAlertasLogsUiContractTests
 {
     // Pantallas GET de Mora que ya tienen vista: las únicas a las que estas vistas pueden enlazar.
-    private static readonly string[] PantallasConVista = { "Index", "Alertas", "Logs" };
+    // FichaCliente se suma con el rediseño de Clientes (P-38): «Ver cobranza» desde cada alerta.
+    private static readonly string[] PantallasConVista = { "Index", "Alertas", "Logs", "FichaCliente" };
 
     private static string RutaVista(string nombre) =>
         Path.Combine(FindRepoRoot(), "Views", "Mora", nombre + ".cshtml");
@@ -112,6 +113,39 @@ public class MoraAlertasLogsUiContractTests
             Assert.True(PantallasConVista.Contains(accion) && File.Exists(RutaVista(accion)),
                 $"{vista} enlaza a Mora/{accion}, que todavía no tiene vista (respondería 500).");
         }
+    }
+
+    // Fuera de Mora, estas pantallas solo pueden llevar a la ficha del cliente, y solo para quien tiene clientes.view.
+    [Theory]
+    [InlineData("Index")]
+    [InlineData("Alertas")]
+    [InlineData("Logs")]
+    public void Enlaces_FueraDeMora_SoloALaFichaDelClienteConPermiso(string vista)
+    {
+        var view = LeerVista(vista);
+        var externos = Regex.Matches(view, "<a\\s+asp-controller=\"(?<c>\\w+)\"\\s+asp-action=\"(?<a>\\w+)\"")
+            .Select(m => (Controller: m.Groups["c"].Value, Accion: m.Groups["a"].Value))
+            .Where(e => e.Controller != "Mora")
+            .Distinct()
+            .ToList();
+
+        foreach (var (controller, accion) in externos)
+            Assert.True(controller == "Cliente" && accion == "Details",
+                $"{vista} enlaza a {controller}/{accion}: fuera de Mora solo se permite la ficha del cliente.");
+
+        if (externos.Count > 0)
+            Assert.Contains("User.TienePermiso(\"clientes\", \"view\")", view);
+    }
+
+    [Theory]
+    [InlineData("Index")]
+    [InlineData("Alertas")]
+    public void CadaAlerta_LlevaALaFichaDelClienteYASuCobranza(string vista)
+    {
+        var view = LeerVista(vista);
+
+        Assert.Contains("<a asp-controller=\"Cliente\" asp-action=\"Details\" asp-route-id=\"@a.ClienteId\"", view);
+        Assert.Contains("<a asp-controller=\"Mora\" asp-action=\"FichaCliente\" asp-route-id=\"@a.ClienteId\"", view);
     }
 
     [Fact]

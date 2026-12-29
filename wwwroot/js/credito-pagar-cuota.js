@@ -102,7 +102,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
         previewValida = true;
         form.setAttribute('data-preview-valid', 'true');
-        estado.textContent = 'Previsualización calculada por el servidor.';
+        estado.textContent = 'Vista previa actualizada.';
         actualizarConfirmacion();
     }
 

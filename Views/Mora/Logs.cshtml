@@ -22,9 +22,11 @@
         !string.IsNullOrWhiteSpace(l.Mensaje)
         && (!l.Exitoso || !l.Mensaje.StartsWith("Proceso completado.", StringComparison.Ordinal));
 
-    string Duracion(TimeSpan d) => d.TotalSeconds < 1
-        ? $"{d.TotalMilliseconds:0} ms"
-        : d.TotalMinutes < 1 ? $"{d.TotalSeconds:0.#} s" : $"{(int)d.TotalMinutes} min {d.Seconds} s";
+    // Siempre en segundos legibles, con coma decimal: «2,4 s», «menos de 0,1 s», «3 min 5 s» (antes, menos de un segundo salía en ms).
+    var culturaAr = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+    string Duracion(TimeSpan d) => d.TotalSeconds < 0.05
+        ? "menos de 0,1 s"
+        : d.TotalMinutes < 1 ? d.TotalSeconds.ToString("0.#", culturaAr) + " s" : $"{(int)d.TotalMinutes} min {d.Seconds} s";
 }
 
 <div class="space-y-6" data-mora-logs-page>
@@ -44,7 +46,7 @@
             <span class="material-symbols-outlined text-4xl text-rose-400" aria-hidden="true">cloud_off</span>
             <h2 class="mt-3 text-lg font-bold text-white">No se pudo cargar el historial</h2>
             <p class="mx-auto mt-1 max-w-md text-sm text-slate-400">
-                El registro de ejecuciones no está disponible en este momento. Recargá la página; si persiste, revisá el registro del servidor.
+                El registro de ejecuciones no está disponible en este momento. Recargá la página; si sigue fallando, avisá a quien administra el sistema.
             </p>
             <a asp-controller="Mora" asp-action="Logs" class="btn-erp-secondary mt-4 inline-flex no-underline">
                 <span class="material-symbols-outlined text-[20px]">refresh</span>

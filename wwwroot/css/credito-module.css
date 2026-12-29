@@ -2458,7 +2458,6 @@ select.field {
   text-transform: uppercase;
   letter-spacing: .04em;
   margin-top: .15rem;
-  opacity: .8;
 }
 
 .dias-badge.warn {
@@ -2466,9 +2465,11 @@ select.field {
   color: var(--pal-warning-400);
 }
 
+/* Contraste: con danger-400 y el rótulo «días» a opacidad .8 quedaba en 4,1:1 sobre la fila crítica (axe, serious).
+   Con danger-300 a opacidad plena da 7,4:1 o más en las tres superficies donde aparece. */
 .dias-badge.bad {
   background: color-mix(in srgb, var(--pal-danger-500) 16%, transparent);
-  color: var(--pal-danger-400);
+  color: var(--pal-danger-300);
 }
 
 /* fila de cuota vencida dentro de un grupo de cliente */

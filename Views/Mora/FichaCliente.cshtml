@@ -17,6 +17,7 @@
     var acuerdos = Model.Acuerdos ?? new List<AcuerdoPagoResumenViewModel>();
 
     var puedeVerCliente = User.TienePermiso("clientes", "view");
+    var puedeVerCredito = User.TienePermiso("creditos", "view");
     var puedeGestionar = User.TienePermiso("mora", "manage");
     var puedeCobrar = User.TienePermiso("cobranzas", "payinstallment");
     var urlActual = Context.Request.Path + Context.Request.QueryString;
@@ -92,7 +93,7 @@
                     <a asp-controller="Cliente" asp-action="Details" asp-route-id="@Model.ClienteId" asp-route-returnUrl="@urlActual"
                        class="btn-erp-ghost sm:py-2.5 no-underline">
                         <span class="material-symbols-outlined text-[20px]">person</span>
-                        Ver cliente
+                        Ver ficha del cliente
                     </a>
                 }
             </div>
@@ -199,9 +200,21 @@
                             <article data-credito-id="@credito.CreditoId" class="space-y-3">
                                 <div class="flex flex-wrap items-start justify-between gap-2">
                                     <div>
-                                        <h3 class="text-base font-bold text-white">Crédito @credito.NumeroCredito</h3>
+                                        @* El número lleva al detalle del crédito, solo para quien puede verlo. *@
+                                        <h3 class="text-base font-bold text-white">
+                                            Crédito
+                                            @if (puedeVerCredito)
+                                            {
+                                                <a asp-controller="Credito" asp-action="Details" asp-route-id="@credito.CreditoId" asp-route-returnUrl="@urlActual"
+                                                   class="text-white underline underline-offset-2 hover:text-primary">@credito.NumeroCredito</a>
+                                            }
+                                            else
+                                            {
+                                                @credito.NumeroCredito
+                                            }
+                                        </h3>
                                         <p class="text-xs text-slate-400">
-                                            Otorgado @credito.FechaOtorgamiento.AHoraComercial().ToString("dd/MM/yyyy") · @credito.CuotasPagadas de @credito.TotalCuotas cuotas pagadas · saldo @(credito.EsEnDolares ? $"US$ {credito.SaldoActualUsd:N2} (≈ {credito.SaldoActual:C2})" : credito.SaldoActual.ToString("C2"))
+                                            Otorgado @credito.FechaOtorgamiento.AHoraComercial().ToString("dd/MM/yyyy") · @credito.CuotasPagadas de @credito.TotalCuotas @(credito.TotalCuotas == 1 ? "cuota pagada" : "cuotas pagadas") · saldo @(credito.EsEnDolares ? $"US$ {credito.SaldoActualUsd:N2} (≈ {credito.SaldoActual:C2})" : credito.SaldoActual.ToString("C2"))
                                         </p>
                                     </div>
                                     <span class="badge-erp badge-erp-danger whitespace-nowrap">
@@ -390,7 +403,10 @@
                                             <input type="hidden" name="clienteId" value="@Model.ClienteId" />
                                             <button type="submit" class="btn-erp-ghost">Marcar cumplida</button>
                                         </form>
-                                        <form method="post" asp-controller="Mora" asp-action="MarcarPromesaIncumplida" asp-route-returnUrl="@volverUrl" class="flex flex-wrap items-center gap-2" data-mora-promesa-incumplida>
+                                        @* Sin tono primary: la promesa se borra de la alerta y no hay forma de volver atrás (MoraService.MarcarPromesaIncumplidaAsync). *@
+                                        <form method="post" asp-controller="Mora" asp-action="MarcarPromesaIncumplida" asp-route-returnUrl="@volverUrl" class="flex flex-wrap items-center gap-2" data-mora-promesa-incumplida
+                                              data-confirm="La promesa de @p.MontoPrometido.ToString("C2") se quita de la alerta, que vuelve a gestión y sube de prioridad si todavía no era crítica. No se puede deshacer: si el cliente se vuelve a comprometer, registrá una promesa nueva."
+                                              data-confirm-title="Marcar la promesa como incumplida" data-confirm-label="Sí, marcar incumplida">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="alertaId" value="@p.AlertaId" />
                                             <input type="hidden" name="clienteId" value="@Model.ClienteId" />
@@ -426,7 +442,7 @@
                                     <span class="badge-erp whitespace-nowrap @ClaseBadge(ac.EstadoColor)">@ac.EstadoNombre</span>
                                 </div>
                                 <p class="mt-1 text-xs text-slate-400 tabular-nums">
-                                    @ac.CuotasPagadas de @ac.TotalCuotas cuotas · pagado @ac.MontoPagado.ToString("C2") de @ac.MontoTotal.ToString("C2")
+                                    @ac.CuotasPagadas de @ac.TotalCuotas @(ac.TotalCuotas == 1 ? "cuota" : "cuotas") · pagado @ac.MontoPagado.ToString("C2") de @ac.MontoTotal.ToString("C2")
                                 </p>
                                 @if (ac.ProximaFechaVencimiento.HasValue)
                                 {
@@ -435,7 +451,7 @@
                                 @if (ac.Estado == EstadoAcuerdo.Activo)
                                 {
                                     <p class="text-xs text-slate-500" data-mora-gracia-incumplimiento>
-                                        Se marca incumplido si un pago sigue impago pasados @ac.DiasGraciaIncumplimiento días corridos de su vencimiento (la entrega inicial vence el día de la activación).
+                                        Se marca incumplido si un pago sigue impago pasados @ac.DiasGraciaIncumplimiento @(ac.DiasGraciaIncumplimiento == 1 ? "día corrido" : "días corridos") de su vencimiento (la entrega inicial vence el día de la activación).
                                     </p>
                                 }
                                 @if (ac.Estado == EstadoAcuerdo.Incumplido && !string.IsNullOrWhiteSpace(ac.MotivoIncumplimiento))

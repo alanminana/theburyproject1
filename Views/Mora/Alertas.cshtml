@@ -23,6 +23,7 @@
     var cargaFallida = TempData.Peek("Error") != null && alertas.Count == 0;
 
     var puedeGestionar = User.TienePermiso("mora", "manage");
+    var puedeVerCliente = User.TienePermiso("clientes", "view");
 
     // Las acciones de escritura vuelven a esta misma pantalla con los filtros aplicados.
     var urlActual = Context.Request.Path + Context.Request.QueryString;
@@ -126,7 +127,7 @@
             <span class="material-symbols-outlined text-4xl text-rose-400" aria-hidden="true">cloud_off</span>
             <h2 class="mt-3 text-lg font-bold text-white">No se pudieron cargar las alertas</h2>
             <p class="mx-auto mt-1 max-w-md text-sm text-slate-400">
-                El listado no está disponible en este momento. Recargá la página; si persiste, revisá el registro del servidor.
+                El listado no está disponible en este momento. Recargá la página; si sigue fallando, avisá a quien administra el sistema.
             </p>
             <a asp-controller="Mora" asp-action="Alertas" class="btn-erp-secondary mt-4 inline-flex no-underline">
                 <span class="material-symbols-outlined text-[20px]">refresh</span>
@@ -191,11 +192,22 @@
                                 var rowVersion = a.RowVersion != null ? Convert.ToBase64String(a.RowVersion) : string.Empty;
                                 <tr data-alerta-id="@a.Id">
                                     <td class="px-3 py-3">
-                                        <span class="block font-semibold text-slate-100">@NombreCliente(a)</span>
+                                        @* P-38: el nombre lleva a la ficha del cliente (con permiso) y «Ver cobranza», a su ficha de mora. *@
+                                        @if (puedeVerCliente)
+                                        {
+                                            <a asp-controller="Cliente" asp-action="Details" asp-route-id="@a.ClienteId" asp-route-returnUrl="@urlActual"
+                                               class="inline-block font-semibold text-slate-100 underline underline-offset-2 hover:text-primary"><span>@NombreCliente(a)</span></a>
+                                        }
+                                        else
+                                        {
+                                            <span class="block font-semibold text-slate-100">@NombreCliente(a)</span>
+                                        }
                                         @if (!string.IsNullOrWhiteSpace(a.ClienteDocumento))
                                         {
                                             <span class="block text-xs text-slate-500">@a.ClienteDocumento</span>
                                         }
+                                        <a asp-controller="Mora" asp-action="FichaCliente" asp-route-id="@a.ClienteId" asp-route-returnUrl="@urlActual"
+                                           class="text-xs text-primary no-underline hover:underline">Ver cobranza</a>
                                     </td>
                                     <td class="px-3 py-3">
                                         <span class="badge-erp whitespace-nowrap @ClasePrioridad(a.Prioridad)">@NombrePrioridad(a.Prioridad)</span>

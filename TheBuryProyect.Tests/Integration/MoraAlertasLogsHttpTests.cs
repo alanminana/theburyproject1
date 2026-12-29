@@ -44,6 +44,10 @@ public class MoraAlertasLogsHttpTests : IClassFixture<CustomWebApplicationFactor
         // la vista muestra el documento una sola vez.
         Assert.Contains("Vistas, Mora</span>", html);
         Assert.DoesNotContain("Vistas, Mora - DNI:", html);
+
+        // Rediseño de Clientes (P-38): cada alerta lleva a la ficha del cliente y a su ficha de mora.
+        Assert.Contains("/Cliente/Details/", html);
+        Assert.Contains("/Mora/FichaCliente/", html);
     }
 
     [Fact]
@@ -87,6 +91,10 @@ public class MoraAlertasLogsHttpTests : IClassFixture<CustomWebApplicationFactor
         Assert.DoesNotContain("/Mora/MarcarLeida", html);
         Assert.DoesNotContain("/Mora/Resolver", html);
         Assert.DoesNotContain("data-mora-accion=", html);
+
+        // Sin clientes.view el nombre no es enlace; «Ver cobranza» sí, porque la ficha de mora pide mora.view.
+        Assert.DoesNotContain("/Cliente/Details", html);
+        Assert.Contains("/Mora/FichaCliente/", html);
     }
 
     [Fact]
@@ -102,6 +110,7 @@ public class MoraAlertasLogsHttpTests : IClassFixture<CustomWebApplicationFactor
         Assert.Contains("Con errores", html);
         Assert.Contains("Ver detalle del error", html);
         Assert.Contains("Timeout de prueba", html);
+        Assert.Contains(">2,5 s</td>", html);                                // duración en segundos, con coma decimal
         Assert.DoesNotContain("data-mora-estado=\"logs-vacio\"", html);
         Assert.DoesNotContain("method=\"post\"", html.Split("data-mora-logs-page")[1]);
     }

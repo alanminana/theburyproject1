@@ -1,6 +1,7 @@
 // @ts-check
 /**
- * Mora/FichaCliente — confirmación al activar, cancelar, marcar incumplido y registrar un pago de acuerdo.
+ * Mora/FichaCliente — confirmación al activar, cancelar, marcar incumplido y registrar un pago de acuerdo, y al marcar
+ * incumplida una promesa de pago.
  * Mora/ConfiguracionExpandida — mensajes junto al campo y opciones que dependen de otra.
  *
  * Sin app ni base: los <form> salen de Views/Mora/FichaCliente.cshtml (las expresiones Razor se reemplazan por valores
@@ -28,6 +29,8 @@ const formulario = (marca) => {
 function renderizar(razor, estado) {
     const valores = {
         'ac.AcuerdoId': '7',
+        'p.AlertaId': '11',
+        'p.MontoPrometido.ToString("C2")': '$ 5.000,00',
         'Model.ClienteId': '3',
         'ac.ProximoPagoPaso': '1',
         'ac.NumeroAcuerdo': 'ACU-1',
@@ -116,6 +119,13 @@ const CASOS = [
         boton: 'Activar', titulo: 'Activar acuerdo', rotulo: 'Activar acuerdo', motivo: false, sinMedio: true, tono: 'primary',
         texto: '¿Activar el acuerdo ACU-1 por $ 9.000,00? Desde ahora la deuda que cubre queda fijada en el acuerdo y se cobra según su calendario. No vuelve a borrador: si algo cambia, habrá que cancelarlo y crear otro.',
         envio: { ruta: '/Mora/CambiarEstadoAcuerdo', campos: { acuerdoId: '7', clienteId: '3', estado: '2' } },
+    },
+    {
+        // Rediseño de Clientes, tanda 1 (P-27): la promesa se borra de la alerta y no se puede deshacer, así que el tono es el de peligro.
+        nombre: 'marcar una promesa incumplida', marca: 'data-mora-promesa-incumplida', estado: 'Activo',
+        boton: 'Marcar incumplida', titulo: 'Marcar la promesa como incumplida', rotulo: 'Sí, marcar incumplida', motivo: false, sinMedio: true,
+        texto: 'La promesa de $ 5.000,00 se quita de la alerta, que vuelve a gestión y sube de prioridad si todavía no era crítica. No se puede deshacer: si el cliente se vuelve a comprometer, registrá una promesa nueva.',
+        envio: { ruta: '/Mora/MarcarPromesaIncumplida', campos: { alertaId: '11', clienteId: '3', observaciones: '' } },
     },
 ];
 
