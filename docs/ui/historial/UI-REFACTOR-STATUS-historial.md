@@ -5139,6 +5139,9 @@ Primeras dos tandas del rediseño del menú Clientes (cuatro pestañas) con METO
 
 **OK del propietario** sobre la previsualización temporal de la rama (2026-12-28). Aceptó que cuatro superficies queden cubiertas solo por pruebas: los avisos de advertencia e información de la ficha, los textos del modo dólar y los textos de dos errores que no se pueden provocar (bandeja de mora y pago múltiple).
 
+**Corrección del CI.** La tanda había quitado «(automática)» de la fecha comercial en Pagar cuota, Adelantar y el contexto en dólares; vuelve, porque le dice al usuario que la fecha la pone el sistema, y es lo que comprueba el contrato PUN-ML9-D.
+
 **Pendiente.**
+- El encabezado de Pagar cuota y Adelantar muestra el cliente como «Nombre Apellido» (ya era así antes de estas tandas): va con los textos de la tanda 5.
 - El aviso de advertencia de la ficha no tiene hoy un recorrido que lo produzca (el drawer recarga la pantalla de origen): queda cubierto por la prueba de contrato, sin captura.
 - Lo que el plan asigna a las tandas 2 a 6 (escala del ERP, encabezados, densidad de listados, diálogos canónicos, cobro, Documentación).
