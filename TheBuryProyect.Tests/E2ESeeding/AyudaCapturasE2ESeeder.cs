@@ -94,8 +94,10 @@ namespace TheBuryProject.Tests.E2ESeeding
             db.AddRange(categoria, marca);
             var proveedores = Proveedores.Select(p => new Proveedor
             {
-                Cuit = p.Cuit, RazonSocial = p.RazonSocial, Ciudad = p.Ciudad, Provincia = p.Ciudad == "Córdoba" ? "Córdoba" : "Santa Fe",
-                Telefono = "0000000000", Email = $"{p.Cuit}@example.invalid", Activo = true, CreatedBy = Marca, CreatedAt = Dia(1, 9)
+                // Con dirección y sin teléfono, para que Calidad de datos no los marque «por completar» en la captura.
+                Cuit = p.Cuit, RazonSocial = p.RazonSocial, Direccion = "Calle de ejemplo 100", Ciudad = p.Ciudad,
+                Provincia = p.Ciudad == "Córdoba" ? "Córdoba" : "Santa Fe", Email = $"{p.Cuit}@example.invalid", Activo = true, CreatedBy = Marca,
+                CreatedAt = Dia(1, 9)
             }).ToList();
             db.Proveedores.AddRange(proveedores);
             await db.SaveChangesAsync();
@@ -155,13 +157,16 @@ namespace TheBuryProject.Tests.E2ESeeding
             NotificacionUrgente = tipo == TipoAlertaStock.StockAgotado, CreatedBy = Marca, CreatedAt = fecha
         };
 
-        /// <summary>Un movimiento que deja el stock en el valor sembrado del producto.</summary>
+        /// <summary>
+        /// Un movimiento que deja el stock en el valor sembrado del producto. La pantalla muestra quién lo hizo: va a nombre del administrador de
+        /// la base sintética (se limpia por producto, no por la marca).
+        /// </summary>
         private static MovimientoStock Movimiento(Producto producto, TipoMovimiento tipo, decimal cantidad, decimal anterior, string referencia,
             string motivo, DateTime fecha) => new()
         {
             ProductoId = producto.Id, Tipo = tipo, Cantidad = cantidad, StockAnterior = anterior, StockNuevo = producto.StockActual,
             CostoUnitarioAlMomento = producto.PrecioCompra, CostoTotalAlMomento = producto.PrecioCompra * cantidad, Referencia = referencia,
-            Motivo = motivo, CreatedBy = Marca, CreatedAt = fecha
+            Motivo = motivo, CreatedBy = "administrador", CreatedAt = fecha
         };
 
         public static async Task LimpiarAsync(AppDbContext db)
