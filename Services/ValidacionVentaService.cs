@@ -412,7 +412,9 @@ namespace TheBuryProject.Services
                         problema.Categoria = CategoriaMotivo.Mora;
                         problema.Titulo = "Mora activa";
                         problema.AccionSugerida = "Regularizar mora antes de continuar";
-                        problema.UrlAccion = $"/Mora/FichaCliente/{evaluacion.ClienteId}";
+                        // A la ficha del cliente, que puede abrir todo el que vende: la ficha de mora le responde
+                        // «Acceso denegado» al Vendedor. Desde la ficha, quien gestiona la mora llega a la suya.
+                        problema.UrlAccion = $"/Cliente/Details/{evaluacion.ClienteId}";
                         problema.TipoRequisito = TipoRequisitoPendiente.ClienteNoApto;
                         break;
 

@@ -192,6 +192,45 @@ public class MappingProfileTests
         Assert.DoesNotContain("12345678", vm.NombreCompleto);
     }
 
+    // Créditos y Documentación mostraban solo el nombre de pila: la convención completaba ClienteNombre con
+    // Cliente.Nombre, y esa propiedad escribe en Cliente.NombreCompleto.
+    [Fact]
+    public void Map_Credito_ClienteNombre_EsApellidoNombre()
+    {
+        var entity = new Credito
+        {
+            Cliente = new Cliente { Nombre = "Ana", Apellido = "Pérez", NombreCompleto = null, NumeroDocumento = "30111222" }
+        };
+
+        var vm = _mapper.Map<CreditoViewModel>(entity);
+
+        Assert.Equal("Pérez, Ana", vm.ClienteNombre);
+        Assert.Equal("Pérez, Ana", vm.Cliente.NombreCompleto);
+    }
+
+    [Fact]
+    public void Map_DocumentoCliente_ClienteNombre_EsApellidoNombre()
+    {
+        var entity = new DocumentoCliente
+        {
+            Cliente = new Cliente { Nombre = "Ana", Apellido = "Pérez", NombreCompleto = "", NumeroDocumento = "30111222" }
+        };
+
+        var vm = _mapper.Map<DocumentoClienteViewModel>(entity);
+
+        Assert.Equal("Pérez, Ana", vm.ClienteNombre);
+    }
+
+    [Theory]
+    [InlineData("Pérez", "Ana", "Pérez, Ana")]
+    [InlineData("Pérez", null, "Pérez")]
+    [InlineData(null, "Ana", "Ana")]
+    [InlineData(" Pérez ", " Ana ", "Pérez, Ana")]
+    public void ApellidoNombre_SinElQueFalta(string? apellido, string? nombre, string esperado)
+    {
+        Assert.Equal(esperado, ClienteFormatting.ApellidoNombre(apellido, nombre));
+    }
+
     // =========================================================================
     // AlertaCobranza → AlertaCobranzaViewModel (color e ícono por prioridad)
     // =========================================================================

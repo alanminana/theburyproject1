@@ -191,10 +191,7 @@ namespace TheBuryProject.Helpers
                 // documento propia. ClienteViewModel ya expone NumeroDocumento como campo
                 // separado en todas las vistas que consumen NombreCompleto (Index, Edit,
                 // Delete, modal Crear/Editar) — el sufijo quedaba duplicado contra ese campo.
-                .ForMember(d => d.NombreCompleto, o => o.MapFrom(s =>
-                    !string.IsNullOrWhiteSpace(s.NombreCompleto)
-                        ? s.NombreCompleto
-                        : $"{s.Apellido}, {s.Nombre}".Trim(' ', ',')))
+                .ForMember(d => d.NombreCompleto, o => o.MapFrom(s => s.NombreParaMostrar()))
                 .ForMember(d => d.Edad, o => o.MapFrom(s => ClienteHelper.CalcularEdad(s.FechaNacimiento)))
                 .ForMember(d => d.CreditosActivos, o => o.MapFrom(s => s.Creditos.Count(c =>
                     !c.IsDeleted && c.Estado == EstadoCredito.Activo)))
@@ -221,6 +218,9 @@ namespace TheBuryProject.Helpers
             // =======================
             CreateMap<Credito, CreditoViewModel>()
                 .ForMember(d => d.Cliente, o => o.MapFrom(s => s.Cliente))
+                // ClienteNombre escribe en Cliente.NombreCompleto: sin esta línea la convención lo completaba
+                // con Cliente.Nombre (el nombre de pila solo) y pisaba el nombre que arma el mapa del cliente.
+                .ForMember(d => d.ClienteNombre, o => o.MapFrom(s => s.Cliente != null ? s.Cliente.NombreParaMostrar() : string.Empty))
                 .ForMember(d => d.Garante, o => o.MapFrom(s => s.Garante))
                 .ForMember(d => d.Cuotas, o => o.MapFrom(s => s.Cuotas != null ? s.Cuotas.Where(cu => !cu.IsDeleted) : Enumerable.Empty<Cuota>()))
                 .ForMember(d => d.ProductosAsociados, o => o.Ignore());
@@ -486,6 +486,8 @@ namespace TheBuryProject.Helpers
             // =======================
             CreateMap<DocumentoCliente, DocumentoClienteViewModel>()
                 .ForMember(dest => dest.Cliente, opt => opt.MapFrom(src => src.Cliente))
+                // Igual que en Credito: sin esto la convención lo llena con el nombre de pila (Cliente.Nombre).
+                .ForMember(dest => dest.ClienteNombre, opt => opt.MapFrom(src => src.Cliente != null ? src.Cliente.NombreParaMostrar() : string.Empty))
                 .ForMember(dest => dest.Archivo, opt => opt.Ignore());
 
             CreateMap<DocumentoClienteViewModel, DocumentoCliente>()
