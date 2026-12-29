@@ -65,7 +65,7 @@
 
 
 
-<div class="shell" style="padding:0 0 3rem">
+<div class="shell credito-index" style="padding:0 0 3rem">
     <h1 class="sr-only">Cartera de créditos</h1>
 
     @if (TempData["Success"] != null)
@@ -125,8 +125,9 @@
                     <div class="l">Monto en mora</div>
                 </div>
             </div>
-            <button class="btn btn-danger btn-sm" type="button" data-credito-tab-target="moras">
-                <span class="material-symbols-outlined">arrow_forward</span>
+            @* Lleva a la pestaña «En mora»: no borra ni anula nada, así que no va en el rojo de las acciones destructivas. *@
+            <button class="btn btn-soft btn-sm" type="button" data-credito-tab-target="moras">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
                 Ver cuotas en mora
             </button>
         </div>

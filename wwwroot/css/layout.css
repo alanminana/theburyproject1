@@ -38,6 +38,12 @@ body.app-layout {
     background-color: var(--layout-bg);
 }
 
+/* El lugar de la barra de desplazamiento queda siempre reservado: al pasar de una pantalla corta a una larga, la barra de
+   pestañas y el contenido no se corren de lugar (antes solo en las pantallas con .erp-legible). */
+#main-content {
+    scrollbar-gutter: stable;
+}
+
 /* ─────────────────────────────────────────────
    Material Symbols normalization
 ───────────────────────────────────────────── */

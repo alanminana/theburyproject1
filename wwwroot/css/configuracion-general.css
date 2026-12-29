@@ -32,25 +32,9 @@
     max-width: 52rem;
 }
 
-/* Las pestañas se leen al mismo tamaño que el resto de la pantalla y nunca quedan ocultas detrás de un desplazamiento:
-   si no entran en un renglón, siguen en el de abajo. */
-.cfg-page :is(.modulo-tabs, .modulo-subtabs) {
-    flex-wrap: wrap;
-    overflow: visible;
-}
-
-@container (max-width: 40rem) {
-    .cfg-page .modulo-tabs {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
-    .cfg-page .modulo-tab {
-        padding: .5rem .625rem;
-        white-space: normal;
-    }
-}
-
+/* Las pestañas se leen al mismo tamaño que el resto de la pantalla. Que nunca queden ocultas detrás de un desplazamiento
+   (si no entran en un renglón siguen en el de abajo; en una barra angosta, de a dos) es de toda barra de módulo
+   (modulo-tabs.css). */
 .cfg-page > .modulo-barra {
     margin-bottom: 0;
     padding: .75rem;

@@ -108,6 +108,14 @@ header.topbar input[type="checkbox"],
   padding: 0 1rem;
 }
 
+/* La cartera usa el ancho fluido de las otras pestañas del módulo (mismo criterio que .shell.cliente-index): con el tope de
+   1120 px quedaba centrada debajo de una barra de pestañas a todo el ancho. El detalle y los cobros conservan el tope. */
+.shell.credito-index {
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: 0;
+}
+
 @media(min-width:640px) {
   .shell {
     padding: 0 1.5rem;

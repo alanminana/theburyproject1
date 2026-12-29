@@ -43,11 +43,24 @@
     }
 }
 
-/* Descargas y corrección con planilla, a la derecha de las pestañas (abajo en teléfono). */
+/* «Importar / Exportar», a la derecha de las pestañas, y las dos acciones de la lista oficial. En teléfono, a todo el ancho
+   y una debajo de la otra, como Buscar y Más filtros. */
 .calidad-herramientas {
     display: flex;
     flex-wrap: wrap;
     gap: .5rem;
+}
+
+@media (width < 640px) {
+    .calidad-herramientas {
+        flex-direction: column;
+        width: 100%;
+    }
+
+    .calidad-herramientas :is(.btn-erp-ghost, .btn-erp-secondary) {
+        width: 100%;
+        justify-content: center;
+    }
 }
 
 /* Clientes: estado de la lista oficial de localidades y sus dos acciones, entre las pestañas y la tabla. */

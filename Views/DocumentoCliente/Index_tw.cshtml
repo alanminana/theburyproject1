@@ -19,7 +19,7 @@
     <partial name="_DocumentoClienteModuleStyles" />
 }
 
-<div class="erp-page-shell erp-page-shell-xl space-y-6 documento-page">
+<div class="erp-page-shell space-y-6 documento-page">
     <h1 class="sr-only">Documentación de clientes</h1>
     @if (Model.ClienteId.HasValue)
     {
@@ -193,7 +193,8 @@
                 </div>
 
                 <div class="documento-index-filter-actions flex items-end gap-2 md:col-span-2">
-                    <button type="submit" class="btn-erp-primary flex-1">
+                    @* Buscar es secundario, como en los otros listados: la acción principal de la pantalla es «Subir documento». *@
+                    <button type="submit" class="btn-erp-secondary flex-1">
                         Buscar
                     </button>
 
@@ -251,7 +252,7 @@
                     {
                     <button type="button"
                             data-documento-open-upload
-                            class="btn-erp-primary btn-sm">
+                            class="btn-erp-primary">
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">cloud_upload</span>
                         Subir documento
                     </button>
@@ -391,7 +392,7 @@
 
                     @if (puedeSubirDocs)
                     {
-                    <button type="button" data-documento-open-upload class="btn-erp-primary mt-2">
+                    <button type="button" data-documento-open-upload class="btn-erp-secondary mt-2">
                         <span class="material-symbols-outlined text-lg" aria-hidden="true">cloud_upload</span>
                         Subir documento
                     </button>
@@ -528,7 +529,7 @@
                     {
                     <button type="button"
                             data-documento-open-upload
-                            class="btn-erp-primary btn-sm">
+                            class="btn-erp-primary">
                         <span class="material-symbols-outlined text-[18px]" aria-hidden="true">cloud_upload</span>
                         Subir documento
                     </button>
@@ -584,7 +585,7 @@
 
                                             @if (puedeSubirDocs)
                                             {
-                                            <button type="button" data-documento-open-upload class="btn-erp-primary mt-2">
+                                            <button type="button" data-documento-open-upload class="btn-erp-secondary mt-2">
                                                 <span class="material-symbols-outlined text-lg" aria-hidden="true">cloud_upload</span>
                                                 Subir documento
                                             </button>
