@@ -136,7 +136,11 @@
                 {
                     <p class="text-xs muted-2" style="margin-top:.3rem" data-documento-prueba-dolares>
                         Contrato y pagaré en dólares con texto provisorio: sus cláusulas no están aprobadas por el asesor legal (C-12).
-                        <a href="/Credito/DocumentoPruebaDolares/@cr.Id" class="underline">Vista previa de prueba (solo laboratorio)</a>
+                        @* La vista previa pide documentos.view además de creditos.view (P-28): sin ese permiso no se ofrece. *@
+                        @if (User.TienePermiso("documentos", "view"))
+                        {
+                            <a href="/Credito/DocumentoPruebaDolares/@cr.Id" class="underline">Vista previa de prueba (solo laboratorio)</a>
+                        }
                     </p>
                 }
                 <p class="page-sub" style="margin-top:.3rem">

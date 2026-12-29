@@ -10,6 +10,8 @@
     var volverHref = !string.IsNullOrWhiteSpace(returnUrl)
         ? returnUrl
         : Url.Action("Details", "Credito", new { id = contexto.CreditoId }) ?? $"/Credito/Details/{contexto.CreditoId}";
+    // Con returnUrl el enlace vuelve a la pantalla de origen (la cartera, la ficha), no necesariamente al crédito.
+    var volverTexto = string.IsNullOrWhiteSpace(returnUrl) ? "Volver al crédito" : "Volver";
     string Dinero(decimal value) => value.ToString("C2");
     string DineroOpcional(decimal? value) => value.HasValue ? Dinero(value.Value) : "No disponible";
 }
@@ -23,7 +25,7 @@
     <div class="shell cred-shell cred-shell--pago">
         <a href="@volverHref" class="inline-flex items-center gap-1.5 text-sm muted hover:text-white transition" style="text-decoration:none">
             <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px">arrow_back</span>
-            Volver al crédito
+            @volverTexto
         </a>
 
         <div class="page-head" style="margin-top:.95rem">

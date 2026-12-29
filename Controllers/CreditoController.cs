@@ -2094,7 +2094,7 @@ namespace TheBuryProject.Controllers
                 }
 
                 TempData[AdelantoResultadoTempDataKey] = JsonSerializer.Serialize(MapResultado(resultado));
-                TempData["Success"] = $"Cuota #{resultado.NumeroCuota} adelantada exitosamente. Se ha reducido el plazo del crédito.";
+                TempData["Success"] = $"Se adelantó la cuota n.º {resultado.NumeroCuota}: el crédito termina una cuota antes.";
                 // returnUrl sólo gobierna a dónde vuelve el operador — nunca la operación
                 // financiera, que ya quedó persistida arriba.
                 return RedirectToAction(nameof(AdelantarCuota), new { id, returnUrl = Url.GetSafeReturnUrl(returnUrl) });

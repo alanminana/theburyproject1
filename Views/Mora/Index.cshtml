@@ -44,7 +44,8 @@
                 {
                     <form asp-controller="Mora" asp-action="EjecutarJob" method="post"
                           data-confirm="Se revisan las cuotas vencidas de todos los clientes y se crean o actualizan sus alertas de cobranza, lo mismo que hace solo el proceso automático. No se registra ningún cobro."
-                          data-confirm-title="Revisar las cuotas vencidas ahora" data-confirm-label="Sí, revisar ahora" data-confirm-tone="primary">
+                          data-confirm-title="Revisar las cuotas vencidas ahora" data-confirm-label="Sí, revisar ahora" data-confirm-tone="primary"
+                          data-prevent-double-submit>
                         @Html.AntiForgeryToken()
                         @if (!string.IsNullOrEmpty(returnUrl))
                         {
