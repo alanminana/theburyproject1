@@ -1913,6 +1913,10 @@ public class MoraServiceTests : IDisposable
         Assert.Contains(esperado, alerta.Mensaje);
         Assert.Contains(alerta.DiasAtraso == 1 ? "por 1 día." : $"por {alerta.DiasAtraso} días.", alerta.Mensaje);
         Assert.DoesNotContain("(s)", alerta.Mensaje);
+        // El importe con separador de miles y el documento una sola vez (ya va junto al nombre).
+        Assert.Matches(@"tiene \$ \d{1,3}(\.\d{3})*,\d{2} en mora", alerta.Mensaje);
+        Assert.DoesNotContain("Documento:", alerta.Mensaje);
+        Assert.EndsWith(".", alerta.Mensaje);
     }
 
     [Fact]

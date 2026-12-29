@@ -6,7 +6,7 @@
     <link rel="stylesheet" href="~/css/mora-module.css" asp-append-version="true" />
 }
 @{
-    ViewData["Title"] = "Mora y cobranzas";
+    ViewData["Title"] = "Cobranza y mora";
     var returnUrl = ViewData["ReturnUrl"] as string;
 
     // El controller deja ViewBag.KPIs sin asignar cuando falla la carga (catch): la vista lo
@@ -28,7 +28,7 @@
 }
 
 <div class="space-y-6" data-mora-index>
-    <h1 class="sr-only">Mora y cobranzas</h1>
+    <h1 class="sr-only">Cobranza y mora</h1>
 
     @if (puedeConfigurar || puedeGestionar)
     {

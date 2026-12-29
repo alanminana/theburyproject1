@@ -3,7 +3,7 @@
     <link rel="stylesheet" href="~/css/mora-module.css" asp-append-version="true" />
 }
 @{
-    ViewData["Title"] = "Historial de ejecuciones de mora";
+    ViewData["Title"] = "Registro de procesos de mora";
 
     var logs = Model ?? new List<TheBuryProject.Models.Entities.LogMora>();
 
@@ -30,7 +30,7 @@
 }
 
 <div class="space-y-6" data-mora-logs-page>
-    <h1 class="sr-only">Historial de ejecuciones</h1>
+    <h1 class="sr-only">Registro de procesos de mora</h1>
 
     @if (TempData["Error"] != null)
     {

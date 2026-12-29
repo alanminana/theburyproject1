@@ -123,7 +123,8 @@ public class MoraAlertasLogsHttpTests : IClassFixture<CustomWebApplicationFactor
 
         var html = await GetOkAsync(client, "/Mora/Logs");
 
-        Assert.Contains("Historial de ejecuciones", html);
+        // El título dice lo mismo que la pestaña («Registro de procesos»).
+        Assert.Contains("Registro de procesos de mora", html);
     }
 
     [Theory]
