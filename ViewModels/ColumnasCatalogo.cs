@@ -13,10 +13,9 @@ namespace TheBuryProject.ViewModels
         /// <summary>
         /// Columnas configurables en su orden por defecto. Las fijas (selección, producto y acciones) no están en la lista.
         /// </summary>
-        /// <param name="conEquivalente">Hay cotización publicada: existen las columnas en dólares (D-5).</param>
-        /// <param name="usdPrimero">La moneda visible del usuario es USD: cada importe en dólares va antes que su par en pesos.</param>
+        /// <param name="conEquivalente">Hay cotización publicada: existen las columnas en dólares (D-5), cada una después de su par en pesos.</param>
         /// <param name="puedeVerCosto">El usuario puede editar productos (decisión del propietario del 2026-12-20).</param>
-        public static IReadOnlyList<ColumnaTabla> Para(bool conEquivalente, bool usdPrimero, bool puedeVerCosto)
+        public static IReadOnlyList<ColumnaTabla> Para(bool conEquivalente, bool puedeVerCosto)
         {
             var columnas = new List<ColumnaTabla>
             {
@@ -28,8 +27,8 @@ namespace TheBuryProject.ViewModels
 
             void Par(ColumnaTabla pesos, ColumnaTabla? dolares)
             {
-                if (dolares is null) { columnas.Add(pesos); return; }
-                columnas.AddRange(usdPrimero ? [dolares, pesos] : [pesos, dolares]);
+                columnas.Add(pesos);
+                if (dolares is not null) columnas.Add(dolares);
             }
 
             Par(new(Precio, "Precio vigente", "precio", Numerica: true, VisiblePorDefecto: true, EnTarjeta: true),

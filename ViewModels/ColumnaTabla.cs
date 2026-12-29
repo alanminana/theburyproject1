@@ -10,7 +10,7 @@ namespace TheBuryProject.ViewModels
     /// <param name="Numerica">Importe o porcentaje: alineado a la derecha y con cifras tabulares.</param>
     /// <param name="VisiblePorDefecto">Visible sin preferencia guardada.</param>
     /// <param name="EnTarjeta">Forma parte de la tarjeta de pantallas angostas (composición fija: no la cambian las preferencias).</param>
-    /// <param name="ParEnPesos">En una columna en dólares, la clave de su par en pesos; con «Ver en USD» el dólar va antes.</param>
+    /// <param name="ParEnPesos">En una columna en dólares, la clave de su par en pesos: va después de ella y se mueven juntas.</param>
     /// <param name="Protegida">Indispensable: se puede mover y ensanchar, pero no ocultar.</param>
     public sealed record ColumnaTabla(
         string Clave,

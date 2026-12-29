@@ -151,8 +151,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 ["Views/ConfiguracionMoneda/_DolarHoy.cshtml", "Views/ConfiguracionMoneda/_DolarAjustes.cshtml",
                  "Views/ConfiguracionMoneda/_DolarPrecios.cshtml", "Views/ConfiguracionMoneda/_DolarHistorial.cshtml",
                  "Views/Shared/_ModuloTabs.cshtml", "Views/Shared/_ModuloSubTabsNav.cshtml",
-                 "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",
-                 "Views/Shared/Components/MonedaVisualizacion/Default.cshtml", "Views/Shared/_Layout.cshtml"],
+                 "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml", "Views/Shared/_Layout.cshtml"],
                 [
                     // Cada vista (hoy, ajustes, precios, historial) dibuja solo sus anclas: el recorrido muestra las que están a la vista.
                     new("[data-ayuda-ancla=\"moneda-vigente\"]", "El dólar que usa el sistema",
@@ -174,9 +173,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-ayuda-ancla=\"modulo-vistas\"]", "Las otras vistas",
                         "Dólar de hoy, Ajustes, Precios en dólares e Historial. Cada una tiene su propio recorrido."),
                     new("[data-cotizaciones-encabezado]", "La cotización, siempre a la vista",
-                        "En el encabezado ves el dólar oficial desde cualquier pantalla. Si el dato es viejo, lo indica."),
-                    new("[data-ayuda-ancla=\"moneda-visualizacion\"]", "Ver los importes en dólares",
-                        "Cada usuario elige en qué moneda ve los importes del ERP. No cambia ninguna operación.")
+                        "En el encabezado ves el dólar oficial desde cualquier pantalla. Si el dato es viejo, lo indica.")
                 ]),
             new("inventario-productos", "Recorrido por Inventario",
                 "Te mostramos las partes de la pantalla. El recorrido no cambia nada: podés salir con Esc cuando quieras.",

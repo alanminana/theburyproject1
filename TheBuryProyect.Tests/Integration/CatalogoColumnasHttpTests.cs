@@ -11,9 +11,8 @@ namespace TheBuryProject.Tests.Integration;
 
 /// <summary>
 /// Columnas configurables de Inventario › Productos (2026-12-20). El servidor arma encabezado, celdas y panel con la misma lista:
-/// cada celda tiene su encabezado, las ocultas por defecto salen marcadas (la página sin JavaScript ya muestra lo de siempre), los
-/// pesos quedan fijos para «Ver en USD», con USD el dólar va antes que su par en pesos, y el costo solo lo recibe quien edita
-/// productos. Misma colección que CatalogoEquivalenteUsdHttpTests: las dos publican y ocultan cotizaciones.
+/// cada celda tiene su encabezado, las ocultas por defecto salen marcadas (la página sin JavaScript ya muestra lo de siempre), cada
+/// importe en dólares va después de su par en pesos y el costo solo lo recibe quien edita productos. Misma colección que CatalogoEquivalenteUsdHttpTests: las dos publican y ocultan cotizaciones.
 /// </summary>
 [Collection("HttpIntegration.4")]
 public sealed class CatalogoColumnasHttpTests : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
@@ -76,17 +75,6 @@ public sealed class CatalogoColumnasHttpTests : IClassFixture<CustomWebApplicati
     {
         await using var ctx = await ContextoAsync();
         await ctx.CotizacionesDolar.IgnoreQueryFilters().ExecuteUpdateAsync(s => s.SetProperty(c => c.IsDeleted, true));
-    }
-
-    private async Task FijarMonedaVisibleAsync(string usuarioId, CodigoMoneda? moneda)
-    {
-        await using var ctx = await ContextoAsync();
-        await ctx.PreferenciasMonedaUsuario.Where(p => p.UsuarioId == usuarioId).ExecuteDeleteAsync();
-        if (moneda is { } m)
-        {
-            ctx.PreferenciasMonedaUsuario.Add(new PreferenciaMonedaUsuario { UsuarioId = usuarioId, MonedaVisualizacion = m });
-            await ctx.SaveChangesAsync();
-        }
     }
 
     private static async Task<string> LeerAsync(HttpClient client, string url)
@@ -153,11 +141,7 @@ public sealed class CatalogoColumnasHttpTests : IClassFixture<CustomWebApplicati
             Assert.Contains("data-col-extra", Etiqueta(fila, "td", "margen"));
             Assert.DoesNotContain("data-col-extra", Etiqueta(fila, "td", "comision"));
 
-            // Los pesos no se convierten con «Ver en USD»: el equivalente tiene su propia columna.
-            foreach (var pesos in new[] { "precio", "base", "costo" })
-                Assert.Contains("data-moneda-fija", Etiqueta(fila, "td", pesos));
-
-            Assert.Contains("data-moneda-principal=\"ARS\"", html);
+            Assert.DoesNotContain("data-moneda-principal", html);
             Assert.Contains("US$ 2,00", fila);   // precio vigente 3.200 / 1.600
             Assert.Contains("US$ 0,625", fila);  // costo 1.000 / 1.600
             // Solo la columna ordenada lleva aria-sort.
@@ -165,36 +149,6 @@ public sealed class CatalogoColumnasHttpTests : IClassFixture<CustomWebApplicati
         }
         finally
         {
-            await OcultarCotizacionesAsync();
-        }
-    }
-
-    [Fact]
-    public async Task ConVerEnUsd_CadaImporteEnDolaresVaAntesQueSuParEnPesos_TambienEnLaRespuestaParcial()
-    {
-        await OcultarCotizacionesAsync();
-        var codigo = await SembrarProductoAsync();
-        await PublicarOficialAsync(1600m);
-        await FijarMonedaVisibleAsync(TestAuthHandler.UserId, CodigoMoneda.USD);
-        try
-        {
-            var client = _factory.CreateAuthenticatedClient();
-            foreach (var url in new[] { $"/Catalogo?searchTerm={codigo}", $"/Catalogo?searchTerm={codigo}&parcial=true" })
-            {
-                var html = await LeerAsync(client, url);
-                var encabezado = Columnas(Entre(html, "inv-table--productos", "</thead>"), "th");
-                var fila = Columnas(Entre(html, $"data-producto-codigo=\"{codigo}\"", "</tr>"), "td|th");
-
-                Assert.Contains("data-moneda-principal=\"USD\"", html);
-                Assert.Equal(encabezado, fila);
-                Assert.True(Array.IndexOf(encabezado, "precio-usd") < Array.IndexOf(encabezado, "precio"));
-                Assert.True(Array.IndexOf(encabezado, "base-usd") < Array.IndexOf(encabezado, "base"));
-                Assert.True(Array.IndexOf(encabezado, "costo-usd") < Array.IndexOf(encabezado, "costo"));
-            }
-        }
-        finally
-        {
-            await FijarMonedaVisibleAsync(TestAuthHandler.UserId, null);
             await OcultarCotizacionesAsync();
         }
     }
@@ -256,7 +210,5 @@ public sealed class CatalogoColumnasHttpTests : IClassFixture<CustomWebApplicati
             Columnas(Entre(html, $"data-producto-codigo=\"{codigo}\"", "</tr>"), "td|th"));
         foreach (var dolares in new[] { "precio-usd", "base-usd", "costo-usd" })
             Assert.DoesNotContain($"data-col=\"{dolares}\"", html);
-        // Sin equivalentes, el precio en pesos vuelve a convertirse con «Ver en USD» como antes.
-        Assert.DoesNotContain("data-moneda-fija", Etiqueta(Entre(html, $"data-producto-codigo=\"{codigo}\"", "</tr>"), "td", "precio"));
     }
 }

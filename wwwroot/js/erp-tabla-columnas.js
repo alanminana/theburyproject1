@@ -14,7 +14,7 @@
  * Reglas:
  *   - Las columnas que no están en la lista (selección, acciones…) son fijas y van antes o después de las configurables.
  *   - Una columna protegida (data-protegida) se mueve y se ensancha, pero no se oculta.
- *   - Dentro de cada par pesos/dólares va primero la moneda elegida en «Ver en» (data-moneda-principal de la tabla).
+ *   - Cada par pesos/dólares (data-par) va junto, primero los pesos.
  *   - La tabla lleva data-con-<clave> por cada columna a la vista (para no repetir ese dato en otra celda).
  *   - Mover y cambiar el ancho también se puede con el teclado desde el panel; arrastrar es solo para mouse y lápiz.
  *   - La columna principal (li[data-col-fija] del panel; Producto en Inventario) es fija y ocupa el espacio libre. Su ancho no es
@@ -138,27 +138,18 @@
 
         function boton() { return document.querySelector('[data-columnas-abrir][popovertarget="' + panel.id + '"]'); }
 
-        function monedaPrincipal() {
-            var t = tabla();
-            return t && t.getAttribute('data-moneda-principal') === 'USD' ? 'USD' : 'ARS';
-        }
-
         /**
-         * Orden de las columnas que existen hoy. Cada par pesos/dólares va junto, en el lugar del primero de los dos, encabezado
-         * por la moneda elegida: un orden guardado que los separe (de otra versión o editado a mano) se muestra con el par unido.
+         * Orden de las columnas que existen hoy. Cada par pesos/dólares va junto, en el lugar del primero de los dos, con los pesos
+         * primero: un orden guardado que los separe (de otra versión o editado a mano) se muestra con el par unido.
          */
         function ordenEfectivo(orden) {
             var base = (orden || estado.orden).filter(conocida);
-            var usd = monedaPrincipal() === 'USD';
             var efectivo = [];
             base.forEach(function (k) {
                 if (efectivo.indexOf(k) >= 0) return;
                 var otro = socio[k];
                 if (!otro || base.indexOf(otro) < 0) { efectivo.push(k); return; }
-                var dolares = pares[k] ? k : otro;
-                var pesos = pares[k] ? otro : k;
-                if (usd) efectivo.push(dolares, pesos);
-                else efectivo.push(pesos, dolares);
+                efectivo.push(pares[k] ? otro : k, pares[k] ? k : otro);
             });
             return efectivo;
         }

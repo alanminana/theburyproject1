@@ -85,7 +85,7 @@ test.describe('PUN-ML9-D.1 — returnUrl', () => {
         const origen = detailsHref(CREDITO_ID);
 
         await page.goto(urlPago(CUOTA_ID, origen), { waitUntil: 'domcontentloaded' });
-        // Acotado al formulario de pago: el selector «Ver en» del layout lleva su propio returnUrl (la pantalla actual).
+        // Acotado al formulario de pago: otro formulario de la página podría llevar su propio returnUrl.
         await expect(page.locator('#pago-cuota-form-proxy input[name="returnUrl"]')).toHaveValue(origen);
         await expect(page.locator('a[href="' + origen + '"]').first()).toBeVisible();
 

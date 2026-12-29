@@ -702,20 +702,6 @@
         grid-column: 4;
     }
 
-    /* «Ver en USD»: el equivalente toma el primer lugar del importe y los pesos el segundo, que es el ancho
-       (lleva lista, base y margen). */
-    .inv-table--con-equivalente[data-moneda-principal="USD"] tbody tr {
-        grid-template-columns: 2.25rem 6rem auto minmax(0, 1fr) 4.5rem;
-    }
-
-    .inv-table--con-equivalente[data-moneda-principal="USD"] td[data-col="precio-usd"] {
-        grid-column: 3;
-    }
-
-    .inv-table--con-equivalente[data-moneda-principal="USD"] td[data-col="precio"] {
-        grid-column: 4;
-    }
-
     .inv-table--productos td[data-label]::before {
         content: attr(data-label);
         display: block;
@@ -770,21 +756,6 @@
     .inv-table--con-equivalente td[data-label="Equivalente US$"] {
         grid-row: 3;
         grid-column: 3;
-    }
-
-    /* «Ver en USD»: el equivalente en su fila y el precio en pesos, con sus líneas, debajo. */
-    .inv-table--con-equivalente[data-moneda-principal="USD"] tbody tr {
-        grid-template-columns: 2.25rem minmax(0, 1fr) auto;
-    }
-
-    .inv-table--con-equivalente[data-moneda-principal="USD"] td[data-col="precio-usd"] {
-        grid-row: 3;
-        grid-column: 1 / -1;
-    }
-
-    .inv-table--con-equivalente[data-moneda-principal="USD"] td[data-col="precio"] {
-        grid-row: 4;
-        grid-column: 1 / -1;
     }
 }
 

@@ -203,8 +203,7 @@ public sealed class CreditoPagoCuotaIndividualHttpTests : IClassFixture<CustomWe
         var html = await GetHtmlAsync(client, escenario.CuotaId, externa);
 
         Assert.DoesNotContain("evil.example.com", html);
-        // El formulario de pago no lleva returnUrl. (El selector de moneda de visualización del encabezado tiene el suyo: la misma pantalla,
-        // sin el returnUrl externo, y su controlador solo redirige a direcciones locales.)
+        // El formulario de pago no lleva returnUrl.
         var formularioPago = Regex.Match(html, "<form[^>]*data-pago-preview-url[\\s\\S]*?</form>").Value;
         Assert.NotEmpty(formularioPago);
         Assert.DoesNotContain("name=\"returnUrl\"", formularioPago);
