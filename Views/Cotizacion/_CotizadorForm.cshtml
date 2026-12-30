@@ -159,7 +159,7 @@
                     </details>
                 </div>
 
-                <div class="cotz-bloque">
+                <div class="cotz-bloque" data-ayuda-ancla="cotizar-entrega">
                     <h2 id="cotizacion-entrega-titulo" class="erp-seccion__titulo">Entrega</h2>
                     @* form apunta a un id que no existe: los radios no viajan en el envío de un formulario que contenga al cotizador. *@
                     <div class="cotz-opciones" role="radiogroup" aria-labelledby="cotizacion-entrega-titulo">
@@ -367,7 +367,7 @@
             </p>
         </div>
 
-        <div class="erp-barra-accion__botones">
+        <div class="erp-barra-accion__botones" data-ayuda-ancla="cotizar-acciones">
             @if (enVenta)
             {
                 <button id="btn-cotizar-siguiente" type="button" class="@(puedeCobrar ? "btn-erp-secondary" : "btn-erp-primary")" data-exige-montos="[data-cotizacion-simulador]">@nombreCompletar</button>

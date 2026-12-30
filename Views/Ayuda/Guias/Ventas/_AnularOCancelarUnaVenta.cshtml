@@ -1,0 +1,27 @@
+@* Guía «Anular la factura o cancelar una venta» (CatalogoAyuda: anular-o-cancelar-una-venta). Única fuente del texto. Describe «Anular
+   factura» y «Cancelar venta» de Views/Venta/Details_tw.cshtml y de «Más» en Views/Venta/_VentaFila.cshtml (modal-anular-factura: «Por qué
+   se anula»; modal-cancelar-venta: «Por qué se cancela», la casilla «Confirmo que quiero cancelar esta venta…» y «Es definitivo»),
+   Helpers/VentaAccionesUi.cs (anular: ventas.invoice y factura vigente; cancelar: ventas.cancel, nunca con factura vigente ni entregada; las
+   dos con el turno propio) y VentaController.AnularFactura / CancelarConfirmed. No usa importes. *@
+<p class="lp-lead">Una venta confirmada no se edita. Si hubo un error, primero se anula la factura y después, si hace falta, se cancela la venta.</p>
+
+<h3>Anular la factura</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Ventas»</strong>, tocá <strong>«Más»</strong> en la venta y después <strong>«Anular factura»</strong>. También está en <strong>«Más acciones»</strong> del detalle.</li>
+    <li>Escribí <strong>«Por qué se anula»</strong>.</li>
+    <li>Tocá <strong>«Anular factura»</strong> en la ventana. La venta no se cancela: vuelve a quedar confirmada y se puede facturar de nuevo o cancelar.</li>
+</ol>
+
+<h3>Cancelar la venta</h3>
+<ol class="lp-pasos">
+    <li>Tocá <strong>«Más»</strong> en la venta y después <strong>«Cancelar venta»</strong>. Con la factura vigente no aparece: primero anulala.</li>
+    <li>Escribí <strong>«Por qué se cancela»</strong> y tildá la casilla que confirma la cancelación, con los productos de la venta.</li>
+    <li>Tocá <strong>«Cancelar venta»</strong> en la ventana. Si la venta estaba confirmada, los productos vuelven al stock.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Anular y cancelar no se deshacen.</strong> Una venta cancelada no se puede retomar. Si el cliente devuelve solo algunos productos o se lleva otros, no la canceles: hacé una devolución.</span>
+</p>
+
+<p class="lp-nota">Las dos piden tu turno de caja abierto. Anular la factura pide el permiso para facturar; cancelar, el permiso para cancelar ventas. Una venta entregada no se cancela.</p>

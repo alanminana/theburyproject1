@@ -1,0 +1,19 @@
+@* Guía «Seguir el envío de una venta» (CatalogoAyuda: seguir-un-envio). Única fuente del texto. Describe el filtro «Por entregar» y
+   «Entregas cerradas» de Views/Venta/_VentasResultados.cshtml y _EntregasCerradas.cshtml, «Cambiar estado del envío» de
+   Views/Venta/Details_tw.cshtml (modal-actualizar-envio: «Nuevo estado» con los estados siguientes posibles, «Nueva fecha de entrega» al
+   reprogramar, «Por qué no se pudo entregar» si falló, «Guardar estado»), los nombres de ViewModels/VentaEnvioViewModel.cs y
+   VentaController.CambiarEstadoEnvio (ventas.update y el turno de caja propio, Helpers/VentaAccionesUi.cs). No usa importes. *@
+<p class="lp-lead">Una venta con envío a domicilio tiene su propio estado, desde que se prepara hasta que llega al cliente.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Ventas»</strong>, tocá el filtro <strong>«Por entregar»</strong>. La lista muestra el estado y el domicilio de cada envío.</li>
+    <li>Tocá <strong>«Ver»</strong> en la venta.</li>
+    <li>Tocá <strong>«Cambiar estado del envío»</strong>. Si no está a la vista, buscalo en <strong>«Más acciones»</strong>.</li>
+    <li>Elegí el <strong>«Nuevo estado»</strong>. Solo aparecen los que pueden seguir: por ejemplo, de «Preparando» a «Despachado» y de «Despachado» a «En camino».</li>
+    <li>Si lo reprogramás, elegí la <strong>«Nueva fecha de entrega»</strong>. Si no se pudo entregar, escribí <strong>«Por qué no se pudo entregar»</strong>.</li>
+    <li>Tocá <strong>«Guardar estado»</strong>.</li>
+</ol>
+
+<p class="lp-nota">Los estados son «Pendiente», «Preparando», «Despachado», «En camino» y «Entregado». También están «Entrega fallida», «Reprogramado» y «Cancelado». Cuando el envío se cierra, sale de «Por entregar» y pasa a <strong>«Entregas cerradas»</strong>, abajo de la lista.</p>
+
+<p class="lp-nota">Cambiar el estado pide permiso para modificar ventas y tu turno de caja abierto.</p>

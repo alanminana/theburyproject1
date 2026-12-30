@@ -1,0 +1,8 @@
+@* Ayuda «¿Cómo funciona?» de Devoluciones (el listado, las garantías, el detalle y las notas de crédito): las guías de devoluciones del
+   centro de ayuda que el usuario puede ver. Con más de cuatro, el diálogo muestra la lista «¿Qué querés hacer?». *@
+<partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-devolucion", "¿Cómo funcionan las devoluciones?",
+    [new("devolver-productos", "Devolver productos"),
+     new("aprobar-completar-devolucion", "Aprobar y completar"),
+     new("rechazar-cancelar-devolucion", "Rechazar o cancelar"),
+     new("buscar-devoluciones", "Buscar devoluciones y garantías"),
+     new("notas-de-credito", "Notas de crédito")]))" />

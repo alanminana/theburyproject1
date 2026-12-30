@@ -1,0 +1,8 @@
+@* Ayuda «¿Cómo funciona?» de Cotizaciones (Cotización, Cotizaciones guardadas y el detalle): las guías de cotizaciones del centro de
+   ayuda que el usuario puede ver. Con más de cuatro, el diálogo muestra la lista «¿Qué querés hacer?». *@
+<partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-cotizacion", "¿Cómo funcionan las cotizaciones?",
+    [new("guardar-una-cotizacion", "Guardar una cotización"),
+     new("buscar-cotizaciones", "Buscar una cotización"),
+     new("cotizacion-a-venta", "Pasar a venta"),
+     new("imprimir-una-cotizacion", "Imprimir o numerar"),
+     new("cancelar-una-cotizacion", "Cancelar una cotización")]))" />

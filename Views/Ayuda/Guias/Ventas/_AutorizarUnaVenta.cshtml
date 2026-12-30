@@ -1,0 +1,27 @@
+@* Guía «Autorizar o rechazar una venta» (CatalogoAyuda: autorizar-una-venta). Única fuente del texto. Describe Views/Venta/Details_tw.cshtml
+   (el panel de autorización arriba del detalle con «Autorizar» y «Rechazar»; sin permiso, «Tiene que autorizarla alguien con permiso para
+   autorizar ventas.»), Views/Venta/_VentaDecisionModal.cshtml y _VentaAutorizarRazones.cshtml (cada motivo se marca; la venta queda autorizada
+   cuando están todos), VentaController.AutorizarConfirmed / RechazarConfirmed (ventas.authorize / ventas.reject; el rechazo deja la venta
+   «No autorizada» y no se cobra) y el filtro «Por autorizar» de Views/Venta/_VentasResultados.cshtml. No usa importes. *@
+<p class="lp-lead">Algunas ventas piden autorización antes de cobrarse, por ejemplo un crédito sin toda la documentación. Mientras no se autorizan, no se pueden cobrar.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Ventas»</strong>, tocá el filtro <strong>«Por autorizar»</strong> y después <strong>«Ver»</strong> en la venta.</li>
+    <li>Arriba del detalle ves por qué pide autorización.</li>
+    <li>Tocá <strong>«Autorizar»</strong>. En la ventana, marcá cada motivo que autorizás y escribí <strong>«Por qué la autorizás»</strong>. La venta queda autorizada cuando están todos los motivos marcados.</li>
+    <li>Tocá <strong>«Autorizar»</strong> en la ventana. Ya se puede cobrar.</li>
+</ol>
+
+<h3>Rechazarla</h3>
+<ol class="lp-pasos">
+    <li>En el detalle, tocá <strong>«Rechazar»</strong>.</li>
+    <li>Escribí <strong>«Por qué la rechazás»</strong>. Quien la cargó lo va a leer en el detalle.</li>
+    <li>Tocá <strong>«Rechazar»</strong> en la ventana.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Rechazar es definitivo:</strong> la venta queda «No autorizada» y no se puede cobrar. La autorización y el rechazo quedan registrados a tu nombre, con el motivo.</span>
+</p>
+
+<p class="lp-nota">Si no ves los botones, el detalle dice «Tiene que autorizarla alguien con permiso para autorizar ventas.». Autorizar y rechazar son permisos distintos.</p>

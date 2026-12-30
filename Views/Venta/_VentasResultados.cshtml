@@ -58,7 +58,7 @@
 
 <div id="ventas-resultados">
     <div class="erp-listado__barra erp-listado__barra--filtros">
-        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
+        <nav class="erp-filtros-rapidos" data-ayuda-ancla="venta-filtros" aria-label="Filtros rápidos">
             @foreach (var r in rapidos)
             {
                 <a href="@Enlace(("Vista", r.Vista == VistaVentas.Todas ? null : r.Vista.ToString()), ("OrderBy", null), ("OrderDirection", null))"
