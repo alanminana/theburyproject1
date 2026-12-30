@@ -36,10 +36,25 @@ namespace TheBuryProject.Helpers.Ayuda
 
         private static string Ancla(string nombre) => $"[data-ayuda-ancla=\"caja-{nombre}\"]";
 
+        private const string VistaTurno = "Views/Caja/DetallesApertura_tw.cshtml";
+        private const string VistaDolares = "Views/Shared/Components/CajaDolares/Default.cshtml";
+
+        private static readonly PasoRecorrido VerTurno =
+            new(Ancla("ver-turno"), "Abrí el turno", "Tocá «Ver turno» en la tarjeta de tu caja.", AccionPaso.Tocar);
+
+        private static readonly PasoRecorrido EditarCaja =
+            new(Ancla("editar"), "Editar la caja",
+                "En «Tus cajas», tocá «Editar» (el lápiz) en la fila de la caja. Con un turno abierto el lápiz se ve apagado: cambiala cuando esté cerrada.",
+                AccionPaso.Tocar);
+
+        private static readonly PasoRecorrido GuardarCaja =
+            new(Ancla("form-guardar"), "Guardar", "Tocá «Guardar cambios». El recorrido termina acá: guardás vos.");
+
         public static readonly ModuloAyuda Modulo = new(Clave, "Cajas", "account_balance_wallet",
             "Cómo abrir la caja, anotar lo que entra y sale, seguir el turno y cerrarla con el arqueo.");
 
         // Todos empiezan en «Cajas» (la tarjeta o la lista de la caja), porque las demás pantallas necesitan saber de qué caja o turno se trata.
+        // Cada función de la guía tiene su recorrido (cobertura.md, sección 5).
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
         [
             new("caja-abrir", "Abrir la caja", Introduccion, CajaIndex, [CajaVer],
@@ -63,7 +78,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Si querés, anotá una novedad del día.", AccionPaso.Completar, Pantalla: Abrir),
                     new(Ancla("abrir-acciones"), "Abrir",
                         "Cuando esté todo, tocá «Abrir caja». El recorrido termina acá: abrís vos.", Pantalla: Abrir)
-                ]),
+                ],
+                PermisosTarea: [CajaAbrir]),
             new("caja-registrar-movimiento", "Registrar un ingreso o un egreso", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, "Views/Caja/RegistrarMovimiento_tw.cshtml"],
                 [
@@ -81,7 +97,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#submit-btn", "Registrar",
                         "Cuando esté todo, tocá el botón de abajo. Un movimiento registrado no se borra ni se cambia. El recorrido termina acá.",
                         Pantalla: Movimiento)
-                ]),
+                ],
+                PermisosTarea: [CajaMovimientos]),
             new("caja-seguir-turno", "Seguir el turno", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, "Views/Caja/DetallesApertura_tw.cshtml", "Views/Caja/_ConciliacionCards.cshtml",
                  "Views/Caja/_ConciliacionTabs.cshtml", "Views/Shared/Components/CajaDolares/Default.cshtml"],
@@ -120,6 +137,187 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("cerrar-acciones"), "Cerrar",
                         "Cuando esté todo, tocá «Cerrar caja» y confirmá. El cierre no se puede deshacer. El recorrido termina acá: cerrás vos.",
                         Pantalla: Cerrar)
+                ],
+                PermisosTarea: [CajaCerrar]),
+            new("caja-turno-vencido", "Cerrar un turno vencido", Introduccion, CajaIndex, [CajaVer],
+                [VistaIndex, "Views/Caja/Cerrar_tw.cshtml"],
+                [
+                    new(Ancla("ver-vencidos"), "Los turnos vencidos",
+                        "Si una caja quedó abierta desde el día anterior, arriba aparece un aviso. Tocá «Ver turnos vencidos».", AccionPaso.Tocar),
+                    new(Ancla("vencida"), "La caja vencida",
+                        "Su tarjeta dice «Vencida». Hasta cerrarla, esa caja no sirve para vender, cobrar cuotas ni registrar movimientos."),
+                    new(Ancla("cerrar-vencida"), "Empezá el cierre",
+                        "Tocá «Cerrar caja» en esa tarjeta. Todavía no se cierra nada: primero se cuenta.", AccionPaso.Tocar),
+                    new(Ancla("cerrar-contado"), "Lo que hay hoy",
+                        "Contá el efectivo que hay hoy en la caja y escribí el total: es lo que queda como cierre de ese turno.",
+                        AccionPaso.Completar, Pantalla: Cerrar),
+                    new(Ancla("cerrar-acciones"), "Cerrar",
+                        "Si hay diferencia, escribí la justificación. Después tocá «Cerrar caja» y confirmá. El cierre no se puede deshacer. El recorrido termina acá: cerrás vos.",
+                        Pantalla: Cerrar)
+                ],
+                PermisosTarea: [CajaCerrar]),
+
+            // Dólares billete: todo pasa por el turno (DetallesApertura) y el bloque del componente CajaDolares, que no lleva anclas propias.
+            new("caja-dolares-movimiento", "Registrar un movimiento en dólares", Introduccion, CajaIndex, [CajaVer],
+                [VistaIndex, VistaTurno, VistaDolares, "Views/CajaDolares/RegistrarMovimiento_tw.cshtml"],
+                [
+                    VerTurno,
+                    new("[data-caja-dolares]", "Dólares billete",
+                        "Tocá «Movimiento en dólares», en el bloque «Dólares billete».", AccionPaso.Tocar, Pantalla: Turno),
+                    new(Ancla("dolares-tipo"), "Ingreso o egreso", "Elegí «Ingreso» si entran dólares o «Egreso» si salen.",
+                        AccionPaso.Completar, Pantalla: DolaresMovimiento),
+                    new(Ancla("dolares-importe"), "Concepto e importe", "Elegí el «Concepto» y escribí el «Importe» en dólares.",
+                        AccionPaso.Completar, Pantalla: DolaresMovimiento),
+                    new(Ancla("dolares-descripcion"), "Descripción", "Contá qué fue. La «Descripción» es obligatoria.",
+                        AccionPaso.Completar, Pantalla: DolaresMovimiento),
+                    new(Ancla("dolares-registrar"), "Registrar",
+                        "Tocá «Registrar». Los dólares se llevan aparte de los pesos. El recorrido termina acá: registrás vos.",
+                        Pantalla: DolaresMovimiento)
+                ],
+                PermisosTarea: [CajaMovimientos, CajaDolares]),
+            new("caja-dolares-trasladar", "Trasladar dólares a otra caja", Introduccion, CajaIndex, [CajaVer],
+                [VistaIndex, VistaTurno, VistaDolares, "Views/CajaDolares/Trasladar_tw.cshtml"],
+                [
+                    VerTurno,
+                    new("[data-caja-dolares]", "Dólares billete",
+                        "Tocá «Trasladar a otra caja», en el bloque «Dólares billete».", AccionPaso.Tocar, Pantalla: Turno),
+                    new(Ancla("dolares-destino"), "Adónde y cuánto", "Elegí la «Caja destino» y escribí cuántos dólares trasladás.",
+                        AccionPaso.Completar, Pantalla: DolaresTrasladar),
+                    new(Ancla("dolares-motivo"), "Motivo", "Escribí el «Motivo». Queda registrado en las dos cajas.",
+                        AccionPaso.Completar, Pantalla: DolaresTrasladar),
+                    new(Ancla("dolares-enviar"), "Enviar",
+                        "Tocá «Enviar traslado». Los dólares quedan en tránsito hasta que la otra caja los recibe. El recorrido termina acá: enviás vos.",
+                        Pantalla: DolaresTrasladar)
+                ],
+                PermisosTarea: [CajaMovimientos, CajaDolares]),
+            new("caja-dolares-recibir-traslado", "Recibir dólares de otra caja", Introduccion, CajaIndex, [CajaVer],
+                [VistaIndex, VistaTurno, VistaDolares],
+                [
+                    VerTurno,
+                    new("[data-traslados-en-transito]", "Dólares en tránsito",
+                        "Acá están los traslados que salieron de una caja y todavía no llegaron a la otra. No bloquean el cierre.", Pantalla: Turno),
+                    new("[data-traslado]", "Recibir",
+                        "Contá los billetes y, si está bien, tocá «Recibir» en el traslado que llega a tu caja. El recorrido termina acá: recibís vos.",
+                        Pantalla: Turno)
+                ],
+                PermisosTarea: [CajaMovimientos, CajaDolares]),
+            new("caja-dolares-anular-traslado", "Anular un traslado de dólares", Introduccion, CajaIndex, [CajaVer],
+                [VistaIndex, VistaTurno, VistaDolares],
+                [
+                    VerTurno,
+                    new("[data-traslado]", "El motivo",
+                        "En el traslado que enviaste y todavía no se recibió, escribí el «Motivo para anular».", AccionPaso.Completar, Pantalla: Turno),
+                    new("[data-traslado]", "Anular",
+                        "Tocá «Anular y reintegrar»: los dólares vuelven a tu caja. No se deshace. El recorrido termina acá: lo confirmás vos.",
+                        Pantalla: Turno)
+                ],
+                PermisosTarea: [CajaMovimientos, CajaDolares]),
+            new("caja-dolares-recibir-cobro", "Completar un cobro en dólares", Introduccion, CajaIndex, [CajaVer],
+                [VistaIndex, VistaTurno, VistaDolares, "Views/CajaDolares/Recibir_tw.cshtml"],
+                [
+                    VerTurno,
+                    new("[data-cobros-dolares-pendientes]", "Cobros sin completar",
+                        "La caja no se puede cerrar con un cobro en dólares sin completar. Tocá la operación pendiente.", AccionPaso.Tocar,
+                        Pantalla: Turno),
+                    new(Ancla("dolares-recibidos"), "Lo que te dieron",
+                        "Escribí los «Dólares recibidos». Abajo ves el equivalente en pesos y el vuelto.", AccionPaso.Completar,
+                        Pantalla: DolaresRecibir),
+                    new(Ancla("dolares-recibir"), "Recibir",
+                        "Tocá «Recibir dólares». El recorrido termina acá: registrás vos.", Pantalla: DolaresRecibir)
+                ],
+                PermisosTarea: [CajaMovimientos, CajaDolares]),
+            // Sin caja.dolares también se resuelve el pendiente (se cobró en pesos): el bloque muestra el descarte en lugar de «Recibir».
+            new("caja-dolares-descartar", "Descartar un cobro en dólares", Introduccion, CajaIndex, [CajaVer],
+                [VistaIndex, VistaTurno, VistaDolares],
+                [
+                    VerTurno,
+                    new("[data-cobro-dolares-descartar]", "El motivo",
+                        "Si el cliente pagó en pesos lo que faltaba, escribí el «Motivo del descarte».", AccionPaso.Completar, Pantalla: Turno),
+                    new("[data-cobro-dolares-descartar]", "Descartar",
+                        "Tocá «Se cobró en pesos: descartar». No se deshace. El recorrido termina acá: lo confirmás vos.", Pantalla: Turno)
+                ],
+                PermisosTarea: [CajaMovimientos]),
+
+            // Administrar las cajas: «Tus cajas» y el panel lateral de alta y edición (se carga al tocar el botón).
+            new("caja-crear", "Crear una caja", Introduccion, CajaIndex, [CajaVer],
+                [VistaIndex, "Views/Caja/_CreateModal_tw.cshtml"],
+                [
+                    new("[data-caja-open-create]", "Nueva caja",
+                        "Tocá «Nueva caja». Si todavía no hay ninguna, el botón es «Crear primera caja». Se abre un panel al costado.",
+                        AccionPaso.Tocar),
+                    new(Ancla("form-datos"), "Código y nombre",
+                        "Escribí el «Código», por ejemplo CAJA-01, y el «Nombre». El código no puede repetirse.", AccionPaso.Completar),
+                    new(Ancla("form-activa"), "Caja activa", "Dejá encendido «Caja activa» para poder abrirla.", AccionPaso.Completar),
+                    new(Ancla("form-guardar"), "Crear",
+                        "Tocá «Crear caja». Crearla no abre ningún turno. El recorrido termina acá: creás vos.")
+                ],
+                // «Nueva caja», el lápiz y el tacho los ve quien administra cajas (Administrador, SuperAdmin o caja.update: EsAdminCaja).
+                PermisosTarea: [CajaCrear, CajaEditar]),
+            new("caja-editar", "Elegir quién usa una caja", Introduccion, CajaIndex, [CajaVer],
+                [VistaIndex, "Views/Caja/_EditModal_tw.cshtml"],
+                [
+                    EditarCaja,
+                    new(Ancla("form-usuarios"), "Usuarios habilitados",
+                        "Marcá a las personas que pueden abrir y operar esta caja. Sin nadie marcado, solo un administrador puede operarla.",
+                        AccionPaso.Completar),
+                    new(Ancla("form-datos"), "Los datos", "Si hace falta, cambiá también el «Código» o el «Nombre».", AccionPaso.Completar),
+                    GuardarCaja
+                ],
+                PermisosTarea: [CajaEditar]),
+            new("caja-archivar", "Archivar una caja", Introduccion, CajaIndex, [CajaVer],
+                [VistaIndex, "Views/Caja/_EditModal_tw.cshtml"],
+                [
+                    EditarCaja,
+                    new(Ancla("form-activa"), "Caja activa",
+                        "Apagá «Caja activa». La caja pasa a «Archivadas»: ya no se puede abrir, pero su historial queda.", AccionPaso.Completar),
+                    GuardarCaja
+                ],
+                PermisosTarea: [CajaEditar]),
+            new("caja-reactivar", "Reactivar una caja archivada", Introduccion, CajaIndex, [CajaVer],
+                [VistaIndex, "Views/Caja/_EditModal_tw.cshtml"],
+                [
+                    new("[data-filter=\"arch\"]", "Archivadas", "Tocá «Archivadas» para ver las cajas que dejaron de usarse.", AccionPaso.Tocar),
+                    new(Ancla("reactivar"), "Reactivar", "Tocá «Reactivar» en la caja. Se abre su edición.", AccionPaso.Tocar),
+                    new(Ancla("form-activa"), "Caja activa", "Encendé «Caja activa».", AccionPaso.Completar),
+                    GuardarCaja
+                ],
+                PermisosTarea: [CajaEditar]),
+            new("caja-eliminar", "Eliminar una caja", Introduccion, CajaIndex, [CajaVer], [VistaIndex],
+                [
+                    new(Ancla("tus-cajas"), "Elegí la caja",
+                        "En «Tus cajas», buscá la caja que vas a eliminar. Si tuvo movimientos, mejor archivala: apagá «Caja activa» en su edición.",
+                        AccionPaso.Completar),
+                    new(Ancla("eliminar"), "Eliminar",
+                        "Tocá «Eliminar» (el tacho) y confirmá. No se deshace: la caja sale de la lista para siempre y sus cierres no se borran. Una archivada se elimina con «Eliminar permanentemente», en «Archivadas». El recorrido termina acá: lo confirmás vos.")
+                ],
+                PermisosTarea: [CajaEliminar, CajaEditar]),
+
+            new("caja-historial", "Ver un cierre anterior", Introduccion, CajaIndex, [CajaVer],
+                [VistaIndex, "Views/Caja/Historial_tw.cshtml", "Views/Caja/DetallesCierre_tw.cshtml"],
+                [
+                    new(Ancla("historial"), "Historial de cierres", "Tocá «Historial de cierres».", AccionPaso.Tocar),
+                    new(Ancla("historial-totales"), "Los totales",
+                        "Arriba ves los totales del período: «Cierres del período», «Exactitud», «Sobrantes» y «Faltantes».", Pantalla: Historial),
+                    new("#btn-toggle-filtros", "Filtros", "Para buscar un cierre en particular, tocá «Filtros».", AccionPaso.Tocar,
+                        Pantalla: Historial),
+                    new("#filtros-body", "Caja y fechas",
+                        "Elegí la «Caja» y las fechas «Desde» y «Hasta». «Filtrar» aplica lo que elegiste y «Limpiar» vuelve a mostrar todo.",
+                        AccionPaso.Completar, Pantalla: Historial),
+                    new(Ancla("historial-ver"), "Ver detalle",
+                        "Tocá «Ver detalle» en la fila del cierre. En el celular, tocá la tarjeta del cierre.", AccionPaso.Tocar, Pantalla: Historial),
+                    new("[data-caja-print]", "El cierre",
+                        "Muestra lo esperado, lo contado y la diferencia, con las mismas pestañas del turno, y no se puede cambiar. «Imprimir» lo saca en papel. El recorrido termina acá.",
+                        Pantalla: DetalleCierre)
+                ]),
+            new("caja-cheques", "Ver los cheques recibidos", Introduccion, CajaIndex, [CajaVer],
+                [VistaIndex, "Views/Caja/Cheques_tw.cshtml"],
+                [
+                    new("[data-caja-cheques-link]", "Cheques recibidos", "Tocá «Cheques recibidos».", AccionPaso.Tocar),
+                    new(Ancla("cheques-totales"), "Los totales",
+                        "Arriba ves el «Total en cheques» y cuántos están «Por vencer / vencidos».", Pantalla: Cheques),
+                    new(Ancla("cheques-lista"), "La lista",
+                        "Ordenada por vencimiento. Es solo informativa: los cheques no entran al efectivo de la caja. El recorrido termina acá.",
+                        Pantalla: Cheques)
                 ])
         ];
 
@@ -158,30 +356,34 @@ namespace TheBuryProject.Helpers.Ayuda
                 "Qué hacer cuando la caja no se cerró ayer y hoy no deja vender ni cobrar.",
                 ["turno vencido", "vencida", "dia anterior", "caja abierta ayer", "no deja vender", "bloqueo", "olvide cerrar", "cerrar ayer"],
                 [CajaCerrar], [CajaIndex, Turno, Cerrar],
-                "~/Views/Ayuda/Guias/Caja/_TurnoVencido.cshtml", null, [],
+                "~/Views/Ayuda/Guias/Caja/_TurnoVencido.cshtml", "caja-turno-vencido", [],
                 [VistaIndex, "Views/Caja/DetallesApertura_tw.cshtml", "Services/CajaService.cs (EsAperturaVencida)"]),
             new("caja-dolares-billete", Clave, "Dólares billete en el turno",
                 "Registrar movimientos en dólares, pasarlos a otra caja y resolver los cobros en dólares pendientes.",
                 ["dolares", "dolares billete", "usd", "movimiento en dolares", "traslado", "trasladar", "recibir dolares", "cobro en dolares",
                  "descartar", "en transito", "anular traslado"],
                 [CajaDolares, CajaMovimientos], [CajaIndex, Turno, DolaresMovimiento, DolaresTrasladar, DolaresRecibir],
-                "~/Views/Ayuda/Guias/Caja/_DolaresBillete.cshtml", null, [],
+                "~/Views/Ayuda/Guias/Caja/_DolaresBillete.cshtml", "caja-dolares-movimiento", [],
                 ["Views/Shared/Components/CajaDolares/Default.cshtml", "Views/CajaDolares/RegistrarMovimiento_tw.cshtml",
-                 "Views/CajaDolares/Trasladar_tw.cshtml", "Views/CajaDolares/Recibir_tw.cshtml", "Services/Moneda/CajaDolares.cs"]),
+                 "Views/CajaDolares/Trasladar_tw.cshtml", "Views/CajaDolares/Recibir_tw.cshtml", "Services/Moneda/CajaDolares.cs"],
+                OtrosRecorridos: ["caja-dolares-trasladar", "caja-dolares-recibir-traslado", "caja-dolares-anular-traslado",
+                    "caja-dolares-recibir-cobro", "caja-dolares-descartar"]),
             new("caja-administrar", Clave, "Crear, cambiar o dar de baja una caja",
                 "Crear cajas, elegir quién las usa, archivarlas, reactivarlas o eliminarlas.",
                 ["nueva caja", "crear caja", "editar caja", "usuarios habilitados", "asignar cajero", "archivar", "archivadas", "reactivar",
                  "eliminar caja", "codigo", "sucursal"],
                 [CajaCrear, CajaEditar, CajaEliminar], [CajaIndex],
-                "~/Views/Ayuda/Guias/Caja/_AdministrarCajas.cshtml", null, [],
-                [VistaIndex, "Views/Caja/_CreateModal_tw.cshtml", "Views/Caja/_EditModal_tw.cshtml", "wwwroot/js/caja-index.js"]),
+                "~/Views/Ayuda/Guias/Caja/_AdministrarCajas.cshtml", "caja-crear", [],
+                [VistaIndex, "Views/Caja/_CreateModal_tw.cshtml", "Views/Caja/_EditModal_tw.cshtml", "wwwroot/js/caja-index.js"],
+                OtrosRecorridos: ["caja-editar", "caja-archivar", "caja-reactivar", "caja-eliminar"]),
             new("caja-historial-cheques", Clave, "Consultar cierres anteriores y cheques recibidos",
                 "Buscar un cierre, ver su detalle e imprimirlo, y revisar los cheques recibidos.",
                 ["historial", "cierres anteriores", "cierre de ayer", "diferencias", "sobrantes", "faltantes", "exactitud", "cheques",
                  "cheques recibidos", "vencimiento", "imprimir cierre"],
                 [CajaVer], [CajaIndex, Historial, DetalleCierre, Cheques],
-                "~/Views/Ayuda/Guias/Caja/_HistorialYCheques.cshtml", null, [],
-                ["Views/Caja/Historial_tw.cshtml", "Views/Caja/DetallesCierre_tw.cshtml", "Views/Caja/Cheques_tw.cshtml"])
+                "~/Views/Ayuda/Guias/Caja/_HistorialYCheques.cshtml", "caja-historial", [],
+                ["Views/Caja/Historial_tw.cshtml", "Views/Caja/DetallesCierre_tw.cshtml", "Views/Caja/Cheques_tw.cshtml"],
+                OtrosRecorridos: ["caja-cheques"])
         ];
     }
 }

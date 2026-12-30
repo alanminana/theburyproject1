@@ -78,7 +78,7 @@
             <input type="hidden" name="ClaveIdempotencia" value="@d.ClaveIdempotencia" />
 
             <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
-                <section class="erp-seccion" aria-labelledby="cxp-ant-cuanto">
+                <section class="erp-seccion" data-ayuda-ancla="proveedores-anticipo-cuanto" aria-labelledby="cxp-ant-cuanto">
                     <h2 id="cxp-ant-cuanto" class="erp-seccion__titulo">Cuánto le adelantás</h2>
                     <div class="grid gap-4">
                         <div class="erp-campo max-w-md">
@@ -98,7 +98,7 @@
                     </div>
                 </section>
 
-                <section class="erp-seccion" aria-labelledby="cxp-ant-como">
+                <section class="erp-seccion" data-ayuda-ancla="proveedores-anticipo-como" aria-labelledby="cxp-ant-como">
                     <h2 id="cxp-ant-como" class="erp-seccion__titulo">Cómo pagás</h2>
                     <div class="grid gap-4">
                         <fieldset class="erp-campo">
@@ -158,7 +158,7 @@
                 </section>
             </div>
 
-            <div class="erp-barra-accion">
+            <div class="erp-barra-accion" data-ayuda-ancla="proveedores-anticipo-registrar">
                 <p>El anticipo queda como saldo a favor de @Model.Proveedor.Nombre.</p>
                 <div class="erp-barra-accion__botones">
                     <a asp-action="Index" class="btn-erp-ghost">Cancelar</a>

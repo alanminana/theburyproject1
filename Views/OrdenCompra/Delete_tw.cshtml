@@ -71,7 +71,7 @@
         </ul>
     </section>
 
-    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" data-prevent-double-submit class="oc-eliminar__acciones">
+    <form asp-action="Delete" asp-route-id="@Model.Id" method="post" data-prevent-double-submit class="oc-eliminar__acciones" data-ayuda-ancla="compras-eliminar-acciones">
         <input type="hidden" asp-for="Id" />
         <a asp-action="Details" asp-route-id="@Model.Id" class="btn-erp-secondary">Volver a la orden</a>
         <button type="submit" class="btn-erp-danger">

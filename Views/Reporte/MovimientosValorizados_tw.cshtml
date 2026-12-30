@@ -38,7 +38,7 @@
         </div>
         @if (hayItems && User.TienePermiso("reportes", "export"))
         {
-            <div class="rep-acciones">
+            <div class="rep-acciones" data-ayuda-ancla="reportes-exportar">
                 <a asp-action="ExportarMovimientosValorizadosExcel"
                    asp-route-FechaDesde="@f.FechaDesde?.ToString("yyyy-MM-dd")"
                    asp-route-FechaHasta="@f.FechaHasta?.ToString("yyyy-MM-dd")"
@@ -65,7 +65,7 @@
         <p class="rep-aviso rep-aviso--alerta" role="alert"><span class="material-symbols-outlined" aria-hidden="true">warning</span>@TempData["Warning"]</p>
     }
 
-    <section class="filter-panel-erp" aria-label="Filtros del reporte">
+    <section class="filter-panel-erp" data-ayuda-ancla="reportes-filtros" aria-label="Filtros del reporte">
         <form asp-action="MovimientosValorizados" method="post" data-rep-filtros data-prevent-double-submit>
             @Html.AntiForgeryToken()
             <div class="rep-filtros__grid">
@@ -115,14 +115,14 @@
             </div>
             <p id="rep-error-rango" class="rep-error-campo" role="alert" data-rep-error-rango hidden></p>
             <div class="rep-filtros__pie">
-                <div class="rep-atajos" role="group" aria-label="Período">
+                <div class="rep-atajos" data-ayuda-ancla="reportes-periodo" role="group" aria-label="Período">
                     <span class="rep-atajos__rotulo" aria-hidden="true">Período</span>
                     <button type="button" data-rep-periodo="hoy" aria-pressed="false">Hoy</button>
                     <button type="button" data-rep-periodo="mes" aria-pressed="false">Este mes</button>
                     <button type="button" data-rep-periodo="mes-anterior" aria-pressed="false">Mes anterior</button>
                     <button type="button" data-rep-periodo="anio" aria-pressed="false">Este año</button>
                 </div>
-                <div class="rep-filtros__botones">
+                <div class="rep-filtros__botones" data-ayuda-ancla="reportes-generar">
                     <a asp-action="MovimientosValorizados" class="btn-erp-ghost btn-sm no-underline">Limpiar</a>
                     <button type="submit" class="btn-erp-primary btn-sm">
                         <span class="material-symbols-outlined text-base" aria-hidden="true">search</span>

@@ -8,7 +8,7 @@
     decimal? Previo(int comprobanteId) => Model.Previas.FirstOrDefault(i => i.ComprobanteId == comprobanteId)?.Monto;
     var esPago = Model.EsPago;
 }
-<section class="erp-seccion" aria-labelledby="cxp-imputar-titulo">
+<section class="erp-seccion" data-ayuda-ancla="proveedores-imputar-facturas" aria-labelledby="cxp-imputar-titulo">
     <h2 id="cxp-imputar-titulo" class="erp-seccion__titulo">@Model.Titulo</h2>
     <p class="erp-campo__ayuda">@Model.Ayuda</p>
     <div class="mt-3 overflow-x-auto" role="region" aria-label="Facturas con saldo pendiente" tabindex="0">

@@ -28,17 +28,17 @@
 
     <partial name="~/Views/CuentaPorPagar/_CxpAlertas.cshtml" />
 
-    <section class="erp-seccion" aria-labelledby="tes-egresos">
+    <section class="erp-seccion" data-ayuda-ancla="tesoreria-egresos" aria-labelledby="tes-egresos">
         <h2 id="tes-egresos" class="erp-seccion__titulo">Cuánto salió de cada origen</h2>
         <p class="erp-campo__ayuda">Pagos y anticipos a proveedores vigentes (no anulados), del @r.Desde.ToString("dd/MM/yyyy") al @r.Hasta.ToString("dd/MM/yyyy").</p>
 
         <div class="mt-3 flex flex-wrap items-center gap-3">
             <nav class="erp-filtros-rapidos" aria-label="Período del resumen">
                 <a href="@Periodo(inicioMes, hoy)" aria-current="@(esEsteMes ? "true" : null)">Este mes</a>
-                <a href="@Periodo(inicioMesPasado, finMesPasado)" aria-current="@(esMesPasado ? "true" : null)">Mes pasado</a>
+                <a href="@Periodo(inicioMesPasado, finMesPasado)" data-ayuda-ancla="tesoreria-mes-pasado" aria-current="@(esMesPasado ? "true" : null)">Mes pasado</a>
             </nav>
         </div>
-        <details class="mt-3" open="@otroPeriodo">
+        <details data-ayuda-ancla="tesoreria-otro-periodo" class="mt-3" open="@otroPeriodo">
             <summary class="erp-enlace cursor-pointer font-semibold">Otro período</summary>
             <form asp-action="Index" method="get" class="mt-3 flex flex-wrap items-end gap-3" aria-label="Otro período del resumen">
                 <div class="erp-campo">
@@ -97,7 +97,7 @@
         }
     </section>
 
-    <section class="erp-seccion" aria-labelledby="tes-catalogo">
+    <section class="erp-seccion" data-ayuda-ancla="tesoreria-catalogo" aria-labelledby="tes-catalogo">
         <div class="erp-encabezado">
             <div class="erp-encabezado__texto">
                 <h2 id="tes-catalogo" class="erp-seccion__titulo">Orígenes de fondos</h2>
@@ -105,7 +105,7 @@
             @if (Model.PuedeConfigurar)
             {
                 <div class="erp-encabezado__acciones">
-                    <a asp-action="Crear" class="btn-erp-primary">
+                    <a asp-action="Crear" class="btn-erp-primary" data-ayuda-ancla="tesoreria-nuevo">
                         <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
                         Nuevo origen de fondos
                     </a>
@@ -151,7 +151,7 @@
                                 {
                                     <td>
                                         <div class="flex flex-wrap items-center gap-2">
-                                            <a asp-action="Editar" asp-route-id="@o.Id" class="btn-erp-secondary btn-erp-sm" aria-label="Editar el origen @o.Nombre">Editar</a>
+                                            <a asp-action="Editar" asp-route-id="@o.Id" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="tesoreria-editar" aria-label="Editar el origen @o.Nombre">Editar</a>
                                             @if (o.Movimientos == 0)
                                             {
                                                 @* Baja lógica de un origen sin movimientos (TesoreriaService.EliminarOrigenAsync): confirma con el diálogo compartido. *@
@@ -159,7 +159,7 @@
                                                       data-confirm="Se elimina el origen @o.Nombre: deja de aparecer en Tesorería y de ofrecerse para pagos y anticipos a proveedores."
                                                       data-confirm-title="Eliminar origen de fondos"
                                                       data-confirm-label="Eliminar">
-                                                    <button type="submit" class="btn-erp-danger btn-erp-sm" aria-label="Eliminar el origen @o.Nombre">Eliminar</button>
+                                                    <button type="submit" class="btn-erp-danger btn-erp-sm" data-ayuda-ancla="tesoreria-eliminar" aria-label="Eliminar el origen @o.Nombre">Eliminar</button>
                                                 </form>
                                             }
                                         </div>

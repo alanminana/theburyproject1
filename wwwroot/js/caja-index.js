@@ -271,6 +271,8 @@
 
     // Cerrar con Escape
     document.addEventListener('keydown', (e) => {
+        // Durante un recorrido de ayuda, Esc cierra el recorrido y deja el panel con lo escrito.
+        if (document.documentElement.hasAttribute('data-erp-recorrido')) return;
         if (e.key === 'Escape' && container?.querySelector('#modal-caja')) {
             closeModal();
         }

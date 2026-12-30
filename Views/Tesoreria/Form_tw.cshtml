@@ -38,7 +38,7 @@
             <input type="hidden" name="RowVersion" value="@(d.RowVersion is null ? "" : Convert.ToBase64String(d.RowVersion))" />
         }
 
-        <section class="erp-seccion max-w-3xl" aria-labelledby="tes-datos">
+        <section class="erp-seccion max-w-3xl" data-ayuda-ancla="tesoreria-datos" aria-labelledby="tes-datos">
             <h2 id="tes-datos" class="erp-seccion__titulo">Datos del origen</h2>
             <div class="grid gap-4">
                 <div class="erp-campo">
@@ -83,7 +83,7 @@
                     </div>
                 </details>
 
-                <div>
+                <div data-ayuda-ancla="tesoreria-activo">
                     <label class="erp-opcion" for="Activo">
                         <input id="Activo" name="Activo" type="checkbox" value="true" checked="@d.Activo" />
                         Activo: se ofrece para nuevos pagos y anticipos
@@ -97,7 +97,7 @@
             </div>
         </section>
 
-        <div class="erp-barra-accion">
+        <div class="erp-barra-accion" data-ayuda-ancla="tesoreria-guardar">
             <p>@(Model.EsEdicion ? "Los cambios se ven en los próximos pagos y anticipos." : "El origen queda disponible para pagos y anticipos.")</p>
             <div class="erp-barra-accion__botones">
                 <a asp-action="Index" class="btn-erp-ghost">Cancelar</a>

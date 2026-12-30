@@ -24,7 +24,7 @@
         <p class="mt-2">
             Saldos pendientes de facturas y notas de débito al @CuentaPorPagarUiHelper.Fecha(a.FechaCorte). Un comprobante que vence hoy o no tiene vencimiento figura como «Por vencer».
         </p>
-        <form asp-action="Antiguedad" method="get" class="mt-4 flex flex-wrap items-end gap-3">
+        <form asp-action="Antiguedad" method="get" class="mt-4 flex flex-wrap items-end gap-3" data-ayuda-ancla="proveedores-antiguedad-filtro">
             <div class="erp-campo min-w-0 max-w-md flex-1">
                 <label for="proveedorId">Proveedor</label>
                 <select id="proveedorId" name="proveedorId" class="select-erp">
@@ -39,7 +39,7 @@
         </form>
     </header>
 
-    <section class="erp-seccion" aria-labelledby="cxp-ant-tabla">
+    <section class="erp-seccion" data-ayuda-ancla="proveedores-antiguedad-tabla" aria-labelledby="cxp-ant-tabla">
         <h2 id="cxp-ant-tabla" class="erp-seccion__titulo">Deuda por proveedor y antigüedad</h2>
         @if (a.Proveedores.Any())
         {

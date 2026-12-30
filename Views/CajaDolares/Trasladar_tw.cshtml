@@ -30,7 +30,7 @@
             }
             else
             {
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" data-ayuda-ancla="caja-dolares-destino">
                     <div>
                         <label asp-for="CajaDestinoId" class="label">Caja destino <span class="req">*</span></label>
                         <select asp-for="CajaDestinoId" class="field" required>
@@ -52,14 +52,14 @@
                     </div>
                 </div>
 
-                <div>
+                <div data-ayuda-ancla="caja-dolares-motivo">
                     <label asp-for="Motivo" class="label">Motivo <span class="req">*</span></label>
                     <textarea asp-for="Motivo" class="field" rows="2" maxlength="300" required aria-describedby="traslado-motivo-ayuda"></textarea>
                     <p id="traslado-motivo-ayuda" class="hint">Queda registrado en las dos cajas y en la auditoría.</p>
                     <span asp-validation-for="Motivo" class="text-rose-500 text-xs"></span>
                 </div>
 
-                <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-ayuda-ancla="caja-dolares-enviar">
                     <a asp-controller="Caja" asp-action="DetallesApertura" asp-route-id="@Model.AperturaOrigenId" class="btn btn-ghost no-underline">Cancelar</a>
                     <button type="submit" class="btn btn-primary">Enviar traslado</button>
                 </div>
