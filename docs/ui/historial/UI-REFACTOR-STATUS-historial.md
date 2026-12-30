@@ -5367,3 +5367,38 @@ Requerimiento «Manual de usuario y ayuda interactiva», etapa 3, tanda 2. Rama 
 - Los recorridos propuestos: crédito personal y devolución; alta, modificación y datos del contrato de un cliente; borrador de Mercado Libre; medios de pago, crédito personal y documentos de Configuración.
 - La aceptación del propietario.
 - Un lector de pantalla real.
+
+## Ayuda / Inventario, Proveedores, Dólar y «Para empezar» — etapa 3 del manual, tanda 3 (2026-12-30)
+
+Requerimiento «Manual de usuario y ayuda interactiva», etapa 3, tanda 3. Rama `task/manual-tanda5`, desde `main` (c64771aa, PR #477). Tres ejecutores en paralelo, uno por worktree, y la integración del coordinador. Matriz y bitácora: `docs/ui/ayuda/manual-usuario/cobertura.md` y `bitacora.md`.
+
+**Qué se sumó.**
+
+- **Inventario** (`Helpers/Ayuda/Modulos/AyudaInventario.cs`, que sale de `CatalogoAyuda.cs`): 13 guías, ocho nuevas, y cuatro recorridos de tarea: cargar un producto, ajustar el stock, crear una lista de precios y simular un lote. Cada uno termina en el botón de guardar y no lo toca. El diálogo «¿Cómo funciona Inventario?» pasa a la lista agrupada (Productos, Stock, Precios) y se suma a Cambios por lotes, la ficha y las unidades de un producto. La ayuda vieja de Listas de precios se conserva por los campos y el simulador.
+- **Proveedores y compras** (`AyudaProveedores.cs`): diez guías, siete nuevas, y cuatro recorridos de tarea: cargar un proveedor, hacer una orden de compra, recibir la mercadería y pagarle a un proveedor, cada uno hasta antes del botón final. Las ayudas viejas de Cuentas por pagar y Tesorería pasan al diálogo de guías y conservan sus ids; sus ejemplos con importes quedan como tablas, y `AyudaModulosEjemplosTests` los sigue comprobando.
+- **Dólar** (`AyudaMoneda.cs`): seis guías, tres nuevas (historial, precios en dólares y cuando cambia el dólar). El diálogo de `ConfiguracionMoneda` pasa a seis guías en tres grupos. El recorrido de la pantalla no cambia.
+- **«Para empezar»:** el recorrido de pantalla del menú y del encabezado, que empieza en el centro de ayuda y usa solo anclas que ya estaban en el layout. También la guía común «Importar y exportar con una planilla», en los diálogos de Clientes, Proveedores e Inventario. Reemplaza a la de Clientes, que nombraba «Subir planilla» en lugar de «Subir y revisar».
+- **Clientes:** los recorridos del alta, hasta «Siguiente», y de la modificación, hasta «Guardar cambios». Estaban propuestos por el panel de `modal-form-base.js`.
+- **Anclas** `data-ayuda-ancla` en las vistas de cada módulo. Sin cambio visual.
+
+**Defectos corregidos en la integración.**
+
+- Durante un recorrido, Esc cerraba la ventana o el panel y el recorrido seguía, y en Inventario preguntaba «¿Descartar los cambios?». `erp-recorrido.js` ahora frena el `cancel` de los `<dialog>` durante el recorrido. En `modal-form-base.js`, Esc no cierra el panel, Tab no saca el foco del globo, y el globo y su capa no quedan inertes.
+- Dos guías usaban la clave `precios-en-dolares`, una de Dólar y otra de Inventario. La prueba de claves únicas lo detectó al integrar, y la de Inventario pasa a `precios-dolares-por-producto`.
+
+**Validación.** Instancia temporal con base sintética descartable (`:5358`).
+
+- **Los trece recorridos:** de punta a punta a 1366 y a 390, sin guardar ni confirmar nada; ningún globo tapa lo que señala. El de la pantalla del dólar, también en sus cuatro vistas. Para probar se crearon una lista de precios, una factura de proveedor y un origen de fondos, y la orden de prueba se pasó a «Confirmada».
+- **Esc y Tab:** con el cursor en un campo del panel «Nuevo proveedor» y de la ventana «Nuevo producto», Esc cierra el recorrido y deja el panel con lo escrito, sin pedir confirmación. Tab recorre solo los botones del globo.
+- **Guías y diálogos:** las 126 páginas del centro de ayuda abren con su título, y los diálogos de las doce pantallas de la tanda abren a 1366 y a 390 sin desborde.
+- **Consola:** sin errores; solo los reintentos de conexión mientras se reiniciaba la instancia.
+- **Pruebas:** las clases de Ayuda, 66 de 66; un filtro amplio de los módulos tocados más `Arquitectura|Contract|Convencion`, 6770 correctas y 0 fallas; el harness `e2e-js` completo, 611 de 611. Contra la instancia, las E2E de las pantallas tocadas, 31 de 31.
+
+**Observado, fuera de alcance.** Los problemas de uso que anotaron los redactores están en `etapa3-inventario-notas.md`, `etapa3-proveedores-notas.md` y `etapa3-moneda-inicio-notas.md`, enlazados desde `usabilidad.md`. Sigue abierto que un recorrido se ofrece aunque el usuario no pueda hacer su primer paso.
+
+**Pendiente.**
+
+- Los recorridos propuestos: modificar un producto, aumentar precios y agregar unidades; comprobante y anticipo del proveedor; datos del contrato de un cliente.
+- La tanda de capturas de todos los módulos y la matriz final (etapa 4).
+- La aceptación del propietario.
+- Un lector de pantalla real.

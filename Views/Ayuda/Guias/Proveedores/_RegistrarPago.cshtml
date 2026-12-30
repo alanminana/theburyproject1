@@ -1,0 +1,30 @@
+@* Guía «Pagarle a un proveedor» (CatalogoAyuda: proveedores-registrar-pago, con el recorrido del mismo nombre). Única fuente del texto;
+   también la muestran los diálogos de Proveedores, Cuentas por pagar y Tesorería. Describe CuentaPorPagar/Pagar_tw (proveedor con
+   «Continuar»; sin orígenes activos, «Ir a Tesorería»; el cheque emitido solo con medio Cheque), _CxpImputacion («Pagar el saldo»; el total
+   es la suma, cuenta-por-pagar-imputacion.js), el «Pagar» de cada fila de Index_tw (trae la factura con su saldo, CuentaPorPagarController.Pagar)
+   y CuentaPorPagarService.RegistrarPagoAsync (origen obligatorio; no mueve la Caja). No usa importes. *@
+<p class="lp-lead">Registrás lo que le pagaste a un proveedor y a qué facturas corresponde. Su saldo baja en ese momento.</p>
+
+<ol class="lp-pasos">
+    <li>En Cuentas por pagar, tocá <strong>«Pagar»</strong> en la factura. También está <strong>«Registrar pago»</strong> arriba de la lista, en cada factura y en la ficha del proveedor.</li>
+    <li>Si el proveedor no viene elegido, elegilo y tocá <strong>«Continuar»</strong>.</li>
+    <li>En <strong>«Qué facturas pagás»</strong>, marcá <strong>«Pagar el saldo»</strong> para pagar una factura entera, o escribí cuánto le pagás. El <strong>«Total del pago»</strong> es la suma.</li>
+    <li>En <strong>«Cómo pagás»</strong>, elegí el medio y el <strong>«Origen de los fondos»</strong>: la cuenta o caja de Tesorería de la que sale la plata.</li>
+    <li>Revisá la <strong>«Fecha del pago»</strong> y, si querés, anotá en <strong>«Referencia (opcional)»</strong> el número de transferencia o de recibo.</li>
+    <li>Tocá <strong>«Registrar pago»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>Es un registro administrativo: no saca plata de la caja de ventas, aunque pagues en efectivo, y no cambia el estado de un cheque.</span>
+</p>
+
+<h3>Si pagás con cheque</h3>
+<p>Con el medio <strong>«Cheque»</strong>, elegí el cheque en <strong>«Cheque emitido»</strong>: un cheque respalda un solo pago y su importe tiene que ser el total. Si no hay ninguno cargado, anotá el número del cheque en la referencia: el sistema no tiene una pantalla para cargar cheques emitidos.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>«No hay orígenes de fondos activos.»</strong>: hace falta al menos un origen de fondos en Tesorería. Si podés configurarla, tocá <strong>«Ir a Tesorería»</strong>; si no, pedíselo a un administrador.</li>
+    <li>Si dice que el proveedor no tiene comprobantes con saldo pendiente, primero registrá su factura.</li>
+    <li>Si te equivocaste, el pago no se borra: se anula con un motivo y las facturas vuelven a deber lo que había pagado.</li>
+</ul>

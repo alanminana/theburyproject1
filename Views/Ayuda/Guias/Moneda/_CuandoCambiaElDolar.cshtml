@@ -1,0 +1,44 @@
+@* Guía «Qué pasa con los precios cuando cambia el dólar» (CatalogoAyuda: cuando-cambia-el-dolar). Única fuente del texto. Fuentes:
+   ConfiguracionMoneda/_DolarPrecios («Cuando cambia el dólar» y su diálogo dolar-aplicacion, que pide moneda.configure; «Actualizar los
+   precios al dólar de hoy», que pide moneda.revalue; «Cambios de precios por el dólar»), ConversionMoneda/VistaPrevia_tw (revaluación),
+   ConversionMonetariaService.RevaluarSiCorrespondeAsync (solo con una cotización vigente y distinta de la aplicada; si se bloquea avisa a
+   SuperAdmin) y _CapacidadAuditoria. Solo vale con los precios en dólares. No usa importes de la base. *@
+<p class="lp-lead">Con los precios en dólares, cada precio en pesos se calcula con una cotización. Cuando el dólar cambia, los precios en pesos pueden <strong>esperar a que alguien los revise</strong> o <strong>cambiar solos</strong>. Esto se elige en <strong>«Precios en dólares»</strong>, en la parte <strong>«Cuando cambia el dólar»</strong>. Con los precios en pesos no pasa nada: la elección vale para cuando sigan al dólar.</p>
+
+<h3>Elegir qué pasa con los precios</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Cuando cambia el dólar»</strong>, tocá <strong>«Cambiar»</strong>.</li>
+    <li>En <strong>«¿Qué pasa con los precios?»</strong>, elegí si no cambian hasta que alguien revise los importes y lo confirme, o si cambian solos apenas hay un valor nuevo.</li>
+    <li>Tocá <strong>«Guardar»</strong>. El cambio queda registrado.</li>
+</ol>
+<p>Antes de elegir que cambien solos, mirá <strong>«Datos técnicos»</strong>, al pie de la pantalla: cada cambio de precios guarda el detalle de cada importe, y si el espacio de la base alcanza para menos de un año, lo avisa ahí.</p>
+
+<h3>Actualizar los precios después de revisarlos</h3>
+<ol class="lp-pasos">
+    <li>Cuando el dólar de hoy es distinto del que usan los precios, la pantalla lo muestra: en <strong>«Dólar de hoy»</strong> dice <strong>«Distinto del que usan los precios»</strong>, y abajo aparece <strong>«Actualizar los precios al dólar de hoy»</strong>. Tocalo.</li>
+    <li>Se abre la vista previa <strong>«Aplicar la cotización a los precios»</strong>. En <strong>«Qué se va a hacer»</strong> ves la <strong>«Cotización a usar»</strong> y la <strong>«Aplicada ahora»</strong>. Todavía no cambia nada.</li>
+    <li>Mirá la tabla <strong>«Importes anteriores y resultantes»</strong>: cada precio en pesos se recalcula desde su valor en dólares, que no cambia.</li>
+    <li>Si la cotización no está al día, la vista previa lo avisa y tenés que marcar <strong>«Acepto usar una cotización desactualizada»</strong>.</li>
+    <li>Escribí el motivo, marcá que revisaste la cotización y los importes, y tocá <strong>«Aplicar la cotización»</strong>.</li>
+</ol>
+
+<h3>Si los precios cambian solos</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Cada vez que hay un dólar nuevo, al consultarlo o al cargarlo a mano, el sistema recalcula los precios en pesos sin preguntar.</li>
+    <li>Solo lo hace con una cotización al día: con un dato viejo los precios nunca cambian sin que alguien lo decida.</li>
+    <li>Si algo lo impide, por ejemplo que Mercado Libre esté actualizando los precios solo, los precios quedan como estaban y el SuperAdmin recibe el aviso <strong>«La cotización no se aplicó a los precios»</strong>. El sistema lo vuelve a intentar solo cada pocos minutos, y también se puede hacer desde la vista previa.</li>
+</ul>
+
+<h3>Ver los cambios que se hicieron</h3>
+<p>En <strong>«Cambios de precios por el dólar»</strong>, al pie de <strong>«Precios en dólares»</strong>, cada fila dice cuándo, qué se hizo, con qué dólar, quién y el motivo. En las que hizo el sistema, <strong>«Qué se hizo»</strong> termina en «solo». Con <strong>«Ver importes»</strong> ves cada importe antes y después.</p>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">info</span>
+    <span>Las ventas, las deudas, la caja y los comprobantes no cambian: se recalculan los precios y los costos de ahora en adelante.</span>
+</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Sin el permiso «Configurar» de Moneda no ves <strong>«Cambiar»</strong>; sin «Aplicar cotización a precios», no ves <strong>«Actualizar los precios al dólar de hoy»</strong>. Por defecto los tiene solo el SuperAdmin.</li>
+    <li>Si la vista previa dice <strong>«No se puede ejecutar todavía»</strong>, resolvé primero lo que dice. Por ejemplo, si el dólar de hoy ya es el que usan los precios, no hay nada que actualizar.</li>
+</ul>

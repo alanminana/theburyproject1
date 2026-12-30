@@ -34,7 +34,8 @@
     const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     // Fuera de la capa pero nunca inertes: los <dialog> (el confirmador global se abre encima), lo que no se ve y la región
     // de avisos flotantes (un aviso dentro de algo inerte no se anuncia).
-    const NUNCA_INERTE = 'dialog, script, style, template, link, [aria-live], #avisos-flotantes';
+    // El globo y la capa de un recorrido de ayuda (erp-recorrido.js, Driver.js) tampoco: el recorrido sigue dentro del panel.
+    const NUNCA_INERTE = 'dialog, script, style, template, link, [aria-live], #avisos-flotantes, .driver-popover, .driver-overlay';
 
     // Convierte una respuesta fetch en JSON o en un error con mensaje entendible.
     async function readJson(res) {
@@ -112,6 +113,8 @@
             const first = items[0];
             const last = items[items.length - 1];
             const active = document.activeElement;
+            // En el globo de un recorrido de ayuda, Tab recorre sus botones (los retiene Driver.js).
+            if (active && active.closest && active.closest('.driver-popover')) return;
             if (!elemento.contains(active)) {
                 event.preventDefault();
                 first.focus();
@@ -349,6 +352,8 @@
         // El pedido de cierre se difiere: abrir un <dialog> durante el mismo ESC lo cerraría enseguida.
         document.addEventListener('keydown', event => {
             if (event.key !== 'Escape' || !isOpen()) return;
+            // Durante un recorrido de ayuda, Esc cierra el recorrido y deja el panel abierto con lo escrito.
+            if (document.documentElement.hasAttribute('data-erp-recorrido')) return;
             if (config.alEscape && config.alEscape(event)) return;
             window.setTimeout(requestClose, 0);
         });

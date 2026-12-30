@@ -84,7 +84,7 @@
             @* Sin proveedores cargados el estado vacío ya ofrece la acción: una sola primaria por pantalla. *@
             @if (puedeCrear && !Model.ErrorCarga && (proveedores.Any() || filtroProvActivo || Model.InactivosOcultos > 0))
             {
-                <button type="button" data-proveedor-modal-action="open" data-proveedor-modal="create" class="btn-erp-primary erp-listado__nueva">
+                <button type="button" data-ayuda-ancla="proveedores-nuevo" data-proveedor-modal-action="open" data-proveedor-modal="create" class="btn-erp-primary erp-listado__nueva">
                     <span class="material-symbols-outlined" aria-hidden="true">add</span>
                     Nuevo proveedor
                 </button>

@@ -14,7 +14,6 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PermisoAyuda ClientesEditar = new("clientes", "update"); // la pantalla dice «edit»: es el mismo permiso (PermissionAliasHelper)
         private static readonly PermisoAyuda ClientesEliminar = new("clientes", "delete");
         private static readonly PermisoAyuda ClientesExportar = new("clientes", "export");
-        private static readonly PermisoAyuda ClientesImportar = new("clientes", "importar");
         private static readonly PermisoAyuda ClientesLimites = new("clientes", "managecreditlimits");
         private static readonly PermisoAyuda ClientesBcra = new("clientes", "consultbcra");
         private static readonly PermisoAyuda DocsVer = new("clientes", "viewdocs");
@@ -66,9 +65,31 @@ namespace TheBuryProject.Helpers.Ayuda
             "Cómo cargar y buscar clientes, revisar su crédito, cobrar cuotas, seguir la mora y cargar su documentación.");
 
         // Ninguno empieza en una pantalla que necesita saber de qué cliente o crédito se trata: arrancan en el listado de su pestaña.
-        // El alta de un cliente queda propuesta: su panel (modal-form-base.js) retiene Tab y se cierra con Esc durante el recorrido.
+        // El alta y la modificación usan el panel de modal-form-base.js, que durante un recorrido no se cierra con Esc ni retiene Tab.
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
         [
+            new("clientes-alta", "Dar de alta un cliente", Introduccion, ClienteIndex, [ClientesVer],
+                ["Views/Cliente/Index_tw.cshtml", "Views/Cliente/_ClienteFormPartial.cshtml", "Views/Cliente/_ClienteFormCampos.cshtml"],
+                [
+                    new(Ancla("nuevo"), "Nuevo cliente", "Tocá «Nuevo cliente». Se abre un panel que te pide los datos por pasos.", AccionPaso.Tocar),
+                    new("#form-tabs", "Los pasos",
+                        "Arriba están los pasos del alta, empezando por «Personales». Cada uno muestra si ya está completo."),
+                    new("#t-personal", "Los datos personales",
+                        "Completá el documento, el apellido y el nombre, que están marcados con asterisco, y lo demás que tengas.", AccionPaso.Completar),
+                    new("#cliente-wizard-next", "Seguir",
+                        "Tocá «Siguiente» para pasar al paso que sigue: si falta algo, te lo marca. Con «Anterior» volvés. En el último aparece «Crear cliente». El recorrido termina acá: guardás vos.")
+                ]),
+            new("clientes-modificar", "Modificar los datos de un cliente", Introduccion, ClienteIndex, [ClientesVer],
+                ["Views/Cliente/Index_tw.cshtml", "Views/Cliente/_ClientesResultados.cshtml", "Views/Cliente/_ClienteFormPartial.cshtml",
+                 "Views/Cliente/_ClienteFormCampos.cshtml"],
+                [
+                    new(Ancla("editar"), "Editar", "Buscá al cliente y tocá «Editar» en su fila. Se abre un panel con sus datos.", AccionPaso.Tocar),
+                    new("#form-tabs", "Las pestañas",
+                        "Tocá la pestaña del dato que querés cambiar, por ejemplo «Contacto» para el teléfono. Podés ir y volver entre ellas.",
+                        AccionPaso.Completar),
+                    new(Ancla("guardar-cambios"), "Guardar",
+                        "Cuando termines, tocá «Guardar cambios». El recorrido termina acá: guardás vos.")
+                ]),
             new("clientes-pagar-cuota", "Pagar una cuota", Introduccion, CreditoIndex, [CreditosVer],
                 ["Views/Credito/Index_tw.cshtml", "Views/Credito/_PanelClientePartial.cshtml", "Views/Credito/Details_tw.cshtml",
                  "Views/Credito/PagarCuota_tw.cshtml"],
@@ -129,7 +150,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 "Cargar a una persona nueva, paso por paso, para venderle o darle crédito.",
                 ["nuevo cliente", "alta", "cargar cliente", "crear cliente", "registrar cliente", "dni", "cuil", "cuit", "conyuge", "domicilio", "telefono"],
                 [ClientesCrear], [ClienteIndex, ClienteCreate],
-                Carpeta + "_AltaCliente.cshtml", null, [],
+                Carpeta + "_AltaCliente.cshtml", "clientes-alta", [],
                 ["Views/Cliente/Index_tw.cshtml", "Views/Cliente/_ClienteFormPartial.cshtml", "Views/Cliente/_ClienteFormCampos.cshtml",
                  "wwwroot/js/cliente-modal.js", "Controllers/ClienteController.cs (CreateAjax)", "Services/ClienteService.cs"]),
             new("clientes-buscar-ficha", Clave, "Buscar un cliente y leer su ficha",
@@ -143,7 +164,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 "Corregir o completar los datos personales, de contacto o laborales de un cliente.",
                 ["editar cliente", "modificar cliente", "cambiar datos", "corregir cliente", "cliente activo", "desactivar cliente"],
                 [ClientesEditar], [ClienteIndex, ClienteDetails, ClienteEdit],
-                Carpeta + "_ModificarCliente.cshtml", null, [],
+                Carpeta + "_ModificarCliente.cshtml", "clientes-modificar", [],
                 ["Views/Cliente/Edit_tw.cshtml", "Views/Cliente/_ClienteFormPartial.cshtml", "Views/Cliente/_ClienteFormCampos.cshtml",
                  "Controllers/ClienteController.cs (Edit, EditAjax)", "Services/ClienteService.cs"]),
             new("clientes-revisar-credito", Clave, "Revisar el crédito de un cliente",
@@ -174,12 +195,6 @@ namespace TheBuryProject.Helpers.Ayuda
                 Carpeta + "_ClientesMarcados.cshtml", null, [],
                 ["Views/Cliente/Index_tw.cshtml", "Views/Cliente/_ClientesResultados.cshtml", "wwwroot/js/cliente-index.js",
                  "Controllers/ClienteController.cs (CambiarActividadMarcados, EliminarMarcados)"]),
-            new("clientes-planillas", Clave, "Importar o exportar clientes con una planilla",
-                "Bajar la lista de clientes a Excel o CSV, o cargar y cambiar muchos juntos con una planilla.",
-                ["planilla", "excel", "csv", "importar", "exportar", "subir planilla", "carga masiva", "deshacer planilla"],
-                [ClientesImportar, ClientesExportar], [ClienteIndex],
-                Carpeta + "_Planillas.cshtml", null, [],
-                ["Views/Shared/Components/PlanillasMenu/Default.cshtml", "Views/Shared/_PlanillaPasos.cshtml", "Views/Planillas/LotePlanilla.cshtml"]),
             new("clientes-baja", Clave, "Dar de baja un cliente",
                 "Sacar de la lista a un cliente que no se usa más. No se puede deshacer.",
                 ["baja", "dar de baja", "eliminar cliente", "borrar cliente", "cliente duplicado"],

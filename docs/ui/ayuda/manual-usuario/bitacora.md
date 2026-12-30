@@ -31,17 +31,17 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 - [ ] Evaluación del propietario
 
 **Etapa 3: resto de los módulos** (orden de `cobertura.md`; Usuarios y Seguridad es la Etapa 2)
-- [ ] Para empezar
+- [x] Para empezar (tanda 3, `task/manual-tanda5`: recorrido del menú y del encabezado, y la guía común de planillas)
 - [x] Inicio y elementos de todas las pantallas (tanda 1, `task/manual-tanda3`; queda propuesto el recorrido de «Avisar un problema»)
 - [x] Ventas (tanda 2, `task/manual-tanda4`; quedan propuestos los recorridos del crédito personal y de la devolución)
-- [x] Clientes (tanda 2; quedan propuestos el alta, la modificación y los datos del contrato, por la ventana de `modal-form-base.js`; se rehace o adapta cuando se aplique su rediseño)
+- [x] Clientes (tanda 2; el alta y la modificación, en la tanda 3; queda propuesto el de los datos del contrato; se rehace o adapta cuando se aplique su rediseño)
 - [x] Cajas (tanda 1)
 - [x] Documentos (tanda 1; queda propuesto el recorrido de imprimir y firmar)
-- [ ] Inventario
-- [ ] Proveedores
+- [x] Inventario (tanda 3; quedan propuestos modificar un producto, aumentar precios y agregar unidades)
+- [x] Proveedores (tanda 3; quedan propuestos el del comprobante y el del anticipo)
 - [x] Reportes (tanda 2; sin recorridos: son consultas)
 - [x] Mercado Libre (tanda 2; queda propuesto el del borrador)
-- [ ] Dólar (Moneda)
+- [x] Dólar (Moneda) (tanda 3; sin recorridos de tarea: lo que cambia todos los precios juntos no se recorre)
 - [x] Configuración (tanda 2; quedan propuestos los de medios de pago, crédito personal y documentos)
 - [x] Ingreso y Mi perfil (tanda 2; sin recorridos)
 
@@ -233,3 +233,25 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 - **Pruebas.** Las cuatro clases de Ayuda y las de cada vista tocada, filtradas por nombre (las del cierre: 180 y 89, sin fallas); `Arquitectura|Contract|Convencion`; un filtro amplio de los seis módulos, 8298 correctas y 0 fallas; el harness `e2e-js` completo, 611 de 611.
 - **Sin verificar.** «Registrar una promesa de pago», a partir de «Abrí la ficha»: la base de prueba no tiene clientes en mora. «Convertir una orden en venta», a partir de «Abrí la orden»: no tiene órdenes de Mercado Libre. Hasta ahí, los dos avisan que no encuentran el elemento y terminan bien. Tampoco el lector de pantalla real.
 - **Usabilidad nueva.** En las notas de cada tarea (`etapa3-ventas-notas.md`, `etapa3-clientes-notas.md`, `etapa3-config-notas.md` y `etapa3-reportes-ml-notas.md`) y enlazadas desde `usabilidad.md`.
+
+## 2026-12-30 — Etapa 3, tanda 3: Inventario, Proveedores y compras, Dólar y «Para empezar»
+
+- **Qué se hizo.** Rama `task/manual-tanda5`, desde `main` (c64771aa), con tres ejecutores en paralelo, cada uno en su worktree, y la integración del coordinador.
+  - Inventario (`AyudaInventario.cs`, fuera de `CatalogoAyuda.cs`): 13 guías, ocho nuevas, y 4 recorridos de tarea nuevos: `inventario-cargar-producto`, `inventario-ajustar-stock`, `inventario-crear-lista` y `inventario-simular-lote`. Cada uno termina en el botón de guardar, sin tocarlo. El diálogo «¿Cómo funciona Inventario?» pasa a la lista agrupada y se suma a Cambios por lotes, la ficha y las unidades de un producto.
+  - Proveedores y compras (`AyudaProveedores.cs`): 10 guías, siete nuevas, y 4 recorridos de tarea: `orden-de-compra`, `recibir-mercaderia` y `proveedores-registrar-pago`, más `proveedores-cargar`, del coordinador. Las ayudas viejas de Cuentas por pagar y Tesorería pasan al diálogo de guías y conservan sus ids.
+  - Dólar (`AyudaMoneda.cs`): 6 guías, tres nuevas; el recorrido de pantalla `moneda-cotizaciones`, sin cambios.
+  - «Para empezar»: el recorrido de pantalla `menu-y-encabezado`, que empieza en el centro de ayuda, y la guía común `planillas-importar-exportar`, en los diálogos de Clientes, Proveedores e Inventario. Reemplaza a `clientes-planillas`, que nombraba «Subir planilla» en lugar de «Subir y revisar» (E-6).
+  - Clientes: los recorridos `clientes-alta` y `clientes-modificar`, del coordinador, que estaban propuestos por la ventana de `modal-form-base.js`.
+  - Anclas `data-ayuda-ancla` en las vistas de cada módulo; ningún cambio visual.
+- **Correcciones de la integración.**
+  - Motor y paneles: durante un recorrido, Esc cierra el recorrido y deja abierta la ventana o el panel. `erp-recorrido.js` frena el `cancel` de los `<dialog>`, para que los paneles de Inventario no pregunten «¿Descartar los cambios?». En `modal-form-base.js`, Esc no cierra el panel, Tab no saca el foco del globo, y el globo y su capa no quedan inertes.
+  - Dos guías usaban la clave `precios-en-dolares`, una de Dólar y otra de Inventario; la prueba de claves únicas lo detectó al integrar. La de Inventario pasa a `precios-dolares-por-producto`.
+- **QA en navegador.** Instancia sintética `:5358`, con datos de prueba:
+  - los 13 recorridos de la tanda a 1366 y a 390, sin guardar ni confirmar nada, y el de la pantalla del dólar en sus cuatro vistas. Ningún globo tapa lo que señala;
+  - para probar se crearon en esa base una lista de precios, una factura de proveedor y un origen de fondos, y la orden de prueba se pasó a «Confirmada»;
+  - Esc con el cursor en un campo, en el panel «Nuevo proveedor» y en la ventana «Nuevo producto»: cierra el recorrido y deja el panel abierto con lo escrito, sin preguntar «¿Descartar los cambios?». Tab recorre solo los botones del globo;
+  - las 126 páginas del centro de ayuda abren con su título, y los diálogos de las doce pantallas de la tanda abren a 1366 y a 390 sin desborde;
+  - consola sin errores; solo los reintentos de conexión de las notificaciones mientras se reiniciaba la instancia.
+- **Pruebas.** Las clases de Ayuda, 66 de 66; un filtro amplio de los módulos tocados más `Arquitectura|Contract|Convencion`, 6770 correctas y 0 fallas; el harness `e2e-js` completo, 611 de 611; y contra la instancia, las pruebas E2E de las pantallas tocadas (`cliente-form-validacion`, `cliente-wizard-nuevo`, `cuentas-por-pagar-flujo`, `listas-precios-flujo` y `producto-alta-modal`), 31 de 31.
+- **Sin verificar.** El lector de pantalla real.
+- **Usabilidad nueva.** En las notas de cada tarea (`etapa3-inventario-notas.md`, `etapa3-proveedores-notas.md` y `etapa3-moneda-inicio-notas.md`) y enlazadas desde `usabilidad.md`. Sigue abierto que un recorrido se ofrece aunque el usuario no pueda hacer su primer paso.

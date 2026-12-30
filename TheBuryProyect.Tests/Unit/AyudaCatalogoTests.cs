@@ -15,6 +15,9 @@ public class AyudaCatalogoTests
 {
     private static readonly string Raiz = BuscarRaiz();
 
+    /// <summary>Guías de «Para empezar» que, por explicar algo común a varios listados, piden los permisos de ese algo.</summary>
+    private static readonly HashSet<string> GuiasGeneralesConPermisos = ["planillas-importar-exportar"];
+
     private static string Ruta(string relativa) => Path.Combine(Raiz, relativa.TrimStart('~', '/').Replace('/', Path.DirectorySeparatorChar));
 
     private static ClaimsPrincipal Usuario(params string[] permisos) =>
@@ -40,9 +43,13 @@ public class AyudaCatalogoTests
         {
             Assert.NotNull(CatalogoAyuda.Modulo(guia.Modulo));
             Assert.True(File.Exists(Ruta(guia.Parcial)), $"{guia.Clave}: falta el parcial {guia.Parcial}");
-            // Solo las guías generales van sin permisos (las ve cualquiera con sesión); las de un módulo siempre piden alguno.
-            Assert.True(guia.Modulo == CatalogoAyuda.ModuloGeneral ? guia.Permisos.Count == 0 : guia.Permisos.Count > 0,
-                $"{guia.Clave}: una guía de {guia.Modulo} {(guia.Modulo == CatalogoAyuda.ModuloGeneral ? "no lleva" : "necesita")} permisos");
+            // Solo las guías generales van sin permisos (las ve cualquiera con sesión); las de un módulo siempre piden alguno. La excepción
+            // es una guía general común a varios módulos, que pide los permisos de lo que explica (planillas: quien ve «Importar / Exportar»).
+            var sinPermisos = guia.Modulo == CatalogoAyuda.ModuloGeneral && !GuiasGeneralesConPermisos.Contains(guia.Clave);
+            Assert.True(sinPermisos ? guia.Permisos.Count == 0 : guia.Permisos.Count > 0,
+                $"{guia.Clave}: una guía de {guia.Modulo} {(sinPermisos ? "no lleva" : "necesita")} permisos");
+            Assert.True(!GuiasGeneralesConPermisos.Contains(guia.Clave) || guia.Modulo == CatalogoAyuda.ModuloGeneral,
+                $"{guia.Clave}: la excepción es solo para guías generales");
             Assert.NotEmpty(guia.Pantallas);
             Assert.True(guia.Recorrido is null || CatalogoAyuda.Recorrido(guia.Recorrido) is not null, $"{guia.Clave}: recorrido inexistente");
         }
@@ -140,7 +147,12 @@ public class AyudaCatalogoTests
     [InlineData("Views/ConfiguracionMoneda/_AyudaMoneda.cshtml", "moneda", "ConfiguracionMoneda", "Index")]
     [InlineData("Views/Proveedor/_AyudaProveedores.cshtml", "proveedores", "Proveedor", "Details")]
     [InlineData("Views/OrdenCompra/_AyudaOrdenCompra.cshtml", "proveedores", "OrdenCompra", "Details")]
+    [InlineData("Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml", "proveedores", "CuentaPorPagar", "Index")]
+    [InlineData("Views/Tesoreria/_AyudaTesoreria.cshtml", "proveedores", "Tesoreria", "Index")]
     [InlineData("Views/Catalogo/_AyudaInventario.cshtml", "inventario", "Catalogo", "Index")]
+    [InlineData("Views/Catalogo/_AyudaInventario.cshtml", "inventario", "Producto", "Unidades")]
+    [InlineData("Views/Catalogo/_AyudaInventario.cshtml", "inventario", "CambiosPrecios", "Index")]
+    [InlineData("Views/Catalogo/_AyudaInventario.cshtml", "inventario", "CambiosPrecios", "Simular")]
     [InlineData("Views/Seguridad/_AyudaSeguridad.cshtml", "seguridad", "Seguridad", "Index")]
     [InlineData("Views/Caja/_AyudaCaja.cshtml", "caja", "Caja", "Index")]
     [InlineData("Views/Documento/_AyudaDocumentos.cshtml", "documentos", "Documento", "Index")]
@@ -159,7 +171,8 @@ public class AyudaCatalogoTests
         Assert.NotEmpty(esperadas);
         Assert.Contains("~/Views/Ayuda/_DialogoGuias.cshtml", marcado);
         Assert.True(esperadas.IsSubsetOf(pestanas), $"{dialogo}: faltan las guías {string.Join(", ", esperadas.Except(pestanas))}");
-        Assert.All(pestanas, c => Assert.Equal(modulo, CatalogoAyuda.Guia(c)?.Modulo));
+        // Además de las de su módulo, puede sumar una guía general común a varios listados (la de planillas).
+        Assert.All(pestanas, c => Assert.Contains(CatalogoAyuda.Guia(c)?.Modulo, new[] { modulo, CatalogoAyuda.ModuloGeneral }));
         Assert.DoesNotMatch("<(p|h3|table|ul|ol|section|div)[\\s>]", marcado);
     }
 
@@ -179,17 +192,22 @@ public class AyudaCatalogoTests
     public void ElDialogoDeInventario_MuestraSoloLasGuiasQueElUsuarioPuedeVer()
     {
         var marcado = File.ReadAllText(Ruta("Views/Catalogo/_AyudaInventario.cshtml"));
-        var pestanas = Regex.Matches(marcado, "new\\(\"(?<clave>[a-z0-9-]+)\", \"(?<etiqueta>[^\"]+)\"\\)")
-            .Select(m => new PestanaAyuda(m.Groups["clave"].Value, m.Groups["etiqueta"].Value)).ToList();
-        Assert.Equal(5, pestanas.Count);
+        var pestanas = Regex.Matches(marcado, "new\\(\"(?<clave>[a-z0-9-]+)\", \"(?<etiqueta>[^\"]+)\", \"(?<grupo>[^\"]+)\"\\)")
+            .Select(m => new PestanaAyuda(m.Groups["clave"].Value, m.Groups["etiqueta"].Value, m.Groups["grupo"].Value)).ToList();
+        Assert.Equal(13, pestanas.Count);
+        Assert.Equal(["Productos", "Stock", "Precios"], pestanas.Select(p => p.Grupo).Distinct());
 
         // Un vendedor solo consulta: ve cómo buscar, no cómo cargar, ajustar el stock, atender alertas ni aumentar precios.
         Assert.Equal(["buscar-un-producto"], CatalogoAyuda.GuiasDelDialogo(Usuario("productos.view"), pestanas).Select(x => x.Guia.Clave));
-        // Un repositor ajusta el stock y atiende alertas, pero no carga productos ni cambia precios.
-        Assert.Equal(["buscar-un-producto", "ajustar-stock", "alertas-de-stock"],
+        // Un repositor ajusta el stock y atiende alertas, pero no carga productos ni cambia precios. Ve la guía de planillas porque puede
+        // subir el stock contado con una.
+        Assert.Equal(["buscar-un-producto", "planillas-importar-exportar", "ajustar-stock", "alertas-de-stock"],
             CatalogoAyuda.GuiasDelDialogo(Usuario("productos.view", "movimientos.view", "movimientos.create", "stock.viewalerts"), pestanas).Select(x => x.Guia.Clave));
         Assert.Single(CatalogoAyuda.RecorridosDePantalla(Usuario("productos.view"), "Catalogo", "Index"));
         Assert.Empty(CatalogoAyuda.RecorridosDePantalla(Usuario("movimientos.view"), "Catalogo", "Index"));
+        // El repositor también tiene «Mostrame cómo hacerlo» para ajustar el stock, después del recorrido de la pantalla.
+        Assert.Equal(["inventario-productos", "inventario-ajustar-stock"],
+            CatalogoAyuda.RecorridosDePantalla(Usuario("productos.view", "movimientos.view", "movimientos.create"), "Catalogo", "Index").Select(r => r.Clave));
     }
 
     [Fact]

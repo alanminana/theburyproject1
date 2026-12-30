@@ -1,0 +1,19 @@
+@* Guía «Cargar o cambiar un origen de fondos» (CatalogoAyuda: proveedores-origenes-fondos). Única fuente del texto; también la muestra el
+   diálogo de Tesorería (_AyudaTesoreria). Describe Tesoreria/Index_tw («Orígenes de fondos»: «Nuevo origen de fondos», «Editar» y, sin
+   movimientos, «Eliminar», con tesoreria.configure), Form_tw (nombre, tipo, código, «Opciones avanzadas», «Activo») y
+   TesoreriaService.GuardarOrigenAsync / EliminarOrigenAsync. Solo la ve quien puede configurar Tesorería. No usa importes. *@
+<p class="lp-lead">Un origen de fondos es la cuenta o la caja de la que sale la plata para pagarles a los proveedores: un banco, el efectivo de la administración. Cada pago y cada anticipo dice de qué origen salió.</p>
+
+<ol class="lp-pasos">
+    <li>En Tesorería, en <strong>«Orígenes de fondos»</strong>, tocá <strong>«Nuevo origen de fondos»</strong>.</li>
+    <li>Escribí el <strong>«Nombre»</strong>, elegí el tipo (<strong>«Efectivo»</strong>, <strong>«Cuenta bancaria»</strong> u <strong>«Otro»</strong>) y un <strong>«Código»</strong> corto que no repita otro, como BNA-CC.</li>
+    <li>Tocá <strong>«Guardar»</strong>.</li>
+</ol>
+
+<h3>Cambiarlo o dejar de usarlo</h3>
+<p>Con <strong>«Editar»</strong> lo cambiás; sacale la marca <strong>«Activo»</strong> para que deje de ofrecerse en los pagos y anticipos nuevos. <strong>«Eliminar»</strong> solo aparece en un origen sin movimientos: uno que ya se usó se desactiva y conserva su historia.</p>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">info</span>
+    <span>Sin ningún origen activo no se puede registrar un pago ni un anticipo: el sistema pide decir de dónde sale la plata.</span>
+</p>

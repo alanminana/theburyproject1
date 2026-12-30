@@ -66,7 +66,7 @@
         @switch (principal)
         {
             case AccionOrdenCompra.Recibir:
-                <a class="btn-erp-secondary btn-erp-sm" href="@(detalle)#recibir" aria-label="Recibir mercadería de la orden @Model.Numero">Recibir mercadería</a>
+                <a data-ayuda-ancla="compras-recibir" class="btn-erp-secondary btn-erp-sm" href="@(detalle)#recibir" aria-label="Recibir mercadería de la orden @Model.Numero">Recibir mercadería</a>
                 break;
             case { } accion when OrdenCompraAccionesUi.Destino(accion) is { } destino:
                 var texto = OrdenCompraAccionesUi.Texto(accion);

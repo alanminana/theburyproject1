@@ -69,6 +69,16 @@ Los problemas que encontraron los redactores de la etapa 3 están en su propio a
 - [`etapa3-clientes-notas.md`](etapa3-clientes-notas.md): 4 de Clientes, Créditos y la mora. Uno toca dinero: «Registrar pago» de varias cuotas cobra en el momento, sin vista previa ni confirmación.
 - [`etapa3-config-notas.md`](etapa3-config-notas.md): 5 de Configuración y del ingreso.
 - [`etapa3-reportes-ml-notas.md`](etapa3-reportes-ml-notas.md): 9 de Reportes y Mercado Libre.
+- [`etapa3-inventario-notas.md`](etapa3-inventario-notas.md): 4 de Inventario. El primero (Esc cerraba los paneles de Inventario durante un recorrido) se corrigió en la misma tanda.
+- [`etapa3-proveedores-notas.md`](etapa3-proveedores-notas.md): 1 de Cuentas por pagar (U-nuevo-P1: sin proveedor elegido, «Nuevo comprobante», «Registrar pago» y «Registrar anticipo» lo piden en un formulario aparte) y el del panel de proveedores, que es U-nuevo-3 de Clientes.
+- [`etapa3-moneda-inicio-notas.md`](etapa3-moneda-inicio-notas.md): 4 del Dólar y de las planillas (el mismo paso con dos nombres, jerga en columnas, dos títulos iguales y un nombre de menú viejo).
+
+Corregidos en la tanda de Inventario, Proveedores, Dólar y «Para empezar» (2026-12-30), porque impedían los recorridos:
+
+- U-nuevo-3 de Clientes y su par de Proveedores: durante un recorrido, el panel de `modal-form-base.js` ya no se cierra con Esc, no saca el foco del globo con Tab y no deja inerte el globo. Destrabó los recorridos de alta y modificación de un cliente y el de cargar un proveedor.
+- El 1 de Inventario: el motor (`erp-recorrido.js`) ya no deja pasar el «cancel» de una ventana a sus propios manejadores durante un recorrido, así que Esc cierra solo el recorrido.
+
+Sigue abierto, informado: un recorrido puede ofrecérsele a quien ve la guía y no puede hacer el primer paso (el 2 de Inventario; también «Cargar un proveedor» para quien solo mira). El recorrido no lo encuentra, avisa que puede faltar un permiso y termina. La corrección es que el catálogo admita permisos propios del recorrido.
 
 Cuando uno amplía un U-nn de esta lista, lo dice. Los que se confirman o descartan en la QA de cada tanda se anotan en la bitácora.
 
@@ -83,3 +93,4 @@ Errores de las guías y recorridos: el texto no coincide con la pantalla. E-1 a 
 | E-3 | Recorrido `inventario-productos`, paso «La lista» | «Cada producto tiene «Editar» y «Más».» | La fila muestra «Editar» a quien puede editar y «Ver» a quien no (por ejemplo, el Vendedor); «Más» está siempre | `Helpers/Ayuda/CatalogoAyuda.cs:200`; `Views/Catalogo/_ProductoFila.cshtml:196-207` | Corregido en el piloto (commit 45c58a18; PR pendiente): «Editar» (o «Ver», si solo podés mirarlo) y «Más». Precisión sobre el relevamiento: la fila no tiene «Editar» y «Ver» a la vez |
 | E-4 | Guías `seguridad-crear-rol` y `seguridad-permisos-rol`, y sus recorridos | «Permisos» (el escudo) | En computadora el escudo no muestra texto: su nombre es «Configurar permisos» (`title`). «Permisos» es la etiqueta del celular | `Views/Shared/_SeguridadRolesTab.cshtml:181-183`; corregido en `Helpers/Ayuda/Modulos/AyudaSeguridad.cs`, `Views/Ayuda/Guias/Seguridad/_PermisosRol.cshtml` y `_CrearRol.cshtml` | Corregido en el piloto (PR #475) |
 | E-5 | Guía `tres-monedas` | La fila «En la que ves»: «Cada usuario, con el selector del encabezado.» | El selector «Ver en» se retiró en la PR #473; la guía describía tres monedas y una ya no se elige | `Views/Ayuda/Guias/Moneda/_TresMonedas.cshtml:16`; resumen y palabras clave en `Helpers/Ayuda/CatalogoAyuda.cs` | Corregido en la etapa 3 (tanda de Cajas, Documentos y el Inicio): la guía pasa a «Las monedas de una operación» y conserva su clave |
+| E-6 | Guía `clientes-planillas` | «tocá «Subir planilla»» | El botón de la ventana dice «Subir y revisar» | `Views/Ayuda/Guias/Clientes/_Planillas.cshtml:19`; `Views/Shared/_PlanillaPasos.cshtml` | Corregido en la etapa 3 (tanda de Inventario, Proveedores, Dólar y «Para empezar»): la guía repetía la común `planillas-importar-exportar`, así que se retiró y el diálogo de Clientes muestra la común |

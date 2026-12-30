@@ -1,0 +1,24 @@
+@* Guía «Categorías y marcas» (CatalogoAyuda: categorias-y-marcas). Única fuente del texto; también la muestra el diálogo de Inventario
+   (Catalogo/_AyudaInventario). Describe la pestaña «Categorías y marcas» (NavegacionModulos: vistas «Categorías» y «Marcas», ?tab=categorias y
+   ?tab=marcas), Views/Catalogo/_Categorias y _Marcas («Nueva categoría», «Nueva marca», «Editar», «Más» › «Eliminar…», cada uno con su
+   permiso: categorias.* y marcas.*), _EntidadDialogo (Código y Nombre obligatorios, «Categoría padre» o «Marca padre», «IVA por defecto»,
+   «Control de serie por defecto» en las categorías, «Activa») y catalogo-entidad-modal.js (la confirmación de eliminar: una categoría no se
+   elimina si tiene productos o subcategorías con stock; no se deshace). Los listados viejos Categoria/Index y Marca/Index mandan a Productos
+   (U-21). Importar o exportar con planilla: guía común aparte. No usa importes. *@
+<p class="lp-lead">Las categorías y las marcas ordenan los productos: cada producto lleva una de cada una. Se cargan una vez y después se eligen al cargar el producto.</p>
+
+<h3>Cargar una nueva</h3>
+<ol class="lp-pasos">
+    <li>En Inventario, abrí la pestaña <strong>«Categorías y marcas»</strong> y elegí <strong>«Categorías»</strong> o <strong>«Marcas»</strong>.</li>
+    <li>Tocá <strong>«Nueva categoría»</strong> o <strong>«Nueva marca»</strong>.</li>
+    <li>Escribí el <strong>«Código»</strong> y el <strong>«Nombre»</strong>, que son obligatorios. Si va dentro de otra, elegila en <strong>«Categoría padre»</strong> o <strong>«Marca padre»</strong>.</li>
+    <li>En una categoría también podés elegir el <strong>«IVA por defecto»</strong> y marcar <strong>«Control de serie por defecto»</strong>: los productos nuevos de esa categoría piden número de serie.</li>
+    <li>Tocá el botón de guardar, abajo.</li>
+</ol>
+
+<h3>Cambiar o eliminar</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>«Editar»</strong>, en su fila, abre la misma ventana para cambiar los datos. Sacale la marca <strong>«Activa»</strong> para que deje de ofrecerse, sin perder nada.</li>
+    <li><strong>«Eliminar…»</strong> está en el <strong>«Más»</strong> de su fila. Pide confirmar y no se puede deshacer desde el sistema. Una categoría con productos o subcategorías con stock no se elimina.</li>
+</ul>
+<p class="lp-nota">Cada acción aparece solo si tu usuario la puede hacer. Si una categoría o una marca dejó de usarse, desactivala en lugar de eliminarla.</p>

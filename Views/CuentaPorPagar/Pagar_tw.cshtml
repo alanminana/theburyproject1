@@ -93,7 +93,7 @@
             <input type="hidden" id="Monto" name="Monto" value="@(d.Monto > 0 ? d.Monto.ToString(inv) : "")" data-cxp-monto-pago />
 
             <div class="grid gap-4 xl:grid-cols-3 xl:items-start">
-                <div class="min-w-0 xl:col-span-2">
+                <div data-ayuda-ancla="proveedores-pago-facturas" class="min-w-0 xl:col-span-2">
                     <partial name="_CxpImputacion" model='new ImputacionTablaViewModel
                     {
                         Pendientes = filas,
@@ -107,7 +107,7 @@
                 <section class="erp-seccion" aria-labelledby="cxp-pago-como">
                     <h2 id="cxp-pago-como" class="erp-seccion__titulo">Cómo pagás</h2>
                     <div class="grid gap-4">
-                        <fieldset class="erp-campo">
+                        <fieldset data-ayuda-ancla="proveedores-pago-medio" class="erp-campo">
                             <legend class="erp-campo__etiqueta mb-2">Medio</legend>
                             <div class="grid gap-x-4 sm:grid-cols-2">
                                 @foreach (var m in Enum.GetValues<MedioPagoProveedor>())
@@ -142,7 +142,7 @@
                             }
                         </div>
 
-                        <div class="erp-campo">
+                        <div data-ayuda-ancla="proveedores-pago-origen" class="erp-campo">
                             <label for="OrigenFondosId">Origen de los fondos</label>
                             <select id="OrigenFondosId" name="OrigenFondosId" required aria-describedby="cxp-pago-origen-ayuda" class="select-erp">
                                 <option value="">Elegí un origen…</option>
@@ -154,7 +154,7 @@
                             <p id="cxp-pago-origen-ayuda" class="erp-campo__ayuda">La cuenta o caja de Tesorería de la que sale el dinero.</p>
                         </div>
 
-                        <div class="erp-campos">
+                        <div data-ayuda-ancla="proveedores-pago-fecha" class="erp-campos">
                             <div class="erp-campo">
                                 <label for="Fecha">Fecha del pago</label>
                                 <input id="Fecha" name="Fecha" type="date" required class="input-erp"
@@ -176,7 +176,7 @@
                 </section>
             </div>
 
-            <div class="erp-barra-accion">
+            <div data-ayuda-ancla="proveedores-pago-registrar" class="erp-barra-accion">
                 <p class="erp-total" role="status" aria-live="polite" data-cxp-resumen>
                     <span class="erp-total__etiqueta">Total del pago</span>
                     <strong class="erp-total__importe" data-cxp-total>@CuentaPorPagarUiHelper.Moneda(totalInicial)</strong>

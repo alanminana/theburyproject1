@@ -1,0 +1,41 @@
+@* Guía «Crear y usar una lista de precios» (CatalogoAyuda: listas-de-precios). Única fuente del texto: la muestran el diálogo de Inventario
+   (Catalogo/_AyudaInventario) y la pestaña «Lo básico» de la ayuda de Listas de precios (ListaPrecio/_ListaPrecioAyuda), que reemplaza.
+   Describe Views/ListaPrecio/Index_tw («Nueva lista», «Precios», «Editar», «Más» › «Dar de baja…» con su confirmación: la lista deja de usarse y
+   conserva sus precios), Form_tw («Nombre» y «Código» obligatorios, «Activa», «Lista predeterminada (la usan Venta y Cotización)», margen y
+   recargo para el sugerido, «Opciones avanzadas», «Crear lista» o «Guardar cambios»), Precios_tw («Fijar precio», «Historial»; la planilla de
+   la lista es de la guía común de planillas) y FijarPrecio_tw («Precio de venta (con IVA)», «Motivo o notas (opcional)», rechazo por debajo del margen mínimo). Permisos de
+   ListaPrecioController: precios.view para ver, create/update/delete para la lista y apply para fijar. Recorrido de tarea:
+   inventario-crear-lista. No usa importes. *@
+<p class="lp-lead">Una lista guarda <strong>un precio de venta por producto</strong>, aparte del precio base de Inventario. Venta y Cotización usan la lista predeterminada.</p>
+
+<h3>Crear una lista</h3>
+<ol class="lp-pasos">
+    <li>En Inventario, abrí <strong>«Listas de precios»</strong> y tocá <strong>«Nueva lista»</strong>.</li>
+    <li>Escribí el <strong>«Nombre»</strong> y el <strong>«Código»</strong>.</li>
+    <li>Si querés que Venta y Cotización usen esta lista, marcá <strong>«Lista predeterminada (la usan Venta y Cotización)»</strong>. Hay una sola predeterminada: al marcar otra, esta deja de serlo.</li>
+    <li>El <strong>«Margen sobre costo (%)»</strong> y el <strong>«Recargo (%)»</strong> sirven para calcular un precio sugerido. En <strong>«Opciones avanzadas»</strong> están el margen mínimo, el redondeo y otros datos.</li>
+    <li>Tocá <strong>«Crear lista»</strong>.</li>
+</ol>
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Una lista con margen 30 % no sube ningún precio por sí sola.</strong> El sugerido es un cálculo en pantalla: recién se cobra cuando lo fijás.</span>
+</p>
+
+<h3>Fijar el precio de un producto</h3>
+<ol class="lp-pasos">
+    <li>En la lista, tocá <strong>«Precios»</strong>. Ves cada producto con su costo, el precio de la lista y el sugerido. Si son muchos, buscalo con <strong>«Buscar»</strong>.</li>
+    <li>Tocá <strong>«Fijar precio»</strong> en su fila.</li>
+    <li>Escribí el <strong>«Precio de venta (con IVA)»</strong> y, si querés, un motivo. Tocá <strong>«Fijar precio»</strong>. Rige desde ese momento.</li>
+</ol>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Si la lista tiene margen mínimo, no acepta un precio que quede por debajo y te lo avisa al fijarlo.</li>
+    <li><strong>«Historial»</strong> muestra los precios que tuvo ese producto en la lista, con quién los cambió. Con <strong>«Exportar Excel»</strong> te lo llevás en una planilla.</li>
+    <li>Para cambiar muchos precios de la lista juntos, usá <strong>«Cambios por lotes»</strong>.</li>
+</ul>
+
+<h3>Cambiar o dar de baja una lista</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>«Editar»</strong>, en su fila, cambia los datos. Cambiar el margen o el recargo cambia solo el sugerido, no los precios ya fijados.</li>
+    <li><strong>«Dar de baja…»</strong> está en el <strong>«Más»</strong> de su fila. La lista deja de poder usarse; sus precios y su historial se conservan.</li>
+</ul>
+<p class="lp-nota">Ver las listas, crearlas, cambiarlas, darlas de baja y fijar precios piden permisos distintos. Cada botón aparece solo si tu usuario lo puede usar.</p>

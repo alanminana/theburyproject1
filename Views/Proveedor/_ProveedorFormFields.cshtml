@@ -10,7 +10,7 @@
 
 <p class="prov-obligatorios">Los campos con <span aria-hidden="true">*</span><span class="sr-only">asterisco</span> son obligatorios.</p>
 
-<div class="erp-campos">
+<div class="erp-campos" data-ayuda-ancla="proveedores-datos">
     <div class="erp-campo erp-campo--ancho prov-field">
         <label for="@(p)-RazonSocial">Razón social <span class="prov-requerido" aria-hidden="true">*</span></label>
         <input type="text" name="RazonSocial" id="@(p)-RazonSocial" maxlength="200" autocomplete="off"
@@ -40,7 +40,7 @@
     </div>
 </div>
 
-<div class="erp-seccion erp-plegables prov-plegables">
+<div class="erp-seccion erp-plegables prov-plegables" data-ayuda-ancla="proveedores-mas-datos">
     <details data-prov-plegable="direccion">
         <summary>Dirección <span class="erp-seccion__resumen" data-prov-resumen></span></summary>
         <div class="erp-seccion__cuerpo">
