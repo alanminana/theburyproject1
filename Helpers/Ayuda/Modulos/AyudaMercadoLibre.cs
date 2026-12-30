@@ -55,7 +55,10 @@ namespace TheBuryProject.Helpers.Ayuda
             [Vistas + "Configuracion.cshtml", Vistas + "_MlModoOperacion.cshtml", Vistas + "_MlVolverSimulacion.cshtml", Vistas + "ModoReal.cshtml"];
 
         // La conexión no tiene nada que abrir sin enviar: se llega desde el panel por su pestaña.
-        private static readonly PasoRecorrido IrAConexion = new("#tabs", "Conexión", "Tocá «Conexión», arriba.", AccionPaso.Tocar, Navega: true);
+        // El ancla está en las dos pestañas de la derecha (se arman en el mismo foreach); el motor resalta la primera visible, «Conexión»,
+        // que se muestra siempre.
+        private static readonly PasoRecorrido IrAConexion = new(Ancla("pestana-conexion"), "Conexión", "Tocá «Conexión», arriba.",
+            AccionPaso.Tocar, Navega: true);
         private static readonly PasoRecorrido CuentaConectada = new(Ancla("cuenta"), "La cuenta",
             "Acá ves la cuenta conectada y cómo salió la última prueba de conexión.", Pantalla: Conexion);
         private static readonly PasoRecorrido AbrirPublicacion = new(Ancla("abrir-publicacion"), "Abrí la publicación",

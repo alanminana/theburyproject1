@@ -75,9 +75,9 @@ namespace TheBuryProject.Helpers.Ayuda
 
         // Medios de pago: cada alta o cambio se hace en una ventana <dialog>; el motor no deja que Esc la cierre mientras corre el recorrido.
         private static readonly PasoRecorrido ElegirMedio = new(Ancla("medios-lista"), "El medio",
-            "Tocá a la izquierda el medio de pago que querés cambiar.", AccionPaso.Tocar, Navega: true);
+            "Tocá a la izquierda el medio de pago que querés cambiar, como «Tarjeta de crédito».", AccionPaso.Tocar, Navega: true);
         private static readonly PasoRecorrido ElegirMedioConTarjetas = new(Ancla("medios-lista"), "El medio",
-            "Tocá a la izquierda el medio que lleva tarjetas, como la tarjeta de crédito o la de débito.", AccionPaso.Tocar, Navega: true);
+            "Tocá a la izquierda el medio que lleva tarjetas, como «Tarjeta de crédito».", AccionPaso.Tocar, Navega: true);
         private static readonly PasoRecorrido AbrirGrupo = new(Ancla("medios-grupo"), "La tarjeta",
             "Si la tarjeta está cerrada, tocala para ver sus cuotas.", AccionPaso.Completar);
         private static readonly PasoRecorrido EditarPlan = new(Ancla("medios-editar-plan"), "Editar",

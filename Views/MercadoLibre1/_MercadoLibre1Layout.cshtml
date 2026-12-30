@@ -83,7 +83,7 @@
             <span class="tab-sep" aria-hidden="true"></span>
             @foreach (var n in utilNav.Where(x => x.Show))
             {
-                <a asp-action="@n.Action" class="@LinkClass("tab util", n.Id)" aria-current="@(active == n.Id ? "page" : null)">@Html.Raw(Svg(n.Icon))@n.Label</a>
+                <a asp-action="@n.Action" class="@LinkClass("tab util", n.Id)" data-ayuda-ancla="mercadolibre-pestana-conexion" aria-current="@(active == n.Id ? "page" : null)">@Html.Raw(Svg(n.Icon))@n.Label</a>
             }
         </div>
     </nav>
