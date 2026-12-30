@@ -13,7 +13,7 @@
 @if (tarjetas.Count + planes.Count > 0)
 {
     <details class="erp-seccion" id="medios-quitados" open="@(ViewData["Abierto"] is true)">
-        <summary>Quitado <span class="erp-seccion__resumen">@resumen</span></summary>
+        <summary data-ayuda-ancla="configuracion-medios-quitados">Quitado <span class="erp-seccion__resumen">@resumen</span></summary>
         <div class="erp-seccion__cuerpo">
             <p class="medios__nota">No se ofrece en ventas nuevas.</p>
             <ul class="cfg-reglas">

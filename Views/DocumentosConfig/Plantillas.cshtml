@@ -125,8 +125,8 @@
                                     </td>
                                 }
                                 <td class="doc-acciones">
-                                    <a class="btn-erp-secondary btn-erp-sm" asp-action="PlantillaEdit" asp-route-id="@p.Id" aria-label="Editar @p.Nombre">Editar</a>
-                                    <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="doc-plantilla-@p.Id" aria-label="Más acciones de @p.Nombre">
+                                    <a class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-doc-plantilla-editar" asp-action="PlantillaEdit" asp-route-id="@p.Id" aria-label="Editar @p.Nombre">Editar</a>
+                                    <button type="button" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="configuracion-doc-plantilla-mas" popovertarget="doc-plantilla-@p.Id" aria-label="Más acciones de @p.Nombre">
                                         Más
                                         <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                                     </button>
@@ -139,7 +139,7 @@
                                                   data-confirm-title="Desactivar «@p.Nombre»" data-confirm-label="Desactivar" data-confirm-message="@DocumentosConfigUi.AlDesactivar(p.Nombre, suyas)">
                                                 <input type="hidden" name="id" value="@p.Id" />
                                                 <input type="hidden" name="activa" value="false" />
-                                                <button type="submit" class="erp-menu__item erp-menu__item--danger">Desactivar</button>
+                                                <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="configuracion-doc-plantilla-activa">Desactivar</button>
                                             </form>
                                         }
                                         else
@@ -147,7 +147,7 @@
                                             <form method="post" asp-action="PlantillaActivar" data-prevent-double-submit>
                                                 <input type="hidden" name="id" value="@p.Id" />
                                                 <input type="hidden" name="activa" value="true" />
-                                                <button type="submit" class="erp-menu__item">Activar</button>
+                                                <button type="submit" class="erp-menu__item" data-ayuda-ancla="configuracion-doc-plantilla-activa">Activar</button>
                                             </form>
                                         }
                                     </div>

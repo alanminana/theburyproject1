@@ -37,7 +37,7 @@
     <div class="filters">
         <a asp-action="Listings" class="@FChip("")" aria-current="@(FChip("") == "fchip on" ? "page" : null)">Todas <span class="cnt">@resumen.Total</span></a>
         <a data-ayuda-ancla="mercadolibre-vinculadas" asp-action="Listings" asp-route-filtro="vinculadas" class="@FChip("vinculadas")" aria-current="@(FChip("vinculadas") == "fchip on" ? "page" : null)">Vinculadas <span class="cnt">@resumen.Vinculadas</span></a>
-        <a asp-action="Listings" asp-route-filtro="sin-vincular" class="@FChip("sin-vincular")" aria-current="@(FChip("sin-vincular") == "fchip on" ? "page" : null)">Sin vincular <span class="cnt">@resumen.SinVincular</span></a>
+        <a data-ayuda-ancla="mercadolibre-sin-vincular" asp-action="Listings" asp-route-filtro="sin-vincular" class="@FChip("sin-vincular")" aria-current="@(FChip("sin-vincular") == "fchip on" ? "page" : null)">Sin vincular <span class="cnt">@resumen.SinVincular</span></a>
         <a asp-action="Listings" asp-route-filtro="con-variaciones" class="@FChip("con-variaciones")" aria-current="@(FChip("con-variaciones") == "fchip on" ? "page" : null)">Con variaciones <span class="cnt">@resumen.ConVariaciones</span></a>
         <a asp-action="Listings" asp-route-filtro="con-error" class="fchip bad-f@(filtro == "con-error" ? " on" : "")"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4M12 16h.01"></path></svg>Con error</a>
         @if (canSync)
@@ -99,7 +99,7 @@
                             </td>
                             <td>
                                 <div class="prod">
-                                    <a class="pt" asp-action="Listing" asp-route-id="@listing.Id" style="text-decoration:none;color:inherit" title="@listing.Titulo">@listing.Titulo</a>
+                                    <a class="pt" data-ayuda-ancla="mercadolibre-abrir-publicacion" asp-action="Listing" asp-route-id="@listing.Id" style="text-decoration:none;color:inherit" title="@listing.Titulo">@listing.Titulo</a>
                                     <span class="pm">@listing.ItemId@(listing.TieneVariaciones ? $" · {listing.CantidadVariaciones} variaciones" : "")</span>
                                 </div>
                             </td>
@@ -135,7 +135,7 @@
                                 }
                                 else if (listing.ProductoSugeridoId.HasValue && canLink)
                                 {
-                                    <form asp-action="Vincular" method="post" data-prevent-double-submit class="inlineform">
+                                    <form data-ayuda-ancla="mercadolibre-vincular" asp-action="Vincular" method="post" data-prevent-double-submit class="inlineform">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="listingId" value="@listing.Id" />
                                         <input type="hidden" name="productoId" value="@listing.ProductoSugeridoId" />
@@ -154,7 +154,7 @@
                                 else
                                 {
                                     <div class="inlineform">
-                                        <form asp-action="Vincular" method="post" data-prevent-double-submit data-ml-producto-form class="inlineform ml-listing-link-form" data-listing-id="@listing.Id">
+                                        <form data-ayuda-ancla="mercadolibre-vincular" asp-action="Vincular" method="post" data-prevent-double-submit data-ml-producto-form class="inlineform ml-listing-link-form" data-listing-id="@listing.Id">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="listingId" value="@listing.Id" />
                                             <input type="hidden" name="productoId" value="" class="ml-producto-id" />
@@ -164,7 +164,7 @@
                                         </form>
                                         @if (canLink)
                                         {
-                                            <a asp-action="ListingCrearProducto" asp-route-id="@listing.Id" class="btn sm ghost" title="Crear producto interno y vincularlo">Crear producto</a>
+                                            <a data-ayuda-ancla="mercadolibre-crear-producto" asp-action="ListingCrearProducto" asp-route-id="@listing.Id" class="btn sm ghost" title="Crear producto interno y vincularlo">Crear producto</a>
                                         }
                                     </div>
                                 }
@@ -178,7 +178,7 @@
                                     <a asp-action="Listing" asp-route-id="@listing.Id" class="iconbtn" title="Abrir detalle" aria-label="Abrir detalle de @listing.ItemId"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4 12.5-12.5z"></path></svg></a>
                                     @if (listing.Vinculada && canLink)
                                     {
-                                        <button type="button" class="iconbtn danger" title="Desvincular producto" aria-label="Desvincular @listing.ItemId" data-action="submit-closest-form" data-closest="tr" data-form=".ml-unlink-form"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17H7a5 5 0 0 1 0-10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8M4 4l16 16"></path></svg></button>
+                                        <button data-ayuda-ancla="mercadolibre-desvincular" type="button" class="iconbtn danger" title="Desvincular producto" aria-label="Desvincular @listing.ItemId" data-action="submit-closest-form" data-closest="tr" data-form=".ml-unlink-form"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 17H7a5 5 0 0 1 0-10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8M4 4l16 16"></path></svg></button>
                                         <form asp-action="Desvincular" method="post" class="ml-unlink-form" data-prevent-double-submit data-confirm="¿Desvincular esta publicación del producto?" style="display:none">
                                             @Html.AntiForgeryToken()
                                             <input type="hidden" name="listingId" value="@listing.Id" />

@@ -35,7 +35,7 @@ else
                 @foreach (var batch in Model)
                 {
                     <tr>
-                        <td><a class="pt" asp-action="Aumento" asp-route-id="@batch.Id" style="color:inherit;font-weight:600;text-decoration:none">@batch.Nombre</a></td>
+                        <td><a class="pt" data-ayuda-ancla="mercadolibre-abrir-lote" asp-action="Aumento" asp-route-id="@batch.Id" style="color:inherit;font-weight:600;text-decoration:none">@batch.Nombre</a></td>
                         <td style="color:var(--muted)">@(batch.Origen == MercadoLibrePriceBatchOrigen.DesdePrecioErp ? "Precio ERP" : "Precio ML")</td>
                         <td class="num" style="color:var(--amber)">@batch.ValorAjustePorcentaje.ToString("+0.##;-0.##;0")%</td>
                         <td class="num">@batch.CantidadItems</td>

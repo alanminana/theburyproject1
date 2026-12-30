@@ -39,7 +39,7 @@
         }
         @if (Model.EstadoInterno == MercadoLibreOrderEstadoInterno.Importada && Model.VentaId is null)
         {
-            <form asp-action="OrdenIgnorar" method="post" data-prevent-double-submit data-confirm="¿Marcar esta orden como ignorada?">
+            <form data-ayuda-ancla="mercadolibre-orden-ignorar" asp-action="OrdenIgnorar" method="post" data-prevent-double-submit data-confirm="¿Marcar esta orden como ignorada?">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" value="@Model.Id" />
                 <button type="submit" class="btn ghost"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M15 9l-6 6M9 9l6 6"></path></svg>Ignorar</button>
@@ -83,7 +83,7 @@
             </table>
         </div>
 
-        <div class="card"><div class="cardpad">
+        <div class="card" data-ayuda-ancla="mercadolibre-orden-envio"><div class="cardpad">
             <div class="subsec" style="cursor:default"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 7h13v9H1zM14 10h4l3 3v3h-7"></path></svg>Envío</div>
             <div class="strip" style="margin:0;border-radius:11px">
                 <div class="cell"><span class="lbl">Estado</span>
@@ -135,7 +135,7 @@
             @{
                 var confirmMensaje = mensajeEsSimulado ? null : "Enviar este mensaje REAL a Mercado Libre? Es visible para el comprador.";
             }
-            <form asp-action="MensajeResponder" method="post" data-prevent-double-submit data-confirm="@confirmMensaje">
+            <form data-ayuda-ancla="mercadolibre-orden-mensaje" asp-action="MensajeResponder" method="post" data-prevent-double-submit data-confirm="@confirmMensaje">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="orderId" value="@Model.Id" />
                 @if (!mensajeEsSimulado)
@@ -188,7 +188,7 @@
         <div class="railcard"><div class="rh">Reclamos @if (Model.DevolucionEstado == MercadoLibreDevolucionEstado.Ninguna && !Model.TieneClaimPendiente) {<span class="chip ok"><span class="dot"></span>Ninguno</span>} else {<span class="chip warn"><span class="dot"></span>Pendiente</span>}</div><div class="rb">
             @if (Model.DevolucionEstado == MercadoLibreDevolucionEstado.PendienteRevision)
             {
-                <form asp-action="OrdenDevolucion" method="post" data-prevent-double-submit data-confirm="¿Confirmar la decisión sobre esta devolución?">
+                <form data-ayuda-ancla="mercadolibre-orden-devolucion" asp-action="OrdenDevolucion" method="post" data-prevent-double-submit data-confirm="¿Confirmar la decisión sobre esta devolución?">
                     @Html.AntiForgeryToken()
                     <input type="hidden" name="id" value="@Model.Id" />
                     <div class="field"><label for="decision">Decisión de devolución</label>

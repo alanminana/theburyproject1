@@ -30,7 +30,7 @@
     }
 </div>
 
-<form asp-action="ListingCrearProducto" method="post" data-prevent-double-submit>
+<form data-ayuda-ancla="mercadolibre-crear-producto-datos" asp-action="ListingCrearProducto" method="post" data-prevent-double-submit>
     @Html.AntiForgeryToken()
     <input type="hidden" asp-for="ListingId" />
     <input type="hidden" asp-for="ListingItemId" />
@@ -73,7 +73,7 @@
         </div></div>
     </div>
 
-    <div class="pageacts">
+    <div class="pageacts" data-ayuda-ancla="mercadolibre-crear-producto-guardar">
         <a asp-action="Listings" class="btn ghost">Cancelar</a>
         <button type="submit" class="btn primary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"></rect><path d="M12 8v8M8 12h8"></path></svg>Crear producto y vincular</button>
     </div>

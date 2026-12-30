@@ -169,7 +169,7 @@ else
                 </div>
             </div>
 
-            <div class="formfoot">
+            <div class="formfoot" data-ayuda-ancla="mercadolibre-activar">
                 @if (Model.HayBloqueos)
                 {
                     <span class="ml-modo-bloqueo" id="ml-modo-bloqueo">No se puede activar: falta cumplir @string.Join(", ", Model.Prerrequisitos.Where(p => !p.Cumplida).Select(p => p.Codigo)).</span>

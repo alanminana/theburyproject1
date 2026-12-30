@@ -57,8 +57,8 @@
                             }
                         </div>
                         <div class="doc-acciones">
-                            <a class="btn-erp-secondary btn-erp-sm" asp-action="ReglaEdit" asp-route-id="@r.Id" aria-label="Editar la regla @r.Nombre">Editar</a>
-                            <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="doc-regla-@r.Id" aria-label="Más acciones de la regla @r.Nombre">
+                            <a class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-doc-regla-editar" asp-action="ReglaEdit" asp-route-id="@r.Id" aria-label="Editar la regla @r.Nombre">Editar</a>
+                            <button type="button" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="configuracion-doc-regla-mas" popovertarget="doc-regla-@r.Id" aria-label="Más acciones de la regla @r.Nombre">
                                 Más
                                 <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                             </button>
@@ -74,7 +74,7 @@
                                           data-confirm-title="Desactivar la regla" data-confirm-label="Desactivar" data-confirm-message="@DocumentosConfigUi.AlQuitarRegla(r, Model)">
                                         <input type="hidden" name="id" value="@r.Id" />
                                         <input type="hidden" name="activa" value="false" />
-                                        <button type="submit" class="erp-menu__item">Desactivar</button>
+                                        <button type="submit" class="erp-menu__item" data-ayuda-ancla="configuracion-doc-regla-activa">Desactivar</button>
                                     </form>
                                 }
                                 else
@@ -82,14 +82,14 @@
                                     <form method="post" asp-action="ReglaActivar" data-prevent-double-submit>
                                         <input type="hidden" name="id" value="@r.Id" />
                                         <input type="hidden" name="activa" value="true" />
-                                        <button type="submit" class="erp-menu__item">Activar</button>
+                                        <button type="submit" class="erp-menu__item" data-ayuda-ancla="configuracion-doc-regla-activa">Activar</button>
                                     </form>
                                 }
                                 <hr />
                                 <form method="post" asp-action="ReglaEliminar" data-prevent-double-submit
                                       data-confirm-title="Eliminar la regla" data-confirm-label="Eliminar" data-confirm-message="No se puede deshacer. @DocumentosConfigUi.AlQuitarRegla(r, Model)">
                                     <input type="hidden" name="id" value="@r.Id" />
-                                    <button type="submit" class="erp-menu__item erp-menu__item--danger">Eliminar</button>
+                                    <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="configuracion-doc-regla-eliminar">Eliminar</button>
                                 </form>
                             </div>
                         </div>

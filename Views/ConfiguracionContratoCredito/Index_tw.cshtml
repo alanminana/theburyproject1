@@ -131,7 +131,7 @@
 
         <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <div class="space-y-6 lg:col-span-2">
-                <section class="card-erp-panel-padded" aria-labelledby="cc-vendedor">
+                <section class="card-erp-panel-padded" data-ayuda-ancla="configuracion-contrato-vendedor" aria-labelledby="cc-vendedor">
                     <div class="pl-sec-head">
                         <div class="pl-sec-ic"><span class="material-symbols-outlined" aria-hidden="true">storefront</span></div>
                         <h2 class="pl-sec-title" id="cc-vendedor">Datos del vendedor</h2>
@@ -187,7 +187,7 @@
                     </div>
                 </section>
 
-                <section class="card-erp-panel-padded" aria-labelledby="cc-condiciones">
+                <section class="card-erp-panel-padded" data-ayuda-ancla="configuracion-contrato-condiciones" aria-labelledby="cc-condiciones">
                     <div class="pl-sec-head">
                         <div class="pl-sec-ic"><span class="material-symbols-outlined" aria-hidden="true">gavel</span></div>
                         <h2 class="pl-sec-title" id="cc-condiciones">Condiciones y vigencia</h2>
@@ -213,7 +213,7 @@
                     </div>
                 </section>
 
-                <section class="card-erp-panel-padded" aria-labelledby="cc-textos">
+                <section class="card-erp-panel-padded" data-ayuda-ancla="configuracion-contrato-textos" aria-labelledby="cc-textos">
                     <div class="pl-sec-head">
                         <div class="pl-sec-ic"><span class="material-symbols-outlined" aria-hidden="true">article</span></div>
                         <h2 class="pl-sec-title" id="cc-textos">Textos legales</h2>
@@ -249,7 +249,7 @@
             </aside>
         </div>
 
-        <div class="pl-form-actions">
+        <div class="pl-form-actions" data-ayuda-ancla="configuracion-contrato-acciones">
             <a href="@volverHref" class="btn-erp-ghost no-underline">@(puedeEditar ? "Cancelar" : "Volver")</a>
             @if (puedeEditar)
             {
