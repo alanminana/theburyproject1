@@ -90,7 +90,7 @@
     else
     {
         <div class="erp-listado__barra erp-listado__barra--filtros">
-            <nav class="erp-filtros-rapidos" aria-label="Estado de los proveedores">
+            <nav class="erp-filtros-rapidos" data-ayuda-ancla="proveedores-estados" aria-label="Estado de los proveedores">
                 @foreach (var r in rapidos)
                 {
                     <a href="@Enlace(("estado", r.Estado == EstadoActividadListado.Activos ? null : r.Estado))" aria-current="@(Model.EstadoEfectivo == r.Estado ? "true" : null)">
@@ -186,10 +186,10 @@
                                     <span class="badge-erp @(p.Activo ? "badge-erp-success" : "badge-erp-neutral")">@(p.Activo ? "Activo" : "Inactivo")</span>
                                 </td>
                                 <td class="erp-listado__acciones">
-                                    <a class="btn-erp-secondary btn-erp-sm" href="@detalle" aria-label="Ver proveedor @p.RazonSocial">Ver</a>
+                                    <a class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="proveedores-ver" href="@detalle" aria-label="Ver proveedor @p.RazonSocial">Ver</a>
                                     @if (puedeEditar || puedeEliminar)
                                     {
-                                        <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="@menu" aria-label="Más acciones de @p.RazonSocial">
+                                        <button type="button" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="proveedores-mas" popovertarget="@menu" aria-label="Más acciones de @p.RazonSocial">
                                             Más
                                             <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                                         </button>
@@ -197,7 +197,7 @@
                                             <p class="erp-menu__titulo">@p.RazonSocial</p>
                                             @if (puedeEditar)
                                             {
-                                                <button type="button" class="erp-menu__item" data-proveedor-modal-action="open" data-proveedor-modal="edit" data-proveedor-id="@p.Id">
+                                                <button type="button" class="erp-menu__item" data-proveedor-modal-action="open" data-proveedor-modal="edit" data-proveedor-id="@p.Id" data-ayuda-ancla="proveedores-editar">
                                                     <span class="material-symbols-outlined" aria-hidden="true">edit</span>
                                                     Editar proveedor
                                                 </button>
@@ -210,7 +210,7 @@
                                                 }
                                                 <form asp-action="Delete" asp-route-id="@p.Id" method="post" data-proveedor-delete-form data-proveedor-name="@p.RazonSocial" data-confirm="Se da de baja a «@p.RazonSocial». No se puede si tiene órdenes de compra, cheques vigentes o saldo en la cuenta corriente." data-confirm-title="Eliminar proveedor" data-confirm-label="Eliminar" data-prevent-double-submit>
                                                     @Html.AntiForgeryToken()
-                                                    <button type="submit" class="erp-menu__item erp-menu__item--danger">
+                                                    <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="proveedores-eliminar">
                                                         <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                                                         Eliminar proveedor
                                                     </button>

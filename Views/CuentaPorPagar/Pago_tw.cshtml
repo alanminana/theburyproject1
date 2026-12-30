@@ -96,7 +96,7 @@
 
     @if (puedeAnular && !Model.Anulado)
     {
-        <section class="erp-seccion" aria-labelledby="cxp-pago-anular-titulo">
+        <section class="erp-seccion" data-ayuda-ancla="proveedores-pago-anular" aria-labelledby="cxp-pago-anular-titulo">
             <h2 id="cxp-pago-anular-titulo" class="erp-seccion__titulo">Anular el pago</h2>
             <partial name="_CxpAnular" model='new AnulacionCxpViewModel("AnularPago", Model.Id, "Anular pago", "Contra-registro: el pago queda como historia, deja de contar para los saldos y se restituye lo imputado.")' />
         </section>

@@ -19,7 +19,7 @@
 }
 <tr>
     <td data-col="numero">
-        <a class="erp-listado__numero" href="@detalle">@Model.Numero</a>
+        <a class="erp-listado__numero" data-ayuda-ancla="compras-numero" href="@detalle">@Model.Numero</a>
         <span class="erp-listado__dato erp-listado__solo-tablet">Emitida @Model.FechaEmision.ToString("dd/MM/yyyy")</span>
     </td>
     <td data-col="fecha">@Model.FechaEmision.ToString("dd/MM/yyyy")</td>
@@ -76,7 +76,7 @@
                     <input type="hidden" name="id" value="@Model.Id" />
                     <input type="hidden" name="nuevoEstado" value="@((int)destino)" />
                     <input type="hidden" name="desdeIndex" value="true" />
-                    <button type="submit" class="btn-erp-secondary btn-erp-sm" aria-label="@texto: orden @Model.Numero">@texto</button>
+                    <button type="submit" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="compras-avanzar" aria-label="@texto: orden @Model.Numero">@texto</button>
                 </form>
                 break;
             default:
@@ -85,7 +85,7 @@
         }
         @if (otras || salidas)
         {
-        <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="@menu" aria-label="Más acciones de la orden @Model.Numero">
+        <button type="button" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="compras-mas" popovertarget="@menu" aria-label="Más acciones de la orden @Model.Numero">
             Más
             <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
         </button>
@@ -100,7 +100,7 @@
             }
             @if (acciones.Ofrece(AccionOrdenCompra.Editar))
             {
-                <a class="erp-menu__item" asp-action="Edit" asp-route-id="@Model.Id">
+                <a class="erp-menu__item" data-ayuda-ancla="compras-editar" asp-action="Edit" asp-route-id="@Model.Id">
                     <span class="material-symbols-outlined" aria-hidden="true">edit</span>
                     Editar
                 </a>
@@ -141,7 +141,7 @@
                         <input type="hidden" name="id" value="@Model.Id" />
                         <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.Cancelada)" />
                         <input type="hidden" name="desdeIndex" value="true" />
-                        <button type="submit" class="erp-menu__item erp-menu__item--danger">
+                        <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="compras-cancelar">
                             <span class="material-symbols-outlined" aria-hidden="true">block</span>
                             Cancelar orden
                         </button>
@@ -149,7 +149,7 @@
                 }
                 if (acciones.Ofrece(AccionOrdenCompra.Eliminar))
                 {
-                    <a class="erp-menu__item erp-menu__item--danger" asp-action="Delete" asp-route-id="@Model.Id">
+                    <a class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="compras-eliminar" asp-action="Delete" asp-route-id="@Model.Id">
                         <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                         Eliminar
                     </a>

@@ -58,7 +58,7 @@
 
     @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, id = Model.Id })
 
-    <section class="erp-seccion proveedor-ficha__resumen" aria-label="Resumen del proveedor">
+    <section class="erp-seccion proveedor-ficha__resumen" data-ayuda-ancla="proveedores-ficha-resumen" aria-label="Resumen del proveedor">
         @if (saldo is { } saldoNeto)
         {
             <div class="proveedor-ficha__principal" data-prov-indicador="saldo">
@@ -71,7 +71,7 @@
                             : "Pagaste o anticipaste más de lo facturado: se descuenta de las próximas facturas.")
                     </span>
                 </p>
-                <a class="erp-enlace" asp-controller="CuentaPorPagar" asp-action="EstadoCuenta" asp-route-proveedorId="@Model.Id">Ver la cuenta corriente</a>
+                <a class="erp-enlace" data-ayuda-ancla="proveedores-ver-cuenta" asp-controller="CuentaPorPagar" asp-action="EstadoCuenta" asp-route-proveedorId="@Model.Id">Ver la cuenta corriente</a>
             </div>
         }
         else if (puedeVerOrdenes)

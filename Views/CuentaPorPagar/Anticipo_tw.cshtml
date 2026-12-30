@@ -28,7 +28,7 @@
                 </a>
                 @if (puedePagar && !Model.Anulado && Model.SaldoSinAplicar > 0m)
                 {
-                    <a asp-action="AplicarAnticipo" asp-route-id="@Model.Id" class="btn-erp-primary">
+                    <a asp-action="AplicarAnticipo" asp-route-id="@Model.Id" class="btn-erp-primary" data-ayuda-ancla="proveedores-anticipo-aplicar">
                         <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
                         Aplicar a facturas
                     </a>
@@ -120,7 +120,7 @@
                                 </td>
                                 @if (puedeAnular)
                                 {
-                                    <td>
+                                    <td data-ayuda-ancla="proveedores-aplicacion-anular">
                                         @if (!a.Anulada)
                                         {
                                             <partial name="_CxpAnular" model='new AnulacionCxpViewModel("AnularAplicacionAnticipo", a.Id, "Anular aplicación",
@@ -143,7 +143,7 @@
 
     @if (puedeAnular && !Model.Anulado)
     {
-        <section class="erp-seccion" aria-labelledby="cxp-ant-anular-titulo">
+        <section class="erp-seccion" data-ayuda-ancla="proveedores-anticipo-anular" aria-labelledby="cxp-ant-anular-titulo">
             <h2 id="cxp-ant-anular-titulo" class="erp-seccion__titulo">Anular el anticipo</h2>
             @if (Model.Aplicaciones.Any(a => !a.Anulada))
             {

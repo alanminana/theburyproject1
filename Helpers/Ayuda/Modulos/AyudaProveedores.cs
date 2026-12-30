@@ -12,10 +12,12 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PermisoAyuda ProveedoresVer = new("proveedores", "view");
         private static readonly PermisoAyuda ProveedoresCrear = new("proveedores", "create");
         private static readonly PermisoAyuda ProveedoresEditar = new("proveedores", "update");
+        private static readonly PermisoAyuda ProveedoresEliminar = new("proveedores", "delete");
         private static readonly PermisoAyuda ComprasVer = new("ordenescompra", "view");
         private static readonly PermisoAyuda ComprasCrear = new("ordenescompra", "create");
         private static readonly PermisoAyuda ComprasEditar = new("ordenescompra", "update");
         private static readonly PermisoAyuda ComprasRecibir = new("ordenescompra", "receive");
+        private static readonly PermisoAyuda ComprasCancelar = new("ordenescompra", "cancel");
         private static readonly PermisoAyuda CuentasVer = new("cuentasporpagar", "view");
         private static readonly PermisoAyuda CuentasComprobantes = new("cuentasporpagar", "createinvoice");
         private static readonly PermisoAyuda CuentasPagar = new("cuentasporpagar", "pay");
@@ -29,6 +31,7 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PantallaAyuda OrdenCompraCreate = new("OrdenCompra", "Create");
         private static readonly PantallaAyuda OrdenCompraEdit = new("OrdenCompra", "Edit");
         private static readonly PantallaAyuda OrdenCompraDetails = new("OrdenCompra", "Details");
+        private static readonly PantallaAyuda OrdenCompraDelete = new("OrdenCompra", "Delete");
         private static readonly PantallaAyuda CuentasIndex = new("CuentaPorPagar", "Index");
         private static readonly PantallaAyuda CuentasCrear = new("CuentaPorPagar", "Crear");
         private static readonly PantallaAyuda CuentasPagarPantalla = new("CuentaPorPagar", "Pagar");
@@ -49,10 +52,69 @@ namespace TheBuryProject.Helpers.Ayuda
 
         private static string Ancla(string nombre) => $"[data-ayuda-ancla=\"{nombre}\"]";
 
+        private const string VistaProveedores = "Views/Proveedor/Index_tw.cshtml";
+        private const string VistaProveedoresFilas = "Views/Proveedor/_ProveedoresResultados.cshtml";
+        private const string VistaProveedorFicha = "Views/Proveedor/Details_tw.cshtml";
+        private const string VistaProveedorContexto = "Views/Shared/_ProveedorContexto.cshtml";
+        private const string VistaOrdenes = "Views/OrdenCompra/Index_tw.cshtml";
+        private const string VistaOrdenesResultados = "Views/OrdenCompra/_OrdenesResultados.cshtml";
+        private const string VistaOrdenFila = "Views/OrdenCompra/_OrdenCompraFila.cshtml";
+        private const string VistaCuentas = "Views/CuentaPorPagar/Index_tw.cshtml";
+        private const string VistaEstadoCuenta = "Views/CuentaPorPagar/EstadoCuenta_tw.cshtml";
+        private const string VistaAnular = "Views/CuentaPorPagar/_CxpAnular.cshtml";
+        private const string VistaImputacion = "Views/CuentaPorPagar/_CxpImputacion.cshtml";
+        private const string VistaTesoreria = "Views/Tesoreria/Index_tw.cshtml";
+        private const string VistaOrigen = "Views/Tesoreria/Form_tw.cshtml";
+
+        // Pasos comunes: la ficha y la cuenta corriente de un proveedor se abren desde el listado (necesitan su id).
+        private static readonly PasoRecorrido BuscarProveedor =
+            new("#filtro-buscar", "Buscá el proveedor", "Escribí parte del nombre, el CUIT o el email: la lista se achica mientras escribís.",
+                AccionPaso.Completar);
+
+        private static readonly PasoRecorrido VerProveedor =
+            new(Ancla("proveedores-ver"), "Abrí su ficha", "Tocá «Ver» en la fila del proveedor.", AccionPaso.Tocar);
+
+        private static readonly PasoRecorrido MasDelProveedor =
+            new("[data-proveedor-acciones]", "Más acciones", "Tocá «Más», arriba a la derecha de la ficha.", AccionPaso.Tocar,
+                Pantalla: ProveedorDetails);
+
+        private static readonly PasoRecorrido VerCuentaCorriente =
+            new(Ancla("proveedores-ver-cuenta"), "Su cuenta corriente", "Tocá «Ver la cuenta corriente», debajo de lo que le debés.",
+                AccionPaso.Tocar, Pantalla: ProveedorDetails);
+
+        private static readonly PasoRecorrido MasDeLaFila =
+            new(Ancla("proveedores-mas"), "Más", "Tocá «Más» en la fila del proveedor.", AccionPaso.Tocar);
+
+        private static readonly PasoRecorrido EditarDesdeLaFila =
+            new(Ancla("proveedores-editar"), "Editar proveedor", "Tocá «Editar proveedor». Se abre el panel con sus datos.", AccionPaso.Tocar);
+
+        private static readonly PasoRecorrido GuardarProveedor =
+            new(Ancla("proveedores-guardar-editar"), "Guardar", "Tocá «Guardar cambios». El recorrido termina acá: guardás vos.");
+
+        private static readonly PasoRecorrido MotivoAnulacion =
+            new(Ancla("proveedores-anular-motivo"), "El motivo",
+                "Escribí el «Motivo de la anulación». Es obligatorio y queda en la historia.", AccionPaso.Completar);
+
+        private static readonly PasoRecorrido ConfirmarAnulacion =
+            new(Ancla("proveedores-anular-confirmar"), "Confirmar",
+                "Tocá «Confirmar anulación». Nada se borra: queda como anulado, con tu motivo, y no se deshace. El recorrido termina acá: lo confirmás vos.");
+
+        private static readonly PasoRecorrido BuscarOrigen =
+            new(Ancla("tesoreria-catalogo"), "Orígenes de fondos",
+                "Abajo está la lista de orígenes, con su tipo, si está «Activo» y cuántos movimientos tiene. Buscá el que vas a cambiar.",
+                AccionPaso.Completar);
+
+        private static readonly PasoRecorrido EditarOrigen =
+            new(Ancla("tesoreria-editar"), "Editar", "Tocá «Editar» en la fila del origen.", AccionPaso.Tocar);
+
+        private static readonly PasoRecorrido GuardarOrigen =
+            new(Ancla("tesoreria-guardar"), "Guardar", "Tocá «Guardar». El recorrido termina acá: guardás vos.", Pantalla: TesoreriaEditar);
+
         public static readonly ModuloAyuda Modulo = new(Clave, "Proveedores y compras", "local_shipping",
             "Cómo cargar un proveedor, hacerle una orden de compra, recibir la mercadería, registrar sus facturas, pagarle y saber de dónde salió la plata.");
 
         // Todos empiezan en un listado sin id: la ficha de la orden y el pago necesitan saber de qué orden o de qué factura se trata.
+        // Cada función de cobertura.md (sección 8) tiene el suyo, salvo las planillas de proveedores (fuera de esta tanda).
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
         [
             new("proveedores-cargar", "Cargar un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
@@ -87,7 +149,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         AccionPaso.Completar, Pantalla: OrdenCompraCreate),
                     new(Ancla("compras-guardar"), "Guardar",
                         "Cuando esté todo, tocá «Guardar orden». El recorrido termina acá: guardás vos.", Pantalla: OrdenCompraCreate)
-                ]),
+                ],
+                PermisosTarea: [ComprasCrear]),
             new("recibir-mercaderia", "Recibir la mercadería de una orden", Introduccion, OrdenCompraIndex, [ComprasVer],
                 ["Views/OrdenCompra/Index_tw.cshtml", "Views/OrdenCompra/_OrdenCompraFila.cshtml", "Views/OrdenCompra/Details_tw.cshtml"],
                 [
@@ -109,7 +172,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#btn-confirmar", "Confirmar",
                         "Cuando esté todo, tocá «Confirmar recepción». El stock entra en ese momento y no se deshace. El recorrido termina acá: confirmás vos.",
                         Pantalla: OrdenCompraDetails)
-                ]),
+                ],
+                PermisosTarea: [ComprasRecibir]),
             new("proveedores-registrar-pago", "Registrar un pago a un proveedor", Introduccion, CuentasIndex, [CuentasVer],
                 ["Views/CuentaPorPagar/Index_tw.cshtml", "Views/CuentaPorPagar/Pagar_tw.cshtml"],
                 [
@@ -131,7 +195,342 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("proveedores-pago-registrar"), "Registrar",
                         "«Total del pago» es la suma de lo que le pagás a cada factura. Cuando esté todo, tocá «Registrar pago». El recorrido termina acá: registrás vos.",
                         Pantalla: CuentasPagarPantalla)
-                ])
+                ],
+                PermisosTarea: [CuentasPagar]),
+
+            // Proveedores: la fila tiene «Ver» y, en «Más», «Editar proveedor» y «Eliminar proveedor».
+            new("proveedores-buscar", "Buscar un proveedor y ver su ficha", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha],
+                [
+                    BuscarProveedor,
+                    new(Ancla("proveedores-estados"), "Activos e inactivos",
+                        "Al entrar ves los «Activos». «Inactivos» muestra los que dejaste de usar y «Todos», todos."),
+                    VerProveedor,
+                    new(Ancla("proveedores-ficha-resumen"), "La ficha",
+                        "Arriba, lo que le debés y el «Total en órdenes». Más abajo, sus datos, sus órdenes de compra y los productos que le comprás. El recorrido termina acá.",
+                        Pantalla: ProveedorDetails)
+                ]),
+            new("proveedores-editar", "Cambiar los datos de un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas, "Views/Proveedor/_ProveedorModales.cshtml", "Views/Proveedor/_ProveedorFormFields.cshtml"],
+                [
+                    BuscarProveedor,
+                    MasDeLaFila,
+                    EditarDesdeLaFila,
+                    new(Ancla("proveedores-datos"), "Los datos",
+                        "Cambiá lo que haga falta. La «Razón social» y el «CUIT» siguen siendo obligatorios.", AccionPaso.Completar),
+                    GuardarProveedor
+                ],
+                PermisosTarea: [ProveedoresEditar]),
+            new("proveedores-desactivar", "Desactivar un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas, "Views/Proveedor/_ProveedorModales.cshtml", "Views/Proveedor/_ProveedorFormFields.cshtml"],
+                [
+                    BuscarProveedor,
+                    MasDeLaFila,
+                    EditarDesdeLaFila,
+                    new(Ancla("proveedores-activo"), "Proveedor activo",
+                        "Desmarcá «Proveedor activo». Los inactivos no se ofrecen al crear órdenes de compra, y su historia queda. Para volver a usarlo, marcalo de nuevo.",
+                        AccionPaso.Completar),
+                    GuardarProveedor
+                ],
+                PermisosTarea: [ProveedoresEditar]),
+            new("proveedores-eliminar", "Eliminar un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas],
+                [
+                    BuscarProveedor,
+                    MasDeLaFila,
+                    new(Ancla("proveedores-eliminar"), "Eliminar proveedor",
+                        "Tocá «Eliminar proveedor» y confirmá. No se puede si tiene órdenes de compra, cheques vigentes o saldo en la cuenta corriente: en ese caso, desactivalo. El recorrido termina acá: lo confirmás vos.")
+                ],
+                PermisosTarea: [ProveedoresEliminar]),
+
+            // Órdenes de compra: el número abre la ficha; el cambio de estado está en la fila y lo demás en «Más».
+            new("compras-seguir", "Buscar una orden y ver su estado", Introduccion, OrdenCompraIndex, [ComprasVer],
+                [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila, "Views/OrdenCompra/Details_tw.cshtml"],
+                [
+                    new(Ancla("compras-buscar"), "Buscá la orden", "Escribí el número de la orden o el nombre del proveedor.", AccionPaso.Completar),
+                    new(Ancla("compras-esperando"), "Por estado",
+                        "Tocá «Esperando mercadería»: son las enviadas, confirmadas o en tránsito. «Por enviar» son los borradores.",
+                        AccionPaso.Tocar, Navega: true),
+                    new(Ancla("compras-numero"), "Abrí la orden", "Tocá el número de la orden.", AccionPaso.Tocar),
+                    new(Ancla("compras-estado"), "Su estado",
+                        "Al lado del número está el estado y, si ya pasó la fecha, «Entrega vencida». Abajo, los productos y cuánto llegó de cada uno. El recorrido termina acá.",
+                        Pantalla: OrdenCompraDetails)
+                ]),
+            new("compras-avanzar-estado", "Marcar una orden como enviada", Introduccion, OrdenCompraIndex, [ComprasVer],
+                [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila],
+                [
+                    new(Ancla("compras-por-enviar"), "Por enviar", "Tocá «Por enviar»: son las órdenes en borrador.", AccionPaso.Tocar, Navega: true),
+                    new(Ancla("compras-avanzar"), "El paso siguiente",
+                        "Tocá el botón de la fila: «Marcar como enviada» cuando se la mandaste, y en la ficha, «Marcar como confirmada» o «Marcar en tránsito» después. Te pide confirmar. El recorrido termina acá: lo confirmás vos.")
+                ],
+                PermisosTarea: [ComprasEditar]),
+            new("compras-editar", "Editar una orden de compra", Introduccion, OrdenCompraIndex, [ComprasVer],
+                [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila, "Views/OrdenCompra/Create_tw.cshtml"],
+                [
+                    new(Ancla("compras-por-enviar"), "Por enviar",
+                        "Tocá «Por enviar». Se pueden editar las órdenes en borrador o enviadas.", AccionPaso.Tocar, Navega: true),
+                    new(Ancla("compras-mas"), "Más", "Tocá «Más» en la fila de la orden.", AccionPaso.Tocar),
+                    new(Ancla("compras-editar"), "Editar", "Tocá «Editar».", AccionPaso.Tocar),
+                    new(Ancla("compras-agregar"), "Productos",
+                        "Agregá productos como al hacerla, o cambiá la cantidad y el precio de los que ya están.", AccionPaso.Completar,
+                        Pantalla: OrdenCompraEdit),
+                    new(Ancla("compras-guardar"), "Guardar", "Tocá «Guardar cambios». El recorrido termina acá: guardás vos.",
+                        Pantalla: OrdenCompraEdit)
+                ],
+                PermisosTarea: [ComprasEditar]),
+            new("compras-cancelar", "Cancelar una orden de compra", Introduccion, OrdenCompraIndex, [ComprasVer],
+                [VistaOrdenes, VistaOrdenFila],
+                [
+                    new(Ancla("compras-buscar"), "Buscá la orden", "Escribí el número de la orden o el nombre del proveedor.", AccionPaso.Completar),
+                    new(Ancla("compras-mas"), "Más", "Tocá «Más» en la fila de la orden.", AccionPaso.Tocar),
+                    new(Ancla("compras-cancelar"), "Cancelar orden",
+                        "Tocá «Cancelar orden» y confirmá. La orden queda cancelada, como constancia, y no se deshace. El recorrido termina acá: lo confirmás vos.")
+                ],
+                PermisosTarea: [ComprasCancelar]),
+            new("compras-eliminar", "Eliminar una orden en borrador", Introduccion, OrdenCompraIndex, [ComprasVer],
+                [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila, "Views/OrdenCompra/Delete_tw.cshtml"],
+                [
+                    new(Ancla("compras-por-enviar"), "Por enviar",
+                        "Tocá «Por enviar»: solo una orden en borrador se elimina. Las demás se cancelan.", AccionPaso.Tocar, Navega: true),
+                    new(Ancla("compras-mas"), "Más", "Tocá «Más» en la fila de la orden.", AccionPaso.Tocar),
+                    new(Ancla("compras-eliminar"), "Eliminar", "Tocá «Eliminar». Se abre una página que muestra lo que se borra.", AccionPaso.Tocar),
+                    new("#oc-eliminar-resumen", "Qué se elimina", "Revisá el proveedor, el total y los productos de la orden.",
+                        Pantalla: OrdenCompraDelete),
+                    new(Ancla("compras-eliminar-acciones"), "Eliminar",
+                        "Tocá «Eliminar la orden». La orden desaparece de los listados y no se deshace. El recorrido termina acá: lo confirmás vos.",
+                        Pantalla: OrdenCompraDelete)
+                ],
+                PermisosTarea: [ComprasCancelar]),
+
+            // Cuentas por pagar. Comprobante y anticipo empiezan en la ficha del proveedor: desde «Nuevo comprobante» del listado hay que elegirlo
+            // y tocar «Continuar», que el recorrido no puede enviar.
+            new("proveedores-registrar-comprobante", "Registrar una factura del proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorContexto, "Views/CuentaPorPagar/Crear_tw.cshtml"],
+                [
+                    BuscarProveedor,
+                    VerProveedor,
+                    MasDelProveedor,
+                    new("#proveedor-contexto-mas", "Nuevo comprobante", "Tocá «Nuevo comprobante».", AccionPaso.Tocar, Pantalla: ProveedorDetails),
+                    new(Ancla("proveedores-comprobante-datos"), "El comprobante",
+                        "Elegí el «Tipo» y escribí el «Número de comprobante» como figura en el papel, con su fecha de emisión y, si tiene, la de vencimiento.",
+                        AccionPaso.Completar, Pantalla: CuentasCrear),
+                    new(Ancla("proveedores-comprobante-importes"), "Importes",
+                        "Escribí el «Neto» y el «IVA»; sin IVA, escribí 0.", AccionPaso.Completar, Pantalla: CuentasCrear),
+                    new(Ancla("proveedores-comprobante-registrar"), "Registrar",
+                        "El «Total del comprobante» se calcula solo. Tocá «Registrar comprobante». No mueve Caja, stock ni costos. El recorrido termina acá: registrás vos.",
+                        Pantalla: CuentasCrear)
+                ],
+                PermisosTarea: [CuentasVer, CuentasComprobantes]),
+            new("proveedores-registrar-anticipo", "Registrar un anticipo a un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorContexto, "Views/CuentaPorPagar/Anticipar_tw.cshtml"],
+                [
+                    BuscarProveedor,
+                    VerProveedor,
+                    MasDelProveedor,
+                    new("#proveedor-contexto-mas", "Registrar anticipo", "Tocá «Registrar anticipo».", AccionPaso.Tocar, Pantalla: ProveedorDetails),
+                    new(Ancla("proveedores-anticipo-cuanto"), "Cuánto le adelantás",
+                        "Escribí el «Monto del anticipo» y revisá la fecha.", AccionPaso.Completar, Pantalla: CuentasAnticipar),
+                    new(Ancla("proveedores-anticipo-como"), "Cómo pagás",
+                        "Elegí el medio y el origen de fondos de Tesorería del que sale el dinero.", AccionPaso.Completar, Pantalla: CuentasAnticipar),
+                    new(Ancla("proveedores-anticipo-registrar"), "Registrar",
+                        "Tocá «Registrar anticipo». Queda como saldo a favor, para aplicarlo después a sus facturas. El recorrido termina acá: registrás vos.",
+                        Pantalla: CuentasAnticipar)
+                ],
+                PermisosTarea: [CuentasVer, CuentasPagar]),
+            new("proveedores-aplicar-anticipo", "Aplicar un anticipo a facturas", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml",
+                 "Views/CuentaPorPagar/AplicarAnticipo_tw.cshtml", VistaImputacion],
+                [
+                    BuscarProveedor,
+                    VerProveedor,
+                    VerCuentaCorriente,
+                    new(Ancla("proveedores-ec-anticipo"), "El anticipo", "En «Anticipos», tocá el anticipo que vas a aplicar.", AccionPaso.Tocar,
+                        Pantalla: CuentasEstadoCuenta),
+                    new(Ancla("proveedores-anticipo-aplicar"), "Aplicar a facturas",
+                        "Tocá «Aplicar a facturas». Aparece si al anticipo le queda saldo.", AccionPaso.Tocar, Pantalla: CuentasAnticipo),
+                    new(Ancla("proveedores-imputar-facturas"), "A qué facturas",
+                        "Escribí cuánto le aplicás a cada factura. «Completar» pone el saldo de la factura sin pasar lo que queda del anticipo.",
+                        AccionPaso.Completar, Pantalla: CuentasAplicarAnticipo),
+                    new(Ancla("proveedores-aplicar-confirmar"), "Aplicar",
+                        "«Aplicás» suma lo que elegiste. Tocá «Aplicar anticipo». El recorrido termina acá: aplicás vos.",
+                        Pantalla: CuentasAplicarAnticipo)
+                ],
+                PermisosTarea: [CuentasVer, CuentasPagar]),
+            new("proveedores-aplicar-nota-credito", "Aplicar una nota de crédito a facturas", Introduccion, CuentasIndex, [CuentasVer],
+                [VistaCuentas, "Views/CuentaPorPagar/Detalle_tw.cshtml", "Views/CuentaPorPagar/ImputarNotaCredito_tw.cshtml", VistaImputacion],
+                [
+                    new(Ancla("proveedores-cuentas-buscar"), "Buscá la nota de crédito",
+                        "Si son muchos comprobantes, buscala por su número.", AccionPaso.Completar),
+                    new(Ancla("proveedores-cuentas-nc"), "Abrí la nota de crédito", "Tocá el número de la nota de crédito.", AccionPaso.Tocar),
+                    new(Ancla("proveedores-nc-aplicar"), "Aplicar a facturas",
+                        "Tocá «Aplicar a facturas». Aparece si a la nota de crédito le queda saldo.", AccionPaso.Tocar, Pantalla: CuentasDetalle),
+                    new(Ancla("proveedores-imputar-facturas"), "A qué facturas",
+                        "Escribí cuánto le aplicás a cada factura del mismo proveedor. «Completar» pone lo que se puede.", AccionPaso.Completar,
+                        Pantalla: CuentasImputarNotaCredito),
+                    new(Ancla("proveedores-nc-confirmar"), "Aplicar",
+                        "Tocá «Aplicar nota de crédito». El recorrido termina acá: aplicás vos.", Pantalla: CuentasImputarNotaCredito)
+                ],
+                PermisosTarea: [CuentasPagar]),
+
+            // Anular: el comprobante desde el listado; el pago y el anticipo desde la cuenta corriente del proveedor, que los lista.
+            new("proveedores-anular-comprobante", "Anular un comprobante", Introduccion, CuentasIndex, [CuentasVer],
+                [VistaCuentas, "Views/CuentaPorPagar/Detalle_tw.cshtml", VistaAnular],
+                [
+                    new(Ancla("proveedores-cuentas-buscar"), "Buscá el comprobante", "Si son muchos, buscalo por su número.", AccionPaso.Completar),
+                    new(Ancla("proveedores-cuentas-numero"), "Abrí el comprobante", "Tocá el número del comprobante.", AccionPaso.Tocar),
+                    new(Ancla("proveedores-comprobante-anular"), "Anular",
+                        "Abajo, tocá «Anular comprobante». Si tiene pagos o aplicaciones vigentes, primero hay que anular esos.", AccionPaso.Tocar,
+                        Pantalla: CuentasDetalle),
+                    MotivoAnulacion with { Pantalla = CuentasDetalle },
+                    ConfirmarAnulacion with { Pantalla = CuentasDetalle }
+                ],
+                PermisosTarea: [CuentasAnular]),
+            new("proveedores-anular-pago", "Anular un pago a un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Pago_tw.cshtml", VistaAnular],
+                [
+                    BuscarProveedor,
+                    VerProveedor,
+                    VerCuentaCorriente,
+                    new(Ancla("proveedores-ec-pago"), "El pago", "En «Movimientos», tocá el pago que vas a anular.", AccionPaso.Tocar,
+                        Pantalla: CuentasEstadoCuenta),
+                    new(Ancla("proveedores-pago-anular"), "Anular", "Abajo, tocá «Anular pago». Las facturas vuelven a tener ese saldo.",
+                        AccionPaso.Tocar, Pantalla: CuentasPago),
+                    MotivoAnulacion with { Pantalla = CuentasPago },
+                    ConfirmarAnulacion with { Pantalla = CuentasPago }
+                ],
+                PermisosTarea: [CuentasVer, CuentasAnular]),
+            new("proveedores-anular-anticipo", "Anular un anticipo", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml", VistaAnular],
+                [
+                    BuscarProveedor,
+                    VerProveedor,
+                    VerCuentaCorriente,
+                    new(Ancla("proveedores-ec-anticipo"), "El anticipo", "En «Anticipos», tocá el anticipo que vas a anular.", AccionPaso.Tocar,
+                        Pantalla: CuentasEstadoCuenta),
+                    new(Ancla("proveedores-anticipo-anular"), "Anular",
+                        "Abajo, tocá «Anular anticipo». Si está aplicado a facturas, primero anulá esas aplicaciones.", AccionPaso.Tocar,
+                        Pantalla: CuentasAnticipo),
+                    MotivoAnulacion with { Pantalla = CuentasAnticipo },
+                    ConfirmarAnulacion with { Pantalla = CuentasAnticipo }
+                ],
+                PermisosTarea: [CuentasVer, CuentasAnular]),
+            new("proveedores-anular-aplicacion", "Anular la aplicación de un anticipo", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml", VistaAnular],
+                [
+                    BuscarProveedor,
+                    VerProveedor,
+                    VerCuentaCorriente,
+                    new(Ancla("proveedores-ec-anticipo"), "El anticipo", "En «Anticipos», tocá el anticipo.", AccionPaso.Tocar,
+                        Pantalla: CuentasEstadoCuenta),
+                    new(Ancla("proveedores-aplicacion-anular"), "La aplicación",
+                        "En «Facturas a las que se aplicó», tocá «Anular aplicación» en la factura. Su saldo vuelve al anticipo.", AccionPaso.Tocar,
+                        Pantalla: CuentasAnticipo),
+                    MotivoAnulacion with { Pantalla = CuentasAnticipo },
+                    ConfirmarAnulacion with { Pantalla = CuentasAnticipo }
+                ],
+                PermisosTarea: [CuentasVer, CuentasAnular]),
+            new("proveedores-anular-aplicacion-nc", "Anular la aplicación de una nota de crédito", Introduccion, CuentasIndex, [CuentasVer],
+                [VistaCuentas, "Views/CuentaPorPagar/Detalle_tw.cshtml", VistaAnular],
+                [
+                    new(Ancla("proveedores-cuentas-buscar"), "Buscá la nota de crédito",
+                        "Si son muchos comprobantes, buscala por su número.", AccionPaso.Completar),
+                    new(Ancla("proveedores-cuentas-nc"), "Abrí la nota de crédito", "Tocá el número de la nota de crédito.", AccionPaso.Tocar),
+                    new(Ancla("proveedores-aplicacion-anular"), "La aplicación",
+                        "En las facturas a las que se aplicó, tocá «Anular aplicación». La nota de crédito recupera ese saldo.", AccionPaso.Tocar,
+                        Pantalla: CuentasDetalle),
+                    MotivoAnulacion with { Pantalla = CuentasDetalle },
+                    ConfirmarAnulacion with { Pantalla = CuentasDetalle }
+                ],
+                PermisosTarea: [CuentasAnular]),
+
+            // Lo que le debés: el listado, la cuenta corriente y la antigüedad.
+            new("proveedores-deuda", "Ver lo que le debés a los proveedores", Introduccion, CuentasIndex, [CuentasVer], [VistaCuentas],
+                [
+                    new("[data-cxp-resumen-listado]", "Saldo pendiente",
+                        "Arriba, el «Saldo pendiente»: las facturas y notas de débito vigentes, según los filtros que elijas."),
+                    new(Ancla("proveedores-cuentas-vencidos"), "Vencidos", "Tocá «Vencidos» para ver solo lo que ya venció. «Todos» vuelve a la lista entera.",
+                        AccionPaso.Tocar, Navega: true),
+                    new(Ancla("proveedores-cuentas-mas-filtros"), "Más filtros", "Para elegir un proveedor, tocá «Más filtros».", AccionPaso.Tocar),
+                    new("#cxp-filtros", "Proveedor, tipo y fechas",
+                        "Elegí el «Proveedor», el «Tipo», el «Estado» o las fechas de vencimiento. «Aplicar filtros» muestra la lista. El recorrido termina acá.",
+                        AccionPaso.Completar)
+                ]),
+            new("proveedores-cuenta-corriente", "Ver la cuenta corriente de un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta],
+                [
+                    BuscarProveedor,
+                    VerProveedor,
+                    VerCuentaCorriente,
+                    new(Ancla("proveedores-ec-saldos"), "Saldos", "Arriba, lo que le debés, lo que ya venció y el saldo a favor.",
+                        Pantalla: CuentasEstadoCuenta),
+                    new(Ancla("proveedores-ec-movimientos"), "Movimientos",
+                        "Cada factura, pago, anticipo y nota de crédito, con el saldo después de cada uno. Tocá uno para ver su detalle. El recorrido termina acá.",
+                        Pantalla: CuentasEstadoCuenta)
+                ],
+                PermisosTarea: [CuentasVer]),
+            new("proveedores-antiguedad", "Ver la antigüedad de la deuda", Introduccion, CuentasIndex, [CuentasVer],
+                [VistaCuentas, "Views/CuentaPorPagar/Antiguedad_tw.cshtml"],
+                [
+                    new(Ancla("proveedores-antiguedad"), "Antigüedad de deuda", "Tocá «Antigüedad de deuda».", AccionPaso.Tocar),
+                    new(Ancla("proveedores-antiguedad-filtro"), "Un proveedor",
+                        "Para ver uno solo, elegí el «Proveedor» y tocá «Ver».", AccionPaso.Completar, Pantalla: CuentasAntiguedad),
+                    new(Ancla("proveedores-antiguedad-tabla"), "Por antigüedad",
+                        "La deuda de cada proveedor, separada en «Por vencer», «Vencido 1 a 30 días», «Vencido 31 a 60 días» y «Vencido más de 60 días». El recorrido termina acá.",
+                        Pantalla: CuentasAntiguedad)
+                ]),
+
+            // Tesorería: el resumen lo ve quien ve Tesorería; los orígenes se cargan con tesoreria.configure.
+            new("tesoreria-consultar", "Ver cuánto salió de cada origen", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria],
+                [
+                    new(Ancla("tesoreria-egresos"), "Cuánto salió",
+                        "Los pagos y anticipos a proveedores vigentes, por origen de fondos. No incluye la caja de ventas."),
+                    new(Ancla("tesoreria-mes-pasado"), "El período", "Al entrar ves «Este mes». Tocá «Mes pasado» para ver el anterior.",
+                        AccionPaso.Tocar, Navega: true),
+                    new(Ancla("tesoreria-otro-periodo"), "Otro período",
+                        "Para otras fechas, tocá «Otro período», escribí «Desde» y «Hasta» y tocá «Ver». El recorrido termina acá.", AccionPaso.Completar)
+                ]),
+            new("tesoreria-nuevo-origen", "Cargar un origen de fondos", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria, VistaOrigen],
+                [
+                    new(Ancla("tesoreria-nuevo"), "Nuevo origen", "Tocá «Nuevo origen de fondos».", AccionPaso.Tocar),
+                    new(Ancla("tesoreria-datos"), "Los datos",
+                        "Escribí el «Nombre» como aparece al registrar un pago, elegí el «Tipo» y escribí un «Código» corto que no repita otro.",
+                        AccionPaso.Completar, Pantalla: TesoreriaCrear),
+                    new(Ancla("tesoreria-guardar"), "Guardar",
+                        "Tocá «Guardar». El origen queda disponible para pagos y anticipos. El recorrido termina acá: guardás vos.",
+                        Pantalla: TesoreriaCrear)
+                ],
+                PermisosTarea: [TesoreriaConfigurar]),
+            new("tesoreria-editar-origen", "Cambiar un origen de fondos", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria, VistaOrigen],
+                [
+                    BuscarOrigen,
+                    EditarOrigen,
+                    new(Ancla("tesoreria-datos"), "Los datos",
+                        "Cambiá el «Nombre», el «Tipo» o el «Código». Los cambios se ven en los próximos pagos y anticipos.", AccionPaso.Completar,
+                        Pantalla: TesoreriaEditar),
+                    GuardarOrigen
+                ],
+                PermisosTarea: [TesoreriaConfigurar]),
+            new("tesoreria-desactivar-origen", "Desactivar un origen de fondos", Introduccion, TesoreriaIndex, [TesoreriaVer],
+                [VistaTesoreria, VistaOrigen],
+                [
+                    BuscarOrigen,
+                    EditarOrigen,
+                    new(Ancla("tesoreria-activo"), "Activo",
+                        "Desmarcá «Activo»: deja de ofrecerse para nuevos pagos y anticipos, y lo que ya se pagó con él queda.", AccionPaso.Completar,
+                        Pantalla: TesoreriaEditar),
+                    GuardarOrigen
+                ],
+                PermisosTarea: [TesoreriaConfigurar]),
+            new("tesoreria-eliminar-origen", "Eliminar un origen de fondos", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria],
+                [
+                    BuscarOrigen,
+                    new(Ancla("tesoreria-eliminar"), "Eliminar",
+                        "Tocá «Eliminar» en la fila y confirmá. Solo lo tienen los orígenes sin movimientos: uno con movimientos se desactiva. El recorrido termina acá: lo confirmás vos.")
+                ],
+                PermisosTarea: [TesoreriaConfigurar]),
+
+            // Reportes: CatalogoAyuda.Recorridos todavía no junta AyudaReportes.Recorridos; van por acá hasta que lo haga.
+            .. AyudaReportes.Recorridos
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
@@ -144,7 +543,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 "~/Views/Ayuda/Guias/Proveedores/_CargarUnProveedor.cshtml",
                 "proveedores-cargar",
                 [new("proveedores/cargar-un-proveedor/listado", "Pantalla Proveedores, con el buscador, el botón para cargar uno nuevo y la lista")],
-                ["docs/cierre-final/decisiones-cierre-integral.md (Q-41: D7 y D11)", "Services/ProveedorService.cs", "Controllers/ProveedorController.cs"]),
+                ["docs/cierre-final/decisiones-cierre-integral.md (Q-41: D7 y D11)", "Services/ProveedorService.cs", "Controllers/ProveedorController.cs"],
+                OtrosRecorridos: ["proveedores-buscar", "proveedores-editar", "proveedores-desactivar", "proveedores-eliminar"]),
             new("orden-de-compra", Clave, "Hacer una orden de compra y seguirla",
                 "Los estados de una orden, cómo se arma, cómo avanza y cuándo se puede editar, cancelar o eliminar.",
                 ["orden", "ordenes", "compra", "compras", "pedido", "pedir", "estado", "borrador", "enviada", "confirmada", "transito", "cancelar", "vencida"],
@@ -154,7 +554,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 "orden-de-compra",
                 [new("proveedores/orden-de-compra/listado", "Pantalla Órdenes de compra, con el buscador, los filtros y las órdenes con su estado")],
                 ["docs/cierre-final/decisiones-cierre-integral.md (Q-41: D2, D3 y D6)", "Helpers/OrdenCompraTransiciones.cs", "Helpers/OrdenCompraUiHelper.cs",
-                 "Services/OrdenCompraService.cs", "Views/OrdenCompra/Create_tw.cshtml"]),
+                 "Services/OrdenCompraService.cs", "Views/OrdenCompra/Create_tw.cshtml"],
+                OtrosRecorridos: ["compras-seguir", "compras-avanzar-estado", "compras-editar", "compras-cancelar", "compras-eliminar"]),
             new("recibir-mercaderia", Clave, "Recibir la mercadería de una orden",
                 "Cómo registrar lo que llegó, qué pasa con el stock y con la orden si llega una parte, y cuándo se registra la factura.",
                 ["recibir", "recepcion", "mercaderia", "llego", "stock", "ingreso", "parcial", "completo", "factura"],
@@ -171,7 +572,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 [CuentasComprobantes],
                 [CuentasCrear, CuentasIndex, OrdenCompraDetails],
                 "~/Views/Ayuda/Guias/Proveedores/_RegistrarComprobante.cshtml",
-                null,
+                "proveedores-registrar-comprobante",
                 [],
                 ["Views/CuentaPorPagar/Crear_tw.cshtml", "wwwroot/js/cuenta-por-pagar-comprobante.js", "Controllers/CuentaPorPagarController.cs (Crear)",
                  "Services/CuentaPorPagarService.cs (RegistrarComprobanteAsync)"]),
@@ -192,21 +593,24 @@ namespace TheBuryProject.Helpers.Ayuda
                 [CuentasPagar],
                 [CuentasAnticipar, CuentasAnticipo, CuentasAplicarAnticipo, CuentasImputarNotaCredito, CuentasEstadoCuenta],
                 "~/Views/Ayuda/Guias/Proveedores/_AnticiposYNotasDeCredito.cshtml",
-                null,
+                "proveedores-registrar-anticipo",
                 [],
                 ["Views/CuentaPorPagar/Anticipar_tw.cshtml", "Views/CuentaPorPagar/Anticipo_tw.cshtml", "Views/CuentaPorPagar/AplicarAnticipo_tw.cshtml",
                  "Views/CuentaPorPagar/ImputarNotaCredito_tw.cshtml", "Services/CuentaPorPagarService.cs",
-                 "TheBuryProyect.Tests/Integration/AyudaModulosEjemplosTests.cs (el ejemplo)"]),
+                 "TheBuryProyect.Tests/Integration/AyudaModulosEjemplosTests.cs (el ejemplo)"],
+                OtrosRecorridos: ["proveedores-aplicar-anticipo", "proveedores-aplicar-nota-credito"]),
             new("proveedores-anular", Clave, "Anular un comprobante, un pago o un anticipo",
                 "Corregir un error en Cuentas por pagar: nada se borra, se anula con un motivo y queda en la historia.",
                 ["anular", "anulacion", "error", "equivocado", "borrar", "corregir", "motivo", "deshacer pago", "anular factura"],
                 [CuentasAnular],
                 [CuentasDetalle, CuentasPago, CuentasAnticipo],
                 "~/Views/Ayuda/Guias/Proveedores/_Anular.cshtml",
-                null,
+                "proveedores-anular-comprobante",
                 [],
                 ["Views/CuentaPorPagar/_CxpAnular.cshtml", "Views/CuentaPorPagar/Detalle_tw.cshtml", "Views/CuentaPorPagar/Pago_tw.cshtml",
-                 "Views/CuentaPorPagar/Anticipo_tw.cshtml", "Services/CuentaPorPagarService.cs"]),
+                 "Views/CuentaPorPagar/Anticipo_tw.cshtml", "Services/CuentaPorPagarService.cs"],
+                OtrosRecorridos: ["proveedores-anular-pago", "proveedores-anular-anticipo", "proveedores-anular-aplicacion",
+                    "proveedores-anular-aplicacion-nc"]),
             new("proveedores-cuenta-corriente", Clave, "Ver lo que le debés a cada proveedor",
                 "La lista de Cuentas por pagar, la cuenta corriente de un proveedor y la antigüedad de la deuda.",
                 ["deuda", "debo", "le debes", "saldo", "cuenta corriente", "cuentas por pagar", "vencido", "vencidos", "antiguedad",
@@ -214,17 +618,18 @@ namespace TheBuryProject.Helpers.Ayuda
                 [CuentasVer],
                 [CuentasIndex, CuentasEstadoCuenta, CuentasAntiguedad],
                 "~/Views/Ayuda/Guias/Proveedores/_CuentaCorriente.cshtml",
-                null,
+                "proveedores-deuda",
                 [],
                 ["Views/CuentaPorPagar/Index_tw.cshtml", "Views/CuentaPorPagar/EstadoCuenta_tw.cshtml", "Views/CuentaPorPagar/Antiguedad_tw.cshtml",
-                 "Services/CuentaPorPagarService.cs"]),
+                 "Services/CuentaPorPagarService.cs"],
+                OtrosRecorridos: ["proveedores-cuenta-corriente", "proveedores-antiguedad"]),
             new("proveedores-tesoreria", Clave, "De dónde salió la plata: Tesorería",
                 "Cuánto salió de cada origen de fondos en un período, y en qué se diferencia Tesorería de la caja de ventas.",
                 ["tesoreria", "origen", "origen de fondos", "banco", "efectivo", "egresos", "periodo", "de donde salio", "resumen"],
                 [TesoreriaVer],
                 [TesoreriaIndex],
                 "~/Views/Ayuda/Guias/Proveedores/_Tesoreria.cshtml",
-                null,
+                "tesoreria-consultar",
                 [],
                 ["Views/Tesoreria/Index_tw.cshtml", "Services/TesoreriaService.cs (ObtenerResumenAsync)",
                  "TheBuryProyect.Tests/Integration/AyudaModulosEjemplosTests.cs (el ejemplo)"]),
@@ -235,10 +640,11 @@ namespace TheBuryProject.Helpers.Ayuda
                 [TesoreriaConfigurar],
                 [TesoreriaIndex, TesoreriaCrear, TesoreriaEditar],
                 "~/Views/Ayuda/Guias/Proveedores/_OrigenesDeFondos.cshtml",
-                null,
+                "tesoreria-nuevo-origen",
                 [],
                 ["Views/Tesoreria/Index_tw.cshtml", "Views/Tesoreria/Form_tw.cshtml", "Controllers/TesoreriaController.cs",
-                 "Services/TesoreriaService.cs (GuardarOrigenAsync, EliminarOrigenAsync)"])
+                 "Services/TesoreriaService.cs (GuardarOrigenAsync, EliminarOrigenAsync)"],
+                OtrosRecorridos: ["tesoreria-editar-origen", "tesoreria-desactivar-origen", "tesoreria-eliminar-origen"])
         ];
     }
 }

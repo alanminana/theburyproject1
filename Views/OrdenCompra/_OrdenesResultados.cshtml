@@ -56,10 +56,27 @@
         <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
             @foreach (var r in rapidos)
             {
-                <a href="@Enlace(("Vista", r.Vista == VistaOrdenesCompra.Todas ? null : r.Vista.ToString()), ("Estado", null))"
-                   aria-current="@(r.Vista == filtro.Vista ? "true" : null)">
-                    @r.Texto <span class="erp-filtros-rapidos__cantidad">@Model.Conteos.De(r.Vista)</span>
-                </a>
+                if (r.Vista == VistaOrdenesCompra.PorEnviar)
+                {
+                    <a href="@Enlace(("Vista", r.Vista == VistaOrdenesCompra.Todas ? null : r.Vista.ToString()), ("Estado", null))" data-ayuda-ancla="compras-por-enviar"
+                       aria-current="@(r.Vista == filtro.Vista ? "true" : null)">
+                        @r.Texto <span class="erp-filtros-rapidos__cantidad">@Model.Conteos.De(r.Vista)</span>
+                    </a>
+                }
+                else if (r.Vista == VistaOrdenesCompra.Esperando)
+                {
+                    <a href="@Enlace(("Vista", r.Vista == VistaOrdenesCompra.Todas ? null : r.Vista.ToString()), ("Estado", null))" data-ayuda-ancla="compras-esperando"
+                       aria-current="@(r.Vista == filtro.Vista ? "true" : null)">
+                        @r.Texto <span class="erp-filtros-rapidos__cantidad">@Model.Conteos.De(r.Vista)</span>
+                    </a>
+                }
+                else
+                {
+                    <a href="@Enlace(("Vista", r.Vista == VistaOrdenesCompra.Todas ? null : r.Vista.ToString()), ("Estado", null))"
+                       aria-current="@(r.Vista == filtro.Vista ? "true" : null)">
+                        @r.Texto <span class="erp-filtros-rapidos__cantidad">@Model.Conteos.De(r.Vista)</span>
+                    </a>
+                }
             }
         </nav>
     </div>
