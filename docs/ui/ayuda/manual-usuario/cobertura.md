@@ -2,9 +2,9 @@
 
 **Para qué es.** Lista cada tarea del usuario, módulo por módulo, y dice si tiene artículo, recorrido «Mostrame cómo hacerlo» y verificación. Es la base de las Etapas 3 y 4 del requerimiento «Manual de usuario y ayuda interactiva». Plan: `propuesta.md` (Etapa 1). Lo hecho: [`bitacora.md`](bitacora.md). Problemas de la interfaz: [`usabilidad.md`](usabilidad.md).
 
-**Última actualización:** 2026-12-29 (etapa 3: Cajas, Documentos y el Inicio). Fuentes: relevamientos 1, 2 y 3 (lectura del código de `task/ayuda-formato`, 50c71015), `Helpers/Ayuda/CatalogoAyuda.cs`, `Views/Ayuda/Guias/**`, `Helpers/NavegacionModulos.cs` y el historial de `docs/ui/UI-REFACTOR-STATUS.md`. Usuarios y Seguridad: el piloto (`task/manual-usuario`, commits 45c58a18, 694bd519 y 95bb2e95, sin push).
+**Última actualización:** 2026-12-30 (etapa 3, tanda 2: Ventas, Clientes, Configuración, Ingreso y Mi perfil, Reportes y Mercado Libre). Fuentes: relevamientos 1, 2 y 3 (lectura del código de `task/ayuda-formato`, 50c71015), `Helpers/Ayuda/CatalogoAyuda.cs`, `Views/Ayuda/Guias/**`, `Helpers/NavegacionModulos.cs` y el historial de `docs/ui/UI-REFACTOR-STATUS.md`. Usuarios y Seguridad: el piloto (`task/manual-usuario`, commits 45c58a18, 694bd519 y 95bb2e95, sin push).
 
-**Estado del catálogo hoy:** en `main` (1c2ec000, con el piloto fusionado por la PR #475), 27 guías, 9 recorridos (3 de pantalla y 6 de tarea) y 6 diálogos «¿Cómo funciona?» armados con el catálogo (Venta, Moneda, Proveedores, Órdenes de compra, Inventario y Seguridad), más 4 ayudas viejas con texto propio (Cuentas por pagar, Tesorería, Valoración de stock, Listas de precios). La etapa 3, tanda de Cajas, Documentos y el Inicio (`task/manual-tanda3`), suma 18 guías, 5 recorridos de tarea, 1 de pantalla y 3 diálogos (Cajas, Documentos y Tickets): 45 guías, 15 recorridos y 9 diálogos.
+**Estado del catálogo hoy:** en `main` (c75b150b, con la tanda 1 de la etapa 3 fusionada por la PR #476), 45 guías, 15 recorridos y 9 diálogos «¿Cómo funciona?» armados con el catálogo, más 4 ayudas viejas con texto propio (Cuentas por pagar, Tesorería, Valoración de stock, Listas de precios). La tanda 2 (`task/manual-tanda4`: Ventas, Clientes, Configuración, Ingreso y Mi perfil, Reportes y Mercado Libre) suma 62 guías, 10 recorridos de tarea y 6 diálogos, y convierte en recorrido de tarea el de pantalla de Nueva venta (`venta-asistente`): 107 guías, 25 recorridos (22 de tarea y 3 de pantalla) y 15 diálogos. Valoración de stock conserva su ayuda vieja por el simulador (sección 9).
 
 ## Leyenda
 
@@ -46,88 +46,88 @@ Módulo general de la ayuda (`CatalogoAyuda.ModuloGeneral`): sin permisos, lo ve
 
 ## 3. Ventas
 
-Pestañas: Ventas · Cotizaciones · Devoluciones (`NavegacionModulos.cs:73-79`). Diálogo «¿Cómo funciona una venta?» en Nueva venta y Completar venta (`Views/Venta/_AyudaVenta.cshtml`), con hacer-una-venta, confirmar-cobrar-facturar y cotizacion-a-venta. Anclas `data-ayuda-ancla`: solo en el cotizador.
+Pestañas: Ventas · Cotizaciones · Devoluciones (`NavegacionModulos.cs:73-79`). Guías en `Helpers/Ayuda/Modulos/AyudaVentas.cs`. Diálogos «¿Cómo funciona?»: `Views/Venta/_AyudaVenta.cshtml` (Nueva venta, Completar venta, listado, detalle y Facturar), `Views/Cotizacion/_AyudaCotizacion.cshtml` y `Views/Devolucion/_AyudaDevolucion.cshtml`. `Venta/Confirmacion` sigue sin diálogo (`VentaCircuitoPermisosHttpTests`). Anclas `data-ayuda-ancla`: cotizador, listado de ventas, detalle y Completar venta.
 
 ### Ventas
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Hacer una venta: «Productos», «Cliente», «Entrega», «Formas de pago» → «Cobrar ahora» o «Completar después» («Guardar y continuar» si no cobrás) | `Venta/Create` (cotizador) | `ventas.create`; «Cobrar ahora»: `ventas.confirm` + `cotizaciones.create` y `convert`; descuentos: `ventas.discount` | hacer-una-venta | `venta-asistente` (de pantalla); Propuesto (hacer una venta) | P-cat | E-1; recorrido de tarea |
-| Cobrar en el momento: ventana «Revisá antes de cobrar» → «Confirmar y cobrar» | `Venta/Create` | `ventas.confirm` + turno | Parcial: hacer-una-venta — no explica la ventana «Revisá antes de cobrar» | No requiere: irreversible (descuenta stock y mueve la caja) | P-cat | La ventana |
-| Completar una venta guardada: filtro «Por confirmar» → «Completar venta» → Productos y cliente, Forma de pago, Entrega, Revisar y confirmar → «Guardar sin confirmar», «Guardar venta», «Guardar cambios» o «Confirmar y cobrar» | `Venta/Edit/{id}` | `ventas.update` o `ventas.editdraft` | Parcial: hacer-una-venta — no nombra los botones finales, «Salir sin guardar» ni la ventana «Cambiaron los precios…» | Propuesto (completar una venta) | P-cat | Botones finales; U-05 |
-| Confirmar, cobrar y facturar: «Confirmar sin facturar», «Confirmar, cobrar y facturar», «Confirmar y cobrar» o «Confirmar y generar cuotas»; en Completar venta, la casilla «Facturar ahora» | `Venta/Confirmacion/{id}`; paso 4 de `Venta/Edit` | `ventas.confirm` + turno; facturar: `ventas.invoice` | confirmar-cobrar-facturar | No requiere: irreversible | P-cat | E-2; U-05, U-09 |
-| Facturar después o reimprimir: «Facturar» → «Emitir factura»; «Imprimir factura»; «Imprimir este detalle» | `Venta/Facturar/{id}`, `Venta/Details/{id}` | `ventas.invoice` | Parcial: confirmar-cobrar-facturar — dice «en el mismo paso o después», sin el paso a paso | No requiere: uno o dos pasos evidentes | P-cat | Pasos de Facturar |
-| Buscar y filtrar ventas: «Buscar», «Más filtros», Todas / Por autorizar / Por confirmar / Por entregar, «Entregas cerradas»; en la fila, «Ver» y «Más» | `Venta/Index` | `ventas.view` | Parcial: hacer-una-venta — solo el filtro «Por confirmar» | Propuesto (recorrido por el listado de ventas) | P-cat | Artículo del listado |
-| Autorizar o rechazar una venta: «Autorizar», «Rechazar» | `Venta/Details/{id}` (`?accion=autorizar` o `rechazar`) | `ventas.authorize` / `ventas.reject` | Parcial: confirmar-cobrar-facturar — solo dice que sin autorización no aparece el cobro | No requiere: uno o dos pasos evidentes («Rechazar» es definitivo) | P-cat | Artículo |
-| Vender a crédito personal: elegir el plan → «Configurar crédito» (cuotas, anticipo, primer vencimiento) → «Confirmar crédito» → «Generar contrato» → «Confirmar venta» | `Credito/ConfigurarVenta`, `ContratoVentaCredito/Preparar`, ventana «Venta con crédito personal» | `creditos.configure`; confirmar: `ventas.confirm` | Parcial: hacer-una-venta y confirmar-cobrar-facturar — un párrafo cada una | Propuesto (vender a crédito personal) | P-cat | Artículo completo; U-11 |
-| Seguir el envío: «Cambiar estado del envío» (Pendiente → Preparando → Despachado → En camino → Entregado; Fallido, Reprogramado, Cancelado); filtro «Por entregar» | `Venta/Details/{id}?accion=envio` | `ventas.update` | — | No requiere: uno o dos pasos evidentes | No | Artículo |
-| Recibir dólares billete de una venta pactada en dólares: «Recibir dólares billete», «Completar cobro en dólares» | `Venta/Details/{id}` → `CajaDolares/Recibir` | `caja.movements` + `caja.dolares` | Parcial: tres-monedas — explica pactar, no recibir | No requiere: irreversible (mueve la caja) | P-cat | Artículo |
-| Corregir una venta facturada: «Anular factura» → «Cancelar venta» («Es definitivo»); el stock vuelve | `Venta/Details/{id}` (`?accion=anular-factura` o `cancelar`) | anular: `ventas.invoice`; cancelar: `ventas.cancel` + turno | Parcial: confirmar-cobrar-facturar — solo el aviso | No requiere: irreversible | P-cat | Artículo |
-| Abrir la caja desde Ventas cuando no hay turno: «Abrir caja», «Crear caja» | aviso de `Venta/Index` → `Caja/Abrir` | `caja.open` / `caja.create` | Parcial: hacer-una-venta — solo avisa que hace falta el turno | No requiere: uno o dos pasos evidentes (la tarea vive en Cajas) | P-cat | Enlazar «Abrir una caja» |
+| Hacer una venta: «Productos», «Cliente», «Entrega», «Formas de pago» → «Cobrar ahora» o «Completar después» («Guardar y continuar» si no cobrás) | `Venta/Create` (cotizador) | `ventas.create`; «Cobrar ahora»: `ventas.confirm` + `cotizaciones.create` y `convert`; descuentos: `ventas.discount` | hacer-una-venta | `venta-asistente` (de tarea) | P-cat | E-1; sin los permisos de Cotizaciones se ve el asistente por pasos y el recorrido no aplica |
+| Cobrar en el momento: ventana «Revisá antes de cobrar» → «Confirmar y cobrar» | `Venta/Create` | `ventas.confirm` + turno | hacer-una-venta | No requiere: irreversible (`venta-asistente` termina antes de «Cobrar ahora») | P-cat | — |
+| Completar una venta guardada: filtro «Por confirmar» → «Completar venta» → Productos y cliente, Forma de pago, Entrega, Revisar y confirmar → «Guardar sin confirmar», «Guardar venta», «Guardar cambios» o «Confirmar y cobrar» | `Venta/Edit/{id}` | `ventas.update` o `ventas.editdraft` | completar-una-venta | `venta-completar` (desde `Venta/Index`) | P-cat | U-05 |
+| Confirmar, cobrar y facturar: «Confirmar sin facturar», «Confirmar, cobrar y facturar», «Confirmar y cobrar» o «Confirmar y generar cuotas»; en Completar venta, la casilla «Facturar ahora» | `Venta/Confirmacion/{id}`; paso 4 de `Venta/Edit` | `ventas.confirm` + turno; facturar: `ventas.invoice` | confirmar-cobrar-facturar | No requiere: irreversible | P-cat | E-2; U-05, U-09; `Venta/Confirmacion` sin diálogo propio |
+| Facturar después o reimprimir: «Facturar» → «Emitir factura»; «Imprimir factura»; «Imprimir este detalle» | `Venta/Facturar/{id}`, `Venta/Details/{id}` | `ventas.invoice` | facturar-una-venta | No requiere: uno o dos pasos evidentes | P-cat | — |
+| Buscar y filtrar ventas: «Buscar», «Más filtros», Todas / Por autorizar / Por confirmar / Por entregar, «Entregas cerradas»; en la fila, «Ver» y «Más» | `Venta/Index` | `ventas.view` | buscar-ventas | No requiere: solo consulta | P-cat | — |
+| Autorizar o rechazar una venta: «Autorizar», «Rechazar» | `Venta/Details/{id}` (`?accion=autorizar` o `rechazar`) | `ventas.authorize` / `ventas.reject` | autorizar-una-venta | No requiere: uno o dos pasos evidentes («Rechazar» es definitivo) | P-cat | — |
+| Vender a crédito personal: «Crédito personal» → «Seguir con el crédito» → «Vencimiento de la primera cuota» → «Generar contrato» → «Confirmar venta»; o en Completar venta «Elegir las cuotas» → «Guardar las cuotas» → «Generar contrato de venta» | ventana «Venta con crédito personal», paso Forma de pago de `Venta/Edit`, `Credito/ConfigurarVenta` | `creditos.configure`; confirmar: `ventas.confirm` | vender-a-credito | Propuesto (sigue después de guardar la venta) | P-cat | Recorrido; U-11 |
+| Seguir el envío: «Cambiar estado del envío» (Pendiente → Preparando → Despachado → En camino → Entregado; «Entrega fallida», Reprogramado, Cancelado); filtro «Por entregar», «Entregas cerradas» | `Venta/Details/{id}?accion=envio` | `ventas.update` + turno | seguir-un-envio | No requiere: uno o dos pasos evidentes | P-cat | — |
+| Recibir dólares billete de una venta en efectivo en pesos ya cobrada: «Recibir dólares billete», «Completar cobro en dólares», «Se cobró en pesos: descartar» | `Venta/Details/{id}` → `CajaDolares/Recibir` | `caja.movements` + `caja.dolares` | recibir-dolares-de-una-venta | No requiere: irreversible (mueve la caja) | P-cat | Fuera del diálogo de `Venta/Details` (pruebas) |
+| Corregir una venta facturada: «Anular factura» → «Cancelar venta» («Es definitivo»); el stock vuelve | `Venta/Details/{id}` (`?accion=anular-factura` o `cancelar`) | anular: `ventas.invoice`; cancelar: `ventas.cancel` + turno | anular-o-cancelar-una-venta | No requiere: irreversible | P-cat | — |
+| Abrir la caja desde Ventas cuando no hay turno: «Abrir caja», «Crear caja» | aviso de `Venta/Index` → `Caja/Abrir` | `caja.open` / `caja.create` | hacer-una-venta | No requiere: uno o dos pasos evidentes (la tarea vive en Cajas) | P-cat | Enlazar «Abrir una caja» |
 
 ### Cotizaciones
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Guardar una cotización para un cliente: el mismo formulario que Nueva venta → «Guardar cotización» (o «Cobrar ahora») | `Cotizacion/Index` | `cotizaciones.create` | Parcial: hacer-una-venta y cotizacion-a-venta — dicen qué es, sin el paso a paso | Propuesto (guardar una cotización, con las anclas del cotizador) | P-cat | U-07 |
-| Buscar cotizaciones guardadas: «Buscar», «Más filtros», Todas / Vigentes / Por vencer / Vencidas / Pasadas a venta / Canceladas | `Cotizacion/Listado` | `cotizaciones.view` | Parcial: cotizacion-a-venta — solo dónde están | No requiere: solo consulta | P-cat | Filtros |
+| Guardar una cotización para un cliente: el mismo formulario que Nueva venta → «Guardar cotización» (o «Cobrar ahora») | `Cotizacion/Index` | `cotizaciones.create` | guardar-una-cotizacion | `cotizacion-guardar` (de tarea) | P-cat | U-07 |
+| Buscar cotizaciones guardadas: «Buscar», «Más filtros», Todas / Vigentes / Por vencer / Vencidas / Pasadas a venta / Canceladas | `Cotizacion/Listado` | `cotizaciones.view` | buscar-cotizaciones | No requiere: solo consulta | P-cat | — |
 | Pasar una cotización a venta: «Pasar a venta» → «Ver la venta» | `Cotizacion/Detalles/{id}` | `cotizaciones.convert` | cotizacion-a-venta | No requiere: uno o dos pasos evidentes | P-cat | — |
-| Imprimir, descargar o numerar el presupuesto: «Más acciones» › «Imprimir», «Descargar PDF», «Emitir presupuesto numerado» | `Cotizacion/Detalles/{id}` | `cotizaciones.view`; numerar: `documentos.generate` | — | No requiere: uno o dos pasos evidentes | No | Artículo |
-| Cancelar una cotización: «Cancelar cotización» | `Cotizacion/Detalles/{id}` | `cotizaciones.cancel` | — | No requiere: irreversible | No | Artículo |
+| Imprimir, descargar o numerar el presupuesto: «Más acciones» › «Imprimir», «Descargar PDF», «Emitir presupuesto numerado» | `Cotizacion/Detalles/{id}` | `cotizaciones.view`; numerar: `documentos.generate` | imprimir-una-cotizacion | No requiere: uno o dos pasos evidentes | P-cat | — |
+| Cancelar una cotización: «Cancelar cotización» | `Cotizacion/Detalles/{id}` | `cotizaciones.cancel` | cancelar-una-cotizacion | No requiere: irreversible | P-cat | — |
 
 ### Devoluciones
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Devolver productos de una venta: en la venta, «Más» › «Devolver productos» → qué devuelve, cómo se resuelve («Nota de crédito», «Reembolso en efectivo», «Cambio por el mismo», «Cambio por otro producto»), motivo → «Registrar devolución» | ventana desde `Venta/Index` o `Venta/Details` | `devoluciones.create` + turno; venta Confirmada, Facturada o Entregada, de 30 días o menos | Parcial: confirmar-cobrar-facturar — solo cómo se resuelve la diferencia de un cambio | Propuesto (devolver productos) | P-cat | Artículo; U-06, U-08 |
-| Aprobar y completar una devolución: «Aprobar» → «Completar» (mueve caja y stock); «Crear reclamo al proveedor»; «Vincular comprobante fiscal» | `Devolucion/Detalles/{id}` | `devoluciones.approve` / `complete`; `rmas.create`; `notascredito.linkfiscal` | — | No requiere: irreversible («Completar») | No | Artículo |
-| Rechazar o anular una devolución: «Rechazar devolución», «Cancelar por error de carga» | `Devolucion/Detalles/{id}` | `devoluciones.reject` (las dos) | — | No requiere: irreversible | No | Artículo; U-08 |
-| Buscar devoluciones y garantías: «Buscar», «Más filtros», filtros rápidos, Garantías, «Descargar planilla», «Nueva devolución» | `Devolucion/Index` (`?tab=garantias`) | `devoluciones.view` | — | No requiere: solo consulta | No | Artículo |
-| Consultar y usar las notas de crédito: «Con saldo», «Anteriores»; se usan como forma de pago | `Devolucion/NotasCredito` | `notascredito.view` | — | No requiere: solo consulta | No | Artículo |
+| Devolver productos de una venta: en la venta, «Más» › «Devolver productos» → qué devuelve, cómo se resuelve («Nota de crédito», «Reembolso en efectivo», «Cambio por el mismo producto», «Cambio por otro producto»), motivo → «Registrar devolución» | ventana desde `Venta/Index` o `Venta/Details` | `devoluciones.create` + turno; venta Confirmada, Facturada o Entregada, de 30 días o menos | devolver-productos | Propuesto (la opción depende de la fila) | P-cat | Recorrido; U-06, U-08 |
+| Aprobar y completar una devolución: «Aprobar» → «Completar» (mueve caja y stock); «Crear reclamo al proveedor»; «Vincular comprobante fiscal» | `Devolucion/Detalles/{id}` | `devoluciones.approve` / `complete`; `rmas.create`; `notascredito.linkfiscal` | aprobar-completar-devolucion | No requiere: irreversible («Completar») | P-cat | — |
+| Rechazar o anular una devolución: «Rechazar devolución», «Cancelar por error de carga» | `Devolucion/Detalles/{id}` | `devoluciones.reject` (las dos) | rechazar-cancelar-devolucion | No requiere: irreversible | P-cat | U-08 |
+| Buscar devoluciones y garantías: «Buscar», «Más filtros», filtros rápidos, Garantías, «Descargar planilla», «Nueva devolución» | `Devolucion/Index` (`?tab=garantias`) | `devoluciones.view` | buscar-devoluciones | No requiere: solo consulta | P-cat | — |
+| Consultar y usar las notas de crédito: «Con saldo», «Anteriores»; se usan como forma de pago | `Devolucion/NotasCredito` | `notascredito.view` | notas-de-credito | No requiere: solo consulta | P-cat | — |
 
 ## 4. Clientes
 
-Pestañas: Clientes · Créditos · Cobranza y mora (Panel · Clientes en mora · Alertas · Registro de procesos) · Documentación (`NavegacionModulos.cs:81-96`). Sin guías ni diálogo propio: «¿Cómo funciona?» abre el panel general.
+Pestañas: Clientes · Créditos · Cobranza y mora (Panel · Clientes en mora · Alertas · Registro de procesos) · Documentación (`NavegacionModulos.cs:81-96`). En la ayuda es el módulo «Clientes» (`Helpers/Ayuda/Modulos/AyudaClientes.cs`): 18 guías (17 de esta sección y la de Calidad de datos, sección 12) y 3 recorridos de tarea, que empiezan en el listado de su pestaña porque las demás pantallas necesitan saber de qué crédito, cliente o documento se trata. El diálogo «¿Cómo funciona Clientes?» (`Views/Cliente/_AyudaClientes.cshtml`, lista «¿Qué querés hacer?» en cinco grupos) está en las pantallas de las cuatro pestañas y en las de Calidad de datos, salvo `Mora/ConfiguracionExpandida` y la configuración del crédito de una venta.
 
 ### Clientes
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Dar de alta un cliente: «Nuevo cliente» → Personales · Cónyuge · Contacto · Laboral · Crédito, con «Anterior» / «Siguiente» → «Crear cliente» | panel de `Cliente/Index` | `clientes.create`; pestaña Crédito: `clientes.configurecredit` | — | Propuesto (dar de alta un cliente) | No | Artículo; U-13 |
-| Buscar un cliente y leer su ficha: búsqueda en vivo, «Más filtros»; ficha con Resumen · Crédito · Documentación · Datos; «Imprimir» | `Cliente/Index`, `Cliente/Details/{id}` | `clientes.view` | — | Propuesto (recorrido por la ficha del cliente) | No | Artículo |
-| Modificar los datos de un cliente: «Editar» o «Editar cliente» | `Cliente/Edit/{id}` | `clientes.update` | — | Propuesto (el del alta, sobre la edición) | No | Artículo; U-13 |
-| Revisar el crédito del cliente: «Recalcular aptitud», «Actualizar BCRA», «Asignar puntaje manual», «Asignar garante», «Límites por puntaje» | ficha › Crédito; `Cliente/Index` («Límites por puntaje») | `clientes.update`, `clientes.consultbcra`, `clientes.managecreditlimits` | — | Propuesto (revisar la aptitud y el cupo) | No | Artículo |
-| Cargar las referencias: «Agregar», «Registrar verificación», «Dar de baja» | ficha del cliente | `clientes.update` | — | No requiere: uno o dos pasos evidentes (la baja no se deshace) | No | Artículo |
-| Completar los datos del contrato: «Completar datos del cliente» | ventana desde `ContratoVentaCredito/Preparar` | `clientes.view` / `clientes.update` | — | Propuesto (dentro de «Vender a crédito personal») | No | Artículo |
-| Actuar sobre clientes marcados: casillas → «Exportar», «Desactivar», «Reactivar», «Quitar marcas», «Dar de baja» | `Cliente/Index` | `clientes.export` / `update` / `delete` | — | No requiere: uno o dos pasos evidentes | No | Artículo |
-| Importar o exportar clientes con planilla: «Importar / Exportar» → «Subir y revisar» → «Aplicar…» | menú `PlanillasMenu` de `Cliente/Index` | `clientes.importar` / `clientes.export` | — (solo el «?» del menú, `PlanillasMenu/_Ayuda`) | Propuesto (importar una planilla, el común a los maestros) | No | Artículo común de planillas |
-| Dar de baja un cliente: «Dar de baja cliente» → casilla «Confirmo…» → «Dar de baja al cliente» («No se puede deshacer») | `Cliente/Delete/{id}`; ficha › «Zona sensible» | `clientes.delete` | — | No requiere: irreversible | No | Artículo; U-12 |
+| Dar de alta un cliente: «Nuevo cliente» → Personales · Cónyuge · Contacto · Laboral · Crédito, con «Anterior» / «Siguiente» → «Crear cliente» | panel de `Cliente/Index` | `clientes.create`; pestaña Crédito: `clientes.configurecredit` | clientes-alta | Propuesto (dar de alta un cliente): el panel de `modal-form-base.js` retiene Tab y se cierra con Esc durante el recorrido | P-cat | Recorrido (arreglo en `modal-form-base.js`, U-nuevo-3); U-13 |
+| Buscar un cliente y leer su ficha: búsqueda en vivo, «Más filtros»; ficha con Resumen · Crédito · Documentación · Datos; «Imprimir» | `Cliente/Index`, `Cliente/Details/{id}` | `clientes.view` | clientes-buscar-ficha | No requiere: solo consulta | P-cat | — |
+| Modificar los datos de un cliente: «Editar» o «Editar cliente» | `Cliente/Edit/{id}` | `clientes.update` | clientes-modificar | Propuesto (el del alta, sobre la edición): mismo motivo que el alta | P-cat | Recorrido (U-nuevo-3); U-13 |
+| Revisar el crédito del cliente: «Recalcular aptitud», «Actualizar BCRA», «Asignar puntaje manual», «Asignar garante», «Límites por puntaje» | ficha › Crédito; `Cliente/Index` («Límites por puntaje») | `clientes.update`, `clientes.consultbcra`, `clientes.managecreditlimits` | clientes-revisar-credito | No requiere: uno o dos pasos evidentes | P-cat | — |
+| Cargar las referencias: «Agregar», «Registrar verificación», «Dar de baja» | ficha del cliente | `clientes.update` | clientes-referencias | No requiere: uno o dos pasos evidentes (la baja no se deshace) | P-cat | — |
+| Completar los datos del contrato: «Completar datos del cliente» | ventana desde `Credito/ConfigurarVenta`; enlace desde `ContratoVentaCredito/Preparar` | `clientes.update` | clientes-datos-contrato | Propuesto (dentro de «Vender a crédito personal»): empieza en una venta concreta | P-cat | Recorrido |
+| Actuar sobre clientes marcados: casillas → «Exportar», «Desactivar», «Reactivar», «Quitar marcas», «Dar de baja» | `Cliente/Index` | `clientes.export` / `update` / `delete` | clientes-marcados | No requiere: afecta a muchos registros a la vez | P-cat | — |
+| Importar o exportar clientes con planilla: «Importar / Exportar» → «Subir planilla» → «Aplicar la planilla» o «Descartar la planilla» | menú `PlanillasMenu` de `Cliente/Index` | `clientes.importar` / `clientes.export` | clientes-planillas (y el «?» del menú) | No requiere: afecta a muchos registros a la vez | P-cat | — |
+| Dar de baja un cliente: «Dar de baja cliente» → casilla «Confirmo…» → «Dar de baja al cliente» («No se puede deshacer») | `Cliente/Delete/{id}`; ficha › «Zona sensible» | `clientes.delete` | clientes-baja | No requiere: irreversible | P-cat | — (U-12, aparte) |
 
 ### Créditos
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Consultar la cartera y las cuotas vencidas: «Buscar», filtros, cuotas vencidas, «Imprimir» del crédito | `Credito/Index`, `Credito/CuotasVencidas`, `Credito/Details/{id}` | `creditos.view` | — | No requiere: solo consulta | No | Artículo |
-| Pagar o adelantar cuotas: «Pagar cuota», «Pagar cuota vencida» o «Adelantar» → monto o «Pagar total», medio de pago → vista previa → «Confirmar pago» o «Registrar adelanto» | `Credito/PagarCuota`, `Credito/AdelantarCuota` | `cobranzas.payinstallment` + turno | — | Propuesto (pagar una cuota, sin tocar «Confirmar pago») | No | Artículo |
-| Aplicar o anular un punitorio: «Aplicar», «Anular» | `Credito/Details/{id}` | `cobranzas.applyfine` / `cobranzas.revertfine` | — | No requiere: uno o dos pasos evidentes (anular no se deshace) | No | Artículo |
-| Aprobar o rechazar un crédito viejo (estado Solicitado): «Aprobar», «Rechazar» | `Credito/Details/{id}` | `creditos.approve` | — | No requiere: uno o dos pasos evidentes | No | Artículo; U-10 |
-| Cancelar un crédito: «Cancelar crédito» | `Credito/Details/{id}` | `creditos.approve` | — | No requiere: irreversible | No | Artículo |
+| Consultar la cartera y las cuotas vencidas: «Buscar», filtros, «Cartera» / «En mora», «Ver cuotas», «Imprimir» del crédito | `Credito/Index`, `Credito/Details/{id}` (`Credito/CuotasVencidas` sin enlace) | `creditos.view` | clientes-creditos-consultar | No requiere: solo consulta | P-cat | — (U-nuevo-1, aparte) |
+| Pagar o adelantar cuotas: «Pagar cuota», «Pagar cuota vencida», «Pagar» o «Adelantar» → monto o «Pagar total», medio de pago → vista previa → «Confirmar pago» o «Registrar adelanto»; varias cuotas: «Seleccionar» → «Registrar pago» | `Credito/PagarCuota`, `Credito/AdelantarCuota`, tarjeta del cliente en `Credito/Index` | `cobranzas.payinstallment` + caja abierta | clientes-pagar-cuota | `clientes-pagar-cuota` (`Credito/Index` → tarjeta → «Ver detalle del crédito» → «Pagar cuota»; termina antes de «Confirmar pago») | P-cat | QA del recorrido con un crédito con cuota cobrable (U-nuevo-2, aparte) |
+| Aplicar o anular un punitorio: «Consultar» → «Confirmar aplicación» / «Anular aplicación» → «Confirmar anulación» | `Credito/Details/{id}` | `cobranzas.applyfine` / `cobranzas.revertfine` | clientes-punitorio | No requiere: uno o dos pasos evidentes (anular no se deshace) | P-cat | — (U-nuevo-4, aparte) |
+| Aprobar o rechazar un crédito viejo (estado Solicitado): «Aprobar», «Rechazar» | `Credito/Details/{id}` | `creditos.approve` | clientes-aprobar-cancelar-credito | No requiere: uno o dos pasos evidentes | P-cat | — (U-10, aparte) |
+| Cancelar un crédito: «Cancelar crédito» → «Motivo de cancelación» → «Confirmar cancelación» | `Credito/Details/{id}` | `creditos.approve` | clientes-aprobar-cancelar-credito | No requiere: irreversible | P-cat | — |
 
 ### Cobranza y mora
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Seguir la mora: Panel, Clientes en mora, Alertas y Registro de procesos; «Ejecutar proceso ahora», filtros, «Marcar leída», «Resolver» | `Mora/Index`, `ClientesMora`, `Alertas`, `Logs` | `cobranzas.viewarrears` + `mora.view`; acciones: `mora.manage` | — | Propuesto (recorrido por Cobranza y mora) | No | Artículo |
-| Gestionar a un cliente en mora: «Registrar contacto», «Registrar promesa», «Crear acuerdo» → «Activar» / «Marcar incumplido»; «Registrar pago» | `Mora/FichaCliente/{id}` | `mora.manage` | — | Propuesto (registrar una promesa o un acuerdo) | No | Artículo |
-| Cancelar un acuerdo de pago: «Cancelar» | `Mora/FichaCliente/{id}` | `mora.manage` | — | No requiere: irreversible | No | Artículo |
+| Seguir la mora: Panel, Clientes en mora, Alertas y Registro de procesos; «Ejecutar proceso ahora», filtros, «Marcar leída», «Resolver» | `Mora/Index`, `ClientesMora`, `Alertas`, `Logs` | `cobranzas.viewarrears` + `mora.view`; acciones: `mora.manage` | clientes-mora-seguir | No requiere: solo consulta | P-cat | — |
+| Gestionar a un cliente en mora: «Registrar contacto», «Registrar promesa», «Crear acuerdo» → «Activar» / «Marcar incumplido»; «Registrar pago» | `Mora/FichaCliente/{id}` | `mora.manage`; pago: `cobranzas.payinstallment` | clientes-mora-gestionar | `clientes-mora-promesa` (`Mora/ClientesMora` → «Ver ficha» → «Registrar promesa»; termina antes de «Guardar promesa») | P-cat | QA del recorrido con un cliente con alerta activa |
+| Cancelar un acuerdo de pago: «Cancelar» | `Mora/FichaCliente/{id}` | `mora.manage` | clientes-mora-gestionar | No requiere: irreversible | P-cat | — |
 
 ### Documentación
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Buscar y revisar documentos de clientes: filtros, «Ver», «Descargar» | `DocumentoCliente/Index`, `Details` | `clientes.viewdocs` | — | No requiere: solo consulta | No | Artículo |
-| Subir, verificar, rechazar o reemplazar un documento: «Subir» o «Subir documento», «Verificar», «Rechazar», «Reemplazar» | `DocumentoCliente/Upload`, `Details`; ficha › Documentación | `clientes.uploaddocs` / `verifydocs` / `rejectdocs` | — | Propuesto (subir y verificar un documento) | No | Artículo |
-| Eliminar un documento: «Eliminar» | `DocumentoCliente/Details` | `clientes.deletedocs` | — | No requiere: irreversible | No | Artículo |
+| Buscar y revisar documentos de clientes: filtros, «Ver documentos», «Ver», «Descargar» | `DocumentoCliente/Index`, `Details` | `clientes.viewdocs` | clientes-documentos-buscar | No requiere: solo consulta | P-cat | — |
+| Subir, verificar, rechazar o reemplazar un documento: «Subir documento», «Verificar», «Rechazar», «Reemplazar» | ventana de `DocumentoCliente/Index`, `Upload`, `Details`; ficha › Documentación | `clientes.uploaddocs` / `verifydocs` / `rejectdocs` | clientes-documentos-subir | `clientes-documentos-subir` (`DocumentoCliente/Index` → «Subir documento»; termina antes de subir) | P-cat | QA del globo dentro del `<dialog>` |
+| Eliminar un documento: «Eliminar» | `DocumentoCliente/Details`, fila del documento | `clientes.deletedocs` | clientes-documentos-subir | No requiere: irreversible | P-cat | — |
 
 La configuración de la mora está en la sección 12.
 
@@ -224,32 +224,32 @@ Pestañas: Proveedores · Órdenes de compra · Cuentas por pagar · Tesorería 
 
 ## 9. Reportes
 
-Pestañas: Reportes · Valoración de stock (`NavegacionModulos.cs:135-139`). Sin guías; Valoración de stock tiene una ayuda vieja.
+Pestañas: Reportes · Valoración de stock (`NavegacionModulos.cs:135-139`). Guías en `Helpers/Ayuda/Modulos/AyudaReportes.cs`. Diálogo «¿Cómo funcionan los reportes?» (`Reporte/_AyudaReportes`) en las pantallas de Reporte y en Diferencias de cambio. Valoración de stock conserva su ayuda vieja (`_AyudaValoracionStock`), porque su simulador calcula con la regla real y el formato de guía todavía no lo muestra bien; su texto también es la guía del centro.
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Generar el reporte de ventas: Hoy / Este mes / Mes anterior / Este año → «Generar reporte» → «Exportar Excel» / «Exportar PDF» | `Reporte/Index`, `Reporte/Ventas` | `reportes.view`; exportar: `reportes.export` | — | No requiere: solo consulta | No | Artículo; U-28 |
-| Ver IVA, márgenes, comisiones y morosidad: «Filtrar», «Configurar umbrales», «Excel» / «PDF» | `Reporte/Iva`, `Margenes`, `ComisionesVendedores`, `Morosidad` | `reportes.view`; exportar: `reportes.export`; umbrales: `configuracion.view`; comisiones de otros: `reportes.viewallcommissions` | — | No requiere: solo consulta | No | Artículo; U-27 |
-| Ver los movimientos valorizados: «Generar reporte», «Exportar Excel» | `Reporte/MovimientosValorizados` | `reportes.stock` | — | No requiere: solo consulta | No | Artículo; U-28 |
-| Consultar la valoración de stock: «Buscar», «Limpiar filtros», «Exportar a Excel» | `ValoracionStock/Index` | `valoracionstock.view` | — (ayuda vieja `_AyudaValoracionStock`, con simulador) | No requiere: solo consulta | No | Pasar la ayuda vieja al catálogo |
-| Revisar las diferencias de cambio: filtrar, «Exportar CSV», «Vincular comprobante», «Quitar» | `DiferenciasCambio/Index` (404 si el criterio no está habilitado) | `reportes.view`; exportar: `reportes.export`; vincular y quitar: `creditos.configure` | — | No requiere: uno o dos pasos evidentes | No | Artículo; U-22 |
+| Generar el reporte de ventas: Hoy / Este mes / Mes anterior / Este año → «Generar reporte» → «Exportar Excel» / «Exportar PDF» | `Reporte/Index`, `Reporte/Ventas` | `reportes.view`; exportar: `reportes.export` | reportes-ventas | No requiere: solo consulta | P-cat | — (U-28, aparte) |
+| Ver IVA, márgenes, comisiones y morosidad: «Filtrar», «Configurar umbrales», «Excel» / «PDF» | `Reporte/Iva`, `Margenes`, `ComisionesVendedores`, `Morosidad` | `reportes.view`; exportar: `reportes.export`; umbrales: `configuracion.view`; comisiones de otros: `reportes.viewallcommissions` | reportes-margenes-iva-comisiones-morosidad | No requiere: solo consulta | P-cat | — (U-27, aparte) |
+| Ver los movimientos valorizados: «Generar reporte», «Exportar Excel» | `Reporte/MovimientosValorizados` | `reportes.stock` | reportes-movimientos-valorizados | No requiere: solo consulta | P-cat | — (U-28, aparte) |
+| Consultar la valoración de stock: «Buscar», «Limpiar filtros», «Exportar a Excel» | `ValoracionStock/Index` | `valoracionstock.view` | reportes-valoracion-stock | No requiere: solo consulta | P-cat | Simulador: la pantalla conserva la ayuda vieja; pasarlo al diálogo cuando el formato de guía lo muestre con formato (como `AyudaMonedaSimulador`) |
+| Revisar las diferencias de cambio: filtrar, «Exportar CSV», «Vincular comprobante», «Quitar» | `DiferenciasCambio/Index` (404 si el criterio no está habilitado) | `reportes.view`; exportar: `reportes.export`; vincular y quitar: `creditos.configure` | reportes-diferencias-cambio | No requiere: uno o dos pasos evidentes | P-cat | — (U-22, aparte) |
 
 ## 10. Mercado Libre
 
-Vistas en `Views/MercadoLibre1`; pestañas Panel, Publicaciones, Órdenes, Atención, Aumentos, Borradores, Conexión y Configuración. El encabezado dice «Modo: Simulación» o «Modo: Real». Sin guía, sin ayuda y sin anclas.
+Vistas en `Views/MercadoLibre1`; pestañas Panel, Publicaciones, Órdenes, Atención, Aumentos, Borradores, Conexión y Configuración. El encabezado dice «Modo: Simulación» o «Modo: Real». Guías en `Helpers/Ayuda/Modulos/AyudaMercadoLibre.cs`; diálogo «¿Cómo funciona Mercado Libre?» (`MercadoLibre1/_AyudaMercadoLibre`) en todas sus vistas.
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Consultar el panel y el modo: «Modo: Simulación» / «Modo: Real» | `MercadoLibre/Dashboard` | `mercadolibre.view` | — | No requiere: solo consulta | No | Artículo |
-| Conectar la cuenta: «Conectar Mercado Libre», «Probar conexión», «Importar publicaciones» | Conexión | `mercadolibre.connect` / `sync` | — | No requiere: uno o dos pasos evidentes | No | Artículo; U-29 |
-| Desconectar la cuenta: «Desconectar» | Conexión | `mercadolibre.connect` | — | No requiere: irreversible | No | Artículo |
-| Sincronizar y vincular publicaciones: «Previsualizar sync» → «Simular sync» o «Aplicar sync»; «Vincular», «Crear producto», «Pausar» / «Reactivar», fotos | Publicaciones, `Listing` | `mercadolibre.sync` / `link` | — | Propuesto (sincronizar publicaciones, hasta «Simular sync») | No | Artículo; U-23 |
-| Finalizar una publicación o aplicar fotos: «Finalizar (irreversible)», «Aplicar fotos» | `Listing` | `mercadolibre.sync` | — | No requiere: irreversible | No | Artículo |
-| Preparar un borrador: «Crear borrador», «Validar», «Simular publicación», «Guardar borrador», «Descartar» | Borradores | `mercadolibre.sync` | — | Propuesto (preparar un borrador, sin publicar) | No | Artículo |
-| Atender las órdenes: «Importar recientes», «Crear venta» (descuenta stock), «Ignorar», «Actualizar envío», «Registrar en caja», «Resolver» | Órdenes | `mercadolibre.orders` | — | Propuesto (de la orden a la venta, sin tocar «Crear venta») | No | Artículo; U-29 |
-| Responder preguntas: «Responder en ML» o «Simular respuesta» | Atención | `mercadolibre.orders` | — | No requiere: uno o dos pasos evidentes | No | Artículo |
-| Aumentar precios por lote: «Nuevo lote» → simular, aplicar, cancelar, revertir | Aumentos | `mercadolibre.sync` | — | Propuesto (simular un aumento) | No | Artículo |
-| Configurar y pasar a modo real: «Guardar configuración», «Importar catálogo», «Activar modo real», «Volver a simulación» | Configuración | `mercadolibre.config` / `realmode` | — | No requiere: irreversible («Activar modo real» opera de verdad) | No | Artículo |
+| Consultar el panel y el modo: «Modo: Simulación» / «Modo: Real» | `MercadoLibre/Dashboard` | `mercadolibre.view` | mercadolibre-panel-modo | No requiere: solo consulta | P-cat | — |
+| Conectar la cuenta: «Conectar Mercado Libre», «Probar conexión», «Importar publicaciones» | Conexión | `mercadolibre.connect` / `sync` | mercadolibre-conexion | No requiere: uno o dos pasos evidentes | P-cat | — (U-29, aparte) |
+| Desconectar la cuenta: «Desconectar» | Conexión | `mercadolibre.connect` | mercadolibre-conexion | No requiere: irreversible | P-cat | — |
+| Sincronizar y vincular publicaciones: «Previsualizar sync» → «Simular sync» o «Aplicar sync»; «Vincular», «Crear producto», «Pausar» / «Reactivar», fotos | Publicaciones, `Listing` | `mercadolibre.sync` / `link` | mercadolibre-publicaciones | `mercadolibre-sincronizar` (hasta «Previsualizar sync», sin tocarlo) | P-cat | — (U-23, aparte) |
+| Finalizar una publicación o aplicar fotos: «Finalizar (irreversible)», «Aplicar fotos» | `Listing` | `mercadolibre.sync` | mercadolibre-publicaciones | No requiere: irreversible | P-cat | — |
+| Preparar un borrador: «Crear borrador», «Validar», «Simular publicación», «Guardar borrador», «Descartar» | Borradores | `mercadolibre.sync` | mercadolibre-borradores | Propuesto (preparar un borrador existente, sin publicar: «Crear borrador» envía un formulario) | P-cat | Recorrido |
+| Atender las órdenes: «Importar recientes», «Crear venta» (descuenta stock), «Ignorar», «Actualizar envío», «Registrar en caja», «Resolver» | Órdenes | `mercadolibre.orders` | mercadolibre-ordenes | `mercadolibre-orden-a-venta` (termina en «Crear venta», sin tocarlo) | P-cat | — (U-29, aparte) |
+| Responder preguntas: «Responder en ML» o «Simular respuesta» | Atención | `mercadolibre.orders` | mercadolibre-atencion | No requiere: uno o dos pasos evidentes | P-cat | — |
+| Aumentar precios por lote: «Nuevo lote» → «Simular lote», «Aplicar», «Cancelar», «Revertir» | Aumentos | `mercadolibre.sync` | mercadolibre-aumentos | `mercadolibre-simular-aumento` (termina en «Simular lote», sin tocarlo) | P-cat | — |
+| Configurar y pasar a modo real: «Guardar configuración», «Importar catálogo», «Activar modo real», «Volver a simulación» | Configuración | `mercadolibre.config` / `realmode` | mercadolibre-configuracion | No requiere: irreversible («Activar modo real» opera de verdad) | P-cat | — |
 
 ## 11. Dólar (Moneda)
 
@@ -270,23 +270,23 @@ Configuración › Dólar: Dólar de hoy · Ajustes · Precios en dólares · Hi
 
 ## 12. Configuración
 
-Menú del usuario › «Configuración»: Ventas y cobros · Dólar (sección 11) · Créditos y mora · Datos y documentos (`Helpers/NavegacionConfiguracion.cs:39-69`). Sin «Editar» en el rol: «Solo lectura…». Sin guías, salvo el Dólar.
+Menú del usuario › «Configuración»: Ventas y cobros · Dólar (sección 11) · Créditos y mora · Datos y documentos (`Helpers/NavegacionConfiguracion.cs:39-69`). Sin «Editar» en el rol: «Solo lectura…». En la ayuda es el módulo «Configuración» (`Helpers/Ayuda/Modulos/AyudaConfiguracion.cs`). El diálogo «¿Cómo funciona la configuración?» (`Views/ConfiguracionPago/_AyudaConfiguracion.cshtml`, lista en tres grupos) está en las 22 pantallas de la sección, salvo el Dólar y Calidad de datos.
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Cargar los medios de pago y las tarjetas: agregar medio o tarjeta, editar, quitar, «Volver a usar» | `ConfiguracionPago/MediosPago` | `configuracion.view` / `update` | — | Propuesto (agregar un medio de pago o una tarjeta) | No | Artículo |
-| Eliminar un medio de pago | `ConfiguracionPago/MediosPago` | `configuracion.update` | — | No requiere: irreversible | No | Artículo |
-| Fijar los precios de envíos y armados: «Guardar precios» | `ServiciosVenta` | `configuracion.update` | — | No requiere: uno o dos pasos evidentes | No | Artículo; U-30 |
-| Fijar los márgenes de rentabilidad: «Guardar» | `ConfiguracionRentabilidad` | `configuracion.update` | — | No requiere: uno o dos pasos evidentes | No | Artículo |
-| Configurar el crédito personal: planes, perfiles, recargo por atraso, permitir, dólares | `ConfiguracionPago/CreditoPersonal` | `configuracion.update`; recargo: `configuracion.managepunitorio` | — | Propuesto (configurar un plan de crédito) | No | Artículo |
-| Mantener las plantillas de contrato: «Plantilla del contrato»; «Nueva plantilla», «Editar», «Desactivar» / «Activar», «Aplicar al impreso» | `ConfiguracionContratoCredito`, `PlantillaContratoCredito` | `configuracion.view` / `update` | — | Propuesto (crear o editar una plantilla, sin «Aplicar al impreso») | No | Artículo; U-31, U-32, U-33 |
-| Configurar el vencimiento de las ventas a crédito sin confirmar: días, simulación, «Guardar» | `VencimientoCreditos` | `configuracion.update` | Parcial: hacer-una-venta — solo dice dónde se fija | No requiere: uno o dos pasos evidentes | P-cat | Artículo |
-| Configurar la mora: «Plazos» y «Revisión de cuotas» → «Guardar cambios» | `Mora/ConfiguracionExpandida` | `mora.config` + `cobranzas.viewarrears` | — | Propuesto (configurar los plazos de mora) | No | Artículo; U-30 |
-| Recalcular los puntajes: «Ver qué cambiaría» → «Aplicar» | `Mantenimiento/ScoringGlobal` | `configuracion.recalcularscoringglobal` | — | No requiere: irreversible | No | Artículo |
-| Fijar cada cuánto se avisa revisar los datos del cliente: «Avisar cada», «Guardar» | `ConfiguracionCliente` | `configuracion.update` | — | No requiere: uno o dos pasos evidentes | No | Artículo |
-| Cambiar los prefijos de numeración: «Guardar prefijos» | `PrefijosNumeracion` | `configuracion.update` | — | No requiere: uno o dos pasos evidentes | No | Artículo (la numeración nueva no vuelve atrás) |
-| Configurar los documentos: Plantillas, Reglas, Paquetes, Tipos, Datos de la empresa, Variables | `DocumentosConfig` | `documentos.managetemplates` / `managerules` / `managetypes` | — | Propuesto (recorrido por la configuración de documentos) | No | Artículo |
-| Revisar y corregir la calidad de datos: filtros, descargar, corregir con planilla, localidades | `CalidadDatos` | `calidaddatos.view` / `export` / `correct` / `revalidate` | — | Propuesto (corregir con planilla, hasta aplicar) | No | Artículo |
+| Cargar los medios de pago y las tarjetas: «Agregar tarjeta» → «Agregar cuotas» («Cantidad de cuotas», «¿Qué se cobra?», «Porcentaje») → «Guardar»; «Editar», «Editar tarjeta», «Editar medio», «Quitar», «Volver a usar», «Agregar medio» | `ConfiguracionPago/MediosPago` | `configuracion.view` / `update` | configuracion-medios-pago | Propuesto (tarea: agregar una tarjeta y sus cuotas): las altas son ventanas `<dialog>` modales y hoy el recorrido no puede acompañar dentro de ellas; además «Agregar tarjeta» depende del medio elegido | P-cat | Recorrido, cuando el motor acompañe dentro de un `<dialog>` |
+| Eliminar un medio de pago: «Editar medio» → «Eliminar» | `ConfiguracionPago/MediosPago` | `configuracion.update` | configuracion-medios-pago (aviso «Eliminar») | No requiere: destructiva (si se vuelve a agregar, sus tarjetas y cuotas vuelven quitadas) | P-cat | — |
+| Fijar los precios de envíos y armados: «Precio al cliente», «Costo», «Se ofrece» → «Guardar precios» | `ServiciosVenta` | `configuracion.update` | configuracion-envios-armados | No requiere: uno o dos pasos evidentes | P-cat | — (U-30, aparte) |
+| Fijar los márgenes de rentabilidad: «Margen bajo: menos de», «Margen alto: desde» → «Guardar» | `ConfiguracionRentabilidad` | `configuracion.update` | configuracion-rentabilidad | No requiere: uno o dos pasos evidentes | P-cat | — |
+| Configurar el crédito personal: «Agregar un plan», «Recargo general y gastos», «Límite de crédito por puntaje», «Perfiles de clientes», «Referencias del cliente», «Colores de la cuota al simular» → «Guardar cambios»; «Recargo por atraso» → «Cambiar» → «Guardar el recargo»; «Créditos en dólares» | `ConfiguracionPago/CreditoPersonal` | `configuracion.update`; límites: además `clientes.managecreditlimits`; recargo por atraso: `configuracion.viewpunitorio` / `managepunitorio` | configuracion-credito-personal | Propuesto (tarea: agregar un plan): «Agregar un plan» abre una ventana `<dialog>` modal | P-cat | Recorrido, cuando el motor acompañe dentro de un `<dialog>` |
+| Mantener las plantillas de contrato: «Plantilla del contrato» → «Guardar plantilla»; «Todas las plantillas» → «Nueva plantilla» (General, Vendedor, Contrato, Pagaré) → «Crear plantilla»; «Editar», «Desactivar» / «Activar», «Aplicar al impreso» | `ConfiguracionContratoCredito`, `PlantillaContratoCredito/Index`, `Create`, `Edit` | `configuracion.view` / `update` | configuracion-contrato-credito | `configuracion-contrato-credito` (de tarea, 7 pasos: empieza en la lista, «Nueva plantilla» y las pestañas; termina antes de «Crear plantilla»; sin «Aplicar al impreso») | P-cat | — (U-31, U-32, U-33 y los nuevos 1 y 2 de estas notas, aparte) |
+| Configurar el vencimiento de las ventas a crédito sin confirmar: «Cancelar a los» → «Guardar»; «Qué pasaría hoy» | `VencimientoCreditos` | `configuracion.update` | configuracion-credito-sin-confirmar (hacer-una-venta sigue diciendo dónde se fija) | No requiere: uno o dos pasos evidentes | P-cat | — |
+| Configurar la mora: «Plazos» y «Revisión de cuotas» → «Guardar cambios» | `Mora/ConfiguracionExpandida` | `mora.config` + `cobranzas.viewarrears` | configuracion-mora | `configuracion-mora` (de tarea, 5 pasos; termina antes de «Guardar cambios») | P-cat | — (U-30, aparte) |
+| Recalcular los puntajes: «Ver qué cambiaría» → «Aplicar» | `Mantenimiento/ScoringGlobal` | `configuracion.recalcularscoringglobal` | configuracion-recalcular-puntajes | No requiere: irreversible | P-cat | — |
+| Fijar cada cuánto se avisa revisar los datos del cliente: «Avisar cada», «Guardar» | `ConfiguracionCliente` | `configuracion.update` | configuracion-datos-cliente | No requiere: uno o dos pasos evidentes | P-cat | — |
+| Cambiar los prefijos de numeración: «Volver al original», «Guardar prefijos» | `PrefijosNumeracion` | `configuracion.update` | configuracion-prefijos | No requiere: uno o dos pasos evidentes | P-cat | Confirmar qué pasa con el contador al cambiar un prefijo: el artículo dice solo lo de la pantalla («Los ya emitidos no cambian») |
+| Configurar los documentos: «Plantillas», «Reglas», «Paquetes»; en «Más», «Tipos de documento», «Datos de la empresa», «Variables» | `DocumentosConfig/*` | `documentos.managetemplates` / `managerules` / `managetypes` | configuracion-documentos | Propuesto (tarea: nueva regla, con el ancla en el botón común de `_Encabezado.cshtml`) | P-cat | Recorrido |
+| Revisar y corregir la calidad de datos: filtros, descargar, corregir con planilla, localidades | `CalidadDatos` (también el botón «N por completar» de `Cliente/Index`) | `calidaddatos.view` / `export` / `correct` / `revalidate` | clientes-calidad-datos (módulo Clientes) | No requiere: afecta a muchos registros a la vez | P-cat | — |
 
 ## 13. Usuarios y Seguridad (piloto, Etapa 2)
 
@@ -311,11 +311,11 @@ Menú del usuario › «Seguridad» (`/Seguridad?tab=usuarios|roles|permisos-rol
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Iniciar sesión: «Usuario», «Contraseña», «Mantener sesión iniciada» → «Iniciar sesión» | `Identity/Account/Login` | sin sesión | primeros-pasos | No requiere: uno o dos pasos evidentes | P-cat | — |
-| Aceptar los términos en el primer ingreso: «Nombre completo» → «Aceptar y continuar» | `Identity/Account/Login` (términos) | con sesión | primeros-pasos | No requiere: uno o dos pasos evidentes | P-cat | U-46 |
-| Saber por qué no podés entrar: 5 intentos fallidos bloquean 5 minutos; un usuario inactivo no entra; «Acceso bloqueado» → «Volver a iniciar sesión»; «¿Olvidaste tu contraseña o no tenés acceso? Contactá al administrador.» | `Login`, `Lockout` | sin sesión | Parcial: primeros-pasos — dice pedir ayuda, sin los 5 intentos ni el bloqueo | No requiere: solo consulta | P-cat | Sumar el bloqueo; U-45 |
-| Entender el acceso denegado: «Volver al Dashboard», «Volver atrás» | `AccessDenied` (403) | con sesión | Parcial: primeros-pasos — «Si no ves algo» | No requiere: solo consulta | P-cat | — |
-| Cambiar el teléfono en «Mi perfil»: «Teléfono» → «Guardar» | `Identity/Account/Manage` | con sesión | — | No requiere: uno o dos pasos evidentes | No | Artículo; U-45 |
+| Iniciar sesión: «Usuario», «Contraseña», «Mantener sesión iniciada» → «Iniciar sesión» | `Identity/Account/Login` | sin sesión | primeros-pasos; cuenta-no-puedo-entrar | No requiere: uno o dos pasos evidentes | P-cat | — |
+| Aceptar los términos en el primer ingreso: «Nombre completo» → «Aceptar y continuar» | `Identity/Account/Login` (términos) | con sesión | primeros-pasos | No requiere: uno o dos pasos evidentes | P-cat | — (U-46, aparte: la guía no lo menciona por decisión del propietario) |
+| Saber por qué no podés entrar: «Usuario o contraseña incorrectos.»; 5 intentos fallidos bloquean 5 minutos; usuario inactivo; «Acceso bloqueado temporalmente» → «Volver a iniciar sesión»; «¿Olvidaste tu contraseña o no tenés acceso? Contactá al administrador.» | `Login`, `Lockout` | sin sesión | cuenta-no-puedo-entrar | No requiere: solo consulta | P-cat | — (U-45, aparte) |
+| Entender el acceso denegado: «403 — Acceso Denegado» → «Volver atrás», «Volver al Dashboard» | `AccessDenied` | con sesión | cuenta-acceso-denegado | No requiere: solo consulta | P-cat | — (nuevo 3 de estas notas, aparte) |
+| Cambiar el teléfono en «Mi perfil»: «Teléfono» → «Guardar» | `Identity/Account/Manage` | con sesión | cuenta-mi-perfil | No requiere: uno o dos pasos evidentes | P-cat | — (U-45, aparte) |
 | Cerrar sesión: tu nombre › «Cerrar sesión» | menú del usuario | con sesión | primeros-pasos | No requiere: uno o dos pasos evidentes | P-cat | — |
 
 ## Resumen por módulo
@@ -324,19 +324,19 @@ Menú del usuario › «Seguridad» (`/Seguridad?tab=usuarios|roles|permisos-rol
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1. Para empezar (inicio) | 4 | 4 | 0 | 0 | 0 | 0 | 1 | 3 | 0 | 1 |
 | 2. Inicio y elementos de todas las pantallas | 8 | 8 | 0 | 0 | 1 | 1 | 1 | 5 | 2 | 1 |
-| 3. Ventas | 22 | 3 | 12 | 7 | 1 | 0 | 6 | 16 | 0 | 21 |
-| 4. Clientes | 20 | 0 | 0 | 20 | 0 | 0 | 10 | 10 | 0 | 20 |
+| 3. Ventas | 22 | 22 | 0 | 0 | 0 | 3 | 2 | 17 | 0 | 9 |
+| 4. Clientes | 20 | 20 | 0 | 0 | 0 | 3 | 3 | 14 | 0 | 6 |
 | 5. Cajas | 8 | 8 | 0 | 0 | 0 | 4 | 0 | 4 | 4 | 1 |
 | 6. Documentos | 3 | 3 | 0 | 0 | 0 | 0 | 1 | 2 | 0 | 1 |
 | 7. Inventario | 17 | 8 | 5 | 4 | 6 | 0 | 8 | 6 | 0 | 14 |
 | 8. Proveedores | 14 | 7 | 2 | 5 | 0 | 0 | 7 | 7 | 0 | 11 |
-| 9. Reportes | 5 | 0 | 0 | 5 | 0 | 0 | 0 | 5 | 0 | 5 |
-| 10. Mercado Libre | 10 | 0 | 0 | 10 | 0 | 0 | 4 | 6 | 0 | 10 |
+| 9. Reportes | 5 | 5 | 0 | 0 | 0 | 0 | 0 | 5 | 0 | 1 |
+| 10. Mercado Libre | 10 | 10 | 0 | 0 | 0 | 3 | 1 | 6 | 0 | 1 |
 | 11. Dólar (Moneda) | 10 | 7 | 3 | 0 | 8 | 0 | 0 | 2 | 0 | 2 |
-| 12. Configuración | 13 | 0 | 1 | 12 | 0 | 0 | 6 | 7 | 0 | 13 |
+| 12. Configuración | 13 | 13 | 0 | 0 | 0 | 2 | 3 | 8 | 0 | 4 |
 | 13. Usuarios y Seguridad (piloto, Etapa 2) | 12 | 12 | 0 | 0 | 0 | 6 | 0 | 6 | 12 | 0 |
-| 14. Ingreso y Mi perfil (Identity) | 6 | 3 | 2 | 1 | 0 | 0 | 0 | 6 | 0 | 3 |
-| **Total** | **152** | **63** | **25** | **64** | **16** | **11** | **44** | **85** | **18** | **103** |
+| 14. Ingreso y Mi perfil (Identity) | 6 | 6 | 0 | 0 | 0 | 0 | 0 | 6 | 0 | 0 |
+| **Total** | **152** | **133** | **10** | **9** | **15** | **22** | **27** | **91** | **18** | **52** |
 
 Se cuentan las filas de las tablas. «Recorrido de pantalla» y «Recorrido de tarea propuesto» se superponen: una tarea puede tener el recorrido de pantalla y además uno de tarea propuesto. Tienen tareas verificadas Usuarios y Seguridad («Sí — QA-seg»), el Inicio y Cajas («Sí — QA-t3»); las demás guías tienen P-cat o P-inv. «Con pendiente» incluye las filas cuyo único pendiente es un problema de `usabilidad.md` que la guía tiene que explicar; no cuenta «— (U-nn, aparte)», donde la guía ya lo explica.
 

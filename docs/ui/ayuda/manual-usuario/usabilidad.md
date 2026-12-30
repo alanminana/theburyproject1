@@ -65,6 +65,10 @@ Los problemas que encontraron los redactores de la etapa 3 están en su propio a
 
 - [`etapa3-cajas-documentos-notas.md`](etapa3-cajas-documentos-notas.md): 20 de Cajas y Documentos.
 - [`etapa3-comunes-notas.md`](etapa3-comunes-notas.md): 21 del Inicio, la campana, las notas rápidas y los tickets.
+- [`etapa3-ventas-notas.md`](etapa3-ventas-notas.md): 4 de Ventas, Cotizaciones y Devoluciones (amplían U-06 y U-11), más correcciones a la matriz.
+- [`etapa3-clientes-notas.md`](etapa3-clientes-notas.md): 4 de Clientes, Créditos y la mora. Uno toca dinero: «Registrar pago» de varias cuotas cobra en el momento, sin vista previa ni confirmación.
+- [`etapa3-config-notas.md`](etapa3-config-notas.md): 5 de Configuración y del ingreso.
+- [`etapa3-reportes-ml-notas.md`](etapa3-reportes-ml-notas.md): 9 de Reportes y Mercado Libre.
 
 Cuando uno amplía un U-nn de esta lista, lo dice. Los que se confirman o descartan en la QA de cada tanda se anotan en la bitácora.
 
