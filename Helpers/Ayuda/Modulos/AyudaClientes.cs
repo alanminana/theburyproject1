@@ -64,10 +64,51 @@ namespace TheBuryProject.Helpers.Ayuda
         public static readonly ModuloAyuda Modulo = new(Clave, "Clientes", "group",
             "Cómo cargar y buscar clientes, revisar su crédito, cobrar cuotas, seguir la mora y cargar su documentación.");
 
+        // Vistas de las anclas: el listado (y la ficha, que se abre desde él), los créditos y la mora.
+        private static readonly string[] VistasListado = ["Views/Cliente/Index_tw.cshtml", "Views/Cliente/_ClientesResultados.cshtml"];
+        private static readonly string[] VistasFicha = [.. VistasListado, "Views/Cliente/Details_tw.cshtml"];
+        private static readonly string[] VistasCredito =
+            ["Views/Credito/Index_tw.cshtml", "Views/Credito/_PanelClientePartial.cshtml", "Views/Credito/Details_tw.cshtml"];
+        private static readonly string[] VistasFichaMora = ["Views/Mora/ClientesMora.cshtml", "Views/Mora/FichaCliente.cshtml"];
+        private static readonly string[] VistasDocumentos = ["Views/DocumentoCliente/_DocumentoFila.cshtml", "Views/DocumentoCliente/Index_tw.cshtml"];
+        private const string SubPestanas = "Views/Shared/_ModuloSubTabsNav.cshtml";
+
+        // Pasos que se repiten: abrir la ficha desde el listado, llegar al detalle de un crédito, abrir la ficha de mora y los documentos de
+        // un cliente. Las pantallas de destino necesitan saber de qué cliente o crédito se trata, por eso los recorridos empiezan antes.
+        private static readonly PasoRecorrido AbrirFicha = new(Ancla("ver"), "Abrí la ficha",
+            "Buscá al cliente con el buscador de arriba y tocá «Ver» en su fila. Se abre su ficha.", AccionPaso.Tocar);
+
+        private static readonly PasoRecorrido[] HastaElCredito =
+        [
+            new("[data-credito-user-toggle]", "Abrí el cliente",
+                "Tocá la tarjeta del cliente para ver sus créditos. Si no está a la vista, cerrá el recorrido y buscalo con «Buscar».",
+                AccionPaso.Tocar),
+            new("[data-credito-credit-toggle]", "Abrí el crédito", "Tocá el crédito para ver sus cuotas.", AccionPaso.Tocar),
+            new(Ancla("credito-detalle"), "El detalle del crédito", "Tocá «Ver detalle del crédito».", AccionPaso.Tocar)
+        ];
+
+        private static readonly PasoRecorrido AbrirFichaMora = new("[data-mora-accion=\"ver-ficha\"]", "Abrí la ficha",
+            "Tocá «Ver ficha» en el cliente.", AccionPaso.Tocar);
+
+        private static readonly PasoRecorrido AcuerdosDePago = new("[data-mora-ficha-acuerdos]", "Acuerdos de pago",
+            "Cada acuerdo del cliente, con su estado, su calendario y lo que falta pagar.", Pantalla: FichaMora);
+
+        private static readonly PasoRecorrido VerDocumentos = new("[data-documento-abrir-cliente]", "Abrí sus documentos",
+            "Tocá «Ver documentos» en el cliente. Se abre una ventana con todos sus documentos.", AccionPaso.Tocar);
+
+        private static readonly PasoRecorrido MarcarCliente = new("[data-cliente-marca]", "Marcá al cliente",
+            "Tocá la casilla del cliente. Podés marcar varios, también en otras páginas o búsquedas: la marca se conserva.", AccionPaso.Tocar);
+
+        private static readonly PasoRecorrido BarraMarcados = new("[data-cliente-marcados]", "Los marcados",
+            "Abajo aparece una barra con cuántos clientes marcaste y lo que podés hacer con ellos.");
+
         // Ninguno empieza en una pantalla que necesita saber de qué cliente o crédito se trata: arrancan en el listado de su pestaña.
-        // El alta y la modificación usan el panel de modal-form-base.js, que durante un recorrido no se cierra con Esc ni retiene Tab.
+        // El alta y la modificación usan el panel de modal-form-base.js, que durante un recorrido no se cierra con Esc ni retiene Tab; las
+        // ventanas propias de la ficha, de Créditos y de Documentación miran html[data-erp-recorrido] para no cerrarse con Esc.
+        // Lo que no se deshace (bajas, cancelar, anular, aplicar) acompaña hasta el botón final y no lo toca.
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
         [
+            // ── Clientes ──
             new("clientes-alta", "Dar de alta un cliente", Introduccion, ClienteIndex, [ClientesVer],
                 ["Views/Cliente/Index_tw.cshtml", "Views/Cliente/_ClienteFormPartial.cshtml", "Views/Cliente/_ClienteFormCampos.cshtml"],
                 [
@@ -78,6 +119,21 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Completá el documento, el apellido y el nombre, que están marcados con asterisco, y lo demás que tengas.", AccionPaso.Completar),
                     new("#cliente-wizard-next", "Seguir",
                         "Tocá «Siguiente» para pasar al paso que sigue: si falta algo, te lo marca. Con «Anterior» volvés. En el último aparece «Crear cliente». El recorrido termina acá: guardás vos.")
+                ],
+                PermisosTarea: [ClientesCrear]),
+            new("clientes-buscar-ficha", "Buscar un cliente y leer su ficha", Introduccion, ClienteIndex, [ClientesVer], VistasFicha,
+                [
+                    new("#cliente-search-input", "Buscá al cliente",
+                        "Escribí una parte del nombre, el documento o el teléfono. La lista cambia mientras escribís.", AccionPaso.Completar),
+                    new(Ancla("filtros"), "Más filtros",
+                        "«Más filtros» muestra también los inactivos, filtra por tipo de documento y cambia cuántos clientes ves por página."),
+                    new(Ancla("ver"), "Abrí la ficha", "Tocá «Ver» en la fila del cliente. También podés tocar su nombre.", AccionPaso.Tocar),
+                    new(Ancla("ficha-resumen"), "Lo principal",
+                        "Arriba ves el «Crédito disponible», el «Estado de aptitud», sus documentos y la «Situación BCRA».", Pantalla: ClienteDetails),
+                    new(Ancla("ficha-pestanas"), "Las pestañas",
+                        "«Resumen», «Crédito», «Documentación» y «Datos» ordenan el resto de la ficha. Tocá la que necesites y seguí con «Siguiente».",
+                        AccionPaso.Completar, Pantalla: ClienteDetails),
+                    new("[data-action=\"print\"]", "Imprimir", "«Imprimir» saca la ficha en papel. El recorrido termina acá.", Pantalla: ClienteDetails)
                 ]),
             new("clientes-modificar", "Modificar los datos de un cliente", Introduccion, ClienteIndex, [ClientesVer],
                 ["Views/Cliente/Index_tw.cshtml", "Views/Cliente/_ClientesResultados.cshtml", "Views/Cliente/_ClienteFormPartial.cshtml",
@@ -89,18 +145,187 @@ namespace TheBuryProject.Helpers.Ayuda
                         AccionPaso.Completar),
                     new(Ancla("guardar-cambios"), "Guardar",
                         "Cuando termines, tocá «Guardar cambios». El recorrido termina acá: guardás vos.")
+                ],
+                PermisosTarea: [ClientesEditar]),
+            new("clientes-recalcular-aptitud", "Recalcular la aptitud", Introduccion, ClienteIndex, [ClientesVer], VistasFicha,
+                [
+                    AbrirFicha,
+                    new(Ancla("aptitud"), "El aviso de aptitud",
+                        "Dice si el cliente puede operar a crédito y por qué. Aparece cuando hay algo para revisar.", Pantalla: ClienteDetails),
+                    new(Ancla("recalcular-aptitud"), "Recalcular",
+                        "Después de cargar un documento o corregir un dato, tocá «Recalcular aptitud». El recorrido termina acá: recalculás vos.",
+                        Pantalla: ClienteDetails)
+                ],
+                PermisosTarea: [ClientesEditar]),
+            new("clientes-actualizar-bcra", "Actualizar la situación BCRA", Introduccion, ClienteIndex, [ClientesVer], VistasFicha,
+                [
+                    AbrirFicha,
+                    new("#bcra-panel", "Situación BCRA",
+                        "La última consulta: la situación crediticia, el período informado y cuándo se consultó.", Pantalla: ClienteDetails),
+                    new("#bcra-btn", "Actualizar",
+                        "Tocá «Actualizar BCRA» para consultarla de nuevo. Aparece solo si el cliente tiene el CUIL cargado. El recorrido termina acá: consultás vos.",
+                        Pantalla: ClienteDetails)
+                ],
+                PermisosTarea: [ClientesBcra]),
+            new("clientes-puntaje-manual", "Asignar un puntaje manual", Introduccion, ClienteIndex, [ClientesVer], VistasFicha,
+                [
+                    AbrirFicha,
+                    new("#tab-credito", "Crédito", "Tocá la pestaña «Crédito».", AccionPaso.Tocar, Pantalla: ClienteDetails),
+                    new("[data-cliente-open-nivel-manual]", "Asignar puntaje", "Tocá «Asignar puntaje manual». Se abre una ventana.",
+                        AccionPaso.Tocar, Pantalla: ClienteDetails),
+                    new("#nivelCreditoManual", "Puntaje", "Elegí el «Puntaje crediticio manual». Debajo ves cómo queda el límite.",
+                        AccionPaso.Completar, Pantalla: ClienteDetails),
+                    new("#nivelManualMotivo", "Motivo", "Escribí por qué asignás este puntaje. Es obligatorio.", AccionPaso.Completar,
+                        Pantalla: ClienteDetails),
+                    new(Ancla("puntaje-guardar"), "Guardar",
+                        "Tocá «Guardar puntaje». Reemplaza al cálculo automático hasta que lo quites. El recorrido termina acá: guardás vos.",
+                        Pantalla: ClienteDetails)
+                ],
+                PermisosTarea: [ClientesLimites]),
+            new("clientes-asignar-garante", "Asignar un garante", Introduccion, ClienteIndex, [ClientesVer], VistasFicha,
+                [
+                    AbrirFicha,
+                    new("[data-garante-asignar]", "Asignar garante",
+                        "En la tarjeta «Garante», tocá «Asignar garante». Se abre una ventana.", AccionPaso.Tocar, Pantalla: ClienteDetails),
+                    new("#garanteBuscador", "Buscá al garante",
+                        "Escribí el apellido, el nombre o el DNI y elegí a la persona de la lista. Tiene que estar cargada como cliente.",
+                        AccionPaso.Completar, Pantalla: ClienteDetails),
+                    new("#garanteObservacion", "Observación", "Si querés, anotá un motivo o una nota.", AccionPaso.Completar,
+                        Pantalla: ClienteDetails),
+                    new("#garanteConfirmar", "Confirmar",
+                        "Tocá «Confirmar»: se habilita cuando elegiste a alguien. El recorrido termina acá: confirmás vos.", Pantalla: ClienteDetails)
+                ],
+                PermisosTarea: [ClientesEditar]),
+            new("clientes-limites-puntaje", "Cambiar los límites por puntaje", Introduccion, ClienteIndex, [ClientesVer],
+                [.. VistasListado, "Views/Cliente/_LimitesPorPuntajeModal_tw.cshtml"],
+                [
+                    new(Ancla("herramientas"), "Más herramientas", "Tocá el botón de los tres puntos, arriba de la lista.", AccionPaso.Tocar),
+                    new("[data-cliente-open-limites]", "Límites por puntaje", "Tocá «Límites por puntaje». Se abre una ventana.", AccionPaso.Tocar),
+                    new("#formLimites", "Los límites",
+                        "Cada puntaje, del 0 al 5, tiene el monto máximo de crédito. Cambiá los que necesites: vale para todos los clientes.",
+                        AccionPaso.Completar),
+                    new("#btnGuardarLimites", "Guardar", "Tocá «Guardar configuración». El recorrido termina acá: guardás vos.")
+                ],
+                PermisosTarea: [ClientesLimites]),
+            new("clientes-referencia-agregar", "Agregar una referencia", Introduccion, ClienteIndex, [ClientesVer], VistasFicha,
+                [
+                    AbrirFicha,
+                    new("#tab-datos", "Datos", "Tocá la pestaña «Datos». Las referencias están en la tarjeta «Referencias».", AccionPaso.Tocar,
+                        Pantalla: ClienteDetails),
+                    new("[data-ref-agregar]", "Agregar referencia", "Tocá «Agregar referencia». Se abre una ventana.", AccionPaso.Tocar,
+                        Pantalla: ClienteDetails),
+                    new("#refTipo", "Tipo", "Elegí si es «Personal», «Laboral» o «Comercial».", AccionPaso.Completar, Pantalla: ClienteDetails),
+                    new("#refNombre", "Nombre y teléfono",
+                        "Escribí el «Nombre y apellido» y el «Teléfono», que son obligatorios. La relación, el email y las observaciones son opcionales.",
+                        AccionPaso.Completar, Pantalla: ClienteDetails),
+                    new("#refGuardar", "Guardar", "Tocá «Guardar». El recorrido termina acá: guardás vos.", Pantalla: ClienteDetails)
+                ],
+                PermisosTarea: [ClientesEditar]),
+            new("clientes-referencia-verificar", "Registrar la verificación de una referencia", Introduccion, ClienteIndex, [ClientesVer],
+                [.. VistasFicha, "Views/ClienteReferencia/_ClienteReferenciasLista.cshtml"],
+                [
+                    AbrirFicha,
+                    new("#tab-datos", "Datos", "Tocá la pestaña «Datos». Las referencias están en la tarjeta «Referencias».", AccionPaso.Tocar,
+                        Pantalla: ClienteDetails),
+                    new("[data-ref-verificar]", "Registrar verificación",
+                        "Cuando llamaste a la referencia, tocá «Registrar verificación» (el ícono de la lista con la marca) en su fila.",
+                        AccionPaso.Tocar, Pantalla: ClienteDetails),
+                    new("#refVerifEstado", "Resultado", "Elegí «Verificada», «No localizada» o «Rechazada».", AccionPaso.Completar,
+                        Pantalla: ClienteDetails),
+                    new("#refVerifObs", "Observaciones", "Anotá lo que pasó en el llamado.", AccionPaso.Completar, Pantalla: ClienteDetails),
+                    new("#refVerifGuardar", "Guardar", "Tocá «Guardar». El recorrido termina acá: guardás vos.", Pantalla: ClienteDetails)
+                ],
+                PermisosTarea: [ClientesEditar]),
+            new("clientes-referencia-baja", "Dar de baja una referencia", Introduccion, ClienteIndex, [ClientesVer],
+                [.. VistasFicha, "Views/ClienteReferencia/_ClienteReferenciasLista.cshtml"],
+                [
+                    AbrirFicha,
+                    new("#tab-datos", "Datos", "Tocá la pestaña «Datos». Las referencias están en la tarjeta «Referencias».", AccionPaso.Tocar,
+                        Pantalla: ClienteDetails),
+                    new("[data-ref-baja]", "Dar de baja", "Tocá el tacho en la fila de la referencia. Se abre una confirmación.", AccionPaso.Tocar,
+                        Pantalla: ClienteDetails),
+                    new("#refBajaConfirmar", "Confirmar",
+                        "Tocá «Dar de baja» para sacarla de la ficha. No se deshace desde la pantalla, aunque el registro se conserva. El recorrido termina acá: lo confirmás vos.",
+                        Pantalla: ClienteDetails)
+                ],
+                PermisosTarea: [ClientesEditar]),
+            new("clientes-marcados-exportar", "Exportar los clientes marcados", Introduccion, ClienteIndex, [ClientesVer], VistasListado,
+                [
+                    MarcarCliente,
+                    BarraMarcados,
+                    new(Ancla("marcados-exportar"), "Exportar",
+                        "Tocá «Excel» o «CSV» para bajar los clientes marcados en una planilla. El recorrido termina acá.")
+                ],
+                PermisosTarea: [ClientesExportar]),
+            new("clientes-marcados-desactivar", "Desactivar los clientes marcados", Introduccion, ClienteIndex, [ClientesVer], VistasListado,
+                [
+                    MarcarCliente,
+                    BarraMarcados,
+                    new("[data-cliente-marcados-accion=\"desactivar\"]", "Desactivar",
+                        "Tocá «Desactivar» y confirmá. Dejan de verse en el listado y no se les puede vender; se reactivan cuando quieras. El recorrido termina acá: lo confirmás vos.")
+                ],
+                PermisosTarea: [ClientesEditar]),
+            // Los inactivos se ven eligiéndolos en «Más filtros», que se aplica con un botón: durante el recorrido no se envía nada, así que el
+            // último paso señala la barra (con inactivos marcados, ahí aparece «Reactivar»).
+            new("clientes-marcados-reactivar", "Reactivar los clientes marcados", Introduccion, ClienteIndex, [ClientesVer], VistasListado,
+                [
+                    new(Ancla("filtros"), "Mostrar los inactivos",
+                        "Los inactivos no están en la lista. Si todavía no los ves, cerrá el recorrido, abrí «Más filtros», elegí «Inactivos» en «Mostrar» y tocá «Aplicar filtros»."),
+                    MarcarCliente,
+                    new("[data-cliente-marcados]", "Reactivar",
+                        "Con clientes inactivos marcados, en la barra aparece «Reactivar». Tocalo y confirmá: vuelven a verse y se les puede vender. El recorrido termina acá: lo confirmás vos.")
+                ],
+                PermisosTarea: [ClientesEditar]),
+            new("clientes-marcados-quitar", "Quitar las marcas", Introduccion, ClienteIndex, [ClientesVer], VistasListado,
+                [
+                    MarcarCliente,
+                    new("[data-cliente-marcados-quitar]", "Quitar marcas",
+                        "Si te equivocaste, «Quitar marcas» desmarca a todos. No cambia nada de los clientes. El recorrido termina acá.")
+                ],
+                PermisosTarea: [ClientesExportar, ClientesEditar, ClientesEliminar]),
+            new("clientes-marcados-baja", "Dar de baja los clientes marcados", Introduccion, ClienteIndex, [ClientesVer], VistasListado,
+                [
+                    MarcarCliente,
+                    BarraMarcados,
+                    new("[data-cliente-marcados-accion=\"baja\"]", "Dar de baja",
+                        "Tocá «Dar de baja» y confirmá. No se puede deshacer: dejan de aparecer, también entre los inactivos, y se conserva su historial. El recorrido termina acá: lo confirmás vos.")
+                ],
+                PermisosTarea: [ClientesEliminar]),
+            new("clientes-baja", "Dar de baja un cliente", Introduccion, ClienteIndex, [ClientesVer],
+                [.. VistasListado, "Views/Cliente/Delete_tw.cshtml"],
+                [
+                    new(Ancla("mas"), "Abrí sus opciones", "Buscá al cliente y tocá «Más» en su fila.", AccionPaso.Tocar),
+                    new(Ancla("baja"), "Dar de baja cliente",
+                        "Tocá «Dar de baja cliente». También está en la ficha, en la pestaña «Datos», dentro de «Zona sensible».", AccionPaso.Tocar),
+                    new(Ancla("baja-deuda"), "Créditos y deuda",
+                        "Revisá sus créditos y lo que debe. Si tiene créditos activos o deuda, la baja no se puede hacer y el aviso dice por qué.",
+                        Pantalla: ClienteDelete),
+                    new("#confirm-delete", "Confirmá", "Marcá la casilla de confirmación, con el nombre del cliente.", AccionPaso.Completar,
+                        Pantalla: ClienteDelete),
+                    new(Ancla("baja-confirmar"), "Dar de baja",
+                        "Tocá «Dar de baja al cliente». No se puede deshacer: deja de aparecer en el listado, también entre los inactivos. El recorrido termina acá: lo confirmás vos.",
+                        Pantalla: ClienteDelete)
+                ],
+                PermisosTarea: [ClientesEliminar]),
+
+            // ── Créditos ──
+            new("clientes-creditos-consultar", "Consultar la cartera de créditos", Introduccion, CreditoIndex, [CreditosVer], VistasCredito,
+                [
+                    new("#filterForm", "Buscar y filtrar", "Arriba buscás por cliente con «Buscar» y filtrás por el estado del crédito."),
+                    new("[data-credito-tab=\"moras\"]", "En mora", "Tocá «En mora» para ver solo las cuotas vencidas.", AccionPaso.Tocar),
+                    new("#tab-moras", "Las cuotas vencidas",
+                        "Por cliente, sus créditos con cuotas vencidas y cuánto deben. «Registrar pago» te lleva a cobrarlas."),
+                    new("[data-credito-tab=\"creditos\"]", "Cartera", "Tocá «Cartera» para volver a todos los créditos.", AccionPaso.Tocar),
+                    new("[data-credito-user-toggle]", "Un cliente",
+                        "Tocá la tarjeta de un cliente para ver sus créditos, con el saldo y las cuotas vencidas.", AccionPaso.Tocar),
+                    new("[data-credito-credit-toggle]", "Sus cuotas", "Tocá un crédito para ver sus cuotas.", AccionPaso.Tocar),
+                    new(Ancla("credito-detalle"), "El detalle",
+                        "«Ver detalle del crédito» abre el crédito completo, con el plan de cuotas y «Imprimir». El recorrido termina acá.")
                 ]),
             new("clientes-pagar-cuota", "Pagar una cuota", Introduccion, CreditoIndex, [CreditosVer],
-                ["Views/Credito/Index_tw.cshtml", "Views/Credito/_PanelClientePartial.cshtml", "Views/Credito/Details_tw.cshtml",
-                 "Views/Credito/PagarCuota_tw.cshtml"],
+                [.. VistasCredito, "Views/Credito/PagarCuota_tw.cshtml"],
                 [
-                    new("[data-credito-user-toggle]", "Abrí el cliente",
-                        "Tocá la tarjeta del cliente para ver sus créditos y seguí con «Siguiente». Si no está a la vista, cerrá el recorrido y buscalo con «Buscar».",
-                        AccionPaso.Completar),
-                    new("[data-credito-credit-toggle]", "Abrí el crédito",
-                        "Tocá el crédito de la cuota para ver sus cuotas.", AccionPaso.Tocar),
-                    new(Ancla("credito-detalle"), "El detalle del crédito",
-                        "Tocá «Ver detalle del crédito».", AccionPaso.Tocar),
+                    .. HastaElCredito,
                     new(Ancla("pagar-cuota"), "Pagá la cuota",
                         "Tocá «Pagar cuota»: abre la próxima cuota que se puede cobrar.", AccionPaso.Tocar, Pantalla: CreditoDetails),
                     new(Ancla("pago-datos"), "Los datos del pago",
@@ -112,21 +337,240 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-pago-confirmar]", "Confirmar",
                         "Cuando esté todo, tocá «Confirmar pago». Hace falta una caja abierta y el pago entra en ella. El recorrido termina acá: confirmás vos.",
                         Pantalla: PagarCuota)
+                ],
+                PermisosTarea: [CuotasPagar]),
+            new("clientes-adelantar-cuota", "Adelantar una cuota", Introduccion, CreditoIndex, [CreditosVer],
+                [.. VistasCredito, "Views/Credito/AdelantarCuota_tw.cshtml"],
+                [
+                    .. HastaElCredito,
+                    new(Ancla("adelantar"), "Adelantar", "Tocá «Adelantar». Se adelanta la última cuota pendiente del plan.", AccionPaso.Tocar,
+                        Pantalla: CreditoDetails),
+                    new("[data-adelanto-datos]", "La cuota", "Acá ves qué cuota se adelanta y cuánto hay que cobrar.", Pantalla: AdelantarCuota),
+                    new("[data-adelanto-medio]", "Medio de pago", "Elegí cómo paga el cliente. Abajo se actualiza la vista previa.",
+                        AccionPaso.Completar, Pantalla: AdelantarCuota),
+                    new("[data-adelanto-confirmar]", "Registrar",
+                        "Revisá la vista previa y tocá «Registrar adelanto». Hace falta una caja abierta. El recorrido termina acá: registrás vos.",
+                        Pantalla: AdelantarCuota)
+                ],
+                PermisosTarea: [CuotasPagar]),
+            new("clientes-pagar-varias-cuotas", "Pagar varias cuotas juntas", Introduccion, CreditoIndex, [CreditosVer], VistasCredito,
+                [
+                    HastaElCredito[0],
+                    HastaElCredito[1],
+                    new("[data-credito-cuota-selector]", "Elegí las cuotas",
+                        "Marcá la casilla de cada cuota que paga el cliente. Pueden ser de varios créditos suyos.", AccionPaso.Completar),
+                    new("[data-credito-pago-resumen]", "El resumen", "Abajo ves cuántas cuotas elegiste, el subtotal, la mora y el total a cobrar."),
+                    new("[data-credito-medio-pago]", "Medio de pago", "Elegí cómo paga. El total suma el recargo o el descuento del medio.",
+                        AccionPaso.Completar),
+                    new("[data-credito-registrar-pago-multiple]", "Registrar",
+                        "Tocá «Registrar pago». Hace falta una caja abierta. El recorrido termina acá: registrás vos.")
+                ],
+                PermisosTarea: [CuotasPagar]),
+            new("clientes-punitorio-aplicar", "Aplicar un punitorio", Introduccion, CreditoIndex, [CreditosVer],
+                [.. VistasCredito, "Views/Credito/_PunitorioCuotaDetallePartial.cshtml"],
+                [
+                    .. HastaElCredito,
+                    new("[data-punitorio-toggle]", "Consultar",
+                        "En «Plan de cuotas», tocá «Consultar» en la cuota atrasada. Abajo se abre su detalle.", AccionPaso.Tocar,
+                        Pantalla: CreditoDetails),
+                    new("[data-punitorio-operation=\"aplicar\"]", "Aplicar",
+                        "Revisá el punitorio calculado al día, escribí el «Motivo de la aplicación» y tocá «Confirmar aplicación». El importe definitivo se calcula al confirmar. El recorrido termina acá: confirmás vos.",
+                        AccionPaso.Completar, Pantalla: CreditoDetails)
+                ],
+                PermisosTarea: [PunitorioAplicar]),
+            new("clientes-punitorio-anular", "Anular un punitorio", Introduccion, CreditoIndex, [CreditosVer],
+                [.. VistasCredito, "Views/Credito/_PunitorioCuotaDetallePartial.cshtml"],
+                [
+                    .. HastaElCredito,
+                    new("[data-punitorio-toggle]", "Consultar",
+                        "En «Plan de cuotas», tocá «Consultar» en la cuota del punitorio. Abajo se abre su detalle.", AccionPaso.Tocar,
+                        Pantalla: CreditoDetails),
+                    new("[data-punitorio-operation=\"anular\"]", "Anular",
+                        "En «Anular aplicación», escribí el «Motivo de la anulación» y tocá «Confirmar anulación». La aplicación queda anulada y se conserva en el historial. El recorrido termina acá: confirmás vos.",
+                        AccionPaso.Completar, Pantalla: CreditoDetails)
+                ],
+                PermisosTarea: [PunitorioAnular]),
+            new("clientes-credito-aprobar", "Aprobar un crédito", Introduccion, CreditoIndex, [CreditosVer], VistasCredito,
+                [
+                    .. HastaElCredito,
+                    new("#btn-aprobar", "Aprobar",
+                        "Tocá «Aprobar». Lo tienen solo los créditos en estado Solicitado. Se abre una confirmación.", AccionPaso.Tocar,
+                        Pantalla: CreditoDetails),
+                    new(Ancla("credito-aprobar-confirmar"), "Confirmar",
+                        "Se genera el plan de cuotas y el crédito pasa a activo. Tocá «Aprobar» para confirmar. El recorrido termina acá: confirmás vos.",
+                        Pantalla: CreditoDetails)
+                ],
+                PermisosTarea: [CreditosAprobar]),
+            new("clientes-credito-rechazar", "Rechazar un crédito", Introduccion, CreditoIndex, [CreditosVer], VistasCredito,
+                [
+                    .. HastaElCredito,
+                    new("#btn-rechazar", "Rechazar",
+                        "Tocá «Rechazar». Lo tienen solo los créditos en estado Solicitado. Se abre una ventana.", AccionPaso.Tocar,
+                        Pantalla: CreditoDetails),
+                    new("#credito-rechazar-motivo", "Motivo", "Escribí el «Motivo del rechazo». Es obligatorio.", AccionPaso.Completar,
+                        Pantalla: CreditoDetails),
+                    new(Ancla("credito-rechazar-confirmar"), "Confirmar",
+                        "Tocá «Rechazar» para confirmar: el crédito queda rechazado. El recorrido termina acá: confirmás vos.", Pantalla: CreditoDetails)
+                ],
+                PermisosTarea: [CreditosAprobar]),
+            new("clientes-credito-cancelar", "Cancelar un crédito", Introduccion, CreditoIndex, [CreditosVer], VistasCredito,
+                [
+                    .. HastaElCredito,
+                    new("#btn-cancelar", "Cancelar crédito",
+                        "En «Zona sensible», tocá «Cancelar crédito». Se abre una ventana.", AccionPaso.Tocar, Pantalla: CreditoDetails),
+                    new("#credito-cancelar-motivo", "Motivo", "Escribí el «Motivo de cancelación». Es obligatorio.", AccionPaso.Completar,
+                        Pantalla: CreditoDetails),
+                    new(Ancla("credito-cancelar-confirmar"), "Confirmar",
+                        "Tocá «Confirmar cancelación»: se anulan las cuotas pendientes y no se deshace; el historial se conserva. El recorrido termina acá: lo confirmás vos.",
+                        Pantalla: CreditoDetails)
+                ],
+                PermisosTarea: [CreditosAprobar]),
+
+            // ── Cobranza y mora ──
+            new("clientes-mora-seguir", "Seguir la mora", Introduccion, MoraIndex, [CobranzasMora, MoraVer],
+                ["Views/Mora/Index.cshtml", "Views/Mora/ClientesMora.cshtml", SubPestanas],
+                [
+                    new("[data-mora-kpis]", "Los números", "Cuántos clientes están en mora, cuánto deben y cómo se reparten por prioridad."),
+                    new("[data-mora-alertas]", "Alertas activas",
+                        "Las alertas más urgentes con su cliente. «Ver ficha» abre lo que debe y su historial de gestiones."),
+                    new("[data-ayuda-ancla=\"modulo-vistas\"]", "Las vistas",
+                        "Tocá «Clientes en mora». «Alertas» las muestra una por una y «Registro de procesos», cada vez que corrió el proceso.",
+                        AccionPaso.Tocar),
+                    new("[data-mora-filtros]", "Filtrar",
+                        "Buscás por cliente y filtrás por prioridad, estado de la gestión, días de atraso o monto vencido.", Pantalla: ClientesMora),
+                    new("[data-mora-clientes-listado]", "Los clientes",
+                        "Cada cliente con su deuda vencida, sus días de atraso y su última gestión. «Ver ficha» abre su ficha de mora. El recorrido termina acá.",
+                        Pantalla: ClientesMora)
                 ]),
-            new("clientes-mora-promesa", "Registrar una promesa de pago", Introduccion, ClientesMora, [CobranzasMora, MoraVer],
-                ["Views/Mora/ClientesMora.cshtml", "Views/Mora/FichaCliente.cshtml"],
+            // Empieza en el registro de procesos: de ahí se va al panel, donde está el botón (un recorrido que solo mira sería el de la pantalla).
+            new("clientes-mora-ejecutar-proceso", "Ejecutar el proceso de mora", Introduccion, MoraLogs, [CobranzasMora, MoraVer],
+                ["Views/Mora/Logs.cshtml", "Views/Mora/Index.cshtml", SubPestanas],
+                [
+                    new("[data-mora-historial]", "Las ejecuciones",
+                        "El proceso de mora corre solo. Acá ves cada vez que corrió, cuándo y cómo terminó."),
+                    new("[data-ayuda-ancla=\"modulo-vistas\"]", "El panel", "Tocá «Panel».", AccionPaso.Tocar),
+                    new(Ancla("mora-ejecutar"), "Ejecutar ahora",
+                        "Si necesitás las alertas al día ya mismo, tocá «Ejecutar proceso ahora» y confirmá. Revisa las cuotas vencidas de todos los clientes y no registra ningún cobro. El recorrido termina acá: lo ejecutás vos.",
+                        Pantalla: MoraIndex)
+                ],
+                PermisosTarea: [MoraGestionar]),
+            new("clientes-mora-alerta-leida", "Marcar una alerta como leída", Introduccion, MoraAlertas, [CobranzasMora, MoraVer],
+                ["Views/Mora/Alertas.cshtml"],
+                [
+                    new("[data-mora-alertas-listado]", "La alerta",
+                        "Buscá en la lista la alerta que ya viste. Si son muchas, filtralas arriba por cliente cuando termines el recorrido.",
+                        AccionPaso.Completar),
+                    new("[data-mora-accion=\"marcar-leida\"]", "Marcar leída",
+                        "Tocá «Marcar leída» en su fila: queda como vista, sin resolverla. El recorrido termina acá: la marcás vos.")
+                ],
+                PermisosTarea: [MoraGestionar]),
+            new("clientes-mora-alerta-resolver", "Resolver una alerta", Introduccion, MoraAlertas, [CobranzasMora, MoraVer],
+                ["Views/Mora/Alertas.cshtml"],
+                [
+                    new("[data-mora-alertas-listado]", "La alerta",
+                        "Buscá en la lista la alerta del cliente que ya se puso al día. Si son muchas, filtralas arriba por cliente cuando termines el recorrido.",
+                        AccionPaso.Completar),
+                    new("[data-mora-accion=\"resolver\"]", "Resolver",
+                        "Tocá «Resolver» y confirmá: la alerta deja de estar activa. El recorrido termina acá: lo confirmás vos.")
+                ],
+                PermisosTarea: [MoraGestionar]),
+            new("clientes-mora-promesa", "Registrar una promesa de pago", Introduccion, ClientesMora, [CobranzasMora, MoraVer], VistasFichaMora,
                 [
                     new("[data-mora-accion=\"ver-ficha\"]", "Abrí la ficha",
                         "Tocá «Ver ficha» en el cliente con el que hablaste.", AccionPaso.Tocar),
                     new("[data-mora-gestion=\"promesa\"]", "Registrar promesa",
-                        "En «Registrar gestión», abrí «Registrar promesa» y seguí con «Siguiente». Si hay más de una alerta, elegí la que corresponde.",
-                        AccionPaso.Completar, Pantalla: FichaMora),
+                        "En «Registrar gestión», tocá «Registrar promesa». Si hay más de una alerta, elegí la que corresponde.",
+                        AccionPaso.Tocar, Pantalla: FichaMora),
                     new("#pr-fecha", "Fecha prometida", "Elegí el día en que el cliente prometió pagar.", AccionPaso.Completar, Pantalla: FichaMora),
                     new("#pr-monto", "Monto prometido", "Escribí cuánto prometió. Viene propuesto el total de la deuda.",
                         AccionPaso.Completar, Pantalla: FichaMora),
                     new("#pr-obs", "Observaciones", "Contá lo que acordaron. Son obligatorias.", AccionPaso.Completar, Pantalla: FichaMora),
                     new(Ancla("promesa-guardar"), "Guardar",
                         "Cuando esté todo, tocá «Guardar promesa». El recorrido termina acá: guardás vos.", Pantalla: FichaMora)
+                ],
+                PermisosTarea: [MoraGestionar]),
+            new("clientes-mora-contacto", "Registrar un contacto", Introduccion, ClientesMora, [CobranzasMora, MoraVer], VistasFichaMora,
+                [
+                    new("[data-mora-accion=\"ver-ficha\"]", "Abrí la ficha",
+                        "Tocá «Ver ficha» en el cliente con el que hablaste.", AccionPaso.Tocar),
+                    new("[data-mora-gestion=\"contacto\"]", "Registrar contacto",
+                        "En «Registrar gestión», tocá «Registrar contacto». Si hay más de una alerta, elegí la que corresponde.",
+                        AccionPaso.Tocar, Pantalla: FichaMora),
+                    new("#ct-tipo", "Medio", "Elegí cómo fue el contacto, por ejemplo un llamado.", AccionPaso.Completar, Pantalla: FichaMora),
+                    new("#ct-resultado", "Resultado",
+                        "Elegí qué pasó. Si dejó un compromiso, las observaciones son obligatorias.", AccionPaso.Completar, Pantalla: FichaMora),
+                    new("#ct-obs", "Observaciones", "Contá lo que hablaron.", AccionPaso.Completar, Pantalla: FichaMora),
+                    new("#ct-prox", "Próximo contacto", "Si quedaron en hablar de nuevo, poné la fecha. Es opcional.", AccionPaso.Completar,
+                        Pantalla: FichaMora),
+                    new(Ancla("contacto-guardar"), "Guardar", "Tocá «Guardar contacto». El recorrido termina acá: guardás vos.", Pantalla: FichaMora)
+                ],
+                PermisosTarea: [MoraGestionar]),
+            new("clientes-mora-acuerdo", "Crear un acuerdo de pago", Introduccion, ClientesMora, [CobranzasMora, MoraVer], VistasFichaMora,
+                [
+                    AbrirFichaMora,
+                    new("[data-mora-gestion=\"acuerdo\"]", "Crear acuerdo",
+                        "En «Registrar gestión», tocá «Crear acuerdo». Arriba ves la deuda que se puede financiar.", AccionPaso.Tocar,
+                        Pantalla: FichaMora),
+                    new("#ac-credito", "Crédito", "Elegí el crédito que entra en el acuerdo.", AccionPaso.Completar, Pantalla: FichaMora),
+                    new("#ac-entrega", "Entrega inicial", "Escribí cuánto paga al empezar. Puede ser 0.", AccionPaso.Completar, Pantalla: FichaMora),
+                    new("#ac-cuotas", "Cuotas", "Escribí la «Cantidad de cuotas» y elegí la «Fecha de la primera cuota».", AccionPaso.Completar,
+                        Pantalla: FichaMora),
+                    new("#ac-obs", "Observaciones", "Contá lo que acordaron. Son obligatorias.", AccionPaso.Completar, Pantalla: FichaMora),
+                    new(Ancla("acuerdo-crear"), "Crear",
+                        "Tocá «Crear acuerdo». Queda en borrador hasta que lo actives. El recorrido termina acá: lo creás vos.", Pantalla: FichaMora)
+                ],
+                PermisosTarea: [MoraGestionar]),
+            new("clientes-mora-acuerdo-activar", "Activar un acuerdo de pago", Introduccion, ClientesMora, [CobranzasMora, MoraVer],
+                VistasFichaMora,
+                [
+                    AbrirFichaMora,
+                    AcuerdosDePago,
+                    new("[data-mora-acuerdo-activar]", "Activar",
+                        "En el acuerdo en borrador, tocá «Activar» y confirmá. La deuda queda fijada en el acuerdo y no vuelve a borrador. El recorrido termina acá: lo activás vos.",
+                        Pantalla: FichaMora)
+                ],
+                PermisosTarea: [MoraGestionar]),
+            new("clientes-mora-acuerdo-incumplido", "Marcar un acuerdo incumplido", Introduccion, ClientesMora, [CobranzasMora, MoraVer],
+                VistasFichaMora,
+                [
+                    AbrirFichaMora,
+                    AcuerdosDePago,
+                    new("[data-mora-acuerdo-incumplir]", "Incumplido",
+                        "En el acuerdo activo, escribí el «Motivo», tocá «Marcar incumplido» y confirmá. No se puede reactivar: las cuotas vuelven a cobrarse por el circuito normal. El recorrido termina acá: lo confirmás vos.",
+                        AccionPaso.Completar, Pantalla: FichaMora)
+                ],
+                PermisosTarea: [MoraGestionar]),
+            // Registrar el pago pide además cobrar cuotas (FichaCliente: puedeGestionar && puedeCobrar); PermisosTarea acepta cualquiera de los
+            // suyos, así que pide el menos común de los dos.
+            new("clientes-mora-acuerdo-pago", "Registrar un pago del acuerdo", Introduccion, ClientesMora, [CobranzasMora, MoraVer],
+                VistasFichaMora,
+                [
+                    AbrirFichaMora,
+                    AcuerdosDePago,
+                    new("[data-mora-acuerdo-pago]", "Registrar pago",
+                        "En el acuerdo activo, elegí el «Medio de pago», anotá el «Comprobante» si hay y tocá «Registrar pago». El recorrido termina acá: registrás vos.",
+                        AccionPaso.Completar, Pantalla: FichaMora)
+                ],
+                PermisosTarea: [CuotasPagar]),
+            new("clientes-mora-acuerdo-cancelar", "Cancelar un acuerdo de pago", Introduccion, ClientesMora, [CobranzasMora, MoraVer],
+                VistasFichaMora,
+                [
+                    AbrirFichaMora,
+                    AcuerdosDePago,
+                    new("[data-mora-acuerdo-cancelar]", "Cancelar",
+                        "Escribí el «Motivo de la cancelación», tocá «Cancelar» y confirmá. No se puede reactivar. El recorrido termina acá: lo confirmás vos.",
+                        AccionPaso.Completar, Pantalla: FichaMora)
+                ],
+                PermisosTarea: [MoraGestionar]),
+
+            // ── Documentación ──
+            new("clientes-documentos-buscar", "Buscar los documentos de un cliente", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
+                [
+                    new("#filterForm", "Filtrar",
+                        "Arriba filtrás por cliente, por tipo de documento y por estado, por ejemplo los que faltan verificar."),
+                    VerDocumentos,
+                    new(Ancla("documento-ver"), "Ver y descargar",
+                        "En cada documento, «Ver» abre su detalle y «Descargar» baja el archivo. El recorrido termina acá.")
                 ]),
             new("clientes-documentos-subir", "Subir un documento", Introduccion, DocIndex, [DocsVer],
                 ["Views/DocumentoCliente/Index_tw.cshtml"],
@@ -141,7 +585,48 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Si el documento vence, poné la fecha. Si no vence, dejalo vacío.", AccionPaso.Completar),
                     new("#btn-submit-upload-modal", "Subir",
                         "Cuando esté todo, tocá «Subir documento». Queda pendiente hasta que alguien lo verifique. El recorrido termina acá: subís vos.")
-                ])
+                ],
+                PermisosTarea: [DocsSubir]),
+            new("clientes-documentos-verificar", "Verificar un documento", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
+                [
+                    VerDocumentos,
+                    new(Ancla("documento-verificar"), "Verificar",
+                        "Si el documento está bien, tocá «Verificar» (la tilde) y confirmá. El recorrido termina acá: lo verificás vos.")
+                ],
+                PermisosTarea: [DocsVerificar]),
+            new("clientes-documentos-rechazar", "Rechazar un documento", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
+                [
+                    VerDocumentos,
+                    new("[data-documento-rechazar]", "Rechazar",
+                        "Si el documento está mal, tocá «Rechazar» (el círculo tachado) en su fila. Se abre una ventana.", AccionPaso.Tocar),
+                    new("#modal-rechazar-motivo", "Motivo", "Escribí por qué lo rechazás. Es obligatorio.", AccionPaso.Completar),
+                    new(Ancla("documento-rechazar-confirmar"), "Confirmar",
+                        "Tocá «Rechazar». El recorrido termina acá: lo rechazás vos.")
+                ],
+                PermisosTarea: [DocsRechazar]),
+            // El botón pide subir y eliminar (el documento anterior se da de baja); PermisosTarea acepta cualquiera, así que pide el de subir.
+            new("clientes-documentos-reemplazar", "Reemplazar un documento", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
+                [
+                    VerDocumentos,
+                    new("[data-documento-replace]", "Reemplazar",
+                        "Tocá «Reemplazar» en el documento. Se abre la carga con ese documento elegido.", AccionPaso.Tocar),
+                    new("#modal-dropZone", "Archivo",
+                        "Elegí el archivo nuevo o arrastralo. PDF, JPG o PNG, de hasta 5 MB.", AccionPaso.Completar),
+                    new("#btn-submit-upload-modal", "Subir",
+                        "Tocá el botón de abajo para subirlo. El anterior queda reemplazado y el nuevo, pendiente de verificar. El recorrido termina acá: subís vos.")
+                ],
+                PermisosTarea: [DocsSubir]),
+            new("clientes-documentos-eliminar", "Eliminar un documento", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
+                [
+                    VerDocumentos,
+                    new(Ancla("documento-eliminar"), "Eliminar",
+                        "Tocá «Eliminar» (el tacho) en el documento y confirmá. No se deshace. El recorrido termina acá: lo confirmás vos.")
+                ],
+                PermisosTarea: [DocsEliminar]),
+
+            // Los de Documentos (Documento/Index) se suman acá porque CatalogoAyuda todavía no junta AyudaDocumentos.Recorridos: pasarlos allá
+            // es una línea en CatalogoAyuda.Recorridos, que no es de este lote.
+            .. AyudaDocumentos.Recorridos
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
@@ -157,7 +642,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 "Encontrar a un cliente y ver su crédito, su documentación y sus datos.",
                 ["buscar cliente", "ficha", "ficha del cliente", "inactivos", "posible duplicado", "area pendiente", "aptitud", "imprimir ficha"],
                 [ClientesVer], [ClienteIndex, ClienteDetails],
-                Carpeta + "_BuscarYFicha.cshtml", null, [],
+                Carpeta + "_BuscarYFicha.cshtml", "clientes-buscar-ficha", [],
                 ["Views/Cliente/Index_tw.cshtml", "Views/Cliente/_ClientesResultados.cshtml", "Views/Cliente/Details_tw.cshtml",
                  "wwwroot/js/cliente-index.js", "wwwroot/js/cliente-details.js"]),
             new("clientes-modificar", Clave, "Modificar los datos de un cliente",
@@ -172,15 +657,17 @@ namespace TheBuryProject.Helpers.Ayuda
                 ["aptitud", "apto", "no apto", "cupo", "limite de credito", "bcra", "puntaje", "scoring", "puntaje manual", "limites por puntaje",
                  "garante", "recalcular"],
                 [ClientesEditar, ClientesLimites, ClientesBcra], [ClienteDetails, ClienteIndex],
-                Carpeta + "_RevisarCredito.cshtml", null, [],
+                Carpeta + "_RevisarCredito.cshtml", "clientes-recalcular-aptitud", [],
                 ["Views/Cliente/Details_tw.cshtml", "Views/Cliente/_LimitesPorPuntajeModal_tw.cshtml", "wwwroot/js/cliente-details.js",
-                 "wwwroot/js/cliente-garante.js", "Controllers/ClienteController.cs"]),
+                 "wwwroot/js/cliente-garante.js", "Controllers/ClienteController.cs"],
+                OtrosRecorridos: ["clientes-actualizar-bcra", "clientes-puntaje-manual", "clientes-asignar-garante", "clientes-limites-puntaje"]),
             new("clientes-referencias", Clave, "Cargar las referencias de un cliente",
                 "Anotar a quienes conocen al cliente y registrar si se las pudo verificar.",
                 ["referencias", "referencia personal", "referencia laboral", "referencia comercial", "verificar referencia", "verificada"],
                 [ClientesEditar], [ClienteDetails],
-                Carpeta + "_Referencias.cshtml", null, [],
-                ["Views/Cliente/Details_tw.cshtml", "Views/ClienteReferencia/_ClienteReferenciasLista.cshtml", "wwwroot/js/cliente-referencias.js"]),
+                Carpeta + "_Referencias.cshtml", "clientes-referencia-agregar", [],
+                ["Views/Cliente/Details_tw.cshtml", "Views/ClienteReferencia/_ClienteReferenciasLista.cshtml", "wwwroot/js/cliente-referencias.js"],
+                OtrosRecorridos: ["clientes-referencia-verificar", "clientes-referencia-baja"]),
             new("clientes-datos-contrato", Clave, "Completar los datos del cliente para el contrato",
                 "Cargar los datos que le faltan al cliente para el contrato de un crédito personal.",
                 ["contrato", "datos faltantes", "completar datos", "credito personal", "datos contractuales"],
@@ -192,21 +679,22 @@ namespace TheBuryProject.Helpers.Ayuda
                 "Exportar, desactivar, reactivar o dar de baja a varios clientes juntos.",
                 ["marcar", "varios clientes", "seleccionar clientes", "desactivar", "reactivar", "exportar marcados", "baja masiva"],
                 [ClientesExportar, ClientesEditar, ClientesEliminar], [ClienteIndex],
-                Carpeta + "_ClientesMarcados.cshtml", null, [],
+                Carpeta + "_ClientesMarcados.cshtml", "clientes-marcados-exportar", [],
                 ["Views/Cliente/Index_tw.cshtml", "Views/Cliente/_ClientesResultados.cshtml", "wwwroot/js/cliente-index.js",
-                 "Controllers/ClienteController.cs (CambiarActividadMarcados, EliminarMarcados)"]),
+                 "Controllers/ClienteController.cs (CambiarActividadMarcados, EliminarMarcados)"],
+                OtrosRecorridos: ["clientes-marcados-desactivar", "clientes-marcados-reactivar", "clientes-marcados-quitar", "clientes-marcados-baja"]),
             new("clientes-baja", Clave, "Dar de baja un cliente",
                 "Sacar de la lista a un cliente que no se usa más. No se puede deshacer.",
                 ["baja", "dar de baja", "eliminar cliente", "borrar cliente", "cliente duplicado"],
                 [ClientesEliminar], [ClienteIndex, ClienteDetails, ClienteDelete],
-                Carpeta + "_BajaCliente.cshtml", null, [],
+                Carpeta + "_BajaCliente.cshtml", "clientes-baja", [],
                 ["Views/Cliente/Delete_tw.cshtml", "Views/Cliente/Details_tw.cshtml", "Controllers/ClienteController.cs (Delete)",
                  "Services/ClienteService.cs (H-24)"]),
             new("clientes-creditos-consultar", Clave, "Consultar la cartera de créditos",
                 "Ver los créditos de los clientes, cuánto deben y qué cuotas están vencidas.",
                 ["creditos", "cartera", "cuotas", "cuotas vencidas", "en mora", "saldo pendiente", "plan de cuotas", "detalle del credito"],
                 [CreditosVer], [CreditoIndex, CreditoDetails, CuotasVencidas],
-                Carpeta + "_ConsultarCreditos.cshtml", null, [],
+                Carpeta + "_ConsultarCreditos.cshtml", "clientes-creditos-consultar", [],
                 ["Views/Credito/Index_tw.cshtml", "Views/Credito/_PanelClientePartial.cshtml", "Views/Credito/Details_tw.cshtml",
                  "wwwroot/js/credito-index.js"]),
             new("clientes-pagar-cuota", Clave, "Pagar o adelantar cuotas",
@@ -217,39 +705,44 @@ namespace TheBuryProject.Helpers.Ayuda
                 Carpeta + "_PagarCuota.cshtml", "clientes-pagar-cuota", [],
                 ["Views/Credito/PagarCuota_tw.cshtml", "wwwroot/js/credito-pagar-cuota.js", "Views/Credito/AdelantarCuota_tw.cshtml",
                  "Views/Credito/_PanelClientePartial.cshtml", "Controllers/CreditoController.cs (PagarCuota, AdelantarCuota, RegistrarPagoMultiple)",
-                 "Services/CreditoService.cs"]),
+                 "Services/CreditoService.cs"],
+                OtrosRecorridos: ["clientes-adelantar-cuota", "clientes-pagar-varias-cuotas"]),
             new("clientes-punitorio", Clave, "Aplicar o anular un punitorio",
                 "Ver el recargo por atraso de una cuota y aplicarlo o anularlo.",
                 ["punitorio", "recargo por atraso", "interes por mora", "aplicar punitorio", "anular punitorio"],
                 [PunitorioAplicar, PunitorioAnular], [CreditoDetails],
-                Carpeta + "_Punitorio.cshtml", null, [],
+                Carpeta + "_Punitorio.cshtml", "clientes-punitorio-aplicar", [],
                 ["Views/Credito/_PunitorioCuotaDetallePartial.cshtml", "wwwroot/js/credito-details.js",
-                 "Controllers/CreditoController.cs (AplicarPunitorioCuota, AnularPunitorioCuota)"]),
+                 "Controllers/CreditoController.cs (AplicarPunitorioCuota, AnularPunitorioCuota)"],
+                OtrosRecorridos: ["clientes-punitorio-anular"]),
             new("clientes-aprobar-cancelar-credito", Clave, "Aprobar, rechazar o cancelar un crédito",
                 "Decidir sobre un crédito que quedó pendiente o cancelar uno vigente. Cancelar no se deshace.",
                 ["aprobar credito", "rechazar credito", "cancelar credito", "solicitado", "anular cuotas"],
                 [CreditosAprobar], [CreditoDetails],
-                Carpeta + "_AprobarCancelarCredito.cshtml", null, [],
-                ["Views/Credito/Details_tw.cshtml", "Controllers/CreditoController.cs (Aprobar, Rechazar, Cancelar)"]),
+                Carpeta + "_AprobarCancelarCredito.cshtml", "clientes-credito-aprobar", [],
+                ["Views/Credito/Details_tw.cshtml", "Controllers/CreditoController.cs (Aprobar, Rechazar, Cancelar)"],
+                OtrosRecorridos: ["clientes-credito-rechazar", "clientes-credito-cancelar"]),
             new("clientes-mora-seguir", Clave, "Seguir la cobranza y la mora",
                 "Ver qué clientes deben cuotas vencidas, las alertas y el proceso de mora.",
                 ["mora", "cobranza", "morosos", "deudores", "alertas de mora", "clientes en mora", "proceso de mora", "registro de procesos"],
                 [MoraVer], [MoraIndex, ClientesMora, MoraAlertas, MoraLogs],
-                Carpeta + "_SeguirMora.cshtml", null, [],
+                Carpeta + "_SeguirMora.cshtml", "clientes-mora-seguir", [],
                 ["Views/Mora/Index.cshtml", "Views/Mora/ClientesMora.cshtml", "Views/Mora/Alertas.cshtml", "Views/Mora/Logs.cshtml",
-                 "Helpers/NavegacionModulos.cs"]),
+                 "Helpers/NavegacionModulos.cs"],
+                OtrosRecorridos: ["clientes-mora-ejecutar-proceso", "clientes-mora-alerta-leida", "clientes-mora-alerta-resolver"]),
             new("clientes-mora-gestionar", Clave, "Gestionar a un cliente en mora",
                 "Anotar los llamados, las promesas de pago y los acuerdos con un cliente que debe cuotas.",
                 ["gestion de mora", "llamado", "contacto", "promesa de pago", "acuerdo de pago", "refinanciar", "incumplido", "ficha de mora"],
                 [MoraGestionar], [ClientesMora, FichaMora],
                 Carpeta + "_GestionarMora.cshtml", "clientes-mora-promesa", [],
                 ["Views/Mora/FichaCliente.cshtml",
-                 "Controllers/MoraController.cs (RegistrarContacto, RegistrarPromesa, CrearAcuerdo, CambiarEstadoAcuerdo, RegistrarPagoAcuerdo)"]),
+                 "Controllers/MoraController.cs (RegistrarContacto, RegistrarPromesa, CrearAcuerdo, CambiarEstadoAcuerdo, RegistrarPagoAcuerdo)"],
+                OtrosRecorridos: ["clientes-mora-contacto", "clientes-mora-acuerdo", "clientes-mora-acuerdo-activar", "clientes-mora-acuerdo-incumplido", "clientes-mora-acuerdo-pago", "clientes-mora-acuerdo-cancelar"]),
             new("clientes-documentos-buscar", Clave, "Buscar y revisar documentos de clientes",
                 "Ver qué documentos tiene cada cliente, cuáles faltan verificar y cuáles vencieron.",
                 ["documentacion", "documentos", "legajo", "dni", "recibo de sueldo", "pendientes", "vencidos", "descargar documento"],
                 [DocsVer], [DocIndex, DocDetails, ClienteDetails],
-                Carpeta + "_BuscarDocumentos.cshtml", null, [],
+                Carpeta + "_BuscarDocumentos.cshtml", "clientes-documentos-buscar", [],
                 ["Views/DocumentoCliente/Index_tw.cshtml", "Views/DocumentoCliente/_DocumentoFila.cshtml", "Views/DocumentoCliente/Details_tw.cshtml"]),
             new("clientes-documentos-subir", Clave, "Subir, verificar o rechazar un documento",
                 "Cargar un documento del cliente y dejar asentado si está bien.",
@@ -258,7 +751,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 [DocsSubir, DocsVerificar, DocsRechazar, DocsEliminar], [DocIndex, DocDetails, DocUpload, ClienteDetails],
                 Carpeta + "_SubirDocumento.cshtml", "clientes-documentos-subir", [],
                 ["Views/DocumentoCliente/Index_tw.cshtml", "wwwroot/js/documento-upload-modal.js", "Views/DocumentoCliente/_DocumentoFila.cshtml",
-                 "Views/Cliente/Details_tw.cshtml", "Controllers/DocumentoClienteController.cs", "ViewModels/DocumentoClienteViewModel.cs"]),
+                 "Views/Cliente/Details_tw.cshtml", "Controllers/DocumentoClienteController.cs", "ViewModels/DocumentoClienteViewModel.cs"],
+                OtrosRecorridos: ["clientes-documentos-verificar", "clientes-documentos-rechazar", "clientes-documentos-reemplazar", "clientes-documentos-eliminar"]),
             new("clientes-calidad-datos", Clave, "Revisar y corregir la calidad de los datos",
                 "Encontrar los registros con datos que faltan o están mal escritos y completarlos, uno por uno o con una planilla.",
                 ["calidad de datos", "datos incompletos", "por completar", "faltan datos", "corregir con planilla", "localidades", "lista oficial",
