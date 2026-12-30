@@ -1,0 +1,24 @@
+@* Guía «Ver quién cambió qué» (CatalogoAyuda: seguridad-auditoria). Única fuente del texto. Describe la pestaña Auditoría
+   (Views/Shared/_SeguridadAuditoriaTab.cshtml: filtros «Usuario», «Módulo», «Acción», «Desde» y «Hasta», «Buscar», «Limpiar», tabla y
+   paginación de 25), SeguridadController.Index (tab auditoria, visible con roles.view; rango invertido rechazado) y
+   SeguridadAuditoriaService.ConsultarEventosAsync: «Usuario» filtra por quien hizo la acción (UsuarioNombre); la cuenta afectada va en
+   «Entidad». Registra cambios de usuarios, roles y permisos, denegaciones, ingresos fallidos agrupados y salidas (Login/Logout), y
+   eventos de otros módulos. No usa importes. *@
+<p class="lp-lead">La pestaña <strong>«Auditoría»</strong> muestra quién hizo cada cambio y cuándo: altas, bajas y bloqueos de usuarios, cambios de roles y permisos, intentos de entrada fallidos y algunas acciones de otros módulos.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Seguridad»</strong>, abrí la pestaña <strong>«Auditoría»</strong>. Arriba están los movimientos más nuevos.</li>
+    <li>Para achicar la lista, elegí un <strong>«Usuario»</strong>, un <strong>«Módulo»</strong> o una <strong>«Acción»</strong>, o un rango de fechas en <strong>«Desde»</strong> y <strong>«Hasta»</strong>.</li>
+    <li>Tocá <strong>«Buscar»</strong>.</li>
+    <li>Cada fila dice cuándo pasó, quién lo hizo, qué hizo y sobre qué. Si el detalle es largo, tocalo para leerlo completo.</li>
+    <li>Para ver más, usá <strong>«Siguiente»</strong> y <strong>«Anterior»</strong>, al pie. <strong>«Limpiar»</strong> saca los filtros.</li>
+</ol>
+
+<p class="lp-nota">El filtro <strong>«Usuario»</strong> busca a quien hizo el cambio. La cuenta a la que se lo hicieron aparece en la columna <strong>«Entidad»</strong>, con su nombre.</p>
+<p class="lp-nota">Para ver la auditoría necesitás el permiso de ver roles.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«La fecha desde no puede ser posterior a la fecha hasta.»: la fecha de <strong>«Desde»</strong> tiene que ser anterior o igual a la de <strong>«Hasta»</strong>.</li>
+    <li>«No hay registros para los filtros aplicados»: probá con menos filtros o con más días.</li>
+</ul>

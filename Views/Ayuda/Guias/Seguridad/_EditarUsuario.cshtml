@@ -1,0 +1,30 @@
+@* Guía «Cambiar los datos, los roles o la sucursal de un usuario» (CatalogoAyuda: seguridad-editar-usuario). Única fuente del texto.
+   Describe el «Editar» de la fila (Views/Shared/_SeguridadUsuariosTab.cshtml) y del detalle (Views/Usuarios/Details_tw.cshtml), ambos con
+   usuarios.update, la página Views/Seguridad/EditUsuario_tw.cshtml y SeguridadController.EditUsuario. Cambiar roles exige
+   usuarios.assignroles salvo SuperAdmin (GuardiaPrivilegiosService.ValidarCambioRolesAsync), aunque las casillas se ven igual; «Usuario
+   activo» solo se cambia con usuarios.delete (si no, casilla deshabilitada) y desmarcarlo da de baja (UsuarioService). El ingreso es por
+   nombre de usuario (Login.cshtml.cs: FindByNameAsync). La contraseña no se edita acá. Conflicto por RowVersion. No usa importes. *@
+<p class="lp-lead">En la edición de un usuario cambiás su nombre de ingreso, su email, sus datos, sus roles, su sucursal y si la cuenta está activa.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Seguridad»</strong>, pestaña <strong>«Usuarios»</strong>, escribí el nombre de la persona en el buscador.</li>
+    <li>En su fila, tocá <strong>«Editar»</strong> (el lápiz). Se abre su página de edición. También llegás desde su detalle.</li>
+    <li>En <strong>«Datos de acceso»</strong> y <strong>«Datos personales»</strong>, corregí lo que haga falta.</li>
+    <li>En <strong>«Roles»</strong>, marcá los que tiene que tener y desmarcá los que ya no.</li>
+    <li>Elegí la <strong>«Sucursal»</strong>.</li>
+    <li>Tocá <strong>«Guardar cambios»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>Si cambiás el nombre de usuario del primer campo, la persona tiene que entrar con el nombre nuevo. Y si le sacás todos los roles, se queda sin permisos.</span>
+</p>
+<p class="lp-nota">Para cambiar los roles necesitás el permiso de asignar roles. Para desmarcar <strong>«Usuario activo»</strong>, que da de baja la cuenta, necesitás el de eliminar usuarios.</p>
+<p class="lp-nota">La contraseña no se cambia acá: usá <strong>«Resetear contraseña»</strong> en la lista de usuarios.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«El usuario fue modificado por otro usuario. Recargá los datos antes de guardar nuevamente.»: alguien lo cambió mientras lo editabas. Volvé a abrir la edición y repetí el cambio.</li>
+    <li>«No tenés permiso para asignar roles.»: guardá sin tocar los roles, o pedí ese permiso.</li>
+    <li>«Solo un SuperAdmin puede gestionar el rol o los usuarios SuperAdmin.»: ese usuario lo puede cambiar solo un SuperAdmin.</li>
+</ul>

@@ -233,6 +233,66 @@
           "hash": "218f68679a96ce93"
         }
       ]
+    },
+    {
+      "archivo": "seguridad/crear-usuario/listado-1366.png",
+      "url": "/Seguridad?tab=usuarios",
+      "viewport": "1366x768",
+      "origen": [
+        {
+          "vista": "Views/Seguridad/Index.cshtml",
+          "hash": "13892be61e950fc4"
+        },
+        {
+          "vista": "Views/Shared/_SeguridadUsuariosTab.cshtml",
+          "hash": "f5ae3632890fd8db"
+        }
+      ]
+    },
+    {
+      "archivo": "seguridad/crear-usuario/listado-390.png",
+      "url": "/Seguridad?tab=usuarios",
+      "viewport": "390x844",
+      "origen": [
+        {
+          "vista": "Views/Seguridad/Index.cshtml",
+          "hash": "13892be61e950fc4"
+        },
+        {
+          "vista": "Views/Shared/_SeguridadUsuariosTab.cshtml",
+          "hash": "f5ae3632890fd8db"
+        }
+      ]
+    },
+    {
+      "archivo": "seguridad/crear-rol/listado-1366.png",
+      "url": "/Seguridad?tab=roles",
+      "viewport": "1366x768",
+      "origen": [
+        {
+          "vista": "Views/Seguridad/Index.cshtml",
+          "hash": "13892be61e950fc4"
+        },
+        {
+          "vista": "Views/Shared/_SeguridadRolesTab.cshtml",
+          "hash": "5a739686adcc0a35"
+        }
+      ]
+    },
+    {
+      "archivo": "seguridad/crear-rol/listado-390.png",
+      "url": "/Seguridad?tab=roles",
+      "viewport": "390x844",
+      "origen": [
+        {
+          "vista": "Views/Seguridad/Index.cshtml",
+          "hash": "13892be61e950fc4"
+        },
+        {
+          "vista": "Views/Shared/_SeguridadRolesTab.cshtml",
+          "hash": "5a739686adcc0a35"
+        }
+      ]
     }
   ]
 }

@@ -138,6 +138,7 @@ public class AyudaCatalogoTests
     [InlineData("Views/Proveedor/_AyudaProveedores.cshtml", "proveedores", "Proveedor", "Details")]
     [InlineData("Views/OrdenCompra/_AyudaOrdenCompra.cshtml", "proveedores", "OrdenCompra", "Details")]
     [InlineData("Views/Catalogo/_AyudaInventario.cshtml", "inventario", "Catalogo", "Index")]
+    [InlineData("Views/Seguridad/_AyudaSeguridad.cshtml", "seguridad", "Seguridad", "Index")]
     public void ElDialogoDeUnaPantalla_MuestraLasGuiasDeSuModulo_SinTextoPropio(string dialogo, string modulo, string controlador, string accion)
     {
         var marcado = File.ReadAllText(Ruta(dialogo));
@@ -179,6 +180,27 @@ public class AyudaCatalogoTests
             CatalogoAyuda.GuiasDelDialogo(Usuario("productos.view", "movimientos.view", "movimientos.create", "stock.viewalerts"), pestanas).Select(x => x.Guia.Clave));
         Assert.Single(CatalogoAyuda.RecorridosDePantalla(Usuario("productos.view"), "Catalogo", "Index"));
         Assert.Empty(CatalogoAyuda.RecorridosDePantalla(Usuario("movimientos.view"), "Catalogo", "Index"));
+    }
+
+    [Fact]
+    public void ElDialogoDeSeguridad_MuestraLaListaDeTareas_YSoloLoQueElUsuarioPuedeHacer()
+    {
+        var marcado = File.ReadAllText(Ruta("Views/Seguridad/_AyudaSeguridad.cshtml"));
+        var pestanas = Regex.Matches(marcado, "new\\(\"(?<clave>[a-z0-9-]+)\", \"(?<etiqueta>[^\"]+)\", \"(?<grupo>[^\"]+)\"\\)")
+            .Select(m => new PestanaAyuda(m.Groups["clave"].Value, m.Groups["etiqueta"].Value, m.Groups["grupo"].Value)).ToList();
+        Assert.Equal(12, pestanas.Count);
+        Assert.True(pestanas.Count > CatalogoAyuda.MaximoPestanas, "Seguridad tiene que mostrar la lista «¿Qué querés hacer?»");
+        Assert.Equal(["Usuarios", "Roles y permisos"], pestanas.Select(p => p.Grupo).Distinct());
+
+        // Quien atiende a los usuarios (ver y editar) no ve cómo crear usuarios, resetear contraseñas ni tocar roles.
+        var supervisor = Usuario("usuarios.view", "usuarios.update");
+        Assert.Equal(["seguridad-editar-usuario", "seguridad-bloquear-usuario", "seguridad-confirmar-email", "seguridad-varios-usuarios"],
+            CatalogoAyuda.GuiasDelDialogo(supervisor, pestanas).Select(x => x.Guia.Clave));
+        Assert.Equal(["seguridad-editar-usuario", "seguridad-bloquear-usuario"],
+            CatalogoAyuda.RecorridosDePantalla(supervisor, "Seguridad", "Index").Select(r => r.Clave));
+        // El recorrido de editar sigue en la página de edición.
+        Assert.Equal(["seguridad-editar-usuario"], CatalogoAyuda.RecorridosDePantalla(supervisor, "Seguridad", "EditUsuario").Select(r => r.Clave));
+        Assert.Empty(CatalogoAyuda.GuiasDelDialogo(Usuario("usuarios.view"), pestanas));
     }
 
     // ───────────────────────── Permisos ─────────────────────────

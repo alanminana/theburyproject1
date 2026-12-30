@@ -75,7 +75,8 @@ Para cualquier trabajo UI/UX:
 4. respetar pantallas marcadas como cerradas;
 5. consultar `docs/ui/UI-COMPONENT-REGISTRY.md` (ver "Antirredundancia de frontend");
 6. al cerrar una pantalla, actualizar su fila del índice y su sección del historial ("Al cerrar una pantalla" en el índice);
-7. actualizar STANDARD solo ante reglas reusables nuevas.
+7. actualizar STANDARD solo ante reglas reusables nuevas;
+8. si la pantalla tiene guía de usuario (`Helpers/Ayuda/`), adaptar en la misma PR los nombres, pasos, anclas y capturas que cambiaron (`.claude/skills/manual-usuario/SKILL.md`, uso `actualizar`). `AyudaRotulosTests` y `AyudaCatalogoTests` fallan si una guía cita algo que ya no está.
 
 Toda auditoría UI/UX distingue técnica, visual, flujo UX y estados reales (ver
 `ERP-UI-STANDARD.md` §14).

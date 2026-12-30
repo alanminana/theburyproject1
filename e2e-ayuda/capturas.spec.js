@@ -66,6 +66,18 @@ const CAPTURAS = [
         listo: '#filtro-producto-id',
         origen: ['Views/Catalogo/Index_tw.cshtml', 'Views/MovimientoStock/_MovimientoStockListadoPartial.cshtml'],
     },
+    {
+        archivo: 'seguridad/crear-usuario/listado',
+        url: '/Seguridad?tab=usuarios',
+        listo: '#searchUsuarios',
+        origen: ['Views/Seguridad/Index.cshtml', 'Views/Shared/_SeguridadUsuariosTab.cshtml'],
+    },
+    {
+        archivo: 'seguridad/crear-rol/listado',
+        url: '/Seguridad?tab=roles',
+        listo: '#searchRoles',
+        origen: ['Views/Seguridad/Index.cshtml', 'Views/Shared/_SeguridadRolesTab.cshtml'],
+    },
 ];
 
 /** La URL como texto literal dentro de una expresión regular (la de Alertas lleva «?»). */

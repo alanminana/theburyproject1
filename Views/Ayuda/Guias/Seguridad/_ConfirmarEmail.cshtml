@@ -1,0 +1,18 @@
+@* Guía «Confirmar el email de un usuario» (CatalogoAyuda: seguridad-confirmar-email). Única fuente del texto. Describe el estado
+   «Sin confirmar» del filtro y de la fila (Views/Shared/_SeguridadUsuariosTab.cshtml), el aviso y el botón «Confirmar email» del detalle
+   (Views/Usuarios/Details_tw.cshtml, solo con usuarios.update) y UsuariosController.ConfirmarEmail. Las cuentas nuevas nacen con el email
+   confirmado (CrearUsuarioViewModel.EmailConfirmed = true, oculto en _CreateModal_tw). El ingreso no exige email confirmado
+   (Program.cs: SignIn.RequireConfirmedEmail = false), aunque el mensaje de éxito dice «Ahora puede iniciar sesión.». Cambiar el email en
+   la edición no lo vuelve a «Sin confirmar» (UsuarioService). No usa importes. *@
+<p class="lp-lead">Las cuentas que muestran «Sin confirmar» tienen el email sin verificar. Lo marcás como confirmado desde el detalle del usuario.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Seguridad»</strong>, pestaña <strong>«Usuarios»</strong>, elegí <strong>«Sin confirmar»</strong> en el filtro de estado, el que dice <strong>«Cualquier estado»</strong>. En pantallas chicas, primero tocá <strong>«Filtros»</strong>.</li>
+    <li>En la fila de la persona, tocá <strong>«Ver»</strong> (el ojo).</li>
+    <li>Revisá que el email sea el correcto. Si está mal, corregilo antes con <strong>«Editar»</strong>.</li>
+    <li>En el aviso que dice que el email no está confirmado, tocá <strong>«Confirmar email»</strong>.</li>
+</ol>
+
+<p class="lp-nota">Las cuentas que creás con <strong>«Nuevo usuario»</strong> ya nacen con el email confirmado. Hoy el ERP deja entrar también a las cuentas sin confirmar.</p>
+<p class="lp-nota">En el detalle también ves sus roles y, en <strong>«Permisos efectivos»</strong>, todo lo que puede hacer: la suma de los permisos de sus roles.</p>
+<p class="lp-nota">Para confirmar el email necesitás el permiso de editar usuarios.</p>

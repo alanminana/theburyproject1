@@ -57,7 +57,7 @@
                 </div>
 
                 <!-- Sección: Datos de Acceso -->
-                <fieldset class="space-y-3">
+                <fieldset class="space-y-3" data-ayuda-ancla="seguridad-usuario-acceso">
                     <legend class="text-sm font-bold text-white mb-3">Datos de acceso</legend>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div class="flex flex-col gap-1.5">
@@ -118,7 +118,7 @@
                 <fieldset class="border-t border-slate-800 pt-4">
                     <legend class="text-sm font-bold text-white pr-3">Acceso y permisos</legend>
                     <div class="grid grid-cols-1 gap-4 mt-2">
-                        <fieldset aria-describedby="createRolesHelp">
+                        <fieldset aria-describedby="createRolesHelp" data-ayuda-ancla="seguridad-usuario-roles">
                             <legend class="text-sm font-medium">
                                 Roles <span class="text-rose-400" aria-hidden="true">*</span>
                             </legend>
@@ -138,7 +138,7 @@
                                 }
                             </div>
                         </fieldset>
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:items-end">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 md:items-end" data-ayuda-ancla="seguridad-usuario-sucursal">
                             <div class="flex flex-col gap-1.5">
                                 <label asp-for="SucursalId" class="text-sm font-medium">Sucursal</label>
                                 <select asp-for="SucursalId" class="select-erp w-full">

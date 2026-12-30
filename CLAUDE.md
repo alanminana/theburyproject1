@@ -20,6 +20,7 @@ Claude puede invocar automáticamente estas skills cuando el pedido coincide cla
 - `codex-review-protocolo`
 - `integracion-por-tandas`
 - `purga-segura` (barrido horizontal de código muerto) y `refactor-modulo` (refactor vertical de un módulo)
+- `manual-usuario` (guías de usuario y «Mostrame cómo hacerlo» de un módulo; adaptarlas después de un rediseño; auditar la cobertura)
 
 Con ámbito acotado por `paths` en su frontmatter (se ofrecen al trabajar con esos archivos):
 

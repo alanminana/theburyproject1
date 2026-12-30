@@ -1,0 +1,29 @@
+@* Guía «Crear un usuario» (CatalogoAyuda: seguridad-crear-usuario). Única fuente del texto. Describe la pestaña Usuarios de Seguridad
+   (Views/Shared/_SeguridadUsuariosTab.cshtml: «Nuevo usuario», solo con usuarios.create), la ventana Views/Usuarios/_CreateModal_tw.cshtml
+   (la abre seguridad-index.js) y UsuariosController.Create. Usuario y email únicos (UsuarioService.ValidarUnicidadUsuarioAsync); la ayuda
+   de la contraseña sale de la política de Identity; al menos un rol (CrearUsuarioViewModel.RolesSeleccionados) y, para marcarlo,
+   usuarios.assignroles salvo SuperAdmin (GuardiaPrivilegiosService.ValidarCambioRolesAsync); sin «Usuario activo» la cuenta nace
+   inactiva. La cuenta se crea con el email confirmado (EmailConfirmed oculto, true). No hay recuperación propia de contraseña
+   (ForgotPassword deshabilitada). No usa importes. *@
+<p class="lp-lead">Cada persona entra al ERP con su propio usuario, y los roles que le marcás deciden qué puede hacer.</p>
+
+<ol class="lp-pasos">
+    <li>Abrí el menú de tu usuario, arriba, y elegí <strong>«Seguridad»</strong>. Se abre en la pestaña <strong>«Usuarios»</strong>.</li>
+    <li>Tocá <strong>«Nuevo usuario»</strong>.</li>
+    <li>En <strong>«Usuario»</strong>, escribí el nombre con el que va a entrar, por ejemplo vendedor2, y en <strong>«Email»</strong>, su correo. Ninguno de los dos puede estar usado en otra cuenta.</li>
+    <li>Escribí la <strong>«Contraseña»</strong> y repetila en <strong>«Confirmar contraseña»</strong>. Debajo del campo dice qué tiene que tener.</li>
+    <li>Si querés, completá el nombre, el apellido y el teléfono.</li>
+    <li>En <strong>«Roles»</strong>, marcá al menos uno. El usuario puede hacer lo que permite cada rol marcado.</li>
+    <li>Elegí la <strong>«Sucursal»</strong> si corresponde, y dejá marcado <strong>«Usuario activo»</strong> para que pueda entrar desde ya.</li>
+    <li>Tocá <strong>«Guardar Usuario»</strong>.</li>
+</ol>
+
+<p class="lp-nota">Para crear un usuario necesitás también el permiso de asignar roles, porque todo usuario nuevo lleva al menos uno.</p>
+<p class="lp-nota">La persona no puede cambiar ni recuperar su contraseña por su cuenta. Si se la olvida, se la reseteás vos.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«El nombre de usuario '…' ya está en uso.» o «El email '…' ya está en uso.»: ya hay otra cuenta con ese dato, también entre las inactivas. Elegí otro.</li>
+    <li>«Debe seleccionar al menos un rol»: marcá un rol en <strong>«Roles»</strong>.</li>
+    <li>«No tenés permiso para asignar roles.»: te falta ese permiso. Pedíselo a quien administra el sistema.</li>
+</ul>

@@ -1,0 +1,188 @@
+# Manual de usuario: bitácora
+
+Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [`cobertura.md`](cobertura.md). Problemas de la interfaz: [`usabilidad.md`](usabilidad.md). Plan: `propuesta.md`.
+
+**Última actualización:** 2026-12-29.
+
+## Checklist del requerimiento
+
+**Etapa 1: investigación y propuesta**
+- [x] Relevamiento 1: Usuarios y Seguridad, Ingreso y Configuración
+- [x] Relevamiento 2: Ventas, Clientes, Cajas y Documentos
+- [x] Relevamiento 3: Inventario, Proveedores, Reportes, Mercado Libre y elementos de todas las pantallas
+- [x] Matriz de cobertura (`cobertura.md`): primera versión, 152 tareas en 14 secciones
+- [x] Problemas de usabilidad (`usabilidad.md`): 46 problemas y 3 errores de la ayuda, con archivo:línea comprobado
+- [x] Propuesta escrita (`propuesta.md`, commit 45c58a18 en `task/manual-usuario`)
+- [x] Propuesta aceptada: el 2026-12-29 el propietario pidió «Dejá de pedirme permisos y empezá a autoaceptar las tareas»; Claude acepta las etapas y sigue
+
+**Etapa 2: piloto de Usuarios y Seguridad**
+- [x] Motor de «Mostrame cómo hacerlo» (`wwwroot/js/erp-recorrido.js`)
+- [x] Lista «¿Qué querés hacer?» (`Views/Ayuda/_DialogoGuias.cshtml`, con más de cuatro guías)
+- [x] Anclas `data-ayuda-ancla` en 8 vistas de Seguridad (U-44, corregido)
+- [x] Esc y foco dentro de las ventanas de Seguridad (`wwwroot/js/seguridad-module.js`)
+- [x] 12 artículos (`Helpers/Ayuda/Modulos/AyudaSeguridad.cs` y `Views/Ayuda/Guias/Seguridad/`); 2 quedan parciales (ver `cobertura.md`)
+- [x] 6 recorridos de tarea
+- [x] Capturas: `seguridad/crear-usuario/listado` y `seguridad/crear-rol/listado`, a 1366 y 390
+- [x] Pruebas: 53 de 53 en .NET y el harness `e2e-js` completo, 609 de 609 (`ayuda-recorrido-tarea`, 11 pruebas); `css:check` OK. `AyudaRotulosTests` no detecta un nombre que existe pero está mal usado (ver la entrada del piloto)
+- [x] Corregir E-1, E-2 y E-3, y E-4, que salió en la QA
+- [x] Skill `/manual-usuario` e integración en `AGENTS.md` y `CLAUDE.md` (commit 45c58a18)
+- [x] QA en 390, 768, 1366 y 1920, también la guía de baja. Sin verificar: lector de pantalla real
+- [ ] Push, PR y CI del piloto (commits locales 45c58a18, 694bd519 y 95bb2e95)
+- [ ] Evaluación del propietario
+
+**Etapa 3: resto de los módulos** (orden de `cobertura.md`; Usuarios y Seguridad es la Etapa 2)
+- [ ] Para empezar
+- [ ] Inicio y elementos de todas las pantallas
+- [ ] Ventas
+- [ ] Clientes
+- [ ] Cajas
+- [ ] Documentos
+- [ ] Inventario
+- [ ] Proveedores
+- [ ] Reportes
+- [ ] Mercado Libre
+- [ ] Dólar (Moneda)
+- [ ] Configuración
+- [ ] Ingreso y Mi perfil
+
+**Etapa 4: auditoría final**
+- [ ] Matriz final verificada y justificación de cada función sin recorrido
+
+**Aparte**
+- [x] PR #474: CI en verde (18 de 18 checks sobre 50c71015)
+- [x] PR #474 fusionada en `main` (34b8ec07), con la autorización del propietario; instancia de pruebas pasada a `main`
+
+## 2026-12-20 — Prototipo del centro de ayuda: Ventas y Moneda
+
+- **Qué se hizo.**
+  - Centro de ayuda `/Ayuda`, con buscador y panel general; botón «¿Cómo funciona?» siempre visible con sesión.
+  - Seis guías: hacer-una-venta, confirmar-cobrar-facturar y cotizacion-a-venta (Ventas); tres-monedas, actualizar-cotizacion y automatica-y-vuelto (Moneda).
+  - Dos recorridos de pantalla: `venta-asistente` y `moneda-cotizaciones`, con Driver.js 1.14.0 copiado en `wwwroot/lib/driver.js`.
+  - Guías filtradas por permiso: `AyudaController` da 404 si no se puede ver la guía.
+  - Capturas reales versionadas en `wwwroot/ayuda/capturas` (`npm run ayuda:capturas` y workflow manual «Capturas del centro de ayuda»).
+- **Evidencia.** PR #429 (merge c32e4432); commits 6edb0b30, 6a778b7f y d63b3949. `AyudaCatalogoTests`, harness `ayuda-buscador-recorrido` y `encabezado-titulo-ayuda`; QA en Chromium a 390, 768, 1366 y 1920; revisión de Codex con tres P2 corregidos. El workflow de capturas corrió en `main` el 2026-12-21 (ejecución 50705678957 sobre c32e4432).
+- **Decisiones.** D1 botón siempre visible; D2 Driver.js dentro del repo; D3 capturas versionadas; D4 entorno de práctica fuera del prototipo. Starlight, descartado. Los recorridos solo resaltan: no completan ni envían. Cada guía se escribe después de aceptado el rediseño de su módulo (regla reemplazada el 2026-12-29).
+- **Pendiente.** Pasar al catálogo las cuatro ayudas viejas (Cuentas por pagar, Listas de precios, Tesorería, Valoración de stock); sumar módulos; lector de pantalla real; aceptación visual.
+
+## 2026-12-21 — La ayuda sigue los rediseños de Ventas y del Dólar
+
+- **Qué se hizo.** La guía de Ventas dice dónde se elige la moneda de la venta. El Dólar pasa a cuatro vistas (Dólar de hoy, Ajustes, Precios en dólares, Historial), con su ayuda por vista.
+- **Evidencia.** 0469658e (PR #431, merge 85789917); 27136aff y 60e7b359 (PR #432, merge 15012f6a).
+- **Pendiente.** La QA de los recorridos del 2026-12-20 es anterior a estos rediseños: los textos de Ventas y Dólar no se volvieron a contrastar con la pantalla (E-1 y E-2 lo confirman).
+
+## 2026-12-23 — AYUDA-01
+
+- **Qué se hizo.** Las guías de Ventas explican cómo se resuelve la diferencia de un cambio y el vencimiento de las ventas a crédito sin confirmar.
+- **Evidencia.** 4e27ee16 (PR #433, merge 03328098).
+
+## 2026-12-24 — Actualización automática del dólar
+
+- **Qué se hizo.** La actualización automática queda siempre activa; la guía se ajustó.
+- **Evidencia.** 67929c50 (PR #440, merge b5cf5e5c).
+
+## 2026-12-25 — Proveedores y compras
+
+- **Qué se hizo.** Módulo de ayuda «Proveedores y compras» con tres guías: cargar-un-proveedor, orden-de-compra y recibir-mercaderia. «¿Cómo funciona?» propio en Proveedores (`_AyudaProveedores`) y en Órdenes de compra (`_AyudaOrdenCompra`). Cuentas por pagar y Tesorería conservan su ayuda vieja. Es el lote L7 del rediseño legible de Proveedores (lotes L2 a L7).
+- **Evidencia.** Commit 2150d251 (T9-L7); PR #445, rama `task/cierre-t9` (merge 8851297e). Validación de la tanda: 781 pruebas .NET focalizadas (709 superadas y 71 omitidas de SQL Server) y 85 del harness; QA de la ayuda sin desborde ni errores de consola.
+- **Decisiones.** D1 a D11 de Q-41 (`docs/cierre-final/decisiones-cierre-integral.md`), en su opción recomendada.
+- **Pendiente.** Capturas (hechas el 2026-12-29); lector de pantalla real.
+
+## 2026-12-28 — Inventario
+
+- **Qué se hizo.** Cinco guías: buscar-un-producto, cargar-un-producto, ajustar-stock, alertas-de-stock y aumentar-precios. «¿Cómo funciona Inventario?» en todas las pestañas de `/Catalogo`. Recorrido de pantalla `inventario-productos`, de 10 pasos. Sinónimos «artículo» y «existencias» en el buscador.
+- **Evidencia.** PR #465, rama `task/ayuda-inventario` (merge 297632f9); commits c287047e, 09076023 y ddb3a4a1. `AyudaCatalogoTests`, `AyudaModulosEjemplosTests`, `NavegacionModulosTests` y `CatalogoTabsHttpSmokeTests`: 86 de 86. Harness: 11 de 11. axe sin violaciones a 390, 768, 1366 y 1920. Textos contrastados con la previsualización: el ajuste «Conté el stock», la alerta que genera, «Generar alertas ahora» y el panel «Producto».
+- **Decisiones.** Se escribieron después de que el propietario aceptó Inventario, como pedía la regla del 2026-12-20.
+- **Pendiente.** Aceptación del propietario; lector de pantalla real; capturas (hechas el 2026-12-29). E-3, encontrado después.
+
+## 2026-12-29 — Formato de la guía (PR #474)
+
+- **Pedido del propietario.** Decidir el formato más completo y moderno para la guía de usuario.
+- **Decisión.** La guía queda dentro del ERP, con una sola fuente: los parciales de `Views/Ayuda/Guias/`.
+- **Qué se sumó.**
+  - Manual para imprimir o guardar en PDF (`/Ayuda/Manual`), con `?modulo=` y `?rol=`.
+  - «Imprimir esta guía» en cada guía.
+  - «Primeros pasos», en el módulo general «Para empezar», sin permisos.
+  - Letra de lectura de 16 px en guías, diálogos y recorridos.
+  - Capturas en 5 guías: cargar-un-proveedor, orden-de-compra, buscar-un-producto, ajustar-stock y alertas-de-stock. Las 14 capturas se regeneraron juntas.
+- **Qué se corrigió.**
+  - El desplazamiento de la raíz por los `caption.sr-only` de las tablas (`.lp-contenido` pasa a `position: relative`).
+  - Los cortes al imprimir.
+  - «Mostrar», que bajaba de línea en el filtro del manual.
+- **Evidencia.** Rama `task/ayuda-formato`, commits 3d4cab88, 20f99dcf, 2a669787 y 50c71015; PR #474. `AyudaCatalogoTests`, `AyudaModulosEjemplosTests`, `AyudaManualHttpTests` (nueva) y el harness `e2e-js` completo (598). QA a 390, 768, 1366 y 1920; PDF del manual completo (24 hojas) y de una guía suelta, con Playwright. CI: 18 de 18 checks en verde sobre 50c71015.
+- **Fusión.** El propietario la autorizó con «Ok» a las 21:30, después de ver el checklist. La fusionó el coordinador: merge 34b8ec07 en `main` (2026-12-29 21:30, hora argentina; `gh pr view 474`).
+- **Cierre de la tanda.** La instancia de pruebas pasó a `main`: ERP con PID 972, «0 0» y «pruebas al día». Se retiraron el worktree de la tanda, su QA, la rama y la base `TheBury_ayudaformato_Preview`.
+- **Observado, fuera de alcance.** A 390, el título del encabezado se parte dentro de la palabra; a 1366, la tabla de Alertas recorta «Más».
+- **Pendiente.** Aceptación del propietario; lector de pantalla real.
+
+## 2026-12-29 — Requerimiento «Manual de usuario y ayuda interactiva»
+
+- **Etapas.**
+  1. Investigación y propuesta.
+  2. Piloto en Administración de usuarios (Seguridad).
+  3. Resto de los módulos.
+  4. Auditoría final con la matriz de cobertura.
+- **Restricciones.** No se cambian reglas de negocio, permisos ni procesos financieros. La restricción original, «sin push, PR, merge ni despliegues sin autorización», quedó reemplazada el mismo día por la autonomía de `AGENTS.md` («Autonomía y autorizaciones»), por decisión del propietario.
+- **Qué se hizo.**
+  - Relevamientos 1, 2 y 3, por lectura del código de `task/ayuda-formato` (base 575f36bb), con citas a archivo:línea.
+  - Propuesta de la Etapa 1: `docs/ui/ayuda/manual-usuario/propuesta.md` (rama `task/manual-usuario`, sin commit).
+  - Este registro (rama `task/manual-registro`, sin commit): `cobertura.md`, con 152 tareas; `usabilidad.md`, con 46 problemas y 3 errores de la ayuda; y esta bitácora.
+- **Evidencia.** Cada archivo:línea de los relevamientos se comprobó en el código. Lo que no coincidía se corrigió en `usabilidad.md`: U-14, U-15, U-21, U-39 y E-3.
+- **Decisiones del propietario.**
+  - Es una guía interactiva. «Mostrame cómo hacerlo» acompaña sobre la pantalla real: el usuario toca los botones reales; nunca completa ni guarda por él; no confirma acciones irreversibles.
+  - Abarca todos los módulos.
+  - «Hacé las guías igual»: también los módulos sin rediseñar. Si después se rediseñan, las guías se adaptan con la skill `/manual-usuario` y solo se reescribe la tarea cuyo flujo cambió. Reemplaza la regla del 2026-12-20, que pedía esperar el rediseño.
+  - Pidió este registro, para tener asentado todo lo que se hizo.
+  - Pidió el checklist del requerimiento, al principio de esta bitácora.
+  - «Dejá de pedirme permisos y empezá a autoaceptar las tareas»: rige la autonomía de `AGENTS.md`. Claude acepta las etapas y sigue; con esa instrucción, la propuesta de la Etapa 1 queda aceptada.
+- **Pendientes de decisión.** Ninguno por ahora.
+
+## 2026-12-29 — Piloto de Usuarios y Seguridad: primer avance
+
+- **Qué se hizo.**
+  - Motor de «Mostrame cómo hacerlo», en `wwwroot/js/erp-recorrido.js`.
+  - Lista «¿Qué querés hacer?»: `Views/Ayuda/_DialogoGuias.cshtml` la muestra cuando el diálogo tiene más de cuatro guías.
+  - Esc y foco dentro de las ventanas de Seguridad, en `wwwroot/js/seguridad-module.js`.
+  - Prueba nueva `AyudaRotulosTests` y harness del motor.
+- **Evidencia.** Rama `task/manual-usuario`, sin commit. Los archivos `e2e-js/ayuda-recorrido-tarea.spec.js` y `TheBuryProyect.Tests/Unit/AyudaRotulosTests.cs` existen en el worktree. Resultados que informó el coordinador:
+  - harness: `ayuda-recorrido-tarea.spec.js` (7 pruebas) y `ayuda-buscador-recorrido` (8), 15 de 15;
+  - .NET: `AyudaRotulosTests` con las guías actuales, junto con `AyudaCatalogoTests`, `AyudaManualHttpTests` y `AyudaModulosEjemplosTests`, 49 de 49.
+- **Limitación de `AyudaRotulosTests`.** Detecta un nombre entre «» que ya no existe en ninguna pantalla, pero no uno que existe y está mal usado. Por eso no detecta E-2: «Facturar» existe en otra pantalla. Los errores de ese tipo siguen dependiendo de la QA contra la pantalla real.
+- **Pendiente.** Anclas en las vistas de Seguridad; los 12 artículos (los escribe otro agente); los 6 recorridos de tarea; capturas; skill `/manual-usuario`; corrección de E-1, E-2 y E-3 (en curso); QA en 390 y 1366; evaluación del propietario.
+
+## 2026-12-29 — Piloto de Usuarios y Seguridad: guías, recorridos y QA
+
+- **Qué se hizo.**
+  - Catálogo de Seguridad en `Helpers/Ayuda/Modulos/AyudaSeguridad.cs`: módulo «Usuarios y permisos», con 12 guías (`Views/Ayuda/Guias/Seguridad/`) y 6 recorridos de tarea:
+    - `seguridad-crear-usuario`;
+    - `seguridad-editar-usuario`, en dos páginas: `Seguridad/Index` → `EditUsuario`;
+    - `seguridad-bloquear-usuario`;
+    - `seguridad-resetear-contrasena`;
+    - `seguridad-crear-rol`;
+    - `seguridad-permisos-rol`, en dos pestañas: «Roles» → «Permisos de Rol».
+  - Diálogo `Views/Seguridad/_AyudaSeguridad.cshtml`, en modo lista «¿Qué querés hacer?», con los grupos «Usuarios» y «Roles y permisos».
+  - Anclas `data-ayuda-ancla` en 8 vistas: `Views/Shared/_SeguridadUsuariosTab.cshtml`, `_SeguridadRolesTab.cshtml` y `_SeguridadPermisosRolTab.cshtml`; `Views/Seguridad/EditUsuario_tw.cshtml` y `_CreateRoleModal_tw.cshtml`; `Views/Usuarios/_CreateModal_tw.cshtml`, `_BloquearUsuarioModal_tw.cshtml` y `_CambiarPasswordModal_tw.cshtml`. Cierra U-44.
+  - Motor (`wwwroot/js/erp-recorrido.js`):
+    - los pasos «tocá» no muestran «Siguiente»; antes aparecía apagado y se veía activo;
+    - Esc cierra el recorrido también con el cursor en un campo, y la ventana queda abierta con lo escrito;
+    - los pasos de fila señalan la primera fila visible, y los recorridos de fila empiezan por el buscador.
+  - Errores de la ayuda: E-1, E-2 y E-3, corregidos. E-4, nuevo, salió en la QA y quedó corregido: el escudo de la fila de un rol se citaba «Permisos», pero en computadora se llama «Configurar permisos» (`title`); «Permisos» es la etiqueta del celular (`Views/Shared/_SeguridadRolesTab.cshtml:181-183`). Se corrigió en `AyudaSeguridad.cs`, `_PermisosRol` y `_CrearRol`.
+  - Capturas `seguridad/crear-usuario/listado` y `seguridad/crear-rol/listado`, a 1366 y 390. `data-ayuda-volatil` tapa el «Último acceso» (`Views/Shared/_SeguridadUsuariosTab.cshtml:283,349`).
+  - Skill `/manual-usuario` (`.claude/skills/manual-usuario/SKILL.md` y su registro en `.agents/skills/`), con el paso 8 del trabajo UI/UX en `AGENTS.md` y la entrada en `CLAUDE.md`.
+- **Evidencia.** Rama `task/manual-usuario`, commits locales 45c58a18, 694bd519 y 95bb2e95, sin push. Comprobado en el código: el catálogo, el diálogo, las anclas de las 8 vistas, las correcciones de E-1 a E-4 y los archivos de las capturas. Al registrar esto, los PNG de las capturas y `wwwroot/ayuda/capturas/manifest.json` estaban en el worktree, sin commit. Resultados que informó el coordinador:
+  - .NET: `AyudaRotulosTests`, `AyudaCatalogoTests`, `AyudaManualHttpTests`, `AyudaModulosEjemplosTests` y `ConfiguracionCodexSincronizadaTests`, 53 de 53;
+  - harness `e2e-js` completo: 608 de 608 y `verificar-harness` OK, con 10 pruebas en `ayuda-recorrido-tarea`;
+  - `css:check` OK.
+- **QA en navegador.** Instancia sintética `:5356`, a 390, 768, 1366 y 1920 px:
+  - los 6 recorridos de punta a punta, incluidos el de dos páginas y el de pestañas, más el arranque desde la pestaña «Permisos de Rol»;
+  - Esc en las ventanas propias, clic fuera del globo y Enter en un campo: no se envía nada;
+  - la lista y los artículos, contra la pantalla.
+  - No se guardó nada: siguen 8 usuarios activos y 8 roles.
+- **Guía de baja.** Verificada con `usuarios.delete` dado al Administrador solo en la base sintética y sacado después: «Eliminar» hasta antes de confirmar; «Desactivar», «Mostrar inactivos» y «Reactivar» con un usuario de prueba.
+- **Revisión del coordinador antes del push.** Un paso guardado de una tarea que llegaba a una pantalla sin ese recorrido abría solo el recorrido de esa pantalla: corregido, con su prueba en `ayuda-recorrido-tarea.spec.js` (11 pruebas).
+- **Artículos completados.** `seguridad-confirmar-email` nombra «Permisos efectivos» del detalle y `seguridad-permisos-rol`, el camino desde el detalle del rol.
+- **Sin verificar.** El lector de pantalla real.
+- **Usabilidad nueva.** U-47: a 390 px, el título de la barra superior se corta en mitad de una palabra; la ayuda no lo puede compensar. U-48: el escudo de la fila de un rol tiene dos nombres, como U-37; la guía nombra los dos.
+- **Pendiente.**
+  - Push, PR y CI del piloto.
+  - Lector de pantalla real.
+  - Evaluación del propietario.

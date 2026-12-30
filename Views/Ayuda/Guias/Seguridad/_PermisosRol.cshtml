@@ -1,0 +1,29 @@
+@* Guía «Elegir qué puede hacer un rol» (CatalogoAyuda: seguridad-permisos-rol). Única fuente del texto. Describe el enlace «Permisos» de
+   la fila de Roles (Views/Shared/_SeguridadRolesTab.cshtml) y la pestaña Permisos de Rol (Views/Shared/_SeguridadPermisosRolTab.cshtml:
+   «Rol», «Buscar módulo», «Grupo», casillas por acción, «Todo» y «Ninguno», barra de guardado con «Descartar» y «Guardar permisos»),
+   seguridad-permisos-rol.js (cambiar de rol recarga la página y avisa si hay cambios sin guardar) y SeguridadController.SavePermisosRol
+   (roles.assignpermissions; sin él, la matriz se ve en solo lectura). No se pueden dar permisos que uno no tiene
+   (GuardiaPrivilegiosService). Los usuarios toman los permisos de sus roles activos en cada pedido (PermissionClaimsTransformation).
+   No usa importes. *@
+<p class="lp-lead">Los permisos se eligen por rol: todos los usuarios que tienen ese rol pueden hacer lo que marcás.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Seguridad»</strong>, pestaña <strong>«Roles»</strong>, tocá <strong>«Configurar permisos»</strong> (el escudo) en la fila del rol. En el celular dice <strong>«Permisos»</strong>. También podés ir a la pestaña <strong>«Permisos de Rol»</strong> y elegir el rol en <strong>«Rol»</strong>, o tocar <strong>«Configurar permisos»</strong> en el detalle del rol.</li>
+    <li>Para encontrar un módulo, escribilo en <strong>«Buscar módulo»</strong>, por ejemplo ventas, o elegí un <strong>«Grupo»</strong>.</li>
+    <li>En cada módulo, marcá las acciones que el rol puede hacer y desmarcá las que no.</li>
+    <li>Si querés todas las acciones de un módulo, tocá <strong>«Todo»</strong>. <strong>«Ninguno»</strong> las desmarca.</li>
+    <li>Abajo ves cuántos cambios hiciste. Si te equivocaste, <strong>«Descartar»</strong> los deshace.</li>
+    <li>Tocá <strong>«Guardar permisos»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>El cambio vale para todos los usuarios que tienen ese rol, desde que lo guardás. Antes de sacar un permiso, fijate quiénes lo usan en la columna <strong>«Usuarios»</strong> de la pestaña <strong>«Roles»</strong>.</span>
+</p>
+<p class="lp-nota">Para cambiar permisos necesitás el permiso de asignar permisos. Sin él, la lista se ve pero no se puede tocar. Tampoco podés dar ni sacar permisos que vos no tenés.</p>
+<p class="lp-nota">Si elegís otro rol con cambios sin guardar, el ERP te avisa que se van a perder.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«No podés modificar permisos que no tenés (…)»: entre paréntesis están los permisos que no tenés vos. Dejalos como estaban, o pedile el cambio a alguien que los tenga.</li>
+</ul>

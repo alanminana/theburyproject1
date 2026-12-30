@@ -1,0 +1,34 @@
+@* Guía «Crear, editar o duplicar un rol» (CatalogoAyuda: seguridad-crear-rol). Única fuente del texto. Describe la pestaña Roles
+   (Views/Shared/_SeguridadRolesTab.cshtml: «Nuevo rol» y «Duplicar» con roles.create, «Editar» con roles.update), las ventanas
+   Views/Seguridad/_CreateRoleModal_tw.cshtml, _EditRoleModal_tw.cshtml y _DuplicateRoleModal_tw.cshtml (las abre seguridad-roles.js) y
+   SeguridadController.CreateRol/EditRol/DuplicateRol. Nombre obligatorio, único, de hasta 100 caracteres con letras, números y separadores
+   simples (RolViewModel); los nombres Administrador, Gerente y SuperAdmin solo los usa un SuperAdmin (GuardiaPrivilegiosService). El rol
+   nuevo nace sin permisos; el duplicado copia los del origen. Un rol inactivo no da permisos (RolService.GetUserEffectivePermissionsAsync).
+   No usa importes. *@
+<p class="lp-lead">Un rol junta los permisos de un puesto, por ejemplo Cajero. Después se lo marcás a cada usuario que hace ese trabajo.</p>
+
+<h3>Crear un rol</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Seguridad»</strong>, abrí la pestaña <strong>«Roles»</strong>.</li>
+    <li>Tocá <strong>«Nuevo rol»</strong>.</li>
+    <li>Escribí el nombre del rol. Puede tener letras, números, espacios, puntos y guiones.</li>
+    <li>Si querés, escribí una descripción que cuente para quién es.</li>
+    <li>Dejá marcado <strong>«Rol activo»</strong>. Un rol inactivo no da ningún permiso.</li>
+    <li>Tocá <strong>«Guardar rol»</strong>.</li>
+</ol>
+<p class="lp-nota">El rol nuevo no tiene ningún permiso. Elegíselos después con <strong>«Configurar permisos»</strong> (el escudo), en su fila.</p>
+
+<h3>Editar o duplicar</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>Editar:</strong> en la fila del rol, tocá <strong>«Editar»</strong> (el lápiz). Cambiá el nombre, la descripción o si está activo, y tocá <strong>«Guardar cambios»</strong>.</li>
+    <li><strong>Duplicar:</strong> en la fila del rol, tocá <strong>«Duplicar»</strong> (las dos hojas). El rol nuevo copia todos los permisos del original. Revisá el nombre que propone, el del original con la palabra Copia, y tocá <strong>«Duplicar rol»</strong>.</li>
+</ul>
+<p class="lp-nota">Para crear o duplicar necesitás el permiso de crear roles; para editar, el de editar roles.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«El rol '…' ya existe.»: ya hay un rol con ese nombre. Elegí otro.</li>
+    <li>«El nombre del rol solo admite letras, números y separadores simples (espacio, punto, guion o guion bajo).»: sacá los otros signos del nombre.</li>
+    <li>«Los roles Administrador, Gerente y SuperAdmin son del sistema: solo un SuperAdmin puede crearlos, renombrarlos, eliminarlos o usar su nombre.»: usá otro nombre.</li>
+    <li>«No podés duplicar un rol que otorga permisos que no tenés (…)»: solo podés duplicar roles con permisos que vos también tenés.</li>
+</ul>

@@ -1,0 +1,25 @@
+@* Guía «Resetear la contraseña de un usuario» (CatalogoAyuda: seguridad-resetear-contrasena). Única fuente del texto. Describe el botón
+   de la fila (Views/Shared/_SeguridadUsuariosTab.cshtml, usuarios.resetpassword: title «Resetear contraseña», rótulo «Contraseña» que
+   solo se ve en pantallas chicas, shared-components.css), la ventana Views/Usuarios/_CambiarPasswordModal_tw.cshtml (requisitos y
+   coincidencia en seguridad-index.js) y UsuariosController.CambiarPassword (ResetPasswordAsync: cambia el sello de seguridad y
+   ActiveUserCookieValidator corta la sesión abierta). Al terminar no hay mensaje: la ventana se cierra y la lista se recarga. No hay
+   recuperación propia de contraseña (ForgotPassword deshabilitada). No usa importes. *@
+<p class="lp-lead">Si alguien se olvidó la contraseña, le ponés una nueva. La persona no puede cambiarla ni recuperarla por su cuenta.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Seguridad»</strong>, pestaña <strong>«Usuarios»</strong>, buscá a la persona.</li>
+    <li>En su fila, tocá <strong>«Resetear contraseña»</strong> (el candado con una flecha). En el celular, el botón dice <strong>«Contraseña»</strong>.</li>
+    <li>Escribí la contraseña nueva en <strong>«Nueva contraseña»</strong>. La lista de requisitos se va marcando a medida que escribís.</li>
+    <li>Repetila en <strong>«Confirmar nueva contraseña»</strong>. Debajo te dice si coinciden.</li>
+    <li>Tocá <strong>«Resetear contraseña»</strong>.</li>
+    <li>Pasale la contraseña nueva a la persona.</li>
+</ol>
+
+<p class="lp-nota">Al terminar no aparece ningún mensaje: la ventana se cierra y la lista se vuelve a cargar. Si la persona estaba usando el ERP, tiene que volver a entrar con la contraseña nueva.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«La contraseña y la confirmación no coinciden.»: escribí las dos otra vez, iguales.</li>
+    <li>«La contraseña debe incluir al menos una letra mayúscula.» u otro requisito: mirá la lista de requisitos y agregá lo que falta. Las letras con tilde y la ñ no cuentan.</li>
+    <li>«Solo un SuperAdmin puede gestionar el rol o los usuarios SuperAdmin.»: la contraseña de ese usuario la puede resetear solo un SuperAdmin.</li>
+</ul>

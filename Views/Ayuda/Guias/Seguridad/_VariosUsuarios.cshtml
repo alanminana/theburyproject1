@@ -1,0 +1,28 @@
+@* Guía «Hacer un cambio a varios usuarios a la vez» (CatalogoAyuda: seguridad-varios-usuarios). Única fuente del texto. Describe las
+   casillas y la barra de acciones en lote (Views/Shared/_SeguridadUsuariosTab.cshtml, solo con usuarios.update), la ventana de rol o
+   sucursal y las confirmaciones (seguridad-index.js: «Activar» sin confirmación; «Desactivar» y «Bloquear» con el confirmador de
+   shared-ui.js) y UsuariosController.BulkAction: todo o nada; permiso por acción (activar y desactivar: usuarios.delete; bloquear y
+   cambiar sucursal: usuarios.update; asignar rol: usuarios.assignroles); el bloqueo en lote es sin fecha de fin y con motivo fijo; asignar
+   rol solo suma. La casilla del encabezado marca solo las filas visibles. No usa importes. *@
+<p class="lp-lead">Podés activar, desactivar, bloquear, sumar un rol o cambiar la sucursal de varios usuarios de una sola vez.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Seguridad»</strong>, pestaña <strong>«Usuarios»</strong>, marcá la casilla de cada usuario. La casilla del encabezado marca todos los que se ven en la lista.</li>
+    <li>Arriba aparece una barra con la cantidad de usuarios marcados. Tocá la acción que querés: <strong>«Activar»</strong>, <strong>«Desactivar»</strong>, <strong>«Bloquear»</strong>, <strong>«Asignar rol»</strong> o <strong>«Cambiar sucursal»</strong>.</li>
+    <li>Si elegiste <strong>«Asignar rol»</strong>, elegí el rol en <strong>«Rol a asignar»</strong>. Si elegiste <strong>«Cambiar sucursal»</strong>, elegí la <strong>«Sucursal destino»</strong>. Confirmá con el botón de abajo, que repite el nombre de la acción.</li>
+    <li>Si elegiste <strong>«Desactivar»</strong> o <strong>«Bloquear»</strong>, el ERP te muestra cuántos usuarios cambian. Confirmá con <strong>«Confirmar»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>El bloqueo en lote no tiene fecha de fin: dura hasta que desbloquees a cada uno. Y <strong>«Activar»</strong> se aplica en el acto, sin preguntar.</span>
+</p>
+<p class="lp-nota"><strong>«Asignar rol»</strong> suma el rol a los que marcaste; no les saca los que ya tenían. El cambio se hace a todos o a ninguno: si uno no se puede cambiar, no cambia nadie.</p>
+<p class="lp-nota">La barra muestra todas las acciones, pero activar y desactivar necesitan el permiso de eliminar usuarios, y asignar rol el de asignar roles.</p>
+<p class="lp-nota"><strong>«Limpiar selección»</strong> desmarca todo.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«No tenés permisos para ejecutar esta acción masiva.»: te falta el permiso de esa acción.</li>
+    <li>«La acción masiva no produjo cambios sobre los usuarios seleccionados.»: ya estaban como pediste, por ejemplo activos o con ese rol.</li>
+</ul>

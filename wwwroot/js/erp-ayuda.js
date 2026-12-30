@@ -1,6 +1,7 @@
 /* Ayuda «¿Cómo funciona?» (ERP-UI-STANDARD §15 bis). El botón del encabezado abre la ayuda de la pantalla (<dialog data-erp-ayuda>) o,
    si la pantalla no tiene una, el panel general del layout (<dialog data-erp-ayuda-general>: buscador, guías de la pantalla y del módulo
-   y enlace al centro de ayuda). Acá: abrir/cerrar, pestañas, ejemplos paso a paso, el buscador y los simuladores de las guías.
+   y enlace al centro de ayuda). Acá: abrir/cerrar, pestañas o la lista «¿Qué querés hacer?», ejemplos paso a paso, el buscador y los
+   simuladores de las guías.
    Nada de esto lee ni guarda datos del negocio. */
 (function () {
     'use strict';
@@ -183,6 +184,31 @@
     var cuerpo = dialogo.querySelector('.lp-ayuda__cuerpo');
     var abridor = null;
 
+    // Lista «¿Qué querés hacer?» (más de cuatro guías, _DialogoGuias): cada tarea abre su guía en la misma ventana y «Todas las tareas»
+    // vuelve a la lista, con el foco en la tarea de la que se venía.
+    var lista = dialogo.querySelector('[data-ayuda-lista]');
+    var ultimaTarea = null;
+
+    function mostrarLista(enfocar) {
+        if (!lista) return;
+        dialogo.querySelectorAll('.ayuda-tarea').forEach(function (s) { s.hidden = true; });
+        lista.hidden = false;
+        cuerpo.scrollTop = 0;
+        var destino = enfocar && ultimaTarea && document.contains(ultimaTarea) ? ultimaTarea : null;
+        if (destino) destino.focus();
+    }
+
+    function mostrarTarea(boton) {
+        var seccion = document.getElementById(boton.getAttribute('aria-controls'));
+        if (!seccion) return;
+        ultimaTarea = boton;
+        lista.hidden = true;
+        seccion.hidden = false;
+        cuerpo.scrollTop = 0;
+        var titulo = seccion.querySelector('.ayuda-tarea__titulo');
+        if (titulo) titulo.focus();
+    }
+
     var boton = document.getElementById('btn-ayuda');
     if (boton) {
         boton.setAttribute('aria-controls', dialogo.id);
@@ -206,6 +232,12 @@
         if (!dialogo.open) dialogo.showModal();
         document.documentElement.classList.add('lp-sin-scroll');
         if (pestanas.length) activar(pestanas[0], true);
+        if (lista) {
+            ultimaTarea = null;
+            mostrarLista(false);
+            var primera = lista.querySelector('[data-ayuda-abrir-guia]');
+            if (primera) primera.focus();
+        }
         // Cada módulo puede llevar la ayuda a un punto concreto (p. ej. un campo del formulario).
         dialogo.dispatchEvent(new CustomEvent('erp-ayuda:abierta', { detail: { origen: origen } }));
     }
@@ -218,6 +250,10 @@
     dialogo.addEventListener('click', function (e) {
         // Clic en el fondo oscuro (el propio <dialog>) o en el botón de cerrar.
         if (e.target === dialogo || e.target.closest('[data-erp-ayuda-cerrar]')) dialogo.close();
+
+        var tarea = e.target.closest('[data-ayuda-abrir-guia]');
+        if (tarea && lista) mostrarTarea(tarea);
+        if (e.target.closest('[data-ayuda-volver]')) mostrarLista(true);
 
         // «Recorrer esta pantalla»: cierra la ayuda y empieza el recorrido (erp-recorrido.js).
         var recorrer = e.target.closest('[data-erp-recorrido-iniciar]');

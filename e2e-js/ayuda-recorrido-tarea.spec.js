@@ -1,0 +1,361 @@
+// @ts-check
+/**
+ * «Mostrame cómo hacerlo»: recorridos de tarea (erp-recorrido.js sobre Driver.js) y la lista «¿Qué querés hacer?» del diálogo de una
+ * pantalla (erp-ayuda.js). El recorrido acompaña al usuario: avanza cuando toca lo señalado, espera la ventana que llega del servidor, le
+ * deja escribir, salta lo opcional que no está, nunca envía el formulario, y Esc cierra el recorrido sin cerrar la ventana de Seguridad
+ * (seguridad-module.js) ni perder lo escrito. Si falta un paso obligatorio avisa y termina; si pasa a otra página, sigue allá.
+ *
+ * Sin app ni base: el JS y el CSS reales sobre páginas con el mismo contrato que Views/Shared/_AyudaGeneral.cshtml (JSON de recorridos) y
+ * Views/Ayuda/_DialogoGuias.cshtml (lista); el primer test comprueba que las vistas lo siguen cumpliendo.
+ *
+ * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js ayuda-recorrido-tarea
+ */
+const { test, expect } = require('playwright/test');
+const fs = require('fs');
+const path = require('path');
+
+const ORIGIN = 'http://harness.test';
+const archivo = (rel) => path.join(__dirname, '..', rel);
+
+const paso = (ancla, titulo, texto, accion = 'mirar', extra = {}) => ({ ancla, titulo, texto, accion, opcional: false, aqui: true, ...extra });
+
+const CREAR = {
+    clave: 'crear', titulo: 'Crear un usuario', introduccion: 'Te acompaño mientras lo cargás.', tarea: true, guia: '/Ayuda/Guia/crear',
+    pasos: [
+        paso('#btn-nuevo', 'Abrí el formulario', 'Tocá «Nuevo usuario».', 'tocar'),
+        paso('#campo-usuario', 'El usuario', 'Escribí el nombre con el que va a entrar.', 'completar'),
+        paso('#solo-con-permiso', 'Roles', 'Solo con permiso.', 'mirar', { opcional: true }),
+        paso('#m-guardar', 'Guardar', 'Cuando esté todo, tocá «Guardar Usuario». El recorrido termina acá.'),
+    ],
+};
+const FALTA = {
+    clave: 'falta', titulo: 'Tarea con un paso que no está', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/falta',
+    pasos: [paso('#btn-nuevo', 'Abrí el formulario', 'Tocá «Nuevo usuario».', 'tocar'), paso('#no-existe', 'Algo que falta', 'No aparece.', 'completar')],
+};
+const editar = (enEstaPagina) => ({
+    clave: 'editar', titulo: 'Editar un usuario', introduccion: 'De la lista a la edición.', tarea: true, guia: '/Ayuda/Guia/editar',
+    pasos: [
+        paso('#enlace-editar', 'Elegí el usuario', 'Tocá «Editar».', 'tocar', { aqui: enEstaPagina === 1 }),
+        paso('#campo-editar', 'En la edición', 'Acá cambiás los datos.', 'mirar', { aqui: enEstaPagina === 2 }),
+    ],
+});
+
+// Dos pestañas de la misma pantalla (misma acción, otra página): el paso «tocar» es un enlace marcado con «navega».
+const PESTANAS = {
+    clave: 'pestanas', titulo: 'Asignar permisos', introduccion: 'De la lista de roles a sus permisos.', tarea: true, guia: '/Ayuda/Guia/pestanas',
+    pasos: [
+        paso('#enlace-b', 'Elegí el rol', 'Tocá «Permisos».', 'tocar', { navega: true }),
+        paso('#campo-b', 'Los permisos', 'Marcá lo que puede hacer.', 'completar'),
+    ],
+};
+// Una lista filtrada: la fila oculta queda antes que la visible y las dos tienen la misma ancla.
+const FILAS = {
+    clave: 'filas', titulo: 'Bloquear un usuario', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/filas',
+    pasos: [paso('[data-fila-bloquear]', 'Abrí la ventana', 'Tocá «Bloquear» (el candado) en su fila. Si no está, la cuenta ya está bloqueada o dada de baja.', 'tocar'), paso('#btn-nuevo', 'Listo', 'Fin.')],
+};
+const json = (datos) => JSON.stringify(datos).replace(/</g, '\\u003c');
+const cabeza = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/css/erp-ayuda.css"><link rel="stylesheet" href="/lib/driver.js/dist/driver.css"></head>
+<body style="margin:0;padding:1rem;background:#111;color:#eee;font-family:sans-serif">
+<div data-ayuda-encabezado><button type="button" id="btn-ayuda" data-erp-ayuda-abrir>¿Cómo funciona?</button></div>`;
+const scripts = `<script src="/lib/driver.js/dist/driver.js.iife.js"></script>
+<script>/* Solo de la prueba: guarda la instancia que crea erp-recorrido.js para esperar a que termine cada transición. */
+(function () { var crear = window.driver.js.driver; window.driver.js.driver = function (o) { return (window.__recorridoDriver = crear(o)); }; })();</script>
+<script src="/js/seguridad-module.js"></script><script src="/js/erp-ayuda.js"></script><script src="/js/erp-recorrido.js"></script>`;
+
+// Pantalla con la ventana «Nuevo usuario» de Seguridad: llega del servidor (con demora) y se abre con openInjectedModal.
+const LISTA = `${cabeza}
+<button type="button" id="btn-nuevo">Nuevo usuario</button> <a id="enlace-editar" href="/editar">Editar</a> <a id="enlace-b" href="/pestana-b">Permisos</a>
+<table><tbody><tr hidden><td><button type="button" data-fila-bloquear id="fila-oculta">Bloquear</button></td></tr>
+<tr><td><button type="button" data-fila-bloquear id="fila-visible">Bloquear</button></td></tr></tbody></table>
+<div id="contenedor"></div>
+<dialog id="ayuda-seg" class="lp-ayuda" data-erp-ayuda aria-labelledby="ayuda-seg-titulo"><div class="lp-ayuda__panel">
+  <div class="lp-ayuda__cabecera"><h2 id="ayuda-seg-titulo">¿Cómo funciona Seguridad?</h2><button type="button" data-erp-ayuda-cerrar aria-label="Cerrar ayuda">x</button></div>
+  <div class="lp-ayuda__cuerpo">
+    <div class="ayuda-tareas" data-ayuda-lista><p class="ayuda-tareas__pregunta" id="p">¿Qué querés hacer?</p>
+      <ul class="ayuda-resultados" aria-labelledby="p">${[1, 2, 3, 4, 5].map((n) => `<li><button type="button" class="ayuda-resultado" data-ayuda-abrir-guia aria-controls="g-${n}"><strong class="ayuda-resultado__titulo">Tarea ${n}</strong><span class="ayuda-resultado__resumen">Resumen ${n}</span></button></li>`).join('')}</ul></div>
+    ${[1, 2, 3, 4, 5].map((n) => `<section id="g-${n}" class="ayuda-tarea" aria-labelledby="g-${n}-t" hidden><button type="button" class="btn-erp-ghost ayuda-tarea__volver" data-ayuda-volver>Todas las tareas</button><h3 id="g-${n}-t" class="ayuda-tarea__titulo" tabindex="-1">Tarea ${n}</h3>${n === 1 ? '<p class="lp-mostrame"><button type="button" data-erp-recorrido-iniciar="crear">Mostrame cómo hacerlo</button></p>' : ''}<ol class="lp-pasos"><li>Paso de la tarea ${n}.</li></ol></section>`).join('')}
+  </div></div></dialog>
+<script type="application/json" id="erp-recorridos">${json([CREAR, FALTA, editar(1), PESTANAS, FILAS])}</script>
+${scripts}
+<script>
+var seg = window.TheBury.SeguridadModule, estado = seg.createState();
+seg.bindEscapeToState(estado);
+document.getElementById('btn-nuevo').addEventListener('click', function () {
+  seg.openInjectedModal(estado, { url: '/modal', container: document.getElementById('contenedor'), backdropId: 'm-fondo', cardId: 'm-tarjeta', closeButtonId: 'm-cerrar' });
+});
+</script></body></html>`;
+
+const MODAL = `<div id="m-fondo" class="opacity-0" style="position:fixed;inset:0;background:#0008"></div>
+<div id="m-tarjeta" class="scale-95 opacity-0" data-modal-foco style="position:fixed;top:4rem;left:1rem;right:1rem;padding:1rem;background:#222">
+  <form id="form-usuario" method="post" action="/guardar">
+    <label>Usuario <input id="campo-usuario" name="u"></label>
+    <button type="button" id="m-cerrar">Cancelar</button> <button type="submit" id="m-guardar">Guardar Usuario</button>
+  </form></div>`;
+
+const PESTANA_B = `${cabeza}<label>Permisos <input id="campo-b"></label>
+<script type="application/json" id="erp-recorridos">${json([PESTANAS])}</script>${scripts}</body></html>`;
+
+// Otra pantalla, con solo su recorrido de pantalla: un paso guardado de una tarea ajena no tiene que abrir nada.
+const OTRA = `${cabeza}<p id="otra-parte">Otra pantalla</p>
+<script type="application/json" id="erp-recorridos">${json([{ clave: 'otra', titulo: 'Recorrido de otra pantalla', introduccion: 'Prueba.', pasos: [paso('#otra-parte', 'Una parte', 'Texto.')] }])}</script>${scripts}</body></html>`;
+
+const EDICION = `${cabeza}<label>Nombre <input id="campo-editar"></label>
+<script type="application/json" id="erp-recorridos">${json([editar(2)])}</script>${scripts}</body></html>`;
+
+async function preparar(page) {
+    const pedidos = { envios: 0 };
+    await page.route(`${ORIGIN}/**`, async (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: LISTA });
+        if (url.pathname === '/editar') return route.fulfill({ contentType: 'text/html', body: EDICION });
+        if (url.pathname === '/pestana-b') return route.fulfill({ contentType: 'text/html', body: PESTANA_B });
+        if (url.pathname === '/otra') return route.fulfill({ contentType: 'text/html', body: OTRA });
+        if (url.pathname === '/modal') {
+            await new Promise((r) => setTimeout(r, 400));
+            return route.fulfill({ contentType: 'text/html', body: MODAL });
+        }
+        if (url.pathname === '/guardar') { pedidos.envios++; return route.fulfill({ contentType: 'text/html', body: 'enviado' }); }
+        return route.fulfill({ path: archivo('wwwroot' + url.pathname) });
+    });
+    return pedidos;
+}
+
+const quieto = (page) => page.waitForFunction(() => {
+    const d = /** @type {any} */ (window).__recorridoDriver;
+    return d && d.isActive() && !d.getState('__transitionCallback');
+});
+const iniciar = (page, clave) => page.evaluate((c) => document.dispatchEvent(new CustomEvent('erp-recorrido:iniciar', { detail: { clave: c } })), clave);
+const globo = (page) => page.locator('.driver-popover');
+
+test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+test('las vistas cumplen el contrato que usan erp-recorrido.js y erp-ayuda.js', () => {
+    const general = fs.readFileSync(archivo('Views/Shared/_AyudaGeneral.cshtml'), 'utf8');
+    for (const contrato of ['tarea = r.DeTarea', 'guia = ', 'accion = p.Accion', 'opcional = p.Opcional', 'navega = p.Navega', 'aqui = CatalogoAyuda.Es(r.PantallaDe(p)']) {
+        expect(general, contrato).toContain(contrato);
+    }
+    const dialogo = fs.readFileSync(archivo('Views/Ayuda/_DialogoGuias.cshtml'), 'utf8');
+    for (const contrato of ['data-ayuda-lista', 'data-ayuda-abrir-guia', 'aria-controls="@(Model.Id)-guia-@guia.Clave"', 'data-ayuda-volver',
+        'class="ayuda-tarea"', 'ayuda-tarea__titulo', 'tabindex="-1"', 'data-erp-recorrido-iniciar="@guia.Recorrido"', 'Mostrame cómo hacerlo']) {
+        expect(dialogo, contrato).toContain(contrato);
+    }
+    const seguridad = fs.readFileSync(archivo('wwwroot/js/seguridad-module.js'), 'utf8');
+    expect(seguridad).toContain("hasAttribute('data-erp-recorrido')");
+});
+
+test('lista «¿Qué querés hacer?»: abre la tarea en la misma ventana y vuelve con el foco donde estaba', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await page.click('#btn-ayuda');
+    const ventana = page.locator('#ayuda-seg');
+    await expect(ventana).toBeVisible();
+    await expect(ventana.getByRole('button', { name: /Tarea 1/ })).toBeFocused();
+
+    await ventana.getByRole('button', { name: /Tarea 3/ }).click();
+    await expect(ventana.locator('[data-ayuda-lista]')).toBeHidden();
+    await expect(ventana.getByRole('heading', { name: 'Tarea 3' })).toBeFocused();
+    await expect(ventana.getByText('Paso de la tarea 3.')).toBeVisible();
+    await expect(ventana.getByText('Paso de la tarea 1.')).toBeHidden();
+
+    await ventana.getByRole('button', { name: 'Todas las tareas' }).filter({ visible: true }).click();
+    await expect(ventana.locator('[data-ayuda-lista]')).toBeVisible();
+    await expect(ventana.getByRole('button', { name: /Tarea 3/ })).toBeFocused();
+
+    // Al cerrar y volver a abrir, empieza otra vez por la lista.
+    await ventana.getByRole('button', { name: /Tarea 2/ }).click();
+    await page.keyboard.press('Escape');
+    await expect(ventana).toBeHidden();
+    await page.click('#btn-ayuda');
+    await expect(ventana.locator('[data-ayuda-lista]')).toBeVisible();
+    await expect(ventana.getByText('Paso de la tarea 2.')).toBeHidden();
+});
+
+for (const [ancho, alto] of [[390, 844], [1366, 768]]) {
+    test(`a ${ancho} px: acompaña la tarea, espera la ventana, deja escribir, no envía y Esc no cierra la ventana`, async ({ page }) => {
+        await page.setViewportSize({ width: ancho, height: alto });
+        const pedidos = await preparar(page);
+        await page.goto(`${ORIGIN}/`);
+        await page.click('#btn-ayuda');
+        await page.getByRole('button', { name: /Tarea 1/ }).click();
+        await page.getByRole('button', { name: 'Mostrame cómo hacerlo' }).click();
+        await expect(page.locator('#ayuda-seg')).toBeHidden();
+
+        await expect(page.getByRole('dialog', { name: 'Crear un usuario' })).toBeVisible();
+        await quieto(page);
+        await page.getByRole('button', { name: 'Empezar' }).click();
+
+        // Paso de acción: la instrucción en su fila y sin «Siguiente»: se avanza tocando el botón real.
+        await expect(globo(page).locator('.driver-popover-title')).toHaveText('Abrí el formulario');
+        await expect(globo(page).locator('.driver-popover-instruction-text')).toHaveText('Tocá «Nuevo usuario».');
+        await expect(globo(page).locator('.driver-popover-progress-text')).toHaveText('1 de 4');
+        await expect(globo(page).locator('.driver-popover-next-btn')).toBeHidden();
+        await expect(globo(page).locator('.driver-popover-prev-btn')).toBeVisible();
+        await quieto(page);
+        await page.locator('#btn-nuevo').click();
+
+        // La ventana llega del servidor con demora: el recorrido la espera y señala el campo, que se puede completar.
+        await expect(globo(page).locator('.driver-popover-title')).toHaveText('El usuario');
+        await expect(page.locator('#campo-usuario')).toHaveClass(/driver-active-element/);
+        await page.locator('#campo-usuario').fill('vendedor2');
+        await expect(page.locator('#campo-usuario')).toHaveValue('vendedor2');
+        await quieto(page);
+        await globo(page).getByRole('button', { name: 'Siguiente' }).click();
+
+        // «Roles» es opcional y no está: se salta. El último paso señala «Guardar» sin enviar nada.
+        await expect(globo(page).locator('.driver-popover-title')).toHaveText('Guardar');
+        await expect(globo(page).locator('.driver-popover-progress-text')).toHaveText('4 de 4');
+        const caja = await globo(page).boundingBox();
+        expect(caja && caja.x >= 0 && caja.y >= 0 && caja.x + caja.width <= ancho + 1 && caja.y + caja.height <= alto + 1, 'el globo entra en la pantalla').toBe(true);
+        await page.locator('#m-guardar').click({ force: true });
+        await page.evaluate(() => /** @type {HTMLFormElement} */ (document.getElementById('form-usuario')).requestSubmit());
+        await page.waitForTimeout(300);
+        expect(pedidos.envios, 'durante el recorrido no se envía el formulario').toBe(0);
+
+        // Esc cierra el recorrido; la ventana de Seguridad sigue abierta con lo escrito.
+        await quieto(page);
+        await page.keyboard.press('Escape');
+        await expect(globo(page)).toHaveCount(0);
+        await expect(page.locator('#m-tarjeta')).toBeVisible();
+        await expect(page.locator('#campo-usuario')).toHaveValue('vendedor2');
+        expect(await page.evaluate(() => document.documentElement.hasAttribute('data-erp-recorrido'))).toBe(false);
+
+        // Terminado el recorrido, Esc vuelve a cerrar la ventana como siempre y el formulario se puede enviar.
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#m-tarjeta')).toHaveCount(0);
+    });
+}
+
+// Pantalla baja (320 × 256, como un zoom de 400 %): el globo usa como máximo la mitad del alto y queda al lado del botón, que se puede tocar.
+test('en una pantalla baja el globo no tapa el botón que hay que tocar', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await iniciar(page, 'filas');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await expect(globo(page).locator('.driver-popover-title')).toHaveText('Abrí la ventana');
+    await quieto(page);
+    const g = await globo(page).boundingBox();
+    const b = await page.locator('#fila-visible').boundingBox();
+    expect(g && b && (g.y + g.height <= b.y || b.y + b.height <= g.y || g.x + g.width <= b.x || b.x + b.width <= g.x), 'el globo no tapa el botón').toBe(true);
+    await page.locator('#fila-visible').click({ timeout: 3000 });
+    await expect(globo(page).locator('.driver-popover-title')).toHaveText('Listo');
+});
+
+test('si el usuario cierra la ventana a mitad de la tarea, vuelve al paso que la abre', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await iniciar(page, 'crear');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await page.locator('#btn-nuevo').click();
+    await expect(globo(page).locator('.driver-popover-title')).toHaveText('El usuario');
+    await quieto(page);
+    await page.evaluate(() => { document.getElementById('contenedor').innerHTML = ''; });
+    await expect(globo(page).locator('.driver-popover-title')).toHaveText('Abrí el formulario');
+    await expect(page.locator('#btn-nuevo')).toHaveClass(/driver-active-element/);
+});
+
+test('un paso obligatorio que no aparece: avisa qué falta, ofrece la guía escrita y termina', async ({ page }) => {
+    test.setTimeout(30_000);
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await iniciar(page, 'falta');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await page.locator('#btn-nuevo').click();
+    const aviso = page.getByRole('dialog', { name: 'Tarea con un paso que no está' });
+    await expect(aviso).toContainText('No encuentro «Algo que falta» en esta pantalla', { timeout: 12_000 });
+    await expect(aviso.getByRole('link', { name: 'Leer la guía escrita' })).toHaveAttribute('href', '/Ayuda/Guia/falta');
+    await aviso.getByRole('button', { name: 'Entendido' }).click();
+    await expect(globo(page)).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.hasAttribute('data-erp-recorrido'))).toBe(false);
+});
+
+test('un recorrido que pasa a otra página sigue allá en el paso siguiente, sin volver atrás', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await iniciar(page, 'editar');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await page.locator('#enlace-editar').click();
+    await page.waitForURL(`${ORIGIN}/editar`);
+
+    await expect(page.getByRole('dialog', { name: 'En la edición' })).toBeVisible();
+    await expect(globo(page).locator('.driver-popover-progress-text')).toHaveText('2 de 2');
+    await expect(globo(page).locator('.driver-popover-prev-btn')).toBeHidden();
+    await expect(page.locator('#campo-editar')).toHaveClass(/driver-active-element/);
+    expect(await page.evaluate(() => sessionStorage.getItem('erp-recorrido')), 'el paso guardado se usa una sola vez').toBeNull();
+
+    // Recargar no lo repite.
+    await quieto(page);
+    await page.keyboard.press('Escape');
+    await page.reload();
+    await page.waitForTimeout(500);
+    await expect(globo(page)).toHaveCount(0);
+});
+
+test('otra pestaña de la misma pantalla: sigue allá, y si el usuario ya está en ella, empieza por su paso', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await iniciar(page, 'pestanas');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await page.locator('#enlace-b').click();
+    await page.waitForURL(`${ORIGIN}/pestana-b`);
+    await expect(page.getByRole('dialog', { name: 'Los permisos' })).toBeVisible();
+    await expect(globo(page).locator('.driver-popover-progress-text')).toHaveText('2 de 2');
+    await quieto(page);
+    await page.keyboard.press('Escape');
+    await expect(globo(page)).toHaveCount(0);
+
+    // Desde la ayuda de la pestaña B: no pide volver a la lista para tocar «Permisos».
+    await iniciar(page, 'pestanas');
+    await expect(page.getByRole('dialog', { name: 'Los permisos' })).toBeVisible();
+    await expect(page.locator('#campo-b')).toHaveClass(/driver-active-element/);
+});
+
+test('en una lista filtrada señala la fila que se ve, no la oculta que está antes', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await iniciar(page, 'filas');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await expect(page.locator('#fila-visible')).toHaveClass(/driver-active-element/);
+    await quieto(page);
+    await page.locator('#fila-visible').click();
+    await expect(globo(page).locator('.driver-popover-title')).toHaveText('Listo');
+});
+
+test('Esc con el cursor en un campo de la ventana cierra el recorrido y deja la ventana con lo escrito', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await iniciar(page, 'crear');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await page.locator('#btn-nuevo').click();
+    await expect(globo(page).locator('.driver-popover-title')).toHaveText('El usuario');
+    await quieto(page);
+    await page.locator('#campo-usuario').fill('vendedor2');
+    await expect(page.locator('#campo-usuario')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(globo(page)).toHaveCount(0);
+    await expect(page.locator('#m-tarjeta')).toBeVisible();
+    await expect(page.locator('#campo-usuario')).toHaveValue('vendedor2');
+});
+
+test('un paso guardado que llega a una pantalla sin ese recorrido no abre ningún otro', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await page.evaluate(() => sessionStorage.setItem('erp-recorrido', JSON.stringify({ clave: 'editar', paso: 1, cuando: Date.now() })));
+    await page.goto(`${ORIGIN}/otra`);
+    await page.waitForTimeout(600);
+    await expect(globo(page)).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem('erp-recorrido')), 'el paso guardado se descarta').toBeNull();
+});

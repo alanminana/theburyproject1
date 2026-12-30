@@ -1,0 +1,37 @@
+@* Guía «Activar, desactivar o eliminar un rol» (CatalogoAyuda: seguridad-estado-rol). Única fuente del texto. Describe los botones de la
+   fila (Views/Shared/_SeguridadRolesTab.cshtml): «Desactivar» o «Activar» (roles.update; desactivar confirma con la cantidad de usuarios,
+   activar no confirma) y «Eliminar» (roles.delete; seguridad-roles.js lo frena si el rol tiene usuarios, también inactivos, y si no pide
+   confirmación), y SeguridadController.ToggleRolActivo/DeleteRol con RolService.DeleteRoleAsync (borra el rol con sus permisos; el
+   servidor solo frena con usuarios activos). Un rol inactivo sigue asignado pero no da permisos (RolService.GetUserEffectivePermissionsAsync,
+   PermissionClaimsTransformation en cada pedido). SuperAdmin no se desactiva ni se elimina; no se desactiva un rol propio. No usa importes. *@
+<p class="lp-lead">Un rol inactivo sigue marcado en sus usuarios, pero no les da ningún permiso. Eliminarlo lo borra para siempre, con sus permisos.</p>
+
+<h3>Desactivar o activar</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Seguridad»</strong>, pestaña <strong>«Roles»</strong>, buscá el rol.</li>
+    <li>En su fila, tocá <strong>«Desactivar»</strong> (el interruptor). Si el rol está inactivo, el mismo botón dice <strong>«Activar»</strong> y se activa en el acto.</li>
+    <li>Para desactivar, el ERP te dice cuántos usuarios lo tienen. Confirmá con <strong>«Confirmar»</strong>.</li>
+</ol>
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>Al desactivar un rol, todos los usuarios que lo tienen pierden sus permisos enseguida. Si alguno no tiene otro rol, se queda sin permisos.</span>
+</p>
+
+<h3>Eliminar</h3>
+<ol class="lp-pasos">
+    <li>Sacale el rol a todos sus usuarios, también a los inactivos. Mientras lo tenga alguien, no se puede eliminar.</li>
+    <li>En la fila del rol, tocá <strong>«Eliminar»</strong> (el tacho).</li>
+    <li>Confirmá con <strong>«Confirmar»</strong>.</li>
+</ol>
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>Eliminar un rol no se puede deshacer: se borra con todos sus permisos. Si dudás, desactivalo.</span>
+</p>
+<p class="lp-nota">El rol SuperAdmin no se puede desactivar ni eliminar, y tampoco podés desactivar un rol que tenés vos. Para activar o desactivar necesitás el permiso de editar roles; para eliminar, el de eliminar roles.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«No se puede eliminar … porque todavía tiene usuarios asignados.»: sacale el rol a cada usuario desde su edición y volvé a probar.</li>
+    <li>«No podés desactivar el rol '…' porque es uno de tus propios roles.»: lo tiene que desactivar otra persona.</li>
+    <li>«No podés activar un rol que otorga permisos que no tenés (…)»: lo tiene que activar alguien que tenga esos permisos.</li>
+</ul>

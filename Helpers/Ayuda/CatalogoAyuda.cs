@@ -11,13 +11,39 @@ namespace TheBuryProject.Helpers.Ayuda
     /// <summary>Pantalla del ERP (controller y action) a la que pertenece una guía o un recorrido.</summary>
     public sealed record PantallaAyuda(string Controlador, string Accion);
 
+    /// <summary>Qué hace el usuario en un paso de un recorrido de tarea («Mostrame cómo hacerlo»).</summary>
+    public enum AccionPaso
+    {
+        /// <summary>Solo se explica; se avanza con «Siguiente».</summary>
+        Mirar,
+        /// <summary>El usuario toca el elemento señalado para seguir (abrir una ventana, una pestaña, un enlace). Nunca guarda, confirma ni borra.</summary>
+        Tocar,
+        /// <summary>El usuario escribe o elige en el elemento señalado y sigue con «Siguiente».</summary>
+        Completar
+    }
+
     /// <summary>
     /// Paso de un recorrido. <see cref="Ancla"/> es <c>#id</c> o <c>[data-atributo]</c> y debe existir en alguna de las vistas del recorrido
-    /// (lo verifica <c>AyudaCatalogoTests</c>). Si el elemento no está visible (permisos, paso del asistente oculto), el recorrido lo salta.
+    /// (lo verifica <c>AyudaCatalogoTests</c>). En un recorrido de pantalla, si el elemento no está visible (permisos, paso del asistente
+    /// oculto), el recorrido lo salta. En uno de tarea se lo espera unos segundos (puede aparecer después de tocar algo): si no aparece y el
+    /// paso es <see cref="Opcional"/>, se salta; si no, el recorrido avisa y termina.
     /// </summary>
-    public sealed record PasoRecorrido(string Ancla, string Titulo, string Texto);
+    /// <param name="Pantalla">Pantalla del paso cuando no es la del recorrido (recorridos que pasan de una página a otra).</param>
+    /// <param name="Navega">En un paso <see cref="AccionPaso.Tocar"/>: lo señalado es un enlace que carga otra página de la misma pantalla (otra
+    /// pestaña, por ejemplo). El recorrido sigue allá en el paso siguiente. Entre pantallas distintas alcanza con <see cref="Pantalla"/>.</param>
+    public sealed record PasoRecorrido(
+        string Ancla,
+        string Titulo,
+        string Texto,
+        AccionPaso Accion = AccionPaso.Mirar,
+        bool Opcional = false,
+        PantallaAyuda? Pantalla = null,
+        bool Navega = false);
 
-    /// <summary>Recorrido guiado de una pantalla. Solo resalta y explica: nunca completa campos ni envía formularios.</summary>
+    /// <summary>
+    /// Recorrido guiado. El de pantalla resalta y explica cada parte. El de tarea («Mostrame cómo hacerlo») acompaña al usuario mientras hace
+    /// la tarea: el usuario toca y escribe en la pantalla real. Ninguno completa campos ni envía formularios.
+    /// </summary>
     /// <param name="PermisosPantalla">Permisos que exige abrir la pantalla: el del controller y el de la acción, todos (el filtro los evalúa por
     /// separado). El centro solo ofrece el recorrido a quien los tiene; <c>AyudaCatalogoTests</c> los compara con los atributos.</param>
     /// <param name="Vistas">Vistas (rutas desde la raíz del repo) donde viven las anclas.</param>
@@ -28,7 +54,14 @@ namespace TheBuryProject.Helpers.Ayuda
         PantallaAyuda Pantalla,
         IReadOnlyList<PermisoAyuda> PermisosPantalla,
         IReadOnlyList<string> Vistas,
-        IReadOnlyList<PasoRecorrido> Pasos);
+        IReadOnlyList<PasoRecorrido> Pasos)
+    {
+        /// <summary>true si acompaña una tarea (algún paso pide tocar o completar); false si recorre la pantalla.</summary>
+        public bool DeTarea => Pasos.Any(p => p.Accion != AccionPaso.Mirar);
+
+        /// <summary>Pantalla donde está el paso: la suya o la del recorrido.</summary>
+        public PantallaAyuda PantallaDe(PasoRecorrido paso) => paso.Pantalla ?? Pantalla;
+    }
 
     /// <summary>
     /// Captura real de una pantalla, generada con Playwright (<c>npm run ayuda:capturas</c>). <see cref="Archivo"/> es la ruta bajo
@@ -55,8 +88,11 @@ namespace TheBuryProject.Helpers.Ayuda
 
     public sealed record ModuloAyuda(string Clave, string Titulo, string Icono, string Descripcion);
 
-    /// <summary>Pestaña de un diálogo «¿Cómo funciona?»: la clave de una guía y su nombre corto.</summary>
-    public sealed record PestanaAyuda(string Clave, string Etiqueta);
+    /// <summary>
+    /// Guía de un diálogo «¿Cómo funciona?»: su clave y su nombre corto (la pestaña). Con más de cuatro guías el diálogo muestra la lista
+    /// «¿Qué querés hacer?» en lugar de pestañas, agrupada por <see cref="Grupo"/> si lo tiene.
+    /// </summary>
+    public sealed record PestanaAyuda(string Clave, string Etiqueta, string? Grupo = null);
 
     /// <summary>
     /// Catálogo del centro de ayuda: una sola fuente para el centro (<c>/Ayuda</c>), el buscador, el panel «¿Cómo funciona?» y los recorridos.
@@ -66,6 +102,9 @@ namespace TheBuryProject.Helpers.Ayuda
     {
         /// <summary>Módulo de las guías generales: no piden permisos y las ve cualquier usuario con sesión.</summary>
         public const string ModuloGeneral = "inicio";
+
+        /// <summary>Hasta cuántas guías un diálogo «¿Cómo funciona?» usa pestañas; con más, muestra la lista «¿Qué querés hacer?».</summary>
+        public const int MaximoPestanas = 4;
 
         private static readonly PermisoAyuda VentasVer = new("ventas", "view");
         private static readonly PermisoAyuda VentasCrear = new("ventas", "create");
@@ -119,7 +158,8 @@ namespace TheBuryProject.Helpers.Ayuda
             new("proveedores", "Proveedores y compras", "local_shipping",
                 "Cómo cargar un proveedor, hacerle una orden de compra, seguirla y recibir la mercadería."),
             new("inventario", "Inventario", "inventory_2",
-                "Cómo buscar un producto, cargarlo, ajustar su stock, atender las alertas y aumentar precios.")
+                "Cómo buscar un producto, cargarlo, ajustar su stock, atender las alertas y aumentar precios."),
+            AyudaSeguridad.Modulo
         ];
 
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
@@ -138,8 +178,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "El total con la forma de pago elegida, con envío y recargos incluidos. Se calcula solo."),
                     new("[data-ayuda-ancla=\"comparar-pagos\"]", "Formas de pago",
                         "Cuánto se paga con cada una. Elegí la que prefiera el cliente."),
-                    new("#btn-cotizar-siguiente", "Guardar sin cobrar",
-                        "Guarda la venta sin cobrarla y abre lo que falta. Si tenés permiso para cobrar, «Cobrar ahora» la cobra en el momento."),
+                    new("#btn-cotizar-siguiente", "Completar después",
+                        "Guarda la venta sin cobrarla y abre lo que falta. Si no tenés permiso para cobrar, el botón se llama «Guardar y continuar». Con permiso, «Cobrar ahora» la cobra en el momento."),
                     new("[data-cotizaciones-encabezado]", "La cotización del dólar",
                         "El dólar oficial que usa el ERP, siempre a la vista. Si no hay cotización o el dato es viejo, lo indica."),
                     new("#btn-ayuda", "Ayuda de esta pantalla",
@@ -194,7 +234,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-ayuda-ancla=\"inventario-rapidos\"]", "Filtros rápidos",
                         "Activos, Stock bajo, Agotados e Inactivos, con cuántos productos hay en cada uno."),
                     new("[data-ayuda-ancla=\"inventario-tabla\"]", "La lista",
-                        "Tocá el nombre de un producto para ver su precio, su stock y sus datos. Cada producto tiene «Editar» y «Más»."),
+                        "Tocá el nombre de un producto para ver su precio, su stock y sus datos. Cada producto tiene «Editar» (o «Ver», si solo podés mirarlo) y «Más»."),
                     new("[data-ayuda-ancla=\"inventario-alertas\"]", "Alertas",
                         "Los productos que llegaron a su stock mínimo. Desde cada fila ajustás el stock, generás una orden de compra o resolvés la alerta."),
                     new("[data-ajuste-stock-open]", "Registrar ajuste",
@@ -203,7 +243,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Elegí qué ver. Cada una tiene su botón para cargar una nueva."),
                     new("#btn-ayuda", "Ayuda de esta pantalla",
                         "Volvé a «¿Cómo funciona?» cuando quieras repasar algo o buscar otra guía.")
-                ])
+                ]),
+            .. AyudaSeguridad.Recorridos
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
@@ -344,7 +385,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 "~/Views/Ayuda/Guias/Inventario/_AumentarPrecios.cshtml",
                 null,
                 [],
-                ["docs/ux-ui/modulos/catalogo/plan.md (S-10)", "wwwroot/js/precio-aumento-modal.js", "Services/PrecioService.cs"])
+                ["docs/ux-ui/modulos/catalogo/plan.md (S-10)", "wwwroot/js/precio-aumento-modal.js", "Services/PrecioService.cs"]),
+            .. AyudaSeguridad.Guias
         ];
 
         public static ModuloAyuda? Modulo(string? clave) =>
@@ -368,7 +410,8 @@ namespace TheBuryProject.Helpers.Ayuda
         public static IReadOnlyList<GuiaAyuda> GuiasVisibles(ClaimsPrincipal user) =>
             Guias.Where(g => PuedeVer(user, g)).ToList();
 
-        private static bool Es(PantallaAyuda pantalla, string? controlador, string? accion) =>
+        /// <summary>true si la pantalla es la del controller y la acción dados (sin distinguir mayúsculas).</summary>
+        public static bool Es(PantallaAyuda pantalla, string? controlador, string? accion) =>
             string.Equals(pantalla.Controlador, controlador, StringComparison.OrdinalIgnoreCase)
             && string.Equals(pantalla.Accion, accion, StringComparison.OrdinalIgnoreCase);
 
@@ -406,8 +449,19 @@ namespace TheBuryProject.Helpers.Ayuda
             recorrido.PermisosPantalla.All(p => user.TienePermiso(p.Modulo, p.Accion))
             && GuiasVisibles(user).Any(g => g.Recorrido == recorrido.Clave);
 
-        /// <summary>Recorridos de la pantalla actual que el usuario puede hacer.</summary>
+        /// <summary>
+        /// Recorridos que el usuario puede hacer y que pasan por la pantalla actual: los que empiezan en ella y los de tarea con algún paso en
+        /// ella (para seguir un recorrido que viene de otra página). Primero el de la pantalla («Recorrer esta pantalla»).
+        /// </summary>
         public static IReadOnlyList<RecorridoAyuda> RecorridosDePantalla(ClaimsPrincipal user, string? controlador, string? accion) =>
-            Recorridos.Where(r => Es(r.Pantalla, controlador, accion) && PuedeRecorrer(user, r)).ToList();
+            Recorridos
+                .Where(r => (Es(r.Pantalla, controlador, accion) || r.Pasos.Any(p => Es(r.PantallaDe(p), controlador, accion)))
+                    && PuedeRecorrer(user, r))
+                .OrderBy(r => r.DeTarea)
+                .ToList();
+
+        /// <summary>Recorrido de la pantalla actual (no de tarea) que ofrece «Recorrer esta pantalla», si hay.</summary>
+        public static RecorridoAyuda? RecorridoDeLaPantalla(IEnumerable<RecorridoAyuda> recorridos, string? controlador, string? accion) =>
+            recorridos.FirstOrDefault(r => !r.DeTarea && Es(r.Pantalla, controlador, accion));
     }
 }

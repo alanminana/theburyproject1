@@ -8,12 +8,13 @@ ERP-UI-STANDARD §15 bis.
 
 | Pieza | Dónde | Qué contiene |
 |---|---|---|
-| Catálogo | `Helpers/Ayuda/CatalogoAyuda.cs` | Módulos, guías (clave, título, resumen, palabras clave, permisos, pantallas, parcial, recorrido, capturas, fuentes) y recorridos (pantalla, permiso, vistas, pasos) |
+| Catálogo | `Helpers/Ayuda/CatalogoAyuda.cs` y, para cada módulo nuevo, `Helpers/Ayuda/Modulos/Ayuda<Modulo>.cs` | Módulos, guías (clave, título, resumen, palabras clave, permisos, pantallas, parcial, recorrido, capturas, fuentes) y recorridos (pantalla, permiso, vistas, pasos). El archivo de un módulo expone `Modulo`, `Recorridos` y `Guias`, y `CatalogoAyuda` los suma con `..` (como `AyudaSeguridad`) |
 | Texto | `Views/Ayuda/Guias/<Modulo>/_<Guia>.cshtml` | El cuerpo de la guía, con las clases `lp-*` de `erp-ayuda.css` |
 | Diálogo de la pantalla | p. ej. `Views/Venta/_AyudaVenta.cshtml` | Pestañas que incluyen los parciales de las guías: no se copia texto |
 | Buscador | `Helpers/Ayuda/AyudaBuscador.cs` | Sin tildes ni mayúsculas, por comienzo de palabra, todas las palabras; sinónimos en `Sinonimos` |
 | Simuladores | `Helpers/Ayuda/AyudaMonedaSimulador.cs` + `AyudaController.Simular*` | Función pura con la regla real del ERP; GET que no lee ni guarda datos |
-| Recorridos | `wwwroot/js/erp-recorrido.js` sobre Driver.js 1.14.0 (`wwwroot/lib/driver.js`) | Solo resaltan y explican |
+| Recorridos | `wwwroot/js/erp-recorrido.js` sobre Driver.js 1.14.0 (`wwwroot/lib/driver.js`) | De pantalla («Recorrer esta pantalla»): resaltan y explican. De tarea («Mostrame cómo hacerlo»): acompañan al usuario mientras él toca y escribe, sin guardar nada |
+| Nombres citados | `TheBuryProyect.Tests/Unit/AyudaRotulosTests.cs` | Cada `<strong>«…»</strong>` de una guía y cada «…» de un recorrido de tarea tiene que existir en las pantallas |
 | Capturas | `wwwroot/ayuda/capturas/<modulo>/<guia>/<paso>-<1366\|390>.png` + `manifest.json` | Generadas con Playwright sobre datos sintéticos; las dibuja `Views/Ayuda/_Capturas.cshtml` |
 | Manual para imprimir | `Views/Ayuda/Manual.cshtml` + `@media print` de `ayuda-centro.css` | Portada, índice y las guías que el usuario puede ver, por módulo; filtros de módulo y rol del centro |
 
@@ -23,14 +24,18 @@ ERP-UI-STANDARD §15 bis.
    nada de importes inventados ni funciones que siguen cerradas por un criterio pendiente (mostrarlas solo si el criterio está habilitado,
    como `_TresMonedas` con `ICriteriosDolares`).
 2. Escribir el parcial en `Views/Ayuda/Guias/<Modulo>/`. Arriba, un comentario Razor con la clave de la guía y los archivos que describe.
-   Frases cortas y en voseo; los nombres de botones y pantallas, tal como se ven.
+   Frases cortas y en voseo; los nombres de botones y pantallas, tal como se ven y entre `<strong>«…»</strong>`: `AyudaRotulosTests`
+   falla si uno no existe en las pantallas. Un botón que en la computadora es solo un ícono se nombra por su texto al pasar el mouse y
+   se describe («el escudo»); si en el celular dice otra cosa, se aclara («En el celular dice «Permisos».»). La prueba no detecta un
+   nombre que existe pero en otra pantalla: eso se revisa en el navegador.
 3. Registrarla en `CatalogoAyuda.Guias`: permisos con los que se ve (alcanza con uno), pantallas (`controller`/`action`) donde aplica,
    palabras clave con las que la buscaría alguien que no conoce el nombre técnico, y las fuentes (código y documentos). Solo las guías
    del módulo general (`CatalogoAyuda.ModuloGeneral`, «Para empezar») van sin permisos: las ve cualquiera con sesión iniciada.
 4. Mostrarla en el diálogo de su pantalla: sumar su clave y el nombre de la pestaña al `AyudaDialogoViewModel` que la pantalla pasa a
    `Views/Ayuda/_DialogoGuias.cshtml` (como `Venta/_AyudaVenta`). El diálogo no tiene texto propio, así el centro y la pantalla dicen lo
-   mismo, y solo muestra las guías que el usuario puede ver. Si la pantalla no tiene diálogo propio, el panel general ya la lista por
-   pantalla y por módulo.
+   mismo, y solo muestra las guías que el usuario puede ver. Con más de cuatro guías (`CatalogoAyuda.MaximoPestanas`) muestra la
+   lista «¿Qué querés hacer?» en lugar de pestañas, agrupada por el `Grupo` de cada `PestanaAyuda`. Si la pantalla no tiene diálogo
+   propio, el panel general ya la lista por pantalla y por módulo.
 5. Si tiene un ejemplo con importes, agregar la prueba que lo verifica contra el servicio real (patrón `AyudaModulosEjemplosTests`).
 6. Pensarla también en papel: el manual imprime el parcial tal cual. Un simulador (`.lp-sim`) no sale impreso; antes de él va una
    `<p class="lp-nota lp-solo-papel">` que lo explica, y ese párrafo solo se ve al imprimir. Nada de contenido plegado (`<details>`) que
@@ -48,6 +53,29 @@ ERP-UI-STANDARD §15 bis.
 3. Asociarlo a la guía (`Recorrido: "<clave>"`): el centro muestra «Recorrer la pantalla» y el diálogo, «Recorrer esta pantalla».
 4. Un paso cuya ancla no se ve se salta solo (permisos, estados). Si un paso depende de datos, decirlo en su texto.
 5. Probarlo de punta a punta con teclado (flechas, Esc) y comprobar que no se creó ni se modificó nada.
+
+### Recorrido de una tarea («Mostrame cómo hacerlo»)
+
+Acompaña una guía paso a paso sobre la pantalla real: el usuario toca y escribe, el recorrido señala y explica. Se registra como los
+demás y la guía lo nombra en `Recorrido`; es de tarea si algún paso no es `Mirar` (`RecorridoAyuda.DeTarea`). Cada `PasoRecorrido`
+tiene:
+
+| Campo | Para qué |
+|---|---|
+| `Accion` | `Mirar` (se avanza con «Siguiente»), `Tocar` (el globo pide tocar lo señalado y avanza cuando el usuario lo toca; no muestra «Siguiente») o `Completar` (el usuario escribe o elige y sigue con «Siguiente») |
+| `Opcional` | El paso se saltea si su ancla no aparece. Un paso obligatorio espera 6 s su ancla y, si no llega, el recorrido termina con un aviso |
+| `Pantalla` | Si el paso está en otra página (p. ej. la edición de un usuario), el recorrido sigue ahí cuando el usuario llega |
+| `Navega` | El paso es un enlace que carga otra página de la misma pantalla (p. ej. una pestaña con su propia dirección). El recorrido sigue en la página nueva |
+
+Reglas:
+
+- Termina **antes** de guardar: el último paso señala el botón y dice «guardás vos». Mientras corre, ningún formulario se envía y Esc
+  cierra el recorrido sin cerrar la ventana ni borrar lo escrito.
+- Un paso `Tocar` nunca cae en un botón que envía (`AyudaRotulosTests.UnPasoTocar_NuncaCaeEnUnBotonQueEnvia`).
+- En una lista, el recorrido empieza por el buscador («Buscá a la persona») y los pasos de fila señalan la primera fila que se ve.
+- Iniciado desde el diálogo, empieza en el paso de la página donde está el usuario (si ya está en la pestaña de permisos, no le pide
+  volver a la lista).
+- De 4 a 6 pasos. Las pruebas del motor están en `e2e-js/ayuda-recorrido-tarea.spec.js`.
 
 ## Capturas
 
@@ -75,5 +103,7 @@ ERP-UI-STANDARD §15 bis.
 
 ## Cuando cambia una pantalla con guía
 
-En la misma PR: actualizar el parcial, revisar las anclas del recorrido y regenerar las capturas si cambió lo que muestran.
-`AyudaCatalogoTests` y el harness `e2e-js/ayuda-buscador-recorrido.spec.js` avisan lo que se rompió.
+En la misma PR: actualizar el parcial, revisar las anclas del recorrido y regenerar las capturas si cambió lo que muestran. Si cambió
+solo un nombre, se adapta la guía; se reescribe solo la tarea cuyo flujo cambió. `AyudaRotulosTests`, `AyudaCatalogoTests` y los
+harness `e2e-js/ayuda-buscador-recorrido.spec.js` y `ayuda-recorrido-tarea.spec.js` avisan lo que se rompió. La skill
+`/manual-usuario actualizar` hace la revisión completa.
