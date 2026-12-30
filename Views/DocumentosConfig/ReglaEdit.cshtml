@@ -48,7 +48,7 @@
         <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
         <input type="hidden" asp-for="Id" />
 
-        <section class="erp-seccion doc-regla" aria-label="Qué se genera y cuándo">
+        <section class="erp-seccion doc-regla" data-ayuda-ancla="configuracion-doc-regla-que" aria-label="Qué se genera y cuándo">
             <div class="erp-campo">
                 <label for="doc-evento">Cuando</label>
                 <select asp-for="EventoCodigo" id="doc-evento" class="select-erp" aria-describedby="doc-evento-error">
@@ -87,7 +87,7 @@
                 }
             </div>
 
-            <fieldset class="doc-condiciones">
+            <fieldset class="doc-condiciones" data-ayuda-ancla="configuracion-doc-regla-condiciones">
                 <legend>Solo si</legend>
                 <input asp-for="CondicionJson" type="text" id="doc-condicion-json" hidden />
                 <div id="doc-cond-builder">
@@ -118,7 +118,7 @@
             </fieldset>
         </section>
 
-        <section class="erp-seccion" aria-label="Nombre y estado">
+        <section class="erp-seccion" data-ayuda-ancla="configuracion-doc-regla-nombre" aria-label="Nombre y estado">
             <div class="erp-campo">
                 <label asp-for="Nombre">Nombre de la regla</label>
                 <input asp-for="Nombre" class="input-erp" maxlength="150" required data-cfg-validar aria-describedby="Nombre-error" />

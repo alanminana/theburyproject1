@@ -191,11 +191,11 @@
         </details>
 
         <details class="erp-seccion" id="recargo-general">
-            <summary>
+            <summary data-ayuda-ancla="configuracion-credito-recargo">
                 Recargo general y gastos
                 <span class="erp-seccion__resumen">@(general.TasaMensual is not { } tasaGeneral ? "Recargo sin configurar" : tasaGeneral == 0m ? "Sin recargo" : $"Recargo {Porciento(tasaGeneral)}"), @(general.GastosAdministrativos == 0m ? "sin gastos" : $"gastos {Pesos(general.GastosAdministrativos)}")</span>
             </summary>
-            <div class="erp-seccion__cuerpo">
+            <div class="erp-seccion__cuerpo" data-ayuda-ancla="configuracion-credito-recargo-campos">
                 <span asp-validation-for="DefaultsGlobales" class="erp-campo__error"></span>
                 <div class="erp-campos cfg-angosto">
                     <div class="erp-campo">
@@ -239,11 +239,11 @@
         }
 
         <details class="erp-seccion" id="s3">
-            <summary>
+            <summary data-ayuda-ancla="configuracion-credito-limites">
                 Límite de crédito por puntaje
                 <span class="erp-seccion__resumen">@(habilitados.Count == 0 ? "Ninguno habilitado" : habilitados.Min() == habilitados.Max() ? Pesos(habilitados[0]) : $"De {Pesos(habilitados.Min())} a {Pesos(habilitados.Max())}")</span>
             </summary>
-            <div class="erp-seccion__cuerpo credito-cuerpo">
+            <div class="erp-seccion__cuerpo credito-cuerpo" data-ayuda-ancla="configuracion-credito-limites-campos">
                 @if (puedeEditar && !puedeEditarCupos)
                 {
                     <div class="alert-erp alert-erp-info">
@@ -291,7 +291,7 @@
         </details>
 
         <details class="erp-seccion" id="s4">
-            <summary>Perfiles de clientes <span class="erp-seccion__resumen">@resumenPerfiles</span></summary>
+            <summary data-ayuda-ancla="configuracion-credito-perfiles">Perfiles de clientes <span class="erp-seccion__resumen">@resumenPerfiles</span></summary>
             <div class="erp-seccion__cuerpo credito-cuerpo">
                 <p>Condiciones propias para un tipo de cliente. El perfil se elige en la ficha del cliente.</p>
                 <span asp-validation-for="Perfiles" class="erp-campo__error"></span>
@@ -319,7 +319,7 @@
                                         <p class="cfg-reglas__nota">@perfil.Descripcion</p>
                                     }
                                 </div>
-                                <button type="button" class="btn-erp-secondary btn-erp-sm" data-dialogo-abrir="m-perfil-@perfil.Id">@(puedeEditar ? "Cambiar" : "Ver")<span class="sr-only"> el perfil @perfil.Nombre</span></button>
+                                <button type="button" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-credito-perfil-cambiar" data-dialogo-abrir="m-perfil-@perfil.Id">@(puedeEditar ? "Cambiar" : "Ver")<span class="sr-only"> el perfil @perfil.Nombre</span></button>
                             </li>
                         }
                     </ul>
@@ -336,11 +336,11 @@
         </details>
 
         <details class="erp-seccion" id="referencias-credito">
-            <summary>
+            <summary data-ayuda-ancla="configuracion-credito-referencias">
                 Referencias del cliente
                 <span class="erp-seccion__resumen">@(minimoReferencias == 0 ? "No se piden" : $"Al menos {minimoReferencias} verificada{(minimoReferencias == 1 ? "" : "s")}")</span>
             </summary>
-            <div class="erp-seccion__cuerpo">
+            <div class="erp-seccion__cuerpo" data-ayuda-ancla="configuracion-credito-referencias-campos">
                 <div class="erp-campo cfg-angosto">
                     <div class="cfg-frase">
                         <label asp-for="ReferenciasCredito!.ReferenciasVerificadasMinimas">Pedir al menos</label>
@@ -356,11 +356,11 @@
         </details>
 
         <details class="erp-seccion" id="colores-simulacion">
-            <summary>
+            <summary data-ayuda-ancla="configuracion-credito-colores">
                 Colores de la cuota al simular
                 <span class="erp-seccion__resumen">Verde hasta @Porciento(semaforo.RatioVerdeMax * 100m), amarillo hasta @Porciento(semaforo.RatioAmarilloMax * 100m)</span>
             </summary>
-            <div class="erp-seccion__cuerpo credito-cuerpo">
+            <div class="erp-seccion__cuerpo credito-cuerpo" data-ayuda-ancla="configuracion-credito-colores-campos">
                 <p>Es una guía visual al simular un crédito: no decide si el cliente puede comprar.</p>
                 @* Se escribe el porcentaje y se envía la proporción guardada (0,08 = 8 %). El campo que se envía es de texto y no
                    «hidden» para que «Descartar» también lo devuelva a lo guardado. *@
@@ -410,7 +410,7 @@
             var id = $"Perfiles_{i}_";
             <dialog id="m-perfil-@perfil.Id" class="erp-dialogo" aria-labelledby="m-perfil-@(perfil.Id)-titulo" data-credito-dialogo @(rechazo && !altaPlan && !altaPerfil && ConError($"Perfiles[{i}].") ? "data-dialogo-al-cargar" : null)>
                 <h2 class="erp-dialogo__titulo" id="m-perfil-@(perfil.Id)-titulo">@(puedeEditar ? "Cambiar el perfil" : "Perfil")</h2>
-                <div class="erp-dialogo__cuerpo">
+                <div class="erp-dialogo__cuerpo" data-ayuda-ancla="configuracion-credito-perfil-datos">
                     <input type="hidden" asp-for="Perfiles![i].Id" />
                     <div class="erp-campo">
                         <label asp-for="Perfiles![i].Nombre">Nombre</label>
@@ -471,7 +471,7 @@
                         <p class="erp-campo__error" role="alert" data-credito-afuera></p>
                     }
                 </div>
-                <div class="erp-dialogo__pie">
+                <div class="erp-dialogo__pie" data-ayuda-ancla="configuracion-credito-perfil-pie">
                     <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>@(puedeEditar ? "Cancelar" : "Cerrar")</button>
                     @if (puedeEditar)
                     {
@@ -520,7 +520,7 @@
                     <p class="erp-campo__ayuda" data-credito-otros hidden>También se guardan los otros cambios de esta pantalla.</p>
                     <p class="erp-campo__error" role="alert" data-credito-afuera></p>
                 </div>
-                <div class="erp-dialogo__pie">
+                <div class="erp-dialogo__pie" data-ayuda-ancla="configuracion-credito-plan-pie">
                     <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
                     <button type="submit" class="btn-erp-primary" data-credito-aceptar>Agregar el plan</button>
                 </div>
@@ -589,7 +589,7 @@
                     <p class="erp-campo__ayuda" data-credito-otros hidden>También se guardan los otros cambios de esta pantalla.</p>
                     <p class="erp-campo__error" role="alert" data-credito-afuera></p>
                 </div>
-                <div class="erp-dialogo__pie">
+                <div class="erp-dialogo__pie" data-ayuda-ancla="configuracion-credito-perfil-nuevo-pie">
                     <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
                     <button type="submit" class="btn-erp-primary" data-credito-aceptar>Agregar el perfil</button>
                 </div>

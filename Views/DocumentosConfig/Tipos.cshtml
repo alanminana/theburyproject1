@@ -47,7 +47,7 @@
                             <td class="doc-numero">@t.Prefijo-@periodo-@((t.UltimoNumero + 1).ToString("D6"))</td>
                             <td>@(t.PermiteMultiples ? "Varios" : "Uno solo")</td>
                             <td><span class="badge-erp @(t.Activo ? "badge-erp-success" : "badge-erp-neutral")">@(t.Activo ? "Activo" : "Inactivo")</span></td>
-                            <td class="doc-acciones"><a class="btn-erp-secondary btn-erp-sm" asp-action="TipoEdit" asp-route-id="@t.Id" aria-label="Editar @t.Nombre">Editar</a></td>
+                            <td class="doc-acciones"><a class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-doc-tipo-editar" asp-action="TipoEdit" asp-route-id="@t.Id" aria-label="Editar @t.Nombre">Editar</a></td>
                         </tr>
                     }
                 </tbody>

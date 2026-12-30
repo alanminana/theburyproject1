@@ -250,7 +250,7 @@
         @if (versiones.Count > 1)
         {
             <details class="erp-seccion">
-                <summary>
+                <summary data-ayuda-ancla="configuracion-doc-versiones">
                     Versiones anteriores
                     <span class="erp-seccion__resumen">@(versiones.Count - 1)</span>
                 </summary>
@@ -271,7 +271,7 @@
                                 </div>
                                 @if (v.Numero != guardada!.VersionActual)
                                 {
-                                    <button type="submit" class="btn-erp-ghost btn-erp-sm" form="restaurar-@v.Numero">Volver a este texto</button>
+                                    <button type="submit" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="configuracion-doc-version-volver" form="restaurar-@v.Numero">Volver a este texto</button>
                                 }
                             </li>
                         }

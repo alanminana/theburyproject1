@@ -13,7 +13,7 @@
     var resumen = !Model.GlobalHabilitado ? "No se otorgan" : listos.Count == 0 ? "Permitidos, pero ningún plan está listo" : $"En {enPlanes}";
 }
 <details class="erp-seccion" id="s8" data-creditos-dolares data-planes-listos="@listos.Count">
-    <summary>Créditos en dólares <span class="erp-seccion__resumen">@resumen</span></summary>
+    <summary data-ayuda-ancla="configuracion-credito-dolares">Créditos en dólares <span class="erp-seccion__resumen">@resumen</span></summary>
     <div class="erp-seccion__cuerpo credito-cuerpo">
         <p>La deuda queda en dólares y se cobra en pesos, al dólar oficial comprador del día.</p>
         @if (Model.GlobalHabilitado && Model.MotivoCompuertaOtorgar is { } motivo)
@@ -54,8 +54,8 @@
                     @if (puedeEditar)
                     {
                         <div class="credito-botones">
-                            <button type="button" class="btn-erp-secondary btn-erp-sm" data-dialogo-abrir="m-usd-condiciones-@plan.Id">Cambiar recargo y gastos<span class="sr-only"> del plan de @Cuotas(plan.CantidadCuotas)</span></button>
-                            <button type="button" class="btn-erp-secondary btn-erp-sm" data-dialogo-abrir="m-usd-plan-@plan.Id">@(plan.PermiteDolares ? "Dejar solo en pesos" : "Admitir dólares")<span class="sr-only"> en el plan de @Cuotas(plan.CantidadCuotas)</span></button>
+                            <button type="button" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-credito-usd-condiciones" data-dialogo-abrir="m-usd-condiciones-@plan.Id">Cambiar recargo y gastos<span class="sr-only"> del plan de @Cuotas(plan.CantidadCuotas)</span></button>
+                            <button type="button" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-credito-usd-plan" data-dialogo-abrir="m-usd-plan-@plan.Id">@(plan.PermiteDolares ? "Dejar solo en pesos" : "Admitir dólares")<span class="sr-only"> en el plan de @Cuotas(plan.CantidadCuotas)</span></button>
                         </div>
                     }
                 </li>

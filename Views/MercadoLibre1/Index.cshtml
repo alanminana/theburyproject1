@@ -6,7 +6,7 @@
 }
 
 <!-- ============ CONEXIÓN ============ -->
-<div class="phead">
+<div class="phead" data-ayuda-ancla="mercadolibre-conexion">
     <div>
         <h1><span class="gi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"></path>
@@ -18,7 +18,7 @@
 
 @if (!Model.ModuloConfigurado)
 {
-    <div class="tray warn" style="margin-bottom:18px">
+    <div class="tray warn" data-ayuda-ancla="mercadolibre-sin-configurar" style="margin-bottom:18px">
         <span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
             <path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z">
             </path>
@@ -31,7 +31,7 @@
 
     @if (!Model.HayCuentaConectada)
     {
-        <div class="card">
+        <div class="card" data-ayuda-ancla="mercadolibre-conectar">
             <div class="empty">
                 <span class="eic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M9 17H7a5 5 0 0 1 0-10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h8M4 4l16 16"></path>
@@ -59,7 +59,7 @@
 
     @foreach (var cuenta in Model.Cuentas.Where(c => c.Activa))
     {
-        <div class="card" style="margin-bottom:16px">
+        <div class="card" data-ayuda-ancla="mercadolibre-cuenta" style="margin-bottom:16px">
             <div class="card-h">
                 <span class="t"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="12" cy="8" r="4"></circle>
@@ -97,7 +97,7 @@
                                 <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap">
                                     @if (canConnect)
                                     {
-                                    <form asp-action="ProbarConexion" method="post" data-prevent-double-submit>
+                                    <form data-ayuda-ancla="mercadolibre-probar" asp-action="ProbarConexion" method="post" data-prevent-double-submit>
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@cuenta.Id" />
                                         <button type="submit" class="btn"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -109,7 +109,7 @@
                                     }
                                     @if (canSync)
                                     {
-                                    <form asp-controller="MercadoLibre" asp-action="ImportarListings" method="post" data-prevent-double-submit>
+                                    <form data-ayuda-ancla="mercadolibre-importar" asp-controller="MercadoLibre" asp-action="ImportarListings" method="post" data-prevent-double-submit>
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="accountId" value="@cuenta.Id" />
                                         <button type="submit" class="btn"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -120,7 +120,7 @@
                                     }
                                     @if (canConnect)
                                     {
-                                    <form asp-action="Desconectar" method="post" data-prevent-double-submit style="margin-left:auto"
+                                    <form data-ayuda-ancla="mercadolibre-desconectar" asp-action="Desconectar" method="post" data-prevent-double-submit style="margin-left:auto"
                                           data-confirm="¿Desconectar la cuenta @cuenta.Nickname? Se eliminarán los tokens guardados.">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@cuenta.Id" />

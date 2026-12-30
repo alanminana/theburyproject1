@@ -21,7 +21,7 @@
           data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
         <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
 
-        <section class="erp-seccion" aria-labelledby="empresa-datos">
+        <section class="erp-seccion" data-ayuda-ancla="configuracion-doc-empresa-datos" aria-labelledby="empresa-datos">
             <h2 id="empresa-datos" class="erp-seccion__titulo">Quién vende</h2>
             <p class="cfg-intro">Salen en contratos, pagarés, recibos y presupuestos. Los ya emitidos no cambian.</p>
             <div class="erp-campos">
@@ -74,7 +74,7 @@
             </div>
         </section>
 
-        <section class="erp-seccion" aria-labelledby="empresa-pagare">
+        <section class="erp-seccion" data-ayuda-ancla="configuracion-doc-empresa-pagare" aria-labelledby="empresa-pagare">
             <h2 id="empresa-pagare" class="erp-seccion__titulo">Pagarés y contratos</h2>
             <div class="erp-campos">
                 <div class="erp-campo">

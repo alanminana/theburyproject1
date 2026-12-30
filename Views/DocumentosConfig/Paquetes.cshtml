@@ -46,7 +46,7 @@
                             {
                                 <button type="button" class="btn-erp-ghost btn-erp-sm" data-doc-preview-url="@Url.Action("PaqueteVistaPreviaPdf", new { id = p.Id })" data-doc-preview-title="@p.Nombre" aria-label="Vista previa de @p.Nombre">Vista previa</button>
                             }
-                            <a class="btn-erp-secondary btn-erp-sm" asp-action="PaqueteEdit" asp-route-id="@p.Id" aria-label="Editar @p.Nombre">Editar</a>
+                            <a class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-doc-paquete-editar" asp-action="PaqueteEdit" asp-route-id="@p.Id" aria-label="Editar @p.Nombre">Editar</a>
                         </div>
                     </li>
                 }

@@ -7,7 +7,7 @@
 }
 @if (ViewData["DocNuevo"] is ValueTuple<string, string> nuevo)
 {
-    <a class="btn-erp-primary" asp-controller="DocumentosConfig" asp-action="@nuevo.Item1" asp-route-tipoId="@ViewData["DocTipoId"]">
+    <a class="btn-erp-primary" data-ayuda-ancla="configuracion-doc-nuevo" asp-controller="DocumentosConfig" asp-action="@nuevo.Item1" asp-route-tipoId="@ViewData["DocTipoId"]">
         <span class="material-symbols-outlined" aria-hidden="true">add</span>
         @nuevo.Item2
     </a>

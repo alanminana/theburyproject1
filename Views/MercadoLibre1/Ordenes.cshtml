@@ -21,7 +21,7 @@
     </div>
     <div class="acts">
         <span class="actlbl">Acciones</span>
-        <form asp-action="OrdenesImportarRecientes" method="post" data-prevent-double-submit>
+        <form data-ayuda-ancla="mercadolibre-ordenes-importar" asp-action="OrdenesImportarRecientes" method="post" data-prevent-double-submit>
             @Html.AntiForgeryToken()
             <button type="submit" class="btn"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"></path></svg>Importar recientes</button>
         </form>
@@ -45,9 +45,9 @@
 <div class="filters">
     <a asp-action="Ordenes" class="@FChip("")" aria-current="@(FChip("") == "fchip on" ? "page" : null)">Todas <span class="cnt">@Model.Count</span></a>
     <a data-ayuda-ancla="mercadolibre-ordenes-pendientes" asp-action="Ordenes" asp-route-filtro="pendientes" class="@FChip("pendientes")" aria-current="@(FChip("pendientes") == "fchip on" ? "page" : null)">Pendientes <span class="cnt">@pendientes</span></a>
-    <a asp-action="Ordenes" asp-route-filtro="venta-creada" class="@FChip("venta-creada")" aria-current="@(FChip("venta-creada") == "fchip on" ? "page" : null)">Con venta <span class="cnt">@conVenta</span></a>
+    <a data-ayuda-ancla="mercadolibre-ordenes-con-venta" asp-action="Ordenes" asp-route-filtro="venta-creada" class="@FChip("venta-creada")" aria-current="@(FChip("venta-creada") == "fchip on" ? "page" : null)">Con venta <span class="cnt">@conVenta</span></a>
     <a asp-action="Ordenes" asp-route-filtro="liquidadas" class="@FChip("liquidadas")" aria-current="@(FChip("liquidadas") == "fchip on" ? "page" : null)">Liquidadas <span class="cnt">@liquidadas</span></a>
-    <a asp-action="Ordenes" asp-route-filtro="devoluciones" class="@FChip("devoluciones")" aria-current="@(FChip("devoluciones") == "fchip on" ? "page" : null)">Devoluciones <span class="cnt">@devoluciones</span></a>
+    <a data-ayuda-ancla="mercadolibre-ordenes-devoluciones" asp-action="Ordenes" asp-route-filtro="devoluciones" class="@FChip("devoluciones")" aria-current="@(FChip("devoluciones") == "fchip on" ? "page" : null)">Devoluciones <span class="cnt">@devoluciones</span></a>
 </div>
 
 @if (Model.Count == 0)
