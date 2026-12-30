@@ -102,6 +102,8 @@ namespace TheBuryProject.Helpers.Ayuda
             new(Ancla("devolucion-mas-acciones"), "Más acciones", "Tocá «Más acciones».", AccionPaso.Tocar, Opcional: opcional, Pantalla: DevolucionDetalles);
 
         private const string BuscarVentaTexto = "Escribí el número de venta, el cliente o el documento. La lista cambia mientras escribís.";
+        // Después de un filtro rápido: el primer paso de la página nueva tiene que estar siempre (el motor espera el que falta sin globo previo).
+        private const string BuscarEnFiltroTexto = "Si hay muchas, escribí el número de venta o el cliente. La lista cambia mientras escribís.";
         private const string BuscarDevolucionTexto = "Escribí el número de la devolución, la venta o el cliente. La lista cambia mientras escribís.";
 
         // Cada función de la sección 3 de la matriz tiene el suyo (decisión del propietario, 2026-12-30). Lo que no se deshace (cobrar,
@@ -147,11 +149,12 @@ namespace TheBuryProject.Helpers.Ayuda
                 // El cotizador y «Cobrar ahora» exigen además los tres permisos de Cotizaciones (Create_tw y _CotizadorForm).
                 PermisosTarea: [VentasConfirmar, CotizacionesVer, CotizacionesCrear, CotizacionesConvertir]),
             new("venta-completar", "Completar una venta guardada", Introduccion, VentaIndex, [VentasVer],
-                ["Views/Venta/_VentasResultados.cshtml", "Views/Venta/_VentaFila.cshtml", "Views/Venta/Details_tw.cshtml",
+                ["Views/Venta/Index_tw.cshtml", "Views/Venta/_VentasResultados.cshtml", "Views/Venta/_VentaFila.cshtml", "Views/Venta/Details_tw.cshtml",
                  "Views/Venta/_VentaWizardForm.cshtml"],
                 [
                     new(Ancla("venta-por-confirmar"), "Las ventas por confirmar",
                         "Tocá «Por confirmar»: son las ventas guardadas que todavía no se cobraron.", AccionPaso.Tocar, Navega: true),
+                    BuscarVenta(BuscarEnFiltroTexto),
                     new(Ancla("venta-ver"), "Abrí la venta",
                         "Tocá «Ver» en la venta que querés completar.", AccionPaso.Tocar),
                     new(Ancla("venta-completar"), "Completar venta",
@@ -168,9 +171,10 @@ namespace TheBuryProject.Helpers.Ayuda
             // Quien cobra sin poder editar la venta (el cajero) la confirma en «Confirmar la venta»; quien la edita, en el último paso de
             // «Completar venta» (venta-completar).
             new("venta-confirmar", "Confirmar y cobrar una venta", Introduccion, VentaIndex, [VentasVer],
-                [VentaResultados, VentaFila, VentaDetalle, "Views/Venta/Confirmacion_tw.cshtml"],
+                [VentaListado, VentaResultados, VentaFila, VentaDetalle, "Views/Venta/Confirmacion_tw.cshtml"],
                 [
                     PorConfirmar("Tocá «Por confirmar»: son las ventas guardadas que todavía no se cobraron."),
+                    BuscarVenta(BuscarEnFiltroTexto),
                     AbrirVenta("Tocá «Ver» en la venta que vas a cobrar."),
                     new("#btn-ir-confirmacion", "Confirmar y cobrar",
                         "Tocá «Confirmar y cobrar». Si en su lugar ves «Completar venta», la venta se cobra en el último paso de «Completar venta».",
@@ -229,10 +233,11 @@ namespace TheBuryProject.Helpers.Ayuda
                         "«Todas», «Por autorizar», «Por confirmar» y «Por entregar» muestran cada grupo, con cuántas ventas tiene. El recorrido termina acá.")
                 ]),
             new("venta-autorizar", "Autorizar una venta", Introduccion, VentaIndex, [VentasVer],
-                [VentaResultados, VentaFila, VentaDetalle, VentaDecision],
+                [VentaListado, VentaResultados, VentaFila, VentaDetalle, VentaDecision],
                 [
                     new(Ancla("venta-por-autorizar"), "Las ventas por autorizar",
                         "Tocá «Por autorizar»: son las ventas que esperan que alguien las autorice.", AccionPaso.Tocar, Navega: true),
+                    BuscarVenta(BuscarEnFiltroTexto),
                     AbrirVenta("Tocá «Ver» en la venta."),
                     new(Ancla("venta-autorizar"), "Autorizar",
                         "Arriba están los motivos por los que pide autorización. Tocá «Autorizar».", AccionPaso.Tocar, Pantalla: VentaDetails),
@@ -243,10 +248,11 @@ namespace TheBuryProject.Helpers.Ayuda
                 ],
                 PermisosTarea: [VentasAutorizar]),
             new("venta-rechazar", "Rechazar una venta", Introduccion, VentaIndex, [VentasVer],
-                [VentaResultados, VentaFila, VentaDetalle, VentaDecision],
+                [VentaListado, VentaResultados, VentaFila, VentaDetalle, VentaDecision],
                 [
                     new(Ancla("venta-por-autorizar"), "Las ventas por autorizar",
                         "Tocá «Por autorizar»: son las ventas que esperan que alguien las autorice.", AccionPaso.Tocar, Navega: true),
+                    BuscarVenta(BuscarEnFiltroTexto),
                     AbrirVenta("Tocá «Ver» en la venta."),
                     new(Ancla("venta-rechazar"), "Rechazar", "Tocá «Rechazar».", AccionPaso.Tocar, Pantalla: VentaDetails),
                     new(Ancla("venta-decision-motivo"), "Por qué la rechazás",
@@ -270,9 +276,10 @@ namespace TheBuryProject.Helpers.Ayuda
                 ],
                 PermisosTarea: [CreditosConfigurar, CotizacionesVer, CotizacionesCrear, CotizacionesConvertir]),
             new("venta-credito-cuotas", "Elegir las cuotas al completar una venta", Introduccion, VentaIndex, [VentasVer],
-                [VentaResultados, VentaFila, VentaDetalle, VentaWizard],
+                [VentaListado, VentaResultados, VentaFila, VentaDetalle, VentaWizard],
                 [
                     PorConfirmar("Tocá «Por confirmar»: son las ventas guardadas que todavía no se cobraron."),
+                    BuscarVenta(BuscarEnFiltroTexto),
                     AbrirVenta("Tocá «Ver» en la venta."),
                     new(Ancla("venta-completar"), "Completar venta", "Tocá «Completar venta».", AccionPaso.Tocar, Pantalla: VentaDetails),
                     new(Ancla("venta-pasos"), "Forma de pago", "Tocá «Forma de pago» en los pasos de arriba.", AccionPaso.Tocar, Pantalla: VentaEdit),
@@ -283,10 +290,11 @@ namespace TheBuryProject.Helpers.Ayuda
                 ],
                 PermisosTarea: [CreditosConfigurar]),
             new("venta-envio", "Cambiar el estado de un envío", Introduccion, VentaIndex, [VentasVer],
-                [VentaResultados, VentaFila, VentaDetalle],
+                [VentaListado, VentaResultados, VentaFila, VentaDetalle],
                 [
                     new(Ancla("venta-por-entregar"), "Las ventas por entregar",
                         "Tocá «Por entregar»: son las ventas con envío que todavía no se entregaron.", AccionPaso.Tocar, Navega: true),
+                    BuscarVenta(BuscarEnFiltroTexto),
                     AbrirVenta("Tocá «Ver» en la venta."),
                     MasAccionesVenta(),
                     new(Ancla("venta-cambiar-envio"), "Cambiar estado del envío", "Tocá «Cambiar estado del envío».", AccionPaso.Tocar,
@@ -361,10 +369,12 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [VentasCancelar]),
             // El aviso de caja de Ventas aparece solo sin turno propio; los pasos siguientes son los de Cajas.
             new("venta-abrir-caja", "Abrir la caja desde Ventas", Introduccion, VentaIndex, [VentasVer],
-                ["Views/Venta/_CajaRequeridaAviso.cshtml", "Views/Caja/Abrir_tw.cshtml"],
+                [VentaListado, "Views/Venta/_CajaRequeridaAviso.cshtml", "Views/Caja/Abrir_tw.cshtml"],
                 [
+                    new(Ancla("venta-nueva"), "Hace falta un turno de caja",
+                        "Para cargar y cobrar ventas hace falta tu turno de caja. Sin turno, arriba de la lista aparece un aviso con lo que podés hacer."),
                     new("#btn-abrir-caja", "Abrí la caja",
-                        "Sin turno de caja, el aviso de arriba dice «Abrí una caja para vender». Tocá «Abrir caja».", AccionPaso.Tocar),
+                        "El aviso dice «Abrí una caja para vender». Tocá «Abrir caja».", AccionPaso.Tocar),
                     new(Ancla("caja-abrir-caja"), "La caja", "Elegí la caja que vas a usar.", AccionPaso.Completar, Pantalla: CajaAbrirPantalla),
                     new(Ancla("caja-abrir-fondo"), "Fondo inicial",
                         "Contá el efectivo de la caja y escribilo en «Fondo inicial».", AccionPaso.Completar, Pantalla: CajaAbrirPantalla),
@@ -373,10 +383,12 @@ namespace TheBuryProject.Helpers.Ayuda
                 ],
                 PermisosTarea: [CajaAbrir]),
             new("venta-crear-caja", "Crear la primera caja desde Ventas", Introduccion, VentaIndex, [VentasVer],
-                ["Views/Venta/_CajaRequeridaAviso.cshtml", "Views/Caja/Create_tw.cshtml"],
+                [VentaListado, "Views/Venta/_CajaRequeridaAviso.cshtml", "Views/Caja/Create_tw.cshtml"],
                 [
+                    new(Ancla("venta-nueva"), "Hace falta una caja",
+                        "Para vender hace falta una caja con su turno abierto. Si todavía no hay ninguna, arriba de la lista aparece el aviso «Todavía no hay cajas»."),
                     new("#btn-crear-caja", "Creá la caja",
-                        "Si todavía no hay cajas, el aviso de arriba dice «Todavía no hay cajas». Tocá «Crear caja».", AccionPaso.Tocar),
+                        "Tocá «Crear caja» en el aviso.", AccionPaso.Tocar),
                     new("[data-caja-form-codigo]", "Código", "Escribí un código corto para la caja.", AccionPaso.Completar, Pantalla: CajaCrearPantalla),
                     new("[data-caja-form-nombre]", "Nombre",
                         "Escribí el nombre con que la van a reconocer. Después tocá «Crear caja», al pie. El recorrido termina acá: la creás vos.",
@@ -626,9 +638,9 @@ namespace TheBuryProject.Helpers.Ayuda
                 ],
                 PermisosTarea: [NotasCreditoVer]),
             new("notas-credito-usar", "Pagar una venta con una nota de crédito", Introduccion, VentaIndex, [VentasVer],
-                [VentaResultados, VentaFila, VentaDetalle, VentaWizard],
+                [VentaListado, VentaResultados, VentaFila, VentaDetalle, VentaWizard],
                 [
-                    PorConfirmar("Tocá «Por confirmar»: son las ventas guardadas que todavía no se cobraron."),
+                    BuscarVenta("Escribí el número de la venta por confirmar o el cliente que tiene la nota de crédito. La lista cambia mientras escribís."),
                     AbrirVenta("Tocá «Ver» en la venta."),
                     new(Ancla("venta-completar"), "Completar venta", "Tocá «Completar venta».", AccionPaso.Tocar, Pantalla: VentaDetails),
                     new(Ancla("venta-pasos"), "Forma de pago", "Tocá «Forma de pago» en los pasos de arriba.", AccionPaso.Tocar, Pantalla: VentaEdit),

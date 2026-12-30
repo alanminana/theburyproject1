@@ -128,14 +128,14 @@
 
             @if (puedeCrear)
             {
-                <a asp-controller="Venta" asp-action="Create" class="btn-erp-primary erp-listado__nueva">
+                <a asp-controller="Venta" asp-action="Create" class="btn-erp-primary erp-listado__nueva" data-ayuda-ancla="venta-nueva">
                     <span class="material-symbols-outlined" aria-hidden="true">add</span>
                     Nueva venta
                 </a>
             }
             else
             {
-                <button type="button" data-action="nueva-venta-bloqueada" class="btn-erp-primary erp-listado__nueva">
+                <button type="button" data-action="nueva-venta-bloqueada" class="btn-erp-primary erp-listado__nueva" data-ayuda-ancla="venta-nueva">
                     <span class="material-symbols-outlined" aria-hidden="true">add</span>
                     Nueva venta
                 </button>
