@@ -5253,3 +5253,30 @@ Pedido del propietario: elegir el formato más completo y moderno para la guía 
 - A 1366, la tabla de Alertas recorta el botón «Más».
 
 **Pendiente.** La aceptación del propietario y un lector de pantalla real.
+
+## Ayuda / Usuarios y permisos — piloto del manual: guías, «Mostrame cómo hacerlo» y recorridos de tarea (2026-12-29)
+
+Requerimiento del propietario «Manual de usuario y ayuda interactiva», etapa 2: piloto en Administración de usuarios. Propuesta en `docs/ui/ayuda/manual-usuario/propuesta.md`. Rama `task/manual-usuario`.
+
+**Qué se sumó.**
+
+- **Módulo «Usuarios y permisos»** en su propio archivo de catálogo (`Helpers/Ayuda/Modulos/AyudaSeguridad.cs`), con doce guías: crear, editar, bloquear o desbloquear, resetear la contraseña, confirmar el email, dar de baja o reactivar y cambiar varios usuarios a la vez; crear, editar o duplicar un rol, sus permisos, copiar o comparar, activar, desactivar o eliminar, y la auditoría.
+- **Lista «¿Qué querés hacer?».** Un diálogo con más de cuatro guías muestra una lista de tareas agrupada en lugar de pestañas. Cada tarea abre su artículo, con «Todas las tareas» para volver.
+- **«Mostrame cómo hacerlo».** Recorridos de tarea que acompañan al usuario mientras él toca y escribe en la pantalla real: crear un usuario, editarlo (sigue en su página de edición), bloquearlo, resetear la contraseña, crear un rol y elegir sus permisos (sigue en la pestaña Permisos de Rol). Terminan antes de guardar: guarda el usuario.
+- **Motor** (`erp-recorrido.js`): pasos para mirar, tocar o completar; pasos opcionales; pasos en otra página o en una pestaña con dirección propia. Mientras corre, ningún formulario se envía; Esc cierra el recorrido sin cerrar la ventana ni borrar lo escrito, también con el cursor en un campo. Los pasos de fila señalan la primera fila visible. Si falta un elemento obligatorio, el recorrido termina con un aviso.
+- **Capturas** de las pestañas Usuarios y Roles, con el último acceso tapado.
+- **`AyudaRotulosTests`:** cada nombre citado entre «» en una guía o en un recorrido de tarea tiene que existir en las pantallas, y un paso «tocá» nunca cae en un botón que envía.
+- **Correcciones en guías existentes:** el botón «Completar después» del cotizador, «Facturar ahora» y «Confirmar, cobrar y facturar» en Confirmar y cobrar, y «Editar» o «Ver» según el permiso en el recorrido de Inventario.
+
+**Defectos corregidos en la QA.** En los pasos «tocá», «Siguiente» aparecía apagado y se veía igual que uno activo: ahora no se muestra. Esc no cerraba el recorrido con el cursor en el primer campo de una ventana. El escudo de la fila de un rol se nombraba «Permisos»: en la computadora es «Configurar permisos» y en el celular, «Permisos».
+
+**Validación.** Instancia temporal con base sintética descartable.
+
+- **Diálogo y artículos:** a 390, 768, 1366 y 1920, contra la pantalla.
+- **Los seis recorridos:** de punta a punta a 1366, y el de bloqueo también a 390. Comprobados el paso a la página de edición, el paso a la pestaña de permisos y el arranque desde esa pestaña, Esc dentro de las ventanas, el clic fuera del globo y Enter en un campo. No se guardó nada.
+- **Guía de baja:** con el permiso de eliminar usuarios dado solo en la base sintética y sacado después. «Eliminar» se probó hasta antes de confirmar; desactivar y reactivar, con un usuario de prueba.
+- **Pruebas:** `AyudaRotulosTests`, `AyudaCatalogoTests`, `AyudaManualHttpTests`, `AyudaModulosEjemplosTests` y `ConfiguracionCodexSincronizadaTests`; harness `e2e-js` completo (608), con `ayuda-recorrido-tarea.spec.js` (10); `css:check`.
+
+**Observado, fuera de alcance.** Los problemas de la interfaz encontrados en el relevamiento están en `docs/ui/ayuda/manual-usuario/usabilidad.md`; no se corrigen dentro del requerimiento.
+
+**Pendiente.** La aceptación del propietario y un lector de pantalla real.

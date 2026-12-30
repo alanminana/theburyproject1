@@ -38,7 +38,7 @@ Registro del trabajo, que se actualiza en cada corrida:
 
 Un recorrido de tarea (`RecorridoAyuda` con algún paso `Tocar` o `Completar`) acompaña al usuario sobre la pantalla real. Motor: `wwwroot/js/erp-recorrido.js`, con sus pruebas en `e2e-js/ayuda-recorrido-tarea.spec.js`.
 
-- `Mirar`: explica y se avanza con «Siguiente». `Tocar`: avanza cuando el usuario toca lo señalado; tiene que **abrir** algo (una ventana, una pestaña, la pantalla siguiente), nunca guardar, confirmar ni borrar (lo exige `AyudaRotulosTests`). `Completar`: el usuario escribe o elige y sigue con «Siguiente».
+- `Mirar`: explica y se avanza con «Siguiente». `Tocar`: avanza cuando el usuario toca lo señalado (el globo no muestra «Siguiente»); tiene que **abrir** algo (una ventana, una pestaña, la pantalla siguiente), nunca guardar, confirmar ni borrar (lo exige `AyudaRotulosTests`). `Completar`: el usuario escribe o elige y sigue con «Siguiente».
 - `Opcional: true` cuando el elemento depende del permiso o del estado. Un paso obligatorio espera 6 segundos a que aparezca; si no aparece, el recorrido avisa y termina con el enlace a la guía.
 - Recorridos de más de una página: `Pantalla` en cada paso de la pantalla siguiente. El recorrido sigue allá solo si el usuario llega en los 10 minutos siguientes.
 - El último paso señala el botón de guardar y dice que el recorrido termina ahí. Durante el recorrido no se envía ningún formulario.
