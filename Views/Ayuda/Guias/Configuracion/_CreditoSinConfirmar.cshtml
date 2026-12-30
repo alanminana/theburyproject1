@@ -1,0 +1,15 @@
+@* Guía «Cancelar solas las ventas a crédito sin confirmar» (CatalogoAyuda: configuracion-credito-sin-confirmar). Única fuente del texto.
+   Describe Views/VencimientoCreditos/Index_tw.cshtml (el aviso de si el vencimiento automático está encendido en la instalación, el plazo
+   «Cancelar a los … días sin movimiento», «Guardar» y la simulación «Qué pasaría hoy», que no escribe nada; no hay botón para vencer a mano)
+   y VencimientoCreditosController (configuracion.update). No usa importes. *@
+<p class="lp-lead">Una venta a crédito que se empezó y nadie terminó ocupa parte del cupo del cliente. Acá se fija a los cuántos días sin movimiento se cancela sola y libera ese cupo.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Créditos y mora»</strong>, abrí <strong>«Ventas a crédito sin confirmar»</strong>.</li>
+    <li>Mirá el aviso de arriba: dice si el vencimiento automático está <strong>encendido</strong> o <strong>apagado</strong> en esta instalación. Apagado, nada se cancela solo.</li>
+    <li>En <strong>«Cancelar a los»</strong>, escribí los días sin movimiento. Vacío o 0: no se cancela ninguna.</li>
+    <li>Tocá <strong>«Guardar»</strong>.</li>
+    <li>En <strong>«Qué pasaría hoy»</strong> ves, con el plazo guardado, cuántas <strong>«Se cancelarían»</strong>, cuántas <strong>«Hay que revisarlas a mano»</strong>, cuántas <strong>«No vencen»</strong> y el <strong>«Cupo que quedaría libre»</strong>, con la lista de cada venta. Es solo una vista: no cambia nada.</li>
+</ol>
+
+<p class="lp-nota">Las ventas que ya tienen un cobro, una factura o el contrato no se cancelan nunca. No hay un botón para cancelarlas a mano.</p>

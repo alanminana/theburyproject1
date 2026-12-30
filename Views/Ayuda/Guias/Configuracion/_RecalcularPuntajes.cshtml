@@ -1,0 +1,18 @@
+@* Guía «Recalcular los puntajes de los clientes» (CatalogoAyuda: configuracion-recalcular-puntajes). Única fuente del texto. Describe
+   Views/Mantenimiento/ScoringGlobal_tw.cshtml («Ver qué cambiaría», que no guarda; «Aplicar», con la confirmación «Aplicar los puntajes
+   nuevos»; el resultado queda fijo en la pantalla, con «Sin calcular» si algún cliente falló) y MantenimientoController
+   (configuracion.recalcularscoringglobal). No usa importes. *@
+<p class="lp-lead">Vuelve a calcular el puntaje de crédito de todos los clientes activos. De ese puntaje depende cuánto puede comprar a crédito cada uno.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Créditos y mora»</strong>, abrí <strong>«Recálculo de puntajes»</strong>.</li>
+    <li>Tocá <strong>«Ver qué cambiaría»</strong>. El sistema calcula y te dice a cuántos clientes les cambiaría el puntaje. No guarda nada.</li>
+    <li>Si querés guardar los puntajes nuevos, tocá <strong>«Aplicar»</strong> y confirmá en la ventana <strong>«Aplicar los puntajes nuevos»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Aplicar no se puede deshacer.</strong> Puede cambiar cuánto puede comprar a crédito cada cliente. Cada cambio queda en el historial del cliente, y los puntajes puestos a mano no cambian.</span>
+</p>
+
+<p class="lp-nota">El resultado queda escrito arriba. Si algún cliente no se pudo calcular, aparece en <strong>«Sin calcular»</strong>, con un enlace a su ficha.</p>

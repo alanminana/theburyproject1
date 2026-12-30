@@ -162,7 +162,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 "Cómo cargar un proveedor, hacerle una orden de compra, seguirla y recibir la mercadería."),
             new("inventario", "Inventario", "inventory_2",
                 "Cómo buscar un producto, cargarlo, ajustar su stock, atender las alertas y aumentar precios."),
-            AyudaSeguridad.Modulo
+            AyudaSeguridad.Modulo,
+            AyudaConfiguracion.Modulo
         ];
 
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
@@ -249,7 +250,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 ]),
             .. AyudaSeguridad.Recorridos,
             .. AyudaCaja.Recorridos,
-            .. AyudaTablero.Recorridos
+            .. AyudaTablero.Recorridos,
+            .. AyudaConfiguracion.Recorridos
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
@@ -394,7 +396,9 @@ namespace TheBuryProject.Helpers.Ayuda
             .. AyudaSeguridad.Guias,
             .. AyudaCaja.Guias,
             .. AyudaDocumentos.Guias,
-            .. AyudaTablero.Guias
+            .. AyudaTablero.Guias,
+            .. AyudaConfiguracion.Guias,
+            .. AyudaCuenta.Guias
         ];
 
         public static ModuloAyuda? Modulo(string? clave) =>

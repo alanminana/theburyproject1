@@ -1,0 +1,23 @@
+@* Guía «Si no podés entrar al sistema» (CatalogoAyuda: cuenta-no-puedo-entrar). Única fuente del texto. Es una guía general: no pide
+   permisos. Sin sesión la ayuda no se muestra, así que sirve para el centro de ayuda y el manual impreso. Describe
+   Areas/Identity/Pages/Account/Login.cshtml y Login.cshtml.cs (con la contraseña mal, siempre «Usuario o contraseña incorrectos.»; un
+   usuario inactivo no entra, Services/ActiveUserSignInManager.cs; con la cuenta bloqueada y la contraseña bien, lleva a Lockout), Program.cs
+   (5 intentos fallidos bloquean 5 minutos), Lockout.cshtml («Acceso bloqueado temporalmente», «Volver a iniciar sesión») y las páginas de
+   recuperación deshabilitadas ([PaginaIdentityDeshabilitada]: el ERP no envía correos). No usa importes. *@
+<p class="lp-lead">Qué hacer cuando el sistema no te deja iniciar sesión.</p>
+
+<ol class="lp-pasos">
+    <li>Revisá el <strong>«Usuario»</strong> y la <strong>«Contraseña»</strong>. El ojo al lado de la contraseña la muestra, para ver si la escribiste bien.</li>
+    <li>Tocá <strong>«Iniciar sesión»</strong> de nuevo.</li>
+</ol>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«Usuario o contraseña incorrectos.»: alguno de los dos está mal escrito. También sale si tu usuario está desactivado: en ese caso, pedile a quien administra los usuarios que lo active.</li>
+    <li>Después de 5 intentos fallidos seguidos, el acceso queda bloqueado 5 minutos. Si en ese rato escribís bien la contraseña, aparece <strong>«Acceso bloqueado temporalmente»</strong>. Esperá y tocá <strong>«Volver a iniciar sesión»</strong>.</li>
+    <li>Esa misma pantalla sale cuando un administrador bloqueó tu usuario. Pedile que lo desbloquee.</li>
+    <li>«No se pudo ingresar con esta cuenta. Contactá al administrador.»: tu cuenta tiene una configuración que el sistema no usa. Avisale a quien administra los usuarios.</li>
+</ul>
+
+<p class="lp-nota">Si olvidaste la contraseña, el sistema no la recupera por correo. Pedile a quien administra los usuarios que te ponga una nueva.</p>
+<p class="lp-nota"><strong>«Mantener sesión iniciada»</strong> deja la sesión abierta en esa computadora. En una computadora que usan otras personas, no la marques y salí con <strong>«Cerrar sesión»</strong> al terminar.</p>

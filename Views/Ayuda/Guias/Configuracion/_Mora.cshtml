@@ -1,0 +1,22 @@
+@* Guía «Configurar la mora» (CatalogoAyuda: configuracion-mora). Única fuente del texto. Describe Views/Mora/ConfiguracionExpandida.cshtml
+   («Plazos»: aviso previo, días hasta la mora y días para dar por incumplido un acuerdo; «Revisión de cuotas»: revisión diaria con su hora y
+   la actualización de cuotas y puntajes; «Guardar cambios») y MoraController.ConfiguracionExpandida (cobranzas.viewarrears + mora.config).
+   Toca dinero: describe la pantalla, no recomienda valores. No usa importes. *@
+<p class="lp-lead">Cuándo se avisa que una cuota está por vencer, cuándo pasa a estar en mora y si el sistema revisa las cuotas solo todos los días.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Créditos y mora»</strong>, abrí <strong>«Mora»</strong>.</li>
+    <li>En <strong>«Plazos»</strong>, completá los días de <strong>«Avisar que una cuota está por vencer»</strong>. Si lo dejás vacío, son 5.</li>
+    <li>En <strong>«Contar una cuota en mora después de»</strong>, escribí los días de vencida. Con 0, entra en mora al día siguiente del vencimiento.</li>
+    <li>En <strong>«Dar por incumplido un acuerdo de pago después de»</strong>, escribí los días sin pagar.</li>
+    <li>En <strong>«Revisión de cuotas»</strong>, elegí si el sistema va a <strong>«Revisar automáticamente todos los días»</strong> y <strong>«A las»</strong> qué hora.</li>
+    <li>Si además querés que cambie las cuotas, encendé <strong>«Además de avisar, actualizar cuotas y puntajes»</strong> y marcá lo que corresponda.</li>
+    <li>Tocá <strong>«Guardar cambios»</strong>.</li>
+</ol>
+
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Con la revisión diaria apagada, las cuotas se revisan cuando alguien toca <strong>«Ejecutar proceso ahora»</strong> en Mora.</li>
+    <li>Los días de mora no cambian el recargo por atraso, que tiene sus propios días en <strong>«Crédito personal»</strong>.</li>
+    <li>Los acuerdos de pago que ya están activos conservan los días con los que empezaron.</li>
+    <li>Si se recalcula el puntaje de un cliente en mora, el cambio queda en su historial de puntaje.</li>
+</ul>

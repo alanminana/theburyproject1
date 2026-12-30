@@ -1,0 +1,19 @@
+@* Guía «Fijar los límites de margen» (CatalogoAyuda: configuracion-rentabilidad). Única fuente del texto. Describe
+   Views/ConfiguracionRentabilidad/Index_tw.cshtml (los dos límites, la escala de colores y su leyenda, «Ver el reporte de márgenes»),
+   wwwroot/js/configuracion-pagos.js (la escala sigue lo que escribís) y ConfiguracionRentabilidadController (configuracion.update; los dos
+   entre 0 y 100, y el bajo menor que el alto). No usa importes. *@
+<p class="lp-lead">Con dos porcentajes, el reporte de márgenes separa los productos que dejan poca ganancia de los que dejan mucha.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Rentabilidad»</strong>, escribí en <strong>«Margen bajo: menos de»</strong> el porcentaje por debajo del cual un producto deja poca ganancia.</li>
+    <li>En <strong>«Margen alto: desde»</strong>, escribí desde qué porcentaje deja mucha.</li>
+    <li>La barra de colores y la leyenda muestran cómo quedan los tres tramos: <strong>«Margen bajo»</strong>, <strong>«Normal»</strong> y <strong>«Margen alto»</strong>.</li>
+    <li>Tocá <strong>«Guardar»</strong>.</li>
+</ol>
+
+<p class="lp-nota">Los dos van de 0 a 100 %. Para ver cómo quedan tus productos, tocá <strong>«Ver el reporte de márgenes»</strong>.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«El margen bajo tiene que ser menor que el margen alto.»: el primer número tiene que ser más chico que el segundo.</li>
+</ul>
