@@ -213,6 +213,13 @@ button.ayuda-resultado { width: 100%; font: inherit; text-align: start; cursor: 
 .erp-recorrido .driver-popover-arrow-side-right { border-top-color: transparent; border-bottom-color: transparent; border-left-color: transparent; }
 .erp-recorrido .driver-popover-arrow-side-top { border-bottom-color: transparent; border-left-color: transparent; border-right-color: transparent; }
 .erp-recorrido .driver-popover-arrow-side-bottom { border-top-color: transparent; border-left-color: transparent; border-right-color: transparent; }
+/* Pantalla baja (zoom grande o teléfono acostado): el globo usa como máximo la mitad del alto, así Driver.js lo ubica arriba o abajo
+   del elemento sin taparlo (WCAG 1.4.10 y 2.4.11); si el texto no entra, el globo se desplaza y el foco ya está en él. */
+@media (max-height: 32rem) {
+    .driver-popover.erp-recorrido { max-height: 48dvh; overflow-y: auto; overscroll-behavior: contain; padding: 0.75rem 0.9rem; }
+    .erp-recorrido .driver-popover-footer { margin-top: 0.6rem; }
+    .erp-recorrido .driver-popover-instruction { margin-top: 0.5rem; }
+}
 
 @media (max-width: 760px) {
     .lp-ayuda__pie { padding: 0.75rem 1rem; }

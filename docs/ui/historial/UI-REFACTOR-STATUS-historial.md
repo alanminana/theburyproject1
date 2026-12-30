@@ -5293,8 +5293,9 @@ Requerimiento del propietario «Manual de usuario y ayuda interactiva», etapa 2
 
 - **Diálogo y artículos:** a 390, 768, 1366 y 1920, contra la pantalla.
 - **Los seis recorridos:** de punta a punta a 1366, y el de bloqueo también a 390. Comprobados el paso a la página de edición, el paso a la pestaña de permisos y el arranque desde esa pestaña, Esc dentro de las ventanas, el clic fuera del globo y Enter en un campo. No se guardó nada.
+- **Pantalla baja y letra grande** (contra la guía «persistent-app-tours» de Modern Web Guidance, WCAG 1.4.4, 1.4.10 y 2.4.11): a 320 × 256 el globo tapaba el botón que había que tocar y el recorrido no podía seguir. Con alto de hasta 32rem el globo usa como máximo la mitad de la pantalla (`erp-ayuda.css`) y se desplaza si el texto no entra. Comprobado a 320 × 256, 683 × 384 (zoom de 200 %), letra al 200 % a 1366 × 768, 390 y 1366: el botón se puede tocar en todos. En la ventana, a 320 × 256, el globo tapa parte del campo que se completa, que sigue visible y con el cursor.
 - **Guía de baja:** con el permiso de eliminar usuarios dado solo en la base sintética y sacado después. «Eliminar» se probó hasta antes de confirmar; desactivar y reactivar, con un usuario de prueba.
-- **Pruebas:** `AyudaRotulosTests`, `AyudaCatalogoTests`, `AyudaManualHttpTests`, `AyudaModulosEjemplosTests` y `ConfiguracionCodexSincronizadaTests`; harness `e2e-js` completo (609), con `ayuda-recorrido-tarea.spec.js` (11); `css:check`.
+- **Pruebas:** `AyudaRotulosTests`, `AyudaCatalogoTests`, `AyudaManualHttpTests`, `AyudaModulosEjemplosTests` y `ConfiguracionCodexSincronizadaTests`; harness `e2e-js` completo (610), con `ayuda-recorrido-tarea.spec.js` (12); `css:check`.
 
 **Observado, fuera de alcance.** Los problemas de la interfaz encontrados en el relevamiento están en `docs/ui/ayuda/manual-usuario/usabilidad.md`; no se corrigen dentro del requerimiento.
 

@@ -51,7 +51,7 @@ const PESTANAS = {
 // Una lista filtrada: la fila oculta queda antes que la visible y las dos tienen la misma ancla.
 const FILAS = {
     clave: 'filas', titulo: 'Bloquear un usuario', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/filas',
-    pasos: [paso('[data-fila-bloquear]', 'Elegí el usuario', 'Tocá «Bloquear».', 'tocar'), paso('#btn-nuevo', 'Listo', 'Fin.')],
+    pasos: [paso('[data-fila-bloquear]', 'Abrí la ventana', 'Tocá «Bloquear» (el candado) en su fila. Si no está, la cuenta ya está bloqueada o dada de baja.', 'tocar'), paso('#btn-nuevo', 'Listo', 'Fin.')],
 };
 const json = (datos) => JSON.stringify(datos).replace(/</g, '\\u003c');
 const cabeza = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -225,6 +225,23 @@ for (const [ancho, alto] of [[390, 844], [1366, 768]]) {
         await expect(page.locator('#m-tarjeta')).toHaveCount(0);
     });
 }
+
+// Pantalla baja (320 × 256, como un zoom de 400 %): el globo usa como máximo la mitad del alto y queda al lado del botón, que se puede tocar.
+test('en una pantalla baja el globo no tapa el botón que hay que tocar', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 256 });
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await iniciar(page, 'filas');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await expect(globo(page).locator('.driver-popover-title')).toHaveText('Abrí la ventana');
+    await quieto(page);
+    const g = await globo(page).boundingBox();
+    const b = await page.locator('#fila-visible').boundingBox();
+    expect(g && b && (g.y + g.height <= b.y || b.y + b.height <= g.y || g.x + g.width <= b.x || b.x + b.width <= g.x), 'el globo no tapa el botón').toBe(true);
+    await page.locator('#fila-visible').click({ timeout: 3000 });
+    await expect(globo(page).locator('.driver-popover-title')).toHaveText('Listo');
+});
 
 test('si el usuario cierra la ventana a mitad de la tarea, vuelve al paso que la abre', async ({ page }) => {
     await preparar(page);
