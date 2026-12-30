@@ -73,6 +73,16 @@ const PLEGADO = {
     clave: 'plegado', titulo: 'Anular un anticipo', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/plegado',
     pasos: [paso('#det-resumen', 'Anular', 'Tocá «Anular anticipo».', 'tocar'), paso('#det-motivo', 'El motivo', 'Escribí el motivo.', 'completar')],
 };
+// Una lista de tarjetas sin tr/li/article (los documentos de una operación): cada «Más acciones» en su tarjeta, y lo de adentro, plegado.
+const TARJETAS = {
+    clave: 'tarjetas', titulo: 'Regenerar un documento', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/tarjetas',
+    pasos: [paso('[data-doc-mas]', 'Más acciones', 'Tocá «Más acciones» en el documento.', 'tocar'), paso('[data-doc-regenerar]', 'Regenerar', 'Acá lo regenerás.')],
+};
+// El mismo botón arriba y abajo de un formulario: no es una lista, se señala el primero.
+const COPIAS = {
+    clave: 'copias', titulo: 'Crear', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/copias',
+    pasos: [paso('[data-copia]', 'Nuevo', 'Tocá «Nuevo».', 'tocar'), paso('#btn-ayuda', 'Listo', 'Fin.')],
+};
 const PANTALLA_PLEGADA = {
     clave: 'pantalla-plegada', titulo: 'La pantalla del anticipo', introduccion: 'Prueba.',
     pasos: [paso('#det-motivo', 'El motivo', 'Adentro del bloque.'), paso('#det-resumen', 'Anular', 'El bloque.')],
@@ -139,7 +149,9 @@ const ELEGIR = `${cabeza}<table><tbody id="filas">
 ${[1, 2, 3].map((n) => `<tr><td>Venta ${n}</td><td><a data-fila-ver id="ver-${n}" href="/detalle?id=${n}">Ver</a> <button type="button" class="eliminar" id="eliminar-${n}">Eliminar</button></td></tr>`).join('')}
 </tbody></table>
 <details><summary id="det-resumen">Anular anticipo</summary><label>Motivo <textarea id="det-motivo"></textarea></label></details>
-<script type="application/json" id="erp-recorridos">${json([elegir(1), PLEGADO, PANTALLA_PLEGADA])}</script>${scripts}
+<div id="docs">${[1, 2].map((n) => `<div class="doc-item"><span>Documento ${n}</span><details><summary data-doc-mas id="mas-${n}">Más acciones</summary><button type="button" data-doc-regenerar id="regenerar-${n}">Regenerar</button></details></div>`).join('')}</div>
+<section><div class="barra"><button type="button" data-copia id="copia-1">Nuevo</button></div><p>Formulario</p><div class="pie"><button type="button" data-copia id="copia-2">Nuevo</button></div></section>
+<script type="application/json" id="erp-recorridos">${json([elegir(1), PLEGADO, PANTALLA_PLEGADA, TARJETAS, COPIAS])}</script>${scripts}
 <script>document.querySelectorAll('.eliminar').forEach(function (b) { b.addEventListener('click', function () { window.__eliminado = b.id; }); });</script></body></html>`;
 const detalleVenta = (conAnular) => `${cabeza}<p>Detalle de la venta</p>${conAnular ? '<button type="button" id="detalle-anular">Anular</button>' : ''}
 <script type="application/json" id="erp-recorridos">${json([elegir(2)])}</script>${scripts}</body></html>`;
@@ -491,6 +503,31 @@ test('lo que está dentro de un bloque plegado no se señala hasta que el usuari
     await page.locator('#det-resumen').click();
     await expect(page.locator('#det-motivo')).toHaveClass(/driver-active-element/);
     await expect(globo(page).locator('.driver-popover-title')).toHaveText('El motivo');
+});
+
+test('en una lista de tarjetas también deja elegir, y lo plegado de las otras tarjetas no se señala', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/elegir`);
+    await iniciar(page, 'tarjetas');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await expect(page.locator('#docs')).toHaveClass(/driver-active-element/);
+    await expect(page.locator('#docs [data-erp-recorrido-opcion]')).toHaveCount(2);
+    await page.locator('#mas-2').click();
+    await expect(page.locator('#regenerar-2')).toHaveClass(/driver-active-element/);
+});
+
+test('el mismo botón arriba y abajo no es una lista: señala el primero, sin elegir', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/elegir`);
+    await iniciar(page, 'copias');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await expect(page.locator('#copia-1')).toHaveClass(/driver-active-element/);
+    await expect(page.locator('[data-erp-recorrido-opcion]')).toHaveCount(0);
+    await expect(globo(page).locator('.erp-recorrido__eleccion')).toHaveCount(0);
 });
 
 test('Esc con el cursor en un campo de la ventana cierra el recorrido y deja la ventana con lo escrito', async ({ page }) => {

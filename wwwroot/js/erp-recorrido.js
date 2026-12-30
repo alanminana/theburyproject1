@@ -97,16 +97,40 @@
 
     var FILA = 'tr, li, article, [role="row"]';
 
+    function ancestroComun(elementos) {
+        var c = elementos[0].parentElement;
+        while (c && !elementos.every(function (e) { return c.contains(e); })) c = c.parentElement;
+        return c;
+    }
+
+    function distintos(lista) {
+        return lista.every(function (x, i) { return x && lista.indexOf(x) === i; });
+    }
+
     /**
-     * Lo que hay que tocar está en varias filas de una lista (Ver, Editar, Anular…): el bloque que las contiene a todas, para resaltarlo y dejar
-     * elegir la fila. Solo si cada una está en su propia fila y el bloque no es la página entera; si no, se señala la primera, como siempre.
+     * Lo que hay que tocar está en varias filas de una lista (Ver, Editar, Más acciones…): el bloque que las contiene a todas, para resaltarlo y
+     * dejar elegir la fila. Cada una tiene que estar en su propia fila: un tr, li, article o role="row", o, en una lista de tarjetas, su propio
+     * hijo del bloque común, todos de la misma etiqueta y la misma primera clase (div.doc-op-item, a.card). El bloque no puede ser la página
+     * entera. Si no, se señala la primera, como siempre: dos copias sueltas de un botón (arriba y abajo) no son una lista.
      */
     function contenedorDeFilas(opciones) {
         if (opciones.length < 2) return null;
         var filas = opciones.map(function (o) { return o.closest(FILA); });
-        if (filas.some(function (f, i) { return !f || filas.indexOf(f) !== i; })) return null;
-        var c = filas[0].parentElement;
-        while (c && !filas.every(function (f) { return c.contains(f); })) c = c.parentElement;
+        var c;
+        if (distintos(filas)) {
+            c = ancestroComun(filas);
+        } else {
+            c = ancestroComun(opciones);
+            if (!c || opciones.indexOf(c) >= 0) return null;
+            var items = opciones.map(function (o) {
+                var e = o;
+                while (e && e.parentElement !== c) e = e.parentElement;
+                return e;
+            });
+            var clase = function (e) { return (e.className && typeof e.className === 'string' ? e.className.trim().split(/\s+/)[0] : '') || ''; };
+            if (!distintos(items) || !clase(items[0])
+                || !items.every(function (e) { return e.tagName === items[0].tagName && clase(e) === clase(items[0]); })) return null;
+        }
         if (!c || c === document.body || c === raiz || c.matches('main, [role="main"]')) return null;
         return c;
     }
