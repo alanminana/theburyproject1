@@ -81,8 +81,15 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
                     await page.waitForFunction((p) => {
                         const pop = document.querySelector('.driver-popover');
                         const t = pop && pop.querySelector('.driver-popover-title');
-                        return !!t && pop.getBoundingClientRect().width > 0 && t.textContent.trim() !== '' && t.textContent !== p;
+                        // El aviso «No encuentro…» lleva el título del recorrido, que puede ser el mismo de la presentación.
+                        return !!t && pop.getBoundingClientRect().width > 0 && t.textContent.trim() !== ''
+                            && (t.textContent !== p || /No encuentro/.test(pop.textContent));
                     }, previo, { timeout: 12_000 });
+                    // Mientras el motor espera el elemento del paso, el globo está ocupado (aria-busy): llega el elemento o el aviso de que falta.
+                    await page.waitForFunction(() => {
+                        const pop = document.querySelector('.driver-popover');
+                        return !!pop && pop.getAttribute('aria-busy') !== 'true' && !pop.classList.contains('driver-popover-waiting');
+                    }, null, { timeout: 12_000 });
                 } catch {
                     resultado.estado = 'sin-globo';
                     resultado.detalle = `después de «${previo}» no apareció el paso siguiente`;
