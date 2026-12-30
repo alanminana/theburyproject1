@@ -194,13 +194,14 @@ public class AyudaCatalogoTests
         var marcado = File.ReadAllText(Ruta("Views/Catalogo/_AyudaInventario.cshtml"));
         var pestanas = Regex.Matches(marcado, "new\\(\"(?<clave>[a-z0-9-]+)\", \"(?<etiqueta>[^\"]+)\", \"(?<grupo>[^\"]+)\"\\)")
             .Select(m => new PestanaAyuda(m.Groups["clave"].Value, m.Groups["etiqueta"].Value, m.Groups["grupo"].Value)).ToList();
-        Assert.Equal(12, pestanas.Count);
+        Assert.Equal(13, pestanas.Count);
         Assert.Equal(["Productos", "Stock", "Precios"], pestanas.Select(p => p.Grupo).Distinct());
 
         // Un vendedor solo consulta: ve cómo buscar, no cómo cargar, ajustar el stock, atender alertas ni aumentar precios.
         Assert.Equal(["buscar-un-producto"], CatalogoAyuda.GuiasDelDialogo(Usuario("productos.view"), pestanas).Select(x => x.Guia.Clave));
-        // Un repositor ajusta el stock y atiende alertas, pero no carga productos ni cambia precios.
-        Assert.Equal(["buscar-un-producto", "ajustar-stock", "alertas-de-stock"],
+        // Un repositor ajusta el stock y atiende alertas, pero no carga productos ni cambia precios. Ve la guía de planillas porque puede
+        // subir el stock contado con una.
+        Assert.Equal(["buscar-un-producto", "planillas-importar-exportar", "ajustar-stock", "alertas-de-stock"],
             CatalogoAyuda.GuiasDelDialogo(Usuario("productos.view", "movimientos.view", "movimientos.create", "stock.viewalerts"), pestanas).Select(x => x.Guia.Clave));
         Assert.Single(CatalogoAyuda.RecorridosDePantalla(Usuario("productos.view"), "Catalogo", "Index"));
         Assert.Empty(CatalogoAyuda.RecorridosDePantalla(Usuario("movimientos.view"), "Catalogo", "Index"));

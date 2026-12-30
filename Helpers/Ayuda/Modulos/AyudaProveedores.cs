@@ -52,9 +52,21 @@ namespace TheBuryProject.Helpers.Ayuda
         public static readonly ModuloAyuda Modulo = new(Clave, "Proveedores y compras", "local_shipping",
             "Cómo cargar un proveedor, hacerle una orden de compra, recibir la mercadería, registrar sus facturas, pagarle y saber de dónde salió la plata.");
 
-        // Los tres empiezan en un listado sin id: la ficha de la orden y el pago necesitan saber de qué orden o de qué factura se trata.
+        // Todos empiezan en un listado sin id: la ficha de la orden y el pago necesitan saber de qué orden o de qué factura se trata.
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
         [
+            new("proveedores-cargar", "Cargar un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
+                ["Views/Proveedor/Index_tw.cshtml", "Views/Proveedor/_ProveedorModales.cshtml", "Views/Proveedor/_ProveedorFormFields.cshtml"],
+                [
+                    new(Ancla("proveedores-nuevo"), "Nuevo proveedor", "Tocá «Nuevo proveedor». Se abre un panel con sus datos.", AccionPaso.Tocar),
+                    new(Ancla("proveedores-datos"), "Los datos principales",
+                        "Escribí la «Razón social» y el «CUIT», que son obligatorios: el CUIT va con sus 11 dígitos, sin guiones. Si los tenés, sumá el teléfono y el email.",
+                        AccionPaso.Completar),
+                    new(Ancla("proveedores-mas-datos"), "Lo demás, si querés",
+                        "«Dirección», «Qué le compramos» y «Más datos y notas» se abren tocándolos. Son opcionales y los podés completar después."),
+                    new(Ancla("proveedores-guardar-nuevo"), "Guardar",
+                        "Cuando esté todo, tocá «Guardar proveedor». El recorrido termina acá: guardás vos.")
+                ]),
             new("orden-de-compra", "Hacer una orden de compra", Introduccion, OrdenCompraIndex, [ComprasVer],
                 ["Views/OrdenCompra/Index_tw.cshtml", "Views/OrdenCompra/Create_tw.cshtml"],
                 [
@@ -129,7 +141,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 [ProveedoresVer, ProveedoresCrear, ProveedoresEditar],
                 [ProveedorIndex, ProveedorDetails],
                 "~/Views/Ayuda/Guias/Proveedores/_CargarUnProveedor.cshtml",
-                null,
+                "proveedores-cargar",
                 [new("proveedores/cargar-un-proveedor/listado", "Pantalla Proveedores, con el buscador, el botón para cargar uno nuevo y la lista")],
                 ["docs/cierre-final/decisiones-cierre-integral.md (Q-41: D7 y D11)", "Services/ProveedorService.cs", "Controllers/ProveedorController.cs"]),
             new("orden-de-compra", Clave, "Hacer una orden de compra y seguirla",

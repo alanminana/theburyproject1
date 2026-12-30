@@ -28,7 +28,7 @@ en `e2e-ayuda/capturas.spec.js` no cambian).
 | `listas-de-precios` | Crear y usar una lista de precios | `_ListasDePrecios` | `precios.create`, `precios.update`, `precios.delete`, `precios.apply` | `ListaPrecio/Index`, `Crear`, `Editar`, `Precios`, `FijarPrecio` | `inventario-crear-lista` |
 | `que-precio-se-cobra` | Qué precio cobra el sistema | `_QuePrecioSeCobra` | `precios.view` | `Catalogo/Index`, `ListaPrecio/Index`, `Precios`, `FijarPrecio`, `CambiosPrecios/Index` | — |
 | `cambios-por-lotes` | Cambiar precios por lotes | `_CambiosPorLotes` | `precios.simulate`, `precios.approve`, `precios.apply`, `precios.revert` | `CambiosPrecios/Index`, `Simular`, `Preview`, `Autorizar`, `Aplicar`, `Revertir` | `inventario-simular-lote` |
-| `precios-en-dolares` | Precios en dólares de cada producto | `_PreciosEnDolares` | `precios.apply`, `configuracion.update` | `PreciosDolares/Index`, `PreciosDolares/Producto` | — |
+| `precios-dolares-por-producto` | Precios en dólares de cada producto | `_PreciosDolaresPorProducto` | `precios.apply`, `configuracion.update` | `PreciosDolares/Index`, `PreciosDolares/Producto` | — |
 
 ### Modificadas
 
@@ -58,7 +58,7 @@ Criterios:
 
 `Views/Catalogo/_AyudaInventario.cshtml` (`ayuda-inventario`): 12 guías → lista «¿Qué querés hacer?» con los grupos «Productos» (buscar,
 cargar, cambiar el precio, unidades, categorías y marcas, Mercado Libre), «Stock» (ajustar, alertas) y «Precios» (aumentar, listas, qué precio
-se cobra, lotes). `precios-en-dolares` no está en el diálogo: sale en la ayuda general de sus dos pantallas (`_AyudaGeneral`, por pantalla).
+se cobra, lotes). `precios-dolares-por-producto` no está en el diálogo: sale en la ayuda general de sus dos pantallas (`_AyudaGeneral`, por pantalla).
 
 Incluido en `Catalogo/Index` (ya estaba), `CambiosPrecios/Index` (en lugar de la ayuda vieja), `CambiosPrecios/Simular`,
 `CambiosPrecios/Preview`, `Producto/Unidades` y `Producto/Inventario` (`FichaInventario.cshtml`). Ninguna tenía otro `dialog[data-erp-ayuda]`.
@@ -169,7 +169,7 @@ ayuda vieja (`_ListaPrecioAyuda`) por los campos y el simulador; «Lo básico» 
 | Crear, editar o dar de baja una lista de precios: «Nueva lista», «Editar», «Dar de baja…» (conserva los precios) | `ListaPrecio/*` | `precios.create` / `update` / `delete` | listas-de-precios (también en «Lo básico» de la ayuda vieja) | `inventario-crear-lista` (hasta «Crear lista», sin tocarla) | P-cat | «Los campos» y «Simulador» siguen con texto propio: decidir (notas) |
 | Fijar el precio de un producto en una lista: «Precios» → «Buscar» → «Fijar precio»; «Historial» → «Exportar Excel» | `ListaPrecio/Precios`, `FijarPrecio`, `CambiosPrecios/Historial` | `precios.view` / `precios.apply`; historial: `precios.history` | listas-de-precios; qué precio se cobra: que-precio-se-cobra | No requiere: uno o dos pasos evidentes | P-cat | — («Planilla de la lista», en la guía común de planillas) |
 | Cambiar precios por lotes: «Nueva simulación» → «Simular» → «Autorizar» («Aprobar lote» o «Rechazar lote») → «Aplicar precios» → «Revertir»; «Cancelar lote» | `CambiosPrecios/*` | `precios.simulate` / `approve` / `apply` / `revert` | cambios-por-lotes | `inventario-simular-lote` (hasta «Simular», sin tocarlo) | P-cat | — (U-19 y U-20, aparte) |
-| Cargar precios en dólares por producto: «Ir a Precios en dólares» o «Ver precios por producto» → «Editar» → «Guardar precios base»; el botón «Guardar» de cada lista y de «Envío y armado» | `PreciosDolares/*` | `precios.view` / `precios.apply`; servicios: `configuracion.update` | precios-en-dolares | No requiere: uno o dos pasos evidentes | P-cat | — (U-22, aparte) |
+| Cargar precios en dólares por producto: «Ir a Precios en dólares» o «Ver precios por producto» → «Editar» → «Guardar precios base»; el botón «Guardar» de cada lista y de «Envío y armado» | `PreciosDolares/*` | `precios.view` / `precios.apply`; servicios: `configuracion.update` | precios-dolares-por-producto | No requiere: uno o dos pasos evidentes | P-cat | — (U-22, aparte) |
 
 ### Resumen por módulo (fila nueva)
 
