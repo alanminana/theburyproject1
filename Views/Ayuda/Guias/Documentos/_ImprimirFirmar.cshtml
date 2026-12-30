@@ -1,0 +1,47 @@
+@* Guía «Imprimir y firmar los documentos de una operación» (CatalogoAyuda: documentos-imprimir-firmar). Única fuente del texto. Describe
+   Views/Shared/Components/DocumentosOperacion/Default.cshtml y ViewComponents/DocumentosOperacionViewComponent.cs (se ve con documentos.view;
+   «Imprimir …»/«Ver juntos (…)» del conjunto, «Reimprimir juntos» con documentos.reprint, «Presupuesto» y «Generar pendientes» con
+   documentos.generate; «Más acciones» no aparece en el modo compacto del cobro de cuota), la sección plegable «Documentos» de
+   Views/Venta/Details_tw.cshtml:930-940 (se abre sola si falta firmar), Views/Credito/Details_tw.cshtml:537, Views/Cotizacion/Detalles_tw.cshtml:446-455,
+   wwwroot/js/documentos-firma.js (firma dibujada opcional) y DocumentoService.FirmarAsync (un rol por vez; «Firmado» cuando firmaron todos los
+   roles pedidos) y ObtenerBloqueantesDeFirmaAsync (una regla puede exigir la firma para seguir). No usa importes. *@
+<p class="lp-lead">Cada venta, crédito, cobro y cotización muestra sus documentos en la parte <strong>«Documentos»</strong>. Desde ahí los imprimís para el cliente y anotás que los firmó.</p>
+
+<h3>Imprimir</h3>
+<ol class="lp-pasos">
+    <li>Abrí la venta, el crédito o la cotización y abrí la parte <strong>«Documentos»</strong>. Si algo falta firmar, al lado dice <strong>«Falta firmar»</strong> y ya aparece abierta.</li>
+    <li>Para imprimir todo junto, tocá el botón de arriba que empieza con «Imprimir» y sigue con el nombre del conjunto, o <strong>«Ver juntos»</strong>. Se abre un solo documento en otra pestaña; desde ahí lo mandás a la impresora.</li>
+    <li>Para uno solo, usá <strong>«Ver»</strong> o <strong>«Imprimir»</strong> en su renglón. <strong>«Imprimir»</strong> queda anotado como reimpresión.</li>
+</ol>
+
+<h3>Anotar la firma</h3>
+<ol class="lp-pasos">
+    <li>Cuando la persona firmó el papel, en el renglón del documento abrí <strong>«Más acciones»</strong>.</li>
+    <li>En el desplegable, elegí el rol de quien firma. Solo aparecen los roles que todavía faltan.</li>
+    <li>Escribí su nombre en <strong>«Nombre de quien firma (opcional)»</strong>. Si lo dejás vacío, queda tu usuario.</li>
+    <li>Si querés, la persona dibuja su firma en el recuadro, con el dedo o el mouse. <strong>«Limpiar firma»</strong> la borra para empezar de nuevo.</li>
+    <li>Tocá <strong>«Registrar firma»</strong>. Aparece «Firma registrada.».</li>
+    <li>Si el documento pide más de una firma, repetí con el rol que falta. Cuando están todas, el documento pasa a <strong>«Firmado»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Una firma registrada no se puede quitar.</strong> Antes de tocar <strong>«Registrar firma»</strong>, revisá que sea el documento y el rol correctos.</span>
+</p>
+
+<h3>Si falta un documento</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>«Generar pendientes»</strong> emite los documentos que le falten a la operación. No repite los que ya están.</li>
+    <li>En una venta a crédito, <strong>«Presupuesto»</strong> emite el presupuesto del crédito.</li>
+</ul>
+
+<p class="lp-nota">Después de cobrar una cuota, el recibo aparece en la misma pantalla del cobro, para verlo o imprimirlo.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«Esta operación todavía no tiene documentos emitidos.»: tocá <strong>«Generar pendientes»</strong>, si tu rol puede.</li>
+    <li>«Hay documentos pendientes de firma que deben firmarse antes de continuar: ….»: hay una regla que pide la firma antes de seguir con la venta. Registrá la firma y volvé a intentar.</li>
+    <li>«No hay una regla activa que genere el presupuesto. Configurala en Documentos → Reglas.»: falta configurar el presupuesto. Avisale a quien administra los documentos.</li>
+    <li>En lugar de los botones dice <strong>«Restringido»</strong>: el documento tiene descuentos comerciales y tu rol no tiene el permiso «Aplicar descuentos».</li>
+    <li>No ves <strong>«Más acciones»</strong>: tu rol no puede firmar, o el documento no necesita ninguna acción.</li>
+</ul>

@@ -157,7 +157,7 @@
                 <legend class="cierre-moneda__titulo">Efectivo en pesos</legend>
                 <p class="cierre-moneda__esperado">Esperado: <strong class="num">$@Model.MontoEsperadoSistema.ToString("N2")</strong></p>
                 <div class="cierre-moneda__fila">
-                    <div>
+                    <div data-ayuda-ancla="caja-cerrar-contado">
                         <label asp-for="EfectivoContado" class="label">Efectivo real contado <span class="req">*</span></label>
                         <div class="field-money">
                             <span class="cur" aria-hidden="true">$</span>
@@ -200,7 +200,7 @@
             @* ── Dólares billete ── *@
             @if (conDolares)
             {
-                <fieldset class="cierre-moneda" data-cierre-moneda="USD" data-caja-arqueo-dolares>
+                <fieldset class="cierre-moneda" data-cierre-moneda="USD" data-caja-arqueo-dolares data-ayuda-ancla="caja-cerrar-dolares">
                     <legend class="cierre-moneda__titulo">Dólares billete</legend>
                     <p class="cierre-moneda__esperado">
                         Esperado: <strong class="num">@Usd(dolares.Esperado)</strong>
@@ -212,7 +212,7 @@
             else
             {
                 @* L6: sin dólares en el turno no se exige el arqueo, pero si aparecen billetes se declaran: quedan como sobrante y se justifican. *@
-                <details class="cierre-moneda cierre-moneda--opcional" data-cierre-moneda="USD" data-caja-dolares-encontrados open="@usdEnviado">
+                <details class="cierre-moneda cierre-moneda--opcional" data-cierre-moneda="USD" data-caja-dolares-encontrados data-ayuda-ancla="caja-cerrar-dolares" open="@usdEnviado">
                     <summary class="cierre-moneda__titulo">¿Hay dólares billete en la caja?</summary>
                     <p class="cierre-moneda__esperado">El turno no tuvo dólares: esperado <strong class="num">@Usd(0m)</strong>. Si contaste billetes, declaralos acá; quedan como sobrante en dólares y hay que justificarlo.</p>
                     @{ await ArqueoDolares(0m, obligatorio: false); }
@@ -220,7 +220,7 @@
             }
         </div>
 
-        <div class="caja-cerrar-notes-grid" style="margin-top:1rem">
+        <div class="caja-cerrar-notes-grid" data-ayuda-ancla="caja-cerrar-notas" style="margin-top:1rem">
             <div>
                 <label asp-for="DetalleArqueo" class="label">Detalle del arqueo <span class="muted-2 font-normal">(desglose de billetes, opcional)</span></label>
                 <textarea asp-for="DetalleArqueo" rows="2" placeholder="Ej. 10 x $1000, 5 x $500..." class="field"></textarea>
@@ -232,7 +232,7 @@
         </div>
 
         @* Barra de acción fija al pie: el aviso irreversible y el botón siempre a la vista, sin desplazarse hasta el final. *@
-        <div class="cierre-acciones">
+        <div class="cierre-acciones" data-ayuda-ancla="caja-cerrar-acciones">
             <p class="cierre-acciones__aviso">
                 <span class="material-symbols-outlined" aria-hidden="true">warning</span>
                 <span><strong>El cierre es irreversible<span class="cierre-acciones__detalle">:</span></strong><span class="cierre-acciones__detalle"> no se podrán agregar ni editar movimientos</span>.</span>
@@ -246,6 +246,8 @@
     @* Formulario vacío de la calculadora por denominación (atributo form de sus campos): no se envía. *@
     <form id="form-conteo-cierre" data-conteo-formulario hidden></form>
 </div>
+
+<partial name="_AyudaCaja" />
 
 @section Styles {
     <partial name="_CajaModuleStyles" />

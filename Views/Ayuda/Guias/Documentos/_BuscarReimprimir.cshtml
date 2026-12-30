@@ -1,0 +1,34 @@
+@* Guía «Buscar y reimprimir un documento» (CatalogoAyuda: documentos-buscar-reimprimir). Única fuente del texto. Describe
+   Views/Documento/Index.cshtml (vistas «Todos», «Pendientes de firma», «Finalizados» = Generado y Firmado, «Anulados» = Cancelado y Reemplazado;
+   «Número o cliente», «Más filtros» plegado en el celular, «Estado» solo en las vistas con más de un estado; «Ver», «Imprimir» con
+   documentos.reprint, «Restringido» sin ventas.discount), Helpers/DocumentoGeneradoUi.cs (nombres de los estados) y
+   Controllers/DocumentoController.cs (Ver no cuenta; Reimprimir abre el mismo PDF y suma una reimpresión con auditoría,
+   DocumentoService.ReimprimirAsync). Solo consulta. No usa importes. *@
+<p class="lp-lead">Todo documento que emite el ERP queda guardado: presupuestos, contratos, pagarés, recibos y los demás que se configuren. En <strong>«Documentos emitidos»</strong> lo buscás y lo volvés a imprimir.</p>
+
+<ol class="lp-pasos">
+    <li>Entrá a <strong>«Documentos»</strong> en el menú.</li>
+    <li>Arriba elegí qué mirar: <strong>«Todos»</strong>, <strong>«Pendientes de firma»</strong>, <strong>«Finalizados»</strong> o <strong>«Anulados»</strong>. Al lado de cada uno se ve cuántos hay.</li>
+    <li>Para buscar uno, escribí el número o el nombre del cliente en <strong>«Número o cliente»</strong> y tocá <strong>«Filtrar»</strong>. Con <strong>«Más filtros»</strong> también podés elegir el <strong>«Tipo»</strong> y las fechas <strong>«Desde»</strong> y <strong>«Hasta»</strong>. <strong>«Limpiar»</strong> borra la búsqueda.</li>
+    <li>En la fila del documento, tocá <strong>«Ver»</strong> para mirarlo. Se abre en otra pestaña.</li>
+    <li>Para darle una copia al cliente, tocá <strong>«Imprimir»</strong>. Se abre en otra pestaña y desde ahí lo mandás a la impresora.</li>
+</ol>
+
+<p class="lp-nota"><strong>«Ver»</strong> e <strong>«Imprimir»</strong> abren el mismo documento. La diferencia es que <strong>«Imprimir»</strong> queda anotado como una reimpresión, con quién la hizo.</p>
+<p class="lp-nota">La columna <strong>«Operación»</strong> te lleva a la venta, la cotización, el pago o el crédito del documento, si tu rol puede verlos.</p>
+
+<h3>Qué quiere decir cada estado</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>«Generado»</strong>: emitido y vigente.</li>
+    <li><strong>«Pendiente de firma»</strong>: emitido, falta registrar una firma.</li>
+    <li><strong>«Firmado»</strong>: tiene todas las firmas que pide.</li>
+    <li><strong>«Cancelado»</strong>: se dejó sin efecto. No se borra.</li>
+    <li><strong>«Reemplazado»</strong>: se regeneró y lo reemplaza uno nuevo, con otro número.</li>
+</ul>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«No hay documentos para los filtros elegidos.»: probá con menos filtros o tocá <strong>«Limpiar»</strong>.</li>
+    <li>En lugar de los botones dice <strong>«Restringido»</strong>: el documento tiene descuentos comerciales y tu rol no tiene el permiso «Aplicar descuentos».</li>
+    <li>No ves <strong>«Imprimir»</strong>: tu rol no tiene el permiso de reimprimir documentos.</li>
+</ul>

@@ -1,0 +1,26 @@
+@* Guía «Cerrar un turno que quedó abierto del día anterior» (CatalogoAyuda: caja-turno-vencido). Única fuente del texto. Describe el aviso de
+   Views/Caja/Index_tw.cshtml:92-102 (enlace «Ver turnos vencidos» a #cajas-abiertas), el chip «Vencida» de la tarjeta (sin «Movimiento»), el chip
+   «Turno vencido» y el aviso de Views/Caja/DetallesApertura_tw.cshtml:59-66, CajaService.EsAperturaVencida (fecha comercial de la apertura anterior a
+   hoy) y CajaService.MensajeCajaVencida. El cierre es el mismo de caja-cerrar: la justificación se exige solo si hay diferencia. Mientras el
+   turno siga abierto, esa caja no se puede volver a abrir (una apertura activa por caja). No usa importes. *@
+<p class="lp-lead">Si una caja no se cerró al terminar el día, al día siguiente su turno figura vencido. Hasta cerrarlo, esa caja no sirve para vender, cobrar cuotas ni registrar movimientos.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Cajas»</strong>, el aviso de arriba dice que hay una caja abierta desde el día anterior. Tocá <strong>«Ver turnos vencidos»</strong>.</li>
+    <li>La tarjeta de esa caja dice <strong>«Vencida»</strong>. Tocá <strong>«Cerrar caja»</strong>.</li>
+    <li>Cerrala como cualquier turno: contá el efectivo, escribilo y, si hay diferencia, justificala. Revisá y confirmá.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>El cierre es irreversible.</strong> Contá el efectivo que hay hoy en la caja: es lo que queda registrado como cierre de ese turno.</span>
+</p>
+
+<p class="lp-nota">Para cerrar el turno vencido hace falta el permiso de cerrar cajas y estar habilitado en esa caja. Si no lo tenés, avisale a quien administra las cajas.</p>
+<p class="lp-nota">Un turno vencido no te impide abrir otra caja hoy, pero esa misma caja recién se puede volver a abrir después de cerrarlo.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«La caja quedó abierta desde el día anterior. Debés cerrarla (arqueo y justificación) antes de poder operar.»: intentaste vender o cobrar con el turno vencido. Cerralo primero.</li>
+    <li>No ves <strong>«Cerrar caja»</strong> en la tarjeta: tu rol no puede cerrar cajas.</li>
+</ul>

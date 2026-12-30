@@ -1,0 +1,21 @@
+@* Guía «Eliminar un ticket» (CatalogoAyuda: tickets-eliminar). Única fuente del texto. Describe «Eliminar» de la fila
+   (Views/Ticket/Index_tw.cshtml:325-336), del detalle (Details_tw.cshtml:106-116) y de la barra de selección (data-ticket-bulk-delete), todos
+   con tickets.delete, y la confirmación global (Views/Shared/_ConfirmModal.cshtml, mensaje de wwwroot/js/ticket-module.js:230-231).
+   TicketController.Eliminar y TicketService: baja lógica, sin pantalla para recuperar. Por defecto solo SuperAdmin y Administrador tienen
+   tickets.delete (seeder). Destructiva: sin recorrido. No usa importes. *@
+<p class="lp-lead">Eliminar saca un ticket de la lista, por ejemplo uno repetido o cargado por error. Si el problema se arregló, mejor resolvelo, y si ya no hace falta, cancelalo: así queda el registro.</p>
+
+<ol class="lp-pasos">
+    <li>Tocá tu nombre, arriba a la derecha, elegí <strong>«Tickets»</strong> y buscá el ticket.</li>
+    <li>En su fila, tocá <strong>«Eliminar»</strong> (el tacho). En la página del ticket, <strong>«Eliminar»</strong> está arriba.</li>
+    <li>El sistema te pregunta si querés eliminarlo y te muestra el número y el título. Revisalos.</li>
+    <li>Tocá <strong>«Confirmar»</strong> para eliminarlo o <strong>«Cancelar»</strong> para dejarlo como está.</li>
+</ol>
+<p class="lp-nota">Para eliminar varios juntos, tildá la casilla de cada uno y tocá <strong>«Eliminar»</strong> en la barra que aparece arriba.</p>
+<p class="lp-aviso"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span>Un ticket eliminado desaparece de la lista y no se puede recuperar desde el ERP.</span></p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«Seleccioná al menos un ticket para eliminar.»: tildá la casilla del ticket antes de tocar <strong>«Eliminar»</strong> en la barra.</li>
+    <li>No ves <strong>«Eliminar»</strong>: tu rol no puede eliminar tickets. Pedíselo a quien administra los usuarios.</li>
+</ul>

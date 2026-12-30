@@ -151,8 +151,11 @@ namespace TheBuryProject.Helpers.Ayuda
         [
             new(ModuloGeneral, "Para empezar", "flag",
                 "Lo básico para moverte por el sistema: el menú, la ayuda, el manual para imprimir y qué hacer si no ves algo."),
+            AyudaTablero.Modulo,
             new("ventas", "Ventas", "point_of_sale",
                 "Cómo preparar una venta, cobrarla y facturarla, y cómo pasar de una cotización a una venta."),
+            AyudaCaja.Modulo,
+            AyudaDocumentos.Modulo,
             new("moneda", "Dólar", "currency_exchange",
                 "Qué cotización del dólar usa el ERP, cómo se actualiza y qué cambia según la moneda en que mirás los importes."),
             new("proveedores", "Proveedores y compras", "local_shipping",
@@ -244,7 +247,9 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#btn-ayuda", "Ayuda de esta pantalla",
                         "Volvé a «¿Cómo funciona?» cuando quieras repasar algo o buscar otra guía.")
                 ]),
-            .. AyudaSeguridad.Recorridos
+            .. AyudaSeguridad.Recorridos,
+            .. AyudaCaja.Recorridos,
+            .. AyudaTablero.Recorridos
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
@@ -287,9 +292,9 @@ namespace TheBuryProject.Helpers.Ayuda
                 null,
                 [],
                 ["docs/numeracion-cotizacion-venta.md", "docs/cierre-final/aceptacion-propietario.md (F-4)"]),
-            new("tres-monedas", "moneda", "Las tres monedas de una operación",
-                "La moneda en que ves los importes, la moneda en que se pactó la operación y la moneda que entró a la caja.",
-                ["dolar", "pesos", "usd", "ars", "moneda", "visualizacion", "equivalente", "pactar", "cobrada", "comercial"],
+            new("tres-monedas", "moneda", "Las monedas de una operación",
+                "La moneda en que se pactó la operación, la que entró a la caja y el equivalente en dólares de referencia.",
+                ["dolar", "pesos", "usd", "ars", "moneda", "equivalente", "pactar", "cobrada", "comercial"],
                 [MonedaVer, VentasVer],
                 [MonedaIndex, VentaCreate, VentaEdit],
                 "~/Views/Ayuda/Guias/Moneda/_TresMonedas.cshtml",
@@ -372,7 +377,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 "Cuándo aparece una alerta, qué son las críticas y qué hacer con cada una: reponer, generar una orden de compra o resolverla.",
                 ["alerta", "alertas", "stock minimo", "stock bajo", "critica", "agotado", "reponer", "resolver", "ignorar", "en proceso"],
                 [AlertasVer],
-                [CatalogoIndex, AlertaStockIndex],
+                [CatalogoIndex, AlertaStockIndex, DashboardIndex],
                 "~/Views/Ayuda/Guias/Inventario/_AlertasDeStock.cshtml",
                 null,
                 [new("inventario/alertas-de-stock/listado", "Pestaña Alertas de Inventario, con las alertas pendientes y su prioridad")],
@@ -386,7 +391,10 @@ namespace TheBuryProject.Helpers.Ayuda
                 null,
                 [],
                 ["docs/ux-ui/modulos/catalogo/plan.md (S-10)", "wwwroot/js/precio-aumento-modal.js", "Services/PrecioService.cs"]),
-            .. AyudaSeguridad.Guias
+            .. AyudaSeguridad.Guias,
+            .. AyudaCaja.Guias,
+            .. AyudaDocumentos.Guias,
+            .. AyudaTablero.Guias
         ];
 
         public static ModuloAyuda? Modulo(string? clave) =>

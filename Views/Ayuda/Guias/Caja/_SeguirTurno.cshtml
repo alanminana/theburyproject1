@@ -1,0 +1,43 @@
+@* Guía «Seguir el turno de caja» (CatalogoAyuda: caja-seguir-turno). Única fuente del texto. Describe Views/Caja/DetallesApertura_tw.cshtml
+   (chip de estado, «Imprimir», «Nuevo movimiento», «Cerrar caja»), Views/Caja/_ConciliacionCards.cshtml, Views/Caja/_ConciliacionTabs.cshtml y
+   sus cinco pestañas (_ConciliacionResumenTab, _ConciliacionVentasTab, _ConciliacionMovimientosTab, _ConciliacionConciliacionTab,
+   _ConciliacionAuditoriaTab), Views/Caja/_ConteoDenominaciones.cshtml (calculadora que no se guarda) y wwwroot/js/caja-conciliacion.js
+   («Imprimir» llama a la impresión del navegador; al imprimir se muestran todas las pestañas, wwwroot/css/caja-module.css:724-737).
+   Solo consulta. No usa importes. *@
+<p class="lp-lead">El turno muestra todo lo que pasó en la caja desde que se abrió: lo vendido, lo cobrado, los movimientos y cuánto efectivo debería haber.</p>
+
+<ol class="lp-pasos">
+    <li>Entrá a <strong>«Cajas»</strong>. En la tarjeta de la caja abierta, tocá <strong>«Ver turno»</strong>.</li>
+    <li>Arriba están los números del turno. El más importante es <strong>«Caja esperada»</strong>: el efectivo que debería haber en la caja ahora.</li>
+    <li>Abajo, tocá una pestaña para ver el detalle: <strong>«Resumen»</strong>, <strong>«Ventas»</strong>, <strong>«Movimientos»</strong>, <strong>«Conciliación»</strong> o <strong>«Auditoría»</strong>.</li>
+</ol>
+
+<h3>Los números de arriba</h3>
+<div class="lp-tarjetas">
+    <article><h4>Caja esperada</h4><p>El efectivo que debería haber. Es lo que vas a comparar con lo que cuentes al cerrar.</p></article>
+    <article><h4>Vendido</h4><p>Lo vendido en el turno, cobrado o no. Incluye lo vendido a crédito.</p></article>
+    <article><h4>Cobrado</h4><p>Lo que ya se cobró, separado en efectivo y digital.</p></article>
+    <article><h4>Pendiente</h4><p>Lo vendido que todavía no se cobró.</p></article>
+    <article><h4>Cheques recibidos</h4><p>Aparece si se cobró con cheque. No es efectivo: no suma a la caja esperada.</p></article>
+    <article><h4>IVA a depositar</h4><p>Solo de las ventas facturadas.</p></article>
+</div>
+
+<h3>Las pestañas</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>«Resumen»</strong>: cuánto entró por cada medio de pago y los datos del turno: cuándo se abrió, quién es el responsable y la última actividad.</li>
+    <li><strong>«Ventas»</strong>: las ventas del turno. Podés filtrarlas por <strong>«Medio de pago»</strong>, <strong>«Estado»</strong>, <strong>«Impacta caja»</strong> o <strong>«Cliente»</strong>.</li>
+    <li><strong>«Movimientos»</strong>: cada ingreso y egreso, con quién lo hizo. Algunos tienen <strong>«Ver recibo (PDF)»</strong>.</li>
+    <li><strong>«Conciliación»</strong>: el detalle de cómo se llega a la caja esperada y una calculadora para contar billetes, <strong>«Conteo físico de efectivo»</strong>. Esa calculadora no guarda nada: sirve para contar antes del cierre.</li>
+    <li><strong>«Auditoría»</strong>: quién hizo qué en el turno, y cuándo.</li>
+</ul>
+
+<h3>Imprimir el turno</h3>
+<p>Tocá <strong>«Imprimir»</strong>, arriba. Se abre la ventana de impresión del navegador, con todas las pestañas una debajo de otra. Desde ahí también podés guardarlo como PDF.</p>
+
+<p class="lp-nota">Con el turno abierto, desde acá también están <strong>«Nuevo movimiento»</strong> y <strong>«Cerrar caja»</strong>, si tu rol puede usarlos.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>No ves <strong>«Nuevo movimiento»</strong>: no estás habilitado en esa caja, tu rol no puede registrar movimientos o el turno quedó abierto desde el día anterior.</li>
+    <li>Arriba dice <strong>«Turno vencido»</strong>: el turno es de un día anterior. Hay que cerrarlo antes de seguir trabajando.</li>
+</ul>

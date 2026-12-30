@@ -139,6 +139,9 @@ public class AyudaCatalogoTests
     [InlineData("Views/OrdenCompra/_AyudaOrdenCompra.cshtml", "proveedores", "OrdenCompra", "Details")]
     [InlineData("Views/Catalogo/_AyudaInventario.cshtml", "inventario", "Catalogo", "Index")]
     [InlineData("Views/Seguridad/_AyudaSeguridad.cshtml", "seguridad", "Seguridad", "Index")]
+    [InlineData("Views/Caja/_AyudaCaja.cshtml", "caja", "Caja", "Index")]
+    [InlineData("Views/Documento/_AyudaDocumentos.cshtml", "documentos", "Documento", "Index")]
+    [InlineData("Views/Ticket/_AyudaTickets.cshtml", "tablero", "Ticket", "Index")]
     public void ElDialogoDeUnaPantalla_MuestraLasGuiasDeSuModulo_SinTextoPropio(string dialogo, string modulo, string controlador, string accion)
     {
         var marcado = File.ReadAllText(Ruta(dialogo));

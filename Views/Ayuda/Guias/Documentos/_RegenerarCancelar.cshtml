@@ -1,0 +1,40 @@
+@* Guía «Regenerar o cancelar un documento» (CatalogoAyuda: documentos-regenerar-cancelar). Única fuente del texto. Describe «Más acciones» de
+   Views/Shared/Components/DocumentosOperacion/Default.cshtml:148-205 (Regenerar con documentos.generate; Cancelar con documentos.cancel; con un
+   documento Firmado, los dos exigen además documentos.regeneratesigned, L87-90, y regenerarlo pide la casilla «Está firmado: confirmo
+   reemplazarlo»), las confirmaciones de wwwroot/js/csp-actions.js y DocumentoService.CancelarAsync / RegenerarAsync (motivo de al menos 5
+   caracteres; el regenerado toma número nuevo, la plantilla y los datos actuales, y vuelve a pedir firma si la lleva; el original queda
+   «Reemplazado»; el cancelado queda como histórico). Los dos son irreversibles. No usa importes. *@
+<p class="lp-lead">Si un documento salió con un error, se regenera: el ERP emite uno nuevo y el anterior queda reemplazado. Si no tenía que existir, se cancela. <strong>Ninguna de las dos cosas se puede deshacer.</strong></p>
+
+<h3>Regenerar: corregir un documento</h3>
+<ol class="lp-pasos">
+    <li>Si el error está en un dato, por ejemplo la dirección del cliente, corregilo primero donde corresponde. El documento nuevo toma los datos como están en ese momento.</li>
+    <li>En la parte <strong>«Documentos»</strong> de la operación, abrí <strong>«Más acciones»</strong> en el renglón del documento.</li>
+    <li>Escribí por qué en <strong>«Motivo de la regeneración»</strong>.</li>
+    <li>Si el documento ya estaba firmado, marcá <strong>«Está firmado: confirmo reemplazarlo»</strong>.</li>
+    <li>Tocá <strong>«Regenerar»</strong> y confirmá en la ventana que aparece.</li>
+    <li>Aparece «Documento regenerado: el anterior quedó como Reemplazado.». El nuevo tiene otro número y, si lleva firma, hay que volver a firmarlo.</li>
+</ol>
+
+<h3>Cancelar: dejar un documento sin efecto</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Más acciones»</strong> del documento, escribí por qué en <strong>«Motivo de la cancelación»</strong>.</li>
+    <li>Tocá <strong>«Cancelar documento»</strong>. En la ventana que aparece, el botón para seguir también dice <strong>«Cancelar documento»</strong>; el otro, <strong>«Cancelar»</strong>, deja todo como estaba.</li>
+    <li>Aparece «Documento cancelado. Queda como histórico.». No se borra: sigue en la lista, en <strong>«Anulados»</strong>.</li>
+</ol>
+<p class="lp-nota">La operación queda sin ese documento. Si después hace falta, se vuelve a emitir con <strong>«Generar pendientes»</strong>.</p>
+<p class="lp-nota">Un documento cancelado o reemplazado se puede seguir mirando, pero sale con la leyenda «DOCUMENTO ANULADO» o «DOCUMENTO REEMPLAZADO».</p>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Regenerar y cancelar son definitivos.</strong> Un documento reemplazado o cancelado no vuelve a estar vigente. Con un documento firmado, además, hace falta el permiso «Regenerar firmados».</span>
+</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«Indique el motivo de la regeneración (mínimo 5 caracteres).» o «Indique el motivo de la cancelación (mínimo 5 caracteres).»: el motivo es muy corto.</li>
+    <li>«El documento está firmado: regenerarlo lo reemplaza y requiere confirmación explícita.»: falta marcar <strong>«Está firmado: confirmo reemplazarlo»</strong>.</li>
+    <li>«Faltan datos requeridos para regenerar: ….»: completá esos datos en la operación o en el cliente y volvé a intentar.</li>
+    <li>«La plantilla del documento no está activa o vigente.»: la plantilla se desactivó. Avisale a quien administra los documentos.</li>
+    <li>No ves <strong>«Más acciones»</strong>, o no aparecen <strong>«Regenerar»</strong> ni <strong>«Cancelar documento»</strong>: tu rol no puede hacerlo con ese documento. Con uno firmado hace falta además el permiso «Regenerar firmados».</li>
+</ul>

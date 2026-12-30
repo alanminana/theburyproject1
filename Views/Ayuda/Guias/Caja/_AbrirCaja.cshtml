@@ -1,0 +1,25 @@
+@* Guía «Abrir la caja» (CatalogoAyuda: caja-abrir). Única fuente del texto. Describe Views/Caja/Abrir_tw.cshtml, wwwroot/js/caja-abrir.js
+   (propone el efectivo del último cierre salvo que ya lo hayas cambiado), CajaController.Abrir (GET y POST; SetCajasActivasSelectListAsync lista
+   las cajas activas, sin turno abierto y, salvo administradores, del padrón del usuario; con origen=ventas vuelve a Ventas) y
+   CajaService.AbrirCajaAsync (un turno por caja; un turno por persona por día comercial). El campo en dólares exige caja.dolares.
+   No usa importes. *@
+<p class="lp-lead">Para vender o cobrar hace falta un turno de caja abierto a tu nombre. Abrir la caja es decir con cuánto efectivo empieza.</p>
+
+<ol class="lp-pasos">
+    <li>Entrá a <strong>«Cajas»</strong>. En <strong>«Tus cajas»</strong>, tocá <strong>«Abrir»</strong> en la fila de la caja. Si estabas en una venta, el aviso de caja tiene su propio botón <strong>«Abrir caja»</strong>.</li>
+    <li>En <strong>«Caja a abrir»</strong>, elegí la caja. Solo aparecen las que están libres y en las que estás habilitado.</li>
+    <li>Contá el efectivo que hay en la caja y revisá el <strong>«Fondo inicial»</strong>. El ERP propone lo que se contó en el último cierre de esa caja, y lo muestra arriba, en <strong>«Último cierre de esta caja»</strong>. Si contaste otra cosa, escribí lo que contaste. Los botones con importes redondos lo completan de un toque.</li>
+    <li>Si la caja empieza con dólares billete, completá <strong>«Fondo inicial en dólares billete»</strong>. Este campo solo lo ve quien puede operar dólares billete.</li>
+    <li>Si querés, anotá algo en <strong>«Observaciones del turno»</strong>, por ejemplo una novedad del día.</li>
+    <li>Tocá <strong>«Abrir caja»</strong>. Aparece el turno abierto, con el aviso «Caja abierta exitosamente con $…». Si habías venido desde una venta, volvés a Ventas.</li>
+</ol>
+
+<p class="lp-nota">El turno queda a tu nombre hasta que lo cierres. Cada caja tiene un solo turno abierto a la vez, y cada persona, un turno por día.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«Ya tenés una caja abierta (…). Cerrala antes de abrir otra.»: ya tenés un turno abierto hoy. Seguí trabajando en ese o cerralo primero.</li>
+    <li>«La caja ya tiene una apertura activa»: otra persona abrió esa caja antes. Elegí otra.</li>
+    <li>La pantalla dice «No hay cajas disponibles» o «Todavía no configuraste ninguna caja»: no hay ninguna caja libre en la que estés habilitado. Pedile al administrador que te agregue en <strong>«Usuarios habilitados»</strong> de la caja.</li>
+    <li>En <strong>«Tus cajas»</strong> la fila dice <strong>«Sin acceso»</strong>: no estás habilitado en esa caja, o tu rol no puede abrir cajas.</li>
+</ul>

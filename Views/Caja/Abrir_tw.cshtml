@@ -82,7 +82,7 @@
             <p class="text-sm muted-2" style="margin-top:.2rem;margin-bottom:1.25rem">Confirmá la caja y el monto con el que arranca el turno.</p>
 
             <div class="space-y-4">
-                <div>
+                <div data-ayuda-ancla="caja-abrir-caja">
                     <label asp-for="CajaId" class="label">Caja a abrir <span class="req">*</span></label>
                     <select asp-for="CajaId" asp-items="cajas" class="field" data-caja-abrir-select
                             data-caja-ultimo-cierre-url="@Url.Action("UltimoEfectivoCierre")">
@@ -98,7 +98,7 @@
                     <a href="#" class="mt-1 inline-block text-xs font-semibold text-primary underline" data-ultimo-cierre-link>Ver detalle del cierre</a>
                 </div>
 
-                <div>
+                <div data-ayuda-ancla="caja-abrir-fondo">
                     <label asp-for="MontoInicial" class="label">Fondo inicial <span class="req">*</span></label>
                     <div class="field-money">
                         <span class="cur">$</span>
@@ -117,7 +117,7 @@
 
                 @if (cajaDolares)
                 {
-                    <div>
+                    <div data-ayuda-ancla="caja-abrir-dolares">
                         <label asp-for="MontoInicialUsd" class="label">Fondo inicial en dólares billete <span class="muted-2 font-normal">(opcional)</span></label>
                         <div class="field-money field-money--usd">
                             <span class="cur">US$</span>
@@ -128,13 +128,13 @@
                     </div>
                 }
 
-                <div>
+                <div data-ayuda-ancla="caja-abrir-observaciones">
                     <label asp-for="ObservacionesApertura" class="label">Observaciones del turno <span class="muted-2 font-normal">(opcional)</span></label>
                     <textarea asp-for="ObservacionesApertura" class="field" placeholder="Notas de apertura: novedades, billetes recibidos, etc."></textarea>
                 </div>
             </div>
 
-            <div class="flex flex-col-reverse sm:flex-row justify-end gap-2"
+            <div class="flex flex-col-reverse sm:flex-row justify-end gap-2" data-ayuda-ancla="caja-abrir-acciones"
                  style="margin-top:1.5rem;padding-top:1rem;border-top:1px solid var(--pal-neutral-800)">
                 <a asp-action="Index" class="btn btn-ghost" style="text-decoration:none">Cancelar</a>
                 <button type="submit" class="btn btn-primary">
@@ -164,6 +164,8 @@
     }
 
 </div>
+
+<partial name="_AyudaCaja" />
 
 @section Styles {
     <partial name="_CajaModuleStyles" />

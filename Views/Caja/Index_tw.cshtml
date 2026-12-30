@@ -195,20 +195,20 @@
                             @if (esAdmin || esPropietario)
                             {
                                 <div class="mt-4 flex flex-wrap gap-2">
-                                    <a asp-action="DetallesApertura" asp-route-id="@apertura.Id"
+                                    <a asp-action="DetallesApertura" asp-route-id="@apertura.Id" data-ayuda-ancla="caja-ver-turno"
                                        class="btn btn-soft btn-sm no-underline">
                                         <span class="material-symbols-outlined">visibility</span>Ver turno
                                     </a>
                                     @if (!esVencida && puedeMover)
                                     {
-                                        <a asp-action="RegistrarMovimiento" asp-route-aperturaId="@apertura.Id"
+                                        <a asp-action="RegistrarMovimiento" asp-route-aperturaId="@apertura.Id" data-ayuda-ancla="caja-movimiento"
                                            class="btn btn-soft btn-sm no-underline">
                                             <span class="material-symbols-outlined">add_card</span>Movimiento
                                         </a>
                                     }
                                     @if (puedeCerrar)
                                     {
-                                        <a asp-action="Cerrar" asp-route-aperturaId="@apertura.Id"
+                                        <a asp-action="Cerrar" asp-route-aperturaId="@apertura.Id" data-ayuda-ancla="caja-cerrar"
                                            class="btn btn-primary btn-sm no-underline" style="margin-left:auto">
                                             <span class="material-symbols-outlined">lock</span>Cerrar caja
                                         </a>
@@ -368,7 +368,7 @@
                                                 {
                                                     @if (puedeAbrir && (esAdmin || cajasOperables.Contains(caja.Id)))
                                                     {
-                                                        <a asp-action="Abrir" asp-route-cajaId="@caja.Id"
+                                                        <a asp-action="Abrir" asp-route-cajaId="@caja.Id" data-ayuda-ancla="caja-abrir"
                                                            class="btn btn-primary btn-sm no-underline">
                                                             <span class="material-symbols-outlined">lock_open</span>Abrir
                                                         </a>
@@ -477,7 +477,7 @@
                                 }
                                 else if (!estaAbiertaM && puedeAbrir && (esAdmin || cajasOperables.Contains(caja.Id)))
                                 {
-                                    <a asp-action="Abrir" asp-route-cajaId="@caja.Id"
+                                    <a asp-action="Abrir" asp-route-cajaId="@caja.Id" data-ayuda-ancla="caja-abrir"
                                        class="btn btn-primary btn-sm btn-block no-underline">
                                         <span class="material-symbols-outlined">lock_open</span>Abrir
                                     </a>
@@ -563,6 +563,8 @@
     <!-- Panel acoplable Crear / Editar Caja -->
     <div id="modalCajaContainer" class="shrink-0"></div>
 </div>
+
+<partial name="_AyudaCaja" />
 
 @section Styles {
     <partial name="_CajaModuleStyles" />
