@@ -185,7 +185,7 @@
 
     @if (!Model.EmailConfirmed)
     {
-        <div class="alert-erp alert-erp-warning flex-wrap">
+        <div class="alert-erp alert-erp-warning flex-wrap" data-ayuda-ancla="seguridad-confirmar-email">
             <span class="material-symbols-outlined" aria-hidden="true">mail</span>
             <p class="flex-1 min-w-0">El email de esta cuenta todavía no está confirmado.</p>
             @if (puedeEditar)
@@ -275,7 +275,7 @@
         </section>
 
         <div class="space-y-6 lg:col-span-2 min-w-0">
-            <section class="card-erp space-y-3" aria-labelledby="rolesTitulo">
+            <section class="card-erp space-y-3" data-ayuda-ancla="seguridad-detalle-roles" aria-labelledby="rolesTitulo">
                 <div>
                     <h2 id="rolesTitulo" class="text-base font-bold text-white">Roles asignados (@Model.Roles.Count)</h2>
                     <p class="text-sm text-slate-400">Los permisos se heredan solo desde estos roles.</p>
@@ -296,7 +296,7 @@
                 }
             </section>
 
-            <section class="card-erp space-y-3" aria-labelledby="permisosTitulo">
+            <section class="card-erp space-y-3" data-ayuda-ancla="seguridad-detalle-permisos" aria-labelledby="permisosTitulo">
                 <div>
                     <h2 id="permisosTitulo" class="text-base font-bold text-white">Permisos efectivos (@Model.Permisos.Count)</h2>
                     <p class="text-sm text-slate-400">Resultado de sumar los permisos de los roles asignados.</p>

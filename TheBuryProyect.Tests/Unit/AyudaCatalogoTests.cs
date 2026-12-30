@@ -266,8 +266,9 @@ public class AyudaCatalogoTests
             CatalogoAyuda.GuiasDelDialogo(Usuario("productos.view", "movimientos.view", "movimientos.create", "stock.viewalerts"), pestanas).Select(x => x.Guia.Clave));
         Assert.Single(CatalogoAyuda.RecorridosDePantalla(Usuario("productos.view"), "Catalogo", "Index"));
         Assert.Empty(CatalogoAyuda.RecorridosDePantalla(Usuario("movimientos.view"), "Catalogo", "Index"));
-        // El repositor también tiene «Mostrame cómo hacerlo» para ajustar el stock, después del recorrido de la pantalla.
-        Assert.Equal(["inventario-productos", "inventario-ajustar-stock"],
+        // El repositor también tiene «Mostrame cómo hacerlo» para cargar el stock contado con una planilla y para ajustar el stock, después
+        // del recorrido de la pantalla.
+        Assert.Equal(["inventario-productos", "planillas-stock", "inventario-ajustar-stock"],
             CatalogoAyuda.RecorridosDePantalla(Usuario("productos.view", "movimientos.view", "movimientos.create"), "Catalogo", "Index").Select(r => r.Clave));
     }
 
@@ -285,7 +286,10 @@ public class AyudaCatalogoTests
         var supervisor = Usuario("usuarios.view", "usuarios.update");
         Assert.Equal(["seguridad-editar-usuario", "seguridad-bloquear-usuario", "seguridad-confirmar-email", "seguridad-varios-usuarios"],
             CatalogoAyuda.GuiasDelDialogo(supervisor, pestanas).Select(x => x.Guia.Clave));
-        Assert.Equal(["seguridad-editar-usuario", "seguridad-bloquear-usuario"],
+        // De varios usuarios a la vez, bloquear, desmarcar y cambiar la sucursal: activar y desactivar piden además dar de baja. De la fila,
+        // ver, confirmar el email y desbloquear; desactivar, reactivar y dar de baja también piden dar de baja, y los de roles, ver roles.
+        Assert.Equal(["seguridad-editar-usuario", "seguridad-bloquear-usuario", "seguridad-varios-bloquear", "seguridad-varios-limpiar",
+                "seguridad-varios-cambiar-sucursal", "seguridad-ver-usuario", "seguridad-confirmar-email", "seguridad-desbloquear-usuario"],
             CatalogoAyuda.RecorridosDePantalla(supervisor, "Seguridad", "Index").Select(r => r.Clave));
         // El recorrido de editar sigue en la página de edición.
         Assert.Equal(["seguridad-editar-usuario"], CatalogoAyuda.RecorridosDePantalla(supervisor, "Seguridad", "EditUsuario").Select(r => r.Clave));

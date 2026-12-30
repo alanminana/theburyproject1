@@ -92,7 +92,7 @@
                 <span class="material-symbols-outlined text-sm">key</span> Asignar rol
             </button>
             <button type="button" data-seguridad-bulk-modal="cambiarSucursal"
-                    class="btn-erp-warning btn-sm w-full sm:w-auto">
+                    class="btn-erp-warning btn-sm w-full sm:w-auto" data-ayuda-ancla="seguridad-cambiar-sucursal">
                 <span class="material-symbols-outlined text-sm">store</span> Cambiar sucursal
             </button>
             </form>
@@ -360,7 +360,7 @@
                                 <td class="seg-col-actions px-4 py-3 text-right">
                                     <div class="seg-actions">
                                         <a asp-controller="Usuarios" asp-action="Details" asp-route-id="@user.Id" asp-route-returnUrl="@currentUrl"
-                                           class="row-action row-action--primary"
+                                           class="row-action row-action--primary" data-ayuda-ancla="seguridad-ver"
                                            title="Ver detalle">
                                             <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
                                             <span class="row-action__label">Ver</span>
@@ -383,7 +383,7 @@
                                                     <input type="hidden" name="id" value="@user.Id" />
                                                     <input type="hidden" name="returnUrl" value="@currentUrl" />
                                                     <button type="submit"
-                                                            class="row-action"
+                                                            class="row-action" data-ayuda-ancla="seguridad-desactivar"
                                                             title="Desactivar">
                                                         <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
                                                         <span class="row-action__label">Desactivar</span>
@@ -397,7 +397,7 @@
                                                     <input type="hidden" name="id" value="@user.Id" />
                                                     <input type="hidden" name="returnUrl" value="@currentUrl" />
                                                     <button type="submit"
-                                                            class="row-action"
+                                                            class="row-action" data-ayuda-ancla="seguridad-reactivar"
                                                             title="Reactivar">
                                                         <span class="material-symbols-outlined" aria-hidden="true">person_check</span>
                                                         <span class="row-action__label">Reactivar</span>
@@ -411,7 +411,7 @@
                                             {
                                                 @* DEF-011: abre el modal que pide el motivo (antes, una confirmación sin motivo). *@
                                                 <button type="button" data-seguridad-user-id="@user.Id" data-seguridad-return-url="@currentUrl"
-                                                        class="btn-unlock-user row-action"
+                                                        class="btn-unlock-user row-action" data-ayuda-ancla="seguridad-desbloquear"
                                                         title="Desbloquear">
                                                     <span class="material-symbols-outlined" aria-hidden="true">lock_open</span>
                                                     <span class="row-action__label">Desbloquear</span>
@@ -439,7 +439,7 @@
                                         @if (canDelete)
                                         {
                                             <a asp-controller="Usuarios" asp-action="Delete" asp-route-id="@user.Id" asp-route-returnUrl="@currentUrl"
-                                               class="seg-actions__danger row-action row-action--danger"
+                                               class="seg-actions__danger row-action row-action--danger" data-ayuda-ancla="seguridad-eliminar"
                                                title="Eliminar">
                                                 <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                                                 <span class="row-action__label">Eliminar</span>
@@ -492,7 +492,7 @@
                 <span id="visibleCount">@Model.Usuarios.Count</span> de @Model.Usuarios.Count usuarios
                 @if (!Model.MostrarInactivos)
                 {
-                    <span> — <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="usuarios" asp-route-mostrarInactivos="true" class="text-primary underline decoration-primary/50 hover:decoration-primary">Mostrar inactivos</a></span>
+                    <span> — <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="usuarios" asp-route-mostrarInactivos="true" class="text-primary underline decoration-primary/50 hover:decoration-primary" data-ayuda-ancla="seguridad-mostrar-inactivos">Mostrar inactivos</a></span>
                 }
                 else
                 {

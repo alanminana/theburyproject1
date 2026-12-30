@@ -308,7 +308,11 @@
         panel.querySelector('[data-notas-close]').addEventListener('click', function () { close(); trigger.focus(); });
 
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && isOpen()) { close(); trigger.focus(); }
+            if (e.key === 'Escape' && isOpen()) {
+                // Durante un recorrido de ayuda, Esc cierra solo el recorrido: el panel queda abierto (erp-recorrido.js).
+                if (document.documentElement.hasAttribute('data-erp-recorrido')) return;
+                close(); trigger.focus();
+            }
         });
         document.addEventListener('mousedown', function (e) {
             if (isOpen() && !panel.contains(e.target) && !trigger.contains(e.target)) close();

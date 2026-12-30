@@ -173,7 +173,11 @@
     toggle.addEventListener('click', function () { setOpen(menu.hidden); });
     document.addEventListener('click', function (e) { if (!menu.hidden && !root.contains(e.target)) setOpen(false); });
     document.addEventListener('keydown', function (e) {
-        if (e.key === 'Escape' && !menu.hidden) { setOpen(false); toggle.focus(); }
+        if (e.key === 'Escape' && !menu.hidden) {
+            // Durante un recorrido de ayuda, Esc cierra solo el recorrido: el panel queda abierto (erp-recorrido.js).
+            if (document.documentElement.hasAttribute('data-erp-recorrido')) return;
+            setOpen(false); toggle.focus();
+        }
     });
     menu.addEventListener('focusout', function (e) {
         if (!menu.hidden && e.relatedTarget && !root.contains(e.relatedTarget)) setOpen(false);

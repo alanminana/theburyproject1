@@ -23,7 +23,7 @@ else if (Model.Estado == EstadoImportacionLote.Aplicado)
         <div class="flex flex-wrap gap-3 mt-6">
             <form asp-action="@Model.Accion" asp-route-id="@Model.LoteId" method="post" data-prevent-double-submit
                   data-confirm-title="Deshacer la planilla" data-confirm-label="Deshacer" data-confirm="@Model.Confirmar">
-                <button type="submit" class="btn-erp-secondary">
+                <button type="submit" class="btn-erp-secondary" data-ayuda-ancla="planillas-deshacer">
                     <span class="material-symbols-outlined" aria-hidden="true">undo</span>
                     Deshacer la planilla
                 </button>
