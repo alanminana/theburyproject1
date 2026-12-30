@@ -247,7 +247,12 @@ namespace TheBuryProject.Helpers.Ayuda
                 [
                     new("[data-user-menu-toggle]", "Tu rol",
                         "Arriba a la derecha están tu nombre y tu rol (en el celular, adentro de este menú). Lo que ves depende de los permisos de tu rol."),
-                    new("#sidebar", "El menú", "Muestra solo los módulos que tu rol puede abrir, y cada pantalla solo los botones que puede usar."),
+                    // En el celular el menú está guardado: se señala el botón que lo abre. Los dos son opcionales, y cada ancho muestra uno.
+                    new("#sidebar", "El menú", "Muestra solo los módulos que tu rol puede abrir, y cada pantalla solo los botones que puede usar.",
+                        Opcional: true),
+                    new("#toggleSidebar", "El menú",
+                        "Este botón abre el menú. Muestra solo los módulos que tu rol puede abrir, y cada pantalla solo los botones que puede usar.",
+                        Opcional: true),
                     new("#ayuda-rol", "Lo que hace cada rol",
                         "Acá elegís un rol y tocás «Buscar» para ver las guías de lo que puede hacer. Si te falta algo, pedíselo a quien administra los usuarios. El recorrido termina acá.",
                         AccionPaso.Completar)
