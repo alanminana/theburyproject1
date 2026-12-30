@@ -46,7 +46,7 @@ namespace TheBuryProject.Helpers.Ayuda
 
         // Pasar a dólares, actualizarlos al dólar de hoy y volver a pesos abren la misma vista previa: cambia el botón final.
         private static RecorridoAyuda Conversion(string clave, string titulo, string ancla, string boton, string botonFinal, string queHace,
-            PermisoAyuda permiso) =>
+            PermisoAyuda permiso, RequisitoRecorrido? requisito = null) =>
             new(clave, titulo, Introduccion, MonedaIndex, [MonedaVer], VistasPrecios,
                 [
                     Vista("Precios en dólares"),
@@ -57,7 +57,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         $"Escribí el motivo, marcá «Revisé la cotización y los importes» y tocá «{botonFinal}». El recorrido termina acá: lo confirmás vos.",
                         AccionPaso.Completar, Pantalla: VistaPrevia)
                 ],
-                PermisosTarea: [permiso]);
+                PermisosTarea: [permiso],
+                Requisito: requisito);
 
         public static readonly ModuloAyuda Modulo = new(Clave, "Dólar", "currency_exchange",
             "Qué cotización del dólar usa el ERP, cómo se actualiza y qué cambia según la moneda en que mirás los importes.");
@@ -172,9 +173,11 @@ namespace TheBuryProject.Helpers.Ayuda
             Conversion("moneda-pasar-a-dolares", "Pasar los precios a dólares", "moneda-activar", "Pasar los precios a dólares",
                 "Activar la dolarización", "Con qué dólar se calcula el valor en dólares de cada costo y cada precio.", MonedaActivar),
             Conversion("moneda-actualizar-precios", "Actualizar los precios al dólar de hoy", "moneda-revaluar",
-                "Actualizar los precios al dólar de hoy", "Aplicar la cotización", "El dólar que usan los precios y el de hoy.", MonedaRevaluar),
+                "Actualizar los precios al dólar de hoy", "Aplicar la cotización", "El dólar que usan los precios y el de hoy.", MonedaRevaluar,
+                new("precios en dólares y un dólar de hoy distinto del que usan los precios", "moneda-pasar-a-dolares")),
             Conversion("moneda-volver-a-pesos", "Volver a precios en pesos", "moneda-revertir", "Volver a precios en pesos",
-                "Revertir a pesos", "Los precios dejan de seguir al dólar y quedan en pesos.", MonedaActivar),
+                "Revertir a pesos", "Los precios dejan de seguir al dólar y quedan en pesos.", MonedaActivar,
+                new("precios en dólares", "moneda-pasar-a-dolares")),
             new("moneda-cuando-cambia", "Elegir qué pasa con los precios cuando cambia el dólar", Introduccion, MonedaIndex, [MonedaVer],
                 VistasPrecios,
                 [
@@ -194,7 +197,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("moneda-ver-importes"), "Ver importes", "Tocá «Ver importes» en el cambio que querés ver.", AccionPaso.Tocar),
                     new("#importes", "Importes afectados", "Cada importe antes y después del cambio. El recorrido termina acá.",
                         Pantalla: DetalleConversion)
-                ]),
+                ],
+                Requisito: new("un cambio de precios por el dólar ya confirmado", "moneda-pasar-a-dolares")),
             new("moneda-recuperar", "Recuperar los precios de antes de un cambio", Introduccion, MonedaIndex, [MonedaVer], VistasPrecios,
                 [
                     Vista("Precios en dólares"),
@@ -207,7 +211,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Escribí el motivo, marcá la confirmación y tocá «Recuperar el estado anterior». El recorrido termina acá: lo confirmás vos.",
                         AccionPaso.Completar, Pantalla: Recuperar)
                 ],
-                PermisosTarea: [MonedaActivar]),
+                PermisosTarea: [MonedaActivar],
+                Requisito: new("un cambio de precios por el dólar ya confirmado", "moneda-pasar-a-dolares")),
 
             // ── Historial ─────────────────────────────────────────────
             new("moneda-ver-historial", "Ver el historial del dólar", Introduccion, MonedaIndex, [MonedaVer],
@@ -237,7 +242,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("cotizar-acciones"), "Guardar la venta",
                         "Una venta en dólares se cobra al completarla: guardala con «Completar después» («Guardar y continuar» si no cobrás vos). Al confirmarla queda fijo el total en dólares y la cotización usada. El recorrido termina acá: la guardás vos.")
                 ],
-                PermisosTarea: [VentasPactar])
+                PermisosTarea: [VentasPactar],
+                Requisito: new("una caja abierta", "venta-abrir-caja"))
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =

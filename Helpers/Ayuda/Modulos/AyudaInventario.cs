@@ -697,7 +697,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Escribí el precio y el costo de cada uno y guardalo con su botón. El recorrido termina acá: guardás vos.",
                         AccionPaso.Completar)
                 ],
-                PermisosTarea: [ConfiguracionEditar])
+                PermisosTarea: [ConfiguracionEditar],
+                Requisito: new("precios en dólares", "moneda-pasar-a-dolares"))
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =

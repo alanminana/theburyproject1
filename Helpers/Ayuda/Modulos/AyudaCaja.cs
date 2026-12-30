@@ -179,7 +179,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Registrar». Los dólares se llevan aparte de los pesos. El recorrido termina acá: registrás vos.",
                         Pantalla: DolaresMovimiento)
                 ],
-                PermisosTarea: [CajaMovimientos, CajaDolares]),
+                PermisosTarea: [CajaMovimientos, CajaDolares],
+                Requisito: new("una caja abierta", "caja-abrir")),
             new("caja-dolares-trasladar", "Trasladar dólares a otra caja", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, VistaTurno, VistaDolares, "Views/CajaDolares/Trasladar_tw.cshtml"],
                 [
@@ -194,7 +195,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Enviar traslado». Los dólares quedan en tránsito hasta que la otra caja los recibe. El recorrido termina acá: enviás vos.",
                         Pantalla: DolaresTrasladar)
                 ],
-                PermisosTarea: [CajaMovimientos, CajaDolares]),
+                PermisosTarea: [CajaMovimientos, CajaDolares],
+                Requisito: new("una caja abierta con dólares billete y otra caja activa", "caja-abrir")),
             new("caja-dolares-recibir-traslado", "Recibir dólares de otra caja", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, VistaTurno, VistaDolares],
                 [
@@ -205,7 +207,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Contá los billetes y, si está bien, tocá «Recibir» en el traslado que llega a tu caja. El recorrido termina acá: recibís vos.",
                         Pantalla: Turno)
                 ],
-                PermisosTarea: [CajaMovimientos, CajaDolares]),
+                PermisosTarea: [CajaMovimientos, CajaDolares],
+                Requisito: new("una caja abierta con dólares en camino desde otra caja", "caja-dolares-trasladar")),
             new("caja-dolares-anular-traslado", "Anular un traslado de dólares", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, VistaTurno, VistaDolares],
                 [
@@ -216,7 +219,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Anular y reintegrar»: los dólares vuelven a tu caja. No se deshace. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: Turno)
                 ],
-                PermisosTarea: [CajaMovimientos, CajaDolares]),
+                PermisosTarea: [CajaMovimientos, CajaDolares],
+                Requisito: new("una caja abierta con un traslado de dólares enviado y todavía sin recibir", "caja-dolares-trasladar")),
             new("caja-dolares-recibir-cobro", "Completar un cobro en dólares", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, VistaTurno, VistaDolares, "Views/CajaDolares/Recibir_tw.cshtml"],
                 [
@@ -231,7 +235,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("dolares-recibir"), "Recibir",
                         "Tocá «Recibir dólares». El recorrido termina acá: registrás vos.", Pantalla: DolaresRecibir)
                 ],
-                PermisosTarea: [CajaMovimientos, CajaDolares]),
+                PermisosTarea: [CajaMovimientos, CajaDolares],
+                Requisito: new("una caja abierta con un cobro en dólares sin completar", "venta-recibir-dolares")),
             // Sin caja.dolares también se resuelve el pendiente (se cobró en pesos): el bloque muestra el descarte en lugar de «Recibir».
             new("caja-dolares-descartar", "Descartar un cobro en dólares", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, VistaTurno, VistaDolares],

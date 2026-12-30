@@ -191,13 +191,16 @@
         globoFinal(recorrido, texto, null);
     }
 
-    /** Globo de cierre con su texto, el recorrido que crea lo que falta (si hay y el usuario puede) y la guía escrita. */
+    /**
+     * Globo de cierre con su texto y, cada uno en su renglón, el recorrido que crea lo que falta (si hay y el usuario puede) y la guía
+     * escrita: dos enlaces seguidos en el mismo renglón se leían como uno.
+     */
     function globoFinal(recorrido, texto, origen) {
         var requisito = recorrido.requisito;
         if (requisito && requisito.recorrido) {
-            texto += ' <a href="' + escapar(requisito.recorrido.url) + '">Mostrame cómo: ' + escapar(requisito.recorrido.titulo) + '</a>';
+            texto += '<br><a href="' + escapar(requisito.recorrido.url) + '">Mostrame cómo: ' + escapar(requisito.recorrido.titulo) + '</a>';
         }
-        if (recorrido.guia) texto += ' <a href="' + escapar(recorrido.guia) + '">Leer la guía escrita</a>';
+        if (recorrido.guia) texto += '<br><a href="' + escapar(recorrido.guia) + '">Leer la guía escrita</a>';
         var config = opciones(origen);
         config.showProgress = false;
         config.steps = [{ popover: { title: escapar(recorrido.titulo), description: texto, showButtons: ['next', 'close'], doneBtnText: 'Entendido' } }];

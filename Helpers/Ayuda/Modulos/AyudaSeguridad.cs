@@ -266,7 +266,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("reactivar"), "Reactivar",
                         "«Reactivar» se aplica en el acto: vuelve a poder entrar, con los mismos roles. El recorrido termina acá: lo tocás vos.")
                 ],
-                PermisosTarea: [UsuariosVer, UsuariosBaja]),
+                PermisosTarea: [UsuariosVer, UsuariosBaja],
+                Requisito: new("un usuario desactivado", "seguridad-desactivar-usuario")),
             new("seguridad-eliminar-usuario", "Dar de baja un usuario", Introduccion, SeguridadIndex, [],
                 [VistaUsuarios, "Views/Usuarios/Delete_tw.cshtml"],
                 [

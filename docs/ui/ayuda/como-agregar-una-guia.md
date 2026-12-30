@@ -61,7 +61,12 @@ Acompaña una guía paso a paso sobre la pantalla real: el usuario toca y escrib
 demás y la guía lo nombra en `Recorrido` o, si la guía tiene varias tareas, en `OtrosRecorridos`: cada función del manual tiene su
 recorrido, y la guía ofrece un botón por cada uno, con el título del recorrido como rótulo. Es de tarea si algún paso no es `Mirar`
 (`RecorridoAyuda.DeTarea`). `PermisosTarea` oculta el recorrido a quien abre la pantalla pero no puede hacer la tarea: hacen falta
-todos, y uno u otro se escribe como un permiso con `AccionAlternativa`, igual que en `[PermisoRequerido]`. Cada `PasoRecorrido` tiene:
+todos, y uno u otro se escribe como un permiso con `AccionAlternativa`, igual que en `[PermisoRequerido]`. `Requisito` (desde el
+2026-12-30) dice qué tiene que existir antes, si el recorrido trabaja sobre algo ya cargado: `new("al menos una orden de compra",
+"orden-de-compra")`. Si un paso no aparece, el aviso dice «Para esto tiene que haber …» y ofrece «Mostrame cómo: …» con el recorrido que
+lo crea, solo a quien puede hacerlo; así, en un ERP sin datos, el recorrido no se corta sin explicar por qué. `Que` va en minúscula y sin
+punto; el recorrido previo es de tarea y no es el mismo (`AyudaCatalogoTests`). Se comprueba corriendo los recorridos sobre una base nueva
+sin datos (`previsualizacion-erp.ps1 -SinDatos` y `npm run ayuda:recorridos`): cada uno llega al final o avisa qué falta. Cada `PasoRecorrido` tiene:
 
 | Campo | Para qué |
 |---|---|

@@ -344,7 +344,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Recibir dólares billete»: se abre la pantalla para anotar cuántos dólares entregó el cliente y el vuelto en pesos. El recorrido termina acá: lo registrás vos.",
                         Pantalla: VentaDetails)
                 ],
-                PermisosTarea: [CajaDolares]),
+                PermisosTarea: [CajaDolares],
+                Requisito: new("una venta en pesos cobrada en efectivo", "venta-cobrar")),
             new("venta-completar-cobro-dolares", "Completar un cobro en dólares pendiente", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, VentaFila, VentaDetalle],
                 [
@@ -354,7 +355,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Completar cobro en dólares»: se abre la pantalla para anotar los dólares o, si al final pagó en pesos, «Se cobró en pesos: descartar». Hasta resolverlo no se puede cerrar la caja. El recorrido termina acá.",
                         Pantalla: VentaDetails)
                 ],
-                PermisosTarea: [CajaDolares]),
+                PermisosTarea: [CajaDolares],
+                Requisito: new("una venta con un cobro en dólares sin terminar", "venta-recibir-dolares")),
             new("venta-anular-factura", "Anular la factura de una venta", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, VentaFila, VentaDetalle],
                 [

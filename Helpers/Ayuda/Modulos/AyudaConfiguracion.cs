@@ -112,7 +112,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#medios-medio-nombre", "Los datos", "Cambiá el nombre, la descripción o si se ofrece en las ventas.", AccionPaso.Completar),
                     GuardarMedio
                 ],
-                PermisosTarea: [ConfigEditar]),
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("al menos un medio de pago", "configuracion-agregar-medio")),
             new("configuracion-eliminar-medio", "Eliminar un medio de pago", Introduccion, MediosPago, [ConfigVer], VistasMedios,
                 [
                     ElegirMedio,
@@ -120,7 +121,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-medios-quitar]", "Eliminar",
                         "Tocá «Eliminar» y confirmá. Si después lo volvés a agregar, sus tarjetas y cuotas vuelven quitadas. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [ConfigEditar]),
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("al menos un medio de pago", "configuracion-agregar-medio")),
             new("configuracion-agregar-tarjeta", "Agregar una tarjeta", Introduccion, MediosPago, [ConfigVer], VistasMedios,
                 [
                     ElegirMedioConTarjetas,
@@ -131,7 +133,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("medios-tarjeta-pie"), "Guardar",
                         "Tocá «Guardar». Después le agregás sus cuotas. El recorrido termina acá: guardás vos.")
                 ],
-                PermisosTarea: [ConfigEditar]),
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("un medio de pago con tarjetas, como «Tarjeta de crédito»", "configuracion-agregar-medio")),
             new("configuracion-editar-tarjeta", "Cambiar una tarjeta", Introduccion, MediosPago, [ConfigVer], VistasMedios,
                 [
                     ElegirMedioConTarjetas,
@@ -140,7 +143,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#medios-tarjeta-nombre", "Los datos", "Cambiá el nombre o las observaciones.", AccionPaso.Completar),
                     GuardarTarjeta
                 ],
-                PermisosTarea: [ConfigEditar]),
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("una tarjeta cargada en un medio de pago", "configuracion-agregar-tarjeta")),
             new("configuracion-quitar-tarjeta", "Quitar una tarjeta", Introduccion, MediosPago, [ConfigVer], VistasMedios,
                 [
                     ElegirMedioConTarjetas,
@@ -149,7 +153,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-medios-quitar]", "Quitar",
                         "Tocá «Quitar» y confirmá: la tarjeta deja de ofrecerse y pasa a «Quitado», desde donde la podés volver a usar. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [ConfigEditar]),
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("una tarjeta cargada en un medio de pago", "configuracion-agregar-tarjeta")),
             new("configuracion-agregar-cuotas", "Agregar cuotas", Introduccion, MediosPago, [ConfigVer], VistasMedios,
                 [
                     ElegirMedio,
@@ -162,7 +167,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         AccionPaso.Completar, Opcional: true),
                     GuardarPlan
                 ],
-                PermisosTarea: [ConfigEditar]),
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("al menos un medio de pago", "configuracion-agregar-medio")),
             new("configuracion-editar-cuotas", "Cambiar unas cuotas", Introduccion, MediosPago, [ConfigVer], VistasMedios,
                 [
                     ElegirMedio,
@@ -171,7 +177,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("medios-sentido"), "Qué se cobra", "Cambiá lo que se cobra y el «Porcentaje».", AccionPaso.Completar),
                     GuardarPlan
                 ],
-                PermisosTarea: [ConfigEditar]),
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("unas cuotas cargadas en un medio de pago", "configuracion-agregar-cuotas")),
             new("configuracion-quitar-cuotas", "Quitar unas cuotas", Introduccion, MediosPago, [ConfigVer], VistasMedios,
                 [
                     ElegirMedio,
@@ -180,7 +187,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-medios-quitar]", "Quitar",
                         "Tocá «Quitar» y confirmá: esas cuotas dejan de ofrecerse y pasan a «Quitado». El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [ConfigEditar]),
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("unas cuotas cargadas en un medio de pago", "configuracion-agregar-cuotas")),
             new("configuracion-volver-a-usar", "Volver a usar una tarjeta o unas cuotas", Introduccion, MediosPago, [ConfigVer], VistasMedios,
                 [
                     ElegirMedio,
@@ -188,7 +196,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-medios-clave]", "Volver a usar",
                         "Tocá «Volver a usar» en la tarjeta o en las cuotas: se ofrecen de nuevo en las ventas. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [ConfigEditar]),
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("una tarjeta o unas cuotas quitadas", "configuracion-quitar-cuotas")),
 
             // Envíos y armados, márgenes
             new("configuracion-envios", "Fijar los precios de envíos y armados", Introduccion, Servicios, [ConfigVer],
@@ -259,7 +268,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("credito-perfil-pie"), "Guardar",
                         "Tocá «Guardar el perfil»: se guarda junto con los demás cambios de la pantalla. El recorrido termina acá: guardás vos.")
                 ],
-                PermisosTarea: [ConfigEditar]),
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("al menos un perfil de cliente", "configuracion-credito-perfil-agregar")),
             new("configuracion-credito-referencias", "Pedir referencias del cliente", Introduccion, CreditoPersonal, [ConfigVer], VistasCredito,
                 [
                     new(Ancla("credito-referencias"), "Referencias", "Tocá «Referencias del cliente».", AccionPaso.Tocar),
@@ -306,7 +316,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("credito-usd-plan-pie"), "Confirmar",
                         "Escribí el «Motivo» y tocá el botón para confirmar. El recorrido termina acá: lo confirmás vos.", AccionPaso.Completar)
                 ],
-                PermisosTarea: [ConfigEditar]),
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("al menos un plan de crédito", "configuracion-credito-plan")),
             new("configuracion-credito-dolares-condiciones", "Cambiar el recargo y los gastos en dólares", Introduccion, CreditoPersonal,
                 [ConfigVer], VistasCredito,
                 [
@@ -316,7 +327,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Escribí el «Recargo en dólares», los «Gastos, en pesos» y el «Motivo», y tocá «Guardar». El recorrido termina acá: guardás vos.",
                         AccionPaso.Completar)
                 ],
-                PermisosTarea: [ConfigEditar]),
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("al menos un plan de crédito", "configuracion-credito-plan")),
 
             // Contrato de crédito
             new("configuracion-contrato-plantilla", "Cambiar la plantilla del contrato", Introduccion, Contrato, [ConfigVer],
@@ -380,7 +392,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("contrato-aplicar"), "Aplicar",
                         "Si el contrato impreso todavía no usa esa plantilla, tocá «Aplicar al impreso» y confirmá. Los contratos ya emitidos no cambian. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [ConfigEditar]),
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("una plantilla de contrato en uso con cambios que el contrato impreso todavía no tiene", "configuracion-contrato-editar")),
 
             // Créditos sin confirmar, mora y puntajes
             // VencimientoCreditos.Index recibe un CancellationToken, que la prueba de pantallas sin id toma como obligatorio: se llega desde
