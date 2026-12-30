@@ -72,8 +72,12 @@
     }
 
     // Esc durante un recorrido: lo cierra Driver.js; acá se evita que también se cierre el <dialog> abierto (con lo que el usuario escribió).
+    // Además de cancelarlo, el evento no sigue: así tampoco lo atienden los «cancel» de cada ventana, que la cierran ellos mismos
+    // (por ejemplo, los paneles de Inventario preguntan «¿Descartar los cambios?»).
     document.addEventListener('cancel', function (e) {
-        if (raiz.hasAttribute('data-erp-recorrido')) e.preventDefault();
+        if (!raiz.hasAttribute('data-erp-recorrido')) return;
+        e.preventDefault();
+        e.stopPropagation();
     }, true);
 
     function leerGuardado() {
