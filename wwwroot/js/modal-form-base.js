@@ -477,24 +477,37 @@
 
         // Aviso anticipado: el servidor rechaza un CUIT nuevo o modificado cuyo dígito verificador no coincide (casi
         // seguro es un error de tipeo). Un CUIT antiguo que no se toca se puede seguir guardando.
+        // El aviso dice qué número cambiar: «dígito verificador» no le dice a nadie que es el último, y como el campo
+        // admite 11, un 7 escrito al final sin borrar el 1 no entra.
         const CUIT_WEIGHTS = [5, 4, 3, 2, 7, 6, 5, 4, 3, 2];
-        function cuitVerifierOk(digits) {
+        function cuitVerifier(digits) {
             const sum = CUIT_WEIGHTS.reduce((acc, w, i) => acc + w * Number(digits[i]), 0);
-            let check = 11 - (sum % 11);
-            if (check === 11) check = 0;
-            else if (check === 10) check = 9;
-            return check === Number(digits[10]);
+            const check = 11 - (sum % 11);
+            return check === 11 ? 0 : check === 10 ? 9 : check;
+        }
+
+        function cuitAdvice(digits) {
+            const faltan = 11 - digits.length;
+            if (digits.length > 0 && faltan > 0) {
+                return { text: faltan === 1 ? 'Falta 1 número: son 11, sin guiones.' : `Faltan ${faltan} números: son 11, sin guiones.`, warn: false };
+            }
+            if (digits.length !== 11) return null;
+            const expected = cuitVerifier(digits);
+            // Si volviera a «11 dígitos, sin guiones.», se leería como un error justo después de corregirlo.
+            if (expected === Number(digits[10])) return { text: 'CUIT completo.', warn: false };
+            return {
+                text: `Con esos 10 primeros números, el último tendría que ser ${expected} y no ${digits[10]}. Revisá que el CUIT esté bien escrito.`,
+                warn: true
+            };
         }
 
         function refreshCuitAdvice(input) {
             const hint = document.getElementById(`${input.id}-hint`);
             if (!hint) return;
             if (!hint.dataset.defaultText) hint.dataset.defaultText = hint.textContent;
-            const warn = input.value.length === 11 && !cuitVerifierOk(input.value);
-            hint.textContent = warn
-                ? 'El dígito verificador no coincide: revisá que el CUIT esté bien escrito.'
-                : hint.dataset.defaultText;
-            hint.classList.toggle('prov-hint--warn', warn);
+            const advice = cuitAdvice(onlyDigits(input.value));
+            hint.textContent = advice ? advice.text : hint.dataset.defaultText;
+            hint.classList.toggle('prov-hint--warn', advice?.warn === true);
         }
 
         return Object.assign(base, { refreshCounts, refreshCuitAdvice });

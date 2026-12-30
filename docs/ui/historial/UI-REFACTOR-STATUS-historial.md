@@ -5449,3 +5449,20 @@ Pedido del propietario: «quiero que todas las funciones que se mencionan tengan
 - La tanda de capturas y la matriz final (etapa 4).
 - La aceptación del propietario.
 - Un lector de pantalla real.
+
+## Proveedor / Drawers — ayuda del CUIT con el número que falta o el último que corresponde (2026-12-30)
+
+**Pedido del propietario.** Con «12121212121» el alta decía que el dígito verificador no coincidía y que tendría que ser 7. Al poner el 7 aparecía «El CUIT debe tener 11 dígitos». La validación estaba bien: el campo admite 11 números y no dejaba agregar el 7 al final sin borrar el 1, y al borrarlo quedaban 10. Ningún texto decía que el verificador es el último número.
+
+**Cambios.**
+
+- La ayuda bajo el CUIT, en el alta y en la modificación:
+  - con menos de 11 números dice cuántos faltan;
+  - con 11 y el último que no coincide, dice cuál tendría que ser y cuál está escrito;
+  - con 11 correctos dice «CUIT completo.». Antes volvía a «11 dígitos, sin guiones.», que se leía como un error justo después de corregirlo.
+- El error del servidor nombra también el último número, el que corresponde y el escrito.
+- Al volver a abrir el alta, la ayuda arranca limpia: `reset()` no dispara `input` y conservaba el aviso anterior.
+
+**Validación.** Instancia de pruebas con el JavaScript de la rama servido en el navegador, a 1366 y a 390, sin desborde: alta (falta, último incorrecto, corregido y reabrir) y modificación con la respuesta de un proveedor simulada, porque la base de pruebas no tiene proveedores. El texto del servidor, con `ProveedorServiceTests` y `ComprasStockCamposValidacionHttpTests`. Harness `e2e-js` completo, 611 de 611.
+
+**Pendiente.** Ver el error del servidor renderizado desde una instancia de la rama; un lector de pantalla real.

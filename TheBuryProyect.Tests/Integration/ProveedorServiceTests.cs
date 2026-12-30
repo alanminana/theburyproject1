@@ -469,7 +469,8 @@ public class ProveedorServiceTests : IDisposable
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
             _service.CreateAsync(new Proveedor { Cuit = invalido, RazonSocial = "X", Activo = true }));
 
-        Assert.Contains($"debería ser {correcto}", ex.Message);
+        // Dice qué número cambiar y por cuál, no solo «el dígito verificador».
+        Assert.Contains($"el último tendría que ser {correcto} y no {invalido[10]}", ex.Message);
         Assert.False(await _context.Set<Proveedor>().AnyAsync(p => p.Cuit == invalido));
     }
 
