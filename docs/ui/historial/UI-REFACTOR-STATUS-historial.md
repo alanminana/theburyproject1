@@ -5253,3 +5253,22 @@ Pedido del propietario: elegir el formato más completo y moderno para la guía 
 - A 1366, la tabla de Alertas recorta el botón «Más».
 
 **Pendiente.** La aceptación del propietario y un lector de pantalla real.
+
+## Global / _Layout — se retira el selector «Ver en ARS / USD» (2026-12-29)
+
+Pedido del propietario: preguntó qué cambiaba el selector y, al saber que no habilitaba ni bloqueaba ninguna operación (los dólares
+dependen de `ventas.pactardolares`, `caja.dolares` y la cotización vigente), eligió sacarlo entero.
+
+**Qué cambia.** El encabezado y el menú de usuario ya no muestran «Ver en ARS | USD» ni «Ver importes en». Los importes se ven en pesos.
+En Inventario, cada equivalente en US$ va siempre después de su par en pesos, en la tabla, en la tarjeta y en el panel «Columnas»
+(un orden guardado con el dólar antes se muestra con los pesos primero). La venta nueva y el cotizador arrancan en «Pesos»; con el
+permiso, «Dólares» se elige a mano como antes. Siguen igual el dólar oficial del encabezado, las columnas en US$ y los equivalentes.
+Se retiran `MonedaVisualizacionController`, el ViewComponent, `moneda-visualizacion.js` y `.css`; la tabla `PreferenciasMonedaUsuario`
+queda sin uso, sin migración. La guía «Primeros pasos» (#474) ya no explica el selector.
+
+**Validación.** Previsualización temporal de la rama con base sintética: encabezado a 1600, 1366 y 390 con el menú de usuario abierto,
+sin hueco donde estaba el selector; Inventario a 1366 y 390 con «Precio vigente» antes que «Equivalente US$»; venta nueva y cotizador
+a 1366 y 390 con «Pesos» marcado (con SuperAdmin; «Dólares» deshabilitado por el criterio fiscal pendiente). Sin desborde, sin errores
+de consola y sin pedidos fallidos. Pruebas focalizadas, 372 correctas; harness `e2e-js` entero, 598 correctas.
+
+**Pendiente.** Los atributos `data-moneda-fija` y `data-moneda-cotizacion` de las vistas ya no tienen efecto; se pueden purgar aparte.

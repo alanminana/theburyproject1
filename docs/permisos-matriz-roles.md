@@ -677,12 +677,6 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 |---|---|---|---|
 | Recibir | POST | - |  |
 
-### MonedaVisualizacionController
-
-| Acción | HTTP | Permisos | Auth |
-|---|---|---|---|
-| Cambiar | POST | - | Authorize() |
-
 ### MoraController
 
 | Acción | HTTP | Permisos | Auth |

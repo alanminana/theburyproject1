@@ -15,7 +15,7 @@ public class ColumnasCatalogoTests
     [Fact]
     public void Para_SinCotizacion_NoHayColumnasEnDolares()
     {
-        var columnas = ColumnasCatalogo.Para(conEquivalente: false, usdPrimero: false, puedeVerCosto: true);
+        var columnas = ColumnasCatalogo.Para(conEquivalente: false, puedeVerCosto: true);
 
         Assert.Equal(new[] { "codigo", "categoria", "marca", "stock", "precio", "base", "costo", "margen", "comision" }, Claves(columnas));
         Assert.DoesNotContain(columnas, c => c.EnDolares);
@@ -24,7 +24,7 @@ public class ColumnasCatalogoTests
     [Fact]
     public void Para_ConCotizacion_CadaImporteEnDolaresVaDespuesDeSuParEnPesos()
     {
-        var columnas = ColumnasCatalogo.Para(conEquivalente: true, usdPrimero: false, puedeVerCosto: true);
+        var columnas = ColumnasCatalogo.Para(conEquivalente: true, puedeVerCosto: true);
 
         Assert.Equal(
             new[] { "codigo", "categoria", "marca", "stock", "precio", "precio-usd", "base", "base-usd", "costo", "costo-usd", "margen", "comision" },
@@ -34,19 +34,9 @@ public class ColumnasCatalogoTests
     }
 
     [Fact]
-    public void Para_ConVerEnUsd_CadaImporteEnDolaresVaAntesDeSuParEnPesos()
-    {
-        var columnas = ColumnasCatalogo.Para(conEquivalente: true, usdPrimero: true, puedeVerCosto: true);
-
-        Assert.Equal(
-            new[] { "codigo", "categoria", "marca", "stock", "precio-usd", "precio", "base-usd", "base", "costo-usd", "costo", "margen", "comision" },
-            Claves(columnas));
-    }
-
-    [Fact]
     public void Para_SinPermisoDeEdicion_NoHayCostoNiCostoEnDolares()
     {
-        var columnas = ColumnasCatalogo.Para(conEquivalente: true, usdPrimero: false, puedeVerCosto: false);
+        var columnas = ColumnasCatalogo.Para(conEquivalente: true, puedeVerCosto: false);
 
         Assert.DoesNotContain(columnas, c => c.Clave is "costo" or "costo-usd");
         Assert.Contains(columnas, c => c.Clave == ColumnasCatalogo.Margen);
@@ -55,7 +45,7 @@ public class ColumnasCatalogoTests
     [Fact]
     public void Para_PorDefecto_SeVenLasDeHoy_YLaTarjetaConservaSuComposicion()
     {
-        var columnas = ColumnasCatalogo.Para(conEquivalente: true, usdPrimero: false, puedeVerCosto: true);
+        var columnas = ColumnasCatalogo.Para(conEquivalente: true, puedeVerCosto: true);
 
         Assert.Equal(new[] { "stock", "precio", "precio-usd", "margen", "comision" }, Claves(columnas.Where(c => c.VisiblePorDefecto)));
         Assert.Equal(new[] { "stock", "precio", "precio-usd", "comision" }, Claves(columnas.Where(c => c.EnTarjeta)));

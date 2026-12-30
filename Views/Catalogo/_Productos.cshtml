@@ -127,7 +127,7 @@
 <partial name="_TablaColumnasPanel" model='new PanelColumnas("catalogo-columnas", "inventario:productos", "#productos-resultados .inv-table--productos",
     Model.ColumnasTabla(puedeVerCosto: User.TienePermiso("productos", "update")),
     "Elegí cuáles ver, en qué orden y con qué ancho. Producto, la selección y las acciones están siempre."
-        + (Model.CotizacionEquivalentes is not null ? " Cada importe se mueve junto con su equivalente en dólares; va primero la moneda elegida en «Ver en»." : ""),
+        + (Model.CotizacionEquivalentes is not null ? " Cada importe se mueve junto con su equivalente en dólares." : ""),
     Evento: "inventario:resultados", Principal: new ColumnaPrincipal("producto", "Producto"))' />
 
 @* Menú único de acciones de fila. popover="auto": Escape, clic afuera y retorno de foco los resuelve el navegador.

@@ -6,7 +6,7 @@
     var inv = CultureInfo.InvariantCulture;
     var enUsd = Model.Moneda == CodigoMoneda.USD;
 }
-@* Fase 4.9 (VP-02): moneda en la que se pacta la venta. La preferencia de visualización solo la SUGIERE para un alta;
+@* Fase 4.9 (VP-02): moneda en la que se pacta la venta. Un alta arranca en pesos;
    cambiarla acá es explícito y recalcula los importes con la cotización vigente (VP-04).
    Con las ventas en dólares no disponibles, una venta que ya está en USD se sigue mostrando (y el servidor no la deja avanzar); en una en
    pesos no hay nada para elegir: la moneda queda en el campo oculto. *@

@@ -2,7 +2,7 @@
 /**
  * Columnas configurables de Inventario › Productos (erp-tabla-columnas.js, 2026-12-20): mostrar, ordenar y ajustar el
  * ancho desde el panel «Columnas» o arrastrando el encabezado, guardado en el navegador por usuario, con el par pesos/dólares
- * encabezado por la moneda de «Ver en» y sin tocar la tarjeta de pantallas angostas.
+ * siempre junto (primero los pesos) y sin tocar la tarjeta de pantallas angostas.
  *
  * Sin app ni base: el CSS y el JS reales en una página sintética servida con page.route (localStorage necesita un origen). El
  * marcado imita el de _ProductosResultados, _ProductoFila y el panel de _Productos; el del servidor lo fija
@@ -19,7 +19,7 @@ const RAIZ = path.join(__dirname, '..');
 const USUARIO = 'usuario-de-prueba';
 const CLAVE = 'erp:inventario:productos:columnas:v1:' + USUARIO;
 
-/** Mismo orden y valores por defecto que ColumnasCatalogo.Para(conEquivalente: true, usdPrimero: false, puedeVerCosto: false). */
+/** Mismo orden y valores por defecto que ColumnasCatalogo.Para(conEquivalente: true, puedeVerCosto: false). */
 const COLUMNAS = [
     { clave: 'codigo', titulo: 'Código', visible: false, tarjeta: false },
     { clave: 'categoria', titulo: 'Categoría', visible: false, tarjeta: false },
@@ -34,22 +34,11 @@ const COLUMNAS = [
 ];
 const POR_DEFECTO = ['seleccion', 'producto', 'stock', 'precio', 'precio-usd', 'margen', 'comision', 'acciones'];
 
-/** Como el servidor: con «Ver en USD», cada columna en dólares va antes que su par en pesos. */
-function ordenServidor(usd) {
-    const lista = COLUMNAS.slice();
-    if (usd) {
-        for (let i = 1; i < lista.length; i++) {
-            if (lista[i].par) [lista[i - 1], lista[i]] = [lista[i], lista[i - 1]];
-        }
-    }
-    return lista;
-}
-
 const marcas = (c) => `${c.visible ? '' : ' data-col-oculta'}${c.tarjeta ? '' : ' data-col-extra'}`;
 const clase = (c) => [c.numerica && 'inv-col-num', c.par && 'inv-col-equivalente'].filter(Boolean).join(' ');
 
-function resultados({ usd = false, filas = 2 } = {}) {
-    const cols = ordenServidor(usd);
+function resultados({ filas = 2 } = {}) {
+    const cols = COLUMNAS;
     const encabezados = cols.map((c) => `<th scope="col" data-col="${c.clave}" class="erp-col-config ${clase(c)}"${marcas(c)}>`
         + `<span class="erp-col-asa" data-col-asa aria-hidden="true"></span><a class="erp-col-orden" href="?orderBy=${c.clave}">${c.titulo}</a>`
         + '<span class="erp-col-borde" data-col-borde aria-hidden="true"></span></th>').join('');
@@ -59,16 +48,16 @@ function resultados({ usd = false, filas = 2 } = {}) {
         + cols.map((c) => `<td data-col="${c.clave}" data-label="${c.titulo}" class="${clase(c)}"${marcas(c)}><p class="inv-importe">${c.titulo} ${n}</p></td>`).join('')
         + '<td class="inv-col-actions" data-col="acciones"><button type="button" class="inv-icon-btn" aria-label="Más acciones">…</button></td></tr>';
     return '<div class="inv-results__tools"><button type="button" class="inv-btn inv-btn--ghost inv-btn--sm erp-columnas-abrir" popovertarget="catalogo-columnas" data-columnas-abrir hidden>Columnas</button></div>'
-        + `<div class="inv-table-wrap"><table class="inv-table inv-table--productos inv-table--con-equivalente" data-moneda-principal="${usd ? 'USD' : 'ARS'}">`
+        + `<div class="inv-table-wrap"><table class="inv-table inv-table--productos inv-table--con-equivalente">`
         + `<thead><tr><th scope="col" class="inv-col-check" data-col="seleccion"></th><th scope="col" data-col="producto">Producto<span class="erp-col-borde" data-col-borde aria-hidden="true"></span></th>${encabezados}`
         + '<th scope="col" class="inv-col-actions" data-col="acciones"></th></tr></thead>'
         + `<tbody id="productos-tbody">${Array.from({ length: filas }, (_, i) => fila(i + 1)).join('')}</tbody></table></div>`;
 }
 
-function panel(usd) {
+function panel() {
     const botones = (c) => [['mover', -1, 'Subir'], ['mover', 1, 'Bajar'], ['ancho', -1, 'Achicar'], ['ancho', 1, 'Agrandar']]
         .map(([tipo, delta, verbo]) => `<button type="button" class="btn-erp-icon" data-columna-${tipo}="${delta}" aria-label="${verbo} ${c.titulo}">${verbo[0]}</button>`).join('');
-    const items = ordenServidor(usd).map((c) => `<li class="erp-columnas__item" data-col="${c.clave}" data-titulo="${c.titulo}" data-defecto="${c.visible ? 'visible' : 'oculta'}" data-par="${c.par || ''}">`
+    const items = COLUMNAS.map((c) => `<li class="erp-columnas__item" data-col="${c.clave}" data-titulo="${c.titulo}" data-defecto="${c.visible ? 'visible' : 'oculta'}" data-par="${c.par || ''}">`
         + `<label class="erp-columnas__nombre"><input type="checkbox" class="inv-check" data-columna-ver${c.visible ? ' checked' : ''}><span>${c.titulo}</span></label>`
         + `<span class="erp-columnas__botones">${botones(c)}</span></li>`).join('');
     // Producto: columna principal, siempre primera; solo cambia su ancho.
@@ -83,9 +72,9 @@ function panel(usd) {
 
 /**
  * @param {import('playwright/test').Page} page
- * @param {{ usd?: boolean, ancho?: number, guardado?: object | string }} [opciones]
+ * @param {{ ancho?: number, guardado?: object | string }} [opciones]
  */
-async function preparar(page, { usd = false, ancho = 1280, guardado } = {}) {
+async function preparar(page, { ancho = 1280, guardado } = {}) {
     const errores = [];
     page.on('pageerror', (e) => errores.push(e.message));
     await page.setViewportSize({ width: ancho, height: 800 });
@@ -96,7 +85,7 @@ async function preparar(page, { usd = false, ancho = 1280, guardado } = {}) {
                 contentType: 'text/html; charset=utf-8',
                 body: '<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
                     + '<link rel="stylesheet" href="/css/tailwind.css"><link rel="stylesheet" href="/css/palette.css"><link rel="stylesheet" href="/css/shared-components.css"><link rel="stylesheet" href="/css/theme-ml.css"><link rel="stylesheet" href="/css/inventario-ui.css"><link rel="stylesheet" href="/css/inventario-pantallas.css"><link rel="stylesheet" href="/css/erp-tabla-columnas.css"></head>'
-                    + `<body style="margin:0;font-family:Arial,sans-serif"><main style="padding:16px"><div id="productos-resultados" class="inv-results">${resultados({ usd })}</div>${panel(usd)}</main>`
+                    + `<body style="margin:0;font-family:Arial,sans-serif"><main style="padding:16px"><div id="productos-resultados" class="inv-results">${resultados()}</div>${panel()}</main>`
                     + '<script src="/js/shared-ui.js"></script><script src="/js/erp-tabla-columnas.js"></script></body></html>',
             });
         }
@@ -205,12 +194,11 @@ test('subir y bajar mueven el encabezado y las celdas juntos, sin perder el foco
     }
 });
 
-test('con «Ver en USD» cada importe en dólares va antes que su par en pesos, también sobre un orden guardado', async ({ page }) => {
+test('un orden guardado con el dólar antes que los pesos se muestra con los pesos primero', async ({ page }) => {
     await preparar(page, {
-        usd: true,
-        guardado: { v: 1, orden: ['precio', 'precio-usd', 'stock', 'comision', 'margen', 'codigo', 'categoria', 'marca', 'base', 'base-usd'], ocultas: ['codigo', 'categoria', 'marca'], anchos: {} },
+        guardado: { v: 1, orden: ['precio-usd', 'precio', 'stock', 'comision', 'margen', 'codigo', 'categoria', 'marca', 'base-usd', 'base'], ocultas: ['codigo', 'categoria', 'marca'], anchos: {} },
     });
-    const esperado = ['seleccion', 'producto', 'precio-usd', 'precio', 'stock', 'comision', 'margen', 'base-usd', 'base', 'acciones'];
+    const esperado = ['seleccion', 'producto', 'precio', 'precio-usd', 'stock', 'comision', 'margen', 'base', 'base-usd', 'acciones'];
     expect(await encabezado(page)).toEqual(esperado);
     expect(await primeraFila(page)).toEqual(esperado);
     await page.getByRole('button', { name: 'Columnas' }).click();
