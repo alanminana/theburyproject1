@@ -42,7 +42,7 @@
     <form asp-action="Simular" method="post" class="inv-screen" data-prevent-double-submit>
         <div asp-validation-summary="All" class="inv-aviso inv-aviso--error inv-resumen-errores" role="alert"></div>
 
-        <section class="inv-panel" aria-labelledby="sim-cambio">
+        <section data-ayuda-ancla="inventario-lote-cambio" class="inv-panel" aria-labelledby="sim-cambio">
             <h2 id="sim-cambio" class="inv-panel__titulo">Cambio</h2>
             <div class="inv-campo">
                 <label asp-for="Nombre" class="inv-campo__etiqueta">Nombre del lote</label>
@@ -75,7 +75,7 @@
             </div>
         </section>
 
-        <fieldset class="inv-panel">
+        <fieldset data-ayuda-ancla="inventario-lote-listas" class="inv-panel">
             <legend class="sr-only">Listas de precios afectadas</legend>
             <p class="inv-panel__titulo" aria-hidden="true">Listas de precios afectadas</p>
             <div class="inv-checks">
@@ -91,7 +91,7 @@
             <span asp-validation-for="ListasIds" class="inv-campo__error"></span>
         </fieldset>
 
-        <details class="inv-panel" open="@alcanceUsado">
+        <details data-ayuda-ancla="inventario-lote-alcance" class="inv-panel" open="@alcanceUsado">
             <summary class="inv-panel__titulo">Limitar el alcance <span class="inv-campo__requerido">(sin límites, entran todos los productos con precio en esas listas)</span></summary>
             <div class="inv-grid-2">
                 <div class="inv-campo">
@@ -120,10 +120,13 @@
             </div>
         </details>
 
-        <div class="inv-actions">
+        <div data-ayuda-ancla="inventario-lote-simular" class="inv-actions">
             <a asp-action="Index" class="inv-btn inv-btn--ghost">Volver</a>
             <button type="submit" class="inv-btn inv-btn--primary">Simular</button>
         </div>
     </form>
     }
 </div>
+
+@* «¿Cómo funciona?» de Inventario: las guías del centro de ayuda que el usuario puede ver. *@
+<partial name="~/Views/Catalogo/_AyudaInventario.cshtml" />

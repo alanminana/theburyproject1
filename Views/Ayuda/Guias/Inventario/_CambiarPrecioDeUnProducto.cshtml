@@ -1,0 +1,28 @@
+@* Guía «Cambiar el precio de un producto» (CatalogoAyuda: cambiar-precio-de-un-producto). Única fuente del texto; también la muestra el
+   diálogo de Inventario (Catalogo/_AyudaInventario). Describe el menú «Más» de la fila (Views/Catalogo/_Productos: «Cambiar precio» solo con
+   productos.edit y precios.apply) y el botón del panel «Producto» (_ProductoVer), que abren la edición con el cursor en el precio
+   (producto-editar-modal.js, FOCOS.precio); ProductoController.EditAjax (sin precios.apply no cambia importes) y ProductoService.UpdateAsync
+   (cada cambio de precio queda como un cambio en «Cambios de precio»); historial-precio-modal.js («Revertir», con precios.revert, y la
+   confirmación «Revertir ajuste completo») y PrecioService.RevertirCambioPrecioEventoAsync (no revierte si algún producto del cambio tuvo
+   otro precio después). No usa importes. *@
+<p class="lp-lead">Para cambiar el precio de un solo producto no hace falta un aumento: lo cambiás en su edición y queda registrado.</p>
+
+<ol class="lp-pasos">
+    <li>Buscá el producto en la lista, tocá su <strong>«Más»</strong> y elegí <strong>«Cambiar precio»</strong>. También está en el panel del producto, que se abre al tocar su nombre.</li>
+    <li>Se abre el panel <strong>«Editar»</strong> con el cursor en el <strong>«Precio de venta con IVA»</strong>. Escribí el precio nuevo. Si preferís, cambiá el <strong>«Costo de compra con IVA»</strong> o la <strong>«Ganancia en %»</strong> y el precio se calcula solo.</li>
+    <li>Tocá <strong>«Guardar cambios»</strong>. La lista ya muestra el precio nuevo.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>Si el precio queda por debajo del costo, el panel te avisa antes de guardar: así se vende con pérdida.</span>
+</p>
+
+<h3>Volver al precio anterior</h3>
+<ol class="lp-pasos">
+    <li>Tocá el nombre del producto y, en su panel, abrí <strong>«Cambios de precio»</strong>.</li>
+    <li>En el cambio que querés deshacer, tocá <strong>«Revertir»</strong> y confirmá con <strong>«Revertir ajuste completo»</strong>.</li>
+</ol>
+<p class="lp-nota">Si ese cambio fue un aumento de varios productos, vuelven todos a su precio anterior, no solo este. Si alguno cambió de precio después, el sistema no revierte ninguno.</p>
+<p class="lp-nota">Cambiar el precio pide permiso para modificar productos y para aplicar precios; revertir pide su propio permiso. Si no ves <strong>«Cambiar precio»</strong> o <strong>«Revertir»</strong>, pedíselo a quien administra los usuarios.</p>
+<p class="lp-nota">Si el producto tiene su precio fijado en una lista de precios, Venta y Cotización cobran el de la lista: mirá «Qué precio cobra el sistema».</p>

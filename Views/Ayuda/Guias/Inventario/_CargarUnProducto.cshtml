@@ -3,8 +3,8 @@
    obligatorios marcados, el stock inicial solo en el alta, la comisión solo en la edición, «Activo», el número de serie propuesto por la
    categoría y que la edición no cambia), producto-precio-calculo.js (costo real + ganancia = precio de venta con IVA, en los dos
    sentidos; aviso en línea si el precio queda por debajo del costo, que no impide guardar), la confirmación de «Eliminar producto…»
-   (inventario-productos.js), _Categorias y _Marcas («Nueva categoría», «Nueva marca», padre) y el menú «Importar / Exportar»
-   (PlanillasMenu, con su propia ayuda). No usa importes. *@
+   (inventario-productos.js) y el menú «Importar / Exportar» (PlanillasMenu, con su propia ayuda). Las categorías y las marcas tienen su
+   guía (categorias-y-marcas). Recorrido de tarea: inventario-cargar-producto (hasta «Guardar producto»). No usa importes. *@
 <p class="lp-lead">Un producto necesita nombre, código, categoría, marca y precio de venta. Lo demás es opcional y se completa cuando quieras.</p>
 
 <h3>Cargar un producto nuevo</h3>
@@ -41,6 +41,5 @@
     <li><strong>«Eliminar producto…»</strong>, en el «Más» de cada producto, lo saca de Inventario y no se puede deshacer desde el sistema. Si solo querés dejar de venderlo, desactivalo.</li>
 </ul>
 
-<h3>Categorías y marcas</h3>
-<p>Se cargan en la pestaña <strong>«Categorías y marcas»</strong>: elegí <strong>«Categorías»</strong> o <strong>«Marcas»</strong> y tocá <strong>«Nueva categoría»</strong> o <strong>«Nueva marca»</strong>. Una categoría puede ir dentro de otra, que es su «categoría padre». Con las marcas pasa lo mismo.</p>
+<p class="lp-nota">Si falta la categoría o la marca, cargala antes en la pestaña <strong>«Categorías y marcas»</strong>: lo explica la guía «Categorías y marcas». Para cambiar solo el precio, mirá «Cambiar el precio de un producto».</p>
 <p class="lp-nota">Para cargar o cambiar muchos productos juntos, usá <strong>«Importar / Exportar»</strong>, al lado de la búsqueda. El botón con el signo <strong>?</strong>, al lado, explica cómo armar la planilla.</p>

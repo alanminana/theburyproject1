@@ -41,7 +41,7 @@
 
         @* Lo esencial a la vista (S-20); lo que solo organiza, informa o afina el precio sugerido va en «Opciones avanzadas»,
            que se abre sola si alguno de esos campos tiene valor o un error. Los campos y sus nombres no cambian. *@
-        <section class="inv-panel" aria-labelledby="lp-datos">
+        <section data-ayuda-ancla="inventario-lista-datos" class="inv-panel" aria-labelledby="lp-datos">
             <h2 id="lp-datos" class="inv-panel__titulo">Datos</h2>
             <div class="inv-campos">
                 <div class="inv-campo">
@@ -92,7 +92,7 @@
             </div>
         </section>
 
-        <section class="inv-panel" aria-labelledby="lp-sugerido">
+        <section data-ayuda-ancla="inventario-lista-sugerido" class="inv-panel" aria-labelledby="lp-sugerido">
             <h2 id="lp-sugerido" class="inv-panel__titulo">Precio sugerido</h2>
             <div class="inv-campos">
                 <div class="inv-campo">
@@ -184,7 +184,7 @@
             </div>
         </details>
 
-        <div class="inv-actions">
+        <div data-ayuda-ancla="inventario-lista-guardar" class="inv-actions">
             <a asp-action="Index" class="inv-btn inv-btn--ghost">Cancelar</a>
             <button type="submit" class="inv-btn inv-btn--primary">@(Model.EsNueva ? "Crear lista" : "Guardar cambios")</button>
         </div>

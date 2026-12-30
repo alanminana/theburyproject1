@@ -1,0 +1,105 @@
+@* Guía «Qué precio cobra el sistema» (CatalogoAyuda: que-precio-se-cobra). Única fuente del texto: la muestran el diálogo de Inventario
+   (Catalogo/_AyudaInventario) y la pestaña «¿Qué precio se usa?» de la ayuda de Listas de precios (ListaPrecio/_ListaPrecioAyuda), de donde
+   salió el texto (2026-11-27). Describe PrecioService (precio vigente: el fijado en la lista predeterminada activa o, si no hay, el precio
+   base; sugerido = costo + margen + recargo, redondeado; margen mínimo controlado solo al fijar), la edición del producto, el aumento de
+   precios (cambia el precio base) y los cambios por lotes (cambian precios ya fijados). El sugerido del ejemplo (143.000 con costo 100.000,
+   30 % y 10 %) lo verifica ListaPrecioAyudaTests; los demás importes del ejemplo son precios inventados, salvo el recargo del medio de pago
+   (143.000 + 15 % = 164.450). *@
+<p class="lp-lead">Un producto puede tener varios precios a la vez. Venta y Cotización cobran uno solo: el fijado en la lista predeterminada o, si no tiene, su precio base.</p>
+
+<ol class="lp-flujo" aria-label="Relación entre módulos">
+    <li>
+        <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
+        <strong>Inventario</strong>
+        <span>Guarda el <em>costo</em> y el <em>precio base de venta</em> de cada producto.</span>
+    </li>
+    <li>
+        <span class="material-symbols-outlined" aria-hidden="true">sell</span>
+        <strong>Listas de precios</strong>
+        <span>Guardan precios <em>alternativos</em> y calculan <em>sugeridos</em> a partir del costo.</span>
+    </li>
+    <li>
+        <span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span>
+        <strong>Venta y Cotización</strong>
+        <span>Usan el precio de la lista predeterminada o, si falta, el precio base.</span>
+    </li>
+</ol>
+
+<div class="lp-decision">
+    <p class="lp-decision__pregunta">¿El producto tiene un precio <strong>fijado</strong> en la lista <strong>predeterminada</strong> (activa)?</p>
+    <div class="lp-decision__ramas">
+        <p class="lp-decision__rama lp-decision__rama--si"><strong>Sí</strong> Usa ese precio fijado.</p>
+        <p class="lp-decision__rama"><strong>No</strong> Usa el precio base de Inventario.</p>
+    </div>
+</div>
+
+<h3>Cada concepto</h3>
+<div class="lp-tarjetas">
+    <article><h4>Precio de costo</h4><p>Lo que te cuesta el producto (costo real de Inventario: compra, envío, percepciones y otros). <strong>No se cobra</strong>: de él salen el sugerido y los márgenes.</p></article>
+    <article><h4>Precio base de venta</h4><p>El precio de venta cargado en el producto, en Inventario. <strong>Se cobra si no hay precio fijado</strong> en la lista predeterminada.</p></article>
+    <article><h4>Aumentar precios</h4><p>Herramienta de Inventario que sube el <strong>precio base</strong> de varios productos. Tiene vista previa y se puede deshacer. No cambia precios de listas.</p></article>
+    <article><h4>Cambios por lotes</h4><p>Cambian precios que <strong>ya existen en listas</strong>: se simulan, se aprueban y se aplican. No crean el primer precio de un producto ni cambian el precio base.</p></article>
+    <article><h4>Precio sugerido</h4><p>Cálculo: costo + margen + recargo, redondeado. <strong>No se guarda ni se cobra.</strong> Cambia solo si cambian el costo o la lista.</p></article>
+    <article><h4>Precio fijado</h4><p>Importe guardado para un producto en una lista. Es el precio final de venta, con IVA incluido. No cambia solo cuando cambia el costo.</p></article>
+    <article><h4>Lista predeterminada</h4><p>La única lista cuyos precios usan Venta y Cotización. También es la que muestra Inventario cuando no elegís otra lista.</p></article>
+    <article><h4>Descuentos y medios de pago</h4><p>Se aplican <strong>después</strong>, sobre la venta. No cambian ni la lista ni el precio base.</p></article>
+</div>
+
+<h3>Un producto, varios precios</h3>
+<p class="lp-nota">Heladera de ejemplo, con datos inventados. «Contado» es la lista predeterminada; «Mayorista» no.</p>
+<div class="lp-precios">
+    <p><span>Costo</span><strong>$100.000</strong></p>
+    <p><span>Precio base (Inventario)</span><strong>$150.000</strong></p>
+    <p><span>Sugerido de Contado (30 % + 10 %)</span><strong>$143.000</strong></p>
+    <p><span>Fijado en Contado ★</span><strong>$145.000</strong></p>
+    <p><span>Fijado en Mayorista</span><strong>$135.000</strong></p>
+</div>
+<div class="lp-scroll" role="region" aria-label="Qué precio usa el sistema en cada situación" tabindex="0">
+    <table class="lp-tabla">
+        <thead><tr><th scope="col">Situación</th><th scope="col">El sistema usa</th></tr></thead>
+        <tbody>
+            <tr><th scope="row">Venta o cotización nueva</th><td><strong>$145.000</strong> (fijado en la predeterminada)</td></tr>
+            <tr><th scope="row">Contado no tiene precio fijado para la heladera (aunque tenga sugerido $143.000)</th><td><strong>$150.000</strong> (precio base)</td></tr>
+            <tr><th scope="row">No hay lista predeterminada</th><td><strong>$150.000</strong> (precio base)</td></tr>
+            <tr><th scope="row">Subís el precio base a $160.000 y Contado sigue en $145.000</th><td><strong>$145.000</strong></td></tr>
+            <tr><th scope="row">Venta a un cliente mayorista</th><td><strong>$145.000</strong>: Venta no elige la lista por cliente ni por tipo</td></tr>
+            <tr><th scope="row">En Inventario elegís ver «Mayorista»</th><td>Muestra <strong>$135.000</strong>; lo que ves no cambia lo que cobra Venta</td></tr>
+            <tr><th scope="row">Marcás Mayorista como predeterminada</th><td><strong>$135.000</strong> en las operaciones nuevas</td></tr>
+        </tbody>
+    </table>
+</div>
+<p class="lp-nota">En Venta el precio unitario no se escribe a mano: lo pone el sistema. Mercado Libre calcula el precio de su canal con la lista elegida en su configuración o, si no hay ninguna, con la predeterminada.</p>
+
+<h3>Dónde se refleja cada cambio</h3>
+<div class="lp-scroll" role="region" aria-label="Efecto de cada cambio" tabindex="0">
+    <table class="lp-tabla">
+        <thead><tr><th scope="col">Si cambiás…</th><th scope="col">Se actualiza solo</th><th scope="col">No cambia solo (hacelo vos)</th></tr></thead>
+        <tbody>
+            <tr><th scope="row">El costo del producto</th><td>El sugerido y el control de margen mínimo.</td><td>Precios fijados en listas. En la edición del producto, revisá el precio de venta antes de guardar: se recalcula con su ganancia.</td></tr>
+            <tr><th scope="row">El precio base (edición o aumento de precios)</th><td>Lo que se cobra por los productos sin precio en la predeterminada.</td><td>Precios fijados en listas.</td></tr>
+            <tr><th scope="row">Margen, recargo o redondeo de una lista</th><td>Solo el sugerido.</td><td>Precios ya fijados: usá «Fijar precio» o un cambio por lotes.</td></tr>
+            <tr><th scope="row">Un precio fijado en la predeterminada</th><td>Operaciones nuevas e Inventario, desde ese momento.</td><td>El precio base.</td></tr>
+            <tr><th scope="row">La lista predeterminada</th><td>Qué precios usan las operaciones nuevas.</td><td>Los precios guardados en cada lista.</td></tr>
+        </tbody>
+    </table>
+</div>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>Ventas ya confirmadas:</strong> conservan sus precios.</li>
+    <li><strong>Ventas que todavía se pueden editar:</strong> si las editás y guardás, toman el precio de ese momento. Si cambió, el sistema muestra el importe anterior y el nuevo y pide que lo confirmes antes de guardar.</li>
+    <li><strong>Cotizaciones guardadas:</strong> conservan el precio cotizado. Al convertirlas, la venta usa ese precio y el sistema avisa si cambió. Si después editás y guardás esa venta, toma el precio de ese momento, con la misma confirmación.</li>
+</ul>
+
+<h3>Recargo en la lista <em>y</em> en el medio de pago</h3>
+<p class="lp-nota">Si fijaste un precio que ya incluye el recargo de la lista y el plan de pago tiene otro, <strong>se cobran los dos</strong>. Ejemplo con un plan de tarjeta del 15 %:</p>
+<ol class="lp-cascada" aria-label="Ejemplo de dos recargos encadenados">
+    <li><span>Costo</span><strong>$100.000</strong></li>
+    <li><span>+ 30 % margen</span><strong>$130.000</strong></li>
+    <li><span>+ 10 % recargo de lista (precio fijado)</span><strong>$143.000</strong></li>
+    <li class="lp-cascada__final"><span>+ 15 % plan de pago, sobre $143.000</span><strong>$164.450</strong></li>
+</ol>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>No se suman 10 % + 15 %: el 15 % se calcula sobre el precio que ya tiene el 10 %.</li>
+    <li>Si <strong>no</strong> fijaste ese precio en la predeterminada, el 10 % de la lista <strong>no se cobra</strong>: el plan se aplica sobre el precio base.</li>
+    <li>Un descuento del medio de pago o de la venta resta sobre ese precio. El margen mínimo de la lista no lo controla.</li>
+    <li>El porcentaje del medio de pago se define en la configuración de pagos, no en la lista. El crédito personal usa su propio interés. El total final puede quedar redondeado.</li>
+</ul>
