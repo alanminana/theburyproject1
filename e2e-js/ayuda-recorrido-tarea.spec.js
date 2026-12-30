@@ -83,6 +83,11 @@ const COPIAS = {
     clave: 'copias', titulo: 'Crear', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/copias',
     pasos: [paso('[data-copia]', 'Nuevo', 'Tocá «Nuevo».', 'tocar'), paso('#btn-ayuda', 'Listo', 'Fin.')],
 };
+// Una barra de pestañas con la misma ancla en dos pestañas: no es una lista para elegir.
+const PESTANAS_BARRA = {
+    clave: 'pestanas-barra', titulo: 'Ir a Conexión', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/pestanas-barra',
+    pasos: [paso('[data-pestana]', 'Conexión', 'Tocá «Conexión», arriba.', 'tocar'), paso('#btn-ayuda', 'Listo', 'Fin.')],
+};
 const PANTALLA_PLEGADA = {
     clave: 'pantalla-plegada', titulo: 'La pantalla del anticipo', introduccion: 'Prueba.',
     pasos: [paso('#det-motivo', 'El motivo', 'Adentro del bloque.'), paso('#det-resumen', 'Anular', 'El bloque.')],
@@ -151,7 +156,8 @@ ${[1, 2, 3].map((n) => `<tr><td>Venta ${n}</td><td><a data-fila-ver id="ver-${n}
 <details><summary id="det-resumen">Anular anticipo</summary><label>Motivo <textarea id="det-motivo"></textarea></label></details>
 <div id="docs">${[1, 2].map((n) => `<div class="doc-item"><span>Documento ${n}</span><details><summary data-doc-mas id="mas-${n}">Más acciones</summary><button type="button" data-doc-regenerar id="regenerar-${n}">Regenerar</button></details></div>`).join('')}</div>
 <section><div class="barra"><button type="button" data-copia id="copia-1">Nuevo</button></div><p>Formulario</p><div class="pie"><button type="button" data-copia id="copia-2">Nuevo</button></div></section>
-<script type="application/json" id="erp-recorridos">${json([elegir(1), PLEGADO, PANTALLA_PLEGADA, TARJETAS, COPIAS])}</script>${scripts}
+<nav><div class="tabs"><a class="tab util" data-pestana id="pestana-1" href="/elegir#1">Conexión</a><a class="tab util" data-pestana id="pestana-2" href="/elegir#2">Configuración</a></div></nav>
+<script type="application/json" id="erp-recorridos">${json([elegir(1), PLEGADO, PANTALLA_PLEGADA, TARJETAS, COPIAS, PESTANAS_BARRA])}</script>${scripts}
 <script>document.querySelectorAll('.eliminar').forEach(function (b) { b.addEventListener('click', function () { window.__eliminado = b.id; }); });</script></body></html>`;
 const detalleVenta = (conAnular) => `${cabeza}<p>Detalle de la venta</p>${conAnular ? '<button type="button" id="detalle-anular">Anular</button>' : ''}
 <script type="application/json" id="erp-recorridos">${json([elegir(2)])}</script>${scripts}</body></html>`;
@@ -516,6 +522,17 @@ test('en una lista de tarjetas también deja elegir, y lo plegado de las otras t
     await expect(page.locator('#docs [data-erp-recorrido-opcion]')).toHaveCount(2);
     await page.locator('#mas-2').click();
     await expect(page.locator('#regenerar-2')).toHaveClass(/driver-active-element/);
+});
+
+test('una barra de pestañas no es una lista: señala la primera pestaña, sin elegir', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/elegir`);
+    await iniciar(page, 'pestanas-barra');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await expect(page.locator('#pestana-1')).toHaveClass(/driver-active-element/);
+    await expect(page.locator('[data-erp-recorrido-opcion]')).toHaveCount(0);
 });
 
 test('el mismo botón arriba y abajo no es una lista: señala el primero, sin elegir', async ({ page }) => {

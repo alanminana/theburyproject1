@@ -111,7 +111,8 @@
      * Lo que hay que tocar está en varias filas de una lista (Ver, Editar, Más acciones…): el bloque que las contiene a todas, para resaltarlo y
      * dejar elegir la fila. Cada una tiene que estar en su propia fila: un tr, li, article o role="row", o, en una lista de tarjetas, su propio
      * hijo del bloque común, todos de la misma etiqueta y la misma primera clase (div.doc-op-item, a.card). El bloque no puede ser la página
-     * entera. Si no, se señala la primera, como siempre: dos copias sueltas de un botón (arriba y abajo) no son una lista.
+     * entera ni una barra de navegación (pestañas, menú): elegir ahí no es elegir un registro. Si no, se señala la primera, como siempre: dos
+     * copias sueltas de un botón (arriba y abajo) no son una lista.
      */
     function contenedorDeFilas(opciones) {
         if (opciones.length < 2) return null;
@@ -131,7 +132,8 @@
             if (!distintos(items) || !clase(items[0])
                 || !items.every(function (e) { return e.tagName === items[0].tagName && clase(e) === clase(items[0]); })) return null;
         }
-        if (!c || c === document.body || c === raiz || c.matches('main, [role="main"]')) return null;
+        if (!c || c === document.body || c === raiz || c.matches('main, [role="main"]')
+            || c.closest('nav, [role="tablist"], [role="menubar"], [role="toolbar"]')) return null;
         return c;
     }
 

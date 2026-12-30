@@ -186,6 +186,12 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
                         resultado.detalle = `«${titulo}»: «${rotulo}» no se ve`;
                         break;
                     }
+                    // Una lista resaltada puede ser más alta que la pantalla y el globo queda sobre algunas filas: como haría la persona, la fila se
+                    // sube hasta la parte de arriba antes de tocarla.
+                    if (cuantas > 1) {
+                        await base.evaluate((e) => { e.scrollIntoView({ block: 'start' }); window.scrollBy(0, -Math.round(window.innerHeight * 0.25)); }).catch(() => {});
+                        await page.waitForTimeout(300);
+                    }
                     // El motivo de Playwright (qué intercepta el toque, o que nunca quedó quieto) va al informe: sin él, «tapado» no se puede diagnosticar.
                     let motivo = '';
                     const tocado = await objetivo.click({ timeout: 5000 }).then(() => true, (e) => {
