@@ -94,10 +94,11 @@ namespace TheBuryProject.Services
             if (digitos.Length != 11)
                 return; // el largo ya lo valida el ViewModel
 
+            // El mensaje dice qué número cambiar: «dígito verificador» no le dice a nadie que es el último.
             var esperado = Validation.CuilCuitArgentinoAttribute.CalcularVerificador(digitos[..10]);
             if (esperado != digitos[10] - '0')
                 throw new InvalidOperationException(
-                    $"El CUIT {digitos} no es válido: el dígito verificador debería ser {esperado}. Revisá que esté bien escrito.");
+                    $"El CUIT {digitos} no es válido: con esos 10 primeros números, el último tendría que ser {esperado} y no {digitos[10]}. Revisá que esté bien escrito.");
         }
 
         public async Task CreateAsync(Proveedor proveedor)

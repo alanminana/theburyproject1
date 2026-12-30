@@ -21,6 +21,8 @@ const ProveedorCrearModal = (() => {
         const form = base.form();
         form.reset();
         base.clearErrors();
+        // reset() no dispara «input»: sin esto, la ayuda del CUIT conservaría el aviso del proveedor anterior.
+        base.refreshCuitAdvice(form.querySelector('[name="Cuit"]'));
         // Un proveedor nuevo arranca activo.
         const activo = form.querySelector('input[name="Activo"]');
         if (activo) activo.checked = true;
