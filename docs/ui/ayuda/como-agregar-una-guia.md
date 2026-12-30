@@ -60,8 +60,8 @@ ERP-UI-STANDARD §15 bis.
 Acompaña una guía paso a paso sobre la pantalla real: el usuario toca y escribe, el recorrido señala y explica. Se registra como los
 demás y la guía lo nombra en `Recorrido` o, si la guía tiene varias tareas, en `OtrosRecorridos`: cada función del manual tiene su
 recorrido, y la guía ofrece un botón por cada uno, con el título del recorrido como rótulo. Es de tarea si algún paso no es `Mirar`
-(`RecorridoAyuda.DeTarea`). `PermisosTarea` (cualquiera de ellos) oculta el recorrido a quien abre la pantalla pero no puede hacer la
-tarea. Cada `PasoRecorrido` tiene:
+(`RecorridoAyuda.DeTarea`). `PermisosTarea` oculta el recorrido a quien abre la pantalla pero no puede hacer la tarea: hacen falta
+todos, y uno u otro se escribe como un permiso con `AccionAlternativa`, igual que en `[PermisoRequerido]`. Cada `PasoRecorrido` tiene:
 
 | Campo | Para qué |
 |---|---|
