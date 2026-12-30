@@ -70,7 +70,8 @@ test.describe('Cliente Details — solapas (Resumen/Crédito/Documentación/Dato
         await page.getByRole('tab', { name: /Crédito/ }).click();
         await expect(page.locator('#panel-credito')).toBeVisible();
         await expect(page.locator('#panel-resumen')).toBeHidden();
-        await expect(page.getByText('Últimos créditos del cliente')).toBeVisible();
+        // Dentro del panel: el diálogo «¿Cómo funciona?» de la pantalla también cita estos nombres.
+        await expect(page.locator('#panel-credito').getByText('Últimos créditos del cliente')).toBeVisible();
 
         await page.getByRole('tab', { name: /Documentación/ }).click();
         await expect(page.locator('#panel-documentacion')).toBeVisible();
@@ -78,8 +79,8 @@ test.describe('Cliente Details — solapas (Resumen/Crédito/Documentación/Dato
 
         await page.getByRole('tab', { name: /Datos/ }).click();
         await expect(page.locator('#panel-datos')).toBeVisible();
-        await expect(page.getByText('Datos personales')).toBeVisible();
-        await expect(page.getByText('Zona sensible')).toBeVisible();
+        await expect(page.locator('#panel-datos').getByText('Datos personales')).toBeVisible();
+        await expect(page.locator('#panel-datos').getByText('Zona sensible')).toBeVisible();
 
         expectNoFailures(failures);
     });
