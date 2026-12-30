@@ -1,0 +1,15 @@
+@* Capturas reales de una guía (CatalogoAyuda: Capturas; se generan con npm run ayuda:capturas). Las usan la página de la guía y el manual
+   para imprimir. Una captura declarada que todavía no se generó no se dibuja. En papel sale la de 1366 px: la de 390 solo va en pantallas
+   angostas. Carga inmediata: arriba de la guía y, en el manual, para que ninguna salga en blanco al imprimir. *@
+@model TheBuryProject.Helpers.Ayuda.GuiaAyuda
+@inject IWebHostEnvironment Entorno
+@foreach (var captura in Model.Capturas.Where(c => Entorno.WebRootFileProvider.GetFileInfo($"ayuda/capturas/{c.Archivo}-1366.png").Exists))
+{
+    <figure class="ayuda-captura">
+        <picture>
+            <source media="screen and (max-width: 640px)" srcset="@Url.Content($"~/ayuda/capturas/{captura.Archivo}-390.png")" width="390" height="844" />
+            <img src="@Url.Content($"~/ayuda/capturas/{captura.Archivo}-1366.png")" width="1366" height="768" decoding="async" alt="@captura.Descripcion" />
+        </picture>
+        <figcaption>@captura.Descripcion. Captura con datos de prueba.</figcaption>
+    </figure>
+}

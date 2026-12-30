@@ -1,5 +1,5 @@
 @* Ayuda general del layout (ERP-UI-STANDARD §15 bis). En una pantalla sin ayuda propia, «¿Cómo funciona?» abre este panel: buscador,
-   guías de la pantalla y del módulo (CatalogoAyuda, filtradas por permiso) y enlace al centro de ayuda. La plantilla #erp-ayuda-acciones
+   guías de la pantalla y del módulo (CatalogoAyuda, filtradas por permiso) y enlaces al manual para imprimir y al centro de ayuda. La plantilla #erp-ayuda-acciones
    agrega «Recorrer esta pantalla» y «Centro de ayuda» a la ayuda propia de una pantalla, sin repetirlas en cada vista. El JSON de los
    recorridos lo usa erp-recorrido.js. Nada de esto lee ni guarda datos del negocio. *@
 @using TheBuryProject.Helpers.Ayuda
@@ -82,6 +82,9 @@
         </div>
 
         <div class="lp-ayuda__pie">
+            <a class="btn-erp-ghost btn-erp-sm no-underline" href="@Url.Action("Manual", "Ayuda")">
+                <span class="material-symbols-outlined icon-erp" aria-hidden="true">print</span> Manual para imprimir
+            </a>
             <a class="btn-erp-ghost btn-erp-sm no-underline" href="@urlCentro">
                 <span class="material-symbols-outlined icon-erp" aria-hidden="true">menu_book</span> Abrir el centro de ayuda
             </a>

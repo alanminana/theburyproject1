@@ -64,6 +64,9 @@ namespace TheBuryProject.Helpers.Ayuda
     /// </summary>
     public static class CatalogoAyuda
     {
+        /// <summary>Módulo de las guías generales: no piden permisos y las ve cualquier usuario con sesión.</summary>
+        public const string ModuloGeneral = "inicio";
+
         private static readonly PermisoAyuda VentasVer = new("ventas", "view");
         private static readonly PermisoAyuda VentasCrear = new("ventas", "create");
         private static readonly PermisoAyuda VentasEditar = new("ventas", "update");
@@ -89,6 +92,7 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PermisoAyuda AlertasVer = new("stock", "viewalerts");
         private static readonly PermisoAyuda PreciosSimular = new("precios", "simulate");
 
+        private static readonly PantallaAyuda DashboardIndex = new("Dashboard", "Index");
         private static readonly PantallaAyuda VentaCreate = new("Venta", "Create");
         private static readonly PantallaAyuda VentaEdit = new("Venta", "Edit");
         private static readonly PantallaAyuda VentaConfirmacion = new("Venta", "Confirmacion");
@@ -106,6 +110,8 @@ namespace TheBuryProject.Helpers.Ayuda
 
         public static readonly IReadOnlyList<ModuloAyuda> Modulos =
         [
+            new(ModuloGeneral, "Para empezar", "flag",
+                "Lo básico para moverte por el sistema: el menú, la ayuda, el manual para imprimir y qué hacer si no ves algo."),
             new("ventas", "Ventas", "point_of_sale",
                 "Cómo preparar una venta, cobrarla y facturarla, y cómo pasar de una cotización a una venta."),
             new("moneda", "Dólar", "currency_exchange",
@@ -205,6 +211,17 @@ namespace TheBuryProject.Helpers.Ayuda
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
         [
+            // Sin permisos: la ve cualquier usuario con sesión (PuedeVer). Solo describe lo que ve todo el mundo.
+            new("primeros-pasos", ModuloGeneral, "Primeros pasos",
+                "Entrar y salir, moverte con el menú y las pestañas, pedir ayuda, imprimir el manual y qué hacer si no ves algo.",
+                ["empezar", "inicio", "primeros pasos", "menu", "pestanas", "entrar", "salir", "cerrar sesion", "contrasena", "usuario",
+                 "ayuda", "manual", "imprimir", "pdf", "permiso", "no veo", "pesos", "dolares"],
+                [],
+                [DashboardIndex],
+                "~/Views/Ayuda/Guias/Inicio/_PrimerosPasos.cshtml",
+                null,
+                [],
+                ["Views/Shared/_Layout.cshtml", "Areas/Identity/Pages/Account/Login.cshtml", "Helpers/NavegacionModulos.cs", "Views/Shared/Components/MonedaVisualizacion/Default.cshtml"]),
             new("hacer-una-venta", "ventas", "Hacer una venta",
                 "Cargar productos, cliente, entrega y forma de pago; cobrar en el momento o completar la venta después.",
                 ["vender", "nueva venta", "asistente", "cliente", "producto", "carrito", "forma de pago", "envio", "domicilio"],
@@ -266,7 +283,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 [ProveedorIndex, ProveedorDetails],
                 "~/Views/Ayuda/Guias/Proveedores/_CargarUnProveedor.cshtml",
                 null,
-                [],
+                [new("proveedores/cargar-un-proveedor/listado", "Pantalla Proveedores, con el buscador, el botón para cargar uno nuevo y la lista")],
                 ["docs/cierre-final/decisiones-cierre-integral.md (Q-41: D7 y D11)", "Services/ProveedorService.cs", "Controllers/ProveedorController.cs"]),
             new("orden-de-compra", "proveedores", "Hacer una orden de compra y seguirla",
                 "Los estados de una orden, cómo se arma, cómo avanza y cuándo se puede editar, cancelar o eliminar.",
@@ -275,7 +292,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 [OrdenCompraIndex, OrdenCompraCreate, OrdenCompraEdit, OrdenCompraDetails, ProveedorDetails],
                 "~/Views/Ayuda/Guias/Compras/_OrdenDeCompra.cshtml",
                 null,
-                [],
+                [new("proveedores/orden-de-compra/listado", "Pantalla Órdenes de compra, con el buscador, los filtros y las órdenes con su estado")],
                 ["docs/cierre-final/decisiones-cierre-integral.md (Q-41: D2, D3 y D6)", "Helpers/OrdenCompraTransiciones.cs", "Helpers/OrdenCompraUiHelper.cs", "Services/OrdenCompraService.cs"]),
             new("recibir-mercaderia", "proveedores", "Recibir la mercadería de una orden",
                 "Cómo registrar lo que llegó, qué pasa con el stock y con la orden si llega una parte, y cuándo se registra la factura.",
@@ -293,7 +310,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 [CatalogoIndex],
                 "~/Views/Ayuda/Guias/Inventario/_BuscarUnProducto.cshtml",
                 "inventario-productos",
-                [],
+                [new("inventario/buscar-un-producto/listado", "Pestaña Productos de Inventario, con el buscador, los filtros rápidos y la lista con precio y stock")],
                 ["docs/ux-ui/modulos/catalogo/plan.md (S-01, S-12, S-29 y §9.0)", "Views/Catalogo/_ProductoVer.cshtml", "Services/CatalogoService.cs"]),
             new("cargar-un-producto", "inventario", "Cargar o modificar un producto",
                 "Qué datos son obligatorios, cómo se calcula el precio de venta, cómo dejar de vender un producto y dónde se cargan las categorías y las marcas.",
@@ -311,7 +328,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 [CatalogoIndex, MovimientoStockIndex],
                 "~/Views/Ayuda/Guias/Inventario/_AjustarStock.cshtml",
                 null,
-                [],
+                [new("inventario/ajustar-stock/movimientos", "Pestaña Movimientos de Inventario, con cada entrada, salida y ajuste del stock")],
                 ["docs/ux-ui/modulos/catalogo/plan.md (S-04 a S-06 y S-15)", "Views/MovimientoStock/_AjusteStockModal.cshtml", "wwwroot/js/ajuste-stock-modal.js"]),
             new("alertas-de-stock", "inventario", "Alertas de stock",
                 "Cuándo aparece una alerta, qué son las críticas y qué hacer con cada una: reponer, generar una orden de compra o resolverla.",
@@ -320,7 +337,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 [CatalogoIndex, AlertaStockIndex],
                 "~/Views/Ayuda/Guias/Inventario/_AlertasDeStock.cshtml",
                 null,
-                [],
+                [new("inventario/alertas-de-stock/listado", "Pestaña Alertas de Inventario, con las alertas pendientes y su prioridad")],
                 ["docs/ux-ui/modulos/catalogo/plan.md (S-16 y S-17)", "Services/AlertaStockService.cs", "Helpers/AlertaStockUi.cs"]),
             new("aumentar-precios", "inventario", "Aumentar precios",
                 "Subir el precio de muchos productos de una vez, ver antes cómo queda cada uno y deshacerlo si te equivocaste.",
@@ -342,9 +359,14 @@ namespace TheBuryProject.Helpers.Ayuda
         public static RecorridoAyuda? Recorrido(string? clave) =>
             Recorridos.FirstOrDefault(r => string.Equals(r.Clave, clave, StringComparison.OrdinalIgnoreCase));
 
-        /// <summary>true si el usuario tiene alguno de los permisos de la guía (SuperAdmin ve todas).</summary>
+        /// <summary>
+        /// true si el usuario tiene alguno de los permisos de la guía (SuperAdmin ve todas). Una guía sin permisos (las de
+        /// <see cref="ModuloGeneral"/>) la ve cualquier usuario con sesión.
+        /// </summary>
         public static bool PuedeVer(ClaimsPrincipal user, GuiaAyuda guia) =>
-            user.TieneCualquierPermiso(guia.Permisos.Select(p => (p.Modulo, p.Accion)).ToArray());
+            guia.Permisos.Count == 0
+                ? user.Identity?.IsAuthenticated == true
+                : user.TieneCualquierPermiso(guia.Permisos.Select(p => (p.Modulo, p.Accion)).ToArray());
 
         public static IReadOnlyList<GuiaAyuda> GuiasVisibles(ClaimsPrincipal user) =>
             Guias.Where(g => PuedeVer(user, g)).ToList();

@@ -3,7 +3,7 @@ name: Capturas del centro de ayuda
 # Regenera las capturas del centro de ayuda (wwwroot/ayuda/capturas, docs/ui/ayuda/como-agregar-una-guia.md) sobre el MISMO stack
 # efímero que playwright.yml y pr75-mora-visual.yml (SQL Server + app en Docker, creados y destruidos en el job), con datos 100 %
 # sintéticos: GenericE2ESeedRunner, ClienteAptitudPunitorioE2ESeedRunner (caja abierta del administrador) y AyudaCapturasE2ESeedRunner
-# (cotizaciones). Solo se dispara a mano: las capturas se publican como artefacto y quien actualiza la guía las versiona en su PR.
+# (cotizaciones, y proveedores, órdenes, productos, alertas y movimientos de ejemplo). Solo se dispara a mano: las capturas se publican como artefacto y quien actualiza la guía las versiona en su PR.
 on:
   workflow_dispatch:
 

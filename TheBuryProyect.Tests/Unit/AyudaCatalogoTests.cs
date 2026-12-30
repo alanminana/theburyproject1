@@ -40,7 +40,9 @@ public class AyudaCatalogoTests
         {
             Assert.NotNull(CatalogoAyuda.Modulo(guia.Modulo));
             Assert.True(File.Exists(Ruta(guia.Parcial)), $"{guia.Clave}: falta el parcial {guia.Parcial}");
-            Assert.NotEmpty(guia.Permisos);
+            // Solo las guías generales van sin permisos (las ve cualquiera con sesión); las de un módulo siempre piden alguno.
+            Assert.True(guia.Modulo == CatalogoAyuda.ModuloGeneral ? guia.Permisos.Count == 0 : guia.Permisos.Count > 0,
+                $"{guia.Clave}: una guía de {guia.Modulo} {(guia.Modulo == CatalogoAyuda.ModuloGeneral ? "no lleva" : "necesita")} permisos");
             Assert.NotEmpty(guia.Pantallas);
             Assert.True(guia.Recorrido is null || CatalogoAyuda.Recorrido(guia.Recorrido) is not null, $"{guia.Clave}: recorrido inexistente");
         }
@@ -194,11 +196,29 @@ public class AyudaCatalogoTests
     }
 
     [Fact]
-    public void SinPermisos_NoVeNingunaGuia_NiRecorridos()
+    public void SinPermisos_SoloVeLasGuiasGenerales_YNingunRecorrido()
     {
         var sinPermisos = Usuario();
-        Assert.Empty(CatalogoAyuda.GuiasVisibles(sinPermisos));
+        var visibles = CatalogoAyuda.GuiasVisibles(sinPermisos);
+
+        Assert.Contains(visibles, g => g.Clave == "primeros-pasos");
+        Assert.All(visibles, g => Assert.Equal(CatalogoAyuda.ModuloGeneral, g.Modulo));
         Assert.Empty(CatalogoAyuda.RecorridosDePantalla(sinPermisos, "Venta", "Create"));
+    }
+
+    [Fact]
+    public void SinSesion_NoVeNingunaGuia_NiLasGenerales()
+    {
+        var anonimo = new ClaimsPrincipal(new ClaimsIdentity());
+        Assert.Empty(CatalogoAyuda.GuiasVisibles(anonimo));
+        Assert.Empty(CatalogoAyuda.GuiasDePantalla(anonimo, "Dashboard", "Index"));
+    }
+
+    [Fact]
+    public void LaGuiaGeneral_SeOfreceEnElInicio()
+    {
+        Assert.Contains(CatalogoAyuda.GuiasDePantalla(Usuario(), "Dashboard", "Index"), g => g.Clave == "primeros-pasos");
+        Assert.Equal(CatalogoAyuda.ModuloGeneral, CatalogoAyuda.Modulos[0].Clave);
     }
 
     [Fact]
@@ -236,6 +256,8 @@ public class AyudaCatalogoTests
     [InlineData("artículo", "buscar-un-producto")]
     [InlineData("existencias", "ajustar-stock")]
     [InlineData("inflación", "aumentar-precios")]
+    [InlineData("cerrar sesión", "primeros-pasos")]
+    [InlineData("imprimir manual", "primeros-pasos")]
     public void Buscar_IgnoraTildesMayusculasYEntiendeSinonimos(string consulta, string esperada)
     {
         var resultados = AyudaBuscador.Buscar(CatalogoAyuda.Guias, consulta);

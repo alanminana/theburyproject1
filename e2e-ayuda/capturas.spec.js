@@ -17,8 +17,11 @@ const VIEWPORTS = [
     { sufijo: '390', width: 390, height: 844 },
 ];
 
-/** Fechas y horas cambian entre corridas: se tapan las visibles para que las capturas sean estables. data-ayuda-volatil marca otro dato variable. */
-const VOLATILES = 'time, [data-ayuda-volatil]';
+/**
+ * Fechas y horas cambian entre corridas: se tapan las visibles para que las capturas sean estables. data-ayuda-volatil marca otro dato variable.
+ * La versión del ERP al pie del menú cambia con cada commit.
+ */
+const VOLATILES = 'time, [data-ayuda-volatil], [data-version-erp]';
 
 const CAPTURAS = [
     {
@@ -33,7 +36,40 @@ const CAPTURAS = [
         listo: '#vigente-titulo',
         origen: ['Views/ConfiguracionMoneda/_DolarHoy.cshtml', 'Views/Shared/Components/DolarCotizacion/Encabezado.cshtml'],
     },
+    {
+        archivo: 'proveedores/cargar-un-proveedor/listado',
+        url: '/Proveedor',
+        listo: '#filtro-buscar',
+        origen: ['Views/Proveedor/Index_tw.cshtml', 'Views/Proveedor/_ProveedoresResultados.cshtml'],
+    },
+    {
+        archivo: 'proveedores/orden-de-compra/listado',
+        url: '/OrdenCompra',
+        listo: '#oc-buscar',
+        origen: ['Views/OrdenCompra/Index_tw.cshtml', 'Views/OrdenCompra/_OrdenesResultados.cshtml', 'Views/OrdenCompra/_OrdenCompraFila.cshtml'],
+    },
+    {
+        archivo: 'inventario/buscar-un-producto/listado',
+        url: '/Catalogo',
+        listo: '[data-ayuda-ancla="inventario-tabla"]',
+        origen: ['Views/Catalogo/Index_tw.cshtml', 'Views/Catalogo/_Productos.cshtml', 'Views/Catalogo/_ProductosResultados.cshtml'],
+    },
+    {
+        archivo: 'inventario/alertas-de-stock/listado',
+        url: '/Catalogo?tab=alertas',
+        listo: '[data-ayuda-ancla="inventario-alertas"]',
+        origen: ['Views/Catalogo/Index_tw.cshtml', 'Views/AlertaStock/_AlertaStockListadoPartial.cshtml'],
+    },
+    {
+        archivo: 'inventario/ajustar-stock/movimientos',
+        url: '/Catalogo?tab=movimientos',
+        listo: '#filtro-producto-id',
+        origen: ['Views/Catalogo/Index_tw.cshtml', 'Views/MovimientoStock/_MovimientoStockListadoPartial.cshtml'],
+    },
 ];
+
+/** La URL como texto literal dentro de una expresión regular (la de Alertas lleva «?»). */
+const literal = (texto) => texto.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
 
 const hash = (relativa) => crypto.createHash('sha256').update(fs.readFileSync(path.join(RAIZ, relativa))).digest('hex').slice(0, 16);
 
@@ -47,7 +83,7 @@ test('capturas del centro de ayuda', async ({ page }) => {
         for (const vp of VIEWPORTS) {
             await page.setViewportSize({ width: vp.width, height: vp.height });
             await page.goto(captura.url, { waitUntil: 'networkidle' });
-            await expect(page, `${captura.url} redirigió: falta sesión o permiso`).toHaveURL(new RegExp(captura.url.replace('/', '\\/'), 'i'));
+            await expect(page, `${captura.url} redirigió: falta sesión o permiso`).toHaveURL(new RegExp(literal(captura.url), 'i'));
             await page.locator(captura.listo).waitFor({ state: 'visible' });
             await page.evaluate(() => document.fonts.ready);
 

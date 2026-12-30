@@ -1,5 +1,5 @@
-@* Centro de ayuda: /Ayuda y /Ayuda/{modulo}. Buscador local (AyudaBuscador), filtro por rol (matriz real de roles) y guías por módulo,
-   solo las que los permisos del usuario le dejan ver. La búsqueda va en la URL: un resultado se puede compartir. *@
+@* Centro de ayuda: /Ayuda y /Ayuda/{modulo}. Buscador local (AyudaBuscador), filtro por rol (matriz real de roles), guías por módulo,
+   solo las que los permisos del usuario le dejan ver, y enlace al manual para imprimir. La búsqueda va en la URL: un resultado se puede compartir. *@
 @model AyudaIndexViewModel
 @using TheBuryProject.Helpers.Ayuda
 @{
@@ -48,6 +48,14 @@
                 </button>
             </form>
         </search>
+
+        @* El manual respeta el módulo y el rol elegidos: lo mismo que se ve acá, en un documento para imprimir. *@
+        <p class="ayuda-centro__manual">
+            <a class="btn-erp-secondary no-underline" asp-action="Manual" asp-route-modulo="@Model.Modulo?.Clave" asp-route-rol="@Model.Rol">
+                <span class="material-symbols-outlined icon-erp" aria-hidden="true">print</span> Manual para imprimir
+            </a>
+            <span>@(Model.Modulo is null ? "Todas tus guías en un solo documento, para imprimir o guardar como PDF." : $"Las guías de {Model.Modulo.Titulo} en un solo documento, para imprimir o guardar como PDF.")</span>
+        </p>
     </header>
 
     @if (Model.Resultados is not null)

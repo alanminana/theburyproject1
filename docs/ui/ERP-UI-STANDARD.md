@@ -428,7 +428,12 @@ navegador real. No hacer push sin autorización explícita.
   importes necesitan una prueba que los verifique contra el servicio real, y los simuladores no leen ni guardan datos.
 - Centro de ayuda (`/Ayuda`): una guía es un parcial Razor (`Views/Ayuda/Guias/<Modulo>/`) registrado en
   `Helpers/Ayuda/CatalogoAyuda.cs` con sus permisos, pantallas, recorrido y capturas. El mismo parcial se muestra en el
-  centro y en el diálogo de la pantalla: el texto no se copia. Procedimiento: `docs/ui/ayuda/como-agregar-una-guia.md`.
+  centro, en el diálogo de la pantalla y en el manual para imprimir (`/Ayuda/Manual`): el texto no se copia. Las guías
+  del módulo general («Para empezar») no piden permisos y las ve cualquiera con sesión; las demás piden al menos uno.
+  Procedimiento: `docs/ui/ayuda/como-agregar-una-guia.md`.
+- El texto de lectura de la ayuda (guías, diálogos y recorridos) va en 16 px (`--erp-fs-lectura`), con piso de 13 px
+  para etiquetas y notas. Lo que no se puede leer en papel (simuladores) se reemplaza al imprimir por una nota
+  `.lp-solo-papel`.
 - Quien cambie una pantalla con guía actualiza en la misma PR el texto, el recorrido (anclas `#id` o `data-ayuda-ancla`)
   y las capturas (`npm run ayuda:capturas`). `AyudaCatalogoTests` falla si un parcial, un permiso, una pantalla, un ancla
   o una captura ya no existen; `npm run ayuda:capturas:revisar` avisa qué capturas quedaron viejas.

@@ -1,0 +1,120 @@
+@* Manual para imprimir o guardar como PDF (/Ayuda/Manual): portada, índice y todas las guías que el usuario puede ver, del módulo y del rol
+   elegidos. Cada guía es el mismo parcial que muestran el centro y el diálogo de su pantalla: el texto no se copia. En papel (ayuda-centro.css,
+   @media print) no salen el menú, el encabezado ni los controles, y cada módulo empieza en una hoja nueva. No lee ni guarda datos del negocio. *@
+@model AyudaManualViewModel
+@using System.Globalization
+@{
+    ViewData["Title"] = Model.Modulo is null ? "Manual para imprimir" : $"Manual de {Model.Modulo.Titulo}";
+    var cantidad = Model.Grupos.Sum(g => g.Guias.Count);
+    var fecha = Reloj.HoyComercial.ToString("d 'de' MMMM 'de' yyyy", CultureInfo.GetCultureInfo("es-AR"));
+    var alcance = Model.Rol is null ? "lo que puede hacer tu usuario" : $"lo que puede hacer el rol {Model.Rol}";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/ayuda-centro.css" asp-append-version="true" />
+}
+
+<div class="ayuda-centro ayuda-manual">
+    <nav class="ayuda-migas" aria-label="Ubicación">
+        <a asp-action="Index">Centro de ayuda</a>
+        <span aria-hidden="true">›</span>
+        @if (Model.Modulo is not null)
+        {
+            <a asp-action="Modulo" asp-route-modulo="@Model.Modulo.Clave">@Model.Modulo.Titulo</a>
+            <span aria-hidden="true">›</span>
+        }
+        <span aria-current="page">Manual para imprimir</span>
+    </nav>
+
+    <header class="ayuda-manual__portada">
+        <h1 class="ayuda-centro__titulo">@(Model.Modulo is null ? "Manual de uso" : $"Manual de uso: {Model.Modulo.Titulo}")</h1>
+        <p class="ayuda-centro__bajada">Las guías de @alcance, con el mismo texto que el centro de ayuda.</p>
+        <dl class="ayuda-manual__datos">
+            <div><dt>Versión del sistema</dt><dd>@VersionErp.Texto(Reloj.ZonaComercial)</dd></div>
+            <div><dt>Fecha</dt><dd>@fecha</dd></div>
+            <div><dt>Guías</dt><dd>@cantidad</dd></div>
+        </dl>
+    </header>
+
+    <div class="ayuda-manual__acciones">
+        <form method="get" asp-action="Manual" class="ayuda-manual__filtro">
+            @if (Model.Modulo is not null)
+            {
+                <input type="hidden" name="modulo" value="@Model.Modulo.Clave" />
+            }
+            <div class="ayuda-centro__campo">
+                <label for="manual-rol">Para quién</label>
+                <select id="manual-rol" name="rol" class="select-erp">
+                    <option value="">Todos los roles</option>
+                    @foreach (var rol in Model.Roles)
+                    {
+                        <option value="@rol" selected="@(rol == Model.Rol)">@rol</option>
+                    }
+                </select>
+            </div>
+            <button type="submit" class="btn-erp-secondary">Mostrar</button>
+        </form>
+        <div class="ayuda-manual__imprimir">
+            <button type="button" class="btn-erp-primary" data-action="print" disabled="@(cantidad == 0)">
+                <span class="material-symbols-outlined icon-erp" aria-hidden="true">print</span> Imprimir o guardar como PDF
+            </button>
+            <p class="lp-nota">En la ventana que se abre elegís la impresora o «Guardar como PDF».</p>
+        </div>
+    </div>
+
+    @if (cantidad == 0)
+    {
+        <div class="ayuda-vacio">
+            <span class="material-symbols-outlined" aria-hidden="true">menu_book</span>
+            <p>@(Model.Rol is null
+                ? "Con tus permisos todavía no hay guías para imprimir."
+                : $"No hay guías de lo que puede hacer el rol {Model.Rol}.")</p>
+        </div>
+    }
+    else
+    {
+        <nav class="ayuda-manual__indice" aria-labelledby="manual-indice-titulo">
+            <h2 id="manual-indice-titulo" class="ayuda-centro__subtitulo">Contenido</h2>
+            <ol class="ayuda-manual__indice-modulos">
+                @for (var m = 0; m < Model.Grupos.Count; m++)
+                {
+                    var grupo = Model.Grupos[m];
+                    <li>
+                        <a href="#modulo-@grupo.Modulo.Clave">@(m + 1). @grupo.Modulo.Titulo</a>
+                        <ol class="ayuda-manual__indice-guias">
+                            @for (var g = 0; g < grupo.Guias.Count; g++)
+                            {
+                                <li><a href="#guia-@grupo.Guias[g].Clave">@(m + 1).@(g + 1) @grupo.Guias[g].Titulo</a></li>
+                            }
+                        </ol>
+                    </li>
+                }
+            </ol>
+        </nav>
+
+        @for (var m = 0; m < Model.Grupos.Count; m++)
+        {
+            var grupo = Model.Grupos[m];
+            <section class="ayuda-manual__modulo" id="modulo-@grupo.Modulo.Clave" aria-labelledby="modulo-@grupo.Modulo.Clave-titulo">
+                <header class="ayuda-manual__modulo-cabecera">
+                    <span class="ayuda-modulo__icono material-symbols-outlined" aria-hidden="true">@grupo.Modulo.Icono</span>
+                    <div>
+                        <h2 id="modulo-@grupo.Modulo.Clave-titulo" class="ayuda-manual__modulo-titulo">@(m + 1). @grupo.Modulo.Titulo</h2>
+                        <p>@grupo.Modulo.Descripcion</p>
+                    </div>
+                </header>
+
+                @for (var g = 0; g < grupo.Guias.Count; g++)
+                {
+                    var guia = grupo.Guias[g];
+                    <article class="ayuda-manual__guia lp-contenido" id="guia-@guia.Clave" aria-labelledby="guia-@guia.Clave-titulo">
+                        <h2 id="guia-@guia.Clave-titulo" class="ayuda-manual__guia-titulo">@(m + 1).@(g + 1) @guia.Titulo</h2>
+                        <p class="ayuda-manual__resumen">@guia.Resumen</p>
+                        <partial name="_Capturas" model="guia" />
+                        <partial name="@guia.Parcial" />
+                    </article>
+                }
+            </section>
+        }
+    }
+</div>

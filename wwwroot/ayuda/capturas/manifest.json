@@ -11,11 +11,11 @@
         },
         {
           "vista": "Views/Venta/_VentaWizardForm.cshtml",
-          "hash": "2c92290909aa0cd5"
+          "hash": "ca2ce451ec36729d"
         },
         {
           "vista": "Views/Cotizacion/_CotizadorForm.cshtml",
-          "hash": "70b82a481c6e8373"
+          "hash": "3de1c10f1c42c4d3"
         }
       ]
     },
@@ -30,11 +30,11 @@
         },
         {
           "vista": "Views/Venta/_VentaWizardForm.cshtml",
-          "hash": "2c92290909aa0cd5"
+          "hash": "ca2ce451ec36729d"
         },
         {
           "vista": "Views/Cotizacion/_CotizadorForm.cshtml",
-          "hash": "70b82a481c6e8373"
+          "hash": "3de1c10f1c42c4d3"
         }
       ]
     },
@@ -65,6 +65,172 @@
         {
           "vista": "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml",
           "hash": "b58931c7ca16a539"
+        }
+      ]
+    },
+    {
+      "archivo": "proveedores/cargar-un-proveedor/listado-1366.png",
+      "url": "/Proveedor",
+      "viewport": "1366x768",
+      "origen": [
+        {
+          "vista": "Views/Proveedor/Index_tw.cshtml",
+          "hash": "d3c6f22450bea25f"
+        },
+        {
+          "vista": "Views/Proveedor/_ProveedoresResultados.cshtml",
+          "hash": "12dbc86f3aa8e7c3"
+        }
+      ]
+    },
+    {
+      "archivo": "proveedores/cargar-un-proveedor/listado-390.png",
+      "url": "/Proveedor",
+      "viewport": "390x844",
+      "origen": [
+        {
+          "vista": "Views/Proveedor/Index_tw.cshtml",
+          "hash": "d3c6f22450bea25f"
+        },
+        {
+          "vista": "Views/Proveedor/_ProveedoresResultados.cshtml",
+          "hash": "12dbc86f3aa8e7c3"
+        }
+      ]
+    },
+    {
+      "archivo": "proveedores/orden-de-compra/listado-1366.png",
+      "url": "/OrdenCompra",
+      "viewport": "1366x768",
+      "origen": [
+        {
+          "vista": "Views/OrdenCompra/Index_tw.cshtml",
+          "hash": "c8fa41d64ac2c4f6"
+        },
+        {
+          "vista": "Views/OrdenCompra/_OrdenesResultados.cshtml",
+          "hash": "ea24ff96495d9b6b"
+        },
+        {
+          "vista": "Views/OrdenCompra/_OrdenCompraFila.cshtml",
+          "hash": "6932925aec647f75"
+        }
+      ]
+    },
+    {
+      "archivo": "proveedores/orden-de-compra/listado-390.png",
+      "url": "/OrdenCompra",
+      "viewport": "390x844",
+      "origen": [
+        {
+          "vista": "Views/OrdenCompra/Index_tw.cshtml",
+          "hash": "c8fa41d64ac2c4f6"
+        },
+        {
+          "vista": "Views/OrdenCompra/_OrdenesResultados.cshtml",
+          "hash": "ea24ff96495d9b6b"
+        },
+        {
+          "vista": "Views/OrdenCompra/_OrdenCompraFila.cshtml",
+          "hash": "6932925aec647f75"
+        }
+      ]
+    },
+    {
+      "archivo": "inventario/buscar-un-producto/listado-1366.png",
+      "url": "/Catalogo",
+      "viewport": "1366x768",
+      "origen": [
+        {
+          "vista": "Views/Catalogo/Index_tw.cshtml",
+          "hash": "27d502e5aaee2c74"
+        },
+        {
+          "vista": "Views/Catalogo/_Productos.cshtml",
+          "hash": "97e6c8070594e3cb"
+        },
+        {
+          "vista": "Views/Catalogo/_ProductosResultados.cshtml",
+          "hash": "20a2facbc09a68ad"
+        }
+      ]
+    },
+    {
+      "archivo": "inventario/buscar-un-producto/listado-390.png",
+      "url": "/Catalogo",
+      "viewport": "390x844",
+      "origen": [
+        {
+          "vista": "Views/Catalogo/Index_tw.cshtml",
+          "hash": "27d502e5aaee2c74"
+        },
+        {
+          "vista": "Views/Catalogo/_Productos.cshtml",
+          "hash": "97e6c8070594e3cb"
+        },
+        {
+          "vista": "Views/Catalogo/_ProductosResultados.cshtml",
+          "hash": "20a2facbc09a68ad"
+        }
+      ]
+    },
+    {
+      "archivo": "inventario/alertas-de-stock/listado-1366.png",
+      "url": "/Catalogo?tab=alertas",
+      "viewport": "1366x768",
+      "origen": [
+        {
+          "vista": "Views/Catalogo/Index_tw.cshtml",
+          "hash": "27d502e5aaee2c74"
+        },
+        {
+          "vista": "Views/AlertaStock/_AlertaStockListadoPartial.cshtml",
+          "hash": "3402905806873202"
+        }
+      ]
+    },
+    {
+      "archivo": "inventario/alertas-de-stock/listado-390.png",
+      "url": "/Catalogo?tab=alertas",
+      "viewport": "390x844",
+      "origen": [
+        {
+          "vista": "Views/Catalogo/Index_tw.cshtml",
+          "hash": "27d502e5aaee2c74"
+        },
+        {
+          "vista": "Views/AlertaStock/_AlertaStockListadoPartial.cshtml",
+          "hash": "3402905806873202"
+        }
+      ]
+    },
+    {
+      "archivo": "inventario/ajustar-stock/movimientos-1366.png",
+      "url": "/Catalogo?tab=movimientos",
+      "viewport": "1366x768",
+      "origen": [
+        {
+          "vista": "Views/Catalogo/Index_tw.cshtml",
+          "hash": "27d502e5aaee2c74"
+        },
+        {
+          "vista": "Views/MovimientoStock/_MovimientoStockListadoPartial.cshtml",
+          "hash": "218f68679a96ce93"
+        }
+      ]
+    },
+    {
+      "archivo": "inventario/ajustar-stock/movimientos-390.png",
+      "url": "/Catalogo?tab=movimientos",
+      "viewport": "390x844",
+      "origen": [
+        {
+          "vista": "Views/Catalogo/Index_tw.cshtml",
+          "hash": "27d502e5aaee2c74"
+        },
+        {
+          "vista": "Views/MovimientoStock/_MovimientoStockListadoPartial.cshtml",
+          "hash": "218f68679a96ce93"
         }
       ]
     }

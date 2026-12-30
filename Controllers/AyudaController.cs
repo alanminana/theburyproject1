@@ -8,7 +8,7 @@ using TheBuryProject.ViewModels;
 namespace TheBuryProject.Controllers
 {
     /// <summary>
-    /// Centro de ayuda (<c>/Ayuda</c>): guías por módulo y por rol, buscador local y simuladores. Solo lectura: ninguna acción lee datos del
+    /// Centro de ayuda (<c>/Ayuda</c>): guías por módulo y por rol, buscador local, manual para imprimir y simuladores. Solo lectura: ninguna acción lee datos del
     /// negocio ni guarda nada. Cada usuario autenticado ve únicamente las guías de lo que sus permisos le dejan hacer (<see cref="CatalogoAyuda"/>).
     /// </summary>
     [Authorize]
@@ -96,18 +96,36 @@ namespace TheBuryProject.Controllers
             return Json(AyudaMonedaSimulador.Variacion(anterior, nueva, maxima));
         }
 
+        /// <summary>
+        /// Manual para imprimir o guardar como PDF (<c>/Ayuda/Manual</c>): todas las guías que el usuario puede ver, o las de un módulo, con el
+        /// mismo filtro «Para quién» del centro. Muestra los mismos parciales que el centro y los diálogos: el texto no se copia.
+        /// </summary>
+        [HttpGet("Manual")]
+        public async Task<IActionResult> Manual(string? modulo, string? rol)
+        {
+            ModuloAyuda? elegido = null;
+            if (!string.IsNullOrWhiteSpace(modulo))
+            {
+                elegido = CatalogoAyuda.Modulo(modulo);
+                if (elegido is null)
+                    return NotFound();
+            }
+
+            ViewData["SinBarraModulo"] = true;
+            var (roles, rolElegido, visibles) = await GuiasParaAsync(elegido, rol);
+            return View(new AyudaManualViewModel
+            {
+                Modulo = elegido,
+                Rol = rolElegido,
+                Roles = roles,
+                Grupos = Agrupar(visibles)
+            });
+        }
+
         private async Task<IActionResult> Centro(ModuloAyuda? modulo, string? q, string? rol)
         {
             ViewData["SinBarraModulo"] = true;
-            var visibles = CatalogoAyuda.GuiasVisibles(User);
-            if (modulo is not null)
-                visibles = visibles.Where(g => g.Modulo == modulo.Clave).ToList();
-
-            var matriz = await _roles.GetPermissionsMatrixAsync();
-            var roles = matriz.Keys.Order(StringComparer.CurrentCulture).ToList();
-            var rolElegido = roles.FirstOrDefault(r => string.Equals(r, rol, StringComparison.OrdinalIgnoreCase));
-            if (rolElegido is not null)
-                visibles = visibles.Where(g => RolPuede(matriz, rolElegido, g)).ToList();
+            var (roles, rolElegido, visibles) = await GuiasParaAsync(modulo, rol);
 
             var consulta = string.IsNullOrWhiteSpace(q) ? null : q.Trim();
             return View("Index", new AyudaIndexViewModel
@@ -117,15 +135,35 @@ namespace TheBuryProject.Controllers
                 Modulo = modulo,
                 Roles = roles,
                 Resultados = consulta is null ? null : AyudaBuscador.Buscar(visibles, consulta),
-                Grupos = CatalogoAyuda.Modulos
-                    .Select(m => new GrupoGuiasAyuda(m, visibles.Where(g => g.Modulo == m.Clave).ToList()))
-                    .Where(g => g.Guias.Count > 0)
-                    .ToList()
+                Grupos = Agrupar(visibles)
             });
         }
 
+        /// <summary>Guías que el usuario puede ver, del módulo si se eligió uno y, si se eligió un rol existente, solo las que ese rol puede hacer.</summary>
+        private async Task<(IReadOnlyList<string> Roles, string? Rol, IReadOnlyList<GuiaAyuda> Guias)> GuiasParaAsync(ModuloAyuda? modulo, string? rol)
+        {
+            var visibles = CatalogoAyuda.GuiasVisibles(User);
+            if (modulo is not null)
+                visibles = visibles.Where(g => g.Modulo == modulo.Clave).ToList();
+
+            var matriz = await _roles.GetPermissionsMatrixAsync();
+            var roles = matriz.Keys.Order(StringComparer.CurrentCulture).ToList();
+            var rolElegido = roles.FirstOrDefault(r => string.Equals(r, rol, StringComparison.OrdinalIgnoreCase));
+            if (rolElegido is not null)
+                visibles = visibles.Where(g => RolPuede(matriz, rolElegido, g)).ToList();
+            return (roles, rolElegido, visibles);
+        }
+
+        private static List<GrupoGuiasAyuda> Agrupar(IReadOnlyList<GuiaAyuda> guias) =>
+            CatalogoAyuda.Modulos
+                .Select(m => new GrupoGuiasAyuda(m, guias.Where(g => g.Modulo == m.Clave).ToList()))
+                .Where(g => g.Guias.Count > 0)
+                .ToList();
+
+        /// <summary>Una guía sin permisos (las generales) la puede hacer cualquier rol.</summary>
         private static bool RolPuede(Dictionary<string, Dictionary<string, List<string>>> matriz, string rol, GuiaAyuda guia) =>
-            string.Equals(rol, SuperAdmin, StringComparison.Ordinal)
+            guia.Permisos.Count == 0
+            || string.Equals(rol, SuperAdmin, StringComparison.Ordinal)
             || (matriz.TryGetValue(rol, out var permisos)
                 && guia.Permisos.Any(p => permisos.TryGetValue(p.Modulo, out var acciones) && acciones.Contains(p.Accion)));
     }
