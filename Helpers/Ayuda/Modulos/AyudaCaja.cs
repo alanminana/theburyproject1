@@ -216,7 +216,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 [VistaIndex, VistaTurno, VistaDolares, "Views/CajaDolares/Recibir_tw.cshtml"],
                 [
                     VerTurno,
-                    new("[data-cobros-dolares-pendientes]", "Cobros sin completar",
+                    // El enlace de la operación y no el recuadro: tocar el recuadro no lleva a ningún lado.
+                    new(Ancla("dolares-cobro-pendiente"), "Cobros sin completar",
                         "La caja no se puede cerrar con un cobro en dólares sin completar. Tocá la operación pendiente.", AccionPaso.Tocar,
                         Pantalla: Turno),
                     new(Ancla("dolares-recibidos"), "Lo que te dieron",

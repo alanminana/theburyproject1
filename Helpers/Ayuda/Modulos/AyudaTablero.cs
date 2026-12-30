@@ -148,14 +148,14 @@ namespace TheBuryProject.Helpers.Ayuda
                 [
                     AbrirNotas,
                     new("[data-notas-form]", "Escribí",
-                        "Elegí «Nota» o «Checklist», escribí y apretá Enter: se guarda sola. En un checklist, lo que escribís es el título y después le agregás los ítems. El recorrido termina acá.",
+                        "Elegí «Nota» o «Checklist» y escribí. Mientras dura el recorrido no se guarda nada: tocá «Terminar» y después apretá Enter, y se guarda sola. En un checklist, lo que escribís es el título y después le agregás los ítems.",
                         AccionPaso.Completar)
                 ]),
             new("notas-tildar", "Tildar lo que ya hiciste", Introduccion, CentroDeAyuda, [], [VistaLayout, VistaNotas],
                 [
                     AbrirNotas,
                     new("[data-notas-scroll]", "Tus notas",
-                        "En un checklist, tildá la casilla de cada ítem cuando lo hagas; si te equivocaste, destildala. Cada checklist tiene su campo para sumar ítems. El recorrido termina acá.",
+                        "En un checklist, tildá la casilla de cada ítem cuando lo hagas; si te equivocaste, destildala. Cada checklist tiene su campo para sumar ítems: escribilo después de tocar «Terminar», porque mientras dura el recorrido no se guarda nada.",
                         AccionPaso.Completar)
                 ]),
             new("notas-borrar", "Borrar una nota", Introduccion, CentroDeAyuda, [], [VistaLayout, VistaNotas],
