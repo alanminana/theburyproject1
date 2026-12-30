@@ -1,0 +1,11 @@
+@* Ayuda «¿Cómo funciona?» de Mercado Libre (todas sus pestañas): las guías de Mercado Libre del centro de ayuda que el usuario puede ver.
+   Con más de cuatro, el diálogo muestra la lista «¿Qué querés hacer?» agrupada por tema. *@
+<partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-mercadolibre", "¿Cómo funciona Mercado Libre?",
+    [new("mercadolibre-panel-modo", "El panel y el modo simulación o real", "Para empezar"),
+     new("mercadolibre-conexion", "Conectar o desconectar la cuenta", "Para empezar"),
+     new("mercadolibre-configuracion", "Configurar y pasar a modo real", "Para empezar"),
+     new("mercadolibre-publicaciones", "Vincular y sincronizar publicaciones", "Publicaciones"),
+     new("mercadolibre-borradores", "Preparar una publicación nueva", "Publicaciones"),
+     new("mercadolibre-aumentos", "Aumentar precios por lote", "Publicaciones"),
+     new("mercadolibre-ordenes", "Atender una orden", "Ventas y atención"),
+     new("mercadolibre-atencion", "Responder preguntas y mensajes", "Ventas y atención")]))" />

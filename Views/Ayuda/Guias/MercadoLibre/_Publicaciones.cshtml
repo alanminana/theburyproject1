@@ -1,0 +1,40 @@
+@* Guía «Vincular y sincronizar las publicaciones» (CatalogoAyuda: mercadolibre-publicaciones). Única fuente del texto. Describe
+   Views/MercadoLibre1/Listings.cshtml (filtros, «Vincular» con mercadolibre.link, «Crear producto», selección y «Previsualizar sync» con
+   mercadolibre.sync), Views/MercadoLibre1/SyncPreview.cshtml («Simular sync» en simulación; «Confirmar aplicación real» y «Aplicar sync» en
+   real), Views/MercadoLibre1/Listing.cshtml (pestañas sin dirección propia, U-23; «Pausar publicación», «Reactivar publicación», «Finalizar
+   (irreversible)», «Aplicar fotos» que reemplaza todas las fotos, «Envío REAL») y MercadoLibreController (SyncPreview, SyncAplicar,
+   ListingCambiarEstado, ListingEditar*). No usa importes. *@
+<p class="lp-lead">Cada publicación de Mercado Libre se vincula con un producto del sistema. Así se puede mandar a Mercado Libre el stock y el precio que tiene el sistema.</p>
+
+<h3>Vincular una publicación con un producto</h3>
+<ol class="lp-pasos">
+    <li>En la pestaña <strong>«Publicaciones»</strong>, tocá <strong>«Sin vincular»</strong>.</li>
+    <li>Si la fila dice «Sugerido» con un producto, revisá que sea el mismo y tocá <strong>«Vincular»</strong>.</li>
+    <li>Si no, escribí el código o el nombre del producto, elegilo de la lista y tocá <strong>«Vincular»</strong>.</li>
+    <li>Si el producto todavía no existe en el sistema, tocá <strong>«Crear producto»</strong>: se crea y queda vinculado.</li>
+</ol>
+
+<h3>Mandar el stock y el precio a Mercado Libre</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Publicaciones»</strong>, tocá <strong>«Vinculadas»</strong>. Solo las vinculadas se pueden sincronizar.</li>
+    <li>Elegí qué mandar: <strong>«Sync: Stock y precio»</strong>, <strong>«Sync: Solo stock»</strong> o <strong>«Sync: Solo precio»</strong>.</li>
+    <li>Marcá las publicaciones y tocá <strong>«Previsualizar sync»</strong>. Todavía no se envía nada.</li>
+    <li>Revisá cada fila: el stock y el precio de ahora y los nuevos, y las advertencias.</li>
+    <li>En simulación, tocá <strong>«Simular sync»</strong>: queda registrado y no sale nada. En modo real, marcá <strong>«Confirmar aplicación real»</strong> y tocá <strong>«Aplicar sync»</strong>.</li>
+</ol>
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>En modo real, «Aplicar sync» cambia el stock y el precio en Mercado Libre</strong> y los compradores lo ven enseguida.</span>
+</p>
+
+<h3>Una publicación en detalle</h3>
+<ol class="lp-pasos">
+    <li>Tocá el título de la publicación. Las pestañas <strong>«Resumen»</strong>, <strong>«Editar»</strong>, <strong>«Fotos»</strong>, <strong>«Stock y producto»</strong>, <strong>«Preguntas»</strong> y <strong>«Actividad»</strong> muestran cada parte.</li>
+    <li>En <strong>«Resumen»</strong> podés tocar <strong>«Pausar publicación»</strong> o <strong>«Reactivar publicación»</strong>.</li>
+    <li>En <strong>«Editar»</strong> y <strong>«Fotos»</strong>, los cambios se guardan con su botón. En modo real, para que lleguen a Mercado Libre hay que marcar <strong>«Envío REAL»</strong>.</li>
+</ol>
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>«Finalizar (irreversible)» cierra la publicación en Mercado Libre para siempre.</strong> «Aplicar fotos» reemplaza todas las fotos de la publicación, no solo las nuevas.</span>
+</p>
+<p class="lp-nota">Para vincular, desvincular o crear productos hace falta el permiso de vincular; para sincronizar y cambiar publicaciones, el de sincronizar.</p>

@@ -162,6 +162,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 "Cómo cargar un proveedor, hacerle una orden de compra, seguirla y recibir la mercadería."),
             new("inventario", "Inventario", "inventory_2",
                 "Cómo buscar un producto, cargarlo, ajustar su stock, atender las alertas y aumentar precios."),
+            AyudaReportes.Modulo,
+            AyudaMercadoLibre.Modulo,
             AyudaSeguridad.Modulo
         ];
 
@@ -247,6 +249,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#btn-ayuda", "Ayuda de esta pantalla",
                         "Volvé a «¿Cómo funciona?» cuando quieras repasar algo o buscar otra guía.")
                 ]),
+            .. AyudaMercadoLibre.Recorridos,
             .. AyudaSeguridad.Recorridos,
             .. AyudaCaja.Recorridos,
             .. AyudaTablero.Recorridos
@@ -391,6 +394,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 null,
                 [],
                 ["docs/ux-ui/modulos/catalogo/plan.md (S-10)", "wwwroot/js/precio-aumento-modal.js", "Services/PrecioService.cs"]),
+            .. AyudaReportes.Guias,
+            .. AyudaMercadoLibre.Guias,
             .. AyudaSeguridad.Guias,
             .. AyudaCaja.Guias,
             .. AyudaDocumentos.Guias,

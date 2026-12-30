@@ -1,0 +1,29 @@
+@* Guía «Configurar Mercado Libre y pasar a modo real» (CatalogoAyuda: mercadolibre-configuracion). Única fuente del texto. Describe
+   Views/MercadoLibre1/Configuracion.cshtml (pestañas «Cuenta», «Precios y stock», «Automatización»; «Guardar configuración»; «Importar
+   catálogo»; mercadolibre.config), Views/MercadoLibre1/_MlModoOperacion.cshtml («Revisar y pasar a modo real» con mercadolibre.realmode),
+   Views/MercadoLibre1/ModoReal.cshtml (prerrequisitos, «Motivo», «Tu contraseña», la frase MODO REAL, «Activar modo real») y
+   Views/MercadoLibre1/_MlVolverSimulacion.cshtml («Volver a simulación» con motivo). No usa importes. *@
+<p class="lp-lead">En <strong>«Configuración»</strong> se decide con qué lista de precios, qué stock y qué automatismos trabaja Mercado Libre, y desde ahí se pasa a modo real.</p>
+
+<h3>Cambiar la configuración</h3>
+<ol class="lp-pasos">
+    <li>En la pestaña <strong>«Configuración»</strong>, elegí la parte: <strong>«Cuenta»</strong>, <strong>«Precios y stock»</strong> o <strong>«Automatización»</strong>.</li>
+    <li>En <strong>«Cuenta»</strong> van la <strong>«Lista de precios para ML»</strong>, la sucursal y el <strong>«Cliente interno para ventas ML»</strong>. En <strong>«Precios y stock»</strong>, el <strong>«Ajuste de canal»</strong>, la comisión y el envío estimados, el <strong>«Margen mínimo»</strong> y el <strong>«Origen del stock publicado»</strong>.</li>
+    <li>En <strong>«Automatización»</strong> se prende o se apaga cada automatismo, como <strong>«Crear venta automática»</strong>, que crea la venta y descuenta stock sola.</li>
+    <li>Tocá <strong>«Guardar configuración»</strong>.</li>
+</ol>
+<p class="lp-nota">El catálogo de categorías de Mercado Libre se carga una vez con <strong>«Importar catálogo»</strong>, desde un archivo del servidor. Sirve para saber qué datos pide cada categoría al publicar.</p>
+
+<h3>Pasar a modo real</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Configuración»</strong>, en la tarjeta <strong>«Modo de operación»</strong>, tocá <strong>«Revisar y pasar a modo real»</strong>.</li>
+    <li>Revisá los <strong>«Prerrequisitos (bloquean)»</strong> y lo que dice <strong>«Qué pasa al activar»</strong>. Si falta algo, el botón queda apagado.</li>
+    <li>Marcá cada punto de <strong>«Confirmación»</strong>, escribí el <strong>«Motivo»</strong> y <strong>«Tu contraseña»</strong>, y escribí MODO REAL.</li>
+    <li>Tocá <strong>«Activar modo real»</strong> y confirmá.</li>
+</ol>
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>En modo real, lo que se confirma llega de verdad a Mercado Libre.</strong> Activarlo no envía nada en el momento, pero lo que se mande después ya no se deshace volviendo a simulación.</span>
+</p>
+<p class="lp-nota">Para volver, en <strong>«Modo de operación»</strong> escribí el <strong>«Motivo para volver a simulación»</strong> y tocá <strong>«Volver a simulación»</strong>. Es inmediato.</p>
+<p class="lp-nota">Configurar pide el permiso de configuración de Mercado Libre. Pasar a modo real pide un permiso propio que, por defecto, tiene solo el SuperAdmin.</p>

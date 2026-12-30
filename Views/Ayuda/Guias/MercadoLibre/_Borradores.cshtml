@@ -1,0 +1,23 @@
+@* Guía «Preparar una publicación nueva (borrador)» (CatalogoAyuda: mercadolibre-borradores). Única fuente del texto. Describe
+   Views/MercadoLibre1/Borradores.cshtml («Crear borrador desde producto ERP» y «Crear borrador» con mercadolibre.sync; «Publicación real
+   disponible» o «Real bloqueada»), Views/MercadoLibre1/Borrador.cshtml (campos, «Guardar borrador», «Validar», «Simular publicación»,
+   «Publicación REAL» y «Descartar») y MercadoLibreController (BorradorCrear abre el borrador nuevo; todas las acciones del borrador piden
+   mercadolibre.sync). No usa importes. *@
+<p class="lp-lead">Un borrador es una publicación nueva que preparás a partir de un producto del sistema. Por defecto se simula: no llama a Mercado Libre.</p>
+
+<ol class="lp-pasos">
+    <li>En la pestaña <strong>«Borradores»</strong>, en <strong>«Crear borrador desde producto ERP»</strong>, escribí el código o el nombre del producto y elegilo de la lista.</li>
+    <li>Tocá <strong>«Crear borrador»</strong>. Se abre el borrador con los datos del producto.</li>
+    <li>Revisá el <strong>«Título»</strong> y elegí la <strong>«Categoría ML»</strong>: <strong>«Sugerir por título»</strong> propone una, <strong>«Navegar árbol»</strong> y <strong>«Buscar»</strong> te dejan elegirla.</li>
+    <li>Completá la <strong>«Condición»</strong>, el <strong>«Tipo de publicación»</strong>, el <strong>«Precio»</strong> y el <strong>«Stock a publicar»</strong>. El stock puede ser menor que el del sistema, nunca mayor, y no cambia el inventario.</li>
+    <li>Subí las fotos con <strong>«Seleccionar imágenes»</strong> y tocá <strong>«Guardar borrador»</strong>.</li>
+    <li>Tocá <strong>«Validar»</strong>. Cada vez que cambiás algo y guardás, hay que validar de nuevo.</li>
+    <li>Tocá <strong>«Simular publicación»</strong> para ver cómo quedaría, sin mandarla.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Para publicar de verdad hay que marcar «Publicación REAL».</strong> Solo se puede si arriba dice «Publicación real disponible». Una publicación real ya está a la venta en Mercado Libre.</span>
+</p>
+<p class="lp-nota">Si arriba dice <strong>«Real bloqueada»</strong>, los borradores solo se simulan. Se habilita en <strong>«Configuración»</strong>, con <strong>«Permitir publicación desde el ERP»</strong>.</p>
+<p class="lp-nota"><strong>«Descartar»</strong> saca el borrador de la lista. Si no se había publicado en Mercado Libre, solo se oculta en el sistema.</p>

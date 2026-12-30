@@ -1,0 +1,28 @@
+@* Guía «Conectar o desconectar la cuenta de Mercado Libre» (CatalogoAyuda: mercadolibre-conexion). Única fuente del texto. Describe
+   Views/MercadoLibre1/Index.cshtml («Conectar Mercado Libre», «Probar conexión» y «Desconectar» con mercadolibre.connect; «Importar
+   publicaciones» con mercadolibre.sync; la confirmación de Desconectar borra los tokens), Views/MercadoLibre1/Conectar.cshtml (salida al sitio
+   de Mercado Libre) y MercadoLibreController (Conectar, OAuthCallback, ProbarConexion, ImportarListings, Desconectar). Los rótulos técnicos de
+   la tarjeta (U-29) no se citan. No usa importes. *@
+<p class="lp-lead">Para trabajar con Mercado Libre, el sistema tiene que estar conectado con la cuenta de vendedor. Se hace una vez, desde la pestaña <strong>«Conexión»</strong>.</p>
+
+<h3>Conectar la cuenta</h3>
+<ol class="lp-pasos">
+    <li>En Mercado Libre, tocá la pestaña <strong>«Conexión»</strong>.</li>
+    <li>Tocá <strong>«Conectar Mercado Libre»</strong>. La pantalla avisa que vas a salir del sistema.</li>
+    <li>Tocá <strong>«Continuar a Mercado Libre»</strong>, entrá con la cuenta de vendedor y aceptá el permiso. Al terminar, Mercado Libre te trae de vuelta.</li>
+    <li>La tarjeta de la cuenta muestra su nombre y <strong>«Conectada»</strong>. Tocá <strong>«Probar conexión»</strong> cuando quieras comprobar que sigue funcionando.</li>
+    <li>Para traer las publicaciones que ya tenés en Mercado Libre, tocá <strong>«Importar publicaciones»</strong>. Después las ves en <strong>«Publicaciones»</strong>.</li>
+</ol>
+<p class="lp-nota">El enlace a Mercado Libre vence a los pocos minutos. Si tardaste, volvé a <strong>«Conexión»</strong> y empezá de nuevo.</p>
+<p class="lp-nota">Si dice <strong>«Módulo sin configurar»</strong>, el botón de conectar está apagado: falta la configuración técnica del servidor. Pedísela a quien administra el sistema.</p>
+<p class="lp-nota">Conectar, probar y desconectar piden el permiso de conectar la cuenta; importar publicaciones, el de sincronizar. Sin permiso, la pantalla te dice que se lo pidas a un administrador.</p>
+
+<h3>Desconectar la cuenta</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Conexión»</strong>, en la tarjeta de la cuenta, tocá <strong>«Desconectar»</strong>.</li>
+    <li>Confirmá. El sistema borra el permiso que habías dado.</li>
+</ol>
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Desconectar no se deshace.</strong> Para volver a operar hay que conectar la cuenta de nuevo desde el principio.</span>
+</p>
