@@ -300,7 +300,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 ],
                 PermisosTarea: [PreciosRevertir]),
             // Termina en «Ver cómo quedan», que pide el servidor sin cambiar nada; el usuario sigue con «Aplicar».
-            new("inventario-aumentar-precios", "Aumentar precios", Introduccion, CatalogoIndex, [ProductosVer],
+            new("inventario-aumentar-precios", "Aumentar los precios de varios productos", Introduccion, CatalogoIndex, [ProductosVer],
                 ["Views/Catalogo/_Productos.cshtml", "Views/Catalogo/_ProductoPaneles.cshtml"],
                 [
                     new("#btn-ajuste-masivo", "Aumentar precios",

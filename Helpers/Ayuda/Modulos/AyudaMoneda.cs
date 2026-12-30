@@ -50,7 +50,7 @@ namespace TheBuryProject.Helpers.Ayuda
             new(clave, titulo, Introduccion, MonedaIndex, [MonedaVer], VistasPrecios,
                 [
                     Vista("Precios en dólares"),
-                    new(Ancla(ancla), boton, $"Tocá «{boton}». Antes de cambiar nada ves cómo queda cada precio.", AccionPaso.Tocar),
+                    new(Ancla(ancla), "Ver cómo queda", $"Tocá «{boton}». Antes de cambiar nada ves cómo queda cada precio.", AccionPaso.Tocar),
                     new(Ancla("moneda-conversion-resumen"), "Qué se va a hacer", queHace, Pantalla: VistaPrevia),
                     new("#importes", "Los importes", "Cada importe como está hoy y cómo va a quedar.", Pantalla: VistaPrevia),
                     new(Ancla("moneda-conversion-confirmar"), "Confirmar",
