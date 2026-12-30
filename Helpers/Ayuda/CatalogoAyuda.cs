@@ -154,6 +154,7 @@ namespace TheBuryProject.Helpers.Ayuda
             AyudaTablero.Modulo,
             new("ventas", "Ventas", "point_of_sale",
                 "Cómo preparar una venta, cobrarla y facturarla, y cómo pasar de una cotización a una venta."),
+            AyudaClientes.Modulo,
             AyudaCaja.Modulo,
             AyudaDocumentos.Modulo,
             new("moneda", "Dólar", "currency_exchange",
@@ -249,6 +250,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 ]),
             .. AyudaSeguridad.Recorridos,
             .. AyudaCaja.Recorridos,
+            .. AyudaClientes.Recorridos,
             .. AyudaTablero.Recorridos
         ];
 
@@ -393,6 +395,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 ["docs/ux-ui/modulos/catalogo/plan.md (S-10)", "wwwroot/js/precio-aumento-modal.js", "Services/PrecioService.cs"]),
             .. AyudaSeguridad.Guias,
             .. AyudaCaja.Guias,
+            .. AyudaClientes.Guias,
             .. AyudaDocumentos.Guias,
             .. AyudaTablero.Guias
         ];

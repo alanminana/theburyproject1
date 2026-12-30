@@ -1,0 +1,20 @@
+@* Guía «Cargar las referencias de un cliente» (CatalogoAyuda: clientes-referencias). Única fuente del texto. Describe la tarjeta «Referencias»
+   de la pestaña «Datos» de Views/Cliente/Details_tw.cshtml (ventanas «Agregar referencia», «Registrar verificación» y «Dar de baja la
+   referencia»), Views/ClienteReferencia/_ClienteReferenciasLista.cshtml (botones de cada referencia: verificar, editar, dar de baja) y
+   wwwroot/js/cliente-referencias.js. Todo exige clientes.edit (= update). No usa importes. *@
+<p class="lp-lead">Anotar a las personas que conocen al cliente y registrar si se pudo comprobar lo que dicen.</p>
+
+<ol class="lp-pasos">
+    <li>Abrí la ficha del cliente y andá a la pestaña <strong>«Datos»</strong>. Las referencias están en la tarjeta <strong>«Referencias»</strong>.</li>
+    <li>Tocá <strong>«Agregar referencia»</strong>. Elegí el <strong>«Tipo»</strong> (<strong>«Personal»</strong>, <strong>«Laboral»</strong> o <strong>«Comercial»</strong>) y completá <strong>«Nombre y apellido»</strong> y <strong>«Teléfono»</strong>, que son obligatorios. Si querés, completá <strong>«Relación / vínculo / cargo»</strong>, el email y las observaciones.</li>
+    <li>Tocá <strong>«Guardar»</strong>.</li>
+    <li>Cuando llames a la referencia, tocá <strong>«Registrar verificación»</strong> (el ícono de la lista con la marca) en su fila. En <strong>«Resultado»</strong> elegí <strong>«Verificada»</strong>, <strong>«No localizada»</strong> o <strong>«Rechazada»</strong>, anotá lo que pasó y tocá <strong>«Guardar»</strong>.</li>
+    <li>Para corregirla, tocá <strong>«Editar referencia»</strong> (el lápiz).</li>
+</ol>
+
+<p class="lp-nota">Para dar crédito personal se pide una cantidad mínima de referencias verificadas. Si faltan, la venta necesita la autorización de un segundo usuario. Las referencias no cambian el límite de crédito.</p>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>«Dar de baja»</strong> (el tacho) saca la referencia de la ficha y no se deshace desde la pantalla. El registro se conserva para auditoría.</span>
+</p>

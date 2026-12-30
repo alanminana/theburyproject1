@@ -1,0 +1,25 @@
+@* Guía «Aprobar, rechazar o cancelar un crédito» (CatalogoAyuda: clientes-aprobar-cancelar-credito). Única fuente del texto. Describe
+   Views/Credito/Details_tw.cshtml: «Aprobar» y «Rechazar» (solo en un crédito en estado Solicitado; ventanas «Aprobar crédito» y «Rechazar crédito»
+   con «Motivo del rechazo») y «Cancelar crédito» de la «Zona sensible» (ventana con «Motivo de cancelación» y «Confirmar cancelación»).
+   CreditoController.Aprobar / Rechazar / Cancelar (creditos.approve). La ventana de aprobar promete el plan de cuotas, pero el servicio solo lo
+   marca aprobado (usabilidad.md U-10): la guía describe lo que pasa. No usa importes. *@
+<p class="lp-lead">Decidir sobre un crédito que quedó pendiente de aprobación, o cancelar uno vigente.</p>
+
+<h3>Aprobar o rechazar</h3>
+<p>Los créditos nuevos se arman desde la venta. <strong>«Aprobar»</strong> y <strong>«Rechazar»</strong> aparecen solo en un crédito viejo que quedó en estado Solicitado.</p>
+<ol class="lp-pasos">
+    <li>Abrí el crédito. Arriba, tocá <strong>«Aprobar»</strong> o <strong>«Rechazar»</strong>.</li>
+    <li>Para aprobar, confirmá con <strong>«Aprobar»</strong> en la ventana <strong>«Aprobar crédito»</strong>. El crédito queda aprobado.</li>
+    <li>Para rechazar, escribí el <strong>«Motivo del rechazo»</strong> y tocá <strong>«Rechazar»</strong>. El crédito queda rechazado.</li>
+</ol>
+
+<h3>Cancelar un crédito</h3>
+<ol class="lp-pasos">
+    <li>Abrí el crédito. En <strong>«Zona sensible»</strong>, tocá <strong>«Cancelar crédito»</strong>.</li>
+    <li>Escribí el <strong>«Motivo de cancelación»</strong> y tocá <strong>«Confirmar cancelación»</strong>. <strong>«Volver»</strong> cierra la ventana sin cancelar.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Cancelar no se puede deshacer:</strong> se anulan las cuotas pendientes. El historial se conserva.</span>
+</p>

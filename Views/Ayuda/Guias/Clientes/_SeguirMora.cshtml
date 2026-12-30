@@ -1,0 +1,15 @@
+@* Guía «Seguir la cobranza y la mora» (CatalogoAyuda: clientes-mora-seguir). Única fuente del texto. Describe la pestaña «Cobranza y mora»
+   (Helpers/NavegacionModulos.cs: Panel · Clientes en mora · Alertas · Registro de procesos; cobranzas.viewarrears + mora.view), Views/Mora/Index.cshtml
+   (indicadores, «Ejecutar proceso ahora» con confirmación, mora.manage; «Configuración», mora.config; «Ver cobranza», «Ver historial completo»),
+   Views/Mora/ClientesMora.cshtml (filtros, «Aplicar filtros», «Ver ficha»), Views/Mora/Alertas.cshtml («Marcar leída», «Resolver», mora.manage) y
+   Views/Mora/Logs.cshtml. Solo consulta, salvo el proceso y las alertas. No usa importes. *@
+<p class="lp-lead">Ver qué clientes deben cuotas vencidas, cuánto y qué gestiones hay pendientes.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Clientes»</strong>, entrá a <strong>«Cobranza y mora»</strong>. El <strong>«Panel»</strong> muestra los <strong>«Clientes en mora»</strong>, el <strong>«Monto vencido»</strong>, las <strong>«Alertas activas»</strong>, las <strong>«Promesas de pago»</strong> y los <strong>«Acuerdos activos»</strong>, con las alertas más urgentes abajo.</li>
+    <li><strong>«Clientes en mora»</strong> es la lista de trabajo: filtrá por <strong>«Cliente»</strong>, <strong>«Prioridad»</strong>, <strong>«Estado de gestión»</strong> o atraso, tocá <strong>«Aplicar filtros»</strong> y abrí a cada uno con <strong>«Ver ficha»</strong>.</li>
+    <li><strong>«Alertas»</strong> lista los avisos de cuotas vencidas. <strong>«Marcar leída»</strong> la saca de las no leídas y <strong>«Resolver»</strong> la da por resuelta.</li>
+    <li><strong>«Registro de procesos»</strong> muestra cada vez que corrió el proceso de mora: cuántas cuotas revisó, cuántas alertas generó y si hubo errores.</li>
+</ol>
+
+<p class="lp-nota">El proceso de mora corre solo y es el que arma las alertas. Quien gestiona la mora puede correrlo en el momento con <strong>«Ejecutar proceso ahora»</strong>, en el <strong>«Panel»</strong>: revisa las cuotas vencidas de todos los clientes y no registra ningún cobro. Los plazos se cambian en <strong>«Configuración»</strong>.</p>

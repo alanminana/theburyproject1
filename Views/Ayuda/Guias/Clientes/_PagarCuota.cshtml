@@ -1,0 +1,40 @@
+@* Guía «Pagar o adelantar cuotas» (CatalogoAyuda: clientes-pagar-cuota). Única fuente del texto. Describe Views/Credito/Details_tw.cshtml
+   («Pagar cuota», «Pagar cuota vencida», «Pagar» de cada fila, «Adelantar»), Views/Credito/PagarCuota_tw.cshtml («Monto ingresado», «Pagar total»,
+   «Medio de pago», «Número de comprobante», «Observaciones», «Vista previa del pago», «Confirmar pago», «Pago registrado», «Registrar otro pago»),
+   wwwroot/js/credito-pagar-cuota.js, Views/Credito/AdelantarCuota_tw.cshtml («Registrar adelanto»; se adelanta la última cuota pendiente) y el pago
+   de varias cuotas de Views/Credito/_PanelClientePartial.cshtml («Seleccionar», «Medio de pago», «Registrar pago», sin confirmación:
+   wwwroot/js/credito-index.js). CreditoController.PagarCuota / AdelantarCuota / RegistrarPagoMultiple (cobranzas.payinstallment); CreditoService
+   exige una caja abierta («Debe existir una caja abierta para registrar el pago.»). No recomienda importes. *@
+<p class="lp-lead">Cobrar una cuota de un crédito, entera o en parte, o adelantar la última.</p>
+
+<h3>Pagar una cuota</h3>
+<ol class="lp-pasos">
+    <li>Abrí el crédito: en <strong>«Créditos»</strong>, tocá la tarjeta del cliente y después <strong>«Ver detalle del crédito»</strong>.</li>
+    <li>Tocá <strong>«Pagar cuota»</strong>: abre la próxima cuota que se puede cobrar. Si hay cuotas vencidas, el botón del aviso es <strong>«Pagar cuota vencida»</strong>. Para otra cuota, tocá <strong>«Pagar»</strong> en su fila del <strong>«Plan de cuotas»</strong>.</li>
+    <li>En <strong>«Datos de la cuota»</strong> ves el vencimiento, el punitorio y el <strong>«Total cobrable actual»</strong>.</li>
+    <li>Escribí el <strong>«Monto ingresado»</strong>. Puede ser una parte; <strong>«Pagar total»</strong> pone el total cobrable.</li>
+    <li>Elegí el <strong>«Medio de pago»</strong>. Si hay comprobante, anotá el <strong>«Número de comprobante»</strong>.</li>
+    <li>Revisá la <strong>«Vista previa del pago»</strong>: cuánto va al punitorio y al capital, el recargo del medio de pago y cómo queda la cuota.</li>
+    <li>Tocá <strong>«Confirmar pago»</strong>. Aparece <strong>«Pago registrado»</strong> con el detalle; <strong>«Registrar otro pago»</strong> vuelve a empezar.</li>
+</ol>
+
+<h3>Adelantar la última cuota</h3>
+<ol class="lp-pasos">
+    <li>En el detalle del crédito, tocá <strong>«Adelantar»</strong>. Se adelanta la <strong>«última cuota pendiente»</strong> del plan, entera: capital más el punitorio aplicado.</li>
+    <li>Elegí el <strong>«Medio de pago»</strong>, revisá la vista previa y tocá <strong>«Registrar adelanto»</strong>.</li>
+</ol>
+
+<h3>Pagar varias cuotas juntas</h3>
+<p>En <strong>«Créditos»</strong>, abrí la tarjeta del cliente y, en <strong>«Ver cuotas»</strong>, marcá <strong>«Seleccionar»</strong> en cada cuota. Abajo se suma el total; elegí el <strong>«Medio de pago»</strong> y tocá <strong>«Registrar pago»</strong>.</p>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>Para cobrar hace falta una caja abierta. Un pago confirmado entra en la caja y no se deshace desde estas pantallas. <strong>«Registrar pago»</strong> de varias cuotas cobra en el momento, sin pedir confirmación: revisá el total antes de tocarlo.</span>
+</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«Debe existir una caja abierta para registrar el pago.»: abrí tu caja en Cajas y volvé a intentar.</li>
+    <li>«La cuota cambió desde que la consultaste. No registramos tu pago y no se va a reenviar solo.»: otra persona la cobró o la cambió. Tocá <strong>«Revisar con los datos actualizados»</strong> y fijate antes de seguir.</li>
+    <li>«El importe supera el total cobrable actual: corregilo antes de confirmar.»: el monto es mayor que lo que se debe.</li>
+</ul>

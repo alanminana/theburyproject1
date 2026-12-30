@@ -1,0 +1,21 @@
+@* Guía «Dar de baja un cliente» (CatalogoAyuda: clientes-baja). Única fuente del texto. Describe «Dar de baja cliente» del menú «Más» de
+   Views/Cliente/_ClientesResultados.cshtml y de la «Zona sensible» de la pestaña «Datos» de Details_tw.cshtml, y Views/Cliente/Delete_tw.cshtml
+   (casilla «Confirmo que quiero dar de baja a…», «Dar de baja al cliente»; bloqueada con créditos vigentes o cuotas pendientes:
+   ClienteService H-24). ClienteController.Delete (clientes.delete). No usa importes. *@
+<p class="lp-lead">Sacar de la lista a un cliente que no se va a usar más, por ejemplo uno cargado dos veces.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Clientes»</strong>, tocá <strong>«Más»</strong> en la fila del cliente y elegí <strong>«Dar de baja cliente»</strong>. Desde la ficha, está en la pestaña <strong>«Datos»</strong>, en <strong>«Zona sensible»</strong>.</li>
+    <li>La pantalla muestra los datos del cliente, sus créditos y lo que debe. Revisalos.</li>
+    <li>Marcá <strong>«Confirmo que quiero dar de baja a»</strong> el cliente y tocá <strong>«Dar de baja al cliente»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>La baja no se puede deshacer:</strong> el cliente deja de aparecer en la lista, también entre los inactivos, y no se puede reactivar. Se conserva su historial de créditos, ventas y documentos. Si solo querés que no se le venda por un tiempo, desactivalo.</span>
+</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«No se puede dar de baja al cliente»: tiene créditos vigentes o cuotas pendientes. Cobralas o cancelá el crédito antes.</li>
+</ul>

@@ -1,0 +1,28 @@
+@* Guía «Gestionar a un cliente en mora» (CatalogoAyuda: clientes-mora-gestionar). Única fuente del texto. Describe Views/Mora/FichaCliente.cshtml:
+   «Resumen de deuda», «Créditos en mora», «Historial de contactos», «Promesas de pago» («Marcar cumplida», «Marcar incumplida»), «Acuerdos de pago»
+   («Activar», «Registrar pago» con cobranzas.payinstallment, «Marcar incumplido», «Cancelar»), y «Registrar gestión» (desplegables «Registrar
+   contacto», «Registrar promesa» y «Crear acuerdo», que exigen mora.manage y, contacto y promesa, una alerta activa). MoraController
+   RegistrarContacto / RegistrarPromesa / CrearAcuerdo / CambiarEstadoAcuerdo / RegistrarPagoAcuerdo. No recomienda importes ni decisiones. *@
+<p class="lp-lead">Anotar cada gestión con un cliente que debe cuotas: los llamados, lo que promete pagar y los acuerdos de pago.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Clientes en mora»</strong>, tocá <strong>«Ver ficha»</strong>. La ficha muestra el <strong>«Resumen de deuda»</strong>, los <strong>«Créditos en mora»</strong> y el <strong>«Historial de contactos»</strong>.</li>
+    <li>Para anotar un llamado, en <strong>«Registrar gestión»</strong> abrí <strong>«Registrar contacto»</strong>. Elegí la <strong>«Alerta»</strong>, el <strong>«Medio»</strong> y el <strong>«Resultado»</strong>, escribí las <strong>«Observaciones»</strong> y, si querés, el <strong>«Próximo contacto (opcional)»</strong>. Tocá <strong>«Guardar contacto»</strong>.</li>
+    <li>Si el cliente promete pagar, abrí <strong>«Registrar promesa»</strong>: elegí la <strong>«Fecha prometida»</strong>, revisá el <strong>«Monto prometido»</strong> (viene el total de la deuda), escribí las <strong>«Observaciones (obligatorias)»</strong> y tocá <strong>«Guardar promesa»</strong>.</li>
+    <li>Cuando llega la fecha, en <strong>«Promesas de pago»</strong> tocá <strong>«Marcar cumplida»</strong> o <strong>«Marcar incumplida»</strong> y confirmá.</li>
+</ol>
+
+<h3>Un acuerdo de pago</h3>
+<ol class="lp-pasos">
+    <li>Abrí <strong>«Crear acuerdo»</strong>. La tabla muestra qué se financiaría en cada crédito: el capital vencido más el punitorio aplicado, sin descuentos.</li>
+    <li>Elegí el <strong>«Crédito»</strong>, la <strong>«Entrega inicial»</strong>, la <strong>«Cantidad de cuotas»</strong> y la <strong>«Fecha de la primera cuota»</strong>, escribí las observaciones y tocá <strong>«Crear acuerdo»</strong>. Queda como borrador.</li>
+    <li>En <strong>«Acuerdos de pago»</strong>, tocá <strong>«Activar»</strong> y confirmá para ponerlo en marcha.</li>
+    <li>Con el acuerdo activo, cada pago se registra ahí: elegí el <strong>«Medio de pago»</strong>, anotá el comprobante si hay y tocá <strong>«Registrar pago»</strong>. Pide confirmación y cobrar es un permiso aparte.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>«Marcar incumplido»</strong> y <strong>«Cancelar»</strong> un acuerdo no se deshacen: las dos piden un motivo y una confirmación. Un acuerdo incumplido no se puede reactivar: las cuotas que cubría vuelven a cobrarse como siempre y los pagos ya registrados no se anulan.</span>
+</p>
+
+<p class="lp-nota">Para registrar un contacto o una promesa, el cliente necesita una alerta de mora activa: la crea el proceso de mora. Sin el permiso de gestionar, la ficha se ve pero no deja registrar nada.</p>
