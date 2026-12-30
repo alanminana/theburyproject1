@@ -212,7 +212,7 @@
             else
             {
                 @* L6: sin dólares en el turno no se exige el arqueo, pero si aparecen billetes se declaran: quedan como sobrante y se justifican. *@
-                <details class="cierre-moneda cierre-moneda--opcional" data-cierre-moneda="USD" data-caja-dolares-encontrados data-ayuda-ancla="caja-cerrar-dolares" open="@usdEnviado">
+                <details class="cierre-moneda cierre-moneda--opcional" data-cierre-moneda="USD" data-ayuda-ancla="caja-cerrar-dolares" data-caja-dolares-encontrados open="@usdEnviado">
                     <summary class="cierre-moneda__titulo">¿Hay dólares billete en la caja?</summary>
                     <p class="cierre-moneda__esperado">El turno no tuvo dólares: esperado <strong class="num">@Usd(0m)</strong>. Si contaste billetes, declaralos acá; quedan como sobrante en dólares y hay que justificarlo.</p>
                     @{ await ArqueoDolares(0m, obligatorio: false); }
