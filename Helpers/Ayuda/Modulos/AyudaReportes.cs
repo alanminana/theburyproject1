@@ -13,7 +13,6 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PermisoAyuda ValoracionVer = new("valoracionstock", "view");
         private static readonly PermisoAyuda ReportesExportar = new("reportes", "export");
         private static readonly PermisoAyuda ConfiguracionVer = new("configuracion", "view");
-        private static readonly PermisoAyuda CreditosConfigurar = new("creditos", "configure");
 
         private static readonly PantallaAyuda ReporteIndex = new("Reporte", "Index");
         private static readonly PantallaAyuda Ventas = new("Reporte", "Ventas");
@@ -33,8 +32,8 @@ namespace TheBuryProject.Helpers.Ayuda
 
         private static string Ancla(string nombre) => $"[data-ayuda-ancla=\"reportes-{nombre}\"]";
 
-        // Los reportes con filtros empiezan en su pantalla. Morosidad y Diferencias de cambio, que no tienen nada que elegir antes de mirar,
-        // empiezan en «Reportes» tocando su tarjeta (cada tarjeta lleva su ancla).
+        // Los reportes con filtros empiezan en su pantalla. Morosidad, que no tiene nada que elegir antes de mirar, empieza en «Reportes»
+        // tocando su tarjeta (la tarjeta lleva su ancla).
         private static PasoRecorrido AbrirReporte(string ancla, string tarjeta) =>
             new(Ancla(ancla), tarjeta, $"Tocá «{tarjeta}».", AccionPaso.Tocar);
 
@@ -163,48 +162,7 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Si querés una parte, elegí los filtros y tocá «Buscar».", AccionPaso.Completar),
                     new(Ancla("exportar"), "Exportar",
                         "Tocá «Exportar a Excel»: baja la lista con los filtros aplicados. El recorrido termina acá.")
-                ]),
-            // Diferencias de cambio: la tarjeta solo aparece con el criterio habilitado (hoy, en el laboratorio).
-            new("reportes-diferencias", "Revisar las diferencias de cambio", Introduccion, ReporteIndex, [ReportesVer],
-                [VistaIndex, "Views/DiferenciasCambio/Index_tw.cshtml"],
-                [
-                    AbrirReporte("tarjeta-diferencias", "Diferencias de cambio"),
-                    new(Ancla("filtros"), "Período y crédito",
-                        "Elegí «Desde» y «Hasta», o escribí el «Crédito», y tocá «Filtrar».", AccionPaso.Completar, Pantalla: Diferencias),
-                    new(Ancla("diferencias-totales"), "Los totales",
-                        "«Diferencias positivas», «Diferencias negativas» y el «Neto», en pesos. Abajo, cada cobro. El recorrido termina acá.",
-                        Pantalla: Diferencias)
-                ]),
-            new("reportes-diferencias-exportar", "Exportar las diferencias de cambio", Introduccion, ReporteIndex, [ReportesVer],
-                [VistaIndex, "Views/DiferenciasCambio/Index_tw.cshtml"],
-                [
-                    AbrirReporte("tarjeta-diferencias", "Diferencias de cambio"),
-                    new(Ancla("filtros"), "Exportar CSV",
-                        "Elegí las fechas y tocá «Filtrar»; después, «Exportar CSV» baja esa lista. El recorrido termina acá.", AccionPaso.Completar,
-                        Pantalla: Diferencias)
-                ],
-                PermisosTarea: [ReportesExportar]),
-            new("reportes-diferencias-vincular", "Vincular un comprobante a una diferencia", Introduccion, ReporteIndex, [ReportesVer],
-                [VistaIndex, "Views/DiferenciasCambio/Index_tw.cshtml"],
-                [
-                    AbrirReporte("tarjeta-diferencias", "Diferencias de cambio"),
-                    new(Ancla("diferencias-vincular"), "Vincular comprobante", "En el cobro, tocá «Vincular comprobante».", AccionPaso.Tocar,
-                        Pantalla: Diferencias),
-                    new(Ancla("diferencias-vincular-datos"), "El comprobante",
-                        "Elegí el «Tipo» y escribí el «Número» y la «Fecha»; el importe es opcional. Después tocá «Vincular». El recorrido termina acá: vinculás vos.",
-                        AccionPaso.Completar, Pantalla: Diferencias)
-                ],
-                PermisosTarea: [CreditosConfigurar]),
-            new("reportes-diferencias-quitar", "Quitar un comprobante vinculado", Introduccion, ReporteIndex, [ReportesVer],
-                [VistaIndex, "Views/DiferenciasCambio/Index_tw.cshtml"],
-                [
-                    AbrirReporte("tarjeta-diferencias", "Diferencias de cambio"),
-                    new(Ancla("diferencias-quitar"), "Quitar", "En el comprobante vinculado, tocá «Quitar».", AccionPaso.Tocar, Pantalla: Diferencias),
-                    new(Ancla("diferencias-quitar-motivo"), "El motivo",
-                        "Escribí el «Motivo» y tocá «Quitar». No se deshace. El recorrido termina acá: lo confirmás vos.", AccionPaso.Completar,
-                        Pantalla: Diferencias)
-                ],
-                PermisosTarea: [CreditosConfigurar])
+                ])
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
@@ -250,9 +208,10 @@ namespace TheBuryProject.Helpers.Ayuda
                 ["diferencia de cambio", "diferencias de cambio", "cobros en dolares", "cotizacion de origen", "nota de debito",
                  "nota de credito", "csv"],
                 [ReportesVer], [ReporteIndex, Diferencias],
-                "~/Views/Ayuda/Guias/Reportes/_DiferenciasCambio.cshtml", "reportes-diferencias", [],
-                ["Views/DiferenciasCambio/Index_tw.cshtml", "Controllers/DiferenciasCambioController.cs", "Services/Moneda/CriteriosDolares.cs"],
-                OtrosRecorridos: ["reportes-diferencias-exportar", "reportes-diferencias-vincular", "reportes-diferencias-quitar"])
+                // Sin recorridos: la pantalla responde 404 mientras el criterio C-13 siga pendiente (hoy existe solo en el laboratorio de
+                // dólares), y un recorrido ofrecido terminaría siempre en «No encuentro…». Se arman cuando se habilite.
+                "~/Views/Ayuda/Guias/Reportes/_DiferenciasCambio.cshtml", null, [],
+                ["Views/DiferenciasCambio/Index_tw.cshtml", "Controllers/DiferenciasCambioController.cs", "Services/Moneda/CriteriosDolares.cs"])
         ];
     }
 }

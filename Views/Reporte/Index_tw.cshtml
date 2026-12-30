@@ -76,15 +76,11 @@
             <ul class="rep-hub" role="list">
                 @foreach (var r in grupo.Reportes)
                 {
-                    @* Morosidad y Diferencias de cambio no tienen nada que completar antes: sus recorridos empiezan tocando la tarjeta. El ancla va
-                       en el <li> (la prueba de anclas busca el atributo escrito tal cual) y la tarjeta se escribe una sola vez. *@
+                    @* Morosidad no tiene nada que completar antes: su recorrido empieza tocando la tarjeta. El ancla va en el <li> (la prueba de
+                       anclas busca el atributo escrito tal cual) y la tarjeta se escribe una sola vez. *@
                     if (r.Accion == "Morosidad")
                     {
                         <li data-ayuda-ancla="reportes-tarjeta-morosidad">@{ await Tarjeta(r); }</li>
-                    }
-                    else if (r.Controlador == "DiferenciasCambio")
-                    {
-                        <li data-ayuda-ancla="reportes-tarjeta-diferencias">@{ await Tarjeta(r); }</li>
                     }
                     else
                     {

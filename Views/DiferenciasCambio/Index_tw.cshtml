@@ -55,7 +55,7 @@
         </div>
     }
 
-    <form method="get" class="card-erp-panel flex flex-wrap items-end gap-3 p-4" data-ayuda-ancla="reportes-filtros" aria-label="Filtros del reporte">
+    <form method="get" class="card-erp-panel flex flex-wrap items-end gap-3 p-4" aria-label="Filtros del reporte">
         <div class="flex min-w-40 flex-1 flex-col gap-1">
             <label for="f-desde" class="text-xs text-slate-400">Desde</label>
             <input id="f-desde" name="desde" type="date" class="moneda-input" value="@f.Desde?.ToString("yyyy-MM-dd")" />
@@ -83,7 +83,7 @@
         </div>
     </form>
 
-    <section class="dif-totales" data-ayuda-ancla="reportes-diferencias-totales" aria-label="Totales">
+    <section class="dif-totales" aria-label="Totales">
         <div class="card-erp-panel p-4"><p class="text-xs text-slate-400">Diferencias positivas <span class="chip-erp cur-chip">ARS</span></p><p class="mt-1 text-xl font-bold tabular-nums text-emerald-300" data-total-positivas>@Pesos(Model.Positivas)</p></div>
         <div class="card-erp-panel p-4"><p class="text-xs text-slate-400">Diferencias negativas <span class="chip-erp cur-chip">ARS</span></p><p class="mt-1 text-xl font-bold tabular-nums text-rose-300" data-total-negativas>@Pesos(Model.Negativas)</p></div>
         <div class="card-erp-panel total-neto p-4"><p class="text-xs font-semibold text-slate-200">Neto <span class="chip-erp cur-chip">ARS</span></p><p class="mt-1 text-2xl font-black tabular-nums @Clase(Model.Neto)" data-total-neto>@Pesos(Model.Neto)</p></div>
@@ -170,9 +170,9 @@
                                             @TipoTexto(c.Tipo) @c.Numero · @c.Fecha.ToString("dd/MM/yyyy")@(c.Importe is { } imp ? " · " + Pesos(imp) : "")
                                             @if (puedeVincular)
                                             {
-                                                <details data-ayuda-ancla="reportes-diferencias-quitar" class="inline">
+                                                <details class="inline">
                                                     <summary class="cursor-pointer text-slate-400 hover:text-white">Quitar</summary>
-                                                    <form data-ayuda-ancla="reportes-diferencias-quitar-motivo" method="post" data-prevent-double-submit asp-action="Quitar" asp-route-id="@c.Id" class="mt-1 flex flex-wrap gap-1">
+                                                    <form method="post" data-prevent-double-submit asp-action="Quitar" asp-route-id="@c.Id" class="mt-1 flex flex-wrap gap-1">
                                                         @Html.AntiForgeryToken()
                                                         <input type="hidden" name="volverA" value="@volverA" />
                                                         <label class="sr-only" for="motivo-quitar-@c.Id">Motivo para quitar el comprobante @c.Numero</label>
@@ -185,9 +185,9 @@
                                     }
                                     @if (puedeVincular)
                                     {
-                                        <details data-ayuda-ancla="reportes-diferencias-vincular" class="mt-1" data-vincular>
+                                        <details class="mt-1" data-vincular>
                                             <summary class="cursor-pointer text-xs text-cyan-300 hover:underline">Vincular comprobante</summary>
-                                            <form data-ayuda-ancla="reportes-diferencias-vincular-datos" method="post" data-prevent-double-submit asp-action="Vincular" class="mt-2 grid gap-2">
+                                            <form method="post" data-prevent-double-submit asp-action="Vincular" class="mt-2 grid gap-2">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="pagoCuotaId" value="@fila.PagoCuotaId" />
                                                 <input type="hidden" name="volverA" value="@volverA" />
