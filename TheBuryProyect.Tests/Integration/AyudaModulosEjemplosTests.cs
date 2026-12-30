@@ -10,7 +10,8 @@ using TheBuryProject.Services.Models;
 namespace TheBuryProject.Tests.Integration;
 
 /// <summary>
-/// Los importes que muestran las ayudas de Cuentas por pagar, Tesorería y Valoración de stock deben ser los que
+/// Los importes que muestran las guías de anticipos y notas de crédito (<c>Views/Ayuda/Guias/Proveedores/_AnticiposYNotasDeCredito.cshtml</c>),
+/// de Tesorería (<c>Views/Ayuda/Guias/Proveedores/_Tesoreria.cshtml</c>) y la ayuda de Valoración de stock deben ser los que
 /// calcula el ERP. Si cambia una regla, estas pruebas obligan a actualizar el texto de la ayuda.
 /// </summary>
 public class AyudaModulosEjemplosTests : IDisposable

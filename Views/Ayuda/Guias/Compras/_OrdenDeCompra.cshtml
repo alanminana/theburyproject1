@@ -1,7 +1,8 @@
 @* Guía «Hacer una orden de compra y seguirla» (CatalogoAyuda: orden-de-compra). Única fuente del texto; también la muestra el diálogo de
    Órdenes de compra (_AyudaOrdenCompra). Describe OrdenCompraTransiciones (el circuito solo avanza), OrdenCompraService.PrepararOrdenNueva
    (nace Borrador o Enviada, D3) y DeleteAsync, OrdenCompraAccionesUi (una acción principal por estado; eliminar solo un borrador, D6) y
-   el listado (filtros rápidos, «Entrega vencida», total sin canceladas, D2). No usa importes. *@
+   el listado (filtros rápidos, «Entrega vencida», total sin canceladas, D2) y el alta (Create_tw: proveedor y fechas, descuento). Tiene el
+   recorrido «orden-de-compra». No usa importes. *@
 <p class="lp-lead">Una orden de compra es el pedido que le hacés a un proveedor. Pasa por estados que solo avanzan.</p>
 
 <div class="lp-scroll">
@@ -22,7 +23,8 @@
 <h3>Hacer una orden</h3>
 <ol class="lp-pasos">
     <li>Tocá <strong>«Nueva orden»</strong>, en Órdenes de compra o en la ficha del proveedor. Desde la ficha, el proveedor ya viene elegido.</li>
-    <li>Buscá cada producto, poné la cantidad (en números enteros) y el precio, y tocá <strong>«Agregar producto»</strong>.</li>
+    <li>Elegí el proveedor y, si sabés cuándo llega, la <strong>«Entrega estimada»</strong>.</li>
+    <li>Buscá cada producto, poné la cantidad (en números enteros) y el precio, y tocá <strong>«Agregar producto»</strong>. Si te hicieron un descuento, abrí <strong>«Descuento»</strong> y escribilo en pesos.</li>
     <li>Si ya se la mandaste al proveedor, marcá <strong>«Ya se la mandé al proveedor»</strong> y nace Enviada. Si no, queda en Borrador.</li>
     <li>Tocá <strong>«Guardar orden»</strong>.</li>
 </ol>
