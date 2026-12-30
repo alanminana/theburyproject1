@@ -5402,3 +5402,50 @@ Requerimiento «Manual de usuario y ayuda interactiva», etapa 3, tanda 3. Rama 
 - La tanda de capturas de todos los módulos y la matriz final (etapa 4).
 - La aceptación del propietario.
 - Un lector de pantalla real.
+
+## Ayuda / Un recorrido por cada función — etapa 3 del manual (2026-12-30)
+
+Pedido del propietario: «quiero que todas las funciones que se mencionan tengan su guía interactiva». Rama `task/manual-recorridos`, desde `main` (cca6c705, PR #478). Seis ejecutores en dos rondas, cada uno con su worktree y su instancia, y la integración y la QA del coordinador, con agentes en paralelo que cargaron los datos de prueba. Matriz y bitácora: `docs/ui/ayuda/manual-usuario/cobertura.md` y `bitacora.md`; notas de cada ejecutor en `recorridos-*-notas.md`.
+
+**Qué se sumó.**
+
+- **Recorridos:** 344 «Mostrame cómo hacerlo», uno o varios por guía (`GuiaAyuda.OtrosRecorridos`), con los botones del diálogo «¿Cómo funciona?» y de la guía. Las consultas muestran dónde mirar; las tareas irreversibles terminan antes del botón final y no lo tocan.
+- **Permisos:** un recorrido se ofrece solo a quien tiene todos sus permisos de tarea (`PermisosTarea`), con acción alternativa como en `PermisoRequerido`.
+- **Anclas:** `data-ayuda-ancla` en las vistas de todos los módulos, sin cambio visual. Donde el ancla dependía del estado se separaron las ramas de Razor. En Reportes, la tarjeta se escribe una sola vez con una función local `async`.
+- **Runner** (`e2e-ayuda/recorridos.spec.js`, `npm run ayuda:recorridos`): sigue cada recorrido desde su guía hasta el último paso, sin escribir ni confirmar.
+  - Admite un filtro por recorrido (`RECORRIDOS_FILTRO`), varios procesos a la vez (`RECORRIDOS_INFORME`) y otra sesión (`RECORRIDOS_SESION`).
+  - Distingue «tapado» de «oculto».
+- **Diferencias de cambio:** queda sin recorridos mientras la pantalla responda 404 (criterio C-13). La guía ya lo explica.
+
+**Defectos corregidos en la integración.** Ninguno de reglas de negocio ni de permisos.
+
+- «Saber por qué no ves algo» señala el botón del menú en el celular.
+- Medios de pago no dice «a la izquierda».
+- Documentos señala el botón «Ver documentos» y no la fila, que en el celular es más alta que la pantalla.
+- Seguridad suma el paso opcional «Filtros».
+- El contrato pasa por «Más acciones».
+- «Elegir las cuotas» señala el bloque de las cuotas.
+- Harness: el recorte de la barra de Reportes ya no depende de los atributos de la etiqueta.
+
+**Validación.** Instancia temporal con base sintética descartable (`:5360`), con el administrador y un SuperAdmin de prueba.
+
+- **Recorridos:** todos a 1366 y a 390. Los datos que faltaban se cargaron desde la pantalla, y el ERP pasó a dólares y volvió a pesos.
+- **Resultado:** 321 de 344 llegan al último paso en los dos anchos. Los otros 23 se detienen donde falta el dato:
+  - Mercado Libre necesita una cuenta conectada.
+  - Un turno vencido necesita un día anterior.
+  - Crear la primera caja necesita una base sin cajas.
+  - Hoy ningún crédito llega a «Solicitado».
+- **Pruebas:** las clases de Ayuda, Arquitectura, Contract y Convención, y las de las pantallas tocadas. Harness `e2e-js` completo, 611 de 611.
+
+**Observado, fuera de alcance.** U-R1 a U-R16 en `docs/ui/ayuda/manual-usuario/usabilidad.md`. Los más claros:
+
+- la lista de clientes de los selectores queda guardada 5 minutos;
+- «Aprobar» y «Rechazar» se muestran para un estado al que hoy no se llega;
+- en Crédito personal, un error en otra sección impide guardar.
+
+**Pendiente.**
+
+- Mercado Libre con una cuenta, o un sembrador de prueba.
+- La tanda de capturas y la matriz final (etapa 4).
+- La aceptación del propietario.
+- Un lector de pantalla real.
