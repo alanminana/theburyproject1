@@ -23,7 +23,7 @@
     </dl>
 
     <div class="inv-grid-2">
-        <section class="inv-panel" aria-labelledby="aprobar-titulo">
+        <section data-ayuda-ancla="inventario-lote-aprobar" class="inv-panel" aria-labelledby="aprobar-titulo">
             <h2 id="aprobar-titulo" class="inv-panel__titulo">Aprobar</h2>
             <form asp-action="Aprobar" method="post" class="inv-panel__form" data-prevent-double-submit>
                 <input type="hidden" name="id" value="@Model.BatchId" />
@@ -36,7 +36,7 @@
             </form>
         </section>
 
-        <section class="inv-panel" aria-labelledby="rechazar-titulo">
+        <section data-ayuda-ancla="inventario-lote-rechazar" class="inv-panel" aria-labelledby="rechazar-titulo">
             <h2 id="rechazar-titulo" class="inv-panel__titulo">Rechazar</h2>
             <form asp-action="Rechazar" method="post" data-prevent-double-submit data-inv-confirm="@System.Text.Json.JsonSerializer.Serialize(new {
                       titulo = "¿Rechazar este lote?",

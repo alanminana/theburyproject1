@@ -24,7 +24,7 @@
     @* Como en Productos: los filtros a la izquierda y la pantalla relacionada a la derecha; al lado de las pestañas queda solo
        la acción principal («Registrar ajuste»). *@
     <div class="inv-toolbar">
-    <form method="get" asp-controller="@ctrl" asp-action="Index" class="inv-filters inv-filters--desplegable" role="search" aria-label="Filtrar movimientos">
+    <form data-ayuda-ancla="inventario-movimientos-filtros" method="get" asp-controller="@ctrl" asp-action="Index" class="inv-filters inv-filters--desplegable" role="search" aria-label="Filtrar movimientos">
         @if (Model.Embed)
         {
             <input type="hidden" name="tab" value="movimientos" />
@@ -69,7 +69,7 @@
     @if (User.TienePermiso("productos", "view"))
     {
         <div class="inv-card__actions inv-toolbar__acciones">
-            <a asp-controller="Producto" asp-action="UnidadesGlobal" class="inv-btn inv-btn--ghost">
+            <a data-ayuda-ancla="inventario-unidades-fisicas" asp-controller="Producto" asp-action="UnidadesGlobal" class="inv-btn inv-btn--ghost">
                 <span class="material-symbols-outlined" aria-hidden="true">qr_code_2</span>
                 Unidades físicas
             </a>
@@ -100,7 +100,7 @@
     }
     else
     {
-        <div class="inv-table-wrap" tabindex="0" role="region" aria-label="Historial de movimientos de stock">
+        <div data-ayuda-ancla="inventario-movimientos-tabla" class="inv-table-wrap" tabindex="0" role="region" aria-label="Historial de movimientos de stock">
             <table class="inv-table inv-table--apilable">
                 <thead>
                     <tr>
@@ -178,7 +178,7 @@
                             <td class="inv-col-actions">
                                 <div class="inv-row-actions">
                                     @* Acción con texto, como en las demás filas del módulo: lleva a «Movimientos de stock» del producto. *@
-                                    <a asp-controller="MovimientoStock" asp-action="Kardex" asp-route-id="@m.ProductoId" class="inv-btn inv-btn--ghost inv-btn--fila"
+                                    <a data-ayuda-ancla="inventario-movimientos-historial" asp-controller="MovimientoStock" asp-action="Kardex" asp-route-id="@m.ProductoId" class="inv-btn inv-btn--ghost inv-btn--fila"
                                        aria-label="Historial de movimientos de @(m.ProductoNombre ?? "este producto")">
                                         <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span> Historial
                                     </a>

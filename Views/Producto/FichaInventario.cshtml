@@ -60,7 +60,7 @@
         <div class="inv-head__acciones">
             @if (Model.RequiereNumeroSerie)
             {
-                <a asp-controller="Producto" asp-action="Unidades" asp-route-productoId="@Model.ProductoId" class="inv-btn inv-btn--ghost">Gestionar unidades</a>
+                <a asp-controller="Producto" asp-action="Unidades" asp-route-productoId="@Model.ProductoId" class="inv-btn inv-btn--ghost" data-ayuda-ancla="inventario-ficha-gestionar">Gestionar unidades</a>
             }
             @if (User.TienePermiso("movimientos", "view"))
             {
@@ -118,7 +118,7 @@
     }
 
     <div class="inv-tablist">
-        <div class="inv-tablist__pista" role="tablist" aria-label="Ficha de inventario">
+        <div data-ayuda-ancla="inventario-ficha-pestanas" class="inv-tablist__pista" role="tablist" aria-label="Ficha de inventario">
             @foreach (var tab in tabs)
             {
                 var activa = tabInicial == tab.Clave;
@@ -178,7 +178,7 @@
                  class="inv-pila" hidden="@(tabInicial != "fisicas")">
             @if (User.TienePermiso("productos", "edit"))
             {
-                <div class="inv-panel">
+                <div data-ayuda-ancla="inventario-ficha-fisicas" class="inv-panel">
                     <div>
                         <h2 class="inv-panel__titulo">Agregar unidades físicas</h2>
                         <p class="inv-ayuda-texto">Crea unidades individuales sin número de serie, con código interno automático. <strong>No modifica el stock del producto.</strong></p>

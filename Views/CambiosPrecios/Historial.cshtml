@@ -23,7 +23,7 @@
         @if (User.TienePermiso("precios", "history"))
         {
             <div class="inv-head__acciones">
-                <a asp-action="ExportarHistorial" asp-route-productoId="@Model.ProductoId" class="inv-btn inv-btn--ghost"
+                <a data-ayuda-ancla="inventario-historial-exportar" asp-action="ExportarHistorial" asp-route-productoId="@Model.ProductoId" class="inv-btn inv-btn--ghost"
                    title="Exporta el último año de todas las listas">
                     <span class="material-symbols-outlined" aria-hidden="true">download</span>
                     Exportar Excel
@@ -113,7 +113,7 @@
         }
     </section>
 
-    <section class="inv-panel inv-panel--tabla" aria-labelledby="historial-cambios">
+    <section data-ayuda-ancla="inventario-historial-cambios" class="inv-panel inv-panel--tabla" aria-labelledby="historial-cambios">
         <div class="inv-panel__cabecera">
             <div>
                 <h2 id="historial-cambios" class="inv-panel__titulo">Cambios de precio del producto</h2>

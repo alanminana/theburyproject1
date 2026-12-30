@@ -22,7 +22,7 @@
             <div class="inv-dialog__body">
                 <p class="inv-aviso inv-aviso--error" role="alert" data-entidad-resumen hidden></p>
 
-                <div class="inv-form-grid">
+                <div data-ayuda-ancla="inventario-entidad-datos" class="inv-form-grid">
                     <div class="inv-campo">
                         <label for="@(p)-codigo" class="inv-campo__etiqueta">Código <span class="inv-campo__requerido">(obligatorio)</span></label>
                         <input id="@(p)-codigo" name="Codigo" type="text" class="inv-control" maxlength="20" required autofocus
@@ -82,7 +82,7 @@
                     </div>
                 </div>
 
-                <fieldset class="inv-opciones">
+                <fieldset data-ayuda-ancla="inventario-entidad-opciones" class="inv-opciones">
                     <legend class="sr-only">Opciones de la @nombreEntidad</legend>
                     @if (esCategoria)
                     {
@@ -108,7 +108,7 @@
                 </fieldset>
             </div>
 
-            <footer class="inv-dialog__footer">
+            <footer data-ayuda-ancla="inventario-entidad-guardar" class="inv-dialog__footer">
                 <button type="button" class="inv-btn inv-btn--ghost" data-entidad-cerrar>Cancelar</button>
                 <button type="submit" class="inv-btn inv-btn--primary" data-entidad-guardar>Guardar @nombreEntidad</button>
             </footer>

@@ -253,7 +253,7 @@
                                         <div class="inv-row-actions">
                                             @if (conAcciones)
                                             {
-                                                <button type="button" data-action="call" data-fn="puOpenManage" data-args="@argumentos" class="inv-btn inv-btn--ghost inv-btn--sm"
+                                                <button data-ayuda-ancla="inventario-unidad-gestionar" type="button" data-action="call" data-fn="puOpenManage" data-args="@argumentos" class="inv-btn inv-btn--ghost inv-btn--sm"
                                                         aria-label="Gestionar la unidad @unidad.CodigoInternoUnidad">Gestionar</button>
                                             }
                                             <a asp-controller="Producto" asp-action="UnidadHistorial" asp-route-unidadId="@unidad.Id" class="inv-btn inv-btn--ghost inv-btn--sm"

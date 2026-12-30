@@ -41,7 +41,7 @@
                 hasta esa fecha la lista queda sin precio vigente y se usa el precio base del producto.
             </p>
         </div>
-        <div class="inv-actions">
+        <div data-ayuda-ancla="inventario-lote-aplicar-confirmar" class="inv-actions">
             <a asp-action="Preview" asp-route-id="@Model.BatchId" class="inv-btn inv-btn--ghost">Volver</a>
             <button type="submit" class="inv-btn inv-btn--primary">Aplicar @precios</button>
         </div>

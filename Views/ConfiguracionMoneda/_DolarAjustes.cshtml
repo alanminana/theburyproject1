@@ -81,7 +81,7 @@
                     <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
                 }
                 <input type="hidden" name="Config.RowVersion" value="@(Model.Config.RowVersion is { } version ? Convert.ToBase64String(version) : "")" />
-                <div class="erp-campos">
+                <div data-ayuda-ancla="moneda-automatica-campos" class="erp-campos">
                     <div class="erp-campo">
                         <label asp-for="Config.FrecuenciaMinutos"></label>
                         <select asp-for="Config.FrecuenciaMinutos" class="select-erp">
@@ -121,7 +121,7 @@
                     </div>
                 </div>
             </div>
-            <div class="erp-dialogo__pie">
+            <div data-ayuda-ancla="moneda-automatica-guardar" class="erp-dialogo__pie">
                 <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
                 <button type="submit" class="btn-erp-primary">Guardar</button>
             </div>
@@ -154,7 +154,7 @@
                         <textarea id="vuelto-motivo" name="motivo" rows="2" required minlength="5" maxlength="300" class="input-erp">@Model.VueltoRechazado?.Motivo</textarea>
                     </div>
                 </div>
-                <div class="erp-dialogo__pie">
+                <div data-ayuda-ancla="moneda-vuelto-guardar" class="erp-dialogo__pie">
                     <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
                     <button type="submit" class="btn-erp-primary">Guardar</button>
                 </div>

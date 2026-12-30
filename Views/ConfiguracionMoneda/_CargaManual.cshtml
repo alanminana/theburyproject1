@@ -13,7 +13,7 @@
             {
                 <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
             }
-            <div class="erp-campos">
+            <div data-ayuda-ancla="moneda-manual-valores" class="erp-campos">
                 <div class="erp-campo">
                     <label asp-for="Manual.Compra"></label>
                     <div class="cfg-afijo cfg-afijo--pre">
@@ -36,7 +36,7 @@
                 </div>
             </div>
 
-            <fieldset class="dolar-opciones">
+            <fieldset data-ayuda-ancla="moneda-manual-vigencia" class="dolar-opciones">
                 <legend>¿Hasta cuándo se usa?</legend>
                 <label class="erp-opcion">
                     <input type="radio" asp-for="Manual.Vigencia" id="vigencia-fecha" value="@CargaManualDolarViewModel.VigenciaHastaFecha" />
@@ -56,7 +56,7 @@
                 <span asp-validation-for="Manual.Vigencia" class="erp-campo__error"></span>
             </fieldset>
 
-            <div class="erp-campo">
+            <div data-ayuda-ancla="moneda-manual-motivo" class="erp-campo">
                 <label asp-for="Manual.Motivo">Motivo</label>
                 <textarea asp-for="Manual.Motivo" rows="2" required minlength="5" maxlength="500" class="input-erp" aria-describedby="manual-motivo-ayuda manual-motivo-error"></textarea>
                 <p class="erp-campo__ayuda" id="manual-motivo-ayuda">Queda en el historial. Por ejemplo: la fuente no responde.</p>
@@ -76,7 +76,7 @@
                 <input type="hidden" name="Manual.TokenVariacion" value="@manual.TokenVariacion" />
             }
         </div>
-        <div class="erp-dialogo__pie">
+        <div data-ayuda-ancla="moneda-manual-usar" class="erp-dialogo__pie">
             <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
             <button type="submit" class="btn-erp-primary">Usar este valor</button>
         </div>
