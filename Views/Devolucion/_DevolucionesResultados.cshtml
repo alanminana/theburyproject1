@@ -66,7 +66,7 @@
 
 <div id="devoluciones-resultados">
     <div class="erp-listado__barra erp-listado__barra--filtros">
-        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
+        <nav class="erp-filtros-rapidos" data-ayuda-ancla="devolucion-filtros-rapidos" aria-label="Filtros rápidos">
             @foreach (var r in rapidos)
             {
                 <a href="@r.Href" aria-current="@(r.Elegido ? "true" : null)">
@@ -77,7 +77,7 @@
         <div class="devoluciones-herramientas">
             @if (total > 0)
             {
-                <a class="btn-erp-ghost" href="@Enlace(("exportCsv", "true"))">
+                <a class="btn-erp-ghost" data-ayuda-ancla="devolucion-descargar" href="@Enlace(("exportCsv", "true"))">
                     <span class="material-symbols-outlined" aria-hidden="true">download</span>
                     Descargar planilla
                 </a>
@@ -231,7 +231,7 @@
                                     </td>
                                 }
                                 <td class="erp-listado__acciones">
-                                    <a class="btn-erp-secondary btn-erp-sm" href="@detalle" aria-label="Ver devolución @d.NumeroDevolucion">Ver</a>
+                                    <a class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="devolucion-ver" href="@detalle" aria-label="Ver devolución @d.NumeroDevolucion">Ver</a>
                                 </td>
                             </tr>
                         }

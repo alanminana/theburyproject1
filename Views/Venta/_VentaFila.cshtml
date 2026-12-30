@@ -60,7 +60,7 @@
         <a class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="venta-ver" href="@detalle" aria-label="Ver venta @Model.Numero">Ver</a>
         @if (acciones.Hay)
         {
-            <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="@menu" aria-label="Más acciones de la venta @Model.Numero">
+            <button type="button" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="venta-mas" popovertarget="@menu" aria-label="Más acciones de la venta @Model.Numero">
                 Más
                 <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
             </button>
@@ -68,7 +68,7 @@
                 <p class="erp-menu__titulo">@Model.Numero · @Model.ClienteNombre</p>
                 @if (acciones.Ofrece(AccionVenta.Devolver))
                 {
-                    <button type="button" class="erp-menu__item" data-open-devolucion-modal data-venta-id="@Model.Id">
+                    <button type="button" class="erp-menu__item" data-ayuda-ancla="venta-devolver" data-open-devolucion-modal data-venta-id="@Model.Id">
                         <span class="material-symbols-outlined" aria-hidden="true">assignment_return</span>
                         Devolver productos
                     </button>

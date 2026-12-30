@@ -79,7 +79,7 @@
         </div>
     </header>
 
-    <section class="erp-seccion" aria-labelledby="notas-saldo-titulo">
+    <section class="erp-seccion" data-ayuda-ancla="devolucion-notas-saldo" aria-labelledby="notas-saldo-titulo">
         <h2 id="notas-saldo-titulo" class="erp-seccion__titulo">Con saldo</h2>
         @if (conSaldo.Count == 0)
         {
@@ -115,7 +115,7 @@
 
     @if (anteriores.Count > 0)
     {
-        <details class="erp-seccion">
+        <details class="erp-seccion" data-ayuda-ancla="devolucion-notas-anteriores">
             <summary>
                 Anteriores
                 <span class="erp-seccion__resumen">@anteriores.Count @(anteriores.Count == 1 ? "nota usada, vencida o cancelada" : "notas usadas, vencidas o canceladas")</span>

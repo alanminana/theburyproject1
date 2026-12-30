@@ -212,7 +212,7 @@
                 <a asp-controller="ContratoVentaCredito" asp-action="Ver" asp-route-ventaId="@Model.Id" target="_blank" rel="noopener" class="@clase">@{ Interior(); }</a>
                 break;
             case AccionVenta.ImprimirFactura:
-                <a asp-action="ComprobanteFactura" asp-route-facturaId="@facturaActiva!.Id" target="_blank" rel="noopener" class="@clase">@{ Interior(); }</a>
+                <a data-ayuda-ancla="venta-imprimir-factura" asp-action="ComprobanteFactura" asp-route-facturaId="@facturaActiva!.Id" target="_blank" rel="noopener" class="@clase">@{ Interior(); }</a>
                 break;
             case AccionVenta.PrepararVenta:
                 <form asp-action="PrepararVenta" method="post" id="form-preparar-venta" data-prevent-double-submit>
@@ -222,11 +222,31 @@
                 break;
             case AccionVenta.RecibirDolares:
                 <form asp-controller="CajaDolares" asp-action="Declarar" asp-route-ventaId="@Model.Id" method="post" data-prevent-double-submit>
-                    <button type="submit" class="@clase">@{ Interior(); }</button>
+                    <button type="submit" class="@clase" data-ayuda-ancla="venta-recibir-dolares">@{ Interior(); }</button>
                 </form>
                 break;
             case AccionVenta.Devolver:
                 <button type="button" class="@clase" data-open-devolucion-modal data-venta-id="@Model.Id">@{ Interior(); }</button>
+                break;
+            // Los recorridos de ayuda señalan cada una con su ancla: una rama por acción, porque Razor escribe los data-* aunque el valor
+            // sea null.
+            case AccionVenta.Autorizar:
+                <button type="button" class="@clase" data-ayuda-ancla="venta-autorizar" data-dialogo-abrir="@Dialogo(accion)">@{ Interior(); }</button>
+                break;
+            case AccionVenta.Rechazar:
+                <button type="button" class="@clase" data-ayuda-ancla="venta-rechazar" data-dialogo-abrir="@Dialogo(accion)">@{ Interior(); }</button>
+                break;
+            case AccionVenta.Facturar:
+                <button type="button" class="@clase" data-ayuda-ancla="venta-facturar" data-dialogo-abrir="@Dialogo(accion)">@{ Interior(); }</button>
+                break;
+            case AccionVenta.ActualizarEnvio:
+                <button type="button" class="@clase" data-ayuda-ancla="venta-cambiar-envio" data-dialogo-abrir="@Dialogo(accion)">@{ Interior(); }</button>
+                break;
+            case AccionVenta.AnularFactura:
+                <button type="button" class="@clase" data-ayuda-ancla="venta-anular-factura" data-dialogo-abrir="@Dialogo(accion)">@{ Interior(); }</button>
+                break;
+            case AccionVenta.Cancelar:
+                <button type="button" class="@clase" data-ayuda-ancla="venta-cancelar" data-dialogo-abrir="@Dialogo(accion)">@{ Interior(); }</button>
                 break;
             default:
                 <button type="button" class="@clase" data-dialogo-abrir="@Dialogo(accion)">@{ Interior(); }</button>
@@ -281,7 +301,7 @@
             <span class="material-symbols-outlined" aria-hidden="true">payments</span>
             <p>Quedó un cobro en dólares sin terminar. Hasta completarlo no se puede cerrar la caja.</p>
             <form asp-controller="CajaDolares" asp-action="Declarar" asp-route-ventaId="@Model.Id" method="post" data-prevent-double-submit>
-                <button type="submit" class="btn-erp-secondary">Completar cobro en dólares</button>
+                <button type="submit" class="btn-erp-secondary" data-ayuda-ancla="venta-completar-cobro-dolares">Completar cobro en dólares</button>
             </form>
         </div>
     }
@@ -360,7 +380,7 @@
                 }
                 @if (secundarias.Count + destructivas.Count > 0)
                 {
-                    <button type="button" class="btn-erp-secondary" popovertarget="venta-mas-acciones">
+                    <button type="button" class="btn-erp-secondary" data-ayuda-ancla="venta-mas-acciones" popovertarget="venta-mas-acciones">
                         Más acciones <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                     </button>
                     <div id="venta-mas-acciones" class="erp-menu" popover="auto" role="group" aria-label="Más acciones">
@@ -1149,12 +1169,12 @@
             <input type="hidden" name="IVA" value="@facturaViewModel.IVA" />
             <input type="hidden" name="Total" value="@facturaViewModel.Total" />
             <h2 id="facturar-modal-titulo" class="erp-dialogo__titulo">Facturar la venta @Model.Numero</h2>
-            <div class="erp-dialogo__cuerpo">
+            <div class="erp-dialogo__cuerpo" data-ayuda-ancla="venta-factura-datos">
                 <partial name="_FacturaCamposEmision" model="facturaViewModel" view-data="ViewData" />
             </div>
             <div class="erp-dialogo__pie">
                 <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Volver</button>
-                <button type="submit" class="btn-erp-primary">Emitir factura</button>
+                <button type="submit" class="btn-erp-primary" data-ayuda-ancla="venta-emitir-factura">Emitir factura</button>
             </div>
         </form>
     </dialog>
@@ -1176,7 +1196,7 @@
             </div>
             <div class="erp-dialogo__pie">
                 <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Volver</button>
-                <button type="submit" class="btn-erp-danger">Anular factura</button>
+                <button type="submit" class="btn-erp-danger" data-ayuda-ancla="venta-anular-confirmar">Anular factura</button>
             </div>
         </form>
     </dialog>
@@ -1210,7 +1230,7 @@
             </div>
             <div class="erp-dialogo__pie">
                 <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Volver</button>
-                <button type="submit" class="btn-erp-primary">Guardar estado</button>
+                <button type="submit" class="btn-erp-primary" data-ayuda-ancla="venta-envio-guardar">Guardar estado</button>
             </div>
         </form>
     </dialog>
