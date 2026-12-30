@@ -48,6 +48,10 @@ esto se probó en el navegador: lo marcado «sin comprobar» sale solo de leer e
 11. **El comentario del seeder no coincide con los permisos.** Dice «solo Admin/SuperAdmin/Gerente pueden resolver y eliminar»
     (`RolesPermisosSeeder.cs:720`), pero Gerente no tiene el módulo `tickets` en `modulosGerente` (L584-593), y el bucle le da solo `view`,
     `create`, `update` y `changestatus` (L721-727). Hoy resuelven y eliminan solo SuperAdmin y Administrador.
+11 bis. **En una pantalla baja, la X de «Cambio de estado» queda fuera de la vista** (QA del 2026-12-29, a 320×256: zoom grande o teléfono
+    acostado). La ventana (`Views/Ticket/_TicketActionModals.cshtml:21-26`) está centrada y no se desplaza: la X de la cabecera quedó fuera de la
+    vista y no se pudo tocar, y se cerró con Esc (comprobado en el navegador). Por estar centrada, el pie con «Cerrar» y «Confirmar cambio»
+    también tendría que quedar cortado (sin comprobar).
 
 ## Notificaciones
 

@@ -42,7 +42,9 @@ Un recorrido de tarea (`RecorridoAyuda` con algún paso `Tocar` o `Completar`) a
 - `Opcional: true` cuando el elemento depende del permiso o del estado. Un paso obligatorio espera 6 segundos a que aparezca; si no aparece, el recorrido avisa y termina con el enlace a la guía.
 - Recorridos de más de una página: `Pantalla` en cada paso de la pantalla siguiente. El recorrido sigue allá solo si el usuario llega en los 10 minutos siguientes.
 - El último paso señala el botón de guardar y dice que el recorrido termina ahí. Durante el recorrido no se envía ningún formulario.
-- Sin recorrido, con el motivo en la matriz: lo que no se deshace (eliminar, dar de baja, cancelar, copiar encima, cerrar), lo que afecta a muchos registros a la vez, tareas de uno o dos pasos evidentes y pantallas de consulta.
+- Sin recorrido, con el motivo en la matriz: lo que se hace con un botón que no se deshace (eliminar, dar de baja, cancelar, copiar encima), lo que afecta a muchos registros a la vez, tareas de uno o dos pasos evidentes y pantallas de consulta. Un formulario cuyo último botón no se deshace (cerrar la caja) sí puede tener recorrido: acompaña hasta ese botón, no lo toca y lo dice.
+- La pantalla de inicio del recorrido no puede necesitar un id: el centro de ayuda arma la dirección sin él. Si la tarea empieza en una operación concreta, el recorrido empieza en el listado (como los de Cajas, que empiezan en `Caja/Index`) o queda propuesto en la matriz.
+- Pestañas de una misma pantalla: el paso que toca la pestaña es `Navega`. Desde la ayuda, el recorrido empieza en la pestaña siguiente solo si el enlace no está o es la página actual (`aria-current="page"`), así que una lista «Todos» que también muestra el botón del paso siguiente empieza por el principio.
 - De 3 a 7 pasos. Anclas: un `#id` estable que ya existe o `data-ayuda-ancla="<modulo>-<elemento>"` en el elemento real. Nunca clases ni posiciones.
 - `PermisosPantalla`: los mismos `[PermisoRequerido]` que la pantalla de inicio. Lo comprueba `AyudaCatalogoTests`.
 

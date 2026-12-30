@@ -2,9 +2,9 @@
 
 **Para qué es.** Lista cada tarea del usuario, módulo por módulo, y dice si tiene artículo, recorrido «Mostrame cómo hacerlo» y verificación. Es la base de las Etapas 3 y 4 del requerimiento «Manual de usuario y ayuda interactiva». Plan: `propuesta.md` (Etapa 1). Lo hecho: [`bitacora.md`](bitacora.md). Problemas de la interfaz: [`usabilidad.md`](usabilidad.md).
 
-**Última actualización:** 2026-12-29. Fuentes: relevamientos 1, 2 y 3 (lectura del código de `task/ayuda-formato`, 50c71015), `Helpers/Ayuda/CatalogoAyuda.cs`, `Views/Ayuda/Guias/**`, `Helpers/NavegacionModulos.cs` y el historial de `docs/ui/UI-REFACTOR-STATUS.md`. Usuarios y Seguridad: el piloto (`task/manual-usuario`, commits 45c58a18, 694bd519 y 95bb2e95, sin push).
+**Última actualización:** 2026-12-29 (etapa 3: Cajas, Documentos y el Inicio). Fuentes: relevamientos 1, 2 y 3 (lectura del código de `task/ayuda-formato`, 50c71015), `Helpers/Ayuda/CatalogoAyuda.cs`, `Views/Ayuda/Guias/**`, `Helpers/NavegacionModulos.cs` y el historial de `docs/ui/UI-REFACTOR-STATUS.md`. Usuarios y Seguridad: el piloto (`task/manual-usuario`, commits 45c58a18, 694bd519 y 95bb2e95, sin push).
 
-**Estado del catálogo hoy:** en `main` (34b8ec07), 15 guías, 3 recorridos de pantalla (solo muestran: no acompañan la tarea), 7 capturas (14 archivos, a 1366 y 390), 5 diálogos «¿Cómo funciona?» armados con el catálogo (Venta, Moneda, Proveedores, Órdenes de compra, Inventario) y 4 ayudas viejas con texto propio (Cuentas por pagar, Tesorería, Valoración de stock, Listas de precios). El piloto suma 12 guías, 6 recorridos de tarea, 2 capturas (4 archivos) y el diálogo de Seguridad: 27 guías, 9 recorridos y 6 diálogos.
+**Estado del catálogo hoy:** en `main` (1c2ec000, con el piloto fusionado por la PR #475), 27 guías, 9 recorridos (3 de pantalla y 6 de tarea) y 6 diálogos «¿Cómo funciona?» armados con el catálogo (Venta, Moneda, Proveedores, Órdenes de compra, Inventario y Seguridad), más 4 ayudas viejas con texto propio (Cuentas por pagar, Tesorería, Valoración de stock, Listas de precios). La etapa 3, tanda de Cajas, Documentos y el Inicio (`task/manual-tanda3`), suma 18 guías, 5 recorridos de tarea, 1 de pantalla y 3 diálogos (Cajas, Documentos y Tickets): 45 guías, 15 recorridos y 9 diálogos.
 
 ## Leyenda
 
@@ -15,7 +15,7 @@
 | Permiso | `modulo.accion` de `Data/Seeds/RolesPermisosSeeder.cs`. `edit` y `update` son el mismo permiso (`Helpers/PermissionAliasHelper.cs`): se escribe `update`. «+ turno»: exige además un turno de caja propio abierto. «con sesión»: cualquier usuario que entró. |
 | Artículo | Clave de `CatalogoAyuda.Guias` · «Parcial: clave — qué falta» · «—». Una **ayuda vieja** (diálogo con texto propio, fuera del catálogo) no cuenta como artículo. |
 | Recorrido | Clave de `CatalogoAyuda.Recorridos`: de pantalla (`venta-asistente`, `moneda-cotizaciones`, `inventario-productos`) o de tarea («Mostrame cómo hacerlo», desde el piloto de Seguridad) · «Propuesto (tarea)»: recorrido de tarea «Mostrame cómo hacerlo» · «No requiere: motivo». Motivos válidos: irreversible o destructiva (el recorrido nunca acompaña hasta confirmarla), uno o dos pasos evidentes, solo consulta, pantalla interna. Un formulario cuyo último botón no se deshace sí puede tener recorrido: acompaña hasta ese botón y no lo toca. |
-| Verificado | «Sí — prueba o QA y fecha» · **P-cat**: «Parcial — anclas y permisos por `AyudaCatalogoTests`; texto sin verificar contra la pantalla» (en una guía sin recorrido, permisos y pantallas) · **P-inv**: P-cat más la QA del 2026-12-28 en la previsualización, que contrastó el ajuste «Conté el stock» con «Queda en 0» y su confirmación, la alerta que genera, «Generar alertas ahora» y los enlaces del panel «Producto» · **Sí — QA-seg**: QA del 2026-12-29 en la instancia sintética `:5356`, a 390, 768, 1366 y 1920 px, informada por el coordinador: el recorrido de punta a punta, la lista «¿Qué querés hacer?» y el artículo contra la pantalla, sin guardar nada; más `AyudaRotulosTests` y `AyudaCatalogoTests`. Sin lector de pantalla real · «No». |
+| Verificado | «Sí — prueba o QA y fecha» · **P-cat**: «Parcial — anclas y permisos por `AyudaCatalogoTests`; texto sin verificar contra la pantalla» (en una guía sin recorrido, permisos y pantallas) · **P-inv**: P-cat más la QA del 2026-12-28 en la previsualización, que contrastó el ajuste «Conté el stock» con «Queda en 0» y su confirmación, la alerta que genera, «Generar alertas ahora» y los enlaces del panel «Producto» · **Sí — QA-seg**: QA del 2026-12-29 en la instancia sintética `:5356`, a 390, 768, 1366 y 1920 px, informada por el coordinador: el recorrido de punta a punta, la lista «¿Qué querés hacer?» y el artículo contra la pantalla, sin guardar nada; más `AyudaRotulosTests` y `AyudaCatalogoTests`. Sin lector de pantalla real · **Sí — QA-t3**: QA del 2026-12-29 en la instancia sintética `:5358` (etapa 3, tanda de Cajas, Documentos y el Inicio): el recorrido de punta a punta a 1366, con los pasos que se tocan también a 390 y a 320×256, sin guardar nada; los nombres del artículo, por `AyudaRotulosTests`; el texto completo del artículo, sin comparar paso por paso con la pantalla. Para probar se crearon en esa base una caja y un ticket, que se pasó a «En curso» · «No». |
 | Pendiente | Lo que falta. «Piloto»: entra en la Etapa 2. U-nn y E-n remiten a `usabilidad.md`. «— (U-nn, aparte)»: nada pendiente en la ayuda; la guía ya explica ese problema de la interfaz, que sigue informado aparte. |
 
 ## 1. Para empezar (inicio)
@@ -25,7 +25,7 @@ Módulo general de la ayuda (`CatalogoAyuda.ModuloGeneral`): sin permisos, lo ve
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
 | Moverse con el menú lateral y las pestañas de cada módulo (plegar el menú; botón de menú en el teléfono) | `_Layout`, `_ModuloTabs` | con sesión | primeros-pasos | Propuesto (recorrer el menú y el encabezado) | P-cat | Recorrido |
-| Pedir ayuda: «¿Cómo funciona?», «Recorrer esta pantalla» y el centro de ayuda con su buscador | `#btn-ayuda` de `_Layout`, `Ayuda/Index`, panel general | con sesión | primeros-pasos | No requiere: uno o dos pasos evidentes | P-cat | Nombrar «Mostrame cómo hacerlo» cuando exista |
+| Pedir ayuda: «¿Cómo funciona?», «Recorrer esta pantalla» y el centro de ayuda con su buscador | `#btn-ayuda` de `_Layout`, `Ayuda/Index`, panel general | con sesión | primeros-pasos | No requiere: uno o dos pasos evidentes | P-cat | — |
 | Imprimir o guardar en PDF el manual: «Manual para imprimir» → «Imprimir o guardar como PDF»; «Imprimir esta guía» | `Ayuda/Manual`, `Ayuda/Guia` | con sesión | primeros-pasos | No requiere: uno o dos pasos evidentes | Parcial — `AyudaManualHttpTests` y PDF con Playwright (2026-12-29); texto sin verificar contra la pantalla | — |
 | Saber por qué no ves un módulo, un botón o una guía | todas | con sesión | primeros-pasos | No requiere: solo consulta | P-cat | — |
 
@@ -33,14 +33,16 @@ Módulo general de la ayuda (`CatalogoAyuda.ModuloGeneral`): sin permisos, lo ve
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Consultar el Inicio: indicadores, accesos rápidos («Nueva Venta», «Nuevo Cliente», «Reportes», «Catálogo», «Caja», «Créditos») y cuotas por cobrar (Vencidas / Próximas) | `Dashboard/Index` | `dashboard.view` + el de cada bloque | — (primeros-pasos se ofrece en esta pantalla, pero no explica sus bloques) | Propuesto (recorrido por el Inicio) | No | Artículo; U-02 |
-| Reponer desde el Inicio: «Ver alertas», «Reponer» | `Dashboard/Index` → Alertas o Nueva orden | `stock.viewalerts`; `ordenescompra.create` | Parcial: alertas-de-stock — explica «Reponer» en la alerta, no en el Inicio | No requiere: uno o dos pasos evidentes | P-inv | Nombrar el Inicio |
-| Ver las notificaciones: «Marcar todas como leídas», «Eliminar» | campana de `_Layout`, `Notificacion/*` | `notificaciones.view` / `update` / `delete` | — | No requiere: uno o dos pasos evidentes | No | Artículo |
-| Anotar en Notas rápidas: Nota o Checklist, Enter guarda, tildar ítems, borrar | panel de `_Layout` (`notas-rapidas.js`) | con sesión | — | No requiere: uno o dos pasos evidentes | No | Artículo; U-03 |
-| Reportar una incidencia o mejora: botón flotante → «Título», «Tipo», «Descripción», «Adjuntos» → «Enviar reporte» | `_TicketModal` | `tickets.create` | — | Propuesto (reportar una incidencia) | No | Artículo; U-01 |
-| Seguir y resolver tickets: «Nuevo», «Gestionar», «Reabrir», «Marcar en curso» / «resuelto», «Cambiar estado», «Cancelar» | `Ticket/Index` | `tickets.view` / `update` / `changestatus` / `resolve` | — | Propuesto (seguir un ticket) | No | Artículo; U-01 |
-| Eliminar un ticket: «Eliminar» | `Ticket/*` | `tickets.delete` | — | No requiere: destructiva | No | Artículo |
-| Ver los importes en pesos o en dólares: «Ver en» (ARS / USD); en el teléfono, «Ver importes en» | encabezado de `_Layout` (`MonedaVisualizacion`) | con sesión | primeros-pasos; tres-monedas | No requiere: uno o dos pasos evidentes | P-cat | U-04 |
+| Consultar el Inicio: indicadores, accesos rápidos («Nueva Venta», «Nuevo Cliente», «Reportes», «Catálogo», «Caja», «Créditos») y cuotas por cobrar (Vencidas / Próximas) | `Dashboard/Index` | `dashboard.view` + el de cada bloque | inicio-panel | `inicio-panel` (de pantalla, 8 pasos) | Sí — QA-t3 | — (U-02, aparte) |
+| Reponer desde el Inicio: «Ver alertas», «Reponer» | `Dashboard/Index` → Alertas o Nueva orden | `stock.viewalerts`; `ordenescompra.create` | alertas-de-stock (nombra el Inicio desde la etapa 3); inicio-panel | No requiere: uno o dos pasos evidentes | P-inv | — |
+| Ver las notificaciones: «Marcar todas como leídas», «Eliminar» | campana de `_Layout`, `Notificacion/*` | `notificaciones.view` / `update` / `delete` | notificaciones | No requiere: uno o dos pasos evidentes | P-cat | — |
+| Anotar en Notas rápidas: Nota o Checklist, Enter guarda, tildar ítems, borrar | panel de `_Layout` (`notas-rapidas.js`) | con sesión | notas-rapidas (en «Para empezar»: no pide permisos) | No requiere: uno o dos pasos evidentes | P-cat | — (U-03, aparte) |
+| Reportar una incidencia o mejora: «Incidentes» › «Nuevo» (o el botón flotante, a partir de 1400 px) → «Título», «Tipo», «Descripción», «Agregar archivos» → «Enviar reporte» | `_TicketModal` desde cualquier pantalla | `tickets.create` (+ `tickets.view`) | tickets-reportar | Propuesto (tarea): la ventana se abre en cualquier pantalla y hoy un recorrido empieza en una pantalla fija | Parcial — QA-t3: se mandó un reporte siguiendo el artículo y el aviso coincide; sin recorrido | Recorrido; U-01 |
+| Seguir un ticket: pestañas Todos / Pendientes / En curso / Resueltos / Cancelados, filtros, «Ver detalle», «Gestionar», «Reabrir» | `Ticket/Index`, `Ticket/Details/{id}` | `tickets.view` (+ `update` / `changestatus`) | tickets-seguir | No requiere: solo consulta | P-cat | — (U-01, aparte) |
+| Resolver un ticket: «En curso» → «Marcar resuelto» → «Descripción» → «Confirmar cambio» | `Ticket/Index?estado=1`, ventana «Cambio de estado» | `tickets.resolve` | tickets-resolver | `tickets-resolver` (empieza en «En curso»; termina antes de «Confirmar cambio») | Sí — QA-t3; Esc con el cursor en la descripción cierra el recorrido y deja la ventana con lo escrito | — |
+| Eliminar un ticket: «Eliminar» | `Ticket/*` | `tickets.delete` | tickets-eliminar | No requiere: destructiva | P-cat | — |
+
+«Ver en» (pesos o dólares en el encabezado) se retiró en la PR #473: ya no hay nada que explicar. La guía `tres-monedas` lo describía y se corrigió (E-5 de `usabilidad.md`). La campana, las notas rápidas y los tickets son el módulo «Inicio, avisos y reportes» de la ayuda (`Helpers/Ayuda/Modulos/AyudaTablero.cs`, 7 guías); el diálogo «¿Cómo funcionan los tickets?» (`Views/Ticket/_AyudaTickets.cshtml`) está en `Ticket/Index` y `Details`. El Inicio no tiene diálogo propio: mezcla módulos, así que muestra el panel general con sus guías y «Recorrer esta pantalla».
 
 ## 3. Ventas
 
@@ -131,28 +133,28 @@ La configuración de la mora está en la sección 12.
 
 ## 5. Cajas
 
-Una pantalla (`Caja/Index`). Sin guías ni diálogo propio.
+Una pantalla (`Caja/Index`) y sus páginas. En la ayuda es el módulo «Cajas» (`Helpers/Ayuda/Modulos/AyudaCaja.cs`): 8 guías y 4 recorridos de tarea, que empiezan en `Caja/Index` porque las demás páginas necesitan saber de qué caja o turno se trata. El diálogo «¿Cómo funciona la caja?» (`Views/Caja/_AyudaCaja.cshtml`, lista «¿Qué querés hacer?» en dos grupos) está en Index, Abrir, RegistrarMovimiento, DetallesApertura, Cerrar, Historial, Cheques y DetallesCierre.
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Abrir una caja: «Caja a abrir», «Fondo inicial» (con atajos), «Fondo en dólares billete», «Observaciones» → «Abrir caja» | `Caja/Abrir` | `caja.open`; dólares: `caja.dolares` | — (hacer-una-venta solo avisa que hace falta) | Propuesto (abrir la caja) | No | Artículo |
-| Registrar un ingreso o un egreso: «Movimiento» o «Nuevo movimiento» → Ingreso / Egreso, «Concepto», «Monto», «Referencia» → «Registrar ingreso» / «Registrar egreso» | `Caja/RegistrarMovimiento` | `caja.movements` | — | Propuesto (registrar un movimiento) | No | Artículo |
-| Seguir el turno: «Ver turno» → Resumen · Ventas · Movimientos · Conciliación · Auditoría; «Imprimir» | `Caja/DetallesApertura/{id}` | `caja.view` | — | Propuesto (recorrido por el turno) | No | Artículo |
-| Cerrar la caja con arqueo: «Cerrar caja» → «Efectivo real contado» o «Contar por denominación», «Justificación», dólares billete → «Cerrar caja» («El cierre es irreversible») | `Caja/Cerrar` | `caja.close` | — | Propuesto (cerrar la caja, sin tocar el último «Cerrar caja») | No | Artículo |
-| Resolver un turno vencido: «Ver turnos vencidos» → cerrar el turno del día anterior (sin cerrar, bloquea ventas, cuotas y movimientos) | aviso de `Caja/Index` | `caja.close` | — | No requiere: uno o dos pasos evidentes | No | Artículo |
-| Operar dólares billete en el turno: movimiento, «Trasladar», «Recibir», «Anular», «Descartar»; un cobro pendiente bloquea el cierre | `Caja/DetallesApertura/{id}`, `CajaDolares/*` | `caja.movements` + `caja.dolares` («Descartar»: solo `caja.movements`) | Parcial: automatica-y-vuelto — solo el tope del vuelto | No requiere: irreversible («Anular», «Descartar») | P-cat | Artículo |
-| Crear, editar, eliminar o reactivar una caja: «Nueva caja», «Editar», «Eliminar», «Reactivar» | «Tus cajas» en `Caja/Index` | `caja.create` / `update` / `delete` | — | No requiere: uno o dos pasos evidentes (eliminar es destructiva) | No | Artículo; U-14, U-15 |
-| Consultar cierres y cheques: «Historial de cierres», «Cheques recibidos», filtros, «Ver detalle», «Imprimir» | `Caja/Historial`, `DetallesCierre`, `Cheques` | `caja.view` | — | No requiere: solo consulta | No | Artículo |
+| Abrir una caja: «Caja a abrir», «Fondo inicial» (con atajos), «Fondo en dólares billete», «Observaciones» → «Abrir caja» | `Caja/Abrir` | `caja.open`; dólares: `caja.dolares` | caja-abrir | `caja-abrir` (`Caja/Index` → «Abrir»; termina antes de «Abrir caja») | Sí — QA-t3, con una caja nueva: «1 de 5» a «5 de 5», con los dos pasos opcionales (último cierre y dólares) saltados sin cortar la cuenta | — |
+| Registrar un ingreso o un egreso: «Movimiento» o «Nuevo movimiento» → Ingreso / Egreso, «Concepto», «Monto», «Referencia», «Descripción» → «Registrar ingreso» / «Registrar egreso» | `Caja/RegistrarMovimiento` | `caja.movements` | caja-registrar-movimiento | `caja-registrar-movimiento` (termina antes de registrar: un movimiento no se borra) | Sí — QA-t3 | — |
+| Seguir el turno: «Ver turno» → Resumen · Ventas · Movimientos · Conciliación · Auditoría; «Imprimir» | `Caja/DetallesApertura/{id}` | `caja.view` | caja-seguir-turno | `caja-seguir-turno` (de tarea: empieza tocando «Ver turno») | Sí — QA-t3 (a 1366) | — |
+| Cerrar la caja con arqueo: «Cerrar caja» → «Efectivo real contado» o «Contar por denominación», «Justificación», dólares billete → «Cerrar caja» («El cierre es irreversible») | `Caja/Cerrar` | `caja.close` | caja-cerrar | `caja-cerrar` (acompaña hasta «Cerrar caja» y no lo toca: «cerrás vos») | Sí — QA-t3 (a 1366; la caja siguió abierta) | — |
+| Resolver un turno vencido: «Ver turnos vencidos» → cerrar el turno del día anterior (sin cerrar, bloquea ventas, cuotas y movimientos) | aviso de `Caja/Index` | `caja.close` | caja-turno-vencido | No requiere: uno o dos pasos evidentes (después es el cierre) | P-cat | Verificar con un turno vencido: la base sintética no tiene ninguno |
+| Operar dólares billete en el turno: movimiento, «Trasladar», «Recibir», «Anular», «Descartar»; un cobro pendiente bloquea el cierre | `Caja/DetallesApertura/{id}`, `CajaDolares/*` | `caja.movements` + `caja.dolares` («Descartar»: solo `caja.movements`) | caja-dolares-billete | No requiere: irreversible («Anular», «Descartar») | P-cat | — |
+| Crear, editar, eliminar o reactivar una caja: «Nueva caja», «Editar», «Eliminar», «Reactivar» | «Tus cajas» en `Caja/Index` | `caja.create` / `update` / `delete` | caja-administrar | No requiere: uno o dos pasos evidentes (eliminar es destructiva) | Parcial — QA-t3: se creó una caja con «Código», «Nombre» y «Crear caja», como dice el artículo | — (U-14, U-15, aparte) |
+| Consultar cierres y cheques: «Historial de cierres», «Cheques recibidos», filtros, «Ver detalle», «Imprimir» | `Caja/Historial`, `DetallesCierre`, `Cheques` | `caja.view` | caja-historial-cheques | No requiere: solo consulta | P-cat | — |
 
 ## 6. Documentos
 
-Una pantalla (`Documento/Index`) y el componente de documentos de cada operación. Sin guías.
+Una pantalla (`Documento/Index`) y el componente de documentos de cada operación. En la ayuda es el módulo «Documentos» (`Helpers/Ayuda/Modulos/AyudaDocumentos.cs`): 3 guías, sin recorridos. El diálogo «¿Cómo funcionan los documentos?» (`Views/Documento/_AyudaDocumentos.cshtml`) está en `Documento/Index`; en la venta, el crédito y la cotización las guías se ofrecen en el panel general.
 
 | Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |
 |---|---|---|---|---|---|---|
-| Buscar y reimprimir un documento emitido: Todos / Pendientes de firma / Finalizados / Anulados, «Número o cliente», «Más filtros», «Ver», «Imprimir» | `Documento/Index` | `documentos.view` / `reprint` | — | No requiere: solo consulta | No | Artículo |
-| Imprimir y firmar los documentos de una operación: «Generar pendientes», «Imprimir el paquete» o «Ver juntos», «Reimprimir», «Registrar firma» | componente `DocumentosOperacion` (venta, crédito, cotización) | `documentos.generate` / `reprint` / `sign` | — | Propuesto (imprimir y firmar los documentos de una venta) | No | Artículo |
-| Regenerar o cancelar un documento: «Regenerar», «Cancelar documento» | `DocumentosOperacion` | `documentos.generate` / `cancel`; uno firmado: `documentos.regeneratesigned` (sin comprobar en la vista) | — | No requiere: irreversible | No | Artículo |
+| Buscar y reimprimir un documento emitido: Todos / Pendientes de firma / Finalizados / Anulados, «Número o cliente», «Más filtros», «Ver», «Imprimir» | `Documento/Index` | `documentos.view` / `reprint` | documentos-buscar-reimprimir | No requiere: solo consulta | P-cat; el diálogo, visto a 390 (QA-t3) | — |
+| Imprimir y firmar los documentos de una operación: «Generar pendientes», «Imprimir el paquete» o «Ver juntos», «Reimprimir», «Registrar firma» | componente `DocumentosOperacion` (venta, crédito, cotización) | `documentos.generate` / `reprint` / `sign` | documentos-imprimir-firmar | Propuesto (tarea): tiene que empezar en una operación concreta, y hoy un recorrido empieza en una pantalla que no necesita saber cuál | P-cat | Recorrido, cuando un recorrido pueda empezar en la operación |
+| Regenerar o cancelar un documento: «Regenerar», «Cancelar documento» | `DocumentosOperacion` | `documentos.generate` / `cancel`; uno firmado: además `documentos.regeneratesigned` (`Views/Shared/Components/DocumentosOperacion/Default.cshtml:87-90`, `ViewComponents/DocumentosOperacionViewComponent.cs:101`) | documentos-regenerar-cancelar | No requiere: irreversible | P-cat | — |
 
 «Configurar plantillas y reglas» lleva a Configuración › Documentos (sección 12).
 
@@ -320,12 +322,12 @@ Menú del usuario › «Seguridad» (`/Seguridad?tab=usuarios|roles|permisos-rol
 
 | Módulo | Tareas | Artículo completo | Artículo parcial | Sin artículo | Recorrido de pantalla | Recorrido de tarea hecho | Recorrido de tarea propuesto | No requiere recorrido | Verificadas («Sí») | Con pendiente |
 |---|---|---|---|---|---|---|---|---|---|---|
-| 1. Para empezar (inicio) | 4 | 4 | 0 | 0 | 0 | 0 | 1 | 3 | 0 | 2 |
-| 2. Inicio y elementos de todas las pantallas | 8 | 1 | 1 | 6 | 0 | 0 | 3 | 5 | 0 | 8 |
+| 1. Para empezar (inicio) | 4 | 4 | 0 | 0 | 0 | 0 | 1 | 3 | 0 | 1 |
+| 2. Inicio y elementos de todas las pantallas | 8 | 8 | 0 | 0 | 1 | 1 | 1 | 5 | 2 | 1 |
 | 3. Ventas | 22 | 3 | 12 | 7 | 1 | 0 | 6 | 16 | 0 | 21 |
 | 4. Clientes | 20 | 0 | 0 | 20 | 0 | 0 | 10 | 10 | 0 | 20 |
-| 5. Cajas | 8 | 0 | 1 | 7 | 0 | 0 | 4 | 4 | 0 | 8 |
-| 6. Documentos | 3 | 0 | 0 | 3 | 0 | 0 | 1 | 2 | 0 | 3 |
+| 5. Cajas | 8 | 8 | 0 | 0 | 0 | 4 | 0 | 4 | 4 | 1 |
+| 6. Documentos | 3 | 3 | 0 | 0 | 0 | 0 | 1 | 2 | 0 | 1 |
 | 7. Inventario | 17 | 8 | 5 | 4 | 6 | 0 | 8 | 6 | 0 | 14 |
 | 8. Proveedores | 14 | 7 | 2 | 5 | 0 | 0 | 7 | 7 | 0 | 11 |
 | 9. Reportes | 5 | 0 | 0 | 5 | 0 | 0 | 0 | 5 | 0 | 5 |
@@ -334,9 +336,9 @@ Menú del usuario › «Seguridad» (`/Seguridad?tab=usuarios|roles|permisos-rol
 | 12. Configuración | 13 | 0 | 1 | 12 | 0 | 0 | 6 | 7 | 0 | 13 |
 | 13. Usuarios y Seguridad (piloto, Etapa 2) | 12 | 12 | 0 | 0 | 0 | 6 | 0 | 6 | 12 | 0 |
 | 14. Ingreso y Mi perfil (Identity) | 6 | 3 | 2 | 1 | 0 | 0 | 0 | 6 | 0 | 3 |
-| **Total** | **152** | **45** | **27** | **80** | **15** | **6** | **50** | **85** | **12** | **120** |
+| **Total** | **152** | **63** | **25** | **64** | **16** | **11** | **44** | **85** | **18** | **103** |
 
-Se cuentan las filas de las tablas. «Recorrido de pantalla» y «Recorrido de tarea propuesto» se superponen: una tarea puede tener el recorrido de pantalla y además uno de tarea propuesto. Solo Usuarios y Seguridad tiene tareas verificadas («Sí — QA-seg»); las demás guías tienen P-cat o P-inv. «Con pendiente» incluye las filas cuyo único pendiente es un problema de `usabilidad.md` que la guía tiene que explicar; no cuenta «— (U-nn, aparte)», donde la guía ya lo explica.
+Se cuentan las filas de las tablas. «Recorrido de pantalla» y «Recorrido de tarea propuesto» se superponen: una tarea puede tener el recorrido de pantalla y además uno de tarea propuesto. Tienen tareas verificadas Usuarios y Seguridad («Sí — QA-seg»), el Inicio y Cajas («Sí — QA-t3»); las demás guías tienen P-cat o P-inv. «Con pendiente» incluye las filas cuyo único pendiente es un problema de `usabilidad.md` que la guía tiene que explicar; no cuenta «— (U-nn, aparte)», donde la guía ya lo explica.
 
 ## Funciones del servidor sin pantalla (no se documentan como tareas)
 

@@ -5300,3 +5300,33 @@ Requerimiento del propietario «Manual de usuario y ayuda interactiva», etapa 2
 **Observado, fuera de alcance.** Los problemas de la interfaz encontrados en el relevamiento están en `docs/ui/ayuda/manual-usuario/usabilidad.md`; no se corrigen dentro del requerimiento.
 
 **Pendiente.** La aceptación del propietario y un lector de pantalla real.
+
+## Ayuda / Cajas, Documentos y el Inicio — etapa 3 del manual (2026-12-29)
+
+Requerimiento «Manual de usuario y ayuda interactiva», etapa 3, tanda 1. Rama `task/manual-tanda3`, desde el piloto (PR #475). Matriz y bitácora: `docs/ui/ayuda/manual-usuario/cobertura.md` y `bitacora.md`.
+
+**Qué se sumó.**
+
+- **Cajas** (`Helpers/Ayuda/Modulos/AyudaCaja.cs`): ocho guías y cuatro recorridos de tarea. Abrir la caja, registrar un movimiento y cerrar acompañan hasta el botón final y no lo tocan. Seguir el turno empieza tocando «Ver turno». Los cuatro arrancan en `Caja/Index`, porque las otras páginas necesitan saber de qué caja o turno se trata. Diálogo `Views/Caja/_AyudaCaja.cshtml`, en lista, en las ocho páginas de Caja.
+- **Documentos** (`AyudaDocumentos.cs`): tres guías y el diálogo de `Documento/Index`. Sin recorrido: imprimir y firmar empieza en una operación concreta.
+- **Inicio, avisos y reportes** (`AyudaTablero.cs`): siete guías, el recorrido de pantalla del Inicio y el de resolver un ticket, que termina antes de «Confirmar cambio». Diálogo `Views/Ticket/_AyudaTickets.cshtml` en `Ticket/Index` y `Details`. El Inicio mezcla módulos y muestra el panel general.
+- **Anclas** `data-ayuda-ancla` en las vistas de Caja, `Dashboard/Index` y `Ticket/Index_tw`. Sin cambio visual.
+- **Tickets** (`ticket-module.js`): durante un recorrido, Esc no cierra la ventana de cambio de estado, como en Seguridad.
+- **Guía de las monedas:** describía el selector «Ver en», retirado por la PR #473 (E-5 de `usabilidad.md`). Ahora se llama «Las monedas de una operación».
+
+**Defectos corregidos en la QA** (`erp-recorrido.js`).
+
+- Desde la ayuda, un recorrido de tarea empezaba en el paso más avanzado cuyo elemento se veía. En Tickets, «Marcar resuelto» también se ve en «Todos», así que se salteaba la presentación y «En curso», y con un ticket pendiente arriba habría señalado «Marcar en curso». Ahora empieza más adelante solo si el enlace que lleva a esa pestaña no está o es la página actual (`aria-current="page"`, como indica la guía «navbar» de Modern Web Guidance).
+- «N de M» contaba también los pasos opcionales, y uno que faltaba dejaba un salto («2 de 7» → «4 de 7»). Ahora cuenta solo los obligatorios, y uno opcional que está se muestra sin número.
+
+**Validación.** Instancia temporal con base sintética descartable (`:5358`).
+
+- **Los seis recorridos:** de punta a punta a 1366, sin guardar ni confirmar nada. Para probarlos se crearon en esa base una caja y un ticket «En curso».
+- **Otros anchos:** a 390, los pasos que se tocan en Cajas y Tickets, y los diálogos de Cajas y Documentos, sin desborde. A 320×256, el globo no tapa el botón que hay que tocar.
+- **Esc:** con el cursor en la descripción del ticket, cierra el recorrido y deja la ventana con lo escrito.
+- **Consola:** sin errores ni bloqueos de la política de seguridad.
+- **Pruebas:** `AyudaRotulosTests`, `AyudaCatalogoTests`, `AyudaManualHttpTests` y `AyudaModulosEjemplosTests`; `ayuda-recorrido-tarea.spec.js` (13 pruebas; la de la pestaña falla con el motor anterior) y `ayuda-buscador-recorrido.spec.js`.
+
+**Observado, fuera de alcance.** Los problemas de uso que anotaron los redactores están en `etapa3-cajas-documentos-notas.md` y `etapa3-comunes-notas.md`. El nuevo de la QA: a 320×256 la X de la ventana «Cambio de estado» de un ticket queda fuera de la vista.
+
+**Pendiente.** Un turno vencido real, los artículos de Documentos contra una operación con documentos, la aceptación del propietario y un lector de pantalla real.
