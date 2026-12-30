@@ -8,6 +8,9 @@
  *   npm run ayuda:recorridos                       (todos, a 1366 y a 390)
  *   $env:RECORRIDOS = "clave-1,clave-2"            (solo esos)
  *   $env:RECORRIDOS_SIN_DATOS = "clave-3"          (pueden terminar en «No encuentro…»: la base no tiene los datos que necesitan)
+ *   $env:RECORRIDOS_FILTRO = "clave-4?Buscar=V-12;clave-5?search=DEV-3"
+ *                                                  (la pantalla de inicio se abre ya filtrada: el runner no escribe en el buscador, así
+ *                                                  que la primera fila tiene que ser la del estado que el recorrido necesita)
  *
  * Informe por ancho en qa-evidence/ayuda/recorridos-<ancho>.json.
  */
@@ -19,6 +22,8 @@ const RAIZ = path.resolve(__dirname, '..');
 const lista = (v) => (v || '').split(',').map((s) => s.trim()).filter(Boolean);
 const SOLO = lista(process.env.RECORRIDOS);
 const SIN_DATOS = new Set(lista(process.env.RECORRIDOS_SIN_DATOS));
+const FILTRO = new Map((process.env.RECORRIDOS_FILTRO || '').split(';').map((s) => s.trim()).filter((s) => s.includes('?'))
+    .map((s) => [s.slice(0, s.indexOf('?')), s.slice(s.indexOf('?') + 1)]));
 const MAX_PASOS = 20;
 
 /** Lo que un paso «Tocar» nunca puede señalar: el botón que guarda, confirma o borra lo termina el usuario. */
@@ -62,7 +67,9 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
         await test.step(r.clave, async () => {
             const resultado = { clave: r.clave, url: r.url, guia: r.guia, pasos: [], estado: 'completo', detalle: '' };
             informe.push(resultado);
-            await page.goto(r.url, { waitUntil: 'networkidle' });
+            const filtro = FILTRO.get(r.clave);
+            if (filtro) resultado.url = `${r.url}${r.url.includes('?') ? '&' : '?'}${filtro}`;
+            await page.goto(resultado.url, { waitUntil: 'networkidle' });
 
             // El de tarea empieza con «Empezar»; el de pantalla, con «Siguiente» desde su presentación.
             const empezar = globo.getByRole('button', { name: /^(Empezar|Siguiente)$/ });
@@ -97,10 +104,13 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
                 }
                 await page.waitForTimeout(300);
                 const titulo = (await globo.locator('.driver-popover-title').innerText().catch(() => '')).trim();
-                // Un paso «Tocar» lleva su texto en la instrucción; la descripción queda vacía y oculta.
-                const descripcion = (await globo.locator('.driver-popover-description').innerText({ timeout: 1_000 }).catch(() => '')).trim();
-                const instruccion = (await globo.locator('.driver-popover-instruction-text').innerText({ timeout: 1_000 }).catch(() => '')).trim();
-                const texto = descripcion || instruccion;
+                // Un paso «Tocar» lleva su texto en la instrucción; la descripción queda oculta, con el texto de relleno de Driver.js. Se lee
+                // lo que se ve.
+                const visible = async (selector) => {
+                    const el = globo.locator(selector).first();
+                    return (await el.isVisible().catch(() => false)) ? (await el.innerText({ timeout: 1_000 }).catch(() => '')).trim() : '';
+                };
+                const texto = (await visible('.driver-popover-instruction-text')) || (await visible('.driver-popover-description'));
                 const progreso = (await globo.locator('.driver-popover-progress-text').innerText().catch(() => '')).trim();
                 previo = titulo;
 
