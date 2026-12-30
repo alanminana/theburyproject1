@@ -15,6 +15,9 @@ public class AyudaCatalogoTests
 {
     private static readonly string Raiz = BuscarRaiz();
 
+    /// <summary>Guías de «Para empezar» que, por explicar algo común a varios listados, piden los permisos de ese algo.</summary>
+    private static readonly HashSet<string> GuiasGeneralesConPermisos = ["planillas-importar-exportar"];
+
     private static string Ruta(string relativa) => Path.Combine(Raiz, relativa.TrimStart('~', '/').Replace('/', Path.DirectorySeparatorChar));
 
     private static ClaimsPrincipal Usuario(params string[] permisos) =>
@@ -40,9 +43,13 @@ public class AyudaCatalogoTests
         {
             Assert.NotNull(CatalogoAyuda.Modulo(guia.Modulo));
             Assert.True(File.Exists(Ruta(guia.Parcial)), $"{guia.Clave}: falta el parcial {guia.Parcial}");
-            // Solo las guías generales van sin permisos (las ve cualquiera con sesión); las de un módulo siempre piden alguno.
-            Assert.True(guia.Modulo == CatalogoAyuda.ModuloGeneral ? guia.Permisos.Count == 0 : guia.Permisos.Count > 0,
-                $"{guia.Clave}: una guía de {guia.Modulo} {(guia.Modulo == CatalogoAyuda.ModuloGeneral ? "no lleva" : "necesita")} permisos");
+            // Solo las guías generales van sin permisos (las ve cualquiera con sesión); las de un módulo siempre piden alguno. La excepción
+            // es una guía general común a varios módulos, que pide los permisos de lo que explica (planillas: quien ve «Importar / Exportar»).
+            var sinPermisos = guia.Modulo == CatalogoAyuda.ModuloGeneral && !GuiasGeneralesConPermisos.Contains(guia.Clave);
+            Assert.True(sinPermisos ? guia.Permisos.Count == 0 : guia.Permisos.Count > 0,
+                $"{guia.Clave}: una guía de {guia.Modulo} {(sinPermisos ? "no lleva" : "necesita")} permisos");
+            Assert.True(!GuiasGeneralesConPermisos.Contains(guia.Clave) || guia.Modulo == CatalogoAyuda.ModuloGeneral,
+                $"{guia.Clave}: la excepción es solo para guías generales");
             Assert.NotEmpty(guia.Pantallas);
             Assert.True(guia.Recorrido is null || CatalogoAyuda.Recorrido(guia.Recorrido) is not null, $"{guia.Clave}: recorrido inexistente");
         }
