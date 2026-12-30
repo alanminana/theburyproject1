@@ -5264,7 +5264,7 @@ En Inventario, cada equivalente en US$ va siempre después de su par en pesos, e
 (un orden guardado con el dólar antes se muestra con los pesos primero). La venta nueva y el cotizador arrancan en «Pesos»; con el
 permiso, «Dólares» se elige a mano como antes. Siguen igual el dólar oficial del encabezado, las columnas en US$ y los equivalentes.
 Se retiran `MonedaVisualizacionController`, el ViewComponent, `moneda-visualizacion.js` y `.css`; la tabla `PreferenciasMonedaUsuario`
-queda sin uso, sin migración.
+queda sin uso, sin migración. La guía «Primeros pasos» (#474) ya no explica el selector.
 
 **Validación.** Previsualización temporal de la rama con base sintética: encabezado a 1600, 1366 y 390 con el menú de usuario abierto,
 sin hueco donde estaba el selector; Inventario a 1366 y 390 con «Precio vigente» antes que «Equivalente US$»; venta nueva y cotizador
