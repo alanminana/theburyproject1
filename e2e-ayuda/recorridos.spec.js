@@ -64,7 +64,8 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
             informe.push(resultado);
             await page.goto(r.url, { waitUntil: 'networkidle' });
 
-            const empezar = globo.getByRole('button', { name: 'Empezar' });
+            // El de tarea empieza con «Empezar»; el de pantalla, con «Siguiente» desde su presentación.
+            const empezar = globo.getByRole('button', { name: /^(Empezar|Siguiente)$/ });
             try {
                 await empezar.waitFor({ state: 'visible', timeout: 8_000 });
             } catch {
