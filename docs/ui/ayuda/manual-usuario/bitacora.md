@@ -290,3 +290,31 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 - **Pruebas.** Las clases de Ayuda, Arquitectura, Contract y Convención; las de las pantallas tocadas; y el harness `e2e-js` completo, 611 de 611.
 - **Usabilidad nueva.** U-R1 a U-R16 en `usabilidad.md`.
 - **Sin verificar.** Mercado Libre con una cuenta real y el lector de pantalla real.
+
+## 2026-12-30 — Recorridos sin datos y lista de tareas por módulo
+
+- **Qué se pidió.** «Veo manuales incompletos, por ejemplo compras a proveedor no es interactivo». Después: «armar un checklist con todas las tareas y acciones de cada módulo e ir tachándolas y siempre consultar el checklist».
+- **Causa.** En la instancia de pruebas no había proveedores ni órdenes. Sin datos, el recorrido se cortaba con «No encuentro…» sin decir qué faltaba. Además, «Cargar un proveedor» fallaba con la lista vacía: el botón «Nuevo proveedor» del estado vacío no tenía ancla.
+- **Cómo se hizo.** Rama `task/ayuda-vacios`, desde `main` (046496e0). Base nueva, como recién instalada (`previsualizacion-erp.ps1 -SinDatos`), en `:5370`. Tres agentes de solo lectura armaron los requisitos y buscaron problemas; otros dos cargaron datos de Caja desde la pantalla e investigaron seis pendientes de contenido.
+- **Requisito de cada recorrido** (`RecorridoAyuda.Requisito`):
+  - Qué tiene que haber antes y qué recorrido lo crea. 210 recorridos de tarea lo tienen.
+  - Si falta un elemento, el aviso dice «Para esto tiene que haber …» y ofrece «Mostrame cómo: …» y la guía escrita, cada enlace en su renglón.
+  - Si la pantalla manda a otra (Ventas con la caja cerrada lleva a Cajas), el aviso dice que el recorrido empieza allá y qué tiene que haber. La redirección conserva `?recorrido=`.
+- **Resultado sin datos.** Los 344 recorridos, con un SuperAdmin, a 1366 y a 390: 132 llegan al final y los demás avisan qué falta. Antes, 183 se cortaban sin explicar nada.
+- **Con datos (Caja).** «Cerrar un turno vencido», «Recibir dólares de otra caja» y «Anular un traslado de dólares» llegan al final en los dos anchos. El turno se pasó a ayer con SQL sobre la base de prueba. «Crear la primera caja» se verifica sin datos, que es el único estado en que aparece.
+- **Corregido en los recorridos.**
+  - «Ver turno» señala la tarjeta de la caja propia: quien ve todas las cajas caía en la de otro usuario.
+  - «Recibir» y «Anular» un traslado señalan su propio botón.
+  - «Cargar un proveedor» funciona con la lista vacía.
+  - «Ver los umbrales de margen» (Reportes) solo los muestra; cambiarlos es `configuracion-margenes`.
+- **Corregido en las guías.**
+  - Valoración de stock: la ayuda de la pantalla usa los nombres que muestra la pantalla.
+  - Prefijos: qué cuenta vuelve a 1 y cuál sigue.
+  - Confirmar una venta: en dólares no aparece «Confirmar sin facturar».
+- **Lista de tareas.** [`lista-de-tareas.md`](lista-de-tareas.md) se genera desde la matriz (`npm run ayuda:lista`). Una tarea se tacha con guía, recorrido, probada con datos y probada sin datos. Hoy hay 271 de 300 tachadas. Las 29 abiertas:
+  - Mercado Libre (19): necesita una cuenta o el modo real.
+  - Diferencias de cambio (4): la pantalla responde 404 (C-13).
+  - Ingreso (4): sin sesión no hay ayuda.
+  - Calidad de datos (1): no lleva recorrido.
+  - Aprobar o rechazar un crédito (1): U-R9.
+- **Problemas de uso nuevos.** U-R17 a U-R21 en `usabilidad.md`. U-R20 es para el propietario: al cambiar el prefijo de cotización, las ventas «Por confirmar» con el prefijo viejo no pasan a VTA.

@@ -4,7 +4,7 @@
 
 **Última actualización:** 2026-12-30 (recorridos sin datos, `task/ayuda-vacios`; antes, un recorrido por cada función, `task/manual-recorridos`). La columna «Sin datos» sale del mismo runner sobre una base **nueva, sin datos**, como recién instalada (`previsualizacion-erp.ps1 -SinDatos`), con un usuario SuperAdmin, a 1366 y a 390. La columna «Verificado» de las filas con recorrido sale del runner de la integración (`e2e-ayuda/recorridos.spec.js`), corrido a 1366 y a 390 sobre una base sintética con datos cargados desde la pantalla. Fuentes de las filas: relevamientos 1, 2 y 3, `Helpers/Ayuda/CatalogoAyuda.cs` y `Helpers/Ayuda/Modulos/*.cs`, `Views/Ayuda/Guias/**`, `Helpers/NavegacionModulos.cs` y el historial de `docs/ui/UI-REFACTOR-STATUS.md`.
 
-**Estado del catálogo hoy:** con `task/manual-recorridos`, 344 recorridos: cada función con pantalla tiene el suyo, salvo las que no se pueden acompañar (sin sesión, una pantalla que todavía responde 404 y una que afecta a muchos registros a la vez). 321 llegan al último paso a 1366 y a 390; los otros 23 se detienen donde falta un dato que la base de prueba no puede tener (19 de Mercado Libre, sin cuenta conectada). Diferencias de cambio queda sin recorridos mientras su pantalla responda 404 (criterio C-13). **Sin datos:** los 344 llegan al final o avisan qué tiene que haber antes y ofrecen el recorrido que lo crea (`RecorridoAyuda.Requisito`); antes, 183 se cortaban con «No encuentro…» sin decir por qué. La lista de tareas tachables sale de esta matriz: [`lista-de-tareas.md`](lista-de-tareas.md) (`node scripts/ayuda/lista-de-tareas.mjs`).
+**Estado del catálogo hoy:** con `task/manual-recorridos`, 344 recorridos: cada función con pantalla tiene el suyo, salvo las que no se pueden acompañar (sin sesión, una pantalla que todavía responde 404 y una que afecta a muchos registros a la vez). 323 llegan al último paso a 1366 y a 390 (el turno vencido y la primera caja, desde el 2026-12-30); los otros 21 se detienen donde falta un dato que la base de prueba no puede tener: 19 de Mercado Libre, sin cuenta conectada, y aprobar o rechazar un crédito «Solicitado», al que hoy no se llega (U-R9). Diferencias de cambio queda sin recorridos mientras su pantalla responda 404 (criterio C-13). **Sin datos:** los 344 llegan al final o avisan qué tiene que haber antes y ofrecen el recorrido que lo crea (`RecorridoAyuda.Requisito`); antes, 183 se cortaban con «No encuentro…» sin decir por qué. La lista de tareas tachables sale de esta matriz: [`lista-de-tareas.md`](lista-de-tareas.md) (`node scripts/ayuda/lista-de-tareas.mjs`).
 
 ## Leyenda
 
@@ -162,11 +162,11 @@ Una pantalla (`Caja/Index`) y sus páginas. En la ayuda es el módulo «Cajas» 
 | Registrar un ingreso o un egreso: «Movimiento» o «Nuevo movimiento» → Ingreso / Egreso, «Concepto», «Monto», «Referencia», «Descripción» → «Registrar ingreso» / «Registrar egreso» | `Caja/RegistrarMovimiento` | `caja.movements` + turno | caja-registrar-movimiento | `caja-registrar-movimiento` (`PermisosTarea`: `caja.movements`) | Sí — runner 1366 y 390 (integración) | Avisa qué falta (1366 y 390) | — |
 | Seguir el turno: «Ver turno» → Resumen · Ventas · Movimientos · Conciliación · Auditoría; «Imprimir» | `Caja/DetallesApertura/{id}` | `caja.view` | caja-seguir-turno | `caja-seguir-turno` | Sí — runner 1366 y 390 (integración) | Avisa qué falta (1366 y 390) | — |
 | Cerrar la caja con arqueo: «Cerrar caja» → «Efectivo real contado» o «Contar por denominación», «Justificación», dólares billete → «Cerrar caja» | `Caja/Cerrar` | `caja.close` | caja-cerrar | `caja-cerrar` (`PermisosTarea`: `caja.close`; ya no señala una tarjeta vencida) | Sí — runner 1366 y 390 (integración) | Avisa qué falta (1366 y 390) | — |
-| Cerrar un turno vencido: «Ver turnos vencidos» → «Cerrar caja» en la tarjeta vencida → el cierre | aviso de `Caja/Index`, `Caja/Cerrar` | `caja.close` | caja-turno-vencido | `caja-turno-vencido` | Parcial — runner 1366 y 390 (integración): se detiene en «Los turnos vencidos» en los dos anchos: un turno vence recién al cambiar el día, y en la base de prueba no hay ninguno de un día anterior | Avisa qué falta (1366 y 390) | Probar con un turno vencido |
+| Cerrar un turno vencido: «Ver turnos vencidos» → «Cerrar caja» en la tarjeta vencida → el cierre | aviso de `Caja/Index`, `Caja/Cerrar` | `caja.close` | caja-turno-vencido | `caja-turno-vencido` | Sí — runner 1366 y 390 (2026-12-30, base sin datos con cajas, turnos y traslados cargados desde la pantalla; el turno vencido, movido a ayer en la base de prueba) | Avisa qué falta (1366 y 390) | — |
 | Registrar un movimiento en dólares: «Ver turno» → «Movimiento en dólares» → «Ingreso» / «Egreso», «Concepto», «Importe», «Descripción» → «Registrar» | `CajaDolares/RegistrarMovimiento` (desde el turno) | `caja.movements` + `caja.dolares` + turno | caja-dolares-billete | `caja-dolares-movimiento` | Sí — runner 1366 y 390 (integración) | Avisa qué falta (1366 y 390) | — |
 | Trasladar dólares a otra caja: «Trasladar a otra caja» → «Caja destino», importe, «Motivo» → «Enviar traslado» | `CajaDolares/Trasladar` (desde el turno) | `caja.movements` + `caja.dolares` + turno | caja-dolares-billete | `caja-dolares-trasladar` | Sí — runner 1366 y 390 (integración) | Avisa qué falta (1366 y 390) | — |
-| Recibir dólares de otra caja: «Recibir» en el traslado en tránsito | bloque «Dólares billete» del turno | `caja.movements` + `caja.dolares` + turno | caja-dolares-billete | `caja-dolares-recibir-traslado` (termina en «Recibir») | Sí — runner 1366 y 390 (integración) | Avisa qué falta (1366 y 390) | — |
-| Anular un traslado enviado: «Motivo para anular» → «Anular y reintegrar» | bloque «Dólares billete» del turno | `caja.movements` + `caja.dolares` + turno | caja-dolares-billete | `caja-dolares-anular-traslado` (termina en «Anular y reintegrar») | Sí — runner 1366 y 390 (integración) | Avisa qué falta (1366 y 390) | — |
+| Recibir dólares de otra caja: «Recibir» en el traslado en tránsito | bloque «Dólares billete» del turno | `caja.movements` + `caja.dolares` + turno | caja-dolares-billete | `caja-dolares-recibir-traslado` (termina en «Recibir») | Sí — runner 1366 y 390 (2026-12-30, base sin datos con cajas, turnos y traslados cargados desde la pantalla; el turno vencido, movido a ayer en la base de prueba) | Avisa qué falta (1366 y 390) | — |
+| Anular un traslado enviado: «Motivo para anular» → «Anular y reintegrar» | bloque «Dólares billete» del turno | `caja.movements` + `caja.dolares` + turno | caja-dolares-billete | `caja-dolares-anular-traslado` (termina en «Anular y reintegrar») | Sí — runner 1366 y 390 (2026-12-30, base sin datos con cajas, turnos y traslados cargados desde la pantalla; el turno vencido, movido a ayer en la base de prueba) | Avisa qué falta (1366 y 390) | — |
 | Completar un cobro en dólares pendiente: la operación pendiente → «Dólares recibidos» → «Recibir dólares» | `CajaDolares/Recibir` (desde el turno) | `caja.movements` + `caja.dolares` + turno | caja-dolares-billete | `caja-dolares-recibir-cobro` | Sí — runner 1366 y 390 (integración) | Avisa qué falta (1366 y 390) | — |
 | Descartar un cobro en dólares cobrado en pesos: «Motivo del descarte» → «Se cobró en pesos: descartar» | bloque «Dólares billete» del turno | `caja.movements` + turno | caja-dolares-billete | `caja-dolares-descartar` (termina en el botón) | Sí — runner 1366 y 390 (integración) | Avisa qué falta (1366 y 390) | — |
 | Crear una caja: «Nueva caja» («Crear primera caja» si no hay) → «Código», «Nombre», «Caja activa» → «Crear caja» | «Tus cajas» en `Caja/Index` (panel lateral) | `caja.create` (el botón, a quien administra cajas) | caja-administrar | `caja-crear` (`PermisosTarea`: `caja.create`, `caja.update`) | Sí — runner 1366 y 390 (integración) | Llega al final (1366 y 390) | — (U-14, U-15, aparte) |
@@ -473,19 +473,19 @@ Menú del usuario › «Seguridad» (`/Seguridad?tab=usuarios|roles|permisos-rol
 |---|---|---|---|---|---|---|---|
 | 1. Para empezar (inicio) | 6 | 6 | 0 | 6 | 0 | 6 | 0 |
 | 2. Inicio y elementos de todas las pantallas | 8 | 8 | 0 | 8 | 0 | 8 | 1 |
-| 3. Ventas | 40 | 40 | 0 | 40 | 0 | 40 | 11 |
+| 3. Ventas | 40 | 40 | 0 | 40 | 0 | 40 | 9 |
 | 4. Clientes | 20 | 20 | 0 | 19 | 1 | 20 | 3 |
-| 5. Cajas | 18 | 18 | 0 | 17 | 1 | 18 | 1 |
+| 5. Cajas | 18 | 18 | 0 | 18 | 0 | 18 | 0 |
 | 6. Documentos | 3 | 3 | 0 | 3 | 0 | 3 | 0 |
-| 7. Inventario | 45 | 45 | 0 | 45 | 0 | 45 | 6 |
+| 7. Inventario | 45 | 45 | 0 | 45 | 0 | 45 | 5 |
 | 8. Proveedores | 30 | 30 | 0 | 30 | 0 | 30 | 3 |
-| 9. Reportes | 17 | 13 | 4 | 13 | 0 | 13 | 6 |
+| 9. Reportes | 17 | 13 | 4 | 13 | 0 | 13 | 4 |
 | 10. Mercado Libre | 32 | 32 | 0 | 13 | 19 | 32 | 19 |
 | 11. Dólar (Moneda) | 15 | 15 | 0 | 15 | 0 | 15 | 0 |
-| 12. Configuración | 48 | 47 | 1 | 47 | 0 | 47 | 1 |
+| 12. Configuración | 48 | 47 | 1 | 47 | 0 | 47 | 0 |
 | 13. Usuarios y Seguridad (piloto, Etapa 2) | 12 | 12 | 0 | 12 | 0 | 12 | 0 |
 | 14. Ingreso y Mi perfil (Identity) | 6 | 2 | 4 | 2 | 0 | 2 | 0 |
-| **Total** | **300** | **291** | **9** | **270** | **21** | **291** | **51** |
+| **Total** | **300** | **291** | **9** | **271** | **20** | **291** | **44** |
 
 Se cuentan las filas de las tablas; una fila puede tener varios recorridos y cuenta como verificada solo si todos llegan al último paso en los dos anchos. «Sin recorrido posible»: «No es posible…» o «No requiere…». «Con pendiente» no cuenta «— (U-nn, aparte)», donde la guía ya explica el problema de la interfaz.
 

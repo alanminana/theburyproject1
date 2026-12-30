@@ -5,7 +5,7 @@ una tarea, y se tacha cuando tiene **guía escrita**, **recorrido** «Mostrame c
 paso a 1366 y a 390) y **probada sin datos** (en un ERP recién instalado llega al final o avisa qué falta y ofrece cómo crearlo). Lo que
 quede en «Pendiente» también la deja abierta, salvo los problemas de uso informados aparte en [`usabilidad.md`](usabilidad.md).
 
-**Avance:** 264 de 300 tareas tachadas.
+**Avance:** 271 de 300 tareas tachadas.
 
 ## Para empezar (inicio)
 - [x] Moverse con el menú lateral y las pestañas de cada módulo (plegar el menú; botón de menú en el teléfono) — `menu-y-encabezado`
@@ -28,14 +28,12 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 ## Ventas
 
 ### Ventas
-- [ ] Hacer una venta: «Productos», «Cliente», «Entrega», «Formas de pago» → «Cobrar ahora» o «Completar después» («Guardar y continuar» si no cobrás) — `venta-asistente`
-    - Falta pendiente: E-1; sin los permisos de Cotizaciones se ve el asistente por pasos y el recorrido no aplica; falta `PermisosTarea` (ver «Pendientes»)
+- [x] Hacer una venta: «Productos», «Cliente», «Entrega», «Formas de pago» → «Cobrar ahora» o «Completar después» («Guardar y continuar» si no cobrás) — `venta-asistente`
 - [x] Cobrar en el momento: «Cobrar ahora» → «Revisá antes de cobrar» → «Confirmar y cobrar» — `venta-cobrar`
 - [x] Abrir la caja desde Ventas cuando no hay turno: «Abrir caja» — `venta-abrir-caja`
 - [x] Crear la primera caja desde Ventas: «Crear caja» — `venta-crear-caja`
 - [x] Completar una venta guardada: filtro «Por confirmar» → «Completar venta» → los cuatro pasos → «Guardar sin confirmar», «Guardar venta», «Guardar cambios» o «Confirmar y cobrar» — `venta-completar`
-- [ ] Confirmar y cobrar una venta guardada: «Confirmar y cobrar» → «Confirmar sin facturar», «Confirmar, cobrar y facturar» o «Confirmar y generar cuotas» — `venta-confirmar`
-    - Falta pendiente: E-2; U-05, U-09; U-R1; `Venta/Confirmacion` sin diálogo propio
+- [x] Confirmar y cobrar una venta guardada: «Confirmar y cobrar» → «Confirmar sin facturar», «Confirmar, cobrar y facturar» o «Confirmar y generar cuotas» — `venta-confirmar`
 - [x] Facturar después: «Facturar» → «Emitir factura» — `venta-facturar`
 - [x] Reimprimir la factura: «Imprimir factura» — `venta-imprimir-factura`
 - [x] Imprimir el detalle: «Imprimir este detalle» — `venta-imprimir-detalle`
@@ -112,9 +110,7 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Registrar un ingreso o un egreso: «Movimiento» o «Nuevo movimiento» → Ingreso / Egreso, «Concepto», «Monto», «Referencia», «Descripción» → «Registrar ingreso» / «Registrar egreso» — `caja-registrar-movimiento`
 - [x] Seguir el turno: «Ver turno» → Resumen · Ventas · Movimientos · Conciliación · Auditoría; «Imprimir» — `caja-seguir-turno`
 - [x] Cerrar la caja con arqueo: «Cerrar caja» → «Efectivo real contado» o «Contar por denominación», «Justificación», dólares billete → «Cerrar caja» — `caja-cerrar`
-- [ ] Cerrar un turno vencido: «Ver turnos vencidos» → «Cerrar caja» en la tarjeta vencida → el cierre — `caja-turno-vencido`
-    - Falta probada con datos: Parcial — runner 1366 y 390 (integración): se detiene en «Los turnos vencidos» en los dos anchos: un turno vence recién al cambiar el día, y en la base de prueba no hay ninguno de un día anterior
-    - Falta pendiente: Probar con un turno vencido
+- [x] Cerrar un turno vencido: «Ver turnos vencidos» → «Cerrar caja» en la tarjeta vencida → el cierre — `caja-turno-vencido`
 - [x] Registrar un movimiento en dólares: «Ver turno» → «Movimiento en dólares» → «Ingreso» / «Egreso», «Concepto», «Importe», «Descripción» → «Registrar» — `caja-dolares-movimiento`
 - [x] Trasladar dólares a otra caja: «Trasladar a otra caja» → «Caja destino», importe, «Motivo» → «Enviar traslado» — `caja-dolares-trasladar`
 - [x] Recibir dólares de otra caja: «Recibir» en el traslado en tránsito — `caja-dolares-recibir-traslado`
@@ -173,8 +169,7 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Eliminar una marca: «Más» › «Eliminar…» — `inventario-eliminar-marca`
 
 ### Listas de precios
-- [ ] Crear una lista de precios: «Nueva lista» → «Crear lista» — `inventario-crear-lista`
-    - Falta pendiente: «Los campos» y «Simulador» siguen con texto propio: decidir (notas)
+- [x] Crear una lista de precios: «Nueva lista» → «Crear lista» — `inventario-crear-lista`
 - [x] Editar una lista de precios: «Editar» → «Guardar cambios» — `inventario-editar-lista`
 - [x] Dar de baja una lista de precios: «Más» › «Dar de baja…» (conserva los precios) — `inventario-baja-lista`
 - [x] Fijar el precio de un producto en una lista: «Precios» → «Buscar» → «Fijar precio» — `inventario-fijar-precio`
@@ -229,16 +224,14 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Exportar el reporte de ventas: «Generar reporte» → «Exportar Excel» / «Exportar PDF» — `reportes-ventas-exportar`
 - [x] Ver los márgenes: «Categoría», «Marca» → «Filtrar» — `reportes-margenes`
 - [x] Exportar los márgenes: «Exportar Excel» — `reportes-margenes-exportar`
-- [ ] Cambiar los umbrales de margen: «Configurar umbrales» — `reportes-umbrales`
-    - Falta pendiente: Ver solapamiento con Configuración («Pendientes»)
+- [x] Ver los umbrales de margen desde Márgenes: «Configurar umbrales» — `reportes-umbrales`
 - [x] Ver el IVA de compras y ventas: período, «Tipo de operación», «Alícuota (%)» → «Filtrar» — `reportes-iva`
 - [x] Ver las comisiones: período, «Vendedor» → «Filtrar» — `reportes-comisiones`
 - [x] Ver la morosidad: totales y antigüedad — `reportes-morosidad`
 - [x] Exportar la morosidad: «Excel» / «PDF» — `reportes-morosidad-exportar`
 - [x] Ver los movimientos valorizados: período, filtros → «Generar reporte» — `reportes-movimientos`
 - [x] Exportar los movimientos valorizados: «Generar reporte» → «Exportar Excel» — `reportes-movimientos-exportar`
-- [ ] Consultar la valoración de stock: «Buscar», «Limpiar filtros» — `reportes-valoracion`
-    - Falta pendiente: Simulador (sin cambios)
+- [x] Consultar la valoración de stock: «Buscar», «Limpiar filtros» — `reportes-valoracion`
 - [x] Exportar la valoración de stock: «Exportar a Excel» — `reportes-valoracion-exportar`
 - [ ] Revisar las diferencias de cambio: «Desde», «Hasta», «Crédito» → «Filtrar»
     - Falta recorrido: No es posible hoy: la pantalla responde 404 mientras el criterio C-13 siga pendiente (solo existe en el laboratorio de dólares). Se arma cuando se habilite
@@ -375,8 +368,7 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Configurar la mora: «Plazos» y «Revisión de cuotas» → «Guardar cambios» — `configuracion-mora`
 - [x] Recalcular los puntajes: «Ver qué cambiaría» → «Aplicar» — `configuracion-recalcular-puntajes`
 - [x] Fijar cada cuánto se avisa revisar los datos del cliente: «Avisar cada», «Guardar» — `configuracion-datos-cliente`
-- [ ] Cambiar los prefijos de numeración: «Volver al original», «Guardar prefijos» — `configuracion-prefijos`
-    - Falta pendiente: Confirmar qué pasa con el contador al cambiar un prefijo: el artículo dice solo lo de la pantalla («Los ya emitidos no cambian»)
+- [x] Cambiar los prefijos de numeración: «Volver al original», «Guardar prefijos» — `configuracion-prefijos`
 - [x] Crear una plantilla de documento: «Nueva plantilla» → «Guardar plantilla» — `configuracion-doc-plantilla-nueva`
 - [x] Cambiar el texto de un documento: «Editar» → «Guardar plantilla» — `configuracion-doc-plantilla-editar`
 - [x] Volver a un texto anterior: «Versiones anteriores» → «Volver a este texto» — `configuracion-doc-plantilla-version`
