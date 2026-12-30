@@ -206,7 +206,7 @@
                 <a asp-action="ConfigurarVenta" asp-controller="Credito" asp-route-id="@Model.CreditoId" asp-route-ventaId="@Model.Id" class="@clase">@{ Interior(); }</a>
                 break;
             case AccionVenta.GenerarContrato:
-                <a asp-controller="ContratoVentaCredito" asp-action="Preparar" asp-route-ventaId="@Model.Id" class="@clase">@{ Interior(); }</a>
+                <a data-ayuda-ancla="venta-generar-contrato" asp-controller="ContratoVentaCredito" asp-action="Preparar" asp-route-ventaId="@Model.Id" class="@clase">@{ Interior(); }</a>
                 break;
             case AccionVenta.VerContrato:
                 <a asp-controller="ContratoVentaCredito" asp-action="Ver" asp-route-ventaId="@Model.Id" target="_blank" rel="noopener" class="@clase">@{ Interior(); }</a>

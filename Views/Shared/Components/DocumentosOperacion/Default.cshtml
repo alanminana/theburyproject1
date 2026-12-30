@@ -14,7 +14,7 @@
 
 @if (docs.Count > 0 || Model.PuedeGenerar)
 {
-    <section class="doc-op" aria-labelledby="doc-op-titulo-@(Model.VentaId ?? Model.PagoCuotaId ?? Model.CreditoId ?? Model.CotizacionId)">
+    <section class="doc-op" data-ayuda-ancla="documentos-operacion" aria-labelledby="doc-op-titulo-@(Model.VentaId ?? Model.PagoCuotaId ?? Model.CreditoId ?? Model.CotizacionId)">
         <div class="doc-op-head">
             <h2 id="doc-op-titulo-@(Model.VentaId ?? Model.PagoCuotaId ?? Model.CreditoId ?? Model.CotizacionId)">
                 <span class="material-symbols-outlined" aria-hidden="true">description</span>
@@ -65,7 +65,7 @@
                             <input type="hidden" name="creditoId" value="@Model.CreditoId" />
                         }
                         <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
-                        <button type="submit" class="doc-btn" title="Genera los documentos que falten (no duplica los existentes)">
+                        <button type="submit" class="doc-btn" data-ayuda-ancla="documentos-generar" title="Genera los documentos que falten (no duplica los existentes)">
                             <span class="material-symbols-outlined" aria-hidden="true">autorenew</span>
                             Generar pendientes
                         </button>
@@ -127,7 +127,7 @@
                             }
                             else
                             {
-                                <a class="doc-btn" target="_blank" rel="noopener" asp-controller="Documento" asp-action="Ver" asp-route-id="@d.Id">
+                                <a class="doc-btn" data-ayuda-ancla="documentos-op-ver" target="_blank" rel="noopener" asp-controller="Documento" asp-action="Ver" asp-route-id="@d.Id">
                                     <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
                                     Ver
                                 </a>
@@ -136,7 +136,7 @@
                                     <form method="post" class="doc-inline-form" target="_blank" asp-controller="Documento" asp-action="Reimprimir">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="ids" value="@d.Id" />
-                                        <button type="submit" class="doc-btn">
+                                        <button type="submit" class="doc-btn" data-ayuda-ancla="documentos-op-imprimir">
                                             <span class="material-symbols-outlined" aria-hidden="true">print</span>
                                             Imprimir
                                         </button>
@@ -148,10 +148,10 @@
                         @if (activo && !Model.Compacto && ((Model.PuedeFirmar && d.Estado == EstadoDocumentoGenerado.PendienteFirma) || puedeCancelarEste || puedeRegenerarEste))
                         {
                             <details class="doc-op-more">
-                                <summary>Más acciones</summary>
+                                <summary data-ayuda-ancla="documentos-mas-acciones">Más acciones</summary>
                                 @if (Model.PuedeFirmar && d.Estado == EstadoDocumentoGenerado.PendienteFirma)
                                 {
-                                    <form method="post" asp-controller="Documento" asp-action="Firmar">
+                                    <form method="post" data-ayuda-ancla="documentos-firmar" asp-controller="Documento" asp-action="Firmar">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@d.Id" />
                                         <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
@@ -168,12 +168,12 @@
                                             <button type="button" class="doc-btn" data-firma-limpiar>Limpiar firma</button>
                                             <span class="doc-muted" style="font-size:.8125rem">Opcional: dibujá la firma en el recuadro.</span>
                                         </div>
-                                        <button type="submit" class="doc-btn doc-btn-primary">Registrar firma</button>
+                                        <button type="submit" class="doc-btn doc-btn-primary" data-ayuda-ancla="documentos-firmar-confirmar">Registrar firma</button>
                                     </form>
                                 }
                                 @if (puedeRegenerarEste)
                                 {
-                                    <form method="post" asp-controller="Documento" asp-action="Regenerar"
+                                    <form method="post" data-ayuda-ancla="documentos-regenerar" asp-controller="Documento" asp-action="Regenerar"
                                           data-confirm-message="Se creará un documento nuevo con la plantilla y los datos actuales y este quedará como Reemplazado." data-confirm-title="Regenerar documento" data-confirm-label="Regenerar" data-confirm-tone="primary">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@d.Id" />
@@ -183,7 +183,7 @@
                                         {
                                             <label class="doc-check"><input type="checkbox" name="confirmarSobreFirmado" value="true" /> Está firmado: confirmo reemplazarlo</label>
                                         }
-                                        <button type="submit" class="doc-btn">Regenerar</button>
+                                        <button type="submit" class="doc-btn" data-ayuda-ancla="documentos-regenerar-confirmar">Regenerar</button>
                                     </form>
                                 }
                                 @if (puedeCancelarEste)
@@ -193,13 +193,13 @@
                                             ? "Para corregir el texto o un dato usá Regenerar: reemplaza este documento. Cancelar lo deja sin efecto y se vuelve a emitir con «Generar pendientes»."
                                             : "Cancelar deja el documento sin efecto; no se borra.")
                                     </p>
-                                    <form method="post" asp-controller="Documento" asp-action="Cancelar"
+                                    <form method="post" data-ayuda-ancla="documentos-cancelar" asp-controller="Documento" asp-action="Cancelar"
                                           data-confirm-message="El documento quedará cancelado (no se borra) y la operación queda sin él hasta que lo vuelvas a emitir." data-confirm-title="Cancelar documento" data-confirm-label="Cancelar documento">
                                         @Html.AntiForgeryToken()
                                         <input type="hidden" name="id" value="@d.Id" />
                                         <input type="hidden" name="returnUrl" value="@Model.ReturnUrl" />
                                         <input type="text" name="motivo" class="doc-input" required minlength="5" maxlength="500" placeholder="Motivo de la cancelación" aria-label="Motivo de la cancelación" />
-                                        <button type="submit" class="doc-btn doc-btn-danger">Cancelar documento</button>
+                                        <button type="submit" class="doc-btn doc-btn-danger" data-ayuda-ancla="documentos-cancelar-confirmar">Cancelar documento</button>
                                     </form>
                                 }
                             </details>

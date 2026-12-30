@@ -121,7 +121,14 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
                 const siguiente = globo.getByRole('button', { name: /^(Siguiente|Terminar|Listo)$/ });
                 if (await siguiente.count()) {
                     const rotulo = (await siguiente.first().innerText()).trim();
-                    await siguiente.first().click();
+                    // Un «Siguiente» apagado no corta toda la prueba: termina este recorrido con el motivo.
+                    try {
+                        await siguiente.first().click({ timeout: 8_000 });
+                    } catch {
+                        resultado.estado = 'sin-siguiente';
+                        resultado.detalle = `«${titulo}»: «${rotulo}» no se pudo tocar`;
+                        break;
+                    }
                     if (/Terminar|Listo/.test(rotulo)) break;
                     continue;
                 }

@@ -72,7 +72,7 @@
     @* datosFaltantes trae todos los faltantes de una sola pasada (cliente, crédito, garante y plantilla), sin guardar nada. *@
     @if (muestraFaltantes)
     {
-        <section class="erp-seccion" aria-labelledby="contrato-faltan-titulo">
+        <section class="erp-seccion" data-ayuda-ancla="contrato-faltantes" aria-labelledby="contrato-faltan-titulo">
             <h2 id="contrato-faltan-titulo" class="erp-seccion__titulo">Qué falta para poder generarlo</h2>
             <ul class="list-disc space-y-1 pl-5">
                 @foreach (var faltante in datosFaltantes)
@@ -98,7 +98,7 @@
                 @if (puedeCompletarCliente)
                 {
                     <a asp-controller="Cliente" asp-action="Edit" asp-route-id="@clienteIdFaltante"
-                       asp-route-returnUrl="@Url.Action("Preparar", "ContratoVentaCredito", new { ventaId })" target="_blank" rel="noopener" class="btn-erp-primary">
+                       asp-route-returnUrl="@Url.Action("Preparar", "ContratoVentaCredito", new { ventaId })" target="_blank" rel="noopener" class="btn-erp-primary" data-ayuda-ancla="contrato-completar-cliente">
                         <span class="material-symbols-outlined" aria-hidden="true">person_edit</span>
                         <span>Completar datos del cliente<span class="sr-only"> (se abre en una pestaña nueva)</span></span>
                     </a>

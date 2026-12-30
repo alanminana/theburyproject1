@@ -43,6 +43,9 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PantallaAyuda AdelantarCuota = new("Credito", "AdelantarCuota");
         private static readonly PantallaAyuda ConfigurarVenta = new("Credito", "ConfigurarVenta");
         private static readonly PantallaAyuda ContratoPreparar = new("ContratoVentaCredito", "Preparar");
+        private static readonly PantallaAyuda VentaIndex = new("Venta", "Index");
+        private static readonly PantallaAyuda VentaDetails = new("Venta", "Details");
+        private static readonly PermisoAyuda VentasVer = new("ventas", "view");
         private static readonly PantallaAyuda MoraIndex = new("Mora", "Index");
         private static readonly PantallaAyuda ClientesMora = new("Mora", "ClientesMora");
         private static readonly PantallaAyuda MoraAlertas = new("Mora", "Alertas");
@@ -67,7 +70,7 @@ namespace TheBuryProject.Helpers.Ayuda
         // Vistas de las anclas: el listado (y la ficha, que se abre desde él), los créditos y la mora.
         private static readonly string[] VistasListado = ["Views/Cliente/Index_tw.cshtml", "Views/Cliente/_ClientesResultados.cshtml"];
         private static readonly string[] VistasFicha = [.. VistasListado, "Views/Cliente/Details_tw.cshtml"];
-        private static readonly string[] VistasCredito =
+        internal static readonly string[] VistasCredito =
             ["Views/Credito/Index_tw.cshtml", "Views/Credito/_PanelClientePartial.cshtml", "Views/Credito/Details_tw.cshtml"];
         private static readonly string[] VistasFichaMora = ["Views/Mora/ClientesMora.cshtml", "Views/Mora/FichaCliente.cshtml"];
         private static readonly string[] VistasDocumentos = ["Views/DocumentoCliente/_DocumentoFila.cshtml", "Views/DocumentoCliente/Index_tw.cshtml"];
@@ -83,7 +86,8 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PasoRecorrido AbrirFicha = new(Ancla("ver"), "Abrí la ficha",
             "Tocá «Ver» en la fila del cliente. Se abre su ficha.", AccionPaso.Tocar);
 
-        private static readonly PasoRecorrido[] HastaElCredito =
+        // También los usa AyudaDocumentos: los documentos de una operación se imprimen y se firman en el detalle del crédito.
+        internal static readonly PasoRecorrido[] HastaElCredito =
         [
             new("[data-credito-user-toggle]", "Abrí el cliente",
                 "Tocá la tarjeta del cliente para ver sus créditos. Si no está a la vista, cerrá el recorrido y buscalo con «Buscar».",
@@ -656,7 +660,26 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("documento-eliminar"), "Eliminar",
                         "Tocá «Eliminar» (el tacho) en el documento y confirmá. No se deshace. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [DocsEliminar])
+                PermisosTarea: [DocsEliminar]),
+            // El contrato se prepara desde la venta: el recorrido empieza en el listado de ventas, como los de Ventas.
+            new("clientes-datos-contrato", "Completar los datos del cliente para el contrato", Introduccion, VentaIndex, [VentasVer],
+                ["Views/Venta/Index_tw.cshtml", "Views/Venta/_VentaFila.cshtml", "Views/Venta/Details_tw.cshtml",
+                 "Views/ContratoVentaCredito/Preparar.cshtml"],
+                [
+                    new("#venta-buscar", "Buscá la venta",
+                        "Escribí el número de venta o el cliente del crédito. La lista cambia mientras escribís; después seguí con «Siguiente».",
+                        AccionPaso.Completar),
+                    new("[data-ayuda-ancla=\"venta-ver\"]", "Abrí la venta", "Tocá «Ver» en la venta del crédito.", AccionPaso.Tocar),
+                    new("[data-ayuda-ancla=\"venta-generar-contrato\"]", "Generar contrato",
+                        "Tocá «Generar contrato». Aparece cuando el crédito ya tiene su plan de cuotas.", AccionPaso.Tocar, Pantalla: VentaDetails),
+                    new("[data-ayuda-ancla=\"contrato-faltantes\"]", "Lo que falta",
+                        "«Qué falta para poder generarlo» lista los datos que el contrato necesita y no están: del cliente, del garante, del crédito o de la plantilla.",
+                        Pantalla: ContratoPreparar),
+                    new("[data-ayuda-ancla=\"contrato-completar-cliente\"]", "Completar datos del cliente",
+                        "Tocá «Completar datos del cliente»: la ficha se abre en otra pestaña. Cargá lo que falta, guardá y volvé acá a «Volver a verificar». El recorrido termina acá.",
+                        Pantalla: ContratoPreparar)
+                ],
+                PermisosTarea: [ClientesEditar])
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
@@ -702,7 +725,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 "Cargar los datos que le faltan al cliente para el contrato de un crédito personal.",
                 ["contrato", "datos faltantes", "completar datos", "credito personal", "datos contractuales"],
                 [ClientesEditar], [ConfigurarVenta, ContratoPreparar, ClienteEdit],
-                Carpeta + "_DatosContrato.cshtml", null, [],
+                Carpeta + "_DatosContrato.cshtml", "clientes-datos-contrato", [],
                 ["Views/Shared/_CompletarDatosClienteModal.cshtml", "wwwroot/js/cliente-datos-contractuales.js",
                  "Views/Credito/ConfigurarVenta_tw.cshtml", "Views/ContratoVentaCredito/Preparar.cshtml"]),
             new("clientes-marcados", Clave, "Actuar sobre varios clientes marcados",
