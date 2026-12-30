@@ -96,6 +96,10 @@ const MODAL = `<div id="m-fondo" class="opacity-0" style="position:fixed;inset:0
 const PESTANA_B = `${cabeza}<label>Permisos <input id="campo-b"></label>
 <script type="application/json" id="erp-recorridos">${json([PESTANAS])}</script>${scripts}</body></html>`;
 
+// Otra pantalla, con solo su recorrido de pantalla: un paso guardado de una tarea ajena no tiene que abrir nada.
+const OTRA = `${cabeza}<p id="otra-parte">Otra pantalla</p>
+<script type="application/json" id="erp-recorridos">${json([{ clave: 'otra', titulo: 'Recorrido de otra pantalla', introduccion: 'Prueba.', pasos: [paso('#otra-parte', 'Una parte', 'Texto.')] }])}</script>${scripts}</body></html>`;
+
 const EDICION = `${cabeza}<label>Nombre <input id="campo-editar"></label>
 <script type="application/json" id="erp-recorridos">${json([editar(2)])}</script>${scripts}</body></html>`;
 
@@ -106,6 +110,7 @@ async function preparar(page) {
         if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: LISTA });
         if (url.pathname === '/editar') return route.fulfill({ contentType: 'text/html', body: EDICION });
         if (url.pathname === '/pestana-b') return route.fulfill({ contentType: 'text/html', body: PESTANA_B });
+        if (url.pathname === '/otra') return route.fulfill({ contentType: 'text/html', body: OTRA });
         if (url.pathname === '/modal') {
             await new Promise((r) => setTimeout(r, 400));
             return route.fulfill({ contentType: 'text/html', body: MODAL });
@@ -326,4 +331,14 @@ test('Esc con el cursor en un campo de la ventana cierra el recorrido y deja la 
     await expect(globo(page)).toHaveCount(0);
     await expect(page.locator('#m-tarjeta')).toBeVisible();
     await expect(page.locator('#campo-usuario')).toHaveValue('vendedor2');
+});
+
+test('un paso guardado que llega a una pantalla sin ese recorrido no abre ningún otro', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await page.evaluate(() => sessionStorage.setItem('erp-recorrido', JSON.stringify({ clave: 'editar', paso: 1, cuando: Date.now() })));
+    await page.goto(`${ORIGIN}/otra`);
+    await page.waitForTimeout(600);
+    await expect(globo(page)).toHaveCount(0);
+    expect(await page.evaluate(() => sessionStorage.getItem('erp-recorrido')), 'el paso guardado se descarta').toBeNull();
 });

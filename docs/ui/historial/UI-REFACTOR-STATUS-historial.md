@@ -5287,14 +5287,14 @@ Requerimiento del propietario «Manual de usuario y ayuda interactiva», etapa 2
 - **`AyudaRotulosTests`:** cada nombre citado entre «» en una guía o en un recorrido de tarea tiene que existir en las pantallas, y un paso «tocá» nunca cae en un botón que envía.
 - **Correcciones en guías existentes:** el botón «Completar después» del cotizador, «Facturar ahora» y «Confirmar, cobrar y facturar» en Confirmar y cobrar, y «Editar» o «Ver» según el permiso en el recorrido de Inventario.
 
-**Defectos corregidos en la QA.** En los pasos «tocá», «Siguiente» aparecía apagado y se veía igual que uno activo: ahora no se muestra. Esc no cerraba el recorrido con el cursor en el primer campo de una ventana. El escudo de la fila de un rol se nombraba «Permisos»: en la computadora es «Configurar permisos» y en el celular, «Permisos».
+**Defectos corregidos en la QA.** En los pasos «tocá», «Siguiente» aparecía apagado y se veía igual que uno activo: ahora no se muestra. Esc no cerraba el recorrido con el cursor en el primer campo de una ventana. El escudo de la fila de un rol se nombraba «Permisos»: en la computadora es «Configurar permisos» y en el celular, «Permisos». En la revisión antes del push: un paso guardado de una tarea que llegaba a una pantalla sin ese recorrido abría solo el recorrido de esa pantalla; ahora no abre ninguno.
 
 **Validación.** Instancia temporal con base sintética descartable.
 
 - **Diálogo y artículos:** a 390, 768, 1366 y 1920, contra la pantalla.
 - **Los seis recorridos:** de punta a punta a 1366, y el de bloqueo también a 390. Comprobados el paso a la página de edición, el paso a la pestaña de permisos y el arranque desde esa pestaña, Esc dentro de las ventanas, el clic fuera del globo y Enter en un campo. No se guardó nada.
 - **Guía de baja:** con el permiso de eliminar usuarios dado solo en la base sintética y sacado después. «Eliminar» se probó hasta antes de confirmar; desactivar y reactivar, con un usuario de prueba.
-- **Pruebas:** `AyudaRotulosTests`, `AyudaCatalogoTests`, `AyudaManualHttpTests`, `AyudaModulosEjemplosTests` y `ConfiguracionCodexSincronizadaTests`; harness `e2e-js` completo (608), con `ayuda-recorrido-tarea.spec.js` (10); `css:check`.
+- **Pruebas:** `AyudaRotulosTests`, `AyudaCatalogoTests`, `AyudaManualHttpTests`, `AyudaModulosEjemplosTests` y `ConfiguracionCodexSincronizadaTests`; harness `e2e-js` completo (609), con `ayuda-recorrido-tarea.spec.js` (11); `css:check`.
 
 **Observado, fuera de alcance.** Los problemas de la interfaz encontrados en el relevamiento están en `docs/ui/ayuda/manual-usuario/usabilidad.md`; no se corrigen dentro del requerimiento.
 

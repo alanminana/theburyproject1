@@ -290,9 +290,11 @@
 
     function iniciar(clave, desde) {
         if (activo && activo.isActive()) return;
+        var continua = typeof desde === 'number';
         var recorrido = recorridos.filter(function (r) { return r.clave === clave; })[0];
-        if (!recorrido) recorrido = recorridos.filter(function (r) { return !r.tarea; })[0];
-        if (!recorrido) return;
+        // Un paso guardado sigue solo su propio recorrido de tarea: en una pantalla que no lo tiene no se abre ningún otro.
+        if (!recorrido && !continua) recorrido = recorridos.filter(function (r) { return !r.tarea; })[0];
+        if (!recorrido || (continua && !recorrido.tarea)) return;
         var origen = document.activeElement;
         if (!recorrido.tarea) {
             iniciarPantalla(recorrido, origen);

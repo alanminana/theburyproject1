@@ -10,7 +10,7 @@ Documentación para el usuario final dentro del ERP: una guía por tarea, escrit
 
 Registro del trabajo, que se actualiza en cada corrida:
 
-- `docs/ui/ayuda/manual-usuario/cobertura.md`: matriz `| Funcionalidad | Artículo | Recorrido | Verificado | Pendiente |` por módulo, con el motivo de cada tarea sin recorrido;
+- `docs/ui/ayuda/manual-usuario/cobertura.md`: matriz `| Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |` por módulo, con el motivo de cada tarea sin recorrido;
 - `docs/ui/ayuda/manual-usuario/bitacora.md`: qué se hizo, con PR, commits y decisiones;
 - `docs/ui/ayuda/manual-usuario/usabilidad.md`: problemas de la pantalla encontrados al escribir. Se informan aparte y no se corrigen dentro de la tarea de ayuda.
 
