@@ -177,6 +177,13 @@
      */
     function iniciarTarea(recorrido, desde, origen) {
         var total = recorrido.pasos.length;
+        // «N de M» cuenta solo los pasos obligatorios: uno opcional que no está no deja un salto en la cuenta, y el que está se muestra sin número.
+        var contados = recorrido.pasos.filter(function (p) { return !p.opcional; }).length;
+        var numero = function (indice) {
+            var n = 0;
+            for (var k = 0; k <= indice; k++) if (!recorrido.pasos[k].opcional) n++;
+            return n;
+        };
         var pasos = [];
         var navegando = false;
         var faltante = null;
@@ -198,8 +205,9 @@
                 var otraPagina = indice + 1 < total && (!recorrido.pasos[indice + 1].aqui || !!paso.navega);
                 var popover = {
                     title: escapar(paso.titulo),
-                    progressText: (indice + 1) + ' de ' + total
+                    progressText: numero(indice) + ' de ' + contados
                 };
+                if (paso.opcional) popover.showProgress = false;
                 var step = {
                     // Se resuelve al mostrar el paso, así toma la fila que quedó a la vista después de buscar.
                     element: function () { return buscarVisible(paso.ancla); },
@@ -275,6 +283,16 @@
         arrancar(config);
     }
 
+    /** El enlace lleva a esta misma página: la marca aria-current="page" o su dirección es la de ahora. */
+    function esPaginaActual(elemento) {
+        var enlace = (elemento.closest && elemento.closest('a[href]')) || elemento;
+        if (enlace.getAttribute('aria-current') === 'page') return true;
+        var href = enlace.getAttribute('href');
+        if (!href) return false;
+        var destino = new URL(href, window.location.href);
+        return destino.pathname === window.location.pathname && destino.search === window.location.search;
+    }
+
     function inicioEnEstaPagina(recorrido) {
         var pasos = recorrido.pasos;
         var candidatos = [];
@@ -282,8 +300,11 @@
             if (pasos[i].aqui && (candidatos.length === 0 || (pasos[i - 1] && pasos[i - 1].navega))) candidatos.push(i);
         }
         if (candidatos.length === 0) return -1;
+        // Se empieza más adelante solo si el usuario ya está en esa página: se ve el elemento de su paso y el enlace que lleva a ella no está
+        // o es esta página. En una lista con pestañas, el botón de una fila se ve también en «Todos», donde hay que empezar por la pestaña.
         for (var j = candidatos.length - 1; j > 0; j--) {
-            if (buscarVisible(pasos[candidatos[j]].ancla)) return candidatos[j];
+            var enlace = buscarVisible(pasos[candidatos[j] - 1].ancla);
+            if (buscarVisible(pasos[candidatos[j]].ancla) && (!enlace || esPaginaActual(enlace))) return candidatos[j];
         }
         return candidatos[0];
     }
