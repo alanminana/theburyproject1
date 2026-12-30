@@ -145,6 +145,9 @@
 
             @if (aperturasMostradas.Any())
             {
+                @* Ayuda: los recorridos dicen «Ver turno en la tarjeta de tu caja» y señalan la primera con el ancla; quien ve todas las
+                   cajas (administración) y tiene un turno propio la encuentra primero en la suya. *@
+                var hayTurnoPropio = aperturasMostradas.Any(a => a.UsuarioApertura == currentUser);
                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
                     @foreach (var apertura in aperturasMostradas)
                     {
@@ -195,10 +198,19 @@
                             @if (esAdmin || esPropietario)
                             {
                                 <div class="mt-4 flex flex-wrap gap-2">
-                                    <a asp-action="DetallesApertura" asp-route-id="@apertura.Id" data-ayuda-ancla="caja-ver-turno"
-                                       class="btn btn-soft btn-sm no-underline">
-                                        <span class="material-symbols-outlined">visibility</span>Ver turno
-                                    </a>
+                                    @if (esPropietario || !hayTurnoPropio)
+                                    {
+                                        <a asp-action="DetallesApertura" asp-route-id="@apertura.Id" data-ayuda-ancla="caja-ver-turno"
+                                           class="btn btn-soft btn-sm no-underline">
+                                            <span class="material-symbols-outlined">visibility</span>Ver turno
+                                        </a>
+                                    }
+                                    else
+                                    {
+                                        <a asp-action="DetallesApertura" asp-route-id="@apertura.Id" class="btn btn-soft btn-sm no-underline">
+                                            <span class="material-symbols-outlined">visibility</span>Ver turno
+                                        </a>
+                                    }
                                     @if (!esVencida && puedeMover)
                                     {
                                         <a asp-action="RegistrarMovimiento" asp-route-aperturaId="@apertura.Id" data-ayuda-ancla="caja-movimiento"

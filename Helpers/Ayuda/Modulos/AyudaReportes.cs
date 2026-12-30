@@ -83,7 +83,7 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Exportar Excel»: baja la lista con los filtros que están aplicados. El recorrido termina acá.")
                 ],
                 PermisosTarea: [ReportesExportar]),
-            new("reportes-umbrales", "Cambiar los umbrales de margen", Introduccion, Margenes, [ReportesVer],
+            new("reportes-umbrales", "Ver los umbrales de margen", Introduccion, Margenes, [ReportesVer],
                 ["Views/Reporte/Margenes_tw.cshtml", "Views/ConfiguracionRentabilidad/Index_tw.cshtml"],
                 [
                     new(Ancla("umbrales"), "Umbrales", "Tocá «Configurar umbrales», arriba a la derecha.", AccionPaso.Tocar),
