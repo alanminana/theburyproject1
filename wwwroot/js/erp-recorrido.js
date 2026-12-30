@@ -5,6 +5,8 @@
      el usuario toca lo señalado (abrir una ventana, una pestaña, un enlace); en uno «completar» el usuario escribe o elige y sigue con
      «Siguiente». Espera lo que aparece después, como una ventana que llega del servidor; si un paso obligatorio no aparece, avisa y
      termina. Si el recorrido pasa a otra página, guarda el paso en sessionStorage (10 minutos) y sigue al cargar esa página.
+     Si lo que hay que tocar está en varias filas de una lista, resalta la lista y deja elegir cualquiera de esas filas; si después falta
+     algo, el aviso dice que puede ser lo elegido y que se pruebe con otra.
    Ninguno completa campos ni envía formularios: el envío queda bloqueado mientras dura. Esc termina solo el recorrido: los <dialog> no se
    cierran y las ventanas propias de cada módulo miran html[data-erp-recorrido] para no cerrarse.
    Se inicia con el evento erp-recorrido:iniciar (botones data-erp-recorrido-iniciar, en erp-ayuda.js) o con ?recorrido=<clave>. */
@@ -33,6 +35,9 @@
     var raiz = document.documentElement;
     var reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var activo = null;
+    var MARCA_OPCION = 'data-erp-recorrido-opcion';
+    // Paso «tocar» que deja elegir entre varias filas: { contenedor, opciones }. Solo uno a la vez, el del paso que se muestra.
+    var eleccion = null;
 
     function escapar(texto) {
         return window.TheBury && typeof window.TheBury.escapeHtml === 'function'
@@ -42,8 +47,18 @@
             });
     }
 
+    // Dentro de un <details> cerrado (fuera de su <summary>): no se pinta, pero conserva sus cajas, así que getClientRects() lo daba por
+    // visible y el recorrido señalaba un formulario plegado. El <details> cerrado y su <summary> sí se ven.
+    function plegado(el) {
+        for (var d = el.parentElement && el.parentElement.closest('details:not([open])'); d; d = d.parentElement && d.parentElement.closest('details:not([open])')) {
+            var resumen = d.querySelector(':scope > summary');
+            if (!resumen || !resumen.contains(el)) return true;
+        }
+        return false;
+    }
+
     function visible(el) {
-        if (!el || el.closest('[hidden], [inert]')) return false;
+        if (!el || el.closest('[hidden], [inert]') || plegado(el)) return false;
         var estilo = getComputedStyle(el);
         return el.getClientRects().length > 0 && estilo.visibility !== 'hidden';
     }
@@ -70,6 +85,64 @@
         return null;
     }
 
+    function buscarTodasVisibles(ancla) {
+        var todos;
+        try {
+            todos = document.querySelectorAll(ancla);
+        } catch (e) {
+            return [];
+        }
+        return Array.prototype.filter.call(todos, visible);
+    }
+
+    var FILA = 'tr, li, article, [role="row"]';
+
+    /**
+     * Lo que hay que tocar está en varias filas de una lista (Ver, Editar, Anular…): el bloque que las contiene a todas, para resaltarlo y dejar
+     * elegir la fila. Solo si cada una está en su propia fila y el bloque no es la página entera; si no, se señala la primera, como siempre.
+     */
+    function contenedorDeFilas(opciones) {
+        if (opciones.length < 2) return null;
+        var filas = opciones.map(function (o) { return o.closest(FILA); });
+        if (filas.some(function (f, i) { return !f || filas.indexOf(f) !== i; })) return null;
+        var c = filas[0].parentElement;
+        while (c && !filas.every(function (f) { return c.contains(f); })) c = c.parentElement;
+        if (!c || c === document.body || c === raiz || c.matches('main, [role="main"]')) return null;
+        return c;
+    }
+
+    function limpiarEleccion() {
+        if (!eleccion) return;
+        eleccion.opciones.forEach(function (o) { o.removeAttribute(MARCA_OPCION); });
+        eleccion = null;
+    }
+
+    /** El elemento de un paso «tocar»: la lista, si deja elegir entre varias filas; si no, la primera coincidencia que se ve. */
+    function elementoParaTocar(ancla) {
+        var opciones = buscarTodasVisibles(ancla);
+        var contenedor = contenedorDeFilas(opciones);
+        // Driver.js vuelve a pedir el elemento mientras el paso está a la vista: si nada cambió, las marcas quedan como están.
+        if (eleccion && eleccion.contenedor === contenedor && eleccion.opciones.length === opciones.length
+            && eleccion.opciones.every(function (o, i) { return o === opciones[i]; })) return contenedor;
+        limpiarEleccion();
+        if (!contenedor) return opciones[0] || null;
+        opciones.forEach(function (o) { o.setAttribute(MARCA_OPCION, ''); });
+        eleccion = { contenedor: contenedor, opciones: opciones };
+        return contenedor;
+    }
+
+    function esOpcion(objetivo) {
+        return !!(eleccion && objetivo && eleccion.opciones.some(function (o) { return o.contains(objetivo); }));
+    }
+
+    // Mientras se elige una fila, la lista resaltada solo acepta tocar una de las filas marcadas: los demás botones de la lista (Eliminar,
+    // otra acción) no reaccionan, como el resto de la pantalla debajo del velo.
+    document.addEventListener('click', function (e) {
+        if (!eleccion || !eleccion.contenedor.contains(e.target) || esOpcion(e.target)) return;
+        e.preventDefault();
+        e.stopPropagation();
+    }, true);
+
     function bloquearEnvio(e) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -95,9 +168,10 @@
         return guardado && Date.now() - guardado.cuando < VIGENCIA_MS ? guardado : null;
     }
 
-    function guardar(clave, paso) {
+    /** eligio: el paso anterior dejó elegir una fila; si en la página siguiente falta algo, el aviso lo dice. */
+    function guardar(clave, paso, eligio) {
         try {
-            sessionStorage.setItem(GUARDADO, JSON.stringify({ clave: clave, paso: paso, cuando: Date.now() }));
+            sessionStorage.setItem(GUARDADO, JSON.stringify({ clave: clave, paso: paso, eligio: !!eligio, cuando: Date.now() }));
         } catch (e) { /* sin almacenamiento el recorrido no sigue en la otra página */ }
     }
 
@@ -126,8 +200,20 @@
                 popover.wrapper.setAttribute('aria-describedby', 'driver-popover-description');
                 popover.closeButton.innerHTML = '<span class="material-symbols-outlined" aria-hidden="true">close</span>';
                 popover.closeButton.setAttribute('aria-label', 'Cerrar el recorrido');
+                // Paso que deja elegir una fila: se dice debajo de la instrucción. El globo se reusa entre pasos: la nota se saca y se vuelve a
+                // poner solo si este paso deja elegir.
+                var previa = popover.wrapper.querySelector('.erp-recorrido__eleccion');
+                if (previa) previa.remove();
+                var instruccion = eleccion && popover.wrapper.querySelector('.driver-popover-instruction');
+                if (instruccion) {
+                    var nota = document.createElement('p');
+                    nota.className = 'erp-recorrido__eleccion';
+                    nota.textContent = 'Si hay varias, elegí la que necesitás: las que se pueden tocar tienen un borde punteado.';
+                    instruccion.insertAdjacentElement('afterend', nota);
+                }
             },
             onDestroyed: function () {
+                limpiarEleccion();
                 document.removeEventListener('submit', bloquearEnvio, true);
                 raiz.removeAttribute('data-erp-recorrido');
                 activo = null;
@@ -172,9 +258,13 @@
      * Globo final cuando falta un elemento: dice qué no se encontró y ofrece la guía escrita. Si el recorrido trabaja sobre algo ya cargado
      * (requisito), lo nombra primero y ofrece el recorrido que lo crea: en una pantalla sin datos es la causa más probable.
      */
-    function avisarFaltante(recorrido, paso, origen) {
+    function avisarFaltante(recorrido, paso, origen, eligio) {
         var texto = 'No encuentro «' + escapar(paso.titulo) + '» en esta pantalla. ';
-        if (recorrido.requisito) {
+        if (eligio) {
+            // Con datos, lo más probable: lo elegido en la lista no está en el estado que hace falta.
+            texto += recorrido.requisito ? 'Para esto tiene que haber ' + escapar(recorrido.requisito.que) + '. ' : '';
+            texto += 'Puede que lo que elegiste en la lista no esté en ese estado: volvé atrás y probá con otro de la lista. El recorrido termina acá.';
+        } else if (recorrido.requisito) {
             texto += 'Para esto tiene que haber ' + escapar(recorrido.requisito.que) + '. Si todavía no hay, empezá por ahí. Si ya hay, puede '
                 + 'que tu usuario no tenga permiso para esto o que la pantalla esté en otro estado. El recorrido termina acá.';
         } else {
@@ -211,7 +301,7 @@
      * Arma los pasos de Driver.js de esta página, desde el paso global «desde» mientras sigan en esta pantalla. El elemento de cada paso se
      * busca al llegar a él (puede aparecer después de tocar algo, como una ventana que llega del servidor).
      */
-    function iniciarTarea(recorrido, desde, origen) {
+    function iniciarTarea(recorrido, desde, origen, eligioAntes) {
         var total = recorrido.pasos.length;
         // «N de M» cuenta solo los pasos obligatorios: uno opcional que no está no deja un salto en la cuenta, y el que está se muestra sin número.
         var contados = recorrido.pasos.filter(function (p) { return !p.opcional; }).length;
@@ -223,6 +313,8 @@
         var pasos = [];
         var navegando = false;
         var faltante = null;
+        // Se eligió una fila en un paso anterior (en la página anterior o en esta).
+        var eligio = !!eligioAntes;
 
         if (desde === 0) {
             pasos.push({
@@ -246,7 +338,11 @@
                 if (paso.opcional) popover.showProgress = false;
                 var step = {
                     // Se resuelve al mostrar el paso, así toma la fila que quedó a la vista después de buscar.
-                    element: function () { return buscarVisible(paso.ancla); },
+                    element: function () {
+                        if (paso.accion === 'tocar') return elementoParaTocar(paso.ancla);
+                        limpiarEleccion();
+                        return buscarVisible(paso.ancla);
+                    },
                     ancla: paso.ancla,
                     popover: popover,
                     waitForElement: paso.opcional ? 0 : ESPERA_MS,
@@ -260,7 +356,16 @@
                     // botón apagado que se ve igual que uno activo confunde.
                     popover.instruction = escapar(paso.texto);
                     popover.showButtons = pasos.length === 0 ? ['close'] : ['previous', 'close'];
-                    step.advanceOn = 'click';
+                    // En una lista que deja elegir, avanza solo con una fila marcada (los demás toques ya no llegan).
+                    step.advanceOn = {
+                        event: 'click',
+                        when: function (elemento, s, extra) {
+                            if (!eleccion || eleccion.contenedor !== elemento) return true;
+                            var ok = esOpcion(extra && extra.event && extra.event.target);
+                            if (ok) eligio = true;
+                            return ok;
+                        }
+                    };
                     step.disableActiveInteraction = false;
                 } else {
                     popover.description = escapar(paso.texto);
@@ -271,7 +376,7 @@
                     // Al tocar el enlace, el navegador cambia de página: se guarda el paso siguiente y el recorrido sigue allá.
                     popover.onNextClick = function () {
                         navegando = true;
-                        guardar(recorrido.clave, indice + 1);
+                        guardar(recorrido.clave, indice + 1, eligio);
                         if (activo) activo.destroy();
                     };
                 }
@@ -309,7 +414,7 @@
                 if (navegando) return false;
                 if (faltante) {
                     var paso = recorrido.pasos.filter(function (p) { return p.ancla === faltante.ancla; })[0];
-                    if (paso) avisarFaltante(recorrido, paso, origen);
+                    if (paso) avisarFaltante(recorrido, paso, origen, eligio);
                     return false;
                 }
                 return true;
@@ -345,7 +450,7 @@
         return candidatos[0];
     }
 
-    function iniciar(clave, desde) {
+    function iniciar(clave, desde, eligio) {
         if (activo && activo.isActive()) return;
         var continua = typeof desde === 'number';
         var recorrido = recorridos.filter(function (r) { return r.clave === clave; })[0];
@@ -361,7 +466,7 @@
         // páginas (pestañas) y el usuario ya está en la de más adelante, se empieza ahí: el paso que sigue a un enlace cuyo elemento está.
         if (typeof desde !== 'number') desde = inicioEnEstaPagina(recorrido);
         if (desde < 0 || desde >= recorrido.pasos.length || !recorrido.pasos[desde].aqui) return;
-        iniciarTarea(recorrido, desde, origen);
+        iniciarTarea(recorrido, desde, origen, eligio);
     }
 
     // Con el cursor en un campo, Driver deja las teclas para el campo (las flechas mueven el cursor). Esc igual cierra el recorrido: las
@@ -403,6 +508,6 @@
     } else {
         // Un recorrido de tarea que viene de la página anterior sigue en el paso guardado, si es de esta pantalla.
         var guardado = leerGuardado();
-        if (guardado) despuesDeCargar(function () { iniciar(guardado.clave, guardado.paso); });
+        if (guardado) despuesDeCargar(function () { iniciar(guardado.clave, guardado.paso, guardado.eligio); });
     }
 })();
