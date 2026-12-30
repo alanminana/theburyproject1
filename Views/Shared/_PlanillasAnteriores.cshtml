@@ -75,7 +75,7 @@
 
 @if (Model.Lotes.Count > 0 && Model.EnVentana)
 {
-    <details class="erp-seccion planillas-ultimas">
+    <details class="erp-seccion planillas-ultimas" data-ayuda-ancla="planillas-anteriores">
         <summary id="@Model.Id">Tus últimas planillas <span class="erp-seccion__resumen">@Model.Lotes.Count</span></summary>
         <ul class="erp-seccion__cuerpo planillas-ultimas__lista" aria-labelledby="@Model.Id">
             @foreach (var l in Model.Lotes)
@@ -92,7 +92,7 @@
                         <span class="planillas-ultimas__detalle">@(deAntes)@(cuando.ToString("dd/MM/yyyy HH:mm")) · @Resultado(l)</span>
                     </div>
                     <span class="@clase">@texto</span>
-                    <a class="btn-erp-ghost btn-erp-sm" asp-controller="@Model.Controlador" asp-action="@(alta ? Model.AccionAlta : Model.Accion)" asp-route-id="@l.Id"
+                    <a class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="planillas-anterior-ver" asp-controller="@Model.Controlador" asp-action="@(alta ? Model.AccionAlta : Model.Accion)" asp-route-id="@l.Id"
                        aria-label="Ver la planilla del @cuando.ToString("dd/MM/yyyy HH:mm")">Ver</a>
                 </li>
             }

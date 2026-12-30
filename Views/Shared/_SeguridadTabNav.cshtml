@@ -15,11 +15,11 @@
     }
     @if (canRoles)
     {
-        <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="roles" class="seg-tab"
+        <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="roles" class="seg-tab" data-ayuda-ancla="seguridad-tab-roles"
            aria-current="@(activeTab == "roles" ? "page" : null)">Roles</a>
-        <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="permisos-rol" class="seg-tab"
+        <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="permisos-rol" class="seg-tab" data-ayuda-ancla="seguridad-tab-permisos-rol"
            aria-current="@(activeTab == "permisos-rol" ? "page" : null)">Permisos de Rol</a>
-        <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="auditoria" class="seg-tab"
+        <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="auditoria" class="seg-tab" data-ayuda-ancla="seguridad-tab-auditoria"
            aria-current="@(activeTab == "auditoria" ? "page" : null)">Auditoría</a>
     }
 </nav>

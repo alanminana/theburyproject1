@@ -180,14 +180,14 @@
                     <form asp-action="Aplicar" asp-route-id="@lote.Id" method="post" data-prevent-double-submit
                           data-confirm-tone="primary" data-confirm-title="Aplicar la planilla" data-confirm-label="Aplicar"
                           data-confirm="@confirmar">
-                        <button type="submit" class="btn-erp-primary">
+                        <button type="submit" class="btn-erp-primary" data-ayuda-ancla="planillas-aplicar">
                             <span class="material-symbols-outlined" aria-hidden="true">check</span>
                             Aplicar la planilla
                         </button>
                     </form>
                 }
                 <form asp-action="Descartar" asp-route-id="@lote.Id" method="post" data-prevent-double-submit>
-                    <button type="submit" class="btn-erp-ghost">Descartar la planilla</button>
+                    <button type="submit" class="btn-erp-ghost" data-ayuda-ancla="planillas-descartar">Descartar la planilla</button>
                 </form>
             </div>
         }

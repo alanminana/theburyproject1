@@ -157,6 +157,22 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PasoRecorrido AbrirPlanillas = new("[data-ayuda-ancla=\"planillas-menu\"]", "Importar / Exportar",
             "Tocá «Importar / Exportar». El menú muestra solo lo que tu rol puede hacer en este listado.", AccionPaso.Tocar);
 
+        // Una planilla ya subida se abre desde «Tus últimas planillas», en la misma ventana de «Importar planilla…». Los pasos van también en la
+        // página de la planilla (Planillas/Lote): no nombran sus botones de aplicar y deshacer, que esa página muestra solo con permiso.
+        private static readonly PantallaAyuda PlanillaSubida = new("Planillas", "Lote");
+        private static readonly PermisoAyuda[] PuedeSubirClientes = [new("clientes", "importar"), new("clientes", "create", "update")];
+        private static readonly string[] VistasPlanillaSubida =
+            ["Views/Shared/Components/PlanillasMenu/Default.cshtml", "Views/Shared/_PlanillasAnteriores.cshtml",
+             "Views/Planillas/LotePlanilla.cshtml", "Views/Planillas/_DeshacerPlanilla.cshtml"];
+        private static PasoRecorrido[] AbrirPlanillaSubida(string cual) =>
+        [
+            AbrirPlanillas,
+            new("[data-ayuda-ancla=\"planillas-importar\"]", "Importar planilla", "Tocá «Importar planilla…».", AccionPaso.Tocar),
+            new("[data-ayuda-ancla=\"planillas-anteriores\"]", "Tus últimas planillas",
+                "Abajo de la ventana, tocá «Tus últimas planillas». Están las que subiste vos, la más nueva primero.", AccionPaso.Tocar),
+            new("[data-ayuda-ancla=\"planillas-anterior-ver\"]", "Ver", $"Tocá «Ver» en {cual}.", AccionPaso.Tocar),
+        ];
+
         public static readonly IReadOnlyList<ModuloAyuda> Modulos =
         [
             new(ModuloGeneral, "Para empezar", "flag",
@@ -254,7 +270,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-ayuda-ancla=\"planillas-importar-subir\"]", "Subir y revisar",
                         "Tocá «Subir y revisar»: todavía no cambia nada. Vas a ver qué pasa con cada fila antes de tocar «Aplicar la planilla». El recorrido termina acá.")
                 ],
-                PermisosTarea: [new("clientes", "importar"), new("clientes", "create", "update")]),
+                PermisosTarea: PuedeSubirClientes),
             new("planillas-exportar", "Exportar un listado", IntroduccionTarea, ListadoClientes, [ClientesVer],
                 ["Views/Shared/Components/PlanillasMenu/Default.cshtml"],
                 [
@@ -294,6 +310,30 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Subir y revisar»: antes de cargar nada ves la diferencia de cada producto. El recorrido termina acá.")
                 ],
                 PermisosTarea: [new("movimientos", "view"), new("movimientos", "create")]),
+            new("planillas-aplicar", "Aplicar una planilla que subiste", IntroduccionTarea, ListadoClientes, [ClientesVer], VistasPlanillaSubida,
+                [
+                    .. AbrirPlanillaSubida("la planilla que revisaste y todavía no aplicaste"),
+                    new("[data-ayuda-ancla=\"planillas-aplicar\"]", "Aplicar",
+                        "Revisá lo que se va a crear y cambiar. Este botón pide confirmar con «Aplicar», y recién ahí cambian los datos. El recorrido termina acá: lo confirmás vos.",
+                        Pantalla: PlanillaSubida)
+                ],
+                PermisosTarea: PuedeSubirClientes),
+            new("planillas-descartar", "Descartar una planilla que subiste", IntroduccionTarea, ListadoClientes, [ClientesVer], VistasPlanillaSubida,
+                [
+                    .. AbrirPlanillaSubida("la planilla que no querés aplicar"),
+                    new("[data-ayuda-ancla=\"planillas-descartar\"]", "Descartar la planilla",
+                        "«Descartar la planilla» la deja sin usar, en el acto: no crea ni cambia nada. El recorrido termina acá: lo tocás vos.",
+                        Pantalla: PlanillaSubida)
+                ],
+                PermisosTarea: PuedeSubirClientes),
+            new("planillas-deshacer", "Deshacer una planilla aplicada", IntroduccionTarea, ListadoClientes, [ClientesVer], VistasPlanillaSubida,
+                [
+                    .. AbrirPlanillaSubida("la planilla que aplicaste"),
+                    new("[data-ayuda-ancla=\"planillas-deshacer\"]", "Deshacer",
+                        "Este botón vuelve todo atrás o nada: lo que cambió vuelve a como estaba y lo que creó se da de baja. Pide confirmar con «Deshacer». Debajo dice qué lo puede impedir. El recorrido termina acá: lo confirmás vos.",
+                        Pantalla: PlanillaSubida)
+                ],
+                PermisosTarea: PuedeSubirClientes),
             .. AyudaVentas.Recorridos,
             .. AyudaMoneda.Recorridos,
             .. AyudaInventario.Recorridos,
@@ -323,8 +363,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 OtrosRecorridos: ["ayuda-pedir", "ayuda-imprimir-manual", "ayuda-si-no-ves-algo", "cuenta-cerrar-sesion"]),
             // Común a los cinco listados con «Importar / Exportar» (Clientes, Proveedores y, en Inventario, Productos, Categorías y Marcas). Es
             // del módulo general pero pide permisos: la ve quien puede usar el menú en algún listado. El parcial muestra solo lo que el usuario
-            // puede hacer, como el «?» del menú. Un recorrido por cada opción del menú; aplicar, descartar y deshacer una planilla ya subida
-            // no tienen: se llega desde «Tus últimas planillas», sin ancla (cobertura.md, sección 1).
+            // puede hacer, como el «?» del menú. Un recorrido por cada opción del menú, y aplicar, descartar o deshacer una planilla ya
+            // subida desde «Tus últimas planillas» (en Clientes).
             new("planillas-importar-exportar", ModuloGeneral, "Importar y exportar con una planilla",
                 "Bajar un listado a Excel o CSV, o subir una planilla para crear o cambiar muchos registros, precios o el stock contado de una vez.",
                 ["planilla", "planillas", "excel", "csv", "importar", "exportar", "subir planilla", "descargar", "carga masiva", "muchos a la vez",
@@ -338,7 +378,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 ["Views/Shared/Components/PlanillasMenu/Default.cshtml", "Views/Shared/Components/PlanillasMenu/_Ayuda.cshtml",
                  "Views/Shared/_PlanillaPasos.cshtml", "Views/Planillas/LotePlanilla.cshtml", "Views/Planillas/LotePrecios.cshtml",
                  "Views/Planillas/LoteStock.cshtml", "Services/Planillas/PlanillasUi.cs"],
-                OtrosRecorridos: ["planillas-exportar", "planillas-columnas", "planillas-precios", "planillas-stock"]),
+                OtrosRecorridos: ["planillas-exportar", "planillas-columnas", "planillas-precios", "planillas-stock", "planillas-aplicar",
+                    "planillas-descartar", "planillas-deshacer"]),
             .. AyudaVentas.Guias,
             .. AyudaMoneda.Guias,
             .. AyudaProveedores.Guias,
