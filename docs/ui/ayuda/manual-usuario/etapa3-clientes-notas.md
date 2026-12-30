@@ -17,7 +17,7 @@ Al aplicar el rediseño de Clientes, correr `/manual-usuario actualizar clientes
   contrato (las trabaja otra tarea).
 - Anclas nuevas (`data-ayuda-ancla`, solo el atributo): `clientes-credito-detalle` (`Views/Credito/_PanelClientePartial.cshtml:147`,
   «Ver detalle del crédito»), `clientes-pagar-cuota` (`Views/Credito/Details_tw.cshtml:165`, «Pagar cuota»), `clientes-pago-vista-previa`
-  (`Views/Credito/PagarCuota_tw.cshtml:241`, «Vista previa del pago») y `clientes-promesa-guardar` (`Views/Mora/FichaCliente.cshtml:632`,
+  (`Views/Credito/PagarCuota_tw.cshtml:241`, «Vista previa del pago»), `clientes-pago-datos` (`Views/Credito/PagarCuota_tw.cshtml:180`, agregada en la QA) y `clientes-promesa-guardar` (`Views/Mora/FichaCliente.cshtml:632`,
   «Guardar promesa»). Los demás pasos usan ids y `data-*` que ya existían.
 - `AyudaCatalogoTests`: una línea `InlineData` más en `ElDialogoDeUnaPantalla_MuestraLasGuiasDeSuModulo_SinTextoPropio` para el diálogo
   nuevo. Si otra tanda agrega la suya en el mismo lugar, el conflicto es de una línea.
@@ -67,10 +67,12 @@ señalando el botón de guardar sin tocarlo. Ningún paso «Tocar» cae en un bo
 
 1. Completar `[data-credito-user-toggle]`: abrí la tarjeta del cliente (si no está a la vista, cerrá el recorrido y buscalo: «Buscar» es un
    formulario GET y el recorrido bloquea los envíos).
-2. Tocar `clientes-credito-detalle`: «Ver detalle del crédito».
-3. Tocar `clientes-pagar-cuota` (pantalla `Credito/Details`): «Pagar cuota».
-4. Completar `[data-pago-monto]` (pantalla `Credito/PagarCuota`), con la mención de «Pagar total».
-5. Completar `[data-pago-medio]`.
+2. Tocar `[data-credito-credit-toggle]`: el crédito, que despliega sus cuotas. Agregado en la QA de la tanda: el enlace del paso 3 está en
+   un `<template>` que se copia al abrir el crédito, así que sin este paso el recorrido no lo encontraba.
+3. Tocar `clientes-credito-detalle`: «Ver detalle del crédito».
+4. Tocar `clientes-pagar-cuota` (pantalla `Credito/Details`): «Pagar cuota».
+5. Completar `clientes-pago-datos` (pantalla `Credito/PagarCuota`, la sección de los datos del pago): monto, con la mención de «Pagar
+   total», y medio de pago en un solo paso, para no pasar de siete.
 6. Mirar `clientes-pago-vista-previa`.
 7. Mirar `[data-pago-confirmar]`: «Confirmar pago», con la caja abierta; termina acá.
 

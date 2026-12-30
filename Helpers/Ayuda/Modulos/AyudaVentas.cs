@@ -79,7 +79,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 ["Views/Venta/_VentasResultados.cshtml", "Views/Venta/_VentaFila.cshtml", "Views/Venta/Details_tw.cshtml",
                  "Views/Venta/_VentaWizardForm.cshtml"],
                 [
-                    new(Ancla("venta-filtros"), "Las ventas por confirmar",
+                    new("[data-ayuda-por-confirmar]", "Las ventas por confirmar",
                         "Tocá «Por confirmar»: son las ventas guardadas que todavía no se cobraron.", AccionPaso.Tocar, Navega: true),
                     new(Ancla("venta-ver"), "Abrí la venta",
                         "Tocá «Ver» en la venta que querés completar.", AccionPaso.Tocar),

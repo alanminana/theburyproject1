@@ -62,7 +62,7 @@
             @foreach (var r in rapidos)
             {
                 <a href="@Enlace(("Vista", r.Vista == VistaVentas.Todas ? null : r.Vista.ToString()), ("OrderBy", null), ("OrderDirection", null))"
-                   aria-current="@(r.Vista == filtro.Vista ? "true" : null)">
+                   aria-current="@(r.Vista == filtro.Vista ? "true" : null)" data-ayuda-por-confirmar="@(r.Vista == VistaVentas.PorConfirmar)">
                     @r.Texto <span class="erp-filtros-rapidos__cantidad">@r.Cantidad</span>
                 </a>
             }
