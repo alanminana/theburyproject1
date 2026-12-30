@@ -51,21 +51,41 @@ public class AyudaCatalogoTests
             Assert.True(!GuiasGeneralesConPermisos.Contains(guia.Clave) || guia.Modulo == CatalogoAyuda.ModuloGeneral,
                 $"{guia.Clave}: la excepción es solo para guías generales");
             Assert.NotEmpty(guia.Pantallas);
-            Assert.True(guia.Recorrido is null || CatalogoAyuda.Recorrido(guia.Recorrido) is not null, $"{guia.Clave}: recorrido inexistente");
+            Assert.All(guia.TodosLosRecorridos, r => Assert.True(CatalogoAyuda.Recorrido(r) is not null, $"{guia.Clave}: recorrido inexistente {r}"));
         }
     }
 
     [Fact]
-    public void CadaRecorrido_PerteneceAUnaGuia()
+    public void CadaRecorrido_PerteneceAUnaSolaGuia()
     {
-        Assert.All(CatalogoAyuda.Recorridos, r => Assert.Contains(CatalogoAyuda.Guias, g => g.Recorrido == r.Clave));
+        // Una sola: el aviso «No encuentro…» del recorrido ofrece su guía, y cada función del manual tiene su recorrido en su guía.
+        Assert.All(CatalogoAyuda.Recorridos, r =>
+            Assert.True(CatalogoAyuda.Guias.Count(g => g.TodosLosRecorridos.Contains(r.Clave)) == 1, $"{r.Clave}: debe estar en una sola guía"));
+        Assert.All(CatalogoAyuda.Guias, g => Assert.Equal(g.TodosLosRecorridos.Count, g.TodosLosRecorridos.Distinct().Count()));
+    }
+
+    [Fact]
+    public void UnaGuia_OfreceSoloLosRecorridosQueElUsuarioPuedeHacer()
+    {
+        // Una guía con varios recorridos: cada uno se ofrece según sus propios permisos de pantalla y de tarea.
+        var guia = CatalogoAyuda.Guias.First(g => g.TodosLosRecorridos.Select(CatalogoAyuda.Recorrido).Any(r => r?.PermisosTarea is { Count: > 0 }));
+        var conTarea = guia.TodosLosRecorridos.Select(CatalogoAyuda.Recorrido).First(r => r?.PermisosTarea is { Count: > 0 })!;
+        var pantalla = conTarea.PermisosPantalla.Select(p => p.Clave);
+        var deGuia = guia.Permisos.Select(p => p.Clave).Take(1);
+        var sinTarea = Usuario([.. pantalla, .. deGuia]);
+        var conPermiso = Usuario([.. pantalla, .. deGuia, conTarea.PermisosTarea![0].Clave]);
+        Assert.DoesNotContain(conTarea, CatalogoAyuda.RecorridosDe(sinTarea, guia));
+        Assert.Contains(conTarea, CatalogoAyuda.RecorridosDe(conPermiso, guia));
     }
 
     [Fact]
     public void CadaPermiso_ExisteEnElCatalogoDePermisos()
     {
         var catalogo = PermisosDelSeeder();
-        var permisos = CatalogoAyuda.Guias.SelectMany(g => g.Permisos).Concat(CatalogoAyuda.Recorridos.SelectMany(r => r.PermisosPantalla)).Distinct();
+        var permisos = CatalogoAyuda.Guias.SelectMany(g => g.Permisos)
+            .Concat(CatalogoAyuda.Recorridos.SelectMany(r => r.PermisosPantalla))
+            .Concat(CatalogoAyuda.Recorridos.SelectMany(r => r.PermisosTarea ?? []))
+            .Distinct();
         Assert.All(permisos, p => Assert.True(catalogo.Contains(p.Clave), $"El permiso {p.Clave} no está en RolesPermisosSeeder"));
     }
 
@@ -80,6 +100,23 @@ public class AyudaCatalogoTests
             Assert.True(controller is not null, $"No existe {pantalla.Controlador}Controller");
             Assert.True(controller!.GetMethods(BindingFlags.Public | BindingFlags.Instance).Any(m => m.Name == pantalla.Accion),
                 $"No existe la acción {pantalla.Controlador}.{pantalla.Accion}");
+        }
+    }
+
+    [Fact]
+    public void CadaRecorrido_EmpiezaEnUnaPantallaQueSeAbreSinId()
+    {
+        // El centro de ayuda abre la pantalla del recorrido sin parámetros de ruta: si la tarea vive en una ficha, el recorrido empieza en
+        // el listado y la abre con un paso «Tocar».
+        foreach (var recorrido in CatalogoAyuda.Recorridos)
+        {
+            var controller = typeof(PermisoRequeridoAttribute).Assembly.GetTypes().Single(t => t.Name == recorrido.Pantalla.Controlador + "Controller");
+            var accion = controller.GetMethods(BindingFlags.Public | BindingFlags.Instance)
+                .First(m => m.Name == recorrido.Pantalla.Accion && m.GetCustomAttribute<HttpPostAttribute>() is null);
+            var obligatorios = accion.GetParameters()
+                .Where(p => !p.HasDefaultValue && p.ParameterType.IsValueType && Nullable.GetUnderlyingType(p.ParameterType) is null)
+                .Select(p => p.Name);
+            Assert.True(!obligatorios.Any(), $"{recorrido.Clave}: {recorrido.Pantalla.Controlador}.{recorrido.Pantalla.Accion} pide {string.Join(", ", obligatorios)}");
         }
     }
 

@@ -179,6 +179,9 @@ button.ayuda-resultado { width: 100%; font: inherit; text-align: start; cursor: 
 .ayuda-tarea__titulo:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
 /* «Mostrame cómo hacerlo»: el recorrido de la tarea, arriba de los pasos. */
 .lp-mostrame { margin: 0 0 1rem; }
+/* Guía con varias tareas: un botón por recorrido, con el nombre de la tarea; los botones bajan de línea si no entran. */
+.lp-mostrame__titulo { margin: 0 0 0.5rem; font-size: var(--erp-fs-etiqueta); font-weight: 700; color: var(--pal-neutral-250); }
+.lp-mostrame__lista { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 
 /* ── Recorridos (erp-recorrido.js sobre Driver.js): globo con los colores del ERP ── */
 .driver-popover.erp-recorrido { min-width: min(18rem, calc(100vw - 2rem)); max-width: min(24rem, calc(100vw - 2rem)); padding: 1rem 1.1rem;

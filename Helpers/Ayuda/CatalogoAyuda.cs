@@ -47,6 +47,8 @@ namespace TheBuryProject.Helpers.Ayuda
     /// <param name="PermisosPantalla">Permisos que exige abrir la pantalla: el del controller y el de la acción, todos (el filtro los evalúa por
     /// separado). El centro solo ofrece el recorrido a quien los tiene; <c>AyudaCatalogoTests</c> los compara con los atributos.</param>
     /// <param name="Vistas">Vistas (rutas desde la raíz del repo) donde viven las anclas.</param>
+    /// <param name="PermisosTarea">Permisos de la tarea, cualquiera de ellos: sin uno, el recorrido no se ofrece aunque el usuario abra la
+    /// pantalla (por ejemplo, dar de baja pide el permiso de borrar). Vacío o null: alcanza con <paramref name="PermisosPantalla"/>.</param>
     public sealed record RecorridoAyuda(
         string Clave,
         string Titulo,
@@ -54,7 +56,8 @@ namespace TheBuryProject.Helpers.Ayuda
         PantallaAyuda Pantalla,
         IReadOnlyList<PermisoAyuda> PermisosPantalla,
         IReadOnlyList<string> Vistas,
-        IReadOnlyList<PasoRecorrido> Pasos)
+        IReadOnlyList<PasoRecorrido> Pasos,
+        IReadOnlyList<PermisoAyuda>? PermisosTarea = null)
     {
         /// <summary>true si acompaña una tarea (algún paso pide tocar o completar); false si recorre la pantalla.</summary>
         public bool DeTarea => Pasos.Any(p => p.Accion != AccionPaso.Mirar);
@@ -73,6 +76,9 @@ namespace TheBuryProject.Helpers.Ayuda
     /// Una guía del centro de ayuda. El contenido vive en un solo parcial Razor (<see cref="Parcial"/>), que se muestra en el centro y en la
     /// ayuda «¿Cómo funciona?» de su pantalla. <see cref="Fuentes"/> son los documentos del repo de donde sale: no se muestran.
     /// </summary>
+    /// <param name="Recorrido">Recorrido principal de la guía.</param>
+    /// <param name="OtrosRecorridos">Los de las demás tareas de la guía, uno por tarea (cada función del manual tiene el suyo). La guía ofrece
+    /// un botón por recorrido. Un recorrido pertenece a una sola guía.</param>
     public sealed record GuiaAyuda(
         string Clave,
         string Modulo,
@@ -84,7 +90,13 @@ namespace TheBuryProject.Helpers.Ayuda
         string Parcial,
         string? Recorrido,
         IReadOnlyList<CapturaAyuda> Capturas,
-        IReadOnlyList<string> Fuentes);
+        IReadOnlyList<string> Fuentes,
+        IReadOnlyList<string>? OtrosRecorridos = null)
+    {
+        /// <summary>El recorrido principal y los demás, en ese orden.</summary>
+        public IReadOnlyList<string> TodosLosRecorridos =>
+            [.. (Recorrido is null ? [] : new[] { Recorrido }), .. OtrosRecorridos ?? []];
+    }
 
     public sealed record ModuloAyuda(string Clave, string Titulo, string Icono, string Descripcion);
 
@@ -289,10 +301,26 @@ namespace TheBuryProject.Helpers.Ayuda
                 .Select(x => (x.Pestana, x.Guia!))
                 .ToList();
 
-        /// <summary>true si el usuario puede abrir la pantalla del recorrido y ver su guía.</summary>
+        /// <summary>Guía a la que pertenece el recorrido.</summary>
+        public static GuiaAyuda? GuiaDe(RecorridoAyuda recorrido) =>
+            Guias.FirstOrDefault(g => g.TodosLosRecorridos.Contains(recorrido.Clave));
+
+        /// <summary>
+        /// true si el usuario puede abrir la pantalla del recorrido, tiene alguno de sus permisos de tarea (si los tiene) y ve su guía.
+        /// </summary>
         public static bool PuedeRecorrer(ClaimsPrincipal user, RecorridoAyuda recorrido) =>
             recorrido.PermisosPantalla.All(p => user.TienePermiso(p.Modulo, p.Accion))
-            && GuiasVisibles(user).Any(g => g.Recorrido == recorrido.Clave);
+            && (recorrido.PermisosTarea is not { Count: > 0 } tarea
+                || user.TieneCualquierPermiso(tarea.Select(p => (p.Modulo, p.Accion)).ToArray()))
+            && GuiaDe(recorrido) is { } guia && PuedeVer(user, guia);
+
+        /// <summary>Recorridos de la guía que el usuario puede hacer, en el orden de la guía.</summary>
+        public static IReadOnlyList<RecorridoAyuda> RecorridosDe(ClaimsPrincipal user, GuiaAyuda guia) =>
+            guia.TodosLosRecorridos
+                .Select(Recorrido)
+                .Where(r => r is not null && PuedeRecorrer(user, r))
+                .Select(r => r!)
+                .ToList();
 
         /// <summary>
         /// Recorridos que el usuario puede hacer y que pasan por la pantalla actual: los que empiezan en ella y los de tarea con algún paso en

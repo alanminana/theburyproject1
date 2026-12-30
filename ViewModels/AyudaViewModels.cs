@@ -32,6 +32,9 @@ namespace TheBuryProject.ViewModels
         public IReadOnlyList<GrupoGuiasAyuda> Grupos { get; init; } = [];
     }
 
+    /// <summary>Un recorrido de una guía y la url que abre su pantalla con el recorrido.</summary>
+    public sealed record RecorridoDeGuia(RecorridoAyuda Recorrido, string Url);
+
     public sealed class AyudaGuiaViewModel
     {
         public required GuiaAyuda Guia { get; init; }
@@ -39,10 +42,8 @@ namespace TheBuryProject.ViewModels
 
         /// <summary>Roles que tienen alguno de los permisos de la guía, según la matriz real de roles (incluye roles personalizados).</summary>
         public IReadOnlyList<string> RolesQuePueden { get; init; } = [];
-        public RecorridoAyuda? Recorrido { get; init; }
-
-        /// <summary>Url de la pantalla con el recorrido, o null si el usuario no puede abrir esa pantalla.</summary>
-        public string? UrlRecorrido { get; init; }
+        /// <summary>Recorridos de la guía que el usuario puede hacer, con la url de su pantalla (vacía si no puede ninguno).</summary>
+        public IReadOnlyList<RecorridoDeGuia> Recorridos { get; init; } = [];
         public IReadOnlyList<GuiaAyuda> Relacionadas { get; init; } = [];
     }
 }

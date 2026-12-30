@@ -8,6 +8,9 @@
  *   npm run ayuda:capturas
  *
  * El login reutiliza e2e/global-setup.js. El usuario debe ver Ventas y Moneda (administrador de la base sintética).
+ *
+ * También recorre de punta a punta cada recorrido guiado, a 1366 y a 390 (e2e-ayuda/recorridos.spec.js):
+ *   npm run ayuda:recorridos
  */
 const { defineConfig, devices } = require('playwright/test');
 const sinInternet = require('./playwright.sin-internet.js');
@@ -35,8 +38,23 @@ module.exports = defineConfig({
         {
             name: 'capturas',
             testDir: './e2e-ayuda',
+            testMatch: /capturas\.spec\.js/,
             dependencies: ['setup'],
             use: { ...devices['Desktop Chrome'], storageState: 'e2e/.auth/user.json' },
+        },
+        {
+            name: 'recorridos-1366',
+            testDir: './e2e-ayuda',
+            testMatch: /recorridos\.spec\.js/,
+            dependencies: ['setup'],
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 }, storageState: 'e2e/.auth/user.json' },
+        },
+        {
+            name: 'recorridos-390',
+            testDir: './e2e-ayuda',
+            testMatch: /recorridos\.spec\.js/,
+            dependencies: ['setup'],
+            use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, storageState: 'e2e/.auth/user.json' },
         },
     ],
 });

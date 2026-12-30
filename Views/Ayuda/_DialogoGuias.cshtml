@@ -4,7 +4,7 @@
    solo las guías que el usuario puede ver (CatalogoAyuda.GuiasDelDialogo). Hasta cuatro, en pestañas; con más, la lista «¿Qué querés
    hacer?», agrupada si las guías traen grupo, y la guía elegida se abre en la misma ventana (erp-ayuda.js). Sin ninguna no se dibuja: el
    botón de ayuda abre el panel general. Cada guía con un recorrido de tarea que se puede hacer desde esta pantalla muestra «Mostrame cómo
-   hacerlo». «Recorrer esta pantalla» y «Centro de ayuda» los agrega erp-ayuda.js desde el layout. No lee ni guarda datos. *@
+   hacerlo»; con varios, uno por tarea, con su nombre. «Recorrer esta pantalla» y «Centro de ayuda» los agrega erp-ayuda.js desde el layout. No lee ni guarda datos. *@
 @{
     var guias = CatalogoAyuda.GuiasDelDialogo(User, Model.Pestanas);
     var enLista = guias.Count > CatalogoAyuda.MaximoPestanas;
@@ -15,13 +15,30 @@
 
     void Mostrame(GuiaAyuda guia)
     {
-        if (guia.Recorrido is not null && deTarea.Contains(guia.Recorrido))
+        var recorridos = guia.TodosLosRecorridos.Where(deTarea.Contains).ToList();
+        if (recorridos.Count == 1)
         {
             <p class="lp-mostrame">
-                <button type="button" class="btn-erp-primary btn-erp-sm" data-erp-recorrido-iniciar="@guia.Recorrido">
+                <button type="button" class="btn-erp-primary btn-erp-sm" data-erp-recorrido-iniciar="@recorridos[0]">
                     <span class="material-symbols-outlined icon-erp" aria-hidden="true">touch_app</span> Mostrame cómo hacerlo
                 </button>
             </p>
+        }
+        else if (recorridos.Count > 1)
+        {
+            <div class="lp-mostrame">
+                <p class="lp-mostrame__titulo">Mostrame cómo:</p>
+                <ul class="lp-mostrame__lista">
+                    @foreach (var clave in recorridos)
+                    {
+                        <li>
+                            <button type="button" class="btn-erp-secondary btn-erp-sm" data-erp-recorrido-iniciar="@clave">
+                                <span class="material-symbols-outlined icon-erp" aria-hidden="true">touch_app</span> @CatalogoAyuda.Recorrido(clave)!.Titulo
+                            </button>
+                        </li>
+                    }
+                </ul>
+            </div>
         }
     }
 }

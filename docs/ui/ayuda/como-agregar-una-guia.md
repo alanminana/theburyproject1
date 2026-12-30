@@ -50,15 +50,18 @@ ERP-UI-STANDARD §15 bis.
    o un campo: el globo debe señalar lo que explica.
 2. Registrar el recorrido en `CatalogoAyuda.Recorridos` con la pantalla, **todos los permisos que exige abrirla** (los
    `[PermisoRequerido]` del controller y de la acción) y las vistas donde están las anclas. `AyudaCatalogoTests` comprueba las tres cosas.
-3. Asociarlo a la guía (`Recorrido: "<clave>"`): el centro muestra «Recorrer la pantalla» y el diálogo, «Recorrer esta pantalla».
+3. Asociarlo a la guía (`Recorrido: "<clave>"`; los demás recorridos de la guía, en `OtrosRecorridos`): el centro muestra «Recorrer la
+   pantalla» y el diálogo, «Recorrer esta pantalla».
 4. Un paso cuya ancla no se ve se salta solo (permisos, estados). Si un paso depende de datos, decirlo en su texto.
 5. Probarlo de punta a punta con teclado (flechas, Esc) y comprobar que no se creó ni se modificó nada.
 
 ### Recorrido de una tarea («Mostrame cómo hacerlo»)
 
 Acompaña una guía paso a paso sobre la pantalla real: el usuario toca y escribe, el recorrido señala y explica. Se registra como los
-demás y la guía lo nombra en `Recorrido`; es de tarea si algún paso no es `Mirar` (`RecorridoAyuda.DeTarea`). Cada `PasoRecorrido`
-tiene:
+demás y la guía lo nombra en `Recorrido` o, si la guía tiene varias tareas, en `OtrosRecorridos`: cada función del manual tiene su
+recorrido, y la guía ofrece un botón por cada uno, con el título del recorrido como rótulo. Es de tarea si algún paso no es `Mirar`
+(`RecorridoAyuda.DeTarea`). `PermisosTarea` (cualquiera de ellos) oculta el recorrido a quien abre la pantalla pero no puede hacer la
+tarea. Cada `PasoRecorrido` tiene:
 
 | Campo | Para qué |
 |---|---|
@@ -75,7 +78,16 @@ Reglas:
 - En una lista, el recorrido empieza por el buscador («Buscá a la persona») y los pasos de fila señalan la primera fila que se ve.
 - Iniciado desde el diálogo, empieza en el paso de la página donde está el usuario (si ya está en la pestaña de permisos, no le pide
   volver a la lista).
-- De 4 a 6 pasos. Las pruebas del motor están en `e2e-js/ayuda-recorrido-tarea.spec.js`.
+- De 2 a 7 pasos. Las pruebas del motor están en `e2e-js/ayuda-recorrido-tarea.spec.js`.
+- Lo que no se deshace (dar de baja, eliminar, cancelar) también lleva recorrido: acompaña hasta el botón final, no lo toca y lo dice.
+
+### Probar los recorridos en el navegador
+
+`npm run ayuda:recorridos`, con `$env:E2E_BASE_URL`, `$env:E2E_USER` y `$env:E2E_PASS` de una instancia con base sintética, recorre de
+punta a punta cada recorrido que las guías ofrecen a ese usuario, a 1366 y a 390. Toca lo que cada paso «Tocar» señala, nunca escribe ni
+envía nada, y no toca un botón que guarde, confirme o borre. `$env:RECORRIDOS` acota a unas claves; `$env:RECORRIDOS_SIN_DATOS` acepta
+que esas terminen en «No encuentro…» porque la base no tiene los datos que necesitan. El informe queda en
+`qa-evidence/ayuda/recorridos-<ancho>.json`. No corre en el CI: necesita una instancia con datos.
 
 ## Capturas
 

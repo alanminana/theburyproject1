@@ -117,7 +117,7 @@
         introduccion = r.Introduccion,
         tarea = r.DeTarea,
         // Guía del recorrido de tarea: el aviso «No encuentro…» la ofrece.
-        guia = r.DeTarea ? Url.Action("Guia", "Ayuda", new { clave = CatalogoAyuda.Guias.FirstOrDefault(g => g.Recorrido == r.Clave)?.Clave }) : null,
+        guia = r.DeTarea ? Url.Action("Guia", "Ayuda", new { clave = CatalogoAyuda.GuiaDe(r)?.Clave }) : null,
         pasos = r.Pasos.Select(p => new
         {
             ancla = p.Ancla,

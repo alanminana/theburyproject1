@@ -66,7 +66,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "«Dirección», «Qué le compramos» y «Más datos y notas» se abren tocándolos. Son opcionales y los podés completar después."),
                     new(Ancla("proveedores-guardar-nuevo"), "Guardar",
                         "Cuando esté todo, tocá «Guardar proveedor». El recorrido termina acá: guardás vos.")
-                ]),
+                ],
+                PermisosTarea: [ProveedoresCrear]),
             new("orden-de-compra", "Hacer una orden de compra", Introduccion, OrdenCompraIndex, [ComprasVer],
                 ["Views/OrdenCompra/Index_tw.cshtml", "Views/OrdenCompra/Create_tw.cshtml"],
                 [
