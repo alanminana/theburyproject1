@@ -39,12 +39,12 @@
               etiquetaConfirmar = $"Revertir {precios}" })">
         <input type="hidden" name="id" value="@Model.BatchId" />
         <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(Model.RowVersion)" />
-        <div class="inv-campo">
+        <div data-ayuda-ancla="inventario-lote-revertir-motivo" class="inv-campo">
             <label asp-for="Motivo" class="inv-campo__etiqueta">Motivo de la reversión</label>
             <textarea asp-for="Motivo" rows="3" required class="inv-control"></textarea>
             <span asp-validation-for="Motivo" class="inv-campo__error"></span>
         </div>
-        <div class="inv-actions">
+        <div data-ayuda-ancla="inventario-lote-revertir-confirmar" class="inv-actions">
             <a asp-action="Preview" asp-route-id="@Model.BatchId" class="inv-btn inv-btn--ghost">Volver</a>
             <button type="submit" class="inv-btn inv-btn--danger">Revertir @precios</button>
         </div>

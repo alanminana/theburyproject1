@@ -50,7 +50,7 @@
         <p class="inv-ayuda-texto">Cambian precios que ya existen en listas: se simulan, se aprueban y se aplican.</p>
 
         @* Filtro por estado con el mismo patrón que los filtros rápidos del módulo. *@
-        <nav class="erp-filtros-rapidos" aria-label="Filtrar lotes por estado">
+        <nav data-ayuda-ancla="inventario-lote-estados" class="erp-filtros-rapidos" aria-label="Filtrar lotes por estado">
             @foreach (var (estado, texto) in estadosNav)
             {
                 <a asp-action="Index" asp-route-estado="@(estado.HasValue ? ((int)estado.Value).ToString() : "")"
@@ -85,7 +85,7 @@
                             };
                             <tr>
                                 <th scope="row">
-                                    <a class="inv-link" asp-action="Preview" asp-route-id="@b.Id">@b.Nombre</a>
+                                    <a data-ayuda-ancla="inventario-lote-abrir" class="inv-link" asp-action="Preview" asp-route-id="@b.Id">@b.Nombre</a>
                                     <p class="inv-ayuda-texto">@LoteDePreciosUi.Tipo(b.TipoCambio)</p>
                                 </th>
                                 <td data-label="Estado"><span class="@clase">@texto</span></td>

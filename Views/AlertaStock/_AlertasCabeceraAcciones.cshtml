@@ -5,7 +5,7 @@
     // Model: a dónde vuelve «Generar alertas ahora».
 }
 <div class="inv-card__actions">
-    <button type="button" class="inv-btn inv-btn--ghost" popovertarget="alertas-mas-menu" aria-label="Más acciones de alertas">
+    <button data-ayuda-ancla="inventario-alertas-mas" type="button" class="inv-btn inv-btn--ghost" popovertarget="alertas-mas-menu" aria-label="Más acciones de alertas">
         Más
         <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
     </button>
@@ -17,7 +17,7 @@
         {
             <form asp-controller="AlertaStock" asp-action="GenerarAlertas" method="post" data-prevent-double-submit>
                 <input type="hidden" name="returnUrl" value="@Model" />
-                <button type="submit" class="erp-menu__item">
+                <button data-ayuda-ancla="inventario-alertas-generar" type="submit" class="erp-menu__item">
                     <span class="material-symbols-outlined" aria-hidden="true">refresh</span> Generar alertas ahora
                 </button>
             </form>

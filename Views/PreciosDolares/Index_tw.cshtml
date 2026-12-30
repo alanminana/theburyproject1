@@ -54,7 +54,7 @@
             <div class="flex flex-wrap items-end justify-between gap-3">
                 <h2 id="productos-titulo" class="text-base font-semibold text-slate-100">Productos</h2>
                 <search>
-                    <form asp-action="Index" method="get" class="flex flex-wrap items-end gap-2">
+                    <form data-ayuda-ancla="inventario-usd-buscar" asp-action="Index" method="get" class="flex flex-wrap items-end gap-2">
                         @if (volverInventario != null)
                         {
                             <input type="hidden" name="volverA" value="@volverInventario" />
@@ -99,7 +99,7 @@
                                     }
                                     <td class="num">@Usd(producto.PrecioVentaUsd)<span class="moneda-equivalente">@Ars(producto.PrecioVenta)</span></td>
                                     <td>
-                                        <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Producto" asp-route-id="@producto.Id" asp-route-volverA="@volverInventario">
+                                        <a data-ayuda-ancla="inventario-usd-editar" class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Producto" asp-route-id="@producto.Id" asp-route-volverA="@volverInventario">
                                             Editar<span class="sr-only"> @producto.Nombre</span>
                                         </a>
                                     </td>
@@ -135,7 +135,7 @@
             }
         </section>
 
-        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="servicios-titulo">
+        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="servicios-titulo" data-ayuda-ancla="inventario-usd-servicios">
             <h2 id="servicios-titulo" class="text-base font-semibold text-slate-100">Envío y armado</h2>
             <div class="moneda-columnas mt-3">
                 @foreach (var servicio in Model.Servicios)

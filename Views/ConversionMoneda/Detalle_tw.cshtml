@@ -38,7 +38,7 @@
         </p>
         @if (puedeRecuperar)
         {
-            <a class="btn-erp-secondary btn-erp-sm no-underline mt-2" asp-action="Recuperar" asp-route-id="@conversion.Id">
+            <a data-ayuda-ancla="moneda-recuperar" class="btn-erp-secondary btn-erp-sm no-underline mt-2" asp-action="Recuperar" asp-route-id="@conversion.Id">
                 ¿Se confirmó por error? Recuperar el estado anterior
             </a>
         }

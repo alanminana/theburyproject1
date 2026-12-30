@@ -59,17 +59,17 @@
                           etiquetaConfirmar = "Cancelar el lote" })">
                     <input type="hidden" name="id" value="@Model.BatchId" />
                     <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(Model.RowVersion ?? Array.Empty<byte>())" />
-                    <button type="submit" class="inv-btn inv-btn--ghost">Cancelar lote</button>
+                    <button data-ayuda-ancla="inventario-lote-cancelar" type="submit" class="inv-btn inv-btn--ghost">Cancelar lote</button>
                 </form>
-                <a asp-action="Autorizar" asp-route-id="@Model.BatchId" class="inv-btn inv-btn--primary">Autorizar</a>
+                <a data-ayuda-ancla="inventario-lote-autorizar" asp-action="Autorizar" asp-route-id="@Model.BatchId" class="inv-btn inv-btn--primary">Autorizar</a>
             }
             @if (Model.Estado == EstadoBatch.Aprobado && puedeAplicar)
             {
-                <a asp-action="Aplicar" asp-route-id="@Model.BatchId" class="inv-btn inv-btn--primary">Aplicar precios</a>
+                <a data-ayuda-ancla="inventario-lote-aplicar" asp-action="Aplicar" asp-route-id="@Model.BatchId" class="inv-btn inv-btn--primary">Aplicar precios</a>
             }
             @if (Model.Estado == EstadoBatch.Aplicado && puedeRevertir)
             {
-                <a asp-action="Revertir" asp-route-id="@Model.BatchId" class="inv-btn inv-btn--ghost">Revertir</a>
+                <a data-ayuda-ancla="inventario-lote-revertir" asp-action="Revertir" asp-route-id="@Model.BatchId" class="inv-btn inv-btn--ghost">Revertir</a>
             }
         </div>
     </header>

@@ -72,17 +72,17 @@
                                 <td class="inv-col-actions">
                                     <div class="inv-row-actions">
                                         @* Acciones con texto, como en Productos: «Dar de baja…» queda en «Más». *@
-                                        <a asp-action="Precios" asp-route-id="@l.Id" class="inv-btn inv-btn--ghost inv-btn--fila"
+                                        <a data-ayuda-ancla="inventario-lista-precios" asp-action="Precios" asp-route-id="@l.Id" class="inv-btn inv-btn--ghost inv-btn--fila"
                                            aria-label="Ver los precios de la lista @l.Nombre">Precios</a>
                                         @if (Model.PuedeEditar)
                                         {
-                                            <a asp-action="Editar" asp-route-id="@l.Id" class="inv-btn inv-btn--ghost inv-btn--fila" aria-label="Editar la lista @l.Nombre">
+                                            <a data-ayuda-ancla="inventario-lista-editar" asp-action="Editar" asp-route-id="@l.Id" class="inv-btn inv-btn--ghost inv-btn--fila" aria-label="Editar la lista @l.Nombre">
                                                 <span class="material-symbols-outlined" aria-hidden="true">edit</span> Editar
                                             </a>
                                         }
                                         @if (Model.PuedeEliminar && !l.EsPredeterminada)
                                         {
-                                            <button type="button" class="inv-btn inv-btn--ghost inv-btn--fila" popovertarget="lista-menu-@l.Id"
+                                            <button data-ayuda-ancla="inventario-lista-mas" type="button" class="inv-btn inv-btn--ghost inv-btn--fila" popovertarget="lista-menu-@l.Id"
                                                     aria-label="Más acciones para la lista @l.Nombre">
                                                 Más <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                                             </button>
@@ -95,7 +95,7 @@
                                                       consecuencias = new[] { "La lista deja de poder usarse.", "Sus precios y su historial se conservan." },
                                                       etiquetaConfirmar = "Dar de baja la lista" })">
                                                 <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(l.RowVersion)" />
-                                                <button type="submit" class="erp-menu__item erp-menu__item--danger">
+                                                <button data-ayuda-ancla="inventario-lista-baja" type="submit" class="erp-menu__item erp-menu__item--danger">
                                                     <span class="material-symbols-outlined" aria-hidden="true">delete</span> Dar de baja…
                                                 </button>
                                             </form>
