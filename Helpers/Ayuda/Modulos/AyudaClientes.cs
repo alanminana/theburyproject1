@@ -14,7 +14,6 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PermisoAyuda ClientesEditar = new("clientes", "update"); // la pantalla dice «edit»: es el mismo permiso (PermissionAliasHelper)
         private static readonly PermisoAyuda ClientesEliminar = new("clientes", "delete");
         private static readonly PermisoAyuda ClientesExportar = new("clientes", "export");
-        private static readonly PermisoAyuda ClientesImportar = new("clientes", "importar");
         private static readonly PermisoAyuda ClientesLimites = new("clientes", "managecreditlimits");
         private static readonly PermisoAyuda ClientesBcra = new("clientes", "consultbcra");
         private static readonly PermisoAyuda DocsVer = new("clientes", "viewdocs");
@@ -174,12 +173,6 @@ namespace TheBuryProject.Helpers.Ayuda
                 Carpeta + "_ClientesMarcados.cshtml", null, [],
                 ["Views/Cliente/Index_tw.cshtml", "Views/Cliente/_ClientesResultados.cshtml", "wwwroot/js/cliente-index.js",
                  "Controllers/ClienteController.cs (CambiarActividadMarcados, EliminarMarcados)"]),
-            new("clientes-planillas", Clave, "Importar o exportar clientes con una planilla",
-                "Bajar la lista de clientes a Excel o CSV, o cargar y cambiar muchos juntos con una planilla.",
-                ["planilla", "excel", "csv", "importar", "exportar", "subir planilla", "carga masiva", "deshacer planilla"],
-                [ClientesImportar, ClientesExportar], [ClienteIndex],
-                Carpeta + "_Planillas.cshtml", null, [],
-                ["Views/Shared/Components/PlanillasMenu/Default.cshtml", "Views/Shared/_PlanillaPasos.cshtml", "Views/Planillas/LotePlanilla.cshtml"]),
             new("clientes-baja", Clave, "Dar de baja un cliente",
                 "Sacar de la lista a un cliente que no se usa más. No se puede deshacer.",
                 ["baja", "dar de baja", "eliminar cliente", "borrar cliente", "cliente duplicado"],

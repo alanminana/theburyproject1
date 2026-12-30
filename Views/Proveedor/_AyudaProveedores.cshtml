@@ -1,6 +1,8 @@
-@* Ayuda «¿Cómo funciona?» de Proveedores (listado y ficha): las guías de Proveedores y compras del centro de ayuda que el usuario puede ver. *@
+@* Ayuda «¿Cómo funciona?» de Proveedores (listado y ficha): las guías de Proveedores y compras del centro de ayuda que el usuario puede ver, más la común
+   de planillas por el menú «Importar / Exportar» del listado. Con más de cuatro, el diálogo muestra la lista «¿Qué querés hacer?» agrupada por tema. *@
 <partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-proveedores", "¿Cómo funcionan los proveedores?",
-    [new("cargar-un-proveedor", "El proveedor"),
-     new("orden-de-compra", "Órdenes de compra"),
-     new("proveedores-cuenta-corriente", "Lo que le debés"),
-     new("proveedores-registrar-pago", "Pagarle")]))" />
+    [new("cargar-un-proveedor", "Cargar y consultar un proveedor", "Proveedores"),
+     new("planillas-importar-exportar", "Importar o exportar con una planilla", "Proveedores"),
+     new("orden-de-compra", "Hacer una orden de compra", "Compras"),
+     new("proveedores-cuenta-corriente", "Lo que le debés a cada proveedor", "Pagos"),
+     new("proveedores-registrar-pago", "Pagarle a un proveedor", "Pagos")]))" />

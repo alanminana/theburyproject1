@@ -168,7 +168,8 @@ public class AyudaCatalogoTests
         Assert.NotEmpty(esperadas);
         Assert.Contains("~/Views/Ayuda/_DialogoGuias.cshtml", marcado);
         Assert.True(esperadas.IsSubsetOf(pestanas), $"{dialogo}: faltan las guías {string.Join(", ", esperadas.Except(pestanas))}");
-        Assert.All(pestanas, c => Assert.Equal(modulo, CatalogoAyuda.Guia(c)?.Modulo));
+        // Además de las de su módulo, puede sumar una guía general común a varios listados (la de planillas).
+        Assert.All(pestanas, c => Assert.Contains(CatalogoAyuda.Guia(c)?.Modulo, new[] { modulo, CatalogoAyuda.ModuloGeneral }));
         Assert.DoesNotMatch("<(p|h3|table|ul|ol|section|div)[\\s>]", marcado);
     }
 
