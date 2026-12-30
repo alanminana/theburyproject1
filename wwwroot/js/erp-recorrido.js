@@ -36,7 +36,7 @@
     var reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var activo = null;
     var MARCA_OPCION = 'data-erp-recorrido-opcion';
-    // Paso «tocar» que deja elegir entre varias filas: { contenedor, opciones }. Solo uno a la vez, el del paso que se muestra.
+    // Paso «tocar» que deja elegir entre varias filas: { contenedor, opciones, espacio }. Solo uno a la vez, el del paso que se muestra.
     var eleccion = null;
 
     function escapar(texto) {
@@ -137,9 +137,36 @@
         return c;
     }
 
+    // Lo que se desplaza alrededor de la lista: el primer ancestro con desplazamiento propio que de verdad se mueve, o la página.
+    function desplazable(el) {
+        for (var e = el.parentElement; e && e !== document.body; e = e.parentElement) {
+            var y = getComputedStyle(e).overflowY;
+            if ((y === 'auto' || y === 'scroll') && e.scrollHeight > e.clientHeight) return e;
+        }
+        return document.scrollingElement || raiz;
+    }
+
+    /**
+     * Con la lista resaltada más alta que la pantalla, el globo queda sobre las últimas filas (a 390, abajo). Mientras se elige, el área que se
+     * desplaza suma lugar al final, para que la última suba por encima del globo, y scroll-padding, para que el foco con Tab no quede debajo
+     * (WCAG 2.4.11). Estilos por CSSOM, que la CSP admite; al terminar vuelven los que había.
+     */
+    var ESPACIO_GLOBO = '18rem';
+    function reservarEspacio(contenedor) {
+        var d = desplazable(contenedor);
+        var previo = { el: d, padding: d.style.paddingBottom, scroll: d.style.scrollPaddingBottom };
+        var actual = parseFloat(getComputedStyle(d).paddingBottom) || 0;
+        d.style.paddingBottom = 'calc(' + actual + 'px + ' + ESPACIO_GLOBO + ')';
+        d.style.scrollPaddingBottom = ESPACIO_GLOBO;
+        return previo;
+    }
+
     function limpiarEleccion() {
         if (!eleccion) return;
         eleccion.opciones.forEach(function (o) { o.removeAttribute(MARCA_OPCION); });
+        var e = eleccion.espacio;
+        e.el.style.paddingBottom = e.padding;
+        e.el.style.scrollPaddingBottom = e.scroll;
         eleccion = null;
     }
 
@@ -153,7 +180,7 @@
         limpiarEleccion();
         if (!contenedor) return opciones[0] || null;
         opciones.forEach(function (o) { o.setAttribute(MARCA_OPCION, ''); });
-        eleccion = { contenedor: contenedor, opciones: opciones };
+        eleccion = { contenedor: contenedor, opciones: opciones, espacio: reservarEspacio(contenedor) };
         return contenedor;
     }
 

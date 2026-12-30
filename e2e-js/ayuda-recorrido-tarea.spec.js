@@ -520,8 +520,12 @@ test('en una lista de tarjetas también deja elegir, y lo plegado de las otras t
     await quieto(page);
     await expect(page.locator('#docs')).toHaveClass(/driver-active-element/);
     await expect(page.locator('#docs [data-erp-recorrido-opcion]')).toHaveCount(2);
+    // Mientras se elige, la página suma lugar al final para que la última fila suba por encima del globo; después, vuelve como estaba.
+    const espacio = () => page.evaluate(() => document.scrollingElement.style.scrollPaddingBottom);
+    expect(await espacio()).toBe('18rem');
     await page.locator('#mas-2').click();
     await expect(page.locator('#regenerar-2')).toHaveClass(/driver-active-element/);
+    expect(await espacio()).toBe('');
 });
 
 test('una barra de pestañas no es una lista: señala la primera pestaña, sin elegir', async ({ page }) => {
