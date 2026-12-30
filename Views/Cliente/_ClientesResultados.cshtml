@@ -105,7 +105,7 @@
     {
         <div class="erp-listado__herramientas" role="group" aria-label="Herramientas de clientes">@await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Cliente, clase = "btn-erp-ghost btn-erp-sm" })
             @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Cliente, clase = "btn-erp-ghost btn-erp-sm" })
-            <button type="button" class="btn-erp-ghost btn-erp-sm erp-listado__mas" popovertarget="clientes-mas" aria-label="Más herramientas de clientes" title="Más: límites por puntaje">
+            <button type="button" class="btn-erp-ghost btn-erp-sm erp-listado__mas" data-ayuda-ancla="clientes-herramientas" popovertarget="clientes-mas" aria-label="Más herramientas de clientes" title="Más: límites por puntaje">
                 <span class="material-symbols-outlined" aria-hidden="true">more_horiz</span>
             </button>
             <div id="clientes-mas" class="erp-menu" popover="auto">
@@ -285,7 +285,7 @@
                                 }
                             </td>
                             <td class="erp-listado__acciones">
-                                <a class="btn-erp-secondary btn-erp-sm no-underline" href="@detalle" aria-label="Ver la ficha de @rowName">Ver</a>
+                                <a class="btn-erp-secondary btn-erp-sm no-underline" data-ayuda-ancla="clientes-ver" href="@detalle" aria-label="Ver la ficha de @rowName">Ver</a>
                                 @if (puedeEditar)
                                 {
                                     <button type="button" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="clientes-editar" data-cliente-modal-open="edit" data-cliente-id="@c.Id"
@@ -297,7 +297,7 @@
                                 @* Menú «Más» canónico (.erp-menu[popover]): shared-ui.js lo ubica junto al botón y lo cierra al elegir. *@
                                 @if (puedeVerCreditos || puedeEliminar)
                                 {
-                                    <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="@menu" aria-label="Más acciones para @rowName">
+                                    <button type="button" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="clientes-mas" popovertarget="@menu" aria-label="Más acciones para @rowName">
                                         Más
                                         <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                                     </button>
@@ -316,7 +316,7 @@
                                             {
                                                 <hr />
                                             }
-                                            <a asp-action="Delete" asp-route-id="@c.Id" class="erp-menu__item erp-menu__item--danger">
+                                            <a asp-action="Delete" asp-route-id="@c.Id" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="clientes-baja">
                                                 <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                                                 Dar de baja cliente
                                             </a>

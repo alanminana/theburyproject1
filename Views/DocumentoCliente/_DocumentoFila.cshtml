@@ -47,7 +47,7 @@
     <td class="px-4 py-3 text-right" data-label="Acciones">
         <div class="documento-row-actions flex justify-end gap-1.5">
             <a asp-action="Details" asp-route-id="@Model.Id" asp-route-returnUrl="@returnUrlFila"
-               class="documento-index-row-action row-action row-action--primary no-underline"
+               class="documento-index-row-action row-action row-action--primary no-underline" data-ayuda-ancla="clientes-documento-ver"
                title="Ver detalle" aria-label="Ver detalle de @Model.TipoDocumentoNombre">
                 <span class="material-symbols-outlined text-lg" aria-hidden="true">visibility</span>
                 <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Ver</span>
@@ -70,7 +70,7 @@
                       data-confirm-tone="primary"
                       data-prevent-double-submit>
                     @Html.AntiForgeryToken()
-                    <button type="submit" class="documento-index-row-action row-action row-action--primary"
+                    <button type="submit" class="documento-index-row-action row-action row-action--primary" data-ayuda-ancla="clientes-documento-verificar"
                             title="Verificar documento" aria-label="Verificar @Model.TipoDocumentoNombre">
                         <span class="material-symbols-outlined text-lg" aria-hidden="true">task_alt</span>
                         <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Verificar</span>
@@ -118,7 +118,7 @@
                       data-confirm-tone="danger"
                       data-prevent-double-submit>
                     @Html.AntiForgeryToken()
-                    <button type="submit" class="documento-index-row-action row-action row-action--danger"
+                    <button type="submit" class="documento-index-row-action row-action row-action--danger" data-ayuda-ancla="clientes-documento-eliminar"
                             title="Eliminar" aria-label="Eliminar @Model.TipoDocumentoNombre">
                         <span class="material-symbols-outlined text-lg" aria-hidden="true">delete</span>
                         <span class="documento-index-row-action-label text-xs font-semibold sm:hidden">Eliminar</span>

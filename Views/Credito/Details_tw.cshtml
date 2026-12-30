@@ -158,7 +158,7 @@
                 }
                 @if (puedePagarCuota)
                 {
-                    <a asp-action="AdelantarCuota" asp-route-id="@cr.Id" class="btn btn-soft"><span class="material-symbols-outlined" aria-hidden="true">fast_forward</span>Adelantar</a>
+                    <a data-ayuda-ancla="clientes-adelantar" asp-action="AdelantarCuota" asp-route-id="@cr.Id" class="btn btn-soft"><span class="material-symbols-outlined" aria-hidden="true">fast_forward</span>Adelantar</a>
                 }
                 @if (puedePagarCuota && primeraCuotaCobrable is not null)
                 {
@@ -602,7 +602,7 @@
             }
             <div class="cred-dlg__actions">
                 <button type="button" class="btn btn-ghost" data-credito-dialog-close autofocus>Cancelar</button>
-                <button type="submit" class="btn btn-success"><span class="material-symbols-outlined" aria-hidden="true">check</span>Aprobar</button>
+                <button type="submit" class="btn btn-success" data-ayuda-ancla="clientes-credito-aprobar-confirmar"><span class="material-symbols-outlined" aria-hidden="true">check</span>Aprobar</button>
             </div>
         </form>
     </div>
@@ -629,7 +629,7 @@
             <textarea class="field" id="credito-rechazar-motivo" name="motivo" rows="3" placeholder="Ej. relación cuota/ingreso excedida..." required autofocus></textarea>
             <div class="cred-dlg__actions">
                 <button type="button" class="btn btn-ghost" data-credito-dialog-close>Cancelar</button>
-                <button type="submit" class="btn btn-danger"><span class="material-symbols-outlined" aria-hidden="true">block</span>Rechazar</button>
+                <button type="submit" class="btn btn-danger" data-ayuda-ancla="clientes-credito-rechazar-confirmar"><span class="material-symbols-outlined" aria-hidden="true">block</span>Rechazar</button>
             </div>
         </form>
     </div>
@@ -656,7 +656,7 @@
             <textarea class="field" id="credito-cancelar-motivo" name="motivo" rows="3" placeholder="Ej. acuerdo de refinanciación..." required autofocus></textarea>
             <div class="cred-dlg__actions">
                 <button type="button" class="btn btn-ghost" data-credito-dialog-close>Volver</button>
-                <button type="submit" class="btn btn-danger"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>Confirmar cancelación</button>
+                <button type="submit" class="btn btn-danger" data-ayuda-ancla="clientes-credito-cancelar-confirmar"><span class="material-symbols-outlined" aria-hidden="true">cancel</span>Confirmar cancelación</button>
             </div>
         </form>
     </div>

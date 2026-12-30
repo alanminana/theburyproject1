@@ -56,7 +56,7 @@
 
     <partial name="~/Views/DocumentosConfig/_Flash.cshtml" />
 
-    <nav class="doc-tabs" aria-label="Estado de los documentos">
+    <nav class="doc-tabs" data-ayuda-ancla="documentos-vistas" aria-label="Estado de los documentos">
         @foreach (var v in vistas)
         {
             <a asp-action="Index" class="doc-tab" aria-current="@(filtro.Vista == v.Vista ? "page" : null)"
@@ -70,7 +70,7 @@
     </nav>
 
     <section class="doc-card">
-        <form method="get" class="doc-filtros" role="search" aria-label="Filtrar documentos">
+        <form method="get" class="doc-filtros" data-ayuda-ancla="documentos-filtros" role="search" aria-label="Filtrar documentos">
             <input type="hidden" name="Vista" value="@((int)filtro.Vista)" />
             <div class="doc-field doc-field-texto">
                 <label for="Texto">Número o cliente</label>
@@ -171,13 +171,13 @@
                                     }
                                     else
                                     {
-                                        <a class="doc-btn" target="_blank" rel="noopener" asp-action="Ver" asp-route-id="@d.Id">Ver</a>
+                                        <a class="doc-btn" data-ayuda-ancla="documentos-ver" target="_blank" rel="noopener" asp-action="Ver" asp-route-id="@d.Id">Ver</a>
                                         @if (puedeReimprimir)
                                         {
                                             <form method="post" class="doc-inline-form" target="_blank" asp-action="Reimprimir">
                                                 @Html.AntiForgeryToken()
                                                 <input type="hidden" name="ids" value="@d.Id" />
-                                                <button type="submit" class="doc-btn">Imprimir</button>
+                                                <button type="submit" class="doc-btn" data-ayuda-ancla="documentos-imprimir">Imprimir</button>
                                             </form>
                                         }
                                     }

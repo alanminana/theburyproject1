@@ -122,7 +122,7 @@
                         <input id="cliente-search-input" name="SearchTerm" value="@Model.SearchTerm" type="search" class="input-erp"
                                placeholder="Nombre, documento o teléfono" autocomplete="off" />
                     </div>
-                    <button type="button" class="btn-erp-ghost" popovertarget="clientes-filtros">
+                    <button type="button" class="btn-erp-ghost" data-ayuda-ancla="clientes-filtros" popovertarget="clientes-filtros">
                         <span class="material-symbols-outlined" aria-hidden="true">tune</span>
                         @* En el teléfono, «Filtros»: deja lugar a la búsqueda en el mismo renglón. *@
                         <span class="erp-listado__texto-largo">Más filtros</span><span class="erp-listado__texto-corto">Filtros</span>@(enPanel > 0 ? $" ({enPanel})" : "")
@@ -205,7 +205,7 @@
                 <div class="cliente-marcados__acciones" role="group" aria-label="Acciones sobre los clientes marcados">
                     @if (puedeExportarMarcados)
                     {
-                        <button type="submit" class="btn-erp-ghost btn-sm"
+                        <button type="submit" class="btn-erp-ghost btn-sm" data-ayuda-ancla="clientes-marcados-exportar"
                                 formaction="@Url.Action("ExportarMarcados", "Planillas", new { entidad = EntidadMaestra.Cliente, formato = TheBuryProject.Services.Planillas.FormatoPlanilla.Excel })">
                             <span class="material-symbols-outlined" aria-hidden="true">download</span>
                             <span><span class="cliente-marcados__prefijo">Exportar a </span>Excel</span>

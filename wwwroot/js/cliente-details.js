@@ -567,6 +567,8 @@
 
         document.addEventListener('keydown', function (event) {
             if (event.key === 'Escape') {
+                // Durante un recorrido de ayuda (erp-recorrido.js), Esc cierra el recorrido y deja la ventana abierta.
+                if (document.documentElement.hasAttribute('data-erp-recorrido')) return;
                 closeUploadModal();
                 closeRejectModal();
                 closeNivelManualModal();

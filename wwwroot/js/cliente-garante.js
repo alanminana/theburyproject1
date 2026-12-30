@@ -105,7 +105,8 @@
         });
 
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && !modal.classList.contains('hidden')) cerrarModal();
+            // Durante un recorrido de ayuda (erp-recorrido.js), Esc cierra el recorrido y deja la ventana abierta.
+            if (e.key === 'Escape' && !modal.classList.contains('hidden') && !document.documentElement.hasAttribute('data-erp-recorrido')) cerrarModal();
         });
 
         // ── Búsqueda AJAX ────────────────────────────────────────────────────
