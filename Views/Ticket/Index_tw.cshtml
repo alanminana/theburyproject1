@@ -53,7 +53,7 @@
     <div data-oc-scroll style="--oc-scroll-min-width: 56rem;" class="table-erp-wrapper tk-card">
 
         <div class="tk-tabs-host">
-        <nav class="tk-tabs" aria-label="Filtrar tickets por estado">
+        <nav data-ayuda-ancla="tickets-pestanas" class="tk-tabs" aria-label="Filtrar tickets por estado">
             <a href="@TabUrl(null, null)" class="tk-tab" aria-current="@(Model.Filtro.Estado is null ? "page" : null)">
                 Todos <span class="tk-tab-count">@Model.TotalTickets</span>
             </a>
@@ -63,7 +63,7 @@
             <a href="@TabUrl(EstadoTicket.EnCurso, null)" class="tk-tab" data-ayuda-ancla="tickets-en-curso" aria-current="@(Model.Filtro.Estado == EstadoTicket.EnCurso ? "page" : null)">
                 En curso <span class="tk-tab-count">@Model.EnCurso</span>
             </a>
-            <a href="@TabUrl(EstadoTicket.Resuelto, null)" class="tk-tab" aria-current="@(Model.Filtro.Estado == EstadoTicket.Resuelto ? "page" : null)">
+            <a href="@TabUrl(EstadoTicket.Resuelto, null)" class="tk-tab" data-ayuda-ancla="tickets-resueltos" aria-current="@(Model.Filtro.Estado == EstadoTicket.Resuelto ? "page" : null)">
                 Resueltos <span class="tk-tab-count">@Model.Resueltos</span>
             </a>
             <a href="@TabUrl(EstadoTicket.Cancelado, null)" class="tk-tab" aria-current="@(Model.Filtro.Estado == EstadoTicket.Cancelado ? "page" : null)">
@@ -204,7 +204,7 @@
         <div data-oc-scroll-shell>
             <div data-oc-scroll-fade="left" hidden></div>
             <div data-oc-scroll-fade="right" hidden></div>
-            <div data-oc-scroll-region tabindex="0" role="region" aria-label="Listado de tickets">
+            <div data-ayuda-ancla="tickets-lista" data-oc-scroll-region tabindex="0" role="region" aria-label="Listado de tickets">
                 <table data-erp-cards data-oc-scroll-table class="tk-table w-full border-collapse text-left">
                     <thead class="@(tickets.Any() ? "" : "sr-only")">
                         <tr class="border-b border-slate-800 bg-slate-800/30">
@@ -293,7 +293,7 @@
                                 </td>
                                 <td class="tk-col-actions px-5 py-3">
                                     <div class="tk-actions">
-                                        <a asp-action="Details" asp-route-id="@t.Id"
+                                        <a data-ayuda-ancla="tickets-ver-detalle" asp-action="Details" asp-route-id="@t.Id"
                                            class="tk-act no-underline"
                                            title="Ver detalle del ticket #@t.Id">
                                             <span class="material-symbols-outlined" aria-hidden="true">open_in_new</span>

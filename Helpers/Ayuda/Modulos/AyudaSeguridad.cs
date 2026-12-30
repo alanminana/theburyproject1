@@ -2,16 +2,19 @@ namespace TheBuryProject.Helpers.Ayuda
 {
     /// <summary>
     /// Guías y recorridos de Usuarios y permisos (pantalla Seguridad y sus ventanas). <see cref="CatalogoAyuda"/> los junta con los demás
-    /// módulos. Matriz y motivos de cada tarea sin recorrido: <c>docs/ui/ayuda/manual-usuario/cobertura.md</c>.
+    /// módulos. Seguridad/Index no pide permisos (cada pestaña pide el suyo): los recorridos piden en <c>PermisosTarea</c> el de la pestaña y
+    /// el de la tarea. Matriz y lo que todavía no tiene recorrido: <c>docs/ui/ayuda/manual-usuario/cobertura.md</c>.
     /// </summary>
     internal static class AyudaSeguridad
     {
         public const string Clave = "seguridad";
 
+        private static readonly PermisoAyuda UsuariosVer = new("usuarios", "view");
         private static readonly PermisoAyuda UsuariosCrear = new("usuarios", "create");
         private static readonly PermisoAyuda UsuariosEditar = new("usuarios", "update");
         private static readonly PermisoAyuda UsuariosBaja = new("usuarios", "delete");
         private static readonly PermisoAyuda UsuariosClave = new("usuarios", "resetpassword");
+        private static readonly PermisoAyuda UsuariosRoles = new("usuarios", "assignroles");
         private static readonly PermisoAyuda RolesVer = new("roles", "view");
         private static readonly PermisoAyuda RolesCrear = new("roles", "create");
         private static readonly PermisoAyuda RolesEditar = new("roles", "update");
@@ -34,6 +37,20 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PasoRecorrido BuscarUsuario = new("#searchUsuarios", "Buscá a la persona",
             "Escribí su nombre, su usuario o su email. La lista se achica mientras escribís.", AccionPaso.Completar);
 
+        // Varios usuarios a la vez: se busca o se filtra, se marcan y aparece la barra con las acciones, que piden confirmar.
+        private static readonly PasoRecorrido BuscarVarios = new("#searchUsuarios", "Buscá o filtrá",
+            "Dejá en la lista a las personas que querés cambiar: buscá por nombre o usá los filtros de rol, sucursal y estado.",
+            AccionPaso.Completar);
+        private static readonly PasoRecorrido MarcarTodos = new("#selectAll", "Marcalas",
+            "Tocá la casilla de arriba de la lista para marcar a todos los que se ven. También podés marcar uno por uno en su fila.",
+            AccionPaso.Tocar);
+        private static readonly PasoRecorrido BarraVarios = new("#bulkBar", "Los marcados",
+            "Arriba aparece una barra con cuántos marcaste y lo que podés hacer con ellos.");
+        private static readonly PasoRecorrido ConfirmarVarios = new("#confirmModalAction", "Confirmar",
+            "Revisá a cuántos se aplica y tocá «Confirmar». El recorrido termina acá: lo confirmás vos.");
+
+        private static readonly string[] VistasVarios = [VistaUsuarios, "Views/Shared/_ConfirmModal.cshtml"];
+
         public static readonly ModuloAyuda Modulo = new(Clave, "Usuarios y permisos", "admin_panel_settings",
             "Cómo dar de alta a una persona, qué puede hacer cada rol, cómo bloquear o dar de baja una cuenta y quién cambió qué.");
 
@@ -52,7 +69,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Elegí su sucursal, si corresponde. Sin «Usuario activo», la cuenta se crea pero no puede entrar.", AccionPaso.Completar),
                     new("#submitCreateUser", "Guardar",
                         "Revisá los datos y tocá «Guardar Usuario». El recorrido termina acá: guardás vos.")
-                ]),
+                ],
+                PermisosTarea: [UsuariosVer, UsuariosCrear]),
             new("seguridad-editar-usuario", "Cambiar los datos de un usuario", Introduccion, SeguridadIndex, [],
                 [VistaUsuarios, "Views/Seguridad/EditUsuario_tw.cshtml"],
                 [
@@ -65,7 +83,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         AccionPaso.Completar, Pantalla: EditUsuario),
                     new(Ancla("editar-guardar"), "Guardar",
                         "Tocá «Guardar cambios» cuando esté todo. El recorrido termina acá.", Pantalla: EditUsuario)
-                ]),
+                ],
+                PermisosTarea: [UsuariosVer, UsuariosEditar]),
             new("seguridad-bloquear-usuario", "Bloquear un usuario", Introduccion, SeguridadIndex, [],
                 [VistaUsuarios, "Views/Usuarios/_BloquearUsuarioModal_tw.cshtml"],
                 [
@@ -77,7 +96,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("bloqueo-hasta"), "Hasta cuándo",
                         "Si es por un tiempo, elegí la fecha y la hora. Vacío, queda bloqueada hasta que alguien la desbloquee.", AccionPaso.Completar),
                     new("#submitBlockUser", "Confirmar", "Tocá «Confirmar bloqueo» cuando esté todo. El recorrido termina acá.")
-                ]),
+                ],
+                PermisosTarea: [UsuariosVer, UsuariosEditar]),
             new("seguridad-resetear-contrasena", "Resetear la contraseña", Introduccion, SeguridadIndex, [],
                 [VistaUsuarios, "Views/Usuarios/_CambiarPasswordModal_tw.cshtml"],
                 [
@@ -89,7 +109,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("clave-confirmar"), "Repetila", "Escribila otra vez, igual.", AccionPaso.Completar),
                     new("#submitChangePass", "Confirmar",
                         "Tocá «Resetear contraseña» cuando esté todo. El recorrido termina acá.")
-                ]),
+                ],
+                PermisosTarea: [UsuariosVer, UsuariosClave]),
             new("seguridad-crear-rol", "Crear un rol", Introduccion, SeguridadIndex, [],
                 [VistaRoles, "Views/Seguridad/_CreateRoleModal_tw.cshtml"],
                 [
@@ -100,7 +121,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Una línea que explique cuándo usarlo ayuda a elegir el rol correcto después.", AccionPaso.Completar),
                     new("#submitCreateRole", "Guardar",
                         "Tocá «Guardar rol». El rol nace sin permisos: después se los das con el escudo de su fila. El recorrido termina acá.")
-                ]),
+                ],
+                PermisosTarea: [RolesVer, RolesCrear]),
             new("seguridad-permisos-rol", "Elegir qué puede hacer un rol", Introduccion, SeguridadIndex, [],
                 [VistaRoles, VistaPermisos],
                 [
@@ -111,7 +133,59 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Cada módulo tiene sus permisos. Marcá lo que el rol puede hacer y desmarcá lo que no.", AccionPaso.Completar),
                     new("#permissionsSaveBar", "Guardar",
                         "Acá dice si quedaron cambios sin guardar. Tocá «Guardar permisos» para aplicarlos o «Descartar» para dejarlos como estaban. El recorrido termina acá.")
-                ])
+                ],
+                PermisosTarea: [RolesVer, RolesPermisos]),
+
+            // ── Varios usuarios a la vez (la barra aparece con usuarios.update; cada acción pide además el suyo, UsuariosController.BulkAction) ──
+            new("seguridad-varios-activar", "Activar varios usuarios", Introduccion, SeguridadIndex, [], VistasVarios,
+                [
+                    BuscarVarios,
+                    MarcarTodos,
+                    BarraVarios,
+                    new("[data-seguridad-bulk-action=\"activar\"]", "Activar",
+                        "«Activar» se aplica en el acto, sin preguntar: los marcados vuelven a poder entrar. El recorrido termina acá: lo tocás vos.")
+                ],
+                PermisosTarea: [UsuariosVer, UsuariosEditar, UsuariosBaja]),
+            new("seguridad-varios-desactivar", "Desactivar varios usuarios", Introduccion, SeguridadIndex, [], VistasVarios,
+                [
+                    BuscarVarios,
+                    MarcarTodos,
+                    BarraVarios,
+                    new("[data-seguridad-bulk-action=\"desactivar\"]", "Desactivar",
+                        "Tocá «Desactivar»: dejan de poder entrar y su historial queda. Se abre una confirmación con cuántos cambian.",
+                        AccionPaso.Tocar),
+                    ConfirmarVarios
+                ],
+                PermisosTarea: [UsuariosVer, UsuariosEditar, UsuariosBaja]),
+            new("seguridad-varios-bloquear", "Bloquear varios usuarios", Introduccion, SeguridadIndex, [], VistasVarios,
+                [
+                    BuscarVarios,
+                    MarcarTodos,
+                    BarraVarios,
+                    new("[data-seguridad-bulk-action=\"bloquear\"]", "Bloquear",
+                        "Tocá «Bloquear»: no pueden entrar hasta que alguien los desbloquee, uno por uno. Se abre una confirmación con cuántos cambian.",
+                        AccionPaso.Tocar),
+                    ConfirmarVarios
+                ],
+                PermisosTarea: [UsuariosVer, UsuariosEditar]),
+            new("seguridad-varios-asignar-rol", "Asignar un rol a varios usuarios", Introduccion, SeguridadIndex, [], VistasVarios,
+                [
+                    BuscarVarios,
+                    MarcarTodos,
+                    new("[data-seguridad-bulk-modal]", "Asignar rol", "Tocá «Asignar rol».", AccionPaso.Tocar),
+                    new("#bulkRoleSelect", "Rol a asignar",
+                        "Elegí el rol. Se suma a los que ya tienen: no les saca ninguno.", AccionPaso.Completar),
+                    new("#submitBulkConfig", "Aplicar",
+                        "El botón de abajo repite el nombre de la acción y la aplica a todos los marcados, sin otra pregunta. El recorrido termina acá: lo tocás vos.")
+                ],
+                PermisosTarea: [UsuariosVer, UsuariosEditar, UsuariosRoles]),
+            new("seguridad-varios-limpiar", "Desmarcar a todos", Introduccion, SeguridadIndex, [], VistasVarios,
+                [
+                    MarcarTodos,
+                    new("#clearSelection", "Limpiar selección",
+                        "Si te equivocaste, «Limpiar selección» desmarca a todos. No cambia nada de los usuarios. El recorrido termina acá.")
+                ],
+                PermisosTarea: [UsuariosVer, UsuariosEditar])
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
@@ -157,8 +231,9 @@ namespace TheBuryProject.Helpers.Ayuda
                 "Marcar varias personas y activarlas, desactivarlas, bloquearlas o cambiarles el rol o la sucursal de una vez.",
                 ["varios", "masivo", "lote", "seleccionar", "marcar", "todos", "en bloque"],
                 [UsuariosEditar], [SeguridadIndex],
-                "~/Views/Ayuda/Guias/Seguridad/_VariosUsuarios.cshtml", null, [],
-                [VistaUsuarios, "Controllers/UsuariosController.cs (BulkAction)"]),
+                "~/Views/Ayuda/Guias/Seguridad/_VariosUsuarios.cshtml", "seguridad-varios-bloquear", [],
+                [VistaUsuarios, "Controllers/UsuariosController.cs (BulkAction)"],
+                OtrosRecorridos: ["seguridad-varios-activar", "seguridad-varios-desactivar", "seguridad-varios-asignar-rol", "seguridad-varios-limpiar"]),
             new("seguridad-crear-rol", Clave, "Crear, editar o duplicar un rol",
                 "Armar un rol nuevo, cambiarle el nombre o copiar uno que ya existe para empezar desde ahí.",
                 ["rol", "crear rol", "nuevo rol", "duplicar", "copiar rol", "perfil", "puesto"],

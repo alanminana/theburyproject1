@@ -95,7 +95,7 @@
 }
 
 <div class="planillas-acciones">
-    <button type="button" class="@Model.Clase" popovertarget="@menuId" data-planillas-boton>
+    <button data-ayuda-ancla="planillas-menu" type="button" class="@Model.Clase" popovertarget="@menuId" data-planillas-boton>
         <span class="material-symbols-outlined" aria-hidden="true">import_export</span>
         Importar / Exportar
         <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
@@ -104,7 +104,7 @@
         @if (Model.Exporta)
         {
             <p class="erp-menu__titulo">Exportar @(Model.LlevaFiltro ? "lo que ves en la lista" : $"{Segun("todos", "todas")} {Segun("los", "las")} {plural}")</p>
-            <a class="erp-menu__item" href="@Enlace(exportar, FormatoPlanilla.Excel)" data-planillas-filtro="@filtro">
+            <a class="erp-menu__item" href="@Enlace(exportar, FormatoPlanilla.Excel)" data-ayuda-ancla="planillas-exportar" data-planillas-filtro="@filtro">
                 <span class="material-symbols-outlined" aria-hidden="true">download</span>
                 Exportar a Excel
             </a>
@@ -119,27 +119,27 @@
         }
         @if (importa)
         {
-            <button type="button" class="erp-menu__item" data-dialogo-abrir="@importarId">
+            <button data-ayuda-ancla="planillas-importar" type="button" class="erp-menu__item" data-dialogo-abrir="@importarId">
                 <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
                 Importar planilla…
             </button>
         }
         @if (Model.Precios)
         {
-            <button type="button" class="erp-menu__item" data-dialogo-abrir="planillas-precios">
+            <button data-ayuda-ancla="planillas-precios" type="button" class="erp-menu__item" data-dialogo-abrir="planillas-precios">
                 <span class="material-symbols-outlined" aria-hidden="true">price_change</span>
                 Importar precios…
             </button>
         }
         @if (Model.Stock)
         {
-            <button type="button" class="erp-menu__item" data-dialogo-abrir="planillas-stock">
+            <button data-ayuda-ancla="planillas-stock" type="button" class="erp-menu__item" data-dialogo-abrir="planillas-stock">
                 <span class="material-symbols-outlined" aria-hidden="true">inventory_2</span>
                 Importar stock contado…
             </button>
         }
     </div>
-    <button type="button" class="@Model.Clase planillas-acciones__ayuda" data-dialogo-abrir="@ayudaId"
+    <button data-ayuda-ancla="planillas-ayuda" type="button" class="@Model.Clase planillas-acciones__ayuda" data-dialogo-abrir="@ayudaId"
             aria-label="Cómo importar y exportar @plural" title="Cómo importar y exportar">
         <span class="material-symbols-outlined" aria-hidden="true">help</span>
     </button>
@@ -151,7 +151,7 @@
         <dialog id="@importarId" class="erp-dialogo erp-legible planillas-ventana" aria-labelledby="@importarId-titulo"
                 @AlCargar(PlanillasUi.VentanaImportar)>
             <h2 id="@importarId-titulo" class="erp-dialogo__titulo">Importar @plural</h2>
-            <div class="erp-dialogo__cuerpo">
+            <div data-ayuda-ancla="planillas-importar-pasos" class="erp-dialogo__cuerpo">
                 <p>
                     @(Model.CreaPorPlanilla && Model.PuedeModificar
                         ? $"Crea {Segun("los", "las")} que no existen y cambia {Segun("los", "las")} que ya están."
@@ -170,7 +170,7 @@
             </div>
             <div class="erp-dialogo__pie">
                 <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
-                <button type="submit" form="@planillaId-form" class="btn-erp-primary">
+                <button data-ayuda-ancla="planillas-importar-subir" type="submit" form="@planillaId-form" class="btn-erp-primary">
                     <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
                     Subir y revisar
                 </button>
@@ -183,7 +183,7 @@
         <dialog id="planillas-precios" class="erp-dialogo erp-legible planillas-ventana" aria-labelledby="planillas-precios-titulo"
                 @AlCargar(PlanillasUi.VentanaPrecios)>
             <h2 id="planillas-precios-titulo" class="erp-dialogo__titulo">Importar precios</h2>
-            <div class="erp-dialogo__cuerpo">
+            <div data-ayuda-ancla="planillas-precios-pasos" class="erp-dialogo__cuerpo">
                 @if (Model.Dolarizado)
                 {
                     <div class="alert-erp alert-erp-warning" data-planilla-precios-dolarizado>
@@ -205,7 +205,7 @@
                 <partial name="_PlanillasAnteriores"
                          model="@(new PlanillasAnterioresVista(Model.AnterioresPrecios, "Planillas", "LotePrecios", Id: "planillas-precios-anteriores", EnVentana: true))" />
             </div>
-            <div class="erp-dialogo__pie">
+            <div data-ayuda-ancla="planillas-precios-pie" class="erp-dialogo__pie">
                 @if (Model.Dolarizado)
                 {
                     <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cerrar</button>
@@ -231,7 +231,7 @@
         <dialog id="planillas-stock" class="erp-dialogo erp-legible planillas-ventana" aria-labelledby="planillas-stock-titulo"
                 @AlCargar(PlanillasUi.VentanaStock)>
             <h2 id="planillas-stock-titulo" class="erp-dialogo__titulo">Importar stock contado</h2>
-            <div class="erp-dialogo__cuerpo">
+            <div data-ayuda-ancla="planillas-stock-pasos" class="erp-dialogo__cuerpo">
                 <p>
                     El stock contado de muchos productos activos de una vez, por ejemplo el primer día o después de un recuento. Antes de
                     cargar nada vas a ver la diferencia de cada producto.
@@ -242,7 +242,7 @@
             </div>
             <div class="erp-dialogo__pie">
                 <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
-                <button type="submit" form="planilla-stock-form" class="btn-erp-primary">
+                <button data-ayuda-ancla="planillas-stock-subir" type="submit" form="planilla-stock-form" class="btn-erp-primary">
                     <span class="material-symbols-outlined" aria-hidden="true">upload_file</span>
                     Subir y revisar
                 </button>
