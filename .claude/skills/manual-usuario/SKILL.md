@@ -10,7 +10,8 @@ Documentación para el usuario final dentro del ERP: una guía por tarea, escrit
 
 Registro del trabajo, que se actualiza en cada corrida:
 
-- `docs/ui/ayuda/manual-usuario/cobertura.md`: matriz `| Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |` por módulo, con el motivo de cada tarea sin recorrido;
+- `docs/ui/ayuda/manual-usuario/cobertura.md`: matriz `| Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Sin datos | Pendiente |` por módulo, con el motivo de cada tarea sin recorrido;
+- `docs/ui/ayuda/manual-usuario/lista-de-tareas.md`: **la lista de tareas por módulo, a consultar siempre** antes de elegir qué hacer. Se genera desde la matriz con `npm run ayuda:lista` y no se edita a mano; una tarea se tacha con guía, recorrido, probada con datos y probada sin datos;
 - `docs/ui/ayuda/manual-usuario/bitacora.md`: qué se hizo, con PR, commits y decisiones;
 - `docs/ui/ayuda/manual-usuario/usabilidad.md`: problemas de la pantalla encontrados al escribir. Se informan aparte y no se corrigen dentro de la tarea de ayuda.
 
@@ -64,7 +65,7 @@ Un recorrido de tarea (`RecorridoAyuda` con algún paso `Tocar` o `Completar`) a
    - el harness `e2e-js` completo si cambió el motor, el diálogo o el CSS compartido;
    - QA en navegador sobre una instancia propia con datos de prueba, en 390 y 1366 (más 768 y 1920 si cambió el diálogo): el diálogo, cada artículo contra su pantalla y cada recorrido de punta a punta, también con Esc dentro de una ventana;
    - lo que no se pudo comprobar queda «Parcial» o «No» en la columna Verificado de la matriz, nunca «Sí».
-7. **Registrar.** Actualizar `cobertura.md` y `bitacora.md` (y `usabilidad.md` si apareció algo). Integrar según `AGENTS.md` (por tandas).
+7. **Registrar.** Actualizar `cobertura.md`, regenerar `lista-de-tareas.md` (`npm run ayuda:lista`) y `bitacora.md` (y `usabilidad.md` si apareció algo). Integrar según `AGENTS.md` (por tandas).
 
 ## `/manual-usuario actualizar [módulo]`
 

@@ -203,7 +203,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     VerTurno,
                     new("[data-traslados-en-transito]", "Dólares en tránsito",
                         "Acá están los traslados que salieron de una caja y todavía no llegaron a la otra. No bloquean el cierre.", Pantalla: Turno),
-                    new("[data-traslado]", "Recibir",
+                    new(Ancla("dolares-traslado-recibir"), "Recibir",
                         "Contá los billetes y, si está bien, tocá «Recibir» en el traslado que llega a tu caja. El recorrido termina acá: recibís vos.",
                         Pantalla: Turno)
                 ],
@@ -213,9 +213,9 @@ namespace TheBuryProject.Helpers.Ayuda
                 [VistaIndex, VistaTurno, VistaDolares],
                 [
                     VerTurno,
-                    new("[data-traslado]", "El motivo",
+                    new(Ancla("dolares-traslado-anular"), "El motivo",
                         "En el traslado que enviaste y todavía no se recibió, escribí el «Motivo para anular».", AccionPaso.Completar, Pantalla: Turno),
-                    new("[data-traslado]", "Anular",
+                    new(Ancla("dolares-traslado-anular"), "Anular",
                         "Tocá «Anular y reintegrar»: los dólares vuelven a tu caja. No se deshace. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: Turno)
                 ],

@@ -103,6 +103,16 @@ Lo que encontraron los ejecutores de la tanda «un recorrido por cada función»
 | U-R15 | Créditos | El listado esconde por defecto los créditos «Pendiente de configuración» y, si el buscado es uno de ellos, dice «Sin resultados» sin avisar que lo tapa el filtro de estado. | `Services/CreditoService.cs:218-226`; `Views/Credito/Index_tw.cshtml:327-328` | — |
 | U-R16 | Documentos de una operación | En la ficha del crédito, a 1366, el bloque «Documentos» queda tan angosto que el número se parte en tres renglones; a 390, al firmar, el nombre y el rol de quien firma no tienen etiqueta visible. | `wwwroot/css/documentos-module.css:57` y `:66-70`; `Views/Shared/Components/DocumentosOperacion/Default.cshtml:158` y `:164` | — |
 
+### Encontrados al probar los recorridos sin datos (2026-12-30)
+
+Una base nueva, como recién instalada (`task/ayuda-vacios`): cada recorrido de tarea ahora avisa qué tiene que haber antes. Lo de abajo no lo resuelve la ayuda.
+
+| ID | Módulo | Problema | Evidencia (archivo:línea) | Qué hace la ayuda |
+|---|---|---|---|---|
+| U-R17 | Caja (dólares) | «Se cobró en pesos: descartar» aparece en el turno solo para quien **no** tiene `caja.dolares`; quien lo tiene descarta desde «Recibir». El recorrido `caja-dolares-descartar` se ofrece a los dos, y para el segundo su paso nunca aparece. | `Views/Shared/Components/CajaDolares/Default.cshtml:91` | Queda pendiente en la matriz: el catálogo no tiene cómo pedir «sin un permiso». |
+| U-R18 | Documentos | En una instalación nueva no hay plantillas ni reglas de documento: el contrato, el pagaré y el presupuesto numerado no se emiten hasta configurarlos, y las pantallas de la operación no lo dicen. | `Data/DbInitializer.cs:143`; `Services/Documentos/DocumentoService.cs` (`TieneReglaActivaAsync`) | Los recorridos de Documentos dicen que tiene que haber un documento emitido. |
+| U-R19 | Cuentas por pagar | Registrar un pago o un anticipo necesita un origen de fondos activo en Tesorería; sin él, el formulario queda bloqueado. La pantalla lo dice, pero el camino no empieza por ahí. | `Views/CuentaPorPagar/Pagar_tw.cshtml:75`; `Anticipar_tw.cshtml:58` | El requisito de los dos recorridos nombra el origen de fondos. |
+
 Corregidos en la misma tanda, porque impedían los recorridos: Esc cerraba la campana, las notas rápidas, los tickets y los paneles de Clientes, Créditos y Cajas durante un recorrido (ahora cierra solo el recorrido), y los dos recorridos de roles empezaban en la pestaña «Usuarios».
 
 Cuando uno amplía un U-nn de esta lista, lo dice. Los que se confirman o descartan en la QA de cada tanda se anotan en la bitácora.

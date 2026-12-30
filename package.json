@@ -11,6 +11,7 @@
     "css:check": "node scripts/frontend/verificar-tailwind.mjs",
     "ayuda:capturas": "playwright test -c playwright.ayuda.config.js --project=capturas",
     "ayuda:recorridos": "playwright test -c playwright.ayuda.config.js --project=recorridos-1366 --project=recorridos-390 --workers=2",
-    "ayuda:capturas:revisar": "node scripts/ayuda/capturas-desactualizadas.mjs"
+    "ayuda:capturas:revisar": "node scripts/ayuda/capturas-desactualizadas.mjs",
+    "ayuda:lista": "node scripts/ayuda/lista-de-tareas.mjs"
   }
 }
