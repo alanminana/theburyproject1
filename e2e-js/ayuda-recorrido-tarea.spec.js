@@ -48,6 +48,11 @@ const PESTANAS = {
         paso('#campo-b', 'Los permisos', 'Marcá lo que puede hacer.', 'completar'),
     ],
 };
+// Una lista filtrada: la fila oculta queda antes que la visible y las dos tienen la misma ancla.
+const FILAS = {
+    clave: 'filas', titulo: 'Bloquear un usuario', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/filas',
+    pasos: [paso('[data-fila-bloquear]', 'Elegí el usuario', 'Tocá «Bloquear».', 'tocar'), paso('#btn-nuevo', 'Listo', 'Fin.')],
+};
 const json = (datos) => JSON.stringify(datos).replace(/</g, '\\u003c');
 const cabeza = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/css/erp-ayuda.css"><link rel="stylesheet" href="/lib/driver.js/dist/driver.css"></head>
@@ -61,6 +66,8 @@ const scripts = `<script src="/lib/driver.js/dist/driver.js.iife.js"></script>
 // Pantalla con la ventana «Nuevo usuario» de Seguridad: llega del servidor (con demora) y se abre con openInjectedModal.
 const LISTA = `${cabeza}
 <button type="button" id="btn-nuevo">Nuevo usuario</button> <a id="enlace-editar" href="/editar">Editar</a> <a id="enlace-b" href="/pestana-b">Permisos</a>
+<table><tbody><tr hidden><td><button type="button" data-fila-bloquear id="fila-oculta">Bloquear</button></td></tr>
+<tr><td><button type="button" data-fila-bloquear id="fila-visible">Bloquear</button></td></tr></tbody></table>
 <div id="contenedor"></div>
 <dialog id="ayuda-seg" class="lp-ayuda" data-erp-ayuda aria-labelledby="ayuda-seg-titulo"><div class="lp-ayuda__panel">
   <div class="lp-ayuda__cabecera"><h2 id="ayuda-seg-titulo">¿Cómo funciona Seguridad?</h2><button type="button" data-erp-ayuda-cerrar aria-label="Cerrar ayuda">x</button></div>
@@ -69,7 +76,7 @@ const LISTA = `${cabeza}
       <ul class="ayuda-resultados" aria-labelledby="p">${[1, 2, 3, 4, 5].map((n) => `<li><button type="button" class="ayuda-resultado" data-ayuda-abrir-guia aria-controls="g-${n}"><strong class="ayuda-resultado__titulo">Tarea ${n}</strong><span class="ayuda-resultado__resumen">Resumen ${n}</span></button></li>`).join('')}</ul></div>
     ${[1, 2, 3, 4, 5].map((n) => `<section id="g-${n}" class="ayuda-tarea" aria-labelledby="g-${n}-t" hidden><button type="button" class="btn-erp-ghost ayuda-tarea__volver" data-ayuda-volver>Todas las tareas</button><h3 id="g-${n}-t" class="ayuda-tarea__titulo" tabindex="-1">Tarea ${n}</h3>${n === 1 ? '<p class="lp-mostrame"><button type="button" data-erp-recorrido-iniciar="crear">Mostrame cómo hacerlo</button></p>' : ''}<ol class="lp-pasos"><li>Paso de la tarea ${n}.</li></ol></section>`).join('')}
   </div></div></dialog>
-<script type="application/json" id="erp-recorridos">${json([CREAR, FALTA, editar(1), PESTANAS])}</script>
+<script type="application/json" id="erp-recorridos">${json([CREAR, FALTA, editar(1), PESTANAS, FILAS])}</script>
 ${scripts}
 <script>
 var seg = window.TheBury.SeguridadModule, estado = seg.createState();
@@ -288,4 +295,16 @@ test('otra pestaña de la misma pantalla: sigue allá, y si el usuario ya está 
     await iniciar(page, 'pestanas');
     await expect(page.getByRole('dialog', { name: 'Los permisos' })).toBeVisible();
     await expect(page.locator('#campo-b')).toHaveClass(/driver-active-element/);
+});
+
+test('en una lista filtrada señala la fila que se ve, no la oculta que está antes', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await iniciar(page, 'filas');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await expect(page.locator('#fila-visible')).toHaveClass(/driver-active-element/);
+    await quieto(page);
+    await page.locator('#fila-visible').click();
+    await expect(globo(page).locator('.driver-popover-title')).toHaveText('Listo');
 });

@@ -52,6 +52,20 @@
         }
     }
 
+    // La primera coincidencia que se ve: en una lista filtrada, las filas ocultas pueden quedar antes que las visibles.
+    function buscarVisible(ancla) {
+        var todos;
+        try {
+            todos = document.querySelectorAll(ancla);
+        } catch (e) {
+            return null;
+        }
+        for (var i = 0; i < todos.length; i++) {
+            if (visible(todos[i])) return todos[i];
+        }
+        return null;
+    }
+
     function bloquearEnvio(e) {
         e.preventDefault();
         e.stopImmediatePropagation();
@@ -187,7 +201,9 @@
                     progressText: (indice + 1) + ' de ' + total
                 };
                 var step = {
-                    element: paso.ancla,
+                    // Se resuelve al mostrar el paso, así toma la fila que quedó a la vista después de buscar.
+                    element: function () { return buscarVisible(paso.ancla); },
+                    ancla: paso.ancla,
                     popover: popover,
                     waitForElement: paso.opcional ? 0 : ESPERA_MS,
                     skipMissingElement: !!paso.opcional
@@ -234,7 +250,7 @@
                     }
                     var actual = driverActual.getActiveIndex() || 0;
                     for (var j = actual - 1; j >= 0; j--) {
-                        if (pasos[j].advanceOn && buscar(pasos[j].element)) {
+                        if (pasos[j].advanceOn && buscarVisible(pasos[j].ancla)) {
                             setTimeout(function (destino) { return function () { driverActual.moveTo(destino); }; }(j), 0);
                             return false;
                         }
@@ -246,7 +262,7 @@
             alTerminar: function () {
                 if (navegando) return false;
                 if (faltante) {
-                    var paso = recorrido.pasos.filter(function (p) { return p.ancla === faltante.element; })[0];
+                    var paso = recorrido.pasos.filter(function (p) { return p.ancla === faltante.ancla; })[0];
                     if (paso) avisarFaltante(recorrido, paso, origen);
                     return false;
                 }
@@ -265,7 +281,7 @@
         }
         if (candidatos.length === 0) return -1;
         for (var j = candidatos.length - 1; j > 0; j--) {
-            if (document.querySelector(pasos[candidatos[j]].ancla)) return candidatos[j];
+            if (buscarVisible(pasos[candidatos[j]].ancla)) return candidatos[j];
         }
         return candidatos[0];
     }

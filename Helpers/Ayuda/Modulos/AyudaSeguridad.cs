@@ -30,6 +30,10 @@ namespace TheBuryProject.Helpers.Ayuda
 
         private static string Ancla(string nombre) => $"[data-ayuda-ancla=\"seguridad-{nombre}\"]";
 
+        // Los botones de una fila se repiten en cada fila: primero se busca a la persona, y el recorrido señala la primera fila que se ve.
+        private static readonly PasoRecorrido BuscarUsuario = new("#searchUsuarios", "Buscá a la persona",
+            "Escribí su nombre, su usuario o su email. La lista se achica mientras escribís.", AccionPaso.Completar);
+
         public static readonly ModuloAyuda Modulo = new(Clave, "Usuarios y permisos", "admin_panel_settings",
             "Cómo dar de alta a una persona, qué puede hacer cada rol, cómo bloquear o dar de baja una cuenta y quién cambió qué.");
 
@@ -52,7 +56,8 @@ namespace TheBuryProject.Helpers.Ayuda
             new("seguridad-editar-usuario", "Cambiar los datos de un usuario", Introduccion, SeguridadIndex, [],
                 [VistaUsuarios, "Views/Seguridad/EditUsuario_tw.cshtml"],
                 [
-                    new(Ancla("editar"), "Elegí el usuario", "Tocá «Editar» en la fila de la persona. Se abre su página.", AccionPaso.Tocar),
+                    BuscarUsuario,
+                    new(Ancla("editar"), "Abrí su página", "Tocá «Editar» (el lápiz) en su fila.", AccionPaso.Tocar),
                     new(Ancla("editar-acceso"), "Datos de acceso", "Acá cambiás el usuario con el que entra y su email.",
                         AccionPaso.Completar, Pantalla: EditUsuario),
                     new(Ancla("editar-asignacion"), "Roles, sucursal y estado",
@@ -64,7 +69,9 @@ namespace TheBuryProject.Helpers.Ayuda
             new("seguridad-bloquear-usuario", "Bloquear un usuario", Introduccion, SeguridadIndex, [],
                 [VistaUsuarios, "Views/Usuarios/_BloquearUsuarioModal_tw.cshtml"],
                 [
-                    new(Ancla("bloquear"), "Elegí el usuario", "Tocá «Bloquear» en la fila de la persona.", AccionPaso.Tocar),
+                    BuscarUsuario,
+                    new(Ancla("bloquear"), "Abrí la ventana",
+                        "Tocá «Bloquear» (el candado) en su fila. Si no está, la cuenta ya está bloqueada o dada de baja.", AccionPaso.Tocar),
                     new(Ancla("bloqueo-motivo"), "El motivo",
                         "Escribí por qué la bloqueás. Es obligatorio y queda en la auditoría.", AccionPaso.Completar),
                     new(Ancla("bloqueo-hasta"), "Hasta cuándo",
@@ -74,7 +81,9 @@ namespace TheBuryProject.Helpers.Ayuda
             new("seguridad-resetear-contrasena", "Resetear la contraseña", Introduccion, SeguridadIndex, [],
                 [VistaUsuarios, "Views/Usuarios/_CambiarPasswordModal_tw.cshtml"],
                 [
-                    new(Ancla("contrasena"), "Elegí el usuario", "Tocá «Contraseña» en la fila de la persona.", AccionPaso.Tocar),
+                    BuscarUsuario,
+                    new(Ancla("contrasena"), "Abrí la ventana",
+                        "Tocá el candado con una flecha en su fila. En el celular dice «Contraseña».", AccionPaso.Tocar),
                     new(Ancla("clave-nueva"), "La contraseña nueva",
                         "Escribila. Abajo se marcan los requisitos a medida que los cumplís.", AccionPaso.Completar),
                     new(Ancla("clave-confirmar"), "Repetila", "Escribila otra vez, igual.", AccionPaso.Completar),
@@ -95,7 +104,8 @@ namespace TheBuryProject.Helpers.Ayuda
             new("seguridad-permisos-rol", "Elegir qué puede hacer un rol", Introduccion, SeguridadIndex, [],
                 [VistaRoles, VistaPermisos],
                 [
-                    new(Ancla("rol-permisos"), "Elegí el rol", "Tocá «Permisos» en la fila del rol.", AccionPaso.Tocar, Navega: true),
+                    new("#searchRoles", "Buscá el rol", "Escribí su nombre.", AccionPaso.Completar),
+                    new(Ancla("rol-permisos"), "Abrí sus permisos", "Tocá «Permisos» (el escudo) en su fila.", AccionPaso.Tocar, Navega: true),
                     new(Ancla("permisos-rol"), "El rol", "Estás cambiando los permisos de este rol. Para pasar a otro, elegilo en la lista."),
                     new("#permissionsGroups", "Qué puede hacer",
                         "Cada módulo tiene sus permisos. Marcá lo que el rol puede hacer y desmarcá lo que no.", AccionPaso.Completar),

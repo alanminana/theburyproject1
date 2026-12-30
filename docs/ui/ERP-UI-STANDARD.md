@@ -437,7 +437,15 @@ navegador real. No hacer push sin autorización explícita.
 - Quien cambie una pantalla con guía actualiza en la misma PR el texto, el recorrido (anclas `#id` o `data-ayuda-ancla`)
   y las capturas (`npm run ayuda:capturas`). `AyudaCatalogoTests` falla si un parcial, un permiso, una pantalla, un ancla
   o una captura ya no existen; `npm run ayuda:capturas:revisar` avisa qué capturas quedaron viejas.
-- Un recorrido solo resalta y explica: no completa campos, no permite accionar lo resaltado y no envía formularios.
+- Un recorrido de pantalla solo resalta y explica: no completa campos, no permite accionar lo resaltado y no envía
+  formularios.
+- Un recorrido de tarea («Mostrame cómo hacerlo») acompaña al usuario sobre la pantalla real: el usuario toca y escribe, y
+  el recorrido señala, espera y explica. Nunca escribe ni elige por él, nunca envía un formulario y un paso «tocar» nunca
+  cae en un botón que guarda, confirma o borra (`AyudaRotulosTests`). Esc cierra solo el recorrido, no la ventana abierta.
+  Lo que no se deshace, lo que afecta a muchos registros y las consultas llevan solo el artículo.
+- Una guía cita los nombres de la pantalla tal cual, en `<strong>«…»</strong>`; `AyudaRotulosTests` falla si uno ya no
+  existe. El diálogo de una pantalla con más de cuatro guías muestra la lista «¿Qué querés hacer?» en lugar de pestañas.
+  Skill: `/manual-usuario` (escribir un módulo, `actualizar` después de un cambio, `auditar`).
 
 ## 16. Implementaciones de referencia
 

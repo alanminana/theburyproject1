@@ -221,7 +221,7 @@
                 <p class="text-xs text-slate-500 mb-4">@(canCreate ? "Creá el primer rol para empezar a organizar permisos por RBAC." : "Todavía no hay roles para mostrar.")</p>
                 @if (canCreate)
                 {
-                    <button type="button"
+                    <button type="button" data-ayuda-ancla="seguridad-nuevo-rol"
                             data-seguridad-return-url="@currentUrl"
                             class="btn-open-create-role btn-erp-primary">
                         <span class="material-symbols-outlined text-sm">add</span>
