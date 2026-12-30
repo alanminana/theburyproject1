@@ -36,9 +36,9 @@ namespace TheBuryProject.Helpers.Ayuda
                 [
                     new(Ancla("vistas"), "Las vistas",
                         "«Todos», «Pendientes de firma», «Finalizados» y «Anulados» separan los documentos por su estado. Cada una muestra cuántos hay."),
-                    new("#Texto", "Buscá", "Escribí el número del documento o el nombre del cliente.", AccionPaso.Completar),
-                    new("[data-doc-filtros-toggle]", "Más filtros",
-                        "«Más filtros» muestra u oculta el tipo, el estado y las fechas. «Filtrar» aplica lo que elegiste y «Limpiar» lo borra."),
+                    new(Ancla("filtros"), "Buscá",
+                        "Escribí el número del documento o el nombre del cliente en «Número o cliente». «Tipo», «Estado», «Desde» y «Hasta» afinan la búsqueda (en el celular, abrilos con «Más filtros»). «Filtrar» aplica lo que elegiste y «Limpiar» lo borra.",
+                        AccionPaso.Completar),
                     new(Ancla("ver"), "Mirarlo", "«Ver» abre el documento en otra pestaña, sin imprimir nada. El recorrido termina acá.")
                 ]),
             new("documentos-reimprimir", "Reimprimir un documento", Introduccion, DocumentoIndex, [DocumentosVer], ["Views/Documento/Index.cshtml"],
