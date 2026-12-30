@@ -114,8 +114,9 @@
 
         const contener = event => {
             if (event.key !== 'Tab') return;
-            // Un diálogo abierto encima (confirmador) maneja su propio foco.
-            if (event.target instanceof Element && event.target.closest('dialog[open]')) return;
+            // Un diálogo abierto encima (confirmador) o el globo de un recorrido de ayuda (erp-recorrido.js) manejan su propio foco.
+            if (event.defaultPrevented) return;
+            if (event.target instanceof Element && event.target.closest('dialog[open], .driver-popover')) return;
             const items = enfocables(card);
             if (!items.length) return;
             const primero = items[0];
@@ -187,7 +188,8 @@
         if (state.escapeBound) return;
         state.escapeBound = true;
         document.addEventListener('keydown', event => {
-            if (event.key === 'Escape' && typeof state.activeModalClose === 'function') {
+            // Durante un recorrido de ayuda, Esc cierra el recorrido y la ventana queda abierta con lo escrito (erp-recorrido.js).
+            if (event.key === 'Escape' && typeof state.activeModalClose === 'function' && !document.documentElement.hasAttribute('data-erp-recorrido')) {
                 state.activeModalClose();
             }
         });

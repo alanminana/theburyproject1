@@ -1,0 +1,33 @@
+@* Guía «Bloquear o desbloquear un usuario» (CatalogoAyuda: seguridad-bloquear-usuario). Única fuente del texto. Describe «Bloquear» y
+   «Desbloquear» de la fila (Views/Shared/_SeguridadUsuariosTab.cshtml, usuarios.update; «Bloquear» solo en cuentas activas sin bloqueo y
+   «Desbloquear» solo en las bloqueadas), las ventanas Views/Usuarios/_BloquearUsuarioModal_tw.cshtml y _DesbloquearUsuarioModal_tw.cshtml
+   (con el estado de Helpers/BloqueoUsuario.cs) y UsuariosController.Bloquear/Desbloquear: motivo obligatorio de hasta 250 caracteres, fecha
+   futura de hasta 10 años o sin fecha. El bloqueo corta la sesión abierta en el siguiente pedido (ActiveUserCookieValidator). Bloqueo
+   automático tras 5 intentos fallidos, por 5 minutos (Program.cs, Lockout). No usa importes. *@
+<p class="lp-lead">Bloquear impide que la persona entre al ERP por un tiempo o hasta que la desbloquees. No borra ni cambia nada de la cuenta.</p>
+
+<h3>Bloquear</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Seguridad»</strong>, pestaña <strong>«Usuarios»</strong>, buscá a la persona.</li>
+    <li>En su fila, tocá <strong>«Bloquear»</strong> (el candado).</li>
+    <li>En <strong>«Motivo de bloqueo»</strong>, escribí por qué. Es obligatorio y queda en la auditoría.</li>
+    <li>Si el bloqueo tiene fin, elegí la fecha y la hora en <strong>«Bloqueado hasta»</strong>. Si lo dejás vacío, dura hasta que lo desbloquees.</li>
+    <li>Tocá <strong>«Confirmar bloqueo»</strong>.</li>
+</ol>
+<p class="lp-nota">Si la persona está usando el ERP en ese momento, el sistema la saca en cuanto haga algo más.</p>
+
+<h3>Desbloquear</h3>
+<ol class="lp-pasos">
+    <li>Buscá a la persona. En la columna <strong>«Estado»</strong> dice <strong>«Bloqueado»</strong>.</li>
+    <li>En su fila, tocá <strong>«Desbloquear»</strong> (el candado abierto). Arriba de la ventana ves si la bloqueó un administrador o los intentos fallidos, y hasta cuándo.</li>
+    <li>En <strong>«Motivo del desbloqueo»</strong>, escribí por qué. También es obligatorio.</li>
+    <li>Tocá <strong>«Confirmar desbloqueo»</strong>.</li>
+</ol>
+<p class="lp-nota">Si alguien se equivoca cinco veces seguidas con la contraseña, el ERP bloquea su cuenta solo por cinco minutos. Si no puede esperar, desbloqueala desde acá.</p>
+<p class="lp-nota">Para bloquear y desbloquear necesitás el permiso de editar usuarios.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«La fecha de bloqueo debe ser posterior a la fecha actual.»: elegí una fecha y una hora que todavía no pasaron, o dejá el campo vacío.</li>
+    <li>«No se puede bloquear un usuario inactivo.»: una cuenta dada de baja ya no puede entrar, no hace falta bloquearla.</li>
+</ul>

@@ -10,6 +10,8 @@
     var dePantalla = CatalogoAyuda.GuiasDePantalla(User, controlador, accion);
     var delModulo = CatalogoAyuda.GuiasDelModulo(User, controlador, accion);
     var urlCentro = Url.Action("Index", "Ayuda");
+    // «Recorrer esta pantalla» es solo el recorrido de la pantalla; los de tarea se ofrecen en su guía («Mostrame cómo hacerlo»).
+    var deLaPantalla = CatalogoAyuda.RecorridoDeLaPantalla(Model, controlador, accion);
 }
 
 <dialog id="ayuda-general" class="lp-ayuda lp-ayuda--general" data-erp-ayuda-general aria-labelledby="ayuda-general-titulo">
@@ -36,11 +38,11 @@
             </search>
 
             <div data-ayuda-buscador-defecto>
-            @if (Model.Count > 0)
+            @if (deLaPantalla is not null)
             {
                 <div class="ayuda-recorrer">
                     <p><strong>¿Primera vez en esta pantalla?</strong> Un recorrido corto te muestra cada parte, sin completar ni guardar nada.</p>
-                    <button type="button" class="btn-erp-primary btn-erp-sm" data-erp-recorrido-iniciar="@Model[0].Clave">
+                    <button type="button" class="btn-erp-primary btn-erp-sm" data-erp-recorrido-iniciar="@deLaPantalla.Clave">
                         <span class="material-symbols-outlined icon-erp" aria-hidden="true">tour</span> Recorrer esta pantalla
                     </button>
                 </div>
@@ -94,9 +96,9 @@
 
 <template id="erp-ayuda-acciones">
     <div class="lp-ayuda__pie" data-erp-ayuda-acciones>
-        @if (Model.Count > 0)
+        @if (deLaPantalla is not null)
         {
-            <button type="button" class="btn-erp-secondary btn-erp-sm" data-erp-recorrido-iniciar="@Model[0].Clave">
+            <button type="button" class="btn-erp-secondary btn-erp-sm" data-erp-recorrido-iniciar="@deLaPantalla.Clave">
                 <span class="material-symbols-outlined icon-erp" aria-hidden="true">tour</span> Recorrer esta pantalla
             </button>
         }
@@ -113,6 +115,19 @@
         clave = r.Clave,
         titulo = r.Titulo,
         introduccion = r.Introduccion,
-        pasos = r.Pasos.Select(p => new { ancla = p.Ancla, titulo = p.Titulo, texto = p.Texto })
+        tarea = r.DeTarea,
+        // Guía del recorrido de tarea: el aviso «No encuentro…» la ofrece.
+        guia = r.DeTarea ? Url.Action("Guia", "Ayuda", new { clave = CatalogoAyuda.Guias.FirstOrDefault(g => g.Recorrido == r.Clave)?.Clave }) : null,
+        pasos = r.Pasos.Select(p => new
+        {
+            ancla = p.Ancla,
+            titulo = p.Titulo,
+            texto = p.Texto,
+            accion = p.Accion.ToString().ToLowerInvariant(),
+            opcional = p.Opcional,
+            navega = p.Navega,
+            // El paso está en esta pantalla: un recorrido de tarea que viene de otra página sigue desde acá.
+            aqui = CatalogoAyuda.Es(r.PantallaDe(p), controlador, accion)
+        })
     }))</script>
 }

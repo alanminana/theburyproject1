@@ -125,7 +125,7 @@
 
             @if (canCreate)
             {
-                <button type="button" class="btn-open-create-user seg-toolbar__cta btn-erp-primary">
+                <button type="button" class="btn-open-create-user seg-toolbar__cta btn-erp-primary" data-ayuda-ancla="seguridad-nuevo-usuario">
                     <span class="material-symbols-outlined text-sm">person_add</span>
                     Nuevo usuario
                 </button>
@@ -367,7 +367,7 @@
                                         </a>
                                         @if (canUpdate)
                                         {
-                                            <a asp-controller="Seguridad" asp-action="EditUsuario" asp-route-id="@user.Id" asp-route-returnUrl="@currentUrl"
+                                            <a asp-controller="Seguridad" asp-action="EditUsuario" asp-route-id="@user.Id" asp-route-returnUrl="@currentUrl" data-ayuda-ancla="seguridad-editar"
                                                class="row-action"
                                                title="Editar">
                                                 <span class="material-symbols-outlined" aria-hidden="true">edit</span>
@@ -419,7 +419,7 @@
                                             }
                                             else if (user.Activo)
                                             {
-                                                <button type="button" data-seguridad-user-id="@user.Id" data-seguridad-return-url="@currentUrl"
+                                                <button type="button" data-seguridad-user-id="@user.Id" data-seguridad-return-url="@currentUrl" data-ayuda-ancla="seguridad-bloquear"
                                                         class="btn-block-user row-action row-action--danger"
                                                         title="Bloquear">
                                                     <span class="material-symbols-outlined" aria-hidden="true">lock</span>
@@ -429,7 +429,7 @@
                                         }
                                         @if (canResetPassword)
                                         {
-                                            <button type="button" data-seguridad-user-id="@user.Id"
+                                            <button type="button" data-seguridad-user-id="@user.Id" data-ayuda-ancla="seguridad-contrasena"
                                                     class="btn-change-pass row-action row-action--warning"
                                                     title="Resetear contraseña">
                                                 <span class="material-symbols-outlined" aria-hidden="true">lock_reset</span>

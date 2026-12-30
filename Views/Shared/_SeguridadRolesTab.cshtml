@@ -61,7 +61,7 @@
 
             @if (canCreate)
             {
-                <button type="button"
+                <button type="button" data-ayuda-ancla="seguridad-nuevo-rol"
                         data-seguridad-return-url="@currentUrl"
                         class="btn-open-create-role seg-toolbar__cta btn-erp-primary">
                     <span class="material-symbols-outlined text-sm">add</span>
@@ -176,7 +176,7 @@
                                                 </button>
                                             </form>
                                         }
-                                        <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="permisos-rol" asp-route-roleId="@rol.Id"
+                                        <a asp-controller="Seguridad" asp-action="Index" asp-route-tab="permisos-rol" asp-route-roleId="@rol.Id" data-ayuda-ancla="seguridad-rol-permisos"
                                            class="row-action row-action--primary"
                                            title="Configurar permisos">
                                             <span class="material-symbols-outlined" aria-hidden="true">admin_panel_settings</span>

@@ -1,0 +1,35 @@
+@* Guía «Copiar o comparar los permisos de dos roles» (CatalogoAyuda: seguridad-copiar-comparar). Única fuente del texto. Describe, en la
+   pestaña Permisos de Rol (Views/Shared/_SeguridadPermisosRolTab.cshtml), «Copiar permisos desde otro rol» (roles.assignpermissions, con
+   un rol elegido), la ventana Views/Seguridad/_CopyPermisosRolModal_tw.cshtml y SeguridadController.CopyPermisosRol con
+   RolService.CopyPermisosFromRoleAsync (borra los permisos del destino y le pone los del origen, sin otra confirmación), y el panel
+   «Comparar roles» (roles.view; solo muestra, no cambia nada). No se pueden copiar permisos que uno no tiene (GuardiaPrivilegiosService).
+   No usa importes. *@
+<p class="lp-lead">Copiar le pone a un rol los mismos permisos que tiene otro. Comparar te muestra en qué se diferencian dos o más roles, sin cambiar nada.</p>
+
+<h3>Copiar los permisos de otro rol</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Seguridad»</strong>, pestaña <strong>«Permisos de Rol»</strong>, elegí en <strong>«Rol»</strong> el rol que vas a cambiar.</li>
+    <li>Tocá <strong>«Copiar permisos desde otro rol»</strong>.</li>
+    <li>En <strong>«Rol origen»</strong>, elegí el rol que tiene los permisos que querés copiar.</li>
+    <li>Tocá <strong>«Copiar permisos»</strong>.</li>
+</ol>
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>Copiar borra todos los permisos que tenía el rol que elegiste primero y le pone los del otro. Vale para todos sus usuarios, no pide otra confirmación y no se puede deshacer.</span>
+</p>
+<p class="lp-nota">Para copiar necesitás el permiso de asignar permisos, y la copia no puede dar ni sacar permisos que vos no tenés.</p>
+
+<h3>Comparar roles</h3>
+<ol class="lp-pasos">
+    <li>En la pestaña <strong>«Permisos de Rol»</strong>, abrí <strong>«Comparar roles»</strong>.</li>
+    <li>Marcá dos o más roles.</li>
+    <li>Dejá marcado <strong>«Mostrar solo diferencias»</strong> para ver solo los permisos en los que no coinciden.</li>
+    <li>Tocá <strong>«Comparar»</strong>. La tabla muestra, para cada permiso, qué rol lo tiene y cuál no.</li>
+</ol>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«El rol origen debe ser distinto del rol actual.»: elegí en <strong>«Rol origen»</strong> otro rol.</li>
+    <li>«No podés copiar permisos que no tenés (…)»: entre paréntesis están los permisos que no tenés vos. Pedile la copia a alguien que los tenga.</li>
+    <li>«Elegí al menos un rol más para comparar.»: marcá otro rol y volvé a tocar <strong>«Comparar»</strong>.</li>
+</ul>

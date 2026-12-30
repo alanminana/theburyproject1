@@ -1,6 +1,13 @@
-/* Recorridos guiados de una pantalla (CatalogoAyuda → <script type="application/json" id="erp-recorridos"> en _Layout) sobre Driver.js
-   (wwwroot/lib/driver.js). Un recorrido solo resalta y explica: no completa campos, no permite accionar lo resaltado y bloquea el envío de
-   formularios mientras dura. Se inicia desde la ayuda («Recorrer esta pantalla») o con ?recorrido=<clave> desde el centro de ayuda. */
+/* Recorridos guiados (CatalogoAyuda → <script type="application/json" id="erp-recorridos"> en _AyudaGeneral) sobre Driver.js
+   (wwwroot/lib/driver.js). Hay dos clases:
+   - De pantalla («Recorrer esta pantalla»): resalta y explica cada parte, no deja accionar lo resaltado y salta lo que no se ve.
+   - De tarea («Mostrame cómo hacerlo»): acompaña al usuario mientras hace la tarea en la pantalla real. En un paso «tocar» avanza cuando
+     el usuario toca lo señalado (abrir una ventana, una pestaña, un enlace); en uno «completar» el usuario escribe o elige y sigue con
+     «Siguiente». Espera lo que aparece después, como una ventana que llega del servidor; si un paso obligatorio no aparece, avisa y
+     termina. Si el recorrido pasa a otra página, guarda el paso en sessionStorage (10 minutos) y sigue al cargar esa página.
+   Ninguno completa campos ni envía formularios: el envío queda bloqueado mientras dura. Esc termina solo el recorrido: los <dialog> no se
+   cierran y las ventanas propias de cada módulo miran html[data-erp-recorrido] para no cerrarse.
+   Se inicia con el evento erp-recorrido:iniciar (botones data-erp-recorrido-iniciar, en erp-ayuda.js) o con ?recorrido=<clave>. */
 (function () {
     'use strict';
 
@@ -16,6 +23,10 @@
     }
     if (!Array.isArray(recorridos) || recorridos.length === 0) return;
 
+    var GUARDADO = 'erp-recorrido';
+    var VIGENCIA_MS = 10 * 60 * 1000;
+    var ESPERA_MS = 6000;
+    var raiz = document.documentElement;
     var reducido = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     var activo = null;
 
@@ -46,27 +57,31 @@
         e.stopImmediatePropagation();
     }
 
-    function iniciar(clave) {
-        if (activo && activo.isActive()) return;
-        var recorrido = recorridos.filter(function (r) { return r.clave === clave; })[0] || recorridos[0];
-        var origen = document.activeElement;
+    // Esc durante un recorrido: lo cierra Driver.js; acá se evita que también se cierre el <dialog> abierto (con lo que el usuario escribió).
+    document.addEventListener('cancel', function (e) {
+        if (raiz.hasAttribute('data-erp-recorrido')) e.preventDefault();
+    }, true);
 
-        var pasos = [{
-            popover: { title: escapar(recorrido.titulo), description: escapar(recorrido.introduccion) }
-        }];
-        recorrido.pasos.forEach(function (paso) {
-            var elemento = buscar(paso.ancla);
-            if (!visible(elemento)) return;
-            pasos.push({
-                element: elemento,
-                popover: { title: escapar(paso.titulo), description: escapar(paso.texto) }
-            });
-        });
+    function leerGuardado() {
+        var guardado = null;
+        try {
+            guardado = JSON.parse(sessionStorage.getItem(GUARDADO) || 'null');
+            sessionStorage.removeItem(GUARDADO);
+        } catch (e) {
+            return null;
+        }
+        return guardado && Date.now() - guardado.cuando < VIGENCIA_MS ? guardado : null;
+    }
 
-        document.addEventListener('submit', bloquearEnvio, true);
+    function guardar(clave, paso) {
+        try {
+            sessionStorage.setItem(GUARDADO, JSON.stringify({ clave: clave, paso: paso, cuando: Date.now() }));
+        } catch (e) { /* sin almacenamiento el recorrido no sigue en la otra página */ }
+    }
 
-        activo = libreria({
-            steps: pasos,
+    /** Opciones comunes. origen: el control enfocado al empezar, para devolverle el foco al terminar. */
+    function opciones(origen, extra) {
+        var base = {
             popoverClass: 'erp-recorrido',
             showProgress: true,
             progressText: '{{current}} de {{total}}',
@@ -92,18 +107,196 @@
             },
             onDestroyed: function () {
                 document.removeEventListener('submit', bloquearEnvio, true);
+                raiz.removeAttribute('data-erp-recorrido');
                 activo = null;
+                if (extra && typeof extra.alTerminar === 'function' && extra.alTerminar() === false) return;
                 // Si el recorrido arrancó sin un control enfocado (por ?recorrido=) o el control ya no se ve, el foco vuelve al botón de ayuda.
                 var destino = origen && origen !== document.body && document.contains(origen) && visible(origen) ? origen : document.getElementById('btn-ayuda');
                 if (destino && typeof destino.focus === 'function') destino.focus();
             }
+        };
+        if (extra && extra.driver) Object.keys(extra.driver).forEach(function (k) { base[k] = extra.driver[k]; });
+        return base;
+    }
+
+    function arrancar(config, indice) {
+        document.addEventListener('submit', bloquearEnvio, true);
+        raiz.setAttribute('data-erp-recorrido', '');
+        activo = libreria(config);
+        activo.drive(indice || 0);
+    }
+
+    // ── Recorrido de pantalla ──
+    function iniciarPantalla(recorrido, origen) {
+        var pasos = [{
+            popover: { title: escapar(recorrido.titulo), description: escapar(recorrido.introduccion) }
+        }];
+        recorrido.pasos.forEach(function (paso) {
+            var elemento = buscar(paso.ancla);
+            if (!visible(elemento)) return;
+            pasos.push({
+                element: elemento,
+                popover: { title: escapar(paso.titulo), description: escapar(paso.texto) }
+            });
         });
-        activo.drive();
+        var config = opciones(origen);
+        config.steps = pasos;
+        arrancar(config);
+    }
+
+    // ── Recorrido de tarea ──
+
+    /** Globo final cuando falta un elemento: dice qué no se encontró y ofrece la guía escrita. */
+    function avisarFaltante(recorrido, paso, origen) {
+        var texto = 'No encuentro «' + escapar(paso.titulo) + '» en esta pantalla. Puede que tu usuario no tenga permiso para esto, que '
+            + 'la pantalla esté en otro estado o que haya cambiado. El recorrido termina acá.';
+        if (recorrido.guia) texto += ' <a href="' + escapar(recorrido.guia) + '">Leer la guía escrita</a>';
+        var config = opciones(origen);
+        config.showProgress = false;
+        config.steps = [{ popover: { title: escapar(recorrido.titulo), description: texto, showButtons: ['next', 'close'], doneBtnText: 'Entendido' } }];
+        arrancar(config);
+    }
+
+    /**
+     * Arma los pasos de Driver.js de esta página, desde el paso global «desde» mientras sigan en esta pantalla. El elemento de cada paso se
+     * busca al llegar a él (puede aparecer después de tocar algo, como una ventana que llega del servidor).
+     */
+    function iniciarTarea(recorrido, desde, origen) {
+        var total = recorrido.pasos.length;
+        var pasos = [];
+        var navegando = false;
+        var faltante = null;
+
+        if (desde === 0) {
+            pasos.push({
+                popover: {
+                    title: escapar(recorrido.titulo),
+                    description: escapar(recorrido.introduccion),
+                    showProgress: false,
+                    nextBtnText: 'Empezar'
+                }
+            });
+        }
+
+        for (var i = desde; i < total && recorrido.pasos[i].aqui; i++) {
+            (function (paso, indice) {
+                // Sigue en otra página: la del paso siguiente es otra pantalla, o lo señalado es un enlace a otra pestaña de esta.
+                var otraPagina = indice + 1 < total && (!recorrido.pasos[indice + 1].aqui || !!paso.navega);
+                var popover = {
+                    title: escapar(paso.titulo),
+                    progressText: (indice + 1) + ' de ' + total
+                };
+                var step = {
+                    element: paso.ancla,
+                    popover: popover,
+                    waitForElement: paso.opcional ? 0 : ESPERA_MS,
+                    skipMissingElement: !!paso.opcional
+                };
+                // El primer paso que se muestra en esta página no vuelve a la anterior (eso lo hace el navegador).
+                if (pasos.length === 0) popover.showButtons = ['next', 'close'];
+
+                if (paso.accion === 'tocar') {
+                    // Paso de acción: el globo muestra la instrucción y avanza cuando el usuario toca lo señalado.
+                    popover.instruction = escapar(paso.texto);
+                    step.advanceOn = 'click';
+                    step.disableActiveInteraction = false;
+                } else {
+                    popover.description = escapar(paso.texto);
+                    if (paso.accion === 'completar') step.disableActiveInteraction = false;
+                }
+
+                if (otraPagina) {
+                    // Al tocar el enlace, el navegador cambia de página: se guarda el paso siguiente y el recorrido sigue allá.
+                    popover.onNextClick = function () {
+                        navegando = true;
+                        guardar(recorrido.clave, indice + 1);
+                        if (activo) activo.destroy();
+                    };
+                }
+                pasos.push(step);
+            })(recorrido.pasos[i], i);
+        }
+        if (pasos.length === 0) return;
+
+        var config = opciones(origen, {
+            driver: {
+                // Un elemento que desaparece no se espera lo mismo que uno que tiene que aparecer: se vuelve atrás enseguida.
+                waitForRemovedElement: 600,
+                // Un elemento que no aparece a tiempo (permiso, estado de la pantalla): aviso y fin. El que desaparece porque el usuario cerró
+                // la ventana en la que estaba vuelve al último paso de acción que sigue en pantalla (por ejemplo, «Tocá «Nuevo usuario»»).
+                onElementMissing: function (elemento, step, extra) {
+                    var driverActual = activo;
+                    if (!driverActual) return false;
+                    if (extra && extra.cause === 'timeout') {
+                        faltante = step;
+                        setTimeout(function () { driverActual.destroy(); }, 0);
+                        return false;
+                    }
+                    var actual = driverActual.getActiveIndex() || 0;
+                    for (var j = actual - 1; j >= 0; j--) {
+                        if (pasos[j].advanceOn && buscar(pasos[j].element)) {
+                            setTimeout(function (destino) { return function () { driverActual.moveTo(destino); }; }(j), 0);
+                            return false;
+                        }
+                    }
+                    setTimeout(function () { driverActual.destroy(); }, 0);
+                    return false;
+                }
+            },
+            alTerminar: function () {
+                if (navegando) return false;
+                if (faltante) {
+                    var paso = recorrido.pasos.filter(function (p) { return p.ancla === faltante.element; })[0];
+                    if (paso) avisarFaltante(recorrido, paso, origen);
+                    return false;
+                }
+                return true;
+            }
+        });
+        config.steps = pasos;
+        arrancar(config);
+    }
+
+    function inicioEnEstaPagina(recorrido) {
+        var pasos = recorrido.pasos;
+        var candidatos = [];
+        for (var i = 0; i < pasos.length; i++) {
+            if (pasos[i].aqui && (candidatos.length === 0 || (pasos[i - 1] && pasos[i - 1].navega))) candidatos.push(i);
+        }
+        if (candidatos.length === 0) return -1;
+        for (var j = candidatos.length - 1; j > 0; j--) {
+            if (document.querySelector(pasos[candidatos[j]].ancla)) return candidatos[j];
+        }
+        return candidatos[0];
+    }
+
+    function iniciar(clave, desde) {
+        if (activo && activo.isActive()) return;
+        var recorrido = recorridos.filter(function (r) { return r.clave === clave; })[0];
+        if (!recorrido) recorrido = recorridos.filter(function (r) { return !r.tarea; })[0];
+        if (!recorrido) return;
+        var origen = document.activeElement;
+        if (!recorrido.tarea) {
+            iniciarPantalla(recorrido, origen);
+            return;
+        }
+        // Desde la ayuda: el primer paso de esta pantalla (con la presentación si es el comienzo del recorrido). Si la pantalla tiene varias
+        // páginas (pestañas) y el usuario ya está en la de más adelante, se empieza ahí: el paso que sigue a un enlace cuyo elemento está.
+        if (typeof desde !== 'number') desde = inicioEnEstaPagina(recorrido);
+        if (desde < 0 || desde >= recorrido.pasos.length || !recorrido.pasos[desde].aqui) return;
+        iniciarTarea(recorrido, desde, origen);
     }
 
     document.addEventListener('erp-recorrido:iniciar', function (e) {
         iniciar(e.detail && e.detail.clave);
     });
+
+    function despuesDeCargar(accion) {
+        // Después de que la pantalla termine de armarse (asistentes y paneles que se muestran por JS).
+        var correr = function () { setTimeout(accion, 150); };
+        if (document.readyState === 'complete') correr();
+        else window.addEventListener('load', correr);
+    }
 
     // Desde el centro de ayuda: /Pantalla?recorrido=<clave>. Se quita el parámetro para que recargar no lo repita.
     var url = new URL(window.location.href);
@@ -111,7 +304,10 @@
     if (pedido) {
         url.searchParams.delete('recorrido');
         history.replaceState(history.state, '', url.pathname + url.search + url.hash);
-        // Después de que la pantalla termine de armarse (asistentes y paneles que se muestran por JS).
-        window.addEventListener('load', function () { setTimeout(function () { iniciar(pedido); }, 150); });
+        despuesDeCargar(function () { iniciar(pedido); });
+    } else {
+        // Un recorrido de tarea que viene de la página anterior sigue en el paso guardado, si es de esta pantalla.
+        var guardado = leerGuardado();
+        if (guardado) despuesDeCargar(function () { iniciar(guardado.clave, guardado.paso); });
     }
 })();

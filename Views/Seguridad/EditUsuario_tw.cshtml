@@ -86,7 +86,7 @@
         <div asp-validation-summary="ModelOnly"
              class="empty:hidden rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-rose-400"></div>
 
-        <section class="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-5">
+        <section class="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-5" data-ayuda-ancla="seguridad-editar-acceso">
             <div>
                 <h2 class="text-lg font-bold text-white">Datos de acceso</h2>
                 <p class="text-sm text-slate-400 mt-1">Identificación principal de la cuenta.</p>
@@ -139,7 +139,7 @@
             </div>
         </section>
 
-        <section class="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-5">
+        <section class="rounded-2xl border border-slate-800 bg-slate-900/50 p-6 space-y-5" data-ayuda-ancla="seguridad-editar-asignacion">
             <div>
                 <h2 class="text-lg font-bold text-white">Asignación</h2>
                 <p class="text-sm text-slate-400 mt-1">El usuario hereda los permisos de cada rol marcado. Acá también se define su sucursal y si la cuenta está activa.</p>
@@ -225,7 +225,7 @@
                class="edit-user-footer-action inline-flex w-full items-center justify-center rounded-lg px-5 py-3 text-sm font-semibold text-slate-300 hover:bg-slate-800 transition-colors no-underline sm:w-auto">
                 Cancelar
             </a>
-            <button type="submit"
+            <button type="submit" data-ayuda-ancla="seguridad-editar-guardar"
                     class="edit-user-footer-action inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-white hover:bg-primary/90 transition-colors sm:w-auto">
                 <span class="material-symbols-outlined text-sm">save</span>
                 Guardar cambios

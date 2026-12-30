@@ -103,7 +103,7 @@
         <form method="get" asp-controller="Seguridad" asp-action="Index" class="seg-toolbar seg-toolbar--audit" role="search" aria-label="Elegir rol y filtrar módulos">
             <input type="hidden" name="tab" value="permisos-rol" />
 
-            <div class="seg-field seg-field--role">
+            <div class="seg-field seg-field--role" data-ayuda-ancla="seguridad-permisos-rol">
                 <label for="permissionRoleSelect" class="seg-field__label">Rol</label>
                 <select id="permissionRoleSelect" name="roleId" data-current="@Model.RolSeleccionadoId"
                         class="bg-slate-800 border-none rounded-lg text-sm px-4 py-2 focus:ring-primary text-white" required>

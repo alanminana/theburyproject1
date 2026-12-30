@@ -1,0 +1,15 @@
+@* Ayuda «¿Cómo funciona?» de Seguridad (todas las pestañas): las guías de Usuarios y permisos del centro de ayuda que el usuario puede ver.
+   Con más de cuatro, el diálogo muestra la lista «¿Qué querés hacer?» agrupada por tema. *@
+<partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-seguridad", "¿Cómo funciona Seguridad?",
+    [new("seguridad-crear-usuario", "Crear un usuario", "Usuarios"),
+     new("seguridad-editar-usuario", "Cambiar datos, roles o sucursal", "Usuarios"),
+     new("seguridad-bloquear-usuario", "Bloquear o desbloquear", "Usuarios"),
+     new("seguridad-resetear-contrasena", "Resetear la contraseña", "Usuarios"),
+     new("seguridad-confirmar-email", "Confirmar el email", "Usuarios"),
+     new("seguridad-baja-usuario", "Dar de baja o reactivar", "Usuarios"),
+     new("seguridad-varios-usuarios", "Varios usuarios a la vez", "Usuarios"),
+     new("seguridad-crear-rol", "Crear, editar o duplicar un rol", "Roles y permisos"),
+     new("seguridad-permisos-rol", "Elegir qué puede hacer un rol", "Roles y permisos"),
+     new("seguridad-copiar-comparar", "Copiar o comparar permisos", "Roles y permisos"),
+     new("seguridad-estado-rol", "Activar, desactivar o eliminar un rol", "Roles y permisos"),
+     new("seguridad-auditoria", "Ver quién cambió qué", "Roles y permisos")]))" />

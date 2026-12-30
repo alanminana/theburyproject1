@@ -1,11 +1,29 @@
 @using TheBuryProject.Helpers.Ayuda
 @model AyudaDialogoViewModel
-@* Diálogo «¿Cómo funciona?» de una pantalla armado con guías del centro de ayuda. No tiene texto propio: cada pestaña muestra el parcial de
-   su guía, y solo las guías que el usuario puede ver (CatalogoAyuda.GuiasDelDialogo). Sin ninguna no se dibuja: el botón de ayuda abre el
-   panel general. «Recorrer esta pantalla» y «Centro de ayuda» los agrega erp-ayuda.js desde el layout. No lee ni guarda datos. *@
+@* Diálogo «¿Cómo funciona?» de una pantalla armado con guías del centro de ayuda. No tiene texto propio: muestra el parcial de cada guía, y
+   solo las guías que el usuario puede ver (CatalogoAyuda.GuiasDelDialogo). Hasta cuatro, en pestañas; con más, la lista «¿Qué querés
+   hacer?», agrupada si las guías traen grupo, y la guía elegida se abre en la misma ventana (erp-ayuda.js). Sin ninguna no se dibuja: el
+   botón de ayuda abre el panel general. Cada guía con un recorrido de tarea que se puede hacer desde esta pantalla muestra «Mostrame cómo
+   hacerlo». «Recorrer esta pantalla» y «Centro de ayuda» los agrega erp-ayuda.js desde el layout. No lee ni guarda datos. *@
 @{
     var guias = CatalogoAyuda.GuiasDelDialogo(User, Model.Pestanas);
-    var conPestanas = guias.Count > 1;
+    var enLista = guias.Count > CatalogoAyuda.MaximoPestanas;
+    var conPestanas = !enLista && guias.Count > 1;
+    var deTarea = CatalogoAyuda.RecorridosDePantalla(User, ViewContext.RouteData.Values["controller"]?.ToString(),
+            ViewContext.RouteData.Values["action"]?.ToString())
+        .Where(r => r.DeTarea).Select(r => r.Clave).ToHashSet();
+
+    void Mostrame(GuiaAyuda guia)
+    {
+        if (guia.Recorrido is not null && deTarea.Contains(guia.Recorrido))
+        {
+            <p class="lp-mostrame">
+                <button type="button" class="btn-erp-primary btn-erp-sm" data-erp-recorrido-iniciar="@guia.Recorrido">
+                    <span class="material-symbols-outlined icon-erp" aria-hidden="true">touch_app</span> Mostrame cómo hacerlo
+                </button>
+            </p>
+        }
+    }
 }
 @if (guias.Count > 0)
 {
@@ -31,20 +49,60 @@
             }
 
             <div class="lp-ayuda__cuerpo">
-                @for (var i = 0; i < guias.Count; i++)
+                @if (enLista)
                 {
-                    var clave = guias[i].Guia.Clave;
-                    if (conPestanas)
+                    <div class="ayuda-tareas" data-ayuda-lista>
+                        <p class="ayuda-tareas__pregunta" id="@(Model.Id)-pregunta">¿Qué querés hacer?</p>
+                        @foreach (var grupo in guias.GroupBy(g => g.Pestana.Grupo))
+                        {
+                            if (grupo.Key is not null)
+                            {
+                                <h3 class="ayuda-tareas__grupo">@grupo.Key</h3>
+                            }
+                            <ul class="ayuda-resultados" aria-labelledby="@(Model.Id)-pregunta">
+                                @foreach (var (_, guia) in grupo)
+                                {
+                                    <li>
+                                        <button type="button" class="ayuda-resultado" data-ayuda-abrir-guia aria-controls="@(Model.Id)-guia-@guia.Clave">
+                                            <strong class="ayuda-resultado__titulo">@guia.Titulo</strong>
+                                            <span class="ayuda-resultado__resumen">@guia.Resumen</span>
+                                        </button>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                    </div>
+                    @foreach (var (_, guia) in guias)
                     {
-                        <section id="@(Model.Id)-pane-@clave" role="tabpanel" aria-labelledby="@(Model.Id)-tab-@clave" tabindex="0" hidden="@(i > 0)">
-                            <partial name="@guias[i].Guia.Parcial" />
+                        <section id="@(Model.Id)-guia-@guia.Clave" class="ayuda-tarea" aria-labelledby="@(Model.Id)-guia-@guia.Clave-titulo" hidden>
+                            <button type="button" class="btn-erp-ghost btn-erp-sm ayuda-tarea__volver" data-ayuda-volver>
+                                <span class="material-symbols-outlined icon-erp" aria-hidden="true">arrow_back</span> Todas las tareas
+                            </button>
+                            <h3 id="@(Model.Id)-guia-@guia.Clave-titulo" class="ayuda-tarea__titulo" tabindex="-1">@guia.Titulo</h3>
+                            @{ Mostrame(guia); }
+                            <partial name="@guia.Parcial" />
                         </section>
                     }
-                    else
+                }
+                else
+                {
+                    @for (var i = 0; i < guias.Count; i++)
                     {
-                        <section aria-label="@guias[i].Pestana.Etiqueta">
-                            <partial name="@guias[i].Guia.Parcial" />
-                        </section>
+                        var clave = guias[i].Guia.Clave;
+                        if (conPestanas)
+                        {
+                            <section id="@(Model.Id)-pane-@clave" role="tabpanel" aria-labelledby="@(Model.Id)-tab-@clave" tabindex="0" hidden="@(i > 0)">
+                                @{ Mostrame(guias[i].Guia); }
+                                <partial name="@guias[i].Guia.Parcial" />
+                            </section>
+                        }
+                        else
+                        {
+                            <section aria-label="@guias[i].Pestana.Etiqueta">
+                                @{ Mostrame(guias[i].Guia); }
+                                <partial name="@guias[i].Guia.Parcial" />
+                            </section>
+                        }
                     }
                 }
             </div>

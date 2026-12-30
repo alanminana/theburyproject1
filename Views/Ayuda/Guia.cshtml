@@ -1,5 +1,6 @@
 @* Página de una guía del centro de ayuda. El contenido es el mismo parcial que muestra la ayuda de la pantalla (una sola fuente). «Quién
-   puede hacerlo» sale de la matriz real de roles; «Recorrer la pantalla» solo aparece si el usuario puede abrir esa pantalla. *@
+   puede hacerlo» sale de la matriz real de roles; «Recorrer la pantalla» (o «Mostrame cómo hacerlo», si el recorrido es de la tarea) solo
+   aparece si el usuario puede abrir esa pantalla. *@
 @model AyudaGuiaViewModel
 @{
     ViewData["Title"] = Model.Guia.Titulo;
@@ -29,9 +30,18 @@
             </button>
             @if (Model.UrlRecorrido is not null)
             {
-                <a class="btn-erp-primary no-underline" href="@Model.UrlRecorrido">
-                    <span class="material-symbols-outlined icon-erp" aria-hidden="true">tour</span> Recorrer la pantalla
-                </a>
+                @if (Model.Recorrido?.DeTarea == true)
+                {
+                    <a class="btn-erp-primary no-underline" href="@Model.UrlRecorrido">
+                        <span class="material-symbols-outlined icon-erp" aria-hidden="true">touch_app</span> Mostrame cómo hacerlo
+                    </a>
+                }
+                else
+                {
+                    <a class="btn-erp-primary no-underline" href="@Model.UrlRecorrido">
+                        <span class="material-symbols-outlined icon-erp" aria-hidden="true">tour</span> Recorrer la pantalla
+                    </a>
+                }
             }
         </div>
     </header>

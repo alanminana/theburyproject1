@@ -168,6 +168,18 @@ html.lp-sin-scroll, html.lp-sin-scroll body, html.lp-sin-scroll main { overflow:
     border: 1px solid color-mix(in srgb, var(--pal-accent) 45%, transparent); border-radius: 0.75rem; background: color-mix(in srgb, var(--pal-accent) 8%, transparent); }
 .ayuda-recorrer p { flex: 1 1 16rem; margin: 0; font-size: var(--erp-fs-tabla); }
 
+/* ── Lista «¿Qué querés hacer?» del diálogo de una pantalla (_DialogoGuias con más de cuatro guías) ── */
+.ayuda-tareas[hidden], .ayuda-tarea[hidden] { display: none; }
+.ayuda-tareas__pregunta { margin: 0 0 0.75rem; font-size: var(--erp-fs-seccion); font-weight: 800; color: var(--pal-white); }
+.lp-ayuda__cuerpo .ayuda-tareas__grupo { margin: 1.25rem 0 0.5rem; font-size: var(--erp-fs-apoyo); color: var(--pal-neutral-300); }
+button.ayuda-resultado { width: 100%; font: inherit; text-align: start; cursor: pointer; }
+.ayuda-tarea__volver { margin-bottom: 0.75rem; }
+.lp-ayuda__cuerpo .ayuda-tarea__titulo { margin-top: 0; }
+.ayuda-tarea__titulo:focus { outline: none; }
+.ayuda-tarea__titulo:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+/* «Mostrame cómo hacerlo»: el recorrido de la tarea, arriba de los pasos. */
+.lp-mostrame { margin: 0 0 1rem; }
+
 /* ── Recorridos (erp-recorrido.js sobre Driver.js): globo con los colores del ERP ── */
 .driver-popover.erp-recorrido { min-width: min(18rem, calc(100vw - 2rem)); max-width: min(24rem, calc(100vw - 2rem)); padding: 1rem 1.1rem;
     border: 1px solid var(--pal-neutral-700); border-radius: 0.9rem; background-color: var(--pal-neutral-900); color: var(--pal-neutral-250);
@@ -188,6 +200,14 @@ html.lp-sin-scroll, html.lp-sin-scroll body, html.lp-sin-scroll main { overflow:
 .driver-popover.erp-recorrido .driver-popover-next-btn { border-color: var(--pal-accent); background: var(--pal-accent); color: var(--pal-on-accent); }
 .driver-popover.erp-recorrido .driver-popover-next-btn:hover, .driver-popover.erp-recorrido .driver-popover-next-btn:focus-visible { background: var(--pal-accent-600); }
 .erp-recorrido .driver-popover-footer-btn:focus-visible, .erp-recorrido .driver-popover-close-btn:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+/* Paso de acción de un recorrido de tarea: la instrucción («Tocá…») va en su fila, con el punto que late, y «Siguiente» queda apagado. */
+.driver-popover.erp-recorrido { --driver-instruction-background: color-mix(in srgb, var(--pal-accent) 14%, transparent);
+    --driver-instruction-color: var(--pal-white); --driver-instruction-indicator-color: var(--pal-accent); --driver-instruction-radius: 0.55rem;
+    --driver-instruction-padding: 0.6rem 0.75rem; }
+.erp-recorrido .driver-popover-instruction { font-size: var(--erp-fs-lectura); font-weight: 700; }
+.driver-popover.erp-recorrido .driver-popover-footer .driver-popover-btn-disabled[aria-disabled] { border-color: var(--pal-neutral-700); background: transparent;
+    color: var(--pal-neutral-400); }
+.erp-recorrido .driver-popover-description a { color: var(--pal-accent); text-decoration: underline; }
 .erp-recorrido .driver-popover-arrow { border-color: var(--pal-neutral-900); }
 .erp-recorrido .driver-popover-arrow-side-left { border-top-color: transparent; border-bottom-color: transparent; border-right-color: transparent; }
 .erp-recorrido .driver-popover-arrow-side-right { border-top-color: transparent; border-bottom-color: transparent; border-left-color: transparent; }

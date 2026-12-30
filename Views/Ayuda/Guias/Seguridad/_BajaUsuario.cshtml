@@ -1,0 +1,35 @@
+@* Guía «Dar de baja o reactivar un usuario» (CatalogoAyuda: seguridad-baja-usuario). Única fuente del texto. Describe las tres bajas,
+   que hacen lo mismo (Activo = false, sin tocar roles ni contraseña, y cortan la sesión): «Eliminar» de la fila, que abre
+   Views/Usuarios/Delete_tw.cshtml con motivo opcional de hasta 500 caracteres (UsuariosController.Delete); «Desactivar» de la fila, en el
+   acto y sin confirmación (UsuariosController.Desactivar, motivo fijo), y desmarcar «Usuario activo» en la edición (UsuarioService). Todas
+   con usuarios.delete. La reactivación: «Mostrar inactivos» o el estado «Inactivo» del filtro (seguridad-index.js recarga con
+   mostrarInactivos) y «Reactivar» de la fila (UsuariosController.Reactivar, borra fecha, autor y motivo de la baja; quedan en la auditoría).
+   No usa importes. *@
+<p class="lp-lead">Dar de baja deja la cuenta inactiva: la persona no puede entrar, pero sus ventas y su historial quedan. No se borra nada y se puede reactivar.</p>
+
+<h3>Dar de baja</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Seguridad»</strong>, pestaña <strong>«Usuarios»</strong>, buscá a la persona.</li>
+    <li>En su fila, tocá <strong>«Eliminar»</strong> (el tacho). Aunque diga eliminar, es una baja: la cuenta no se borra.</li>
+    <li>Si querés, escribí el motivo en <strong>«Motivo de la baja»</strong>, por ejemplo «fin de contrato». Se ve después en el detalle del usuario.</li>
+    <li>Tocá <strong>«Confirmar baja lógica»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>«Desactivar»</strong>, en la misma fila, hace la misma baja en el acto, sin preguntar y sin motivo. Si lo tocaste sin querer, reactivá la cuenta.</span>
+</p>
+
+<h3>Reactivar</h3>
+<ol class="lp-pasos">
+    <li>Al pie de la lista, tocá <strong>«Mostrar inactivos»</strong>. También podés elegir <strong>«Inactivo»</strong> en el filtro de estado.</li>
+    <li>En la fila de la persona, tocá <strong>«Reactivar»</strong>.</li>
+</ol>
+<p class="lp-nota">La persona vuelve a entrar con la misma contraseña y los mismos roles que tenía.</p>
+<p class="lp-nota">Para dar de baja o reactivar necesitás el permiso de eliminar usuarios.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«El usuario ya estaba inactivo: se conserva la baja original (fecha, autor y motivo).»: la cuenta ya estaba dada de baja. No cambió nada.</li>
+    <li>«Otra operación modificó el usuario al mismo tiempo: no se registró esta baja. Revisá su estado antes de reintentar.»: alguien la cambió a la vez. Mirá cómo quedó y, si sigue activa, repetí la baja.</li>
+</ul>

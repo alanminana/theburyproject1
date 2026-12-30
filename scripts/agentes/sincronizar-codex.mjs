@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 // y único escritor (codex-review-protocolo, integracion-por-tandas, ui-module; ver AGENTS.md → Roles).
 const SKILLS_CODEX = [
     'clasificacion-warnings', 'codebase-memory-protocolo', 'context7-protocolo', 'csharp-testing', 'dotnet-patterns',
-    'modulo-ui-refactor', 'normalize-razor-structure', 'playwright-protocolo', 'purga-segura', 'refactor-modulo',
+    'manual-usuario', 'modulo-ui-refactor', 'normalize-razor-structure', 'playwright-protocolo', 'purga-segura', 'refactor-modulo',
     'tailwind-protocolo', 'timeouts-y-procesos', 'ui-responsive-protocolo',
 ];
 const MARCA = 'Generado por scripts/agentes/sincronizar-codex.mjs';
