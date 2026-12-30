@@ -1,0 +1,21 @@
+@* Guía «Atender una orden de Mercado Libre» (CatalogoAyuda: mercadolibre-ordenes). Única fuente del texto. Describe
+   Views/MercadoLibre1/Ordenes.cshtml («Importar recientes», filtros, «Abrir orden» y «Crear venta» de la fila; los botones de órdenes de
+   prueba solo en simulación; «Generar QA» no se cita, U-29) y Views/MercadoLibre1/Orden.cshtml («Crear venta» descuenta stock, «Ignorar»,
+   «Actualizar envío», «Registrar en caja» con caja abierta, devoluciones con «Resolver»). Todo pide mercadolibre.orders. No usa importes. *@
+<p class="lp-lead">Cada venta en Mercado Libre llega como una orden. Desde la orden se crea la venta en el sistema, se sigue el envío y se registra lo que Mercado Libre acredita.</p>
+
+<ol class="lp-pasos">
+    <li>En la pestaña <strong>«Órdenes»</strong>, tocá <strong>«Pendientes»</strong>. Las órdenes llegan solas; si falta alguna, tocá <strong>«Importar recientes»</strong>.</li>
+    <li>En la fila de la orden, tocá <strong>«Abrir orden»</strong> (la flecha).</li>
+    <li>En <strong>«Items de la orden»</strong>, revisá que cada producto esté vinculado. Si alguno dice <strong>«Sin vincular»</strong>, vinculá su publicación antes de seguir.</li>
+    <li>Tocá <strong>«Crear venta»</strong> y confirmá. La venta queda en el sistema y descuenta el stock.</li>
+    <li>Cuando Mercado Libre te acredite la plata, en <strong>«Venta y caja»</strong> escribí el <strong>«Neto real acreditado»</strong> y tocá <strong>«Registrar en caja»</strong>. Necesitás tener la caja abierta.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>«Crear venta» descuenta stock real del sistema</strong>, también en modo simulación. Hacelo una sola vez por orden.</span>
+</p>
+<p class="lp-nota">El envío se actualiza solo; <strong>«Actualizar envío»</strong> lo trae en el momento. Si la orden no corresponde, <strong>«Ignorar»</strong> la deja de lado (solo antes de crear la venta).</p>
+<p class="lp-nota">Si el comprador pidió una devolución, en la orden elegí la <strong>«Decisión de devolución»</strong> y tocá <strong>«Resolver»</strong>.</p>
+<p class="lp-nota">En modo simulación hay botones para crear órdenes de prueba, como <strong>«Operativa simulada»</strong>. Sirven para practicar, pero una venta creada desde ellas también descuenta stock.</p>

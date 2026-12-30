@@ -134,6 +134,9 @@ public class AyudaCatalogoTests
 
     [Theory]
     [InlineData("Views/Venta/_AyudaVenta.cshtml", "ventas", "Venta", "Create")]
+    [InlineData("Views/Venta/_AyudaVenta.cshtml", "ventas", "Venta", "Details")]
+    [InlineData("Views/Cotizacion/_AyudaCotizacion.cshtml", "ventas", "Cotizacion", "Detalles")]
+    [InlineData("Views/Devolucion/_AyudaDevolucion.cshtml", "ventas", "Devolucion", "Detalles")]
     [InlineData("Views/ConfiguracionMoneda/_AyudaMoneda.cshtml", "moneda", "ConfiguracionMoneda", "Index")]
     [InlineData("Views/Proveedor/_AyudaProveedores.cshtml", "proveedores", "Proveedor", "Details")]
     [InlineData("Views/OrdenCompra/_AyudaOrdenCompra.cshtml", "proveedores", "OrdenCompra", "Details")]
@@ -142,6 +145,10 @@ public class AyudaCatalogoTests
     [InlineData("Views/Caja/_AyudaCaja.cshtml", "caja", "Caja", "Index")]
     [InlineData("Views/Documento/_AyudaDocumentos.cshtml", "documentos", "Documento", "Index")]
     [InlineData("Views/Ticket/_AyudaTickets.cshtml", "tablero", "Ticket", "Index")]
+    [InlineData("Views/ConfiguracionPago/_AyudaConfiguracion.cshtml", "configuracion", "ConfiguracionPago", "MediosPago")]
+    [InlineData("Views/Reporte/_AyudaReportes.cshtml", "reportes", "Reporte", "Index")]
+    [InlineData("Views/MercadoLibre1/_AyudaMercadoLibre.cshtml", "mercadolibre", "MercadoLibre", "Orden")]
+    [InlineData("Views/Cliente/_AyudaClientes.cshtml", "clientes", "Cliente", "Index")]
     public void ElDialogoDeUnaPantalla_MuestraLasGuiasDeSuModulo_SinTextoPropio(string dialogo, string modulo, string controlador, string accion)
     {
         var marcado = File.ReadAllText(Ruta(dialogo));
@@ -261,12 +268,14 @@ public class AyudaCatalogoTests
     {
         var usuario = Usuario("ventas.view", "ventas.create", "ventas.confirm", "cotizaciones.view");
 
-        var dePantalla = CatalogoAyuda.GuiasDePantalla(usuario, "Venta", "Index");
-        var delModulo = CatalogoAyuda.GuiasDelModulo(usuario, "Venta", "Index").Select(g => g.Clave).ToList();
+        // Una pantalla del módulo sin guías propias (desde la etapa 3, el listado de Ventas tiene las suyas).
+        var dePantalla = CatalogoAyuda.GuiasDePantalla(usuario, "Venta", "Delete");
+        var delModulo = CatalogoAyuda.GuiasDelModulo(usuario, "Venta", "Delete").Select(g => g.Clave).ToList();
 
         Assert.Empty(dePantalla);
         Assert.Contains("hacer-una-venta", delModulo);
         Assert.DoesNotContain("actualizar-cotizacion", delModulo);
+        Assert.Contains(CatalogoAyuda.GuiasDePantalla(usuario, "Venta", "Index"), g => g.Clave == "buscar-ventas");
     }
 
     // ───────────────────────── Buscador ─────────────────────────

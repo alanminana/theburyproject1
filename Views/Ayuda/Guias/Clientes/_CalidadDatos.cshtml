@@ -1,0 +1,30 @@
+@* Guía «Revisar y corregir la calidad de los datos» (CatalogoAyuda: clientes-calidad-datos). Única fuente del texto. Describe Views/CalidadDatos/
+   Index.cshtml (Configuración › Calidad de datos, Helpers/NavegacionConfiguracion.cs; también el botón «N por completar» del listado de clientes,
+   Views/Shared/Components/CalidadDatosAviso), _CalidadResultados.cshtml («Más filtros»: «Qué revisar», «Qué falta o hay que revisar», «Importancia»,
+   «Mostrar», «Registros»; «Completar», «Ver»; «Importar / Exportar» con «Descargar la lista» y «Corregir con una planilla»; menú de tres puntos con
+   «Revisar todos…», «Corregir localidades con la lista oficial» y «Actualizar la lista oficial»), Corregir.cshtml, Correccion.cshtml («Aplicar N
+   cambios», «Descartar la planilla») y CalidadDatosController (view, export, correct, revalidate). No usa importes. *@
+<p class="lp-lead">Encontrar los clientes, proveedores o productos a los que les falta un dato o lo tienen mal escrito, y completarlos.</p>
+
+<h3>Ver qué falta</h3>
+<ol class="lp-pasos">
+    <li>Entrá a <strong>«Calidad de datos»</strong>, en <strong>«Configuración»</strong>. Desde <strong>«Clientes»</strong>, el botón que dice cuántos hay por completar lleva directo.</li>
+    <li>Tocá <strong>«Más filtros»</strong> para elegir <strong>«Qué revisar»</strong> (clientes, proveedores, productos…), <strong>«Qué falta o hay que revisar»</strong> y la <strong>«Importancia»</strong>, y tocá <strong>«Aplicar filtros»</strong>. En <strong>«Mostrar»</strong> elegís entre <strong>«Lo que falta resolver»</strong> y <strong>«Lo ya resuelto»</strong>.</li>
+    <li>En cada fila, <strong>«Completar»</strong> abre la edición de ese registro y <strong>«Ver»</strong>, su ficha.</li>
+</ol>
+
+<h3>Corregir muchos con una planilla</h3>
+<ol class="lp-pasos">
+    <li>Tocá <strong>«Importar / Exportar»</strong> y elegí <strong>«Corregir con una planilla»</strong>. Se prepara la planilla con lo que ves en la lista.</li>
+    <li>Bajala, completá los datos que faltan y subila en la misma pantalla.</li>
+    <li>La pantalla siguiente muestra qué cambia en cada registro y qué filas tienen errores. Si está bien, tocá <strong>«Aplicar»</strong> y confirmá. Si no, <strong>«Descartar la planilla»</strong>.</li>
+</ol>
+<p class="lp-nota">Las filas con errores no se aplican: quedan en la lista para revisar a mano. <strong>«Descargar la lista»</strong> baja la planilla solo para consultar.</p>
+
+<h3>Las localidades</h3>
+<p>En el botón de tres puntos, <strong>«Corregir localidades con la lista oficial»</strong> busca los clientes con la localidad o la provincia escrita distinto que en la lista oficial y muestra qué cambiaría antes de aplicar. <strong>«Actualizar la lista oficial»</strong> la descarga de nuevo, aunque el sistema ya lo hace solo una vez por mes. <strong>«Revisar todos los clientes»</strong> los vuelve a revisar a todos sin cambiar ningún dato.</p>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>Aplicar una corrección cambia todos los registros de la planilla juntos. Revisá la vista previa antes de confirmar.</span>
+</p>

@@ -46,8 +46,10 @@ document.addEventListener('DOMContentLoaded', function () {
     // Esc: en WebKit un <select> enfocado puede quedarse con la tecla y el <dialog> no recibe "cancel" (con o sin
     // apilado; se reproduce con la carga, que abre con el foco en Cliente). Se cierra el diálogo que tiene el foco;
     // el confirmador global (solo botones, no le pasa) corta la propagación antes y conserva su propio manejo.
+    // Durante un recorrido de ayuda (erp-recorrido.js), Esc cierra el recorrido y deja la ventana abierta con lo escrito.
     document.addEventListener('keydown', function (e) {
         if (e.key !== 'Escape' || e.defaultPrevented || e.isComposing || !(e.target instanceof Element)) return;
+        if (document.documentElement.hasAttribute('data-erp-recorrido')) return;
         var dialogo = e.target.closest('dialog.documento-dialog[open]');
         if (!dialogo) return;
         e.preventDefault();

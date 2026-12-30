@@ -5330,3 +5330,40 @@ Requerimiento «Manual de usuario y ayuda interactiva», etapa 3, tanda 1. Rama 
 **Observado, fuera de alcance.** Los problemas de uso que anotaron los redactores están en `etapa3-cajas-documentos-notas.md` y `etapa3-comunes-notas.md`. El nuevo de la QA: a 320×256 la X de la ventana «Cambio de estado» de un ticket queda fuera de la vista.
 
 **Pendiente.** Un turno vencido real, los artículos de Documentos contra una operación con documentos, la aceptación del propietario y un lector de pantalla real.
+
+## Ayuda / Ventas, Clientes, Reportes, Mercado Libre, Configuración e Ingreso — etapa 3 del manual, tanda 2 (2026-12-30)
+
+Requerimiento «Manual de usuario y ayuda interactiva», etapa 3, tanda 2. Rama `task/manual-tanda4`, desde `main` (c75b150b, PR #476). Cuatro ejecutores en paralelo, uno por worktree, y la integración del coordinador. Matriz y bitácora: `docs/ui/ayuda/manual-usuario/cobertura.md` y `bitacora.md`.
+
+**Qué se sumó.**
+
+- **Ventas** (`Helpers/Ayuda/Modulos/AyudaVentas.cs`, que sale de `CatalogoAyuda.cs`): 20 guías y tres recorridos de tarea. `venta-asistente`, que era de pantalla. `venta-completar` va de la lista «Por confirmar» a la venta, «Completar venta» y los cuatro pasos. `cotizacion-guardar`. Los tres acompañan hasta el botón final y no lo tocan. Diálogos `_AyudaVenta` (11 guías en 3 grupos), `_AyudaCotizacion` y `_AyudaDevolucion`. `Venta/Confirmacion` queda sin diálogo.
+- **Clientes** (`AyudaClientes.cs`): 18 guías y tres recorridos: pagar una cuota, registrar una promesa de pago y subir un documento. Diálogo `Views/Cliente/_AyudaClientes.cshtml` en Clientes, Créditos, Mora, Documentación y Calidad de datos.
+- **Reportes** (`AyudaReportes.cs`): cinco guías, sin recorridos. Valoración de stock conserva su ayuda vieja, porque su simulador usa la regla real.
+- **Mercado Libre** (`AyudaMercadoLibre.cs`): ocho guías y tres recorridos: sincronizar hasta «Previsualizar sync», convertir una orden en venta hasta «Crear venta» y simular un aumento hasta «Simular lote».
+- **Configuración** (`AyudaConfiguracion.cs`): once guías, con el permiso de modificar la configuración, y dos recorridos: la mora y las plantillas de contrato. **Ingreso y Mi perfil** (`AyudaCuenta.cs`): tres guías.
+- **Anclas** `data-ayuda-ancla` en las vistas de cada módulo. Sin cambio visual.
+
+**Defectos corregidos en la QA.**
+
+- `erp-recorrido.js`: los listados arman sus enlaces copiando la dirección, así que también copiaban `?recorrido=`. Tocar «Por confirmar» volvía a empezar el recorrido y, después de terminarlo, cualquier filtro lo abría solo. Al llegar con `?recorrido=`, el motor ahora lo quita también de esos enlaces. En una pantalla, los recorridos se inician con botones, nunca con enlaces.
+- «Completar una venta» señalaba toda la barra de filtros: un toque en otro filtro avanzaba el recorrido. Ahora señala el enlace «Por confirmar», que se arma en su propia rama porque Razor escribe los `data-*` aunque el valor sea `null` o `false`.
+- «Pagar una cuota» no encontraba «Ver detalle del crédito», que está en un `<template>` y aparece recién al desplegar el crédito. Tiene un paso para abrirlo; monto y medio de pago quedan juntos, para seguir en siete.
+- `documento-index.js`: Esc cerraba la ventana «Subir documento» y dejaba el recorrido andando. Ahora cierra el recorrido y deja la ventana con lo escrito, como en Tickets y Seguridad.
+
+**Validación.** Instancia temporal con base sintética descartable (`:5358`).
+
+- **Los once recorridos:** de punta a punta a 1366 y diez también a 390, sin guardar ni confirmar nada; ningún globo tapa lo que señala. «Plantillas de contrato» se recorrió solo a 1366. Para probar se creó una venta con «Completar después». También se le dio un rato a Administrador `configuracion.update`, que después se quitó.
+- **Dentro de un `<dialog>`:** el globo se ve a 1366 y a 390. Driver.js 1.14 lo pone sobre los `<dialog>` abiertos.
+- **Guías y diálogos:** las páginas de guía de la tanda abren, y los diálogos abren a 390 sin desborde.
+- **Consola:** sin errores; solo los reintentos de conexión mientras se reiniciaba la instancia.
+- **Pruebas:** las cuatro clases de Ayuda, las de cada vista tocada y `Arquitectura|Contract|Convencion`, filtradas por nombre; el harness `e2e-js` completo, 611 de 611.
+
+**Observado, fuera de alcance.** Los problemas de uso que anotaron los redactores están en `etapa3-ventas-notas.md`, `etapa3-clientes-notas.md`, `etapa3-config-notas.md` y `etapa3-reportes-ml-notas.md`, enlazados desde `usabilidad.md`.
+
+**Pendiente.**
+
+- Los recorridos de la promesa de pago y de la orden de Mercado Libre, desde el paso que necesita datos que la base sintética no tiene.
+- Los recorridos propuestos: crédito personal y devolución; alta, modificación y datos del contrato de un cliente; borrador de Mercado Libre; medios de pago, crédito personal y documentos de Configuración.
+- La aceptación del propietario.
+- Un lector de pantalla real.

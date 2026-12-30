@@ -353,6 +353,15 @@
     if (pedido) {
         url.searchParams.delete('recorrido');
         history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+        // Los listados arman sus enlaces (filtros, orden, páginas) copiando la dirección, así que también copian ?recorrido=. Se les quita:
+        // si no, tocar un filtro vuelve a empezar el recorrido en lugar de seguirlo, y después de terminarlo lo abre solo. En una pantalla
+        // los recorridos se inician con botones, nunca con enlaces.
+        document.querySelectorAll('a[href*="recorrido="]').forEach(function (enlace) {
+            var destino = new URL(enlace.getAttribute('href'), window.location.href);
+            if (destino.origin !== window.location.origin || !destino.searchParams.has('recorrido')) return;
+            destino.searchParams.delete('recorrido');
+            enlace.setAttribute('href', destino.pathname + destino.search + destino.hash);
+        });
         despuesDeCargar(function () { iniciar(pedido); });
     } else {
         // Un recorrido de tarea que viene de la página anterior sigue en el paso guardado, si es de esta pantalla.

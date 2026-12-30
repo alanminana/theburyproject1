@@ -295,7 +295,7 @@
         <input type="hidden" id="venta-servicios-json" value="@serviciosJson" />
 
         <nav class="venta-pasos" aria-label="Pasos de la venta">
-            <ol>
+            <ol data-ayuda-ancla="venta-pasos">
                 @for (var i = 0; i < pasos.Length; i++)
                 {
                     <li>
@@ -991,7 +991,7 @@
                 <div id="venta-create-feedback-slot"></div>
             </div>
 
-            <div class="venta-resumen__botones">
+            <div class="venta-resumen__botones" data-ayuda-ancla="venta-botones">
                 <button type="button" class="btn-erp-secondary venta-resumen__volver" data-wizard-back>Volver</button>
                 <button type="button" class="btn-erp-primary venta-resumen__principal" data-wizard-next data-exige-montos="#venta-form">Continuar</button>
                 @* El botón que envía nunca se deshabilita: su name/value viaja con el formulario. *@

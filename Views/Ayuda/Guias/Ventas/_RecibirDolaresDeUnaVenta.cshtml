@@ -1,0 +1,20 @@
+@* Guía «Registrar los dólares billete de una venta» (CatalogoAyuda: recibir-dolares-de-una-venta). Única fuente del texto. Describe
+   «Recibir dólares billete» de Views/Venta/Details_tw.cshtml (puedeRecibirDolares: caja en dólares disponible, caja.movements, venta en
+   efectivo y en pesos, confirmada, facturada o entregada, y todavía sin cubrir con dólares; una venta pactada en dólares los recibe al
+   confirmarse), el aviso «Completar cobro en dólares», Controllers/CajaDolaresController.cs (Declarar → Recibir; caja.movements +
+   caja.dolares) y Views/CajaDolares/Recibir_tw.cshtml («Dólares recibidos», «Recibir dólares», «Se cobró en pesos: descartar»). No usa importes. *@
+<p class="lp-lead">Si el cliente pagó una venta en efectivo con dólares billete, se registran en la caja después de cobrarla. La venta no cambia: en la caja entran los dólares y sale su equivalente en pesos.</p>
+
+<ol class="lp-pasos">
+    <li>Abrí la venta cobrada desde <strong>«Ventas»</strong> con <strong>«Ver»</strong>.</li>
+    <li>En <strong>«Más acciones»</strong>, tocá <strong>«Recibir dólares billete»</strong>. Se abre <strong>«Recibir dólares billete»</strong>, con el turno de tu caja.</li>
+    <li>Escribí los <strong>«Dólares recibidos»</strong>. Abajo ves cuánto equivalen en pesos.</li>
+    <li>Tocá <strong>«Recibir dólares»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Mientras un cobro en dólares quede sin terminar, la caja no se puede cerrar.</strong> El detalle de la venta lo avisa con <strong>«Completar cobro en dólares»</strong>. Si al final el cliente pagó en pesos, en esa pantalla escribí el motivo y tocá <strong>«Se cobró en pesos: descartar»</strong>. Recibir y descartar no se deshacen.</span>
+</p>
+
+<p class="lp-nota">Solo aparece en ventas en efectivo y en pesos ya cobradas, y para quien puede operar dólares billete en la caja. Una venta pactada en dólares recibe los dólares cuando se confirma.</p>

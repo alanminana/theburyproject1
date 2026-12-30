@@ -1,0 +1,19 @@
+@* Guía «Guardar una cotización» (CatalogoAyuda: guardar-una-cotizacion). Única fuente del texto. Describe Views/Cotizacion/Index_tw.cshtml
+   y Views/Cotizacion/_CotizadorForm.cshtml en «Cotización» (el mismo formulario que Nueva venta; la barra cierra con «Guardar cotización» y,
+   con permiso para cobrar, «Cobrar ahora»; «Más opciones» con «La cotización vence el» y «Notas»), wwwroot/js/cotizacion-simulador.js
+   (guardarSolo: pide al menos un producto; avisa «Cotización … guardada.» con «Ver cotización» y «Empezar otra») y
+   Controllers/CotizacionApiController.cs (guardar exige cotizaciones.create; el botón se ve igual sin ese permiso, U-07). No usa importes. *@
+<p class="lp-lead">Una cotización guarda los precios de hoy para un cliente, con lo que se paga en cada forma de pago. No descuenta stock ni crea una venta.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Cotizaciones guardadas»</strong>, tocá <strong>«Nueva cotización»</strong>. Se abre el mismo formulario que Nueva venta.</li>
+    <li>En <strong>«Productos»</strong>, buscá y elegí cada producto, y ajustá la cantidad.</li>
+    <li>En <strong>«Cliente»</strong>, buscalo por nombre, DNI o CUIT. Si no está registrado, abrí <strong>«El cliente no está registrado»</strong> y escribí su nombre y su teléfono.</li>
+    <li>Si hay envío, elegilo en <strong>«Entrega»</strong>. En <strong>«Formas de pago»</strong> ves cuánto se paga con cada una: se guardan todas.</li>
+    <li>En <strong>«Más opciones»</strong> podés cambiar <strong>«La cotización vence el»</strong> y escribir <strong>«Notas»</strong>. Las notas se imprimen: las lee el cliente.</li>
+    <li>Tocá <strong>«Guardar cotización»</strong>. Aparece el número de la cotización, con <strong>«Ver cotización»</strong> y <strong>«Empezar otra»</strong>.</li>
+</ol>
+
+<p class="lp-nota">Si el cliente ya decidió, <strong>«Cobrar ahora»</strong> la convierte en venta y la cobra, como en Nueva venta. Lo ve quien tiene permiso para cobrar.</p>
+
+<p class="lp-nota">Guardar pide el permiso para crear cotizaciones. Sin él, el botón se ve igual pero el ERP no la guarda: pedile el permiso a quien administra los usuarios.</p>

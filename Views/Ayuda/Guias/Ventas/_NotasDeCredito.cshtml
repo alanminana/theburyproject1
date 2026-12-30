@@ -1,0 +1,21 @@
+@* Guía «Notas de crédito de un cliente» (CatalogoAyuda: notas-de-credito). Única fuente del texto. Describe Views/Devolucion/NotasCredito.cshtml
+   («Saldo disponible», «Con saldo», «Anteriores», «Nueva venta» con ventas.create), cómo se llega («Ver todas las notas de crédito del cliente» en
+   Views/Devolucion/Detalles.cshtml; la pantalla necesita saber de qué cliente es) y el uso como forma de pago en el paso Forma de pago de
+   Views/Venta/_VentaWizardForm.cshtml («Elegí una nota de crédito»; la nota tiene que alcanzar para toda la venta). No usa importes. *@
+<p class="lp-lead">Una devolución resuelta con nota de crédito le deja al cliente saldo a favor para otra compra.</p>
+
+<h3>Ver el saldo</h3>
+<ol class="lp-pasos">
+    <li>Abrí una devolución del cliente desde <strong>«Devoluciones»</strong> con <strong>«Ver»</strong>.</li>
+    <li>Tocá <strong>«Ver todas las notas de crédito del cliente»</strong>.</li>
+    <li>Arriba ves el <strong>«Saldo disponible»</strong>. En <strong>«Con saldo»</strong> están las que se pueden usar, con su vencimiento. <strong>«Anteriores»</strong> guarda las usadas, vencidas o canceladas.</li>
+</ol>
+
+<h3>Usarla en una venta</h3>
+<ol class="lp-pasos">
+    <li>Cargá la venta con <strong>«Nueva venta»</strong> y guardala con <strong>«Completar después»</strong>.</li>
+    <li>En el paso <strong>«Forma de pago»</strong>, elegí «Nota de crédito» y después la nota en la lista.</li>
+    <li>Seguí como en cualquier venta.</li>
+</ol>
+
+<p class="lp-nota">La nota tiene que alcanzar para toda la venta, y se usa una por venta.</p>

@@ -33,17 +33,17 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 **Etapa 3: resto de los módulos** (orden de `cobertura.md`; Usuarios y Seguridad es la Etapa 2)
 - [ ] Para empezar
 - [x] Inicio y elementos de todas las pantallas (tanda 1, `task/manual-tanda3`; queda propuesto el recorrido de «Avisar un problema»)
-- [ ] Ventas
-- [ ] Clientes
+- [x] Ventas (tanda 2, `task/manual-tanda4`; quedan propuestos los recorridos del crédito personal y de la devolución)
+- [x] Clientes (tanda 2; quedan propuestos el alta, la modificación y los datos del contrato, por la ventana de `modal-form-base.js`; se rehace o adapta cuando se aplique su rediseño)
 - [x] Cajas (tanda 1)
 - [x] Documentos (tanda 1; queda propuesto el recorrido de imprimir y firmar)
 - [ ] Inventario
 - [ ] Proveedores
-- [ ] Reportes
-- [ ] Mercado Libre
+- [x] Reportes (tanda 2; sin recorridos: son consultas)
+- [x] Mercado Libre (tanda 2; queda propuesto el del borrador)
 - [ ] Dólar (Moneda)
-- [ ] Configuración
-- [ ] Ingreso y Mi perfil
+- [x] Configuración (tanda 2; quedan propuestos los de medios de pago, crédito personal y documentos)
+- [x] Ingreso y Mi perfil (tanda 2; sin recorridos)
 
 **Etapa 4: auditoría final**
 - [ ] Matriz final verificada y justificación de cada función sin recorrido
@@ -209,3 +209,27 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 - **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests`, `AyudaManualHttpTests` y `AyudaModulosEjemplosTests`, 54 de 54. `ayuda-recorrido-tarea` y `ayuda-buscador-recorrido`, 21 de 21; la prueba nueva de la pestaña falla con el motor anterior.
 - **Sin verificar.** Un turno vencido (la base sintética no tiene ninguno), los artículos de Documentos contra una operación con documentos, y el lector de pantalla real.
 - **Usabilidad nueva.** A 320×256, la X de la ventana «Cambio de estado» de un ticket queda fuera de la pantalla y solo se cierra con Esc (en `etapa3-comunes-notas.md`).
+
+## 2026-12-30 — Etapa 3, tanda 2: Ventas, Clientes, Reportes, Mercado Libre, Configuración e Ingreso
+
+- **Qué se hizo.** Rama `task/manual-tanda4`, desde `main` (c75b150b), con cuatro ejecutores en paralelo, cada uno en su worktree, y la integración del coordinador.
+  - Ventas (`AyudaVentas.cs`, fuera de `CatalogoAyuda.cs`): 20 guías y 3 recorridos de tarea: `venta-asistente` (era de pantalla), `venta-completar` (`Venta/Index` → la venta → «Completar venta» → los cuatro pasos) y `cotizacion-guardar`. Diálogos `_AyudaVenta` (11 guías en 3 grupos), `_AyudaCotizacion` y `_AyudaDevolucion`.
+  - Clientes (`AyudaClientes.cs`): 18 guías y 3 recorridos: `clientes-pagar-cuota`, `clientes-mora-promesa` y `clientes-documentos-subir`. Diálogo `Views/Cliente/_AyudaClientes.cshtml` en 21 vistas.
+  - Reportes (`AyudaReportes.cs`): 5 guías, sin recorridos. Valoración de stock conserva su ayuda vieja, porque su simulador usa la regla real.
+  - Mercado Libre (`AyudaMercadoLibre.cs`): 8 guías y 3 recorridos: `mercadolibre-sincronizar`, `mercadolibre-orden-a-venta` y `mercadolibre-simular-aumento`.
+  - Configuración (`AyudaConfiguracion.cs`): 11 guías y 2 recorridos, `configuracion-mora` y `configuracion-contrato-credito`. Ingreso y Mi perfil (`AyudaCuenta.cs`): 3 guías.
+  - Anclas `data-ayuda-ancla` en las vistas de cada módulo; ningún cambio visual.
+- **Correcciones de la QA.**
+  - Motor (`erp-recorrido.js`): los listados arman sus enlaces copiando la dirección, así que copiaban `?recorrido=`. Tocar «Por confirmar» volvía a empezar el recorrido, y después de terminarlo cualquier filtro lo abría solo. Al llegar con `?recorrido=`, el motor ahora lo quita también de esos enlaces.
+  - «Completar una venta»: el primer paso señala el enlace «Por confirmar» (`venta-por-confirmar`) y no toda la barra. El enlace se arma en su propia rama, porque Razor escribe los atributos `data-*` aunque el valor sea `null` o `false`.
+  - «Pagar una cuota»: paso nuevo para abrir el crédito. El enlace «Ver detalle del crédito» está en un `<template>` y aparece recién al desplegarlo. Monto y medio de pago quedan en un solo paso, para seguir en siete.
+  - `documento-index.js`: durante un recorrido, Esc cierra el recorrido y deja abierta la ventana «Subir documento», como en Tickets y Seguridad. Antes cerraba la ventana y el recorrido seguía.
+- **QA en navegador.** Instancia sintética `:5358`, con datos de prueba:
+  - los 11 recorridos a 1366, y 10 también a 390 («Plantillas de contrato» solo a 1366), sin guardar ni confirmar nada. Ningún globo tapa lo que señala;
+  - para probar se creó una venta con «Completar después». Además se le dio un rato a Administrador `configuracion.update`, que después se quitó, para ver las guías de Configuración y su recorrido;
+  - las 57 páginas de guía de la tanda abren (las 10 de Configuración, con ese permiso), y los diálogos de cada módulo abren a 390 sin desborde;
+  - dentro de la ventana «Subir documento», el globo se ve a 1366 y a 390: Driver.js 1.14 lo pone sobre los `<dialog>` abiertos. Por eso la duda de la tarea de Configuración sobre los recorridos de medios de pago y crédito personal no se sostiene. Siguen propuestos, para una tanda próxima;
+  - consola sin errores; solo los reintentos de conexión de las notificaciones mientras se reiniciaba la instancia.
+- **Pruebas.** Las cuatro clases de Ayuda y las de cada vista tocada, filtradas por nombre (las del cierre: 180 y 89, sin fallas); `Arquitectura|Contract|Convencion`; un filtro amplio de los seis módulos, 8298 correctas y 0 fallas; el harness `e2e-js` completo, 611 de 611.
+- **Sin verificar.** «Registrar una promesa de pago», a partir de «Abrí la ficha»: la base de prueba no tiene clientes en mora. «Convertir una orden en venta», a partir de «Abrí la orden»: no tiene órdenes de Mercado Libre. Hasta ahí, los dos avisan que no encuentran el elemento y terminan bien. Tampoco el lector de pantalla real.
+- **Usabilidad nueva.** En las notas de cada tarea (`etapa3-ventas-notas.md`, `etapa3-clientes-notas.md`, `etapa3-config-notas.md` y `etapa3-reportes-ml-notas.md`) y enlazadas desde `usabilidad.md`.

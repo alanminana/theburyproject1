@@ -1,0 +1,31 @@
+@* Guía «Aplicar o anular un punitorio» (CatalogoAyuda: clientes-punitorio). Única fuente del texto. Describe «Consultar» del «Plan de cuotas» de
+   Views/Credito/Details_tw.cshtml y Views/Credito/_PunitorioCuotaDetallePartial.cshtml («Punitorio calculado hoy», «Punitorio aplicado pendiente»,
+   «Total cobrable actual»; «Aplicar punitorio» con «Motivo de la aplicación» y «Confirmar aplicación», cobranzas.applyfine; «Anular aplicación» con
+   «Motivo de la anulación» y «Confirmar anulación», cobranzas.revertfine; «Aplicaciones» y «Pagos»; «Actualizar»), wwwroot/js/credito-details.js
+   (envía sin otra confirmación) y CreditoController.AplicarPunitorioCuota / AnularPunitorioCuota. No recomienda importes. *@
+<p class="lp-lead">El punitorio es el recargo por atraso de una cuota. El sistema lo calcula, pero solo se cobra cuando alguien con permiso lo aplica.</p>
+
+<h3>Ver el punitorio de una cuota</h3>
+<ol class="lp-pasos">
+    <li>Abrí el crédito y, en el <strong>«Plan de cuotas»</strong>, tocá <strong>«Consultar»</strong> en la fila de la cuota.</li>
+    <li>Se despliega el detalle: <strong>«Punitorio calculado hoy»</strong> (informativo, todavía no se cobra), <strong>«Punitorio aplicado pendiente»</strong> y el <strong>«Total cobrable actual»</strong>. Abajo están las <strong>«Aplicaciones»</strong> anteriores y los <strong>«Pagos»</strong> de la cuota.</li>
+</ol>
+
+<h3>Aplicarlo</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Aplicar punitorio»</strong>, revisá el punitorio calculado al día, lo ya aplicado y la diferencia.</li>
+    <li>Escribí el <strong>«Motivo de la aplicación»</strong> y tocá <strong>«Confirmar aplicación»</strong>. El importe que se ve es una estimación: el definitivo se calcula al confirmar.</li>
+</ol>
+
+<h3>Anularlo</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Anular aplicación»</strong>, revisá el importe aplicado, lo pagado y lo pendiente.</li>
+    <li>Escribí el <strong>«Motivo de la anulación»</strong> y tocá <strong>«Confirmar anulación»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>Los dos botones actúan en el momento, sin otra pregunta. Una anulación no se deshace: la aplicación queda en el historial como anulada, con tu motivo.</span>
+</p>
+
+<p class="lp-nota">Si ves <strong>«No se puede aplicar»</strong> o <strong>«No se puede anular»</strong>, el detalle dice por qué. <strong>«Actualizar»</strong> vuelve a cargar los números.</p>

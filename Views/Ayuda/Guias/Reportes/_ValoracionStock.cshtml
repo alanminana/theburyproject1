@@ -1,0 +1,42 @@
+@* Guía «Consultar la valoración de stock» (CatalogoAyuda: reportes-valoracion-stock). Texto para el centro de ayuda y el manual. La pantalla conserva su ayuda vieja
+   Views/ValoracionStock/_AyudaValoracionStock.cshtml porque tiene un simulador que el formato de guía todavía no muestra bien (docs/ui/ayuda/manual-usuario/cobertura.md, sección 9).
+   Describe Views/ValoracionStock/Index_tw.cshtml (filtros por GET, «Buscar», «Limpiar filtros», indicadores, «Exportar a Excel»),
+   Services/ValoracionStockGerencialService.cs (EtiquetaEstado y el cálculo) y ValoracionStockController (valoracionstock.view en todas las
+   acciones). Solo consulta. No usa importes. *@
+<p class="lp-lead">Responde <strong>cuánto te costó la mercadería que tenés hoy</strong>, con el costo promedio de las compras recibidas. Es solo para consultar.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Reportes»</strong>, tocá <strong>«Valoración de stock»</strong>. También está como pestaña al lado de <strong>«Reportes»</strong>.</li>
+    <li>Para ver una parte, escribí en <strong>«Código o nombre»</strong> o elegí <strong>«Categoría»</strong>, <strong>«Marca»</strong> o <strong>«Cálculo»</strong>. Marcá <strong>«Incluir sin stock»</strong> si querés ver también los productos sin unidades.</li>
+    <li>Tocá <strong>«Buscar»</strong>. <strong>«Limpiar filtros»</strong> vuelve a mostrar todo.</li>
+    <li>Arriba ves el <strong>«Valor gerencial»</strong>, el valor <strong>«A último costo (reposición)»</strong>, la <strong>«Diferencia»</strong> y cuántos productos quedan <strong>«Sin valor completo»</strong>. Abajo, cada producto.</li>
+    <li>Para llevártelo, tocá <strong>«Exportar a Excel»</strong>. Sale con los filtros que elegiste.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Es solo para consultar.</strong> No es una valuación fiscal ni contable y no cambia costos, precios ni márgenes.</span>
+</p>
+
+<h3>Dos importes distintos</h3>
+<div class="lp-scroll">
+    <table class="lp-tabla">
+        <caption class="sr-only">Los dos importes de la valoración</caption>
+        <thead><tr><th scope="col">Importe</th><th scope="col">Responde</th></tr></thead>
+        <tbody>
+            <tr><th scope="row"><strong>«Valor gerencial»</strong></th><td>Stock por el costo promedio de lo comprado.</td></tr>
+            <tr><th scope="row"><strong>«A último costo (reposición)»</strong></th><td>Stock por el costo de la última compra: orienta cuánto saldría reponerlo.</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<h3>Qué hacés vos para que el cálculo sea bueno</h3>
+<p>El ERP toma cada compra recibida y cada salida del historial de movimientos y calcula el promedio por producto. Vos tenés que registrar las órdenes de compra y <strong>recibirlas</strong> con su costo: una compra sin recibir no cuenta. Lo vendido sale al promedio que había en ese momento, así que el orden entre ventas y compras cambia el resultado.</p>
+
+<h3>Qué quiere decir el cálculo de cada producto</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>«Promedio móvil exacto»</strong>: el historial de movimientos coincide con el stock y todas las unidades tienen costo.</li>
+    <li><strong>«Por composición de compras»</strong>: el historial no alcanza para el cálculo exacto, así que se promedian las últimas compras que explican el stock. Si no alcanzan, el valor queda parcial.</li>
+    <li><strong>«Sin stock»</strong>: no hay unidades que valorar.</li>
+    <li><strong>«Sin costo calculable (sin compras)»</strong>: hay stock pero ninguna compra recibida. El ERP no inventa un costo.</li>
+</ul>

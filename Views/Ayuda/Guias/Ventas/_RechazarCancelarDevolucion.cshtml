@@ -1,0 +1,22 @@
+@* Guía «Rechazar o cancelar una devolución» (CatalogoAyuda: rechazar-cancelar-devolucion). Única fuente del texto. Describe
+   Views/Devolucion/Detalles.cshtml («Rechazar devolución» mientras espera aprobación, o ya aprobada si no se puede completar; «Cancelar por
+   error de carga» solo antes de aprobarla; las ventanas con «Por qué se rechaza» y «Por qué se cancela»; «No mueve stock ni caja, y no se
+   puede deshacer.») y DevolucionController.Rechazar / Cancelar (las dos con devoluciones.reject, U-08). No usa importes. *@
+<p class="lp-lead">Una devolución que no corresponde se rechaza. Una que se cargó mal se cancela. En los dos casos no se mueve el stock ni la caja.</p>
+
+<ol class="lp-pasos">
+    <li>Abrí la devolución desde <strong>«Devoluciones»</strong> con <strong>«Ver»</strong>.</li>
+    <li>Buscá la acción en <strong>«Más acciones»</strong> (a veces está a la vista, como botón principal) y elegí:
+        <ul class="lp-pasos lp-pasos--puntos">
+            <li><strong>«Rechazar devolución»</strong>: no corresponde devolver. Escribí <strong>«Por qué se rechaza»</strong> y tocá <strong>«Rechazar devolución»</strong>.</li>
+            <li><strong>«Cancelar por error de carga»</strong>: se cargó por error. Escribí <strong>«Por qué se cancela»</strong> y tocá <strong>«Cancelar devolución»</strong>.</li>
+        </ul>
+    </li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Rechazar y cancelar no se deshacen.</strong> El motivo queda en el detalle de la devolución.</span>
+</p>
+
+<p class="lp-nota">Cancelar solo se puede antes de aprobarla. Una devolución aprobada se rechaza solo si ya no se puede completar, por ejemplo porque no hay stock para el cambio. Las dos acciones piden el permiso para rechazar devoluciones.</p>

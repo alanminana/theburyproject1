@@ -38,7 +38,7 @@
         <section class="erp-seccion" aria-labelledby="mora-plazos">
             <h2 class="erp-seccion__titulo" id="mora-plazos">Plazos</h2>
             <div class="credito-cuerpo">
-                <div class="erp-campo">
+                <div data-ayuda-ancla="configuracion-mora-aviso" class="erp-campo">
                     <div class="cfg-frase">
                         <label asp-for="DiasAntesAlertaPreventiva">Avisar que una cuota está por vencer</label>
                         <input asp-for="DiasAntesAlertaPreventiva" type="number" inputmode="numeric" step="1" min="1" max="30" class="input-erp" placeholder="5"
@@ -49,7 +49,7 @@
                     <span asp-validation-for="DiasAntesAlertaPreventiva" class="erp-campo__error" id="DiasAntesAlertaPreventiva-error"></span>
                     <p class="erp-campo__ayuda" id="DiasAntesAlertaPreventiva-ayuda">Si lo dejás vacío, son 5 días.</p>
                 </div>
-                <div class="erp-campo">
+                <div data-ayuda-ancla="configuracion-mora-gracia" class="erp-campo">
                     <div class="cfg-frase">
                         <label asp-for="DiasGracia">Contar una cuota en mora después de</label>
                         <input asp-for="DiasGracia" type="number" inputmode="numeric" step="1" min="0" max="90" class="input-erp" placeholder="0"
@@ -66,7 +66,7 @@
                         }
                     </p>
                 </div>
-                <div class="erp-campo">
+                <div data-ayuda-ancla="configuracion-mora-acuerdo" class="erp-campo">
                     <div class="cfg-frase">
                         <label asp-for="DiasGraciaIncumplimientoAcuerdo">Dar por incumplido un acuerdo de pago después de</label>
                         <input asp-for="DiasGraciaIncumplimientoAcuerdo" type="number" inputmode="numeric" step="1" min="0" max="60" class="input-erp" required
@@ -80,7 +80,7 @@
             </div>
         </section>
 
-        <section class="erp-seccion" aria-labelledby="mora-revision">
+        <section data-ayuda-ancla="configuracion-mora-revision" class="erp-seccion" aria-labelledby="mora-revision">
             <h2 class="erp-seccion__titulo" id="mora-revision">Revisión de cuotas</h2>
             <div class="credito-cuerpo">
                 <div class="mora-opcion">
@@ -123,6 +123,8 @@
         <partial name="~/Views/ConfiguracionCliente/_BarraGuardado.cshtml" model='"Guardar cambios"' />
     </form>
 </div>
+
+<partial name="~/Views/ConfiguracionPago/_AyudaConfiguracion.cshtml" />
 
 @section Scripts {
     <script src="~/js/configuracion-general.js" asp-append-version="true"></script>

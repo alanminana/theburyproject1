@@ -1,0 +1,17 @@
+@* Guía «Ver los movimientos de stock valorizados» (CatalogoAyuda: reportes-movimientos-valorizados). Única fuente del texto. Describe
+   Views/Reporte/MovimientosValorizados_tw.cshtml (filtros, atajos de período, «Generar reporte» por POST, indicadores, «Exportar Excel» con
+   reportes.export y solo con resultados), Views/Reporte/Index_tw.cshtml (la tarjeta solo con reportes.stock) y ReporteController
+   (MovimientosValorizados y ExportarMovimientosValorizadosExcel exigen reportes.stock). Solo consulta. No usa importes. *@
+<p class="lp-lead">Muestra cada entrada, salida y ajuste de stock con el costo que tenía en ese momento. Sirve para ver cuánto valió lo que se movió en un período; no dice cuánto vale el stock hoy.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Reportes»</strong>, en el grupo de stock, tocá <strong>«Movimientos valorizados»</strong>.</li>
+    <li>Elegí el período con un atajo o con <strong>«Desde»</strong> y <strong>«Hasta»</strong>. Al entrar ya está puesto el último mes.</li>
+    <li>Si querés, elegí el <strong>«Producto»</strong>, el <strong>«Tipo»</strong> de movimiento o la <strong>«Fuente costo»</strong>, o escribí algo en <strong>«Texto»</strong>.</li>
+    <li>Tocá <strong>«Generar reporte»</strong>. Arriba ves <strong>«Entradas»</strong>, <strong>«Salidas»</strong>, <strong>«Ajustes netos»</strong> y el <strong>«Neto valorizado»</strong>; abajo, el <strong>«Detalle de movimientos»</strong>.</li>
+    <li>Para llevártelo, tocá <strong>«Exportar Excel»</strong>.</li>
+</ol>
+
+<p class="lp-nota"><strong>«Sin costo»</strong> cuenta los movimientos que no tenían costo informado: no suman al valor.</p>
+<p class="lp-nota">Para saber cuánto vale hoy la mercadería, usá <strong>«Valoración de stock»</strong>.</p>
+<p class="lp-nota">Si no ves la tarjeta, tu rol no tiene el permiso de reportes de stock. El botón de exportar aparece después de generar el reporte, si tu rol puede exportar.</p>

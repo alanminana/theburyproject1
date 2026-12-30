@@ -1,0 +1,24 @@
+@* Guía «Facturar una venta cobrada o reimprimir la factura» (CatalogoAyuda: facturar-una-venta). Única fuente del texto. Describe
+   Views/Venta/Details_tw.cshtml («Facturar» abre la ventana «Facturar la venta …» con Views/Shared/_FacturaCamposEmision.cshtml y «Emitir
+   factura»; «Imprimir factura» abre el comprobante; «Imprimir este detalle» en «Más acciones»), Views/Venta/Facturar_tw.cshtml (la misma
+   emisión, a la que lleva el aviso «La venta se cobró, pero falta la factura» de Nueva venta) y Helpers/VentaAccionesUi.cs («Facturar» pide
+   ventas.invoice, el turno propio y una venta que se pueda facturar; «Imprimir factura», una factura vigente). No usa importes. *@
+<p class="lp-lead">Una venta cobrada sin factura se factura después desde su detalle. Ahí también se vuelve a imprimir.</p>
+
+<h3>Facturar después</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Ventas»</strong>, tocá <strong>«Ver»</strong> en la venta.</li>
+    <li>Tocá <strong>«Facturar»</strong>. Si no está a la vista, buscalo en <strong>«Más acciones»</strong>.</li>
+    <li>Elegí el <strong>«Tipo de factura»</strong> y revisá la <strong>«Fecha de la factura»</strong>. Si hace falta, completá el <strong>«Punto de venta (opcional)»</strong>.</li>
+    <li>Tocá <strong>«Emitir factura»</strong>.</li>
+</ol>
+
+<p class="lp-nota">Si al cobrar la factura no salió, Nueva venta muestra <strong>«La venta se cobró, pero falta la factura»</strong> con un botón <strong>«Facturar»</strong> que lleva a la misma pantalla.</p>
+
+<h3>Volver a imprimir</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>«Imprimir factura»</strong> abre la factura en otra pestaña, lista para imprimir.</li>
+    <li><strong>«Imprimir este detalle»</strong> imprime la venta tal como se ve. Si hay más acciones, está en <strong>«Más acciones»</strong>.</li>
+</ul>
+
+<p class="lp-nota">Facturar pide el permiso para facturar y tu turno de caja abierto. Imprimir la factura lo puede hacer quien ve la venta, salvo que la venta tenga descuentos y su usuario no pueda verlos.</p>

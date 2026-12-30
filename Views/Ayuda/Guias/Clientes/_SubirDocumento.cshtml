@@ -1,0 +1,31 @@
+@* Guía «Subir, verificar o rechazar un documento» (CatalogoAyuda: clientes-documentos-subir). Única fuente del texto. Describe la ventana «Subir
+   documento» de Views/DocumentoCliente/Index_tw.cshtml (<dialog> con showModal: «Cliente», «Tipo de documento», archivo, «Fecha de vencimiento»,
+   «Observaciones»; wwwroot/js/documento-upload-modal.js), la de la pestaña «Documentación» de Views/Cliente/Details_tw.cshtml, los botones de
+   Views/DocumentoCliente/_DocumentoFila.cshtml y Details_tw.cshtml («Verificar» y «Eliminar» con confirmación, «Rechazar» con «Motivo del rechazo»,
+   «Reemplazar») y DocumentoClienteController (Upload: clientes.uploaddocs; Verificar: verifydocs; Rechazar: rejectdocs; Delete: deletedocs;
+   reemplazar exige subir y eliminar). Un documento nuevo queda Pendiente (DocumentoClienteService). No usa importes. *@
+<p class="lp-lead">Cargar el DNI, un recibo de sueldo u otro documento del cliente, y dejar asentado si está bien.</p>
+
+<h3>Subir un documento</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Documentación»</strong>, tocá <strong>«Subir documento»</strong>. Desde la ficha del cliente, en la pestaña <strong>«Documentación»</strong>, el botón de cada documento que falta abre una ventana para subirlo a ese cliente.</li>
+    <li>Elegí el <strong>«Cliente»</strong> y el <strong>«Tipo de documento»</strong>.</li>
+    <li>Tocá el recuadro del archivo y elegí el documento, o arrastralo. Puede ser PDF, JPG o PNG, de hasta 5 MB.</li>
+    <li>Si el documento vence, completá la <strong>«Fecha de vencimiento»</strong>. Si querés, anotá algo en <strong>«Observaciones»</strong>.</li>
+    <li>Tocá <strong>«Subir documento»</strong>. Queda pendiente de verificación.</li>
+</ol>
+
+<h3>Verificarlo o rechazarlo</h3>
+<ol class="lp-pasos">
+    <li>Mirá el documento con <strong>«Ver»</strong>.</li>
+    <li>Si está bien, tocá <strong>«Verificar»</strong> y confirmá con <strong>«Sí, verificar el documento»</strong>.</li>
+    <li>Si no sirve, tocá <strong>«Rechazar»</strong>, escribí el <strong>«Motivo del rechazo»</strong> (qué hay que corregir) y confirmá.</li>
+    <li>Para cambiar el archivo, tocá <strong>«Reemplazar»</strong> y subí el nuevo: el anterior se da de baja.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>«Eliminar»</strong> borra el documento con su archivo y no se puede deshacer: para recuperarlo hay que volver a subirlo. Uno verificado deja de contar para la documentación del crédito.</span>
+</p>
+
+<p class="lp-nota">Subir, verificar, rechazar y eliminar son permisos distintos: puede que veas solo algunos de estos botones. Un documento verificado se puede rechazar después, si hace falta.</p>

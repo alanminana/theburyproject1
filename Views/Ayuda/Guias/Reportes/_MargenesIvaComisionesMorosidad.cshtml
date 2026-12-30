@@ -1,0 +1,39 @@
+@* Guía «Ver los márgenes, el IVA, las comisiones y la morosidad» (CatalogoAyuda: reportes-margenes-iva-comisiones-morosidad). Única fuente del
+   texto. Describe Views/Reporte/Margenes_tw.cshtml («Categoría», «Marca», «Filtrar»; «Configurar umbrales» con configuracion.view; «Exportar
+   Excel» con reportes.export), Views/Reporte/Iva_tw.cshtml (sin exportar), Views/Reporte/ComisionesVendedores_tw.cshtml (sin exportar; sin
+   reportes.viewallcommissions no se ve «Vendedor» y solo salen las comisiones propias, ReporteController.ComisionesVendedores) y
+   Views/Reporte/Morosidad_tw.cshtml (sin filtros; «Excel» y «PDF» con reportes.export). Solo consulta. No usa importes. *@
+<p class="lp-lead">Cuatro reportes para mirar cómo va el negocio. Todos son solo para consultar: no cambian nada.</p>
+
+<h3>Márgenes</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Reportes»</strong>, tocá <strong>«Márgenes»</strong>.</li>
+    <li>Si querés ver una parte, elegí <strong>«Categoría»</strong> o <strong>«Marca»</strong> y tocá <strong>«Filtrar»</strong>.</li>
+    <li>Arriba ves el <strong>«Margen promedio»</strong>, la <strong>«Ganancia potencial»</strong> del stock y cuántos productos tienen margen bajo o alto. Abajo, cada producto.</li>
+    <li>Para llevártelo, tocá <strong>«Exportar Excel»</strong>.</li>
+</ol>
+<p class="lp-nota">Qué es un margen bajo o alto lo fija la configuración de rentabilidad. Si tu rol puede verla, el botón <strong>«Configurar umbrales»</strong> te lleva ahí.</p>
+
+<h3>IVA de compras y ventas</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Reportes»</strong>, tocá <strong>«IVA de compras y ventas»</strong>.</li>
+    <li>Elegí el período con un atajo o con <strong>«Fecha desde»</strong> y <strong>«Fecha hasta»</strong>. Si querés, elegí el <strong>«Tipo de operación»</strong> y la <strong>«Alícuota (%)»</strong>.</li>
+    <li>Tocá <strong>«Filtrar»</strong>. Ves <strong>«Compras»</strong>, <strong>«Ventas»</strong> y el <strong>«Resumen general»</strong>, y debajo el detalle por alícuota.</li>
+</ol>
+
+<h3>Comisiones</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Reportes»</strong>, tocá <strong>«Comisiones»</strong>. Ya viene puesto el mes actual.</li>
+    <li>Si querés, cambiá las fechas, el <strong>«Tipo de pago»</strong>, el <strong>«Estado venta»</strong> o el <strong>«Producto»</strong>, y tocá <strong>«Filtrar»</strong>.</li>
+    <li>En <strong>«Resumen por vendedor»</strong>, tocá la fila de un vendedor para ver sus ventas.</li>
+</ol>
+<p class="lp-nota">Si tu rol no puede ver las comisiones de todos, el reporte muestra solo las tuyas y no aparece el filtro <strong>«Vendedor»</strong>.</p>
+
+<h3>Morosidad</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Reportes»</strong>, tocá <strong>«Morosidad»</strong>. Muestra cómo está la deuda hoy: no tiene filtros.</li>
+    <li>Arriba ves la <strong>«Deuda vencida total»</strong>, la <strong>«Deuda vigente»</strong> y los <strong>«Clientes morosos»</strong>. Abajo, la antigüedad de la deuda y los <strong>«Clientes en mora»</strong>.</li>
+    <li>Para llevártelo, tocá <strong>«Excel»</strong> o <strong>«PDF»</strong>.</li>
+</ol>
+
+<p class="lp-nota">Los botones de exportar solo aparecen si tu rol puede exportar reportes. IVA y Comisiones no se exportan.</p>

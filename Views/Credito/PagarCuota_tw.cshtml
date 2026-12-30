@@ -177,7 +177,7 @@
 
                     <div asp-validation-summary="ModelOnly" class="alert alert-bad empty:hidden" role="alert" tabindex="-1"></div>
 
-                    <section class="card card-pad" aria-labelledby="datos-pago-titulo">
+                    <section class="card card-pad" data-ayuda-ancla="clientes-pago-datos" aria-labelledby="datos-pago-titulo">
                         <div class="sec-head">
                             <div class="sec-num" aria-hidden="true">2</div>
                             <div>
@@ -238,7 +238,7 @@
             </div>
 
             <aside>
-                <section class="card card-pad cred-resumen" aria-labelledby="preview-titulo">
+                <section class="card card-pad cred-resumen" data-ayuda-ancla="clientes-pago-vista-previa" aria-labelledby="preview-titulo">
                     <h2 id="preview-titulo" class="font-semibold text-white mb-3 flex items-center gap-2">
                         <span class="material-symbols-outlined" aria-hidden="true" style="color:var(--pal-accent);font-size:20px">receipt</span>
                         Vista previa del pago
@@ -287,6 +287,8 @@
         }
     </div>
 </div>
+
+<partial name="~/Views/Cliente/_AyudaClientes.cshtml" />
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />

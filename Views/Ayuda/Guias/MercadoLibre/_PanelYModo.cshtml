@@ -1,0 +1,28 @@
+@* Guía «El panel de Mercado Libre y el modo simulación o real» (CatalogoAyuda: mercadolibre-panel-modo). Única fuente del texto. Describe
+   Views/MercadoLibre1/_MercadoLibre1Layout.cshtml (pestañas según permisos y el chip «Modo: Simulación» / «Modo: Real», que se arma con datos y
+   por eso va sin <strong>), Views/MercadoLibre1/Dashboard.cshtml (resumen, «Bandeja de trabajo», tarjetas) y
+   Views/MercadoLibre1/_MlModoOperacion.cshtml (qué hace cada modo, con el texto de la pantalla). Solo consulta. No usa importes. *@
+<p class="lp-lead">Mercado Libre se maneja desde sus propias pestañas. Lo primero que conviene mirar es en qué modo está, porque cambia si lo que hacés llega o no a Mercado Libre.</p>
+
+<h3>Simulación o real</h3>
+<p>Arriba, debajo de las pestañas, siempre dice «Modo: Simulación» o «Modo: Real».</p>
+<div class="lp-scroll">
+    <table class="lp-tabla">
+        <caption class="sr-only">Los dos modos de Mercado Libre</caption>
+        <thead><tr><th scope="col">Modo</th><th scope="col">Qué pasa</th></tr></thead>
+        <tbody>
+            <tr><th scope="row"><strong>«Simulación»</strong></th><td>Nada se envía a Mercado Libre. Las sincronizaciones, las respuestas y los mensajes se registran en el sistema pero no salen. Sirve para practicar.</td></tr>
+            <tr><th scope="row"><strong>«Real»</strong></th><td>Lo que alguien confirme llega a Mercado Libre: precios, stock, respuestas y mensajes. En cada acción hay que marcar además que es real.</td></tr>
+        </tbody>
+    </table>
+</div>
+<p class="lp-nota">Crear una venta desde una orden descuenta stock del sistema en los dos modos. El cambio de modo se hace en <strong>«Configuración»</strong>, en la tarjeta <strong>«Modo de operación»</strong>.</p>
+
+<h3>El panel</h3>
+<ol class="lp-pasos">
+    <li>Entrá a <strong>«Mercado Libre»</strong> en el menú. Se abre el <strong>«Panel operativo»</strong>.</li>
+    <li>Arriba ves la <strong>«Cuenta»</strong> conectada, el <strong>«Modo»</strong>, si la <strong>«Publicación real»</strong> está disponible y cuándo fue la última importación y sincronización.</li>
+    <li>En <strong>«Bandeja de trabajo»</strong> están las cosas que piden atención, cada una con su botón para ir a resolverla. Si no hay nada, dice <strong>«Todo al día»</strong>.</li>
+    <li>Las tarjetas de abajo (<strong>«Publicaciones»</strong>, <strong>«Órdenes»</strong>, <strong>«Atención»</strong> y las demás) llevan a cada parte.</li>
+</ol>
+<p class="lp-nota">Ves solo las pestañas que tu rol puede usar: <strong>«Órdenes»</strong> y <strong>«Atención»</strong> piden el permiso de órdenes; <strong>«Aumentos»</strong>, el de sincronizar; <strong>«Configuración»</strong>, el de configurar.</p>

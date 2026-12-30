@@ -162,7 +162,7 @@
                 }
                 @if (puedePagarCuota && primeraCuotaCobrable is not null)
                 {
-                    <a asp-action="PagarCuota" asp-route-id="@primeraCuotaCobrable.Id" asp-route-returnUrl="@pagoCuotaReturnUrl" class="btn btn-primary cred-actions__main"><span class="material-symbols-outlined" aria-hidden="true">payments</span>Pagar cuota</a>
+                    <a data-ayuda-ancla="clientes-pagar-cuota" asp-action="PagarCuota" asp-route-id="@primeraCuotaCobrable.Id" asp-route-returnUrl="@pagoCuotaReturnUrl" class="btn btn-primary cred-actions__main"><span class="material-symbols-outlined" aria-hidden="true">payments</span>Pagar cuota</a>
                 }
             </div>
         </div>
@@ -662,6 +662,8 @@
     </div>
 </dialog>
 </div>
+
+<partial name="~/Views/Cliente/_AyudaClientes.cshtml" />
 
 @section Scripts {
     <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>
