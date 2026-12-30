@@ -5506,3 +5506,33 @@ Pedido del propietario: que los recorridos funcionen o expliquen qué falta en u
 - Las capturas (etapa 4).
 - La aceptación del propietario.
 - Un lector de pantalla real.
+
+## Ayuda / Elegir la fila en una lista y lo plegado — recorridos con datos (2026-12-30)
+
+Siguiente paso después de cargar datos en la instancia de pruebas: los recorridos de fila se cortaban si la primera fila no estaba en el estado que pedían, y lo que estaba dentro de un `<details>` cerrado se daba por visible. Rama `task/ayuda-elegir-fila`, desde `main` 4744adc2.
+
+**Qué cambió.**
+
+- **`erp-recorrido.js`, elegir la fila.** Un paso `tocar` cuyo elemento está en varias filas visibles resalta la lista, marca las filas con `data-erp-recorrido-opcion` (borde punteado en `erp-ayuda.css`) y suma «Si hay varias, elegí la que necesitás».
+  - Fila: `tr`, `li`, `article`, `role="row"`, o hijos del bloque común con la misma etiqueta y primera clase; nunca en `nav`, `tablist`, `menubar` ni `toolbar`.
+  - Mientras se elige, los demás clics dentro de la lista no llegan, y el área que se desplaza suma relleno y `scroll-padding-bottom` para que la última fila suba por encima del globo.
+  - El paso guardado lleva `eligio`: si después falta un paso, el aviso propone probar con otro de la lista.
+- **Lo plegado.** `visible()` deja afuera lo que está dentro de un `<details>` cerrado (salvo su `<summary>`).
+- **Mercado Libre.** El ancla `mercadolibre-pestana-conexion` queda solo en «Conexión» (`_MercadoLibre1Layout.cshtml`); estaba también en «Configuración». Sin cambio visual.
+- **Runner `e2e-ayuda/recorridos.spec.js`.** Toca la primera fila marcada y, si el recorrido termina en «No encuentro…», lo repite con la siguiente (hasta 4).
+
+**Validación.** Copia de la base de pruebas con datos (`TheBury_ayudaelegir_Preview`, `:5380`), con el administrador.
+
+- **Runner:** los 288 recorridos a 1366 y a 390, sin filtros. 240 llegan al final en los dos anchos (antes, 232) y los 48 restantes avisan qué falta; sin regresiones.
+- **Con filtro o desde la ficha:** 8 de los que tienen la fila correcta después de la cuarta, y los dos de acuerdos de Mora.
+- **Capturas:** la elección en Ventas (17 filas) a 1366 y 390, y la última fila de Proveedores a 390, que sube por encima del globo. Sin errores de consola.
+- **Pruebas:** harness `ayuda-recorrido-tarea` (22/22) y `e2e-js` completo; las clases de Ayuda.
+
+**Observado, fuera de alcance.** U-R22 (filtro «Con acuerdo activo» siempre vacío, `Services/MoraService.cs:917`) y U-R23 (alerta «Mora elevada» nueva cada día, `:217-221`) en `docs/ui/ayuda/manual-usuario/usabilidad.md`.
+
+**Pendiente.**
+
+- Corregir U-R22 y U-R23, en una tanda propia de Mora.
+- El plan de crédito personal (lo crea un SuperAdmin) y el primer ingreso del cajero, para los recorridos de Documentos y de la caja.
+- Mercado Libre con una cuenta o un sembrador.
+- La aceptación del propietario y un lector de pantalla real.

@@ -318,3 +318,22 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
   - Calidad de datos (1): no lleva recorrido.
   - Aprobar o rechazar un crédito (1): U-R9.
 - **Problemas de uso nuevos.** U-R17 a U-R21 en `usabilidad.md`. U-R20 es para el propietario: al cambiar el prefijo de cotización, las ventas «Por confirmar» con el prefijo viejo no pasan a VTA.
+
+## 2026-12-30 — Elegir la fila en una lista
+
+- **Qué se pidió.** Seguir la secuencia recomendada después de cargar los datos en la instancia de pruebas: que los recorridos de fila no se corten cuando la primera fila no es la que sirve, que no señalen lo plegado y revisar el filtro de Mora «Con acuerdo activo».
+- **Cómo se hizo.** Rama `task/ayuda-elegir-fila`, desde `main` (4744adc2). Un agente revisó, en solo lectura, cómo se arma cada lista de los 24 recorridos con ese problema, a 1366 y a 390; otro diagnosticó el filtro de Mora. QA sobre una copia de la base de pruebas con datos (`TheBury_ayudaelegir_Preview`, en `:5380`).
+- **Elegir la fila** (`erp-recorrido.js`):
+  - Si el botón de un paso «Tocá…» está en varias filas que se ven, el recorrido resalta la lista, marca esas filas con un borde punteado y dice «Si hay varias, elegí la que necesitás».
+  - Una fila es un `tr`, `li`, `article` o `role="row"`, o, en una lista de tarjetas, cada hijo del bloque común con la misma etiqueta y primera clase. Nunca dentro de una barra de pestañas o un menú.
+  - Mientras se elige, los demás botones de la lista no reaccionan, y la lista suma lugar al final: a 390, la última fila quedaba debajo del globo sin forma de subirla.
+  - Si lo elegido no tiene el paso siguiente, el aviso dice que puede no estar en ese estado y que se pruebe con otro de la lista.
+- **Lo plegado.** Lo que está dentro de un `<details>` cerrado ya no cuenta como visible: «Anular un anticipo» señalaba el formulario cerrado. Ahora espera a que se abra.
+- **Ancla corregida.** La pestaña «Configuración» de Mercado Libre tenía el ancla de «Conexión».
+- **Runner.** Toca la primera fila marcada; si el recorrido termina en «No encuentro…», lo repite con la siguiente, hasta 4. Antes de tocar, sube la fila como haría la persona.
+- **Resultado.** Los 288 recorridos del administrador, a 1366 y a 390, sin filtros: 240 llegan al final en los dos anchos (antes, 232), sin regresiones. Los 48 restantes avisan qué falta:
+  - Mercado Libre (23): no hay cuenta conectada.
+  - La fila que sirve está después de la cuarta (17): con el filtro anotado por los agentes que cargaron los datos, 8 de esos llegan al final (ventas facturadas, contrato, BCRA, unidades, punitorio). Los dos de acuerdos de Mora llegan al final desde la ficha del cliente. Los demás necesitan un crédito «Solicitado» (U-R9), el plan de crédito personal o el usuario cajero.
+  - Otros (8): estados que se excluyen entre sí (abrir o crear caja), datos que no se cargaron a propósito (usuarios bloqueados o sin confirmar, dólar a mano, precios en dólares) y el descarte en dólares (U-R17).
+- **Pruebas.** Harness `ayuda-recorrido-tarea` (22/22, 8 nuevas), `e2e-js` completo, las clases de Ayuda (100 correctas, 2 omitidas) y `lista-de-tareas --check`.
+- **Problemas nuevos, de Mora.** U-R22: el filtro y el contador «Con acuerdo» salen siempre vacíos. U-R23: una cuota con más de 90 días de atraso genera una alerta nueva cada día. Los dos se informan y no se corrigen en esta tanda.

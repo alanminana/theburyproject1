@@ -80,7 +80,12 @@ Reglas:
 - Termina **antes** de guardar: el último paso señala el botón y dice «guardás vos». Mientras corre, ningún formulario se envía y Esc
   cierra el recorrido sin cerrar la ventana ni borrar lo escrito.
 - Un paso `Tocar` nunca cae en un botón que envía (`AyudaRotulosTests.UnPasoTocar_NuncaCaeEnUnBotonQueEnvia`).
-- En una lista, el recorrido empieza por el buscador («Buscá a la persona») y los pasos de fila señalan la primera fila que se ve.
+- En una lista, el recorrido empieza por el buscador («Buscá a la persona»). Si después el paso de fila encuentra su botón en varias
+  filas, resalta la lista, les pone un borde punteado y dice «Si hay varias, elegí la que necesitás»: el texto del paso nombra el estado
+  que tiene que tener («Tocá «Ver» en la venta que vas a facturar»). Una fila es un `tr`, `li`, `article` o `role="row"`, o, en una lista
+  de tarjetas, cada hijo del bloque común con la misma etiqueta y la misma primera clase; una barra de pestañas o un menú no cuentan. Si
+  lo elegido no sirve, el aviso propone volver y probar con otro. Un ancla de fila va en cada fila; un ancla de pestaña, en una sola.
+- Lo que está dentro de un `<details>` cerrado no se señala: el paso anterior tiene que decir que se abra («Tocá «Anular anticipo»»).
 - Iniciado desde el diálogo, empieza en el paso de la página donde está el usuario (si ya está en la pestaña de permisos, no le pide
   volver a la lista).
 - De 2 a 7 pasos. Las pruebas del motor están en `e2e-js/ayuda-recorrido-tarea.spec.js`.
@@ -91,7 +96,8 @@ Reglas:
 `npm run ayuda:recorridos`, con `$env:E2E_BASE_URL`, `$env:E2E_USER` y `$env:E2E_PASS` de una instancia con base sintética, recorre de
 punta a punta cada recorrido que las guías ofrecen a ese usuario, a 1366 y a 390. Toca lo que cada paso «Tocar» señala, nunca escribe ni
 envía nada, y no toca un botón que guarde, confirme o borre. `$env:RECORRIDOS` acota a unas claves; `$env:RECORRIDOS_SIN_DATOS` acepta
-que esas terminen en «No encuentro…» porque la base no tiene los datos que necesitan. El informe queda en
+que esas terminen en «No encuentro…» porque la base no tiene los datos que necesitan. En una lista que deja elegir, toca la primera
+fila marcada y, si el recorrido termina en «No encuentro…», lo repite con la siguiente (hasta 4); el informe dice cuál sirvió. El informe queda en
 `qa-evidence/ayuda/recorridos-<ancho>.json`. No corre en el CI: necesita una instancia con datos.
 
 ## Capturas
