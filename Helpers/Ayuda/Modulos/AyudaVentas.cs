@@ -12,6 +12,8 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PermisoAyuda VentasCrear = new("ventas", "create");
         private static readonly PermisoAyuda VentasEditar = new("ventas", "update");
         private static readonly PermisoAyuda VentasBorradores = new("ventas", "editdraft");
+        /// <summary>Modificar una venta o, si no, editar borradores: cualquiera de los dos abre una venta guardada (Venta/Edit).</summary>
+        private static readonly PermisoAyuda VentasEditarOBorradores = new("ventas", "update", "editdraft");
         private static readonly PermisoAyuda VentasConfirmar = new("ventas", "confirm");
         private static readonly PermisoAyuda VentasFacturar = new("ventas", "invoice");
         private static readonly PermisoAyuda VentasAutorizar = new("ventas", "authorize");
@@ -131,7 +133,9 @@ namespace TheBuryProject.Helpers.Ayuda
                         "El total con la forma de pago elegida, con el envío y los recargos incluidos. Se calcula solo."),
                     new(Ancla("cotizar-acciones"), "Cobrar o completar después",
                         "«Cobrar ahora» abre «Revisá antes de cobrar». «Completar después» guarda la venta sin cobrar; si no cobrás vos, se llama «Guardar y continuar». El recorrido termina acá: elegís vos.")
-                ]),
+                ],
+                // Sin los tres de cotizaciones, Nueva venta es el formulario por pasos, que no tiene estas anclas.
+                PermisosTarea: [CotizacionesVer, CotizacionesCrear, CotizacionesConvertir]),
             new("venta-cobrar", "Cobrar una venta en el momento", Introduccion, VentaCreate, [VentasVer, VentasCrear],
                 ["Views/Venta/Create_tw.cshtml", Cotizador],
                 [
@@ -167,7 +171,7 @@ namespace TheBuryProject.Helpers.Ayuda
                         "En el último paso aparecen «Confirmar y cobrar» y «Guardar sin confirmar». Si no cobrás vos, el botón es «Guardar cambios». El recorrido termina acá: guardás vos.",
                         Pantalla: VentaEdit)
                 ],
-                PermisosTarea: [VentasEditar, VentasBorradores]),
+                PermisosTarea: [VentasEditarOBorradores]),
             // Quien cobra sin poder editar la venta (el cajero) la confirma en «Confirmar la venta»; quien la edita, en el último paso de
             // «Completar venta» (venta-completar).
             new("venta-confirmar", "Confirmar y cobrar una venta", Introduccion, VentaIndex, [VentasVer],
@@ -652,7 +656,7 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Seguí con «Continuar» hasta el último paso y ahí guardá o confirmá la venta. El recorrido termina acá: lo hacés vos.",
                         Pantalla: VentaEdit)
                 ],
-                PermisosTarea: [VentasEditar, VentasBorradores])
+                PermisosTarea: [VentasEditarOBorradores])
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =

@@ -73,9 +73,31 @@ public class AyudaCatalogoTests
         var pantalla = conTarea.PermisosPantalla.Select(p => p.Clave);
         var deGuia = guia.Permisos.Select(p => p.Clave).Take(1);
         var sinTarea = Usuario([.. pantalla, .. deGuia]);
-        var conPermiso = Usuario([.. pantalla, .. deGuia, conTarea.PermisosTarea![0].Clave]);
+        var conPermiso = Usuario([.. pantalla, .. deGuia, .. conTarea.PermisosTarea!.Select(p => p.Clave)]);
         Assert.DoesNotContain(conTarea, CatalogoAyuda.RecorridosDe(sinTarea, guia));
         Assert.Contains(conTarea, CatalogoAyuda.RecorridosDe(conPermiso, guia));
+    }
+
+    [Fact]
+    public void PermisosTarea_ExigeTodos_YUnPermisoAlternativoAlcanzaConCualquieraDeSusAcciones()
+    {
+        var cobrar = CatalogoAyuda.Recorrido("venta-cobrar")!;
+        var cotizador = new[] { "ventas.view", "ventas.create", "cotizaciones.view", "cotizaciones.create", "cotizaciones.convert" };
+        Assert.False(CatalogoAyuda.PuedeRecorrer(Usuario("ventas.view", "ventas.create", "ventas.confirm"), cobrar));
+        Assert.True(CatalogoAyuda.PuedeRecorrer(Usuario([.. cotizador, "ventas.confirm"]), cobrar));
+
+        var completar = CatalogoAyuda.Recorrido("venta-completar")!;
+        Assert.True(CatalogoAyuda.PuedeRecorrer(Usuario("ventas.view", "ventas.update"), completar));
+        Assert.True(CatalogoAyuda.PuedeRecorrer(Usuario("ventas.view", "ventas.editdraft"), completar));
+        Assert.False(CatalogoAyuda.PuedeRecorrer(Usuario("ventas.view"), completar));
+    }
+
+    [Fact]
+    public void UnPermisoAlternativo_SoloEnLosPermisosDeLaTarea()
+    {
+        // Las guías se ven con cualquiera de sus permisos y la pantalla exige todos los de [PermisoRequerido]: la alternativa no aplica ahí.
+        Assert.All(CatalogoAyuda.Guias.SelectMany(g => g.Permisos), p => Assert.Null(p.AccionAlternativa));
+        Assert.All(CatalogoAyuda.Recorridos.SelectMany(r => r.PermisosPantalla), p => Assert.Null(p.AccionAlternativa));
     }
 
     [Fact]
@@ -87,6 +109,8 @@ public class AyudaCatalogoTests
             .Concat(CatalogoAyuda.Recorridos.SelectMany(r => r.PermisosTarea ?? []))
             .Distinct();
         Assert.All(permisos, p => Assert.True(catalogo.Contains(p.Clave), $"El permiso {p.Clave} no está en RolesPermisosSeeder"));
+        Assert.All(permisos.Where(p => p.AccionAlternativa is not null), p => Assert.True(catalogo.Contains($"{p.Modulo}.{p.AccionAlternativa}"),
+            $"El permiso {p.Modulo}.{p.AccionAlternativa} no está en RolesPermisosSeeder"));
     }
 
     [Fact]
@@ -311,7 +335,10 @@ public class AyudaCatalogoTests
     [Fact]
     public void ElRecorridoDeNuevaVenta_ExigePoderCrearVentas()
     {
-        Assert.Single(CatalogoAyuda.RecorridosDePantalla(Usuario("ventas.view", "ventas.create"), "Venta", "Create"));
+        Assert.Single(CatalogoAyuda.RecorridosDePantalla(
+            Usuario("ventas.view", "ventas.create", "cotizaciones.view", "cotizaciones.create", "cotizaciones.convert"), "Venta", "Create"));
+        // Sin los tres de cotizaciones, Nueva venta es el formulario por pasos, que no tiene las anclas del cotizador.
+        Assert.Empty(CatalogoAyuda.RecorridosDePantalla(Usuario("ventas.view", "ventas.create", "cotizaciones.view"), "Venta", "Create"));
         // VentaController exige ventas.view en la clase: sin él, el enlace del recorrido daría acceso denegado.
         Assert.Empty(CatalogoAyuda.RecorridosDePantalla(Usuario("ventas.create"), "Venta", "Create"));
         Assert.Empty(CatalogoAyuda.RecorridosDePantalla(Usuario("ventas.editdraft"), "Venta", "Create"));

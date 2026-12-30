@@ -3,7 +3,9 @@ using System.Security.Claims;
 namespace TheBuryProject.Helpers.Ayuda
 {
     /// <summary>Permiso de módulo (<c>modulo.accion</c>) que habilita una guía: la guía se ve con cualquiera de los suyos.</summary>
-    public sealed record PermisoAyuda(string Modulo, string Accion)
+    /// <param name="AccionAlternativa">Otra acción del mismo módulo que también alcanza, como en <c>[PermisoRequerido]</c> (completar una venta
+    /// pide modificarla o editar borradores). Solo en <see cref="RecorridoAyuda.PermisosTarea"/>.</param>
+    public sealed record PermisoAyuda(string Modulo, string Accion, string? AccionAlternativa = null)
     {
         public string Clave => $"{Modulo}.{Accion}";
     }
@@ -47,8 +49,9 @@ namespace TheBuryProject.Helpers.Ayuda
     /// <param name="PermisosPantalla">Permisos que exige abrir la pantalla: el del controller y el de la acción, todos (el filtro los evalúa por
     /// separado). El centro solo ofrece el recorrido a quien los tiene; <c>AyudaCatalogoTests</c> los compara con los atributos.</param>
     /// <param name="Vistas">Vistas (rutas desde la raíz del repo) donde viven las anclas.</param>
-    /// <param name="PermisosTarea">Permisos de la tarea, cualquiera de ellos: sin uno, el recorrido no se ofrece aunque el usuario abra la
-    /// pantalla (por ejemplo, dar de baja pide el permiso de borrar). Vacío o null: alcanza con <paramref name="PermisosPantalla"/>.</param>
+    /// <param name="PermisosTarea">Permisos de la tarea, todos: sin uno, el recorrido no se ofrece aunque el usuario abra la pantalla (dar de
+    /// baja pide el de borrar; Nueva venta muestra el cotizador solo con los tres de cotizaciones). Uno u otro: un permiso con
+    /// <see cref="PermisoAyuda.AccionAlternativa"/>. Vacío o null: alcanza con <paramref name="PermisosPantalla"/>.</param>
     public sealed record RecorridoAyuda(
         string Clave,
         string Titulo,
@@ -310,8 +313,8 @@ namespace TheBuryProject.Helpers.Ayuda
         /// </summary>
         public static bool PuedeRecorrer(ClaimsPrincipal user, RecorridoAyuda recorrido) =>
             recorrido.PermisosPantalla.All(p => user.TienePermiso(p.Modulo, p.Accion))
-            && (recorrido.PermisosTarea is not { Count: > 0 } tarea
-                || user.TieneCualquierPermiso(tarea.Select(p => (p.Modulo, p.Accion)).ToArray()))
+            && (recorrido.PermisosTarea ?? []).All(p => user.TienePermiso(p.Modulo, p.Accion)
+                || (p.AccionAlternativa is { } alternativa && user.TienePermiso(p.Modulo, alternativa)))
             && GuiaDe(recorrido) is { } guia && PuedeVer(user, guia);
 
         /// <summary>Recorridos de la guía que el usuario puede hacer, en el orden de la guía.</summary>
