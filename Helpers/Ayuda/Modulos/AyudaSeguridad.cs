@@ -235,7 +235,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("confirmar-email"), "Confirmar email",
                         "Si su email es el correcto, tocá «Confirmar email». El recorrido termina acá: lo confirmás vos.", Pantalla: UsuarioDetalle)
                 ],
-                PermisosTarea: [UsuariosVer, UsuariosEditar]),
+                PermisosTarea: [UsuariosVer, UsuariosEditar],
+                Requisito: new("un usuario con el email sin confirmar")),
             new("seguridad-desbloquear-usuario", "Desbloquear un usuario", Introduccion, SeguridadIndex, [],
                 [VistaUsuarios, "Views/Usuarios/_DesbloquearUsuarioModal_tw.cshtml"],
                 [
@@ -248,7 +249,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#submitUnlockUser", "Confirmar",
                         "Tocá «Confirmar desbloqueo» cuando esté todo: vuelve a poder entrar. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [UsuariosVer, UsuariosEditar]),
+                PermisosTarea: [UsuariosVer, UsuariosEditar],
+                Requisito: new("un usuario bloqueado", "seguridad-bloquear-usuario")),
             new("seguridad-desactivar-usuario", "Desactivar un usuario", Introduccion, SeguridadIndex, [], [VistaUsuarios],
                 [
                     BuscarUsuario,
@@ -264,7 +266,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("reactivar"), "Reactivar",
                         "«Reactivar» se aplica en el acto: vuelve a poder entrar, con los mismos roles. El recorrido termina acá: lo tocás vos.")
                 ],
-                PermisosTarea: [UsuariosVer, UsuariosBaja]),
+                PermisosTarea: [UsuariosVer, UsuariosBaja],
+                Requisito: new("un usuario desactivado", "seguridad-desactivar-usuario")),
             new("seguridad-eliminar-usuario", "Dar de baja un usuario", Introduccion, SeguridadIndex, [],
                 [VistaUsuarios, "Views/Usuarios/Delete_tw.cshtml"],
                 [

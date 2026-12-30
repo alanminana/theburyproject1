@@ -135,7 +135,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "«Cobrar ahora» abre «Revisá antes de cobrar». «Completar después» guarda la venta sin cobrar; si no cobrás vos, se llama «Guardar y continuar». El recorrido termina acá: elegís vos.")
                 ],
                 // Sin los tres de cotizaciones, Nueva venta es el formulario por pasos, que no tiene estas anclas.
-                PermisosTarea: [CotizacionesVer, CotizacionesCrear, CotizacionesConvertir]),
+                PermisosTarea: [CotizacionesVer, CotizacionesCrear, CotizacionesConvertir],
+                Requisito: new("una caja abierta", "venta-abrir-caja")),
             new("venta-cobrar", "Cobrar una venta en el momento", Introduccion, VentaCreate, [VentasVer, VentasCrear],
                 ["Views/Venta/Create_tw.cshtml", Cotizador],
                 [
@@ -151,7 +152,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Cobrar ahora»: la venta se guarda, se revisa que se pueda cobrar y se abre «Revisá antes de cobrar» con el resumen. Ahí tocás «Confirmar y cobrar» (o «Cobrar y facturar»). El recorrido termina acá: cobrás vos.")
                 ],
                 // El cotizador y «Cobrar ahora» exigen además los tres permisos de Cotizaciones (Create_tw y _CotizadorForm).
-                PermisosTarea: [VentasConfirmar, CotizacionesVer, CotizacionesCrear, CotizacionesConvertir]),
+                PermisosTarea: [VentasConfirmar, CotizacionesVer, CotizacionesCrear, CotizacionesConvertir],
+                Requisito: new("una caja abierta a tu nombre", "venta-abrir-caja")),
             new("venta-completar", "Completar una venta guardada", Introduccion, VentaIndex, [VentasVer],
                 ["Views/Venta/Index_tw.cshtml", "Views/Venta/_VentasResultados.cshtml", "Views/Venta/_VentaFila.cshtml", "Views/Venta/Details_tw.cshtml",
                  "Views/Venta/_VentaWizardForm.cshtml"],
@@ -171,7 +173,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "En el último paso aparecen «Confirmar y cobrar» y «Guardar sin confirmar». Si no cobrás vos, el botón es «Guardar cambios». El recorrido termina acá: guardás vos.",
                         Pantalla: VentaEdit)
                 ],
-                PermisosTarea: [VentasEditarOBorradores]),
+                PermisosTarea: [VentasEditarOBorradores],
+                Requisito: new("una venta «Por confirmar»", "venta-asistente")),
             // Quien cobra sin poder editar la venta (el cajero) la confirma en «Confirmar la venta»; quien la edita, en el último paso de
             // «Completar venta» (venta-completar).
             new("venta-confirmar", "Confirmar y cobrar una venta", Introduccion, VentaIndex, [VentasVer],
@@ -190,7 +193,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "«Confirmar, cobrar y facturar» cobra y emite la factura. Si no facturás ahora, el otro botón cobra y la factura queda para después. En un crédito, el botón es «Confirmar y generar cuotas». El recorrido termina acá: confirmás vos.",
                         Pantalla: VentaConfirmacion)
                 ],
-                PermisosTarea: [VentasConfirmar]),
+                PermisosTarea: [VentasConfirmar],
+                Requisito: new("una venta «Por confirmar»", "venta-asistente")),
             new("venta-facturar", "Facturar una venta cobrada", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, VentaFila, VentaDetalle],
                 [
@@ -204,7 +208,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("venta-emitir-factura"), "Emitir",
                         "Tocá «Emitir factura». Una factura emitida se corrige anulándola. El recorrido termina acá: facturás vos.", Pantalla: VentaDetails)
                 ],
-                PermisosTarea: [VentasFacturar]),
+                PermisosTarea: [VentasFacturar],
+                Requisito: new("una venta Confirmada que todavía no tiene factura", "venta-cobrar")),
             new("venta-imprimir-factura", "Imprimir la factura de una venta", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, VentaFila, VentaDetalle],
                 [
@@ -212,7 +217,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     AbrirVenta("Tocá «Ver» en la venta facturada."),
                     new(Ancla("venta-imprimir-factura"), "Imprimir factura",
                         "Tocá «Imprimir factura»: la factura se abre en otra pestaña, lista para imprimir. El recorrido termina acá.", Pantalla: VentaDetails)
-                ]),
+                ],
+                Requisito: new("una venta Facturada", "venta-facturar")),
             new("venta-imprimir-detalle", "Imprimir el detalle de una venta", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, VentaFila, VentaDetalle],
                 [
@@ -222,7 +228,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-action=\"print\"]", "Imprimir este detalle",
                         "Tocá «Imprimir este detalle»: se abre la ventana del navegador para imprimir la venta. El recorrido termina acá.",
                         Pantalla: VentaDetails)
-                ]),
+                ],
+                Requisito: new("al menos una venta", "venta-asistente")),
             new("venta-buscar", "Buscar una venta", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, VentaResultados, VentaFila],
                 [
@@ -250,7 +257,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("venta-decision-confirmar"), "Autorizar",
                         "Tocá «Autorizar». El recorrido termina acá: autorizás vos.", Pantalla: VentaDetails)
                 ],
-                PermisosTarea: [VentasAutorizar]),
+                PermisosTarea: [VentasAutorizar],
+                Requisito: new("una venta que diga «Falta autorizar»")),
             new("venta-rechazar", "Rechazar una venta", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, VentaResultados, VentaFila, VentaDetalle, VentaDecision],
                 [
@@ -265,7 +273,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Rechazar». La venta queda «No autorizada» y no se puede deshacer. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: VentaDetails)
                 ],
-                PermisosTarea: [VentasRechazar]),
+                PermisosTarea: [VentasRechazar],
+                Requisito: new("una venta que diga «Falta autorizar»")),
             new("venta-credito", "Vender con crédito personal", Introduccion, VentaCreate, [VentasVer, VentasCrear],
                 ["Views/Venta/Create_tw.cshtml", Cotizador],
                 [
@@ -278,7 +287,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("cotizar-acciones"), "Seguir con el crédito",
                         "Tocá «Seguir con el crédito»: se abre «Venta con crédito personal». Elegí el «Vencimiento de la primera cuota», tocá «Generar contrato» (la venta queda guardada) y, con el contrato listo, «Confirmar venta». El recorrido termina acá: seguís vos.")
                 ],
-                PermisosTarea: [CreditosConfigurar, CotizacionesVer, CotizacionesCrear, CotizacionesConvertir]),
+                PermisosTarea: [CreditosConfigurar, CotizacionesVer, CotizacionesCrear, CotizacionesConvertir],
+                Requisito: new("una caja abierta", "venta-abrir-caja")),
             new("venta-credito-cuotas", "Elegir las cuotas al completar una venta", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, VentaResultados, VentaFila, VentaDetalle, VentaWizard],
                 [
@@ -293,7 +303,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Si ves «Elegir las cuotas», tocalo: la venta se guarda y aparecen la «Cantidad de cuotas», el «Anticipo» y la «Primera fecha de vencimiento». Si ya están, completalas acá. Después tocás «Guardar las cuotas» y «Generar contrato de venta». El recorrido termina acá: seguís vos.",
                         Pantalla: VentaEdit)
                 ],
-                PermisosTarea: [CreditosConfigurar]),
+                PermisosTarea: [CreditosConfigurar],
+                Requisito: new("una venta «Por confirmar»", "venta-asistente")),
             new("venta-envio", "Cambiar el estado de un envío", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, VentaResultados, VentaFila, VentaDetalle],
                 [
@@ -309,7 +320,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         AccionPaso.Completar, Pantalla: VentaDetails),
                     new(Ancla("venta-envio-guardar"), "Guardar", "Tocá «Guardar estado». El recorrido termina acá: guardás vos.", Pantalla: VentaDetails)
                 ],
-                PermisosTarea: [VentasEditar]),
+                PermisosTarea: [VentasEditar],
+                Requisito: new("una venta con envío a domicilio que todavía no se entregó", "venta-asistente")),
             new("venta-entregas-cerradas", "Ver las entregas cerradas", Introduccion, VentaIndex, [VentasVer],
                 [VentaResultados, "Views/Venta/_EntregasCerradas.cshtml"],
                 [
@@ -332,7 +344,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Recibir dólares billete»: se abre la pantalla para anotar cuántos dólares entregó el cliente y el vuelto en pesos. El recorrido termina acá: lo registrás vos.",
                         Pantalla: VentaDetails)
                 ],
-                PermisosTarea: [CajaDolares]),
+                PermisosTarea: [CajaDolares],
+                Requisito: new("una venta en pesos cobrada en efectivo", "venta-cobrar")),
             new("venta-completar-cobro-dolares", "Completar un cobro en dólares pendiente", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, VentaFila, VentaDetalle],
                 [
@@ -342,7 +355,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Completar cobro en dólares»: se abre la pantalla para anotar los dólares o, si al final pagó en pesos, «Se cobró en pesos: descartar». Hasta resolverlo no se puede cerrar la caja. El recorrido termina acá.",
                         Pantalla: VentaDetails)
                 ],
-                PermisosTarea: [CajaDolares]),
+                PermisosTarea: [CajaDolares],
+                Requisito: new("una venta con un cobro en dólares sin terminar", "venta-recibir-dolares")),
             new("venta-anular-factura", "Anular la factura de una venta", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, VentaFila, VentaDetalle],
                 [
@@ -356,7 +370,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("venta-anular-confirmar"), "Anular",
                         "Tocá «Anular factura». No se puede deshacer. El recorrido termina acá: lo confirmás vos.", Pantalla: VentaDetails)
                 ],
-                PermisosTarea: [VentasFacturar]),
+                PermisosTarea: [VentasFacturar],
+                Requisito: new("una venta Facturada", "venta-facturar")),
             new("venta-cancelar", "Cancelar una venta", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, VentaFila, VentaDetalle, VentaDecision],
                 [
@@ -371,7 +386,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Cancelar venta». Es definitivo: si la venta estaba confirmada, los productos vuelven al stock. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: VentaDetails)
                 ],
-                PermisosTarea: [VentasCancelar]),
+                PermisosTarea: [VentasCancelar],
+                Requisito: new("una venta sin factura", "venta-asistente")),
             // El aviso de caja de Ventas aparece solo sin turno propio; los pasos siguientes son los de Cajas.
             new("venta-abrir-caja", "Abrir la caja desde Ventas", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, "Views/Venta/_CajaRequeridaAviso.cshtml", "Views/Caja/Abrir_tw.cshtml"],
@@ -386,7 +402,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("caja-abrir-acciones"), "Abrir",
                         "Tocá «Abrir caja». Con el turno abierto ya podés vender y cobrar. El recorrido termina acá: abrís vos.", Pantalla: CajaAbrirPantalla)
                 ],
-                PermisosTarea: [CajaAbrir]),
+                PermisosTarea: [CajaAbrir],
+                Requisito: new("al menos una caja creada", "venta-crear-caja")),
             new("venta-crear-caja", "Crear la primera caja desde Ventas", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, "Views/Venta/_CajaRequeridaAviso.cshtml", "Views/Caja/Create_tw.cshtml"],
                 [
@@ -445,7 +462,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#cotizacion-btn-confirmar-conversion", "Pasar a venta",
                         "Tocá «Pasar a venta»: se crea la venta y se abre. El recorrido termina acá: lo confirmás vos.", Pantalla: CotizacionDetalles)
                 ],
-                PermisosTarea: [CotizacionesConvertir]),
+                PermisosTarea: [CotizacionesConvertir],
+                Requisito: new("una cotización Vigente", "cotizacion-guardar")),
             new("cotizacion-imprimir", "Imprimir una cotización", Introduccion, CotizacionListado, [CotizacionesVer],
                 [CotizacionListadoVista, CotizacionResultados, CotizacionDetalle],
                 [
@@ -454,7 +472,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     MasAccionesCotizacion(),
                     new(Ancla("cotizacion-imprimir"), "Imprimir",
                         "Tocá «Imprimir»: el presupuesto se abre en otra pestaña, listo para imprimir. El recorrido termina acá.", Pantalla: CotizacionDetalles)
-                ]),
+                ],
+                Requisito: new("al menos una cotización guardada", "cotizacion-guardar")),
             new("cotizacion-descargar-pdf", "Descargar una cotización en PDF", Introduccion, CotizacionListado, [CotizacionesVer],
                 [CotizacionListadoVista, CotizacionResultados, CotizacionDetalle],
                 [
@@ -463,7 +482,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     MasAccionesCotizacion(),
                     new(Ancla("cotizacion-descargar"), "Descargar PDF",
                         "Tocá «Descargar PDF»: se baja el presupuesto en un archivo, para mandarlo. El recorrido termina acá.", Pantalla: CotizacionDetalles)
-                ]),
+                ],
+                Requisito: new("al menos una cotización guardada", "cotizacion-guardar")),
             new("cotizacion-numerar", "Emitir el presupuesto numerado", Introduccion, CotizacionListado, [CotizacionesVer],
                 [CotizacionListadoVista, CotizacionResultados, CotizacionDetalle],
                 [
@@ -474,7 +494,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Emitir presupuesto numerado»: se genera el presupuesto con su número y se abre en otra pestaña. El recorrido termina acá: lo emitís vos.",
                         Pantalla: CotizacionDetalles)
                 ],
-                PermisosTarea: [DocumentosGenerar]),
+                PermisosTarea: [DocumentosGenerar],
+                Requisito: new("una cotización guardada y una regla de documento para el presupuesto", "cotizacion-guardar")),
             new("cotizacion-cancelar", "Cancelar una cotización", Introduccion, CotizacionListado, [CotizacionesVer],
                 [CotizacionListadoVista, CotizacionResultados, CotizacionDetalle],
                 [
@@ -488,7 +509,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Cancelar cotización». Ya no se va a poder pasar a venta. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: CotizacionDetalles)
                 ],
-                PermisosTarea: [CotizacionesCancelar]),
+                PermisosTarea: [CotizacionesCancelar],
+                Requisito: new("una cotización Vigente", "cotizacion-guardar")),
 
             // ── Devoluciones ──
             new("devolucion-registrar", "Devolver productos de una venta", Introduccion, VentaIndex, [VentasVer],
@@ -507,7 +529,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#btn-submit-devolucion", "Registrar",
                         "Tocá «Registrar devolución». Después alguien con permiso la aprueba. El recorrido termina acá: la registrás vos.")
                 ],
-                PermisosTarea: [DevolucionesCrear]),
+                PermisosTarea: [DevolucionesCrear],
+                Requisito: new("una venta cobrada en los últimos 30 días", "venta-cobrar")),
             new("devolucion-nueva", "Empezar una devolución desde Devoluciones", Introduccion, DevolucionIndex, [DevolucionesVer],
                 [DevolucionListado],
                 [
@@ -527,7 +550,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Revisá qué devuelve y cómo se resuelve, y tocá «Aprobar». Con una nota de crédito, la nota se genera al aprobar. El recorrido termina acá: aprobás vos.",
                         Pantalla: DevolucionDetalles)
                 ],
-                PermisosTarea: [DevolucionesAprobar]),
+                PermisosTarea: [DevolucionesAprobar],
+                Requisito: new("una devolución «Por aprobar»", "devolucion-registrar")),
             new("devolucion-completar", "Completar una devolución", Introduccion, DevolucionIndex, [DevolucionesVer],
                 [DevolucionListado, DevolucionResultados, DevolucionDetalle],
                 [
@@ -541,7 +565,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("devolucion-completar-confirmar"), "Completar devolución",
                         "Tocá «Completar devolución». No se puede deshacer. El recorrido termina acá: lo confirmás vos.", Pantalla: DevolucionDetalles)
                 ],
-                PermisosTarea: [DevolucionesCompletar]),
+                PermisosTarea: [DevolucionesCompletar],
+                Requisito: new("una devolución aprobada sin completar", "devolucion-aprobar")),
             new("devolucion-reclamo", "Crear un reclamo al proveedor", Introduccion, DevolucionIndex, [DevolucionesVer],
                 [DevolucionListado, DevolucionResultados, DevolucionDetalle],
                 [
@@ -556,7 +581,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("devolucion-reclamar-confirmar"), "Crear reclamo",
                         "Tocá «Crear reclamo». El recorrido termina acá: lo creás vos.", Pantalla: DevolucionDetalles)
                 ],
-                PermisosTarea: [RmasCrear]),
+                PermisosTarea: [RmasCrear],
+                Requisito: new("una devolución aprobada sin reclamo al proveedor", "devolucion-aprobar")),
             new("devolucion-vincular-fiscal", "Vincular el comprobante fiscal de una nota de crédito", Introduccion, DevolucionIndex,
                 [DevolucionesVer],
                 [DevolucionListado, DevolucionResultados, DevolucionDetalle],
@@ -572,7 +598,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("devolucion-fiscal-confirmar"), "Vincular",
                         "Tocá «Vincular comprobante». No cambia ningún importe. El recorrido termina acá: lo vinculás vos.", Pantalla: DevolucionDetalles)
                 ],
-                PermisosTarea: [NotasCreditoVincular]),
+                PermisosTarea: [NotasCreditoVincular],
+                Requisito: new("una devolución aprobada con nota de crédito", "devolucion-aprobar")),
             new("devolucion-rechazar", "Rechazar una devolución", Introduccion, DevolucionIndex, [DevolucionesVer],
                 [DevolucionListado, DevolucionResultados, DevolucionDetalle],
                 [
@@ -585,7 +612,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("devolucion-rechazar-confirmar"), "Rechazar",
                         "Tocá «Rechazar devolución». No se puede deshacer. El recorrido termina acá: lo confirmás vos.", Pantalla: DevolucionDetalles)
                 ],
-                PermisosTarea: [DevolucionesRechazar]),
+                PermisosTarea: [DevolucionesRechazar],
+                Requisito: new("una devolución «Por aprobar»", "devolucion-registrar")),
             new("devolucion-cancelar", "Cancelar una devolución cargada por error", Introduccion, DevolucionIndex, [DevolucionesVer],
                 [DevolucionListado, DevolucionResultados, DevolucionDetalle],
                 [
@@ -598,7 +626,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("devolucion-cancelar-confirmar"), "Cancelar",
                         "Tocá «Cancelar devolución». No se puede deshacer. El recorrido termina acá: lo confirmás vos.", Pantalla: DevolucionDetalles)
                 ],
-                PermisosTarea: [DevolucionesRechazar]),
+                PermisosTarea: [DevolucionesRechazar],
+                Requisito: new("una devolución «Por aprobar»", "devolucion-registrar")),
             new("devolucion-buscar", "Buscar una devolución", Introduccion, DevolucionIndex, [DevolucionesVer],
                 [DevolucionListado, DevolucionResultados],
                 [
@@ -625,7 +654,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Buscá o filtrá: la planilla trae lo que muestra la lista.", AccionPaso.Completar),
                     new(Ancla("devolucion-descargar"), "Descargar planilla",
                         "Tocá «Descargar planilla»: se baja la lista en un archivo CSV. Aparece cuando la lista tiene devoluciones. El recorrido termina acá.")
-                ]),
+                ],
+                Requisito: new("al menos una devolución", "devolucion-registrar")),
             new("notas-credito-consultar", "Ver las notas de crédito de un cliente", Introduccion, DevolucionIndex, [DevolucionesVer],
                 [DevolucionListado, DevolucionResultados, DevolucionDetalle, "Views/Devolucion/NotasCredito.cshtml"],
                 [
@@ -641,7 +671,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Las notas que todavía se pueden usar, con su saldo y su vencimiento. Se usan como forma de pago al completar una venta. El recorrido termina acá.",
                         Pantalla: NotasCredito)
                 ],
-                PermisosTarea: [NotasCreditoVer]),
+                PermisosTarea: [NotasCreditoVer],
+                Requisito: new("una devolución aprobada con nota de crédito", "devolucion-aprobar")),
             new("notas-credito-usar", "Pagar una venta con una nota de crédito", Introduccion, VentaIndex, [VentasVer],
                 [VentaListado, VentaResultados, VentaFila, VentaDetalle, VentaWizard],
                 [
@@ -657,7 +688,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Seguí con «Continuar» hasta el último paso y ahí guardá o confirmá la venta. El recorrido termina acá: lo hacés vos.",
                         Pantalla: VentaEdit)
                 ],
-                PermisosTarea: [VentasEditarOBorradores])
+                PermisosTarea: [VentasEditarOBorradores],
+                Requisito: new("una venta «Por confirmar» de un cliente con nota de crédito", "venta-asistente"))
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =

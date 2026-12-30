@@ -180,7 +180,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-ajuste-registrar"), "Registrar",
                         "Tocá «Registrar ajuste», revisá el resumen y confirmá con «Registrar movimiento». El recorrido termina acá: lo registrás vos.")
                 ],
-                PermisosTarea: [MovimientosVer, MovimientosCrear]),
+                PermisosTarea: [MovimientosVer, MovimientosCrear],
+                Requisito: new("al menos un producto", "inventario-cargar-producto")),
             // Empieza en el listado de listas y sigue en la pantalla de alta. Termina en «Crear lista», sin tocarlo.
             new("inventario-crear-lista", "Crear una lista de precios", Introduccion, ListaPrecioIndex, [PreciosVer],
                 ["Views/ListaPrecio/Index_tw.cshtml", "Views/ListaPrecio/Form_tw.cshtml"],
@@ -217,7 +218,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Simular» para ver cómo queda cada precio. Simular no cambia ningún precio. El recorrido termina acá.",
                         Pantalla: LoteSimular)
                 ],
-                PermisosTarea: [PreciosSimular]),
+                PermisosTarea: [PreciosSimular],
+                Requisito: new("al menos una lista de precios", "inventario-crear-lista")),
 
             // ── Productos ─────────────────────────────────────────────
             // Editar abre el mismo panel que el alta (las anclas están en los dos y el recorrido señala el que se ve).
@@ -237,7 +239,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-producto-guardar"), "Guardar",
                         "Tocá «Guardar cambios». El recorrido termina acá: guardás vos.")
                 ],
-                PermisosTarea: [ProductosEditar]),
+                PermisosTarea: [ProductosEditar],
+                Requisito: new("al menos un producto", "inventario-cargar-producto")),
             new("inventario-cambiar-comision", "Cambiar la comisión de un producto", Introduccion, CatalogoIndex, [ProductosVer], VistasProductos,
                 [
                     BuscarProducto(),
@@ -248,7 +251,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-producto-guardar"), "Guardar",
                         "Tocá «Guardar cambios». El recorrido termina acá: guardás vos.")
                 ],
-                PermisosTarea: [ProductosEditar]),
+                PermisosTarea: [ProductosEditar],
+                Requisito: new("al menos un producto", "inventario-cargar-producto")),
             // La estrella guarda al tocarla: el recorrido la señala y no la toca.
             new("inventario-destacar-producto", "Destacar un producto", Introduccion, CatalogoIndex, [ProductosVer], VistasProductos,
                 [
@@ -256,7 +260,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-es-destacado]", "La estrella",
                         "Tocá la estrella al lado del nombre: el producto aparece en «Productos destacados» del Inicio. Se guarda en el momento; tocala de nuevo para quitarlo. El recorrido termina acá.")
                 ],
-                PermisosTarea: [ProductosEditar]),
+                PermisosTarea: [ProductosEditar],
+                Requisito: new("al menos un producto", "inventario-cargar-producto")),
             new("inventario-desactivar-producto", "Dejar de vender un producto", Introduccion, CatalogoIndex, [ProductosVer], VistasProductos,
                 [
                     BuscarProducto(),
@@ -267,7 +272,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-producto-guardar"), "Guardar",
                         "Tocá «Guardar cambios». Lo volvés a encontrar con el filtro «Inactivos». El recorrido termina acá: guardás vos.")
                 ],
-                PermisosTarea: [ProductosEditar]),
+                PermisosTarea: [ProductosEditar],
+                Requisito: new("al menos un producto", "inventario-cargar-producto")),
             // Termina en el ítem del menú: la confirmación la arma inventario-productos.js y la confirma el usuario.
             new("inventario-eliminar-producto", "Eliminar un producto", Introduccion, CatalogoIndex, [ProductosVer], VistasProductos,
                 [
@@ -276,7 +282,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#catalogo-menu-eliminar", "Eliminar producto",
                         "Tocá «Eliminar producto…» y confirmá con «Eliminar producto». No se puede deshacer desde el sistema: si solo querés dejar de venderlo, desactivalo. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [ProductosEliminar]),
+                PermisosTarea: [ProductosEliminar],
+                Requisito: new("al menos un producto", "inventario-cargar-producto")),
             new("inventario-cambiar-precio", "Cambiar el precio de un producto", Introduccion, CatalogoIndex, [ProductosVer], VistasProductos,
                 [
                     BuscarProducto(),
@@ -289,7 +296,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-producto-guardar"), "Guardar",
                         "Tocá «Guardar cambios». El cambio queda en «Cambios de precio» del producto. El recorrido termina acá: guardás vos.")
                 ],
-                PermisosTarea: [ProductosEditar, PreciosAplicar]),
+                PermisosTarea: [ProductosEditar, PreciosAplicar],
+                Requisito: new("al menos un producto", "inventario-cargar-producto")),
             new("inventario-revertir-precio", "Volver al precio anterior", Introduccion, CatalogoIndex, [ProductosVer],
                 ["Views/Catalogo/_Productos.cshtml", "Views/Catalogo/_ProductoFila.cshtml", "Views/Catalogo/_ProductoVer.cshtml"],
                 [
@@ -299,7 +307,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-ver-precios-lista"), "Revertir",
                         "En el cambio que querés deshacer, tocá «Revertir» y confirmá con «Revertir ajuste completo». Si fue un aumento de varios productos, vuelven todos. El recorrido termina acá: lo revertís vos.")
                 ],
-                PermisosTarea: [PreciosRevertir]),
+                PermisosTarea: [PreciosRevertir],
+                Requisito: new("un producto al que ya le cambiaste el precio", "inventario-cambiar-precio")),
             // Termina en «Ver cómo quedan», que pide el servidor sin cambiar nada; el usuario sigue con «Aplicar».
             new("inventario-aumentar-precios", "Aumentar los precios de varios productos", Introduccion, CatalogoIndex, [ProductosVer],
                 ["Views/Catalogo/_Productos.cshtml", "Views/Catalogo/_ProductoPaneles.cshtml"],
@@ -322,7 +331,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#catalogo-menu-mercadolibre", "Crear borrador",
                         "Tocá «Crear borrador en Mercado Libre…» y confirmá con «Crear borrador». No se publica: lo revisás en Mercado Libre, en Borradores. El recorrido termina acá: lo creás vos.")
                 ],
-                PermisosTarea: [MlSync]),
+                PermisosTarea: [MlSync],
+                Requisito: new("al menos un producto", "inventario-cargar-producto")),
 
             // ── Unidades con número de serie ─────────────────────────
             // Desde Productos: la ficha y la gestión de unidades piden el id del producto. Las pestañas de Unidades no tienen dirección propia.
@@ -337,7 +347,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Para una sola, en «Alta individual» escribí el «Número de serie» y tocá «Agregar unidad». Para varias, en «Carga masiva» escribí un número por línea, tocá «Previsualizar» y después «Confirmar carga». Cargar unidades no suma stock. El recorrido termina acá: las cargás vos.",
                         AccionPaso.Completar, Pantalla: Unidades)
                 ],
-                PermisosTarea: [ProductosEditar]),
+                PermisosTarea: [ProductosEditar],
+                Requisito: new("un producto que lleve número de serie", "inventario-cargar-producto")),
             new("inventario-gestionar-unidad", "Cambiar el estado de una unidad", Introduccion, CatalogoIndex, [ProductosVer], VistasUnidades,
                 [
                     BuscarProducto("Buscá un producto que lleve número de serie, por el nombre o el código."),
@@ -350,7 +361,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Elegí «Reintegrar a stock», «Dar de baja», «Marcar faltante» o «Finalizar reparacion»: la ventana muestra cómo queda. Dar de baja o marcar faltante no cambia el stock. El recorrido termina acá: confirmás vos con «Confirmar».",
                         AccionPaso.Completar, Pantalla: Unidades)
                 ],
-                PermisosTarea: [ProductosEditar]),
+                PermisosTarea: [ProductosEditar],
+                Requisito: new("un producto con número de serie y al menos una unidad cargada", "inventario-agregar-unidades")),
             new("inventario-conciliar-stock", "Conciliar el stock con las unidades", Introduccion, CatalogoIndex, [ProductosVer], VistasUnidades,
                 [
                     BuscarProducto("Buscá un producto que lleve número de serie, por el nombre o el código."),
@@ -362,7 +374,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Compara el stock del producto con las unidades que están en stock y no cambia nada solo. Desde acá revisás los movimientos, cargás las unidades que faltan o ajustás el stock a las unidades, con un motivo. El recorrido termina acá.",
                         Pantalla: Unidades)
                 ],
-                PermisosTarea: [ProductosEditar]),
+                PermisosTarea: [ProductosEditar],
+                Requisito: new("un producto que lleve número de serie", "inventario-cargar-producto")),
             // «Cambiar en Trazabilidad», en la edición, lleva a la pestaña también en un producto sin número de serie.
             new("inventario-trazabilidad", "Activar o desactivar el número de serie", Introduccion, CatalogoIndex, [ProductosVer],
                 ["Views/Catalogo/_Productos.cshtml", "Views/Catalogo/_ProductoFila.cshtml", "Views/Catalogo/_ProductoFormulario.cshtml",
@@ -376,7 +389,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "«Activar trazabilidad» hace que la venta pida elegir la unidad. «Desactivar trazabilidad» se puede solo cuando el producto no tiene unidades activas; las unidades y su historia se conservan. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: Unidades)
                 ],
-                PermisosTarea: [ProductosEditar]),
+                PermisosTarea: [ProductosEditar],
+                Requisito: new("al menos un producto", "inventario-cargar-producto")),
             new("inventario-agregar-unidades-fisicas", "Agregar unidades sin número de serie", Introduccion, CatalogoIndex, [ProductosVer], VistasUnidades,
                 [
                     BuscarProducto("Buscá un producto que no lleve número de serie, por el nombre o el código."),
@@ -388,7 +402,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Escribí la «Cantidad» y, si querés, la ubicación y las observaciones. Tocá «Agregar unidades»: no cambia el stock del producto. El recorrido termina acá: las agregás vos.",
                         AccionPaso.Completar, Pantalla: FichaInventario)
                 ],
-                PermisosTarea: [ProductosEditar]),
+                PermisosTarea: [ProductosEditar],
+                Requisito: new("un producto que no lleve número de serie", "inventario-cargar-producto")),
             new("inventario-buscar-unidad", "Buscar una unidad por su número", Introduccion, MovimientoStockIndex, [MovimientosVer],
                 ["Views/MovimientoStock/_MovimientoStockListadoPartial.cshtml", "Views/Producto/UnidadesGlobal.cshtml"],
                 [
@@ -414,7 +429,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Filtrá por fechas, por tipo o por un texto de la referencia o el motivo.", AccionPaso.Completar, Pantalla: Kardex),
                     new("[data-action=\"print\"]", "Imprimir",
                         "«Imprimir / PDF» lo imprime o lo guarda como PDF. El recorrido termina acá.", Pantalla: Kardex)
-                ]),
+                ],
+                Requisito: new("al menos un movimiento de stock", "inventario-ajustar-stock")),
 
             // ── Alertas ───────────────────────────────────────────────
             // Empiezan en Alertas (AlertaStock/Index): la pestaña de Inventario no tiene un ancla propia.
@@ -432,14 +448,16 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-ajuste-registrar"), "Registrar",
                         "Tocá «Registrar ajuste» y confirmá con «Registrar movimiento». El recorrido termina acá: lo registrás vos.")
                 ],
-                PermisosTarea: [MovimientosVer, MovimientosCrear]),
+                PermisosTarea: [MovimientosVer, MovimientosCrear],
+                Requisito: new("una alerta de stock pendiente (sale cuando un producto llega a su stock mínimo)", "inventario-alertas-generar")),
             new("inventario-alerta-resolver", "Resolver una alerta", Introduccion, AlertaStockIndex, [AlertasVer], VistasAlertas,
                 [
                     AlertasPendientes,
                     new(Ancla("inventario-alerta-resolver"), "Resolver",
                         "Cuando ya te ocupaste, tocá «Resolver» y confirmá: la saca de las pendientes y no cambia el stock. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [StockAjustar]),
+                PermisosTarea: [StockAjustar],
+                Requisito: new("una alerta de stock pendiente (sale cuando un producto llega a su stock mínimo)", "inventario-alertas-generar")),
             new("inventario-alerta-orden-compra", "Generar una orden de compra desde una alerta", Introduccion, AlertaStockIndex, [AlertasVer],
                 VistasAlertas,
                 [
@@ -448,7 +466,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-alerta-compra"), "Generar orden de compra",
                         "Tocá «Generar orden de compra»: se abre una orden nueva con el producto. Si la alerta dice «Reponer», es cuánto conviene pedir. El recorrido termina acá.")
                 ],
-                PermisosTarea: [ComprasVer, ComprasCrear]),
+                PermisosTarea: [ComprasVer, ComprasCrear],
+                Requisito: new("una alerta de stock pendiente (sale cuando un producto llega a su stock mínimo)", "inventario-alertas-generar")),
             new("inventario-alerta-en-proceso", "Marcar una alerta en proceso", Introduccion, AlertaStockIndex, [AlertasVer], VistasAlertas,
                 [
                     AlertasPendientes,
@@ -456,7 +475,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-alerta-en-proceso"), "Marcar en proceso",
                         "Tocá «Marcar en proceso»: avisa que alguien ya se ocupa. El recorrido termina acá: lo marcás vos.")
                 ],
-                PermisosTarea: [StockAjustar]),
+                PermisosTarea: [StockAjustar],
+                Requisito: new("una alerta de stock pendiente (sale cuando un producto llega a su stock mínimo)", "inventario-alertas-generar")),
             new("inventario-alerta-ignorar", "Ignorar una alerta", Introduccion, AlertaStockIndex, [AlertasVer], VistasAlertas,
                 [
                     AlertasPendientes,
@@ -464,7 +484,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-alerta-ignorar"), "Ignorar",
                         "Tocá «Ignorar…» y confirmá: la cierra sin resolver el faltante. Si el stock sigue bajo, la próxima revisión crea otra. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [StockAjustar]),
+                PermisosTarea: [StockAjustar],
+                Requisito: new("una alerta de stock pendiente (sale cuando un producto llega a su stock mínimo)", "inventario-alertas-generar")),
             new("inventario-alertas-generar", "Generar las alertas ahora", Introduccion, AlertaStockIndex, [AlertasVer], VistasAlertas,
                 [
                     new(Ancla("inventario-alertas-mas"), "Más", "Tocá «Más», arriba a la derecha.", AccionPaso.Tocar),
@@ -551,14 +572,16 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-lista-guardar"), "Guardar",
                         "Tocá «Guardar cambios». El recorrido termina acá: guardás vos.", Pantalla: ListaPrecioEditar)
                 ],
-                PermisosTarea: [ListasEditar]),
+                PermisosTarea: [ListasEditar],
+                Requisito: new("al menos una lista de precios", "inventario-crear-lista")),
             new("inventario-baja-lista", "Dar de baja una lista de precios", Introduccion, ListaPrecioIndex, [PreciosVer], VistasListas,
                 [
                     new(Ancla("inventario-lista-mas"), "Más", "Tocá «Más» en la fila de la lista.", AccionPaso.Tocar),
                     new(Ancla("inventario-lista-baja"), "Dar de baja",
                         "Tocá «Dar de baja…» y confirmá con «Dar de baja la lista». La lista deja de poder usarse; sus precios y su historial se conservan. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [ListasEliminar]),
+                PermisosTarea: [ListasEliminar],
+                Requisito: new("una lista de precios que no sea la predeterminada", "inventario-crear-lista")),
             new("inventario-fijar-precio", "Fijar el precio de un producto en una lista", Introduccion, ListaPrecioIndex, [PreciosVer], VistasListas,
                 [
                     new(Ancla("inventario-lista-precios"), "Precios", "Tocá «Precios» en la fila de la lista.", AccionPaso.Tocar),
@@ -572,7 +595,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-fijar-guardar"), "Fijar",
                         "Tocá «Fijar precio»: rige desde ahora. El recorrido termina acá: lo fijás vos.", Pantalla: ListaPrecioFijar)
                 ],
-                PermisosTarea: [PreciosAplicar]),
+                PermisosTarea: [PreciosAplicar],
+                Requisito: new("una lista de precios y al menos un producto", "inventario-crear-lista")),
             new("inventario-historial-precios", "Ver el historial de precios de un producto", Introduccion, ListaPrecioIndex, [PreciosVer],
                 VistasListas,
                 [
@@ -586,7 +610,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-historial-cambios"), "Los cambios",
                         "Cada cambio de precio del producto, con la fecha, el motivo y el usuario. Arriba, su precio en cada lista. El recorrido termina acá.",
                         Pantalla: HistorialPrecios)
-                ]),
+                ],
+                Requisito: new("una lista de precios y al menos un producto", "inventario-crear-lista")),
 
             // ── Cambios por lotes ─────────────────────────────────────
             new("inventario-autorizar-lote", "Aprobar o rechazar un lote", Introduccion, LotesIndex, [PreciosVer], VistasLotes,
@@ -600,7 +625,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-lote-rechazar"), "Rechazar",
                         "Si no, escribí el motivo y tocá «Rechazar lote». El recorrido termina acá: lo decidís vos.", Pantalla: LoteAutorizar)
                 ],
-                PermisosTarea: [PreciosAprobar]),
+                PermisosTarea: [PreciosAprobar],
+                Requisito: new("un lote de cambio de precios Simulado", "inventario-simular-lote")),
             new("inventario-aplicar-lote", "Aplicar un lote aprobado", Introduccion, LotesIndex, [PreciosVer], VistasLotes,
                 [
                     EstadoDelLote("Aprobados", "son los lotes listos para aplicar."),
@@ -612,7 +638,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá el botón de aplicar y confirmá: los precios anteriores se cierran apenas confirmás. El recorrido termina acá: lo aplicás vos.",
                         Pantalla: LoteAplicar)
                 ],
-                PermisosTarea: [PreciosAplicar]),
+                PermisosTarea: [PreciosAplicar],
+                Requisito: new("un lote de cambio de precios Aprobado", "inventario-autorizar-lote")),
             new("inventario-revertir-lote", "Revertir un lote aplicado", Introduccion, LotesIndex, [PreciosVer], VistasLotes,
                 [
                     EstadoDelLote("Aplicados", "son los lotes que ya cambiaron precios."),
@@ -624,7 +651,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá el botón de revertir y confirmá: los precios anteriores vuelven a regir de inmediato. El recorrido termina acá: lo revertís vos.",
                         Pantalla: LoteRevertir)
                 ],
-                PermisosTarea: [PreciosRevertir]),
+                PermisosTarea: [PreciosRevertir],
+                Requisito: new("un lote de cambio de precios Aplicado", "inventario-aplicar-lote")),
             new("inventario-cancelar-lote", "Cancelar un lote simulado", Introduccion, LotesIndex, [PreciosVer], VistasLotes,
                 [
                     EstadoDelLote("Simulados", "son los lotes que todavía no se aprobaron."),
@@ -633,7 +661,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Cancelar lote» y confirmá con «Cancelar el lote». Ningún precio cambia y el lote ya no se puede aplicar. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: LotePreview)
                 ],
-                PermisosTarea: [PreciosAprobar]),
+                PermisosTarea: [PreciosAprobar],
+                Requisito: new("un lote de cambio de precios Simulado", "inventario-simular-lote")),
 
             // ── Precios en dólares por producto ───────────────────────
             // Con el ERP en pesos la pantalla no muestra estas secciones: el recorrido avisa que no las encuentra.
@@ -646,7 +675,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Escribí los importes en dólares: debajo de cada uno ves cuánto da hoy en pesos. Tocá «Guardar precios base». El recorrido termina acá: guardás vos.",
                         AccionPaso.Completar, Pantalla: PreciosDolaresProducto)
                 ],
-                PermisosTarea: [PreciosAplicar]),
+                PermisosTarea: [PreciosAplicar],
+                Requisito: new("precios en dólares y al menos un producto", "moneda-pasar-a-dolares")),
             new("inventario-usd-listas", "Cambiar los dólares de un producto en una lista", Introduccion, PreciosDolaresIndex, [PreciosVer],
                 VistasDolares,
                 [
@@ -657,7 +687,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Cada lista en la que el producto tiene precio, con su precio y su costo en dólares. Cada una se guarda con su botón, que lleva el nombre de la lista. El recorrido termina acá: guardás vos.",
                         AccionPaso.Completar, Pantalla: PreciosDolaresProducto)
                 ],
-                PermisosTarea: [PreciosAplicar]),
+                PermisosTarea: [PreciosAplicar],
+                Requisito: new("precios en dólares y un producto con precio en alguna lista", "moneda-pasar-a-dolares")),
             new("inventario-usd-servicios", "Cambiar el envío y el armado en dólares", Introduccion, PreciosDolaresIndex, [PreciosVer],
                 VistasDolares,
                 [
@@ -666,7 +697,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Escribí el precio y el costo de cada uno y guardalo con su botón. El recorrido termina acá: guardás vos.",
                         AccionPaso.Completar)
                 ],
-                PermisosTarea: [ConfiguracionEditar])
+                PermisosTarea: [ConfiguracionEditar],
+                Requisito: new("precios en dólares", "moneda-pasar-a-dolares"))
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =

@@ -12,16 +12,20 @@
     'use strict';
 
     var datos = document.getElementById('erp-recorridos');
+    // Recorrido pedido desde la ayuda que empieza en otra pantalla: esa pantalla mandó al usuario acá (Nueva venta sin caja abierta).
+    var datosPedido = document.getElementById('erp-recorrido-pedido');
     var libreria = window.driver && window.driver.js && window.driver.js.driver;
-    if (!datos || typeof libreria !== 'function') return;
+    if ((!datos && !datosPedido) || typeof libreria !== 'function') return;
 
-    var recorridos;
+    var recorridos = [];
+    var pedidoDeOtraPantalla = null;
     try {
-        recorridos = JSON.parse(datos.textContent);
+        if (datos) recorridos = JSON.parse(datos.textContent);
+        if (datosPedido) pedidoDeOtraPantalla = JSON.parse(datosPedido.textContent);
     } catch (e) {
         return;
     }
-    if (!Array.isArray(recorridos) || recorridos.length === 0) return;
+    if (!Array.isArray(recorridos) || (recorridos.length === 0 && !pedidoDeOtraPantalla)) return;
 
     var GUARDADO = 'erp-recorrido';
     var VIGENCIA_MS = 10 * 60 * 1000;
@@ -164,11 +168,39 @@
 
     // ── Recorrido de tarea ──
 
-    /** Globo final cuando falta un elemento: dice qué no se encontró y ofrece la guía escrita. */
+    /**
+     * Globo final cuando falta un elemento: dice qué no se encontró y ofrece la guía escrita. Si el recorrido trabaja sobre algo ya cargado
+     * (requisito), lo nombra primero y ofrece el recorrido que lo crea: en una pantalla sin datos es la causa más probable.
+     */
     function avisarFaltante(recorrido, paso, origen) {
-        var texto = 'No encuentro «' + escapar(paso.titulo) + '» en esta pantalla. Puede que tu usuario no tenga permiso para esto, que '
-            + 'la pantalla esté en otro estado o que haya cambiado. El recorrido termina acá.';
-        if (recorrido.guia) texto += ' <a href="' + escapar(recorrido.guia) + '">Leer la guía escrita</a>';
+        var texto = 'No encuentro «' + escapar(paso.titulo) + '» en esta pantalla. ';
+        if (recorrido.requisito) {
+            texto += 'Para esto tiene que haber ' + escapar(recorrido.requisito.que) + '. Si todavía no hay, empezá por ahí. Si ya hay, puede '
+                + 'que tu usuario no tenga permiso para esto o que la pantalla esté en otro estado. El recorrido termina acá.';
+        } else {
+            texto += 'Puede que tu usuario no tenga permiso para esto, que la pantalla esté en otro estado o que haya cambiado. El recorrido '
+                + 'termina acá.';
+        }
+        globoFinal(recorrido, texto, origen);
+    }
+
+    /** El recorrido pedido empieza en otra pantalla, que mandó al usuario acá con su aviso (Nueva venta sin una caja abierta). */
+    function avisarOtraPantalla(recorrido) {
+        var texto = 'Este recorrido empieza en otra pantalla, pero el sistema te trajo acá: mirá el aviso de esta pantalla.';
+        if (recorrido.requisito) texto += ' Para esto tiene que haber ' + escapar(recorrido.requisito.que) + '.';
+        globoFinal(recorrido, texto, null);
+    }
+
+    /**
+     * Globo de cierre con su texto y, cada uno en su renglón, el recorrido que crea lo que falta (si hay y el usuario puede) y la guía
+     * escrita: dos enlaces seguidos en el mismo renglón se leían como uno.
+     */
+    function globoFinal(recorrido, texto, origen) {
+        var requisito = recorrido.requisito;
+        if (requisito && requisito.recorrido) {
+            texto += '<br><a href="' + escapar(requisito.recorrido.url) + '">Mostrame cómo: ' + escapar(requisito.recorrido.titulo) + '</a>';
+        }
+        if (recorrido.guia) texto += '<br><a href="' + escapar(recorrido.guia) + '">Leer la guía escrita</a>';
         var config = opciones(origen);
         config.showProgress = false;
         config.steps = [{ popover: { title: escapar(recorrido.titulo), description: texto, showButtons: ['next', 'close'], doneBtnText: 'Entendido' } }];
@@ -366,7 +398,8 @@
             destino.searchParams.delete('recorrido');
             enlace.setAttribute('href', destino.pathname + destino.search + destino.hash);
         });
-        despuesDeCargar(function () { iniciar(pedido); });
+        if (pedidoDeOtraPantalla && pedidoDeOtraPantalla.clave === pedido) despuesDeCargar(function () { avisarOtraPantalla(pedidoDeOtraPantalla); });
+        else despuesDeCargar(function () { iniciar(pedido); });
     } else {
         // Un recorrido de tarea que viene de la página anterior sigue en el paso guardado, si es de esta pantalla.
         var guardado = leerGuardado();

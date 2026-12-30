@@ -5466,3 +5466,43 @@ Pedido del propietario: «quiero que todas las funciones que se mencionan tengan
 **Validación.** Instancia de pruebas con el JavaScript de la rama servido en el navegador, a 1366 y a 390, sin desborde: alta (falta, último incorrecto, corregido y reabrir) y modificación con la respuesta de un proveedor simulada, porque la base de pruebas no tiene proveedores. El texto del servidor, con `ProveedorServiceTests` y `ComprasStockCamposValidacionHttpTests`. Harness `e2e-js` completo, 611 de 611.
 
 **Pendiente.** Ver el error del servidor renderizado desde una instancia de la rama; un lector de pantalla real.
+
+## Ayuda / Recorridos sin datos y lista de tareas por módulo (2026-12-30)
+
+Pedido del propietario: que los recorridos funcionen o expliquen qué falta en un ERP sin datos («compras a proveedor no es interactivo»), y una lista de tareas por módulo para tachar y consultar siempre. Rama `task/ayuda-vacios`, desde `main` (046496e0).
+
+**Qué se sumó.**
+
+- **Requisito de cada recorrido** (`RequisitoRecorrido` en `CatalogoAyuda`): qué tiene que haber antes y qué recorrido lo crea.
+  - El aviso de `erp-recorrido.js` lo dice cuando falta un elemento, con «Mostrame cómo: …» y la guía escrita en renglones aparte.
+  - Si la pantalla mandó al usuario a otra, avisa que el recorrido empieza allá (`#erp-recorrido-pedido`).
+  - `VentaController` conserva `?recorrido=` al mandar a Cajas.
+- **Anclas.**
+  - El «Nuevo proveedor» del estado vacío tiene ancla.
+  - «Ver turno» lleva el ancla en la tarjeta propia cuando hay turno propio.
+  - Los botones «Recibir» y «Anular» de un traslado tienen su propia ancla.
+  - Ningún cambio visual.
+- **Textos.**
+  - Los nombres de Valoración de stock en su ayuda, iguales a los de la pantalla.
+  - La numeración al cambiar un prefijo.
+  - La venta en dólares al confirmar.
+  - El título «Ver los umbrales de margen».
+- **Matriz y lista.**
+  - `cobertura.md` suma la columna «Sin datos».
+  - `lista-de-tareas.md` se genera desde la matriz (`npm run ayuda:lista`) y la skill `manual-usuario` la consulta.
+
+**Validación.** Base nueva, sin datos, en una instancia temporal (`:5370`), con un SuperAdmin de prueba.
+
+- **Sin datos:** los 344 recorridos a 1366 y a 390. Llegan al final o avisan qué tiene que haber.
+- **Con datos de Caja cargados desde la pantalla:** los recorridos de Caja, a 1366 y 390. El turno vencido, el de recibir y el de anular un traslado llegan al final.
+- **Capturas:** el aviso a 1366 y 390 y los textos cambiados, sin errores de consola.
+- **Pruebas:** las clases de Ayuda y la sincronización de Codex; el harness `ayuda-recorrido-tarea` (15/15) y `e2e-js` completo.
+
+**Observado, fuera de alcance.** U-R17 a U-R21 en `docs/ui/ayuda/manual-usuario/usabilidad.md`. U-R20 lo decide el propietario: al cambiar el prefijo de cotización, las ventas «Por confirmar» con el prefijo viejo no se renumeran.
+
+**Pendiente.**
+
+- Mercado Libre con una cuenta o un sembrador.
+- Las capturas (etapa 4).
+- La aceptación del propietario.
+- Un lector de pantalla real.

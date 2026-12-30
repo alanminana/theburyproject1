@@ -89,7 +89,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-ticket-status-confirm]", "Confirmar",
                         "Cuando esté listo, tocá «Confirmar cambio». El recorrido termina acá.")
                 ],
-                PermisosTarea: [TicketsResolver]),
+                PermisosTarea: [TicketsResolver],
+                Requisito: new("un ticket «En Curso»", "tickets-gestionar")),
 
             // ── Inicio ──
             new("inicio-ver-alertas", "Ver las alertas de stock", Introduccion, Inicio, [DashboardVer],
@@ -118,7 +119,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-ayuda-ancla=\"compras-guardar\"]", "Guardar",
                         "Cuando esté todo, tocá «Guardar orden». El recorrido termina acá: guardás vos.", Pantalla: NuevaOrdenCompra)
                 ],
-                PermisosTarea: [AlertasVer, ComprasVer, ComprasCrear]),
+                PermisosTarea: [AlertasVer, ComprasVer, ComprasCrear],
+                Requisito: new("un producto con stock bajo o sin stock", "inventario-cargar-producto")),
 
             // ── La campana ──
             new("notificaciones-ver", "Ver tus avisos", Introduccion, CentroDeAyuda, [], [VistaLayout],
@@ -200,7 +202,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("tickets-detalle-acciones"), "Lo que podés hacer",
                         "Arriba, quién lo reportó y desde dónde. Con estos botones lo gestionás en el panel, cambiás su estado o volvés al listado. Abajo están la descripción, la resolución, las tareas y los archivos. El recorrido termina acá.",
                         Pantalla: TicketDetalle)
-                ]),
+                ],
+                Requisito: new("al menos un ticket", "tickets-reportar")),
             new("tickets-gestionar", "Gestionar un ticket en el panel", Introduccion, TicketIndex, [TicketsVer],
                 [VistaTickets, "Views/Shared/_TicketPanel.cshtml"],
                 [
@@ -208,7 +211,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-ticket-panel-open]", "Gestionar", "Tocá «Gestionar» en la fila del ticket.", AccionPaso.Tocar),
                     new("#tp-view-detalle", "El panel",
                         "Se abre al costado, sin salir de la lista: ahí ves el ticket, cambiás su estado y le sumás tareas o archivos, según tus permisos. El recorrido termina acá.")
-                ]),
+                ],
+                Requisito: new("al menos un ticket", "tickets-reportar")),
             new("tickets-reabrir", "Reabrir un ticket", Introduccion, TicketIndex, [TicketsVer],
                 [VistaTickets, "Views/Ticket/_TicketActionModals.cshtml"],
                 [
@@ -220,7 +224,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-ticket-status-confirm]", "Confirmar",
                         "Tocá «Confirmar cambio» cuando esté listo. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [TicketsCambiarEstado]),
+                PermisosTarea: [TicketsCambiarEstado],
+                Requisito: new("un ticket Resuelto o Cancelado", "tickets-resolver")),
             new("tickets-eliminar", "Eliminar un ticket", Introduccion, TicketIndex, [TicketsVer],
                 [VistaTickets, "Views/Shared/_ConfirmModal.cshtml"],
                 [
@@ -230,7 +235,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#confirmModalAction", "Confirmar",
                         "Si es el ticket correcto, confirmá: sale del listado y no se recupera desde la pantalla. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [TicketsEliminar])
+                PermisosTarea: [TicketsEliminar],
+                Requisito: new("al menos un ticket", "tickets-reportar"))
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =

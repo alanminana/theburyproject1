@@ -49,14 +49,16 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Escribí el número del documento o el nombre del cliente en «Número o cliente». «Tipo», «Estado», «Desde» y «Hasta» afinan la búsqueda (en el celular, abrilos con «Más filtros»). «Filtrar» aplica lo que elegiste y «Limpiar» lo borra.",
                         AccionPaso.Completar),
                     new(Ancla("ver"), "Mirarlo", "«Ver» abre el documento en otra pestaña, sin imprimir nada. El recorrido termina acá.")
-                ]),
+                ],
+                Requisito: new("al menos un documento emitido", "cotizacion-numerar")),
             new("documentos-reimprimir", "Reimprimir un documento", Introduccion, DocumentoIndex, [DocumentosVer], ["Views/Documento/Index.cshtml"],
                 [
                     new("#Texto", "Buscá", "Escribí el número del documento o el nombre del cliente.", AccionPaso.Completar),
                     new(Ancla("imprimir"), "Imprimir",
                         "Tocá «Imprimir» en su fila: abre la copia en otra pestaña y queda anotado que se volvió a imprimir. El recorrido termina acá: imprimís vos.")
                 ],
-                PermisosTarea: [DocumentosReimprimir]),
+                PermisosTarea: [DocumentosReimprimir],
+                Requisito: new("al menos un documento emitido", "cotizacion-numerar")),
             new("documentos-imprimir-operacion", "Imprimir los documentos de un crédito", Introduccion, CreditoIndex, [CreditosVer],
                 VistasOperacion,
                 [
@@ -71,7 +73,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "«Imprimir» abre el documento en otra pestaña, listo para imprimir, y deja anotado que se imprimió. «Ver» lo muestra sin anotar nada. El recorrido termina acá: imprimís vos.",
                         Pantalla: CreditoDetalle)
                 ],
-                PermisosTarea: [DocumentosReimprimir]),
+                PermisosTarea: [DocumentosReimprimir],
+                Requisito: new("un crédito con sus documentos, como el contrato y el pagaré", "venta-credito")),
             new("documentos-firmar", "Registrar la firma de un documento", Introduccion, CreditoIndex, [CreditosVer], VistasOperacion,
                 [
                     .. AyudaClientes.HastaElCredito,
@@ -82,7 +85,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("firmar-confirmar"), "Registrar firma",
                         "Tocá «Registrar firma»: queda anotado quién firmó y cuándo. El recorrido termina acá: lo registrás vos.", Pantalla: CreditoDetalle)
                 ],
-                PermisosTarea: [DocumentosFirmar]),
+                PermisosTarea: [DocumentosFirmar],
+                Requisito: new("un crédito con un documento pendiente de firma", "venta-credito")),
             new("documentos-regenerar", "Regenerar un documento", Introduccion, CreditoIndex, [CreditosVer], VistasOperacion,
                 [
                     .. AyudaClientes.HastaElCredito,
@@ -94,7 +98,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Regenerar» y confirmá: se emite un documento nuevo con la plantilla y los datos de ahora, y este queda como Reemplazado. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: CreditoDetalle)
                 ],
-                PermisosTarea: [DocumentosGenerar]),
+                PermisosTarea: [DocumentosGenerar],
+                Requisito: new("un crédito con un documento emitido", "venta-credito")),
             new("documentos-cancelar", "Cancelar un documento", Introduccion, CreditoIndex, [CreditosVer], VistasOperacion,
                 [
                     .. AyudaClientes.HastaElCredito,
@@ -106,7 +111,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Cancelar documento» y confirmá: queda sin efecto, no se borra, y se vuelve a emitir con «Generar pendientes». No se deshace. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: CreditoDetalle)
                 ],
-                PermisosTarea: [DocumentosCancelar])
+                PermisosTarea: [DocumentosCancelar],
+                Requisito: new("un crédito con un documento emitido", "venta-credito"))
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =

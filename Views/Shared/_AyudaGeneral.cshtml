@@ -12,6 +12,18 @@
     var urlCentro = Url.Action("Index", "Ayuda");
     // «Recorrer esta pantalla» es solo el recorrido de la pantalla; los de tarea se ofrecen en su guía («Mostrame cómo hacerlo»).
     var deLaPantalla = CatalogoAyuda.RecorridoDeLaPantalla(Model, controlador, accion);
+    var pedido = ViewData["RecorridoPedido"] as RecorridoAyuda;
+    // Lo que tiene que existir antes de un recorrido de tarea: el aviso lo nombra y ofrece el recorrido que lo crea, si este usuario puede.
+    Func<RecorridoAyuda, object?> requisitoDe = r => r.Requisito is { } q
+        ? new
+        {
+            que = q.Que,
+            recorrido = CatalogoAyuda.Recorrido(q.Recorrido) is { } previo && CatalogoAyuda.PuedeRecorrer(User, previo)
+                ? new { titulo = previo.Titulo, url = Url.Action(previo.Pantalla.Accion, previo.Pantalla.Controlador, new { recorrido = previo.Clave }) }
+                : null
+        }
+        : null;
+    Func<RecorridoAyuda, string?> guiaDe = r => r.DeTarea ? Url.Action("Guia", "Ayuda", new { clave = CatalogoAyuda.GuiaDe(r)?.Clave }) : null;
 }
 
 <dialog id="ayuda-general" class="lp-ayuda lp-ayuda--general" data-erp-ayuda-general aria-labelledby="ayuda-general-titulo">
@@ -116,8 +128,9 @@
         titulo = r.Titulo,
         introduccion = r.Introduccion,
         tarea = r.DeTarea,
-        // Guía del recorrido de tarea: el aviso «No encuentro…» la ofrece.
-        guia = r.DeTarea ? Url.Action("Guia", "Ayuda", new { clave = CatalogoAyuda.GuiaDe(r)?.Clave }) : null,
+        // Guía del recorrido de tarea y lo que tiene que haber antes: el aviso «No encuentro…» los ofrece.
+        guia = guiaDe(r),
+        requisito = requisitoDe(r),
         pasos = r.Pasos.Select(p => new
         {
             ancla = p.Ancla,
@@ -130,4 +143,9 @@
             aqui = CatalogoAyuda.Es(r.PantallaDe(p), controlador, accion)
         })
     }))</script>
+}
+@if (pedido is not null)
+{
+    @* Pedido desde la ayuda, pero la pantalla mandó al usuario acá: erp-recorrido.js avisa que empieza en otra pantalla y qué falta. *@
+    <script type="application/json" id="erp-recorrido-pedido">@Json.Serialize(new { clave = pedido.Clave, titulo = pedido.Titulo, guia = guiaDe(pedido), requisito = requisitoDe(pedido) })</script>
 }

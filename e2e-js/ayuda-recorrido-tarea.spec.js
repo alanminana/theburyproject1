@@ -32,6 +32,11 @@ const FALTA = {
     clave: 'falta', titulo: 'Tarea con un paso que no está', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/falta',
     pasos: [paso('#btn-nuevo', 'Abrí el formulario', 'Tocá «Nuevo usuario».', 'tocar'), paso('#no-existe', 'Algo que falta', 'No aparece.', 'completar')],
 };
+// Trabaja sobre algo ya cargado: el aviso dice qué tiene que haber y ofrece el recorrido que lo crea.
+const CON_REQUISITO = {
+    ...FALTA, clave: 'con-requisito', titulo: 'Bloquear un usuario cargado',
+    requisito: { que: 'al menos un usuario cargado', recorrido: { titulo: 'Crear un usuario', url: '/?recorrido=crear' } },
+};
 const editar = (enEstaPagina) => ({
     clave: 'editar', titulo: 'Editar un usuario', introduccion: 'De la lista a la edición.', tarea: true, guia: '/Ayuda/Guia/editar',
     pasos: [
@@ -76,7 +81,7 @@ const LISTA = `${cabeza}
       <ul class="ayuda-resultados" aria-labelledby="p">${[1, 2, 3, 4, 5].map((n) => `<li><button type="button" class="ayuda-resultado" data-ayuda-abrir-guia aria-controls="g-${n}"><strong class="ayuda-resultado__titulo">Tarea ${n}</strong><span class="ayuda-resultado__resumen">Resumen ${n}</span></button></li>`).join('')}</ul></div>
     ${[1, 2, 3, 4, 5].map((n) => `<section id="g-${n}" class="ayuda-tarea" aria-labelledby="g-${n}-t" hidden><button type="button" class="btn-erp-ghost ayuda-tarea__volver" data-ayuda-volver>Todas las tareas</button><h3 id="g-${n}-t" class="ayuda-tarea__titulo" tabindex="-1">Tarea ${n}</h3>${n === 1 ? '<p class="lp-mostrame"><button type="button" data-erp-recorrido-iniciar="crear">Mostrame cómo hacerlo</button></p>' : ''}<ol class="lp-pasos"><li>Paso de la tarea ${n}.</li></ol></section>`).join('')}
   </div></div></dialog>
-<script type="application/json" id="erp-recorridos">${json([CREAR, FALTA, editar(1), PESTANAS, FILAS])}</script>
+<script type="application/json" id="erp-recorridos">${json([CREAR, FALTA, CON_REQUISITO, editar(1), PESTANAS, FILAS])}</script>
 ${scripts}
 <script>
 var seg = window.TheBury.SeguridadModule, estado = seg.createState();
@@ -105,6 +110,11 @@ const conEnlace = (marcada) => `${cabeza}<a id="enlace-b" href="/pestana-b"${mar
 const OTRA = `${cabeza}<p id="otra-parte">Otra pantalla</p>
 <script type="application/json" id="erp-recorridos">${json([{ clave: 'otra', titulo: 'Recorrido de otra pantalla', introduccion: 'Prueba.', pasos: [paso('#otra-parte', 'Una parte', 'Texto.')] }])}</script>${scripts}</body></html>`;
 
+// La pantalla que pedía el recorrido mandó al usuario a otra (Nueva venta sin caja abierta vuelve al listado): sin recorridos propios, solo el
+// pedido, que _AyudaGeneral serializa aparte.
+const LLEGADA = `${cabeza}<p>Para vender hace falta una caja abierta.</p>
+<script type="application/json" id="erp-recorrido-pedido">${json({ clave: 'vender', titulo: 'Hacer una venta', guia: '/Ayuda/Guia/vender', requisito: { que: 'una caja abierta', recorrido: { titulo: 'Abrir la caja', url: '/Caja?recorrido=caja-abrir' } } })}</script>${scripts}</body></html>`;
+
 const EDICION = `${cabeza}<label>Nombre <input id="campo-editar"></label>
 <script type="application/json" id="erp-recorridos">${json([editar(2)])}</script>${scripts}</body></html>`;
 
@@ -116,6 +126,7 @@ async function preparar(page) {
         if (url.pathname === '/editar') return route.fulfill({ contentType: 'text/html', body: EDICION });
         if (url.pathname === '/pestana-b') return route.fulfill({ contentType: 'text/html', body: PESTANA_B });
         if (url.pathname === '/otra') return route.fulfill({ contentType: 'text/html', body: OTRA });
+        if (url.pathname === '/llegada') return route.fulfill({ contentType: 'text/html', body: LLEGADA });
         if (url.pathname === '/todos') return route.fulfill({ contentType: 'text/html', body: conEnlace(false) });
         if (url.pathname === '/marcada') return route.fulfill({ contentType: 'text/html', body: conEnlace(true) });
         if (url.pathname === '/modal') {
@@ -283,6 +294,33 @@ test('un paso obligatorio que no aparece: avisa qué falta, ofrece la guía escr
     await aviso.getByRole('button', { name: 'Entendido' }).click();
     await expect(globo(page)).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.hasAttribute('data-erp-recorrido'))).toBe(false);
+});
+
+test('sin lo que el recorrido necesita: dice qué tiene que haber y ofrece, en renglones aparte, cómo crearlo y la guía', async ({ page }) => {
+    test.setTimeout(30_000);
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await iniciar(page, 'con-requisito');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await page.locator('#btn-nuevo').click();
+    const aviso = page.getByRole('dialog', { name: 'Bloquear un usuario cargado' });
+    await expect(aviso).toContainText('No encuentro «Algo que falta» en esta pantalla. Para esto tiene que haber al menos un usuario cargado.', { timeout: 12_000 });
+    await expect(aviso.getByRole('link', { name: 'Mostrame cómo: Crear un usuario' })).toHaveAttribute('href', '/?recorrido=crear');
+    await expect(aviso.getByRole('link', { name: 'Leer la guía escrita' })).toHaveAttribute('href', '/Ayuda/Guia/falta');
+    expect(await aviso.locator('br').count(), 'cada enlace en su renglón').toBe(2);
+});
+
+test('pedido desde la ayuda, pero la pantalla mandó al usuario a otra: avisa que empieza allá y qué tiene que haber', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/llegada?recorrido=vender`);
+    const aviso = page.getByRole('dialog', { name: 'Hacer una venta' });
+    await expect(aviso).toContainText('Este recorrido empieza en otra pantalla, pero el sistema te trajo acá');
+    await expect(aviso).toContainText('Para esto tiene que haber una caja abierta.');
+    await expect(aviso.getByRole('link', { name: 'Mostrame cómo: Abrir la caja' })).toHaveAttribute('href', '/Caja?recorrido=caja-abrir');
+    await expect(aviso.getByRole('link', { name: 'Leer la guía escrita' })).toHaveAttribute('href', '/Ayuda/Guia/vender');
+    expect(new URL(page.url()).search, 'el pedido se quita de la dirección').toBe('');
 });
 
 test('un recorrido que pasa a otra página sigue allá en el paso siguiente, sin volver atrás', async ({ page }) => {

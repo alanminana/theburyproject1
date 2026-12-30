@@ -46,7 +46,8 @@
                         <p class="muted">@t.Motivo</p>
                         @if (Model.PuedeRegistrar && !t.Saliente)
                         {
-                            <form asp-controller="CajaDolares" asp-action="RecibirTraslado" method="post" class="mt-2 cc-noprint" data-prevent-double-submit>
+                            @* Ancla propia: [data-traslado] es cualquier fila, también la de un traslado enviado, que no tiene «Recibir». *@
+                            <form asp-controller="CajaDolares" asp-action="RecibirTraslado" method="post" class="mt-2 cc-noprint" data-prevent-double-submit data-ayuda-ancla="caja-dolares-traslado-recibir">
                                 <input type="hidden" name="id" value="@t.Id" />
                                 <input type="hidden" name="aperturaId" value="@Model.AperturaId" />
                                 <button type="submit" class="btn btn-primary btn-sm">Recibir @Usd(t.MontoUsd)</button>
@@ -54,7 +55,7 @@
                         }
                         @if (puedeAnular)
                         {
-                            <form asp-controller="CajaDolares" asp-action="AnularTraslado" method="post" class="mt-2 flex flex-wrap items-end gap-2 cc-noprint" data-prevent-double-submit>
+                            <form asp-controller="CajaDolares" asp-action="AnularTraslado" method="post" class="mt-2 flex flex-wrap items-end gap-2 cc-noprint" data-prevent-double-submit data-ayuda-ancla="caja-dolares-traslado-anular">
                                 <input type="hidden" name="id" value="@t.Id" />
                                 <input type="hidden" name="aperturaId" value="@Model.AperturaId" />
                                 <div class="min-w-[14rem] flex-1">

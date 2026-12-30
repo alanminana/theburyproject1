@@ -8,6 +8,12 @@
         ? TheBuryProject.Helpers.Ayuda.CatalogoAyuda.RecorridosDePantalla(User,
             ViewContext.RouteData.Values["controller"]?.ToString(), ViewContext.RouteData.Values["action"]?.ToString())
         : Array.Empty<TheBuryProject.Helpers.Ayuda.RecorridoAyuda>();
+    // Un recorrido pedido desde la ayuda que empieza en otra pantalla, que mandó al usuario acá: el aviso lo arma _AyudaGeneral.
+    var recorridoPedido = !sinSesion
+        ? TheBuryProject.Helpers.Ayuda.CatalogoAyuda.RecorridoPedidoDeOtraPantalla(User, Context.Request.Query["recorrido"].ToString(),
+            ViewContext.RouteData.Values["controller"]?.ToString(), ViewContext.RouteData.Values["action"]?.ToString())
+        : null;
+    ViewData["RecorridoPedido"] = recorridoPedido;
 }
 <!DOCTYPE html>
 <html class="dark" lang="es">
@@ -47,7 +53,7 @@
     <link rel="stylesheet" href="~/css/modulo-tabs.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/erp-legible.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/erp-ayuda.css" asp-append-version="true" />
-    @if (recorridosAyuda.Count > 0)
+    @if (recorridosAyuda.Count > 0 || recorridoPedido is not null)
     {
         <link rel="stylesheet" href="~/lib/driver.js/dist/driver.css" asp-append-version="true" />
     }
@@ -452,7 +458,7 @@
 
     @await RenderSectionAsync("Scripts", required: false)
     <script src="~/js/erp-ayuda.js" asp-append-version="true"></script>
-    @if (recorridosAyuda.Count > 0)
+    @if (recorridosAyuda.Count > 0 || recorridoPedido is not null)
     {
         <script src="~/lib/driver.js/dist/driver.js.iife.js" asp-append-version="true"></script>
         <script src="~/js/erp-recorrido.js" asp-append-version="true"></script>

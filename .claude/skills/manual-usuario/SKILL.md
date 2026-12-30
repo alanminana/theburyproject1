@@ -10,7 +10,8 @@ Documentación para el usuario final dentro del ERP: una guía por tarea, escrit
 
 Registro del trabajo, que se actualiza en cada corrida:
 
-- `docs/ui/ayuda/manual-usuario/cobertura.md`: matriz `| Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Pendiente |` por módulo, con el motivo de cada tarea sin recorrido;
+- `docs/ui/ayuda/manual-usuario/cobertura.md`: matriz `| Funcionalidad | Pantalla | Permiso | Artículo | Recorrido | Verificado | Sin datos | Pendiente |` por módulo, con el motivo de cada tarea sin recorrido;
+- `docs/ui/ayuda/manual-usuario/lista-de-tareas.md`: **la lista de tareas por módulo, a consultar siempre** antes de elegir qué hacer. Se genera desde la matriz con `npm run ayuda:lista` y no se edita a mano; una tarea se tacha con guía, recorrido, probada con datos y probada sin datos;
 - `docs/ui/ayuda/manual-usuario/bitacora.md`: qué se hizo, con PR, commits y decisiones;
 - `docs/ui/ayuda/manual-usuario/usabilidad.md`: problemas de la pantalla encontrados al escribir. Se informan aparte y no se corrigen dentro de la tarea de ayuda.
 
@@ -45,6 +46,7 @@ Un recorrido de tarea (`RecorridoAyuda` con algún paso `Tocar` o `Completar`) a
 - **Cada función de la matriz tiene su recorrido** (decisión del propietario, 2026-12-30). Lo que no se deshace (eliminar, dar de baja, cancelar, copiar encima) y lo que afecta a muchos registros: el recorrido acompaña hasta el botón final, no lo toca y lo dice. Una consulta: el recorrido muestra dónde mirar (buscador, filtros, pestañas). Solo queda sin recorrido lo que técnicamente no puede tenerlo (una página sin sesión, por ejemplo), con el motivo en la matriz.
 - Una función es lo que empieza con un botón distinto: «Crear, editar o dar de baja» son tres recorridos. Una guía con varias funciones lleva el recorrido principal en `Recorrido` y los demás en `OtrosRecorridos`. Cada recorrido pertenece a una sola guía y su título es el nombre corto de la tarea, porque es el rótulo del botón cuando la guía ofrece varios.
 - `PermisosTarea`: los permisos de la tarea cuando la pantalla pide menos (dar de baja pide el de borrar). Hacen falta todos; uno u otro es un permiso con `AccionAlternativa`, como en `[PermisoRequerido]`. Sin ellos, el recorrido no se ofrece.
+- `Requisito`: si el recorrido trabaja sobre algo ya cargado (una orden, un cliente con crédito, una caja abierta), qué tiene que haber antes y el recorrido que lo crea: `new("al menos una orden de compra", "orden-de-compra")`. El aviso «No encuentro…» lo nombra y ofrece ese recorrido. Todo recorrido se prueba también sobre una base nueva sin datos (`-SinDatos`): llega al final o avisa qué falta.
 - La pantalla de inicio del recorrido no puede necesitar un id: el centro de ayuda arma la dirección sin él. Si la tarea empieza en una operación concreta, el recorrido empieza en el listado (como los de Cajas, que empiezan en `Caja/Index`) o queda propuesto en la matriz.
 - Pestañas de una misma pantalla: el paso que toca la pestaña es `Navega`. Desde la ayuda, el recorrido empieza en la pestaña siguiente solo si el enlace no está o es la página actual (`aria-current="page"`), así que una lista «Todos» que también muestra el botón del paso siguiente empieza por el principio.
 - De 2 a 7 pasos. Anclas: un `#id` estable que ya existe o `data-ayuda-ancla="<modulo>-<elemento>"` en el elemento real. Nunca clases ni posiciones.
@@ -63,7 +65,7 @@ Un recorrido de tarea (`RecorridoAyuda` con algún paso `Tocar` o `Completar`) a
    - el harness `e2e-js` completo si cambió el motor, el diálogo o el CSS compartido;
    - QA en navegador sobre una instancia propia con datos de prueba, en 390 y 1366 (más 768 y 1920 si cambió el diálogo): el diálogo, cada artículo contra su pantalla y cada recorrido de punta a punta, también con Esc dentro de una ventana;
    - lo que no se pudo comprobar queda «Parcial» o «No» en la columna Verificado de la matriz, nunca «Sí».
-7. **Registrar.** Actualizar `cobertura.md` y `bitacora.md` (y `usabilidad.md` si apareció algo). Integrar según `AGENTS.md` (por tandas).
+7. **Registrar.** Actualizar `cobertura.md`, regenerar `lista-de-tareas.md` (`npm run ayuda:lista`) y `bitacora.md` (y `usabilidad.md` si apareció algo). Integrar según `AGENTS.md` (por tandas).
 
 ## `/manual-usuario actualizar [módulo]`
 

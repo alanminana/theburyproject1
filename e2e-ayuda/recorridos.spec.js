@@ -173,10 +173,15 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
                     resultado.detalle = `«${titulo}»: «${rotulo}» no se ve`;
                     break;
                 }
-                const tocado = await objetivo.click({ timeout: 5000 }).then(() => true, () => false);
+                // El motivo de Playwright (qué intercepta el toque, o que nunca quedó quieto) va al informe: sin él, «tapado» no se puede diagnosticar.
+                let motivo = '';
+                const tocado = await objetivo.click({ timeout: 5000 }).then(() => true, (e) => {
+                    motivo = (String(e.message).split('\n').find((l) => /intercepts pointer events|not stable|not visible|detached/.test(l)) || '').trim();
+                    return false;
+                });
                 if (!tocado) {
                     resultado.estado = 'tapado';
-                    resultado.detalle = `«${titulo}»: «${rotulo}» no se pudo tocar (algo lo tapa)`;
+                    resultado.detalle = `«${titulo}»: «${rotulo}» no se pudo tocar (algo lo tapa)${motivo ? ': ' + motivo.slice(0, 160) : ''}`;
                     break;
                 }
                 await page.waitForLoadState('networkidle').catch(() => {});

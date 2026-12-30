@@ -65,6 +65,24 @@ public class AyudaCatalogoTests
     }
 
     [Fact]
+    public void CadaRequisito_DiceQueFaltaYOfreceUnRecorridoDeTareaQueExiste()
+    {
+        // El aviso arma «Para esto tiene que haber <Que>.» y, si hay, «Mostrame cómo: <título>» con el recorrido que lo crea.
+        Assert.All(CatalogoAyuda.Recorridos.Where(r => r.Requisito is not null), r =>
+        {
+            var requisito = r.Requisito!;
+            Assert.True(r.DeTarea, $"{r.Clave}: solo un recorrido de tarea tiene requisito");
+            Assert.False(string.IsNullOrWhiteSpace(requisito.Que), $"{r.Clave}: el requisito dice qué falta");
+            Assert.False(requisito.Que.TrimEnd().EndsWith('.'), $"{r.Clave}: el requisito va sin punto final");
+            Assert.True(char.IsLower(requisito.Que[0]), $"{r.Clave}: el requisito sigue a «tiene que haber», en minúscula");
+            if (requisito.Recorrido is null) return;
+            var previo = CatalogoAyuda.Recorrido(requisito.Recorrido);
+            Assert.True(previo is { DeTarea: true }, $"{r.Clave}: «{requisito.Recorrido}» no es un recorrido de tarea del catálogo");
+            Assert.NotEqual(r.Clave, previo!.Clave);
+        });
+    }
+
+    [Fact]
     public void UnaGuia_OfreceSoloLosRecorridosQueElUsuarioPuedeHacer()
     {
         // Una guía con varios recorridos: cada uno se ofrece según sus propios permisos de pantalla y de tarea.
