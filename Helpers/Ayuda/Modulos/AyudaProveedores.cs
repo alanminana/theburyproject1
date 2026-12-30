@@ -527,10 +527,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("tesoreria-eliminar"), "Eliminar",
                         "Tocá «Eliminar» en la fila y confirmá. Solo lo tienen los orígenes sin movimientos: uno con movimientos se desactiva. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [TesoreriaConfigurar]),
-
-            // Reportes: CatalogoAyuda.Recorridos todavía no junta AyudaReportes.Recorridos; van por acá hasta que lo haga.
-            .. AyudaReportes.Recorridos
+                PermisosTarea: [TesoreriaConfigurar])
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =

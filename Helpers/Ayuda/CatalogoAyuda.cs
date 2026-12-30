@@ -204,7 +204,8 @@ namespace TheBuryProject.Helpers.Ayuda
             .. AyudaCuenta.Recorridos,
             .. AyudaTablero.Recorridos,
             .. AyudaConfiguracion.Recorridos,
-            .. AyudaProveedores.Recorridos
+            .. AyudaProveedores.Recorridos,
+            .. AyudaReportes.Recorridos
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
