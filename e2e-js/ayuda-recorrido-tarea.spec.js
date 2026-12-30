@@ -58,6 +58,40 @@ const FILAS = {
     clave: 'filas', titulo: 'Bloquear un usuario', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/filas',
     pasos: [paso('[data-fila-bloquear]', 'Abrí la ventana', 'Tocá «Bloquear» (el candado) en su fila. Si no está, la cuenta ya está bloqueada o dada de baja.', 'tocar'), paso('#btn-nuevo', 'Listo', 'Fin.')],
 };
+// Una lista con varias filas que sirven («Ver» en cada una, otra acción al lado): el recorrido resalta la lista y deja elegir la fila. Solo el
+// detalle de la venta 2 tiene «Anular»: elegir otra lleva al aviso de que se pruebe con otra fila.
+const elegir = (enEstaPagina) => ({
+    clave: 'elegir', titulo: 'Anular una venta', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/elegir',
+    requisito: { que: 'una venta confirmada' },
+    pasos: [
+        paso('[data-fila-ver]', 'Elegí la venta', 'Tocá «Ver» en su fila.', 'tocar', { aqui: enEstaPagina === 1 }),
+        paso('#detalle-anular', 'Anular', 'Tocá «Anular».', 'mirar', { aqui: enEstaPagina === 2 }),
+    ],
+});
+// Un bloque plegado (<details>) con un campo adentro, como «Anular anticipo»: el campo no se ve hasta que se abre.
+const PLEGADO = {
+    clave: 'plegado', titulo: 'Anular un anticipo', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/plegado',
+    pasos: [paso('#det-resumen', 'Anular', 'Tocá «Anular anticipo».', 'tocar'), paso('#det-motivo', 'El motivo', 'Escribí el motivo.', 'completar')],
+};
+// Una lista de tarjetas sin tr/li/article (los documentos de una operación): cada «Más acciones» en su tarjeta, y lo de adentro, plegado.
+const TARJETAS = {
+    clave: 'tarjetas', titulo: 'Regenerar un documento', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/tarjetas',
+    pasos: [paso('[data-doc-mas]', 'Más acciones', 'Tocá «Más acciones» en el documento.', 'tocar'), paso('[data-doc-regenerar]', 'Regenerar', 'Acá lo regenerás.')],
+};
+// El mismo botón arriba y abajo de un formulario: no es una lista, se señala el primero.
+const COPIAS = {
+    clave: 'copias', titulo: 'Crear', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/copias',
+    pasos: [paso('[data-copia]', 'Nuevo', 'Tocá «Nuevo».', 'tocar'), paso('#btn-ayuda', 'Listo', 'Fin.')],
+};
+// Una barra de pestañas con la misma ancla en dos pestañas: no es una lista para elegir.
+const PESTANAS_BARRA = {
+    clave: 'pestanas-barra', titulo: 'Ir a Conexión', introduccion: 'Prueba.', tarea: true, guia: '/Ayuda/Guia/pestanas-barra',
+    pasos: [paso('[data-pestana]', 'Conexión', 'Tocá «Conexión», arriba.', 'tocar'), paso('#btn-ayuda', 'Listo', 'Fin.')],
+};
+const PANTALLA_PLEGADA = {
+    clave: 'pantalla-plegada', titulo: 'La pantalla del anticipo', introduccion: 'Prueba.',
+    pasos: [paso('#det-motivo', 'El motivo', 'Adentro del bloque.'), paso('#det-resumen', 'Anular', 'El bloque.')],
+};
 const json = (datos) => JSON.stringify(datos).replace(/</g, '\\u003c');
 const cabeza = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,"><link rel="stylesheet" href="/css/erp-ayuda.css"><link rel="stylesheet" href="/lib/driver.js/dist/driver.css"></head>
@@ -115,6 +149,19 @@ const OTRA = `${cabeza}<p id="otra-parte">Otra pantalla</p>
 const LLEGADA = `${cabeza}<p>Para vender hace falta una caja abierta.</p>
 <script type="application/json" id="erp-recorrido-pedido">${json({ clave: 'vender', titulo: 'Hacer una venta', guia: '/Ayuda/Guia/vender', requisito: { que: 'una caja abierta', recorrido: { titulo: 'Abrir la caja', url: '/Caja?recorrido=caja-abrir' } } })}</script>${scripts}</body></html>`;
 
+const ELEGIR = `${cabeza}<table><tbody id="filas">
+<tr hidden><td>Venta 0</td><td><a data-fila-ver href="/detalle?id=0">Ver</a></td></tr>
+${[1, 2, 3].map((n) => `<tr><td>Venta ${n}</td><td><a data-fila-ver id="ver-${n}" href="/detalle?id=${n}">Ver</a> <button type="button" class="eliminar" id="eliminar-${n}">Eliminar</button></td></tr>`).join('')}
+</tbody></table>
+<details><summary id="det-resumen">Anular anticipo</summary><label>Motivo <textarea id="det-motivo"></textarea></label></details>
+<div id="docs">${[1, 2].map((n) => `<div class="doc-item"><span>Documento ${n}</span><details><summary data-doc-mas id="mas-${n}">Más acciones</summary><button type="button" data-doc-regenerar id="regenerar-${n}">Regenerar</button></details></div>`).join('')}</div>
+<section><div class="barra"><button type="button" data-copia id="copia-1">Nuevo</button></div><p>Formulario</p><div class="pie"><button type="button" data-copia id="copia-2">Nuevo</button></div></section>
+<nav><div class="tabs"><a class="tab util" data-pestana id="pestana-1" href="/elegir#1">Conexión</a><a class="tab util" data-pestana id="pestana-2" href="/elegir#2">Configuración</a></div></nav>
+<script type="application/json" id="erp-recorridos">${json([elegir(1), PLEGADO, PANTALLA_PLEGADA, TARJETAS, COPIAS, PESTANAS_BARRA])}</script>${scripts}
+<script>document.querySelectorAll('.eliminar').forEach(function (b) { b.addEventListener('click', function () { window.__eliminado = b.id; }); });</script></body></html>`;
+const detalleVenta = (conAnular) => `${cabeza}<p>Detalle de la venta</p>${conAnular ? '<button type="button" id="detalle-anular">Anular</button>' : ''}
+<script type="application/json" id="erp-recorridos">${json([elegir(2)])}</script>${scripts}</body></html>`;
+
 const EDICION = `${cabeza}<label>Nombre <input id="campo-editar"></label>
 <script type="application/json" id="erp-recorridos">${json([editar(2)])}</script>${scripts}</body></html>`;
 
@@ -129,6 +176,8 @@ async function preparar(page) {
         if (url.pathname === '/llegada') return route.fulfill({ contentType: 'text/html', body: LLEGADA });
         if (url.pathname === '/todos') return route.fulfill({ contentType: 'text/html', body: conEnlace(false) });
         if (url.pathname === '/marcada') return route.fulfill({ contentType: 'text/html', body: conEnlace(true) });
+        if (url.pathname === '/elegir') return route.fulfill({ contentType: 'text/html', body: ELEGIR });
+        if (url.pathname === '/detalle') return route.fulfill({ contentType: 'text/html', body: detalleVenta(url.searchParams.get('id') === '2') });
         if (url.pathname === '/modal') {
             await new Promise((r) => setTimeout(r, 400));
             return route.fulfill({ contentType: 'text/html', body: MODAL });
@@ -398,6 +447,108 @@ test('en una lista filtrada señala la fila que se ve, no la oculta que está an
     await quieto(page);
     await page.locator('#fila-visible').click();
     await expect(globo(page).locator('.driver-popover-title')).toHaveText('Listo');
+});
+
+for (const ancho of [1366, 390]) {
+    test(`a ${ancho} px: con varias filas que sirven resalta la lista, deja elegir la fila y no acciona lo demás de la lista`, async ({ page }) => {
+        await page.setViewportSize({ width: ancho, height: 800 });
+        await preparar(page);
+        await page.goto(`${ORIGIN}/elegir`);
+        await iniciar(page, 'elegir');
+        await quieto(page);
+        await page.getByRole('button', { name: 'Empezar' }).click();
+        await quieto(page);
+        await expect(page.locator('#filas')).toHaveClass(/driver-active-element/);
+        // La fila oculta por el filtro no es una opción.
+        await expect(page.locator('[data-erp-recorrido-opcion]')).toHaveCount(3);
+        await expect(globo(page).locator('.erp-recorrido__eleccion')).toHaveText(/Si hay varias, elegí la que necesitás/);
+        await page.locator('#eliminar-1').click();
+        expect(await page.evaluate(() => /** @type {any} */ (window).__eliminado), 'otra acción de la lista no reacciona').toBeUndefined();
+        await expect(globo(page).locator('.driver-popover-title')).toHaveText('Elegí la venta');
+        await page.locator('#ver-2').click();
+        await page.waitForURL('**/detalle?id=2');
+        await expect(page.locator('#detalle-anular')).toHaveClass(/driver-active-element/);
+        await expect(globo(page).locator('.driver-popover-title')).toHaveText('Anular');
+        await expect(globo(page).locator('.erp-recorrido__eleccion')).toHaveCount(0);
+    });
+}
+
+test('si lo elegido en la lista no tiene el paso siguiente, el aviso dice que se pruebe con otra fila', async ({ page }) => {
+    test.setTimeout(30_000);
+    await preparar(page);
+    await page.goto(`${ORIGIN}/elegir`);
+    await iniciar(page, 'elegir');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await page.locator('#ver-1').click();
+    await page.waitForURL('**/detalle?id=1');
+    const aviso = globo(page).locator('.driver-popover-description');
+    await expect(aviso).toContainText('Para esto tiene que haber una venta confirmada.', { timeout: 12_000 });
+    await expect(aviso).toContainText('lo que elegiste en la lista no esté en ese estado: volvé atrás y probá con otro de la lista');
+    await expect(aviso.getByRole('link', { name: 'Leer la guía escrita' })).toBeVisible();
+    await expect(page.locator('[data-erp-recorrido-opcion]')).toHaveCount(0);
+});
+
+test('lo que está dentro de un bloque plegado no se señala hasta que el usuario lo abre', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/elegir`);
+    // De pantalla: el campo plegado se salta; el título del bloque, no.
+    await iniciar(page, 'pantalla-plegada');
+    await quieto(page);
+    await expect(globo(page).locator('.driver-popover-progress-text')).toHaveText('1 de 2');
+    await page.getByRole('button', { name: 'Siguiente' }).click();
+    await expect(page.locator('#det-resumen')).toHaveClass(/driver-active-element/);
+    await page.getByRole('button', { name: 'Cerrar el recorrido' }).click();
+    await expect(globo(page)).toHaveCount(0);
+    // De tarea: al abrir el bloque, el paso siguiente señala el campo.
+    await iniciar(page, 'plegado');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await page.locator('#det-resumen').click();
+    await expect(page.locator('#det-motivo')).toHaveClass(/driver-active-element/);
+    await expect(globo(page).locator('.driver-popover-title')).toHaveText('El motivo');
+});
+
+test('en una lista de tarjetas también deja elegir, y lo plegado de las otras tarjetas no se señala', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/elegir`);
+    await iniciar(page, 'tarjetas');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await expect(page.locator('#docs')).toHaveClass(/driver-active-element/);
+    await expect(page.locator('#docs [data-erp-recorrido-opcion]')).toHaveCount(2);
+    // Mientras se elige, la página suma lugar al final para que la última fila suba por encima del globo; después, vuelve como estaba.
+    const espacio = () => page.evaluate(() => document.scrollingElement.style.scrollPaddingBottom);
+    expect(await espacio()).toBe('18rem');
+    await page.locator('#mas-2').click();
+    await expect(page.locator('#regenerar-2')).toHaveClass(/driver-active-element/);
+    expect(await espacio()).toBe('');
+});
+
+test('una barra de pestañas no es una lista: señala la primera pestaña, sin elegir', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/elegir`);
+    await iniciar(page, 'pestanas-barra');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await expect(page.locator('#pestana-1')).toHaveClass(/driver-active-element/);
+    await expect(page.locator('[data-erp-recorrido-opcion]')).toHaveCount(0);
+});
+
+test('el mismo botón arriba y abajo no es una lista: señala el primero, sin elegir', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/elegir`);
+    await iniciar(page, 'copias');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await expect(page.locator('#copia-1')).toHaveClass(/driver-active-element/);
+    await expect(page.locator('[data-erp-recorrido-opcion]')).toHaveCount(0);
+    await expect(globo(page).locator('.erp-recorrido__eleccion')).toHaveCount(0);
 });
 
 test('Esc con el cursor en un campo de la ventana cierra el recorrido y deja la ventana con lo escrito', async ({ page }) => {

@@ -119,6 +119,21 @@ Corregido en esta tanda, porque el recorrido señalaba otra cosa: «Ver turno» 
 
 Corregidos en la misma tanda, porque impedían los recorridos: Esc cerraba la campana, las notas rápidas, los tickets y los paneles de Clientes, Créditos y Cajas durante un recorrido (ahora cierra solo el recorrido), y los dos recorridos de roles empezaban en la pestaña «Usuarios».
 
+### Encontrados al probar los recorridos con datos (2026-12-30)
+
+La instancia de pruebas con datos cargados desde las pantallas (`task/ayuda-elegir-fila`). Son errores de Mora, no de la ayuda: se informan y no se corrigen en esta tanda.
+
+| ID | Módulo | Problema | Evidencia (archivo:línea) | Qué hace la ayuda |
+|---|---|---|---|---|
+| U-R22 | Mora | El filtro «Con acuerdo activo» y el contador «Con acuerdo» de la bandeja de clientes en mora salen siempre vacíos. Miran un estado de la alerta (`EstadoGestion = AcuerdoActivo`) que ningún código escribe: crear o activar un acuerdo no cambia la alerta. La ficha de Mora del cliente y el tablero sí miran la tabla de acuerdos (`AcuerdosPago.Estado = Activo`). En la base de pruebas, un cliente con un acuerdo activo no aparece en el filtro. Lo mismo pasa con «Estado de gestión: Acuerdo activo» y con el texto de la fila. Arreglarlo no cambia ninguna regla: la bandeja pasaría a leer el acuerdo como ya lo hacen la ficha y el tablero. | `Services/MoraService.cs:917` (de dónde sale), `:992` (contador), `:2711` (filtro); la definición del resto: `:1099`, `:2504`; nadie asigna `EstadoGestionCobranza.AcuerdoActivo` fuera de las pruebas (`TheBuryProyect.Tests/E2ESeeding/MoraVisualE2ESeeder.cs:148`) | Los recorridos de acuerdos («Marcar un acuerdo incumplido», «Registrar un pago del acuerdo») empiezan en esta bandeja sin usar el filtro: el usuario elige al cliente en la lista. |
+| U-R23 | Mora | Una cuota con más de 90 días de atraso genera una alerta «Mora elevada» nueva cada día: la búsqueda de la alerta que ya existe mira solo el tipo «Cuota vencida». En la base de pruebas, un cliente tiene 12 alertas abiertas del mismo crédito, y la bandeja le suma 12 cuotas y 12 veces el importe. Toca la generación de alertas, que es un proceso de Mora: para corregir con su propia prueba. | `Services/MoraService.cs:217-221` (búsqueda), `:292` y `:2610` (se crea como «Mora elevada»), `:909` y `:911` (la bandeja suma) | Nada: la ayuda no la tapa. |
+
+Corregido en esta tanda, porque los recorridos señalaban otra cosa:
+
+- En una lista, un paso «Tocá…» señalaba la primera fila aunque no estuviera en el estado que pedía el recorrido. Ahora resalta la lista, marca con un borde punteado las filas que se pueden tocar y dice «Si hay varias, elegí la que necesitás». Si lo elegido no sirve, el aviso lo dice y propone volver atrás y probar con otro de la lista (`wwwroot/js/erp-recorrido.js`).
+- Lo que está dentro de un bloque plegado (`<details>` cerrado), como el motivo de «Anular anticipo», se daba por visible y el recorrido señalaba un formulario cerrado. Ahora espera a que el usuario abra el bloque.
+- En Mercado Libre, la pestaña «Configuración» tenía el ancla de «Conexión» (`Views/MercadoLibre1/_MercadoLibre1Layout.cshtml`).
+
 Cuando uno amplía un U-nn de esta lista, lo dice. Los que se confirman o descartan en la QA de cada tanda se anotan en la bitácora.
 
 ## Errores de la ayuda
