@@ -97,7 +97,9 @@ HTML, CSS y JavaScript de cliente: consultar primero `modern-web-guidance` y ada
 
 ## Ejecución paralela
 
-Solo con independencia real. Un coordinador y **hasta tres ejecutores**, cada uno único escritor de su worktree. Antes de lanzarlos, el coordinador escribe por tarea esta ficha:
+**Siempre que se pueda, en paralelo** (pedido del propietario, 2026-12-30). Si hay trabajo independiente, se reparte entre ejecutores en lugar de hacerlo en serie. Cuando un ejecutor termina y queda otra tarea independiente, se lo reutiliza o se levanta otro para esa tarea, sin esperar al cierre de la tanda. Lo mismo con las corridas largas de prueba: varios procesos a la vez contra la misma instancia, cada uno con su parte.
+
+Solo con independencia real. Un coordinador y **hasta tres ejecutores** a la vez, cada uno único escritor de su worktree. Antes de lanzarlos, el coordinador escribe por tarea esta ficha:
 
 | Campo | Contenido |
 |---|---|

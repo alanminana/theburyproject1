@@ -12,7 +12,8 @@
  *                                                  (la pantalla de inicio se abre ya filtrada: el runner no escribe en el buscador, así
  *                                                  que la primera fila tiene que ser la del estado que el recorrido necesita)
  *
- * Informe por ancho en qa-evidence/ayuda/recorridos-<ancho>.json.
+ * Informe por ancho en qa-evidence/ayuda/recorridos-<ancho>.json ($env:RECORRIDOS_INFORME = "a" lo deja en recorridos-<ancho>-a.json, para
+ * correr varios procesos a la vez contra la misma instancia, cada uno con su parte de RECORRIDOS y con --no-deps).
  */
 const { test, expect } = require('playwright/test');
 const fs = require('fs');
@@ -173,7 +174,9 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
         });
     }
 
-    const salida = path.join(RAIZ, 'qa-evidence', 'ayuda', `recorridos-${page.viewportSize()?.width}.json`);
+    // RECORRIDOS_INFORME separa el informe de cada proceso cuando se corren varios a la vez.
+    const sufijo = process.env.RECORRIDOS_INFORME ? `-${process.env.RECORRIDOS_INFORME.replace(/[^a-z0-9-]/gi, '')}` : '';
+    const salida = path.join(RAIZ, 'qa-evidence', 'ayuda', `recorridos-${page.viewportSize()?.width}${sufijo}.json`);
     fs.mkdirSync(path.dirname(salida), { recursive: true });
     fs.writeFileSync(salida, JSON.stringify(informe, null, 2) + '\n');
     const malos = informe.filter((x) => x.estado !== 'completo');
