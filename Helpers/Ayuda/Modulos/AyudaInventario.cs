@@ -17,6 +17,7 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PermisoAyuda MovimientosCrear = new("movimientos", "create");
         private static readonly PermisoAyuda AlertasVer = new("stock", "viewalerts");
         private static readonly PermisoAyuda StockAjustar = new("stock", "adjust");
+        private static readonly PermisoAyuda ComprasVer = new("ordenescompra", "view");
         private static readonly PermisoAyuda ComprasCrear = new("ordenescompra", "create");
         private static readonly PermisoAyuda CategoriasCrear = new("categorias", "create");
         private static readonly PermisoAyuda CategoriasEditar = new("categorias", "update");
@@ -179,7 +180,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-ajuste-registrar"), "Registrar",
                         "Tocá «Registrar ajuste», revisá el resumen y confirmá con «Registrar movimiento». El recorrido termina acá: lo registrás vos.")
                 ],
-                PermisosTarea: [MovimientosCrear]),
+                PermisosTarea: [MovimientosVer, MovimientosCrear]),
             // Empieza en el listado de listas y sigue en la pantalla de alta. Termina en «Crear lista», sin tocarlo.
             new("inventario-crear-lista", "Crear una lista de precios", Introduccion, ListaPrecioIndex, [PreciosVer],
                 ["Views/ListaPrecio/Index_tw.cshtml", "Views/ListaPrecio/Form_tw.cshtml"],
@@ -288,7 +289,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-producto-guardar"), "Guardar",
                         "Tocá «Guardar cambios». El cambio queda en «Cambios de precio» del producto. El recorrido termina acá: guardás vos.")
                 ],
-                PermisosTarea: [PreciosAplicar]),
+                PermisosTarea: [ProductosEditar, PreciosAplicar]),
             new("inventario-revertir-precio", "Volver al precio anterior", Introduccion, CatalogoIndex, [ProductosVer],
                 ["Views/Catalogo/_Productos.cshtml", "Views/Catalogo/_ProductoFila.cshtml", "Views/Catalogo/_ProductoVer.cshtml"],
                 [
@@ -431,7 +432,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-ajuste-registrar"), "Registrar",
                         "Tocá «Registrar ajuste» y confirmá con «Registrar movimiento». El recorrido termina acá: lo registrás vos.")
                 ],
-                PermisosTarea: [MovimientosCrear]),
+                PermisosTarea: [MovimientosVer, MovimientosCrear]),
             new("inventario-alerta-resolver", "Resolver una alerta", Introduccion, AlertaStockIndex, [AlertasVer], VistasAlertas,
                 [
                     AlertasPendientes,
@@ -447,7 +448,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("inventario-alerta-compra"), "Generar orden de compra",
                         "Tocá «Generar orden de compra»: se abre una orden nueva con el producto. Si la alerta dice «Reponer», es cuánto conviene pedir. El recorrido termina acá.")
                 ],
-                PermisosTarea: [ComprasCrear]),
+                PermisosTarea: [ComprasVer, ComprasCrear]),
             new("inventario-alerta-en-proceso", "Marcar una alerta en proceso", Introduccion, AlertaStockIndex, [AlertasVer], VistasAlertas,
                 [
                     AlertasPendientes,
