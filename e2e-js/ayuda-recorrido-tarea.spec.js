@@ -144,7 +144,9 @@ test('las vistas cumplen el contrato que usan erp-recorrido.js y erp-ayuda.js', 
     }
     const dialogo = fs.readFileSync(archivo('Views/Ayuda/_DialogoGuias.cshtml'), 'utf8');
     for (const contrato of ['data-ayuda-lista', 'data-ayuda-abrir-guia', 'aria-controls="@(Model.Id)-guia-@guia.Clave"', 'data-ayuda-volver',
-        'class="ayuda-tarea"', 'ayuda-tarea__titulo', 'tabindex="-1"', 'data-erp-recorrido-iniciar="@guia.Recorrido"', 'Mostrame cómo hacerlo']) {
+        'class="ayuda-tarea"', 'ayuda-tarea__titulo', 'tabindex="-1"', 'data-erp-recorrido-iniciar="@recorridos[0]"', 'Mostrame cómo hacerlo',
+        // Una guía con varios recorridos: un botón por recorrido, con su título.
+        'data-erp-recorrido-iniciar="@clave"', 'lp-mostrame__lista']) {
         expect(dialogo, contrato).toContain(contrato);
     }
     const seguridad = fs.readFileSync(archivo('wwwroot/js/seguridad-module.js'), 'utf8');
