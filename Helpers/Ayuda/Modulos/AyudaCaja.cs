@@ -104,9 +104,11 @@ namespace TheBuryProject.Helpers.Ayuda
                 [
                     new(Ancla("cerrar"), "Empezá el cierre",
                         "Tocá «Cerrar caja» en la tarjeta de tu caja. Todavía no se cierra nada: primero se cuenta.", AccionPaso.Tocar),
-                    new("#monto-esperado", "Lo que debería haber", "Es el efectivo que el sistema espera encontrar en la caja.", Pantalla: Cerrar),
                     new(Ancla("cerrar-contado"), "Lo que contaste",
-                        "Contá el efectivo y escribí el total. Si preferís contar billete por billete, abrí «Contar por denominación» y tocá «Usar como efectivo contado».",
+                        "Arriba, «Caja física esperada» es lo que debería haber. Contá el efectivo y escribí el total acá.",
+                        AccionPaso.Completar, Pantalla: Cerrar),
+                    new("[data-cierre-conteo]", "Contar billete por billete",
+                        "Si preferís, abrí «Contar por denominación», cargá cuántos billetes hay de cada uno y tocá «Usar como efectivo contado».",
                         AccionPaso.Completar, Pantalla: Cerrar),
                     new("#result", "La diferencia",
                         "Acá ves si está «Exacto» o si hay «Sobrante» o «Faltante». Si hay diferencia, aparece «Justificación de la diferencia» y tenés que escribir el motivo.",

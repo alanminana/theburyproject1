@@ -38,7 +38,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-ayuda-ancla=\"inicio-accesos\"]", "Accesos rápidos",
                         "Botones para ir directo a lo que más se usa. Ves solo los que tu rol puede abrir."),
                     new("[data-ayuda-ancla=\"inicio-indicadores\"]", "Los números del mes",
-                        "Lo vencido, lo vendido y lo cobrado en el mes, y cuántos productos hay que reponer. Tocá uno para ver el detalle."),
+                        "Lo vencido, lo vendido y lo cobrado en el mes, y cuántos productos hay que reponer. Cada tarjeta lleva a su detalle."),
                     new("#cuotas-por-cobrar", "Cuotas por cobrar",
                         "Las cuotas vencidas y las que vencen en los próximos 7 días. Cambiás de lista con las pestañas."),
                     new("#alertas-stock", "Alertas de stock",
