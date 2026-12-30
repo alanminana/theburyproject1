@@ -109,7 +109,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Probar conexión»: le pregunta a Mercado Libre si la cuenta sigue autorizada y anota el resultado. El recorrido termina acá: la probás vos.",
                         Pantalla: Conexion)
                 ],
-                PermisosTarea: [MlConectar]),
+                PermisosTarea: [MlConectar],
+                Requisito: new("una cuenta de Mercado Libre conectada", "mercadolibre-conectar")),
             new("mercadolibre-importar-publicaciones", "Traer las publicaciones de la cuenta", Introduccion, Panel, [MlVer], VistasConexion,
                 [
                     IrAConexion,
@@ -118,7 +119,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Importar publicaciones»: trae de Mercado Libre las publicaciones de la cuenta. Después las vinculás con sus productos. El recorrido termina acá: las traés vos.",
                         Pantalla: Conexion)
                 ],
-                PermisosTarea: [MlSync]),
+                PermisosTarea: [MlSync],
+                Requisito: new("una cuenta de Mercado Libre conectada", "mercadolibre-conectar")),
             new("mercadolibre-desconectar", "Desconectar la cuenta", Introduccion, Panel, [MlVer], VistasConexion,
                 [
                     IrAConexion,
@@ -127,7 +129,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Desconectar» y confirmá: el sistema deja de usar la cuenta. Para volver a usarla hay que conectarla de nuevo. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: Conexion)
                 ],
-                PermisosTarea: [MlConectar]),
+                PermisosTarea: [MlConectar],
+                Requisito: new("una cuenta de Mercado Libre conectada", "mercadolibre-conectar")),
 
             // Publicaciones
             new("mercadolibre-sincronizar", "Sincronizar el stock y el precio", Introduccion, Publicaciones, [MlVer],
@@ -153,7 +156,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Si el sistema sugiere un producto, revisá que sea el mismo; si no, buscalo y elegilo. Después tocá «Vincular». El recorrido termina acá: lo vinculás vos.",
                         AccionPaso.Completar)
                 ],
-                PermisosTarea: [MlVincular]),
+                PermisosTarea: [MlVincular],
+                Requisito: new("una publicación sin vincular", "mercadolibre-importar-publicaciones")),
             new("mercadolibre-crear-producto", "Crear el producto de una publicación", Introduccion, Publicaciones, [MlVer],
                 [Vistas + "Listings.cshtml", Vistas + "ListingCrearProducto.cshtml"],
                 [
@@ -168,7 +172,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Crear producto y vincular»: crea el producto y lo deja vinculado con la publicación. El recorrido termina acá: lo creás vos.",
                         Pantalla: CrearProducto)
                 ],
-                PermisosTarea: [MlVincular]),
+                PermisosTarea: [MlVincular],
+                Requisito: new("una publicación sin vincular", "mercadolibre-importar-publicaciones")),
             new("mercadolibre-desvincular", "Desvincular una publicación", Introduccion, Publicaciones, [MlVer],
                 [Vistas + "Listings.cshtml"],
                 [
@@ -176,7 +181,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("desvincular"), "Desvincular",
                         "Tocá «Desvincular producto» en la fila de la publicación y confirmá: queda sin producto y no se sincroniza hasta que la vincules de nuevo. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [MlVincular]),
+                PermisosTarea: [MlVincular],
+                Requisito: new("una publicación vinculada con su producto", "mercadolibre-vincular")),
             new("mercadolibre-pausar", "Pausar o reactivar una publicación", Introduccion, Publicaciones, [MlVer], VistasPublicaciones,
                 [
                     AbrirPublicacion,
@@ -184,7 +190,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "«Pausar publicación» deja de ofrecerla por un tiempo y «Reactivar publicación» la vuelve a ofrecer. El recorrido termina acá: lo decidís vos.",
                         Pantalla: Publicacion)
                 ],
-                PermisosTarea: [MlSync]),
+                PermisosTarea: [MlSync],
+                Requisito: new("una publicación de Mercado Libre que no esté finalizada", "mercadolibre-importar-publicaciones")),
             new("mercadolibre-editar-publicacion", "Cambiar el título, el precio o el stock", Introduccion, Publicaciones, [MlVer],
                 VistasPublicaciones,
                 [
@@ -194,7 +201,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Cambiá el título, el precio, el stock o el código del vendedor y tocá «Guardar cambios». El recorrido termina acá: guardás vos.",
                         AccionPaso.Completar, Pantalla: Publicacion)
                 ],
-                PermisosTarea: [MlSync]),
+                PermisosTarea: [MlSync],
+                Requisito: new("al menos una publicación traída de Mercado Libre", "mercadolibre-importar-publicaciones")),
             new("mercadolibre-finalizar", "Finalizar una publicación", Introduccion, Publicaciones, [MlVer], VistasPublicaciones,
                 [
                     AbrirPublicacion,
@@ -202,7 +210,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "«Finalizar (irreversible)» cierra la publicación en Mercado Libre y no se puede volver a activar. Si solo querés dejar de venderla un tiempo, pausala. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: Publicacion)
                 ],
-                PermisosTarea: [MlSync]),
+                PermisosTarea: [MlSync],
+                Requisito: new("una publicación de Mercado Libre que no esté finalizada", "mercadolibre-importar-publicaciones")),
             new("mercadolibre-aplicar-fotos", "Cambiar las fotos de una publicación", Introduccion, Publicaciones, [MlVer], VistasPublicaciones,
                 [
                     AbrirPublicacion,
@@ -211,7 +220,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Escribí la dirección de cada foto, una por línea, y tocá «Aplicar fotos». El recorrido termina acá: las aplicás vos.",
                         AccionPaso.Completar, Pantalla: Publicacion)
                 ],
-                PermisosTarea: [MlSync]),
+                PermisosTarea: [MlSync],
+                Requisito: new("al menos una publicación traída de Mercado Libre", "mercadolibre-importar-publicaciones")),
 
             // Borradores
             new("mercadolibre-crear-borrador", "Crear un borrador", Introduccion, Borradores, [MlVer], VistasBorradores,
@@ -232,7 +242,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Después, «Validar» revisa si a Mercado Libre le falta algo y «Simular publicación» la prueba sin enviarla. El recorrido termina acá: lo hacés vos.",
                         Opcional: true, Pantalla: Borrador)
                 ],
-                PermisosTarea: [MlSync]),
+                PermisosTarea: [MlSync],
+                Requisito: new("al menos un borrador de publicación", "mercadolibre-crear-borrador")),
             new("mercadolibre-descartar-borrador", "Descartar un borrador", Introduccion, Borradores, [MlVer], VistasBorradores,
                 [
                     AbrirBorrador,
@@ -240,7 +251,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Descartar» y confirmá. Si no se publicó en Mercado Libre, solo se oculta en el sistema. El recorrido termina acá: lo confirmás vos.",
                         Opcional: true, Pantalla: Borrador)
                 ],
-                PermisosTarea: [MlSync]),
+                PermisosTarea: [MlSync],
+                Requisito: new("al menos un borrador de publicación", "mercadolibre-crear-borrador")),
 
             // Órdenes
             new("mercadolibre-importar-ordenes", "Traer las órdenes recientes", Introduccion, Ordenes, [MlVer, MlOrdenes], VistasOrdenes,
@@ -265,7 +277,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("orden-acciones"), "Crear la venta",
                         "Con todo vinculado, «Crear venta» crea la venta y descuenta stock real del sistema, también en simulación. El recorrido termina acá: lo decidís vos.",
                         Opcional: true, Pantalla: Orden)
-                ]),
+                ],
+                Requisito: new("una orden de Mercado Libre pendiente", "mercadolibre-importar-ordenes")),
             new("mercadolibre-orden-ignorar", "Ignorar una orden", Introduccion, Ordenes, [MlVer, MlOrdenes], VistasOrdenes,
                 [
                     new(Ancla("ordenes-pendientes"), "Las pendientes", "Tocá «Pendientes».", AccionPaso.Tocar, Navega: true),
@@ -273,14 +286,16 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("orden-ignorar"), "Ignorar",
                         "Si la orden no se tiene que atender desde el sistema, tocá «Ignorar» y confirmá: sale de las pendientes sin crear la venta. El recorrido termina acá: lo confirmás vos.",
                         Opcional: true, Pantalla: Orden)
-                ]),
+                ],
+                Requisito: new("una orden de Mercado Libre pendiente", "mercadolibre-importar-ordenes")),
             new("mercadolibre-orden-envio", "Actualizar el envío de una orden", Introduccion, Ordenes, [MlVer, MlOrdenes], VistasOrdenes,
                 [
                     AbrirOrden,
                     new(Ancla("orden-envio"), "El envío",
                         "Acá ves cómo va el envío. Tocá «Actualizar envío» para traer el último estado de Mercado Libre. El recorrido termina acá: lo actualizás vos.",
                         Pantalla: Orden)
-                ]),
+                ],
+                Requisito: new("al menos una orden de Mercado Libre", "mercadolibre-importar-ordenes")),
             new("mercadolibre-orden-registrar-caja", "Registrar en caja lo acreditado", Introduccion, Ordenes, [MlVer, MlOrdenes], VistasOrdenes,
                 [
                     new(Ancla("ordenes-con-venta"), "Con venta", "Tocá «Con venta»: son las órdenes que ya tienen su venta.", AccionPaso.Tocar,
@@ -289,7 +304,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("orden-venta"), "Lo acreditado",
                         "Cuando Mercado Libre acredite la plata, escribí el «Neto real acreditado» y tocá «Registrar en caja». El recorrido termina acá: lo registrás vos.",
                         AccionPaso.Completar, Pantalla: Orden)
-                ]),
+                ],
+                Requisito: new("una orden de Mercado Libre con su venta creada", "mercadolibre-orden-a-venta")),
             new("mercadolibre-orden-devolucion", "Resolver una devolución", Introduccion, Ordenes, [MlVer, MlOrdenes], VistasOrdenes,
                 [
                     new(Ancla("ordenes-devoluciones"), "Devoluciones", "Tocá «Devoluciones».", AccionPaso.Tocar, Navega: true),
@@ -297,7 +313,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("orden-devolucion"), "Resolver",
                         "Elegí la «Decisión de devolución» y tocá «Resolver». El recorrido termina acá: lo resolvés vos.",
                         AccionPaso.Completar, Pantalla: Orden)
-                ]),
+                ],
+                Requisito: new("una orden de Mercado Libre con una devolución por revisar")),
 
             // Atención
             new("mercadolibre-responder-pregunta", "Responder una pregunta", Introduccion, Preguntas, [MlVer, MlOrdenes],
@@ -309,7 +326,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("pregunta-enviar"), "Enviar",
                         "En simulación, «Simular respuesta» la guarda sin mandarla; en modo real, «Responder en ML» la publica. El recorrido termina acá: la mandás vos.",
                         Pantalla: Pregunta)
-                ]),
+                ],
+                Requisito: new("una pregunta sin responder")),
             new("mercadolibre-responder-mensaje", "Responder un mensaje", Introduccion, Mensajes, [MlVer, MlOrdenes],
                 [Vistas + "Mensajes.cshtml", Vistas + "Orden.cshtml"],
                 [
@@ -318,7 +336,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("orden-mensaje"), "Tu respuesta",
                         "Escribí la respuesta. En simulación, «Simular respuesta» la guarda sin mandarla; en modo real, «Responder en ML» la manda. El recorrido termina acá: la mandás vos.",
                         AccionPaso.Completar, Pantalla: Orden)
-                ]),
+                ],
+                Requisito: new("un mensaje de un comprador de Mercado Libre")),
 
             // Aumentos
             new("mercadolibre-simular-aumento", "Simular un aumento de precios", Introduccion, Aumentos, [MlVer, MlSync],
@@ -343,21 +362,24 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("aumento-aplicar"), "Aplicar",
                         "Revisá los precios nuevos y tocá «Aplicar»: los manda a las publicaciones. En modo real, además marcás «Envío REAL». El recorrido termina acá: lo aplicás vos.",
                         Pantalla: Aumento)
-                ]),
+                ],
+                Requisito: new("un lote de precios en «Preview» (simulado)", "mercadolibre-simular-aumento")),
             new("mercadolibre-aumento-cancelar", "Cancelar un lote de precios", Introduccion, Aumentos, [MlVer, MlSync], VistasAumentos,
                 [
                     AbrirLote,
                     new(Ancla("aumento-cancelar"), "Cancelar",
                         "Si no lo vas a aplicar, tocá «Cancelar» y confirmá: el lote queda cancelado sin cambiar ningún precio. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: Aumento)
-                ]),
+                ],
+                Requisito: new("un lote de precios en «Preview» (simulado)", "mercadolibre-simular-aumento")),
             new("mercadolibre-aumento-revertir", "Revertir un lote aplicado", Introduccion, Aumentos, [MlVer, MlSync], VistasAumentos,
                 [
                     AbrirLote,
                     new(Ancla("aumento-revertir"), "Revertir",
                         "Escribí el «Motivo del rollback» y tocá «Revertir»: vuelve a publicar los precios de antes del lote. En modo real, marcá «REAL». El recorrido termina acá: lo confirmás vos.",
                         AccionPaso.Completar, Pantalla: Aumento)
-                ]),
+                ],
+                Requisito: new("un lote de precios Aplicado", "mercadolibre-aumento-aplicar")),
 
             // Configuración
             new("mercadolibre-guardar-configuracion", "Configurar el canal", Introduccion, Configuracion, [MlVer, MlConfig], VistasConfiguracion,
@@ -402,7 +424,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#ml-volver-motivo", "El motivo", "Escribí por qué volvés a simulación.", AccionPaso.Completar),
                     new("[data-ml-volver]", "Volver",
                         "Tocá «Volver a simulación» y confirmá. Lo que ya se envió a Mercado Libre no se deshace. El recorrido termina acá: lo confirmás vos.")
-                ])
+                ],
+                Requisito: new("el modo real activado en Mercado Libre", "mercadolibre-activar-modo-real"))
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =

@@ -149,7 +149,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "«Resumen», «Crédito», «Documentación» y «Datos» ordenan el resto de la ficha. Tocá la que necesites y seguí con «Siguiente».",
                         AccionPaso.Completar, Pantalla: ClienteDetails),
                     new("[data-action=\"print\"]", "Imprimir", "«Imprimir» saca la ficha en papel. El recorrido termina acá.", Pantalla: ClienteDetails)
-                ]),
+                ],
+                Requisito: new("al menos un cliente cargado", "clientes-alta")),
             new("clientes-modificar", "Modificar los datos de un cliente", Introduccion, ClienteIndex, [ClientesVer],
                 ["Views/Cliente/Index_tw.cshtml", "Views/Cliente/_ClientesResultados.cshtml", "Views/Cliente/_ClienteFormPartial.cshtml",
                  "Views/Cliente/_ClienteFormCampos.cshtml"],
@@ -162,7 +163,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("guardar-cambios"), "Guardar",
                         "Cuando termines, tocá «Guardar cambios». El recorrido termina acá: guardás vos.")
                 ],
-                PermisosTarea: [ClientesEditar]),
+                PermisosTarea: [ClientesEditar],
+                Requisito: new("al menos un cliente cargado", "clientes-alta")),
             new("clientes-recalcular-aptitud", "Recalcular la aptitud", Introduccion, ClienteIndex, [ClientesVer], VistasFicha,
                 [
                     BuscarCliente,
@@ -173,7 +175,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Después de cargar un documento o corregir un dato, tocá «Recalcular aptitud». El recorrido termina acá: recalculás vos.",
                         Pantalla: ClienteDetails)
                 ],
-                PermisosTarea: [ClientesEditar]),
+                PermisosTarea: [ClientesEditar],
+                Requisito: new("un cliente con algo para revisar en su aptitud", "clientes-alta")),
             new("clientes-actualizar-bcra", "Actualizar la situación BCRA", Introduccion, ClienteIndex, [ClientesVer], VistasFicha,
                 [
                     BuscarCliente,
@@ -184,7 +187,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Actualizar BCRA» para consultarla de nuevo. Aparece solo si el cliente tiene el CUIL cargado. El recorrido termina acá: consultás vos.",
                         Pantalla: ClienteDetails)
                 ],
-                PermisosTarea: [ClientesBcra]),
+                PermisosTarea: [ClientesBcra],
+                Requisito: new("un cliente con el CUIL cargado", "clientes-alta")),
             new("clientes-puntaje-manual", "Asignar un puntaje manual", Introduccion, ClienteIndex, [ClientesVer], VistasFicha,
                 [
                     BuscarCliente,
@@ -200,7 +204,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Guardar puntaje». Reemplaza al cálculo automático hasta que lo quites. El recorrido termina acá: guardás vos.",
                         Pantalla: ClienteDetails)
                 ],
-                PermisosTarea: [ClientesLimites]),
+                PermisosTarea: [ClientesLimites],
+                Requisito: new("al menos un cliente cargado", "clientes-alta")),
             new("clientes-asignar-garante", "Asignar un garante", Introduccion, ClienteIndex, [ClientesVer], VistasFicha,
                 [
                     BuscarCliente,
@@ -215,7 +220,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#garanteConfirmar", "Confirmar",
                         "Tocá «Confirmar»: se habilita cuando elegiste a alguien. El recorrido termina acá: confirmás vos.", Pantalla: ClienteDetails)
                 ],
-                PermisosTarea: [ClientesEditar]),
+                PermisosTarea: [ClientesEditar],
+                Requisito: new("al menos dos clientes cargados, el cliente y su garante", "clientes-alta")),
             new("clientes-limites-puntaje", "Cambiar los límites por puntaje", Introduccion, ClienteIndex, [ClientesVer],
                 [.. VistasListado, "Views/Cliente/_LimitesPorPuntajeModal_tw.cshtml"],
                 [
@@ -241,7 +247,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         AccionPaso.Completar, Pantalla: ClienteDetails),
                     new("#refGuardar", "Guardar", "Tocá «Guardar». El recorrido termina acá: guardás vos.", Pantalla: ClienteDetails)
                 ],
-                PermisosTarea: [ClientesEditar]),
+                PermisosTarea: [ClientesEditar],
+                Requisito: new("al menos un cliente cargado", "clientes-alta")),
             new("clientes-referencia-verificar", "Registrar la verificación de una referencia", Introduccion, ClienteIndex, [ClientesVer],
                 [.. VistasFicha, "Views/ClienteReferencia/_ClienteReferenciasLista.cshtml"],
                 [
@@ -257,7 +264,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#refVerifObs", "Observaciones", "Anotá lo que pasó en el llamado.", AccionPaso.Completar, Pantalla: ClienteDetails),
                     new("#refVerifGuardar", "Guardar", "Tocá «Guardar». El recorrido termina acá: guardás vos.", Pantalla: ClienteDetails)
                 ],
-                PermisosTarea: [ClientesEditar]),
+                PermisosTarea: [ClientesEditar],
+                Requisito: new("un cliente con una referencia cargada", "clientes-referencia-agregar")),
             new("clientes-referencia-baja", "Dar de baja una referencia", Introduccion, ClienteIndex, [ClientesVer],
                 [.. VistasFicha, "Views/ClienteReferencia/_ClienteReferenciasLista.cshtml"],
                 [
@@ -271,7 +279,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Dar de baja» para sacarla de la ficha. No se deshace desde la pantalla, aunque el registro se conserva. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: ClienteDetails)
                 ],
-                PermisosTarea: [ClientesEditar]),
+                PermisosTarea: [ClientesEditar],
+                Requisito: new("un cliente con una referencia cargada", "clientes-referencia-agregar")),
             new("clientes-marcados-exportar", "Exportar los clientes marcados", Introduccion, ClienteIndex, [ClientesVer], VistasListado,
                 [
                     MarcarCliente,
@@ -280,7 +289,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("marcados-exportar"), "Exportar",
                         "Tocá «Excel» o «CSV» para bajar los clientes marcados en una planilla. El recorrido termina acá.")
                 ],
-                PermisosTarea: [ClientesExportar]),
+                PermisosTarea: [ClientesExportar],
+                Requisito: new("al menos un cliente cargado", "clientes-alta")),
             new("clientes-marcados-desactivar", "Desactivar los clientes marcados", Introduccion, ClienteIndex, [ClientesVer], VistasListado,
                 [
                     MarcarCliente,
@@ -289,7 +299,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-cliente-marcados-accion=\"desactivar\"]", "Desactivar",
                         "Tocá «Desactivar» y confirmá. Dejan de verse en el listado y no se les puede vender; se reactivan cuando quieras. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [ClientesEditar]),
+                PermisosTarea: [ClientesEditar],
+                Requisito: new("al menos un cliente cargado", "clientes-alta")),
             // Los inactivos se ven eligiéndolos en «Más filtros», que se aplica con un botón: durante el recorrido no se envía nada, así que el
             // último paso señala la barra (con inactivos marcados, ahí aparece «Reactivar»).
             new("clientes-marcados-reactivar", "Reactivar los clientes marcados", Introduccion, ClienteIndex, [ClientesVer], VistasListado,
@@ -300,14 +311,16 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-cliente-marcados]", "Reactivar",
                         "Con clientes inactivos marcados, en la barra aparece «Reactivar». Tocalo y confirmá: vuelven a verse y se les puede vender. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [ClientesEditar]),
+                PermisosTarea: [ClientesEditar],
+                Requisito: new("al menos un cliente inactivo", "clientes-marcados-desactivar")),
             // La barra de marcados aparece con exportar, modificar o dar de baja (uno u otro): sin permisos de tarea, los pone el coordinador.
             new("clientes-marcados-quitar", "Quitar las marcas", Introduccion, ClienteIndex, [ClientesVer], VistasListado,
                 [
                     MarcarCliente,
                     new("[data-cliente-marcados-quitar]", "Quitar marcas",
                         "Si te equivocaste, «Quitar marcas» desmarca a todos. No cambia nada de los clientes. El recorrido termina acá.")
-                ]),
+                ],
+                Requisito: new("al menos un cliente cargado", "clientes-alta")),
             new("clientes-marcados-baja", "Dar de baja los clientes marcados", Introduccion, ClienteIndex, [ClientesVer], VistasListado,
                 [
                     MarcarCliente,
@@ -316,7 +329,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-cliente-marcados-accion=\"baja\"]", "Dar de baja",
                         "Tocá «Dar de baja» y confirmá. No se puede deshacer: dejan de aparecer, también entre los inactivos, y se conserva su historial. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [ClientesEliminar]),
+                PermisosTarea: [ClientesEliminar],
+                Requisito: new("al menos un cliente cargado", "clientes-alta")),
             new("clientes-baja", "Dar de baja un cliente", Introduccion, ClienteIndex, [ClientesVer],
                 [.. VistasListado, "Views/Cliente/Delete_tw.cshtml"],
                 [
@@ -333,7 +347,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Dar de baja al cliente». No se puede deshacer: deja de aparecer en el listado, también entre los inactivos. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: ClienteDelete)
                 ],
-                PermisosTarea: [ClientesEliminar]),
+                PermisosTarea: [ClientesEliminar],
+                Requisito: new("al menos un cliente cargado", "clientes-alta")),
 
             // ── Créditos ──
             new("clientes-creditos-consultar", "Consultar la cartera de créditos", Introduccion, CreditoIndex, [CreditosVer], VistasCredito,
@@ -348,7 +363,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-credito-credit-toggle]", "Sus cuotas", "Tocá un crédito para ver sus cuotas.", AccionPaso.Tocar),
                     new(Ancla("credito-detalle"), "El detalle",
                         "«Ver detalle del crédito» abre el crédito completo, con el plan de cuotas y «Imprimir». El recorrido termina acá.")
-                ]),
+                ],
+                Requisito: new("al menos una venta con crédito personal ya confirmada", "venta-credito")),
             new("clientes-pagar-cuota", "Pagar una cuota", Introduccion, CreditoIndex, [CreditosVer],
                 [.. VistasCredito, "Views/Credito/PagarCuota_tw.cshtml"],
                 [
@@ -365,7 +381,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Cuando esté todo, tocá «Confirmar pago». Hace falta una caja abierta y el pago entra en ella. El recorrido termina acá: confirmás vos.",
                         Pantalla: PagarCuota)
                 ],
-                PermisosTarea: [CuotasPagar]),
+                PermisosTarea: [CuotasPagar],
+                Requisito: new("un cliente con un crédito con cuotas por pagar", "venta-credito")),
             new("clientes-adelantar-cuota", "Adelantar una cuota", Introduccion, CreditoIndex, [CreditosVer],
                 [.. VistasCredito, "Views/Credito/AdelantarCuota_tw.cshtml"],
                 [
@@ -379,7 +396,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Revisá la vista previa y tocá «Registrar adelanto». Hace falta una caja abierta. El recorrido termina acá: registrás vos.",
                         Pantalla: AdelantarCuota)
                 ],
-                PermisosTarea: [CuotasPagar]),
+                PermisosTarea: [CuotasPagar],
+                Requisito: new("un cliente con un crédito con cuotas por pagar", "venta-credito")),
             new("clientes-pagar-varias-cuotas", "Pagar varias cuotas juntas", Introduccion, CreditoIndex, [CreditosVer], VistasCredito,
                 [
                     HastaElCredito[0],
@@ -392,7 +410,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-credito-registrar-pago-multiple]", "Registrar",
                         "Tocá «Registrar pago». Hace falta una caja abierta. El recorrido termina acá: registrás vos.")
                 ],
-                PermisosTarea: [CuotasPagar]),
+                PermisosTarea: [CuotasPagar],
+                Requisito: new("un cliente con un crédito con cuotas por pagar", "venta-credito")),
             new("clientes-punitorio-aplicar", "Aplicar un punitorio", Introduccion, CreditoIndex, [CreditosVer],
                 [.. VistasCredito, "Views/Credito/_PunitorioCuotaDetallePartial.cshtml"],
                 [
@@ -404,7 +423,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Revisá el punitorio calculado al día, escribí el «Motivo de la aplicación» y tocá «Confirmar aplicación». El importe definitivo se calcula al confirmar. El recorrido termina acá: confirmás vos.",
                         AccionPaso.Completar, Pantalla: CreditoDetails)
                 ],
-                PermisosTarea: [PunitorioAplicar]),
+                PermisosTarea: [PunitorioAplicar],
+                Requisito: new("un cliente con un crédito con una cuota atrasada")),
             new("clientes-punitorio-anular", "Anular un punitorio", Introduccion, CreditoIndex, [CreditosVer],
                 [.. VistasCredito, "Views/Credito/_PunitorioCuotaDetallePartial.cshtml"],
                 [
@@ -416,7 +436,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "En «Anular aplicación», escribí el «Motivo de la anulación» y tocá «Confirmar anulación». La aplicación queda anulada y se conserva en el historial. El recorrido termina acá: confirmás vos.",
                         AccionPaso.Completar, Pantalla: CreditoDetails)
                 ],
-                PermisosTarea: [PunitorioAnular]),
+                PermisosTarea: [PunitorioAnular],
+                Requisito: new("un crédito con un punitorio aplicado", "clientes-punitorio-aplicar")),
             new("clientes-credito-aprobar", "Aprobar un crédito", Introduccion, CreditoIndex, [CreditosVer], VistasCredito,
                 [
                     .. HastaElCredito,
@@ -430,7 +451,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Se genera el plan de cuotas y el crédito pasa a activo. Tocá «Aprobar» para confirmar. El recorrido termina acá: confirmás vos.",
                         Pantalla: CreditoDetails)
                 ],
-                PermisosTarea: [CreditosAprobar]),
+                PermisosTarea: [CreditosAprobar],
+                Requisito: new("un crédito en estado Solicitado")),
             new("clientes-credito-rechazar", "Rechazar un crédito", Introduccion, CreditoIndex, [CreditosVer], VistasCredito,
                 [
                     .. HastaElCredito,
@@ -445,7 +467,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("credito-rechazar-confirmar"), "Confirmar",
                         "Tocá «Rechazar» para confirmar: el crédito queda rechazado. El recorrido termina acá: confirmás vos.", Pantalla: CreditoDetails)
                 ],
-                PermisosTarea: [CreditosAprobar]),
+                PermisosTarea: [CreditosAprobar],
+                Requisito: new("un crédito en estado Solicitado")),
             new("clientes-credito-cancelar", "Cancelar un crédito", Introduccion, CreditoIndex, [CreditosVer], VistasCredito,
                 [
                     .. HastaElCredito,
@@ -457,7 +480,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Confirmar cancelación»: se anulan las cuotas pendientes y no se deshace; el historial se conserva. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: CreditoDetails)
                 ],
-                PermisosTarea: [CreditosAprobar]),
+                PermisosTarea: [CreditosAprobar],
+                Requisito: new("un cliente con un crédito vigente", "venta-credito")),
 
             // ── Cobranza y mora ──
             new("clientes-mora-seguir", "Seguir la mora", Introduccion, MoraIndex, [CobranzasMora, MoraVer],
@@ -496,7 +520,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-mora-accion=\"marcar-leida\"]", "Marcar leída",
                         "Tocá «Marcar leída» en su fila: queda como vista, sin resolverla. El recorrido termina acá: la marcás vos.")
                 ],
-                PermisosTarea: [MoraGestionar]),
+                PermisosTarea: [MoraGestionar],
+                Requisito: new("una alerta de mora sin leer")),
             new("clientes-mora-alerta-resolver", "Resolver una alerta", Introduccion, MoraAlertas, [CobranzasMora, MoraVer],
                 ["Views/Mora/Alertas.cshtml"],
                 [
@@ -506,7 +531,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-mora-accion=\"resolver\"]", "Resolver",
                         "Tocá «Resolver» y confirmá: la alerta deja de estar activa. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [MoraGestionar]),
+                PermisosTarea: [MoraGestionar],
+                Requisito: new("una alerta de mora sin resolver")),
             new("clientes-mora-promesa", "Registrar una promesa de pago", Introduccion, ClientesMora, [CobranzasMora, MoraVer], VistasFichaMora,
                 [
                     new("[data-mora-accion=\"ver-ficha\"]", "Abrí la ficha",
@@ -521,7 +547,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("promesa-guardar"), "Guardar",
                         "Cuando esté todo, tocá «Guardar promesa». El recorrido termina acá: guardás vos.", Pantalla: FichaMora)
                 ],
-                PermisosTarea: [MoraGestionar]),
+                PermisosTarea: [MoraGestionar],
+                Requisito: new("un cliente en mora")),
             new("clientes-mora-contacto", "Registrar un contacto", Introduccion, ClientesMora, [CobranzasMora, MoraVer], VistasFichaMora,
                 [
                     new("[data-mora-accion=\"ver-ficha\"]", "Abrí la ficha",
@@ -537,7 +564,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         Pantalla: FichaMora),
                     new(Ancla("contacto-guardar"), "Guardar", "Tocá «Guardar contacto». El recorrido termina acá: guardás vos.", Pantalla: FichaMora)
                 ],
-                PermisosTarea: [MoraGestionar]),
+                PermisosTarea: [MoraGestionar],
+                Requisito: new("un cliente en mora")),
             new("clientes-mora-acuerdo", "Crear un acuerdo de pago", Introduccion, ClientesMora, [CobranzasMora, MoraVer], VistasFichaMora,
                 [
                     AbrirFichaMora,
@@ -552,7 +580,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("acuerdo-crear"), "Crear",
                         "Tocá «Crear acuerdo». Queda en borrador hasta que lo actives. El recorrido termina acá: lo creás vos.", Pantalla: FichaMora)
                 ],
-                PermisosTarea: [MoraGestionar]),
+                PermisosTarea: [MoraGestionar],
+                Requisito: new("un cliente en mora")),
             new("clientes-mora-acuerdo-activar", "Activar un acuerdo de pago", Introduccion, ClientesMora, [CobranzasMora, MoraVer],
                 VistasFichaMora,
                 [
@@ -562,7 +591,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "En el acuerdo en borrador, tocá «Activar» y confirmá. La deuda queda fijada en el acuerdo y no vuelve a borrador. El recorrido termina acá: lo activás vos.",
                         Pantalla: FichaMora)
                 ],
-                PermisosTarea: [MoraGestionar]),
+                PermisosTarea: [MoraGestionar],
+                Requisito: new("un cliente en mora con un acuerdo de pago en borrador", "clientes-mora-acuerdo")),
             new("clientes-mora-acuerdo-incumplido", "Marcar un acuerdo incumplido", Introduccion, ClientesMora, [CobranzasMora, MoraVer],
                 VistasFichaMora,
                 [
@@ -572,7 +602,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "En el acuerdo activo, escribí el «Motivo», tocá «Marcar incumplido» y confirmá. No se puede reactivar: las cuotas vuelven a cobrarse por el circuito normal. El recorrido termina acá: lo confirmás vos.",
                         AccionPaso.Completar, Pantalla: FichaMora)
                 ],
-                PermisosTarea: [MoraGestionar]),
+                PermisosTarea: [MoraGestionar],
+                Requisito: new("un cliente en mora con un acuerdo de pago activo", "clientes-mora-acuerdo-activar")),
             // Registrar el pago pide gestionar la mora y cobrar cuotas a la vez (FichaCliente: puedeGestionar && puedeCobrar).
             new("clientes-mora-acuerdo-pago", "Registrar un pago del acuerdo", Introduccion, ClientesMora, [CobranzasMora, MoraVer],
                 VistasFichaMora,
@@ -583,7 +614,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "En el acuerdo activo, elegí el «Medio de pago», anotá el «Comprobante» si hay y tocá «Registrar pago». El recorrido termina acá: registrás vos.",
                         AccionPaso.Completar, Pantalla: FichaMora)
                 ],
-                PermisosTarea: [MoraGestionar, CuotasPagar]),
+                PermisosTarea: [MoraGestionar, CuotasPagar],
+                Requisito: new("un cliente en mora con un acuerdo de pago activo", "clientes-mora-acuerdo-activar")),
             new("clientes-mora-acuerdo-cancelar", "Cancelar un acuerdo de pago", Introduccion, ClientesMora, [CobranzasMora, MoraVer],
                 VistasFichaMora,
                 [
@@ -593,7 +625,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Escribí el «Motivo de la cancelación», tocá «Cancelar» y confirmá. No se puede reactivar. El recorrido termina acá: lo confirmás vos.",
                         AccionPaso.Completar, Pantalla: FichaMora)
                 ],
-                PermisosTarea: [MoraGestionar]),
+                PermisosTarea: [MoraGestionar],
+                Requisito: new("un cliente en mora con un acuerdo de pago en borrador o activo", "clientes-mora-acuerdo")),
 
             // ── Documentación ──
             new("clientes-documentos-buscar", "Buscar los documentos de un cliente", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
@@ -603,7 +636,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     VerDocumentos,
                     new(Ancla("documento-ver"), "Ver y descargar",
                         "En cada documento, «Ver» abre su detalle y «Descargar» baja el archivo. El recorrido termina acá.")
-                ]),
+                ],
+                Requisito: new("al menos un documento de cliente subido", "clientes-documentos-subir")),
             new("clientes-documentos-subir", "Subir un documento", Introduccion, DocIndex, [DocsVer],
                 ["Views/DocumentoCliente/Index_tw.cshtml"],
                 [
@@ -627,7 +661,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("documento-verificar"), "Verificar",
                         "Si el documento está bien, tocá «Verificar» (la tilde) y confirmá. El recorrido termina acá: lo verificás vos.")
                 ],
-                PermisosTarea: [DocsVerificar]),
+                PermisosTarea: [DocsVerificar],
+                Requisito: new("un documento de cliente pendiente de verificar", "clientes-documentos-subir")),
             new("clientes-documentos-rechazar", "Rechazar un documento", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
                 [
                     new("#filterForm", "Buscá al cliente",
@@ -639,7 +674,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("documento-rechazar-confirmar"), "Confirmar",
                         "Tocá «Rechazar». El recorrido termina acá: lo rechazás vos.")
                 ],
-                PermisosTarea: [DocsRechazar]),
+                PermisosTarea: [DocsRechazar],
+                Requisito: new("un documento de cliente pendiente o verificado", "clientes-documentos-subir")),
             // El botón pide subir y eliminar a la vez (_DocumentoFila: puedeSubirDocs && puedeEliminarDocs): el anterior se da de baja.
             new("clientes-documentos-reemplazar", "Reemplazar un documento", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
                 [
@@ -653,7 +689,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#btn-submit-upload-modal", "Subir",
                         "Tocá el botón de abajo para subirlo. El anterior queda reemplazado y el nuevo, pendiente de verificar. El recorrido termina acá: subís vos.")
                 ],
-                PermisosTarea: [DocsSubir, DocsEliminar]),
+                PermisosTarea: [DocsSubir, DocsEliminar],
+                Requisito: new("al menos un documento de cliente subido", "clientes-documentos-subir")),
             new("clientes-documentos-eliminar", "Eliminar un documento", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
                 [
                     new("#filterForm", "Buscá al cliente",
@@ -662,7 +699,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("documento-eliminar"), "Eliminar",
                         "Tocá «Eliminar» (el tacho) en el documento y confirmá. No se deshace. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [DocsEliminar]),
+                PermisosTarea: [DocsEliminar],
+                Requisito: new("al menos un documento de cliente subido", "clientes-documentos-subir")),
             // El contrato se prepara desde la venta: el recorrido empieza en el listado de ventas, como los de Ventas.
             new("clientes-datos-contrato", "Completar los datos del cliente para el contrato", Introduccion, VentaIndex, [VentasVer],
                 ["Views/Venta/Index_tw.cshtml", "Views/Venta/_VentaFila.cshtml", "Views/Venta/Details_tw.cshtml",
@@ -684,7 +722,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Completar datos del cliente»: la ficha se abre en otra pestaña. Cargá lo que falta, guardá y volvé acá a «Volver a verificar». El recorrido termina acá.",
                         Pantalla: ContratoPreparar)
                 ],
-                PermisosTarea: [ClientesEditar])
+                PermisosTarea: [ClientesEditar],
+                Requisito: new("una venta con crédito personal con sus cuotas elegidas", "venta-credito"))
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =

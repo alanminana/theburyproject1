@@ -294,7 +294,8 @@
                 <p>Cargá el primero para asociarle productos y armar órdenes de compra.</p>
                 @if (User.TienePermiso("proveedores", "create"))
                 {
-                    <button type="button" data-proveedor-modal-action="open" data-proveedor-modal="create" class="btn-erp-primary">
+                    @* Misma ancla que el botón del listado, que sin proveedores no se dibuja: «Cargar un proveedor» empieza acá. *@
+                    <button type="button" data-ayuda-ancla="proveedores-nuevo" data-proveedor-modal-action="open" data-proveedor-modal="create" class="btn-erp-primary">
                         <span class="material-symbols-outlined" aria-hidden="true">add</span>
                         Nuevo proveedor
                     </button>

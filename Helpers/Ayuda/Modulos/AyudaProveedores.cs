@@ -118,7 +118,8 @@ namespace TheBuryProject.Helpers.Ayuda
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
         [
             new("proveedores-cargar", "Cargar un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
-                ["Views/Proveedor/Index_tw.cshtml", "Views/Proveedor/_ProveedorModales.cshtml", "Views/Proveedor/_ProveedorFormFields.cshtml"],
+                ["Views/Proveedor/Index_tw.cshtml", "Views/Proveedor/_ProveedoresResultados.cshtml", "Views/Proveedor/_ProveedorModales.cshtml",
+                 "Views/Proveedor/_ProveedorFormFields.cshtml"],
                 [
                     new(Ancla("proveedores-nuevo"), "Nuevo proveedor", "Tocá «Nuevo proveedor». Se abre un panel con sus datos.", AccionPaso.Tocar),
                     new(Ancla("proveedores-datos"), "Los datos principales",
@@ -173,7 +174,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Cuando esté todo, tocá «Confirmar recepción». El stock entra en ese momento y no se deshace. El recorrido termina acá: confirmás vos.",
                         Pantalla: OrdenCompraDetails)
                 ],
-                PermisosTarea: [ComprasRecibir]),
+                PermisosTarea: [ComprasRecibir],
+                Requisito: new("una orden de compra Confirmada o En tránsito", "compras-avanzar-estado")),
             new("proveedores-registrar-pago", "Registrar un pago a un proveedor", Introduccion, CuentasIndex, [CuentasVer],
                 ["Views/CuentaPorPagar/Index_tw.cshtml", "Views/CuentaPorPagar/Pagar_tw.cshtml"],
                 [
@@ -196,7 +198,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "«Total del pago» es la suma de lo que le pagás a cada factura. Cuando esté todo, tocá «Registrar pago». El recorrido termina acá: registrás vos.",
                         Pantalla: CuentasPagarPantalla)
                 ],
-                PermisosTarea: [CuentasPagar]),
+                PermisosTarea: [CuentasPagar],
+                Requisito: new("una factura de proveedor con saldo y un origen de fondos en Tesorería", "proveedores-registrar-comprobante")),
 
             // Proveedores: la fila tiene «Ver» y, en «Más», «Editar proveedor» y «Eliminar proveedor».
             new("proveedores-buscar", "Buscar un proveedor y ver su ficha", Introduccion, ProveedorIndex, [ProveedoresVer],
@@ -209,7 +212,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("proveedores-ficha-resumen"), "La ficha",
                         "Arriba, lo que le debés y el «Total en órdenes». Más abajo, sus datos, sus órdenes de compra y los productos que le comprás. El recorrido termina acá.",
                         Pantalla: ProveedorDetails)
-                ]),
+                ],
+                Requisito: new("al menos un proveedor", "proveedores-cargar")),
             new("proveedores-editar", "Cambiar los datos de un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, "Views/Proveedor/_ProveedorModales.cshtml", "Views/Proveedor/_ProveedorFormFields.cshtml"],
                 [
@@ -220,7 +224,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Cambiá lo que haga falta. La «Razón social» y el «CUIT» siguen siendo obligatorios.", AccionPaso.Completar),
                     GuardarProveedor
                 ],
-                PermisosTarea: [ProveedoresEditar]),
+                PermisosTarea: [ProveedoresEditar],
+                Requisito: new("al menos un proveedor", "proveedores-cargar")),
             new("proveedores-desactivar", "Desactivar un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, "Views/Proveedor/_ProveedorModales.cshtml", "Views/Proveedor/_ProveedorFormFields.cshtml"],
                 [
@@ -232,7 +237,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         AccionPaso.Completar),
                     GuardarProveedor
                 ],
-                PermisosTarea: [ProveedoresEditar]),
+                PermisosTarea: [ProveedoresEditar],
+                Requisito: new("al menos un proveedor", "proveedores-cargar")),
             new("proveedores-eliminar", "Eliminar un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas],
                 [
@@ -241,7 +247,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("proveedores-eliminar"), "Eliminar proveedor",
                         "Tocá «Eliminar proveedor» y confirmá. No se puede si tiene órdenes de compra, cheques vigentes o saldo en la cuenta corriente: en ese caso, desactivalo. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [ProveedoresEliminar]),
+                PermisosTarea: [ProveedoresEliminar],
+                Requisito: new("al menos un proveedor", "proveedores-cargar")),
 
             // Órdenes de compra: el número abre la ficha; el cambio de estado está en la fila y lo demás en «Más».
             new("compras-seguir", "Buscar una orden y ver su estado", Introduccion, OrdenCompraIndex, [ComprasVer],
@@ -255,7 +262,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("compras-estado"), "Su estado",
                         "Al lado del número está el estado y, si ya pasó la fecha, «Entrega vencida». Abajo, los productos y cuánto llegó de cada uno. El recorrido termina acá.",
                         Pantalla: OrdenCompraDetails)
-                ]),
+                ],
+                Requisito: new("una orden de compra Enviada, Confirmada o En tránsito", "orden-de-compra")),
             new("compras-avanzar-estado", "Marcar una orden como enviada", Introduccion, OrdenCompraIndex, [ComprasVer],
                 [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila],
                 [
@@ -263,7 +271,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("compras-avanzar"), "El paso siguiente",
                         "Tocá el botón de la fila: «Marcar como enviada» cuando se la mandaste, y en la ficha, «Marcar como confirmada» o «Marcar en tránsito» después. Te pide confirmar. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [ComprasEditar]),
+                PermisosTarea: [ComprasEditar],
+                Requisito: new("una orden de compra en Borrador", "orden-de-compra")),
             new("compras-editar", "Editar una orden de compra", Introduccion, OrdenCompraIndex, [ComprasVer],
                 [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila, "Views/OrdenCompra/Create_tw.cshtml"],
                 [
@@ -277,7 +286,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("compras-guardar"), "Guardar", "Tocá «Guardar cambios». El recorrido termina acá: guardás vos.",
                         Pantalla: OrdenCompraEdit)
                 ],
-                PermisosTarea: [ComprasEditar]),
+                PermisosTarea: [ComprasEditar],
+                Requisito: new("una orden de compra en Borrador", "orden-de-compra")),
             new("compras-cancelar", "Cancelar una orden de compra", Introduccion, OrdenCompraIndex, [ComprasVer],
                 [VistaOrdenes, VistaOrdenFila],
                 [
@@ -286,7 +296,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("compras-cancelar"), "Cancelar orden",
                         "Tocá «Cancelar orden» y confirmá. La orden queda cancelada, como constancia, y no se deshace. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [ComprasCancelar]),
+                PermisosTarea: [ComprasCancelar],
+                Requisito: new("una orden de compra que todavía no se recibió ni se canceló", "orden-de-compra")),
             new("compras-eliminar", "Eliminar una orden en borrador", Introduccion, OrdenCompraIndex, [ComprasVer],
                 [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila, "Views/OrdenCompra/Delete_tw.cshtml"],
                 [
@@ -300,7 +311,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Eliminar la orden». La orden desaparece de los listados y no se deshace. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: OrdenCompraDelete)
                 ],
-                PermisosTarea: [ComprasCancelar]),
+                PermisosTarea: [ComprasCancelar],
+                Requisito: new("una orden de compra en Borrador", "orden-de-compra")),
 
             // Cuentas por pagar. Comprobante y anticipo empiezan en la ficha del proveedor: desde «Nuevo comprobante» del listado hay que elegirlo
             // y tocar «Continuar», que el recorrido no puede enviar.
@@ -320,7 +332,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "El «Total del comprobante» se calcula solo. Tocá «Registrar comprobante». No mueve Caja, stock ni costos. El recorrido termina acá: registrás vos.",
                         Pantalla: CuentasCrear)
                 ],
-                PermisosTarea: [CuentasVer, CuentasComprobantes]),
+                PermisosTarea: [CuentasVer, CuentasComprobantes],
+                Requisito: new("al menos un proveedor", "proveedores-cargar")),
             new("proveedores-registrar-anticipo", "Registrar un anticipo a un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorContexto, "Views/CuentaPorPagar/Anticipar_tw.cshtml"],
                 [
@@ -336,7 +349,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Registrar anticipo». Queda como saldo a favor, para aplicarlo después a sus facturas. El recorrido termina acá: registrás vos.",
                         Pantalla: CuentasAnticipar)
                 ],
-                PermisosTarea: [CuentasVer, CuentasPagar]),
+                PermisosTarea: [CuentasVer, CuentasPagar],
+                Requisito: new("un proveedor y un origen de fondos en Tesorería", "proveedores-cargar")),
             new("proveedores-aplicar-anticipo", "Aplicar un anticipo a facturas", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml",
                  "Views/CuentaPorPagar/AplicarAnticipo_tw.cshtml", VistaImputacion],
@@ -355,7 +369,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "«Aplicás» suma lo que elegiste. Tocá «Aplicar anticipo». El recorrido termina acá: aplicás vos.",
                         Pantalla: CuentasAplicarAnticipo)
                 ],
-                PermisosTarea: [CuentasVer, CuentasPagar]),
+                PermisosTarea: [CuentasVer, CuentasPagar],
+                Requisito: new("un anticipo con saldo sin aplicar y una factura del mismo proveedor con saldo", "proveedores-registrar-anticipo")),
             new("proveedores-aplicar-nota-credito", "Aplicar una nota de crédito a facturas", Introduccion, CuentasIndex, [CuentasVer],
                 [VistaCuentas, "Views/CuentaPorPagar/Detalle_tw.cshtml", "Views/CuentaPorPagar/ImputarNotaCredito_tw.cshtml", VistaImputacion],
                 [
@@ -370,7 +385,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("proveedores-nc-confirmar"), "Aplicar",
                         "Tocá «Aplicar nota de crédito». El recorrido termina acá: aplicás vos.", Pantalla: CuentasImputarNotaCredito)
                 ],
-                PermisosTarea: [CuentasPagar]),
+                PermisosTarea: [CuentasPagar],
+                Requisito: new("una nota de crédito de proveedor con saldo y una factura del mismo proveedor", "proveedores-registrar-comprobante")),
 
             // Anular: el comprobante desde el listado; el pago y el anticipo desde la cuenta corriente del proveedor, que los lista.
             new("proveedores-anular-comprobante", "Anular un comprobante", Introduccion, CuentasIndex, [CuentasVer],
@@ -384,7 +400,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     MotivoAnulacion with { Pantalla = CuentasDetalle },
                     ConfirmarAnulacion with { Pantalla = CuentasDetalle }
                 ],
-                PermisosTarea: [CuentasAnular]),
+                PermisosTarea: [CuentasAnular],
+                Requisito: new("una factura de proveedor vigente, sin pagos aplicados", "proveedores-registrar-comprobante")),
             new("proveedores-anular-pago", "Anular un pago a un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Pago_tw.cshtml", VistaAnular],
                 [
@@ -398,7 +415,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     MotivoAnulacion with { Pantalla = CuentasPago },
                     ConfirmarAnulacion with { Pantalla = CuentasPago }
                 ],
-                PermisosTarea: [CuentasVer, CuentasAnular]),
+                PermisosTarea: [CuentasVer, CuentasAnular],
+                Requisito: new("un pago registrado a un proveedor", "proveedores-registrar-pago")),
             new("proveedores-anular-anticipo", "Anular un anticipo", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml", VistaAnular],
                 [
@@ -413,7 +431,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     MotivoAnulacion with { Pantalla = CuentasAnticipo },
                     ConfirmarAnulacion with { Pantalla = CuentasAnticipo }
                 ],
-                PermisosTarea: [CuentasVer, CuentasAnular]),
+                PermisosTarea: [CuentasVer, CuentasAnular],
+                Requisito: new("un anticipo vigente a un proveedor, sin aplicar a facturas", "proveedores-registrar-anticipo")),
             new("proveedores-anular-aplicacion", "Anular la aplicación de un anticipo", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha, VistaEstadoCuenta, "Views/CuentaPorPagar/Anticipo_tw.cshtml", VistaAnular],
                 [
@@ -428,7 +447,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     MotivoAnulacion with { Pantalla = CuentasAnticipo },
                     ConfirmarAnulacion with { Pantalla = CuentasAnticipo }
                 ],
-                PermisosTarea: [CuentasVer, CuentasAnular]),
+                PermisosTarea: [CuentasVer, CuentasAnular],
+                Requisito: new("un anticipo aplicado a una factura", "proveedores-aplicar-anticipo")),
             new("proveedores-anular-aplicacion-nc", "Anular la aplicación de una nota de crédito", Introduccion, CuentasIndex, [CuentasVer],
                 [VistaCuentas, "Views/CuentaPorPagar/Detalle_tw.cshtml", VistaAnular],
                 [
@@ -441,7 +461,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     MotivoAnulacion with { Pantalla = CuentasDetalle },
                     ConfirmarAnulacion with { Pantalla = CuentasDetalle }
                 ],
-                PermisosTarea: [CuentasAnular]),
+                PermisosTarea: [CuentasAnular],
+                Requisito: new("una nota de crédito aplicada a una factura", "proveedores-aplicar-nota-credito")),
 
             // Lo que le debés: el listado, la cuenta corriente y la antigüedad.
             new("proveedores-deuda", "Ver lo que le debés a los proveedores", Introduccion, CuentasIndex, [CuentasVer], [VistaCuentas],
@@ -467,7 +488,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Cada factura, pago, anticipo y nota de crédito, con el saldo después de cada uno. Tocá uno para ver su detalle. El recorrido termina acá.",
                         Pantalla: CuentasEstadoCuenta)
                 ],
-                PermisosTarea: [CuentasVer]),
+                PermisosTarea: [CuentasVer],
+                Requisito: new("al menos un proveedor", "proveedores-cargar")),
             new("proveedores-antiguedad", "Ver la antigüedad de la deuda", Introduccion, CuentasIndex, [CuentasVer],
                 [VistaCuentas, "Views/CuentaPorPagar/Antiguedad_tw.cshtml"],
                 [
@@ -509,7 +531,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         Pantalla: TesoreriaEditar),
                     GuardarOrigen
                 ],
-                PermisosTarea: [TesoreriaConfigurar]),
+                PermisosTarea: [TesoreriaConfigurar],
+                Requisito: new("al menos un origen de fondos", "tesoreria-nuevo-origen")),
             new("tesoreria-desactivar-origen", "Desactivar un origen de fondos", Introduccion, TesoreriaIndex, [TesoreriaVer],
                 [VistaTesoreria, VistaOrigen],
                 [
@@ -520,14 +543,16 @@ namespace TheBuryProject.Helpers.Ayuda
                         Pantalla: TesoreriaEditar),
                     GuardarOrigen
                 ],
-                PermisosTarea: [TesoreriaConfigurar]),
+                PermisosTarea: [TesoreriaConfigurar],
+                Requisito: new("al menos un origen de fondos activo", "tesoreria-nuevo-origen")),
             new("tesoreria-eliminar-origen", "Eliminar un origen de fondos", Introduccion, TesoreriaIndex, [TesoreriaVer], [VistaTesoreria],
                 [
                     BuscarOrigen,
                     new(Ancla("tesoreria-eliminar"), "Eliminar",
                         "Tocá «Eliminar» en la fila y confirmá. Solo lo tienen los orígenes sin movimientos: uno con movimientos se desactiva. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [TesoreriaConfigurar])
+                PermisosTarea: [TesoreriaConfigurar],
+                Requisito: new("un origen de fondos sin movimientos", "tesoreria-nuevo-origen"))
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =

@@ -125,7 +125,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("moneda-quitar-manual"), "Quitar el valor a mano",
                         "Tocá «Quitar el valor a mano» y confirmá: vuelve a usarse el último valor automático. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [MonedaActualizar]),
+                PermisosTarea: [MonedaActualizar],
+                Requisito: new("un dólar cargado a mano que se esté usando", "moneda-cargar-a-mano")),
             // «Revisar» aparece solo cuando hay un valor retenido.
             new("moneda-revisar-valor", "Revisar un dólar que cambió de golpe", Introduccion, MonedaIndex, [MonedaVer], VistasHoy,
                 [
@@ -138,7 +139,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("moneda-revisar-pie"), "Aceptar o no",
                         "«Aceptar este valor» lo pasa a usar, después de confirmar. «Cerrar sin aceptar» lo deja sin usar. El recorrido termina acá: lo decidís vos.")
                 ],
-                PermisosTarea: [MonedaActualizar]),
+                PermisosTarea: [MonedaActualizar],
+                Requisito: new("un valor del dólar por revisar, porque cambió de golpe")),
 
             // ── Ajustes ───────────────────────────────────────────────
             new("moneda-automatica", "Cambiar la actualización automática", Introduccion, MonedaIndex, [MonedaVer], VistasAjustes,

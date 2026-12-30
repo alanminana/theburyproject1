@@ -473,7 +473,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-cfg-barra]", "Guardar",
                         "Tocá «Guardar plantilla». Si querés, contá en «Qué cambiaste (opcional)» qué tocaste. El recorrido termina acá: guardás vos.",
                         Pantalla: DocPlantillaEditar)
-                ]),
+                ],
+                Requisito: new("al menos una plantilla de documento", "configuracion-doc-plantilla-nueva")),
             new("configuracion-doc-plantilla-version", "Volver a un texto anterior", Introduccion, DocPlantillasLista, [DocPlantillas],
                 VistasDocPlantillas,
                 [
@@ -482,14 +483,16 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("doc-version-volver"), "Volver",
                         "Tocá «Volver a este texto» en la versión que querés y confirmá. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: DocPlantillaEditar)
-                ]),
+                ],
+                Requisito: new("una plantilla de documento con el texto cambiado al menos una vez", "configuracion-doc-plantilla-editar")),
             new("configuracion-doc-plantilla-activar", "Desactivar o activar una plantilla de documento", Introduccion, DocPlantillasLista,
                 [DocPlantillas], VistasDocPlantillas,
                 [
                     new(Ancla("doc-plantilla-mas"), "Más", "Tocá «Más» en la plantilla.", AccionPaso.Tocar),
                     new(Ancla("doc-plantilla-activa"), "Desactivar o activar",
                         "Tocá «Desactivar» o «Activar» y confirmá. El recorrido termina acá: lo confirmás vos.")
-                ]),
+                ],
+                Requisito: new("al menos una plantilla de documento", "configuracion-doc-plantilla-nueva")),
             new("configuracion-doc-regla-nueva", "Crear una regla de documento", Introduccion, DocReglasLista, [DocReglas], VistasDocReglas,
                 [
                     new(Ancla("doc-nuevo"), "Nueva regla", "Tocá «Nueva regla».", AccionPaso.Tocar),
@@ -509,20 +512,23 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("doc-regla-condiciones"), "Solo si", "Cambiá las condiciones de «Solo si», si hace falta.", AccionPaso.Completar,
                         Pantalla: DocReglaEditar),
                     new("[data-cfg-barra]", "Guardar", "Tocá «Guardar regla». El recorrido termina acá: guardás vos.", Pantalla: DocReglaEditar)
-                ]),
+                ],
+                Requisito: new("al menos una regla de documento", "configuracion-doc-regla-nueva")),
             new("configuracion-doc-regla-activar", "Desactivar o activar una regla de documento", Introduccion, DocReglasLista, [DocReglas],
                 VistasDocReglas,
                 [
                     new(Ancla("doc-regla-mas"), "Más", "Tocá «Más» en la regla.", AccionPaso.Tocar),
                     new(Ancla("doc-regla-activa"), "Desactivar o activar",
                         "Tocá «Desactivar» o «Activar» y confirmá. El recorrido termina acá: lo confirmás vos.")
-                ]),
+                ],
+                Requisito: new("al menos una regla de documento", "configuracion-doc-regla-nueva")),
             new("configuracion-doc-regla-eliminar", "Eliminar una regla de documento", Introduccion, DocReglasLista, [DocReglas], VistasDocReglas,
                 [
                     new(Ancla("doc-regla-mas"), "Más", "Tocá «Más» en la regla.", AccionPaso.Tocar),
                     new(Ancla("doc-regla-eliminar"), "Eliminar",
                         "Tocá «Eliminar» y confirmá. No se puede deshacer: si solo querés que deje de usarse, desactivala. El recorrido termina acá: lo confirmás vos.")
-                ]),
+                ],
+                Requisito: new("al menos una regla de documento", "configuracion-doc-regla-nueva")),
             new("configuracion-doc-paquete-nuevo", "Crear un paquete de documentos", Introduccion, DocPaquetes, [DocReglas], VistasDocPaquetes,
                 [
                     new(Ancla("doc-nuevo"), "Nuevo paquete", "Tocá «Nuevo paquete».", AccionPaso.Tocar),
@@ -537,7 +543,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("doc-paquete-documentos"), "Los documentos",
                         "Sumá, sacá o cambiá de orden los documentos del paquete.", AccionPaso.Completar, Pantalla: DocPaqueteEditar),
                     new("[data-cfg-barra]", "Guardar", "Tocá «Guardar paquete». El recorrido termina acá: guardás vos.", Pantalla: DocPaqueteEditar)
-                ]),
+                ],
+                Requisito: new("al menos un paquete de documentos", "configuracion-doc-paquete-nuevo")),
             new("configuracion-doc-tipo-nuevo", "Crear un tipo de documento", Introduccion, DocTiposLista, [DocTipos], VistasDocTipos,
                 [
                     new(Ancla("doc-nuevo"), "Nuevo tipo", "Tocá «Nuevo tipo».", AccionPaso.Tocar),
@@ -552,7 +559,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("doc-tipo-datos"), "Los datos", "Cambiá el nombre, las letras o la categoría.", AccionPaso.Completar,
                         Pantalla: DocTipoEditar),
                     new("[data-cfg-barra]", "Guardar", "Tocá «Guardar tipo». El recorrido termina acá: guardás vos.", Pantalla: DocTipoEditar)
-                ]),
+                ],
+                Requisito: new("al menos un tipo de documento", "configuracion-doc-tipo-nuevo")),
             new("configuracion-doc-empresa", "Cargar los datos de la empresa", Introduccion, DocEmpresa, [DocPlantillas],
                 [VistasDoc + "Empresa.cshtml", VistaBarraGuardado],
                 [

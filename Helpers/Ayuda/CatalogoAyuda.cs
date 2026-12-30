@@ -43,6 +43,15 @@ namespace TheBuryProject.Helpers.Ayuda
         bool Navega = false);
 
     /// <summary>
+    /// Lo que tiene que existir antes de un recorrido de tarea que trabaja sobre algo ya cargado (una orden, un cliente con crédito, una caja
+    /// abierta). Si un paso no aparece, el aviso «No encuentro…» lo nombra y ofrece el recorrido que lo crea: en una base sin datos el
+    /// recorrido no se corta sin explicar por qué.
+    /// </summary>
+    /// <param name="Que">Lo que falta, para «Para esto tiene que haber …»: «al menos una orden de compra», «una caja abierta». Sin punto final.</param>
+    /// <param name="Recorrido">Clave del recorrido de tarea que lo crea, si hay uno; el aviso lo ofrece solo a quien puede hacerlo.</param>
+    public sealed record RequisitoRecorrido(string Que, string? Recorrido = null);
+
+    /// <summary>
     /// Recorrido guiado. El de pantalla resalta y explica cada parte. El de tarea («Mostrame cómo hacerlo») acompaña al usuario mientras hace
     /// la tarea: el usuario toca y escribe en la pantalla real. Ninguno completa campos ni envía formularios.
     /// </summary>
@@ -52,6 +61,7 @@ namespace TheBuryProject.Helpers.Ayuda
     /// <param name="PermisosTarea">Permisos de la tarea, todos: sin uno, el recorrido no se ofrece aunque el usuario abra la pantalla (dar de
     /// baja pide el de borrar; Nueva venta muestra el cotizador solo con los tres de cotizaciones). Uno u otro: un permiso con
     /// <see cref="PermisoAyuda.AccionAlternativa"/>. Vacío o null: alcanza con <paramref name="PermisosPantalla"/>.</param>
+    /// <param name="Requisito">Lo que tiene que existir antes (ver <see cref="RequisitoRecorrido"/>); null si el recorrido empieza de cero.</param>
     public sealed record RecorridoAyuda(
         string Clave,
         string Titulo,
@@ -60,7 +70,8 @@ namespace TheBuryProject.Helpers.Ayuda
         IReadOnlyList<PermisoAyuda> PermisosPantalla,
         IReadOnlyList<string> Vistas,
         IReadOnlyList<PasoRecorrido> Pasos,
-        IReadOnlyList<PermisoAyuda>? PermisosTarea = null)
+        IReadOnlyList<PermisoAyuda>? PermisosTarea = null,
+        RequisitoRecorrido? Requisito = null)
     {
         /// <summary>true si acompaña una tarea (algún paso pide tocar o completar); false si recorre la pantalla.</summary>
         public bool DeTarea => Pasos.Any(p => p.Accion != AccionPaso.Mirar);
@@ -322,7 +333,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Revisá lo que se va a crear y cambiar. Este botón pide confirmar con «Aplicar», y recién ahí cambian los datos. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: PlanillaSubida)
                 ],
-                PermisosTarea: PuedeSubirClientes),
+                PermisosTarea: PuedeSubirClientes,
+                Requisito: new("una planilla de clientes que subiste y todavía no aplicaste", "planillas-importar")),
             new("planillas-descartar", "Descartar una planilla que subiste", IntroduccionTarea, ListadoClientes, [ClientesVer], VistasPlanillaSubida,
                 [
                     .. AbrirPlanillaSubida("la planilla que no querés aplicar"),
@@ -330,7 +342,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "«Descartar la planilla» la deja sin usar, en el acto: no crea ni cambia nada. El recorrido termina acá: lo tocás vos.",
                         Pantalla: PlanillaSubida)
                 ],
-                PermisosTarea: PuedeSubirClientes),
+                PermisosTarea: PuedeSubirClientes,
+                Requisito: new("una planilla de clientes que subiste y todavía no aplicaste", "planillas-importar")),
             new("planillas-deshacer", "Deshacer una planilla aplicada", IntroduccionTarea, ListadoClientes, [ClientesVer], VistasPlanillaSubida,
                 [
                     .. AbrirPlanillaSubida("la planilla que aplicaste"),
@@ -338,7 +351,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Este botón vuelve todo atrás o nada: lo que cambió vuelve a como estaba y lo que creó se da de baja. Pide confirmar con «Deshacer». Debajo dice qué lo puede impedir. El recorrido termina acá: lo confirmás vos.",
                         Pantalla: PlanillaSubida)
                 ],
-                PermisosTarea: PuedeSubirClientes),
+                PermisosTarea: PuedeSubirClientes,
+                Requisito: new("una planilla de clientes que ya aplicaste", "planillas-aplicar")),
             .. AyudaVentas.Recorridos,
             .. AyudaMoneda.Recorridos,
             .. AyudaInventario.Recorridos,
@@ -488,6 +502,17 @@ namespace TheBuryProject.Helpers.Ayuda
                     && PuedeRecorrer(user, r))
                 .OrderBy(r => r.DeTarea)
                 .ToList();
+
+        /// <summary>
+        /// Recorrido de tarea pedido con <c>?recorrido=</c> que no pasa por esta pantalla: la que lo pedía mandó al usuario acá (Nueva venta sin
+        /// una caja abierta vuelve al listado con su aviso). erp-recorrido.js dice que empieza en otra pantalla y qué tiene que haber antes.
+        /// null si es de esta pantalla, no existe, no es de tarea o el usuario no puede hacerlo.
+        /// </summary>
+        public static RecorridoAyuda? RecorridoPedidoDeOtraPantalla(ClaimsPrincipal user, string? clave, string? controlador, string? accion) =>
+            Recorrido(clave) is { DeTarea: true } r && PuedeRecorrer(user, r)
+                && !Es(r.Pantalla, controlador, accion) && !r.Pasos.Any(p => Es(r.PantallaDe(p), controlador, accion))
+                ? r
+                : null;
 
         /// <summary>Recorrido de la pantalla actual (no de tarea) que ofrece «Recorrer esta pantalla», si hay.</summary>
         public static RecorridoAyuda? RecorridoDeLaPantalla(IEnumerable<RecorridoAyuda> recorridos, string? controlador, string? accion) =>

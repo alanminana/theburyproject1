@@ -79,7 +79,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("abrir-acciones"), "Abrir",
                         "Cuando esté todo, tocá «Abrir caja». El recorrido termina acá: abrís vos.", Pantalla: Abrir)
                 ],
-                PermisosTarea: [CajaAbrir]),
+                PermisosTarea: [CajaAbrir],
+                Requisito: new("al menos una caja creada que no esté abierta", "caja-crear")),
             new("caja-registrar-movimiento", "Registrar un ingreso o un egreso", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, "Views/Caja/RegistrarMovimiento_tw.cshtml"],
                 [
@@ -98,7 +99,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Cuando esté todo, tocá el botón de abajo. Un movimiento registrado no se borra ni se cambia. El recorrido termina acá.",
                         Pantalla: Movimiento)
                 ],
-                PermisosTarea: [CajaMovimientos]),
+                PermisosTarea: [CajaMovimientos],
+                Requisito: new("una caja abierta", "caja-abrir")),
             new("caja-seguir-turno", "Seguir el turno", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, "Views/Caja/DetallesApertura_tw.cshtml", "Views/Caja/_ConciliacionCards.cshtml",
                  "Views/Caja/_ConciliacionTabs.cshtml", "Views/Shared/Components/CajaDolares/Default.cshtml"],
@@ -115,7 +117,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("turno-acciones"), "Imprimir y cerrar",
                         "«Imprimir» saca el turno en papel. Con el turno abierto también están «Nuevo movimiento» y «Cerrar caja». El recorrido termina acá.",
                         Pantalla: Turno)
-                ]),
+                ],
+                Requisito: new("una caja abierta", "caja-abrir")),
             new("caja-cerrar", "Cerrar la caja", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, "Views/Caja/Cerrar_tw.cshtml"],
                 [
@@ -138,7 +141,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Cuando esté todo, tocá «Cerrar caja» y confirmá. El cierre no se puede deshacer. El recorrido termina acá: cerrás vos.",
                         Pantalla: Cerrar)
                 ],
-                PermisosTarea: [CajaCerrar]),
+                PermisosTarea: [CajaCerrar],
+                Requisito: new("una caja abierta", "caja-abrir")),
             new("caja-turno-vencido", "Cerrar un turno vencido", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, "Views/Caja/Cerrar_tw.cshtml"],
                 [
@@ -155,7 +159,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Si hay diferencia, escribí la justificación. Después tocá «Cerrar caja» y confirmá. El cierre no se puede deshacer. El recorrido termina acá: cerrás vos.",
                         Pantalla: Cerrar)
                 ],
-                PermisosTarea: [CajaCerrar]),
+                PermisosTarea: [CajaCerrar],
+                Requisito: new("una caja que quedó abierta desde un día anterior")),
 
             // Dólares billete: todo pasa por el turno (DetallesApertura) y el bloque del componente CajaDolares, que no lleva anclas propias.
             new("caja-dolares-movimiento", "Registrar un movimiento en dólares", Introduccion, CajaIndex, [CajaVer],
@@ -237,7 +242,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-cobro-dolares-descartar]", "Descartar",
                         "Tocá «Se cobró en pesos: descartar». No se deshace. El recorrido termina acá: lo confirmás vos.", Pantalla: Turno)
                 ],
-                PermisosTarea: [CajaMovimientos]),
+                PermisosTarea: [CajaMovimientos],
+                Requisito: new("una caja abierta con un cobro en dólares sin completar", "caja-abrir")),
 
             // Administrar las cajas: «Tus cajas» y el panel lateral de alta y edición (se carga al tocar el botón).
             new("caja-crear", "Crear una caja", Introduccion, CajaIndex, [CajaVer],
@@ -264,7 +270,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("form-datos"), "Los datos", "Si hace falta, cambiá también el «Código» o el «Nombre».", AccionPaso.Completar),
                     GuardarCaja
                 ],
-                PermisosTarea: [CajaEditar]),
+                PermisosTarea: [CajaEditar],
+                Requisito: new("al menos una caja creada que no esté abierta", "caja-crear")),
             new("caja-archivar", "Archivar una caja", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, "Views/Caja/_EditModal_tw.cshtml"],
                 [
@@ -273,7 +280,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Apagá «Caja activa». La caja pasa a «Archivadas»: ya no se puede abrir, pero su historial queda.", AccionPaso.Completar),
                     GuardarCaja
                 ],
-                PermisosTarea: [CajaEditar]),
+                PermisosTarea: [CajaEditar],
+                Requisito: new("al menos una caja creada que no esté abierta", "caja-crear")),
             new("caja-reactivar", "Reactivar una caja archivada", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, "Views/Caja/_EditModal_tw.cshtml"],
                 [
@@ -282,7 +290,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("form-activa"), "Caja activa", "Encendé «Caja activa».", AccionPaso.Completar),
                     GuardarCaja
                 ],
-                PermisosTarea: [CajaEditar]),
+                PermisosTarea: [CajaEditar],
+                Requisito: new("al menos una caja archivada", "caja-archivar")),
             new("caja-eliminar", "Eliminar una caja", Introduccion, CajaIndex, [CajaVer], [VistaIndex],
                 [
                     new(Ancla("tus-cajas"), "Elegí la caja",
@@ -291,7 +300,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("eliminar"), "Eliminar",
                         "Tocá «Eliminar» (el tacho) y confirmá. No se deshace: la caja sale de la lista para siempre y sus cierres no se borran. Una archivada se elimina con «Eliminar permanentemente», en «Archivadas». El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [CajaEliminar, CajaEditar]),
+                PermisosTarea: [CajaEliminar, CajaEditar],
+                Requisito: new("al menos una caja creada que no esté abierta", "caja-crear")),
 
             new("caja-historial", "Ver un cierre anterior", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, "Views/Caja/Historial_tw.cshtml", "Views/Caja/DetallesCierre_tw.cshtml"],
@@ -309,7 +319,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-caja-print]", "El cierre",
                         "Muestra lo esperado, lo contado y la diferencia, con las mismas pestañas del turno, y no se puede cambiar. «Imprimir» lo saca en papel. El recorrido termina acá.",
                         Pantalla: DetalleCierre)
-                ]),
+                ],
+                Requisito: new("al menos un cierre de caja", "caja-cerrar")),
             new("caja-cheques", "Ver los cheques recibidos", Introduccion, CajaIndex, [CajaVer],
                 [VistaIndex, "Views/Caja/Cheques_tw.cshtml"],
                 [

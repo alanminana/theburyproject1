@@ -119,7 +119,11 @@ namespace TheBuryProject.Controllers
             }
 
             TempData["Warning"] = mensaje;
-            return RedirectToAction(actionName, routeValues);
+            // Un recorrido de la ayuda («?recorrido=») viaja con la redirección: la pantalla de llegada avisa que empieza en otra y qué falta.
+            var valores = new RouteValueDictionary(routeValues);
+            var recorrido = HttpContext?.Request.Query["recorrido"].ToString();
+            if (!string.IsNullOrEmpty(recorrido)) valores["recorrido"] = recorrido;
+            return RedirectToAction(actionName, valores);
         }
 
         /// <summary>

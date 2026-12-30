@@ -235,7 +235,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("confirmar-email"), "Confirmar email",
                         "Si su email es el correcto, tocá «Confirmar email». El recorrido termina acá: lo confirmás vos.", Pantalla: UsuarioDetalle)
                 ],
-                PermisosTarea: [UsuariosVer, UsuariosEditar]),
+                PermisosTarea: [UsuariosVer, UsuariosEditar],
+                Requisito: new("un usuario con el email sin confirmar")),
             new("seguridad-desbloquear-usuario", "Desbloquear un usuario", Introduccion, SeguridadIndex, [],
                 [VistaUsuarios, "Views/Usuarios/_DesbloquearUsuarioModal_tw.cshtml"],
                 [
@@ -248,7 +249,8 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#submitUnlockUser", "Confirmar",
                         "Tocá «Confirmar desbloqueo» cuando esté todo: vuelve a poder entrar. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [UsuariosVer, UsuariosEditar]),
+                PermisosTarea: [UsuariosVer, UsuariosEditar],
+                Requisito: new("un usuario bloqueado", "seguridad-bloquear-usuario")),
             new("seguridad-desactivar-usuario", "Desactivar un usuario", Introduccion, SeguridadIndex, [], [VistaUsuarios],
                 [
                     BuscarUsuario,
