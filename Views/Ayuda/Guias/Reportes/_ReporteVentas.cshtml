@@ -1,0 +1,26 @@
+@* Guía «Armar el reporte de ventas y exportarlo» (CatalogoAyuda: reportes-ventas). Única fuente del texto. Describe Views/Reporte/Index_tw.cshtml
+   (tarjetas por grupo), Views/Reporte/_ReporteNav.cshtml (cambio rápido entre reportes), Views/Reporte/Ventas_tw.cshtml (filtros, atajos de
+   período de wwwroot/js/reportes-ui.js, «Generar reporte» por POST, «Exportar Excel» y «Exportar PDF» solo con resultados y con
+   reportes.export) y ReporteController (Ventas: el último mes por defecto; ErrorRango; ExportarVentasExcel y ExportarVentasPdf con los mismos
+   filtros). Solo consulta. No usa importes. *@
+<p class="lp-lead">Muestra cuánto se vendió en un período, con la ganancia, el margen y el detalle por tipo de pago, producto y cliente. Es solo para consultar: no cambia nada.</p>
+
+<ol class="lp-pasos">
+    <li>Entrá a <strong>«Reportes»</strong> en el menú y tocá la tarjeta <strong>«Ventas»</strong>.</li>
+    <li>Elegí el período con un atajo (<strong>«Hoy»</strong>, <strong>«Este mes»</strong>, <strong>«Mes anterior»</strong> o <strong>«Este año»</strong>) o con las fechas <strong>«Desde»</strong> y <strong>«Hasta»</strong>. Al entrar ya está puesto el último mes.</li>
+    <li>Si querés achicarlo, elegí <strong>«Cliente»</strong>, <strong>«Producto»</strong>, <strong>«Categoría»</strong>, <strong>«Tipo de pago»</strong> o <strong>«Vendedor»</strong>. Lo que no elijas entra entero.</li>
+    <li>Tocá <strong>«Generar reporte»</strong>. Arriba ves <strong>«Ventas netas»</strong>, <strong>«Ganancia neta»</strong> y <strong>«Margen promedio»</strong>. Abajo, <strong>«Por tipo de pago»</strong> y la lista <strong>«Ventas del período»</strong>.</li>
+    <li>Para llevártelo, tocá <strong>«Exportar Excel»</strong> o <strong>«Exportar PDF»</strong>. Salen con los mismos filtros que elegiste.</li>
+</ol>
+
+<p class="lp-nota"><strong>«Limpiar»</strong> vuelve a los filtros de entrada. Debajo del título están los nombres de los otros reportes: tocá uno para pasar a ese reporte sin volver al inicio.</p>
+<p class="lp-nota">Los botones de exportar aparecen recién después de generar el reporte, y solo si tu rol puede exportar reportes.</p>
+<p class="lp-nota">El reporte armado no tiene dirección propia: para volver a verlo, elegí los filtros y tocá otra vez <strong>«Generar reporte»</strong>.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«La fecha desde no puede ser posterior a la fecha hasta.»: cambiá las fechas.</li>
+    <li>«Las fechas deben estar entre los años 2000 y 2100.»: revisá el año que escribiste.</li>
+    <li>«No se encontraron ventas para los filtros seleccionados.»: probá con un período más amplio o quitá algún filtro.</li>
+    <li>Aparece <strong>«Sin costo registrado»</strong>: algunos productos no tienen costo cargado, así que su ganancia y su margen no son reales.</li>
+</ul>

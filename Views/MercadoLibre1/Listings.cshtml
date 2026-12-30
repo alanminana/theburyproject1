@@ -36,14 +36,14 @@
 
     <div class="filters">
         <a asp-action="Listings" class="@FChip("")" aria-current="@(FChip("") == "fchip on" ? "page" : null)">Todas <span class="cnt">@resumen.Total</span></a>
-        <a asp-action="Listings" asp-route-filtro="vinculadas" class="@FChip("vinculadas")" aria-current="@(FChip("vinculadas") == "fchip on" ? "page" : null)">Vinculadas <span class="cnt">@resumen.Vinculadas</span></a>
+        <a data-ayuda-ancla="mercadolibre-vinculadas" asp-action="Listings" asp-route-filtro="vinculadas" class="@FChip("vinculadas")" aria-current="@(FChip("vinculadas") == "fchip on" ? "page" : null)">Vinculadas <span class="cnt">@resumen.Vinculadas</span></a>
         <a asp-action="Listings" asp-route-filtro="sin-vincular" class="@FChip("sin-vincular")" aria-current="@(FChip("sin-vincular") == "fchip on" ? "page" : null)">Sin vincular <span class="cnt">@resumen.SinVincular</span></a>
         <a asp-action="Listings" asp-route-filtro="con-variaciones" class="@FChip("con-variaciones")" aria-current="@(FChip("con-variaciones") == "fchip on" ? "page" : null)">Con variaciones <span class="cnt">@resumen.ConVariaciones</span></a>
         <a asp-action="Listings" asp-route-filtro="con-error" class="fchip bad-f@(filtro == "con-error" ? " on" : "")"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4M12 16h.01"></path></svg>Con error</a>
         @if (canSync)
         {
             <div class="fspacer"></div>
-            <select name="tipo" form="ml-sync-form" class="select" aria-label="Qué sincronizar">
+            <select data-ayuda-ancla="mercadolibre-sync-tipo" name="tipo" form="ml-sync-form" class="select" aria-label="Qué sincronizar">
                 <option value="StockYPrecio">Sync: Stock y precio</option>
                 <option value="Stock">Sync: Solo stock</option>
                 <option value="Precio">Sync: Solo precio</option>
@@ -81,7 +81,7 @@
                     <button class="btn sm primary" type="submit" form="ml-sync-form">Previsualizar sync</button>
                 </div>
             }
-            <table class="tbl" data-erp-cards>
+            <table data-ayuda-ancla="mercadolibre-publicaciones" class="tbl" data-erp-cards>
                 <thead><tr>
                     <th class="ck" data-card="select">@if (canSync){<input type="checkbox" class="cbx" id="ckAll" aria-label="Seleccionar todas las publicaciones vinculadas">}</th>
                     <th data-card="title">Publicación</th><th data-card="half">Estado</th><th class="num" data-card="half">Precio ML</th><th class="num" data-card="half">Stock ML</th>
@@ -193,6 +193,8 @@
         </div>
         <datalist id="ml-productos-datalist"></datalist>
     }
+
+<partial name="_AyudaMercadoLibre" />
 
 @section Scripts {
     @if (canLink)

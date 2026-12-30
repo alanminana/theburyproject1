@@ -1,0 +1,50 @@
+@* Guía «Revisar las diferencias de cambio» (CatalogoAyuda: reportes-diferencias-cambio). Única fuente del texto. Describe
+   Views/DiferenciasCambio/Index_tw.cshtml (filtros por GET, «Exportar CSV» con reportes.export, «Vincular comprobante» y «Quitar» con
+   creditos.configure) y DiferenciasCambioController (404 mientras el criterio C-13 siga pendiente; vincular y quitar solo registran: no emiten
+   nada). La pantalla solo existe con el criterio habilitado: sin él, la guía solo lo dice (ICriteriosDolares, como _TresMonedas).
+   No usa importes. *@
+@using TheBuryProject.Services.Moneda
+@inject ICriteriosDolares CriteriosDolares
+@{
+    var habilitado = CriteriosDolares.MotivoCriterioPendiente(CriterioPendienteDolares.DiferenciaDeCambio) is null;
+    // Como la pantalla: exportar y vincular solo se explican a quien puede hacerlo (DiferenciasCambioHttpTests mira esos textos).
+    var puedeExportar = User.TienePermiso("reportes", "export");
+    var puedeVincular = User.TienePermiso("creditos", "configure");
+}
+@if (!habilitado)
+{
+    <p class="lp-lead">Este reporte todavía no está en uso en el sistema: no aparece en <strong>«Reportes»</strong>.</p>
+}
+else
+{
+    <p class="lp-lead">Muestra los cobros de créditos en dólares y, por cada uno, la diferencia entre la cotización de origen y la del cobro. Los punitorios y los ajustes del medio de pago van aparte.</p>
+
+    <ol class="lp-pasos">
+        <li>En <strong>«Reportes»</strong>, tocá <strong>«Diferencias de cambio»</strong>.</li>
+        <li>Elegí las fechas <strong>«Desde»</strong> y <strong>«Hasta»</strong> o escribí el número de un <strong>«Crédito»</strong>, y tocá <strong>«Filtrar»</strong>. <strong>«Limpiar»</strong> borra los filtros.</li>
+        <li>Arriba ves las <strong>«Diferencias positivas»</strong>, las <strong>«Diferencias negativas»</strong> y el <strong>«Neto»</strong>. Abajo, el <strong>«Detalle por cobro»</strong> y los subtotales <strong>«Por cliente»</strong>, <strong>«Por crédito»</strong> y <strong>«Por mes»</strong>.</li>
+        <li>Tocá el nombre de un cliente en el detalle para ver solo sus cobros.</li>
+        @if (puedeExportar)
+        {
+            <li>Para llevártelo, tocá <strong>«Exportar CSV»</strong>.</li>
+        }
+    </ol>
+
+    @if (puedeVincular)
+    {
+    <h3>Anotar el comprobante de una diferencia</h3>
+    <ol class="lp-pasos">
+        <li>En la fila del cobro, tocá <strong>«Vincular comprobante»</strong>.</li>
+        <li>Elegí el <strong>«Tipo»</strong> y completá el <strong>«Número»</strong> y la <strong>«Fecha»</strong>. El importe y las <strong>«Observaciones»</strong> son opcionales.</li>
+        <li>Tocá <strong>«Vincular»</strong>.</li>
+    </ol>
+    <p class="lp-nota">Si te equivocaste, tocá <strong>«Quitar»</strong> al lado del comprobante, escribí el motivo y confirmá con <strong>«Quitar»</strong>.</p>
+    }
+
+    <p class="lp-aviso">
+        <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+        <span><strong>El sistema no emite notas de débito ni de crédito.</strong> En este reporte solo se anota el comprobante que se hizo aparte; el tratamiento fiscal lo define tu contador.</span>
+    </p>
+    <p class="lp-nota">Exportar pide el permiso de exportar reportes, y anotar o quitar un comprobante, el de configurar créditos. Si no ves esos botones, tu rol no los tiene.</p>
+    <p class="lp-nota">Los cobros en dólares registrados antes de que existiera este reporte no tienen la diferencia guardada: la pantalla avisa cuántos son y no los suma.</p>
+}

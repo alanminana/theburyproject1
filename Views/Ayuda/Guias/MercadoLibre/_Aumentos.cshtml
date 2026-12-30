@@ -1,0 +1,20 @@
+@* Guía «Aumentar precios en Mercado Libre por lote» (CatalogoAyuda: mercadolibre-aumentos). Única fuente del texto. Describe
+   Views/MercadoLibre1/Aumentos.cshtml («Nuevo lote», «Cancelar lote»), Views/MercadoLibre1/AumentoNuevo.cshtml (definición, filtros, «Simular
+   lote» crea el lote como simulación) y Views/MercadoLibre1/Aumento.cshtml («Aplicar» con «Envío REAL», «Cancelar», «Revertir»). Todo pide
+   mercadolibre.sync. Los lotes no cambian los precios del sistema. No usa importes. *@
+<p class="lp-lead">Un lote cambia de una vez el precio de muchas publicaciones de Mercado Libre. No cambia los precios del sistema, y antes de aplicarlo ves cómo queda cada una.</p>
+
+<ol class="lp-pasos">
+    <li>En la pestaña <strong>«Aumentos»</strong>, tocá <strong>«Nuevo lote»</strong>.</li>
+    <li>Escribí el <strong>«Nombre del lote»</strong> y elegí el <strong>«Origen del precio nuevo»</strong>: un porcentaje sobre el precio de Mercado Libre, o el precio del sistema más los ajustes del canal.</li>
+    <li>Escribí el <strong>«Ajuste»</strong> en porcentaje.</li>
+    <li>En <strong>«Filtros»</strong>, elegí qué publicaciones entran: <strong>«Categoría»</strong>, <strong>«Marca»</strong>, <strong>«Estado en ML»</strong>, <strong>«Rango de precio»</strong> y si van solo las vinculadas o solo las que tienen stock.</li>
+    <li>Tocá <strong>«Simular lote»</strong>. El lote se crea como simulación y muestra el precio nuevo de cada publicación, con sus advertencias. Nada se envía todavía.</li>
+    <li>Si está bien, tocá <strong>«Aplicar»</strong> y confirmá. En modo real, para que llegue a Mercado Libre hay que marcar <strong>«Envío REAL»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Un lote aplicado en real cambia los precios que ven los compradores.</strong> Si te equivocaste, <strong>«Revertir»</strong> vuelve a publicar los precios anteriores; también se hace en modo real.</span>
+</p>
+<p class="lp-nota">Un lote que todavía no aplicaste se puede dejar sin efecto con <strong>«Cancelar»</strong>, en el lote, o con el botón de cancelar de su fila en la lista.</p>

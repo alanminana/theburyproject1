@@ -28,7 +28,7 @@
         <h1><span class="gi"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2h9l5 5v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"></path><path d="M9 13h6M9 17h6"></path></svg></span>Orden #@Model.MeliOrderId</h1>
         <div class="sub" style="display:flex;gap:10px;align-items:center;margin-top:6px">@(Model.BuyerNickname ?? "—") · @Model.FechaCreacionUtc.AHoraComercial().ToString("dd/MM HH:mm") <span class="stag @mlStag">@await Html.PartialAsync("_MlTexto", ("orden", Model.Status))</span><span class="chip @(Model.VentaId.HasValue ? "ok" : "warn")"><span class="dot"></span>@estadoInternoTexto</span></div>
     </div>
-    <div class="acts">
+    <div data-ayuda-ancla="mercadolibre-orden-acciones" class="acts">
         @if (Model.PuedeCrearVenta)
         {
             <form asp-action="OrdenCrearVenta" method="post" data-prevent-double-submit data-confirm="¿Crear la venta interna y descontar stock? Descuenta stock real del ERP." data-confirm-tone="primary">
@@ -55,7 +55,7 @@
 
 <div class="crearwrap">
     <div>
-        <div class="card">
+        <div data-ayuda-ancla="mercadolibre-orden-items" class="card">
             <div class="card-h"><span class="t">Items de la orden (@Model.Items.Count)</span></div>
             <table class="tbl" data-erp-cards>
                 <thead><tr><th data-card="title">Producto</th><th class="num" data-card="third">Cant.</th><th class="num" data-card="third">Precio</th><th class="num" data-card="third">Subtotal</th><th>Producto ERP</th></tr></thead>
@@ -156,7 +156,7 @@
             <div class="totrow big"><span class="l">Neto estimado</span><span class="v green">@(Model.NetoEstimado?.ToString("N2") ?? "—")</span></div>
         </div></div>
 
-        <div class="railcard"><div class="rh">Venta y caja</div><div class="rb">
+        <div data-ayuda-ancla="mercadolibre-orden-venta" class="railcard"><div class="rh">Venta y caja</div><div class="rb">
             @if (Model.VentaId.HasValue)
             {
                 <div class="valist">
@@ -211,3 +211,5 @@
         </div></div>
     </div>
 </div>
+
+<partial name="_AyudaMercadoLibre" />

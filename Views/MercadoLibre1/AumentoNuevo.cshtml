@@ -27,26 +27,26 @@
             <div class="formgrid" style="grid-template-columns:1fr">
                 <div class="field full">
                     <label asp-for="Nombre">Nombre del lote</label>
-                    <input asp-for="Nombre" placeholder="Ej: Aumento 10% electro junio" />
+                    <input data-ayuda-ancla="mercadolibre-aumento-nombre" asp-for="Nombre" placeholder="Ej: Aumento 10% electro junio" />
                     <span asp-validation-for="Nombre" style="color:var(--red);font-size:var(--erp-fs-min, 0.75rem)"></span>
                 </div>
                 <div class="field full">
                     <label asp-for="Origen">Origen del precio nuevo</label>
-                    <select asp-for="Origen">
+                    <select data-ayuda-ancla="mercadolibre-aumento-origen" asp-for="Origen">
                         <option value="@MercadoLibrePriceBatchOrigen.PorcentajeSobrePrecioMl">Porcentaje sobre el precio ML actual</option>
                         <option value="@MercadoLibrePriceBatchOrigen.DesdePrecioErp">Desde precio ERP + ajuste canal + ajuste extra</option>
                     </select>
                 </div>
                 <div class="field full">
                     <label asp-for="ValorAjustePorcentaje">Ajuste <span class="req">%</span></label>
-                    <div class="suffix"><input asp-for="ValorAjustePorcentaje" type="number" step="0.01" /><span class="u">%</span></div>
+                    <div class="suffix"><input data-ayuda-ancla="mercadolibre-aumento-ajuste" asp-for="ValorAjustePorcentaje" type="number" step="0.01" /><span class="u">%</span></div>
                     <span asp-validation-for="ValorAjustePorcentaje" style="color:var(--red);font-size:var(--erp-fs-min, 0.75rem)"></span>
                     <span class="hint">"% sobre precio ML": aumento directo. "Desde precio ERP": ajuste extra sobre el precio de canal.</span>
                 </div>
             </div>
         </div></div>
 
-        <div class="card"><div class="cardpad">
+        <div data-ayuda-ancla="mercadolibre-aumento-filtros" class="card"><div class="cardpad">
             <div class="subsec" style="cursor:default"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16M7 12h10M10 19h4"></path></svg>Filtros</div>
             <div class="formgrid">
                 <div class="field">
@@ -94,6 +94,8 @@
 
     <div class="pageacts">
         <a asp-action="Aumentos" class="btn ghost">Cancelar</a>
-        <button type="submit" class="btn primary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6L5 19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1l-5-10V3"></path></svg>Simular lote</button>
+        <button data-ayuda-ancla="mercadolibre-aumento-simular" type="submit" class="btn primary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 3h6M10 3v6L5 19a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1l-5-10V3"></path></svg>Simular lote</button>
     </div>
 </form>
+
+<partial name="_AyudaMercadoLibre" />

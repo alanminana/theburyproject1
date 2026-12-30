@@ -1,0 +1,8 @@
+@* Ayuda «¿Cómo funciona?» de Reportes (Reportes, sus reportes, Valoración de stock y Diferencias de cambio): las guías de Reportes del centro
+   de ayuda que el usuario puede ver. Con más de cuatro, el diálogo muestra la lista «¿Qué querés hacer?» agrupada por tema. *@
+<partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-reportes", "¿Cómo funcionan los reportes?",
+    [new("reportes-ventas", "Armar el reporte de ventas", "Ventas y cobranza"),
+     new("reportes-margenes-iva-comisiones-morosidad", "Márgenes, IVA, comisiones y morosidad", "Ventas y cobranza"),
+     new("reportes-diferencias-cambio", "Diferencias de cambio", "Ventas y cobranza"),
+     new("reportes-valoracion-stock", "Valoración de stock", "Stock"),
+     new("reportes-movimientos-valorizados", "Movimientos valorizados", "Stock")]))" />
