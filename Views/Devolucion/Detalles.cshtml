@@ -123,12 +123,29 @@
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="id" value="@dev.Id" />
                 <input type="hidden" name="rowVersion" value="@rowVersion" />
-                <button type="submit" class="@clase"><span class="material-symbols-outlined" aria-hidden="true">@icono</span> @texto</button>
+                <button type="submit" class="@clase" data-ayuda-ancla="devolucion-aprobar"><span class="material-symbols-outlined" aria-hidden="true">@icono</span> @texto</button>
             </form>
+        }
+        // Los recorridos de ayuda señalan cada acción con su ancla: una rama por acción, porque Razor escribe los data-* aunque el valor sea null.
+        else if (accion == "completar")
+        {
+            <button type="button" class="@clase" data-ayuda-ancla="devolucion-completar" data-dialogo-abrir="devolucion-@accion"><span class="material-symbols-outlined" aria-hidden="true">@icono</span> @texto</button>
+        }
+        else if (accion == "reclamar")
+        {
+            <button type="button" class="@clase" data-ayuda-ancla="devolucion-reclamar" data-dialogo-abrir="devolucion-@accion"><span class="material-symbols-outlined" aria-hidden="true">@icono</span> @texto</button>
+        }
+        else if (accion == "fiscal")
+        {
+            <button type="button" class="@clase" data-ayuda-ancla="devolucion-fiscal" data-dialogo-abrir="devolucion-@accion"><span class="material-symbols-outlined" aria-hidden="true">@icono</span> @texto</button>
+        }
+        else if (accion == "rechazar")
+        {
+            <button type="button" class="@clase" data-ayuda-ancla="devolucion-rechazar" data-dialogo-abrir="devolucion-@accion"><span class="material-symbols-outlined" aria-hidden="true">@icono</span> @texto</button>
         }
         else
         {
-            <button type="button" class="@clase" data-dialogo-abrir="devolucion-@accion"><span class="material-symbols-outlined" aria-hidden="true">@icono</span> @texto</button>
+            <button type="button" class="@clase" data-ayuda-ancla="devolucion-cancelar" data-dialogo-abrir="devolucion-@accion"><span class="material-symbols-outlined" aria-hidden="true">@icono</span> @texto</button>
         }
     }
 
@@ -259,7 +276,7 @@
                     }
                     @if (otras.Count + salidas.Count > 0)
                     {
-                        <button type="button" class="btn-erp-secondary" popovertarget="devolucion-mas-acciones">
+                        <button type="button" class="btn-erp-secondary" data-ayuda-ancla="devolucion-mas-acciones" popovertarget="devolucion-mas-acciones">
                             Más acciones <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                         </button>
                         <div id="devolucion-mas-acciones" class="erp-menu" popover="auto" role="group" aria-label="Más acciones">
@@ -403,7 +420,7 @@
                 </dl>
                 @if (User.TienePermiso("notascredito", "view"))
                 {
-                    <p><a class="erp-enlace" asp-action="NotasCredito" asp-route-clienteId="@dev.ClienteId">Ver todas las notas de crédito del cliente</a></p>
+                    <p><a class="erp-enlace" data-ayuda-ancla="devolucion-ver-notas" asp-action="NotasCredito" asp-route-clienteId="@dev.ClienteId">Ver todas las notas de crédito del cliente</a></p>
                 }
 
                 @* P-02 / P3: vínculo con el comprobante fiscal emitido por el sistema externo (no netea IVA ni cambia importes). *@
@@ -506,7 +523,7 @@
             <input type="hidden" name="id" value="@dev.Id" />
             <input type="hidden" name="rowVersion" value="@rowVersion" />
             <h2 id="devolucion-completar-titulo" class="erp-dialogo__titulo">Completar la devolución @dev.NumeroDevolucion</h2>
-            <div class="erp-dialogo__cuerpo" data-moneda-fija>
+            <div class="erp-dialogo__cuerpo" data-ayuda-ancla="devolucion-completar-efectos" data-moneda-fija>
                 @if (reabrir == "completar")
                 {
                     AvisoError();
@@ -544,7 +561,7 @@
             </div>
             <div class="erp-dialogo__pie">
                 <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Volver</button>
-                <button type="submit" class="btn-erp-primary">Completar devolución</button>
+                <button type="submit" class="btn-erp-primary" data-ayuda-ancla="devolucion-completar-confirmar">Completar devolución</button>
             </div>
         </form>
     </dialog>
@@ -588,7 +605,7 @@
                 <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Volver</button>
                 @if (Model.Proveedores.Count > 0)
                 {
-                    <button type="submit" class="btn-erp-primary">Crear reclamo</button>
+                    <button type="submit" class="btn-erp-primary" data-ayuda-ancla="devolucion-reclamar-confirmar">Crear reclamo</button>
                 }
                 else if (User.TienePermiso("proveedores", "view"))
                 {
@@ -619,7 +636,7 @@
             </div>
             <div class="erp-dialogo__pie">
                 <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Volver</button>
-                <button type="submit" class="btn-erp-danger">Rechazar devolución</button>
+                <button type="submit" class="btn-erp-danger" data-ayuda-ancla="devolucion-rechazar-confirmar">Rechazar devolución</button>
             </div>
         </form>
     </dialog>
@@ -645,7 +662,7 @@
             </div>
             <div class="erp-dialogo__pie">
                 <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Volver</button>
-                <button type="submit" class="btn-erp-danger">Cancelar devolución</button>
+                <button type="submit" class="btn-erp-danger" data-ayuda-ancla="devolucion-cancelar-confirmar">Cancelar devolución</button>
             </div>
         </form>
     </dialog>
@@ -698,7 +715,7 @@
             </div>
             <div class="erp-dialogo__pie">
                 <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Volver</button>
-                <button type="submit" class="btn-erp-primary">Vincular comprobante</button>
+                <button type="submit" class="btn-erp-primary" data-ayuda-ancla="devolucion-fiscal-confirmar">Vincular comprobante</button>
             </div>
         </form>
     </dialog>

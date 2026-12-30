@@ -10,7 +10,7 @@
             {
                 <partial name="_VentaAutorizarRazones" model="Model.RazonesPendientes" view-data="@(new ViewDataDictionary(ViewData) { ["prefijo"] = Model.Name })" />
             }
-            <div class="erp-campo">
+            <div class="erp-campo" data-ayuda-ancla="venta-decision-motivo">
                 <label for="motivo-@Model.Name">@Model.MotivoLabel</label>
                 <textarea id="motivo-@Model.Name" name="motivo" rows="3" required maxlength="500" autofocus class="input-erp"></textarea>
             </div>
@@ -24,7 +24,7 @@
         </div>
         <div class="erp-dialogo__pie">
             <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Volver</button>
-            <button type="submit" class="@Model.ConfirmButtonClass">@Model.ConfirmText</button>
+            <button type="submit" class="@Model.ConfirmButtonClass" data-ayuda-ancla="venta-decision-confirmar">@Model.ConfirmText</button>
         </div>
     </form>
 </dialog>

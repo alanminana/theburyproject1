@@ -155,16 +155,16 @@
                     </a>
                 }
 
-                <button type="button" class="btn-erp-secondary" popovertarget="cotizacion-mas">
+                <button type="button" class="btn-erp-secondary" data-ayuda-ancla="cotizacion-mas-acciones" popovertarget="cotizacion-mas">
                     Más acciones
                     <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                 </button>
                 <div id="cotizacion-mas" class="erp-menu" popover="auto">
-                    <a href="@Url.Action("Imprimir", "Cotizacion", new { id = Model.Id })" target="_blank" rel="noopener" class="erp-menu__item">
+                    <a data-ayuda-ancla="cotizacion-imprimir" href="@Url.Action("Imprimir", "Cotizacion", new { id = Model.Id })" target="_blank" rel="noopener" class="erp-menu__item">
                         <span class="material-symbols-outlined" aria-hidden="true">print</span>
                         <span>Imprimir</span>
                     </a>
-                    <a href="@Url.Action("DescargarPdf", "Cotizacion", new { id = Model.Id })" class="erp-menu__item">
+                    <a data-ayuda-ancla="cotizacion-descargar" href="@Url.Action("DescargarPdf", "Cotizacion", new { id = Model.Id })" class="erp-menu__item">
                         <span class="material-symbols-outlined" aria-hidden="true">picture_as_pdf</span>
                         <span>Descargar PDF</span>
                     </a>
@@ -172,7 +172,7 @@
                     {
                         <form method="post" asp-controller="Documento" asp-action="GenerarPresupuesto" target="_blank">
                             <input type="hidden" name="cotizacionId" value="@Model.Id" />
-                            <button type="submit" class="erp-menu__item">
+                            <button type="submit" class="erp-menu__item" data-ayuda-ancla="cotizacion-numerar">
                                 <span class="material-symbols-outlined" aria-hidden="true">request_quote</span>
                                 Emitir presupuesto numerado
                             </button>
@@ -181,7 +181,7 @@
                     @if (puedeCancelar)
                     {
                         <hr />
-                        <button type="button" class="erp-menu__item erp-menu__item--danger" data-dialogo-abrir="cotizacion-cancelar-panel">
+                        <button type="button" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="cotizacion-cancelar" data-dialogo-abrir="cotizacion-cancelar-panel">
                             <span class="material-symbols-outlined" aria-hidden="true">block</span>
                             Cancelar cotización
                         </button>
