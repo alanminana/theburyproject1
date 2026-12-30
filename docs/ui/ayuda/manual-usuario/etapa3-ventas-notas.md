@@ -77,7 +77,7 @@ Cambios en las guías que ya existían:
 |---|---|---|
 | `cotizar-entrega` | `Views/Cotizacion/_CotizadorForm.cshtml` | bloque «Entrega» (`div.cotz-bloque`) |
 | `cotizar-acciones` | `Views/Cotizacion/_CotizadorForm.cshtml` | botones de la barra (`div.erp-barra-accion__botones`) |
-| `venta-filtros` | `Views/Venta/_VentasResultados.cshtml` | `nav.erp-filtros-rapidos` |
+| `venta-por-confirmar` | `Views/Venta/_VentasResultados.cshtml` | el enlace «Por confirmar» de los filtros rápidos (en la QA reemplazó a `venta-filtros`, que señalaba toda la barra) |
 | `venta-ver` | `Views/Venta/_VentaFila.cshtml` | «Ver» de la fila |
 | `venta-completar` | `Views/Venta/Details_tw.cshtml` | enlace «Completar venta» (`asp-action="Edit"`) |
 | `venta-pasos` | `Views/Venta/_VentaWizardForm.cshtml` | la lista `<ol>` de los pasos (no el `<nav>`: `VentaWizardNavegacionVisibleContractTests` fija ese tag literal) |
@@ -88,7 +88,7 @@ Cambios en las guías que ya existían:
 | Clave | Guía | Empieza en | Permisos de la pantalla | Pasos |
 |---|---|---|---|---|
 | `venta-asistente` (era de pantalla, ahora de tarea) | hacer-una-venta | Venta/Create | `ventas.view` + `ventas.create` | 1 `cotizar-productos` Completar · 2 `cotizar-cliente` Completar · 3 `cotizar-entrega` Completar · 4 `comparar-pagos` Completar («Elegir») · 5 `#cotizacion-totales-bar` Mirar · 6 `cotizar-acciones` Mirar (final: «Cobrar ahora», «Completar después», «Guardar y continuar»; termina sin tocarlos) |
-| `venta-completar` | completar-una-venta | Venta/Index | `ventas.view` | 1 `[data-ayuda-por-confirmar]` (el enlace «Por confirmar») Tocar, Navega («Por confirmar») · 2 `venta-ver` Tocar («Ver») · 3 `venta-completar` Tocar, Pantalla Details · 4 `venta-pasos` Completar, Pantalla Edit («Continuar») · 5 `venta-botones` Mirar, Pantalla Edit (final: «Confirmar y cobrar», «Guardar sin confirmar», «Guardar cambios»; termina sin tocarlos) |
+| `venta-completar` | completar-una-venta | Venta/Index | `ventas.view` | 1 `venta-por-confirmar` (el enlace «Por confirmar», agregado en la QA) Tocar, Navega («Por confirmar») · 2 `venta-ver` Tocar («Ver») · 3 `venta-completar` Tocar, Pantalla Details · 4 `venta-pasos` Completar, Pantalla Edit («Continuar») · 5 `venta-botones` Mirar, Pantalla Edit (final: «Confirmar y cobrar», «Guardar sin confirmar», «Guardar cambios»; termina sin tocarlos) |
 | `cotizacion-guardar` | guardar-una-cotizacion | Cotizacion/Index | `cotizaciones.view` | 1 `cotizar-productos` Completar · 2 `cotizar-cliente` Completar («El cliente no está registrado») · 3 `comparar-pagos` Mirar · 4 `#cotizacion-condiciones` Completar («Más opciones») · 5 `cotizar-acciones` Mirar (final: «Guardar cotización», «Cobrar ahora»; termina sin tocarlos) |
 
 - `venta-asistente` pasó a ser de tarea con la misma clave porque `ElRecorridoDeNuevaVenta_ExigePoderCrearVentas` exige un único

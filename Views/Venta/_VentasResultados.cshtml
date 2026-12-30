@@ -58,13 +58,25 @@
 
 <div id="ventas-resultados">
     <div class="erp-listado__barra erp-listado__barra--filtros">
-        <nav class="erp-filtros-rapidos" data-ayuda-ancla="venta-filtros" aria-label="Filtros rápidos">
+        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
             @foreach (var r in rapidos)
             {
-                <a href="@Enlace(("Vista", r.Vista == VistaVentas.Todas ? null : r.Vista.ToString()), ("OrderBy", null), ("OrderDirection", null))"
-                   aria-current="@(r.Vista == filtro.Vista ? "true" : null)" data-ayuda-por-confirmar="@(r.Vista == VistaVentas.PorConfirmar ? "" : null)">
-                    @r.Texto <span class="erp-filtros-rapidos__cantidad">@r.Cantidad</span>
-                </a>
+                var enlace = Enlace(("Vista", r.Vista == VistaVentas.Todas ? null : r.Vista.ToString()), ("OrderBy", null), ("OrderDirection", null));
+                var actual = r.Vista == filtro.Vista ? "true" : null;
+                @* El recorrido «Completar una venta» señala solo «Por confirmar». Va en su propia rama porque Razor escribe los data-* aunque
+                   el valor sea null o false. *@
+                if (r.Vista == VistaVentas.PorConfirmar)
+                {
+                    <a href="@enlace" aria-current="@actual" data-ayuda-ancla="venta-por-confirmar">
+                        @r.Texto <span class="erp-filtros-rapidos__cantidad">@r.Cantidad</span>
+                    </a>
+                }
+                else
+                {
+                    <a href="@enlace" aria-current="@actual">
+                        @r.Texto <span class="erp-filtros-rapidos__cantidad">@r.Cantidad</span>
+                    </a>
+                }
             }
         </nav>
     </div>
