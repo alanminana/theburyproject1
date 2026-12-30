@@ -80,6 +80,22 @@ Corregidos en la tanda de Inventario, Proveedores, Dólar y «Para empezar» (20
 
 Sigue abierto, informado: un recorrido puede ofrecérsele a quien ve la guía y no puede hacer el primer paso (el 2 de Inventario; también «Cargar un proveedor» para quien solo mira). El recorrido no lo encuentra, avisa que puede faltar un permiso y termina. La corrección es que el catálogo admita permisos propios del recorrido.
 
+### Recorrido por cada función (2026-12-30)
+
+Lo que encontraron los ejecutores de la tanda «un recorrido por cada función» (`task/manual-recorridos`). Detalle en las notas de cada uno: [`recorridos-ventas-notas.md`](recorridos-ventas-notas.md), [`recorridos-clientes-notas.md`](recorridos-clientes-notas.md), [`recorridos-inventario-moneda-notas.md`](recorridos-inventario-moneda-notas.md), [`recorridos-proveedores-caja-reportes-notas.md`](recorridos-proveedores-caja-reportes-notas.md), [`recorridos-config-ml-notas.md`](recorridos-config-ml-notas.md) y [`recorridos-inicio-seguridad-notas.md`](recorridos-inicio-seguridad-notas.md). Informados, no corregidos:
+
+| ID | Módulo | Problema | Evidencia (archivo:línea) | Qué hace la ayuda |
+|---|---|---|---|---|
+| U-R1 | Ventas | «Confirmar y cobrar» se ofrece solo a quien confirma y no puede editar la venta. Quien edita cobra en el último paso de «Completar venta»: la misma tarea está en dos lugares según el rol. | `Helpers/VentaAccionesUi.cs:130` | El paso de `venta-confirmar` dice qué hacer si en su lugar aparece «Completar venta». |
+| U-R2 | Ventas | «Cobrar ahora» y «Elegir las cuotas» guardan la venta antes de abrir la ventana siguiente. Si el usuario la cierra, la venta queda guardada sin que se lo hayan dicho. | `wwwroot/js/cotizacion-simulador.js:1139` y `:1323`; `wwwroot/js/venta-credito-embebido.js:21` | Los recorridos terminan antes de esos botones y lo avisan. |
+| U-R3 | Caja (dólares) | El enlace a «Dólares recibidos» desde el turno no tiene ancla, y la pantalla responde 400 si se abre sin la venta o la cuota. | `Views/Shared/Components/CajaDolares/Default.cshtml:83` | Los dos recorridos de dólares terminan en el botón de la venta. |
+| U-R4 | Cuentas por pagar | Sin proveedor elegido, «Nuevo comprobante» y «Registrar anticipo» piden elegirlo y tocar «Continuar», en un formulario aparte. Amplía U-nuevo-P1. | `Views/CuentaPorPagar/Crear_tw.cshtml:42`; `Anticipar_tw.cshtml:43` | Los dos recorridos empiezan en la ficha del proveedor. |
+| U-R5 | Cajas | Con el turno abierto, el lápiz de la caja se ve apagado y no dice por qué. | `Views/Caja/Index_tw.cshtml:367` | Los recorridos de editar y archivar lo explican en el paso. |
+| U-R6 | Clientes, Créditos, Mora, Documentos | Durante un recorrido solo se puede tocar la fila señalada, la primera visible. Donde el filtro se aplica enviando el formulario (`Credito/Index`, `Mora/ClientesMora`, `Mora/Alertas`, `DocumentoCliente/Index`), ese envío se bloquea mientras dura el recorrido. | `Views/Credito/Index_tw.cshtml`, `Views/Mora/*`, `Views/DocumentoCliente/Index_tw.cshtml` | El texto dice que, si el cliente no está a la vista, se cierre el recorrido y se lo busque con los filtros. |
+| U-R7 | Clientes | La ventana de referencias retiene Tab, también durante un recorrido: con teclado no se llega a los botones del globo, salvo con Esc, que cierra el recorrido. | `Views/ClienteReferencia/_ClienteReferenciasLista.cshtml`; `wwwroot/js/cliente-referencias.js:270` | — |
+
+Corregidos en la misma tanda, porque impedían los recorridos: Esc cerraba la campana, las notas rápidas, los tickets y los paneles de Clientes, Créditos y Cajas durante un recorrido (ahora cierra solo el recorrido), y los dos recorridos de roles empezaban en la pestaña «Usuarios».
+
 Cuando uno amplía un U-nn de esta lista, lo dice. Los que se confirman o descartan en la QA de cada tanda se anotan en la bitácora.
 
 ## Errores de la ayuda
