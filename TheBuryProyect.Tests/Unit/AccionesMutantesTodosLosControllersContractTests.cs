@@ -25,7 +25,6 @@ public class AccionesMutantesTodosLosControllersContractTests
         ["NotaRapidaApiController.*"] = "notas personales: solo el dueño ve y modifica las suyas",
         ["MercadoLibreWebhookController.Recibir"] = "webhook externo anónimo (firma pendiente, diferido por el usuario)",
         ["DiagnosticoController.*"] = "solo SuperAdmin y solo Development",
-        ["MonedaVisualizacionController.Cambiar"] = "preferencia personal de visualización (ARS/USD) del propio usuario: no cambia importes ni operaciones",
         // Planillas: el permiso depende del maestro de la planilla (los cinco maestros). «Subir planilla» (Q-43) exige en el handler
         // ver el maestro, su «importar» (categorías y marcas, el de Productos) y su «Crear» o su edición (PlanillasUi.PuedeSubir; cada
         // fila, lo que el usuario puede); deshacer, además el «Eliminar» si creó. Las planillas «Cambiar datos» de antes (Lote,

@@ -114,8 +114,7 @@
     </div>
 
     <div class="inv-table-wrap" tabindex="0" role="region" aria-label="Tabla de productos" data-ayuda-ancla="inventario-tabla">
-        <table class="inv-table inv-table--productos@(conEquivalente ? " inv-table--con-equivalente" : "")"
-               data-moneda-principal="@(Model.UsdPrimero ? "USD" : "ARS")">
+        <table class="inv-table inv-table--productos@(conEquivalente ? " inv-table--con-equivalente" : "")">
             <thead>
                 <tr>
                     <th scope="col" class="inv-col-check" data-col="seleccion">

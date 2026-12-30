@@ -25,6 +25,13 @@ Cambiar la moneda de visualización nunca cambia la moneda comercial ni la cobra
 
 ## Lote 1 — moneda de visualización
 
+> **Retirado el 2026-12-29** por decisión del propietario. El selector «Ver en ARS | USD», su controlador, su ViewComponent y la capa
+> `moneda-visualizacion.js` se quitaron. No habilitaba ni bloqueaba ninguna operación: los dólares dependen de los permisos
+> (`ventas.pactardolares`, `caja.dolares`) y de la cotización vigente. Desde entonces los importes se ven en pesos, Inventario muestra
+> cada equivalente en US$ después de su par en pesos y la venta nueva y el cotizador arrancan en pesos. La tabla `PreferenciasMonedaUsuario`
+> queda sin uso hasta una migración autorizada. Los atributos `data-moneda-fija` y `data-moneda-cotizacion` de las vistas ya no tienen
+> efecto. Lo que sigue describe cómo funcionaba.
+
 ### Qué hace
 
 - **Selector** «Ver en ARS | USD» en el encabezado de todas las pantallas (en menos de 640 px, dentro del menú de usuario, para no tapar

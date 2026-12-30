@@ -3,10 +3,9 @@
 @inject IPermisosDolares PermisosDolares
 @inject ICriteriosDolares CriteriosDolares
 @inject ICotizacionPactoProvider CotizacionesPacto
-@inject IMonedaVisualizacion MonedaVisualizacion
 @*
-    Fase 4.9: moneda de la venta que se cotiza. La preferencia de visualización del usuario solo la SUGIERE al abrir el cotizador; cambiarla acá
-    es explícito y vuelve a calcular con la cotización oficial comprador vigente (VP-04). El servidor calcula todo (precios publicados en US$,
+    Fase 4.9: moneda de la venta que se cotiza. El cotizador arranca en pesos; elegir «Dólares» es explícito y vuelve a calcular con la
+    cotización oficial comprador vigente (VP-04). El servidor calcula todo (precios publicados en US$,
     equivalentes, total en US$) y exige reconfirmar si la cotización cambia antes de guardar o convertir. cotizacion-simulador.js solo muestra.
 *@
 @{
@@ -23,18 +22,16 @@
         motivo = CriteriosPendientesDolares.SinCotizacionAlDia;
     }
     var disponible = motivo is null;
-    var preferida = await MonedaVisualizacion.ObtenerAsync();
-    var inicialUsd = disponible && preferida is { Preferida: CodigoMoneda.USD, CotizacionVigente: true };
 }
 @{
     async Task Opciones()
     {
         <div class="erp-moneda__opciones" role="radiogroup" aria-label="Moneda de la venta" aria-describedby="cotizacion-moneda-ayuda">
             <label class="erp-opcion">
-                <input type="radio" name="cotizacion-moneda" value="@((int)CodigoMoneda.ARS)" checked="@(!inicialUsd)" data-cotizacion-moneda-opcion /> Pesos
+                <input type="radio" name="cotizacion-moneda" value="@((int)CodigoMoneda.ARS)" checked data-cotizacion-moneda-opcion /> Pesos
             </label>
             <label class="erp-opcion">
-                <input type="radio" name="cotizacion-moneda" value="@((int)CodigoMoneda.USD)" checked="@inicialUsd" disabled="@(!disponible)"
+                <input type="radio" name="cotizacion-moneda" value="@((int)CodigoMoneda.USD)" disabled="@(!disponible)"
                        data-cotizacion-moneda-opcion /> Dólares
             </label>
         </div>

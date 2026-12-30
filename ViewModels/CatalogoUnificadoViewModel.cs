@@ -135,14 +135,9 @@ namespace TheBuryProject.ViewModels
             }
         }
 
-        /// <summary>
-        /// La moneda visible del usuario es USD y hay equivalentes: en la tabla, cada importe en dólares va antes que su par en pesos.
-        /// </summary>
-        public bool UsdPrimero { get; set; }
-
         /// <summary>Columnas configurables de la tabla, en su orden por defecto (ver <see cref="ColumnasCatalogo.Para"/>).</summary>
         public IReadOnlyList<ColumnaTabla> ColumnasTabla(bool puedeVerCosto) =>
-            ColumnasCatalogo.Para(CotizacionEquivalentes is not null, UsdPrimero, puedeVerCosto);
+            ColumnasCatalogo.Para(CotizacionEquivalentes is not null, puedeVerCosto);
 
         /// <summary>Alertas de stock pendientes (contador de la pestaña).</summary>
         public int AlertasPendientes { get; set; }

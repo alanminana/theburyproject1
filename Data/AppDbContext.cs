@@ -1564,7 +1564,8 @@ namespace TheBuryProject.Data
             // =======================
             // ComprobanteDiferenciaCambio (fase 4.7, C-13 B): vinculación MANUAL de comprobantes con una diferencia de cambio
             // =======================
-            // PreferenciaMonedaUsuario (fase 4.8): moneda de VISUALIZACIÓN de cada usuario. No toca ningún importe.
+            // PreferenciaMonedaUsuario (fase 4.8): moneda de VISUALIZACIÓN de cada usuario. Sin uso desde el 2026-12-29 (selector retirado);
+            // la tabla se conserva hasta una migración autorizada.
             modelBuilder.Entity<PreferenciaMonedaUsuario>(entity =>
             {
                 entity.ToTable("PreferenciasMonedaUsuario", t => t.HasCheckConstraint(

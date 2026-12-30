@@ -330,11 +330,10 @@ public sealed class PermisosDolaresHttpTests : IClassFixture<CustomWebApplicatio
     }
 
     [Fact]
-    public async Task PreferenciaUsd_ConVp05Pendiente_LaVentaNuevaArrancaEnPesos()
+    public async Task ConVp05Pendiente_LaVentaNuevaArrancaEnPesos()
     {
-        // Hallazgo de la revisión: la preferencia de visualización USD sugería pactar en dólares aunque el servidor lo rechazara al guardar.
-        // Fuera del laboratorio (estas pruebas) VP-05 está pendiente: aun con el permiso de pactar, el alta arranca en pesos y «Dólares» no se
-        // puede elegir.
+        // Fuera del laboratorio (estas pruebas) VP-05 está pendiente: aun con el permiso de pactar y una cotización vigente, el alta arranca
+        // en pesos y «Dólares» no se puede elegir. (Desde el 2026-12-29 no hay preferencia de visualización que pueda sugerir dólares.)
         using var scope = _factory.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         var ahora = DateTime.UtcNow;
@@ -344,12 +343,6 @@ public sealed class PermisosDolaresHttpTests : IClassFixture<CustomWebApplicatio
             Compra = 1_200m, Venta = 1_250m, FechaDatoUtc = ahora.AddMinutes(-5), RegistradaUtc = ahora, UltimaVerificacionUtc = ahora
         };
         context.CotizacionesDolar.Add(cotizacion);
-        var preferenciaPrevia = await context.PreferenciasMonedaUsuario.FindAsync(TestAuthHandler.UserId);
-        var monedaPrevia = preferenciaPrevia?.MonedaVisualizacion;
-        if (preferenciaPrevia is null)
-            context.PreferenciasMonedaUsuario.Add(new PreferenciaMonedaUsuario { UsuarioId = TestAuthHandler.UserId, MonedaVisualizacion = CodigoMoneda.USD });
-        else
-            preferenciaPrevia.MonedaVisualizacion = CodigoMoneda.USD;
         await context.SaveChangesAsync();
         try
         {
@@ -367,11 +360,6 @@ public sealed class PermisosDolaresHttpTests : IClassFixture<CustomWebApplicatio
         finally
         {
             cotizacion.IsDeleted = true;
-            var preferencia = await context.PreferenciasMonedaUsuario.FindAsync(TestAuthHandler.UserId);
-            if (monedaPrevia is { } previa)
-                preferencia!.MonedaVisualizacion = previa;
-            else if (preferencia is not null)
-                context.PreferenciasMonedaUsuario.Remove(preferencia);
             await context.SaveChangesAsync();
         }
     }
