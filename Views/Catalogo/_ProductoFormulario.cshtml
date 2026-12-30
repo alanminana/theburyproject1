@@ -54,7 +54,7 @@
                 <section class="prod-form__esencial" aria-labelledby="@(ids.Formulario)-esencial">
                     <h3 id="@(ids.Formulario)-esencial" class="inv-panel__titulo">Lo esencial</h3>
 
-                    <div class="prod-form__grilla">
+                    <div data-ayuda-ancla="inventario-producto-datos" class="prod-form__grilla">
                         <div class="inv-campo prod-form__ancho">
                             <label for="@ids.Nombre" class="inv-campo__etiqueta">Nombre <span class="inv-campo__requerido">@obligatorio</span></label>
                             <input id="@ids.Nombre" name="Nombre" type="text" class="inv-control" aria-required="true" autocomplete="off"
@@ -144,7 +144,7 @@
                         </div>
                     </div>
 
-                    <div class="prod-form__grupo" role="group" aria-labelledby="@(ids.Formulario)-precio">
+                    <div data-ayuda-ancla="inventario-producto-precio" class="prod-form__grupo" role="group" aria-labelledby="@(ids.Formulario)-precio">
                         <h4 id="@(ids.Formulario)-precio" class="prod-form__subtitulo">Precio</h4>
                         @if (!alta)
                         {
@@ -207,7 +207,7 @@
                         </p>
                     </div>
 
-                    <div class="prod-form__grupo" role="group" aria-labelledby="@(ids.Formulario)-stock">
+                    <div data-ayuda-ancla="inventario-producto-stock" class="prod-form__grupo" role="group" aria-labelledby="@(ids.Formulario)-stock">
                         <h4 id="@(ids.Formulario)-stock" class="prod-form__subtitulo">Stock y estado</h4>
                         <div class="prod-form__grilla">
                             @if (alta)
@@ -505,7 +505,7 @@
                 </section>
             </div>
 
-            <footer class="prod-form__pie">
+            <footer data-ayuda-ancla="inventario-producto-guardar" class="prod-form__pie">
                 <button type="button" data-catalogo-modal-close="@(alta ? "producto" : null)" data-prod-edit-modal-close="@(alta ? null : "")"
                         class="inv-btn inv-btn--ghost">
                     Cancelar

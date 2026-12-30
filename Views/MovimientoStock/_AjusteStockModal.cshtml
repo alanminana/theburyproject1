@@ -61,7 +61,7 @@
                 </div>
             }
 
-            <fieldset class="inv-opciones ajuste-tipos">
+            <fieldset data-ayuda-ancla="inventario-ajuste-tipo" class="inv-opciones ajuste-tipos">
                 <legend class="inv-campo__etiqueta">¿Qué pasó?</legend>
                 <label class="inv-opcion">
                     <input type="radio" name="Tipo" value="Entrada" class="inv-check" checked />
@@ -86,14 +86,14 @@
                 </label>
             </fieldset>
 
-            <div class="inv-campo">
+            <div data-ayuda-ancla="inventario-ajuste-cantidad" class="inv-campo">
                 <label class="inv-campo__etiqueta" for="ajuste-stock-cantidad">Cantidad</label>
                 <input name="Cantidad" id="ajuste-stock-cantidad" data-rule="monto-libre" type="number" min="0" step="0.01" required inputmode="decimal"
                        class="inv-control inv-control--corto" aria-describedby="ajuste-stock-queda" />
                 <p id="ajuste-stock-queda" class="ajuste-queda" aria-live="polite"></p>
             </div>
 
-            <div class="inv-campo">
+            <div data-ayuda-ancla="inventario-ajuste-motivo" class="inv-campo">
                 <label class="inv-campo__etiqueta" for="ajuste-stock-motivo">Motivo</label>
                 <input name="Motivo" id="ajuste-stock-motivo" type="text" maxlength="500" required class="inv-control"
                        placeholder="Ej.: inventario físico, devolución a proveedor" />
@@ -105,7 +105,7 @@
             </div>
         </div>
 
-        <footer class="inv-dialog__footer">
+        <footer data-ayuda-ancla="inventario-ajuste-registrar" class="inv-dialog__footer">
             <button type="button" data-ajuste-stock-close class="inv-btn inv-btn--ghost">Cancelar</button>
             <button type="submit" class="inv-btn inv-btn--primary">Registrar ajuste</button>
         </footer>

@@ -1,4 +1,16 @@
-@* Ayuda «¿Cómo funciona?» de Inventario (todas las pestañas de /Catalogo): las guías de Inventario del centro de ayuda que el usuario puede ver. *@
+@* Ayuda «¿Cómo funciona?» de Inventario (todas las pestañas de /Catalogo, la ficha de inventario, las unidades y los cambios por lotes):
+   las guías de Inventario del centro de ayuda que el usuario puede ver, en la lista «¿Qué querés hacer?» agrupada por tema. Las pantallas
+   de Listas de precios siguen con su ayuda vieja (_ListaPrecioAyuda: campos y simulador), que muestra los mismos parciales. *@
 <partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-inventario", "¿Cómo funciona Inventario?",
-    [new("buscar-un-producto", "Buscar"), new("cargar-un-producto", "Cargar"), new("ajustar-stock", "Stock"),
-     new("alertas-de-stock", "Alertas"), new("aumentar-precios", "Precios")]))" />
+    [new("buscar-un-producto", "Buscar y consultar un producto", "Productos"),
+     new("cargar-un-producto", "Cargar o modificar un producto", "Productos"),
+     new("cambiar-precio-de-un-producto", "Cambiar el precio de un producto", "Productos"),
+     new("unidades-con-numero-de-serie", "Unidades con número de serie", "Productos"),
+     new("categorias-y-marcas", "Categorías y marcas", "Productos"),
+     new("producto-a-mercado-libre", "Publicar un producto en Mercado Libre", "Productos"),
+     new("ajustar-stock", "Ajustar el stock y ver los movimientos", "Stock"),
+     new("alertas-de-stock", "Alertas de stock", "Stock"),
+     new("aumentar-precios", "Aumentar precios", "Precios"),
+     new("listas-de-precios", "Crear y usar una lista de precios", "Precios"),
+     new("que-precio-se-cobra", "Qué precio cobra el sistema", "Precios"),
+     new("cambios-por-lotes", "Cambiar precios por lotes", "Precios")]))" />

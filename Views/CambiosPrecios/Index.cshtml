@@ -32,7 +32,7 @@
             @if (puedeSimular)
             {
                 <div class="inv-card__actions">
-                    <a asp-action="Simular" class="inv-btn inv-btn--primary">
+                    <a data-ayuda-ancla="inventario-lote-nuevo" asp-action="Simular" class="inv-btn inv-btn--primary">
                         <span class="material-symbols-outlined" aria-hidden="true">add</span>
                         Nueva simulación
                     </a>
@@ -131,7 +131,7 @@
     </div>
 </div>
 
-<partial name="~/Views/ListaPrecio/_ListaPrecioAyuda.cshtml" />
+<partial name="~/Views/Catalogo/_AyudaInventario.cshtml" />
 
 @section Scripts {
     <script src="~/js/lista-precio-ayuda.js" asp-append-version="true"></script>

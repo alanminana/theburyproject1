@@ -1,0 +1,33 @@
+@* Guía «Cambiar precios por lotes» (CatalogoAyuda: cambios-por-lotes). Única fuente del texto; también la muestra el diálogo de Inventario
+   (Catalogo/_AyudaInventario), incluido en CambiosPrecios/Index, Simular y Preview. Describe Views/CambiosPrecios: Index («Nueva simulación»
+   con precios.simulate; estados de LoteDePreciosUi), Simular («Nombre del lote», «Cómo se calcula», «Sentido», «Valor», «Listas de precios
+   afectadas», «Limitar el alcance» y «IDs de productos puntuales, separados por coma», U-19; «Simular no cambia ningún precio»), Preview
+   («Cancelar lote» y «Autorizar» con precios.approve, «Aplicar precios» con precios.apply, «Revertir» con precios.revert), Autorizar
+   («Aprobar lote», «Rechazar lote» con «Motivo del rechazo»), Aplicar («Vigencia, hora argentina», U-20: una fecha futura deja la lista sin
+   precio vigente hasta entonces) y Revertir («Motivo de la reversión»). Un lote cambia precios ya fijados en listas; no crea el primero ni
+   cambia el precio base (aviso de la pantalla). Recorrido de tarea: inventario-simular-lote, hasta «Simular». No usa importes. *@
+<p class="lp-lead">Un cambio por lotes sube o baja de una vez los precios que ya tenés fijados en una o más listas. Pasa por tres pasos: se simula, se aprueba y se aplica.</p>
+
+<h3>1. Simular</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Listas de precios»</strong>, abrí <strong>«Cambios por lotes»</strong> y tocá <strong>«Nueva simulación»</strong>.</li>
+    <li>Poné un <strong>«Nombre del lote»</strong>, elegí <strong>«Cómo se calcula»</strong> (un porcentaje sobre el precio o sobre el costo, un monto fijo o un precio asignado) y el <strong>«Sentido»</strong>, y escribí el <strong>«Valor»</strong>.</li>
+    <li>Marcá las <strong>«Listas de precios afectadas»</strong>.</li>
+    <li>Si no querés cambiar todos los productos de esas listas, abrí <strong>«Limitar el alcance»</strong> y elegí categorías o marcas.</li>
+    <li>Tocá <strong>«Simular»</strong>. Ves cada precio con el anterior, el nuevo, la diferencia y el margen. Ningún precio cambió todavía.</li>
+</ol>
+<p class="lp-nota">«IDs de productos puntuales, separados por coma» pide el número interno de cada producto, que la lista de productos no muestra. Para un grupo de productos, elegí su categoría o su marca.</p>
+
+<h3>2. Aprobar</h3>
+<p>En el lote simulado, tocá <strong>«Autorizar»</strong>. Revisá el resumen y tocá <strong>«Aprobar lote»</strong>, o <strong>«Rechazar lote»</strong> con un motivo. Aprobar tampoco cambia precios. Si el lote no sirve, <strong>«Cancelar lote»</strong> lo descarta sin cambiar nada.</p>
+
+<h3>3. Aplicar</h3>
+<p>En el lote aprobado, tocá <strong>«Aplicar precios»</strong>, revisá cuántos precios cambian y confirmá con el botón de aplicar. Los precios nuevos rigen desde ese momento.</p>
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>Si en <strong>«Vigencia, hora argentina»</strong> elegís una fecha futura, el precio anterior se cierra igual al aplicar: hasta esa fecha la lista queda sin precio vigente y se cobra el precio base del producto. Para que rija ya, dejala vacía.</span>
+</p>
+
+<h3>Si te equivocaste</h3>
+<p>En el lote aplicado, tocá <strong>«Revertir»</strong>, escribí el motivo y confirmá. Vuelven los precios que había antes de ese lote.</p>
+<p class="lp-nota">Un lote cambia solo precios que ya están fijados en las listas: no le pone el primer precio a un producto ni cambia su precio base. Para el precio base, usá «Aumentar precios» en Productos. Simular, aprobar, aplicar y revertir piden permisos distintos.</p>

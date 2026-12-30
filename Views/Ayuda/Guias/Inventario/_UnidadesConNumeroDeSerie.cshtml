@@ -1,0 +1,38 @@
+@* Guía «Unidades con número de serie» (CatalogoAyuda: unidades-con-numero-de-serie). Única fuente del texto; también la muestra el diálogo
+   de Inventario (Catalogo/_AyudaInventario), incluido en la ficha y en Unidades. Describe Views/Producto/FichaInventario (ficha a la que
+   lleva «Stock y unidades»: «Gestionar unidades», «Kardex completo», «Registrar ajuste», el aviso «Diferencia en stock» y, sin número de serie,
+   «Agregar unidades físicas», que no cambia el stock), Views/Producto/Unidades (pestañas «Ver unidades», «Agregar unidades», «Conciliar stock»
+   y «Trazabilidad»; «Alta individual» con «Agregar unidad»; «Carga masiva» con «Previsualizar» y «Confirmar carga»; «Gestionar» con
+   «Reintegrar a stock», «Dar de baja», «Marcar faltante» y «Finalizar reparacion» (U-18, sin tilde); «Activar trazabilidad» y «Desactivar
+   trazabilidad», que no se puede con unidades activas), producto-unidades.js (dar de baja o marcar faltante no mueve el stock) y
+   Views/Producto/UnidadesGlobal («Unidades físicas» de todos los productos). Gestionar pide productos.edit. Unidades no tiene ?tab= (U-23):
+   por eso no hay recorrido. No usa importes. *@
+<p class="lp-lead">Un producto con número de serie, como un celular o una heladera, se vende eligiendo la unidad. Para eso cada unidad se carga con su número.</p>
+
+<h3>Dónde se ven</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>En la lista de productos, tocá <strong>«Más»</strong> y elegí <strong>«Stock y unidades»</strong>. Se abre la ficha de inventario del producto, con su stock, sus unidades y sus movimientos.</li>
+    <li>Para cargar o cambiar unidades, tocá <strong>«Gestionar unidades»</strong>. Ahí están las pestañas <strong>«Ver unidades»</strong>, <strong>«Agregar unidades»</strong>, <strong>«Conciliar stock»</strong> y <strong>«Trazabilidad»</strong>.</li>
+</ul>
+
+<h3>Cargar unidades</h3>
+<ol class="lp-pasos">
+    <li>Abrí la pestaña <strong>«Agregar unidades»</strong>.</li>
+    <li>Para una sola, en <strong>«Alta individual»</strong> escribí el <strong>«Número de serie»</strong> y, si querés, la ubicación. Tocá <strong>«Agregar unidad»</strong>.</li>
+    <li>Para varias, en <strong>«Carga masiva»</strong> escribí un número por línea en <strong>«Series múltiples (una por línea)»</strong>. Tocá <strong>«Previsualizar»</strong>, revisá la lista y tocá <strong>«Confirmar carga»</strong>. Con <strong>«Volver a editar»</strong> corregís antes.</li>
+</ol>
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">info</span>
+    <span>Cargar unidades no suma stock: identifica las que ya están. Primero registrá la mercadería que entró (con la orden de compra o con un ajuste) y después cargá sus números. Si el stock está en 0 o ya cargaste todas, el sistema no deja agregar más.</span>
+</p>
+
+<h3>Cambiar el estado de una unidad</h3>
+<p>En <strong>«Ver unidades»</strong>, tocá <strong>«Gestionar»</strong> en su fila y elegí qué hacer: <strong>«Reintegrar a stock»</strong>, <strong>«Dar de baja»</strong>, <strong>«Marcar faltante»</strong> o, si estaba en reparación, <strong>«Finalizar reparacion»</strong>. La ventana muestra qué va a pasar antes de confirmar. <strong>«Historial»</strong> muestra todo lo que le pasó a esa unidad.</p>
+<p class="lp-nota">Dar de baja o marcar faltante una unidad no cambia el stock del producto. Si después no coinciden, la ficha avisa <strong>«Diferencia en stock»</strong>.</p>
+
+<h3>Cuando el stock y las unidades no coinciden</h3>
+<p>La pestaña <strong>«Conciliar stock»</strong> compara el stock del producto con las unidades que están en stock y no cambia nada sola. Desde ahí revisás los movimientos, cargás las unidades que faltan o ajustás el stock a las unidades, con un motivo.</p>
+
+<h3>Activar o desactivar el número de serie</h3>
+<p>En la pestaña <strong>«Trazabilidad»</strong>, <strong>«Activar trazabilidad»</strong> hace que la venta pida elegir la unidad. <strong>«Desactivar trazabilidad»</strong> se puede solo cuando el producto no tiene unidades activas; las unidades y su historia se conservan.</p>
+<p class="lp-nota">Un producto sin número de serie también puede tener unidades sueltas para seguirlas: en su ficha, <strong>«Agregar unidades físicas»</strong> las crea sin cambiar el stock. Para buscar una unidad de cualquier producto por su número, en la pestaña <strong>Movimientos</strong> tocá <strong>«Unidades físicas»</strong>.</p>
