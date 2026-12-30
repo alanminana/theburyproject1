@@ -1,0 +1,32 @@
+@* Guía «Mantener las plantillas del contrato de crédito» (CatalogoAyuda: configuracion-contrato-credito). Única fuente del texto. Describe
+   Views/ConfiguracionContratoCredito/Index_tw.cshtml («Plantilla de contrato de venta»: la plantilla activa, se llega desde Crédito personal con
+   «Plantilla del contrato»; «Guardar plantilla»), Views/PlantillaContratoCredito/Index.cshtml (lista; «… es la plantilla en uso»; si hay varias
+   activas y vigentes se usa la de vigencia más reciente; «Aplicar al impreso» cuando el contrato impreso difiere; «Desactivar» / «Activar»),
+   CreateEdit.cshtml (pestañas General, Vendedor, Contrato y Pagaré; «Crear plantilla» / «Guardar cambios») y
+   PlantillaContratoCreditoController (todo con configuracion.update). Los contratos ya emitidos conservan su texto. No usa importes. *@
+<p class="lp-lead">El texto del contrato y del pagaré que se imprime en cada venta con crédito personal, con los datos de quien vende.</p>
+
+<h3>Dónde está</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>En <strong>«Crédito personal»</strong>, tocá <strong>«Plantilla del contrato»</strong>, arriba a la derecha. Ahí ves y cambiás la plantilla activa, y la guardás con <strong>«Guardar plantilla»</strong>.</li>
+    <li><strong>«Todas las plantillas»</strong> abre la lista. Arriba dice cuál es la plantilla en uso.</li>
+</ul>
+
+<h3>Crear una plantilla</h3>
+<ol class="lp-pasos">
+    <li>En la lista, tocá <strong>«Nueva plantilla»</strong>.</li>
+    <li>En <strong>«General»</strong>, escribí el <strong>«Nombre de la plantilla»</strong> y el <strong>«Vigente desde»</strong>. <strong>«Vigente hasta»</strong> es opcional.</li>
+    <li>En <strong>«Vendedor»</strong>, completá los datos de quien vende. Salen en cada contrato hecho con esta plantilla.</li>
+    <li>En <strong>«Contrato»</strong> y en <strong>«Pagaré»</strong>, escribí los textos. Los botones de arriba de cada texto agregan los datos que se completan solos, como el nombre del comprador.</li>
+    <li>Tocá <strong>«Crear plantilla»</strong>. Para cambiar una que ya existe, tocá <strong>«Editar»</strong> en su tarjeta y después <strong>«Guardar cambios»</strong>.</li>
+</ol>
+
+<h3>Cuál se usa</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Si hay varias activas y vigentes, se usa la de vigencia más reciente.</li>
+    <li><strong>«Desactivar»</strong> hace que esa plantilla deje de usarse en los contratos nuevos. <strong>«Activar»</strong> la vuelve a ofrecer. Si no queda ninguna activa y vigente, no se pueden generar contratos de venta con crédito personal.</li>
+    <li>Si el contrato impreso todavía tiene otro texto, la lista lo avisa: <strong>«Aplicar al impreso»</strong> hace que los contratos nuevos salgan con la plantilla en uso.</li>
+    <li>El interés por mora no se escribe acá: sale del recargo por atraso de <strong>«Crédito personal»</strong>.</li>
+</ul>
+
+<p class="lp-nota">Los contratos ya emitidos guardan su propio texto: cambiar o desactivar una plantilla no los modifica.</p>

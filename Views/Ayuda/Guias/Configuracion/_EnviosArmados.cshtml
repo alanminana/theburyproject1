@@ -1,0 +1,24 @@
+@* Guía «Fijar los precios de envíos y armados» (CatalogoAyuda: configuracion-envios-armados). Única fuente del texto. Describe
+   Views/ServiciosVenta/Index_tw.cshtml (tabla con envíos por venta y armados por unidad: «Precio al cliente», «Costo», «Se ofrece» / «No se
+   ofrece»; «Sin precio» con precio 0; la referencia en dólares viene de Precios en dólares; el panel «Cómo se usan el precio y el costo»),
+   la barra _BarraGuardado («Guardar precios», «Descartar») y ServiciosVentaController.Guardar (configuracion.update). No usa importes. *@
+<p class="lp-lead">Cuánto se le cobra al cliente por cada envío y cada armado, cuánto te cuesta a vos y cuáles se ofrecen al vender.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Envíos y armados»</strong>, buscá el servicio en la tabla. Los envíos se cobran por venta; los armados, por cada unidad.</li>
+    <li>Escribí el <strong>«Precio al cliente»</strong> y el <strong>«Costo»</strong>. El cliente no ve el costo.</li>
+    <li>Con el interruptor de la derecha elegí si el servicio <strong>«Se ofrece»</strong> o <strong>«No se ofrece»</strong> en las ventas.</li>
+    <li>Tocá <strong>«Guardar precios»</strong>, abajo. Si te equivocaste, <strong>«Descartar»</strong> vuelve a lo guardado sin salir de la pantalla.</li>
+</ol>
+
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>El precio se suma al total de la venta y recibe el recargo o el descuento del medio de pago.</li>
+    <li>El costo se descuenta de la ganancia. En cada venta se puede cambiar por el costo real.</li>
+    <li>Un servicio con precio 0 muestra <strong>«Sin precio»</strong>.</li>
+    <li>Si los precios siguen al dólar, debajo de cada importe ves la referencia en dólares. Esa referencia se cambia en <strong>«Precios en dólares»</strong>.</li>
+</ul>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«No se guardó ningún cambio. Revisá el importe marcado.»: un importe es negativo o pasa de 20.000.000. Corregilo y guardá de nuevo.</li>
+</ul>

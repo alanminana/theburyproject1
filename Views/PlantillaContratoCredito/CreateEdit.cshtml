@@ -283,7 +283,7 @@
                 </section>
 
                 @* ----- Acciones (siempre visibles) ----- *@
-                <div class="pl-form-actions">
+                <div data-ayuda-ancla="configuracion-contrato-guardar" class="pl-form-actions">
                     <a asp-action="Index" class="btn-erp-ghost no-underline">Cancelar</a>
                     <button type="submit" class="btn-erp-primary">
                         <span class="material-symbols-outlined text-sm" aria-hidden="true">save</span>
@@ -385,6 +385,8 @@
   "INTERES_MORA": "0,15", "USUARIO_GENERACION": "lfernandez", "SUCURSAL": "Casa Central", "CAJA": "Caja 1"
 }
 </script>
+
+<partial name="~/Views/ConfiguracionPago/_AyudaConfiguracion.cshtml" />
 
 @section Scripts {
     @{ await Html.RenderPartialAsync("_ValidationScriptsPartial"); }

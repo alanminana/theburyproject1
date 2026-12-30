@@ -57,7 +57,7 @@
         </div>
         @if (puedeEditar)
         {
-            <a asp-action="Create" class="btn-erp-primary no-underline shrink-0">
+            <a data-ayuda-ancla="configuracion-contrato-nueva" asp-action="Create" class="btn-erp-primary no-underline shrink-0">
                 <span class="material-symbols-outlined text-sm" aria-hidden="true">add</span>
                 Nueva plantilla
             </a>
@@ -261,3 +261,5 @@
     }
 
 </div>
+
+<partial name="~/Views/ConfiguracionPago/_AyudaConfiguracion.cshtml" />
