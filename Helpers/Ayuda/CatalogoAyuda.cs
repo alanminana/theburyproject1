@@ -145,6 +145,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 "Lo básico para moverte por el sistema: el menú, la ayuda, el manual para imprimir y qué hacer si no ves algo."),
             AyudaTablero.Modulo,
             AyudaVentas.Modulo,
+            AyudaClientes.Modulo,
             AyudaCaja.Modulo,
             AyudaDocumentos.Modulo,
             new("moneda", "Dólar", "currency_exchange",
@@ -224,6 +225,7 @@ namespace TheBuryProject.Helpers.Ayuda
             .. AyudaMercadoLibre.Recorridos,
             .. AyudaSeguridad.Recorridos,
             .. AyudaCaja.Recorridos,
+            .. AyudaClientes.Recorridos,
             .. AyudaTablero.Recorridos,
             .. AyudaConfiguracion.Recorridos
         ];
@@ -345,6 +347,7 @@ namespace TheBuryProject.Helpers.Ayuda
             .. AyudaMercadoLibre.Guias,
             .. AyudaSeguridad.Guias,
             .. AyudaCaja.Guias,
+            .. AyudaClientes.Guias,
             .. AyudaDocumentos.Guias,
             .. AyudaTablero.Guias,
             .. AyudaConfiguracion.Guias,

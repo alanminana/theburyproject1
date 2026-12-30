@@ -1,0 +1,22 @@
+@* Guía «Actuar sobre varios clientes marcados» (CatalogoAyuda: clientes-marcados). Única fuente del texto. Describe las casillas de
+   Views/Cliente/_ClientesResultados.cshtml (data-cliente-marca, data-cliente-marcar-pagina) y la barra «Clientes marcados» de
+   Views/Cliente/Index_tw.cshtml («Exportar a Excel», «Exportar en CSV», «Desactivar», «Reactivar», «Quitar marcas», «Dar de baja», cada una con
+   su confirmación), wwwroot/js/cliente-index.js (la marca se conserva entre páginas y búsquedas mientras la pestaña esté abierta) y
+   ClienteController.CambiarActividadMarcados (clientes.edit) / EliminarMarcados (clientes.delete; la regla de la baja se controla cliente por
+   cliente). No usa importes. *@
+<p class="lp-lead">Exportar, desactivar, reactivar o dar de baja a varios clientes juntos.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Clientes»</strong>, marcá la casilla de cada cliente. La casilla del encabezado marca todos los de la página. Podés buscar y cambiar de página: lo marcado se conserva mientras no cierres la pestaña.</li>
+    <li>Aparece la barra <strong>«Clientes marcados»</strong> con la cantidad.</li>
+    <li>Elegí qué hacer: <strong>«Exportar a Excel»</strong> o <strong>«Exportar en CSV»</strong> bajan la planilla de los marcados; <strong>«Desactivar»</strong> y <strong>«Reactivar»</strong> cambian si se les puede vender.</li>
+    <li>Confirmá en la ventana que aparece. Dice cuántos clientes cambian.</li>
+    <li><strong>«Quitar marcas»</strong> desmarca todo sin cambiar nada.</li>
+</ol>
+
+<p class="lp-nota">Un cliente desactivado deja de verse en la lista (aparece eligiendo <strong>«Inactivos»</strong> en <strong>«Más filtros»</strong>) y no se le pueden hacer ventas, cotizaciones ni créditos nuevos. Sus cobros siguen igual. Se reactiva cuando quieras.</p>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>«Dar de baja» no se puede deshacer:</strong> los marcados dejan de aparecer en la lista, también entre los inactivos, y no se pueden reactivar. Se conserva su historial. Los que tienen créditos o cuotas pendientes no se dan de baja: el aviso dice cuáles quedaron.</span>
+</p>

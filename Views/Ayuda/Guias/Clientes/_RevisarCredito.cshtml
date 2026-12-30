@@ -1,0 +1,35 @@
+@* Guía «Revisar el crédito de un cliente» (CatalogoAyuda: clientes-revisar-credito). Única fuente del texto. Describe Views/Cliente/Details_tw.cshtml:
+   aviso de aptitud con «Recalcular aptitud» (clientes.edit), «Situación BCRA» con «Actualizar BCRA» (clientes.consultbcra, solo con CUIL), tarjeta
+   «Garante» («Asignar garante», «Cambiar», «Quitar»; clientes.edit), pestaña «Crédito» («Asignar puntaje manual» y «Volver al automático» con
+   clientes.managecreditlimits, «Límites por puntaje», «Scoring de comportamiento» con «Recalcular scoring», «Historial de puntaje»),
+   _LimitesPorPuntajeModal_tw.cshtml (también desde el menú «Más herramientas de clientes» del listado), wwwroot/js/cliente-details.js,
+   cliente-garante.js y ClienteController (RecalcularAptitud, RecalcularPuntaje, ActualizarBcra, AsignarNivelCreditoManual,
+   LimpiarNivelCreditoManual, LimitesPorPuntajeGuardar, AsignarGarante, RemoverGarante). No usa importes. *@
+<p class="lp-lead">Ver si un cliente puede comprar a crédito, por qué, y actualizar lo que lo decide: la aptitud, el BCRA, el puntaje y el garante.</p>
+
+<h3>La aptitud y el BCRA</h3>
+<ol class="lp-pasos">
+    <li>Abrí la ficha del cliente. Arriba, <strong>«Estado de aptitud»</strong> dice si puede operar a crédito y <strong>«Crédito disponible»</strong>, cuánto cupo le queda.</li>
+    <li>Si el cliente no está apto o hay algo para revisar, un aviso dice el motivo. Después de cargar un documento o corregir un dato, tocá <strong>«Recalcular aptitud»</strong> en ese aviso.</li>
+    <li>En <strong>«Resumen»</strong>, la tarjeta <strong>«Situación BCRA»</strong> muestra la última consulta. Tocá <strong>«Actualizar BCRA»</strong> para consultarla de nuevo. El botón aparece solo si el cliente tiene CUIL cargado.</li>
+</ol>
+
+<h3>El puntaje</h3>
+<ol class="lp-pasos">
+    <li>Andá a la pestaña <strong>«Crédito»</strong>. En <strong>«Información crediticia»</strong> ves el puntaje, el límite asignado y lo usado.</li>
+    <li>Para fijar el puntaje a mano, tocá <strong>«Asignar puntaje manual»</strong>, elegí el <strong>«Puntaje crediticio manual»</strong>, escribí el <strong>«Motivo»</strong> y tocá <strong>«Guardar puntaje»</strong>. La ventana muestra el nuevo límite antes de guardar.</li>
+    <li>Para volver al cálculo del sistema, en la misma ventana escribí el motivo y tocá <strong>«Volver al automático»</strong>.</li>
+    <li><strong>«Scoring de comportamiento»</strong> se despliega y muestra cómo pagó el cliente. <strong>«Recalcular scoring»</strong> lo vuelve a calcular. <strong>«Historial de puntaje»</strong> muestra los cambios anteriores.</li>
+</ol>
+<p class="lp-nota"><strong>«El puntaje manual reemplaza al cálculo automático hasta que lo quites.»</strong> Asignarlo es un permiso aparte.</p>
+
+<h3>Los límites por puntaje</h3>
+<p><strong>«Límites por puntaje»</strong>, en la pestaña <strong>«Crédito»</strong> o en el botón de tres puntos del listado, muestra el monto máximo para cada puntaje, del 0 al 5. Quien tiene el permiso los cambia y toca <strong>«Guardar configuración»</strong>; el cambio vale para todos los clientes. Sin el permiso, se ven en modo lectura.</p>
+
+<h3>El garante</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Resumen»</strong>, en la tarjeta <strong>«Garante»</strong>, tocá <strong>«Asignar garante»</strong>.</li>
+    <li>En <strong>«Buscar cliente»</strong>, escribí el apellido, el nombre o el DNI y elegí a la persona. El garante tiene que estar cargado como cliente.</li>
+    <li>Si querés, escribí una <strong>«Observación (opcional)»</strong> y tocá <strong>«Confirmar»</strong>.</li>
+    <li>Con un garante asignado, la tarjeta dice si es <strong>«Válido»</strong> o <strong>«Inválido»</strong> y por qué. <strong>«Cambiar»</strong> lo reemplaza y <strong>«Quitar»</strong> lo saca.</li>
+</ol>

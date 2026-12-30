@@ -1,0 +1,20 @@
+@* Guía «Consultar la cartera de créditos» (CatalogoAyuda: clientes-creditos-consultar). Única fuente del texto. Describe Views/Credito/Index_tw.cshtml
+   (filtros «Buscar», «Crédito», «Estado», «Fechas», «Monto», «Solo vencidas», «Aplicar», «Limpiar»; pestañas «Cartera» y «En mora»; «Ver cuotas en
+   mora»; tarjeta por cliente), Views/Credito/_PanelClientePartial.cshtml («Ver cuotas», «Ver detalle del crédito») y Views/Credito/Details_tw.cshtml
+   («Plan de cuotas», «Consultar» punitorios, «Resumen financiero», «Ver ficha del cliente», «Imprimir»). Views/Credito/CuotasVencidas_tw.cshtml
+   no tiene enlace en el menú (usabilidad.md). Solo consulta: creditos.view. *@
+<p class="lp-lead">Ver los créditos de los clientes, cuánto deben y qué cuotas están vencidas.</p>
+
+<ol class="lp-pasos">
+    <li>Entrá a <strong>«Créditos»</strong>. La pestaña <strong>«Cartera»</strong> muestra una tarjeta por cliente con el <strong>«Saldo pendiente»</strong> y las cuotas <strong>«Vencidas»</strong>.</li>
+    <li>Para buscar, escribí en <strong>«Buscar»</strong> el cliente, el documento o el número de crédito. También podés filtrar por <strong>«Estado»</strong>, <strong>«Fechas»</strong>, <strong>«Monto»</strong> o <strong>«Solo vencidas»</strong>. Tocá <strong>«Aplicar»</strong>; <strong>«Limpiar»</strong> quita los filtros.</li>
+    <li>Tocá la tarjeta del cliente para abrirla. En cada crédito, <strong>«Ver cuotas»</strong> muestra sus cuotas y <strong>«Ver detalle del crédito»</strong> abre el crédito.</li>
+    <li>La pestaña <strong>«En mora»</strong>, o el botón <strong>«Ver cuotas en mora»</strong>, lista los créditos con cuotas vencidas y cuánto deben.</li>
+</ol>
+
+<h3>El detalle del crédito</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>«Plan de cuotas»</strong>: cada cuota con su vencimiento, lo pagado y el estado. <strong>«Consultar»</strong> despliega el punitorio y los pagos de esa cuota.</li>
+    <li><strong>«Resumen financiero»</strong>, el cliente, la venta asociada y el garante, si tiene.</li>
+    <li><strong>«Imprimir»</strong> saca el crédito en papel.</li>
+</ul>

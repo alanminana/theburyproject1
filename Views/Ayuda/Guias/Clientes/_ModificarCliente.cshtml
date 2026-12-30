@@ -1,0 +1,19 @@
+@* Guía «Modificar los datos de un cliente» (CatalogoAyuda: clientes-modificar). Única fuente del texto. Describe «Editar» de
+   Views/Cliente/_ClientesResultados.cshtml (panel de edición, data-cliente-modal-open="edit") y «Editar cliente» de Details_tw.cshtml, que abre
+   Views/Cliente/Edit_tw.cshtml; los dos usan _ClienteFormCampos.cshtml con pestañas libres (la última es «Crediticio» con
+   clientes.configurecredit y «Observaciones» sin él) y «Guardar cambios». ClienteController.Edit / EditAjax (clientes.edit = update). *@
+<p class="lp-lead">Corregir o completar los datos de un cliente que ya está cargado.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Clientes»</strong>, tocá <strong>«Editar»</strong> en la fila del cliente. Desde la ficha, el botón es <strong>«Editar cliente»</strong>.</li>
+    <li>Andá a la pestaña del dato: <strong>«Personales»</strong>, <strong>«Cónyuge»</strong>, <strong>«Contacto»</strong> o <strong>«Laboral»</strong>. En la edición podés pasar de una a otra en cualquier orden.</li>
+    <li>La última pestaña se llama <strong>«Crediticio»</strong> si podés configurar el crédito del cliente, y <strong>«Observaciones»</strong> si no. Ahí está <strong>«Cliente activo»</strong>.</li>
+    <li>Tocá <strong>«Guardar cambios»</strong>.</li>
+</ol>
+
+<p class="lp-nota">El puntaje, el nivel de riesgo, los créditos y la deuda los calcula el sistema y no se cambian desde acá. Un cliente inactivo no puede tener ventas, cotizaciones ni créditos nuevos.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«Conflicto de concurrencia: el cliente fue modificado por otro usuario. Recargá e intentá nuevamente.»: alguien lo cambió al mismo tiempo. Recargá la página y repetí el cambio.</li>
+</ul>

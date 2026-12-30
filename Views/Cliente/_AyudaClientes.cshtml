@@ -1,0 +1,22 @@
+@* Ayuda «¿Cómo funciona?» de Clientes (Clientes, Créditos, Cobranza y mora, Documentación y Calidad de datos): las guías de Clientes del centro
+   de ayuda que el usuario puede ver. Con más de cuatro, el diálogo muestra la lista «¿Qué querés hacer?» agrupada por tema. Se incluye con la
+   ruta completa porque lo usan vistas de varios controllers. *@
+<partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-clientes", "¿Cómo funciona Clientes?",
+    [new("clientes-alta", "Dar de alta un cliente", "Clientes"),
+     new("clientes-buscar-ficha", "Buscar un cliente y leer su ficha", "Clientes"),
+     new("clientes-modificar", "Modificar los datos de un cliente", "Clientes"),
+     new("clientes-revisar-credito", "Revisar el crédito de un cliente", "Clientes"),
+     new("clientes-referencias", "Cargar las referencias", "Clientes"),
+     new("clientes-datos-contrato", "Completar los datos para el contrato", "Clientes"),
+     new("clientes-marcados", "Actuar sobre varios clientes marcados", "Clientes"),
+     new("clientes-planillas", "Importar o exportar con una planilla", "Clientes"),
+     new("clientes-baja", "Dar de baja un cliente", "Clientes"),
+     new("clientes-creditos-consultar", "Consultar la cartera de créditos", "Créditos"),
+     new("clientes-pagar-cuota", "Pagar o adelantar cuotas", "Créditos"),
+     new("clientes-punitorio", "Aplicar o anular un punitorio", "Créditos"),
+     new("clientes-aprobar-cancelar-credito", "Aprobar, rechazar o cancelar un crédito", "Créditos"),
+     new("clientes-mora-seguir", "Seguir la cobranza y la mora", "Cobranza y mora"),
+     new("clientes-mora-gestionar", "Gestionar a un cliente en mora", "Cobranza y mora"),
+     new("clientes-documentos-buscar", "Buscar y revisar documentos", "Documentación"),
+     new("clientes-documentos-subir", "Subir, verificar o rechazar un documento", "Documentación"),
+     new("clientes-calidad-datos", "Revisar y corregir la calidad de datos", "Calidad de datos")]))" />

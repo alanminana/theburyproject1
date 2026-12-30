@@ -1,0 +1,25 @@
+@* Guía «Dar de alta un cliente» (CatalogoAyuda: clientes-alta). Única fuente del texto. Describe el panel de alta de Views/Cliente/Index_tw.cshtml
+   («Nuevo cliente», data-cliente-modal-open="create"), Views/Cliente/_ClienteFormPartial.cshtml y _ClienteFormCampos.cshtml (pasos Personales,
+   Cónyuge, Contacto, Laboral y Crédito u Observaciones según clientes.configurecredit; «Anterior», «Siguiente», «Crear cliente»),
+   wwwroot/js/cliente-modal.js (valida cada paso con las reglas del modelo; Cónyuge «No aplica» según el estado civil) y
+   ClienteController.CreateAjax (clientes.create). No usa importes. *@
+<p class="lp-lead">Cargar a una persona nueva para venderle, cotizarle o darle crédito.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Clientes»</strong>, tocá <strong>«Nuevo cliente»</strong>. Se abre un panel con cinco pasos.</li>
+    <li>En <strong>«Personales»</strong>, completá <strong>«Tipo de documento»</strong>, <strong>«Número de documento»</strong>, <strong>«Apellido»</strong>, <strong>«Nombre»</strong> y <strong>«Condición frente al IVA»</strong>, que son obligatorios. Si el tipo de documento lo pide, completá también el <strong>«CUIL / CUIT»</strong>.</li>
+    <li>Tocá <strong>«Siguiente»</strong>. Si falta un dato obligatorio, el panel lo marca y no avanza.</li>
+    <li>En <strong>«Cónyuge»</strong>, cargá sus datos si corresponde. Si el estado civil es soltero, divorciado o viudo, el paso dice «No aplica» y lo podés saltear.</li>
+    <li>En <strong>«Contacto»</strong>, el <strong>«Domicilio»</strong> es obligatorio. En <strong>«Teléfono»</strong>, el código de área va en la primera casilla (000 si no lo sabés) y el número, sin el área, en la segunda.</li>
+    <li>En <strong>«Laboral»</strong>, completá lo que sepas del trabajo y del ingreso.</li>
+    <li>El último paso se llama <strong>«Crédito»</strong> si podés configurar el crédito del cliente, y <strong>«Observaciones»</strong> si no. Ahí van las condiciones especiales, las notas y <strong>«Cliente activo»</strong>.</li>
+    <li>Tocá <strong>«Crear cliente»</strong>. Con <strong>«Anterior»</strong> volvés a un paso para corregirlo.</li>
+</ol>
+
+<p class="lp-nota">El puntaje y el cupo de crédito los calcula el sistema después de guardar: no se cargan a mano. <strong>«Documento y CUIL/CUIT deben ser únicos.»</strong></p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>El panel no pasa al paso siguiente: hay un dato obligatorio vacío o mal escrito. Está marcado en rojo junto al campo.</li>
+    <li>«Ya existe un cliente con ese tipo y número de documento.»: ese cliente ya está cargado. Buscalo en la lista en lugar de cargarlo de nuevo.</li>
+</ul>
