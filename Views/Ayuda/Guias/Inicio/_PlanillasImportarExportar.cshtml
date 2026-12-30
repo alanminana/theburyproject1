@@ -1,0 +1,57 @@
+@* Guía «Importar y exportar con una planilla» (CatalogoAyuda: planillas-importar-exportar). Única fuente del texto. Es común a los
+   listados con el componente PlanillasMenu (Clientes, Proveedores y, en Inventario, Productos, Categorías y Marcas). Fuentes:
+   PlanillasMenu/Default.cshtml (menú, ventanas para importar), PlanillasMenu/_Ayuda.cshtml (la ventana «?»), _PlanillaPasos (modo ventana),
+   Planillas/LotePlanilla, LotePrecios, LoteStock y _DeshacerPlanilla, PlanillasUi (qué ve cada permiso) y PlanillaService.MaximoFilas. Se
+   ve con cualquiera de los permisos que muestran el menú. Como la ventana «?», las planillas de precios y de stock se explican solo a quien
+   puede usarlas (PlanillasUi.PuedeCambiarPrecios y PuedeCargarStock). No usa datos de la base. *@
+@using TheBuryProject.Services.Planillas
+@{
+    var precios = PlanillasUi.PuedeCambiarPrecios(User);
+    var stock = PlanillasUi.PuedeCargarStock(User);
+}
+<p class="lp-lead">En <strong>Clientes</strong>, <strong>Proveedores</strong> y, en <strong>Inventario</strong>, en Productos, Categorías y Marcas, el botón <strong>«Importar / Exportar»</strong> baja el listado a una planilla o sube una planilla para cambiar muchos registros de una vez. El menú muestra solo lo que tu rol puede hacer. El botón del signo de pregunta, al lado, explica las columnas de ese listado.</p>
+
+<h3>Exportar un listado</h3>
+<ol class="lp-pasos">
+    <li>Si querés menos filas, buscá o filtrá la lista antes. Categorías y Marcas se exportan enteras.</li>
+    <li>Tocá <strong>«Importar / Exportar»</strong> y elegí <strong>«Exportar a Excel»</strong> o <strong>«Exportar en CSV»</strong>. Baja hasta 5.000 filas por vez.</li>
+    <li>Si además podés cambiar esos datos, es la misma planilla que después se sube. Si no, es para consultar o compartir.</li>
+</ol>
+
+<h3>Crear o cambiar con una planilla</h3>
+<ol class="lp-pasos">
+    <li>Tocá <strong>«Importar / Exportar»</strong> y elegí <strong>«Importar planilla…»</strong>. Se abre una ventana con tres pasos.</li>
+    <li>En <strong>«Bajá la planilla»</strong>, bajá lo que ves en la lista para cambiarlo, o la planilla vacía para cargar registros nuevos.</li>
+    <li>Completala en Excel o LibreOffice. Para cambiar uno que ya está, escribí lo nuevo: una celda vacía no cambia nada. Para crear uno, usá una fila nueva con el «Id» vacío. <strong>«¿Qué columnas?»</strong> te dice cuáles se pueden cambiar y cuáles son obligatorias.</li>
+    <li>En <strong>«Elegí el archivo»</strong>, elegí la planilla y tocá <strong>«Subir y revisar»</strong>. Todavía no cambia nada.</li>
+    <li>En <strong>«Revisá la planilla antes de aplicarla»</strong> ves qué se crea y qué cambia en cada fila. Si alguna fila tiene errores, no se aplica nada: tocá <strong>«Bajar las filas con error en Excel»</strong>, corregilas y subí la planilla de nuevo.</li>
+    <li>Si está bien, tocá <strong>«Aplicar la planilla»</strong> y confirmá: se aplica toda junta. Si no la querés, tocá <strong>«Descartar la planilla»</strong>.</li>
+</ol>
+<p>Las planillas que subiste aparecen en <strong>«Tus últimas planillas»</strong>, en la misma ventana. Desde ahí volvés a una para revisarla o, si tenés permiso, tocar <strong>«Deshacer la planilla»</strong>: da de baja lo que creó y devuelve lo que cambió a como estaba.</p>
+
+@if (precios || stock)
+{
+    <h3>@(precios && stock ? "Cambiar precios o cargar el stock contado" : precios ? "Cambiar precios con una planilla" : "Cargar el stock contado con una planilla")</h3>
+    <p>En Productos, el menú tiene @(precios && stock ? "dos planillas más" : "una planilla más"). Trae lo que ves en la lista y se completa solo en las columnas con el título amarillo:</p>
+    <ul class="lp-pasos lp-pasos--puntos">
+        @if (precios)
+        {
+            <li><strong>«Importar precios…»</strong>: escribí el costo y el precio nuevos en <strong>«Costo nuevo»</strong> y <strong>«Precio nuevo»</strong>. Antes de aplicarla ves <strong>«Revisá los cambios antes de aplicarlos»</strong>, y se aplica toda junta. Después se puede deshacer mientras nadie cambie esos costos o precios. Con los precios en dólares no se usa: los precios se cambian en <strong>«Precios en dólares»</strong>.</li>
+        }
+        @if (stock)
+        {
+            <li><strong>«Importar stock contado…»</strong>: escribí lo que contaste en <strong>«Stock contado»</strong>, por ejemplo después de un recuento. Cada diferencia queda como un ajuste de stock. Las filas con errores no se cargan y las demás sí. Después se puede deshacer en los productos que no tuvieron otro movimiento.</li>
+        }
+    </ul>
+}
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>No agregues, quites ni muevas columnas, y no cambies el «Id» ni la columna de control: con ellas el sistema sabe a qué registro va cada fila. En el Excel, la hoja «Instrucciones» explica cada columna.</span>
+</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Si no ves el botón o falta una opción del menú, tu rol no tiene ese permiso: exportar, importar, crear o editar en ese listado, o cargar movimientos de stock. Pedíselo a quien administra los usuarios.</li>
+    <li>Una planilla admite hasta 5.000 filas. Si tenés más, filtrá la lista y hacelo en partes.</li>
+</ul>

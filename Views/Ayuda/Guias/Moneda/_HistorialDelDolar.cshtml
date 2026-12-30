@@ -1,0 +1,32 @@
+@* Guía «Ver el historial del dólar y las consultas a la fuente» (CatalogoAyuda: historial-del-dolar). Única fuente del texto. Fuentes:
+   ConfiguracionMoneda/_DolarHistorial (filtros, columnas, páginas de DolarCotizacionService.TamanoPaginaHistorial y la lista plegada de las
+   últimas ConfiguracionMonedaController.CantidadIntentos consultas con su resultado), _DolarHoy («Últimos cambios del oficial») y el panel
+   compartido de columnas (_TablaColumnasPanel). Solo pide moneda.view: es una consulta. No usa importes de la base. *@
+<p class="lp-lead">En <strong>«Historial»</strong> están todas las cotizaciones que registró el sistema, la más nueva primero, y lo que respondió la fuente cada vez que se la consultó. Mirar el historial no cambia nada.</p>
+
+<h3>Ver las cotizaciones anteriores</h3>
+<ol class="lp-pasos">
+    <li>Entrá a Configuración › Dólar, o tocá el dólar del encabezado y elegí <strong>«Ver el dólar de hoy»</strong>. Ahí tocá la pestaña <strong>«Historial»</strong>, o <strong>«Ver todo el historial»</strong>, al lado de <strong>«Últimos cambios del oficial»</strong>.</li>
+    <li>Arriba elegís qué dólar ver: <strong>«Todas»</strong>, <strong>«Oficial»</strong> o <strong>«Blue»</strong>. El sistema usa el oficial; el blue es solo informativo.</li>
+    <li>Cada fila muestra <strong>«Fecha del dato»</strong>, el dólar, <strong>«Compra»</strong> y <strong>«Venta»</strong>. En <strong>«Origen»</strong> dice de qué fuente salió o <strong>«A mano»</strong> si alguien lo cargó.</li>
+    <li>En <strong>«Detalle»</strong>, una carga a mano muestra su motivo y hasta cuándo vale, o quién la quitó y cuándo.</li>
+    <li>Se ven 15 por página. Para ir más atrás tocá <strong>«Más viejas»</strong>, y para volver, <strong>«Más nuevas»</strong>.</li>
+</ol>
+
+<h3>Elegir qué columnas ver</h3>
+<p>Con <strong>«Columnas»</strong>, en el encabezado de la tabla, elegís qué datos ver, en qué orden y con qué ancho. La fecha y la compra están siempre. Hay dos que empiezan ocultas: <strong>«Registrada»</strong>, cuándo se anotó el dato en el sistema, y <strong>«Quién»</strong>, el usuario que lo registró. <strong>«Restablecer»</strong> vuelve a como estaba. Lo que elijas queda guardado en este navegador, para tu usuario.</p>
+
+<h3>Las consultas a la fuente</h3>
+<p>Debajo de la tabla, <strong>«Consultas a la fuente»</strong> está plegado y ya dice cuándo fue la última y cómo salió. Tocalo para ver las últimas 10, automáticas o hechas por alguien con <strong>«Actualizar ahora»</strong>. Cada una muestra su resultado:</p>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>«Valor nuevo»</strong>: la fuente respondió y el dólar se actualizó.</li>
+    <li><strong>«Sin cambios»</strong>: la fuente respondió con el mismo valor que ya había.</li>
+    <li><strong>«No aceptado»</strong>: el valor cambió más que el límite fijado en <strong>«Ajustes»</strong> y no se usó: quedó para que alguien lo revise. Si alguien lo aceptó, pasa a <strong>«Aceptado»</strong> y el detalle dice quién y cuándo.</li>
+    <li><strong>«Falló»</strong>: la fuente no respondió o mandó un dato incompleto, inválido o más viejo que el que ya había. El sistema siguió con la última cotización válida.</li>
+</ul>
+<p>En <strong>«Quién»</strong> dice <strong>«Automática»</strong> si la hizo el sistema solo, o el usuario que la pidió. <strong>«Detalle»</strong> explica qué pasó.</p>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">info</span>
+    <span>Si el dólar no se actualiza, empezá por acá: la última consulta dice si falló o si el valor quedó para revisar. Lo que se hace en cada caso está en «Actualizar o cargar a mano la cotización».</span>
+</p>

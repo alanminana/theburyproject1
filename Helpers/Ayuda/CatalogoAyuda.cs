@@ -100,16 +100,15 @@ namespace TheBuryProject.Helpers.Ayuda
     /// </summary>
     public static class CatalogoAyuda
     {
-        /// <summary>Módulo de las guías generales: no piden permisos y las ve cualquier usuario con sesión.</summary>
+        /// <summary>
+        /// Módulo de las guías generales: no piden permisos y las ve cualquier usuario con sesión. La excepción es una guía común a varios
+        /// listados (planillas-importar-exportar), que pide los permisos de lo que explica.
+        /// </summary>
         public const string ModuloGeneral = "inicio";
 
         /// <summary>Hasta cuántas guías un diálogo «¿Cómo funciona?» usa pestañas; con más, muestra la lista «¿Qué querés hacer?».</summary>
         public const int MaximoPestanas = 4;
 
-        private static readonly PermisoAyuda VentasVer = new("ventas", "view");
-        private static readonly PermisoAyuda MonedaVer = new("moneda", "view");
-        private static readonly PermisoAyuda MonedaActualizar = new("moneda", "updaterate");
-        private static readonly PermisoAyuda MonedaConfigurar = new("moneda", "configure");
         private static readonly PermisoAyuda ProductosVer = new("productos", "view");
         private static readonly PermisoAyuda ProductosCrear = new("productos", "create");
         private static readonly PermisoAyuda ProductosEditar = new("productos", "update"); // la pantalla dice «edit»: es el mismo permiso (PermissionAliasHelper)
@@ -119,12 +118,28 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PermisoAyuda PreciosSimular = new("precios", "simulate");
 
         private static readonly PantallaAyuda DashboardIndex = new("Dashboard", "Index");
-        private static readonly PantallaAyuda VentaCreate = new("Venta", "Create");
-        private static readonly PantallaAyuda VentaEdit = new("Venta", "Edit");
-        private static readonly PantallaAyuda MonedaIndex = new("ConfiguracionMoneda", "Index");
         private static readonly PantallaAyuda CatalogoIndex = new("Catalogo", "Index");
         private static readonly PantallaAyuda AlertaStockIndex = new("AlertaStock", "Index");
         private static readonly PantallaAyuda MovimientoStockIndex = new("MovimientoStock", "Index");
+
+        // «Para empezar»: el recorrido del menú y el encabezado, y la guía común de «Importar / Exportar». Nombres propios para no depender
+        // de los campos de los módulos que se mudan a Helpers/Ayuda/Modulos.
+        private static readonly PantallaAyuda CentroDeAyuda = new("Ayuda", "Index");
+        private static readonly PantallaAyuda ListadoClientes = new("Cliente", "Index");
+        private static readonly PantallaAyuda ListadoProveedores = new("Proveedor", "Index");
+        private static readonly PantallaAyuda ListadoInventario = new("Catalogo", "Index");
+
+        /// <summary>
+        /// Quién ve «Importar / Exportar» en algún listado (<c>PlanillasUi.VeElMenu</c>): exportar o importar clientes, proveedores o productos
+        /// (categorías y marcas van con los de productos; la planilla de precios exige además exportar productos), o cargar el stock contado.
+        /// </summary>
+        private static readonly PermisoAyuda[] UsanPlanillas =
+        [
+            new("clientes", "export"), new("clientes", "importar"),
+            new("proveedores", "export"), new("proveedores", "importar"),
+            new("productos", "export"), new("productos", "importar"),
+            new("movimientos", "create")
+        ];
 
         public static readonly IReadOnlyList<ModuloAyuda> Modulos =
         [
@@ -135,8 +150,7 @@ namespace TheBuryProject.Helpers.Ayuda
             AyudaClientes.Modulo,
             AyudaCaja.Modulo,
             AyudaDocumentos.Modulo,
-            new("moneda", "Dólar", "currency_exchange",
-                "Qué cotización del dólar usa el ERP, cómo se actualiza y qué cambia según la moneda en que mirás los importes."),
+            AyudaMoneda.Modulo,
             AyudaProveedores.Modulo,
             new("inventario", "Inventario", "inventory_2",
                 "Cómo buscar un producto, cargarlo, ajustar su stock, atender las alertas y aumentar precios."),
@@ -148,37 +162,36 @@ namespace TheBuryProject.Helpers.Ayuda
 
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
         [
-            .. AyudaVentas.Recorridos,
-            new("moneda-cotizaciones", "Recorrido por la pantalla del dólar",
-                "Te mostramos qué dólar usa el sistema, cómo se actualiza y dónde se cambia. El recorrido no consulta la fuente ni guarda nada.",
-                MonedaIndex, [MonedaVer],
-                ["Views/ConfiguracionMoneda/_DolarHoy.cshtml", "Views/ConfiguracionMoneda/_DolarAjustes.cshtml",
-                 "Views/ConfiguracionMoneda/_DolarPrecios.cshtml", "Views/ConfiguracionMoneda/_DolarHistorial.cshtml",
-                 "Views/Shared/_ModuloTabs.cshtml", "Views/Shared/_ModuloSubTabsNav.cshtml",
-                 "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml", "Views/Shared/_Layout.cshtml"],
+            // De pantalla, sobre lo que está en todas: empieza en el centro de ayuda, que abre cualquiera con sesión (AyudaController no pide
+            // permisos). Salta lo que no se ve: el menú plegado del celular, el botón de plegar en la computadora y lo que el rol no tiene.
+            new("menu-y-encabezado", "Recorrido por el menú y el encabezado",
+                "Te mostramos el menú y la barra de arriba, que están en todas las pantallas. Ves solo lo que tu usuario puede usar. El recorrido no cambia nada: salís con Esc cuando quieras.",
+                CentroDeAyuda, [],
+                ["Views/Shared/_Layout.cshtml", "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml"],
                 [
-                    // Cada vista (hoy, ajustes, precios, historial) dibuja solo sus anclas: el recorrido muestra las que están a la vista.
-                    new("[data-ayuda-ancla=\"moneda-vigente\"]", "El dólar que usa el sistema",
-                        "Es el precio de compra del dólar oficial. Al lado dice si está al día y abajo, de dónde salió."),
-                    new("[data-ayuda-ancla=\"moneda-manual\"]", "Actualizar o cargar a mano",
-                        "«Actualizar ahora» consulta la fuente una vez. Si no responde, «Cargar a mano» te deja escribir el valor con un motivo."),
-                    new("[data-ayuda-ancla=\"moneda-retenida\"]", "Un aviso para resolver",
-                        "Si el dólar cambió de golpe, el dato es viejo o la consulta falló, se explica acá. Un valor por revisar no se usa hasta que alguien lo acepte."),
-                    new("[data-ayuda-ancla=\"moneda-automatica\"]", "Actualización automática",
-                        "Cada cuánto se consulta el dólar, desde cuándo un dato es viejo y qué cambio pide revisión. Se modifica con «Cambiar»."),
-                    new("[data-ayuda-ancla=\"moneda-vuelto\"]", "Vuelto cuando pagan con dólares",
-                        "El tope del vuelto en pesos cuando un cliente paga con dólares billete. Cada cambio pide un motivo y queda registrado."),
-                    new("[data-ayuda-ancla=\"moneda-precios\"]", "Precios en pesos o en dólares",
-                        "Dice si los precios siguen al dólar y con qué valor. Antes de cambiar algo ves cómo queda cada precio."),
-                    new("#historial", "Historial",
-                        "Cada cotización registrada, con su origen. Con «Columnas» elegís qué datos ver."),
-                    new("[data-ayuda-ancla=\"moneda-consultas\"]", "Consultas a la fuente",
-                        "Abrilas para ver el resultado de cada consulta. Sirven para entender por qué el dólar no se actualizó."),
-                    new("[data-ayuda-ancla=\"modulo-vistas\"]", "Las otras vistas",
-                        "Dólar de hoy, Ajustes, Precios en dólares e Historial. Cada una tiene su propio recorrido."),
-                    new("[data-cotizaciones-encabezado]", "La cotización, siempre a la vista",
-                        "En el encabezado ves el dólar oficial desde cualquier pantalla. Si el dato es viejo, lo indica.")
+                    new("#sidebar", "El menú",
+                        "Los módulos que podés usar, agrupados. Cada uno te lleva a su pantalla, y el marcado es donde estás. El logo de arriba vuelve al Inicio."),
+                    new("#toggleSidebar", "El menú en el celular",
+                        "En pantallas chicas el menú está guardado. Este botón lo abre y lo cierra."),
+                    new("#collapseSidebar", "Achicar el menú",
+                        "Deja solo los íconos para que la pantalla tenga más lugar. El mismo botón vuelve a mostrar el menú entero."),
+                    new("[data-page-title]", "Dónde estás",
+                        "El nombre de la pantalla. Adentro de un módulo, sus partes están en las pestañas de arriba del contenido."),
+                    new("[data-cotizaciones-encabezado]", "El dólar",
+                        "El dólar oficial y el blue, compra y venta. Al tocarlo ves de cuándo es cada dato. El sistema usa el oficial comprador; el blue es solo informativo."),
+                    new("#btn-open-notificaciones", "Avisos",
+                        "La campana muestra los avisos del sistema. El número son los que todavía no leíste."),
+                    new("#btn-open-notas", "Notas rápidas",
+                        "Tu anotador personal, con notas y listas para tildar. Lo abrís desde cualquier pantalla."),
+                    new("#btn-open-ticket-panel", "Incidentes",
+                        "Los problemas y pedidos de mejora que se reportaron, con su estado."),
+                    new("#btn-ayuda", "¿Cómo funciona?",
+                        "Explica la pantalla en la que estás y busca guías. En pantallas chicas se ve solo el signo de pregunta."),
+                    new("[data-user-menu-toggle]", "Tu usuario",
+                        "Tu nombre y tu rol. Desde acá entrás a «Mi perfil» y cerrás la sesión.")
                 ]),
+            .. AyudaVentas.Recorridos,
+            .. AyudaMoneda.Recorridos,
             new("inventario-productos", "Recorrido por Inventario",
                 "Te mostramos las partes de la pantalla. El recorrido no cambia nada: podés salir con Esc cuando quieras.",
                 CatalogoIndex, [ProductosVer],
@@ -225,39 +238,29 @@ namespace TheBuryProject.Helpers.Ayuda
                 ["empezar", "inicio", "primeros pasos", "menu", "pestanas", "entrar", "salir", "cerrar sesion", "contrasena", "usuario",
                  "ayuda", "manual", "imprimir", "pdf", "permiso", "no veo"],
                 [],
-                [DashboardIndex],
+                [DashboardIndex, CentroDeAyuda],
                 "~/Views/Ayuda/Guias/Inicio/_PrimerosPasos.cshtml",
-                null,
+                "menu-y-encabezado",
                 [],
                 ["Views/Shared/_Layout.cshtml", "Areas/Identity/Pages/Account/Login.cshtml", "Helpers/NavegacionModulos.cs"]),
+            // Común a los cinco listados con «Importar / Exportar» (Clientes, Proveedores y, en Inventario, Productos, Categorías y Marcas). Es
+            // del módulo general pero pide permisos: la ve quien puede usar el menú en algún listado. El parcial muestra solo lo que el usuario
+            // puede hacer, como el «?» del menú. Sin recorrido: hacen falta anclas en el componente compartido (cobertura.md, sección 1).
+            new("planillas-importar-exportar", ModuloGeneral, "Importar y exportar con una planilla",
+                "Bajar un listado a Excel o CSV, o subir una planilla para crear o cambiar muchos registros, precios o el stock contado de una vez.",
+                ["planilla", "planillas", "excel", "csv", "importar", "exportar", "subir planilla", "descargar", "carga masiva", "muchos a la vez",
+                 "precios por planilla", "stock contado", "recuento", "deshacer planilla", "clientes", "proveedores", "productos", "categorias",
+                 "marcas"],
+                UsanPlanillas,
+                [ListadoClientes, ListadoProveedores, ListadoInventario],
+                "~/Views/Ayuda/Guias/Inicio/_PlanillasImportarExportar.cshtml",
+                null,
+                [],
+                ["Views/Shared/Components/PlanillasMenu/Default.cshtml", "Views/Shared/Components/PlanillasMenu/_Ayuda.cshtml",
+                 "Views/Shared/_PlanillaPasos.cshtml", "Views/Planillas/LotePlanilla.cshtml", "Views/Planillas/LotePrecios.cshtml",
+                 "Views/Planillas/LoteStock.cshtml", "Services/Planillas/PlanillasUi.cs"]),
             .. AyudaVentas.Guias,
-            new("tres-monedas", "moneda", "Las monedas de una operación",
-                "La moneda en que se pactó la operación, la que entró a la caja y el equivalente en dólares de referencia.",
-                ["dolar", "pesos", "usd", "ars", "moneda", "equivalente", "pactar", "cobrada", "comercial"],
-                [MonedaVer, VentasVer],
-                [MonedaIndex, VentaCreate, VentaEdit],
-                "~/Views/Ayuda/Guias/Moneda/_TresMonedas.cshtml",
-                null,
-                [],
-                ["docs/dolarizacion/fase-4-8-multimoneda.md (Tres monedas que no se mezclan)", "docs/dolarizacion/permisos-y-configuracion.md"]),
-            new("actualizar-cotizacion", "moneda", "Actualizar o cargar a mano la cotización",
-                "Cómo se actualiza el dólar oficial, qué pasa cuando la fuente no responde y por qué un salto grande pide revisión.",
-                ["cotizacion", "dolar", "actualizar", "manual", "cargar", "revisar", "retenida", "variacion", "fuente", "oficial", "blue"],
-                [MonedaVer],
-                [MonedaIndex],
-                "~/Views/Ayuda/Guias/Moneda/_ActualizarCotizacion.cshtml",
-                "moneda-cotizaciones",
-                [new("moneda/actualizar-cotizacion/pantalla", "Pantalla Dólar de hoy, con el valor que usa el sistema y los botones para actualizarlo o cargarlo a mano")],
-                ["docs/dolarizacion/permisos-y-configuracion.md", "Services/Moneda/DolarCotizacionService.cs", "Services/Moneda/DolarReglas.cs"]),
-            new("automatica-y-vuelto", "moneda", "Actualización automática y vuelto en dólares",
-                "Fuente, frecuencia y vigencia de la actualización automática, y el tope del vuelto al recibir dólares billete.",
-                ["automatica", "frecuencia", "vigencia", "fuente", "dolarapi", "bluelytics", "vuelto", "billete", "tope"],
-                [MonedaVer, MonedaActualizar, MonedaConfigurar],
-                [MonedaIndex],
-                "~/Views/Ayuda/Guias/Moneda/_AutomaticaYVuelto.cshtml",
-                null,
-                [],
-                ["docs/dolarizacion/permisos-y-configuracion.md", "Services/Moneda/VueltoDolares.cs", "Services/Moneda/ConversionPrecios.cs"]),
+            .. AyudaMoneda.Guias,
             .. AyudaProveedores.Guias,
             new("buscar-un-producto", "inventario", "Buscar y consultar un producto",
                 "Buscar por nombre o código, usar los filtros rápidos y ver el precio, el stock y los datos de un producto sin salir de la lista.",

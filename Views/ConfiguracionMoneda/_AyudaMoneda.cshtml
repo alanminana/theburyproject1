@@ -1,3 +1,9 @@
-@* Ayuda «¿Cómo funciona?» de Dólar: las guías de Moneda del centro de ayuda que el usuario puede ver. *@
+@* Ayuda «¿Cómo funciona?» de Dólar: las guías de Moneda del centro de ayuda que el usuario puede ver. Con más de cuatro (las de precios
+   piden moneda.activate, moneda.revalue o moneda.configure), el diálogo muestra la lista «¿Qué querés hacer?» agrupada por tema. *@
 <partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-moneda", "¿Cómo funciona el dólar en el sistema?",
-    [new("actualizar-cotizacion", "La cotización"), new("automatica-y-vuelto", "Automática y vuelto"), new("tres-monedas", "Las monedas")]))" />
+    [new("actualizar-cotizacion", "La cotización", "La cotización"),
+     new("historial-del-dolar", "Historial", "La cotización"),
+     new("automatica-y-vuelto", "Automática y vuelto", "La cotización"),
+     new("precios-en-dolares", "Pasar a dólares", "Los precios"),
+     new("cuando-cambia-el-dolar", "Cuando cambia el dólar", "Los precios"),
+     new("tres-monedas", "Las monedas", "Las monedas de una operación")]))" />

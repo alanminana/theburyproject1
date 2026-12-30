@@ -1,0 +1,38 @@
+@* Guía «Pasar los precios a dólares o volver a pesos» (CatalogoAyuda: precios-en-dolares). Única fuente del texto. Fuentes:
+   ConfiguracionMoneda/_DolarPrecios (botones según el modo y moneda.activate), ConversionMoneda/VistaPrevia_tw (activación y reversión:
+   resumen, bloqueos, advertencias, importes y confirmación con motivo), Detalle_tw y Recuperar_tw (recuperar la última conversión),
+   ConversionMonetariaService.VerificarPrecondicionesAsync y .Recuperacion (qué la bloquea). Pide moneda.activate, que por defecto tiene solo
+   SuperAdmin. No usa importes de la base. *@
+<p class="lp-lead">Los precios pueden estar <strong>en pesos</strong>, y no cambian cuando cambia el dólar, o <strong>seguir al dólar</strong>: cada costo y cada precio tiene su valor en dólares, y el importe en pesos se calcula con una cotización. Pasar de un modo al otro cambia todos los precios juntos, así que el sistema te muestra antes cómo queda cada uno.</p>
+
+<h3>Pasar los precios a dólares</h3>
+<ol class="lp-pasos">
+    <li>Entrá a Configuración › Dólar y tocá la pestaña <strong>«Precios en dólares»</strong>. Arriba dice <strong>«Los precios están en pesos»</strong>.</li>
+    <li>Tocá <strong>«Pasar los precios a dólares»</strong>. Se abre la vista previa, con el título <strong>«Activar la dolarización»</strong>. Todavía no cambia nada.</li>
+    <li>En <strong>«Qué se va a hacer»</strong> ves la cotización que se va a usar y cuántos productos, precios de lista y servicios de envío y armado se convierten.</li>
+    <li>Si aparece <strong>«No se puede ejecutar todavía»</strong>, resolvé primero lo que dice. Las razones más comunes: la cotización no está al día, hay cambios de precios en lote sin terminar, hay precios de lista con fechas de vigencia que no corresponden, o Mercado Libre está actualizando los precios solo.</li>
+    <li>Leé <strong>«Para revisar»</strong>, si aparece, y mirá la tabla <strong>«Importes anteriores y resultantes»</strong>: cada costo y precio, en pesos y en dólares.</li>
+    <li>En <strong>«Confirmar»</strong>, escribí el <strong>«Motivo»</strong>, marcá que revisaste la cotización y los importes, y tocá <strong>«Activar la dolarización»</strong>.</li>
+</ol>
+<p>En este paso los importes en pesos no cambian: cada uno pasa a tener su valor en dólares con la cotización de ese momento. Después, la pantalla dice <strong>«Los precios siguen al dólar»</strong>, con qué dólar se calcularon (<strong>«Los precios usan»</strong>) y el <strong>«Dólar de hoy»</strong>. El precio de cada producto en dólares se cambia desde <strong>«Ver precios por producto»</strong>.</p>
+
+<h3>Volver a precios en pesos</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Precios en dólares»</strong>, en la parte <strong>«Dejar de seguir al dólar»</strong>, tocá <strong>«Volver a precios en pesos»</strong>. Se abre la vista previa <strong>«Revertir a pesos»</strong>.</li>
+    <li>Revisá la cotización y los importes, como al activar. Cada precio queda en pesos con el dólar de hoy: no vuelve al importe que tenía antes de pasar a dólares.</li>
+    <li>Escribí el motivo, marcá que revisaste y tocá <strong>«Revertir a pesos»</strong>.</li>
+</ol>
+
+<h3>Si se confirmó por error</h3>
+<p>En <strong>«Cambios de precios por el dólar»</strong>, al pie de <strong>«Precios en dólares»</strong>, tocá <strong>«Ver importes»</strong> en el cambio que querés deshacer y después <strong>«¿Se confirmó por error? Recuperar el estado anterior»</strong>. Devuelve cada importe a como estaba antes de ese cambio, sin usar el dólar de hoy. Se puede solo con el último cambio, y no si después se cambiaron precios por otro lado. Al recuperar, la actualización automática de los precios queda apagada.</p>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span>Ninguno de estos cambios toca las ventas, las deudas, la caja ni los comprobantes: cambian los costos y los precios de ahora en adelante. Cada uno pide un motivo y queda registrado con quién lo hizo.</span>
+</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Si no ves <strong>«Pasar los precios a dólares»</strong> ni <strong>«Volver a precios en pesos»</strong>, tu rol no tiene el permiso «Activar o revertir dolarización» de Moneda. Por defecto lo tiene solo el SuperAdmin.</li>
+    <li>Para pasar a dólares la cotización tiene que estar al día. Si no lo está, actualizala en <strong>«Dólar de hoy»</strong> o cargala a mano.</li>
+</ul>
