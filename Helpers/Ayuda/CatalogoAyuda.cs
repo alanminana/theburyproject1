@@ -200,6 +200,7 @@ namespace TheBuryProject.Helpers.Ayuda
             .. AyudaSeguridad.Recorridos,
             .. AyudaCaja.Recorridos,
             .. AyudaClientes.Recorridos,
+            .. AyudaDocumentos.Recorridos,
             .. AyudaTablero.Recorridos,
             .. AyudaConfiguracion.Recorridos,
             .. AyudaProveedores.Recorridos

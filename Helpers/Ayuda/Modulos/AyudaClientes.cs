@@ -656,11 +656,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("documento-eliminar"), "Eliminar",
                         "Tocá «Eliminar» (el tacho) en el documento y confirmá. No se deshace. El recorrido termina acá: lo confirmás vos.")
                 ],
-                PermisosTarea: [DocsEliminar]),
-
-            // Los de Documentos (Documento/Index) se suman acá porque CatalogoAyuda todavía no junta AyudaDocumentos.Recorridos: pasarlos allá
-            // es una línea en CatalogoAyuda.Recorridos, que no es de este lote.
-            .. AyudaDocumentos.Recorridos
+                PermisosTarea: [DocsEliminar])
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =

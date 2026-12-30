@@ -97,7 +97,10 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
                 }
                 await page.waitForTimeout(300);
                 const titulo = (await globo.locator('.driver-popover-title').innerText().catch(() => '')).trim();
-                const texto = (await globo.locator('.driver-popover-description').innerText().catch(() => '')).trim();
+                // Un paso «Tocar» lleva su texto en la instrucción; la descripción queda vacía y oculta.
+                const descripcion = (await globo.locator('.driver-popover-description').innerText({ timeout: 1_000 }).catch(() => '')).trim();
+                const instruccion = (await globo.locator('.driver-popover-instruction-text').innerText({ timeout: 1_000 }).catch(() => '')).trim();
+                const texto = descripcion || instruccion;
                 const progreso = (await globo.locator('.driver-popover-progress-text').innerText().catch(() => '')).trim();
                 previo = titulo;
 
@@ -147,8 +150,9 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
             if (resultado.estado === 'completo' && resultado.pasos.some((p) => p.endsWith('TAPADO'))) resultado.estado = 'tapado';
             const aceptados = SIN_DATOS.has(r.clave) ? ['completo', 'falta-elemento'] : ['completo'];
             expect.soft(aceptados, `${r.clave}: ${resultado.estado} ${resultado.detalle}`).toContain(resultado.estado);
-            // Sin restos: el siguiente recorrido empieza de cero.
-            await page.evaluate(() => sessionStorage.removeItem('erp-recorrido'));
+            // Sin restos: el siguiente recorrido empieza de cero (el paso guardado y lo que la pantalla guarda en la pestaña, como los clientes
+            // marcados).
+            await page.evaluate(() => sessionStorage.clear());
         });
     }
 
