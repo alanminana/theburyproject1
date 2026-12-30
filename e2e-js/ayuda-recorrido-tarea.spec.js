@@ -180,11 +180,12 @@ for (const [ancho, alto] of [[390, 844], [1366, 768]]) {
         await quieto(page);
         await page.getByRole('button', { name: 'Empezar' }).click();
 
-        // Paso de acción: la instrucción en su fila y «Siguiente» apagado hasta que el usuario toque el botón real.
+        // Paso de acción: la instrucción en su fila y sin «Siguiente»: se avanza tocando el botón real.
         await expect(globo(page).locator('.driver-popover-title')).toHaveText('Abrí el formulario');
         await expect(globo(page).locator('.driver-popover-instruction-text')).toHaveText('Tocá «Nuevo usuario».');
         await expect(globo(page).locator('.driver-popover-progress-text')).toHaveText('1 de 4');
-        await expect(globo(page).locator('.driver-popover-next-btn')).toHaveClass(/driver-popover-btn-disabled/);
+        await expect(globo(page).locator('.driver-popover-next-btn')).toBeHidden();
+        await expect(globo(page).locator('.driver-popover-prev-btn')).toBeVisible();
         await quieto(page);
         await page.locator('#btn-nuevo').click();
 
@@ -307,4 +308,22 @@ test('en una lista filtrada señala la fila que se ve, no la oculta que está an
     await quieto(page);
     await page.locator('#fila-visible').click();
     await expect(globo(page).locator('.driver-popover-title')).toHaveText('Listo');
+});
+
+test('Esc con el cursor en un campo de la ventana cierra el recorrido y deja la ventana con lo escrito', async ({ page }) => {
+    await preparar(page);
+    await page.goto(`${ORIGIN}/`);
+    await iniciar(page, 'crear');
+    await quieto(page);
+    await page.getByRole('button', { name: 'Empezar' }).click();
+    await quieto(page);
+    await page.locator('#btn-nuevo').click();
+    await expect(globo(page).locator('.driver-popover-title')).toHaveText('El usuario');
+    await quieto(page);
+    await page.locator('#campo-usuario').fill('vendedor2');
+    await expect(page.locator('#campo-usuario')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(globo(page)).toHaveCount(0);
+    await expect(page.locator('#m-tarjeta')).toBeVisible();
+    await expect(page.locator('#campo-usuario')).toHaveValue('vendedor2');
 });

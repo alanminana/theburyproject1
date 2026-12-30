@@ -212,8 +212,10 @@
                 if (pasos.length === 0) popover.showButtons = ['next', 'close'];
 
                 if (paso.accion === 'tocar') {
-                    // Paso de acción: el globo muestra la instrucción y avanza cuando el usuario toca lo señalado.
+                    // Paso de acción: el globo muestra la instrucción y avanza cuando el usuario toca lo señalado. Sin «Siguiente»: un
+                    // botón apagado que se ve igual que uno activo confunde.
                     popover.instruction = escapar(paso.texto);
+                    popover.showButtons = pasos.length === 0 ? ['close'] : ['previous', 'close'];
                     step.advanceOn = 'click';
                     step.disableActiveInteraction = false;
                 } else {
@@ -302,6 +304,14 @@
         if (desde < 0 || desde >= recorrido.pasos.length || !recorrido.pasos[desde].aqui) return;
         iniciarTarea(recorrido, desde, origen);
     }
+
+    // Con el cursor en un campo, Driver deja las teclas para el campo (las flechas mueven el cursor). Esc igual cierra el recorrido: las
+    // ventanas que se abren con el cursor en su primer campo (el motivo de un bloqueo) dejaban a Esc sin efecto.
+    window.addEventListener('keyup', function (e) {
+        if (e.key !== 'Escape' || !activo || !activo.isActive()) return;
+        var el = document.activeElement;
+        if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) activo.destroy();
+    });
 
     document.addEventListener('erp-recorrido:iniciar', function (e) {
         iniciar(e.detail && e.detail.clave);
