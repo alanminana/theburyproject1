@@ -5214,3 +5214,42 @@ Registrado en el catálogo.
 - **Pruebas focalizadas: 215 correctas.** Las de estado de los listados, Calidad de datos, Localidades, Configuración, Planillas, marcados y accesibilidad estructural. Una de Localidades detectó que la nota «la lista oficial todavía no se descargó» desaparecía para quien no puede actualizarla; se corrigió.
 
 **Pendiente.** Un lector de pantalla real. Del plan de Clientes: el filtro «Documentación pendiente» (necesita una consulta nueva), columnas configurables y B-14.
+
+## Ayuda / Manual para imprimir, «Primeros pasos», letra de 16 px y capturas (2026-12-29)
+
+Pedido del propietario: elegir el formato más completo y moderno para la guía de usuario. Se decidió mantener la guía dentro del ERP, escrita una sola vez (parciales de `Views/Ayuda/Guias/`), y sumar lo que le faltaba. Rama `task/ayuda-formato`.
+
+**Qué se sumó.**
+
+- **Manual para imprimir (`/Ayuda/Manual`).** Portada con la versión del ERP, la fecha y la cantidad de guías; índice con enlaces; todas las guías que el usuario puede ver, agrupadas por módulo. Admite `?modulo=` y el filtro «Para quién» (`?rol=`). El botón usa el `data-action="print"` existente. Enlaces desde el centro de ayuda y el panel general.
+- **«Imprimir esta guía»** en cada guía.
+- **Impresión.** El bloque `@media print` de `ayuda-centro.css` imprime en A4, negro sobre blanco, sin menú, encabezado, migas ni botones. Cada módulo empieza en hoja nueva. No se cortan capturas, avisos, filas de tarjetas, tablas, pasos ni el título de una guía con su resumen. Los simuladores no salen en papel: los reemplaza una línea `.lp-solo-papel`.
+- **«Primeros pasos».** Módulo general `inicio` («Para empezar») y guía sin permisos: la ve cualquier usuario con sesión y nadie sin sesión.
+- **Letra de lectura de 16 px** en guías, diálogos «¿Cómo funciona?» y recorridos. Notas y tablas con un piso de 13 px. Los párrafos seguidos llevan separación.
+- **Capturas** en Proveedores, Órdenes de compra y las guías de Inventario Productos, Alertas y Movimientos. El sembrador `AyudaCapturasE2ESeeder` suma proveedores, órdenes, productos, alertas y movimientos de ejemplo, con fechas fijas. Las 14 capturas se regeneraron juntas. El bloque de capturas pasó al parcial `Ayuda/_Capturas`, que usan la guía y el manual.
+
+**Defectos corregidos en el camino.**
+
+- **El `caption.sr-only` de las tablas de las guías desplazaba la raíz del documento.** No tenía un ancestro posicionado. En las guías sobraban de 32 a 1102 px, y en el manual el enlace del índice dejaba el encabezado en −64 px. `.lp-contenido` pasa a `position: relative`. Ahora no hay desborde de la raíz, y el destino del índice queda a 80 px del borde, a 1366 y a 390.
+- **«Mostrar» bajaba de línea en el filtro del manual.** El `min-width` en porcentaje no cuenta en el ancho del formulario, así que el campo pasa a un ancho de 16rem. A 640 px o menos, todo el filtro ocupa el ancho.
+
+**Validación.** Instancia temporal con base descartable.
+
+- **Pantallas:**
+  - `/Ayuda` y `/Ayuda/Manual` a 390, 768, 1366 y 1920;
+  - una guía con captura y «Primeros pasos» a 390 y 1366;
+  - el manual con `?modulo=` y `?rol=Vendedor` a 390 y 1366. El vendedor ve Primeros pasos, Ventas, Las tres monedas y Buscar un producto.
+- **Diálogos «¿Cómo funciona?»:** los diez (Venta, Moneda, Proveedores, Órdenes de compra, Inventario, Cuentas por pagar, Tesorería, Valoración de stock, Listas de precio y el panel general), a 390 y 1366. Ninguno desborda.
+- **Recorrido de Inventario** con el texto en 16 px, dentro de la pantalla.
+- **Impresión:** PDF del manual completo, de 24 hojas, y de una guía suelta, con Playwright.
+- Sin errores de consola ni bloqueos de la CSP.
+- **Pruebas:** `AyudaCatalogoTests`, `AyudaModulosEjemplosTests` y `AyudaManualHttpTests` (nueva). Cubren el vendedor sin las guías del dólar, el manual que no cae en la ruta de módulo y la guía general con y sin sesión. También el filtro de contratos y arquitectura, y el harness `e2e-js` completo (598).
+
+**Capturas, nota.** Entre corridas, Productos a 1366 y Órdenes de compra a 390 alternan entre dos versiones. Difieren en 16 y 31 píxeles del borde redondeado de una tarjeta, y el contenido es idéntico. Las demás salen iguales.
+
+**Observado, fuera de alcance.**
+
+- A 390, el título del encabezado de `_Layout` se parte dentro de la palabra («Primero s pasos», «Inventar io»).
+- A 1366, la tabla de Alertas recorta el botón «Más».
+
+**Pendiente.** La aceptación del propietario y un lector de pantalla real.
