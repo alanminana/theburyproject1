@@ -36,6 +36,11 @@ namespace TheBuryProject.Helpers.Ayuda
         private static string Ancla(string nombre) => $"[data-ayuda-ancla=\"seguridad-{nombre}\"]";
 
         // Los botones de una fila se repiten en cada fila: primero se busca a la persona, y el recorrido señala la primera fila que se ve.
+        // En el celular los filtros empiezan plegados detrás de «Filtros» (en pantallas anchas ese botón no se ve y el paso se saltea). Es
+        // «Completar» y no «Tocar»: si ya están abiertos, tocarlo los cerraría.
+        private static readonly PasoRecorrido AbrirFiltros = new(Ancla("filtros"), "Filtros",
+            "Si no ves el «Estado», tocá «Filtros» para abrirlos.", AccionPaso.Completar, Opcional: true);
+
         private static readonly PasoRecorrido BuscarUsuario = new("#searchUsuarios", "Buscá a la persona",
             "Escribí su nombre, su usuario o su email. La lista se achica mientras escribís.", AccionPaso.Completar);
 
@@ -223,6 +228,7 @@ namespace TheBuryProject.Helpers.Ayuda
             new("seguridad-confirmar-email", "Confirmar el email de un usuario", Introduccion, SeguridadIndex, [],
                 [VistaUsuarios, "Views/Usuarios/Details_tw.cshtml"],
                 [
+                    AbrirFiltros,
                     new("#filterEstado", "Los que faltan",
                         "Elegí «Sin confirmar» en el estado: quedan en la lista los que todavía no confirmaron su email.", AccionPaso.Completar),
                     new(Ancla("ver"), "Ver", "Tocá «Ver» (el ojo) en la fila de la persona.", AccionPaso.Tocar),
@@ -233,6 +239,7 @@ namespace TheBuryProject.Helpers.Ayuda
             new("seguridad-desbloquear-usuario", "Desbloquear un usuario", Introduccion, SeguridadIndex, [],
                 [VistaUsuarios, "Views/Usuarios/_DesbloquearUsuarioModal_tw.cshtml"],
                 [
+                    AbrirFiltros,
                     new("#filterEstado", "Los bloqueados", "Elegí «Bloqueado» en el estado, o buscá a la persona por su nombre.",
                         AccionPaso.Completar),
                     new(Ancla("desbloquear"), "Desbloquear", "Tocá «Desbloquear» (el candado abierto) en su fila.", AccionPaso.Tocar),

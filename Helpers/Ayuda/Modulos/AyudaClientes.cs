@@ -102,7 +102,9 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PasoRecorrido AcuerdosDePago = new("[data-mora-ficha-acuerdos]", "Acuerdos de pago",
             "Cada acuerdo del cliente, con su estado, su calendario y lo que falta pagar.", Pantalla: FichaMora);
 
-        private static readonly PasoRecorrido VerDocumentos = new("[data-documento-abrir-cliente]", "Abrí sus documentos",
+        // El botón y no la fila (que también abre la ventana): en el celular la fila es una tarjeta más alta que la pantalla y el globo
+        // tapaba «Ver documentos».
+        private static readonly PasoRecorrido VerDocumentos = new(Ancla("documentos-abrir"), "Abrí sus documentos",
             "Tocá «Ver documentos» en el cliente. Se abre una ventana con todos sus documentos.", AccionPaso.Tocar);
 
         private static readonly PasoRecorrido MarcarCliente = new("[data-cliente-marca]", "Marcá al cliente",

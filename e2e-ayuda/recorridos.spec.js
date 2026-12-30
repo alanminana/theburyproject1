@@ -161,7 +161,13 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
                     resultado.detalle = `«${titulo}» pide tocar «${rotulo}», que envía un formulario`;
                     break;
                 }
-                await objetivo.click();
+                // Si algo lo tapa (el globo, en una pantalla angosta), queda registrado y la corrida sigue con los demás.
+                const tocado = await objetivo.click({ timeout: 5000 }).then(() => true, () => false);
+                if (!tocado) {
+                    resultado.estado = 'tapado';
+                    resultado.detalle = `«${titulo}»: «${rotulo}» no se pudo tocar (algo lo tapa)`;
+                    break;
+                }
                 await page.waitForLoadState('networkidle').catch(() => {});
             }
 
