@@ -1,0 +1,26 @@
+@* Guía «Devolver productos de una venta» (CatalogoAyuda: devolver-productos). Única fuente del texto. Describe Views/Shared/_VentaDevolucionModal.cshtml
+   y wwwroot/js/venta-devolucion-modal.js (la ventana «Devolver productos»: «Qué devuelve», «Cómo se resuelve» con Nota de crédito, Reembolso
+   en efectivo, Cambio por el mismo producto y Cambio por otro producto, «Por qué» con «Motivo» y «Qué pasó» de 20 letras o más, «Registrar
+   devolución» y «Ver la devolución»), cómo se abre («Más» › «Devolver productos» en Views/Venta/_VentaFila.cshtml, «Devolver» en
+   Views/Venta/Details_tw.cshtml, «Nueva devolución» de Views/Devolucion/Index.cshtml, que solo manda a buscar la venta: U-06, U-08) y
+   Helpers/VentaAccionesUi.cs (devoluciones.create, el turno de caja propio y una venta que se pueda devolver: confirmada, facturada o entregada,
+   de 30 días o menos). No usa importes. *@
+<p class="lp-lead">Una devolución se empieza desde la venta. Se registra lo que devuelve el cliente y cómo se resuelve; después alguien la aprueba y la completa.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Ventas»</strong>, buscá la venta, tocá <strong>«Más»</strong> y después <strong>«Devolver productos»</strong>. En el detalle de la venta el botón se llama <strong>«Devolver»</strong>.</li>
+    <li>En <strong>«Qué devuelve»</strong>, marcá cada producto, la cantidad y en qué estado vuelve. Abajo ves el total de lo que se devuelve.</li>
+    <li>En <strong>«Cómo se resuelve»</strong>, elegí una:
+        <ul class="lp-pasos lp-pasos--puntos">
+            <li><strong>«Nota de crédito»</strong>: le queda saldo a favor para otra compra.</li>
+            <li><strong>«Reembolso en efectivo»</strong>: se le devuelve el dinero, que sale de la caja al completar la devolución.</li>
+            <li><strong>«Cambio por el mismo producto»</strong> o <strong>«Cambio por otro producto»</strong>: se lleva otro, que sale del stock al completar la devolución.</li>
+        </ul>
+    </li>
+    <li>En <strong>«Por qué»</strong>, elegí el <strong>«Motivo»</strong> y contá en <strong>«Qué pasó»</strong> lo ocurrido, en una o dos frases. Lo lee quien la aprueba.</li>
+    <li>Tocá <strong>«Registrar devolución»</strong>. Queda pendiente de aprobación; con <strong>«Ver la devolución»</strong> la abrís.</li>
+</ol>
+
+<p class="lp-nota">En <strong>«Devoluciones»</strong>, <strong>«Nueva devolución»</strong> no la registra: pide la venta y te lleva a buscarla en Ventas, donde seguís con <strong>«Más»</strong> y <strong>«Devolver productos»</strong>.</p>
+
+<p class="lp-nota">La opción aparece solo en ventas confirmadas, facturadas o entregadas de los últimos 30 días, con tu turno de caja abierto y el permiso para crear devoluciones.</p>

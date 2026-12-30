@@ -1,0 +1,40 @@
+@* Guía «Vender con crédito personal» (CatalogoAyuda: vender-a-credito). Única fuente del texto. Describe la forma de pago «Crédito
+   personal» de Views/Cotizacion/_CotizadorForm.cshtml y wwwroot/js/cotizacion-simulador.js (el botón pasa a «Seguir con el crédito» y abre
+   «Venta con crédito personal»: «Vencimiento de la primera cuota», «Generar contrato», «Ver o imprimir el contrato» y «Confirmar venta», o
+   «Ver la venta» si no podés confirmar), el paso Forma de pago de Views/Venta/_VentaWizardForm.cshtml («Elegir las cuotas» trae
+   Views/Credito/_ConfigurarVentaEmbebida.cshtml: «Cantidad de cuotas», «Anticipo», «Primera fecha de vencimiento», «Guardar las cuotas»,
+   «Generar contrato de venta», «Continuar a revisión») y Views/Credito/ConfigurarVenta_tw.cshtml («Configurar crédito personal»). Permisos:
+   creditos.configure para armar el crédito; ventas.confirm para confirmar. No usa importes. *@
+<p class="lp-lead">Con crédito personal, el cliente paga en cuotas. Antes de confirmar se eligen las cuotas y se genera el contrato.</p>
+
+<h3>Desde Nueva venta</h3>
+<ol class="lp-pasos">
+    <li>Cargá los productos y un cliente registrado. El crédito personal no se puede dar a un cliente sin registrar.</li>
+    <li>En <strong>«Formas de pago»</strong>, tocá <strong>«Elegir»</strong> en la fila de <strong>«Crédito personal»</strong> con las cuotas que quiere el cliente. Si dice <strong>«Solicitar autorización»</strong>, al cliente le falta documentación o cupo y la venta va a necesitar autorización.</li>
+    <li>Si hay anticipo, escribilo en <strong>«Más opciones»</strong>, en <strong>«Anticipo del crédito»</strong>.</li>
+    <li>Tocá <strong>«Seguir con el crédito»</strong>. Se abre <strong>«Venta con crédito personal»</strong>.</li>
+    <li>Revisá el <strong>«Vencimiento de la primera cuota»</strong>: se propone un mes después y lo podés cambiar.</li>
+    <li>Tocá <strong>«Generar contrato»</strong>. Con <strong>«Ver o imprimir el contrato»</strong> lo imprimís para que lo firme el cliente.</li>
+    <li>Tocá <strong>«Confirmar venta»</strong>. Si no podés confirmar ventas, aparece <strong>«Ver la venta»</strong>: la confirma el cajero.</li>
+</ol>
+
+<h3>Desde Completar venta</h3>
+<ol class="lp-pasos">
+    <li>En el paso <strong>«Forma de pago»</strong>, elegí crédito personal y tocá <strong>«Elegir las cuotas»</strong>.</li>
+    <li>Completá la <strong>«Cantidad de cuotas»</strong>, el <strong>«Anticipo»</strong> y la <strong>«Primera fecha de vencimiento»</strong>, y tocá <strong>«Guardar las cuotas»</strong>.</li>
+    <li>Tocá <strong>«Generar contrato de venta»</strong> y después <strong>«Continuar a revisión»</strong>.</li>
+    <li>Confirmá la venta como cualquier otra. En Confirmar la venta el botón es <strong>«Confirmar y generar cuotas»</strong>.</li>
+</ol>
+
+<p class="lp-nota">Desde el detalle de la venta, <strong>«Configurar crédito»</strong> abre la misma configuración en su propia pantalla, <strong>«Configurar crédito personal»</strong>: ahí se guarda con <strong>«Confirmar crédito»</strong>.</p>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">info</span>
+    <span><strong>Una venta con crédito sin confirmar ya ocupa el cupo del cliente.</strong> Si no se va a hacer, cancelala. Si en la instalación está activado el vencimiento, se cancela sola después de los días sin movimiento que se fijan en Configuración › Créditos y mora › «Ventas a crédito sin confirmar».</span>
+</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«No se puede generar el contrato todavía.» con una lista de datos: al cliente le faltan datos para el contrato. Tocá <strong>«Completar datos del cliente»</strong>.</li>
+    <li>«No hay ninguna plantilla de contrato activa y vigente.»: un administrador tiene que activar una plantilla de contrato en Configuración.</li>
+</ul>

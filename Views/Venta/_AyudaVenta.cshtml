@@ -1,3 +1,14 @@
-@* Ayuda «¿Cómo funciona?» de Nueva venta y Editar venta: las guías de Ventas del centro de ayuda que el usuario puede ver. *@
+@* Ayuda «¿Cómo funciona?» de Ventas (Ventas, Nueva venta, Completar venta, el detalle, Confirmar la venta y Facturar): las guías de Ventas
+   del centro de ayuda que el usuario puede ver. Con más de cuatro, el diálogo muestra la lista «¿Qué querés hacer?» agrupada por tema. *@
 <partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-venta", "¿Cómo funciona una venta?",
-    [new("hacer-una-venta", "Hacer una venta"), new("confirmar-cobrar-facturar", "Confirmar y cobrar"), new("cotizacion-a-venta", "De cotización a venta")]))" />
+    [new("hacer-una-venta", "Hacer una venta", "La venta"),
+     new("completar-una-venta", "Completar una venta guardada", "La venta"),
+     new("confirmar-cobrar-facturar", "Confirmar y cobrar", "La venta"),
+     new("vender-a-credito", "Vender con crédito personal", "La venta"),
+     new("facturar-una-venta", "Facturar o reimprimir", "La venta"),
+     new("cotizacion-a-venta", "De cotización a venta", "La venta"),
+     new("buscar-ventas", "Buscar una venta", "Después de la venta"),
+     new("autorizar-una-venta", "Autorizar o rechazar", "Después de la venta"),
+     new("seguir-un-envio", "Seguir el envío", "Después de la venta"),
+     new("devolver-productos", "Devolver productos", "Corregir una venta"),
+     new("anular-o-cancelar-una-venta", "Anular la factura o cancelar", "Corregir una venta")]))" />

@@ -107,12 +107,6 @@ namespace TheBuryProject.Helpers.Ayuda
         public const int MaximoPestanas = 4;
 
         private static readonly PermisoAyuda VentasVer = new("ventas", "view");
-        private static readonly PermisoAyuda VentasCrear = new("ventas", "create");
-        private static readonly PermisoAyuda VentasEditar = new("ventas", "update");
-        private static readonly PermisoAyuda VentasBorradores = new("ventas", "editdraft");
-        private static readonly PermisoAyuda VentasConfirmar = new("ventas", "confirm");
-        private static readonly PermisoAyuda VentasFacturar = new("ventas", "invoice");
-        private static readonly PermisoAyuda CotizacionesVer = new("cotizaciones", "view");
         private static readonly PermisoAyuda MonedaVer = new("moneda", "view");
         private static readonly PermisoAyuda MonedaActualizar = new("moneda", "updaterate");
         private static readonly PermisoAyuda MonedaConfigurar = new("moneda", "configure");
@@ -134,8 +128,6 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PantallaAyuda DashboardIndex = new("Dashboard", "Index");
         private static readonly PantallaAyuda VentaCreate = new("Venta", "Create");
         private static readonly PantallaAyuda VentaEdit = new("Venta", "Edit");
-        private static readonly PantallaAyuda VentaConfirmacion = new("Venta", "Confirmacion");
-        private static readonly PantallaAyuda VentaDetails = new("Venta", "Details");
         private static readonly PantallaAyuda MonedaIndex = new("ConfiguracionMoneda", "Index");
         private static readonly PantallaAyuda ProveedorIndex = new("Proveedor", "Index");
         private static readonly PantallaAyuda ProveedorDetails = new("Proveedor", "Details");
@@ -152,8 +144,7 @@ namespace TheBuryProject.Helpers.Ayuda
             new(ModuloGeneral, "Para empezar", "flag",
                 "Lo básico para moverte por el sistema: el menú, la ayuda, el manual para imprimir y qué hacer si no ves algo."),
             AyudaTablero.Modulo,
-            new("ventas", "Ventas", "point_of_sale",
-                "Cómo preparar una venta, cobrarla y facturarla, y cómo pasar de una cotización a una venta."),
+            AyudaVentas.Modulo,
             AyudaCaja.Modulo,
             AyudaDocumentos.Modulo,
             new("moneda", "Dólar", "currency_exchange",
@@ -170,27 +161,7 @@ namespace TheBuryProject.Helpers.Ayuda
 
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
         [
-            new("venta-asistente", "Recorrido por Nueva venta",
-                "Te mostramos las partes de la pantalla. El recorrido no completa datos ni guarda nada: podés salir con Esc cuando quieras.",
-                VentaCreate, [VentasVer, VentasCrear],
-                ["Views/Venta/Create_tw.cshtml", "Views/Venta/_VentaWizardForm.cshtml", "Views/Cotizacion/_CotizadorForm.cshtml",
-                 "Views/Shared/Components/DolarCotizacion/Encabezado.cshtml", "Views/Shared/_Layout.cshtml"],
-                [
-                    new("[data-ayuda-ancla=\"cotizar-productos\"]", "Productos",
-                        "Buscá por nombre, código o ID y agregá los productos."),
-                    new("[data-ayuda-ancla=\"cotizar-cliente\"]", "Cliente",
-                        "Buscá un cliente registrado por nombre, DNI o CUIT. Para opciones como el crédito personal hace falta uno registrado."),
-                    new("#cotizacion-totales-bar", "Total a cobrar",
-                        "El total con la forma de pago elegida, con envío y recargos incluidos. Se calcula solo."),
-                    new("[data-ayuda-ancla=\"comparar-pagos\"]", "Formas de pago",
-                        "Cuánto se paga con cada una. Elegí la que prefiera el cliente."),
-                    new("#btn-cotizar-siguiente", "Completar después",
-                        "Guarda la venta sin cobrarla y abre lo que falta. Si no tenés permiso para cobrar, el botón se llama «Guardar y continuar». Con permiso, «Cobrar ahora» la cobra en el momento."),
-                    new("[data-cotizaciones-encabezado]", "La cotización del dólar",
-                        "El dólar oficial que usa el ERP, siempre a la vista. Si no hay cotización o el dato es viejo, lo indica."),
-                    new("#btn-ayuda", "Ayuda de esta pantalla",
-                        "Volvé a «¿Cómo funciona?» cuando quieras repasar un paso o buscar otra guía.")
-                ]),
+            .. AyudaVentas.Recorridos,
             new("moneda-cotizaciones", "Recorrido por la pantalla del dólar",
                 "Te mostramos qué dólar usa el sistema, cómo se actualiza y dónde se cambia. El recorrido no consulta la fuente ni guarda nada.",
                 MonedaIndex, [MonedaVer],
@@ -270,33 +241,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 null,
                 [],
                 ["Views/Shared/_Layout.cshtml", "Areas/Identity/Pages/Account/Login.cshtml", "Helpers/NavegacionModulos.cs"]),
-            new("hacer-una-venta", "ventas", "Hacer una venta",
-                "Cargar productos, cliente, entrega y forma de pago; cobrar en el momento o completar la venta después.",
-                ["vender", "nueva venta", "asistente", "cliente", "producto", "carrito", "forma de pago", "envio", "domicilio"],
-                [VentasCrear, VentasEditar, VentasBorradores],
-                [VentaCreate, VentaEdit],
-                "~/Views/Ayuda/Guias/Ventas/_HacerUnaVenta.cshtml",
-                "venta-asistente",
-                [new("ventas/hacer-una-venta/asistente", "Pantalla Nueva venta, con los productos, las formas de pago y el total a cobrar")],
-                ["docs/cierre-final/aceptacion-propietario.md (F-1)", "docs/p07-recorridos-integrales.md", "Helpers/VentaMontos.cs"]),
-            new("confirmar-cobrar-facturar", "ventas", "Confirmar, cobrar y facturar",
-                "Cuándo una venta queda confirmada, quién la cobra, qué turno de caja hace falta y cómo se factura.",
-                ["confirmar", "cobrar", "cobro", "caja", "turno", "facturar", "factura", "comprobante", "cajero"],
-                [VentasConfirmar, VentasCrear, VentasFacturar],
-                [VentaEdit, VentaConfirmacion, VentaDetails],
-                "~/Views/Ayuda/Guias/Ventas/_ConfirmarCobrarFacturar.cshtml",
-                null,
-                [],
-                ["docs/dolarizacion/fase-4-9-venta-comercial-usd.md (Circuito de permisos definitivo)", "docs/numeracion-cotizacion-venta.md"]),
-            new("cotizacion-a-venta", "ventas", "De cotización a venta",
-                "Qué significa un número COT y uno VTA, cómo se convierte una cotización y quién puede aplicar descuentos.",
-                ["cotizacion", "presupuesto", "convertir", "numero", "cot", "vta", "descuento"],
-                [VentasVer, CotizacionesVer],
-                [VentaCreate, VentaDetails],
-                "~/Views/Ayuda/Guias/Ventas/_CotizacionAVenta.cshtml",
-                null,
-                [],
-                ["docs/numeracion-cotizacion-venta.md", "docs/cierre-final/aceptacion-propietario.md (F-4)"]),
+            .. AyudaVentas.Guias,
             new("tres-monedas", "moneda", "Las monedas de una operación",
                 "La moneda en que se pactó la operación, la que entró a la caja y el equivalente en dólares de referencia.",
                 ["dolar", "pesos", "usd", "ars", "moneda", "equivalente", "pactar", "cobrada", "comercial"],

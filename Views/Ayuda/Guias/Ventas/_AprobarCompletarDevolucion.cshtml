@@ -1,0 +1,28 @@
+@* Guía «Aprobar y completar una devolución» (CatalogoAyuda: aprobar-completar-devolucion). Única fuente del texto. Describe
+   Views/Devolucion/Detalles.cshtml (una acción principal y el resto en «Más acciones»: «Aprobar», «Completar», «Crear reclamo al proveedor»,
+   «Vincular comprobante fiscal»; la frase de qué pasa después; la ventana «Completar la devolución …» con «Completar devolución» y «Una vez
+   completada no se puede deshacer.»; un reembolso pide el turno de caja abierto), Views/Devolucion/_CambioEntrega.cshtml (qué se lleva en un
+   cambio y la diferencia de precio) y DevolucionController (devoluciones.approve / complete, rmas.create, notascredito.linkfiscal). No usa importes. *@
+<p class="lp-lead">Una devolución registrada espera que alguien la apruebe. Después se completa, cuando se entrega el dinero o el producto.</p>
+
+<h3>Aprobar</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Devoluciones»</strong>, tocá el filtro <strong>«Por aprobar»</strong> y después <strong>«Ver»</strong>.</li>
+    <li>Revisá <strong>«Qué devuelve»</strong> y el motivo. Arriba, una frase dice qué pasa al aprobarla.</li>
+    <li>Tocá <strong>«Aprobar»</strong>. Con nota de crédito, en ese momento se genera el saldo a favor del cliente.</li>
+</ol>
+
+<h3>Completar</h3>
+<ol class="lp-pasos">
+    <li>Abrí la devolución desde el filtro <strong>«Por completar»</strong>.</li>
+    <li>Si un producto va al proveedor, primero tocá <strong>«Crear reclamo al proveedor»</strong>: elegí el <strong>«Proveedor»</strong>, escribí <strong>«Qué se le reclama»</strong> y tocá <strong>«Crear reclamo»</strong>. Después de completarla ya no se puede.</li>
+    <li>Tocá <strong>«Completar»</strong>. La ventana dice qué sale de la caja o del stock y qué vuelve al stock. En un cambio por otro producto, elegís ahí qué se lleva y cómo paga la diferencia.</li>
+    <li>Tocá <strong>«Completar devolución»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Completar no se deshace:</strong> mueve el stock y, si es un reembolso, saca el dinero de tu caja. Un reembolso pide tu turno de caja abierto.</span>
+</p>
+
+<p class="lp-nota">Si la nota de crédito tiene un comprobante fiscal emitido en otro sistema, cargalo con <strong>«Vincular comprobante fiscal»</strong>, en <strong>«Más acciones»</strong>. Aprobar, completar, reclamar y vincular son permisos distintos: si el paso es de otra persona, el detalle dice quién lo puede hacer.</p>

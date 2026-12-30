@@ -1,5 +1,5 @@
 @* Guía «De cotización a venta» (CatalogoAyuda: cotizacion-a-venta). Única fuente del texto. Describe docs/numeracion-cotizacion-venta.md
-   y CotizacionConversionService (la venta convertida nace con número VTA, pendiente de confirmación); no usa importes. *@
+   la ventana «Pasar la cotización a venta» de Views/Cotizacion/Detalles_tw.cshtml y CotizacionConversionService (la venta convertida nace con número VTA, pendiente de confirmación); no usa importes. *@
 <p class="lp-lead">En el ERP, «cotización» nombra dos cosas distintas. Conviene no confundirlas.</p>
 
 <div class="lp-scroll">
@@ -16,7 +16,9 @@
 <h3>Convertir un presupuesto en venta</h3>
 <ol class="lp-pasos">
     <li>Abrí el presupuesto desde <strong>Ventas › Cotizaciones</strong>.</li>
-    <li>Tocá <strong>«Pasar a venta»</strong> (hace falta el permiso para convertir cotizaciones).</li>
+    <li>Tocá <strong>«Pasar a venta»</strong> (hace falta el permiso para convertir cotizaciones). Se abre <strong>«Pasar la cotización a venta»</strong> y el ERP revisa los productos y los precios.</li>
+    <li>Si algo cambió, elegí en <strong>«¿Con qué precios se vende?»</strong>: <strong>«Los de la cotización (recomendado)»</strong> o los de hoy. Si hay avisos, leelos y tildá <strong>«Ya lo revisé y quiero seguir»</strong>. Si la cotización no tiene un cliente registrado, buscalo en <strong>«¿A qué cliente se le vende?»</strong>.</li>
+    <li>Tocá <strong>«Pasar a venta»</strong> en la ventana.</li>
     <li>Nace una venta con número <strong>VTA-…</strong>, «Por confirmar», con los productos y condiciones del presupuesto. Desde su detalle podés volver a la cotización.</li>
     <li>Se confirma y se cobra como cualquier otra venta.</li>
 </ol>

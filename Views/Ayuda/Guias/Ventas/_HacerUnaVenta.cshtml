@@ -1,39 +1,60 @@
 @* Guía «Hacer una venta» (CatalogoAyuda: hacer-una-venta). Única fuente del texto: se muestra en el centro de ayuda y en la ayuda de
-   Nueva venta y Completar venta. Describe Views/Cotizacion/_CotizadorForm.cshtml, Views/Venta/_VentaWizardForm.cshtml, la regla de envío
-   de Helpers/VentaMontos.cs y la caja que exige VentaController.Create (Services/AperturaParaPrepararVenta.cs); no usa importes. *@
-<p class="lp-lead">Nueva venta es <strong>una sola pantalla</strong>: productos, cliente, entrega y forma de pago. Abajo ves siempre el <strong>total a cobrar</strong>.</p>
+   Ventas. Describe Views/Cotizacion/_CotizadorForm.cshtml (Nueva venta: Productos, Cliente, Entrega, Formas de pago, la barra del total con
+   «Completar después» / «Guardar y continuar» y «Cobrar ahora», la ventana «Revisá antes de cobrar»), wwwroot/js/cotizacion-simulador.js
+   (cobrarAhora: verifica stock, caja y permisos antes de abrir la ventana; completarDespues: exige un cliente registrado y abre Completar
+   venta en el pago; el botón dice «Cobrar y facturar» con «Facturar al cobrar» y «Seguir con el crédito» con crédito personal),
+   Views/Venta/Create_tw.cshtml (sin los tres permisos de cotizaciones, Nueva venta se abre por pasos), el aviso de
+   Views/Venta/_CajaRequeridaAviso.cshtml y la regla de envío de Helpers/VentaMontos.cs. No usa importes. *@
+<p class="lp-lead">Nueva venta es <strong>una sola pantalla</strong>: productos, cliente, entrega y forma de pago. Abajo ves siempre el <strong>«Total a cobrar»</strong>.</p>
 
 <p class="lp-aviso">
     <span class="material-symbols-outlined" aria-hidden="true">point_of_sale</span>
-    <span><strong>Antes de empezar:</strong> necesitás un turno de caja abierto, el tuyo o, si sos vendedor de una caja, el que se abrió hoy en esa caja. Si no hay, el ERP te avisa y te devuelve al listado de ventas.</span>
+    <span><strong>Antes de empezar:</strong> hace falta un turno de caja abierto, el tuyo o, si sos vendedor de una caja, el que se abrió hoy en esa caja. Si no hay, arriba de <strong>«Ventas»</strong> aparece un aviso con el botón que corresponde: <strong>«Abrir caja»</strong>, <strong>«Crear caja»</strong>, <strong>«Ver cajas»</strong> o <strong>«Ir a cerrar el turno»</strong>. Cómo se abre la caja está en la guía «Abrir la caja», de Cajas.</span>
 </p>
 
 <h3>Cargar la venta</h3>
 <ol class="lp-pasos">
-    <li><strong>Productos</strong>: buscalos por nombre o código y ajustá la cantidad.</li>
-    <li><strong>Cliente</strong>: buscalo por nombre, DNI o CUIT. El crédito personal necesita un cliente registrado.</li>
-    <li><strong>Entrega</strong>: retira en el local o envío a domicilio. El envío se suma al total.</li>
-    <li><strong>Forma de pago</strong>: se calculan todas; tocá «Elegir» en la que prefiera el cliente.</li>
+    <li>En <strong>«Ventas»</strong>, tocá <strong>«Nueva venta»</strong>.</li>
+    <li>En <strong>«Productos»</strong>, buscá cada producto por nombre, código o ID, elegilo de la lista y ajustá la cantidad.</li>
+    <li>En <strong>«Cliente»</strong>, buscalo por nombre, DNI o CUIT. Si no está registrado, abrí <strong>«El cliente no está registrado»</strong> y escribí su nombre, su documento y su teléfono.</li>
+    <li>En <strong>«Entrega»</strong>, elegí <strong>«Retira en el local»</strong> o <strong>«Envío a domicilio»</strong>. El envío pide el tipo, quién recibe y el domicilio, y se suma al total.</li>
+    <li>En <strong>«Formas de pago»</strong> ves cuánto se paga con cada una. Tocá <strong>«Elegir»</strong> en la que prefiera el cliente.</li>
+    <li>Si hace falta, abrí <strong>«Más opciones»</strong> para un descuento, el anticipo del crédito o las <strong>«Notas»</strong>, que se imprimen.</li>
 </ol>
 
 <h3>Terminar</h3>
 <div class="lp-tarjetas">
-    <article><h4>Cobrar ahora</h4><p>Confirma la venta, descuenta el stock y registra el cobro en tu caja. Lo ve quien tiene permiso para cobrar.</p></article>
-    <article><h4>Completar después</h4><p>Guarda la venta sin cobrarla y abre lo que falta. No descuenta stock ni mueve la caja. Si no cobrás vos, el botón se llama «Guardar y continuar».</p></article>
-    <article><h4>Guardar cotización</h4><p>Guarda los precios para el cliente. No crea una venta.</p></article>
+    <article><h4>Cobrar ahora</h4><p>Revisa que haya stock, caja y permisos y abre la ventana «Revisá antes de cobrar». Lo ve quien tiene permiso para cobrar.</p></article>
+    <article><h4>Completar después</h4><p>Guarda la venta sin cobrarla y abre lo que falta. No descuenta stock ni mueve la caja. Si no cobrás vos, el botón se llama «Guardar y continuar». Pide un cliente registrado.</p></article>
+    <article><h4>Guardar cotización</h4><p>Está al pie de las formas de pago. Guarda los precios para el cliente y no crea una venta.</p></article>
 </div>
 
-<h3>Completar una venta guardada</h3>
+<h3>Cobrar en el momento</h3>
 <ol class="lp-pasos">
-    <li>En <strong>Ventas</strong>, tocá el filtro <strong>«Por confirmar»</strong> y abrí la venta.</li>
-    <li>Tocá <strong>«Completar venta»</strong>. Son cuatro pasos: productos y cliente, forma de pago, entrega y revisar.</li>
-    <li>En <strong>Revisar</strong>, tocá «Cambiar» en lo que quieras corregir. El descuento que tenía la venta se conserva hasta que alguien con permiso lo cambie.</li>
+    <li>Si el cliente quiere factura, tildá <strong>«Facturar al cobrar»</strong> y revisá los <strong>«Datos de la factura»</strong>. El botón pasa a decir <strong>«Cobrar y facturar»</strong>.</li>
+    <li>Tocá <strong>«Cobrar ahora»</strong>. Se abre <strong>«Revisá antes de cobrar»</strong>, con el cliente, la forma de pago, la entrega, la factura y el total.</li>
+    <li>Si algo está mal, tocá <strong>«Volver»</strong> y corregilo. Si está bien, tocá <strong>«Confirmar y cobrar»</strong>.</li>
+    <li>La venta queda cobrada y se abre su detalle.</li>
 </ol>
 
-<h3>Con crédito personal</h3>
-<p>Elegís las cuotas y el vencimiento de la primera. Se propone <strong>un mes después</strong> y lo podés cambiar.</p>
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Cobrar no se deshace:</strong> descuenta el stock y registra el cobro en tu caja. Para corregir una venta cobrada hay que anular la factura, cancelarla o hacer una devolución.</span>
+</p>
+
+<p class="lp-nota">Con <strong>«Crédito personal»</strong>, el botón dice <strong>«Seguir con el crédito»</strong>: está en la guía «Vender con crédito personal». El cheque y la nota de crédito se eligen con «Completar después».</p>
+
+<p class="lp-nota">Si tu usuario no puede usar las cotizaciones, Nueva venta se abre por pasos, igual que «Completar venta».</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«Elegí un cliente. Si no está registrado, cargá sus datos más abajo.»: falta el cliente.</li>
+    <li>«Para esto el cliente tiene que estar registrado. Buscalo acá.»: «Completar después» y el crédito personal piden un cliente registrado.</li>
+    <li>Aparece <strong>«La venta quedó guardada, pero sin cobrar»</strong>: algo cambió en el medio, por ejemplo se cerró la caja. La venta ya existe: terminala con <strong>«Completar venta»</strong>.</li>
+    <li>«No pudimos saber si la venta se registró. Revisá la lista de ventas antes de volver a intentar.»: se cortó la conexión. Buscala en <strong>«Ventas»</strong> antes de cargarla de nuevo.</li>
+</ul>
 
 <p class="lp-aviso">
     <span class="material-symbols-outlined" aria-hidden="true">info</span>
-    <span><strong>El stock no queda reservado</strong> hasta confirmar. Si otro lo vende antes, el ERP avisa al confirmar y la venta sigue guardada. Una venta con crédito personal sin confirmar sí ocupa el cupo del cliente: si no se va a hacer, cancelala. Si en la instalación está activado el vencimiento, se cancela sola después de los días sin movimiento que se fijan en Configuración › Créditos y mora › «Ventas a crédito sin confirmar».</span>
+    <span><strong>El stock no queda reservado</strong> hasta confirmar. Si otro lo vende antes, el ERP avisa al confirmar y la venta sigue guardada.</span>
 </p>

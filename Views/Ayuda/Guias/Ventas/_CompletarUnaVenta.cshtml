@@ -1,0 +1,33 @@
+@* Guía «Completar una venta guardada» (CatalogoAyuda: completar-una-venta). Única fuente del texto. Describe el filtro «Por confirmar» de
+   Views/Venta/_VentasResultados.cshtml, «Completar venta» de Views/Venta/Details_tw.cshtml (Helpers/VentaAccionesUi.cs: con permiso para
+   editar, la venta editable y caja para preparar), Views/Venta/_VentaWizardForm.cshtml (cuatro pasos; abre en el primero que falta; «Volver»,
+   «Continuar», «Cambiar» en Revisar, «Salir sin guardar»; al final «Confirmar y cobrar» + «Guardar sin confirmar» con permiso para cobrar,
+   turno propio y la venta autorizada, si no «Guardar cambios») y la ventana de Views/Venta/_ConfirmacionImportes.cshtml. No usa importes. *@
+<p class="lp-lead">Una venta guardada sin cobrar queda <strong>«Por confirmar»</strong>. Se termina en <strong>«Completar venta»</strong>, en cuatro pasos.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Ventas»</strong>, tocá el filtro <strong>«Por confirmar»</strong>.</li>
+    <li>Tocá <strong>«Ver»</strong> en la venta.</li>
+    <li>Tocá <strong>«Completar venta»</strong>. Si no aparece, la venta ya no se puede cambiar o te falta el turno de caja.</li>
+    <li>La venta abre en el primer paso que falta: <strong>«Productos y cliente»</strong>, <strong>«Forma de pago»</strong>, <strong>«Entrega»</strong> o el último. Completalo y tocá <strong>«Continuar»</strong>. Con <strong>«Volver»</strong> o tocando un paso de arriba vas a otro.</li>
+    <li>En el último paso revisás todo. Tocá <strong>«Cambiar»</strong> en lo que quieras corregir. Si querés factura, dejá tildado <strong>«Facturar ahora»</strong>.</li>
+    <li>Terminá con uno de los botones de abajo:
+        <ul class="lp-pasos lp-pasos--puntos">
+            <li><strong>«Confirmar y cobrar»</strong>: cobra la venta en tu caja. Aparece si tenés permiso para cobrar, tu turno abierto y la venta autorizada.</li>
+            <li><strong>«Guardar sin confirmar»</strong>: guarda los cambios y la venta sigue «Por confirmar».</li>
+            <li><strong>«Guardar cambios»</strong>: lo ves en lugar de los dos anteriores si no podés cobrar. La cobra otra persona.</li>
+        </ul>
+    </li>
+</ol>
+
+<p class="lp-nota"><strong>«Salir sin guardar»</strong>, arriba, vuelve al detalle sin guardar nada. <strong>«Imprimir borrador»</strong> imprime la venta como está, sin guardarla.</p>
+
+<p class="lp-nota">El descuento que tenía la venta se conserva hasta que alguien con permiso para descuentos lo cambie.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Se abre <strong>«Cambiaron los precios de esta venta»</strong>: desde que se guardó cambió un precio. Tocá <strong>«Aceptar los importes nuevos»</strong> para seguir con los de hoy o <strong>«No guardar todavía»</strong> para revisarlos.</li>
+    <li>«Falta autorizar esta venta. Después se puede cobrar.»: alguien con permiso tiene que autorizarla. Mientras, podés guardarla.</li>
+    <li>«Para cobrar, primero abrí tu caja.»: abrí tu turno de caja y volvé.</li>
+    <li>Aparece <strong>«Recargar la venta»</strong>: otra persona la cambió al mismo tiempo. Tocalo y repetí tus cambios.</li>
+</ul>
