@@ -140,6 +140,8 @@ public class AyudaCatalogoTests
     [InlineData("Views/ConfiguracionMoneda/_AyudaMoneda.cshtml", "moneda", "ConfiguracionMoneda", "Index")]
     [InlineData("Views/Proveedor/_AyudaProveedores.cshtml", "proveedores", "Proveedor", "Details")]
     [InlineData("Views/OrdenCompra/_AyudaOrdenCompra.cshtml", "proveedores", "OrdenCompra", "Details")]
+    [InlineData("Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml", "proveedores", "CuentaPorPagar", "Index")]
+    [InlineData("Views/Tesoreria/_AyudaTesoreria.cshtml", "proveedores", "Tesoreria", "Index")]
     [InlineData("Views/Catalogo/_AyudaInventario.cshtml", "inventario", "Catalogo", "Index")]
     [InlineData("Views/Seguridad/_AyudaSeguridad.cshtml", "seguridad", "Seguridad", "Index")]
     [InlineData("Views/Caja/_AyudaCaja.cshtml", "caja", "Caja", "Index")]

@@ -47,7 +47,7 @@
 
     <section class="card-erp-panel" aria-label="Listado de órdenes de compra">
         <div class="erp-listado__barra">
-            <form asp-action="Index" method="get" data-listado="ordenes-resultados" class="erp-listado__buscar" role="search">
+            <form data-ayuda-ancla="compras-buscar" asp-action="Index" method="get" data-listado="ordenes-resultados" class="erp-listado__buscar" role="search">
                 @if (filtro.Vista != VistaOrdenesCompra.Todas)
                 {
                     <input type="hidden" name="Vista" value="@filtro.Vista" />
@@ -121,7 +121,7 @@
             @* En la ficha del proveedor, «Nueva orden» ya está en su encabezado. *@
             @if (permCrearOC && !enContexto)
             {
-                <a asp-action="Create" class="btn-erp-primary erp-listado__nueva">
+                <a data-ayuda-ancla="compras-nueva" asp-action="Create" class="btn-erp-primary erp-listado__nueva">
                     <span class="material-symbols-outlined" aria-hidden="true">add</span>
                     Nueva orden
                 </a>

@@ -174,7 +174,7 @@
             }
             @if (Model.Detalles.Any())
             {
-                <div class="oc-ficha__tabla" role="region" aria-label="Tabla de productos de la orden" tabindex="0">
+                <div data-ayuda-ancla="compras-recibo-ahora" class="oc-ficha__tabla" role="region" aria-label="Tabla de productos de la orden" tabindex="0">
                     <table class="erp-tabla oc-ficha__lista" data-erp-cards>
                         <thead>
                             <tr>
@@ -308,7 +308,7 @@
     {
         @* La barra de la recepción es lo último de la pantalla, fija al pie mientras se recibe (erp-barra-accion). *@
         <section id="recepcion-panel" class="erp-barra-accion oc-recepcion" data-total-pendiente="@totalPendientes" aria-labelledby="oc-recepcion-titulo" data-oc-recibo>
-            <div class="oc-recepcion__resumen">
+            <div data-ayuda-ancla="compras-recepcion-resumen" class="oc-recepcion__resumen">
                 <h3 id="oc-recepcion-titulo" class="oc-recepcion__titulo">Recibir mercadería</h3>
                 <dl class="oc-recepcion__cuenta">
                     <div><dt>Unidades que recibís</dt><dd id="lbl-ingresar">0</dd></div>

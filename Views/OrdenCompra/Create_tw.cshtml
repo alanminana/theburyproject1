@@ -119,7 +119,7 @@
 
         <div class="oc-alta__cuerpo">
             <div class="oc-alta__principal">
-                <section class="erp-seccion" aria-labelledby="oc-alta-proveedor-titulo">
+                <section data-ayuda-ancla="compras-proveedor" class="erp-seccion" aria-labelledby="oc-alta-proveedor-titulo">
                     <h2 id="oc-alta-proveedor-titulo" class="erp-seccion__titulo">Proveedor y fechas</h2>
                     <div class="erp-campos">
                         @if (nombreFijo != null)
@@ -166,7 +166,7 @@
                         @if (!esEdicion)
                         {
                             @* D3: nace en Borrador; con la casilla, Enviada. El campo oculto va después: sin la casilla manda Borrador. *@
-                            <div class="erp-campo erp-campo--ancho">
+                            <div data-ayuda-ancla="compras-enviada" class="erp-campo erp-campo--ancho">
                                 <label class="erp-opcion">
                                     <input type="checkbox" id="oc-ya-enviada" name="Estado" value="@EstadoOrdenCompra.Enviada"
                                            checked="@(Model!.Estado == EstadoOrdenCompra.Enviada)" aria-describedby="oc-ya-enviada-ayuda" />
@@ -197,7 +197,7 @@
                             <span class="material-symbols-outlined" aria-hidden="true">close</span>
                         </button>
                     </div>
-                    <div class="oc-alta__agregar">
+                    <div data-ayuda-ancla="compras-agregar" class="oc-alta__agregar">
                         <div class="erp-campo oc-alta__buscar">
                             <label for="inp-buscar-producto">Buscar producto</label>
                             <div class="oc-alta__combo">
@@ -248,7 +248,7 @@
                 </section>
             </div>
 
-            <section class="erp-seccion oc-alta__total" aria-labelledby="oc-alta-total-titulo">
+            <section data-ayuda-ancla="compras-total" class="erp-seccion oc-alta__total" aria-labelledby="oc-alta-total-titulo">
                 <h2 id="oc-alta-total-titulo" class="erp-seccion__titulo">Total</h2>
                 <p class="erp-campo__ayuda">Los precios ya incluyen IVA; el IVA se muestra aparte y no se suma al total.</p>
                 <dl class="erp-datos erp-datos--renglones">
@@ -275,7 +275,7 @@
             </section>
         </div>
 
-        <div class="erp-barra-accion oc-alta__barra">
+        <div data-ayuda-ancla="compras-guardar" class="erp-barra-accion oc-alta__barra">
             <p class="oc-alta__barra-texto">@(esEdicion ? "Los cambios se guardan en esta orden." : "Revisá el proveedor y los productos antes de guardar.")</p>
             <div class="erp-barra-accion__botones">
                 <a asp-action="@(esEdicion ? "Details" : "Index")" asp-route-id="@(esEdicion ? Model!.Id : (int?)null)" class="btn-erp-ghost">Cancelar</a>
