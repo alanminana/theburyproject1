@@ -288,8 +288,9 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("venta-completar"), "Completar venta", "Tocá «Completar venta».", AccionPaso.Tocar, Pantalla: VentaDetails),
                     new(Ancla("venta-pasos"), "Forma de pago", "Tocá «Forma de pago» en los pasos de arriba.", AccionPaso.Tocar, Pantalla: VentaEdit),
                     new("#select-tipo-pago", "¿Cómo paga?", "Elegí «Crédito personal».", AccionPaso.Completar, Pantalla: VentaEdit),
-                    new("#btn-elegir-cuotas", "Elegir las cuotas",
-                        "Tocá «Elegir las cuotas»: la venta se guarda y aparecen la «Cantidad de cuotas», el «Anticipo» y la «Primera fecha de vencimiento». Después tocás «Guardar las cuotas» y «Generar contrato de venta». El recorrido termina acá: seguís vos.",
+                    // El bloque y no el botón: en una venta hecha desde el cotizador con crédito, las cuotas ya están y «Elegir las cuotas» no aparece.
+                    new("#panel-configuracion-credito", "Las cuotas",
+                        "Si ves «Elegir las cuotas», tocalo: la venta se guarda y aparecen la «Cantidad de cuotas», el «Anticipo» y la «Primera fecha de vencimiento». Si ya están, completalas acá. Después tocás «Guardar las cuotas» y «Generar contrato de venta». El recorrido termina acá: seguís vos.",
                         Pantalla: VentaEdit)
                 ],
                 PermisosTarea: [CreditosConfigurar]),
