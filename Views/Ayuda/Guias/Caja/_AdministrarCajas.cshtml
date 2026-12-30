@@ -1,0 +1,47 @@
+@* Guía «Crear, cambiar o dar de baja una caja» (CatalogoAyuda: caja-administrar). Única fuente del texto. Describe la sección «Tus cajas» de
+   Views/Caja/Index_tw.cshtml (filtros, «Nueva caja», «Crear primera caja», el lápiz deshabilitado con turno abierto, «Eliminar», «Reactivar» y
+   «Eliminar permanentemente» de las archivadas), Views/Caja/_CreateModal_tw.cshtml y _EditModal_tw.cshtml (panel lateral; «Usuarios
+   habilitados» solo en la edición), wwwroot/js/caja-index.js, CajaController.Create/Edit/Delete (caja.create / caja.update / caja.delete) y
+   CajaService (código único; no se desactiva ni se elimina una caja abierta; eliminar la oculta para siempre: IsDeleted, sin forma de
+   recuperarla en pantalla; sus turnos y cierres no se borran). No usa importes. *@
+<p class="lp-lead">Cada caja es un puesto donde se cobra. Quien administra las cajas las crea, elige quién puede usarlas y las archiva cuando dejan de usarse.</p>
+
+<h3>Crear una caja</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Cajas»</strong>, tocá <strong>«Nueva caja»</strong>. Si todavía no hay ninguna, el botón es <strong>«Crear primera caja»</strong>.</li>
+    <li>Completá el <strong>«Código»</strong>, por ejemplo CAJA-01, y el <strong>«Nombre»</strong>. El código no puede repetirse ni llevar tildes.</li>
+    <li>Si querés, completá <strong>«Sucursal»</strong>, <strong>«Ubicación»</strong> y <strong>«Descripción»</strong>.</li>
+    <li>Dejá encendido <strong>«Caja activa»</strong> para poder abrirla.</li>
+    <li>Tocá <strong>«Crear caja»</strong>. Crearla no abre ningún turno.</li>
+</ol>
+
+<h3>Elegir quién usa la caja</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Tus cajas»</strong>, tocá <strong>«Editar»</strong> (el lápiz) en la fila de la caja. Mientras la caja tiene un turno abierto, en la lista de la computadora el lápiz se ve apagado: cambiala cuando esté cerrada.</li>
+    <li>En <strong>«Usuarios habilitados»</strong>, marcá a las personas que pueden abrir y operar esta caja. Solo aparecen las que tienen el rol Cajero o Vendedor.</li>
+    <li>Si hace falta, cambiá también los datos de la caja.</li>
+    <li>Tocá <strong>«Guardar cambios»</strong>.</li>
+</ol>
+<p class="lp-nota">Sin nadie marcado, solo un administrador puede operar la caja. Una caja recién creada no tiene a nadie marcado.</p>
+
+<h3>Dejar de usar una caja</h3>
+<ol class="lp-pasos">
+    <li>Tocá <strong>«Editar»</strong> en su fila, apagá <strong>«Caja activa»</strong> y tocá <strong>«Guardar cambios»</strong>.</li>
+    <li>La caja pasa al filtro <strong>«Archivadas»</strong>. Ya no se puede abrir, pero su historial queda.</li>
+    <li>Para volver a usarla, en <strong>«Archivadas»</strong> tocá <strong>«Reactivar»</strong>. Se abre la edición: encendé <strong>«Caja activa»</strong> y tocá <strong>«Guardar cambios»</strong>.</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Eliminar una caja no se puede deshacer desde la pantalla.</strong> <strong>«Eliminar»</strong> (el tacho) y <strong>«Eliminar permanentemente»</strong> la sacan de la lista para siempre; sus cierres anteriores no se borran. Si la caja tuvo movimientos, archivala en lugar de eliminarla.</span>
+</p>
+
+<p class="lp-nota">Crear, cambiar y eliminar cajas son permisos distintos. Puede pasar que veas un botón y que el ERP no te deje terminar: pedí el permiso que falta a quien administra los usuarios.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«Ya existe una caja con el código '…'»: ese código ya está usado. Elegí otro.</li>
+    <li>«No se puede desactivar una caja que está abierta» o «No se puede eliminar una caja que está abierta»: primero hay que cerrar su turno.</li>
+    <li>«La caja fue modificada por otro usuario. Recargá los datos e intentá nuevamente.»: alguien la cambió al mismo tiempo. Recargá la página y repetí el cambio.</li>
+    <li>«No hay usuarios con rol Cajero o Vendedor.»: todavía no hay personas con esos roles. Se asignan en Seguridad.</li>
+</ul>

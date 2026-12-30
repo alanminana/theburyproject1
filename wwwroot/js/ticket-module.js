@@ -341,7 +341,8 @@
     });
 
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') {
+        // Durante un recorrido de ayuda (erp-recorrido.js), Esc cierra el recorrido y deja la ventana abierta con lo escrito.
+        if (event.key === 'Escape' && !document.documentElement.hasAttribute('data-erp-recorrido')) {
             closeStatusModal();
         }
     });

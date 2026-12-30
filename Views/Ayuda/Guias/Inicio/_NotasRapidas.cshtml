@@ -1,0 +1,42 @@
+@* Guía «Anotar algo para no olvidarte (notas rápidas)» (CatalogoAyuda: notas-rapidas). Única fuente del texto. Es una guía general: no
+   pide permisos y la ve cualquier usuario con sesión. Describe el botón del encabezado de _Layout (#btn-open-notas, title «Notas rápidas»),
+   el panel Views/Shared/_NotasRapidasPanel.cshtml, la tarjeta del Inicio (Dashboard/Index, data-dashboard-notes) y su contenido común
+   Views/Shared/_NotasRapidasContenido.cshtml con wwwroot/js/notas-rapidas.js: «Nota» o «Checklist», Enter guarda y Shift+Enter cambia de
+   renglón, ítems con casilla, plegar con el título, contador de ítems sin tildar, y los tres botones de borrar sin confirmación
+   (L81, L94, L116). No hay forma de corregir una nota (la API PUT no tiene pantalla). Límites y mensajes de
+   Controllers/NotaRapidaApiController.cs: 200 notas, 100 ítems por checklist, 1000 caracteres por nota y 500 por ítem. Cada usuario ve
+   solo las suyas. No usa importes. *@
+<p class="lp-lead">Las notas rápidas son tu anotador personal: nadie más las ve. Las tenés en todas las pantallas y también en el Inicio. Pueden ser una nota suelta o una lista para ir tildando.</p>
+
+<h3>Escribir una nota</h3>
+<ol class="lp-pasos">
+    <li>Tocá <strong>«Notas rápidas»</strong> (el ícono de la lista con tildes), arriba a la derecha. En el Inicio también está la tarjeta <strong>«Notas rápidas»</strong>.</li>
+    <li>Dejá elegido <strong>«Nota»</strong>.</li>
+    <li>Escribí y apretá Enter. Abajo aparece «Guardada». Para pasar de renglón sin guardar, apretá Shift y Enter a la vez.</li>
+</ol>
+
+<h3>Hacer una lista para tildar</h3>
+<ol class="lp-pasos">
+    <li>Tocá <strong>«Checklist»</strong>.</li>
+    <li>Escribí el título de la lista y apretá Enter.</li>
+    <li>Debajo del título, escribí la primera tarea y apretá Enter, o tocá <strong>«Agregar ítem»</strong> (el signo más). Repetilo con cada tarea.</li>
+    <li>Cuando termines una, tildá su casilla. Al lado del título ves cuántas hiciste, por ejemplo 2/5.</li>
+    <li>Tocá el título para plegar o desplegar la lista.</li>
+</ol>
+<p class="lp-nota">El número sobre el ícono de arriba cuenta las tareas sin tildar de todas tus listas.</p>
+
+<h3>Borrar</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>«Eliminar nota»</strong> (la X) borra una nota.</li>
+    <li><strong>«Eliminar ítem»</strong> (la X al lado de una tarea) borra solo esa tarea.</li>
+    <li><strong>«Eliminar checklist»</strong> (el tacho, al lado del título) borra la lista entera.</li>
+</ul>
+<p class="lp-aviso"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span>Se borran en el momento, sin preguntar, y no se pueden recuperar.</span></p>
+<p class="lp-nota">Las notas no se pueden corregir. Si te equivocaste, borrala y escribila de nuevo.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«Llegaste al máximo de 200 notas. Eliminá alguna para agregar otra.»: borrá las que ya no uses.</li>
+    <li>«Un checklist admite hasta 100 ítems.»: empezá otra lista.</li>
+    <li>«El texto supera los '…' caracteres.»: acortalo. Una nota admite hasta 1.000 caracteres y una tarea, hasta 500.</li>
+</ul>

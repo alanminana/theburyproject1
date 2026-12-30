@@ -1,0 +1,47 @@
+@* Guía «Dólares billete en el turno» (CatalogoAyuda: caja-dolares-billete). Única fuente del texto. Describe
+   Views/Shared/Components/CajaDolares/Default.cshtml y ViewComponents/CajaDolaresViewComponent.cs (la parte «Dólares billete» del turno),
+   Views/CajaDolares/RegistrarMovimiento_tw.cshtml, Trasladar_tw.cshtml y Recibir_tw.cshtml, Controllers/CajaDolaresController.cs (todo pide
+   caja.movements + caja.dolares, salvo Descartar, que pide solo caja.movements) y Services/Moneda/CajaDolares.cs (egreso y traslado no
+   superan los dólares disponibles; anular solo quien envió o un supervisor, antes de que lo reciban; un cobro pendiente bloquea el cierre).
+   Descartar, recibir y anular un traslado no se deshacen. No usa importes. *@
+<p class="lp-lead">Los dólares billete se llevan aparte de los pesos. En el turno tienen su propia parte, <strong>«Dólares billete»</strong>, con lo que debería haber en dólares.</p>
+
+<p class="lp-nota">Los botones de dólares los ve solo quien tiene el permiso para operar dólares billete, y con el turno abierto.</p>
+
+<h3>Registrar un movimiento en dólares</h3>
+<ol class="lp-pasos">
+    <li>En el turno, en <strong>«Dólares billete»</strong>, tocá <strong>«Movimiento en dólares»</strong>.</li>
+    <li>Elegí <strong>«Ingreso»</strong> o <strong>«Egreso»</strong> y el <strong>«Concepto»</strong>. Un depósito solo puede ser ingreso; una extracción o un gasto, solo egreso.</li>
+    <li>Escribí el <strong>«Importe»</strong> en dólares y la <strong>«Descripción»</strong>. La referencia es opcional.</li>
+    <li>Tocá <strong>«Registrar»</strong>. No cambia la caja en pesos.</li>
+</ol>
+
+<h3>Pasar dólares a otra caja</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Dólares billete»</strong>, tocá <strong>«Trasladar a otra caja»</strong>.</li>
+    <li>Elegí la <strong>«Caja destino»</strong>, escribí los <strong>«Dólares a trasladar»</strong> y el <strong>«Motivo»</strong>.</li>
+    <li>Tocá <strong>«Enviar traslado»</strong>. Los dólares salen de tu caja y quedan en tránsito.</li>
+    <li>En el turno de la otra caja aparecen en <strong>«Dólares en tránsito.»</strong>. Quien atiende esa caja toca <strong>«Recibir»</strong> y entran a esa caja. Para recibirlos, esa caja tiene que tener un turno abierto.</li>
+</ol>
+<p>Mientras nadie los reciba, quien los envió o un administrador puede anular el traslado: escribe el <strong>«Motivo para anular»</strong> y toca <strong>«Anular y reintegrar»</strong>. Los dólares vuelven a la caja de origen.</p>
+
+<h3>Cobros en dólares sin completar</h3>
+<p>Si en una venta o una cuota se declaró un cobro en dólares billete y todavía no se registraron los dólares, el turno muestra <strong>«Cobros en dólares sin completar.»</strong>. <strong>La caja no se puede cerrar</strong> hasta resolverlo:</p>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Si el cliente pagó en dólares: tocá la operación de la lista, escribí los <strong>«Dólares recibidos»</strong> y tocá <strong>«Recibir dólares»</strong>.</li>
+    <li>Si al final pagó en pesos: escribí el motivo y tocá <strong>«Se cobró en pesos: descartar»</strong>. Lo que faltaba queda cobrado en pesos. Está en la pantalla de la operación y, para quien no opera dólares billete, en la misma lista del turno.</li>
+</ul>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Recibir, anular un traslado y descartar un cobro no se deshacen.</strong> Revisá el importe y la operación antes de tocar el botón.</span>
+</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«El egreso (US$ …) supera los dólares disponibles en la caja (US$ …).» o «El traslado (US$ …) supera los dólares disponibles en la caja (US$ …).»: en la caja no hay tantos dólares.</li>
+    <li>«El traslado ya fue recibido por la caja destino: no se puede anular.»: la otra caja ya los recibió. Si hay que devolverlos, se hace un traslado nuevo al revés.</li>
+    <li>«Solo quien envió el traslado o un supervisor puede anularlo.»: pedíselo a quien lo envió o a un administrador.</li>
+    <li>«La caja de origen no tiene un turno abierto para recibir el reintegro: abrila, o que la caja destino reciba el traslado.»: para anular, la caja que lo envió tiene que tener un turno abierto.</li>
+    <li>«Este cobro en dólares ya se resolvió.»: otra persona ya lo registró o lo descartó.</li>
+</ul>

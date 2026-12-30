@@ -1,0 +1,38 @@
+@* Guía «Cerrar la caja con el arqueo» (CatalogoAyuda: caja-cerrar). Única fuente del texto. Describe Views/Caja/Cerrar_tw.cshtml,
+   Views/Caja/_ConteoDenominaciones.cshtml («Usar como efectivo contado» copia el total y el desglose), wwwroot/js/caja-cerrar.js (diferencia en
+   vivo, justificaciones obligatorias con diferencia y segunda confirmación siempre, con el título genérico de wwwroot/js/shared-ui.js:225,241),
+   CajaController.Cerrar (POST; mensajes de éxito y de diferencia; va a DetallesCierre) y CajaService.CerrarCajaAsync (justificación en pesos y en
+   dólares, cobros en dólares pendientes que bloquean, Services/Moneda/CajaDolares.cs:148-150). El cierre es irreversible. No usa importes. *@
+<p class="lp-lead">Cerrar la caja es contar el efectivo, compararlo con lo que el ERP espera y dar por terminado el turno. <strong>No se puede deshacer.</strong></p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Cajas»</strong>, en la tarjeta de tu caja abierta, tocá <strong>«Cerrar caja»</strong>. También está en el turno.</li>
+    <li>Arriba ves <strong>«Caja física esperada»</strong>: el efectivo que debería haber según el ERP.</li>
+    <li>Contá el efectivo y escribí el total en <strong>«Efectivo real contado»</strong>. Si preferís contar billete por billete, abrí <strong>«Contar por denominación»</strong>, cargá cuántos billetes hay de cada uno y tocá <strong>«Usar como efectivo contado»</strong>: pasa el total y el detalle de billetes al cierre.</li>
+    <li>Al lado aparece el resultado: <strong>«Exacto»</strong>, <strong>«Sobrante»</strong> o <strong>«Faltante»</strong>. Si hay diferencia, aparece <strong>«Justificación de la diferencia»</strong>: explicá de dónde viene. Sin eso no se puede cerrar.</li>
+    <li>Si el turno tuvo dólares billete, contalos y escribilos en <strong>«Dólares contados»</strong>. Si no coinciden, justificalo en <strong>«Justificación de la diferencia en dólares»</strong>.</li>
+    <li>Si querés, completá <strong>«Detalle del arqueo»</strong> y <strong>«Observaciones del cierre»</strong>, por ejemplo con una novedad para quien abra después.</li>
+    <li>Revisá todo y tocá <strong>«Cerrar caja»</strong>, abajo. El ERP pregunta otra vez y muestra la diferencia, o lo contado si no hay diferencia. Tocá <strong>«Confirmar»</strong> solo si está bien; si no, <strong>«Cancelar»</strong> y corregí.</li>
+    <li>Se abre el cierre. Arriba aparece «Caja cerrada exitosamente sin diferencias» o, si hubo diferencia, «Caja cerrada con diferencia de $….».</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>El cierre es irreversible.</strong> Después no se pueden agregar ni corregir movimientos de ese turno, ni cambiar lo contado. Para volver a vender hay que abrir un turno nuevo.</span>
+</p>
+
+<h3>Antes de cerrar</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Si en el turno quedó un cobro en dólares billete sin completar, la caja no se cierra. Resolvelo antes en el turno, en la parte <strong>«Dólares billete»</strong>.</li>
+    <li>Si el turno no tuvo dólares pero encontrás billetes, abrí <strong>«¿Hay dólares billete en la caja?»</strong> y cargalos en <strong>«Dólares encontrados»</strong>. Quedan como sobrante en dólares y hay que justificarlo.</li>
+    <li>Los cheques recibidos no son efectivo: no se cuentan en el arqueo.</li>
+</ul>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«Ingresá el efectivo contado para poder cerrar la caja.»: falta el total contado.</li>
+    <li>«Justificá la diferencia en pesos para cerrar la caja.» o «Justificá la diferencia en dólares para cerrar la caja.»: lo contado no coincide y falta explicar por qué.</li>
+    <li>«Ingresá los dólares contados para poder cerrar la caja.»: el turno tuvo dólares billete y falta contarlos.</li>
+    <li>«Hay cobros en dólares billete sin completar: ….»: hay que registrar los dólares recibidos o, si se cobró en pesos, descartar ese cobro en dólares con un motivo.</li>
+    <li>«El turno ya está cerrado.»: otra persona lo cerró antes, o ya lo habías cerrado.</li>
+</ul>

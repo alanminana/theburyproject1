@@ -1,0 +1,29 @@
+@* Guía «Ver tus avisos (la campana)» (CatalogoAyuda: notificaciones). Única fuente del texto. Describe la campana del encabezado de
+   _Layout (#btn-open-notificaciones, title «Notificaciones», solo con notificaciones.view), su panel #notificacionesPanel y
+   wwwroot/js/notificaciones.js: los 20 avisos más nuevos (?limite=20), el contador (hasta 99+), tocar un aviso lo marca leído (con
+   notificaciones.update) y abre su pantalla si tiene una, «Marcar todas como leídas» (update) y «Eliminar» por aviso (notificaciones.delete,
+   sin confirmación). La lista se actualiza sola (hub SignalR). Quién recibe avisos hoy: CajaService (apertura, cierre y cierre con
+   diferencia, a SuperAdmin, Administrador y Gerente), DolarCotizacionService y ConversionMonetariaService (dólar) y MercadoLibreModoService.
+   Controllers/NotificacionController.cs (solo API). No usa importes. *@
+<p class="lp-lead">La campana, arriba a la derecha, junta los avisos que el ERP te manda a vos. Por ahora avisa sobre la caja (cuando se abre, cuando se cierra y cuando cierra con diferencia), sobre el dólar y sobre Mercado Libre, y los reciben quienes administran o supervisan. Si tu rol no recibe ninguno, la campana queda vacía.</p>
+
+<h3>Ver tus avisos</h3>
+<ol class="lp-pasos">
+    <li>Tocá <strong>«Notificaciones»</strong> (la campana). El número de la campana dice cuántos avisos no leíste.</li>
+    <li>Se abre la lista con tus 20 avisos más nuevos. Los que no leíste tienen un punto al costado y el título más marcado.</li>
+    <li>Tocá un aviso para marcarlo como leído. Si el aviso es de una pantalla, por ejemplo el cierre de una caja, te lleva ahí.</li>
+    <li>Para marcar todos juntos, tocá <strong>«Marcar todas como leídas»</strong>. El número de la campana desaparece.</li>
+</ol>
+<p class="lp-nota">No hace falta recargar la página: cuando llega un aviso nuevo, la campana lo suma sola.</p>
+
+<h3>Sacar un aviso de la lista</h3>
+<p>Tocá <strong>«Eliminar»</strong> al lado del aviso.</p>
+<p class="lp-aviso"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span>El aviso se borra en el momento, sin preguntar, y no se puede recuperar.</span></p>
+<p class="lp-nota">Marcar como leído y eliminar dependen de tu rol. Si no ves <strong>«Marcar todas como leídas»</strong> o <strong>«Eliminar»</strong>, tu rol solo puede mirar los avisos.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«No se pudieron cargar las notificaciones. Probá de nuevo en unos instantes.»: cerrá la lista y abrila de nuevo en un rato.</li>
+    <li>«No se pudo eliminar la notificación. Recargá e intentá de nuevo.» o «No se pudieron marcar como leídas.»: recargá la página y probá otra vez.</li>
+    <li>Un aviso te lleva a «403 — Acceso Denegado»: es de una pantalla que tu rol no puede abrir. Avisale a quien administra los usuarios.</li>
+</ul>

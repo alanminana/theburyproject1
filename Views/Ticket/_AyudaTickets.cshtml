@@ -1,0 +1,6 @@
+@* Ayuda «¿Cómo funciona?» de los tickets (lista y detalle): las guías de reportes del centro de ayuda que el usuario puede ver. *@
+<partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-tickets", "¿Cómo funcionan los tickets?",
+    [new("tickets-reportar", "Reportar"),
+     new("tickets-seguir", "Seguir"),
+     new("tickets-resolver", "Resolver"),
+     new("tickets-eliminar", "Eliminar")]))" />

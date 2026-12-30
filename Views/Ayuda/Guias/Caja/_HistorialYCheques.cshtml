@@ -1,0 +1,28 @@
+@* Guía «Consultar cierres anteriores y cheques recibidos» (CatalogoAyuda: caja-historial-cheques). Única fuente del texto. Describe
+   Views/Caja/Historial_tw.cshtml (indicadores, «Filtros» plegable, tabla y «Ver detalle»; en el celular toda la tarjeta es el enlace),
+   Views/Caja/DetallesCierre_tw.cshtml (solo lectura, «Imprimir», mismas tarjetas y pestañas del turno), Views/Caja/Cheques_tw.cshtml (informativo,
+   sin filtros ni acciones) y CajaController.Historial / Cheques (quien no es administrador ve solo las cajas en las que está habilitado).
+   Solo consulta. No usa importes. *@
+<p class="lp-lead">Cada cierre queda guardado y se puede volver a mirar o imprimir. Los cheques recibidos tienen su propia lista.</p>
+
+<h3>Ver un cierre anterior</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Cajas»</strong>, tocá <strong>«Historial de cierres»</strong>.</li>
+    <li>Para buscar uno en particular, tocá <strong>«Filtros»</strong>, elegí la <strong>«Caja»</strong> y las fechas <strong>«Desde»</strong> y <strong>«Hasta»</strong>, y tocá <strong>«Filtrar»</strong>. <strong>«Limpiar»</strong> vuelve a mostrar todo.</li>
+    <li>En la fila del cierre, tocá <strong>«Ver detalle»</strong>. En el celular, tocá la tarjeta del cierre.</li>
+    <li>El cierre muestra lo esperado, lo contado y la diferencia, con las mismas pestañas del turno. Para tenerlo en papel, tocá <strong>«Imprimir»</strong>.</li>
+</ol>
+<p class="lp-nota">Arriba del historial están los totales del período: <strong>«Cierres del período»</strong>, <strong>«Exactitud»</strong> (qué parte de los cierres no tuvo diferencia), <strong>«Sobrantes»</strong> y <strong>«Faltantes»</strong>. Abajo, los cierres con más sobrante y con más faltante.</p>
+<p class="lp-nota">Un cierre no se puede cambiar: es de solo lectura.</p>
+
+<h3>Ver los cheques recibidos</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Cajas»</strong>, tocá <strong>«Cheques recibidos»</strong>.</li>
+    <li>La lista está ordenada por vencimiento. Arriba se ve el <strong>«Total en cheques»</strong> y cuántos están <strong>«Por vencer / vencidos»</strong>.</li>
+</ol>
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Esta lista es solo informativa.</strong> Los cheques no entran al efectivo de la caja, y el ERP no registra si se depositaron, se acreditaron o se rechazaron. Ese seguimiento se lleva aparte.</span>
+</p>
+
+<p class="lp-nota">Si no sos administrador, ves solo los cierres y los cheques de las cajas en las que estás habilitado.</p>

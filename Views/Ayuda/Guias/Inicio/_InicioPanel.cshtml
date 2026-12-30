@@ -1,0 +1,52 @@
+@* Guía «Consultar el Inicio» (CatalogoAyuda: inicio-panel). Única fuente del texto. Describe Views/Dashboard/Index.cshtml
+   (DashboardController, dashboard.view): la línea de estado (data-dashboard-status), «Accesos rápidos» (cada acceso con su permiso),
+   los cuatro números del mes (los de cuotas y cobranza con creditos.view, el de ventas con ventas.view), la tarjeta del dólar
+   (DolarCotizacion/Default), «Cuotas por cobrar» (creditos.view; cinco filas de un tope de 20, «Registrar pago» con
+   cobranzas.payinstallment), «Alertas de stock» (seis productos activos con stock igual o menor al mínimo; «Ver alertas» con
+   stock.viewalerts y «Reponer» con ordenescompra.create, que abre OrdenCompra/Create con el producto y 3 × mínimo − stock, al menos 1),
+   «Productos destacados», «Notas rápidas» y «Actividad reciente». Umbral de «Stock crítico»: 30 % del mínimo (DashboardService,
+   FactorStockCritico). Se vuelve al Inicio con el logo del menú (_Layout, Home/Index redirige a Dashboard/Index). No usa importes. *@
+<p class="lp-lead">El Inicio es la primera pantalla que ves al entrar. Junta lo pendiente del día: cuotas vencidas, productos por reponer y lo último que pasó. Cada parte aparece solo si tu rol la puede ver.</p>
+
+<h3>Llegar al Inicio</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Al entrar al ERP, el sistema te lleva al Inicio. En el encabezado figura como <strong>«Dashboard»</strong>.</li>
+    <li>Para volver desde cualquier pantalla, tocá el logo, arriba de todo en el menú de la izquierda. En el teléfono, abrí primero el menú con el botón de las tres rayas.</li>
+</ul>
+
+<h3>Qué muestra</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Arriba, una línea dice cuántas cuotas vencieron y cuántos productos hay que reponer. Tocá cualquiera de los dos para bajar a su lista. Si no hay nada pendiente, dice <strong>«Todo al día»</strong>.</li>
+    <li><strong>«Accesos rápidos»</strong>: botones para ir directo a lo que más se usa, como <strong>«Nueva Venta»</strong> o <strong>«Caja»</strong>. <strong>«Catálogo»</strong> abre Inventario.</li>
+    <li>Cuatro números: <strong>«Monto vencido»</strong>, <strong>«Ventas del mes»</strong>, <strong>«Cobranza del mes»</strong> y <strong>«Stock bajo»</strong>. Tocá uno para ver el detalle.</li>
+    <li><strong>«Créditos en dólares»</strong>: aparece solo si hay créditos en dólares. Muestra en dólares el saldo, lo vencido y cómo se viene cobrando.</li>
+    <li><strong>«Cotización del dólar»</strong>: el oficial y el blue del día. El ERP usa el oficial. El blue es solo para mirar.</li>
+    <li><strong>«Cuotas por cobrar»</strong>: la pestaña <strong>«Vencidas»</strong> muestra las atrasadas, y <strong>«Próximas»</strong>, las que vencen en los próximos 7 días. Se ven las cinco primeras. Para ver todas, tocá <strong>«Ver créditos»</strong>.</li>
+    <li><strong>«Alertas de stock»</strong>: los productos que llegaron al stock mínimo o bajaron de él. Se ven seis.</li>
+    <li><strong>«Productos destacados»</strong>: los que alguien marcó con la estrella en Inventario. <strong>«Ver catálogo»</strong> abre Inventario.</li>
+    <li><strong>«Notas rápidas»</strong>: tu anotador personal. Son las mismas notas del ícono de arriba.</li>
+    <li><strong>«Actividad reciente»</strong>: las últimas ventas, los clientes nuevos y los productos que se quedaron con poco stock.</li>
+</ul>
+<p class="lp-nota"><strong>«Ventas del mes»</strong> ya descuenta las devoluciones. <strong>«Cobranza del mes»</strong> es lo que se aplicó a cuotas, sin punitorios ni recargos: el dinero que entró figura en Caja.</p>
+
+<h3>Cobrar una cuota vencida</h3>
+<ol class="lp-pasos">
+    <li>En <strong>«Cuotas por cobrar»</strong>, dejá elegida la pestaña <strong>«Vencidas»</strong>.</li>
+    <li>En la fila de la cuota, tocá <strong>«Registrar pago»</strong> (el ícono del billete). Se abre el cobro de esa cuota.</li>
+</ol>
+<p class="lp-nota">Si tu rol no cobra cuotas, en su lugar aparece <strong>«Ver crédito»</strong> (el ojo), que abre el crédito sin cobrar nada.</p>
+
+<h3>Reponer un producto</h3>
+<p>En <strong>«Alertas de stock»</strong>, el estado de cada producto dice cuánto apura: <strong>«Agotado»</strong> si no queda nada, <strong>«Stock crítico»</strong> si queda el 30 % del mínimo o menos, y <strong>«Reponer pronto»</strong> en los demás casos.</p>
+<ol class="lp-pasos">
+    <li>En la fila del producto, tocá <strong>«Reponer»</strong>. Se abre una orden de compra nueva con ese producto ya cargado. La cantidad sugerida alcanza para llegar a tres veces el stock mínimo.</li>
+    <li>Elegí el proveedor y revisá la cantidad y el precio.</li>
+    <li>Tocá <strong>«Guardar orden»</strong>. Para lo que sigue, mirá la guía Hacer una orden de compra y seguirla.</li>
+</ol>
+<p class="lp-nota"><strong>«Reponer»</strong> aparece si podés crear órdenes de compra. <strong>«Ver alertas»</strong> abre la lista completa de alertas, si podés verlas.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«No pudimos cargar el panel»: tocá <strong>«Reintentar»</strong>. Si sigue igual, avisale a quien administra el sistema.</li>
+    <li>No ves una parte que ve un compañero: tu rol no tiene ese permiso. Pedíselo a quien administra los usuarios.</li>
+</ul>

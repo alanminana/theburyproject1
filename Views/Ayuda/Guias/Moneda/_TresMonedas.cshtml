@@ -1,4 +1,4 @@
-@* Guía «Las tres monedas de una operación» (CatalogoAyuda: tres-monedas). Única fuente del texto. Describe
+@* Guía «Las monedas de una operación» (CatalogoAyuda: tres-monedas; la clave se conserva para no romper enlaces). Única fuente del texto. Describe
    docs/dolarizacion/fase-4-8-multimoneda.md y permisos-y-configuracion.md. El simulador llama a ConversionPrecios por /Ayuda/Simular/Conversion
    con datos que escribe el usuario: no lee ni guarda nada. Pactar en dólares solo se menciona si su criterio fiscal (VP-05) está habilitado. *@
 @using TheBuryProject.Services.Moneda
@@ -6,14 +6,13 @@
 @{
     var ventasEnDolares = CriteriosDolares.MotivoCriterioPendiente(CriterioPendienteDolares.FacturacionDeVentasEnDolares) is null;
 }
-<p class="lp-lead">Cada operación tiene <strong>tres monedas que no se mezclan</strong>. Cambiar una nunca cambia las otras ni ningún importe guardado.</p>
+<p class="lp-lead">Cada operación tiene <strong>dos monedas que no se mezclan</strong>: la que se pactó y la que se cobró. Cambiar una nunca cambia la otra ni ningún importe guardado. En algunas pantallas ves además el equivalente en dólares, solo de referencia.</p>
 
 <div class="lp-scroll">
     <table class="lp-tabla">
-        <caption class="sr-only">Las tres monedas</caption>
+        <caption class="sr-only">Las monedas de una operación</caption>
         <thead><tr><th scope="col">Moneda</th><th scope="col">Qué es</th><th scope="col">Quién la elige</th></tr></thead>
         <tbody>
-            <tr><th scope="row"><strong>En la que ves</strong></th><td>Cómo ves los importes en pantalla: en pesos o su equivalente en dólares.</td><td>Cada usuario, con el selector del encabezado.</td></tr>
             <tr><th scope="row"><strong>De la operación</strong></th><td>En qué moneda se pactó la venta o el crédito. En la venta figura como «Moneda de la venta». No cambia después de confirmar.</td><td>La operación, al crearse.</td></tr>
             <tr><th scope="row"><strong>Cobrada</strong></th><td>Qué entró o salió de la caja: pesos, dólares billete o las dos cosas. En la venta figura como «Moneda de cobro».</td><td>El cobro o el pago.</td></tr>
         </tbody>

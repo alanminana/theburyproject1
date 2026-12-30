@@ -1,0 +1,43 @@
+@* Guía «Resolver un ticket» (CatalogoAyuda: tickets-resolver). Única fuente del texto. Describe la acción «Marcar resuelto» de la fila
+   (Views/Ticket/Index_tw.cshtml, foreach de L309-324, solo con tickets.resolve) y del detalle (Details_tw.cshtml), la ventana
+   #ticketStatusModal de Views/Ticket/_TicketActionModals.cshtml (estado ya elegido por wwwroot/js/ticket-module.js, «Descripción»
+   obligatoria para resolver), el formulario «Registrar resolución» del panel (wwwroot/js/ticket-panel.js, solo en curso) y la barra de
+   selección (data-ticket-bulk-status). TicketController.CambiarEstado exige tickets.resolve para Resuelto; TicketService solo deja
+   resolver desde En curso y guarda la resolución, quién y cuándo. «Reabrir» vuelve a En curso y conserva la resolución anterior.
+   Por defecto solo SuperAdmin y Administrador tienen tickets.resolve (seeder). No usa importes. *@
+<p class="lp-lead">Cuando terminás lo que pedía un ticket, lo marcás como resuelto y escribís qué hiciste. Así quien lo reportó sabe cómo quedó.</p>
+<p class="lp-nota">Solo se resuelve un ticket que está en curso. Si está pendiente, primero tocá <strong>«Marcar en curso»</strong>.</p>
+
+<h3>Desde la lista de tickets</h3>
+<ol class="lp-pasos">
+    <li>Tocá tu nombre, arriba a la derecha, y elegí <strong>«Tickets»</strong>.</li>
+    <li>Abrí la pestaña <strong>«En curso»</strong>.</li>
+    <li>En la fila del ticket, tocá <strong>«Marcar resuelto»</strong> (el círculo con el tilde).</li>
+    <li>En la ventana, <strong>«Nuevo estado»</strong> ya dice <strong>«Resuelto»</strong>.</li>
+    <li>En <strong>«Descripción»</strong>, escribí cómo se resolvió. Es obligatoria.</li>
+    <li>Tocá <strong>«Confirmar cambio»</strong>.</li>
+</ol>
+<p class="lp-nota">En la página del ticket, <strong>«Marcar resuelto»</strong> está arriba y abre la misma ventana.</p>
+
+<h3>Desde el panel</h3>
+<ol class="lp-pasos">
+    <li>Abrí el ticket en el panel: con <strong>«Gestionar»</strong> en la lista, o desde cualquier pantalla con <strong>«Incidentes»</strong>.</li>
+    <li>Abajo, en <strong>«Registrar resolución»</strong>, escribí cómo se resolvió.</li>
+    <li>Tocá <strong>«Confirmar resolución»</strong>.</li>
+</ol>
+
+<h3>Varios a la vez</h3>
+<ol class="lp-pasos">
+    <li>En la pestaña <strong>«En curso»</strong>, tildá la casilla de cada ticket.</li>
+    <li>En la barra que aparece arriba, tocá <strong>«Cambiar estado»</strong>.</li>
+    <li>En <strong>«Nuevo estado»</strong>, elegí <strong>«Resuelto»</strong> y escribí la <strong>«Descripción»</strong>. Se guarda la misma en todos.</li>
+    <li>Tocá <strong>«Confirmar cambio»</strong>.</li>
+</ol>
+<p class="lp-nota">Si después hace falta volver a trabajarlo, <strong>«Reabrir»</strong> lo pone otra vez en curso. La resolución anterior queda a la vista.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«La descripción es obligatoria para marcar tickets como resueltos.» o «Escribí cómo se resolvió el problema.»: escribí qué se hizo y confirmá de nuevo.</li>
+    <li>«El ticket #'…' no puede pasar de '…' a '…'. No se modificó ningún ticket.»: alguno de los elegidos no estaba en curso. Sacale la marca y probá otra vez.</li>
+    <li>«No tenés permiso para resolver tickets.» o no ves <strong>«Marcar resuelto»</strong>: tu rol no puede resolver. Pedíselo a quien administra los usuarios.</li>
+</ul>

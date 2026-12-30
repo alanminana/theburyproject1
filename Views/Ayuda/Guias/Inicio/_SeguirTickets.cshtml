@@ -1,0 +1,59 @@
+@* Guía «Seguir un reporte» (CatalogoAyuda: tickets-seguir). Única fuente del texto. Describe el panel «Incidentes» de _Layout
+   (Views/Shared/_TicketPanel.cshtml con wwwroot/js/ticket-panel.js), la pantalla Ticket/Index (Views/Ticket/Index_tw.cshtml: pestañas por
+   estado, filtros GET, acciones de fila) y Ticket/Details (Details_tw.cshtml). Todo pide tickets.view (TicketController y
+   TicketApiController, clase); la lista muestra los tickets de todos (TicketService.ListarAsync). Cambiar de estado pide
+   tickets.changestatus (Resuelto, tickets.resolve: guía tickets-resolver); las transiciones son las de TicketUiHelper/TicketService. En
+   el panel el cambio es inmediato; en la lista y el detalle pasa por la ventana de Views/Ticket/_TicketActionModals.cshtml, cuya
+   «Descripción» solo se guarda al resolver (TicketService.CambiarEstadoMasivoAsync). La lista de tareas y los adjuntos del panel piden
+   tickets.update y solo se editan con el ticket pendiente o en curso. El ERP no avisa los cambios de estado (TicketService no notifica).
+   En la computadora los botones de fila son solo íconos (wwwroot/css/ticket-module.css:156-162). No usa importes. *@
+<p class="lp-lead">Cada reporte queda como un ticket, con un número y un estado. Podés ver los tickets de todos, no solo los tuyos.</p>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li><strong>«Pendiente»</strong>: todavía nadie lo tomó.</li>
+    <li><strong>«En Curso»</strong>: alguien lo está viendo.</li>
+    <li><strong>«Resuelto»</strong>: ya se arregló. El ticket dice cómo.</li>
+    <li><strong>«Cancelado»</strong>: se decidió no hacerlo.</li>
+</ul>
+<p class="lp-nota">El ERP no te avisa cuando cambia el estado de tu reporte. Entrá a mirarlo cada tanto.</p>
+
+<h3>Desde cualquier pantalla: el panel</h3>
+<ol class="lp-pasos">
+    <li>Tocá <strong>«Incidentes»</strong> (el portapapeles), arriba a la derecha. Se abre un panel a la derecha con los tickets.</li>
+    <li>Para encontrar uno, escribí en el buscador o elegí un estado o un tipo, y tocá <strong>«Filtrar»</strong>.</li>
+    <li>Tocá un ticket para ver todo: la descripción, quién lo reportó, la resolución, la lista de tareas y los archivos.</li>
+    <li>Para volver a la lista, tocá <strong>«Volver al listado»</strong> (la flecha). Para cerrar el panel, <strong>«Cerrar panel»</strong> (la X).</li>
+</ol>
+<p class="lp-nota">Al final de la lista, <strong>«Cargar más»</strong> trae los siguientes.</p>
+
+<h3>La pantalla de tickets</h3>
+<ol class="lp-pasos">
+    <li>Tocá tu nombre, arriba a la derecha, y elegí <strong>«Tickets»</strong>.</li>
+    <li>Las pestañas muestran los tickets por estado: <strong>«Todos»</strong>, <strong>«Pendientes»</strong>, <strong>«En curso»</strong>, <strong>«Resueltos»</strong> y <strong>«Cancelados»</strong>. Cada una dice cuántos hay. A la derecha, otro enlace muestra los creados en los últimos 7 días.</li>
+    <li>Para buscar, completá <strong>«Buscar»</strong> (busca en el título y la descripción), <strong>«Tipo»</strong>, <strong>«Módulo»</strong> o las fechas <strong>«Creado desde»</strong> y <strong>«Creado hasta»</strong>, y tocá <strong>«Filtrar»</strong>. <strong>«Limpiar»</strong> saca los filtros.</li>
+    <li>En la fila del ticket, <strong>«Ver detalle»</strong> (el cuadrado con la flecha) abre su página, y <strong>«Gestionar»</strong> (la lupa) lo abre en el panel.</li>
+</ol>
+<p class="lp-nota">En la computadora, los botones de la fila son solo íconos: apoyá el mouse encima para ver el nombre. En el celular se ve el texto.</p>
+
+<h3>Cambiar el estado</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>Si está pendiente, podés tocar <strong>«Marcar en curso»</strong> o <strong>«Cancelar»</strong>.</li>
+    <li>Si está en curso, <strong>«Cancelar»</strong>. Para resolverlo, mirá la guía Resolver un ticket.</li>
+    <li>Si está resuelto o cancelado, <strong>«Reabrir»</strong> lo vuelve a poner en marcha.</li>
+</ul>
+<p>En la lista y en la página del ticket se abre una ventana: revisá el <strong>«Nuevo estado»</strong> y tocá <strong>«Confirmar cambio»</strong>. Lo que escribas en <strong>«Descripción»</strong> solo se guarda cuando el ticket pasa a resuelto.</p>
+<p class="lp-aviso"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span>En el panel, el cambio de estado se hace apenas tocás el botón, sin ventana para confirmar.</span></p>
+
+<h3>Tareas y archivos del ticket</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>En el panel, debajo de <strong>«Checklist»</strong>, escribí una tarea en «Nuevo ítem...» y apretá Enter. Tildala cuando esté hecha.</li>
+    <li>Debajo de <strong>«Adjuntos»</strong>, <strong>«Subir archivo»</strong> suma una captura o un documento. Tocá el nombre de un archivo para descargarlo.</li>
+    <li>Solo se pueden cambiar mientras el ticket está pendiente o en curso.</li>
+</ul>
+<p class="lp-nota">Cambiar el estado, las tareas y los archivos depende de tu rol. Si no ves esos botones, tu rol solo puede mirar los tickets.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«No se encontraron tickets con esos filtros.»: tocá <strong>«Limpiar»</strong> y buscá de nuevo.</li>
+    <li>«No tenés permiso para cambiar el estado de tickets.»: tu rol solo puede mirar. Pedíselo a quien administra los usuarios.</li>
+    <li>«El ticket #'…' no puede pasar de '…' a '…'. No se modificó ningún ticket.»: alguien cambió el ticket mientras lo mirabas. Recargá la página y fijate en qué estado quedó.</li>
+</ul>

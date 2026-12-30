@@ -56,7 +56,7 @@
                     <select asp-for="Concepto" id="select-concepto" data-initial-value="@((int)Model.Concepto)" class="field" required></select>
                     <span asp-validation-for="Concepto" class="text-rose-500 text-xs"></span>
                 </div>
-                <div>
+                <div data-ayuda-ancla="caja-movimiento-monto">
                     <label asp-for="Monto" class="label">Monto <span class="req">*</span></label>
                     <div class="field-money">
                         <span class="cur">$</span>
@@ -74,12 +74,12 @@
                 </div>
             </div>
 
-            <div style="margin-top:1rem">
+            <div style="margin-top:1rem" data-ayuda-ancla="caja-movimiento-referencia">
                 <label asp-for="Referencia" class="label">Referencia <span class="muted-2 font-normal">(comprobante, recibo, factura)</span></label>
                 <input asp-for="Referencia" type="text" placeholder="Ej. FAC-A-0099 / REC-222" class="field" />
             </div>
 
-            <div style="margin-top:1rem">
+            <div style="margin-top:1rem" data-ayuda-ancla="caja-movimiento-descripcion">
                 <label asp-for="Descripcion" class="label">Descripción <span class="req">*</span></label>
                 <textarea asp-for="Descripcion" rows="2" required placeholder="Detalle del movimiento para la trazabilidad del turno." class="field"></textarea>
                 <span asp-validation-for="Descripcion" class="text-rose-500 text-xs"></span>
@@ -131,6 +131,8 @@
         </aside>
     </div>
 </div>
+
+<partial name="_AyudaCaja" />
 
 @section Styles {
     <partial name="_CajaModuleStyles" />

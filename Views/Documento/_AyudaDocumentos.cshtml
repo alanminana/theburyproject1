@@ -1,0 +1,5 @@
+@* Ayuda «¿Cómo funciona?» de Documentos: las guías de Documentos del centro de ayuda que el usuario puede ver. *@
+<partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-documentos", "¿Cómo funcionan los documentos?",
+    [new("documentos-buscar-reimprimir", "Buscar y reimprimir"),
+     new("documentos-imprimir-firmar", "Imprimir y firmar"),
+     new("documentos-regenerar-cancelar", "Regenerar o cancelar")]))" />

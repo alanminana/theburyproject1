@@ -1,0 +1,32 @@
+@* Guía «Registrar un ingreso o un egreso de la caja» (CatalogoAyuda: caja-registrar-movimiento). Única fuente del texto. Describe
+   Views/Caja/RegistrarMovimiento_tw.cshtml, wwwroot/js/caja-registrar-movimiento.js (conceptos por tipo, igual que
+   Helpers/ConceptosMovimientoCajaManual.cs; el botón cambia a «Registrar ingreso» / «Registrar egreso»), CajaController.RegistrarMovimiento
+   (GET y POST; un turno vencido manda al detalle) y CajaService.RegistrarMovimientoAsync (un egreso mayor al efectivo solo lo registra un
+   supervisor de caja). Las entradas son «Movimiento» de la tarjeta en Caja/Index y «Nuevo movimiento» en Caja/DetallesApertura.
+   No hay forma de borrar ni corregir un movimiento desde la pantalla. No usa importes. *@
+<p class="lp-lead">Un movimiento es plata que entra o sale de la caja fuera de una venta o un cobro, por ejemplo un gasto, una extracción o un depósito en el banco.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Cajas»</strong>, en la tarjeta de tu caja abierta, tocá <strong>«Movimiento»</strong>. Desde el turno, el botón es <strong>«Nuevo movimiento»</strong>.</li>
+    <li>En <strong>«Tipo de movimiento»</strong>, tocá <strong>«Ingreso»</strong> si entra plata o <strong>«Egreso»</strong> si sale.</li>
+    <li>Elegí el <strong>«Concepto»</strong>. La lista cambia según el tipo: por ejemplo, un gasto o una extracción son egresos.</li>
+    <li>Escribí el <strong>«Monto»</strong>.</li>
+    <li>Si hay un comprobante, anotá su número en <strong>«Referencia»</strong>.</li>
+    <li>En <strong>«Descripción»</strong>, contá qué fue y por qué. Es obligatoria: sirve después para entender el cierre.</li>
+    <li>Tocá el botón de abajo, que dice «Registrar ingreso» o «Registrar egreso» según el tipo. Volvés al turno, con el aviso «Movimiento registrado exitosamente».</li>
+</ol>
+
+<p class="lp-aviso">
+    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+    <span><strong>Un movimiento registrado no se borra ni se edita.</strong> Si te equivocaste, no se corrige desde la pantalla: dejalo explicado al cerrar la caja, en la justificación o en las observaciones del cierre.</span>
+</p>
+
+<p class="lp-nota">Las ventas y los cobros de cuotas entran solos a la caja cuando se cobran. No los cargues también como movimiento: quedarían dos veces.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«El egreso ($…) supera el efectivo disponible en la caja ($…). Solo un supervisor de caja puede registrarlo.»: en la caja no hay tanto efectivo. Revisá el monto o pedíselo a un administrador.</li>
+    <li>«El turno ya está cerrado: no admite nuevos movimientos.»: el turno se cerró. Para registrar algo hay que abrir un turno nuevo.</li>
+    <li>Te lleva al turno y no a la pantalla del movimiento: el turno quedó abierto desde el día anterior. Primero hay que cerrarlo.</li>
+    <li>«No estás habilitado para operar esta caja. Pedí al administrador que te asigne a ella.»: no figurás entre los usuarios habilitados de esa caja.</li>
+</ul>

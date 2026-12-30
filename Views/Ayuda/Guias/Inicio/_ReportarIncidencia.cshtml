@@ -1,0 +1,32 @@
+@* Guía «Avisar un problema o pedir una mejora» (CatalogoAyuda: tickets-reportar). Única fuente del texto. Describe la ventana
+   Views/Shared/_TicketModal.cshtml con wwwroot/js/ticket-modal.js y sus dos entradas: el botón flotante de _Layout (data-open-ticket-modal,
+   title «Reportar una incidencia o mejora», solo con tickets.create; oculto hasta 1400 px de ancho por wwwroot/css/layout.css:479-483 y
+   apartado cuando tapa una acción) y «Nuevo» del panel «Incidentes» (Views/Shared/_TicketPanel.cshtml, #tp-nuevo-btn; el panel pide
+   tickets.view). Crear exige tickets.view y tickets.create (TicketApiController, clase y acción). Campos obligatorios Título (200), Tipo
+   (TipoTicket) y Descripción (4000); hasta 5 adjuntos de 10 MB con las extensiones del accept. El script guarda la pantalla de origen y su
+   dirección (y la ventana abierta, si la hay: no se nombra porque no está comprobado que los botones se alcancen con otra ventana encima). Cerrar con «Cancelar», la X, Esc o el fondo no guarda nada y la ventana se vacía al
+   abrirla otra vez. «Eliminación» y «Fusión» no se explican: no hay en el código qué significan. No usa importes. *@
+<p class="lp-lead">Si algo no funciona, un texto está mal o se te ocurre una mejora, mandá un reporte. Queda como un ticket para que alguien lo revise.</p>
+<p class="lp-nota">Mandalo desde la pantalla donde viste el problema: el reporte guarda en qué pantalla estabas, y eso ayuda a encontrarlo.</p>
+
+<h3>Mandar un reporte</h3>
+<ol class="lp-pasos">
+    <li>Tocá <strong>«Incidentes»</strong> (el portapapeles), arriba a la derecha, y después <strong>«Nuevo»</strong>. En una pantalla bien ancha también está <strong>«Reportar una incidencia o mejora»</strong>, el botón redondo del bichito, abajo a la derecha.</li>
+    <li>En <strong>«Título»</strong>, escribí en pocas palabras qué pasa.</li>
+    <li>En <strong>«Tipo»</strong>, elegí <strong>«Error Funcional»</strong> si algo no anda, <strong>«Error de Texto»</strong> si una palabra o un texto está mal, o <strong>«Mejora»</strong> o <strong>«Nueva Funcionalidad»</strong> si es un pedido. Si dudás, elegí <strong>«Otro»</strong>.</li>
+    <li>En <strong>«Descripción»</strong>, contá qué hiciste, qué pasó y qué esperabas que pasara.</li>
+    <li>Si ayuda, sumá una captura de pantalla u otro archivo con <strong>«Agregar archivos»</strong>. Podés sumar hasta 5, de 10 MB cada uno: imágenes, PDF, Word, Excel, texto o ZIP.</li>
+    <li>Tocá <strong>«Enviar reporte»</strong>. Si salió bien, aparece «Incidencia reportada correctamente. ¡Gracias!».</li>
+</ol>
+<p class="lp-aviso"><span class="material-symbols-outlined" aria-hidden="true">warning</span><span>Si cerrás la ventana antes de enviar, con <strong>«Cancelar»</strong>, con la X, con Esc o tocando afuera, lo que escribiste se pierde. Ese <strong>«Cancelar»</strong> solo cierra la ventana: no cancela ningún ticket.</span></p>
+<p class="lp-nota">Para ver qué pasó con tu reporte, mirá la guía Seguir un reporte.</p>
+
+<h3>Si algo no sale</h3>
+<ul class="lp-pasos lp-pasos--puntos">
+    <li>«El título es obligatorio.», «Seleccioná un tipo de incidencia.» o «La descripción es obligatoria.»: completá lo que falta.</li>
+    <li>«Máximo 5 archivos por ticket.»: sacá alguno con la X que tiene al lado.</li>
+    <li>«"…" tiene un formato no permitido.» o «"…" supera el límite de 10 MB.»: ese archivo no se puede adjuntar. Probá con una captura en imagen o con un PDF más liviano.</li>
+    <li>«Ticket creado. No se pudieron subir: …»: el reporte se guardó, pero sin esos archivos. Agregalos después desde el ticket, si tu rol puede.</li>
+    <li>«No se pudo enviar el reporte. Intentá de nuevo.»: esperá un momento y volvé a tocar <strong>«Enviar reporte»</strong>.</li>
+    <li>No ves <strong>«Incidentes»</strong> ni el botón del bichito: tu rol no puede reportar. Pedíselo a quien administra los usuarios.</li>
+</ul>

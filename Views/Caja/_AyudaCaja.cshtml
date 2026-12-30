@@ -1,0 +1,11 @@
+@* Ayuda «¿Cómo funciona?» de Cajas (todas sus pantallas): las guías de Cajas del centro de ayuda que el usuario puede ver.
+   Con más de cuatro, el diálogo muestra la lista «¿Qué querés hacer?» agrupada por tema. *@
+<partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-caja", "¿Cómo funciona la caja?",
+    [new("caja-abrir", "Abrir la caja", "El turno"),
+     new("caja-registrar-movimiento", "Registrar un ingreso o un egreso", "El turno"),
+     new("caja-seguir-turno", "Seguir el turno", "El turno"),
+     new("caja-cerrar", "Cerrar la caja", "El turno"),
+     new("caja-turno-vencido", "Un turno que quedó abierto de ayer", "El turno"),
+     new("caja-dolares-billete", "Dólares billete", "El turno"),
+     new("caja-administrar", "Crear, cambiar o dar de baja una caja", "Cajas y consultas"),
+     new("caja-historial-cheques", "Cierres anteriores y cheques", "Cajas y consultas")]))" />

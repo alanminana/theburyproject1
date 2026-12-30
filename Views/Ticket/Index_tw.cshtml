@@ -60,7 +60,7 @@
             <a href="@TabUrl(EstadoTicket.Pendiente, null)" class="tk-tab" aria-current="@(Model.Filtro.Estado == EstadoTicket.Pendiente ? "page" : null)">
                 Pendientes <span class="tk-tab-count @(Model.Pendientes > 0 ? "tk-tab-count--warn" : "")">@Model.Pendientes</span>
             </a>
-            <a href="@TabUrl(EstadoTicket.EnCurso, null)" class="tk-tab" aria-current="@(Model.Filtro.Estado == EstadoTicket.EnCurso ? "page" : null)">
+            <a href="@TabUrl(EstadoTicket.EnCurso, null)" class="tk-tab" data-ayuda-ancla="tickets-en-curso" aria-current="@(Model.Filtro.Estado == EstadoTicket.EnCurso ? "page" : null)">
                 En curso <span class="tk-tab-count">@Model.EnCurso</span>
             </a>
             <a href="@TabUrl(EstadoTicket.Resuelto, null)" class="tk-tab" aria-current="@(Model.Filtro.Estado == EstadoTicket.Resuelto ? "page" : null)">
@@ -418,6 +418,8 @@
         <partial name="_TicketActionModals" />
     }
 </div>
+
+<partial name="_AyudaTickets" />
 
 @section Scripts {
     <script src="~/js/horizontal-scroll-affordance.js" asp-append-version="true"></script>

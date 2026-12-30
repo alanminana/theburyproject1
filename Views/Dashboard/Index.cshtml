@@ -105,7 +105,7 @@
         <!-- Accesos rápidos: primera acción de mostrador. En una columna (mobile/tablet) van arriba, no al final. -->
         @if (accesosRapidos.Count > 0)
         {
-            <div class="dashboard-area-accesos">
+            <div class="dashboard-area-accesos" data-ayuda-ancla="inicio-accesos">
                 <section class="card-erp-panel p-4">
                     <div class="dashboard-acceso-head mb-3 flex items-center gap-2">
                         <span class="material-symbols-outlined text-slate-400 text-[18px]" aria-hidden="true">bolt</span>
@@ -132,7 +132,7 @@
                      En cero ambas quedan neutras. Cada tarjeta navega a la sección que la detalla. -->
                 @if (!cargaFallida)
                 {
-                <div class="dashboard-kpis grid gap-4">
+                <div class="dashboard-kpis grid gap-4" data-ayuda-ancla="inicio-indicadores">
                     @if (puedeVerCreditos)
                     {
                     <a href="#cuotas-por-cobrar" class="@(cuotasVencidasTotal > 0 ? "card-erp-metric card-erp-metric-danger dashboard-kpi-alert" : "card-erp-metric") dashboard-kpi-link">
@@ -635,7 +635,7 @@
                         </section>
 
                         <!-- Actividad reciente -->
-                        <section class="card-erp-panel p-4">
+                        <section class="card-erp-panel p-4" data-ayuda-ancla="inicio-actividad">
                             <div class="dash-rail-head dash-tone-violet mb-3 flex items-center gap-2 pb-3">
                                 <span class="dash-chip dash-chip--sm" aria-hidden="true"><span class="material-symbols-outlined">monitoring</span></span>
                                 <h2 class="text-xs font-bold uppercase tracking-wide text-slate-300">Actividad reciente</h2>

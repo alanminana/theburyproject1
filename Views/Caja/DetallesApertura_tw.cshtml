@@ -38,7 +38,7 @@
                 }
             </p>
         </div>
-        <div class="head-actions cc-noprint">
+        <div class="head-actions cc-noprint" data-ayuda-ancla="caja-turno-acciones">
             <button type="button" data-caja-print class="btn btn-ghost">
                 <span class="material-symbols-outlined">print</span>Imprimir
             </button>
@@ -85,6 +85,8 @@
         Responsable: @Model.Responsable · Turno abierto el @Model.FechaApertura.ToString("dd/MM/yyyy HH:mm") · Impreso @Reloj.AhoraComercial.ToString("dd/MM/yyyy HH:mm")
     </div>
 </div>
+
+<partial name="_AyudaCaja" />
 
 @section Styles {
     <partial name="_CajaModuleStyles" />

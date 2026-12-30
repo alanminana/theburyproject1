@@ -27,16 +27,16 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 - [x] Corregir E-1, E-2 y E-3, y E-4, que salió en la QA
 - [x] Skill `/manual-usuario` e integración en `AGENTS.md` y `CLAUDE.md` (commit 45c58a18)
 - [x] QA en 390, 768, 1366 y 1920, también la guía de baja. Sin verificar: lector de pantalla real
-- [ ] Push, PR y CI del piloto (commits locales 45c58a18, 694bd519 y 95bb2e95)
+- [x] Push, PR y CI del piloto: PR #475, 18 de 18 checks sobre 4c6cec01, fusionada en `main` (1c2ec000) el 2026-12-29; instancia de pruebas pasada a `main`
 - [ ] Evaluación del propietario
 
 **Etapa 3: resto de los módulos** (orden de `cobertura.md`; Usuarios y Seguridad es la Etapa 2)
 - [ ] Para empezar
-- [ ] Inicio y elementos de todas las pantallas
+- [x] Inicio y elementos de todas las pantallas (tanda 1, `task/manual-tanda3`; queda propuesto el recorrido de «Avisar un problema»)
 - [ ] Ventas
 - [ ] Clientes
-- [ ] Cajas
-- [ ] Documentos
+- [x] Cajas (tanda 1)
+- [x] Documentos (tanda 1; queda propuesto el recorrido de imprimir y firmar)
 - [ ] Inventario
 - [ ] Proveedores
 - [ ] Reportes
@@ -186,3 +186,26 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
   - Push, PR y CI del piloto.
   - Lector de pantalla real.
   - Evaluación del propietario.
+
+## 2026-12-29 — Etapa 3, tanda 1: Cajas, Documentos y el Inicio
+
+- **Qué se hizo.** Rama `task/manual-tanda3`, desde el piloto.
+  - Cajas (`Helpers/Ayuda/Modulos/AyudaCaja.cs`): 8 guías (`Views/Ayuda/Guias/Caja/`) y 4 recorridos de tarea: `caja-abrir`, `caja-registrar-movimiento`, `caja-seguir-turno` y `caja-cerrar`. Todos empiezan en `Caja/Index`, porque las otras páginas necesitan saber de qué caja o turno se trata. El del cierre acompaña hasta «Cerrar caja» y no lo toca. Diálogo `Views/Caja/_AyudaCaja.cshtml`, en lista, en las 8 páginas de Caja.
+  - Documentos (`AyudaDocumentos.cs`): 3 guías y el diálogo de `Documento/Index`. Sin recorrido: imprimir y firmar empieza en una operación concreta.
+  - Inicio, avisos y reportes (`AyudaTablero.cs`): 7 guías; el recorrido de pantalla `inicio-panel` y el de tarea `tickets-resolver`, que termina antes de «Confirmar cambio». Notas rápidas va en «Para empezar»: no pide permisos. Diálogo `Views/Ticket/_AyudaTickets.cshtml` en `Ticket/Index` y `Details`.
+  - Anclas `data-ayuda-ancla` en 10 vistas de Caja, `Dashboard/Index` y `Ticket/Index_tw`; ningún cambio visual.
+  - `ticket-module.js`: Esc durante un recorrido no cierra la ventana de cambio de estado, como en Seguridad.
+  - E-5: la guía de las monedas describía el selector «Ver en», retirado por la PR #473. Corregida: «Las monedas de una operación».
+  - Motor (`erp-recorrido.js`), por la QA:
+    - desde la ayuda, un recorrido empieza más adelante solo si el usuario ya está en esa pestaña. En «Todos», «Marcar resuelto» también se ve y salteaba la presentación y «En curso»;
+    - «N de M» cuenta solo los pasos obligatorios: un paso opcional que falta ya no deja «2 de 7» → «4 de 7».
+- **Redactores.** Dos agentes escribieron los artículos de Cajas y Documentos y los del Inicio. Sus fichas y sus notas de usabilidad están en `etapa3-cajas-documentos-guias.md`, `etapa3-cajas-documentos-notas.md`, `etapa3-comunes-guias.md` y `etapa3-comunes-notas.md`. Una corrección a su relevamiento: `documentos.regeneratesigned` sí se controla en la vista (`Views/Shared/Components/DocumentosOperacion/Default.cshtml:87-90`).
+- **QA en navegador.** Instancia sintética `:5358` (la `:5357` la usa Windows):
+  - los 6 recorridos de punta a punta a 1366, sin guardar ni confirmar nada. Para probar se crearon una caja («QA-AYUDA», para la apertura) y un ticket, que se pasó a «En curso»;
+  - a 390, los pasos que se tocan en Cajas y Tickets, y los diálogos de Cajas y Documentos, sin desborde;
+  - a 320×256, el globo no tapa el botón que hay que tocar;
+  - Esc con el cursor en la descripción del ticket: termina el recorrido y la ventana queda con lo escrito;
+  - consola sin errores ni bloqueos de la política de seguridad.
+- **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests`, `AyudaManualHttpTests` y `AyudaModulosEjemplosTests`, 54 de 54. `ayuda-recorrido-tarea` y `ayuda-buscador-recorrido`, 21 de 21; la prueba nueva de la pestaña falla con el motor anterior.
+- **Sin verificar.** Un turno vencido (la base sintética no tiene ninguno), los artículos de Documentos contra una operación con documentos, y el lector de pantalla real.
+- **Usabilidad nueva.** A 320×256, la X de la ventana «Cambio de estado» de un ticket queda fuera de la pantalla y solo se cierra con Esc (en `etapa3-comunes-notas.md`).
