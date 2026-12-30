@@ -16,6 +16,8 @@ const { defineConfig, devices } = require('playwright/test');
 const sinInternet = require('./playwright.sin-internet.js');
 
 const BASE_URL = process.env.E2E_BASE_URL || 'http://127.0.0.1:5288';
+// Sesión de los recorridos: la de e2e/global-setup.js, u otra guardada aparte para correr con otro usuario a la vez (con --no-deps).
+const SESION = process.env.RECORRIDOS_SESION || 'e2e/.auth/user.json';
 
 module.exports = defineConfig({
     fullyParallel: false,
@@ -47,14 +49,14 @@ module.exports = defineConfig({
             testDir: './e2e-ayuda',
             testMatch: /recorridos\.spec\.js/,
             dependencies: ['setup'],
-            use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 }, storageState: 'e2e/.auth/user.json' },
+            use: { ...devices['Desktop Chrome'], viewport: { width: 1366, height: 768 }, storageState: SESION },
         },
         {
             name: 'recorridos-390',
             testDir: './e2e-ayuda',
             testMatch: /recorridos\.spec\.js/,
             dependencies: ['setup'],
-            use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, storageState: 'e2e/.auth/user.json' },
+            use: { ...devices['Desktop Chrome'], viewport: { width: 390, height: 844 }, storageState: SESION },
         },
     ],
 });
