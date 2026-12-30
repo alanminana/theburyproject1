@@ -295,13 +295,13 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Con clientes inactivos marcados, en la barra aparece «Reactivar». Tocalo y confirmá: vuelven a verse y se les puede vender. El recorrido termina acá: lo confirmás vos.")
                 ],
                 PermisosTarea: [ClientesEditar]),
+            // La barra de marcados aparece con exportar, modificar o dar de baja (uno u otro): sin permisos de tarea, los pone el coordinador.
             new("clientes-marcados-quitar", "Quitar las marcas", Introduccion, ClienteIndex, [ClientesVer], VistasListado,
                 [
                     MarcarCliente,
                     new("[data-cliente-marcados-quitar]", "Quitar marcas",
                         "Si te equivocaste, «Quitar marcas» desmarca a todos. No cambia nada de los clientes. El recorrido termina acá.")
-                ],
-                PermisosTarea: [ClientesExportar, ClientesEditar, ClientesEliminar]),
+                ]),
             new("clientes-marcados-baja", "Dar de baja los clientes marcados", Introduccion, ClienteIndex, [ClientesVer], VistasListado,
                 [
                     MarcarCliente,
@@ -567,8 +567,7 @@ namespace TheBuryProject.Helpers.Ayuda
                         AccionPaso.Completar, Pantalla: FichaMora)
                 ],
                 PermisosTarea: [MoraGestionar]),
-            // Registrar el pago pide además cobrar cuotas (FichaCliente: puedeGestionar && puedeCobrar); PermisosTarea acepta cualquiera de los
-            // suyos, así que pide el menos común de los dos.
+            // Registrar el pago pide gestionar la mora y cobrar cuotas a la vez (FichaCliente: puedeGestionar && puedeCobrar).
             new("clientes-mora-acuerdo-pago", "Registrar un pago del acuerdo", Introduccion, ClientesMora, [CobranzasMora, MoraVer],
                 VistasFichaMora,
                 [
@@ -578,7 +577,7 @@ namespace TheBuryProject.Helpers.Ayuda
                         "En el acuerdo activo, elegí el «Medio de pago», anotá el «Comprobante» si hay y tocá «Registrar pago». El recorrido termina acá: registrás vos.",
                         AccionPaso.Completar, Pantalla: FichaMora)
                 ],
-                PermisosTarea: [CuotasPagar]),
+                PermisosTarea: [MoraGestionar, CuotasPagar]),
             new("clientes-mora-acuerdo-cancelar", "Cancelar un acuerdo de pago", Introduccion, ClientesMora, [CobranzasMora, MoraVer],
                 VistasFichaMora,
                 [
@@ -635,7 +634,7 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Tocá «Rechazar». El recorrido termina acá: lo rechazás vos.")
                 ],
                 PermisosTarea: [DocsRechazar]),
-            // El botón pide subir y eliminar (el documento anterior se da de baja); PermisosTarea acepta cualquiera, así que pide el de subir.
+            // El botón pide subir y eliminar a la vez (_DocumentoFila: puedeSubirDocs && puedeEliminarDocs): el anterior se da de baja.
             new("clientes-documentos-reemplazar", "Reemplazar un documento", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
                 [
                     new("#filterForm", "Buscá al cliente",
@@ -648,7 +647,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#btn-submit-upload-modal", "Subir",
                         "Tocá el botón de abajo para subirlo. El anterior queda reemplazado y el nuevo, pendiente de verificar. El recorrido termina acá: subís vos.")
                 ],
-                PermisosTarea: [DocsSubir]),
+                PermisosTarea: [DocsSubir, DocsEliminar]),
             new("clientes-documentos-eliminar", "Eliminar un documento", Introduccion, DocIndex, [DocsVer], VistasDocumentos,
                 [
                     new("#filterForm", "Buscá al cliente",
