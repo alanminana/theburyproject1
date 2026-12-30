@@ -121,7 +121,7 @@
                                 <a class="ayuda-resultado" asp-action="Guia" asp-route-clave="@guia.Clave">
                                     <strong class="ayuda-resultado__titulo">@guia.Titulo</strong>
                                     <span class="ayuda-resultado__resumen">@guia.Resumen</span>
-                                    @if (guia.Recorrido is not null)
+                                    @if (guia.TodosLosRecorridos.Count > 0)
                                     {
                                         <span class="ayuda-resultado__marca"><span class="material-symbols-outlined icon-erp-sm" aria-hidden="true">tour</span> Con recorrido</span>
                                     }

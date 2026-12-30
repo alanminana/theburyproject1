@@ -19,7 +19,7 @@
                 <span class="erp-campo__error" id="medios-plan-cuotas-error"></span>
                 <span class="erp-campo__ayuda" id="medios-plan-cuotas-ayuda">1 es un solo pago.</span>
             </div>
-            <fieldset class="medios-sentido" aria-describedby="medios-plan-regla">
+            <fieldset class="medios-sentido" data-ayuda-ancla="configuracion-medios-sentido" aria-describedby="medios-plan-regla">
                 <legend>¿Qué se cobra?</legend>
                 <label class="erp-opcion"><input type="radio" name="sentido" value="recargo" data-medios-sentido /> Recargo</label>
                 <label class="erp-opcion"><input type="radio" name="sentido" value="descuento" data-medios-sentido /> Descuento</label>
@@ -61,7 +61,7 @@
                 </div>
             </details>
         </div>
-        <div class="erp-dialogo__pie">
+        <div class="erp-dialogo__pie" data-ayuda-ancla="configuracion-medios-plan-pie">
             <button type="submit" form="medios-quitar-plan" class="btn-erp-ghost medios-quitar" data-medios-quitar>Quitar</button>
             <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
             <button type="submit" class="btn-erp-primary">Guardar</button>
@@ -93,7 +93,7 @@
             </div>
             <p class="erp-campo__ayuda" data-medios-solo-alta>Después de guardarla, agregale sus cuotas.</p>
         </div>
-        <div class="erp-dialogo__pie">
+        <div class="erp-dialogo__pie" data-ayuda-ancla="configuracion-medios-tarjeta-pie">
             <button type="submit" form="medios-quitar-tarjeta" class="btn-erp-ghost medios-quitar" data-medios-quitar>Quitar</button>
             <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
             <button type="submit" class="btn-erp-primary">Guardar</button>
@@ -144,7 +144,7 @@
                 </label>
             </div>
         </div>
-        <div class="erp-dialogo__pie">
+        <div class="erp-dialogo__pie" data-ayuda-ancla="configuracion-medios-medio-pie">
             <button type="submit" form="medios-quitar-medio" class="btn-erp-ghost medios-quitar" data-medios-quitar>Eliminar</button>
             <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
             <button type="submit" class="btn-erp-primary">Guardar</button>

@@ -15,7 +15,7 @@
 <div class="erp-legible grid gap-4">
     <partial name="_CxpAlertas" />
 
-    <section class="erp-seccion" aria-labelledby="cxp-ec-saldos">
+    <section class="erp-seccion" data-ayuda-ancla="proveedores-ec-saldos" aria-labelledby="cxp-ec-saldos">
         <h2 id="cxp-ec-saldos" class="erp-seccion__titulo">Saldos</h2>
         <div>
             <dl class="erp-datos">
@@ -96,7 +96,7 @@
         </section>
     }
 
-    <section class="erp-seccion" aria-labelledby="cxp-ec-libro">
+    <section class="erp-seccion" data-ayuda-ancla="proveedores-ec-movimientos" aria-labelledby="cxp-ec-libro">
         <h2 id="cxp-ec-libro" class="erp-seccion__titulo">Movimientos</h2>
         @if (cuenta.Movimientos.Any())
         {
@@ -123,7 +123,7 @@
                                     }
                                     else if (m.PagoId.HasValue)
                                     {
-                                        <a asp-action="Pago" asp-route-id="@m.PagoId" class="erp-enlace">@m.Descripcion</a>
+                                        <a asp-action="Pago" asp-route-id="@m.PagoId" class="erp-enlace" data-ayuda-ancla="proveedores-ec-pago">@m.Descripcion</a>
                                     }
                                     else if (m.AnticipoId.HasValue)
                                     {
@@ -174,7 +174,7 @@
                         @foreach (var a in Model.Anticipos)
                         {
                             <tr>
-                                <td><a asp-action="Anticipo" asp-route-id="@a.Id" class="erp-enlace">Anticipo del @CuentaPorPagarUiHelper.Fecha(a.Fecha)</a></td>
+                                <td><a asp-action="Anticipo" asp-route-id="@a.Id" class="erp-enlace" data-ayuda-ancla="proveedores-ec-anticipo">Anticipo del @CuentaPorPagarUiHelper.Fecha(a.Fecha)</a></td>
                                 <td>@a.OrigenFondosNombre</td>
                                 <td class="erp-tabla__num">@CuentaPorPagarUiHelper.Moneda(a.Monto)</td>
                                 <td class="erp-tabla__num font-semibold">@CuentaPorPagarUiHelper.Moneda(a.SaldoSinAplicar)</td>

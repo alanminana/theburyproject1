@@ -858,7 +858,8 @@ document.addEventListener('DOMContentLoaded', function () {
     });
 
     document.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape' && !isPagoMultipleLocked) {
+        // Durante un recorrido de ayuda (erp-recorrido.js), Esc cierra el recorrido y deja el panel abierto.
+        if (event.key === 'Escape' && !isPagoMultipleLocked && !document.documentElement.hasAttribute('data-erp-recorrido')) {
             closeClientePanel();
         }
     });

@@ -52,12 +52,12 @@
         <div class="dolar-acciones">
             @if (activar)
             {
-                <a class="btn-erp-secondary no-underline" asp-controller="ConversionMoneda" asp-action="VistaPrevia"
+                <a data-ayuda-ancla="moneda-activar" class="btn-erp-secondary no-underline" asp-controller="ConversionMoneda" asp-action="VistaPrevia"
                    asp-route-tipo="@TipoConversionMonetaria.Activacion">Pasar los precios a dólares</a>
             }
             @if (actualizar)
             {
-                <a class="btn-erp-primary no-underline" asp-controller="ConversionMoneda" asp-action="VistaPrevia"
+                <a data-ayuda-ancla="moneda-revaluar" class="btn-erp-primary no-underline" asp-controller="ConversionMoneda" asp-action="VistaPrevia"
                    asp-route-tipo="@TipoConversionMonetaria.Revaluacion">Actualizar los precios al dólar de hoy</a>
             }
             @if (verPrecios)
@@ -94,14 +94,14 @@
     <section class="erp-seccion" aria-labelledby="reversion-titulo">
         <div class="dolar-cabeza">
             <h2 id="reversion-titulo" class="erp-seccion__titulo">Dejar de seguir al dólar</h2>
-            <a class="btn-erp-secondary no-underline" asp-controller="ConversionMoneda" asp-action="VistaPrevia"
+            <a data-ayuda-ancla="moneda-revertir" class="btn-erp-secondary no-underline" asp-controller="ConversionMoneda" asp-action="VistaPrevia"
                asp-route-tipo="@TipoConversionMonetaria.Reversion">Volver a precios en pesos</a>
         </div>
         <p>Los precios quedan fijos en pesos. Primero ves cómo quedan y después confirmás.</p>
     </section>
 }
 
-<section class="erp-seccion" aria-labelledby="conversiones-titulo">
+<section data-ayuda-ancla="moneda-conversiones" class="erp-seccion" aria-labelledby="conversiones-titulo">
     <h2 id="conversiones-titulo" class="erp-seccion__titulo">Cambios de precios por el dólar</h2>
     @if (Model.Conversiones.Count == 0)
     {
@@ -130,7 +130,7 @@
                         <td>@conversion.Usuario</td>
                         <td><span class="dolar-motivo">@conversion.Motivo</span></td>
                         <td>
-                            <a class="btn-erp-secondary btn-erp-sm no-underline" asp-controller="ConversionMoneda"
+                            <a data-ayuda-ancla="moneda-ver-importes" class="btn-erp-secondary btn-erp-sm no-underline" asp-controller="ConversionMoneda"
                                asp-action="Detalle" asp-route-id="@conversion.Id">Ver importes<span class="sr-only"> del @DolarHoyUi.FechaHora(conversion.FechaUtc)</span></a>
                         </td>
                     </tr>
@@ -149,7 +149,7 @@
             <h2 id="dolar-aplicacion-titulo" class="erp-dialogo__titulo">Cuando cambia el dólar</h2>
             <div class="erp-dialogo__cuerpo">
                 <input type="hidden" name="rowVersion" value="@(c.RowVersion is { } version ? Convert.ToBase64String(version) : "")" />
-                <fieldset class="dolar-opciones">
+                <fieldset data-ayuda-ancla="moneda-aplicacion-opciones" class="dolar-opciones">
                     <legend>¿Qué pasa con los precios?</legend>
                     <label class="erp-opcion">
                         <input type="radio" name="automatica" value="false" checked="@(!c.RevaluacionAutomatica)" />
@@ -161,7 +161,7 @@
                     </label>
                 </fieldset>
             </div>
-            <div class="erp-dialogo__pie">
+            <div data-ayuda-ancla="moneda-aplicacion-guardar" class="erp-dialogo__pie">
                 <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
                 <button type="submit" class="btn-erp-primary">Guardar</button>
             </div>

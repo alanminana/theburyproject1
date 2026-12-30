@@ -107,7 +107,7 @@
     </form>
 
     <div class="inv-results__bar">
-        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos de alertas">
+        <nav data-ayuda-ancla="inventario-alertas-rapidos" class="erp-filtros-rapidos" aria-label="Filtros rápidos de alertas">
             <a asp-controller="@ctrl" asp-action="Index" asp-all-route-data="RutaRapida(false)" aria-current="@(vistaPendientes ? "true" : null)">
                 Pendientes <span class="erp-filtros-rapidos__cantidad">@Model.TotalPendientes.ToString("N0")</span>
             </a>
@@ -183,7 +183,7 @@
                                              view-data='new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["AlertaAccionesModo"] = "fila" }' />
                                     @if (hayMas)
                                     {
-                                        <button type="button" class="inv-btn inv-btn--ghost inv-btn--sm" popovertarget="alerta-menu-@a.Id"
+                                        <button data-ayuda-ancla="inventario-alerta-mas" type="button" class="inv-btn inv-btn--ghost inv-btn--sm" popovertarget="alerta-menu-@a.Id"
                                                 aria-label="Más acciones para @a.ProductoNombre">
                                             Más
                                             <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
@@ -192,7 +192,7 @@
                                             <p class="erp-menu__titulo">@a.ProductoNombre</p>
                                             @if (puedeComprar && activa)
                                             {
-                                                <a class="erp-menu__item" asp-controller="OrdenCompra" asp-action="Create" asp-route-productoId="@a.ProductoId">
+                                                <a data-ayuda-ancla="inventario-alerta-compra" class="erp-menu__item" asp-controller="OrdenCompra" asp-action="Create" asp-route-productoId="@a.ProductoId">
                                                     <span class="material-symbols-outlined" aria-hidden="true">shopping_cart</span> Generar orden de compra
                                                 </a>
                                             }

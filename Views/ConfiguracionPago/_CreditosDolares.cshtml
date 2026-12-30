@@ -27,7 +27,7 @@
                 </div>
                 <p class="erp-campo__ayuda" data-credito-otros hidden>Hay otros cambios sin guardar en esta pantalla. Guardalos antes: este botón no los incluye.</p>
             </div>
-            <div class="erp-dialogo__pie">
+            <div class="erp-dialogo__pie" data-ayuda-ancla="configuracion-credito-usd-global-pie">
                 <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
                 <button type="submit" class="@(Model.GlobalHabilitado ? "btn-erp-warning" : "btn-erp-primary")">@(Model.GlobalHabilitado ? "Dejar de otorgar" : "Permitir")</button>
             </div>
@@ -51,7 +51,7 @@
                     </div>
                     <p class="erp-campo__ayuda" data-credito-otros hidden>Hay otros cambios sin guardar en esta pantalla. Guardalos antes: este botón no los incluye.</p>
                 </div>
-                <div class="erp-dialogo__pie">
+                <div class="erp-dialogo__pie" data-ayuda-ancla="configuracion-credito-usd-plan-pie">
                     <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
                     <button type="submit" class="@(plan.PermiteDolares ? "btn-erp-warning" : "btn-erp-primary")">@(plan.PermiteDolares ? "Dejar solo en pesos" : "Admitir dólares")</button>
                 </div>
@@ -96,7 +96,7 @@
                     </div>
                     <p class="erp-campo__ayuda" data-credito-otros hidden>Hay otros cambios sin guardar en esta pantalla. Guardalos antes: este botón no los incluye.</p>
                 </div>
-                <div class="erp-dialogo__pie">
+                <div class="erp-dialogo__pie" data-ayuda-ancla="configuracion-credito-usd-condiciones-pie">
                     <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
                     <button type="submit" class="btn-erp-primary">Guardar</button>
                 </div>

@@ -41,7 +41,7 @@
     }
 
     <ol class="cfg-pasos" data-cfg-recalculo>
-        <li class="cfg-paso">
+        <li class="cfg-paso" data-ayuda-ancla="configuracion-puntajes-ver">
             <h2>1. Mirar sin guardar</h2>
             <p>Vuelve a calcular el puntaje de todos los clientes activos y te dice a cuántos les cambiaría. No guarda nada.</p>
             <p>De ese puntaje depende cuánto pueden comprar a crédito.</p>
@@ -51,7 +51,7 @@
                 <button type="submit" class="btn-erp-primary">Ver qué cambiaría</button>
             </form>
         </li>
-        <li class="cfg-paso cfg-paso--escribe">
+        <li class="cfg-paso cfg-paso--escribe" data-ayuda-ancla="configuracion-puntajes-aplicar">
             <h2>2. Guardar los puntajes nuevos</h2>
             <p>Cada cambio queda en el historial del cliente. Los puntajes puestos a mano no cambian.</p>
             <form asp-action="RecalcularScoringGlobal" method="post"

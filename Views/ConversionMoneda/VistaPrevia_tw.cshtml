@@ -46,7 +46,7 @@
         </div>
     }
 
-    <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="resumen-titulo">
+    <section data-ayuda-ancla="moneda-conversion-resumen" class="card-erp-panel p-4 sm:p-5" aria-labelledby="resumen-titulo">
         <h2 id="resumen-titulo" class="text-base font-semibold text-slate-100">Qué se va a hacer</h2>
         <dl class="moneda-resumen">
             <div>
@@ -173,7 +173,7 @@
 
     @if (vista.PuedeEjecutarse)
     {
-        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="confirmar-titulo">
+        <section data-ayuda-ancla="moneda-conversion-confirmar" class="card-erp-panel p-4 sm:p-5" aria-labelledby="confirmar-titulo">
             <h2 id="confirmar-titulo" class="text-base font-semibold text-slate-100">Confirmar</h2>
             <form asp-action="@accion" method="post" class="mt-3 space-y-3" aria-labelledby="confirmar-titulo" data-prevent-double-submit>
                 <input type="hidden" name="Huella" value="@Model.Confirmacion.Huella" />

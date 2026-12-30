@@ -24,7 +24,7 @@
         </div>
         @if (User.TienePermiso("reportes", "export"))
         {
-            <div class="rep-acciones">
+            <div class="rep-acciones" data-ayuda-ancla="reportes-exportar">
                 <a asp-action="ExportarMorosidadExcel" class="btn-erp-secondary btn-sm no-underline">
                     <span class="material-symbols-outlined text-base" aria-hidden="true">download</span>
                     Excel
@@ -50,7 +50,7 @@
 
     @if (Model != null)
     {
-        <div class="rep-kpis">
+        <div class="rep-kpis" data-ayuda-ancla="reportes-morosidad-totales">
             <div class="rep-kpi rep-kpi--peligro">
                 <p class="rep-kpi__rotulo">Deuda vencida total</p>
                 <p class="rep-kpi__valor">$@Model.TotalDeudaVencida.ToString("N2")</p>
@@ -86,7 +86,7 @@
             (Nombre: "30 – 89 días", Importe: Model.DeudaMayor30Dias - Model.DeudaMayor90Dias, Tono: "rep-barra--naranja"),
             (Nombre: "90 días o más", Importe: Model.DeudaMayor90Dias, Tono: "rep-barra--peligro")
         };
-        <section class="card-erp-panel" aria-labelledby="rep-antiguedad-titulo">
+        <section class="card-erp-panel" data-ayuda-ancla="reportes-morosidad-antiguedad" aria-labelledby="rep-antiguedad-titulo">
             <div class="rep-panel__cabecera">
                 <h2 id="rep-antiguedad-titulo"><span class="material-symbols-outlined" aria-hidden="true">schedule</span>Antigüedad de la deuda vencida</h2>
             </div>

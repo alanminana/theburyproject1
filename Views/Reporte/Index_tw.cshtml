@@ -53,6 +53,22 @@
         <p class="rep-aviso rep-aviso--error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span>@TempData["Error"]</p>
     }
 
+    @{
+        async Task Tarjeta((string Controlador, string Accion, string Icono, string Titulo, string Descripcion) r)
+        {
+            <a asp-controller="@r.Controlador" asp-action="@r.Accion"
+               class="card-erp group flex w-full items-start gap-4 hover:border-primary/50 transition-colors no-underline">
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10" aria-hidden="true">
+                    <span class="material-symbols-outlined text-primary text-2xl">@r.Icono</span>
+                </span>
+                <span class="min-w-0 flex-1">
+                    <span class="block font-semibold text-slate-100">@r.Titulo</span>
+                    <span class="mt-1 block text-sm leading-snug text-slate-400">@r.Descripcion</span>
+                </span>
+                <span class="material-symbols-outlined shrink-0 text-xl text-slate-500 group-hover:text-primary transition-colors" aria-hidden="true">arrow_forward</span>
+            </a>
+        }
+    }
     @foreach (var grupo in grupos.Where(g => g.Reportes.Count > 0))
     {
         <section aria-label="Reportes: @grupo.Titulo">
@@ -60,19 +76,16 @@
             <ul class="rep-hub" role="list">
                 @foreach (var r in grupo.Reportes)
                 {
-                    <li>
-                        <a asp-controller="@r.Controlador" asp-action="@r.Accion"
-                           class="card-erp group flex w-full items-start gap-4 hover:border-primary/50 transition-colors no-underline">
-                            <span class="flex size-10 shrink-0 items-center justify-center rounded-lg bg-primary/10" aria-hidden="true">
-                                <span class="material-symbols-outlined text-primary text-2xl">@r.Icono</span>
-                            </span>
-                            <span class="min-w-0 flex-1">
-                                <span class="block font-semibold text-slate-100">@r.Titulo</span>
-                                <span class="mt-1 block text-sm leading-snug text-slate-400">@r.Descripcion</span>
-                            </span>
-                            <span class="material-symbols-outlined shrink-0 text-xl text-slate-500 group-hover:text-primary transition-colors" aria-hidden="true">arrow_forward</span>
-                        </a>
-                    </li>
+                    @* Morosidad no tiene nada que completar antes: su recorrido empieza tocando la tarjeta. El ancla va en el <li> (la prueba de
+                       anclas busca el atributo escrito tal cual) y la tarjeta se escribe una sola vez. *@
+                    if (r.Accion == "Morosidad")
+                    {
+                        <li data-ayuda-ancla="reportes-tarjeta-morosidad">@{ await Tarjeta(r); }</li>
+                    }
+                    else
+                    {
+                        <li>@{ await Tarjeta(r); }</li>
+                    }
                 }
             </ul>
         </section>

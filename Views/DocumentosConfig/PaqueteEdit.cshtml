@@ -27,7 +27,7 @@
         <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
         <input type="hidden" asp-for="Id" />
 
-        <section class="erp-seccion" aria-label="Nombre y estado">
+        <section class="erp-seccion" data-ayuda-ancla="configuracion-doc-paquete-nombre" aria-label="Nombre y estado">
             <div class="erp-campo">
                 <label asp-for="Nombre">Nombre</label>
                 <input asp-for="Nombre" class="input-erp" maxlength="150" required data-cfg-validar aria-describedby="Nombre-error" />
@@ -44,7 +44,7 @@
             </div>
         </section>
 
-        <section class="erp-seccion" aria-labelledby="doc-paquete-titulo">
+        <section class="erp-seccion" data-ayuda-ancla="configuracion-doc-paquete-documentos" aria-labelledby="doc-paquete-titulo">
             <div class="doc-mesa__cabeza">
                 <h2 id="doc-paquete-titulo" class="erp-seccion__titulo">Documentos, en el orden en que se imprimen</h2>
                 @if (puedeVerPdf)

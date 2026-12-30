@@ -255,3 +255,38 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 - **Pruebas.** Las clases de Ayuda, 66 de 66; un filtro amplio de los módulos tocados más `Arquitectura|Contract|Convencion`, 6770 correctas y 0 fallas; el harness `e2e-js` completo, 611 de 611; y contra la instancia, las pruebas E2E de las pantallas tocadas (`cliente-form-validacion`, `cliente-wizard-nuevo`, `cuentas-por-pagar-flujo`, `listas-precios-flujo` y `producto-alta-modal`), 31 de 31.
 - **Sin verificar.** El lector de pantalla real.
 - **Usabilidad nueva.** En las notas de cada tarea (`etapa3-inventario-notas.md`, `etapa3-proveedores-notas.md` y `etapa3-moneda-inicio-notas.md`) y enlazadas desde `usabilidad.md`. Sigue abierto que un recorrido se ofrece aunque el usuario no pueda hacer su primer paso.
+
+## 2026-12-30 — Un recorrido por cada función
+
+- **Qué se pidió.** «Quiero que todas las funciones que se mencionan tengan su guía interactiva»: cada fila de `cobertura.md` con su «Mostrame cómo hacerlo». Las consultas muestran dónde mirar; las tareas irreversibles terminan antes del botón final, sin tocarlo.
+- **Cómo se hizo.** Rama `task/manual-recorridos`, desde `main` (cca6c705). Seis ejecutores en dos rondas, cada uno en su worktree y con su instancia: Ventas; Clientes y Documentos; Inventario y Dólar; Proveedores, Cajas y Reportes; Configuración y Mercado Libre; Para empezar, Inicio, Seguridad e Ingreso. Notas de cada uno en `recorridos-*-notas.md`. La integración y la QA las hizo el coordinador, con agentes en paralelo que cargaron los datos de prueba.
+- **Catálogo.** 344 recorridos, uno o varios por guía (`GuiaAyuda.OtrosRecorridos`). Cada uno se ofrece solo a quien tiene todos sus permisos de tarea (`PermisosTarea`, con acción alternativa como en `PermisoRequerido`). Las anclas `data-ayuda-ancla` van en las vistas, sin cambio visual. Donde un ancla dependía del estado se separaron las ramas de Razor: la tarjeta de un reporte se escribe una sola vez con una función local.
+- **Runner** (`e2e-ayuda/recorridos.spec.js`, `npm run ayuda:recorridos`). Abre cada recorrido desde su guía y lo sigue hasta el último paso. Toca solo lo que el paso pide, nunca escribe y nunca confirma. Variables:
+  - `RECORRIDOS`: cuáles correr.
+  - `RECORRIDOS_SIN_DATOS`: acepta «No encuentro…» como resultado.
+  - `RECORRIDOS_FILTRO`: abre la pantalla de inicio ya filtrada.
+  - `RECORRIDOS_INFORME`: sufijo del informe, para varios procesos a la vez.
+  - `RECORRIDOS_SESION`: otra sesión guardada.
+
+  El runner lee el texto que se ve en el globo, abre lo plegado como haría la persona y separa lo tapado (`tapado`) de lo que no se ve (`oculto`).
+- **Correcciones de la integración.**
+  - «Saber por qué no ves algo» señala el botón del menú en el celular.
+  - El paso del medio de pago ya no dice «a la izquierda».
+  - «Ver documentos» señala el botón y no la fila, que en el celular es más alta que la pantalla.
+  - Seguridad tiene un paso opcional «Filtros» en el celular.
+  - El contrato pasa por «Más acciones».
+  - «Elegir las cuotas» señala el bloque de las cuotas, que también está cuando la venta viene del cotizador.
+  - Diferencias de cambio queda sin recorridos mientras la pantalla responda 404 (criterio C-13).
+  - En el harness, el recorte de la barra de Reportes no depende de los atributos.
+- **QA.** Base sintética `TheBury_manualrecorridos_Preview` en `:5360`, con el administrador y un SuperAdmin de prueba. Todos los recorridos se corrieron a 1366 y a 390, en procesos paralelos.
+  - Para los que necesitaban datos, cuatro agentes los cargaron desde la pantalla, sin SQL de escritura: ventas, devoluciones y una nota de crédito; documentos, plantillas y reglas; tickets; usuarios bloqueados y sin confirmar; planillas; listas, lotes y unidades con número de serie; facturas, pagos, anticipos y orígenes de fondos; medios de pago con tarjetas; límites por puntaje, un plan y un perfil de crédito; y los dólares billete.
+  - El ERP pasó a dólares y volvió a pesos con «Recuperar el estado anterior»; las fotos de antes y después coinciden. Para poder pasar a dólares hubo que resolver los dos lotes de precios de prueba: uno aprobado se canceló con la acción del ERP, porque la pantalla no ofrece ese botón (U-R12).
+  - Resultado: 321 de 344 llegan al último paso en los dos anchos. Los 23 restantes se detienen en el paso donde falta el dato, sin error del recorrido:
+    - Mercado Libre (19): hace falta una cuenta conectada.
+    - Turno vencido: un turno vence recién al cambiar el día.
+    - Crear la primera caja: hay cajas.
+    - Aprobar y rechazar un crédito: nada crea hoy uno «Solicitado» (U-R9).
+  - La matriz los marca «Parcial» con ese motivo.
+- **Pruebas.** Las clases de Ayuda, Arquitectura, Contract y Convención; las de las pantallas tocadas; y el harness `e2e-js` completo, 611 de 611.
+- **Usabilidad nueva.** U-R1 a U-R16 en `usabilidad.md`.
+- **Sin verificar.** Mercado Libre con una cuenta real y el lector de pantalla real.

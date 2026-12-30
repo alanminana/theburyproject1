@@ -18,7 +18,7 @@ const VENTAS = leer('Views/Reporte/Ventas_tw.cshtml');
 const COMISIONES = leer('Views/Reporte/ComisionesVendedores_tw.cshtml');
 
 const ERROR_RANGO = VENTAS.match(/<p id="rep-error-rango"[^>]*><\/p>/)[0];
-const ATAJOS = VENTAS.slice(VENTAS.indexOf('<div class="rep-atajos"'), VENTAS.indexOf('<div class="rep-filtros__botones">'));
+const ATAJOS = VENTAS.slice(VENTAS.indexOf('<div class="rep-atajos"'), VENTAS.indexOf('<div class="rep-filtros__botones"'));
 
 const PAGINA = `<!doctype html><html lang="es"><body><div class="rep-page">
 <form method="post" action="/generar" data-rep-filtros data-prevent-double-submit>

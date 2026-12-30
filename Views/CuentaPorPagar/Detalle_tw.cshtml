@@ -47,7 +47,7 @@
                 }
                 @if (puedePagar && vigente && conSaldo && esNc)
                 {
-                    <a asp-action="ImputarNotaCredito" asp-route-id="@c.Id" class="btn-erp-primary">
+                    <a asp-action="ImputarNotaCredito" asp-route-id="@c.Id" class="btn-erp-primary" data-ayuda-ancla="proveedores-nc-aplicar">
                         <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
                         Aplicar a facturas
                     </a>
@@ -208,7 +208,7 @@
                                 <td><span class="@(n.Anulada ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(n.Anulada ? "Anulada" : "Vigente")</span></td>
                                 @if (puedeAnular)
                                 {
-                                    <td>
+                                    <td data-ayuda-ancla="proveedores-aplicacion-anular">
                                         @if (!n.Anulada)
                                         {
                                             <partial name="_CxpAnular" model='new AnulacionCxpViewModel("AnularImputacionNotaCredito", n.Id, "Anular aplicación",
@@ -231,7 +231,7 @@
 
     @if (puedeAnular && vigente)
     {
-        <section class="erp-seccion" aria-labelledby="cxp-anular-titulo">
+        <section class="erp-seccion" data-ayuda-ancla="proveedores-comprobante-anular" aria-labelledby="cxp-anular-titulo">
             <h2 id="cxp-anular-titulo" class="erp-seccion__titulo">Anular el comprobante</h2>
             @if (tieneImputacionesVigentes)
             {

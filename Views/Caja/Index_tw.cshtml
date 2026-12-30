@@ -53,7 +53,7 @@
                 <a asp-action="Cheques" class="btn btn-ghost no-underline" data-caja-cheques-link>
                     <span class="material-symbols-outlined">payments</span>Cheques recibidos
                 </a>
-                <a asp-action="Historial" class="btn btn-ghost no-underline">
+                <a asp-action="Historial" class="btn btn-ghost no-underline" data-ayuda-ancla="caja-historial">
                     <span class="material-symbols-outlined">history</span>Historial de cierres
                 </a>
                 @if (esAdmin && !sinCajasConfiguradas)
@@ -96,7 +96,7 @@
                 <span>
                     Hay una caja abierta desde el día anterior. No se puede operar (ventas, cuotas ni
                     movimientos) hasta cerrarla con arqueo y justificación.
-                    <a href="#cajas-abiertas" class="underline font-semibold">Ver turnos vencidos</a>
+                    <a href="#cajas-abiertas" class="underline font-semibold" data-ayuda-ancla="caja-ver-vencidos">Ver turnos vencidos</a>
                 </span>
             </div>
         }
@@ -171,7 +171,7 @@
                                 </div>
                                 @if (esVencida)
                                 {
-                                    <span class="chip chip-warn"><span class="material-symbols-outlined">schedule</span>Vencida</span>
+                                    <span class="chip chip-warn" data-ayuda-ancla="caja-vencida"><span class="material-symbols-outlined">schedule</span>Vencida</span>
                                 }
                                 else
                                 {
@@ -206,7 +206,14 @@
                                             <span class="material-symbols-outlined">add_card</span>Movimiento
                                         </a>
                                     }
-                                    @if (puedeCerrar)
+                                    @if (puedeCerrar && esVencida)
+                                    {
+                                        <a asp-action="Cerrar" asp-route-aperturaId="@apertura.Id" data-ayuda-ancla="caja-cerrar-vencida"
+                                           class="btn btn-primary btn-sm no-underline" style="margin-left:auto">
+                                            <span class="material-symbols-outlined">lock</span>Cerrar caja
+                                        </a>
+                                    }
+                                    else if (puedeCerrar)
                                     {
                                         <a asp-action="Cerrar" asp-route-aperturaId="@apertura.Id" data-ayuda-ancla="caja-cerrar"
                                            class="btn btn-primary btn-sm no-underline" style="margin-left:auto">
@@ -258,7 +265,7 @@
         <!-- ===== Tus cajas ===== -->
         @if (activas.Any() || inactivas.Any())
         {
-            <section>
+            <section data-ayuda-ancla="caja-tus-cajas">
                 <div class="flex items-end justify-between gap-3 mb-3 flex-wrap">
                     <h2 class="text-base font-semibold text-white">Tus cajas</h2>
                     <div class="flex gap-1.5 flex-wrap" role="group" aria-label="Filtrar cajas">
@@ -380,7 +387,7 @@
                                                     @if (esAdmin)
                                                     {
                                                         <button type="button" data-caja-open-edit data-caja-id="@caja.Id"
-                                                                class="btn btn-ghost btn-sm" aria-label="Editar">
+                                                                class="btn btn-ghost btn-sm" data-ayuda-ancla="caja-editar" aria-label="Editar">
                                                             <span class="material-symbols-outlined">edit</span>
                                                         </button>
                                                         <form asp-action="Delete" method="post" class="inline-flex"
@@ -389,7 +396,7 @@
                                                             <input type="hidden" name="id" value="@caja.Id" />
                                                             <input type="hidden" name="rowVersion"
                                                                    value="@Convert.ToBase64String(caja.RowVersion)" />
-                                                            <button type="submit" class="btn btn-ghost btn-sm"
+                                                            <button type="submit" class="btn btn-ghost btn-sm" data-ayuda-ancla="caja-eliminar"
                                                                     aria-label="Eliminar">
                                                                 <span class="material-symbols-outlined"
                                                                       style="color:var(--pal-danger-400)">delete</span>
@@ -418,7 +425,7 @@
                                             <td>
                                                 <div class="row-actions">
                                                     <button type="button" data-caja-open-edit data-caja-id="@caja.Id"
-                                                            class="btn btn-ghost btn-sm" title="Reactivar / Editar">
+                                                            class="btn btn-ghost btn-sm" data-ayuda-ancla="caja-reactivar" title="Reactivar / Editar">
                                                         <span class="material-symbols-outlined">restore_from_trash</span>Reactivar
                                                     </button>
                                                     <form asp-action="Delete" method="post" class="inline-flex"
@@ -485,7 +492,7 @@
                                 @if (esAdmin)
                                 {
                                     <button type="button" data-caja-open-edit data-caja-id="@caja.Id"
-                                            class="btn btn-ghost btn-sm" aria-label="Editar">
+                                            class="btn btn-ghost btn-sm" data-ayuda-ancla="caja-editar" aria-label="Editar">
                                         <span class="material-symbols-outlined">edit</span>
                                     </button>
                                     @if (!estaAbiertaM)
@@ -496,7 +503,7 @@
                                             <input type="hidden" name="id" value="@caja.Id" />
                                             <input type="hidden" name="rowVersion"
                                                    value="@Convert.ToBase64String(caja.RowVersion)" />
-                                            <button type="submit" class="btn btn-ghost btn-sm" aria-label="Eliminar">
+                                            <button type="submit" class="btn btn-ghost btn-sm" data-ayuda-ancla="caja-eliminar" aria-label="Eliminar">
                                                 <span class="material-symbols-outlined"
                                                       style="color:var(--pal-danger-400)">delete</span>
                                             </button>
@@ -518,7 +525,7 @@
                             </div>
                             <div class="mt-3 flex gap-2">
                                 <button type="button" data-caja-open-edit data-caja-id="@caja.Id"
-                                        class="btn btn-ghost btn-sm btn-block">
+                                        class="btn btn-ghost btn-sm btn-block" data-ayuda-ancla="caja-reactivar">
                                     <span class="material-symbols-outlined">restart_alt</span>Reactivar
                                 </button>
                                 <form asp-action="Delete" method="post" class="inline-flex"

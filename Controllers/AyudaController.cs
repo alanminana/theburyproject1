@@ -40,7 +40,6 @@ namespace TheBuryProject.Controllers
             if (guia is null || !CatalogoAyuda.PuedeVer(User, guia))
                 return NotFound();
 
-            var recorrido = CatalogoAyuda.Recorrido(guia.Recorrido);
             var matriz = await _roles.GetPermissionsMatrixAsync();
             ViewData["SinBarraModulo"] = true;
             return View(new AyudaGuiaViewModel
@@ -48,10 +47,9 @@ namespace TheBuryProject.Controllers
                 Guia = guia,
                 Modulo = CatalogoAyuda.Modulo(guia.Modulo)!,
                 RolesQuePueden = matriz.Keys.Where(r => RolPuede(matriz, r, guia)).Order(StringComparer.CurrentCulture).ToList(),
-                Recorrido = recorrido,
-                UrlRecorrido = recorrido is not null && CatalogoAyuda.PuedeRecorrer(User, recorrido)
-                    ? Url.Action(recorrido.Pantalla.Accion, recorrido.Pantalla.Controlador, new { recorrido = recorrido.Clave })
-                    : null,
+                Recorridos = CatalogoAyuda.RecorridosDe(User, guia)
+                    .Select(r => new RecorridoDeGuia(r, Url.Action(r.Pantalla.Accion, r.Pantalla.Controlador, new { recorrido = r.Clave })!))
+                    .ToList(),
                 Relacionadas = CatalogoAyuda.GuiasVisibles(User).Where(g => g.Modulo == guia.Modulo && g.Clave != guia.Clave).ToList()
             });
         }

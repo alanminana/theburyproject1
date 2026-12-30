@@ -98,7 +98,7 @@
                 </ul>
             </section>
 
-            <section class="erp-seccion" aria-labelledby="confirmacion-cobro-titulo">
+            <section class="erp-seccion" data-ayuda-ancla="venta-confirmacion-cobro" aria-labelledby="confirmacion-cobro-titulo">
                 <h2 id="confirmacion-cobro-titulo" class="erp-seccion__titulo">Cobro</h2>
                 <div class="venta-detalle__plegable">
                     <dl class="erp-datos erp-datos--renglones venta-detalle__datos">
@@ -243,7 +243,7 @@
                     <strong class="erp-total__importe" id="confirmacion-total" data-confirmacion-total>@Pesos(venta.TotalACobrar)</strong>
                 }
             </p>
-            <div class="erp-barra-accion__botones">
+            <div class="erp-barra-accion__botones" data-ayuda-ancla="venta-confirmacion-botones">
                 @if (Model.PuedeConfirmar)
                 {
                     @* «Sin facturar» va primero a propósito: es el que se envía con Enter. *@

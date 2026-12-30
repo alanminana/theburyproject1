@@ -52,7 +52,7 @@
     @await Component.InvokeAsync("NotaCotizacionAplicada", new { aclaracion = "Los importes en US$ son la referencia; se editan en Precios en dólares.", enlazarEdicion = true, volverA = Context.Request.DireccionActual() })
 
     <section class="inv-panel inv-panel--tabla" aria-label="Precios por producto">
-        <form asp-action="Precios" asp-route-id="@lista.Id" method="get" class="inv-filters" role="search" aria-label="Buscar productos">
+        <form data-ayuda-ancla="inventario-lista-buscar" asp-action="Precios" asp-route-id="@lista.Id" method="get" class="inv-filters" role="search" aria-label="Buscar productos">
             <div class="inv-search">
                 <label class="sr-only" for="f-busqueda">Producto</label>
                 <span class="material-symbols-outlined" aria-hidden="true">search</span>
@@ -135,10 +135,10 @@
                                     <div class="inv-row-actions">
                                         @if (puedeFijar)
                                         {
-                                            <a asp-action="FijarPrecio" asp-route-listaId="@lista.Id" asp-route-productoId="@p.ProductoId"
+                                            <a data-ayuda-ancla="inventario-lista-fijar" asp-action="FijarPrecio" asp-route-listaId="@lista.Id" asp-route-productoId="@p.ProductoId"
                                                class="inv-btn inv-btn--ghost inv-btn--sm" aria-label="Fijar precio de @p.Codigo en @lista.Nombre">Fijar precio</a>
                                         }
-                                        <a asp-controller="CambiosPrecios" asp-action="Historial" asp-route-productoId="@p.ProductoId" asp-route-listaId="@lista.Id"
+                                        <a data-ayuda-ancla="inventario-lista-historial" asp-controller="CambiosPrecios" asp-action="Historial" asp-route-productoId="@p.ProductoId" asp-route-listaId="@lista.Id"
                                            class="inv-btn inv-btn--ghost inv-btn--sm" aria-label="Historial de precios de @p.Codigo en @lista.Nombre">Historial</a>
                                     </div>
                                 </td>

@@ -6,7 +6,7 @@
 }
 <details class="medios__grupo" id="@id" data-medios-plegable="@Model.Medio.Id-@(tarjetaId ?? 0)" open="@(ViewData["UnSoloGrupo"] is true)"
          data-medios-fila="@(Model.Tarjeta == null ? null : $"tarjeta-{Model.Nombre}")">
-    <summary>
+    <summary data-ayuda-ancla="configuracion-medios-grupo">
         <span class="medios__tarjeta">
             <span data-medios-marca>@Model.Nombre</span>
             <span class="medios__plegado">
@@ -49,7 +49,7 @@
                         @if (Model.PuedeEditar)
                         {
                             <td class="medios__accion">
-                                <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Editar @MediosPagoUi.NombrePlan(Model.Medio, plan)"
+                                <button type="button" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-medios-editar-plan" aria-label="Editar @MediosPagoUi.NombrePlan(Model.Medio, plan)"
                                         data-medios-datos="@MediosPagoUi.CambiarPlan(Url, Model.Medio, plan)">Editar</button>
                             </td>
                         }
@@ -61,10 +61,10 @@
     @if (Model.PuedeEditar)
     {
         <div class="medios__acciones">
-            <button type="button" class="btn-erp-secondary btn-erp-sm" data-medios-datos="@MediosPagoUi.PlanNuevo(Url, Model.Medio, tarjetaId)">@Model.TextoAgregar</button>
+            <button type="button" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-medios-agregar-plan" data-medios-datos="@MediosPagoUi.PlanNuevo(Url, Model.Medio, tarjetaId)">@Model.TextoAgregar</button>
             @if (Model.Tarjeta is { } tarjeta)
             {
-                <button type="button" class="btn-erp-secondary btn-erp-sm" aria-label="Editar tarjeta @tarjeta.Nombre"
+                <button type="button" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-medios-editar-tarjeta" aria-label="Editar tarjeta @tarjeta.Nombre"
                         data-medios-datos="@MediosPagoUi.CambiarTarjeta(Url, Model.Medio, tarjeta)">Editar tarjeta</button>
             }
         </div>

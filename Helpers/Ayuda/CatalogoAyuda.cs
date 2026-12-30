@@ -3,7 +3,9 @@ using System.Security.Claims;
 namespace TheBuryProject.Helpers.Ayuda
 {
     /// <summary>Permiso de módulo (<c>modulo.accion</c>) que habilita una guía: la guía se ve con cualquiera de los suyos.</summary>
-    public sealed record PermisoAyuda(string Modulo, string Accion)
+    /// <param name="AccionAlternativa">Otra acción del mismo módulo que también alcanza, como en <c>[PermisoRequerido]</c> (completar una venta
+    /// pide modificarla o editar borradores). Solo en <see cref="RecorridoAyuda.PermisosTarea"/>.</param>
+    public sealed record PermisoAyuda(string Modulo, string Accion, string? AccionAlternativa = null)
     {
         public string Clave => $"{Modulo}.{Accion}";
     }
@@ -47,6 +49,9 @@ namespace TheBuryProject.Helpers.Ayuda
     /// <param name="PermisosPantalla">Permisos que exige abrir la pantalla: el del controller y el de la acción, todos (el filtro los evalúa por
     /// separado). El centro solo ofrece el recorrido a quien los tiene; <c>AyudaCatalogoTests</c> los compara con los atributos.</param>
     /// <param name="Vistas">Vistas (rutas desde la raíz del repo) donde viven las anclas.</param>
+    /// <param name="PermisosTarea">Permisos de la tarea, todos: sin uno, el recorrido no se ofrece aunque el usuario abra la pantalla (dar de
+    /// baja pide el de borrar; Nueva venta muestra el cotizador solo con los tres de cotizaciones). Uno u otro: un permiso con
+    /// <see cref="PermisoAyuda.AccionAlternativa"/>. Vacío o null: alcanza con <paramref name="PermisosPantalla"/>.</param>
     public sealed record RecorridoAyuda(
         string Clave,
         string Titulo,
@@ -54,7 +59,8 @@ namespace TheBuryProject.Helpers.Ayuda
         PantallaAyuda Pantalla,
         IReadOnlyList<PermisoAyuda> PermisosPantalla,
         IReadOnlyList<string> Vistas,
-        IReadOnlyList<PasoRecorrido> Pasos)
+        IReadOnlyList<PasoRecorrido> Pasos,
+        IReadOnlyList<PermisoAyuda>? PermisosTarea = null)
     {
         /// <summary>true si acompaña una tarea (algún paso pide tocar o completar); false si recorre la pantalla.</summary>
         public bool DeTarea => Pasos.Any(p => p.Accion != AccionPaso.Mirar);
@@ -73,6 +79,9 @@ namespace TheBuryProject.Helpers.Ayuda
     /// Una guía del centro de ayuda. El contenido vive en un solo parcial Razor (<see cref="Parcial"/>), que se muestra en el centro y en la
     /// ayuda «¿Cómo funciona?» de su pantalla. <see cref="Fuentes"/> son los documentos del repo de donde sale: no se muestran.
     /// </summary>
+    /// <param name="Recorrido">Recorrido principal de la guía.</param>
+    /// <param name="OtrosRecorridos">Los de las demás tareas de la guía, uno por tarea (cada función del manual tiene el suyo). La guía ofrece
+    /// un botón por recorrido. Un recorrido pertenece a una sola guía.</param>
     public sealed record GuiaAyuda(
         string Clave,
         string Modulo,
@@ -84,7 +93,13 @@ namespace TheBuryProject.Helpers.Ayuda
         string Parcial,
         string? Recorrido,
         IReadOnlyList<CapturaAyuda> Capturas,
-        IReadOnlyList<string> Fuentes);
+        IReadOnlyList<string> Fuentes,
+        IReadOnlyList<string>? OtrosRecorridos = null)
+    {
+        /// <summary>El recorrido principal y los demás, en ese orden.</summary>
+        public IReadOnlyList<string> TodosLosRecorridos =>
+            [.. (Recorrido is null ? [] : new[] { Recorrido }), .. OtrosRecorridos ?? []];
+    }
 
     public sealed record ModuloAyuda(string Clave, string Titulo, string Icono, string Descripcion);
 
@@ -114,6 +129,7 @@ namespace TheBuryProject.Helpers.Ayuda
         // «Para empezar»: el recorrido del menú y el encabezado, y la guía común de «Importar / Exportar». Nombres propios para no depender
         // de los campos de los módulos que se mudan a Helpers/Ayuda/Modulos.
         private static readonly PantallaAyuda CentroDeAyuda = new("Ayuda", "Index");
+        private static readonly PantallaAyuda ManualParaImprimir = new("Ayuda", "Manual");
         private static readonly PantallaAyuda ListadoClientes = new("Cliente", "Index");
         private static readonly PantallaAyuda ListadoProveedores = new("Proveedor", "Index");
         private static readonly PantallaAyuda ListadoInventario = new("Catalogo", "Index");
@@ -128,6 +144,33 @@ namespace TheBuryProject.Helpers.Ayuda
             new("proveedores", "export"), new("proveedores", "importar"),
             new("productos", "export"), new("productos", "importar"),
             new("movimientos", "create")
+        ];
+
+        // Recorridos de «Para empezar» y de la guía de planillas. Los de «Importar / Exportar» empiezan en Clientes (lo general) y en
+        // Inventario › Productos (precios y stock contado, que solo están ahí); las anclas están en el componente PlanillasMenu.
+        private const string IntroduccionTarea =
+            "Te acompaño sobre la pantalla: vos tocás y escribís, y el recorrido no guarda nada. Salís con Esc cuando quieras.";
+        private static readonly string[] VistasPlanillas =
+            ["Views/Shared/Components/PlanillasMenu/Default.cshtml", "Views/Shared/_PlanillaPasos.cshtml"];
+        private static readonly PermisoAyuda ClientesVer = new("clientes", "view");
+        private static readonly PermisoAyuda ProductosVer = new("productos", "view");
+        private static readonly PasoRecorrido AbrirPlanillas = new("[data-ayuda-ancla=\"planillas-menu\"]", "Importar / Exportar",
+            "Tocá «Importar / Exportar». El menú muestra solo lo que tu rol puede hacer en este listado.", AccionPaso.Tocar);
+
+        // Una planilla ya subida se abre desde «Tus últimas planillas», en la misma ventana de «Importar planilla…». Los pasos van también en la
+        // página de la planilla (Planillas/Lote): no nombran sus botones de aplicar y deshacer, que esa página muestra solo con permiso.
+        private static readonly PantallaAyuda PlanillaSubida = new("Planillas", "Lote");
+        private static readonly PermisoAyuda[] PuedeSubirClientes = [new("clientes", "importar"), new("clientes", "create", "update")];
+        private static readonly string[] VistasPlanillaSubida =
+            ["Views/Shared/Components/PlanillasMenu/Default.cshtml", "Views/Shared/_PlanillasAnteriores.cshtml",
+             "Views/Planillas/LotePlanilla.cshtml", "Views/Planillas/_DeshacerPlanilla.cshtml"];
+        private static PasoRecorrido[] AbrirPlanillaSubida(string cual) =>
+        [
+            AbrirPlanillas,
+            new("[data-ayuda-ancla=\"planillas-importar\"]", "Importar planilla", "Tocá «Importar planilla…».", AccionPaso.Tocar),
+            new("[data-ayuda-ancla=\"planillas-anteriores\"]", "Tus últimas planillas",
+                "Abajo de la ventana, tocá «Tus últimas planillas». Están las que subiste vos, la más nueva primero.", AccionPaso.Tocar),
+            new("[data-ayuda-ancla=\"planillas-anterior-ver\"]", "Ver", $"Tocá «Ver» en {cual}.", AccionPaso.Tocar),
         ];
 
         public static readonly IReadOnlyList<ModuloAyuda> Modulos =
@@ -178,6 +221,124 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-user-menu-toggle]", "Tu usuario",
                         "Tu nombre y tu rol. Desde acá entrás a «Mi perfil» y cerrás la sesión.")
                 ]),
+            // De tarea, de «Primeros pasos»: también empiezan en el centro de ayuda (o en el manual, que tampoco pide permisos).
+            new("ayuda-pedir", "Pedir ayuda en una pantalla", IntroduccionTarea, CentroDeAyuda, [],
+                ["Views/Shared/_Layout.cshtml", "Views/Shared/_AyudaGeneral.cshtml"],
+                [
+                    new("#btn-ayuda", "¿Cómo funciona?",
+                        "Tocá «¿Cómo funciona?», arriba a la derecha. Está en todas las pantallas; en el celular se ve solo el signo de pregunta.",
+                        AccionPaso.Tocar),
+                    new("[data-ayuda-buscador-defecto]", "Lo de esta pantalla",
+                        "Si la pantalla tiene un recorrido, «Recorrer esta pantalla» te muestra cada parte. Debajo están las guías de esta pantalla y las del mismo módulo."),
+                    new("#ayuda-general-q", "Buscá",
+                        "Si no está lo que buscás, escribí con tus palabras lo que necesitás hacer: aparecen las guías que coinciden. Al pie, «Abrir el centro de ayuda» las tiene todas. El recorrido termina acá.",
+                        AccionPaso.Completar)
+                ]),
+            // Los nombres de esta pantalla viven en Views/Ayuda, que AyudaRotulosTests no lee: van sin «».
+            new("ayuda-imprimir-manual", "Imprimir el manual", IntroduccionTarea, ManualParaImprimir, [], ["Views/Ayuda/Manual.cshtml"],
+                [
+                    new("#manual-rol", "Para quién",
+                        "Trae todas tus guías. Si querés solo lo que hace un rol, elegilo acá y tocá Mostrar.", AccionPaso.Completar),
+                    new("[data-action=\"print\"]", "Imprimir",
+                        "Tocá Imprimir o guardar como PDF. En la ventana que se abre elegís la impresora o guardarlo como PDF. El recorrido termina acá.")
+                ]),
+            new("ayuda-si-no-ves-algo", "Saber por qué no ves algo", IntroduccionTarea, CentroDeAyuda, [],
+                ["Views/Shared/_Layout.cshtml", "Views/Ayuda/Index.cshtml"],
+                [
+                    new("[data-user-menu-toggle]", "Tu rol",
+                        "Arriba a la derecha están tu nombre y tu rol (en el celular, adentro de este menú). Lo que ves depende de los permisos de tu rol."),
+                    // En el celular el menú está guardado: se señala el botón que lo abre. Los dos son opcionales, y cada ancho muestra uno.
+                    new("#sidebar", "El menú", "Muestra solo los módulos que tu rol puede abrir, y cada pantalla solo los botones que puede usar.",
+                        Opcional: true),
+                    new("#toggleSidebar", "El menú",
+                        "Este botón abre el menú. Muestra solo los módulos que tu rol puede abrir, y cada pantalla solo los botones que puede usar.",
+                        Opcional: true),
+                    new("#ayuda-rol", "Lo que hace cada rol",
+                        "Acá elegís un rol y tocás «Buscar» para ver las guías de lo que puede hacer. Si te falta algo, pedíselo a quien administra los usuarios. El recorrido termina acá.",
+                        AccionPaso.Completar)
+                ]),
+            new("cuenta-cerrar-sesion", "Cerrar sesión", IntroduccionTarea, CentroDeAyuda, [], ["Views/Shared/_Layout.cshtml"],
+                [
+                    new("[data-user-menu-toggle]", "Tu nombre", "Tocá tu nombre, arriba a la derecha.", AccionPaso.Tocar),
+                    new("#user-menu-panel", "Cerrar sesión",
+                        "Tocá «Cerrar sesión», al final. Si dejás la computadora, cerrá siempre la sesión. El recorrido termina acá.")
+                ]),
+
+            // ── Planillas («Importar / Exportar» de los listados) ──
+            new("planillas-importar", "Crear o cambiar con una planilla", IntroduccionTarea, ListadoClientes, [ClientesVer], VistasPlanillas,
+                [
+                    AbrirPlanillas,
+                    new("[data-ayuda-ancla=\"planillas-importar\"]", "Importar planilla", "Tocá «Importar planilla…».", AccionPaso.Tocar),
+                    new("[data-ayuda-ancla=\"planillas-importar-pasos\"]", "Los tres pasos",
+                        "En «Bajá la planilla» bajás lo que ves en la lista para cambiarlo, o la vacía para cargar nuevos. Completala en Excel o LibreOffice. «¿Qué columnas?» dice cuáles se cambian y cuáles son obligatorias."),
+                    new("[data-planilla-archivo-mensaje]", "Elegí el archivo", "Elegí la planilla que completaste.", AccionPaso.Completar),
+                    new("[data-ayuda-ancla=\"planillas-importar-subir\"]", "Subir y revisar",
+                        "Tocá «Subir y revisar»: todavía no cambia nada. Vas a ver qué pasa con cada fila antes de tocar «Aplicar la planilla». El recorrido termina acá.")
+                ],
+                PermisosTarea: PuedeSubirClientes),
+            new("planillas-exportar", "Exportar un listado", IntroduccionTarea, ListadoClientes, [ClientesVer],
+                ["Views/Shared/Components/PlanillasMenu/Default.cshtml"],
+                [
+                    AbrirPlanillas,
+                    new("[data-ayuda-ancla=\"planillas-exportar\"]", "Exportar",
+                        "Tocá «Exportar a Excel» o, abajo, «Exportar en CSV». Baja lo que ves en la lista: si querés menos filas, buscá o filtrá antes. El recorrido termina acá.")
+                ],
+                PermisosTarea: [new("clientes", "export")]),
+            new("planillas-columnas", "Ver qué lleva cada columna", IntroduccionTarea, ListadoClientes, [ClientesVer],
+                ["Views/Shared/Components/PlanillasMenu/Default.cshtml", "Views/Shared/Components/PlanillasMenu/_Ayuda.cshtml"],
+                [
+                    new("[data-ayuda-ancla=\"planillas-ayuda\"]", "El signo de pregunta",
+                        "Tocá el signo de pregunta, al lado de «Importar / Exportar».", AccionPaso.Tocar),
+                    new("[data-dialogo-cerrar]", "Cómo importar y exportar",
+                        "La ventana explica cada opción del menú y las columnas de este listado. Cuando termines, «Entendido» la cierra. El recorrido termina acá.")
+                ],
+                PermisosTarea: [new("clientes", "export", "importar")]),
+            new("planillas-precios", "Cambiar precios con una planilla", IntroduccionTarea, ListadoInventario, [ProductosVer], VistasPlanillas,
+                [
+                    AbrirPlanillas,
+                    new("[data-ayuda-ancla=\"planillas-precios\"]", "Importar precios", "Tocá «Importar precios…».", AccionPaso.Tocar),
+                    new("[data-ayuda-ancla=\"planillas-precios-pasos\"]", "Los pasos",
+                        "Bajá la planilla con lo que ves en la lista y escribí el costo y el precio nuevos en las columnas del título amarillo. Con los precios en dólares, esta planilla no se usa."),
+                    new("[data-ayuda-ancla=\"planillas-precios-pie\"]", "Subir y revisar",
+                        "Elegí el archivo y tocá «Subir y revisar»: antes de cambiar nada ves qué cambia en cada producto. Con los precios en dólares, acá está «Ir a Precios en dólares». El recorrido termina acá.")
+                ],
+                PermisosTarea: [new("productos", "export"), new("precios", "view"), new("precios", "importar"), new("precios", "apply")]),
+            new("planillas-stock", "Cargar el stock contado con una planilla", IntroduccionTarea, ListadoInventario, [ProductosVer],
+                VistasPlanillas,
+                [
+                    AbrirPlanillas,
+                    new("[data-ayuda-ancla=\"planillas-stock\"]", "Importar stock contado", "Tocá «Importar stock contado…».", AccionPaso.Tocar),
+                    new("[data-ayuda-ancla=\"planillas-stock-pasos\"]", "Los pasos",
+                        "Bajá la planilla y escribí lo que contaste en la columna del título amarillo. Cada diferencia queda como un ajuste de stock."),
+                    new("[data-planilla-archivo-mensaje]", "Elegí el archivo", "Elegí la planilla que completaste.", AccionPaso.Completar),
+                    new("[data-ayuda-ancla=\"planillas-stock-subir\"]", "Subir y revisar",
+                        "Tocá «Subir y revisar»: antes de cargar nada ves la diferencia de cada producto. El recorrido termina acá.")
+                ],
+                PermisosTarea: [new("movimientos", "view"), new("movimientos", "create")]),
+            new("planillas-aplicar", "Aplicar una planilla que subiste", IntroduccionTarea, ListadoClientes, [ClientesVer], VistasPlanillaSubida,
+                [
+                    .. AbrirPlanillaSubida("la planilla que revisaste y todavía no aplicaste"),
+                    new("[data-ayuda-ancla=\"planillas-aplicar\"]", "Aplicar",
+                        "Revisá lo que se va a crear y cambiar. Este botón pide confirmar con «Aplicar», y recién ahí cambian los datos. El recorrido termina acá: lo confirmás vos.",
+                        Pantalla: PlanillaSubida)
+                ],
+                PermisosTarea: PuedeSubirClientes),
+            new("planillas-descartar", "Descartar una planilla que subiste", IntroduccionTarea, ListadoClientes, [ClientesVer], VistasPlanillaSubida,
+                [
+                    .. AbrirPlanillaSubida("la planilla que no querés aplicar"),
+                    new("[data-ayuda-ancla=\"planillas-descartar\"]", "Descartar la planilla",
+                        "«Descartar la planilla» la deja sin usar, en el acto: no crea ni cambia nada. El recorrido termina acá: lo tocás vos.",
+                        Pantalla: PlanillaSubida)
+                ],
+                PermisosTarea: PuedeSubirClientes),
+            new("planillas-deshacer", "Deshacer una planilla aplicada", IntroduccionTarea, ListadoClientes, [ClientesVer], VistasPlanillaSubida,
+                [
+                    .. AbrirPlanillaSubida("la planilla que aplicaste"),
+                    new("[data-ayuda-ancla=\"planillas-deshacer\"]", "Deshacer",
+                        "Este botón vuelve todo atrás o nada: lo que cambió vuelve a como estaba y lo que creó se da de baja. Pide confirmar con «Deshacer». Debajo dice qué lo puede impedir. El recorrido termina acá: lo confirmás vos.",
+                        Pantalla: PlanillaSubida)
+                ],
+                PermisosTarea: PuedeSubirClientes),
             .. AyudaVentas.Recorridos,
             .. AyudaMoneda.Recorridos,
             .. AyudaInventario.Recorridos,
@@ -185,9 +346,12 @@ namespace TheBuryProject.Helpers.Ayuda
             .. AyudaSeguridad.Recorridos,
             .. AyudaCaja.Recorridos,
             .. AyudaClientes.Recorridos,
+            .. AyudaDocumentos.Recorridos,
+            .. AyudaCuenta.Recorridos,
             .. AyudaTablero.Recorridos,
             .. AyudaConfiguracion.Recorridos,
-            .. AyudaProveedores.Recorridos
+            .. AyudaProveedores.Recorridos,
+            .. AyudaReportes.Recorridos
         ];
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
@@ -202,10 +366,12 @@ namespace TheBuryProject.Helpers.Ayuda
                 "~/Views/Ayuda/Guias/Inicio/_PrimerosPasos.cshtml",
                 "menu-y-encabezado",
                 [],
-                ["Views/Shared/_Layout.cshtml", "Areas/Identity/Pages/Account/Login.cshtml", "Helpers/NavegacionModulos.cs"]),
+                ["Views/Shared/_Layout.cshtml", "Areas/Identity/Pages/Account/Login.cshtml", "Helpers/NavegacionModulos.cs"],
+                OtrosRecorridos: ["ayuda-pedir", "ayuda-imprimir-manual", "ayuda-si-no-ves-algo", "cuenta-cerrar-sesion"]),
             // Común a los cinco listados con «Importar / Exportar» (Clientes, Proveedores y, en Inventario, Productos, Categorías y Marcas). Es
             // del módulo general pero pide permisos: la ve quien puede usar el menú en algún listado. El parcial muestra solo lo que el usuario
-            // puede hacer, como el «?» del menú. Sin recorrido: hacen falta anclas en el componente compartido (cobertura.md, sección 1).
+            // puede hacer, como el «?» del menú. Un recorrido por cada opción del menú, y aplicar, descartar o deshacer una planilla ya
+            // subida desde «Tus últimas planillas» (en Clientes).
             new("planillas-importar-exportar", ModuloGeneral, "Importar y exportar con una planilla",
                 "Bajar un listado a Excel o CSV, o subir una planilla para crear o cambiar muchos registros, precios o el stock contado de una vez.",
                 ["planilla", "planillas", "excel", "csv", "importar", "exportar", "subir planilla", "descargar", "carga masiva", "muchos a la vez",
@@ -214,11 +380,13 @@ namespace TheBuryProject.Helpers.Ayuda
                 UsanPlanillas,
                 [ListadoClientes, ListadoProveedores, ListadoInventario],
                 "~/Views/Ayuda/Guias/Inicio/_PlanillasImportarExportar.cshtml",
-                null,
+                "planillas-importar",
                 [],
                 ["Views/Shared/Components/PlanillasMenu/Default.cshtml", "Views/Shared/Components/PlanillasMenu/_Ayuda.cshtml",
                  "Views/Shared/_PlanillaPasos.cshtml", "Views/Planillas/LotePlanilla.cshtml", "Views/Planillas/LotePrecios.cshtml",
-                 "Views/Planillas/LoteStock.cshtml", "Services/Planillas/PlanillasUi.cs"]),
+                 "Views/Planillas/LoteStock.cshtml", "Services/Planillas/PlanillasUi.cs"],
+                OtrosRecorridos: ["planillas-exportar", "planillas-columnas", "planillas-precios", "planillas-stock", "planillas-aplicar",
+                    "planillas-descartar", "planillas-deshacer"]),
             .. AyudaVentas.Guias,
             .. AyudaMoneda.Guias,
             .. AyudaProveedores.Guias,
@@ -289,10 +457,26 @@ namespace TheBuryProject.Helpers.Ayuda
                 .Select(x => (x.Pestana, x.Guia!))
                 .ToList();
 
-        /// <summary>true si el usuario puede abrir la pantalla del recorrido y ver su guía.</summary>
+        /// <summary>Guía a la que pertenece el recorrido.</summary>
+        public static GuiaAyuda? GuiaDe(RecorridoAyuda recorrido) =>
+            Guias.FirstOrDefault(g => g.TodosLosRecorridos.Contains(recorrido.Clave));
+
+        /// <summary>
+        /// true si el usuario puede abrir la pantalla del recorrido, tiene alguno de sus permisos de tarea (si los tiene) y ve su guía.
+        /// </summary>
         public static bool PuedeRecorrer(ClaimsPrincipal user, RecorridoAyuda recorrido) =>
             recorrido.PermisosPantalla.All(p => user.TienePermiso(p.Modulo, p.Accion))
-            && GuiasVisibles(user).Any(g => g.Recorrido == recorrido.Clave);
+            && (recorrido.PermisosTarea ?? []).All(p => user.TienePermiso(p.Modulo, p.Accion)
+                || (p.AccionAlternativa is { } alternativa && user.TienePermiso(p.Modulo, alternativa)))
+            && GuiaDe(recorrido) is { } guia && PuedeVer(user, guia);
+
+        /// <summary>Recorridos de la guía que el usuario puede hacer, en el orden de la guía.</summary>
+        public static IReadOnlyList<RecorridoAyuda> RecorridosDe(ClaimsPrincipal user, GuiaAyuda guia) =>
+            guia.TodosLosRecorridos
+                .Select(Recorrido)
+                .Where(r => r is not null && PuedeRecorrer(user, r))
+                .Select(r => r!)
+                .ToList();
 
         /// <summary>
         /// Recorridos que el usuario puede hacer y que pasan por la pantalla actual: los que empiezan en ella y los de tarea con algún paso en

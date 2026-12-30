@@ -56,7 +56,7 @@
         @if (puedeActualizar)
         {
             <div class="dolar-acciones" data-ayuda-ancla="moneda-manual">
-                <form asp-action="Actualizar" method="post" data-prevent-double-submit>
+                <form data-ayuda-ancla="moneda-actualizar" asp-action="Actualizar" method="post" data-prevent-double-submit>
                     <button type="submit" class="@(principal ? "btn-erp-primary" : "btn-erp-secondary")">
                         <span class="material-symbols-outlined" aria-hidden="true">refresh</span>
                         Actualizar ahora
@@ -68,7 +68,7 @@
                 </button>
                 @if (manualVigente)
                 {
-                    <form asp-action="FinalizarManual" method="post" data-prevent-double-submit
+                    <form data-ayuda-ancla="moneda-quitar-manual" asp-action="FinalizarManual" method="post" data-prevent-double-submit
                           data-confirm="¿Dejar de usar el valor cargado a mano? Vuelve a usarse el último valor automático." data-confirm-tone="primary">
                         <input type="hidden" name="id" value="@enUso!.Id" />
                         <button type="submit" class="btn-erp-ghost">Quitar el valor a mano</button>
@@ -173,7 +173,7 @@
 {
     <dialog id="dolar-revisar" class="erp-dialogo erp-legible" aria-labelledby="dolar-revisar-titulo">
         <h2 id="dolar-revisar-titulo" class="erp-dialogo__titulo">¿Es correcto este valor?</h2>
-        <div class="erp-dialogo__cuerpo">
+        <div data-ayuda-ancla="moneda-revisar-datos" class="erp-dialogo__cuerpo">
             <dl class="erp-datos erp-datos--renglones">
                 <div><dt>Llegó de @DolarHoyUi.Fuente(retenida.Fuente)</dt><dd>@DolarHoyUi.Pesos(retenida.CompraRecibida)</dd></div>
                 <div><dt>Último valor automático</dt><dd>@DolarHoyUi.Pesos(estado.Oficial?.Compra)</dd></div>
@@ -181,7 +181,7 @@
             </dl>
             <p>Es una diferencia de @DolarHoyUi.Porcentaje(retenida.VariacionPorcentaje). Comparalo con otra fuente, como un banco o un diario, antes de aceptarlo.</p>
         </div>
-        <div class="erp-dialogo__pie">
+        <div data-ayuda-ancla="moneda-revisar-pie" class="erp-dialogo__pie">
             <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cerrar sin aceptar</button>
             <form asp-action="ConfirmarRechazada" method="post" data-prevent-double-submit
                   data-confirm="¿Aceptar @DolarHoyUi.Pesos(retenida.CompraRecibida) como dólar oficial?" data-confirm-tone="primary">

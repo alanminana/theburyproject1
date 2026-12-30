@@ -74,7 +74,7 @@
         </nav>
 
         <div class="inv-panel inv-panel--tabla">
-            <form method="get" asp-controller="Producto" asp-action="UnidadesGlobal" class="inv-filters" role="search" aria-label="Filtrar unidades">
+            <form data-ayuda-ancla="inventario-unidades-buscar" method="get" asp-controller="Producto" asp-action="UnidadesGlobal" class="inv-filters" role="search" aria-label="Filtrar unidades">
                 <div class="inv-filtros-linea inv-filtros-linea--llena">
                     <label class="sr-only" for="filtro-texto">Buscar por código, serie o producto</label>
                     <input id="filtro-texto" type="search" name="texto" value="@filtros.Texto" class="inv-control inv-control--busqueda" placeholder="Código, serie o producto" />

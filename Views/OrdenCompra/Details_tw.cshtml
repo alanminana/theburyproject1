@@ -48,7 +48,7 @@
             <span aria-current="page">@Model.Numero</span>
         </nav>
         <div class="erp-encabezado">
-            <div class="erp-encabezado__texto">
+            <div class="erp-encabezado__texto" data-ayuda-ancla="compras-estado">
                 <h1 class="erp-encabezado__titulo">Orden @Model.Numero</h1>
                 <span class="@OrdenCompraUiHelper.EstadoBadgeClass(Model.Estado)">@estadoNombre</span>
                 @if (vencida)

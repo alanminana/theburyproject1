@@ -92,7 +92,7 @@
                         }
                         <button type="submit" class="btn primary" id="ml-publish-btn" disabled="@(Model.PuedeSimular ? null : "disabled")"><span class="material-symbols-outlined" data-ml-btn-icon style="font-size:16px">science</span><span data-ml-btn-text>Simular publicación</span></button>
                     </form>
-                    <form asp-action="BorradorDescartar" method="post" data-prevent-double-submit data-confirm="¿Descartar el borrador? Si no se publicó en ML, solo se oculta localmente.">
+                    <form data-ayuda-ancla="mercadolibre-borrador-descartar" asp-action="BorradorDescartar" method="post" data-prevent-double-submit data-confirm="¿Descartar el borrador? Si no se publicó en ML, solo se oculta localmente.">
                         @Html.AntiForgeryToken()
                         <input type="hidden" name="id" value="@Model.Id" />
                         <button type="submit" class="btn ghost" disabled="@(Model.PuedeDescartar ? null : "disabled")" style="color:var(--red)">Descartar</button>
@@ -123,7 +123,7 @@
 <!-- Formulario -->
 @if (Model.PuedeEditar && User.TienePermiso("mercadolibre", "sync"))
 {
-    <form asp-action="BorradorActualizar" method="post" data-prevent-double-submit>
+    <form data-ayuda-ancla="mercadolibre-borrador-datos" asp-action="BorradorActualizar" method="post" data-prevent-double-submit>
         @Html.AntiForgeryToken()
         <input type="hidden" asp-for="Id" />
         <input type="hidden" asp-for="ProductoId" />
@@ -232,7 +232,7 @@
             <div class="field full" style="margin-top:14px"><label asp-for="Garantia">Garantía (informativo)</label><input asp-for="Garantia" placeholder="Ej: Garantía oficial 12 meses" /></div>
         </div></div>
 
-        <div class="pageacts">
+        <div class="pageacts" data-ayuda-ancla="mercadolibre-borrador-guardar">
             <button type="submit" class="btn primary"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2zM17 21v-8H7v8M7 3v5h8"></path></svg>Guardar borrador</button>
         </div>
     </form>

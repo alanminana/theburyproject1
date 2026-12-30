@@ -51,7 +51,7 @@
                 <p class="erp-vacio__titulo">Todavía no hay medios de pago</p>
                 @if (puedeAgregarMedio)
                 {
-                    <button type="button" class="btn-erp-primary" data-medios-datos="@MediosPagoUi.MedioNuevo(Url)">Agregar medio de pago</button>
+                    <button type="button" class="btn-erp-primary" data-ayuda-ancla="configuracion-medios-agregar-medio" data-medios-datos="@MediosPagoUi.MedioNuevo(Url)">Agregar medio de pago</button>
                 }
             }
         </section>
@@ -60,7 +60,7 @@
     {
         <div class="medios">
             <div class="medios__lateral">
-                <nav class="medios__lista" aria-label="Medios de pago">
+                <nav class="medios__lista" aria-label="Medios de pago" data-ayuda-ancla="configuracion-medios-lista">
                     @foreach (var opcion in Model.Medios)
                     {
                         <a asp-action="MediosPago" asp-route-medioId="@opcion.Id" class="medios__opcion" aria-current="@(opcion.Id == medio.Id ? "page" : null)">
@@ -72,7 +72,7 @@
                 </nav>
                 @if (puedeAgregarMedio)
                 {
-                    <button type="button" class="btn-erp-secondary btn-erp-sm" data-medios-datos="@MediosPagoUi.MedioNuevo(Url)">
+                    <button type="button" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-medios-agregar-medio" data-medios-datos="@MediosPagoUi.MedioNuevo(Url)">
                         <span class="material-symbols-outlined" aria-hidden="true">add</span>
                         Agregar medio
                     </button>
@@ -95,9 +95,9 @@
                             <div class="erp-encabezado__acciones">
                                 @if (MediosPagoUi.LlevaTarjetas(medio.TipoPago))
                                 {
-                                    <button type="button" class="btn-erp-secondary btn-erp-sm" data-medios-datos="@MediosPagoUi.TarjetaNueva(Url, medio)">Agregar tarjeta</button>
+                                    <button type="button" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-medios-agregar-tarjeta" data-medios-datos="@MediosPagoUi.TarjetaNueva(Url, medio)">Agregar tarjeta</button>
                                 }
-                                <button type="button" class="btn-erp-secondary btn-erp-sm" data-medios-datos="@MediosPagoUi.CambiarMedio(Url, medio)">Editar medio</button>
+                                <button type="button" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-medios-editar-medio" data-medios-datos="@MediosPagoUi.CambiarMedio(Url, medio)">Editar medio</button>
                             </div>
                         }
                     </div>

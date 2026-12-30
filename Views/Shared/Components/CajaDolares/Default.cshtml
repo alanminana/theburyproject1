@@ -81,7 +81,7 @@
                         @if (Model.PuedeRegistrar)
                         {
                             <a asp-controller="CajaDolares" asp-action="Recibir" asp-route-ventaId="@p.VentaId" asp-route-pagoCuotaId="@p.PagoCuotaId"
-                               class="underline text-amber-100">@p.Operacion</a>
+                               class="underline text-amber-100" data-ayuda-ancla="caja-dolares-cobro-pendiente">@p.Operacion</a>
                         }
                         else
                         {

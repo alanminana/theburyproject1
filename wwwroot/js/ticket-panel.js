@@ -107,9 +107,9 @@
             });
         }
 
-        // Escape key
+        // Escape key (durante un recorrido de ayuda, Esc cierra solo el recorrido: erp-recorrido.js)
         document.addEventListener('keydown', function (e) {
-            if (e.key === 'Escape' && isOpen()) closePanel();
+            if (e.key === 'Escape' && isOpen() && !document.documentElement.hasAttribute('data-erp-recorrido')) closePanel();
         });
 
         // Refresh after ticket creation

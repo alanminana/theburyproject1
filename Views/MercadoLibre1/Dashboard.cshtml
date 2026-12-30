@@ -29,7 +29,7 @@
     </div>
 </div>
 
-<div class="strip">
+<div class="strip" data-ayuda-ancla="mercadolibre-panel-resumen">
     <div class="cell">
         <span class="lbl">Cuenta</span>
         @if (Model.Conexion.CuentaConectada)
@@ -91,7 +91,7 @@
             MercadoLibreAlertaSeveridad.Warning => "tray warn",
             _ => "tray bad"
         };
-        <div class="@trayCls">
+        <div class="@trayCls" data-ayuda-ancla="mercadolibre-panel-bandeja">
             <span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 8v5M12 16h.01"></path><circle cx="12" cy="12" r="9"></circle></svg></span>
             <b>@a.Titulo</b><span>— @a.Descripcion</span>
             @if (!string.IsNullOrEmpty(a.LinkAccion))
@@ -103,13 +103,13 @@
 }
 else
 {
-    <div class="tray">
+    <div class="tray" data-ayuda-ancla="mercadolibre-panel-bandeja">
         <span class="ic"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"></path></svg></span>
         <b>Todo al día</b><span>— no hay pendientes que requieran acción.</span>
     </div>
 }
 
-<div class="kgrid">
+<div class="kgrid" data-ayuda-ancla="mercadolibre-panel-tarjetas">
     <a class="kcard" asp-action="Listings" style="text-decoration:none;color:inherit">
         <div class="top"><div class="ttl"><span class="ci pub"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M3 9h18M8 4v16"></path></svg></span>Publicaciones</div><svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"></path></svg></div>
         <div class="metrics">
@@ -184,13 +184,13 @@ else
 </div>
 
 <details class="diag-wrap" style="margin-top:16px">
-    <summary class="diag" style="list-style:none">
+    <summary class="diag" data-ayuda-ancla="mercadolibre-panel-diagnostico" style="list-style:none">
         <svg class="l" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="4" y1="6" x2="20" y2="6"></line><line x1="4" y1="12" x2="14" y2="12"></line><line x1="4" y1="18" x2="18" y2="18"></line><circle cx="17" cy="6" r="2" fill="currentColor"></circle><circle cx="11" cy="12" r="2" fill="currentColor"></circle><circle cx="15" cy="18" r="2" fill="currentColor"></circle></svg>
         <b>Diagnóstico avanzado</b><span>· KPIs detallados, webhooks, sync e historiales</span>
         <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"></path></svg>
     </summary>
 
-    <div class="tiles" style="margin-top:16px">
+    <div class="tiles" data-ayuda-ancla="mercadolibre-panel-detalle" style="margin-top:16px">
         <div class="tile"><div class="tl">Pubs · activas / pausadas</div><div class="tv">@Model.Publicaciones.Activas / @Model.Publicaciones.Pausadas</div></div>
         <div class="tile"><div class="tl">Stock ML&gt;ERP / ERP&gt;ML</div><div class="tv amber">@Model.StockPrecio.StockMlMayorErp / @Model.StockPrecio.StockErpMayorMl</div></div>
         <div class="tile"><div class="tl">Ventas 24h / 7d / 30d</div><div class="tv">@Model.Ordenes.Ventas24h / @Model.Ordenes.Ventas7d / @Model.Ordenes.Ventas30d</div></div>

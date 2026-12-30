@@ -40,7 +40,7 @@
         </div>
         <p id="fijar-ayuda" class="inv-ayuda-texto">El costo se toma del producto; no se modifica. Rige desde ahora. El sugerido solo se cobra si lo guardás acá, y Venta y Cotización lo usan solo si esta lista es la predeterminada.</p>
 
-        <div class="inv-actions">
+        <div data-ayuda-ancla="inventario-fijar-guardar" class="inv-actions">
             <a asp-action="Precios" asp-route-id="@Model.ListaId" class="inv-btn inv-btn--ghost">Cancelar</a>
             <button type="submit" class="inv-btn inv-btn--primary">Fijar precio</button>
         </div>

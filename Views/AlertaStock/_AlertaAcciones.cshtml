@@ -19,7 +19,7 @@
             <input type="hidden" name="id" value="@Model.Id" />
             <input type="hidden" name="rowVersion" value="@version" disabled="@(version == null)" />
             <input type="hidden" name="returnUrl" value="@volver" />
-            <button type="submit" class="inv-btn inv-btn--ghost inv-btn--sm" aria-label="Resolver la alerta de @Model.ProductoNombre">Resolver</button>
+            <button data-ayuda-ancla="inventario-alerta-resolver" type="submit" class="inv-btn inv-btn--ghost inv-btn--sm" aria-label="Resolver la alerta de @Model.ProductoNombre">Resolver</button>
         </form>
     }
     @if (enMenu && Model.Estado == EstadoAlerta.Pendiente)
@@ -30,7 +30,7 @@
             <input type="hidden" name="returnUrl" value="@volver" />
             @if (comoMenu)
             {
-                <button type="submit" class="erp-menu__item">
+                <button data-ayuda-ancla="inventario-alerta-en-proceso" type="submit" class="erp-menu__item">
                     <span class="material-symbols-outlined" aria-hidden="true">hourglass_top</span> Marcar en proceso
                 </button>
             }
@@ -50,7 +50,7 @@
             <input type="hidden" name="returnUrl" value="@volver" />
             @if (comoMenu)
             {
-                <button type="submit" class="erp-menu__item">
+                <button data-ayuda-ancla="inventario-alerta-ignorar" type="submit" class="erp-menu__item">
                     <span class="material-symbols-outlined" aria-hidden="true">do_not_disturb_on</span> Ignorar…
                 </button>
             }

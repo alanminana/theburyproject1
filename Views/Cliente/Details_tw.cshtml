@@ -318,7 +318,7 @@ else
         </div>
     </div>
 
-    <div class="grid-kpi" style="margin-top:1.5rem">
+    <div class="grid-kpi" data-ayuda-ancla="clientes-ficha-resumen" style="margin-top:1.5rem">
         @* Cupo, no permiso: si la aptitud no habilita a operar, la card deja el acento lima para
                no contradecir al KPI de aptitud ni al aviso de abajo. *@
         <div class="kpi @(esNoApto || esRequiereAut ? string.Empty : "kpi--accent")">
@@ -348,7 +348,7 @@ else
 
     @if (mostrarBanner)
     {
-        <div class="apt-card @aptitudCard" style="margin-top:1.25rem">
+        <div class="apt-card @aptitudCard" data-ayuda-ancla="clientes-aptitud" style="margin-top:1.25rem">
             <div class="apt-ic"><span class="material-symbols-outlined">@aptitudIcon</span></div>
             <div class="flex-1 min-w-0">
                 <div class="font-semibold text-white">@aptitudLabel para operar</div>
@@ -388,7 +388,7 @@ else
                 {
                     <input type="hidden" name="returnUrl" value="@returnUrl" />
                 }
-                <button type="submit" class="btn btn-soft btn-sm"><span class="material-symbols-outlined">refresh</span>Recalcular aptitud</button>
+                <button type="submit" class="btn btn-soft btn-sm" data-ayuda-ancla="clientes-recalcular-aptitud"><span class="material-symbols-outlined">refresh</span>Recalcular aptitud</button>
             </form>
             }
         </div>
@@ -430,7 +430,7 @@ else
     <div class="tabs-scroll-shell" data-oc-scroll data-oc-scroll-shell style="margin-top:1.5rem">
         <div data-oc-scroll-fade="left" hidden></div>
         <div data-oc-scroll-fade="right" hidden></div>
-        <div class="tabs-scroll" role="tablist" aria-label="Secciones del cliente" data-oc-scroll-region>
+        <div class="tabs-scroll" data-ayuda-ancla="clientes-ficha-pestanas" role="tablist" aria-label="Secciones del cliente" data-oc-scroll-region>
             <button type="button" id="tab-resumen" class="tab-btn is-active" role="tab" aria-selected="true"
                     aria-controls="panel-resumen" data-cliente-tab="resumen">
                 <span class="material-symbols-outlined">dashboard</span>Resumen
@@ -1406,7 +1406,7 @@ else
                 </div>
                 <div class="drawer-foot">
                     <button type="button" data-cliente-close-nivel-manual class="btn btn-ghost">Cancelar</button>
-                    <button type="submit" class="btn btn-primary"><span class="material-symbols-outlined">save</span>Guardar puntaje</button>
+                    <button type="submit" class="btn btn-primary" data-ayuda-ancla="clientes-puntaje-guardar"><span class="material-symbols-outlined">save</span>Guardar puntaje</button>
                 </div>
             </form>
             @if (tieneNivelManual)

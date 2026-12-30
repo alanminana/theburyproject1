@@ -115,7 +115,7 @@
                 {
                     <form asp-action="AplicarAlImpreso" method="post" class="contents" data-prevent-double-submit>
                         @Html.AntiForgeryToken()
-                        <button type="submit" class="btn-erp-warning btn-sm pl-banner-action"
+                        <button type="submit" class="btn-erp-warning btn-sm pl-banner-action" data-ayuda-ancla="configuracion-contrato-aplicar"
                                 data-confirm="¿Aplicar «@enUso.Nombre» al contrato impreso? Los contratos ya emitidos no cambian." data-confirm-tone="primary">
                             <span class="material-symbols-outlined text-sm" aria-hidden="true">sync</span>
                             Aplicar al impreso
@@ -158,7 +158,7 @@
             {
                 var key = EstadoKey(p);
                 var isCurrent = key == "enuso";
-                <div class="pl-card @(isCurrent ? "is-current" : "") @(p.Activa ? "" : "is-off")">
+                <div data-ayuda-ancla="configuracion-contrato-tarjeta" class="pl-card @(isCurrent ? "is-current" : "") @(p.Activa ? "" : "is-off")">
                     <div class="pl-card-head">
                         <div class="pl-card-mark">
                             <span class="material-symbols-outlined" aria-hidden="true">@(isCurrent ? "contract" : "description")</span>
@@ -194,13 +194,13 @@
                         @if (puedeEditar)
                         {
                             <div class="pl-card-actions">
-                                <a asp-action="Edit" asp-route-id="@p.Id" class="btn-erp-secondary btn-sm no-underline" aria-label="Editar plantilla @p.Nombre">
+                                <a data-ayuda-ancla="configuracion-contrato-editar" asp-action="Edit" asp-route-id="@p.Id" class="btn-erp-secondary btn-sm no-underline" aria-label="Editar plantilla @p.Nombre">
                                     <span class="material-symbols-outlined text-sm" aria-hidden="true">edit</span>
                                     Editar
                                 </a>
                                 <form asp-action="ToggleActiva" asp-route-id="@p.Id" method="post" class="contents" data-prevent-double-submit>
                                     @Html.AntiForgeryToken()
-                                    <button type="submit"
+                                    <button data-ayuda-ancla="configuracion-contrato-activa" type="submit"
                                             class="@(p.Activa ? "btn-erp-ghost" : "btn-erp-warning") btn-sm"
                                             aria-label="@(p.Activa ? "Desactivar" : "Activar") plantilla @p.Nombre"
                                             data-confirm="@(p.Activa ? "¿Desactivar esta plantilla?" : "¿Activar esta plantilla?")" data-confirm-tone="primary">

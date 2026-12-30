@@ -56,7 +56,7 @@
     }
 
     <!-- KPIs -->
-    <div class="grid-kpi" style="margin-top:1rem">
+    <div class="grid-kpi" style="margin-top:1rem" data-ayuda-ancla="caja-historial-totales">
         <div class="kpi">
             <div class="kpi-label">Cierres del período</div>
             <div class="kpi-value">@Model.TotalCierres</div>
@@ -225,7 +225,7 @@
                                     }
                                     <td style="text-align:right">
                                         <a asp-action="DetallesCierre" asp-route-id="@cierre.Id"
-                                           class="btn btn-ghost btn-sm" style="text-decoration:none">Ver detalle</a>
+                                           class="btn btn-ghost btn-sm" data-ayuda-ancla="caja-historial-ver" style="text-decoration:none">Ver detalle</a>
                                     </td>
                                 </tr>
                             }
@@ -262,7 +262,7 @@
                 var chipClassM = !cierre.TieneDiferencia ? "chip-ok" : (difM > 0 ? "chip-warn" : "chip-bad");
                 var difSignM = !cierre.TieneDiferencia ? "" : (difM > 0 ? "+ " : "− ");
                 <a asp-action="DetallesCierre" asp-route-id="@cierre.Id"
-                   class="card card-pad block" style="text-decoration:none;margin-bottom:.625rem">
+                   class="card card-pad block" data-ayuda-ancla="caja-historial-ver" style="text-decoration:none;margin-bottom:.625rem">
                     <div class="flex items-center justify-between">
                         <div>
                             <div style="color:var(--pal-neutral-200);font-weight:500">@cajaNombreM</div>

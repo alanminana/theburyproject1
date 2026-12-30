@@ -42,10 +42,12 @@ Un recorrido de tarea (`RecorridoAyuda` con algún paso `Tocar` o `Completar`) a
 - `Opcional: true` cuando el elemento depende del permiso o del estado. Un paso obligatorio espera 6 segundos a que aparezca; si no aparece, el recorrido avisa y termina con el enlace a la guía.
 - Recorridos de más de una página: `Pantalla` en cada paso de la pantalla siguiente. El recorrido sigue allá solo si el usuario llega en los 10 minutos siguientes.
 - El último paso señala el botón de guardar y dice que el recorrido termina ahí. Durante el recorrido no se envía ningún formulario.
-- Sin recorrido, con el motivo en la matriz: lo que se hace con un botón que no se deshace (eliminar, dar de baja, cancelar, copiar encima), lo que afecta a muchos registros a la vez, tareas de uno o dos pasos evidentes y pantallas de consulta. Un formulario cuyo último botón no se deshace (cerrar la caja) sí puede tener recorrido: acompaña hasta ese botón, no lo toca y lo dice.
+- **Cada función de la matriz tiene su recorrido** (decisión del propietario, 2026-12-30). Lo que no se deshace (eliminar, dar de baja, cancelar, copiar encima) y lo que afecta a muchos registros: el recorrido acompaña hasta el botón final, no lo toca y lo dice. Una consulta: el recorrido muestra dónde mirar (buscador, filtros, pestañas). Solo queda sin recorrido lo que técnicamente no puede tenerlo (una página sin sesión, por ejemplo), con el motivo en la matriz.
+- Una función es lo que empieza con un botón distinto: «Crear, editar o dar de baja» son tres recorridos. Una guía con varias funciones lleva el recorrido principal en `Recorrido` y los demás en `OtrosRecorridos`. Cada recorrido pertenece a una sola guía y su título es el nombre corto de la tarea, porque es el rótulo del botón cuando la guía ofrece varios.
+- `PermisosTarea`: los permisos de la tarea cuando la pantalla pide menos (dar de baja pide el de borrar). Hacen falta todos; uno u otro es un permiso con `AccionAlternativa`, como en `[PermisoRequerido]`. Sin ellos, el recorrido no se ofrece.
 - La pantalla de inicio del recorrido no puede necesitar un id: el centro de ayuda arma la dirección sin él. Si la tarea empieza en una operación concreta, el recorrido empieza en el listado (como los de Cajas, que empiezan en `Caja/Index`) o queda propuesto en la matriz.
 - Pestañas de una misma pantalla: el paso que toca la pestaña es `Navega`. Desde la ayuda, el recorrido empieza en la pestaña siguiente solo si el enlace no está o es la página actual (`aria-current="page"`), así que una lista «Todos» que también muestra el botón del paso siguiente empieza por el principio.
-- De 3 a 7 pasos. Anclas: un `#id` estable que ya existe o `data-ayuda-ancla="<modulo>-<elemento>"` en el elemento real. Nunca clases ni posiciones.
+- De 2 a 7 pasos. Anclas: un `#id` estable que ya existe o `data-ayuda-ancla="<modulo>-<elemento>"` en el elemento real. Nunca clases ni posiciones.
 - `PermisosPantalla`: los mismos `[PermisoRequerido]` que la pantalla de inicio. Lo comprueba `AyudaCatalogoTests`.
 
 ## `/manual-usuario <módulo>`
@@ -57,6 +59,7 @@ Un recorrido de tarea (`RecorridoAyuda` con algún paso `Tocar` o `Completar`) a
 5. **Capturas.** Sembrar datos inventados si hacen falta (seeders de E2E, solo en bases `_Preview` o en el CI), agregar la captura en `e2e-ayuda/capturas.spec.js` y en la guía, y generarlas con `npm run ayuda:capturas`.
 6. **Validar**, proporcional a lo cambiado:
    - build y `AyudaCatalogoTests`, `AyudaRotulosTests`, `AyudaManualHttpTests`, `AyudaModulosEjemplosTests`;
+   - `npm run ayuda:recorridos` contra una instancia sintética, con `RECORRIDOS=<claves>` para acotar: recorre cada recorrido de punta a punta a 1366 y a 390 y deja el informe en `qa-evidence/ayuda/`;
    - el harness `e2e-js` completo si cambió el motor, el diálogo o el CSS compartido;
    - QA en navegador sobre una instancia propia con datos de prueba, en 390 y 1366 (más 768 y 1920 si cambió el diálogo): el diálogo, cada artículo contra su pantalla y cada recorrido de punta a punta, también con Esc dentro de una ventana;
    - lo que no se pudo comprobar queda «Parcial» o «No» en la columna Verificado de la matriz, nunca «Sí».

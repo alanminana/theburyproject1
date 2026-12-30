@@ -65,7 +65,7 @@
             <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
 
             <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
-                <section class="erp-seccion" aria-labelledby="cxp-comprobante-datos">
+                <section class="erp-seccion" data-ayuda-ancla="proveedores-comprobante-datos" aria-labelledby="cxp-comprobante-datos">
                     <h2 id="cxp-comprobante-datos" class="erp-seccion__titulo">Comprobante</h2>
                     <div class="grid gap-4">
                         <fieldset class="erp-campo">
@@ -111,7 +111,7 @@
                     </div>
                 </section>
 
-                <section class="erp-seccion" aria-labelledby="cxp-comprobante-importes">
+                <section class="erp-seccion" data-ayuda-ancla="proveedores-comprobante-importes" aria-labelledby="cxp-comprobante-importes">
                     <h2 id="cxp-comprobante-importes" class="erp-seccion__titulo">Importes</h2>
                     <div class="grid gap-4">
                         <div class="erp-campos">
@@ -136,7 +136,7 @@
                 </section>
             </div>
 
-            <div class="erp-barra-accion">
+            <div class="erp-barra-accion" data-ayuda-ancla="proveedores-comprobante-registrar">
                 <p class="erp-total" role="status" aria-live="polite">
                     <span class="erp-total__etiqueta">Total del comprobante</span>
                     <strong class="erp-total__importe" data-cxp-total-comprobante-texto>@CuentaPorPagarUiHelper.Moneda(sinImportes ? 0m : d.ImporteNeto + d.ImporteIva)</strong>

@@ -140,7 +140,7 @@
                                         @if (canUpdate)
                                         {
                                             <button type="button" data-seguridad-role-id="@rol.Id" data-seguridad-return-url="@currentUrl"
-                                                    class="btn-edit-role row-action"
+                                                    class="btn-edit-role row-action" data-ayuda-ancla="seguridad-editar-rol"
                                                     title="Editar">
                                                 <span class="material-symbols-outlined" aria-hidden="true">edit</span>
                                                 <span class="row-action__label">Editar</span>
@@ -149,7 +149,7 @@
                                         @if (canCreate)
                                         {
                                             <button type="button" data-seguridad-role-id="@rol.Id" data-seguridad-return-url="@currentUrl"
-                                                    class="btn-duplicate-role row-action row-action--warning"
+                                                    class="btn-duplicate-role row-action row-action--warning" data-ayuda-ancla="seguridad-duplicar-rol"
                                                     title="Duplicar">
                                                 <span class="material-symbols-outlined" aria-hidden="true">content_copy</span>
                                                 <span class="row-action__label">Duplicar</span>
@@ -169,7 +169,7 @@
                                                 <input type="hidden" name="activo" value="@(rol.Activo ? "false" : "true")" />
                                                 <input type="hidden" name="returnUrl" value="@currentUrl" />
                                                 <button type="submit"
-                                                        class="row-action"
+                                                        class="row-action" data-ayuda-ancla="seguridad-rol-estado"
                                                         title="@(rol.Activo ? "Desactivar" : "Activar")">
                                                     <span class="material-symbols-outlined" aria-hidden="true">@(rol.Activo ? "toggle_off" : "toggle_on")</span>
                                                     <span class="row-action__label">@(rol.Activo ? "Desactivar" : "Activar")</span>
@@ -193,7 +193,7 @@
                                                 <input type="hidden" name="id" value="@rol.Id" />
                                                 <input type="hidden" name="returnUrl" value="@currentUrl" />
                                                 <button type="submit"
-                                                        class="row-action row-action--danger @(rol.CantidadUsuarios > 0 ? "row-action--disabled" : string.Empty)"
+                                                        class="row-action row-action--danger @(rol.CantidadUsuarios > 0 ? "row-action--disabled" : string.Empty)" data-ayuda-ancla="seguridad-eliminar-rol"
                                                         title="@(rol.CantidadUsuarios > 0 ? "El rol tiene usuarios asignados" : "Eliminar")">
                                                     <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                                                     <span class="row-action__label">Eliminar</span>

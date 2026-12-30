@@ -24,12 +24,12 @@
 
         <section class="erp-seccion" aria-label="Aviso de datos desactualizados">
             <p class="cfg-intro">Cada cuánto se pide revisar los datos de un cliente.</p>
-            <label class="cfg-interruptor">
+            <label class="cfg-interruptor" data-ayuda-ancla="configuracion-cliente-aviso">
                 <input asp-for="Activa" type="checkbox" role="switch" data-cfg-activa disabled="@(!puedeEditar)" />
                 Avisar cuando los datos de un cliente llevan mucho tiempo sin revisarse
             </label>
 
-            <div class="erp-campo cliente-plazo">
+            <div class="erp-campo cliente-plazo" data-ayuda-ancla="configuracion-cliente-plazo">
                 <div class="cfg-frase">
                     <label asp-for="DiasRevision">Avisar cada</label>
                     <input asp-for="DiasRevision" type="number" inputmode="numeric" step="1" class="input-erp" min="@minimo" max="@maximo" required

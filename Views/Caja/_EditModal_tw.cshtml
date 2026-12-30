@@ -49,7 +49,7 @@
                 </div>
 
                 <!-- Código + Nombre -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4" data-ayuda-ancla="caja-form-datos">
                     <div>
                         <label asp-for="Codigo" class="label">Código <span class="req">*</span></label>
                         <div class="field-icon">
@@ -95,7 +95,7 @@
                 </div>
 
                 <!-- Activa -->
-                <div class="card-2 p-3 flex items-center justify-between gap-3">
+                <div class="card-2 p-3 flex items-center justify-between gap-3" data-ayuda-ancla="caja-form-activa">
                     <div>
                         <div class="text-sm font-semibold text-slate-300">Caja activa</div>
                         <div class="text-xs muted-2">Disponible para apertura y operaciones</div>
@@ -107,7 +107,7 @@
                 </div>
 
                 <!-- Padrón de usuarios habilitados -->
-                <div class="card card-pad">
+                <div class="card card-pad" data-ayuda-ancla="caja-form-usuarios">
                     <div class="flex items-center gap-2 mb-1">
                         <span class="material-symbols-outlined" style="color:var(--pal-accent);font-size:20px">badge</span>
                         <h3 class="font-semibold text-white">Usuarios habilitados</h3>
@@ -165,7 +165,7 @@
             </div>
 
             <!-- Footer -->
-            <div class="flex gap-3 p-6 border-t border-slate-800 shrink-0 justify-end">
+            <div class="flex gap-3 p-6 border-t border-slate-800 shrink-0 justify-end" data-ayuda-ancla="caja-form-guardar">
                 <button type="button" data-caja-close-modal class="btn btn-ghost">Cancelar</button>
                 <button type="submit" id="btnGuardarCaja" class="btn btn-primary">
                     <span class="material-symbols-outlined">save</span>Guardar cambios

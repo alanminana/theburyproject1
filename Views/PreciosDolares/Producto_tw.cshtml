@@ -60,7 +60,7 @@
 
     @if (Model.Referencia.Dolarizado)
     {
-        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="base-titulo">
+        <section data-ayuda-ancla="inventario-usd-base" class="card-erp-panel p-4 sm:p-5" aria-labelledby="base-titulo">
             <h2 id="base-titulo" class="text-base font-semibold text-slate-100">Precio y costos base</h2>
             <form asp-action="GuardarProducto" method="post" class="mt-3 space-y-4" aria-labelledby="base-titulo" data-prevent-double-submit>
                 <input type="hidden" name="Id" value="@producto.Id" />
@@ -87,7 +87,7 @@
             </form>
         </section>
 
-        <section class="card-erp-panel p-4 sm:p-5" aria-labelledby="listas-titulo">
+        <section data-ayuda-ancla="inventario-usd-listas" class="card-erp-panel p-4 sm:p-5" aria-labelledby="listas-titulo">
             <h2 id="listas-titulo" class="text-base font-semibold text-slate-100">Precios de lista vigentes</h2>
             @if (Model.Listas.Count == 0)
             {

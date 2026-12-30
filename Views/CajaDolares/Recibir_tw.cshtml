@@ -74,7 +74,7 @@
             }
             else
             {
-                <div>
+                <div data-ayuda-ancla="caja-dolares-recibidos">
                     <label asp-for="MontoUsd" class="label">Dólares recibidos <span class="chip chip-info cur-chip">USD</span> <span class="req">*</span></label>
                     <div class="field-money field-money--usd field-money--lg max-w-xs">
                         <span class="cur">US$</span>
@@ -91,7 +91,7 @@
                     </p>
                 </div>
 
-                <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end" data-ayuda-ancla="caja-dolares-recibir">
                     <a href="@volverHref" class="btn btn-ghost no-underline">Cancelar</a>
                     <button type="submit" class="btn btn-primary">Recibir dólares</button>
                 </div>

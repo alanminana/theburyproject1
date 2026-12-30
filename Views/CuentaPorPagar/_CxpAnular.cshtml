@@ -19,11 +19,11 @@
             <input type="hidden" name="anticipoId" value="@Model.AnticipoId" />
         }
         <p class="erp-campo__ayuda" id="@(campo)-ayuda">@Model.Ayuda</p>
-        <div class="erp-campo">
+        <div class="erp-campo" data-ayuda-ancla="proveedores-anular-motivo">
             <label for="@campo">Motivo de la anulación</label>
             <textarea id="@campo" name="motivo" rows="2" maxlength="500" required aria-describedby="@(campo)-ayuda" class="input-erp"></textarea>
         </div>
-        <div>
+        <div data-ayuda-ancla="proveedores-anular-confirmar">
             <button type="submit" class="btn-erp-danger btn-erp-sm">
                 <span class="material-symbols-outlined" aria-hidden="true">block</span>
                 Confirmar anulación

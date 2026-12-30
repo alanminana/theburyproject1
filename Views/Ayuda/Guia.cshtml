@@ -28,23 +28,43 @@
             <button type="button" class="btn-erp-secondary" data-action="print">
                 <span class="material-symbols-outlined icon-erp" aria-hidden="true">print</span> Imprimir esta guía
             </button>
-            @if (Model.UrlRecorrido is not null)
+            @if (Model.Recorridos.Count == 1)
             {
-                @if (Model.Recorrido?.DeTarea == true)
+                var unico = Model.Recorridos[0];
+                @if (unico.Recorrido.DeTarea)
                 {
-                    <a class="btn-erp-primary no-underline" href="@Model.UrlRecorrido">
+                    <a class="btn-erp-primary no-underline" href="@unico.Url">
                         <span class="material-symbols-outlined icon-erp" aria-hidden="true">touch_app</span> Mostrame cómo hacerlo
                     </a>
                 }
                 else
                 {
-                    <a class="btn-erp-primary no-underline" href="@Model.UrlRecorrido">
+                    <a class="btn-erp-primary no-underline" href="@unico.Url">
                         <span class="material-symbols-outlined icon-erp" aria-hidden="true">tour</span> Recorrer la pantalla
                     </a>
                 }
             }
         </div>
     </header>
+
+    @if (Model.Recorridos.Count > 1)
+    {
+        @* Una guía con varias tareas: un recorrido por tarea, con su nombre. *@
+        <section class="lp-mostrame" aria-labelledby="ayuda-guia-recorridos">
+            <h2 id="ayuda-guia-recorridos" class="lp-mostrame__titulo">Mostrame cómo hacerlo</h2>
+            <ul class="lp-mostrame__lista">
+                @foreach (var r in Model.Recorridos)
+                {
+                    <li>
+                        <a class="btn-erp-secondary btn-erp-sm no-underline" href="@r.Url">
+                            <span class="material-symbols-outlined icon-erp" aria-hidden="true">@(r.Recorrido.DeTarea ? "touch_app" : "tour")</span>
+                            @(r.Recorrido.DeTarea ? r.Recorrido.Titulo : "Recorrer la pantalla")
+                        </a>
+                    </li>
+                }
+            </ul>
+        </section>
+    }
 
     <div class="ayuda-guia__grilla">
         <article class="ayuda-guia__contenido lp-contenido" aria-labelledby="ayuda-guia-contenido">

@@ -265,7 +265,8 @@
 
         document.addEventListener('keydown', function (e) {
             if (!abierto) return;
-            if (e.key === 'Escape') { cerrar(); return; }
+            // Durante un recorrido de ayuda (erp-recorrido.js), Esc cierra el recorrido y deja la ventana abierta.
+            if (e.key === 'Escape') { if (!document.documentElement.hasAttribute('data-erp-recorrido')) cerrar(); return; }
             if (e.key !== 'Tab') return;
             // Foco contenido dentro del diálogo abierto.
             var f = abierto.querySelectorAll('button:not([disabled]), input:not([type="hidden"]), select, textarea');

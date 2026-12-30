@@ -86,7 +86,7 @@
                         Registrar pago
                     </a>
                 }
-                <a asp-action="Antiguedad" asp-route-proveedorId="@f.ProveedorId" class="btn-erp-secondary">
+                <a asp-action="Antiguedad" asp-route-proveedorId="@f.ProveedorId" class="btn-erp-secondary" data-ayuda-ancla="proveedores-antiguedad">
                     <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
                     Antigüedad de deuda
                 </a>
@@ -113,7 +113,7 @@
                     <span class="material-symbols-outlined" aria-hidden="true">search</span>
                     Buscar
                 </button>
-                <button type="button" class="btn-erp-ghost" popovertarget="cxp-filtros">
+                <button type="button" class="btn-erp-ghost" data-ayuda-ancla="proveedores-cuentas-mas-filtros" popovertarget="cxp-filtros">
                     <span class="material-symbols-outlined" aria-hidden="true">tune</span>
                     Más filtros@(enPanel > 0 ? $" ({enPanel})" : "")
                 </button>
@@ -179,8 +179,16 @@
                 @foreach (var r in rapidos)
                 {
                     var actual = f.SoloVencidos == r.Vencidos && f.SoloPorPagar == r.PorPagar && f.Estado == r.Estado;
-                    <a href="@Enlace(("Estado", r.Estado?.ToString()), ("SoloVencidos", r.Vencidos ? "true" : null), ("SoloPorPagar", r.PorPagar ? "true" : null))"
-                       aria-current="@(actual ? "true" : null)">@r.Texto</a>
+                    if (r.Vencidos)
+                    {
+                        <a href="@Enlace(("Estado", r.Estado?.ToString()), ("SoloVencidos", r.Vencidos ? "true" : null), ("SoloPorPagar", r.PorPagar ? "true" : null))" data-ayuda-ancla="proveedores-cuentas-vencidos"
+                           aria-current="@(actual ? "true" : null)">@r.Texto</a>
+                    }
+                    else
+                    {
+                        <a href="@Enlace(("Estado", r.Estado?.ToString()), ("SoloVencidos", r.Vencidos ? "true" : null), ("SoloPorPagar", r.PorPagar ? "true" : null))"
+                           aria-current="@(actual ? "true" : null)">@r.Texto</a>
+                    }
                 }
             </nav>
         </div>
@@ -236,7 +244,14 @@
                             var menu = "cxp-mas-" + c.Id;
                             <tr>
                                 <td data-col="numero">
-                                    <a class="erp-listado__numero" asp-action="Detalle" asp-route-id="@c.Id">@c.NumeroComprobante</a>
+                                    @if (c.Tipo == TipoComprobanteProveedor.NotaCredito)
+                                    {
+                                        <a class="erp-listado__numero" data-ayuda-ancla="proveedores-cuentas-nc" asp-action="Detalle" asp-route-id="@c.Id">@c.NumeroComprobante</a>
+                                    }
+                                    else
+                                    {
+                                        <a class="erp-listado__numero" data-ayuda-ancla="proveedores-cuentas-numero" asp-action="Detalle" asp-route-id="@c.Id">@c.NumeroComprobante</a>
+                                    }
                                     <span class="erp-listado__dato">@CuentaPorPagarUiHelper.NombreTipo(c.Tipo)</span>
                                 </td>
                                 <td data-col="cliente"><span class="erp-listado__cliente">@c.ProveedorNombre</span></td>

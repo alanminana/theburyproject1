@@ -55,7 +55,7 @@
 
 <div id="cotizaciones-resultados">
     <div class="erp-listado__barra erp-listado__barra--filtros">
-        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
+        <nav class="erp-filtros-rapidos" data-ayuda-ancla="cotizacion-filtros-rapidos" aria-label="Filtros rápidos">
             @foreach (var r in rapidos)
             {
                 <a href="@Enlace(("vista", r.Vista == VistaCotizaciones.Todas ? null : r.Vista.ToString()), ("estado", null), ("orden", null), ("sentido", null))"
@@ -190,7 +190,7 @@
                                 </td>
                             }
                             <td class="erp-listado__acciones">
-                                <a class="btn-erp-secondary btn-erp-sm" href="@detalle" aria-label="Ver cotización @item.Numero">Ver</a>
+                                <a class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="cotizacion-ver" href="@detalle" aria-label="Ver cotización @item.Numero">Ver</a>
                             </td>
                         </tr>
                     }

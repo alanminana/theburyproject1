@@ -362,8 +362,9 @@
         if (action === 'submit') submit();
     });
 
+    // Durante un recorrido de ayuda, Esc cierra solo el recorrido: la ventana queda con lo escrito (erp-recorrido.js).
     document.addEventListener('keydown', function (e) {
-        if (isOpen && e.key === 'Escape') close();
+        if (isOpen && e.key === 'Escape' && !document.documentElement.hasAttribute('data-erp-recorrido')) close();
     });
 
     // ── File input wiring ─────────────────────────────────────────────────────────
