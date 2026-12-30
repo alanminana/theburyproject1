@@ -672,6 +672,9 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Escribí el número de venta o el cliente del crédito. La lista cambia mientras escribís; después seguí con «Siguiente».",
                         AccionPaso.Completar),
                     new("[data-ayuda-ancla=\"venta-ver\"]", "Abrí la venta", "Tocá «Ver» en la venta del crédito.", AccionPaso.Tocar),
+                    // Quien puede editar la venta tiene «Completar venta» como botón principal, y «Generar contrato» queda en «Más acciones».
+                    new("[data-ayuda-ancla=\"venta-mas-acciones\"]", "Más acciones", "Tocá «Más acciones».", AccionPaso.Tocar, Opcional: true,
+                        Pantalla: VentaDetails),
                     new("[data-ayuda-ancla=\"venta-generar-contrato\"]", "Generar contrato",
                         "Tocá «Generar contrato». Aparece cuando el crédito ya tiene su plan de cuotas.", AccionPaso.Tocar, Pantalla: VentaDetails),
                     new("[data-ayuda-ancla=\"contrato-faltantes\"]", "Lo que falta",

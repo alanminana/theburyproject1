@@ -131,6 +131,11 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
 
                 const siguiente = globo.getByRole('button', { name: /^(Siguiente|Terminar|Listo)$/ });
                 if (await siguiente.count()) {
+                    // «Si está cerrado, tocalo»: un bloque plegable señalado se abre, como haría la persona.
+                    const plegado = page.locator('.driver-active-element:not(#driver-dummy-element)').first();
+                    if (await plegado.evaluate((e) => e.matches('summary') && !e.parentElement.open).catch(() => false)) {
+                        await plegado.click({ timeout: 5_000 }).catch(() => {});
+                    }
                     const rotulo = (await siguiente.first().innerText()).trim();
                     // Un «Siguiente» apagado no corta toda la prueba: termina este recorrido con el motivo.
                     try {
@@ -151,7 +156,8 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
                     resultado.detalle = `«${titulo}» pide tocar algo que no está señalado`;
                     break;
                 }
-                const nombre = (texto.match(/Tocá «([^»]+)»/) || [])[1];
+                // «Tocá «X»» o «Tocá, en la lista, …, como «X»»: lo nombrado dentro de la misma oración.
+                const nombre = (texto.match(/Tocá[^«.]*«([^»]+)»/) || [])[1];
                 const dentro = nombre ? activo.locator('a, button, summary, [role="tab"]').filter({ hasText: nombre }).first() : null;
                 const objetivo = dentro && (await dentro.count()) ? dentro : activo;
                 const rotulo = ((await objetivo.innerText().catch(() => '')) || (await objetivo.getAttribute('aria-label')) || '').replace(/\s+/g, ' ').trim();
@@ -161,7 +167,12 @@ test('cada recorrido del centro de ayuda llega a su último paso', async ({ page
                     resultado.detalle = `«${titulo}» pide tocar «${rotulo}», que envía un formulario`;
                     break;
                 }
-                // Si algo lo tapa (el globo, en una pantalla angosta), queda registrado y la corrida sigue con los demás.
+                // Si no se ve o algo lo tapa (el globo, en una pantalla angosta), queda registrado y la corrida sigue con los demás.
+                if (!(await objetivo.isVisible().catch(() => false))) {
+                    resultado.estado = 'oculto';
+                    resultado.detalle = `«${titulo}»: «${rotulo}» no se ve`;
+                    break;
+                }
                 const tocado = await objetivo.click({ timeout: 5000 }).then(() => true, () => false);
                 if (!tocado) {
                     resultado.estado = 'tapado';
