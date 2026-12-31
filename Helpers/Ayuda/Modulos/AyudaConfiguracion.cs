@@ -363,7 +363,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 ["Views/ConfiguracionContratoCredito/Index_tw.cshtml"],
                 [
                     new(Ancla("contrato-condiciones"), "Nombre y vigencia", "Revisá «Nombre y vigencia»: el nombre, si está activa y desde cuándo rige.", AccionPaso.Completar),
-                    new(Ancla("contrato-vendedor"), "Quién vende", "Completá los «Datos del vendedor».", AccionPaso.Completar),
+                    new(Ancla("contrato-vendedor"), "Quién vende", "Los «Datos del vendedor» salen de «Datos de la empresa» y acá no se cambian."),
                     new(Ancla("contrato-textos"), "Textos", "Escribí los «Textos legales» del contrato y del pagaré.", AccionPaso.Completar),
                     new(Ancla("contrato-acciones"), "Guardar", "Tocá «Guardar plantilla». El recorrido termina acá: guardás vos.")
                 ],
@@ -376,8 +376,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Escribí el «Nombre de la plantilla» y desde cuándo se usa. «Vigente hasta» es opcional.",
                         AccionPaso.Completar, Pantalla: PlantillaContratoNueva),
                     new("#pl-panel-vendedor", "Datos del vendedor",
-                        "Completá los datos de quien vende. Salen en cada contrato hecho con esta plantilla.",
-                        AccionPaso.Completar, Pantalla: PlantillaContratoNueva),
+                        "Ya están los datos de quien vende: salen de «Datos de la empresa» y acá no se cambian.",
+                        Pantalla: PlantillaContratoNueva),
                     new("#pl-panel-contrato", "Texto del contrato",
                         "Escribí el texto del contrato. Los botones de arriba agregan los datos que se completan solos. El del pagaré va más abajo, en «Texto del pagaré».",
                         AccionPaso.Completar, Pantalla: PlantillaContratoNueva),

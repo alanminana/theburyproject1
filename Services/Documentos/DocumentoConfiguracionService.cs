@@ -72,8 +72,8 @@ namespace TheBuryProject.Services.Documentos
             var jurisdiccion = Requerido(input.Jurisdiccion, "La jurisdicción");
             var cuit = string.IsNullOrWhiteSpace(input.Cuit) ? null : input.Cuit.Trim();
             // Documento del titular: cualquiera del catálogo (vacío = DNI), validado con la regla de su tipo y guardado sin espacios,
-            // puntos ni guiones. Se copia a la plantilla de contrato, que lo vuelve a validar igual (con "37.898.524" no se podía
-            // volver a editar). El tipo solo se guarda si hay número.
+            // puntos ni guiones. Es la única fuente: la plantilla de contrato en uso lo copia de acá y no lo vuelve a validar.
+            // El tipo solo se guarda si hay número.
             var dni = TiposDocumentoIdentidad.NormalizarOpcional(input.Dni);
             var tipoDocumento = dni == null ? null : TiposDocumentoIdentidad.NormalizarTipo(input.TipoDocumento) ?? TiposDocumentoIdentidad.Dni;
 
