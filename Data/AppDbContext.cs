@@ -34,6 +34,8 @@ namespace TheBuryProject.Data
             base.OnConfiguring(optionsBuilder);
             // Calidad de datos: lo guardado dentro de una transacción se revalida después de confirmarla (CalidadDatosAlGuardar).
             optionsBuilder.AddInterceptors(CalidadDatosAlGuardar.Interceptor.Instancia);
+            // Auditoría: una acción se anota solo si escribió algo en la base (CambiosEnLaBase).
+            optionsBuilder.AddInterceptors(CambiosEnLaBase.GuardadoInterceptor.Instancia, CambiosEnLaBase.ComandoInterceptor.Instancia);
         }
 
         public DbSet<Categoria> Categorias { get; set; }

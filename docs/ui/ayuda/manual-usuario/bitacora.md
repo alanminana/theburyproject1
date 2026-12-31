@@ -338,6 +338,17 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 - **Pruebas.** Harness `ayuda-recorrido-tarea` (22/22, 8 nuevas), `e2e-js` completo, las clases de Ayuda (100 correctas, 2 omitidas) y `lista-de-tareas --check`.
 - **Problemas nuevos, de Mora.** U-R22: el filtro y el contador «Con acuerdo» salen siempre vacíos. U-R23: una cuota con más de 90 días de atraso genera una alerta nueva cada día. Los dos se informan y no se corrigen en esta tanda.
 
+## 2026-12-31 — Auditoría: guía adaptada
+
+- **Qué cambió en la pantalla.** La pestaña Auditoría de Seguridad registra ahora cada cambio de cada persona, en cualquier módulo, y cada entrada y salida. Muestra «Sin sesión» y «Automático» en lugar de «Sistema», y los nombres en castellano.
+- **Guía.** «Ver quién cambió qué» (`seguridad-auditoria`):
+  - la introducción ya no dice «algunas acciones de otros módulos»;
+  - una nota explica «Sin sesión», «Automático» y «Automático o sin sesión»;
+  - otra nota avisa que lo anterior a esta versión no está;
+  - la descripción del catálogo y sus fuentes, actualizadas.
+- **Recorrido.** Sin cambios: los campos y las anclas son los mismos. «Buscar quién cambió qué» llega al final a 1366 y a 390 contra una previsualización de la rama.
+- **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests`, `AyudaManualHttpTests` y `AyudaModulosEjemplosTests`: 71 correctas.
+
 ## 2026-12-31 — Configuración: Inicio, Datos de la empresa y contrato sin pestañas
 
 - **Qué se pidió.** Adaptar la ayuda a la reevaluación integral de Configuración (PR-1, tandas T1 a T3): `/manual-usuario actualizar configuracion`.

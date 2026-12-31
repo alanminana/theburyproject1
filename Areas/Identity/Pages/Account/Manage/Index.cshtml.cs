@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using TheBuryProject.Models.Entities;
+using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Validation;
 
 namespace TheBuryProject.Areas.Identity.Pages.Account.Manage
@@ -14,8 +15,13 @@ namespace TheBuryProject.Areas.Identity.Pages.Account.Manage
     public class IndexModel : PageModel
     {
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly ISeguridadAuditoriaService? _auditoria;
 
-        public IndexModel(UserManager<ApplicationUser> userManager) => _userManager = userManager;
+        public IndexModel(UserManager<ApplicationUser> userManager, ISeguridadAuditoriaService? auditoria = null)
+        {
+            _userManager = userManager;
+            _auditoria = auditoria;
+        }
 
         public string? Username { get; set; }
 
@@ -78,6 +84,10 @@ namespace TheBuryProject.Areas.Identity.Pages.Account.Manage
                     StatusMessage = "Error: no se pudo actualizar el teléfono.";
                     return RedirectToPage();
                 }
+
+                // Las páginas de Identity no pasan por el registro automático de acciones (es de controladores).
+                if (_auditoria != null)
+                    await _auditoria.RegistrarEventoAsync("Seguridad", "EditarPerfil", $"Usuario:{user.Id}", "Cambió su teléfono.");
             }
 
             StatusMessage = "Tu perfil se actualizó.";

@@ -370,6 +370,8 @@ var mvcBuilder = builder.Services.AddControllersWithViews(options =>
     options.ModelBinderProviders.Insert(0, new DateOnlyModelBinderProvider());
     // Abre como PDF los documentos emitidos por cualquier acción que termine redirigiendo (cobro, confirmación, entrega…).
     options.Filters.Add<TheBuryProject.Filters.DocumentosEmitidosFilter>();
+    // Deja en la auditoría de Seguridad cada cambio que hace una persona (toda acción que no sea GET y termine bien).
+    options.Filters.Add<TheBuryProject.Filters.RegistroAccionesFilter>();
 
     // Mensajes de binding en español: sin esto un campo vacío o un valor de otro tipo mostraba "The value '' is invalid."
     // en inglés (p. ej. proveedor sin elegir en una orden de compra, o un valor de enum inexistente).

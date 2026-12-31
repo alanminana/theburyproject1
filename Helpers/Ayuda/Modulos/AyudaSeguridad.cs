@@ -437,11 +437,11 @@ namespace TheBuryProject.Helpers.Ayuda
                 [VistaRoles, "Controllers/SeguridadController.cs (ToggleRolActivo, DeleteRol)"],
                 OtrosRecorridos: ["seguridad-eliminar-rol"]),
             new("seguridad-auditoria", Clave, "Ver quién cambió qué",
-                "Buscar en la auditoría quién creó, bloqueó o cambió un usuario o un rol, y cuándo.",
+                "Buscar en la auditoría quién hizo cada cambio, en cualquier módulo, y cuándo; también quién entró y salió.",
                 ["auditoria", "historial", "quien", "cambios", "registro", "cuando"],
                 [RolesVer], [SeguridadIndex],
                 "~/Views/Ayuda/Guias/Seguridad/_Auditoria.cshtml", "seguridad-auditoria", [],
-                ["Views/Shared/_SeguridadAuditoriaTab.cshtml", "Controllers/SeguridadController.cs (Auditoria)"])
+                ["Views/Shared/_SeguridadAuditoriaTab.cshtml", "Controllers/SeguridadController.cs (Auditoria)", "Filters/RegistroAccionesFilter.cs", "Helpers/RotulosAuditoria.cs"])
         ];
     }
 }
