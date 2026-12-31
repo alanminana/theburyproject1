@@ -205,13 +205,13 @@
     margin-top: 0;
 }
 
+/* Tarjeta (erp-listado.css): el producto arriba a todo el ancho; la marca y el stock debajo, y el costo abajo a la derecha. */
 .proveedor-productos__nombre {
     display: block;
 }
 
-/* Tarjeta: el producto arriba, el costo a la derecha; la marca y el stock debajo del nombre. */
-.proveedor-productos:where([data-erp-tarjetas]) > tbody > tr > td[data-col="total"] {
-    grid-row: 1;
+.proveedor-productos:where([data-erp-tarjetas]) > tbody > tr > td[data-col="numero"] {
+    grid-column: 1 / -1;
 }
 
 .erp-tabla tbody .proveedor-productos__mensaje {
