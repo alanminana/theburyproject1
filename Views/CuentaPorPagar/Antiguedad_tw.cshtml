@@ -55,34 +55,38 @@
                     </div>
                 </dl>
             </div>
-            <div class="overflow-x-auto" role="region" aria-label="Antigüedad de deuda por proveedor" tabindex="0">
-                <table class="erp-tabla" data-erp-cards>
+            <div class="erp-listado__region" role="region" aria-label="Antigüedad de deuda por proveedor" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
+                    <caption class="sr-only">Deuda con cada proveedor por tramo de vencimiento</caption>
                     <thead>
                         <tr>
-                            <th scope="col" data-card="title">Proveedor</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Por vencer</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Vencido 1 a 30 días</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Vencido 31 a 60 días</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Vencido más de 60 días</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Total</th>
+                            <th scope="col" data-col="numero">Proveedor</th>
+                            <th scope="col" data-col="porvencer" class="erp-tabla__num">Por vencer</th>
+                            <th scope="col" data-col="v30" class="erp-tabla__num">Vencido 1 a 30 días</th>
+                            <th scope="col" data-col="v60" class="erp-tabla__num">Vencido 31 a 60 días</th>
+                            <th scope="col" data-col="vmas60" class="erp-tabla__num">Vencido más de 60 días</th>
+                            <th scope="col" data-col="total" class="erp-tabla__num">Total</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var p in a.Proveedores)
                         {
                             <tr>
-                                <td>
-                                    <a asp-action="EstadoCuenta" asp-route-proveedorId="@p.ProveedorId" class="erp-enlace font-semibold">@p.ProveedorNombre</a>
+                                <td data-col="numero">
+                                    <a asp-action="EstadoCuenta" asp-route-proveedorId="@p.ProveedorId" class="erp-listado__numero erp-listado__nombre">@p.ProveedorNombre</a>
                                     @if (p.VencidoMas60 > 0m)
                                     {
                                         <span class="block font-semibold text-rose-300">Tiene deuda vencida hace más de 60 días</span>
                                     }
                                 </td>
-                                <td class="erp-tabla__num">@CuentaPorPagarUiHelper.Moneda(p.PorVencer)</td>
-                                <td class="erp-tabla__num">@CuentaPorPagarUiHelper.Moneda(p.Vencido1a30)</td>
-                                <td class="erp-tabla__num">@CuentaPorPagarUiHelper.Moneda(p.Vencido31a60)</td>
-                                <td class="erp-tabla__num @(p.VencidoMas60 > 0m ? "font-semibold text-rose-300" : "")">@CuentaPorPagarUiHelper.Moneda(p.VencidoMas60)</td>
-                                <td class="erp-tabla__num font-semibold">@CuentaPorPagarUiHelper.Moneda(p.Total)</td>
+                                <td data-col="porvencer" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Por vencer </span>@CuentaPorPagarUiHelper.Moneda(p.PorVencer)</td>
+                                <td data-col="v30" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Vencido 1 a 30 días </span>@CuentaPorPagarUiHelper.Moneda(p.Vencido1a30)</td>
+                                <td data-col="v60" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Vencido 31 a 60 días </span>@CuentaPorPagarUiHelper.Moneda(p.Vencido31a60)</td>
+                                <td data-col="vmas60" class="erp-tabla__num @(p.VencidoMas60 > 0m ? "font-semibold text-rose-300" : "")"><span class="erp-listado__solo-tarjeta">Vencido más de 60 días </span>@CuentaPorPagarUiHelper.Moneda(p.VencidoMas60)</td>
+                                <td data-col="total" class="erp-tabla__num">
+                                    <span class="erp-listado__dato erp-listado__solo-tarjeta">Total</span>
+                                    <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(p.Total)</span>
+                                </td>
                             </tr>
                         }
                     </tbody>
@@ -110,3 +114,8 @@
 </div>
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/cuentaporpagar.css" asp-append-version="true" />
+}

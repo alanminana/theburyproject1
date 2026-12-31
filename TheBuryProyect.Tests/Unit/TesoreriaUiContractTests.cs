@@ -72,6 +72,25 @@ public class TesoreriaUiContractTests
     }
 
     [Fact]
+    public void LasTablasDeTesoreria_TienenElFormatoDeClientes()
+    {
+        // Pedido del propietario (2026-12-31): las tablas de Proveedores siguen el formato de la de Clientes. Tesorería no es un
+        // listado con búsqueda: conserva la barra del módulo; sus dos tablas van de borde a borde en su sección, con título.
+        var html = Leer("Views", "Tesoreria", "Index_tw.cshtml");
+
+        Assert.Equal(2, Regex.Matches(html, @"<div class=""mt-3 erp-listado__region"" role=""region"" aria-label=""Tabla de(l)? [^""]+"" tabindex=""0"">\s*<table class=""erp-tabla erp-listado__tabla cxp-tabla"" data-erp-cards>\s*<caption class=""sr-only"">").Count);
+        Assert.DoesNotContain("overflow-x-auto", html);
+        Assert.DoesNotContain("SinBarraModulo", html);
+        // Un origen no se abre: su nombre va en erp-listado__cliente, sin enlace que cubra la fila. «Editar» y «Eliminar», en acciones.
+        Assert.DoesNotContain("erp-listado__numero", html);
+        Assert.Equal(2, Regex.Matches(html, "<span class=\"erp-listado__cliente\">@o.Nombre</span>").Count);
+        Assert.Contains("<th scope=\"col\" data-card=\"actions\"><span class=\"sr-only\">Acciones</span></th>", html);
+        Assert.Contains("<td class=\"erp-listado__acciones\">", html);
+        Assert.Contains("<link rel=\"stylesheet\" href=\"~/css/erp-listado.css\" asp-append-version=\"true\" />", html);
+        Assert.Contains("<link rel=\"stylesheet\" href=\"~/css/cuentaporpagar.css\" asp-append-version=\"true\" />", html);
+    }
+
+    [Fact]
     public void LosFormulariosDeTesoreriaYAnticiposTienenLabelAsociadoACadaCampo()
     {
         foreach (var vista in new[]

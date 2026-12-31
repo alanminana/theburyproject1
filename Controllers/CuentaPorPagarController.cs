@@ -32,8 +32,9 @@ namespace TheBuryProject.Controllers
 
         // ---------- listados y consultas ----------
 
+        // Con parcial=true responde solo la región de resultados: la búsqueda en vivo (erp-listado.js) la reemplaza.
         [HttpGet]
-        public async Task<IActionResult> Index(FiltroComprobantesProveedor filtro)
+        public async Task<IActionResult> Index(FiltroComprobantesProveedor filtro, bool parcial = false)
         {
             filtro ??= new FiltroComprobantesProveedor();
             var vm = new CuentaPorPagarIndexViewModel
@@ -44,7 +45,7 @@ namespace TheBuryProject.Controllers
                 PuedeRegistrarComprobantes = User.TienePermiso("cuentasporpagar", "createinvoice"),
                 PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay")
             };
-            return View("Index_tw", vm);
+            return parcial ? PartialView("_CxpResultados", vm) : View("Index_tw", vm);
         }
 
         [HttpGet]

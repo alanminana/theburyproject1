@@ -422,6 +422,40 @@ public class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicationFactory
     }
 
     [Fact]
+    public async Task Listado_LaBusquedaEnVivoRecibeSoloLaRegionDeResultados_ConElSaldoDeLoBuscado()
+    {
+        // Formato de Clientes: erp-listado.js pide ?parcial=true y reemplaza solo #cxp-resultados; el saldo de lo buscado viaja en
+        // la región (data-cxp-saldo) para el resumen de arriba. Sin parcial, la pantalla entera con la tarjeta y la búsqueda en vivo.
+        var (prov, _) = await SembrarProveedorConOrdenAsync();
+        await SembrarComprobanteAsync(prov, "VIVO-" + prov + "-A", 300m);
+        await SembrarComprobanteAsync(prov, "VIVO-" + prov + "-B", 500m);
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpSoloLecturaUserId);
+
+        var resp = await client.GetAsync($"/CuentaPorPagar?ProveedorId={prov}&Busqueda=VIVO-{prov}-A&parcial=true");
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var region = WebUtility.HtmlDecode(await resp.Content.ReadAsStringAsync());
+        Assert.StartsWith("<div id=\"cxp-resultados\"", region.TrimStart());
+        Assert.DoesNotContain("<html", region);
+        Assert.DoesNotContain("data-listado=", region);
+        Assert.Contains($"VIVO-{prov}-A", region);
+        Assert.DoesNotContain($"VIVO-{prov}-B", region);
+        Assert.Matches(@"data-cxp-saldo=""\$\s300,00""", region);
+        Assert.Contains("data-cxp-cantidad=\"1\"", region);
+        Assert.Contains("data-cxp-filtrado=\"true\"", region);
+        Assert.Contains("class=\"erp-listado__quitar\"", region);
+        // Un filtro que se quita conserva los demás y deja de pedir la región sola.
+        Assert.Contains($"href=\"/CuentaPorPagar?ProveedorId={prov}\"", region);
+        Assert.DoesNotContain("parcial=", region);
+
+        var pantalla = await (await client.GetAsync("/CuentaPorPagar")).Content.ReadAsStringAsync();
+        Assert.Contains("data-listado=\"cxp-resultados\"", pantalla);
+        Assert.Contains("<div id=\"cxp-resultados\"", pantalla);
+        Assert.Contains("data-cxp-resumen-listado", pantalla);
+        Assert.Contains("/js/erp-listado.js", pantalla);
+        Assert.Contains("/js/cuenta-por-pagar-listado.js", pantalla);
+    }
+
+    [Fact]
     public async Task SinPermisoDeCuentasPorPagar_NoAccedeANingunaPantalla()
     {
         var (prov, _) = await SembrarProveedorConOrdenAsync();
