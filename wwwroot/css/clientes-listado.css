@@ -3,54 +3,9 @@
    dos renglones por cliente. Las herramientas del listado (Calidad de datos, planillas, «Más») van en el encabezado de la última
    columna. Sobre erp-listado.css (búsqueda en vivo, tabla que en teléfono es tarjeta, páginas). */
 
-/* ---------- Cabecera: las pestañas del módulo ------------------------------------------------ */
-.clientes-cabeza {
-    padding: .75rem 1rem;
-    border-bottom: 1px solid var(--pal-neutral-800);
-}
-
-/* ---------- Búsqueda y «Nuevo cliente» ------------------------------------------------------- */
-.clientes-barra {
-    align-items: center;
-}
-
-.clientes-barra > .erp-listado__nueva {
-    white-space: nowrap;
-}
-
-/* ---------- Conteo y filtros aplicados ------------------------------------------------------- */
-.clientes-conteo {
-    align-items: center;
-    color: var(--erp-fg-2);
-}
-
-.clientes-conteo strong {
-    color: var(--erp-text);
-    font-weight: 700;
-}
-
-.clientes-quitar {
-    display: inline-flex;
-    align-items: center;
-    gap: .25rem;
-    min-height: 2rem;
-    padding: .125rem .375rem .125rem .75rem;
-    border: 1px solid var(--pal-neutral-700);
-    border-radius: 999px;
-    color: var(--erp-text);
-    font-size: var(--erp-fs-apoyo);
-    text-decoration: none;
-}
-
-.clientes-quitar:hover {
-    border-color: var(--pal-neutral-500);
-    background: color-mix(in srgb, white 5%, transparent);
-}
-
-.clientes-quitar .material-symbols-outlined {
-    font-size: 1.125rem;
-    color: var(--erp-fg-2);
-}
+/* Las pestañas en la tarjeta (erp-listado__cabeza), la búsqueda en un renglón (erp-listado__barra--busqueda), el conteo con los
+   filtros que se quitan (erp-listado__conteo, erp-listado__quitar) y el encabezado que ordena (erp-listado__orden) están en
+   erp-listado.css: los comparte Proveedores. */
 
 /* ---------- Tabla ---------------------------------------------------------------------------- */
 .clientes-tabla {
@@ -78,34 +33,11 @@
     width: clamp(10rem, 16%, 16rem);
 }
 
-.clientes-orden {
-    display: inline-flex;
-    align-items: center;
-    gap: .25rem;
-    color: inherit;
-    text-decoration: none;
-}
-
-.clientes-orden .material-symbols-outlined {
-    font-size: 1rem;
-}
-
-.clientes-orden:hover {
-    color: var(--erp-text);
-}
-
 .clientes-nombre {
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
     gap: .25rem .5rem;
-}
-
-/* El nombre es el dato principal: más grande y en dos renglones si hace falta (el enlace cubre toda la fila). */
-.clientes-nombre__enlace.erp-listado__numero {
-    font-size: var(--erp-fs-lectura);
-    white-space: normal;
-    overflow-wrap: anywhere;
 }
 
 .clientes-nombre .badge-erp {

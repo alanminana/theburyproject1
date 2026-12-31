@@ -175,8 +175,10 @@ main:has(> .erp-legible) > .modulo-barra {
 /* <section class="erp-seccion"> o <details class="erp-seccion"> (el título va entonces en el <summary>).
    <section class="erp-seccion erp-plegables"> con varios <details>: una lista de renglones que se abren en su lugar. */
 .erp-seccion {
+    /* El relleno, en una variable: la tabla de datos de la sección lo usa para llegar de borde a borde (erp-listado.css). */
+    --erp-seccion-pad: 1.25rem;
     min-width: 0;
-    padding: 1.25rem;
+    padding: var(--erp-seccion-pad);
     background: var(--erp-seccion);
     border: 1px solid var(--erp-seccion-borde);
     border-radius: 1rem;
@@ -722,7 +724,7 @@ details.erp-seccion {
 
 @media (width < 640px) {
     .erp-seccion {
-        padding: 1rem;
+        --erp-seccion-pad: 1rem;
     }
 
     :is(details.erp-seccion, .erp-plegables > details) > summary {

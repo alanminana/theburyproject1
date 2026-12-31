@@ -121,7 +121,7 @@
 @* Las cantidades de «Mostrar» (Más filtros) para esta búsqueda: cliente-index.js las copia al buscar sin recargar. *@
 <div id="clientes-resultados" data-conteo-activos="@Model.ConteoActivos" data-conteo-inactivos="@Model.ConteoInactivos" data-conteo-todos="@Model.ConteoTodos">
 
-    <p id="result-count" class="erp-listado__aplicados clientes-conteo" role="status">
+    <p id="result-count" class="erp-listado__aplicados erp-listado__conteo" role="status">
         <span>
             @if (total == 0)
             {
@@ -139,7 +139,7 @@
         </span>
         @if (buscando)
         {
-            <a asp-action="Index" asp-all-route-data="@RutaFiltros("SearchTerm")" class="clientes-quitar" aria-label="Quitar la búsqueda «@Model.SearchTerm»">
+            <a asp-action="Index" asp-all-route-data="@RutaFiltros("SearchTerm")" class="erp-listado__quitar" aria-label="Quitar la búsqueda «@Model.SearchTerm»">
                 «@Model.SearchTerm»
                 <span class="material-symbols-outlined" aria-hidden="true">close</span>
             </a>
@@ -147,7 +147,7 @@
         @if (!EstadoActividadListado.EsPorDefecto(Model.Estado))
         {
             var textoEstado = Model.EstadoEfectivo == EstadoActividadListado.Inactivos ? "Inactivos" : "Activos e inactivos";
-            <a asp-action="Index" asp-all-route-data="@RutaFiltros("Estado")" class="clientes-quitar"
+            <a asp-action="Index" asp-all-route-data="@RutaFiltros("Estado")" class="erp-listado__quitar"
                aria-label="Quitar filtro de estado @textoEstado.ToLowerInvariant(): volver a solo activos">
                 @textoEstado
                 <span class="material-symbols-outlined" aria-hidden="true">close</span>
@@ -155,14 +155,14 @@
         }
         @if (!string.IsNullOrWhiteSpace(Model.TipoDocumento))
         {
-            <a asp-action="Index" asp-all-route-data="@RutaFiltros("TipoDocumento")" class="clientes-quitar" aria-label="Quitar el filtro de tipo de documento">
+            <a asp-action="Index" asp-all-route-data="@RutaFiltros("TipoDocumento")" class="erp-listado__quitar" aria-label="Quitar el filtro de tipo de documento">
                 Documento: @TiposDocumentoIdentidad.Abreviatura(Model.TipoDocumento)
                 <span class="material-symbols-outlined" aria-hidden="true">close</span>
             </a>
         }
         @if (!string.IsNullOrWhiteSpace(Model.NivelRiesgoFiltro))
         {
-            <a asp-action="Index" asp-all-route-data="@RutaFiltros("NivelRiesgoFiltro")" class="clientes-quitar" aria-label="Quitar el filtro de riesgo">
+            <a asp-action="Index" asp-all-route-data="@RutaFiltros("NivelRiesgoFiltro")" class="erp-listado__quitar" aria-label="Quitar el filtro de riesgo">
                 Riesgo @Model.NivelRiesgoFiltro
                 <span class="material-symbols-outlined" aria-hidden="true">close</span>
             </a>
@@ -195,7 +195,7 @@
                             </th>
                         }
                         <th scope="col" data-col="numero" aria-sort="@(ordenNombre ? (ordenDesc ? "descending" : "ascending") : null)">
-                            <a asp-action="Index" asp-all-route-data="@RutaOrden("nombre")" class="clientes-orden">
+                            <a asp-action="Index" asp-all-route-data="@RutaOrden("nombre")" class="erp-listado__orden">
                                 Cliente
                                 <span class="material-symbols-outlined" aria-hidden="true">@(ordenNombre ? (ordenDesc ? "arrow_downward" : "arrow_upward") : "unfold_more")</span>
                                 <span class="sr-only">(ordenar por nombre)</span>
@@ -238,7 +238,7 @@
                             }
                             <td data-col="numero">
                                 <span class="clientes-nombre">
-                                    <a class="erp-listado__numero clientes-nombre__enlace" href="@detalle" title="Ver la ficha de @rowName">@rowName</a>
+                                    <a class="erp-listado__numero erp-listado__nombre clientes-nombre__enlace" href="@detalle" title="Ver la ficha de @rowName">@rowName</a>
                                     @if (!c.Activo)
                                     {
                                         <span class="badge-erp badge-erp-neutral">Inactivo</span>
