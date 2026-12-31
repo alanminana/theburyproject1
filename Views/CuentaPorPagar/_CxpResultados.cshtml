@@ -214,7 +214,7 @@
                                 }
                                 @* Hasta 1536 px la columna «Emisión» se esconde y la fecha va acá, en el mismo renglón que el tipo («Factura del 01/06/2027»,
                                    cuentaporpagar.css): la fila conserva el alto de la de Clientes. *@
-                                <span class="erp-listado__dato">@CuentaPorPagarUiHelper.NombreTipo(c.Tipo)<span class="erp-listado__solo-tablet cxp-listado__emision"> del @CuentaPorPagarUiHelper.Fecha(c.FechaEmision)</span></span>
+                                <span class="erp-listado__dato">@CuentaPorPagarUiHelper.NombreTipo(c.Tipo) <span class="erp-listado__solo-tablet cxp-listado__emision">del @CuentaPorPagarUiHelper.Fecha(c.FechaEmision)</span></span>
                             </td>
                             <td data-col="cliente"><span class="erp-listado__cliente">@c.ProveedorNombre</span></td>
                             <td data-col="fecha" class="whitespace-nowrap">

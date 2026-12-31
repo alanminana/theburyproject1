@@ -38,6 +38,7 @@
 
     .cxp-listado__vence-junto {
         margin-top: .25rem;
+        white-space: nowrap;
     }
 }
 
