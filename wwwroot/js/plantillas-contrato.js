@@ -1,9 +1,10 @@
 /* ============================================================
    Plantillas de contrato — Crear/Editar (progressive enhancement)
-   El formulario funciona sin este JS: secciones visibles, validación
+   El formulario funciona sin este JS: secciones a la vista, validación
    server + jQuery unobtrusive, paleta como referencia de variables.
-   Acá se agregan: tabs, insertar variable en cursor, preview en vivo,
-   buscar y copiar variables.
+   Acá se agregan: insertar variable en cursor, preview en vivo,
+   buscar y copiar variables. Los cambios sin guardar y «Descartar»
+   son de configuracion-general.js (avisa con «cfg:restablecido»).
    ============================================================ */
 (function () {
   "use strict";
@@ -15,10 +16,9 @@
     el.scrollIntoView({ block: "center" });
   }
   // Rechazo en el navegador: jquery-validate enfoca el campo, pero puede quedar tapado por el encabezado fijo.
-  function alRechazarEnvio(f, antes) {
+  function alRechazarEnvio(f) {
     f.addEventListener("submit", function (e) {
       setTimeout(function () {
-        if (antes) antes();
         if (e.defaultPrevented) mostrarRechazo(f.querySelector(".input-validation-error"));
       }, 0);
     });
@@ -36,8 +36,6 @@
   }
 
   module.classList.add("pl-has-js");
-  var left = document.getElementById("pl-form-left");
-  if (left) left.classList.add("pl-has-tabs");
 
   /* ---------- editores ---------- */
   var editors = {};
@@ -49,7 +47,12 @@
 
   Object.keys(editors).forEach(function (name) {
     var ta = editors[name];
-    ta.addEventListener("focus", function () { activeName = name; activeEditor = ta; });
+    // La vista previa muestra el documento que se está escribiendo.
+    ta.addEventListener("focus", function () {
+      activeName = name;
+      activeEditor = ta;
+      setPreviewTab(name === "TextoPagare" ? "pagare" : "contrato");
+    });
     ta.addEventListener("input", function () { updateCount(name); renderPreview(); });
   });
 
@@ -59,28 +62,6 @@
     var raw = document.getElementById("pl-sample-data");
     if (raw) SAMPLE = JSON.parse(raw.textContent);
   } catch (e) { SAMPLE = {}; }
-
-  /* ---------- tabs de sección ----------
-     Los roles de panel se agregan acá: sin JS las secciones son contenido normal. */
-  var tabs = Array.prototype.slice.call(document.querySelectorAll(".pl-tab"));
-  var sections = Array.prototype.slice.call(document.querySelectorAll(".pl-section"));
-
-  sections.forEach(function (s) {
-    s.setAttribute("role", "tabpanel");
-    s.setAttribute("aria-labelledby", "pl-tab-" + s.getAttribute("data-tab"));
-  });
-
-  var sectionTab = "general";
-  function showTab(name) {
-    sectionTab = name;
-    tabs.forEach(function (t) { t.setAttribute("aria-selected", String(t.getAttribute("data-tab") === name)); });
-    sections.forEach(function (s) { s.classList.toggle("is-active", s.getAttribute("data-tab") === name); });
-    if (name === "contrato") setPreviewTab("contrato");
-    if (name === "pagare") setPreviewTab("pagare");
-  }
-  tabs.forEach(function (t) {
-    t.addEventListener("click", function () { showTab(t.getAttribute("data-tab")); });
-  });
 
   /* ---------- preview tabs ---------- */
   var previewTab = "contrato";
@@ -105,22 +86,17 @@
 
   /* ---------- insertar token en cursor ---------- */
   function insertToken(token, targetName) {
-    // Si hay un editor a la vista, la variable va ahí; si no, al último usado, y se abre su pestaña
-    // para que el usuario vea dónde quedó.
-    var visible = { contrato: "TextoContrato", pagare: "TextoPagare" }[sectionTab];
-    var nm = targetName || visible || activeName;
-    var ta = editors[nm] || activeEditor || editors.TextoContrato;
+    // Va al editor indicado o, si no, al último usado; al enfocarlo queda a la vista.
+    var ta = editors[targetName || activeName] || activeEditor || editors.TextoContrato;
     if (!ta) return;
-    var tabName = ta === editors.TextoPagare ? "pagare" : "contrato";
-    if (tabName !== sectionTab) showTab(tabName);
     var start = typeof ta.selectionStart === "number" ? ta.selectionStart : ta.value.length;
     var end = typeof ta.selectionEnd === "number" ? ta.selectionEnd : ta.value.length;
     ta.value = ta.value.slice(0, start) + token + ta.value.slice(end);
     var pos = start + token.length;
     ta.focus();
     try { ta.setSelectionRange(pos, pos); } catch (e) { /* noop */ }
-    updateCount(ta.getAttribute("data-editor"));
-    renderPreview();
+    // Como si se hubiera tecleado: cuenta, vista previa y aviso de cambios sin guardar.
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
   }
 
   // botones "Insertar:" de cada editor
@@ -146,28 +122,29 @@
   var search = document.getElementById("pl-var-search");
   var varCount = document.getElementById("pl-var-count");
   var varEmpty = document.getElementById("pl-var-empty");
+  function filtrar() {
+    var q = (search.value || "").trim().toLowerCase();
+    var shown = 0;
+    document.querySelectorAll(".pl-var-group").forEach(function (group) {
+      var gShown = 0;
+      group.querySelectorAll(".pl-var-item").forEach(function (it) {
+        var hay = (it.getAttribute("data-search") || "").toLowerCase();
+        var hit = !q || hay.indexOf(q) !== -1;
+        it.style.display = hit ? "" : "none";
+        it.classList.toggle("is-hit", !!q && hit);
+        if (hit) { gShown++; shown++; }
+      });
+      group.style.display = gShown ? "" : "none";
+    });
+    if (varCount) varCount.textContent = shown;
+    if (varEmpty) varEmpty.hidden = shown > 0;
+  }
   if (search) {
     // El buscador está dentro del formulario: Enter no debe guardar la plantilla.
     search.addEventListener("keydown", function (e) {
       if (e.key === "Enter") e.preventDefault();
     });
-    search.addEventListener("input", function () {
-      var q = (search.value || "").trim().toLowerCase();
-      var shown = 0;
-      document.querySelectorAll(".pl-var-group").forEach(function (group) {
-        var gShown = 0;
-        group.querySelectorAll(".pl-var-item").forEach(function (it) {
-          var hay = (it.getAttribute("data-search") || "").toLowerCase();
-          var hit = !q || hay.indexOf(q) !== -1;
-          it.style.display = hit ? "" : "none";
-          it.classList.toggle("is-hit", !!q && hit);
-          if (hit) { gShown++; shown++; }
-        });
-        group.style.display = gShown ? "" : "none";
-      });
-      if (varCount) varCount.textContent = shown;
-      if (varEmpty) varEmpty.hidden = shown > 0;
-    });
+    search.addEventListener("input", filtrar);
   }
 
   /* ---------- preview en vivo ----------
@@ -215,25 +192,19 @@
     toastTimer = setTimeout(function () { toastEl.classList.remove("is-open"); }, 2000);
   }
 
-  /* ---------- revelar tab con error de validación ---------- */
-  function revealErrorTab() {
-    var bad = document.querySelector(".pl-section .input-validation-error, .pl-section .field-validation-error");
-    if (!bad) return;
-    var sec = bad.closest(".pl-section");
-    if (sec) showTab(sec.getAttribute("data-tab"));
-  }
-  // tras submit (validación cliente) revelar la sección con el primer error
-  alRechazarEnvio(form, revealErrorTab);
+  // Tras submit (validación cliente) el campo con el primer error queda a la vista.
+  alRechazarEnvio(form);
+
+  // «Descartar» devolvió los textos y el buscador a lo guardado: se vuelven a contar y a dibujar.
+  form.addEventListener("cfg:restablecido", function () {
+    Object.keys(editors).forEach(updateCount);
+    if (search) filtrar();
+    renderPreview();
+  });
 
   /* ---------- init ---------- */
   Object.keys(editors).forEach(updateCount);
-  // si el server re-renderizó con errores, mostrar esa sección
-  if (document.querySelector(".pl-section .input-validation-error, .pl-section .field-validation-error")) {
-    revealErrorTab();
-    var firstBad = document.querySelector(".pl-section .input-validation-error");
-    mostrarRechazo(firstBad);
-  } else {
-    showTab("general");
-  }
+  // si el server re-renderizó con errores, el primer campo con error queda enfocado y a la vista
+  mostrarRechazo(form.querySelector(".input-validation-error"));
   renderPreview();
 })();

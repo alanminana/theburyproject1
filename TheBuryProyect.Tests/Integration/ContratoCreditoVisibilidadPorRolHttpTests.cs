@@ -178,7 +178,7 @@ public class ContratoCreditoVisibilidadPorRolHttpTests : IClassFixture<CustomWeb
 
         var html = await HtmlAsync(pantalla);
         Assert.Equal(puedeGuardar, html.Contains("Guardar plantilla", StringComparison.Ordinal));
-        Assert.Equal(!puedeGuardar, html.Contains("Vista de solo lectura", StringComparison.Ordinal));
+        Assert.Equal(!puedeGuardar, html.Contains("Solo lectura: tu rol no permite cambiar esta configuración", StringComparison.Ordinal));
         Assert.Equal(!puedeGuardar, Regex.IsMatch(html, "<textarea[^>]*readonly[^>]*id=\"TextoContrato\"|<textarea[^>]*id=\"TextoContrato\"[^>]*readonly"));
     }
 

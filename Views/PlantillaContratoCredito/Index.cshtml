@@ -1,14 +1,19 @@
 @using TheBuryProject.ViewModels
 @model PlantillaContratoListadoViewModel
+@* Todas las plantillas del contrato de crédito personal: cuál está en uso, si el contrato impreso la usa y, por plantilla, su estado,
+   «Editar» y «Activar» / «Desactivar». Las anclas configuracion-contrato-* las usa el recorrido de la ayuda. *@
 @{
-    ViewData["Title"] = "Plantillas de contrato";
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Plantillas de contrato de crédito personal";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Credito;
     var hoy = Reloj.HoyComercial();
     var puedeEditar = User.TienePermiso("configuracion", "update");
+    ViewData["CfgSoloLectura"] = !puedeEditar;
 
     // La plantilla en uso la resuelve el servicio (PlantillaContratoEnUso): es la misma que elige la generación del contrato.
     var enUso = Model.Plantillas.FirstOrDefault(p => p.Id == Model.EnUsoId);
 
-    // Estado visual de cada tarjeta: enuso | sinuso | programada | fuera | inactiva
+    // Estado de cada plantilla: enuso | sinuso | programada | fuera | inactiva
     string EstadoKey(PlantillaContratoCreditoViewModel p)
     {
         if (!p.Activa) return "inactiva";
@@ -19,247 +24,205 @@
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/plantillas-contrato.css" asp-append-version="true" />
 }
 
-<div class="pl-module space-y-6">
-
-    <nav aria-label="Breadcrumb" class="flex text-sm font-medium text-slate-400">
-        <ol class="inline-flex flex-wrap items-center gap-y-1">
-            <li><a asp-controller="Home" asp-action="Index" class="hover:text-primary no-underline">Inicio</a></li>
-            <li aria-hidden="true"><span class="mx-2 text-slate-400">/</span></li>
-            <li class="text-slate-100" aria-current="page">Plantillas de contrato</li>
+<div class="erp-legible cfg-page pl-module">
+    <nav class="pl-migas" aria-label="Ubicación">
+        <ol>
+            <li><a class="erp-enlace" asp-controller="ConfiguracionPago" asp-action="CreditoPersonal">Crédito personal</a></li>
+            <li><a class="erp-enlace" asp-controller="ConfiguracionContratoCredito" asp-action="Index">Contrato</a></li>
+            <li><a class="erp-enlace" asp-action="Index" aria-current="page">Plantillas de contrato</a></li>
         </ol>
     </nav>
 
-    @if (TempData["Success"] is string ok)
-    {
-        <div class="alert-erp alert-erp-success" role="status">
-            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-            <div>@ok</div>
-        </div>
-    }
-    @if (TempData["Error"] is string err)
-    {
-        <div class="alert-erp alert-erp-error" role="alert">
-            <span class="material-symbols-outlined" aria-hidden="true">error</span>
-            <div>@err</div>
-        </div>
-    }
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div class="min-w-0">
-            <h1 class="text-xl font-bold text-white">Plantillas de contrato de crédito personal</h1>
-            <p class="text-sm text-slate-400 mt-1">
+    <section class="erp-seccion" aria-label="Plantillas de contrato">
+        <div class="pl-cabeza">
+            <p class="cfg-intro">
                 Modelos de contrato y pagaré que se aplican al generar una venta con crédito personal.
                 Si hay varias activas y vigentes, se usa la de vigencia más reciente.
             </p>
+            @if (puedeEditar)
+            {
+                <a data-ayuda-ancla="configuracion-contrato-nueva" asp-action="Create" class="btn-erp-primary">
+                    <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                    Nueva plantilla
+                </a>
+            }
         </div>
-        @if (puedeEditar)
-        {
-            <a data-ayuda-ancla="configuracion-contrato-nueva" asp-action="Create" class="btn-erp-primary no-underline shrink-0">
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">add</span>
-                Nueva plantilla
-            </a>
-        }
-    </div>
 
-    @if (Model.Plantillas.Count > 0)
-    {
-        @* ---------- Banner: plantilla en uso ---------- *@
-        @if (enUso != null)
+        @if (Model.Plantillas.Count > 0)
         {
-            var (tono, icono) = Model.Impreso switch
+            @* ---------- Plantilla en uso y lo que sale impreso ---------- *@
+            @if (enUso != null)
             {
-                ImpresoPlantillaContrato.Difiere => ("is-warn", "warning"),
-                ImpresoPlantillaContrato.OtraPlantilla => ("is-info", "info"),
-                _ => ("is-ok", "verified")
-            };
-            <div class="pl-banner @tono">
-                <div class="pl-banner-ic"><span class="material-symbols-outlined" aria-hidden="true">@icono</span></div>
-                <div class="flex-1 min-w-0">
-                    <div class="pl-banner-title">«@enUso.Nombre» es la plantilla en uso</div>
-                    @switch (Model.Impreso)
+                var (tono, icono) = Model.Impreso switch
+                {
+                    ImpresoPlantillaContrato.Difiere => ("is-warn", "warning"),
+                    ImpresoPlantillaContrato.OtraPlantilla => ("is-info", "info"),
+                    _ => ("is-ok", "verified")
+                };
+                <div class="pl-banner @tono">
+                    <span class="material-symbols-outlined pl-banner-ic" aria-hidden="true">@icono</span>
+                    <div class="pl-banner-texto">
+                        <p class="pl-banner-title">«@enUso.Nombre» es la plantilla en uso</p>
+                        @switch (Model.Impreso)
+                        {
+                            case ImpresoPlantillaContrato.Difiere:
+                                <p class="pl-banner-sub">
+                                    El contrato impreso todavía tiene otro texto u otros datos de la empresa.
+                                    @(puedeEditar ? "Aplicá esta plantilla para que los contratos nuevos salgan con ella." : "Puede aplicarla quien tenga permiso para modificar la configuración.")
+                                </p>
+                                break;
+                            case ImpresoPlantillaContrato.OtraPlantilla:
+                                @* Solo en este estado: el contrato sale de otra plantilla de Documentos. *@
+                                <p class="pl-banner-sub">
+                                    El texto de esta plantilla no se imprime: el contrato sale de otra plantilla, que se administra en
+                                    @if (User.TienePermiso("documentos", "managetemplates"))
+                                    {
+                                        <a asp-controller="DocumentosConfig" asp-action="Plantillas" class="pl-banner-link">Documentos › Plantillas</a>
+                                    }
+                                    else
+                                    {
+                                        <span>Documentos › Plantillas</span>
+                                    }
+                                    y no cambia al editar esta.
+                                </p>
+                                break;
+                            default:
+                                <p class="pl-banner-sub">Todo contrato de venta con crédito personal generado hoy usa este modelo.</p>
+                                break;
+                        }
+                        <p class="pl-banner-meta">
+                            Vigente desde @enUso.VigenteDesde.ToString("dd/MM/yyyy")
+                            · @(enUso.VigenteHasta.HasValue ? $"hasta {enUso.VigenteHasta.Value:dd/MM/yyyy}" : "sin fecha de fin (indefinida)")
+                            · mora según el recargo por atraso de Crédito personal
+                        </p>
+                    </div>
+                    @if (puedeEditar && Model.Impreso == ImpresoPlantillaContrato.Difiere)
                     {
-                        case ImpresoPlantillaContrato.Difiere:
-                            <div class="pl-banner-sub">
-                                El contrato impreso todavía tiene otro texto u otros datos de la empresa.
-                                @(puedeEditar ? "Aplicá esta plantilla para que los contratos nuevos salgan con ella." : "Puede aplicarla quien tenga permiso para modificar la configuración.")
-                            </div>
-                            break;
-                        case ImpresoPlantillaContrato.OtraPlantilla:
-                            <div class="pl-banner-sub">
-                                El texto del contrato impreso se administra en
-                                @if (User.TienePermiso("documentos", "managetemplates"))
-                                {
-                                    <a asp-controller="DocumentosConfig" asp-action="Plantillas" class="pl-banner-link">Documentos › Plantillas</a>
-                                }
-                                else
-                                {
-                                    <span>Documentos › Plantillas</span>
-                                }
-                                y editar esta plantilla no lo cambia.
-                            </div>
-                            break;
-                        default:
-                            <div class="pl-banner-sub">Todo contrato de venta con crédito personal generado hoy usa este modelo.</div>
-                            break;
+                        <form asp-action="AplicarAlImpreso" method="post" class="contents" data-prevent-double-submit>
+                            @Html.AntiForgeryToken()
+                            <button type="submit" class="btn-erp-warning pl-banner-action" data-ayuda-ancla="configuracion-contrato-aplicar"
+                                    data-confirm="¿Aplicar «@enUso.Nombre» al contrato impreso? Los contratos ya emitidos no cambian." data-confirm-tone="primary">
+                                <span class="material-symbols-outlined" aria-hidden="true">sync</span>
+                                Aplicar al impreso
+                            </button>
+                        </form>
                     }
-                    <div class="pl-banner-meta">
-                        Vigente desde @enUso.VigenteDesde.ToString("dd/MM/yyyy")
-                        · @(enUso.VigenteHasta.HasValue ? $"hasta {enUso.VigenteHasta.Value:dd/MM/yyyy}" : "sin fecha de fin (indefinida)")
-                        · mora según el recargo por atraso de Crédito personal
-                    </div>
+                    else if (puedeEditar)
+                    {
+                        <a asp-action="Edit" asp-route-id="@enUso.Id" class="btn-erp-secondary pl-banner-action" aria-label="Editar plantilla en uso">
+                            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                            Editar
+                        </a>
+                    }
                 </div>
-                @if (puedeEditar && Model.Impreso == ImpresoPlantillaContrato.Difiere)
-                {
-                    <form asp-action="AplicarAlImpreso" method="post" class="contents" data-prevent-double-submit>
-                        @Html.AntiForgeryToken()
-                        <button type="submit" class="btn-erp-warning btn-sm pl-banner-action" data-ayuda-ancla="configuracion-contrato-aplicar"
-                                data-confirm="¿Aplicar «@enUso.Nombre» al contrato impreso? Los contratos ya emitidos no cambian." data-confirm-tone="primary">
-                            <span class="material-symbols-outlined text-sm" aria-hidden="true">sync</span>
-                            Aplicar al impreso
-                        </button>
-                    </form>
-                }
-                else if (puedeEditar)
-                {
-                    <a asp-action="Edit" asp-route-id="@enUso.Id" class="btn-erp-secondary btn-sm no-underline pl-banner-action" aria-label="Editar plantilla en uso">
-                        <span class="material-symbols-outlined text-sm" aria-hidden="true">edit</span>
-                        Editar
-                    </a>
-                }
-            </div>
-        }
-        else
-        {
-            <div class="pl-banner is-bad">
-                <div class="pl-banner-ic"><span class="material-symbols-outlined" aria-hidden="true">report</span></div>
-                <div class="flex-1 min-w-0">
-                    <div class="pl-banner-title">No hay ninguna plantilla activa y vigente</div>
-                    <div class="pl-banner-sub">
-                        Sin una plantilla vigente no es posible generar contratos de venta con crédito personal.
-                        @(puedeEditar ? "Activá o creá una." : "Puede activar o crear una quien tenga permiso para modificar la configuración.")
-                    </div>
-                </div>
-                @if (puedeEditar)
-                {
-                    <a asp-action="Create" class="btn-erp-warning btn-sm no-underline pl-banner-action">
-                        <span class="material-symbols-outlined text-sm" aria-hidden="true">add</span>
-                        Nueva plantilla
-                    </a>
-                }
-            </div>
-        }
-
-        @* ---------- Listado de cards ---------- *@
-        <div class="space-y-3">
-            @foreach (var p in Model.Plantillas)
+            }
+            else
             {
-                var key = EstadoKey(p);
-                var isCurrent = key == "enuso";
-                <div data-ayuda-ancla="configuracion-contrato-tarjeta" class="pl-card @(isCurrent ? "is-current" : "") @(p.Activa ? "" : "is-off")">
-                    <div class="pl-card-head">
-                        <div class="pl-card-mark">
-                            <span class="material-symbols-outlined" aria-hidden="true">@(isCurrent ? "contract" : "description")</span>
-                        </div>
-                        <div class="pl-card-id">
-                            <h2 class="pl-card-name">
+                <div class="pl-banner is-bad">
+                    <span class="material-symbols-outlined pl-banner-ic" aria-hidden="true">report</span>
+                    <div class="pl-banner-texto">
+                        <p class="pl-banner-title">No hay ninguna plantilla activa y vigente</p>
+                        <p class="pl-banner-sub">
+                            Sin una plantilla vigente no es posible generar contratos de venta con crédito personal.
+                            @(puedeEditar ? "Activá o creá una." : "Puede activar o crear una quien tenga permiso para modificar la configuración.")
+                        </p>
+                    </div>
+                    @if (puedeEditar)
+                    {
+                        <a asp-action="Create" class="btn-erp-warning pl-banner-action">
+                            <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                            Nueva plantilla
+                        </a>
+                    }
+                </div>
+            }
+
+            @* ---------- Una plantilla por renglón ---------- *@
+            <ul class="cfg-reglas pl-lista">
+                @foreach (var p in Model.Plantillas)
+                {
+                    var key = EstadoKey(p);
+                    <li data-ayuda-ancla="configuracion-contrato-tarjeta">
+                        <div class="cfg-reglas__texto">
+                            <h2 class="pl-nombre">
                                 @p.Nombre
                                 @switch (key)
                                 {
                                     case "enuso":
-                                        <span class="pl-chip pl-chip-ok"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span>En uso</span>
+                                        <span class="badge-erp badge-erp-success">En uso</span>
                                         break;
                                     case "sinuso":
-                                        <span class="pl-chip pl-chip-neutral"><span class="material-symbols-outlined" aria-hidden="true">pause_circle</span>Activa, sin uso</span>
+                                        <span class="badge-erp badge-erp-neutral">Activa, sin uso</span>
                                         break;
                                     case "programada":
-                                        <span class="pl-chip pl-chip-info"><span class="material-symbols-outlined" aria-hidden="true">schedule</span>Programada</span>
+                                        <span class="badge-erp badge-erp-info">Programada</span>
                                         break;
                                     case "fuera":
-                                        <span class="pl-chip pl-chip-warn"><span class="material-symbols-outlined" aria-hidden="true">event_busy</span>Fuera de vigencia</span>
+                                        <span class="badge-erp badge-erp-warning">Fuera de vigencia</span>
                                         break;
                                     default:
-                                        <span class="pl-chip pl-chip-neutral"><span class="material-symbols-outlined" aria-hidden="true">do_not_disturb_on</span>Inactiva</span>
+                                        <span class="badge-erp badge-erp-neutral">Inactiva</span>
                                         break;
                                 }
                             </h2>
-                            <div class="pl-card-sub">
-                                <span class="pl-card-dato"><span class="material-symbols-outlined" aria-hidden="true">storefront</span>@p.NombreVendedor</span>
-                                <span class="pl-dotsep" aria-hidden="true">·</span>
-                                <span class="pl-card-dato"><span class="material-symbols-outlined" aria-hidden="true">location_on</span>@p.CiudadFirma</span>
-                            </div>
+                            <p>Vendedor: @p.NombreVendedor · Se firma en @p.CiudadFirma</p>
+                            <p class="cfg-reglas__nota">
+                                Vigente desde el @p.VigenteDesde.ToString("dd/MM/yyyy")@(p.VigenteHasta.HasValue ? $" hasta el {p.VigenteHasta.Value:dd/MM/yyyy}" : ", sin fecha de fin")
+                                · Última edición: @(p.UpdatedBy ?? p.CreatedBy ?? "—")
+                                @if (p.UpdatedAt.HasValue)
+                                {
+                                    <span>(@p.UpdatedAt.Value.AHoraComercial().ToString("dd/MM/yyyy"))</span>
+                                }
+                            </p>
                         </div>
                         @if (puedeEditar)
                         {
-                            <div class="pl-card-actions">
-                                <a data-ayuda-ancla="configuracion-contrato-editar" asp-action="Edit" asp-route-id="@p.Id" class="btn-erp-secondary btn-sm no-underline" aria-label="Editar plantilla @p.Nombre">
-                                    <span class="material-symbols-outlined text-sm" aria-hidden="true">edit</span>
+                            <div class="pl-acciones">
+                                <a data-ayuda-ancla="configuracion-contrato-editar" asp-action="Edit" asp-route-id="@p.Id" class="btn-erp-secondary btn-erp-sm" aria-label="Editar plantilla @p.Nombre">
+                                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
                                     Editar
                                 </a>
                                 <form asp-action="ToggleActiva" asp-route-id="@p.Id" method="post" class="contents" data-prevent-double-submit>
                                     @Html.AntiForgeryToken()
                                     <button data-ayuda-ancla="configuracion-contrato-activa" type="submit"
-                                            class="@(p.Activa ? "btn-erp-ghost" : "btn-erp-warning") btn-sm"
+                                            class="@(p.Activa ? "btn-erp-ghost" : "btn-erp-warning") btn-erp-sm"
                                             aria-label="@(p.Activa ? "Desactivar" : "Activar") plantilla @p.Nombre"
                                             data-confirm="@(p.Activa ? "¿Desactivar esta plantilla?" : "¿Activar esta plantilla?")" data-confirm-tone="primary">
-                                        <span class="material-symbols-outlined text-sm" aria-hidden="true">@(p.Activa ? "toggle_off" : "toggle_on")</span>
+                                        <span class="material-symbols-outlined" aria-hidden="true">@(p.Activa ? "toggle_off" : "toggle_on")</span>
                                         @(p.Activa ? "Desactivar" : "Activar")
                                     </button>
                                 </form>
                             </div>
                         }
-                    </div>
+                    </li>
+                }
+            </ul>
 
-                    <div class="pl-facts">
-                        <div>
-                            <div class="pl-fact-l"><span class="material-symbols-outlined" aria-hidden="true">event_available</span>Vigencia</div>
-                            <div class="pl-fact-v">
-                                @p.VigenteDesde.ToString("dd/MM/yyyy") →
-                                @(p.VigenteHasta.HasValue ? p.VigenteHasta.Value.ToString("dd/MM/yyyy") : "Indefinida")
-                            </div>
-                        </div>
-                        <div>
-                            <div class="pl-fact-l"><span class="material-symbols-outlined" aria-hidden="true">percent</span>Interés mora</div>
-                            <div class="pl-fact-v">Según el recargo por atraso vigente</div>
-                        </div>
-                        <div>
-                            <div class="pl-fact-l"><span class="material-symbols-outlined" aria-hidden="true">history</span>Última edición</div>
-                            <div class="pl-fact-v pl-mono">@(p.UpdatedBy ?? p.CreatedBy ?? "—")</div>
-                            @if (p.UpdatedAt.HasValue)
-                            {
-                                <div class="text-xs text-slate-500 mt-0.5">@p.UpdatedAt.Value.AHoraComercial().ToString("dd/MM/yyyy")</div>
-                            }
-                        </div>
-                    </div>
-                </div>
-            }
-        </div>
-    }
-    else
-    {
-        <div class="card-erp-panel-padded">
-            <div class="pl-empty">
-                <span class="material-symbols-outlined" aria-hidden="true">contract</span>
-                <div>
-                    <p class="text-slate-300 font-semibold">Todavía no hay plantillas configuradas</p>
-                    <p class="text-sm text-slate-500 mt-1">
-                        Sin una plantilla activa no es posible generar contratos de venta con crédito personal.
-                        @(puedeEditar ? "Creá la primera para habilitar la operación." : "Puede crear la primera quien tenga permiso para modificar la configuración.")
-                    </p>
-                </div>
+        }
+        else
+        {
+            <div class="erp-vacio">
+                <p class="erp-vacio__titulo">Todavía no hay plantillas configuradas</p>
+                <p>
+                    Sin una plantilla activa no es posible generar contratos de venta con crédito personal.
+                    @(puedeEditar ? "Creá la primera para habilitar la operación." : "Puede crear la primera quien tenga permiso para modificar la configuración.")
+                </p>
                 @if (puedeEditar)
                 {
-                    <a asp-action="Create" class="btn-erp-primary no-underline">
-                        <span class="material-symbols-outlined text-sm" aria-hidden="true">add</span>
+                    <a asp-action="Create" class="btn-erp-primary">
+                        <span class="material-symbols-outlined" aria-hidden="true">add</span>
                         Crear la primera plantilla
                     </a>
                 }
             </div>
-        </div>
-    }
-
+        }
+    </section>
 </div>
 
 <partial name="~/Views/ConfiguracionPago/_AyudaConfiguracion.cshtml" />

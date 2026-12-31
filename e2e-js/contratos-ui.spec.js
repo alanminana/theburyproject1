@@ -41,24 +41,26 @@ test.describe('Estilos de contratos (marcado y CSS reales)', () => {
 
     test('«Datos de ejemplo» deja 24 px libres para tocarlo junto a las pestañas', async ({ page }) => {
         await page.setViewportSize({ width: 320, height: 640 });
-        await page.setContent(conEstilos('<style>.size-3\\.5{width:14px;height:14px}*{box-sizing:border-box}input{margin:0}.pl-prev-fill{display:inline-flex}</style>'
+        await page.setContent(conEstilos('<style>*{box-sizing:border-box}.pl-prev-fill{display:inline-flex}</style>'
             + tramo('Views/PlantillaContratoCredito/CreateEdit.cshtml', '<div class="pl-paper-tabs">', '<div class="pl-paper-scroll"')));
-        // WCAG 2.5.8: un círculo de 24 px centrado en la casilla no toca el control vecino.
+        // WCAG 2.5.8: un círculo de 24 px centrado en la casilla no toca el control vecino (al lado o, si no entra, debajo).
         const libre = await page.evaluate(() => {
             const casilla = document.getElementById('pl-prev-fill').getBoundingClientRect();
             const vecino = document.querySelector('[data-ptab="pagare"]').getBoundingClientRect();
-            return casilla.left + casilla.width / 2 - vecino.right;
+            const x = casilla.left + casilla.width / 2;
+            const y = casilla.top + casilla.height / 2;
+            return Math.hypot(Math.max(vecino.left - x, 0, x - vecino.right), Math.max(vecino.top - y, 0, y - vecino.bottom));
         });
         expect(libre).toBeGreaterThanOrEqual(12);
     });
 
-    test('estado vacío: el «+» del botón tiene el color y el tamaño del botón, no los del dibujo', async ({ page }) => {
-        const vacio = tramo(INDICE, '<div class="pl-empty">', '\n            </div>\n').replace(/@if \(puedeEditar\)\s*\{|^\s*\}\s*$/gm, '');
-        await page.setContent(conEstilos(`<style>.btn-erp-primary{color:rgb(1, 2, 3)}.text-sm{font-size:14px}</style>${vacio}`));
+    test('estado vacío: el común de la ERP, y el «+» del botón tiene el color y el tamaño del botón', async ({ page }) => {
+        const vacio = tramo(INDICE, '<div class="erp-vacio">', '\n            </div>\n').replace(/@if \(puedeEditar\)\s*\{|^\s*\}\s*$/gm, '');
+        await page.setContent(conEstilos(`<style>.btn-erp-primary{color:rgb(1, 2, 3);font-size:16px}</style>${vacio}`));
+        await expect(page.locator('.erp-vacio__titulo')).toHaveText('Todavía no hay plantillas configuradas');
         const icono = page.locator('.btn-erp-primary .material-symbols-outlined');
         await expect(icono).toHaveCSS('color', 'rgb(1, 2, 3)');
-        await expect(icono).toHaveCSS('font-size', '14px');
-        await expect(page.locator('.pl-empty > .material-symbols-outlined')).toHaveCSS('font-size', '48px');
+        await expect(icono).toHaveCSS('font-size', '16px');
     });
 
     test('quien solo consulta no recibe la orden de crear o activar una plantilla', () => {
@@ -71,7 +73,8 @@ test.describe('Estilos de contratos (marcado y CSS reales)', () => {
 
 test.describe('Configuración de contrato: guardado rechazado por el servidor', () => {
     const VISTA = 'Views/ConfiguracionContratoCredito/Index_tw.cshtml';
-    const AVISO = tramo(VISTA, '<div class="alert-erp alert-erp-error"', '<span');
+    // El aviso es el común de Configuración, que la vista incluye dentro del formulario.
+    const AVISO = tramo('Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml', '<div class="alert-erp alert-erp-error"', '<span');
     const pagina = (invalido) => `<style>${CSS()}</style><div class="pl-module"><div style="height:1500px">encabezado</div><form>${AVISO}Revisá los datos</div>
         <input id="Nombre"><div style="height:1500px"></div><input id="VigenteHasta" class="${invalido ? 'input-validation-error' : ''}"><span class="pl-val" id="VigenteHasta-error" style="display:block">La fecha</span><div style="height:1500px"></div><input id="TextoPagare" class="${invalido ? 'input-validation-error' : ''}"></form></div>`;
 
@@ -91,22 +94,20 @@ test.describe('Configuración de contrato: guardado rechazado por el servidor', 
     test('la vista carga ese script y no muestra la fecha de alta que el envío no trae', () => {
         const vista = leer(VISTA);
         expect(vista).toContain('src="~/js/plantillas-contrato.js"');
+        expect(vista).toContain('<partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml"');
         expect(vista).toMatch(/Model\.CreatedAt == default \? "Cambios sin guardar" : \$"Creada \{Model\.CreatedAt/);
     });
 });
 
 test.describe('Plantillas de contrato', () => {
     const PLANTILLA = `<div class="pl-module"><form id="pl-form" method="post" action="${ORIGEN}/guardar"><div id="pl-form-left">
-        <button type="button" class="pl-tab" data-tab="general" id="pl-tab-general">General</button>
-        <button type="button" class="pl-tab" data-tab="contrato" id="pl-tab-contrato">Contrato</button>
-        <section class="pl-section" data-tab="general" id="pl-panel-general">general</section>
-        <section class="pl-section" data-tab="contrato" id="pl-panel-contrato">
-          <textarea id="TextoContrato" data-editor="TextoContrato"></textarea></section>
+        <section id="pl-panel-general"><input id="Nombre" name="Nombre"><div style="height:1500px">general</div></section>
+        <section id="pl-panel-contrato">
+          <textarea id="TextoContrato" name="TextoContrato" data-editor="TextoContrato"></textarea><span data-count="TextoContrato"></span></section>
         <button type="submit">Guardar</button></div>
         <input type="search" id="pl-var-search"><span id="pl-var-count">1</span><p id="pl-var-empty" hidden>sin coincidencias</p>
         <div class="pl-var-group"><button type="button" class="pl-var-item" data-token="{{COMPRADOR_DNI}}" data-search="COMPRADOR_DNI">DNI</button></div>
-      </form></div>
-      <style>.pl-has-tabs .pl-section{display:none}.pl-has-tabs .pl-section.is-active{display:block}</style>`;
+      </form></div>`;
 
     test('Enter en el buscador no guarda la plantilla y avisa cuando no hay coincidencias', async ({ page }) => {
         await montar(page, PLANTILLA, 'plantillas-contrato.js');
@@ -121,13 +122,14 @@ test.describe('Plantillas de contrato', () => {
         await expect(page.locator('#pl-var-empty')).toBeHidden();
     });
 
-    test('insertar desde la paleta abre el editor donde quedó la variable', async ({ page }) => {
+    test('insertar desde la paleta lleva al editor donde quedó la variable y la cuenta como escrita', async ({ page }) => {
         await montar(page, PLANTILLA, 'plantillas-contrato.js');
-        await expect(page.locator('#pl-panel-general')).toHaveAttribute('role', 'tabpanel');
         await page.click('.pl-var-item');
-        await expect(page.locator('#pl-panel-contrato')).toBeVisible();
         await expect(page.locator('#TextoContrato')).toBeFocused();
+        await expect(page.locator('#TextoContrato')).toBeInViewport();
         await expect(page.locator('#TextoContrato')).toHaveValue('{{COMPRADOR_DNI}}');
+        // Como si se hubiera tecleado: el contador (y el aviso de cambios sin guardar) se enteran.
+        await expect(page.locator('[data-count="TextoContrato"]')).toHaveText('17 caracteres');
     });
 });
 
@@ -196,17 +198,20 @@ test('las marcas de auditoría se muestran en hora comercial, no en UTC', () => 
 });
 
 test('configuración de contrato: el aviso de guardado va antes del resumen, a la vista en un teléfono', () => {
-    // Es un toast que se desvanece a los 5 s: debajo del resumen, a 320 px, el guardado no daba ninguna señal.
+    // Debajo del resumen, a 320 px, el guardado no daba ninguna señal. Lo muestra el encabezado común, arriba de todo.
     const vista = leer('Views/ConfiguracionContratoCredito/Index_tw.cshtml');
-    expect(vista.match(/toast-msg/g)).toHaveLength(1);
-    expect(vista.indexOf('toast-msg')).toBeLessThan(vista.indexOf('<dl '));
+    expect(vista).not.toContain('TempData["Success"]');
+    expect(leer('Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml')).toContain('TempData["Success"]');
+    const encabezado = vista.indexOf('<partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml"');
+    expect(encabezado).toBeGreaterThan(-1);
+    expect(encabezado).toBeLessThan(vista.indexOf('<dl '));
 });
 
 for (const [pantalla, idForm] of [['plantilla', 'pl-form'], ['configuración de contrato', 'cc-form']]) {
     test(`${pantalla}: si el navegador rechaza el envío, el encabezado fijo no tapa el campo con error`, async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 640 });
         await montar(page, `<header style="position:sticky;top:0;height:64px;background:#000">encabezado</header><div class="pl-module"><div style="height:300px">título</div>
-            <form id="${idForm}"><div id="pl-form-left"><section class="pl-section" data-tab="general"><input id="Nombre" style="height:40px"><p id="motivo">El nombre es requerido</p></section></div>
+            <form id="${idForm}"><div id="pl-form-left"><section><input id="Nombre" style="height:40px"><p id="motivo">El nombre es requerido</p></section></div>
             <div style="height:500px">otros campos</div><button type="submit">Guardar</button><div style="height:600px">vista previa</div></form></div>`, 'plantillas-contrato.js');
         // Lo que hace jquery-validate al rechazar: marca el campo, corta el envío y lo enfoca.
         await page.evaluate((id) => document.getElementById(id).addEventListener('submit', (e) => {
