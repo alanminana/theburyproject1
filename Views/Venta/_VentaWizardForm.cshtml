@@ -249,7 +249,11 @@
     }
     @if (TempData["Error"] is string mensajeError)
     {
-        <p class="alert-erp alert-erp-error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>@mensajeError</span></p>
+        <p class="alert-erp alert-erp-error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>@mensajeError
+            @if (DestinosConfiguracion.Leer(TempData, mensajeError) is { } faltaConfiguracion)
+            {
+                <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(faltaConfiguracion)" />
+            }</span></p>
     }
 
     @* novalidate: los pasos que no se ven también tienen campos, y el navegador frenaría el envío sin poder mostrar el aviso. La

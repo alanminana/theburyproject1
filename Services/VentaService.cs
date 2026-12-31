@@ -1791,7 +1791,7 @@ namespace TheBuryProject.Services
                 }
 
                 if (credito.TasaInteres < 0m)
-                    throw new InvalidOperationException(
+                    throw new ConfiguracionFaltanteException(FaltaConfiguracion.RecargoGeneral,
                         "El recargo del crédito personal es negativo. " +
                         "Revisalo en Configuración → Créditos y mora → Crédito personal antes de confirmar la venta.");
 
@@ -3137,7 +3137,7 @@ namespace TheBuryProject.Services
             if (!planesVenta.EsValido)
             {
                 throw new CondicionesPagoVentaException(
-                    $"No se puede confirmar la venta con CréditoPersonal. {planesVenta.MensajeRechazo}");
+                    $"No se puede confirmar la venta con CréditoPersonal. {planesVenta.MensajeRechazo}", planesVenta.Falta);
             }
 
             if (planesVenta.RigeConfiguracionUnicaGlobal)

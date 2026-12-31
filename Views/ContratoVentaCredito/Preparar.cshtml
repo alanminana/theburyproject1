@@ -21,6 +21,12 @@
     var faltaPlantilla = muestraFaltantes && Menciona("plantilla");
     var faltaCredito = muestraFaltantes && Menciona("crédito debe");
     var puedeCompletarCliente = faltaCliente && clienteIdFaltante.HasValue && User.TienePermiso("clientes", "update");
+    // B-9: lo que se arregla en Configuración, con «Configurar…» solo para quien puede guardar en el destino (vuelve acá).
+    IReadOnlyList<FaltaConfiguracion> faltasConfiguracion = muestraFaltantes ? (ViewBag.FaltasConfiguracion as IReadOnlyList<FaltaConfiguracion>) ?? [] : [];
+    var configurables = faltasConfiguracion.Where(f => DestinosConfiguracion.PuedeArreglar(User, f)).ToList();
+    // La plantilla y los datos de la empresa: el aviso de siempre, salvo que este usuario pueda arreglar todo lo que la menciona.
+    var deLaPlantilla = faltasConfiguracion.Where(f => f is FaltaConfiguracion.PlantillaContrato or FaltaConfiguracion.DatosEmpresa).ToList();
+    var avisoPlantilla = faltaPlantilla && !(deLaPlantilla.Count > 0 && deLaPlantilla.All(configurables.Contains));
 }
 
 <div class="erp-legible mx-auto grid w-full max-w-3xl gap-3" data-contrato-panel>
@@ -89,9 +95,13 @@
                 {
                     <p>El plan de cuotas se corrige desde la venta, en «Configurar crédito».</p>
                 }
-                @if (faltaPlantilla)
+                @if (avisoPlantilla)
                 {
                     <p>La plantilla del contrato la corrige un administrador, en Configuración.</p>
+                }
+                @foreach (var falta in configurables)
+                {
+                    <p data-contrato-configurar><partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(falta)" /></p>
                 }
             </div>
             <div class="erp-encabezado__acciones mt-4">
@@ -168,5 +178,6 @@
 </div>
 
 @section Scripts {
+    <script src="~/js/configurar-faltante.js" asp-append-version="true"></script>
     <script src="~/js/contrato-venta-credito-preparar.js" asp-append-version="true"></script>
 }

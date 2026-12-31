@@ -1210,11 +1210,13 @@ namespace TheBuryProject.Controllers
             {
                 _logger.LogWarning(ex, "No se pudo preparar venta {Id}", id);
                 TempData["Error"] = ex.Message;
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al preparar venta {Id}", id);
                 TempData["Error"] = "Error al preparar la venta: " + ex.Message;
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
 
             return RedirectToAction(nameof(Details), new { id });
@@ -1519,11 +1521,13 @@ namespace TheBuryProject.Controllers
             {
                 _logger.LogWarning(ex, "Venta {Id} rechazada por condiciones de pago al confirmar", id);
                 TempData["Error"] = CrearMensajePresentacionCondicionesPago(ex.Message);
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al confirmar venta: {Id}", id);
                 TempData["Error"] = "Error al confirmar la venta: " + ex.Message;
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
 
             return RedirectToAction(nameof(Details), new { id });
@@ -2146,6 +2150,7 @@ namespace TheBuryProject.Controllers
                 // propio del servicio y se muestra en Details, que sí renderiza TempData (antes se perdía en el redirect).
                 _logger.LogWarning(ex, "Facturación rechazada para la venta {Id}", facturaViewModel.VentaId);
                 TempData["Error"] = "No se pudo facturar la venta: " + ex.Message;
+                DestinosConfiguracion.Anotar(TempData, ex);
                 return RedirectToAction(nameof(Details), new { id = facturaViewModel.VentaId });
             }
             catch (Exception ex)
@@ -2232,16 +2237,19 @@ namespace TheBuryProject.Controllers
             {
                 _logger.LogWarning(ex, "Venta {Id} rechazada por condiciones de pago en ConfirmarYFacturar", id);
                 TempData["Error"] = CrearMensajePresentacionCondicionesPago(ex.Message);
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
             catch (InvalidOperationException ex)
             {
                 _logger.LogWarning(ex, "ConfirmarYFacturar venta {Id} bloqueada", id);
                 TempData["Error"] = ex.Message + " No se confirmó ni se facturó nada: podés corregirlo y volver a intentar.";
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al confirmar y facturar venta {Id}", id);
                 TempData["Error"] = "Error al confirmar y facturar la venta: " + ex.Message;
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
 
             return RedirectToAction(nameof(Details), new { id });

@@ -24,7 +24,13 @@
     {
         <div class="alert-erp alert-erp-error" role="alert">
             <span class="material-symbols-outlined" aria-hidden="true">error</span>
-            <p>@errorMsg</p>
+            <p>
+                @errorMsg
+                @if (DestinosConfiguracion.Leer(TempData, errorMsg) is { } faltaConfiguracion)
+                {
+                    <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(faltaConfiguracion)" />
+                }
+            </p>
         </div>
     }
 

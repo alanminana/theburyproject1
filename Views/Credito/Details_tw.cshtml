@@ -171,9 +171,13 @@
         {
             <div class="alert alert-ok" style="margin-top:1rem" role="status"><span class="material-symbols-outlined" aria-hidden="true">check_circle</span><span>@TempData["Success"]</span></div>
         }
-        @if (TempData["Error"] != null)
+        @if (TempData["Error"] is string errorCredito)
         {
-            <div class="alert alert-bad" style="margin-top:1rem" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>@TempData["Error"]</span></div>
+            <div class="alert alert-bad" style="margin-top:1rem" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>@errorCredito
+                @if (DestinosConfiguracion.Leer(TempData, errorCredito) is { } faltaCredito)
+                {
+                    <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(faltaCredito)" />
+                }</span></div>
         }
         @if (TempData["Warning"] != null)
         {

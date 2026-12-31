@@ -13,7 +13,7 @@
   "configuracion-ui4.spec.js": 10,
   "confirm-modal-dialog.spec.js": 13,
   "confirmaciones-declarativas.spec.js": 18,
-  "contratos-ui.spec.js": 17,
+  "contratos-ui.spec.js": 19,
   "cotizacion-residual.spec.js": 11,
   "cotizacion-t3.spec.js": 20,
   "credito-cuotas-enteras.spec.js": 5,

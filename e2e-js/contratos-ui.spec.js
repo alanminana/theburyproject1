@@ -178,6 +178,42 @@ test.describe('Contrato del crédito (Preparar)', () => {
         expect(envios).toBe(1);
     });
 
+    // B-9: el servidor manda `configurar` solo a quien puede arreglarlo; el enlace vuelve a esta pantalla y el texto nunca se interpreta.
+    test('un rechazo por configuración faltante suma «Configurar…» con la vuelta a esta pantalla, como enlace real', async ({ page }) => {
+        await montar(page, PANEL, 'configurar-faltante.js');
+        await page.addScriptTag({ path: path.join(JS_DIR, 'contrato-venta-credito-preparar.js') });
+        await page.route(`${ORIGEN}/generar`, (r) => r.fulfill({
+            contentType: 'application/json',
+            body: JSON.stringify({
+                success: false, message: 'No se pudo generar el contrato: No existe una plantilla <b>activa</b>.',
+                configurar: { texto: 'Configurar la plantilla del contrato', url: '/ConfiguracionContratoCredito' }
+            }),
+        }));
+        await page.click('[data-contrato-generar-btn]');
+
+        const aviso = page.locator('#contrato-feedback');
+        await expect(aviso).toContainText('No se pudo generar el contrato: No existe una plantilla <b>activa</b>.');
+        await expect(aviso.locator('b')).toHaveCount(0);
+        const enlace = aviso.getByRole('link', { name: 'Configurar la plantilla del contrato' });
+        await expect(enlace).toHaveAttribute('href', '/ConfiguracionContratoCredito?returnUrl=%2Fpantalla');
+        await expect(aviso).toBeFocused();
+    });
+
+    test('sin `configurar`, o con una dirección de otro sitio, el aviso queda como siempre', async ({ page }) => {
+        await montar(page, PANEL, 'configurar-faltante.js');
+        await page.addScriptTag({ path: path.join(JS_DIR, 'contrato-venta-credito-preparar.js') });
+        let configurar = null;
+        await page.route(`${ORIGEN}/generar`, (r) => r.fulfill({
+            contentType: 'application/json', body: JSON.stringify({ success: false, message: 'Falta la localidad del cliente.', configurar }),
+        }));
+        for (const valor of [null, { texto: 'Configurar', url: 'https://otro.sitio/robar' }]) {
+            configurar = valor;
+            await page.click('[data-contrato-generar-btn]');
+            await expect(page.locator('#contrato-feedback')).toHaveText('Falta la localidad del cliente.');
+            await expect(page.locator('#contrato-feedback a')).toHaveCount(0);
+        }
+    });
+
     test('un 403 sin cuerpo se informa como falta de permiso, no como problema de conexión', async ({ page }) => {
         await montar(page, PANEL, 'contrato-venta-credito-preparar.js');
         await page.route(`${ORIGEN}/generar`, (r) => r.fulfill({ status: 403, body: '' }));

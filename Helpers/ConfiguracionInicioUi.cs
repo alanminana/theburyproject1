@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.ViewModels;
 
@@ -6,8 +7,8 @@ namespace TheBuryProject.Helpers;
 
 /// <summary>
 /// Arma la página de inicio de Configuración: qué partes del resumen pedir según lo que el usuario puede ver, y cómo contarlo.
-/// Solo presentación: los chequeos son los de <see cref="IConfiguracionResumenService"/>; los permisos, los que ya exige cada
-/// pantalla de destino («Configurar» solo con el de escritura).
+/// Solo presentación: los chequeos son los de <see cref="IConfiguracionResumenService"/>; destino y permisos, los de
+/// <see cref="DestinosConfiguracion"/> («Configurar» solo con los que exige guardar en la pantalla de destino).
 /// </summary>
 public static class ConfiguracionInicioUi
 {
@@ -25,18 +26,23 @@ public static class ConfiguracionInicioUi
     public static ConfiguracionInicioViewModel Armar(ClaimsPrincipal user, ResumenConfiguracion resumen)
     {
         var faltantes = new List<FaltanteConfiguracion>();
-        var credito = new DestinoNav("ConfiguracionPago", "CreditoPersonal");
-        var actualiza = user.TienePermiso("configuracion", "update");
+
+        // Destino, ancla y permiso de cada arreglo: el mismo catálogo que usan los rechazos de ventas, crédito y contrato.
+        void Agregar(FaltaConfiguracion falta, string texto)
+        {
+            var destino = DestinosConfiguracion.De(falta);
+            faltantes.Add(new(texto, destino.Destino, destino.Fragmento, destino.PuedeArreglar(user)));
+        }
 
         if (resumen.FaltaRecargoGeneral is true)
-            faltantes.Add(new("Falta el recargo general del crédito personal: sin él no se puede vender en cuotas con crédito personal (puede ser 0 %).",
-                credito, "recargo-general", actualiza));
+            Agregar(FaltaConfiguracion.RecargoGeneral,
+                "Falta el recargo general del crédito personal: sin él no se puede vender en cuotas con crédito personal (puede ser 0 %).");
         if (resumen.FaltaPlantillaContrato is true)
-            faltantes.Add(new("No hay una plantilla del contrato activa: sin ella no se puede generar el contrato de una venta a crédito.",
-                new("ConfiguracionContratoCredito"), null, actualiza));
+            Agregar(FaltaConfiguracion.PlantillaContrato,
+                "No hay una plantilla del contrato activa: sin ella no se puede generar el contrato de una venta a crédito.");
         if (resumen.FaltaRecargoAtraso is true)
-            faltantes.Add(new("No hay un recargo por atraso vigente: el contrato no puede indicar el interés por mora (puede ser 0 %).",
-                credito, "s7", user.TienePermiso("configuracion", "managepunitorio")));
+            Agregar(FaltaConfiguracion.RecargoAtraso,
+                "No hay un recargo por atraso vigente: el contrato no puede indicar el interés por mora (puede ser 0 %).");
 
         // El dólar en uso va junto a «Dólar de hoy», con el mismo estado que muestra esa pantalla.
         DolarHoyUi? dolar = null;
@@ -46,8 +52,8 @@ public static class ConfiguracionInicioUi
             dolar = DolarHoyUi.Resolver(estado);
             valorDolar = estado.Efectiva.Cotizacion is { } enUso ? DolarHoyUi.Pesos(enUso.Compra) : null;
             if (dolar.Situacion is SituacionDolar.SinCotizacion)
-                faltantes.Add(new("El sistema todavía no tiene un valor del dólar: no se pueden mostrar ni cobrar importes en dólares.",
-                    new("ConfiguracionMoneda", "Index", "hoy"), null, user.TienePermiso("moneda", "updaterate")));
+                Agregar(FaltaConfiguracion.CotizacionDolar,
+                    "El sistema todavía no tiene un valor del dólar: no se pueden mostrar ni cobrar importes en dólares.");
         }
 
         var grupos = NavegacionConfiguracion.Mapa(user)

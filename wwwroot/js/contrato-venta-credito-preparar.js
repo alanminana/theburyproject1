@@ -16,8 +16,10 @@
     const contenidoBoton = Array.from(btnGenerar.childNodes);
     let generando = false;
 
-    function setFeedback(message) {
-        feedback.textContent = message;
+    // B-9: si falta configurar algo y el usuario puede arreglarlo, el servidor manda `configurar` y el aviso suma «Configurar…».
+    function setFeedback(message, configurar) {
+        if (window.TheBury?.mostrarConConfigurar) window.TheBury.mostrarConConfigurar(feedback, message, configurar);
+        else feedback.textContent = message;
         feedback.hidden = !message;
     }
 
@@ -55,7 +57,9 @@
                 ? await response.json().catch(() => ({ message: 'No tenés permiso para generar el contrato.' }))
                 : await response.json();
             if (!response.ok || !data.success) {
-                throw new Error(data.message || 'No se pudo generar el contrato.');
+                const rechazo = new Error(data.message || 'No se pudo generar el contrato.');
+                rechazo.configurar = data.configurar;
+                throw rechazo;
             }
 
             setGenerado(data.verUrl);
@@ -63,7 +67,8 @@
         } catch (error) {
             // Fallo de red o respuesta que no es JSON: el texto del navegador no le sirve al usuario.
             const esTecnico = error.name === 'TypeError' || error.name === 'SyntaxError'; // WebKit lanza un DOMException
-            setFeedback((!esTecnico && error.message) || 'No se pudo generar el contrato. Verificá la conexión e intentá nuevamente.');
+            setFeedback((!esTecnico && error.message) || 'No se pudo generar el contrato. Verificá la conexión e intentá nuevamente.',
+                esTecnico ? null : error.configurar);
             feedback.focus();
         } finally {
             generando = false;

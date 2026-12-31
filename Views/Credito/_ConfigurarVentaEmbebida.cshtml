@@ -11,6 +11,8 @@
     var perfilesActivos = Model.PerfilesActivos;
     // Mismos permisos que ContratoVentaCredito/Generar; la edición de la venta ya la validó el GET de este fragmento.
     var puedeGenerarContrato = User.TienePermiso("ventas", "view") && User.TienePermiso("creditos", "configure");
+    // B-9: «Configurar…» vuelve a la venta (el fragmento no es una pantalla a la que se pueda volver).
+    var volverAVenta = Model.VentaId is int idVenta ? Url.Action("Edit", "Venta", new { id = idVenta }) : null;
 }
 
 <div data-credito-config-embedded data-credito-config>
@@ -82,7 +84,13 @@
         {
             <div class="alert alert-bad" style="margin-bottom:1rem" data-credito-sin-planes-compatibles>
                 <span class="material-symbols-outlined">block</span>
-                <span>@Model.ClienteConfigPersonalizada.MotivoSinPlanes</span>
+                <span>
+                    @Model.ClienteConfigPersonalizada.MotivoSinPlanes
+                    @if (Model.ClienteConfigPersonalizada.FaltaSinPlanes is { } faltaPlanes)
+                    {
+                        <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(faltaPlanes, volverAVenta)" />
+                    }
+                </span>
             </div>
         }
 
@@ -354,7 +362,10 @@
         {
             <div class="alert alert-bad" style="margin-top:.75rem">
                 <span class="material-symbols-outlined">error</span>
-                <span>No hay ninguna plantilla de contrato activa y vigente.</span>
+                <span>
+                    No hay ninguna plantilla de contrato activa y vigente.
+                    <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(FaltaConfiguracion.PlantillaContrato, volverAVenta)" />
+                </span>
             </div>
         }
         else if (Model.PuedeGenerarContrato && Model.DatosContractualesFaltantes.Count > 0)
@@ -374,6 +385,10 @@
                             <li>@faltante</li>
                         }
                     </ul>
+                    @foreach (var falta in Model.FaltasConfiguracionContrato.Where(f => DestinosConfiguracion.PuedeArreglar(User, f)))
+                    {
+                        <p style="margin:0 0 .5rem" data-contrato-configurar><partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(falta, volverAVenta)" /></p>
+                    }
                     @if (Model.DatosContractualesFaltantes.Any(f => f.Contains("cliente", StringComparison.OrdinalIgnoreCase)))
                     {
                         @* Abre el modal editable (cliente-datos-contractuales.js); al guardar,

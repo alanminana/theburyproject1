@@ -149,6 +149,13 @@ public sealed class PlanesCreditoPersonalResultado
     /// </summary>
     public bool RigeConfiguracionUnicaGlobal => EsValido && Origen == OrigenPlanesCredito.SinTablaDePlanes;
 
+    /// <summary>
+    /// B-9: sin planes globales que se ofrezcan, el rechazo se arregla en Configuración (planes de cuotas). La falta de una cantidad común
+    /// entre productos no: se resuelve en la venta o en cada producto.
+    /// </summary>
+    public TheBuryProject.Models.Enums.FaltaConfiguracion? Falta =>
+        Motivo == MotivoSinPlanesCredito.SinPlanesGlobalesActivos ? TheBuryProject.Models.Enums.FaltaConfiguracion.PlanesCreditoPersonal : null;
+
     public PlanCuotaCreditoPersonal? BuscarPlan(int cantidadCuotas) =>
         Planes.FirstOrDefault(p => p.CantidadCuotas == cantidadCuotas);
 

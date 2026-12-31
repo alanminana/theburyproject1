@@ -158,7 +158,13 @@
                     {
                         <div class="alert alert-bad" style="margin-bottom:1rem" data-credito-sin-planes-compatibles>
                             <span class="material-symbols-outlined">block</span>
-                            <span>@Model.ClienteConfigPersonalizada.MotivoSinPlanes</span>
+                            <span>
+                                @Model.ClienteConfigPersonalizada.MotivoSinPlanes
+                                @if (Model.ClienteConfigPersonalizada.FaltaSinPlanes is { } faltaPlanes)
+                                {
+                                    <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(faltaPlanes)" />
+                                }
+                            </span>
                         </div>
                     }
                     <label asp-for="CantidadCuotas" for="txt-cuotas" class="label">Cantidad de cuotas</label>
@@ -387,7 +393,10 @@
                         {
                             <div class="alert alert-bad" style="margin-top:.75rem">
                                 <span class="material-symbols-outlined">error</span>
-                                <span>No hay ninguna plantilla de contrato activa y vigente.</span>
+                                <span>
+                                    No hay ninguna plantilla de contrato activa y vigente.
+                                    <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(FaltaConfiguracion.PlantillaContrato)" />
+                                </span>
                             </div>
                         }
                         else if (Model.PuedeGenerarContrato && Model.DatosContractualesFaltantes.Count > 0)
@@ -407,6 +416,10 @@
                                             <li>@faltante</li>
                                         }
                                     </ul>
+                                    @foreach (var falta in Model.FaltasConfiguracionContrato.Where(f => DestinosConfiguracion.PuedeArreglar(User, f)))
+                                    {
+                                        <p style="margin:0 0 .5rem" data-contrato-configurar><partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(falta)" /></p>
+                                    }
                                     @if (Model.DatosContractualesFaltantes.Any(f => f.Contains("cliente", StringComparison.OrdinalIgnoreCase)))
                                     {
                                         <button type="button" data-completar-datos-cliente="@Model.ClienteId"

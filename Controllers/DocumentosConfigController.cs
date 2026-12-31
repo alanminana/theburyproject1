@@ -629,10 +629,13 @@ namespace TheBuryProject.Controllers
 
         // ------------------------------------------------------------------ Empresa
 
+        // returnUrl (B-9): se llega desde un rechazo del contrato con «Configurar los datos de la empresa»; «Volver» y el guardado
+        // regresan ahí (solo una dirección local).
         [HttpGet]
         [PermisoRequerido(Modulo = "documentos", Accion = "managetemplates")]
-        public async Task<IActionResult> Empresa()
+        public async Task<IActionResult> Empresa(string? returnUrl = null)
         {
+            ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
             var e = await _config.ObtenerEmpresaAsync();
             return View(e == null ? new EmpresaInput() : new EmpresaInput
             {
@@ -647,13 +650,15 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "documentos", Accion = "managetemplates")]
-        public async Task<IActionResult> Empresa(EmpresaInput input)
+        public async Task<IActionResult> Empresa(EmpresaInput input, string? returnUrl = null)
         {
+            var vuelta = Url.GetSafeReturnUrl(returnUrl);
+            ViewData["ReturnUrl"] = vuelta;
             try
             {
                 await _config.GuardarEmpresaAsync(input);
                 TempData["Success"] = "Se guardaron los datos de la empresa.";
-                return RedirectToAction(nameof(Empresa));
+                return vuelta is not null ? LocalRedirect(vuelta) : RedirectToAction(nameof(Empresa));
             }
             catch (DocumentoException ex)
             {

@@ -57,6 +57,8 @@ else
     }
     @* Moneda de cobro (pesos, dólares billete o ambos) de «Cobrar ahora»: sin este script la venta solo se cobra en pesos. *@
     <script src="~/js/moneda-cobro.js" asp-append-version="true"></script>
+    @* «Configurar…» junto a un rechazo por configuración faltante que llega por fetch (crédito y cotizador). *@
+    <script src="~/js/configurar-faltante.js" asp-append-version="true"></script>
     @if (porPasos)
     {
         <script src="~/js/venta-moneda-comercial.js" asp-append-version="true"></script>

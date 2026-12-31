@@ -1,4 +1,5 @@
 using TheBuryProject.Models.DTOs;
+using TheBuryProject.Models.Enums;
 
 namespace TheBuryProject.Services.Models;
 
@@ -27,7 +28,8 @@ public sealed class CreditoConfiguracionVentaResultado
         CreditoRangoProductoResultado? rangoEfectivo,
         string? errorKey,
         string? errorMessage,
-        MotivoRechazoConfiguracionCredito motivo)
+        MotivoRechazoConfiguracionCredito motivo,
+        FaltaConfiguracion? falta = null)
     {
         EsValido = esValido;
         Comando = comando;
@@ -35,6 +37,7 @@ public sealed class CreditoConfiguracionVentaResultado
         ErrorKey = errorKey;
         ErrorMessage = errorMessage;
         Motivo = motivo;
+        Falta = falta;
     }
 
     public bool EsValido { get; }
@@ -43,6 +46,9 @@ public sealed class CreditoConfiguracionVentaResultado
     public string? ErrorKey { get; }
     public string? ErrorMessage { get; }
     public MotivoRechazoConfiguracionCredito Motivo { get; }
+
+    /// <summary>B-9: lo que falta configurar para resolver el rechazo (recargo general, planes de cuotas); null si no es eso.</summary>
+    public FaltaConfiguracion? Falta { get; }
 
     public static CreditoConfiguracionVentaResultado Valido(
         ConfiguracionCreditoComando comando,
@@ -53,6 +59,7 @@ public sealed class CreditoConfiguracionVentaResultado
         string errorKey,
         string errorMessage,
         CreditoRangoProductoResultado? rangoEfectivo = null,
-        MotivoRechazoConfiguracionCredito motivo = MotivoRechazoConfiguracionCredito.SolicitudInvalida) =>
-        new(false, null, rangoEfectivo, errorKey, errorMessage, motivo);
+        MotivoRechazoConfiguracionCredito motivo = MotivoRechazoConfiguracionCredito.SolicitudInvalida,
+        FaltaConfiguracion? falta = null) =>
+        new(false, null, rangoEfectivo, errorKey, errorMessage, motivo, falta);
 }

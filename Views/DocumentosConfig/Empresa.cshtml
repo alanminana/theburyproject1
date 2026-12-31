@@ -4,6 +4,12 @@
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = "Datos de la empresa";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Empresa;
+    // Se llegó desde otra pantalla («Configurar los datos de la empresa» de un rechazo): «Volver» a la derecha del título.
+    var returnUrl = ViewData["ReturnUrl"] as string;
+    if (!string.IsNullOrWhiteSpace(returnUrl))
+    {
+        ViewData["CfgAcciones"] = "~/Views/ConfiguracionCliente/_VolverConfiguracion.cshtml";
+    }
     var enComprobantes = new[] { Model.NombreComercial, Model.DomicilioCompleto, Model.CondicionFiscalClientePorDefecto }.Where(v => !string.IsNullOrWhiteSpace(v)).ToList();
 }
 
@@ -18,6 +24,10 @@
     <form method="post" asp-action="Empresa" class="cfg-formulario" data-cfg-form data-prevent-double-submit
           data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">
         <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
+        @if (!string.IsNullOrWhiteSpace(returnUrl))
+        {
+            <input type="hidden" name="returnUrl" value="@returnUrl" />
+        }
 
         <section class="erp-seccion" data-ayuda-ancla="configuracion-doc-empresa-datos" aria-labelledby="empresa-datos">
             <h2 id="empresa-datos" class="erp-seccion__titulo">Quién vende</h2>

@@ -51,7 +51,7 @@ public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVent
             tasaGlobal = await _configuracionPagoService.ObtenerTasaInteresMensualCreditoPersonalAsync();
             if (tasaGlobal == null)
             {
-                return CreditoConfiguracionVentaResultado.Invalido(string.Empty, TasaGlobalNoConfigurada);
+                return CreditoConfiguracionVentaResultado.Invalido(string.Empty, TasaGlobalNoConfigurada, falta: FaltaConfiguracion.RecargoGeneral);
             }
         }
 
@@ -121,7 +121,8 @@ public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVent
             return CreditoConfiguracionVentaResultado.Invalido(
                 nameof(modelo.CantidadCuotas),
                 planesVenta.MensajeRechazo!,
-                motivo: MotivoRechazoConfiguracionCredito.Conflicto);
+                motivo: MotivoRechazoConfiguracionCredito.Conflicto,
+                falta: planesVenta.Falta);
         }
 
         // Plan de la cantidad de cuotas pedida (lookup puro; null si no esta habilitada).
@@ -139,7 +140,7 @@ public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVent
                 tasaGlobal = await _configuracionPagoService.ObtenerTasaInteresMensualCreditoPersonalAsync();
                 if (tasaGlobal == null)
                 {
-                    return CreditoConfiguracionVentaResultado.Invalido(string.Empty, TasaGlobalNoConfigurada);
+                    return CreditoConfiguracionVentaResultado.Invalido(string.Empty, TasaGlobalNoConfigurada, falta: FaltaConfiguracion.RecargoGeneral);
                 }
             }
 
