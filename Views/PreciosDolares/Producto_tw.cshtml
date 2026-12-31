@@ -36,9 +36,19 @@
                     <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Inventario
                 </a>
             }
-            <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Index" asp-route-volverA="@volverInventario">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Precios en dólares
-            </a>
+            @if (Model.Referencia.Dolarizado)
+            {
+                <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Index" asp-route-volverA="@volverInventario">
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Precios en dólares
+                </a>
+            }
+            else
+            {
+                @* En pesos el listado tampoco tiene nada: vuelve directo a la sección, donde se pasan los precios a dólares. *@
+                <a class="btn-erp-ghost btn-erp-sm no-underline" asp-controller="ConfiguracionMoneda" asp-action="Index" asp-route-tab="precios">
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Precios en dólares
+                </a>
+            }
         </div>
     }
 }
@@ -129,7 +139,7 @@
     else
     {
         <section class="erp-seccion" aria-label="Precios en dólares">
-            <p class="cfg-intro">El ERP está en modo pesos: no hay referencias en dólares para editar.</p>
+            <p class="cfg-intro">Los precios están en pesos: no hay precios en dólares para cambiar. Se cambian en Inventario, como siempre; para pasarlos a dólares, usá «Pasar los precios a dólares» en Precios en dólares.</p>
             @{ await Volver(); }
         </section>
     }

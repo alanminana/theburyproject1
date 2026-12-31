@@ -14,39 +14,6 @@
     ViewData["CfgSoloLectura"] = !puedeEditar;
     var rechazado = !ViewData.ModelState.IsValid;
     var verEmpresa = User.TienePermiso("documentos", "managetemplates");
-    var variables = new[]
-    {
-        "{{Vendedor.Nombre}}",
-        "{{Vendedor.Domicilio}}",
-        "{{Vendedor.DNI}}",
-        "{{Vendedor.CUIT}}",
-        "{{Comprador.NombreCompleto}}",
-        "{{Comprador.DNI}}",
-        "{{Comprador.CUITCUIL}}",
-        "{{Comprador.Domicilio}}",
-        "{{Comprador.Localidad}}",
-        "{{Comprador.Telefono}}",
-        "{{Garante.NombreCompleto}}",
-        "{{Garante.DNI}}",
-        "{{Garante.Domicilio}}",
-        "{{Garante.Relacion}}",
-        "{{Venta.Numero}}",
-        "{{Venta.Fecha}}",
-        "{{Venta.Total}}",
-        "{{Venta.Productos}}",
-        "{{Credito.Numero}}",
-        "{{Credito.CantidadCuotas}}",
-        "{{Credito.MontoCuota}}",
-        "{{Credito.TotalAPagar}}",
-        "{{Credito.FechaPrimeraCuota}}",
-        "{{Credito.PlanCuotas}}",
-        "{{Contrato.Numero}}",
-        "{{Pagare.Numero}}",
-        "{{Contrato.FechaEmision}}",
-        "{{UsuarioGeneracion}}",
-        "{{Sucursal}}",
-        "{{Caja}}"
-    };
 }
 
 @section Styles {
@@ -102,6 +69,40 @@
         <input type="hidden" asp-for="Id" />
         <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
 
+        <section class="erp-seccion" data-ayuda-ancla="configuracion-contrato-condiciones" aria-labelledby="cc-condiciones">
+            <h2 class="erp-seccion__titulo" id="cc-condiciones">Nombre y vigencia</h2>
+            <div class="erp-campos">
+                <div class="erp-campo">
+                    <label asp-for="Nombre">Nombre de la plantilla</label>
+                    <input asp-for="Nombre" aria-required="true" aria-describedby="Nombre-error" readonly="@(!puedeEditar)" class="input-erp" />
+                    <span asp-validation-for="Nombre" class="erp-campo__error" id="Nombre-error"></span>
+                </div>
+                <div class="pl-interruptor">
+                    <label class="cfg-interruptor">
+                        <input asp-for="Activa" type="checkbox" role="switch" disabled="@(!puedeEditar)" />
+                        Plantilla activa
+                    </label>
+                </div>
+                <div class="erp-campo">
+                    <label asp-for="VigenteDesde"></label>
+                    <input asp-for="VigenteDesde" aria-required="true" aria-describedby="VigenteDesde-error" type="date" data-fecha="hoy" readonly="@(!puedeEditar)" class="input-erp" />
+                    <span asp-validation-for="VigenteDesde" class="erp-campo__error" id="VigenteDesde-error"></span>
+                </div>
+                <div class="erp-campo">
+                    <label asp-for="VigenteHasta"></label>
+                    <input asp-for="VigenteHasta" aria-describedby="VigenteHasta-error" type="date" data-fecha="futura" readonly="@(!puedeEditar)" class="input-erp" />
+                    <span asp-validation-for="VigenteHasta" class="erp-campo__error" id="VigenteHasta-error"></span>
+                </div>
+                <div class="erp-campo erp-campo--ancho">
+                    <p class="erp-campo__etiqueta">Interés por mora</p>
+                    <input type="hidden" asp-for="InteresMoraDiarioPorcentaje" />
+                    <p>
+                        Lo define <a class="erp-enlace" href="@Url.Action("CreditoPersonal", "ConfiguracionPago")#s7">Crédito personal → Recargo por atraso</a> (puede ser 0 %). En el texto usá <code class="pl-token">{{INTERES_MORA_TEXTO}}</code>.
+                    </p>
+                </div>
+            </div>
+        </section>
+
         <section class="erp-seccion" data-ayuda-ancla="configuracion-contrato-vendedor" aria-labelledby="cc-vendedor">
             <h2 class="erp-seccion__titulo" id="cc-vendedor">Datos del vendedor</h2>
             <div class="alert-erp alert-erp-info">
@@ -116,27 +117,24 @@
                     {
                         <span>Datos de la empresa</span>
                     }
-                    (en Documentos). Si esta es la plantilla en uso, al guardarla también cambian allá. Y si los cambiás allá, cambian en todas las plantillas activas.
+                    (en Documentos).
+                    @if (puedeEditar)
+                    {
+                        <text>Si esta es la plantilla en uso, al guardarla también cambian allá. Y si los cambiás allá, cambian en todas las plantillas activas.</text>
+                    }
+                    else
+                    {
+                        <text>Si se cambian allá, cambian en todas las plantillas activas.</text>
+                    }
                 </p>
             </div>
             <div class="erp-campos">
-                <div class="erp-campo">
-                    <label asp-for="Nombre">Nombre de la plantilla</label>
-                    <input asp-for="Nombre" aria-required="true" aria-describedby="Nombre-error" readonly="@(!puedeEditar)" class="input-erp" />
-                    <span asp-validation-for="Nombre" class="erp-campo__error" id="Nombre-error"></span>
-                </div>
-                <div class="pl-interruptor">
-                    <label class="cfg-interruptor">
-                        <input asp-for="Activa" type="checkbox" role="switch" disabled="@(!puedeEditar)" />
-                        Plantilla activa
-                    </label>
-                </div>
-                <div class="erp-campo">
+                <div class="erp-campo erp-campo--ancho">
                     <label asp-for="NombreVendedor"></label>
                     <input asp-for="NombreVendedor" aria-required="true" aria-describedby="NombreVendedor-error" readonly="@(!puedeEditar)" class="input-erp" />
                     <span asp-validation-for="NombreVendedor" class="erp-campo__error" id="NombreVendedor-error"></span>
                 </div>
-                <div class="erp-campo">
+                <div class="erp-campo erp-campo--ancho">
                     <label asp-for="DomicilioVendedor"></label>
                     <input asp-for="DomicilioVendedor" aria-required="true" aria-describedby="DomicilioVendedor-error" readonly="@(!puedeEditar)" class="input-erp" />
                     <span asp-validation-for="DomicilioVendedor" class="erp-campo__error" id="DomicilioVendedor-error"></span>
@@ -170,28 +168,6 @@
             </div>
         </section>
 
-        <section class="erp-seccion" data-ayuda-ancla="configuracion-contrato-condiciones" aria-labelledby="cc-condiciones">
-            <h2 class="erp-seccion__titulo" id="cc-condiciones">Condiciones y vigencia</h2>
-            <div class="erp-campos">
-                <div class="erp-campo">
-                    <label asp-for="VigenteDesde"></label>
-                    <input asp-for="VigenteDesde" aria-required="true" aria-describedby="VigenteDesde-error" type="date" data-fecha="hoy" readonly="@(!puedeEditar)" class="input-erp" />
-                    <span asp-validation-for="VigenteDesde" class="erp-campo__error" id="VigenteDesde-error"></span>
-                </div>
-                <div class="erp-campo">
-                    <label asp-for="VigenteHasta"></label>
-                    <input asp-for="VigenteHasta" aria-describedby="VigenteHasta-error" type="date" data-fecha="futura" readonly="@(!puedeEditar)" class="input-erp" />
-                    <span asp-validation-for="VigenteHasta" class="erp-campo__error" id="VigenteHasta-error"></span>
-                </div>
-                <div class="erp-campo erp-campo--ancho">
-                    <p class="erp-campo__etiqueta">Interés por mora</p>
-                    <input type="hidden" asp-for="InteresMoraDiarioPorcentaje" />
-                    <p>
-                        Lo define <a class="erp-enlace" href="@Url.Action("CreditoPersonal", "ConfiguracionPago")#s7">Crédito personal → Recargo por atraso</a> (puede ser 0 %). En el texto usá <code class="pl-token">{{INTERES_MORA_TEXTO}}</code>.
-                    </p>
-                </div>
-            </div>
-        </section>
 
         <section class="erp-seccion" data-ayuda-ancla="configuracion-contrato-textos" aria-labelledby="cc-textos">
             <h2 class="erp-seccion__titulo" id="cc-textos">Textos legales</h2>
@@ -212,16 +188,23 @@
         <details class="erp-seccion">
             <summary>
                 Datos que se completan solos
-                <span class="erp-seccion__resumen">@variables.Length</span>
+                <span class="erp-seccion__resumen">@VariablesContratoCredito.Total</span>
             </summary>
             <div class="erp-seccion__cuerpo">
                 <p class="erp-campo__ayuda">Escribilos en el texto tal cual, con las llaves: al generar cada contrato se cambian por los datos de esa venta.</p>
-                <ul class="pl-variables">
-                    @foreach (var variable in variables)
-                    {
-                        <li><code>@variable</code></li>
-                    }
-                </ul>
+                @foreach (var grupo in VariablesContratoCredito.Grupos)
+                {
+                    <h3 class="pl-vg-title">@grupo.Titulo</h3>
+                    <dl class="pl-variables">
+                        @foreach (var variable in grupo.Variables)
+                        {
+                            <div>
+                                <dt><code>{{@variable.Clave}}</code></dt>
+                                <dd>@variable.Descripcion</dd>
+                            </div>
+                        }
+                    </dl>
+                }
             </div>
         </details>
 

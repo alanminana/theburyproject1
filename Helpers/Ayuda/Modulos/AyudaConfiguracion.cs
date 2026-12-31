@@ -348,8 +348,8 @@ namespace TheBuryProject.Helpers.Ayuda
             new("configuracion-contrato-plantilla", "Cambiar la plantilla del contrato", Introduccion, Contrato, [ConfigVer],
                 ["Views/ConfiguracionContratoCredito/Index_tw.cshtml"],
                 [
+                    new(Ancla("contrato-condiciones"), "Nombre y vigencia", "Revisá «Nombre y vigencia»: el nombre, si está activa y desde cuándo rige.", AccionPaso.Completar),
                     new(Ancla("contrato-vendedor"), "Quién vende", "Completá los «Datos del vendedor».", AccionPaso.Completar),
-                    new(Ancla("contrato-condiciones"), "Condiciones", "Revisá las «Condiciones y vigencia».", AccionPaso.Completar),
                     new(Ancla("contrato-textos"), "Textos", "Escribí los «Textos legales» del contrato y del pagaré.", AccionPaso.Completar),
                     new(Ancla("contrato-acciones"), "Guardar", "Tocá «Guardar plantilla». El recorrido termina acá: guardás vos.")
                 ],

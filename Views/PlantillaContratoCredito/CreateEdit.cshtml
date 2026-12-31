@@ -10,58 +10,9 @@
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Credito;
     var verEmpresa = User.TienePermiso("documentos", "managetemplates");
 
-    // Catálogo de variables disponibles (mismo set canónico, agrupado para la paleta).
-    var grupos = new (string Title, string Icon, (string Tok, string Desc)[] Vars)[]
-    {
-        ("Vendedor", "storefront", new[]
-        {
-            ("VENDEDOR_NOMBRE", "Nombre del vendedor"),
-            ("VENDEDOR_DOMICILIO", "Domicilio del vendedor"),
-            ("VENDEDOR_DNI", "Documento del vendedor"),
-            ("VENDEDOR_CUIT", "CUIT del vendedor"),
-        }),
-        ("Comprador", "person", new[]
-        {
-            ("COMPRADOR_NOMBRE", "Nombre completo del comprador"),
-            ("COMPRADOR_TIPO_DOCUMENTO", "Tipo de documento del comprador"),
-            ("COMPRADOR_DNI", "Documento del comprador"),
-            ("COMPRADOR_CUIL", "CUIL del comprador"),
-            ("COMPRADOR_DOMICILIO", "Domicilio del comprador"),
-            ("COMPRADOR_LOCALIDAD", "Localidad del comprador"),
-            ("COMPRADOR_TELEFONO", "Teléfono del comprador"),
-        }),
-        ("Garante", "handshake", new[]
-        {
-            ("GARANTE_NOMBRE", "Nombre completo del garante"),
-            ("GARANTE_DNI", "Documento del garante"),
-            ("GARANTE_DOMICILIO", "Domicilio del garante"),
-            ("GARANTE_RELACION", "Relación del garante con el comprador"),
-        }),
-        ("Operación", "receipt_long", new[]
-        {
-            ("NUMERO_CONTRATO", "Número del contrato"),
-            ("NUMERO_PAGARE", "Número del pagaré"),
-            ("FECHA_OPERACION", "Fecha de la venta"),
-            ("FECHA_HORA_EMISION", "Fecha y hora de emisión del contrato"),
-            ("PRODUCTOS_DETALLE", "Lista de productos de la venta"),
-        }),
-        ("Montos y cuotas", "payments", new[]
-        {
-            ("PRECIO_TOTAL", "Total de la venta"),
-            ("SALDO_FINANCIADO", "Monto financiado / total a pagar"),
-            ("CANTIDAD_CUOTAS", "Cantidad de cuotas"),
-            ("VALOR_CUOTA", "Valor de cada cuota"),
-            ("PLAN_CUOTAS", "Plan completo de cuotas con vencimientos"),
-            ("INTERES_MORA", "Interés diario por mora (%)"),
-        }),
-        ("Sistema", "settings", new[]
-        {
-            ("USUARIO_GENERACION", "Usuario que generó el contrato"),
-            ("SUCURSAL", "Sucursal"),
-            ("CAJA", "Caja"),
-        }),
-    };
-    var totalVars = grupos.Sum(g => g.Vars.Length);
+    // Las mismas variables que la plantilla en uso, con el ejemplo de la vista previa.
+    var grupos = VariablesContratoCredito.Grupos;
+    var totalVars = VariablesContratoCredito.Total;
 }
 
 @section Styles {
@@ -120,6 +71,8 @@
                             <p class="erp-campo__ayuda" id="Activa-ayuda">Solo una plantilla activa y vigente se usa para generar contratos.</p>
                         </div>
                     </div>
+                    @* Dato histórico de la plantilla: no define el recargo que se cobra (lo define Crédito personal). *@
+                    <input type="hidden" asp-for="InteresMoraDiarioPorcentaje" />
                 </section>
 
                 <section class="erp-seccion" id="pl-panel-vendedor" aria-labelledby="pl-tab-vendedor">
@@ -138,6 +91,7 @@
                                 <span>Datos de la empresa</span>
                             }
                             (en Documentos). Si esta es la plantilla en uso, al guardarla también cambian allá. Y si los cambiás allá, cambian en todas las plantillas activas.
+                            La vista previa usa estos datos.
                         </p>
                     </div>
                     <div class="erp-campos">
@@ -177,26 +131,17 @@
                             <input asp-for="Jurisdiccion" aria-describedby="Jurisdiccion-error" aria-required="true" class="input-erp" placeholder="Tribunales de Jujuy" />
                             <span asp-validation-for="Jurisdiccion" class="erp-campo__error" id="Jurisdiccion-error"></span>
                         </div>
-                        <div class="erp-campo erp-campo--ancho">
-                            <label asp-for="InteresMoraDiarioPorcentaje">Interés por mora (dato histórico)</label>
-                            <div class="cfg-frase">
-                                <input asp-for="InteresMoraDiarioPorcentaje" aria-describedby="InteresMora-ayuda InteresMoraDiarioPorcentaje-error"
-                                       type="number" step="0.0001" min="0" max="100" class="input-erp pl-mono" />
-                                <span>% diario</span>
-                            </div>
-                            <p class="erp-campo__ayuda" id="InteresMora-ayuda">
-                                No define el interés que se cobra: lo define
-                                <a class="erp-enlace" asp-controller="ConfiguracionPago" asp-action="CreditoPersonal" asp-fragment="s7">Crédito personal → Recargo por atraso</a>.
-                                En el texto usá <span class="pl-token">{{INTERES_MORA_TEXTO}}</span>.
-                            </p>
-                            <span asp-validation-for="InteresMoraDiarioPorcentaje" class="erp-campo__error" id="InteresMoraDiarioPorcentaje-error"></span>
-                        </div>
                     </div>
                 </section>
 
                 <section class="erp-seccion" id="pl-panel-contrato" aria-labelledby="pl-tab-contrato">
                     <h2 class="erp-seccion__titulo" id="pl-tab-contrato">Texto del contrato</h2>
                     <p class="cfg-intro">Cuerpo principal del contrato. Usá variables como <span class="pl-token">{{COMPRADOR_NOMBRE}}</span>.</p>
+                    <p class="erp-campo__ayuda">
+                        El recargo por atraso lo define
+                        <a class="erp-enlace" asp-controller="ConfiguracionPago" asp-action="CreditoPersonal" asp-fragment="s7">Crédito personal → Recargo por atraso</a>
+                        (puede ser 0 %). En el texto usá <span class="pl-token">{{INTERES_MORA_TEXTO}}</span>.
+                    </p>
 
                     <div class="pl-editor-bar pl-js-only" role="group" aria-label="Insertar variable en el contrato">
                         <span class="pl-eb-label">Insertar:</span>
@@ -289,14 +234,14 @@
                     <div class="pl-palette-scroll" id="pl-palette">
                         @foreach (var g in grupos)
                         {
-                            <div class="pl-var-group" data-group="@g.Title.ToLower()">
-                                <h3 class="pl-vg-title"><span class="material-symbols-outlined" aria-hidden="true">@g.Icon</span>@g.Title</h3>
+                            <div class="pl-var-group" data-group="@g.Titulo.ToLowerInvariant()">
+                                <h3 class="pl-vg-title"><span class="material-symbols-outlined" aria-hidden="true">@g.Icono</span>@g.Titulo</h3>
                                 <div class="pl-var-list">
-                                    @foreach (var v in g.Vars)
+                                    @foreach (var v in g.Variables)
                                     {
-                                        <button type="button" class="pl-var-item" data-token="{{@v.Tok}}" data-search="@v.Tok @v.Desc">
-                                            <span class="pl-var-token">{{@v.Tok}}</span>
-                                            <span class="pl-var-desc">@v.Desc</span>
+                                        <button type="button" class="pl-var-item" data-token="{{@v.Clave}}" data-search="@v.Clave @v.Descripcion">
+                                            <span class="pl-var-token">{{@v.Clave}}</span>
+                                            <span class="pl-var-desc">@v.Descripcion</span>
                                             <span class="pl-var-copy" aria-hidden="true"><span class="material-symbols-outlined">content_copy</span></span>
                                         </button>
                                     }
@@ -321,17 +266,7 @@
 </div>
 
 @* Datos de ejemplo para la vista previa *@
-<script id="pl-sample-data" type="application/json">
-{
-  "VENDEDOR_NOMBRE": "Bury Hogar S.R.L.", "VENDEDOR_DOMICILIO": "Av. Belgrano 1234, S. S. de Jujuy", "VENDEDOR_DNI": "—", "VENDEDOR_CUIT": "30-71234567-8",
-  "COMPRADOR_NOMBRE": "Martín Alberto Gómez", "COMPRADOR_TIPO_DOCUMENTO": "DNI", "COMPRADOR_DNI": "28.456.789", "COMPRADOR_CUIL": "20-28456789-3", "COMPRADOR_DOMICILIO": "Lavalle 567", "COMPRADOR_LOCALIDAD": "Palpalá", "COMPRADOR_TELEFONO": "388-4-555123",
-  "GARANTE_NOMBRE": "Mariana Soledad Gómez", "GARANTE_DNI": "30.991.220", "GARANTE_DOMICILIO": "Lavalle 567", "GARANTE_RELACION": "Cónyuge",
-  "NUMERO_CONTRATO": "CR-001051", "NUMERO_PAGARE": "PG-001051", "FECHA_OPERACION": "03/06/2026", "FECHA_HORA_EMISION": "03/06/2026 11:42",
-  "PRODUCTOS_DETALLE": "1× Heladera no frost · 1× Smart TV 50\"", "PRECIO_TOTAL": "$ 720.000", "SALDO_FINANCIADO": "$ 540.000",
-  "CANTIDAD_CUOTAS": "12", "VALOR_CUOTA": "$ 45.000", "PLAN_CUOTAS": "Cuota 1 — 10/07/2026 — $ 45.000 … Cuota 12 — 10/06/2027 — $ 45.000",
-  "INTERES_MORA": "0,15", "USUARIO_GENERACION": "lfernandez", "SUCURSAL": "Casa Central", "CAJA": "Caja 1"
-}
-</script>
+<script id="pl-sample-data" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(VariablesContratoCredito.Ejemplos))</script>
 
 <partial name="~/Views/ConfiguracionPago/_AyudaConfiguracion.cshtml" />
 

@@ -43,7 +43,19 @@
 
         form.addEventListener('input', pintar);
         form.addEventListener('change', pintar);
-        form.addEventListener('reset', function () { window.setTimeout(function () { limpiar(form); pintar(); form.dispatchEvent(new CustomEvent('cfg:restablecido', { bubbles: true })); }, 0); });
+        form.addEventListener('reset', function () {
+            // «Descartar» se oculta al quedar sin cambios: el foco pasa al estado de la barra en lugar de perderse.
+            var focoEnDescartar = descartar && document.activeElement === descartar;
+            window.setTimeout(function () {
+                limpiar(form);
+                pintar();
+                if (focoEnDescartar) {
+                    texto.tabIndex = -1;
+                    texto.focus();
+                }
+                form.dispatchEvent(new CustomEvent('cfg:restablecido', { bubbles: true }));
+            }, 0);
+        });
         // Burbuja: corre después de la validación cliente; un envío cancelado conserva el aviso.
         document.addEventListener('submit', function (e) {
             if (e.target === form && !e.defaultPrevented) enviando = true;

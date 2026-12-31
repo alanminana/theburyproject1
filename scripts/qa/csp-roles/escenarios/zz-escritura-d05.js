@@ -212,7 +212,6 @@ module.exports = [
       await page.fill('input[name="DomicilioVendedor"]', 'Av. Sintetica 1234, CABA');
       await page.fill('input[name="CiudadFirma"]', 'CABA');
       await page.fill('input[name="Jurisdiccion"]', 'Tribunales de CABA');
-      await page.fill('input[name="InteresMoraDiarioPorcentaje"]', '0.5');
       await page.fill('textarea[name="TextoContrato"]', 'Contrato D-05 entre {{COMPRADOR_NOMBRE}} y el vendedor. Productos: {{PRODUCTOS_DETALLE}}. Saldo: {{SALDO_FINANCIADO}}. Plan: {{PLAN_CUOTAS}}.');
       const cuenta = async () => ((await page.inputValue('textarea[name="TextoContrato"]')).match(/\{\{COMPRADOR_NOMBRE\}\}/g) || []).length;
       const antes = await cuenta();

@@ -77,6 +77,18 @@
   var fillChk = document.getElementById("pl-prev-fill");
   if (fillChk) fillChk.addEventListener("change", renderPreview);
 
+  /* El vendedor de la vista previa es el de la plantilla: lo escrito en «Datos del vendedor» reemplaza al ejemplo. */
+  var VENDEDOR = { NombreVendedor: "VENDEDOR_NOMBRE", DomicilioVendedor: "VENDEDOR_DOMICILIO", DniVendedor: "VENDEDOR_DNI", CuitVendedor: "VENDEDOR_CUIT" };
+  Object.keys(VENDEDOR).forEach(function (campo) {
+    var input = document.getElementById(campo);
+    if (input) input.addEventListener("input", renderPreview);
+  });
+  function valorEjemplo(key) {
+    var campo = Object.keys(VENDEDOR).filter(function (c) { return VENDEDOR[c] === key; })[0];
+    var input = campo && document.getElementById(campo);
+    return input && input.value.trim() ? input.value.trim() : SAMPLE[key];
+  }
+
   /* ---------- contador de caracteres ---------- */
   function updateCount(name) {
     var el = document.querySelector('[data-count="' + name + '"]');
@@ -172,7 +184,7 @@
     var fill = !fillChk || fillChk.checked;
     var html = esc(text).replace(TOKEN_RE, function (m, key) {
       if (Object.prototype.hasOwnProperty.call(SAMPLE, key)) {
-        return '<span class="tok">' + (fill ? esc(SAMPLE[key]) : esc(m)) + "</span>";
+        return '<span class="tok">' + (fill ? esc(valorEjemplo(key)) : esc(m)) + "</span>";
       }
       return '<span class="tok-miss">' + esc(m) + "</span>";
     });

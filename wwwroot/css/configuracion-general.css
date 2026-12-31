@@ -374,6 +374,13 @@ main:has([data-cfg-barra]) {
     scroll-padding-bottom: 7rem;
 }
 
+/* En el teléfono la barra ocupa dos renglones. */
+@media (width <= 40rem) {
+    main:has([data-cfg-barra]) {
+        scroll-padding-bottom: 10rem;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     .cfg-interruptor input[type="checkbox"]::after {
         transition: none;
