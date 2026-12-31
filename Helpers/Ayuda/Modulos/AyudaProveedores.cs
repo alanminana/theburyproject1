@@ -60,6 +60,8 @@ namespace TheBuryProject.Helpers.Ayuda
         private const string VistaOrdenesResultados = "Views/OrdenCompra/_OrdenesResultados.cshtml";
         private const string VistaOrdenFila = "Views/OrdenCompra/_OrdenCompraFila.cshtml";
         private const string VistaCuentas = "Views/CuentaPorPagar/Index_tw.cshtml";
+        // La tabla, los filtros rápidos y el conteo del listado: la región que reemplaza la búsqueda en vivo.
+        private const string VistaCuentasResultados = "Views/CuentaPorPagar/_CxpResultados.cshtml";
         private const string VistaEstadoCuenta = "Views/CuentaPorPagar/EstadoCuenta_tw.cshtml";
         private const string VistaAnular = "Views/CuentaPorPagar/_CxpAnular.cshtml";
         private const string VistaImputacion = "Views/CuentaPorPagar/_CxpImputacion.cshtml";
@@ -177,7 +179,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [ComprasRecibir],
                 Requisito: new("una orden de compra Confirmada o En tránsito", "compras-avanzar-estado")),
             new("proveedores-registrar-pago", "Registrar un pago a un proveedor", Introduccion, CuentasIndex, [CuentasVer],
-                ["Views/CuentaPorPagar/Index_tw.cshtml", "Views/CuentaPorPagar/Pagar_tw.cshtml"],
+                [VistaCuentas, VistaCuentasResultados, "Views/CuentaPorPagar/Pagar_tw.cshtml"],
                 [
                     new(Ancla("proveedores-cuentas-buscar"), "Buscá la factura",
                         "Si son muchas, buscala por su número. «Más filtros» te deja elegir el proveedor.", AccionPaso.Completar),
@@ -387,7 +389,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasVer, CuentasPagar],
                 Requisito: new("un anticipo con saldo sin aplicar y una factura del mismo proveedor con saldo", "proveedores-registrar-anticipo")),
             new("proveedores-aplicar-nota-credito", "Aplicar una nota de crédito a facturas", Introduccion, CuentasIndex, [CuentasVer],
-                [VistaCuentas, "Views/CuentaPorPagar/Detalle_tw.cshtml", "Views/CuentaPorPagar/ImputarNotaCredito_tw.cshtml", VistaImputacion],
+                [VistaCuentas, VistaCuentasResultados, "Views/CuentaPorPagar/Detalle_tw.cshtml", "Views/CuentaPorPagar/ImputarNotaCredito_tw.cshtml", VistaImputacion],
                 [
                     new(Ancla("proveedores-cuentas-buscar"), "Buscá la nota de crédito",
                         "Si son muchos comprobantes, buscala por su número.", AccionPaso.Completar),
@@ -405,7 +407,7 @@ namespace TheBuryProject.Helpers.Ayuda
 
             // Anular: el comprobante desde el listado; el pago y el anticipo desde la cuenta corriente del proveedor, que los lista.
             new("proveedores-anular-comprobante", "Anular un comprobante", Introduccion, CuentasIndex, [CuentasVer],
-                [VistaCuentas, "Views/CuentaPorPagar/Detalle_tw.cshtml", VistaAnular],
+                [VistaCuentas, VistaCuentasResultados, "Views/CuentaPorPagar/Detalle_tw.cshtml", VistaAnular],
                 [
                     new(Ancla("proveedores-cuentas-buscar"), "Buscá el comprobante", "Si son muchos, buscalo por su número.", AccionPaso.Completar),
                     new(Ancla("proveedores-cuentas-numero"), "Abrí el comprobante", "Tocá el número del comprobante.", AccionPaso.Tocar),
@@ -465,7 +467,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasVer, CuentasAnular],
                 Requisito: new("un anticipo aplicado a una factura", "proveedores-aplicar-anticipo")),
             new("proveedores-anular-aplicacion-nc", "Anular la aplicación de una nota de crédito", Introduccion, CuentasIndex, [CuentasVer],
-                [VistaCuentas, "Views/CuentaPorPagar/Detalle_tw.cshtml", VistaAnular],
+                [VistaCuentas, VistaCuentasResultados, "Views/CuentaPorPagar/Detalle_tw.cshtml", VistaAnular],
                 [
                     new(Ancla("proveedores-cuentas-buscar"), "Buscá la nota de crédito",
                         "Si son muchos comprobantes, buscala por su número.", AccionPaso.Completar),
@@ -480,7 +482,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 Requisito: new("una nota de crédito aplicada a una factura", "proveedores-aplicar-nota-credito")),
 
             // Lo que le debés: el listado, la cuenta corriente y la antigüedad.
-            new("proveedores-deuda", "Ver lo que le debés a los proveedores", Introduccion, CuentasIndex, [CuentasVer], [VistaCuentas],
+            new("proveedores-deuda", "Ver lo que le debés a los proveedores", Introduccion, CuentasIndex, [CuentasVer], [VistaCuentas, VistaCuentasResultados],
                 [
                     new("[data-cxp-resumen-listado]", "Saldo pendiente",
                         "Arriba, el «Saldo pendiente»: las facturas y notas de débito vigentes, según los filtros que elijas."),
