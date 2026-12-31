@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
@@ -606,6 +608,185 @@ public sealed class ClienteScoringServiceTests : IDisposable
         var historial = await _context.ClientesPuntajeHistorial
             .AsNoTracking().Where(h => h.ClienteId == cliente.Id).ToListAsync();
         Assert.Single(historial); // sólo la primera corrida produjo un cambio real
+    }
+
+    // -----------------------------------------------------------------------
+    // DF-9: al aplicar, el recálculo global es todo o nada (una sola transacción).
+    // -----------------------------------------------------------------------
+
+    /// <summary>Tres clientes nuevos con un puntaje viejo (5) que el recálculo baja: cada uno cambia y deja historial.</summary>
+    private async Task<List<int>> SeedClientesConPuntajeViejoAsync(int cantidad = 3)
+    {
+        var ids = new List<int>();
+        for (var i = 0; i < cantidad; i++)
+        {
+            var cliente = await SeedClienteAsync(DateTime.UtcNow);
+            cliente.PuntajeCliente = 5;
+            ids.Add(cliente.Id);
+        }
+        await _context.SaveChangesAsync();
+        return ids;
+    }
+
+    private AppDbContext ContextoCon(params IInterceptor[] interceptores) =>
+        new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(_connection).AddInterceptors(interceptores).Options);
+
+    private async Task AfirmarQueNadaCambioAsync(IEnumerable<int> ids)
+    {
+        foreach (var id in ids)
+        {
+            var persistido = await _context.Clientes.AsNoTracking().FirstAsync(c => c.Id == id);
+            Assert.Equal(5, persistido.PuntajeCliente);
+        }
+        Assert.Empty(await _context.ClientesPuntajeHistorial.AsNoTracking().ToListAsync());
+    }
+
+    [Fact]
+    public async Task RecalcularTodosAsync_FallaAlGuardarAMitad_NoCambiaNingunPuntajeNiHistorial()
+    {
+        var ids = await SeedClientesConPuntajeViejoAsync();
+        var falla = new FallaAlGuardarCliente(ids[1]);
+        await using var contexto = ContextoCon(falla);
+        var servicio = new ClienteScoringService(contexto, NullLogger<ClienteScoringService>.Instance);
+
+        var resultado = await servicio.RecalcularTodosAsync(new RecalculoGlobalScoringOpciones { Origen = "Test" });
+
+        Assert.True(falla.Guardados > 0, "el primer cliente tiene que haberse guardado antes de la falla");
+        Assert.True(resultado.Revertido);
+        Assert.True(resultado.Interrumpido);
+        Assert.Equal(1, resultado.Fallidos);
+        Assert.Equal([ids[1]], resultado.IdsFallidos);
+        Assert.Equal(2, resultado.Examinados); // el tercero ya no se procesa
+        Assert.Empty(contexto.ChangeTracker.Entries());
+        await AfirmarQueNadaCambioAsync(ids);
+    }
+
+    [Fact]
+    public async Task RecalcularTodosAsync_CanceladoAMitad_SeDeshaceLoGuardado()
+    {
+        var ids = await SeedClientesConPuntajeViejoAsync();
+        using var cts = new CancellationTokenSource();
+        var cancela = new CancelaTrasPrimerGuardado(cts);
+        await using var contexto = ContextoCon(cancela);
+        var servicio = new ClienteScoringService(contexto, NullLogger<ClienteScoringService>.Instance);
+
+        var resultado = await servicio.RecalcularTodosAsync(new RecalculoGlobalScoringOpciones { Origen = "Test" }, cts.Token);
+
+        Assert.True(cancela.Guardados > 0, "algo tiene que haberse guardado antes de cancelar");
+        Assert.True(resultado.Revertido);
+        Assert.True(resultado.Interrumpido);
+        Assert.Equal(0, resultado.Fallidos); // cancelar no es un fallo de un cliente
+        Assert.Empty(contexto.ChangeTracker.Entries());
+        await AfirmarQueNadaCambioAsync(ids);
+    }
+
+    [Fact]
+    public async Task RecalcularTodosAsync_ClienteQueYaNoExiste_NoDeshaceLoGuardado()
+    {
+        var ids = await SeedClientesConPuntajeViejoAsync(2);
+        var servicio = new ClienteScoringServiceConIdFantasma(_context, idFantasma: 999_999);
+
+        var resultado = await servicio.RecalcularTodosAsync(new RecalculoGlobalScoringOpciones { Origen = "Test" });
+
+        Assert.False(resultado.Revertido);
+        Assert.Equal(1, resultado.Fallidos);
+        Assert.Equal(2, resultado.Recalculados);
+        foreach (var id in ids)
+            Assert.Equal(0, (await _context.Clientes.AsNoTracking().FirstAsync(c => c.Id == id)).PuntajeCliente);
+        Assert.Equal(2, await _context.ClientesPuntajeHistorial.AsNoTracking().CountAsync());
+    }
+
+    [Fact]
+    public async Task RecalcularTodosAsync_VistaPreviaConFalla_SigueSinDeshacerNada()
+    {
+        var ids = await SeedClientesConPuntajeViejoAsync();
+        // En la vista previa no se guarda: la falla se simula al leer el puntaje de un cliente.
+        var falla = new FallaAlLeerCliente(ids[1]);
+        await using var contexto = ContextoCon(falla);
+        var servicio = new ClienteScoringService(contexto, NullLogger<ClienteScoringService>.Instance);
+
+        var resultado = await servicio.RecalcularTodosAsync(new RecalculoGlobalScoringOpciones { Origen = "Test", Preview = true });
+
+        Assert.True(falla.Fallo);
+        Assert.False(resultado.Revertido);
+        Assert.False(resultado.Interrumpido);
+        Assert.Equal(3, resultado.Examinados);
+        Assert.Equal(1, resultado.Fallidos);
+        await AfirmarQueNadaCambioAsync(ids);
+    }
+
+    [Fact]
+    public async Task RecalcularTodosAsync_ConTransaccionDeQuienLlama_ElErrorSePropaga()
+    {
+        var ids = await SeedClientesConPuntajeViejoAsync();
+        await using var contexto = ContextoCon(new FallaAlGuardarCliente(ids[1]));
+        var servicio = new ClienteScoringService(contexto, NullLogger<ClienteScoringService>.Instance);
+
+        await using (var externa = await contexto.Database.BeginTransactionAsync())
+        {
+            await Assert.ThrowsAnyAsync<DbUpdateException>(
+                () => servicio.RecalcularTodosAsync(new RecalculoGlobalScoringOpciones { Origen = "Test" }));
+            Assert.NotNull(contexto.Database.CurrentTransaction); // la transacción sigue siendo de quien llama
+            await externa.RollbackAsync();
+        }
+
+        contexto.ChangeTracker.Clear();
+        await AfirmarQueNadaCambioAsync(ids);
+    }
+
+    /// <summary>Falla al guardar el cliente indicado; cuenta los guardados que sí llegaron a la base.</summary>
+    private sealed class FallaAlGuardarCliente(int clienteId) : SaveChangesInterceptor
+    {
+        public int Guardados { get; private set; }
+
+        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+            DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context!.ChangeTracker.Entries<Cliente>()
+                .Any(e => e.State == EntityState.Modified && e.Entity.Id == clienteId))
+                throw new DbUpdateException($"Falla simulada al guardar el cliente {clienteId}.");
+            return base.SavingChangesAsync(eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<int> SavedChangesAsync(
+            SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
+            Guardados++;
+            return base.SavedChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    /// <summary>Cancela el recálculo apenas se guarda algo (el puntaje del primer cliente).</summary>
+    private sealed class CancelaTrasPrimerGuardado(CancellationTokenSource cts) : SaveChangesInterceptor
+    {
+        public int Guardados { get; private set; }
+
+        public override ValueTask<int> SavedChangesAsync(
+            SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+        {
+            Guardados++;
+            cts.Cancel();
+            return base.SavedChangesAsync(eventData, result, cancellationToken);
+        }
+    }
+
+    /// <summary>Falla la primera consulta del puntaje del cliente indicado (la vista previa no guarda: falla al leer).</summary>
+    private sealed class FallaAlLeerCliente(int clienteId) : DbCommandInterceptor
+    {
+        public bool Fallo { get; private set; }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!Fallo && command.CommandText.Contains("\"PuntajeCliente\"", StringComparison.Ordinal)
+                && command.Parameters.Cast<DbParameter>().Any(p => Equals(p.Value, clienteId)))
+            {
+                Fallo = true;
+                throw new InvalidOperationException($"Falla simulada al leer el cliente {clienteId}.");
+            }
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
     }
 
     /// <summary>

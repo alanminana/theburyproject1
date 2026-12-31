@@ -38,6 +38,8 @@ namespace TheBuryProject.Services.Interfaces
         /// reimplementa la fórmula ni la ejecuta por SQL. Pensado para corregir scores persistidos
         /// contaminados por un cambio de regla ya desplegado (ver PUN-ML10-E). No se dispara
         /// automáticamente: requiere invocación explícita (comando/acción administrativa).
+        /// Al aplicar es todo o nada: un error o una cancelación deshacen el recálculo entero
+        /// (<see cref="RecalculoGlobalScoringResultado.Revertido"/>).
         /// </summary>
         Task<RecalculoGlobalScoringResultado> RecalcularTodosAsync(
             RecalculoGlobalScoringOpciones opciones,

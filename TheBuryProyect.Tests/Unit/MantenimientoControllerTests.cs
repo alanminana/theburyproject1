@@ -153,6 +153,28 @@ public class MantenimientoControllerTests
         Assert.Equal(esperado, mensaje);
     }
 
+    // DF-9: al aplicar es todo o nada. Si se deshizo, el mensaje no muestra cifras como si hubieran quedado guardadas.
+    [Theory]
+    [InlineData(3, 1, 0, 1, true)]  // un cliente falló a mitad
+    [InlineData(2, 2, 0, 0, true)]  // se canceló a mitad
+    [InlineData(5, 4, 1, 0, false)] // falló la confirmación al final
+    public void DescribirResultado_Revertido_DiceQueNoSeGuardoNingunPuntaje(
+        int examinados, int recalculados, int sinCambios, int fallidos, bool interrumpido)
+    {
+        var (tono, mensaje) = MantenimientoController.DescribirResultado(new RecalculoGlobalScoringResultado
+        {
+            Examinados = examinados,
+            Recalculados = recalculados,
+            SinCambios = sinCambios,
+            Fallidos = fallidos,
+            Interrumpido = interrumpido,
+            Revertido = true
+        });
+
+        Assert.Equal("error", tono);
+        Assert.Equal("No se guardó ningún puntaje: el recálculo no pudo terminar y se deshizo todo. Probá de nuevo.", mensaje);
+    }
+
     private sealed class RecordingScoringService : IClienteScoringService
     {
         public RecalculoGlobalScoringOpciones? UltimasOpciones { get; private set; }

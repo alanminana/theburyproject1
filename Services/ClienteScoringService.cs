@@ -119,6 +119,12 @@ namespace TheBuryProject.Services
         }
 
         /// <inheritdoc />
+        /// <remarks>
+        /// DF-9: al aplicar, todo el recálculo corre en una sola transacción. Un error al calcular o guardar un cliente, o una
+        /// cancelación, deshace todo (<see cref="RecalculoGlobalScoringResultado.Revertido"/>): ningún puntaje ni registro del historial
+        /// queda a medias. Un cliente que ya no existe no deshace nada. Si quien llama ya abrió una transacción no se abre otra: el error o
+        /// la cancelación se propagan para que la deshaga quien la abrió. La vista previa no escribe y no abre transacción.
+        /// </remarks>
         public async Task<RecalculoGlobalScoringResultado> RecalcularTodosAsync(
             RecalculoGlobalScoringOpciones opciones,
             CancellationToken ct = default)
@@ -134,12 +140,19 @@ namespace TheBuryProject.Services
 
             var clienteIds = await ObtenerClienteIdsElegiblesAsync(ct);
 
+            var aplicar = !opciones.Preview;
+            var transaccionExterna = aplicar && _context.Database.CurrentTransaction != null;
+            await using var transaccion = aplicar && !transaccionExterna
+                ? await _context.Database.BeginTransactionAsync(ct)
+                : null;
+
             var examinados = 0;
             var recalculados = 0;
             var sinCambios = 0;
             var fallidos = 0;
             var idsFallidos = new List<int>();
             var interrumpido = false;
+            var revertir = false;
 
             foreach (var lote in Lotear(clienteIds, batchSize))
             {
@@ -207,13 +220,28 @@ namespace TheBuryProject.Services
                         else
                             sinCambios++;
                     }
-                    catch (Exception ex)
+                    catch (OperationCanceledException) when (ct.IsCancellationRequested && !transaccionExterna)
+                    {
+                        // Cancelar no es un fallo del cliente: corta el lote y, al aplicar, deshace lo hecho (más abajo).
+                        interrumpido = true;
+                        break;
+                    }
+                    catch (Exception ex) when (!transaccionExterna)
                     {
                         _logger.LogError(
                             ex, "Recalculo global de scoring: fallo al procesar el cliente {ClienteId}.", clienteId);
 
                         fallidos++;
                         idsFallidos.Add(clienteId);
+
+                        // Al aplicar, un error deshace todo: seguir guardaría el resto sobre un recálculo que ya no va a quedar.
+                        if (aplicar)
+                        {
+                            revertir = true;
+                            interrumpido = true;
+                            break;
+                        }
+
                         if (opciones.PoliticaErrores == PoliticaErroresRecalculoGlobal.DetenerEnPrimerFallo)
                         {
                             interrumpido = true;
@@ -226,6 +254,49 @@ namespace TheBuryProject.Services
                     break;
             }
 
+            if (aplicar && interrumpido && ct.IsCancellationRequested)
+            {
+                // Con la transacción de quien llama, la cancelación se propaga: la deshace quien la abrió.
+                if (transaccionExterna)
+                    ct.ThrowIfCancellationRequested();
+                revertir = true;
+            }
+
+            if (transaccion != null)
+            {
+                if (!revertir)
+                {
+                    try
+                    {
+                        await transaccion.CommitAsync(ct);
+                    }
+                    catch (Exception ex)
+                    {
+                        _logger.LogError(ex, "Recalculo global de scoring: no se pudo confirmar; se deshace todo el recálculo.");
+                        revertir = true;
+                    }
+                }
+
+                if (revertir)
+                {
+                    try
+                    {
+                        await transaccion.RollbackAsync(CancellationToken.None);
+                    }
+                    catch (Exception ex)
+                    {
+                        // La transacción ya pudo quedar deshecha (p. ej., tras un commit fallido): al descartarla tampoco se guarda nada.
+                        _logger.LogWarning(ex, "Recalculo global de scoring: la transacción ya no se podía deshacer explícitamente.");
+                    }
+
+                    // Lo que quedó en memoria corresponde a cambios que ya no están en la base.
+                    _context.ChangeTracker.Clear();
+                    _logger.LogWarning(
+                        "Recalculo global de scoring: se deshizo todo el recálculo ({Examinados} clientes revisados); no se guardó ningún puntaje.",
+                        examinados);
+                }
+            }
+
             return new RecalculoGlobalScoringResultado
             {
                 Examinados = examinados,
@@ -234,7 +305,8 @@ namespace TheBuryProject.Services
                 Fallidos = fallidos,
                 IdsFallidos = idsFallidos,
                 Preview = opciones.Preview,
-                Interrumpido = interrumpido
+                Interrumpido = interrumpido,
+                Revertido = revertir
             };
         }
 
