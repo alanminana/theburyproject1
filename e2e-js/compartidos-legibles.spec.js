@@ -62,6 +62,7 @@ test.beforeEach(async ({ page }) => {
         if (url.pathname === '/sr') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: PAGINA_SR });
         if (url.pathname.startsWith('/css/')) return route.fulfill({ contentType: 'text/css', body: leer(`wwwroot${url.pathname}`) });
         if (url.pathname.startsWith('/js/')) return route.fulfill({ contentType: 'text/javascript', body: leer(`wwwroot${url.pathname}`) });
+        if (url.pathname.startsWith('/fonts/')) return route.fulfill({ contentType: 'font/woff2', body: fs.readFileSync(path.join(__dirname, '..', 'wwwroot', url.pathname)) });
         return route.fulfill({ contentType: 'text/html; charset=utf-8', body: PAGINA });
     });
 });
@@ -203,6 +204,11 @@ test('la barra que aparece junto con el foco (recepción de una orden) no deja e
 
 test('a 390 una barra con cancelar y una acción de texto largo va en un solo renglón', async ({ page }) => {
     await abrir(page, 390, 844);
+    // Con la letra del ERP (Inter, local-fonts.css), como en la aplicación: sin ella el ancho depende de la fuente de reemplazo
+    // del sistema (DejaVu Sans en el runner de Linux es más ancha que Arial en Windows) y el renglón no se puede comparar.
+    await page.addStyleTag({ url: '/css/local-fonts.css' });
+    await page.evaluate(async () => { await document.fonts.load('600 16px Inter'); await document.fonts.ready; });
+    expect(await page.evaluate(() => document.fonts.check('600 16px Inter'))).toBe(true);
     await page.evaluate(() => {
         const botones = document.querySelector('.erp-barra-accion__botones');
         botones.innerHTML = '<a href="#c0" class="btn-erp-ghost">Cancelar</a><button type="button" class="btn-erp-primary whitespace-nowrap">Confirmar recepción</button>';
