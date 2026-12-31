@@ -99,17 +99,18 @@ namespace TheBuryProject.Helpers.Ayuda
 
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
         [
-            // Medios de pago
-            // Inicio: se abre con el permiso de cualquier sección (ConfiguracionController no exige uno fijo).
+            // Inicio: se abre con el permiso de cualquier sección (ConfiguracionController no exige uno fijo). Es una consulta: muestra dónde
+            // mirar y termina antes de abrir una sección.
             new("configuracion-inicio", "Ver qué falta configurar", Introduccion, Inicio, [],
                 ["Views/Configuracion/Index.cshtml"],
                 [
                     new(Ancla("inicio-faltan"), "Falta configurar",
                         "Lo que una venta va a rechazar mientras no se configure. «Configurar» te lleva al lugar donde se carga.", Opcional: true),
                     new(Ancla("inicio-secciones"), "Las secciones",
-                        "Todas las secciones que podés abrir, agrupadas como en la barra de arriba. Tocá la que quieras abrir: el recorrido termina acá.",
-                        AccionPaso.Tocar)
+                        "Todas las secciones que podés abrir, agrupadas como en la barra de arriba. El recorrido termina acá: después, tocá la que quieras abrir.")
                 ]),
+
+            // Medios de pago
 
             new("configuracion-agregar-medio", "Agregar un medio de pago", Introduccion, MediosPago, [ConfigVer], VistasMedios,
                 [
