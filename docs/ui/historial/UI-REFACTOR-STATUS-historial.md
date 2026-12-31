@@ -5644,3 +5644,58 @@ Reevaluación integral del menú Proveedores (Proveedores, Órdenes de compra, C
 - La barra en Venta Create, Confirmación y Devolución: la caja del administrador estaba cerrada.
 - El panel de Cliente con cambios y la confirmación de cerrar caja.
 - Un lector de pantalla real y la aceptación del propietario.
+
+## Proveedores / Tablas con el formato de Clientes (2026-12-31)
+
+Pedido del propietario: «basate en la tabla clientes, que siga el mismo formato; mirá todas las tablas que hay en los distintos paths». En la misma rama `task/ux-proveedores`, después de las tandas 0 y 1. Regla nueva en STANDARD §6 («Formato de tabla: el del listado de Clientes») y piezas promovidas en el catálogo («Listado con búsqueda en vivo»).
+
+**Piezas compartidas** (de `clientes-listado.css` a `erp-listado.css`, sin cambio visual en Clientes):
+- `erp-listado__cabeza`, `__barra--busqueda`, `__conteo`, `__quitar`, `__orden` y `__nombre`;
+- los botones de la fila alineados y separados (antes solo en Clientes; en Ventas, Cotizaciones y Devoluciones hay un solo botón por fila y no se mueve);
+- `.erp-seccion > .erp-listado__region`: la tabla de una ficha, un detalle o un informe, de borde a borde en su sección (`--erp-seccion-pad` en `erp-legible.css`).
+
+**Por pantalla** (16 tablas; dos ejecutores en paralelo para Órdenes y para Cuentas por pagar con Tesorería, integrados y revisados):
+- **Proveedores:**
+  - pestañas en la tarjeta;
+  - búsqueda en un renglón con «Más filtros» (el estado) y «Nuevo proveedor»;
+  - conteo siempre a la vista con el filtro que se quita;
+  - el encabezado «Proveedor» que ordena: reemplaza a «Ordenar», y el orden por CUIT queda solo por dirección;
+  - sin la columna Estado: la marca «Inactivo» va junto al nombre;
+  - «Ver», «Editar» y «Más»;
+  - herramientas en el encabezado de la última columna;
+  - en la ficha, la tabla de productos de borde a borde, con la tarjeta del teléfono.
+- **Órdenes de compra:**
+  - listado con pestañas en la tarjeta, búsqueda sin «Buscar» y cada filtro con su «×»;
+  - ordenan solo los encabezados que ordena el servidor;
+  - los filtros rápidos por estado se conservan: son colas de trabajo con su cantidad;
+  - las tablas de productos de la ficha y del alta, de borde a borde, con una tarjeta por línea en el teléfono.
+- **Cuentas por pagar:**
+  - pestañas y resumen en la tarjeta;
+  - búsqueda en vivo (`_CxpResultados`, `?parcial=true`; el resumen se actualiza con lo buscado);
+  - cada filtro con su «×»; se conservan los filtros rápidos;
+  - entre 640 y 1280 px, el total va debajo del saldo y el vencimiento debajo del estado (había 140 px de scroll a 800 en `main`);
+  - las tablas del detalle, la cuenta corriente, la antigüedad, el pago, el anticipo y la imputación, con el mismo formato.
+- **Tesorería:**
+  - sus dos tablas con el mismo formato;
+  - conserva la barra del módulo, porque no tiene un listado único.
+
+**Validación:**
+- .NET focalizado: 2781 correctas y 0 con error, más 1353 después de los últimos ajustes.
+- Harness `e2e-js`: 658 de 658, con el gate.
+- `css:check`, `git diff --check` y `ayuda:lista -- --check`.
+- Los 31 recorridos del módulo, a 1366 y a 390.
+- **QA en :5371:**
+  - 14 pantallas en 5 anchos (390, 768, 1366, 1920 y zoom de 200 %);
+  - sin scroll horizontal ni celdas desbordadas;
+  - todas con `caption` y de borde a borde;
+  - axe sin violaciones; consola sin errores.
+- **Proveedores contra Clientes, a 1366 y a 768:** la misma geometría (pestañas, barra y tabla en las mismas posiciones, fila de 66 px).
+- **Otros listados contra :5370 (`main`), a 1366, 768 y 390:**
+  - los botones de Clientes, Ventas, Devoluciones y Calidad de datos, en el mismo lugar;
+  - los 3 px más de las pestañas vienen de la letra de 16 px de la tanda 0, no de esta tanda.
+
+**No validado con datos:** las tablas de aplicaciones de un anticipo y la nota de crédito del detalle (la base no tenía un anticipo aplicado a la vista de la QA). Su marcado lo cubren `CuentaPorPagarUiContractTests`.
+
+**Observado, queda para su tanda:**
+- con la letra de 16 px de la tanda 0, la pestaña «Cobranza y mora» de Clientes ocupa dos renglones a 390;
+- en Órdenes, «1 de 10 unidades recibidas» repite lo que dice la pastilla del estado.

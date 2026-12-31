@@ -363,3 +363,23 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
   - Los dos llegan hasta el botón sin tocarlo.
 - **Resultado del runner.** Los 31 recorridos del módulo, a 1366 y a 390, sobre una copia de la base con datos (:5371): los 31 llegan al final. `proveedores-anular-anticipo` necesitó el filtro de un proveedor con anticipo (`RECORRIDOS_FILTRO`), porque los primeros cuatro de la lista no tienen. Sin datos no se corrió: la matriz lo dice.
 - **Pruebas.** `AyudaRotulosTests` y `AyudaCatalogoTests`. La prueba del permiso de editar busca el botón de la ficha por su ancla, porque el texto «Desactivar proveedor» también está en la guía de la página.
+
+## 2026-12-31 — Proveedores, con el formato de la tabla de Clientes
+
+- **Qué cambió en las pantallas.** Las tablas del menú Proveedores siguen el formato del listado de Clientes (pedido del propietario):
+  - en Proveedores, el estado pasa a «Más filtros» › «Mostrar»;
+  - la fila tiene «Ver», «Editar» y «Más»;
+  - la búsqueda ya no tiene botón «Buscar»;
+  - en Cuentas por pagar, la tabla, los filtros rápidos y el conteo pasan a `_CxpResultados`.
+- **Guía.** «Cargar un proveedor»:
+  - los inactivos se ven con «Más filtros» › «Inactivos»;
+  - para cambiar los datos, «Editar» en la fila.
+- **Recorridos:**
+  - `proveedores-editar`: ya no pasa por «Más»;
+  - `proveedores-reactivar`: empieza por «Más filtros» › «Inactivos»;
+  - `proveedores-buscar`: el paso del estado nombra «Más filtros»;
+  - los cinco de Cuentas por pagar que señalan la tabla también miran `_CxpResultados`.
+- **Resultado del runner.** Los 31 recorridos del módulo, a 1366 y a 390, contra :5371 (`9caafd0a`): los 31 llegan al final. Dos necesitaron filtrar la lista hacia un registro en el estado que piden:
+  - `proveedores-reactivar?estado=inactivos`;
+  - `proveedores-anular-anticipo?searchTerm=Demo Sur`, porque los primeros proveedores por nombre no tienen un anticipo sin aplicar.
+- **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests` y `AyudaManualHttpTests` (en el .NET focalizado de la tanda); `ayuda:lista -- --check` al día.

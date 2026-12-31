@@ -961,6 +961,7 @@ Cada tanda es una PR, con QA a 390 y 1366 de lo que cambia, más los anchos de l
 - **P-47, en parte:** el resumen común lo usan Cuentas por pagar, Tesorería y la orden de compra, que muestra solo el resumen del servidor. `.prov-summary` y `.prod-form__resumen` quedan para la purga. «Anular pago» todavía no lo usa: va con la tanda 5.
 - **`erp-detalle`** (de la tanda 0 de Clientes) pasa a la tanda 5, donde se rehace el detalle del comprobante.
 - **La QA de la tanda** encontró y corrigió, en las piezas compartidas, la página que se corría al seguir un enlace (`#main-content` sin `position: relative`), la tarjeta genérica con zoom en los listados y el foco bajo una barra que aparece junto con él.
+- **Formato de la tabla de Clientes** (2026-12-31, pedido del propietario, misma rama): las 16 tablas del menú con el formato del listado de Clientes. Detalle: historial de STATUS, «Proveedores / Tablas con el formato de Clientes». Para la tanda 6, S-15 («el listado como Inventario») queda en el formato de Clientes, el pedido más nuevo del propietario: esa tanda suma la deuda y las órdenes abiertas sobre este listado.
 - **Las medidas de §8** (clics y pasos) se repiten en las tandas que cambian esos recorridos (3 a 7); la 0 y la 1 no los cambian.
 
 ## 10. Pruebas y QA por tanda
