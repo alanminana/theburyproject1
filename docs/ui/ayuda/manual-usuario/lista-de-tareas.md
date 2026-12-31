@@ -337,9 +337,8 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 
 ## Configuración
 - [ ] Ver qué falta configurar: menú del usuario › «Configuración» (Inicio) → «Configurar» — `configuracion-inicio`
-    - Falta probada con datos: Parcial — falta el runner
-    - Falta probada sin datos: Pendiente
-    - Falta pendiente: correr `ayuda:recorridos`
+    - Falta probada sin datos: Pendiente: no depende de datos, falta la corrida sin datos
+    - Falta pendiente: correr `ayuda:recorridos` sin datos
 - [x] Agregar un medio de pago: «Agregar medio» → «Guardar» — `configuracion-agregar-medio`
 - [x] Cambiar un medio de pago: «Editar medio» → «Guardar» — `configuracion-editar-medio`
 - [x] Eliminar un medio de pago: «Editar medio» → «Eliminar» — `configuracion-eliminar-medio`
@@ -365,13 +364,11 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Cambiar el recargo y los gastos en dólares: «Cambiar recargo y gastos» → «Guardar» — `configuracion-credito-dolares-condiciones`
 - [x] Cambiar la plantilla del contrato: «Plantilla del contrato» → «Guardar plantilla» — `configuracion-contrato-plantilla`
 - [ ] Crear una plantilla de contrato: «Todas las plantillas» → «Nueva plantilla» (Nombre y vigencia, Datos del vendedor, Texto del contrato y Texto del pagaré, a la vista) → «Crear plantilla» — `configuracion-contrato-credito`
-    - Falta probada con datos: Parcial — cambió (sin pestañas), falta el runner
-    - Falta probada sin datos: Pendiente
-    - Falta pendiente: correr `ayuda:recorridos`
+    - Falta probada sin datos: Pendiente: cambió el recorrido, falta la corrida sin datos
+    - Falta pendiente: correr `ayuda:recorridos` sin datos
 - [ ] Cambiar una plantilla de contrato: «Editar» → «Guardar cambios» — `configuracion-contrato-editar`
-    - Falta probada con datos: Parcial — cambió (sin pestañas), falta el runner
-    - Falta probada sin datos: Pendiente
-    - Falta pendiente: correr `ayuda:recorridos`
+    - Falta probada sin datos: Pendiente: cambió el recorrido, falta la corrida sin datos
+    - Falta pendiente: correr `ayuda:recorridos` sin datos
 - [x] Desactivar o activar una plantilla de contrato: «Desactivar» / «Activar» — `configuracion-contrato-activar`
 - [x] Aplicar la plantilla al contrato impreso: «Aplicar al impreso» — `configuracion-contrato-aplicar`
 - [x] Configurar el vencimiento de las ventas a crédito sin confirmar: «Cancelar a los» → «Guardar»; «Qué pasaría hoy» — `configuracion-credito-sin-confirmar`
