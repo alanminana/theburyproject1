@@ -57,6 +57,7 @@ public class DocumentosConfigUiTests
     [InlineData("El nombre comercial no puede superar 200 caracteres.", "NombreComercial")]
     [InlineData("Variable desconocida: '{{x}}'.", "Contenido")]
     [InlineData("El prefijo debe tener entre 2 y 10 letras o números.", "Prefijo")]
+    [InlineData("El prefijo REC ya lo usa el tipo «Recibo». Elegí otro: con el mismo prefijo, los dos tipos darían los mismos números.", "Prefijo")]
     [InlineData("Algo que no está previsto.", "")]
     public void Rechazo_VaASuCampo_YLoNoPrevistoArriba(string mensaje, string campo)
     {

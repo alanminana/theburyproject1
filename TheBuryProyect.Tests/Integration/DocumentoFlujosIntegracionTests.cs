@@ -543,6 +543,64 @@ public class DocumentoConfiguracionServiceTests : DocumentoTestBase
         Assert.Equal("NU", ok.Prefijo);
     }
 
+    // DF-10: el número es «prefijo-período-contador» con un contador por tipo; dos tipos con el mismo prefijo darían los mismos números.
+    [Fact]
+    public async Task Tipos_PrefijoQueYaUsaOtroTipo_SeRechazaAlCrearYAlCambiarlo()
+    {
+        await SembrarConfiguracionInicialAsync(); // el tipo «Recibo» usa REC
+
+        var alCrear = await Assert.ThrowsAsync<DocumentoException>(() => Config.GuardarTipoAsync(
+            new TipoDocumentoInput { Codigo = "RECIBO_B", Nombre = "Recibo B", Prefijo = " rec " }));
+        Assert.StartsWith("El prefijo REC", alCrear.Message);
+        Assert.Contains("«Recibo»", alCrear.Message);
+        Assert.False(await Context.TiposDocumento.AnyAsync(t => t.Codigo == "RECIBO_B"));
+
+        var propio = await Config.GuardarTipoAsync(new TipoDocumentoInput { Codigo = "NUEVO", Nombre = "Nuevo", Prefijo = "NU" });
+        var alCambiar = await Assert.ThrowsAsync<DocumentoException>(() => Config.GuardarTipoAsync(
+            new TipoDocumentoInput { Id = propio.Id, Codigo = "NUEVO", Nombre = "Nuevo", Prefijo = "REC" }));
+        Assert.StartsWith("El prefijo REC", alCambiar.Message);
+        Assert.Equal("NU", (await Context.TiposDocumento.AsNoTracking().SingleAsync(t => t.Id == propio.Id)).Prefijo);
+
+        // Con su propio prefijo (aunque se escriba distinto) se puede editar el resto.
+        var editado = await Config.GuardarTipoAsync(
+            new TipoDocumentoInput { Id = propio.Id, Codigo = "NUEVO", Nombre = "Nuevo editado", Prefijo = "nu" });
+        Assert.Equal("Nuevo editado", editado.Nombre);
+        Assert.Equal("NU", editado.Prefijo);
+    }
+
+    [Fact]
+    public async Task Tipos_PrefijoDeUnTipoInactivoCuenta_ElDeUnoEliminadoNo()
+    {
+        await SembrarConfiguracionInicialAsync();
+        Context.TiposDocumento.AddRange(
+            new TipoDocumento { Codigo = "INACTIVO", Nombre = "Inactivo", Prefijo = "INA", Activo = false },
+            new TipoDocumento { Codigo = "BORRADO", Nombre = "Borrado", Prefijo = "BOR", IsDeleted = true });
+        await Context.SaveChangesAsync();
+
+        var ex = await Assert.ThrowsAsync<DocumentoException>(() => Config.GuardarTipoAsync(
+            new TipoDocumentoInput { Codigo = "OTRO_INA", Nombre = "Otro", Prefijo = "INA" }));
+        Assert.Contains("«Inactivo»", ex.Message);
+
+        var reusa = await Config.GuardarTipoAsync(new TipoDocumentoInput { Codigo = "OTRO_BOR", Nombre = "Otro", Prefijo = "BOR" });
+        Assert.Equal("BOR", reusa.Prefijo);
+    }
+
+    [Fact]
+    public async Task Tipos_ParejaYaRepetida_NoImpideEditarOtraCosa()
+    {
+        await SembrarConfiguracionInicialAsync();
+        // Una base anterior a la regla puede traer dos tipos con el mismo prefijo.
+        var repetido = new TipoDocumento { Codigo = "RECIBO_VIEJO", Nombre = "Recibo viejo", Prefijo = "REC" };
+        Context.TiposDocumento.Add(repetido);
+        await Context.SaveChangesAsync();
+
+        var editado = await Config.GuardarTipoAsync(
+            new TipoDocumentoInput { Id = repetido.Id, Codigo = "RECIBO_VIEJO", Nombre = "Recibo anterior", Prefijo = "REC", Activo = false });
+
+        Assert.Equal("Recibo anterior", editado.Nombre);
+        Assert.False(editado.Activo);
+    }
+
     [Fact]
     public async Task Preview_ConDatosDeEjemplo_YConOperacionReal_InformaFaltantes()
     {
