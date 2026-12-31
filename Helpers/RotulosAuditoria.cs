@@ -190,11 +190,11 @@ public static class RotulosAuditoria
     /// <summary>Códigos guardados por los eventos explícitos de los módulos (de cualquier época).</summary>
     private static readonly Dictionary<string, string> Acciones = new(StringComparer.OrdinalIgnoreCase)
     {
-        ["Login"] = "Entró al sistema",
-        ["Logout"] = "Salió del sistema",
-        ["AceptarTerminos"] = "Aceptó los términos",
-        ["DesafiarTerminos"] = "Entró sin aceptar los términos",
-        ["EditarPerfil"] = "Modificó su perfil",
+        ["Login"] = "Entrar al sistema",
+        ["Logout"] = "Salir del sistema",
+        ["AceptarTerminos"] = "Aceptar los términos",
+        ["DesafiarTerminos"] = "Entrar sin aceptar los términos",
+        ["EditarPerfil"] = "Modificar su perfil",
         ["LoginFallido"] = "Contraseña incorrecta",
         ["Bloqueo"] = "Cuenta bloqueada por intentos",
         ["IngresoConBloqueoAdministrativo"] = "Intento de entrar bloqueado",

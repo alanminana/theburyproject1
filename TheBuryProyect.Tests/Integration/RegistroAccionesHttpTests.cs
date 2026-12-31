@@ -216,7 +216,7 @@ public sealed class RegistroAccionesHttpTests : IClassFixture<CustomWebApplicati
         Assert.Contains("Automático", html);
         Assert.Contains("Corregir datos", html);
         Assert.Contains("Calidad de datos", html);
-        Assert.Contains("Salió del sistema", html);
+        Assert.Contains("Salir del sistema", html);
         Assert.Contains("Usuario «usr-pestana-auditoria»", html);
         Assert.DoesNotContain($"Usuario:{userId}", html);
         Assert.DoesNotContain(">LoginFallido<", html);

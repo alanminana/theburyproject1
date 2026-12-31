@@ -13,8 +13,8 @@ public class RotulosAuditoriaTests
 {
     [Theory]
     [InlineData("LoginFallido", "Contraseña incorrecta")]
-    [InlineData("Logout", "Salió del sistema")]
-    [InlineData("Login", "Entró al sistema")]
+    [InlineData("Logout", "Salir del sistema")]
+    [InlineData("Login", "Entrar al sistema")]
     [InlineData("correct", "Corregir datos")]
     [InlineData("fijar-precio", "Fijar precio")]
     [InlineData("Crear", "Crear")]
