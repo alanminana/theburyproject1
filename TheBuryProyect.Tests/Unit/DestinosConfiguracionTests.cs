@@ -2,12 +2,14 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
 using Microsoft.AspNetCore.Mvc.Routing;
 using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.AspNetCore.Routing;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Exceptions;
+using TheBuryProject.Services.Moneda;
 
 namespace TheBuryProject.Tests.Unit;
 
@@ -138,6 +140,23 @@ public class DestinosConfiguracionTests
             ["El cliente debe tener localidad.", "No existe una plantilla activa."], [FaltaConfiguracion.PlantillaContrato])));
         Assert.Null(ConfiguracionFaltanteException.De(new ContratoVentaCreditoValidacionException(["El cliente debe tener localidad."])));
         Assert.Null(ConfiguracionFaltanteException.De(new InvalidOperationException("otra cosa")));
+
+        // Venta en dólares: sin cotización vigente falta el dólar de hoy; si la cotización solo cambió, no falta configurar nada.
+        Assert.Equal(FaltaConfiguracion.CotizacionDolar,
+            ConfiguracionFaltanteException.De(new CotizacionPactoCambiadaException("No hay una cotización del dólar vigente.", null)));
+        Assert.Null(ConfiguracionFaltanteException.De(
+            new CotizacionPactoCambiadaException("La cotización del dólar cambió.", new CotizacionPacto(1_000m, 7, "BCRA", DateTime.UtcNow))));
+    }
+
+    [Fact]
+    public void ViewData_ElRechazoQueVuelveAlFormulario_LlevaLaFalta()
+    {
+        var viewData = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary());
+        DestinosConfiguracion.Anotar(viewData, new ConfiguracionFaltanteException(FaltaConfiguracion.CotizacionDolar, "Sin dólar."));
+        Assert.Equal(FaltaConfiguracion.CotizacionDolar, DestinosConfiguracion.Leer(viewData));
+
+        DestinosConfiguracion.Anotar(viewData, new InvalidOperationException("otra cosa"));
+        Assert.Null(DestinosConfiguracion.Leer(viewData));
     }
 
     private sealed class SinGuardar : ITempDataProvider

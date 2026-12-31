@@ -3,6 +3,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Exceptions;
 
 namespace TheBuryProject.Services.Moneda
 {
@@ -10,9 +11,13 @@ namespace TheBuryProject.Services.Moneda
     public sealed record CotizacionPacto(decimal Valor, int Id, string Fuente, DateTime FechaDatoUtc);
 
     /// <summary>Se intentó operar una venta en dólares con una cotización distinta de la que se mostró (o sin cotización vigente).</summary>
-    public sealed class CotizacionPactoCambiadaException(string mensaje, CotizacionPacto? vigente) : InvalidOperationException(mensaje)
+    public sealed class CotizacionPactoCambiadaException(string mensaje, CotizacionPacto? vigente) : InvalidOperationException(mensaje),
+        IRechazoPorConfiguracion
     {
         public CotizacionPacto? Vigente { get; } = vigente;
+
+        /// <summary>B-9: sin cotización vigente, se arregla cargando el dólar de hoy; si solo cambió, no falta configurar nada.</summary>
+        public FaltaConfiguracion? Falta => Vigente is null ? FaltaConfiguracion.CotizacionDolar : null;
     }
 
     public interface ICotizacionPactoProvider

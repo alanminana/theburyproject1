@@ -123,4 +123,13 @@ public static class DestinosConfiguracion
             ? falta
             : null;
     }
+
+    /// <summary>
+    /// Lo mismo para un rechazo que vuelve a dibujar el formulario (error en ModelState, sin redirección): se guarda en ViewData de este
+    /// pedido y lo lee el aviso de errores de la vista.
+    /// </summary>
+    public static void Anotar(ViewDataDictionary viewData, Exception ex) =>
+        viewData[ClaveTempData] = Services.Exceptions.ConfiguracionFaltanteException.De(ex);
+
+    public static FaltaConfiguracion? Leer(ViewDataDictionary viewData) => viewData[ClaveTempData] as FaltaConfiguracion?;
 }

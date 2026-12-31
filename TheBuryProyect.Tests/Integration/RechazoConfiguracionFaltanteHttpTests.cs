@@ -127,6 +127,17 @@ public class RechazoConfiguracionFaltanteHttpTests : IClassFixture<CustomWebAppl
     }
 
     [Fact]
+    public async Task DolarDeHoy_ConVuelta_OfreceVolver_YSinVueltaOConOtraDireccionNo()
+    {
+        using var client = _factory.CreateAuthenticatedClient();
+        const string origen = "/Venta/Edit/7";
+        const string volver = "<a href=\"/Venta/Edit/7\" class=\"btn-erp-ghost\">";
+
+        Assert.Contains(volver, await HtmlAsync(await client.GetAsync($"/ConfiguracionMoneda?tab=hoy&returnUrl={Uri.EscapeDataString(origen)}")));
+        Assert.DoesNotContain("otro.sitio", await HtmlAsync(await client.GetAsync("/ConfiguracionMoneda?tab=hoy&returnUrl=https%3A%2F%2Fotro.sitio%2F")));
+    }
+
+    [Fact]
     public async Task DatosDeLaEmpresa_ConVuelta_OfrecenVolver_YSinVueltaNo()
     {
         using var client = _factory.CreateAuthenticatedClient();

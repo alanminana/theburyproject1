@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TheBuryProject.Filters;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Constants;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Moneda;
@@ -376,6 +377,7 @@ namespace TheBuryProject.Controllers
             catch (InvalidOperationException ex)
             {
                 TempData["Error"] = ex.Message;
+                DestinosConfiguracion.Anotar(TempData, ex);
                 return false;
             }
 

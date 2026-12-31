@@ -6319,7 +6319,7 @@ namespace TheBuryProject.Services
             if (PactoVentaUsd.MotivoMedioNoPermitido(venta.TipoPago) is { } motivo)
                 throw new InvalidOperationException(motivo);
             var cotizacion = await ProveedorPacto()!.ObtenerVigenteAsync()
-                ?? throw new InvalidOperationException(
+                ?? throw new ConfiguracionFaltanteException(FaltaConfiguracion.CotizacionDolar,
                     "No hay una cotización del dólar vigente: no se puede operar una venta en dólares. Actualizá la cotización y volvé a intentar.");
             PactoVentaUsd.FijarCotizacion(venta, cotizacion);
             return cotizacion;

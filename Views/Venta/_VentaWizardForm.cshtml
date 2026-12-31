@@ -231,6 +231,11 @@
                         <li data-campo="@error.Campo">@error.Mensaje</li>
                     }
                 </ul>
+                @* B-9: el rechazo fue por configuración faltante y el usuario puede arreglarla. *@
+                @if (DestinosConfiguracion.Leer(ViewData) is { } faltaRechazo)
+                {
+                    <p data-venta-configurar><partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(faltaRechazo)" /></p>
+                }
                 @if (esConflictoConcurrencia && esEdicion)
                 {
                     <a asp-action="Edit" asp-route-id="@Model.Id" class="btn-erp-secondary btn-erp-sm">Recargar la venta</a>

@@ -37,7 +37,11 @@
     }
     @if (TempData["Error"] is string error)
     {
-        <div class="alert alert-bad" style="margin-top:1rem" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><div>@error</div></div>
+        <div class="alert alert-bad" style="margin-top:1rem" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><div>@error
+            @if (DestinosConfiguracion.Leer(TempData, error) is { } faltaConfiguracion)
+            {
+                <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(faltaConfiguracion)" />
+            }</div></div>
     }
 
     <div class="alert alert-warn" style="margin-top:1.25rem" role="note">

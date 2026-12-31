@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 
 namespace TheBuryProject.Services.Moneda
@@ -306,7 +307,8 @@ namespace TheBuryProject.Services.Moneda
 
                 var cotizacion = cotizaciones is null ? null : await cotizaciones.ObtenerAsync(cancellationToken);
                 if (cotizacion is null || cotizacion.Estado != EstadoCotizacionDolar.Vigente || cotizacion.Compra <= 0m)
-                    throw new InvalidOperationException("No hay una cotización del dólar vigente: no se pueden recibir dólares billete.");
+                    throw new ConfiguracionFaltanteException(FaltaConfiguracion.CotizacionDolar,
+                        "No hay una cotización del dólar vigente: no se pueden recibir dólares billete.");
 
                 // El equivalente de la recepción que completa la operación incluye el vuelto: lo cubierto nunca pasa del total.
                 var recibido = Math.Min(ingreso.Monto, await RecibidoPesosAsync(m => m.VentaId == idVenta, cancellationToken));

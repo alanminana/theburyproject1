@@ -184,9 +184,11 @@ public sealed class CajaDolaresRecepcionTests : IDisposable
         var apertura = await AbrirAsync();
         var venta = await VentaCobradaAsync(apertura.Id, 150_000m);
 
-        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+        // B-9: el rechazo dice que falta el dólar de hoy (la caja lo traduce a «Configurar el dólar de hoy» para quien puede cargarlo).
+        var ex = await Assert.ThrowsAsync<TheBuryProject.Services.Exceptions.ConfiguracionFaltanteException>(() =>
             Dolares().RecibirAsync(Pedido(apertura.Id, 150m, ventaId: venta.Id), "cajero"));
         Assert.Contains("vigente", ex.Message);
+        Assert.Equal(FaltaConfiguracion.CotizacionDolar, ex.Falta);
     }
 
     [Fact]
