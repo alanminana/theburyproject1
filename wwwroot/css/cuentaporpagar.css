@@ -18,8 +18,8 @@
         display: none;
     }
 
-    .cxp-listado :where(.erp-listado__tabla:not([data-erp-tarjetas])) [data-col="numero"] .erp-listado__solo-tablet {
-        display: block;
+    .cxp-listado :where(.erp-listado__tabla:not([data-erp-tarjetas])) [data-col="numero"] .erp-listado__solo-tablet.cxp-listado__emision {
+        display: inline;
     }
 
     .cxp-listado .erp-tabla.erp-listado__tabla:where(:not([data-erp-tarjetas])) :is(thead, tbody) :is(td, th) {
