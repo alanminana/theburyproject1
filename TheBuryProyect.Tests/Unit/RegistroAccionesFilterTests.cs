@@ -39,14 +39,15 @@ public sealed class RegistroAccionesFilterTests : IDisposable
 
     private async Task<ActionExecutedContext> EjecutarAsync(
         Func<AppDbContext, Task<IActionResult>> accion, Action<ActionContext>? preparar = null,
-        IDictionary<string, object?>? argumentos = null, string controlador = "Marca", string nombre = "CreateAjax")
+        IDictionary<string, object?>? argumentos = null, string controlador = "Marca", string nombre = "CreateAjax",
+        RouteData? ruta = null)
     {
         var servicios = new ServiceCollection().AddSingleton<ISeguridadAuditoriaService>(_auditoria).BuildServiceProvider();
         var http = new DefaultHttpContext { RequestServices = servicios };
         http.Request.Method = HttpMethods.Post;
         http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Name, "cajero1")], "Prueba"));
         var descriptor = new ControllerActionDescriptor { ControllerName = controlador, ActionName = nombre };
-        var actionContext = new ActionContext(http, new RouteData(), descriptor);
+        var actionContext = new ActionContext(http, ruta ?? new RouteData(), descriptor);
         preparar?.Invoke(actionContext);
 
         var antes = new ActionExecutingContext(actionContext, [], argumentos ?? new Dictionary<string, object?>(), new object());
@@ -127,6 +128,21 @@ public sealed class RegistroAccionesFilterTests : IDisposable
             return new RedirectToActionResult("Index", null, null);
         }, argumentos: new Dictionary<string, object?> { ["modelo"] = modeloMandado }, nombre: "Create");
         Assert.Equal("Marca", Assert.Single(_auditoria.Registrados).Entidad);
+    }
+
+    [Fact]
+    public async Task ElIdDeLaDireccion_NoSeUsaSiLaAccionNoLoRecibe()
+    {
+        // POST /Marca/EditAjax/999 con un formulario que trae Id = 5: la acción solo usa el formulario y devuelve el 5.
+        var ruta = new RouteData();
+        ruta.Values["id"] = "999";
+        await EjecutarAsync(async db =>
+        {
+            await GuardarMarcaAsync(db);
+            return new JsonResult(new { success = true, id = 5 });
+        }, argumentos: new Dictionary<string, object?> { ["modelo"] = new { Id = 5 } }, nombre: "EditAjax", ruta: ruta);
+
+        Assert.Equal("Marca 5", Assert.Single(_auditoria.Registrados).Entidad);
     }
 
     [Fact]

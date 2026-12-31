@@ -25,9 +25,10 @@ namespace TheBuryProject.Filters
     /// <item>El detalle es el mensaje que vio la persona (el de éxito o, si no hubo, el aviso).</item>
     /// <item>Si el mismo módulo ya guardó su propio evento en la petición (más detallado), no agrega otro; uno de otro módulo (el
     /// documento que emite una venta) o uno que es consecuencia de la acción (liberar el crédito de una venta) no lo reemplaza.</item>
-    /// <item>El id es el que recibió la acción para elegir el registro («id» o el de la dirección); si no recibió ninguno (un alta), el
-    /// que devuelve el servidor (la ficha del mismo controlador o el «id» del JSON). El <c>Id</c> de un formulario no se usa: en un alta
-    /// lo pondría quien la manda. Un id de referencia («alertaId», «clienteId») se anota con su nombre.</item>
+    /// <item>El id es el parámetro «id» que recibió la acción para elegir el registro; si no tiene ese parámetro (un alta, o una edición
+    /// con formulario), el que devuelve el servidor (la ficha del mismo controlador o el «id» del JSON). El <c>Id</c> de un formulario y
+    /// el «id» de una dirección que la acción no usa, no: los pondría quien manda el pedido. Un id de referencia («alertaId»,
+    /// «clienteId») se anota con su nombre.</item>
     /// <item>Marcar una notificación como leída y las notas personales no se anotan.</item>
     /// <item>Guarda con su propio contexto de base: nunca confirma algo que la acción haya dejado sin guardar, y si falla no cambia
     /// la respuesta.</item>
@@ -74,7 +75,7 @@ namespace TheBuryProject.Filters
                 return;
             }
 
-            var (idPedido, referencia) = IdsDelPedido(context.ActionArguments, context.RouteData);
+            var (idPedido, referencia) = IdsDelPedido(context.ActionArguments);
             // Los mensajes que quedaron de una petición anterior (sin leer todavía) se apartan y se devuelven después: así se ve
             // solo lo que dejó esta acción, aunque repita el mismo texto.
             var anteriores = ApartarMensajes(context.Controller);
@@ -240,14 +241,12 @@ namespace TheBuryProject.Filters
             => valor.GetType().GetProperty(propiedad, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase)?.GetValue(valor);
 
         /// <summary>
-        /// Lo que recibió la acción para elegir el registro: el parámetro «id» o el «id» de la dirección; y el primer id de referencia
-        /// (un parámetro terminado en «Id»: alertaId, clienteId…), con su nombre en palabras.
+        /// Lo que recibió la acción (solo sus parámetros: lo que usa) para elegir el registro: el parámetro «id»; y el primer id de
+        /// referencia (un parámetro terminado en «Id»: alertaId, clienteId…), con su nombre en palabras.
         /// </summary>
-        private static (string? Id, (string Nombre, string Valor)? Referencia) IdsDelPedido(
-            IDictionary<string, object?> argumentos, RouteData ruta)
+        private static (string? Id, (string Nombre, string Valor)? Referencia) IdsDelPedido(IDictionary<string, object?> argumentos)
         {
-            var id = argumentos.Where(a => string.Equals(a.Key, "id", StringComparison.OrdinalIgnoreCase)).Select(a => ComoId(a.Value)).FirstOrDefault(v => v != null)
-                     ?? ComoId(ruta.Values.GetValueOrDefault("id"));
+            var id = argumentos.Where(a => string.Equals(a.Key, "id", StringComparison.OrdinalIgnoreCase)).Select(a => ComoId(a.Value)).FirstOrDefault(v => v != null);
             foreach (var (clave, valor) in argumentos)
             {
                 if (clave.Length <= 2 || !clave.EndsWith("Id", StringComparison.Ordinal) || ComoId(valor) is not { } texto)
