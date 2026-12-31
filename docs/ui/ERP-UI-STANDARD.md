@@ -126,7 +126,13 @@ contenido: ninguna se centra con un tope propio mientras la barra ocupa todo el 
   helper de servidor o de JS resuelve qué acciones/estados se muestran en ambas).
 - Nunca permitir overflow horizontal de página completa; una tabla puede tener scroll
   horizontal interno.
-- Mobile prioriza lectura, acciones claras y targets táctiles adecuados (mínimo ~40px).
+- Mobile prioriza lectura, acciones claras y targets táctiles adecuados (mínimo ~40px; con `pointer: coarse`, 44 px:
+  `--erp-control` pasa a `--erp-control-principal` y también los botones y campos chicos, 2026-12-31).
+- Una tabla pasa a tarjetas por el lugar, no solo por el ancho de la ventana: en el teléfono siempre y, en una pantalla más
+  ancha, cuando no entra en su lugar (zoom de 200 %, tableta), con `data-erp-cards` (`erp-table-cards.js`). Un listado con
+  tarjeta propia la ata a `[data-erp-tarjetas]` con `:where()`, para que sea la misma en los dos casos.
+- La barra de acción fija (`.erp-barra-accion`) nunca tapa el campo con foco: `#main-content` reserva su alto medido. Con
+  cancelar y la acción, los dos botones van en un renglón si entran.
 - CTAs repetidos entre header y barra sticky mobile no se duplican como dos autoridades:
   misma condición de permiso, mismo destino.
 
@@ -240,7 +246,11 @@ Mínimo exigible en toda pantalla:
 
 - un solo `main` por página;
 - skip link funcional al contenido principal;
-- foco visible en todo elemento interactivo;
+- foco visible en todo elemento interactivo: una sola regla de 3 px (`--erp-foco`, `--erp-foco-ancho`); un módulo no
+  declara un anillo propio más fino;
+- los errores de un formulario, juntos en el resumen común (`Shared/_ErroresFormulario` en el servidor, `erp-errores.js` en el
+  navegador): cada uno dice su campo y lleva a él, y el resumen recibe el foco, sin `role="alert"`;
+- la acción destructiva confirmada va en el par de peligro de 7:1 (`.btn-erp-danger--lleno`);
 - navegación completa por teclado (tabs, modales, paginación, filtros);
 - ARIA coherente (roles, `aria-selected`, `aria-current`, `aria-controls`, `aria-label`);
 - nombres accesibles en botones con solo ícono (`aria-label` o `title`);

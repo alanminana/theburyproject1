@@ -190,13 +190,11 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Buscar un proveedor y leer su ficha: «Buscar», Activos / Inactivos / Todos, «Ver» — `proveedores-buscar`
 - [x] Modificar un proveedor: «Más» › «Editar proveedor» → «Guardar cambios» — `proveedores-editar`
 - [ ] Desactivar un proveedor: «Ver» → «Más» de la ficha › «Desactivar proveedor» → «Sí, desactivar» — `proveedores-desactivar`
-    - Falta probada con datos: No — recorrido rehecho en la tanda 1 del rediseño de Proveedores (2026-12-31); falta el runner
     - Falta probada sin datos: No
-    - Falta pendiente: Correr el runner a 1366 y 390 con y sin datos
+    - Falta pendiente: Correr el runner sin datos
 - [ ] Reactivar un proveedor: «Inactivos» → «Ver» → «Reactivar» — `proveedores-reactivar`
-    - Falta probada con datos: No — recorrido nuevo de la tanda 1 del rediseño de Proveedores (2026-12-31); falta el runner
     - Falta probada sin datos: No
-    - Falta pendiente: Correr el runner a 1366 y 390 con y sin datos
+    - Falta pendiente: Correr el runner sin datos
 - [x] Eliminar un proveedor: «Más» › «Eliminar proveedor» (solo sin órdenes, cheques ni saldo) — `proveedores-eliminar`
 - [x] Hacer una orden de compra: «Nueva orden» → «Elegir otro proveedor», «Agregar producto», «Descuento», «Ya se la mandé al proveedor» → «Guardar orden» — `orden-de-compra`
 - [x] Buscar una orden y ver su estado: «Buscar», Todas / Por enviar / Esperando mercadería / Recibidas / Canceladas, el número — `compras-seguir`

@@ -337,3 +337,18 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
   - Otros (8): estados que se excluyen entre sí (abrir o crear caja), datos que no se cargaron a propósito (usuarios bloqueados o sin confirmar, dólar a mano, precios en dólares) y el descarte en dólares (U-R17).
 - **Pruebas.** Harness `ayuda-recorrido-tarea` (22/22, 8 nuevas), `e2e-js` completo, las clases de Ayuda (100 correctas, 2 omitidas) y `lista-de-tareas --check`.
 - **Problemas nuevos, de Mora.** U-R22: el filtro y el contador «Con acuerdo» salen siempre vacíos. U-R23: una cuota con más de 90 días de atraso genera una alerta nueva cada día. Los dos se informan y no se corrigen en esta tanda.
+
+## 2026-12-31 — Proveedores, después de las tandas 0 y 1 del rediseño
+
+- **Qué se pidió.** Adaptar la ayuda de Proveedores, Compras y Cuentas por pagar a las tandas 0 y 1 del rediseño integral (`docs/ux-ui/modulos/proveedores/plan.md`), en la misma PR que las pantallas.
+- **Guías adaptadas:**
+  - «Orden de compra»: «Recibida en parte (10 de 20)», la fecha de emisión de hoy, el producto repetido que suma a su línea con su precio, el aviso del descuento, y «Salir sin guardar» / «Seguir editando».
+  - «Recibir mercadería»: las cantidades que no valen no se corrigen solas, se avisan bajo el campo y no dejan confirmar; Esc pregunta «Cerrar sin recibir» / «Seguir recibiendo».
+  - «Registrar un pago» y «Anticipos y notas de crédito»: el aviso de lo registrado en los últimos 15 minutos, con «ver el pago» o «ver el anticipo», y el total «—» con un importe mal escrito.
+  - «Cargar un proveedor»: para dejar de usarlo, «Más» › «Desactivar proveedor» › «Sí, desactivar»; para volver, «Reactivar».
+- **Recorridos:**
+  - `proveedores-desactivar`, rehecho por la ficha.
+  - `proveedores-reactivar`, nuevo.
+  - Los dos llegan hasta el botón sin tocarlo.
+- **Resultado del runner.** Los 31 recorridos del módulo, a 1366 y a 390, sobre una copia de la base con datos (:5371): los 31 llegan al final. `proveedores-anular-anticipo` necesitó el filtro de un proveedor con anticipo (`RECORRIDOS_FILTRO`), porque los primeros cuatro de la lista no tienen. Sin datos no se corrió: la matriz lo dice.
+- **Pruebas.** `AyudaRotulosTests` y `AyudaCatalogoTests`. La prueba del permiso de editar busca el botón de la ficha por su ancla, porque el texto «Desactivar proveedor» también está en la guía de la página.

@@ -954,6 +954,15 @@ Cada tanda es una PR, con QA a 390 y 1366 de lo que cambia, más los anchos de l
 - B-6 puede ir con la tanda técnica, si la aprobás. B-8 queda como está (D9 A).
 - B-9 no se hace por ahora.
 
+### 9.1 Ejecución
+
+- **Tandas 0 y 1** (2026-12-31, rama `task/ux-proveedores`): hechas en una sola PR, porque la 1 usa las piezas de la 0 y las dos se validaron juntas en la misma instancia. Detalle y validación: historial de STATUS, «Proveedores / Rediseño integral — tandas 0 y 1».
+- **P-11:** la barra reserva su alto medido y, con cancelar y la acción, los dos botones van en un renglón si entran (a 390 entran; a 360, Pagar y Anticipar siguen en dos). Con más botones (recepción, Confirmación de Ventas) se mantiene el reparto de a 9rem.
+- **P-47, en parte:** el resumen común lo usan Cuentas por pagar, Tesorería y la orden de compra, que muestra solo el resumen del servidor. `.prov-summary` y `.prod-form__resumen` quedan para la purga. «Anular pago» todavía no lo usa: va con la tanda 5.
+- **`erp-detalle`** (de la tanda 0 de Clientes) pasa a la tanda 5, donde se rehace el detalle del comprobante.
+- **La QA de la tanda** encontró y corrigió, en las piezas compartidas, la página que se corría al seguir un enlace (`#main-content` sin `position: relative`), la tarjeta genérica con zoom en los listados y el foco bajo una barra que aparece junto con él.
+- **Las medidas de §8** (clics y pasos) se repiten en las tandas que cambian esos recorridos (3 a 7); la 0 y la 1 no los cambian.
+
 ## 10. Pruebas y QA por tanda
 
 - **Durante el desarrollo:** el build y las clases de prueba de lo tocado, filtradas por nombre. La suite completa la corre el CI.
