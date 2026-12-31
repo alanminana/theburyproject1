@@ -77,6 +77,7 @@ namespace TheBuryProject.Controllers
         private async Task<PrefijosNumeracionAdminViewModel> ConstruirModeloAsync()
         {
             var modelo = new PrefijosNumeracionAdminViewModel();
+            var rigenTipos = await _servicio.RigenTiposDeContratoYPagareAsync();
             foreach (var p in await _servicio.ListarAsync())
             {
                 modelo.Items.Add(new PrefijoNumeracionItemViewModel
@@ -87,7 +88,13 @@ namespace TheBuryProject.Controllers
                     PrefijoPorDefecto = p.PrefijoPorDefecto,
                     Ejemplo = p.Tipo.Ejemplo(p.Prefijo),
                     SufijoEjemplo = p.Tipo.Ejemplo(string.Empty),
-                    LongitudMaxima = p.Tipo.LongitudMaxima()
+                    LongitudMaxima = p.Tipo.LongitudMaxima(),
+                    LoDefineElTipo = !rigenTipos ? null : p.Tipo switch
+                    {
+                        TipoPrefijoNumeracion.ContratoCredito => "Contrato",
+                        TipoPrefijoNumeracion.Pagare => "Pagaré",
+                        _ => null
+                    }
                 });
             }
 

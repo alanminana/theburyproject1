@@ -23,5 +23,11 @@ namespace TheBuryProject.ViewModels
         public string SufijoEjemplo { get; set; } = string.Empty;
 
         public int LongitudMaxima { get; set; }
+
+        /// <summary>
+        /// El número de este documento lo da su tipo de documento (Documentos → Tipos), no este prefijo: la pantalla lo muestra
+        /// solo para leer, con el nombre del tipo.
+        /// </summary>
+        public string? LoDefineElTipo { get; set; }
     }
 }

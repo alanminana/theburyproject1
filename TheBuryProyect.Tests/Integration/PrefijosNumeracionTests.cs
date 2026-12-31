@@ -136,4 +136,15 @@ public sealed class PrefijosNumeracionTests : IDisposable
 
         Assert.Equal($"COMPRA-{DateTime.UtcNow.Year}-0001", numero);
     }
+
+    // D6: con los tipos «Contrato» y «Pagaré» los números los da cada tipo, y sus prefijos de esta pantalla no se usan.
+    [Fact]
+    public async Task RigenTiposDeContratoYPagare_SoloConLosDosTipos()
+    {
+        Assert.False(await _service.RigenTiposDeContratoYPagareAsync());
+
+        await TheBuryProject.Services.Documentos.DocumentoSeeder.EnsureAsync(_context, NullLogger.Instance);
+
+        Assert.True(await _service.RigenTiposDeContratoYPagareAsync());
+    }
 }

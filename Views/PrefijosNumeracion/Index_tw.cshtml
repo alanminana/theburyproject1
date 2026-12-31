@@ -6,6 +6,7 @@
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Prefijos;
     var puedeEditar = User.TienePermiso("configuracion", "update");
     ViewData["CfgSoloLectura"] = !puedeEditar;
+    var puedeVerTipos = User.TienePermiso("documentos", "managetypes");
 
     // Solo agrupa la presentación: los índices Items[i] que recibe el servidor no cambian.
     var grupos = new List<(string Titulo, TipoPrefijoNumeracion[] Tipos)>
@@ -45,17 +46,37 @@
                         var i = Model.Items.FindIndex(x => x.Tipo == tipo);
                         if (i < 0) { continue; }
                         var item = Model.Items[i];
+                        var delTipo = item.LoDefineElTipo is not null;
                         <div class="prefijo">
                             <input type="hidden" asp-for="Items[i].Tipo" />
                             <label for="prefijo-@i"><span class="sr-only">Prefijo de </span>@item.Nombre</label>
                             <input asp-for="Items[i].Prefijo" id="prefijo-@i" type="text" maxlength="@item.LongitudMaxima" autocomplete="off"
                                    autocapitalize="characters" spellcheck="false" pattern="\s*[A-Za-z0-9]+(-[A-Za-z0-9]+)*\s*"
-                                   placeholder="@item.PrefijoPorDefecto" class="input-erp" readonly="@(!puedeEditar)"
-                                   aria-describedby="prefijo-@i-ejemplo prefijo-@i-error" data-defecto="@item.PrefijoPorDefecto"
+                                   placeholder="@item.PrefijoPorDefecto" class="input-erp" readonly="@(!puedeEditar || delTipo)"
+                                   aria-describedby="prefijo-@i-@(delTipo ? "tipo" : "ejemplo") prefijo-@i-error" data-defecto="@item.PrefijoPorDefecto"
                                    data-cfg-prefijo data-cfg-validar
                                    data-msg-formato="Usá letras o números, con guiones solo entre medio (ej. FA-A)." />
-                            <span class="prefijo__ejemplo">Ej.: <output id="prefijo-@i-ejemplo" for="prefijo-@i" data-sufijo="@item.SufijoEjemplo">@item.Ejemplo</output></span>
-                            @if (puedeEditar)
+                            @if (delTipo)
+                            {
+                                @* El número sale de la numeración del tipo de documento: este prefijo no se usa. Sin el id «-ejemplo»: el
+                                   script de la pantalla no lo reescribe. *@
+                                <span class="prefijo__ejemplo" id="prefijo-@i-tipo">
+                                    No se usa: el número lo pone el tipo de documento «@item.LoDefineElTipo».
+                                    @if (puedeVerTipos)
+                                    {
+                                        <a asp-controller="DocumentosConfig" asp-action="Tipos" class="erp-enlace">Cambiarlo en Tipos de documento</a>
+                                    }
+                                    else
+                                    {
+                                        <span>Se cambia en Documentos › Tipos de documento.</span>
+                                    }
+                                </span>
+                            }
+                            else
+                            {
+                                <span class="prefijo__ejemplo">Ej.: <output id="prefijo-@i-ejemplo" for="prefijo-@i" data-sufijo="@item.SufijoEjemplo">@item.Ejemplo</output></span>
+                            }
+                            @if (puedeEditar && !delTipo)
                             {
                                 <button type="button" class="btn-erp-ghost btn-erp-sm" data-cfg-original="prefijo-@i" hidden>Volver al original (@item.PrefijoPorDefecto)<span class="sr-only"> en @item.Nombre</span></button>
                             }
