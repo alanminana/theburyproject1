@@ -210,10 +210,9 @@ module.exports = [
       E.check('Create responde 200 (no AccessDenied)', r.status() === 200 && /PlantillaContratoCredito\/Create/i.test(page.url()), `${r.status()} ${page.url()}`);
       await page.fill('input[name="Nombre"]', nombre); E.interacciones++;
       // El editor muestra sus cuatro secciones a la vista (sin pestañas desde 2026-12-31).
-      await page.fill('input[name="NombreVendedor"]', 'Bury Hogar QA S.R.L.');
-      await page.fill('input[name="DomicilioVendedor"]', 'Av. Sintetica 1234, CABA');
-      await page.fill('input[name="CiudadFirma"]', 'CABA');
-      await page.fill('input[name="Jurisdiccion"]', 'Tribunales de CABA');
+      // Los datos del vendedor salen de «Datos de la empresa» y se muestran de solo lectura (B-8, 2026-12-31): no se escriben acá.
+      const vendedorSoloLectura = await page.locator('input[name="NombreVendedor"]').evaluate((el) => el.readOnly).catch(() => false);
+      E.check('los datos del vendedor son de solo lectura', vendedorSoloLectura);
       await page.fill('textarea[name="TextoContrato"]', 'Contrato D-05 entre {{COMPRADOR_NOMBRE}} y el vendedor. Productos: {{PRODUCTOS_DETALLE}}. Saldo: {{SALDO_FINANCIADO}}. Plan: {{PLAN_CUOTAS}}.');
       const cuenta = async () => ((await page.inputValue('textarea[name="TextoContrato"]')).match(/\{\{COMPRADOR_NOMBRE\}\}/g) || []).length;
       const antes = await cuenta();

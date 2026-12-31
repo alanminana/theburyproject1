@@ -120,15 +120,22 @@ public class MoraYPlanesCamposValidacionTests
         InteresMoraDiarioPorcentaje = 0.5m, TextoContrato = "x", TextoPagare = "y", VigenteDesde = desde, VigenteHasta = hasta, CuitVendedor = cuit,
     };
 
+    /// <summary>
+    /// B-8: los datos del vendedor no se escriben en la plantilla (salen de «Datos de la empresa», que los valida al guardarlos), así que
+    /// el formulario no los valida: un dato viejo o incompleto de la empresa no puede trabar el guardado de la plantilla.
+    /// </summary>
     [Theory]
-    [InlineData("20-37898524-3", false)]
-    [InlineData("20378985243", false)]
-    [InlineData("123", true)]
-    [InlineData("20-1234-5", true)]
-    public void Plantilla_CuitDelVendedor_Forma(string cuit, bool invalido)
+    [InlineData("123", "DNI", "123456")]          // CUIT y DNI sin la forma
+    [InlineData("20-1234-5", "XYZ", "123")]       // tipo fuera de la lista
+    [InlineData(null, "CUIT", "20123456780")]     // dígito verificador incorrecto
+    public void Plantilla_DatosDelVendedor_NoSeValidanEnElFormulario(string? cuit, string tipo, string numero)
     {
-        var vm = Plantilla(new DateTime(2025, 1, 1), null, cuit);
-        Assert.Equal(invalido, Falla(vm, nameof(vm.CuitVendedor)));
+        var vm = Plantilla(new DateTime(2026, 1, 1), null, cuit);
+        (vm.NombreVendedor, vm.DomicilioVendedor, vm.CiudadFirma, vm.Jurisdiccion) = ("", "", "", "");
+        (vm.TipoDocumentoVendedor, vm.DniVendedor) = (tipo, numero);
+
+        foreach (var campo in PlantillaContratoCreditoViewModel.CamposDelVendedor)
+            Assert.False(Falla(vm, campo), campo);
     }
 
     [Fact]
@@ -144,23 +151,6 @@ public class MoraYPlanesCamposValidacionTests
         var vm = Plantilla(new DateTime(2026, 1, 1), new DateTime(2026, 12, 31));
         Assert.False(Falla(vm, nameof(vm.VigenteHasta)));
         Assert.False(Falla(vm, nameof(vm.VigenteDesde)));
-    }
-
-    [Theory]
-    [InlineData(null, "37898524", false)]
-    [InlineData("DNI", "37.898.524", false)]   // los puntos se quitan al guardar (TiposDocumentoIdentidad.Normalizar)
-    [InlineData("DNI", "123456", true)]        // DNI: 7 u 8 números
-    [InlineData("LE", "5234567", false)]
-    [InlineData("PASAPORTE", "aaa123456", false)]
-    [InlineData("PASAPORTE", "A1", true)]      // pasaporte: de 3 a 20 letras o números
-    [InlineData("CUIT", "20123456780", true)]  // dígito verificador incorrecto
-    [InlineData("XYZ", "123", true)]           // tipo fuera de la lista
-    public void Plantilla_DocumentoDelVendedor_SeValidaSegunSuTipo(string? tipo, string numero, bool invalido)
-    {
-        var vm = Plantilla(new DateTime(2026, 1, 1), null);
-        vm.TipoDocumentoVendedor = tipo;
-        vm.DniVendedor = numero;
-        Assert.Equal(invalido, Falla(vm, nameof(vm.DniVendedor)));
     }
 
     // ---- Configuración de mora ----

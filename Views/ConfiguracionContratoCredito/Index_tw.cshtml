@@ -14,6 +14,11 @@
     ViewData["CfgSoloLectura"] = !puedeEditar;
     var rechazado = !ViewData.ModelState.IsValid;
     var verEmpresa = User.TienePermiso("documentos", "managetemplates");
+    var sinEmpresa = ViewData["SinDatosDeEmpresa"] is true;
+    // Solo lectura: el tipo se muestra con su nombre (no hay select de solo lectura); vacío si no hay número.
+    var tipoVendedor = string.IsNullOrWhiteSpace(Model.DniVendedor)
+        ? string.Empty
+        : TiposDocumentoIdentidad.BuscarODni(Model.TipoDocumentoVendedor)?.Nombre ?? Model.TipoDocumentoVendedor;
 }
 
 @section Styles {
@@ -105,65 +110,70 @@
 
         <section class="erp-seccion" data-ayuda-ancla="configuracion-contrato-vendedor" aria-labelledby="cc-vendedor">
             <h2 class="erp-seccion__titulo" id="cc-vendedor">Datos del vendedor</h2>
-            <div class="alert-erp alert-erp-info">
-                <span class="material-symbols-outlined" aria-hidden="true">sync</span>
-                <p>
-                    Son los mismos datos de
-                    @if (verEmpresa)
-                    {
-                        <a class="erp-enlace" asp-controller="DocumentosConfig" asp-action="Empresa">Datos de la empresa</a>
-                    }
-                    else
-                    {
-                        <span>Datos de la empresa</span>
-                    }
-                    (en Documentos).
-                    @if (puedeEditar)
-                    {
-                        <text>Si esta es la plantilla en uso, al guardarla también cambian allá. Y si los cambiás allá, cambian en todas las plantillas activas.</text>
-                    }
-                    else
-                    {
-                        <text>Si se cambian allá, cambian en todas las plantillas activas.</text>
-                    }
-                </p>
-            </div>
+            @* Solo lectura para todos: al guardar se copian los de Datos de la empresa, no los del envío. El enlace a Datos de la empresa,
+               solo con el permiso de esa pantalla. *@
+            @if (sinEmpresa)
+            {
+                <div class="alert-erp alert-erp-warning">
+                    <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                    <p>
+                        Todavía no están cargados los datos de la empresa: sin ellos no se puede guardar la plantilla.
+                        @if (verEmpresa)
+                        {
+                            <a class="erp-enlace" asp-controller="DocumentosConfig" asp-action="Empresa">Cargarlos en Datos de la empresa</a>
+                        }
+                        else
+                        {
+                            <text>Los carga quien tenga permiso para administrar los documentos.</text>
+                        }
+                    </p>
+                </div>
+            }
+            else
+            {
+                <div class="alert-erp alert-erp-info">
+                    <span class="material-symbols-outlined" aria-hidden="true">info</span>
+                    <p>
+                        Salen de Datos de la empresa y acá no se cambian.
+                        @if (verEmpresa)
+                        {
+                            <a class="erp-enlace" asp-controller="DocumentosConfig" asp-action="Empresa">Cambiarlos en Datos de la empresa</a>
+                        }
+                        else
+                        {
+                            <text>Los cambia quien tenga permiso para administrar los documentos.</text>
+                        }
+                    </p>
+                </div>
+            }
             <div class="erp-campos">
                 <div class="erp-campo erp-campo--ancho">
                     <label asp-for="NombreVendedor"></label>
-                    <input asp-for="NombreVendedor" aria-required="true" aria-describedby="NombreVendedor-error" readonly="@(!puedeEditar)" class="input-erp" />
-                    <span asp-validation-for="NombreVendedor" class="erp-campo__error" id="NombreVendedor-error"></span>
+                    <input asp-for="NombreVendedor" readonly class="input-erp" />
                 </div>
                 <div class="erp-campo erp-campo--ancho">
                     <label asp-for="DomicilioVendedor"></label>
-                    <input asp-for="DomicilioVendedor" aria-required="true" aria-describedby="DomicilioVendedor-error" readonly="@(!puedeEditar)" class="input-erp" />
-                    <span asp-validation-for="DomicilioVendedor" class="erp-campo__error" id="DomicilioVendedor-error"></span>
+                    <input asp-for="DomicilioVendedor" readonly class="input-erp" />
                 </div>
                 <div class="erp-campo">
                     <label asp-for="TipoDocumentoVendedor"></label>
-                    <select asp-for="TipoDocumentoVendedor" disabled="@(!puedeEditar)" class="select-erp">
-                        <partial name="_TipoDocumentoOpciones" model="new TipoDocumentoOpcionesViewModel(Model.TipoDocumentoVendedor)" />
-                    </select>
+                    <input id="TipoDocumentoVendedor" type="text" value="@tipoVendedor" readonly class="input-erp" />
                 </div>
                 <div class="erp-campo">
                     <label asp-for="DniVendedor"></label>
-                    <input data-rule="documento" data-tipo="#TipoDocumentoVendedor" asp-for="DniVendedor" aria-describedby="DniVendedor-error" readonly="@(!puedeEditar)" class="input-erp pl-mono" />
-                    <span asp-validation-for="DniVendedor" class="erp-campo__error" id="DniVendedor-error"></span>
+                    <input asp-for="DniVendedor" readonly class="input-erp pl-mono" />
                 </div>
                 <div class="erp-campo">
                     <label asp-for="CuitVendedor"></label>
-                    <input asp-for="CuitVendedor" aria-describedby="CuitVendedor-error" readonly="@(!puedeEditar)" class="input-erp pl-mono" />
-                    <span asp-validation-for="CuitVendedor" class="erp-campo__error" id="CuitVendedor-error"></span>
+                    <input asp-for="CuitVendedor" readonly class="input-erp pl-mono" />
                 </div>
                 <div class="erp-campo">
                     <label asp-for="CiudadFirma"></label>
-                    <input asp-for="CiudadFirma" aria-required="true" aria-describedby="CiudadFirma-error" readonly="@(!puedeEditar)" class="input-erp" />
-                    <span asp-validation-for="CiudadFirma" class="erp-campo__error" id="CiudadFirma-error"></span>
+                    <input asp-for="CiudadFirma" readonly class="input-erp" />
                 </div>
                 <div class="erp-campo">
                     <label asp-for="Jurisdiccion"></label>
-                    <input asp-for="Jurisdiccion" aria-required="true" aria-describedby="Jurisdiccion-error" readonly="@(!puedeEditar)" class="input-erp" />
-                    <span asp-validation-for="Jurisdiccion" class="erp-campo__error" id="Jurisdiccion-error"></span>
+                    <input asp-for="Jurisdiccion" readonly class="input-erp" />
                 </div>
             </div>
         </section>

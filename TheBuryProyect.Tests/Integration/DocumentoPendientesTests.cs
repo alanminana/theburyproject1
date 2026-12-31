@@ -5,6 +5,7 @@ using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
 using TheBuryProject.Services.Documentos;
 using TheBuryProject.Services.Interfaces;
+using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -94,21 +95,105 @@ public class DocumentoEmpresaTests : DocumentoTestBase
         Assert.Contains(Auditoria.Eventos, e => e.Accion == "modificar-empresa");
     }
 
+    private PlantillaContratoCreditoService Plantillas() => new(Context, NullLogger<PlantillaContratoCreditoService>.Instance);
+
+    /// <summary>B-8: el vendedor tiene una sola fuente. Lo que llegue en el formulario de la plantilla no cambia la empresa ni se guarda.</summary>
     [Fact]
-    public async Task ElEditorDeContratoAnterior_ActualizaLaEmpresa()
+    public async Task ElEditorDeContrato_NoCambiaLaEmpresa_YLaPlantillaTomaSusDatos()
     {
         await SembrarConfiguracionInicialAsync();
-        var servicio = new PlantillaContratoCreditoService(Context, NullLogger<PlantillaContratoCreditoService>.Instance);
-        var modelo = await servicio.ObtenerParaEdicionAsync();
-        modelo.NombreVendedor = "Desde el editor legado";
-        modelo.CiudadFirma = "Mendoza";
+        var modelo = await Plantillas().ObtenerParaEdicionAsync();
+        (modelo.NombreVendedor, modelo.DomicilioVendedor, modelo.CiudadFirma, modelo.Jurisdiccion) = ("Desde el editor", "Otra calle", "Mendoza", "Mendoza");
+        (modelo.CuitVendedor, modelo.DniVendedor, modelo.TipoDocumentoVendedor) = ("20-1", "123", "PASAPORTE"); // ni siquiera válidos
 
-        await servicio.GuardarAsync(modelo);
+        var guardada = await Plantillas().GuardarAsync(modelo);
 
         Context.ChangeTracker.Clear();
-        var empresa = await Context.EmpresasConfiguracion.AsNoTracking().FirstAsync();
-        Assert.Equal("Desde el editor legado", empresa.Nombre);
-        Assert.Equal("Mendoza", empresa.Ciudad);
+        var empresa = await Context.EmpresasConfiguracion.AsNoTracking().SingleAsync();
+        Assert.Equal(("The Bury SA", "Av. Siempre Viva 742", "30-12345678-9", "Rosario", "Santa Fe"),
+            (empresa.Nombre, empresa.Domicilio, empresa.Cuit, empresa.Ciudad, empresa.Jurisdiccion));
+        var plantilla = await Context.PlantillasContratoCredito.AsNoTracking().SingleAsync(p => p.Id == guardada.Id);
+        Assert.Equal((empresa.Nombre, empresa.Domicilio, empresa.Cuit, empresa.Dni, empresa.TipoDocumento, empresa.Ciudad, empresa.Jurisdiccion),
+            (plantilla.NombreVendedor, plantilla.DomicilioVendedor, plantilla.CuitVendedor, plantilla.DniVendedor, plantilla.TipoDocumentoVendedor,
+                plantilla.CiudadFirma, plantilla.Jurisdiccion));
+        Assert.Equal("The Bury SA", guardada.NombreVendedor);
+    }
+
+    [Fact]
+    public async Task CrearOActivarUnaPlantilla_CopiaElVendedorDeLaEmpresa()
+    {
+        await SembrarConfiguracionInicialAsync();
+        var input = EmpresaValida();
+        (input.TipoDocumento, input.Dni) = ("PASAPORTE", "AAA123456");
+        await Config.GuardarEmpresaAsync(input);
+
+        var nueva = await Plantillas().GuardarEnListadoAsync(new()
+        {
+            Nombre = "Inactiva", Activa = false, NombreVendedor = "Lo del formulario", DomicilioVendedor = "x", CiudadFirma = "x", Jurisdiccion = "x",
+            TextoContrato = "CONTRATO", TextoPagare = "PAGARE", VigenteDesde = DateTime.UtcNow.Date.AddDays(-1)
+        });
+        Context.ChangeTracker.Clear();
+        var creada = await Context.PlantillasContratoCredito.AsNoTracking().SingleAsync(p => p.Id == nueva.Id);
+        Assert.Equal(("Empresa Nueva SA", "Calle Nueva 1", "PASAPORTE", "AAA123456"),
+            (creada.NombreVendedor, creada.DomicilioVendedor, creada.TipoDocumentoVendedor, creada.DniVendedor));
+
+        // La empresa cambia después: «Datos de la empresa» solo actualiza las activas, así que esta se queda con lo anterior hasta activarla.
+        input.Nombre = "Empresa Renombrada SA";
+        await Config.GuardarEmpresaAsync(input);
+        Context.ChangeTracker.Clear();
+        Assert.Equal("Empresa Nueva SA", (await Context.PlantillasContratoCredito.AsNoTracking().SingleAsync(p => p.Id == nueva.Id)).NombreVendedor);
+
+        Assert.True((await Plantillas().CambiarActivaAsync(nueva.Id))!.Activa);
+
+        Context.ChangeTracker.Clear();
+        Assert.Equal("Empresa Renombrada SA", (await Context.PlantillasContratoCredito.AsNoTracking().SingleAsync(p => p.Id == nueva.Id)).NombreVendedor);
+        Assert.Equal("Empresa Renombrada SA", (await Context.EmpresasConfiguracion.AsNoTracking().SingleAsync()).Nombre);
+    }
+
+    [Fact]
+    public async Task AplicarAlImpreso_LaPlantillaEnUsoTomaLosDatosDeLaEmpresa_NuncaAlReves()
+    {
+        await SembrarConfiguracionInicialAsync();
+        // Una empresa que quedó distinta de la plantilla en uso (datos anteriores a la fuente única).
+        await Context.EmpresasConfiguracion.ExecuteUpdateAsync(s => s.SetProperty(e => e.Nombre, "Empresa Corregida SA"));
+        Assert.Equal(ImpresoPlantillaContrato.Difiere, (await Plantillas().ObtenerListadoAsync()).Impreso);
+
+        Assert.Equal("Plantilla base", await Plantillas().AplicarAlImpresoAsync());
+
+        Context.ChangeTracker.Clear();
+        Assert.Equal("Empresa Corregida SA", (await Context.EmpresasConfiguracion.AsNoTracking().SingleAsync()).Nombre);
+        Assert.Equal("Empresa Corregida SA", (await Context.PlantillasContratoCredito.AsNoTracking().SingleAsync()).NombreVendedor);
+        Assert.Equal(ImpresoPlantillaContrato.Coincide, (await Plantillas().ObtenerListadoAsync()).Impreso);
+    }
+
+    [Fact]
+    public async Task SinDatosDeLaEmpresa_LaPlantillaNoSeGuardaNiSeActiva_YDiceDondeCargarlos()
+    {
+        await SembrarConfiguracionInicialAsync();
+        await Context.EmpresasConfiguracion.ExecuteDeleteAsync();
+        var enUso = await Plantillas().ObtenerParaEdicionAsync();
+        var cantidad = await Context.PlantillasContratoCredito.CountAsync();
+
+        var alGuardar = await Assert.ThrowsAsync<DocumentoException>(() => Plantillas().GuardarEnListadoAsync(new()
+        {
+            Nombre = "Sin empresa", Activa = true, NombreVendedor = "Lo del formulario", DomicilioVendedor = "x", CiudadFirma = "x", Jurisdiccion = "x",
+            TextoContrato = "CONTRATO", TextoPagare = "PAGARE", VigenteDesde = DateTime.UtcNow.Date.AddDays(-1)
+        }));
+        Assert.Equal(PlantillaContratoCreditoService.MensajeSinDatosDeEmpresa, alGuardar.Message);
+        Assert.Contains("Configuración › Datos y documentos › Datos de la empresa", alGuardar.Message);
+        await Assert.ThrowsAsync<DocumentoException>(() => Plantillas().GuardarAsync(enUso));
+
+        // Desactivar no necesita los datos de la empresa; volver a activarla, sí.
+        Assert.False((await Plantillas().CambiarActivaAsync(enUso.Id))!.Activa);
+        await Assert.ThrowsAsync<DocumentoException>(() => Plantillas().CambiarActivaAsync(enUso.Id));
+
+        Context.ChangeTracker.Clear();
+        Assert.Equal(cantidad, await Context.PlantillasContratoCredito.CountAsync());
+        Assert.False((await Context.PlantillasContratoCredito.AsNoTracking().SingleAsync()).Activa);
+        Assert.Empty(await Context.EmpresasConfiguracion.ToListAsync()); // nada la crea desde la plantilla
+        var formulario = new PlantillaContratoCreditoViewModel { NombreVendedor = "x" };
+        Assert.False(await Plantillas().CompletarVendedorDesdeEmpresaAsync(formulario));
+        Assert.Equal(string.Empty, formulario.NombreVendedor);
     }
 
     [Theory]

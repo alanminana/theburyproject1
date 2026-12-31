@@ -6,9 +6,14 @@
 @{
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = Model.EsNueva ? "Nueva plantilla de contrato" : "Editar plantilla de contrato";
-    ViewData["CfgSubtitulo"] = "Definí la vigencia, los datos del vendedor que quedan fijos en cada contrato, y el texto del contrato y del pagaré.";
+    ViewData["CfgSubtitulo"] = "Definí la vigencia y el texto del contrato y del pagaré. Los datos del vendedor salen de Datos de la empresa.";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Credito;
     var verEmpresa = User.TienePermiso("documentos", "managetemplates");
+    var sinEmpresa = ViewData["SinDatosDeEmpresa"] is true;
+    // Solo lectura: el tipo se muestra con su nombre (no hay select de solo lectura); vacío si no hay número.
+    var tipoVendedor = string.IsNullOrWhiteSpace(Model.DniVendedor)
+        ? string.Empty
+        : TiposDocumentoIdentidad.BuscarODni(Model.TipoDocumentoVendedor)?.Nombre ?? Model.TipoDocumentoVendedor;
 
     // Las mismas variables que la plantilla en uso, con el ejemplo de la vista previa.
     var grupos = VariablesContratoCredito.Grupos;
@@ -78,58 +83,70 @@
                 <section class="erp-seccion" id="pl-panel-vendedor" aria-labelledby="pl-tab-vendedor">
                     <h2 class="erp-seccion__titulo" id="pl-tab-vendedor">Datos del vendedor</h2>
                     <p class="cfg-intro">Quedan escritos de forma fija en cada contrato generado con esta plantilla.</p>
-                    <div class="alert-erp alert-erp-info">
-                        <span class="material-symbols-outlined" aria-hidden="true">sync</span>
-                        <p>
-                            Son los mismos datos de
-                            @if (verEmpresa)
-                            {
-                                <a class="erp-enlace" asp-controller="DocumentosConfig" asp-action="Empresa">Datos de la empresa</a>
-                            }
-                            else
-                            {
-                                <span>Datos de la empresa</span>
-                            }
-                            (en Documentos). Si esta es la plantilla en uso, al guardarla también cambian allá. Y si los cambiás allá, cambian en todas las plantillas activas.
-                            La vista previa usa estos datos.
-                        </p>
-                    </div>
+                    @* Solo lectura: al guardar se copian los de Datos de la empresa, no los del envío. Los ids los lee la vista previa
+                       (plantillas-contrato.js). El enlace a Datos de la empresa, solo con el permiso de esa pantalla. *@
+                    @if (sinEmpresa)
+                    {
+                        <div class="alert-erp alert-erp-warning">
+                            <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                            <p>
+                                Todavía no están cargados los datos de la empresa: sin ellos no se puede guardar la plantilla.
+                                @if (verEmpresa)
+                                {
+                                    <a class="erp-enlace" asp-controller="DocumentosConfig" asp-action="Empresa">Cargarlos en Datos de la empresa</a>
+                                }
+                                else
+                                {
+                                    <text>Los carga quien tenga permiso para administrar los documentos.</text>
+                                }
+                            </p>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="alert-erp alert-erp-info">
+                            <span class="material-symbols-outlined" aria-hidden="true">info</span>
+                            <p>
+                                Salen de Datos de la empresa y acá no se cambian. La vista previa usa estos datos.
+                                @if (verEmpresa)
+                                {
+                                    <a class="erp-enlace" asp-controller="DocumentosConfig" asp-action="Empresa">Cambiarlos en Datos de la empresa</a>
+                                }
+                                else
+                                {
+                                    <text>Los cambia quien tenga permiso para administrar los documentos.</text>
+                                }
+                            </p>
+                        </div>
+                    }
                     <div class="erp-campos">
                         <div class="erp-campo erp-campo--ancho">
-                            <label asp-for="NombreVendedor">Nombre / Razón social <span class="pl-req" aria-hidden="true">*</span></label>
-                            <input asp-for="NombreVendedor" aria-describedby="NombreVendedor-error" aria-required="true" class="input-erp" placeholder="Bury Hogar S.R.L." />
-                            <span asp-validation-for="NombreVendedor" class="erp-campo__error" id="NombreVendedor-error"></span>
+                            <label asp-for="NombreVendedor">Nombre / Razón social</label>
+                            <input asp-for="NombreVendedor" readonly class="input-erp" />
                         </div>
                         <div class="erp-campo erp-campo--ancho">
-                            <label asp-for="DomicilioVendedor">Domicilio <span class="pl-req" aria-hidden="true">*</span></label>
-                            <input asp-for="DomicilioVendedor" aria-describedby="DomicilioVendedor-error" aria-required="true" class="input-erp" placeholder="Av. Belgrano 1234, San Salvador de Jujuy" />
-                            <span asp-validation-for="DomicilioVendedor" class="erp-campo__error" id="DomicilioVendedor-error"></span>
+                            <label asp-for="DomicilioVendedor">Domicilio</label>
+                            <input asp-for="DomicilioVendedor" readonly class="input-erp" />
                         </div>
                         <div class="erp-campo">
                             <label asp-for="TipoDocumentoVendedor">Tipo de documento</label>
-                            <select asp-for="TipoDocumentoVendedor" class="select-erp">
-                                <partial name="_TipoDocumentoOpciones" model="new TipoDocumentoOpcionesViewModel(Model.TipoDocumentoVendedor)" />
-                            </select>
+                            <input id="TipoDocumentoVendedor" type="text" value="@tipoVendedor" readonly class="input-erp" />
                         </div>
                         <div class="erp-campo">
                             <label asp-for="DniVendedor">Número de documento</label>
-                            <input data-rule="documento" data-tipo="#TipoDocumentoVendedor" asp-for="DniVendedor" aria-describedby="DniVendedor-error" class="input-erp pl-mono" placeholder="Ej. @(TiposDocumentoIdentidad.BuscarODni(Model.TipoDocumentoVendedor)?.Ejemplo ?? "30123456")" />
-                            <span asp-validation-for="DniVendedor" class="erp-campo__error" id="DniVendedor-error"></span>
+                            <input asp-for="DniVendedor" readonly class="input-erp pl-mono" />
                         </div>
                         <div class="erp-campo">
                             <label asp-for="CuitVendedor">CUIT</label>
-                            <input asp-for="CuitVendedor" aria-describedby="CuitVendedor-error" class="input-erp pl-mono" placeholder="30-00000000-0" />
-                            <span asp-validation-for="CuitVendedor" class="erp-campo__error" id="CuitVendedor-error"></span>
+                            <input asp-for="CuitVendedor" readonly class="input-erp pl-mono" />
                         </div>
                         <div class="erp-campo">
-                            <label asp-for="CiudadFirma">Ciudad de firma <span class="pl-req" aria-hidden="true">*</span></label>
-                            <input asp-for="CiudadFirma" aria-describedby="CiudadFirma-error" aria-required="true" class="input-erp" placeholder="San Salvador de Jujuy" />
-                            <span asp-validation-for="CiudadFirma" class="erp-campo__error" id="CiudadFirma-error"></span>
+                            <label asp-for="CiudadFirma">Ciudad de firma</label>
+                            <input asp-for="CiudadFirma" readonly class="input-erp" />
                         </div>
                         <div class="erp-campo">
-                            <label asp-for="Jurisdiccion">Jurisdicción <span class="pl-req" aria-hidden="true">*</span></label>
-                            <input asp-for="Jurisdiccion" aria-describedby="Jurisdiccion-error" aria-required="true" class="input-erp" placeholder="Tribunales de Jujuy" />
-                            <span asp-validation-for="Jurisdiccion" class="erp-campo__error" id="Jurisdiccion-error"></span>
+                            <label asp-for="Jurisdiccion">Jurisdicción</label>
+                            <input asp-for="Jurisdiccion" readonly class="input-erp" />
                         </div>
                     </div>
                 </section>
