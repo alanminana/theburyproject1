@@ -160,6 +160,10 @@ namespace TheBuryProject.Areas.Identity.Pages.Account
 
                 await _terminosCondicionesService.RegistrarAceptacionAsync(user.Id, user.UserName, Input.NombreCompleto);
                 _logger.LogInformation("Términos y condiciones aceptados por {UserName}", user.UserName);
+                // Las páginas de Identity no pasan por el registro automático de acciones (es de controladores).
+                if (_auditoria != null)
+                    await _auditoria.RegistrarEventoDeAsync(user.Id, user.UserName ?? user.Id, "Seguridad", "AceptarTerminos",
+                        $"Usuario:{user.Id}", "Aceptó los términos y condiciones.");
 
                 return LocalRedirect(returnUrl);
             }
@@ -202,6 +206,12 @@ namespace TheBuryProject.Areas.Identity.Pages.Account
                             // El registro de último acceso nunca debe impedir el ingreso.
                             _logger.LogWarning(ex, "No se pudo registrar el último acceso de {UserId}", user.Id);
                         }
+
+                        // La entrada queda en la auditoría a nombre de quien entró (la salida ya quedaba). Nunca impide el ingreso:
+                        // el servicio no lanza.
+                        if (_auditoria != null)
+                            await _auditoria.RegistrarEventoDeAsync(user.Id, user.UserName ?? user.Id, "Seguridad", "Login",
+                                $"Usuario:{user.Id}", "Entró con su usuario y contraseña.");
                     }
 
                     if (user != null && !await _terminosCondicionesService.UsuarioAceptoVersionActualAsync(user.Id))
@@ -306,6 +316,9 @@ namespace TheBuryProject.Areas.Identity.Pages.Account
             }
 
             _logger.LogInformation("Usuario {UserName} desafió a los dioses", user.UserName);
+            if (_auditoria != null)
+                await _auditoria.RegistrarEventoDeAsync(user.Id, user.UserName ?? user.Id, "Seguridad", "DesafiarTerminos",
+                    $"Usuario:{user.Id}", "Siguió sin aceptar los términos y condiciones.");
             return LocalRedirect(returnUrl);
         }
 
