@@ -7,7 +7,9 @@
    NO decide nada: las reglas (no sobreimputar, suma = monto, saldos) las valida y aplica el servidor.
    El anti doble envío lo pone el formulario con data-prevent-double-submit (shared-ui.js); el resumen de errores antes de
    enviar, cuenta-por-pagar-errores.js (evento cxp:validar).
-   También alterna el bloque del cheque emitido ([data-cxp-cheque], pago y anticipo): solo se ve con el medio que nombra. */
+   También alterna el bloque del cheque emitido ([data-cxp-cheque], pago y anticipo): solo se ve con el medio que nombra.
+   P-17: con un importe ambiguo («18.150») o mal escrito que todavía no se corrigió, el total muestra «—» y no un número falso
+   (lo sabe input-rules.js: window.montoSinCorregir). Se recalcula al escribir, al cambiar y al salir de un campo. */
 (function () {
     'use strict';
 
@@ -19,6 +21,11 @@
     function centavos(valor) { return Math.round(valor * 100); }
 
     function filaDe(el) { return el.closest('[data-cxp-fila]') || el.parentElement; }
+
+    // Sin input-rules.js (harness) ningún importe queda pendiente de corregir.
+    function sinCorregir(campo) {
+        return typeof window.montoSinCorregir === 'function' && !!window.montoSinCorregir(campo);
+    }
 
     function iniciar(form) {
         var campos = Array.prototype.slice.call(form.querySelectorAll('[data-cxp-imputar]'));
@@ -72,6 +79,11 @@
             marcar('exceso');
         }
 
+        // El resumen es una región viva: solo se escribe si el texto cambia, así recalcular al salir de un campo no lo repite.
+        function poner(el, texto) {
+            if (el.textContent !== texto) el.textContent = texto;
+        }
+
         // Refuerzo visual del texto (nunca lo reemplaza): ámbar si sobra.
         function marcar(tono) {
             detalle.classList.toggle('text-amber-300', tono === 'exceso');
@@ -86,26 +98,34 @@
             var casilla = casillaDe(campo);
             if (!casilla) return;
             var saldo = centavos(numero(casilla.getAttribute('data-cxp-pagar-saldo')));
-            casilla.checked = saldo > 0 && centavos(numero(campo.value)) === saldo;
+            casilla.checked = saldo > 0 && !sinCorregir(campo) && centavos(numero(campo.value)) === saldo;
         }
 
         function actualizar() {
+            if (campos.some(sinCorregir)) {
+                // El navegador lee «18.150» como 18,15: ese total sería falso. El envío lo frena input-rules.js.
+                poner(total, '—');
+                if (montoPago) montoPago.value = '';
+                marcar('');
+                poner(detalle, 'Hay un importe que no se entiende: corregilo para ver el total.');
+                return;
+            }
             var suma = sumaImputada();
-            total.textContent = TheBury.formatCurrency(suma / 100);
+            poner(total, TheBury.formatCurrency(suma / 100));
 
             if (montoPago) {
                 // El importe del pago es la suma: el servidor sigue exigiendo que coincidan.
                 montoPago.value = suma > 0 ? (suma / 100).toFixed(2) : '';
                 var pagadas = campos.filter(function (c) { return centavos(numero(c.value)) > 0; }).length;
-                detalle.textContent = suma <= 0
+                poner(detalle, suma <= 0
                     ? 'Marcá «Pagar el saldo» o escribí cuánto le pagás a cada factura.'
-                    : 'Pagás ' + pagadas + (pagadas === 1 ? ' factura.' : ' facturas.');
+                    : 'Pagás ' + pagadas + (pagadas === 1 ? ' factura.' : ' facturas.'));
             } else if (limite) {
                 var tope = centavos(numero(limite.getAttribute('data-cxp-limite')));
                 marcar(suma > tope ? 'exceso' : '');
-                detalle.textContent = suma > tope
+                poner(detalle, suma > tope
                     ? 'Supera en ' + TheBury.formatCurrency((suma - tope) / 100) + (anticipo ? ' el saldo a favor del anticipo.' : ' el saldo de la nota de crédito.')
-                    : 'Queda sin aplicar ' + TheBury.formatCurrency((tope - suma) / 100) + (anticipo ? ' del anticipo.' : ' de la nota de crédito.');
+                    : 'Queda sin aplicar ' + TheBury.formatCurrency((tope - suma) / 100) + (anticipo ? ' del anticipo.' : ' de la nota de crédito.'));
             }
         }
 
@@ -121,6 +141,14 @@
             quitarAviso();
             actualizar();
         });
+        // input-rules.js también decide al salir del campo y al cambiar el valor por programa si un importe quedó sin corregir.
+        function alSalirOCambiar(e) {
+            if (!e.target || !e.target.matches || !e.target.matches('[data-cxp-imputar]')) return;
+            sincronizarCasilla(e.target);
+            actualizar();
+        }
+        form.addEventListener('change', alSalirOCambiar);
+        form.addEventListener('focusout', alSalirOCambiar);
         form.addEventListener('click', function (e) {
             var boton = e.target.closest('[data-cxp-saldo]');
             if (!boton || !form.contains(boton)) return;

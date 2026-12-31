@@ -2,7 +2,9 @@
 @* Facturas con saldo y cuánto se le aplica a cada una (H-22: la misma tabla en «Registrar pago», «Aplicar anticipo» y «Aplicar
    nota de crédito»). En el pago, «Pagar el saldo» pone el saldo completo; al aplicar un saldo a favor, «Completar» pone lo
    disponible. Lo calcula cuenta-por-pagar-imputacion.js y el servidor valida todo (que ninguna fila supere su saldo y la suma).
-   Si el envío falló, se conservan los importes cargados (las filas se reenvían en el mismo orden que las pendientes). *@
+   Si el envío falló, se conservan los importes cargados (las filas se reenvían en el mismo orden que las pendientes).
+   Cada importe: la regla de montos de input-rules.js con el tope del servidor (B-12, data-monto-max) y sin restaurarse al volver
+   con «Atrás» (B-1, autocomplete="off"). *@
 @{
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     decimal? Previo(int comprobanteId) => Model.Previas.FirstOrDefault(i => i.ComprobanteId == comprobanteId)?.Monto;
@@ -52,7 +54,7 @@
                                     </label>
                                 }
                                 <input type="number" id="@id" name="@(Model.Prefijo)[@i].Monto" step="0.01" min="0" max="@saldo" inputmode="decimal"
-                                       data-cxp-imputar
+                                       autocomplete="off" data-rule="monto" data-monto-max="@CuentaPorPagarImportesUi.Maximo" data-cxp-imputar
                                        aria-label="@(esPago ? "Importe a imputar al comprobante" : "Importe a aplicar a la factura") @c.NumeroComprobante"
                                        value="@(previo.HasValue && previo.Value != 0 ? previo.Value.ToString(inv) : "")"
                                        class="input-erp max-w-xs" />

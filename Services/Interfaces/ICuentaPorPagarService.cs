@@ -85,5 +85,15 @@ namespace TheBuryProject.Services.Interfaces
 
         /// <summary>Cheques del proveedor (solo referencia para el pago).</summary>
         Task<List<ChequeOpcion>> ObtenerChequesAsync(int proveedorId);
+
+        // ---------- operaciones recientes (B-1: aviso al abrir un formulario de dinero) ----------
+        /// <summary>El pago o anticipo no anulado más reciente del proveedor, registrado en los últimos 15 minutos (por fecha de alta).</summary>
+        Task<OperacionRecienteCxp?> ObtenerEgresoRecienteAsync(int proveedorId);
+
+        /// <summary>La última aplicación no anulada del anticipo en los últimos 15 minutos, con todas las facturas de ese envío.</summary>
+        Task<OperacionRecienteCxp?> ObtenerAplicacionRecienteDeAnticipoAsync(int anticipoId);
+
+        /// <summary>La última aplicación no anulada de la nota de crédito en los últimos 15 minutos, con todas las facturas de ese envío.</summary>
+        Task<OperacionRecienteCxp?> ObtenerAplicacionRecienteDeNotaCreditoAsync(int notaCreditoId);
     }
 }

@@ -637,4 +637,173 @@ public class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicationFactory
         var ordenAdmin = await (await admin.GetAsync($"/OrdenCompra/Details/{oc}")).Content.ReadAsStringAsync();
         Assert.Contains($"/CuentaPorPagar/Crear?ordenCompraId={oc}", ordenAdmin);
     }
+
+    // ── B-1 (P-40): un pago escrito una vez se registra una vez. Al abrir un formulario de dinero se avisa lo registrado hace poco ──
+
+    private static async Task<string> HtmlAsync(HttpClient client, string url)
+    {
+        var resp = await client.GetAsync(url);
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        return WebUtility.HtmlDecode(await resp.Content.ReadAsStringAsync()).Replace('\u00a0', ' ');
+    }
+
+    /// <summary>El texto del aviso de operación reciente (sin el ícono), o null si la pantalla no lo muestra.</summary>
+    private static string? AvisoReciente(string html)
+    {
+        var m = Regex.Match(html, @"<div id=""cxp-reciente""[^>]*data-cxp-reciente>[\s\S]*?<p>([\s\S]*?)</p>");
+        if (!m.Success)
+            return null;
+        return Regex.Replace(Regex.Replace(m.Groups[1].Value, "<[^>]+>", ""), @"\s+", " ").Trim();
+    }
+
+    private static int IdDeRedireccion(HttpResponseMessage resp) => int.Parse(Regex.Match(DestinoRedireccion(resp), @"(\d+)$").Groups[1].Value);
+
+    private const string Hace = @"Hace (menos de un minuto|1 minuto|\d+ minutos)";
+
+    [Fact]
+    public async Task Pagar_AvisaElPagoReciente_YNoAvisaSinPagoNiConElPagoAnuladoNiFueraDeLaVentana()
+    {
+        var (prov, _) = await SembrarProveedorConOrdenAsync("Pago reciente");
+        var factura = await SembrarComprobanteAsync(prov, "REC-1", 1000m);
+        using var operador = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpOperadorUserId);
+        var pantalla = $"/CuentaPorPagar/Pagar?proveedorId={prov}";
+
+        var html = await HtmlAsync(operador, pantalla);
+        Assert.Null(AvisoReciente(html));
+        // El formulario no deja que el navegador restaure los importes al volver con «Atrás».
+        Assert.Matches(@"<form [^>]*method=""post"" autocomplete=""off""", html);
+        Assert.Matches(@"<input type=""number""[^>]*autocomplete=""off""[^>]*data-cxp-imputar", html);
+
+        var pagoId = IdDeRedireccion(await PostFormAsync(operador, "/CuentaPorPagar/Pagar", ("ProveedorId", prov.ToString()),
+            ("ClaveIdempotencia", "rec-" + prov), ("Fecha", "2026-11-01"), ("OrigenFondosId", _origenId.ToString()), ("Medio", "Transferencia"),
+            ("Monto", "250"), ("Imputaciones[0].ComprobanteId", factura.ToString()), ("Imputaciones[0].Monto", "250")));
+
+        html = await HtmlAsync(operador, pantalla);
+        Assert.Matches($@"^{Hace} registraste un pago de \$ 250,00 a este proveedor \(Pago n\.º {pagoId}\)\. Si es otro pago, seguí\.$", AvisoReciente(html));
+        Assert.Contains($"href=\"/CuentaPorPagar/Pago/{pagoId}\"", html);
+        Assert.Contains("data-cxp-imputacion", html); // solo avisa: el formulario sigue disponible
+
+        using var anulador = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpAnuladorUserId);
+        Assert.Equal(HttpStatusCode.Redirect, (await PostFormAsync(anulador, $"/CuentaPorPagar/AnularPago/{pagoId}", ("motivo", "prueba del aviso"))).StatusCode);
+        Assert.Null(AvisoReciente(await HtmlAsync(operador, pantalla)));
+
+        // La ventana se mide por el alta del registro, no por la fecha del pago: dado de alta hace 20 minutos con fecha de hoy, no avisa.
+        await using (var ctx = await NuevoContextoAsync())
+        {
+            ctx.PagosProveedor.Add(new PagoProveedor
+            {
+                ProveedorId = prov, Fecha = DateTime.UtcNow.Date, Monto = 100m, OrigenFondosId = _origenId,
+                CreatedBy = "otra.persona", CreatedAt = DateTime.UtcNow.AddMinutes(-20)
+            });
+            await ctx.SaveChangesAsync();
+        }
+        Assert.Null(AvisoReciente(await HtmlAsync(operador, pantalla)));
+
+        // Registrado por otra persona dentro de la ventana: la nombra.
+        int otroId;
+        await using (var ctx = await NuevoContextoAsync())
+        {
+            var otro = new PagoProveedor
+            {
+                ProveedorId = prov, Fecha = new DateTime(2026, 1, 1), Monto = 80m, OrigenFondosId = _origenId,
+                CreatedBy = "otra.persona", CreatedAt = DateTime.UtcNow.AddMinutes(-3).AddSeconds(-10)
+            };
+            ctx.PagosProveedor.Add(otro);
+            await ctx.SaveChangesAsync();
+            otroId = otro.Id;
+        }
+        Assert.Matches($@"^Hace [34] minutos otra\.persona registró un pago de \$ 80,00 a este proveedor \(Pago n\.º {otroId}\)\. Si es otro pago, seguí\.$",
+            AvisoReciente(await HtmlAsync(operador, pantalla)));
+    }
+
+    [Fact]
+    public async Task Anticipar_AvisaElAnticipoReciente_YRegistrarPagoTambienLoMuestra()
+    {
+        var (prov, _) = await SembrarProveedorConOrdenAsync("Anticipo reciente");
+        await SembrarComprobanteAsync(prov, "RA-1", 1000m);
+        using var operador = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpOperadorUserId);
+
+        var html = await HtmlAsync(operador, $"/CuentaPorPagar/Anticipar?proveedorId={prov}");
+        Assert.Null(AvisoReciente(html));
+        Assert.Matches(@"<form [^>]*method=""post"" autocomplete=""off""", html);
+        Assert.Matches(@"id=""Monto""[^>]*autocomplete=""off""", html);
+
+        var anticipoId = IdDeRedireccion(await PostFormAsync(operador, "/CuentaPorPagar/Anticipar", ("ProveedorId", prov.ToString()),
+            ("ClaveIdempotencia", "rant-" + prov), ("Fecha", "2026-11-01"), ("Monto", "500"), ("OrigenFondosId", _origenId.ToString()), ("Medio", "Transferencia")));
+
+        html = await HtmlAsync(operador, $"/CuentaPorPagar/Anticipar?proveedorId={prov}");
+        Assert.Matches($@"^{Hace} registraste un anticipo de \$ 500,00 a este proveedor \(Anticipo n\.º {anticipoId}\)\. Si es otro anticipo, seguí\.$", AvisoReciente(html));
+        Assert.Contains($"href=\"/CuentaPorPagar/Anticipo/{anticipoId}\"", html);
+        Assert.Matches($@"^{Hace} registraste un anticipo de \$ 500,00 a este proveedor \(Anticipo n\.º {anticipoId}\)\. Si es otro pago, seguí\.$",
+            AvisoReciente(await HtmlAsync(operador, $"/CuentaPorPagar/Pagar?proveedorId={prov}")));
+    }
+
+    [Fact]
+    public async Task AplicarAnticipoYNotaDeCredito_AvisanLaAplicacionReciente_ConSusFacturas_YNoLaAnulada()
+    {
+        var (prov, _) = await SembrarProveedorConOrdenAsync("Aplicacion reciente");
+        var f1 = await SembrarComprobanteAsync(prov, "RAP-1", 300m);
+        var f2 = await SembrarComprobanteAsync(prov, "RAP-2", 400m);
+        var nc = await SembrarComprobanteAsync(prov, "RNC-1", 300m, TipoComprobanteProveedor.NotaCredito);
+        using var operador = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpOperadorUserId);
+
+        var anticipoId = IdDeRedireccion(await PostFormAsync(operador, "/CuentaPorPagar/Anticipar", ("ProveedorId", prov.ToString()),
+            ("ClaveIdempotencia", "rapl-" + prov), ("Fecha", "2026-11-01"), ("Monto", "600"), ("OrigenFondosId", _origenId.ToString()), ("Medio", "Transferencia")));
+        var aplicar = $"/CuentaPorPagar/AplicarAnticipo/{anticipoId}";
+        var html = await HtmlAsync(operador, aplicar);
+        Assert.Null(AvisoReciente(html));
+        Assert.Matches(@"<form [^>]*method=""post"" autocomplete=""off""", html);
+
+        Assert.Equal(HttpStatusCode.Redirect, (await PostFormAsync(operador, aplicar, ("claveIdempotencia", "rapl-a-" + prov),
+            ("imputaciones[0].ComprobanteId", f1.ToString()), ("imputaciones[0].Monto", "100"),
+            ("imputaciones[1].ComprobanteId", f2.ToString()), ("imputaciones[1].Monto", "150"))).StatusCode);
+        html = await HtmlAsync(operador, aplicar);
+        Assert.Matches($@"^{Hace} aplicaste \$ 250,00 de este anticipo a las facturas RAP-1 y RAP-2 \(ver lo aplicado\)\. Si es otra aplicación, seguí\.$", AvisoReciente(html));
+        Assert.Contains($"href=\"/CuentaPorPagar/Anticipo/{anticipoId}\"", html);
+
+        var imputar = $"/CuentaPorPagar/ImputarNotaCredito/{nc}";
+        html = await HtmlAsync(operador, imputar);
+        Assert.Null(AvisoReciente(html));
+        Assert.Matches(@"<form [^>]*method=""post"" autocomplete=""off""", html);
+        Assert.Equal(HttpStatusCode.Redirect, (await PostFormAsync(operador, imputar, ("claveIdempotencia", "rnc-" + prov),
+            ("imputaciones[0].ComprobanteId", f2.ToString()), ("imputaciones[0].Monto", "100"))).StatusCode);
+        html = await HtmlAsync(operador, imputar);
+        Assert.Matches($@"^{Hace} aplicaste \$ 100,00 de esta nota de crédito a la factura RAP-2 \(ver lo aplicado\)\. Si es otra aplicación, seguí\.$", AvisoReciente(html));
+        Assert.Contains($"href=\"/CuentaPorPagar/Detalle/{nc}\"", html);
+
+        int impId;
+        await using (var ctx = await NuevoContextoAsync())
+            impId = (await ctx.ImputacionesNotaCredito.AsNoTracking().SingleAsync(i => i.NotaCreditoId == nc)).Id;
+        using var anulador = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpAnuladorUserId);
+        Assert.Equal(HttpStatusCode.Redirect, (await PostFormAsync(anulador, "/CuentaPorPagar/AnularImputacionNotaCredito",
+            ("id", impId.ToString()), ("comprobanteId", nc.ToString()), ("motivo", "prueba del aviso"))).StatusCode);
+        Assert.Null(AvisoReciente(await HtmlAsync(operador, imputar)));
+    }
+
+    [Fact]
+    public async Task LosImportesDeCuentasPorPagarLlevanLaReglaDeMontosConElTopeDelServidor()
+    {
+        // B-12 (P-54): el tope del navegador es el del servidor (CuentaPorPagarService.ImporteMaximo), no los 20.000.000 generales.
+        var (prov, _) = await SembrarProveedorConOrdenAsync("Tope importes");
+        await SembrarComprobanteAsync(prov, "TOP-1", 1000m);
+        using var operador = _factory.CreateClientWithUserId(CustomWebApplicationFactory.CxpOperadorUserId);
+        var tope = $"data-monto-max=\"{TheBuryProject.Services.CuentaPorPagarService.ImporteMaximo.ToString(System.Globalization.CultureInfo.InvariantCulture)}\"";
+        Assert.Equal("data-monto-max=\"9999999999999\"", tope);
+
+        foreach (var (url, campos) in new[]
+                 {
+                     ($"/CuentaPorPagar/Crear?proveedorId={prov}", new[] { "ImporteNeto", "ImporteIva" }),
+                     ($"/CuentaPorPagar/Anticipar?proveedorId={prov}", new[] { "Monto" }),
+                     ($"/CuentaPorPagar/Pagar?proveedorId={prov}", new[] { "Imputaciones_0__Monto" })
+                 })
+        {
+            var html = await HtmlAsync(operador, url);
+            foreach (var campo in campos)
+            {
+                var input = Regex.Match(html, $@"<input [^>]*id=""{campo}""[^>]*>").Value;
+                Assert.Contains("data-rule=\"monto\"", input);
+                Assert.Contains(tope, input);
+            }
+        }
+    }
 }

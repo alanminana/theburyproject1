@@ -391,6 +391,8 @@ namespace TheBuryProject.Controllers
                     vm.Pendientes = await _service.ObtenerPendientesAsync(datos.ProveedorId);
                     vm.Cheques = await _service.ObtenerChequesAsync(datos.ProveedorId);
                     vm.Origenes = await _tesoreria.ListarOrigenesAsync(soloActivos: true);
+                    vm.Reciente = AvisoOperacionRecienteViewModel.AlPagar(
+                        await _service.ObtenerEgresoRecienteAsync(datos.ProveedorId), _currentUser.GetUsername());
                 }
             }
             if (vm.Proveedor is null)
@@ -410,6 +412,8 @@ namespace TheBuryProject.Controllers
                 {
                     vm.Cheques = await _service.ObtenerChequesAsync(datos.ProveedorId);
                     vm.Origenes = await _tesoreria.ListarOrigenesAsync(soloActivos: true);
+                    vm.Reciente = AvisoOperacionRecienteViewModel.AlAnticipar(
+                        await _service.ObtenerEgresoRecienteAsync(datos.ProveedorId), _currentUser.GetUsername());
                 }
             }
             if (vm.Proveedor is null)
@@ -431,7 +435,9 @@ namespace TheBuryProject.Controllers
                 Anticipo = anticipo,
                 Pendientes = await _service.ObtenerPendientesAsync(anticipo.ProveedorId),
                 Imputaciones = previas ?? new List<ImputacionRequest>(),
-                ClaveIdempotencia = string.IsNullOrWhiteSpace(clave) ? Guid.NewGuid().ToString("N") : clave
+                ClaveIdempotencia = string.IsNullOrWhiteSpace(clave) ? Guid.NewGuid().ToString("N") : clave,
+                Reciente = AvisoOperacionRecienteViewModel.AlAplicar(
+                    await _service.ObtenerAplicacionRecienteDeAnticipoAsync(anticipoId), _currentUser.GetUsername())
             };
         }
 
@@ -447,7 +453,9 @@ namespace TheBuryProject.Controllers
                 NotaCredito = nc.Cabecera,
                 Pendientes = await _service.ObtenerPendientesAsync(nc.Cabecera.ProveedorId),
                 Imputaciones = previas ?? new List<ImputacionRequest>(),
-                ClaveIdempotencia = string.IsNullOrWhiteSpace(clave) ? Guid.NewGuid().ToString("N") : clave
+                ClaveIdempotencia = string.IsNullOrWhiteSpace(clave) ? Guid.NewGuid().ToString("N") : clave,
+                Reciente = AvisoOperacionRecienteViewModel.AlAplicar(
+                    await _service.ObtenerAplicacionRecienteDeNotaCreditoAsync(notaCreditoId), _currentUser.GetUsername())
             };
         }
 

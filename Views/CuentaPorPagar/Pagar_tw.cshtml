@@ -87,7 +87,18 @@
     }
     else
     {
-        <form asp-action="Pagar" method="post" data-prevent-double-submit data-cxp-imputacion data-cxp-errores aria-label="Registro de pago a proveedor" class="grid gap-4">
+        if (Model.Reciente is { } reciente)
+        {
+            @* B-1 (P-40): hace poco se registró un pago o un anticipo a este proveedor. Solo avisa y lleva a lo registrado: no bloquea. *@
+            <div id="cxp-reciente" class="alert-erp alert-erp-warning" role="status" data-cxp-reciente>
+                <span class="material-symbols-outlined" aria-hidden="true">history</span>
+                <p>@reciente.Texto (<a asp-action="@reciente.Accion" asp-route-id="@reciente.Id" class="erp-enlace">@reciente.Enlace</a>). @reciente.Cierre</p>
+            </div>
+        }
+        @* B-1: autocomplete="off" en el formulario y en los importes: al volver con «Atrás» el navegador no restaura lo escrito, así
+           un pago ya registrado no se reenvía con la clave nueva del formulario. Si la página vuelve entera (bfcache), trae la clave
+           vieja y el servidor responde con el pago ya registrado. *@
+        <form asp-action="Pagar" method="post" autocomplete="off" data-prevent-double-submit data-cxp-imputacion data-cxp-errores aria-label="Registro de pago a proveedor" class="grid gap-4">
             <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
             <input type="hidden" name="ClaveIdempotencia" value="@d.ClaveIdempotencia" />
             <input type="hidden" id="Monto" name="Monto" value="@(d.Monto > 0 ? d.Monto.ToString(inv) : "")" data-cxp-monto-pago />

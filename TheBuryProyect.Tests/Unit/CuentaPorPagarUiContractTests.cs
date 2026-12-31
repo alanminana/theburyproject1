@@ -296,6 +296,47 @@ public class CuentaPorPagarUiContractTests
         Assert.DoesNotContain("innerHTML", js);
     }
 
+    [Theory]
+    [InlineData("Pagar_tw")]
+    [InlineData("Anticipar_tw")]
+    [InlineData("AplicarAnticipo_tw")]
+    [InlineData("ImputarNotaCredito_tw")]
+    public void LosFormulariosDeDineroNoRestauranLosImportesYAvisanLoRegistradoHacePoco(string vista)
+    {
+        // B-1 (P-40): al volver con «Atrás» el navegador no repone lo escrito (la clave de idempotencia ya es otra) y la pantalla
+        // avisa, sin bloquear, lo registrado hace poco. El aviso es un estado (role="status"), no un error.
+        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+        var form = Regex.Matches(html, @"<form\b[^>]*>").Select(m => m.Value).Single(f => f.Contains("method=\"post\"", StringComparison.Ordinal));
+        Assert.Contains("autocomplete=\"off\"", form);
+        Assert.Contains("data-prevent-double-submit", form);
+        Assert.Contains("<div id=\"cxp-reciente\" class=\"alert-erp alert-erp-warning\" role=\"status\" data-cxp-reciente>", html);
+        Assert.True(html.IndexOf("data-cxp-reciente", StringComparison.Ordinal) < html.IndexOf(form, StringComparison.Ordinal),
+            "el aviso va antes del formulario");
+    }
+
+    [Fact]
+    public void LosImportesUsanLaReglaDeMontosConElTopeDelServidor_YLosTotalesNoMuestranUnNumeroFalso()
+    {
+        // B-12: el tope del navegador sale de la constante del servidor, nunca escrito a mano en la vista.
+        foreach (var (vista, campos) in new[]
+                 {
+                     ("_CxpImputacion", 1), ("Anticipar_tw", 1), ("Crear_tw", 2)
+                 })
+        {
+            var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+            Assert.Equal(campos, Regex.Matches(html, "data-rule=\"monto\" data-monto-max=\"@CuentaPorPagarImportesUi.Maximo\"").Count);
+            Assert.DoesNotContain("9999999999999", html);
+        }
+
+        // P-17: mientras un importe esté ambiguo o sin corregir, el total es «—» (lo sabe input-rules.js).
+        foreach (var archivo in new[] { "cuenta-por-pagar-imputacion.js", "cuenta-por-pagar-comprobante.js" })
+        {
+            var js = Leer("wwwroot", "js", archivo);
+            Assert.Contains("typeof window.montoSinCorregir === 'function' && !!window.montoSinCorregir(campo)", js);
+            Assert.Contains("'—'", js);
+        }
+    }
+
     [Fact]
     public void ElMenuLateralYLosEnlacesExigenElPermisoCorrespondiente()
     {
