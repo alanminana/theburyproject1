@@ -1,11 +1,19 @@
 @model PlantillaContratoCreditoViewModel
+@* Plantilla activa del contrato de venta a crédito: se llega desde Crédito personal con «Plantilla del contrato». Un solo formulario
+   con sus secciones a la vista y la barra de guardado común. Guiones: plantillas-contrato.js (foco en lo que rechazó el servidor) y
+   configuracion-general.js (cambios sin guardar). Las anclas configuracion-contrato-* las usa el recorrido de la ayuda. *@
 @{
-    ViewData["Title"] = "Plantilla de Contrato";
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Plantilla de contrato de venta";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Credito;
     var returnUrl = ViewData["ReturnUrl"] as string;
     var volverHref = !string.IsNullOrWhiteSpace(returnUrl)
         ? returnUrl
         : Url.Action("CreditoPersonal", "ConfiguracionPago") ?? "/ConfiguracionPago/CreditoPersonal";
     var puedeEditar = User.TienePermiso("configuracion", "update");
+    ViewData["CfgSoloLectura"] = !puedeEditar;
+    var rechazado = !ViewData.ModelState.IsValid;
+    var verEmpresa = User.TienePermiso("documentos", "managetemplates");
     var variables = new[]
     {
         "{{Vendedor.Nombre}}",
@@ -42,223 +50,188 @@
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/plantillas-contrato.css" asp-append-version="true" />
 }
 
-<div class="pl-module space-y-6">
-
-    <nav aria-label="Breadcrumb" class="flex text-sm font-medium text-slate-400">
-        <ol class="inline-flex flex-wrap items-center gap-y-1">
-            <li><a asp-controller="Home" asp-action="Index" class="hover:text-primary no-underline">Inicio</a></li>
-            <li aria-hidden="true"><span class="mx-2 text-slate-400">/</span></li>
-            <li><a asp-controller="ConfiguracionPago" asp-action="CreditoPersonal" class="hover:text-primary no-underline">Crédito personal</a></li>
-            <li aria-hidden="true"><span class="mx-2 text-slate-400">/</span></li>
-            <li class="text-slate-100" aria-current="page">Contrato</li>
+<div class="erp-legible cfg-page pl-module">
+    <nav class="pl-migas" aria-label="Ubicación">
+        <ol>
+            <li><a class="erp-enlace" href="@volverHref">Crédito personal</a></li>
+            <li><a class="erp-enlace" asp-controller="ConfiguracionContratoCredito" asp-action="Index" asp-route-returnUrl="@returnUrl" aria-current="page">Contrato</a></li>
         </ol>
     </nav>
 
-    <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div class="min-w-0">
-            <h1 class="text-xl font-bold text-white">Plantilla de contrato de venta</h1>
-            <p class="text-sm text-slate-400 mt-1">
-                Administrá la plantilla activa para ventas con Crédito Personal. Cada contrato ya generado guarda su propia copia del texto: cambiar la plantilla no lo modifica.
-            </p>
-        </div>
-        <div class="flex flex-col gap-3 sm:flex-row shrink-0">
-            <a asp-controller="PlantillaContratoCredito" asp-action="Index" class="btn-erp-secondary no-underline">
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">list_alt</span>
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
+
+    <section class="erp-seccion" aria-labelledby="cc-resumen">
+        <div class="pl-cabeza">
+            <h2 class="erp-seccion__titulo" id="cc-resumen">Resumen</h2>
+            <a asp-controller="PlantillaContratoCredito" asp-action="Index" class="btn-erp-secondary">
+                <span class="material-symbols-outlined" aria-hidden="true">list_alt</span>
                 Todas las plantillas
             </a>
-            <a href="@volverHref" class="btn-erp-ghost no-underline">
-                <span class="material-symbols-outlined text-sm" aria-hidden="true">arrow_back</span>
-                Volver
-            </a>
         </div>
-    </div>
+        <p class="cfg-intro">
+            La plantilla de las ventas con crédito personal. Cada contrato ya generado guarda su propia copia del texto: cambiar la plantilla no lo modifica.
+        </p>
+        <dl class="erp-datos">
+            <div>
+                <dt>Estado</dt>
+                <dd>@(Model.Activa ? "Activa" : "Inactiva")</dd>
+            </div>
+            <div>
+                <dt>Vigente desde</dt>
+                <dd>@Model.VigenteDesde.ToString("dd/MM/yyyy")</dd>
+                <dd class="pl-nota">@(Model.VigenteHasta.HasValue ? $"hasta {Model.VigenteHasta.Value:dd/MM/yyyy}" : "sin fecha de cierre")</dd>
+            </div>
+            <div>
+                <dt>Creación y cambios</dt>
+                <dd>@(Model.EsNueva ? "Sin guardar" : Model.CreatedAt == default ? "Cambios sin guardar" : $"Creada {Model.CreatedAt.AHoraComercial():dd/MM/yyyy}")</dd>
+                <dd class="pl-nota">@(Model.UpdatedAt.HasValue ? $"editada {Model.UpdatedAt.Value.AHoraComercial():dd/MM/yyyy HH:mm}" : Model.CreatedBy ?? "pendiente")</dd>
+            </div>
+        </dl>
+    </section>
 
-    @* Antes del resumen: se desvanece solo y debajo no llegaba a verse en un teléfono. *@
-    @if (TempData["Success"] != null)
-    {
-        <div class="alert-erp alert-erp-success toast-msg" role="status">
-            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
-            @TempData["Success"]
-        </div>
-    }
-
-    <dl class="card-erp-panel-padded grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div>
-            <dt class="pl-label">Estado</dt>
-            <dd class="text-sm font-bold @(Model.Activa ? "text-emerald-400" : "text-slate-300")">@(Model.Activa ? "Activa" : "Inactiva")</dd>
-            <dd class="pl-hint">plantilla seleccionada para emisión</dd>
-        </div>
-        <div>
-            <dt class="pl-label">Vigencia</dt>
-            <dd class="text-sm font-bold text-white">@Model.VigenteDesde.ToString("dd/MM/yyyy")</dd>
-            <dd class="pl-hint">@(Model.VigenteHasta.HasValue ? $"hasta {Model.VigenteHasta.Value:dd/MM/yyyy}" : "sin fecha de cierre")</dd>
-        </div>
-        <div>
-            <dt class="pl-label">Auditoría</dt>
-            <dd class="text-sm font-bold text-white">@(Model.EsNueva ? "Sin guardar" : Model.CreatedAt == default ? "Cambios sin guardar" : $"Creada {Model.CreatedAt.AHoraComercial():dd/MM/yyyy}")</dd>
-            <dd class="pl-hint">@(Model.UpdatedAt.HasValue ? $"editada {Model.UpdatedAt.Value.AHoraComercial():dd/MM/yyyy HH:mm}" : Model.CreatedBy ?? "pendiente")</dd>
-        </div>
-    </dl>
-
-    @if (!puedeEditar)
-    {
-        <div class="alert-erp alert-erp-info">
-            <span class="material-symbols-outlined" aria-hidden="true">lock</span>
-            Vista de solo lectura: tu usuario no puede guardar cambios desde esta pantalla.
-        </div>
-    }
-
-    <form asp-action="Index" asp-controller="ConfiguracionContratoCredito" method="post" class="space-y-6" data-prevent-double-submit>
+    <form asp-action="Index" asp-controller="ConfiguracionContratoCredito" method="post" class="cfg-formulario"
+          data-cfg-form data-prevent-double-submit data-cfg-rechazado="@(rechazado ? "si" : "no")">
         @if (!string.IsNullOrWhiteSpace(returnUrl))
         {
             <input type="hidden" name="returnUrl" value="@returnUrl" />
         }
         <input type="hidden" asp-for="Id" />
+        <partial name="~/Views/ConfiguracionCliente/_RechazoConfiguracion.cshtml" model="false" />
 
-        @if (!ViewData.ModelState.IsValid)
-        {
-            <div class="alert-erp alert-erp-error" role="alert" tabindex="-1">
-                <span class="material-symbols-outlined" aria-hidden="true">error</span>
-                <div>
-                    Revisá los datos del formulario antes de guardar.
-                    <div asp-validation-summary="ModelOnly"></div>
+        <section class="erp-seccion" data-ayuda-ancla="configuracion-contrato-vendedor" aria-labelledby="cc-vendedor">
+            <h2 class="erp-seccion__titulo" id="cc-vendedor">Datos del vendedor</h2>
+            <div class="alert-erp alert-erp-info">
+                <span class="material-symbols-outlined" aria-hidden="true">sync</span>
+                <p>
+                    Son los mismos datos de
+                    @if (verEmpresa)
+                    {
+                        <a class="erp-enlace" asp-controller="DocumentosConfig" asp-action="Empresa">Datos de la empresa</a>
+                    }
+                    else
+                    {
+                        <span>Datos de la empresa</span>
+                    }
+                    (en Documentos). Si esta es la plantilla en uso, al guardarla también cambian allá. Y si los cambiás allá, cambian en todas las plantillas activas.
+                </p>
+            </div>
+            <div class="erp-campos">
+                <div class="erp-campo">
+                    <label asp-for="Nombre">Nombre de la plantilla</label>
+                    <input asp-for="Nombre" aria-required="true" aria-describedby="Nombre-error" readonly="@(!puedeEditar)" class="input-erp" />
+                    <span asp-validation-for="Nombre" class="erp-campo__error" id="Nombre-error"></span>
+                </div>
+                <div class="pl-interruptor">
+                    <label class="cfg-interruptor">
+                        <input asp-for="Activa" type="checkbox" role="switch" disabled="@(!puedeEditar)" />
+                        Plantilla activa
+                    </label>
+                </div>
+                <div class="erp-campo">
+                    <label asp-for="NombreVendedor"></label>
+                    <input asp-for="NombreVendedor" aria-required="true" aria-describedby="NombreVendedor-error" readonly="@(!puedeEditar)" class="input-erp" />
+                    <span asp-validation-for="NombreVendedor" class="erp-campo__error" id="NombreVendedor-error"></span>
+                </div>
+                <div class="erp-campo">
+                    <label asp-for="DomicilioVendedor"></label>
+                    <input asp-for="DomicilioVendedor" aria-required="true" aria-describedby="DomicilioVendedor-error" readonly="@(!puedeEditar)" class="input-erp" />
+                    <span asp-validation-for="DomicilioVendedor" class="erp-campo__error" id="DomicilioVendedor-error"></span>
+                </div>
+                <div class="erp-campo">
+                    <label asp-for="TipoDocumentoVendedor"></label>
+                    <select asp-for="TipoDocumentoVendedor" disabled="@(!puedeEditar)" class="select-erp">
+                        <partial name="_TipoDocumentoOpciones" model="new TipoDocumentoOpcionesViewModel(Model.TipoDocumentoVendedor)" />
+                    </select>
+                </div>
+                <div class="erp-campo">
+                    <label asp-for="DniVendedor"></label>
+                    <input data-rule="documento" data-tipo="#TipoDocumentoVendedor" asp-for="DniVendedor" aria-describedby="DniVendedor-error" readonly="@(!puedeEditar)" class="input-erp pl-mono" />
+                    <span asp-validation-for="DniVendedor" class="erp-campo__error" id="DniVendedor-error"></span>
+                </div>
+                <div class="erp-campo">
+                    <label asp-for="CuitVendedor"></label>
+                    <input asp-for="CuitVendedor" aria-describedby="CuitVendedor-error" readonly="@(!puedeEditar)" class="input-erp pl-mono" />
+                    <span asp-validation-for="CuitVendedor" class="erp-campo__error" id="CuitVendedor-error"></span>
+                </div>
+                <div class="erp-campo">
+                    <label asp-for="CiudadFirma"></label>
+                    <input asp-for="CiudadFirma" aria-required="true" aria-describedby="CiudadFirma-error" readonly="@(!puedeEditar)" class="input-erp" />
+                    <span asp-validation-for="CiudadFirma" class="erp-campo__error" id="CiudadFirma-error"></span>
+                </div>
+                <div class="erp-campo">
+                    <label asp-for="Jurisdiccion"></label>
+                    <input asp-for="Jurisdiccion" aria-required="true" aria-describedby="Jurisdiccion-error" readonly="@(!puedeEditar)" class="input-erp" />
+                    <span asp-validation-for="Jurisdiccion" class="erp-campo__error" id="Jurisdiccion-error"></span>
                 </div>
             </div>
-        }
+        </section>
 
-        <div class="grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div class="space-y-6 lg:col-span-2">
-                <section class="card-erp-panel-padded" data-ayuda-ancla="configuracion-contrato-vendedor" aria-labelledby="cc-vendedor">
-                    <div class="pl-sec-head">
-                        <div class="pl-sec-ic"><span class="material-symbols-outlined" aria-hidden="true">storefront</span></div>
-                        <h2 class="pl-sec-title" id="cc-vendedor">Datos del vendedor</h2>
-                    </div>
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <div>
-                            <label asp-for="Nombre" class="pl-label"></label>
-                            <input asp-for="Nombre" aria-required="true" aria-describedby="Nombre-error" readonly="@(!puedeEditar)" class="input-erp" />
-                            <span asp-validation-for="Nombre" class="pl-val" id="Nombre-error"></span>
-                        </div>
-                        <div class="flex items-end">
-                            <label class="inline-flex items-center gap-2 text-sm font-semibold text-slate-300">
-                                <input asp-for="Activa" disabled="@(!puedeEditar)" class="size-5 rounded border-slate-600 bg-slate-800 text-primary focus:ring-primary/50" />
-                                Plantilla activa
-                            </label>
-                        </div>
-                        <div>
-                            <label asp-for="NombreVendedor" class="pl-label"></label>
-                            <input asp-for="NombreVendedor" aria-required="true" aria-describedby="NombreVendedor-error" readonly="@(!puedeEditar)" class="input-erp" />
-                            <span asp-validation-for="NombreVendedor" class="pl-val" id="NombreVendedor-error"></span>
-                        </div>
-                        <div>
-                            <label asp-for="DomicilioVendedor" class="pl-label"></label>
-                            <input asp-for="DomicilioVendedor" aria-required="true" aria-describedby="DomicilioVendedor-error" readonly="@(!puedeEditar)" class="input-erp" />
-                            <span asp-validation-for="DomicilioVendedor" class="pl-val" id="DomicilioVendedor-error"></span>
-                        </div>
-                        <div>
-                            <label asp-for="TipoDocumentoVendedor" class="pl-label"></label>
-                            <select asp-for="TipoDocumentoVendedor" disabled="@(!puedeEditar)" class="select-erp">
-                                <partial name="_TipoDocumentoOpciones" model="new TipoDocumentoOpcionesViewModel(Model.TipoDocumentoVendedor)" />
-                            </select>
-                        </div>
-                        <div>
-                            <label asp-for="DniVendedor" class="pl-label"></label>
-                            <input data-rule="documento" data-tipo="#TipoDocumentoVendedor" asp-for="DniVendedor" aria-describedby="DniVendedor-error" readonly="@(!puedeEditar)" class="input-erp pl-mono" />
-                            <span asp-validation-for="DniVendedor" class="pl-val" id="DniVendedor-error"></span>
-                        </div>
-                        <div>
-                            <label asp-for="CuitVendedor" class="pl-label"></label>
-                            <input asp-for="CuitVendedor" aria-describedby="CuitVendedor-error" readonly="@(!puedeEditar)" class="input-erp pl-mono" />
-                            <span asp-validation-for="CuitVendedor" class="pl-val" id="CuitVendedor-error"></span>
-                        </div>
-                        <div>
-                            <label asp-for="CiudadFirma" class="pl-label"></label>
-                            <input asp-for="CiudadFirma" aria-required="true" aria-describedby="CiudadFirma-error" readonly="@(!puedeEditar)" class="input-erp" />
-                            <span asp-validation-for="CiudadFirma" class="pl-val" id="CiudadFirma-error"></span>
-                        </div>
-                        <div>
-                            <label asp-for="Jurisdiccion" class="pl-label"></label>
-                            <input asp-for="Jurisdiccion" aria-required="true" aria-describedby="Jurisdiccion-error" readonly="@(!puedeEditar)" class="input-erp" />
-                            <span asp-validation-for="Jurisdiccion" class="pl-val" id="Jurisdiccion-error"></span>
-                        </div>
-                    </div>
-                </section>
-
-                <section class="card-erp-panel-padded" data-ayuda-ancla="configuracion-contrato-condiciones" aria-labelledby="cc-condiciones">
-                    <div class="pl-sec-head">
-                        <div class="pl-sec-ic"><span class="material-symbols-outlined" aria-hidden="true">gavel</span></div>
-                        <h2 class="pl-sec-title" id="cc-condiciones">Condiciones y vigencia</h2>
-                    </div>
-                    <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                        <div>
-                            <label asp-for="VigenteDesde" class="pl-label"></label>
-                            <input asp-for="VigenteDesde" aria-required="true" aria-describedby="VigenteDesde-error" type="date" data-fecha="hoy" readonly="@(!puedeEditar)" class="input-erp" />
-                            <span asp-validation-for="VigenteDesde" class="pl-val" id="VigenteDesde-error"></span>
-                        </div>
-                        <div>
-                            <label asp-for="VigenteHasta" class="pl-label"></label>
-                            <input asp-for="VigenteHasta" aria-describedby="VigenteHasta-error" type="date" data-fecha="futura" readonly="@(!puedeEditar)" class="input-erp" />
-                            <span asp-validation-for="VigenteHasta" class="pl-val" id="VigenteHasta-error"></span>
-                        </div>
-                        <div class="md:col-span-2">
-                            <p class="pl-label">Interés por mora</p>
-                            <input type="hidden" asp-for="InteresMoraDiarioPorcentaje" />
-                            <p class="text-sm text-slate-300">
-                                Lo define <a class="pl-link" href="@Url.Action("CreditoPersonal", "ConfiguracionPago")#s7">Crédito personal → Recargo por atraso</a> (puede ser 0 %). En el texto usá <code class="pl-token">{{INTERES_MORA_TEXTO}}</code>.
-                            </p>
-                        </div>
-                    </div>
-                </section>
-
-                <section class="card-erp-panel-padded" data-ayuda-ancla="configuracion-contrato-textos" aria-labelledby="cc-textos">
-                    <div class="pl-sec-head">
-                        <div class="pl-sec-ic"><span class="material-symbols-outlined" aria-hidden="true">article</span></div>
-                        <h2 class="pl-sec-title" id="cc-textos">Textos legales</h2>
-                    </div>
-                    <div class="space-y-4">
-                        <div>
-                            <label asp-for="TextoContrato" class="pl-label"></label>
-                            <textarea asp-for="TextoContrato" aria-required="true" aria-describedby="TextoContrato-error" rows="18" readonly="@(!puedeEditar)" class="input-erp pl-editor"></textarea>
-                            <span asp-validation-for="TextoContrato" class="pl-val" id="TextoContrato-error"></span>
-                        </div>
-                        <div>
-                            <label asp-for="TextoPagare" class="pl-label"></label>
-                            <textarea asp-for="TextoPagare" aria-required="true" aria-describedby="TextoPagare-error" rows="12" readonly="@(!puedeEditar)" class="input-erp pl-editor pl-editor-sm"></textarea>
-                            <span asp-validation-for="TextoPagare" class="pl-val" id="TextoPagare-error"></span>
-                        </div>
-                    </div>
-                </section>
+        <section class="erp-seccion" data-ayuda-ancla="configuracion-contrato-condiciones" aria-labelledby="cc-condiciones">
+            <h2 class="erp-seccion__titulo" id="cc-condiciones">Condiciones y vigencia</h2>
+            <div class="erp-campos">
+                <div class="erp-campo">
+                    <label asp-for="VigenteDesde"></label>
+                    <input asp-for="VigenteDesde" aria-required="true" aria-describedby="VigenteDesde-error" type="date" data-fecha="hoy" readonly="@(!puedeEditar)" class="input-erp" />
+                    <span asp-validation-for="VigenteDesde" class="erp-campo__error" id="VigenteDesde-error"></span>
+                </div>
+                <div class="erp-campo">
+                    <label asp-for="VigenteHasta"></label>
+                    <input asp-for="VigenteHasta" aria-describedby="VigenteHasta-error" type="date" data-fecha="futura" readonly="@(!puedeEditar)" class="input-erp" />
+                    <span asp-validation-for="VigenteHasta" class="erp-campo__error" id="VigenteHasta-error"></span>
+                </div>
+                <div class="erp-campo erp-campo--ancho">
+                    <p class="erp-campo__etiqueta">Interés por mora</p>
+                    <input type="hidden" asp-for="InteresMoraDiarioPorcentaje" />
+                    <p>
+                        Lo define <a class="erp-enlace" href="@Url.Action("CreditoPersonal", "ConfiguracionPago")#s7">Crédito personal → Recargo por atraso</a> (puede ser 0 %). En el texto usá <code class="pl-token">{{INTERES_MORA_TEXTO}}</code>.
+                    </p>
+                </div>
             </div>
+        </section>
 
-            <aside aria-labelledby="cc-variables">
-                <section class="card-erp-panel-padded">
-                    <div class="pl-sec-head">
-                        <div class="pl-sec-ic"><span class="material-symbols-outlined" aria-hidden="true">data_object</span></div>
-                        <h2 class="pl-sec-title" id="cc-variables">Variables</h2>
-                    </div>
-                    <ul class="space-y-2">
-                        @foreach (var variable in variables)
-                        {
-                            <li><code class="pl-var-ref">@variable</code></li>
-                        }
-                    </ul>
-                </section>
-            </aside>
-        </div>
+        <section class="erp-seccion" data-ayuda-ancla="configuracion-contrato-textos" aria-labelledby="cc-textos">
+            <h2 class="erp-seccion__titulo" id="cc-textos">Textos legales</h2>
+            <div class="pl-textos">
+                <div class="erp-campo">
+                    <label asp-for="TextoContrato"></label>
+                    <textarea asp-for="TextoContrato" aria-required="true" aria-describedby="TextoContrato-error" rows="18" readonly="@(!puedeEditar)" class="input-erp pl-editor"></textarea>
+                    <span asp-validation-for="TextoContrato" class="erp-campo__error" id="TextoContrato-error"></span>
+                </div>
+                <div class="erp-campo">
+                    <label asp-for="TextoPagare"></label>
+                    <textarea asp-for="TextoPagare" aria-required="true" aria-describedby="TextoPagare-error" rows="12" readonly="@(!puedeEditar)" class="input-erp pl-editor pl-editor-sm"></textarea>
+                    <span asp-validation-for="TextoPagare" class="erp-campo__error" id="TextoPagare-error"></span>
+                </div>
+            </div>
+        </section>
 
-        <div class="pl-form-actions" data-ayuda-ancla="configuracion-contrato-acciones">
-            <a href="@volverHref" class="btn-erp-ghost no-underline">@(puedeEditar ? "Cancelar" : "Volver")</a>
-            @if (puedeEditar)
-            {
-                <button type="submit" class="btn-erp-primary">
-                    <span class="material-symbols-outlined text-sm" aria-hidden="true">save</span>
-                    Guardar plantilla
-                </button>
-            }
-        </div>
+        <details class="erp-seccion">
+            <summary>
+                Datos que se completan solos
+                <span class="erp-seccion__resumen">@variables.Length</span>
+            </summary>
+            <div class="erp-seccion__cuerpo">
+                <p class="erp-campo__ayuda">Escribilos en el texto tal cual, con las llaves: al generar cada contrato se cambian por los datos de esa venta.</p>
+                <ul class="pl-variables">
+                    @foreach (var variable in variables)
+                    {
+                        <li><code>@variable</code></li>
+                    }
+                </ul>
+            </div>
+        </details>
+
+        @if (puedeEditar)
+        {
+            @* La barra común no admite atributos: el envoltorio lleva el ancla de la ayuda y es el que queda fijo abajo. *@
+            <div class="pl-barra" data-ayuda-ancla="configuracion-contrato-acciones">
+                <partial name="~/Views/ConfiguracionCliente/_BarraGuardado.cshtml" model='"Guardar plantilla"' />
+            </div>
+        }
     </form>
 </div>
 
@@ -267,4 +240,5 @@
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
     <script src="~/js/plantillas-contrato.js" asp-append-version="true"></script>
+    <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
 }
