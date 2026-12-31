@@ -444,6 +444,133 @@ public class ProveedorServiceTests : IDisposable
     }
 
     // =========================================================================
+    // CambiarActividadAsync: Desactivar y Reactivar desde la ficha (S-01)
+    // =========================================================================
+
+    /// <summary>Un proveedor con un producto, una marca y una categoría asociados, como lo deja el alta.</summary>
+    private async Task<Proveedor> SeedProveedorConAsociacionesAsync()
+    {
+        var producto = await SeedProductoAsync();
+        var proveedor = new Proveedor
+        {
+            Cuit = UniqueCuit(),
+            RazonSocial = "Con asociaciones",
+            Activo = true,
+            ProveedorProductos = new List<ProveedorProducto> { new() { ProductoId = producto.Id } },
+            ProveedorMarcas = new List<ProveedorMarca> { new() { MarcaId = producto.MarcaId } },
+            ProveedorCategorias = new List<ProveedorCategoria> { new() { CategoriaId = producto.CategoriaId } }
+        };
+        await _service.CreateAsync(proveedor);
+        _context.ChangeTracker.Clear();
+        return proveedor;
+    }
+
+    /// <summary>Las filas de asociación (con su Id): si se borraran y volvieran a crear, cambiarían los Id.</summary>
+    private async Task<string> AsociacionesAsync(int proveedorId)
+    {
+        var productos = await _context.Set<ProveedorProducto>().AsNoTracking().IgnoreQueryFilters()
+            .Where(x => x.ProveedorId == proveedorId).OrderBy(x => x.Id).Select(x => $"P{x.Id}:{x.ProductoId}:{x.IsDeleted}").ToListAsync();
+        var marcas = await _context.Set<ProveedorMarca>().AsNoTracking().IgnoreQueryFilters()
+            .Where(x => x.ProveedorId == proveedorId).OrderBy(x => x.Id).Select(x => $"M{x.Id}:{x.MarcaId}:{x.IsDeleted}").ToListAsync();
+        var categorias = await _context.Set<ProveedorCategoria>().AsNoTracking().IgnoreQueryFilters()
+            .Where(x => x.ProveedorId == proveedorId).OrderBy(x => x.Id).Select(x => $"C{x.Id}:{x.CategoriaId}:{x.IsDeleted}").ToListAsync();
+        return string.Join(",", productos.Concat(marcas).Concat(categorias));
+    }
+
+    private async Task<Proveedor> LeerProveedorAsync(int id)
+    {
+        _context.ChangeTracker.Clear();
+        return await _context.Set<Proveedor>().AsNoTracking().FirstAsync(p => p.Id == id);
+    }
+
+    [Fact]
+    public async Task CambiarActividad_DesactivarYReactivar_NoTocaProductosMarcasNiCategorias()
+    {
+        var proveedor = await SeedProveedorConAsociacionesAsync();
+        var antes = await AsociacionesAsync(proveedor.Id);
+        Assert.Equal(3, antes.Split(',').Length);
+
+        var desactivado = await _service.CambiarActividadAsync(proveedor.Id, false, (await LeerProveedorAsync(proveedor.Id)).RowVersion);
+
+        Assert.Equal(new TheBuryProject.Services.Interfaces.ProveedorCambioActividad("Con asociaciones", true), desactivado);
+        var leido = await LeerProveedorAsync(proveedor.Id);
+        Assert.False(leido.Activo);
+        Assert.NotNull(leido.UpdatedAt); // la auditoría del guardado (UpdatedAt y UpdatedBy)
+        Assert.Equal(antes, await AsociacionesAsync(proveedor.Id));
+
+        var reactivado = await _service.CambiarActividadAsync(proveedor.Id, true, leido.RowVersion);
+
+        Assert.True(reactivado!.Cambio);
+        Assert.True((await LeerProveedorAsync(proveedor.Id)).Activo);
+        Assert.Equal(antes, await AsociacionesAsync(proveedor.Id));
+    }
+
+    [Fact]
+    public async Task CambiarActividad_ConUnaVersionVieja_LoRechaza_YNoCambiaNada()
+    {
+        var proveedor = await SeedProveedorConAsociacionesAsync();
+        var vieja = (await LeerProveedorAsync(proveedor.Id)).RowVersion;
+        // Otra persona guardó el proveedor mientras tanto: la versión de la base ya no es la que vio quien desactiva.
+        var nueva = vieja.Select(b => (byte)(b ^ 0xFF)).ToArray();
+        await _context.Set<Proveedor>().Where(p => p.Id == proveedor.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.RowVersion, nueva));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CambiarActividadAsync(proveedor.Id, false, vieja));
+
+        Assert.Contains("otra persona modificó a Con asociaciones", ex.Message);
+        // El cambio rechazado no queda pendiente en el contexto.
+        Assert.DoesNotContain(_context.ChangeTracker.Entries<Proveedor>(), e => e.State == EntityState.Modified);
+        var leido = await LeerProveedorAsync(proveedor.Id);
+        Assert.True(leido.Activo);
+        Assert.Null(leido.UpdatedAt);
+        Assert.Equal(3, (await AsociacionesAsync(proveedor.Id)).Split(',').Length);
+    }
+
+    [Fact]
+    public async Task CambiarActividad_SiYaEstabaAsi_NoGuardaNada()
+    {
+        var proveedor = await SeedProveedorAsync();
+
+        var resultado = await _service.CambiarActividadAsync(proveedor.Id, true, proveedor.RowVersion);
+
+        Assert.False(resultado!.Cambio);
+        var leido = await LeerProveedorAsync(proveedor.Id);
+        Assert.True(leido.Activo);
+        Assert.Null(leido.UpdatedAt);
+    }
+
+    [Fact]
+    public async Task CambiarActividad_ProveedorInexistenteOEliminado_DevuelveNull()
+    {
+        var eliminado = await SeedProveedorAsync();
+        await _service.DeleteAsync(eliminado.Id);
+
+        Assert.Null(await _service.CambiarActividadAsync(99999, false, new byte[8]));
+        Assert.Null(await _service.CambiarActividadAsync(eliminado.Id, false, eliminado.RowVersion));
+    }
+
+    [Fact]
+    public async Task CambiarActividad_SinVersion_Lanza()
+    {
+        var proveedor = await SeedProveedorAsync();
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => _service.CambiarActividadAsync(proveedor.Id, false, Array.Empty<byte>()));
+        Assert.True((await LeerProveedorAsync(proveedor.Id)).Activo);
+    }
+
+    [Fact]
+    public async Task GetActividad_DevuelveElEstadoYLaVersion_YNullSiNoExiste()
+    {
+        var proveedor = await SeedProveedorAsync();
+
+        var actividad = await _service.GetActividadAsync(proveedor.Id);
+
+        Assert.True(actividad!.Activo);
+        Assert.Equal(proveedor.RowVersion, actividad.RowVersion);
+        Assert.Null(await _service.GetActividadAsync(99999));
+    }
+
+    // =========================================================================
     // Dígito verificador del CUIT: se exige al crear y cuando el CUIT cambia
     // =========================================================================
 

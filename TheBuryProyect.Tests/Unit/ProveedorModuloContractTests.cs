@@ -1,4 +1,5 @@
 using System.Reflection;
+using Microsoft.AspNetCore.Mvc;
 using TheBuryProject.Controllers;
 using TheBuryProject.Filters;
 
@@ -16,6 +17,7 @@ public class ProveedorModuloContractTests
     [InlineData(nameof(ProveedorController.EditAjax), "update")]
     [InlineData(nameof(ProveedorController.GetEditData), "update")]
     [InlineData(nameof(ProveedorController.DeleteConfirmed), "delete")]
+    [InlineData(nameof(ProveedorController.CambiarActividad), "update")]
     public void AccionesDeEscrituraExigenSuPermisoPropio(string accion, string permisoEsperado)
     {
         var metodo = typeof(ProveedorController).GetMethod(accion);
@@ -121,6 +123,26 @@ public class ProveedorModuloContractTests
         Assert.Contains("No se puede si tiene órdenes de compra, cheques vigentes o saldo en la cuenta corriente.", formulario);
         // Un handler propio volvería a preguntar o a enviar por fuera del confirmador global (csp-actions.js).
         Assert.DoesNotContain("data-proveedor-delete-form", Leer("wwwroot", "js", "proveedor-module.js"));
+    }
+
+    [Fact]
+    public void DesactivarYReactivar_VanPorSuPostPropio_ConConfirmacionDeclarativa()
+    {
+        // S-01: EditAjax (UpdateAsync) borra y vuelve a crear los productos, marcas y categorías: el estado se cambia solo con
+        // CambiarActividad, que es un POST con antiforgery.
+        var metodo = typeof(ProveedorController).GetMethod(nameof(ProveedorController.CambiarActividad));
+        Assert.NotNull(metodo);
+        Assert.NotNull(metodo!.GetCustomAttribute<HttpPostAttribute>());
+        Assert.NotNull(metodo.GetCustomAttribute<ValidateAntiForgeryTokenAttribute>());
+
+        var contexto = Leer("Views", "Shared", "_ProveedorContexto.cshtml");
+        Assert.Contains("asp-action=\"CambiarActividad\"", contexto);
+        Assert.Contains("name=\"rowVersion\"", contexto);
+        Assert.DoesNotContain("asp-action=\"EditAjax\"", contexto);
+        // Desactivar confirma con el diálogo global (csp-actions.js), en tono «primary» porque se puede deshacer; sin handler propio.
+        Assert.Contains("data-confirm-title=\"Desactivar el proveedor\"", contexto);
+        Assert.Contains("data-confirm-tone=\"primary\"", contexto);
+        Assert.DoesNotContain("proveedor-actividad", Leer("wwwroot", "js", "proveedor-module.js"));
     }
 
     [Fact]

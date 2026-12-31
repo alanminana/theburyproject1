@@ -7810,6 +7810,37 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "Proveedor.CambiarActividad:POST",
+    "controller": "Proveedor",
+    "accion": "CambiarActividad",
+    "verbo": "POST",
+    "ruta": "/Proveedor/CambiarActividad",
+    "permisos": [
+      "proveedores.update",
+      "proveedores.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "activo",
+        "tipo": "Boolean",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "id",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "rowVersion",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "Proveedor.CreateAjax:POST",
     "controller": "Proveedor",
     "accion": "CreateAjax",

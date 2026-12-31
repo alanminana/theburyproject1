@@ -43,6 +43,14 @@
             @TempData["Success"]
         </div>
     }
+    @* «Reactivar» o «Desactivar» de un proveedor que ya estaba así (ProveedorController.CambiarActividad). *@
+    @if (TempData["Warning"] != null)
+    {
+        <div class="alert-erp alert-erp-warning toast-msg" role="alert">
+            <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+            @TempData["Warning"]
+        </div>
+    }
     @if (TempData["Error"] != null)
     {
         <div class="alert-erp alert-erp-error toast-msg" role="alert">

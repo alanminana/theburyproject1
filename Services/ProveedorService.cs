@@ -296,6 +296,59 @@ namespace TheBuryProject.Services
             }
         }
 
+        public async Task<ProveedorActividad?> GetActividadAsync(int id) =>
+            await _context.Proveedores
+                .AsNoTracking()
+                .Where(p => p.Id == id && !p.IsDeleted)
+                .Select(p => new ProveedorActividad(p.Activo, p.RowVersion))
+                .FirstOrDefaultAsync();
+
+        /// <summary>
+        /// S-01: Desactivar y Reactivar desde la ficha. No pasan por <see cref="UpdateAsync"/>, que guarda el formulario entero y borra y
+        /// vuelve a crear los productos, marcas y categorías asociados: acá solo cambia <see cref="Proveedor.Activo"/>, sin cargar ni tocar
+        /// las asociaciones. Las órdenes abiertas de un proveedor inactivo siguen (Q-26). UpdatedAt y UpdatedBy los pone SaveChangesAsync.
+        /// </summary>
+        public async Task<ProveedorCambioActividad?> CambiarActividadAsync(int id, bool activo, byte[] rowVersion)
+        {
+            try
+            {
+                if (rowVersion == null || rowVersion.Length == 0)
+                    throw new InvalidOperationException("Falta información de concurrencia (RowVersion). Recargá el proveedor e intentá nuevamente.");
+
+                var proveedor = await _context.Proveedores.FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted);
+                if (proveedor == null)
+                    return null;
+
+                // Ya estaba así (un formulario reenviado o dos personas a la vez): no se guarda nada.
+                if (proveedor.Activo == activo)
+                    return new ProveedorCambioActividad(proveedor.RazonSocial, Cambio: false);
+
+                // Concurrencia optimista: si alguien lo cambió desde que la persona abrió la ficha, no se pisa.
+                _context.Entry(proveedor).Property(p => p.RowVersion).OriginalValue = rowVersion;
+                proveedor.Activo = activo;
+
+                try
+                {
+                    await _context.SaveChangesAsync();
+                }
+                catch (DbUpdateConcurrencyException)
+                {
+                    // El cambio rechazado no queda pendiente en el contexto: otro guardado de la misma petición no lo reintenta.
+                    _context.Entry(proveedor).State = EntityState.Detached;
+                    throw new InvalidOperationException(
+                        $"No cambió nada: otra persona modificó a {proveedor.RazonSocial} mientras tenías la ficha abierta. Revisá sus datos, que ya están al día, y probá de nuevo.");
+                }
+
+                _logger.LogInformation("Proveedor {Accion}: {Id} - {RazonSocial}", activo ? "reactivado" : "desactivado", id, proveedor.RazonSocial);
+                return new ProveedorCambioActividad(proveedor.RazonSocial, Cambio: true);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al {Accion} el proveedor {Id}", activo ? "reactivar" : "desactivar", id);
+                throw;
+            }
+        }
+
         #endregion
 
         #region Validación y búsqueda
