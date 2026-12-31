@@ -18,6 +18,7 @@
 | 3b849a26 | Correcciones de la QA visual del contrato y del dólar (ver abajo) |
 | e5c7d91a, 6bc26ed6 | Teléfono y zoom: la barra no suma un renglón por Inicio; la barra de guardado queda separada al final de la página y no tapa el campo enfocado |
 | eb9030fc | El recorrido de Inicio termina antes de abrir una sección |
+| 09b7e2a9, ae7d7606 | Arreglos de la puesta al día con `main` y de la revisión independiente |
 
 ## Pruebas
 
@@ -34,6 +35,21 @@
   usuario en `LayoutUiContractTests`, la barra de Documentos, `pestanas-teclado` (de 6 a 4 casos) y el escenario CSP del alta
   de plantilla.
 - `npm run css:check` y `git diff --check` sin observaciones en cada commit.
+
+## Revisión independiente
+
+Un agente revisó en solo lectura el diff de la tanda (permisos, formularios, contratos Razor/JS, XSS, CSP y navegación). No
+encontró hallazgos críticos, altos ni medios. Dejó tres de severidad baja, confirmados en el código y corregidos en ae7d7606:
+
+| Hallazgo | Corrección | Prueba |
+|---|---|---|
+| Inicio contaba los pendientes de Calidad de datos de todos los maestros; la pantalla muestra solo los que el usuario puede ver | El pedido lleva los maestros visibles (`CalidadDatosUi.Visibles`) | `ConfiguracionInicioUiTests` |
+| Esc en una ventana con cambios preguntaba aunque el navegador ya la cerrara (segundo `cancel` sin poder cancelarse) | No pregunta si el evento no se puede cancelar | Esc repetido en el navegador: la ventana sigue abierta con lo escrito |
+| La guía de Inicio se ofrecía a quien ve secciones de un solo grupo, que nunca llega a Inicio | `GuiaAyuda.Condicion`: se ofrece solo si la entrada lleva a Inicio | `ConfiguracionInicioUiTests` |
+
+Después de poner la rama al día con `main` (Auditoría, #483), la prueba de arquitectura de créditos en dólares tomó
+`pedido.Credito` por una lectura del crédito: la propiedad pasó a `CreditoPersonal` (09b7e2a9). Unit y Architecture
+completas: 4897 correctas.
 
 ## Recorridos de ayuda (`npm run ayuda:recorridos`, 1366 y 390)
 
