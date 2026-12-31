@@ -85,9 +85,13 @@ namespace TheBuryProject.Controllers
             return View("Index_tw", modelo);
         }
 
+        /// <summary>ViewData de Index: abrir «Cargar a mano» al llegar (_CargaManual, data-dialogo-al-cargar).</summary>
+        public const string AbrirCargaManual = "DolarAbrirCargaManual";
+
+        /// <param name="cargar">«1» desde «Cargar a mano» del encabezado: solo decide si la ventana se abre al llegar.</param>
         [HttpGet]
         public async Task<IActionResult> Index(
-            string? tab = null, TipoDolar? tipo = null, int pagina = 1, CancellationToken cancellationToken = default)
+            string? tab = null, TipoDolar? tipo = null, int pagina = 1, string? cargar = null, CancellationToken cancellationToken = default)
         {
             // Sin pestaña: un enlace viejo con filtro o página del historial sigue abriendo el historial.
             tab ??= tipo.HasValue || pagina > 1 ? ConfiguracionMonedaViewModel.TabHistorial : null;
@@ -97,6 +101,11 @@ namespace TheBuryProject.Controllers
             if (modelo.Tab == ConfiguracionMonedaViewModel.TabHoy
                 && TempData.Peek("Error") is string error && error == modelo.Estado.UltimoIntento?.Mensaje)
                 TempData.Remove("Error");
+
+            // La ventana está solo en Dólar de hoy y solo para quien puede cargar el dólar: cualquier otro caso abre la página como siempre.
+            ViewData[AbrirCargaManual] = cargar == "1"
+                && modelo.Tab == ConfiguracionMonedaViewModel.TabHoy
+                && User.TienePermiso("moneda", "updaterate");
 
             return View("Index_tw", modelo);
         }

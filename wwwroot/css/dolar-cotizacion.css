@@ -108,6 +108,7 @@
 /* Aviso con título o lista: el ícono queda a la altura del primer renglón. */
 .dolar-alerta { align-items: flex-start; }
 .dolar-alerta > div > * + * { margin-block-start: .5rem; }
+.dolar-alerta__titulo { font-weight: 600; }
 
 /* Buscador con su rótulo arriba y el botón al lado. */
 .dolar-buscar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; max-width: 40rem; }
@@ -172,7 +173,8 @@
 }
 .dolar-vigente__que { font-weight: 600; }
 .dolar-vigente .dolar-acciones { margin-block-start: 1rem; }
-.dolar-vigente__precios { margin-block-start: 1rem; padding-block-start: .875rem; border-block-start: 1px solid var(--erp-linea); }
+/* «Los precios usan otro dólar»: dentro del panel del valor, porque la fila de abajo es del aviso del dólar. */
+.dolar-vigente__precios { margin-block-start: 1rem; }
 
 .dolar-otras__nombre { display: block; font-weight: 600; }
 .dolar-otras + .dolar-nota { margin-block-start: .75rem; }

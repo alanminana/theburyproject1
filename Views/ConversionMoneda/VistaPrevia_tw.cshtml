@@ -6,18 +6,20 @@
    Configuración › Dólar › Precios en dólares. Nada cambia hasta confirmar con el motivo y la casilla. *@
 @{
     var vista = Model.Vista;
-    var (titulo, accion, boton, explicacion) = vista.Tipo switch
+    // Un nombre por operación: el título y el botón final repiten el del botón que abrió esta vista previa (NombreImporte.Operacion).
+    var nombre = NombreImporte.Operacion(vista.Tipo);
+    var (accion, explicacion) = vista.Tipo switch
     {
-        TipoConversionMonetaria.Activacion => ("Activar la dolarización", "Activar", "Activar la dolarización",
+        TipoConversionMonetaria.Activacion => ("Activar",
             "Cada costo y precio vigente pasa a tener su referencia en dólares. Los importes en pesos no cambian en este paso."),
-        TipoConversionMonetaria.Revaluacion => ("Aplicar la cotización a los precios", "AplicarCotizacion", "Aplicar la cotización",
+        TipoConversionMonetaria.Revaluacion => ("AplicarCotizacion",
             "Los importes en pesos se recalculan desde la referencia en dólares, que no cambia."),
-        _ => ("Revertir a pesos", "Revertir", "Revertir a pesos",
-            "Los precios y costos vuelven a administrarse en pesos, convertidos a la cotización actual. No restaura los importes que había antes de activar.")
+        _ => ("Revertir",
+            "Los precios y costos vuelven a administrarse en pesos, convertidos a la cotización actual. No restaura los importes que había antes de pasarlos a dólares.")
     };
     ViewData["Title"] = "Configuración";
     ViewData["ConfigPagoTab"] = NavegacionConfiguracion.DolarPrecios;
-    ViewData["Seccion"] = titulo;
+    ViewData["Seccion"] = nombre;
     var cultura = CultureInfo.GetCultureInfo("es-AR");
     string Pesos(decimal valor) => "$ " + valor.ToString("#,##0.00##", cultura);
     string Ars(decimal valor) => "$ " + valor.ToString("#,##0.00", cultura);
@@ -82,6 +84,25 @@
             <div><dt>Envío y armado</dt><dd data-conteo="servicios">@vista.Servicios</dd></div>
         </dl>
     </section>
+
+    @* Mismo estado que Dólar de hoy (ConversionMonetariaService toma la cotización de ObtenerEstadoAsync): un dato viejo o un valor a
+       mano vencido. Un dato de ayer que todavía sirve no es viejo, y la vista previa no inventa otra regla. *@
+    @if (vista.Cotizacion is { Desactualizada: true } vieja)
+    {
+        <section class="alert-erp alert-erp-warning dolar-alerta" aria-labelledby="cotizacion-vieja-titulo" data-cotizacion-vieja>
+            <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
+            <div>
+                <h2 id="cotizacion-vieja-titulo" class="erp-seccion__titulo">El dólar no está al día</h2>
+                <p>@(vieja.Manual
+                    ? "El valor cargado a mano ya venció."
+                    : $"El último dato es del {Fecha(vieja.FechaDatoUtc)}: Dólar de hoy también lo muestra como viejo.")</p>
+                <p>
+                    Para usar el de hoy, actualizalo o cargalo a mano y volvé a esta vista previa.
+                    <a class="erp-enlace" asp-controller="ConfiguracionMoneda" asp-action="Index" asp-route-tab="@ConfiguracionMonedaViewModel.TabHoy">Ir a Dólar de hoy</a>
+                </p>
+            </div>
+        </section>
+    }
 
     @if (vista.Bloqueos.Count > 0)
     {
@@ -207,7 +228,7 @@
                     <input type="checkbox" name="Confirmo" value="true" required />
                     Revisé la cotización y los importes y confirmo la operación sobre @vista.Filas.Count importes
                 </label>
-                <button type="submit" class="btn-erp-primary">@boton</button>
+                <button type="submit" class="btn-erp-primary">@nombre</button>
             </form>
         </section>
     }

@@ -57,6 +57,16 @@ public sealed record DolarHoyUi(SituacionDolar Situacion, string Insignia, strin
         return new(SituacionDolar.AlDia, "Al día", "badge-erp-success", null);
     }
 
+    /// <summary>
+    /// El dólar con que se calcularon los precios, si no es el que usa hoy el sistema: lo que dice «Los precios usan otro dólar» en
+    /// Dólar de hoy y «Distinto del que usan los precios» en Precios en dólares. Null con los precios en pesos o sin cotización.
+    /// </summary>
+    public static decimal? DolarDeLosPreciosSiEsOtro(EstadoDolar estado) =>
+        estado.Configuracion.Modo == ModoMonetario.Dolarizado
+        && estado.Efectiva.Cotizacion is { } enUso && enUso.Compra != estado.Configuracion.CompraAplicada
+            ? estado.Configuracion.CompraAplicada
+            : null;
+
     public static string Porcentaje(decimal? valor) => $"{valor?.ToString("0.##", Cultura) ?? "—"} %";
 
     public static string Pesos(decimal? valor) => valor is { } v ? "$ " + v.ToString("#,##0.00##", Cultura) : "—";

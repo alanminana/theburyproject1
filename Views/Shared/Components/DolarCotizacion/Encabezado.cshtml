@@ -30,6 +30,8 @@
     var oficial = Model.Oficial;
     var blue = Model.Blue;
     var puedeVerMoneda = User.TienePermiso("moneda", "view");
+    // «Cargar a mano» lleva a Dólar de hoy con la ventana abierta (?cargar=1): solo para quien puede cargarlo y ver esa pantalla.
+    var puedeCargar = puedeVerMoneda && User.TienePermiso("moneda", "updaterate");
 }
 
 <details class="cot-enc" data-modulo-mas data-cotizaciones-encabezado data-moneda-fija
@@ -104,7 +106,14 @@
         <p class="cot-enc__nota">El ERP usa el oficial comprador. El blue es solo informativo: no se usa en ninguna operación.</p>
         @if (puedeVerMoneda)
         {
-            <a asp-controller="ConfiguracionMoneda" asp-action="Index" class="cot-enc__enlace">Ver el dólar de hoy</a>
+            <div class="flex flex-wrap gap-x-4">
+                <a asp-controller="ConfiguracionMoneda" asp-action="Index" class="cot-enc__enlace">Ver el dólar de hoy</a>
+                @if (puedeCargar)
+                {
+                    <a asp-controller="ConfiguracionMoneda" asp-action="Index" asp-route-tab="@TheBuryProject.ViewModels.ConfiguracionMonedaViewModel.TabHoy" asp-route-cargar="1"
+                       class="cot-enc__enlace" data-cotizacion-cargar>Cargar a mano</a>
+                }
+            </div>
         }
     </div>
 </details>
