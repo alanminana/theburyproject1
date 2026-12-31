@@ -77,12 +77,6 @@
                     <input asp-for="Nombre" aria-required="true" aria-describedby="Nombre-error" readonly="@(!puedeEditar)" class="input-erp" />
                     <span asp-validation-for="Nombre" class="erp-campo__error" id="Nombre-error"></span>
                 </div>
-                <div class="pl-interruptor">
-                    <label class="cfg-interruptor">
-                        <input asp-for="Activa" type="checkbox" role="switch" disabled="@(!puedeEditar)" />
-                        Plantilla activa
-                    </label>
-                </div>
                 <div class="erp-campo">
                     <label asp-for="VigenteDesde"></label>
                     <input asp-for="VigenteDesde" aria-required="true" aria-describedby="VigenteDesde-error" type="date" data-fecha="hoy" readonly="@(!puedeEditar)" class="input-erp" />
@@ -92,6 +86,12 @@
                     <label asp-for="VigenteHasta"></label>
                     <input asp-for="VigenteHasta" aria-describedby="VigenteHasta-error" type="date" data-fecha="futura" readonly="@(!puedeEditar)" class="input-erp" />
                     <span asp-validation-for="VigenteHasta" class="erp-campo__error" id="VigenteHasta-error"></span>
+                </div>
+                <div class="pl-interruptor">
+                    <label class="cfg-interruptor">
+                        <input asp-for="Activa" type="checkbox" role="switch" disabled="@(!puedeEditar)" />
+                        Plantilla activa
+                    </label>
                 </div>
                 <div class="erp-campo erp-campo--ancho">
                     <p class="erp-campo__etiqueta">Interés por mora</p>
