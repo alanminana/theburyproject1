@@ -1,10 +1,13 @@
 using System.Data.Common;
+using System.Runtime.CompilerServices;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using TheBuryProject.Models.Entities;
 
 namespace TheBuryProject.Data
 {
     /// <summary>
-    /// Cuenta las filas que se escribieron en la base mientras corre una operación (guardados de EF, <c>ExecuteUpdate</c>,
+    /// Cuenta los cambios que se escribieron en la base mientras corre una operación (guardados de EF, <c>ExecuteUpdate</c>,
     /// <c>ExecuteDelete</c> y SQL de escritura), con cualquier contexto: el de la petición o uno propio de un servicio. Lo usa la
     /// auditoría para no anotar como hecho algo que no cambió nada (una venta que no existe y responde «eliminada», un proceso sin
     /// pendientes). La medición viaja con el flujo asíncrono de la operación y no la ven otras peticiones.
@@ -46,22 +49,81 @@ namespace TheBuryProject.Data
             public void Dispose() => Actual.Value = _anterior;
         }
 
-        /// <summary>Lo que guarda <c>SaveChanges</c>.</summary>
+        /// <summary>
+        /// Lo que guarda <c>SaveChanges</c>, sin las filas de la propia auditoría: un evento de «denegado» o de un intento no es un
+        /// cambio de la persona. Se cuenta antes de guardar (después ya no se distingue qué era) y se suma si el guardado terminó bien.
+        /// </summary>
         internal sealed class GuardadoInterceptor : SaveChangesInterceptor
         {
             public static readonly GuardadoInterceptor Instancia = new();
 
+            private static readonly ConditionalWeakTable<DbContext, StrongBox<int>> PorGuardar = new();
+
+            public override InterceptionResult<int> SavingChanges(DbContextEventData eventData, InterceptionResult<int> result)
+            {
+                Contar(eventData.Context);
+                return result;
+            }
+
+            public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+                DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+            {
+                Contar(eventData.Context);
+                return ValueTask.FromResult(result);
+            }
+
             public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
             {
-                Sumar(result);
+                SumarLoContado(eventData.Context, result);
                 return result;
             }
 
             public override ValueTask<int> SavedChangesAsync(
                 SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
             {
-                Sumar(result);
+                SumarLoContado(eventData.Context, result);
                 return ValueTask.FromResult(result);
+            }
+
+            public override void SaveChangesFailed(DbContextErrorEventData eventData) => Descartar(eventData.Context);
+
+            public override Task SaveChangesFailedAsync(DbContextErrorEventData eventData, CancellationToken cancellationToken = default)
+            {
+                Descartar(eventData.Context);
+                return Task.CompletedTask;
+            }
+
+            public override void SaveChangesCanceled(DbContextEventData eventData) => Descartar(eventData.Context);
+
+            public override Task SaveChangesCanceledAsync(DbContextEventData eventData, CancellationToken cancellationToken = default)
+            {
+                Descartar(eventData.Context);
+                return Task.CompletedTask;
+            }
+
+            // Fuera de una medición (procesos automáticos, arranque) no se recorre nada.
+            private static void Contar(DbContext? contexto)
+            {
+                if (contexto == null || Actual.Value == null)
+                    return;
+                var cambios = contexto.ChangeTracker.Entries().Count(e =>
+                    e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted && e.Entity is not SeguridadEventoAuditoria);
+                PorGuardar.AddOrUpdate(contexto, new StrongBox<int>(cambios));
+            }
+
+            private static void SumarLoContado(DbContext? contexto, int result)
+            {
+                if (contexto == null || !PorGuardar.TryGetValue(contexto, out var contado))
+                    return;
+                PorGuardar.Remove(contexto);
+                if (result > 0)
+                    Sumar(contado.Value);
+            }
+
+            private static void Descartar(DbContext? contexto)
+            {
+                if (contexto != null)
+                    PorGuardar.Remove(contexto);
             }
         }
 

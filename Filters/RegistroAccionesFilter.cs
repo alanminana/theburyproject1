@@ -16,13 +16,17 @@ namespace TheBuryProject.Filters
     /// acción que no sea GET. Antes solo quedaba lo que cada módulo registraba a mano (usuarios, roles, documentos, cajas…) y el
     /// resto del trabajo no dejaba rastro. Reglas:
     /// <list type="bullet">
-    /// <item>Solo con sesión iniciada, solo si la acción escribió algo en la base (<see cref="CambiosEnLaBase"/>) y solo si terminó
-    /// bien: sin excepción, sin errores de validación, sin código 4xx/5xx, sin un <c>TempData["Error"]</c> nuevo y sin un JSON con
-    /// <c>success</c>/<c>ok</c> en falso. Hay pantallas que responden «eliminada» o «recalculada» aunque no exista lo pedido: sin
-    /// filas escritas no se anota nada.</item>
+    /// <item>Solo con sesión iniciada y solo si la acción escribió algo en la base (<see cref="CambiosEnLaBase"/>; las filas de la
+    /// propia auditoría no cuentan). Hay pantallas que responden «eliminada» o «recalculada» aunque no exista lo pedido: sin filas
+    /// escritas no se anota nada. Lo que solo calcula, simula o previsualiza no escribe y queda afuera solo.</item>
+    /// <item>Si escribió, se anota siempre, aunque haya terminado mal (excepción, validación, 4xx/5xx, <c>TempData["Error"]</c> o un
+    /// JSON con <c>success</c>/<c>ok</c> en falso): el detalle lo dice, porque puede que se haya revertido. Así nadie oculta un cambio
+    /// mandando un dato inválido.</item>
     /// <item>El detalle es el mensaje que vio la persona (el de éxito o, si no hubo, el aviso).</item>
-    /// <item>Si el módulo ya registró su propio evento en la misma petición (más detallado), no agrega otro.</item>
-    /// <item>No registra lo que solo calcula o muestra (simular, previsualizar, calcular) ni marcar una notificación como leída.</item>
+    /// <item>Si el mismo módulo ya guardó su propio evento en la petición (más detallado), no agrega otro; uno de otro módulo (el
+    /// documento que emite una venta, por ejemplo) no lo reemplaza.</item>
+    /// <item>El id es el que devuelve el servidor (la ficha a la que redirige o el «id» del JSON) antes que el que mandó el pedido.</item>
+    /// <item>Marcar una notificación como leída y las notas personales no se anotan.</item>
     /// <item>Guarda con su propio contexto de base: nunca confirma algo que la acción haya dejado sin guardar, y si falla no cambia
     /// la respuesta.</item>
     /// </list>
@@ -42,14 +46,12 @@ namespace TheBuryProject.Filters
             "Reporte",             // arma un reporte: no cambia nada
         };
 
-        /// <summary>Acciones POST que solo calculan, validan o marcan algo como leído.</summary>
+        /// <summary>Acciones POST que solo marcan algo como leído para quien lo mira, o validan sin guardar.</summary>
         private static readonly HashSet<string> AccionesQueNoSeRegistran = new(StringComparer.OrdinalIgnoreCase)
         {
             "Notificacion.MarcarComoLeida", "Notificacion.MarcarTodasComoLeidas", "Mora.MarcarLeida",
             "CotizacionApi.ConversionPreflight", "MercadoLibre.BorradorValidar",
         };
-
-        private static readonly string[] PrefijosQueNoCambian = ["Previsualizar", "Calcular", "Probar", "Test"];
 
         private readonly ISeguridadAuditoriaService _auditoria;
         private readonly IServiceScopeFactory _scopes;
@@ -93,20 +95,22 @@ namespace TheBuryProject.Filters
 
             try
             {
-                if (filasEscritas == 0 || _auditoria.RegistroEventosEnEstaOperacion || !TerminoBien(ejecutada, mensajes))
+                var modulo = RotulosAuditoria.ModuloDeControlador(accion.ControllerName);
+                if (filasEscritas == 0 || _auditoria.RegistroEventoDelModulo(modulo))
                     return;
 
-                var id = idPedido ?? IdDelResultado(ejecutada.Result);
+                var id = IdDelResultado(ejecutada.Result, accion.ControllerName) ?? idPedido;
                 var entidad = RotulosAuditoria.EntidadDeControlador(accion.ControllerName) + (id == null ? string.Empty : $" {id}");
+                var detalle = TerminoBien(ejecutada, mensajes) ? MensajeVisto(ejecutada, mensajes) : DetalleDeFalla(ejecutada, mensajes);
 
                 // Contexto propio: la acción ya guardó lo suyo; acá no se arrastra nada que haya quedado pendiente en el suyo.
                 using var scope = _scopes.CreateScope();
                 var registro = scope.ServiceProvider.GetRequiredService<ISeguridadAuditoriaService>();
                 await registro.RegistrarEventoAsync(
-                    RotulosAuditoria.ModuloDeControlador(accion.ControllerName),
+                    modulo,
                     RotulosAuditoria.AccionDeEndpoint(accion.ControllerName, accion.ActionName),
                     entidad.Length <= 200 ? entidad : entidad[..200],
-                    MensajeVisto(ejecutada, mensajes));
+                    detalle);
             }
             catch (Exception ex)
             {
@@ -124,15 +128,9 @@ namespace TheBuryProject.Filters
             return http.User.Identity?.IsAuthenticated == true && SeRegistraAccion(accion.ControllerName, accion.ActionName);
         }
 
-        /// <summary>Si la acción cambia datos y se registra (las que solo calculan, simulan o previsualizan, no).</summary>
+        /// <summary>Si la acción se anota cuando escribe (todas, salva las de las dos listas de arriba).</summary>
         internal static bool SeRegistraAccion(string controlador, string nombre)
-        {
-            if (ControladoresQueNoSeRegistran.Contains(controlador) || AccionesQueNoSeRegistran.Contains($"{controlador}.{nombre}"))
-                return false;
-            return !nombre.Contains("Simular", StringComparison.OrdinalIgnoreCase)
-                   && !nombre.Contains("Preview", StringComparison.OrdinalIgnoreCase)
-                   && !PrefijosQueNoCambian.Any(p => nombre.StartsWith(p, StringComparison.OrdinalIgnoreCase));
-        }
+            => !ControladoresQueNoSeRegistran.Contains(controlador) && !AccionesQueNoSeRegistran.Contains($"{controlador}.{nombre}");
 
         internal static bool TerminoBien(ActionExecutedContext ejecutada, IReadOnlyDictionary<string, string> mensajes)
         {
@@ -209,6 +207,18 @@ namespace TheBuryProject.Filters
             return texto.Length <= 1000 ? texto : texto[..1000];
         }
 
+        /// <summary>Escribió pero terminó mal: se dice, con el mensaje de error si lo hubo.</summary>
+        private static string DetalleDeFalla(ActionExecutedContext ejecutada, IReadOnlyDictionary<string, string> mensajes)
+        {
+            var error = Primero(mensajes, ClavesDeError)
+                        ?? (ejecutada.Result is JsonResult { Value: { } valor } && valor is not IEnumerable
+                            ? (Leer(valor, "error") ?? Leer(valor, "message") ?? Leer(valor, "mensaje")) as string
+                            : null);
+            var texto = "Terminó con un error y puede que no se haya guardado"
+                        + (string.IsNullOrWhiteSpace(error) ? "." : ": " + error.Trim());
+            return texto.Length <= 1000 ? texto : texto[..1000];
+        }
+
         private static bool TieneError(ViewDataDictionary viewData)
             => ClavesDeError.Any(clave => viewData[clave] is string texto && !string.IsNullOrWhiteSpace(texto));
 
@@ -250,11 +260,14 @@ namespace TheBuryProject.Filters
             return null;
         }
 
-        /// <summary>El id de lo que se creó: la redirección a su ficha o el «id» del JSON.</summary>
-        private static string? IdDelResultado(IActionResult? resultado) => resultado switch
+        /// <summary>
+        /// El id que devuelve el servidor: la redirección a una ficha del mismo controlador o el «id» del JSON. Va antes que el del
+        /// pedido, que en un alta lo podría poner quien la manda. Una redirección a otro controlador es otra cosa (el crédito de una venta).
+        /// </summary>
+        private static string? IdDelResultado(IActionResult? resultado, string controlador) => resultado switch
         {
-            RedirectToActionResult r => ComoId(r.RouteValues?.GetValueOrDefault("id")),
-            RedirectToRouteResult r => ComoId(r.RouteValues?.GetValueOrDefault("id")),
+            RedirectToActionResult r when r.ControllerName == null || string.Equals(r.ControllerName, controlador, StringComparison.OrdinalIgnoreCase)
+                => ComoId(r.RouteValues?.GetValueOrDefault("id")),
             // { id = … } o { success = true, entity = new { id = … } } (altas rápidas del catálogo).
             JsonResult j when j.Value != null && j.Value is not IEnumerable
                 => ComoId(Leer(j.Value, "id")) ?? (Leer(j.Value, "entity") is { } entidad and not IEnumerable ? ComoId(Leer(entidad, "id")) : null),

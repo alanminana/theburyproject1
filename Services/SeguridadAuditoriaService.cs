@@ -22,13 +22,16 @@ public class SeguridadAuditoriaService : ISeguridadAuditoriaService
         _logger = logger;
     }
 
-    public bool RegistroEventosEnEstaOperacion { get; private set; }
+    /// <summary>Los eventos de esta operación; uno quedó guardado cuando la base le dio su número.</summary>
+    private readonly List<SeguridadEventoAuditoria> _eventosDeEstaOperacion = new();
+
+    public bool RegistroEventoDelModulo(string modulo) => _eventosDeEstaOperacion.Any(e =>
+        e.Id > 0 && string.Equals(RotulosAuditoria.Modulo(e.Modulo), modulo, StringComparison.OrdinalIgnoreCase));
 
     private SeguridadEventoAuditoria CrearEvento(string modulo, string accion, string entidad, string? detalle,
         string? usuarioId = null, string? usuarioNombre = null)
     {
-        RegistroEventosEnEstaOperacion = true;
-        return new()
+        var evento = new SeguridadEventoAuditoria
         {
             FechaEvento = DateTime.UtcNow,
             UsuarioId = usuarioId ?? _currentUserService.GetUserId(),
@@ -39,6 +42,8 @@ public class SeguridadAuditoriaService : ISeguridadAuditoriaService
             Detalle = string.IsNullOrWhiteSpace(detalle) ? null : detalle.Trim(),
             DireccionIp = _currentUserService.GetIpAddress()
         };
+        _eventosDeEstaOperacion.Add(evento);
+        return evento;
     }
 
     public void AgregarEvento(string modulo, string accion, string entidad, string? detalle = null) =>

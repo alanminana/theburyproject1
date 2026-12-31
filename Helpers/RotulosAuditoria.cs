@@ -99,7 +99,7 @@ public static class RotulosAuditoria
         ["Ticket"] = "Tickets",
         ["TicketApi"] = "Tickets",
         ["Usuarios"] = "Seguridad",
-        ["VencimientoCreditos"] = "Créditos",
+        ["VencimientoCreditos"] = "Configuración", // pantalla de Configuración (permiso configuracion); su evento propio va en ese módulo
         ["Venta"] = "Ventas",
         ["VentaApi"] = "Ventas",
         ["VentaCostoServicios"] = "Ventas",
@@ -315,6 +315,14 @@ public static class RotulosAuditoria
     /// <summary>Acciones cuyo nombre armado se leería al revés («BorradorCrear») o con palabras sueltas: «Controlador.Acción».</summary>
     private static readonly Dictionary<string, string> AccionesPropias = new(StringComparer.OrdinalIgnoreCase)
     {
+        // Las que suelen solo mostrar o calcular: si alguna vez escriben, quedan con su nombre.
+        ["CotizacionApi.ConversionPreview"] = "Calcular conversión",
+        ["Credito.PreviewPagoMultiple"] = "Calcular pago de varias cuotas",
+        ["Diagnostico.TestLogin"] = "Probar la entrada",
+        ["DocumentosConfig.PlantillaPreview"] = "Ver plantilla de muestra",
+        ["DocumentosConfig.PlantillaPreviewPdf"] = "Ver plantilla de muestra en PDF",
+        ["MercadoLibre.OrdenSimularClaim"] = "Simular reclamo de la orden",
+        ["MercadoLibre.SyncPreview"] = "Ver qué se sincronizaría",
         ["CambiosPrecios.AplicarRapido"] = "Aplicar cambio rápido",
         ["Catalogo.AplicarCambioPrecioDirecto"] = "Aplicar cambio de precio",
         ["Catalogo.AplicarCambioPrecios"] = "Aplicar cambio de precios",
