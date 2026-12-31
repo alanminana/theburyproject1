@@ -109,6 +109,14 @@
     }
 }
 
+/* «Agregar un plan» o «Agregar un perfil» con cambios pendientes en la página: guardarlos antes o descartarlos. */
+.credito-pendientes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-top: .5rem;
+}
+
 .credito-ejemplo {
     font-variant-numeric: tabular-nums;
     color: var(--erp-fg-1);

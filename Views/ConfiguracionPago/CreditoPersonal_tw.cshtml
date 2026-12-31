@@ -32,8 +32,11 @@
     var puedeGestionarPunitorio = puedeVerPunitorio && User.TienePermiso("configuracion", "managepunitorio");
     ViewData["CfgSoloLectura"] = !puedeEditar && !puedeGestionarPunitorio;
 
-    // El servidor rechazó uno de los dos formularios: el del recargo por atraso lo avisa con ActiveSection.
-    var rechazo = !ViewData.ModelState.IsValid && ViewData["ActiveSection"] as string != "s7";
+    // El servidor rechazó un formulario: el del recargo por atraso lo avisa con ActiveSection. Un alta rechazada en su ventana
+    // (Agregar…CreditoPersonal) vuelve con la ventana abierta y no deja nada pendiente en la página: lo de la página es lo guardado.
+    var enviado = !ViewData.ModelState.IsValid && ViewData["ActiveSection"] as string != "s7";
+    var accion = ViewContext.RouteData.Values["action"] as string;
+    var rechazo = enviado && accion is not ("AgregarPlanCreditoPersonal" or "AgregarPerfilCreditoPersonal");
 
     var general = Model.DefaultsGlobales ?? new DefaultsGlobalesViewModel();
     var semaforo = Model.SemaforoFinanciero ?? new SemaforoFinancieroViewModel();
@@ -44,8 +47,8 @@
     var limites = Model.LimitesPorPuntaje;
     var ofrecidos = planes.Where(c => c.Activo).Select(c => c.CantidadCuotas).Distinct().OrderBy(n => n).ToList();
     var habilitados = limites.Where(l => l.Activo).Select(l => l.LimiteMonto).ToList();
-    var altaPlan = rechazo && Escrito("nuevaCuotaCantidad").Length > 0;
-    var altaPerfil = rechazo && !altaPlan && Escrito("nuevoPerfilNombre").Trim().Length > 0;
+    var altaPlan = enviado && (accion == "AgregarPlanCreditoPersonal" || Escrito("nuevaCuotaCantidad").Length > 0);
+    var altaPerfil = enviado && !altaPlan && (accion == "AgregarPerfilCreditoPersonal" || Escrito("nuevoPerfilNombre").Trim().Length > 0);
 
     // Historial del recargo por atraso: la tabla va dentro de la sección #s7 y su panel «Columnas», fuera del formulario.
     ColumnaTabla[] columnasAtraso =
@@ -483,9 +486,10 @@
 
         @if (puedeEditar)
         {
-            @* La cantidad nace vacía: si no, «Guardar cambios» agregaría el plan sin que nadie lo pida. Lo obligatorio de estos dos
-               diálogos se exige recién al pulsar su botón. data-inicial: a dónde vuelve «Cancelar» si el servidor devolvió lo escrito. *@
-            <dialog id="m-cuota" class="erp-dialogo" aria-labelledby="m-cuota-titulo" data-credito-dialogo @(altaPlan ? "data-dialogo-al-cargar" : null)>
+            @* Estas dos ventanas guardan solo lo suyo (data-credito-solo): su botón envía a su propia acción (formaction) y revisa solo
+               sus campos (formnovalidate + credito-personal-config.js). La cantidad nace vacía: si no, «Guardar cambios» agregaría el
+               plan sin que nadie lo pida. data-inicial: a dónde vuelve «Cancelar» si el servidor devolvió lo escrito. *@
+            <dialog id="m-cuota" class="erp-dialogo" aria-labelledby="m-cuota-titulo" data-credito-dialogo data-credito-solo @(altaPlan ? "data-dialogo-al-cargar" : null)>
                 <h2 class="erp-dialogo__titulo" id="m-cuota-titulo">Agregar un plan</h2>
                 <div class="erp-dialogo__cuerpo">
                     @if (altaPlan)
@@ -517,16 +521,26 @@
                         <input type="hidden" name="nuevaCuotaActivo" value="false" />
                         Ofrecerlo desde ahora
                     </label>
-                    <p class="erp-campo__ayuda" data-credito-otros hidden>También se guardan los otros cambios de esta pantalla.</p>
-                    <p class="erp-campo__error" role="alert" data-credito-afuera></p>
+                    @* Guarda solo el plan (AgregarPlanCreditoPersonal): lo cambiado en la página no viaja y se pierde. Lo dice al abrir. *@
+                    <div class="alert-erp alert-erp-warning" data-credito-otros hidden>
+                        <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                        <div>
+                            <p>Tenés cambios sin guardar en la página. «Agregar el plan» no los guarda: se pierden.</p>
+                            <p class="credito-pendientes">
+                                <button type="button" class="btn-erp-secondary btn-erp-sm" data-credito-guardar-pagina>Guardar los cambios primero</button>
+                                <button type="button" class="btn-erp-ghost btn-erp-sm" data-credito-descartar>Descartarlos</button>
+                            </p>
+                        </div>
+                    </div>
                 </div>
                 <div class="erp-dialogo__pie" data-ayuda-ancla="configuracion-credito-plan-pie">
                     <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
-                    <button type="submit" class="btn-erp-primary" data-credito-aceptar>Agregar el plan</button>
+                    <button type="submit" class="btn-erp-primary" data-credito-aceptar formnovalidate
+                            formaction="@Url.Action("AgregarPlanCreditoPersonal", "ConfiguracionPago")">Agregar el plan</button>
                 </div>
             </dialog>
 
-            <dialog id="m-perfil" class="erp-dialogo" aria-labelledby="m-perfil-titulo" data-credito-dialogo @(altaPerfil ? "data-dialogo-al-cargar" : null)>
+            <dialog id="m-perfil" class="erp-dialogo" aria-labelledby="m-perfil-titulo" data-credito-dialogo data-credito-solo @(altaPerfil ? "data-dialogo-al-cargar" : null)>
                 <h2 class="erp-dialogo__titulo" id="m-perfil-titulo">Agregar un perfil</h2>
                 <div class="erp-dialogo__cuerpo">
                     @if (altaPerfil)
@@ -586,12 +600,22 @@
                         <input type="hidden" name="nuevoPerfilActivo" value="false" />
                         Se puede elegir en los clientes
                     </label>
-                    <p class="erp-campo__ayuda" data-credito-otros hidden>También se guardan los otros cambios de esta pantalla.</p>
-                    <p class="erp-campo__error" role="alert" data-credito-afuera></p>
+                    @* Guarda solo el perfil (AgregarPerfilCreditoPersonal): lo cambiado en la página no viaja y se pierde. Lo dice al abrir. *@
+                    <div class="alert-erp alert-erp-warning" data-credito-otros hidden>
+                        <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                        <div>
+                            <p>Tenés cambios sin guardar en la página. «Agregar el perfil» no los guarda: se pierden.</p>
+                            <p class="credito-pendientes">
+                                <button type="button" class="btn-erp-secondary btn-erp-sm" data-credito-guardar-pagina>Guardar los cambios primero</button>
+                                <button type="button" class="btn-erp-ghost btn-erp-sm" data-credito-descartar>Descartarlos</button>
+                            </p>
+                        </div>
+                    </div>
                 </div>
                 <div class="erp-dialogo__pie" data-ayuda-ancla="configuracion-credito-perfil-nuevo-pie">
                     <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
-                    <button type="submit" class="btn-erp-primary" data-credito-aceptar>Agregar el perfil</button>
+                    <button type="submit" class="btn-erp-primary" data-credito-aceptar formnovalidate
+                            formaction="@Url.Action("AgregarPerfilCreditoPersonal", "ConfiguracionPago")">Agregar el perfil</button>
                 </div>
             </dialog>
 

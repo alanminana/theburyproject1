@@ -214,6 +214,7 @@
         var propio = dialogo.querySelector('form');
         var aceptar = dialogo.querySelector('[data-credito-aceptar]');
         var afuera = dialogo.querySelector('[data-credito-afuera]');
+        var solo = dialogo.hasAttribute('data-credito-solo');
         var campos = $$('input, select, textarea', dialogo);
         var obligatorios = $$('[data-obligatorio]', dialogo);
 
@@ -238,6 +239,16 @@
         aceptar.addEventListener('click', function (e) {
             if (!dialogo.open) return; // Enter en otro campo del formulario: es «Guardar cambios».
             obligatorios.forEach(function (c) { c.required = true; });
+            if (solo) {
+                // Guarda solo lo de esta ventana (formnovalidate): se revisan sus campos y nada más. checkValidity dispara
+                // «invalid», que escribe el mensaje junto al campo (configuracion-general.js).
+                var malo = campos.filter(function (c) { return c.willValidate && !c.checkValidity(); })[0];
+                if (malo) {
+                    e.preventDefault();
+                    malo.focus();
+                }
+                return;
+            }
             afuera.textContent = '';
             if (campos.some(function (c) { return !c.validity.valid; })) return;
             var resto = Array.prototype.filter.call(formulario.elements, function (c) { return c.willValidate && !dialogo.contains(c) && !c.validity.valid; });
@@ -254,12 +265,43 @@
     });
 
     // Al abrir, si ya había cambios sin guardar en la pantalla, el diálogo dice qué pasa con ellos.
+    function avisarPendientes(dialogo) {
+        var nota = dialogo && dialogo.querySelector('[data-credito-otros]');
+        if (!nota) return;
+        nota.hidden = !document.querySelector('[data-cfg-barra][data-pendiente]');
+        // «Descartarlos» solo donde la barra lo ofrece: tras un rechazo, lo de la página no es lo guardado.
+        var descartar = nota.querySelector('[data-credito-descartar]');
+        var deLaBarra = formulario && formulario.querySelector('[data-cfg-descartar]');
+        if (descartar) descartar.hidden = !deLaBarra || deLaBarra.hidden;
+    }
     document.addEventListener('click', function (e) {
         var abre = e.target instanceof Element && e.target.closest('[data-dialogo-abrir]');
-        if (!abre) return;
-        var dialogo = document.getElementById(abre.getAttribute('data-dialogo-abrir'));
-        var nota = dialogo && dialogo.querySelector('[data-credito-otros]');
-        if (nota) nota.hidden = !document.querySelector('[data-cfg-barra][data-pendiente]');
+        if (abre) avisarPendientes(document.getElementById(abre.getAttribute('data-dialogo-abrir')));
+    });
+
+    // Las ventanas que guardan solo lo suyo ofrecen, con cambios pendientes en la página, guardarlos antes o descartarlos.
+    $$('dialog[data-credito-solo]').forEach(function (dialogo) {
+        var guardarPagina = dialogo.querySelector('[data-credito-guardar-pagina]');
+        var descartar = dialogo.querySelector('[data-credito-descartar]');
+        if (guardarPagina) {
+            guardarPagina.addEventListener('click', function () {
+                // Lo escrito en la ventana no viaja con la página: vuelve a vacío antes de cerrar y enviar.
+                $$('input, select, textarea', dialogo).forEach(restaurar);
+                dialogo.close();
+                formulario.requestSubmit(formulario.querySelector('[data-cfg-barra] button[type="submit"]'));
+            });
+        }
+        if (descartar) {
+            descartar.addEventListener('click', function () {
+                formulario.reset();
+                // La barra se redibuja después del «reset» (configuracion-general.js) y avisa con cfg:restablecido.
+                formulario.addEventListener('cfg:restablecido', function () {
+                    avisarPendientes(dialogo);
+                    var primero = dialogo.querySelector('.erp-dialogo__cuerpo input:not([type="hidden"])');
+                    if (primero) primero.focus();
+                }, { once: true });
+            });
+        }
     });
 
     // ── Recargo por atraso ──

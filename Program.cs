@@ -241,6 +241,7 @@ builder.Services.AddScoped<IServicioVentaPrecioService, ServicioVentaPrecioServi
 builder.Services.AddScoped<IConfiguracionResumenService, ConfiguracionResumenService>();
 builder.Services.AddScoped<IPrefijoNumeracionService, PrefijoNumeracionService>();
 builder.Services.AddScoped<IConfiguracionPagoService, ConfiguracionPagoService>();
+builder.Services.AddScoped<ICreditoPersonalConfiguracionGuardado, CreditoPersonalConfiguracionGuardado>();
 builder.Services.AddScoped<IConfiguracionPagoGlobalAdminService, ConfiguracionPagoService>();
 builder.Services.AddScoped<IConfiguracionPagoGlobalQueryService, ConfiguracionPagoGlobalQueryService>();
 builder.Services.AddScoped<ICotizacionPagoCalculator, CotizacionPagoCalculator>();
