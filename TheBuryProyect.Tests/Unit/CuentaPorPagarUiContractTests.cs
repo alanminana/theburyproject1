@@ -179,8 +179,8 @@ public class CuentaPorPagarUiContractTests
         var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
         Assert.Contains("<partial name=\"_CxpImputacion\"", html);
         Assert.DoesNotContain("<table", html);
-        Assert.Contains("data-cxp-errores", html);
-        Assert.Contains("<script src=\"~/js/cuenta-por-pagar-errores.js\"", html);
+        Assert.Contains("data-erp-errores", html);
+        Assert.Contains("<script src=\"~/js/erp-errores.js\"", html);
     }
 
     [Fact]
@@ -208,9 +208,13 @@ public class CuentaPorPagarUiContractTests
         Assert.Contains("ViewBag.Errores as IEnumerable<ErrorFormularioCxp>", alertas);
         Assert.Contains("Html.GenerateIdFromName(e.Campo)", alertas);
 
-        var js = Leer("wwwroot", "js", "cuenta-por-pagar-errores.js");
-        Assert.Contains("form[data-cxp-errores]", js);
-        Assert.Contains("data-cxp-resumen-errores", js);
+        // P-47: el resumen es el común, con el id de siempre.
+        Assert.Contains("<partial name=\"_ErroresFormulario\" model=\"@(new ErroresFormularioVista(\"cxp-error\"", alertas);
+
+        var js = Leer("wwwroot", "js", "erp-errores.js");
+        Assert.Contains("form[data-erp-errores]", js);
+        Assert.Contains("data-erp-resumen-errores", js);
+        Assert.DoesNotContain("'role', 'alert'", js);
     }
 
     [Theory]
@@ -285,7 +289,7 @@ public class CuentaPorPagarUiContractTests
     [Theory]
     [InlineData("cuenta-por-pagar-imputacion.js")]
     [InlineData("cuenta-por-pagar-comprobante.js")]
-    [InlineData("cuenta-por-pagar-errores.js")]
+    [InlineData("erp-errores.js")]
     public void ElScriptSoloAyudaVisualmenteYNoContieneReglasDeNegocio(string archivo)
     {
         var js = Leer("wwwroot", "js", archivo);

@@ -82,7 +82,7 @@
             </div>
         }
         @* B-1: sin restaurar lo escrito al volver con «Atrás» (ver Pagar_tw.cshtml). *@
-        <form asp-action="Anticipar" method="post" autocomplete="off" data-prevent-double-submit data-cxp-errores aria-label="Registro de anticipo a proveedor" class="grid gap-4">
+        <form asp-action="Anticipar" method="post" autocomplete="off" data-prevent-double-submit data-erp-errores aria-label="Registro de anticipo a proveedor" class="grid gap-4">
             <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
             <input type="hidden" name="ClaveIdempotencia" value="@d.ClaveIdempotencia" />
 
@@ -186,5 +186,5 @@
 
 @section Scripts {
     <script src="~/js/cuenta-por-pagar-imputacion.js" asp-append-version="true"></script>
-    <script src="~/js/cuenta-por-pagar-errores.js" asp-append-version="true"></script>
+    <script src="~/js/erp-errores.js" asp-append-version="true"></script>
 }

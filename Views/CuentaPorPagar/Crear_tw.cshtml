@@ -61,7 +61,7 @@
     }
     else
     {
-        <form asp-action="Crear" method="post" data-prevent-double-submit data-cxp-errores data-cxp-comprobante aria-label="Alta de comprobante de proveedor" class="grid gap-4">
+        <form asp-action="Crear" method="post" data-prevent-double-submit data-erp-errores data-cxp-comprobante aria-label="Alta de comprobante de proveedor" class="grid gap-4">
             <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
 
             <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
@@ -160,5 +160,5 @@
 
 @section Scripts {
     <script src="~/js/cuenta-por-pagar-comprobante.js" asp-append-version="true"></script>
-    <script src="~/js/cuenta-por-pagar-errores.js" asp-append-version="true"></script>
+    <script src="~/js/erp-errores.js" asp-append-version="true"></script>
 }

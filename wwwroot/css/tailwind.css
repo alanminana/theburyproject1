@@ -2301,9 +2301,6 @@
   .text-slate-600 {
     color: var(--color-slate-600);
   }
-  .text-slate-900 {
-    color: var(--color-slate-900);
-  }
   .text-violet-400 {
     color: var(--color-violet-400);
   }
@@ -3576,11 +3573,6 @@
   .dark\:text-slate-400 {
     &:where(.dark, .dark *) {
       color: var(--color-slate-400);
-    }
-  }
-  .dark\:text-white {
-    &:where(.dark, .dark *) {
-      color: var(--color-white);
     }
   }
   .dark\:text-yellow-400 {

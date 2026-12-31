@@ -124,7 +124,7 @@ async function volverYReenviar(page, failures, { formulario, clave, claveAnterio
         await expect(page.locator('#cxp-reciente')).toContainText(aviso);
         const antes = failures.posts.length;
         await page.getByRole('button', { name: boton }).click();
-        await expect(page.locator('[data-cxp-resumen-errores]')).toBeVisible();
+        await expect(page.locator('[data-erp-resumen-errores]')).toBeVisible();
         await expect(page).toHaveURL(formulario);
         expect(failures.posts.length, 'sin importes no se envía nada').toBe(antes);
         return 'pedido de nuevo';

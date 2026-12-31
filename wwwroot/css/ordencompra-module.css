@@ -330,19 +330,9 @@
     }
 }
 
-.oc-alta__errores {
-    align-items: flex-start;
-}
-
-.oc-alta__errores-texto {
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.oc-alta__errores-texto ul {
-    margin-top: .25rem;
-    padding-inline-start: 1.25rem;
-    list-style: disc;
+/* P-47: el resumen de errores es el común (Shared/_ErroresFormulario); en la grilla del alta el espacio lo da el gap. */
+.oc-alta > #banner-errores {
+    margin-block-end: 0;
 }
 
 .oc-alta__fijo {

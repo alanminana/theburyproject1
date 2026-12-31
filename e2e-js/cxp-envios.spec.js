@@ -32,7 +32,7 @@ const CAMPOS = `
 <p><strong data-cxp-total></strong> <span data-cxp-diferencia></span></p>
 <button type="submit" id="go" data-cxp-submit>Registrar</button>`;
 
-async function montar(page, cuerpo, scripts = ['shared-ui.js', 'cuenta-por-pagar-imputacion.js', 'cuenta-por-pagar-errores.js']) {
+async function montar(page, cuerpo, scripts = ['shared-ui.js', 'cuenta-por-pagar-imputacion.js', 'erp-errores.js']) {
     const envios = [];
     const errores = [];
     page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
@@ -172,15 +172,16 @@ test('al volver con importes cargados, «Pagar el saldo» se marca sola en las f
 });
 
 test('sin ninguna factura elegida no envía: el resumen de errores lo dice y lleva al primer importe', async ({ page }) => {
-    const { envios, errores } = await montar(page, `<form id="f" method="post" action="/CuentaPorPagar/x" data-prevent-double-submit data-cxp-errores${conPago([['300.00', ''], ['500.00', '']]).slice('<form'.length).replace('</form>', '')}
+    const { envios, errores } = await montar(page, `<form id="f" method="post" action="/CuentaPorPagar/x" data-prevent-double-submit data-erp-errores${conPago([['300.00', ''], ['500.00', '']]).slice('<form'.length).replace('</form>', '')}
 <label for="Fecha">Fecha del pago</label><input id="Fecha" name="Fecha" type="date" required>
 <label for="Origen">Origen de los fondos</label><select id="Origen" name="OrigenFondosId" required><option value="">Elegí…</option><option value="1">Banco</option></select>
 <button type="submit" id="go">Registrar pago</button></form>`);
     await page.locator('#go').click();
-    const resumen = page.locator('[data-cxp-resumen-errores]');
+    const resumen = page.locator('[data-erp-resumen-errores]');
     await expect(resumen).toBeVisible();
+    // Recibe el foco y por eso no es role="alert": se leería dos veces (P-47).
     await expect(resumen).toBeFocused();
-    await expect(resumen).toHaveAttribute('role', 'alert');
+    await expect(resumen).not.toHaveAttribute('role', /./);
     await expect(resumen.locator('li')).toHaveText([
         'Elegí al menos una factura y cuánto le pagás.', 'Fecha del pago: completalo.', 'Origen de los fondos: elegí una opción.']);
     await expect(page.locator('#Fecha')).toHaveAttribute('aria-invalid', 'true');
@@ -237,7 +238,7 @@ test('nuevo comprobante (D9): el total es neto + IVA, a la vista y en el campo o
 // ese número falso: «—». Con la regla de montos real (input-rules.js) y tecleado como lo haría la persona.
 test.describe('P-17: un importe ambiguo no da un total falso', () => {
     test.use({ locale: 'es-AR' });
-    const CON_REGLAS = ['shared-ui.js', 'input-rules.js', 'cuenta-por-pagar-imputacion.js', 'cuenta-por-pagar-errores.js'];
+    const CON_REGLAS = ['shared-ui.js', 'input-rules.js', 'cuenta-por-pagar-imputacion.js', 'erp-errores.js'];
     const sinNbsp = async (loc) => (await loc.textContent())?.replace(/\u00a0/g, ' ');
     const teclear = async (page, selector, texto) => {
         await page.locator(selector).fill('');

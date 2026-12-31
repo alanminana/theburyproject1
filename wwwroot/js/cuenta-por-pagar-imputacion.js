@@ -6,7 +6,7 @@
    como máximo lo disponible menos lo aplicado en las otras filas.
    NO decide nada: las reglas (no sobreimputar, suma = monto, saldos) las valida y aplica el servidor.
    El anti doble envío lo pone el formulario con data-prevent-double-submit (shared-ui.js); el resumen de errores antes de
-   enviar, cuenta-por-pagar-errores.js (evento cxp:validar).
+   enviar, erp-errores.js (evento erp:validar).
    También alterna el bloque del cheque emitido ([data-cxp-cheque], pago y anticipo): solo se ve con el medio que nombra.
    P-17: con un importe ambiguo («18.150») o mal escrito que todavía no se corrigió, el total muestra «—» y no un número falso
    (lo sabe input-rules.js: window.montoSinCorregir). Se recalcula al escribir, al cambiar y al salir de un campo. */
@@ -168,9 +168,9 @@
             actualizar();
             campo.focus();
         });
-        // Antes de enviar (cuenta-por-pagar-errores.js): sin ningún importe no hay nada que registrar. El servidor lo rechaza
+        // Antes de enviar (erp-errores.js): sin ningún importe no hay nada que registrar. El servidor lo rechaza
         // igual; así el aviso sale junto con los demás datos que falten, en lugar de en otra vuelta.
-        form.addEventListener('cxp:validar', function () {
+        form.addEventListener('erp:validar', function () {
             campos[0].setCustomValidity(sumaImputada() > 0 ? ''
                 : montoPago ? 'Elegí al menos una factura y cuánto le pagás.' : 'Escribí cuánto aplicás a al menos una factura.');
         });

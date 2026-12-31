@@ -160,7 +160,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         const fechaPago = await page.locator('#Fecha').inputValue();
         await page.locator('#Fecha').fill('');
         await page.getByRole('button', { name: 'Registrar pago' }).click();
-        const faltan = page.locator('[data-cxp-resumen-errores]');
+        const faltan = page.locator('[data-erp-resumen-errores]');
         await expect(faltan).toBeVisible();
         await expect(faltan.locator('li')).toHaveCount(2);
         await expect(faltan).toContainText('Fecha del pago');
@@ -298,7 +298,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         // Sin ninguna factura, no envía y lo dice.
         await page.locator('#OrigenFondosId').selectOption({ label: origen });
         await page.getByRole('button', { name: 'Registrar pago' }).click();
-        await expect(page.locator('[data-cxp-resumen-errores]')).toContainText('Elegí al menos una factura y cuánto le pagás.');
+        await expect(page.locator('[data-erp-resumen-errores]')).toContainText('Elegí al menos una factura y cuánto le pagás.');
 
         await page.getByLabel(`Pagar el saldo de A-PV1-${sufijo}`).check();
         await page.getByLabel(`Pagar el saldo de A-PV2-${sufijo}`).check();
