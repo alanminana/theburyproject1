@@ -361,6 +361,8 @@
     var acciones = document.querySelector('[data-cfg-recalculo]');
     if (acciones) {
         var ocupado = document.querySelector('[data-cfg-ocupado]');
+        // «Aplicar» llega deshabilitado del servidor hasta que se mira la vista previa: liberar no lo habilita.
+        $$('button[type="submit"]:disabled', acciones).forEach(function (b) { b.dataset.cfgSinVistaPrevia = ''; });
         // Misma recuperación que el guard compartido (shared-ui.js): si el envío se corta sin navegar, se rehabilita
         // sin reenviar nada y la persona decide si reintenta (ejecutar vuelve a pedir confirmación).
         var salvaguarda = 0;
@@ -369,7 +371,7 @@
             window.clearTimeout(salvaguarda);
             delete acciones.dataset.enviando;
             ocupado.textContent = '';
-            $$('button[type="submit"]', acciones).forEach(function (b) { b.disabled = false; });
+            $$('button[type="submit"]', acciones).forEach(function (b) { b.disabled = 'cfgSinVistaPrevia' in b.dataset; });
         };
         document.addEventListener('submit', function (e) {
             if (!acciones.contains(e.target) || e.defaultPrevented) return; // confirmación pendiente

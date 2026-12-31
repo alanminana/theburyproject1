@@ -17,8 +17,10 @@ const leer = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').r
 const sinComentarios = (razor) => razor.replace(/@\*[\s\S]*?\*@/g, '');
 const PARTIAL = sinComentarios(leer('Views/Shared/_ConfirmModal.cshtml'));
 const SCORING = sinComentarios(leer('Views/Mantenimiento/ScoringGlobal_tw.cshtml'));
+// Con «Aplicar» habilitado, como después de una vista previa con cambios (el servidor decide disabled="@sinAplicar").
 const PASOS = (SCORING.match(/<ol class="cfg-pasos"[\s\S]*?<\/ol>/) || [''])[0]
     .replace(/asp-action="(\w+)"/g, 'action="/Mantenimiento/$1"')
+    .replace(/\sdisabled="@\w+"/g, '')
     .replace(/@Html\.AntiForgeryToken\(\)/g, '<input type="hidden" name="__RequestVerificationToken" value="t">');
 
 const BARRA = `<div class="erp-barra-accion" data-cfg-barra>
@@ -260,6 +262,24 @@ test('recálculo: un corte de red libera las dos acciones sin reenviar', async (
     await expect(page.locator('[data-cfg-ocupado]')).toHaveText('');
     await page.waitForTimeout(1100);
     expect(posts).toHaveLength(1);
+    expect(errores).toEqual([]);
+});
+
+test('recálculo: sin vista previa «Aplicar» llega deshabilitado y un corte de red no lo habilita', async ({ page }) => {
+    const sinMirar = PASOS.replace('<button type="submit" class="btn-erp-secondary"', '<button type="submit" class="btn-erp-secondary" disabled');
+    const { posts, errores } = await montar(page, `${sinMirar}<p data-cfg-ocupado role="status"></p>`);
+    const ejecutar = page.locator('.cfg-paso--escribe').getByRole('button', { name: 'Aplicar' });
+    const previa = page.getByRole('button', { name: 'Ver qué cambiaría' });
+
+    await expect(ejecutar).toBeDisabled();
+    await previa.click();
+    await expect(previa).toBeDisabled();
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await expect(previa).toBeEnabled();
+    await expect(ejecutar).toBeDisabled();
+    await page.waitForTimeout(1100);
+    expect(posts).toHaveLength(1);
+    expect(posts[0].datos.get('preview')).toBe('true');
     expect(errores).toEqual([]);
 });
 
