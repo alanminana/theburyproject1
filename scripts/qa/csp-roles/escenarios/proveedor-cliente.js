@@ -62,7 +62,7 @@ module.exports = [
       const delBtn = fila2.locator('[data-proveedor-delete-form] button[type=submit]');
       await E.click(page, delBtn);
       E.check('la baja pide confirmacion (modal compartido)', await E.visible(page, '#confirmModal'));
-      await E.click(page, '#confirmModal .border-t [data-confirm-modal-close]');
+      await E.click(page, '#confirmModal [data-confirm-modal-cancelar]');
       E.check('cancelar la baja mantiene el proveedor', (await page.locator(`tr:has-text("${nombre}")`).count()) === 1);
       await E.click(page, delBtn);
       await E.visible(page, '#confirmModal');
@@ -111,7 +111,7 @@ module.exports = [
       await page.waitForTimeout(400);
       const abierto = () => page.evaluate(() => !document.getElementById('modal-cliente').classList.contains('hidden'));
       E.check('con cambios sin guardar aparece la confirmacion (modal compartido)', await E.visible(page, '#confirmModal'));
-      await E.click(page, '#confirmModal .border-t [data-confirm-modal-close]');
+      await E.click(page, '#confirmModal [data-confirm-modal-cancelar]');
       E.check('cancelar la confirmacion mantiene el modal', await abierto());
       await page.keyboard.press('Escape'); E.interacciones++;
       await E.visible(page, '#confirmModal');
