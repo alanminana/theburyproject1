@@ -82,6 +82,8 @@
 
     .oc-listado :where(.erp-listado__tabla:not([data-erp-tarjetas])) .erp-listado__acciones :is(.btn-erp-secondary, .btn-erp-ghost) {
         width: 9.5rem;
+        /* Una debajo de la otra: sin el aire lateral entre botones de erp-listado.css, que las corría de línea. */
+        margin-inline: 0;
         margin-block: .1875rem;
         line-height: 1.25;
         text-align: center;
