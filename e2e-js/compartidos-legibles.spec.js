@@ -200,3 +200,17 @@ test('la barra que aparece junto con el foco (recepción de una orden) no deja e
         return campo && b ? b.y - (campo.y + campo.height) : -1;
     }).toBeGreaterThanOrEqual(0);
 });
+
+test('a 390 una barra con cancelar y una acción de texto largo va en un solo renglón', async ({ page }) => {
+    await abrir(page, 390, 844);
+    await page.evaluate(() => {
+        const botones = document.querySelector('.erp-barra-accion__botones');
+        botones.innerHTML = '<a href="#c0" class="btn-erp-ghost">Cancelar</a><button type="button" class="btn-erp-primary whitespace-nowrap">Confirmar recepción</button>';
+    });
+    const [cancelar, accion] = await page.locator('.erp-barra-accion__botones > *').evaluateAll((els) => els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { top: Math.round(r.top), ancho: Math.round(r.width) };
+    }));
+    expect(cancelar.top).toBe(accion.top);
+    expect(Math.min(cancelar.ancho, accion.ancho)).toBeGreaterThan(100);
+});

@@ -622,6 +622,12 @@ details.erp-seccion {
     .erp-barra-accion__botones > :is(a, button) {
         flex: 1 1 9rem;
     }
+
+    /* Dos botones (cancelar y la acción): en un solo renglón si entran, aunque la acción tenga un texto largo como «Registrar
+       pago» (P-11). Con más botones se mantiene el reparto de a 9rem. */
+    .erp-barra-accion__botones:has(> :last-child:nth-child(2)) > :is(a, button) {
+        flex-basis: 0;
+    }
 }
 
 /* ---------- 9. Diálogo --------------------------------------------------- */

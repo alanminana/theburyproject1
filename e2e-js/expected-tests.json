@@ -7,7 +7,7 @@
   "caja-conteo-denominaciones.spec.js": 4,
   "cantidades-porcentajes-number.spec.js": 18,
   "com-xss-render.spec.js": 15,
-  "compartidos-legibles.spec.js": 10,
+  "compartidos-legibles.spec.js": 11,
   "compras-avisos-error.spec.js": 7,
   "compras-caja-envio-involuntario.spec.js": 7,
   "configuracion-ui4.spec.js": 8,
