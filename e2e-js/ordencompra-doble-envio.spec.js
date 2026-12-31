@@ -185,7 +185,7 @@ test('cambio de estado: el diálogo dice la acción y la consecuencia; cancelar 
     await expect(page.locator('#confirmModalLabel')).toHaveText('Marcar como enviada');
     await expect(page.locator('#confirmModalBody')).toHaveText('La orden OC-1 pasa a Enviada. Esto no se puede volver atrás; si te equivocaste, podés cancelarla.');
     await expect(aceptar(page)).toHaveText('Marcar como enviada');
-    await expect(aceptar(page)).not.toHaveClass(/bg-red-600/);
+    await expect(aceptar(page)).not.toHaveClass(/bg-red-800/);
     await page.keyboard.press('Escape');
 
     await page.locator('#form-cancelar-orden button[type="submit"]').click();
@@ -193,7 +193,7 @@ test('cambio de estado: el diálogo dice la acción y la consecuencia; cancelar 
     await expect(page.locator('#confirmModalBody')).toContainText('no se puede volver atrás');
     await expect(page.locator('#confirmModalBody')).toContainText('lo ya recibido queda en stock');
     await expect(aceptar(page)).toHaveText('Sí, cancelar la orden');
-    await expect(aceptar(page)).toHaveClass(/bg-red-600/);
+    await expect(aceptar(page)).toHaveClass(/bg-red-800/);
     await page.keyboard.press('Escape');
     expect(envios).toEqual([]);
     expect(errores).toEqual([]);

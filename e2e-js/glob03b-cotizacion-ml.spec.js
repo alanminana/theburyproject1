@@ -130,7 +130,7 @@ test('orden de compra: tono según estado, cancelar no envía y cada envío vuel
     await cancelar(page);
     await page.locator('#select-estado').selectOption('5');
     await page.locator('#cambiar').click();
-    await expect(aceptar(page)).toHaveClass(/bg-red-600/);
+    await expect(aceptar(page)).toHaveClass(/bg-red-800/);
     await cancelar(page, 'No, volver');
 
     await page.locator('#btn-confirmar').click();
