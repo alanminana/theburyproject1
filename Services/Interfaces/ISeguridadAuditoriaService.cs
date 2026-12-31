@@ -5,6 +5,19 @@ public interface ISeguridadAuditoriaService
     Task RegistrarEventoAsync(string modulo, string accion, string entidad, string? detalle = null);
 
     /// <summary>
+    /// Como <see cref="RegistrarEventoAsync"/>, pero a nombre de quien se indica. Para la entrada al sistema: la sesión nueva
+    /// todavía no llegó a la petición que la abre, así que el usuario actual sería «Sistema».
+    /// </summary>
+    Task RegistrarEventoDeAsync(string usuarioId, string usuarioNombre, string modulo, string accion, string entidad, string? detalle = null)
+        => RegistrarEventoAsync(modulo, accion, entidad, detalle); // dobles de prueba: SeguridadAuditoriaService la reemplaza.
+
+    /// <summary>
+    /// Si en esta operación (la petición HTTP en curso) ya se registró o agregó un evento. El registro automático de acciones
+    /// (<c>RegistroAccionesFilter</c>) no agrega otro cuando el módulo ya dejó el suyo, que es más detallado.
+    /// </summary>
+    bool RegistroEventosEnEstaOperacion => false;
+
+    /// <summary>
     /// Agrega el evento al contexto SIN guardar: se persiste con el SaveChanges de quien lo llama, en la misma operación que
     /// el cambio auditado (si ese guardado falla, tampoco queda el evento ni el cambio). Para cambios que no pueden quedar
     /// confirmados sin su auditoría.
@@ -49,6 +62,12 @@ public sealed class AuditoriaRegistro
     public string Modulo { get; init; } = string.Empty;
     public string Entidad { get; init; } = string.Empty;
     public string Detalle { get; init; } = string.Empty;
+
+    // Lo que se muestra (RotulosAuditoria): los campos de arriba son los códigos guardados, que usan los filtros.
+    public string UsuarioTexto { get; init; } = string.Empty;
+    public string AccionTexto { get; init; } = string.Empty;
+    public string ModuloTexto { get; init; } = string.Empty;
+    public string EntidadTexto { get; init; } = string.Empty;
 }
 
 public sealed class AuditoriaQueryResult

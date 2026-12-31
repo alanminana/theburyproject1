@@ -1,0 +1,204 @@
+using System.Net;
+using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using TheBuryProject.Data;
+using TheBuryProject.Models.Entities;
+using TheBuryProject.Tests.Infrastructure;
+
+namespace TheBuryProject.Tests.Integration;
+
+/// <summary>
+/// Pedido del propietario (2026-12-31): un usuario trabajó en el sistema y la auditoría solo mostró su salida. Solo tenía lo
+/// que cada módulo registraba a mano; ahora <c>RegistroAccionesFilter</c> deja cada cambio que termina bien, a nombre de quien lo
+/// hizo y cambia algo en la base, sin duplicar el evento propio del módulo; la entrada al sistema también queda; y la pestaña se lee en castellano.
+/// </summary>
+[Collection("HttpIntegration.3")]
+public sealed class RegistroAccionesHttpTests : IClassFixture<CustomWebApplicationFactory>, IAsyncLifetime
+{
+    private readonly CustomWebApplicationFactory _factory;
+
+    public RegistroAccionesHttpTests(CustomWebApplicationFactory factory) => _factory = factory;
+
+    public async Task InitializeAsync()
+    {
+        await _factory.SeedTestUserAsync();
+        await _factory.SeedUserWithListaPrecioAdminAsync();
+    }
+
+    public Task DisposeAsync() => Task.CompletedTask;
+
+    /// <summary>El último evento registrado: lo que se pide después se cuenta desde ahí.</summary>
+    private async Task<int> UltimoEventoAsync()
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.SeguridadEventosAuditoria.AsNoTracking().Select(e => (int?)e.Id).MaxAsync() ?? 0;
+    }
+
+    private async Task<List<SeguridadEventoAuditoria>> EventosDesdeAsync(int ultimo)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        return await db.SeguridadEventosAuditoria.AsNoTracking().Where(e => e.Id > ultimo).ToListAsync();
+    }
+
+    private static async Task<string> TokenAsync(HttpClient client)
+    {
+        var html = await (await client.GetAsync("/Identity/Account/Login")).Content.ReadAsStringAsync();
+        var m = Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"");
+        Assert.True(m.Success, "Sin token antiforgery.");
+        return WebUtility.HtmlDecode(m.Groups[1].Value);
+    }
+
+    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string url, params (string, string)[] campos)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Post, url)
+        {
+            Content = new FormUrlEncodedContent(campos.Select(c => new KeyValuePair<string, string>(c.Item1, c.Item2)))
+        };
+        req.Headers.Add("RequestVerificationToken", await TokenAsync(client));
+        return await client.SendAsync(req);
+    }
+
+    private static string Codigo() => "RA" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
+
+    [Fact]
+    public async Task UnCambioQueTerminaBien_QuedaEnLaAuditoriaANombreDeQuienLoHizo()
+    {
+        using var client = _factory.CreateAuthenticatedClient();
+        var codigo = Codigo();
+        var desde = await UltimoEventoAsync();
+
+        var resp = await PostAsync(client, "/Marca/CreateAjax", ("Codigo", codigo), ("Nombre", "Marca " + codigo), ("Activo", "true"));
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Contains("\"success\":true", await resp.Content.ReadAsStringAsync());
+        int idMarca;
+        using (var scope = _factory.Services.CreateScope())
+            idMarca = await scope.ServiceProvider.GetRequiredService<AppDbContext>().Marcas.Where(m => m.Codigo == codigo).Select(m => m.Id).SingleAsync();
+
+        var evento = Assert.Single(await EventosDesdeAsync(desde));
+        Assert.Equal("Inventario", evento.Modulo);
+        Assert.Equal("Crear", evento.Accion);
+        Assert.Equal($"Marca {idMarca}", evento.Entidad);
+        Assert.Equal("testuser", evento.UsuarioNombre);
+        Assert.Equal(TestAuthHandler.UserId, evento.UsuarioId);
+    }
+
+    [Fact]
+    public async Task UnCambioQueNoSeHizo_NoQuedaEnLaAuditoria()
+    {
+        using var client = _factory.CreateAuthenticatedClient();
+        var desde = await UltimoEventoAsync();
+
+        // Validación: { success = false }.
+        var invalido = await PostAsync(client, "/Marca/CreateAjax", ("Codigo", ""), ("Nombre", ""));
+        Assert.Contains("\"success\":false", await invalido.Content.ReadAsStringAsync());
+        // Inexistente: TempData["Error"] y vuelta al listado.
+        var inexistente = await PostAsync(client, "/Marca/Delete/99999999");
+        Assert.Equal(HttpStatusCode.Redirect, inexistente.StatusCode);
+        // Sin token antiforgery: no llega a la acción.
+        var sinToken = await client.PostAsync("/Marca/CreateAjax", new FormUrlEncodedContent(new Dictionary<string, string> { ["Codigo"] = Codigo(), ["Nombre"] = "x" }));
+        Assert.Equal(HttpStatusCode.BadRequest, sinToken.StatusCode);
+
+        Assert.Empty(await EventosDesdeAsync(desde));
+    }
+
+    [Fact]
+    public async Task UnaPantallaQueDiceHechoSinCambiarNada_NoQuedaEnLaAuditoria()
+    {
+        using var client = _factory.CreateAuthenticatedClient();
+        var desde = await UltimoEventoAsync();
+
+        // La pantalla responde «Venta eliminada exitosamente» aunque la venta no exista: no se escribió ninguna fila.
+        var resp = await PostAsync(client, "/Venta/Delete/99999999");
+
+        Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
+        Assert.Empty(await EventosDesdeAsync(desde));
+    }
+
+    [Fact]
+    public async Task SiElModuloYaRegistroSuEvento_NoSeAgregaOtro()
+    {
+        using var client = _factory.CreateClientWithUserId(CustomWebApplicationFactory.ListaPrecioAdminUserId);
+        var codigo = Codigo();
+        var desde = await UltimoEventoAsync();
+
+        var alta = await PostAsync(client, "/ListaPrecio/Crear",
+            ("Nombre", "Lista " + codigo), ("Codigo", codigo), ("Tipo", "Contado"), ("Orden", "3"), ("Activa", "true"),
+            ("EsPredeterminada", "false"), ("ReglaRedondeo", ""));
+
+        Assert.Equal(HttpStatusCode.Redirect, alta.StatusCode);
+        var evento = Assert.Single(await EventosDesdeAsync(desde));
+        Assert.Equal("crear-lista", evento.Accion);
+    }
+
+    [Fact]
+    public async Task LaEntradaAlSistema_QuedaANombreDeQuienEntro()
+    {
+        const string nombre = "usr-entrada-auditoria";
+        const string clave = "Correcta-123!aA";
+        string userId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var um = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser { UserName = nombre, Email = "entrada@auditoria.test", Activo = true, EmailConfirmed = true };
+            var r = await um.CreateAsync(user, clave);
+            Assert.True(r.Succeeded, string.Join(";", r.Errors.Select(e => e.Description)));
+            userId = user.Id;
+        }
+
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        client.DefaultRequestHeaders.Add(TestAuthHandler.AnonimoHeader, "1");
+        var desde = await UltimoEventoAsync();
+        var resp = await client.PostAsync("/Identity/Account/Login", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = await TokenAsync(client),
+            ["Input.UserName"] = nombre,
+            ["Input.Password"] = clave,
+        }));
+
+        Assert.True(resp.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.OK, $"Login -> {(int)resp.StatusCode}");
+        var evento = Assert.Single(await EventosDesdeAsync(desde), e => e.Accion == "Login");
+        Assert.Equal(nombre, evento.UsuarioNombre);
+        Assert.Equal(userId, evento.UsuarioId);
+        Assert.Equal($"Usuario:{userId}", evento.Entidad);
+    }
+
+    [Fact]
+    public async Task LaPestanaAuditoria_MuestraQuienYQueEnCastellano()
+    {
+        string userId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var um = scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+            var user = new ApplicationUser { UserName = "usr-pestana-auditoria", Email = "pestana@auditoria.test", Activo = true };
+            Assert.True((await um.CreateAsync(user, "Correcta-123!aA")).Succeeded);
+            userId = user.Id;
+
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            db.SeguridadEventosAuditoria.AddRange(
+                new SeguridadEventoAuditoria { UsuarioNombre = "Sistema", UsuarioId = "system", Modulo = "Seguridad", Accion = "LoginFallido", Entidad = $"Usuario:{userId}", Detalle = "Credenciales inválidas" },
+                new SeguridadEventoAuditoria { UsuarioNombre = "Sistema", UsuarioId = "system", Modulo = "calidaddatos", Accion = "correct", Entidad = "Cliente", Detalle = "Planilla 11 aplicada" },
+                new SeguridadEventoAuditoria { UsuarioNombre = "usr-pestana-auditoria", UsuarioId = userId, Modulo = "Seguridad", Accion = "Logout", Entidad = $"Usuario:{userId}" });
+            await db.SaveChangesAsync();
+        }
+
+        using var client = _factory.CreateAuthenticatedClient();
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/Seguridad?tab=auditoria"));
+
+        Assert.Contains("Contraseña incorrecta", html);
+        Assert.Contains("Sin sesión", html);
+        Assert.Contains("Automático", html);
+        Assert.Contains("Corregir datos", html);
+        Assert.Contains("Calidad de datos", html);
+        Assert.Contains("Salió del sistema", html);
+        Assert.Contains("Usuario «usr-pestana-auditoria»", html);
+        Assert.DoesNotContain($"Usuario:{userId}", html);
+        Assert.DoesNotContain(">LoginFallido<", html);
+        Assert.DoesNotContain(">calidaddatos<", html);
+    }
+}

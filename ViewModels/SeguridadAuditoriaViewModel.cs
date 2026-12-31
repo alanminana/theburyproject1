@@ -34,4 +34,10 @@ public class RegistroAuditoriaViewModel
     public string Modulo { get; set; } = string.Empty;
     public string Entidad { get; set; } = string.Empty;
     public string Detalle { get; set; } = string.Empty;
+
+    // Lo que ve la persona (RotulosAuditoria); los campos de arriba son los códigos guardados.
+    public string UsuarioTexto { get; set; } = string.Empty;
+    public string AccionTexto { get; set; } = string.Empty;
+    public string ModuloTexto { get; set; } = string.Empty;
+    public string EntidadTexto { get; set; } = string.Empty;
 }

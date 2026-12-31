@@ -938,7 +938,11 @@ public class SeguridadController : Controller
                 Accion = r.Accion,
                 Modulo = r.Modulo,
                 Entidad = r.Entidad,
-                Detalle = r.Detalle
+                Detalle = r.Detalle,
+                UsuarioTexto = r.UsuarioTexto,
+                AccionTexto = r.AccionTexto,
+                ModuloTexto = r.ModuloTexto,
+                EntidadTexto = r.EntidadTexto
             }).ToList()
         };
     }

@@ -2,9 +2,10 @@
    (Views/Shared/_SeguridadAuditoriaTab.cshtml: filtros «Usuario», «Módulo», «Acción», «Desde» y «Hasta», «Buscar», «Limpiar», tabla y
    paginación de 25), SeguridadController.Index (tab auditoria, visible con roles.view; rango invertido rechazado) y
    SeguridadAuditoriaService.ConsultarEventosAsync: «Usuario» filtra por quien hizo la acción (UsuarioNombre); la cuenta afectada va en
-   «Entidad». Registra cambios de usuarios, roles y permisos, denegaciones, ingresos fallidos agrupados y salidas (Login/Logout), y
-   eventos de otros módulos. No usa importes. *@
-<p class="lp-lead">La pestaña <strong>«Auditoría»</strong> muestra quién hizo cada cambio y cuándo: altas, bajas y bloqueos de usuarios, cambios de roles y permisos, intentos de entrada fallidos y algunas acciones de otros módulos.</p>
+   «Entidad». Registra cada cambio que termina bien y escribe en la base, de cualquier módulo (Filters/RegistroAccionesFilter.cs),
+   además de los eventos propios de usuarios, roles y permisos, denegaciones, ingresos fallidos agrupados, entradas y salidas. Los
+   rótulos en castellano salen de Helpers/RotulosAuditoria.cs («Sin sesión», «Automático», «Automático o sin sesión»). No usa importes. *@
+<p class="lp-lead">La pestaña <strong>«Auditoría»</strong> muestra quién hizo cada cambio y cuándo, en cualquier módulo: altas, cambios y bajas, ventas, cobros, precios, usuarios y roles, y también cada entrada y salida del sistema.</p>
 
 <ol class="lp-pasos">
     <li>En <strong>«Seguridad»</strong>, abrí la pestaña <strong>«Auditoría»</strong>. Arriba están los movimientos más nuevos.</li>
@@ -15,6 +16,8 @@
 </ol>
 
 <p class="lp-nota">El filtro <strong>«Usuario»</strong> busca a quien hizo el cambio. La cuenta a la que se lo hicieron aparece en la columna <strong>«Entidad»</strong>, con su nombre.</p>
+<p class="lp-nota"><strong>«Sin sesión»</strong> es alguien que intentó entrar y todavía no había entrado, por ejemplo con una contraseña equivocada. <strong>«Automático»</strong> es un proceso que hace el sistema solo, como la corrección de datos de cada hora. En el filtro <strong>«Usuario»</strong> los dos aparecen juntos como <strong>«Automático o sin sesión»</strong>.</p>
+<p class="lp-nota">Lo que se hizo antes de esta versión no está: hasta entonces la auditoría guardaba solo algunos cambios.</p>
 <p class="lp-nota">Para ver la auditoría necesitás el permiso de ver roles.</p>
 
 <h3>Si algo no sale</h3>

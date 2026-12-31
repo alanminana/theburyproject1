@@ -202,6 +202,12 @@ namespace TheBuryProject.Areas.Identity.Pages.Account
                             // El registro de último acceso nunca debe impedir el ingreso.
                             _logger.LogWarning(ex, "No se pudo registrar el último acceso de {UserId}", user.Id);
                         }
+
+                        // La entrada queda en la auditoría a nombre de quien entró (la salida ya quedaba). Nunca impide el ingreso:
+                        // el servicio no lanza.
+                        if (_auditoria != null)
+                            await _auditoria.RegistrarEventoDeAsync(user.Id, user.UserName ?? user.Id, "Seguridad", "Login",
+                                $"Usuario:{user.Id}", "Entró con su usuario y contraseña.");
                     }
 
                     if (user != null && !await _terminosCondicionesService.UsuarioAceptoVersionActualAsync(user.Id))

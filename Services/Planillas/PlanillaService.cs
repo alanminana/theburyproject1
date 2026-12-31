@@ -516,7 +516,8 @@ namespace TheBuryProject.Services.Planillas
                 var cerrado = await CerrarLoteAsync(loteId, estado, sinCorte);
                 var (modulo, accionAuditoria) = perfil.Auditoria(entidad);
                 await _auditoria.RegistrarEventoAsync(modulo, accionAuditoria, entidad.ToString(),
-                    $"lote={loteId} estado={estado} modificados={cerrado.Modificados} conflictos={cerrado.Conflictos} errores={cerrado.Errores}");
+                    $"Planilla {loteId} {(estado == EstadoImportacionLote.Aplicado ? "aplicada" : "cortada antes de terminar")}: " +
+                    $"{cerrado.Modificados} cambiados, {cerrado.Conflictos} con conflicto y {cerrado.Errores} con error.");
             }
 
             return (await _db.ImportacionLotes.AsNoTracking().FirstAsync(l => l.Id == loteId, sinCorte), null);
