@@ -226,19 +226,32 @@ namespace TheBuryProject.Helpers.Ayuda
                 ],
                 PermisosTarea: [ProveedoresEditar],
                 Requisito: new("al menos un proveedor", "proveedores-cargar")),
+            // P-30: «Desactivar proveedor» (en «Más» de la ficha) y «Reactivar» (la acción principal de un inactivo) cambian solo el
+            // estado (ProveedorController.CambiarActividad). La casilla «Proveedor activo» de Editar sigue existiendo.
             new("proveedores-desactivar", "Desactivar un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
-                [VistaProveedores, VistaProveedoresFilas, "Views/Proveedor/_ProveedorModales.cshtml", "Views/Proveedor/_ProveedorFormFields.cshtml"],
+                [VistaProveedores, VistaProveedoresFilas, "Views/Shared/_ProveedorContexto.cshtml"],
                 [
                     BuscarProveedor,
-                    MasDeLaFila,
-                    EditarDesdeLaFila,
-                    new(Ancla("proveedores-activo"), "Proveedor activo",
-                        "Desmarcá «Proveedor activo». Los inactivos no se ofrecen al crear órdenes de compra, y su historia queda. Para volver a usarlo, marcalo de nuevo.",
-                        AccionPaso.Completar),
-                    GuardarProveedor
+                    VerProveedor,
+                    MasDelProveedor,
+                    new(Ancla("proveedores-ficha-desactivar"), "Desactivar proveedor",
+                        "Tocá «Desactivar proveedor» y confirmá con «Sí, desactivar». Deja de ofrecerse para órdenes de compra nuevas; las que ya tiene siguen y su historia queda. El recorrido termina acá: lo confirmás vos.",
+                        Pantalla: ProveedorDetails)
                 ],
                 PermisosTarea: [ProveedoresEditar],
-                Requisito: new("al menos un proveedor", "proveedores-cargar")),
+                Requisito: new("un proveedor activo", "proveedores-cargar")),
+            new("proveedores-reactivar", "Reactivar un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas, "Views/Shared/_ProveedorContexto.cshtml"],
+                [
+                    new(Ancla("proveedores-estados"), "Los inactivos",
+                        "Tocá «Inactivos»: son los proveedores que dejaste de usar.", AccionPaso.Tocar, Navega: true),
+                    VerProveedor,
+                    new(Ancla("proveedores-ficha-reactivar"), "Reactivar",
+                        "Tocá «Reactivar»: vuelve a ofrecerse para órdenes de compra. No pide confirmación. El recorrido termina acá: lo tocás vos.",
+                        Pantalla: ProveedorDetails)
+                ],
+                PermisosTarea: [ProveedoresEditar],
+                Requisito: new("un proveedor inactivo", "proveedores-desactivar")),
             new("proveedores-eliminar", "Eliminar un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas],
                 [
@@ -559,14 +572,14 @@ namespace TheBuryProject.Helpers.Ayuda
         [
             new("cargar-un-proveedor", Clave, "Cargar y consultar un proveedor",
                 "Qué datos pide, qué muestra su ficha (lo que le debés, sus órdenes y sus productos) y cómo dejar de usarlo.",
-                ["proveedor", "proveedores", "alta", "nuevo", "cuit", "razon social", "ficha", "le debes", "deuda", "inactivo", "eliminar", "baja"],
+                ["proveedor", "proveedores", "alta", "nuevo", "cuit", "razon social", "ficha", "le debes", "deuda", "inactivo", "desactivar", "reactivar", "eliminar", "baja"],
                 [ProveedoresVer, ProveedoresCrear, ProveedoresEditar],
                 [ProveedorIndex, ProveedorDetails],
                 "~/Views/Ayuda/Guias/Proveedores/_CargarUnProveedor.cshtml",
                 "proveedores-cargar",
                 [new("proveedores/cargar-un-proveedor/listado", "Pantalla Proveedores, con el buscador, el botón para cargar uno nuevo y la lista")],
                 ["docs/cierre-final/decisiones-cierre-integral.md (Q-41: D7 y D11)", "Services/ProveedorService.cs", "Controllers/ProveedorController.cs"],
-                OtrosRecorridos: ["proveedores-buscar", "proveedores-editar", "proveedores-desactivar", "proveedores-eliminar"]),
+                OtrosRecorridos: ["proveedores-buscar", "proveedores-editar", "proveedores-desactivar", "proveedores-reactivar", "proveedores-eliminar"]),
             new("orden-de-compra", Clave, "Hacer una orden de compra y seguirla",
                 "Los estados de una orden, cómo se arma, cómo avanza y cuándo se puede editar, cancelar o eliminar.",
                 ["orden", "ordenes", "compra", "compras", "pedido", "pedir", "estado", "borrador", "enviada", "confirmada", "transito", "cancelar", "vencida"],

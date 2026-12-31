@@ -13,7 +13,7 @@
             <tr><th scope="row">Borrador</th><td>La armaste, pero todavía no se la mandaste.</td></tr>
             <tr><th scope="row">Enviada</th><td>Se la mandaste al proveedor.</td></tr>
             <tr><th scope="row">Confirmada</th><td>El proveedor la aceptó. Desde acá ya se puede recibir la mercadería.</td></tr>
-            <tr><th scope="row">En tránsito</th><td>La mercadería viene en camino, o ya llegó una parte.</td></tr>
+            <tr><th scope="row">En tránsito</th><td>La mercadería viene en camino, o ya llegó una parte. Cuando llegó una parte, la orden dice cuántas unidades llegaron de cuántas pidió: «Recibida en parte (10 de 20)».</td></tr>
             <tr><th scope="row">Recibida</th><td>Llegó todo.</td></tr>
             <tr><th scope="row">Cancelada</th><td>Ya no se espera nada más.</td></tr>
         </tbody>
@@ -23,11 +23,12 @@
 <h3>Hacer una orden</h3>
 <ol class="lp-pasos">
     <li>Tocá <strong>«Nueva orden»</strong>, en Órdenes de compra o en la ficha del proveedor. Desde la ficha, el proveedor ya viene elegido.</li>
-    <li>Elegí el proveedor y, si sabés cuándo llega, la <strong>«Entrega estimada»</strong>.</li>
-    <li>Buscá cada producto, poné la cantidad (en números enteros) y el precio, y tocá <strong>«Agregar producto»</strong>. Si te hicieron un descuento, abrí <strong>«Descuento»</strong> y escribilo en pesos.</li>
+    <li>Elegí el proveedor y, si sabés cuándo llega, la <strong>«Entrega estimada»</strong>. La <strong>«Fecha de emisión»</strong> viene con el día de hoy: si la orden es de un día anterior, cambiala.</li>
+    <li>Buscá cada producto, poné la cantidad (en números enteros) y el precio, y tocá <strong>«Agregar producto»</strong>. Si el producto ya está en la orden, se suma a su línea con el precio que ya tenía. Si te hicieron un descuento, abrí <strong>«Descuento»</strong> y escribilo en pesos: si es mayor que el subtotal, te avisa al lado.</li>
     <li>Si ya se la mandaste al proveedor, marcá <strong>«Ya se la mandé al proveedor»</strong> y nace Enviada. Si no, queda en Borrador.</li>
     <li>Tocá <strong>«Guardar orden»</strong>.</li>
 </ol>
+<p class="lp-nota">Si salís sin guardar una orden con productos cargados, el ERP te pregunta antes: <strong>«Salir sin guardar»</strong> o <strong>«Seguir editando»</strong>.</p>
 
 <h3>Seguirla</h3>
 <p>En el listado y en la ficha, cada orden tiene un botón con el paso que sigue: <strong>«Marcar como enviada»</strong>, <strong>«Marcar como confirmada»</strong> o <strong>«Recibir mercadería»</strong>. Lo demás está en <strong>«Más»</strong>. Cada cambio pide confirmación y no se puede deshacer.</p>

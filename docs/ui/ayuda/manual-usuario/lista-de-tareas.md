@@ -5,7 +5,7 @@ una tarea, y se tacha cuando tiene **guía escrita**, **recorrido** «Mostrame c
 paso a 1366 y a 390) y **probada sin datos** (en un ERP recién instalado llega al final o avisa qué falta y ofrece cómo crearlo). Lo que
 quede en «Pendiente» también la deja abierta, salvo los problemas de uso informados aparte en [`usabilidad.md`](usabilidad.md).
 
-**Avance:** 271 de 300 tareas tachadas.
+**Avance:** 270 de 301 tareas tachadas.
 
 ## Para empezar (inicio)
 - [x] Moverse con el menú lateral y las pestañas de cada módulo (plegar el menú; botón de menú en el teléfono) — `menu-y-encabezado`
@@ -189,7 +189,14 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Cargar un proveedor: «Nuevo proveedor» → «Guardar proveedor» — `proveedores-cargar`
 - [x] Buscar un proveedor y leer su ficha: «Buscar», Activos / Inactivos / Todos, «Ver» — `proveedores-buscar`
 - [x] Modificar un proveedor: «Más» › «Editar proveedor» → «Guardar cambios» — `proveedores-editar`
-- [x] Desactivar un proveedor: «Más» › «Editar proveedor» → apagar «Proveedor activo» → «Guardar cambios» — `proveedores-desactivar`
+- [ ] Desactivar un proveedor: «Ver» → «Más» de la ficha › «Desactivar proveedor» → «Sí, desactivar» — `proveedores-desactivar`
+    - Falta probada con datos: No — recorrido rehecho en la tanda 1 del rediseño de Proveedores (2026-12-31); falta el runner
+    - Falta probada sin datos: No
+    - Falta pendiente: Correr el runner a 1366 y 390 con y sin datos
+- [ ] Reactivar un proveedor: «Inactivos» → «Ver» → «Reactivar» — `proveedores-reactivar`
+    - Falta probada con datos: No — recorrido nuevo de la tanda 1 del rediseño de Proveedores (2026-12-31); falta el runner
+    - Falta probada sin datos: No
+    - Falta pendiente: Correr el runner a 1366 y 390 con y sin datos
 - [x] Eliminar un proveedor: «Más» › «Eliminar proveedor» (solo sin órdenes, cheques ni saldo) — `proveedores-eliminar`
 - [x] Hacer una orden de compra: «Nueva orden» → «Elegir otro proveedor», «Agregar producto», «Descuento», «Ya se la mandé al proveedor» → «Guardar orden» — `orden-de-compra`
 - [x] Buscar una orden y ver su estado: «Buscar», Todas / Por enviar / Esperando mercadería / Recibidas / Canceladas, el número — `compras-seguir`

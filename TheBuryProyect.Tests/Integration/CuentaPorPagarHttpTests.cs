@@ -679,7 +679,7 @@ public class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicationFactory
             ("Monto", "250"), ("Imputaciones[0].ComprobanteId", factura.ToString()), ("Imputaciones[0].Monto", "250")));
 
         html = await HtmlAsync(operador, pantalla);
-        Assert.Matches($@"^{Hace} registraste un pago de \$ 250,00 a este proveedor \(Pago n\.º {pagoId}\)\. Si es otro pago, seguí\.$", AvisoReciente(html));
+        Assert.Matches($@"^{Hace} registraste un pago de \$ 250,00 a este proveedor \(ver el pago\)\. Si es otro pago, seguí\.$", AvisoReciente(html));
         Assert.Contains($"href=\"/CuentaPorPagar/Pago/{pagoId}\"", html);
         Assert.Contains("data-cxp-imputacion", html); // solo avisa: el formulario sigue disponible
 
@@ -712,7 +712,7 @@ public class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicationFactory
             await ctx.SaveChangesAsync();
             otroId = otro.Id;
         }
-        Assert.Matches($@"^Hace [34] minutos otra\.persona registró un pago de \$ 80,00 a este proveedor \(Pago n\.º {otroId}\)\. Si es otro pago, seguí\.$",
+        Assert.Matches($@"^Hace [34] minutos otra\.persona registró un pago de \$ 80,00 a este proveedor \(ver el pago\)\. Si es otro pago, seguí\.$",
             AvisoReciente(await HtmlAsync(operador, pantalla)));
     }
 
@@ -732,9 +732,9 @@ public class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicationFactory
             ("ClaveIdempotencia", "rant-" + prov), ("Fecha", "2026-11-01"), ("Monto", "500"), ("OrigenFondosId", _origenId.ToString()), ("Medio", "Transferencia")));
 
         html = await HtmlAsync(operador, $"/CuentaPorPagar/Anticipar?proveedorId={prov}");
-        Assert.Matches($@"^{Hace} registraste un anticipo de \$ 500,00 a este proveedor \(Anticipo n\.º {anticipoId}\)\. Si es otro anticipo, seguí\.$", AvisoReciente(html));
+        Assert.Matches($@"^{Hace} registraste un anticipo de \$ 500,00 a este proveedor \(ver el anticipo\)\. Si es otro anticipo, seguí\.$", AvisoReciente(html));
         Assert.Contains($"href=\"/CuentaPorPagar/Anticipo/{anticipoId}\"", html);
-        Assert.Matches($@"^{Hace} registraste un anticipo de \$ 500,00 a este proveedor \(Anticipo n\.º {anticipoId}\)\. Si es otro pago, seguí\.$",
+        Assert.Matches($@"^{Hace} registraste un anticipo de \$ 500,00 a este proveedor \(ver el anticipo\)\. Si es otro pago, seguí\.$",
             AvisoReciente(await HtmlAsync(operador, $"/CuentaPorPagar/Pagar?proveedorId={prov}")));
     }
 

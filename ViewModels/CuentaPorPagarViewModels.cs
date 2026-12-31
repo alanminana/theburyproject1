@@ -146,7 +146,7 @@ namespace TheBuryProject.ViewModels
 
     /// <summary>
     /// B-1 (P-40): aviso al abrir un formulario de dinero cuando hace poco se registró lo mismo («Hace 3 minutos registraste un
-    /// pago de $ 1.000,00 a este proveedor (Pago n.º 9). Si es otro pago, seguí.»). No bloquea: informa y lleva a lo registrado
+    /// pago de $ 1.000,00 a este proveedor (ver el pago). Si es otro pago, seguí.»). No bloquea: informa y lleva a lo registrado
     /// (<see cref="Accion"/> e <see cref="Id"/>). Si lo registró otra persona, la nombra. Solo presentación.
     /// </summary>
     public sealed class AvisoOperacionRecienteViewModel
@@ -191,12 +191,12 @@ namespace TheBuryProject.ViewModels
                 TipoOperacionRecienteCxp.Pago => new()
                 {
                     Texto = $"{hace} {Quien("registraste", "registró", "se registró")} un pago de {monto} a este proveedor",
-                    Enlace = $"Pago n.º {operacion.Id}", Accion = "Pago", Id = operacion.Id, Cierre = cierre
+                    Enlace = "ver el pago", Accion = "Pago", Id = operacion.Id, Cierre = cierre
                 },
                 TipoOperacionRecienteCxp.Anticipo => new()
                 {
                     Texto = $"{hace} {Quien("registraste", "registró", "se registró")} un anticipo de {monto} a este proveedor",
-                    Enlace = $"Anticipo n.º {operacion.Id}", Accion = "Anticipo", Id = operacion.Id, Cierre = cierre
+                    Enlace = "ver el anticipo", Accion = "Anticipo", Id = operacion.Id, Cierre = cierre
                 },
                 TipoOperacionRecienteCxp.AplicacionAnticipo => new()
                 {

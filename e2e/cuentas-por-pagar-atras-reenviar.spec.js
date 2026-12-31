@@ -162,7 +162,7 @@ test.describe('Cuentas por pagar - volver con «Atrás» y reenviar no duplica (
 
         await volverYReenviar(page, failures, {
             formulario, clave: 'input[name="ClaveIdempotencia"]', claveAnterior,
-            importes: '[data-cxp-imputar]', boton: 'Registrar pago', aviso: `Pago n.º ${pagoId}`,
+            importes: '[data-cxp-imputar]', boton: 'Registrar pago', aviso: 'ver el pago',
             yaRegistrado: new RegExp(`/CuentaPorPagar/Pago/${pagoId}$`),
         });
 
@@ -192,7 +192,7 @@ test.describe('Cuentas por pagar - volver con «Atrás» y reenviar no duplica (
 
         await volverYReenviar(page, failures, {
             formulario, clave: 'input[name="ClaveIdempotencia"]', claveAnterior,
-            importes: '#Monto', boton: 'Registrar anticipo', aviso: `Anticipo n.º ${anticipoId}`,
+            importes: '#Monto', boton: 'Registrar anticipo', aviso: 'ver el anticipo',
             yaRegistrado: new RegExp(`/CuentaPorPagar/Anticipo/${anticipoId}$`),
         });
 

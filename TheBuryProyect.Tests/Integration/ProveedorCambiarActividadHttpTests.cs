@@ -150,7 +150,8 @@ public class ProveedorCambiarActividadHttpTests(CustomWebApplicationFactory fact
 
         var ficha = await PaginaAsync(client, $"/Proveedor/Details/{id}");
         Assert.Null(Formulario(ficha));
-        Assert.DoesNotContain("Desactivar proveedor", ficha);
+        // El botón, por su ancla: el texto «Desactivar proveedor» también está en la guía de ayuda que incluye la ficha.
+        Assert.DoesNotContain("data-ayuda-ancla=\"proveedores-ficha-desactivar\"", ficha);
 
         var respuesta = await CambiarAsync(client, id, activo: false, version);
 
