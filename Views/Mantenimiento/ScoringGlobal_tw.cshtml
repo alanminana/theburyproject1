@@ -64,7 +64,7 @@
         </li>
         <li class="cfg-paso cfg-paso--escribe" data-ayuda-ancla="configuracion-puntajes-aplicar">
             <h2>2. Guardar los puntajes nuevos</h2>
-            <p>Cada cambio queda en el historial del cliente. Los puntajes puestos a mano no cambian.</p>
+            <p>Cada cambio queda en el historial del cliente. Si algo falla, no se guarda ninguno. Los puntajes puestos a mano no cambian.</p>
             <form asp-action="RecalcularScoringGlobal" method="post"
                   data-confirm="Se van a guardar los puntajes nuevos de los clientes activos: según la vista previa, @cambian de puntaje. Puede cambiar cuánto puede comprar a crédito cada uno. No se puede deshacer." data-confirm-title="Aplicar los puntajes nuevos" data-confirm-label="Aplicar" data-confirm-tone="primary">
                 @Html.AntiForgeryToken()

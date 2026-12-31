@@ -460,7 +460,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("puntajes-ver"), "Mirar sin guardar",
                         "«Ver qué cambiaría» vuelve a calcular el puntaje de los clientes activos y te dice a cuántos les cambiaría. No guarda nada."),
                     new(Ancla("puntajes-aplicar"), "Guardar los nuevos",
-                        "«Aplicar» guarda los puntajes nuevos y cada cambio queda en el historial del cliente. Los puestos a mano no cambian. El recorrido termina acá: lo confirmás vos.")
+                        "«Aplicar» guarda los puntajes nuevos y cada cambio queda en el historial del cliente. Si algo falla, no se guarda ninguno. Los puestos a mano no cambian. El recorrido termina acá: lo confirmás vos.")
                 ]),
 
             // Datos del cliente y prefijos
