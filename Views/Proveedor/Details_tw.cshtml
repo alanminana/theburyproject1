@@ -32,6 +32,7 @@
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <partial name="_ProveedorModuleStyles" />
 }
 
@@ -228,20 +229,23 @@
                     <span data-productos-badge-text>Cargando</span>
                 </span>
             </div>
-            <div class="proveedor-ficha__tabla" role="region" aria-label="Productos del proveedor" tabindex="0">
-                <table data-erp-cards class="erp-tabla proveedor-productos">
+            @* La tabla del listado (erp-listado.css), de borde a borde en la sección, como en Clientes. proveedor-module.js dibuja las
+               filas con las mismas columnas (data-col) y los rótulos de la tarjeta del teléfono. *@
+            <div class="erp-listado__region proveedor-ficha__tabla" role="region" aria-label="Productos del proveedor" tabindex="0">
+                <table data-erp-cards class="erp-tabla erp-listado__tabla proveedor-productos">
+                    <caption class="sr-only">Productos que le compramos al proveedor</caption>
                     <thead>
                         <tr>
-                            <th scope="col" data-card="title">Producto</th>
-                            <th scope="col" data-card="half">Marca</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Stock</th>
+                            <th scope="col" data-col="numero">Producto</th>
+                            <th scope="col" data-col="marca">Marca</th>
+                            <th scope="col" data-col="stock" class="erp-tabla__num">Stock</th>
                             @if (puedeVerCosto)
                             {
-                                <th scope="col" data-card="half" class="erp-tabla__num">Costo</th>
+                                <th scope="col" data-col="total" class="erp-tabla__num">Costo</th>
                             }
                             @if (puedeEditarProductos)
                             {
-                                <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
+                                <th scope="col"><span class="sr-only">Acciones</span></th>
                             }
                         </tr>
                     </thead>

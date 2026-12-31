@@ -174,7 +174,8 @@ public class CalidadDatosHttpTests : IClassFixture<CustomWebApplicationFactory>
     [Theory]
     // Clientes: con las herramientas del listado, en el encabezado de la última columna (rediseño del listado, 2026-12-29).
     [InlineData("/Cliente", EntidadMaestra.Cliente, "erp-listado__herramientas", "")]
-    [InlineData("/Proveedor", EntidadMaestra.Proveedor, "proveedores-herramientas", "")]
+    // Proveedores: igual que Clientes desde que su listado sigue ese formato (2026-12-31).
+    [InlineData("/Proveedor", EntidadMaestra.Proveedor, "erp-listado__herramientas", "")]
     // Inventario: junto a los filtros rápidos de la lista (rediseño de Catálogo, 2026-12-27; antes, al lado de las pestañas), y con
     // la lista a la que Calidad de datos ofrece volver (S-24).
     [InlineData("/Catalogo", EntidadMaestra.Producto, "inv-results__acciones", "&amp;volverA=%2FCatalogo")]

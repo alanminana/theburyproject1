@@ -86,7 +86,7 @@ namespace TheBuryProject.Helpers.Ayuda
             new(Ancla("proveedores-mas"), "Más", "Tocá «Más» en la fila del proveedor.", AccionPaso.Tocar);
 
         private static readonly PasoRecorrido EditarDesdeLaFila =
-            new(Ancla("proveedores-editar"), "Editar proveedor", "Tocá «Editar proveedor». Se abre el panel con sus datos.", AccionPaso.Tocar);
+            new(Ancla("proveedores-editar"), "Editar", "Tocá «Editar» en la fila del proveedor. Se abre el panel con sus datos.", AccionPaso.Tocar);
 
         private static readonly PasoRecorrido GuardarProveedor =
             new(Ancla("proveedores-guardar-editar"), "Guardar", "Tocá «Guardar cambios». El recorrido termina acá: guardás vos.");
@@ -201,13 +201,14 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasPagar],
                 Requisito: new("una factura de proveedor con saldo y un origen de fondos en Tesorería", "proveedores-registrar-comprobante")),
 
-            // Proveedores: la fila tiene «Ver» y, en «Más», «Editar proveedor» y «Eliminar proveedor».
+            // Proveedores, armado como el listado de Clientes: la fila tiene «Ver», «Editar» y, en «Más», «Eliminar proveedor»; activos
+            // o inactivos se eligen en «Más filtros» (proveedores-estados es ese botón).
             new("proveedores-buscar", "Buscar un proveedor y ver su ficha", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha],
                 [
                     BuscarProveedor,
                     new(Ancla("proveedores-estados"), "Activos e inactivos",
-                        "Al entrar ves los «Activos». «Inactivos» muestra los que dejaste de usar y «Todos», todos."),
+                        "Al entrar ves los proveedores activos. Para ver los que dejaste de usar, abrí «Más filtros» y elegí «Inactivos» en «Mostrar»."),
                     VerProveedor,
                     new(Ancla("proveedores-ficha-resumen"), "La ficha",
                         "Arriba, lo que le debés y el «Total en órdenes». Más abajo, sus datos, sus órdenes de compra y los productos que le comprás. El recorrido termina acá.",
@@ -218,7 +219,6 @@ namespace TheBuryProject.Helpers.Ayuda
                 [VistaProveedores, VistaProveedoresFilas, "Views/Proveedor/_ProveedorModales.cshtml", "Views/Proveedor/_ProveedorFormFields.cshtml"],
                 [
                     BuscarProveedor,
-                    MasDeLaFila,
                     EditarDesdeLaFila,
                     new(Ancla("proveedores-datos"), "Los datos",
                         "Cambiá lo que haga falta. La «Razón social» y el «CUIT» siguen siendo obligatorios.", AccionPaso.Completar),
@@ -243,8 +243,10 @@ namespace TheBuryProject.Helpers.Ayuda
             new("proveedores-reactivar", "Reactivar un proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, "Views/Shared/_ProveedorContexto.cshtml"],
                 [
-                    new(Ancla("proveedores-estados"), "Los inactivos",
-                        "Tocá «Inactivos»: son los proveedores que dejaste de usar.", AccionPaso.Tocar, Navega: true),
+                    new(Ancla("proveedores-estados"), "Más filtros", "Tocá «Más filtros».", AccionPaso.Tocar),
+                    new("#proveedores-filtros", "Los inactivos",
+                        "En «Mostrar» elegí «Inactivos» y tocá «Aplicar filtros»: la lista muestra los proveedores que dejaste de usar. Después tocá «Siguiente».",
+                        AccionPaso.Completar),
                     VerProveedor,
                     new(Ancla("proveedores-ficha-reactivar"), "Reactivar",
                         "Tocá «Reactivar»: vuelve a ofrecerse para órdenes de compra. No pide confirmación. El recorrido termina acá: lo tocás vos.",
