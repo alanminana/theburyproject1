@@ -12,9 +12,10 @@
 }
 
 /* Aire al enfocar con el teclado: sin él, Firefox deja escondido el control del que ya asoma una línea y
-   WebKit muestra un solo renglón de los textos legales. Abajo, la barra de guardado fija necesita más. */
-main:has(.pl-module) { scroll-padding-block: 5rem; }
-main:has(.pl-module [data-cfg-barra]) { scroll-padding-bottom: 7rem; }
+   WebKit muestra un solo renglón de los textos legales. Con la barra de guardado fija, el aire de abajo lo pone
+   configuracion-general.css (más en el teléfono). */
+main:has(.pl-module) { scroll-padding-top: 5rem; }
+main:has(.pl-module):not(:has([data-cfg-barra])) { scroll-padding-bottom: 5rem; }
 
 .pl-mono { font-family: ui-monospace, "JetBrains Mono", "Cascadia Code", monospace; }
 
