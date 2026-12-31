@@ -185,6 +185,93 @@ public class OrdenCompraUiContractTests
         Assert.DoesNotContain("recib.<", fila);
     }
 
+    [Theory]
+    [InlineData(EstadoOrdenCompra.Confirmada, 0, 20, "Confirmada", "Todavía no se recibió")]
+    [InlineData(EstadoOrdenCompra.EnTransito, 0, 20, "En tránsito", "Todavía no se recibió")]
+    [InlineData(EstadoOrdenCompra.EnTransito, 10, 20, "Recibida en parte (10 de 20)", "Falta recibir el resto")]
+    [InlineData(EstadoOrdenCompra.Confirmada, 1, 20, "Recibida en parte (1 de 20)", "Falta recibir el resto")]
+    [InlineData(EstadoOrdenCompra.Recibida, 20, 20, "Recibida", "Todavía no se recibió")]
+    [InlineData(EstadoOrdenCompra.Cancelada, 5, 20, "Cancelada", "Se canceló sin recibir todo")]
+    [InlineData(EstadoOrdenCompra.Cancelada, 0, 20, "Cancelada", "No se recibió")]
+    public void LaRecepcionEnParteSeVeConSusNumeros(EstadoOrdenCompra estado, int recibidas, int pedidas, string textoEstado, string sinFecha)
+    {
+        // P-29: «En tránsito» con la mitad recibida no decía cuánto llegó; la fecha de recepción solo existe con todo recibido.
+        Assert.Equal(textoEstado, OrdenCompraUiHelper.EstadoTexto(estado, recibidas, pedidas));
+        Assert.Equal(sinFecha, OrdenCompraUiHelper.SinFechaDeRecepcion(estado, recibidas, pedidas));
+    }
+
+    [Fact]
+    public void LaFichaElListadoYLaImpresionMuestranLaRecepcionEnParte()
+    {
+        // La impresión es la misma ficha (window.print), así que el estado impreso sale del mismo cálculo.
+        var ficha = Leer("Views", "OrdenCompra", "Details_tw.cshtml");
+        var fila = Leer("Views", "OrdenCompra", "_OrdenCompraFila.cshtml");
+
+        Assert.Contains("OrdenCompraUiHelper.EstadoTexto(Model.Estado, totalRecibidas, totalUnidades)", ficha);
+        Assert.Contains("OrdenCompraUiHelper.SinFechaDeRecepcion(Model.Estado, totalRecibidas, totalUnidades)", ficha);
+        Assert.Contains("OrdenCompraUiHelper.EstadoTexto(Model.Estado, Model.TotalRecibido, Model.TotalItems)", fila);
+    }
+
+    [Fact]
+    public void LaFechaDeEmisionAceptaLoMismoQueElServidor()
+    {
+        // P-18: la vista ya no fija el mínimo en hoy (data-fecha="hoy"); sus límites son los de OrdenCompraViewModel.Validate.
+        var vista = Leer("Views", "OrdenCompra", "Create_tw.cshtml");
+        Assert.Contains("data-fecha=\"hoy-libre\" asp-for=\"FechaEmision\" min=\"@emisionMinima\" max=\"@emisionMaxima\"", vista);
+        Assert.Contains("OrdenCompraUiHelper.FechaEmisionMaxima(Reloj.AhoraUtc)", vista);
+        Assert.Contains("id=\"FechaEmision-error\"", vista);
+
+        var ahora = DateTime.UtcNow;
+        var maxima = OrdenCompraUiHelper.FechaEmisionMaxima(ahora);
+        Assert.Equal(new DateTime(2000, 1, 1), OrdenCompraUiHelper.FechaEmisionMinima);
+        Assert.Empty(ErroresDeEmision(OrdenCompraUiHelper.FechaEmisionMinima));
+        Assert.Empty(ErroresDeEmision(maxima));
+        Assert.NotEmpty(ErroresDeEmision(OrdenCompraUiHelper.FechaEmisionMinima.AddDays(-1)));
+        Assert.NotEmpty(ErroresDeEmision(maxima.AddDays(1)));
+    }
+
+    [Fact]
+    public void ElAltaAvisaAntesDePerderLoCargadoYNoCorrigeSola()
+    {
+        var vista = Leer("Views", "OrdenCompra", "Create_tw.cshtml");
+        var js = Leer("wwwroot", "js", "ordencompra-form.js");
+
+        // P-05: «Cancelar», «Elegir otro proveedor» y la ruta preguntan antes de salir con productos cargados.
+        Assert.Contains("href=\"@elegirOtro\" data-oc-salir>Elegir otro proveedor</a>", vista);
+        Assert.Contains("class=\"btn-erp-ghost\" data-oc-salir>Cancelar</a>", vista);
+        Assert.Contains("class=\"erp-enlace\" data-oc-salir>Órdenes de compra</a>", vista);
+        Assert.Contains("confirmLabel: 'Salir sin guardar', cancelLabel: 'Seguir editando'", js);
+        Assert.Contains("'beforeunload'", js);
+        Assert.Contains("target=\"_blank\" rel=\"noopener\"", js);
+        // P-19: el descuento mayor que el subtotal se avisa junto al campo.
+        Assert.Contains("id=\"oc-descuento-aviso\" class=\"erp-campo__error\"", vista);
+        // Catálogo A-2: las advertencias del alta no se borran solas.
+        Assert.Contains("TheBury.esAvisoPersistente", js);
+        Assert.DoesNotContain("4500", js);
+    }
+
+    [Fact]
+    public void LaRecepcionNoCambiaLasCantidadesEscritas()
+    {
+        // P-15: lo que no se puede recibir se avisa junto a su campo; ya no se reescribe con el máximo ni con 0.
+        var ficha = Leer("Views", "OrdenCompra", "Details_tw.cshtml");
+        var js = Leer("wwwroot", "js", "ordencompra-details.js");
+
+        Assert.Contains("data-oc-error=\"oc-recibo-error-@i\"", ficha);
+        Assert.Contains("<p id=\"oc-recibo-error-@i\" class=\"erp-campo__error oc-recibo__error\"></p>", ficha);
+        Assert.DoesNotContain("input.value = String(value)", js);
+        Assert.DoesNotContain("clamped", js);
+        Assert.Contains("cancelLabel: 'Seguir recibiendo'", js);
+    }
+
+    private static List<System.ComponentModel.DataAnnotations.ValidationResult> ErroresDeEmision(DateTime fecha)
+    {
+        var modelo = new TheBuryProject.ViewModels.OrdenCompraViewModel { FechaEmision = fecha };
+        return modelo.Validate(new System.ComponentModel.DataAnnotations.ValidationContext(modelo))
+            .Where(r => r.MemberNames.Contains(nameof(modelo.FechaEmision)))
+            .ToList();
+    }
+
     private static readonly PermisosOrdenCompraUi Todos = new(Actualizar: true, Recepcionar: true, Cancelar: true, RegistrarFactura: true);
 
     private static string Leer(params string[] segmentos)

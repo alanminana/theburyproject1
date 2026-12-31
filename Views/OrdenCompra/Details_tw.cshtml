@@ -2,7 +2,6 @@
 @{
     ViewData["Title"] = $"Orden {Model.Numero}";
 
-    var estadoNombre = OrdenCompraUiHelper.EstadoNombre(Model.Estado);
     // Las acciones salen del mismo cálculo que el listado (OrdenCompraAccionesUi): solo lo que el servidor deja hacer a este usuario.
     var acciones = OrdenCompraAccionesUi.Para(Model.Estado, PermisosOrdenCompraUi.De(User));
     var principal = acciones.Principal;
@@ -16,6 +15,8 @@
     var totalUnidades = Model.Detalles.Sum(d => d.Cantidad);
     var totalRecibidas = Model.Detalles.Sum(d => Math.Min(d.CantidadRecibida, d.Cantidad));
     var totalPendientes = Model.Detalles.Sum(d => Math.Max(d.Cantidad - d.CantidadRecibida, 0));
+    // P-29: después de una recepción parcial se lee «Recibida en parte (10 de 20)», también en la impresión.
+    var estadoTexto = OrdenCompraUiHelper.EstadoTexto(Model.Estado, totalRecibidas, totalUnidades);
     var ar = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
     string Pesos(decimal importe) => "$ " + importe.ToString("N2", ar);
 
@@ -50,7 +51,7 @@
         <div class="erp-encabezado">
             <div class="erp-encabezado__texto" data-ayuda-ancla="compras-estado">
                 <h1 class="erp-encabezado__titulo">Orden @Model.Numero</h1>
-                <span class="@OrdenCompraUiHelper.EstadoBadgeClass(Model.Estado)">@estadoNombre</span>
+                <span class="@OrdenCompraUiHelper.EstadoBadgeClass(Model.Estado)">@estadoTexto</span>
                 @if (vencida)
                 {
                     <span class="badge-erp badge-erp-danger">Entrega vencida</span>
@@ -214,13 +215,17 @@
                                             }
                                             else
                                             {
+                                                @* P-15: lo que no se puede recibir no se corrige solo; se avisa en el párrafo de abajo (ordencompra-details.js). *@
                                                 <input type="number" form="form-recepcionar"
                                                        name="detalles[@i].CantidadARecepcionar"
                                                        value="0" min="0" max="@pendiente"
                                                        inputmode="numeric"
                                                        data-pendiente="@pendiente"
+                                                       data-oc-producto="@d.ProductoNombre"
+                                                       data-oc-error="oc-recibo-error-@i"
                                                        aria-label="Cantidad a recepcionar de @d.ProductoNombre"
                                                        class="input-erp input-recepcion" />
+                                                <p id="oc-recibo-error-@i" class="erp-campo__error oc-recibo__error"></p>
                                             }
                                         </td>
                                     }
@@ -260,13 +265,14 @@
                     <div><dt>Entrega estimada</dt><dd>@(Model.FechaEntregaEstimada?.ToString("dd/MM/yyyy") ?? "Sin fecha")</dd></div>
                     <div>
                         <dt>Fecha de recepción</dt>
+                        @* El servidor la pone solo cuando llegó todo: con una parte recibida no es «todavía no se recibió». *@
                         @if (Model.FechaRecepcion.HasValue)
                         {
                             <dd class="text-emerald-400">@Model.FechaRecepcion.Value.AHoraComercial().ToString("dd/MM/yyyy")</dd>
                         }
                         else
                         {
-                            <dd>Todavía no se recibió</dd>
+                            <dd>@OrdenCompraUiHelper.SinFechaDeRecepcion(Model.Estado, totalRecibidas, totalUnidades)</dd>
                         }
                     </div>
                     <div><dt>Unidades pedidas</dt><dd>@totalUnidades</dd></div>

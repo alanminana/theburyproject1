@@ -221,6 +221,15 @@
     text-align: end;
 }
 
+/* Aviso de la cantidad que no se puede recibir, debajo de su campo (P-15): parte en renglones y no ensancha la columna. */
+.oc-recibo__error {
+    max-inline-size: 16rem;
+    margin-block-start: .375rem;
+    margin-inline-start: auto;
+    text-align: start;
+    white-space: normal;
+}
+
 .oc-recepcion {
     --erp-barra-borde: var(--erp-primary);
 }
@@ -274,10 +283,6 @@
 
 .oc-recepcion__aviso[data-variant="error"] {
     color: var(--pal-danger-300);
-}
-
-.oc-recepcion__aviso[data-variant="info"] {
-    color: var(--pal-info-300);
 }
 
 .oc-recepcion__aviso .material-symbols-outlined {
@@ -425,8 +430,82 @@
     box-shadow: inset 3px 0 0 var(--pal-accent);
 }
 
+/* Opciones del buscador de productos, con la escala del ERP (P-35): el nombre a 16 px, el código y el precio a 14. */
+.oc-option__nombre {
+    display: block;
+    overflow-wrap: anywhere;
+    font-size: var(--erp-fs-lectura);
+    font-weight: 700;
+    color: var(--erp-text);
+}
+
+.oc-option__dato {
+    display: block;
+    overflow: hidden;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.oc-option__precio {
+    flex-shrink: 0;
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--erp-primary);
+}
+
+/* Productos que coinciden pero no están asociados al proveedor: al pie de la lista. */
+.oc-dropdown__aviso {
+    padding: .75rem 1rem;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--pal-warning-300);
+    background: color-mix(in srgb, var(--pal-warning-500) 10%, transparent);
+    border-top: 1px solid var(--pal-neutral-700);
+}
+
+.oc-dropdown__aviso-titulo {
+    font-weight: 600;
+}
+
+.oc-dropdown__aviso-lista {
+    margin-top: .25rem;
+    color: var(--pal-warning-200);
+}
+
+.oc-dropdown__aviso-enlace {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    min-block-size: var(--erp-control);
+    font-weight: 600;
+    color: var(--erp-primary);
+    text-decoration: none;
+}
+
+.oc-dropdown__aviso-enlace:hover {
+    text-decoration: underline;
+}
+
+/* Ícono de «se abre en otra pestaña», a la altura del texto del enlace. */
+.oc-pestana-nueva {
+    font-size: 1.125em;
+    vertical-align: -.2em;
+}
+
 .oc-alta__lista tbody td {
     vertical-align: top;
+}
+
+/* La línea a la que se sumó un producto repetido recibe el foco (P-16): se marca hasta que se vuelve a dibujar la tabla. */
+.oc-alta__lista tbody tr[data-oc-repetida] {
+    background: color-mix(in srgb, var(--pal-accent) 10%, transparent);
+}
+
+.oc-alta__lista tbody tr:focus {
+    outline: 2px solid var(--erp-primary);
+    outline-offset: -2px;
 }
 
 .oc-alta__codigo {

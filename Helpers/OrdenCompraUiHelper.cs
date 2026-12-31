@@ -28,6 +28,42 @@ public static class OrdenCompraUiHelper
         _                            => estado.ToString()
     };
 
+    /// <summary>
+    /// Entró una parte de lo pedido y la orden espera el resto. No es un estado (OrdenCompraService.RecepcionarAsync la deja En
+    /// tránsito): es cómo se lee una orden En tránsito, o Confirmada, que ya recibió unidades.
+    /// </summary>
+    public static bool RecibidaEnParte(EstadoOrdenCompra estado, int recibidas, int pedidas) =>
+        estado is not (EstadoOrdenCompra.Recibida or EstadoOrdenCompra.Cancelada) && recibidas > 0 && recibidas < pedidas;
+
+    /// <summary>
+    /// El estado como se lee en la ficha, la fila del listado y la impresión: «Recibida en parte (10 de 20)» cuando ya entró
+    /// mercadería y falta el resto; si no, el nombre del estado. <paramref name="recibidas"/> y <paramref name="pedidas"/> son unidades.
+    /// </summary>
+    public static string EstadoTexto(EstadoOrdenCompra estado, int recibidas, int pedidas) =>
+        RecibidaEnParte(estado, recibidas, pedidas)
+            ? $"Recibida en parte ({recibidas} de {pedidas})"
+            : EstadoNombre(estado);
+
+    /// <summary>
+    /// «Fecha de recepción» de una orden que todavía no la tiene: el servidor la pone solo cuando llegó todo
+    /// (OrdenCompraService.RecepcionarAsync), así que una parte recibida no es «todavía no se recibió».
+    /// </summary>
+    public static string SinFechaDeRecepcion(EstadoOrdenCompra estado, int recibidas, int pedidas) => estado switch
+    {
+        EstadoOrdenCompra.Cancelada => recibidas > 0 ? "Se canceló sin recibir todo" : "No se recibió",
+        _ when RecibidaEnParte(estado, recibidas, pedidas) => "Falta recibir el resto",
+        _ => "Todavía no se recibió"
+    };
+
+    /// <summary>Primer día que acepta la fecha de emisión de una orden (OrdenCompraViewModel.Validate).</summary>
+    public static readonly DateTime FechaEmisionMinima = new(2000, 1, 1);
+
+    /// <summary>
+    /// Último día que acepta la fecha de emisión: mañana en UTC, el mismo tope que OrdenCompraViewModel.Validate (deja margen por
+    /// la diferencia horaria). OrdenCompraUiContractTests comprueba que los dos límites coinciden con la validación.
+    /// </summary>
+    public static DateTime FechaEmisionMaxima(DateTime ahoraUtc) => ahoraUtc.Date.AddDays(1);
+
     /// <summary>Espera la mercadería y ya pasó su fecha de entrega (la marca «Entrega vencida» y su filtro).</summary>
     public static bool EntregaVencida(EstadoOrdenCompra estado, DateTime? entregaEstimada, DateTime hoy) =>
         estado is (EstadoOrdenCompra.Enviada or EstadoOrdenCompra.Confirmada or EstadoOrdenCompra.EnTransito)

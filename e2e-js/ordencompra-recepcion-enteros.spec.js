@@ -6,6 +6,10 @@
  * reescribía a 0 mientras se tecleaba. Ahora lo que no es entero queda inválido (mensaje propio en la validación del navegador),
  * fuera del total, con aviso visible y sin enviarse; al corregirlo se recepciona normalmente.
  *
+ * P-15 (rediseño de Proveedores, tanda 1): ninguna cantidad se corrige sola. 15 sobre 10 pendientes ya no queda en 10, −2 ya no
+ * queda en 0 y al borrar el campo no aparece «0»: lo que no se puede recibir se avisa junto al campo al salir de él (el aviso es su
+ * descripción accesible) y la confirmación espera a que se corrija. Esc sale de la recepción y, con cantidades escritas, pregunta.
+ *
  * Sin app ni base: el formulario, el panel y el input de cantidad salen de la vista real (Details_tw.cshtml), con el JS real
  * (csp-actions.js, shared-ui.js, ordencompra-details.js) y el diálogo real, bajo CSP estricta. Cada POST se cuenta con page.route.
  * Un navegador por idioma: <input type=number> toma los separadores del idioma de Chromium, no del «locale» de Playwright.
@@ -23,7 +27,9 @@ const DETALLE = leer('Views/OrdenCompra/Details_tw.cshtml');
 const PARTIAL = leer('Views/Shared/_ConfirmModal.cshtml').replace(/@\*[\s\S]*?\*@/g, '');
 
 const MSG_LINEA = 'La cantidad a recepcionar debe ser un número entero.';
-const MSG_PANEL = 'Las cantidades a recepcionar deben ser números enteros.';
+const MSG_PANEL = 'Corregí la cantidad de «Producto B» para poder confirmar la recepción.';
+const MSG_DE_MAS = 'De este producto faltan 10: no se pueden recibir 15. Escribí 10 o menos; lo que llegó de más no entra con esta orden.';
+const MSG_NEGATIVA = 'La cantidad no puede ser negativa. Si no llegó nada de este producto, dejá 0.';
 
 /** Primer fragmento de la vista que va de `desde` hasta `hasta` (inclusive). */
 function fragmento(desde, hasta) {
@@ -40,20 +46,24 @@ const sinRazor = (html, accion) => html
     .replace(/\sasp-[\w-]+="(?:@\([^)]*\)|[^"])*"/g, '')
     .replace(/@[\w.]+(\([^()"<>]*\))?/g, '1');
 
-// El input editable de la columna «A recepcionar», tal cual la vista (sin step: vale el 1 del navegador).
-const INPUT = fragmento(/<input type="number" form="form-recepcionar"\s+name="detalles\[@i\]\.CantidadARecepcionar"\s+value="0" min="0" max="@pendiente"/, '/>');
+// El input editable de la columna «Recibo ahora» y su aviso debajo, tal cual la vista (sin step: vale el 1 del navegador).
+const INPUT = fragmento(/<input type="number" form="form-recepcionar"\s+name="detalles\[@i\]\.CantidadARecepcionar"\s+value="0" min="0" max="@pendiente"/, '</p>');
 const linea = (i, nombre, pendiente) => INPUT
     .replace(/@i/g, String(i))
     .replace(/@pendiente/g, String(pendiente))
     .replace(/@d\.ProductoNombre/g, nombre);
 
+// La ficha en modo recepción (data-oc-ficha con data-recibiendo), con el botón que la abre: Esc sale de ese modo.
 const RECEPCION = `
+<div id="ordencompra-detalle" data-oc-ficha data-recibiendo>
+${sinRazor(fragmento(/<button type="button" id="btn-recibir"/, '</button>'), '')}
 ${sinRazor(fragmento(/<form asp-action="Recepcionar"/, '</form>'), '/OrdenCompra/Recepcionar/1')}
 <table><tbody>
   <tr><td>Producto A</td><td>${linea(0, 'Producto A', 5)}</td></tr>
   <tr><td>Producto B</td><td>${linea(1, 'Producto B', 10)}</td></tr>
 </tbody></table>
-${sinRazor(fragmento(/<section id="recepcion-panel"/, '</section>'), '').replace(/data-total-pendiente="1"/, 'data-total-pendiente="15"')}`;
+${sinRazor(fragmento(/<section id="recepcion-panel"/, '</section>'), '').replace(/data-total-pendiente="1"/, 'data-total-pendiente="15"')}
+</div>`;
 
 async function montar(page) {
     const envios = [];
@@ -123,7 +133,9 @@ for (const [idioma, textos] of Object.entries(CASOS)) {
                 await expect(page.locator('#recepcionar-feedback')).toBeVisible();
                 await expect(page.locator('#recepcionar-feedback-text')).toHaveText(MSG_PANEL);
                 await expect(cantidad('Producto B')).toHaveAttribute('aria-invalid', 'true');
-                await expect(cantidad('Producto B')).toHaveAccessibleDescription(MSG_PANEL);
+                // P-15: el aviso está junto al campo y es su descripción accesible; la barra dice qué hay que corregir.
+                await expect(page.locator('#oc-recibo-error-1')).toHaveText(MSG_LINEA);
+                await expect(cantidad('Producto B')).toHaveAccessibleDescription(MSG_LINEA);
 
                 // Ni el botón ni Enter lo envían, y tampoco preguntan.
                 await page.locator('#btn-confirmar').click();
@@ -136,6 +148,7 @@ for (const [idioma, textos] of Object.entries(CASOS)) {
                 // Corregido, el aviso se va y se recepciona lo que se ve.
                 await teclear('Producto B', '3');
                 await expect(page.locator('#recepcionar-feedback')).toBeHidden();
+                await expect(page.locator('#oc-recibo-error-1')).toBeEmpty();
                 await expect(page.locator('#lbl-ingresar')).toHaveText('5');
                 await expect(cantidad('Producto B')).not.toHaveAttribute('aria-invalid', 'true');
                 expect(await cantidad('Producto B').evaluate((el) => /** @type {HTMLInputElement} */ (el).validationMessage)).toBe('');
@@ -153,3 +166,117 @@ for (const [idioma, textos] of Object.entries(CASOS)) {
         }
     });
 }
+
+// P-15: lo que no se puede recibir no se corrige solo. Con el navegador en español, como la instalación real.
+test.describe('recepción: ninguna cantidad cambia sola (P-15)', () => {
+    let navegador, page;
+    test.beforeEach(async ({ playwright, browserName }) => {
+        navegador = await playwright[browserName].launch(browserName === 'chromium'
+            ? { proxy, args: ['--lang=es-AR'], env: { ...process.env, LANGUAGE: 'es-AR' } } : { proxy });
+        page = await navegador.newPage({ locale: 'es-AR' });
+    });
+    test.afterEach(() => navegador.close());
+
+    test('15 sobre 10 que faltan queda en 15, con el aviso junto al campo, y la confirmación espera a que se corrija', async () => {
+        const { envios, errores, cantidad, teclear } = await montar(page);
+        await teclear('Producto A', '2');
+        await teclear('Producto B', '15');
+
+        // No se reescribe mientras se escribe, ni al salir del campo; no suma.
+        await expect(cantidad('Producto B')).toHaveValue('15');
+        await expect(page.locator('#lbl-ingresar')).toHaveText('2');
+        await expect(page.locator('#oc-recibo-error-1')).toBeEmpty();
+
+        await page.keyboard.press('Tab');
+        await expect(cantidad('Producto B')).toHaveValue('15');
+        await expect(page.locator('#oc-recibo-error-1')).toHaveText(MSG_DE_MAS);
+        await expect(page.locator('#oc-recibo-error-1')).toBeVisible();
+        await expect(cantidad('Producto B')).toHaveAttribute('aria-invalid', 'true');
+        await expect(cantidad('Producto B')).toHaveAccessibleDescription(MSG_DE_MAS);
+        await expect(page.locator('#recepcionar-feedback-text')).toHaveText(MSG_PANEL);
+
+        // La confirmación espera: sin diálogo, sin envío, y el foco vuelve al campo a corregir.
+        await page.locator('#btn-confirmar').click();
+        await page.waitForTimeout(250);
+        await expect(page.locator('#confirmModal')).toBeHidden();
+        await expect(cantidad('Producto B')).toBeFocused();
+        await expect(cantidad('Producto B')).toHaveValue('15');
+        expect(envios).toEqual([]);
+
+        // Corregido mientras se escribe, el aviso se va; se recibe lo que se ve.
+        await teclear('Producto B', '10');
+        await expect(page.locator('#oc-recibo-error-1')).toBeEmpty();
+        await expect(page.locator('#recepcionar-feedback')).toBeHidden();
+        await expect(page.locator('#lbl-ingresar')).toHaveText('12');
+        await page.locator('#btn-confirmar').click();
+        await expect(page.locator('#confirmModal')).toContainText('Vas a sumar 12 unidades al stock de 2 productos.');
+        await page.locator('#confirmModalAction').click();
+        await expect.poll(() => envios.length).toBe(1);
+        expect(envios[0].datos).toContain('detalles%5B1%5D.CantidadARecepcionar=10');
+        expect(errores).toEqual([]);
+    });
+
+    test('−2 queda en −2 con su aviso, y no se envía', async () => {
+        const { envios, errores, cantidad, teclear } = await montar(page);
+        await teclear('Producto A', '-2');
+        await expect(cantidad('Producto A')).toHaveValue('-2');
+        await page.keyboard.press('Tab');
+        await expect(cantidad('Producto A')).toHaveValue('-2');
+        await expect(page.locator('#oc-recibo-error-0')).toHaveText(MSG_NEGATIVA);
+        await expect(cantidad('Producto A')).toHaveAccessibleDescription(MSG_NEGATIVA);
+
+        await page.locator('#btn-confirmar').click();
+        await page.waitForTimeout(250);
+        await expect(page.locator('#confirmModal')).toBeHidden();
+        await expect(cantidad('Producto A')).toBeFocused();
+        expect(envios).toEqual([]);
+        expect(errores).toEqual([]);
+    });
+
+    test('al borrar el campo no aparece «0» y lo que se escribe después no queda pegado', async () => {
+        const { errores, cantidad } = await montar(page);
+        await cantidad('Producto A').click();
+        await page.keyboard.press('ControlOrMeta+a');
+        await page.keyboard.press('Backspace');
+        await expect(cantidad('Producto A')).toHaveValue('');
+        await page.keyboard.type('3');
+        await expect(cantidad('Producto A')).toHaveValue('3');
+        await expect(page.locator('#lbl-ingresar')).toHaveText('3');
+        expect(errores).toEqual([]);
+    });
+
+    test('Esc sale de la recepción: sin cantidades, enseguida; con cantidades, pregunta antes de borrarlas', async () => {
+        const { envios, errores, cantidad, teclear } = await montar(page);
+        const ficha = page.locator('[data-oc-ficha]');
+
+        await teclear('Producto B', '4');
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#confirmModal')).toBeVisible();
+        await expect(page.locator('#confirmModalLabel')).toHaveText('Cerrar sin recibir');
+        await expect(page.locator('#confirmModalBody')).toContainText('Si cerrás, se borran y el stock no cambia.');
+        await expect(page.locator('#confirmModalAction')).toHaveText('Cerrar sin recibir');
+        await expect(page.locator('#confirmModal .border-t [data-confirm-modal-close]')).toHaveText('Seguir recibiendo');
+
+        // «Seguir recibiendo»: Esc del diálogo lo cierra y no saca de la recepción.
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#confirmModal')).toBeHidden();
+        await expect(ficha).toHaveAttribute('data-recibiendo', '');
+        await expect(cantidad('Producto B')).toHaveValue('4');
+
+        await cantidad('Producto B').press('Escape');
+        await page.locator('#confirmModalAction').click();
+        await expect(ficha).not.toHaveAttribute('data-recibiendo');
+        await expect(cantidad('Producto B')).toHaveValue('0');
+        await expect(page.locator('#lbl-ingresar')).toHaveText('0');
+        await expect(page.locator('#btn-recibir')).toBeFocused();
+
+        // Sin nada escrito, Esc sale sin preguntar.
+        await page.locator('#btn-recibir').click();
+        await expect(ficha).toHaveAttribute('data-recibiendo', '');
+        await cantidad('Producto A').press('Escape');
+        await expect(page.locator('#confirmModal')).toBeHidden();
+        await expect(ficha).not.toHaveAttribute('data-recibiendo');
+        expect(envios).toEqual([]);
+        expect(errores).toEqual([]);
+    });
+});
