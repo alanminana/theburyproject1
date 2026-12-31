@@ -21,7 +21,7 @@
     var puedeRecuperar = conversion.Tipo != TipoConversionMonetaria.Recuperacion
         && User.TienePermiso("moneda", "activate");
     ViewData["Title"] = "Configuración";
-    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.DolarHistorial;
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.DolarPrecios;
     ViewData["Seccion"] = $"Conversión {conversion.Id} · {operacion}";
 }
 

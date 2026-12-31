@@ -2,7 +2,7 @@
    Views/ConfiguracionContratoCredito/Index_tw.cshtml («Plantilla de contrato de venta»: la plantilla activa, se llega desde Crédito personal con
    «Plantilla del contrato»; «Guardar plantilla»), Views/PlantillaContratoCredito/Index.cshtml (lista; «… es la plantilla en uso»; si hay varias
    activas y vigentes se usa la de vigencia más reciente; «Aplicar al impreso» cuando el contrato impreso difiere; «Desactivar» / «Activar»),
-   CreateEdit.cshtml (pestañas General, Vendedor, Contrato y Pagaré; «Crear plantilla» / «Guardar cambios») y
+   CreateEdit.cshtml (secciones a la vista: Nombre y vigencia, Datos del vendedor, Texto del contrato y Texto del pagaré; «Crear plantilla» / «Guardar cambios») y
    PlantillaContratoCreditoController (todo con configuracion.update). Los contratos ya emitidos conservan su texto. No usa importes. *@
 <p class="lp-lead">El texto del contrato y del pagaré que se imprime en cada venta con crédito personal, con los datos de quien vende.</p>
 
@@ -15,9 +15,9 @@
 <h3>Crear una plantilla</h3>
 <ol class="lp-pasos">
     <li>En la lista, tocá <strong>«Nueva plantilla»</strong>.</li>
-    <li>En <strong>«General»</strong>, escribí el <strong>«Nombre de la plantilla»</strong> y el <strong>«Vigente desde»</strong>. <strong>«Vigente hasta»</strong> es opcional.</li>
-    <li>En <strong>«Vendedor»</strong>, completá los datos de quien vende. Salen en cada contrato hecho con esta plantilla.</li>
-    <li>En <strong>«Contrato»</strong> y en <strong>«Pagaré»</strong>, escribí los textos. Los botones de arriba de cada texto agregan los datos que se completan solos, como el nombre del comprador.</li>
+    <li>En <strong>«Nombre y vigencia»</strong>, escribí el <strong>«Nombre de la plantilla»</strong> y el <strong>«Vigente desde»</strong>. <strong>«Vigente hasta»</strong> es opcional.</li>
+    <li>En <strong>«Datos del vendedor»</strong>, completá los datos de quien vende. Salen en cada contrato hecho con esta plantilla.</li>
+    <li>En <strong>«Texto del contrato»</strong> y en <strong>«Texto del pagaré»</strong>, escribí los textos. Los botones de arriba de cada texto agregan los datos que se completan solos, como el nombre del comprador.</li>
     <li>Tocá <strong>«Crear plantilla»</strong>. Para cambiar una que ya existe, tocá <strong>«Editar»</strong> en su tarjeta y después <strong>«Guardar cambios»</strong>.</li>
 </ol>
 

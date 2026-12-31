@@ -7,7 +7,7 @@
     var vista = Model.Vista;
     var original = vista.Original;
     ViewData["Title"] = "Configuración";
-    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.DolarHistorial;
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.DolarPrecios;
     ViewData["Seccion"] = $"Recuperar la conversión {original.Id}";
     var cultura = CultureInfo.GetCultureInfo("es-AR");
     string Pesos(decimal valor) => "$ " + valor.ToString("#,##0.00##", cultura);

@@ -207,21 +207,18 @@ module.exports = [
       const r = await E.ir(page, '/PlantillaContratoCredito/Create');
       E.check('Create responde 200 (no AccessDenied)', r.status() === 200 && /PlantillaContratoCredito\/Create/i.test(page.url()), `${r.status()} ${page.url()}`);
       await page.fill('input[name="Nombre"]', nombre); E.interacciones++;
-      for (const t of ['vendedor', 'contrato', 'pagare']) { await E.click(page, `.pl-tab[data-tab="${t}"]`); }
-      await E.click(page, '.pl-tab[data-tab="vendedor"]');
+      // El editor muestra sus cuatro secciones a la vista (sin pestañas desde 2026-12-31).
       await page.fill('input[name="NombreVendedor"]', 'Bury Hogar QA S.R.L.');
       await page.fill('input[name="DomicilioVendedor"]', 'Av. Sintetica 1234, CABA');
       await page.fill('input[name="CiudadFirma"]', 'CABA');
       await page.fill('input[name="Jurisdiccion"]', 'Tribunales de CABA');
       await page.fill('input[name="InteresMoraDiarioPorcentaje"]', '0.5');
-      await E.click(page, '.pl-tab[data-tab="contrato"]');
       await page.fill('textarea[name="TextoContrato"]', 'Contrato D-05 entre {{COMPRADOR_NOMBRE}} y el vendedor. Productos: {{PRODUCTOS_DETALLE}}. Saldo: {{SALDO_FINANCIADO}}. Plan: {{PLAN_CUOTAS}}.');
       const cuenta = async () => ((await page.inputValue('textarea[name="TextoContrato"]')).match(/\{\{COMPRADOR_NOMBRE\}\}/g) || []).length;
       const antes = await cuenta();
       await E.click(page, '.pl-ins-btn[data-target="TextoContrato"]');
       const insertado = (await cuenta()) === antes + 1;
       E.check('el botón de inserción de variable (data-insert) escribe en el editor', insertado);
-      await E.click(page, '.pl-tab[data-tab="pagare"]');
       await page.fill('textarea[name="TextoPagare"]', 'Pagaré D-05 N° {{NUMERO_PAGARE}} por {{SALDO_FINANCIADO}}. {{COMPRADOR_NOMBRE}}, {{FECHA_OPERACION}}.');
       await E.click(page, '.pl-paper-tab[data-ptab]');
       await Promise.all([page.waitForURL((u) => /\/PlantillaContratoCredito\/?(\?.*)?$/i.test(u.pathname + u.search), { timeout: 20000 }), E.click(page, 'button[type="submit"].btn-erp-primary')]);
