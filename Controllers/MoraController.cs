@@ -519,31 +519,6 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = "mora", Accion = "config")]
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> GuardarConfiguracion(ConfiguracionMoraViewModel viewModel, string? returnUrl = null)
-        {
-            try
-            {
-                if (!ModelState.IsValid)
-                {
-                    TempData["Error"] = MensajeDeValidacion();
-                    return RedirectToAction(nameof(Configuracion), new { returnUrl = Url.GetSafeReturnUrl(returnUrl) });
-                }
-
-                await _moraService.UpdateConfiguracionAsync(viewModel);
-                TempData["Success"] = "Configuración actualizada correctamente";
-            }
-            catch (Exception ex)
-            {
-                _logger.LogError(ex, "Error al guardar configuración");
-                TempData["Error"] = "Error al guardar configuración: " + ex.Message;
-            }
-
-            return RedirectToAction(nameof(Configuracion), new { returnUrl = Url.GetSafeReturnUrl(returnUrl) });
-        }
-
-        [PermisoRequerido(Modulo = "mora", Accion = "config")]
-        [HttpPost]
-        [ValidateAntiForgeryToken]
         public async Task<IActionResult> GuardarConfiguracionExpandida(ConfiguracionMoraExpandidaViewModel viewModel, string? returnUrl = null)
         {
             var retorno = Url.GetSafeReturnUrl(returnUrl);

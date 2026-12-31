@@ -34,6 +34,8 @@ public class RutasSinVistaRetiradasHttpTests : IClassFixture<CustomWebApplicatio
     [InlineData("/ConfiguracionPago/ObtenerTarjetaGlobal/1")]
     [InlineData("/ConfiguracionPago/GetTarjetaConfig?tarjetaId=1")]
     [InlineData("/ConfiguracionPago/CalcularCuotas?tarjetaId=1&monto=1000&cuotas=3")]
+    // Reevaluación de Configuración (B-5): JSON de configuración de mora sin llamadores.
+    [InlineData("/ConfiguracionMora/GetConfiguracion")]
     public async Task RutaRetirada_Responde404_NoUn500(string url)
     {
         var respuesta = await (await ClienteAsync()).GetAsync(url);
@@ -47,6 +49,16 @@ public class RutasSinVistaRetiradasHttpTests : IClassFixture<CustomWebApplicatio
     {
         var respuesta = await (await ClienteAsync()).PostAsync("/ConfiguracionPago/EliminarTarjetaGlobal/1?medioId=1",
             new FormUrlEncodedContent(new Dictionary<string, string>()));
+
+        Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
+    }
+
+    /// <summary>B-5: el formulario legado de configuración de mora no tenía pantalla; se guarda con GuardarConfiguracionExpandida.</summary>
+    [Fact]
+    public async Task MoraGuardarConfiguracionLegada_Retirada_Responde404()
+    {
+        var respuesta = await (await ClienteAsync()).PostAsync("/Mora/GuardarConfiguracion",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["DiasGracia"] = "3" }));
 
         Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
     }

@@ -104,10 +104,15 @@ public class AccionesMutantesTodosLosControllersContractTests
     }
 
     [Fact]
-    public void ConfiguracionMora_SaveConfiguracionRetirado()
+    public void ConfiguracionMora_Retirada()
     {
-        // H2-D: endpoint JSON huerfano (sin llamadores) retirado; la configuracion vigente es Mora/GuardarConfiguracionExpandida.
-        Assert.Null(typeof(TheBuryProject.Controllers.ConfiguracionMoraController).GetMethod("SaveConfiguracion"));
+        // H2-D retiró ConfiguracionMora/SaveConfiguracion; la reevaluación de Configuración (B-5) retiró el controller entero (solo le
+        // quedaba el GET JSON GetConfiguracion, sin llamadores) y el POST legado Mora/GuardarConfiguracion, sin pantalla.
+        // La configuración vigente se guarda con Mora/GuardarConfiguracionExpandida.
+        var ensamblado = typeof(TheBuryProject.Controllers.MoraController).Assembly;
+        Assert.Null(ensamblado.GetType("TheBuryProject.Controllers.ConfiguracionMoraController"));
+        Assert.Null(typeof(TheBuryProject.Controllers.MoraController).GetMethod("GuardarConfiguracion"));
+        Assert.NotNull(typeof(TheBuryProject.Controllers.MoraController).GetMethod("GuardarConfiguracionExpandida"));
     }
 
     [Fact]
