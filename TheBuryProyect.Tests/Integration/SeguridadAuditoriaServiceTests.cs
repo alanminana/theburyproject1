@@ -67,6 +67,29 @@ public class SeguridadAuditoriaServiceTests : IDisposable
     }
 
     // -------------------------------------------------------------------------
+    // RegistroEventoDelModuloAsync (registro automático de acciones)
+    // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task RegistroEventoDelModulo_SoloUnEventoPropioGuardadoDelMismoModulo()
+    {
+        Assert.False(await _service.RegistroEventoDelModuloAsync("Ventas"));
+
+        // Lo que es consecuencia de la acción (liberar el crédito al guardar la venta) no la reemplaza.
+        await _service.RegistrarEventoAsync("Ventas", "LiberarCredito", "Venta:1");
+        Assert.False(await _service.RegistroEventoDelModuloAsync("Ventas"));
+
+        // Agregado pero sin guardar todavía: no cuenta.
+        _service.AgregarEvento("Ventas", "CancelarVenta", "Venta:1");
+        Assert.False(await _service.RegistroEventoDelModuloAsync("Ventas"));
+
+        await _context.SaveChangesAsync();
+        Assert.True(await _service.RegistroEventoDelModuloAsync("Ventas"));
+        // Por el nombre en pantalla: «ventas» y «Ventas» son el mismo módulo; otro módulo no.
+        Assert.False(await _service.RegistroEventoDelModuloAsync("Inventario"));
+    }
+
+    // -------------------------------------------------------------------------
     // RegistrarEventoAsync
     // -------------------------------------------------------------------------
 

@@ -22,11 +22,39 @@ public class SeguridadAuditoriaService : ISeguridadAuditoriaService
         _logger = logger;
     }
 
-    /// <summary>Los eventos de esta operación; uno quedó guardado cuando la base le dio su número.</summary>
+    /// <summary>Los eventos de esta operación; uno llegó a guardarse cuando la base le dio su número.</summary>
     private readonly List<SeguridadEventoAuditoria> _eventosDeEstaOperacion = new();
 
-    public bool RegistroEventoDelModulo(string modulo) => _eventosDeEstaOperacion.Any(e =>
-        e.Id > 0 && string.Equals(RotulosAuditoria.Modulo(e.Modulo), modulo, StringComparison.OrdinalIgnoreCase));
+    /// <summary>
+    /// Eventos que son consecuencia de otra acción (lo que hace un módulo al guardar una venta, editar una plantilla o negar un
+    /// permiso): no describen lo que hizo la persona, así que no reemplazan al registro automático de la acción.
+    /// </summary>
+    private static readonly HashSet<string> AccionesQueSonConsecuencia = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "LiberarCredito", "CerrarAutorizacionPendiente", "InvalidarAutorizacionRazonNueva", "InvalidarExcepcionReferencias",
+        "RetirarAutorizacionAnterior", "CancelarPorInvalidacionContrato", "Denegado",
+    };
+
+    public async Task<bool> RegistroEventoDelModuloAsync(string modulo)
+    {
+        var ids = _eventosDeEstaOperacion
+            .Where(e => e.Id > 0 && !AccionesQueSonConsecuencia.Contains(e.Accion)
+                        && string.Equals(RotulosAuditoria.Modulo(e.Modulo), modulo, StringComparison.OrdinalIgnoreCase))
+            .Select(e => e.Id)
+            .ToList();
+        if (ids.Count == 0)
+            return false;
+        try
+        {
+            // Con el contexto de la petición: ve lo suyo sin esperar bloqueos y no ve lo que se revirtió.
+            return await _context.Set<SeguridadEventoAuditoria>().AsNoTracking().AnyAsync(e => ids.Contains(e.Id));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "No se pudo comprobar el evento propio de {Modulo}; se registra también el automático", modulo);
+            return false;
+        }
+    }
 
     private SeguridadEventoAuditoria CrearEvento(string modulo, string accion, string entidad, string? detalle,
         string? usuarioId = null, string? usuarioNombre = null)

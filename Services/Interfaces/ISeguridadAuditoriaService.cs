@@ -12,11 +12,12 @@ public interface ISeguridadAuditoriaService
         => RegistrarEventoAsync(modulo, accion, entidad, detalle); // dobles de prueba: SeguridadAuditoriaService la reemplaza.
 
     /// <summary>
-    /// Si en esta operación (la petición HTTP en curso) ya quedó guardado un evento de ese módulo (por su nombre en pantalla,
-    /// <c>RotulosAuditoria.Modulo</c>). El registro automático de acciones (<c>RegistroAccionesFilter</c>) no agrega otro cuando el
-    /// módulo ya dejó el suyo, que es más detallado; uno que no llegó a guardarse o de otro módulo no lo reemplaza.
+    /// Si en esta operación (la petición HTTP en curso) quedó en la base un evento propio de ese módulo (por su nombre en pantalla,
+    /// <c>RotulosAuditoria.Modulo</c>) que describe la acción. El registro automático de acciones (<c>RegistroAccionesFilter</c>) no
+    /// agrega otro cuando el módulo ya dejó el suyo, que es más detallado. No lo reemplazan: uno que no llegó a la base (falló o se
+    /// revirtió), uno de otro módulo ni uno que es consecuencia de la acción (liberar el crédito de una venta, un «denegado»).
     /// </summary>
-    bool RegistroEventoDelModulo(string modulo) => false;
+    Task<bool> RegistroEventoDelModuloAsync(string modulo) => Task.FromResult(false);
 
     /// <summary>
     /// Agrega el evento al contexto SIN guardar: se persiste con el SaveChanges de quien lo llama, en la misma operación que

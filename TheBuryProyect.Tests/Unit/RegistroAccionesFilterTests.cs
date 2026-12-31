@@ -109,7 +109,7 @@ public sealed class RegistroAccionesFilterTests : IDisposable
     }
 
     [Fact]
-    public async Task ElIdEsElQueDevuelveElServidor_NoElQueMandoElPedido()
+    public async Task EnUnAlta_ElIdEsElQueDevuelveElServidor_NuncaElDelFormulario()
     {
         var modeloMandado = new { Id = 999 };
         await EjecutarAsync(async db =>
@@ -117,8 +117,35 @@ public sealed class RegistroAccionesFilterTests : IDisposable
             await GuardarMarcaAsync(db);
             return new RedirectToActionResult("Details", null, new { id = 5 });
         }, argumentos: new Dictionary<string, object?> { ["modelo"] = modeloMandado }, nombre: "Create");
-
         Assert.Equal("Marca 5", Assert.Single(_auditoria.Registrados).Entidad);
+
+        // Vuelve al listado sin id: queda sin id, no con el que mandó el formulario.
+        _auditoria.Registrados.Clear();
+        await EjecutarAsync(async db =>
+        {
+            await GuardarMarcaAsync(db);
+            return new RedirectToActionResult("Index", null, null);
+        }, argumentos: new Dictionary<string, object?> { ["modelo"] = modeloMandado }, nombre: "Create");
+        Assert.Equal("Marca", Assert.Single(_auditoria.Registrados).Entidad);
+    }
+
+    [Fact]
+    public async Task ElIdQueRecibioLaAccion_GanaALaRedireccion_YUnaReferenciaVaConSuNombre()
+    {
+        await EjecutarAsync(async db =>
+        {
+            await GuardarMarcaAsync(db);
+            return new RedirectToActionResult("Details", null, new { id = 9 });
+        }, argumentos: new Dictionary<string, object?> { ["id"] = 5 }, nombre: "Edit");
+        Assert.Equal("Marca 5", Assert.Single(_auditoria.Registrados).Entidad);
+
+        _auditoria.Registrados.Clear();
+        await EjecutarAsync(async db =>
+        {
+            await GuardarMarcaAsync(db);
+            return new RedirectToActionResult("Details", null, new { id = 12 });
+        }, argumentos: new Dictionary<string, object?> { ["alertaId"] = 7 }, controlador: "Mora", nombre: "ResolverAlerta");
+        Assert.Equal("Cobranza 12 (alerta 7)", Assert.Single(_auditoria.Registrados).Entidad);
     }
 
     [Fact]
@@ -147,7 +174,7 @@ public sealed class RegistroAccionesFilterTests : IDisposable
         public List<SeguridadEventoAuditoria> Registrados { get; } = [];
         public HashSet<string> ModulosConEvento { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-        public bool RegistroEventoDelModulo(string modulo) => ModulosConEvento.Contains(modulo);
+        public Task<bool> RegistroEventoDelModuloAsync(string modulo) => Task.FromResult(ModulosConEvento.Contains(modulo));
 
         public Task RegistrarEventoAsync(string modulo, string accion, string entidad, string? detalle = null)
         {

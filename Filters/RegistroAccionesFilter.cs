@@ -24,8 +24,10 @@ namespace TheBuryProject.Filters
     /// mandando un dato inválido.</item>
     /// <item>El detalle es el mensaje que vio la persona (el de éxito o, si no hubo, el aviso).</item>
     /// <item>Si el mismo módulo ya guardó su propio evento en la petición (más detallado), no agrega otro; uno de otro módulo (el
-    /// documento que emite una venta, por ejemplo) no lo reemplaza.</item>
-    /// <item>El id es el que devuelve el servidor (la ficha a la que redirige o el «id» del JSON) antes que el que mandó el pedido.</item>
+    /// documento que emite una venta) o uno que es consecuencia de la acción (liberar el crédito de una venta) no lo reemplaza.</item>
+    /// <item>El id es el que recibió la acción para elegir el registro («id» o el de la dirección); si no recibió ninguno (un alta), el
+    /// que devuelve el servidor (la ficha del mismo controlador o el «id» del JSON). El <c>Id</c> de un formulario no se usa: en un alta
+    /// lo pondría quien la manda. Un id de referencia («alertaId», «clienteId») se anota con su nombre.</item>
     /// <item>Marcar una notificación como leída y las notas personales no se anotan.</item>
     /// <item>Guarda con su propio contexto de base: nunca confirma algo que la acción haya dejado sin guardar, y si falla no cambia
     /// la respuesta.</item>
@@ -72,7 +74,7 @@ namespace TheBuryProject.Filters
                 return;
             }
 
-            var idPedido = IdDeLosArgumentos(context.ActionArguments);
+            var (idPedido, referencia) = IdsDelPedido(context.ActionArguments, context.RouteData);
             // Los mensajes que quedaron de una petición anterior (sin leer todavía) se apartan y se devuelven después: así se ve
             // solo lo que dejó esta acción, aunque repita el mismo texto.
             var anteriores = ApartarMensajes(context.Controller);
@@ -96,11 +98,12 @@ namespace TheBuryProject.Filters
             try
             {
                 var modulo = RotulosAuditoria.ModuloDeControlador(accion.ControllerName);
-                if (filasEscritas == 0 || _auditoria.RegistroEventoDelModulo(modulo))
+                if (filasEscritas == 0 || await _auditoria.RegistroEventoDelModuloAsync(modulo))
                     return;
 
-                var id = IdDelResultado(ejecutada.Result, accion.ControllerName) ?? idPedido;
-                var entidad = RotulosAuditoria.EntidadDeControlador(accion.ControllerName) + (id == null ? string.Empty : $" {id}");
+                var id = idPedido ?? IdDelResultado(ejecutada.Result, accion.ControllerName);
+                var entidad = RotulosAuditoria.EntidadDeControlador(accion.ControllerName) + (id == null ? string.Empty : $" {id}")
+                              + (referencia is { } r && r.Valor != id ? $" ({r.Nombre} {r.Valor})" : string.Empty);
                 var detalle = TerminoBien(ejecutada, mensajes) ? MensajeVisto(ejecutada, mensajes) : DetalleDeFalla(ejecutada, mensajes);
 
                 // Contexto propio: la acción ya guardó lo suyo; acá no se arrastra nada que haya quedado pendiente en el suyo.
@@ -236,33 +239,28 @@ namespace TheBuryProject.Filters
         private static object? Leer(object valor, string propiedad)
             => valor.GetType().GetProperty(propiedad, BindingFlags.Public | BindingFlags.Instance | BindingFlags.IgnoreCase)?.GetValue(valor);
 
-        /// <summary>El id sobre el que se actuó: el parámetro «id» o el primero terminado en «Id» (ventaId, clienteId…).</summary>
-        private static string? IdDeLosArgumentos(IDictionary<string, object?> argumentos)
+        /// <summary>
+        /// Lo que recibió la acción para elegir el registro: el parámetro «id» o el «id» de la dirección; y el primer id de referencia
+        /// (un parámetro terminado en «Id»: alertaId, clienteId…), con su nombre en palabras.
+        /// </summary>
+        private static (string? Id, (string Nombre, string Valor)? Referencia) IdsDelPedido(
+            IDictionary<string, object?> argumentos, RouteData ruta)
         {
-            foreach (var (clave, valor) in argumentos.OrderByDescending(a => string.Equals(a.Key, "id", StringComparison.OrdinalIgnoreCase)))
+            var id = argumentos.Where(a => string.Equals(a.Key, "id", StringComparison.OrdinalIgnoreCase)).Select(a => ComoId(a.Value)).FirstOrDefault(v => v != null)
+                     ?? ComoId(ruta.Values.GetValueOrDefault("id"));
+            foreach (var (clave, valor) in argumentos)
             {
-                if (!string.Equals(clave, "id", StringComparison.OrdinalIgnoreCase) && !clave.EndsWith("Id", StringComparison.Ordinal))
+                if (clave.Length <= 2 || !clave.EndsWith("Id", StringComparison.Ordinal) || ComoId(valor) is not { } texto)
                     continue;
-                var texto = ComoId(valor);
-                if (texto != null)
-                    return texto;
+                var nombre = RotulosAuditoria.Humanizar(clave[..^2]);
+                return (id, (char.ToLowerInvariant(nombre[0]) + nombre[1..], texto));
             }
-
-            // Formularios con modelo: su propiedad Id, si ya existe (una edición).
-            foreach (var valor in argumentos.Values)
-            {
-                if (valor == null || EsSimple(valor.GetType()))
-                    continue;
-                var texto = ComoId(Leer(valor, "Id"));
-                if (texto != null)
-                    return texto;
-            }
-            return null;
+            return (id, null);
         }
 
         /// <summary>
-        /// El id que devuelve el servidor: la redirección a una ficha del mismo controlador o el «id» del JSON. Va antes que el del
-        /// pedido, que en un alta lo podría poner quien la manda. Una redirección a otro controlador es otra cosa (el crédito de una venta).
+        /// El id que devuelve el servidor, para un alta (que no recibió id): la redirección a una ficha del mismo controlador o el «id»
+        /// del JSON. Una redirección a otro controlador es otra cosa (el crédito de una venta).
         /// </summary>
         private static string? IdDelResultado(IActionResult? resultado, string controlador) => resultado switch
         {
@@ -283,12 +281,5 @@ namespace TheBuryProject.Filters
             _ => null,
         };
 
-        private static bool EsSimple(Type tipo)
-        {
-            var t = Nullable.GetUnderlyingType(tipo) ?? tipo;
-            return t.IsPrimitive || t.IsEnum || t == typeof(string) || t == typeof(decimal) || t == typeof(Guid)
-                   || t == typeof(DateTime) || t == typeof(DateOnly) || t == typeof(DateTimeOffset) || typeof(IFormFile).IsAssignableFrom(t)
-                   || typeof(IEnumerable).IsAssignableFrom(t);
-        }
     }
 }
