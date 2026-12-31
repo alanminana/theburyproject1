@@ -172,6 +172,11 @@
     margin-bottom: calc(-1 * var(--erp-seccion-pad, 1.25rem));
 }
 
+/* La última fila no se sale de las esquinas redondeadas de la sección (los menús «Más» van en la capa superior: no se recortan). */
+.erp-seccion:has(> .erp-listado__region:last-child) {
+    overflow: clip;
+}
+
 .erp-seccion > .erp-listado__region > .erp-tabla :is(thead, tbody, tfoot) > tr > :first-child {
     padding-inline-start: var(--erp-seccion-pad, 1.25rem);
 }
