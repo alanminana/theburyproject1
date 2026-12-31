@@ -618,10 +618,12 @@
         filas.forEach((fila, index) => {
             const tr = document.createElement('tr');
             tr.dataset.productoId = String(fila.productoId);
+            // La fila de la tabla de Clientes (erp-listado.css): el producto en erp-listado__cliente (la fila no abre nada), el subtotal
+            // en erp-listado__total y, en la tarjeta del teléfono, el rótulo de cada número (erp-listado__solo-tarjeta).
             tr.innerHTML = `
-                <td>
-                    <strong>${esc(fila.nombre)}</strong>
-                    <span class="oc-alta__codigo">${esc(fila.codigo)}</span>
+                <td data-col="producto">
+                    <span class="erp-listado__cliente">${esc(fila.nombre)}</span>
+                    <span class="erp-listado__dato">${esc(fila.codigo)}</span>
                     <input type="hidden" name="Detalles[${index}].Id" value="${fila.id || 0}" />
                     <input type="hidden" name="Detalles[${index}].ProductoId" value="${fila.productoId}" />
                     <input type="hidden" name="Detalles[${index}].ProductoNombre" value="${esc(fila.nombre)}" />
@@ -630,10 +632,10 @@
                     <input type="hidden" name="Detalles[${index}].PrecioUnitario" value="${numForPost(fila.precio)}" />
                     <input type="hidden" name="Detalles[${index}].Subtotal" value="${numForPost(fila.subtotal)}" />
                 </td>
-                <td class="erp-tabla__num">${unidadesTexto(fila.cantidad)}</td>
-                <td class="erp-tabla__num">${money(fila.precio)}</td>
-                <td class="erp-tabla__num"><strong>${money(fila.subtotal)}</strong></td>
-                <td class="oc-alta__quitar">
+                <td data-col="cantidad" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Cantidad </span>${unidadesTexto(fila.cantidad)}</td>
+                <td data-col="precio" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Precio </span>${money(fila.precio)}</td>
+                <td data-col="total" class="erp-tabla__num"><span class="erp-listado__total">${money(fila.subtotal)}</span></td>
+                <td class="erp-listado__acciones">
                     <button type="button" data-remove="${index}" aria-label="Quitar ${esc(fila.nombre)}" class="btn-erp-ghost btn-erp-sm">
                         <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                         Quitar

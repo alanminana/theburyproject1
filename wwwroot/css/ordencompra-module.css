@@ -28,16 +28,8 @@
     color: var(--erp-fg-1);
 }
 
-/* Contenedor con desplazamiento propio para la tabla de productos: solo aparece cuando no entra (tableta). */
-.oc-ficha__tabla {
-    overflow-x: auto;
-    border-radius: .5rem;
-}
-
-.oc-ficha__tabla:focus-visible {
-    outline: 2px solid var(--erp-primary);
-    outline-offset: 2px;
-}
+/* Las tablas de productos de la ficha y del alta son la tabla de Clientes dentro de una sección (erp-listado.css:
+   .erp-seccion > .erp-listado__region, de borde a borde, con su propio desplazamiento cuando no entra). */
 
 /* ---------- Listado ------------------------------------------------------ */
 /* El formulario de la acción principal no agrega una caja: su botón queda en la misma fila que los demás. */
@@ -169,8 +161,62 @@
     vertical-align: top;
 }
 
-.oc-ficha__lista strong {
+/* Tarjeta de cada producto (teléfono, o la tabla que no entra en su lugar; erp-listado.css): el producto arriba; pedidas,
+   recibidas y faltan en un renglón; precio y subtotal en otro, y, mientras se recibe, «Recibo ahora» al pie. Cada número con
+   su rótulo arriba (erp-listado__solo-tarjeta): tres cantidades en un renglón angosto no entran con el rótulo al lado. */
+.oc-ficha .oc-ficha__lista:where([data-erp-tarjetas]) > tbody > tr {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.oc-ficha .oc-ficha__lista:where([data-erp-tarjetas]) > tbody > tr > td {
+    grid-column: span 2;
+}
+
+.oc-ficha .oc-ficha__lista:where([data-erp-tarjetas]) > tbody > tr > td:is([data-col="producto"], [data-col="recibo"]) {
+    grid-column: 1 / -1;
+}
+
+.oc-ficha .oc-ficha__lista:where([data-erp-tarjetas]) > tbody > tr > td:is([data-col="precio"], [data-col="total"]) {
+    grid-row: auto;
+    grid-column: span 3;
+    align-self: start;
+}
+
+/* Un importe grande baja de renglón en lugar de salirse de su mitad de la tarjeta. */
+.oc-ficha .oc-ficha__lista:where([data-erp-tarjetas]) > tbody > tr > td[data-col="total"] {
+    white-space: normal;
+}
+
+.oc-ficha__lista:where([data-erp-tarjetas]) .erp-listado__solo-tarjeta {
+    display: block;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
+/* «Recibo ahora», al pie de la tarjeta como las acciones del listado: el rótulo a la izquierda, el campo a la derecha y su
+   aviso debajo. Fuera de la recepción no se ve (data-oc-recibo). */
+.oc-ficha .oc-ficha__lista:where([data-erp-tarjetas]) > tbody > tr > td[data-col="recibo"] {
+    order: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem .75rem;
+    margin-top: .5rem;
+    padding-top: .75rem !important;
+    border-top: 1px solid var(--erp-linea);
+}
+
+.oc-ficha__lista:where([data-erp-tarjetas]) [data-col="recibo"] .erp-listado__solo-tarjeta {
+    font-size: var(--erp-fs-tabla);
     font-weight: 600;
+    color: var(--erp-text);
+}
+
+.oc-ficha__lista:where([data-erp-tarjetas]) .oc-recibo__error {
+    flex: 1 1 100%;
+    max-inline-size: none;
+    margin: 0;
 }
 
 .oc-ficha__completo {
@@ -496,16 +542,6 @@
     outline-offset: -2px;
 }
 
-.oc-alta__codigo {
-    display: block;
-    font-size: var(--erp-fs-apoyo);
-    color: var(--erp-fg-2);
-}
-
-.oc-alta__quitar {
-    text-align: end;
-}
-
 .oc-alta__vacio {
     padding: 2rem 1rem;
     text-align: center;
@@ -519,6 +555,16 @@
 /* La fila vacía no es una tarjeta con rótulos: ocupa el ancho de la tabla en todos los tamaños. */
 .oc-alta__lista #empty-state td::before {
     content: none;
+}
+
+.oc-alta__lista:where([data-erp-tarjetas]) > tbody > #empty-state > td {
+    grid-column: 1 / -1;
+}
+
+/* Tarjeta de cada producto (erp-listado.css): el nombre usa todo el ancho; cantidad y precio debajo, con el subtotal a la
+   derecha, y «Quitar» al pie. */
+.oc-alta__lista:where([data-erp-tarjetas]) > tbody > tr > td[data-col="producto"] {
+    grid-column: 1 / -1;
 }
 
 .oc-alta__total .erp-datos {
@@ -714,13 +760,15 @@
         display: block;
     }
 
+    /* La tabla de productos llega de borde a borde con el relleno de la sección (--erp-seccion-pad, erp-listado.css). */
     .oc-ficha .erp-seccion {
+        --erp-seccion-pad: 4mm;
         margin-top: 4mm;
-        padding: 3mm 4mm;
+        padding: 3mm var(--erp-seccion-pad) var(--erp-seccion-pad);
         break-inside: avoid;
     }
 
-    .oc-ficha__tabla {
+    .oc-ficha .erp-listado__region {
         overflow: visible;
     }
 

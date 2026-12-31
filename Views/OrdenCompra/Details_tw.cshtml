@@ -8,6 +8,8 @@
     var recibe = acciones.Ofrece(AccionOrdenCompra.Recibir);
     var puedeCancelar = acciones.Ofrece(AccionOrdenCompra.Cancelar);
     var cancelada = Model.Estado == EstadoOrdenCompra.Cancelada;
+    // Encabezado de la columna de lo que no llegó y su rótulo en la tarjeta del teléfono.
+    var faltan = cancelada ? "Sin recibir" : "Faltan";
     var terminada = Model.Estado is EstadoOrdenCompra.Recibida or EstadoOrdenCompra.Cancelada;
     var vencida = OrdenCompraUiHelper.EntregaVencida(Model.Estado, Model.FechaEntregaEstimada, Reloj.HoyComercial());
     var puedeVerProveedor = User.TienePermiso("proveedores", "view");
@@ -172,23 +174,33 @@
                 <p class="oc-ficha__nota" data-oc-recibo>
                     Cargá en «Recibo ahora» solo las unidades que llegaron. El stock cambia al confirmar; si falta algo, la orden queda esperando el resto.
                 </p>
+                @* Los campos «Recibo ahora» de la tabla se asocian con form="form-recepcionar". El formulario solo lleva campos ocultos:
+                   va antes de la tabla y no ocupa lugar, así la tabla es lo último de la sección y llega de borde a borde (erp-listado.css). *@
+                <form asp-action="Recepcionar" asp-route-id="@Model.Id" method="post" id="form-recepcionar" data-prevent-double-submit hidden>
+                    <input type="hidden" name="id" value="@Model.Id" />
+                    <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
+                </form>
             }
             @if (Model.Detalles.Any())
             {
-                <div data-ayuda-ancla="compras-recibo-ahora" class="oc-ficha__tabla" role="region" aria-label="Tabla de productos de la orden" tabindex="0">
-                    <table class="erp-tabla oc-ficha__lista" data-erp-cards>
+                @* Tabla de datos de la sección, como la de Clientes (erp-listado.css). Las filas tienen campos («Recibo ahora»): el producto
+                   va en erp-listado__cliente y no en erp-listado__numero, cuya capa sobre la fila taparía los campos. En la tarjeta del
+                   teléfono cada número lleva su rótulo (erp-listado__solo-tarjeta; la composición, en ordencompra-module.css). *@
+                <div data-ayuda-ancla="compras-recibo-ahora" class="erp-listado__region" role="region" aria-label="Tabla de productos de la orden" tabindex="0">
+                    <table class="erp-tabla erp-listado__tabla oc-ficha__lista" data-erp-cards>
+                        <caption class="sr-only">Productos de la orden @Model.Numero</caption>
                         <thead>
                             <tr>
-                                <th scope="col" data-card="title">Producto</th>
+                                <th scope="col" data-col="producto">Producto</th>
                                 @if (recibe)
                                 {
-                                    <th scope="col" class="erp-tabla__num" data-oc-recibo>Recibo ahora</th>
+                                    <th scope="col" data-col="recibo" class="erp-tabla__num" data-oc-recibo>Recibo ahora</th>
                                 }
-                                <th scope="col" class="erp-tabla__num" data-card="third">Pedidas</th>
-                                <th scope="col" class="erp-tabla__num" data-card="third">Recibidas</th>
-                                <th scope="col" class="erp-tabla__num" data-card="third">@(cancelada ? "Sin recibir" : "Faltan")</th>
-                                <th scope="col" class="erp-tabla__num" data-card="half">Precio</th>
-                                <th scope="col" class="erp-tabla__num" data-card="half">Subtotal</th>
+                                <th scope="col" data-col="pedidas" class="erp-tabla__num">Pedidas</th>
+                                <th scope="col" data-col="recibidas" class="erp-tabla__num">Recibidas</th>
+                                <th scope="col" data-col="faltan" class="erp-tabla__num">@faltan</th>
+                                <th scope="col" data-col="precio" class="erp-tabla__num">Precio</th>
+                                <th scope="col" data-col="total" class="erp-tabla__num">Subtotal</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -197,16 +209,16 @@
                                 var d = Model.Detalles[i];
                                 var pendiente = Math.Max(d.Cantidad - d.CantidadRecibida, 0);
                                 <tr>
-                                    <td>
-                                        <strong>@d.ProductoNombre</strong>
+                                    <td data-col="producto">
+                                        <span class="erp-listado__cliente">@d.ProductoNombre</span>
                                         @if (!string.IsNullOrEmpty(d.ProductoCodigo))
                                         {
-                                            <span class="oc-ficha__codigo">Código @d.ProductoCodigo</span>
+                                            <span class="erp-listado__dato">Código @d.ProductoCodigo</span>
                                         }
                                     </td>
                                     @if (recibe)
                                     {
-                                        <td class="erp-tabla__num" data-oc-recibo>
+                                        <td data-col="recibo" class="erp-tabla__num" data-oc-recibo>
                                             <input type="hidden" form="form-recepcionar" name="detalles[@i].DetalleId" value="@d.Id" />
                                             <input type="hidden" form="form-recepcionar" name="detalles[@i].ProductoId" value="@d.ProductoId" />
                                             @if (pendiente <= 0)
@@ -215,6 +227,8 @@
                                             }
                                             else
                                             {
+                                                @* En la tarjeta el campo lleva su rótulo a la vista; su nombre accesible sigue siendo el aria-label. *@
+                                                <span class="erp-listado__solo-tarjeta" aria-hidden="true">Recibo ahora</span>
                                                 @* P-15: lo que no se puede recibir no se corrige solo; se avisa en el párrafo de abajo (ordencompra-details.js). *@
                                                 <input type="number" form="form-recepcionar"
                                                        name="detalles[@i].CantidadARecepcionar"
@@ -229,11 +243,11 @@
                                             }
                                         </td>
                                     }
-                                    <td class="erp-tabla__num">@d.Cantidad</td>
-                                    <td class="erp-tabla__num">@d.CantidadRecibida</td>
-                                    <td class="erp-tabla__num">@pendiente</td>
-                                    <td class="erp-tabla__num">@Pesos(d.PrecioUnitario)</td>
-                                    <td class="erp-tabla__num">@Pesos(d.Subtotal)</td>
+                                    <td data-col="pedidas" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Pedidas </span>@d.Cantidad</td>
+                                    <td data-col="recibidas" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Recibidas </span>@d.CantidadRecibida</td>
+                                    <td data-col="faltan" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">@faltan </span>@pendiente</td>
+                                    <td data-col="precio" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Precio </span>@Pesos(d.PrecioUnitario)</td>
+                                    <td data-col="total" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Subtotal </span><span class="erp-listado__total">@Pesos(d.Subtotal)</span></td>
                                 </tr>
                             }
                         </tbody>
@@ -245,15 +259,6 @@
                 <div class="erp-vacio">
                     <p class="erp-vacio__titulo">Esta orden no tiene productos</p>
                 </div>
-            }
-
-            @if (recibe)
-            {
-                @* Los campos «Recibo ahora» de la tabla se asocian con form="form-recepcionar". *@
-                <form asp-action="Recepcionar" asp-route-id="@Model.Id" method="post" id="form-recepcionar" data-prevent-double-submit>
-                    <input type="hidden" name="id" value="@Model.Id" />
-                    <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
-                </form>
             }
         </section>
 
@@ -341,6 +346,8 @@
 <partial name="_AyudaOrdenCompra" />
 
 @section Styles {
+    @* La tabla de productos es la del listado (erp-listado.css); el módulo, después, para que sus retoques ganen. *@
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <partial name="_OrdenCompraModuleStyles" />
 }
 

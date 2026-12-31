@@ -41,6 +41,8 @@
 }
 
 @section Styles {
+    @* La tabla de productos es la del listado (erp-listado.css); el módulo, después, para que sus retoques ganen. *@
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <partial name="_OrdenCompraModuleStyles" />
 }
 
@@ -214,14 +216,17 @@
                         </button>
                     </div>
                     <p class="sr-only" id="ordencompra-resultados-estado" role="status"></p>
-                    <div class="oc-ficha__tabla" role="region" aria-label="Productos agregados a la orden" tabindex="0">
-                        <table data-erp-cards class="erp-tabla oc-alta__lista">
+                    @* Tabla de datos de la sección, como la de Clientes (erp-listado.css): lo último de la sección, de borde a borde. Las
+                       filas las dibuja ordencompra-form.js; la fila no abre nada, así que el producto va en erp-listado__cliente. *@
+                    <div class="erp-listado__region" role="region" aria-label="Productos agregados a la orden" tabindex="0">
+                        <table data-erp-cards class="erp-tabla erp-listado__tabla oc-alta__lista">
+                            <caption class="sr-only">Productos de la orden</caption>
                             <thead>
                                 <tr>
-                                    <th scope="col" data-card="title">Producto</th>
-                                    <th scope="col" data-card="third" class="erp-tabla__num">Cantidad</th>
-                                    <th scope="col" data-card="third" class="erp-tabla__num">Precio</th>
-                                    <th scope="col" data-card="third" class="erp-tabla__num">Subtotal</th>
+                                    <th scope="col" data-col="producto">Producto</th>
+                                    <th scope="col" data-col="cantidad" class="erp-tabla__num">Cantidad</th>
+                                    <th scope="col" data-col="precio" class="erp-tabla__num">Precio</th>
+                                    <th scope="col" data-col="total" class="erp-tabla__num">Subtotal</th>
                                     <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
                                 </tr>
                             </thead>

@@ -264,6 +264,71 @@ public class OrdenCompraUiContractTests
         Assert.Contains("cancelLabel: 'Seguir recibiendo'", js);
     }
 
+    [Fact]
+    public void ElListadoTieneElFormatoDeClientes()
+    {
+        // Pedido del propietario (2026-12-31): las tablas de Proveedores con el formato de la de Clientes.
+        var index = Leer("Views", "OrdenCompra", "Index_tw.cshtml");
+        var resultados = Leer("Views", "OrdenCompra", "_OrdenesResultados.cshtml");
+        var servicio = Leer("Services", "OrdenCompraService.cs");
+
+        // Las pestañas del módulo en la tarjeta del listado, salvo en la ficha del proveedor (su encabezado manda).
+        Assert.Contains("ViewData[\"SinBarraModulo\"] = true;", index);
+        Assert.Contains("enContexto ? null : NavegacionModulos.Barra(User, \"OrdenCompra\", \"Index\")", index);
+        Assert.Contains("<partial name=\"_ModuloTabsNav\" model=\"barra\" />", index);
+        // La lupa adentro del campo y ningún botón «Buscar»: el único envío del formulario es «Aplicar filtros».
+        Assert.Contains("<div class=\"erp-listado__campo\">", index);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(index, "type=\"submit\""));
+        Assert.Contains("<span class=\"erp-listado__texto-largo\">Más filtros</span><span class=\"erp-listado__texto-corto\">Filtros</span>", index);
+
+        // El conteo siempre a la vista, con un «×» por cada filtro que OrdenCompraService aplica.
+        Assert.Contains("<p id=\"ordenes-conteo\" class=\"erp-listado__aplicados erp-listado__conteo\" role=\"status\">", resultados);
+        foreach (var filtro in new[] { "SearchTerm", "ProveedorId", "MarcaId", "ProductoTerm", "FechaDesde", "FechaHasta", "SoloVencidas", "Estado" })
+        {
+            Assert.Contains($"<a class=\"erp-listado__quitar\" href=\"@Enlace((\"{filtro}\", null))\"", resultados);
+        }
+
+        // Los encabezados ordenan solo por lo que el servidor ya ordena.
+        Assert.Contains("<caption class=\"sr-only\">", resultados);
+        var ordenados = System.Text.RegularExpressions.Regex.Matches(resultados, "Ordenar\\(\"(?<campo>\\w+)\"")
+            .Select(m => m.Groups["campo"].Value)
+            .ToList();
+        Assert.Equal(new[] { "numero", "fechaemision", "proveedor", "estado", "total" }, ordenados);
+        foreach (var campo in ordenados)
+        {
+            Assert.Contains($"\"{campo}\" => desc", servicio);
+        }
+    }
+
+    [Fact]
+    public void LasTablasDeProductosDeLaFichaYDelAltaSonLasDeClientes()
+    {
+        var ficha = Leer("Views", "OrdenCompra", "Details_tw.cshtml");
+        var alta = Leer("Views", "OrdenCompra", "Create_tw.cshtml");
+        var js = Leer("wwwroot", "js", "ordencompra-form.js");
+
+        foreach (var vista in new[] { ficha, alta })
+        {
+            Assert.Contains("<link rel=\"stylesheet\" href=\"~/css/erp-listado.css\"", vista);
+            Assert.Contains("class=\"erp-listado__region\" role=\"region\"", vista);
+            Assert.Contains("class=\"erp-tabla erp-listado__tabla", vista);
+            Assert.Contains("<caption class=\"sr-only\">", vista);
+            // Las filas tienen campos: la capa de erp-listado__numero sobre la fila los taparía.
+            Assert.DoesNotContain("class=\"erp-listado__numero", vista);
+        }
+        Assert.DoesNotContain("class=\"erp-listado__numero", js);
+        Assert.Contains("<span class=\"erp-listado__cliente\">${esc(fila.nombre)}</span>", js);
+        Assert.Contains("<span class=\"erp-listado__total\">${money(fila.subtotal)}</span>", js);
+        Assert.Contains("<span class=\"erp-listado__cliente\">@d.ProductoNombre</span>", ficha);
+
+        // La tabla es lo último de su sección (llega de borde a borde): el formulario de la recepción, que solo lleva campos
+        // ocultos, va antes y no ocupa lugar; los campos «Recibo ahora» siguen asociados con form="form-recepcionar".
+        var formulario = ficha.IndexOf("id=\"form-recepcionar\" data-prevent-double-submit hidden>", StringComparison.Ordinal);
+        var tabla = ficha.IndexOf("class=\"erp-listado__region\"", StringComparison.Ordinal);
+        Assert.True(formulario > 0 && tabla > formulario, "El formulario de la recepción debe ir antes de la tabla de productos.");
+        Assert.Contains("<input type=\"number\" form=\"form-recepcionar\"", ficha);
+    }
+
     private static List<System.ComponentModel.DataAnnotations.ValidationResult> ErroresDeEmision(DateTime fecha)
     {
         var modelo = new TheBuryProject.ViewModels.OrdenCompraViewModel { FechaEmision = fecha };

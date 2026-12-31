@@ -24,17 +24,13 @@
 
     string? Nombre(IEnumerable<SelectListItem> lista, int? id) => id is null ? null : lista.FirstOrDefault(i => i.Value == id.ToString())?.Text;
 
-    // Todo lo que OrdenCompraService filtra, tenga o no control en la pantalla (Estado llega por enlace).
-    var aplicados = new List<string>();
-    if (!string.IsNullOrWhiteSpace(filtro.SearchTerm)) { aplicados.Add($"«{filtro.SearchTerm.Trim()}»"); }
-    if (!enContexto && filtro.ProveedorId != null) { aplicados.Add($"proveedor {Nombre(Model.Proveedores, filtro.ProveedorId) ?? "elegido"}"); }
-    if (filtro.MarcaId != null) { aplicados.Add($"marca {Nombre(Model.Marcas, filtro.MarcaId) ?? "elegida"}"); }
-    if (!string.IsNullOrWhiteSpace(filtro.ProductoTerm)) { aplicados.Add($"producto «{filtro.ProductoTerm.Trim()}»"); }
-    if (filtro.FechaDesde != null) { aplicados.Add($"emitidas desde el {filtro.FechaDesde:dd/MM/yyyy}"); }
-    if (filtro.FechaHasta != null) { aplicados.Add($"emitidas hasta el {filtro.FechaHasta:dd/MM/yyyy}"); }
-    if (filtro.SoloVencidas) { aplicados.Add("con la entrega vencida"); }
-    if (filtro.Estado is { } estado) { aplicados.Add(OrdenCompraUiHelper.EstadoNombre(estado).ToLowerInvariant()); }
-    var filtrado = aplicados.Count > 0;
+    // Todo lo que OrdenCompraService filtra, tenga o no control en la pantalla (Estado llega por enlace). Cada uno se ve en el
+    // conteo con su «×», que lleva a la misma dirección sin ese filtro.
+    var busqueda = filtro.SearchTerm?.Trim();
+    var producto = filtro.ProductoTerm?.Trim();
+    var porProveedor = !enContexto && filtro.ProveedorId != null;
+    var filtrado = !string.IsNullOrEmpty(busqueda) || porProveedor || filtro.MarcaId != null || !string.IsNullOrEmpty(producto)
+                   || filtro.FechaDesde != null || filtro.FechaHasta != null || filtro.SoloVencidas || filtro.Estado != null;
     var sinFiltros = Url.Action("Index", "OrdenCompra", new
     {
         ProveedorId = enContexto ? filtro.ProveedorId : null,
@@ -49,6 +45,31 @@
         (VistaOrdenesCompra.Recibidas, "Recibidas"),
         (VistaOrdenesCompra.Canceladas, "Canceladas")
     };
+
+    // ── Orden: solo los campos que ya ordena OrdenCompraService. Sin uno elegido rige el de siempre, por fecha de emisión de la
+    // más nueva a la más vieja: esa columna se marca ordenada. ──
+    var pedido = filtro.OrderBy?.Trim().ToLowerInvariant();
+    var campoOrden = pedido is "numero" or "proveedor" or "fechaemision" or "estado" or "total" ? pedido : "fechaemision";
+    var ordenDesc = campoOrden != pedido || string.Equals(filtro.OrderDirection, "desc", StringComparison.OrdinalIgnoreCase);
+
+    string? Sentido(string campo) => campoOrden == campo ? (ordenDesc ? "descending" : "ascending") : null;
+
+    // El enlace del encabezado: la primera vez ordena de menor a mayor; sobre la columna ya ordenada, invierte el sentido.
+    void Ordenar(string campo, string texto, string queOrdena)
+    {
+        var activo = campoOrden == campo;
+        var siguiente = activo && !ordenDesc ? "desc" : "asc";
+        <a class="erp-listado__orden" href="@Enlace(("OrderBy", campo), ("OrderDirection", siguiente))">
+            @texto
+            <span class="material-symbols-outlined" aria-hidden="true">@(activo ? (ordenDesc ? "arrow_downward" : "arrow_upward") : "unfold_more")</span>
+            <span class="sr-only">(ordenar por @queOrdena)</span>
+        </a>
+    }
+
+    var total = pagina.TotalRecords;
+    var primerRegistro = total == 0 ? 0 : ((pagina.PageNumber - 1) * pagina.PageSize) + 1;
+    var ultimoRegistro = Math.Min(pagina.PageNumber * pagina.PageSize, total);
+    var ordenes = total == 1 ? "orden" : "órdenes";
 }
 
 <div id="ordenes-resultados">
@@ -81,11 +102,78 @@
         </nav>
     </div>
 
-    <p id="ordenes-conteo" class="@(filtrado ? "erp-listado__aplicados" : "sr-only")" role="status">
-        <span>@pagina.TotalRecords @(pagina.TotalRecords == 1 ? "orden" : "órdenes")@(filtrado ? ": " + string.Join(", ", aplicados) : "")</span>
-        @if (filtrado)
+    @* El conteo siempre a la vista, como en Clientes, y cada filtro aplicado con su «×» (erp-listado__quitar). *@
+    <p id="ordenes-conteo" class="erp-listado__aplicados erp-listado__conteo" role="status">
+        <span>
+            @if (total == 0)
+            {
+                <text>0 órdenes</text>
+            }
+            else if (pagina.TotalPages > 1)
+            {
+                <strong>@primerRegistro.ToString("N0", ar)–@ultimoRegistro.ToString("N0", ar)</strong><text> de </text><strong>@total.ToString("N0", ar)</strong>
+                <text>@ordenes</text>
+            }
+            else
+            {
+                <strong>@total.ToString("N0", ar)</strong><text> @ordenes</text>
+            }
+        </span>
+        @if (!string.IsNullOrEmpty(busqueda))
         {
-            <a class="erp-enlace" href="@sinFiltros">Quitar filtros</a>
+            <a class="erp-listado__quitar" href="@Enlace(("SearchTerm", null))" aria-label="Quitar la búsqueda «@busqueda»">
+                «@busqueda»
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (porProveedor)
+        {
+            <a class="erp-listado__quitar" href="@Enlace(("ProveedorId", null))" aria-label="Quitar el filtro de proveedor">
+                Proveedor: @(Nombre(Model.Proveedores, filtro.ProveedorId) ?? "elegido")
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (filtro.MarcaId != null)
+        {
+            <a class="erp-listado__quitar" href="@Enlace(("MarcaId", null))" aria-label="Quitar el filtro de marca">
+                Marca: @(Nombre(Model.Marcas, filtro.MarcaId) ?? "elegida")
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (!string.IsNullOrEmpty(producto))
+        {
+            <a class="erp-listado__quitar" href="@Enlace(("ProductoTerm", null))" aria-label="Quitar el filtro de producto «@producto»">
+                Producto: «@producto»
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (filtro.FechaDesde is { } desde)
+        {
+            <a class="erp-listado__quitar" href="@Enlace(("FechaDesde", null))" aria-label="Quitar la fecha «Emitida desde»">
+                Emitidas desde el @desde.ToString("dd/MM/yyyy")
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (filtro.FechaHasta is { } hasta)
+        {
+            <a class="erp-listado__quitar" href="@Enlace(("FechaHasta", null))" aria-label="Quitar la fecha «Emitida hasta»">
+                Emitidas hasta el @hasta.ToString("dd/MM/yyyy")
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (filtro.SoloVencidas)
+        {
+            <a class="erp-listado__quitar" href="@Enlace(("SoloVencidas", null))" aria-label="Quitar el filtro de entregas vencidas">
+                Con la entrega vencida
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (filtro.Estado is { } estado)
+        {
+            <a class="erp-listado__quitar" href="@Enlace(("Estado", null))" aria-label="Quitar el filtro de estado">
+                Estado: @OrdenCompraUiHelper.EstadoNombre(estado)
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
         }
     </p>
 
@@ -115,17 +203,19 @@
     }
     else
     {
-        <div class="erp-listado__region" role="region" aria-label="Órdenes de compra" tabindex="0">
+        <div class="erp-listado__region" role="region" aria-label="Órdenes de compra" aria-describedby="ordenes-conteo" tabindex="0">
             <table class="erp-tabla erp-listado__tabla" data-erp-cards>
+                <caption class="sr-only">Listado de órdenes de compra</caption>
                 <thead>
                     <tr>
-                        <th scope="col" data-col="numero">Orden</th>
-                        <th scope="col" data-col="fecha" data-card="hide">Emitida</th>
+                        <th scope="col" data-col="numero" aria-sort="@Sentido("numero")">@{ Ordenar("numero", "Orden", "número"); }</th>
+                        <th scope="col" data-col="fecha" data-card="hide" aria-sort="@Sentido("fechaemision")">@{ Ordenar("fechaemision", "Emitida", "fecha de emisión"); }</th>
                         @* «cliente»: el lugar de la contraparte en la tarjeta del teléfono (erp-listado.css). *@
-                        <th scope="col" data-col="cliente">Proveedor</th>
-                        <th scope="col" data-col="estado">Estado</th>
+                        <th scope="col" data-col="cliente" aria-sort="@Sentido("proveedor")">@{ Ordenar("proveedor", "Proveedor", "proveedor"); }</th>
+                        <th scope="col" data-col="estado" aria-sort="@Sentido("estado")">@{ Ordenar("estado", "Estado", "estado"); }</th>
+                        @* La fecha de entrega no se ordena: OrdenCompraService no la ofrece. *@
                         <th scope="col" data-col="entrega">Entrega</th>
-                        <th scope="col" data-col="total" class="erp-tabla__num">Total</th>
+                        <th scope="col" data-col="total" class="erp-tabla__num" aria-sort="@Sentido("total")">@{ Ordenar("total", "Total", "total"); }</th>
                         <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
                     </tr>
                 </thead>
