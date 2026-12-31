@@ -47,8 +47,9 @@
     var limites = Model.LimitesPorPuntaje;
     var ofrecidos = planes.Where(c => c.Activo).Select(c => c.CantidadCuotas).Distinct().OrderBy(n => n).ToList();
     var habilitados = limites.Where(l => l.Activo).Select(l => l.LimiteMonto).ToList();
-    var altaPlan = enviado && (accion == "AgregarPlanCreditoPersonal" || Escrito("nuevaCuotaCantidad").Length > 0);
-    var altaPerfil = enviado && !altaPlan && (accion == "AgregarPerfilCreditoPersonal" || Escrito("nuevoPerfilNombre").Trim().Length > 0);
+    // Un alta rechazada vuelve con su ventana abierta; el guardado de la página no lleva altas.
+    var altaPlan = enviado && accion == "AgregarPlanCreditoPersonal";
+    var altaPerfil = enviado && accion == "AgregarPerfilCreditoPersonal";
 
     // Historial del recargo por atraso: la tabla va dentro de la sección #s7 y su panel «Columnas», fuera del formulario.
     ColumnaTabla[] columnasAtraso =

@@ -202,8 +202,7 @@ public sealed class ConfiguracionPagoControllerTests
             ]
         };
 
-        var result = await controller.CreditoPersonal(
-            config, null, null, null, null, null, null, true, null, null, null, true, null, null);
+        var result = await controller.CreditoPersonal(config);
 
         Assert.IsType<RedirectToActionResult>(result);
     }
@@ -226,8 +225,7 @@ public sealed class ConfiguracionPagoControllerTests
                 .ToList()
         };
 
-        var result = await controller.CreditoPersonal(
-            config, null, null, null, null, null, null, true, null, null, null, true, null, null);
+        var result = await controller.CreditoPersonal(config);
 
         Assert.Equal(!rechaza, pagoService.GuardarCuotasCreditoPersonalInvocado);
         if (!rechaza)
@@ -253,8 +251,7 @@ public sealed class ConfiguracionPagoControllerTests
             ]
         };
 
-        var result = await controller.CreditoPersonal(
-            config, null, null, null, null, null, null, true, null, null, null, true, null, null);
+        var result = await controller.CreditoPersonal(config);
 
         Assert.IsType<RedirectToActionResult>(result);
     }
@@ -302,8 +299,7 @@ public sealed class ConfiguracionPagoControllerTests
             ]
         };
 
-        var result = await controller.CreditoPersonal(
-            config, null, null, null, null, null, null, true, null, null, null, true, null, null);
+        var result = await controller.CreditoPersonal(config);
 
         Assert.IsType<RedirectToActionResult>(result);
         var invocacion = Assert.Single(pagoService.GuardarCuotasSinRecargoInvocaciones);
@@ -328,8 +324,7 @@ public sealed class ConfiguracionPagoControllerTests
             ]
         };
 
-        var result = await controller.CreditoPersonal(
-            config, null, null, null, null, null, null, true, null, null, null, true, null, null);
+        var result = await controller.CreditoPersonal(config);
 
         Assert.IsType<RedirectToActionResult>(result);
         Assert.Empty(pagoService.GuardarCuotasSinRecargoInvocaciones);
@@ -356,8 +351,7 @@ public sealed class ConfiguracionPagoControllerTests
             ]
         };
 
-        var result = await controller.CreditoPersonal(
-            config, null, null, null, null, null, null, true, null, null, null, true, null, null);
+        var result = await controller.CreditoPersonal(config);
 
         var view = Assert.IsType<ViewResult>(result);
         Assert.Equal("CreditoPersonal_tw", view.ViewName);
@@ -392,8 +386,7 @@ public sealed class ConfiguracionPagoControllerTests
             ]
         };
 
-        var result = await controller.CreditoPersonal(
-            config, null, null, null, null, null, null, true, null, null, null, true, null, null);
+        var result = await controller.CreditoPersonal(config);
 
         Assert.IsType<RedirectToActionResult>(result);
         var invocacion = Assert.Single(pagoService.GuardarCuotasSinRecargoInvocaciones);
@@ -416,8 +409,7 @@ public sealed class ConfiguracionPagoControllerTests
             ]
         };
 
-        var result = await controller.CreditoPersonal(
-            config, null, null, null, null, null, null, true, null, null, null, true, null, null);
+        var result = await controller.CreditoPersonal(config);
 
         Assert.IsType<ViewResult>(result);
         Assert.False(controller.ModelState.IsValid);
@@ -439,8 +431,7 @@ public sealed class ConfiguracionPagoControllerTests
             ]
         };
 
-        var result = await controller.CreditoPersonal(
-            config, null, null, null, null, null, null, true, null, null, null, true, null, null);
+        var result = await controller.CreditoPersonal(config);
 
         Assert.IsType<ViewResult>(result);
         Assert.False(controller.ModelState.IsValid);
@@ -462,8 +453,7 @@ public sealed class ConfiguracionPagoControllerTests
             ]
         };
 
-        var result = await controller.CreditoPersonal(
-            config, null, null, null, null, null, null, true, null, null, null, true, null, null);
+        var result = await controller.CreditoPersonal(config);
 
         Assert.IsType<RedirectToActionResult>(result);
         var invocacion = Assert.Single(pagoService.GuardarCuotasSinRecargoInvocaciones);

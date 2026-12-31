@@ -499,21 +499,9 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
-        public async Task<IActionResult> CreditoPersonal(
-            CreditoPersonalConfigViewModel config,
-            string? nuevoPerfilNombre,
-            string? nuevoPerfilDescripcion,
-            decimal? nuevoPerfilTasaMensual,
-            [TheBuryProject.Validation.MontoSinAmbiguedad] decimal? nuevoPerfilGastosAdministrativos,
-            int? nuevoPerfilMinCuotas,
-            int? nuevoPerfilMaxCuotas,
-            bool nuevoPerfilActivo = true,
-            int? nuevoPerfilOrden = null,
-            int? nuevaCuotaCantidad = null,
-            decimal? nuevaCuotaTasaMensual = null,
-            bool nuevaCuotaActivo = true,
-            int? nuevaCuotaOrden = null,
-            string? returnUrl = null)
+        // Guarda la página entera. Los planes y perfiles nuevos van por AgregarPlanCreditoPersonal y AgregarPerfilCreditoPersonal:
+        // sus campos viajan con este formulario (las ventanas están adentro) y acá no se leen.
+        public async Task<IActionResult> CreditoPersonal(CreditoPersonalConfigViewModel config, string? returnUrl = null)
         {
             ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
             config.ScoringThresholds = null;
@@ -597,42 +585,9 @@ namespace TheBuryProject.Controllers
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(nuevoPerfilNombre))
-            {
-                var minNuevo = nuevoPerfilMinCuotas ?? 1;
-                var maxNuevo = nuevoPerfilMaxCuotas ?? 24;
-                if (maxNuevo < minNuevo)
-                {
-                    ModelState.AddModelError("nuevoPerfilMaxCuotas", "El máximo del nuevo perfil debe ser mayor o igual al mínimo.");
-                }
-
-                config.Perfiles.Add(new PerfilCreditoViewModel
-                {
-                    Nombre = nuevoPerfilNombre.Trim(),
-                    Descripcion = nuevoPerfilDescripcion,
-                    TasaMensual = nuevoPerfilTasaMensual ?? 0m,
-                    GastosAdministrativos = nuevoPerfilGastosAdministrativos ?? 0m,
-                    MinCuotas = minNuevo,
-                    MaxCuotas = maxNuevo,
-                    Activo = nuevoPerfilActivo,
-                    Orden = nuevoPerfilOrden ?? 0
-                });
-            }
-
             config.CuotasCreditoPersonal = (config.CuotasCreditoPersonal ?? new List<CuotaCreditoPersonalViewModel>())
                 .Where(c => c.Id > 0 || c.CantidadCuotas > 0)
                 .ToList();
-
-            if (nuevaCuotaCantidad.HasValue && nuevaCuotaCantidad.Value > 0)
-            {
-                config.CuotasCreditoPersonal.Add(new CuotaCreditoPersonalViewModel
-                {
-                    CantidadCuotas = nuevaCuotaCantidad.Value,
-                    TasaMensual = nuevaCuotaTasaMensual, // vacio = null: hereda el recargo global legacy al resolverse contra una venta
-                    Activo = nuevaCuotaActivo,
-                    Orden = nuevaCuotaOrden ?? nuevaCuotaCantidad.Value
-                });
-            }
 
             if (config.CuotasCreditoPersonal.Count > 0)
             {

@@ -182,8 +182,10 @@ module.exports = [
         await A.postForm(`/Cliente/Details/${S.clienteId}`, '/Cliente/RecalcularAptitud', { clienteId: S.clienteId });
 
         const g = await A.html('/ConfiguracionPago/CreditoPersonal');
-        const p = conOverrides(serializarForm(g.html, 'DefaultsGlobales.TasaMensual'), { 'DefaultsGlobales.TasaMensual': 12, nuevaCuotaCantidad: 6, nuevaCuotaTasaMensual: 12, nuevaCuotaActivo: 'true' });
-        const rpl = await A.postPares('/ConfiguracionPago/CreditoPersonal', p);
+        const p = conOverrides(serializarForm(g.html, 'DefaultsGlobales.TasaMensual'), { 'DefaultsGlobales.TasaMensual': 12 });
+        await A.postPares('/ConfiguracionPago/CreditoPersonal', p);
+        // Un plan nuevo tiene su propia acción («Agregar el plan»); en una reejecución ya existe y se rechaza (200).
+        const rpl = await A.postForm('/ConfiguracionPago/CreditoPersonal', '/ConfiguracionPago/AgregarPlanCreditoPersonal', { nuevaCuotaCantidad: 6, nuevaCuotaTasaMensual: 12, nuevaCuotaActivo: 'true' });
         E.check('plan de 6 cuotas configurado', [200, 302].includes(rpl.status()), rpl.status());
         // El contrato exige punitorios vigentes (0 % alcanza).
         const pu = await A.postForm('/ConfiguracionPago/CreditoPersonal', '/ConfiguracionPago/CrearVersionPunitorio', {

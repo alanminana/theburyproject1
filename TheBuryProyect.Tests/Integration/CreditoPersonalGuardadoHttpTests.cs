@@ -154,6 +154,43 @@ public class CreditoPersonalGuardadoHttpTests : IClassFixture<CustomWebApplicati
         Assert.Equal(5m, await LeerRecargoGeneralAsync());
     }
 
+    [Fact]
+    public async Task Guardar_NoLeeLosCamposDeLasVentanasDeAlta_NiPisaUnPerfilConElMismoNombre()
+    {
+        await SembrarRecargoGeneralAsync(5m);
+        using var client = Cliente();
+        var nombre = $"Perfil {_sfx}";
+        var alta = await CamposAsync(client);
+        alta.Add(new("nuevoPerfilNombre", nombre));
+        alta.Add(new("nuevoPerfilMinCuotas", "2"));
+        alta.Add(new("nuevoPerfilMaxCuotas", "6"));
+        alta.Add(new("nuevoPerfilActivo", "true"));
+        using (var resp = await client.PostAsync("/ConfiguracionPago/AgregarPerfilCreditoPersonal", new FormUrlEncodedContent(alta)))
+            Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
+
+        // Las ventanas de alta están dentro del formulario de la página: lo que quedó escrito en ellas (un alta rechazada que
+        // «Descartar» devolvió) viaja con «Guardar cambios». Se guarda la página y nada de eso.
+        var campos = await CamposAsync(client);
+        campos.Add(new("DefaultsGlobales.TasaMensual", "6"));
+        campos.Add(new("DefaultsGlobales.GastosAdministrativos", "0"));
+        campos.Add(new("DefaultsGlobales.MinCuotas", "1"));
+        campos.Add(new("DefaultsGlobales.MaxCuotas", "12"));
+        campos.Add(new("nuevoPerfilNombre", nombre));
+        campos.Add(new("nuevoPerfilMinCuotas", "9"));
+        campos.Add(new("nuevoPerfilMaxCuotas", "12"));
+        campos.Add(new("nuevaCuotaCantidad", "46"));
+        campos.Add(new("nuevaCuotaTasaMensual", "3"));
+        using (var resp = await client.PostAsync("/ConfiguracionPago/CreditoPersonal", new FormUrlEncodedContent(campos)))
+            Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
+
+        Assert.Equal(6m, await LeerRecargoGeneralAsync());
+        Assert.Null(await LeerPlanAsync(46));
+        using var scope = _factory.Services.CreateScope();
+        var perfil = await scope.ServiceProvider.GetRequiredService<AppDbContext>().PerfilesCredito.AsNoTracking()
+            .SingleAsync(p => p.Nombre == nombre);
+        Assert.Equal((2, 6), (perfil.MinCuotas, perfil.MaxCuotas));
+    }
+
     private HttpClient Cliente() => _factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
     private static async Task<List<KeyValuePair<string, string>>> CamposAsync(HttpClient client)

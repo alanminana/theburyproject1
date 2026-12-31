@@ -237,7 +237,13 @@
         // Estos diálogos guardan junto con el resto de la pantalla: lo suyo se exige recién al aceptar y, si lo que falta
         // corregir está afuera, se dice acá (el foco no puede salir del diálogo).
         aceptar.addEventListener('click', function (e) {
-            if (!dialogo.open) return; // Enter en otro campo del formulario: es «Guardar cambios».
+            // Enter en un campo de la página «toca» el primer botón del formulario, que puede ser este aunque la ventana esté
+            // cerrada (sin perfiles, es «Agregar el plan», que guarda solo el plan): se envía como «Guardar cambios».
+            if (!dialogo.open) {
+                e.preventDefault();
+                formulario.requestSubmit(formulario.querySelector('[data-cfg-barra] button[type="submit"]'));
+                return;
+            }
             obligatorios.forEach(function (c) { c.required = true; });
             if (solo) {
                 // Guarda solo lo de esta ventana (formnovalidate): se revisan sus campos y nada más. checkValidity dispara
@@ -285,7 +291,9 @@
         var descartar = dialogo.querySelector('[data-credito-descartar]');
         if (guardarPagina) {
             guardarPagina.addEventListener('click', function () {
-                // Lo escrito en la ventana no viaja con la página: vuelve a vacío antes de cerrar y enviar.
+                // Lo escrito en la ventana no viaja con la página: vuelve a vacío antes de cerrar y enviar. Lo obligatorio de la
+                // ventana deja de serlo ya, no en «close» (llega después): si no, el envío se frena en un campo que no se ve.
+                $$('[data-obligatorio]', dialogo).forEach(function (c) { c.required = false; });
                 $$('input, select, textarea', dialogo).forEach(restaurar);
                 dialogo.close();
                 formulario.requestSubmit(formulario.querySelector('[data-cfg-barra] button[type="submit"]'));
