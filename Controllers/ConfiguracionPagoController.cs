@@ -199,10 +199,16 @@ namespace TheBuryProject.Controllers
                     ? (activa ? "Tarjeta activada correctamente." : "Tarjeta quitada correctamente.")
                     : "Tarjeta no encontrada.";
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {
+                // Regla del servicio (duplicados, medio sin tarjetas): el motivo es para quien está cambiando.
                 _logger.LogWarning(ex, "Error al cambiar estado de tarjeta global {TarjetaId}", id);
                 TempData["Error"] = ex.Message;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al cambiar estado de tarjeta global {TarjetaId}", id);
+                TempData["Error"] = "Hubo un problema al guardar. Probá de nuevo en unos minutos.";
             }
 
             return RedirectToAction(nameof(MediosPago), medioId > 0 ? new { medioId } : null);
@@ -384,10 +390,16 @@ namespace TheBuryProject.Controllers
                     ? (activo ? "Plan activado correctamente." : "Plan quitado correctamente.")
                     : "Plan no encontrado.";
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
             {
+                // Regla del servicio (duplicados, medio sin tarjetas): el motivo es para quien está cambiando.
                 _logger.LogWarning(ex, "Error al cambiar estado del plan global de pago {PlanId}", id);
                 TempData["Error"] = ex.Message;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al cambiar estado del plan global de pago {PlanId}", id);
+                TempData["Error"] = "Hubo un problema al guardar. Probá de nuevo en unos minutos.";
             }
 
             return RedirectToAction(nameof(MediosPago), medioId > 0 ? new { medioId } : null);

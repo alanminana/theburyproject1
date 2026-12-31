@@ -99,41 +99,6 @@
     gap: .75rem 1.5rem;
 }
 
-/* «Más»: igual que los enlaces de .erp-filtros-rapidos. */
-.doc-secciones__mas {
-    display: inline-flex;
-    align-items: center;
-    gap: .25rem;
-    min-height: var(--erp-control);
-    padding: .375rem .75rem .375rem 1rem;
-    font-size: var(--erp-fs-tabla);
-    font-weight: 600;
-    color: var(--erp-fg-1);
-    border: 1px solid var(--pal-neutral-700);
-    border-radius: 999px;
-    cursor: pointer;
-}
-
-.doc-secciones__mas:hover {
-    color: var(--erp-text);
-    background: var(--erp-surface-high);
-}
-
-.doc-secciones__mas.es-actual {
-    color: var(--erp-text);
-    background: var(--erp-primary-faint);
-    border-color: var(--erp-primary);
-}
-
-.doc-secciones__mas .material-symbols-outlined {
-    font-size: 1.25rem;
-}
-
-.doc-secciones .erp-menu__item[aria-current="page"] {
-    font-weight: 700;
-    color: var(--erp-text);
-}
-
 /* En un editor, volver va arriba del título. */
 .erp-encabezado__acciones:has(.doc-volver) {
     order: -1;

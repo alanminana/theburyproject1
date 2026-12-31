@@ -375,7 +375,7 @@ public class ContratoVentaCreditoServiceTests : IDisposable
         var resultado = await _service.ValidarDatosParaGenerarAsync(venta.Id);
 
         Assert.False(resultado.EsValido);
-        Assert.Contains(resultado.Errores, e => e.Contains("punitorios vigente y activa", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(resultado.Errores, e => e.Contains("recargo por atraso vigente", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -389,7 +389,7 @@ public class ContratoVentaCreditoServiceTests : IDisposable
         var resultado = await _service.ValidarDatosParaGenerarAsync(venta.Id);
 
         Assert.False(resultado.EsValido);
-        Assert.Contains(resultado.Errores, e => e.Contains("punitorios vigente y activa", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(resultado.Errores, e => e.Contains("recargo por atraso vigente", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -425,7 +425,7 @@ public class ContratoVentaCreditoServiceTests : IDisposable
         var resultado = await _service.ValidarDatosParaGenerarAsync(venta.Id);
 
         Assert.False(resultado.EsValido);
-        Assert.Contains(resultado.Errores, e => e.Contains("negativa", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(resultado.Errores, e => e.Contains("negativo", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

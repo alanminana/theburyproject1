@@ -19,6 +19,8 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PermisoAyuda DocPlantillas = new("documentos", "managetemplates");
         private static readonly PermisoAyuda DocReglas = new("documentos", "managerules");
         private static readonly PermisoAyuda DocTipos = new("documentos", "managetypes");
+        private static readonly PermisoAyuda MonedaVer = new("moneda", "view");
+        private static readonly PermisoAyuda CalidadVer = new("calidaddatos", "view");
 
         private static readonly PantallaAyuda MediosPago = new("ConfiguracionPago", "MediosPago");
         private static readonly PantallaAyuda CreditoPersonal = new("ConfiguracionPago", "CreditoPersonal");
@@ -42,6 +44,7 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PantallaAyuda DocTiposLista = new("DocumentosConfig", "Tipos");
         private static readonly PantallaAyuda DocTipoEditar = new("DocumentosConfig", "TipoEdit");
         private static readonly PantallaAyuda DocEmpresa = new("DocumentosConfig", "Empresa");
+        private static readonly PantallaAyuda Inicio = new("Configuracion", "Index");
         private static readonly PantallaAyuda DocVariables = new("DocumentosConfig", "Variables");
 
         private const string VistaBarraGuardado = "Views/ConfiguracionCliente/_BarraGuardado.cshtml";
@@ -96,7 +99,19 @@ namespace TheBuryProject.Helpers.Ayuda
 
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
         [
+            // Inicio: se abre con el permiso de cualquier sección (ConfiguracionController no exige uno fijo). Es una consulta: muestra dónde
+            // mirar y termina antes de abrir una sección.
+            new("configuracion-inicio", "Ver qué falta configurar", Introduccion, Inicio, [],
+                ["Views/Configuracion/Index.cshtml"],
+                [
+                    new(Ancla("inicio-faltan"), "Falta configurar",
+                        "Lo que una venta va a rechazar mientras no se configure. «Configurar» te lleva al lugar donde se carga.", Opcional: true),
+                    new(Ancla("inicio-secciones"), "Las secciones",
+                        "Todas las secciones que podés abrir, agrupadas como en la barra de arriba. El recorrido termina acá: después, tocá la que quieras abrir.")
+                ]),
+
             // Medios de pago
+
             new("configuracion-agregar-medio", "Agregar un medio de pago", Introduccion, MediosPago, [ConfigVer], VistasMedios,
                 [
                     new(Ancla("medios-agregar-medio"), "Agregar medio", "Tocá «Agregar medio».", AccionPaso.Tocar),
@@ -334,8 +349,8 @@ namespace TheBuryProject.Helpers.Ayuda
             new("configuracion-contrato-plantilla", "Cambiar la plantilla del contrato", Introduccion, Contrato, [ConfigVer],
                 ["Views/ConfiguracionContratoCredito/Index_tw.cshtml"],
                 [
+                    new(Ancla("contrato-condiciones"), "Nombre y vigencia", "Revisá «Nombre y vigencia»: el nombre, si está activa y desde cuándo rige.", AccionPaso.Completar),
                     new(Ancla("contrato-vendedor"), "Quién vende", "Completá los «Datos del vendedor».", AccionPaso.Completar),
-                    new(Ancla("contrato-condiciones"), "Condiciones", "Revisá las «Condiciones y vigencia».", AccionPaso.Completar),
                     new(Ancla("contrato-textos"), "Textos", "Escribí los «Textos legales» del contrato y del pagaré.", AccionPaso.Completar),
                     new(Ancla("contrato-acciones"), "Guardar", "Tocá «Guardar plantilla». El recorrido termina acá: guardás vos.")
                 ],
@@ -347,15 +362,11 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("#pl-panel-general", "Nombre y vigencia",
                         "Escribí el «Nombre de la plantilla» y desde cuándo se usa. «Vigente hasta» es opcional.",
                         AccionPaso.Completar, Pantalla: PlantillaContratoNueva),
-                    new("#pl-tab-vendedor", "Datos del vendedor", "Abrí la pestaña «Vendedor».", AccionPaso.Tocar,
-                        Pantalla: PlantillaContratoNueva),
-                    new("#pl-panel-vendedor", "Quién vende",
+                    new("#pl-panel-vendedor", "Datos del vendedor",
                         "Completá los datos de quien vende. Salen en cada contrato hecho con esta plantilla.",
                         AccionPaso.Completar, Pantalla: PlantillaContratoNueva),
-                    new("#pl-tab-contrato", "Texto del contrato", "Abrí la pestaña «Contrato».", AccionPaso.Tocar,
-                        Pantalla: PlantillaContratoNueva),
-                    new("#pl-panel-contrato", "El texto",
-                        "Escribí el texto del contrato. Los botones de arriba agregan los datos que se completan solos. El del pagaré va en la pestaña «Pagaré».",
+                    new("#pl-panel-contrato", "Texto del contrato",
+                        "Escribí el texto del contrato. Los botones de arriba agregan los datos que se completan solos. El del pagaré va más abajo, en «Texto del pagaré».",
                         AccionPaso.Completar, Pantalla: PlantillaContratoNueva),
                     new(Ancla("contrato-guardar"), "Crear",
                         "Cuando estén los textos, tocá «Crear plantilla». El recorrido termina acá: guardás vos.",
@@ -368,9 +379,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("contrato-editar"), "Editar", "Tocá «Editar» en la plantilla.", AccionPaso.Tocar),
                     new("#pl-panel-general", "Nombre y vigencia", "Revisá el nombre y desde cuándo se usa.",
                         AccionPaso.Completar, Pantalla: PlantillaContratoEditar),
-                    new("#pl-tab-contrato", "Texto del contrato", "Abrí la pestaña «Contrato».", AccionPaso.Tocar,
-                        Pantalla: PlantillaContratoEditar),
-                    new("#pl-panel-contrato", "El texto", "Cambiá el texto del contrato. El del pagaré va en la pestaña «Pagaré».",
+                    new("#pl-panel-contrato", "Texto del contrato", "Cambiá el texto del contrato. El del pagaré va más abajo, en «Texto del pagaré».",
                         AccionPaso.Completar, Pantalla: PlantillaContratoEditar),
                     new(Ancla("contrato-guardar"), "Guardar", "Tocá «Guardar cambios». El recorrido termina acá: guardás vos.",
                         Pantalla: PlantillaContratoEditar)
@@ -592,6 +601,15 @@ namespace TheBuryProject.Helpers.Ayuda
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
         [
+            new("configuracion-inicio", Clave, "Ver qué falta configurar",
+                "Lo que una venta va a rechazar mientras no se configure, y todas las secciones de Configuración que podés abrir.",
+                ["inicio", "configuracion", "falta configurar", "que falta", "secciones", "pendientes", "ajustes"],
+                [ConfigVer, MonedaVer, MoraConfigurar, Puntajes, DocPlantillas, DocReglas, DocTipos, CalidadVer], [Inicio],
+                "~/Views/Ayuda/Guias/Configuracion/_Inicio.cshtml", "configuracion-inicio", [],
+                ["Views/Configuracion/Index.cshtml", "Controllers/ConfiguracionController.cs", "Helpers/ConfiguracionInicioUi.cs",
+                 "Helpers/NavegacionConfiguracion.cs"],
+                // Con secciones de un solo grupo la entrada lleva directo a ellas: Inicio no se ve y su recorrido no tendría dónde seguir.
+                Condicion: NavegacionConfiguracion.LlevaAInicio),
             new("configuracion-medios-pago", Clave, "Cargar los medios de pago, las tarjetas y las cuotas",
                 "Elegir qué medios se ofrecen en las ventas y, en las tarjetas, en cuántas cuotas y con qué recargo o descuento.",
                 ["medios de pago", "tarjeta", "tarjeta de credito", "tarjeta de debito", "cuotas", "recargo", "descuento", "efectivo",
@@ -672,13 +690,20 @@ namespace TheBuryProject.Helpers.Ayuda
                 [ConfigEditar], [Prefijos],
                 "~/Views/Ayuda/Guias/Configuracion/_Prefijos.cshtml", "configuracion-prefijos", [],
                 ["Views/PrefijosNumeracion/Index_tw.cshtml", "wwwroot/js/configuracion-datos.js", "Controllers/PrefijosNumeracionController.cs"]),
+            new("configuracion-empresa", Clave, "Cargar los datos de la empresa",
+                "Los datos de quien vende, que salen en contratos, pagarés, recibos y presupuestos.",
+                ["datos de la empresa", "empresa", "razon social", "cuit", "vendedor", "domicilio", "jurisdiccion", "vencimiento del pagare"],
+                [DocPlantillas], [DocEmpresa],
+                "~/Views/Ayuda/Guias/Configuracion/_Empresa.cshtml", "configuracion-doc-empresa", [],
+                ["Views/DocumentosConfig/Empresa.cshtml", "Controllers/DocumentosConfigController.cs (Empresa)",
+                 "Services/DocumentoConfiguracionService.cs (GuardarEmpresaAsync)"]),
             new("configuracion-documentos", Clave, "Configurar los documentos",
-                "El texto de los contratos, pagarés, recibos y presupuestos, cuándo se generan y los datos de la empresa.",
-                ["documentos", "plantillas", "reglas", "paquetes", "tipos de documento", "datos de la empresa", "variables", "texto del documento",
+                "El texto de los contratos, pagarés, recibos y presupuestos, y cuándo se generan.",
+                ["documentos", "plantillas", "reglas", "paquetes", "tipos de documento", "variables", "texto del documento",
                  "recibo", "presupuesto", "pagare", "contrato"],
                 [DocPlantillas, DocReglas, DocTipos],
                 [DocPlantillasLista, DocPlantillaEditar, DocReglasLista, DocReglaEditar, DocPaquetes, DocPaqueteEditar, DocTiposLista,
-                 DocTipoEditar, DocEmpresa, DocVariables],
+                 DocTipoEditar, DocVariables],
                 "~/Views/Ayuda/Guias/Configuracion/_Documentos.cshtml", "configuracion-doc-regla-nueva", [],
                 ["Views/DocumentosConfig/_Secciones.cshtml", "Views/DocumentosConfig/Plantillas.cshtml", "Views/DocumentosConfig/PlantillaEdit.cshtml",
                  "Views/DocumentosConfig/Reglas.cshtml", "Views/DocumentosConfig/ReglaEdit.cshtml", "Views/DocumentosConfig/PaqueteEdit.cshtml",
@@ -686,7 +711,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 OtrosRecorridos: ["configuracion-doc-plantilla-nueva", "configuracion-doc-plantilla-editar", "configuracion-doc-plantilla-version",
                     "configuracion-doc-plantilla-activar", "configuracion-doc-regla-editar", "configuracion-doc-regla-activar",
                     "configuracion-doc-regla-eliminar", "configuracion-doc-paquete-nuevo", "configuracion-doc-paquete-editar",
-                    "configuracion-doc-tipo-nuevo", "configuracion-doc-tipo-editar", "configuracion-doc-empresa", "configuracion-doc-variables"])
+                    "configuracion-doc-tipo-nuevo", "configuracion-doc-tipo-editar", "configuracion-doc-variables"])
         ];
     }
 }

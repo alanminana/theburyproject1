@@ -511,7 +511,7 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al cargar configuración expandida");
-                TempData["Error"] = "Error al cargar configuración: " + ex.Message;
+                TempData["Error"] = "Hubo un problema al cargar la configuración. Probá de nuevo en unos minutos.";
                 return View(new ConfiguracionMoraExpandidaViewModel());
             }
         }

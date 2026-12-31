@@ -275,7 +275,7 @@ public class CreditoPlanesMultiproductoTests : IDisposable
         Assert.Equal(MotivoSinPlanesCredito.SinInterseccionEntreProductos, planes.Motivo);
         Assert.False(planes.RigeConfiguracionUnicaGlobal);
         Assert.Empty(planes.Planes);
-        Assert.Contains("no comparten", planes.MensajeRechazo!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("en común", planes.MensajeRechazo!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Theory]
@@ -297,7 +297,7 @@ public class CreditoPlanesMultiproductoTests : IDisposable
 
         Assert.False(resultado.EsValido);
         Assert.Null(resultado.Comando);
-        Assert.Contains("no comparten", resultado.ErrorMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("en común", resultado.ErrorMessage!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -518,7 +518,7 @@ public class CreditoPlanesMultiproductoTests : IDisposable
 
         Assert.False(resultado.EsValido);
         Assert.Null(resultado.Comando);
-        Assert.Contains("porcentaje", resultado.ErrorMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no tiene recargo propio", resultado.ErrorMessage!, StringComparison.OrdinalIgnoreCase);
     }
 
     // ML2.1 — corrige la expectativa pre-ML2.1 ("la tasa resuelta" era la del producto). El plan

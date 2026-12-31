@@ -9,8 +9,8 @@ namespace TheBuryProject.Services;
 public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVentaService
 {
     internal const string TasaGlobalNoConfigurada =
-        "La tasa de interés de Crédito Personal no está configurada. " +
-        "Configure el valor en Administración → Tipos de Pago.";
+        "Falta cargar el recargo general del crédito personal. " +
+        "Cargalo en Configuración → Créditos y mora → Crédito personal → Recargo general y gastos (puede ser 0 %).";
 
     private readonly IConfiguracionPagoService _configuracionPagoService;
     private readonly ICreditoRangoProductoService? _creditoRangoProductoService;
@@ -430,11 +430,9 @@ public sealed class CreditoConfiguracionVentaService : ICreditoConfiguracionVent
 
                 nameof(modelo.CantidadCuotas),
 
-                $"El plan de cuotas para {modelo.CantidadCuotas} cuotas no tiene un porcentaje financiero " +
+                $"El plan de {modelo.CantidadCuotas} cuotas no tiene recargo propio y tampoco hay recargo general. " +
 
-                "configurado (ni propio ni recargo global legacy). Configure alguno de los dos en " +
-
-                "Administracion -> Credito Personal antes de financiar con esta cantidad.",
+                "Cargá uno de los dos en Configuración → Créditos y mora → Crédito personal antes de vender en esa cantidad de cuotas.",
 
                 rangoEfectivo,
 

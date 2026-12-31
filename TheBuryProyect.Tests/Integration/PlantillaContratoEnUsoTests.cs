@@ -193,7 +193,7 @@ public class PlantillaContratoEnUsoTests : DocumentoTestBase
 [Collection("HttpIntegration")]
 public class PlantillaContratoListadoHttpTests : IClassFixture<CustomWebApplicationFactory>
 {
-    private const string RevisarDatos = "Revisá los datos del formulario antes de guardar.";
+    private const string RevisarDatos = "Revisá los campos marcados.";
     private const string Aplicar = "action=\"/PlantillaContratoCredito/AplicarAlImpreso\"";
     private readonly CustomWebApplicationFactory _factory;
 

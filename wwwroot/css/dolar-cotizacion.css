@@ -1,5 +1,5 @@
-/* dolar-cotizacion.css — tarjeta de cotizaciones del Dashboard, Configuración → Dólar (al final, sobre erp-legible.css) y las
-   pantallas de conversión, precios en dólares y diferencias de cambio. */
+/* dolar-cotizacion.css — tarjeta de cotizaciones del Dashboard, Configuración → Dólar (al final, sobre erp-legible.css) con sus
+   pantallas de conversión y de precios en dólares, y diferencias de cambio. */
 
 .dolar-card { container-type: inline-size; container-name: dolar; }
 
@@ -83,15 +83,42 @@
     color: var(--pal-warning-400);
 }
 
-/* ── Conversión, precios en dólares y diferencias de cambio ────────────── */
+/* ── Conversión y precios en dólares ───────────────────────────────────── */
+/* ConversionMoneda (vista previa, detalle y recuperar) y PreciosDolares van en el marco de Configuración (cfg-page, erp-legible): tablas
+   erp-tabla, datos erp-datos, campos erp-campo con input-erp, avisos alert-erp y páginas erp-listado__paginas. Acá, solo su armado. */
 
 .moneda-columnas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; align-items: start; }
 @media (min-width: 1100px) { .moneda-columnas { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 .moneda-campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; }
 @media (min-width: 640px) { .moneda-campos { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.moneda-campo { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
-.moneda-campo > label { font-size: 0.875rem; font-weight: 600; color: var(--pal-neutral-300); }
+.moneda-campos:is(fieldset) { border: 0; padding: 0; margin: 0; }
+
+/* Cada lista de precios y cada servicio, con su formulario. */
+.moneda-editor { min-width: 0; padding: 0.875rem; border: 1px solid var(--erp-linea); border-radius: 0.75rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+.moneda-editor > h3 { font-weight: 700; }
+.moneda-editor fieldset { width: 100%; border: 0; padding: 0; margin: 0; }
+
+/* El nombre conserva un ancho legible: sin esto, las columnas de importes lo parten palabra por palabra. */
+@media (min-width: 768px) { .erp-tabla td.moneda-producto { min-width: 13rem; } }
+
+/* Dentro de una sección, un bloque debajo del otro con el mismo aire. */
+.dolar-pila > * + * { margin-block-start: 1rem; }
+
+/* Aviso con título o lista: el ícono queda a la altura del primer renglón. */
+.dolar-alerta { align-items: flex-start; }
+.dolar-alerta > div > * + * { margin-block-start: .5rem; }
+
+/* Buscador con su rótulo arriba y el botón al lado. */
+.dolar-buscar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: .5rem; max-width: 40rem; }
+.dolar-buscar > .erp-campo { flex: 1 1 16rem; }
+
+/* Formulario de una sección: campos, casillas y botón uno debajo del otro. */
+.dolar-formulario { display: grid; gap: 1rem; max-width: 52rem; }
+.dolar-formulario > button { justify-self: start; }
+.dolar-formulario .input-erp:user-invalid { border-color: var(--pal-danger-400); }
+
+/* Campos de Diferencias de cambio. */
 .moneda-input {
     width: 100%;
     min-height: 2.75rem;
@@ -105,31 +132,6 @@
 .moneda-input:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 1px; }
 .moneda-input:user-invalid, .moneda-input.input-validation-error { border-color: var(--pal-danger-500); }
 .moneda-input:read-only, .moneda-input:disabled { opacity: 0.7; }
-.moneda-ayuda { font-size: 0.75rem; color: var(--pal-neutral-400); }
-.moneda-opcion { display: flex; align-items: center; gap: 0.5rem; min-height: 2.75rem; font-size: 0.875rem; color: var(--pal-neutral-200, #e5e5e5); }
-.moneda-opcion input { width: 1.125rem; height: 1.125rem; flex: none; accent-color: var(--pal-accent); }
-
-.moneda-tabla { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.8125rem; }
-.moneda-tabla th { padding: 0.5rem 0.75rem; font-size: 0.75rem; text-transform: uppercase; color: var(--pal-neutral-400); }
-.moneda-tabla td { padding: 0.625rem 0.75rem; border-block-start: 1px solid var(--pal-neutral-800); vertical-align: top; color: var(--pal-neutral-200, #e5e5e5); }
-.moneda-tabla .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.moneda-tabla .motivo { max-width: 22rem; overflow-wrap: anywhere; }
-
-.moneda-resumen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0.75rem 1.25rem; margin-block-start: 0.75rem; }
-.moneda-resumen dt { font-size: 0.75rem; text-transform: uppercase; color: var(--pal-neutral-400); }
-.moneda-resumen dd { margin: 0; font-size: 1.125rem; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; overflow-wrap: anywhere; }
-.moneda-resumen dd.moneda-ayuda { font-size: 0.75rem; font-weight: 400; color: var(--pal-neutral-400); }
-.moneda-resumen dd.moneda-identificador { font-size: 0.8125rem; font-weight: 500; }
-.moneda-resumen-detalle { cursor: pointer; min-height: 2.75rem; font-size: 0.875rem; color: var(--pal-neutral-200, #e5e5e5); }
-.moneda-editor { min-width: 0; padding: 0.875rem; border: 1px solid var(--pal-neutral-800); border-radius: 0.75rem; display: flex; flex-direction: column; align-items: flex-start; gap: 0.5rem; }
-.moneda-editor fieldset { width: 100%; border: 0; padding: 0; margin: 0; }
-.moneda-campos:is(fieldset) { border: 0; padding: 0; margin: 0; }
-
-.moneda-titulo { margin: 0.75rem 0 0; font-size: clamp(1.35rem, 2.2vw, 1.75rem); line-height: 1.15; font-weight: 800; color: #fff; text-wrap: balance; }
-.moneda-subtitulo { margin-block-start: 0.375rem; max-width: 60rem; font-size: 0.875rem; color: var(--pal-neutral-300); }
-.moneda-equivalente { display: block; font-size: 0.75rem; color: var(--pal-neutral-400); }
-/* El nombre conserva un ancho legible: sin esto, las columnas de importes lo parten palabra por palabra. */
-@media (min-width: 768px) { .moneda-tabla td.moneda-producto { min-width: 13rem; } }
 
 /* ── UI2 dólares: Diferencias de cambio (acotado a esa pantalla). Los estilos de créditos en dólares viven en Crédito personal (s8). ── */
 [data-diferencias-cambio] .cur-chip { margin-inline-start: 0.25rem; padding: 0 0.4rem; }

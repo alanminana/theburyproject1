@@ -100,7 +100,7 @@ test('aperturas consecutivas solo ejecutan el callback vigente', async ({ page }
     });
     await expect(page.locator('#confirmModalLabel')).toHaveText('Confirmar acción');
     await expect(page.locator('#confirmModalAction')).toHaveText('Confirmar');
-    await expect(page.locator('#confirmModalAction')).toHaveClass(/bg-red-600/);
+    await expect(page.locator('#confirmModalAction')).toHaveClass(/bg-red-800/);
     await page.locator('#confirmModalAction').click();
     expect(await llamadas(page)).toEqual(['dos']);
 });

@@ -502,8 +502,8 @@ namespace TheBuryProject.Services
 
             if (credito.TasaInteres < 0)
                 result.Errores.Add(
-                    "La tasa del crédito es negativa. " +
-                    "Configure la tasa en Administración → Tipos de Pago antes de generar el contrato.");
+                    "El recargo del crédito es negativo. " +
+                    "Revisá el recargo general en Configuración → Créditos y mora → Crédito personal antes de generar el contrato.");
         }
 
         private static void ValidarGaranteSiCorresponde(Credito credito, ContratoVentaCreditoValidacionResult result)

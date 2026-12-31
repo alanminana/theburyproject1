@@ -237,6 +237,8 @@ builder.Services.AddScoped<ConfirmacionEsperada>();
 builder.Services.AddScoped<IVentaEnvioService, VentaEnvioService>();
 builder.Services.AddScoped<IVentaCostoServiciosService, VentaCostoServiciosService>();
 builder.Services.AddScoped<IServicioVentaPrecioService, ServicioVentaPrecioService>();
+// Configuración → Inicio: resumen de solo lectura de lo que falta configurar.
+builder.Services.AddScoped<IConfiguracionResumenService, ConfiguracionResumenService>();
 builder.Services.AddScoped<IPrefijoNumeracionService, PrefijoNumeracionService>();
 builder.Services.AddScoped<IConfiguracionPagoService, ConfiguracionPagoService>();
 builder.Services.AddScoped<IConfiguracionPagoGlobalAdminService, ConfiguracionPagoService>();

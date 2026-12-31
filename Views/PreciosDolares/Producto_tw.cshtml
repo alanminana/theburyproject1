@@ -1,9 +1,10 @@
 @model TheBuryProject.ViewModels.ProductoDolaresViewModel
 @using System.Globalization
 @using TheBuryProject.Helpers
+@* Precios en dólares de un producto: precio y costos base, y sus precios de lista vigentes, en el marco de Configuración › Dólar › Precios
+   en dólares. Se llega también desde Inventario («Volver a Inventario», S-24). *@
 @{
     var producto = Model.Producto;
-    ViewData["Title"] = $"Precios en dólares · {producto.Codigo}";
     var cultura = CultureInfo.GetCultureInfo("es-AR");
     string Ars(decimal valor) => "$ " + valor.ToString("#,##0.00", cultura);
     string Valor(decimal? valor) => (valor ?? 0m).ToString("0.########", CultureInfo.InvariantCulture);
@@ -19,50 +20,56 @@
         ("Percepciones", "Percepciones incluidas (US$)", producto.PercepcionesCompraUsd, producto.PercepcionesCompra, false),
         ("OtrosCostos", "Otros costos incluidos (US$)", producto.OtrosCostosCompraUsd, producto.OtrosCostosCompra, false)
     };
-}
+    ViewData["Title"] = "Configuración";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.DolarPrecios;
+    ViewData["Seccion"] = $"{producto.Codigo} · {producto.Nombre}";
+    ViewData["CfgSoloLectura"] = Model.Referencia.Dolarizado && !puedeEditar;
 
-@section Styles {
-    <link rel="stylesheet" href="~/css/dolar-cotizacion.css" asp-append-version="true" />
-}
-
-<div class="space-y-6">
-    <header>
-        @if (volverInventario != null)
-        {
-            @* Se llegó desde Inventario (S-24): vuelve a esa pantalla. *@
-            <a class="btn-erp-ghost no-underline" href="@volverInventario">
-                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Inventario
-            </a>
-        }
-        <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Index" asp-route-volverA="@volverInventario">Volver a Precios en dólares</a>
-        <h1 class="moneda-titulo">@producto.Codigo · @producto.Nombre</h1>
-        <p class="moneda-subtitulo">
+    // Las vueltas van en el primer bloque, con o sin dólares.
+    async Task Volver()
+    {
+        <div class="dolar-acciones">
+            @if (volverInventario != null)
+            {
+                @* Se llegó desde Inventario (S-24): vuelve a esa pantalla. *@
+                <a class="btn-erp-ghost btn-erp-sm no-underline" href="@volverInventario">
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Inventario
+                </a>
+            }
             @if (Model.Referencia.Dolarizado)
             {
-                <text>Los pesos se calculan con la cotización aplicada: <strong class="whitespace-nowrap">@Ars(Model.Referencia.Compra!.Value)</strong>.</text>
+                <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Index" asp-route-volverA="@volverInventario">
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Precios en dólares
+                </a>
             }
             else
             {
-                <text>El ERP está en modo pesos: no hay referencias en dólares para editar.</text>
+                @* En pesos el listado tampoco tiene nada: vuelve directo a la sección, donde se pasan los precios a dólares. *@
+                <a class="btn-erp-ghost btn-erp-sm no-underline" asp-controller="ConfiguracionMoneda" asp-action="Index" asp-route-tab="precios">
+                    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Precios en dólares
+                </a>
             }
-        </p>
-    </header>
+        </div>
+    }
+}
 
-    @if (TempData["Success"] != null)
-    {
-        <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm font-semibold text-emerald-400" role="status">@TempData["Success"]</div>
-    }
-    @if (TempData["Error"] != null)
-    {
-        <div class="rounded-xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm font-semibold text-rose-400"
-             role="alert" tabindex="-1" autofocus>@TempData["Error"]</div>
-    }
+@section Styles {
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/dolar-cotizacion.css" asp-append-version="true" />
+}
+
+<div class="erp-legible cfg-page">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
 
     @if (Model.Referencia.Dolarizado)
     {
-        <section data-ayuda-ancla="inventario-usd-base" class="card-erp-panel p-4 sm:p-5" aria-labelledby="base-titulo">
-            <h2 id="base-titulo" class="text-base font-semibold text-slate-100">Precio y costos base</h2>
-            <form asp-action="GuardarProducto" method="post" class="mt-3 space-y-4" aria-labelledby="base-titulo" data-prevent-double-submit>
+        <section data-ayuda-ancla="inventario-usd-base" class="erp-seccion" aria-labelledby="base-titulo">
+            <div class="dolar-cabeza">
+                <h2 id="base-titulo" class="erp-seccion__titulo">Precio y costos base</h2>
+                @{ await Volver(); }
+            </div>
+            <p class="cfg-intro">Los pesos se calculan con la cotización aplicada: <strong class="whitespace-nowrap">@Ars(Model.Referencia.Compra!.Value)</strong>.</p>
+            <form asp-action="GuardarProducto" method="post" class="dolar-formulario" aria-labelledby="base-titulo" data-prevent-double-submit>
                 <input type="hidden" name="Id" value="@producto.Id" />
                 <input type="hidden" name="RowVersion" value="@Version(producto.RowVersion)" />
                 <input type="hidden" name="Token" value="@Model.Referencia.Token" />
@@ -71,12 +78,12 @@
                     <legend class="sr-only">Importes base en dólares</legend>
                     @foreach (var campo in campos)
                     {
-                        <div class="moneda-campo">
+                        <div class="erp-campo">
                             <label for="campo-@campo.Nombre">@campo.Etiqueta</label>
                             <input id="campo-@campo.Nombre" data-rule="monto" name="@campo.Nombre" type="number" min="0" step="0.00000001" required
-                                   inputmode="decimal" value="@Valor(campo.Usd)" class="moneda-input"
+                                   inputmode="decimal" value="@Valor(campo.Usd)" class="input-erp"
                                    readonly="@campo.SoloLectura" aria-describedby="ayuda-@campo.Nombre" />
-                            <span id="ayuda-@campo.Nombre" class="moneda-ayuda">Hoy en pesos: @Ars(campo.Pesos)</span>
+                            <span id="ayuda-@campo.Nombre" class="erp-campo__ayuda">Hoy en pesos: @Ars(campo.Pesos)</span>
                         </div>
                     }
                 </fieldset>
@@ -87,43 +94,53 @@
             </form>
         </section>
 
-        <section data-ayuda-ancla="inventario-usd-listas" class="card-erp-panel p-4 sm:p-5" aria-labelledby="listas-titulo">
-            <h2 id="listas-titulo" class="text-base font-semibold text-slate-100">Precios de lista vigentes</h2>
+        <section data-ayuda-ancla="inventario-usd-listas" class="erp-seccion dolar-pila" aria-labelledby="listas-titulo">
+            <h2 id="listas-titulo" class="erp-seccion__titulo">Precios de lista vigentes</h2>
             @if (Model.Listas.Count == 0)
             {
-                <p class="mt-2 text-sm text-slate-400">Este producto no tiene precios en listas: se vende con el precio base.</p>
+                <p>Este producto no tiene precios en listas: se vende con el precio base.</p>
             }
-            <div class="moneda-columnas mt-3">
-                @foreach (var fila in Model.Listas)
-                {
-                    <form asp-action="GuardarPrecioLista" method="post" class="moneda-editor" aria-labelledby="lista-@fila.Id" data-prevent-double-submit>
-                        <h3 id="lista-@fila.Id" class="text-sm font-semibold text-slate-100">@fila.Lista.Nombre</h3>
-                        <p class="moneda-ayuda">Hoy: <span class="whitespace-nowrap">@Ars(fila.Precio)</span> · costo <span class="whitespace-nowrap">@Ars(fila.Costo)</span></p>
-                        <input type="hidden" name="Id" value="@fila.Id" />
-                        <input type="hidden" name="ProductoId" value="@producto.Id" />
-                        <input type="hidden" name="RowVersion" value="@Version(fila.RowVersion)" />
-                        <input type="hidden" name="Token" value="@Model.Referencia.Token" />
-                        <input type="hidden" name="VolverA" value="@volverInventario" disabled="@(volverInventario == null)" />
-                        <fieldset class="moneda-campos" disabled="@(!puedeEditar)">
-                            <legend class="sr-only">Importes de @fila.Lista.Nombre en dólares</legend>
-                            <div class="moneda-campo">
-                                <label for="lista-precio-@fila.Id">Precio (US$)</label>
-                                <input id="lista-precio-@fila.Id" name="Precio" type="number" min="0.00000001" step="0.00000001" required
-                                       inputmode="decimal" value="@Valor(fila.PrecioUsd)" class="moneda-input" />
-                            </div>
-                            <div class="moneda-campo">
-                                <label for="lista-costo-@fila.Id">Costo (US$)</label>
-                                <input id="lista-costo-@fila.Id" name="Costo" type="number" min="0" step="0.00000001" required
-                                       inputmode="decimal" value="@Valor(fila.CostoUsd)" class="moneda-input" />
-                            </div>
-                        </fieldset>
-                        @if (puedeEditar)
-                        {
-                            <button type="submit" class="btn-erp-secondary">Guardar @fila.Lista.Nombre</button>
-                        }
-                    </form>
-                }
-            </div>
+            else
+            {
+                <div class="moneda-columnas">
+                    @foreach (var fila in Model.Listas)
+                    {
+                        <form asp-action="GuardarPrecioLista" method="post" class="moneda-editor" aria-labelledby="lista-@fila.Id" data-prevent-double-submit>
+                            <h3 id="lista-@fila.Id">@fila.Lista.Nombre</h3>
+                            <p class="dolar-nota">Hoy: <span class="whitespace-nowrap">@Ars(fila.Precio)</span> · costo <span class="whitespace-nowrap">@Ars(fila.Costo)</span></p>
+                            <input type="hidden" name="Id" value="@fila.Id" />
+                            <input type="hidden" name="ProductoId" value="@producto.Id" />
+                            <input type="hidden" name="RowVersion" value="@Version(fila.RowVersion)" />
+                            <input type="hidden" name="Token" value="@Model.Referencia.Token" />
+                            <input type="hidden" name="VolverA" value="@volverInventario" disabled="@(volverInventario == null)" />
+                            <fieldset class="moneda-campos" disabled="@(!puedeEditar)">
+                                <legend class="sr-only">Importes de @fila.Lista.Nombre en dólares</legend>
+                                <div class="erp-campo">
+                                    <label for="lista-precio-@fila.Id">Precio (US$)</label>
+                                    <input id="lista-precio-@fila.Id" name="Precio" type="number" min="0.00000001" step="0.00000001" required
+                                           inputmode="decimal" value="@Valor(fila.PrecioUsd)" class="input-erp" />
+                                </div>
+                                <div class="erp-campo">
+                                    <label for="lista-costo-@fila.Id">Costo (US$)</label>
+                                    <input id="lista-costo-@fila.Id" name="Costo" type="number" min="0" step="0.00000001" required
+                                           inputmode="decimal" value="@Valor(fila.CostoUsd)" class="input-erp" />
+                                </div>
+                            </fieldset>
+                            @if (puedeEditar)
+                            {
+                                <button type="submit" class="btn-erp-secondary">Guardar @fila.Lista.Nombre</button>
+                            }
+                        </form>
+                    }
+                </div>
+            }
+        </section>
+    }
+    else
+    {
+        <section class="erp-seccion" aria-label="Precios en dólares">
+            <p class="cfg-intro">Los precios están en pesos: no hay precios en dólares para cambiar. Se cambian en Inventario, como siempre; para pasarlos a dólares, usá «Pasar los precios a dólares» en Precios en dólares.</p>
+            @{ await Volver(); }
         </section>
     }
 </div>

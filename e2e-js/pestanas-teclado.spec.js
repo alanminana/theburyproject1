@@ -16,7 +16,6 @@ const JS_DIR = process.env.JS_DIR || path.join(raiz, 'wwwroot/js');
 const VISTAS = [
     'Views/Credito/Index_tw.cshtml',
     'Views/Caja/_ConciliacionTabs.cshtml',
-    'Views/PlantillaContratoCredito/CreateEdit.cshtml',
 ];
 
 /** Markup real del tablist, sin las expresiones Razor de los contadores. */

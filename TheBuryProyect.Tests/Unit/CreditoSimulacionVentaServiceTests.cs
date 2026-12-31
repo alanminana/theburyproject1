@@ -118,7 +118,7 @@ public sealed class CreditoSimulacionVentaServiceTests
         var result = await service.SimularAsync(Request(tasaMensual: null, productoIds: new[] { 7 }));
 
         Assert.False(result.EsValido);
-        Assert.Contains("tasa de inter", result.Error!.error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("recargo general", result.Error!.error, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Cr", result.Error.error);
     }
 
@@ -466,7 +466,7 @@ public sealed class CreditoSimulacionVentaServiceTests
 
         Assert.False(result.EsValido);
         Assert.Null(result.Plan);
-        Assert.Contains("porcentaje financiero", result.Error!.error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no tiene recargo", result.Error!.error, StringComparison.OrdinalIgnoreCase);
     }
 
     // ML2.1 — corrige la expectativa pre-ML2.1 de este test (asumía que la configuración propia

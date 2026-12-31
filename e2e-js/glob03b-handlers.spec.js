@@ -87,7 +87,7 @@ for (const [id, ruta, tono, mensaje] of [
         const { posts, errores, nativos } = await montar(page);
         await boton(page, id).click();
         await expect(page.locator('#confirmModalBody')).toHaveText(mensaje);
-        await expect(aceptar(page)).toHaveClass(tono === 'primary' ? /bg-primary/ : /bg-red-600/);
+        await expect(aceptar(page)).toHaveClass(tono === 'primary' ? /bg-primary/ : /bg-red-800/);
         await page.keyboard.press('Escape');
         await expect(dialogo(page)).toBeHidden();
         await asentar(page);

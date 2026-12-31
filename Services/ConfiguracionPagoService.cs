@@ -22,8 +22,8 @@ namespace TheBuryProject.Services
         private const int MaxCuotasTecnico = 120;
 
         private const string SinPlanesGlobalesMensaje =
-            "No hay planes de Credito Personal globales activos, por lo que no puede financiarse con " +
-            "este medio de pago. Configure al menos un plan activo en Administracion -> Credito Personal.";
+            "No hay planes de crédito personal que se ofrezcan, así que no se puede vender en cuotas con este medio. " +
+            "Agregá al menos un plan en Configuración → Créditos y mora → Crédito personal.";
 
         private readonly ISeguridadAuditoriaService? _auditoria;
 
@@ -553,13 +553,13 @@ namespace TheBuryProject.Services
         {
             var nombre = NormalizarNombreRequerido(command.NombreTarjeta);
             if (!Enum.IsDefined(typeof(TipoTarjeta), command.TipoTarjeta))
-                throw new InvalidOperationException("El tipo de tarjeta indicado no es valido.");
+                throw new InvalidOperationException("El tipo de tarjeta elegido no es válido.");
 
             if (command.TipoTarjeta == TipoTarjeta.Credito && medio.TipoPago != TipoPago.TarjetaCredito)
-                throw new InvalidOperationException("Las tarjetas de credito deben pertenecer al medio Tarjeta Credito.");
+                throw new InvalidOperationException("Una tarjeta de crédito tiene que estar en el medio «Tarjeta Crédito».");
 
             if (command.TipoTarjeta == TipoTarjeta.Debito && medio.TipoPago != TipoPago.TarjetaDebito)
-                throw new InvalidOperationException("Las tarjetas de debito deben pertenecer al medio Tarjeta Debito.");
+                throw new InvalidOperationException("Una tarjeta de débito tiene que estar en el medio «Tarjeta Débito».");
 
             if (command.Activa)
                 await ValidarDuplicadoActivoTarjetaGlobalAsync(medio.Id, command.TipoTarjeta, nombre, tarjetaId);
@@ -751,7 +751,7 @@ namespace TheBuryProject.Services
             {
                 _logger.LogWarning(
                     "No existe ConfiguracionPago para CreditoPersonal. " +
-                    "Configure el recargo en Administración → Tipos de Pago.");
+                    "Cargalo en Configuración → Créditos y mora → Crédito personal → Recargo general y gastos.");
                 return null;
             }
 
@@ -759,7 +759,7 @@ namespace TheBuryProject.Services
             {
                 _logger.LogWarning(
                     "ConfiguracionPago CreditoPersonal no tiene un recargo definido. " +
-                    "Configure un valor (0 o mayor) en Administración → Tipos de Pago.");
+                    "Cargá un valor (0 o mayor) en Configuración → Créditos y mora → Crédito personal → Recargo general y gastos.");
                 return null;
             }
 
@@ -826,7 +826,7 @@ namespace TheBuryProject.Services
             if (tipoPago == TipoPago.Tarjeta)
             {
                 throw new InvalidOperationException(
-                    "TipoPago.Tarjeta es historico y ambiguo. Configure Tarjeta Credito o Tarjeta Debito.");
+                    "El medio «Tarjeta» ya no se usa: elegí «Tarjeta Crédito» o «Tarjeta Débito».");
             }
         }
 
@@ -837,7 +837,7 @@ namespace TheBuryProject.Services
             if (tipoPago == TipoPago.CreditoPersonal)
             {
                 throw new InvalidOperationException(
-                    "Credito Personal no usa ConfiguracionPagoPlan en esta fase. Configure sus perfiles y defaults desde Credito Personal.");
+                    "Los planes del crédito personal no se cargan acá: se cargan en Configuración → Créditos y mora → Crédito personal.");
             }
         }
 
@@ -849,10 +849,10 @@ namespace TheBuryProject.Services
                 return;
 
             if (tarjeta.TipoTarjeta == TipoTarjeta.Credito && medio.TipoPago != TipoPago.TarjetaCredito)
-                throw new InvalidOperationException("Las tarjetas de credito deben pertenecer al medio Tarjeta Credito.");
+                throw new InvalidOperationException("Una tarjeta de crédito tiene que estar en el medio «Tarjeta Crédito».");
 
             if (tarjeta.TipoTarjeta == TipoTarjeta.Debito && medio.TipoPago != TipoPago.TarjetaDebito)
-                throw new InvalidOperationException("Las tarjetas de debito deben pertenecer al medio Tarjeta Debito.");
+                throw new InvalidOperationException("Una tarjeta de débito tiene que estar en el medio «Tarjeta Débito».");
         }
 
         private static void ActualizarConfiguracionesTarjeta(
@@ -1646,8 +1646,8 @@ namespace TheBuryProject.Services
             var errores = ConfiguracionCreditoPersonalCuotaSinRecargoRules.Validar(cantidadCuotas, tasaMensual, numeros);
             if (errores.Count > 0)
                 throw new InvalidOperationException(
-                    $"Configuracion de cuotas sin recargo invalida en base de datos para el plan de Credito " +
-                    $"Personal #{planId} ({cantidadCuotas} cuotas): {string.Join(" ", errores)}");
+                    $"Las cuotas sin recargo guardadas para el plan de crédito personal #{planId} ({cantidadCuotas} cuotas) " +
+                    $"no son válidas: {string.Join(" ", errores)}");
 
             return numeros;
         }
@@ -1675,8 +1675,8 @@ namespace TheBuryProject.Services
                     ? $"producto #{par.Key}: sin cuotas habilitadas"
                     : $"producto #{par.Key}: {string.Join(", ", par.Value)}"));
 
-            return "Los productos de esta venta no comparten ninguna cantidad de cuotas de Credito " +
-                   $"Personal, por lo que no puede financiarse con este medio de pago ({detalle}).";
+            return "Los productos de esta venta no tienen ninguna cantidad de cuotas de crédito personal en común, " +
+                   $"así que no se puede financiar con este medio de pago ({detalle}).";
         }
 
         public async Task<(bool Ok, List<string> Errores)> GuardarCuotasCreditoPersonalAsync(
@@ -1796,7 +1796,7 @@ namespace TheBuryProject.Services
 
             if (plan == null)
             {
-                errores.Add("El plan de Credito Personal indicado no existe.");
+                errores.Add("El plan de crédito personal elegido no existe.");
                 return (false, errores);
             }
 

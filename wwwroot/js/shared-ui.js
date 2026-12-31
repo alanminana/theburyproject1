@@ -205,8 +205,10 @@ TheBury.autoDismissToasts = function (delay) {
 
     // Por defecto la confirmación es de peligro (rojo). Una acción que no destruye nada puede pedir
     // options.tone = 'primary' para no entrenar al usuario a confirmar a ciegas.
-    var DANGER_CLASS = 'px-4 py-2 text-sm rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors';
-    var PRIMARY_CLASS = 'px-4 py-2 text-sm rounded-lg bg-primary text-white font-semibold hover:bg-primary/90 transition-colors';
+    // 44 px de alto, 16 px de letra y contraste de 7:1 o más (ERP-UI-STANDARD): blanco sobre el rojo oscuro de la paleta (8,5:1)
+    // y, sobre el acento, el mismo texto oscuro que el botón primario del kit (--pal-on-accent).
+    var DANGER_CLASS = 'min-h-11 px-5 py-2 text-base font-semibold rounded-lg bg-red-800 text-white hover:bg-red-900 transition-colors';
+    var PRIMARY_CLASS = 'min-h-11 px-5 py-2 text-base font-semibold rounded-lg bg-primary text-(--pal-on-accent) hover:bg-primary/90 transition-colors';
     // Callback de la apertura vigente. Se consume una sola vez: una operación confirmada no se repite.
     var pending = null;
 

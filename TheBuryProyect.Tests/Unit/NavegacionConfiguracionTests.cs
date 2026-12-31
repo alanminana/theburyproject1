@@ -4,7 +4,7 @@ using TheBuryProject.Helpers;
 namespace TheBuryProject.Tests.Unit;
 
 /// <summary>
-/// Configuración en cuatro grupos: agrupar las secciones no puede quitar ni inventar accesos. Cada permiso que abre una
+/// Configuración en Inicio y cuatro grupos: agrupar las secciones no puede quitar ni inventar accesos. Cada permiso que abre una
 /// sección conserva un camino visible y nunca se ofrece una pantalla que el controller rechazaría.
 /// </summary>
 public class NavegacionConfiguracionTests
@@ -21,20 +21,20 @@ public class NavegacionConfiguracionTests
     [InlineData(NavegacionConfiguracion.DolarHoy, "Dólar", "Dólar de hoy|Ajustes|Precios en dólares|Historial")]
     [InlineData(NavegacionConfiguracion.Mora, "Créditos y mora", "Crédito personal|Ventas a crédito sin confirmar|Mora|Recálculo de puntajes")]
     [InlineData(NavegacionConfiguracion.CreditoSinConfirmar, "Créditos y mora", "Crédito personal|Ventas a crédito sin confirmar|Mora|Recálculo de puntajes")]
-    [InlineData(NavegacionConfiguracion.Documentos, "Datos y documentos", "Datos de cliente|Prefijos|Documentos|Calidad de datos")]
-    [InlineData(NavegacionConfiguracion.CalidadDatos, "Datos y documentos", "Datos de cliente|Prefijos|Documentos|Calidad de datos")]
-    public void SuperAdmin_VeLosCuatroGrupos_YLasSeccionesDelActual(string seccion, string grupo, string secciones)
+    [InlineData(NavegacionConfiguracion.Documentos, "Datos y documentos", "Datos de la empresa|Datos de cliente|Prefijos|Documentos|Calidad de datos")]
+    [InlineData(NavegacionConfiguracion.CalidadDatos, "Datos y documentos", "Datos de la empresa|Datos de cliente|Prefijos|Documentos|Calidad de datos")]
+    public void SuperAdmin_VeInicioYLosCuatroGrupos_YLasSeccionesDelActual(string seccion, string grupo, string secciones)
     {
         var barra = NavegacionConfiguracion.Barra(SuperAdmin, seccion)!;
 
-        Assert.Equal(["Ventas y cobros", "Dólar", "Créditos y mora", "Datos y documentos"], barra.Pestanas.Select(p => p.Titulo));
+        Assert.Equal(["Inicio", "Ventas y cobros", "Dólar", "Créditos y mora", "Datos y documentos"], barra.Pestanas.Select(p => p.Titulo));
         Assert.Equal(grupo, Assert.Single(barra.Pestanas, p => p.Activa).Titulo);
         Assert.Equal(secciones.Split('|'), barra.SubPestanas.Select(p => p.Titulo));
         Assert.Equal(seccion, Assert.Single(barra.SubPestanas, p => p.Activa).Clave);
     }
 
     [Fact]
-    public void LasQuinceSecciones_ConservanSuPantalla()
+    public void LasDieciseisSecciones_ConservanSuPantalla()
     {
         string[] unaPorGrupo = [NavegacionConfiguracion.Medios, NavegacionConfiguracion.DolarHoy, NavegacionConfiguracion.Credito, NavegacionConfiguracion.Cliente];
 
@@ -45,7 +45,7 @@ public class NavegacionConfiguracionTests
             "ConfiguracionPago/MediosPago", "ServiciosVenta/Index", "ConfiguracionRentabilidad/Index",
             "ConfiguracionMoneda/Index?tab=hoy", "ConfiguracionMoneda/Index?tab=ajustes", "ConfiguracionMoneda/Index?tab=precios", "ConfiguracionMoneda/Index?tab=historial",
             "ConfiguracionPago/CreditoPersonal", "VencimientoCreditos/Index", "Mora/ConfiguracionExpandida", "Mantenimiento/ScoringGlobal",
-            "ConfiguracionCliente/Index", "PrefijosNumeracion/Index", "DocumentosConfig/Index", "CalidadDatos/Index"
+            "DocumentosConfig/Empresa", "ConfiguracionCliente/Index", "PrefijosNumeracion/Index", "DocumentosConfig/Index", "CalidadDatos/Index"
         ], rutas);
     }
 
@@ -72,15 +72,52 @@ public class NavegacionConfiguracionTests
         Assert.DoesNotContain(barra.SubPestanas, p => p.Clave == NavegacionConfiguracion.Mora);
     }
 
+    // Datos de la empresa exige lo mismo que su pantalla (documentos.managetemplates); Documentos se ve con cualquiera de sus permisos.
     [Theory]
-    [InlineData("documentos.managetemplates")]
-    [InlineData("documentos.managerules")]
-    [InlineData("documentos.managetypes")]
-    public void Documentos_SeVeConCualquieraDeSusPermisos(string permiso)
+    [InlineData("documentos.managetemplates", "DocumentosConfig/Empresa", "Datos de la empresa|Documentos")]
+    [InlineData("documentos.managerules", "DocumentosConfig/Index", "")]
+    [InlineData("documentos.managetypes", "DocumentosConfig/Index", "")]
+    public void Documentos_SeVeConCualquieraDeSusPermisos(string permiso, string destino, string secciones)
     {
-        var barra = NavegacionConfiguracion.Barra(Con(permiso, "moneda.view"), NavegacionConfiguracion.DolarHoy)!;
+        var barra = NavegacionConfiguracion.Barra(Con(permiso, "moneda.view"), NavegacionConfiguracion.Documentos)!;
 
-        Assert.Equal("DocumentosConfig/Index", Ruta(Assert.Single(barra.Pestanas, p => p.Clave == "datos-documentos").Destino));
+        Assert.Equal(destino, Ruta(Assert.Single(barra.Pestanas, p => p.Clave == "datos-documentos").Destino));
+        Assert.Equal(secciones.Split('|', StringSplitOptions.RemoveEmptyEntries), barra.SubPestanas.Select(p => p.Titulo));
+    }
+
+    // La entrada del menú: Inicio con secciones de dos grupos o más; con un solo grupo, su primera sección; sin ninguna, no hay entrada.
+    [Theory]
+    [InlineData("moneda.view", "ConfiguracionMoneda/Index?tab=hoy")]
+    [InlineData("documentos.managerules", "DocumentosConfig/Index")]
+    [InlineData("documentos.managetemplates", "DocumentosConfig/Empresa")]
+    [InlineData("mora.config|cobranzas.viewarrears", "Mora/ConfiguracionExpandida")]
+    [InlineData("configuracion.recalcularscoringglobal", "Mantenimiento/ScoringGlobal")]
+    [InlineData("moneda.view|documentos.managerules", "Configuracion/Index")]
+    [InlineData("configuracion.view", "Configuracion/Index")]
+    public void LaEntrada_LlevaAInicioOALaUnicaArea(string permisos, string destino)
+    {
+        Assert.Equal(destino, Ruta(NavegacionConfiguracion.Entrada(Con(permisos.Split('|')))!));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("ventas.view")]
+    [InlineData("mora.config")]
+    public void SinNingunaSeccion_NoHayEntrada(string permisos)
+    {
+        Assert.Null(NavegacionConfiguracion.Entrada(Con(permisos.Split('|', StringSplitOptions.RemoveEmptyEntries))));
+    }
+
+    // Inicio lista las mismas secciones que ofrece la barra, sin grupos vacíos ni Inicio dentro de sí mismo.
+    [Fact]
+    public void ElMapa_TieneLasSeccionesPermitidas_SinGruposVacios()
+    {
+        var mapa = NavegacionConfiguracion.Mapa(Con("moneda.view", "documentos.managerules"));
+
+        Assert.Equal(["Dólar", "Datos y documentos"], mapa.Select(g => g.Titulo));
+        Assert.Equal(["Documentos"], mapa[1].Secciones.Select(s => s.Titulo));
+        Assert.Equal(16, NavegacionConfiguracion.Mapa(SuperAdmin).Sum(g => g.Secciones.Count));
+        Assert.DoesNotContain(NavegacionConfiguracion.Mapa(SuperAdmin).SelectMany(g => g.Secciones), s => s.Clave == NavegacionConfiguracion.Inicio);
     }
 
     // Una barra con una sola opción no navega a ningún lado: no se dibuja.
