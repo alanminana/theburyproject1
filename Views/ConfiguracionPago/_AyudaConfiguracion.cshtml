@@ -2,7 +2,8 @@
    Configuración del centro de ayuda que el usuario puede ver. Está junto a _ConfiguracionPagoTabs, la navegación común de Configuración.
    Con más de cuatro, el diálogo muestra la lista «¿Qué querés hacer?» agrupada como esa navegación. *@
 <partial name="~/Views/Ayuda/_DialogoGuias.cshtml" model="@(new AyudaDialogoViewModel("ayuda-configuracion", "¿Cómo funciona la configuración?",
-    [new("configuracion-medios-pago", "Medios de pago y tarjetas", "Ventas y cobros"),
+    [new("configuracion-inicio", "Qué falta configurar", "Inicio"),
+     new("configuracion-medios-pago", "Medios de pago y tarjetas", "Ventas y cobros"),
      new("configuracion-envios-armados", "Envíos y armados", "Ventas y cobros"),
      new("configuracion-rentabilidad", "Límites de margen", "Ventas y cobros"),
      new("configuracion-credito-personal", "Crédito personal", "Créditos y mora"),
@@ -10,6 +11,7 @@
      new("configuracion-credito-sin-confirmar", "Ventas a crédito sin confirmar", "Créditos y mora"),
      new("configuracion-mora", "Mora", "Créditos y mora"),
      new("configuracion-recalcular-puntajes", "Recálculo de puntajes", "Créditos y mora"),
+     new("configuracion-empresa", "Datos de la empresa", "Datos y documentos"),
      new("configuracion-datos-cliente", "Datos de cliente", "Datos y documentos"),
      new("configuracion-prefijos", "Prefijos", "Datos y documentos"),
      new("configuracion-documentos", "Documentos", "Datos y documentos")]))" />

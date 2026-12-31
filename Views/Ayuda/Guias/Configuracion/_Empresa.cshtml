@@ -1,0 +1,15 @@
+@* Guía «Cargar los datos de la empresa» (CatalogoAyuda: configuracion-empresa). Única fuente del texto. Describe
+   Views/DocumentosConfig/Empresa.cshtml («Quién vende», «Pagarés y contratos», «Otra forma de mostrar estos datos» y «Guardar datos») y
+   DocumentosConfigController.Empresa (documentos.managetemplates). Al guardar, los datos del vendedor también se copian a las plantillas del
+   contrato activas (DocumentoConfiguracionService.GuardarEmpresaAsync). No usa importes. *@
+<p class="lp-lead">Los datos de quien vende, que salen en contratos, pagarés, recibos y presupuestos.</p>
+
+<ol class="lp-pasos">
+    <li>En <strong>«Datos y documentos»</strong>, abrí <strong>«Datos de la empresa»</strong>.</li>
+    <li>En <strong>«Quién vende»</strong>, completá el <strong>«Nombre o razón social»</strong>, el <strong>«CUIT»</strong>, el <strong>«Domicilio»</strong> y dónde se firma.</li>
+    <li>En <strong>«Pagarés y contratos»</strong>, elegí cuándo vence el pagaré en <strong>«El pagaré vence»</strong>.</li>
+    <li>Si en los comprobantes querés otro nombre u otro domicilio, completalos en <strong>«Otra forma de mostrar estos datos»</strong>. Lo que dejes vacío sale con los datos de arriba.</li>
+    <li>Tocá <strong>«Guardar datos»</strong>.</li>
+</ol>
+
+<p class="lp-nota">Los documentos ya emitidos no cambian. Los datos del vendedor también se copian a las plantillas del contrato de crédito que están activas.</p>

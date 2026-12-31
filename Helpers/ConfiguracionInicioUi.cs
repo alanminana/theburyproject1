@@ -37,27 +37,27 @@ public static class ConfiguracionInicioUi
             faltantes.Add(new("No hay un recargo por atraso vigente: el contrato no puede indicar el interés por mora (puede ser 0 %).",
                 credito, "s7", user.TienePermiso("configuracion", "managepunitorio")));
 
-        DolarInicio? dolar = null;
+        // El dólar en uso va junto a «Dólar de hoy», con el mismo estado que muestra esa pantalla.
+        DolarHoyUi? dolar = null;
+        string? valorDolar = null;
         if (resumen.Dolar is { } estado)
         {
-            var ui = DolarHoyUi.Resolver(estado);
-            dolar = new DolarInicio(
-                estado.Efectiva.Cotizacion is { } enUso ? DolarHoyUi.Pesos(enUso.Compra) : null,
-                ui.Insignia, ui.ClaseInsignia,
-                // Sin valor ya figura en «Falta configurar»: no se repite el aviso.
-                ui.Situacion is SituacionDolar.SinCotizacion ? null : ui.Aviso);
-            if (ui.Situacion is SituacionDolar.SinCotizacion)
+            dolar = DolarHoyUi.Resolver(estado);
+            valorDolar = estado.Efectiva.Cotizacion is { } enUso ? DolarHoyUi.Pesos(enUso.Compra) : null;
+            if (dolar.Situacion is SituacionDolar.SinCotizacion)
                 faltantes.Add(new("El sistema todavía no tiene un valor del dólar: no se pueden mostrar ni cobrar importes en dólares.",
                     new("ConfiguracionMoneda", "Index", "hoy"), null, user.TienePermiso("moneda", "updaterate")));
         }
 
         var grupos = NavegacionConfiguracion.Mapa(user)
             .Select(g => new GrupoInicio(g.Clave, g.Titulo, g.Icono, g.Secciones
-                .Select(s => new SeccionInicio(s.Titulo, s.Destino, Nota(s.Clave, resumen)))
+                .Select(s => s.Clave == NavegacionConfiguracion.DolarHoy && dolar is not null
+                    ? new SeccionInicio(s.Titulo, s.Destino, valorDolar, dolar.Insignia, dolar.ClaseInsignia)
+                    : new SeccionInicio(s.Titulo, s.Destino, Nota(s.Clave, resumen)))
                 .ToList()))
             .ToList();
 
-        return new ConfiguracionInicioViewModel(faltantes, dolar, grupos);
+        return new ConfiguracionInicioViewModel(faltantes, grupos);
     }
 
     private static string? Nota(string seccion, ResumenConfiguracion resumen) => seccion switch

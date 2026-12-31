@@ -52,8 +52,9 @@ public class ConfiguracionInicioUiTests
             f => { Assert.Contains("recargo por atraso", f.Texto); Assert.Equal("s7", f.Fragmento); },
             f => { Assert.Contains("valor del dólar", f.Texto); Assert.Equal("hoy", f.Destino.Tab); });
         Assert.All(vm.Faltantes, f => Assert.True(f.PuedeArreglar));
-        Assert.Equal("Sin cotización", vm.Dolar!.Insignia);
-        Assert.Null(vm.Dolar.Valor);
+        var dolarHoy = vm.Grupos.SelectMany(g => g.Secciones).Single(s => s.Titulo == "Dólar de hoy");
+        Assert.Equal("Sin cotización", dolarHoy.Insignia);
+        Assert.Null(dolarHoy.Nota);
     }
 
     // Quien solo ve (el Administrador sembrado) se entera de lo que falta, pero no se le ofrece un botón que le negarían.
@@ -80,8 +81,10 @@ public class ConfiguracionInicioUiTests
         var vm = ConfiguracionInicioUi.Armar(SuperAdmin, new ResumenConfiguracion(false, false, false, Dolar(1245m), 0, 0));
 
         Assert.Empty(vm.Faltantes);
-        Assert.Equal("$ 1.245,00", vm.Dolar!.Valor);
-        Assert.All(vm.Grupos.SelectMany(g => g.Secciones), s => Assert.Null(s.Nota));
+        var secciones = vm.Grupos.SelectMany(g => g.Secciones).ToList();
+        var dolarHoy = secciones.Single(s => s.Titulo == "Dólar de hoy");
+        Assert.Equal(("$ 1.245,00", "Al día"), (dolarHoy.Nota, dolarHoy.Insignia));
+        Assert.All(secciones.Where(s => s != dolarHoy), s => Assert.Null(s.Nota));
     }
 
     [Fact]

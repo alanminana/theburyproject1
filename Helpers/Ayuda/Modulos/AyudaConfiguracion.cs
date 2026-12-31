@@ -19,6 +19,8 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PermisoAyuda DocPlantillas = new("documentos", "managetemplates");
         private static readonly PermisoAyuda DocReglas = new("documentos", "managerules");
         private static readonly PermisoAyuda DocTipos = new("documentos", "managetypes");
+        private static readonly PermisoAyuda MonedaVer = new("moneda", "view");
+        private static readonly PermisoAyuda CalidadVer = new("calidaddatos", "view");
 
         private static readonly PantallaAyuda MediosPago = new("ConfiguracionPago", "MediosPago");
         private static readonly PantallaAyuda CreditoPersonal = new("ConfiguracionPago", "CreditoPersonal");
@@ -42,6 +44,7 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PantallaAyuda DocTiposLista = new("DocumentosConfig", "Tipos");
         private static readonly PantallaAyuda DocTipoEditar = new("DocumentosConfig", "TipoEdit");
         private static readonly PantallaAyuda DocEmpresa = new("DocumentosConfig", "Empresa");
+        private static readonly PantallaAyuda Inicio = new("Configuracion", "Index");
         private static readonly PantallaAyuda DocVariables = new("DocumentosConfig", "Variables");
 
         private const string VistaBarraGuardado = "Views/ConfiguracionCliente/_BarraGuardado.cshtml";
@@ -97,6 +100,17 @@ namespace TheBuryProject.Helpers.Ayuda
         public static readonly IReadOnlyList<RecorridoAyuda> Recorridos =
         [
             // Medios de pago
+            // Inicio: se abre con el permiso de cualquier sección (ConfiguracionController no exige uno fijo).
+            new("configuracion-inicio", "Ver qué falta configurar", Introduccion, Inicio, [],
+                ["Views/Configuracion/Index.cshtml"],
+                [
+                    new(Ancla("inicio-faltan"), "Falta configurar",
+                        "Lo que una venta va a rechazar mientras no se configure. «Configurar» te lleva al lugar donde se carga.", Opcional: true),
+                    new(Ancla("inicio-secciones"), "Las secciones",
+                        "Todas las secciones que podés abrir, agrupadas como en la barra de arriba. Tocá la que quieras abrir: el recorrido termina acá.",
+                        AccionPaso.Tocar)
+                ]),
+
             new("configuracion-agregar-medio", "Agregar un medio de pago", Introduccion, MediosPago, [ConfigVer], VistasMedios,
                 [
                     new(Ancla("medios-agregar-medio"), "Agregar medio", "Tocá «Agregar medio».", AccionPaso.Tocar),
@@ -586,6 +600,13 @@ namespace TheBuryProject.Helpers.Ayuda
 
         public static readonly IReadOnlyList<GuiaAyuda> Guias =
         [
+            new("configuracion-inicio", Clave, "Ver qué falta configurar",
+                "Lo que una venta va a rechazar mientras no se configure, y todas las secciones de Configuración que podés abrir.",
+                ["inicio", "configuracion", "falta configurar", "que falta", "secciones", "pendientes", "ajustes"],
+                [ConfigVer, MonedaVer, MoraConfigurar, Puntajes, DocPlantillas, DocReglas, DocTipos, CalidadVer], [Inicio],
+                "~/Views/Ayuda/Guias/Configuracion/_Inicio.cshtml", "configuracion-inicio", [],
+                ["Views/Configuracion/Index.cshtml", "Controllers/ConfiguracionController.cs", "Helpers/ConfiguracionInicioUi.cs",
+                 "Helpers/NavegacionConfiguracion.cs"]),
             new("configuracion-medios-pago", Clave, "Cargar los medios de pago, las tarjetas y las cuotas",
                 "Elegir qué medios se ofrecen en las ventas y, en las tarjetas, en cuántas cuotas y con qué recargo o descuento.",
                 ["medios de pago", "tarjeta", "tarjeta de credito", "tarjeta de debito", "cuotas", "recargo", "descuento", "efectivo",
@@ -666,13 +687,20 @@ namespace TheBuryProject.Helpers.Ayuda
                 [ConfigEditar], [Prefijos],
                 "~/Views/Ayuda/Guias/Configuracion/_Prefijos.cshtml", "configuracion-prefijos", [],
                 ["Views/PrefijosNumeracion/Index_tw.cshtml", "wwwroot/js/configuracion-datos.js", "Controllers/PrefijosNumeracionController.cs"]),
+            new("configuracion-empresa", Clave, "Cargar los datos de la empresa",
+                "Los datos de quien vende, que salen en contratos, pagarés, recibos y presupuestos.",
+                ["datos de la empresa", "empresa", "razon social", "cuit", "vendedor", "domicilio", "jurisdiccion", "vencimiento del pagare"],
+                [DocPlantillas], [DocEmpresa],
+                "~/Views/Ayuda/Guias/Configuracion/_Empresa.cshtml", "configuracion-doc-empresa", [],
+                ["Views/DocumentosConfig/Empresa.cshtml", "Controllers/DocumentosConfigController.cs (Empresa)",
+                 "Services/DocumentoConfiguracionService.cs (GuardarEmpresaAsync)"]),
             new("configuracion-documentos", Clave, "Configurar los documentos",
-                "El texto de los contratos, pagarés, recibos y presupuestos, cuándo se generan y los datos de la empresa.",
-                ["documentos", "plantillas", "reglas", "paquetes", "tipos de documento", "datos de la empresa", "variables", "texto del documento",
+                "El texto de los contratos, pagarés, recibos y presupuestos, y cuándo se generan.",
+                ["documentos", "plantillas", "reglas", "paquetes", "tipos de documento", "variables", "texto del documento",
                  "recibo", "presupuesto", "pagare", "contrato"],
                 [DocPlantillas, DocReglas, DocTipos],
                 [DocPlantillasLista, DocPlantillaEditar, DocReglasLista, DocReglaEditar, DocPaquetes, DocPaqueteEditar, DocTiposLista,
-                 DocTipoEditar, DocEmpresa, DocVariables],
+                 DocTipoEditar, DocVariables],
                 "~/Views/Ayuda/Guias/Configuracion/_Documentos.cshtml", "configuracion-doc-regla-nueva", [],
                 ["Views/DocumentosConfig/_Secciones.cshtml", "Views/DocumentosConfig/Plantillas.cshtml", "Views/DocumentosConfig/PlantillaEdit.cshtml",
                  "Views/DocumentosConfig/Reglas.cshtml", "Views/DocumentosConfig/ReglaEdit.cshtml", "Views/DocumentosConfig/PaqueteEdit.cshtml",
@@ -680,7 +708,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 OtrosRecorridos: ["configuracion-doc-plantilla-nueva", "configuracion-doc-plantilla-editar", "configuracion-doc-plantilla-version",
                     "configuracion-doc-plantilla-activar", "configuracion-doc-regla-editar", "configuracion-doc-regla-activar",
                     "configuracion-doc-regla-eliminar", "configuracion-doc-paquete-nuevo", "configuracion-doc-paquete-editar",
-                    "configuracion-doc-tipo-nuevo", "configuracion-doc-tipo-editar", "configuracion-doc-empresa", "configuracion-doc-variables"])
+                    "configuracion-doc-tipo-nuevo", "configuracion-doc-tipo-editar", "configuracion-doc-variables"])
         ];
     }
 }

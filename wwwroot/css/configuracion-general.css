@@ -283,18 +283,11 @@
     color: var(--pal-warning);
 }
 
-.cfg-inicio__valor {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: .5rem 1rem;
-    font-size: var(--erp-fs-seccion);
-}
-
-/* Un bloque por grupo; cuántos entran por renglón lo decide el ancho disponible, no la pantalla. */
+/* Un bloque por grupo; cuántos entran por renglón lo decide el ancho disponible, no la pantalla: dos en escritorio (los cuatro
+   grupos quedan de a pares, sin uno suelto abajo) y uno en un teléfono. */
 .cfg-mapa {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
     gap: 1rem;
     align-items: start;
 }

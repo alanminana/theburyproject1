@@ -1,6 +1,6 @@
 @model ConfiguracionInicioViewModel
-@* Configuración → Inicio (ConfiguracionController.Index). Lo que una venta va a rechazar mientras no se configure, el dólar en uso y
-   todas las secciones que el usuario puede abrir, agrupadas como en la barra. Cada faltante y cada sección aparece solo con el
+@* Configuración → Inicio (ConfiguracionController.Index). Lo que una venta va a rechazar mientras no se configure y todas las secciones
+   que el usuario puede abrir, agrupadas como en la barra (con el dólar en uso junto a «Dólar de hoy»). Cada faltante y cada sección aparece solo con el
    permiso de su pantalla; «Configurar», solo con el de escritura. Solo lectura: nada se guarda acá. *@
 @{
     ViewData["Title"] = "Configuración";
@@ -19,7 +19,7 @@
 
     @if (Model.Faltantes.Count > 0)
     {
-        <section class="erp-seccion cfg-inicio__faltan" aria-labelledby="cfg-faltan">
+        <section class="erp-seccion cfg-inicio__faltan" aria-labelledby="cfg-faltan" data-ayuda-ancla="configuracion-inicio-faltan">
             <h2 id="cfg-faltan" class="erp-seccion__titulo">
                 <span class="material-symbols-outlined" aria-hidden="true">warning</span>
                 Falta configurar (@Model.Faltantes.Count)
@@ -44,23 +44,7 @@
         </section>
     }
 
-    @if (Model.Dolar is { } dolar)
-    {
-        <section class="erp-seccion cfg-inicio__dolar" aria-labelledby="cfg-dolar">
-            <h2 id="cfg-dolar" class="erp-seccion__titulo">Dólar de hoy</h2>
-            <p class="cfg-inicio__valor">
-                <strong>@(dolar.Valor ?? "Sin valor")</strong>
-                <span class="badge-erp @dolar.ClaseInsignia">@dolar.Insignia</span>
-            </p>
-            @if (dolar.Aviso is not null)
-            {
-                <p class="cfg-intro">@dolar.Aviso</p>
-            }
-            <a class="erp-enlace" asp-controller="ConfiguracionMoneda" asp-action="Index" asp-route-tab="hoy">Ver el dólar de hoy</a>
-        </section>
-    }
-
-    <div class="cfg-mapa">
+    <div class="cfg-mapa" data-ayuda-ancla="configuracion-inicio-secciones">
         @foreach (var grupo in Model.Grupos)
         {
             <section class="erp-seccion cfg-mapa__grupo" aria-labelledby="cfg-grupo-@grupo.Clave">
@@ -77,6 +61,10 @@
                                 @if (s.Nota is not null)
                                 {
                                     <span class="cfg-mapa__nota">@s.Nota</span>
+                                }
+                                @if (s.Insignia is not null)
+                                {
+                                    <span class="badge-erp @s.ClaseInsignia">@s.Insignia</span>
                                 }
                                 <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
                             </a>

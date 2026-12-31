@@ -18,7 +18,7 @@ namespace TheBuryProject.Controllers
         public ConfiguracionController(IConfiguracionResumenService resumen) => _resumen = resumen;
 
         [HttpGet]
-        public async Task<IActionResult> Index(CancellationToken cancellationToken)
+        public async Task<IActionResult> Index(CancellationToken cancellationToken = default)
         {
             var entrada = NavegacionConfiguracion.Entrada(User);
             if (entrada is null)
