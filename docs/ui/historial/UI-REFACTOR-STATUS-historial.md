@@ -5537,6 +5537,28 @@ Siguiente paso después de cargar datos en la instancia de pruebas: los recorrid
 - Mercado Libre con una cuenta o un sembrador.
 - La aceptación del propietario y un lector de pantalla real.
 
+## Seguridad / Auditoría — queda lo que hace cada persona, en castellano (2026-12-31)
+
+**Pedido del propietario.** Trabajó con un usuario y la pestaña Auditoría solo mostró su salida del sistema. Además decía «Sistema» en los intentos de entrada y en la corrección automática, y mostraba códigos («LoginFallido», «correct», «calidaddatos», «Usuario:<id>»).
+
+**Causa.** La auditoría solo tenía lo que algunos módulos registraban a mano (usuarios, roles, documentos, cajas, precios, planillas). Una venta, un cliente o un producto no dejaban nada. La entrada correcta tampoco quedaba. «Sistema» era el nombre de quien no tiene sesión (un intento de entrada) y también el de los procesos automáticos.
+
+**Cambios.**
+
+- `RegistroAccionesFilter` (global): toda acción que no es GET, con sesión y que escribió en la base (`CambiosEnLaBase`: guardados de EF, `ExecuteUpdate`/`ExecuteDelete` y SQL de escritura, sin las filas de la propia auditoría) queda a nombre de quien la hizo.
+  - Si terminó mal, igual queda, y el detalle dice «Terminó con un error y puede que no se haya guardado».
+  - Lo que no escribió no queda, aunque la pantalla diga «eliminada».
+  - Si el mismo módulo ya guardó su evento propio, más detallado, no agrega otro. Un evento de otro módulo o uno que es consecuencia de la acción («LiberarCredito», «Denegado»…) no lo reemplaza.
+  - El id es el parámetro «id» que usó la acción; en un alta, el que devuelve el servidor.
+- Identity: la entrada correcta, aceptar los términos, entrar sin aceptarlos y cambiar el teléfono en «Mi perfil» registran su evento.
+- `RotulosAuditoria`: módulo, acción, usuario y entidad se muestran en castellano. Lo guardado no cambia, así que los filtros viejos siguen. Ejemplos: «Contraseña incorrecta», «Calidad de datos», «Usuario «nombre»», «Sin sesión», «Automático», «Automático o sin sesión» en el filtro.
+- Los filtros muestran una opción por nombre en pantalla y buscan todos los códigos con ese nombre.
+- Guía «Ver quién cambió qué» adaptada.
+
+**Validación.** Pruebas: `RegistroAccionesHttpTests`, `RegistroAccionesFilterTests`, `RotulosAuditoriaTests`, `SeguridadAuditoriaServiceTests`, `AutorizacionMutantesSinEfectosHttpTests` (286 acciones con ids inexistentes: sin eventos) y las 59 clases que leen la auditoría: 1.584 correctas. Las clases de Ayuda: 71 correctas. Revisión de seguridad automática en tres rondas, con todo lo encontrado corregido. Previsualización de la rama con base sintética (`TheBury_bitacora_Preview`): intento fallido, entrada, alta de una marca, términos, perfil y salida, revisados en la pestaña a 1366 y a 390, con los filtros, el estado vacío y la consola sin errores. El recorrido «Buscar quién cambió qué» llega al final en los dos anchos. Harness `e2e-js` completo, 620 de 620.
+
+**Pendiente.** La aceptación del propietario; un lector de pantalla real. Lo que se hizo antes de esta versión no está en la auditoría y no se puede reconstruir.
+
 ## Proveedores / Rediseño integral — tandas 0 y 1 (2026-12-31)
 
 Reevaluación integral del menú Proveedores (Proveedores, Órdenes de compra, Cuentas por pagar y Tesorería) con `docs/ux-ui/METODOLOGIA.MD` §1.4. Análisis y plan en `docs/ux-ui/modulos/proveedores/` (79 interfaces, 54 problemas en 11 causas raíz). El propietario aprobó el plan y A-1 a A-5 el 2026-12-31. Rama `task/ux-proveedores`, desde `main` 2fddc6c3. Las tandas 0 y 1 viajan en una sola PR.
