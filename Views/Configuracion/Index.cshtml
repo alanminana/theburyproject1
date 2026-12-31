@@ -58,13 +58,18 @@
                         <li>
                             <a href="@Ir(s.Destino)">
                                 <span>@s.Titulo</span>
-                                @if (s.Nota is not null)
+                                @if (s.Nota is not null || s.Insignia is not null)
                                 {
-                                    <span class="cfg-mapa__nota">@s.Nota</span>
-                                }
-                                @if (s.Insignia is not null)
-                                {
-                                    <span class="badge-erp @s.ClaseInsignia">@s.Insignia</span>
+                                    <span class="cfg-mapa__extra">
+                                        @if (s.Nota is not null)
+                                        {
+                                            <span class="cfg-mapa__nota">@s.Nota</span>
+                                        }
+                                        @if (s.Insignia is not null)
+                                        {
+                                            <span class="badge-erp @s.ClaseInsignia">@s.Insignia</span>
+                                        }
+                                    </span>
                                 }
                                 <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
                             </a>
