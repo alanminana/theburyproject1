@@ -2,6 +2,7 @@ using static TheBuryProject.Helpers.MediosPagoUi;
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
@@ -563,6 +564,16 @@ namespace TheBuryProject.Services
 
             if (medio == null)
                 return false;
+
+            // DF-5: los planes del crédito personal son globales (no cuelgan del medio) y seguirían activos después de la baja.
+            if (medio.TipoPago == TipoPago.CreditoPersonal)
+            {
+                var planesActivos = await _context.ConfiguracionCreditoPersonalCuotas.CountAsync(c => c.Activo);
+                if (planesActivos > 0)
+                    throw new InvalidOperationException(
+                        $"No se puede eliminar el crédito personal: tiene {TextoUi.Cantidad(planesActivos, "plan activo", "planes activos")}. " +
+                        "Primero desactivalos en Configuración › Créditos y mora › Crédito personal (desmarcá «Se ofrece» en cada plan y guardá).");
+            }
 
             var ahora = DateTime.UtcNow;
 
