@@ -248,7 +248,8 @@ public class CreditoCuposEnCeroNoFinancianTests
     public async Task SemillaActual_Puntaje0TraeCupoYPorEsoLaInstalacionDebeVerificarloEnCero()
     {
         // Documenta el hecho que motiva el control previo a operar (scripts/sql/p07-verificar-credito-cerrado.sql):
-        // la semilla de las migraciones deja el puntaje 0 con $200.000 y el resto en $0.
+        // la semilla de las migraciones deja el puntaje 0 con $200.000 y el resto en $0. El arranque de una base NUEVA lo lleva
+        // a $0 (DbInitializer.PonerCuposInicialesEnCeroAsync, CuposInicialesBaseNuevaTests); una base existente lo conserva.
         var (ctx, conn) = CreateContext();
         await using (ctx) using (conn)
         {
