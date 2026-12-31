@@ -101,6 +101,22 @@ public class ComprasStockCamposValidacionHttpTests : IClassFixture<CustomWebAppl
         Assert.Equal(0, await OrdenesConNumeroAsync(numero));
     }
 
+    // P-47: el resumen de errores del alta dice de qué campo es cada error y lleva a él. El mensaje del enlace de datos para el
+    // proveedor vacío no lo nombra: sin la etiqueta quedaba solo «Este campo es obligatorio» (QA t01 de Proveedores).
+    [Fact]
+    public async Task Oc_SinProveedor_ElResumenNombraElCampoYLlevaAlSelector()
+    {
+        var form = FormOc(NuevoNumeroOc());
+        form["ProveedorId"] = "";
+
+        var resp = await PostOcAsync(form);
+        var html = await resp.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Contains("id=\"banner-errores\"", html);
+        Assert.Matches("<a class=\"erp-enlace\" href=\"#ProveedorId\">Proveedor: [^<]+</a>", html);
+    }
+
     [Fact]
     public async Task Oc_Valida_SeAcepta()
     {

@@ -126,9 +126,12 @@
         modo(table);
     }
 
-    // El tamaño del lugar cambia con la ventana, el zoom, el menú lateral o un panel que se abre al lado.
+    // El tamaño del lugar cambia con la ventana, el zoom, el menú lateral o un panel que se abre al lado. La tabla misma se
+    // ensancha después de iniciarse (los anchos y el orden de las columnas, la fuente que termina de cargar): también se mide.
+    // Al decidir se mide como tabla y se vuelve al modo elegido, así que esa medición no cambia el tamaño final ni repite el aviso.
     var medir = typeof ResizeObserver === 'function' ? new ResizeObserver(function (entradas) {
         entradas.forEach(function (e) {
+            if (e.target.tagName === 'TABLE') { if (e.target.isConnected) modo(e.target); return; }
             tables.forEach(function (t) { if (t.isConnected && lugarDe(t) === e.target) modo(t); });
         });
     }) : null;
@@ -141,6 +144,7 @@
         tables.push(table);
         var lugar = lugarDe(table);
         if (medir && lugar) medir.observe(lugar);
+        if (medir) medir.observe(table);
         new MutationObserver(function () {
             if (pending) return;
             pending = true;

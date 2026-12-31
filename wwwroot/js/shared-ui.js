@@ -215,15 +215,23 @@ TheBury.autoDismissToasts = function (delay) {
 
         function medir() {
             var alto = 0;
+            var techo = Infinity;
             main.querySelectorAll('.erp-barra-accion').forEach(function (barra) {
                 if (!vistas.has(barra)) { vistas.add(barra); medidas.observe(barra); }
                 // Una barra dentro de un <dialog> no tapa el contenido de la página.
                 if (barra.closest('dialog') || !barra.getClientRects().length) return;
-                alto = Math.max(alto, barra.getBoundingClientRect().height);
+                var r = barra.getBoundingClientRect();
+                alto = Math.max(alto, r.height);
+                techo = Math.min(techo, r.top);
             });
             // Más el aire de abajo de la barra y un margen para que el campo no quede pegado a ella.
             if (alto) main.style.setProperty('--erp-barra-alto', Math.ceil(alto + 24) + 'px');
             else main.style.removeProperty('--erp-barra-alto');
+            // Una pantalla que muestra la barra y enfoca un campo en el mismo momento (la recepción de una orden) lo enfoca antes
+            // de esta medición: si quedó debajo de la barra, ahora que se conoce su alto se lo trae por encima.
+            var foco = document.activeElement;
+            if (!alto || !foco || foco === main || !main.contains(foco) || foco.closest('.erp-barra-accion')) return;
+            if (foco.getBoundingClientRect().bottom > techo) foco.scrollIntoView({ block: 'nearest' });
         }
 
         medir();

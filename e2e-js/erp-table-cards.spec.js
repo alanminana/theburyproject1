@@ -76,6 +76,18 @@ test('al agrandar el lugar vuelve a ser tabla, y al achicarlo otra vez tarjetas'
     await expect(tabla(page)).toHaveAttribute('data-erp-tarjetas', '');
 });
 
+test('una tabla que se ensancha después de iniciarse (anchos de columna, fuente) pasa a tarjetas si ya no entra', async ({ page }) => {
+    await page.setViewportSize({ width: 683, height: 384 });
+    await page.setContent('<div data-oc-scroll-region style="overflow-x:auto;width:600px"><table data-erp-cards style="white-space:nowrap">'
+        + '<thead><tr><th>Nombre</th><th>Total</th></tr></thead><tbody><tr><td>Ana</td><td>$ 10</td></tr></tbody></table></div>');
+    await page.addStyleTag({ path: path.join(raiz, 'wwwroot/css/erp-table-cards.css') });
+    await page.addScriptTag({ path: path.join(raiz, 'wwwroot/js/erp-table-cards.js') });
+    await expect(tabla(page)).not.toHaveAttribute('data-erp-tarjetas', '');
+    // Como erp-tabla-columnas.js: el ancho de una columna llega después, sin cambiar el lugar ni agregar filas.
+    await page.locator('th').first().evaluate((th) => { th.style.minWidth = '900px'; });
+    await expect(tabla(page)).toHaveAttribute('data-erp-tarjetas', '');
+});
+
 test('una tabla que llega después (búsqueda en vivo) se toma sola', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.setContent('<main id="m"></main>');
@@ -86,4 +98,31 @@ test('una tabla que llega después (búsqueda en vivo) se toma sola', async ({ p
     });
     await expect(tabla(page)).toHaveAttribute('data-erp-tarjetas', '');
     await expect(page.locator('tbody td')).toHaveAttribute('data-label', 'Nombre');
+});
+
+test('un listado con su tarjeta de teléfono usa esa misma tarjeta con zoom de 200 %, no la genérica', async ({ page }) => {
+    await page.setViewportSize({ width: 683, height: 384 });
+    await page.setContent(`<div class="erp-listado__region" style="width:600px;overflow-x:auto">
+<table class="erp-tabla erp-listado__tabla" data-erp-cards style="white-space:nowrap">
+<thead><tr><th data-col="numero">Comprobante</th><th data-col="cliente">Proveedor</th><th data-col="fecha">Emisión</th>
+<th data-col="vence">Vencimiento</th><th data-col="importe">Total</th><th data-col="total">Saldo</th><th data-col="estado">Estado</th>
+<th>Acciones</th></tr></thead>
+<tbody><tr><td data-col="numero">A-3161-00000002</td><td data-col="cliente">Proveedor con un nombre largo S.A.</td>
+<td data-col="fecha"><span class="erp-listado__solo-tarjeta">Emitido el </span>01/06/2027</td><td data-col="vence">01/07/2027</td>
+<td data-col="importe">$ 2.420,00</td><td data-col="total"><span class="erp-listado__total">$ 2.420,00</span></td>
+<td data-col="estado">Pendiente</td><td class="erp-listado__acciones"><button type="button">Pagar</button> <button type="button">Más</button></td></tr></tbody>
+</table></div>`);
+    for (const css of ['erp-table-cards.css', 'erp-listado.css']) await page.addStyleTag({ path: path.join(raiz, 'wwwroot/css', css) });
+    await page.addScriptTag({ path: path.join(raiz, 'wwwroot/js/erp-table-cards.js') });
+    await expect(tabla(page)).toHaveAttribute('data-erp-tarjetas', '');
+    // La del listado: sin encabezado ni rótulos por dato, el estado arriba a la derecha y la fecha con su texto de tarjeta.
+    await expect(page.locator('thead')).toBeHidden();
+    const rotulo = await page.locator('td[data-col="cliente"]').evaluate((td) => getComputedStyle(td, '::before').display);
+    expect(rotulo).toBe('none');
+    const fila = await page.locator('tbody tr').evaluate((tr) => getComputedStyle(tr).display);
+    expect(fila).toBe('grid');
+    await expect(page.getByText('Emitido el')).toBeVisible();
+    const numero = await page.locator('td[data-col="numero"]').boundingBox();
+    const estado = await page.locator('td[data-col="estado"]').boundingBox();
+    expect(Math.abs((numero?.y ?? 0) - (estado?.y ?? 99))).toBeLessThan(12);
 });

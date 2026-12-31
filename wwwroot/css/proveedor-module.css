@@ -96,16 +96,16 @@
         flex: 1;
         min-width: 0;
     }
+}
 
-    /* Tarjeta: el nombre y el CUIT con el estado al lado; debajo, el teléfono. */
-    .proveedores-tabla > tbody > tr > td[data-col="telefono"] {
-        grid-row: 2;
-        grid-column: 1 / -1;
-    }
+/* Tarjeta (teléfono o lugar angosto, erp-listado.css): el nombre y el CUIT con el estado al lado; debajo, el teléfono. */
+.proveedores-tabla:where([data-erp-tarjetas]) > tbody > tr > td[data-col="telefono"] {
+    grid-row: 2;
+    grid-column: 1 / -1;
+}
 
-    .proveedores-tabla [data-col="numero"] {
-        min-width: 0;
-    }
+.proveedores-tabla:where([data-erp-tarjetas]) [data-col="numero"] {
+    min-width: 0;
 }
 
 /* ---------- Ficha ---------------------------------------------------------- */

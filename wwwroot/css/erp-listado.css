@@ -207,6 +207,14 @@
     font-size: var(--erp-fs-apoyo);
 }
 
+/* Con puntero grueso, 44 px como los demás botones chicos (P-38). */
+@media (pointer: coarse) {
+    .erp-legible.erp-listado .erp-listado__herramientas > .btn-erp-sm,
+    .erp-legible.erp-listado .erp-listado__herramientas > .planillas-acciones > .btn-erp-sm {
+        min-height: var(--erp-control-principal, 2.75rem);
+    }
+}
+
 .erp-legible.erp-listado .erp-listado__herramientas > .erp-listado__mas,
 .erp-legible.erp-listado .erp-listado__herramientas > .planillas-acciones > .planillas-acciones__ayuda {
     padding-inline: .4375rem;
@@ -241,13 +249,14 @@
 }
 
 /* Tablet y ventana chica: la fecha pasa debajo del número y deja lugar para las acciones. */
+/* Tableta con la tabla (no con tarjetas): la fecha pasa debajo del número y «Más» va sin la flecha. */
 @media (640px <= width < 1280px) {
-    .erp-listado__tabla :is([data-col="fecha"], [data-col="pago"]),
-    .erp-listado .erp-listado__acciones [popovertarget] .material-symbols-outlined {
+    .erp-listado__tabla:where(:not([data-erp-tarjetas])) :is([data-col="fecha"], [data-col="pago"]),
+    .erp-listado :where(.erp-listado__tabla:not([data-erp-tarjetas])) .erp-listado__acciones [popovertarget] .material-symbols-outlined {
         display: none;
     }
 
-    .erp-listado__solo-tablet {
+    :where(.erp-listado__tabla:not([data-erp-tarjetas])) .erp-listado__solo-tablet {
         display: block;
     }
 
@@ -260,16 +269,8 @@
     }
 }
 
-/* Teléfono: cada fila es una tarjeta sin etiquetas; el lugar y el peso dicen qué es cada dato. */
+/* Teléfono: la búsqueda y las herramientas a todo el ancho. */
 @media (width < 640px) {
-    .erp-listado__solo-tarjeta {
-        display: inline;
-    }
-
-    .erp-listado__solo-tabla {
-        display: none;
-    }
-
     .erp-listado__nueva {
         flex: 1 1 100%;
         order: -1;
@@ -300,95 +301,110 @@
         display: inline;
     }
 
-    /* Con herramientas en el encabezado, de él queda solo esa celda: una franja sobre las tarjetas. */
-    .erp-listado__tabla > thead:has(.erp-listado__th-herramientas) {
-        display: block !important;
-    }
-
-    .erp-listado__tabla > thead:has(.erp-listado__th-herramientas) > tr > th:not(.erp-listado__th-herramientas) {
-        display: none !important;
-    }
-
-    .erp-listado__tabla > thead > tr > th.erp-listado__th-herramientas {
-        flex: 1 1 100%;
-        padding: 0;
-        background: none;
-    }
-
-    .erp-listado__th-herramientas .erp-listado__herramientas,
     .erp-listado__herramientas-vacio {
         justify-content: start;
     }
+}
 
-    .erp-listado__th-herramientas .erp-listado__herramientas > [data-calidad-aviso] {
-        justify-self: start;
-    }
+/* Tarjetas: cada fila es una tarjeta sin etiquetas; el lugar y el peso dicen qué es cada dato. Van en el teléfono y, en una
+   pantalla más ancha, cuando la tabla no entra en su lugar (zoom de 200 %): erp-table-cards.js marca la tabla con
+   data-erp-tarjetas antes de pintarla, así que es la misma tarjeta en los dos casos y no la genérica de erp-table-cards.css.
+   :where() no suma especificidad: los retoques de cada módulo siguen ganando como antes. */
+:where([data-erp-tarjetas]) .erp-listado__solo-tarjeta {
+    display: inline;
+}
 
-    .erp-listado__region {
-        padding: 0 1rem 1rem;
-        border-top: 0;
-    }
+:where([data-erp-tarjetas]) .erp-listado__solo-tabla {
+    display: none;
+}
 
-    .erp-listado__tabla > thead {
-        display: none !important;
-    }
+/* Con herramientas en el encabezado, de él queda solo esa celda: una franja sobre las tarjetas. */
+.erp-listado__tabla:where([data-erp-tarjetas]) > thead:has(.erp-listado__th-herramientas) {
+    display: block !important;
+}
 
-    .erp-listado__tabla > tbody > tr {
-        display: grid !important;
-        grid-template-columns: minmax(min-content, 1fr) auto;
-        align-items: center;
-        gap: .375rem .75rem;
-        padding: 1rem !important;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > thead:has(.erp-listado__th-herramientas) > tr > th:not(.erp-listado__th-herramientas) {
+    display: none !important;
+}
 
-    .erp-listado__tabla > tbody > tr > td {
-        grid-column: 1;
-        padding: 0 !important;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > thead > tr > th.erp-listado__th-herramientas {
+    flex: 1 1 100%;
+    padding: 0;
+    background: none;
+}
 
-    .erp-listado__tabla > tbody > tr > td[data-label]::before {
-        display: none !important;
-    }
+:where([data-erp-tarjetas]) .erp-listado__th-herramientas .erp-listado__herramientas {
+    justify-content: start;
+}
 
-    .erp-listado__tabla > tbody > tr > td:is([data-col="estado"], [data-col="total"]) {
-        grid-column: 2;
-        text-align: end !important;
-    }
+:where([data-erp-tarjetas]) .erp-listado__th-herramientas .erp-listado__herramientas > [data-calidad-aviso] {
+    justify-self: start;
+}
 
-    .erp-listado__tabla > tbody > tr > td:is([data-col="numero"], [data-col="estado"]) {
-        grid-row: 1;
-    }
+.erp-listado__region:where(:has(> [data-erp-tarjetas])) {
+    padding: 0 1rem 1rem;
+    border-top: 0;
+}
 
-    /* Un estado largo baja de línea en lugar de tapar el número. */
-    .erp-listado__tabla [data-col="estado"] .badge-erp {
-        white-space: normal;
-        text-align: center;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > thead {
+    display: none !important;
+}
 
-    .erp-listado__tabla > tbody > tr > td[data-col="cliente"] {
-        grid-row: 2;
-        grid-column: 1 / -1;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr {
+    display: grid !important;
+    grid-template-columns: minmax(min-content, 1fr) auto;
+    align-items: center;
+    gap: .375rem .75rem;
+    padding: 1rem !important;
+}
 
-    .erp-listado__tabla > tbody > tr > td[data-col="total"] {
-        grid-row: 3 / span 2;
-        align-self: end;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td {
+    grid-column: 1;
+    padding: 0 !important;
+}
 
-    .erp-listado__total {
-        font-size: var(--erp-fs-seccion);
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td[data-label]::before {
+    display: none !important;
+}
 
-    .erp-listado__tabla > tbody > tr > td.erp-listado__acciones {
-        grid-column: 1 / -1;
-        width: auto;
-        margin-top: .5rem;
-        padding-top: .75rem !important;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td:is([data-col="estado"], [data-col="total"]) {
+    grid-column: 2;
+    text-align: end !important;
+}
 
-    .erp-listado__acciones > :is(a, button) {
-        flex: 1;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td:is([data-col="numero"], [data-col="estado"]) {
+    grid-row: 1;
+}
+
+/* Un estado largo baja de línea en lugar de tapar el número. */
+.erp-listado__tabla:where([data-erp-tarjetas]) [data-col="estado"] .badge-erp {
+    white-space: normal;
+    text-align: center;
+}
+
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td[data-col="cliente"] {
+    grid-row: 2;
+    grid-column: 1 / -1;
+}
+
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td[data-col="total"] {
+    grid-row: 3 / span 2;
+    align-self: end;
+}
+
+:where([data-erp-tarjetas]) .erp-listado__total {
+    font-size: var(--erp-fs-seccion);
+}
+
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td.erp-listado__acciones {
+    grid-column: 1 / -1;
+    width: auto;
+    margin-top: .5rem;
+    padding-top: .75rem !important;
+}
+
+:where([data-erp-tarjetas]) .erp-listado__acciones > :is(a, button) {
+    flex: 1;
 }
 
 /* Monitor ancho: sobra lugar en la última columna y las herramientas van en un renglón. */

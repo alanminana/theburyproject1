@@ -41,9 +41,24 @@ ${CONFIRMAR}
 <script>document.getElementById('abrir').addEventListener('click', function () { TheBury.confirmAction('¿Borrar el comprobante?', function () {}); });</script>
 </body></html>`;
 
+// Un .sr-only (posición absoluta) muy abajo en el contenido que se desplaza: el documento no tiene que crecer por él. Si crece,
+// ir a un campo desde un enlace (el resumen de errores) desplaza la página entera y se va el encabezado (QA t01, P1).
+const PAGINA_SR = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+${['palette.css', 'theme-ml.css', 'tailwind.css', 'layout.css'].map((c) => `<link rel="stylesheet" href="/css/${c}">`).join('')}</head>
+<body style="margin:0;height:100dvh;display:flex;flex-direction:column">
+<header style="height:64px;flex:none">Encabezado</header>
+<main id="main-content" tabindex="-1" style="flex:1;overflow-y:auto;padding:1rem">
+  <a id="ir" href="#campo">Ir al importe</a>
+  <div style="height:2400px"></div>
+  <p class="sr-only" role="status">3 facturas</p>
+  <label for="campo">Importe</label><input id="campo">
+</main></body></html>`;
+
 test.beforeEach(async ({ page }) => {
     await page.route(`${ORIGIN}/**`, (route) => {
         const url = new URL(route.request().url());
+        if (url.pathname === '/sr') return route.fulfill({ contentType: 'text/html; charset=utf-8', body: PAGINA_SR });
         if (url.pathname.startsWith('/css/')) return route.fulfill({ contentType: 'text/css', body: leer(`wwwroot${url.pathname}`) });
         if (url.pathname.startsWith('/js/')) return route.fulfill({ contentType: 'text/javascript', body: leer(`wwwroot${url.pathname}`) });
         return route.fulfill({ contentType: 'text/html; charset=utf-8', body: PAGINA });
@@ -146,4 +161,36 @@ test('el filtro elegido lleva una marca además del color', async ({ page }) => 
     expect(marca).toContain('✓');
     const otro = await page.locator('.erp-filtros-rapidos a:not([aria-current])').evaluate((el) => getComputedStyle(el, '::before').content);
     expect(otro).toBe('none');
+});
+
+test('lo que solo leen los lectores de pantalla, abajo en el contenido, no agranda la página: ir a un campo no se lleva el encabezado', async ({ page }) => {
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto(`${ORIGIN}/sr`);
+    expect(await page.evaluate(() => document.scrollingElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+    await page.locator('#ir').click();
+    await expect(page.locator('#campo')).toBeInViewport();
+    expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
+    expect(await page.locator('header').evaluate((h) => h.getBoundingClientRect().top)).toBe(0);
+});
+
+test('la barra que aparece junto con el foco (recepción de una orden) no deja el campo tapado', async ({ page }) => {
+    await abrir(page, 683, 384);
+    const barra = page.locator('.erp-barra-accion');
+    // Más alta que los 6rem que se reservan mientras no se midió (la de la recepción mide de 141 a 235 px).
+    await barra.evaluate((b) => { b.style.display = 'none'; b.style.minHeight = '180px'; });
+    // Un campo del medio, por encima de los 6rem del borde inferior (el navegador no lo mueve al enfocarlo) pero donde va a
+    // estar la barra: como en la recepción a 683×384, queda tapado si nadie lo trae por encima.
+    await page.locator('#main-content').evaluate((m) => {
+        const c = document.getElementById('c6');
+        m.scrollTop += c.getBoundingClientRect().bottom - m.getBoundingClientRect().bottom + 110;
+    });
+    await page.evaluate(() => {
+        document.querySelector('.erp-barra-accion').style.display = '';
+        document.getElementById('c6').focus();
+    });
+    await expect.poll(async () => {
+        const campo = await page.locator('#c6').boundingBox();
+        const b = await barra.boundingBox();
+        return campo && b ? b.y - (campo.y + campo.height) : -1;
+    }).toBeGreaterThanOrEqual(0);
 });

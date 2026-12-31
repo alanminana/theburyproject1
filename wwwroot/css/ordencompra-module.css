@@ -67,13 +67,13 @@
 /* La acción con texto es larga («Marcar como confirmada»): hasta 1536 px (barra lateral abierta) la fecha de emisión pasa
    debajo del número y la entrega debajo del estado, como hace erp-listado con la fecha entre 640 y 1280 px. */
 @media (640px <= width < 1536px) {
-    .oc-listado .erp-listado__tabla :is([data-col="fecha"], [data-col="entrega"]),
-    .oc-listado .erp-listado__acciones [popovertarget] .material-symbols-outlined {
+    .oc-listado .erp-listado__tabla:where(:not([data-erp-tarjetas])) :is([data-col="fecha"], [data-col="entrega"]),
+    .oc-listado :where(.erp-listado__tabla:not([data-erp-tarjetas])) .erp-listado__acciones [popovertarget] .material-symbols-outlined {
         display: none;
     }
 
-    .oc-listado [data-col="numero"] .erp-listado__solo-tablet,
-    .oc-listado__entrega-junto {
+    .oc-listado :where(.erp-listado__tabla:not([data-erp-tarjetas])) [data-col="numero"] .erp-listado__solo-tablet,
+    :where(.erp-listado__tabla:not([data-erp-tarjetas])) .oc-listado__entrega-junto {
         display: block;
     }
 
@@ -84,11 +84,11 @@
 
 /* Tableta: la acción y «Más» van una debajo de la otra, con el mismo ancho; el texto largo usa dos renglones. */
 @media (640px <= width < 1280px) {
-    .oc-listado .erp-listado__tabla .erp-listado__acciones {
+    .oc-listado .erp-listado__tabla:where(:not([data-erp-tarjetas])) .erp-listado__acciones {
         white-space: normal;
     }
 
-    .oc-listado .erp-listado__acciones :is(.btn-erp-secondary, .btn-erp-ghost) {
+    .oc-listado :where(.erp-listado__tabla:not([data-erp-tarjetas])) .erp-listado__acciones :is(.btn-erp-secondary, .btn-erp-ghost) {
         width: 9.5rem;
         margin-block: .1875rem;
         line-height: 1.25;
@@ -97,20 +97,18 @@
     }
 }
 
-/* Teléfono: la acción ocupa el resto del pie de la tarjeta (aunque esté dentro de su formulario) y «Más» solo su ancho;
-   en una pantalla más angosta el texto largo baja de renglón en lugar de salirse del botón. */
-@media (width < 640px) {
-    .oc-listado .erp-listado__acciones > :is(a, button):not([popovertarget]),
-    .oc-listado .erp-listado__acciones > form > button {
-        flex: 1 1 auto;
-        min-width: 0;
-        line-height: 1.25;
-        white-space: normal;
-    }
+/* Tarjeta (teléfono o lugar angosto, erp-listado.css): la acción ocupa el resto del pie de la tarjeta (aunque esté dentro de
+   su formulario) y «Más» solo su ancho; en una tarjeta angosta el texto largo baja de renglón en lugar de salirse del botón. */
+.oc-listado :where([data-erp-tarjetas]) .erp-listado__acciones > :is(a, button):not([popovertarget]),
+.oc-listado :where([data-erp-tarjetas]) .erp-listado__acciones > form > button {
+    flex: 1 1 auto;
+    min-width: 0;
+    line-height: 1.25;
+    white-space: normal;
+}
 
-    .oc-listado .erp-listado__acciones > [popovertarget] {
-        flex: 0 0 auto;
-    }
+.oc-listado :where([data-erp-tarjetas]) .erp-listado__acciones > [popovertarget] {
+    flex: 0 0 auto;
 }
 
 /* ---------- Ficha de la orden -------------------------------------------- */

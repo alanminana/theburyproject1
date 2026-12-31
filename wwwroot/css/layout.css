@@ -42,6 +42,11 @@ body.app-layout {
    pestañas y el contenido no se corren de lugar (antes solo en las pantallas con .erp-legible). */
 #main-content {
     scrollbar-gutter: stable;
+    /* Es el contenedor de lo posicionado en absoluto que no tiene otro (.sr-only, avisos para lectores de pantalla). Si no,
+       ese elemento se ubica contra la ventana: el documento crece y, al ir a un campo desde un enlace o con el foco, se desplaza
+       la página entera y se va el encabezado (QA de Proveedores, 2026-12-31). Lo que se ubica con coordenadas de la ventana
+       usa position: fixed, que esto no cambia. */
+    position: relative;
 }
 
 /* ─────────────────────────────────────────────
@@ -402,7 +407,7 @@ body.app-layout {
 #sidebar a:focus-visible,
 :where(#erp-columna) > header button:focus-visible,
 :where(#erp-columna) > header a:focus-visible {
-    outline: 2px solid var(--layout-focus);
+    outline: var(--erp-foco-ancho, 3px) solid var(--layout-focus);
     outline-offset: 2px;
     border-radius: 0.5rem;
 }
@@ -712,7 +717,7 @@ body.app-layout {
 }
 .cot-enc__chip:hover,
 .cot-enc[open] > .cot-enc__chip { background-color: var(--pal-neutral-875); border-color: var(--pal-neutral-700); }
-.cot-enc__chip:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+.cot-enc__chip:focus-visible { outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent)); outline-offset: 2px; }
 .cot-enc__icono { font-size: 1.125rem; color: var(--pal-neutral-300); }
 .cot-enc__serie { display: none; align-items: baseline; gap: 0.35rem; }
 .cot-enc__serie + .cot-enc__serie { padding-inline-start: 0.6rem; border-inline-start: 1px solid var(--pal-neutral-700); }
@@ -805,5 +810,5 @@ body.app-layout {
 .cot-enc__nota { margin: 0.25rem 0 0; color: var(--pal-neutral-400); font-size: 0.75rem; line-height: 1.4; }
 .cot-enc__enlace { display: inline-flex; align-items: center; min-height: 2.25rem; margin-top: 0.25rem; color: var(--pal-info-300); font-weight: 600; text-decoration: none; }
 .cot-enc__enlace:hover { text-decoration: underline; }
-.cot-enc__enlace:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; border-radius: 0.25rem; }
+.cot-enc__enlace:focus-visible { outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent)); outline-offset: 2px; border-radius: 0.25rem; }
 @media print { .cot-enc { display: none; } }

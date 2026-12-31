@@ -76,13 +76,22 @@
 
     @if (!ViewData.ModelState.IsValid)
     {
-        @* P-47: el resumen común (Shared/_ErroresFormulario). Los campos que están en la página llevan un enlace; el proveedor fijo
-           (la orden nace desde su ficha) no tiene selector y va sin enlace. *@
-        var conEnlace = new HashSet<string> { "ProveedorId", "FechaEmision", "FechaEntregaEstimada", "Observaciones" };
-        if (nombreFijo != null) conEnlace.Remove("ProveedorId");
+        @* P-47: el resumen común (Shared/_ErroresFormulario). Cada error dice de qué campo es («Proveedor: …», porque el mensaje
+           del enlace de datos no lo nombra) y lleva un enlace al campo; el proveedor fijo (la orden nace desde su ficha) no tiene
+           selector y va sin enlace ni nombre. *@
+        var etiquetas = new Dictionary<string, string>
+        {
+            ["ProveedorId"] = "Proveedor",
+            ["FechaEmision"] = "Fecha de emisión",
+            ["FechaEntregaEstimada"] = "Entrega estimada",
+            ["Observaciones"] = "Observaciones"
+        };
+        if (nombreFijo != null) etiquetas.Remove("ProveedorId");
         var errores = ViewData.ModelState
             .SelectMany(entrada => entrada.Value!.Errors.Select(error =>
-                new ErrorFormulario(conEnlace.Contains(entrada.Key) ? entrada.Key : null, error.ErrorMessage)))
+                etiquetas.TryGetValue(entrada.Key, out var etiqueta)
+                    ? new ErrorFormulario(entrada.Key, $"{etiqueta}: {error.ErrorMessage}")
+                    : new ErrorFormulario(null, error.ErrorMessage)))
             .ToList();
         <partial name="_ErroresFormulario" model="@(new ErroresFormularioVista("banner-errores", errores))" />
     }
