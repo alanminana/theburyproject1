@@ -336,6 +336,15 @@
     white-space: nowrap;
 }
 
+/* Los botones de la fila, alineados entre sí (uno con ícono no sube) y con aire entre ellos, como en Clientes. */
+.erp-listado__tabla .erp-listado__acciones > :is(a, button) {
+    vertical-align: middle;
+}
+
+.erp-listado__tabla .erp-listado__acciones > * + * {
+    margin-inline-start: .375rem;
+}
+
 .erp-listado__paginas {
     display: flex;
     flex-wrap: wrap;

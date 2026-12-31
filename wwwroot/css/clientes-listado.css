@@ -82,14 +82,6 @@
     margin-top: .25rem;
 }
 
-.clientes-tabla .erp-listado__acciones > :is(a, button) {
-    vertical-align: middle;
-}
-
-.clientes-tabla .erp-listado__acciones > * + * {
-    margin-left: .375rem;
-}
-
 .clientes-vacio__icono {
     font-size: 2.5rem;
     color: var(--erp-fg-2);
