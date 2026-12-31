@@ -117,6 +117,23 @@ contenido: ninguna se centra con un tope propio mientras la barra ocupa todo el 
   pastillas y encabezados), contraste 7:1, controles de 40 px (44 los principales), sin mayúsculas sostenidas.
 - Pantallas que comparten solapas: mismo ancho y mismo inicio del contenido en todas. Al cambiar de solapa no se mueve la barra, el título
   ni el primer bloque. Lo que limita el ancho se pone en los campos, no en la sección; el texto explicativo va adentro del primer bloque.
+- **Formato de tabla: el del listado de Clientes** (pedido del propietario, 2026-12-31; lo siguen Clientes y Proveedores). Las piezas están en
+  `erp-listado.css` (catálogo, «Listado con búsqueda en vivo»):
+  - **listado:**
+    - las pestañas del módulo, dentro de la tarjeta (`erp-listado__cabeza`);
+    - un renglón con la búsqueda (lupa adentro y sin «Buscar»), «Más filtros» y la acción principal;
+    - el conteo siempre a la vista («1–25 de 148 proveedores activos»), con un botón que quita cada filtro aplicado;
+    - los filtros rápidos solo cuando son colas de trabajo con su cantidad (estado de órdenes y comprobantes); activos o inactivos van en «Más filtros»;
+    - el encabezado que ordena, solo donde el servidor ordena;
+    - las herramientas del listado en el encabezado de la última columna;
+  - **tabla de una ficha, un detalle o un informe:** la misma tabla, de borde a borde en su sección (`.erp-seccion > .erp-listado__region`);
+  - **toda tabla:**
+    - `caption`;
+    - la primera columna en negrita, con el enlace que abre el registro desde toda la fila. Si la fila tiene campos, en negrita sin enlace;
+    - un dato secundario debajo;
+    - los botones a la derecha, alineados y separados;
+    - en el teléfono, la tarjeta del listado, con rótulos en línea solo donde un dato sería ambiguo;
+    - el `th` de acciones con `data-card="actions"`.
 
 ## 7. Mobile
 
