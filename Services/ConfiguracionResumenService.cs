@@ -1,4 +1,3 @@
-using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.CalidadDatos;
 using TheBuryProject.Services.Documentos;
 using TheBuryProject.Services.Interfaces;
@@ -56,10 +55,10 @@ namespace TheBuryProject.Services
                 sinPrecio = (await _servicios.ListarAsync()).Count(s => s.Activo && s.Precio == 0m);
 
             int? pendientes = null;
-            if (pedido.CalidadDatos)
+            if (pedido.CalidadDatos.Count > 0)
             {
                 pendientes = 0;
-                foreach (var entidad in Enum.GetValues<EntidadMaestra>())
+                foreach (var entidad in pedido.CalidadDatos)
                     pendientes += await _calidad.ContarAbiertosAsync(entidad, cancellationToken);
             }
 

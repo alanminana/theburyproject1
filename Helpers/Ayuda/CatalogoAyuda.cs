@@ -93,6 +93,8 @@ namespace TheBuryProject.Helpers.Ayuda
     /// <param name="Recorrido">Recorrido principal de la guía.</param>
     /// <param name="OtrosRecorridos">Los de las demás tareas de la guía, uno por tarea (cada función del manual tiene el suyo). La guía ofrece
     /// un botón por recorrido. Un recorrido pertenece a una sola guía.</param>
+    /// <param name="Condicion">Además de los permisos, cuándo se ofrece: para una pantalla a la que el usuario llega según lo que puede ver
+    /// (Inicio de Configuración, solo con secciones de dos grupos o más).</param>
     public sealed record GuiaAyuda(
         string Clave,
         string Modulo,
@@ -105,7 +107,8 @@ namespace TheBuryProject.Helpers.Ayuda
         string? Recorrido,
         IReadOnlyList<CapturaAyuda> Capturas,
         IReadOnlyList<string> Fuentes,
-        IReadOnlyList<string>? OtrosRecorridos = null)
+        IReadOnlyList<string>? OtrosRecorridos = null,
+        Func<ClaimsPrincipal, bool>? Condicion = null)
     {
         /// <summary>El recorrido principal y los demás, en ese orden.</summary>
         public IReadOnlyList<string> TodosLosRecorridos =>
@@ -426,13 +429,14 @@ namespace TheBuryProject.Helpers.Ayuda
             Recorridos.FirstOrDefault(r => string.Equals(r.Clave, clave, StringComparison.OrdinalIgnoreCase));
 
         /// <summary>
-        /// true si el usuario tiene alguno de los permisos de la guía (SuperAdmin ve todas). Una guía sin permisos (las de
-        /// <see cref="ModuloGeneral"/>) la ve cualquier usuario con sesión.
+        /// true si el usuario tiene alguno de los permisos de la guía (SuperAdmin ve todas) y cumple su condición, si la tiene. Una guía sin
+        /// permisos (las de <see cref="ModuloGeneral"/>) la ve cualquier usuario con sesión.
         /// </summary>
         public static bool PuedeVer(ClaimsPrincipal user, GuiaAyuda guia) =>
-            guia.Permisos.Count == 0
+            (guia.Permisos.Count == 0
                 ? user.Identity?.IsAuthenticated == true
-                : user.TieneCualquierPermiso(guia.Permisos.Select(p => (p.Modulo, p.Accion)).ToArray());
+                : user.TieneCualquierPermiso(guia.Permisos.Select(p => (p.Modulo, p.Accion)).ToArray()))
+            && (guia.Condicion?.Invoke(user) ?? true);
 
         public static IReadOnlyList<GuiaAyuda> GuiasVisibles(ClaimsPrincipal user) =>
             Guias.Where(g => PuedeVer(user, g)).ToList();

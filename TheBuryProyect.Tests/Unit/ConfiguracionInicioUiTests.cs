@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using TheBuryProject.Helpers;
+using TheBuryProject.Helpers.Ayuda;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services.Interfaces;
@@ -35,10 +36,31 @@ public class ConfiguracionInicioUiTests
     [Fact]
     public void Pedido_SoloConsultaLoQueElUsuarioVe()
     {
-        Assert.Equal(new ResumenConfiguracionPedido(true, true, true, true), ConfiguracionInicioUi.Pedido(SuperAdmin));
+        var todo = ConfiguracionInicioUi.Pedido(SuperAdmin);
+        Assert.Equal((true, true, true), (todo.CreditoPersonal, todo.Dolar, todo.Servicios));
+        Assert.Equal(CalidadDatosUi.Entidades, todo.CalidadDatos);
         // Documentos y dólar: ni el crédito, ni los envíos, ni Calidad de datos.
-        Assert.Equal(new ResumenConfiguracionPedido(false, true, false, false),
-            ConfiguracionInicioUi.Pedido(Con("moneda.view", "documentos.managerules")));
+        var pocos = ConfiguracionInicioUi.Pedido(Con("moneda.view", "documentos.managerules"));
+        Assert.Equal((false, true, false), (pocos.CreditoPersonal, pocos.Dolar, pocos.Servicios));
+        Assert.Empty(pocos.CalidadDatos);
+    }
+
+    // Calidad de datos cuenta solo los maestros que la pantalla le muestra al usuario (cada pestaña pide además ver ese maestro).
+    [Fact]
+    public void Pedido_CalidadDatos_SoloLosMaestrosQueElUsuarioVe()
+    {
+        var pedido = ConfiguracionInicioUi.Pedido(Con("calidaddatos.view", "clientes.view"));
+        Assert.Equal([EntidadMaestra.Cliente], pedido.CalidadDatos);
+    }
+
+    // Con secciones de un solo grupo la entrada lleva directo a ellas: no se ofrece la guía de una pantalla que no ve.
+    [Fact]
+    public void GuiaDeInicio_SoloParaQuienLlegaAInicio()
+    {
+        var guia = CatalogoAyuda.Guia("configuracion-inicio")!;
+        Assert.True(CatalogoAyuda.PuedeVer(SuperAdmin, guia));
+        Assert.True(CatalogoAyuda.PuedeVer(Con("moneda.view", "documentos.managerules"), guia));
+        Assert.False(CatalogoAyuda.PuedeVer(Con("moneda.view"), guia));
     }
 
     [Fact]

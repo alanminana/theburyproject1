@@ -607,7 +607,9 @@ namespace TheBuryProject.Helpers.Ayuda
                 [ConfigVer, MonedaVer, MoraConfigurar, Puntajes, DocPlantillas, DocReglas, DocTipos, CalidadVer], [Inicio],
                 "~/Views/Ayuda/Guias/Configuracion/_Inicio.cshtml", "configuracion-inicio", [],
                 ["Views/Configuracion/Index.cshtml", "Controllers/ConfiguracionController.cs", "Helpers/ConfiguracionInicioUi.cs",
-                 "Helpers/NavegacionConfiguracion.cs"]),
+                 "Helpers/NavegacionConfiguracion.cs"],
+                // Con secciones de un solo grupo la entrada lleva directo a ellas: Inicio no se ve y su recorrido no tendría dónde seguir.
+                Condicion: NavegacionConfiguracion.LlevaAInicio),
             new("configuracion-medios-pago", Clave, "Cargar los medios de pago, las tarjetas y las cuotas",
                 "Elegir qué medios se ofrecen en las ventas y, en las tarjetas, en cuántas cuotas y con qué recargo o descuento.",
                 ["medios de pago", "tarjeta", "tarjeta de credito", "tarjeta de debito", "cuotas", "recargo", "descuento", "efectivo",

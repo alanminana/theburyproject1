@@ -18,7 +18,8 @@ public static class ConfiguracionInicioUi
             CreditoPersonal: visibles.Contains(NavegacionConfiguracion.Credito),
             Dolar: visibles.Contains(NavegacionConfiguracion.DolarHoy),
             Servicios: visibles.Contains(NavegacionConfiguracion.Servicios),
-            CalidadDatos: visibles.Contains(NavegacionConfiguracion.CalidadDatos));
+            // Solo los maestros que la pantalla le muestra: el número coincide con el de Calidad de datos.
+            CalidadDatos: visibles.Contains(NavegacionConfiguracion.CalidadDatos) ? CalidadDatosUi.Visibles(user) : []);
     }
 
     public static ConfiguracionInicioViewModel Armar(ClaimsPrincipal user, ResumenConfiguracion resumen)

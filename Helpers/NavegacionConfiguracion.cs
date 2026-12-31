@@ -100,6 +100,9 @@ public static class NavegacionConfiguracion
         };
     }
 
+    /// <summary>true si la entrada lleva a Inicio (el usuario ve secciones de dos grupos o más).</summary>
+    public static bool LlevaAInicio(ClaimsPrincipal user) => Entrada(user) == DestinoInicio;
+
     /// <summary>Los grupos con las secciones que el usuario puede abrir, para la página de inicio. Sin grupos vacíos.</summary>
     public static IReadOnlyList<(string Clave, string Titulo, string Icono, IReadOnlyList<PestanaVisible> Secciones)> Mapa(ClaimsPrincipal user) =>
         Grupos.Where(g => g.Clave != "inicio")

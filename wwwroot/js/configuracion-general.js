@@ -168,7 +168,8 @@
     // ── Ventanas: Esc no descarta lo escrito sin avisar ──
     // «Cancelar» es una elección; Esc puede ser un descuido. Con algo escrito (o con lo que devolvió el servidor rechazado), Esc
     // pregunta con la confirmación común antes de cerrar (Modern Web Guidance, dialog: interceptar «cancel»). Una segunda Esc
-    // seguida el navegador puede cerrarla igual: solo se usa para avisar.
+    // seguida el navegador puede cerrarla igual (el evento llega sin poder cancelarse): ahí no se pregunta, para no dejar una
+    // confirmación sobre una ventana que ya se cerró.
     function valoresDe(dialogo) {
         return $$('input, select, textarea', dialogo)
             .filter(function (c) { return c.type !== 'hidden' && !c.disabled; })
@@ -184,7 +185,7 @@
         if (dialogo.open) registrar();
         dialogo.addEventListener('close', function () { conRechazo = false; });
         dialogo.addEventListener('cancel', function (e) {
-            if (!window.TheBury || typeof TheBury.confirmAction !== 'function') return;
+            if (!e.cancelable || !window.TheBury || typeof TheBury.confirmAction !== 'function') return;
             if (!conRechazo && (alAbrir === null || valoresDe(dialogo) === alAbrir)) return;
             e.preventDefault();
             TheBury.confirmAction('Lo que escribiste en esta ventana todavía no se guardó. Si la cerrás, se pierde.', function () {
