@@ -194,6 +194,19 @@ namespace TheBuryProject.Helpers.Ayuda
                 ],
                 PermisosTarea: [ConfigEditar],
                 Requisito: new("unas cuotas cargadas en un medio de pago", "configuracion-agregar-cuotas")),
+            new("configuracion-editar-cuotas-juntas", "Cambiar todas las cuotas de una tarjeta juntas", Introduccion, MediosPago, [ConfigVer], VistasMedios,
+                [
+                    ElegirMedio,
+                    AbrirGrupo,
+                    new(Ancla("medios-editar-cuotas"), "Editar cuotas",
+                        "Tocá «Editar cuotas»: se abre una ventana con todas las cuotas de esa tarjeta, una por fila.", AccionPaso.Tocar),
+                    new(Ancla("medios-cuotas-filas"), "Cada cuota",
+                        "En cada fila elegí en «¿Qué se cobra?» «Nada», «Recargo» o «Descuento», y escribí el «Porcentaje».", AccionPaso.Completar),
+                    new(Ancla("medios-cuotas-pie"), "Guardar",
+                        "Tocá «Guardar»: se guardan todas juntas, o ninguna si una tiene un error. El recorrido termina acá: guardás vos.")
+                ],
+                PermisosTarea: [ConfigEditar],
+                Requisito: new("unas cuotas cargadas en un medio de pago", "configuracion-agregar-cuotas")),
             new("configuracion-quitar-cuotas", "Quitar unas cuotas", Introduccion, MediosPago, [ConfigVer], VistasMedios,
                 [
                     ElegirMedio,
@@ -619,7 +632,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 ["Views/ConfiguracionPago/MediosPago_tw.cshtml", "Views/ConfiguracionPago/_MediosDialogos.cshtml",
                  "Views/ConfiguracionPago/_MediosPlanes.cshtml", "Views/ConfiguracionPago/_MediosQuitados.cshtml", "Helpers/MediosPagoUi.cs",
                  "wwwroot/js/configuracion-pagos.js", "Controllers/ConfiguracionPagoController.cs"],
-                OtrosRecorridos: ["configuracion-agregar-tarjeta", "configuracion-editar-cuotas", "configuracion-quitar-cuotas",
+                OtrosRecorridos: ["configuracion-agregar-tarjeta", "configuracion-editar-cuotas", "configuracion-editar-cuotas-juntas", "configuracion-quitar-cuotas",
                     "configuracion-editar-tarjeta", "configuracion-quitar-tarjeta", "configuracion-volver-a-usar", "configuracion-agregar-medio",
                     "configuracion-editar-medio", "configuracion-eliminar-medio"]),
             new("configuracion-envios-armados", Clave, "Fijar los precios de envíos y armados",

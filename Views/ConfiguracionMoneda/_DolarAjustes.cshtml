@@ -7,6 +7,13 @@
     var errorConfiguracion = Model.FormularioConErrores == ConfiguracionMonedaViewModel.FormularioConfiguracion;
     var errorVuelto = Model.FormularioConErrores == ConfiguracionMonedaViewModel.FormularioVuelto;
     string Oracion(string texto) => char.ToUpper(texto[0]) + texto[1..];
+    // Guardar con otra fuente pide confirmar qué cambia (dolar-configuracion.js pasa este texto al data-confirm del formulario).
+    // El estado del dólar elige el último valor automático de la fuente configurada (DolarCotizacionService.ObtenerEstadoAsync), y
+    // la tarea programada consulta la nueva fuente en su próxima revisión. Un valor cargado a mano vigente sigue primero.
+    string? ConfirmarFuente(FuenteCotizacionDolar fuente) => fuente == c.FuenteAutomatica ? null :
+        $"La fuente del dólar pasa de {DolarHoyUi.Fuente(c.FuenteAutomatica)} a {DolarHoyUi.Fuente(fuente)}. Desde que guardes, el sistema " +
+        $"usa el último valor que informó {DolarHoyUi.Fuente(fuente)} y la consulta en los próximos minutos. Si hay un valor cargado a mano " +
+        "vigente, se sigue usando ese.";
 }
 
 <section class="erp-seccion" aria-labelledby="config-titulo" data-ayuda-ancla="moneda-automatica">
@@ -73,7 +80,8 @@
 @if (puedeConfigurar)
 {
     <dialog id="dolar-automatica" class="erp-dialogo erp-legible" aria-labelledby="dolar-automatica-titulo" @(errorConfiguracion ? "data-dialogo-al-cargar" : null)>
-        <form asp-action="GuardarConfiguracion" method="post" data-prevent-double-submit data-moneda-config>
+        <form asp-action="GuardarConfiguracion" method="post" data-prevent-double-submit data-moneda-config
+              data-confirm-title="Cambiar la fuente del dólar" data-confirm-label="Cambiar la fuente" data-confirm-tone="primary">
             <h2 id="dolar-automatica-titulo" class="erp-dialogo__titulo">Actualización automática</h2>
             <div class="erp-dialogo__cuerpo">
                 @if (errorConfiguracion)
@@ -94,9 +102,10 @@
                     </div>
                     <div class="erp-campo">
                         <label asp-for="Config.FuenteAutomatica"></label>
-                        <select asp-for="Config.FuenteAutomatica" class="select-erp" aria-describedby="config-fuente-ayuda">
-                            <option value="@FuenteCotizacionDolar.DolarApi">DolarApi (principal)</option>
-                            <option value="@FuenteCotizacionDolar.Bluelytics">Bluelytics (alternativa)</option>
+                        <select asp-for="Config.FuenteAutomatica" class="select-erp" aria-describedby="config-fuente-ayuda"
+                                data-fuente-guardada="@c.FuenteAutomatica">
+                            <option value="@FuenteCotizacionDolar.DolarApi" data-confirmar-fuente="@ConfirmarFuente(FuenteCotizacionDolar.DolarApi)">DolarApi (principal)</option>
+                            <option value="@FuenteCotizacionDolar.Bluelytics" data-confirmar-fuente="@ConfirmarFuente(FuenteCotizacionDolar.Bluelytics)">Bluelytics (alternativa)</option>
                         </select>
                         <p class="erp-campo__ayuda" id="config-fuente-ayuda">El sistema nunca la cambia por su cuenta.</p>
                         <span asp-validation-for="Config.FuenteAutomatica" class="erp-campo__error"></span>

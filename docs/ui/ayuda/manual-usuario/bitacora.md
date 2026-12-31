@@ -2,7 +2,7 @@
 
 Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [`cobertura.md`](cobertura.md). Problemas de la interfaz: [`usabilidad.md`](usabilidad.md). Plan: `propuesta.md`.
 
-**Última actualización:** 2026-12-29.
+**Última actualización:** 2026-12-31.
 
 ## Checklist del requerimiento
 
@@ -357,6 +357,20 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 - **Adaptadas.** La guía y los recorridos del contrato ya no tocan pestañas: el editor muestra «Nombre y vigencia», «Datos del vendedor», «Texto del contrato» y «Texto del pagaré» a la vista. La plantilla en uso empieza por «Nombre y vigencia». Documentos ya no tiene «Más»: las tareas de Tipos y de Datos de la empresa nombran el camino nuevo. «Precios en dólares por producto» cita el aviso nuevo de los precios en pesos.
 - **Resultado.** `configuracion-inicio`, `configuracion-doc-empresa`, `configuracion-contrato-plantilla`, `configuracion-contrato-credito` y `configuracion-contrato-editar` llegan al final a 1366 y a 390. Falta la corrida sin datos de Inicio y de los dos del editor (lista de tareas: 269 de 301).
 - **Pruebas.** Las clases de Ayuda (100 correctas, 2 omitidas); `AyudaCatalogoTests` pidió que la pantalla de inicio de un recorrido se abra sin parámetros obligatorios (el token de cancelación de `Configuracion/Index` pasó a tener valor por defecto).
+
+## 2026-12-31 — Configuración: cuotas de una tarjeta juntas, un nombre por operación del dólar y altas que guardan solo lo suyo
+
+- **Qué se pidió.** Adaptar la ayuda a la PR-2 de la reevaluación de Configuración (tandas T4 y T5): `/manual-usuario actualizar configuracion`.
+- **Cómo se hizo.** Rama `task/ux-configuracion-3`. QA sobre un clon de la base sintética en una previsualización temporal; los datos que faltaban (una tarjeta con cuotas, precios en dólares, un dólar a mano y los tipos de documento de contrato y pagaré) se cargaron solo en ese clon.
+- **Recorrido nuevo.** «Cambiar todas las cuotas de una tarjeta juntas» (`configuracion-editar-cuotas-juntas`): elegir el medio, abrir la tarjeta, «Editar cuotas», cada fila y «Guardar». Va en «Otros recorridos» de la guía de Medios de pago.
+- **Adaptadas.**
+  - Dólar: el botón final de la vista previa repite el que la abrió («Pasar los precios a dólares», «Volver a precios en pesos», «Actualizar los precios al dólar de hoy»). El chip del encabezado suma «Cargar a mano».
+  - Crédito personal: «Agregar el plan» y «Agregar el perfil» guardan solo lo suyo; una nota explica «Guardar los cambios primero» y «Descartarlos».
+  - Prefijos: una nota para el contrato y el pagaré, que numera el tipo de documento cuando existe.
+  - Recálculo de puntajes: «Aplicar» se habilita después de «Ver qué cambiaría».
+- **Resultado.** Llegan al final a 1366 y a 390 los cinco recorridos de Medios (con el nuevo), los cuatro de conversión del dólar y de carga a mano, Agregar un plan y Agregar un perfil, Recalcular puntajes y Prefijos. Lista de tareas: 270 de 302.
+- **Lo que se vio de paso.** El runner toca un medio por el nombre que da el texto («como «Tarjeta de crédito»»); sin ese medio toca el centro de la lista, que a 390, con tres medios en dos columnas, cae en un hueco. No es de la pantalla: con el medio cargado los recorridos llegan al final.
+- **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests` y las de Moneda y conversión: 351 correctas, 14 omitidas.
 
 ## 2026-12-31 — Proveedores, después de las tandas 0 y 1 del rediseño
 

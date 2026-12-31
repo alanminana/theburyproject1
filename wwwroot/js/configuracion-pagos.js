@@ -54,14 +54,19 @@
         return (plan.querySelector('[data-medios-sentido]:checked') || {}).value;
     }
 
+    // El tope del porcentaje según lo que se cobra: un descuento no llega a 100 %. Lo comparten el plan y «Editar cuotas».
+    function limitar(campo, descuento) {
+        campo.max = descuento ? '99.9999' : '999.9999';
+        campo.dataset.msgMaximo = descuento ? 'El descuento tiene que ser menor que 100 %.' : 'No puede superar 999,9999 %.';
+    }
+
     // Se copia el texto tal como está escrito: acá no se calcula nada.
     function escribirAjuste() {
         var elegido = sentido();
         var sinAjuste = elegido === 'ninguno';
         plan.querySelector('[data-medios-porcentaje]').hidden = sinAjuste;
         porcentaje.disabled = sinAjuste;
-        porcentaje.max = elegido === 'descuento' ? '99.9999' : '999.9999';
-        porcentaje.dataset.msgMaximo = elegido === 'descuento' ? 'El descuento tiene que ser menor que 100 %.' : 'No puede superar 999,9999 %.';
+        limitar(porcentaje, elegido === 'descuento');
         plan.querySelector('[data-medios-ajuste]').value = sinAjuste ? '0' : (elegido === 'descuento' ? '-' : '') + porcentaje.value;
     }
 
@@ -172,6 +177,78 @@
         if (e.target.matches('[data-medios-activo]')) confirmarDesactivar(e.target.form);
     });
 
+    // ── Editar cuotas: todas las de un renglón en una ventana ──
+    // Viaja qué se cobra y el porcentaje sin signo: el signo lo pone el servidor. La ventana llega escrita con lo guardado y cada
+    // apertura vuelve a eso; si el servidor la rechazó, vuelve abierta con lo escrito y el foco en la cuota que hay que corregir.
+    var anunciador = document.querySelector('[data-cfg-anunciador]');
+
+    // El anunciador común de Configuración (configuracion-general.js). Con la ventana abierta el resto de la página queda inerte,
+    // y él también: mientras tanto se lo lleva adentro.
+    function anunciar(texto) {
+        if (!anunciador || !texto) return;
+        anunciador.textContent = '';
+        window.setTimeout(function () { anunciador.textContent = texto; }, 500);
+    }
+
+    function prepararCuota(fila) {
+        var elegido = (fila.querySelector('[data-medios-cuota-sentido]:checked') || {}).value;
+        var caja = fila.querySelector('[data-medios-cuota-porcentaje]');
+        var campo = caja.querySelector('input');
+        caja.hidden = elegido === 'Ninguno';
+        campo.disabled = caja.hidden;
+        limitar(campo, elegido === 'Descuento');
+    }
+
+    function abrirCuotas(dialogo, foco) {
+        dialogo.showModal();
+        if (anunciador) dialogo.append(anunciador);
+        var campo = foco || dialogo.querySelector('[data-medios-cuota-sentido]:checked') || dialogo.querySelector('[data-medios-cuota-sentido]');
+        campo.focus();
+        if (campo.type === 'number') campo.select();
+    }
+
+    pagina.querySelectorAll('dialog[data-medios-cuotas]').forEach(function (dialogo) {
+        dialogo.addEventListener('change', function (e) {
+            if (e.target.matches('[data-medios-cuota-sentido]')) prepararCuota(e.target.closest('[data-medios-cuota]'));
+        });
+        dialogo.addEventListener('close', function () {
+            if (anunciador && dialogo.contains(anunciador)) document.body.append(anunciador);
+        });
+    });
+
+    // Antes que el abridor común (shared-ui.js, en document): se vuelve a lo guardado y se abre con el foco en la primera cuota.
+    pagina.addEventListener('click', function (e) {
+        var boton = e.target.closest('[data-medios-cuotas-abrir]');
+        var dialogo = boton && document.getElementById(boton.dataset.dialogoAbrir);
+        if (!dialogo || dialogo.open) return;
+        dialogo.querySelector('form').reset();
+        limpiarErrores(dialogo);
+        var aviso = dialogo.querySelector('[data-medios-cuotas-error]');
+        aviso.hidden = true;
+        aviso.textContent = '';
+        dialogo.querySelectorAll('[data-medios-cuota]').forEach(prepararCuota);
+        abrirCuotas(dialogo);
+    });
+
+    // data-medios-cuotas-rechazo (CuotasTarjetaUi.Rechazo): { error: plan a corregir, escrito: { plan: { sentido, porcentaje } } }.
+    function reabrirCuotas(dialogo) {
+        var datos = JSON.parse(dialogo.dataset.mediosCuotasRechazo);
+        var foco = null;
+        dialogo.querySelectorAll('[data-medios-cuota]').forEach(function (fila) {
+            var campo = fila.querySelector('[data-medios-cuota-porcentaje] input');
+            var escrito = datos.escrito[fila.dataset.mediosCuota];
+            var radio = escrito && Array.from(fila.querySelectorAll('[data-medios-cuota-sentido]')).find(function (r) { return r.value === escrito.sentido; });
+            if (radio) radio.checked = true;
+            if (escrito && escrito.porcentaje != null) campo.value = escrito.porcentaje;
+            prepararCuota(fila);
+            if (String(datos.error) !== fila.dataset.mediosCuota) return;
+            foco = campo.disabled ? fila.querySelector('[data-medios-cuota-sentido]:checked') || fila.querySelector('[data-medios-cuota-sentido]') : campo;
+            if (!campo.disabled) campo.setAttribute('aria-invalid', 'true');
+        });
+        abrirCuotas(dialogo, foco);
+        anunciar(dialogo.querySelector('[data-medios-cuotas-error]').textContent.trim());
+    }
+
     // ── Lo que se desplegó sigue desplegado al guardar o al volver ──
     var ABIERTOS = 'medios-abiertos';
     var abiertos = JSON.parse(sessionStorage.getItem(ABIERTOS) || '{}');
@@ -206,7 +283,10 @@
         if (e.defaultPrevented || !pagina.contains(e.target)) return;
         var clave = renglonDe(e.target);
         var fila = filaDe(clave);
-        sessionStorage.setItem(CLAVE, JSON.stringify({ fila: clave, alto: fila && fila.getBoundingClientRect().top, lista: principal.scrollTop }));
+        sessionStorage.setItem(CLAVE, JSON.stringify({
+            fila: clave, alto: fila && fila.getBoundingClientRect().top, lista: principal.scrollTop,
+            anunciar: !!e.target.closest('dialog[data-medios-cuotas]')
+        }));
     });
 
     function volverALaLista() {
@@ -215,7 +295,9 @@
         if (!antes) return false;
         var aviso = pagina.querySelector('.alert-erp-success');
         // Un rechazo sin diálogo se explica arriba de todo: ahí se queda.
-        if (!aviso && !pagina.dataset.mediosReabrir) return true;
+        if (!aviso && !pagina.dataset.mediosReabrir && !cuotasRechazadas) return true;
+        // Lo que dijo el servidor, sin el nombre del ícono.
+        if (aviso && antes.anunciar) anunciar((aviso.querySelector('span:not([aria-hidden="true"])') || aviso).textContent.replace(/\s+/g, ' ').trim());
         var fila = aviso && filaDe(antes.fila);
         if (fila && fila.closest('details')) fila.closest('details').open = true;
         principal.scrollTop = antes.lista;
@@ -236,9 +318,12 @@
         return true;
     }
 
+    var cuotasRechazadas = Array.from(pagina.querySelectorAll('dialog[data-medios-cuotas]')).find(function (d) { return d.dataset.mediosCuotasRechazo; });
     var volvio = volverALaLista();
     if (pagina.dataset.mediosReabrir) {
         abrir(JSON.parse(pagina.dataset.mediosReabrir));
+    } else if (cuotasRechazadas) {
+        reabrirCuotas(cuotasRechazadas);
     } else if (!volvio && /[?&]medioId=/.test(location.search)) {
         // En el teléfono la lista de medios queda arriba: al elegir uno se muestra su detalle.
         var detalle = pagina.querySelector('[data-medios-detalle]');

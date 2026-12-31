@@ -39,6 +39,24 @@ public class PrefijosNumeracionPantallaHttpTests : IClassFixture<CustomWebApplic
         return await scope.ServiceProvider.GetRequiredService<AppDbContext>().PrefijosNumeracion.CountAsync();
     }
 
+    // D6: con los tipos de documento sembrados, los prefijos de contrato y pagaré se muestran solo para leer, con el tipo que manda.
+    [Fact]
+    public async Task ConTiposDeDocumento_ContratoYPagareSonSoloLectura()
+    {
+        using (var scope = _factory.Services.CreateScope())
+            await TheBuryProject.Services.Documentos.DocumentoSeeder.EnsureAsync(
+                scope.ServiceProvider.GetRequiredService<AppDbContext>(), Microsoft.Extensions.Logging.Abstractions.NullLogger.Instance);
+        using var client = _factory.CreateAuthenticatedClient();
+
+        var html = WebUtility.HtmlDecode(await client.GetStringAsync("/PrefijosNumeracion"));
+
+        Assert.Matches("<input[^>]*readonly=\"readonly\"[^>]*data-defecto=\"PAG\"|<input[^>]*data-defecto=\"PAG\"[^>]*readonly", html);
+        Assert.Contains("el número lo pone el tipo de documento «Pagaré»", html);
+        Assert.Contains("el número lo pone el tipo de documento «Contrato»", html);
+        // Los demás siguen editables.
+        Assert.DoesNotMatch("<input[^>]*readonly[^>]*data-defecto=\"GAR\"", html);
+    }
+
     [Fact]
     public async Task Rechazo_VaJuntoAlDocumentoQueLoCauso()
     {

@@ -73,6 +73,8 @@ public class MantenimientoControllerTests
         Assert.NotNull(servicio.UltimasOpciones);
         Assert.True(servicio.UltimasOpciones!.Preview);
         Assert.Equal("admin.superadmin", servicio.UltimasOpciones.RegistradoPor);
+        // «Aplicar» se habilita con lo que encontró la vista previa.
+        Assert.Equal(1, controller.TempData["RecalculoGlobalPorAplicar"]);
     }
 
     [Fact]
@@ -85,6 +87,8 @@ public class MantenimientoControllerTests
 
         Assert.IsType<RedirectToActionResult>(result);
         Assert.False(servicio.UltimasOpciones!.Preview);
+        // Después de aplicar, «Aplicar» vuelve a pedir una vista previa.
+        Assert.False(controller.TempData.ContainsKey("RecalculoGlobalPorAplicar"));
     }
 
     [Fact]

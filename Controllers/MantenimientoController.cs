@@ -91,6 +91,9 @@ namespace TheBuryProject.Controllers
                 (TempData["RecalculoGlobalTono"], TempData["RecalculoGlobalMensaje"]) = DescribirResultado(resultado);
 
                 TempData["RecalculoGlobalIdsFallidos"] = string.Join(", ", resultado.IdsFallidos);
+                // «Aplicar» se habilita después de mirar: la pantalla recibe cuántos cambiarían según la vista previa.
+                if (resultado.Preview)
+                    TempData["RecalculoGlobalPorAplicar"] = resultado.Recalculados;
 
                 return RedirectToAction(nameof(ScoringGlobal));
             }

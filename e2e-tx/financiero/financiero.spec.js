@@ -119,8 +119,11 @@ test('FASE 0 — prerrequisitos RBAC y reglas reales de cálculo', async () => {
     if (!plan) {
         const g = await A.html('/ConfiguracionPago/CreditoPersonal');
         let p = serializarForm(g.html, 'DefaultsGlobales.TasaMensual');
-        p = conOverrides(p, { 'DefaultsGlobales.TasaMensual': RECARGO, nuevaCuotaCantidad: 6, nuevaCuotaTasaMensual: RECARGO, nuevaCuotaActivo: 'true' });
-        const r = await A.postPares('/ConfiguracionPago/CreditoPersonal', p);
+        p = conOverrides(p, { 'DefaultsGlobales.TasaMensual': RECARGO });
+        await A.postPares('/ConfiguracionPago/CreditoPersonal', p);
+        // Un plan nuevo tiene su propia acción («Agregar el plan»): el guardado de la página no lo agrega.
+        const r = await A.postForm('/ConfiguracionPago/CreditoPersonal', '/ConfiguracionPago/AgregarPlanCreditoPersonal',
+            { nuevaCuotaCantidad: 6, nuevaCuotaTasaMensual: RECARGO, nuevaCuotaActivo: 'true' });
         rep.op('Plan 6 cuotas / recargo total 12% configurado', r.status());
     }
     const plan2 = db.uno('SELECT TasaMensual FROM ConfiguracionCreditoPersonalCuotas WHERE CantidadCuotas=6');

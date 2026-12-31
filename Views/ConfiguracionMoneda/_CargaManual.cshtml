@@ -1,11 +1,14 @@
 @model ConfiguracionMonedaViewModel
 @using System.Globalization
-@* Ventana «Cargar a mano». Si el servidor la rechaza, vuelve abierta con lo escrito y el error al lado de cada campo. *@
+@* Ventana «Cargar a mano». Si el servidor la rechaza, vuelve abierta con lo escrito y el error al lado de cada campo. También llega
+   abierta desde «Cargar a mano» del encabezado (?cargar=1, que el controller valida); al cerrarla, dolar-configuracion.js saca el
+   parámetro de la dirección. *@
 @{
     var manual = Model.Manual;
     var rechazada = Model.FormularioConErrores == ConfiguracionMonedaViewModel.FormularioManual;
+    var abrir = rechazada || ViewData[TheBuryProject.Controllers.ConfiguracionMonedaController.AbrirCargaManual] is true;
 }
-<dialog id="dolar-manual" class="erp-dialogo erp-legible" aria-labelledby="dolar-manual-titulo" @(rechazada ? "data-dialogo-al-cargar" : null)>
+<dialog id="dolar-manual" class="erp-dialogo erp-legible" aria-labelledby="dolar-manual-titulo" @(abrir ? "data-dialogo-al-cargar" : null)>
     <form asp-action="CargarManual" method="post" class="dolar-manual" data-prevent-double-submit data-moneda-manual>
         <h2 id="dolar-manual-titulo" class="erp-dialogo__titulo">Cargar el dólar a mano</h2>
         <div class="erp-dialogo__cuerpo">

@@ -1,5 +1,6 @@
-@* Recálculo de puntajes: primero mirar (no guarda nada), después aplicar (pide confirmación). Los dos formularios comparten el bloqueo
-   de doble envío de credito-personal-config.js ([data-cfg-recalculo] y [data-cfg-ocupado]). *@
+@* Recálculo de puntajes: primero mirar (no guarda nada), después aplicar (pide confirmación). «Aplicar» se habilita solo después de
+   una vista previa que encontró cambios, y su confirmación dice cuántos. Los dos formularios comparten el bloqueo de doble envío de
+   credito-personal-config.js ([data-cfg-recalculo] y [data-cfg-ocupado]). *@
 @{
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = "Recálculo de puntajes";
@@ -10,6 +11,16 @@
     var tono = TempData["RecalculoGlobalTono"] as string ?? "success";
     var icono = tono switch { "error" => "error", "warning" => "warning", _ => "task_alt" };
     var fallidos = (TempData["RecalculoGlobalIdsFallidos"] as string ?? "").Split(", ", StringSplitOptions.RemoveEmptyEntries);
+    // Cuántos cambiarían según la vista previa recién hecha; null si todavía no se miró.
+    var porAplicar = TempData["RecalculoGlobalPorAplicar"] as int?;
+    var sinAplicar = porAplicar is not > 0;
+    var cambian = porAplicar is > 0 ? TextoUi.Cantidad(porAplicar.Value, "cliente cambia", "clientes cambian") : "";
+    var ayudaAplicar = porAplicar switch
+    {
+        null => "Primero tocá «Ver qué cambiaría»: «Aplicar» se habilita después.",
+        0 => "La vista previa no encontró puntajes para cambiar.",
+        _ => "Según la vista previa, " + TextoUi.Cantidad(porAplicar.Value, "cliente cambia de puntaje.", "clientes cambian de puntaje.")
+    };
 }
 
 @section Styles {
@@ -55,11 +66,12 @@
             <h2>2. Guardar los puntajes nuevos</h2>
             <p>Cada cambio queda en el historial del cliente. Los puntajes puestos a mano no cambian.</p>
             <form asp-action="RecalcularScoringGlobal" method="post"
-                  data-confirm="Se van a guardar los puntajes nuevos de los clientes activos. Puede cambiar cuánto puede comprar a crédito cada uno. No se puede deshacer." data-confirm-title="Aplicar los puntajes nuevos" data-confirm-label="Aplicar" data-confirm-tone="primary">
+                  data-confirm="Se van a guardar los puntajes nuevos de los clientes activos: según la vista previa, @cambian de puntaje. Puede cambiar cuánto puede comprar a crédito cada uno. No se puede deshacer." data-confirm-title="Aplicar los puntajes nuevos" data-confirm-label="Aplicar" data-confirm-tone="primary">
                 @Html.AntiForgeryToken()
                 <input type="hidden" name="preview" value="false" />
-                <button type="submit" class="btn-erp-secondary">Aplicar</button>
+                <button type="submit" class="btn-erp-secondary" disabled="@sinAplicar" aria-describedby="puntajes-aplicar-ayuda">Aplicar</button>
             </form>
+            <p id="puntajes-aplicar-ayuda" class="cfg-intro">@ayudaAplicar</p>
         </li>
     </ol>
     <p class="cfg-ocupado" data-cfg-ocupado role="status"></p>

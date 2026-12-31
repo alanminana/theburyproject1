@@ -5587,6 +5587,36 @@ Envíos y Dólar), T5 (Crédito personal, Puntajes, Mora y Numeración) y el Blo
 - **Pendientes:** la aceptación del propietario, un lector de pantalla real y la corrida sin datos de tres recorridos. Lo
   anotado de antes de la tanda queda en `validacion.md`.
 
+## Configuración / Reevaluación integral, PR-2: Medios, Dólar, Crédito personal, Puntajes y Prefijos (2026-12-31)
+
+Segunda PR de la reevaluación integral (tandas T4 y T5 del plan de `docs/ux-ui/modulos/configuracion/plan.md`). Validación
+en `docs/ux-ui/modulos/configuracion/validacion.md`.
+
+- **Medios de pago (D7).** «Editar cuotas», en el renglón de cada tarjeta, abre una ventana con todas sus cuotas («¿Qué se
+  cobra?» y «Porcentaje» por fila) y un solo «Guardar». El servidor compara con lo guardado, compone el signo, controla el
+  cheque y escribe solo las filas cambiadas, en una transacción y con auditoría. Ante un rechazo, la ventana vuelve
+  abierta con lo escrito y el foco en la cuota que hay que corregir. La ventana por cuota sigue para quitar y para lo demás.
+  Eliminar «Crédito personal» tiene su propia confirmación.
+- **Envíos y armados.** La tabla tiene leyenda, y «Envíos» y «Armados» encabezan su grupo de filas.
+- **Dólar (D3).** «Cargar a mano» en el chip del encabezado (con permiso para cargar). Aviso «Los precios usan otro
+  dólar» en Dólar de hoy, con enlace a Precios en dólares. Un nombre por operación: el botón final de la vista previa
+  repite el que la abrió, y el mensaje de éxito también. Confirmación al cambiar la fuente.
+- **Crédito personal (D8).** «Guardar cambios» guarda todo o nada: los pasos del guardado van en una transacción, en un
+  servicio. «Agregar el plan» y «Agregar el perfil» tienen su propio envío y guardan solo lo suyo. Con cambios pendientes
+  en la página, la ventana ofrece «Guardar los cambios primero» o «Descartarlos». No se sumó un `h2` por sección: la guía
+  de acordeón de Modern Web Guidance pide no poner encabezados dentro de `summary`.
+- **Recálculo de puntajes.** «Aplicar» llega deshabilitado hasta una vista previa con cambios, y la confirmación dice
+  cuántos cambian.
+- **Prefijos (D6).** Si existen los tipos de documento Contrato y Pagaré, sus prefijos se ven de solo lectura, con
+  «Cambiarlo en Tipos de documento».
+- **Kit de lectura.** Un botón secundario o fantasma deshabilitado se ve apagado. El refuerzo de contorno de
+  `erp-legible.css` lo pisaba en todas las pantallas del kit.
+- **Revisión independiente.** Tres hallazgos en el envío de Crédito personal, corregidos con su prueba: Enter con la
+  ventana de alta cerrada, el guardado de la página que leía los campos de alta, y «Guardar los cambios primero» después de
+  un alta vacía.
+- **Regla reusable:** ninguna nueva para STANDARD.
+- **Pendientes:** la aceptación del propietario, un lector de pantalla real y el Bloque B (PR-3).
+
 ## Proveedores / Rediseño integral — tandas 0 y 1 (2026-12-31)
 
 Reevaluación integral del menú Proveedores (Proveedores, Órdenes de compra, Cuentas por pagar y Tesorería) con `docs/ux-ui/METODOLOGIA.MD` §1.4. Análisis y plan en `docs/ux-ui/modulos/proveedores/` (79 interfaces, 54 problemas en 11 causas raíz). El propietario aprobó el plan y A-1 a A-5 el 2026-12-31. Rama `task/ux-proveedores`, desde `main` 2fddc6c3. Las tandas 0 y 1 viajan en una sola PR.

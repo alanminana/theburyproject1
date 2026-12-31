@@ -42,8 +42,9 @@
     font-size: 1.25rem;
 }
 
-/* Contorno visible: es lo que muestra que se puede pulsar. */
-.erp-legible :is(.btn-erp-secondary, .btn-erp-ghost) {
+/* Contorno visible: es lo que muestra que se puede pulsar. Un botón deshabilitado no se puede pulsar: conserva el apagado
+   de shared-components.css. */
+.erp-legible :is(.btn-erp-secondary, .btn-erp-ghost):not(:disabled, [aria-disabled="true"]) {
     border: 1px solid var(--pal-field-border);
     color: var(--erp-text);
 }

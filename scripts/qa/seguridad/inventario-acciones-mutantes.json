@@ -1964,6 +1964,108 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "ConfiguracionPago.AgregarPerfilCreditoPersonal:POST",
+    "controller": "ConfiguracionPago",
+    "accion": "AgregarPerfilCreditoPersonal",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionPago/AgregarPerfilCreditoPersonal",
+    "permisos": [
+      "configuracion.update",
+      "configuracion.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "nuevoPerfilActivo",
+        "tipo": "Boolean",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "nuevoPerfilDescripcion",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "nuevoPerfilGastosAdministrativos",
+        "tipo": "Decimal?",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "nuevoPerfilMaxCuotas",
+        "tipo": "Int32?",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "nuevoPerfilMinCuotas",
+        "tipo": "Int32?",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "nuevoPerfilNombre",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "nuevoPerfilOrden",
+        "tipo": "Int32?",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "nuevoPerfilTasaMensual",
+        "tipo": "Decimal?",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConfiguracionPago.AgregarPlanCreditoPersonal:POST",
+    "controller": "ConfiguracionPago",
+    "accion": "AgregarPlanCreditoPersonal",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionPago/AgregarPlanCreditoPersonal",
+    "permisos": [
+      "configuracion.update",
+      "configuracion.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "nuevaCuotaActivo",
+        "tipo": "Boolean",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "nuevaCuotaCantidad",
+        "tipo": "Int32?",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "nuevaCuotaOrden",
+        "tipo": "Int32?",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "nuevaCuotaTasaMensual",
+        "tipo": "Decimal?",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "ConfiguracionPago.CambiarEstadoPlanGlobal:POST",
     "controller": "ConfiguracionPago",
     "accion": "CambiarEstadoPlanGlobal",
@@ -2134,66 +2236,6 @@
         "fuente": "Auto"
       },
       {
-        "nombre": "nuevaCuotaActivo",
-        "tipo": "Boolean",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "nuevaCuotaCantidad",
-        "tipo": "Int32?",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "nuevaCuotaOrden",
-        "tipo": "Int32?",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "nuevaCuotaTasaMensual",
-        "tipo": "Decimal?",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "nuevoPerfilActivo",
-        "tipo": "Boolean",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "nuevoPerfilDescripcion",
-        "tipo": "String",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "nuevoPerfilGastosAdministrativos",
-        "tipo": "Decimal?",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "nuevoPerfilMaxCuotas",
-        "tipo": "Int32?",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "nuevoPerfilMinCuotas",
-        "tipo": "Int32?",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "nuevoPerfilNombre",
-        "tipo": "String",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "nuevoPerfilOrden",
-        "tipo": "Int32?",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "nuevoPerfilTasaMensual",
-        "tipo": "Decimal?",
-        "fuente": "Auto"
-      },
-      {
         "nombre": "returnUrl",
         "tipo": "String",
         "fuente": "Auto"
@@ -2324,6 +2366,27 @@
       {
         "nombre": "returnUrl",
         "tipo": "String",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
+    "id": "ConfiguracionPago.EditarCuotasTarjeta:POST",
+    "controller": "ConfiguracionPago",
+    "accion": "EditarCuotasTarjeta",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionPago/EditarCuotasTarjeta",
+    "permisos": [
+      "configuracion.update",
+      "configuracion.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cuotas",
+        "tipo": "CuotasTarjetaCommandViewModel",
         "fuente": "Auto"
       }
     ],

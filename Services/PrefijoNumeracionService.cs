@@ -16,6 +16,13 @@ namespace TheBuryProject.Services
             _context = context;
         }
 
+        public async Task<bool> RigenTiposDeContratoYPagareAsync() =>
+            await _context.TiposDocumento.AsNoTracking()
+                .Where(t => t.Codigo == "CONTRATO" || t.Codigo == "PAGARE")
+                .Select(t => t.Codigo)
+                .Distinct()
+                .CountAsync() == 2;
+
         public async Task<IReadOnlyList<PrefijoNumeracionInfo>> ListarAsync()
         {
             var configurados = await PrefijosNumeracion.CargarAsync(_context);

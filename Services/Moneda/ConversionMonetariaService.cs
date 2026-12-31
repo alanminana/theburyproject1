@@ -632,14 +632,15 @@ namespace TheBuryProject.Services.Moneda
 
         private static string Pesos(decimal valor) => "$ " + valor.ToString("#,##0.00##", Cultura);
 
+        // Con el nombre del botón que la hizo («Pasar los precios a dólares», «Actualizar los precios al dólar de hoy», «Volver a precios en pesos»).
         private static string Mensaje(TipoConversionMonetaria tipo, decimal compra, VistaPreviaConversion vista)
         {
             var alcance = $"{vista.Productos} productos, {vista.PreciosLista} precios de lista y {vista.Servicios} servicios";
             return tipo switch
             {
-                TipoConversionMonetaria.Activacion => $"Dolarización activada a {Pesos(compra)}: {alcance}. Los precios en pesos no cambiaron.",
-                TipoConversionMonetaria.Revaluacion => $"Precios revaluados a {Pesos(compra)}: {alcance}.",
-                _ => $"Dolarización revertida a {Pesos(compra)}: {alcance}. El ERP volvió a modo pesos."
+                TipoConversionMonetaria.Activacion => $"Se pasaron los precios a dólares con el dólar a {Pesos(compra)}: {alcance}. Los precios en pesos no cambiaron.",
+                TipoConversionMonetaria.Revaluacion => $"Se actualizaron los precios al dólar de hoy, {Pesos(compra)}: {alcance}.",
+                _ => $"Se volvió a precios en pesos con el dólar a {Pesos(compra)}: {alcance}. Los precios se cargan otra vez en pesos."
             };
         }
 

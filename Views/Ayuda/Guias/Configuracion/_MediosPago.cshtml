@@ -1,8 +1,9 @@
 @* Guía «Cargar los medios de pago, las tarjetas y las cuotas» (CatalogoAyuda: configuracion-medios-pago). Única fuente del texto.
    Describe Views/ConfiguracionPago/MediosPago_tw.cshtml (lista de medios a la izquierda; «Agregar tarjeta» y «Editar medio» solo en el medio
    elegido y con configuracion.update; Cheque solo lo cambia un SuperAdmin), _MediosPlanes.cshtml (cada tarjeta y «Todas las tarjetas» se
-   despliegan; «Agregar cuotas», «Editar», «Editar tarjeta»), _MediosDialogos.cshtml (una ventana por alta o cambio: cuotas, «¿Qué se
-   cobra?», porcentaje, «Más datos»; «Quitar» pide confirmación y no cambia las ventas hechas; «Eliminar» del medio), _MediosQuitados.cshtml
+   despliegan; «Editar cuotas», «Agregar cuotas», «Editar», «Editar tarjeta»), _MediosDialogos.cshtml (una ventana por alta o cambio: cuotas,
+   «¿Qué se cobra?», porcentaje, «Más datos»; «Quitar» pide confirmación y no cambia las ventas hechas; «Eliminar» del medio, con su propio
+   aviso para el crédito personal; y la ventana de «Editar cuotas», con todas las cuotas del renglón y un solo «Guardar»), _MediosQuitados.cshtml
    («Quitado» con «Volver a usar»), Helpers/MediosPagoUi.cs (textos de los botones; un medio por tipo) y ConfiguracionPagoController. No usa
    importes. *@
 <p class="lp-lead">Acá elegís qué medios de pago se ofrecen al vender y, en las tarjetas, en cuántas cuotas y con qué recargo o descuento.</p>
@@ -20,6 +21,7 @@
 
 <h3>Cambiar o dejar de ofrecer</h3>
 <ul class="lp-pasos lp-pasos--puntos">
+    <li>Para cambiar varias cuotas de una vez, desplegá la tarjeta y tocá <strong>«Editar cuotas»</strong>. Cada cuota tiene su fila: en <strong>«¿Qué se cobra?»</strong> elegí <strong>«Nada»</strong>, <strong>«Recargo»</strong> o <strong>«Descuento»</strong>, escribí el <strong>«Porcentaje»</strong> y tocá <strong>«Guardar»</strong>. Se guardan todas juntas; si una tiene un error, no se guarda ninguna y la ventana te muestra cuál corregir.</li>
     <li><strong>«Editar»</strong> en una fila de cuotas, <strong>«Editar tarjeta»</strong> o <strong>«Editar medio»</strong> abren la misma ventana con lo guardado. En <strong>«Más datos»</strong> hay un nombre para el plan, observaciones para el vendedor y el orden en la lista.</li>
     <li><strong>«Quitar»</strong>, dentro de esa ventana, deja de ofrecer esas cuotas o esa tarjeta en las ventas nuevas. Las ventas ya hechas no cambian.</li>
     <li>Lo quitado queda abajo, en <strong>«Quitado»</strong>. Para ofrecerlo de nuevo, tocá <strong>«Volver a usar»</strong>.</li>
@@ -30,7 +32,7 @@
 
 <p class="lp-aviso">
     <span class="material-symbols-outlined" aria-hidden="true">warning</span>
-    <span><strong>«Eliminar»</strong>, en la ventana de <strong>«Editar medio»</strong>, saca el medio con sus tarjetas y cuotas. Si después lo volvés a agregar, vuelven quitadas. Si solo querés dejar de ofrecerlo, desmarcá <strong>«Se ofrece en las ventas»</strong>.</span>
+    <span><strong>«Eliminar»</strong>, en la ventana de <strong>«Editar medio»</strong>, saca el medio con sus tarjetas y cuotas. Si después lo volvés a agregar, vuelven quitadas. Si es el crédito personal, ya no se puede vender con crédito hasta que lo vuelvas a agregar; los créditos ya dados no cambian. Si solo querés dejar de ofrecerlo, desmarcá <strong>«Se ofrece en las ventas»</strong>.</span>
 </p>
 
 <p class="lp-nota">Sin permiso para cambiar la configuración, la pantalla dice «Solo lectura» y no muestra los botones.</p>

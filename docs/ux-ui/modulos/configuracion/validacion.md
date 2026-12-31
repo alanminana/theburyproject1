@@ -98,3 +98,69 @@ completas: 4897 correctas.
   [diagnostico.md](diagnostico.md)).
 - **Lector de pantalla real:** no se probó.
 - **Aceptación del propietario:** pendiente.
+
+# PR-2 (T4 y T5)
+
+> Estado al 2026-12-31, rama `task/ux-configuracion-3` sobre `main` 1243ad51 (PR-1 fusionada, #484). Previsualización
+> temporal en el puerto 5390 con un clon de la base sintética. En ese clon, y solo ahí, se cargaron los datos que faltaban
+> para ver cada estado: una tarjeta con dos cuotas, los precios en dólares, un dólar a mano y los tipos de documento
+> Contrato y Pagaré.
+
+## Commits
+
+| Commit | Contenido |
+|---|---|
+| d3c4f373 | Envíos y armados: leyenda de la tabla y «Envíos» y «Armados» como encabezado de su grupo de filas |
+| 4b69a13b | Recálculo de puntajes (C-19): «Aplicar» llega deshabilitado hasta una vista previa con cambios y la confirmación dice cuántos cambian |
+| a349f83a | Prefijos (D6): con los tipos Contrato y Pagaré, sus prefijos son de solo lectura y dicen dónde se cambian |
+| c339b772 (integrado en 83b05a03) | Dólar (D3), ejecutor en paralelo: «Cargar a mano» en el chip, aviso «Los precios usan otro dólar», un nombre por operación y confirmación al cambiar la fuente |
+| 624906e2 (integrado en 6b111edf) | Medios (D7), ejecutor en paralelo: «Editar cuotas» cambia todas las cuotas de una tarjeta en una ventana (solo las filas cambiadas, en una transacción y con auditoría); eliminar «Crédito personal» dice qué pasa |
+| 9d324cdd, a55601c3 | Crédito personal (D8): el guardado de la página es todo o nada (una transacción); «Agregar el plan» y «Agregar el perfil» tienen su propio envío y guardan solo lo suyo; con cambios pendientes, la ventana ofrece guardarlos o descartarlos |
+| f1bc0de6 | Guía de Crédito personal, rótulos de auditoría de las tres acciones nuevas y mensajes de la conversión con el nombre del botón |
+| 5249af7e | Hallazgos de la revisión independiente (abajo) |
+| 64ef619f | Kit de lectura: un botón secundario o fantasma deshabilitado se ve apagado |
+
+## Pruebas
+
+| Ronda | Pruebas .NET focalizadas | Harness `e2e-js` |
+|---|---|---|
+| Integración de T4 y T5 | 5305 correctas, 7 omitidas (Unit, arquitectura y las clases de integración de Configuración) | 621/621 |
+| Ayuda, rótulos y moneda | 351 correctas, 14 omitidas | — |
+| Hallazgos de la revisión | 649 correctas, 4 omitidas (Crédito personal, controlador, permisos, inventario de acciones y arquitectura) | 623/623 |
+
+- Integridad por base: un paso rechazado al final del guardado deja el recargo general y los planes como estaban
+  (`CreditoPersonalGuardadoHttpTests`; sin la transacción la prueba falla).
+- Recorridos de ayuda a 1366 y 390: los de Medios (con el nuevo), Dólar, Crédito personal, Recálculo y Prefijos llegan
+  al final.
+
+## Revisión independiente
+
+Un agente revisó el diff consolidado sin tocar archivos. Sin hallazgos en el guardado todo o nada, los permisos, Medios,
+Dólar, Recálculo, Prefijos ni el inventario. Tres en el envío de Crédito personal, corregidos en 5249af7e con su prueba
+(las dos del harness fallan sin la corrección):
+
+1. Sin perfiles, Enter en un campo de la página enviaba con «Agregar el plan» (el primer botón del formulario, en una
+   ventana cerrada) y se perdía lo cambiado. Ahora se envía como «Guardar cambios».
+2. El guardado de la página todavía leía los campos de las ventanas de alta: un alta rechazada que «Descartar» devolvía
+   podía pisar un perfil con el mismo nombre. El POST principal ya no los recibe.
+3. «Guardar los cambios primero», después de un «Agregar el plan» vacío, no enviaba nada.
+
+## QA visual
+
+Chromium a 390, 683 (1366 con zoom al 200 %), 768, 1366 y 1920, sin desbordes ni errores de consola:
+
+- Medios, ventana «Editar las cuotas de …»: en el teléfono cada cuota es un bloque. El foco empieza en la primera opción
+  y Esc con cambios pregunta antes de cerrar.
+- Crédito personal: el aviso de cambios pendientes en «Agregar un plan»; «Descartarlos» vuelve la página a lo guardado y
+  esconde el aviso.
+- Dólar: el chip con «Cargar a mano» abre la ventana en Dólar de hoy. El aviso «Los precios usan otro dólar» aparece
+  con un dólar a mano distinto. La confirmación al cambiar la fuente dice de cuál a cuál y que lo cargado a mano sigue
+  rigiendo. «Pasar los precios a dólares» se confirmó en el clon: el mensaje repite el nombre del botón.
+- Recálculo: «Aplicar» deshabilitado se ve apagado (corregido en 64ef619f; antes se veía igual que habilitado).
+- Prefijos: contrato y pagaré de solo lectura con «Cambiarlo en Tipos de documento»; sin esos tipos siguen editables.
+
+## Pendientes
+
+- **Bloque B** (PR-3).
+- **Lector de pantalla real:** no se probó.
+- **Aceptación del propietario:** pendiente.
