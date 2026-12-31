@@ -1,3 +1,4 @@
+using static TheBuryProject.Helpers.MediosPagoUi;
 using AutoMapper;
 using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
@@ -379,7 +380,7 @@ namespace TheBuryProject.Services
                 if (!planes.TryGetValue(fila.PlanId, out var plan))
                     return new CuotasTarjetaResultado(alcance, 0, ListaCambiada);
 
-                var cuotas = TheBuryProject.Helpers.MediosPagoUi.Cuotas(plan.CantidadCuotas);
+                var cuotas = Cuotas(plan.CantidadCuotas); // «3 cuotas», «1 pago» (de MediosPagoUi)
                 var (ajuste, motivo) = ComponerAjuste(fila.Sentido, fila.Porcentaje);
                 if (motivo != null)
                     return new CuotasTarjetaResultado(alcance, 0, $"{cuotas}: {motivo}", plan.Id);
