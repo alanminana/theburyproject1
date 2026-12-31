@@ -299,12 +299,12 @@ test('aviso al salir (P-05): con productos cargados, «Cancelar», «Elegir otro
         await expect(page.locator('#confirmModalBody')).toHaveText('La orden tiene 1 producto cargado y todavía no se guardó. Si salís ahora, se pierde.');
         await expect(page.locator('#confirmModalAction')).toHaveText('Salir sin guardar');
         // «Seguir editando» no sale ni pierde nada.
-        await page.locator('#confirmModal .border-t [data-confirm-modal-close]').click();
+        await page.locator('#confirmModal [data-confirm-modal-cancelar]').click();
         await expect(dialogoConfirmar(page)).toBeHidden();
         expect(page.url()).toBe(`${ORIGIN}/`);
         await expect(page.locator('#lbl-productos')).toHaveText('1 · 2 unidades');
     }
-    await expect(page.locator('#confirmModal .border-t [data-confirm-modal-close]')).toHaveText('Seguir editando');
+    await expect(page.locator('#confirmModal [data-confirm-modal-cancelar]')).toHaveText('Seguir editando');
 
     await page.getByRole('link', { name: 'Cancelar', exact: true }).click();
     await page.locator('#confirmModalAction').click();

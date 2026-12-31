@@ -255,7 +255,7 @@ test.describe('recepción: ninguna cantidad cambia sola (P-15)', () => {
         await expect(page.locator('#confirmModalLabel')).toHaveText('Cerrar sin recibir');
         await expect(page.locator('#confirmModalBody')).toContainText('Si cerrás, se borran y el stock no cambia.');
         await expect(page.locator('#confirmModalAction')).toHaveText('Cerrar sin recibir');
-        await expect(page.locator('#confirmModal .border-t [data-confirm-modal-close]')).toHaveText('Seguir recibiendo');
+        await expect(page.locator('#confirmModal [data-confirm-modal-cancelar]')).toHaveText('Seguir recibiendo');
 
         // «Seguir recibiendo»: Esc del diálogo lo cierra y no saca de la recepción.
         await page.keyboard.press('Escape');
