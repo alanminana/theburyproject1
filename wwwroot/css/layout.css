@@ -49,6 +49,12 @@ body.app-layout {
     position: relative;
 }
 
+/* Ir a un campo desde un enlace (el resumen de errores, «ver el pago»): queda con aire arriba y se ven su etiqueta o su fila, en
+   lugar de pegarse al borde. Solo el destino del enlace (:target); el foco con Tab no cambia. */
+#main-content :target {
+    scroll-margin-block-start: 5rem;
+}
+
 /* ─────────────────────────────────────────────
    Material Symbols normalization
 ───────────────────────────────────────────── */

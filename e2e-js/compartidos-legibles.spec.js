@@ -53,6 +53,7 @@ ${['palette.css', 'theme-ml.css', 'tailwind.css', 'layout.css'].map((c) => `<lin
   <div style="height:2400px"></div>
   <p class="sr-only" role="status">3 facturas</p>
   <label for="campo">Importe</label><input id="campo">
+  <div style="height:1200px"></div>
 </main></body></html>`;
 
 test.beforeEach(async ({ page }) => {
@@ -171,6 +172,11 @@ test('lo que solo leen los lectores de pantalla, abajo en el contenido, no agran
     await expect(page.locator('#campo')).toBeInViewport();
     expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
     expect(await page.locator('header').evaluate((h) => h.getBoundingClientRect().top)).toBe(0);
+    // Con aire arriba (#main-content :target): se ve su etiqueta, no queda pegado al borde.
+    const aire = await page.evaluate(() => document.getElementById('campo').getBoundingClientRect().top
+        - document.getElementById('main-content').getBoundingClientRect().top);
+    expect(aire).toBeGreaterThanOrEqual(60);
+    await expect(page.locator('label[for="campo"]')).toBeInViewport();
 });
 
 test('la barra que aparece junto con el foco (recepción de una orden) no deja el campo tapado', async ({ page }) => {
