@@ -134,7 +134,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     ElegirMedio,
                     new(Ancla("medios-editar-medio"), "Editar medio", "Tocá «Editar medio».", AccionPaso.Tocar),
                     new("[data-medios-quitar]", "Eliminar",
-                        "Tocá «Eliminar» y confirmá. Si después lo volvés a agregar, sus tarjetas y cuotas vuelven quitadas. El recorrido termina acá: lo confirmás vos.")
+                        "Tocá «Eliminar» y confirmá. Si después lo volvés a agregar, sus tarjetas y cuotas vuelven quitadas. El crédito personal no se puede eliminar mientras tenga planes activos: primero desactivalos en Crédito personal. El recorrido termina acá: lo confirmás vos.")
                 ],
                 PermisosTarea: [ConfigEditar],
                 Requisito: new("al menos un medio de pago", "configuracion-agregar-medio")),
