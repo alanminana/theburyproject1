@@ -112,6 +112,27 @@ public class DolarHoyUiTests
         Assert.Contains("No se pudo conectar", nada.Aviso);
     }
 
+    /// <summary>«Los precios usan otro dólar» (Dólar de hoy) y «Distinto del que usan los precios» (Precios en dólares): una regla.</summary>
+    [Fact]
+    public void DolarDeLosPrecios_SoloSiSiguenAlDolarYEsOtroQueElDeHoy()
+    {
+        static EstadoDolar Con(ModoMonetario modo, decimal? aplicada, DolarCotizacion? enUso)
+        {
+            var estado = Estado(enUso);
+            estado.Configuracion.Modo = modo;
+            estado.Configuracion.CompraAplicada = aplicada;
+            return estado;
+        }
+
+        Assert.Equal(1200m, DolarHoyUi.DolarDeLosPreciosSiEsOtro(Con(ModoMonetario.Dolarizado, 1200m, Cotizacion(1245m))));
+        // Un valor cargado a mano también es el dólar de hoy.
+        Assert.Equal(1200m, DolarHoyUi.DolarDeLosPreciosSiEsOtro(Con(ModoMonetario.Dolarizado, 1200m, Cotizacion(1260m, manual: true))));
+        Assert.Null(DolarHoyUi.DolarDeLosPreciosSiEsOtro(Con(ModoMonetario.Dolarizado, 1245m, Cotizacion(1245m))));
+        Assert.Null(DolarHoyUi.DolarDeLosPreciosSiEsOtro(Con(ModoMonetario.Dolarizado, 1200m, null)));
+        // Con los precios en pesos, el último dólar aplicado no cuenta.
+        Assert.Null(DolarHoyUi.DolarDeLosPreciosSiEsOtro(Con(ModoMonetario.Pesos, 1200m, Cotizacion(1245m))));
+    }
+
     [Theory]
     [InlineData(60, "cada hora")]
     [InlineData(180, "cada 3 horas")]

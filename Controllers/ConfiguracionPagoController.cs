@@ -32,6 +32,7 @@ namespace TheBuryProject.Controllers
         private readonly IRelojComercial _reloj;
         private readonly ILogger<ConfiguracionPagoController> _logger;
         private readonly IHabilitacionCreditosDolares? _habilitacionDolares;
+        private readonly ICreditoPersonalConfiguracionGuardado _guardadoCreditoPersonal;
 
         public ConfiguracionPagoController(
             IConfiguracionPagoService configuracionPagoService,
@@ -43,9 +44,13 @@ namespace TheBuryProject.Controllers
             IRelojComercial reloj,
             ILogger<ConfiguracionPagoController> logger,
             IFinancialCalculationService? financialService = null,
-            IHabilitacionCreditosDolares? habilitacionDolares = null)
+            IHabilitacionCreditosDolares? habilitacionDolares = null,
+            ICreditoPersonalConfiguracionGuardado? guardadoCreditoPersonal = null)
         {
             _habilitacionDolares = habilitacionDolares;
+            // Sin el servicio registrado (pruebas del controlador con dobles), los mismos pasos sin transacción.
+            _guardadoCreditoPersonal = guardadoCreditoPersonal
+                ?? new CreditoPersonalConfiguracionGuardado(null, configuracionPagoService, aptitudService, creditoDisponibleService);
             _configuracionPagoService = configuracionPagoService;
             _configuracionPagoGlobalAdminService = configuracionPagoGlobalAdminService;
             _aptitudService = aptitudService;
@@ -270,6 +275,68 @@ namespace TheBuryProject.Controllers
             return RedirectToAction(nameof(MediosPago), new { medioId = plan.ConfiguracionPagoId });
         }
 
+        /// <summary>
+        /// D7: todas las cuotas de una tarjeta (o de «Todas las tarjetas», o de un medio sin tarjetas) en una ventana con un solo
+        /// «Guardar». El servicio pone el signo, compara con la base y guarda todo o nada; un rechazo vuelve a abrir la ventana con lo
+        /// escrito y el foco en la cuota que hay que corregir.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
+        public async Task<IActionResult> EditarCuotasTarjeta(CuotasTarjetaCommandViewModel cuotas)
+        {
+            // El servicio solo acepta planes de ese medio y esa tarjeta: con el medio alcanza para saber si es el cheque.
+            if (await BloqueadaPorChequeAsync(medioId: cuotas.ConfiguracionPagoId, tarjetaId: cuotas.ConfiguracionTarjetaId))
+                return ChequeSoloSuperAdmin(cuotas.ConfiguracionPagoId);
+
+            if (!ModelState.IsValid)
+                return CuotasRechazadas(cuotas, ObtenerPrimerErrorModelState("No se pudieron guardar las cuotas."));
+
+            try
+            {
+                var resultado = await _configuracionPagoGlobalAdminService.ActualizarCuotasTarjetaAsync(cuotas);
+                if (!resultado.Ok)
+                    return CuotasRechazadas(cuotas, resultado.Error!, resultado.PlanIdConError);
+
+                TempData["Success"] = resultado.Cambiadas == 0
+                    ? $"No había cambios: las cuotas {resultado.Alcance} siguen como estaban."
+                    : $"Se guardaron las cuotas {resultado.Alcance}: {TextoUi.Cantidad(resultado.Cambiadas, "cambio")}.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning(ex, "Cuotas del medio de pago {MedioId} rechazadas", cuotas.ConfiguracionPagoId);
+                return CuotasRechazadas(cuotas, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al guardar las cuotas del medio de pago {MedioId}", cuotas.ConfiguracionPagoId);
+                return CuotasRechazadas(cuotas, "No se pudieron guardar las cuotas. Volvé a intentarlo.");
+            }
+
+            return RedirectToAction(nameof(MediosPago), new { medioId = cuotas.ConfiguracionPagoId });
+        }
+
+        /// <summary>
+        /// Como <see cref="MediosPagoRechazado"/>, con el plan que hay que corregir: el que dijo el servicio o, si el rechazo es del
+        /// formulario («Filas[2].Porcentaje»), el de esa fila.
+        /// </summary>
+        private IActionResult CuotasRechazadas(CuotasTarjetaCommandViewModel cuotas, string error, int? planId = null)
+        {
+            if (planId is null)
+            {
+                var campo = ModelState.FirstOrDefault(e => e.Value?.Errors.Count > 0).Key;
+                var fila = campo is null ? null : System.Text.RegularExpressions.Regex.Match(campo, @"^Filas\[(\d+)\]\.");
+                if (fila is { Success: true } && int.TryParse(fila.Groups[1].Value, out var indice) && indice < cuotas.Filas.Count)
+                    planId = cuotas.Filas[indice].PlanId;
+            }
+            if (planId is int id)
+            {
+                var texto = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                ModelState.SetModelValue(CuotasTarjetaUi.PlanConError, texto, texto);
+            }
+            return MediosPagoRechazado("cuotas", error, cuotas.ConfiguracionPagoId);
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
@@ -432,21 +499,9 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
-        public async Task<IActionResult> CreditoPersonal(
-            CreditoPersonalConfigViewModel config,
-            string? nuevoPerfilNombre,
-            string? nuevoPerfilDescripcion,
-            decimal? nuevoPerfilTasaMensual,
-            [TheBuryProject.Validation.MontoSinAmbiguedad] decimal? nuevoPerfilGastosAdministrativos,
-            int? nuevoPerfilMinCuotas,
-            int? nuevoPerfilMaxCuotas,
-            bool nuevoPerfilActivo = true,
-            int? nuevoPerfilOrden = null,
-            int? nuevaCuotaCantidad = null,
-            decimal? nuevaCuotaTasaMensual = null,
-            bool nuevaCuotaActivo = true,
-            int? nuevaCuotaOrden = null,
-            string? returnUrl = null)
+        // Guarda la página entera. Los planes y perfiles nuevos van por AgregarPlanCreditoPersonal y AgregarPerfilCreditoPersonal:
+        // sus campos viajan con este formulario (las ventanas están adentro) y acá no se leen.
+        public async Task<IActionResult> CreditoPersonal(CreditoPersonalConfigViewModel config, string? returnUrl = null)
         {
             ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
             config.ScoringThresholds = null;
@@ -530,42 +585,9 @@ namespace TheBuryProject.Controllers
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(nuevoPerfilNombre))
-            {
-                var minNuevo = nuevoPerfilMinCuotas ?? 1;
-                var maxNuevo = nuevoPerfilMaxCuotas ?? 24;
-                if (maxNuevo < minNuevo)
-                {
-                    ModelState.AddModelError("nuevoPerfilMaxCuotas", "El máximo del nuevo perfil debe ser mayor o igual al mínimo.");
-                }
-
-                config.Perfiles.Add(new PerfilCreditoViewModel
-                {
-                    Nombre = nuevoPerfilNombre.Trim(),
-                    Descripcion = nuevoPerfilDescripcion,
-                    TasaMensual = nuevoPerfilTasaMensual ?? 0m,
-                    GastosAdministrativos = nuevoPerfilGastosAdministrativos ?? 0m,
-                    MinCuotas = minNuevo,
-                    MaxCuotas = maxNuevo,
-                    Activo = nuevoPerfilActivo,
-                    Orden = nuevoPerfilOrden ?? 0
-                });
-            }
-
             config.CuotasCreditoPersonal = (config.CuotasCreditoPersonal ?? new List<CuotaCreditoPersonalViewModel>())
                 .Where(c => c.Id > 0 || c.CantidadCuotas > 0)
                 .ToList();
-
-            if (nuevaCuotaCantidad.HasValue && nuevaCuotaCantidad.Value > 0)
-            {
-                config.CuotasCreditoPersonal.Add(new CuotaCreditoPersonalViewModel
-                {
-                    CantidadCuotas = nuevaCuotaCantidad.Value,
-                    TasaMensual = nuevaCuotaTasaMensual, // vacio = null: hereda el recargo global legacy al resolverse contra una venta
-                    Activo = nuevaCuotaActivo,
-                    Orden = nuevaCuotaOrden ?? nuevaCuotaCantidad.Value
-                });
-            }
 
             if (config.CuotasCreditoPersonal.Count > 0)
             {
@@ -634,91 +656,15 @@ namespace TheBuryProject.Controllers
                 return View("CreditoPersonal_tw", config);
             }
 
-            try
+            // Todo o nada (DF-4): si un paso se rechaza, no queda guardado ninguno y la pantalla vuelve con lo escrito.
+            var rechazoGuardado = await _guardadoCreditoPersonal.GuardarAsync(config, User.Identity?.Name ?? "sistema");
+            if (rechazoGuardado != null)
             {
-                await _configuracionPagoService.GuardarCreditoPersonalAsync(config);
-            }
-            catch (InvalidOperationException ex)
-            {
-                // Es lo primero que se guarda: si se rechaza, no se escribió nada de esta pantalla.
-                ModelState.AddModelError(nameof(config.DefaultsGlobales), ex.Message);
+                foreach (var err in rechazoGuardado.Errores)
+                    ModelState.AddModelError(rechazoGuardado.Campo, err);
                 await PrepararCreditoPersonalConfigParaVistaAsync(config);
                 return View("CreditoPersonal_tw", config);
             }
-
-            if (config.ScoringThresholds != null)
-                await _aptitudService.UpdateScoringThresholdsAsync(config.ScoringThresholds);
-
-            if (config.MontosPorPuntaje != null && config.MontosPorPuntaje.Count > 0)
-            {
-                var usuario = User.Identity?.Name ?? "sistema";
-                var (ok, erroresMontos) = await _configuracionPagoService.GuardarMontosPorPuntajeAsync(config.MontosPorPuntaje, usuario);
-                if (!ok)
-                {
-                    foreach (var err in erroresMontos)
-                        ModelState.AddModelError(nameof(config.MontosPorPuntaje), err);
-                    await PrepararCreditoPersonalConfigParaVistaAsync(config);
-                    return View("CreditoPersonal_tw", config);
-                }
-            }
-
-            {
-                var usuario = User.Identity?.Name ?? "sistema";
-                var (ok, erroresCuotas) = await _configuracionPagoService.GuardarCuotasCreditoPersonalAsync(config.CuotasCreditoPersonal, usuario);
-                if (!ok)
-                {
-                    foreach (var err in erroresCuotas)
-                        ModelState.AddModelError(nameof(config.CuotasCreditoPersonal), err);
-                    await PrepararCreditoPersonalConfigParaVistaAsync(config);
-                    return View("CreditoPersonal_tw", config);
-                }
-
-                // CSR-ML5: solo planes ya persistidos (Id > 0) tienen un Id valido para guardar su
-                // seleccion de cuotas sin recargo. Un plan agregado en esta misma request via el
-                // modal "Agregar cuota" (Id == 0 hasta este punto — GuardarCuotasCreditoPersonalAsync
-                // no devuelve el Id generado) no expone esa UI: aparece recien en el proximo GET,
-                // con su Id real y seleccion vacia por defecto. La regla ya se validó arriba (gate
-                // temprano); esta llamada vuelve a validar server-side contra el plan recien
-                // persistido — "la validación server-side manda", nunca solo el JS del checkbox.
-                foreach (var cuota in config.CuotasCreditoPersonal.Where(c => c.Id > 0))
-                {
-                    var (okSinRecargo, erroresSinRecargo) = await _configuracionPagoService
-                        .GuardarCuotasSinRecargoCreditoPersonalAsync(cuota.Id, cuota.CuotasSinRecargo, usuario);
-                    if (!okSinRecargo)
-                    {
-                        foreach (var err in erroresSinRecargo)
-                            ModelState.AddModelError(
-                                nameof(config.CuotasCreditoPersonal),
-                                $"Cuotas sin recargo del plan de {cuota.CantidadCuotas} cuotas: {err}");
-                        await PrepararCreditoPersonalConfigParaVistaAsync(config);
-                        return View("CreditoPersonal_tw", config);
-                    }
-                }
-            }
-
-            if (config.LimitesPorPuntaje.Count > 0)
-            {
-                var usuario = User.Identity?.Name ?? "sistema";
-                var items = config.LimitesPorPuntaje
-                    .Select(i => (i.Puntaje, i.LimiteMonto, i.Activo))
-                    .ToList()
-                    .AsReadOnly();
-
-                var (ok, erroresLimites) = await _creditoDisponibleService.GuardarLimitesPorPuntajeAsync(items, usuario);
-                if (!ok)
-                {
-                    foreach (var err in erroresLimites)
-                        ModelState.AddModelError(nameof(config.LimitesPorPuntaje), err);
-                    await PrepararCreditoPersonalConfigParaVistaAsync(config);
-                    return View("CreditoPersonal_tw", config);
-                }
-            }
-
-            if (config.SemaforoFinanciero != null)
-                await _aptitudService.UpdateSemaforoFinancieroAsync(config.SemaforoFinanciero);
-
-            if (config.ReferenciasCredito != null)
-                await _aptitudService.UpdateReferenciasCreditoAsync(config.ReferenciasCredito);
 
             TempData["Success"] = "Configuración de crédito personal guardada correctamente.";
 
@@ -727,6 +673,103 @@ namespace TheBuryProject.Controllers
                 return Redirect(safeReturnUrl);
 
             return RedirectToAction(nameof(CreditoPersonal));
+        }
+
+        /// <summary>
+        /// «Agregar un plan»: guarda solo el plan nuevo (U-R13). Antes enviaba la pantalla entera y un dato para corregir en otra
+        /// sección impedía agregarlo. Un rechazo vuelve a la pantalla con la ventana abierta y lo escrito.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
+        public async Task<IActionResult> AgregarPlanCreditoPersonal(
+            int? nuevaCuotaCantidad,
+            decimal? nuevaCuotaTasaMensual,
+            bool nuevaCuotaActivo = true,
+            int? nuevaCuotaOrden = null,
+            string? returnUrl = null)
+        {
+            if (nuevaCuotaCantidad is not (>= 1 and <= 120))
+                ModelState.AddModelError(nameof(nuevaCuotaCantidad), "Escribí una cantidad de cuotas entre 1 y 120.");
+            if (nuevaCuotaTasaMensual < 0)
+                ModelState.AddModelError(nameof(nuevaCuotaTasaMensual), "El recargo no puede ser negativo.");
+
+            if (ModelState.IsValid)
+            {
+                var rechazo = await _guardadoCreditoPersonal.AgregarPlanAsync(new CuotaCreditoPersonalViewModel
+                {
+                    CantidadCuotas = nuevaCuotaCantidad!.Value,
+                    TasaMensual = nuevaCuotaTasaMensual, // vacío = null: usa el recargo general
+                    Activo = nuevaCuotaActivo,
+                    Orden = nuevaCuotaOrden ?? nuevaCuotaCantidad.Value
+                }, User.Identity?.Name ?? "sistema");
+                if (rechazo == null)
+                {
+                    TempData["Success"] = $"Se agregó el plan de {nuevaCuotaCantidad} cuota{(nuevaCuotaCantidad == 1 ? "" : "s")}.";
+                    return RedirectToAction(nameof(CreditoPersonal), null, new { returnUrl = Url.GetSafeReturnUrl(returnUrl) }, "s2");
+                }
+
+                foreach (var err in rechazo.Errores)
+                    ModelState.AddModelError(rechazo.Campo, err);
+            }
+
+            return await DevolverAltaRechazadaAsync(returnUrl);
+        }
+
+        /// <summary>«Agregar un perfil»: guarda solo el perfil nuevo (U-R13), como «Agregar un plan».</summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
+        public async Task<IActionResult> AgregarPerfilCreditoPersonal(
+            string? nuevoPerfilNombre,
+            string? nuevoPerfilDescripcion,
+            decimal? nuevoPerfilTasaMensual,
+            [TheBuryProject.Validation.MontoSinAmbiguedad] decimal? nuevoPerfilGastosAdministrativos,
+            int? nuevoPerfilMinCuotas,
+            int? nuevoPerfilMaxCuotas,
+            bool nuevoPerfilActivo = true,
+            int? nuevoPerfilOrden = null,
+            string? returnUrl = null)
+        {
+            var minimo = nuevoPerfilMinCuotas ?? 1;
+            var maximo = nuevoPerfilMaxCuotas ?? 24;
+            if (string.IsNullOrWhiteSpace(nuevoPerfilNombre))
+                ModelState.AddModelError(nameof(nuevoPerfilNombre), "Escribí el nombre del perfil.");
+            if (maximo < minimo)
+                ModelState.AddModelError(nameof(nuevoPerfilMaxCuotas), "El máximo del nuevo perfil debe ser mayor o igual al mínimo.");
+
+            if (ModelState.IsValid)
+            {
+                var rechazo = await _guardadoCreditoPersonal.AgregarPerfilAsync(new PerfilCreditoViewModel
+                {
+                    Nombre = nuevoPerfilNombre!.Trim(),
+                    Descripcion = nuevoPerfilDescripcion,
+                    TasaMensual = nuevoPerfilTasaMensual ?? 0m,
+                    GastosAdministrativos = nuevoPerfilGastosAdministrativos ?? 0m,
+                    MinCuotas = minimo,
+                    MaxCuotas = maximo,
+                    Activo = nuevoPerfilActivo,
+                    Orden = nuevoPerfilOrden ?? 0
+                });
+                if (rechazo == null)
+                {
+                    TempData["Success"] = $"Se agregó el perfil «{nuevoPerfilNombre.Trim()}».";
+                    return RedirectToAction(nameof(CreditoPersonal), null, new { returnUrl = Url.GetSafeReturnUrl(returnUrl) }, "s4");
+                }
+
+                foreach (var err in rechazo.Errores)
+                    ModelState.AddModelError(rechazo.Campo, err);
+            }
+
+            return await DevolverAltaRechazadaAsync(returnUrl);
+        }
+
+        // La pantalla vuelve con lo guardado y la ventana del alta abierta con lo escrito (la vista la abre por los valores
+        // que quedan en ModelState).
+        private async Task<IActionResult> DevolverAltaRechazadaAsync(string? returnUrl)
+        {
+            ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
+            return View("CreditoPersonal_tw", await ConstruirCreditoPersonalConfigAsync());
         }
 
         /// <summary>

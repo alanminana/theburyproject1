@@ -5,7 +5,7 @@ una tarea, y se tacha cuando tiene **guía escrita**, **recorrido** «Mostrame c
 paso a 1366 y a 390) y **probada sin datos** (en un ERP recién instalado llega al final o avisa qué falta y ofrece cómo crearlo). Lo que
 quede en «Pendiente» también la deja abierta, salvo los problemas de uso informados aparte en [`usabilidad.md`](usabilidad.md).
 
-**Avance:** 269 de 301 tareas tachadas.
+**Avance:** 270 de 302 tareas tachadas.
 
 ## Para empezar (inicio)
 - [x] Moverse con el menú lateral y las pestañas de cada módulo (plegar el menú; botón de menú en el teléfono) — `menu-y-encabezado`
@@ -326,11 +326,11 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Resolver un valor por revisar: «Hay un valor por revisar» → «Revisar» → aceptarlo o no — `moneda-revisar-valor`, `moneda-cotizaciones`
 - [x] Cambiar la actualización automática: frecuencia, vigencia y variación que pide revisión → «Cambiar» → «Guardar» — `moneda-automatica`, `moneda-cotizaciones`
 - [x] Fijar el tope del vuelto en dólares billete, con motivo: «Cambiar» → «El vuelto tiene que ser menor a», «Motivo del cambio» → «Guardar» — `moneda-vuelto`, `moneda-cotizaciones`
-- [x] Pasar los precios a dólares: «Pasar los precios a dólares» → «Activar la dolarización» — `moneda-pasar-a-dolares`, `moneda-cotizaciones`
-- [x] Volver a precios en pesos: «Dejar de seguir al dólar» › «Volver a precios en pesos» → «Revertir a pesos» — `moneda-volver-a-pesos`, `moneda-cotizaciones`
+- [x] Pasar los precios a dólares: «Pasar los precios a dólares» → otra vez «Pasar los precios a dólares» — `moneda-pasar-a-dolares`, `moneda-cotizaciones`
+- [x] Volver a precios en pesos: «Dejar de seguir al dólar» › «Volver a precios en pesos» → otra vez «Volver a precios en pesos» — `moneda-volver-a-pesos`, `moneda-cotizaciones`
 - [x] Recuperar el estado anterior si se confirmó por error: «Ver importes» → «¿Se confirmó por error? Recuperar el estado anterior» — `moneda-recuperar`
 - [x] Elegir qué pasa con los precios cuando cambia el dólar: «Cuando cambia el dólar» → «Cambiar» → «¿Qué pasa con los precios?» → «Guardar» — `moneda-cuando-cambia`, `moneda-cotizaciones`
-- [x] Actualizar los precios al dólar de hoy: «Actualizar los precios al dólar de hoy» → «Aplicar la cotización a los precios» → «Aplicar la cotización» — `moneda-actualizar-precios`, `moneda-cotizaciones`
+- [x] Actualizar los precios al dólar de hoy: «Actualizar los precios al dólar de hoy» → otra vez «Actualizar los precios al dólar de hoy» — `moneda-actualizar-precios`, `moneda-cotizaciones`
 - [x] Ver los cambios de precios hechos, también los hechos solos: «Cambios de precios por el dólar» → «Ver importes» — `moneda-ver-cambios-precios`
 - [x] Consultar el historial y las consultas a la fuente: «Todas» / «Oficial» / «Blue», «Columnas», «Más viejas», «Consultas a la fuente» — `moneda-ver-historial`, `moneda-cotizaciones`
 - [x] Entender las tres monedas y pactar una venta en dólares: «Moneda de la venta», «Moneda de cobro», «Pactar en dólares» — `moneda-pactar-venta`
@@ -347,6 +347,7 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Quitar una tarjeta: «Editar tarjeta» → «Quitar» — `configuracion-quitar-tarjeta`
 - [x] Agregar cuotas: «Agregar cuotas» («Cantidad de cuotas», «¿Qué se cobra?», «Porcentaje») → «Guardar» — `configuracion-agregar-cuotas`
 - [x] Cambiar unas cuotas: «Editar» → «Guardar» — `configuracion-editar-cuotas`
+- [x] Cambiar todas las cuotas de una tarjeta juntas: «Editar cuotas» («¿Qué se cobra?», «Porcentaje» en cada fila) → «Guardar» — `configuracion-editar-cuotas-juntas`
 - [x] Quitar unas cuotas: «Editar» → «Quitar» — `configuracion-quitar-cuotas`
 - [x] Volver a usar una tarjeta o unas cuotas: «Quitado» → «Volver a usar» — `configuracion-volver-a-usar`
 - [x] Fijar los precios de envíos y armados: «Precio al cliente», «Costo», «Se ofrece» → «Guardar precios» — `configuracion-envios`

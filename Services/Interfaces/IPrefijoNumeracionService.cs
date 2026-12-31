@@ -14,5 +14,12 @@ namespace TheBuryProject.Services.Interfaces
 
         /// <summary>Upsert de los prefijos enviados; vacío vuelve al valor por defecto. Rechaza formatos inválidos.</summary>
         Task GuardarAsync(IEnumerable<PrefijoNumeracionComando> comandos);
+
+        /// <summary>
+        /// true si existen los tipos de documento «Contrato» y «Pagaré»: entonces sus números los da la numeración de cada tipo
+        /// (Configuración → Documentos → Tipos) y los prefijos de contrato y pagaré de esta pantalla no se usan. Es la misma
+        /// condición con la que el contrato elige la numeración (ContratoVentaCreditoService.ObtenerNumerosAsync).
+        /// </summary>
+        Task<bool> RigenTiposDeContratoYPagareAsync();
     }
 }

@@ -1,6 +1,6 @@
 @* Guía «Configurar el crédito personal» (CatalogoAyuda: configuracion-credito-personal). Única fuente del texto. Describe
-   Views/ConfiguracionPago/CreditoPersonal_tw.cshtml (secciones plegables; ventanas «Agregar un plan», «Agregar un perfil» y «Cambiar el perfil»,
-   que guardan también el resto del formulario; «Guardar cambios»; los límites por puntaje piden además clientes.managecreditlimits),
+   Views/ConfiguracionPago/CreditoPersonal_tw.cshtml (secciones plegables; ventanas «Agregar un plan» y «Agregar un perfil», que guardan solo
+   lo suyo (AgregarPlanCreditoPersonal y AgregarPerfilCreditoPersonal), y «Cambiar el perfil», que guarda también el resto del formulario; «Guardar cambios»; los límites por puntaje piden además clientes.managecreditlimits),
    _CreditoAtraso.cshtml y _CreditoAtrasoCambiar.cshtml (recargo por atraso: se ve con configuracion.viewpunitorio, se cambia con
    managepunitorio, cada cambio se agrega con su fecha y no se edita), _CreditoDolares.cshtml (solo si el sistema trabaja con créditos en
    dólares), _CreditoAcciones.cshtml («Plantilla del contrato») y credito-personal-config.js. Toca dinero: describe la pantalla, no recomienda
@@ -12,15 +12,16 @@
     <li>En <strong>«Planes de cuotas»</strong>, tocá <strong>«Agregar un plan»</strong>.</li>
     <li>Escribí la <strong>«Cantidad de cuotas»</strong> y el <strong>«Recargo»</strong>. Con 0 no lleva recargo; vacío usa el <strong>«Recargo general»</strong>. Debajo ves cuánto pagaría una compra de ejemplo.</li>
     <li>Dejá encendido <strong>«Ofrecerlo desde ahora»</strong> si querés venderlo enseguida.</li>
-    <li>Tocá <strong>«Agregar el plan»</strong>. También se guardan los demás cambios que hayas hecho en la pantalla.</li>
+    <li>Tocá <strong>«Agregar el plan»</strong>. Se guarda solo el plan.</li>
 </ol>
+<p class="lp-nota">Si cambiaste algo en la pantalla y todavía no lo guardaste, la ventana lo avisa: <strong>«Guardar los cambios primero»</strong> los guarda, y <strong>«Descartarlos»</strong> los deja como estaban. Si agregás el plan sin hacer ninguna de las dos cosas, esos cambios se pierden.</p>
 <p class="lp-nota">El recargo de un plan se cobra una sola vez, sobre el total de la compra. En cada plan podés cambiar el recargo, marcar <strong>«Cuotas sin recargo»</strong> y apagar <strong>«Se ofrece»</strong> para dejar de venderlo.</p>
 
 <h3>Las demás secciones</h3>
 <ul class="lp-pasos lp-pasos--puntos">
     <li><strong>«Recargo general y gastos»</strong>: el <strong>«Recargo general»</strong> lo usan los planes sin recargo propio. Mientras esté vacío no se puede armar un crédito personal. Los <strong>«Gastos administrativos»</strong> se proponen en cada crédito.</li>
     <li><strong>«Límite de crédito por puntaje»</strong>: lo máximo que puede deber un cliente según su puntaje, de 0 a 5. Un puntaje sin <strong>«Habilitado»</strong> deja a esos clientes sin límite para comprar a crédito. Cambiar los límites pide un permiso más.</li>
-    <li><strong>«Perfiles de clientes»</strong>: condiciones propias para un tipo de cliente. <strong>«Agregar un perfil»</strong> o <strong>«Cambiar»</strong>, y después <strong>«Guardar el perfil»</strong>. El perfil se elige en la ficha del cliente.</li>
+    <li><strong>«Perfiles de clientes»</strong>: condiciones propias para un tipo de cliente. <strong>«Agregar un perfil»</strong> y después <strong>«Agregar el perfil»</strong>, que guarda solo el perfil; o <strong>«Cambiar»</strong> y después <strong>«Guardar el perfil»</strong>, que guarda también el resto de la pantalla. El perfil se elige en la ficha del cliente.</li>
     <li><strong>«Referencias del cliente»</strong>: en <strong>«Pedir al menos»</strong>, cuántas referencias verificadas hacen falta. Con 0 no se piden.</li>
     <li><strong>«Colores de la cuota al simular»</strong>: solo una guía visual al simular un crédito. No decide si el cliente puede comprar.</li>
     <li>Cuando termines, tocá <strong>«Guardar cambios»</strong> en la barra de abajo.</li>

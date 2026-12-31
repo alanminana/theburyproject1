@@ -60,6 +60,7 @@
         <section class="erp-seccion servicios" aria-label="Precios de envíos y armados">
             <p class="cfg-intro">El precio es lo que paga el cliente. El costo es lo que te cuesta a vos: el cliente no lo ve.</p>
             <table class="erp-tabla servicios__tabla">
+                <caption class="sr-only">Precio al cliente, costo y si se ofrece cada envío y cada armado</caption>
                 <thead>
                     <tr>
                         <th scope="col">Servicio</th>
@@ -69,7 +70,7 @@
                     </tr>
                 </thead>
                 <tbody>
-                    <tr class="servicios__grupo"><th scope="colgroup" colspan="4">Envíos <span>por venta</span></th></tr>
+                    <tr class="servicios__grupo"><th scope="rowgroup" colspan="4">Envíos <span>por venta</span></th></tr>
                     @for (var n = 0; n < Model.Envios.Count; n++)
                     {
                         var i = n; // cada importe se dibuja después: necesita el índice de su vuelta
@@ -97,7 +98,7 @@
                     }
                 </tbody>
                 <tbody>
-                    <tr class="servicios__grupo"><th scope="colgroup" colspan="4">Armados <span>por cada unidad</span></th></tr>
+                    <tr class="servicios__grupo"><th scope="rowgroup" colspan="4">Armados <span>por cada unidad</span></th></tr>
                     @for (var n = 0; n < Model.Armados.Count; n++)
                     {
                         var i = n; // cada importe se dibuja después: necesita el índice de su vuelta

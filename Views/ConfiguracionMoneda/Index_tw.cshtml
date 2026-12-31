@@ -33,8 +33,14 @@
 <partial name="_AyudaMoneda" />
 
 @section Scripts {
+    @* Lo común de Configuración: entre otras cosas, Esc en una ventana con lo escrito pregunta antes de cerrarla. *@
+    <script src="~/js/configuracion-general.js" asp-append-version="true"></script>
     @if (esHistorial)
     {
         <script src="~/js/erp-tabla-columnas.js" asp-append-version="true"></script>
+    }
+    @if (Model.Tab is ConfiguracionMonedaViewModel.TabHoy or ConfiguracionMonedaViewModel.TabAjustes)
+    {
+        <script src="~/js/dolar-configuracion.js" asp-append-version="true"></script>
     }
 }

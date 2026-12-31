@@ -2,18 +2,11 @@
 @* Si los precios están en pesos o siguen al dólar, con qué valor, y una sola acción principal según el estado. Todo cambio pasa por
    la vista previa de ConversionMoneda. *@
 @{
-    // La pantalla cuenta qué pasó con los precios; «Ver importes» conserva el nombre técnico de la operación.
-    static string QueSeHizo(TipoConversionMonetaria tipo) => tipo switch
-    {
-        TipoConversionMonetaria.Activacion => "Pasaron a dólares",
-        TipoConversionMonetaria.Revaluacion => "Se actualizaron",
-        TipoConversionMonetaria.Reversion => "Volvieron a pesos",
-        _ => NombreImporte.Operacion(tipo)
-    };
+    // Un nombre por operación: «Qué se hizo» repite el del botón que la empezó, igual que la vista previa y «Ver importes».
     var c = Model.Estado.Configuracion;
     var deHoy = Model.Estado.Efectiva.Cotizacion?.Compra;
     var dolarizado = c.Modo == ModoMonetario.Dolarizado;
-    var pendiente = dolarizado && deHoy is { } hoy && hoy != c.CompraAplicada;
+    var pendiente = DolarHoyUi.DolarDeLosPreciosSiEsOtro(Model.Estado) is not null;
     var puedeActivar = User.TienePermiso("moneda", "activate");
     var puedeAplicar = User.TienePermiso("moneda", "revalue");
     var puedeConfigurar = User.TienePermiso("moneda", "configure");
@@ -125,7 +118,7 @@
                 {
                     <tr>
                         <td>@DolarHoyUi.FechaHora(conversion.FechaUtc)</td>
-                        <td>@QueSeHizo(conversion.Tipo)@(conversion.Automatica ? ", solo" : "")</td>
+                        <td>@NombreImporte.Operacion(conversion.Tipo)@(conversion.Automatica ? " (automática)" : "")</td>
                         <td class="erp-tabla__num">@DolarHoyUi.Pesos(conversion.CompraAplicada)</td>
                         <td>@conversion.Usuario</td>
                         <td><span class="dolar-motivo">@conversion.Motivo</span></td>

@@ -1,6 +1,7 @@
 @* Guía «Cambiar los prefijos de numeración» (CatalogoAyuda: configuracion-prefijos). Única fuente del texto. Describe
    Views/PrefijosNumeracion/Index_tw.cshtml (grupos Ventas, Crédito personal, Facturación, Devoluciones y compras; el ejemplo que sigue lo
-   escrito y «Volver al original», de configuracion-datos.js; «Guardar prefijos») y PrefijosNumeracionController (configuracion.update). Los
+   escrito y «Volver al original», de configuracion-datos.js; «Guardar prefijos»; contrato y pagaré solo para leer cuando rigen sus tipos de
+   documento) y PrefijosNumeracionController (configuracion.update). Los
    documentos ya emitidos no cambian. No usa importes. *@
 <p class="lp-lead">Con qué letras empieza el número de cada documento: cotizaciones, ventas, créditos, facturas, devoluciones y órdenes de compra.</p>
 
@@ -13,6 +14,7 @@
 </ol>
 
 <p class="lp-nota">Los documentos ya emitidos conservan su número. El prefijo nuevo sale en los que se emitan después.</p>
+<p class="lp-nota">El contrato y el pagaré del crédito personal se numeran con sus tipos de documento cuando existen: ahí sus prefijos se ven solo para leer y se cambian en <strong>«Tipos de documento»</strong>.</p>
 <p class="lp-nota">En ventas, cotizaciones, facturas y órdenes de compra, cada prefijo lleva su propia cuenta: con uno nuevo, el número vuelve a empezar en 1. En los demás documentos el número sigue donde iba y solo cambian las letras.</p>
 
 <h3>Si algo no sale</h3>

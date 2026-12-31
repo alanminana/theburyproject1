@@ -17,8 +17,10 @@ const leer = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8').r
 const sinComentarios = (razor) => razor.replace(/@\*[\s\S]*?\*@/g, '');
 const PARTIAL = sinComentarios(leer('Views/Shared/_ConfirmModal.cshtml'));
 const SCORING = sinComentarios(leer('Views/Mantenimiento/ScoringGlobal_tw.cshtml'));
+// Con «Aplicar» habilitado, como después de una vista previa con cambios (el servidor decide disabled="@sinAplicar").
 const PASOS = (SCORING.match(/<ol class="cfg-pasos"[\s\S]*?<\/ol>/) || [''])[0]
     .replace(/asp-action="(\w+)"/g, 'action="/Mantenimiento/$1"')
+    .replace(/\sdisabled="@\w+"/g, '')
     .replace(/@Html\.AntiForgeryToken\(\)/g, '<input type="hidden" name="__RequestVerificationToken" value="t">');
 
 const BARRA = `<div class="erp-barra-accion" data-cfg-barra>
@@ -263,6 +265,24 @@ test('recálculo: un corte de red libera las dos acciones sin reenviar', async (
     expect(errores).toEqual([]);
 });
 
+test('recálculo: sin vista previa «Aplicar» llega deshabilitado y un corte de red no lo habilita', async ({ page }) => {
+    const sinMirar = PASOS.replace('<button type="submit" class="btn-erp-secondary"', '<button type="submit" class="btn-erp-secondary" disabled');
+    const { posts, errores } = await montar(page, `${sinMirar}<p data-cfg-ocupado role="status"></p>`);
+    const ejecutar = page.locator('.cfg-paso--escribe').getByRole('button', { name: 'Aplicar' });
+    const previa = page.getByRole('button', { name: 'Ver qué cambiaría' });
+
+    await expect(ejecutar).toBeDisabled();
+    await previa.click();
+    await expect(previa).toBeDisabled();
+    await page.evaluate(() => window.dispatchEvent(new Event('offline')));
+    await expect(previa).toBeEnabled();
+    await expect(ejecutar).toBeDisabled();
+    await page.waitForTimeout(1100);
+    expect(posts).toHaveLength(1);
+    expect(posts[0].datos.get('preview')).toBe('true');
+    expect(errores).toEqual([]);
+});
+
 test('recálculo: la vista previa demorada se envía una sola vez', async ({ page }) => {
     const { posts } = await montar(page, `${PASOS}<p data-cfg-ocupado role="status"></p>`);
     const selector = 'input[name="preview"][value="true"] ~ button';
@@ -271,4 +291,52 @@ test('recálculo: la vista previa demorada se envía una sola vez', async ({ pag
     await page.waitForTimeout(1100);
     expect(posts).toHaveLength(1);
     expect(posts[0].datos.get('preview')).toBe('true');
+});
+
+// Crédito personal: «Agregar el plan» guarda solo el plan (formaction propio). La ventana está dentro del formulario de la página.
+const CREDITO = `<form id="credito-config-form" method="post" action="/ConfiguracionPago/CreditoPersonal" data-cfg-form>
+  <label for="tasa">Recargo general</label><input id="tasa" name="DefaultsGlobales.TasaMensual" type="number" value="5">
+  <button type="button" data-dialogo-abrir="m-cuota">Agregar un plan</button>
+  <dialog id="m-cuota" class="erp-dialogo" aria-labelledby="m-cuota-t" data-credito-dialogo data-credito-solo>
+    <h2 id="m-cuota-t">Agregar un plan</h2>
+    <label for="nuevaCuotaCantidad">Cantidad de cuotas</label>
+    <input id="nuevaCuotaCantidad" name="nuevaCuotaCantidad" type="number" min="1" max="120" data-obligatorio data-inicial="">
+    <div data-credito-otros hidden><p>Tenés cambios sin guardar en la página.</p>
+      <button type="button" data-credito-guardar-pagina>Guardar los cambios primero</button>
+      <button type="button" data-credito-descartar>Descartarlos</button></div>
+    <button type="button" data-dialogo-cerrar>Cancelar</button>
+    <button type="submit" data-credito-aceptar formnovalidate formaction="/ConfiguracionPago/AgregarPlanCreditoPersonal">Agregar el plan</button>
+  </dialog>
+  ${BARRA}
+</form>`;
+
+test('crédito personal: Enter en la página guarda la página aunque el primer botón sea el de una ventana cerrada', async ({ page }) => {
+    const { posts, errores } = await montar(page, CREDITO);
+    await page.locator('#tasa').fill('7');
+    await page.locator('#tasa').press('Enter');
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0].ruta).toBe('/ConfiguracionPago/CreditoPersonal');
+    expect(posts[0].datos.get('DefaultsGlobales.TasaMensual')).toBe('7');
+    expect(errores).toEqual([]);
+});
+
+test('crédito personal: «Guardar los cambios primero» envía la página aunque antes se intentó agregar sin cuotas', async ({ page }) => {
+    const { posts, errores } = await montar(page, CREDITO);
+    await page.locator('#tasa').fill('8');
+    await page.getByRole('button', { name: 'Agregar un plan' }).click();
+    const ventana = page.locator('#m-cuota');
+    await expect(ventana.getByText('Tenés cambios sin guardar en la página.')).toBeVisible();
+
+    // Sin cantidad, «Agregar el plan» no envía y deja el campo marcado como obligatorio.
+    await ventana.getByRole('button', { name: 'Agregar el plan' }).click();
+    await expect(page.locator('#nuevaCuotaCantidad')).toBeFocused();
+    expect(posts).toHaveLength(0);
+
+    await ventana.getByRole('button', { name: 'Guardar los cambios primero' }).click();
+    await expect(ventana).toBeHidden();
+    await expect.poll(() => posts.length).toBe(1);
+    expect(posts[0].ruta).toBe('/ConfiguracionPago/CreditoPersonal');
+    expect(posts[0].datos.get('DefaultsGlobales.TasaMensual')).toBe('8');
+    expect(posts[0].datos.get('nuevaCuotaCantidad')).toBe('');
+    expect(errores).toEqual([]);
 });
