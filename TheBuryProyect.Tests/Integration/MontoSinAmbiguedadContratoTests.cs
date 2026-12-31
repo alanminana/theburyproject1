@@ -68,7 +68,7 @@ public class MontoSinAmbiguedadContratoTests
     [InlineData(typeof(MercadoLibreController), "ListingEditar", "precio")]
     [InlineData(typeof(MercadoLibreController), "OrdenLiquidar", "netoReal")]
     [InlineData(typeof(ConfiguracionMonedaController), "GuardarVueltoDolares", "vueltoMaximoUsd")]
-    [InlineData(typeof(ConfiguracionPagoController), "CreditoPersonal", "nuevoPerfilGastosAdministrativos")]
+    [InlineData(typeof(ConfiguracionPagoController), "AgregarPerfilCreditoPersonal", "nuevoPerfilGastosAdministrativos")]
     public void ParametrosDeAccionConImportes_DeclaranElMarcador(Type controlador, string accion, string parametro)
     {
         var p = controlador.GetMethods().Where(m => m.Name == accion).SelectMany(m => m.GetParameters()).Single(x => x.Name == parametro);
