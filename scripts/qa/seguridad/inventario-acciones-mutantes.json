@@ -6147,32 +6147,6 @@
     "excluidaPorDiseno": false
   },
   {
-    "id": "Mora.GuardarConfiguracion:POST",
-    "controller": "Mora",
-    "accion": "GuardarConfiguracion",
-    "verbo": "POST",
-    "ruta": "/Mora/GuardarConfiguracion",
-    "permisos": [
-      "cobranzas.viewarrears",
-      "mora.config"
-    ],
-    "rolesRequeridos": [],
-    "consumes": "",
-    "parametros": [
-      {
-        "nombre": "returnUrl",
-        "tipo": "String",
-        "fuente": "Auto"
-      },
-      {
-        "nombre": "viewModel",
-        "tipo": "ConfiguracionMoraViewModel",
-        "fuente": "Auto"
-      }
-    ],
-    "excluidaPorDiseno": false
-  },
-  {
     "id": "Mora.GuardarConfiguracionExpandida:POST",
     "controller": "Mora",
     "accion": "GuardarConfiguracionExpandida",
