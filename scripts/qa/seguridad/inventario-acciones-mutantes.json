@@ -2330,6 +2330,27 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "ConfiguracionPago.EditarCuotasTarjeta:POST",
+    "controller": "ConfiguracionPago",
+    "accion": "EditarCuotasTarjeta",
+    "verbo": "POST",
+    "ruta": "/ConfiguracionPago/EditarCuotasTarjeta",
+    "permisos": [
+      "configuracion.update",
+      "configuracion.view"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "cuotas",
+        "tipo": "CuotasTarjetaCommandViewModel",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "ConfiguracionPago.EditarMedioPagoGlobal:POST",
     "controller": "ConfiguracionPago",
     "accion": "EditarMedioPagoGlobal",

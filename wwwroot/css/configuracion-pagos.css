@@ -112,6 +112,36 @@ section.medios-guardado { border-color: var(--erp-primary); }
 .medios-mas__campos { display: grid; gap: 1rem; padding-top: .25rem; }
 .btn-erp-ghost.medios-quitar { margin-inline-end: auto; color: var(--pal-danger-300); }
 
+/* «Editar cuotas»: una fila por cuota, con lo que se cobra y el porcentaje. Más ancha que las otras ventanas para que cada cuota
+   entre en un renglón; en una ventana angosta, cada cuota se apila con sus rótulos a la vista. */
+.erp-dialogo.medios-cuotas { width: min(46rem, calc(100vw - 1.5rem)); }
+.medios-cuotas .erp-dialogo__cuerpo { container: medios-cuotas / inline-size; }
+.medios-cuotas__tabla tbody tr:first-child { border-top: 0; }
+.medios-cuotas__tabla tbody :is(th, td) { padding-inline: 0 1rem; vertical-align: top; }
+.medios-cuotas__tabla tbody th { padding-top: 1.25rem; font-weight: 600; white-space: nowrap; }
+.medios-cuotas__tabla tbody tr:hover { background: none; }
+/* El encabezado de la columna ya lo dice: los rótulos se ven recién cuando la tabla se apila. */
+.medios-cuotas__tabla :is(.medios-sentido > legend, .medios-cuotas__porcentaje label) {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.erp-tabla tbody td.medios-cuotas__porcentaje { width: 11rem; padding-inline-end: 0; }
+.medios-cuotas__porcentaje .medios-corto { width: 100%; }
+.medios-cuotas__porcentaje .erp-campo__error { display: block; margin-top: .25rem; }
+.medios-cuotas__porcentaje .erp-campo__error:empty { display: none; }
+
+@container medios-cuotas (max-width: 36rem) {
+    .medios-cuotas__tabla, .medios-cuotas__tabla tbody { display: block; }
+    .medios-cuotas__tabla thead { display: none; }
+    .medios-cuotas__tabla tbody tr { display: grid; gap: .5rem; padding-block: .875rem; }
+    .medios-cuotas__tabla tbody :is(th, td), .erp-tabla tbody td.medios-cuotas__porcentaje { width: auto; padding: 0; }
+    .medios-cuotas__tabla tbody th { font-size: var(--erp-fs-lectura); }
+    .medios-cuotas__tabla :is(.medios-sentido > legend, .medios-cuotas__porcentaje label) {
+        position: static; width: auto; height: auto; clip-path: none; margin-bottom: .25rem;
+    }
+    .medios-cuotas__porcentaje label { display: block; font-weight: 600; }
+    .medios-cuotas__porcentaje .medios-corto { width: 10rem; }
+}
+
 @container (max-width: 52rem) {
     .medios { grid-template-columns: minmax(0, 1fr); }
     .medios__lista { grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); }

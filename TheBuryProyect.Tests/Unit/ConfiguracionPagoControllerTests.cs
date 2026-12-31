@@ -48,6 +48,7 @@ public sealed class ConfiguracionPagoControllerTests
     [InlineData(nameof(ConfiguracionPagoController.CrearPlanGlobal))]
     [InlineData(nameof(ConfiguracionPagoController.EditarPlanGlobal))]
     [InlineData(nameof(ConfiguracionPagoController.CambiarEstadoPlanGlobal))]
+    [InlineData(nameof(ConfiguracionPagoController.EditarCuotasTarjeta))]
     public void ConfiguracionPagoController_AccionesEscritura_UsanModuloCanonicoUpdate(string methodName)
     {
         var method = typeof(ConfiguracionPagoController).GetMethods()
@@ -842,6 +843,100 @@ public sealed class ConfiguracionPagoControllerTests
         Assert.Equal(100_000m, preview.MontoReferencia);
     }
 
+    // -------------------------------------------------------------------------
+    // D7: «Editar cuotas», todas las cuotas de una tarjeta en una ventana
+    // -------------------------------------------------------------------------
+
+    private static CuotasTarjetaCommandViewModel CuotasDeVisa() => new()
+    {
+        ConfiguracionPagoId = 4,
+        ConfiguracionTarjetaId = 8,
+        Filas =
+        [
+            new() { PlanId = 21, Sentido = SentidoAjusteCuota.Recargo, Porcentaje = 10m },
+            new() { PlanId = 22, Sentido = SentidoAjusteCuota.Descuento, Porcentaje = 120m }
+        ]
+    };
+
+    private static System.Text.Json.JsonElement Borrador(ConfiguracionPagoController controller) =>
+        System.Text.Json.JsonDocument.Parse(Assert.IsType<string>(controller.TempData["MediosBorrador"])).RootElement;
+
+    [Fact]
+    public async Task EditarCuotasTarjeta_Guardado_AvisaCuantasCambiaronYVuelveAlMedio()
+    {
+        var admin = new FakeConfiguracionPagoGlobalAdminService { ResultadoCuotas = new("de Visa", 2) };
+        var controller = CrearController(admin);
+
+        var redirect = Assert.IsType<RedirectToActionResult>(await controller.EditarCuotasTarjeta(CuotasDeVisa()));
+
+        Assert.Equal(nameof(ConfiguracionPagoController.MediosPago), redirect.ActionName);
+        Assert.Equal(4, redirect.RouteValues!["medioId"]);
+        Assert.Equal("Se guardaron las cuotas de Visa: 2 cambios.", controller.TempData["Success"]);
+        Assert.Null(controller.TempData["MediosBorrador"]);
+        Assert.Single(admin.CuotasRecibidas);
+    }
+
+    [Fact]
+    public async Task EditarCuotasTarjeta_SinCambios_LoDice()
+    {
+        var controller = CrearController(new FakeConfiguracionPagoGlobalAdminService { ResultadoCuotas = new("para todas las tarjetas", 0) });
+
+        await controller.EditarCuotasTarjeta(CuotasDeVisa());
+
+        Assert.Equal("No había cambios: las cuotas para todas las tarjetas siguen como estaban.", controller.TempData["Success"]);
+    }
+
+    [Fact]
+    public async Task EditarCuotasTarjeta_RechazoDelServicio_ReabreLaVentanaConLaCuotaQueHayQueCorregir()
+    {
+        var admin = new FakeConfiguracionPagoGlobalAdminService
+        {
+            ResultadoCuotas = new("de Visa", 0, "3 cuotas: el descuento tiene que ser menor que 100 %.", PlanIdConError: 22)
+        };
+        var controller = CrearController(admin);
+
+        var redirect = Assert.IsType<RedirectToActionResult>(await controller.EditarCuotasTarjeta(CuotasDeVisa()));
+
+        Assert.Equal(4, redirect.RouteValues!["medioId"]);
+        var borrador = Borrador(controller);
+        Assert.Equal("cuotas", borrador.GetProperty("dialogo").GetString());
+        Assert.Equal("3 cuotas: el descuento tiene que ser menor que 100 %.", borrador.GetProperty("error").GetString());
+        Assert.Equal("22", borrador.GetProperty("campos").GetProperty(CuotasTarjetaUi.PlanConError).GetString());
+        Assert.Null(controller.TempData["Success"]);
+    }
+
+    [Fact]
+    public async Task EditarCuotasTarjeta_UnPorcentajeQueNoSeEntiende_NoLlamaAlServicioYMarcaEsaCuota()
+    {
+        var admin = new FakeConfiguracionPagoGlobalAdminService();
+        var controller = CrearController(admin);
+        controller.ModelState.AddModelError("Filas[1].Porcentaje", "Ingresá un monto válido.");
+
+        await controller.EditarCuotasTarjeta(CuotasDeVisa());
+
+        Assert.Empty(admin.CuotasRecibidas);
+        var borrador = Borrador(controller);
+        Assert.Equal("Ingresá un monto válido.", borrador.GetProperty("error").GetString());
+        Assert.Equal("22", borrador.GetProperty("campos").GetProperty(CuotasTarjetaUi.PlanConError).GetString());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task EditarCuotasTarjeta_UnaFallaDelServicio_NoEsUn500YReabreLaVentana(bool deNegocio)
+    {
+        var controller = CrearController(new FakeConfiguracionPagoGlobalAdminService
+        {
+            FallaCuotas = deNegocio ? new InvalidOperationException("Medio de pago global no encontrado.") : new TimeoutException("base caída")
+        });
+
+        Assert.IsType<RedirectToActionResult>(await controller.EditarCuotasTarjeta(CuotasDeVisa()));
+
+        var error = Borrador(controller).GetProperty("error").GetString();
+        Assert.Equal(deNegocio ? "Medio de pago global no encontrado." : "No se pudieron guardar las cuotas. Volvé a intentarlo.", error);
+        Assert.DoesNotContain("base caída", error);
+    }
+
     private static ConfiguracionPagoController CrearController(
         FakeConfiguracionPagoGlobalAdminService adminService,
         IConfiguracionPunitorioService? punitorioService = null,
@@ -943,6 +1038,16 @@ public sealed class ConfiguracionPagoControllerTests
             Task.FromResult<PlanPagoGlobalAdminViewModel?>(new PlanPagoGlobalAdminViewModel { Id = id });
 
         public Task<bool> CambiarEstadoPlanGlobalAsync(int id, bool activo) => Task.FromResult(true);
+
+        public CuotasTarjetaResultado ResultadoCuotas { get; init; } = new("de Visa", 2);
+        public Exception? FallaCuotas { get; init; }
+        public List<CuotasTarjetaCommandViewModel> CuotasRecibidas { get; } = new();
+
+        public Task<CuotasTarjetaResultado> ActualizarCuotasTarjetaAsync(CuotasTarjetaCommandViewModel command)
+        {
+            CuotasRecibidas.Add(command);
+            return FallaCuotas is null ? Task.FromResult(ResultadoCuotas) : Task.FromException<CuotasTarjetaResultado>(FallaCuotas);
+        }
     }
 
     private sealed class FakeConfiguracionPagoService : IConfiguracionPagoService

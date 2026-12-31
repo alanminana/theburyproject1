@@ -61,6 +61,8 @@ public class ConfiguracionPagoChequeMedioTests
             Llamadas.Add(m.Name);
             if (m.Name is "EliminarMedioPagoAsync" or "CambiarEstadoPlanGlobalAsync" or "CambiarEstadoTarjetaGlobalAsync")
                 return Task.FromResult(true);
+            if (m.Name == "ActualizarCuotasTarjetaAsync")
+                return Task.FromResult(new CuotasTarjetaResultado("de la tarjeta", 1));
             throw new NotSupportedException(m.Name);
         }
     }
@@ -165,6 +167,42 @@ public class ConfiguracionPagoChequeMedioTests
         await cSa.EliminarMedioPagoGlobal(9);
         await cSa.CambiarEstadoPlanGlobal(5, true, 9);
         Assert.Equal(new[] { "EliminarMedioPagoAsync", "CambiarEstadoPlanGlobalAsync" }, aSa.Llamadas);
+    }
+
+    [Fact]
+    public async Task EditarCuotas_Cheque_ComoAdministrador_SeRechaza_ComoSuperAdminSeAplica()
+    {
+        CuotasTarjetaCommandViewModel Cuotas() => new()
+        {
+            ConfiguracionPagoId = 9,
+            Filas = [new() { PlanId = 5, Sentido = SentidoAjusteCuota.Recargo, Porcentaje = 3m }]
+        };
+
+        var (cAdm, _, aAdm) = Crear(Roles.Administrador);
+        await cAdm.EditarCuotasTarjeta(Cuotas());
+        Assert.Empty(aAdm.Llamadas);
+        Assert.Contains("SuperAdmin", cAdm.TempData["Error"]?.ToString());
+
+        // También si la tarjeta es del cheque y el medio se escribió a mano.
+        var (cTarjeta, _, aTarjeta) = Crear(Roles.Administrador);
+        await cTarjeta.EditarCuotasTarjeta(new CuotasTarjetaCommandViewModel { ConfiguracionPagoId = 3, ConfiguracionTarjetaId = 6 });
+        Assert.Empty(aTarjeta.Llamadas);
+
+        var (cSa, _, aSa) = Crear(Roles.SuperAdmin);
+        await cSa.EditarCuotasTarjeta(Cuotas());
+        Assert.Equal(new[] { "ActualizarCuotasTarjetaAsync" }, aSa.Llamadas);
+    }
+
+    [Fact]
+    public async Task EditarCuotas_OtroMedio_ComoAdministrador_SeAplica()
+    {
+        var (c, _, a) = Crear(Roles.Administrador);
+        await c.EditarCuotasTarjeta(new CuotasTarjetaCommandViewModel
+        {
+            ConfiguracionPagoId = 3,
+            Filas = [new() { PlanId = 15, Sentido = SentidoAjusteCuota.Ninguno }]
+        });
+        Assert.Equal(new[] { "ActualizarCuotasTarjetaAsync" }, a.Llamadas);
     }
 
     [Fact]

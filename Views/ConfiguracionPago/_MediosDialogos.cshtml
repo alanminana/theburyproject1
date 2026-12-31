@@ -1,6 +1,19 @@
 @model List<TipoPago>
 @* Un diálogo por entidad, para altas y cambios. configuracion-pagos.js lo carga con data-medios-datos del botón que lo abre (MediosPagoUi):
-   título, dónde se guarda y los valores de cada campo por su nombre. model = tipos de medio que todavía no están cargados. *@
+   título, dónde se guarda y los valores de cada campo por su nombre. model = tipos de medio que todavía no están cargados.
+   Además, una ventana por renglón con cuotas para cambiarlas todas juntas («Editar cuotas»), que llega escrita con lo guardado. *@
+@using System.Globalization
+@{
+    var gruposConCuotas = ViewData["GruposConCuotas"] as IReadOnlyList<MediosPagoUi.Grupo> ?? [];
+    var cuotasRechazadas = ViewData["CuotasRechazadas"] as MediosPagoUi.Borrador;
+
+    // Eliminar el crédito personal no se parece a eliminar otro medio: se dice qué pasa con las ventas y con los créditos.
+    var eliminaCreditoPersonal = ViewData["MedioActual"] is TipoPago.CreditoPersonal;
+    var eliminarTitulo = eliminaCreditoPersonal ? "¿Eliminar el crédito personal?" : "¿Eliminar este medio de pago?";
+    var eliminarTexto = eliminaCreditoPersonal
+        ? "Ya no se va a poder vender con crédito personal: deja de aparecer en las ventas y las cotizaciones nuevas, y su configuración no se puede guardar hasta que lo vuelvas a agregar. Los créditos ya dados no cambian: sus cuotas y moras se siguen cobrando. Sus planes, su recargo y sus límites quedan guardados y vuelven si lo agregás de nuevo con «Agregar medio». Si solo querés dejar de ofrecerlo, cancelá y desmarcá «Se ofrece en las ventas»."
+        : "Deja de aparecer, con sus tarjetas y cuotas. Si más adelante lo volvés a agregar, vuelven quitadas y elegís cuáles usar. Si solo querés dejar de ofrecerlo, cancelá y desmarcá «Se ofrece en las ventas».";
+}
 
 <dialog id="medios-dialogo-plan" class="erp-dialogo erp-legible" aria-labelledby="medios-plan-titulo">
     <form asp-action="CrearPlanGlobal" method="post" data-medios-form data-prevent-double-submit>
@@ -151,7 +164,88 @@
         </div>
     </form>
     <form asp-action="EliminarMedioPagoGlobal" method="post" id="medios-quitar-medio" data-medios-form-quitar data-prevent-double-submit
-          data-confirm-title="¿Eliminar este medio de pago?" data-confirm-label="Eliminar"
-          data-confirm="Deja de aparecer, con sus tarjetas y cuotas. Si más adelante lo volvés a agregar, vuelven quitadas y elegís cuáles usar. Si solo querés dejar de ofrecerlo, cancelá y desmarcá «Se ofrece en las ventas».">
+          data-confirm-title="@eliminarTitulo" data-confirm-label="Eliminar" data-confirm="@eliminarTexto">
     </form>
 </dialog>
+
+@foreach (var grupo in gruposConCuotas)
+{
+    var id = $"medios-cuotas-{grupo.Tarjeta?.Id ?? 0}";
+    var alcance = CuotasTarjetaUi.Alcance(grupo);
+    // Rechazada por el servidor: vuelve abierta con lo escrito (configuracion-pagos.js lee data-medios-cuotas-rechazo) y el motivo arriba.
+    // Razor escribe los data-* aunque valgan null: el atributo queda vacío y el script lo ignora.
+    var rechazo = CuotasTarjetaUi.Rechazo(cuotasRechazadas, grupo);
+    <dialog id="@id" class="erp-dialogo erp-legible medios-cuotas" aria-labelledby="@id-titulo" data-medios-cuotas data-medios-cuotas-rechazo="@rechazo?.Datos">
+        <form asp-action="EditarCuotasTarjeta" method="post" data-prevent-double-submit data-medios-clave="@(grupo.Tarjeta == null ? null : $"tarjeta-{grupo.Nombre}")">
+            <input type="hidden" name="ConfiguracionPagoId" value="@grupo.Medio.Id" />
+            <input type="hidden" name="ConfiguracionTarjetaId" value="@grupo.Tarjeta?.Id" />
+            <h2 id="@id-titulo" class="erp-dialogo__titulo">Editar las cuotas @alcance</h2>
+            <div class="erp-dialogo__cuerpo">
+                @if (rechazo != null)
+                {
+                    @* data-cfg-rechazo: con lo devuelto, Esc pregunta antes de cerrar (configuracion-general.js). *@
+                    <div class="alert-erp alert-erp-error" data-medios-cuotas-error data-cfg-rechazo>@rechazo.Motivo</div>
+                }
+                else
+                {
+                    <div class="alert-erp alert-erp-error" data-medios-cuotas-error hidden></div>
+                }
+                <p class="erp-campo__ayuda">Cada recargo o descuento se aplica una sola vez sobre el total de la venta, no por cada cuota.</p>
+                <table class="erp-tabla medios-cuotas__tabla" data-ayuda-ancla="configuracion-medios-cuotas-filas">
+                    <caption class="sr-only">Cuotas @alcance: qué se cobra en cada una</caption>
+                    <thead>
+                        <tr><th scope="col">Cuotas</th><th scope="col">¿Qué se cobra?</th><th scope="col">Porcentaje</th></tr>
+                    </thead>
+                    <tbody>
+                        @for (var i = 0; i < grupo.Planes.Count; i++)
+                        {
+                            var plan = grupo.Planes[i];
+                            var cuotas = MediosPagoUi.Cuotas(plan.CantidadCuotas);
+                            var campo = $"{id}-{i}";
+                            var sentido = plan.AjustePorcentaje > 0m ? SentidoAjusteCuota.Recargo : plan.AjustePorcentaje < 0m ? SentidoAjusteCuota.Descuento : SentidoAjusteCuota.Ninguno;
+                            var numero = sentido == SentidoAjusteCuota.Ninguno ? null : Math.Abs(plan.AjustePorcentaje).ToString("0.####", CultureInfo.InvariantCulture);
+                            <tr data-medios-cuota="@plan.Id">
+                                <th scope="row">
+                                    @cuotas
+                                    @if (!string.IsNullOrWhiteSpace(plan.Etiqueta) && !string.Equals(plan.Etiqueta.Trim(), cuotas, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span class="medios__etiqueta">@plan.Etiqueta</span>
+                                    }
+                                    <input type="hidden" name="Filas[@i].PlanId" value="@plan.Id" />
+                                </th>
+                                <td>
+                                    <fieldset class="medios-sentido">
+                                        <legend>¿Qué se cobra<span class="sr-only"> en @cuotas</span>?</legend>
+                                        @foreach (var (valor, texto) in new[] { (SentidoAjusteCuota.Ninguno, "Nada"), (SentidoAjusteCuota.Recargo, "Recargo"), (SentidoAjusteCuota.Descuento, "Descuento") })
+                                        {
+                                            <label class="erp-opcion"><input type="radio" name="Filas[@i].Sentido" value="@valor" checked="@(valor == sentido)" data-medios-cuota-sentido /> @texto</label>
+                                        }
+                                    </fieldset>
+                                </td>
+                                <td class="medios-cuotas__porcentaje">
+                                    <div data-medios-cuota-porcentaje hidden="@(sentido == SentidoAjusteCuota.Ninguno)">
+                                        <label for="@campo-porcentaje">Porcentaje<span class="sr-only"> de @cuotas</span></label>
+                                        <div class="cfg-afijo cfg-afijo--suf medios-corto">
+                                            <input id="@campo-porcentaje" name="Filas[@i].Porcentaje" type="number" inputmode="decimal" min="0.0001" step="0.0001" required
+                                                   class="input-erp" value="@numero" disabled="@(sentido == SentidoAjusteCuota.Ninguno)"
+                                                   max="@(sentido == SentidoAjusteCuota.Descuento ? "99.9999" : "999.9999")" data-cfg-validar
+                                                   data-msg-minimo="Ingresá un número mayor que cero."
+                                                   data-msg-maximo="@(sentido == SentidoAjusteCuota.Descuento ? "El descuento tiene que ser menor que 100 %." : "No puede superar 999,9999 %.")"
+                                                   aria-describedby="@campo-porcentaje-error" />
+                                            <span aria-hidden="true">%</span>
+                                        </div>
+                                        <span class="erp-campo__error" id="@campo-porcentaje-error"></span>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+            <div class="erp-dialogo__pie" data-ayuda-ancla="configuracion-medios-cuotas-pie">
+                <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+                <button type="submit" class="btn-erp-primary">Guardar</button>
+            </div>
+        </form>
+    </dialog>
+}

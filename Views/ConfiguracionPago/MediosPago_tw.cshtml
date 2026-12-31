@@ -14,21 +14,27 @@
         ?? Model.Medios.FirstOrDefault();
     var mostrarQuitadas = Context.Request.Query["mostrarQuitadas"].FirstOrDefault() == "true";
 
-    // Alta o edición que el servidor rechazó: se reabre su diálogo con lo escrito, y el motivo se dice ahí y no arriba.
-    var borrador = puedeEditar ? MediosPagoUi.LeerBorrador(TempData["MediosBorrador"] as string) : null;
-    var reabrir = borrador == null ? null : MediosPagoUi.Reabrir(Url, medio, borrador);
-    if (reabrir != null)
-    {
-        TempData.Remove("Error");
-    }
-    var falloLaCarga = medio == null && TempData.Peek("Error") != null;
-
     // Hay un medio por tipo. Cheque lo crea y administra solo un SuperAdmin.
     var tiposDisponibles = Enum.GetValues<TipoPago>().Distinct()
         .Where(t => t != TipoPago.Tarjeta && (t != TipoPago.Cheque || esSuperAdmin) && Model.Medios.All(m => m.TipoPago != t))
         .ToList();
-    var puedeAgregarMedio = puedeEditar && tiposDisponibles.Count > 0 && !falloLaCarga;
     var puedeEditarMedio = puedeEditar && medio != null && (medio.TipoPago != TipoPago.Cheque || esSuperAdmin);
+    IReadOnlyList<MediosPagoUi.Grupo> grupos = medio == null ? [] : MediosPagoUi.Grupos(medio, puedeEditarMedio);
+
+    // Cada renglón con cuotas tiene su ventana para cambiarlas todas juntas (D7).
+    var gruposConCuotas = grupos.Where(g => g.PuedeEditar && g.Planes.Count > 0).ToList();
+
+    // Alta o edición que el servidor rechazó: se reabre su diálogo con lo escrito, y el motivo se dice ahí y no arriba.
+    // La ventana de las cuotas se reabre si su renglón sigue en la pantalla; si no, el motivo queda arriba.
+    var borrador = puedeEditar ? MediosPagoUi.LeerBorrador(TempData["MediosBorrador"] as string) : null;
+    var reabrir = borrador == null || borrador.Dialogo == "cuotas" ? null : MediosPagoUi.Reabrir(Url, medio, borrador);
+    var cuotasRechazadas = gruposConCuotas.Any(g => CuotasTarjetaUi.Rechazo(borrador, g) != null) ? borrador : null;
+    if (reabrir != null || cuotasRechazadas != null)
+    {
+        TempData.Remove("Error");
+    }
+    var falloLaCarga = medio == null && TempData.Peek("Error") != null;
+    var puedeAgregarMedio = puedeEditar && tiposDisponibles.Count > 0 && !falloLaCarga;
 }
 
 @section Styles {
@@ -82,7 +88,6 @@
             <div class="medios__detalle" data-medios-detalle>
                 @{
                     var tipoDelMedio = MediosPagoUi.Tipo(medio.TipoPago);
-                    var grupos = MediosPagoUi.Grupos(medio, puedeEditarMedio);
                 }
                 <section class="erp-seccion" aria-labelledby="medio-titulo" data-medios-fila="medio">
                     <div class="erp-encabezado">
@@ -145,7 +150,8 @@
 
     @if (puedeEditar)
     {
-        <partial name="_MediosDialogos" model="tiposDisponibles" />
+        <partial name="_MediosDialogos" model="tiposDisponibles"
+                 view-data="@(new ViewDataDictionary(ViewData) { { "MedioActual", medio?.TipoPago }, { "GruposConCuotas", gruposConCuotas }, { "CuotasRechazadas", cuotasRechazadas } })" />
     }
 </div>
 
