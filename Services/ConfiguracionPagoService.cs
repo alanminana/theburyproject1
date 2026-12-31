@@ -5,6 +5,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Auditoria;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
 using TheBuryProject.ViewModels;
@@ -53,6 +54,121 @@ namespace TheBuryProject.Services
         private void AuditarPlan(string medio, ConfiguracionPagoPlan plan, string? antes, string verbo) =>
             _auditoria?.AgregarEvento(ModuloAuditoriaPlanes, AccionAuditoriaPlan, nameof(ConfiguracionPagoPlan),
                 $"{verbo} el plan del medio {medio}: {(antes is null ? "" : antes + " → ")}{DescribirPlan(plan)}.");
+
+        // B-6 (R10): cada cambio de configuración deja el valor de antes y el de después, con el rótulo de su pantalla.
+        public const string AccionAuditoriaTarjeta = "TarjetaPagoGlobal";
+        public const string AccionAuditoriaRecargoGeneral = "RecargoGeneralCreditoPersonal";
+        public const string AccionAuditoriaPerfil = "PerfilCreditoPersonal";
+        public const string AccionAuditoriaPlanCreditoPersonal = "PlanCreditoPersonal";
+        public const string AccionAuditoriaCuotasSinRecargo = "CuotasSinRecargoCreditoPersonal";
+        public const string AccionAuditoriaMontosPorPuntaje = "MontosPorPuntajeCredito";
+
+        private static string NombreTipoTarjeta(object tipo) => tipo is TipoTarjeta.Credito ? "crédito" : "débito";
+
+        private static readonly CampoAuditado[] CamposTarjetaAlta =
+        [
+            new(nameof(ConfiguracionTarjeta.TipoTarjeta), "Tipo", Mostrar: NombreTipoTarjeta),
+            new(nameof(ConfiguracionTarjeta.Activa), "Se ofrece", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionTarjeta.Observaciones), "Observaciones"),
+        ];
+
+        private static readonly CampoAuditado[] CamposTarjeta =
+        [
+            new(nameof(ConfiguracionTarjeta.NombreTarjeta), "Nombre"),
+            new(nameof(ConfiguracionTarjeta.ConfiguracionPagoId), "Número del medio de pago"),
+            .. CamposTarjetaAlta,
+        ];
+
+        private static readonly CampoAuditado[] CamposMedio =
+        [
+            new(nameof(ConfiguracionPago.Nombre), "Nombre"),
+            new(nameof(ConfiguracionPago.Descripcion), "Descripción"),
+            new(nameof(ConfiguracionPago.Activo), "Se ofrece en las ventas", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionPago.AplicaAjusteEnCobroCuotas), "Aplicar su recargo o descuento de 1 pago al cobrar cuotas y moras",
+                FormatoAuditoria.SiNo),
+        ];
+
+        private static readonly CampoAuditado[] CamposRecargoGeneral =
+        [
+            new(nameof(ConfiguracionPago.TasaInteresMensualCreditoPersonal), "Recargo general", FormatoAuditoria.Porcentaje, "sin configurar"),
+            new(nameof(ConfiguracionPago.GastosAdministrativosDefaultCreditoPersonal), "Gastos administrativos", FormatoAuditoria.Pesos),
+        ];
+
+        private static readonly CampoAuditado[] CamposPerfilAlta =
+        [
+            new(nameof(PerfilCredito.Descripcion), "Descripción"),
+            new(nameof(PerfilCredito.MinCuotas), "Desde cuántas cuotas"),
+            new(nameof(PerfilCredito.MaxCuotas), "Hasta cuántas cuotas"),
+            new(nameof(PerfilCredito.GastosAdministrativos), "Gastos administrativos", FormatoAuditoria.Pesos),
+            new(nameof(PerfilCredito.Orden), "Lugar en la lista"),
+            new(nameof(PerfilCredito.TasaMensual), "Tasa mensual de referencia", FormatoAuditoria.Porcentaje),
+            new(nameof(PerfilCredito.Activo), "Se puede elegir en los clientes", FormatoAuditoria.SiNo),
+        ];
+
+        private static readonly CampoAuditado[] CamposPerfil = [new(nameof(PerfilCredito.Nombre), "Nombre"), .. CamposPerfilAlta];
+
+        private static readonly CampoAuditado[] CamposPlanCreditoPersonalAlta =
+        [
+            new(nameof(ConfiguracionCreditoPersonalCuota.TasaMensual), "Recargo", FormatoAuditoria.Porcentaje, "el general"),
+            new(nameof(ConfiguracionCreditoPersonalCuota.Activo), "Se ofrece", FormatoAuditoria.SiNo),
+        ];
+
+        private static readonly CampoAuditado[] CamposPlanCreditoPersonal =
+        [
+            new(nameof(ConfiguracionCreditoPersonalCuota.CantidadCuotas), "Cantidad de cuotas"),
+            .. CamposPlanCreditoPersonalAlta,
+            new(nameof(ConfiguracionCreditoPersonalCuota.Orden), "Orden"),
+            new(nameof(ConfiguracionCreditoPersonalCuota.PermiteDolares), "Se puede dar en dólares", FormatoAuditoria.SiNo),
+        ];
+
+        private static readonly CampoAuditado[] CamposMontoPorPuntaje =
+        [
+            new(nameof(ConfiguracionCreditoMontoPorPuntaje.MontoMaximoFinanciable), "Monto máximo financiable", FormatoAuditoria.Pesos),
+            new(nameof(ConfiguracionCreditoMontoPorPuntaje.RequiereAnalisis), "Requiere análisis", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionCreditoMontoPorPuntaje.Activo), "Activo", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionCreditoMontoPorPuntaje.Orden), "Orden"),
+        ];
+
+        /// <summary>
+        /// El evento de un alta (con sus valores) o de un cambio (antes → después; nada si no cambió). Se agrega al contexto y queda
+        /// con el SaveChanges del cambio: si ese guardado falla o se revierte, tampoco queda el evento.
+        /// </summary>
+        private void AuditarEntidad(object entidad, string accion, string codigoEntidad,
+            string encabezadoAlta, IReadOnlyList<CampoAuditado> camposAlta, string encabezadoCambio, IReadOnlyList<CampoAuditado> campos)
+        {
+            if (_auditoria == null)
+                return;
+
+            var entrada = _context.Entry(entidad);
+            if (entrada.State == EntityState.Added)
+            {
+                var valores = DiferenciasAuditoria.Valores(entrada, camposAlta);
+                _auditoria.AgregarEvento(ModuloAuditoriaPlanes, accion, codigoEntidad,
+                    valores == null ? encabezadoAlta + "." : DiferenciasAuditoria.Detalle(encabezadoAlta, valores));
+                return;
+            }
+
+            var cambios = DiferenciasAuditoria.Cambios(entrada, campos);
+            if (cambios != null)
+                _auditoria.AgregarEvento(ModuloAuditoriaPlanes, accion, $"{codigoEntidad}:{entrada.Property("Id").CurrentValue}",
+                    DiferenciasAuditoria.Detalle(encabezadoCambio, cambios));
+        }
+
+        /// <summary>El evento de una grilla (montos por puntaje): los renglones que cambiaron; nada si no cambió ninguno.</summary>
+        private void AuditarRenglones(string accion, string entidad, string encabezado, IEnumerable<string?> renglones)
+        {
+            if (DiferenciasAuditoria.Unir(renglones) is { } cambios)
+                _auditoria?.AgregarEvento(ModuloAuditoriaPlanes, accion, entidad, DiferenciasAuditoria.Detalle(encabezado, cambios));
+        }
+
+        /// <summary>«Puntaje 3 (Límite: $ 1,00 → $ 2,00)» para uno que estaba, «Puntaje 3, nuevo (Límite: $ 2,00)» para uno nuevo.</summary>
+        private string? RenglonDe(object entidad, string titulo, IReadOnlyList<CampoAuditado> campos)
+        {
+            var entrada = _context.Entry(entidad);
+            return entrada.State == EntityState.Added
+                ? DiferenciasAuditoria.Renglon(titulo + ", nuevo", DiferenciasAuditoria.Valores(entrada, campos))
+                : DiferenciasAuditoria.Renglon(titulo, DiferenciasAuditoria.Cambios(entrada, campos));
+        }
 
         public async Task<List<ConfiguracionPagoViewModel>> GetAllAsync()
         {
@@ -162,6 +278,8 @@ namespace TheBuryProject.Services
                 existenteInactiva.Activa = command.Activa;
                 existenteInactiva.Observaciones = NormalizarTexto(command.Observaciones);
                 existenteInactiva.UpdatedAt = DateTime.UtcNow;
+                AuditarEntidad(existenteInactiva, AccionAuditoriaTarjeta, nameof(ConfiguracionTarjeta), string.Empty, [],
+                    $"Volvió a cargar la tarjeta «{existenteInactiva.NombreTarjeta}» del medio {medio.Nombre}", CamposTarjeta);
                 await _context.SaveChangesAsync();
                 return MapTarjetaGlobalAdmin(existenteInactiva);
             }
@@ -181,6 +299,8 @@ namespace TheBuryProject.Services
             };
 
             _context.ConfiguracionesTarjeta.Add(tarjeta);
+            AuditarEntidad(tarjeta, AccionAuditoriaTarjeta, nameof(ConfiguracionTarjeta),
+                $"Agregó la tarjeta «{tarjeta.NombreTarjeta}» al medio {medio.Nombre}", CamposTarjetaAlta, string.Empty, CamposTarjeta);
             await _context.SaveChangesAsync();
 
             return MapTarjetaGlobalAdmin(tarjeta);
@@ -205,6 +325,8 @@ namespace TheBuryProject.Services
             tarjeta.Activa = command.Activa;
             tarjeta.Observaciones = NormalizarTexto(command.Observaciones);
             tarjeta.UpdatedAt = DateTime.UtcNow;
+            AuditarEntidad(tarjeta, AccionAuditoriaTarjeta, nameof(ConfiguracionTarjeta), string.Empty, [],
+                $"Modificó la tarjeta «{tarjeta.NombreTarjeta}» del medio {medio.Nombre}", CamposTarjeta);
 
             await _context.SaveChangesAsync();
 
@@ -237,6 +359,8 @@ namespace TheBuryProject.Services
 
             tarjeta.Activa = activa;
             tarjeta.UpdatedAt = DateTime.UtcNow;
+            AuditarEntidad(tarjeta, AccionAuditoriaTarjeta, nameof(ConfiguracionTarjeta), string.Empty, [],
+                $"{(activa ? "Volvió a ofrecer" : "Quitó")} la tarjeta «{tarjeta.NombreTarjeta}»", CamposTarjeta);
             await _context.SaveChangesAsync();
             return true;
         }
@@ -624,6 +748,8 @@ namespace TheBuryProject.Services
             medio.Activo = command.Activo;
             medio.AplicaAjusteEnCobroCuotas = command.AplicaAjusteEnCobroCuotas;
             medio.UpdatedAt = DateTime.UtcNow;
+            AuditarEntidad(medio, AccionAuditoriaMedio, nameof(ConfiguracionPago), string.Empty, [],
+                $"Modificó el medio {medio.Nombre}", CamposMedio);
 
             await _context.SaveChangesAsync();
             return true;
@@ -1191,6 +1317,9 @@ namespace TheBuryProject.Services
                 // Min/MaxCuotasDefaultCreditoPersonal quedaron como columnas legacy inertes (Micro-lote 4):
                 // la disponibilidad de cuotas sale solo de los planes activos. No se escriben.
                 configCreditoPersonal.UpdatedAt = DateTime.UtcNow;
+                AuditarEntidad(configCreditoPersonal, AccionAuditoriaRecargoGeneral, nameof(ConfiguracionPago),
+                    "Cargó el recargo general y los gastos del crédito personal", CamposRecargoGeneral,
+                    "Cambió el recargo general y los gastos del crédito personal", CamposRecargoGeneral);
             }
 
             // Guardar perfiles de crédito
@@ -1218,6 +1347,7 @@ namespace TheBuryProject.Services
                         {
                             _mapper.Map(perfilViewModel, perfil);
                             perfil.UpdatedAt = ahora;
+                            AuditarPerfil(perfil);
                         }
                     }
                     else if (await _context.PerfilesCredito.FirstOrDefaultAsync(p => p.Nombre == perfilViewModel.Nombre) is { } mismoNombre)
@@ -1228,18 +1358,24 @@ namespace TheBuryProject.Services
                         _mapper.Map(perfilViewModel, mismoNombre);
                         mismoNombre.Id = idExistente;
                         mismoNombre.UpdatedAt = ahora;
+                        AuditarPerfil(mismoNombre);
                     }
                     else
                     {
                         var nuevoPerfil = _mapper.Map<PerfilCredito>(perfilViewModel);
                         nuevoPerfil.CreatedAt = ahora;
                         _context.PerfilesCredito.Add(nuevoPerfil);
+                        AuditarPerfil(nuevoPerfil);
                     }
                 }
             }
 
             await _context.SaveChangesAsync();
         }
+
+        private void AuditarPerfil(PerfilCredito perfil) =>
+            AuditarEntidad(perfil, AccionAuditoriaPerfil, nameof(PerfilCredito),
+                $"Agregó el perfil «{perfil.Nombre}»", CamposPerfilAlta, $"Cambió el perfil «{perfil.Nombre}»", CamposPerfil);
 
         public async Task<ParametrosCreditoCliente> ObtenerParametrosCreditoClienteAsync(int clienteId, decimal tasaGlobal)
         {
@@ -1492,6 +1628,7 @@ namespace TheBuryProject.Services
                 .ToDictionaryAsync(e => e.Puntaje);
 
             var fecha = DateTime.UtcNow;
+            var renglones = new List<string?>();
 
             foreach (var item in items)
             {
@@ -1513,7 +1650,7 @@ namespace TheBuryProject.Services
                 }
                 else
                 {
-                    _context.ConfiguracionCreditoMontosPorPuntaje.Add(new ConfiguracionCreditoMontoPorPuntaje
+                    entidad = new ConfiguracionCreditoMontoPorPuntaje
                     {
                         Puntaje = item.Puntaje,
                         MontoMaximoFinanciable = item.MontoMaximoFinanciable,
@@ -1522,10 +1659,14 @@ namespace TheBuryProject.Services
                         Orden = item.Orden,
                         FechaActualizacion = fecha,
                         UsuarioActualizacion = usuario
-                    });
+                    };
+                    _context.ConfiguracionCreditoMontosPorPuntaje.Add(entidad);
                 }
+
+                renglones.Add(RenglonDe(entidad, $"Puntaje {entidad.Puntaje}", CamposMontoPorPuntaje));
             }
 
+            AuditarRenglones(AccionAuditoriaMontosPorPuntaje, "Montos por puntaje", "Cambió los montos por puntaje", renglones);
             await _context.SaveChangesAsync();
 
             _logger.LogInformation(
@@ -1888,7 +2029,7 @@ namespace TheBuryProject.Services
                 }
                 else
                 {
-                    _context.ConfiguracionCreditoPersonalCuotas.Add(new ConfiguracionCreditoPersonalCuota
+                    entidad = new ConfiguracionCreditoPersonalCuota
                     {
                         CantidadCuotas = item.CantidadCuotas,
                         TasaMensual = item.TasaMensual,
@@ -1896,8 +2037,13 @@ namespace TheBuryProject.Services
                         Orden = item.Orden,
                         FechaActualizacion = fecha,
                         UsuarioActualizacion = usuario
-                    });
+                    };
+                    _context.ConfiguracionCreditoPersonalCuotas.Add(entidad);
                 }
+
+                var plan = $"el plan de {TextoUi.Cantidad(entidad.CantidadCuotas, "cuota")}";
+                AuditarEntidad(entidad, AccionAuditoriaPlanCreditoPersonal, nameof(ConfiguracionCreditoPersonalCuota),
+                    $"Agregó {plan}", CamposPlanCreditoPersonalAlta, $"Cambió {plan}", CamposPlanCreditoPersonal);
             }
 
             await _context.SaveChangesAsync();
@@ -1943,6 +2089,17 @@ namespace TheBuryProject.Services
 
             if (errores.Any())
                 return (false, errores);
+
+            var antes = plan.CuotasSinRecargo.Select(c => c.NumeroCuota).Distinct().Order().ToList();
+            var despues = numerosCuota.Distinct().Order().ToList();
+            if (!antes.SequenceEqual(despues))
+            {
+                static string Lista(List<int> numeros) => numeros.Count == 0 ? "ninguna" : string.Join(", ", numeros);
+                _auditoria?.AgregarEvento(ModuloAuditoriaPlanes, AccionAuditoriaCuotasSinRecargo,
+                    $"{nameof(ConfiguracionCreditoPersonalCuota)}:{plan.Id}",
+                    DiferenciasAuditoria.Detalle($"Cambió las cuotas sin recargo del plan de {TextoUi.Cantidad(plan.CantidadCuotas, "cuota")}",
+                        $"{Lista(antes)} → {Lista(despues)}"));
+            }
 
             _context.ConfiguracionCreditoPersonalCuotasSinRecargo.RemoveRange(plan.CuotasSinRecargo);
 

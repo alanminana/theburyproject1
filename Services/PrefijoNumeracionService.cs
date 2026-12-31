@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Auditoria;
 using TheBuryProject.Services.Interfaces;
 
 namespace TheBuryProject.Services
@@ -10,11 +11,17 @@ namespace TheBuryProject.Services
     public class PrefijoNumeracionService : IPrefijoNumeracionService
     {
         private readonly AppDbContext _context;
+        private readonly ISeguridadAuditoriaService? _auditoria;
 
-        public PrefijoNumeracionService(AppDbContext context)
+        public PrefijoNumeracionService(AppDbContext context, ISeguridadAuditoriaService? auditoria = null)
         {
             _context = context;
+            _auditoria = auditoria;
         }
+
+        // B-6 (R10): el cambio de prefijos deja el valor de antes y el de después.
+        public const string ModuloAuditoria = "configuracion";
+        public const string AccionAuditoria = "PrefijosNumeracion";
 
         public async Task<bool> RigenTiposDeContratoYPagareAsync() =>
             await _context.TiposDocumento.AsNoTracking()
@@ -52,6 +59,7 @@ namespace TheBuryProject.Services
                 .Where(p => !p.IsDeleted)
                 .ToDictionaryAsync(p => p.Tipo);
 
+            var cambios = new List<string?>();
             foreach (var c in lista)
             {
                 var prefijo = PrefijosNumeracion.Normalizar(c.Prefijo);
@@ -63,13 +71,20 @@ namespace TheBuryProject.Services
 
                 if (existentes.TryGetValue(c.Tipo, out var fila))
                 {
+                    cambios.Add(DiferenciasAuditoria.Cambio(c.Tipo.NombreVisible(), fila.Prefijo, prefijo));
                     fila.Prefijo = prefijo;
                 }
                 else if (prefijo != c.Tipo.PrefijoPorDefecto())
                 {
+                    // Sin fila regía el prefijo de fábrica: el cambio es contra ese.
+                    cambios.Add(DiferenciasAuditoria.Cambio(c.Tipo.NombreVisible(), c.Tipo.PrefijoPorDefecto(), prefijo));
                     _context.PrefijosNumeracion.Add(new PrefijoNumeracion { Tipo = c.Tipo, Prefijo = prefijo });
                 }
             }
+
+            if (_auditoria != null && DiferenciasAuditoria.Unir(cambios) is { } detalle)
+                _auditoria.AgregarEvento(ModuloAuditoria, AccionAuditoria, "Prefijos de numeración",
+                    DiferenciasAuditoria.Detalle("Cambió los prefijos de numeración", detalle));
 
             await _context.SaveChangesAsync();
         }

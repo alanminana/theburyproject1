@@ -5,6 +5,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Auditoria;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Moneda;
@@ -977,6 +978,7 @@ namespace TheBuryProject.Services
             config.PuntajeMinimoParaAprobacion = model.PuntajeMinimoParaAprobacion;
             config.PuntajeMinimoParaAnalisis   = model.PuntajeMinimoParaAnalisis;
             config.FechaUltimaModificacion     = DateTime.UtcNow;
+            AuditarCambios(config, AccionAuditoriaUmbralesPuntaje, "Cambió los umbrales de puntaje del crédito", CamposUmbralesPuntaje);
 
             await _context.SaveChangesAsync();
             _logger.LogInformation(
@@ -1029,6 +1031,38 @@ namespace TheBuryProject.Services
                 anterior, model.ReferenciasVerificadasMinimas);
         }
 
+        // B-6 (R10): los cambios de Crédito personal dejan el valor de antes y el de después, con el rótulo de su pantalla.
+        public const string ModuloAuditoriaConfiguracion = "Configuracion";
+        public const string AccionAuditoriaSemaforo = "SemaforoFinanciero";
+        public const string AccionAuditoriaUmbralesPuntaje = "UmbralesPuntajeCredito";
+
+        private static readonly CampoAuditado[] CamposSemaforo =
+        [
+            new(nameof(ConfiguracionCredito.SemaforoFinancieroRatioVerdeMax), "Verde si la cuota es hasta el", FormatoAuditoria.Proporcion),
+            new(nameof(ConfiguracionCredito.SemaforoFinancieroRatioAmarilloMax), "Amarillo si es hasta el", FormatoAuditoria.Proporcion),
+        ];
+
+        private static readonly CampoAuditado[] CamposUmbralesPuntaje =
+        [
+            new(nameof(ConfiguracionCredito.PuntajeRiesgoMinimo), "Puntaje de riesgo mínimo"),
+            new(nameof(ConfiguracionCredito.PuntajeRiesgoMedio), "Puntaje de riesgo medio"),
+            new(nameof(ConfiguracionCredito.PuntajeRiesgoExcelente), "Puntaje de riesgo excelente"),
+            new(nameof(ConfiguracionCredito.UmbralCuotaIngresoBajo), "Cuota sobre ingreso baja hasta", FormatoAuditoria.Proporcion),
+            new(nameof(ConfiguracionCredito.RelacionCuotaIngresoMax), "Cuota sobre ingreso máxima", FormatoAuditoria.Proporcion),
+            new(nameof(ConfiguracionCredito.UmbralCuotaIngresoAlto), "Cuota sobre ingreso alta desde", FormatoAuditoria.Proporcion),
+            new(nameof(ConfiguracionCredito.MontoRequiereGarante), "Pedir garante desde", FormatoAuditoria.Pesos),
+            new(nameof(ConfiguracionCredito.PuntajeMinimoParaAprobacion), "Puntaje mínimo para aprobar"),
+            new(nameof(ConfiguracionCredito.PuntajeMinimoParaAnalisis), "Puntaje mínimo para analizar"),
+        ];
+
+        /// <summary>El evento con lo que cambió (nada si no cambió); queda con el SaveChanges del cambio.</summary>
+        private void AuditarCambios(ConfiguracionCredito config, string accion, string encabezado, IReadOnlyList<CampoAuditado> campos)
+        {
+            if (_auditoria != null && DiferenciasAuditoria.Cambios(_context.Entry(config), campos) is { } cambios)
+                _auditoria.AgregarEvento(ModuloAuditoriaConfiguracion, accion, $"{nameof(ConfiguracionCredito)}:{config.Id}",
+                    DiferenciasAuditoria.Detalle(encabezado, cambios));
+        }
+
         public async Task<SemaforoFinancieroViewModel> GetSemaforoFinancieroAsync()
         {
             var config = await _context.Set<ConfiguracionCredito>()
@@ -1053,6 +1087,7 @@ namespace TheBuryProject.Services
             config.SemaforoFinancieroRatioVerdeMax = model.RatioVerdeMax;
             config.SemaforoFinancieroRatioAmarilloMax = model.RatioAmarilloMax;
             config.FechaUltimaModificacion = DateTime.UtcNow;
+            AuditarCambios(config, AccionAuditoriaSemaforo, "Cambió los colores de la cuota al simular", CamposSemaforo);
 
             await _context.SaveChangesAsync();
             _logger.LogInformation(

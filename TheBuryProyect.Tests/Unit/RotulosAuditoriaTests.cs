@@ -23,6 +23,36 @@ public class RotulosAuditoriaTests
     public void Accion_TraduceLosCodigosGuardados(string codigo, string esperado)
         => Assert.Equal(esperado, RotulosAuditoria.Accion(codigo));
 
+    /// <summary>B-6 (R10): los eventos de los cambios de configuración con el valor de antes y el de después.</summary>
+    [Theory]
+    [InlineData("TarjetaPagoGlobal", "Tarjeta")]
+    [InlineData("RecargoGeneralCreditoPersonal", "Recargo general y gastos")]
+    [InlineData("PerfilCreditoPersonal", "Perfil de crédito personal")]
+    [InlineData("PlanCreditoPersonal", "Plan de crédito personal")]
+    [InlineData("CuotasSinRecargoCreditoPersonal", "Cuotas sin recargo")]
+    [InlineData("MontosPorPuntajeCredito", "Montos por puntaje")]
+    [InlineData("LimitesPorPuntajeCredito", "Límites de crédito por puntaje")]
+    [InlineData("SemaforoFinanciero", "Colores de la cuota al simular")]
+    [InlineData("UmbralesPuntajeCredito", "Umbrales de puntaje")]
+    [InlineData("PreciosServiciosVenta", "Precios de servicios")]
+    [InlineData("MargenesRentabilidad", "Márgenes de rentabilidad")]
+    [InlineData("PrefijosNumeracion", "Prefijos de numeración")]
+    [InlineData("AvisoDatosCliente", "Aviso de datos desactualizados")]
+    [InlineData("ConfiguracionMora", "Configuración de mora")]
+    public void Accion_LosCambiosDeConfiguracionTienenNombre(string codigo, string esperado)
+        => Assert.Equal(esperado, RotulosAuditoria.Accion(codigo));
+
+    [Theory]
+    [InlineData("ConfiguracionTarjeta:7", "Tarjeta 7")]
+    [InlineData("PerfilCredito:3", "Perfil de crédito 3")]
+    [InlineData("ConfiguracionCreditoPersonalCuota", "Plan de crédito personal")]
+    [InlineData("ConfiguracionMora:1", "Configuración de mora 1")]
+    [InlineData("ConfiguracionRentabilidad", "Configuración de rentabilidad")]
+    [InlineData("ConfiguracionActualizacionDatosCliente", "Configuración de clientes")]
+    [InlineData("Límites por puntaje", "Límites por puntaje")]
+    public void Entidad_LosCambiosDeConfiguracionSeLeenEnCastellano(string codigo, string esperado)
+        => Assert.Equal(esperado, RotulosAuditoria.Entidad(codigo, new Dictionary<string, string>()));
+
     [Theory]
     [InlineData("calidaddatos", "Calidad de datos")]
     [InlineData("clientes", "Clientes")]
