@@ -19,7 +19,7 @@ public sealed class CreditoConfiguracionVentaServiceTests
 
         Assert.False(result.EsValido);
         Assert.Equal(string.Empty, result.ErrorKey);
-        Assert.Contains("tasa de inter", result.ErrorMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("recargo general", result.ErrorMessage!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public sealed class CreditoConfiguracionVentaServiceTests
 
         Assert.False(result.EsValido);
         Assert.Equal(nameof(modelo.CantidadCuotas), result.ErrorKey);
-        Assert.Contains("porcentaje", result.ErrorMessage!, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("no tiene recargo propio", result.ErrorMessage!, StringComparison.OrdinalIgnoreCase);
     }
 
     // ML2.1 — Fase 3 (cerrado): Cliente personalizado no altera el porcentaje del plan

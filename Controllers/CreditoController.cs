@@ -737,8 +737,8 @@ namespace TheBuryProject.Controllers
             var tasaMensualConfig = await _configuracionPagoService.ObtenerTasaInteresMensualCreditoPersonalAsync();
             if (tasaMensualConfig == null)
             {
-                var mensajeSinTasa = "La tasa de interés de Crédito Personal no está configurada. " +
-                    "Configure el valor en Administración → Tipos de Pago antes de continuar.";
+                var mensajeSinTasa = "Falta cargar el recargo general del crédito personal. " +
+                    "Cargalo en Configuración → Créditos y mora → Crédito personal antes de continuar.";
 
                 if (embedded)
                     return ErrorConfigurarVenta(StatusCodes.Status409Conflict, mensajeSinTasa);

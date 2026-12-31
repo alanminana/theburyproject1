@@ -5,7 +5,7 @@ una tarea, y se tacha cuando tiene **guía escrita**, **recorrido** «Mostrame c
 paso a 1366 y a 390) y **probada sin datos** (en un ERP recién instalado llega al final o avisa qué falta y ofrece cómo crearlo). Lo que
 quede en «Pendiente» también la deja abierta, salvo los problemas de uso informados aparte en [`usabilidad.md`](usabilidad.md).
 
-**Avance:** 270 de 301 tareas tachadas.
+**Avance:** 268 de 302 tareas tachadas.
 
 ## Para empezar (inicio)
 - [x] Moverse con el menú lateral y las pestañas de cada módulo (plegar el menú; botón de menú en el teléfono) — `menu-y-encabezado`
@@ -341,6 +341,9 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Entender las tres monedas y pactar una venta en dólares: «Moneda de la venta», «Moneda de cobro», «Pactar en dólares» — `moneda-pactar-venta`
 
 ## Configuración
+- [ ] Ver qué falta configurar: menú del usuario › «Configuración» (Inicio) → «Configurar» — `configuracion-inicio`
+    - Falta probada sin datos: Pendiente: no depende de datos, falta la corrida sin datos
+    - Falta pendiente: correr `ayuda:recorridos` sin datos
 - [x] Agregar un medio de pago: «Agregar medio» → «Guardar» — `configuracion-agregar-medio`
 - [x] Cambiar un medio de pago: «Editar medio» → «Guardar» — `configuracion-editar-medio`
 - [x] Eliminar un medio de pago: «Editar medio» → «Eliminar» — `configuracion-eliminar-medio`
@@ -365,8 +368,12 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Admitir dólares en un plan: «Admitir dólares» / «Dejar solo en pesos» — `configuracion-credito-dolares-plan`
 - [x] Cambiar el recargo y los gastos en dólares: «Cambiar recargo y gastos» → «Guardar» — `configuracion-credito-dolares-condiciones`
 - [x] Cambiar la plantilla del contrato: «Plantilla del contrato» → «Guardar plantilla» — `configuracion-contrato-plantilla`
-- [x] Crear una plantilla de contrato: «Todas las plantillas» → «Nueva plantilla» (General, Vendedor, Contrato, Pagaré) → «Crear plantilla» — `configuracion-contrato-credito`
-- [x] Cambiar una plantilla de contrato: «Editar» → «Guardar cambios» — `configuracion-contrato-editar`
+- [ ] Crear una plantilla de contrato: «Todas las plantillas» → «Nueva plantilla» (Nombre y vigencia, Datos del vendedor, Texto del contrato y Texto del pagaré, a la vista) → «Crear plantilla» — `configuracion-contrato-credito`
+    - Falta probada sin datos: Pendiente: cambió el recorrido, falta la corrida sin datos
+    - Falta pendiente: correr `ayuda:recorridos` sin datos
+- [ ] Cambiar una plantilla de contrato: «Editar» → «Guardar cambios» — `configuracion-contrato-editar`
+    - Falta probada sin datos: Pendiente: cambió el recorrido, falta la corrida sin datos
+    - Falta pendiente: correr `ayuda:recorridos` sin datos
 - [x] Desactivar o activar una plantilla de contrato: «Desactivar» / «Activar» — `configuracion-contrato-activar`
 - [x] Aplicar la plantilla al contrato impreso: «Aplicar al impreso» — `configuracion-contrato-aplicar`
 - [x] Configurar el vencimiento de las ventas a crédito sin confirmar: «Cancelar a los» → «Guardar»; «Qué pasaría hoy» — `configuracion-credito-sin-confirmar`
@@ -384,10 +391,10 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
 - [x] Eliminar una regla: «Más» › «Eliminar» — `configuracion-doc-regla-eliminar`
 - [x] Crear un paquete de documentos: «Nuevo paquete» → «Guardar paquete» — `configuracion-doc-paquete-nuevo`
 - [x] Cambiar un paquete de documentos: «Editar» → «Guardar paquete» — `configuracion-doc-paquete-editar`
-- [x] Crear un tipo de documento: «Más» › «Tipos de documento» → «Nuevo tipo» → «Guardar tipo» — `configuracion-doc-tipo-nuevo`
+- [x] Crear un tipo de documento: «Tipos de documento» → «Nuevo tipo» → «Guardar tipo» — `configuracion-doc-tipo-nuevo`
 - [x] Cambiar un tipo de documento: «Editar» → «Guardar tipo» — `configuracion-doc-tipo-editar`
-- [x] Cargar los datos de la empresa: «Más» › «Datos de la empresa» → «Guardar datos» — `configuracion-doc-empresa`
-- [x] Buscar un dato para los documentos: «Más» › «Variables» — `configuracion-doc-variables`
+- [x] Cargar los datos de la empresa: «Datos y documentos» › «Datos de la empresa» → «Guardar datos» — `configuracion-doc-empresa`
+- [x] Buscar un dato para los documentos: editor de una plantilla › «Ver cómo se usan» — `configuracion-doc-variables`
 - [ ] Revisar y corregir la calidad de datos: filtros, descargar, corregir con planilla, localidades
     - Falta recorrido: No requiere: afecta a muchos registros a la vez (sin cambios: la guía y la pantalla son de Clientes)
 

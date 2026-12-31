@@ -968,7 +968,7 @@ public class ConfiguracionPagoServiceTests : IDisposable
                 Activo = true
             }));
 
-        Assert.Contains("historico", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ya no se usa", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(await _context.ConfiguracionesPago.ToListAsync());
     }
 

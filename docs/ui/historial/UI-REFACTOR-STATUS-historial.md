@@ -5559,6 +5559,34 @@ Siguiente paso después de cargar datos en la instancia de pruebas: los recorrid
 
 **Pendiente.** La aceptación del propietario; un lector de pantalla real. Lo que se hizo antes de esta versión no está en la auditoría y no se puede reconstruir.
 
+## Configuración / Reevaluación integral, PR-1: Inicio, entrada y pantallas al marco (2026-12-31)
+
+Reevaluación integral del módulo con la metodología de `docs/ux-ui/METODOLOGIA.MD`, por pedido del propietario. Plan,
+diagnóstico, cobertura y validación en `docs/ux-ui/modulos/configuracion/`. Esta PR lleva las tandas T1 a T3; T4 (Medios,
+Envíos y Dólar), T5 (Crédito personal, Puntajes, Mora y Numeración) y el Bloque B van aparte.
+
+- **T1, textos y piezas compartidas.** Los mensajes que mandaban a lugares inexistentes («Administración → Tipos de Pago»,
+  «Configuración → Punitorios») nombran el camino real; los errores ya no muestran la excepción técnica. `_ConfirmModal`
+  con botones de 44 px y contraste de 7:1. En Configuración, un anunciador único, foco al primer campo con error y Esc en
+  una ventana con cambios pregunta antes de cerrar.
+- **T2, Inicio y entrada.** `/Configuracion` muestra «Falta configurar» (recargo general, plantilla del contrato activa,
+  recargo por atraso y dólar sin cotización, cada uno solo si el usuario ve esa sección; «Configurar» solo con permiso de
+  escritura) y el mapa de secciones con notas (dólar en uso, envíos sin precio, datos por revisar). La entrada del menú de
+  tu nombre aparece con el permiso de cualquier sección: con secciones de un solo grupo lleva directo a la primera; sin
+  ninguna, acceso denegado. «Datos de la empresa» pasa a sección propia y Documentos muestra sus cuatro opciones a la vista.
+- **T3, pantallas al marco.** La plantilla del contrato (en uso, listado y editor), la vista previa, el detalle y la
+  recuperación de un cambio de precios y Precios en dólares por producto usan el encabezado, la barra, el kit legible y la
+  barra de guardado de Configuración. El editor deja las pestañas por cuatro secciones a la vista. Dos ejecutores en
+  paralelo, con archivos separados; el coordinador integró y escribió lo compartido.
+- **Correcciones de la QA visual.** Una sola lista de variables del contrato (`Helpers/VariablesContratoCredito`) para la
+  plantilla en uso, el editor y la vista previa, con `{{INTERES_MORA_TEXTO}}`; la vista previa usa el vendedor de la
+  plantilla; una sola barra de desplazamiento en la columna lateral; aire sobre la barra de guardado al final de la página
+  y bajo ella en el teléfono; foco en el estado después de «Descartar»; con la barra angosta, la pestaña Inicio se oculta
+  para no sumar un renglón (se llega con «Configuración» del menú de tu nombre).
+- **Regla reusable:** ninguna nueva para STANDARD.
+- **Pendientes:** la aceptación del propietario, un lector de pantalla real y la corrida sin datos de tres recorridos. Lo
+  anotado de antes de la tanda queda en `validacion.md`.
+
 ## Proveedores / Rediseño integral — tandas 0 y 1 (2026-12-31)
 
 Reevaluación integral del menú Proveedores (Proveedores, Órdenes de compra, Cuentas por pagar y Tesorería) con `docs/ux-ui/METODOLOGIA.MD` §1.4. Análisis y plan en `docs/ux-ui/modulos/proveedores/` (79 interfaces, 54 problemas en 11 causas raíz). El propietario aprobó el plan y A-1 a A-5 el 2026-12-31. Rama `task/ux-proveedores`, desde `main` 2fddc6c3. Las tandas 0 y 1 viajan en una sola PR.

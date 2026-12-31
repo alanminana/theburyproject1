@@ -36,7 +36,7 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al cargar configuración de rentabilidad");
-                ModelState.AddModelError("", "Error al cargar la configuración: " + ex.Message);
+                ModelState.AddModelError("", "Hubo un problema al cargar la configuración. Probá de nuevo en unos minutos.");
                 return View("Index_tw", new ConfiguracionRentabilidadViewModel());
             }
         }
@@ -68,10 +68,16 @@ namespace TheBuryProject.Controllers
                 TempData["Success"] = "Configuración de rentabilidad guardada correctamente.";
                 return RedirectToAction(nameof(Index));
             }
+            catch (ArgumentException ex)
+            {
+                // Regla del servicio (rangos de los márgenes): el motivo es para quien está guardando.
+                ModelState.AddModelError("", ex.Message);
+                return View("Index_tw", model);
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al guardar configuración de rentabilidad");
-                ModelState.AddModelError("", "Error al guardar la configuración: " + ex.Message);
+                ModelState.AddModelError("", "Hubo un problema al guardar. Probá de nuevo en unos minutos.");
                 return View("Index_tw", model);
             }
         }

@@ -94,7 +94,7 @@ public class CreditoControllerSimularPlanVentaTests
         Assert.NotNull(badRequest.Value);
         var value = badRequest.Value!;
         var error = value.GetType().GetProperty("error")?.GetValue(value)?.ToString();
-        Assert.Contains("tasa de inter", error, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("recargo general", error, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("Cr", error);
     }
 

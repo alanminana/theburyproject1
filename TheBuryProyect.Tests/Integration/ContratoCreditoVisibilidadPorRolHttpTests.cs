@@ -178,7 +178,7 @@ public class ContratoCreditoVisibilidadPorRolHttpTests : IClassFixture<CustomWeb
 
         var html = await HtmlAsync(pantalla);
         Assert.Equal(puedeGuardar, html.Contains("Guardar plantilla", StringComparison.Ordinal));
-        Assert.Equal(!puedeGuardar, html.Contains("Vista de solo lectura", StringComparison.Ordinal));
+        Assert.Equal(!puedeGuardar, html.Contains("Solo lectura: tu rol no permite cambiar esta configuración", StringComparison.Ordinal));
         Assert.Equal(!puedeGuardar, Regex.IsMatch(html, "<textarea[^>]*readonly[^>]*id=\"TextoContrato\"|<textarea[^>]*id=\"TextoContrato\"[^>]*readonly"));
     }
 
@@ -195,7 +195,7 @@ public class ContratoCreditoVisibilidadPorRolHttpTests : IClassFixture<CustomWeb
 
         var puedeAbrir = (await client.GetAsync("/ConfiguracionPago/CreditoPersonal")).StatusCode == HttpStatusCode.OK;
 
-        Assert.Equal(puedeAbrir, (await HtmlAsync(pantalla)).Contains("Global y perfiles", StringComparison.Ordinal));
+        Assert.Equal(puedeAbrir, (await HtmlAsync(pantalla)).Contains("Ajustes del crédito personal", StringComparison.Ordinal));
     }
 
     [Fact]

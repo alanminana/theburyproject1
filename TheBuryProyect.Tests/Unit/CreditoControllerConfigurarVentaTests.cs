@@ -151,7 +151,7 @@ public class CreditoControllerConfigurarVentaTests
 
         var result = await controller.ConfigurarVenta(ModeloPost(FuenteConfiguracionCredito.Global, MetodoCalculoCredito.Global));
 
-        AssertViewWithModelError(result, controller, string.Empty, "tasa de inter");
+        AssertViewWithModelError(result, controller, string.Empty, "recargo general");
     }
 
     [Fact]

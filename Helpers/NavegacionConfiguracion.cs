@@ -3,13 +3,15 @@ using System.Security.Claims;
 namespace TheBuryProject.Helpers;
 
 /// <summary>
-/// Única definición de la navegación de Configuración: cuatro grupos y sus secciones, que dibuja la barra de módulo canónica
-/// (<c>Shared/_ModuloTabs</c>). Como <see cref="NavegacionModulos"/>, solo decide qué se MUESTRA con los permisos que ya exige
-/// cada controller; la autorización real sigue en el servidor. Un grupo aparece si el usuario ve al menos una de sus secciones,
-/// y su enlace abre la primera permitida.
+/// Única definición de la navegación de Configuración: Inicio y cuatro grupos con sus secciones, que dibuja la barra de módulo
+/// canónica (<c>Shared/_ModuloTabs</c>) y lista la página de inicio. Como <see cref="NavegacionModulos"/>, solo decide qué se
+/// MUESTRA con los permisos que ya exige cada controller; la autorización real sigue en el servidor. Un grupo aparece si el
+/// usuario ve al menos una de sus secciones, y su enlace abre la primera permitida. Inicio aparece solo si el usuario ve secciones
+/// de dos grupos o más: con un solo grupo, la entrada lleva directo a su primera sección y la barra queda como siempre.
 /// </summary>
 public static class NavegacionConfiguracion
 {
+    public const string Inicio = "inicio";
     public const string Medios = "medios";
     public const string Servicios = "servicios";
     public const string Rentabilidad = "rentabilidad";
@@ -21,6 +23,7 @@ public static class NavegacionConfiguracion
     public const string CreditoSinConfirmar = "credito-sin-confirmar";
     public const string Mora = "mora";
     public const string Puntajes = "puntajes";
+    public const string Empresa = "empresa";
     public const string Cliente = "cliente";
     public const string Prefijos = "prefijos";
     public const string Documentos = "documentos";
@@ -34,8 +37,14 @@ public static class NavegacionConfiguracion
 
     private static bool VeMoneda(ClaimsPrincipal u) => u.TienePermiso("moneda", "view");
 
+    private static readonly DestinoNav DestinoInicio = new("Configuracion");
+
     private static readonly Grupo[] Grupos =
     [
+        new("inicio", "Inicio", "home",
+        [
+            new(Inicio, "Inicio", DestinoInicio, u => PrimeraDeCadaGrupo(u).Take(2).Count() == 2)
+        ]),
         new("ventas-cobros", "Ventas y cobros", "payments",
         [
             new(Medios, "Medios de pago", new("ConfiguracionPago", "MediosPago"), Configura),
@@ -61,6 +70,7 @@ public static class NavegacionConfiguracion
         ]),
         new("datos-documentos", "Datos y documentos", "description",
         [
+            new(Empresa, "Datos de la empresa", new("DocumentosConfig", "Empresa"), u => u.TienePermiso("documentos", "managetemplates")),
             new(Cliente, "Datos de cliente", new("ConfiguracionCliente"), Configura),
             new(Prefijos, "Prefijos", new("PrefijosNumeracion"), Configura),
             new(Documentos, "Documentos", new("DocumentosConfig"),
@@ -68,6 +78,39 @@ public static class NavegacionConfiguracion
             new(CalidadDatos, "Calidad de datos", new("CalidadDatos"), u => u.TienePermiso("calidaddatos", "view"))
         ])
     ];
+
+    // La primera sección permitida de cada grupo con alguna (sin contar Inicio), en el orden de la barra.
+    private static IEnumerable<Seccion> PrimeraDeCadaGrupo(ClaimsPrincipal user) =>
+        Grupos.Where(g => g.Clave != "inicio")
+            .Select(g => g.Secciones.FirstOrDefault(s => s.Permitida(user)))
+            .OfType<Seccion>();
+
+    /// <summary>
+    /// Adónde lleva la entrada «Configuración» del menú: Inicio si el usuario ve secciones de dos grupos o más, la primera sección
+    /// de su único grupo si ve uno solo, y null si no puede abrir ninguna (la entrada no se muestra).
+    /// </summary>
+    public static DestinoNav? Entrada(ClaimsPrincipal user)
+    {
+        var grupos = PrimeraDeCadaGrupo(user).Take(2).ToList();
+        return grupos.Count switch
+        {
+            0 => null,
+            1 => grupos[0].Destino,
+            _ => DestinoInicio
+        };
+    }
+
+    /// <summary>true si la entrada lleva a Inicio (el usuario ve secciones de dos grupos o más).</summary>
+    public static bool LlevaAInicio(ClaimsPrincipal user) => Entrada(user) == DestinoInicio;
+
+    /// <summary>Los grupos con las secciones que el usuario puede abrir, para la página de inicio. Sin grupos vacíos.</summary>
+    public static IReadOnlyList<(string Clave, string Titulo, string Icono, IReadOnlyList<PestanaVisible> Secciones)> Mapa(ClaimsPrincipal user) =>
+        Grupos.Where(g => g.Clave != "inicio")
+            .Select(g => (g.Clave, g.Titulo, g.Icono,
+                Secciones: (IReadOnlyList<PestanaVisible>)g.Secciones.Where(s => s.Permitida(user))
+                    .Select(s => new PestanaVisible(s.Clave, s.Titulo, g.Icono, s.Destino, false)).ToList()))
+            .Where(g => g.Secciones.Count > 0)
+            .ToList();
 
     /// <summary>
     /// Barra de la sección indicada; null si la sección no existe o si el usuario solo tendría una opción. Un nivel con una

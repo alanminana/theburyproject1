@@ -349,6 +349,15 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 - **Recorrido.** Sin cambios: los campos y las anclas son los mismos. «Buscar quién cambió qué» llega al final a 1366 y a 390 contra una previsualización de la rama.
 - **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests`, `AyudaManualHttpTests` y `AyudaModulosEjemplosTests`: 71 correctas.
 
+## 2026-12-31 — Configuración: Inicio, Datos de la empresa y contrato sin pestañas
+
+- **Qué se pidió.** Adaptar la ayuda a la reevaluación integral de Configuración (PR-1, tandas T1 a T3): `/manual-usuario actualizar configuracion`.
+- **Cómo se hizo.** Rama `task/ux-configuracion-2`, desde `main` (2fddc6c3). QA sobre un clon de la base sintética en una previsualización temporal.
+- **Guías nuevas.** «Ver qué falta configurar» (Inicio, con su recorrido de consulta, que termina antes de abrir una sección) y «Cargar los datos de la empresa», que sale de la guía de Documentos con su recorrido. El diálogo «¿Cómo funciona la configuración?» suma las dos.
+- **Adaptadas.** La guía y los recorridos del contrato ya no tocan pestañas: el editor muestra «Nombre y vigencia», «Datos del vendedor», «Texto del contrato» y «Texto del pagaré» a la vista. La plantilla en uso empieza por «Nombre y vigencia». Documentos ya no tiene «Más»: las tareas de Tipos y de Datos de la empresa nombran el camino nuevo. «Precios en dólares por producto» cita el aviso nuevo de los precios en pesos.
+- **Resultado.** `configuracion-inicio`, `configuracion-doc-empresa`, `configuracion-contrato-plantilla`, `configuracion-contrato-credito` y `configuracion-contrato-editar` llegan al final a 1366 y a 390. Falta la corrida sin datos de Inicio y de los dos del editor (lista de tareas: 269 de 301).
+- **Pruebas.** Las clases de Ayuda (100 correctas, 2 omitidas); `AyudaCatalogoTests` pidió que la pantalla de inicio de un recorrido se abra sin parámetros obligatorios (el token de cancelación de `Configuracion/Index` pasó a tener valor por defecto).
+
 ## 2026-12-31 — Proveedores, después de las tandas 0 y 1 del rediseño
 
 - **Qué se pidió.** Adaptar la ayuda de Proveedores, Compras y Cuentas por pagar a las tandas 0 y 1 del rediseño integral (`docs/ux-ui/modulos/proveedores/plan.md`), en la misma PR que las pantallas.

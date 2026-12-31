@@ -1792,8 +1792,8 @@ namespace TheBuryProject.Services
 
                 if (credito.TasaInteres < 0m)
                     throw new InvalidOperationException(
-                        "La tasa de interés de Crédito Personal es negativa. " +
-                        "Configure el valor en Administración → Tipos de Pago antes de confirmar la venta.");
+                        "El recargo del crédito personal es negativo. " +
+                        "Revisalo en Configuración → Créditos y mora → Crédito personal antes de confirmar la venta.");
 
                 // CSR-ML4: mismo plan global que ya valida la cantidad de cuotas contra los
                 // productos de la venta — se reutiliza para persistir las cuotas (abajo) sin

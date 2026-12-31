@@ -25,8 +25,8 @@ namespace TheBuryProject.Services.Documentos
         private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-AR");
 
         public const string ErrorNoDisponible =
-            "No hay una configuración de punitorios vigente y activa: el contrato no puede indicar el interés por mora. " +
-            "Definila en Configuración → Punitorios (puede ser 0 %).";
+            "No hay un recargo por atraso vigente: el contrato no puede indicar el interés por mora. " +
+            "Cargalo en Configuración → Créditos y mora → Crédito personal → Recargo por atraso (puede ser 0 %).";
 
         /// <summary>Variables de plantilla que expresan el interés por mora (nuevas y antiguas, con sus alias legados).</summary>
         public static readonly string[] VariablesDeInteres =

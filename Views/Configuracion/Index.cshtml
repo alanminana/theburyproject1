@@ -1,0 +1,84 @@
+@model ConfiguracionInicioViewModel
+@* Configuración → Inicio (ConfiguracionController.Index). Lo que una venta va a rechazar mientras no se configure y todas las secciones
+   que el usuario puede abrir, agrupadas como en la barra (con el dólar en uso junto a «Dólar de hoy»). Cada faltante y cada sección aparece solo con el
+   permiso de su pantalla; «Configurar», solo con el de escritura. Solo lectura: nada se guarda acá. *@
+@{
+    ViewData["Title"] = "Configuración";
+    ViewData["Seccion"] = "Configuración";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Inicio;
+    string Ir(DestinoNav d, string? fragmento = null) =>
+        Url.Action(d.Accion, d.Controlador, d.Tab is null ? null : new { tab = d.Tab }, null, null, fragmento) ?? "#";
+}
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+}
+
+<div class="erp-legible cfg-page" data-cfg-inicio>
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
+
+    @if (Model.Faltantes.Count > 0)
+    {
+        <section class="erp-seccion cfg-inicio__faltan" aria-labelledby="cfg-faltan" data-ayuda-ancla="configuracion-inicio-faltan">
+            <h2 id="cfg-faltan" class="erp-seccion__titulo">
+                <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                Falta configurar (@Model.Faltantes.Count)
+            </h2>
+            <p class="cfg-intro">Mientras falte, las ventas que lo necesitan se rechazan.</p>
+            <ul class="cfg-reglas">
+                @foreach (var f in Model.Faltantes)
+                {
+                    <li>
+                        <span class="cfg-reglas__texto">@f.Texto</span>
+                        @if (f.PuedeArreglar)
+                        {
+                            <a class="btn-erp-primary no-underline" href="@Ir(f.Destino, f.Fragmento)">Configurar</a>
+                        }
+                        else
+                        {
+                            <span class="cfg-reglas__nota">Pedíselo a quien administra el sistema.</span>
+                        }
+                    </li>
+                }
+            </ul>
+        </section>
+    }
+
+    <div class="cfg-mapa" data-ayuda-ancla="configuracion-inicio-secciones">
+        @foreach (var grupo in Model.Grupos)
+        {
+            <section class="erp-seccion cfg-mapa__grupo" aria-labelledby="cfg-grupo-@grupo.Clave">
+                <h2 id="cfg-grupo-@grupo.Clave" class="erp-seccion__titulo">
+                    <span class="material-symbols-outlined" aria-hidden="true">@grupo.Icono</span>
+                    @grupo.Titulo
+                </h2>
+                <ul class="cfg-mapa__secciones">
+                    @foreach (var s in grupo.Secciones)
+                    {
+                        <li>
+                            <a href="@Ir(s.Destino)">
+                                <span>@s.Titulo</span>
+                                @if (s.Nota is not null || s.Insignia is not null)
+                                {
+                                    <span class="cfg-mapa__extra">
+                                        @if (s.Nota is not null)
+                                        {
+                                            <span class="cfg-mapa__nota">@s.Nota</span>
+                                        }
+                                        @if (s.Insignia is not null)
+                                        {
+                                            <span class="badge-erp @s.ClaseInsignia">@s.Insignia</span>
+                                        }
+                                    </span>
+                                }
+                                <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </div>
+</div>
+
+<partial name="~/Views/ConfiguracionPago/_AyudaConfiguracion.cshtml" />

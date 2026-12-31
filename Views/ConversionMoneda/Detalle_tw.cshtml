@@ -2,9 +2,10 @@
 @using System.Globalization
 @using TheBuryProject.Models.Enums
 @using TheBuryProject.Helpers
+@* Detalle de un cambio de precios por el dólar («Ver importes»), en el marco de Configuración › Dólar. Es un registro de auditoría: solo
+   se lee; con moneda.activate ofrece recuperar el estado anterior. *@
 @{
     var conversion = Model.Conversion;
-    ViewData["Title"] = $"Conversión {conversion.Id}";
     var cultura = CultureInfo.GetCultureInfo("es-AR");
     string Pesos(decimal valor) => "$ " + valor.ToString("#,##0.00##", cultura);
     string Ars(decimal valor) => "$ " + valor.ToString("#,##0.00", cultura);
@@ -19,39 +20,41 @@
     var operacion = NombreImporte.Operacion(conversion.Tipo);
     var puedeRecuperar = conversion.Tipo != TipoConversionMonetaria.Recuperacion
         && User.TienePermiso("moneda", "activate");
+    ViewData["Title"] = "Configuración";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.DolarPrecios;
+    ViewData["Seccion"] = $"Conversión {conversion.Id} · {operacion}";
 }
 
 @section Styles {
+    <link rel="stylesheet" href="~/css/configuracion-general.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/dolar-cotizacion.css" asp-append-version="true" />
 }
 
-<div class="space-y-6">
-    <header>
-        <a class="btn-erp-ghost btn-erp-sm no-underline" asp-controller="ConfiguracionMoneda" asp-action="Index" asp-route-tab="precios">Volver a Precios en dólares</a>
-        <h1 class="moneda-titulo">Conversión @conversion.Id · @operacion</h1>
-        <p class="moneda-subtitulo">
+<div class="erp-legible cfg-page">
+    <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
+
+    <section class="erp-seccion dolar-pila" aria-labelledby="datos-titulo">
+        <div class="dolar-cabeza">
+            <h2 id="datos-titulo" class="erp-seccion__titulo">Datos de la conversión</h2>
+            <a class="btn-erp-ghost btn-erp-sm no-underline" asp-controller="ConfiguracionMoneda" asp-action="Index" asp-route-tab="precios">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver a Precios en dólares
+            </a>
+        </div>
+        <p class="cfg-intro">
             Registro de auditoría: no se edita.
             @if (conversion.RecuperaConversionId is { } recuperada)
             {
                 <text> Dejó sin efecto la conversión @recuperada.</text>
             }
         </p>
-        @if (puedeRecuperar)
-        {
-            <a data-ayuda-ancla="moneda-recuperar" class="btn-erp-secondary btn-erp-sm no-underline mt-2" asp-action="Recuperar" asp-route-id="@conversion.Id">
-                ¿Se confirmó por error? Recuperar el estado anterior
-            </a>
-        }
-    </header>
-
-    <section class="card-erp-panel p-4 sm:p-5" aria-label="Datos de la conversión">
-        <dl class="moneda-resumen">
+        <dl class="erp-datos">
             <div><dt>Fecha y hora</dt><dd>@Fecha(conversion.FechaUtc)</dd></div>
             <div><dt>Usuario</dt><dd>@conversion.Usuario@(conversion.Automatica ? " (automática)" : "")</dd></div>
             <div>
                 <dt>Cotización aplicada</dt>
                 <dd>@Pesos(conversion.CompraAplicada)</dd>
-                <dd class="moneda-ayuda">
+                <dd class="dolar-nota">
                     @(conversion.CotizacionManual ? "Carga manual" : conversion.Fuente.ToString())@(conversion.CotizacionDesactualizada ? " · desactualizada" : "")
                     @if (conversion.CompraAnterior is { } anterior)
                     {
@@ -59,23 +62,31 @@
                     }
                 </dd>
             </div>
-            <div><dt>Identificador de la operación</dt><dd class="moneda-identificador">@conversion.ClaveOperacion</dd></div>
+            <div><dt>Identificador de la operación</dt><dd>@conversion.ClaveOperacion</dd></div>
         </dl>
-        <p class="mt-3 text-sm text-slate-300"><strong>Motivo:</strong> @conversion.Motivo</p>
+        <p><strong>Motivo:</strong> @conversion.Motivo</p>
+        @if (puedeRecuperar)
+        {
+            <p>
+                <a data-ayuda-ancla="moneda-recuperar" class="btn-erp-secondary no-underline" asp-action="Recuperar" asp-route-id="@conversion.Id">
+                    ¿Se confirmó por error? Recuperar el estado anterior
+                </a>
+            </p>
+        }
     </section>
 
-    <section id="importes" class="card-erp-panel p-4 sm:p-5" aria-labelledby="detalle-titulo">
-        <h2 id="detalle-titulo" class="text-base font-semibold text-slate-100">Importes afectados (@Model.Total)</h2>
-        <div class="mt-3 overflow-x-auto" tabindex="0" role="region" aria-label="Tabla de importes de la conversión">
-            <table class="moneda-tabla" data-erp-cards>
+    <section id="importes" class="erp-seccion" aria-labelledby="detalle-titulo">
+        <h2 id="detalle-titulo" class="erp-seccion__titulo">Importes afectados (@Model.Total)</h2>
+        <div class="dolar-tabla-region" tabindex="0" role="region" aria-label="Tabla de importes de la conversión">
+            <table class="erp-tabla" data-erp-cards>
                 <thead>
                     <tr>
                         <th scope="col" data-card="title">Registro</th>
                         <th scope="col" data-card="half">Campo</th>
-                        <th scope="col" data-card="half" class="num">Pesos antes</th>
-                        <th scope="col" data-card="half" class="num">USD antes</th>
-                        <th scope="col" data-card="half" class="num">Referencia USD</th>
-                        <th scope="col" data-card="half" class="num">Pesos después</th>
+                        <th scope="col" data-card="half" class="erp-tabla__num">Pesos antes</th>
+                        <th scope="col" data-card="half" class="erp-tabla__num">USD antes</th>
+                        <th scope="col" data-card="half" class="erp-tabla__num">Referencia USD</th>
+                        <th scope="col" data-card="half" class="erp-tabla__num">Pesos después</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -84,10 +95,10 @@
                         <tr>
                             <td>@Entidad(item.Entidad), registro @item.RegistroId</td>
                             <td>@NombreImporte.De(item.Campo)</td>
-                            <td class="num">@Ars(item.ArsAnterior)</td>
-                            <td class="num">@Usd(item.UsdAnterior)</td>
-                            <td class="num">@Usd(item.Usd)</td>
-                            <td class="num">@Ars(item.ArsResultante)</td>
+                            <td class="erp-tabla__num">@Ars(item.ArsAnterior)</td>
+                            <td class="erp-tabla__num">@Usd(item.UsdAnterior)</td>
+                            <td class="erp-tabla__num">@Usd(item.Usd)</td>
+                            <td class="erp-tabla__num">@Ars(item.ArsResultante)</td>
                         </tr>
                     }
                 </tbody>
@@ -95,27 +106,27 @@
         </div>
         @if (Model.TotalPaginas > 1)
         {
-            <nav class="mt-3 flex items-center justify-between gap-2" aria-label="Páginas de importes">
+            <nav class="erp-listado__paginas" aria-label="Páginas de importes">
                 @if (Model.Pagina > 1)
                 {
-                    <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Detalle" asp-route-id="@conversion.Id"
-                       asp-route-pagina="@(Model.Pagina - 1)" asp-fragment="importes">Anterior</a>
+                    <a class="btn-erp-ghost no-underline" rel="prev" asp-action="Detalle" asp-route-id="@conversion.Id"
+                       asp-route-pagina="@(Model.Pagina - 1)" asp-fragment="importes">
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                        Anterior
+                    </a>
                 }
-                else
-                {
-                    <span></span>
-                }
-                <span class="text-sm text-slate-400">Página @Model.Pagina de @Model.TotalPaginas</span>
+                <span>Página @Model.Pagina de @Model.TotalPaginas</span>
                 @if (Model.Pagina < Model.TotalPaginas)
                 {
-                    <a class="btn-erp-ghost btn-erp-sm no-underline" asp-action="Detalle" asp-route-id="@conversion.Id"
-                       asp-route-pagina="@(Model.Pagina + 1)" asp-fragment="importes">Siguiente</a>
-                }
-                else
-                {
-                    <span></span>
+                    <a class="btn-erp-ghost no-underline" rel="next" asp-action="Detalle" asp-route-id="@conversion.Id"
+                       asp-route-pagina="@(Model.Pagina + 1)" asp-fragment="importes">
+                        Siguiente
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                    </a>
                 }
             </nav>
         }
     </section>
 </div>
+
+<partial name="~/Views/ConfiguracionMoneda/_AyudaMoneda.cshtml" />

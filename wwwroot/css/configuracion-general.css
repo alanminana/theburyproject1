@@ -267,6 +267,111 @@
     color: var(--erp-fg-2);
 }
 
+/* ---------- 4 bis. Inicio (Views/Configuracion/Index) --------------------- */
+
+/* Con la barra angosta (de a dos por renglón) Inicio no suma un renglón a todas las pantallas: se llega con
+   «Configuración» del menú de tu nombre, y en Inicio la página ya lista los grupos. */
+@container modulo-barra (max-width: 40rem) {
+    [data-modulo-barra="configuracion"] [data-modulo-tab="inicio"] {
+        display: none;
+    }
+}
+
+/* Títulos de sección con su ícono, como los grupos de la barra. */
+[data-cfg-inicio] .erp-seccion__titulo {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+}
+
+.cfg-inicio__faltan {
+    border-color: color-mix(in srgb, var(--pal-warning) 55%, var(--erp-linea));
+}
+
+.cfg-inicio__faltan .erp-seccion__titulo .material-symbols-outlined {
+    color: var(--pal-warning);
+}
+
+/* Un bloque por grupo; cuántos entran por renglón lo decide el ancho disponible, no la pantalla: dos en escritorio (los cuatro
+   grupos quedan de a pares, sin uno suelto abajo) y uno en un teléfono. */
+.cfg-mapa {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 30rem), 1fr));
+    gap: 1rem;
+    align-items: start;
+}
+
+.cfg-mapa__secciones {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    container-type: inline-size;
+}
+
+.cfg-mapa__secciones > li + li {
+    border-top: 1px solid var(--erp-linea);
+}
+
+/* Renglón: título y «›» arriba; la nota y la insignia, debajo del título. Con lugar (consulta de contenedor, Modern Web
+   Guidance: size-aware styling), todo en un renglón con la nota pegada al «›». El «›» nunca baja solo a otro renglón. */
+.cfg-mapa__secciones a {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: .25rem .75rem;
+    min-height: var(--erp-control-principal);
+    padding-block: .5rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.cfg-mapa__secciones a > span:first-child {
+    font-weight: 600;
+}
+
+.cfg-mapa__secciones a > .material-symbols-outlined {
+    grid-column: 2;
+    grid-row: 1;
+}
+
+.cfg-mapa__extra {
+    grid-column: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .25rem .75rem;
+}
+
+@container (min-width: 26rem) {
+    .cfg-mapa__secciones a {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+    }
+
+    .cfg-mapa__extra {
+        grid-column: 2;
+        grid-row: 1;
+        justify-content: end;
+    }
+
+    .cfg-mapa__secciones a > .material-symbols-outlined {
+        grid-column: 3;
+    }
+}
+
+.cfg-mapa__secciones a:hover > span:first-child {
+    text-decoration: underline;
+}
+
+.cfg-mapa__secciones a > .material-symbols-outlined {
+    color: var(--erp-fg-2);
+}
+
+.cfg-mapa__nota {
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}
+
 /* ---------- 5. Cambios sin guardar ---------------------------------------- */
 .cfg-estado {
     display: flex;
@@ -307,6 +412,19 @@
 /* La barra fija no tapa el control que recibe el foco. */
 main:has([data-cfg-barra]) {
     scroll-padding-bottom: 7rem;
+}
+
+/* Al final de la página la barra queda en su lugar, separada de la última sección: sin este espacio, su margen inferior
+   la subía sobre el aire que la separa. */
+.cfg-page:has([data-cfg-barra]) {
+    padding-block-end: 1rem;
+}
+
+/* En el teléfono la barra ocupa dos renglones. */
+@media (width <= 40rem) {
+    main:has([data-cfg-barra]) {
+        scroll-padding-bottom: 10rem;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
