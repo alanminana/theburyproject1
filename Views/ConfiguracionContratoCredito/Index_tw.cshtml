@@ -61,7 +61,7 @@
         <div class="min-w-0">
             <h1 class="text-xl font-bold text-white">Plantilla de contrato de venta</h1>
             <p class="text-sm text-slate-400 mt-1">
-                Administrá la plantilla activa para ventas con Crédito Personal. Los contratos generados conservarán su propio snapshot.
+                Administrá la plantilla activa para ventas con Crédito Personal. Cada contrato ya generado guarda su propia copia del texto: cambiar la plantilla no lo modifica.
             </p>
         </div>
         <div class="flex flex-col gap-3 sm:flex-row shrink-0">
@@ -207,7 +207,7 @@
                             <p class="pl-label">Interés por mora</p>
                             <input type="hidden" asp-for="InteresMoraDiarioPorcentaje" />
                             <p class="text-sm text-slate-300">
-                                Lo define <a class="pl-link" href="@Url.Action("CreditoPersonal", "ConfiguracionPago")">Configuración → Punitorios</a> (puede ser 0 %). En el texto usá <code class="pl-token">{{INTERES_MORA_TEXTO}}</code>.
+                                Lo define <a class="pl-link" href="@Url.Action("CreditoPersonal", "ConfiguracionPago")#s7">Crédito personal → Recargo por atraso</a> (puede ser 0 %). En el texto usá <code class="pl-token">{{INTERES_MORA_TEXTO}}</code>.
                             </p>
                         </div>
                     </div>

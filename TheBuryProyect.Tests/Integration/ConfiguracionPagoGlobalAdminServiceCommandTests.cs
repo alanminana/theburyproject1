@@ -118,7 +118,7 @@ public sealed class ConfiguracionPagoGlobalAdminServiceCommandTests : IDisposabl
                 AjustePorcentaje = 0m
             }));
 
-        Assert.Contains("historico", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ya no se usa", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(_context.ConfiguracionPagoPlanes);
     }
 
@@ -135,7 +135,7 @@ public sealed class ConfiguracionPagoGlobalAdminServiceCommandTests : IDisposabl
                 AjustePorcentaje = 15m
             }));
 
-        Assert.Contains("Credito Personal", ex.Message);
+        Assert.Contains("crédito personal", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(_context.ConfiguracionPagoPlanes);
     }
 
@@ -154,7 +154,7 @@ public sealed class ConfiguracionPagoGlobalAdminServiceCommandTests : IDisposabl
                 AjustePorcentaje = 5m
             }));
 
-        Assert.Contains("debito", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("débito", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(_context.ConfiguracionPagoPlanes);
     }
 
@@ -292,7 +292,7 @@ public sealed class ConfiguracionPagoGlobalAdminServiceCommandTests : IDisposabl
                 TipoTarjeta = TipoTarjeta.Credito
             }));
 
-        Assert.Contains("credito", ex.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("crédito", ex.Message, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(_context.ConfiguracionesTarjeta);
     }
 

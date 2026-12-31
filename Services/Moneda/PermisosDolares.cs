@@ -29,7 +29,7 @@ namespace TheBuryProject.Services.Moneda
         public const string MotivoNoDisponible = "Las operaciones en dólares no están disponibles en este contexto.";
 
         /// <summary>Ubicación de la configuración de los créditos en dólares (antes en una página propia).</summary>
-        public const string UbicacionConfiguracionCreditos = "Configuración → Crédito personal → Créditos en dólares";
+        public const string UbicacionConfiguracionCreditos = "Configuración → Créditos y mora → Crédito personal → Créditos en dólares";
     }
 
     /// <summary>Permisos de dólares del usuario actual. Sin usuario (procesos en segundo plano) no hay permiso: falla cerrado.</summary>

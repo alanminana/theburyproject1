@@ -111,6 +111,67 @@ test('un dato inválido dentro de una sección plegada la abre y recibe el foco'
     expect(errores).toEqual([]);
 });
 
+test('un dato inválido se anuncia una sola vez, con su rótulo, en el anunciador de la página', async ({ page }) => {
+    const { errores } = await montar(page, `<form method="post" action="/guardar" data-cfg-form>
+      <label for="d">Días</label><input id="d" name="Dias" type="number" min="1" value="3" data-cfg-validar data-msg-minimo="Ingresá al menos 1 día."><span id="d-error"></span>
+      <label for="n">Nombre</label><input id="n" name="Nombre">${BARRA}</form>`);
+    const anunciador = page.locator('[data-cfg-anunciador]');
+    await expect(anunciador).toHaveAttribute('aria-live', 'polite');
+    await expect(page.locator('#d-error')).not.toHaveAttribute('role', /.+/);
+
+    await page.locator('#d').fill('0');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#d-error')).toHaveText('Ingresá al menos 1 día.');
+    await expect(anunciador).toHaveText('Días: Ingresá al menos 1 día.');
+
+    await page.locator('#d').fill('2');
+    await page.keyboard.press('Tab');
+    await expect(page.locator('#d-error')).toHaveText('');
+    await expect(anunciador).toHaveText('');
+    expect(errores).toEqual([]);
+});
+
+test('ventana: Esc sin cambios cierra; con algo escrito pregunta antes y «Seguir escribiendo» conserva lo escrito', async ({ page }) => {
+    const { posts, errores } = await montar(page, `<button type="button" data-dialogo-abrir="v">Agregar</button>
+      <dialog id="v" class="erp-dialogo" aria-labelledby="v-t"><form method="post" action="/agregar"><h2 id="v-t">Agregar</h2>
+        <label for="c">Cuotas</label><input id="c" name="Cuotas" value="3">
+        <button type="button" data-dialogo-cerrar>Cancelar</button><button type="submit">Guardar</button></form></dialog>`);
+    const ventana = page.locator('#v');
+    const confirmar = page.locator('#confirmModal');
+
+    await page.getByRole('button', { name: 'Agregar' }).click();
+    await expect(ventana).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(ventana).toBeHidden();
+    await expect(confirmar).toBeHidden();
+
+    await page.getByRole('button', { name: 'Agregar' }).click();
+    await page.locator('#c').fill('6');
+    await page.keyboard.press('Escape');
+    await expect(confirmar).toBeVisible();
+    await expect(confirmar).toContainText('todavía no se guardó');
+    await expect(ventana).toHaveJSProperty('open', true);
+    await confirmar.getByRole('button', { name: 'Seguir escribiendo' }).click();
+    await expect(confirmar).toBeHidden();
+    await expect(ventana).toBeVisible();
+    await expect(page.locator('#c')).toHaveValue('6');
+
+    await page.locator('#c').fill('9');
+    await page.keyboard.press('Escape');
+    await confirmar.getByRole('button', { name: 'Cerrar sin guardar' }).click();
+    await expect(ventana).toBeHidden();
+    await expect(confirmar).toBeHidden();
+
+    // «Cancelar» es una elección expresa: cierra sin preguntar.
+    await page.getByRole('button', { name: 'Agregar' }).click();
+    await page.locator('#c').fill('12');
+    await ventana.getByRole('button', { name: 'Cancelar' }).click();
+    await expect(ventana).toBeHidden();
+    await expect(confirmar).toBeHidden();
+    expect(posts).toHaveLength(0);
+    expect(errores).toEqual([]);
+});
+
 test('prefijos: el ejemplo sigue lo escrito y un formato inválido no se envía', async ({ page }) => {
     const { posts, errores } = await montar(page, `<form method="post" action="/PrefijosNumeracion/Guardar" data-cfg-form data-prevent-double-submit>
       <label for="p">Prefijo de Venta</label><output id="p-ejemplo" data-sufijo="-202610-000001">VTA-202610-000001</output>

@@ -108,7 +108,7 @@
                     <div class="pl-banner-meta">
                         Vigente desde @enUso.VigenteDesde.ToString("dd/MM/yyyy")
                         · @(enUso.VigenteHasta.HasValue ? $"hasta {enUso.VigenteHasta.Value:dd/MM/yyyy}" : "sin fecha de fin (indefinida)")
-                        · mora según Configuración → Punitorios
+                        · mora según el recargo por atraso de Crédito personal
                     </div>
                 </div>
                 @if (puedeEditar && Model.Impreso == ImpresoPlantillaContrato.Difiere)
@@ -222,7 +222,7 @@
                         </div>
                         <div>
                             <div class="pl-fact-l"><span class="material-symbols-outlined" aria-hidden="true">percent</span>Interés mora</div>
-                            <div class="pl-fact-v">Según Punitorios vigentes</div>
+                            <div class="pl-fact-v">Según el recargo por atraso vigente</div>
                         </div>
                         <div>
                             <div class="pl-fact-l"><span class="material-symbols-outlined" aria-hidden="true">history</span>Última edición</div>

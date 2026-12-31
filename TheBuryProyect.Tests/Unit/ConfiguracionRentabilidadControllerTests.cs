@@ -113,9 +113,27 @@ public class ConfiguracionRentabilidadControllerTests
         Assert.Equal("Index_tw", view.ViewName);
         Assert.Same(model, view.Model);
         Assert.False(controller.ModelState.IsValid);
+        var errores = controller.ModelState.SelectMany(x => x.Value!.Errors).Select(e => e.ErrorMessage).ToList();
+        Assert.Contains(errores, e => e.StartsWith("Hubo un problema al guardar", StringComparison.Ordinal));
+        Assert.DoesNotContain(errores, e => e.Contains("fallo test", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Index_Post_ReglaDelServicio_MuestraSuMotivo()
+    {
+        var service = new FakeConfiguracionRentabilidadService
+        {
+            ExceptionOnSave = new ArgumentOutOfRangeException("margenBajoMax", "El margen bajo debe estar entre 0 y 100.")
+        };
+        var controller = CrearController(service);
+        var model = new ConfiguracionRentabilidadViewModel { MargenBajoMax = 20m, MargenAltoMin = 35m };
+
+        var view = Assert.IsType<ViewResult>(await controller.Index(model));
+
+        Assert.Same(model, view.Model);
         Assert.Contains(
             controller.ModelState.SelectMany(x => x.Value!.Errors),
-            error => error.ErrorMessage.Contains("fallo test"));
+            error => error.ErrorMessage.StartsWith("El margen bajo debe estar entre 0 y 100.", StringComparison.Ordinal));
     }
 
     private static ConfiguracionRentabilidadController CrearController(FakeConfiguracionRentabilidadService service)

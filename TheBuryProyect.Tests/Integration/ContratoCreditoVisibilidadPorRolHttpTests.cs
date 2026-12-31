@@ -195,7 +195,7 @@ public class ContratoCreditoVisibilidadPorRolHttpTests : IClassFixture<CustomWeb
 
         var puedeAbrir = (await client.GetAsync("/ConfiguracionPago/CreditoPersonal")).StatusCode == HttpStatusCode.OK;
 
-        Assert.Equal(puedeAbrir, (await HtmlAsync(pantalla)).Contains("Global y perfiles", StringComparison.Ordinal));
+        Assert.Equal(puedeAbrir, (await HtmlAsync(pantalla)).Contains("Ajustes del crédito personal", StringComparison.Ordinal));
     }
 
     [Fact]

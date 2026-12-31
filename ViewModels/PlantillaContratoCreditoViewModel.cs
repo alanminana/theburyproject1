@@ -52,7 +52,7 @@ namespace TheBuryProject.ViewModels
 
         /// <summary>
         /// Histórico/sin efecto: el interés por mora de contratos y pagarés sale de los punitorios vigentes
-        /// (Configuración → Punitorios), no de la plantilla. Se conserva la columna por compatibilidad y puede ser 0.
+        /// (Configuración → Créditos y mora → Crédito personal → Recargo por atraso), no de la plantilla. Se conserva la columna por compatibilidad y puede ser 0.
         /// </summary>
         [Display(Name = "Interés por mora diario (%)")]
         [Range(0, 100)]

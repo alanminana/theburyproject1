@@ -25,7 +25,7 @@
                 <span aria-hidden="true">$</span>
                 @control(null)
             </div>
-            <span class="erp-campo__error" id="@id-error" role="alert">@Rechazo(campo)</span>
+            <span class="erp-campo__error" id="@id-error">@Rechazo(campo)</span>
             @if (usd.HasValue)
             {
                 <span class="servicios__ref" id="@id-ref" data-ref-usd>ref. @TheBuryProject.Helpers.FormatoUsd.Texto(usd.Value)</span>

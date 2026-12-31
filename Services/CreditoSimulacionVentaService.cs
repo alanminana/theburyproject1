@@ -370,6 +370,6 @@ public sealed class CreditoSimulacionVentaService : ICreditoSimulacionVentaServi
         var tasaPlan = planesVenta.BuscarPlan(cuotas)?.TasaMensual;
         return tasaPlan.HasValue
             ? (tasaPlan.Value, null)
-            : (null, $"El plan de cuotas para {cuotas} cuotas no tiene un porcentaje financiero configurado.");
+            : (null, $"El plan de {cuotas} cuotas no tiene recargo cargado.");
     }
 }
