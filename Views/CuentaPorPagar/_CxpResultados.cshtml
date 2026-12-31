@@ -238,9 +238,17 @@
                             <td data-col="total" class="erp-tabla__num">
                                 <span class="erp-listado__dato erp-listado__solo-tarjeta">Saldo</span>
                                 <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(c.SaldoPendiente)</span>
+                                @* Entre 640 y 1280 px las columnas «Total» y «Vencimiento» se esconden (cuentaporpagar.css): el total va debajo
+                                   del saldo y el vencimiento debajo del estado, como la entrega en las órdenes. *@
+                                <span class="erp-listado__dato erp-listado__solo-tablet">de @CuentaPorPagarUiHelper.Moneda(c.ImporteTotal)</span>
                             </td>
                             <td data-col="estado">
                                 <span class="@CuentaPorPagarUiHelper.EstadoBadgeClass(c.Estado)">@CuentaPorPagarUiHelper.NombreEstado(c.Estado, c.Tipo)</span>
+                                <span class="erp-listado__dato erp-listado__solo-tablet cxp-listado__vence-junto">@(c.FechaVencimiento.HasValue ? $"Vence el {CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento)}" : "Sin vencimiento")</span>
+                                @if (c.DiasVencido > 0)
+                                {
+                                    <span class="erp-listado__solo-tablet font-semibold text-rose-300">Vencido hace @c.DiasVencido día@(c.DiasVencido == 1 ? "" : "s")</span>
+                                }
                             </td>
                             <td class="erp-listado__acciones">
                                 @if (pagable)

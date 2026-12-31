@@ -20,10 +20,24 @@
 
     .cxp-listado :where(.erp-listado__tabla:not([data-erp-tarjetas])) [data-col="numero"] .erp-listado__solo-tablet.cxp-listado__emision {
         display: inline;
+        /* Si no entra junto al tipo, baja entera («del 01/06/2027»), sin dejar la fecha sola. */
+        white-space: nowrap;
     }
 
     .cxp-listado .erp-tabla.erp-listado__tabla:where(:not([data-erp-tarjetas])) :is(thead, tbody) :is(td, th) {
         padding-inline: .5rem;
+    }
+}
+
+/* Entre 640 y 1280 px, sin la barra lateral, la tabla no entra con sus siete columnas y quedaba con scroll horizontal: el total
+   pasa debajo del saldo («de $ …») y el vencimiento debajo del estado, como la entrega en las órdenes. */
+@media (640px <= width < 1280px) {
+    .cxp-listado .erp-listado__tabla:where(:not([data-erp-tarjetas])) :is([data-col="vence"], [data-col="importe"]) {
+        display: none;
+    }
+
+    .cxp-listado__vence-junto {
+        margin-top: .25rem;
     }
 }
 
