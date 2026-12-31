@@ -3,7 +3,7 @@ using TheBuryProject.Services.Moneda;
 namespace TheBuryProject.Services.Interfaces
 {
     /// <summary>Qué partes del resumen se piden: solo las de las secciones que el usuario puede ver.</summary>
-    public sealed record ResumenConfiguracionPedido(bool Credito, bool Dolar, bool Servicios, bool CalidadDatos);
+    public sealed record ResumenConfiguracionPedido(bool CreditoPersonal, bool Dolar, bool Servicios, bool CalidadDatos);
 
     /// <summary>
     /// Estado de lo que una venta exige tener configurado. Cada dato es null si no se pidió.

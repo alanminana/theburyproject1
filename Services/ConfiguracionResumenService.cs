@@ -41,7 +41,7 @@ namespace TheBuryProject.Services
         public async Task<ResumenConfiguracion> ResumirAsync(ResumenConfiguracionPedido pedido, CancellationToken cancellationToken = default)
         {
             bool? faltaRecargo = null, faltaPlantilla = null, faltaAtraso = null;
-            if (pedido.Credito)
+            if (pedido.CreditoPersonal)
             {
                 faltaRecargo = await _pagos.ObtenerTasaInteresMensualCreditoPersonalAsync() is null;
                 faltaPlantilla = !await _contratos.ExistePlantillaActivaAsync();

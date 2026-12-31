@@ -15,7 +15,7 @@ public static class ConfiguracionInicioUi
     {
         var visibles = Visibles(user);
         return new ResumenConfiguracionPedido(
-            Credito: visibles.Contains(NavegacionConfiguracion.Credito),
+            CreditoPersonal: visibles.Contains(NavegacionConfiguracion.Credito),
             Dolar: visibles.Contains(NavegacionConfiguracion.DolarHoy),
             Servicios: visibles.Contains(NavegacionConfiguracion.Servicios),
             CalidadDatos: visibles.Contains(NavegacionConfiguracion.CalidadDatos));
