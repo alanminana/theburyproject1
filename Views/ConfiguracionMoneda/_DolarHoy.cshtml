@@ -9,7 +9,7 @@
     var manualVigente = esManual && estado.Efectiva.Estado == EstadoCotizacionDolar.Vigente;
     var configuracion = estado.Configuracion;
     var puedeActualizar = User.TienePermiso("moneda", "updaterate");
-    var preciosConOtro = configuracion.Modo == ModoMonetario.Dolarizado && enUso is not null && enUso.Compra != configuracion.CompraAplicada;
+    var dolarDeLosPrecios = DolarHoyUi.DolarDeLosPreciosSiEsOtro(estado);
     var retenida = puedeActualizar ? estado.RechazoConfirmable : null;
     // Una sola acción principal: con un valor por revisar es «Revisar»; con uno cargado a mano, consultar la fuente no lo cambia.
     var principal = retenida is null && !manualVigente;
@@ -81,12 +81,18 @@
             <p class="dolar-nota">Solo lectura: tu rol no permite actualizar ni cargar cotizaciones.</p>
         }
 
-        @if (preciosConOtro)
+        @* Con los precios en dólares calculados con otro valor: no es un problema del dólar (ese aviso es el de DolarHoyUi), sino algo
+           para decidir en Precios en dólares. *@
+        @if (dolarDeLosPrecios is { } dePrecios)
         {
-            <p class="dolar-vigente__precios">
-                Los precios todavía usan @DolarHoyUi.Pesos(configuracion.CompraAplicada).
-                <a class="erp-enlace" asp-action="Index" asp-route-tab="@ConfiguracionMonedaViewModel.TabPrecios">Ver precios en dólares</a>
-            </p>
+            <div class="alert-erp alert-erp-info dolar-alerta dolar-vigente__precios" data-dolar-precios-otro>
+                <span class="material-symbols-outlined" aria-hidden="true">info</span>
+                <div>
+                    <h3 class="dolar-alerta__titulo">Los precios usan otro dólar</h3>
+                    <p>Se calcularon con @DolarHoyUi.Pesos(dePrecios) y el sistema usa hoy @DolarHoyUi.Pesos(enUso!.Compra).</p>
+                    <p><a class="erp-enlace" asp-action="Index" asp-route-tab="@ConfiguracionMonedaViewModel.TabPrecios">Ir a Precios en dólares</a></p>
+                </div>
+            </div>
         }
     </section>
 

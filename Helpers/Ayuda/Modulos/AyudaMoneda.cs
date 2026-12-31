@@ -44,8 +44,9 @@ namespace TheBuryProject.Helpers.Ayuda
             [SubVistas, "Views/ConfiguracionMoneda/_DolarPrecios.cshtml", "Views/ConversionMoneda/VistaPrevia_tw.cshtml",
              "Views/ConversionMoneda/Detalle_tw.cshtml", "Views/ConversionMoneda/Recuperar_tw.cshtml"];
 
-        // Pasar a dólares, actualizarlos al dólar de hoy y volver a pesos abren la misma vista previa: cambia el botón final.
-        private static RecorridoAyuda Conversion(string clave, string titulo, string ancla, string boton, string botonFinal, string queHace,
+        // Pasar a dólares, actualizarlos al dólar de hoy y volver a pesos abren la misma vista previa. Un nombre por operación: el botón
+        // final repite el que la abrió (NombreImporte.Operacion).
+        private static RecorridoAyuda Conversion(string clave, string titulo, string ancla, string boton, string queHace,
             PermisoAyuda permiso, RequisitoRecorrido? requisito = null) =>
             new(clave, titulo, Introduccion, MonedaIndex, [MonedaVer], VistasPrecios,
                 [
@@ -54,7 +55,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("moneda-conversion-resumen"), "Qué se va a hacer", queHace, Pantalla: VistaPrevia),
                     new("#importes", "Los importes", "Cada importe como está hoy y cómo va a quedar.", Pantalla: VistaPrevia),
                     new(Ancla("moneda-conversion-confirmar"), "Confirmar",
-                        $"Escribí el motivo, marcá «Revisé la cotización y los importes» y tocá «{botonFinal}». El recorrido termina acá: lo confirmás vos.",
+                        $"Escribí el motivo, marcá «Revisé la cotización y los importes» y tocá otra vez «{boton}». El recorrido termina acá: lo confirmás vos.",
                         AccionPaso.Completar, Pantalla: VistaPrevia)
                 ],
                 PermisosTarea: [permiso],
@@ -93,7 +94,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new("[data-ayuda-ancla=\"modulo-vistas\"]", "Las otras vistas",
                         "Dólar de hoy, Ajustes, Precios en dólares e Historial. Cada una tiene su propio recorrido."),
                     new("[data-cotizaciones-encabezado]", "La cotización, siempre a la vista",
-                        "En el encabezado ves el dólar oficial desde cualquier pantalla. Si el dato es viejo, lo indica.")
+                        "En el encabezado ves el dólar oficial desde cualquier pantalla. Si el dato es viejo, lo indica. Si podés cargarlo, ahí también está «Cargar a mano».")
                 ]),
 
             // ── Dólar de hoy ──────────────────────────────────────────
@@ -171,12 +172,12 @@ namespace TheBuryProject.Helpers.Ayuda
 
             // ── Precios en dólares ────────────────────────────────────
             Conversion("moneda-pasar-a-dolares", "Pasar los precios a dólares", "moneda-activar", "Pasar los precios a dólares",
-                "Activar la dolarización", "Con qué dólar se calcula el valor en dólares de cada costo y cada precio.", MonedaActivar),
+                "Con qué dólar se calcula el valor en dólares de cada costo y cada precio.", MonedaActivar),
             Conversion("moneda-actualizar-precios", "Actualizar los precios al dólar de hoy", "moneda-revaluar",
-                "Actualizar los precios al dólar de hoy", "Aplicar la cotización", "El dólar que usan los precios y el de hoy.", MonedaRevaluar,
+                "Actualizar los precios al dólar de hoy", "El dólar que usan los precios y el de hoy.", MonedaRevaluar,
                 new("precios en dólares y un dólar de hoy distinto del que usan los precios", "moneda-pasar-a-dolares")),
             Conversion("moneda-volver-a-pesos", "Volver a precios en pesos", "moneda-revertir", "Volver a precios en pesos",
-                "Revertir a pesos", "Los precios dejan de seguir al dólar y quedan en pesos.", MonedaActivar,
+                "Los precios dejan de seguir al dólar y quedan en pesos.", MonedaActivar,
                 new("precios en dólares", "moneda-pasar-a-dolares")),
             new("moneda-cuando-cambia", "Elegir qué pasa con los precios cuando cambia el dólar", Introduccion, MonedaIndex, [MonedaVer],
                 VistasPrecios,
