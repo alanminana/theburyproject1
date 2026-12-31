@@ -3,8 +3,7 @@
 @{
     ViewData["Title"] = "Configuración";
     ViewData["Seccion"] = "Datos de la empresa";
-    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Documentos;
-    ViewData["DocSeccion"] = "Empresa";
+    ViewData["ConfigPagoTab"] = NavegacionConfiguracion.Empresa;
     var enComprobantes = new[] { Model.NombreComercial, Model.DomicilioCompleto, Model.CondicionFiscalClientePorDefecto }.Where(v => !string.IsNullOrWhiteSpace(v)).ToList();
 }
 
@@ -15,7 +14,6 @@
 
 <div class="erp-legible cfg-page" data-doc-page="empresa">
     <partial name="~/Views/ConfiguracionCliente/_EncabezadoConfiguracion.cshtml" />
-    <partial name="_Secciones" />
 
     <form method="post" asp-action="Empresa" class="cfg-formulario" data-cfg-form data-prevent-double-submit
           data-cfg-rechazado="@(ViewData.ModelState.IsValid ? "no" : "si")">

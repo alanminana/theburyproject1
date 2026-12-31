@@ -1,6 +1,6 @@
 @* Guía «Configurar los documentos» (CatalogoAyuda: configuracion-documentos). Única fuente del texto. Describe Views/DocumentosConfig:
-   _Secciones.cshtml (Plantillas, Reglas y Paquetes a la vista; Tipos de documento, Datos de la empresa y Variables en «Más»; cada una con su
-   permiso), Plantillas.cshtml y PlantillaEdit.cshtml (texto, «Insertar dato», «Formato», «Así queda», «Ver como se imprime», versión nueva al
+   _Secciones.cshtml (Plantillas, Reglas, Paquetes y Tipos de documento a la vista, cada una con su permiso; Datos de la empresa es una
+   sección propia de «Datos y documentos» y Variables se abre desde el editor con «Ver cómo se usan»), Plantillas.cshtml y PlantillaEdit.cshtml (texto, «Insertar dato», «Formato», «Así queda», «Ver como se imprime», versión nueva al
    guardar y «Versiones anteriores»), Reglas.cshtml y ReglaEdit.cshtml («Cuando», «Se genera», «Solo si», «Es obligatoria»; «Eliminar» no se
    deshace), Paquetes.cshtml y PaqueteEdit.cshtml, Tipos.cshtml y TipoEdit.cshtml, Empresa.cshtml y Variables.cshtml. Permisos:
    documentos.managetemplates (plantillas, empresa, variables), managerules (reglas y paquetes) y managetypes (tipos). No nombra el botón
@@ -8,7 +8,7 @@
    exige que ese texto aparezca allí solo para quien puede guardar. No usa importes. *@
 <p class="lp-lead">Qué documentos arma el sistema (contratos, pagarés, recibos, presupuestos), con qué texto, cuándo se generan y con qué datos de la empresa.</p>
 
-<p>Arriba están <strong>«Plantillas»</strong>, <strong>«Reglas»</strong> y <strong>«Paquetes»</strong>. En <strong>«Más»</strong> están <strong>«Tipos de documento»</strong>, <strong>«Datos de la empresa»</strong> y <strong>«Variables»</strong>. Ves solo las partes que tu rol puede administrar.</p>
+<p>Arriba están <strong>«Plantillas»</strong>, <strong>«Reglas»</strong>, <strong>«Paquetes»</strong> y <strong>«Tipos de documento»</strong>. <strong>«Datos de la empresa»</strong> está al lado de <strong>«Documentos»</strong>, en <strong>«Datos y documentos»</strong>. Ves solo las partes que tu rol puede administrar.</p>
 
 <h3>Cambiar el texto de un documento</h3>
 <ol class="lp-pasos">
@@ -30,7 +30,7 @@
 <ul class="lp-pasos lp-pasos--puntos">
     <li><strong>«Tipos de documento»</strong>: cada tipo lleva su propia numeración. En <strong>«Nuevo tipo»</strong> o <strong>«Editar»</strong> elegís con qué letras empiezan sus números (<strong>«Sus números empiezan con»</strong>) y tocás <strong>«Guardar tipo»</strong>.</li>
     <li><strong>«Datos de la empresa»</strong>: <strong>«Quién vende»</strong> y <strong>«Pagarés y contratos»</strong>. Salen en todos los documentos nuevos. Se guardan con <strong>«Guardar datos»</strong>.</li>
-    <li><strong>«Variables»</strong>: la lista de datos que una plantilla puede completar sola. Es solo para consultar.</li>
+    <li><strong>«Variables»</strong>: la lista de datos que una plantilla puede completar sola. Se abre desde el editor de una plantilla, con <strong>«Ver cómo se usan»</strong>. Es solo para consultar.</li>
 </ul>
 
 <p class="lp-aviso">

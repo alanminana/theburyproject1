@@ -101,7 +101,9 @@
 
         var canCreateTicket = User.TienePermiso("tickets", "create");
         var canViewTickets = User.TienePermiso("tickets", "view");
-        var canViewConfiguracion = User.TienePermiso("configuracion", "view");
+        // Configuración se ofrece con el permiso de cualquiera de sus secciones (Inicio, o la única sección si hay una sola).
+        var entradaConfiguracion = NavegacionConfiguracion.Entrada(User);
+        var canViewConfiguracion = entradaConfiguracion is not null;
 
         var showSistemas = canViewSeguridad || canViewTickets || canViewConfiguracion;
 
@@ -329,14 +331,15 @@
                                     }
                                     @if (canViewConfiguracion)
                                     {
-                                        var cfgActive = IsActive("ConfiguracionPago") || IsActive("ServiciosVenta")
+                                        var cfgActive = IsActive("Configuracion") || IsActive("ConfiguracionPago") || IsActive("ServiciosVenta")
                                             || IsActive("ConfiguracionRentabilidad") || IsActive("ConfiguracionMora")
                                             || IsActive("ConfiguracionContratoCredito") || IsActive("PlantillaContratoCredito")
                                             || IsActive("DocumentosConfig") || IsActive("ConfiguracionCliente") || IsActive("PrefijosNumeracion")
-                                            || IsActive("ConfiguracionMoneda") || IsActive("Mora", "ConfiguracionExpandida") || IsActive("Mantenimiento")
+                                            || IsActive("ConfiguracionMoneda") || IsActive("ConversionMoneda") || IsActive("PreciosDolares")
+                                            || IsActive("VencimientoCreditos") || IsActive("Mora", "ConfiguracionExpandida") || IsActive("Mantenimiento")
                                             || IsActive("CalidadDatos");
                                         <a class="user-menu-item" role="menuitem" aria-current="@NavCurrent(cfgActive)"
-                                           asp-controller="ConfiguracionPago" asp-action="MediosPago">
+                                           asp-controller="Configuracion" asp-action="Index">
                                             <span class="material-symbols-outlined icon-erp" aria-hidden="true">settings</span>
                                             <span>Configuración</span>
                                         </a>

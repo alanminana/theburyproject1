@@ -123,6 +123,13 @@ public class PerfilesPorRolQaHttpTests : IClassFixture<CustomWebApplicationFacto
     {
         ["/Seguridad/Index"] = new[] { "usuarios.view", "roles.view" },
         ["/DocumentosConfig/Index"] = new[] { "documentos.managetemplates", "documentos.managerules", "documentos.managetypes" },
+        // Configuración → Inicio: abre (o lleva a la única área) con el permiso de cualquier sección (NavegacionConfiguracion.Entrada).
+        // Mora exige además cobranzas.viewarrears; los roles sembrados que la tienen también tienen otra sección.
+        ["/Configuracion/Index"] = new[]
+        {
+            "configuracion.view", "moneda.view", "configuracion.recalcularscoringglobal", "mora.config",
+            "documentos.managetemplates", "documentos.managerules", "documentos.managetypes", "calidaddatos.view",
+        },
     };
 
     [Theory]

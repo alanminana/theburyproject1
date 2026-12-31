@@ -432,7 +432,8 @@ public class LayoutUiContractTests
         var layout = ReadLayout();
         var menu = layout.Substring(layout.IndexOf("data-user-menu", StringComparison.Ordinal));
         Assert.Contains("asp-controller=\"Seguridad\"", menu);
-        Assert.Contains("asp-controller=\"ConfiguracionPago\"", menu);
+        // Configuración entra por su Inicio (o por la única sección que el usuario puede abrir).
+        Assert.Contains("asp-controller=\"Configuracion\" asp-action=\"Index\"", menu);
         Assert.Contains("asp-controller=\"Ticket\"", menu);
         Assert.Contains("/Account/Logout", menu);
     }

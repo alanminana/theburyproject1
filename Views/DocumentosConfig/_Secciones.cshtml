@@ -1,37 +1,20 @@
-@* Secciones de la configuración de documentos: las tres de uso diario a la vista y el resto en «Más». Cada una se ofrece solo con el
-   permiso que exige su pantalla. La actual llega en ViewData["DocSeccion"]. *@
+@* Secciones de la configuración de documentos, todas a la vista: Plantillas, Reglas, Paquetes y Tipos de documento. Cada una se ofrece
+   solo con el permiso que exige su pantalla. La actual llega en ViewData["DocSeccion"]. «Datos de la empresa» es una sección propia de
+   Configuración (NavegacionConfiguracion.Empresa) y «Variables» se abre desde el editor de una plantilla («Ver cómo se usan»). *@
 @{
     var actual = ViewData["DocSeccion"] as string;
-    var plantillas = User.TienePermiso("documentos", "managetemplates");
-    var reglas = User.TienePermiso("documentos", "managerules");
-    var principales = new List<(string Accion, string Texto)>();
-    var otras = new List<(string Accion, string Texto)>();
-    if (plantillas) { principales.Add(("Plantillas", "Plantillas")); }
-    if (reglas) { principales.Add(("Reglas", "Reglas")); principales.Add(("Paquetes", "Paquetes")); }
-    if (User.TienePermiso("documentos", "managetypes")) { otras.Add(("Tipos", "Tipos de documento")); }
-    if (plantillas) { otras.Add(("Empresa", "Datos de la empresa")); otras.Add(("Variables", "Variables")); }
-    var actualEnMas = otras.FirstOrDefault(o => o.Accion == actual).Texto;
+    var secciones = new List<(string Accion, string Texto)>();
+    if (User.TienePermiso("documentos", "managetemplates")) { secciones.Add(("Plantillas", "Plantillas")); }
+    if (User.TienePermiso("documentos", "managerules")) { secciones.Add(("Reglas", "Reglas")); secciones.Add(("Paquetes", "Paquetes")); }
+    if (User.TienePermiso("documentos", "managetypes")) { secciones.Add(("Tipos", "Tipos de documento")); }
 }
 <div class="doc-secciones">
-    @if (principales.Count + otras.Count > 1)
+    @if (secciones.Count > 1)
     {
         <nav class="erp-filtros-rapidos" aria-label="Secciones de Documentos">
-            @foreach (var s in principales)
+            @foreach (var s in secciones)
             {
                 <a asp-controller="DocumentosConfig" asp-action="@s.Accion" aria-current="@(s.Accion == actual ? "page" : null)">@s.Texto</a>
-            }
-            @if (otras.Count > 0)
-            {
-                <button type="button" class="doc-secciones__mas @(actualEnMas is null ? null : "es-actual")" popovertarget="doc-secciones-mas">
-                    @(actualEnMas is null ? "Más" : $"Más: {actualEnMas}")
-                    <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
-                </button>
-                <div id="doc-secciones-mas" class="erp-menu" popover="auto">
-                    @foreach (var s in otras)
-                    {
-                        <a class="erp-menu__item" asp-controller="DocumentosConfig" asp-action="@s.Accion" aria-current="@(s.Accion == actual ? "page" : null)">@s.Texto</a>
-                    }
-                </div>
             }
         </nav>
     }
