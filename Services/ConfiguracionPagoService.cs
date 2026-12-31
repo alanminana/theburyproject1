@@ -336,6 +336,132 @@ namespace TheBuryProject.Services
             return MapPlanGlobalAdmin(plan);
         }
 
+        /// <summary>
+        /// D7: todas las cuotas de una tarjeta, de «Todas las tarjetas» o de un medio sin tarjetas en una sola operación. Cada fila arma
+        /// el comando desde el plan guardado: solo cambia el porcentaje, con el signo que pone acá el servidor según lo que se cobra. Se
+        /// valida como <see cref="ActualizarPlanGlobalAsync"/>, se guardan solo las filas que cambiaron respecto de la base y cada una deja
+        /// su auditoría. Todo o nada: si una fila no pasa, no se guarda ninguna y el resultado dice cuál.
+        /// </summary>
+        public async Task<CuotasTarjetaResultado> ActualizarCuotasTarjetaAsync(CuotasTarjetaCommandViewModel command)
+        {
+            ArgumentNullException.ThrowIfNull(command);
+
+            await using var transaccion = _context.Database.CurrentTransaction == null
+                ? await _context.Database.BeginTransactionAsync()
+                : null;
+
+            var medio = await ObtenerMedioPagoParaPlanAsync(command.ConfiguracionPagoId);
+            string alcance;
+            if (command.ConfiguracionTarjetaId is int tarjetaId)
+            {
+                var tarjeta = await _context.ConfiguracionesTarjeta
+                    .AsNoTracking()
+                    .FirstOrDefaultAsync(t => t.Id == tarjetaId && t.ConfiguracionPagoId == medio.Id && !t.IsDeleted)
+                    ?? throw new InvalidOperationException("La tarjeta indicada no pertenece al medio de pago global.");
+                alcance = CuotasTarjetaUi.Alcance(medio.TipoPago, medio.Nombre, tarjeta.NombreTarjeta);
+            }
+            else
+            {
+                alcance = CuotasTarjetaUi.Alcance(medio.TipoPago, medio.Nombre, null);
+            }
+
+            var planes = await _context.ConfiguracionPagoPlanes
+                .Where(p => p.ConfiguracionPagoId == medio.Id && p.ConfiguracionTarjetaId == command.ConfiguracionTarjetaId && !p.IsDeleted)
+                .ToDictionaryAsync(p => p.Id);
+
+            const string ListaCambiada = "Mientras tanto cambió la lista de cuotas. Cerrá la ventana, recargá la página y volvé a intentarlo.";
+            if (command.Filas.GroupBy(f => f.PlanId).Any(g => g.Count() > 1))
+                return new CuotasTarjetaResultado(alcance, 0, ListaCambiada);
+
+            var cambios = new List<(ConfiguracionPagoPlan Plan, decimal Ajuste)>();
+            foreach (var fila in command.Filas)
+            {
+                if (!planes.TryGetValue(fila.PlanId, out var plan))
+                    return new CuotasTarjetaResultado(alcance, 0, ListaCambiada);
+
+                var cuotas = TheBuryProject.Helpers.MediosPagoUi.Cuotas(plan.CantidadCuotas);
+                var (ajuste, motivo) = ComponerAjuste(fila.Sentido, fila.Porcentaje);
+                if (motivo != null)
+                    return new CuotasTarjetaResultado(alcance, 0, $"{cuotas}: {motivo}", plan.Id);
+                if (ajuste == plan.AjustePorcentaje)
+                    continue;
+                // Quitada mientras la ventana estaba abierta: no se cambia sin que se vea.
+                if (!plan.Activo)
+                    return new CuotasTarjetaResultado(alcance, 0, ListaCambiada);
+
+                try
+                {
+                    await ValidarPlanGlobalCommandAsync(ComandoDesdePlan(plan, ajuste), medio, plan.Id);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    return new CuotasTarjetaResultado(alcance, 0, $"{cuotas}: {char.ToLowerInvariant(ex.Message[0])}{ex.Message[1..]}", plan.Id);
+                }
+                cambios.Add((plan, ajuste));
+            }
+
+            if (cambios.Count == 0)
+                return new CuotasTarjetaResultado(alcance, 0);
+
+            var ahora = DateTime.UtcNow;
+            foreach (var (plan, ajuste) in cambios)
+            {
+                var antes = DescribirPlan(plan);
+                plan.AjustePorcentaje = ajuste;
+                plan.UpdatedAt = ahora;
+                AuditarPlan(medio.Nombre, plan, antes, "Modificó");
+            }
+
+            try
+            {
+                await _context.SaveChangesAsync();
+                if (transaccion != null)
+                    await transaccion.CommitAsync();
+            }
+            catch
+            {
+                // Lo que no llegó a la base no queda pendiente en el contexto: otro guardado de esta misma petición (el registro
+                // automático de la acción) no lo escribe después.
+                _context.ChangeTracker.Clear();
+                throw;
+            }
+
+            return new CuotasTarjetaResultado(alcance, cambios.Count);
+        }
+
+        /// <summary>
+        /// El porcentaje con su signo, que lo pone el servidor: recargo positivo, descuento negativo y «Nada» cero. Llega sin signo; un
+        /// signo escrito a mano no cambia el sentido, se rechaza. Devuelve el motivo si no se puede guardar.
+        /// </summary>
+        internal static (decimal Ajuste, string? Motivo) ComponerAjuste(SentidoAjusteCuota? sentido, decimal? porcentaje)
+        {
+            if (sentido == SentidoAjusteCuota.Ninguno)
+                return (0m, null);
+            if (sentido is not (SentidoAjusteCuota.Recargo or SentidoAjusteCuota.Descuento))
+                return (0m, "elegí qué se cobra.");
+            if (porcentaje is not { } valor || valor <= 0m)
+                return (0m, "escribí un porcentaje mayor que cero.");
+            if (decimal.Round(valor, 4) != valor)
+                return (0m, "usá hasta 4 decimales.");
+            if (sentido == SentidoAjusteCuota.Descuento)
+                return valor >= 100m ? (0m, "el descuento tiene que ser menor que 100 %.") : (-valor, null);
+            return valor > 999.9999m ? (0m, "el recargo no puede superar 999,9999 %.") : (valor, null);
+        }
+
+        /// <summary>El comando de <see cref="ActualizarPlanGlobalAsync"/> con todo lo guardado del plan y otro porcentaje.</summary>
+        private static PlanPagoGlobalCommandViewModel ComandoDesdePlan(ConfiguracionPagoPlan plan, decimal ajuste) => new()
+        {
+            ConfiguracionPagoId = plan.ConfiguracionPagoId,
+            ConfiguracionTarjetaId = plan.ConfiguracionTarjetaId,
+            CantidadCuotas = plan.CantidadCuotas,
+            Activo = plan.Activo,
+            TipoAjuste = plan.TipoAjuste,
+            AjustePorcentaje = ajuste,
+            Etiqueta = plan.Etiqueta,
+            Orden = plan.Orden,
+            Observaciones = plan.Observaciones
+        };
+
         public const string AccionAuditoriaMedio = "MedioPagoGlobal";
 
         /// <summary>

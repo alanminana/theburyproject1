@@ -275,6 +275,68 @@ namespace TheBuryProject.Controllers
             return RedirectToAction(nameof(MediosPago), new { medioId = plan.ConfiguracionPagoId });
         }
 
+        /// <summary>
+        /// D7: todas las cuotas de una tarjeta (o de «Todas las tarjetas», o de un medio sin tarjetas) en una ventana con un solo
+        /// «Guardar». El servicio pone el signo, compara con la base y guarda todo o nada; un rechazo vuelve a abrir la ventana con lo
+        /// escrito y el foco en la cuota que hay que corregir.
+        /// </summary>
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
+        public async Task<IActionResult> EditarCuotasTarjeta(CuotasTarjetaCommandViewModel cuotas)
+        {
+            // El servicio solo acepta planes de ese medio y esa tarjeta: con el medio alcanza para saber si es el cheque.
+            if (await BloqueadaPorChequeAsync(medioId: cuotas.ConfiguracionPagoId, tarjetaId: cuotas.ConfiguracionTarjetaId))
+                return ChequeSoloSuperAdmin(cuotas.ConfiguracionPagoId);
+
+            if (!ModelState.IsValid)
+                return CuotasRechazadas(cuotas, ObtenerPrimerErrorModelState("No se pudieron guardar las cuotas."));
+
+            try
+            {
+                var resultado = await _configuracionPagoGlobalAdminService.ActualizarCuotasTarjetaAsync(cuotas);
+                if (!resultado.Ok)
+                    return CuotasRechazadas(cuotas, resultado.Error!, resultado.PlanIdConError);
+
+                TempData["Success"] = resultado.Cambiadas == 0
+                    ? $"No había cambios: las cuotas {resultado.Alcance} siguen como estaban."
+                    : $"Se guardaron las cuotas {resultado.Alcance}: {TextoUi.Cantidad(resultado.Cambiadas, "cambio")}.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning(ex, "Cuotas del medio de pago {MedioId} rechazadas", cuotas.ConfiguracionPagoId);
+                return CuotasRechazadas(cuotas, ex.Message);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al guardar las cuotas del medio de pago {MedioId}", cuotas.ConfiguracionPagoId);
+                return CuotasRechazadas(cuotas, "No se pudieron guardar las cuotas. Volvé a intentarlo.");
+            }
+
+            return RedirectToAction(nameof(MediosPago), new { medioId = cuotas.ConfiguracionPagoId });
+        }
+
+        /// <summary>
+        /// Como <see cref="MediosPagoRechazado"/>, con el plan que hay que corregir: el que dijo el servicio o, si el rechazo es del
+        /// formulario («Filas[2].Porcentaje»), el de esa fila.
+        /// </summary>
+        private IActionResult CuotasRechazadas(CuotasTarjetaCommandViewModel cuotas, string error, int? planId = null)
+        {
+            if (planId is null)
+            {
+                var campo = ModelState.FirstOrDefault(e => e.Value?.Errors.Count > 0).Key;
+                var fila = campo is null ? null : System.Text.RegularExpressions.Regex.Match(campo, @"^Filas\[(\d+)\]\.");
+                if (fila is { Success: true } && int.TryParse(fila.Groups[1].Value, out var indice) && indice < cuotas.Filas.Count)
+                    planId = cuotas.Filas[indice].PlanId;
+            }
+            if (planId is int id)
+            {
+                var texto = id.ToString(System.Globalization.CultureInfo.InvariantCulture);
+                ModelState.SetModelValue(CuotasTarjetaUi.PlanConError, texto, texto);
+            }
+            return MediosPagoRechazado("cuotas", error, cuotas.ConfiguracionPagoId);
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "configuracion", Accion = "update")]

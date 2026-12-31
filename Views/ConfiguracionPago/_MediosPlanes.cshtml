@@ -61,6 +61,13 @@
     @if (Model.PuedeEditar)
     {
         <div class="medios__acciones">
+            @if (Model.Planes.Count > 0)
+            {
+                @* Todas las cuotas del renglón en una ventana (_MediosDialogos). *@
+                <button type="button" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-medios-editar-cuotas"
+                        aria-label="Editar cuotas @CuotasTarjetaUi.Alcance(Model)"
+                        data-dialogo-abrir="medios-cuotas-@(tarjetaId ?? 0)" data-medios-cuotas-abrir>Editar cuotas</button>
+            }
             <button type="button" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="configuracion-medios-agregar-plan" data-medios-datos="@MediosPagoUi.PlanNuevo(Url, Model.Medio, tarjetaId)">@Model.TextoAgregar</button>
             @if (Model.Tarjeta is { } tarjeta)
             {
