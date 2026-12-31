@@ -160,6 +160,10 @@ namespace TheBuryProject.Areas.Identity.Pages.Account
 
                 await _terminosCondicionesService.RegistrarAceptacionAsync(user.Id, user.UserName, Input.NombreCompleto);
                 _logger.LogInformation("Términos y condiciones aceptados por {UserName}", user.UserName);
+                // Las páginas de Identity no pasan por el registro automático de acciones (es de controladores).
+                if (_auditoria != null)
+                    await _auditoria.RegistrarEventoDeAsync(user.Id, user.UserName ?? user.Id, "Seguridad", "AceptarTerminos",
+                        $"Usuario:{user.Id}", "Aceptó los términos y condiciones.");
 
                 return LocalRedirect(returnUrl);
             }
@@ -312,6 +316,9 @@ namespace TheBuryProject.Areas.Identity.Pages.Account
             }
 
             _logger.LogInformation("Usuario {UserName} desafió a los dioses", user.UserName);
+            if (_auditoria != null)
+                await _auditoria.RegistrarEventoDeAsync(user.Id, user.UserName ?? user.Id, "Seguridad", "DesafiarTerminos",
+                    $"Usuario:{user.Id}", "Siguió sin aceptar los términos y condiciones.");
             return LocalRedirect(returnUrl);
         }
 

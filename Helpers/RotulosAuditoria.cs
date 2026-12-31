@@ -192,6 +192,9 @@ public static class RotulosAuditoria
     {
         ["Login"] = "Entró al sistema",
         ["Logout"] = "Salió del sistema",
+        ["AceptarTerminos"] = "Aceptó los términos",
+        ["DesafiarTerminos"] = "Entró sin aceptar los términos",
+        ["EditarPerfil"] = "Modificó su perfil",
         ["LoginFallido"] = "Contraseña incorrecta",
         ["Bloqueo"] = "Cuenta bloqueada por intentos",
         ["IngresoConBloqueoAdministrativo"] = "Intento de entrar bloqueado",

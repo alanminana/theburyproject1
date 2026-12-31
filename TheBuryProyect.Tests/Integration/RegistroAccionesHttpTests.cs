@@ -169,6 +169,27 @@ public sealed class RegistroAccionesHttpTests : IClassFixture<CustomWebApplicati
     }
 
     [Fact]
+    public async Task CambiarElTelefonoEnMiPerfil_QuedaEnLaAuditoria()
+    {
+        using var client = _factory.CreateAuthenticatedClient();
+        var html = await client.GetStringAsync("/Identity/Account/Manage");
+        var token = WebUtility.HtmlDecode(Regex.Match(html, "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value);
+        var desde = await UltimoEventoAsync();
+
+        var resp = await client.PostAsync("/Identity/Account/Manage", new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+            ["Input.PhoneNumber"] = "011 4" + Random.Shared.Next(100, 999) + "-" + Random.Shared.Next(1000, 9999),
+        }));
+
+        Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
+        var evento = Assert.Single(await EventosDesdeAsync(desde));
+        Assert.Equal("EditarPerfil", evento.Accion);
+        Assert.Equal($"Usuario:{TestAuthHandler.UserId}", evento.Entidad);
+        Assert.Equal("testuser", evento.UsuarioNombre);
+    }
+
+    [Fact]
     public async Task LaPestanaAuditoria_MuestraQuienYQueEnCastellano()
     {
         string userId;
