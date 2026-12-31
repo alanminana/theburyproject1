@@ -66,8 +66,13 @@ public class AccesibilidadEstructuraContractTests
     {
         var vista = Leer("Areas", "Identity", "Pages", "Account", "AccessDenied.cshtml");
 
-        Assert.Contains("<h1 class=\"text-5xl", vista);
+        // Un solo h1, con el título de pantalla del ERP (erp-legible); el texto, en castellano claro y sin el número del error.
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(vista, "<h1[ >]"));
+        Assert.Contains("<h1 class=\"erp-encabezado__titulo\">No tenés permiso para esto</h1>", vista);
+        Assert.Contains("class=\"erp-legible", vista);
         Assert.DoesNotContain("<h2 class=\"text-5xl", vista);
+        Assert.DoesNotContain("403", vista);
+        Assert.DoesNotContain("Dashboard<", vista);
         Assert.DoesNotContain("var(--pal-neutral-350) 45%", vista); // 2,9:1 sobre el fondo: insuficiente
         Assert.DoesNotContain("Restricted Area", vista); // texto decorativo con opacidad 0,18: no cumple contraste
     }

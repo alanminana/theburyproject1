@@ -57,13 +57,15 @@ async function montar(page, { scripts = ['csp-actions.js', 'shared-ui.js'], part
     page.on('pageerror', (e) => errores.push(e.message));
     page.on('dialog', async (d) => { nativos.push(d.message()); await (respuesta.aceptar ? d.accept() : d.dismiss()); });
     const html = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title>
-<link rel="icon" href="data:,"><link rel="stylesheet" href="/tailwind.css"></head><body class="bg-slate-950 text-slate-100">
+<link rel="icon" href="data:,"><link rel="stylesheet" href="/tailwind.css"><link rel="stylesheet" href="/css/palette.css"><link rel="stylesheet" href="/css/theme-ml.css"><link rel="stylesheet" href="/css/shared-components.css"><link rel="stylesheet" href="/css/erp-legible.css"></head><body class="bg-slate-950 text-slate-100">
 ${CUERPO}${partial ? PARTIAL : ''}${scripts.map((s) => `<script src="/${s}"></script>`).join('')}<script src="/pagina.js"></script></body></html>`;
 
     await page.route(`${ORIGIN}/**`, async (route) => {
         const req = route.request();
         const url = new URL(req.url());
         if (url.pathname === '/tailwind.css') return route.fulfill({ contentType: 'text/css', body: leer('wwwroot/css/tailwind.css') });
+        // El confirmador usa el diálogo canónico (erp-legible.css), como en la página real.
+        if (url.pathname.startsWith('/css/')) return route.fulfill({ contentType: 'text/css', body: leer(`wwwroot${url.pathname}`) });
         if (url.pathname === '/pagina.js') return route.fulfill({ contentType: 'text/javascript', body: PAGINA_JS });
         if (url.pathname.endsWith('.js')) return route.fulfill({ contentType: 'text/javascript', body: leer(`wwwroot/js${url.pathname}`) });
         if (url.pathname === '/') {
@@ -193,7 +195,7 @@ test('data-confirm-message: título, rótulo y tono; con anti doble envío regis
     await page.locator('#baja').click();
     await expect(page.locator('#confirmModalLabel')).toHaveText('Eliminar');
     await expect(aceptar(page)).toHaveText('Sí, eliminar');
-    await expect(aceptar(page)).toHaveClass(/bg-primary/);
+    await expect(aceptar(page)).toHaveClass(/btn-erp-primary/);
     await aceptar(page).click();
     await expect.poll(() => envios.length).toBe(1);
     await page.evaluate(() => /** @type {HTMLFormElement} */ (document.getElementById('m')).requestSubmit());

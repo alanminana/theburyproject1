@@ -76,3 +76,19 @@ test('si la respuesta no trae la región (sesión vencida), navega de verdad', a
     expect(page.url()).toContain('busqueda=luna');
     expect(errores).toEqual([]);
 });
+
+// El conteo de la región llegaba dentro de lo que se reemplaza: una región viva nueva, ya con texto, no siempre se lee (P-48).
+test('el conteo lo anuncia una región de estado que no se reemplaza, sin el texto de los enlaces', async ({ page }) => {
+    const conteo = (b) => `<p role="status"><span>${b.length} proveedores: «${b}»</span> <a href="/Lista">Quitar la búsqueda</a></p>`;
+    const { errores } = await montar(page, (b) => ({ html: pantalla(conteo(b), true) }));
+    const anuncio = page.locator('form [data-listado-anuncio]');
+    await expect(anuncio).toHaveAttribute('role', 'status');
+    await expect(anuncio).toHaveText('');
+    await page.locator('#b').pressSequentially('luna', { delay: 30 });
+    await expect(anuncio).toHaveText('4 proveedores: «luna»');
+    // Dentro de la región el conteo sigue a la vista, sin ser otra región viva.
+    await expect(page.locator('#resultados [data-listado-conteo]')).toContainText('4 proveedores');
+    await expect(page.locator('#resultados [role="status"]')).toHaveCount(0);
+    await expect(page.getByRole('status')).toHaveCount(1);
+    expect(errores).toEqual([]);
+});

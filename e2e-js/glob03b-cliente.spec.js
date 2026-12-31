@@ -19,7 +19,7 @@ const path = require('path');
 const ORIGIN = 'http://harness.test';
 const leer = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 const razor = (rel) => leer(rel).replace(/@\*[\s\S]*?\*@/g, '');
-const CSS = ['tailwind.css', 'palette.css', 'shared-components.css', 'cliente-module.css'];
+const CSS = ['tailwind.css', 'palette.css', 'theme-ml.css', 'shared-components.css', 'erp-legible.css', 'cliente-module.css'];
 
 const CUERPO = `
 <input type="hidden" name="__RequestVerificationToken" value="token-sintetico">
@@ -125,7 +125,7 @@ test('quitar garante: Cancelar, Escape y fondo no envían nada', async ({ page }
         await quitar(page).click();
         await expect(page.locator('#confirmModalLabel')).toHaveText('Quitar garante');
         await expect(page.locator('#confirmModalBody')).toHaveText('¿Confirmás que querés quitar el garante de este cliente?');
-        await expect(aceptar(page)).toHaveClass(/bg-red-600/);
+        await expect(aceptar(page)).toHaveClass(/btn-erp-danger--lleno/);
         await cerrar(page);
         await expect(dialogo(page)).toBeHidden();
     }
@@ -171,7 +171,7 @@ for (const [nombre, pedirCierre] of PEDIDOS_DE_CIERRE) {
         await expect(page.locator('#confirmModalLabel')).toHaveText('Descartar cambios');
         await expect(page.locator('#confirmModalBody')).toHaveText('Hay cambios sin guardar. ¿Descartarlos y cerrar?');
         await expect(aceptar(page)).toHaveText('Descartar');
-        await expect(aceptar(page)).toHaveClass(/bg-red-600/);
+        await expect(aceptar(page)).toHaveClass(/btn-erp-danger--lleno/);
         await aceptar(page).click();
         await expect(modal(page)).toBeHidden();
         await expect(page.locator('#cliente-modal-form')).toHaveCount(0);

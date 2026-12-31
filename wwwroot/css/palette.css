@@ -110,6 +110,11 @@
     --pal-danger-800: color-mix(in srgb, var(--pal-danger) 58%, black);
     --pal-danger-900: color-mix(in srgb, var(--pal-danger) 42%, black);
     --pal-danger-950: color-mix(in srgb, var(--pal-danger) 26%, black);
+    /* Par de peligro a 7:1 (WCAG 1.4.6): el fondo lleno de una acción que no se deshace, con blanco encima (8,5:1), y el
+       texto de peligro sobre las superficies oscuras (7,3:1 o más, también sobre el tinte de btn-erp-danger). */
+    --pal-peligro: var(--pal-danger-800);
+    --pal-on-peligro: var(--pal-white);
+    --pal-peligro-texto: var(--pal-danger-300);
     /* info */
     --pal-info-50: color-mix(in srgb, var(--pal-info) 8%, white);
     --pal-info-100: color-mix(in srgb, var(--pal-info) 16%, white);

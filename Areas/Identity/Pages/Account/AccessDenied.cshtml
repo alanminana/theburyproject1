@@ -1,23 +1,23 @@
 @page
 @model AccessDeniedModel
 @{
-    ViewData["Title"] = "Acceso denegado";
+    ViewData["Title"] = "Sin permiso";
     Layout = "~/Views/Shared/_Layout.cshtml";
 }
-
-<div class="max-w-3xl mx-auto py-8 px-4 text-center">
-    <span class="material-symbols-outlined text-6xl text-primary mb-4" aria-hidden="true">security</span>
-    <h1 class="text-5xl font-extrabold tracking-tight mb-6 text-white">403 — Acceso Denegado</h1>
-    <p class="text-slate-400 mb-6">
-        No tenés los permisos necesarios para acceder a esta sección.
-        Si creés que esto es un error, contactá al administrador del sistema.
-    </p>
-    <div class="flex gap-3 flex-wrap justify-center">
-        <a class="btn-erp-primary" href="@Url.Action("Index", "Dashboard", new { area = string.Empty })">
-            Volver al Dashboard
-        </a>
-        <button type="button" class="btn-erp-secondary" data-action="history-back">
-            <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Volver atrás
-        </button>
+@* En castellano claro y sin el número del error: qué pasó, que no se cambió nada y qué hacer. «Volver atrás» primero, porque
+   lleva a donde estaba la persona. La guía «Si el sistema dice que no tenés permiso» (Views/Ayuda/Guias/Inicio/_AccesoDenegado)
+   describe esta pantalla. *@
+<div class="erp-legible max-w-3xl mx-auto">
+    <div class="erp-vacio">
+        <span class="material-symbols-outlined text-6xl text-primary" aria-hidden="true">lock</span>
+        <h1 class="erp-encabezado__titulo">No tenés permiso para esto</h1>
+        <p>Tu usuario no puede abrir esta pantalla o hacer esta acción. No se cambió nada.</p>
+        <p>Si lo necesitás, pedile el permiso a quien administra los usuarios y contale qué tocaste.</p>
+        <div class="flex gap-3 flex-wrap justify-center">
+            <button type="button" class="btn-erp-primary" data-action="history-back">
+                <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Volver atrás
+            </button>
+            <a class="btn-erp-secondary" href="@Url.Action("Index", "Dashboard", new { area = string.Empty })">Ir al Inicio</a>
+        </div>
     </div>
 </div>

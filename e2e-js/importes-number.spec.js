@@ -341,18 +341,20 @@ test('topes, decimales y campos alcanzados', async ({ page }) => {
     await teclear(page, '#saldo', '99999999');
     await expect(page.locator('#saldo')).toHaveValue('9999999');
     await expect(page.locator('#saldo')).toHaveAttribute('max', '5000');
+    // Pasar el tope de la regla no vuelve atrás en silencio (Clientes B-19): se avisa junto al campo.
+    await expect(aviso(page)).toHaveText('El importe máximo es $ 20.000.000.');
     // Dólares con ocho decimales: se admiten; sólo "d.ddd" exacto necesita aclararse.
     await teclear(page, '#usd', '1.1255');
     await teclear(page, '#cantidad', '1.500');
     await teclear(page, LINEA, '1.500');
     await enviar(page);
     await expect(page.locator(LINEA)).toBeFocused();
-    await expect(aviso(page)).toHaveCount(1);
+    await expect(aviso(page)).toHaveCount(2);
     await page.locator(LINEA).fill('1500');
     await page.locator('#usd').fill('');
     await teclear(page, '#usd', '1.125');
     await enviar(page);
-    await expect(aviso(page)).toContainText('escribí 1125 si son miles, o 1,1250 si son decimales');
+    await expect(aviso(page).filter({ hasText: 'ambiguo' })).toContainText('escribí 1125 si son miles, o 1,1250 si son decimales');
     expect(envios).toHaveLength(0);
     await page.keyboard.type('0');
     await enviar(page);

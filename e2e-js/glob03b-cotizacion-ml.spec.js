@@ -75,7 +75,7 @@ test('borrador ML: el mensaje sigue al check, cancelar no bloquea y aceptar env�
 
     await boton.click();
     await expect(mensaje(page)).toHaveText('¿Simular este borrador localmente? No llama a Mercado Libre.');
-    await expect(aceptar(page)).toHaveClass(/bg-primary/);
+    await expect(aceptar(page)).toHaveClass(/btn-erp-primary/);
     await cancelar(page);
 
     await page.locator('#real').check();
@@ -126,18 +126,18 @@ test('orden de compra: tono según estado, cancelar no envía y cada envío vuel
     const { envios, errores } = await montar(page, ORDEN, ['ordencompra-details.js']);
 
     await page.locator('#cambiar').click();
-    await expect(aceptar(page)).toHaveClass(/bg-primary/);
+    await expect(aceptar(page)).toHaveClass(/btn-erp-primary/);
     await cancelar(page);
     await page.locator('#select-estado').selectOption('5');
     await page.locator('#cambiar').click();
-    await expect(aceptar(page)).toHaveClass(/bg-red-600/);
+    await expect(aceptar(page)).toHaveClass(/btn-erp-danger--lleno/);
     await cancelar(page, 'No, volver');
 
     await page.locator('#btn-confirmar').click();
     await expect(dialogo(page)).toBeHidden(); // sin unidades
     await page.locator('.input-recepcion').fill('2');
     await page.locator('#btn-confirmar').click();
-    await expect(aceptar(page)).toHaveClass(/bg-primary/);
+    await expect(aceptar(page)).toHaveClass(/btn-erp-primary/);
     await cancelar(page);
     await asentar(page);
     expect(envios).toEqual([]);

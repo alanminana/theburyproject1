@@ -443,9 +443,6 @@
   .m-0 {
     margin: calc(var(--spacing) * 0);
   }
-  .m-auto {
-    margin: auto;
-  }
   .mx-1\.5 {
     margin-inline: calc(var(--spacing) * 1.5);
   }
@@ -658,9 +655,6 @@
   .max-h-\[92dvh\] {
     max-height: 92dvh;
   }
-  .max-h-\[calc\(100dvh-2rem\)\] {
-    max-height: calc(100dvh - 2rem);
-  }
   .max-h-\[calc\(100vh-4rem\)\] {
     max-height: calc(100vh - 4rem);
   }
@@ -723,9 +717,6 @@
   }
   .w-\[480px\] {
     width: 480px;
-  }
-  .w-\[calc\(100\%-2rem\)\] {
-    width: calc(100% - 2rem);
   }
   .w-full {
     width: 100%;
@@ -1072,9 +1063,6 @@
   }
   .overflow-y-auto {
     overflow-y: auto;
-  }
-  .overscroll-contain {
-    overscroll-behavior: contain;
   }
   .overscroll-x-contain {
     overscroll-behavior-x: contain;
@@ -1564,9 +1552,6 @@
       background-color: color-mix(in oklab, var(--color-red-500) 20%, transparent);
     }
   }
-  .bg-red-600 {
-    background-color: var(--color-red-600);
-  }
   .bg-red-900\/20 {
     background-color: color-mix(in srgb, oklch(39.6% 0.141 25.723) 20%, transparent);
     @supports (color: color-mix(in lab, red, red)) {
@@ -1816,9 +1801,6 @@
   .object-contain {
     object-fit: contain;
   }
-  .p-0 {
-    padding: calc(var(--spacing) * 0);
-  }
   .p-0\.5 {
     padding: calc(var(--spacing) * 0.5);
   }
@@ -1953,9 +1935,6 @@
   }
   .pb-3 {
     padding-bottom: calc(var(--spacing) * 3);
-  }
-  .pb-4 {
-    padding-bottom: calc(var(--spacing) * 4);
   }
   .pl-1 {
     padding-left: calc(var(--spacing) * 1);
@@ -2533,24 +2512,6 @@
       color: var(--color-slate-600);
     }
   }
-  .backdrop\:overflow-hidden {
-    &::backdrop {
-      overflow: hidden;
-    }
-  }
-  .backdrop\:overscroll-contain {
-    &::backdrop {
-      overscroll-behavior: contain;
-    }
-  }
-  .backdrop\:bg-black\/50 {
-    &::backdrop {
-      background-color: color-mix(in srgb, #000 50%, transparent);
-      @supports (color: color-mix(in lab, red, red)) {
-        background-color: color-mix(in oklab, var(--color-black) 50%, transparent);
-      }
-    }
-  }
   .after\:absolute {
     &::after {
       content: var(--tw-content);
@@ -2740,13 +2701,6 @@
         @supports (color: color-mix(in lab, red, red)) {
           background-color: color-mix(in oklab, var(--color-red-500) 10%, transparent);
         }
-      }
-    }
-  }
-  .hover\:bg-red-700 {
-    &:hover {
-      @media (hover: hover) {
-        background-color: var(--color-red-700);
       }
     }
   }

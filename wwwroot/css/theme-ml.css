@@ -60,9 +60,20 @@ body {
     --erp-control: 2.5rem;
     --erp-control-principal: 2.75rem;
 
+    /* Foco por teclado: un solo color y un solo grosor para todo el ERP (la regla está en shared-components.css). */
+    --erp-foco: var(--pal-accent);
+    --erp-foco-ancho: 3px;
+
     /* Escala mínima: 12px -> 13px */
     --text-xs: 0.8125rem;
     --text-xs--line-height: 1.25rem;
+}
+
+/* Con puntero grueso (pantalla táctil) todo control mide 44px: la escala del ERP pide 40px en general y 44px ahí. */
+@media (pointer: coarse) {
+    :root {
+        --erp-control: var(--erp-control-principal);
+    }
 }
 
 /* Estas utilidades viven en @layer utilities (misma capa que Tailwind) para NO pisar

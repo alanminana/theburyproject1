@@ -143,7 +143,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    height: 2.75rem;           /* 44px */
+    min-block-size: 2.75rem;           /* 44px */
     padding-inline: 1.25rem;
     border-radius: 0.75rem;
     background-color: var(--pal-accent);
@@ -157,7 +157,7 @@
     transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 .btn-erp-primary:hover  { background-color: var(--pal-accent-400); color: var(--pal-on-accent); }
-.btn-erp-primary:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+.btn-erp-primary:focus-visible { outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent)); outline-offset: 2px; }
 .btn-erp-primary:disabled,
 .btn-erp-primary[aria-disabled="true"] {
     background-color: var(--pal-neutral-700);
@@ -173,7 +173,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    height: 2.75rem;
+    min-block-size: 2.75rem;
     padding-inline: 1.25rem;
     border-radius: 0.75rem;
     background-color: var(--pal-neutral-800);  /* slate-800 en dark; se ve bien en dark-first */
@@ -186,7 +186,7 @@
     transition: background-color 0.15s ease;
 }
 .btn-erp-secondary:hover { background-color: var(--pal-neutral-750); }
-.btn-erp-secondary:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+.btn-erp-secondary:focus-visible { outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent)); outline-offset: 2px; }
 .btn-erp-secondary:disabled,
 .btn-erp-secondary[aria-disabled="true"] {
     color: var(--erp-fg-4, var(--pal-neutral-450));
@@ -201,7 +201,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    height: 2.75rem;
+    min-block-size: 2.75rem;
     padding-inline: 1.25rem;
     border-radius: 0.75rem;
     background-color: transparent;
@@ -218,7 +218,7 @@
     border-color: var(--pal-neutral-600);
     color: var(--pal-neutral-200);
 }
-.btn-erp-ghost:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: 2px; }
+.btn-erp-ghost:focus-visible { outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent)); outline-offset: 2px; }
 .btn-erp-ghost:disabled,
 .btn-erp-ghost[aria-disabled="true"] {
     color: var(--erp-fg-4, var(--pal-neutral-450));
@@ -233,7 +233,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    height: 2.75rem;
+    min-block-size: 2.75rem;
     padding-inline: 1.25rem;
     border-radius: 0.75rem;
     background-color: color-mix(in srgb, var(--pal-warning-500) 12%, transparent);  /* amber-500/12 */
@@ -246,7 +246,7 @@
     transition: background-color 0.15s ease;
 }
 .btn-erp-warning:hover  { background-color: color-mix(in srgb, var(--pal-warning-500) 20%, transparent); }
-.btn-erp-warning:focus-visible { outline: 2px solid var(--pal-warning-500); outline-offset: 2px; }
+.btn-erp-warning:focus-visible { outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent)); outline-offset: 2px; }
 .btn-erp-warning:disabled,
 .btn-erp-warning[aria-disabled="true"] {
     color: var(--erp-fg-4, var(--pal-neutral-450));
@@ -262,7 +262,7 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    height: 2.75rem;
+    min-block-size: 2.75rem;
     padding-inline: 1.25rem;
     border-radius: 0.75rem;
     background-color: var(--pal-success-600);       /* emerald-600 */
@@ -276,7 +276,7 @@
     transition: background-color 0.15s ease, opacity 0.15s ease;
 }
 .btn-erp-success:hover  { background-color: var(--pal-success-700); }
-.btn-erp-success:focus-visible { outline: 2px solid var(--pal-success-600); outline-offset: 2px; }
+.btn-erp-success:focus-visible { outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent)); outline-offset: 2px; }
 .btn-erp-success:disabled,
 .btn-erp-success[aria-disabled="true"] {
     background-color: var(--pal-neutral-700);
@@ -292,11 +292,11 @@
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    height: 2.75rem;
+    min-block-size: 2.75rem;
     padding-inline: 1.25rem;
     border-radius: 0.75rem;
     background-color: color-mix(in srgb, var(--pal-danger-500) 12%, transparent);
-    color: var(--pal-danger-400);
+    color: var(--pal-peligro-texto);
     font-size: 0.875rem;
     font-weight: 700;
     text-decoration: none;
@@ -305,7 +305,7 @@
     transition: background-color 0.15s ease;
 }
 .btn-erp-danger:hover { background-color: color-mix(in srgb, var(--pal-danger-500) 20%, transparent); }
-.btn-erp-danger:focus-visible { outline: 2px solid var(--pal-info-400); outline-offset: 2px; }
+.btn-erp-danger:focus-visible { outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent)); outline-offset: 2px; }
 .btn-erp-danger:disabled,
 .btn-erp-danger[aria-disabled="true"] {
     background-color: transparent;
@@ -313,6 +313,15 @@
     border-color: var(--pal-neutral-800);
     cursor: not-allowed;
     pointer-events: none;
+}
+
+/* Lleno: la acción que no se deshace, en la ventana de confirmación. Blanco sobre --pal-peligro, 8,5:1. */
+.btn-erp-danger.btn-erp-danger--lleno:not(:disabled, [aria-disabled="true"]) {
+    background-color: var(--pal-peligro);
+    color: var(--pal-on-peligro);
+}
+.btn-erp-danger.btn-erp-danger--lleno:not(:disabled, [aria-disabled="true"]):hover {
+    background-color: var(--pal-danger-900);
 }
 
 /* Variante compacta (h-9 / 36px) — filtros, acciones de tabla */
@@ -329,7 +338,7 @@
 .btn-erp-danger.btn-erp-sm,
 .btn-erp-warning.btn-erp-sm,
 .btn-erp-success.btn-erp-sm {
-    height: 2.25rem;
+    min-block-size: 2.25rem;
     padding-inline: 1rem;
     font-size: 0.8125rem;
     border-radius: 0.625rem;
@@ -539,14 +548,14 @@
     flex-shrink: 0;
 }
 .row-action:focus-visible {
-    outline: 2px solid var(--pal-accent);
+    outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent));
     outline-offset: 2px;
 }
 
 /* Label — visible en mobile, oculto en sm+ */
 .row-action__label {
     display: inline;
-    font-size: var(--erp-fs-min, 0.75rem);
+    font-size: var(--erp-fs-etiqueta, 0.8125rem);
     font-weight: 600;
 }
 
@@ -603,8 +612,8 @@ a.row-action[aria-disabled="true"] { pointer-events: none; }
 /* sm+ → icon-button: tamaño fijo, sin label (40px = closer to 44px WCAG target) */
 @media (min-width: 640px) {
     .row-action {
-        width: 2.5rem;
-        height: 2.5rem;
+        width: var(--erp-control, 2.5rem);
+        height: var(--erp-control, 2.5rem);
         padding: 0;
         border-radius: 0.5rem;
     }
@@ -724,7 +733,7 @@ input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) 
 .input-erp,
 .select-erp {
     width: 100%;
-    height: 2.75rem;              /* 44px — WCAG 2.5.5 touch target */
+    min-block-size: 2.75rem;              /* 44px — WCAG 2.5.5 touch target */
     padding: 0.5rem 0.875rem;
     background-color: var(--pal-neutral-875);
     border: 1px solid var(--pal-neutral-700);    /* más visible que filter-input-erp */
@@ -770,7 +779,7 @@ input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) 
 /* Variante compacta — misma lógica que btn-erp-sm */
 .input-erp.input-erp-sm,
 .select-erp.select-erp-sm {
-    height: 2.25rem;
+    min-block-size: 2.25rem;
     padding: 0.375rem 0.75rem;
     font-size: 0.8125rem;
     border-radius: 0.5rem;
@@ -807,8 +816,8 @@ input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) 
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: var(--erp-control, 2.5rem);
+    height: var(--erp-control, 2.5rem);
     margin: -.5rem -.5rem -.5rem auto;
     color: inherit;
     border-radius: .5rem;
@@ -891,8 +900,8 @@ input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) 
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: var(--erp-control, 2.5rem);
+    height: var(--erp-control, 2.5rem);
     border-radius: 0.625rem;
     background-color: transparent;
     color: var(--erp-fg-3, var(--pal-neutral-400));
@@ -913,7 +922,7 @@ input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"]) 
 }
 
 .btn-erp-icon:focus-visible {
-    outline: 2px solid var(--pal-accent);
+    outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent));
     outline-offset: 2px;
 }
 
@@ -989,7 +998,7 @@ input:is([type="checkbox"], [type="radio"]):not(:checked, :indeterminate) {
     justify-content: flex-start;
     gap: .625rem;
     width: 100%;
-    min-height: 2.5rem;
+    min-height: var(--erp-control, 2.5rem);
     padding: .4rem .625rem;
     font-size: .875rem;
     text-align: left;
@@ -1013,14 +1022,14 @@ input:is([type="checkbox"], [type="radio"]):not(:checked, :indeterminate) {
 }
 
 .erp-menu__item:focus-visible {
-    outline: 2px solid var(--pal-accent);
+    outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent));
     outline-offset: -2px;
 }
 
 /* Acción que deshace o anula: se separa con <hr> y se distingue por color y por texto. */
 .erp-menu__item--danger,
 .erp-menu__item--danger:hover {
-    color: var(--pal-danger-300);
+    color: var(--pal-peligro-texto);
 }
 
 .erp-menu hr {
@@ -1101,5 +1110,33 @@ input:is([type="checkbox"], [type="radio"]):not(:checked, :indeterminate) {
     :is(.input-erp, .select-erp, .filter-input-erp, .filter-select-erp):focus {
         outline: 2px solid Highlight;
         outline-offset: 1px;
+    }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   FOCO POR TECLADO — una sola regla para todo el ERP (WCAG 2.4.7 y 2.4.11)
+   Contorno de --erp-foco-ancho en --erp-foco, separado del control (theme-ml.css). :where() no suma especificidad: un
+   componente que marca el foco de otra manera (los campos, con borde y sombra) lo sigue haciendo. Antes, casillas, radios,
+   enlaces y resúmenes de <details> quedaban con el anillo fino del navegador.
+   ══════════════════════════════════════════════════════════════ */
+:where(a[href], button, summary, [role="button"], [role="tab"], [role="menuitem"], [tabindex]:not([tabindex="-1"]), input[type="checkbox"], input[type="radio"], input[type="file"]):focus-visible {
+    outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent));
+    outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+    :where(a[href], button, summary, [role="button"], [role="tab"], [role="menuitem"], [tabindex]:not([tabindex="-1"]), input[type="checkbox"], input[type="radio"], input[type="file"]):focus-visible {
+        outline-color: Highlight;
+    }
+}
+
+/* ══════════════════════════════════════════════════════════════
+   PANTALLAS TÁCTILES — los controles compactos también llegan a 44px (WCAG 2.5.8)
+   Los demás ya crecen con --erp-control (theme-ml.css lo lleva a 44px con puntero grueso).
+   ══════════════════════════════════════════════════════════════ */
+@media (pointer: coarse) {
+    :is(.btn-erp-primary, .btn-erp-secondary, .btn-erp-ghost, .btn-erp-danger, .btn-erp-warning, .btn-erp-success):is(.btn-sm, .btn-erp-sm),
+    :is(.input-erp, .select-erp):is(.input-erp-sm, .select-erp-sm) {
+        min-block-size: var(--erp-control-principal, 2.75rem);
     }
 }
