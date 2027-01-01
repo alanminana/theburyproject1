@@ -5814,7 +5814,7 @@ Tanda 2 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): una deuda, la v
 - La antigüedad tenía el pie sin el relleno del cuerpo: los totales quedaban corridos. Era de antes.
 - «‹ Volver a …» de la orden estaba arriba de la ruta: pasó a las acciones del encabezado, como en el resto.
 - El pago repetía el importe de las facturas debajo del desglose: queda la cantidad.
-- La confirmación de «Eliminar proveedor» explicaba cuándo no se puede, aunque ahora solo aparece cuando se puede: dice que no se pierde ningún registro.
+- La confirmación de «Eliminar proveedor» explicaba cuándo no se puede, aunque ahora solo aparece cuando se puede: dice solo la consecuencia.
 
 **Validación.** Instancia propia en :5394, con una copia de la base sintética con datos (156 proveedores, órdenes en todos los estados, facturas, notas de crédito y anticipos).
 

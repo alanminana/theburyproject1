@@ -123,9 +123,10 @@ public class ProveedorModuloContractTests
         Assert.Contains("@p.RazonSocial", formulario);
         Assert.Contains("data-prevent-double-submit", formulario);
         // La confirmación nombra la consecuencia. Desde la tanda 2 «Eliminar» solo se ofrece si la baja lo acepta
-        // (ProveedorService.MotivosParaNoEliminarAsync), así que ya no explica lo que lo impide: dice que no se pierde nada.
+        // (ProveedorService.MotivosParaNoEliminarAsync), así que ya no explica lo que lo impide: solo la consecuencia.
         Assert.Contains("data-confirm-title=\"Eliminar proveedor\"", formulario);
-        Assert.Contains("deja de aparecer en el listado. No tiene órdenes de compra, cheques ni saldos", formulario);
+        Assert.Contains("deja de aparecer en la lista de proveedores.", formulario);
+        Assert.DoesNotContain("No se puede si tiene", formulario);
         // Un handler propio volvería a preguntar o a enviar por fuera del confirmador global (csp-actions.js).
         Assert.DoesNotContain("data-proveedor-delete-form", Leer("wwwroot", "js", "proveedor-module.js"));
     }
