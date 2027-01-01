@@ -151,7 +151,10 @@
             }
             return new ErrorFormulario(null, mensaje);
         }
+        // En el orden del formulario: primero el proveedor y las fechas, después los productos y el resto.
+        var ordenCampos = new[] { "ProveedorId", "FechaEmision", "FechaEntregaEstimada", nameof(OrdenCompraViewModel.Detalles) };
         var errores = ViewData.ModelState
+            .OrderBy(entrada => Array.IndexOf(ordenCampos, entrada.Key) is var i and >= 0 ? i : ordenCampos.Length)
             .SelectMany(entrada => entrada.Value!.Errors.Select(error => Traducir(entrada.Key, error.ErrorMessage)))
             .ToList();
         <partial name="_ErroresFormulario" model="@(new ErroresFormularioVista("banner-errores", errores))" />

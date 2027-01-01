@@ -136,6 +136,9 @@ public class ComprasStockCamposValidacionHttpTests : IClassFixture<CustomWebAppl
         Assert.Matches("<a class=\"erp-enlace\" href=\"#ProveedorId-buscar\">Proveedor: [^<]+</a>", html);
         // Razor codifica los acentos (&#xE1;): se compara el texto ya decodificado.
         Assert.Contains("<a class=\"erp-enlace\" href=\"#inp-buscar-producto\">Agregá al menos un producto a la orden.</a>", WebUtility.HtmlDecode(html));
+        // En el orden del formulario: el proveedor antes que los productos.
+        Assert.True(html.IndexOf("href=\"#ProveedorId-buscar\"", StringComparison.Ordinal) < html.IndexOf("href=\"#inp-buscar-producto\"", StringComparison.Ordinal),
+            "El resumen debe nombrar el proveedor antes que los productos.");
     }
 
     [Fact]
