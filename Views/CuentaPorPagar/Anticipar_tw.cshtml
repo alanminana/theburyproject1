@@ -1,72 +1,25 @@
 @model TheBuryProject.ViewModels.AnticipoFormViewModel
-@using TheBuryProject.Models.Enums
-@* C06 «Registrar anticipo»: dinero que se le entrega al proveedor antes de la factura. Queda como saldo a favor y después se
-   aplica a sus facturas. Como el pago, pero sin imputación: el monto sí se escribe, porque es el único importe.
-   Si se llegó desde otra pantalla (returnUrl local, S-11), «‹ Volver a …» y «Cancelar» vuelven ahí, y el envío la lleva. *@
+@* C06 «Registrar pago», modo «Adelantar dinero» (tanda 3 de Proveedores, CXP-16; el otro modo, «Pagar facturas», es Pagar_tw, con el
+   mismo encabezado, _PagoEncabezado, y la misma columna «Cómo pagás», _PagoComoPagas). Dinero que se le entrega al proveedor antes
+   de la factura: queda como saldo a favor y después se aplica a sus facturas. Como el pago, pero sin imputación: el monto sí se
+   escribe, porque es el único importe, y el botón lo repite (cuenta-por-pagar-imputacion.js). Envía a Anticipar, con su propia
+   ClaveIdempotencia. Si se llegó desde otra pantalla (returnUrl local, S-11), «‹ Volver a …» y «Cancelar» vuelven ahí, y el
+   envío la lleva. *@
 @{
-    ViewData["Title"] = "Registrar anticipo a proveedor";
+    ViewData["Title"] = Model.Proveedor is null ? "Registrar pago a proveedor" : "Pagar a " + Model.Proveedor.Nombre;
     var d = Model.Datos;
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     var configuraTesoreria = User.TienePermiso("tesoreria", "configure");
-    var titulo = Model.Proveedor is null ? "Registrar anticipo a proveedor" : "Registrar anticipo a " + Model.Proveedor.Nombre;
     var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
 }
 
 <div class="erp-legible grid gap-4">
     <partial name="_CxpAlertas" />
-
-    <header class="erp-seccion">
-        <nav aria-label="Ruta de navegación" class="flex flex-wrap items-center gap-2 text-slate-400">
-            <a asp-action="Index" class="erp-enlace">Cuentas por pagar</a>
-            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-            <span aria-current="page">Registrar anticipo</span>
-        </nav>
-        <div class="erp-encabezado mt-2">
-            <div class="erp-encabezado__texto">
-                <h1 class="erp-encabezado__titulo">@titulo</h1>
-            </div>
-            @if (vuelta is not null || Model.Proveedor is not null)
-            {
-                <div class="erp-encabezado__acciones">
-                    @if (vuelta is not null)
-                    {
-                        <partial name="_VolverAlLugar" model="vuelta" />
-                    }
-                    @if (Model.Proveedor is not null)
-                    {
-                        <a asp-action="Anticipar" asp-route-returnUrl="@vuelta?.Url" class="btn-erp-ghost">Cambiar proveedor</a>
-                    }
-                </div>
-            }
-        </div>
-        <p class="mt-2">
-            Entrega de dinero antes de recibir la factura. Queda como saldo a favor del proveedor y después se aplica a una o varias de sus facturas.
-            Registro administrativo: sale de un origen de fondos de Tesorería, no de la Caja de ventas.
-        </p>
-    </header>
+    <partial name="_PagoEncabezado" model="Model" />
 
     @if (Model.Proveedor is null)
     {
-        <section class="erp-seccion" aria-labelledby="cxp-ant-proveedor">
-            <h2 id="cxp-ant-proveedor" class="erp-seccion__titulo">¿A qué proveedor le adelantás?</h2>
-            <form asp-action="Anticipar" method="get" class="flex flex-wrap items-end gap-3">
-                <div class="erp-campo min-w-0 max-w-xl flex-1">
-                    <label for="proveedorId">Proveedor</label>
-                    <select id="proveedorId" name="proveedorId" required class="select-erp">
-                        <option value="">Elegí un proveedor…</option>
-                        @foreach (var p in Model.Proveedores)
-                        {
-                            <option value="@p.Id">@p.Nombre</option>
-                        }
-                    </select>
-                </div>
-                @if (vuelta is not null)
-                {
-                    <input type="hidden" name="returnUrl" value="@vuelta.Url" />
-                }
-                <button type="submit" class="btn-erp-primary">Continuar</button>
-            </form>
-        </section>
+        <partial name="_PagoElegirProveedor" model="Model" />
     }
     else if (!Model.Origenes.Any())
     {
@@ -76,12 +29,15 @@
             @if (configuraTesoreria)
             {
                 <p>Para registrar el anticipo hay que decir de dónde sale el dinero. Creá al menos un origen en Tesorería.</p>
-                <a asp-controller="Tesoreria" asp-action="Index" class="btn-erp-primary">Ir a Tesorería</a>
+                <a asp-controller="Tesoreria" asp-action="Index" class="btn-erp-secondary">Ir a Tesorería</a>
             }
             else
             {
                 <p>Para registrar el anticipo hay que decir de dónde sale el dinero. Pedile a un administrador que cree un origen de fondos en Tesorería.</p>
             }
+            @* CXP-12: crear la primera cuenta sin salir; «Crear una cuenta» es la acción principal (sin select que la reciba, el diálogo
+               recarga la página) y «Ir a Tesorería» queda como secundaria. *@
+            <partial name="~/Views/Tesoreria/_NuevoOrigenDialogo.cshtml" model='new NuevoOrigenDialogoVista("OrigenFondosId") { SinCuentas = true }' />
         </section>
     }
     else
@@ -95,7 +51,7 @@
             </div>
         }
         @* B-1: sin restaurar lo escrito al volver con «Atrás» (ver Pagar_tw.cshtml). *@
-        <form asp-action="Anticipar" method="post" autocomplete="off" data-prevent-double-submit data-erp-errores aria-label="Registro de anticipo a proveedor" class="grid gap-4">
+        <form asp-action="Anticipar" method="post" autocomplete="off" data-prevent-double-submit data-erp-errores aria-label="Registro de anticipo a proveedor" class="grid gap-4" data-cxp-adelanto>
             <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
             <input type="hidden" name="ClaveIdempotencia" value="@d.ClaveIdempotencia" />
             @if (vuelta is not null)
@@ -104,94 +60,29 @@
             }
 
             <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
-                <section class="erp-seccion" data-ayuda-ancla="proveedores-anticipo-cuanto" aria-labelledby="cxp-ant-cuanto">
+                <section class="erp-seccion min-w-0" data-ayuda-ancla="proveedores-anticipo-cuanto" aria-labelledby="cxp-ant-cuanto">
                     <h2 id="cxp-ant-cuanto" class="erp-seccion__titulo">Cuánto le adelantás</h2>
-                    <div class="grid gap-4">
-                        <div class="erp-campo max-w-md">
-                            <label for="Monto">Monto del anticipo</label>
-                            <input id="Monto" name="Monto" type="number" step="0.01" min="0.01" inputmode="decimal" required class="input-erp"
-                                   autocomplete="off" data-rule="monto" data-monto-max="@CuentaPorPagarImportesUi.Maximo"
-                                   value="@(d.Monto == 0 ? "" : d.Monto.ToString(inv))" />
-                        </div>
-                        <div class="erp-campo max-w-md">
-                            <label for="Fecha">Fecha</label>
-                            <input id="Fecha" name="Fecha" type="date" required class="input-erp"
-                                   value="@((d.Fecha ?? Reloj.HoyComercial()).ToString("yyyy-MM-dd"))" />
-                        </div>
-                        <div class="erp-campo">
-                            <label for="Observaciones">Observaciones (opcional)</label>
-                            <input id="Observaciones" name="Observaciones" type="text" maxlength="1000" class="input-erp" value="@d.Observaciones" />
-                        </div>
+                    <div class="erp-campo max-w-md">
+                        <label for="Monto">Monto del anticipo</label>
+                        <input id="Monto" name="Monto" type="number" step="0.01" min="0.01" inputmode="decimal" required class="input-erp"
+                               autocomplete="off" data-rule="monto" data-monto-max="@CuentaPorPagarImportesUi.Maximo" data-cxp-adelanto-monto
+                               value="@(d.Monto == 0 ? "" : d.Monto.ToString(inv))" />
                     </div>
                 </section>
 
-                <section class="erp-seccion" data-ayuda-ancla="proveedores-anticipo-como" aria-labelledby="cxp-ant-como">
-                    <h2 id="cxp-ant-como" class="erp-seccion__titulo">Cómo pagás</h2>
-                    <div class="grid gap-4">
-                        <fieldset class="erp-campo">
-                            <legend class="erp-campo__etiqueta mb-2">Medio</legend>
-                            <div class="grid gap-x-4 sm:grid-cols-2">
-                                @foreach (var m in Enum.GetValues<MedioPagoProveedor>())
-                                {
-                                    <label class="erp-opcion">
-                                        <input type="radio" id="Medio-@m" name="Medio" value="@m" checked="@(d.Medio == m)" />
-                                        @CuentaPorPagarUiHelper.NombreMedio(m)
-                                    </label>
-                                }
-                            </div>
-                        </fieldset>
-
-                        @* D1-A: el cheque emitido solo se ofrece con medio Cheque (el servidor rechaza un cheque con otro medio). Con otro medio
-                           el bloque queda oculto y el selector deshabilitado, así no viaja; lo alterna cuenta-por-pagar-imputacion.js. No hay
-                           pantalla para cargar cheques emitidos: sin ninguno, una línea dice que el número va en Referencia. *@
-                        <div class="erp-campo" data-cxp-cheque="@MedioPagoProveedor.Cheque" hidden="@(d.Medio != MedioPagoProveedor.Cheque)">
-                            @if (Model.Cheques.Any())
-                            {
-                                <label for="ChequeId">Cheque emitido</label>
-                                <select id="ChequeId" name="ChequeId" aria-describedby="cxp-ant-cheque-ayuda" disabled="@(d.Medio != MedioPagoProveedor.Cheque)" class="select-erp">
-                                    <option value="">Sin cheque</option>
-                                    @foreach (var c in Model.Cheques)
-                                    {
-                                        <option value="@c.Id" selected="@(d.ChequeId == c.Id)">@c.Descripcion</option>
-                                    }
-                                </select>
-                                <p id="cxp-ant-cheque-ayuda" class="erp-campo__ayuda">Un cheque respalda un solo pago o anticipo y su importe tiene que ser el del anticipo.</p>
-                            }
-                            else
-                            {
-                                <p id="cxp-ant-cheque-nota" class="erp-campo__ayuda" data-cxp-cheque-nota>El número del cheque va en Referencia.</p>
-                            }
-                        </div>
-
-                        <div class="erp-campo">
-                            <label for="OrigenFondosId">Origen de los fondos</label>
-                            <select id="OrigenFondosId" name="OrigenFondosId" required aria-describedby="cxp-ant-origen-ayuda" class="select-erp">
-                                <option value="">Elegí un origen…</option>
-                                @foreach (var o in Model.Origenes)
-                                {
-                                    <option value="@o.Id" selected="@(d.OrigenFondosId == o.Id)">@o.Nombre</option>
-                                }
-                            </select>
-                            <p id="cxp-ant-origen-ayuda" class="erp-campo__ayuda">La cuenta o caja de Tesorería de la que sale el dinero.</p>
-                        </div>
-
-                        <div class="erp-campo">
-                            <label for="Referencia">Referencia (opcional)</label>
-                            <input id="Referencia" name="Referencia" type="text" maxlength="100" autocomplete="off" class="input-erp"
-                                   value="@d.Referencia" aria-describedby="cxp-ant-referencia-ayuda" />
-                            <p id="cxp-ant-referencia-ayuda" class="erp-campo__ayuda">Número de transferencia o de recibo.</p>
-                        </div>
-                    </div>
-                </section>
+                <div data-ayuda-ancla="proveedores-anticipo-como" class="min-w-0">
+                    <partial name="_PagoComoPagas" model="Model.ComoPagas()" />
+                </div>
             </div>
 
             <div class="erp-barra-accion" data-ayuda-ancla="proveedores-anticipo-registrar">
-                <p>El anticipo queda como saldo a favor de @Model.Proveedor.Nombre.</p>
+                <p>El adelanto queda como saldo a favor de @Model.Proveedor.Nombre y después lo usás en sus facturas.</p>
                 <div class="erp-barra-accion__botones">
                     <a href="@(vuelta?.Url ?? Url.Action("Index"))" class="btn-erp-ghost">Cancelar</a>
-                    <button type="submit" class="btn-erp-primary whitespace-nowrap">
+                    @* S-03: el importe escrito, en el botón («Registrar adelanto de $ 600,00»); lo pone al día cuenta-por-pagar-imputacion.js. *@
+                    <button type="submit" class="btn-erp-primary whitespace-nowrap" data-cxp-submit>
                         <span class="material-symbols-outlined" aria-hidden="true">savings</span>
-                        Registrar anticipo
+                        Registrar adelanto<span data-cxp-submit-importe=" de ">@(d.Monto > 0m ? " de " + CuentaPorPagarUiHelper.Moneda(d.Monto) : "")</span>
                     </button>
                 </div>
             </div>
@@ -200,6 +91,10 @@
 </div>
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/cuentaporpagar.css" asp-append-version="true" />
+}
 
 @section Scripts {
     <script src="~/js/cuenta-por-pagar-imputacion.js" asp-append-version="true"></script>

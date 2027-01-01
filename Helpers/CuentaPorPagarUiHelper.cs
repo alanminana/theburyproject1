@@ -83,6 +83,67 @@ namespace TheBuryProject.Helpers
             };
         }
 
+        /// <summary>
+        /// S-03: la lista «Origen de los fondos» del pago y del adelanto. Al abrir, con una sola cuenta activa, va elegida; con varias,
+        /// ninguna, y la que la persona usó la última vez va primera y lo dice en su texto. Al volver de un envío rechazado se respeta lo
+        /// que se había elegido. Solo ordena y rotula: el servidor valida el origen.
+        /// </summary>
+        public static List<ViewModels.OpcionOrigenFondos> OpcionesOrigen(IReadOnlyList<OrigenFondosItem> origenes, int? ultimoUsado,
+            int? elegido, bool alAbrir)
+        {
+            var sugerido = alAbrir && origenes.Count == 1 ? origenes[0].Id : elegido;
+            var ultimo = origenes.Count > 1 && ultimoUsado is { } u && origenes.Any(o => o.Id == u) ? ultimoUsado : null;
+            return origenes
+                .OrderBy(o => o.Id == ultimo ? 0 : 1)
+                .Select(o => new ViewModels.OpcionOrigenFondos(o.Id,
+                    o.Id == ultimo ? o.Nombre + " (la última que usaste)" : o.Nombre, o.Id == sugerido))
+                .ToList();
+        }
+
+        /// <summary>
+        /// El orden de las facturas del pago: el de la pantalla que se envió, si el servidor la rechazó (cada fila en su lugar); si no,
+        /// la que se eligió para pagar (<paramref name="primeroId"/>) primera y después las demás por vencimiento, como las trae el servicio.
+        /// </summary>
+        public static List<ComprobanteProveedorItem> OrdenPago(IReadOnlyList<ComprobanteProveedorItem> pendientes, int? primeroId,
+            IReadOnlyList<ImputacionRequest> enviadas)
+        {
+            if (enviadas.Count > 0)
+            {
+                var posicion = enviadas.Select((e, i) => (e.ComprobanteId, i)).GroupBy(x => x.ComprobanteId)
+                    .ToDictionary(g => g.Key, g => g.First().i);
+                return pendientes.OrderBy(p => posicion.TryGetValue(p.Id, out var i) ? i : int.MaxValue).ToList();
+            }
+            return pendientes.OrderBy(p => p.Id == primeroId ? 0 : 1).ToList();
+        }
+
+        /// <summary>
+        /// S-10(b): lo que se propone usar de un saldo a favor al abrir «Usar saldo a favor»: se completa cada factura, de la más vieja a la
+        /// más nueva (el orden de <paramref name="pendientes"/>, por vencimiento), hasta agotar lo disponible. Es una sugerencia que la persona
+        /// cambia; el servidor valida lo que se envía.
+        /// </summary>
+        public static List<ImputacionRequest> SugerenciaSaldoAFavor(IReadOnlyList<ComprobanteProveedorItem> pendientes, decimal disponible)
+        {
+            var queda = Math.Max(0m, disponible);
+            var sugerencia = new List<ImputacionRequest>(pendientes.Count);
+            foreach (var p in pendientes)
+            {
+                var usa = Math.Min(Math.Max(0m, p.SaldoPendiente), queda);
+                queda -= usa;
+                sugerencia.Add(new ImputacionRequest { ComprobanteId = p.Id, Monto = usa > 0m ? usa : null });
+            }
+            return sugerencia;
+        }
+
+        /// <summary>«Volver a Registrar pago» si se llegó desde el pago o el adelanto (los dos modos de la misma pantalla); si no, null.</summary>
+        public static string? TextoVolverAlPago(string? url)
+        {
+            var ruta = (url ?? string.Empty).Split('?', '#')[0].TrimEnd('/');
+            return ruta.Equals("/CuentaPorPagar/Pagar", StringComparison.OrdinalIgnoreCase)
+                || ruta.Equals("/CuentaPorPagar/Anticipar", StringComparison.OrdinalIgnoreCase)
+                ? "Volver a Registrar pago"
+                : null;
+        }
+
         public static string EstadoBadgeClass(EstadoComprobanteProveedor estado) => estado switch
         {
             EstadoComprobanteProveedor.Pendiente => "badge-erp badge-erp-warning",

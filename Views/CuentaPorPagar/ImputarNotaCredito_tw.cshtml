@@ -1,105 +1,12 @@
 @model TheBuryProject.ViewModels.ImputarNotaCreditoViewModel
-@* C09 «Aplicar nota de crédito»: compensa facturas o notas de débito del mismo proveedor con el saldo de la nota. No mueve dinero.
-   La tabla es la de _CxpImputacion; el servidor valida que nada supere el saldo de la factura ni el de la nota.
-   Si se llegó desde otra pantalla (returnUrl local, S-11), «‹ Volver a …» y «Cancelar» vuelven ahí, y el envío la lleva. *@
+@* C09 «Usar la nota de crédito» (S-10(b)): compensa facturas o notas de débito del mismo proveedor con el saldo de la nota. La pantalla
+   es la misma que la del adelanto (_UsarSaldoAFavor); envía a ImputarNotaCredito, como siempre. *@
 @{
-    var nc = Model.NotaCredito;
-    ViewData["Title"] = "Aplicar nota de crédito " + nc.NumeroComprobante;
-    var inv = System.Globalization.CultureInfo.InvariantCulture;
-    var filas = Model.Pendientes;
-    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
+    var vista = UsarSaldoAFavorVista.DeNotaCredito(Model);
+    ViewData["Title"] = vista.Titulo;
 }
 
-<div class="erp-legible grid gap-4">
-    <partial name="_CxpAlertas" />
-
-    <header class="erp-seccion">
-        <nav aria-label="Ruta de navegación" class="flex flex-wrap items-center gap-2 text-slate-400">
-            <a asp-action="Index" class="erp-enlace">Cuentas por pagar</a>
-            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-            <a asp-action="Detalle" asp-route-id="@nc.Id" class="erp-enlace">@nc.NumeroComprobante</a>
-            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-            <span aria-current="page">Aplicar</span>
-        </nav>
-        <div class="erp-encabezado mt-2">
-            <div class="erp-encabezado__texto">
-                <h1 class="erp-encabezado__titulo">Aplicar nota de crédito @nc.NumeroComprobante</h1>
-            </div>
-            @if (vuelta is not null)
-            {
-                <div class="erp-encabezado__acciones">
-                    <partial name="_VolverAlLugar" model="vuelta" />
-                </div>
-            }
-        </div>
-        <p class="mt-2">@nc.ProveedorNombre. La nota solo compensa deuda de facturas o notas de débito del mismo proveedor; no mueve dinero.</p>
-        <p class="erp-total mt-3">
-            <span class="erp-total__etiqueta">Disponible para aplicar</span>
-            <strong class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(nc.SaldoPendiente)</strong>
-        </p>
-    </header>
-
-    @if (nc.Estado == EstadoComprobanteProveedor.Anulado || nc.SaldoPendiente <= 0m)
-    {
-        <section class="erp-seccion erp-vacio" data-cxp-vacio>
-            <span class="material-symbols-outlined" aria-hidden="true">block</span>
-            <p class="erp-vacio__titulo">@(nc.Estado == EstadoComprobanteProveedor.Anulado ? "La nota de crédito está anulada: no se puede aplicar." : "La nota de crédito no tiene saldo sin aplicar.")</p>
-            <a asp-action="Detalle" asp-route-id="@nc.Id" class="btn-erp-secondary">Volver a la nota de crédito</a>
-        </section>
-    }
-    else if (!filas.Any())
-    {
-        <section class="erp-seccion erp-vacio" data-cxp-vacio>
-            <span class="material-symbols-outlined" aria-hidden="true">task_alt</span>
-            <p class="erp-vacio__titulo">@nc.ProveedorNombre no tiene facturas con saldo pendiente para aplicar.</p>
-            <a asp-action="Detalle" asp-route-id="@nc.Id" class="btn-erp-secondary">Volver a la nota de crédito</a>
-        </section>
-    }
-    else
-    {
-        if (Model.Reciente is { } reciente)
-        {
-            @* B-1 (P-40): hace poco se aplicó parte de esta nota de crédito. Solo avisa y lleva a lo aplicado: no bloquea. *@
-            <div id="cxp-reciente" class="alert-erp alert-erp-warning" role="status" data-cxp-reciente>
-                <span class="material-symbols-outlined" aria-hidden="true">history</span>
-                <p>@reciente.Texto (<a asp-action="@reciente.Accion" asp-route-id="@reciente.Id" class="erp-enlace">@reciente.Enlace</a>). @reciente.Cierre</p>
-            </div>
-        }
-        @* B-1: sin restaurar lo escrito al volver con «Atrás» (ver Pagar_tw.cshtml). *@
-        <form asp-action="ImputarNotaCredito" asp-route-id="@nc.Id" method="post" autocomplete="off" data-prevent-double-submit data-cxp-imputacion data-erp-errores aria-label="Aplicación de nota de crédito" class="grid gap-4">
-            <input type="hidden" name="claveIdempotencia" value="@Model.ClaveIdempotencia" />
-            @if (vuelta is not null)
-            {
-                <input type="hidden" name="returnUrl" value="@vuelta.Url" />
-            }
-
-            <partial name="_CxpImputacion" model='new ImputacionTablaViewModel
-            {
-                Pendientes = filas,
-                Previas = Model.Imputaciones,
-                Prefijo = "imputaciones",
-                Limite = nc.SaldoPendiente,
-                Titulo = "A qué facturas la aplicás",
-                Ayuda = "Ninguna factura puede recibir más que su saldo, y entre todas no pueden superar el saldo de la nota. «Completar» pone el saldo de la factura sin pasar lo que queda de la nota."
-            }' />
-
-            <div class="erp-barra-accion" data-ayuda-ancla="proveedores-nc-confirmar">
-                <p class="erp-total" role="status" aria-live="polite" data-cxp-limite="@nc.SaldoPendiente.ToString(inv)">
-                    <span class="erp-total__etiqueta">Aplicás</span>
-                    <strong class="erp-total__importe" data-cxp-total>$ 0,00</strong>
-                    <span class="erp-total__otra" data-cxp-diferencia></span>
-                </p>
-                <div class="erp-barra-accion__botones">
-                    <a href="@(vuelta?.Url ?? Url.Action("Detalle", new { id = nc.Id }))" class="btn-erp-ghost">Cancelar</a>
-                    <button type="submit" class="btn-erp-primary whitespace-nowrap" data-cxp-submit>
-                        <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
-                        Aplicar nota de crédito
-                    </button>
-                </div>
-            </div>
-        </form>
-    }
-</div>
+<partial name="_UsarSaldoAFavor" model="vista" />
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />
 

@@ -1,5 +1,7 @@
 using System.Text.RegularExpressions;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Models;
 
 namespace TheBuryProject.Tests.Unit;
 
@@ -66,7 +68,7 @@ public class CuentaPorPagarUiContractTests
     [InlineData("ImputarNotaCredito_tw")]
     public void LosFormulariosDeEscrituraSonPostConAntiforgery(string vista)
     {
-        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+        var html = ConParciales(vista);
 
         Assert.Contains("method=\"post\"", html);
         // El tag helper de form agrega el token cuando hay asp-action; no debe haber formularios POST con action escrita a mano.
@@ -118,7 +120,7 @@ public class CuentaPorPagarUiContractTests
         }
 
         foreach (var vista in new[] { "Pagar_tw", "ImputarNotaCredito_tw", "EstadoCuenta_tw", "Antiguedad_tw" })
-            Assert.Contains("data-cxp-vacio", Leer("Views", "CuentaPorPagar", vista + ".cshtml"));
+            Assert.Contains("data-cxp-vacio", ConParciales(vista));
     }
 
     [Fact]
@@ -134,7 +136,8 @@ public class CuentaPorPagarUiContractTests
         Assert.Contains("<legend class=\"erp-campo__etiqueta mb-2\">Tipo</legend>", crear);
         Assert.Contains("type=\"radio\" id=\"Tipo-@t\" name=\"Tipo\"", crear);
 
-        var pagar = Leer("Views", "CuentaPorPagar", "Pagar_tw.cshtml");
+        // «Cómo pagás» es la columna común del pago y del adelanto (_PagoComoPagas).
+        var pagar = ConParciales("Pagar_tw");
         foreach (var campo in new[] { "Fecha", "OrigenFondosId", "Referencia", "ChequeId", "Observaciones" })
         {
             Assert.Contains($"for=\"{campo}\"", pagar);
@@ -177,12 +180,13 @@ public class CuentaPorPagarUiContractTests
     [InlineData("ImputarNotaCredito_tw")]
     public void LasImputacionesUsanLaTablaComun(string vista)
     {
-        // H-22: la tabla de imputación estaba triplicada; ahora es la parcial local _CxpImputacion.
-        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+        // H-22: la tabla de imputación estaba triplicada; ahora es la parcial local _CxpImputacion (en «Usar saldo a favor», dentro de
+        // la pantalla común _UsarSaldoAFavor).
+        var html = ConParciales(vista, "_CxpImputacion");
         Assert.Contains("<partial name=\"_CxpImputacion\"", html);
         Assert.DoesNotContain("<table", html);
         Assert.Contains("data-erp-errores", html);
-        Assert.Contains("<script src=\"~/js/erp-errores.js\"", html);
+        Assert.Contains("<script src=\"~/js/erp-errores.js\"", Leer("Views", "CuentaPorPagar", vista + ".cshtml"));
     }
 
     [Fact]
@@ -225,8 +229,9 @@ public class CuentaPorPagarUiContractTests
     public void ElChequeEmitidoSoloSeOfreceConMedioChequeYSinChequesRemiteAReferencia(string vista)
     {
         // H-11 con D1-A: no hay pantalla para cargar cheques emitidos (ChequeController retirado). El bloque solo se ve con
-        // medio Cheque (el servidor rechaza un cheque con otro medio) y, sin cheques, una línea dice dónde va el número.
-        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+        // medio Cheque (el servidor rechaza un cheque con otro medio) y, sin cheques, una línea dice dónde va el número. El bloque está
+        // en la columna «Cómo pagás», común a los dos modos (_PagoComoPagas).
+        var html = ConParciales(vista);
 
         Assert.Contains("data-cxp-cheque=\"@MedioPagoProveedor.Cheque\" hidden=\"@(d.Medio != MedioPagoProveedor.Cheque)\"", html);
         Assert.Contains("disabled=\"@(d.Medio != MedioPagoProveedor.Cheque)\"", html);
@@ -270,6 +275,9 @@ public class CuentaPorPagarUiContractTests
     [InlineData("AplicarAnticipo_tw")]
     [InlineData("_CxpImputacion")]
     [InlineData("_CxpResultados")]
+    [InlineData("_PagoEncabezado")]
+    [InlineData("_PagoComoPagas")]
+    [InlineData("_UsarSaldoAFavor")]
     public void LosImportesSeFormateanConElHelperArgentinoYNoConSignoDolarHardcodeado(string vista)
     {
         var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
@@ -365,7 +373,7 @@ public class CuentaPorPagarUiContractTests
     {
         // B-1 (P-40): al volver con «Atrás» el navegador no repone lo escrito (la clave de idempotencia ya es otra) y la pantalla
         // avisa, sin bloquear, lo registrado hace poco. El aviso es un estado (role="status"), no un error.
-        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+        var html = ConParciales(vista);
         var form = Regex.Matches(html, @"<form\b[^>]*>").Select(m => m.Value).Single(f => f.Contains("method=\"post\"", StringComparison.Ordinal));
         Assert.Contains("autocomplete=\"off\"", form);
         Assert.Contains("data-prevent-double-submit", form);
@@ -530,18 +538,173 @@ public class CuentaPorPagarUiContractTests
         Assert.Contains("<link rel=\"stylesheet\" href=\"~/css/cuentaporpagar.css\" asp-append-version=\"true\" />", html);
     }
 
-    /// <summary>
-    /// La vista y, si las usa, la tabla de imputación común (_CxpImputacion) y la región de resultados del listado (_CxpResultados),
-    /// que es donde viven sus tablas.
-    /// </summary>
-    private static string ConParciales(string vista)
+    [Fact]
+    public void PagarYAdelantarSonDosModosDeLaMismaPantalla_CadaUnoConSuEnvioYSuClave()
     {
-        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
-        foreach (var parcial in new[] { "_CxpImputacion", "_CxpResultados" })
+        // Tanda 3 de Proveedores (CXP-16): «Pagar facturas» (Pagar) y «Adelantar dinero» (Anticipar) comparten el encabezado con los dos
+        // modos y la columna «Cómo pagás»; cada uno sigue enviando a su acción con su propia ClaveIdempotencia.
+        var encabezado = Leer("Views", "CuentaPorPagar", "_PagoEncabezado.cshtml");
+        Assert.Contains("<nav class=\"modulo-subtabs cxp-modos mt-3\" aria-label=\"Qué registrás\" data-cxp-modos>", encabezado);
+        Assert.Contains("aria-current=\"@(Model.EsAdelanto ? null : \"page\")\">Pagar facturas</a>", encabezado);
+        Assert.Contains("aria-current=\"@(Model.EsAdelanto ? \"page\" : null)\">Adelantar dinero</a>", encabezado);
+        Assert.Equal(2, Regex.Matches(encabezado, "asp-route-proveedorId=\"@p\\?\\.Id\" asp-route-returnUrl=\"@vuelta\\?\\.Url\"").Count);
+        Assert.DoesNotContain("data-modulo-tabs", encabezado);
+
+        foreach (var (vista, accion) in new[] { ("Pagar_tw", "Pagar"), ("Anticipar_tw", "Anticipar") })
         {
-            if (html.Contains($"<partial name=\"{parcial}\"", StringComparison.Ordinal))
-                html += Leer("Views", "CuentaPorPagar", parcial + ".cshtml");
+            var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+            Assert.Contains("<partial name=\"_PagoEncabezado\" model=\"Model\" />", html);
+            Assert.Contains("<partial name=\"_PagoElegirProveedor\" model=\"Model\" />", html);
+            Assert.Contains("<partial name=\"_PagoComoPagas\" model=\"Model.ComoPagas()\" />", html);
+            Assert.Contains($"<form asp-action=\"{accion}\" method=\"post\" autocomplete=\"off\" data-prevent-double-submit", html);
+            Assert.Contains("<input type=\"hidden\" name=\"ClaveIdempotencia\" value=\"@d.ClaveIdempotencia\" />", html);
+            Assert.Contains("<span data-cxp-submit-importe=\" de \">", html);
         }
+    }
+
+    [Fact]
+    public void SinProveedorSeBuscaEnLugarDeElegirDeUnaListaConTodos()
+    {
+        // S-04: el buscador común (Shared/_BuscadorProveedor), solo con proveedores activos, y «Continuar» (no navega al elegir).
+        var elegir = Leer("Views", "CuentaPorPagar", "_PagoElegirProveedor.cshtml");
+        Assert.Contains("Html.PartialAsync(\"_BuscadorProveedor\", new BuscadorProveedorVista(Id: \"proveedorId\", Name: \"proveedorId\"", elegir);
+        Assert.Contains("SoloActivos: true", elegir);
+        Assert.Contains("method=\"get\"", elegir);
+        Assert.Contains(">Continuar</button>", elegir);
+        foreach (var vista in new[] { "Pagar_tw", "Anticipar_tw", "_PagoElegirProveedor" })
+            Assert.DoesNotContain("<select id=\"proveedorId\"", Leer("Views", "CuentaPorPagar", vista + ".cshtml"));
+        Assert.DoesNotContain("ObtenerProveedoresAsync", Regex.Match(Leer("Controllers", "CuentaPorPagarController.cs"),
+            @"private async Task<PagoProveedorFormViewModel> ArmarFormularioPagoAsync[\s\S]*?// S-10\(b\)").Value);
+    }
+
+    [Fact]
+    public void ComoPagas_FechaHastaMananaAvisoDeEfectivoYCrearOtraCuenta()
+    {
+        var como = Leer("Views", "CuentaPorPagar", "_PagoComoPagas.cshtml");
+        // B-4: la fecha no puede pasar de mañana (día comercial).
+        Assert.Contains("max=\"@Reloj.HoyIso(1)\"", como);
+        // B-7: con «Efectivo», la línea que dice que no sale de la Caja de ventas; la muestra el CSS (:has), sin script.
+        Assert.Contains("<p id=\"cxp-pago-efectivo\" class=\"erp-campo__ayuda cxp-aviso-efectivo\" data-cxp-aviso-efectivo>@avisoEfectivo</p>", como);
+        Assert.Contains("\"Este adelanto no sale de la Caja de ventas.\" : \"Este pago no sale de la Caja de ventas.\"", como);
+        Assert.Contains(".cxp-medio:has(input[name=\"Medio\"][value=\"Efectivo\"]:checked) .cxp-aviso-efectivo", Leer("wwwroot", "css", "cuentaporpagar.css"));
+        // S-03: el origen lo ordena y rotula el helper; debajo, «+ Crear otra cuenta» para este select.
+        Assert.Contains("<option value=\"@o.Id\" selected=\"@o.Elegida\">@o.Texto</option>", como);
+        Assert.Contains("<partial name=\"~/Views/Tesoreria/_NuevoOrigenDialogo.cshtml\" model='new NuevoOrigenDialogoVista(\"OrigenFondosId\")' />", como);
+        // CXP-12: sin cuentas activas, el mismo diálogo con «Crear una cuenta» como acción principal.
+        foreach (var vista in new[] { "Pagar_tw", "Anticipar_tw" })
+            Assert.Contains("<partial name=\"~/Views/Tesoreria/_NuevoOrigenDialogo.cshtml\" model='new NuevoOrigenDialogoVista(\"OrigenFondosId\") { SinCuentas = true }' />",
+                Leer("Views", "CuentaPorPagar", vista + ".cshtml"));
+    }
+
+    [Fact]
+    public void ElSaldoAFavorSeUsaEnUnaSolaPantalla_YVuelveAlLugarDeOrigen()
+    {
+        // S-10(b): la nota de crédito y el adelanto usan la misma pantalla; cada una envía a su acción de siempre.
+        foreach (var (vista, fabrica) in new[] { ("AplicarAnticipo_tw", "DeAnticipo"), ("ImputarNotaCredito_tw", "DeNotaCredito") })
+        {
+            var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+            Assert.Contains($"var vista = UsarSaldoAFavorVista.{fabrica}(Model);", html);
+            Assert.Contains("<partial name=\"_UsarSaldoAFavor\" model=\"vista\" />", html);
+            Assert.DoesNotContain("<form", html);
+        }
+        var usar = Leer("Views", "CuentaPorPagar", "_UsarSaldoAFavor.cshtml");
+        Assert.Contains("<form asp-action=\"@Model.Accion\" asp-route-id=\"@Model.Id\" method=\"post\" autocomplete=\"off\"", usar);
+        Assert.Contains("<input type=\"hidden\" name=\"claveIdempotencia\" value=\"@Model.ClaveIdempotencia\" />", usar);
+        Assert.Contains("Usar<span data-cxp-submit-importe=\" \">", usar);
+        Assert.Contains("<span class=\"erp-total__etiqueta\">Usás</span>", usar);
+
+        // Al guardar, a la vuelta si es local (el pago, con los saldos nuevos); si no, como siempre.
+        var controller = Leer("Controllers", "CuentaPorPagarController.cs");
+        Assert.Contains("return this.VolverO(returnUrl, RedirectToAction(nameof(Anticipo), new { id }));", controller);
+        Assert.Contains("return this.VolverO(returnUrl, RedirectToAction(nameof(Detalle), new { id }));", controller);
+
+        var js = Leer("wwwroot", "js", "cuenta-por-pagar-imputacion.js");
+        Assert.Contains("'Queda sin usar '", js);
+        Assert.Contains("' lo disponible.'", js);
+    }
+
+    [Fact]
+    public void ConUnaSolaCuentaActivaVaElegida_ConVariasLaUltimaUsadaVaPrimeraSinElegir()
+    {
+        static OrigenFondosItem O(int id, string nombre) => new() { Id = id, Nombre = nombre, Activo = true };
+        var una = CuentaPorPagarUiHelper.OpcionesOrigen(new[] { O(1, "Caja chica") }, ultimoUsado: 1, elegido: null, alAbrir: true);
+        Assert.Equal(new[] { (1, "Caja chica", true) }, una.Select(o => (o.Id, o.Texto, o.Elegida)));
+
+        var varias = new[] { O(1, "Caja chica"), O(2, "Banco Nación"), O(3, "Banco Galicia") };
+        var alAbrir = CuentaPorPagarUiHelper.OpcionesOrigen(varias, ultimoUsado: 2, elegido: null, alAbrir: true);
+        Assert.Equal(new[] { (2, "Banco Nación (la última que usaste)", false), (1, "Caja chica", false), (3, "Banco Galicia", false) },
+            alAbrir.Select(o => (o.Id, o.Texto, o.Elegida)));
+
+        // Rechazado el envío, se respeta lo elegido (también con una sola cuenta: si no se eligió, no se elige sola).
+        Assert.True(CuentaPorPagarUiHelper.OpcionesOrigen(varias, 2, elegido: 3, alAbrir: false).Single(o => o.Id == 3).Elegida);
+        Assert.DoesNotContain(CuentaPorPagarUiHelper.OpcionesOrigen(new[] { O(1, "Caja chica") }, null, null, alAbrir: false), o => o.Elegida);
+        // Una última usada que ya no está activa no se marca.
+        Assert.DoesNotContain(CuentaPorPagarUiHelper.OpcionesOrigen(varias, 9, null, true), o => o.Texto.Contains("última"));
+    }
+
+    [Fact]
+    public void LaFacturaElegidaVaPrimera_YAlVolverDeUnRechazoCadaFilaQuedaDondeSeEnvio()
+    {
+        static ComprobanteProveedorItem F(int id) => new() { Id = id, SaldoPendiente = 100m };
+        var pendientes = new[] { F(1), F(2), F(3) };
+        Assert.Equal(new[] { 2, 1, 3 }, CuentaPorPagarUiHelper.OrdenPago(pendientes, 2, Array.Empty<ImputacionRequest>()).Select(p => p.Id));
+        Assert.Equal(new[] { 1, 2, 3 }, CuentaPorPagarUiHelper.OrdenPago(pendientes, null, Array.Empty<ImputacionRequest>()).Select(p => p.Id));
+        var enviadas = new[] { new ImputacionRequest { ComprobanteId = 3 }, new ImputacionRequest { ComprobanteId = 1 } };
+        Assert.Equal(new[] { 3, 1, 2 }, CuentaPorPagarUiHelper.OrdenPago(pendientes, 2, enviadas).Select(p => p.Id));
+    }
+
+    [Theory]
+    [InlineData(250.0, new[] { 100.0, 150.0, 0.0 })]
+    [InlineData(80.0, new[] { 80.0, 0.0, 0.0 })]
+    [InlineData(1000.0, new[] { 100.0, 200.0, 300.0 })]
+    public void LaSugerenciaCompletaDeLaMasViejaALaMasNuevaHastaAgotarLoDisponible(double disponible, double[] esperado)
+    {
+        var pendientes = new[]
+        {
+            new ComprobanteProveedorItem { Id = 1, SaldoPendiente = 100m },
+            new ComprobanteProveedorItem { Id = 2, SaldoPendiente = 200m },
+            new ComprobanteProveedorItem { Id = 3, SaldoPendiente = 300m }
+        };
+        var sugerencia = CuentaPorPagarUiHelper.SugerenciaSaldoAFavor(pendientes, (decimal)disponible);
+        Assert.Equal(new[] { 1, 2, 3 }, sugerencia.Select(s => s.ComprobanteId));
+        Assert.Equal(esperado.Select(e => (decimal)e), sugerencia.Select(s => s.Monto ?? 0m));
+        Assert.All(sugerencia.Where(s => s.Monto is not null), s => Assert.True(s.Monto > 0m));
+    }
+
+    [Theory]
+    [InlineData("/CuentaPorPagar/Pagar?proveedorId=4&returnUrl=%2FProveedor", "Volver a Registrar pago")]
+    [InlineData("/CuentaPorPagar/Anticipar?proveedorId=4", "Volver a Registrar pago")]
+    [InlineData("/CuentaPorPagar/Detalle/9", null)]
+    [InlineData(null, null)]
+    public void LaVueltaAlPagoSeNombraPorSuPantalla(string? url, string? esperado) =>
+        Assert.Equal(esperado, CuentaPorPagarUiHelper.TextoVolverAlPago(url));
+
+    /// <summary>
+    /// La vista y, si las usa (también dentro de otra parcial), las parciales del módulo donde viven sus tablas y formularios: la tabla
+    /// de imputación común (_CxpImputacion), la región de resultados del listado (_CxpResultados), el encabezado, la elección del
+    /// proveedor y la columna «Cómo pagás» de los dos modos del pago (_PagoEncabezado, _PagoElegirProveedor, _PagoComoPagas) y la
+    /// pantalla común de «Usar saldo a favor» (_UsarSaldoAFavor). <paramref name="excepto"/> deja afuera esas parciales.
+    /// </summary>
+    private static string ConParciales(string vista, params string[] excepto)
+    {
+        var parciales = new[] { "_UsarSaldoAFavor", "_PagoEncabezado", "_PagoElegirProveedor", "_PagoComoPagas", "_CxpImputacion", "_CxpResultados" }
+            .Except(excepto).ToArray();
+        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+        var incluidas = new HashSet<string>();
+        bool agrego;
+        do
+        {
+            agrego = false;
+            foreach (var parcial in parciales)
+            {
+                if (!incluidas.Contains(parcial) && html.Contains($"<partial name=\"{parcial}\"", StringComparison.Ordinal))
+                {
+                    html += Leer("Views", "CuentaPorPagar", parcial + ".cshtml");
+                    incluidas.Add(parcial);
+                    agrego = true;
+                }
+            }
+        } while (agrego);
         return html;
     }
 
