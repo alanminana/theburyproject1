@@ -32,7 +32,7 @@ const CAMPOS = `
 <p><strong data-cxp-total></strong> <span data-cxp-diferencia></span></p>
 <button type="submit" id="go" data-cxp-submit>Registrar</button>`;
 
-async function montar(page, cuerpo, scripts = ['shared-ui.js', 'cuenta-por-pagar-imputacion.js', 'cuenta-por-pagar-errores.js']) {
+async function montar(page, cuerpo, scripts = ['shared-ui.js', 'cuenta-por-pagar-imputacion.js', 'erp-errores.js']) {
     const envios = [];
     const errores = [];
     page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
@@ -172,15 +172,16 @@ test('al volver con importes cargados, «Pagar el saldo» se marca sola en las f
 });
 
 test('sin ninguna factura elegida no envía: el resumen de errores lo dice y lleva al primer importe', async ({ page }) => {
-    const { envios, errores } = await montar(page, `<form id="f" method="post" action="/CuentaPorPagar/x" data-prevent-double-submit data-cxp-errores${conPago([['300.00', ''], ['500.00', '']]).slice('<form'.length).replace('</form>', '')}
+    const { envios, errores } = await montar(page, `<form id="f" method="post" action="/CuentaPorPagar/x" data-prevent-double-submit data-erp-errores${conPago([['300.00', ''], ['500.00', '']]).slice('<form'.length).replace('</form>', '')}
 <label for="Fecha">Fecha del pago</label><input id="Fecha" name="Fecha" type="date" required>
 <label for="Origen">Origen de los fondos</label><select id="Origen" name="OrigenFondosId" required><option value="">Elegí…</option><option value="1">Banco</option></select>
 <button type="submit" id="go">Registrar pago</button></form>`);
     await page.locator('#go').click();
-    const resumen = page.locator('[data-cxp-resumen-errores]');
+    const resumen = page.locator('[data-erp-resumen-errores]');
     await expect(resumen).toBeVisible();
+    // Recibe el foco y por eso no es role="alert": se leería dos veces (P-47).
     await expect(resumen).toBeFocused();
-    await expect(resumen).toHaveAttribute('role', 'alert');
+    await expect(resumen).not.toHaveAttribute('role', /./);
     await expect(resumen.locator('li')).toHaveText([
         'Elegí al menos una factura y cuánto le pagás.', 'Fecha del pago: completalo.', 'Origen de los fondos: elegí una opción.']);
     await expect(page.locator('#Fecha')).toHaveAttribute('aria-invalid', 'true');
@@ -231,6 +232,73 @@ test('nuevo comprobante (D9): el total es neto + IVA, a la vista y en el campo o
     await asentar(page);
     expect(envios).toEqual([]);
     expect(errores).toEqual([]);
+});
+
+// P-17: «18.150» es ambiguo (FIN-S-017: no se envía) y el navegador lo lee como 18,15. Mientras quede así, ningún total muestra
+// ese número falso: «—». Con la regla de montos real (input-rules.js) y tecleado como lo haría la persona.
+test.describe('P-17: un importe ambiguo no da un total falso', () => {
+    test.use({ locale: 'es-AR' });
+    const CON_REGLAS = ['shared-ui.js', 'input-rules.js', 'cuenta-por-pagar-imputacion.js', 'erp-errores.js'];
+    const sinNbsp = async (loc) => (await loc.textContent())?.replace(/\u00a0/g, ' ');
+    const teclear = async (page, selector, texto) => {
+        await page.locator(selector).fill('');
+        await page.locator(selector).click();
+        await page.keyboard.type(texto);
+    };
+
+    test('pago: «18.150» deja el total en «—» y sin monto; al corregirlo, el total vuelve', async ({ page }) => {
+        const { envios, errores } = await montar(page, conPago([['50000.00', ''], ['300.00', '']]), CON_REGLAS);
+        const total = page.locator('[data-cxp-total]');
+        const estado = page.getByRole('status');
+
+        await page.getByLabel('Pagar el saldo de F1').check();
+        expect(await sinNbsp(total)).toBe('$ 300,00');
+        await teclear(page, '#f0', '18.150');
+        expect(await sinNbsp(total)).toBe('—');
+        await expect(page.locator('#monto')).toHaveValue('');
+        await expect(estado).toContainText('Hay un importe que no se entiende: corregilo para ver el total.');
+        await page.keyboard.press('Tab'); // al salir sigue sin corregir
+        expect(await sinNbsp(total)).toBe('—');
+        await expect(page.locator('#c0')).not.toBeChecked();
+
+        await teclear(page, '#f0', '18150');
+        expect(await sinNbsp(total)).toBe('$ 18.450,00');
+        await expect(page.locator('#monto')).toHaveValue('18450.00');
+        await expect(estado).toContainText('Pagás 2 facturas.');
+        await asentar(page);
+        expect(envios).toEqual([]);
+        expect(errores).toEqual([]);
+    });
+
+    test('nota de crédito: con un importe ambiguo no dice cuánto queda sin aplicar', async ({ page }) => {
+        const { errores } = await montar(page, `<form data-cxp-imputacion><input type="number" step="0.01" id="fila" name="imputaciones[0].Monto" data-cxp-imputar>
+<p data-cxp-limite="20000.00" role="status"><strong data-cxp-total></strong> <span data-cxp-diferencia></span></p></form>`, CON_REGLAS);
+        await teclear(page, '#fila', '1.500');
+        expect(await sinNbsp(page.locator('[data-cxp-total]'))).toBe('—');
+        await expect(page.locator('[data-cxp-diferencia]')).toHaveText('Hay un importe que no se entiende: corregilo para ver el total.');
+        await teclear(page, '#fila', '1500');
+        await expect(page.locator('[data-cxp-diferencia]')).toContainText('18.500,00 de la nota de crédito.');
+        expect(errores).toEqual([]);
+    });
+
+    test('nuevo comprobante: «121.000» de neto deja el total en «—» y el campo oculto vacío', async ({ page }) => {
+        const { errores } = await montar(page, `<form data-cxp-comprobante>
+<label for="ImporteNeto">Neto</label><input id="ImporteNeto" name="ImporteNeto" type="number" step="0.01" data-cxp-neto>
+<label for="ImporteIva">IVA</label><input id="ImporteIva" name="ImporteIva" type="number" step="0.01" data-cxp-iva>
+<input type="hidden" id="ImporteTotal" data-cxp-total-comprobante><p><strong data-cxp-total-comprobante-texto></strong></p></form>`,
+        ['shared-ui.js', 'input-rules.js', 'cuenta-por-pagar-comprobante.js']);
+        const texto = page.locator('[data-cxp-total-comprobante-texto]');
+        await teclear(page, '#ImporteIva', '25410');
+        await teclear(page, '#ImporteNeto', '121.000');
+        expect(await sinNbsp(texto)).toBe('—');
+        await expect(page.locator('#ImporteTotal')).toHaveValue('');
+        await page.keyboard.press('Tab');
+        expect(await sinNbsp(texto)).toBe('—');
+        await teclear(page, '#ImporteNeto', '121000');
+        expect(await sinNbsp(texto)).toBe('$ 146.410,00');
+        await expect(page.locator('#ImporteTotal')).toHaveValue('146410.00');
+        expect(errores).toEqual([]);
+    });
 });
 
 test('el resumen de nota de crédito y anticipo informa lo que queda o lo que excede', async ({ page }) => {

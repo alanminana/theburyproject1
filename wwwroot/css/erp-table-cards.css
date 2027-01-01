@@ -1,8 +1,13 @@
 /* ==========================================================================
-   ERP-TABLE-CARDS-01 — tablas de listado a tarjetas en telefono (<640px)
+   ERP-TABLE-CARDS-01 — tablas de listado a tarjetas cuando no entran
    --------------------------------------------------------------------------
    Componente compartido y OPT-IN: solo actua sobre <table data-erp-cards>.
-   Por encima de 640px la tabla sigue siendo tabla (con su scroll horizontal).
+   Las dibuja como tarjetas mientras la tabla lleva data-erp-tarjetas, que pone
+   erp-table-cards.js: siempre en telefono (<640px) y, en una pantalla mas ancha,
+   cuando la tabla no entra en su lugar y ese lugar mide menos de 720px (zoom de
+   200 %, tablet, una columna angosta). Una tabla ancha de escritorio con scroll
+   horizontal a proposito sigue siendo tabla. :where() mantiene la especificidad
+   de antes: las reglas de cada modulo para el telefono siguen ganando igual.
 
    El contenido lo describe cada <th> con data-card (lo copia erp-table-cards.js
    a cada <td> de su columna, junto con data-label):
@@ -19,191 +24,190 @@
    perder esas funciones en telefono.
    ========================================================================== */
 
-@media (max-width: 639.98px) {
-    table[data-erp-cards] {
-        display: block;
-        width: 100%;
-        min-width: 0 !important; /* anula el min-width inline de data-oc-scroll-table */
-        border-collapse: separate;
-    }
 
-    table[data-erp-cards] > tfoot {
-        margin-top: 0.75rem;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) {
+    display: block;
+    width: 100%;
+    min-width: 0 !important; /* anula el min-width inline de data-oc-scroll-table */
+    border-collapse: separate;
+}
 
-    /* Con tarjetas el scroll pasa a ser el de la pagina: se anulan el scroll propio del wrapper y su alto maximo. */
-    [data-oc-scroll-region]:has(> table[data-erp-cards]) {
-        max-height: none !important;
-        overflow: visible !important;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > tfoot {
+    margin-top: 0.75rem;
+}
 
-    /* Franja de controles del thead ---------------------------------------- */
-    table[data-erp-cards] > thead {
-        display: block;
-    }
+/* Con tarjetas el scroll pasa a ser el de la pagina: se anulan el scroll propio del wrapper y su alto maximo. */
+[data-oc-scroll-region]:has(> table[data-erp-cards][data-erp-tarjetas]) {
+    max-height: none !important;
+    overflow: visible !important;
+}
 
-    table[data-erp-cards] > thead > tr {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: center;
-        gap: 0.35rem 0.9rem;
-        padding: 0 0.25rem 0.75rem;
-        border: 0;
-        background: transparent;
-    }
+/* Franja de controles del thead ---------------------------------------- */
+table[data-erp-cards]:where([data-erp-tarjetas]) > thead {
+    display: block;
+}
 
-    table[data-erp-cards] > thead th {
-        display: none;
-        width: auto !important;
-        min-width: 0 !important;
-        padding: 0;
-        border: 0;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > thead > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.9rem;
+    padding: 0 0.25rem 0.75rem;
+    border: 0;
+    background: transparent;
+}
 
-    table[data-erp-cards] > thead th:has(button, input, a) {
-        display: block;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > thead th {
+    display: none;
+    width: auto !important;
+    min-width: 0 !important;
+    padding: 0;
+    border: 0;
+}
 
-    table[data-erp-cards] > thead th button {
-        min-height: 2.5rem;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > thead th:has(button, input, a) {
+    display: block;
+}
 
-    /* El "seleccionar todos" suele llevar la etiqueta solo para lectores de pantalla:
-       en la franja se muestra el texto para que el checkbox no quede huerfano. */
-    table[data-erp-cards] > thead th:has(input[type="checkbox"]) {
-        display: flex;
-        align-items: center;
-        gap: 0.5rem;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > thead th button {
+    min-height: 2.5rem;
+}
 
-    table[data-erp-cards] > thead th:has(input[type="checkbox"])::after {
-        content: "Seleccionar todos";
-        color: var(--erp-text-muted, var(--pal-neutral-400));
-        font-size: var(--erp-fs-etiqueta);
-        font-weight: 600;
-        letter-spacing: 0;
-        text-transform: none;
-    }
+/* El "seleccionar todos" suele llevar la etiqueta solo para lectores de pantalla:
+   en la franja se muestra el texto para que el checkbox no quede huerfano. */
+table[data-erp-cards]:where([data-erp-tarjetas]) > thead th:has(input[type="checkbox"]) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
 
-    table[data-erp-cards] > thead:has(button[data-sort]) > tr::before {
-        content: "Ordenar por";
-        color: var(--erp-text-faint, var(--pal-neutral-500));
-        font-size: var(--erp-fs-etiqueta);
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        text-transform: uppercase;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > thead th:has(input[type="checkbox"])::after {
+    content: "Seleccionar todos";
+    color: var(--erp-text-muted, var(--pal-neutral-400));
+    font-size: var(--erp-fs-etiqueta);
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+}
 
-    /* Tarjetas ------------------------------------------------------------- */
-    table[data-erp-cards] > :is(tbody, tfoot) {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-        border: 0;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > thead:has(button[data-sort]) > tr::before {
+    content: "Ordenar por";
+    color: var(--erp-text-faint, var(--pal-neutral-500));
+    font-size: var(--erp-fs-etiqueta);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
 
-    table[data-erp-cards] > :is(tbody, tfoot) > tr {
-        position: relative;
-        display: flex;
-        flex-wrap: wrap;
-        padding: 0.4rem 0;
-        background: var(--erp-surface, var(--pal-neutral-900));
-        border: 1px solid var(--erp-border, color-mix(in srgb, var(--pal-white) 7%, transparent));
-        border-radius: 0.9rem;
-    }
+/* Tarjetas ------------------------------------------------------------- */
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    border: 0;
+}
 
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td {
-        display: block;
-        flex: 1 1 100%;
-        width: auto !important; /* gana a anchos por columna con selector de id (p. ej. #tab-productos .erp-table td:nth-child(n)) */
-        min-width: 0;
-        max-width: none;
-        padding: 0.4rem 1rem;
-        border: 0;
-        text-align: left !important; /* columnas numericas (.num, text-right) tambien se leen a la izquierda en la tarjeta */
-        white-space: normal;
-        overflow-wrap: anywhere;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    padding: 0.4rem 0;
+    background: var(--erp-surface, var(--pal-neutral-900));
+    border: 1px solid var(--erp-border, color-mix(in srgb, var(--pal-white) 7%, transparent));
+    border-radius: 0.9rem;
+}
 
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-label]::before {
-        content: attr(data-label);
-        display: block;
-        margin-bottom: 0.15rem;
-        color: var(--erp-text-faint, var(--pal-neutral-500));
-        font-size: var(--erp-fs-etiqueta);
-        font-weight: 700;
-        letter-spacing: 0.05em;
-        line-height: 1.3;
-        text-transform: uppercase;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td {
+    display: block;
+    flex: 1 1 100%;
+    width: auto !important; /* gana a anchos por columna con selector de id (p. ej. #tab-productos .erp-table td:nth-child(n)) */
+    min-width: 0;
+    max-width: none;
+    padding: 0.4rem 1rem;
+    border: 0;
+    text-align: left !important; /* columnas numericas (.num, text-right) tambien se leen a la izquierda en la tarjeta */
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
 
-    /* Roles de columna ----------------------------------------------------- */
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-card="half"] {
-        flex: 1 1 50%;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.15rem;
+    color: var(--erp-text-faint, var(--pal-neutral-500));
+    font-size: var(--erp-fs-etiqueta);
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    line-height: 1.3;
+    text-transform: uppercase;
+}
 
-    /* Tres por renglon: solo para cantidades cortas (entrada/salida/saldo); los importes van en "half". */
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-card="third"] {
-        flex: 1 1 33%;
-        padding-right: 0.25rem;
-    }
+/* Roles de columna ----------------------------------------------------- */
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td[data-card="half"] {
+    flex: 1 1 50%;
+}
 
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-card="title"] {
-        order: -1;
-        padding-top: 0.75rem;
-        padding-right: 3rem; /* reserva el lugar del checkbox de seleccion */
-    }
+/* Tres por renglon: solo para cantidades cortas (entrada/salida/saldo); los importes van en "half". */
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td[data-card="third"] {
+    flex: 1 1 33%;
+    padding-right: 0.25rem;
+}
 
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-card="select"] {
-        position: absolute;
-        top: 0.35rem;
-        right: 0.35rem;
-        flex: none;
-        padding: 0.5rem;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td[data-card="title"] {
+    order: -1;
+    padding-top: 0.75rem;
+    padding-right: 3rem; /* reserva el lugar del checkbox de seleccion */
+}
 
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-card="select"] input[type="checkbox"] {
-        width: 1.35rem;
-        height: 1.35rem;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td[data-card="select"] {
+    position: absolute;
+    top: 0.35rem;
+    right: 0.35rem;
+    flex: none;
+    padding: 0.5rem;
+}
 
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-card="actions"] {
-        display: flex;
-        align-items: center;
-        justify-content: flex-end;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        margin-top: 0.35rem;
-        padding-top: 0.7rem;
-        border-top: 1px solid var(--erp-border, color-mix(in srgb, var(--pal-white) 7%, transparent));
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td[data-card="select"] input[type="checkbox"] {
+    width: 1.35rem;
+    height: 1.35rem;
+}
 
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-card="actions"] > div {
-        flex-wrap: wrap;
-        justify-content: flex-end;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td[data-card="actions"] {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.35rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--erp-border, color-mix(in srgb, var(--pal-white) 7%, transparent));
+}
 
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-card="actions"] :is(a, button) {
-        min-width: 2.5rem;
-        min-height: 2.5rem;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td[data-card="actions"] > div {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
 
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-card="hide"],
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td[data-card="empty"] {
-        display: none;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td[data-card="actions"] :is(a, button) {
+    min-width: 2.5rem;
+    min-height: 2.5rem;
+}
 
-    /* Filas de una sola celda (estado vacio, "cargando", detalle expandido) */
-    table[data-erp-cards] > :is(tbody, tfoot) > tr[data-card-full] > td {
-        flex: 1 1 100%;
-    }
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td[data-card="hide"],
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td[data-card="empty"] {
+    display: none;
+}
 
-    /* Los utilitarios de Tailwind (.hidden) viven en @layer y pierden contra
-       el display de arriba: se restauran para filtros que ocultan filas. */
-    table[data-erp-cards] > :is(tbody, tfoot) > tr[hidden],
-    table[data-erp-cards] > :is(tbody, tfoot) > tr.hidden,
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td[hidden],
-    table[data-erp-cards] > :is(tbody, tfoot) > tr > td.hidden {
-        display: none !important;
-    }
+/* Filas de una sola celda (estado vacio, "cargando", detalle expandido) */
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr[data-card-full] > td {
+    flex: 1 1 100%;
+}
+
+/* Los utilitarios de Tailwind (.hidden) viven en @layer y pierden contra
+   el display de arriba: se restauran para filtros que ocultan filas. */
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr[hidden],
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr.hidden,
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td[hidden],
+table[data-erp-cards]:where([data-erp-tarjetas]) > :is(tbody, tfoot) > tr > td.hidden {
+    display: none !important;
 }

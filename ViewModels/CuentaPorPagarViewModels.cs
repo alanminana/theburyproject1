@@ -1,3 +1,6 @@
+using System.Globalization;
+using TheBuryProject.Helpers;
+using TheBuryProject.Services;
 using TheBuryProject.Services.Models;
 
 namespace TheBuryProject.ViewModels
@@ -29,6 +32,8 @@ namespace TheBuryProject.ViewModels
         public List<ChequeOpcion> Cheques { get; set; } = new();
         /// <summary>Orígenes de fondos activos (Tesorería administrativa).</summary>
         public List<OrigenFondosItem> Origenes { get; set; } = new();
+        /// <summary>B-1: pago o anticipo a este proveedor registrado hace poco; null si no hay.</summary>
+        public AvisoOperacionRecienteViewModel? Reciente { get; set; }
     }
 
     public class AnticipoFormViewModel
@@ -38,6 +43,8 @@ namespace TheBuryProject.ViewModels
         public ProveedorOpcion? Proveedor { get; set; }
         public List<ChequeOpcion> Cheques { get; set; } = new();
         public List<OrigenFondosItem> Origenes { get; set; } = new();
+        /// <summary>B-1: pago o anticipo a este proveedor registrado hace poco; null si no hay.</summary>
+        public AvisoOperacionRecienteViewModel? Reciente { get; set; }
     }
 
     public class AplicarAnticipoViewModel
@@ -46,6 +53,8 @@ namespace TheBuryProject.ViewModels
         public List<ComprobanteProveedorItem> Pendientes { get; set; } = new();
         public List<ImputacionRequest> Imputaciones { get; set; } = new();
         public string ClaveIdempotencia { get; set; } = string.Empty;
+        /// <summary>B-1: aplicación de este anticipo registrada hace poco; null si no hay.</summary>
+        public AvisoOperacionRecienteViewModel? Reciente { get; set; }
     }
 
     public class TesoreriaIndexViewModel
@@ -68,6 +77,8 @@ namespace TheBuryProject.ViewModels
         public List<ComprobanteProveedorItem> Pendientes { get; set; } = new();
         public List<ImputacionRequest> Imputaciones { get; set; } = new();
         public string ClaveIdempotencia { get; set; } = string.Empty;
+        /// <summary>B-1: aplicación de esta nota de crédito registrada hace poco; null si no hay.</summary>
+        public AvisoOperacionRecienteViewModel? Reciente { get; set; }
     }
 
     public class EstadoCuentaViewModel
@@ -121,5 +132,92 @@ namespace TheBuryProject.ViewModels
         public string Titulo { get; init; } = string.Empty;
         public string Ayuda { get; init; } = string.Empty;
         public bool EsPago => Limite is null;
+    }
+
+    /// <summary>
+    /// B-12 (P-54): tope de los importes de Cuentas por pagar en el navegador. Es el mismo que acepta el servidor
+    /// (<see cref="CuentaPorPagarService.ImporteMaximo"/>), no el general de <c>input-rules.js</c>; cada importe lo lleva en
+    /// <c>data-monto-max</c>.
+    /// </summary>
+    public static class CuentaPorPagarImportesUi
+    {
+        public static string Maximo { get; } = CuentaPorPagarService.ImporteMaximo.ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// B-1 (P-40): aviso al abrir un formulario de dinero cuando hace poco se registró lo mismo («Hace 3 minutos registraste un
+    /// pago de $ 1.000,00 a este proveedor (ver el pago). Si es otro pago, seguí.»). No bloquea: informa y lleva a lo registrado
+    /// (<see cref="Accion"/> e <see cref="Id"/>). Si lo registró otra persona, la nombra. Solo presentación.
+    /// </summary>
+    public sealed class AvisoOperacionRecienteViewModel
+    {
+        /// <summary>La frase hasta el enlace, sin punto final.</summary>
+        public string Texto { get; init; } = string.Empty;
+        /// <summary>Texto del enlace a lo registrado.</summary>
+        public string Enlace { get; init; } = string.Empty;
+        /// <summary>Acción de este controller que muestra lo registrado: <c>Pago</c>, <c>Anticipo</c> o <c>Detalle</c>.</summary>
+        public string Accion { get; init; } = string.Empty;
+        public int Id { get; init; }
+        /// <summary>«Si es otro pago, seguí.», según lo que se está por registrar.</summary>
+        public string Cierre { get; init; } = string.Empty;
+
+        public static AvisoOperacionRecienteViewModel? AlPagar(OperacionRecienteCxp? operacion, string? usuarioActual) =>
+            De(operacion, usuarioActual, "Si es otro pago, seguí.");
+
+        public static AvisoOperacionRecienteViewModel? AlAnticipar(OperacionRecienteCxp? operacion, string? usuarioActual) =>
+            De(operacion, usuarioActual, "Si es otro anticipo, seguí.");
+
+        public static AvisoOperacionRecienteViewModel? AlAplicar(OperacionRecienteCxp? operacion, string? usuarioActual) =>
+            De(operacion, usuarioActual, "Si es otra aplicación, seguí.");
+
+        private static AvisoOperacionRecienteViewModel? De(OperacionRecienteCxp? operacion, string? usuarioActual, string cierre)
+        {
+            if (operacion is null)
+                return null;
+
+            var hace = operacion.Minutos switch
+            {
+                0 => "Hace menos de un minuto",
+                1 => "Hace 1 minuto",
+                var n => $"Hace {n} minutos"
+            };
+            var monto = CuentaPorPagarUiHelper.Moneda(operacion.Monto);
+            var autor = string.IsNullOrWhiteSpace(operacion.CreadoPor) ? null : operacion.CreadoPor;
+            var propia = autor is not null && string.Equals(autor, usuarioActual, StringComparison.OrdinalIgnoreCase);
+            string Quien(string yo, string otro, string impersonal) => propia ? yo : autor is null ? impersonal : autor + " " + otro;
+
+            return operacion.Tipo switch
+            {
+                TipoOperacionRecienteCxp.Pago => new()
+                {
+                    Texto = $"{hace} {Quien("registraste", "registró", "se registró")} un pago de {monto} a este proveedor",
+                    Enlace = "ver el pago", Accion = "Pago", Id = operacion.Id, Cierre = cierre
+                },
+                TipoOperacionRecienteCxp.Anticipo => new()
+                {
+                    Texto = $"{hace} {Quien("registraste", "registró", "se registró")} un anticipo de {monto} a este proveedor",
+                    Enlace = "ver el anticipo", Accion = "Anticipo", Id = operacion.Id, Cierre = cierre
+                },
+                TipoOperacionRecienteCxp.AplicacionAnticipo => new()
+                {
+                    Texto = $"{hace} {Quien("aplicaste", "aplicó", "se aplicaron")} {monto} de este anticipo {AQue(operacion.Comprobantes)}",
+                    Enlace = "ver lo aplicado", Accion = "Anticipo", Id = operacion.Id, Cierre = cierre
+                },
+                _ => new()
+                {
+                    Texto = $"{hace} {Quien("aplicaste", "aplicó", "se aplicaron")} {monto} de esta nota de crédito {AQue(operacion.Comprobantes)}",
+                    Enlace = "ver lo aplicado", Accion = "Detalle", Id = operacion.Id, Cierre = cierre
+                }
+            };
+        }
+
+        /// <summary>«a la factura A-1», «a las facturas A-1 y A-2»; con más de tres, solo cuántas.</summary>
+        private static string AQue(IReadOnlyList<string> comprobantes) => comprobantes.Count switch
+        {
+            0 => "a facturas",
+            1 => "a la factura " + comprobantes[0],
+            > 3 => $"a {comprobantes.Count} facturas",
+            _ => "a las facturas " + string.Join(", ", comprobantes.Take(comprobantes.Count - 1)) + " y " + comprobantes[^1]
+        };
     }
 }

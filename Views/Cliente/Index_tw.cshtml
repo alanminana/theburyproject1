@@ -72,7 +72,7 @@
             <h2 id="cliente-list-title" class="sr-only">Listado de clientes</h2>
             @if (barra is not null)
             {
-                <div class="modulo-cabeza clientes-cabeza">
+                <div class="modulo-cabeza erp-listado__cabeza">
                     <partial name="_ModuloTabsNav" model="barra" />
                 </div>
             }
@@ -96,12 +96,12 @@
             @* Las pestañas del módulo, solas: «Nuevo cliente» va con la búsqueda (no compite con la pestaña activa). *@
             @if (barra is not null)
             {
-                <div class="modulo-cabeza clientes-cabeza">
+                <div class="modulo-cabeza erp-listado__cabeza">
                     <partial name="_ModuloTabsNav" model="barra" />
                 </div>
             }
 
-            <div class="erp-listado__barra clientes-barra">
+            <div class="erp-listado__barra erp-listado__barra--busqueda">
                 @* Búsqueda en vivo (erp-listado.js): pide solo la región de resultados con ?parcial=true. El orden viaja oculto;
                    activos o inactivos, el tipo de documento y la cantidad por página, en «Más filtros». Cambiar algo vuelve a la
                    página 1. Las herramientas del listado van en el encabezado de la última columna (_ClientesResultados). *@

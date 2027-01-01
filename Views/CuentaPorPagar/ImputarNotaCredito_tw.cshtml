@@ -49,7 +49,16 @@
     }
     else
     {
-        <form asp-action="ImputarNotaCredito" asp-route-id="@nc.Id" method="post" data-prevent-double-submit data-cxp-imputacion data-cxp-errores aria-label="Aplicación de nota de crédito" class="grid gap-4">
+        if (Model.Reciente is { } reciente)
+        {
+            @* B-1 (P-40): hace poco se aplicó parte de esta nota de crédito. Solo avisa y lleva a lo aplicado: no bloquea. *@
+            <div id="cxp-reciente" class="alert-erp alert-erp-warning" role="status" data-cxp-reciente>
+                <span class="material-symbols-outlined" aria-hidden="true">history</span>
+                <p>@reciente.Texto (<a asp-action="@reciente.Accion" asp-route-id="@reciente.Id" class="erp-enlace">@reciente.Enlace</a>). @reciente.Cierre</p>
+            </div>
+        }
+        @* B-1: sin restaurar lo escrito al volver con «Atrás» (ver Pagar_tw.cshtml). *@
+        <form asp-action="ImputarNotaCredito" asp-route-id="@nc.Id" method="post" autocomplete="off" data-prevent-double-submit data-cxp-imputacion data-erp-errores aria-label="Aplicación de nota de crédito" class="grid gap-4">
             <input type="hidden" name="claveIdempotencia" value="@Model.ClaveIdempotencia" />
 
             <partial name="_CxpImputacion" model='new ImputacionTablaViewModel
@@ -82,7 +91,12 @@
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />
 
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/cuentaporpagar.css" asp-append-version="true" />
+}
+
 @section Scripts {
     <script src="~/js/cuenta-por-pagar-imputacion.js" asp-append-version="true"></script>
-    <script src="~/js/cuenta-por-pagar-errores.js" asp-append-version="true"></script>
+    <script src="~/js/erp-errores.js" asp-append-version="true"></script>
 }

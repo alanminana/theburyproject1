@@ -53,9 +53,11 @@
         const ui = window.TheBury;
         const message = (discard && discard.message) || MSG_DISCARD;
         if (typeof ui.confirmAction === 'function') {
+            // Por defecto los botones dicen qué pasa: «Salir sin guardar» o «Seguir editando» (no «Confirmar» y «Cancelar»,
+            // que no dicen qué se confirma ni qué se cancela). Un llamador con sus propios textos los conserva.
             const options = discard && (discard.title || discard.confirmLabel)
-                ? { title: discard.title, confirmLabel: discard.confirmLabel }
-                : undefined;
+                ? { title: discard.title, confirmLabel: discard.confirmLabel, cancelLabel: discard.cancelLabel }
+                : { title: '¿Salir sin guardar?', confirmLabel: 'Salir sin guardar', cancelLabel: 'Seguir editando' };
             ui.confirmAction(message, onConfirm, options);
             return;
         }

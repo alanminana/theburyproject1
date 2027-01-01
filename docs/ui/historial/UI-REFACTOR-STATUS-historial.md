@@ -5616,3 +5616,144 @@ en `docs/ux-ui/modulos/configuracion/validacion.md`.
   un alta vacía.
 - **Regla reusable:** ninguna nueva para STANDARD.
 - **Pendientes:** la aceptación del propietario, un lector de pantalla real y el Bloque B (PR-3).
+
+## Proveedores / Rediseño integral — tandas 0 y 1 (2026-12-31)
+
+Reevaluación integral del menú Proveedores (Proveedores, Órdenes de compra, Cuentas por pagar y Tesorería) con `docs/ux-ui/METODOLOGIA.MD` §1.4. Análisis y plan en `docs/ux-ui/modulos/proveedores/` (79 interfaces, 54 problemas en 11 causas raíz). El propietario aprobó el plan y A-1 a A-5 el 2026-12-31. Rama `task/ux-proveedores`, desde `main` 2fddc6c3. Las tandas 0 y 1 viajan en una sola PR.
+
+**Tanda 0: piezas de todo el ERP.**
+
+- **Tablas a tarjetas por el lugar (P-37).**
+  - En el teléfono, siempre. Más ancho, cuando la tabla no entra en un lugar de menos de 720 px (zoom de 200 %, tableta).
+  - `erp-table-cards.js` mide el lugar y la tabla misma.
+  - Los listados atan su tarjeta propia a `[data-erp-tarjetas]` con `:where()`: es la misma con zoom que en el teléfono.
+- **Barra de acción fija (P-11).**
+  - `#main-content` reserva su alto medido (`--erp-barra-alto`). Si la barra aparece junto con el foco, al medirla se trae el campo por encima.
+  - Con cancelar y la acción, los dos botones van en un renglón si entran. Pagar a 390 pasó de 213 a 161 px.
+- **Confirmación compartida (P-36).** Es el diálogo canónico: 16 px, botones de 44 y el rojo lleno a 7:1 (`--pal-peligro`, `.btn-erp-danger--lleno`).
+- **Foco, tamaños y menús (P-38, P-39).**
+  - Una sola regla de foco de 3 px, que llega también al menú lateral y al encabezado.
+  - Alto mínimo en botones y campos, y 44 px con puntero grueso, incluida la barra de herramientas del listado.
+  - El menú «Más» se cierra al salir con Tab; el filtro elegido lleva ✓.
+- **Anuncios y resumen de errores (P-48, P-47).**
+  - El conteo de la búsqueda en vivo lo anuncia una región de estado.
+  - Nuevo resumen de errores común: `Shared/_ErroresFormulario` y `erp-errores.js`, que reemplaza a `cuenta-por-pagar-errores.js`. Lo usan Cuentas por pagar, Tesorería y el alta y la edición de la orden.
+- **Tope de importes (Clientes B-19, Proveedores B-12).** «El importe máximo es $ …», con el tope del servidor en Cuentas por pagar.
+- **Salir y página sin permiso (P-31, P-34).** Al salir de un formulario con cambios: «Salir sin guardar» / «Seguir editando». La página sin permiso, en castellano claro.
+- **La página ya no se corre.** `#main-content` es `position: relative`: un `.sr-only` agrandaba el documento y, al seguir un enlace, se iba el encabezado. Además, `#main-content :target` deja 5 rem de aire arriba.
+
+**Tanda 1: lo que hoy causa errores, sin cambiar reglas.**
+
+- **Un pago, una vez (B-1, P-40).** En Registrar pago, Registrar anticipo, Aplicar anticipo y Aplicar nota de crédito:
+  - `autocomplete="off"`;
+  - aviso, sin bloquear, de lo registrado en los últimos 15 minutos, con «ver el pago» o «ver el anticipo».
+- **Totales (P-17).** Con un importe ambiguo, el total muestra «—» y no un número falso.
+- **Orden de compra.**
+  - Recepción: las cantidades ya no se corrigen solas, y Esc pregunta antes de cerrar (P-15).
+  - Producto repetido: suma la cantidad sin pisar el precio (P-16).
+  - Fecha de emisión con los límites del servidor (P-18). Aviso cuando el descuento supera el subtotal (P-19).
+  - Salir con productos cargados pregunta (P-05).
+  - «Recibida en parte (N de M)» (P-29). Las advertencias quedan hasta cerrarlas (Catálogo A-2).
+- **Proveedor inactivo (S-01, P-26, P-30).**
+  - `ProveedorController.CambiarActividad`: un POST propio que cambia solo el estado, con su versión.
+  - En la ficha: «Desactivar proveedor» en «Más», con confirmación; «Reactivar» como principal del inactivo; sin «Nueva orden» para un inactivo.
+- **Ayuda adaptada.** Guías de la orden, la recepción, el pago y los anticipos. Recorrido de Desactivar por la ficha y un recorrido nuevo, «Reactivar un proveedor».
+
+**Validación.** Instancia propia en :5371, con una copia de la base sintética con datos; :5370 queda como el «antes».
+
+- **Pruebas versionadas:**
+  - harness `e2e-js` completo: 658 pruebas y gate en verde;
+  - .NET focalizado: Cuentas por pagar, Tesorería, Órdenes, Proveedor, Arquitectura, contratos, Ayuda y mutantes;
+  - E2E `cuentas-por-pagar-atras-reenviar` y `cuentas-por-pagar-flujo`: 9 de 9;
+  - los 31 recorridos de ayuda del módulo, a 1366 y a 390.
+- **QA visual con tres agentes**, de Proveedores y órdenes, de Cuentas por pagar y Tesorería, y de las piezas compartidas en otros módulos:
+  - anchos de 390 a 1920 y zoom de 150 y 200 %;
+  - axe sin violaciones; consola y CSP sin errores.
+- **Hallazgos medios corregidos y comprobados en la aplicación:**
+  - la página que se corría al seguir un enlace;
+  - la tarjeta genérica con zoom en el listado de Cuentas por pagar;
+  - el campo de la recepción bajo la barra;
+  - el alta sin el nombre del campo en el error;
+  - los botones de la barra de herramientas en 36 px con puntero grueso;
+  - Cotizaciones en tabla o en tarjetas según la carga.
+- **Sin cambios en el teléfono:** siete listados a 390, comparados contra :5370. Solo cambia la fila de la orden nueva que creó la QA.
+
+**Observado, bajo o de antes; queda para su tanda:**
+
+- **Foco y teclado:**
+  - Tab después del último botón de la confirmación sale del diálogo (también en `main`);
+  - el foco de 2 px en Clientes y en los encabezados ordenables de Ventas.
+- **Zoom y barras:** las barras fijas ocupan del 27 al 57 % de la vista con zoom de 200 %.
+- **Cortes a 390:**
+  - a 360, Pagar y Anticipar todavía van en dos renglones;
+  - las pestañas de Clientes y la pestaña «Cuenta corriente» del proveedor;
+  - el chip «Recibida en parte (1 de 10)» se parte;
+  - «Más» se corta a 1366 en Cuentas por pagar.
+- **Textos y mensajes:**
+  - el aviso de la fecha dice «y hoy», pero el servidor acepta mañana en UTC (regla de validación, sin cambios);
+  - los textos del servidor ante datos mal escritos;
+  - «Anular pago» todavía sin el resumen común;
+  - «Volver atrás» sin página anterior sale del ERP.
+
+**Pendiente.**
+
+- Las tandas 2 a 7 y la purga del plan. `erp-detalle` pasa a la tanda 5.
+- Del resumen común quedan `.prov-summary` y `.prod-form__resumen` para la purga.
+- La barra en Venta Create, Confirmación y Devolución: la caja del administrador estaba cerrada.
+- El panel de Cliente con cambios y la confirmación de cerrar caja.
+- Un lector de pantalla real y la aceptación del propietario.
+
+## Proveedores / Tablas con el formato de Clientes (2026-12-31)
+
+Pedido del propietario: «basate en la tabla clientes, que siga el mismo formato; mirá todas las tablas que hay en los distintos paths». En la misma rama `task/ux-proveedores`, después de las tandas 0 y 1. Regla nueva en STANDARD §6 («Formato de tabla: el del listado de Clientes») y piezas promovidas en el catálogo («Listado con búsqueda en vivo»).
+
+**Piezas compartidas** (de `clientes-listado.css` a `erp-listado.css`, sin cambio visual en Clientes):
+- `erp-listado__cabeza`, `__barra--busqueda`, `__conteo`, `__quitar`, `__orden` y `__nombre`;
+- los botones de la fila alineados y separados (antes solo en Clientes; en Ventas, Cotizaciones y Devoluciones hay un solo botón por fila y no se mueve);
+- `.erp-seccion > .erp-listado__region`: la tabla de una ficha, un detalle o un informe, de borde a borde en su sección (`--erp-seccion-pad` en `erp-legible.css`).
+
+**Por pantalla** (16 tablas; dos ejecutores en paralelo para Órdenes y para Cuentas por pagar con Tesorería, integrados y revisados):
+- **Proveedores:**
+  - pestañas en la tarjeta;
+  - búsqueda en un renglón con «Más filtros» (el estado) y «Nuevo proveedor»;
+  - conteo siempre a la vista con el filtro que se quita;
+  - el encabezado «Proveedor» que ordena: reemplaza a «Ordenar», y el orden por CUIT queda solo por dirección;
+  - sin la columna Estado: la marca «Inactivo» va junto al nombre;
+  - «Ver», «Editar» y «Más»;
+  - herramientas en el encabezado de la última columna;
+  - en la ficha, la tabla de productos de borde a borde, con la tarjeta del teléfono.
+- **Órdenes de compra:**
+  - listado con pestañas en la tarjeta, búsqueda sin «Buscar» y cada filtro con su «×»;
+  - ordenan solo los encabezados que ordena el servidor;
+  - los filtros rápidos por estado se conservan: son colas de trabajo con su cantidad;
+  - las tablas de productos de la ficha y del alta, de borde a borde, con una tarjeta por línea en el teléfono.
+- **Cuentas por pagar:**
+  - pestañas y resumen en la tarjeta;
+  - búsqueda en vivo (`_CxpResultados`, `?parcial=true`; el resumen se actualiza con lo buscado);
+  - cada filtro con su «×»; se conservan los filtros rápidos;
+  - entre 640 y 1280 px, el total va debajo del saldo y el vencimiento debajo del estado (había 140 px de scroll a 800 en `main`);
+  - las tablas del detalle, la cuenta corriente, la antigüedad, el pago, el anticipo y la imputación, con el mismo formato.
+- **Tesorería:**
+  - sus dos tablas con el mismo formato;
+  - conserva la barra del módulo, porque no tiene un listado único.
+
+**Validación:**
+- .NET focalizado: 2781 correctas y 0 con error, más 1353 después de los últimos ajustes.
+- Harness `e2e-js`: 658 de 658, con el gate.
+- `css:check`, `git diff --check` y `ayuda:lista -- --check`.
+- Los 31 recorridos del módulo, a 1366 y a 390.
+- **QA en :5371:**
+  - 14 pantallas en 5 anchos (390, 768, 1366, 1920 y zoom de 200 %);
+  - sin scroll horizontal ni celdas desbordadas;
+  - todas con `caption` y de borde a borde;
+  - axe sin violaciones; consola sin errores.
+- **Proveedores contra Clientes, a 1366 y a 768:** la misma geometría (pestañas, barra y tabla en las mismas posiciones, fila de 66 px).
+- **Otros listados contra :5370 (`main`), a 1366, 768 y 390:**
+  - los botones de Clientes, Ventas, Devoluciones y Calidad de datos, en el mismo lugar;
+  - los 3 px más de las pestañas vienen de la letra de 16 px de la tanda 0, no de esta tanda.
+
+**No validado con datos:** las tablas de aplicaciones de un anticipo y la nota de crédito del detalle (la base no tenía un anticipo aplicado a la vista de la QA). Su marcado lo cubren `CuentaPorPagarUiContractTests`.
+
+**Observado, queda para su tanda:**
+- con la letra de 16 px de la tanda 0, la pestaña «Cobranza y mora» de Clientes ocupa dos renglones a 390;
+- en Órdenes, «1 de 10 unidades recibidas» repite lo que dice la pastilla del estado.

@@ -291,6 +291,59 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        // POST: Proveedor/CambiarActividad/5 — «Desactivar» y «Reactivar» del encabezado del proveedor (_ProveedorContexto), con el
+        // mismo permiso que editar. No usa EditAjax: guarda el formulario entero y vuelve a crear los productos, marcas y categorías
+        // asociados (S-01). Vuelve a la ficha con el aviso.
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "proveedores", Accion = "update")]
+        public async Task<IActionResult> CambiarActividad(int id, bool activo, string? rowVersion)
+        {
+            var verbo = activo ? "reactivar" : "desactivar";
+            var version = LeerRowVersion(rowVersion);
+            if (!ModelState.IsValid || version == null)
+            {
+                TempData["Error"] = $"No se pudo {verbo} al proveedor: faltan datos de la ficha. Recargá la página y probá de nuevo.";
+                return RedirectToAction(nameof(Details), new { id });
+            }
+
+            try
+            {
+                var resultado = await _proveedorService.CambiarActividadAsync(id, activo, version);
+                if (resultado == null)
+                {
+                    TempData["Error"] = "No se encontró el proveedor.";
+                    return RedirectToAction(nameof(Index));
+                }
+
+                if (resultado.Cambio)
+                    TempData["Success"] = $"{(activo ? "Reactivaste" : "Desactivaste")} a {resultado.RazonSocial}.";
+                else
+                    TempData["Warning"] = $"{resultado.RazonSocial} ya estaba {(activo ? "activo" : "inactivo")}: no cambió nada.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning(ex, "No se pudo {Accion} el proveedor {Id}", verbo, id);
+                TempData["Error"] = ex.Message;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al {Accion} el proveedor {Id}", verbo, id);
+                TempData["Error"] = $"No se pudo {verbo} al proveedor. Probá de nuevo.";
+            }
+
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
+        /// <summary>La versión que viaja en el formulario (base64, como en GetEditData); null si falta o no es válida.</summary>
+        private static byte[]? LeerRowVersion(string? base64)
+        {
+            if (string.IsNullOrWhiteSpace(base64))
+                return null;
+            var bytes = new byte[base64.Length];
+            return Convert.TryFromBase64String(base64.Trim(), bytes, out var largo) && largo > 0 ? bytes[..largo] : null;
+        }
+
         // GET: Proveedor/Delete/5
         public IActionResult Delete(int? id)
         {

@@ -31,7 +31,8 @@
         }
     </td>
     <td data-col="estado">
-        <span class="@OrdenCompraUiHelper.EstadoBadgeClass(Model.Estado)">@OrdenCompraUiHelper.EstadoNombre(Model.Estado)</span>
+        @* P-29: con una parte recibida, «Recibida en parte (10 de 20)» en lugar de «En tránsito». *@
+        <span class="@OrdenCompraUiHelper.EstadoBadgeClass(Model.Estado)">@OrdenCompraUiHelper.EstadoTexto(Model.Estado, Model.TotalRecibido, Model.TotalItems)</span>
         @* Entre tableta y escritorio con la barra lateral, la columna «Entrega» se esconde y su dato pasa acá (ordencompra-module.css). *@
         <span class="oc-listado__entrega-junto">
             <span class="erp-listado__dato">@(Model.FechaEntregaEstimada is { } fechaEntrega ? $"Entrega {fechaEntrega:dd/MM/yyyy}" : "Sin fecha de entrega")</span>

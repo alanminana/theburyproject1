@@ -5,6 +5,9 @@
  * - Add / remove product rows
  * - Live totals calculation (subtotal, descuento, iva, total)
  * - Generates hidden inputs for model binding: Detalles[i].PropertyName
+ * - Nada cambia solo (rediseño de Proveedores, tanda 1): un producto repetido suma su cantidad con el precio de su línea y lo
+ *   dice (P-16); el descuento mayor que el subtotal y la fecha de emisión fuera de rango se avisan junto al campo (P-19, P-18);
+ *   salir con productos cargados pregunta antes (P-05); las advertencias quedan hasta cerrarlas (Catálogo A-2).
  */
 (() => {
     const form = document.getElementById('form-orden');
@@ -17,6 +20,9 @@
     const inpPrecio = document.getElementById('inp-precio');
     const btnAgregar = document.getElementById('btn-agregar');
     const inpDescuento = document.getElementById('inp-descuento');
+    const avisoDescuento = document.getElementById('oc-descuento-aviso');
+    const inpFechaEmision = document.getElementById('FechaEmision');
+    const errorFechaEmision = document.getElementById('FechaEmision-error');
     // Un <select>, o un campo oculto cuando el proveedor viene fijo desde su ficha (no se elige ni se filtra).
     const selectProveedor = document.getElementById('ProveedorId');
     const proveedorElegible = selectProveedor instanceof HTMLSelectElement;
@@ -59,6 +65,9 @@
 
     let productoSeleccionado = null;
     let feedbackTimer = null;
+
+    // Lo que lleva un enlace que abre otra pestaña: el ícono y, para el lector de pantalla, el aviso.
+    const PESTANA_NUEVA = '<span class="sr-only"> (se abre en otra pestaña)</span><span class="material-symbols-outlined oc-pestana-nueva" aria-hidden="true">open_in_new</span>';
 
     function readJsonData(id, fallback) {
         const node = document.getElementById(id);
@@ -236,7 +245,9 @@
                 title: 'Sin proveedores asociados',
                 sticky: true,
                 href: '/Proveedor',
-                hrefLabel: 'Ir a Proveedores'
+                hrefLabel: 'Ir a Proveedores',
+                // Se abre en otra pestaña: la orden que se está armando no se pierde (P-05).
+                pestanaNueva: true
             });
         }
     }
@@ -324,10 +335,10 @@
                     data-precio="${producto.precioCompra}"
                     data-porcentaje-iva="${producto.porcentajeIva}">
                 <span class="min-w-0">
-                    <span class="block text-sm font-bold text-slate-900 dark:text-white break-words" title="${esc(producto.nombre)}">${esc(producto.nombre)}</span>
-                    <span class="block text-xs text-slate-500 truncate">${esc(producto.codigo)}</span>
+                    <span class="oc-option__nombre" title="${esc(producto.nombre)}">${esc(producto.nombre)}</span>
+                    <span class="oc-option__dato">${esc(producto.codigo)}</span>
                 </span>
-                <span class="text-xs font-medium text-primary shrink-0">${money(producto.precioCompra)}</span>
+                <span class="oc-option__precio">${money(producto.precioCompra)}</span>
             </button>
         `).join('');
 
@@ -337,13 +348,13 @@
             const nombreProveedor = proveedor ? esc(proveedor.nombre) : 'el proveedor elegido';
             const lista = sinAsociar.slice(0, 3).map(p => esc(`${p.nombre} (${p.codigo})`)).join(', ');
             const resto = sinAsociar.length > 3 ? ` y ${sinAsociar.length - 3} más` : '';
+            // P-05: el enlace abre de verdad en otra pestaña (como dice su ícono), así la orden que se está armando no se pierde.
             aviso = `
-            <div class="px-4 py-3 text-xs text-amber-300 bg-amber-500/10 border-t border-slate-700" role="note">
-                <p class="font-semibold">${results.length ? 'Otros productos coinciden' : 'Hay productos que coinciden'}, pero no están asociados a ${nombreProveedor}:</p>
-                <p class="mt-1 text-amber-200/80">${lista}${resto}.</p>
-                <a href="/Proveedor/Details/${getProveedorIdSeleccionado()}" class="mt-2 inline-flex items-center gap-1 font-semibold text-primary no-underline hover:underline">
-                    Asociarlos desde el proveedor
-                    <span class="material-symbols-outlined text-[14px]" aria-hidden="true">open_in_new</span>
+            <div class="oc-dropdown__aviso" role="note">
+                <p class="oc-dropdown__aviso-titulo">${results.length ? 'Otros productos coinciden' : 'Hay productos que coinciden'}, pero no están asociados a ${nombreProveedor}:</p>
+                <p class="oc-dropdown__aviso-lista">${lista}${resto}.</p>
+                <a href="/Proveedor/Details/${getProveedorIdSeleccionado()}" target="_blank" rel="noopener" class="oc-dropdown__aviso-enlace" data-oc-pestana-nueva>
+                    Asociarlos desde el proveedor${PESTANA_NUEVA}
                 </a>
             </div>`;
         }
@@ -394,6 +405,9 @@
         }
 
         feedback.dataset.variant = variant;
+        // La variante también como clase canónica (alert-erp-*; el color lo sigue dando ordencompra-module.css): así
+        // TheBury.esAvisoPersistente reconoce la advertencia y el error, igual que en el resto del ERP.
+        Object.keys(icons).forEach((v) => feedback.classList.toggle(`alert-erp-${v}`, v === variant));
         feedbackTitle.textContent = title;
         feedbackMessage.textContent = message;
         feedbackIcon.textContent = icons[variant] || 'info';
@@ -403,6 +417,14 @@
             if (options?.href) {
                 feedbackLink.href = options.href;
                 feedbackLink.textContent = options.hrefLabel || 'Ver más';
+                if (options.pestanaNueva) {
+                    feedbackLink.target = '_blank';
+                    feedbackLink.rel = 'noopener';
+                    feedbackLink.insertAdjacentHTML('beforeend', PESTANA_NUEVA);
+                } else {
+                    feedbackLink.removeAttribute('target');
+                    feedbackLink.removeAttribute('rel');
+                }
             }
         }
         feedback.hidden = false;
@@ -413,15 +435,15 @@
             feedback.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
 
-        // Los avisos "sticky" explican un bloqueo que no se resuelve solo: se quedan hasta
-        // que cambia el contexto (hideFeedback) o el usuario los cierra.
-        if (options?.sticky) return;
+        // Catálogo A-2: los errores y las advertencias no se borran solos; quedan hasta que la persona los cierra («Cerrar
+        // mensaje») o hasta que cambia lo que explican (hideFeedback). Solo el aviso de éxito se retira solo.
+        // "sticky": tampoco se retira solo aunque sea de éxito.
+        const persistente = typeof window.TheBury?.esAvisoPersistente === 'function'
+            ? window.TheBury.esAvisoPersistente(feedback)
+            : variant !== 'success';
+        if (persistente || options?.sticky) return;
 
-        if (variant === 'success') {
-            feedbackTimer = window.setTimeout(hideFeedback, 3200);
-        } else {
-            feedbackTimer = window.setTimeout(hideFeedback, 4500);
-        }
+        feedbackTimer = window.setTimeout(hideFeedback, 3200);
     }
 
     function seleccionarProductoDesdeElemento(item) {
@@ -508,14 +530,21 @@
         const existente = filas.find(fila => fila.productoId === productoSeleccionado.id);
 
         if (existente) {
+            // P-16: un producto repetido suma la cantidad a su línea y conserva el precio de esa línea; nunca lo pisa en silencio.
+            // Las líneas todavía no se editan: si el precio cambió, se quita la línea y se vuelve a agregar.
+            const antes = existente.cantidad;
             existente.cantidad += cantidad;
-            existente.precio = precio;
             existente.subtotal = existente.cantidad * existente.precio;
             existente.porcentajeIva = productoSeleccionado.porcentajeIva;
 
-            showFeedback(`Se actualizó ${productoSeleccionado.nombre} en la orden existente.`, {
-                variant: 'success',
-                title: 'Producto actualizado'
+            const unidades = `${unidadesTexto(existente.cantidad)} unidad${existente.cantidad === 1 ? '' : 'es'}`;
+            const suma = `se sumaron las cantidades (${unidadesTexto(antes)} + ${unidadesTexto(cantidad)}) y ahora son ${unidades} a ${money(existente.precio)}`;
+            const mismoPrecio = num(existente.precio) === num(precio);
+            showFeedback(mismoPrecio
+                ? `«${existente.nombre}» ya estaba en la orden: ${suma}.`
+                : `«${existente.nombre}» ya estaba en la orden a ${money(existente.precio)}: ${suma}. No se usó el precio que escribiste (${money(precio)}). Si el precio cambió, tocá «Quitar» en esa fila y volvé a agregar las ${unidades} con el precio nuevo.`, {
+                variant: mismoPrecio ? 'success' : 'warning',
+                title: mismoPrecio ? 'Producto repetido: se sumó a su línea' : 'Producto repetido: se mantuvo el precio de su línea'
             });
         } else {
             filas.push({
@@ -531,19 +560,30 @@
             hideFeedback();
         }
 
+        const productoId = productoSeleccionado.id;
         productoSeleccionado = null;
 
         if (inpBuscar) {
             inpBuscar.value = '';
-            inpBuscar.focus();
+            if (!existente) inpBuscar.focus();
         }
 
         if (inpCantidad) inpCantidad.value = '1';
         if (inpPrecio) inpPrecio.value = '';
 
         renderTabla();
-        calcularTotales();
+        calcularTotales({ revisarDescuento: true });
         actualizarProveedoresPorProductoContexto();
+
+        // El foco va a la línea que cambió, para ver el resultado (y, con Tab, su «Quitar»).
+        if (existente) {
+            const fila = tbody?.querySelector(`tr[data-producto-id="${productoId}"]`);
+            if (fila) {
+                fila.tabIndex = -1;
+                fila.dataset.ocRepetida = '';
+                fila.focus();
+            }
+        }
     }
 
     function crearEmptyState() {
@@ -577,10 +617,13 @@
 
         filas.forEach((fila, index) => {
             const tr = document.createElement('tr');
+            tr.dataset.productoId = String(fila.productoId);
+            // La fila de la tabla de Clientes (erp-listado.css): el producto en erp-listado__cliente (la fila no abre nada), el subtotal
+            // en erp-listado__total y, en la tarjeta del teléfono, el rótulo de cada número (erp-listado__solo-tarjeta).
             tr.innerHTML = `
-                <td>
-                    <strong>${esc(fila.nombre)}</strong>
-                    <span class="oc-alta__codigo">${esc(fila.codigo)}</span>
+                <td data-col="producto">
+                    <span class="erp-listado__cliente">${esc(fila.nombre)}</span>
+                    <span class="erp-listado__dato">${esc(fila.codigo)}</span>
                     <input type="hidden" name="Detalles[${index}].Id" value="${fila.id || 0}" />
                     <input type="hidden" name="Detalles[${index}].ProductoId" value="${fila.productoId}" />
                     <input type="hidden" name="Detalles[${index}].ProductoNombre" value="${esc(fila.nombre)}" />
@@ -589,10 +632,10 @@
                     <input type="hidden" name="Detalles[${index}].PrecioUnitario" value="${numForPost(fila.precio)}" />
                     <input type="hidden" name="Detalles[${index}].Subtotal" value="${numForPost(fila.subtotal)}" />
                 </td>
-                <td class="erp-tabla__num">${unidadesTexto(fila.cantidad)}</td>
-                <td class="erp-tabla__num">${money(fila.precio)}</td>
-                <td class="erp-tabla__num"><strong>${money(fila.subtotal)}</strong></td>
-                <td class="oc-alta__quitar">
+                <td data-col="cantidad" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Cantidad </span>${unidadesTexto(fila.cantidad)}</td>
+                <td data-col="precio" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Precio </span>${money(fila.precio)}</td>
+                <td data-col="total" class="erp-tabla__num"><span class="erp-listado__total">${money(fila.subtotal)}</span></td>
+                <td class="erp-listado__acciones">
                     <button type="button" data-remove="${index}" aria-label="Quitar ${esc(fila.nombre)}" class="btn-erp-ghost btn-erp-sm">
                         <span class="material-symbols-outlined" aria-hidden="true">delete</span>
                         Quitar
@@ -604,13 +647,57 @@
         });
     }
 
+    // Suma o quita un id de aria-describedby sin tocar los demás.
+    function describir(input, id, agregar) {
+        const ids = (input.getAttribute('aria-describedby') || '').split(/\s+/).filter(x => x && x !== id);
+        if (agregar) ids.push(id);
+        if (ids.length) {
+            input.setAttribute('aria-describedby', ids.join(' '));
+        } else {
+            input.removeAttribute('aria-describedby');
+        }
+    }
+
+    // P-19: un descuento mayor que el subtotal deja el total en $ 0 (el servidor lo acepta): se avisa junto al campo, sin cambiar
+    // lo escrito. Mientras se escribe el aviso solo se actualiza o se quita; aparece al terminar de escribirlo o al cambiar los
+    // productos (mostrar).
+    function avisarDescuento(subtotal, descuento, mostrar) {
+        if (!avisoDescuento || !inpDescuento) return;
+
+        const escrito = parseFloat(inpDescuento.value || '0') || 0;
+        let mensaje = '';
+        if (escrito < 0) {
+            mensaje = 'El descuento no puede ser negativo: escribí el importe sin el signo menos.';
+        } else if (filas.length && descuento > subtotal) {
+            mensaje = `El descuento (${money(descuento)}) es mayor que el subtotal (${money(subtotal)}): así el total queda en ${money(0)}. Revisá el importe.`;
+        }
+
+        const aLaVista = avisoDescuento.textContent !== '';
+        if (!mensaje) {
+            if (aLaVista) {
+                avisoDescuento.textContent = '';
+                describir(inpDescuento, avisoDescuento.id, false);
+            }
+            return;
+        }
+
+        if (!mostrar && !aLaVista) return;
+        if (avisoDescuento.textContent !== mensaje) avisoDescuento.textContent = mensaje;
+        describir(inpDescuento, avisoDescuento.id, true);
+        // El campo vive en un plegable: si está cerrado, el aviso no se vería.
+        const plegable = inpDescuento.closest('details');
+        if (plegable && !plegable.open) plegable.open = true;
+    }
+
     // Los precios unitarios ya incluyen IVA: el total es subtotal - descuento y el IVA
     // solo se desglosa por línea (alícuota del producto), nunca se suma al total.
     // Vista previa: el cálculo autoritativo lo hace el backend al guardar.
-    function calcularTotales() {
+    // options.revisarDescuento: el subtotal cambió por algo que no es el descuento (o se terminó de escribir): el aviso se muestra.
+    function calcularTotales(options = {}) {
         const subtotal = filas.reduce((sum, fila) => sum + fila.subtotal, 0);
         const descuento = Math.max(0, parseFloat(inpDescuento?.value || '0') || 0);
         const total = Math.max(0, subtotal - descuento);
+        avisarDescuento(subtotal, descuento, options.revisarDescuento);
         const factorDescuento = subtotal > 0 ? total / subtotal : 0;
         const iva = filas.reduce((sum, fila) => {
             const pct = fila.porcentajeIva || 0;
@@ -628,6 +715,9 @@
         if (hdnDescuento) hdnDescuento.value = numForPost(descuento);
         if (hdnIva) hdnIva.value = numForPost(iva);
         if (hdnTotal) hdnTotal.value = numForPost(total);
+
+        // Cada cambio de productos o importes pasa por acá: decide si salir de la pantalla pregunta antes (P-05).
+        vigilarSalida();
     }
 
     document.querySelectorAll('[data-dismiss-target]').forEach((button) => {
@@ -740,7 +830,7 @@
         const removed = filas[index];
         filas.splice(index, 1);
         renderTabla();
-        calcularTotales();
+        calcularTotales({ revisarDescuento: true });
         actualizarProveedoresPorProductoContexto();
 
         if (removed) {
@@ -763,10 +853,115 @@
         });
     });
 
-    inpDescuento?.addEventListener('input', calcularTotales);
+    inpDescuento?.addEventListener('input', () => calcularTotales());
+    inpDescuento?.addEventListener('change', () => calcularTotales({ revisarDescuento: true }));
+
+    // P-18: la fecha de emisión acepta lo mismo que el servidor (del 01/01/2000 a hoy; min y max en la vista). Lo que no entra se
+    // avisa junto al campo con el mensaje del servidor, en lugar del globo del navegador, y se quita al corregirlo.
+    function mensajeFechaEmision() {
+        if (!inpFechaEmision) return '';
+        const v = inpFechaEmision.validity;
+        if (v.badInput) return 'Completá la fecha de emisión con el día, el mes y el año.';
+        if (v.rangeUnderflow || v.rangeOverflow) return 'La fecha de emisión debe estar entre el 01/01/2000 y hoy.';
+        return '';
+    }
+
+    function marcarFechaEmision(mostrar) {
+        if (!inpFechaEmision || !errorFechaEmision) return;
+        const mensaje = mensajeFechaEmision();
+        const aLaVista = inpFechaEmision.getAttribute('aria-invalid') === 'true';
+        if (!mensaje) {
+            if (aLaVista) {
+                inpFechaEmision.removeAttribute('aria-invalid');
+                errorFechaEmision.textContent = '';
+                describir(inpFechaEmision, errorFechaEmision.id, false);
+            }
+            return;
+        }
+
+        if (!mostrar && !aLaVista) return;
+        inpFechaEmision.setAttribute('aria-invalid', 'true');
+        errorFechaEmision.textContent = mensaje;
+        describir(inpFechaEmision, errorFechaEmision.id, true);
+    }
+
+    inpFechaEmision?.addEventListener('input', () => marcarFechaEmision(false));
+    inpFechaEmision?.addEventListener('change', () => marcarFechaEmision(true));
+    inpFechaEmision?.addEventListener('invalid', (event) => {
+        if (!errorFechaEmision) return;
+        event.preventDefault();
+        marcarFechaEmision(true);
+        inpFechaEmision.focus();
+    });
+
+    // P-05: una orden a medio armar no se pierde sin aviso. Con productos cargados (al editar, con cambios sin guardar), salir por
+    // «Cancelar», «Elegir otro proveedor» o la ruta de navegación pregunta antes (data-oc-salir), y cerrar la pestaña o navegar con
+    // el navegador pide la confirmación propia del navegador (beforeunload). Mientras se envía la orden no se pregunta: el envío
+    // en vuelo lo marca shared-ui.js (data-submitting, data-prevent-double-submit) y se libera si el envío no llega a salir.
+    const esEdicion = !!form.querySelector('input[name="Id"]');
+    const firma = () => JSON.stringify(Array.from(new FormData(form).entries())
+        .filter(([nombre]) => nombre !== '__RequestVerificationToken'));
+    let firmaInicial = '';
+    let saliendo = false;
+
+    function hayCambiosSinGuardar() {
+        if (saliendo || form.dataset.submitting === '1') return false;
+        return esEdicion ? firma() !== firmaInicial : filas.length > 0;
+    }
+
+    function avisoAlCerrar(event) {
+        if (!hayCambiosSinGuardar()) return;
+        event.preventDefault();
+        event.returnValue = '';
+    }
+
+    // El aviso del navegador se escucha solo mientras hay algo que perder (un beforeunload permanente saca la página de la caché
+    // de ida y vuelta de algunos navegadores).
+    let vigilando = false;
+    function vigilarSalida() {
+        const hay = hayCambiosSinGuardar();
+        if (hay && !vigilando) {
+            window.addEventListener('beforeunload', avisoAlCerrar);
+            vigilando = true;
+        } else if (!hay && vigilando) {
+            window.removeEventListener('beforeunload', avisoAlCerrar);
+            vigilando = false;
+        }
+    }
+
+    function mensajeSalida() {
+        if (esEdicion) return 'Los cambios de esta orden todavía no se guardaron. Si salís ahora, se pierden.';
+        const productosTexto = filas.length === 1 ? '1 producto cargado' : `${filas.length} productos cargados`;
+        return `La orden tiene ${productosTexto} y todavía no se guardó. Si salís ahora, se pierde.`;
+    }
+
+    document.addEventListener('click', (event) => {
+        const enlace = event.target instanceof Element ? event.target.closest('a[data-oc-salir]') : null;
+        if (!enlace || event.defaultPrevented || event.button !== 0
+            || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        if (!hayCambiosSinGuardar()) return;
+
+        event.preventDefault();
+        window.TheBury.confirmAction(mensajeSalida(), () => {
+            saliendo = true;
+            window.location.assign(enlace.href);
+        }, { title: 'Salir sin guardar', confirmLabel: 'Salir sin guardar', cancelLabel: 'Seguir editando' });
+    });
+
+    form.addEventListener('input', vigilarSalida);
+    form.addEventListener('change', vigilarSalida);
+    // Al volver con «Atrás» (bfcache) la orden sigue en pantalla: se vuelve a cuidar.
+    window.addEventListener('pageshow', (event) => {
+        if (!event.persisted) return;
+        saliendo = false;
+        vigilarSalida();
+    });
+
     document.getElementById('banner-errores')?.focus();
     renderTabla();
-    calcularTotales();
+    calcularTotales({ revisarDescuento: true });
     actualizarProveedoresPorProductoContexto();
     actualizarInfoProveedor();
+    firmaInicial = firma();
+    vigilarSalida();
 })();

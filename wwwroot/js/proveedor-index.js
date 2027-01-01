@@ -2,28 +2,21 @@
  * proveedor-index.js
  *
  * Listado de proveedores. La búsqueda en vivo es erp-listado.js (reemplaza #proveedores-resultados); acá queda lo propio:
- * el selector «Ordenar» y la fila entera como enlace a la ficha («Importar / Exportar» sigue el filtro con planillas-menu.js).
+ * las cantidades de «Mostrar» y la fila entera como enlace a la ficha («Importar / Exportar» sigue el filtro con planillas-menu.js).
+ * El orden lo cambia el encabezado «Proveedor» (un enlace).
  */
 (() => {
-    // «Ordenar» es un solo selector con el campo y el sentido («razonsocial:desc»): los pasa a orderBy y orderDirection del
-    // formulario de búsqueda y lo envía (vuelve a la primera página, con la búsqueda y el estado actuales).
-    function initOrden() {
-        document.addEventListener('change', event => {
-            const select = event.target.closest('[data-proveedor-orden]');
-            const form = document.getElementById('form-filtros');
-            if (!select || !form) return;
-            const [campo, sentido] = select.value.split(':');
-            [['orderBy', campo], ['orderDirection', sentido]].forEach(([name, value]) => {
-                let input = form.elements.namedItem(name);
-                if (!input) {
-                    input = document.createElement('input');
-                    input.type = 'hidden';
-                    input.name = name;
-                    form.appendChild(input);
-                }
-                input.value = value || '';
+    // «Mostrar» (Más filtros) dice cuántos activos e inactivos tiene la búsqueda: al buscar sin recargar, la región nueva trae
+    // las cantidades (data-conteo-* de _ProveedoresResultados).
+    function initConteos() {
+        document.addEventListener('listado:resultados', () => {
+            const region = document.getElementById('proveedores-resultados');
+            if (!region) return;
+            document.querySelectorAll('#proveedor-filtro-estado option[data-proveedor-conteo]').forEach(opcion => {
+                const valor = region.getAttribute('data-conteo-' + opcion.getAttribute('data-proveedor-conteo'));
+                if (valor === null) return;
+                opcion.textContent = opcion.getAttribute('data-texto') + ' (' + Number(valor).toLocaleString('es-AR') + ')';
             });
-            if (form.requestSubmit) form.requestSubmit(); else form.submit();
         });
     }
 
@@ -44,7 +37,7 @@
             moduleApi.initIndex();
         }
 
-        initOrden();
+        initConteos();
         initRowNavigation();
         // «Importar / Exportar» toma el filtro nuevo con listado:resultados (planillas-menu.js).
         // Los avisos los retira initIndex (proveedor-module.js): solo el de éxito, nunca el error ni la advertencia.

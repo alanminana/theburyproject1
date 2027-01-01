@@ -108,7 +108,8 @@ public class CuentaPorPagarUiContractTests
     {
         var index = Leer("Views", "CuentaPorPagar", "Index_tw.cshtml");
 
-        Assert.Contains("data-cxp-vacio", index);
+        // El estado vacío está en la región de resultados (_CxpResultados), la que reemplaza la búsqueda en vivo.
+        Assert.Contains("data-cxp-vacio", ConParciales("Index_tw"));
         foreach (var id in new[] { "f-proveedor", "f-tipo", "f-estado", "f-busqueda", "f-desde", "f-hasta" })
         {
             Assert.Contains($"for=\"{id}\"", index);
@@ -179,8 +180,8 @@ public class CuentaPorPagarUiContractTests
         var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
         Assert.Contains("<partial name=\"_CxpImputacion\"", html);
         Assert.DoesNotContain("<table", html);
-        Assert.Contains("data-cxp-errores", html);
-        Assert.Contains("<script src=\"~/js/cuenta-por-pagar-errores.js\"", html);
+        Assert.Contains("data-erp-errores", html);
+        Assert.Contains("<script src=\"~/js/erp-errores.js\"", html);
     }
 
     [Fact]
@@ -208,9 +209,13 @@ public class CuentaPorPagarUiContractTests
         Assert.Contains("ViewBag.Errores as IEnumerable<ErrorFormularioCxp>", alertas);
         Assert.Contains("Html.GenerateIdFromName(e.Campo)", alertas);
 
-        var js = Leer("wwwroot", "js", "cuenta-por-pagar-errores.js");
-        Assert.Contains("form[data-cxp-errores]", js);
-        Assert.Contains("data-cxp-resumen-errores", js);
+        // P-47: el resumen es el común, con el id de siempre.
+        Assert.Contains("<partial name=\"_ErroresFormulario\" model=\"@(new ErroresFormularioVista(\"cxp-error\"", alertas);
+
+        var js = Leer("wwwroot", "js", "erp-errores.js");
+        Assert.Contains("form[data-erp-errores]", js);
+        Assert.Contains("data-erp-resumen-errores", js);
+        Assert.DoesNotContain("'role', 'alert'", js);
     }
 
     [Theory]
@@ -263,6 +268,7 @@ public class CuentaPorPagarUiContractTests
     [InlineData("Anticipo_tw")]
     [InlineData("AplicarAnticipo_tw")]
     [InlineData("_CxpImputacion")]
+    [InlineData("_CxpResultados")]
     public void LosImportesSeFormateanConElHelperArgentinoYNoConSignoDolarHardcodeado(string vista)
     {
         var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
@@ -285,7 +291,8 @@ public class CuentaPorPagarUiContractTests
     [Theory]
     [InlineData("cuenta-por-pagar-imputacion.js")]
     [InlineData("cuenta-por-pagar-comprobante.js")]
-    [InlineData("cuenta-por-pagar-errores.js")]
+    [InlineData("cuenta-por-pagar-listado.js")]
+    [InlineData("erp-errores.js")]
     public void ElScriptSoloAyudaVisualmenteYNoContieneReglasDeNegocio(string archivo)
     {
         var js = Leer("wwwroot", "js", archivo);
@@ -294,6 +301,47 @@ public class CuentaPorPagarUiContractTests
         Assert.DoesNotContain("fetch(", js);
         Assert.DoesNotContain("XMLHttpRequest", js);
         Assert.DoesNotContain("innerHTML", js);
+    }
+
+    [Theory]
+    [InlineData("Pagar_tw")]
+    [InlineData("Anticipar_tw")]
+    [InlineData("AplicarAnticipo_tw")]
+    [InlineData("ImputarNotaCredito_tw")]
+    public void LosFormulariosDeDineroNoRestauranLosImportesYAvisanLoRegistradoHacePoco(string vista)
+    {
+        // B-1 (P-40): al volver con «Atrás» el navegador no repone lo escrito (la clave de idempotencia ya es otra) y la pantalla
+        // avisa, sin bloquear, lo registrado hace poco. El aviso es un estado (role="status"), no un error.
+        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+        var form = Regex.Matches(html, @"<form\b[^>]*>").Select(m => m.Value).Single(f => f.Contains("method=\"post\"", StringComparison.Ordinal));
+        Assert.Contains("autocomplete=\"off\"", form);
+        Assert.Contains("data-prevent-double-submit", form);
+        Assert.Contains("<div id=\"cxp-reciente\" class=\"alert-erp alert-erp-warning\" role=\"status\" data-cxp-reciente>", html);
+        Assert.True(html.IndexOf("data-cxp-reciente", StringComparison.Ordinal) < html.IndexOf(form, StringComparison.Ordinal),
+            "el aviso va antes del formulario");
+    }
+
+    [Fact]
+    public void LosImportesUsanLaReglaDeMontosConElTopeDelServidor_YLosTotalesNoMuestranUnNumeroFalso()
+    {
+        // B-12: el tope del navegador sale de la constante del servidor, nunca escrito a mano en la vista.
+        foreach (var (vista, campos) in new[]
+                 {
+                     ("_CxpImputacion", 1), ("Anticipar_tw", 1), ("Crear_tw", 2)
+                 })
+        {
+            var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+            Assert.Equal(campos, Regex.Matches(html, "data-rule=\"monto\" data-monto-max=\"@CuentaPorPagarImportesUi.Maximo\"").Count);
+            Assert.DoesNotContain("9999999999999", html);
+        }
+
+        // P-17: mientras un importe esté ambiguo o sin corregir, el total es «—» (lo sabe input-rules.js).
+        foreach (var archivo in new[] { "cuenta-por-pagar-imputacion.js", "cuenta-por-pagar-comprobante.js" })
+        {
+            var js = Leer("wwwroot", "js", archivo);
+            Assert.Contains("typeof window.montoSinCorregir === 'function' && !!window.montoSinCorregir(campo)", js);
+            Assert.Contains("'—'", js);
+        }
     }
 
     [Fact]
@@ -333,13 +381,110 @@ public class CuentaPorPagarUiContractTests
         Assert.Contains("onDelete: ReferentialAction.Restrict", codigo);
     }
 
-    /// <summary>La vista y, si la usa, la tabla de imputación común (_CxpImputacion), que es donde vive su tabla.</summary>
+    [Fact]
+    public void ElListadoTieneElFormatoDeClientes_PestanasEnLaTarjetaBusquedaEnVivoYConteoConFiltrosQueSeQuitan()
+    {
+        // Pedido del propietario (2026-12-31): las tablas de Proveedores siguen el formato de la de Clientes.
+        var index = Leer("Views", "CuentaPorPagar", "Index_tw.cshtml");
+        var resultados = Leer("Views", "CuentaPorPagar", "_CxpResultados.cshtml");
+        var controller = Leer("Controllers", "CuentaPorPagarController.cs");
+
+        // Las pestañas del módulo, dentro de la tarjeta del listado (no en la barra del layout), y el resumen en la misma tarjeta.
+        Assert.Contains("ViewData[\"SinBarraModulo\"] = true;", index);
+        Assert.Contains("NavegacionModulos.Barra(User, \"CuentaPorPagar\", \"Index\")", index);
+        Assert.Contains("<div class=\"modulo-cabeza erp-listado__cabeza\">", index);
+        var cabeza = index.IndexOf("<div class=\"modulo-cabeza erp-listado__cabeza\">", StringComparison.Ordinal);
+        var resumen = index.IndexOf("<dl class=\"erp-datos min-w-0 flex-1\" data-cxp-resumen-listado>", StringComparison.Ordinal);
+        var busqueda = index.IndexOf("<div class=\"erp-listado__barra erp-listado__barra--busqueda\">", StringComparison.Ordinal);
+        Assert.True(cabeza > 0 && cabeza < resumen && resumen < busqueda, "El resumen va dentro de la tarjeta, entre las pestañas y la búsqueda.");
+
+        // Búsqueda en vivo: la lupa adentro, sin «Buscar», y la región que se vuelve a pedir con ?parcial=true.
+        Assert.Contains("data-listado=\"cxp-resultados\"", index);
+        Assert.Contains("<div class=\"erp-listado__campo\">", index);
+        Assert.DoesNotMatch(@"\sBuscar\s*</button>", index);
+        Assert.Contains("<span class=\"erp-listado__texto-largo\">Más filtros</span><span class=\"erp-listado__texto-corto\">Filtros</span>", index);
+        Assert.Contains("<script src=\"~/js/erp-listado.js\"", index);
+        Assert.Contains("<script src=\"~/js/cuenta-por-pagar-listado.js\"", index);
+        Assert.Contains("<partial name=\"_CxpResultados\"", index);
+        Assert.Contains("<div id=\"cxp-resultados\"", resultados);
+        Assert.Contains("Index(FiltroComprobantesProveedor filtro, bool parcial = false)", controller);
+        Assert.Contains("parcial ? PartialView(\"_CxpResultados\", vm) : View(\"Index_tw\", vm)", controller);
+
+        // El conteo siempre a la vista, con un botón por cada filtro aplicado que lo quita.
+        Assert.Contains("<p id=\"cxp-conteo\" class=\"erp-listado__aplicados erp-listado__conteo\" role=\"status\">", resultados);
+        foreach (var filtro in new[] { "Busqueda", "ProveedorId", "Tipo", "Estado", "SoloPorPagar", "SoloVencidos", "VencimientoDesde", "VencimientoHasta" })
+            Assert.Contains($"<a href=\"@Enlace((\"{filtro}\", null))\" class=\"erp-listado__quitar\"", resultados);
+        // El servicio no ordena por columna: no hay encabezados que ordenan.
+        Assert.DoesNotContain("erp-listado__orden", resultados);
+    }
+
+    [Theory]
+    [InlineData("Detalle_tw", 3)]
+    [InlineData("EstadoCuenta_tw", 3)]
+    [InlineData("Antiguedad_tw", 1)]
+    [InlineData("Pago_tw", 1)]
+    [InlineData("Anticipo_tw", 1)]
+    [InlineData("_CxpImputacion", 1)]
+    [InlineData("_CxpResultados", 1)]
+    public void LasTablasTienenElFormatoDeClientes_DeBordeABordeConTituloYTarjetaPropia(string vista, int tablas)
+    {
+        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+
+        Assert.Equal(tablas, Regex.Matches(html, "<table ").Count);
+        Assert.Equal(tablas, Regex.Matches(html, @"<table class=""erp-tabla erp-listado__tabla cxp-tabla"" data-erp-cards>\s*<caption class=""sr-only"">").Count);
+        Assert.Equal(tablas, Regex.Matches(html, @"<div class=""(mt-3 )?erp-listado__region"" role=""region"" aria-label=""[^""]+""( aria-describedby=""cxp-conteo"")? tabindex=""0"">").Count);
+        Assert.DoesNotContain("overflow-x-auto", html);
+        Assert.DoesNotContain("data-card=\"title\"", html);
+        Assert.DoesNotContain("data-card=\"half\"", html);
+        // La primera columna no es un enlace subrayado: abre la fila (erp-listado__numero) o la nombra (erp-listado__cliente).
+        var cuerpo = html[html.IndexOf("<tbody>", StringComparison.Ordinal)..];
+        Assert.DoesNotContain("class=\"erp-enlace", cuerpo);
+        // Entre 640 y 1280 px erp-listado.css esconde la columna «fecha»: solo el listado la usa, con la copia debajo del número.
+        if (vista != "_CxpResultados") Assert.DoesNotContain("data-col=\"fecha\"", html);
+        // La columna de acciones es el pie de la tarjeta (erp-table-cards.js no lee el texto .sr-only).
+        Assert.Equal(Regex.Matches(html, "<span class=\"sr-only\">Acciones</span>").Count,
+            Regex.Matches(html, "<th scope=\"col\" data-card=\"actions\"><span class=\"sr-only\">Acciones</span></th>").Count);
+    }
+
+    [Fact]
+    public void LaTablaDeImputacionTieneCampos_NoCubreLaFilaConUnEnlace()
+    {
+        // Con campos en la fila, erp-listado__numero (su ::after cubre la fila) taparía los importes y las casillas.
+        var html = Leer("Views", "CuentaPorPagar", "_CxpImputacion.cshtml");
+        Assert.DoesNotMatch(@"class=""[^""]*erp-listado__numero", html);
+        Assert.Contains("<span class=\"erp-listado__cliente whitespace-nowrap\">@c.NumeroComprobante</span>", html);
+    }
+
+    [Theory]
+    [InlineData("Index_tw")]
+    [InlineData("Detalle_tw")]
+    [InlineData("EstadoCuenta_tw")]
+    [InlineData("Antiguedad_tw")]
+    [InlineData("Pago_tw")]
+    [InlineData("Anticipo_tw")]
+    [InlineData("Pagar_tw")]
+    [InlineData("AplicarAnticipo_tw")]
+    [InlineData("ImputarNotaCredito_tw")]
+    public void LasPantallasConTablasCarganElCssDelListadoYElDelModulo(string vista)
+    {
+        var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
+        Assert.Contains("<link rel=\"stylesheet\" href=\"~/css/erp-listado.css\" asp-append-version=\"true\" />", html);
+        Assert.Contains("<link rel=\"stylesheet\" href=\"~/css/cuentaporpagar.css\" asp-append-version=\"true\" />", html);
+    }
+
+    /// <summary>
+    /// La vista y, si las usa, la tabla de imputación común (_CxpImputacion) y la región de resultados del listado (_CxpResultados),
+    /// que es donde viven sus tablas.
+    /// </summary>
     private static string ConParciales(string vista)
     {
         var html = Leer("Views", "CuentaPorPagar", vista + ".cshtml");
-        return html.Contains("<partial name=\"_CxpImputacion\"", StringComparison.Ordinal)
-            ? html + Leer("Views", "CuentaPorPagar", "_CxpImputacion.cshtml")
-            : html;
+        foreach (var parcial in new[] { "_CxpImputacion", "_CxpResultados" })
+        {
+            if (html.Contains($"<partial name=\"{parcial}\"", StringComparison.Ordinal))
+                html += Leer("Views", "CuentaPorPagar", parcial + ".cshtml");
+        }
+        return html;
     }
 
     private static string FindRepoRoot()

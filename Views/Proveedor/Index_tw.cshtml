@@ -3,7 +3,18 @@
 @{
     ViewData["Title"] = "Gestión de Proveedores";
     ViewData["MetaDescription"] = "Administración de proveedores, contactos y órdenes de compra en el ERP TheBuryProject.";
+    // Armado como el listado de Clientes: las pestañas del módulo van en la tarjeta del listado (no en la barra del layout).
+    ViewData["SinBarraModulo"] = true;
+    var barra = NavegacionModulos.Barra(User, "Proveedor", "Index");
     var proveedores = Model.Proveedores.ToList();
+    // «Mostrar», en «Más filtros», con las cantidades de la búsqueda (proveedor-index.js las pone al día al buscar sin recargar).
+    var estados = new[]
+    {
+        (Valor: EstadoActividadListado.Activos, Texto: "Activos", Cantidad: Model.ConteoActivos),
+        (Valor: EstadoActividadListado.Inactivos, Texto: "Inactivos", Cantidad: Model.ConteoInactivos),
+        (Valor: EstadoActividadListado.Todos, Texto: "Activos e inactivos", Cantidad: Model.ConteoTodos),
+    };
+    var enPanel = EstadoActividadListado.EsPorDefecto(Model.Estado) ? 0 : 1;
 
     // Cada acción exige su permiso propio en ProveedorController (create/update/delete): la vista solo ofrece lo que el servidor
     // va a aceptar. Editar y eliminar (proveedores.delete) están en la fila (_ProveedoresResultados); con solo lectura la fila
@@ -51,35 +62,54 @@
     }
 
     <section class="card-erp-panel" aria-label="Listado de proveedores">
-        <div class="erp-listado__barra">
-            @* Búsqueda en vivo (erp-listado.js): pide solo la región de resultados con ?parcial=true. Estado y orden viajan ocultos. *@
-            <form asp-action="Index" method="get" id="form-filtros" data-listado="proveedores-resultados" class="erp-listado__buscar" role="search">
-                @if (!EstadoActividadListado.EsPorDefecto(Model.Estado))
-                {
-                    <input type="hidden" name="estado" value="@Model.EstadoEfectivo" />
-                }
+        @if (barra is not null)
+        {
+            <div class="modulo-cabeza erp-listado__cabeza">
+                <partial name="_ModuloTabsNav" model="barra" />
+            </div>
+        }
+
+        <div class="erp-listado__barra erp-listado__barra--busqueda">
+            @* Búsqueda en vivo (erp-listado.js): pide solo la región de resultados con ?parcial=true. Activos o inactivos, en «Más
+               filtros»; el orden viaja oculto (lo cambia el encabezado «Proveedor»). Cambiar algo vuelve a la página 1. Las
+               herramientas del listado (Calidad de datos, planillas) van en el encabezado de la última columna (_ProveedoresResultados). *@
+            <form asp-action="Index" method="get" id="form-filtros" data-listado="proveedores-resultados" class="erp-listado__buscar" role="search"
+                  aria-label="Buscar y filtrar proveedores">
                 @if (!string.IsNullOrWhiteSpace(Model.OrderBy))
                 {
                     <input type="hidden" name="orderBy" value="@Model.OrderBy" />
                     <input type="hidden" name="orderDirection" value="@Model.OrderDirection" />
                 }
-                <label class="sr-only" for="filtro-buscar">Buscar por nombre, CUIT o email</label>
-                <input type="search" id="filtro-buscar" name="searchTerm" value="@Model.SearchTerm" class="input-erp" autocomplete="off"
-                       placeholder="Nombre, CUIT o email" />
-                <button type="submit" class="btn-erp-secondary">
+                <div class="erp-listado__campo">
                     <span class="material-symbols-outlined" aria-hidden="true">search</span>
-                    Buscar
+                    <label class="sr-only" for="filtro-buscar">Buscar por nombre, CUIT o email</label>
+                    <input type="search" id="filtro-buscar" name="searchTerm" value="@Model.SearchTerm" class="input-erp" autocomplete="off"
+                           placeholder="Nombre, CUIT o email" />
+                </div>
+                <button type="button" class="btn-erp-ghost" data-ayuda-ancla="proveedores-estados" popovertarget="proveedores-filtros">
+                    <span class="material-symbols-outlined" aria-hidden="true">tune</span>
+                    @* En el teléfono, «Filtros»: deja lugar a la búsqueda en el mismo renglón. *@
+                    <span class="erp-listado__texto-largo">Más filtros</span><span class="erp-listado__texto-corto">Filtros</span>@(enPanel > 0 ? $" ({enPanel})" : "")
                 </button>
-            </form>
 
-            <div class="proveedores-herramientas">
-                @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, clase = "btn-erp-ghost" })
-                @* Con la carga fallida no se ofrecen la planilla ni el alta: el error no es un listado vacío. *@
-                @if (!Model.ErrorCarga)
-                {
-                    @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Proveedor, clase = "btn-erp-ghost" })
-                }
-            </div>
+                <div id="proveedores-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">
+                    <div class="erp-campos">
+                        @* Un proveedor inactivo no recibe órdenes de compra ni reclamos nuevos: por defecto se ven los activos. *@
+                        <div class="erp-campo">
+                            <label for="proveedor-filtro-estado">Mostrar</label>
+                            <select id="proveedor-filtro-estado" name="estado" class="select-erp">
+                                @foreach (var e in estados)
+                                {
+                                    <option value="@e.Valor" selected="@(Model.EstadoEfectivo == e.Valor)" data-proveedor-conteo="@e.Valor" data-texto="@e.Texto">@e.Texto (@e.Cantidad.ToString("N0"))</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                    <div class="erp-listado__filtros-pie">
+                        <button type="submit" class="btn-erp-primary">Aplicar filtros</button>
+                    </div>
+                </div>
+            </form>
 
             @* Sin proveedores cargados el estado vacío ya ofrece la acción: una sola primaria por pantalla. *@
             @if (puedeCrear && !Model.ErrorCarga && (proveedores.Any() || filtroProvActivo || Model.InactivosOcultos > 0))

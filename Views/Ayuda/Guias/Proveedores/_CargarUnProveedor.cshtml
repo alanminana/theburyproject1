@@ -1,7 +1,7 @@
 @* Guía «Cargar y consultar un proveedor» (CatalogoAyuda: cargar-un-proveedor). Única fuente del texto; también la muestra el diálogo de
    Proveedores (_AyudaProveedores). Describe Views/Proveedor (listado, alta y edición en el panel lateral, ficha), _ProveedorContexto,
    ProveedorService (CUIT con dígito verificador y único; qué impide eliminar) y ProveedorController (el costo con productos.update, D7;
-   «Le debés» con cuentasporpagar.view, D11). No usa importes. *@
+   «Le debés» con cuentasporpagar.view, D11; «Desactivar proveedor» y «Reactivar», CambiarActividad, con proveedores.update). No usa importes. *@
 <p class="lp-lead">Un proveedor es a quien le comprás. Con sus datos armás las órdenes de compra y llevás lo que le debés.</p>
 
 <h3>Cargar un proveedor</h3>
@@ -18,7 +18,7 @@
 </p>
 
 <h3>La ficha del proveedor</h3>
-<p>Arriba están las pestañas <strong>Resumen</strong>, <strong>Órdenes de compra</strong> y <strong>Cuenta corriente</strong>, y un solo botón principal: <strong>«Nueva orden»</strong> o, según tus permisos, <strong>«Registrar pago»</strong>. Lo demás está en <strong>«Más»</strong>.</p>
+<p>Arriba están las pestañas <strong>Resumen</strong>, <strong>Órdenes de compra</strong> y <strong>Cuenta corriente</strong>, y un solo botón principal: <strong>«Nueva orden»</strong> o, según tus permisos, <strong>«Registrar pago»</strong>. Si el proveedor está inactivo, el botón principal es <strong>«Reactivar»</strong>. Lo demás está en <strong>«Más»</strong>.</p>
 <div class="lp-tarjetas">
     <article><h4>Le debés</h4><p>Lo que le debés según su cuenta corriente. Si es negativo, dice «Saldo a tu favor». Lo ve quien tiene acceso a Cuentas por pagar.</p></article>
     <article><h4>Total en órdenes</h4><p>Lo que suman sus órdenes de compra, sin las canceladas. No es lo que le debés.</p></article>
@@ -26,5 +26,10 @@
 </div>
 
 <h3>Dejar de usar un proveedor</h3>
-<p>Editalo y sacale la marca <strong>«Proveedor activo»</strong>. Deja de ofrecerse al crear órdenes de compra y conservás toda su historia. En el listado lo encontrás con el filtro <strong>«Inactivos»</strong>.</p>
-<p><strong>Eliminar</strong>, en «Más» de cada fila, solo se puede si no tiene órdenes de compra, cheques vigentes ni saldos pendientes.</p>
+<ol class="lp-pasos">
+    <li>En su ficha, tocá <strong>«Más»</strong> y después <strong>«Desactivar proveedor»</strong>.</li>
+    <li>Confirmá con <strong>«Sí, desactivar»</strong>.</li>
+</ol>
+<p>Deja de ofrecerse para órdenes de compra nuevas. Las órdenes que ya tiene siguen: se reciben y se pagan como siempre, y conservás toda su historia. En el listado lo encontrás abriendo <strong>«Más filtros»</strong> y eligiendo <strong>«Inactivos»</strong> en <strong>«Mostrar»</strong>.</p>
+<p>Para volver a usarlo, abrí su ficha y tocá <strong>«Reactivar»</strong>. También podés editarlo y marcar o desmarcar <strong>«Proveedor activo»</strong>.</p>
+<p>Para cambiar sus datos, tocá <strong>«Editar»</strong> en su fila del listado. <strong>Eliminar</strong>, en «Más» de cada fila, solo se puede si no tiene órdenes de compra, cheques vigentes ni saldos pendientes.</p>

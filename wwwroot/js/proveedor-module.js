@@ -189,10 +189,18 @@
         tbody.replaceChildren(tr);
     }
 
-    function celda(texto, clase) {
+    // Una celda con su columna (data-col) y, si hace falta, el rótulo que solo se ve en la tarjeta del teléfono (erp-listado.css).
+    function celda(texto, clase, col, rotulo) {
         const td = document.createElement('td');
         if (clase) td.className = clase;
-        td.textContent = texto;
+        if (col) td.dataset.col = col;
+        if (rotulo) {
+            const span = document.createElement('span');
+            span.className = 'erp-listado__solo-tarjeta';
+            span.textContent = `${rotulo} `;
+            td.appendChild(span);
+        }
+        td.appendChild(document.createTextNode(texto));
         return td;
     }
 
@@ -205,32 +213,34 @@
         data.forEach(producto => {
             const tr = document.createElement('tr');
 
-            // Producto: el nombre y, debajo, el código y la categoría.
+            // Producto: el nombre y, debajo, el código y la categoría (no abre nada: negrita, sin el enlace de toda la fila).
             const tdProducto = document.createElement('td');
+            tdProducto.dataset.col = 'numero';
             const nombre = document.createElement('span');
-            nombre.className = 'proveedor-productos__nombre';
+            nombre.className = 'erp-listado__cliente proveedor-productos__nombre';
             nombre.textContent = producto.nombre;
             tdProducto.appendChild(nombre);
             const dato = [producto.codigo ? `Código ${producto.codigo}` : '', producto.categoria || ''].filter(Boolean).join(' · ');
             if (dato) {
                 const detalle = document.createElement('span');
-                detalle.className = 'proveedor-productos__dato';
+                detalle.className = 'erp-listado__dato';
                 detalle.textContent = dato;
                 tdProducto.appendChild(detalle);
             }
             tr.appendChild(tdProducto);
-            tr.appendChild(celda(producto.marca || '—'));
-            tr.appendChild(celda(formatCantidad(producto.stock), 'erp-tabla__num'));
+            tr.appendChild(celda(producto.marca || 'Sin marca', '', 'marca', 'Marca'));
+            tr.appendChild(celda(formatCantidad(producto.stock), 'erp-tabla__num', 'stock', 'Stock'));
 
             if (verCosto) {
                 // Costo 0 = «Sin costo» (D-15): no es un precio de compra de $0.
                 const costo = Number(producto.precio);
-                tr.appendChild(celda(costo > 0 && ui && typeof ui.formatCurrency === 'function' ? ui.formatCurrency(costo) : 'Sin costo', 'erp-tabla__num'));
+                tr.appendChild(celda(costo > 0 && ui && typeof ui.formatCurrency === 'function' ? ui.formatCurrency(costo) : 'Sin costo', 'erp-tabla__num', 'total', 'Costo'));
             }
 
             if (puedeEditar) {
                 // Abre el modal de edición del Catálogo con este producto ya cargado.
                 const tdAcciones = document.createElement('td');
+                tdAcciones.className = 'erp-listado__acciones';
                 const link = document.createElement('a');
                 link.href = `/Catalogo?searchTerm=${encodeURIComponent(producto.codigo || producto.nombre)}&editarProducto=${encodeURIComponent(producto.id)}`;
                 link.className = 'btn-erp-secondary btn-erp-sm no-underline';

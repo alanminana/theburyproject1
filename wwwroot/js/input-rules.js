@@ -30,6 +30,17 @@
     var TEL_MAX = 20;
 
     var MONTO_NAME = /(precio|costo|monto|sueldo|anticipo|importe|gastos)/i;
+
+    // Tope de un importe: el de la regla compartida o el que declara el campo con data-monto-max (el del servidor, por
+    // ejemplo en Cuentas por pagar). Pasarlo no vuelve atrás en silencio: se avisa junto al campo.
+    function topeDe(el) {
+        var tope = el ? parseFloat(el.getAttribute('data-monto-max')) : NaN;
+        return tope > 0 ? tope : MONTO_MAX;
+    }
+
+    function textoTope(el) {
+        return 'El importe máximo es $ ' + new Intl.NumberFormat('es-AR', { maximumFractionDigits: 2 }).format(topeDe(el)) + '.';
+    }
     var NO_MONTO_NAME = /(porcentaje|tasa|descuento|margen|recargo|cuota|cantidad|stock|puntaje|limite|filtro|buscar)/i;
 
     function ruleOf(el) {
@@ -158,7 +169,7 @@
     // dejaba "250.00", un monto mil veces menor sin aviso. Ahora se conservan los separadores de miles y sólo se
     // recortan los decimales cuando de verdad lo son (un único separador con 1, 2 o más de 3 dígitos detrás, o la coma/
     // punto final cuando hay ambos tipos).
-    function sanitizeMontoTexto(value, previo) {
+    function sanitizeMontoTexto(value, previo, tope) {
         var v = String(value || '').replace(/[^\d.,]/g, '');
         // Formato anglosajón con ambos separadores ("250,000.00"): el servidor lo lee con el MISMO contrato (el último es
         // el decimal), pero se lleva a es-AR acá para que lo escrito y lo guardado coincidan a simple vista.
@@ -173,7 +184,7 @@
             var decimalSeguro = (tienePunto && tieneComa) || (sepUnico && cola.length !== 3);
             if (decimalSeguro && cola.length > 2) v = v.slice(0, ultimo + 1) + cola.slice(0, 2);
         }
-        if (montoANumero(v) > MONTO_MAX) return previo || '';
+        if (montoANumero(v) > (tope || MONTO_MAX)) return previo || '';
         return v;
     }
 
@@ -303,16 +314,19 @@
         var partes = texto.split(/[.,]/);
         var sobran = e.isTrusted && /^insert/.test(e.inputType || '') && partes.length === 2 &&
             partes[1].length > Math.max(3, decimales);
-        if (sobran || (ruleOf(el) === 'monto' && (n > MONTO_MAX || n < 0))) {
+        var sobreTope = ruleOf(el) === 'monto' && n > topeDe(el);
+        if (sobran || sobreTope || (ruleOf(el) === 'monto' && n < 0)) {
             ponerValor(el, previo);
             texto = propio != null ? previo : antes;
         }
+        el._irTope = sobreTope;
         el._irTexto = texto;
         // "9.500," deja 9500 a la vista: el próximo dígito ya es decimal.
         el._irDecimal = propio != null && /[.,]$/.test(texto) && !leerMonto(texto, decimales).mal;
         // Un valor puesto por un programa es un número, no un texto con separadores: no puede ser ambiguo.
         el._irMal = (e.isTrusted || propio != null) && leerMonto(texto, decimales).mal;
-        if (!el._irMal) quitarAviso(el);
+        if (el._irTope && !el._irMal) avisar(el);
+        else if (!el._irMal) quitarAviso(el);
         else if (el._irAviso) avisar(el);
     }
 
@@ -451,6 +465,7 @@
     }
 
     function mensajeMonto(el) {
+        if (el._irTope && !el._irMal) return textoTope(el);
         var texto = el._irMal ? el._irTexto : '';
         if (AMBIGUO.test(texto)) {
             var partes = texto.split(/[.,]/);
@@ -474,7 +489,8 @@
         if (!aviso) {
             aviso = el._irAviso = document.createElement('span');
             aviso.id = 'monto-aviso-' + (++avisos);
-            aviso.className = 'block text-rose-500 text-xs';
+            // A la escala de las ayudas y en el rojo de 7:1 (antes, 13 px en un rojo de 4,5:1).
+            aviso.className = 'block erp-campo__error';
             aviso.setAttribute('role', 'alert');
             // Debajo del campo: se sale de los envoltorios que sólo le agregan el símbolo ($, US$).
             var caja = el;
@@ -484,9 +500,12 @@
         }
         var mensaje = mensajeMonto(el);
         if (aviso.textContent !== mensaje) aviso.textContent = mensaje;
-        // border-red-500 además de aria-invalid: jQuery Validate reescribe aria-invalid con sus propias reglas.
-        el.classList.add('border-red-500');
-        el.setAttribute('aria-invalid', 'true');
+        // border-red-500 además de aria-invalid: jQuery Validate reescribe aria-invalid con sus propias reglas. Lo que
+        // pasa el tope no queda escrito (el campo conserva su valor válido): se avisa, pero el campo no queda inválido.
+        var invalido = !!el._irMal;
+        el.classList.toggle('border-red-500', invalido);
+        if (invalido) el.setAttribute('aria-invalid', 'true');
+        else el.removeAttribute('aria-invalid');
         describir(el, aviso.id, true);
     }
 
@@ -509,6 +528,7 @@
         describir(el, el._irAviso.id, false);
         el._irAviso.remove();
         el._irAviso = null;
+        el._irTope = false;
         el.classList.remove('border-red-500');
         el.removeAttribute('aria-invalid');
     }
@@ -521,6 +541,8 @@
         if (!malos.length) return false;
         malos.forEach(avisar);
         malos[0].focus();
+        // El aviso va debajo del campo: que también quede a la vista (una barra fija al pie lo puede tapar).
+        if (malos[0]._irAviso) malos[0]._irAviso.scrollIntoView({ block: 'nearest' });
         return true;
     }
 
@@ -587,7 +609,12 @@
             if (el.type === 'number') {
                 onInputMontoNumber(el, e);
             } else {
-                apply(el, sanitizeMontoTexto(el.value, el._irPrev));
+                var limpio = sanitizeMontoTexto(el.value, el._irPrev, topeDe(el));
+                var pasoTope = rule === 'monto' && limpio !== el.value && montoANumero(el.value.replace(/[^\d.,]/g, '')) > topeDe(el);
+                apply(el, limpio);
+                el._irTope = pasoTope;
+                if (pasoTope) avisar(el);
+                else if (el._irAviso && !el._irMal) quitarAviso(el);
             }
             el._irPrev = el.value;
         }
@@ -616,7 +643,8 @@
             el.setAttribute('inputmode', 'decimal');
             if (el.type === 'number') {
                 // Un tope menor declarado por la pantalla (el saldo, por ejemplo) se respeta.
-                if (!(parseFloat(el.getAttribute('max')) <= MONTO_MAX)) el.setAttribute('max', String(MONTO_MAX));
+                var tope = topeDe(el);
+                if (!(parseFloat(el.getAttribute('max')) <= tope)) el.setAttribute('max', String(tope));
                 if (el.getAttribute('min') == null) el.setAttribute('min', '0');
             }
         }

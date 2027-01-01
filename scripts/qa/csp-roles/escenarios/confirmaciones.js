@@ -7,7 +7,7 @@
 module.exports = [{
   nombre: 'Manejadores data-confirm / data-action (csp-actions.js) sobre una pagina real: dialogo cancelar/aceptar, call-self, toggle-hide, remove-closest, history-back, print',
   async fn(E, page) {
-    const cancelar = () => E.click(page, '#confirmModal .border-t [data-confirm-modal-close]');
+    const cancelar = () => E.click(page, '#confirmModal [data-confirm-modal-cancelar]');
     const aceptar = () => E.click(page, '#confirmModalAction');
     const inyectar = () => page.evaluate(() => {
       const d = document.createElement('div'); d.id = 'qa-csp-zona'; d.style.cssText = 'position:fixed;top:60px;left:10px;z-index:99999;background:#fff;padding:8px';

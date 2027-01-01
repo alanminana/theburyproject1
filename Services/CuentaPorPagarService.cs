@@ -34,7 +34,11 @@ namespace TheBuryProject.Services
         /// <summary>Tolerancia con la que Neto + IVA debe igualar al Total informado por el proveedor.</summary>
         public const decimal ToleranciaTotal = 0.01m;
 
-        private const decimal ImporteMaximo = 9_999_999_999_999m;
+        /// <summary>
+        /// Tope de todo importe del libro (comprobantes, pagos, anticipos e imputaciones). Público para que las pantallas de Cuentas
+        /// por pagar lo usen como tope del navegador (B-12, <c>data-monto-max</c>) en lugar del general de <c>input-rules.js</c>.
+        /// </summary>
+        public const decimal ImporteMaximo = 9_999_999_999_999m;
 
         private readonly AppDbContext _context;
         private readonly IRelojComercial _reloj;

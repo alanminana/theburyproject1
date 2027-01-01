@@ -378,6 +378,14 @@ public class VentaEnvioServiceTests : IDisposable
         envio.FechaEntregaReal = entregaReal;
         envio.UpdatedAt = updatedAt;
         await _context.SaveChangesAsync();
+        if (updatedAt.HasValue)
+        {
+            // SaveChanges pone UpdatedAt = DateTime.UtcNow en lo modificado (AppDbContext) y pisaba la fecha del caso: la
+            // prueba solo pasaba si el mes UTC coincidía con el del día comercial (fallaba de 21 a 24 h ART del último día).
+            await _context.VentaEnvios.Where(e => e.Id == envio.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(e => e.UpdatedAt, updatedAt));
+            await _context.Entry(envio).ReloadAsync();
+        }
         return venta;
     }
 

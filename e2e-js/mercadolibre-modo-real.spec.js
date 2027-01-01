@@ -164,7 +164,7 @@ test('volver a simulación: exige motivo, confirma en tono primario, Escape no e
     await expect(dialogo(page)).toBeVisible();
     await expect(cancelar(page)).toBeFocused();
     await expect(page.locator('#confirmModalLabel')).toHaveText('Volver a modo simulación');
-    await expect(page.locator('#confirmModalAction')).not.toHaveClass(/bg-red-800/);
+    await expect(page.locator('#confirmModalAction')).not.toHaveClass(/btn-erp-danger--lleno/);
     await page.keyboard.press('Escape');
     await expect(dialogo(page)).toBeHidden();
     await page.waitForTimeout(300);

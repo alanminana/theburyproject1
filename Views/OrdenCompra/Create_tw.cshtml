@@ -34,20 +34,27 @@
         : null;
     var productoInicial = Context.Request.Query["productoId"].ToString();
     var elegirOtro = Url.Action("Create", "OrdenCompra", new { productoId = string.IsNullOrEmpty(productoInicial) ? null : productoInicial });
+
+    // P-18: los mismos límites que OrdenCompraViewModel.Validate (del 01/01/2000 a mañana en UTC).
+    var emisionMinima = OrdenCompraUiHelper.FechaEmisionMinima.ToString("yyyy-MM-dd");
+    var emisionMaxima = OrdenCompraUiHelper.FechaEmisionMaxima(Reloj.AhoraUtc).ToString("yyyy-MM-dd");
 }
 
 @section Styles {
+    @* La tabla de productos es la del listado (erp-listado.css); el módulo, después, para que sus retoques ganen. *@
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
     <partial name="_OrdenCompraModuleStyles" />
 }
 
 <div id="ordencompra-form" class="erp-legible oc-alta">
     <header class="oc-alta__cabecera">
+        @* data-oc-salir: con productos cargados, salir por acá pregunta antes (ordencompra-form.js, P-05). *@
         <nav aria-label="Ruta de navegación" class="oc-ficha__ruta">
-            <a asp-controller="OrdenCompra" asp-action="Index" class="erp-enlace">Órdenes de compra</a>
+            <a asp-controller="OrdenCompra" asp-action="Index" class="erp-enlace" data-oc-salir>Órdenes de compra</a>
             <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
             @if (esEdicion)
             {
-                <a asp-action="Details" asp-route-id="@Model!.Id" class="erp-enlace">@Model.Numero</a>
+                <a asp-action="Details" asp-route-id="@Model!.Id" class="erp-enlace" data-oc-salir>@Model.Numero</a>
                 <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
                 <span aria-current="page">Editar</span>
             }
@@ -71,6 +78,9 @@
 
     @if (!ViewData.ModelState.IsValid)
     {
+        @* P-47: el resumen común (Shared/_ErroresFormulario). Cada error dice de qué campo es («Proveedor: …», porque el mensaje
+           del enlace de datos no lo nombra) y lleva un enlace al campo; el proveedor fijo (la orden nace desde su ficha) no tiene
+           selector y va sin enlace ni nombre. *@
         var etiquetas = new Dictionary<string, string>
         {
             ["ProveedorId"] = "Proveedor",
@@ -78,33 +88,14 @@
             ["FechaEntregaEstimada"] = "Entrega estimada",
             ["Observaciones"] = "Observaciones"
         };
-        <div id="banner-errores" role="alert" tabindex="-1" class="alert-erp alert-erp-error oc-alta__errores">
-            <span class="material-symbols-outlined" aria-hidden="true">error</span>
-            <div class="oc-alta__errores-texto">
-                <p><strong>Corregí estos datos para guardar la orden</strong></p>
-                <ul>
-                    @foreach (var entrada in ViewData.ModelState)
-                    {
-                        foreach (var error in entrada.Value!.Errors)
-                        {
-                            <li>
-                                @if (etiquetas.TryGetValue(entrada.Key, out var etiqueta) && !(entrada.Key == "ProveedorId" && nombreFijo != null))
-                                {
-                                    <a href="#@entrada.Key" class="erp-enlace">@etiqueta</a><span>: @error.ErrorMessage</span>
-                                }
-                                else
-                                {
-                                    @error.ErrorMessage
-                                }
-                            </li>
-                        }
-                    }
-                </ul>
-            </div>
-            <button type="button" data-dismiss-target="banner-errores" aria-label="Cerrar errores" class="btn-erp-ghost btn-erp-sm">
-                <span class="material-symbols-outlined" aria-hidden="true">close</span>
-            </button>
-        </div>
+        if (nombreFijo != null) etiquetas.Remove("ProveedorId");
+        var errores = ViewData.ModelState
+            .SelectMany(entrada => entrada.Value!.Errors.Select(error =>
+                etiquetas.TryGetValue(entrada.Key, out var etiqueta)
+                    ? new ErrorFormulario(entrada.Key, $"{etiqueta}: {error.ErrorMessage}")
+                    : new ErrorFormulario(null, error.ErrorMessage)))
+            .ToList();
+        <partial name="_ErroresFormulario" model="@(new ErroresFormularioVista("banner-errores", errores))" />
     }
 
     <form asp-action="@(esEdicion ? "Edit" : "Create")" asp-route-id="@(esEdicion ? Model!.Id : (int?)null)" method="post" id="form-orden" data-prevent-double-submit class="oc-alta__form">
@@ -128,7 +119,7 @@
                                 <span class="erp-campo__etiqueta">Proveedor</span>
                                 <p class="oc-alta__fijo">
                                     <strong>@nombreFijo</strong>
-                                    <a class="erp-enlace" href="@elegirOtro">Elegir otro proveedor</a>
+                                    <a class="erp-enlace" href="@elegirOtro" data-oc-salir>Elegir otro proveedor</a>
                                 </p>
                                 <input type="hidden" asp-for="ProveedorId" />
                                 <input type="hidden" name="proveedorFijo" value="true" />
@@ -155,8 +146,9 @@
                         }
                         <div class="erp-campo">
                             <label for="FechaEmision">Fecha de emisión</label>
-                            <input type="date" data-fecha="hoy" asp-for="FechaEmision" class="input-erp" />
-                            <span asp-validation-for="FechaEmision" class="erp-campo__error"></span>
+                            @* hoy-libre: hoy por defecto, sin el mínimo de hoy (fecha-defaults.js); una orden pedida antes se carga con su fecha. *@
+                            <input type="date" data-fecha="hoy-libre" asp-for="FechaEmision" min="@emisionMinima" max="@emisionMaxima" class="input-erp" />
+                            <span asp-validation-for="FechaEmision" id="FechaEmision-error" class="erp-campo__error"></span>
                         </div>
                         <div class="erp-campo">
                             <label for="FechaEntregaEstimada">Entrega estimada</label>
@@ -224,14 +216,17 @@
                         </button>
                     </div>
                     <p class="sr-only" id="ordencompra-resultados-estado" role="status"></p>
-                    <div class="oc-ficha__tabla" role="region" aria-label="Productos agregados a la orden" tabindex="0">
-                        <table data-erp-cards class="erp-tabla oc-alta__lista">
+                    @* Tabla de datos de la sección, como la de Clientes (erp-listado.css): lo último de la sección, de borde a borde. Las
+                       filas las dibuja ordencompra-form.js; la fila no abre nada, así que el producto va en erp-listado__cliente. *@
+                    <div class="erp-listado__region" role="region" aria-label="Productos agregados a la orden" tabindex="0">
+                        <table data-erp-cards class="erp-tabla erp-listado__tabla oc-alta__lista">
+                            <caption class="sr-only">Productos de la orden</caption>
                             <thead>
                                 <tr>
-                                    <th scope="col" data-card="title">Producto</th>
-                                    <th scope="col" data-card="third" class="erp-tabla__num">Cantidad</th>
-                                    <th scope="col" data-card="third" class="erp-tabla__num">Precio</th>
-                                    <th scope="col" data-card="third" class="erp-tabla__num">Subtotal</th>
+                                    <th scope="col" data-col="producto">Producto</th>
+                                    <th scope="col" data-col="cantidad" class="erp-tabla__num">Cantidad</th>
+                                    <th scope="col" data-col="precio" class="erp-tabla__num">Precio</th>
+                                    <th scope="col" data-col="total" class="erp-tabla__num">Subtotal</th>
                                     <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
                                 </tr>
                             </thead>
@@ -262,6 +257,8 @@
                     <div class="erp-campo">
                         <label for="inp-descuento">Descuento en pesos</label>
                         <input data-rule="monto" type="number" id="inp-descuento" step="0.01" min="0" placeholder="0,00" value="@descuentoInicial" class="input-erp" />
+                        @* P-19: un descuento mayor que el subtotal se avisa acá (ordencompra-form.js). *@
+                        <p id="oc-descuento-aviso" class="erp-campo__error"></p>
                     </div>
                 </details>
                 <p class="erp-total">
@@ -278,7 +275,7 @@
         <div data-ayuda-ancla="compras-guardar" class="erp-barra-accion oc-alta__barra">
             <p class="oc-alta__barra-texto">@(esEdicion ? "Los cambios se guardan en esta orden." : "Revisá el proveedor y los productos antes de guardar.")</p>
             <div class="erp-barra-accion__botones">
-                <a asp-action="@(esEdicion ? "Details" : "Index")" asp-route-id="@(esEdicion ? Model!.Id : (int?)null)" class="btn-erp-ghost">Cancelar</a>
+                <a asp-action="@(esEdicion ? "Details" : "Index")" asp-route-id="@(esEdicion ? Model!.Id : (int?)null)" class="btn-erp-ghost" data-oc-salir>Cancelar</a>
                 <button type="submit" class="btn-erp-primary">
                     <span class="material-symbols-outlined" aria-hidden="true">save</span>
                     @(esEdicion ? "Guardar cambios" : "Guardar orden")

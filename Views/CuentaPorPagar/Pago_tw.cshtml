@@ -73,20 +73,24 @@
 
     <section class="erp-seccion" aria-labelledby="cxp-pago-imp-titulo">
         <h2 id="cxp-pago-imp-titulo" class="erp-seccion__titulo">Comprobantes a los que se imputó</h2>
-        <div class="overflow-x-auto" role="region" aria-label="Imputaciones del pago" tabindex="0">
-            <table class="erp-tabla" data-erp-cards>
+        <div class="erp-listado__region" role="region" aria-label="Imputaciones del pago" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
+                <caption class="sr-only">Comprobantes a los que se imputó el pago</caption>
                 <thead>
                     <tr>
-                        <th scope="col" data-card="half">Comprobante</th>
-                        <th scope="col" data-card="half" class="erp-tabla__num">Importe imputado</th>
+                        <th scope="col" data-col="numero">Comprobante</th>
+                        <th scope="col" data-col="total" class="erp-tabla__num">Importe imputado</th>
                     </tr>
                 </thead>
                 <tbody>
                     @foreach (var i in Model.Imputaciones)
                     {
                         <tr>
-                            <td><a asp-action="Detalle" asp-route-id="@i.ComprobanteId" class="erp-enlace">@i.ComprobanteNumero</a></td>
-                            <td class="erp-tabla__num">@CuentaPorPagarUiHelper.Moneda(i.Monto)</td>
+                            <td data-col="numero"><a asp-action="Detalle" asp-route-id="@i.ComprobanteId" class="erp-listado__numero">@i.ComprobanteNumero</a></td>
+                            <td data-col="total" class="erp-tabla__num">
+                                <span class="erp-listado__dato erp-listado__solo-tarjeta">Importe imputado</span>
+                                <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(i.Monto)</span>
+                            </td>
                         </tr>
                     }
                 </tbody>
@@ -104,3 +108,8 @@
 </div>
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/cuentaporpagar.css" asp-append-version="true" />
+}

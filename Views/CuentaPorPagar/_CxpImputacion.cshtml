@@ -2,7 +2,10 @@
 @* Facturas con saldo y cuánto se le aplica a cada una (H-22: la misma tabla en «Registrar pago», «Aplicar anticipo» y «Aplicar
    nota de crédito»). En el pago, «Pagar el saldo» pone el saldo completo; al aplicar un saldo a favor, «Completar» pone lo
    disponible. Lo calcula cuenta-por-pagar-imputacion.js y el servidor valida todo (que ninguna fila supere su saldo y la suma).
-   Si el envío falló, se conservan los importes cargados (las filas se reenvían en el mismo orden que las pendientes). *@
+   Si el envío falló, se conservan los importes cargados (las filas se reenvían en el mismo orden que las pendientes).
+   Cada importe: la regla de montos de input-rules.js con el tope del servidor (B-12, data-monto-max) y sin restaurarse al volver
+   con «Atrás» (B-1, autocomplete="off"). La fila tiene campos: el comprobante va en erp-listado__cliente y no en
+   erp-listado__numero, cuyo enlace cubriría la fila y taparía los campos (formato de Clientes, erp-listado.css). *@
 @{
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     decimal? Previo(int comprobanteId) => Model.Previas.FirstOrDefault(i => i.ComprobanteId == comprobanteId)?.Monto;
@@ -11,14 +14,15 @@
 <section class="erp-seccion" data-ayuda-ancla="proveedores-imputar-facturas" aria-labelledby="cxp-imputar-titulo">
     <h2 id="cxp-imputar-titulo" class="erp-seccion__titulo">@Model.Titulo</h2>
     <p class="erp-campo__ayuda">@Model.Ayuda</p>
-    <div class="mt-3 overflow-x-auto" role="region" aria-label="Facturas con saldo pendiente" tabindex="0">
-        <table class="erp-tabla" data-erp-cards>
+    <div class="mt-3 erp-listado__region" role="region" aria-label="Facturas con saldo pendiente" tabindex="0">
+        <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
+            <caption class="sr-only">@(esPago ? "Facturas con saldo pendiente y cuánto le pagás a cada una" : "Facturas con saldo pendiente y cuánto le aplicás a cada una")</caption>
             <thead>
                 <tr>
-                    <th scope="col" data-card="title">Comprobante</th>
-                    <th scope="col" data-card="half">Vencimiento</th>
-                    <th scope="col" data-card="half" class="erp-tabla__num">Saldo</th>
-                    <th scope="col">@(esPago ? "Cuánto le pagás" : "Cuánto aplicás")</th>
+                    <th scope="col" data-col="numero">Comprobante</th>
+                    <th scope="col" data-col="vence">Vencimiento</th>
+                    <th scope="col" data-col="total" class="erp-tabla__num">Saldo</th>
+                    <th scope="col" data-col="monto">@(esPago ? "Cuánto le pagás" : "Cuánto aplicás")</th>
                 </tr>
             </thead>
             <tbody>
@@ -29,19 +33,31 @@
                     var saldo = c.SaldoPendiente.ToString(inv);
                     var id = Model.Prefijo + "_" + i + "__Monto";
                     <tr data-cxp-fila>
-                        <td>
-                            <span class="block whitespace-nowrap font-semibold">@c.NumeroComprobante</span>
-                            <span class="erp-campo__ayuda block">@CuentaPorPagarUiHelper.NombreTipo(c.Tipo)</span>
+                        <td data-col="numero">
+                            <span class="erp-listado__cliente whitespace-nowrap">@c.NumeroComprobante</span>
+                            <span class="erp-listado__dato">@CuentaPorPagarUiHelper.NombreTipo(c.Tipo)</span>
                         </td>
-                        <td class="whitespace-nowrap">
-                            @CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento)
+                        <td data-col="vence" class="whitespace-nowrap">
+                            @if (c.FechaVencimiento.HasValue)
+                            {
+                                <span class="erp-listado__solo-tarjeta">Vence el </span>@CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento)
+                            }
+                            else
+                            {
+                                <span class="erp-listado__solo-tabla">—</span><span class="erp-listado__solo-tarjeta">Sin vencimiento</span>
+                            }
                             @if (c.DiasVencido > 0)
                             {
                                 <span class="block font-semibold text-rose-300">Vencido hace @c.DiasVencido día@(c.DiasVencido == 1 ? "" : "s")</span>
                             }
                         </td>
-                        <td class="erp-tabla__num">@CuentaPorPagarUiHelper.Moneda(c.SaldoPendiente)</td>
-                        <td>
+                        <td data-col="total" class="erp-tabla__num">
+                            <span class="erp-listado__dato erp-listado__solo-tarjeta">Saldo</span>
+                            <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(c.SaldoPendiente)</span>
+                        </td>
+                        <td data-col="monto">
+                            @* En la tarjeta no hay encabezado: el rótulo de la columna va arriba del campo. *@
+                            <span class="erp-listado__solo-tarjeta" aria-hidden="true">@(esPago ? "Cuánto le pagás" : "Cuánto aplicás")</span>
                             <input type="hidden" name="@(Model.Prefijo)[@i].ComprobanteId" value="@c.Id" />
                             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                                 @if (esPago)
@@ -52,7 +68,7 @@
                                     </label>
                                 }
                                 <input type="number" id="@id" name="@(Model.Prefijo)[@i].Monto" step="0.01" min="0" max="@saldo" inputmode="decimal"
-                                       data-cxp-imputar
+                                       autocomplete="off" data-rule="monto" data-monto-max="@CuentaPorPagarImportesUi.Maximo" data-cxp-imputar
                                        aria-label="@(esPago ? "Importe a imputar al comprobante" : "Importe a aplicar a la factura") @c.NumeroComprobante"
                                        value="@(previo.HasValue && previo.Value != 0 ? previo.Value.ToString(inv) : "")"
                                        class="input-erp max-w-xs" />

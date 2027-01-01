@@ -18,7 +18,7 @@ const PARTIAL = leer('Views/Shared/_ConfirmModal.cshtml').replace(/@\*[\s\S]*?\*
 
 const PAGINA = `<!doctype html><html lang="es" class="dark"><head><meta charset="utf-8"><title>harness</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="/tailwind.css"></head><body class="bg-slate-950 text-slate-100">
+<link rel="stylesheet" href="/tailwind.css"><link rel="stylesheet" href="/css/palette.css"><link rel="stylesheet" href="/css/theme-ml.css"><link rel="stylesheet" href="/css/shared-components.css"><link rel="stylesheet" href="/css/erp-legible.css"></head><body class="bg-slate-950 text-slate-100">
 <button type="button" id="abrir">Abrir</button>
 <button type="button" id="abrirOtro">Abrir otro modal</button>
 <dialog id="otro" aria-label="Otro modal" class="m-auto p-4"><button type="button" id="desdeOtro">Eliminar</button></dialog>
@@ -39,6 +39,8 @@ async function cargar(page) {
     await page.route(`${ORIGIN}/**`, async (route) => {
         const url = new URL(route.request().url());
         if (url.pathname === '/tailwind.css') return route.fulfill({ contentType: 'text/css', body: leer('wwwroot/css/tailwind.css') });
+        // El confirmador usa el diálogo canónico (erp-legible.css), como en la página real.
+        if (url.pathname.startsWith('/css/')) return route.fulfill({ contentType: 'text/css', body: leer(`wwwroot${url.pathname}`) });
         if (url.pathname === '/shared-ui.js') return route.fulfill({ contentType: 'text/javascript', body: leer('wwwroot/js/shared-ui.js') });
         if (url.pathname === '/csp-actions.js') return route.fulfill({ contentType: 'text/javascript', body: leer('wwwroot/js/csp-actions.js') });
         return route.fulfill({ contentType: 'text/html; charset=utf-8', body: url.pathname === '/' ? PAGINA : 'ok' });
@@ -100,7 +102,7 @@ test('aperturas consecutivas solo ejecutan el callback vigente', async ({ page }
     });
     await expect(page.locator('#confirmModalLabel')).toHaveText('Confirmar acción');
     await expect(page.locator('#confirmModalAction')).toHaveText('Confirmar');
-    await expect(page.locator('#confirmModalAction')).toHaveClass(/bg-red-800/);
+    await expect(page.locator('#confirmModalAction')).toHaveClass(/btn-erp-danger--lleno/);
     await page.locator('#confirmModalAction').click();
     expect(await llamadas(page)).toEqual(['dos']);
 });
@@ -162,7 +164,8 @@ test('móvil 360px: entra en pantalla sin desbordar', async ({ page }) => {
     const caja = await dialogo(page).boundingBox();
     expect(caja.x).toBeGreaterThanOrEqual(0);
     expect(caja.x + caja.width).toBeLessThanOrEqual(360);
-    expect(caja.height).toBeLessThanOrEqual(640 - 30);
+    // El diálogo canónico (erp-dialogo) deja .75rem arriba y abajo.
+    expect(caja.height).toBeLessThanOrEqual(640 - 24);
     await page.locator('#confirmModalAction').click();
     await expect(dialogo(page)).toBeHidden();
 });

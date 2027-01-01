@@ -2,17 +2,24 @@
  *
  * Para cada <table data-erp-cards> copia a las celdas de cada fila la etiqueta
  * (data-label) y el rol (data-card) que declara el <th> de su columna, para que
- * el CSS pueda dibujar la fila como tarjeta en telefono. No mueve ni envuelve
- * nodos: solo escribe atributos, asi que no interfiere con otros scripts.
- * Ademas, mientras la tabla se ve como tarjetas (display distinto de table),
- * restituye los roles ARIA de tabla que el navegador pierde.
+ * el CSS pueda dibujar la fila como tarjeta. No mueve ni envuelve nodos: solo
+ * escribe atributos, asi que no interfiere con otros scripts.
+ * Decide cuando la tabla se ve como tarjetas (data-erp-tarjetas): siempre en
+ * telefono y, en una pantalla mas ancha, cuando la tabla no entra en su lugar y
+ * ese lugar es angosto (ANGOSTO). Asi una tabla con zoom de 200 % o en una tablet
+ * no obliga a desplazarse de costado para llegar a sus botones; una tabla ancha de
+ * escritorio, con su scroll horizontal, sigue igual.
+ * Mientras se ve como tarjetas, restituye los roles ARIA de tabla que el navegador pierde.
  */
 (function () {
     'use strict';
 
     var TABLE_ROLES = { TABLE: 'table', THEAD: 'rowgroup', TBODY: 'rowgroup', TFOOT: 'rowgroup', TR: 'row', TH: 'columnheader', TD: 'cell' };
     var mq = window.matchMedia('(max-width: 639.98px)');
+    // Por encima de este ancho de su lugar, una tabla que no entra sigue siendo tabla (con su scroll horizontal).
+    var ANGOSTO = 720;
     var tables = [];
+    var vistas = new WeakSet();
 
     function labelOf(th) {
         var clone = th.cloneNode(true);
@@ -89,15 +96,55 @@
         Array.prototype.forEach.call(thead.querySelectorAll('tr, th'), function (n) { n.setAttribute('role', 'presentation'); });
     }
 
-    function refresh(table) {
-        annotate(table);
-        setRoles(table, mq.matches);
+    // El lugar de la tabla: su región con scroll horizontal o, si no tiene, su contenedor.
+    function lugarDe(table) {
+        return table.closest('[data-oc-scroll-region]') || table.parentElement;
     }
 
+    // ¿Tarjetas? En teléfono, siempre. Si no, solo si como tabla no entra en un lugar angosto. Se mide como tabla
+    // (sin el atributo) dentro del mismo cuadro, antes de pintar: no se ve el cambio.
+    function tarjetas(table) {
+        if (mq.matches) return true;
+        var lugar = lugarDe(table);
+        var ancho = lugar ? lugar.clientWidth : 0;
+        if (!ancho || ancho >= ANGOSTO) return false;
+        var antes = table.hasAttribute('data-erp-tarjetas');
+        if (antes) table.removeAttribute('data-erp-tarjetas');
+        var necesita = table.scrollWidth;
+        if (antes) table.setAttribute('data-erp-tarjetas', '');
+        return necesita > ancho + 1;
+    }
+
+    function modo(table) {
+        var on = tarjetas(table);
+        if (on !== table.hasAttribute('data-erp-tarjetas')) table.toggleAttribute('data-erp-tarjetas', on);
+        setRoles(table, on);
+    }
+
+    function refresh(table) {
+        annotate(table);
+        modo(table);
+    }
+
+    // El tamaño del lugar cambia con la ventana, el zoom, el menú lateral o un panel que se abre al lado. La tabla misma se
+    // ensancha después de iniciarse (los anchos y el orden de las columnas, la fuente que termina de cargar): también se mide.
+    // Al decidir se mide como tabla y se vuelve al modo elegido, así que esa medición no cambia el tamaño final ni repite el aviso.
+    var medir = typeof ResizeObserver === 'function' ? new ResizeObserver(function (entradas) {
+        entradas.forEach(function (e) {
+            if (e.target.tagName === 'TABLE') { if (e.target.isConnected) modo(e.target); return; }
+            tables.forEach(function (t) { if (t.isConnected && lugarDe(t) === e.target) modo(t); });
+        });
+    }) : null;
+
     function init(table) {
+        if (vistas.has(table)) { refresh(table); return; }
+        vistas.add(table);
         var pending = false;
         refresh(table);
         tables.push(table);
+        var lugar = lugarDe(table);
+        if (medir && lugar) medir.observe(lugar);
+        if (medir) medir.observe(table);
         new MutationObserver(function () {
             if (pending) return;
             pending = true;
@@ -107,8 +154,21 @@
 
     function boot() {
         Array.prototype.forEach.call(document.querySelectorAll('table[data-erp-cards]'), init);
-        var onChange = function () { tables.forEach(function (t) { setRoles(t, mq.matches); }); };
+        var onChange = function () {
+            tables = tables.filter(function (t) { return t.isConnected; });
+            tables.forEach(modo);
+        };
         if (mq.addEventListener) mq.addEventListener('change', onChange); else mq.addListener(onChange);
+        // Las tablas que llegan después (búsqueda en vivo, paneles por AJAX) se toman solas.
+        new MutationObserver(function (cambios) {
+            cambios.forEach(function (c) {
+                Array.prototype.forEach.call(c.addedNodes, function (n) {
+                    if (n.nodeType !== 1) return;
+                    if (n.matches('table[data-erp-cards]')) init(n);
+                    else Array.prototype.forEach.call(n.querySelectorAll('table[data-erp-cards]'), init);
+                });
+            });
+        }).observe(document.body, { childList: true, subtree: true });
     }
 
     // Para una pantalla que reemplaza la tabla entera al buscar.
@@ -117,5 +177,7 @@
         Array.prototype.forEach.call(raiz.querySelectorAll('table[data-erp-cards]'), init);
     };
 
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
+    // El script va al final del <body>: las tablas de la página ya están y se marcan antes de pintarse
+    // (en el teléfono no asoma la tabla un instante antes de las tarjetas).
+    if (document.body) boot(); else document.addEventListener('DOMContentLoaded', boot);
 })();

@@ -42,6 +42,8 @@ public class ProveedorIndexErrorCargaHttpTests : IClassFixture<ProveedorIndexErr
         public Task CreateAsync(Proveedor proveedor) => throw new NotImplementedException();
         public Task UpdateAsync(Proveedor proveedor) => throw new NotImplementedException();
         public Task<bool> DeleteAsync(int id) => throw new NotImplementedException();
+        public Task<ProveedorActividad?> GetActividadAsync(int id) => throw new NotImplementedException();
+        public Task<ProveedorCambioActividad?> CambiarActividadAsync(int id, bool activo, byte[] rowVersion) => throw new NotImplementedException();
         public Task<bool> ExistsCuitAsync(string cuit, int? excludeId = null) => throw new NotImplementedException();
         public Task<IEnumerable<Proveedor>> SearchAsync(string? searchTerm = null, bool soloActivos = false,
             string? orderBy = null, string? orderDirection = "asc") => throw new NotImplementedException();
@@ -91,9 +93,10 @@ public class ProveedorIndexErrorCargaHttpTests : IClassFixture<ProveedorIndexErr
         Assert.Contains("orderDirection=desc", href);
         Assert.Contains("pageNumber=2", href);
 
-        // El formulario de búsqueda sigue mostrando lo que se pidió y lleva el estado elegido.
+        // El formulario de búsqueda sigue mostrando lo que se pidió y lleva el estado elegido (en «Mostrar», dentro de «Más filtros»).
         Assert.Matches("id=\"filtro-buscar\"[^>]*value=\"acme\"", html);
-        Assert.Contains("<input type=\"hidden\" name=\"estado\" value=\"inactivos\" />", html);
+        Assert.Matches("<select id=\"proveedor-filtro-estado\" name=\"estado\"[^>]*>.*?<option value=\"inactivos\" selected=\"selected\"",
+            Regex.Replace(html, @"\s+", " "));
     }
 }
 

@@ -140,19 +140,21 @@ public class ListadosEstadoActividadHttpTests : IClassFixture<CustomWebApplicati
         var porDefecto = await GetAsync("/Proveedor?searchTerm=Estadoprovqa");
         Assert.Contains("Estadoprovqa Visible", porDefecto);
         Assert.DoesNotContain("Estadoprovqa Oculto", porDefecto);
-        Assert.Matches(@">\s*1 proveedor activo\b", porDefecto);
-        Assert.Matches(@"<a[^>]*aria-current=""true""[^>]*>\s*Activos\b", porDefecto);
+        // Como Clientes: el conteo siempre a la vista y el estado elegido en «Mostrar» (Más filtros).
+        Assert.Matches(@"<strong>1</strong> proveedor activo\b", porDefecto);
+        Assert.Matches(@"<option value=""activos"" selected=""selected""[^>]*>Activos \(1\)</option>", porDefecto);
 
         var inactivos = await GetAsync("/Proveedor?searchTerm=Estadoprovqa&estado=inactivos");
         Assert.Contains("Estadoprovqa Oculto", inactivos);
         Assert.DoesNotContain("Estadoprovqa Visible", inactivos);
-        Assert.Matches(@">\s*1 proveedor inactivo\b", inactivos);
+        Assert.Matches(@"<strong>1</strong> proveedor inactivo\b", inactivos);
+        Assert.Matches(@"<option value=""inactivos"" selected=""selected""", inactivos);
 
         var todos = await GetAsync("/Proveedor?searchTerm=Estadoprovqa&estado=todos");
         Assert.Contains("Estadoprovqa Visible", todos);
         Assert.Contains("Estadoprovqa Oculto", todos);
         Assert.Contains("· 1 activo", todos);
-        Assert.Matches(@"<a[^>]*aria-current=""true""[^>]*>\s*Todos\b", todos);
+        Assert.Matches(@"<option value=""todos"" selected=""selected""", todos);
     }
 
     [Fact]

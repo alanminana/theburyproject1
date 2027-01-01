@@ -32,8 +32,9 @@ namespace TheBuryProject.Controllers
 
         // ---------- listados y consultas ----------
 
+        // Con parcial=true responde solo la región de resultados: la búsqueda en vivo (erp-listado.js) la reemplaza.
         [HttpGet]
-        public async Task<IActionResult> Index(FiltroComprobantesProveedor filtro)
+        public async Task<IActionResult> Index(FiltroComprobantesProveedor filtro, bool parcial = false)
         {
             filtro ??= new FiltroComprobantesProveedor();
             var vm = new CuentaPorPagarIndexViewModel
@@ -44,7 +45,7 @@ namespace TheBuryProject.Controllers
                 PuedeRegistrarComprobantes = User.TienePermiso("cuentasporpagar", "createinvoice"),
                 PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay")
             };
-            return View("Index_tw", vm);
+            return parcial ? PartialView("_CxpResultados", vm) : View("Index_tw", vm);
         }
 
         [HttpGet]
@@ -391,6 +392,8 @@ namespace TheBuryProject.Controllers
                     vm.Pendientes = await _service.ObtenerPendientesAsync(datos.ProveedorId);
                     vm.Cheques = await _service.ObtenerChequesAsync(datos.ProveedorId);
                     vm.Origenes = await _tesoreria.ListarOrigenesAsync(soloActivos: true);
+                    vm.Reciente = AvisoOperacionRecienteViewModel.AlPagar(
+                        await _service.ObtenerEgresoRecienteAsync(datos.ProveedorId), _currentUser.GetUsername());
                 }
             }
             if (vm.Proveedor is null)
@@ -410,6 +413,8 @@ namespace TheBuryProject.Controllers
                 {
                     vm.Cheques = await _service.ObtenerChequesAsync(datos.ProveedorId);
                     vm.Origenes = await _tesoreria.ListarOrigenesAsync(soloActivos: true);
+                    vm.Reciente = AvisoOperacionRecienteViewModel.AlAnticipar(
+                        await _service.ObtenerEgresoRecienteAsync(datos.ProveedorId), _currentUser.GetUsername());
                 }
             }
             if (vm.Proveedor is null)
@@ -431,7 +436,9 @@ namespace TheBuryProject.Controllers
                 Anticipo = anticipo,
                 Pendientes = await _service.ObtenerPendientesAsync(anticipo.ProveedorId),
                 Imputaciones = previas ?? new List<ImputacionRequest>(),
-                ClaveIdempotencia = string.IsNullOrWhiteSpace(clave) ? Guid.NewGuid().ToString("N") : clave
+                ClaveIdempotencia = string.IsNullOrWhiteSpace(clave) ? Guid.NewGuid().ToString("N") : clave,
+                Reciente = AvisoOperacionRecienteViewModel.AlAplicar(
+                    await _service.ObtenerAplicacionRecienteDeAnticipoAsync(anticipoId), _currentUser.GetUsername())
             };
         }
 
@@ -447,7 +454,9 @@ namespace TheBuryProject.Controllers
                 NotaCredito = nc.Cabecera,
                 Pendientes = await _service.ObtenerPendientesAsync(nc.Cabecera.ProveedorId),
                 Imputaciones = previas ?? new List<ImputacionRequest>(),
-                ClaveIdempotencia = string.IsNullOrWhiteSpace(clave) ? Guid.NewGuid().ToString("N") : clave
+                ClaveIdempotencia = string.IsNullOrWhiteSpace(clave) ? Guid.NewGuid().ToString("N") : clave,
+                Reciente = AvisoOperacionRecienteViewModel.AlAplicar(
+                    await _service.ObtenerAplicacionRecienteDeNotaCreditoAsync(notaCreditoId), _currentUser.GetUsername())
             };
         }
 

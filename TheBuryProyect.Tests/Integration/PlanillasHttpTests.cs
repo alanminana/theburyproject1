@@ -665,6 +665,9 @@ public partial class PlanillasHttpTests : IClassFixture<CustomWebApplicationFact
             public Task<Proveedor?> GetByIdAsync(int id) => real.GetByIdAsync(id);
             public Task CreateAsync(Proveedor proveedor) => real.CreateAsync(proveedor);
             public Task<bool> DeleteAsync(int id) => real.DeleteAsync(id);
+            public Task<ProveedorActividad?> GetActividadAsync(int id) => real.GetActividadAsync(id);
+            public Task<ProveedorCambioActividad?> CambiarActividadAsync(int id, bool activo, byte[] rowVersion) =>
+                real.CambiarActividadAsync(id, activo, rowVersion);
             public Task<bool> ExistsCuitAsync(string cuit, int? excludeId = null) => real.ExistsCuitAsync(cuit, excludeId);
             public Task<IEnumerable<Proveedor>> SearchAsync(string? searchTerm = null, bool soloActivos = false, string? orderBy = null, string? orderDirection = "asc") =>
                 real.SearchAsync(searchTerm, soloActivos, orderBy, orderDirection);

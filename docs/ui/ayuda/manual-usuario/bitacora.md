@@ -371,3 +371,38 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
 - **Resultado.** Llegan al final a 1366 y a 390 los cinco recorridos de Medios (con el nuevo), los cuatro de conversión del dólar y de carga a mano, Agregar un plan y Agregar un perfil, Recalcular puntajes y Prefijos. Lista de tareas: 270 de 302.
 - **Lo que se vio de paso.** El runner toca un medio por el nombre que da el texto («como «Tarjeta de crédito»»); sin ese medio toca el centro de la lista, que a 390, con tres medios en dos columnas, cae en un hueco. No es de la pantalla: con el medio cargado los recorridos llegan al final.
 - **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests` y las de Moneda y conversión: 351 correctas, 14 omitidas.
+
+## 2026-12-31 — Proveedores, después de las tandas 0 y 1 del rediseño
+
+- **Qué se pidió.** Adaptar la ayuda de Proveedores, Compras y Cuentas por pagar a las tandas 0 y 1 del rediseño integral (`docs/ux-ui/modulos/proveedores/plan.md`), en la misma PR que las pantallas.
+- **Guías adaptadas:**
+  - «Orden de compra»: «Recibida en parte (10 de 20)», la fecha de emisión de hoy, el producto repetido que suma a su línea con su precio, el aviso del descuento, y «Salir sin guardar» / «Seguir editando».
+  - «Recibir mercadería»: las cantidades que no valen no se corrigen solas, se avisan bajo el campo y no dejan confirmar; Esc pregunta «Cerrar sin recibir» / «Seguir recibiendo».
+  - «Registrar un pago» y «Anticipos y notas de crédito»: el aviso de lo registrado en los últimos 15 minutos, con «ver el pago» o «ver el anticipo», y el total «—» con un importe mal escrito.
+  - «Cargar un proveedor»: para dejar de usarlo, «Más» › «Desactivar proveedor» › «Sí, desactivar»; para volver, «Reactivar».
+- **Recorridos:**
+  - `proveedores-desactivar`, rehecho por la ficha.
+  - `proveedores-reactivar`, nuevo.
+  - Los dos llegan hasta el botón sin tocarlo.
+- **Resultado del runner.** Los 31 recorridos del módulo, a 1366 y a 390, sobre una copia de la base con datos (:5371): los 31 llegan al final. `proveedores-anular-anticipo` necesitó el filtro de un proveedor con anticipo (`RECORRIDOS_FILTRO`), porque los primeros cuatro de la lista no tienen. Sin datos no se corrió: la matriz lo dice.
+- **Pruebas.** `AyudaRotulosTests` y `AyudaCatalogoTests`. La prueba del permiso de editar busca el botón de la ficha por su ancla, porque el texto «Desactivar proveedor» también está en la guía de la página.
+
+## 2026-12-31 — Proveedores, con el formato de la tabla de Clientes
+
+- **Qué cambió en las pantallas.** Las tablas del menú Proveedores siguen el formato del listado de Clientes (pedido del propietario):
+  - en Proveedores, el estado pasa a «Más filtros» › «Mostrar»;
+  - la fila tiene «Ver», «Editar» y «Más»;
+  - la búsqueda ya no tiene botón «Buscar»;
+  - en Cuentas por pagar, la tabla, los filtros rápidos y el conteo pasan a `_CxpResultados`.
+- **Guía.** «Cargar un proveedor»:
+  - los inactivos se ven con «Más filtros» › «Inactivos»;
+  - para cambiar los datos, «Editar» en la fila.
+- **Recorridos:**
+  - `proveedores-editar`: ya no pasa por «Más»;
+  - `proveedores-reactivar`: empieza por «Más filtros» › «Inactivos»;
+  - `proveedores-buscar`: el paso del estado nombra «Más filtros»;
+  - los cinco de Cuentas por pagar que señalan la tabla también miran `_CxpResultados`.
+- **Resultado del runner.** Los 31 recorridos del módulo, a 1366 y a 390, contra :5371 (`9caafd0a`): los 31 llegan al final. Dos necesitaron filtrar la lista hacia un registro en el estado que piden:
+  - `proveedores-reactivar?estado=inactivos`;
+  - `proveedores-anular-anticipo?searchTerm=Demo Sur`, porque los primeros proveedores por nombre no tienen un anticipo sin aplicar.
+- **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests` y `AyudaManualHttpTests` (en el .NET focalizado de la tanda); `ayuda:lista -- --check` al día.

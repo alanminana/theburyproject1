@@ -1,0 +1,44 @@
+@model ErroresFormularioVista
+@* P-47: resumen de errores de un formulario, común a Cuentas por pagar, Tesorería y la orden de compra. Todos los datos para
+   revisar juntos, con un enlace a cada campo; uno solo va en una línea. Recibe el foco al abrir la página (autofocus) y por eso no
+   es una región role="alert": se leería dos veces (Modern Web Guidance, accessible-error-announcement). No se va solo: queda
+   hasta el próximo envío. Antes de enviar, erp-errores.js arma el mismo resumen en el navegador. *@
+@if (Model.Errores.Count > 0)
+{
+    <div id="@Model.Id" class="alert-erp alert-erp-error items-start mb-4" tabindex="-1" autofocus>
+        <span class="material-symbols-outlined" aria-hidden="true">error</span>
+        @if (Model.Errores.Count == 1)
+        {
+            var e = Model.Errores[0];
+            @if (string.IsNullOrEmpty(e.CampoId))
+            {
+                <span>@e.Mensaje</span>
+            }
+            else
+            {
+                <a class="erp-enlace" href="#@e.CampoId">@e.Mensaje</a>
+            }
+        }
+        else
+        {
+            <div>
+                <p class="font-semibold">Hay @Model.Errores.Count datos para revisar:</p>
+                <ul class="mt-1 list-disc space-y-1 pl-5">
+                    @foreach (var e in Model.Errores)
+                    {
+                        <li>
+                            @if (string.IsNullOrEmpty(e.CampoId))
+                            {
+                                @e.Mensaje
+                            }
+                            else
+                            {
+                                <a class="erp-enlace" href="#@e.CampoId">@e.Mensaje</a>
+                            }
+                        </li>
+                    }
+                </ul>
+            </div>
+        }
+    </div>
+}

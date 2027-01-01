@@ -199,16 +199,60 @@ TheBury.autoDismissToasts = function (delay) {
     });
 })();
 
+// ── Barra de acción fija (.erp-barra-accion): #main-content reserva su alto al desplazar ──
+// erp-legible.css usa --erp-barra-alto en scroll-padding: el campo que recibe el foco, o el aviso al que se lleva la vista,
+// queda por encima de la barra y no debajo (WCAG 2.4.11). El alto cambia con el ancho, el zoom y lo que la barra muestra.
+(function () {
+    'use strict';
+    if (typeof ResizeObserver !== 'function' || typeof MutationObserver !== 'function') return;
+
+    function iniciar() {
+        var main = document.getElementById('main-content');
+        if (!main) return;
+        var vistas = new WeakSet();
+        var pendiente = false;
+        var medidas = new ResizeObserver(function () { medir(); });
+
+        function medir() {
+            var alto = 0;
+            var techo = Infinity;
+            main.querySelectorAll('.erp-barra-accion').forEach(function (barra) {
+                if (!vistas.has(barra)) { vistas.add(barra); medidas.observe(barra); }
+                // Una barra dentro de un <dialog> no tapa el contenido de la página.
+                if (barra.closest('dialog') || !barra.getClientRects().length) return;
+                var r = barra.getBoundingClientRect();
+                alto = Math.max(alto, r.height);
+                techo = Math.min(techo, r.top);
+            });
+            // Más el aire de abajo de la barra y un margen para que el campo no quede pegado a ella.
+            if (alto) main.style.setProperty('--erp-barra-alto', Math.ceil(alto + 24) + 'px');
+            else main.style.removeProperty('--erp-barra-alto');
+            // Una pantalla que muestra la barra y enfoca un campo en el mismo momento (la recepción de una orden) lo enfoca antes
+            // de esta medición: si quedó debajo de la barra, ahora que se conoce su alto se lo trae por encima.
+            var foco = document.activeElement;
+            if (!alto || !foco || foco === main || !main.contains(foco) || foco.closest('.erp-barra-accion')) return;
+            if (foco.getBoundingClientRect().bottom > techo) foco.scrollIntoView({ block: 'nearest' });
+        }
+
+        medir();
+        new MutationObserver(function () {
+            if (pendiente) return;
+            pendiente = true;
+            window.requestAnimationFrame(function () { pendiente = false; medir(); });
+        }).observe(main, { childList: true, subtree: true });
+    }
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();
+
 // ── Confirm modal (<dialog> nativo del partial _ConfirmModal en _Layout) ──
 (function () {
     'use strict';
 
-    // Por defecto la confirmación es de peligro (rojo). Una acción que no destruye nada puede pedir
+    // Por defecto la confirmación es de peligro (rojo lleno, 7:1). Una acción que no destruye nada puede pedir
     // options.tone = 'primary' para no entrenar al usuario a confirmar a ciegas.
-    // 44 px de alto, 16 px de letra y contraste de 7:1 o más (ERP-UI-STANDARD): blanco sobre el rojo oscuro de la paleta (8,5:1)
-    // y, sobre el acento, el mismo texto oscuro que el botón primario del kit (--pal-on-accent).
-    var DANGER_CLASS = 'min-h-11 px-5 py-2 text-base font-semibold rounded-lg bg-red-800 text-white hover:bg-red-900 transition-colors';
-    var PRIMARY_CLASS = 'min-h-11 px-5 py-2 text-base font-semibold rounded-lg bg-primary text-(--pal-on-accent) hover:bg-primary/90 transition-colors';
+    var DANGER_CLASS = 'btn-erp-danger btn-erp-danger--lleno';
+    var PRIMARY_CLASS = 'btn-erp-primary';
     // Callback de la apertura vigente. Se consume una sola vez: una operación confirmada no se repite.
     var pending = null;
 
@@ -245,7 +289,7 @@ TheBury.autoDismissToasts = function (delay) {
 
         // Rótulo del botón que no hace nada (options.cancelLabel): cuando la acción misma es «cancelar algo», «Cancelar»
         // al lado de «Sí, cancelar…» es ambiguo. Se restaura en cada apertura.
-        var cancelBtn = modal.querySelector('.border-t [data-confirm-modal-close]');
+        var cancelBtn = modal.querySelector('[data-confirm-modal-cancelar]');
         if (cancelBtn) cancelBtn.textContent = (options && options.cancelLabel) || 'Cancelar';
 
         pending = typeof onConfirm === 'function' ? { run: onConfirm, withNote: showNote } : null;
@@ -253,7 +297,7 @@ TheBury.autoDismissToasts = function (delay) {
         if (!modal.open) modal.showModal();
 
         // El foco entra al diálogo: en la nota si se pide, y si no en "Cancelar" (opción segura).
-        var initial = showNote ? noteInput : modal.querySelector('.border-t [data-confirm-modal-close]');
+        var initial = showNote ? noteInput : modal.querySelector('[data-confirm-modal-cancelar]');
         if (initial) initial.focus();
     };
 
@@ -483,6 +527,16 @@ TheBury.confirmActionWithNote = function (message, onConfirm, notePlaceholder) {
         var menu = opcion && opcion.closest('.erp-menu[popover]');
         if (menu && menu.matches(':popover-open')) menu.hidePopover();
     }, true);
+
+    // Salir del menú con Tab lo cierra: no queda abierto tapando lo que sigue ni deja el foco en algo oculto. Se mira
+    // después de que el foco se movió; un click afuera ya lo cierra el navegador (popover="auto").
+    document.addEventListener('focusout', function (e) {
+        var menu = e.target instanceof Element ? e.target.closest('.erp-menu[popover]') : null;
+        if (!menu || !e.relatedTarget || menu.contains(e.relatedTarget)) return;
+        window.setTimeout(function () {
+            if (menu.matches(':popover-open') && !menu.contains(document.activeElement)) menu.hidePopover();
+        }, 0);
+    });
 
     // toggle no burbujea: se escucha en la fase de captura.
     document.addEventListener('toggle', function (e) {

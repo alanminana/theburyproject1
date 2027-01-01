@@ -83,7 +83,7 @@
     white-space: nowrap;
     text-decoration: none;
     border-radius: .5rem;
-    font-size: .875rem;
+    font-size: var(--erp-fs-lectura, 1rem);
     font-weight: 700;
     color: var(--pal-neutral-400);
     transition: background-color .15s ease, color .15s ease;
@@ -94,9 +94,9 @@
 }
 
 .modulo-subtab {
-    min-height: 2.25rem;
+    min-height: var(--erp-control, 2.5rem);
     padding: .35rem .85rem;
-    font-size: .8125rem;
+    font-size: var(--erp-fs-tabla, .9375rem);
 }
 
 /* Ancho reservado: hasta que llega la fuente de iconos, su nombre en texto ensanchaba la fila. */
@@ -123,23 +123,26 @@
     color: color-mix(in srgb, var(--pal-neutral-950) 78%, transparent);
 }
 
-/* Segundo nivel: se distingue del primero con un tono suave, no con otro bloque sólido. */
+/* Segundo nivel: se distingue del primero con un tono suave, no con otro bloque sólido. Además del color, la elegida
+   va subrayada: se reconoce también sin distinguir colores (WCAG 1.4.1). */
 .modulo-subtab[aria-current="page"] {
     color: var(--pal-accent);
     background-color: color-mix(in srgb, var(--pal-accent) 12%, transparent);
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pal-accent) 35%, transparent);
+    text-decoration: underline 2px;
+    text-underline-offset: .3em;
 }
 
 .modulo-tab:focus-visible,
 .modulo-subtab:focus-visible {
-    outline: 2px solid var(--pal-accent);
-    outline-offset: -2px;
+    outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent));
+    outline-offset: -3px;
 }
 
 /* La solapa activa ya es del color de acento: su foco es un anillo oscuro adentro (P-26; con el acento no se veía, 1,97:1). */
 .modulo-tab[aria-current="page"]:focus-visible {
     outline-color: var(--pal-neutral-950);
-    outline-offset: -4px;
+    outline-offset: -5px;
 }
 
 /* La ficha del proveedor ya es una tarjeta: sus pestañas solo se separan con una línea. */
@@ -210,7 +213,7 @@
 
 .modulo-mas__item .material-symbols-outlined { font-size: 1.125rem; }
 .modulo-mas__item:hover { background: var(--pal-neutral-800); color: #fff; }
-.modulo-mas__item:focus-visible { outline: 2px solid var(--pal-accent); outline-offset: -2px; }
+.modulo-mas__item:focus-visible { outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent)); outline-offset: -3px; }
 
 @media (max-width: 639px) {
     .modulo-mas__menu { left: 0; right: auto; }

@@ -73,7 +73,16 @@
     }
     else
     {
-        <form asp-action="Anticipar" method="post" data-prevent-double-submit data-cxp-errores aria-label="Registro de anticipo a proveedor" class="grid gap-4">
+        if (Model.Reciente is { } reciente)
+        {
+            @* B-1 (P-40): hace poco se registró un pago o un anticipo a este proveedor. Solo avisa y lleva a lo registrado: no bloquea. *@
+            <div id="cxp-reciente" class="alert-erp alert-erp-warning" role="status" data-cxp-reciente>
+                <span class="material-symbols-outlined" aria-hidden="true">history</span>
+                <p>@reciente.Texto (<a asp-action="@reciente.Accion" asp-route-id="@reciente.Id" class="erp-enlace">@reciente.Enlace</a>). @reciente.Cierre</p>
+            </div>
+        }
+        @* B-1: sin restaurar lo escrito al volver con «Atrás» (ver Pagar_tw.cshtml). *@
+        <form asp-action="Anticipar" method="post" autocomplete="off" data-prevent-double-submit data-erp-errores aria-label="Registro de anticipo a proveedor" class="grid gap-4">
             <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
             <input type="hidden" name="ClaveIdempotencia" value="@d.ClaveIdempotencia" />
 
@@ -84,6 +93,7 @@
                         <div class="erp-campo max-w-md">
                             <label for="Monto">Monto del anticipo</label>
                             <input id="Monto" name="Monto" type="number" step="0.01" min="0.01" inputmode="decimal" required class="input-erp"
+                                   autocomplete="off" data-rule="monto" data-monto-max="@CuentaPorPagarImportesUi.Maximo"
                                    value="@(d.Monto == 0 ? "" : d.Monto.ToString(inv))" />
                         </div>
                         <div class="erp-campo max-w-md">
@@ -176,5 +186,5 @@
 
 @section Scripts {
     <script src="~/js/cuenta-por-pagar-imputacion.js" asp-append-version="true"></script>
-    <script src="~/js/cuenta-por-pagar-errores.js" asp-append-version="true"></script>
+    <script src="~/js/erp-errores.js" asp-append-version="true"></script>
 }

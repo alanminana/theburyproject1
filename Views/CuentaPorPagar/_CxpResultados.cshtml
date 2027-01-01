@@ -1,0 +1,311 @@
+@model TheBuryProject.ViewModels.CuentaPorPagarIndexViewModel
+@using Microsoft.AspNetCore.WebUtilities
+@using TheBuryProject.Models.Enums
+@* Filtros rápidos, conteo, tabla y páginas del listado de cuentas por pagar. Se dibuja con la pantalla y se vuelve a pedir sola al
+   buscar (?parcial=true, erp-listado.js). La región trae el saldo y la cantidad de la búsqueda (data-cxp-*): los copia al resumen
+   cuenta-por-pagar-listado.js. A 640 px o menos, o si la tabla no entra en su lugar, cada fila es una tarjeta (erp-listado.css).
+   Toda la fila abre el comprobante; «Pagar» lleva al pago con ese comprobante ya elegido. *@
+@{
+    var f = Model.Filtro;
+    var l = Model.Listado;
+    var proveedor = f.ProveedorId.HasValue ? Model.Proveedores.FirstOrDefault(p => p.Id == f.ProveedorId.Value) : null;
+
+    // Los enlaces conservan los filtros; cambiar o quitar uno vuelve a la primera página.
+    var consulta = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+    {
+        ["ProveedorId"] = f.ProveedorId?.ToString(),
+        ["Estado"] = f.Estado?.ToString(),
+        ["Tipo"] = f.Tipo?.ToString(),
+        ["SoloVencidos"] = f.SoloVencidos ? "true" : null,
+        ["SoloPorPagar"] = f.SoloPorPagar ? "true" : null,
+        ["VencimientoDesde"] = f.VencimientoDesde?.ToString("yyyy-MM-dd"),
+        ["VencimientoHasta"] = f.VencimientoHasta?.ToString("yyyy-MM-dd"),
+        ["Busqueda"] = string.IsNullOrWhiteSpace(f.Busqueda) ? null : f.Busqueda
+    };
+    string Enlace(params (string Clave, string? Valor)[] cambios)
+    {
+        var parametros = new Dictionary<string, string?>(consulta, StringComparer.OrdinalIgnoreCase);
+        foreach (var (clave, valor) in cambios)
+        {
+            parametros[clave] = valor;
+        }
+        return QueryHelpers.AddQueryString(Url.Action("Index", "CuentaPorPagar")!,
+            parametros.Where(p => !string.IsNullOrEmpty(p.Value)).ToDictionary(p => p.Key, p => p.Value));
+    }
+
+    // Filtros rápidos por estado. «Por pagar» = con saldo, sin pagar o con pago parcial (SoloPorPagar del servicio);
+    // «Vencidos» = con saldo y vencimiento anterior a hoy (SoloVencidos del servicio).
+    var rapidos = new (string Texto, EstadoComprobanteProveedor? Estado, bool Vencidos, bool PorPagar)[]
+    {
+        ("Todos", null, false, false),
+        ("Por pagar", null, false, true),
+        ("Sin pagar", EstadoComprobanteProveedor.Pendiente, false, false),
+        ("Pago parcial", EstadoComprobanteProveedor.ParcialmentePagado, false, false),
+        ("Vencidos", null, true, false),
+        ("Pagados", EstadoComprobanteProveedor.Pagado, false, false)
+    };
+
+    // El estado elegido en «Más filtros», con los mismos nombres que su lista (o los de la nota de crédito, si es el tipo elegido).
+    string TextoEstado(EstadoComprobanteProveedor estado) => f.Tipo == TipoComprobanteProveedor.NotaCredito
+        ? CuentaPorPagarUiHelper.NombreEstado(estado, TipoComprobanteProveedor.NotaCredito)
+        : estado switch
+        {
+            EstadoComprobanteProveedor.Pendiente => "Sin pagar",
+            EstadoComprobanteProveedor.ParcialmentePagado => "Pago parcial",
+            EstadoComprobanteProveedor.Pagado => "Pagado o aplicada",
+            _ => "Anulado"
+        };
+
+    // Lo mismo que Index_tw llama «filtroActivo»: el saldo del resumen es el de los comprobantes que cumplen los filtros.
+    var filtrado = !string.IsNullOrWhiteSpace(f.Busqueda) || f.ProveedorId.HasValue || f.Tipo.HasValue || f.Estado.HasValue
+                   || f.SoloPorPagar || f.SoloVencidos || f.VencimientoDesde.HasValue || f.VencimientoHasta.HasValue;
+    var primero = l.Total == 0 ? 0 : ((l.Pagina - 1) * l.TamanoPagina) + 1;
+    var ultimo = Math.Min(l.Pagina * l.TamanoPagina, l.Total);
+}
+
+<div id="cxp-resultados" data-cxp-saldo="@CuentaPorPagarUiHelper.Moneda(l.SaldoDeuda)" data-cxp-cantidad="@l.Total"
+     data-cxp-filtrado="@(filtrado ? "true" : "false")">
+    <div class="erp-listado__barra erp-listado__barra--filtros">
+        <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
+            @foreach (var r in rapidos)
+            {
+                var actual = f.SoloVencidos == r.Vencidos && f.SoloPorPagar == r.PorPagar && f.Estado == r.Estado;
+                if (r.Vencidos)
+                {
+                    <a href="@Enlace(("Estado", r.Estado?.ToString()), ("SoloVencidos", r.Vencidos ? "true" : null), ("SoloPorPagar", r.PorPagar ? "true" : null))" data-ayuda-ancla="proveedores-cuentas-vencidos"
+                       aria-current="@(actual ? "true" : null)">@r.Texto</a>
+                }
+                else
+                {
+                    <a href="@Enlace(("Estado", r.Estado?.ToString()), ("SoloVencidos", r.Vencidos ? "true" : null), ("SoloPorPagar", r.PorPagar ? "true" : null))"
+                       aria-current="@(actual ? "true" : null)">@r.Texto</a>
+                }
+            }
+        </nav>
+    </div>
+
+    @* El conteo siempre a la vista y cada filtro aplicado como un botón que lo quita (como Clientes). *@
+    <p id="cxp-conteo" class="erp-listado__aplicados erp-listado__conteo" role="status">
+        <span>
+            @if (l.Total == 0)
+            {
+                <text>0 comprobantes</text>
+            }
+            else if (l.TotalPaginas > 1)
+            {
+                <strong>@primero–@ultimo</strong><text> de </text><strong>@l.Total</strong>
+                <text>comprobantes</text>
+            }
+            else
+            {
+                <strong>@l.Total</strong><text> @(l.Total == 1 ? "comprobante" : "comprobantes")</text>
+            }
+        </span>
+        @if (!string.IsNullOrWhiteSpace(f.Busqueda))
+        {
+            <a href="@Enlace(("Busqueda", null))" class="erp-listado__quitar" aria-label="Quitar la búsqueda «@f.Busqueda»">
+                «@f.Busqueda»
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (f.ProveedorId.HasValue)
+        {
+            <a href="@Enlace(("ProveedorId", null))" class="erp-listado__quitar" aria-label="Quitar el filtro de proveedor">
+                Proveedor: @(proveedor?.Nombre ?? "elegido")
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (f.Tipo is { } tipo)
+        {
+            <a href="@Enlace(("Tipo", null))" class="erp-listado__quitar" aria-label="Quitar el filtro de tipo">
+                Tipo: @CuentaPorPagarUiHelper.NombreTipo(tipo)
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (f.Estado is { } estado)
+        {
+            <a href="@Enlace(("Estado", null))" class="erp-listado__quitar" aria-label="Quitar el filtro de estado">
+                Estado: @TextoEstado(estado)
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (f.SoloPorPagar)
+        {
+            <a href="@Enlace(("SoloPorPagar", null))" class="erp-listado__quitar" aria-label="Quitar el filtro por pagar">
+                Por pagar
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (f.SoloVencidos)
+        {
+            <a href="@Enlace(("SoloVencidos", null))" class="erp-listado__quitar" aria-label="Quitar el filtro de vencidos">
+                Vencidos
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (f.VencimientoDesde is { } desde)
+        {
+            <a href="@Enlace(("VencimientoDesde", null))" class="erp-listado__quitar" aria-label="Quitar el filtro de vencimiento desde">
+                Vencen desde el @CuentaPorPagarUiHelper.Fecha(desde)
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+        @if (f.VencimientoHasta is { } hasta)
+        {
+            <a href="@Enlace(("VencimientoHasta", null))" class="erp-listado__quitar" aria-label="Quitar el filtro de vencimiento hasta">
+                Vencen hasta el @CuentaPorPagarUiHelper.Fecha(hasta)
+                <span class="material-symbols-outlined" aria-hidden="true">close</span>
+            </a>
+        }
+    </p>
+
+    @if (!l.Items.Any())
+    {
+        <div class="erp-vacio" data-cxp-vacio>
+            @if (filtrado)
+            {
+                <p class="erp-vacio__titulo">Ningún comprobante coincide con los filtros</p>
+                <p>Probá con otro número o quitá los filtros.</p>
+                <a asp-action="Index" class="btn-erp-secondary">Quitar filtros</a>
+            }
+            else
+            {
+                <p class="erp-vacio__titulo">Todavía no hay comprobantes de proveedores</p>
+                @if (Model.PuedeRegistrarComprobantes)
+                {
+                    <p>Registrá la primera factura para empezar a llevar la deuda.</p>
+                }
+            }
+        </div>
+    }
+    else
+    {
+        <div class="erp-listado__region" role="region" aria-label="Comprobantes de proveedores" aria-describedby="cxp-conteo" tabindex="0">
+            <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
+                <caption class="sr-only">Comprobantes de proveedores</caption>
+                <thead>
+                    <tr>
+                        <th scope="col" data-col="numero">Comprobante</th>
+                        @* «cliente»: el lugar de la contraparte en la tarjeta del teléfono (erp-listado.css). *@
+                        <th scope="col" data-col="cliente">Proveedor</th>
+                        <th scope="col" data-col="fecha">Emisión</th>
+                        <th scope="col" data-col="vence">Vencimiento</th>
+                        <th scope="col" data-col="importe" class="erp-tabla__num">Total</th>
+                        <th scope="col" data-col="total" class="erp-tabla__num">Saldo</th>
+                        <th scope="col" data-col="estado">Estado</th>
+                        <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var c in l.Items)
+                    {
+                        var pagable = Model.PuedeRegistrarPagos && c.EsDeuda && c.SaldoPendiente > 0m
+                                      && c.Estado is EstadoComprobanteProveedor.Pendiente or EstadoComprobanteProveedor.ParcialmentePagado;
+                        var menu = "cxp-mas-" + c.Id;
+                        <tr>
+                            <td data-col="numero">
+                                @if (c.Tipo == TipoComprobanteProveedor.NotaCredito)
+                                {
+                                    <a class="erp-listado__numero" data-ayuda-ancla="proveedores-cuentas-nc" asp-action="Detalle" asp-route-id="@c.Id">@c.NumeroComprobante</a>
+                                }
+                                else
+                                {
+                                    <a class="erp-listado__numero" data-ayuda-ancla="proveedores-cuentas-numero" asp-action="Detalle" asp-route-id="@c.Id">@c.NumeroComprobante</a>
+                                }
+                                @* Hasta 1536 px la columna «Emisión» se esconde y la fecha va acá, en el mismo renglón que el tipo («Factura del 01/06/2027»,
+                                   cuentaporpagar.css): la fila conserva el alto de la de Clientes. *@
+                                <span class="erp-listado__dato">@CuentaPorPagarUiHelper.NombreTipo(c.Tipo) <span class="erp-listado__solo-tablet cxp-listado__emision">del @CuentaPorPagarUiHelper.Fecha(c.FechaEmision)</span></span>
+                            </td>
+                            <td data-col="cliente"><span class="erp-listado__cliente">@c.ProveedorNombre</span></td>
+                            <td data-col="fecha" class="whitespace-nowrap">
+                                <span class="erp-listado__solo-tarjeta">Emitido el </span>@CuentaPorPagarUiHelper.Fecha(c.FechaEmision)
+                            </td>
+                            <td data-col="vence">
+                                @if (c.FechaVencimiento.HasValue)
+                                {
+                                    <span class="whitespace-nowrap"><span class="erp-listado__solo-tarjeta">Vence el </span>@CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento)</span>
+                                }
+                                else
+                                {
+                                    <span>Sin vencimiento</span>
+                                }
+                                @if (c.DiasVencido > 0)
+                                {
+                                    <span class="block font-semibold text-rose-300">Vencido hace @c.DiasVencido día@(c.DiasVencido == 1 ? "" : "s")</span>
+                                }
+                            </td>
+                            <td data-col="importe" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Total </span>@CuentaPorPagarUiHelper.Moneda(c.ImporteTotal)</td>
+                            <td data-col="total" class="erp-tabla__num">
+                                <span class="erp-listado__dato erp-listado__solo-tarjeta">Saldo</span>
+                                <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(c.SaldoPendiente)</span>
+                                @* Entre 640 y 1280 px las columnas «Total» y «Vencimiento» se esconden (cuentaporpagar.css): el total va debajo
+                                   del saldo y el vencimiento debajo del estado, como la entrega en las órdenes. *@
+                                <span class="erp-listado__dato erp-listado__solo-tablet">de @CuentaPorPagarUiHelper.Moneda(c.ImporteTotal)</span>
+                            </td>
+                            <td data-col="estado">
+                                <span class="@CuentaPorPagarUiHelper.EstadoBadgeClass(c.Estado)">@CuentaPorPagarUiHelper.NombreEstado(c.Estado, c.Tipo)</span>
+                                <span class="erp-listado__dato erp-listado__solo-tablet cxp-listado__vence-junto">@(c.FechaVencimiento.HasValue ? $"Vence {CuentaPorPagarUiHelper.Fecha(c.FechaVencimiento)}" : "Sin vencimiento")</span>
+                                @if (c.DiasVencido > 0)
+                                {
+                                    <span class="erp-listado__solo-tablet font-semibold text-rose-300">Vencido hace @c.DiasVencido día@(c.DiasVencido == 1 ? "" : "s")</span>
+                                }
+                            </td>
+                            <td class="erp-listado__acciones">
+                                @if (pagable)
+                                {
+                                    <a data-ayuda-ancla="proveedores-pagar" asp-action="Pagar" asp-route-proveedorId="@c.ProveedorId" asp-route-comprobanteId="@c.Id"
+                                       class="btn-erp-secondary btn-erp-sm" aria-label="Pagar el comprobante @c.NumeroComprobante">Pagar</a>
+                                }
+                                else
+                                {
+                                    <a asp-action="Detalle" asp-route-id="@c.Id" class="btn-erp-secondary btn-erp-sm"
+                                       aria-label="Ver el comprobante @c.NumeroComprobante">Ver</a>
+                                }
+                                @* Menú «Más» canónico (.erp-menu[popover]): shared-ui.js lo ubica junto al botón y lo cierra al elegir. *@
+                                <button type="button" class="btn-erp-ghost btn-erp-sm" popovertarget="@menu" aria-label="Más acciones del comprobante @c.NumeroComprobante">
+                                    Más
+                                    <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
+                                </button>
+                                <div id="@menu" class="erp-menu" popover="auto">
+                                    <p class="erp-menu__titulo">@c.NumeroComprobante · @c.ProveedorNombre</p>
+                                    @if (pagable)
+                                    {
+                                        <a class="erp-menu__item" asp-action="Detalle" asp-route-id="@c.Id">
+                                            <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+                                            Ver el comprobante
+                                        </a>
+                                    }
+                                    <a class="erp-menu__item" asp-action="EstadoCuenta" asp-route-proveedorId="@c.ProveedorId">
+                                        <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+                                        Cuenta corriente del proveedor
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        @if (l.TotalPaginas > 1)
+        {
+            <nav class="erp-listado__paginas" aria-label="Páginas de comprobantes">
+                @if (l.Pagina > 1)
+                {
+                    <a class="btn-erp-ghost" rel="prev" href="@Enlace(("Pagina", (l.Pagina - 1).ToString()))">
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
+                        Anterior
+                    </a>
+                }
+                <span>Página @l.Pagina de @l.TotalPaginas</span>
+                @if (l.Pagina < l.TotalPaginas)
+                {
+                    <a class="btn-erp-ghost" rel="next" href="@Enlace(("Pagina", (l.Pagina + 1).ToString()))">
+                        Siguiente
+                        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+                    </a>
+                }
+            </nav>
+        }
+    }
+</div>

@@ -1,17 +1,29 @@
 @model ProveedorContextoViewModel
+@inject TheBuryProject.Services.Interfaces.IProveedorService Proveedores
 @* Encabezado común de un proveedor: el mismo en Resumen, Órdenes de compra y Cuenta corriente. Todas las acciones llevan el
    proveedor ya elegido. Una sola acción principal según el permiso (Nueva orden; si no, Registrar pago; si no, Editar
-   proveedor) y las demás en «Más» (STANDARD §4: una primaria por pantalla). *@
+   proveedor) y las demás en «Más» (STANDARD §4: una primaria por pantalla).
+   P-30: a un proveedor inactivo no se le ofrece «Nueva orden» (OrdenCompraService la rechaza al guardar); con proveedores.update
+   su acción principal es «Reactivar». Un proveedor activo tiene «Desactivar proveedor» en «Más». Los dos van por
+   ProveedorController.CambiarActividad, que cambia solo el estado (EditAjax volvería a crear las asociaciones). *@
 @{
     var veProveedores = User.TienePermiso("proveedores", "view");
     var veOrdenes = User.TienePermiso("ordenescompra", "view");
     var veCuenta = User.TienePermiso("cuentasporpagar", "view");
-    var creaOrdenes = veOrdenes && User.TienePermiso("ordenescompra", "create");
+    // El estado y su versión salen de la base en las tres pestañas: Órdenes de compra y Cuenta corriente no los traen.
+    var actividad = await Proveedores.GetActividadAsync(Model.ProveedorId);
+    var vigente = actividad?.Activo ?? Model.Vigente;
+    var inactivo = vigente == false;
+    var puedeOrdenar = veOrdenes && User.TienePermiso("ordenescompra", "create");
+    var creaOrdenes = puedeOrdenar && !inactivo;
     var registraPagos = veCuenta && User.TienePermiso("cuentasporpagar", "pay");
     var registraComprobantes = veCuenta && User.TienePermiso("cuentasporpagar", "createinvoice");
     var puedeEditar = Model.MostrarEditar && User.TienePermiso("proveedores", "update");
-    var principal = creaOrdenes ? "orden" : registraPagos ? "pago" : puedeEditar ? "editar" : null;
-    var hayMas = registraComprobantes || registraPagos || veCuenta || (puedeEditar && principal != "editar");
+    // Desactivar y Reactivar: el mismo permiso que editar, en las tres pestañas (es un formulario propio, no el panel de edición).
+    var cambiaActividad = actividad is not null && User.TienePermiso("proveedores", "update");
+    var desactiva = cambiaActividad && !inactivo;
+    var principal = inactivo && cambiaActividad ? "reactivar" : creaOrdenes ? "orden" : registraPagos ? "pago" : puedeEditar ? "editar" : null;
+    var hayMas = registraComprobantes || registraPagos || veCuenta || (puedeEditar && principal != "editar") || desactiva;
     string? Actual(PestanaProveedor p) => Model.Activa == p ? "page" : null;
 }
 
@@ -28,18 +40,31 @@
     <div class="erp-encabezado">
         <div class="erp-encabezado__texto">
             <h1 id="proveedor-contexto-titulo" class="erp-encabezado__titulo">@Model.Nombre</h1>
-            @if (Model.Vigente.HasValue)
+            @if (vigente.HasValue)
             {
-                <span class="@(Model.Vigente.Value ? "chip-erp chip-erp-success" : "chip-erp")">@(Model.Vigente.Value ? "Activo" : "Inactivo")</span>
+                <span class="@(vigente.Value ? "chip-erp chip-erp-success" : "chip-erp")">@(vigente.Value ? "Activo" : "Inactivo")</span>
             }
             @if (!string.IsNullOrWhiteSpace(Model.Detalle))
             {
                 <p class="w-full text-slate-400">@Model.Detalle</p>
             }
+            @if (inactivo && puedeOrdenar)
+            {
+                @* Dice por qué falta «Nueva orden», también a quien no puede reactivarlo. *@
+                <p class="w-full text-slate-400" data-proveedor-inactivo>Está inactivo: no se le pueden hacer órdenes de compra nuevas.</p>
+            }
         </div>
 
         <div class="erp-encabezado__acciones" data-proveedor-acciones>
-            @if (principal == "orden")
+            @if (principal == "reactivar")
+            {
+                @* Sin confirmación: no borra nada. El formulario va aparte (form=) para que el botón sea hijo directo de la barra. *@
+                <button type="submit" form="proveedor-actividad" class="btn-erp-primary whitespace-nowrap" data-ayuda-ancla="proveedores-ficha-reactivar">
+                    <span class="material-symbols-outlined" aria-hidden="true">toggle_on</span>
+                    Reactivar
+                </button>
+            }
+            else if (principal == "orden")
             {
                 <a asp-controller="OrdenCompra" asp-action="Create" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-primary whitespace-nowrap no-underline">
                     <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
@@ -106,10 +131,43 @@
                             Editar proveedor
                         </button>
                     }
+                    @if (desactiva)
+                    {
+                        if (registraComprobantes || registraPagos || veCuenta || (puedeEditar && principal != "editar"))
+                        {
+                            <hr aria-hidden="true" />
+                        }
+                        <button type="submit" form="proveedor-actividad" class="erp-menu__item" data-ayuda-ancla="proveedores-ficha-desactivar">
+                            <span class="material-symbols-outlined" aria-hidden="true">toggle_off</span>
+                            Desactivar proveedor
+                        </button>
+                    }
                 </div>
             }
         </div>
     </div>
+
+    @* Reactivar (botón principal) y Desactivar (en «Más») mandan este formulario: solo el estado nuevo y la versión que vio la
+       persona. Desactivar confirma con la consecuencia (Q-26: lo abierto sigue); Reactivar no, porque no borra nada. *@
+    @if (cambiaActividad && inactivo)
+    {
+        <form id="proveedor-actividad" asp-controller="Proveedor" asp-action="CambiarActividad" asp-route-id="@Model.ProveedorId" method="post"
+              data-prevent-double-submit>
+            <input type="hidden" name="activo" value="true" />
+            <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(actividad!.RowVersion)" />
+        </form>
+    }
+    else if (desactiva)
+    {
+        <form id="proveedor-actividad" asp-controller="Proveedor" asp-action="CambiarActividad" asp-route-id="@Model.ProveedorId" method="post"
+              data-prevent-double-submit
+              data-confirm="«@Model.Nombre» queda inactivo: no se le pueden hacer órdenes de compra ni reclamos nuevos. Las órdenes que ya tiene abiertas siguen y se reciben y se pagan como siempre. Lo podés reactivar cuando quieras desde esta ficha."
+              data-confirm-title="Desactivar el proveedor" data-confirm-label="Sí, desactivar" data-confirm-cancel-label="No, dejarlo activo"
+              data-confirm-tone="primary">
+            <input type="hidden" name="activo" value="false" />
+            <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(actividad!.RowVersion)" />
+        </form>
+    }
 
     <nav class="modulo-tabs mt-3" aria-label="Secciones del proveedor" data-modulo-tabs>
         @if (veProveedores)

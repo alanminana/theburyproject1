@@ -7,6 +7,10 @@
     var permCrearOC = User.TienePermiso("ordenescompra", "create");
     // En la pestaña «Órdenes» de un proveedor, el proveedor es el contexto y no un filtro puesto por la persona.
     var enContexto = Model.ProveedorEnContexto is not null;
+    // Las pestañas del módulo van en la tarjeta del listado, como en Clientes (no en la barra del layout). En la ficha de un
+    // proveedor manda su encabezado (_ProveedorContexto), con sus propias pestañas.
+    ViewData["SinBarraModulo"] = true;
+    var barra = enContexto ? null : NavegacionModulos.Barra(User, "OrdenCompra", "Index");
     var ordenActual = filtro.OrderBy?.Trim().ToLowerInvariant();
     var enPanel = new[]
     {
@@ -18,7 +22,6 @@
 @if (enContexto)
 {
     @* Órdenes de UN proveedor: es una pestaña de su ficha; reemplaza la barra del módulo y el título propio. *@
-    ViewData["SinBarraModulo"] = true;
     <partial name="_ProveedorContexto"
              model='new ProveedorContextoViewModel(filtro.ProveedorId!.Value, Model.ProveedorEnContexto!, PestanaProveedor.Ordenes)' />
 }
@@ -46,8 +49,20 @@
     }
 
     <section class="card-erp-panel" aria-label="Listado de órdenes de compra">
-        <div class="erp-listado__barra">
-            <form data-ayuda-ancla="compras-buscar" asp-action="Index" method="get" data-listado="ordenes-resultados" class="erp-listado__buscar" role="search">
+        @* Las pestañas del módulo, solas: «Nueva orden» va con la búsqueda (no compite con la pestaña activa). *@
+        @if (barra is not null)
+        {
+            <div class="modulo-cabeza erp-listado__cabeza">
+                <partial name="_ModuloTabsNav" model="barra" />
+            </div>
+        }
+
+        <div class="erp-listado__barra erp-listado__barra--busqueda">
+            @* Búsqueda en vivo (erp-listado.js): filtra mientras se escribe y Enter la envía; pide solo la región de resultados con
+               ?parcial=true. La vista, el estado y el orden viajan ocultos; fechas, proveedor, marca, producto y vencidas, en
+               «Más filtros». Cambiar algo vuelve a la página 1. *@
+            <form data-ayuda-ancla="compras-buscar" asp-action="Index" method="get" data-listado="ordenes-resultados" class="erp-listado__buscar"
+                  role="search" aria-label="Buscar y filtrar órdenes de compra">
                 @if (filtro.Vista != VistaOrdenesCompra.Todas)
                 {
                     <input type="hidden" name="Vista" value="@filtro.Vista" />
@@ -65,16 +80,16 @@
                     <input type="hidden" name="OrderBy" value="@ordenActual" />
                     <input type="hidden" name="OrderDirection" value="@filtro.OrderDirection" />
                 }
-                <label class="sr-only" for="oc-buscar">Buscar por número de orden, proveedor u observaciones</label>
-                <input id="oc-buscar" class="input-erp" type="search" name="SearchTerm" value="@filtro.SearchTerm" maxlength="100"
-                       autocomplete="off" placeholder="Número, proveedor u observaciones" />
-                <button type="submit" class="btn-erp-secondary">
+                <div class="erp-listado__campo">
                     <span class="material-symbols-outlined" aria-hidden="true">search</span>
-                    Buscar
-                </button>
+                    <label class="sr-only" for="oc-buscar">Buscar por número de orden, proveedor u observaciones</label>
+                    <input id="oc-buscar" class="input-erp" type="search" name="SearchTerm" value="@filtro.SearchTerm" maxlength="100"
+                           autocomplete="off" placeholder="Número, proveedor u observaciones" />
+                </div>
                 <button type="button" class="btn-erp-ghost" popovertarget="oc-filtros">
                     <span class="material-symbols-outlined" aria-hidden="true">tune</span>
-                    Más filtros@(enPanel > 0 ? $" ({enPanel})" : "")
+                    @* En el teléfono, «Filtros»: deja lugar a la búsqueda en el mismo renglón. *@
+                    <span class="erp-listado__texto-largo">Más filtros</span><span class="erp-listado__texto-corto">Filtros</span>@(enPanel > 0 ? $" ({enPanel})" : "")
                 </button>
 
                 <div id="oc-filtros" class="erp-menu erp-listado__filtros" popover="auto" role="group" aria-label="Más filtros">

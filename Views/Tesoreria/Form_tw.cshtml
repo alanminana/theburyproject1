@@ -31,7 +31,7 @@
         <p class="mt-2">De dónde sale el dinero de los pagos y anticipos a proveedores: efectivo administrativo, una cuenta bancaria… No es una caja de ventas y no lleva saldo.</p>
     </header>
 
-    <form asp-action="Guardar" method="post" data-prevent-double-submit data-cxp-errores aria-label="Origen de fondos" class="grid gap-4">
+    <form asp-action="Guardar" method="post" data-prevent-double-submit data-erp-errores aria-label="Origen de fondos" class="grid gap-4">
         @if (Model.EsEdicion)
         {
             <input type="hidden" name="Id" value="@d.Id" />
@@ -113,5 +113,5 @@
 <partial name="~/Views/Tesoreria/_AyudaTesoreria.cshtml" />
 
 @section Scripts {
-    <script src="~/js/cuenta-por-pagar-errores.js" asp-append-version="true"></script>
+    <script src="~/js/erp-errores.js" asp-append-version="true"></script>
 }

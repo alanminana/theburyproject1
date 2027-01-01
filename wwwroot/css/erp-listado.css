@@ -1,6 +1,7 @@
 /* erp-listado.css — pantalla de listado: buscar, filtros rápidos, tabla que en teléfono es tarjeta, y páginas. Va dentro de .erp-legible.
-   La usan Ventas, Cotizaciones, Devoluciones, Clientes y Calidad de datos; cada una suma en su CSS qué columnas esconde y dónde va cada dato de la tarjeta.
-   Las celdas llevan data-col: numero, fecha, cliente, estado, pago y total tienen lugar propio. La búsqueda en vivo es erp-listado.js. */
+   La usan Ventas, Cotizaciones, Devoluciones, Clientes, Calidad de datos y Proveedores; cada una suma en su CSS qué columnas esconde y dónde va cada
+   dato de la tarjeta. Las celdas llevan data-col: numero, fecha, cliente, estado, pago y total tienen lugar propio. La búsqueda en vivo es erp-listado.js.
+   La misma tabla sirve para una tabla de datos dentro de una sección (fichas, cuenta corriente, informes): .erp-seccion > .erp-listado__region. */
 
 .erp-listado {
     display: grid;
@@ -10,6 +11,13 @@
 
 .erp-listado > * {
     min-width: 0;
+}
+
+/* ---------- Las pestañas del módulo, dentro de la tarjeta del listado (Clientes, Proveedores) ---- */
+/* La vista pone ViewData["SinBarraModulo"] y dibuja _ModuloTabsNav acá, arriba de la búsqueda: una sola tarjeta. */
+.erp-listado__cabeza {
+    padding: .75rem 1rem;
+    border-bottom: 1px solid var(--pal-neutral-800);
 }
 
 /* ---------- Búsqueda y filtros ------------------------------------------- */
@@ -24,6 +32,15 @@
 
 .erp-listado__barra--filtros {
     padding-top: 0;
+}
+
+/* La búsqueda con lupa, «Más filtros» y la acción principal en un renglón (Clientes, Proveedores). */
+.erp-listado__barra--busqueda {
+    align-items: center;
+}
+
+.erp-listado__barra--busqueda > .erp-listado__nueva {
+    white-space: nowrap;
 }
 
 /* Los filtros bajan de renglón entre ellos; si la pantalla suma otra herramienta, queda a su derecha. */
@@ -95,6 +112,40 @@
     color: var(--erp-fg-1);
 }
 
+/* El conteo siempre a la vista («1–25 de 65 clientes activos») y cada filtro aplicado como un botón que lo quita. */
+.erp-listado__conteo {
+    align-items: center;
+    color: var(--erp-fg-2);
+}
+
+.erp-listado__conteo strong {
+    color: var(--erp-text);
+    font-weight: 700;
+}
+
+.erp-listado__quitar {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    min-height: 2rem;
+    padding: .125rem .375rem .125rem .75rem;
+    border: 1px solid var(--pal-neutral-700);
+    border-radius: 999px;
+    color: var(--erp-text);
+    font-size: var(--erp-fs-apoyo);
+    text-decoration: none;
+}
+
+.erp-listado__quitar:hover {
+    border-color: var(--pal-neutral-500);
+    background: color-mix(in srgb, white 5%, transparent);
+}
+
+.erp-listado__quitar .material-symbols-outlined {
+    font-size: 1.125rem;
+    color: var(--erp-fg-2);
+}
+
 /* ---------- Tabla --------------------------------------------------------- */
 [aria-busy="true"] > .erp-listado__region {
     opacity: .6;
@@ -109,6 +160,46 @@
 .erp-listado__region:focus-visible {
     outline: 2px solid var(--erp-primary);
     outline-offset: -2px;
+}
+
+/* Una tabla de datos dentro de una sección llega de borde a borde, como en el listado; la primera y la última columna quedan
+   alineadas con el título de la sección. --erp-seccion-pad es el relleno de .erp-seccion (erp-legible.css). */
+.erp-seccion > .erp-listado__region {
+    margin-inline: calc(-1 * var(--erp-seccion-pad, 1.25rem));
+}
+
+.erp-seccion > .erp-listado__region:last-child {
+    margin-bottom: calc(-1 * var(--erp-seccion-pad, 1.25rem));
+}
+
+/* La última fila no se sale de las esquinas redondeadas de la sección (los menús «Más» van en la capa superior: no se recortan). */
+.erp-seccion:has(> .erp-listado__region:last-child) {
+    overflow: clip;
+}
+
+.erp-seccion > .erp-listado__region > .erp-tabla :is(thead, tbody, tfoot) > tr > :first-child {
+    padding-inline-start: var(--erp-seccion-pad, 1.25rem);
+}
+
+.erp-seccion > .erp-listado__region > .erp-tabla :is(thead, tbody, tfoot) > tr > :last-child {
+    padding-inline-end: var(--erp-seccion-pad, 1.25rem);
+}
+
+/* El encabezado que ordena: el texto de la columna y la flecha del sentido. */
+.erp-listado__orden {
+    display: inline-flex;
+    align-items: center;
+    gap: .25rem;
+    color: inherit;
+    text-decoration: none;
+}
+
+.erp-listado__orden .material-symbols-outlined {
+    font-size: 1rem;
+}
+
+.erp-listado__orden:hover {
+    color: var(--erp-text);
 }
 
 /* Toda la fila abre el registro; los botones quedan por encima. */
@@ -136,6 +227,13 @@
 .erp-listado__numero:focus-visible::after {
     outline: 2px solid var(--erp-primary);
     outline-offset: -2px;
+}
+
+/* Un nombre (cliente, proveedor) como dato principal de la fila: más grande y en dos renglones si hace falta. */
+.erp-listado__numero.erp-listado__nombre {
+    font-size: var(--erp-fs-lectura);
+    white-space: normal;
+    overflow-wrap: anywhere;
 }
 
 .erp-listado__cliente,
@@ -207,6 +305,14 @@
     font-size: var(--erp-fs-apoyo);
 }
 
+/* Con puntero grueso, 44 px como los demás botones chicos (P-38). */
+@media (pointer: coarse) {
+    .erp-legible.erp-listado .erp-listado__herramientas > .btn-erp-sm,
+    .erp-legible.erp-listado .erp-listado__herramientas > .planillas-acciones > .btn-erp-sm {
+        min-height: var(--erp-control-principal, 2.75rem);
+    }
+}
+
 .erp-legible.erp-listado .erp-listado__herramientas > .erp-listado__mas,
 .erp-legible.erp-listado .erp-listado__herramientas > .planillas-acciones > .planillas-acciones__ayuda {
     padding-inline: .4375rem;
@@ -230,6 +336,15 @@
     white-space: nowrap;
 }
 
+/* Los botones de la fila, alineados entre sí (uno con ícono no sube) y con aire entre ellos, como en Clientes. */
+.erp-listado__tabla .erp-listado__acciones > :is(a, button) {
+    vertical-align: middle;
+}
+
+.erp-listado__tabla .erp-listado__acciones > * + * {
+    margin-inline-start: .375rem;
+}
+
 .erp-listado__paginas {
     display: flex;
     flex-wrap: wrap;
@@ -241,13 +356,14 @@
 }
 
 /* Tablet y ventana chica: la fecha pasa debajo del número y deja lugar para las acciones. */
+/* Tableta con la tabla (no con tarjetas): la fecha pasa debajo del número y «Más» va sin la flecha. */
 @media (640px <= width < 1280px) {
-    .erp-listado__tabla :is([data-col="fecha"], [data-col="pago"]),
-    .erp-listado .erp-listado__acciones [popovertarget] .material-symbols-outlined {
+    .erp-listado__tabla:where(:not([data-erp-tarjetas])) :is([data-col="fecha"], [data-col="pago"]),
+    .erp-listado :where(.erp-listado__tabla:not([data-erp-tarjetas])) .erp-listado__acciones [popovertarget] .material-symbols-outlined {
         display: none;
     }
 
-    .erp-listado__solo-tablet {
+    :where(.erp-listado__tabla:not([data-erp-tarjetas])) .erp-listado__solo-tablet {
         display: block;
     }
 
@@ -260,16 +376,8 @@
     }
 }
 
-/* Teléfono: cada fila es una tarjeta sin etiquetas; el lugar y el peso dicen qué es cada dato. */
+/* Teléfono: la búsqueda y las herramientas a todo el ancho. */
 @media (width < 640px) {
-    .erp-listado__solo-tarjeta {
-        display: inline;
-    }
-
-    .erp-listado__solo-tabla {
-        display: none;
-    }
-
     .erp-listado__nueva {
         flex: 1 1 100%;
         order: -1;
@@ -300,95 +408,110 @@
         display: inline;
     }
 
-    /* Con herramientas en el encabezado, de él queda solo esa celda: una franja sobre las tarjetas. */
-    .erp-listado__tabla > thead:has(.erp-listado__th-herramientas) {
-        display: block !important;
-    }
-
-    .erp-listado__tabla > thead:has(.erp-listado__th-herramientas) > tr > th:not(.erp-listado__th-herramientas) {
-        display: none !important;
-    }
-
-    .erp-listado__tabla > thead > tr > th.erp-listado__th-herramientas {
-        flex: 1 1 100%;
-        padding: 0;
-        background: none;
-    }
-
-    .erp-listado__th-herramientas .erp-listado__herramientas,
     .erp-listado__herramientas-vacio {
         justify-content: start;
     }
+}
 
-    .erp-listado__th-herramientas .erp-listado__herramientas > [data-calidad-aviso] {
-        justify-self: start;
-    }
+/* Tarjetas: cada fila es una tarjeta sin etiquetas; el lugar y el peso dicen qué es cada dato. Van en el teléfono y, en una
+   pantalla más ancha, cuando la tabla no entra en su lugar (zoom de 200 %): erp-table-cards.js marca la tabla con
+   data-erp-tarjetas antes de pintarla, así que es la misma tarjeta en los dos casos y no la genérica de erp-table-cards.css.
+   :where() no suma especificidad: los retoques de cada módulo siguen ganando como antes. */
+:where([data-erp-tarjetas]) .erp-listado__solo-tarjeta {
+    display: inline;
+}
 
-    .erp-listado__region {
-        padding: 0 1rem 1rem;
-        border-top: 0;
-    }
+:where([data-erp-tarjetas]) .erp-listado__solo-tabla {
+    display: none;
+}
 
-    .erp-listado__tabla > thead {
-        display: none !important;
-    }
+/* Con herramientas en el encabezado, de él queda solo esa celda: una franja sobre las tarjetas. */
+.erp-listado__tabla:where([data-erp-tarjetas]) > thead:has(.erp-listado__th-herramientas) {
+    display: block !important;
+}
 
-    .erp-listado__tabla > tbody > tr {
-        display: grid !important;
-        grid-template-columns: minmax(min-content, 1fr) auto;
-        align-items: center;
-        gap: .375rem .75rem;
-        padding: 1rem !important;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > thead:has(.erp-listado__th-herramientas) > tr > th:not(.erp-listado__th-herramientas) {
+    display: none !important;
+}
 
-    .erp-listado__tabla > tbody > tr > td {
-        grid-column: 1;
-        padding: 0 !important;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > thead > tr > th.erp-listado__th-herramientas {
+    flex: 1 1 100%;
+    padding: 0;
+    background: none;
+}
 
-    .erp-listado__tabla > tbody > tr > td[data-label]::before {
-        display: none !important;
-    }
+:where([data-erp-tarjetas]) .erp-listado__th-herramientas .erp-listado__herramientas {
+    justify-content: start;
+}
 
-    .erp-listado__tabla > tbody > tr > td:is([data-col="estado"], [data-col="total"]) {
-        grid-column: 2;
-        text-align: end !important;
-    }
+:where([data-erp-tarjetas]) .erp-listado__th-herramientas .erp-listado__herramientas > [data-calidad-aviso] {
+    justify-self: start;
+}
 
-    .erp-listado__tabla > tbody > tr > td:is([data-col="numero"], [data-col="estado"]) {
-        grid-row: 1;
-    }
+.erp-listado__region:where(:has(> [data-erp-tarjetas])) {
+    padding: 0 1rem 1rem;
+    border-top: 0;
+}
 
-    /* Un estado largo baja de línea en lugar de tapar el número. */
-    .erp-listado__tabla [data-col="estado"] .badge-erp {
-        white-space: normal;
-        text-align: center;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > thead {
+    display: none !important;
+}
 
-    .erp-listado__tabla > tbody > tr > td[data-col="cliente"] {
-        grid-row: 2;
-        grid-column: 1 / -1;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr {
+    display: grid !important;
+    grid-template-columns: minmax(min-content, 1fr) auto;
+    align-items: center;
+    gap: .375rem .75rem;
+    padding: 1rem !important;
+}
 
-    .erp-listado__tabla > tbody > tr > td[data-col="total"] {
-        grid-row: 3 / span 2;
-        align-self: end;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td {
+    grid-column: 1;
+    padding: 0 !important;
+}
 
-    .erp-listado__total {
-        font-size: var(--erp-fs-seccion);
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td[data-label]::before {
+    display: none !important;
+}
 
-    .erp-listado__tabla > tbody > tr > td.erp-listado__acciones {
-        grid-column: 1 / -1;
-        width: auto;
-        margin-top: .5rem;
-        padding-top: .75rem !important;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td:is([data-col="estado"], [data-col="total"]) {
+    grid-column: 2;
+    text-align: end !important;
+}
 
-    .erp-listado__acciones > :is(a, button) {
-        flex: 1;
-    }
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td:is([data-col="numero"], [data-col="estado"]) {
+    grid-row: 1;
+}
+
+/* Un estado largo baja de línea en lugar de tapar el número. */
+.erp-listado__tabla:where([data-erp-tarjetas]) [data-col="estado"] .badge-erp {
+    white-space: normal;
+    text-align: center;
+}
+
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td[data-col="cliente"] {
+    grid-row: 2;
+    grid-column: 1 / -1;
+}
+
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td[data-col="total"] {
+    grid-row: 3 / span 2;
+    align-self: end;
+}
+
+:where([data-erp-tarjetas]) .erp-listado__total {
+    font-size: var(--erp-fs-seccion);
+}
+
+.erp-listado__tabla:where([data-erp-tarjetas]) > tbody > tr > td.erp-listado__acciones {
+    grid-column: 1 / -1;
+    width: auto;
+    margin-top: .5rem;
+    padding-top: .75rem !important;
+}
+
+:where([data-erp-tarjetas]) .erp-listado__acciones > :is(a, button) {
+    flex: 1;
 }
 
 /* Monitor ancho: sobra lugar en la última columna y las herramientas van en un renglón. */

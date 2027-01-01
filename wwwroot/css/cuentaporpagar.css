@@ -1,0 +1,111 @@
+/* cuentaporpagar.css — Cuentas por pagar y Tesorería, con el formato de la tabla de Clientes. Sobre erp-listado.css (búsqueda en
+   vivo, tabla que en el teléfono es tarjeta, tabla de borde a borde en una .erp-seccion) y erp-legible.css. Solo lo propio:
+   el resumen dentro de la tarjeta del listado, dónde va la emisión cuando no entra y las celdas con formularios o textos largos.
+   Las tablas del módulo llevan .cxp-tabla. */
+
+/* ---------- Listado (CuentaPorPagar/Index_tw) ------------------------------------------------- */
+/* El saldo que se debe, entre las pestañas y la búsqueda, dentro de la misma tarjeta. */
+.cxp-listado__resumen {
+    padding: 1rem;
+    border-bottom: 1px solid var(--pal-neutral-800);
+}
+
+/* Hasta 1536 px (1366 con la barra lateral abierta) la tabla no entra con sus ocho columnas: la emisión pasa debajo del número,
+   «Más» va sin la flecha y las celdas se acercan, como hace erp-listado.css por debajo de 1280 px y la orden de compra. */
+@media (640px <= width < 1536px) {
+    .cxp-listado .erp-listado__tabla:where(:not([data-erp-tarjetas])) [data-col="fecha"],
+    .cxp-listado :where(.erp-listado__tabla:not([data-erp-tarjetas])) .erp-listado__acciones [popovertarget] .material-symbols-outlined {
+        display: none;
+    }
+
+    .cxp-listado :where(.erp-listado__tabla:not([data-erp-tarjetas])) [data-col="numero"] .erp-listado__solo-tablet.cxp-listado__emision {
+        display: inline;
+        /* Si no entra junto al tipo, baja entera («del 01/06/2027»), sin dejar la fecha sola. */
+        white-space: nowrap;
+    }
+
+    .cxp-listado .erp-tabla.erp-listado__tabla:where(:not([data-erp-tarjetas])) :is(thead, tbody) :is(td, th) {
+        padding-inline: .5rem;
+    }
+}
+
+/* Entre 640 y 1280 px, sin la barra lateral, la tabla no entra con sus siete columnas y quedaba con scroll horizontal: el total
+   pasa debajo del saldo («de $ …») y el vencimiento debajo del estado, como la entrega en las órdenes. */
+@media (640px <= width < 1280px) {
+    .cxp-listado .erp-listado__tabla:where(:not([data-erp-tarjetas])) :is([data-col="vence"], [data-col="importe"]) {
+        display: none;
+    }
+
+    .cxp-listado__vence-junto {
+        margin-top: .25rem;
+        white-space: nowrap;
+    }
+}
+
+/* ---------- Tablas del módulo --------------------------------------------------------------- */
+/* La separación entre los botones de .erp-listado__acciones es la de erp-listado.css (como en Clientes): acá no se repite. */
+
+/* «Eliminar» de Tesorería es un formulario: en la tarjeta, su botón se reparte el renglón con «Editar», como en la orden. */
+.cxp-tabla .erp-listado__acciones > form {
+    display: inline;
+}
+
+.cxp-tabla:where([data-erp-tarjetas]) .erp-listado__acciones > form {
+    display: contents;
+}
+
+.cxp-tabla:where([data-erp-tarjetas]) .erp-listado__acciones > form > button {
+    flex: 1;
+}
+
+/* «Anular aplicación» (_CxpAnular) se abre en su celda: el motivo y su ayuda bajan de renglón con un ancho de lectura, en lugar
+   de una línea sin fin (la celda de acciones no corta renglones) o de una columna de una palabra. */
+.cxp-tabla .erp-listado__acciones > details {
+    display: inline-block;
+    white-space: normal;
+    text-align: start;
+}
+
+.cxp-tabla .erp-listado__acciones > details[open] {
+    width: min(26rem, 80vw);
+}
+
+/* Cuenta corriente: la descripción del movimiento (abre el comprobante, el pago o el anticipo) baja de renglón si es larga. */
+.cxp-tabla .erp-listado__numero.cxp-tabla__texto {
+    white-space: normal;
+}
+
+/* Teléfono (tarjeta): con un número de comprobante largo o un saldo grande, la tarjeta no se sale de la pantalla. El número parte en
+   sus guiones y cada importe con rótulo pasa entero debajo del rótulo cuando no entra al lado: el «$» nunca queda solo. */
+.cxp-tabla:where([data-erp-tarjetas]) :is(.erp-listado__numero, .erp-listado__cliente),
+.cxp-tabla:where([data-erp-tarjetas]) td.erp-tabla__num > .erp-listado__solo-tarjeta {
+    white-space: normal;
+}
+
+.cxp-tabla:where([data-erp-tarjetas]) > tbody > tr > td.erp-tabla__num {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    column-gap: .25rem;
+}
+
+.cxp-tabla:where([data-erp-tarjetas]) > tbody > tr > td.erp-tabla__num[data-col="total"] {
+    justify-content: flex-end;
+}
+
+/* Sin estado al lado (antigüedad, imputación, cuenta corriente, Tesorería), el dato principal usa todo el ancho de la tarjeta. */
+.cxp-tabla:where([data-erp-tarjetas]) > tbody > tr:not(:has(> td[data-col="estado"])) > td[data-col="numero"] {
+    grid-column: 1 / -1;
+}
+
+/* Imputación (_CxpImputacion): en la tarjeta, «Cuánto le pagás» o «Cuánto aplicás» ocupa todo el ancho, debajo del saldo. */
+.cxp-tabla:where([data-erp-tarjetas]) > tbody > tr > td[data-col="monto"] {
+    grid-column: 1 / -1;
+}
+
+.cxp-tabla:where([data-erp-tarjetas]) [data-col="monto"] .erp-listado__solo-tarjeta {
+    display: block;
+    margin-bottom: .25rem;
+    font-size: var(--erp-fs-apoyo);
+    color: var(--erp-fg-2);
+}

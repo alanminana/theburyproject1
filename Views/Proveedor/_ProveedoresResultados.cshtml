@@ -1,7 +1,8 @@
 @using Microsoft.AspNetCore.WebUtilities
 @model ProveedorFilterViewModel
-@* Filtros rápidos, orden, tabla y páginas del listado de proveedores. Se dibuja con la pantalla y se vuelve a pedir sola al buscar
-   (?parcial=true, erp-listado.js). Los ids y data-* de la fila son contrato de proveedor-index.js, proveedor-module.js y las pruebas. *@
+@* Conteo, tabla y páginas del listado de proveedores, armados como el listado de Clientes. Se dibuja con la pantalla y se vuelve a
+   pedir sola al buscar (?parcial=true, erp-listado.js). Los ids y data-* de la fila son contrato de proveedor-index.js,
+   proveedor-module.js y las pruebas. *@
 @{
     var proveedores = Model.Proveedores.ToList();
     var total = Model.TotalResultados;
@@ -40,29 +41,13 @@
         return QueryHelpers.AddQueryString(Url.Action("Index", "Proveedor")!, ruta);
     }
 
-    var rapidos = new[]
-    {
-        (Texto: "Activos", Estado: EstadoActividadListado.Activos, Cantidad: Model.ConteoActivos),
-        (Texto: "Inactivos", Estado: EstadoActividadListado.Inactivos, Cantidad: Model.ConteoInactivos),
-        (Texto: "Todos", Estado: EstadoActividadListado.Todos, Cantidad: Model.ConteoTodos),
-    };
+    // El encabezado «Proveedor» ordena por nombre; sin orden elegido rige el de siempre, por nombre de la A a la Z (orderBy ya vale
+    // «razonsocial»). Un enlace anterior puede traer otro orden (CUIT, email o teléfono): sigue andando, y la columna no se marca.
+    var ordenNombre = orderBy == "razonsocial";
+    var ordenDesc = ordenNombre && orderDirection == "desc";
 
-    // «Ordenar por» y «Sentido» en un solo selector (proveedor-index.js lo pasa a orderBy y orderDirection del formulario).
-    var ordenes = new List<(string Valor, string Texto)>
-    {
-        ("razonsocial:asc", "Nombre, de la A a la Z"),
-        ("razonsocial:desc", "Nombre, de la Z a la A"),
-        ("cuit:asc", "CUIT, de menor a mayor"),
-        ("cuit:desc", "CUIT, de mayor a menor"),
-    };
-    var ordenActual = $"{orderBy}:{orderDirection}";
-    if (ordenes.All(o => o.Valor != ordenActual))
-    {
-        // Un enlace anterior puede traer otro orden (email o teléfono): se muestra tal cual en lugar de mentir.
-        var campo = orderBy switch { "email" => "Email", "telefono" => "Teléfono", _ => "Nombre" };
-        ordenes.Add((ordenActual, $"{campo}, {(orderDirection == "desc" ? "de la Z a la A" : "de la A a la Z")}"));
-    }
-
+    var primerRegistro = total == 0 ? 0 : ((Model.PageNumber - 1) * Model.PageSize) + 1;
+    var ultimoRegistro = Math.Min(Model.PageNumber * Model.PageSize, total);
     var nombre = total == 1 ? "proveedor" : "proveedores";
     var sufijo = Model.EstadoEfectivo switch
     {
@@ -72,7 +57,19 @@
     };
 }
 
-<div id="proveedores-resultados">
+@{
+    // Herramientas del listado, en el encabezado de la última columna (o sobre el aviso de vacío), como en Clientes: el aviso de
+    // Calidad de datos y las planillas. Se vuelven a dibujar con cada búsqueda; sus scripts escuchan en el documento.
+    async Task Herramientas()
+    {
+        <div class="erp-listado__herramientas" role="group" aria-label="Herramientas de proveedores">@await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, clase = "btn-erp-ghost btn-erp-sm" })
+            @await Component.InvokeAsync("PlanillasMenu", new { entidad = EntidadMaestra.Proveedor, clase = "btn-erp-ghost btn-erp-sm" })
+        </div>
+    }
+}
+
+@* Las cantidades de «Mostrar» (Más filtros) para esta búsqueda: proveedor-index.js las copia al buscar sin recargar. *@
+<div id="proveedores-resultados" data-conteo-activos="@Model.ConteoActivos" data-conteo-inactivos="@Model.ConteoInactivos" data-conteo-todos="@Model.ConteoTodos">
     @if (Model.ErrorCarga)
     {
         @* Error de carga persistente (no es un toast que se oculta) y distinto del listado vacío: sin el alta ni cantidades.
@@ -89,49 +86,65 @@
     }
     else
     {
-        <div class="erp-listado__barra erp-listado__barra--filtros">
-            <nav class="erp-filtros-rapidos" data-ayuda-ancla="proveedores-estados" aria-label="Estado de los proveedores">
-                @foreach (var r in rapidos)
+        @* Si la carga falló no hay conteo real: «0 proveedores» haría creer que no hay datos (por eso va solo acá). El total dice qué
+           se está contando, y cada filtro aplicado es un botón que lo quita. *@
+        <p id="proveedores-conteo" class="erp-listado__aplicados erp-listado__conteo" role="status">
+            <span>
+                @if (total == 0)
                 {
-                    <a href="@Enlace(("estado", r.Estado == EstadoActividadListado.Activos ? null : r.Estado))" aria-current="@(Model.EstadoEfectivo == r.Estado ? "true" : null)">
-                        @r.Texto <span class="erp-filtros-rapidos__cantidad">@r.Cantidad.ToString("N0")</span>
-                    </a>
+                    <text>0 proveedores@(sufijo)</text>
                 }
-            </nav>
-            @if (total > 1)
-            {
-                <div class="erp-campo proveedores-orden">
-                    <label for="filtro-orden">Ordenar</label>
-                    <select id="filtro-orden" class="select-erp" data-proveedor-orden>
-                        @foreach (var o in ordenes)
-                        {
-                            <option value="@o.Valor" selected="@(o.Valor == ordenActual)">@o.Texto</option>
-                        }
-                    </select>
-                </div>
-            }
-        </div>
-
-        @* Si la carga falló no hay conteo real: «0 proveedores» haría creer que no hay datos (por eso va solo acá). *@
-        <p class="@(buscando ? "erp-listado__aplicados" : "sr-only")" role="status">
-            <span>@total @nombre@sufijo@(Model.EstadoEfectivo == EstadoActividadListado.Todos && total > 0 ? $" · {activos} {(activos == 1 ? "activo" : "activos")}" : "")@(buscando ? $": «{Model.SearchTerm!.Trim()}»" : "")</span>
+                else if (totalPaginas > 1)
+                {
+                    <strong>@primerRegistro.ToString("N0")–@ultimoRegistro.ToString("N0")</strong><text> de </text><strong>@total.ToString("N0")</strong>
+                    <text>@nombre@(sufijo)</text>
+                }
+                else
+                {
+                    <strong>@total.ToString("N0")</strong><text> @nombre@(sufijo)</text>
+                }
+                @if (Model.EstadoEfectivo == EstadoActividadListado.Todos && total > 0)
+                {
+                    <text> · @activos.ToString("N0") @(activos == 1 ? "activo" : "activos")</text>
+                }
+            </span>
             @if (buscando)
             {
-                <a class="erp-enlace" href="@Enlace(("searchTerm", null))">Quitar la búsqueda</a>
+                <a class="erp-listado__quitar" href="@Enlace(("searchTerm", null))" aria-label="Quitar la búsqueda «@Model.SearchTerm!.Trim()»">
+                    «@Model.SearchTerm!.Trim()»
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </a>
+            }
+            @if (!EstadoActividadListado.EsPorDefecto(Model.Estado))
+            {
+                var textoEstado = Model.EstadoEfectivo == EstadoActividadListado.Inactivos ? "Inactivos" : "Activos e inactivos";
+                <a class="erp-listado__quitar" href="@Enlace(("estado", null))"
+                   aria-label="Quitar filtro de estado @textoEstado.ToLowerInvariant(): volver a solo activos">
+                    @textoEstado
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                </a>
             }
         </p>
 
         if (proveedores.Count > 0)
         {
-            <div class="erp-listado__region" role="region" aria-label="Proveedores" tabindex="0">
+            <div class="erp-listado__region" role="region" aria-label="Proveedores" aria-describedby="proveedores-conteo" tabindex="0">
                 <table class="erp-tabla erp-listado__tabla proveedores-tabla" data-erp-cards>
+                    <caption class="sr-only">Listado de proveedores</caption>
                     <thead>
                         <tr>
-                            <th scope="col" data-col="numero">Proveedor</th>
+                            <th scope="col" data-col="numero" aria-sort="@(ordenNombre ? (ordenDesc ? "descending" : "ascending") : null)">
+                                <a class="erp-listado__orden" href="@Enlace(("orderBy", "razonsocial"), ("orderDirection", ordenNombre && !ordenDesc ? "desc" : "asc"))">
+                                    Proveedor
+                                    <span class="material-symbols-outlined" aria-hidden="true">@(ordenNombre ? (ordenDesc ? "arrow_downward" : "arrow_upward") : "unfold_more")</span>
+                                    <span class="sr-only">(ordenar por nombre)</span>
+                                </a>
+                            </th>
                             <th scope="col" data-col="compra">Qué le compramos</th>
                             <th scope="col" data-col="telefono">Teléfono</th>
-                            <th scope="col" data-col="estado">Estado</th>
-                            <th scope="col"><span class="sr-only">Acciones</span></th>
+                            <th scope="col" class="erp-listado__th-herramientas" aria-label="Acciones" data-card-label="Acciones">
+                                @{ await Herramientas(); }
+                            </th>
                         </tr>
                     </thead>
                     <tbody id="proveedores-tbody">
@@ -146,10 +159,18 @@
                                 : p.MarcasAsociadas.Count > 0 ? string.Join(", ", p.MarcasAsociadas.Take(2)) + (p.MarcasAsociadas.Count > 2 ? $" y {p.MarcasAsociadas.Count - 2} más" : "") : null;
                             var cantidadProductos = p.ProductosAsociados.Count;
                             var menu = $"proveedor-mas-{p.Id}";
-                            <tr data-proveedor-row-id="@p.Id" data-row-href="@detalle">
+                            <tr data-proveedor-row-id="@p.Id" data-row-href="@detalle" class="@(p.Activo ? null : "proveedores-fila--inactiva")">
                                 <td data-col="numero">
-                                    <a class="erp-listado__numero proveedores-nombre" href="@detalle">@p.RazonSocial</a>
+                                    <span class="proveedores-nombre">
+                                        <a class="erp-listado__numero erp-listado__nombre proveedores-nombre__enlace" href="@detalle" title="Ver la ficha de @p.RazonSocial">@p.RazonSocial</a>
+                                        @if (!p.Activo)
+                                        {
+                                            <span class="badge-erp badge-erp-neutral">Inactivo</span>
+                                        }
+                                    </span>
                                     <span class="erp-listado__dato">@cuit@(string.IsNullOrWhiteSpace(p.NombreFantasia) ? "" : $" · {p.NombreFantasia}")</span>
+                                    @* Entre el teléfono y el escritorio la columna Teléfono se esconde y el número va acá. *@
+                                    <span class="erp-listado__dato erp-listado__solo-tablet">@(string.IsNullOrWhiteSpace(p.Telefono) ? "Sin teléfono" : p.Telefono)</span>
                                 </td>
                                 <td data-col="compra">
                                     @if (compra is null && cantidadProductos == 0)
@@ -182,40 +203,32 @@
                                         <span class="erp-listado__dato">@p.Contacto</span>
                                     }
                                 </td>
-                                <td data-col="estado">
-                                    <span class="badge-erp @(p.Activo ? "badge-erp-success" : "badge-erp-neutral")">@(p.Activo ? "Activo" : "Inactivo")</span>
-                                </td>
                                 <td class="erp-listado__acciones">
-                                    <a class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="proveedores-ver" href="@detalle" aria-label="Ver proveedor @p.RazonSocial">Ver</a>
-                                    @if (puedeEditar || puedeEliminar)
+                                    <a class="btn-erp-secondary btn-erp-sm no-underline" data-ayuda-ancla="proveedores-ver" href="@detalle" aria-label="Ver la ficha de @p.RazonSocial">Ver</a>
+                                    @if (puedeEditar)
                                     {
-                                        <button type="button" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="proveedores-mas" popovertarget="@menu" aria-label="Más acciones de @p.RazonSocial">
+                                        <button type="button" class="btn-erp-ghost btn-erp-sm" data-proveedor-modal-action="open" data-proveedor-modal="edit" data-proveedor-id="@p.Id"
+                                                data-ayuda-ancla="proveedores-editar" aria-label="Editar a @p.RazonSocial">
+                                            <span class="material-symbols-outlined" aria-hidden="true">edit</span>
+                                            Editar
+                                        </button>
+                                    }
+                                    @* Menú «Más» canónico (.erp-menu[popover]): shared-ui.js lo ubica junto al botón y lo cierra al elegir. *@
+                                    @if (puedeEliminar)
+                                    {
+                                        <button type="button" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="proveedores-mas" popovertarget="@menu" aria-label="Más acciones para @p.RazonSocial">
                                             Más
                                             <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                                         </button>
                                         <div id="@menu" class="erp-menu" popover="auto">
                                             <p class="erp-menu__titulo">@p.RazonSocial</p>
-                                            @if (puedeEditar)
-                                            {
-                                                <button type="button" class="erp-menu__item" data-proveedor-modal-action="open" data-proveedor-modal="edit" data-proveedor-id="@p.Id" data-ayuda-ancla="proveedores-editar">
-                                                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>
-                                                    Editar proveedor
+                                            <form asp-action="Delete" asp-route-id="@p.Id" method="post" data-proveedor-delete-form data-proveedor-name="@p.RazonSocial" data-confirm="Se da de baja a «@p.RazonSocial». No se puede si tiene órdenes de compra, cheques vigentes o saldo en la cuenta corriente." data-confirm-title="Eliminar proveedor" data-confirm-label="Eliminar" data-prevent-double-submit>
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="proveedores-eliminar">
+                                                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                                                    Eliminar proveedor
                                                 </button>
-                                            }
-                                            @if (puedeEliminar)
-                                            {
-                                                if (puedeEditar)
-                                                {
-                                                    <hr />
-                                                }
-                                                <form asp-action="Delete" asp-route-id="@p.Id" method="post" data-proveedor-delete-form data-proveedor-name="@p.RazonSocial" data-confirm="Se da de baja a «@p.RazonSocial». No se puede si tiene órdenes de compra, cheques vigentes o saldo en la cuenta corriente." data-confirm-title="Eliminar proveedor" data-confirm-label="Eliminar" data-prevent-double-submit>
-                                                    @Html.AntiForgeryToken()
-                                                    <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="proveedores-eliminar">
-                                                        <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                                                        Eliminar proveedor
-                                                    </button>
-                                                </form>
-                                            }
+                                            </form>
                                         </div>
                                     }
                                 </td>
@@ -248,13 +261,16 @@
         }
         else if (Model.InactivosOcultos > 0)
         {
+            <div class="erp-listado__herramientas-vacio">
+                @{ await Herramientas(); }
+            </div>
             <div class="erp-vacio">
                 <span class="material-symbols-outlined proveedores-vacio__icono" aria-hidden="true">visibility_off</span>
                 <p class="erp-vacio__titulo">No hay proveedores activos@(buscando ? " con esta búsqueda" : "")</p>
                 <p>
                     @(Model.InactivosOcultos == 1
-                        ? "Hay 1 proveedor inactivo que coincide. Los inactivos se ven en «Inactivos» o en «Todos»."
-                        : $"Hay {Model.InactivosOcultos:N0} proveedores inactivos que coinciden. Los inactivos se ven en «Inactivos» o en «Todos».")
+                        ? "Hay 1 proveedor inactivo que coincide. Los inactivos se ven eligiéndolos en «Más filtros»."
+                        : $"Hay {Model.InactivosOcultos:N0} proveedores inactivos que coinciden. Los inactivos se ven eligiéndolos en «Más filtros».")
                 </p>
                 <a href="@Enlace(("estado", EstadoActividadListado.Inactivos))" class="btn-erp-secondary no-underline">
                     <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
@@ -264,6 +280,9 @@
         }
         else if (buscando)
         {
+            <div class="erp-listado__herramientas-vacio">
+                @{ await Herramientas(); }
+            </div>
             <div class="erp-vacio">
                 <span class="material-symbols-outlined proveedores-vacio__icono" aria-hidden="true">search_off</span>
                 <p class="erp-vacio__titulo">Ningún proveedor coincide</p>
@@ -273,6 +292,9 @@
         }
         else if (!EstadoActividadListado.EsPorDefecto(Model.Estado))
         {
+            <div class="erp-listado__herramientas-vacio">
+                @{ await Herramientas(); }
+            </div>
             <div class="erp-vacio">
                 <span class="material-symbols-outlined proveedores-vacio__icono" aria-hidden="true">local_shipping</span>
                 @if (Model.EstadoEfectivo == EstadoActividadListado.Inactivos)
@@ -288,6 +310,9 @@
         }
         else
         {
+            <div class="erp-listado__herramientas-vacio">
+                @{ await Herramientas(); }
+            </div>
             <div class="erp-vacio">
                 <span class="material-symbols-outlined proveedores-vacio__icono" aria-hidden="true">local_shipping</span>
                 <p class="erp-vacio__titulo">Todavía no cargaste proveedores</p>

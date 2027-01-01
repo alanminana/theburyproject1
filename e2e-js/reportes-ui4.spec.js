@@ -167,6 +167,8 @@ test('en teléfono el detalle del vendedor no repite los encabezados de la tabla
 <tr><td><table data-erp-cards class="rep-tabla rep-tabla--detalle"><thead><tr><th>N° venta</th><th>Total</th></tr></thead>
 <tbody><tr><td data-label="N° venta">V-1</td><td data-label="Total">$ 10</td></tr></tbody></table></td></tr></tbody></table>`);
     for (const css of ['erp-table-cards.css', 'reportes-ui.css']) await page.addStyleTag({ path: path.join(raiz, 'wwwroot/css', css) });
+    // Las tarjetas las decide erp-table-cards.js (data-erp-tarjetas): en teléfono, siempre.
+    await page.addScriptTag({ path: path.join(raiz, 'wwwroot/js/erp-table-cards.js') });
 
     await expect(page.getByText('V-1')).toBeVisible();
     await expect(page.locator('thead th:visible')).toHaveCount(0);

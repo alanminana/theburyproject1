@@ -63,26 +63,30 @@
                     </div>
                 </dl>
             </div>
-            <div class="mt-3 overflow-x-auto" role="region" aria-label="Tabla de egresos por origen" tabindex="0">
-                <table class="erp-tabla" data-erp-cards>
+            <div class="mt-3 erp-listado__region" role="region" aria-label="Tabla de egresos por origen" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
+                    <caption class="sr-only">Cuánto salió de cada origen de fondos en el período</caption>
                     <thead>
                         <tr>
-                            <th scope="col" data-card="title">Origen</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Pagos</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Anticipos</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Total</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Movimientos</th>
+                            <th scope="col" data-col="numero">Origen</th>
+                            <th scope="col" data-col="pagos" class="erp-tabla__num">Pagos</th>
+                            <th scope="col" data-col="anticipos" class="erp-tabla__num">Anticipos</th>
+                            <th scope="col" data-col="total" class="erp-tabla__num">Total</th>
+                            <th scope="col" data-col="cantidad" class="erp-tabla__num">Movimientos</th>
                         </tr>
                     </thead>
                     <tbody>
                         @foreach (var o in r.Origenes)
                         {
                             <tr>
-                                <td class="font-semibold">@o.Nombre</td>
-                                <td class="erp-tabla__num">@CuentaPorPagarUiHelper.Moneda(o.Pagos)</td>
-                                <td class="erp-tabla__num">@CuentaPorPagarUiHelper.Moneda(o.Anticipos)</td>
-                                <td class="erp-tabla__num font-semibold">@CuentaPorPagarUiHelper.Moneda(o.Total)</td>
-                                <td class="erp-tabla__num">@o.Cantidad</td>
+                                <td data-col="numero"><span class="erp-listado__cliente">@o.Nombre</span></td>
+                                <td data-col="pagos" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Pagos </span>@CuentaPorPagarUiHelper.Moneda(o.Pagos)</td>
+                                <td data-col="anticipos" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Anticipos </span>@CuentaPorPagarUiHelper.Moneda(o.Anticipos)</td>
+                                <td data-col="total" class="erp-tabla__num">
+                                    <span class="erp-listado__dato erp-listado__solo-tarjeta">Total</span>
+                                    <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(o.Total)</span>
+                                </td>
+                                <td data-col="cantidad" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Movimientos </span>@o.Cantidad</td>
                             </tr>
                         }
                     </tbody>
@@ -118,14 +122,16 @@
         </p>
         @if (Model.Origenes.Any())
         {
-            <div class="mt-3 overflow-x-auto" role="region" aria-label="Tabla del catálogo de orígenes" tabindex="0">
-                <table class="erp-tabla" data-erp-cards>
+            @* Un origen no tiene ficha: la fila no se abre; «Editar» es la acción. *@
+            <div class="mt-3 erp-listado__region" role="region" aria-label="Tabla del catálogo de orígenes" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
+                    <caption class="sr-only">Orígenes de fondos</caption>
                     <thead>
                         <tr>
-                            <th scope="col" data-card="title">Origen</th>
-                            <th scope="col" data-card="half">Tipo</th>
-                            <th scope="col" data-card="half">Estado</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Movimientos</th>
+                            <th scope="col" data-col="numero">Origen</th>
+                            <th scope="col" data-col="tipo">Tipo</th>
+                            <th scope="col" data-col="estado">Estado</th>
+                            <th scope="col" data-col="cantidad" class="erp-tabla__num">Movimientos</th>
                             @if (Model.PuedeConfigurar)
                             {
                                 <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
@@ -136,33 +142,31 @@
                         @foreach (var o in Model.Origenes)
                         {
                             <tr>
-                                <td>
-                                    <span class="block font-semibold">@o.Nombre</span>
-                                    <span class="erp-campo__ayuda block">Código @o.Codigo</span>
+                                <td data-col="numero">
+                                    <span class="erp-listado__cliente">@o.Nombre</span>
+                                    <span class="erp-listado__dato">Código @o.Codigo</span>
                                     @if (!string.IsNullOrWhiteSpace(o.Descripcion))
                                     {
-                                        <span class="erp-campo__ayuda block">@o.Descripcion</span>
+                                        <span class="erp-listado__dato">@o.Descripcion</span>
                                     }
                                 </td>
-                                <td>@NombreTipo(o.Tipo)</td>
-                                <td><span class="@(o.Activo ? "badge-erp badge-erp-success" : "badge-erp badge-erp-neutral")">@(o.Activo ? "Activo" : "Inactivo")</span></td>
-                                <td class="erp-tabla__num">@o.Movimientos</td>
+                                <td data-col="tipo">@NombreTipo(o.Tipo)</td>
+                                <td data-col="estado"><span class="@(o.Activo ? "badge-erp badge-erp-success" : "badge-erp badge-erp-neutral")">@(o.Activo ? "Activo" : "Inactivo")</span></td>
+                                <td data-col="cantidad" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Movimientos </span>@o.Movimientos</td>
                                 @if (Model.PuedeConfigurar)
                                 {
-                                    <td>
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <a asp-action="Editar" asp-route-id="@o.Id" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="tesoreria-editar" aria-label="Editar el origen @o.Nombre">Editar</a>
-                                            @if (o.Movimientos == 0)
-                                            {
-                                                @* Baja lógica de un origen sin movimientos (TesoreriaService.EliminarOrigenAsync): confirma con el diálogo compartido. *@
-                                                <form asp-action="Eliminar" asp-route-id="@o.Id" method="post" class="inline" data-prevent-double-submit
-                                                      data-confirm="Se elimina el origen @o.Nombre: deja de aparecer en Tesorería y de ofrecerse para pagos y anticipos a proveedores."
-                                                      data-confirm-title="Eliminar origen de fondos"
-                                                      data-confirm-label="Eliminar">
-                                                    <button type="submit" class="btn-erp-danger btn-erp-sm" data-ayuda-ancla="tesoreria-eliminar" aria-label="Eliminar el origen @o.Nombre">Eliminar</button>
-                                                </form>
-                                            }
-                                        </div>
+                                    <td class="erp-listado__acciones">
+                                        <a asp-action="Editar" asp-route-id="@o.Id" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="tesoreria-editar" aria-label="Editar el origen @o.Nombre">Editar</a>
+                                        @if (o.Movimientos == 0)
+                                        {
+                                            @* Baja lógica de un origen sin movimientos (TesoreriaService.EliminarOrigenAsync): confirma con el diálogo compartido. *@
+                                            <form asp-action="Eliminar" asp-route-id="@o.Id" method="post" class="inline" data-prevent-double-submit
+                                                  data-confirm="Se elimina el origen @o.Nombre: deja de aparecer en Tesorería y de ofrecerse para pagos y anticipos a proveedores."
+                                                  data-confirm-title="Eliminar origen de fondos"
+                                                  data-confirm-label="Eliminar">
+                                                <button type="submit" class="btn-erp-danger btn-erp-sm" data-ayuda-ancla="tesoreria-eliminar" aria-label="Eliminar el origen @o.Nombre">Eliminar</button>
+                                            </form>
+                                        }
                                     </td>
                                 }
                             </tr>
@@ -182,3 +186,8 @@
 </div>
 
 <partial name="~/Views/Tesoreria/_AyudaTesoreria.cshtml" />
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/cuentaporpagar.css" asp-append-version="true" />
+}

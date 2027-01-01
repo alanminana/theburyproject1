@@ -148,7 +148,7 @@ for (const caso of CASOS) {
         await expect(page.locator('#confirmModalLabel')).toHaveText(caso.titulo);
         await expect(page.locator('#confirmModalBody')).toHaveText(caso.texto);
         await expect(aceptar(page)).toHaveText(caso.rotulo);
-        await expect(aceptar(page)).toHaveClass(caso.tono === 'primary' ? /bg-primary/ : /bg-red-800/);
+        await expect(aceptar(page)).toHaveClass(caso.tono === 'primary' ? /btn-erp-primary/ : /btn-erp-danger--lleno/);
         await page.keyboard.press('Escape');
         await expect(dialogo(page)).toBeHidden();
         await expect(boton).toBeFocused();

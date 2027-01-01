@@ -2,38 +2,35 @@
    de lectura están en erp-legible.css; acá solo el reparto propio de cada pantalla, con sus tokens (sin tamaños propios). */
 
 /* ---------- Listado -------------------------------------------------------- */
-.proveedores-herramientas {
-    display: flex;
-    flex-wrap: wrap;
-    gap: .5rem;
-    margin-inline-start: auto;
-}
-
-/* «Ordenar»: la etiqueta al lado del selector, a la derecha de los filtros rápidos. */
-.erp-campo.proveedores-orden {
-    flex-direction: row;
-    align-items: center;
-    gap: .625rem;
-}
-
-.proveedores-orden > label {
-    white-space: nowrap;
-}
-
-.proveedores-orden > .select-erp {
-    width: auto;
-    min-width: 15rem;
-}
-
-/* El nombre es el enlace de toda la fila: largo, baja de renglón en lugar de ensanchar la tabla. */
-.proveedores-tabla .erp-listado__numero {
-    font-size: var(--erp-fs-lectura);
-    white-space: normal;
-    overflow-wrap: anywhere;
+/* Armado como el listado de Clientes (erp-listado.css): las pestañas en la tarjeta, la búsqueda con «Más filtros» y «Nuevo
+   proveedor», el conteo, y las herramientas (Calidad de datos, planillas) en el encabezado de la última columna. */
+.proveedores-tabla {
+    width: 100%;
 }
 
 .proveedores-tabla [data-col="numero"] {
     min-width: 14rem;
+}
+
+/* El nombre (erp-listado__nombre, el enlace de toda la fila) y, si está inactivo, la marca al lado. */
+.proveedores-nombre {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .25rem .5rem;
+}
+
+.proveedores-nombre .badge-erp {
+    position: relative;
+    z-index: 1;
+}
+
+.proveedores-fila--inactiva .proveedores-nombre__enlace {
+    color: var(--erp-fg-2);
+}
+
+.proveedores-tabla [data-col="telefono"] {
+    width: clamp(12rem, 22%, 20rem);
 }
 
 .proveedores-compra {
@@ -49,10 +46,6 @@
     color: var(--erp-fg-3);
 }
 
-.proveedores-tabla [data-col="estado"] {
-    white-space: nowrap;
-}
-
 .proveedores-vacio__icono {
     font-size: 2.25rem;
     color: var(--erp-fg-2);
@@ -62,15 +55,6 @@
     color: var(--pal-danger-300);
 }
 
-/* Tablet y ventana chica: la búsqueda ocupa su renglón e «Importar / Exportar» y «Nuevo proveedor» quedan juntos debajo, a la derecha
-   (si no, «Nuevo proveedor» bajaba solo a la izquierda). */
-@media (640px <= width < 1140px) {
-    .proveedores .erp-listado__buscar {
-        flex-basis: 100%;
-        max-width: none;
-    }
-}
-
 /* Lo que se compra cuenta solo con ancho de escritorio. */
 @media (width < 1280px) {
     .proveedores-tabla [data-col="compra"] {
@@ -78,34 +62,27 @@
     }
 }
 
+/* Tableta y ventana chica: el teléfono pasa debajo del nombre (erp-listado__solo-tablet) y deja lugar a las acciones. */
+@media (640px <= width < 1280px) {
+    .proveedores-tabla:where(:not([data-erp-tarjetas])) [data-col="telefono"] {
+        display: none;
+    }
+}
+
 @media (width < 640px) {
-    .proveedores-herramientas {
-        flex: 1 1 100%;
+    .proveedores :is(.erp-listado__barra, .erp-listado__herramientas-vacio) {
+        padding-inline: .75rem;
     }
+}
 
-    .proveedores-herramientas > :is(a, .planillas-acciones) {
-        flex: 1 1 auto;
-        white-space: nowrap;
-    }
+/* Tarjeta (teléfono o lugar angosto, erp-listado.css): el nombre y el CUIT con el estado al lado; debajo, el teléfono. */
+.proveedores-tabla:where([data-erp-tarjetas]) > tbody > tr > td[data-col="telefono"] {
+    grid-row: 2;
+    grid-column: 1 / -1;
+}
 
-    .erp-campo.proveedores-orden {
-        flex: 1 1 100%;
-    }
-
-    .proveedores-orden > .select-erp {
-        flex: 1;
-        min-width: 0;
-    }
-
-    /* Tarjeta: el nombre y el CUIT con el estado al lado; debajo, el teléfono. */
-    .proveedores-tabla > tbody > tr > td[data-col="telefono"] {
-        grid-row: 2;
-        grid-column: 1 / -1;
-    }
-
-    .proveedores-tabla [data-col="numero"] {
-        min-width: 0;
-    }
+.proveedores-tabla:where([data-erp-tarjetas]) [data-col="numero"] {
+    min-width: 0;
 }
 
 /* ---------- Ficha ---------------------------------------------------------- */
@@ -210,9 +187,8 @@
     border-radius: 999px;
 }
 
-/* Productos: la tabla llega a los bordes de la sección. */
+/* Productos: la tabla del listado, de borde a borde en la sección (.erp-seccion > .erp-listado__region, erp-listado.css). */
 .erp-seccion.proveedor-ficha__productos {
-    padding: 1.25rem 0 0;
     overflow: clip;
 }
 
@@ -222,32 +198,20 @@
     align-items: center;
     justify-content: space-between;
     gap: .5rem 1rem;
-    padding: 0 1.25rem 1rem;
+    padding-bottom: 1rem;
 }
 
 .proveedor-ficha__productos-encabezado > * {
     margin-top: 0;
 }
 
-.proveedor-ficha__tabla {
-    overflow-x: auto;
-}
-
-.proveedor-ficha__tabla:focus-visible {
-    outline: 2px solid var(--erp-primary);
-    outline-offset: -2px;
-}
-
+/* Tarjeta (erp-listado.css): el producto arriba a todo el ancho; la marca y el stock debajo, y el costo abajo a la derecha. */
 .proveedor-productos__nombre {
     display: block;
-    font-weight: 600;
-    color: var(--erp-text);
 }
 
-.proveedor-productos__dato {
-    display: block;
-    font-size: var(--erp-fs-apoyo);
-    color: var(--erp-fg-2);
+.proveedor-productos:where([data-erp-tarjetas]) > tbody > tr > td[data-col="numero"] {
+    grid-column: 1 / -1;
 }
 
 .erp-tabla tbody .proveedor-productos__mensaje {

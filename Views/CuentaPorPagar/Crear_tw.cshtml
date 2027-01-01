@@ -2,7 +2,7 @@
 @using TheBuryProject.Models.Enums
 @* C03 «Nuevo comprobante»: los datos tal como figuran en el comprobante del proveedor. D9 A: se escriben el neto y el IVA, y el total
    (neto + IVA) se muestra solo y viaja en el campo oculto ImporteTotal (cuenta-por-pagar-comprobante.js). El servidor sigue
-   controlando que neto más IVA sea el total. *@
+   controlando que neto más IVA sea el total. Neto e IVA usan la regla de montos con el tope del servidor (B-12, data-monto-max). *@
 @{
     ViewData["Title"] = "Nuevo comprobante de proveedor";
     var d = Model.Datos;
@@ -61,7 +61,7 @@
     }
     else
     {
-        <form asp-action="Crear" method="post" data-prevent-double-submit data-cxp-errores data-cxp-comprobante aria-label="Alta de comprobante de proveedor" class="grid gap-4">
+        <form asp-action="Crear" method="post" data-prevent-double-submit data-erp-errores data-cxp-comprobante aria-label="Alta de comprobante de proveedor" class="grid gap-4">
             <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
 
             <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
@@ -118,11 +118,13 @@
                             <div class="erp-campo">
                                 <label for="ImporteNeto">Neto</label>
                                 <input id="ImporteNeto" name="ImporteNeto" type="number" step="0.01" min="0" inputmode="decimal" required class="input-erp"
+                                       data-rule="monto" data-monto-max="@CuentaPorPagarImportesUi.Maximo"
                                        value="@Importe(d.ImporteNeto)" data-cxp-neto />
                             </div>
                             <div class="erp-campo">
                                 <label for="ImporteIva">IVA</label>
                                 <input id="ImporteIva" name="ImporteIva" type="number" step="0.01" min="0" inputmode="decimal" required class="input-erp"
+                                       data-rule="monto" data-monto-max="@CuentaPorPagarImportesUi.Maximo"
                                        value="@Importe(d.ImporteIva)" aria-describedby="cxp-comprobante-iva-ayuda" data-cxp-iva />
                                 <p id="cxp-comprobante-iva-ayuda" class="erp-campo__ayuda">Sin IVA, escribí 0.</p>
                             </div>
@@ -158,5 +160,5 @@
 
 @section Scripts {
     <script src="~/js/cuenta-por-pagar-comprobante.js" asp-append-version="true"></script>
-    <script src="~/js/cuenta-por-pagar-errores.js" asp-append-version="true"></script>
+    <script src="~/js/erp-errores.js" asp-append-version="true"></script>
 }

@@ -88,16 +88,17 @@
         <h2 id="cxp-ant-aplic-titulo" class="erp-seccion__titulo">Facturas a las que se aplicó</h2>
         @if (Model.Aplicaciones.Any())
         {
-            <div class="overflow-x-auto" role="region" aria-label="Aplicaciones del anticipo" tabindex="0">
-                <table class="erp-tabla" data-erp-cards>
+            <div class="erp-listado__region" role="region" aria-label="Aplicaciones del anticipo" tabindex="0">
+                <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
+                    <caption class="sr-only">Facturas a las que se aplicó el anticipo</caption>
                     <thead>
                         <tr>
-                            <th scope="col" data-card="title">Comprobante</th>
-                            <th scope="col" data-card="half" class="erp-tabla__num">Importe</th>
-                            <th scope="col" data-card="half">Estado</th>
+                            <th scope="col" data-col="numero">Comprobante</th>
+                            <th scope="col" data-col="total" class="erp-tabla__num">Importe</th>
+                            <th scope="col" data-col="estado">Estado</th>
                             @if (puedeAnular)
                             {
-                                <th scope="col" data-card="actions">Acciones</th>
+                                <th scope="col" data-card="actions"><span class="sr-only">Acciones</span></th>
                             }
                         </tr>
                     </thead>
@@ -105,13 +106,13 @@
                         @foreach (var a in Model.Aplicaciones)
                         {
                             <tr>
-                                <td><a asp-action="Detalle" asp-route-id="@a.ComprobanteId" class="erp-enlace">@a.ComprobanteNumero</a></td>
-                                <td class="erp-tabla__num">@CuentaPorPagarUiHelper.Moneda(a.Monto)</td>
-                                <td>
+                                <td data-col="numero"><a asp-action="Detalle" asp-route-id="@a.ComprobanteId" class="erp-listado__numero">@a.ComprobanteNumero</a></td>
+                                <td data-col="total" class="erp-tabla__num"><span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(a.Monto)</span></td>
+                                <td data-col="estado">
                                     @if (a.Anulada)
                                     {
                                         <span class="badge-erp badge-erp-neutral">Anulada</span>
-                                        <span class="erp-campo__ayuda block">@a.MotivoAnulacion</span>
+                                        <span class="erp-listado__dato">@a.MotivoAnulacion</span>
                                     }
                                     else
                                     {
@@ -120,7 +121,7 @@
                                 </td>
                                 @if (puedeAnular)
                                 {
-                                    <td data-ayuda-ancla="proveedores-aplicacion-anular">
+                                    <td class="erp-listado__acciones" data-ayuda-ancla="proveedores-aplicacion-anular">
                                         @if (!a.Anulada)
                                         {
                                             <partial name="_CxpAnular" model='new AnulacionCxpViewModel("AnularAplicacionAnticipo", a.Id, "Anular aplicación",
@@ -159,3 +160,8 @@
 </div>
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />
+
+@section Styles {
+    <link rel="stylesheet" href="~/css/erp-listado.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/cuentaporpagar.css" asp-append-version="true" />
+}
