@@ -30,5 +30,14 @@ namespace TheBuryProject.Services.Interfaces
         Task<IEnumerable<Cheque>> GetPorVencerAsync(int dias = 7);
         Task<bool> CambiarEstadoAsync(int id, EstadoCheque nuevoEstado);
         Task<bool> NumeroExisteAsync(string numero, int? excludeId = null);
+
+        /// <summary>B-6: anula, con motivo y auditoría, los cheques emitidos heredados vigentes del proveedor que no respaldan un pago.</summary>
+        Task<AnulacionChequesHeredados> AnularHeredadosVigentesAsync(int proveedorId, string? motivo, string usuario);
     }
+
+    /// <summary>
+    /// Resultado de <see cref="IChequeService.AnularHeredadosVigentesAsync"/>: los números anulados y los vigentes que quedaron porque
+    /// respaldan un pago o un anticipo vigente (hay que anular primero ese pago).
+    /// </summary>
+    public sealed record AnulacionChequesHeredados(IReadOnlyList<string> Anulados, IReadOnlyList<string> EnUso);
 }
