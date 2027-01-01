@@ -203,6 +203,37 @@ public class CuentaPorPagarServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Registrar_FacturaPagoOAnticipoConFechaPosteriorAManana_SeRechazaYMananaSeAcepta()
+    {
+        // B-4 (P-19): el límite es el de la orden de compra, hasta mañana, contado con el día comercial (Hoy = 14/11/2026).
+        var prov = await SeedProveedorAsync();
+        var manana = Hoy.ToDateTime(TimeOnly.MinValue).AddDays(1);
+        var pasado = manana.AddDays(1);
+
+        var facturaFutura = await _service.RegistrarComprobanteAsync(Factura(prov.Id, "FUT-1", 100m, emision: pasado), "t");
+        Assert.False(facturaFutura.Ok);
+        Assert.Equal("La fecha de emisión no puede ser posterior a mañana.", facturaFutura.Error);
+        var facturaManana = await _service.RegistrarComprobanteAsync(Factura(prov.Id, "FUT-2", 100m, emision: manana.AddHours(23)), "t");
+        Assert.True(facturaManana.Ok, facturaManana.Error);
+
+        var pagoFuturo = Pago(prov.Id, 10m, (facturaManana.Id!.Value, 10m));
+        pagoFuturo.Fecha = pasado;
+        var rPago = await _service.RegistrarPagoAsync(pagoFuturo, "t");
+        Assert.False(rPago.Ok);
+        Assert.Equal("La fecha del pago no puede ser posterior a mañana.", rPago.Error);
+
+        var anticipoFuturo = await _service.RegistrarAnticipoAsync(new AnticipoProveedorRequest
+        {
+            ProveedorId = prov.Id, Fecha = pasado, Monto = 50m, OrigenFondosId = 1, Medio = MedioPagoProveedor.Efectivo
+        }, "t");
+        Assert.False(anticipoFuturo.Ok);
+        Assert.Equal("La fecha del anticipo no puede ser posterior a mañana.", anticipoFuturo.Error);
+
+        Assert.Empty(await _context.PagosProveedor.ToListAsync());
+        Assert.Empty(await _context.AnticiposProveedor.ToListAsync());
+    }
+
+    [Fact]
     public async Task Registrar_ProveedorInexistenteOOrdenDeOtroProveedor_SeRechaza()
     {
         var p1 = await SeedProveedorAsync("P1");

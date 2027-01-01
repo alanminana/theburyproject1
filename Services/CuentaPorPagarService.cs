@@ -62,6 +62,12 @@ namespace TheBuryProject.Services
         private void Auditar(string accion, string entidad, string detalle) =>
             _auditoria?.AgregarEvento("CuentasPorPagar", accion, entidad, detalle);
 
+        /// <summary>
+        /// B-4 (P-19): una factura, un pago o un anticipo con fecha futura bajaba hoy el saldo y no aparecía en Tesorería en su mes.
+        /// El límite es el de la orden de compra: hasta mañana, contado con el día comercial. Lo ya cargado no se toca.
+        /// </summary>
+        private bool EsPosteriorAManana(DateTime fecha) => fecha.Date > _reloj.InicioDiaComercial.Date.AddDays(1);
+
         // =====================================================================================
         // Escrituras
         // =====================================================================================
@@ -80,6 +86,8 @@ namespace TheBuryProject.Services
                 return ResultadoCxp.Falla("El tipo de comprobante no es válido.");
             if (request.FechaEmision is null || request.FechaEmision.Value.Year < 2000)
                 return ResultadoCxp.Falla("La fecha de emisión es obligatoria.");
+            if (EsPosteriorAManana(request.FechaEmision.Value))
+                return ResultadoCxp.Falla("La fecha de emisión no puede ser posterior a mañana.");
 
             var emision = request.FechaEmision.Value.Date;
             var vencimiento = request.FechaVencimiento?.Date;
@@ -198,6 +206,8 @@ namespace TheBuryProject.Services
                 return ResultadoCxp.Falla("El medio de pago no es válido.");
             if (request.Fecha is null || request.Fecha.Value.Year < 2000)
                 return ResultadoCxp.Falla("La fecha del pago es obligatoria.");
+            if (EsPosteriorAManana(request.Fecha.Value))
+                return ResultadoCxp.Falla("La fecha del pago no puede ser posterior a mañana.");
             if (request.Monto <= 0 || !TieneMaximoDosDecimales(request.Monto) || request.Monto > ImporteMaximo)
                 return ResultadoCxp.Falla("El monto del pago debe ser mayor que cero (máximo 2 decimales).");
             if (request.ChequeId.HasValue && request.Medio != MedioPagoProveedor.Cheque)
