@@ -145,14 +145,20 @@ namespace TheBuryProject.ViewModels
                 factura = new PasoOrdenCompra(3, "Factura", EstadoPasoOrdenCompra.Administracion, "Lo carga Administración.");
                 pago = new PasoOrdenCompra(4, "Pago", EstadoPasoOrdenCompra.Administracion, "Lo carga Administración.");
             }
+            else if (!facturacion.TieneComprobante && cancelada)
+            {
+                // Una orden cancelada no ofrece cargar la factura: «Todavía no…» prometería un paso que ya no viene.
+                factura = new PasoOrdenCompra(3, "Factura", EstadoPasoOrdenCompra.Cancelado,
+                    recibidas > 0 ? "No se cargó la factura." : "No lleva: no llegó nada.");
+                pago = new PasoOrdenCompra(4, "Pago", EstadoPasoOrdenCompra.Cancelado,
+                    recibidas > 0 ? "No hay factura para pagar." : "No hay nada que pagar.");
+            }
             else if (!facturacion.TieneComprobante)
             {
                 factura = new PasoOrdenCompra(3, "Factura",
-                    estado == EstadoOrdenCompra.Recibida ? EstadoPasoOrdenCompra.Ahora
-                        : cancelada ? EstadoPasoOrdenCompra.Cancelado : EstadoPasoOrdenCompra.Falta,
+                    estado == EstadoOrdenCompra.Recibida ? EstadoPasoOrdenCompra.Ahora : EstadoPasoOrdenCompra.Falta,
                     "Todavía no se cargó la factura.");
-                pago = new PasoOrdenCompra(4, "Pago", cancelada ? EstadoPasoOrdenCompra.Cancelado : EstadoPasoOrdenCompra.Falta,
-                    "Se paga cuando esté cargada la factura.");
+                pago = new PasoOrdenCompra(4, "Pago", EstadoPasoOrdenCompra.Falta, "Se paga cuando esté cargada la factura.");
             }
             else
             {

@@ -292,6 +292,13 @@ public class OrdenCompraUiContractTests
         var cancelada = RecorridoOrdenCompra.De(EstadoOrdenCompra.Cancelada, emision, null, 0, 10, FacturacionOrdenCompra.Vacia);
         Assert.Null(cancelada.Actual);
         Assert.Equal("Cancelada", cancelada.Paso(2).EstadoTexto);
+        Assert.Equal("No lleva: no llegó nada.", cancelada.Paso(3).Detalle);
+        Assert.Equal("No hay nada que pagar.", cancelada.Paso(4).Detalle);
+
+        var canceladaEnParte = RecorridoOrdenCompra.De(EstadoOrdenCompra.Cancelada, emision, null, 4, 10, FacturacionOrdenCompra.Vacia);
+        Assert.Equal("No se cargó la factura.", canceladaEnParte.Paso(3).Detalle);
+        Assert.Equal("No hay factura para pagar.", canceladaEnParte.Paso(4).Detalle);
+        Assert.Equal("Cancelada", canceladaEnParte.Paso(4).EstadoTexto);
 
         var sinCuentasPorPagar = RecorridoOrdenCompra.De(EstadoOrdenCompra.Recibida, emision, emision, 10, 10, facturacion: null);
         Assert.Null(sinCuentasPorPagar.Actual);
