@@ -312,6 +312,8 @@ for (const [nombre, redirectUrl, destino] of [
     ['a otra pantalla del sitio', '/Cliente/Details/9', `${ORIGIN}/Cliente/Details/9`],
     ['recarga si la dirección es de otro sitio', 'https://otro.test/x', `${ORIGIN}/`],
     ['recarga si la dirección empieza con //', '//otro.test/x', `${ORIGIN}/`],
+    // El navegador quita tabulaciones y saltos de una dirección: «/\t/otro» terminaría en //otro.
+    ['recarga si la dirección esconde // con un tabulador', '/\t/otro.test/x', `${ORIGIN}/`],
 ]) {
     test(`guardado con redirectUrl: va ${nombre}`, async ({ page }) => {
         const { posts, cargas } = await montar(page, { respuestaPost: { success: true, redirectUrl } });

@@ -75,17 +75,14 @@ namespace TheBuryProject.Services.Interfaces
         /// <summary>
         /// La baja lógica de «Eliminar proveedor» (S-13): null si el proveedor no existe; si no, su nombre y, si no se pudo, el motivo,
         /// que se decide con las mismas condiciones que <see cref="MotivosParaNoEliminarAsync"/> y bajo el lock del proveedor.
-        /// La implementación por defecto no está soportada: los stubs que no la usan siguen compilando.
         /// </summary>
-        Task<ProveedorBaja?> EliminarAsync(int id) => throw new NotSupportedException();
+        Task<ProveedorBaja?> EliminarAsync(int id);
 
         /// <summary>
         /// Por qué no se puede eliminar cada proveedor de <paramref name="ids"/> (S-13: el listado no ofrece «Eliminar» a esos). Solo
         /// trae los que no se pueden; una sola fuente con la baja, que rechaza con el mismo motivo. No controla si existen.
-        /// La implementación por defecto no está soportada: los stubs que no la usan siguen compilando.
         /// </summary>
-        Task<IReadOnlyDictionary<int, MotivoNoEliminarProveedor>> MotivosParaNoEliminarAsync(IReadOnlyCollection<int> ids) =>
-            throw new NotSupportedException();
+        Task<IReadOnlyDictionary<int, MotivoNoEliminarProveedor>> MotivosParaNoEliminarAsync(IReadOnlyCollection<int> ids);
 
         /// <summary>El estado y la versión de un proveedor no eliminado; null si no existe. Sin asociaciones ni órdenes.</summary>
         Task<ProveedorActividad?> GetActividadAsync(int id);

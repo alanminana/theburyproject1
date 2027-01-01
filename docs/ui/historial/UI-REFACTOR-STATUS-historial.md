@@ -5833,4 +5833,6 @@ Tanda 2 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): una deuda, la v
 - La vuelta puede anidarse en la dirección (un detalle que vuelve a otro).
 - La columna Proveedor del listado de Cuentas por pagar se parte con nombres largos.
 
+**Revisión independiente:** sin hallazgos medios ni altos. Dos bajos, corregidos: la vuelta del formulario modal compara el origen con `new URL()` (una dirección como «/⇥/otro» pasaba el filtro anterior) y los dos métodos nuevos del servicio de proveedores son obligatorios en la interfaz, así ningún doble de prueba los omite.
+
 **Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.
