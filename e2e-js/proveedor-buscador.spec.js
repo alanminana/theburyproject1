@@ -41,11 +41,12 @@ async function montar(page, { soloActivos = false, producto = '', elegido } = {}
                     || (digitos.length > 1 && p.cuit.replace(/\D/g, '').includes(digitos))));
             return route.fulfill({ json }).catch(() => { /* el pedido se canceló */ });
         }
+        // Como el parcial (_BuscadorProveedor): data-proveedor-solo-activos va siempre, con "true" o "false".
         const formulario = `<form id="form" method="post" action="/CuentaPorPagar/Pagar" data-erp-errores novalidate>
 <div class="erp-campo">
 <label for="ProveedorId-buscar">Proveedor</label>
 <input id="ProveedorId-buscar" type="text" class="input-erp" autocomplete="off" required
-       data-proveedor-buscador data-proveedor-destino="#ProveedorId"${soloActivos ? ' data-proveedor-solo-activos' : ''}
+       data-proveedor-buscador data-proveedor-destino="#ProveedorId" data-proveedor-solo-activos="${soloActivos ? 'true' : 'false'}"
        ${producto ? `data-proveedor-producto="${producto}"` : ''} value="${elegido ? elegido.nombre : ''}">
 <input type="hidden" id="ProveedorId" name="ProveedorId" value="${elegido ? elegido.id : ''}">
 </div>

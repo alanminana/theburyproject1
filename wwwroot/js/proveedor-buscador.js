@@ -1,11 +1,11 @@
 // Buscador de proveedor (S-04): en lugar de un desplegable con todos, se escribe parte del nombre, el CUIT (con o sin
 // guiones) o el contacto y se elige de la lista. Lo dibuja Shared/_BuscadorProveedor.cshtml:
-//   <input data-proveedor-buscador data-proveedor-destino="#ProveedorId" [data-proveedor-solo-activos]
+//   <input data-proveedor-buscador data-proveedor-destino="#ProveedorId" [data-proveedor-solo-activos="true"]
 //          [data-proveedor-producto="12"] autocomplete="off">
 //   <input type="hidden" id="ProveedorId" name="ProveedorId">
 // data-proveedor-destino es el campo oculto que se envía con el id; data-proveedor-producto (opcional, lo puede cambiar el
-// formulario) pone primero a los que tienen ese producto asociado; data-proveedor-solo-activos deja afuera a los inactivos,
-// que si no salen marcados.
+// formulario) pone primero a los que tienen ese producto asociado; data-proveedor-solo-activos (presente y distinto de
+// "false": el parcial lo escribe siempre, con "true" o "false") deja afuera a los inactivos, que si no salen marcados.
 // Al elegir, el texto queda con el nombre y el oculto con el id, y se lanza change en los dos. Al escribir de nuevo, el
 // oculto se vacía (con change): lo escrito ya no es el proveedor elegido. Un texto sin proveedor elegido es un error del
 // campo (setCustomValidity), que el resumen de errores (erp-errores.js) y el navegador muestran al enviar; el servidor
@@ -42,8 +42,9 @@
         vacio: 'No hay proveedores con ese nombre, CUIT o contacto.',
         url: function (texto, input) {
             var producto = input.getAttribute('data-proveedor-producto');
+            var soloActivos = input.getAttribute('data-proveedor-solo-activos');
             return RUTA + '?q=' + encodeURIComponent(texto) + '&take=' + CANTIDAD
-                + (input.hasAttribute('data-proveedor-solo-activos') ? '&soloActivos=true' : '')
+                + (soloActivos !== null && soloActivos !== 'false' ? '&soloActivos=true' : '')
                 + (producto && /^\d+$/.test(producto) ? '&productoId=' + producto : '');
         },
         nombre: function (d) { return d.nombre; },
