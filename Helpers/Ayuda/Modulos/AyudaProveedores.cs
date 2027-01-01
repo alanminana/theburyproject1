@@ -284,7 +284,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         Pantalla: ProveedorDetails)
                 ],
                 PermisosTarea: [ChequesVer, ChequesAnular],
-                Requisito: new("un proveedor con cheques del sistema anterior sin cobrar ni anular", "proveedores-cargar")),
+                // Sin recorrido que lo cree: los cheques del sistema anterior ya no se cargan en ninguna pantalla.
+                Requisito: new("un proveedor con cheques del sistema anterior sin cobrar ni anular")),
 
             // Órdenes de compra: el número abre la ficha; el cambio de estado está en la fila y lo demás en «Más».
             new("compras-seguir", "Buscar una orden y ver su estado", Introduccion, OrdenCompraIndex, [ComprasVer],
