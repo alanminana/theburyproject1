@@ -255,6 +255,9 @@ public class CuentaPorPagarUiContractTests
         Assert.True(bloqueo > 0, "Pagar_tw.cshtml debe bloquear sin orígenes de fondos.");
         Assert.True(bloqueo < pagar.IndexOf("<form asp-action=\"Pagar\" method=\"post\"", StringComparison.Ordinal),
             "El bloqueo va antes del formulario del pago.");
+        // Crear la primera cuenta vuelve a la pantalla por GET (recargar reenviaría un POST rechazado).
+        Assert.Contains("Volver = Url.Action(\"Pagar\", new { proveedorId = Model.Proveedor.Id", pagar);
+        Assert.Contains("Volver = Url.Action(\"Anticipar\", new { proveedorId = Model.Proveedor.Id", anticipar);
         foreach (var texto in new[] { "No hay orígenes de fondos activos.", "asp-controller=\"Tesoreria\" asp-action=\"Index\"", "Ir a Tesorería" })
         {
             Assert.Contains(texto, pagar);
@@ -590,9 +593,9 @@ public class CuentaPorPagarUiContractTests
         // S-03: el origen lo ordena y rotula el helper; debajo, «+ Crear otra cuenta» para este select.
         Assert.Contains("<option value=\"@o.Id\" selected=\"@o.Elegida\">@o.Texto</option>", como);
         Assert.Contains("<partial name=\"~/Views/Tesoreria/_NuevoOrigenDialogo.cshtml\" model='new NuevoOrigenDialogoVista(\"OrigenFondosId\")' />", como);
-        // CXP-12: sin cuentas activas, el mismo diálogo con «Crear una cuenta» como acción principal.
+        // CXP-12: sin cuentas activas, el mismo diálogo con «Crear una cuenta» como acción principal, que vuelve a la pantalla por GET.
         foreach (var vista in new[] { "Pagar_tw", "Anticipar_tw" })
-            Assert.Contains("<partial name=\"~/Views/Tesoreria/_NuevoOrigenDialogo.cshtml\" model='new NuevoOrigenDialogoVista(\"OrigenFondosId\") { SinCuentas = true }' />",
+            Assert.Contains("<partial name=\"~/Views/Tesoreria/_NuevoOrigenDialogo.cshtml\" model='new NuevoOrigenDialogoVista(\"OrigenFondosId\") { SinCuentas = true, Volver = Url.Action(",
                 Leer("Views", "CuentaPorPagar", vista + ".cshtml"));
     }
 

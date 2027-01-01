@@ -220,11 +220,13 @@ public class TesoreriaGuardarDialogoHttpTests : IClassFixture<CustomWebApplicati
     [Fact]
     public async Task ElParcial_EnElEstadoVacio_DiceCrearUnaCuentaYEsLaAccionPrincipal()
     {
-        var html = await RenderizarAsync(new NuevoOrigenDialogoVista("OrigenFondosId") { SinCuentas = true },
+        var html = await RenderizarAsync(new NuevoOrigenDialogoVista("OrigenFondosId") { SinCuentas = true, Volver = "/CuentaPorPagar/Pagar?proveedorId=3" },
             Usuario("tesoreria.view", "tesoreria.configure"));
 
         Assert.Matches(@"<button type=""button"" class=""btn-erp-primary"" data-dialogo-abrir=""tes-nueva-cuenta-OrigenFondosId"">[\s\S]*?Crear una cuenta\s*</button>", html);
         Assert.DoesNotContain("Crear otra cuenta", html);
+        // Sin select, al guardar se va a la pantalla por GET: recargar reenviaría un pago rechazado.
+        Assert.Contains(@"data-tes-nueva-cuenta-volver=""/CuentaPorPagar/Pagar?proveedorId=3""", html);
     }
 
     public static TheoryData<string[]> SinLosDos => new()

@@ -4,7 +4,7 @@
  * salir, y queda elegida. El diálogo llega en un <template> y se copia al final de <body> (el botón está dentro del formulario del
  * pago); lo abre y lo cierra shared-ui.js. El código se sugiere a partir del nombre hasta que la persona lo escribe. Al guardar:
  * la cuenta se agrega arriba del select, queda elegida, el select avisa con change, el diálogo se cierra, el foco vuelve al select y
- * se anuncia; sin el select (no había cuentas), se recarga. Un rechazo muestra cada error junto a su campo y todos arriba.
+ * se anuncia; sin el select (no había cuentas), va a la pantalla por GET (o recarga, si no la tiene). Un rechazo muestra cada error junto a su campo y todos arriba.
  *
  * Sin app ni base: shared-ui.js, tesoreria-nueva-cuenta.js y el CSS reales (tailwind, paleta, tema, componentes y erp-legible) sobre
  * una página con el marcado que dibuja Views/Tesoreria/_NuevoOrigenDialogo.cshtml (TesoreriaGuardarDialogoHttpTests fija ese
@@ -20,7 +20,7 @@ const ORIGIN = 'http://harness.test';
 const leer = (rel) => fs.readFileSync(path.join(__dirname, '..', rel), 'utf8');
 
 /** El HTML que dibuja el parcial para quien tiene tesoreria.view y tesoreria.configure (mismos atributos y textos). */
-function parcial(selectId, { sinCuentas = false } = {}) {
+function parcial(selectId, { sinCuentas = false, volver = '' } = {}) {
     const id = `tes-nueva-cuenta-${selectId}`;
     const tipos = [[1, 'Efectivo'], [2, 'Cuenta bancaria'], [3, 'Otro']].map(([valor, nombre]) => `
                 <label class="erp-opcion">
@@ -28,7 +28,7 @@ function parcial(selectId, { sinCuentas = false } = {}) {
                     ${nombre}
                 </label>`).join('');
     return `
-<div data-tes-nueva-cuenta="${selectId}">
+<div data-tes-nueva-cuenta="${selectId}" data-tes-nueva-cuenta-volver="${volver}">
     <button type="button" class="${sinCuentas ? 'btn-erp-primary' : 'btn-erp-secondary btn-erp-sm'}" data-dialogo-abrir="${id}">
         <span class="material-symbols-outlined" aria-hidden="true">add</span>
         ${sinCuentas ? 'Crear una cuenta' : 'Crear otra cuenta'}
@@ -78,11 +78,11 @@ function parcial(selectId, { sinCuentas = false } = {}) {
 }
 
 /** Como Pagar: el select y el parcial dentro del formulario del pago. Sin cuentas activas: el estado vacío, fuera de todo formulario. */
-function pagina({ sinCuentas = false, duplicado = false } = {}) {
+function pagina({ sinCuentas = false, duplicado = false, volver = '' } = {}) {
     const contenido = sinCuentas
         ? `<section class="erp-seccion erp-vacio">
                <p class="erp-vacio__titulo">No hay orígenes de fondos activos.</p>
-               ${parcial('OrigenFondosId', { sinCuentas: true })}
+               ${parcial('OrigenFondosId', { sinCuentas: true, volver })}
            </section>`
         : `<form id="pago" method="post" action="/CuentaPorPagar/Pagar">
                <div class="erp-campo">
@@ -112,13 +112,13 @@ function pagina({ sinCuentas = false, duplicado = false } = {}) {
 
 /**
  * @param {import('playwright/test').Page} page
- * @param {{ sinCuentas?: boolean, duplicado?: boolean,
+ * @param {{ sinCuentas?: boolean, duplicado?: boolean, volver?: string,
  *           responder?: (envio: { cuerpo: URLSearchParams, encabezados: Record<string, string> }) => Promise<any> | any }} [opciones]
  */
-async function montar(page, { sinCuentas = false, duplicado = false, responder } = {}) {
+async function montar(page, { sinCuentas = false, duplicado = false, volver = '', responder } = {}) {
     const guardados = [];
     const pagos = [];
-    const cargas = { cuenta: 0 };
+    const cargas = { cuenta: 0, idas: /** @type {string[]} */ ([]) };
     await page.route(`${ORIGIN}/**`, async (route) => {
         const pedido = route.request();
         const { pathname } = new URL(pedido.url());
@@ -131,9 +131,10 @@ async function montar(page, { sinCuentas = false, duplicado = false, responder }
             const respuesta = responder ? await responder(envio) : { json: { success: true, id: 77, nombre: envio.cuerpo.get('Nombre') } };
             return route.fulfill(respuesta).catch(() => { /* la página se recargó antes */ });
         }
-        if (pathname === '/CuentaPorPagar/Pagar') { pagos.push(pedido.postData()); return route.fulfill({ body: 'pago enviado' }); }
+        if (pathname === '/CuentaPorPagar/Pagar' && pedido.method() === 'POST') { pagos.push(pedido.postData()); return route.fulfill({ body: 'pago enviado' }); }
         cargas.cuenta++;
-        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: pagina({ sinCuentas, duplicado }) });
+        if (pathname !== '/') { cargas.idas.push(`${pedido.method()} ${pathname}${new URL(pedido.url()).search}`); }
+        return route.fulfill({ contentType: 'text/html; charset=utf-8', body: pagina({ sinCuentas, duplicado, volver }) });
     });
     await page.goto(`${ORIGIN}/`);
     return { guardados, pagos, cargas };
@@ -329,6 +330,27 @@ test('sin el select (no había cuentas activas), al guardar recarga la página',
 
     await expect.poll(() => cargas.cuenta).toBe(2);
     expect(guardados).toHaveLength(1);
+});
+
+test('sin el select y con la dirección de la pantalla: va ahí por GET, así un pago rechazado no se reenvía al recargar', async ({ page }) => {
+    const { guardados, cargas } = await montar(page, { sinCuentas: true, volver: '/CuentaPorPagar/Pagar?proveedorId=3&returnUrl=%2FProveedor' });
+    await page.getByRole('button', { name: 'Crear una cuenta' }).click();
+    await nombre(page).fill('Caja administrativa');
+    await crear(page).click();
+
+    await expect.poll(() => cargas.idas).toEqual(['GET /CuentaPorPagar/Pagar?proveedorId=3&returnUrl=%2FProveedor']);
+    expect(guardados).toHaveLength(1);
+});
+
+test('sin el select y con una dirección de otro sitio: no la sigue y recarga', async ({ page }) => {
+    const { cargas } = await montar(page, { sinCuentas: true, volver: 'https://otro.example/CuentaPorPagar/Pagar' });
+    await page.getByRole('button', { name: 'Crear una cuenta' }).click();
+    await nombre(page).fill('Caja administrativa');
+    await crear(page).click();
+
+    await expect.poll(() => cargas.cuenta).toBe(2);
+    expect(cargas.idas).toEqual([]);
+    expect(page.url()).toBe(`${ORIGIN}/`);
 });
 
 test('con el parcial dos veces para el mismo select: un solo diálogo, y un envío por vez', async ({ page }) => {

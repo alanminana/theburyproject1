@@ -45,7 +45,7 @@
                    diálogo recarga la página); «Ir a Tesorería» queda como secundaria. La ventana pide también tesoreria.view. *@
                 <p>Para registrar el pago hay que decir de qué cuenta sale el dinero. @(User.TienePermiso("tesoreria", "view") ? "Creá una acá: queda guardada en Tesorería." : "Creá al menos una en Tesorería.")</p>
                 <div class="cxp-vacio__acciones">
-                    <partial name="~/Views/Tesoreria/_NuevoOrigenDialogo.cshtml" model='new NuevoOrigenDialogoVista("OrigenFondosId") { SinCuentas = true }' />
+                    <partial name="~/Views/Tesoreria/_NuevoOrigenDialogo.cshtml" model='new NuevoOrigenDialogoVista("OrigenFondosId") { SinCuentas = true, Volver = Url.Action("Pagar", new { proveedorId = Model.Proveedor.Id, comprobanteId = Model.ComprobanteId, returnUrl = vuelta?.Url }) }' />
                     <a asp-controller="Tesoreria" asp-action="Index" class="btn-erp-secondary">Ir a Tesorería</a>
                 </div>
             }

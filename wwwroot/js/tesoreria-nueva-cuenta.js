@@ -55,7 +55,21 @@
         }
     }
 
-    function conectar(dialogo, selectId, aviso) {
+    /** Sin select que reciba la cuenta: a la pantalla por GET (volver, del mismo sitio); recargar reenviaría un POST rechazado. */
+    function irALaPantalla(volver) {
+        if (volver) {
+            try {
+                const url = new URL(volver, window.location.href);
+                if (url.origin === window.location.origin) {
+                    window.location.assign(url.href);
+                    return;
+                }
+            } catch { /* una dirección que no se entiende: se recarga */ }
+        }
+        window.location.reload();
+    }
+
+    function conectar(dialogo, selectId, aviso, volver) {
         const form = dialogo.querySelector('form[data-tes-nueva-cuenta-form]');
         const cuerpo = form.querySelector('[data-tes-nueva-cuenta-cuerpo]');
         const nombre = form.querySelector('[data-tes-nueva-cuenta-nombre]');
@@ -178,7 +192,7 @@
         function elegir(datos) {
             const select = document.getElementById(selectId);
             if (!(select instanceof HTMLSelectElement) || datos.id == null) {
-                window.location.reload();
+                irALaPantalla(volver);
                 return;
             }
             const valor = String(datos.id);
@@ -269,7 +283,8 @@
         document.body.appendChild(plantilla.content.cloneNode(true));
         const dialogo = document.getElementById(idDialogo);
         if (dialogo instanceof HTMLDialogElement) {
-            conectar(dialogo, contenedor.getAttribute('data-tes-nueva-cuenta'), contenedor.querySelector('[data-tes-nueva-cuenta-aviso]'));
+            conectar(dialogo, contenedor.getAttribute('data-tes-nueva-cuenta'), contenedor.querySelector('[data-tes-nueva-cuenta-aviso]'),
+                contenedor.getAttribute('data-tes-nueva-cuenta-volver'));
         }
     }
 

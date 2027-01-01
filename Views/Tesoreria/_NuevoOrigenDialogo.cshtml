@@ -18,7 +18,7 @@
     };
     var tipoInicial = new TheBuryProject.Services.Models.OrigenFondosRequest().Tipo;
 
-    <div data-tes-nueva-cuenta="@Model.SelectId">
+    <div data-tes-nueva-cuenta="@Model.SelectId" data-tes-nueva-cuenta-volver="@Model.Volver">
         <button type="button" class="@(Model.SinCuentas ? "btn-erp-primary" : "btn-erp-secondary btn-erp-sm")" data-dialogo-abrir="@id">
             <span class="material-symbols-outlined" aria-hidden="true">add</span>
             @(Model.SinCuentas ? "Crear una cuenta" : "Crear otra cuenta")
