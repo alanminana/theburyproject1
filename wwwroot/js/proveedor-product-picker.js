@@ -329,7 +329,7 @@ const ProveedorProductPicker = (() => {
             activeIndex = (i + items.length) % items.length;
             items.forEach((li, idx) => {
                 const on = idx === activeIndex;
-                // El resaltado lo da el CSS con aria-selected (proveedor-module.css).
+                // El resaltado lo da el CSS con aria-selected (proveedor-panel.css).
                 li.setAttribute('aria-selected', on ? 'true' : 'false');
             });
             searchInput.setAttribute('aria-activedescendant', items[activeIndex].id);

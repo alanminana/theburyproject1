@@ -1,0 +1,193 @@
+/* proveedor-ficha.css — Proveedores: la ficha y el encabezado común de un proveedor (_ProveedorContexto). Se carga después de
+   proveedor-module.css (_ProveedorModuleStyles). Sin tamaños propios: la escala de lectura está en erp-legible.css. */
+
+/* ---------- Ficha ---------------------------------------------------------- */
+.proveedor-ficha {
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+}
+
+.proveedor-ficha > * {
+    min-width: 0;
+}
+
+/* El encabezado común trae su propio margen inferior: en la ficha lo da el espacio entre secciones. */
+.proveedor-ficha > .proveedor-contexto {
+    margin-bottom: 0;
+}
+
+.proveedor-ficha__resumen {
+    display: grid;
+    gap: 1.25rem 2.5rem;
+}
+
+.proveedor-ficha__principal {
+    display: grid;
+    justify-items: start;
+    gap: .5rem;
+}
+
+.proveedor-ficha__principal .erp-total__otra {
+    max-width: 34rem;
+}
+
+.proveedor-ficha__datos {
+    align-content: center;
+}
+
+/* erp-datos anula el margen que deja el título de la sección: se devuelve. */
+.proveedor-ficha .erp-seccion__titulo + .erp-datos {
+    margin-top: .875rem;
+}
+
+/* Datos del proveedor: columnas que entran un email entero. */
+.proveedor-ficha__info > .erp-datos {
+    grid-template-columns: repeat(auto-fit, minmax(min(15rem, 100%), 1fr));
+}
+
+.proveedor-ficha__aclaracion {
+    display: block;
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 400;
+    color: var(--erp-fg-2);
+}
+
+.proveedor-ficha__cuerpo {
+    display: grid;
+    gap: 1rem;
+}
+
+.proveedor-ficha__lateral {
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+}
+
+.proveedor-ficha__subtitulo {
+    margin-top: 1.5rem;
+    font-size: var(--erp-fs-lectura);
+    font-weight: 700;
+}
+
+.proveedor-ficha__nota {
+    margin-top: .5rem;
+    padding: .75rem 1rem;
+    color: var(--erp-fg-1);
+    white-space: pre-line;
+    background: var(--pal-neutral-800);
+    border-radius: .75rem;
+}
+
+.proveedor-ficha__subtitulo + .proveedor-ficha__vacio {
+    margin-top: .375rem;
+}
+
+.proveedor-ficha__vacio {
+    color: var(--erp-fg-2);
+}
+
+.proveedor-ficha__etiquetas {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+
+.proveedor-ficha__etiquetas > li {
+    padding: .25rem .75rem;
+    font-size: var(--erp-fs-apoyo);
+    font-weight: 600;
+    color: var(--erp-fg-1);
+    background: var(--pal-neutral-800);
+    border: 1px solid var(--pal-neutral-600);
+    border-radius: 999px;
+}
+
+/* Productos: la tabla del listado, de borde a borde en la sección (.erp-seccion > .erp-listado__region, erp-listado.css). */
+.erp-seccion.proveedor-ficha__productos {
+    overflow: clip;
+}
+
+.proveedor-ficha__productos-encabezado {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem 1rem;
+    padding-bottom: 1rem;
+}
+
+.proveedor-ficha__productos-encabezado > * {
+    margin-top: 0;
+}
+
+/* Tarjeta (erp-listado.css): el producto arriba a todo el ancho; la marca y el stock debajo, y el costo abajo a la derecha. */
+.proveedor-productos__nombre {
+    display: block;
+}
+
+.proveedor-productos:where([data-erp-tarjetas]) > tbody > tr > td[data-col="numero"] {
+    grid-column: 1 / -1;
+}
+
+.erp-tabla tbody .proveedor-productos__mensaje {
+    padding: 2rem 1rem;
+    text-align: center;
+    color: var(--erp-fg-1);
+}
+
+.erp-tabla tbody .proveedor-productos__mensaje--error {
+    color: var(--pal-danger-300);
+}
+
+/* Tablet: categorías y marcas, una al lado de la otra. */
+@media (640px <= width < 1024px) {
+    .proveedor-ficha__lateral {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (width >= 1024px) {
+    /* El dato principal a la izquierda con ancho propio; los demás datos, en columnas a su derecha. */
+    .proveedor-ficha__resumen {
+        grid-template-columns: minmax(0, 26rem) minmax(0, 1fr);
+        align-items: center;
+    }
+
+    /* Sin dato principal (sin permiso de órdenes ni de cuenta corriente), los datos usan todo el ancho. */
+    .proveedor-ficha__resumen > .proveedor-ficha__datos:first-child {
+        grid-column: 1 / -1;
+    }
+
+    .proveedor-ficha__cuerpo {
+        grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+
+    .proveedor-ficha__productos {
+        grid-column: 1 / -1;
+    }
+}
+
+@media (width < 640px) {
+    /* Teléfono: los datos del resumen, de a dos; «Qué le compramos» en su renglón. */
+    .proveedor-ficha__datos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .proveedor-ficha__datos > [data-prov-indicador="compra"] {
+        grid-column: 1 / -1;
+    }
+
+    .erp-seccion.proveedor-ficha__productos {
+        padding-top: 1rem;
+    }
+
+    .proveedor-ficha__productos-encabezado {
+        padding-inline: 1rem;
+    }
+
+    /* Tarjetas: cada producto es una tarjeta dentro de la sección. */
+    .proveedor-ficha__tabla {
+        padding: 0 1rem 1rem;
+    }
+}
