@@ -1,0 +1,21 @@
+@model TheBuryProject.ViewModels.LeDebesViewModel
+@* «Le debés» (D11 A, S-02): la misma cifra y el mismo nombre en la ficha del proveedor, la cuenta corriente, el pago y Cuentas por
+   pagar. Es el saldo neto de la cuenta corriente: lo que falta pagar de las facturas, menos lo que está a favor sin usar (notas de
+   crédito y anticipos). Negativo = «Tenés a favor». Debajo, el desglose, solo si hay algo a favor. Va dentro de un <dl class="erp-datos">. *@
+@{
+    var d = Model.Deuda;
+    var etiqueta = d.LeDebes < 0 ? "Tenés a favor" : Model.Todos ? "Les debés" : "Le debés";
+    var desglose = CuentaPorPagarUiHelper.DesgloseDeuda(d);
+}
+<div class="erp-total" data-le-debes>
+    <dt class="erp-total__etiqueta">@etiqueta</dt>
+    <dd class="erp-total__importe" data-le-debes-importe>@CuentaPorPagarUiHelper.Moneda(Math.Abs(d.LeDebes))</dd>
+    @if (desglose is not null)
+    {
+        <dd class="erp-total__otra" data-le-debes-desglose>@desglose</dd>
+    }
+    else if (d.LeDebes == 0m)
+    {
+        <dd class="erp-total__otra">@(Model.Todos ? "No le debés nada a ningún proveedor." : "No le debés nada a este proveedor.")</dd>
+    }
+</div>

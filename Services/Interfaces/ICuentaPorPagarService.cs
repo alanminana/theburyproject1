@@ -71,6 +71,12 @@ namespace TheBuryProject.Services.Interfaces
 
         Task<EstadoCuentaProveedor?> ObtenerEstadoCuentaAsync(int proveedorId);
 
+        /// <summary>
+        /// «Le debés» con su desglose (S-02): la misma cifra que el saldo neto de la cuenta corriente, sin armar el libro.
+        /// <paramref name="proveedorId"/> nulo = todos los proveedores.
+        /// </summary>
+        Task<DeudaConProveedor> ObtenerDeudaAsync(int? proveedorId = null);
+
         /// <summary>Antigüedad de deuda al día comercial actual; <paramref name="proveedorId"/> nulo = todos los proveedores.</summary>
         Task<AntiguedadDeuda> ObtenerAntiguedadAsync(int? proveedorId = null);
 

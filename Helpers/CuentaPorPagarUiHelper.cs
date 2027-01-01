@@ -1,5 +1,6 @@
 using System.Globalization;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Models;
 
 namespace TheBuryProject.Helpers
 {
@@ -14,6 +15,22 @@ namespace TheBuryProject.Helpers
         public static string Moneda(decimal valor) => valor.ToString("C2", Ar);
 
         public static string Fecha(DateTime? fecha) => fecha.HasValue ? fecha.Value.ToString("dd/MM/yyyy", Ar) : "—";
+
+        /// <summary>
+        /// El desglose de «Le debés» (S-02): «Facturas sin pagar $ A − a favor tuyo $ B (notas de crédito $ C · anticipos $ D)».
+        /// Null si no hay nada a favor: entonces «Le debés» es lo que falta pagar de las facturas.
+        /// </summary>
+        public static string? DesgloseDeuda(DeudaConProveedor deuda)
+        {
+            if (deuda.AFavorSinUsar == 0m)
+                return null;
+            var partes = new List<string>(2);
+            if (deuda.NotasCreditoSinUsar != 0m)
+                partes.Add($"notas de crédito {Moneda(deuda.NotasCreditoSinUsar)}");
+            if (deuda.AnticiposSinUsar != 0m)
+                partes.Add($"anticipos {Moneda(deuda.AnticiposSinUsar)}");
+            return $"Facturas sin pagar {Moneda(deuda.FacturasSinPagar)} \u2212 a favor tuyo {Moneda(deuda.AFavorSinUsar)} ({string.Join(" · ", partes)})";
+        }
 
         public static string NombreTipo(TipoComprobanteProveedor tipo) => tipo switch
         {

@@ -81,6 +81,12 @@ namespace TheBuryProject.ViewModels
         public AvisoOperacionRecienteViewModel? Reciente { get; set; }
     }
 
+    /// <summary>
+    /// «Le debés» con su desglose (parcial <c>CuentaPorPagar/_LeDebes</c>, S-02). <paramref name="Todos"/>: la deuda con todos los
+    /// proveedores («Les debés»).
+    /// </summary>
+    public sealed record LeDebesViewModel(DeudaConProveedor Deuda, bool Todos = false);
+
     public class EstadoCuentaViewModel
     {
         public EstadoCuentaProveedor Cuenta { get; set; } = new();

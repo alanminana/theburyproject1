@@ -64,6 +64,14 @@
         });
     });
 
+    // La búsqueda en vivo (erp-listado.js) cambia la dirección sin recargar: la pestaña activa guarda también lo que se filtró así,
+    // para volver a la pestaña con esa búsqueda (S-11 de Proveedores).
+    document.addEventListener('listado:resultados', function () {
+        document.querySelectorAll('[data-modulo-tabs] a[data-modulo-tab][aria-current="page"]').forEach(function (activa) {
+            recordar(activa.getAttribute('data-modulo-tab'));
+        });
+    });
+
     // Menú «Más»: se cierra al hacer clic afuera o con Escape.
     function cerrarMenus(excepto) {
         document.querySelectorAll('details[data-modulo-mas][open]').forEach(function (menu) {

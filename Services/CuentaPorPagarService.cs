@@ -778,6 +778,44 @@ namespace TheBuryProject.Services
             };
         }
 
+        public async Task<DeudaConProveedor> ObtenerDeudaAsync(int? proveedorId = null)
+        {
+            var inicioHoy = _reloj.InicioDiaComercial.Date;
+            var dentroDe7 = inicioHoy.AddDays(7);
+
+            // Los mismos comprobantes que suma la cuenta corriente: todo lo vigente (un comprobante pagado tiene saldo 0).
+            var comprobantes = _context.ComprobantesProveedor.AsNoTracking()
+                .Where(c => c.Estado != EstadoComprobanteProveedor.Anulado);
+            if (proveedorId.HasValue)
+                comprobantes = comprobantes.Where(c => c.ProveedorId == proveedorId.Value);
+            var filas = await comprobantes
+                .Select(c => new { c.Tipo, c.SaldoPendiente, c.FechaVencimiento })
+                .ToListAsync(); // se suma en memoria: SQLite no suma decimales
+
+            var facturas = filas.Where(f => f.Tipo != TipoComprobanteProveedor.NotaCredito && f.SaldoPendiente > 0m).ToList();
+
+            var anticipos = _context.AnticiposProveedor.AsNoTracking().Where(a => !a.Anulado);
+            if (proveedorId.HasValue)
+                anticipos = anticipos.Where(a => a.ProveedorId == proveedorId.Value);
+            var vigentes = await anticipos.Select(a => new { a.Id, a.Monto }).ToListAsync();
+            var aplicado = vigentes.Count == 0
+                ? new Dictionary<int, decimal>()
+                : await CalcularSaldosAnticiposAsync(vigentes.Select(a => a.Id).ToList());
+
+            return new DeudaConProveedor
+            {
+                FacturasSinPagar = facturas.Sum(f => f.SaldoPendiente),
+                FacturasSinPagarCantidad = facturas.Count,
+                NotasCreditoSinUsar = filas.Where(f => f.Tipo == TipoComprobanteProveedor.NotaCredito).Sum(f => f.SaldoPendiente),
+                AnticiposSinUsar = vigentes.Sum(a => a.Monto - aplicado.GetValueOrDefault(a.Id)),
+                Vencido = facturas.Where(f => f.FechaVencimiento.HasValue && f.FechaVencimiento.Value.Date < inicioHoy)
+                    .Sum(f => f.SaldoPendiente),
+                VenceEn7Dias = facturas.Where(f => f.FechaVencimiento.HasValue && f.FechaVencimiento.Value.Date >= inicioHoy
+                        && f.FechaVencimiento.Value.Date <= dentroDe7)
+                    .Sum(f => f.SaldoPendiente)
+            };
+        }
+
         public async Task<AntiguedadDeuda> ObtenerAntiguedadAsync(int? proveedorId = null)
         {
             var inicioHoy = _reloj.InicioDiaComercial;

@@ -46,6 +46,7 @@
   "mercadolibre-modo-real.spec.js": 4,
   "mercadolibre-ui2.spec.js": 7,
   "moneda-cobro-mixto.spec.js": 5,
+  "modulo-tabs-memoria.spec.js": 2,
   "mora-confirmaciones.spec.js": 12,
   "ordencompra-doble-envio.spec.js": 7,
   "ordencompra-recepcion-enteros.spec.js": 7,
