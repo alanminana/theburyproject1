@@ -11,7 +11,11 @@ namespace TheBuryProject.ViewModels
         public byte[]? RowVersion { get; set; }
 
         // B-5 (P-43): lo asigna el servicio al guardar el alta; en la edición viaja oculto y, si no llega, se conserva el que tiene.
+        // Por eso no se valida: el alta lo manda vacío y, como string no anulable, el enlace de datos lo trataba como obligatorio
+        // («The Número de Orden field is required.») y el alta desde la pantalla no se podía guardar.
         [Display(Name = "Número de Orden")]
+        [DisplayFormat(ConvertEmptyStringToNull = false)]
+        [Microsoft.AspNetCore.Mvc.ModelBinding.Validation.ValidateNever]
         public string Numero { get; set; } = string.Empty;
 
         [Required(ErrorMessage = "La fecha de emisión es obligatoria")]

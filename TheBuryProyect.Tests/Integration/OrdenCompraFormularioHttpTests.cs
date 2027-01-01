@@ -228,6 +228,31 @@ public class OrdenCompraFormularioHttpTests(CustomWebApplicationFactory factory)
         Assert.Equal(2, orden.Detalles.Count);
     }
 
+    // B-5: el alta manda el número vacío (lo pone el sistema al guardar). Como string no anulable, el enlace de datos lo trataba como
+    // obligatorio y la orden armada en la pantalla no se podía guardar.
+    [Fact]
+    public async Task ElAlta_ConElNumeroVacio_SeGuardaYElNumeroLoPoneElSistema()
+    {
+        var client = await factory.ClienteConPermisosAsync("ordenescompra.view", "ordenescompra.create");
+        var cantidad = $"{Interlocked.Increment(ref _counter) % 900 + 7}";
+
+        var respuesta = await client.PostFormularioAsync("/OrdenCompra/Create",
+            ("Numero", ""),
+            ("FechaEmision", DateTime.UtcNow.ToString("yyyy-MM-dd")),
+            ("ProveedorId", _proveedorId.ToString()),
+            ("Estado", "Borrador"),
+            ("Detalles[0].ProductoId", _productoId.ToString()),
+            ("Detalles[0].Cantidad", cantidad),
+            ("Detalles[0].PrecioUnitario", "100"));
+
+        Assert.True(respuesta.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found,
+            $"Esperaba redirect y fue {(int)respuesta.StatusCode}.");
+        await using var ctx = await NuevoContextoAsync();
+        var orden = await ctx.OrdenesCompra.AsNoTracking()
+            .SingleAsync(o => o.ProveedorId == _proveedorId && o.Detalles.Any(d => d.ProductoId == _productoId && d.Cantidad == int.Parse(cantidad)));
+        Assert.False(string.IsNullOrWhiteSpace(orden.Numero));
+    }
+
     [Fact]
     public async Task ElFormulario_SinProveedoresUpdate_NoOfreceAsociar()
     {
