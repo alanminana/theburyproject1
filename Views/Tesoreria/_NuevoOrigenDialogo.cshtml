@@ -1,3 +1,78 @@
 @model NuevoOrigenDialogoVista
-@* S-03: «+ Crear otra cuenta» y su diálogo (contrato en ViewModels/Shared/NuevoOrigenDialogoVista.cs). Lo completa la tanda 3;
-   hasta entonces no dibuja nada. *@
+@* S-03 (P-08): «+ Crear otra cuenta»: crear una cuenta de pago (origen de fondos) desde el pago o el adelanto, sin salir, y dejarla
+   elegida en el select con id Model.SelectId. Contrato en ViewModels/Shared/NuevoOrigenDialogoVista.cs; lo que hace, en
+   wwwroot/js/tesoreria-nueva-cuenta.js. Solo con tesoreria.view y tesoreria.configure, los permisos de Tesoreria/Guardar (que los vuelve
+   a exigir y valida todo).
+   El diálogo viaja en un <template>: el botón queda dentro del formulario del pago y un formulario dentro de otro no existe en HTML (el
+   navegador lo descarta y sus campos se enviarían con el pago). El script lo copia al final de <body> al cargar la página.
+   Nombre, tipo y código a la vista, con los mismos rótulos y límites que Tesoreria/Form_tw (D10 B: el código es obligatorio; se
+   sugiere a partir del nombre y se puede cambiar). La cuenta se crea activa; el orden y la descripción se cambian en Tesorería. *@
+@if (User.TienePermiso("tesoreria", "view") && User.TienePermiso("tesoreria", "configure"))
+{
+    var id = "tes-nueva-cuenta-" + Model.SelectId;
+    var tipos = new (TipoOrigenFondos Valor, string Nombre)[]
+    {
+        (TipoOrigenFondos.Efectivo, "Efectivo"),
+        (TipoOrigenFondos.CuentaBancaria, "Cuenta bancaria"),
+        (TipoOrigenFondos.Otro, "Otro")
+    };
+    var tipoInicial = new TheBuryProject.Services.Models.OrigenFondosRequest().Tipo;
+
+    <div data-tes-nueva-cuenta="@Model.SelectId">
+        <button type="button" class="@(Model.SinCuentas ? "btn-erp-primary" : "btn-erp-secondary btn-erp-sm")" data-dialogo-abrir="@id">
+            <span class="material-symbols-outlined" aria-hidden="true">add</span>
+            @(Model.SinCuentas ? "Crear una cuenta" : "Crear otra cuenta")
+        </button>
+        <div role="status" data-tes-nueva-cuenta-aviso></div>
+        <template data-tes-nueva-cuenta-plantilla>
+            <dialog id="@id" class="erp-dialogo erp-legible" aria-labelledby="@id-titulo">
+                <form action="@Url.Content("~/Tesoreria/Guardar")" method="post" novalidate autocomplete="off" data-tes-nueva-cuenta-form>
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="Activo" value="true" />
+                    <h2 id="@id-titulo" class="erp-dialogo__titulo">Crear una cuenta de pago</h2>
+                    <div class="erp-dialogo__cuerpo" data-tes-nueva-cuenta-cuerpo>
+                        <p>De dónde sale el dinero: efectivo administrativo, una cuenta bancaria… Queda guardada en Tesorería y elegida acá. No es una caja de ventas.</p>
+
+                        <div class="erp-campo">
+                            <label for="@id-nombre">Nombre</label>
+                            <input id="@id-nombre" name="Nombre" type="text" maxlength="100" required autofocus class="input-erp"
+                                   aria-describedby="@id-nombre-ayuda @id-nombre-error" data-tes-nueva-cuenta-nombre />
+                            <p id="@id-nombre-ayuda" class="erp-campo__ayuda">Como aparece al registrar un pago. Por ejemplo: Banco Nación cuenta corriente.</p>
+                            <p id="@id-nombre-error" class="erp-campo__error"></p>
+                        </div>
+
+                        <fieldset class="erp-campo" aria-describedby="@id-tipo-error">
+                            <legend class="erp-campo__etiqueta mb-2">Tipo</legend>
+                            <div class="flex flex-wrap gap-x-6">
+                                @foreach (var t in tipos)
+                                {
+                                    <label class="erp-opcion">
+                                        <input type="radio" id="@id-tipo-@((int)t.Valor)" name="Tipo" value="@((int)t.Valor)" checked="@(t.Valor == tipoInicial)" />
+                                        @t.Nombre
+                                    </label>
+                                }
+                            </div>
+                            <p id="@id-tipo-error" class="erp-campo__error"></p>
+                        </fieldset>
+
+                        <div class="erp-campo">
+                            <label for="@id-codigo">Código</label>
+                            <input id="@id-codigo" name="Codigo" type="text" maxlength="30" required autocapitalize="characters" spellcheck="false" class="input-erp"
+                                   aria-describedby="@id-codigo-ayuda @id-codigo-error" data-tes-nueva-cuenta-codigo />
+                            <p id="@id-codigo-ayuda" class="erp-campo__ayuda">Se completa solo con el nombre y lo podés cambiar. Una abreviatura que no repita otra cuenta: letras, números, guion o guion bajo, sin espacios.</p>
+                            <p id="@id-codigo-error" class="erp-campo__error"></p>
+                        </div>
+                    </div>
+                    <div class="erp-dialogo__pie">
+                        <button type="button" class="btn-erp-secondary" data-dialogo-cerrar>Cancelar</button>
+                        <button type="submit" class="btn-erp-primary" data-tes-nueva-cuenta-guardar>
+                            <span class="material-symbols-outlined" aria-hidden="true">save</span>
+                            <span data-tes-nueva-cuenta-guardar-texto>Guardar</span>
+                        </button>
+                    </div>
+                </form>
+            </dialog>
+        </template>
+    </div>
+    <script src="~/js/tesoreria-nueva-cuenta.js" asp-append-version="true" defer></script>
+}
