@@ -310,6 +310,41 @@ namespace TheBuryProject.Controllers
             }
         }
 
+        // POST: Proveedor/AnularChequesHeredados/5 — B-6 (P-44): desde la ficha, anula de una vez los cheques emitidos heredados vigentes
+        // del proveedor, con un motivo y un evento de auditoría por cheque (IChequeService.AnularHeredadosVigentesAsync). Los que respaldan
+        // un pago o un anticipo vigente quedan, y el aviso los nombra. Con cheques.cancel («Anular» del módulo de cheques).
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        [PermisoRequerido(Modulo = "cheques", Accion = "cancel")]
+        public async Task<IActionResult> AnularChequesHeredados(int id, string? motivo, [FromServices] IChequeService cheques)
+        {
+            try
+            {
+                var resultado = await cheques.AnularHeredadosVigentesAsync(id, motivo, User.Identity?.Name ?? "desconocido");
+                if (resultado.Anulados.Count > 0)
+                    TempData["Success"] = resultado.Anulados.Count == 1
+                        ? $"Anulaste el cheque n.º {resultado.Anulados[0]}."
+                        : $"Anulaste {resultado.Anulados.Count} cheques: n.º {string.Join(", ", resultado.Anulados)}.";
+                if (resultado.EnUso.Count > 0)
+                    TempData["Warning"] = (resultado.EnUso.Count == 1
+                        ? $"El cheque n.º {resultado.EnUso[0]} no se anuló porque respalda un pago o un anticipo vigente."
+                        : $"Los cheques n.º {string.Join(", ", resultado.EnUso)} no se anularon porque respaldan pagos o anticipos vigentes.")
+                        + " Para anularlos, anulá primero ese pago en Cuentas por pagar.";
+                if (resultado.Anulados.Count == 0 && resultado.EnUso.Count == 0)
+                    TempData["Warning"] = "No había cheques vigentes para anular: no cambió nada.";
+            }
+            catch (InvalidOperationException ex)
+            {
+                TempData["Error"] = ex.Message;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error al anular los cheques heredados del proveedor {Id}", id);
+                TempData["Error"] = "No se pudieron anular los cheques. Probá de nuevo.";
+            }
+            return RedirectToAction(nameof(Details), new { id });
+        }
+
         // POST: Proveedor/CambiarActividad/5 — «Desactivar» y «Reactivar» del encabezado del proveedor (_ProveedorContexto) y
         // «Desactivar proveedor» del «Más» de la fila del listado, con el mismo permiso que editar. No usa EditAjax: guarda el formulario
         // entero y vuelve a crear los productos, marcas y categorías asociados (S-01). Vuelve con el aviso a la ficha o, desde el

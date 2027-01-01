@@ -13,6 +13,9 @@ namespace TheBuryProject.Helpers.Ayuda
         private static readonly PermisoAyuda ProveedoresCrear = new("proveedores", "create");
         private static readonly PermisoAyuda ProveedoresEditar = new("proveedores", "update");
         private static readonly PermisoAyuda ProveedoresEliminar = new("proveedores", "delete");
+        // B-6: ver los cheques vigentes de la ficha y anularlos («Anular» del módulo de cheques).
+        private static readonly PermisoAyuda ChequesVer = new("cheques", "view");
+        private static readonly PermisoAyuda ChequesAnular = new("cheques", "cancel");
         private static readonly PermisoAyuda ComprasVer = new("ordenescompra", "view");
         private static readonly PermisoAyuda ComprasCrear = new("ordenescompra", "create");
         private static readonly PermisoAyuda ComprasEditar = new("ordenescompra", "update");
@@ -263,10 +266,25 @@ namespace TheBuryProject.Helpers.Ayuda
                     BuscarProveedor,
                     MasDeLaFila,
                     new(Ancla("proveedores-eliminar"), "Eliminar proveedor",
-                        "Tocá «Eliminar proveedor» y confirmá. Aparece solo si no tiene órdenes de compra, cheques vigentes ni saldo en la cuenta corriente; si los tiene, en su lugar está «Desactivar proveedor». El recorrido termina acá: lo confirmás vos.")
+                        "Tocá «Eliminar proveedor» y confirmá. Aparece solo si no tiene órdenes de compra, cheques vigentes, saldo en la cuenta corriente ni reclamos al proveedor sin resolver; si los tiene, en su lugar está «Desactivar proveedor». El recorrido termina acá: lo confirmás vos.")
                 ],
                 PermisosTarea: [ProveedoresEliminar],
-                Requisito: new("un proveedor sin órdenes de compra, cheques vigentes ni saldos", "proveedores-cargar")),
+                Requisito: new("un proveedor sin órdenes de compra, cheques vigentes, saldos ni reclamos sin resolver", "proveedores-cargar")),
+
+            new("proveedores-anular-cheques", "Anular los cheques del sistema anterior", Introduccion, ProveedorIndex, [ProveedoresVer],
+                [VistaProveedores, VistaProveedoresFilas, "Views/Proveedor/Details_tw.cshtml"],
+                [
+                    BuscarProveedor,
+                    VerProveedor,
+                    new("#motivo-cheques", "Escribí el motivo",
+                        "En «Cheques del sistema anterior», escribí por qué los anulás. Queda guardado en cada cheque.",
+                        AccionPaso.Completar, Pantalla: ProveedorDetails),
+                    new(Ancla("proveedores-cheques-anular"), "Anular los cheques",
+                        "Tocá «Anular los cheques» y confirmá con «Sí, anular los cheques». No se deshace, y los que respaldan un pago vigente quedan. El recorrido termina acá: lo confirmás vos.",
+                        Pantalla: ProveedorDetails)
+                ],
+                PermisosTarea: [ChequesVer, ChequesAnular],
+                Requisito: new("un proveedor con cheques del sistema anterior sin cobrar ni anular", "proveedores-cargar")),
 
             // Órdenes de compra: el número abre la ficha; el cambio de estado está en la fila y lo demás en «Más».
             new("compras-seguir", "Buscar una orden y ver su estado", Introduccion, OrdenCompraIndex, [ComprasVer],
@@ -583,8 +601,9 @@ namespace TheBuryProject.Helpers.Ayuda
                 "~/Views/Ayuda/Guias/Proveedores/_CargarUnProveedor.cshtml",
                 "proveedores-cargar",
                 [new("proveedores/cargar-un-proveedor/listado", "Pantalla Proveedores, con el buscador, el botón para cargar uno nuevo y la lista")],
-                ["docs/cierre-final/decisiones-cierre-integral.md (Q-41: D7 y D11)", "Services/ProveedorService.cs", "Controllers/ProveedorController.cs"],
-                OtrosRecorridos: ["proveedores-buscar", "proveedores-editar", "proveedores-desactivar", "proveedores-reactivar", "proveedores-eliminar"]),
+                ["docs/cierre-final/decisiones-cierre-integral.md (Q-41: D7 y D11)", "Services/ProveedorService.cs", "Controllers/ProveedorController.cs",
+                 "Services/ChequeService.cs (AnularHeredadosVigentesAsync, B-6)"],
+                OtrosRecorridos: ["proveedores-buscar", "proveedores-editar", "proveedores-desactivar", "proveedores-reactivar", "proveedores-eliminar", "proveedores-anular-cheques"]),
             new("orden-de-compra", Clave, "Hacer una orden de compra y seguirla",
                 "Los estados de una orden, cómo se arma, cómo avanza y cuándo se puede editar, cancelar o eliminar.",
                 ["orden", "ordenes", "compra", "compras", "pedido", "pedir", "estado", "borrador", "enviada", "confirmada", "transito", "cancelar", "vencida"],

@@ -28,7 +28,9 @@ namespace TheBuryProject.Services.Interfaces
         /// <summary>Tiene comprobantes no anulados con saldo: facturas sin pagar o notas de crédito sin aplicar.</summary>
         SaldoEnComprobantes,
         /// <summary>Tiene anticipos no anulados con algo sin aplicar.</summary>
-        AnticiposSinAplicar
+        AnticiposSinAplicar,
+        /// <summary>B-10 (P-45): tiene reclamos al proveedor (RMA) sin resolver ni rechazar.</summary>
+        ReclamosSinResolver
     }
 
     /// <summary>Resultado de eliminar un proveedor: el nombre para el aviso y, si no se eliminó, por qué.</summary>
@@ -51,6 +53,8 @@ namespace TheBuryProject.Services.Interfaces
                     $"No se puede eliminar {quien} porque tiene comprobantes con saldo pendiente o notas de crédito sin aplicar. Cancelá o aplicá esos saldos primero.",
                 MotivoNoEliminarProveedor.AnticiposSinAplicar =>
                     $"No se puede eliminar {quien} porque tiene anticipos con saldo a favor sin aplicar. Aplicalos o anulalos primero.",
+                MotivoNoEliminarProveedor.ReclamosSinResolver =>
+                    $"No se puede eliminar {quien} porque tiene reclamos al proveedor sin resolver. Cerralos desde la devolución que los originó.",
                 _ => throw new ArgumentOutOfRangeException(nameof(motivo), motivo, null)
             };
             // Los dos primeros textos de siempre no terminan en punto (las pruebas de concurrencia los comparan tal cual); el aviso, sí.

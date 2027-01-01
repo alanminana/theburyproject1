@@ -10,7 +10,7 @@ namespace TheBuryProject.ViewModels
 
         public byte[]? RowVersion { get; set; }
 
-        [Required(ErrorMessage = "El número de orden es obligatorio")]
+        // B-5 (P-43): lo asigna el servicio al guardar el alta; en la edición viaja oculto y, si no llega, se conserva el que tiene.
         [Display(Name = "Número de Orden")]
         public string Numero { get; set; } = string.Empty;
 

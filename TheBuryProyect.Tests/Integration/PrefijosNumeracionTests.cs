@@ -134,7 +134,7 @@ public sealed class PrefijosNumeracionTests : IDisposable
 
         var numero = await new OrdenCompraService(_context, NullLogger<OrdenCompraService>.Instance, null!, null!).GenerarNumeroOrdenAsync();
 
-        Assert.Equal($"COMPRA-{DateTime.UtcNow.Year}-0001", numero);
+        Assert.Equal($"COMPRA-{RelojComercial.Sistema.HoyComercial.Year}-0001", numero); // B-10: el año de la fecha comercial
     }
 
     // D6: con los tipos «Contrato» y «Pagaré» los números los da cada tipo, y sus prefijos de esta pantalla no se usan.

@@ -46,6 +46,14 @@
 
         <section class="erp-seccion max-w-3xl" data-ayuda-ancla="tesoreria-datos" aria-labelledby="tes-datos">
             <h2 id="tes-datos" class="erp-seccion__titulo">Datos del origen</h2>
+            @* B-10 (P-45): los pagos ya hechos muestran el nombre y el tipo de hoy del origen, así que cambiarlos cambia cómo se ven. *@
+            @if (Model.EsEdicion && Model.Movimientos > 0)
+            {
+                <p class="erp-campo__ayuda mb-4" id="tes-aviso-historia">
+                    Este origen ya se usó en @Model.Movimientos @(Model.Movimientos == 1 ? "pago o anticipo" : "pagos o anticipos"). Si le cambiás el nombre o el tipo,
+                    también cambia cómo se ven esos pagos. Si es otra cuenta, creá un origen nuevo y desactivá este.
+                </p>
+            }
             <div class="grid gap-4">
                 <div class="erp-campo">
                     <label for="Nombre">Nombre</label>

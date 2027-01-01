@@ -17,6 +17,8 @@
     var deuda = Model.Deuda;
     // D1: «Cheques vigentes» solo si hay alguno (no hay pantalla para cargarlos).
     var mostrarCheques = puedeVerCheques && Model.ChequesVigentes > 0;
+    // B-6 (P-44): sin pantalla de cheques, los heredados vigentes se anulan de una vez desde acá (cheques.cancel), con un motivo.
+    var puedeAnularCheques = mostrarCheques && User.TienePermiso("cheques", "cancel");
     // D7: el costo de compra, como en el Catálogo, solo con productos.update (GetProductos no lo manda sin el permiso).
     var puedeVerCosto = User.TienePermiso("productos", "update");
     var totalOrdenes = CuentaPorPagarUiHelper.Moneda(Model.TotalDeuda);
@@ -121,6 +123,36 @@
             </div>
         </dl>
     </section>
+
+    @if (puedeAnularCheques)
+    {
+        var cantidadCheques = Model.ChequesVigentes == 1 ? "1 cheque emitido vigente" : $"{Model.ChequesVigentes:N0} cheques emitidos vigentes";
+        <section class="erp-seccion" aria-labelledby="prov-cheques-title">
+            <h2 id="prov-cheques-title" class="erp-seccion__titulo">Cheques del sistema anterior</h2>
+            <p>
+                Tiene @cantidadCheques, cargados antes de que se retirara la pantalla de cheques. Mientras sigan vigentes, no se lo puede
+                eliminar y sus órdenes no pueden pasar a otro proveedor.
+            </p>
+            <form asp-action="AnularChequesHeredados" asp-route-id="@Model.Id" method="post" class="grid gap-4 mt-4 max-w-2xl"
+                  data-prevent-double-submit data-erp-errores aria-label="Anular los cheques del sistema anterior"
+                  data-confirm-tone="danger" data-confirm-title="Anular los cheques" data-confirm-label="Sí, anular los cheques"
+                  data-confirm-cancel-label="No, volver"
+                  data-confirm-message="Se anulan los cheques vigentes de @Model.RazonSocial que no respaldan un pago. No se puede deshacer.">
+                <div class="erp-campo">
+                    <label for="motivo-cheques">Motivo de la anulación</label>
+                    <input id="motivo-cheques" name="motivo" type="text" required maxlength="@TheBuryProject.Services.ChequeService.MotivoAnulacionMaximo"
+                           autocomplete="off" class="input-erp" aria-describedby="motivo-cheques-ayuda" />
+                    <p id="motivo-cheques-ayuda" class="erp-campo__ayuda">
+                        Queda guardado en cada cheque y en la auditoría. Por ejemplo: cheques del sistema anterior que nunca se entregaron.
+                        Los que respaldan un pago vigente no se anulan.
+                    </p>
+                </div>
+                <div>
+                    <button type="submit" class="btn-erp-danger" data-ayuda-ancla="proveedores-cheques-anular">Anular los cheques</button>
+                </div>
+            </form>
+        </section>
+    }
 
     @{
         var tieneContacto = !string.IsNullOrWhiteSpace(Model.Contacto) || !string.IsNullOrWhiteSpace(Model.Email) || !string.IsNullOrWhiteSpace(Model.Telefono);

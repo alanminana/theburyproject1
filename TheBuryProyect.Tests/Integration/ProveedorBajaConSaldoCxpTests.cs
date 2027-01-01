@@ -154,7 +154,8 @@ public class ProveedorBajaConSaldoCxpTests : IDisposable
     public enum Historia
     {
         Nada, OrdenBorrador, OrdenCancelada, OrdenEliminada, ChequeVigente, ChequeCobrado, ChequeAnulado, FacturaConSaldo,
-        NotaCreditoSinAplicar, FacturaAnulada, AnticipoSinAplicar, AnticipoAplicadoEntero, AnticipoAnulado, Todo
+        NotaCreditoSinAplicar, FacturaAnulada, AnticipoSinAplicar, AnticipoAplicadoEntero, AnticipoAnulado, Todo,
+        ReclamoPendiente, ReclamoEnEvaluacion, ReclamoResuelto, ReclamoRechazado
     }
 
     // Los textos de siempre de la baja: los comparan tal cual las pruebas de concurrencia (BajaProveedorYOrdenMlSqlServerTests).
@@ -166,6 +167,8 @@ public class ProveedorBajaConSaldoCxpTests : IDisposable
             "No se puede eliminar el proveedor porque tiene comprobantes con saldo pendiente o notas de crédito sin aplicar. Cancelá o aplicá esos saldos primero.",
         [MotivoNoEliminarProveedor.AnticiposSinAplicar] =
             "No se puede eliminar el proveedor porque tiene anticipos con saldo a favor sin aplicar. Aplicalos o anulalos primero.",
+        [MotivoNoEliminarProveedor.ReclamosSinResolver] =
+            "No se puede eliminar el proveedor porque tiene reclamos al proveedor sin resolver. Cerralos desde la devolución que los originó.",
     };
 
     private async Task<int> ProveedorConAsync(Historia historia)
@@ -192,8 +195,33 @@ public class ProveedorBajaConSaldoCxpTests : IDisposable
             await _context.SaveChangesAsync();
         }
 
+        // B-10: un reclamo al proveedor cuelga de una devolución, que pide una venta y un cliente; para leer solo el reclamo, la prueba
+        // los guarda sin esas filas (solo en esta base en memoria).
+        async Task ReclamoAsync(EstadoRMA estado)
+        {
+            await _context.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = OFF");
+            var devolucion = new Devolucion
+            {
+                VentaId = 900_001, ClienteId = 900_001, NumeroDevolucion = $"DEV-S13-{prov.Id}-{estado}", Descripcion = "QA",
+                Motivo = default, FechaDevolucion = hoy
+            };
+            _context.Devoluciones.Add(devolucion);
+            await _context.SaveChangesAsync();
+            _context.RMAs.Add(new RMA
+            {
+                ProveedorId = prov.Id, DevolucionId = devolucion.Id, NumeroRMA = $"RMA-S13-{prov.Id}-{estado}", Estado = estado,
+                MotivoSolicitud = "QA"
+            });
+            await _context.SaveChangesAsync();
+            await _context.Database.ExecuteSqlRawAsync("PRAGMA foreign_keys = ON");
+        }
+
         switch (historia)
         {
+            case Historia.ReclamoPendiente: await ReclamoAsync(EstadoRMA.Pendiente); break;
+            case Historia.ReclamoEnEvaluacion: await ReclamoAsync(EstadoRMA.EnEvaluacion); break;
+            case Historia.ReclamoResuelto: await ReclamoAsync(EstadoRMA.Resuelto); break;
+            case Historia.ReclamoRechazado: await ReclamoAsync(EstadoRMA.Rechazado); break;
             case Historia.OrdenBorrador: await OrdenAsync(EstadoOrdenCompra.Borrador); break;
             case Historia.OrdenCancelada: await OrdenAsync(EstadoOrdenCompra.Cancelada); break;
             case Historia.OrdenEliminada: await OrdenAsync(EstadoOrdenCompra.Borrador, eliminada: true); break;
@@ -248,6 +276,10 @@ public class ProveedorBajaConSaldoCxpTests : IDisposable
     [InlineData(Historia.AnticipoAplicadoEntero, null)]
     [InlineData(Historia.AnticipoAnulado, null)]
     [InlineData(Historia.Todo, MotivoNoEliminarProveedor.OrdenesDeCompra)] // con varios, el primero que controla la baja
+    [InlineData(Historia.ReclamoPendiente, MotivoNoEliminarProveedor.ReclamosSinResolver)]
+    [InlineData(Historia.ReclamoEnEvaluacion, MotivoNoEliminarProveedor.ReclamosSinResolver)]
+    [InlineData(Historia.ReclamoResuelto, null)]
+    [InlineData(Historia.ReclamoRechazado, null)]
     public async Task LecturaPorLote_DiceLoMismoQueLaBaja(Historia historia, MotivoNoEliminarProveedor? esperado)
     {
         var id = await ProveedorConAsync(historia);
@@ -301,6 +333,36 @@ public class ProveedorBajaConSaldoCxpTests : IDisposable
             },
             motivos.OrderBy(m => m.Key).Select(m => (m.Key, m.Value)).ToArray());
         Assert.Empty(await _proveedores.MotivosParaNoEliminarAsync([]));
+    }
+
+    [Fact]
+    public async Task Eliminar_DejaUnEventoDeAuditoria_YSiSeRechazaNoDejaNinguno()
+    {
+        // B-10 (P-45): la baja dejaba el proveedor borrado sin rastro de quién ni cuándo.
+        var auditoria = new AuditoriaGrabada();
+        var proveedores = new ProveedorService(_context, NullLogger<ProveedorService>.Instance, auditoria);
+        var libre = await ProveedorConAsync(Historia.Nada);
+        var conOrden = await ProveedorConAsync(Historia.OrdenBorrador);
+
+        Assert.True((await proveedores.EliminarAsync(libre))!.Eliminado);
+        Assert.False((await proveedores.EliminarAsync(conOrden))!.Eliminado);
+
+        var evento = Assert.Single(auditoria.Eventos);
+        Assert.Equal(("Proveedores", "EliminarProveedor", $"Proveedor:{libre}"), (evento.Modulo, evento.Accion, evento.Entidad));
+        Assert.StartsWith("RazonSocial=Proveedor QA; Cuit=", evento.Detalle);
+    }
+
+    private sealed class AuditoriaGrabada : ISeguridadAuditoriaService
+    {
+        public List<(string Modulo, string Accion, string Entidad, string? Detalle)> Eventos { get; } = new();
+        public Task RegistrarEventoAsync(string modulo, string accion, string entidad, string? detalle = null)
+        {
+            Eventos.Add((modulo, accion, entidad, detalle));
+            return Task.CompletedTask;
+        }
+        public void AgregarEvento(string modulo, string accion, string entidad, string? detalle = null) => Eventos.Add((modulo, accion, entidad, detalle));
+        public Task<AuditoriaQueryResult> ConsultarEventosAsync(string? usuario = null, string? modulo = null, string? accion = null,
+            DateOnly? desde = null, DateOnly? hasta = null, int skip = 0, int? take = null) => Task.FromResult(new AuditoriaQueryResult());
     }
 
     [Fact]

@@ -242,7 +242,8 @@ jobs:
           exit $RC
 
       # H3-Q1: recepcion de OC (formulario reenviado sobre orden En transito, recepciones simultaneas). Un omitido no es un aprobado.
-      - name: H3-Q1 - recepcion de orden de compra (OC-REC-01, OC-REC-02)
+      # B-5 y B-2 de Proveedores: dos altas sin numero a la vez (OC-NUM-01) y una factura en vuelo contra la eliminacion del borrador (OC-DEL-01).
+      - name: H3-Q1 - recepcion e integridad de orden de compra (OC-REC-01, OC-REC-02, OC-NUM-01, OC-DEL-01)
         if: matrix.parte == 'B'
         env:
           QA_RELEASE_TURNO: '1'
@@ -250,10 +251,10 @@ jobs:
         run: |
           set -euo pipefail
           export QA_FIN_CONC_SQL="Server=127.0.0.1,${MSSQL_HOST_PORT_CI};Database=qa_fin_conc;User Id=sa;Password=${SA_PW};TrustServerCertificate=True;MultipleActiveResultSets=true"
-          dotnet test TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-build             --filter "FullyQualifiedName~OrdenCompraRecepcionSqlServerTests|FullyQualifiedName~PrecioRevertirEventoConcurrenciaSqlServerTests"             --logger "trx;LogFileName=h3q1-oc-sql-rcsi${{ matrix.rcsi }}.trx"             --logger "console;verbosity=detailed"             --results-directory ./TestResults
+          dotnet test TheBuryProyect.Tests/TheBuryProyect.Tests.csproj -c Release --no-build             --filter "FullyQualifiedName~OrdenCompraRecepcionSqlServerTests|FullyQualifiedName~OrdenCompraIntegridadSqlServerTests|FullyQualifiedName~PrecioRevertirEventoConcurrenciaSqlServerTests"             --logger "trx;LogFileName=h3q1-oc-sql-rcsi${{ matrix.rcsi }}.trx"             --logger "console;verbosity=detailed"             --results-directory ./TestResults
           TRX=./TestResults/h3q1-oc-sql-rcsi${{ matrix.rcsi }}.trx
           RC=0
-          for R in OC-REC-01 OC-REC-02; do
+          for R in OC-REC-01 OC-REC-02 OC-NUM-01 OC-DEL-01; do
             LINE=$(grep -o "<UnitTestResult [^>]*testName=\"[^\"]*\[$R\][^\"]*\"[^>]*>" "$TRX" | head -n1 || true)
             if [ -z "$LINE" ]; then OUT="NO ENCONTRADO"; else OUT=$(echo "$LINE" | grep -o 'outcome="[^"]*"' | head -n1 | cut -d'"' -f2); fi
             echo "$R -> $OUT"

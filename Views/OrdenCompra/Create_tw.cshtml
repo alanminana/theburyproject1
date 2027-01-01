@@ -92,8 +92,16 @@
                 <div class="erp-encabezado__acciones" data-oc-salir><partial name="_VolverAlLugar" model="vuelta" /></div>
             }
         </div>
-        @* F12: el número lo asigna el sistema; se muestra como dato, no como un campo que no se puede tocar. *@
-        <p class="oc-alta__numero">Número de orden: <strong>@Model!.Numero</strong></p>
+        @* F12: el número lo asigna el sistema; se muestra como dato, no como un campo que no se puede tocar. B-5 (P-43): en el alta se
+           asigna al guardar, así dos personas pueden cargar órdenes a la vez sin trabarse. *@
+        @if (esEdicion)
+        {
+            <p class="oc-alta__numero">Número de orden: <strong>@Model!.Numero</strong></p>
+        }
+        else
+        {
+            <p class="oc-alta__numero">El número se asigna al guardar.</p>
+        }
     </header>
 
     @if (!ViewData.ModelState.IsValid)
