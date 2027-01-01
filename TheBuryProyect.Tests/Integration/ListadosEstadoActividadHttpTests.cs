@@ -287,7 +287,10 @@ public class ListadosEstadoActividadHttpTests : IClassFixture<CustomWebApplicati
 
         var html = await GetAsync($"/OrdenCompra/Edit/{ordenId}");
 
-        Assert.Matches($"<option value=\"{proveedor.Id}\" selected=\"selected\">Ordenprovqa Inactivo \\(inactivo\\)</option>", html);
-        Assert.DoesNotMatch("<option value=\"\" selected", html);
+        // Tanda 4: el proveedor se elige con el buscador (Shared/_BuscadorProveedor). El oculto conserva el id, el texto el nombre y
+        // la ayuda del campo dice que está inactivo (antes, la opción del desplegable decía «(inactivo)»).
+        Assert.Matches($"<input type=\"hidden\" id=\"ProveedorId\" name=\"ProveedorId\" value=\"{proveedor.Id}\"", html);
+        Assert.Matches("id=\"ProveedorId-buscar\"[^>]*value=\"Ordenprovqa Inactivo\"", html);
+        Assert.Contains("Este proveedor está inactivo: la orden lo conserva", html);
     }
 }

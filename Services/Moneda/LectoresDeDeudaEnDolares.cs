@@ -86,6 +86,7 @@ namespace TheBuryProject.Services.Moneda
             Na("Controllers/ProductoController.cs", "configuración de crédito personal por producto"),
             Na("Controllers/CuentaPorPagarController.cs", "cuentas por pagar a proveedores"),
             Na("Services/CuentaPorPagarService.cs", "cuentas por pagar a proveedores"),
+            Na("Services/OrdenCompraService.cs", "saldo de los comprobantes del proveedor de una orden de compra (tanda 4 de Proveedores)"),
             Na("Services/ProveedorService.cs", "saldo de proveedores"),
             Na("Services/ProductoCreditoPersonalConfigService.cs", "configuración, no deuda"),
             Na("Services/Interfaces/IFinancialCalculationService.cs", "contrato de cálculo puro"),

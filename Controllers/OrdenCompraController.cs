@@ -709,7 +709,11 @@ namespace TheBuryProject.Controllers
                 proveedores.Add(seleccionado);
             // S-07: el proveedor se elige con el buscador (Shared/_BuscadorProveedor), que arranca con su nombre.
             if (proveedorIdSeleccionado is int elegidoId && proveedores.FirstOrDefault(p => p.Id == elegidoId) is { } elegido)
+            {
                 ViewData["ProveedorNombre"] = elegido.RazonSocial;
+                // El desplegable lo decía con «(inactivo)»; el buscador lo dice en la ayuda del campo.
+                ViewData["ProveedorInactivo"] = !elegido.Activo;
+            }
 
             var productos = (await _productoService.SearchAsync(soloActivos: true)).ToList();
             ViewBag.Productos = new SelectList(productos, "Id", "Nombre");

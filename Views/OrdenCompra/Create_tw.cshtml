@@ -47,7 +47,10 @@
         ProveedorId: Model?.ProveedorId > 0 ? Model.ProveedorId : null,
         ProveedorNombre: Model?.ProveedorId > 0 ? proveedorNombre : null,
         SoloActivos: true,
-        ProductoId: productoDelBuscador);
+        ProductoId: productoDelBuscador,
+        Ayuda: Model?.ProveedorId > 0 && ViewData["ProveedorInactivo"] is true
+            ? "Este proveedor está inactivo: la orden lo conserva, pero para otra orden no se lo puede elegir."
+            : null);
 
     // S-11: «‹ Volver a …» y «Cancelar» llevan adonde estaba la persona (la ficha del proveedor, el listado con sus filtros, la ficha
     // de la orden); sin vuelta, como antes: al listado o, al editar, a la ficha. La vuelta viaja oculta en el formulario, así un
