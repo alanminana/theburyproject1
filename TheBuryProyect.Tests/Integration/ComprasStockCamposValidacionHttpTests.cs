@@ -214,6 +214,24 @@ public class ComprasStockCamposValidacionHttpTests : IClassFixture<CustomWebAppl
         Assert.Equal(esperado, oc.Estado);
     }
 
+    // B-5: el alta manda el número vacío (lo pone el sistema al guardar). Como string no anulable, el enlace de datos lo trataba como
+    // obligatorio y la orden armada en la pantalla no se podía guardar: las demás pruebas mandan un número.
+    [Fact]
+    public async Task Oc_Alta_ConElNumeroVacio_SeGuardaYElNumeroLoPoneElSistema()
+    {
+        var cantidad = (Interlocked.Increment(ref _counter) % 900 + 11).ToString();
+        var form = FormOc(string.Empty);
+        form["Detalles[0].Cantidad"] = cantidad;
+
+        var resp = await PostOcAsync(form);
+
+        Assert.True(resp.StatusCode is HttpStatusCode.Redirect or HttpStatusCode.Found, $"Esperaba redirect y fue {(int)resp.StatusCode}.");
+        await using var ctx = await NuevoContextoAsync();
+        var oc = await ctx.OrdenesCompra.AsNoTracking()
+            .SingleAsync(o => o.ProveedorId == _proveedorId && o.Detalles.Any(d => d.ProductoId == _productoId && d.Cantidad == int.Parse(cantidad)));
+        Assert.False(string.IsNullOrWhiteSpace(oc.Numero));
+    }
+
     [Theory]
     [InlineData("ProveedorId", "0")]
     [InlineData("ProveedorId", "99999999")]

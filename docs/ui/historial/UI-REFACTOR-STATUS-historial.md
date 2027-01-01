@@ -5858,6 +5858,12 @@ Bloque B del plan (`docs/ux-ui/modulos/proveedores/plan.md` §2.3 y §9): B-2, B
 - **B-10, la baja.** Se rechaza también con reclamos al proveedor sin resolver, y deja un evento de auditoría.
 - **S-04, el buscador de proveedor (pieza compartida).** `Shared/_BuscadorProveedor` y `proveedor-buscador.js` reemplazarán al desplegable con todos en la orden, el comprobante, el pago y el adelanto. Busca por nombre, contacto y CUIT con o sin guiones (`GET /api/proveedores/buscar`, con el permiso de ver cualquiera de esas pantallas), marca los inactivos o los deja afuera y pone primero a los que tienen el producto. La lista, el teclado y la espera salen de `localidad-buscador.js` a un motor común (`erp-sugerencias.js`); el buscador de localidad queda encima sin cambiar su comportamiento.
 
+**Encontrado después de la QA y corregido.**
+
+- **El alta con el número vacío no se guardaba.** `Numero` es un texto no anulable y el enlace de datos lo daba por obligatorio, aunque ya no tuviera `[Required]`. La QA de la tanda miró la pantalla pero no guardó una orden, y las pruebas HTTP mandaban un número. Lo encontró el ejecutor del formulario de la tanda 4. `Numero` ya no se valida en el formulario: lo pone el servicio. Prueba nueva en `ComprasStockCamposValidacionHttpTests`, que falla sin el cambio.
+- **El buscador de proveedor nunca mostraba los inactivos.** Razor escribe un atributo `data-*` aunque su valor sea null, así que «solo activos» quedaba siempre puesto. Lo encontró la prueba HTTP del comprobante de la tanda 5. Ahora el atributo va con «true» o «false».
+- **`PerfilesPorRolQaHttpTests` no sabía que `/api/proveedores/buscar` revisa su permiso por dentro** («cualquiera de los tres»). Ahora figura en `PantallasConControlInterno`, con la misma lista del controlador.
+
 **Pieza compartida corregida.** La confirmación declarativa se abría antes que el resumen de errores en un formulario con `data-erp-errores`, porque ese resumen apaga la validación del navegador. Ahora `csp-actions.js` revisa el formulario primero: si falta un dato, el resumen lo muestra; completo, pregunta y envía una vez.
 
 **Validación.** Instancia propia en :5384 con la base sintética con datos; los cheques se sembraron en esa base.
