@@ -5837,6 +5837,102 @@ Tanda 2 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): una deuda, la v
 
 **Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.
 
+## Proveedores / Rediseño integral — tanda 3 (2027-01-01)
+
+Tanda 3 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): pagar. Rama `task/ux-proveedores-t3`, sobre la tanda técnica (`task/prov-tecnica`, que trae el buscador de proveedor), con dos ejecutores en paralelo (el pago y la ventana de Tesorería) sobre piezas comunes hechas antes por el coordinador. Ningún cálculo ni regla de dinero cambia: el servidor sigue validando importes, saldos, idempotencia y permisos. Lo único que cambia del servidor es la respuesta de `Tesoreria/Guardar` al pedido de la ventana.
+
+**Piezas comunes.**
+
+- **El importe en el botón.** `cuenta-por-pagar-imputacion.js` completa `[data-cxp-submit-importe]` con la suma («Registrar pago de $ X», «Usar $ X»), o lo vacía si el importe no se entiende.
+- **La última cuenta usada.** `ITesoreriaService.ObtenerUltimoOrigenUsadoAsync(usuario)`: la cuenta del último pago o adelanto de esa persona, solo si sigue activa.
+- **`NuevoOrigenDialogoVista`**, el contrato de la ventana «Crear otra cuenta».
+
+**Registrar pago (S-03, S-04, B-7).**
+
+- **Un encabezado para los dos modos** (`_PagoEncabezado`):
+  - «Pagar a …» con el CUIT;
+  - «Pagar facturas» y «Adelantar dinero» como subpestañas del ERP;
+  - «Le debés»;
+  - «Tenés $ X a favor», con cada nota de crédito y adelanto en su renglón y su «Usar en facturas», que vuelve al pago.
+- **Sin proveedor elegido,** el buscador de proveedor, solo con los activos, y «Continuar». Desde un comprobante, la página toma su proveedor y pone ese comprobante primero.
+- **«Cómo pagás»** (`_PagoComoPagas`), común al pago y al adelanto:
+  - la cuenta viene elegida solo si hay una activa;
+  - con varias, la última que usó esa persona va primera con «(la última que usaste)», pero sin elegir;
+  - «Crear otra cuenta»;
+  - con Efectivo, «Este pago no sale de la Caja de ventas.» (B-7);
+  - «Fecha del pago», con tope en mañana.
+- **Qué facturas pagás:** «Marcar las vencidas» y el importe en el botón.
+- **Sin cuentas activas:** «Crear una cuenta» es la acción principal y va primero; «Ir a Tesorería» queda como secundaria.
+
+**Usar lo que está a favor (S-10 b).**
+
+- «Aplicar anticipo» y «Aplicar nota de crédito» pasan a una vista común, `_UsarSaldoAFavor`.
+- El título dice qué se usa: «Usar el adelanto del … de …» o «Usar la nota de crédito … de …».
+- Muestra lo disponible, «En qué facturas lo usás», «Usás $ X» contra lo disponible y el botón «Usar $ X».
+- La sugerencia completa las facturas de la más vieja a la más nueva, hasta agotar lo disponible. No sugiere nada si hubo un registro reciente (B-1).
+- Al guardar se vuelve al lugar de origen: al pago, con los saldos nuevos, si se llegó desde ahí; si no, a la nota o al adelanto.
+
+**Crear otra cuenta (D10 B).**
+
+- `Tesoreria/_NuevoOrigenDialogo` y `tesoreria-nueva-cuenta.js`, solo con `tesoreria.view` y `tesoreria.configure`.
+- La ventana pide nombre, tipo y código. El código se sugiere desde el nombre.
+- Guarda con `Tesoreria/Guardar`, con las mismas validaciones y permisos. Al pedido de la ventana responde JSON, y los errores van junto a cada campo y en el resumen.
+- La cuenta nueva queda elegida, el foco vuelve al campo y se anuncia. Esc conserva lo escrito.
+
+**Vocabulario.**
+
+- «Adelanto» en lugar de «anticipo» en:
+  - el pago;
+  - el menú «Más» de la ficha («Adelantar dinero»);
+  - el detalle del adelanto («Usar en facturas»);
+  - el desglose de «Le debés»;
+  - los avisos: «Registraste el adelanto…», «Usaste el adelanto…» y «Usaste la nota de crédito…».
+- Los avisos terminan con un solo punto aunque la razón social ya lo traiga (`CuentaPorPagarUiHelper.Frase`).
+
+**Encontrado en la QA y corregido.**
+
+- «Le debés» decía «anticipos» al lado de «Adelanto del …».
+- En el adelanto, la barra de abajo bajaba los botones a la izquierda, debajo del texto. Ahora quedan a la derecha, como en el pago.
+- El texto del modo adelanto decía «se aplica».
+- Los avisos terminaban en «S.A..» con una razón social con punto.
+- Sin cuentas, «Ir a Tesorería» quedaba arriba de «Crear una cuenta» y el texto mandaba a Tesorería.
+
+**Medidas (§8), en la instancia de la tanda, a 1366.**
+
+- **Usar un adelanto y pagar la diferencia**, desde «Registrar pago»: 4 clics y 4 pantallas con una sola cuenta activa, o 6 clics con varias (el desplegable de la cuenta suma 2). El plan estimaba 5 clics y 4 pantallas; antes eran 10 clics medidos, más 3 para volver al pago.
+- **Pagar con una cuenta que todavía no existe:** 4 clics (5 si se cambia el tipo), 2 pantallas y una ventana, sin perder lo escrito. El plan estimaba 5 clics; antes eran 11 clics y 9 pantallas.
+
+**Validación.** Instancia propia en :5395, con una copia de la base sintética con datos.
+
+- **Pruebas versionadas:**
+  - .NET focalizado: Cuentas por pagar, Tesorería, Proveedor, Ayuda, contratos, CSP, landmarks, perfiles por rol y mutantes;
+  - pruebas nuevas:
+    - `CuentaPorPagarHttpTests.Tanda3` (5): la vuelta al pago con los saldos nuevos, la sugerencia, las dos claves de la página y la última cuenta usada;
+    - `TesoreriaGuardarDialogoHttpTests` (18 casos): la respuesta JSON, los permisos y los errores;
+    - casos nuevos en `TesoreriaServiceTests`, `CuentaPorPagarServiceTests` y los contratos de Cuentas por pagar y Tesorería;
+  - harness `e2e-js` completo, con el gate en verde: `tesoreria-nueva-cuenta.spec.js` (8) es nuevo y `cxp-envios.spec.js` pasa de 30 a 38 casos;
+  - E2E `cuentas-por-pagar-flujo` y `cuentas-por-pagar-atras-reenviar` contra la instancia: 9 de 9;
+  - los 4 recorridos de ayuda que cambiaron, a 1366 y a 390: los 4 llegan al final.
+- **QA en navegador:**
+  - 11 pantallas a 390, 768, 1366, 1920 y con el ancho de un zoom de 200 %, sin desplazamiento lateral ni errores de consola. El script marcaba un desborde que es el panel fijo de reportes del layout, fuera de la vista.
+  - Flujos reales, 21 pasos a 1366 y 21 a 390:
+    - usar una nota de crédito desde el pago y volver con los saldos nuevos;
+    - crear una cuenta en la ventana: el foco al abrir, el código sugerido, Esc que conserva lo escrito y devuelve el foco, la cuenta elegida y anunciada, y el código repetido rechazado junto al campo;
+    - un pago en efectivo, con su aviso;
+    - la última cuenta usada, primera y sin elegir;
+    - un adelanto.
+  - Sin cuentas activas, desactivadas en la copia y reactivadas después: el estado vacío del pago y del adelanto a 1366 y a 390, el orden del foco, y crear la primera cuenta, que vuelve a la pantalla con ella elegida.
+
+**Observado; queda para su tanda.**
+
+- El detalle del adelanto se titula «Anticipo a …», y la cuenta corriente y Tesorería siguen diciendo «anticipo»: tandas 5 y 7.
+- El campo se llama «Origen de los fondos» y la ventana y los botones dicen «cuenta»: se unifican con las cuentas de pago de la tanda 7.
+- Siguen pendientes la vuelta en Anular (comprobante, pago y adelanto), en la tanda 5, y la columna Proveedor del listado de Cuentas por pagar con nombres largos, en la 7.
+
+**Revisión independiente:** sin hallazgos críticos, altos ni medios. Uno bajo, corregido: sin cuentas, crear la primera recargaba la página, y si esa página era la respuesta a un pago rechazado, el navegador ofrecía reenviarlo (no se duplicaba: el servidor y la clave lo frenan). Ahora va a la pantalla por GET.
+
+**Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.
+
 ## Proveedores / Rediseño integral — tanda técnica (2027-01-01)
 
 Bloque B del plan (`docs/ux-ui/modulos/proveedores/plan.md` §2.3 y §9): B-2, B-4, B-5, B-6 y B-10, más el aviso de B-7 en Tesorería y el buscador de proveedor compartido que usan las tandas 3 a 5 (S-04). Rama `task/prov-tecnica`, en paralelo con la tanda 2 (otra sesión) y después sobre ella. Las reglas que cambian son las que el propietario aprobó en el plan; ningún cálculo cambia.
