@@ -99,6 +99,8 @@
                 buscarParecidos();
             }
         });
+        // Vuelto del servidor con un error, el número escrito se revisa de nuevo.
+        buscarParecidos();
     }
 
     // Nota de crédito: sin vencimiento ni orden. Oculto y deshabilitado, no viaja.
@@ -177,7 +179,10 @@
                 ver.className = 'erp-enlace';
                 ver.href = String(p.url) + (String(p.url).indexOf('?') === -1 ? '?' : '&') + 'returnUrl=' + vuelta;
                 ver.textContent = 'Ver';
-                renglon.append(icono, String(p.texto || '') + ' (', ver, ').');
+                // El texto y «Ver» en una sola pieza: el renglón es flex (ícono y texto) y cada nodo suelto sería una columna.
+                var texto = document.createElement('span');
+                texto.append(String(p.texto || '') + ' (', ver, ').');
+                renglon.append(icono, texto);
                 zona.append(renglon);
             });
             var sigue = document.createElement('p');

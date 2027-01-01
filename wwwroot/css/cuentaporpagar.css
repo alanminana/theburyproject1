@@ -209,11 +209,16 @@
     }
 }
 
-/* «Contado», «A 30 días» y «A 60 días», debajo del vencimiento: el que coincide con la fecha queda marcado. */
+/* «Contado», «A 30 días» y «A 60 días», debajo del vencimiento y de su mismo ancho: el que coincide con la fecha queda marcado. */
 .cxp-plazos {
     display: flex;
     flex-wrap: wrap;
-    gap: .5rem;
+    gap: .375rem;
+}
+
+.cxp-plazos > button {
+    flex: 1 1 auto;
+    padding-inline: .75rem;
 }
 
 .cxp-plazos [aria-pressed="true"] {
@@ -251,4 +256,9 @@
 
 .cxp-orden__comparacion {
     font-weight: 600;
+}
+
+/* Abierto, el panel ya muestra la orden y su total: el resumen del título sobra. */
+.cxp-orden[open] > summary .erp-seccion__resumen {
+    display: none;
 }
