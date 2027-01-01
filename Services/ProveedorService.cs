@@ -590,6 +590,29 @@ namespace TheBuryProject.Services
                 .ToList();
         }
 
+        public async Task<IReadOnlyDictionary<int, OrdenesAbiertasProveedor>> ObtenerOrdenesAbiertasAsync(IReadOnlyCollection<int>? proveedorIds = null)
+        {
+            if (proveedorIds is { Count: 0 })
+                return new Dictionary<int, OrdenesAbiertasProveedor>();
+
+            var ordenes = _context.OrdenesCompra.AsNoTracking()
+                .Where(o => !o.IsDeleted && o.Estado != EstadoOrdenCompra.Recibida && o.Estado != EstadoOrdenCompra.Cancelada);
+            if (proveedorIds is not null)
+                ordenes = ordenes.Where(o => proveedorIds.Contains(o.ProveedorId));
+
+            var filas = await ordenes
+                .GroupBy(o => o.ProveedorId)
+                .Select(g => new
+                {
+                    ProveedorId = g.Key,
+                    Abiertas = g.Count(),
+                    EsperandoMercaderia = g.Count(o => o.Estado != EstadoOrdenCompra.Borrador)
+                })
+                .ToListAsync();
+
+            return filas.ToDictionary(f => f.ProveedorId, f => new OrdenesAbiertasProveedor(f.Abiertas, f.EsperandoMercaderia));
+        }
+
         public async Task<List<ProveedorProducto>> GetProductosProveedorAsync(int proveedorId)
         {
             return await _context.ProveedorProductos

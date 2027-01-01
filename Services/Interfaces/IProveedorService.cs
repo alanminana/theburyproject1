@@ -18,6 +18,12 @@ namespace TheBuryProject.Services.Interfaces
     /// </summary>
     public sealed record ProveedorSugerido(int Id, string Nombre, string Cuit, string? Contacto, bool Activo, bool TieneProducto);
 
+    /// <summary>
+    /// Las órdenes de compra abiertas de un proveedor (S-01, S-15): las que no están recibidas ni canceladas. «Esperando mercadería»
+    /// son las ya mandadas (Enviada, Confirmada y En tránsito, también las recibidas en parte); un borrador está abierto pero no espera nada.
+    /// </summary>
+    public sealed record OrdenesAbiertasProveedor(int Abiertas, int EsperandoMercaderia);
+
     /// <summary>Resultado de desactivar o reactivar: el nombre para el aviso y si cambió algo (false: ya estaba así).</summary>
     public sealed record ProveedorCambioActividad(string RazonSocial, bool Cambio);
 
@@ -134,6 +140,12 @@ namespace TheBuryProject.Services.Interfaces
         /// Obtiene los productos asociados a un proveedor (relaciones activas, no eliminadas).
         /// </summary>
         Task<List<ProveedorProducto>> GetProductosProveedorAsync(int proveedorId);
+
+        /// <summary>
+        /// Las órdenes abiertas de varios proveedores en una lectura (S-01, S-15). Solo trae a los que tienen alguna;
+        /// <paramref name="proveedorIds"/> nulo = todos.
+        /// </summary>
+        Task<IReadOnlyDictionary<int, OrdenesAbiertasProveedor>> ObtenerOrdenesAbiertasAsync(IReadOnlyCollection<int>? proveedorIds = null);
 
         /// <summary>
         /// Obtiene los productos activos y no eliminados de un proveedor, proyectados como DTOs.

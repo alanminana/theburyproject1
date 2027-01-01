@@ -6,6 +6,7 @@ using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
 using TheBuryProject.Services;
+using TheBuryProject.Services.Interfaces;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -244,6 +245,43 @@ public class ProveedorServiceTests : IDisposable
     {
         var resultado = await _service.DeleteAsync(99999);
         Assert.False(resultado);
+    }
+
+    [Fact]
+    public async Task OrdenesAbiertas_CuentaLasNoRecibidasNiCanceladas_YEsperandoLasYaMandadas()
+    {
+        var uno = await SeedProveedorAsync();
+        var dos = await SeedProveedorAsync();
+        var sinAbiertas = await SeedProveedorAsync();
+        var n = 0;
+        void Orden(int proveedorId, EstadoOrdenCompra estado, bool eliminada = false) =>
+            _context.Set<OrdenCompra>().Add(new OrdenCompra
+            {
+                Numero = $"OC-ABI-{++n:0000}",
+                ProveedorId = proveedorId,
+                Estado = estado,
+                FechaEmision = DateTime.UtcNow,
+                IsDeleted = eliminada
+            });
+        Orden(uno.Id, EstadoOrdenCompra.Borrador);
+        Orden(uno.Id, EstadoOrdenCompra.Enviada);
+        Orden(uno.Id, EstadoOrdenCompra.Confirmada);
+        Orden(uno.Id, EstadoOrdenCompra.EnTransito);
+        Orden(uno.Id, EstadoOrdenCompra.Recibida);
+        Orden(uno.Id, EstadoOrdenCompra.Cancelada);
+        Orden(uno.Id, EstadoOrdenCompra.Confirmada, eliminada: true);
+        Orden(dos.Id, EstadoOrdenCompra.Borrador);
+        Orden(sinAbiertas.Id, EstadoOrdenCompra.Recibida);
+        await _context.SaveChangesAsync();
+
+        var todas = await _service.ObtenerOrdenesAbiertasAsync();
+        var pedidas = await _service.ObtenerOrdenesAbiertasAsync(new[] { dos.Id, sinAbiertas.Id });
+
+        Assert.Equal(new OrdenesAbiertasProveedor(4, 3), todas[uno.Id]);
+        Assert.Equal(new OrdenesAbiertasProveedor(1, 0), todas[dos.Id]);
+        Assert.DoesNotContain(sinAbiertas.Id, todas.Keys);
+        Assert.Equal(new[] { dos.Id }, pedidas.Keys);
+        Assert.Empty(await _service.ObtenerOrdenesAbiertasAsync(Array.Empty<int>()));
     }
 
     [Fact]
