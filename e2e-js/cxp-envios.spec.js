@@ -543,3 +543,207 @@ test('cheque emitido: sin cheques para elegir, con medio Cheque una línea dice 
     await expect(referencia).toHaveAttribute('aria-describedby', 'ayuda-ref');
     expect(errores).toEqual([]);
 });
+
+// ── Tanda 5 de Proveedores: el comprobante en el orden del papel (S-10 a), sin vencimiento ni orden en la nota de crédito, el aviso
+// de número repetido (B-3) y el panel de la orden (S-05). Campos sintéticos con el contrato data-cxp-* de Crear_tw y
+// _CxpComprobanteOrden; el script es el real.
+const COMPROBANTE = `
+<fieldset><legend>Tipo</legend>
+<label><input type="radio" name="Tipo" value="Factura" checked> Factura</label>
+<label><input type="radio" name="Tipo" value="NotaCredito"> Nota de crédito</label></fieldset>
+<label for="NumeroComprobante">Número de comprobante</label><input id="NumeroComprobante" name="NumeroComprobante" data-cxp-numero>
+<div id="parecidos" role="status" data-cxp-parecidos data-url="/CuentaPorPagar/ComprobantesParecidos"></div>
+<label for="FechaEmision">Fecha de emisión</label><input id="FechaEmision" name="FechaEmision" type="date" data-cxp-emision>
+<div id="zona-vence" data-cxp-sin-nota-credito>
+<label for="FechaVencimiento">Vencimiento (opcional)</label><input id="FechaVencimiento" name="FechaVencimiento" type="date" data-cxp-vence>
+<button type="button" aria-pressed="false" data-cxp-plazo="0">Contado</button>
+<button type="button" aria-pressed="false" data-cxp-plazo="30">A 30 días</button>
+<button type="button" aria-pressed="false" data-cxp-plazo="60">A 60 días</button></div>
+<label for="ImporteNeto">Neto</label><input id="ImporteNeto" name="ImporteNeto" type="number" step="0.01" data-cxp-neto>
+<label for="ImporteIva">IVA</label><input id="ImporteIva" name="ImporteIva" type="number" step="0.01" data-cxp-iva>
+<input type="hidden" id="ImporteTotal" name="ImporteTotal" data-cxp-total-comprobante><p><strong data-cxp-total-comprobante-texto></strong></p>`;
+
+const SIN_ORDEN = `<input type="hidden" id="ProveedorId" name="ProveedorId" value="">
+<div id="zona-orden" data-cxp-sin-nota-credito><label for="OrdenCompraId">Orden de compra (opcional)</label>
+<select id="OrdenCompraId" name="OrdenCompraId" data-cxp-ordenes data-url="/CuentaPorPagar/OrdenesDelProveedor"><option value="">Sin orden de compra</option></select></div>`;
+
+const opcionOrden = (id, numero, total, neto, iva, recibido, unidades, facturada) =>
+    `<option value="${id}" data-resumen="${numero} · $ ${total}" data-total="${total}" data-neto="${neto}" data-iva="${iva}" data-recibido="${recibido}"
+data-total-texto="$ ${total}" data-iva-texto="$ ${iva}" data-recibido-texto="$ ${recibido}" data-unidades="(${unidades})" data-facturada="${facturada}">${numero}</option>`;
+
+const CON_ORDEN = `<input type="hidden" name="ProveedorId" value="7">
+<details id="panel" data-cxp-orden-panel data-cxp-sin-nota-credito><summary>Importes de la orden <span data-cxp-orden-resumen></span></summary>
+<label for="OrdenCompraId">Orden</label><select id="OrdenCompraId" name="OrdenCompraId" data-cxp-orden>
+${opcionOrden(1, 'OC-1', '1210.00', '1000.00', '210.00', '484.00', '4 de 10', 'false')}
+${opcionOrden(2, 'OC-2', '500.00', '500.00', '0.00', '0.00', '0 de 5', 'true')}</select>
+<dl><dt>Total de la orden</dt><dd data-cxp-orden-total></dd><dt>IVA incluido</dt><dd data-cxp-orden-iva></dd>
+<dt>Lo recibido <span data-cxp-orden-unidades></span></dt><dd data-cxp-orden-recibido></dd></dl>
+<p data-cxp-orden-facturada hidden>Esta orden ya tiene una factura cargada.</p>
+<button type="button" data-cxp-usar-orden>Usar los importes de la orden</button>
+<p role="status" data-cxp-comparacion></p></details>`;
+
+const formComprobante = (extra) => `<form id="f" method="post" action="/CuentaPorPagar/Crear" data-cxp-comprobante>${extra}${COMPROBANTE}
+<button type="submit" id="go">Registrar comprobante</button></form>`;
+const SCRIPTS_COMPROBANTE = ['shared-ui.js', 'cuenta-por-pagar-comprobante.js'];
+
+/** Responde una lectura JSON del formulario y anota cada pedido. */
+async function responder(page, ruta, datos) {
+    const pedidos = [];
+    await page.route(`${ORIGIN}${ruta}**`, (route) => {
+        pedidos.push(new URL(route.request().url()).searchParams);
+        return route.fulfill({ contentType: 'application/json', body: JSON.stringify(datos) });
+    });
+    return pedidos;
+}
+
+test('comprobante (tanda 5): «A 30 días» pone el vencimiento desde la emisión y se corre con ella', async ({ page }) => {
+    const { errores } = await montar(page, formComprobante(SIN_ORDEN), SCRIPTS_COMPROBANTE);
+    const vence = page.getByLabel('Vencimiento (opcional)');
+    const a30 = page.getByRole('button', { name: 'A 30 días' });
+
+    await page.getByLabel('Fecha de emisión').fill('');
+    await a30.click();
+    await expect(page.getByLabel('Fecha de emisión')).toBeFocused();
+    await expect(vence).toHaveValue('');
+
+    await page.getByLabel('Fecha de emisión').fill('2026-12-31');
+    await a30.click();
+    await expect(vence).toHaveValue('2027-01-30');
+    await expect(a30).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByRole('button', { name: 'Contado' })).toHaveAttribute('aria-pressed', 'false');
+
+    await page.getByLabel('Fecha de emisión').fill('2026-02-01');
+    await expect(vence).toHaveValue('2026-03-03');
+    await page.getByRole('button', { name: 'A 60 días' }).click();
+    await expect(vence).toHaveValue('2026-04-02');
+    await page.getByRole('button', { name: 'Contado' }).click();
+    await expect(vence).toHaveValue('2026-02-01');
+
+    // Escrito a mano, ningún plazo queda marcado.
+    await vence.fill('2026-02-20');
+    for (const nombre of ['Contado', 'A 30 días', 'A 60 días'])
+        await expect(page.getByRole('button', { name: nombre })).toHaveAttribute('aria-pressed', 'false');
+    expect(errores).toEqual([]);
+});
+
+test('comprobante (tanda 5): con nota de crédito el vencimiento y la orden se ocultan y no se envían', async ({ page }) => {
+    const { envios, errores } = await montar(page, formComprobante(SIN_ORDEN), SCRIPTS_COMPROBANTE);
+    await page.getByLabel('Fecha de emisión').fill('2026-12-01');
+    await page.getByRole('button', { name: 'A 30 días' }).click();
+    await page.getByLabel('Número de comprobante').fill('NC-1');
+    await page.getByLabel('Neto').fill('100');
+    await page.getByLabel('IVA').fill('0');
+
+    await page.getByRole('radio', { name: 'Nota de crédito' }).check();
+    await expect(page.locator('#zona-vence')).toBeHidden();
+    await expect(page.locator('#zona-orden')).toBeHidden();
+    await expect(page.locator('#FechaVencimiento')).toBeDisabled();
+    await expect(page.locator('#OrdenCompraId')).toBeDisabled();
+    await page.locator('#go').click();
+    await expect.poll(() => envios.length).toBe(1);
+    expect(envios[0].datos).toContain('Tipo=NotaCredito');
+    expect(envios[0].datos).toContain('ImporteTotal=100.00');
+    expect(envios[0].datos).not.toContain('FechaVencimiento');
+    expect(envios[0].datos).not.toContain('OrdenCompraId');
+
+    // Vuelta a factura: el vencimiento escrito sigue ahí y se envía.
+    await page.getByRole('radio', { name: 'Factura' }).check();
+    await expect(page.getByLabel('Vencimiento (opcional)')).toHaveValue('2026-12-31');
+    await expect(page.locator('#OrdenCompraId')).toBeEnabled();
+    expect(errores).toEqual([]);
+});
+
+test('comprobante (B-3): un número ya cargado se avisa con «Ver» junto al número y no frena el envío', async ({ page }) => {
+    const { envios, errores } = await montar(page, formComprobante(SIN_ORDEN), SCRIPTS_COMPROBANTE);
+    const pedidos = await responder(page, '/CuentaPorPagar/ComprobantesParecidos',
+        [{ id: 12, texto: 'Ya cargaste A-0001-00001234 el 12/12/2026 por $ 9.000,00', url: '/CuentaPorPagar/Detalle/12' }]);
+    const zona = page.locator('#parecidos');
+
+    // Sin proveedor todavía no se pregunta nada.
+    await page.getByLabel('Número de comprobante').fill('A-1-1234');
+    await page.getByLabel('Número de comprobante').blur();
+    await asentar(page);
+    expect(pedidos).toEqual([]);
+
+    await page.evaluate(() => {
+        const p = /** @type {HTMLInputElement} */ (document.querySelector('#ProveedorId'));
+        p.value = '7';
+        p.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await expect(zona).toContainText('Ya cargaste A-0001-00001234 el 12/12/2026 por $ 9.000,00 (Ver).');
+    await expect(zona).toContainText('Si es otro comprobante, seguí.');
+    expect(pedidos.at(-1)?.get('proveedorId')).toBe('7');
+    expect(pedidos.at(-1)?.get('tipo')).toBe('Factura');
+    expect(pedidos.at(-1)?.get('numero')).toBe('A-1-1234');
+    await expect(zona.getByRole('link', { name: 'Ver' })).toHaveAttribute('href', '/CuentaPorPagar/Detalle/12?returnUrl=%2F');
+
+    // Un número sin dígitos borra el aviso sin preguntar.
+    const antes = pedidos.length;
+    await page.getByLabel('Número de comprobante').fill('sin número');
+    await page.getByLabel('Número de comprobante').blur();
+    await expect(zona).toBeEmpty();
+    expect(pedidos.length).toBe(antes);
+
+    await page.getByLabel('Número de comprobante').fill('A-1-1234');
+    await page.getByLabel('Neto').fill('1000');
+    await page.getByLabel('IVA').fill('210');
+    await page.locator('#go').click();
+    // Lo único enviado es el alta (al elegir el proveedor también se leyeron sus órdenes, con GET).
+    const altas = () => envios.filter((e) => e.metodo === 'POST');
+    await expect.poll(() => altas().length).toBe(1);
+    expect(altas()[0].datos).toContain('NumeroComprobante=A-1-1234');
+    expect(errores).toEqual([]);
+});
+
+test('comprobante sin orden: al elegir el proveedor, «Orden de compra (opcional)» muestra las suyas', async ({ page }) => {
+    const { errores } = await montar(page, formComprobante(SIN_ORDEN), SCRIPTS_COMPROBANTE);
+    const pedidos = await responder(page, '/CuentaPorPagar/OrdenesDelProveedor', [{ id: 5, numero: 'OC-5' }, { id: 6, numero: 'OC-6' }]);
+    const elegir = (valor) => page.evaluate((v) => {
+        const p = /** @type {HTMLInputElement} */ (document.querySelector('#ProveedorId'));
+        p.value = v;
+        p.dispatchEvent(new Event('change', { bubbles: true }));
+    }, valor);
+
+    await elegir('7');
+    await expect(page.locator('#OrdenCompraId option')).toHaveText(['Sin orden de compra', 'OC-5', 'OC-6']);
+    expect(pedidos.at(-1)?.get('proveedorId')).toBe('7');
+    await elegir('');
+    await expect(page.locator('#OrdenCompraId option')).toHaveText(['Sin orden de compra']);
+    expect(errores).toEqual([]);
+});
+
+test('comprobante desde una orden (S-05): «Usar los importes de la orden» los copia y la comparación dice si suma lo mismo', async ({ page }) => {
+    const { errores } = await montar(page, formComprobante(CON_ORDEN), SCRIPTS_COMPROBANTE);
+    const comparacion = page.locator('[data-cxp-comparacion]');
+    const sinNbsp = async (loc) => (await loc.textContent())?.replace(/\u00a0/g, ' ');
+
+    // Nunca solos (D-03): los importes empiezan vacíos.
+    await expect(page.getByLabel('Neto')).toHaveValue('');
+    await expect(page.locator('[data-cxp-orden-total]')).toHaveText('$ 1210.00');
+    await expect(comparacion).toHaveText('Escribí el neto y el IVA, o usá los importes de la orden.');
+
+    await page.locator('#panel').evaluate((d) => { /** @type {HTMLDetailsElement} */ (d).open = true; });
+    await page.getByRole('button', { name: 'Usar los importes de la orden' }).click();
+    await expect(page.getByLabel('Neto')).toHaveValue('1000.00');
+    await expect(page.getByLabel('IVA')).toHaveValue('210.00');
+    await expect(page.locator('#ImporteTotal')).toHaveValue('1210.00');
+    await expect.poll(() => sinNbsp(comparacion)).toBe('La factura suma $ 1.210,00: igual que la orden.');
+
+    await page.getByLabel('IVA').fill('200');
+    await expect.poll(() => sinNbsp(comparacion)).toBe('La factura suma $ 1.200,00: $ 10,00 menos que la orden.');
+    await page.getByLabel('Neto').fill('284');
+    await expect.poll(() => sinNbsp(comparacion)).toBe('La factura suma $ 484,00: igual que lo recibido.');
+
+    // Otra orden del proveedor: el panel cambia sin ir al servidor y avisa si ya tiene factura.
+    await page.selectOption('#OrdenCompraId', '2');
+    await expect(page.locator('[data-cxp-orden-resumen]')).toHaveText('OC-2 · $ 500.00');
+    await expect(page.locator('[data-cxp-orden-unidades]')).toHaveText('(0 de 5)');
+    await expect(page.getByText('Esta orden ya tiene una factura cargada.')).toBeVisible();
+    await expect.poll(() => sinNbsp(comparacion)).toBe('La factura suma $ 484,00: $ 16,00 menos que la orden.');
+
+    // Con nota de crédito el panel se oculta y la orden no viaja.
+    await page.getByRole('radio', { name: 'Nota de crédito' }).check();
+    await expect(page.locator('#panel')).toBeHidden();
+    await expect(page.locator('#OrdenCompraId')).toBeDisabled();
+    expect(errores).toEqual([]);
+});

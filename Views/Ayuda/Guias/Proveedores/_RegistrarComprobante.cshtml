@@ -1,17 +1,18 @@
 @* Guía «Registrar la factura o un comprobante del proveedor» (CatalogoAyuda: proveedores-registrar-comprobante). Única fuente del texto;
    también la muestran los diálogos de Cuentas por pagar (_AyudaCuentasPorPagar) y de Órdenes de compra (_AyudaOrdenCompra). Describe
-   CuentaPorPagar/Crear_tw (proveedor con «Continuar», tipo, número, orden de compra, fechas, neto e IVA; el total lo suma
-   cuenta-por-pagar-comprobante.js), el «Registrar factura» de la orden (OrdenCompraAccionesUi) y CuentaPorPagarService.RegistrarComprobanteAsync.
-   No usa importes. *@
+   CuentaPorPagar/Crear_tw (tanda 5: sin el paso «¿De qué proveedor?», el buscador de proveedor, tipo, número con el aviso de uno
+   repetido, fechas con los botones de plazo, neto e IVA; el total lo suma cuenta-por-pagar-comprobante.js), el panel de la orden
+   (_CxpComprobanteOrden, «Usar los importes de la orden»), el «Registrar factura» de la orden (OrdenCompraAccionesUi), adónde lleva
+   registrar (CuentaPorPagarController.Crear) y CuentaPorPagarService.RegistrarComprobanteAsync. No usa importes. *@
 <p class="lp-lead">Cargás la factura, la nota de débito o la nota de crédito que te dio el proveedor, tal como figura en el papel. Así queda lo que le debés.</p>
 
 <ol class="lp-pasos">
-    <li>En Cuentas por pagar, tocá <strong>«Nuevo comprobante»</strong>. Si es la factura de una orden de compra, en la ficha de la orden tocá <strong>«Registrar factura»</strong>.</li>
-    <li>Si el proveedor no viene elegido, elegilo y tocá <strong>«Continuar»</strong>.</li>
-    <li>Elegí el tipo: <strong>«Factura»</strong>, <strong>«Nota de débito»</strong> o <strong>«Nota de crédito»</strong>.</li>
-    <li>Escribí el <strong>«Número de comprobante»</strong> como figura en el papel, la fecha de emisión y, si tiene, el vencimiento. Si es de una orden de compra, elegila en <strong>«Orden de compra (opcional)»</strong>.</li>
-    <li>Escribí el <strong>«Neto»</strong> y el <strong>«IVA»</strong> (si no tiene IVA, 0). El <strong>«Total del comprobante»</strong> se suma solo.</li>
-    <li>Tocá <strong>«Registrar comprobante»</strong>.</li>
+    <li>Si es la factura de una orden de compra, en la ficha de la orden tocá <strong>«Registrar factura»</strong>: el proveedor y la orden ya vienen elegidos. Si no, en Cuentas por pagar tocá <strong>«Nuevo comprobante»</strong>, escribí en <strong>«Proveedor»</strong> parte del nombre, el CUIT o el contacto, y elegilo de la lista.</li>
+    <li>Elegí el <strong>«Tipo»</strong>: <strong>«Factura»</strong>, <strong>«Nota de crédito»</strong> o <strong>«Nota de débito»</strong>.</li>
+    <li>Escribí el <strong>«Número de comprobante»</strong> como figura en el papel y la <strong>«Fecha de emisión»</strong>. Si ya cargaste uno con el mismo número, lo avisa debajo: mirá con «Ver» si es el mismo antes de seguir.</li>
+    <li>Si tiene vencimiento, escribilo o tocá <strong>«Contado»</strong>, <strong>«A 30 días»</strong> o <strong>«A 60 días»</strong>: se cuentan desde la fecha de emisión. La nota de crédito no lo pide.</li>
+    <li>Escribí el <strong>«Neto»</strong> y el <strong>«IVA»</strong> (si no tiene IVA, 0). El <strong>«Total del comprobante»</strong> se suma solo. Si viene de una orden, <strong>«Usar los importes de la orden»</strong> los copia y el panel de la orden dice si la factura suma lo mismo.</li>
+    <li>Tocá <strong>«Registrar comprobante»</strong>. La factura de una orden te devuelve a la orden. Una nota de crédito, si el proveedor tiene facturas sin pagar, te lleva a usarla en ellas.</li>
 </ol>
 
 <p class="lp-aviso">
@@ -21,7 +22,7 @@
 
 <div class="lp-tarjetas">
     <article><h4>Factura o nota de débito</h4><p>Suma a lo que le debés al proveedor hasta que la pagás.</p></article>
-    <article><h4>Nota de crédito</h4><p>Queda a tu favor hasta que la aplicás a una factura. Lo explica la guía de anticipos y notas de crédito.</p></article>
+    <article><h4>Nota de crédito</h4><p>Queda a tu favor hasta que la usás en una factura. Lo explica la guía de anticipos y notas de crédito.</p></article>
     <article><h4>Si te equivocaste</h4><p>Un comprobante no se borra: se anula con un motivo y queda en la historia.</p></article>
 </div>
 <p class="lp-nota">Registrar comprobantes pide su propio permiso. Si no lo tenés, no ves «Nuevo comprobante» ni «Registrar factura».</p>

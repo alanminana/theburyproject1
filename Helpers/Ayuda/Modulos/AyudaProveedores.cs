@@ -350,8 +350,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [ComprasCancelar],
                 Requisito: new("una orden de compra en Borrador", "orden-de-compra")),
 
-            // Cuentas por pagar. Comprobante y anticipo empiezan en la ficha del proveedor: desde «Nuevo comprobante» del listado hay que elegirlo
-            // y tocar «Continuar», que el recorrido no puede enviar.
+            // Cuentas por pagar. Comprobante y anticipo empiezan en la ficha del proveedor, que los abre con el proveedor ya elegido. Desde la
+            // tanda 5 el comprobante no tiene el paso «¿De qué proveedor?»: sin proveedor, el formulario lo pide en su buscador.
             new("proveedores-registrar-comprobante", "Registrar una factura del proveedor", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorContexto, "Views/CuentaPorPagar/Crear_tw.cshtml"],
                 [
@@ -360,7 +360,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     MasDelProveedor,
                     new("#proveedor-contexto-mas", "Nuevo comprobante", "Tocá «Nuevo comprobante».", AccionPaso.Tocar, Pantalla: ProveedorDetails),
                     new(Ancla("proveedores-comprobante-datos"), "El comprobante",
-                        "Elegí el «Tipo» y escribí el «Número de comprobante» como figura en el papel, con su fecha de emisión y, si tiene, la de vencimiento.",
+                        "Elegí el «Tipo» y escribí el «Número de comprobante» como figura en el papel y la «Fecha de emisión». Si tiene vencimiento, «Contado», «A 30 días» o «A 60 días» lo ponen desde esa fecha.",
                         AccionPaso.Completar, Pantalla: CuentasCrear),
                     new(Ancla("proveedores-comprobante-importes"), "Importes",
                         "Escribí el «Neto» y el «IVA»; sin IVA, escribí 0.", AccionPaso.Completar, Pantalla: CuentasCrear),
@@ -627,14 +627,15 @@ namespace TheBuryProject.Helpers.Ayuda
             new("proveedores-registrar-comprobante", Clave, "Registrar la factura o un comprobante del proveedor",
                 "Cargar la factura, la nota de débito o la nota de crédito tal como te la dio el proveedor, para llevar lo que le debés.",
                 ["factura", "comprobante", "nota de debito", "nota de credito", "neto", "iva", "vencimiento", "registrar factura", "cargar factura",
-                 "cuentas por pagar"],
+                 "cuentas por pagar", "plazo", "30 dias", "repetida", "importes de la orden"],
                 [CuentasComprobantes],
                 [CuentasCrear, CuentasIndex, OrdenCompraDetails],
                 "~/Views/Ayuda/Guias/Proveedores/_RegistrarComprobante.cshtml",
                 "proveedores-registrar-comprobante",
                 [],
-                ["Views/CuentaPorPagar/Crear_tw.cshtml", "wwwroot/js/cuenta-por-pagar-comprobante.js", "Controllers/CuentaPorPagarController.cs (Crear)",
-                 "Services/CuentaPorPagarService.cs (RegistrarComprobanteAsync)"]),
+                ["Views/CuentaPorPagar/Crear_tw.cshtml", "Views/CuentaPorPagar/_CxpComprobanteOrden.cshtml", "wwwroot/js/cuenta-por-pagar-comprobante.js",
+                 "Controllers/CuentaPorPagarController.cs (Crear)", "Services/CuentaPorPagarService.cs (RegistrarComprobanteAsync)",
+                 "Services/CuentaPorPagarService.Comprobante.cs"]),
             new("proveedores-registrar-pago", Clave, "Pagarle a un proveedor",
                 "Registrar un pago, elegir a qué facturas corresponde y de qué origen de fondos sale la plata.",
                 ["pago", "pagar", "pagarle", "proveedor", "factura", "saldo", "transferencia", "cheque", "efectivo", "origen de fondos",
