@@ -42,6 +42,9 @@ public class ProveedorIndexErrorCargaHttpTests : IClassFixture<ProveedorIndexErr
         public Task CreateAsync(Proveedor proveedor) => throw new NotImplementedException();
         public Task UpdateAsync(Proveedor proveedor) => throw new NotImplementedException();
         public Task<bool> DeleteAsync(int id) => throw new NotImplementedException();
+        public Task<ProveedorBaja?> EliminarAsync(int id) => throw new NotImplementedException();
+        public Task<IReadOnlyDictionary<int, MotivoNoEliminarProveedor>> MotivosParaNoEliminarAsync(IReadOnlyCollection<int> ids) =>
+            throw new NotImplementedException();
         public Task<ProveedorActividad?> GetActividadAsync(int id) => throw new NotImplementedException();
         public Task<ProveedorCambioActividad?> CambiarActividadAsync(int id, bool activo, byte[] rowVersion) => throw new NotImplementedException();
         public Task<bool> ExistsCuitAsync(string cuit, int? excludeId = null) => throw new NotImplementedException();

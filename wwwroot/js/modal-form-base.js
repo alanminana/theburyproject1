@@ -45,6 +45,18 @@
         return res.json();
     }
 
+    // La dirección (ruta, consulta y ancla) si es de este mismo sitio; si no, null. Sin la interfaz Origin, que todavía no es Baseline.
+    function mismoSitio(direccion) {
+        if (typeof direccion !== 'string' || direccion === '') return null;
+        try {
+            const url = new URL(direccion, window.location.href);
+            if (url.origin === 'null' || url.origin !== window.location.origin) return null;
+            return url.pathname + url.search + url.hash;
+        } catch {
+            return null;
+        }
+    }
+
     function describeFailure(error) {
         return error && error.message && error.message !== 'Failed to fetch' ? error.message : MSG_NETWORK;
     }
@@ -339,8 +351,9 @@
                     reloading = true;
                     takeSnapshot();
                     // El servidor puede decir adónde ir después de guardar (la ficha del proveedor recién creado, P-10 de
-                    // Proveedores). Solo una dirección de este sitio; si no, se recarga la pantalla como siempre.
-                    const destino = typeof data.redirectUrl === 'string' && /^\/(?![\/\\])/.test(data.redirectUrl) ? data.redirectUrl : null;
+                    // Proveedores). Solo una dirección de este sitio: se lee con el mismo analizador que el navegador (que quita
+                    // tabulaciones y saltos, así «/\t/otro» no se cuela como «//otro») y se compara el origen. Si no, se recarga.
+                    const destino = mismoSitio(data.redirectUrl);
                     if (destino) window.location.assign(destino);
                     else window.location.reload();
                     return;
