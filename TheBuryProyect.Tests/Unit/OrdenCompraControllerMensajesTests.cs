@@ -88,9 +88,10 @@ public class OrdenCompraControllerMensajesTests
         Assert.Equal("Delete", Assert.IsType<RedirectToActionResult>(result).ActionName);
     }
 
+    // S-06: el aviso dice qué entró al stock.
     [Theory]
-    [InlineData(false, EstadoOrdenCompra.Recibida, "Success", "Recibiste la mercadería de la orden OC-2026-0903: ya llegó todo.")]
-    [InlineData(false, EstadoOrdenCompra.EnTransito, "Success", "Recibiste mercadería de la orden OC-2026-0903. Falta recibir el resto.")]
+    [InlineData(false, EstadoOrdenCompra.Recibida, "Success", "Recibiste la mercadería de la orden OC-2026-0903: entró 1 unidad al stock y ya llegó todo.")]
+    [InlineData(false, EstadoOrdenCompra.EnTransito, "Success", "Recibiste mercadería de la orden OC-2026-0903: entró 1 unidad al stock. Falta recibir el resto.")]
     [InlineData(true, EstadoOrdenCompra.EnTransito, "Error", "No se pudo registrar la recepción. Probá de nuevo en un momento.")]
     public async Task Recepcionar_Mensajes_NombranLaOrdenSinCaracteresRotos(bool falla, EstadoOrdenCompra queda, string clave, string esperado)
     {
@@ -101,6 +102,21 @@ public class OrdenCompraControllerMensajesTests
         await controller.Recepcionar(7, new byte[8], new List<RecepcionDetalleViewModel> { new() { CantidadARecepcionar = 1 } });
 
         Assert.Equal(esperado, controller.TempData[clave]);
+        // Después de recibir, la ficha ofrece cargar la factura (si la orden no tiene y el usuario puede).
+        Assert.Equal(falla ? null : true, controller.TempData["OfrecerFactura"]);
+    }
+
+    [Fact]
+    public async Task Recepcionar_VariasUnidades_DiceCuantasEntraronAlStock()
+    {
+        var controller = Crear(_ => Task.FromResult(new OrdenCompra { Id = 7, Numero = Numero, Estado = EstadoOrdenCompra.EnTransito }));
+
+        await controller.Recepcionar(7, new byte[8], new List<RecepcionDetalleViewModel>
+        {
+            new() { CantidadARecepcionar = 3 }, new() { CantidadARecepcionar = 0 }, new() { CantidadARecepcionar = 2 }
+        });
+
+        Assert.Equal("Recibiste mercadería de la orden OC-2026-0903: entraron 5 unidades al stock. Falta recibir el resto.", controller.TempData["Success"]);
     }
 
     [Theory]
@@ -125,6 +141,21 @@ public class OrdenCompraControllerMensajesTests
 
         await controller.Recepcionar(7);
 
-        Assert.Equal("Solo se pueden recepcionar órdenes confirmadas o en tránsito", controller.TempData["Error"]);
+        // A-2: también se reciben las enviadas.
+        Assert.Equal("Solo se reciben órdenes enviadas, confirmadas o en tránsito.", controller.TempData["Error"]);
+    }
+
+    [Theory]
+    [InlineData(EstadoOrdenCompra.Enviada)]
+    [InlineData(EstadoOrdenCompra.Confirmada)]
+    [InlineData(EstadoOrdenCompra.EnTransito)]
+    public async Task Recepcionar_Get_DesdeEnviadaConfirmadaOEnTransito_AbreLaFichaSinError(EstadoOrdenCompra estado)
+    {
+        var controller = Crear(_ => Task.FromResult<OrdenCompra?>(new OrdenCompra { Estado = estado }));
+
+        var result = await controller.Recepcionar(7);
+
+        Assert.Null(controller.TempData["Error"]);
+        Assert.Equal("Details", Assert.IsType<RedirectToActionResult>(result).ActionName);
     }
 }

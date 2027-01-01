@@ -3,6 +3,7 @@ using TheBuryProject.Controllers;
 using TheBuryProject.Filters;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Tests.Unit;
 
@@ -57,10 +58,11 @@ public class OrdenCompraUiContractTests
         Assert.Contains("lo ya recibido queda en stock", cancelar);
     }
 
-    // H-19: una sola cuenta de «qué sigue» para el listado, la ficha y el controlador.
+    // H-19: una sola cuenta de «qué sigue» para el listado, la ficha y el controlador. S-06 y A-2: una enviada ya se recibe; confirmarla
+    // o ponerla en tránsito va en «Más».
     [Theory]
     [InlineData(EstadoOrdenCompra.Borrador, AccionOrdenCompra.MarcarEnviada)]
-    [InlineData(EstadoOrdenCompra.Enviada, AccionOrdenCompra.MarcarConfirmada)]
+    [InlineData(EstadoOrdenCompra.Enviada, AccionOrdenCompra.Recibir)]
     [InlineData(EstadoOrdenCompra.Confirmada, AccionOrdenCompra.Recibir)]
     [InlineData(EstadoOrdenCompra.EnTransito, AccionOrdenCompra.Recibir)]
     [InlineData(EstadoOrdenCompra.Recibida, AccionOrdenCompra.RegistrarFactura)]
@@ -76,6 +78,44 @@ public class OrdenCompraUiContractTests
         Assert.Equal(estado is not (EstadoOrdenCompra.Recibida or EstadoOrdenCompra.Cancelada), acciones.Ofrece(AccionOrdenCompra.Cancelar));
         Assert.Equal(estado == EstadoOrdenCompra.Borrador, acciones.Ofrece(AccionOrdenCompra.Eliminar));
         Assert.Equal(estado is EstadoOrdenCompra.Borrador or EstadoOrdenCompra.Enviada, acciones.Ofrece(AccionOrdenCompra.Editar));
+        // A-2: se recibe desde Enviada, Confirmada o En tránsito.
+        Assert.Equal(estado is EstadoOrdenCompra.Enviada or EstadoOrdenCompra.Confirmada or EstadoOrdenCompra.EnTransito,
+            acciones.Ofrece(AccionOrdenCompra.Recibir));
+    }
+
+    [Fact]
+    public void UnaEnviadaOfreceConfirmarlaEnMasYSeRecibeSinConfirmar()
+    {
+        var enviada = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Enviada, Todos);
+        var confirmada = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Confirmada, Todos);
+
+        Assert.True(OrdenCompraTransiciones.EsValida(EstadoOrdenCompra.Enviada, EstadoOrdenCompra.Recibida));
+        Assert.Equal(AccionOrdenCompra.Recibir, enviada.Principal);
+        Assert.True(enviada.EsSecundaria(AccionOrdenCompra.MarcarConfirmada));
+        Assert.True(confirmada.EsSecundaria(AccionOrdenCompra.MarcarEnTransito));
+        // El avance del circuito de envío sigue siendo el mismo: Recibida no es un cambio de estado directo.
+        Assert.Equal(EstadoOrdenCompra.Confirmada, OrdenCompraAccionesUi.Avance(EstadoOrdenCompra.Enviada));
+        Assert.Equal("Mandar al proveedor", OrdenCompraAccionesUi.Texto(AccionOrdenCompra.MarcarEnviada));
+        Assert.Equal("Cancelar la orden", OrdenCompraAccionesUi.Texto(AccionOrdenCompra.Cancelar));
+    }
+
+    // S-06: recibida, la acción sale de lo que la orden tiene en Cuentas por pagar: cargar la factura, pagarla o nada.
+    [Fact]
+    public void RecibidaLaAccionEsCargarLaFacturaPagarlaONada()
+    {
+        var sinFactura = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Recibida, TodosConPago, FacturacionOrdenCompra.Vacia);
+        var conSaldo = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Recibida, TodosConPago, Facturacion((TipoComprobanteProveedor.Factura, 1210m, 1210m)));
+        var pagada = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Recibida, TodosConPago, Facturacion((TipoComprobanteProveedor.Factura, 1210m, 0m)));
+        var sinPermisoDePago = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Recibida, Todos, Facturacion((TipoComprobanteProveedor.Factura, 1210m, 1210m)));
+
+        Assert.Equal(AccionOrdenCompra.RegistrarFactura, sinFactura.Principal);
+        Assert.Equal(AccionOrdenCompra.RegistrarFactura, sinFactura.PrincipalEnListado);
+        Assert.Equal(AccionOrdenCompra.Pagar, conSaldo.Principal);
+        Assert.Equal(AccionOrdenCompra.Pagar, conSaldo.PrincipalEnListado);
+        Assert.Null(pagada.Principal);
+        Assert.False(pagada.Ofrece(AccionOrdenCompra.Pagar));
+        Assert.Null(sinPermisoDePago.Principal);
+        Assert.Equal("Cargar factura", OrdenCompraAccionesUi.TextoEnFila(AccionOrdenCompra.RegistrarFactura));
     }
 
     [Fact]
@@ -92,7 +132,8 @@ public class OrdenCompraUiContractTests
         Assert.False(soloRecepcion.Ofrece(AccionOrdenCompra.MarcarEnTransito));
         Assert.Null(soloVer.Principal);
         Assert.False(soloVer.OfreceCambioA(EstadoOrdenCompra.Confirmada));
-        // En el listado, registrar la factura va en «Más»: la acción con texto es la del circuito de la orden.
+        // Sin saber qué tiene la orden en Cuentas por pagar (no se leyó), la fila no ofrece cargar la factura como principal: va en «Más».
+        Assert.Equal(AccionOrdenCompra.RegistrarFactura, recibida.Principal);
         Assert.Null(recibida.PrincipalEnListado);
         Assert.True(recibida.Ofrece(AccionOrdenCompra.RegistrarFactura));
     }
@@ -186,18 +227,141 @@ public class OrdenCompraUiContractTests
     }
 
     [Theory]
-    [InlineData(EstadoOrdenCompra.Confirmada, 0, 20, "Confirmada", "Todavía no se recibió")]
-    [InlineData(EstadoOrdenCompra.EnTransito, 0, 20, "En tránsito", "Todavía no se recibió")]
-    [InlineData(EstadoOrdenCompra.EnTransito, 10, 20, "Recibida en parte (10 de 20)", "Falta recibir el resto")]
-    [InlineData(EstadoOrdenCompra.Confirmada, 1, 20, "Recibida en parte (1 de 20)", "Falta recibir el resto")]
-    [InlineData(EstadoOrdenCompra.Recibida, 20, 20, "Recibida", "Todavía no se recibió")]
-    [InlineData(EstadoOrdenCompra.Cancelada, 5, 20, "Cancelada", "Se canceló sin recibir todo")]
-    [InlineData(EstadoOrdenCompra.Cancelada, 0, 20, "Cancelada", "No se recibió")]
-    public void LaRecepcionEnParteSeVeConSusNumeros(EstadoOrdenCompra estado, int recibidas, int pedidas, string textoEstado, string sinFecha)
+    [InlineData(EstadoOrdenCompra.Confirmada, 0, 20, "Confirmada", "Falta todo (0 de 20).")]
+    [InlineData(EstadoOrdenCompra.Enviada, 0, 20, "Enviada", "Falta todo (0 de 20).")]
+    [InlineData(EstadoOrdenCompra.EnTransito, 10, 20, "Recibida en parte (10 de 20)", "Llegaron 10 de 20; faltan 10.")]
+    [InlineData(EstadoOrdenCompra.Confirmada, 1, 20, "Recibida en parte (1 de 20)", "Llegaron 1 de 20; faltan 19.")]
+    [InlineData(EstadoOrdenCompra.Recibida, 20, 20, "Recibida", "Llegó todo (20 de 20).")]
+    [InlineData(EstadoOrdenCompra.Cancelada, 5, 20, "Cancelada", "Llegaron 5 de 20 antes de cancelarla; lo demás ya no se recibe.")]
+    [InlineData(EstadoOrdenCompra.Cancelada, 0, 20, "Cancelada", "Se canceló sin recibir nada.")]
+    [InlineData(EstadoOrdenCompra.Borrador, 0, 20, "Borrador", "Se pidieron 20.")]
+    public void LaRecepcionEnParteSeVeConSusNumeros(EstadoOrdenCompra estado, int recibidas, int pedidas, string textoEstado, string mercaderia)
     {
-        // P-29: «En tránsito» con la mitad recibida no decía cuánto llegó; la fecha de recepción solo existe con todo recibido.
+        // P-29: «En tránsito» con la mitad recibida no decía cuánto llegó. OC-15: lo que ya llegó nunca se lee «Todavía no se recibió».
         Assert.Equal(textoEstado, OrdenCompraUiHelper.EstadoTexto(estado, recibidas, pedidas));
-        Assert.Equal(sinFecha, OrdenCompraUiHelper.SinFechaDeRecepcion(estado, recibidas, pedidas));
+        Assert.Equal(mercaderia, RecorridoOrdenCompra.TextoMercaderia(estado, recibidas, pedidas, fechaRecepcion: null));
+        Assert.DoesNotContain("Todavía no se recibió", mercaderia);
+    }
+
+    [Fact]
+    public void ConTodoRecibidoElRecorridoDiceLaFechaDeRecepcion()
+    {
+        Assert.Equal("Llegó todo (20 de 20) el 15/12/2026.",
+            RecorridoOrdenCompra.TextoMercaderia(EstadoOrdenCompra.Recibida, 20, 20, new DateTime(2026, 12, 15)));
+    }
+
+    // S-05: el recorrido de la ficha. Un solo paso actual; cada paso dice su estado con palabras; sin Cuentas por pagar, «Lo carga
+    // Administración».
+    [Fact]
+    public void ElRecorridoMarcaElPasoActualYDiceCadaEstado()
+    {
+        var emision = new DateTime(2026, 12, 1);
+
+        var borrador = RecorridoOrdenCompra.De(EstadoOrdenCompra.Borrador, emision, null, 0, 10, FacturacionOrdenCompra.Vacia);
+        Assert.Equal(1, borrador.Actual);
+        Assert.Equal("Emitida el 01/12/2026. Falta mandársela al proveedor.", borrador.Paso(1).Detalle);
+        Assert.Equal("Falta", borrador.Paso(2).EstadoTexto);
+
+        var enviada = RecorridoOrdenCompra.De(EstadoOrdenCompra.Enviada, emision, null, 0, 10, FacturacionOrdenCompra.Vacia);
+        Assert.Equal(2, enviada.Actual);
+        Assert.Equal("Hecho", enviada.Paso(1).EstadoTexto);
+        Assert.Equal("Falta", enviada.Paso(3).EstadoTexto);
+
+        var enParte = RecorridoOrdenCompra.De(EstadoOrdenCompra.EnTransito, emision, null, 4, 10, FacturacionOrdenCompra.Vacia);
+        Assert.Equal(2, enParte.Actual);
+        Assert.Equal("Llegaron 4 de 10; faltan 6.", enParte.Paso(2).Detalle);
+
+        var recibida = RecorridoOrdenCompra.De(EstadoOrdenCompra.Recibida, emision, emision.AddDays(3), 10, 10, FacturacionOrdenCompra.Vacia);
+        Assert.Equal(3, recibida.Actual);
+        Assert.Equal("Todavía no se cargó la factura.", recibida.Paso(3).Detalle);
+
+        var conSaldo = RecorridoOrdenCompra.De(EstadoOrdenCompra.Recibida, emision, emision, 10, 10,
+            Facturacion((TipoComprobanteProveedor.Factura, 1210m, 210m)));
+        Assert.Equal(4, conSaldo.Actual);
+        Assert.Equal("Hecho", conSaldo.Paso(3).EstadoTexto);
+        Assert.Equal("Se deben $ 210,00.", conSaldo.Paso(4).Detalle);
+
+        var pagada = RecorridoOrdenCompra.De(EstadoOrdenCompra.Recibida, emision, emision, 10, 10,
+            Facturacion((TipoComprobanteProveedor.Factura, 1210m, 0m)));
+        Assert.Null(pagada.Actual);
+        Assert.Equal("Pagada: no se debe nada.", pagada.Paso(4).Detalle);
+
+        var cancelada = RecorridoOrdenCompra.De(EstadoOrdenCompra.Cancelada, emision, null, 0, 10, FacturacionOrdenCompra.Vacia);
+        Assert.Null(cancelada.Actual);
+        Assert.Equal("Cancelada", cancelada.Paso(2).EstadoTexto);
+
+        var sinCuentasPorPagar = RecorridoOrdenCompra.De(EstadoOrdenCompra.Recibida, emision, emision, 10, 10, facturacion: null);
+        Assert.Null(sinCuentasPorPagar.Actual);
+        Assert.Equal("Lo carga Administración.", sinCuentasPorPagar.Paso(3).Detalle);
+        Assert.Equal("Lo carga Administración.", sinCuentasPorPagar.Paso(4).Detalle);
+        Assert.Null(sinCuentasPorPagar.Paso(3).EstadoTexto);
+    }
+
+    [Fact]
+    public void LaFacturacionRestaLasNotasDeCreditoYPagaLaPrimeraConSaldo()
+    {
+        var f = Facturacion(
+            (TipoComprobanteProveedor.Factura, 1000m, 0m),
+            (TipoComprobanteProveedor.NotaDebito, 100m, 100m),
+            (TipoComprobanteProveedor.NotaCredito, 50m, 50m));
+
+        Assert.Equal(1050m, f.Facturado);
+        Assert.Equal(100m, f.Saldo);
+        Assert.Equal(TipoComprobanteProveedor.NotaDebito, f.APagar!.Tipo);
+        Assert.False(f.Pagada);
+        Assert.False(FacturacionOrdenCompra.Vacia.TieneComprobante);
+        Assert.False(FacturacionOrdenCompra.Vacia.Pagada);
+    }
+
+    // S-05: si la factura no coincide con la orden ni con lo recibido, la ficha avisa y no bloquea. Sin ver el costo (A-4), sin el
+    // importe de la orden.
+    [Fact]
+    public void ElAvisoDeComparacionSaleSoloSiNoCoincide()
+    {
+        var factura = Facturacion((TipoComprobanteProveedor.Factura, 1500m, 1500m));
+        var dos = Facturacion((TipoComprobanteProveedor.Factura, 700m, 700m), (TipoComprobanteProveedor.Factura, 800m, 800m));
+
+        Assert.Null(RecorridoOrdenCompra.AvisoComparacion(null, 1000m, 1000m, verCosto: true));
+        Assert.Null(RecorridoOrdenCompra.AvisoComparacion(FacturacionOrdenCompra.Vacia, 1000m, 1000m, verCosto: true));
+        Assert.Null(RecorridoOrdenCompra.AvisoComparacion(factura, 1500m, 700m, verCosto: true));
+        // Coincide con lo recibido (una recepción en parte, facturada en parte).
+        Assert.Null(RecorridoOrdenCompra.AvisoComparacion(factura, 3000m, 1500m, verCosto: true));
+        Assert.Equal("La factura suma $ 1.500,00 y la orden $ 1.000,00. Revisá si corresponde a esta orden.",
+            RecorridoOrdenCompra.AvisoComparacion(factura, 1000m, 1000m, verCosto: true));
+        Assert.Equal("Los comprobantes suman $ 1.500,00 y la orden $ 1.000,00. Revisá si corresponde a esta orden.",
+            RecorridoOrdenCompra.AvisoComparacion(dos, 1000m, 1000m, verCosto: true));
+        var sinCosto = RecorridoOrdenCompra.AvisoComparacion(factura, 1000m, 1000m, verCosto: false);
+        Assert.Equal("La factura suma $ 1.500,00 y no coincide con el total de la orden. Revisá si corresponde a esta orden.", sinCosto);
+        Assert.DoesNotContain("1.000", sinCosto);
+    }
+
+    [Fact]
+    public void LoRecibidoSeValuaAlPrecioDeLaOrdenConSuDescuento()
+    {
+        var detalles = new List<OrdenCompraDetalleViewModel>
+        {
+            new() { Cantidad = 10, CantidadRecibida = 4, PrecioUnitario = 100m },
+            new() { Cantidad = 5, CantidadRecibida = 7, PrecioUnitario = 20m }
+        };
+
+        // (4 × 100 + 5 × 20) = 500 de 1100 de subtotal; total 990 (10 % de descuento): 450.
+        Assert.Equal(450m, OrdenCompraUiHelper.ImporteRecibido(detalles, subtotal: 1100m, total: 990m));
+        Assert.Equal(0m, OrdenCompraUiHelper.ImporteRecibido(detalles, subtotal: 0m, total: 0m));
+    }
+
+    // A-4: el costo se ve con productos.update O con ordenescompra.create; quien solo ve órdenes, no.
+    [Theory]
+    [InlineData(new[] { "ordenescompra.view" }, false)]
+    [InlineData(new[] { "ordenescompra.view", "ordenescompra.update", "ordenescompra.receive" }, false)]
+    [InlineData(new[] { "ordenescompra.view", "ordenescompra.create" }, true)]
+    [InlineData(new[] { "ordenescompra.view", "productos.update" }, true)]
+    public void ElCostoDeLaOrdenSeVeConProductosUpdateOCrearOrdenes(string[] permisos, bool ve)
+    {
+        var usuario = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+            permisos.Select(p => new System.Security.Claims.Claim("Permission", p)), authenticationType: "Prueba"));
+
+        Assert.Equal(ve, PermisosOrdenCompraUi.PuedeVerCosto(usuario));
+        Assert.Equal(ve, PermisosOrdenCompraUi.De(usuario).VerCosto);
     }
 
     [Fact]
@@ -208,7 +372,10 @@ public class OrdenCompraUiContractTests
         var fila = Leer("Views", "OrdenCompra", "_OrdenCompraFila.cshtml");
 
         Assert.Contains("OrdenCompraUiHelper.EstadoTexto(Model.Estado, totalRecibidas, totalUnidades)", ficha);
-        Assert.Contains("OrdenCompraUiHelper.SinFechaDeRecepcion(Model.Estado, totalRecibidas, totalUnidades)", ficha);
+        // OC-15: la fecha de recepción se muestra solo si la hay; lo recibido en parte lo dice el recorrido.
+        Assert.Contains("@if (Model.FechaRecepcion.HasValue)", ficha);
+        Assert.DoesNotContain("Todavía no se recibió", ficha);
+        Assert.Contains("<partial name=\"_OcFichaRecorrido\" model=\"recorridoVista\" />", ficha);
         Assert.Contains("OrdenCompraUiHelper.EstadoTexto(Model.Estado, Model.TotalRecibido, Model.TotalItems)", fila);
     }
 
@@ -280,6 +447,16 @@ public class OrdenCompraUiContractTests
         Assert.Contains("<div class=\"erp-listado__campo\">", index);
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(index, "type=\"submit\""));
         Assert.Contains("<span class=\"erp-listado__texto-largo\">Más filtros</span><span class=\"erp-listado__texto-corto\">Filtros</span>", index);
+        // OC-04: el proveedor se busca (Shared/_BuscadorProveedor), no se elige de un desplegable con todos; el nombre lo pone el servidor.
+        Assert.Contains("<partial name=\"_BuscadorProveedor\"", index);
+        Assert.Contains("new BuscadorProveedorVista(\"oc-filtro-proveedor\", \"ProveedorId\", filtro.ProveedorId, Model.ProveedorFiltroNombre, Requerido: false)", index);
+        Assert.DoesNotContain("Model.Proveedores", index);
+        Assert.DoesNotContain("<select id=\"oc-filtro-proveedor\"", index);
+        Assert.Contains("Proveedor: @(Model.ProveedorFiltroNombre ?? \"elegido\")", resultados);
+        // OC-01/OC-05: «Para facturar», con su cantidad, para quien ve Cuentas por pagar.
+        Assert.Contains("(VistaOrdenesCompra.ParaFacturar, \"Para facturar\")", resultados);
+        Assert.Contains("data-ayuda-ancla=\"compras-para-facturar\"", resultados);
+        Assert.Contains("var veFacturas = Model.Facturacion is not null;", resultados);
 
         // El conteo siempre a la vista, con un «×» por cada filtro que OrdenCompraService aplica.
         Assert.Contains("<p id=\"ordenes-conteo\" class=\"erp-listado__aplicados erp-listado__conteo\" role=\"status\">", resultados);
@@ -360,7 +537,8 @@ public class OrdenCompraUiContractTests
             .Ofrece(AccionOrdenCompra.RegistrarFactura));
     }
 
-    // P-32: con «Cancelar orden» y «Eliminar» juntos (un borrador), cada uno dice en qué se diferencia; si no, nada.
+    // P-32: con «Cancelar la orden» y «Eliminar» juntos (un borrador), cada uno dice en qué se diferencia; si no, nada. En la ficha,
+    // «Cancelar la orden» está a la vista (D6 A) y la diferencia la dice Eliminar, en «Más».
     [Fact]
     public void CancelarYEliminarJuntosDicenEnQueSeDiferencian()
     {
@@ -374,12 +552,13 @@ public class OrdenCompraUiContractTests
         Assert.Null(enviada.Diferencia(AccionOrdenCompra.Cancelar));
         Assert.Null(borradorSinEditar.Diferencia(AccionOrdenCompra.Eliminar));
 
+        var fila = Leer("Views", "OrdenCompra", "_OrdenCompraFila.cshtml");
+        Assert.Contains("Cancelar la orden <span class=\"oc-menu__nota\">@notaCancelar</span>", fila);
         foreach (var vista in new[] { "_OrdenCompraFila.cshtml", "Details_tw.cshtml" })
-        {
-            var html = Leer("Views", "OrdenCompra", vista);
-            Assert.Contains("Cancelar orden <span class=\"oc-menu__nota\">@notaCancelar</span>", html);
-            Assert.Contains("Eliminar <span class=\"oc-menu__nota\">@notaEliminar</span>", html);
-        }
+            Assert.Contains("Eliminar <span class=\"oc-menu__nota\">@notaEliminar</span>", Leer("Views", "OrdenCompra", vista));
+        var ficha = Leer("Views", "OrdenCompra", "Details_tw.cshtml");
+        Assert.Contains("id=\"form-cancelar-orden\"", ficha);
+        Assert.Contains("data-ayuda-ancla=\"compras-cancelar-ficha\"", ficha);
         Assert.Contains(".oc-menu__nota:empty", Leer("wwwroot", "css", "ordencompra-module.css"));
     }
 
@@ -423,6 +602,12 @@ public class OrdenCompraUiContractTests
     }
 
     private static readonly PermisosOrdenCompraUi Todos = new(Actualizar: true, Recepcionar: true, Cancelar: true, RegistrarFactura: true);
+
+    private static readonly PermisosOrdenCompraUi TodosConPago = Todos with { VerFacturas = true, Pagar = true, VerCosto = true };
+
+    private static FacturacionOrdenCompra Facturacion(params (TipoComprobanteProveedor Tipo, decimal Total, decimal Saldo)[] comprobantes) =>
+        new(comprobantes.Select((c, i) => new ComprobanteDeOrdenCompra(i + 1, 1, 1, c.Tipo, $"0001-{i + 1:D8}", new DateTime(2026, 12, 1).AddDays(i),
+            c.Total, c.Saldo, c.Saldo == 0m ? EstadoComprobanteProveedor.Pagado : EstadoComprobanteProveedor.Pendiente)));
 
     private static string Leer(params string[] segmentos)
     {

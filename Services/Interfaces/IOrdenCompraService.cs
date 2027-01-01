@@ -27,5 +27,11 @@ namespace TheBuryProject.Services.Interfaces
         Task<decimal> CalcularTotalOrdenAsync(int ordenId);
 
         Task<OrdenCompra> RecepcionarAsync(int ordenId, byte[] rowVersion, List<RecepcionDetalleViewModel> detallesRecepcion);
+
+        /// <summary>
+        /// Solo lectura: los comprobantes vigentes de Cuentas por pagar (ni anulados ni borrados) vinculados a las órdenes
+        /// <paramref name="ordenIds"/>, con su saldo. La ficha y el listado de la orden los muestran (S-05); quién los ve lo decide la pantalla.
+        /// </summary>
+        Task<IReadOnlyList<ComprobanteDeOrdenCompra>> ObtenerComprobantesAsync(IReadOnlyCollection<int> ordenIds);
     }
 }

@@ -899,7 +899,8 @@ public partial class OrdenCompraServiceTests : IDisposable
         Assert.Equal(7, segunda.Items.Count);
         Assert.Equal(2, fueraDeRango.Pagina);
         Assert.Equal("OC-PAG-000", primera.Items[0].Numero); // la más nueva primero
-        Assert.Equal(new ConteosOrdenesCompra(32, 26, 3, 1, 2), primera.Conteos);
+        // La recibida no tiene comprobante: cuenta «Para facturar» (OC-01).
+        Assert.Equal(new ConteosOrdenesCompra(32, 26, 3, 1, 2, ParaFacturar: 1), primera.Conteos);
         Assert.Equal(primera.Conteos, esperando.Conteos);
         Assert.Equal(30 * 100m, primera.TotalSinCanceladas);
         Assert.Equal(3, esperando.Total);

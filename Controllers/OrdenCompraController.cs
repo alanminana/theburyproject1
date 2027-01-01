@@ -54,36 +54,47 @@ namespace TheBuryProject.Controllers
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionVer)]
         public async Task<IActionResult> Index(OrdenCompraFilterViewModel filter, bool parcial = false)
         {
-            var proveedores = await _proveedorService.GetAllAsync();
-            // Solo la pestaña de la ficha (FichaProveedor) pone al proveedor como contexto: el filtro «Proveedor» del listado general
-            // conserva la barra del módulo, el selector y su «×» (descubrimiento, parte 1, §8.1).
-            var proveedorEnContexto = filter.FichaProveedor && filter.ProveedorId is { } proveedorId
-                ? proveedores.FirstOrDefault(p => p.Id == proveedorId)?.RazonSocial
+            // El proveedor del filtro se elige con su buscador (Shared/_BuscadorProveedor, OC-04): solo hace falta su nombre, para el
+            // buscador y para el «×» del conteo. Solo la pestaña de la ficha (FichaProveedor) lo pone como contexto: el filtro
+            // «Proveedor» del listado general conserva la barra del módulo, el buscador y su «×» (descubrimiento, parte 1, §8.1).
+            var proveedorNombre = filter.ProveedorId is { } proveedorId
+                ? (await _proveedorService.GetByIdAsync(proveedorId))?.RazonSocial
                 : null;
+            var proveedorEnContexto = filter.FichaProveedor ? proveedorNombre : null;
             var marcas = (await _marcaService.GetAllAsync()).OrderBy(m => m.Nombre)
                 .Select(m => new { m.Id, Nombre = m.Activo ? m.Nombre : m.Nombre + " (inactiva)" });
 
-            OrdenCompraListadoViewModel Modelo(OrdenesCompraPagina? resultado) => new()
+            // «Para facturar» y lo que cada orden tiene en Cuentas por pagar, solo para quien lo ve (S-05).
+            var permisos = PermisosOrdenCompraUi.De(User);
+            if (filter.Vista == VistaOrdenesCompra.ParaFacturar && !permisos.VerFacturas)
+                filter.Vista = VistaOrdenesCompra.Todas;
+
+            async Task<OrdenCompraListadoViewModel> ModeloAsync(OrdenesCompraPagina? resultado)
             {
-                Filtro = filter,
-                Pagina = new PaginatedResult<OrdenCompraViewModel>
+                var items = resultado is null ? [] : _mapper.Map<List<OrdenCompraViewModel>>(resultado.Items);
+                return new()
                 {
-                    Items = resultado is null ? [] : _mapper.Map<List<OrdenCompraViewModel>>(resultado.Items),
-                    TotalRecords = resultado?.Total ?? 0,
-                    PageNumber = resultado?.Pagina ?? 1,
-                    PageSize = resultado?.TamanoPagina ?? OrdenCompraService.TamanoPaginaListado
-                },
-                Conteos = resultado?.Conteos ?? new ConteosOrdenesCompra(0, 0, 0, 0, 0),
-                TotalSinCanceladas = resultado?.TotalSinCanceladas ?? 0m,
-                ProveedorEnContexto = proveedorEnContexto,
-                Proveedores = new SelectList(proveedores.OrderBy(p => p.RazonSocial), "Id", "RazonSocial", filter.ProveedorId),
-                Marcas = new SelectList(marcas, "Id", "Nombre", filter.MarcaId)
-            };
+                    Filtro = filter,
+                    Pagina = new PaginatedResult<OrdenCompraViewModel>
+                    {
+                        Items = items,
+                        TotalRecords = resultado?.Total ?? 0,
+                        PageNumber = resultado?.Pagina ?? 1,
+                        PageSize = resultado?.TamanoPagina ?? OrdenCompraService.TamanoPaginaListado
+                    },
+                    Conteos = resultado?.Conteos ?? new ConteosOrdenesCompra(0, 0, 0, 0, 0),
+                    TotalSinCanceladas = resultado?.TotalSinCanceladas ?? 0m,
+                    ProveedorEnContexto = proveedorEnContexto,
+                    ProveedorFiltroNombre = proveedorNombre,
+                    Marcas = new SelectList(marcas, "Id", "Nombre", filter.MarcaId),
+                    Facturacion = permisos.VerFacturas ? await FacturacionDeAsync(items.Select(o => o.Id).ToList()) : null
+                };
+            }
 
             OrdenCompraListadoViewModel modelo;
             try
             {
-                modelo = Modelo(await _ordenCompraService.SearchAsync(filter));
+                modelo = await ModeloAsync(await _ordenCompraService.SearchAsync(filter));
             }
             catch (Exception ex)
             {
@@ -91,7 +102,7 @@ namespace TheBuryProject.Controllers
                 // La búsqueda en vivo, ante un error, recarga la pantalla entera: ahí se muestra el aviso.
                 if (parcial) return StatusCode(StatusCodes.Status500InternalServerError);
                 TempData["Error"] = "No se pudieron cargar las órdenes de compra. Probá de nuevo en un momento.";
-                modelo = Modelo(null);
+                modelo = await ModeloAsync(null);
             }
 
             return parcial ? PartialView("_OrdenesResultados", modelo) : View("Index_tw", modelo);
@@ -113,6 +124,12 @@ namespace TheBuryProject.Controllers
 
                 var viewModel = _mapper.Map<OrdenCompraViewModel>(orden);
                 PrepararVuelta(returnUrl, id, viewModel.ProveedorNombre);
+                // S-05: el recorrido muestra la factura y lo que se debe solo a quien ve Cuentas por pagar.
+                if (PermisosOrdenCompraUi.De(User).VerFacturas)
+                    ViewData["Facturacion"] = (await FacturacionDeAsync([id])).GetValueOrDefault(id, FacturacionOrdenCompra.Vacia);
+                // OC-19: la orden impresa lleva el CUIT y la dirección del proveedor.
+                if (orden.Proveedor is { } proveedor)
+                    ViewData["ProveedorImpresion"] = DatosDelProveedorParaImprimir(proveedor);
                 return View("Details_tw", viewModel);
             }
             catch (Exception ex)
@@ -497,11 +514,10 @@ namespace TheBuryProject.Controllers
                     return RedirectToAction(nameof(Index));
                 }
 
-                // Solo se puede recepcionar si está confirmada o en tránsito
-                if (orden.Estado != EstadoOrdenCompra.Confirmada &&
-                    orden.Estado != EstadoOrdenCompra.EnTransito)
+                // A-2: se recibe desde Enviada, Confirmada o En tránsito (el mismo circuito que RecepcionarAsync).
+                if (!OrdenCompraTransiciones.EsValida(orden.Estado, EstadoOrdenCompra.Recibida))
                 {
-                    TempData["Error"] = "Solo se pueden recepcionar órdenes confirmadas o en tránsito";
+                    TempData["Error"] = OrdenCompraService.NoSeRecibe;
                     return RedirectToAction(nameof(Details), new { id });
                 }
 
@@ -549,12 +565,18 @@ namespace TheBuryProject.Controllers
 
                 var orden = await _ordenCompraService.RecepcionarAsync(id, rowVersion, detalles);
 
+                // El aviso dice qué entró al stock: las unidades que se recibieron ahora (las que aceptó el servicio, que rechaza todo si
+                // una línea no se puede recibir).
+                var unidades = detalles.Where(d => d.CantidadARecepcionar > 0).Sum(d => d.CantidadARecepcionar);
+                var entraron = unidades == 1 ? "entró 1 unidad al stock" : $"entraron {unidades} unidades al stock";
                 TempData["Success"] = orden switch
                 {
-                    null => "Recibiste la mercadería.",
-                    { Estado: EstadoOrdenCompra.Recibida } => $"Recibiste la mercadería de la orden {orden.Numero}: ya llegó todo.",
-                    _ => $"Recibiste mercadería de la orden {orden.Numero}. Falta recibir el resto."
+                    null => $"Recibiste la mercadería: {entraron}.",
+                    { Estado: EstadoOrdenCompra.Recibida } => $"Recibiste la mercadería de la orden {orden.Numero}: {entraron} y ya llegó todo.",
+                    _ => $"Recibiste mercadería de la orden {orden.Numero}: {entraron}. Falta recibir el resto."
                 };
+                // La ficha ofrece «¿Ya tenés la factura? Cargala» si la orden todavía no tiene y el usuario la puede cargar.
+                TempData["OfrecerFactura"] = true;
                 return Volver();
             }
             catch (InvalidOperationException ex)
@@ -587,6 +609,28 @@ namespace TheBuryProject.Controllers
             if (segura is not null && ordenId is { } id && OrdenCompraUiHelper.EsDeLaOrden(segura, id))
                 segura = null;
             ViewData["Vuelta"] = Url.Vuelta(segura, OrdenCompraUiHelper.TextoVuelta(segura, proveedorNombre));
+        }
+
+        /// <summary>Lo que cada orden tiene en Cuentas por pagar (sus comprobantes vigentes), por id; las que no tienen, vacías.</summary>
+        private async Task<IReadOnlyDictionary<int, FacturacionOrdenCompra>> FacturacionDeAsync(IReadOnlyCollection<int> ordenIds)
+        {
+            var comprobantes = await _ordenCompraService.ObtenerComprobantesAsync(ordenIds);
+            var porOrden = comprobantes.GroupBy(c => c.OrdenCompraId).ToDictionary(g => g.Key, g => g.ToList());
+            return ordenIds.Distinct().ToDictionary(
+                id => id,
+                id => porOrden.TryGetValue(id, out var propios) ? new FacturacionOrdenCompra(propios) : FacturacionOrdenCompra.Vacia);
+        }
+
+        /// <summary>El CUIT y la dirección del proveedor, como los muestra su ficha (OC-19: van en la orden impresa).</summary>
+        private static ProveedorImpresionOrden DatosDelProveedorParaImprimir(Proveedor proveedor)
+        {
+            // Con el CUIT provisional de la importación, «pendiente» (como en la ficha del proveedor).
+            var cuit = string.IsNullOrWhiteSpace(proveedor.Cuit) ? null : ValoresProvisionales.CuitParaMostrar(proveedor.Cuit);
+            var partes = new[] { proveedor.Direccion, proveedor.Ciudad, proveedor.Provincia, proveedor.CodigoPostal }
+                .Where(p => !string.IsNullOrWhiteSpace(p))
+                .Select(p => p!.Trim());
+            var direccion = string.Join(", ", partes);
+            return new ProveedorImpresionOrden(cuit, string.IsNullOrEmpty(direccion) ? null : direccion);
         }
 
         /// <summary>

@@ -1,0 +1,65 @@
+@model OcFichaRecorridoVista
+@* El recorrido de la compra en la ficha de la orden (S-05, OC-15): Pedida, Mercadería, Factura y Pago. Una lista ordenada con el paso
+   actual en aria-current="step"; cada paso dice su estado con palabras («Hecho», «Ahora», «Falta»), no solo con color. La factura y el
+   pago los ve quien ve Cuentas por pagar (cuentasporpagar.view); si no, «Lo carga Administración», sin importes ni acción. Lo arma
+   RecorridoOrdenCompra (ViewModels/OrdenCompraFacturacion.cs). role="list": Safari quita la semántica de lista con list-style: none. *@
+@{
+    var recorrido = Model.Recorrido;
+    var facturacion = Model.Facturacion;
+}
+<ol class="oc-recorrido" role="list" aria-label="Recorrido de la orden @Model.Numero" data-ayuda-ancla="compras-recorrido">
+    @foreach (var paso in recorrido.Pasos)
+    {
+        var actual = recorrido.Actual == paso.Numero;
+        <li class="oc-recorrido__paso oc-recorrido__paso--@paso.Estado.ToString().ToLowerInvariant()" aria-current="@(actual ? "step" : null)">
+            <span class="oc-recorrido__marca" aria-hidden="true">
+                @if (paso.Estado == EstadoPasoOrdenCompra.Hecho)
+                {
+                    <span class="material-symbols-outlined">check</span>
+                }
+                else
+                {
+                    @paso.Numero
+                }
+            </span>
+            <div class="oc-recorrido__cuerpo">
+                <p class="oc-recorrido__titulo">
+                    <span class="sr-only">Paso @paso.Numero: </span>@paso.Titulo
+                    @if (paso.EstadoTexto is { } estado)
+                    {
+                        <span class="oc-recorrido__estado">@estado</span>
+                    }
+                </p>
+                <p class="oc-recorrido__detalle">@paso.Detalle</p>
+
+                @if (paso.Numero == 3 && facturacion is { TieneComprobante: true })
+                {
+                    <ul class="oc-recorrido__comprobantes" role="list">
+                        @foreach (var c in facturacion.Comprobantes)
+                        {
+                            var tipo = CuentaPorPagarUiHelper.NombreTipo(c.Tipo);
+                            <li>
+                                <span class="oc-recorrido__comprobante">@tipo @c.Numero</span>
+                                <span>@RecorridoOrdenCompra.Pesos(c.ImporteTotal) · @CuentaPorPagarUiHelper.NombreEstado(c.Estado, c.Tipo)</span>
+                                <a class="erp-enlace" asp-controller="CuentaPorPagar" asp-action="Detalle" asp-route-id="@c.Id" asp-route-returnUrl="@Model.Aqui"
+                                   aria-label="Ver la @tipo.ToLowerInvariant() @c.Numero">Ver</a>
+                            </li>
+                        }
+                    </ul>
+                }
+                @if (paso.Numero == 3 && Model.CargarFactura)
+                {
+                    <a class="erp-enlace oc-recorrido__accion" data-ayuda-ancla="compras-cargar-factura" asp-controller="CuentaPorPagar" asp-action="Crear"
+                       asp-route-ordenCompraId="@Model.OrdenId" asp-route-returnUrl="@Model.Aqui">
+                        @(facturacion is { TieneComprobante: true } ? "Cargar otro comprobante" : "Cargar la factura")
+                    </a>
+                }
+                @if (paso.Numero == 4 && Model.Pagar && facturacion?.APagar is { } aPagar)
+                {
+                    <a class="erp-enlace oc-recorrido__accion" asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@aPagar.ProveedorId"
+                       asp-route-comprobanteId="@aPagar.Id" asp-route-returnUrl="@Model.Aqui">Pagar</a>
+                }
+            </div>
+        </li>
+    }
+</ol>

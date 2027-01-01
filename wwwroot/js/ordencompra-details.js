@@ -2,7 +2,8 @@
  * ordencompra-details.js - ficha de una orden de compra
  *
  * - Auto-dismiss del aviso de éxito; el error (#toast-error) queda a la vista
- * - Confirmación de los cambios de estado (la acción principal, «Marcar en tránsito» y «Cancelar orden») con el diálogo compartido
+ * - Confirmación de los cambios de estado (la acción principal, «Marcar como confirmada» y «Marcar en tránsito» de «Más», y
+ *   «Cancelar la orden», a la vista) con el diálogo compartido
  * - Imprimir (la hoja A4 la arma ordencompra-module.css con @media print)
  * - Recepción: «Recibir mercadería» abre la columna «Recibo ahora» y su barra; resumen en vivo y confirmación. Lo que no se
  *   puede recibir no se corrige solo: se avisa junto al campo y la confirmación espera (P-15). Esc sale de la recepción.
