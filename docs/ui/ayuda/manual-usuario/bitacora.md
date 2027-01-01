@@ -2,7 +2,7 @@
 
 Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [`cobertura.md`](cobertura.md). Problemas de la interfaz: [`usabilidad.md`](usabilidad.md). Plan: `propuesta.md`.
 
-**Última actualización:** 2026-12-31.
+**Última actualización:** 2027-01-01.
 
 ## Checklist del requerimiento
 
@@ -406,3 +406,17 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
   - `proveedores-reactivar?estado=inactivos`;
   - `proveedores-anular-anticipo?searchTerm=Demo Sur`, porque los primeros proveedores por nombre no tienen un anticipo sin aplicar.
 - **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests` y `AyudaManualHttpTests` (en el .NET focalizado de la tanda); `ayuda:lista -- --check` al día.
+
+## 2027-01-01 — Configuración: el vendedor sale de Datos de la empresa, el crédito personal con planes no se elimina y el recálculo es todo o nada
+
+- **Qué cambió en las pantallas** (reevaluación integral de Configuración, PR-3):
+  - en la plantilla del contrato, los datos del vendedor son de solo lectura y salen de «Datos de la empresa»;
+  - el crédito personal no se elimina mientras tenga planes activos;
+  - «Aplicar» del Recálculo de puntajes no guarda ninguno si algo falla;
+  - los rechazos por configuración faltante ofrecen «Configurar…» a quien puede arreglarlo.
+- **Guías:** «Cambiar la plantilla del contrato» y «Medios de pago» (aviso de «Eliminar»), y «Recalcular los puntajes».
+- **Recorridos:**
+  - `configuracion-contrato-plantilla` y `configuracion-contrato-credito`: el paso del vendedor pasa de completar a mirar;
+  - `configuracion-eliminar-medio` y `configuracion-recalcular-puntajes`: el texto del último paso.
+- **Resultado del runner.** Los 4, a 1366 y a 390, contra :5390 (`cd1258e1`): los 4 llegan al final.
+- **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests` y `AyudaManualHttpTests`; `ayuda:lista -- --check` al día.
