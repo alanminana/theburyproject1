@@ -829,22 +829,53 @@ namespace TheBuryProject.Services
                 .Select(c => new { c.ProveedorId, Proveedor = c.Proveedor.RazonSocial, c.FechaVencimiento, c.SaldoPendiente })
                 .ToListAsync();
 
-            var resultado = new AntiguedadDeuda { FechaCorte = inicioHoy };
-            foreach (var grupo in filas.GroupBy(f => new { f.ProveedorId, f.Proveedor }).OrderBy(g => g.Key.Proveedor))
+            var lineas = new Dictionary<int, AntiguedadDeudaProveedor>();
+            AntiguedadDeudaProveedor LineaDe(int id, string nombre) =>
+                lineas.TryGetValue(id, out var l) ? l : lineas[id] = new AntiguedadDeudaProveedor { ProveedorId = id, ProveedorNombre = nombre };
+
+            foreach (var f in filas)
             {
-                var linea = new AntiguedadDeudaProveedor { ProveedorId = grupo.Key.ProveedorId, ProveedorNombre = grupo.Key.Proveedor };
-                foreach (var f in grupo)
+                var linea = LineaDe(f.ProveedorId, f.Proveedor);
+                switch (CubetaAntiguedad(DiasDeAtraso(f.FechaVencimiento, inicioHoy)))
                 {
-                    switch (CubetaAntiguedad(DiasDeAtraso(f.FechaVencimiento, inicioHoy)))
-                    {
-                        case 0: linea.PorVencer += f.SaldoPendiente; break;
-                        case 1: linea.Vencido1a30 += f.SaldoPendiente; break;
-                        case 2: linea.Vencido31a60 += f.SaldoPendiente; break;
-                        default: linea.VencidoMas60 += f.SaldoPendiente; break;
-                    }
+                    case 0: linea.PorVencer += f.SaldoPendiente; break;
+                    case 1: linea.Vencido1a30 += f.SaldoPendiente; break;
+                    case 2: linea.Vencido31a60 += f.SaldoPendiente; break;
+                    default: linea.VencidoMas60 += f.SaldoPendiente; break;
                 }
-                resultado.Proveedores.Add(linea);
             }
+
+            // Lo que está a favor sin aplicar (notas de crédito y anticipos vigentes, lo mismo que resta «Le debés») va en su propia
+            // columna: no se descuenta de los tramos. Un proveedor que solo tiene saldo a favor también figura.
+            var notas = _context.ComprobantesProveedor.AsNoTracking()
+                .Where(c => c.Tipo == TipoComprobanteProveedor.NotaCredito && c.Estado != EstadoComprobanteProveedor.Anulado);
+            var anticipos = _context.AnticiposProveedor.AsNoTracking().Where(a => !a.Anulado);
+            if (proveedorId.HasValue)
+            {
+                notas = notas.Where(c => c.ProveedorId == proveedorId.Value);
+                anticipos = anticipos.Where(a => a.ProveedorId == proveedorId.Value);
+            }
+            var filasNotas = await notas
+                .Select(c => new { c.ProveedorId, Proveedor = c.Proveedor.RazonSocial, c.SaldoPendiente })
+                .ToListAsync(); // se suma en memoria: SQLite no suma decimales
+            var vigentes = await anticipos
+                .Select(a => new { a.Id, a.ProveedorId, Proveedor = a.Proveedor.RazonSocial, a.Monto })
+                .ToListAsync();
+            var aplicado = vigentes.Count == 0
+                ? new Dictionary<int, decimal>()
+                : await CalcularSaldosAnticiposAsync(vigentes.Select(a => a.Id).ToList());
+
+            foreach (var n in filasNotas.Where(n => n.SaldoPendiente > 0m))
+                LineaDe(n.ProveedorId, n.Proveedor).AFavorSinAplicar += n.SaldoPendiente;
+            foreach (var a in vigentes)
+            {
+                var saldo = a.Monto - aplicado.GetValueOrDefault(a.Id);
+                if (saldo > 0m)
+                    LineaDe(a.ProveedorId, a.Proveedor).AFavorSinAplicar += saldo;
+            }
+
+            var resultado = new AntiguedadDeuda { FechaCorte = inicioHoy };
+            resultado.Proveedores.AddRange(lineas.Values.OrderBy(l => l.ProveedorNombre));
             return resultado;
         }
 

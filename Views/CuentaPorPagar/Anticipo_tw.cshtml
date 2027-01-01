@@ -1,10 +1,13 @@
 @model TheBuryProject.Services.Models.AnticipoProveedorItem
 @* C07 Anticipo a proveedor: cuánto se adelantó, cuánto queda a favor y a qué facturas se aplicó. Una sola acción principal
-   (aplicarlo); las anulaciones usan la pieza común _CxpAnular (H-22) y piden motivo. *@
+   (aplicarlo); las anulaciones usan la pieza común _CxpAnular (H-22) y piden motivo. Si se llegó con una vuelta (returnUrl local,
+   S-11), «‹ Volver a …» lleva ahí; «Aplicar a facturas» lleva la vuelta a este anticipo. *@
 @{
     ViewData["Title"] = "Anticipo del " + CuentaPorPagarUiHelper.Fecha(Model.Fecha);
     var puedePagar = User.TienePermiso("cuentasporpagar", "pay");
     var puedeAnular = User.TienePermiso("cuentasporpagar", "cancel");
+    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
+    var aca = Context.Request.DireccionActual();
 }
 
 <div class="erp-legible grid gap-4">
@@ -22,13 +25,17 @@
                 <span class="@(Model.Anulado ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(Model.Anulado ? "Anulado" : "Vigente")</span>
             </div>
             <div class="erp-encabezado__acciones">
+                @if (vuelta is not null)
+                {
+                    <partial name="_VolverAlLugar" model="vuelta" />
+                }
                 <a asp-action="EstadoCuenta" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-secondary">
                     <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
                     Cuenta corriente
                 </a>
                 @if (puedePagar && !Model.Anulado && Model.SaldoSinAplicar > 0m)
                 {
-                    <a asp-action="AplicarAnticipo" asp-route-id="@Model.Id" class="btn-erp-primary" data-ayuda-ancla="proveedores-anticipo-aplicar">
+                    <a asp-action="AplicarAnticipo" asp-route-id="@Model.Id" asp-route-returnUrl="@aca" class="btn-erp-primary" data-ayuda-ancla="proveedores-anticipo-aplicar">
                         <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
                         Aplicar a facturas
                     </a>

@@ -1,7 +1,8 @@
 @model TheBuryProject.ViewModels.TesoreriaIndexViewModel
 @using TheBuryProject.Models.Enums
 @* T01 Tesorería: cuánto salió de cada origen de fondos en el período y el catálogo de orígenes. Una sola acción principal
-   («Nuevo origen de fondos», con tesoreria.configure). El período se elige con «Este mes», «Mes pasado» u «Otro período». *@
+   («Nuevo origen de fondos», con tesoreria.configure). El período se elige con «Este mes», «Mes pasado» u «Otro período».
+   «Nuevo», «Editar» y «Eliminar» llevan la vuelta a este lugar con su período (returnUrl, S-11). *@
 @{
     ViewData["Title"] = "Tesorería";
     var r = Model.Resumen;
@@ -21,6 +22,7 @@
     var otroPeriodo = !esEsteMes && !esMesPasado;
     string Periodo(DateTime desde, DateTime hasta) =>
         Url.Action("Index", "Tesoreria", new { desde = desde.ToString("yyyy-MM-dd"), hasta = hasta.ToString("yyyy-MM-dd") })!;
+    var aca = Context.Request.DireccionActual();
 }
 
 <div class="erp-legible grid gap-4">
@@ -109,7 +111,7 @@
             @if (Model.PuedeConfigurar)
             {
                 <div class="erp-encabezado__acciones">
-                    <a asp-action="Crear" class="btn-erp-primary" data-ayuda-ancla="tesoreria-nuevo">
+                    <a asp-action="Crear" asp-route-returnUrl="@aca" class="btn-erp-primary" data-ayuda-ancla="tesoreria-nuevo">
                         <span class="material-symbols-outlined" aria-hidden="true">add_circle</span>
                         Nuevo origen de fondos
                     </a>
@@ -156,7 +158,7 @@
                                 @if (Model.PuedeConfigurar)
                                 {
                                     <td class="erp-listado__acciones">
-                                        <a asp-action="Editar" asp-route-id="@o.Id" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="tesoreria-editar" aria-label="Editar el origen @o.Nombre">Editar</a>
+                                        <a asp-action="Editar" asp-route-id="@o.Id" asp-route-returnUrl="@aca" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="tesoreria-editar" aria-label="Editar el origen @o.Nombre">Editar</a>
                                         @if (o.Movimientos == 0)
                                         {
                                             @* Baja lógica de un origen sin movimientos (TesoreriaService.EliminarOrigenAsync): confirma con el diálogo compartido. *@
@@ -164,6 +166,7 @@
                                                   data-confirm="Se elimina el origen @o.Nombre: deja de aparecer en Tesorería y de ofrecerse para pagos y anticipos a proveedores."
                                                   data-confirm-title="Eliminar origen de fondos"
                                                   data-confirm-label="Eliminar">
+                                                <input type="hidden" name="returnUrl" value="@aca" />
                                                 <button type="submit" class="btn-erp-danger btn-erp-sm" data-ayuda-ancla="tesoreria-eliminar" aria-label="Eliminar el origen @o.Nombre">Eliminar</button>
                                             </form>
                                         }

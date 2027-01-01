@@ -13,6 +13,11 @@ namespace TheBuryProject.ViewModels
         public List<ProveedorOpcion> Proveedores { get; set; } = new();
         public bool PuedeRegistrarComprobantes { get; set; }
         public bool PuedeRegistrarPagos { get; set; }
+        /// <summary>
+        /// «Le debés» (S-02): con todos los proveedores o con el del filtro. No depende de la búsqueda ni del estado elegido; null en
+        /// la respuesta parcial de la búsqueda en vivo, que no lo muestra.
+        /// </summary>
+        public DeudaConProveedor? Deuda { get; set; }
     }
 
     public class ComprobanteProveedorFormViewModel
@@ -34,6 +39,8 @@ namespace TheBuryProject.ViewModels
         public List<OrigenFondosItem> Origenes { get; set; } = new();
         /// <summary>B-1: pago o anticipo a este proveedor registrado hace poco; null si no hay.</summary>
         public AvisoOperacionRecienteViewModel? Reciente { get; set; }
+        /// <summary>«Le debés» con el proveedor elegido (S-02); null mientras no hay proveedor.</summary>
+        public DeudaConProveedor? Deuda { get; set; }
     }
 
     public class AnticipoFormViewModel
@@ -95,6 +102,8 @@ namespace TheBuryProject.ViewModels
         public List<AnticipoProveedorItem> Anticipos { get; set; } = new();
         public bool PuedeRegistrarComprobantes { get; set; }
         public bool PuedeRegistrarPagos { get; set; }
+        /// <summary>«Le debés» con el proveedor (S-02): la misma cifra que el saldo neto de la cuenta corriente.</summary>
+        public DeudaConProveedor Deuda { get; set; } = new();
     }
 
     public class AntiguedadDeudaViewModel
@@ -102,6 +111,8 @@ namespace TheBuryProject.ViewModels
         public AntiguedadDeuda Antiguedad { get; set; } = new();
         public List<ProveedorOpcion> Proveedores { get; set; } = new();
         public int? ProveedorId { get; set; }
+        /// <summary>«Le debés» (S-02): con todos los proveedores o con el del filtro.</summary>
+        public DeudaConProveedor Deuda { get; set; } = new();
     }
 
     /// <summary>

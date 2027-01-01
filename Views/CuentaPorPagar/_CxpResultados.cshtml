@@ -2,13 +2,15 @@
 @using Microsoft.AspNetCore.WebUtilities
 @using TheBuryProject.Models.Enums
 @* Filtros rápidos, conteo, tabla y páginas del listado de cuentas por pagar. Se dibuja con la pantalla y se vuelve a pedir sola al
-   buscar (?parcial=true, erp-listado.js). La región trae el saldo y la cantidad de la búsqueda (data-cxp-*): los copia al resumen
-   cuenta-por-pagar-listado.js. A 640 px o menos, o si la tabla no entra en su lugar, cada fila es una tarjeta (erp-listado.css).
-   Toda la fila abre el comprobante; «Pagar» lleva al pago con ese comprobante ya elegido. *@
+   buscar (?parcial=true, erp-listado.js). La región trae la cantidad de la búsqueda (data-cxp-cantidad): la copia al resumen
+   cuenta-por-pagar-listado.js. «Le debés» no está acá: no depende de la búsqueda (S-02). A 640 px o menos, o si la tabla no entra
+   en su lugar, cada fila es una tarjeta (erp-listado.css). Toda la fila abre el comprobante; «Pagar» lleva al pago con ese
+   comprobante ya elegido y la vuelta a este mismo lugar (S-11: returnUrl, sin «parcial»). *@
 @{
     var f = Model.Filtro;
     var l = Model.Listado;
     var proveedor = f.ProveedorId.HasValue ? Model.Proveedores.FirstOrDefault(p => p.Id == f.ProveedorId.Value) : null;
+    var aca = Context.Request.DireccionActual();
 
     // Los enlaces conservan los filtros; cambiar o quitar uno vuelve a la primera página.
     var consulta = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
@@ -42,29 +44,25 @@
         ("Sin pagar", EstadoComprobanteProveedor.Pendiente, false, false),
         ("Pago parcial", EstadoComprobanteProveedor.ParcialmentePagado, false, false),
         ("Vencidos", null, true, false),
-        ("Pagados", EstadoComprobanteProveedor.Pagado, false, false)
+        ("Pagadas", EstadoComprobanteProveedor.Pagado, false, false)
     };
 
     // El estado elegido en «Más filtros», con los mismos nombres que su lista (o los de la nota de crédito, si es el tipo elegido).
+    // «Pagada o aplicada»: sin tipo elegido, el estado «Pagado» trae también las notas de crédito aplicadas (P-33).
     string TextoEstado(EstadoComprobanteProveedor estado) => f.Tipo == TipoComprobanteProveedor.NotaCredito
         ? CuentaPorPagarUiHelper.NombreEstado(estado, TipoComprobanteProveedor.NotaCredito)
-        : estado switch
-        {
-            EstadoComprobanteProveedor.Pendiente => "Sin pagar",
-            EstadoComprobanteProveedor.ParcialmentePagado => "Pago parcial",
-            EstadoComprobanteProveedor.Pagado => "Pagado o aplicada",
-            _ => "Anulado"
-        };
+        : estado == EstadoComprobanteProveedor.Pagado
+            ? "Pagada o aplicada"
+            : CuentaPorPagarUiHelper.NombreEstado(estado, TipoComprobanteProveedor.Factura);
 
-    // Lo mismo que Index_tw llama «filtroActivo»: el saldo del resumen es el de los comprobantes que cumplen los filtros.
+    // ¿Hay algún filtro? Decide el texto del listado vacío.
     var filtrado = !string.IsNullOrWhiteSpace(f.Busqueda) || f.ProveedorId.HasValue || f.Tipo.HasValue || f.Estado.HasValue
                    || f.SoloPorPagar || f.SoloVencidos || f.VencimientoDesde.HasValue || f.VencimientoHasta.HasValue;
     var primero = l.Total == 0 ? 0 : ((l.Pagina - 1) * l.TamanoPagina) + 1;
     var ultimo = Math.Min(l.Pagina * l.TamanoPagina, l.Total);
 }
 
-<div id="cxp-resultados" data-cxp-saldo="@CuentaPorPagarUiHelper.Moneda(l.SaldoDeuda)" data-cxp-cantidad="@l.Total"
-     data-cxp-filtrado="@(filtrado ? "true" : "false")">
+<div id="cxp-resultados" data-cxp-cantidad="@l.Total">
     <div class="erp-listado__barra erp-listado__barra--filtros">
         <nav class="erp-filtros-rapidos" aria-label="Filtros rápidos">
             @foreach (var r in rapidos)
@@ -254,7 +252,7 @@
                                 @if (pagable)
                                 {
                                     <a data-ayuda-ancla="proveedores-pagar" asp-action="Pagar" asp-route-proveedorId="@c.ProveedorId" asp-route-comprobanteId="@c.Id"
-                                       class="btn-erp-secondary btn-erp-sm" aria-label="Pagar el comprobante @c.NumeroComprobante">Pagar</a>
+                                       asp-route-returnUrl="@aca" class="btn-erp-secondary btn-erp-sm" aria-label="Pagar el comprobante @c.NumeroComprobante">Pagar</a>
                                 }
                                 else
                                 {

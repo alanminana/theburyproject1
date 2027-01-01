@@ -1,8 +1,10 @@
 @model TheBuryProject.Services.Models.PagoProveedorItem
-@* C05 Pago a proveedor: cuánto, cuándo, cómo y a qué comprobantes se imputó. Anular es un contra-registro con motivo, al final. *@
+@* C05 Pago a proveedor: cuánto, cuándo, cómo y a qué comprobantes se imputó. Anular deja el pago en la historia, con motivo, al
+   final. Si se llegó con una vuelta (returnUrl local, S-11: por ejemplo, después de registrarlo), «‹ Volver a …» lleva ahí. *@
 @{
     ViewData["Title"] = "Pago del " + CuentaPorPagarUiHelper.Fecha(Model.Fecha);
     var puedeAnular = User.TienePermiso("cuentasporpagar", "cancel");
+    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
 }
 
 <div class="erp-legible grid gap-4">
@@ -20,6 +22,10 @@
                 <span class="@(Model.Anulado ? "badge-erp badge-erp-neutral" : "badge-erp badge-erp-success")">@(Model.Anulado ? "Anulado" : "Vigente")</span>
             </div>
             <div class="erp-encabezado__acciones">
+                @if (vuelta is not null)
+                {
+                    <partial name="_VolverAlLugar" model="vuelta" />
+                }
                 <a asp-action="EstadoCuenta" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-secondary">
                     <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
                     Cuenta corriente
@@ -102,7 +108,7 @@
     {
         <section class="erp-seccion" data-ayuda-ancla="proveedores-pago-anular" aria-labelledby="cxp-pago-anular-titulo">
             <h2 id="cxp-pago-anular-titulo" class="erp-seccion__titulo">Anular el pago</h2>
-            <partial name="_CxpAnular" model='new AnulacionCxpViewModel("AnularPago", Model.Id, "Anular pago", "Contra-registro: el pago queda como historia, deja de contar para los saldos y se restituye lo imputado.")' />
+            <partial name="_CxpAnular" model='new AnulacionCxpViewModel("AnularPago", Model.Id, "Anular pago", "El pago no se borra: queda en la historia, deja de contar para los saldos y las facturas vuelven a deber lo que cubría.")' />
         </section>
     }
 </div>

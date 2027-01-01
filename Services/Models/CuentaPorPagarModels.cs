@@ -224,7 +224,10 @@ namespace TheBuryProject.Services.Models
         public decimal Vencido1a30 { get; set; }
         public decimal Vencido31a60 { get; set; }
         public decimal VencidoMas60 { get; set; }
+        /// <summary>Facturas y notas de débito sin pagar (la suma de los tramos). Lo que está a favor no se descuenta.</summary>
         public decimal Total => PorVencer + Vencido1a30 + Vencido31a60 + VencidoMas60;
+        /// <summary>Notas de crédito y anticipos vigentes con saldo sin aplicar: lo mismo que resta «Le debés».</summary>
+        public decimal AFavorSinAplicar { get; set; }
     }
 
     public class AntiguedadDeuda
@@ -236,6 +239,7 @@ namespace TheBuryProject.Services.Models
         public decimal Vencido31a60 => Proveedores.Sum(p => p.Vencido31a60);
         public decimal VencidoMas60 => Proveedores.Sum(p => p.VencidoMas60);
         public decimal Total => Proveedores.Sum(p => p.Total);
+        public decimal AFavorSinAplicar => Proveedores.Sum(p => p.AFavorSinAplicar);
     }
 
     /// <summary>

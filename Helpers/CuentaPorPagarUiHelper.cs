@@ -40,6 +40,12 @@ namespace TheBuryProject.Helpers
             _ => tipo.ToString()
         };
 
+        /// <summary>
+        /// Cómo nombran los avisos a un comprobante (P-34): «la factura A-0001-00001234 de Gómez SRL». Los tres tipos son femeninos.
+        /// </summary>
+        public static string NombreComprobante(ComprobanteProveedorItem c) =>
+            $"la {NombreTipo(c.Tipo).ToLowerInvariant()} {c.NumeroComprobante} de {c.ProveedorNombre}";
+
         public static string NombreMedio(MedioPagoProveedor medio) => medio switch
         {
             MedioPagoProveedor.Efectivo => "Efectivo",
@@ -48,7 +54,11 @@ namespace TheBuryProject.Helpers
             _ => "Otro"
         };
 
-        /// <summary>Una nota de crédito no se «paga»: se aplica. El estado usa el verbo que corresponde.</summary>
+        /// <summary>
+        /// Una nota de crédito no se «paga»: se aplica. El estado usa el verbo que corresponde. P-33 de Proveedores: el mismo
+        /// vocabulario en la insignia, el filtro y los resúmenes («Sin pagar», «Pago parcial», «Pagada», «Anulada»), en femenino
+        /// porque se lee «factura» o «nota».
+        /// </summary>
         public static string NombreEstado(EstadoComprobanteProveedor estado, TipoComprobanteProveedor tipo)
         {
             if (tipo == TipoComprobanteProveedor.NotaCredito)
@@ -58,16 +68,16 @@ namespace TheBuryProject.Helpers
                     EstadoComprobanteProveedor.Pendiente => "Sin aplicar",
                     EstadoComprobanteProveedor.ParcialmentePagado => "Aplicada en parte",
                     EstadoComprobanteProveedor.Pagado => "Aplicada",
-                    _ => "Anulado"
+                    _ => "Anulada"
                 };
             }
 
             return estado switch
             {
-                EstadoComprobanteProveedor.Pendiente => "Pendiente",
+                EstadoComprobanteProveedor.Pendiente => "Sin pagar",
                 EstadoComprobanteProveedor.ParcialmentePagado => "Pago parcial",
-                EstadoComprobanteProveedor.Pagado => "Pagado",
-                _ => "Anulado"
+                EstadoComprobanteProveedor.Pagado => "Pagada",
+                _ => "Anulada"
             };
         }
 

@@ -1,13 +1,15 @@
 @model TheBuryProject.ViewModels.AnticipoFormViewModel
 @using TheBuryProject.Models.Enums
 @* C06 «Registrar anticipo»: dinero que se le entrega al proveedor antes de la factura. Queda como saldo a favor y después se
-   aplica a sus facturas. Como el pago, pero sin imputación: el monto sí se escribe, porque es el único importe. *@
+   aplica a sus facturas. Como el pago, pero sin imputación: el monto sí se escribe, porque es el único importe.
+   Si se llegó desde otra pantalla (returnUrl local, S-11), «‹ Volver a …» y «Cancelar» vuelven ahí, y el envío la lleva. *@
 @{
     ViewData["Title"] = "Registrar anticipo a proveedor";
     var d = Model.Datos;
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     var configuraTesoreria = User.TienePermiso("tesoreria", "configure");
     var titulo = Model.Proveedor is null ? "Registrar anticipo a proveedor" : "Registrar anticipo a " + Model.Proveedor.Nombre;
+    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
 }
 
 <div class="erp-legible grid gap-4">
@@ -23,10 +25,17 @@
             <div class="erp-encabezado__texto">
                 <h1 class="erp-encabezado__titulo">@titulo</h1>
             </div>
-            @if (Model.Proveedor is not null)
+            @if (vuelta is not null || Model.Proveedor is not null)
             {
                 <div class="erp-encabezado__acciones">
-                    <a asp-action="Anticipar" class="btn-erp-ghost">Cambiar proveedor</a>
+                    @if (vuelta is not null)
+                    {
+                        <partial name="_VolverAlLugar" model="vuelta" />
+                    }
+                    @if (Model.Proveedor is not null)
+                    {
+                        <a asp-action="Anticipar" asp-route-returnUrl="@vuelta?.Url" class="btn-erp-ghost">Cambiar proveedor</a>
+                    }
                 </div>
             }
         </div>
@@ -51,6 +60,10 @@
                         }
                     </select>
                 </div>
+                @if (vuelta is not null)
+                {
+                    <input type="hidden" name="returnUrl" value="@vuelta.Url" />
+                }
                 <button type="submit" class="btn-erp-primary">Continuar</button>
             </form>
         </section>
@@ -85,6 +98,10 @@
         <form asp-action="Anticipar" method="post" autocomplete="off" data-prevent-double-submit data-erp-errores aria-label="Registro de anticipo a proveedor" class="grid gap-4">
             <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
             <input type="hidden" name="ClaveIdempotencia" value="@d.ClaveIdempotencia" />
+            @if (vuelta is not null)
+            {
+                <input type="hidden" name="returnUrl" value="@vuelta.Url" />
+            }
 
             <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
                 <section class="erp-seccion" data-ayuda-ancla="proveedores-anticipo-cuanto" aria-labelledby="cxp-ant-cuanto">
@@ -171,7 +188,7 @@
             <div class="erp-barra-accion" data-ayuda-ancla="proveedores-anticipo-registrar">
                 <p>El anticipo queda como saldo a favor de @Model.Proveedor.Nombre.</p>
                 <div class="erp-barra-accion__botones">
-                    <a asp-action="Index" class="btn-erp-ghost">Cancelar</a>
+                    <a href="@(vuelta?.Url ?? Url.Action("Index"))" class="btn-erp-ghost">Cancelar</a>
                     <button type="submit" class="btn-erp-primary whitespace-nowrap">
                         <span class="material-symbols-outlined" aria-hidden="true">savings</span>
                         Registrar anticipo

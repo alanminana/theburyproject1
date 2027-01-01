@@ -1,7 +1,8 @@
 @model TheBuryProject.Services.Models.ComprobanteProveedorDetalle
 @using TheBuryProject.Models.Enums
 @* C02 Comprobante de proveedor: cuánto queda, los datos tal como los informó el proveedor y qué se le aplicó. Una sola acción
-   principal (pagar o, si es nota de crédito, aplicarla); anular va al final y pide motivo. *@
+   principal (pagar o, si es nota de crédito, aplicarla); anular va al final y pide motivo. Si se llegó con una vuelta (returnUrl
+   local, S-11), «‹ Volver a …» lleva ahí; pagar y aplicar llevan la vuelta a este comprobante. *@
 @{
     var c = Model.Cabecera;
     ViewData["Title"] = CuentaPorPagarUiHelper.NombreTipo(c.Tipo) + " " + c.NumeroComprobante;
@@ -13,6 +14,8 @@
     var tieneImputacionesVigentes = Model.Pagos.Any(p => !p.PagoAnulado) || Model.Anticipos.Any(a => !a.Anulada)
         || Model.NotasCredito.Any(n => !n.Anulada);
     var conSaldo = c.Estado is EstadoComprobanteProveedor.Pendiente or EstadoComprobanteProveedor.ParcialmentePagado;
+    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
+    var aca = Context.Request.DireccionActual();
 }
 
 <div class="erp-legible grid gap-4">
@@ -34,20 +37,24 @@
                 }
             </div>
             <div class="erp-encabezado__acciones">
+                @if (vuelta is not null)
+                {
+                    <partial name="_VolverAlLugar" model="vuelta" />
+                }
                 <a asp-action="EstadoCuenta" asp-route-proveedorId="@c.ProveedorId" class="btn-erp-secondary">
                     <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
                     Cuenta corriente
                 </a>
                 @if (puedePagar && vigente && conSaldo && !esNc)
                 {
-                    <a asp-action="Pagar" asp-route-proveedorId="@c.ProveedorId" asp-route-comprobanteId="@c.Id" class="btn-erp-primary">
+                    <a asp-action="Pagar" asp-route-proveedorId="@c.ProveedorId" asp-route-comprobanteId="@c.Id" asp-route-returnUrl="@aca" class="btn-erp-primary">
                         <span class="material-symbols-outlined" aria-hidden="true">payments</span>
                         Registrar pago
                     </a>
                 }
                 @if (puedePagar && vigente && conSaldo && esNc)
                 {
-                    <a asp-action="ImputarNotaCredito" asp-route-id="@c.Id" class="btn-erp-primary" data-ayuda-ancla="proveedores-nc-aplicar">
+                    <a asp-action="ImputarNotaCredito" asp-route-id="@c.Id" asp-route-returnUrl="@aca" class="btn-erp-primary" data-ayuda-ancla="proveedores-nc-aplicar">
                         <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
                         Aplicar a facturas
                     </a>

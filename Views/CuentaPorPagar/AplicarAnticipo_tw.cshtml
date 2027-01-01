@@ -1,11 +1,13 @@
 @model TheBuryProject.ViewModels.AplicarAnticipoViewModel
 @* C08 «Aplicar anticipo»: reparte el saldo a favor de un anticipo entre facturas del mismo proveedor. Solo compensa deuda: no mueve
-   dinero. La tabla es la de _CxpImputacion; el servidor valida que nada supere el saldo de la factura ni el del anticipo. *@
+   dinero. La tabla es la de _CxpImputacion; el servidor valida que nada supere el saldo de la factura ni el del anticipo.
+   Si se llegó desde otra pantalla (returnUrl local, S-11), «‹ Volver a …» y «Cancelar» vuelven ahí, y el envío la lleva. *@
 @{
     var a = Model.Anticipo;
     ViewData["Title"] = "Aplicar anticipo de " + CuentaPorPagarUiHelper.Fecha(a.Fecha);
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     var filas = Model.Pendientes;
+    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
 }
 
 <div class="erp-legible grid gap-4">
@@ -23,6 +25,12 @@
             <div class="erp-encabezado__texto">
                 <h1 class="erp-encabezado__titulo">Aplicar anticipo a facturas</h1>
             </div>
+            @if (vuelta is not null)
+            {
+                <div class="erp-encabezado__acciones">
+                    <partial name="_VolverAlLugar" model="vuelta" />
+                </div>
+            }
         </div>
         <p class="mt-2">@a.ProveedorNombre. El anticipo se puede repartir entre varias facturas del proveedor; solo compensa deuda, no mueve dinero.</p>
         <p class="erp-total mt-3">
@@ -60,6 +68,10 @@
         @* B-1: sin restaurar lo escrito al volver con «Atrás» (ver Pagar_tw.cshtml). *@
         <form asp-action="AplicarAnticipo" asp-route-id="@a.Id" method="post" autocomplete="off" data-prevent-double-submit data-cxp-imputacion data-erp-errores aria-label="Aplicación de anticipo" class="grid gap-4">
             <input type="hidden" name="claveIdempotencia" value="@Model.ClaveIdempotencia" />
+            @if (vuelta is not null)
+            {
+                <input type="hidden" name="returnUrl" value="@vuelta.Url" />
+            }
 
             <partial name="_CxpImputacion" model='new ImputacionTablaViewModel
             {
@@ -79,7 +91,7 @@
                     <span class="erp-total__otra" data-cxp-diferencia></span>
                 </p>
                 <div class="erp-barra-accion__botones">
-                    <a asp-action="Anticipo" asp-route-id="@a.Id" class="btn-erp-ghost">Cancelar</a>
+                    <a href="@(vuelta?.Url ?? Url.Action("Anticipo", new { id = a.Id }))" class="btn-erp-ghost">Cancelar</a>
                     <button type="submit" class="btn-erp-primary whitespace-nowrap" data-cxp-submit>
                         <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
                         Aplicar anticipo
