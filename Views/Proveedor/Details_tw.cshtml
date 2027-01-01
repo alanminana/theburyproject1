@@ -1,6 +1,7 @@
 @model TheBuryProject.ViewModels.ProveedorViewModel
 @{
-    ViewData["Title"] = $"Detalle - {Model.RazonSocial}";
+    // P-34: «Ficha de …», como la «Ficha del cliente», y con el nombre, que es también el de la pestaña del navegador (antes «Detalle - …»).
+    ViewData["Title"] = $"Ficha de {Model.RazonSocial}";
     var cuitFormatted = ValoresProvisionales.CuitParaMostrar(Model.Cuit);
     var ciudadProvincia = string.Join(", ",
         new[] { Model.Ciudad, Model.Provincia }.Where(s => !string.IsNullOrWhiteSpace(s)));
@@ -11,9 +12,9 @@
     // manda esos datos sin el permiso.
     var puedeVerOrdenes = User.TienePermiso("ordenescompra", "view");
     var puedeVerCheques = User.TienePermiso("cheques", "view");
-    // D11: «Le debés» (saldo neto de la cuenta corriente) es el dato principal con cuentasporpagar.view; el controlador solo lo
-    // carga con ese permiso. Sin él, el principal es «Total en órdenes».
-    var saldo = Model.SaldoCuentaCorriente;
+    // D11 A, S-02: «Le debés» (saldo neto de la cuenta corriente, con su desglose) es el dato principal con cuentasporpagar.view; el
+    // controlador solo lo carga con ese permiso. Sin él, el principal es «Total en órdenes».
+    var deuda = Model.Deuda;
     // D1: «Cheques vigentes» solo si hay alguno (no hay pantalla para cargarlos).
     var mostrarCheques = puedeVerCheques && Model.ChequesVigentes > 0;
     // D7: el costo de compra, como en el Catálogo, solo con productos.update (GetProductos no lo manda sin el permiso).
@@ -68,18 +69,13 @@
     @await Component.InvokeAsync("CalidadDatosAviso", new { entidad = EntidadMaestra.Proveedor, id = Model.Id })
 
     <section class="erp-seccion proveedor-ficha__resumen" data-ayuda-ancla="proveedores-ficha-resumen" aria-label="Resumen del proveedor">
-        @if (saldo is { } saldoNeto)
+        @if (deuda is not null)
         {
+            @* La misma cifra, el mismo nombre y el mismo desglose que la cuenta corriente y el pago (parcial compartida). *@
             <div class="proveedor-ficha__principal" data-prov-indicador="saldo">
-                <p class="erp-total">
-                    <span class="erp-total__etiqueta">@(saldoNeto < 0 ? "Saldo a tu favor" : "Le debés")</span>
-                    <strong class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(Math.Abs(saldoNeto))</strong>
-                    <span class="erp-total__otra">
-                        @(saldoNeto > 0 ? "Facturas y notas de débito, menos notas de crédito, pagos y anticipos."
-                            : saldoNeto == 0 ? "No tenés deuda con este proveedor."
-                            : "Pagaste o anticipaste más de lo facturado: se descuenta de las próximas facturas.")
-                    </span>
-                </p>
+                <dl class="erp-datos">
+                    <partial name="~/Views/CuentaPorPagar/_LeDebes.cshtml" model="new LeDebesViewModel(deuda)" />
+                </dl>
                 <a class="erp-enlace" data-ayuda-ancla="proveedores-ver-cuenta" asp-controller="CuentaPorPagar" asp-action="EstadoCuenta" asp-route-proveedorId="@Model.Id">Ver la cuenta corriente</a>
             </div>
         }
@@ -101,7 +97,7 @@
                     <dt>Órdenes de compra</dt>
                     <dd>@Model.TotalOrdenesCompra.ToString("N0")</dd>
                 </div>
-                if (saldo is not null)
+                if (deuda is not null)
                 {
                     <div data-prov-indicador="total-ordenes">
                         <dt>Total en órdenes</dt>

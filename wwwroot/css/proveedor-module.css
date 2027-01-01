@@ -112,8 +112,20 @@
     gap: .5rem;
 }
 
+/* «Le debés» (parcial CuentaPorPagar/_LeDebes) va en un <dl class="erp-datos">: sus dt y dd no achican ni aclaran el rótulo, ni
+   cambian el peso del importe y del desglose. */
+.proveedor-ficha__principal .erp-total__etiqueta {
+    font-size: var(--erp-fs-lectura);
+    color: var(--erp-fg-1);
+}
+
+.proveedor-ficha__principal .erp-total__importe {
+    font-weight: 700;
+}
+
 .proveedor-ficha__principal .erp-total__otra {
     max-width: 34rem;
+    font-weight: 400;
 }
 
 .proveedor-ficha__datos {

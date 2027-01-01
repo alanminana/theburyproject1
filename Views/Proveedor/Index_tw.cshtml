@@ -1,7 +1,7 @@
 @model ProveedorFilterViewModel
 @using TheBuryProject.Helpers
 @{
-    ViewData["Title"] = "Gestión de Proveedores";
+    ViewData["Title"] = "Proveedores";
     ViewData["MetaDescription"] = "Administración de proveedores, contactos y órdenes de compra en el ERP TheBuryProject.";
     // Armado como el listado de Clientes: las pestañas del módulo van en la tarjeta del listado (no en la barra del layout).
     ViewData["SinBarraModulo"] = true;
@@ -37,7 +37,7 @@
 }
 
 <div class="erp-legible erp-listado proveedores">
-    <h1 class="sr-only">Gestión de Proveedores</h1>
+    <h1 class="sr-only">Proveedores</h1>
 
     @if (TempData["Success"] != null)
     {

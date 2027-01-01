@@ -86,7 +86,8 @@ public class ProveedorCambiarActividadHttpTests(CustomWebApplicationFactory fact
     private static Task<HttpResponseMessage> CambiarAsync(HttpClient client, int id, bool activo, string version) =>
         client.PostFormularioAsync($"/Proveedor/CambiarActividad/{id}", ("activo", activo ? "true" : "false"), ("rowVersion", version));
 
-    private static string NuevaOrden(int id) => $"href=\"/OrdenCompra/Create?proveedorId={id}\"";
+    // S-11: el enlace lleva además la dirección de la pestaña (returnUrl); se busca por el proveedor, con o sin lo que sigue.
+    private static string NuevaOrden(int id) => $"href=\"/OrdenCompra/Create\\?proveedorId={id}(&|\")";
 
     [Fact]
     public async Task ConPermiso_DesactivaYReactivaDesdeLaFicha_SinTocarLasAsociaciones()
@@ -98,7 +99,7 @@ public class ProveedorCambiarActividadHttpTests(CustomWebApplicationFactory fact
 
         // Activo: «Nueva orden» es la principal y «Desactivar proveedor» está en «Más», con su confirmación.
         var ficha = await PaginaAsync(client, $"/Proveedor/Details/{id}");
-        Assert.Contains(NuevaOrden(id), ficha);
+        Assert.Matches(NuevaOrden(id), ficha);
         Assert.Contains("data-ayuda-ancla=\"proveedores-ficha-desactivar\"", ficha);
         Assert.DoesNotContain("data-ayuda-ancla=\"proveedores-ficha-reactivar\"", ficha);
         var desactivar = Formulario(ficha);
@@ -122,7 +123,7 @@ public class ProveedorCambiarActividadHttpTests(CustomWebApplicationFactory fact
         ficha = await PaginaAsync(client, respuesta.Headers.Location!.OriginalString);
         Assert.Contains($"Desactivaste a {nombre}.", ficha);
         Assert.Contains(">Inactivo</span>", ficha);
-        Assert.DoesNotContain(NuevaOrden(id), ficha);
+        Assert.DoesNotMatch(NuevaOrden(id), ficha);
         Assert.Contains("Está inactivo: no se le pueden hacer órdenes de compra nuevas.", ficha);
         Assert.Contains("data-ayuda-ancla=\"proveedores-ficha-reactivar\"", ficha);
         Assert.DoesNotContain("data-ayuda-ancla=\"proveedores-ficha-desactivar\"", ficha);
@@ -135,7 +136,7 @@ public class ProveedorCambiarActividadHttpTests(CustomWebApplicationFactory fact
         Assert.Equal($"/Proveedor/Details/{id}", respuesta.Headers.Location!.OriginalString);
         ficha = await PaginaAsync(client, respuesta.Headers.Location!.OriginalString);
         Assert.Contains($"Reactivaste a {nombre}.", ficha);
-        Assert.Contains(NuevaOrden(id), ficha);
+        Assert.Matches(NuevaOrden(id), ficha);
         var activo = await LeerAsync(id);
         Assert.True(activo.Activo);
         Assert.Equal(antes, activo.Asociaciones);
@@ -228,7 +229,7 @@ public class ProveedorCambiarActividadHttpTests(CustomWebApplicationFactory fact
         {
             var pagina = await PaginaAsync(client, ruta);
             Assert.Contains("data-proveedor-contexto", pagina);
-            Assert.DoesNotContain(NuevaOrden(id), pagina);
+            Assert.DoesNotMatch(NuevaOrden(id), pagina);
             Assert.Contains(">Inactivo</span>", pagina);
             Assert.Contains("Está inactivo: no se le pueden hacer órdenes de compra nuevas.", pagina);
             if (puedeEditar)
@@ -253,7 +254,7 @@ public class ProveedorCambiarActividadHttpTests(CustomWebApplicationFactory fact
         foreach (var ruta in new[] { $"/Proveedor/Details/{id}", $"/OrdenCompra?ProveedorId={id}", $"/CuentaPorPagar/EstadoCuenta?proveedorId={id}" })
         {
             var pagina = await PaginaAsync(client, ruta);
-            Assert.Contains(NuevaOrden(id), pagina);
+            Assert.Matches(NuevaOrden(id), pagina);
             Assert.Contains(">Activo</span>", pagina);
             Assert.DoesNotContain("Está inactivo", pagina);
             Assert.Contains("data-ayuda-ancla=\"proveedores-ficha-desactivar\"", pagina);

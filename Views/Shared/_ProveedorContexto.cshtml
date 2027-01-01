@@ -25,6 +25,9 @@
     var principal = inactivo && cambiaActividad ? "reactivar" : creaOrdenes ? "orden" : registraPagos ? "pago" : puedeEditar ? "editar" : null;
     var hayMas = registraComprobantes || registraPagos || veCuenta || (puedeEditar && principal != "editar") || desactiva;
     string? Actual(PestanaProveedor p) => Model.Activa == p ? "page" : null;
+    // S-11: las acciones que abren un formulario llevan la dirección de esta pestaña (la ficha, la cuenta corriente o las órdenes, con su
+    // búsqueda), así «Cancelar» y «‹ Volver» de ese formulario vuelven acá. Cada formulario la valida (solo una dirección local).
+    var vuelta = Context.Request.DireccionActual();
 }
 
 <section class="proveedor-contexto erp-legible card-erp-panel mb-4 p-4 pb-0" aria-labelledby="proveedor-contexto-titulo" data-proveedor-contexto>
@@ -66,14 +69,14 @@
             }
             else if (principal == "orden")
             {
-                <a asp-controller="OrdenCompra" asp-action="Create" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-primary whitespace-nowrap no-underline">
+                <a asp-controller="OrdenCompra" asp-action="Create" asp-route-proveedorId="@Model.ProveedorId" asp-route-returnUrl="@vuelta" class="btn-erp-primary whitespace-nowrap no-underline">
                     <span class="material-symbols-outlined" aria-hidden="true">add_shopping_cart</span>
                     Nueva orden
                 </a>
             }
             else if (principal == "pago")
             {
-                <a asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@Model.ProveedorId" class="btn-erp-primary whitespace-nowrap no-underline">
+                <a asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@Model.ProveedorId" asp-route-returnUrl="@vuelta" class="btn-erp-primary whitespace-nowrap no-underline">
                     <span class="material-symbols-outlined" aria-hidden="true">payments</span>
                     Registrar pago
                 </a>
@@ -97,28 +100,28 @@
                 <div id="proveedor-contexto-mas" class="erp-menu" popover="auto" role="group" aria-label="Más acciones del proveedor">
                     @if (registraComprobantes)
                     {
-                        <a asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-proveedorId="@Model.ProveedorId" class="erp-menu__item">
+                        <a asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-proveedorId="@Model.ProveedorId" asp-route-returnUrl="@vuelta" class="erp-menu__item">
                             <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
                             Nuevo comprobante
                         </a>
                     }
                     @if (registraPagos && principal != "pago")
                     {
-                        <a asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@Model.ProveedorId" class="erp-menu__item">
+                        <a asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@Model.ProveedorId" asp-route-returnUrl="@vuelta" class="erp-menu__item">
                             <span class="material-symbols-outlined" aria-hidden="true">payments</span>
                             Registrar pago
                         </a>
                     }
                     @if (registraPagos)
                     {
-                        <a asp-controller="CuentaPorPagar" asp-action="Anticipar" asp-route-proveedorId="@Model.ProveedorId" class="erp-menu__item">
+                        <a asp-controller="CuentaPorPagar" asp-action="Anticipar" asp-route-proveedorId="@Model.ProveedorId" asp-route-returnUrl="@vuelta" class="erp-menu__item">
                             <span class="material-symbols-outlined" aria-hidden="true">savings</span>
                             Registrar anticipo
                         </a>
                     }
                     @if (veCuenta)
                     {
-                        <a asp-controller="CuentaPorPagar" asp-action="Antiguedad" asp-route-proveedorId="@Model.ProveedorId" class="erp-menu__item">
+                        <a asp-controller="CuentaPorPagar" asp-action="Antiguedad" asp-route-proveedorId="@Model.ProveedorId" asp-route-returnUrl="@vuelta" class="erp-menu__item">
                             <span class="material-symbols-outlined" aria-hidden="true">schedule</span>
                             Antigüedad de deuda
                         </a>

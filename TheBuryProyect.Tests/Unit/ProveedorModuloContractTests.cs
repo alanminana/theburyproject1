@@ -96,8 +96,12 @@ public class ProveedorModuloContractTests
                     < index.IndexOf("data-proveedor-modal=\"create\"", StringComparison.Ordinal));
         Assert.True(resultados.IndexOf("@if (puedeEditar)", StringComparison.Ordinal)
                     < resultados.IndexOf("data-proveedor-modal=\"edit\"", StringComparison.Ordinal));
-        Assert.True(resultados.IndexOf("@if (puedeEliminar)", StringComparison.Ordinal)
-                    < resultados.IndexOf("data-proveedor-delete-form", StringComparison.Ordinal));
+        // S-13: «Eliminar» exige el permiso y además que la baja lo acepte (lo calcula el listado); el formulario va dentro de esa condición.
+        Assert.Contains("var eliminaFila = puedeEliminar && p.SePuedeEliminar;", resultados);
+        Assert.True(resultados.IndexOf("@if (eliminaFila)", StringComparison.Ordinal) is var condicion && condicion >= 0
+                    && condicion < resultados.IndexOf("data-proveedor-delete-form", StringComparison.Ordinal));
+        // «Desactivar proveedor» de la fila, con el permiso de editar (el mismo de CambiarActividad).
+        Assert.Contains("var desactivaFila = !eliminaFila && puedeEditar && p.Activo", resultados);
         // El vacío ofrece el alta solo con el permiso.
         Assert.True(resultados.IndexOf("@if (User.TienePermiso(\"proveedores\", \"create\"))", StringComparison.Ordinal)
                     < resultados.IndexOf("data-proveedor-modal=\"create\"", StringComparison.Ordinal));

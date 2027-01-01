@@ -12,6 +12,9 @@
     // Cada acción exige su permiso propio en ProveedorController (update/delete): la fila solo ofrece lo que el servidor acepta.
     var puedeEditar = User.TienePermiso("proveedores", "update");
     var puedeEliminar = User.TienePermiso("proveedores", "delete");
+    // S-11: eliminar o desactivar desde la fila vuelve a esta misma dirección, con la búsqueda, los filtros y la página. En la búsqueda
+    // en vivo (?parcial=true) también: DireccionActual() quita «parcial».
+    var vuelta = Context.Request.DireccionActual();
 
     var buscando = !string.IsNullOrWhiteSpace(Model.SearchTerm);
     var orderBy = string.IsNullOrWhiteSpace(Model.OrderBy) ? "razonsocial" : Model.OrderBy.Trim().ToLowerInvariant();
@@ -159,6 +162,10 @@
                                 : p.MarcasAsociadas.Count > 0 ? string.Join(", ", p.MarcasAsociadas.Take(2)) + (p.MarcasAsociadas.Count > 2 ? $" y {p.MarcasAsociadas.Count - 2} más" : "") : null;
                             var cantidadProductos = p.ProductosAsociados.Count;
                             var menu = $"proveedor-mas-{p.Id}";
+                            // S-13: «Eliminar proveedor» solo si la baja lo aceptaría (el listado lo calcula con las condiciones de
+                            // DeleteAsync). Si no se ofrece, un proveedor activo tiene «Desactivar proveedor», con el permiso de editar.
+                            var eliminaFila = puedeEliminar && p.SePuedeEliminar;
+                            var desactivaFila = !eliminaFila && puedeEditar && p.Activo && p.RowVersion is { Length: > 0 };
                             <tr data-proveedor-row-id="@p.Id" data-row-href="@detalle" class="@(p.Activo ? null : "proveedores-fila--inactiva")">
                                 <td data-col="numero">
                                     <span class="proveedores-nombre">
@@ -214,7 +221,7 @@
                                         </button>
                                     }
                                     @* Menú «Más» canónico (.erp-menu[popover]): shared-ui.js lo ubica junto al botón y lo cierra al elegir. *@
-                                    @if (puedeEliminar)
+                                    @if (eliminaFila || desactivaFila)
                                     {
                                         <button type="button" class="btn-erp-ghost btn-erp-sm" data-ayuda-ancla="proveedores-mas" popovertarget="@menu" aria-label="Más acciones para @p.RazonSocial">
                                             Más
@@ -222,13 +229,34 @@
                                         </button>
                                         <div id="@menu" class="erp-menu" popover="auto">
                                             <p class="erp-menu__titulo">@p.RazonSocial</p>
-                                            <form asp-action="Delete" asp-route-id="@p.Id" method="post" data-proveedor-delete-form data-proveedor-name="@p.RazonSocial" data-confirm="Se da de baja a «@p.RazonSocial». No se puede si tiene órdenes de compra, cheques vigentes o saldo en la cuenta corriente." data-confirm-title="Eliminar proveedor" data-confirm-label="Eliminar" data-prevent-double-submit>
-                                                @Html.AntiForgeryToken()
-                                                <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="proveedores-eliminar">
-                                                    <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                                                    Eliminar proveedor
-                                                </button>
-                                            </form>
+                                            @if (eliminaFila)
+                                            {
+                                                <form asp-action="Delete" asp-route-id="@p.Id" method="post" data-proveedor-delete-form data-proveedor-name="@p.RazonSocial" data-confirm="Se da de baja a «@p.RazonSocial». No se puede si tiene órdenes de compra, cheques vigentes o saldo en la cuenta corriente." data-confirm-title="Eliminar proveedor" data-confirm-label="Eliminar" data-prevent-double-submit>
+                                                    @Html.AntiForgeryToken()
+                                                    <input type="hidden" name="returnUrl" value="@vuelta" />
+                                                    <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="proveedores-eliminar">
+                                                        <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                                                        Eliminar proveedor
+                                                    </button>
+                                                </form>
+                                            }
+                                            else
+                                            {
+                                                @* Con órdenes, cheques o saldos no se puede eliminar: se deja de usar. El mismo POST y la misma
+                                                   confirmación que «Desactivar proveedor» de la ficha (_ProveedorContexto), con la versión que se ve. *@
+                                                <form asp-action="CambiarActividad" asp-route-id="@p.Id" method="post" data-prevent-double-submit
+                                                      data-confirm="«@p.RazonSocial» queda inactivo: no se le pueden hacer órdenes de compra ni reclamos nuevos. Las órdenes que ya tiene abiertas siguen y se reciben y se pagan como siempre. Lo podés reactivar cuando quieras desde su ficha."
+                                                      data-confirm-title="Desactivar el proveedor" data-confirm-label="Sí, desactivar" data-confirm-cancel-label="No, dejarlo activo"
+                                                      data-confirm-tone="primary">
+                                                    <input type="hidden" name="activo" value="false" />
+                                                    <input type="hidden" name="rowVersion" value="@Convert.ToBase64String(p.RowVersion!)" />
+                                                    <input type="hidden" name="returnUrl" value="@vuelta" />
+                                                    <button type="submit" class="erp-menu__item">
+                                                        <span class="material-symbols-outlined" aria-hidden="true">toggle_off</span>
+                                                        Desactivar proveedor
+                                                    </button>
+                                                </form>
+                                            }
                                         </div>
                                     }
                                 </td>

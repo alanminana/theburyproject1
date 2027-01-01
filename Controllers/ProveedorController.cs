@@ -64,7 +64,16 @@ namespace TheBuryProject.Controllers
                     pageSize
                 );
 
-                var viewModels = _mapper.Map<IEnumerable<ProveedorViewModel>>(pagina.Items);
+                var viewModels = _mapper.Map<List<ProveedorViewModel>>(pagina.Items);
+
+                // S-13: «Eliminar proveedor» solo en las filas que la baja aceptaría (las mismas condiciones que DeleteAsync). Sin el
+                // permiso no se ofrece en ninguna, así que no se consulta. La fila también se arma en la búsqueda en vivo (parcial).
+                if (viewModels.Count > 0 && User.TienePermiso("proveedores", "delete"))
+                {
+                    var noSePueden = await _proveedorService.MotivosParaNoEliminarAsync(viewModels.Select(p => p.Id).ToList());
+                    foreach (var p in viewModels)
+                        p.SePuedeEliminar = !noSePueden.ContainsKey(p.Id);
+                }
 
                 // Cantidades de los filtros rápidos (Activos, Inactivos, Todos) con la misma búsqueda. Con «Todos» ya las trae la página.
                 var conteo = EstadoActividadListado.Normalizar(estado) == EstadoActividadListado.Todos
@@ -133,16 +142,17 @@ namespace TheBuryProject.Controllers
 
                 var viewModel = _mapper.Map<ProveedorViewModel>(proveedor);
                 OcultarIndicadoresSinPermiso(viewModel);
-                // D11: «Le debés» es el saldo neto de la cuenta corriente, el mismo de Cuentas por pagar › Cuenta corriente.
+                // D11 A, S-02: «Le debés» es el saldo neto de la cuenta corriente, el mismo de Cuentas por pagar › Cuenta corriente, con
+                // su desglose. Sin cuentasporpagar.view el dato ni se consulta.
                 if (User.TienePermiso("cuentasporpagar", "view"))
-                    viewModel.SaldoCuentaCorriente = (await _cuentaPorPagarService.ObtenerEstadoCuentaAsync(proveedor.Id))?.SaldoNeto;
+                    viewModel.Deuda = await _cuentaPorPagarService.ObtenerDeudaAsync(proveedor.Id);
                 await CargarAsociacionesAsync(viewModel);
                 return View("Details_tw", viewModel);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al obtener detalles del proveedor {Id}", id);
-                TempData["Error"] = "Error al cargar los detalles del proveedor. Intentá nuevamente.";
+                TempData["Error"] = "No se pudo abrir la ficha del proveedor. Probá de nuevo.";
                 return RedirectToAction(nameof(Index));
             }
         }
@@ -189,9 +199,16 @@ namespace TheBuryProject.Controllers
 
                 var proveedor = _mapper.Map<Proveedor>(viewModel);
                 await _proveedorService.CreateAsync(proveedor);
-                // El drawer recarga la página al guardar: el aviso se muestra ya renderizado por el servidor.
-                TempData["Success"] = $"Proveedor creado: {proveedor.RazonSocial}";
-                return Json(new { success = true, message = "Proveedor creado exitosamente", entity = new { id = proveedor.Id, cuit = proveedor.Cuit, razonSocial = proveedor.RazonSocial, nombreFantasia = proveedor.NombreFantasia, email = proveedor.Email, telefono = proveedor.Telefono, activo = proveedor.Activo } });
+                // P-10: al guardar, el panel abre la ficha del proveedor nuevo (redirectUrl, modal-form-base.js), que muestra el aviso.
+                var mensaje = $"Cargaste a {proveedor.RazonSocial}.";
+                TempData["Success"] = mensaje;
+                return Json(new
+                {
+                    success = true,
+                    message = mensaje,
+                    redirectUrl = Url.Action(nameof(Details), new { id = proveedor.Id }),
+                    entity = new { id = proveedor.Id, cuit = proveedor.Cuit, razonSocial = proveedor.RazonSocial, nombreFantasia = proveedor.NombreFantasia, email = proveedor.Email, telefono = proveedor.Telefono, activo = proveedor.Activo }
+                });
             }
             catch (InvalidOperationException ex)
             {
@@ -276,8 +293,10 @@ namespace TheBuryProject.Controllers
 
                 var proveedor = _mapper.Map<Proveedor>(viewModel);
                 await _proveedorService.UpdateAsync(proveedor);
-                TempData["Success"] = $"Proveedor actualizado: {proveedor.RazonSocial}";
-                return Json(new { success = true, message = "Proveedor actualizado exitosamente", entity = new { id = proveedor.Id, cuit = proveedor.Cuit, razonSocial = proveedor.RazonSocial, nombreFantasia = proveedor.NombreFantasia, email = proveedor.Email, telefono = proveedor.Telefono, activo = proveedor.Activo } });
+                // Sin redirectUrl: el panel recarga la pantalla de la que se abrió (el listado o la ficha), que muestra el aviso.
+                var mensaje = $"Guardaste los cambios de {proveedor.RazonSocial}.";
+                TempData["Success"] = mensaje;
+                return Json(new { success = true, message = mensaje, entity = new { id = proveedor.Id, cuit = proveedor.Cuit, razonSocial = proveedor.RazonSocial, nombreFantasia = proveedor.NombreFantasia, email = proveedor.Email, telefono = proveedor.Telefono, activo = proveedor.Activo } });
             }
             catch (InvalidOperationException ex)
             {
@@ -291,20 +310,22 @@ namespace TheBuryProject.Controllers
             }
         }
 
-        // POST: Proveedor/CambiarActividad/5 — «Desactivar» y «Reactivar» del encabezado del proveedor (_ProveedorContexto), con el
-        // mismo permiso que editar. No usa EditAjax: guarda el formulario entero y vuelve a crear los productos, marcas y categorías
-        // asociados (S-01). Vuelve a la ficha con el aviso.
+        // POST: Proveedor/CambiarActividad/5 — «Desactivar» y «Reactivar» del encabezado del proveedor (_ProveedorContexto) y
+        // «Desactivar proveedor» del «Más» de la fila del listado, con el mismo permiso que editar. No usa EditAjax: guarda el formulario
+        // entero y vuelve a crear los productos, marcas y categorías asociados (S-01). Vuelve con el aviso a la ficha o, desde el
+        // listado, a la dirección de la que vino (returnUrl local, S-11: con su búsqueda, sus filtros y su página).
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "proveedores", Accion = "update")]
-        public async Task<IActionResult> CambiarActividad(int id, bool activo, string? rowVersion)
+        public async Task<IActionResult> CambiarActividad(int id, bool activo, string? rowVersion, string? returnUrl = null)
         {
             var verbo = activo ? "reactivar" : "desactivar";
+            IActionResult Volver() => this.VolverO(returnUrl, RedirectToAction(nameof(Details), new { id }));
             var version = LeerRowVersion(rowVersion);
             if (!ModelState.IsValid || version == null)
             {
                 TempData["Error"] = $"No se pudo {verbo} al proveedor: faltan datos de la ficha. Recargá la página y probá de nuevo.";
-                return RedirectToAction(nameof(Details), new { id });
+                return Volver();
             }
 
             try
@@ -312,8 +333,9 @@ namespace TheBuryProject.Controllers
                 var resultado = await _proveedorService.CambiarActividadAsync(id, activo, version);
                 if (resultado == null)
                 {
+                    // La ficha no manda returnUrl; el listado, sí: se vuelve a él con sus filtros.
                     TempData["Error"] = "No se encontró el proveedor.";
-                    return RedirectToAction(nameof(Index));
+                    return this.VolverO(returnUrl, RedirectToAction(nameof(Index)));
                 }
 
                 if (resultado.Cambio)
@@ -332,7 +354,7 @@ namespace TheBuryProject.Controllers
                 TempData["Error"] = $"No se pudo {verbo} al proveedor. Probá de nuevo.";
             }
 
-            return RedirectToAction(nameof(Details), new { id });
+            return Volver();
         }
 
         /// <summary>La versión que viaja en el formulario (base64, como en GetEditData); null si falta o no es válida.</summary>
@@ -351,23 +373,23 @@ namespace TheBuryProject.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // POST: Proveedor/Delete/5
+        // POST: Proveedor/Delete/5 — «Eliminar proveedor» del «Más» de la fila. La fila lo ofrece solo si se puede (S-13), pero la baja
+        // lo vuelve a controlar bajo el lock del proveedor: un POST forzado se rechaza igual. Vuelve al listado del que vino (returnUrl
+        // local, S-11), con su búsqueda, sus filtros y su página; si falta o no es de este sitio, al listado.
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "proveedores", Accion = "delete")]
-        public async Task<IActionResult> DeleteConfirmed(int id)
+        public async Task<IActionResult> DeleteConfirmed(int id, string? returnUrl = null)
         {
             try
             {
-                var result = await _proveedorService.DeleteAsync(id);
-                if (result)
-                {
-                    TempData["Success"] = "Proveedor eliminado exitosamente";
-                }
+                var baja = await _proveedorService.EliminarAsync(id);
+                if (baja is null)
+                    TempData["Error"] = "No se encontró el proveedor: puede que ya se haya eliminado.";
+                else if (baja.Motivo is { } motivo)
+                    TempData["Error"] = ProveedorBaja.Rechazo(motivo, baja.RazonSocial);
                 else
-                {
-                    TempData["Error"] = "No se encontró el proveedor a eliminar";
-                }
+                    TempData["Success"] = $"Se eliminó a «{baja.RazonSocial}».";
             }
             catch (InvalidOperationException ex)
             {
@@ -377,10 +399,10 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al eliminar proveedor {Id}", id);
-                TempData["Error"] = "Error al eliminar el proveedor. Intentá nuevamente.";
+                TempData["Error"] = "No se pudo eliminar el proveedor. Probá de nuevo.";
             }
 
-            return RedirectToAction(nameof(Index));
+            return this.VolverO(returnUrl, RedirectToAction(nameof(Index)));
         }
 
         #endregion

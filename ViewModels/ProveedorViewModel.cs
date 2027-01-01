@@ -1,4 +1,6 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using TheBuryProject.Services.Models;
 using TheBuryProject.Validation;
 
 namespace TheBuryProject.ViewModels
@@ -78,10 +80,18 @@ namespace TheBuryProject.ViewModels
         public decimal TotalDeuda { get; set; }
 
         /// <summary>
-        /// Saldo neto de la cuenta corriente (D11): lo que se le debe al proveedor; negativo, saldo a favor. Solo se carga en la ficha y
-        /// con cuentasporpagar.view; null sin el permiso (la ficha muestra «Total en órdenes» en su lugar).
+        /// «Le debés» (D11 A, S-02): el saldo neto de la cuenta corriente con su desglose; negativo, «Tenés a favor». Solo se carga en la
+        /// ficha y con cuentasporpagar.view; null sin el permiso (la ficha muestra «Total en órdenes» en su lugar).
         /// </summary>
-        public decimal? SaldoCuentaCorriente { get; set; }
+        [BindNever]
+        public DeudaConProveedor? Deuda { get; set; }
+
+        /// <summary>
+        /// S-13: la fila del listado ofrece «Eliminar proveedor» solo si la baja lo aceptaría (sin órdenes de compra, cheques vigentes
+        /// ni saldos; <c>IProveedorService.MotivosParaNoEliminarAsync</c>). Lo calcula el listado y solo con proveedores.delete.
+        /// </summary>
+        [BindNever]
+        public bool SePuedeEliminar { get; set; }
 
         // Propiedades para las asociaciones con el catálogo
         [Display(Name = "Categorías")]
