@@ -599,6 +599,47 @@ namespace TheBuryProject.Services
                 .ToListAsync();
         }
 
+        public const int SugerenciasMaximo = 20;
+
+        public async Task<IReadOnlyList<ProveedorSugerido>> BuscarParaElegirAsync(
+            string? texto, bool soloActivos, int? productoId, int cantidad, CancellationToken cancellationToken = default)
+        {
+            var buscado = (texto ?? string.Empty).Trim();
+            if (buscado.Count(char.IsLetterOrDigit) < 2 || buscado.Length > 100)
+                return [];
+
+            var minusculas = buscado.ToLower();
+            // Un CUIT escrito como en el listado (30-12345678-9) o con puntos o espacios se compara sin separadores.
+            var digitos = System.Text.RegularExpressions.Regex.IsMatch(buscado, @"^[\d\-.\s]+$")
+                ? new string(buscado.Where(char.IsDigit).ToArray())
+                : string.Empty;
+
+            var query = _context.Proveedores.AsNoTracking().Where(p => !p.IsDeleted);
+            if (soloActivos)
+                query = query.Where(p => p.Activo);
+            query = query.Where(p =>
+                p.RazonSocial.ToLower().Contains(minusculas) ||
+                (p.NombreFantasia != null && p.NombreFantasia.ToLower().Contains(minusculas)) ||
+                (p.Contacto != null && p.Contacto.ToLower().Contains(minusculas)) ||
+                p.Cuit.Contains(minusculas) ||
+                (digitos != "" && p.Cuit.Contains(digitos)));
+
+            var producto = productoId ?? 0;
+            return await query
+                .Select(p => new
+                {
+                    p.Id, p.RazonSocial, p.Cuit, p.Contacto, p.Activo,
+                    TieneProducto = producto > 0 && p.ProveedorProductos.Any(pp => pp.ProductoId == producto && !pp.IsDeleted)
+                })
+                .OrderByDescending(p => p.TieneProducto)
+                .ThenByDescending(p => p.Activo)
+                .ThenBy(p => p.RazonSocial)
+                .ThenBy(p => p.Id)
+                .Take(Math.Clamp(cantidad, 1, SugerenciasMaximo))
+                .Select(p => new ProveedorSugerido(p.Id, p.RazonSocial, p.Cuit, p.Contacto, p.Activo, p.TieneProducto))
+                .ToListAsync(cancellationToken);
+        }
+
         public async Task<List<ProductoProveedorDto>> GetProductosActivosProveedorAsync(int proveedorId)
         {
             return await _context.ProveedorProductos

@@ -4,7 +4,7 @@
  * sugerencia: se puede dejar escrita otra. Enter elige sin enviar, Escape cierra solo la lista, una respuesta vieja no se
  * muestra, los nombres van como texto y no agrega campos al formulario.
  *
- * Sin app ni base: shared-ui.js, input-rules.js, localidad-buscador.js y shared-components.css reales sobre un formulario con
+ * Sin app ni base: shared-ui.js, input-rules.js, erp-sugerencias.js, localidad-buscador.js y shared-components.css reales sobre un formulario con
  * los mismos atributos que _ClienteFormCampos.cshtml; /api/localidades/buscar responde con page.route.
  *
  * Ejecutar:  npx.cmd playwright test -c playwright.js-harness.config.js localidad-buscador
@@ -65,7 +65,7 @@ async function montar(page, { provincia = '', enDialogo = false, abajo = false, 
         return route.fulfill({ contentType: 'text/html; charset=utf-8', body: `<!doctype html><html lang="es"><head><meta charset="utf-8"><link rel="icon" href="data:,">
 <link rel="stylesheet" href="/css/shared-components.css"><style>body{margin:0;padding:16px}</style></head><body>
 ${enDialogo ? `<button type="button" id="abrir">Abrir</button><dialog id="dialogo">${formulario}</dialog>` : formulario}
-<script src="/js/shared-ui.js"></script><script src="/js/input-rules.js"></script><script src="/js/localidad-buscador.js"></script>
+<script src="/js/shared-ui.js"></script><script src="/js/input-rules.js"></script><script src="/js/erp-sugerencias.js"></script><script src="/js/localidad-buscador.js"></script>
 <script>
 window.__cambios = [];
 document.addEventListener('change', (e) => window.__cambios.push(e.target.id));
