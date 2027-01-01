@@ -1,7 +1,8 @@
 @model TheBuryProject.ViewModels.OrigenFondosFormViewModel
 @using TheBuryProject.Models.Enums
 @* T02 Origen de fondos: nombre, tipo y código a la vista; orden y descripción plegados en «Opciones avanzadas». D10 B: el código
-   sigue siendo obligatorio (lo exige el servidor y lo usan los listados), con una ayuda más clara. Conserva RowVersion. *@
+   sigue siendo obligatorio (lo exige el servidor y lo usan los listados), con una ayuda más clara. Conserva RowVersion.
+   La vuelta al listado con su período (returnUrl local, S-11) va oculta en el envío y en «Cancelar». *@
 @{
     var d = Model.Datos;
     ViewData["Title"] = Model.EsEdicion ? "Editar origen de fondos" : "Nuevo origen de fondos";
@@ -12,6 +13,7 @@
         (TipoOrigenFondos.Otro, "Otro")
     };
     var avanzadasAbiertas = d.Orden != 0 || !string.IsNullOrWhiteSpace(d.Descripcion);
+    var vuelta = Url.GetSafeReturnUrl(ViewData[VueltaAlLugar.Parametro] as string);
 }
 
 <div class="erp-legible grid gap-4">
@@ -32,6 +34,10 @@
     </header>
 
     <form asp-action="Guardar" method="post" data-prevent-double-submit data-erp-errores aria-label="Origen de fondos" class="grid gap-4">
+        @if (vuelta is not null)
+        {
+            <input type="hidden" name="returnUrl" value="@vuelta" />
+        }
         @if (Model.EsEdicion)
         {
             <input type="hidden" name="Id" value="@d.Id" />
@@ -100,7 +106,7 @@
         <div class="erp-barra-accion" data-ayuda-ancla="tesoreria-guardar">
             <p>@(Model.EsEdicion ? "Los cambios se ven en los próximos pagos y anticipos." : "El origen queda disponible para pagos y anticipos.")</p>
             <div class="erp-barra-accion__botones">
-                <a asp-action="Index" class="btn-erp-ghost">Cancelar</a>
+                <a href="@(vuelta ?? Url.Action("Index"))" class="btn-erp-ghost">Cancelar</a>
                 <button type="submit" class="btn-erp-primary">
                     <span class="material-symbols-outlined" aria-hidden="true">save</span>
                     Guardar

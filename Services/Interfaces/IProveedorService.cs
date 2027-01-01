@@ -16,13 +16,73 @@ namespace TheBuryProject.Services.Interfaces
     /// <summary>Resultado de desactivar o reactivar: el nombre para el aviso y si cambió algo (false: ya estaba así).</summary>
     public sealed record ProveedorCambioActividad(string RazonSocial, bool Cambio);
 
+    /// <summary>
+    /// Por qué no se puede eliminar un proveedor (S-13), en el orden en que lo controla la baja: si hay varios, cuenta el primero.
+    /// </summary>
+    public enum MotivoNoEliminarProveedor
+    {
+        /// <summary>Tiene órdenes de compra no eliminadas, de cualquier estado.</summary>
+        OrdenesDeCompra,
+        /// <summary>Tiene cheques sin cobrar, rechazar ni anular.</summary>
+        ChequesVigentes,
+        /// <summary>Tiene comprobantes no anulados con saldo: facturas sin pagar o notas de crédito sin aplicar.</summary>
+        SaldoEnComprobantes,
+        /// <summary>Tiene anticipos no anulados con algo sin aplicar.</summary>
+        AnticiposSinAplicar
+    }
+
+    /// <summary>Resultado de eliminar un proveedor: el nombre para el aviso y, si no se eliminó, por qué.</summary>
+    public sealed record ProveedorBaja(string RazonSocial, MotivoNoEliminarProveedor? Motivo)
+    {
+        public bool Eliminado => Motivo is null;
+
+        /// <summary>
+        /// El rechazo, con el motivo. Sin <paramref name="nombre"/>, el texto de siempre de <see cref="IProveedorService.DeleteAsync"/>
+        /// («No se puede eliminar el proveedor porque …»); con él, el aviso de la pantalla, que nombra al proveedor.
+        /// </summary>
+        public static string Rechazo(MotivoNoEliminarProveedor motivo, string? nombre = null)
+        {
+            var quien = nombre is null ? "el proveedor" : $"a «{nombre}»";
+            var texto = motivo switch
+            {
+                MotivoNoEliminarProveedor.OrdenesDeCompra => $"No se puede eliminar {quien} porque tiene órdenes de compra asociadas",
+                MotivoNoEliminarProveedor.ChequesVigentes => $"No se puede eliminar {quien} porque tiene cheques vigentes asociados",
+                MotivoNoEliminarProveedor.SaldoEnComprobantes =>
+                    $"No se puede eliminar {quien} porque tiene comprobantes con saldo pendiente o notas de crédito sin aplicar. Cancelá o aplicá esos saldos primero.",
+                MotivoNoEliminarProveedor.AnticiposSinAplicar =>
+                    $"No se puede eliminar {quien} porque tiene anticipos con saldo a favor sin aplicar. Aplicalos o anulalos primero.",
+                _ => throw new ArgumentOutOfRangeException(nameof(motivo), motivo, null)
+            };
+            // Los dos primeros textos de siempre no terminan en punto (las pruebas de concurrencia los comparan tal cual); el aviso, sí.
+            return nombre is not null && !texto.EndsWith('.') ? texto + "." : texto;
+        }
+    }
+
     public interface IProveedorService
     {
         Task<IEnumerable<Proveedor>> GetAllAsync();
         Task<Proveedor?> GetByIdAsync(int id);
         Task CreateAsync(Proveedor proveedor);
         Task UpdateAsync(Proveedor proveedor);
+
+        /// <summary>
+        /// Baja lógica. false si el proveedor no existe; si no se puede (<see cref="MotivosParaNoEliminarAsync"/>), lanza
+        /// <see cref="InvalidOperationException"/> con el motivo (<see cref="ProveedorBaja.Rechazo"/>). Lo mismo que
+        /// <see cref="EliminarAsync"/>, con el rechazo como excepción.
+        /// </summary>
         Task<bool> DeleteAsync(int id);
+
+        /// <summary>
+        /// La baja lógica de «Eliminar proveedor» (S-13): null si el proveedor no existe; si no, su nombre y, si no se pudo, el motivo,
+        /// que se decide con las mismas condiciones que <see cref="MotivosParaNoEliminarAsync"/> y bajo el lock del proveedor.
+        /// </summary>
+        Task<ProveedorBaja?> EliminarAsync(int id);
+
+        /// <summary>
+        /// Por qué no se puede eliminar cada proveedor de <paramref name="ids"/> (S-13: el listado no ofrece «Eliminar» a esos). Solo
+        /// trae los que no se pueden; una sola fuente con la baja, que rechaza con el mismo motivo. No controla si existen.
+        /// </summary>
+        Task<IReadOnlyDictionary<int, MotivoNoEliminarProveedor>> MotivosParaNoEliminarAsync(IReadOnlyCollection<int> ids);
 
         /// <summary>El estado y la versión de un proveedor no eliminado; null si no existe. Sin asociaciones ni órdenes.</summary>
         Task<ProveedorActividad?> GetActividadAsync(int id);

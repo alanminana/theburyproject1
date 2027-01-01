@@ -75,6 +75,21 @@
     white-space: normal;
 }
 
+/* Pie con totales (antigüedad de deuda): el mismo relleno que las celdas del cuerpo, así cada total queda debajo de su columna, y
+   «Total» alineado como los nombres. En el teléfono lo arman las tarjetas. */
+.cxp-tabla:not([data-erp-tarjetas]) > tfoot > tr {
+    border-top: 1px solid var(--erp-linea);
+}
+
+.cxp-tabla:not([data-erp-tarjetas]) > tfoot :is(td, th) {
+    padding: .625rem .75rem;
+    text-align: start;
+}
+
+.cxp-tabla:not([data-erp-tarjetas]) > tfoot :is(td, th).erp-tabla__num {
+    text-align: end;
+}
+
 /* Teléfono (tarjeta): con un número de comprobante largo o un saldo grande, la tarjeta no se sale de la pantalla. El número parte en
    sus guiones y cada importe con rótulo pasa entero debajo del rótulo cuando no entra al lado: el «$» nunca queda solo. */
 .cxp-tabla:where([data-erp-tarjetas]) :is(.erp-listado__numero, .erp-listado__cliente),

@@ -1,0 +1,6 @@
+@model TheBuryProject.Helpers.VolverAlLugar
+@* «‹ Volver a …»: la dirección de la que vino el usuario, ya validada en el servidor (Url.Vuelta / Url.GetSafeReturnUrl: solo una
+   dirección local). Lo usan Proveedores (S-11) y el «Volver» de Configuración (_VolverConfiguracion). *@
+<a href="@Model.Url" class="btn-erp-ghost">
+    <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> @Model.Texto
+</a>

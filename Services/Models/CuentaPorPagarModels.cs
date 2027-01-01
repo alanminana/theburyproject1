@@ -224,7 +224,10 @@ namespace TheBuryProject.Services.Models
         public decimal Vencido1a30 { get; set; }
         public decimal Vencido31a60 { get; set; }
         public decimal VencidoMas60 { get; set; }
+        /// <summary>Facturas y notas de débito sin pagar (la suma de los tramos). Lo que está a favor no se descuenta.</summary>
         public decimal Total => PorVencer + Vencido1a30 + Vencido31a60 + VencidoMas60;
+        /// <summary>Notas de crédito y anticipos vigentes con saldo sin aplicar: lo mismo que resta «Le debés».</summary>
+        public decimal AFavorSinAplicar { get; set; }
     }
 
     public class AntiguedadDeuda
@@ -236,6 +239,32 @@ namespace TheBuryProject.Services.Models
         public decimal Vencido31a60 => Proveedores.Sum(p => p.Vencido31a60);
         public decimal VencidoMas60 => Proveedores.Sum(p => p.VencidoMas60);
         public decimal Total => Proveedores.Sum(p => p.Total);
+        public decimal AFavorSinAplicar => Proveedores.Sum(p => p.AFavorSinAplicar);
+    }
+
+    /// <summary>
+    /// «Le debés» (D11 A, S-02 de Proveedores): la deuda neta con un proveedor, o con todos, y su desglose. Es la misma cifra que
+    /// el saldo neto de la cuenta corriente (facturas y notas de débito, menos notas de crédito, pagos y anticipos vigentes): lo que
+    /// falta pagar de las facturas, menos lo que está a favor sin usar.
+    /// </summary>
+    public class DeudaConProveedor
+    {
+        /// <summary>Saldo de las facturas y notas de débito vigentes: lo que falta pagar de cada una.</summary>
+        public decimal FacturasSinPagar { get; set; }
+        /// <summary>Cuántas facturas y notas de débito tienen saldo.</summary>
+        public int FacturasSinPagarCantidad { get; set; }
+        /// <summary>Notas de crédito vigentes, por lo que todavía no se usó en facturas.</summary>
+        public decimal NotasCreditoSinUsar { get; set; }
+        /// <summary>Anticipos vigentes, por lo que todavía no se usó en facturas.</summary>
+        public decimal AnticiposSinUsar { get; set; }
+        /// <summary>La parte de «Facturas sin pagar» con el vencimiento antes de hoy.</summary>
+        public decimal Vencido { get; set; }
+        /// <summary>La parte de «Facturas sin pagar» que vence de hoy a 7 días.</summary>
+        public decimal VenceEn7Dias { get; set; }
+        /// <summary>Lo que está a favor sin usar: notas de crédito y anticipos.</summary>
+        public decimal AFavorSinUsar => NotasCreditoSinUsar + AnticiposSinUsar;
+        /// <summary>«Le debés»: negativo si lo que está a favor supera a las facturas sin pagar («Tenés a favor»).</summary>
+        public decimal LeDebes => FacturasSinPagar - AFavorSinUsar;
     }
 
     public record ProveedorOpcion(int Id, string Nombre);

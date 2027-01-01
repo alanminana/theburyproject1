@@ -3308,6 +3308,11 @@
         "nombre": "datos",
         "tipo": "AnticipoProveedorRequest",
         "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
       }
     ],
     "excluidaPorDiseno": false
@@ -3479,6 +3484,11 @@
         "nombre": "imputaciones",
         "tipo": "List\u003C\u003E",
         "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
       }
     ],
     "excluidaPorDiseno": false
@@ -3499,6 +3509,11 @@
       {
         "nombre": "datos",
         "tipo": "ComprobanteProveedorRequest",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
         "fuente": "Auto"
       }
     ],
@@ -3531,6 +3546,11 @@
         "nombre": "imputaciones",
         "tipo": "List\u003C\u003E",
         "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
       }
     ],
     "excluidaPorDiseno": false
@@ -3551,6 +3571,11 @@
       {
         "nombre": "datos",
         "tipo": "PagoProveedorRequest",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
         "fuente": "Auto"
       }
     ],
@@ -6734,6 +6759,11 @@
         "nombre": "nuevoEstado",
         "tipo": "EstadoOrdenCompra",
         "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
       }
     ],
     "excluidaPorDiseno": false
@@ -6754,6 +6784,11 @@
       {
         "nombre": "proveedorFijo",
         "tipo": "Boolean",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
         "fuente": "Auto"
       },
       {
@@ -6781,6 +6816,11 @@
         "nombre": "id",
         "tipo": "Int32",
         "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
       }
     ],
     "excluidaPorDiseno": false
@@ -6801,6 +6841,11 @@
       {
         "nombre": "id",
         "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
         "fuente": "Auto"
       },
       {
@@ -6832,6 +6877,11 @@
       {
         "nombre": "id",
         "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
         "fuente": "Auto"
       },
       {
@@ -7895,6 +7945,11 @@
         "fuente": "Auto"
       },
       {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
+      },
+      {
         "nombre": "rowVersion",
         "tipo": "String",
         "fuente": "Auto"
@@ -7939,6 +7994,11 @@
       {
         "nombre": "id",
         "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
         "fuente": "Auto"
       }
     ],
@@ -8254,6 +8314,11 @@
         "nombre": "id",
         "tipo": "Int32",
         "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
+        "fuente": "Auto"
       }
     ],
     "excluidaPorDiseno": false
@@ -8274,6 +8339,11 @@
       {
         "nombre": "datos",
         "tipo": "OrigenFondosRequest",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "returnUrl",
+        "tipo": "String",
         "fuente": "Auto"
       }
     ],

@@ -2,7 +2,8 @@
    Órdenes de compra (_AyudaOrdenCompra). Describe OrdenCompraService.RecepcionarAsync (solo Confirmada o En tránsito; cantidades
    enteras; nunca más de lo pedido; el stock entra al registrarla; una parte deja la orden En tránsito y todo la cierra como Recibida;
    un formulario viejo o repetido no ingresa dos veces) y el modo recepción de la ficha (Details_tw, ordencompra-details.js; desde la fila del
-   listado se abre solo con #recibir). Tiene el recorrido «recibir-mercaderia». No usa importes. *@
+   listado se abre solo con #recibir, y la ficha conserva la vuelta al listado, S-11). Tiene el recorrido «recibir-mercaderia». No usa
+   importes. *@
 <p class="lp-lead">Cuando llega la mercadería de una orden confirmada o en tránsito, la registrás en la ficha de la orden. Recién ahí entra al stock.</p>
 
 <ol class="lp-pasos">
@@ -20,5 +21,6 @@
 <p>Para salir sin recibir, tocá Esc. Si ya escribiste cantidades, te pregunta antes de borrarlas: <strong>«Cerrar sin recibir»</strong> o <strong>«Seguir recibiendo»</strong>.</p>
 
 <h3>Después de recibir</h3>
+<p>Seguís en la ficha de la orden, con un aviso que dice si ya llegó todo o si falta recibir el resto. Si la abriste desde el listado, <strong>«Volver a las órdenes de compra»</strong> te lleva a la misma búsqueda, para seguir con la próxima orden.</p>
 <p>Cuando llega la factura del proveedor, <strong>«Registrar factura»</strong>, en la ficha de la orden, la carga en Cuentas por pagar. Cómo se completa lo explica la guía «Registrar la factura o un comprobante del proveedor».</p>
 <p class="lp-nota">Recibir mercadería y registrar facturas piden su propio permiso. Si no lo tenés, ves la orden pero no esos botones.</p>

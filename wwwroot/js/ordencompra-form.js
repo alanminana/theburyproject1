@@ -895,7 +895,8 @@
     });
 
     // P-05: una orden a medio armar no se pierde sin aviso. Con productos cargados (al editar, con cambios sin guardar), salir por
-    // «Cancelar», «Elegir otro proveedor» o la ruta de navegación pregunta antes (data-oc-salir), y cerrar la pestaña o navegar con
+    // «Cancelar», «‹ Volver a …», «Elegir otro proveedor» o la ruta de navegación pregunta antes (data-oc-salir en el enlace o en lo
+    // que lo envuelve, como la vuelta del parcial compartido _VolverAlLugar), y cerrar la pestaña o navegar con
     // el navegador pide la confirmación propia del navegador (beforeunload). Mientras se envía la orden no se pregunta: el envío
     // en vuelo lo marca shared-ui.js (data-submitting, data-prevent-double-submit) y se libera si el envío no llega a salir.
     const esEdicion = !!form.querySelector('input[name="Id"]');
@@ -936,7 +937,7 @@
     }
 
     document.addEventListener('click', (event) => {
-        const enlace = event.target instanceof Element ? event.target.closest('a[data-oc-salir]') : null;
+        const enlace = event.target instanceof Element ? event.target.closest('a[data-oc-salir], [data-oc-salir] a[href]') : null;
         if (!enlace || event.defaultPrevented || event.button !== 0
             || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
         if (!hayCambiosSinGuardar()) return;

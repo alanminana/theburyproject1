@@ -1,11 +1,13 @@
 @model TheBuryProject.ViewModels.EstadoCuentaViewModel
 @using TheBuryProject.Services.Models
-@* C10 Cuenta corriente del proveedor: el saldo neto con él, los movimientos con saldo corrido y lo que queda por pagar
-   (con «Pagar» por fila para quien registra pagos). *@
+@* C10 Cuenta corriente del proveedor: «Le debés» (_LeDebes, S-02: el saldo neto con él) y lo que lo forma, los movimientos con
+   saldo corrido y lo que queda por pagar (con «Pagar» por fila para quien registra pagos, que vuelve acá: returnUrl, S-11). *@
 @{
     var cuenta = Model.Cuenta;
+    var deuda = Model.Deuda;
     ViewData["Title"] = "Cuenta corriente de " + cuenta.ProveedorNombre;
     var cuit = ValoresProvisionales.CuitParaMostrar(cuenta.ProveedorCuit);
+    var aca = Context.Request.DireccionActual();
 }
 
 <partial name="_ProveedorContexto"
@@ -18,31 +20,28 @@
     <section class="erp-seccion" data-ayuda-ancla="proveedores-ec-saldos" aria-labelledby="cxp-ec-saldos">
         <h2 id="cxp-ec-saldos" class="erp-seccion__titulo">Saldos</h2>
         <div>
+            @* Lo que está a favor ya está restado en «Le debés» (H-04): las notas lo dicen para que no se reste dos veces. *@
             <dl class="erp-datos">
-                <div class="erp-total">
-                    <dt class="erp-total__etiqueta">Saldo neto con el proveedor</dt>
-                    <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(cuenta.SaldoNeto)</dd>
-                    <dd class="erp-total__otra erp-campo__ayuda">Facturas y notas de débito, menos notas de crédito, pagos y anticipos vigentes.</dd>
-                </div>
+                <partial name="_LeDebes" model="new LeDebesViewModel(deuda)" />
                 <div>
-                    <dt>Saldo de comprobantes</dt>
+                    <dt>Facturas sin pagar</dt>
                     <dd>
-                        @CuentaPorPagarUiHelper.Moneda(cuenta.SaldoComprobantes)
-                        <span class="erp-campo__ayuda block">@Model.Pendientes.Count comprobante@(Model.Pendientes.Count == 1 ? "" : "s") con saldo</span>
+                        @CuentaPorPagarUiHelper.Moneda(deuda.FacturasSinPagar)
+                        <span class="erp-campo__ayuda block">@deuda.FacturasSinPagarCantidad @(deuda.FacturasSinPagarCantidad == 1 ? "factura" : "facturas") con saldo</span>
                     </dd>
                 </div>
                 <div>
                     <dt>Notas de crédito sin aplicar</dt>
                     <dd>
-                        @CuentaPorPagarUiHelper.Moneda(cuenta.NotasCreditoSinAplicar)
-                        <span class="erp-campo__ayuda block">Pendientes de aplicar a facturas</span>
+                        @CuentaPorPagarUiHelper.Moneda(deuda.NotasCreditoSinUsar)
+                        <span class="erp-campo__ayuda block">Ya restado en «Le debés»</span>
                     </dd>
                 </div>
                 <div>
                     <dt>Anticipos sin aplicar</dt>
                     <dd>
-                        @CuentaPorPagarUiHelper.Moneda(cuenta.AnticiposSinAplicar)
-                        <span class="erp-campo__ayuda block">Saldo a favor, ya incluido en el saldo neto</span>
+                        @CuentaPorPagarUiHelper.Moneda(deuda.AnticiposSinUsar)
+                        <span class="erp-campo__ayuda block">Ya restado en «Le debés»</span>
                     </dd>
                 </div>
             </dl>
@@ -99,7 +98,7 @@
                                 {
                                     <td class="erp-listado__acciones">
                                         <a asp-action="Pagar" asp-route-proveedorId="@cuenta.ProveedorId" asp-route-comprobanteId="@p.Id"
-                                           class="btn-erp-secondary btn-erp-sm" aria-label="Pagar el comprobante @p.NumeroComprobante">Pagar</a>
+                                           asp-route-returnUrl="@aca" class="btn-erp-secondary btn-erp-sm" aria-label="Pagar el comprobante @p.NumeroComprobante">Pagar</a>
                                     </td>
                                 }
                             </tr>
@@ -122,8 +121,9 @@
                         <tr>
                             <th scope="col" data-col="dia">Fecha</th>
                             <th scope="col" data-col="numero">Movimiento</th>
-                            <th scope="col" data-col="debe" class="erp-tabla__num">Debe</th>
-                            <th scope="col" data-col="haber" class="erp-tabla__num">Haber</th>
+                            @* P-34: «Debe» y «Haber» en palabras de todos los días. *@
+                            <th scope="col" data-col="debe" class="erp-tabla__num">Compras y cargos</th>
+                            <th scope="col" data-col="haber" class="erp-tabla__num">Pagos y créditos</th>
                             <th scope="col" data-col="total" class="erp-tabla__num">Saldo</th>
                         </tr>
                     </thead>
@@ -150,8 +150,8 @@
                                         <span class="erp-listado__cliente">@m.Descripcion</span>
                                     }
                                 </td>
-                                <td data-col="debe" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Debe </span>@(m.Debe == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Debe))</td>
-                                <td data-col="haber" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Haber </span>@(m.Haber == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Haber))</td>
+                                <td data-col="debe" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Compras y cargos </span>@(m.Debe == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Debe))</td>
+                                <td data-col="haber" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Pagos y créditos </span>@(m.Haber == 0m ? "—" : CuentaPorPagarUiHelper.Moneda(m.Haber))</td>
                                 <td data-col="total" class="erp-tabla__num">
                                     <span class="erp-listado__dato erp-listado__solo-tarjeta">Saldo</span>
                                     <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(m.SaldoCorrido)</span>
@@ -168,7 +168,7 @@
                 <p class="erp-vacio__titulo">Este proveedor todavía no tiene movimientos.</p>
                 @if (Model.PuedeRegistrarComprobantes)
                 {
-                    <a asp-action="Crear" asp-route-proveedorId="@cuenta.ProveedorId" class="btn-erp-secondary">Registrar un comprobante</a>
+                    <a asp-action="Crear" asp-route-proveedorId="@cuenta.ProveedorId" asp-route-returnUrl="@aca" class="btn-erp-secondary">Registrar un comprobante</a>
                 }
             </div>
         }

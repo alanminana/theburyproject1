@@ -1,10 +1,14 @@
 using System.Net;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using TheBuryProject.Data;
+using TheBuryProject.Helpers;
 using TheBuryProject.Models.Constants;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Interfaces;
+using TheBuryProject.Services.Models;
 
 namespace TheBuryProject.Tests.Integration;
 
@@ -15,6 +19,8 @@ namespace TheBuryProject.Tests.Integration;
 /// T9-L3: «Le debés» (saldo de la cuenta corriente) es el dato principal solo con <c>cuentasporpagar.view</c> (D11; sin él, «Total en
 /// órdenes»), «Cheques vigentes» se muestra solo si hay alguno (D1) y el costo de compra de los productos solo con <c>productos.update</c>,
 /// como en el Catálogo (D7: <c>GetProductos</c> ni lo manda sin el permiso).
+/// S-02 (D11 A): «Le debés» es la misma cifra que el saldo neto de la cuenta corriente, con su desglose (parcial compartida
+/// <c>CuentaPorPagar/_LeDebes</c>), y sin <c>cuentasporpagar.view</c> no llega nada de la deuda.
 /// </summary>
 [Collection("HttpIntegration.1")]
 public class ProveedorDetailsIndicadoresPermisoHttpTests(CustomWebApplicationFactory factory)
@@ -213,6 +219,118 @@ public class ProveedorDetailsIndicadoresPermisoHttpTests(CustomWebApplicationFac
         Assert.DoesNotContain("data-prov-indicador=\"cheques\"", html);
         Assert.DoesNotContain("Cheques vigentes", html);
         Assert.Contains("data-prov-indicador=\"saldo\"", html);
-        Assert.Contains("No tenés deuda con este proveedor.", html);
+        // S-02: el texto del saldo cero es el de la parcial compartida «Le debés» (antes «No tenés deuda con este proveedor.»).
+        Assert.Contains("No le debés nada a este proveedor.", html);
+    }
+
+    // ── S-02 (D11 A): el mismo «Le debés» que la cuenta corriente, con su desglose ──
+
+    /// <summary>Un proveedor con una factura pagada en parte, una nota de crédito sin usar y un anticipo sin usar, por los servicios reales.</summary>
+    private async Task<int> ProveedorConDeudaYAFavorAsync()
+    {
+        using var scope = factory.Services.CreateScope();
+        var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var cxp = scope.ServiceProvider.GetRequiredService<ICuentaPorPagarService>();
+        var proveedor = new Proveedor { Cuit = Interlocked.Increment(ref _cuit).ToString(), RazonSocial = $"Proveedor S02 {_cuit}", Activo = true };
+        var origen = new OrigenFondos { Codigo = "S02-" + Guid.NewGuid().ToString("N")[..8].ToUpperInvariant(), Nombre = "Origen S02", Tipo = TipoOrigenFondos.Efectivo };
+        ctx.AddRange(proveedor, origen);
+        await ctx.SaveChangesAsync();
+
+        async Task<int> ComprobanteAsync(TipoComprobanteProveedor tipo, string numero, decimal total)
+        {
+            var r = await cxp.RegistrarComprobanteAsync(new ComprobanteProveedorRequest
+            {
+                ProveedorId = proveedor.Id, Tipo = tipo, NumeroComprobante = numero, FechaEmision = new DateTime(2026, 11, 2),
+                FechaVencimiento = new DateTime(2027, 3, 1), ImporteNeto = total, ImporteIva = 0m, ImporteTotal = total
+            }, "tester");
+            Assert.True(r.Ok, r.Error);
+            return r.Id!.Value;
+        }
+
+        var factura = await ComprobanteAsync(TipoComprobanteProveedor.Factura, "A-0001-00007001", 7_013.57m);
+        await ComprobanteAsync(TipoComprobanteProveedor.NotaCredito, "A-0001-00007002", 431.29m);
+        var pago = await cxp.RegistrarPagoAsync(new PagoProveedorRequest
+        {
+            ProveedorId = proveedor.Id, Fecha = new DateTime(2026, 11, 10), Medio = MedioPagoProveedor.Transferencia, Monto = 2_000m,
+            Referencia = "TRF-S02", OrigenFondosId = origen.Id,
+            Imputaciones = [new ImputacionRequest { ComprobanteId = factura, Monto = 2_000m }]
+        }, "tester");
+        Assert.True(pago.Ok, pago.Error);
+        var anticipo = await cxp.RegistrarAnticipoAsync(new AnticipoProveedorRequest
+        {
+            ProveedorId = proveedor.Id, Fecha = new DateTime(2026, 11, 11), Monto = 318.06m, OrigenFondosId = origen.Id,
+            Medio = MedioPagoProveedor.Transferencia, Referencia = "TRF-S02-ANT"
+        }, "tester");
+        Assert.True(anticipo.Ok, anticipo.Error);
+        return proveedor.Id;
+    }
+
+    [Fact]
+    public async Task ConCuentasPorPagar_LeDebesEsElSaldoNetoDeLaCuentaCorriente_ConElDesglose()
+    {
+        var id = await ProveedorConDeudaYAFavorAsync();
+        decimal saldoNeto;
+        using (var scope = factory.Services.CreateScope())
+            saldoNeto = (await scope.ServiceProvider.GetRequiredService<ICuentaPorPagarService>().ObtenerEstadoCuentaAsync(id))!.SaldoNeto;
+        // Factura 7.013,57 − pago 2.000 = 5.013,57 sin pagar; a favor: nota de crédito 431,29 + anticipo 318,06 = 749,35.
+        Assert.Equal(4_264.22m, saldoNeto);
+
+        using var client = await factory.ClienteConPermisosAsync("proveedores.view", "cuentasporpagar.view");
+        var html = await LeerAsync(client, $"/Proveedor/Details/{id}");
+
+        var principal = Regex.Match(html, "<div class=\"proveedor-ficha__principal\" data-prov-indicador=\"saldo\">.*?</dl>", RegexOptions.Singleline);
+        Assert.True(principal.Success, "falta «Le debés» como dato principal");
+        Assert.Matches("<dl class=\"erp-datos\">\\s*<div class=\"erp-total\" data-le-debes>", principal.Value);
+        Assert.Contains("<dt class=\"erp-total__etiqueta\">Le debés</dt>", principal.Value);
+        Assert.Equal(CuentaPorPagarUiHelper.Moneda(saldoNeto),
+            Regex.Match(principal.Value, "data-le-debes-importe>([^<]+)</dd>").Groups[1].Value);
+        // En el desglose el signo no se separa de su número (espacio duro).
+        static string Importe(decimal valor) => CuentaPorPagarUiHelper.Moneda(valor).Replace(' ', '\u00a0');
+        Assert.Equal(
+            $"Facturas sin pagar {Importe(5_013.57m)} \u2212 a favor tuyo {Importe(749.35m)} " +
+            $"(notas de crédito {Importe(431.29m)} · anticipos {Importe(318.06m)})",
+            System.Net.WebUtility.HtmlDecode(Regex.Match(principal.Value, "data-le-debes-desglose>([^<]+)</dd>").Groups[1].Value));
+        Assert.Contains($"href=\"/CuentaPorPagar/EstadoCuenta?proveedorId={id}\"", html);
+        Assert.Contains("data-ayuda-ancla=\"proveedores-ver-cuenta\"", html);
+    }
+
+    [Fact]
+    public async Task ConMasAFavorQueFacturas_DiceTenesAFavor()
+    {
+        using var scope = factory.Services.CreateScope();
+        var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var proveedor = new Proveedor { Cuit = Interlocked.Increment(ref _cuit).ToString(), RazonSocial = $"Proveedor a favor {_cuit}", Activo = true };
+        ctx.Proveedores.Add(proveedor);
+        await ctx.SaveChangesAsync();
+        var nc = await scope.ServiceProvider.GetRequiredService<ICuentaPorPagarService>().RegistrarComprobanteAsync(new ComprobanteProveedorRequest
+        {
+            ProveedorId = proveedor.Id, Tipo = TipoComprobanteProveedor.NotaCredito, NumeroComprobante = "NC-0001-00007003",
+            FechaEmision = new DateTime(2026, 11, 2), ImporteNeto = 612.43m, ImporteIva = 0m, ImporteTotal = 612.43m
+        }, "tester");
+        Assert.True(nc.Ok, nc.Error);
+
+        using var client = await factory.ClienteConPermisosAsync("proveedores.view", "cuentasporpagar.view");
+        var html = await LeerAsync(client, $"/Proveedor/Details/{proveedor.Id}");
+
+        Assert.Contains("<dt class=\"erp-total__etiqueta\">Tenés a favor</dt>", html);
+        Assert.Matches($"data-le-debes-importe>{Regex.Escape(CuentaPorPagarUiHelper.Moneda(612.43m))}</dd>", html);
+        Assert.DoesNotContain("Saldo a tu favor", html);
+    }
+
+    [Theory]
+    [InlineData("proveedores.view")]
+    [InlineData("proveedores.view,ordenescompra.view,cheques.view")]
+    public async Task SinCuentasPorPagar_LaFichaNoTraeNadaDeLaDeuda(string permisos)
+    {
+        var id = await ProveedorConDeudaYAFavorAsync();
+        using var client = await factory.ClienteConPermisosAsync(permisos.Split(','));
+        var html = await LeerAsync(client, $"/Proveedor/Details/{id}");
+
+        // El texto de «Le debés» también está en la guía de ayuda de la pantalla: se busca el dato, no la palabra.
+        Assert.DoesNotContain("data-prov-indicador=\"saldo\"", html);
+        Assert.DoesNotContain("data-le-debes", html);
+        Assert.DoesNotContain("Ver la cuenta corriente", html);
+        foreach (var importe in new[] { 4_264.22m, 5_013.57m, 749.35m, 431.29m, 318.06m })
+            Assert.DoesNotContain(CuentaPorPagarUiHelper.Moneda(importe), html);
     }
 }

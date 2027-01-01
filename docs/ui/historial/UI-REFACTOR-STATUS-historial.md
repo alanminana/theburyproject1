@@ -5790,3 +5790,49 @@ Cuarta PR de la reevaluación integral: los pendientes de la PR-3 que no necesit
 - **Revisión independiente:** sin hallazgos.
 - **Regla reusable:** ninguna nueva para STANDARD.
 - **Pendientes:** ver en pantalla los dos enlaces del cotizador en dólares (solo se habilitan en una base de laboratorio de dólares; los cubren las pruebas HTTP y el harness) y «Aceptar este valor» con un valor retenido; en el modal de crédito del cotizador, los rechazos de «Configurar el crédito» y del contrato todavía no dibujan el `configurar` que manda el servidor; un lector de pantalla real. Siguen esperando la decisión del propietario los campos que la venta lee y ninguna pantalla edita, y los ajustes sin efecto.
+
+## Proveedores / Rediseño integral — tanda 2 (2027-01-01)
+
+Tanda 2 del plan (`docs/ux-ui/modulos/proveedores/plan.md` §9): una deuda, la vuelta al lugar y los menús. Rama `task/ux-proveedores-t2`, desde `main` 5596adec, con tres ejecutores en paralelo (Cuentas por pagar y Tesorería, Órdenes de compra, la ficha y el listado de proveedores) sobre piezas comunes hechas antes por el coordinador. Ninguna regla de negocio ni cálculo cambia.
+
+**Piezas comunes.**
+
+- **«Le debés» (S-02, D11 A).** `ICuentaPorPagarService.ObtenerDeudaAsync(proveedorId?)` da las facturas sin pagar, lo que está a favor sin aplicar (notas de crédito y anticipos), lo vencido y lo que vence en 7 días. «Le debés» es el saldo neto de la cuenta corriente (lo comprueban las pruebas del servicio). La parcial `CuentaPorPagar/_LeDebes` lo muestra igual en la ficha, el listado de Cuentas por pagar, la cuenta corriente, el pago y la antigüedad: «Le debés», «Les debés» (todos) o «Tenés a favor», con el desglose solo si hay algo a favor.
+- **Volver al lugar (S-11).** `Helpers/VueltaAlLugar` (`Url.Vuelta`, `VolverO`) y la parcial `Shared/_VolverAlLugar`: solo direcciones del mismo sitio, con el nombre del destino («Volver al proveedor», «Volver a la cuenta corriente»…). `_VolverConfiguracion` pasa a dibujarla. `modulo-tabs.js` recuerda también la búsqueda en vivo de la pestaña.
+- **El alta abre la ficha (P-10).** `modal-form-base.js` va a `redirectUrl` si la respuesta trae una dirección del mismo sitio; si no, recarga como antes.
+
+**Proveedores.** «Eliminar proveedor» aparece solo si la baja lo aceptaría: una lectura por lote con las mismas condiciones y el mismo orden que la baja (`MotivosParaNoEliminarAsync` y `EliminarAsync`, una sola fuente). Si no se puede y está activo, la fila ofrece «Desactivar proveedor». Eliminar y desactivar vuelven al listado con su búsqueda. Avisos con el nombre («Cargaste a …», «Se eliminó a «…».»). Los enlaces del encabezado de la ficha llevan la vuelta. Títulos: «Proveedores» y «Ficha de …».
+
+**Órdenes de compra.** Cambiar el estado desde la fila vuelve al listado con su búsqueda y sus filtros; desde la ficha, a la ficha. La pestaña de la ficha del proveedor se reconoce por `FichaProveedor=true`: el filtro de proveedor del listado general ya no la imita. «‹ Volver a …» en las acciones del encabezado de la ficha, el alta y la edición. La página de eliminar vuelve al origen y, si era la orden eliminada, al listado. En un borrador, «Cancelar orden» y «Eliminar» dicen su diferencia. «Cancelar orden» y «Registrar factura» piden los mismos permisos que el servidor. Mensajes con el número de la orden y sin «exitosamente».
+
+**Cuentas por pagar y Tesorería.** Estados «Sin pagar», «Pago parcial», «Pagada» y «Anulada» (P-33). El resumen del listado ya no cambia con la búsqueda: solo la cantidad. La cuenta corriente dice «Compras y cargos» y «Pagos y créditos», y lo que está a favor lleva «Ya restado en «Le debés»». La antigüedad suma «A favor sin aplicar» por proveedor, que no se descuenta de los tramos. Crear, Pagar, Anticipar, Aplicar anticipo y Aplicar nota de crédito llevan «Cancelar» y «‹ Volver a …» al origen, también después de un rechazo. Tesorería vuelve al mismo período. Avisos que nombran lo hecho («Registraste el pago de $ … a …»).
+
+**Encontrado en la QA y corregido.**
+
+- `_LeDebes` dentro de `.erp-datos`: el desglose se partía en una columna angosta. El kit pone el total en su propio renglón y le conserva el rótulo y el peso.
+- A 390, el desglose separaba «$» de su número: el formato es-AR usa un espacio común.
+- La antigüedad tenía el pie sin el relleno del cuerpo: los totales quedaban corridos. Era de antes.
+- «‹ Volver a …» de la orden estaba arriba de la ruta: pasó a las acciones del encabezado, como en el resto.
+- El pago repetía el importe de las facturas debajo del desglose: queda la cantidad.
+- La confirmación de «Eliminar proveedor» explicaba cuándo no se puede, aunque ahora solo aparece cuando se puede: dice solo la consecuencia.
+
+**Validación.** Instancia propia en :5394, con una copia de la base sintética con datos (156 proveedores, órdenes en todos los estados, facturas, notas de crédito y anticipos).
+
+- **Pruebas versionadas:**
+  - .NET focalizado: Proveedor, Cuentas por pagar, Órdenes, Tesorería, Ayuda, Planillas, contratos y mutantes (inventario regenerado: 14 POST suman `returnUrl`);
+  - harness `e2e-js` completo, gate en verde;
+  - E2E `cuentas-por-pagar-flujo` y `cuentas-por-pagar-atras-reenviar`: 9 de 9;
+  - 9 recorridos de ayuda, a 1366 y a 390.
+- **QA en navegador:** 18 pantallas a 390, 768, 1366 y 1920 y con el ancho de un zoom de 200 %, sin desplazamiento lateral ni errores de consola. Con clics, a 1366 y a 390: los menús de la fila, la búsqueda en vivo y su vuelta, el alta que abre la ficha, la baja que vuelve al listado buscado, el cambio de estado de una orden desde la fila y desde la ficha, «Cancelar» y «Volver» del pago y de la cuenta corriente, y el período de Tesorería.
+- **La misma cifra:** «Le debés» coincide en la ficha, el listado filtrado, la cuenta corriente, el pago y la antigüedad.
+
+**Observado; queda para su tanda.**
+
+- Anular un comprobante, un pago o un anticipo todavía no lleva la vuelta: después de anular, el detalle pierde «‹ Volver a …».
+- «Eliminar» de una orden se ofrece en un borrador con cheques, que el servidor rechaza: va con la tanda técnica (B-2).
+- La vuelta puede anidarse en la dirección (un detalle que vuelve a otro).
+- La columna Proveedor del listado de Cuentas por pagar se parte con nombres largos.
+
+**Revisión independiente:** sin hallazgos medios ni altos. Dos bajos, corregidos: la vuelta del formulario modal compara el origen con `new URL()` (una dirección como «/⇥/otro» pasaba el filtro anterior) y los dos métodos nuevos del servicio de proveedores son obligatorios en la interfaz, así ningún doble de prueba los omite.
+
+**Regla reusable:** ninguna nueva para STANDARD. **Pendientes:** un lector de pantalla real y la aceptación del propietario.

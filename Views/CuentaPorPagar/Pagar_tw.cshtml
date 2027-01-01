@@ -2,7 +2,9 @@
 @using TheBuryProject.Models.Enums
 @* C04 «Registrar pago»: qué facturas se pagan, cómo se paga y el total. El importe del pago (Monto) no se escribe: es la suma de
    lo que se le paga a cada factura y viaja en un campo oculto que completa cuenta-por-pagar-imputacion.js (H-02). El servidor
-   sigue exigiendo que el monto y lo imputado coincidan, y la ClaveIdempotencia evita registrar dos veces el mismo pago. *@
+   sigue exigiendo que el monto y lo imputado coincidan, y la ClaveIdempotencia evita registrar dos veces el mismo pago.
+   Arriba, «Le debés» con el proveedor (_LeDebes, S-02). Si se llegó desde otra pantalla (returnUrl local, S-11), «‹ Volver a …»
+   y «Cancelar» vuelven ahí, y el envío la lleva para volver a mostrarla si el servidor lo rechaza. *@
 @{
     ViewData["Title"] = "Registrar pago a proveedor";
     var d = Model.Datos;
@@ -11,6 +13,7 @@
     var configuraTesoreria = User.TienePermiso("tesoreria", "configure");
     var totalInicial = d.Imputaciones.Sum(i => i.Monto ?? 0m);
     var titulo = Model.Proveedor is null ? "Registrar pago a proveedor" : "Registrar pago a " + Model.Proveedor.Nombre;
+    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
 }
 
 <div class="erp-legible grid gap-4">
@@ -26,17 +29,31 @@
             <div class="erp-encabezado__texto">
                 <h1 class="erp-encabezado__titulo">@titulo</h1>
             </div>
-            @if (Model.Proveedor is not null)
+            @if (vuelta is not null || Model.Proveedor is not null)
             {
                 <div class="erp-encabezado__acciones">
-                    <a asp-action="Pagar" class="btn-erp-ghost">Cambiar proveedor</a>
+                    @if (vuelta is not null)
+                    {
+                        <partial name="_VolverAlLugar" model="vuelta" />
+                    }
+                    @if (Model.Proveedor is not null)
+                    {
+                        <a asp-action="Pagar" asp-route-returnUrl="@vuelta?.Url" class="btn-erp-ghost">Cambiar proveedor</a>
+                    }
                 </div>
             }
         </div>
         <p class="mt-2">Registro administrativo: no genera movimientos de Caja ni cambia el estado de un cheque.</p>
-        @if (Model.Proveedor is not null && filas.Any())
+        @if (Model.Proveedor is not null && Model.Deuda is { } deuda)
         {
-            <p class="mt-1">Le debés <strong>@CuentaPorPagarUiHelper.Moneda(filas.Sum(c => c.SaldoPendiente))</strong> en @filas.Count @(filas.Count == 1 ? "comprobante" : "comprobantes").</p>
+            <dl class="erp-datos mt-3" data-cxp-pago-deuda>
+                <partial name="_LeDebes" model="new LeDebesViewModel(deuda)" />
+            </dl>
+            @if (deuda.FacturasSinPagarCantidad > 0)
+            {
+                @* El importe de las facturas ya está en «Le debés» (o en su desglose): acá solo cuántas son. *@
+                <p class="mt-1">@(deuda.FacturasSinPagarCantidad == 1 ? "Es 1 factura sin pagar." : $"Son {deuda.FacturasSinPagarCantidad} facturas sin pagar.")</p>
+            }
         }
     </header>
 
@@ -45,6 +62,10 @@
         <section class="erp-seccion" aria-labelledby="cxp-elegir-proveedor">
             <h2 id="cxp-elegir-proveedor" class="erp-seccion__titulo">¿A qué proveedor le pagás?</h2>
             <form asp-action="Pagar" method="get" class="flex flex-wrap items-end gap-3">
+                @if (vuelta is not null)
+                {
+                    <input type="hidden" name="returnUrl" value="@vuelta.Url" />
+                }
                 <div class="erp-campo min-w-0 max-w-xl flex-1">
                     <label for="proveedorId">Proveedor</label>
                     <select id="proveedorId" name="proveedorId" required class="select-erp">
@@ -101,6 +122,10 @@
         <form asp-action="Pagar" method="post" autocomplete="off" data-prevent-double-submit data-cxp-imputacion data-erp-errores aria-label="Registro de pago a proveedor" class="grid gap-4">
             <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
             <input type="hidden" name="ClaveIdempotencia" value="@d.ClaveIdempotencia" />
+            @if (vuelta is not null)
+            {
+                <input type="hidden" name="returnUrl" value="@vuelta.Url" />
+            }
             <input type="hidden" id="Monto" name="Monto" value="@(d.Monto > 0 ? d.Monto.ToString(inv) : "")" data-cxp-monto-pago />
 
             <div class="grid gap-4 xl:grid-cols-3 xl:items-start">
@@ -194,7 +219,7 @@
                     <span class="erp-total__otra" data-cxp-diferencia>Es la suma de lo que le pagás a cada factura.</span>
                 </p>
                 <div class="erp-barra-accion__botones">
-                    <a asp-action="Index" class="btn-erp-ghost">Cancelar</a>
+                    <a href="@(vuelta?.Url ?? Url.Action("Index"))" class="btn-erp-ghost">Cancelar</a>
                     <button type="submit" class="btn-erp-primary whitespace-nowrap" data-cxp-submit>
                         <span class="material-symbols-outlined" aria-hidden="true">payments</span>
                         Registrar pago

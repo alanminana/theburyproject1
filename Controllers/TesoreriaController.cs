@@ -39,12 +39,17 @@ namespace TheBuryProject.Controllers
 
         [HttpGet]
         [PermisoRequerido(Modulo = "tesoreria", Accion = "configure")]
-        public IActionResult Crear() => View("Form_tw", new OrigenFondosFormViewModel { Datos = new OrigenFondosRequest { Activo = true } });
+        public IActionResult Crear(string? returnUrl)
+        {
+            RecordarVuelta(returnUrl);
+            return View("Form_tw", new OrigenFondosFormViewModel { Datos = new OrigenFondosRequest { Activo = true } });
+        }
 
         [HttpGet]
         [PermisoRequerido(Modulo = "tesoreria", Accion = "configure")]
-        public async Task<IActionResult> Editar(int id)
+        public async Task<IActionResult> Editar(int id, string? returnUrl)
         {
+            RecordarVuelta(returnUrl);
             var o = await _service.ObtenerOrigenAsync(id);
             if (o is null)
                 return NotFound();
@@ -62,8 +67,9 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "tesoreria", Accion = "configure")]
-        public async Task<IActionResult> Guardar(OrigenFondosRequest datos)
+        public async Task<IActionResult> Guardar(OrigenFondosRequest datos, string? returnUrl)
         {
+            RecordarVuelta(returnUrl);
             var resultado = await _service.GuardarOrigenAsync(datos, _currentUser.GetUsername());
             if (!resultado.Ok)
             {
@@ -73,20 +79,23 @@ namespace TheBuryProject.Controllers
             }
 
             TempData["Success"] = datos.Id.HasValue ? "Origen de fondos actualizado." : "Origen de fondos creado.";
-            return RedirectToAction(nameof(Index));
+            return this.VolverO(returnUrl, RedirectToAction(nameof(Index)));
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "tesoreria", Accion = "configure")]
-        public async Task<IActionResult> Eliminar(int id)
+        public async Task<IActionResult> Eliminar(int id, string? returnUrl)
         {
             var resultado = await _service.EliminarOrigenAsync(id, _currentUser.GetUsername());
             if (resultado.Ok)
                 TempData["Success"] = "Origen de fondos eliminado.";
             else
                 TempData["Error"] = resultado.Error;
-            return RedirectToAction(nameof(Index));
+            return this.VolverO(returnUrl, RedirectToAction(nameof(Index)));
         }
+
+        // S-11: la dirección de origen (el listado con su período), solo si es local, para «Cancelar» y el campo oculto del envío.
+        private void RecordarVuelta(string? returnUrl) => ViewData[VueltaAlLugar.Parametro] = Url.GetSafeReturnUrl(returnUrl);
     }
 }

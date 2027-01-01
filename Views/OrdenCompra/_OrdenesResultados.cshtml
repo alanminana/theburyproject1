@@ -5,7 +5,12 @@
     var filtro = Model.Filtro;
     var pagina = Model.Pagina;
     var enContexto = Model.ProveedorEnContexto is not null;
-    var filaDatos = new ViewDataDictionary(ViewData) { ["Permisos"] = PermisosOrdenCompraUi.De(User), ["Hoy"] = Reloj.HoyComercial() };
+    // S-11: lo que se abre o se envía desde una fila vuelve a esta misma dirección, con la búsqueda, los filtros y la página (sin
+    // «parcial»: la búsqueda en vivo también dibuja las filas, y la vuelta es la pantalla entera).
+    var filaDatos = new ViewDataDictionary(ViewData)
+    {
+        ["Permisos"] = PermisosOrdenCompraUi.De(User), ["Hoy"] = Reloj.HoyComercial(), ["Aqui"] = Context.Request.DireccionActual()
+    };
     var ar = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
 
     // Los enlaces de la pantalla conservan la búsqueda; cambiar algo vuelve a la primera página.
@@ -34,6 +39,7 @@
     var sinFiltros = Url.Action("Index", "OrdenCompra", new
     {
         ProveedorId = enContexto ? filtro.ProveedorId : null,
+        FichaProveedor = enContexto ? true : (bool?)null,
         Vista = filtro.Vista == VistaOrdenesCompra.Todas ? (VistaOrdenesCompra?)null : filtro.Vista
     });
 

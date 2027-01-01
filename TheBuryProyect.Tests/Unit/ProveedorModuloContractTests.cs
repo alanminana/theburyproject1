@@ -96,8 +96,12 @@ public class ProveedorModuloContractTests
                     < index.IndexOf("data-proveedor-modal=\"create\"", StringComparison.Ordinal));
         Assert.True(resultados.IndexOf("@if (puedeEditar)", StringComparison.Ordinal)
                     < resultados.IndexOf("data-proveedor-modal=\"edit\"", StringComparison.Ordinal));
-        Assert.True(resultados.IndexOf("@if (puedeEliminar)", StringComparison.Ordinal)
-                    < resultados.IndexOf("data-proveedor-delete-form", StringComparison.Ordinal));
+        // S-13: «Eliminar» exige el permiso y además que la baja lo acepte (lo calcula el listado); el formulario va dentro de esa condición.
+        Assert.Contains("var eliminaFila = puedeEliminar && p.SePuedeEliminar;", resultados);
+        Assert.True(resultados.IndexOf("@if (eliminaFila)", StringComparison.Ordinal) is var condicion && condicion >= 0
+                    && condicion < resultados.IndexOf("data-proveedor-delete-form", StringComparison.Ordinal));
+        // «Desactivar proveedor» de la fila, con el permiso de editar (el mismo de CambiarActividad).
+        Assert.Contains("var desactivaFila = !eliminaFila && puedeEditar && p.Activo", resultados);
         // El vacío ofrece el alta solo con el permiso.
         Assert.True(resultados.IndexOf("@if (User.TienePermiso(\"proveedores\", \"create\"))", StringComparison.Ordinal)
                     < resultados.IndexOf("data-proveedor-modal=\"create\"", StringComparison.Ordinal));
@@ -118,9 +122,11 @@ public class ProveedorModuloContractTests
         Assert.Contains("data-confirm=\"", formulario);
         Assert.Contains("@p.RazonSocial", formulario);
         Assert.Contains("data-prevent-double-submit", formulario);
-        // La confirmación nombra la consecuencia y lo que lo impide (reglas de ProveedorService.DeleteAsync).
+        // La confirmación nombra la consecuencia. Desde la tanda 2 «Eliminar» solo se ofrece si la baja lo acepta
+        // (ProveedorService.MotivosParaNoEliminarAsync), así que ya no explica lo que lo impide: solo la consecuencia.
         Assert.Contains("data-confirm-title=\"Eliminar proveedor\"", formulario);
-        Assert.Contains("No se puede si tiene órdenes de compra, cheques vigentes o saldo en la cuenta corriente.", formulario);
+        Assert.Contains("deja de aparecer en la lista de proveedores.", formulario);
+        Assert.DoesNotContain("No se puede si tiene", formulario);
         // Un handler propio volvería a preguntar o a enviar por fuera del confirmador global (csp-actions.js).
         Assert.DoesNotContain("data-proveedor-delete-form", Leer("wwwroot", "js", "proveedor-module.js"));
     }

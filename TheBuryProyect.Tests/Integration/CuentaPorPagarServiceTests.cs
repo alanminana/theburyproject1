@@ -690,6 +690,79 @@ public class CuentaPorPagarServiceTests : IDisposable
         Assert.Equal(999m, (await _service.ObtenerEstadoCuentaAsync(p2.Id))!.SaldoNeto);
     }
 
+    // ── S-02: «Le debés» es el saldo neto de la cuenta corriente, con su desglose ──
+
+    [Fact]
+    public async Task Deuda_EsElSaldoNetoDeLaCuentaCorriente_ConSuDesglose()
+    {
+        var prov = await SeedProveedorAsync();
+        var f1 = await NuevoComprobanteAsync(prov.Id, "F-1", 1000m);
+        await NuevoComprobanteAsync(prov.Id, "ND-1", 200m, TipoComprobanteProveedor.NotaDebito);
+        var nc = await NuevoComprobanteAsync(prov.Id, "NC-1", 150m, TipoComprobanteProveedor.NotaCredito);
+        Assert.True((await _service.ImputarNotaCreditoAsync(nc, new[] { new ImputacionRequest { ComprobanteId = f1, Monto = 100m } }, null, "t")).Ok);
+        Assert.True((await _service.RegistrarPagoAsync(Pago(prov.Id, 400m, (f1, 400m)), "t")).Ok);
+        var pagoMalo = (await _service.RegistrarPagoAsync(Pago(prov.Id, 100m, (f1, 100m)), "t")).Id!.Value;
+        Assert.True((await _service.AnularPagoAsync(pagoMalo, "error", "t")).Ok);
+        var anulada = await NuevoComprobanteAsync(prov.Id, "F-2", 300m);
+        Assert.True((await _service.AnularComprobanteAsync(anulada, "mal cargada", "t")).Ok);
+
+        var deuda = await _service.ObtenerDeudaAsync(prov.Id);
+        var cuenta = (await _service.ObtenerEstadoCuentaAsync(prov.Id))!;
+
+        // F-1 debe 500 y ND-1 200; la NC tiene 50 sin usar; la factura anulada no cuenta.
+        Assert.Equal(700m, deuda.FacturasSinPagar);
+        Assert.Equal(2, deuda.FacturasSinPagarCantidad);
+        Assert.Equal(50m, deuda.NotasCreditoSinUsar);
+        Assert.Equal(0m, deuda.AnticiposSinUsar);
+        Assert.Equal(650m, deuda.LeDebes);
+        Assert.Equal(cuenta.SaldoNeto, deuda.LeDebes);
+        Assert.Equal(cuenta.SaldoComprobantes, deuda.FacturasSinPagar);
+        Assert.Equal(cuenta.NotasCreditoSinAplicar, deuda.NotasCreditoSinUsar);
+    }
+
+    [Fact]
+    public async Task Deuda_DeTodos_SumaCadaProveedor_YSeparaLoVencidoYLoQueVenceEnLaSemana()
+    {
+        var p1 = await SeedProveedorAsync("P1");
+        var p2 = await SeedProveedorAsync("P2");
+        var hoy = Hoy.ToDateTime(TimeOnly.MinValue);
+        await NuevoComprobanteAsync(p1.Id, "F-1", 100m, vencimiento: hoy.AddDays(-1)); // vencida ayer
+        await NuevoComprobanteAsync(p1.Id, "F-2", 200m, vencimiento: hoy);             // vence hoy: esta semana
+        await NuevoComprobanteAsync(p2.Id, "F-1", 400m, vencimiento: hoy.AddDays(7));  // dentro de 7 días: esta semana
+        await NuevoComprobanteAsync(p2.Id, "F-2", 800m, vencimiento: hoy.AddDays(8));  // más adelante
+        await NuevoComprobanteAsync(p2.Id, "F-3", 1600m);                              // sin vencimiento
+        await NuevoComprobanteAsync(p2.Id, "NC-1", 50m, TipoComprobanteProveedor.NotaCredito);
+
+        var todos = await _service.ObtenerDeudaAsync();
+        var uno = await _service.ObtenerDeudaAsync(p1.Id);
+        var dos = await _service.ObtenerDeudaAsync(p2.Id);
+
+        Assert.Equal(3100m, todos.FacturasSinPagar);
+        Assert.Equal(5, todos.FacturasSinPagarCantidad);
+        Assert.Equal(50m, todos.NotasCreditoSinUsar);
+        Assert.Equal(3050m, todos.LeDebes);
+        Assert.Equal(uno.LeDebes + dos.LeDebes, todos.LeDebes);
+        Assert.Equal(100m, todos.Vencido);
+        Assert.Equal(600m, todos.VenceEn7Dias);
+        Assert.Equal(100m, uno.Vencido);
+        Assert.Equal(200m, uno.VenceEn7Dias);
+        Assert.Equal(0m, dos.Vencido);
+    }
+
+    [Fact]
+    public async Task Deuda_ConMasAFavorQueFacturas_DaNegativo()
+    {
+        var prov = await SeedProveedorAsync();
+        await NuevoComprobanteAsync(prov.Id, "F-1", 100m);
+        await NuevoComprobanteAsync(prov.Id, "NC-1", 250m, TipoComprobanteProveedor.NotaCredito);
+
+        var deuda = await _service.ObtenerDeudaAsync(prov.Id);
+
+        Assert.Equal(-150m, deuda.LeDebes);
+        Assert.Equal(250m, deuda.AFavorSinUsar);
+        Assert.Equal((await _service.ObtenerEstadoCuentaAsync(prov.Id))!.SaldoNeto, deuda.LeDebes);
+    }
+
     [Theory]
     [InlineData(1, 0)]     // vence mañana: por vencer
     [InlineData(0, 0)]     // vence hoy: por vencer
@@ -741,6 +814,37 @@ public class CuentaPorPagarServiceTests : IDisposable
         Assert.Equal(2, todos.Proveedores.Count);
         Assert.Equal(40m, todos.VencidoMas60);
         Assert.Equal(890m, todos.Total);
+    }
+
+    [Fact]
+    public async Task Antiguedad_LoQueEstaAFavorVaEnSuColumnaSinTocarLosTramos_YUnProveedorSoloConSaldoAFavorTambienFigura()
+    {
+        // S-02 (tanda 2 de Proveedores): la antigüedad muestra aparte lo que está a favor sin aplicar (notas de crédito y anticipos
+        // vigentes), lo mismo que resta «Le debés»; los tramos siguen siendo solo las facturas y notas de débito sin pagar.
+        var conDeuda = await SeedProveedorAsync("A con deuda");
+        var soloAFavor = await SeedProveedorAsync("B solo a favor");
+        var f = await NuevoComprobanteAsync(conDeuda.Id, "F-1", 1000m, vencimiento: new DateTime(2026, 10, 1));
+        var nc = await NuevoComprobanteAsync(conDeuda.Id, "NC-1", 300m, TipoComprobanteProveedor.NotaCredito);
+        Assert.True((await _service.ImputarNotaCreditoAsync(nc, new[] { new ImputacionRequest { ComprobanteId = f, Monto = 100m } }, null, "t")).Ok);
+        var anulada = await NuevoComprobanteAsync(conDeuda.Id, "NC-2", 50m, TipoComprobanteProveedor.NotaCredito);
+        Assert.True((await _service.AnularComprobanteAsync(anulada, "error", "t")).Ok);
+        Assert.True((await _service.RegistrarAnticipoAsync(new AnticipoProveedorRequest
+        {
+            ProveedorId = soloAFavor.Id, Fecha = new DateTime(2026, 11, 2), Monto = 80m, OrigenFondosId = 1, Medio = MedioPagoProveedor.Transferencia
+        }, "t")).Ok);
+
+        var todos = await _service.ObtenerAntiguedadAsync();
+        var propio = await _service.ObtenerAntiguedadAsync(soloAFavor.Id);
+
+        Assert.Equal(new[] { "A con deuda", "B solo a favor" }, todos.Proveedores.Select(p => p.ProveedorNombre));
+        var a = todos.Proveedores[0];
+        Assert.Equal((900m, 200m), (a.Vencido31a60, a.AFavorSinAplicar)); // la nota aplicada en parte: queda 200 a favor; la anulada no cuenta
+        Assert.Equal(900m, a.Total);                                        // lo que está a favor no se descuenta de los tramos
+        var b = Assert.Single(propio.Proveedores);
+        Assert.Equal((0m, 80m), (b.Total, b.AFavorSinAplicar));
+        Assert.Equal((900m, 280m), (todos.Total, todos.AFavorSinAplicar));
+        // Tramos menos lo que está a favor es «Le debés».
+        Assert.Equal((await _service.ObtenerDeudaAsync()).LeDebes, todos.Total - todos.AFavorSinAplicar);
     }
 
     [Fact]

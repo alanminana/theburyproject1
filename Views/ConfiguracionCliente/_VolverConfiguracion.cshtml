@@ -2,7 +2,5 @@
    un rechazo (B-9). ViewData["ReturnUrl"] ya lo validó el servidor (Url.GetSafeReturnUrl: solo una dirección local). *@
 @if (ViewData["ReturnUrl"] is string { Length: > 0 } returnUrl)
 {
-    <a href="@returnUrl" class="btn-erp-ghost">
-        <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span> Volver
-    </a>
+    <partial name="_VolverAlLugar" model="new TheBuryProject.Helpers.VolverAlLugar(returnUrl)" />
 }

@@ -45,20 +45,27 @@ namespace TheBuryProject.Controllers
                 PuedeRegistrarComprobantes = User.TienePermiso("cuentasporpagar", "createinvoice"),
                 PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay")
             };
-            return parcial ? PartialView("_CxpResultados", vm) : View("Index_tw", vm);
+            if (parcial)
+                return PartialView("_CxpResultados", vm);
+
+            // S-02: «Le debés» no depende de la búsqueda ni del estado: solo del proveedor elegido (o de todos).
+            vm.Deuda = await _service.ObtenerDeudaAsync(filtro.ProveedorId);
+            return View("Index_tw", vm);
         }
 
         [HttpGet]
-        public async Task<IActionResult> Detalle(int id)
+        public async Task<IActionResult> Detalle(int id, string? returnUrl)
         {
             var detalle = await _service.ObtenerComprobanteAsync(id);
+            RecordarVuelta(returnUrl);
             return detalle is null ? NotFound() : View("Detalle_tw", detalle);
         }
 
         [HttpGet]
-        public async Task<IActionResult> Pago(int id)
+        public async Task<IActionResult> Pago(int id, string? returnUrl)
         {
             var pago = await _service.ObtenerPagoAsync(id);
+            RecordarVuelta(returnUrl);
             return pago is null ? NotFound() : View("Pago_tw", pago);
         }
 
@@ -76,7 +83,8 @@ namespace TheBuryProject.Controllers
                 Pagos = await _service.ListarPagosAsync(proveedorId),
                 Anticipos = await _service.ListarAnticiposAsync(proveedorId),
                 PuedeRegistrarComprobantes = User.TienePermiso("cuentasporpagar", "createinvoice"),
-                PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay")
+                PuedeRegistrarPagos = User.TienePermiso("cuentasporpagar", "pay"),
+                Deuda = await _service.ObtenerDeudaAsync(proveedorId)
             });
         }
 
@@ -87,7 +95,8 @@ namespace TheBuryProject.Controllers
             {
                 Antiguedad = await _service.ObtenerAntiguedadAsync(proveedorId),
                 Proveedores = await _service.ObtenerProveedoresAsync(),
-                ProveedorId = proveedorId
+                ProveedorId = proveedorId,
+                Deuda = await _service.ObtenerDeudaAsync(proveedorId)
             });
         }
 
@@ -95,8 +104,10 @@ namespace TheBuryProject.Controllers
 
         [HttpGet]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "createinvoice")]
-        public async Task<IActionResult> Crear(int? proveedorId, int? ordenCompraId, TipoComprobanteProveedor tipo = TipoComprobanteProveedor.Factura)
+        public async Task<IActionResult> Crear(int? proveedorId, int? ordenCompraId, TipoComprobanteProveedor tipo = TipoComprobanteProveedor.Factura,
+            string? returnUrl = null)
         {
+            RecordarVuelta(returnUrl);
             if (!proveedorId.HasValue && ordenCompraId.HasValue)
                 proveedorId = await _service.ObtenerProveedorDeOrdenCompraAsync(ordenCompraId.Value);
 
@@ -112,8 +123,9 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "createinvoice")]
-        public async Task<IActionResult> Crear(ComprobanteProveedorRequest datos)
+        public async Task<IActionResult> Crear(ComprobanteProveedorRequest datos, string? returnUrl)
         {
+            RecordarVuelta(returnUrl);
             if (!ModelState.IsValid)
             {
                 ViewBag.Errores = ErroresDelFormulario();
@@ -127,8 +139,10 @@ namespace TheBuryProject.Controllers
                 return View("Crear_tw", await ArmarFormularioComprobanteAsync(datos));
             }
 
-            TempData["Success"] = "Comprobante registrado.";
-            return RedirectToAction(nameof(Detalle), new { id = resultado.Id });
+            TempData["Success"] = await ComprobanteAsync(resultado.Id) is { } nuevo
+                ? $"Registraste {CuentaPorPagarUiHelper.NombreComprobante(nuevo)}."
+                : "Registraste el comprobante.";
+            return IrConLaVuelta(nameof(Detalle), resultado.Id, returnUrl);
         }
 
         [HttpPost]
@@ -137,7 +151,9 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> Anular(int id, string? motivo)
         {
             var resultado = await _service.AnularComprobanteAsync(id, motivo, _currentUser.GetUsername());
-            Avisar(resultado, "Comprobante anulado.");
+            Avisar(resultado, await ComprobanteAsync(id) is { } anulado
+                ? $"Anulaste {CuentaPorPagarUiHelper.NombreComprobante(anulado)}."
+                : "Anulaste el comprobante.");
             return RedirectToAction(nameof(Detalle), new { id });
         }
 
@@ -145,8 +161,9 @@ namespace TheBuryProject.Controllers
 
         [HttpGet]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "pay")]
-        public async Task<IActionResult> Pagar(int? proveedorId, int? comprobanteId)
+        public async Task<IActionResult> Pagar(int? proveedorId, int? comprobanteId, string? returnUrl)
         {
+            RecordarVuelta(returnUrl);
             var datos = new PagoProveedorRequest
             {
                 ProveedorId = proveedorId ?? 0,
@@ -171,8 +188,9 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "pay")]
-        public async Task<IActionResult> Pagar(PagoProveedorRequest datos)
+        public async Task<IActionResult> Pagar(PagoProveedorRequest datos, string? returnUrl)
         {
+            RecordarVuelta(returnUrl);
             if (!ModelState.IsValid)
             {
                 ViewBag.Errores = ErroresDelFormulario();
@@ -188,8 +206,10 @@ namespace TheBuryProject.Controllers
 
             TempData["Success"] = resultado.YaRegistrado
                 ? "Ese pago ya estaba registrado; no se duplicó."
-                : "Pago registrado.";
-            return RedirectToAction(nameof(Pago), new { id = resultado.Id });
+                : await PagoAsync(resultado.Id) is { } pago
+                    ? $"Registraste el pago de {CuentaPorPagarUiHelper.Moneda(pago.Monto)} a {pago.ProveedorNombre}."
+                    : "Registraste el pago.";
+            return IrConLaVuelta(nameof(Pago), resultado.Id, returnUrl);
         }
 
         [HttpPost]
@@ -198,23 +218,27 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> AnularPago(int id, string? motivo)
         {
             var resultado = await _service.AnularPagoAsync(id, motivo, _currentUser.GetUsername());
-            Avisar(resultado, "Pago anulado: los saldos fueron restituidos.");
+            Avisar(resultado, await PagoAsync(id) is { } pago
+                ? $"Anulaste el pago de {CuentaPorPagarUiHelper.Moneda(pago.Monto)} a {pago.ProveedorNombre}: los saldos fueron restituidos."
+                : "Anulaste el pago: los saldos fueron restituidos.");
             return RedirectToAction(nameof(Pago), new { id });
         }
 
         // ---------- anticipos (Tesorería administrativa) ----------
 
         [HttpGet]
-        public async Task<IActionResult> Anticipo(int id)
+        public async Task<IActionResult> Anticipo(int id, string? returnUrl)
         {
             var anticipo = await _service.ObtenerAnticipoAsync(id);
+            RecordarVuelta(returnUrl);
             return anticipo is null ? NotFound() : View("Anticipo_tw", anticipo);
         }
 
         [HttpGet]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "pay")]
-        public async Task<IActionResult> Anticipar(int? proveedorId)
+        public async Task<IActionResult> Anticipar(int? proveedorId, string? returnUrl)
         {
+            RecordarVuelta(returnUrl);
             var datos = new AnticipoProveedorRequest { ProveedorId = proveedorId ?? 0, ClaveIdempotencia = Guid.NewGuid().ToString("N") };
             return View("Anticipar_tw", await ArmarFormularioAnticipoAsync(datos));
         }
@@ -222,8 +246,9 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "pay")]
-        public async Task<IActionResult> Anticipar(AnticipoProveedorRequest datos)
+        public async Task<IActionResult> Anticipar(AnticipoProveedorRequest datos, string? returnUrl)
         {
+            RecordarVuelta(returnUrl);
             if (!ModelState.IsValid)
             {
                 ViewBag.Errores = ErroresDelFormulario();
@@ -239,8 +264,10 @@ namespace TheBuryProject.Controllers
 
             TempData["Success"] = resultado.YaRegistrado
                 ? "Ese anticipo ya estaba registrado; no se duplicó."
-                : "Anticipo registrado.";
-            return RedirectToAction(nameof(Anticipo), new { id = resultado.Id });
+                : await AnticipoAsync(resultado.Id) is { } anticipo
+                    ? $"Registraste el anticipo de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}."
+                    : "Registraste el anticipo.";
+            return IrConLaVuelta(nameof(Anticipo), resultado.Id, returnUrl);
         }
 
         [HttpPost]
@@ -249,14 +276,17 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> AnularAnticipo(int id, string? motivo)
         {
             var resultado = await _service.AnularAnticipoAsync(id, motivo, _currentUser.GetUsername());
-            Avisar(resultado, "Anticipo anulado.");
+            Avisar(resultado, await AnticipoAsync(id) is { } anticipo
+                ? $"Anulaste el anticipo de {CuentaPorPagarUiHelper.Moneda(anticipo.Monto)} a {anticipo.ProveedorNombre}."
+                : "Anulaste el anticipo.");
             return RedirectToAction(nameof(Anticipo), new { id });
         }
 
         [HttpGet]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "pay")]
-        public async Task<IActionResult> AplicarAnticipo(int id)
+        public async Task<IActionResult> AplicarAnticipo(int id, string? returnUrl)
         {
+            RecordarVuelta(returnUrl);
             var vm = await ArmarAplicacionAnticipoAsync(id, null, Guid.NewGuid().ToString("N"));
             return vm is null ? NotFound() : View("AplicarAnticipo_tw", vm);
         }
@@ -264,8 +294,9 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "pay")]
-        public async Task<IActionResult> AplicarAnticipo(int id, List<ImputacionRequest> imputaciones, string? claveIdempotencia)
+        public async Task<IActionResult> AplicarAnticipo(int id, List<ImputacionRequest> imputaciones, string? claveIdempotencia, string? returnUrl)
         {
+            RecordarVuelta(returnUrl);
             if (!ModelState.IsValid)
             {
                 var invalido = await ArmarAplicacionAnticipoAsync(id, imputaciones, claveIdempotencia);
@@ -287,8 +318,10 @@ namespace TheBuryProject.Controllers
 
             TempData["Success"] = resultado.YaRegistrado
                 ? "Esa aplicación ya estaba registrada; no se duplicó."
-                : "Anticipo aplicado a las facturas.";
-            return RedirectToAction(nameof(Anticipo), new { id });
+                : await AnticipoAsync(id) is { } aplicado
+                    ? $"Aplicaste el anticipo de {CuentaPorPagarUiHelper.Moneda(aplicado.Monto)} a facturas de {aplicado.ProveedorNombre}."
+                    : "Aplicaste el anticipo a las facturas.";
+            return IrConLaVuelta(nameof(Anticipo), id, returnUrl);
         }
 
         [HttpPost]
@@ -297,10 +330,13 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> AnularAplicacionAnticipo(int id, int anticipoId, string? motivo)
         {
             var resultado = await _service.AnularAplicacionAnticipoAsync(id, motivo, _currentUser.GetUsername());
-            Avisar(resultado, "Aplicación anulada: los saldos fueron restituidos.");
             // El destino es siempre el anticipo al que realmente pertenece la aplicación, nunca un id arbitrario del POST.
             var anticipo = await _service.ObtenerAnticipoAsync(anticipoId);
-            return anticipo is not null && anticipo.Aplicaciones.Any(a => a.Id == id)
+            var aplicacion = anticipo?.Aplicaciones.FirstOrDefault(a => a.Id == id);
+            Avisar(resultado, aplicacion is not null
+                ? $"Anulaste la aplicación del anticipo a la factura {aplicacion.ComprobanteNumero} de {anticipo!.ProveedorNombre}: los saldos fueron restituidos."
+                : "Anulaste la aplicación: los saldos fueron restituidos.");
+            return aplicacion is not null
                 ? RedirectToAction(nameof(Anticipo), new { id = anticipoId })
                 : RedirectToAction(nameof(Index));
         }
@@ -309,8 +345,9 @@ namespace TheBuryProject.Controllers
 
         [HttpGet]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "pay")]
-        public async Task<IActionResult> ImputarNotaCredito(int id)
+        public async Task<IActionResult> ImputarNotaCredito(int id, string? returnUrl)
         {
+            RecordarVuelta(returnUrl);
             var vm = await ArmarImputacionNotaCreditoAsync(id, null, Guid.NewGuid().ToString("N"));
             return vm is null ? NotFound() : View("ImputarNotaCredito_tw", vm);
         }
@@ -318,8 +355,9 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "cuentasporpagar", Accion = "pay")]
-        public async Task<IActionResult> ImputarNotaCredito(int id, List<ImputacionRequest> imputaciones, string? claveIdempotencia)
+        public async Task<IActionResult> ImputarNotaCredito(int id, List<ImputacionRequest> imputaciones, string? claveIdempotencia, string? returnUrl)
         {
+            RecordarVuelta(returnUrl);
             if (!ModelState.IsValid)
             {
                 var invalido = await ArmarImputacionNotaCreditoAsync(id, imputaciones, claveIdempotencia);
@@ -341,8 +379,10 @@ namespace TheBuryProject.Controllers
 
             TempData["Success"] = resultado.YaRegistrado
                 ? "Esa aplicación ya estaba registrada; no se duplicó."
-                : "Nota de crédito aplicada.";
-            return RedirectToAction(nameof(Detalle), new { id });
+                : await ComprobanteAsync(id) is { } nota
+                    ? $"Aplicaste {CuentaPorPagarUiHelper.NombreComprobante(nota)}."
+                    : "Aplicaste la nota de crédito.";
+            return IrConLaVuelta(nameof(Detalle), id, returnUrl);
         }
 
         [HttpPost]
@@ -351,12 +391,14 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> AnularImputacionNotaCredito(int id, int comprobanteId, string? motivo)
         {
             var resultado = await _service.AnularImputacionNotaCreditoAsync(id, motivo, _currentUser.GetUsername());
-            Avisar(resultado, "Aplicación anulada: los saldos fueron restituidos.");
 
             // Se vuelve al comprobante desde el que se operó solo si realmente forma parte de la aplicación;
             // un comprobanteId arbitrario del POST no se usa como destino.
             var destino = comprobanteId;
             var partes = await _service.ObtenerComprobantesDeImputacionAsync(id);
+            Avisar(resultado, partes is { } nc && await ComprobanteAsync(nc.NotaCreditoId) is { } nota
+                ? $"Anulaste la aplicación de {CuentaPorPagarUiHelper.NombreComprobante(nota)}: los saldos fueron restituidos."
+                : "Anulaste la aplicación: los saldos fueron restituidos.");
             if (partes is { } p && comprobanteId != p.NotaCreditoId && comprobanteId != p.ComprobanteId)
                 destino = p.NotaCreditoId;
             else if (partes is null)
@@ -390,6 +432,7 @@ namespace TheBuryProject.Controllers
                 if (vm.Proveedor is not null)
                 {
                     vm.Pendientes = await _service.ObtenerPendientesAsync(datos.ProveedorId);
+                    vm.Deuda = await _service.ObtenerDeudaAsync(datos.ProveedorId);
                     vm.Cheques = await _service.ObtenerChequesAsync(datos.ProveedorId);
                     vm.Origenes = await _tesoreria.ListarOrigenesAsync(soloActivos: true);
                     vm.Reciente = AvisoOperacionRecienteViewModel.AlPagar(
@@ -459,6 +502,32 @@ namespace TheBuryProject.Controllers
                     await _service.ObtenerAplicacionRecienteDeNotaCreditoAsync(notaCreditoId), _currentUser.GetUsername())
             };
         }
+
+        // S-11: la dirección de origen, solo si es local (si no, null), para «Cancelar», «‹ Volver a …» y el campo oculto del envío.
+        private void RecordarVuelta(string? returnUrl) => ViewData[VueltaAlLugar.Parametro] = Url.GetSafeReturnUrl(returnUrl);
+
+        // S-11: después de guardar se va adonde se iba (el comprobante, el pago o el anticipo), con la vuelta al lugar de origen.
+        // Si el origen ya es esa misma pantalla (aplicar desde el anticipo o la nota de crédito), se vuelve a él tal como estaba,
+        // con su propia vuelta: así la pantalla no ofrece volver a sí misma.
+        private IActionResult IrConLaVuelta(string accion, int? id, string? returnUrl)
+        {
+            var vuelta = Url.GetSafeReturnUrl(returnUrl);
+            var destino = Url.Action(accion, new { id });
+            if (vuelta is not null && destino is not null
+                && string.Equals(vuelta.Split('?', '#')[0], destino, StringComparison.OrdinalIgnoreCase))
+                return LocalRedirect(vuelta);
+            return RedirectToAction(accion, new { id, returnUrl = vuelta });
+        }
+
+        // P-34: los avisos nombran lo que se hizo. Se relee después de operar; si no está, el aviso queda sin nombre.
+        private async Task<ComprobanteProveedorItem?> ComprobanteAsync(int? id) =>
+            id is { } valor ? (await _service.ObtenerComprobanteAsync(valor))?.Cabecera : null;
+
+        private async Task<PagoProveedorItem?> PagoAsync(int? id) =>
+            id is { } valor ? await _service.ObtenerPagoAsync(valor) : null;
+
+        private async Task<AnticipoProveedorItem?> AnticipoAsync(int? id) =>
+            id is { } valor ? await _service.ObtenerAnticipoAsync(valor) : null;
 
         private void Avisar(ResultadoCxp resultado, string mensajeOk)
         {

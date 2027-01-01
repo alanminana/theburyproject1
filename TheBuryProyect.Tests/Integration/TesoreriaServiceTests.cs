@@ -444,6 +444,10 @@ public class TesoreriaServiceTests : IDisposable
         Assert.Equal(600m, antes.SaldoNeto); // 1000 de la factura - 400 ya entregados
         Assert.Equal(400m, antes.AnticiposSinAplicar);
         Assert.Equal(1000m, antes.SaldoComprobantes);
+        // «Le debés» (S-02) da la misma cifra y separa lo que está a favor.
+        var deudaAntes = await _cxp.ObtenerDeudaAsync(prov.Id);
+        Assert.Equal(antes.SaldoNeto, deudaAntes.LeDebes);
+        Assert.Equal(400m, deudaAntes.AnticiposSinUsar);
         Assert.Contains(antes.Movimientos, m => m.Tipo == TipoMovimientoCuentaPorPagar.Anticipo && m.AnticipoId == anticipo && m.Haber == 400m);
 
         Assert.True((await _cxp.AplicarAnticipoAsync(anticipo, Aplica((f, 400m)), null, "t")).Ok);
@@ -451,12 +455,14 @@ public class TesoreriaServiceTests : IDisposable
         Assert.Equal(600m, despues.SaldoNeto); // aplicar reclasifica, no cambia la deuda neta
         Assert.Equal(0m, despues.AnticiposSinAplicar);
         Assert.Equal(600m, despues.SaldoComprobantes);
+        Assert.Equal(despues.SaldoNeto, (await _cxp.ObtenerDeudaAsync(prov.Id)).LeDebes);
 
         var aplicacion = (await _cxp.ObtenerAnticipoAsync(anticipo))!.Aplicaciones.Single().Id;
         Assert.True((await _cxp.AnularAplicacionAnticipoAsync(aplicacion, "revertir", "t")).Ok);
         Assert.True((await _cxp.AnularAnticipoAsync(anticipo, "revertir", "t")).Ok);
         var anulado = (await _cxp.ObtenerEstadoCuentaAsync(prov.Id))!;
         Assert.Equal(1000m, anulado.SaldoNeto);
+        Assert.Equal(1000m, (await _cxp.ObtenerDeudaAsync(prov.Id)).LeDebes);
         Assert.Contains(anulado.Movimientos, m => m.Tipo == TipoMovimientoCuentaPorPagar.AnulacionAnticipo && m.Debe == 400m);
     }
 

@@ -75,11 +75,11 @@
       "origen": [
         {
           "vista": "Views/Proveedor/Index_tw.cshtml",
-          "hash": "d3c6f22450bea25f"
+          "hash": "221c10058ea26fe9"
         },
         {
           "vista": "Views/Proveedor/_ProveedoresResultados.cshtml",
-          "hash": "12dbc86f3aa8e7c3"
+          "hash": "cc0f1c0d9aed2971"
         }
       ]
     },
@@ -90,11 +90,11 @@
       "origen": [
         {
           "vista": "Views/Proveedor/Index_tw.cshtml",
-          "hash": "d3c6f22450bea25f"
+          "hash": "221c10058ea26fe9"
         },
         {
           "vista": "Views/Proveedor/_ProveedoresResultados.cshtml",
-          "hash": "12dbc86f3aa8e7c3"
+          "hash": "cc0f1c0d9aed2971"
         }
       ]
     },
@@ -105,15 +105,15 @@
       "origen": [
         {
           "vista": "Views/OrdenCompra/Index_tw.cshtml",
-          "hash": "c8fa41d64ac2c4f6"
+          "hash": "4a587cae91ec85b5"
         },
         {
           "vista": "Views/OrdenCompra/_OrdenesResultados.cshtml",
-          "hash": "ea24ff96495d9b6b"
+          "hash": "826d49f940cdfd6d"
         },
         {
           "vista": "Views/OrdenCompra/_OrdenCompraFila.cshtml",
-          "hash": "6932925aec647f75"
+          "hash": "8f0d8d7e57ffb876"
         }
       ]
     },
@@ -124,15 +124,15 @@
       "origen": [
         {
           "vista": "Views/OrdenCompra/Index_tw.cshtml",
-          "hash": "c8fa41d64ac2c4f6"
+          "hash": "4a587cae91ec85b5"
         },
         {
           "vista": "Views/OrdenCompra/_OrdenesResultados.cshtml",
-          "hash": "ea24ff96495d9b6b"
+          "hash": "826d49f940cdfd6d"
         },
         {
           "vista": "Views/OrdenCompra/_OrdenCompraFila.cshtml",
-          "hash": "6932925aec647f75"
+          "hash": "8f0d8d7e57ffb876"
         }
       ]
     },

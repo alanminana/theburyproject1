@@ -1,7 +1,8 @@
 @model TheBuryProject.ViewModels.AntiguedadDeudaViewModel
 @* C11 Antigüedad de deuda: cuánto se debe a cada proveedor, por tramo de vencimiento. Lo vencido hace más de 60 días se marca
    con texto, no solo con color. El proveedor se elige y se confirma con «Ver»: cambiar de página al mover la selección
-   sorprende (sobre todo con el teclado). *@
+   sorprende (sobre todo con el teclado). Arriba, «Le debés» (_LeDebes, S-02) de todos o del proveedor elegido; en la tabla, lo
+   que está a favor sin aplicar va en su columna y no se descuenta de los tramos. *@
 @{
     ViewData["Title"] = "Antigüedad de deuda con proveedores";
     var a = Model.Antiguedad;
@@ -24,6 +25,9 @@
         <p class="mt-2">
             Saldos pendientes de facturas y notas de débito al @CuentaPorPagarUiHelper.Fecha(a.FechaCorte). Un comprobante que vence hoy o no tiene vencimiento figura como «Por vencer».
         </p>
+        <dl class="erp-datos mt-4" data-cxp-ant-deuda>
+            <partial name="_LeDebes" model="new LeDebesViewModel(Model.Deuda, Todos: !Model.ProveedorId.HasValue)" />
+        </dl>
         <form asp-action="Antiguedad" method="get" class="mt-4 flex flex-wrap items-end gap-3" data-ayuda-ancla="proveedores-antiguedad-filtro">
             <div class="erp-campo min-w-0 max-w-md flex-1">
                 <label for="proveedorId">Proveedor</label>
@@ -43,17 +47,23 @@
         <h2 id="cxp-ant-tabla" class="erp-seccion__titulo">Deuda por proveedor y antigüedad</h2>
         @if (a.Proveedores.Any())
         {
+            @* La cifra principal es «Le debés», arriba: acá «Facturas sin pagar» es un dato más (la suma de los tramos). *@
             <div class="mb-4">
                 <dl class="erp-datos">
-                    <div class="erp-total">
-                        <dt class="erp-total__etiqueta">Deuda total</dt>
-                        <dd class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(a.Total)</dd>
+                    <div>
+                        <dt>Facturas sin pagar</dt>
+                        <dd>@CuentaPorPagarUiHelper.Moneda(a.Total)</dd>
                     </div>
                     <div>
                         <dt>Vencido hace más de 60 días</dt>
                         <dd class="@(a.VencidoMas60 > 0m ? "text-rose-300" : "")">@CuentaPorPagarUiHelper.Moneda(a.VencidoMas60)</dd>
                     </div>
+                    <div>
+                        <dt>A favor sin aplicar</dt>
+                        <dd>@CuentaPorPagarUiHelper.Moneda(a.AFavorSinAplicar)</dd>
+                    </div>
                 </dl>
+                <p class="erp-campo__ayuda mt-2">Lo que está a favor no se descuenta de los tramos.</p>
             </div>
             <div class="erp-listado__region" role="region" aria-label="Antigüedad de deuda por proveedor" tabindex="0">
                 <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
@@ -66,6 +76,7 @@
                             <th scope="col" data-col="v60" class="erp-tabla__num">Vencido 31 a 60 días</th>
                             <th scope="col" data-col="vmas60" class="erp-tabla__num">Vencido más de 60 días</th>
                             <th scope="col" data-col="total" class="erp-tabla__num">Total</th>
+                            <th scope="col" data-col="afavor" class="erp-tabla__num">A favor sin aplicar</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -87,6 +98,7 @@
                                     <span class="erp-listado__dato erp-listado__solo-tarjeta">Total</span>
                                     <span class="erp-listado__total">@CuentaPorPagarUiHelper.Moneda(p.Total)</span>
                                 </td>
+                                <td data-col="afavor" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">A favor sin aplicar </span>@CuentaPorPagarUiHelper.Moneda(p.AFavorSinAplicar)</td>
                             </tr>
                         }
                     </tbody>
@@ -98,6 +110,7 @@
                             <td class="erp-tabla__num font-semibold">@CuentaPorPagarUiHelper.Moneda(a.Vencido31a60)</td>
                             <td class="erp-tabla__num font-semibold">@CuentaPorPagarUiHelper.Moneda(a.VencidoMas60)</td>
                             <td class="erp-tabla__num font-semibold">@CuentaPorPagarUiHelper.Moneda(a.Total)</td>
+                            <td class="erp-tabla__num font-semibold">@CuentaPorPagarUiHelper.Moneda(a.AFavorSinAplicar)</td>
                         </tr>
                     </tfoot>
                 </table>

@@ -2,7 +2,8 @@
 @using TheBuryProject.Models.Enums
 @* C03 «Nuevo comprobante»: los datos tal como figuran en el comprobante del proveedor. D9 A: se escriben el neto y el IVA, y el total
    (neto + IVA) se muestra solo y viaja en el campo oculto ImporteTotal (cuenta-por-pagar-comprobante.js). El servidor sigue
-   controlando que neto más IVA sea el total. Neto e IVA usan la regla de montos con el tope del servidor (B-12, data-monto-max). *@
+   controlando que neto más IVA sea el total. Neto e IVA usan la regla de montos con el tope del servidor (B-12, data-monto-max).
+   Si se llegó desde otra pantalla (returnUrl local, S-11), «‹ Volver a …» y «Cancelar» vuelven ahí, y el envío la lleva. *@
 @{
     ViewData["Title"] = "Nuevo comprobante de proveedor";
     var d = Model.Datos;
@@ -10,6 +11,7 @@
     var sinImportes = d.ImporteNeto == 0 && d.ImporteIva == 0 && d.ImporteTotal == 0;
     string Importe(decimal v) => sinImportes ? "" : v.ToString(System.Globalization.CultureInfo.InvariantCulture);
     var titulo = Model.Proveedor is null ? "Nuevo comprobante de proveedor" : "Nuevo comprobante de " + Model.Proveedor.Nombre;
+    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
 }
 
 <div class="erp-legible grid gap-4">
@@ -25,10 +27,17 @@
             <div class="erp-encabezado__texto">
                 <h1 class="erp-encabezado__titulo">@titulo</h1>
             </div>
-            @if (Model.Proveedor is not null)
+            @if (vuelta is not null || Model.Proveedor is not null)
             {
                 <div class="erp-encabezado__acciones">
-                    <a asp-action="Crear" asp-route-tipo="@d.Tipo" class="btn-erp-ghost">Cambiar proveedor</a>
+                    @if (vuelta is not null)
+                    {
+                        <partial name="_VolverAlLugar" model="vuelta" />
+                    }
+                    @if (Model.Proveedor is not null)
+                    {
+                        <a asp-action="Crear" asp-route-tipo="@d.Tipo" asp-route-returnUrl="@vuelta?.Url" class="btn-erp-ghost">Cambiar proveedor</a>
+                    }
                 </div>
             }
         </div>
@@ -51,6 +60,10 @@
                     </select>
                 </div>
                 <input type="hidden" name="tipo" value="@d.Tipo" />
+                @if (vuelta is not null)
+                {
+                    <input type="hidden" name="returnUrl" value="@vuelta.Url" />
+                }
                 <button type="submit" class="btn-erp-primary">Continuar</button>
             </form>
             @if (!Model.Proveedores.Any())
@@ -63,6 +76,10 @@
     {
         <form asp-action="Crear" method="post" data-prevent-double-submit data-erp-errores data-cxp-comprobante aria-label="Alta de comprobante de proveedor" class="grid gap-4">
             <input type="hidden" name="ProveedorId" value="@Model.Proveedor.Id" />
+            @if (vuelta is not null)
+            {
+                <input type="hidden" name="returnUrl" value="@vuelta.Url" />
+            }
 
             <div class="grid gap-4 lg:grid-cols-2 lg:items-start">
                 <section class="erp-seccion" data-ayuda-ancla="proveedores-comprobante-datos" aria-labelledby="cxp-comprobante-datos">
@@ -145,7 +162,7 @@
                     <span class="erp-total__otra">Neto más IVA.</span>
                 </p>
                 <div class="erp-barra-accion__botones">
-                    <a asp-action="Index" class="btn-erp-ghost">Cancelar</a>
+                    <a href="@(vuelta?.Url ?? Url.Action("Index"))" class="btn-erp-ghost">Cancelar</a>
                     <button type="submit" class="btn-erp-primary whitespace-nowrap">
                         <span class="material-symbols-outlined" aria-hidden="true">save</span>
                         Registrar comprobante

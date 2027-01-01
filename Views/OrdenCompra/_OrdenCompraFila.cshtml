@@ -1,12 +1,15 @@
 @model OrdenCompraViewModel
 @* Una orden del listado: la misma fila es tarjeta en el teléfono (erp-listado.css). Una sola acción con texto, la que decide el
-   servidor para su estado y el usuario (OrdenCompraAccionesUi); lo demás va en «Más». Lo que no se puede usar no se dibuja. *@
+   servidor para su estado y el usuario (OrdenCompraAccionesUi); lo demás va en «Más». Lo que no se puede usar no se dibuja.
+   S-11: cada enlace y cada formulario de la fila llevan la dirección del listado (ViewData["Aqui"]: la búsqueda, los filtros y la
+   página, o la pestaña de la ficha del proveedor) para volver al mismo lugar. *@
 @{
     var permisos = (PermisosOrdenCompraUi)ViewData["Permisos"]!;
     var hoy = (DateTime)ViewData["Hoy"]!;
     var acciones = OrdenCompraAccionesUi.Para(Model.Estado, permisos);
     var principal = acciones.PrincipalEnListado;
-    var detalle = Url.Action("Details", "OrdenCompra", new { id = Model.Id });
+    var aqui = ViewData["Aqui"] as string ?? Context.Request.DireccionActual();
+    var detalle = Url.Action("Details", "OrdenCompra", new { id = Model.Id, returnUrl = aqui });
     var menu = $"oc-mas-{Model.Id}";
     var ar = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
     var vencida = OrdenCompraUiHelper.EntregaVencida(Model.Estado, Model.FechaEntregaEstimada, hoy);
@@ -16,6 +19,9 @@
     var facturaEnMas = acciones.Ofrece(AccionOrdenCompra.RegistrarFactura);
     var salidas = acciones.Ofrece(AccionOrdenCompra.Cancelar) || acciones.Ofrece(AccionOrdenCompra.Eliminar);
     var otras = principal != null || acciones.Ofrece(AccionOrdenCompra.Editar) || enTransitoEnMas || facturaEnMas;
+    // P-32: con «Cancelar orden» y «Eliminar» juntos (un borrador), cada uno dice en qué se diferencia.
+    var notaCancelar = acciones.Diferencia(AccionOrdenCompra.Cancelar);
+    var notaEliminar = acciones.Diferencia(AccionOrdenCompra.Eliminar);
 }
 <tr>
     <td data-col="numero">
@@ -77,6 +83,7 @@
                     <input type="hidden" name="id" value="@Model.Id" />
                     <input type="hidden" name="nuevoEstado" value="@((int)destino)" />
                     <input type="hidden" name="desdeIndex" value="true" />
+                    <input type="hidden" name="returnUrl" value="@aqui" />
                     <button type="submit" class="btn-erp-secondary btn-erp-sm" data-ayuda-ancla="compras-avanzar" aria-label="@texto: orden @Model.Numero">@texto</button>
                 </form>
                 break;
@@ -101,7 +108,7 @@
             }
             @if (acciones.Ofrece(AccionOrdenCompra.Editar))
             {
-                <a class="erp-menu__item" data-ayuda-ancla="compras-editar" asp-action="Edit" asp-route-id="@Model.Id">
+                <a class="erp-menu__item" data-ayuda-ancla="compras-editar" asp-action="Edit" asp-route-id="@Model.Id" asp-route-returnUrl="@aqui">
                     <span class="material-symbols-outlined" aria-hidden="true">edit</span>
                     Editar
                 </a>
@@ -115,6 +122,7 @@
                     <input type="hidden" name="id" value="@Model.Id" />
                     <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.EnTransito)" />
                     <input type="hidden" name="desdeIndex" value="true" />
+                    <input type="hidden" name="returnUrl" value="@aqui" />
                     <button type="submit" class="erp-menu__item">
                         <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
                         @texto
@@ -123,7 +131,7 @@
             }
             @if (facturaEnMas)
             {
-                <a class="erp-menu__item" asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-ordenCompraId="@Model.Id">
+                <a class="erp-menu__item" asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-ordenCompraId="@Model.Id" asp-route-returnUrl="@aqui">
                     <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
                     Registrar factura
                 </a>
@@ -142,17 +150,18 @@
                         <input type="hidden" name="id" value="@Model.Id" />
                         <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.Cancelada)" />
                         <input type="hidden" name="desdeIndex" value="true" />
+                        <input type="hidden" name="returnUrl" value="@aqui" />
                         <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="compras-cancelar">
                             <span class="material-symbols-outlined" aria-hidden="true">block</span>
-                            Cancelar orden
+                            <span class="oc-menu__accion">Cancelar orden <span class="oc-menu__nota">@notaCancelar</span></span>
                         </button>
                     </form>
                 }
                 if (acciones.Ofrece(AccionOrdenCompra.Eliminar))
                 {
-                    <a class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="compras-eliminar" asp-action="Delete" asp-route-id="@Model.Id">
+                    <a class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="compras-eliminar" asp-action="Delete" asp-route-id="@Model.Id" asp-route-returnUrl="@aqui">
                         <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                        Eliminar
+                        <span class="oc-menu__accion">Eliminar <span class="oc-menu__nota">@notaEliminar</span></span>
                     </a>
                 }
             }

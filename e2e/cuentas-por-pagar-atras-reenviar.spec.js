@@ -76,7 +76,7 @@ async function registrarComprobante(page, proveedorId, { tipo, numero, neto }) {
     await page.locator('#ImporteIva').fill('0');
     await page.getByRole('button', { name: 'Registrar comprobante' }).click();
     await expect(page).toHaveURL(/\/CuentaPorPagar\/Detalle\/\d+/);
-    await expect(page.getByText('Comprobante registrado.')).toBeVisible();
+    await expect(page.getByText(/^Registraste la (factura|nota de débito|nota de crédito) /)).toBeVisible();
     return Number(page.url().match(/Detalle\/(\d+)/)[1]);
 }
 
@@ -157,7 +157,7 @@ test.describe('Cuentas por pagar - volver con «Atrás» y reenviar no duplica (
         await page.getByRole('radio', { name: 'Efectivo' }).check();
         await page.getByRole('button', { name: 'Registrar pago' }).click();
         await expect(page).toHaveURL(/\/CuentaPorPagar\/Pago\/\d+/);
-        await expect(page.getByText('Pago registrado.')).toBeVisible();
+        await expect(page.getByText(/^Registraste el pago de /)).toBeVisible();
         const pagoId = Number(page.url().match(/Pago\/(\d+)/)[1]);
 
         await volverYReenviar(page, failures, {
@@ -187,7 +187,7 @@ test.describe('Cuentas por pagar - volver con «Atrás» y reenviar no duplica (
         await page.locator('#Monto').fill('600');
         await page.getByRole('button', { name: 'Registrar anticipo' }).click();
         await expect(page).toHaveURL(/\/CuentaPorPagar\/Anticipo\/\d+/);
-        await expect(page.getByText('Anticipo registrado.')).toBeVisible();
+        await expect(page.getByText(/^Registraste el anticipo de /)).toBeVisible();
         const anticipoId = Number(page.url().match(/Anticipo\/(\d+)/)[1]);
 
         await volverYReenviar(page, failures, {
@@ -224,7 +224,7 @@ test.describe('Cuentas por pagar - volver con «Atrás» y reenviar no duplica (
         const claveAnterior = await page.locator('input[name="claveIdempotencia"]').inputValue();
         await page.locator('input[name$=".Monto"]').first().fill('200');
         await page.getByRole('button', { name: /Aplicar anticipo/ }).click();
-        await expect(page.getByText('Anticipo aplicado a las facturas.')).toBeVisible();
+        await expect(page.getByText(/^Aplicaste el anticipo de /)).toBeVisible();
 
         await volverYReenviar(page, failures, {
             formulario, clave: 'input[name="claveIdempotencia"]', claveAnterior,
@@ -253,7 +253,7 @@ test.describe('Cuentas por pagar - volver con «Atrás» y reenviar no duplica (
         const claveAnterior = await page.locator('input[name="claveIdempotencia"]').inputValue();
         await page.getByLabel(/Importe a aplicar a la factura/).fill('100');
         await page.getByRole('button', { name: 'Aplicar nota de crédito' }).click();
-        await expect(page.getByText('Nota de crédito aplicada.')).toBeVisible();
+        await expect(page.getByText(/^Aplicaste la nota de crédito /)).toBeVisible();
 
         await volverYReenviar(page, failures, {
             formulario, clave: 'input[name="claveIdempotencia"]', claveAnterior,

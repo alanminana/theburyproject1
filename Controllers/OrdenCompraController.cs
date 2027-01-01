@@ -55,7 +55,9 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> Index(OrdenCompraFilterViewModel filter, bool parcial = false)
         {
             var proveedores = await _proveedorService.GetAllAsync();
-            var proveedorEnContexto = filter.ProveedorId is { } proveedorId
+            // Solo la pestaña de la ficha (FichaProveedor) pone al proveedor como contexto: el filtro «Proveedor» del listado general
+            // conserva la barra del módulo, el selector y su «×» (descubrimiento, parte 1, §8.1).
+            var proveedorEnContexto = filter.FichaProveedor && filter.ProveedorId is { } proveedorId
                 ? proveedores.FirstOrDefault(p => p.Id == proveedorId)?.RazonSocial
                 : null;
             var marcas = (await _marcaService.GetAllAsync()).OrderBy(m => m.Nombre)
@@ -88,7 +90,7 @@ namespace TheBuryProject.Controllers
                 _logger.LogError(ex, "Error al obtener las órdenes de compra");
                 // La búsqueda en vivo, ante un error, recarga la pantalla entera: ahí se muestra el aviso.
                 if (parcial) return StatusCode(StatusCodes.Status500InternalServerError);
-                TempData["Error"] = "Error al cargar las órdenes de compra";
+                TempData["Error"] = "No se pudieron cargar las órdenes de compra. Probá de nuevo en un momento.";
                 modelo = Modelo(null);
             }
 
@@ -96,33 +98,37 @@ namespace TheBuryProject.Controllers
         }
 
         // GET: OrdenCompra/Details/5
+        // returnUrl: el listado (con su búsqueda y filtros) o la pantalla de la que se abrió; la ficha ofrece «‹ Volver a …» (S-11).
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionVer)]
-        public async Task<IActionResult> Details(int id)
+        public async Task<IActionResult> Details(int id, string? returnUrl = null)
         {
             try
             {
                 var orden = await _ordenCompraService.GetByIdAsync(id);
                 if (orden == null)
                 {
-                    TempData["Error"] = "Orden de compra no encontrada";
+                    TempData["Error"] = NoEncontrada;
                     return RedirectToAction(nameof(Index));
                 }
 
                 var viewModel = _mapper.Map<OrdenCompraViewModel>(orden);
+                PrepararVuelta(returnUrl, id, viewModel.ProveedorNombre);
                 return View("Details_tw", viewModel);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al obtener la orden de compra {Id}", id);
-                TempData["Error"] = "Error al cargar los detalles de la orden";
+                TempData["Error"] = "No se pudo abrir la orden. Probá de nuevo en un momento.";
                 return RedirectToAction(nameof(Index));
             }
         }
 
         // GET: OrdenCompra/Create
+        // returnUrl: de dónde se abrió (la ficha del proveedor, el Catálogo…): «Cancelar» y «‹ Volver a …» vuelven ahí.
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionCrear)]
-        public async Task<IActionResult> Create(int? productoId = null, int? proveedorId = null)
+        public async Task<IActionResult> Create(int? productoId = null, int? proveedorId = null, string? returnUrl = null)
         {
+            PrepararVuelta(returnUrl);
             try
             {
                 await CargarDatosSelectListsAsync(proveedorId);
@@ -171,19 +177,21 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al cargar el formulario de creación");
-                TempData["Error"] = "Error al cargar el formulario";
-                return RedirectToAction(nameof(Index));
+                TempData["Error"] = "No se pudo abrir el formulario de la orden. Probá de nuevo en un momento.";
+                return this.VolverO(returnUrl, RedirectToAction(nameof(Index)));
             }
         }
 
         // POST: OrdenCompra/Create
+        // returnUrl viaja oculto: un rechazo vuelve al formulario con la misma vuelta, y la orden creada la conserva en su ficha.
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionCrear)]
-        public async Task<IActionResult> Create(OrdenCompraViewModel viewModel, bool proveedorFijo = false)
+        public async Task<IActionResult> Create(OrdenCompraViewModel viewModel, bool proveedorFijo = false, string? returnUrl = null)
         {
             // Si vuelve al formulario por un error, el proveedor sigue como venía (fijo desde su ficha o a elegir).
             ViewData["ProveedorFijo"] = proveedorFijo;
+            PrepararVuelta(returnUrl);
             try
             {
                 if (!ModelState.IsValid)
@@ -195,7 +203,7 @@ namespace TheBuryProject.Controllers
                 // Validar que tenga al menos un detalle
                 if (viewModel.Detalles == null || !viewModel.Detalles.Any())
                 {
-                    ModelState.AddModelError("", "Debe agregar al menos un producto a la orden");
+                    ModelState.AddModelError("", SinProductos);
                     await CargarDatosSelectListsAsync(viewModel.ProveedorId);
                     return View("Create_tw", viewModel);
                 }
@@ -203,8 +211,8 @@ namespace TheBuryProject.Controllers
                 var orden = _mapper.Map<OrdenCompra>(viewModel);
                 await _ordenCompraService.CreateAsync(orden);
 
-                TempData["Success"] = $"Orden de compra {orden.Numero} creada exitosamente";
-                return RedirectToAction(nameof(Details), new { id = orden.Id });
+                TempData["Success"] = $"Creaste la orden {orden.Numero}.";
+                return RedirectToAction(nameof(Details), new { id = orden.Id, returnUrl = Url.GetSafeReturnUrl(returnUrl) });
             }
             catch (InvalidOperationException ex)
             {
@@ -215,7 +223,7 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al crear la orden de compra");
-                ModelState.AddModelError("", "Error al crear la orden de compra");
+                ModelState.AddModelError("", "No se pudo guardar la orden. Probá de nuevo en un momento.");
                 await CargarDatosSelectListsAsync(viewModel.ProveedorId);
                 return View("Create_tw", viewModel);
             }
@@ -223,47 +231,50 @@ namespace TheBuryProject.Controllers
 
         // GET: OrdenCompra/Edit/5
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionActualizar)]
-        public async Task<IActionResult> Edit(int id)
+        public async Task<IActionResult> Edit(int id, string? returnUrl = null)
         {
             try
             {
                 var orden = await _ordenCompraService.GetByIdAsync(id);
                 if (orden == null)
                 {
-                    TempData["Error"] = "Orden de compra no encontrada";
+                    TempData["Error"] = NoEncontrada;
                     return RedirectToAction(nameof(Index));
                 }
 
                 if (!EsEditable(orden.Estado))
                 {
-                    TempData["Error"] = "Solo se pueden editar órdenes en estado Borrador o Enviada";
-                    return RedirectToAction(nameof(Details), new { id });
+                    TempData["Error"] = $"La orden {orden.Numero} está {OrdenCompraUiHelper.EstadoNombre(orden.Estado)}: solo se editan las órdenes en Borrador o Enviadas.";
+                    return this.VolverO(returnUrl, RedirectToAction(nameof(Details), new { id }));
                 }
 
                 var viewModel = _mapper.Map<OrdenCompraViewModel>(orden);
+                PrepararVuelta(returnUrl, proveedorNombre: viewModel.ProveedorNombre);
                 await CargarDatosSelectListsAsync(viewModel.ProveedorId);
                 return View("Create_tw", viewModel);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al cargar la orden de compra {Id} para edición", id);
-                TempData["Error"] = "Error al cargar la orden para edición";
+                TempData["Error"] = "No se pudo abrir la orden para editarla. Probá de nuevo en un momento.";
                 return RedirectToAction(nameof(Index));
             }
         }
 
         // POST: OrdenCompra/Edit/5
+        // returnUrl viaja oculto: un rechazo lo conserva y, al guardar, la ficha de la orden lo sigue ofreciendo como vuelta.
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionActualizar)]
-        public async Task<IActionResult> Edit(int id, OrdenCompraViewModel viewModel)
+        public async Task<IActionResult> Edit(int id, OrdenCompraViewModel viewModel, string? returnUrl = null)
         {
             if (id != viewModel.Id)
             {
-                TempData["Error"] = "Orden de compra no encontrada";
+                TempData["Error"] = NoEncontrada;
                 return RedirectToAction(nameof(Index));
             }
 
+            PrepararVuelta(returnUrl);
             try
             {
                 if (!ModelState.IsValid)
@@ -274,7 +285,7 @@ namespace TheBuryProject.Controllers
 
                 if (viewModel.Detalles == null || !viewModel.Detalles.Any())
                 {
-                    ModelState.AddModelError("", "Debe agregar al menos un producto a la orden");
+                    ModelState.AddModelError("", SinProductos);
                     await CargarDatosSelectListsAsync(viewModel.ProveedorId);
                     return View("Create_tw", viewModel);
                 }
@@ -282,8 +293,8 @@ namespace TheBuryProject.Controllers
                 var orden = _mapper.Map<OrdenCompra>(viewModel);
                 await _ordenCompraService.UpdateAsync(orden);
 
-                TempData["Success"] = $"Orden de compra {orden.Numero} actualizada exitosamente";
-                return RedirectToAction(nameof(Details), new { id });
+                TempData["Success"] = $"Guardaste los cambios de la orden {orden.Numero}.";
+                return AFichaDeLaOrden(id, returnUrl);
             }
             catch (InvalidOperationException ex)
             {
@@ -294,7 +305,7 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al actualizar la orden de compra {Id}", id);
-                ModelState.AddModelError("", "Error al actualizar la orden de compra");
+                ModelState.AddModelError("", "No se pudieron guardar los cambios de la orden. Probá de nuevo en un momento.");
                 await CargarDatosSelectListsAsync(viewModel.ProveedorId);
                 return View("Create_tw", viewModel);
             }
@@ -304,52 +315,57 @@ namespace TheBuryProject.Controllers
             estado == EstadoOrdenCompra.Borrador || estado == EstadoOrdenCompra.Enviada;
 
         // GET: OrdenCompra/Delete/5
+        // D4 A: eliminar conserva su página. returnUrl: de dónde se abrió (la fila del listado o la ficha de la orden).
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionCancelar)]
-        public async Task<IActionResult> Delete(int id)
+        public async Task<IActionResult> Delete(int id, string? returnUrl = null)
         {
             try
             {
                 var orden = await _ordenCompraService.GetByIdAsync(id);
                 if (orden == null)
                 {
-                    TempData["Error"] = "Orden de compra no encontrada";
+                    TempData["Error"] = NoEncontrada;
                     return RedirectToAction(nameof(Index));
                 }
 
                 if (orden.Estado == EstadoOrdenCompra.Recibida || orden.Estado == EstadoOrdenCompra.EnTransito)
                 {
-                    TempData["Error"] = "No se puede eliminar una orden en tránsito o recibida";
-                    return RedirectToAction(nameof(Details), new { id });
+                    TempData["Error"] = $"La orden {orden.Numero} está {OrdenCompraUiHelper.EstadoNombre(orden.Estado)}: no se puede eliminar.";
+                    return this.VolverO(returnUrl, RedirectToAction(nameof(Details), new { id }));
                 }
 
                 if (orden.Detalles?.Any(d => d.CantidadRecibida > 0) == true)
                 {
-                    TempData["Error"] = "No se puede eliminar una orden con mercadería ya recepcionada: el stock ingresado y el Kardex referencian su número. Dejala como Cancelada.";
-                    return RedirectToAction(nameof(Details), new { id });
+                    TempData["Error"] = $"La orden {orden.Numero} ya recibió mercadería y el stock que entró lleva su número: no se puede eliminar. Si no sigue, cancelala.";
+                    return this.VolverO(returnUrl, RedirectToAction(nameof(Details), new { id }));
                 }
 
                 var viewModel = _mapper.Map<OrdenCompraViewModel>(orden);
+                PrepararVuelta(returnUrl, proveedorNombre: viewModel.ProveedorNombre);
                 return View("Delete_tw", viewModel);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al cargar la orden de compra {Id} para eliminación", id);
-                TempData["Error"] = "Error al cargar la orden";
+                TempData["Error"] = "No se pudo abrir la orden. Probá de nuevo en un momento.";
                 return RedirectToAction(nameof(Index));
             }
         }
 
         // POST: OrdenCompra/Delete/5
+        // returnUrl viaja oculto: después de eliminar se vuelve ahí, salvo que sea una pantalla de la orden eliminada.
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionCancelar)]
-        public async Task<IActionResult> DeleteConfirmed(int id)
+        public async Task<IActionResult> DeleteConfirmed(int id, string? returnUrl = null)
         {
             try
             {
+                // El número, para el mensaje: después de eliminarla ya no se lee.
+                var numero = (await _ordenCompraService.GetByIdAsync(id))?.Numero;
                 if (await _ordenCompraService.DeleteAsync(id))
                 {
-                    TempData["Success"] = "Orden de compra eliminada exitosamente";
+                    TempData["Success"] = numero is null ? "Se eliminó la orden de compra." : $"Se eliminó la orden {numero}.";
                 }
                 else
                 {
@@ -357,19 +373,35 @@ namespace TheBuryProject.Controllers
                     TempData["Error"] = "No se eliminó: la orden de compra no existe o ya había sido eliminada.";
                 }
 
-                return RedirectToAction(nameof(Index));
+                return DespuesDeEliminar(id, returnUrl);
             }
             catch (InvalidOperationException ex)
             {
                 TempData["Error"] = ex.Message;
-                return RedirectToAction(nameof(Delete), new { id });
+                return RedirectToAction(nameof(Delete), new { id, returnUrl = Url.GetSafeReturnUrl(returnUrl) });
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al eliminar la orden de compra {Id}", id);
-                TempData["Error"] = "Error al eliminar la orden de compra";
-                return RedirectToAction(nameof(Delete), new { id });
+                TempData["Error"] = "No se pudo eliminar la orden. Probá de nuevo en un momento.";
+                return RedirectToAction(nameof(Delete), new { id, returnUrl = Url.GetSafeReturnUrl(returnUrl) });
             }
+        }
+
+        /// <summary>
+        /// Después de eliminar: a <paramref name="returnUrl"/>; si es una pantalla de la orden eliminada (su ficha), adonde volvía esa
+        /// pantalla (el listado del que se abrió la ficha); si no queda ninguna, al listado general.
+        /// </summary>
+        private IActionResult DespuesDeEliminar(int id, string? returnUrl)
+        {
+            var destino = Url.GetSafeReturnUrl(returnUrl);
+            if (destino is not null && OrdenCompraUiHelper.EsDeLaOrden(destino, id))
+            {
+                destino = Url.GetSafeReturnUrl(OrdenCompraUiHelper.VueltaDe(destino));
+                if (destino is not null && OrdenCompraUiHelper.EsDeLaOrden(destino, id))
+                    destino = null;
+            }
+            return destino is not null ? LocalRedirect(destino) : RedirectToAction(nameof(Index));
         }
 
         #endregion
@@ -377,14 +409,17 @@ namespace TheBuryProject.Controllers
         #region Operaciones especiales — Cambiar estado / Recepcionar
 
         // POST: OrdenCompra/CambiarEstado
+        // returnUrl: la dirección de la pantalla del formulario (el listado con su búsqueda y filtros, la pestaña de la ficha del
+        // proveedor o la ficha de la orden con su propia vuelta): se vuelve ahí. Sin returnUrl, como antes: desdeIndex al listado
+        // general y si no a la ficha.
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionActualizar)]
-        public async Task<IActionResult> CambiarEstado(int id, EstadoOrdenCompra nuevoEstado, bool desdeIndex = false)
+        public async Task<IActionResult> CambiarEstado(int id, EstadoOrdenCompra nuevoEstado, bool desdeIndex = false, string? returnUrl = null)
         {
-            IActionResult Volver() => desdeIndex
+            IActionResult Volver() => this.VolverO(returnUrl, desdeIndex
                 ? RedirectToAction(nameof(Index))
-                : RedirectToAction(nameof(Details), new { id });
+                : RedirectToAction(nameof(Details), new { id }));
 
             // COM-S-007: marcar una orden como Recibida es una recepción; con ordenescompra.update alcanzaba para saltarse el
             // permiso de recepción (ordenescompra.receive) que sí exige Recepcionar.
@@ -403,26 +438,32 @@ namespace TheBuryProject.Controllers
 
             try
             {
-                if (desdeIndex)
+                // El número, para los mensajes; y, desde el listado, el estado de ahora.
+                var orden = await _ordenCompraService.GetByIdAsync(id);
+                if (orden is null)
                 {
-                    // Desde el listado solo vale el cambio que ofrecía la fila (OrdenCompraAccionesUi, el mismo cálculo que la
-                    // dibuja): si la orden cambió mientras tanto, la fila quedó vieja. La recepción va por Recepcionar.
-                    var actual = (await _ordenCompraService.GetByIdAsync(id))?.Estado;
-                    if (actual is null || !OrdenCompraAccionesUi.Para(actual.Value, PermisosOrdenCompraUi.De(User)).OfreceCambioA(nuevoEstado))
-                    {
-                        TempData["Error"] = "El estado de la orden cambió o la transición no es válida";
-                        return Volver();
-                    }
+                    TempData["Error"] = NoEncontrada;
+                    return this.VolverO(returnUrl, RedirectToAction(nameof(Index)));
+                }
+
+                // Desde el listado solo vale el cambio que ofrecía la fila (OrdenCompraAccionesUi, el mismo cálculo que la dibuja): si
+                // la orden cambió mientras tanto, la fila quedó vieja. La recepción va por Recepcionar.
+                if (desdeIndex && !OrdenCompraAccionesUi.Para(orden.Estado, PermisosOrdenCompraUi.De(User)).OfreceCambioA(nuevoEstado))
+                {
+                    TempData["Error"] = orden.Estado == nuevoEstado
+                        ? $"La orden {orden.Numero} ya estaba {OrdenCompraUiHelper.EstadoNombre(orden.Estado)}: alguien la cambió antes."
+                        : $"La orden {orden.Numero} está {OrdenCompraUiHelper.EstadoNombre(orden.Estado)} y no puede pasar a {OrdenCompraUiHelper.EstadoNombre(nuevoEstado)}. Puede que alguien la haya cambiado mientras la mirabas.";
+                    return Volver();
                 }
 
                 var resultado = await _ordenCompraService.CambiarEstadoAsync(id, nuevoEstado);
                 if (resultado)
                 {
-                    TempData["Success"] = $"Estado cambiado a {OrdenCompraUiHelper.EstadoNombre(nuevoEstado)} exitosamente";
+                    TempData["Success"] = $"La orden {orden.Numero} quedó {OrdenCompraUiHelper.EstadoNombre(nuevoEstado)}.";
                 }
                 else
                 {
-                    TempData["Error"] = "No se pudo cambiar el estado";
+                    TempData["Error"] = $"No se pudo cambiar el estado de la orden {orden.Numero}.";
                 }
 
                 return Volver();
@@ -435,10 +476,11 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al cambiar el estado de la orden {Id}", id);
-                TempData["Error"] = "Error al cambiar el estado";
+                TempData["Error"] = "No se pudo cambiar el estado de la orden. Probá de nuevo en un momento.";
                 return Volver();
             }
         }
+
         // GET: OrdenCompra/Recepcionar/5
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionRecepcionar)]
         public async Task<IActionResult> Recepcionar(int id)
@@ -449,7 +491,7 @@ namespace TheBuryProject.Controllers
 
                 if (orden == null)
                 {
-                    TempData["Error"] = "Orden no encontrada";
+                    TempData["Error"] = NoEncontrada;
                     return RedirectToAction(nameof(Index));
                 }
 
@@ -467,17 +509,20 @@ namespace TheBuryProject.Controllers
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al cargar orden para recepción {Id}", id);
-                TempData["Error"] = "Error al cargar la orden";
+                TempData["Error"] = "No se pudo abrir la orden. Probá de nuevo en un momento.";
                 return RedirectToAction(nameof(Index));
             }
         }
 
         // POST: OrdenCompra/Recepcionar/5
+        // returnUrl: la dirección de la ficha desde la que se recibe, con su propia vuelta (S-11); sin él, la ficha de la orden.
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = ModuloCompras, Accion = AccionRecepcionar)]
-        public async Task<IActionResult> Recepcionar(int id, byte[] rowVersion, List<RecepcionDetalleViewModel> detalles)
+        public async Task<IActionResult> Recepcionar(int id, byte[] rowVersion, List<RecepcionDetalleViewModel> detalles, string? returnUrl = null)
         {
+            IActionResult Volver() => this.VolverO(returnUrl, RedirectToAction(nameof(Details), new { id }));
+
             try
             {
                 // Las cantidades son enteras: «9,5» no se enlaza al int y quedaba en 0, así que se recibían las otras líneas y
@@ -490,36 +535,69 @@ namespace TheBuryProject.Controllers
                 if (enlaceFallido)
                 {
                     TempData["Error"] = "Las cantidades a recepcionar deben ser números enteros.";
-                    return RedirectToAction(nameof(Details), new { id });
+                    return Volver();
                 }
 
                 // Validar que al menos se haya recepcionado algo
                 if (detalles == null || !detalles.Any(d => d.CantidadARecepcionar > 0))
                 {
-                    TempData["Error"] = "Debe recepcionar al menos un producto";
-                    return RedirectToAction(nameof(Details), new { id });
+                    TempData["Error"] = "Escribí cuántas unidades llegaron de al menos un producto.";
+                    return Volver();
                 }
 
-                await _ordenCompraService.RecepcionarAsync(id, rowVersion, detalles);
+                var orden = await _ordenCompraService.RecepcionarAsync(id, rowVersion, detalles);
 
-                TempData["Success"] = "Mercadería recepcionada exitosamente";
-                return RedirectToAction(nameof(Details), new { id });
+                TempData["Success"] = orden switch
+                {
+                    null => "Recibiste la mercadería.",
+                    { Estado: EstadoOrdenCompra.Recibida } => $"Recibiste la mercadería de la orden {orden.Numero}: ya llegó todo.",
+                    _ => $"Recibiste mercadería de la orden {orden.Numero}. Falta recibir el resto."
+                };
+                return Volver();
             }
             catch (InvalidOperationException ex)
             {
                 TempData["Error"] = ex.Message;
-                return RedirectToAction(nameof(Details), new { id });
+                return Volver();
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al recepcionar orden {Id}", id);
-                TempData["Error"] = "Error al recepcionar mercadería";
-                return RedirectToAction(nameof(Details), new { id });
+                TempData["Error"] = "No se pudo registrar la recepción. Probá de nuevo en un momento.";
+                return Volver();
             }
         }
         #endregion
 
         #region Métodos auxiliares
+
+        private const string NoEncontrada = "No encontramos esa orden de compra: puede que la hayan eliminado.";
+        private const string SinProductos = "Agregá al menos un producto a la orden.";
+
+        /// <summary>
+        /// «‹ Volver a …» de la pantalla (ViewData["Vuelta"], parcial Shared/_VolverAlLugar): <paramref name="returnUrl"/> si es local.
+        /// La ficha de una orden no se ofrece a sí misma como vuelta (<paramref name="ordenId"/>). Con el proveedor de la orden, la
+        /// vuelta a la pestaña de su ficha lo nombra.
+        /// </summary>
+        private void PrepararVuelta(string? returnUrl, int? ordenId = null, string? proveedorNombre = null)
+        {
+            var segura = Url.GetSafeReturnUrl(returnUrl);
+            if (segura is not null && ordenId is { } id && OrdenCompraUiHelper.EsDeLaOrden(segura, id))
+                segura = null;
+            ViewData["Vuelta"] = Url.Vuelta(segura, OrdenCompraUiHelper.TextoVuelta(segura, proveedorNombre));
+        }
+
+        /// <summary>
+        /// Después de guardar una orden, su ficha con la vuelta de la que se partió: si se editó desde la misma ficha, la vuelta de esa
+        /// ficha; si se editó desde otro lugar (el listado), ese lugar.
+        /// </summary>
+        private IActionResult AFichaDeLaOrden(int id, string? returnUrl)
+        {
+            var segura = Url.GetSafeReturnUrl(returnUrl);
+            if (segura is not null && OrdenCompraUiHelper.EsDeLaOrden(segura, id))
+                segura = Url.GetSafeReturnUrl(OrdenCompraUiHelper.VueltaDe(segura));
+            return RedirectToAction(nameof(Details), new { id, returnUrl = segura });
+        }
 
         // Helper: Cargar datos para los SelectLists
         private async Task CargarDatosSelectListsAsync(int? proveedorIdSeleccionado = null)

@@ -329,6 +329,91 @@ public class OrdenCompraUiContractTests
         Assert.Contains("<input type=\"number\" form=\"form-recepcionar\"", ficha);
     }
 
+    // S-13 (tanda 2 de Proveedores): «Más» no ofrece lo que el servidor rechaza. Cancelar va por CambiarEstado, que pide
+    // ordenescompra.update además de cancel; registrar la factura abre Cuentas por pagar, que pide cuentasporpagar.view además de
+    // createinvoice (PermisoRequerido se exige en el controlador y en la acción).
+    [Fact]
+    public void CancelarSeOfreceSoloConLosDosPermisosQuePideElServidor()
+    {
+        var soloCancelar = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Enviada, new PermisosOrdenCompraUi(false, false, true, false));
+        var editarYCancelar = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Enviada, new PermisosOrdenCompraUi(true, false, true, false));
+        var borradorSoloCancelar = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Borrador, new PermisosOrdenCompraUi(false, false, true, false));
+
+        Assert.False(soloCancelar.Ofrece(AccionOrdenCompra.Cancelar));
+        Assert.True(editarYCancelar.Ofrece(AccionOrdenCompra.Cancelar));
+        // Eliminar es la acción Delete, que pide solo ordenescompra.cancel.
+        Assert.True(borradorSoloCancelar.Ofrece(AccionOrdenCompra.Eliminar));
+        Assert.False(borradorSoloCancelar.Ofrece(AccionOrdenCompra.Cancelar));
+    }
+
+    [Theory]
+    [InlineData(new[] { "cuentasporpagar.createinvoice" }, false)]
+    [InlineData(new[] { "cuentasporpagar.view" }, false)]
+    [InlineData(new[] { "cuentasporpagar.view", "cuentasporpagar.createinvoice" }, true)]
+    public void RegistrarLaFacturaPideVerCuentasPorPagar(string[] permisos, bool ofrece)
+    {
+        var usuario = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+            permisos.Select(p => new System.Security.Claims.Claim("Permission", p)), authenticationType: "Prueba"));
+
+        Assert.Equal(ofrece, PermisosOrdenCompraUi.De(usuario).RegistrarFactura);
+        Assert.Equal(ofrece, OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Recibida, PermisosOrdenCompraUi.De(usuario))
+            .Ofrece(AccionOrdenCompra.RegistrarFactura));
+    }
+
+    // P-32: con «Cancelar orden» y «Eliminar» juntos (un borrador), cada uno dice en qué se diferencia; si no, nada.
+    [Fact]
+    public void CancelarYEliminarJuntosDicenEnQueSeDiferencian()
+    {
+        var borrador = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Borrador, Todos);
+        var enviada = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Enviada, Todos);
+        var borradorSinEditar = OrdenCompraAccionesUi.Para(EstadoOrdenCompra.Borrador, new PermisosOrdenCompraUi(false, false, true, false));
+
+        Assert.Equal("Queda en el historial como cancelada", borrador.Diferencia(AccionOrdenCompra.Cancelar));
+        Assert.Equal("Se borra sin dejar registro", borrador.Diferencia(AccionOrdenCompra.Eliminar));
+        Assert.Null(borrador.Diferencia(AccionOrdenCompra.Editar));
+        Assert.Null(enviada.Diferencia(AccionOrdenCompra.Cancelar));
+        Assert.Null(borradorSinEditar.Diferencia(AccionOrdenCompra.Eliminar));
+
+        foreach (var vista in new[] { "_OrdenCompraFila.cshtml", "Details_tw.cshtml" })
+        {
+            var html = Leer("Views", "OrdenCompra", vista);
+            Assert.Contains("Cancelar orden <span class=\"oc-menu__nota\">@notaCancelar</span>", html);
+            Assert.Contains("Eliminar <span class=\"oc-menu__nota\">@notaEliminar</span>", html);
+        }
+        Assert.Contains(".oc-menu__nota:empty", Leer("wwwroot", "css", "ordencompra-module.css"));
+    }
+
+    // S-11: qué dirección es una pantalla de la orden (no se vuelve ahí después de eliminarla) y adónde volvía.
+    [Theory]
+    [InlineData("/OrdenCompra/Details/7", 7, true)]
+    [InlineData("/ordencompra/details/7?returnUrl=%2FOrdenCompra", 7, true)]
+    [InlineData("/OrdenCompra/Edit/7", 7, true)]
+    [InlineData("/OrdenCompra/Delete/7", 7, true)]
+    [InlineData("/OrdenCompra/Details?id=7", 7, true)]
+    [InlineData("/OrdenCompra/Details/70", 7, false)]
+    [InlineData("/OrdenCompra?SearchTerm=7", 7, false)]
+    [InlineData("/Proveedor/Details/7", 7, false)]
+    [InlineData(null, 7, false)]
+    public void EsDeLaOrden_ReconoceSusPantallas(string? url, int id, bool esperado)
+    {
+        Assert.Equal(esperado, OrdenCompraUiHelper.EsDeLaOrden(url, id));
+    }
+
+    [Fact]
+    public void LaVueltaDeUnaPantallaYSuTexto()
+    {
+        Assert.Equal("/OrdenCompra?SearchTerm=abc&Estado=1",
+            OrdenCompraUiHelper.VueltaDe("/OrdenCompra/Details/7?returnUrl=%2FOrdenCompra%3FSearchTerm%3Dabc%26Estado%3D1"));
+        Assert.Null(OrdenCompraUiHelper.VueltaDe("/OrdenCompra/Details/7"));
+
+        // La pestaña de la ficha del proveedor nombra al proveedor; el listado general usa el texto por destino (VueltaAlLugar).
+        Assert.Equal("Volver a las órdenes de Abastecedora S.A.",
+            OrdenCompraUiHelper.TextoVuelta("/OrdenCompra?ProveedorId=3&FichaProveedor=true", "Abastecedora S.A."));
+        Assert.Equal("Volver a las órdenes del proveedor", OrdenCompraUiHelper.TextoVuelta("/OrdenCompra/Index?ProveedorId=3&FichaProveedor=True"));
+        Assert.Null(OrdenCompraUiHelper.TextoVuelta("/OrdenCompra?ProveedorId=3", "Abastecedora S.A."));
+        Assert.Null(OrdenCompraUiHelper.TextoVuelta("/Proveedor/Details/3?FichaProveedor=true"));
+    }
+
     private static List<System.ComponentModel.DataAnnotations.ValidationResult> ErroresDeEmision(DateTime fecha)
     {
         var modelo = new TheBuryProject.ViewModels.OrdenCompraViewModel { FechaEmision = fecha };

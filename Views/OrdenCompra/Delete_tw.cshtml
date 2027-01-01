@@ -3,6 +3,20 @@
 @{
     ViewData["Title"] = $"Eliminar {Model.Numero}";
     var cultura = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
+
+    // S-11 (D4 A: la página se queda): la salida sin eliminar lleva adonde estaba la persona y nombra el destino (el listado con sus
+    // filtros, la ficha de la orden); sin vuelta, a la ficha, como antes. La vuelta viaja oculta: después de eliminar se vuelve ahí,
+    // salvo que sea la ficha de esta orden (entonces, adonde volvía esa ficha).
+    var vuelta = ViewData["Vuelta"] as VolverAlLugar;
+    var volverA = vuelta?.Url;
+    var salir = volverA ?? Url.Action("Details", "OrdenCompra", new { id = Model.Id });
+    var salirTexto = vuelta?.Texto ?? "Volver a la orden";
+    // El número de la orden en la ruta abre su ficha con la misma vuelta (si se vino de esa ficha, con la vuelta de la ficha).
+    var fichaDeLaOrden = Url.Action("Details", "OrdenCompra", new
+    {
+        id = Model.Id,
+        returnUrl = OrdenCompraUiHelper.EsDeLaOrden(volverA, Model.Id) ? OrdenCompraUiHelper.VueltaDe(volverA) : volverA
+    });
 }
 
 @section Styles {
@@ -22,7 +36,7 @@
         <nav aria-label="Ruta de navegación" class="oc-ficha__ruta">
             <a asp-action="Index" class="erp-enlace">Órdenes de compra</a>
             <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-            <a asp-action="Details" asp-route-id="@Model.Id" class="erp-enlace">@Model.Numero</a>
+            <a href="@fichaDeLaOrden" class="erp-enlace">@Model.Numero</a>
             <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
             <span aria-current="page">Eliminar</span>
         </nav>
@@ -73,7 +87,8 @@
 
     <form asp-action="Delete" asp-route-id="@Model.Id" method="post" data-prevent-double-submit class="oc-eliminar__acciones" data-ayuda-ancla="compras-eliminar-acciones">
         <input type="hidden" asp-for="Id" />
-        <a asp-action="Details" asp-route-id="@Model.Id" class="btn-erp-secondary">Volver a la orden</a>
+        <input type="hidden" name="returnUrl" value="@volverA" />
+        <a href="@salir" class="btn-erp-secondary">@salirTexto</a>
         <button type="submit" class="btn-erp-danger">
             <span class="material-symbols-outlined" aria-hidden="true">delete</span>
             Eliminar la orden

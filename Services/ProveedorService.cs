@@ -215,6 +215,16 @@ namespace TheBuryProject.Services
 
         public async Task<bool> DeleteAsync(int id)
         {
+            var baja = await EliminarAsync(id);
+            if (baja is null)
+                return false;
+            if (baja.Motivo is { } motivo)
+                throw new InvalidOperationException(ProveedorBaja.Rechazo(motivo));
+            return true;
+        }
+
+        public async Task<ProveedorBaja?> EliminarAsync(int id)
+        {
             try
             {
                 // QA financiera: la baja se decide bajo el mismo lock de proveedor que usa Cuentas por pagar, así un pago, un
@@ -228,56 +238,14 @@ namespace TheBuryProject.Services
                 var proveedor = await _context.Proveedores.FirstOrDefaultAsync(p => p.Id == id && !p.IsDeleted);
                 if (proveedor == null)
                 {
-                    return false;
+                    return null;
                 }
 
-                // Verificar si tiene órdenes de compra asociadas
-                var tieneOrdenes = await _context.OrdenesCompra.AnyAsync(o => o.ProveedorId == id && !o.IsDeleted);
-                if (tieneOrdenes)
+                // Las mismas condiciones que usa el listado para no ofrecer «Eliminar» (S-13), ya bajo el lock.
+                if ((await MotivosParaNoEliminarAsync([id])).TryGetValue(id, out var motivo))
                 {
-                    throw new InvalidOperationException("No se puede eliminar el proveedor porque tiene órdenes de compra asociadas");
-                }
-
-                // Verificar si tiene cheques vigentes asociados (alineado a AutoMapperProfile)
-                var tieneChequesVigentes = await _context.Cheques.AnyAsync(c =>
-                    c.ProveedorId == id &&
-                    !c.IsDeleted &&
-                    c.Estado != EstadoCheque.Cobrado &&
-                    c.Estado != EstadoCheque.Rechazado &&
-                    c.Estado != EstadoCheque.Anulado
-                );
-
-                if (tieneChequesVigentes)
-                {
-                    throw new InvalidOperationException("No se puede eliminar el proveedor porque tiene cheques vigentes asociados");
-                }
-
-                // La baja lógica sacaría al proveedor de Cuentas por pagar (ya no admite pagos ni aplicaciones) y dejaría
-                // huérfana su deuda o su saldo a favor. Se rechaza mientras exista cualquiera de los dos (mismo criterio que H-24 en clientes).
-                var comprobantesConSaldo = await _context.ComprobantesProveedor.AsNoTracking()
-                    .Where(c => c.ProveedorId == id && !c.IsDeleted && c.Estado != EstadoComprobanteProveedor.Anulado)
-                    .Select(c => c.SaldoPendiente).ToListAsync(); // se suma en memoria: SQLite no suma decimales
-                if (comprobantesConSaldo.Any(saldo => saldo > 0m))
-                {
-                    throw new InvalidOperationException(
-                        "No se puede eliminar el proveedor porque tiene comprobantes con saldo pendiente o notas de crédito sin aplicar. Cancelá o aplicá esos saldos primero.");
-                }
-
-                var anticipos = await _context.AnticiposProveedor.AsNoTracking()
-                    .Where(a => a.ProveedorId == id && !a.IsDeleted && !a.Anulado)
-                    .Select(a => new { a.Id, a.Monto }).ToListAsync();
-                if (anticipos.Count > 0)
-                {
-                    var ids = anticipos.Select(a => a.Id).ToList();
-                    var aplicado = (await _context.AnticipoAplicaciones.AsNoTracking()
-                            .Where(x => ids.Contains(x.AnticipoProveedorId) && !x.Anulada)
-                            .Select(x => new { x.AnticipoProveedorId, x.Monto }).ToListAsync())
-                        .GroupBy(x => x.AnticipoProveedorId).ToDictionary(g => g.Key, g => g.Sum(x => x.Monto));
-                    if (anticipos.Any(a => a.Monto - aplicado.GetValueOrDefault(a.Id) > 0m))
-                    {
-                        throw new InvalidOperationException(
-                            "No se puede eliminar el proveedor porque tiene anticipos con saldo a favor sin aplicar. Aplicalos o anulalos primero.");
-                    }
+                    _logger.LogWarning("No se eliminó el proveedor {Id} - {RazonSocial}: {Motivo}", id, proveedor.RazonSocial, motivo);
+                    return new ProveedorBaja(proveedor.RazonSocial, motivo);
                 }
 
                 // Soft delete
@@ -287,13 +255,75 @@ namespace TheBuryProject.Services
                     await transaccionPropia.CommitAsync();
 
                 _logger.LogInformation("Proveedor eliminado: {Id} - {RazonSocial}", id, proveedor.RazonSocial);
-                return true;
+                return new ProveedorBaja(proveedor.RazonSocial, null);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al eliminar proveedor {Id}", id);
                 throw;
             }
+        }
+
+        /// <summary>
+        /// Lo que impide eliminar a cada proveedor, en el orden de siempre de la baja: órdenes de compra, cheques vigentes, comprobantes con
+        /// saldo y anticipos sin aplicar. Cada paso mira solo los proveedores que todavía no tienen motivo, así que cuenta el primero, como
+        /// cuando la baja se cortaba en la primera comprobación. Lo usan la baja (<see cref="EliminarAsync"/>) y el listado.
+        /// </summary>
+        public async Task<IReadOnlyDictionary<int, MotivoNoEliminarProveedor>> MotivosParaNoEliminarAsync(IReadOnlyCollection<int> ids)
+        {
+            var motivos = new Dictionary<int, MotivoNoEliminarProveedor>();
+            var pendientes = ids.Distinct().ToList();
+
+            void Anotar(IEnumerable<int> proveedores, MotivoNoEliminarProveedor motivo)
+            {
+                foreach (var proveedorId in proveedores)
+                    motivos.TryAdd(proveedorId, motivo);
+                pendientes.RemoveAll(motivos.ContainsKey);
+            }
+
+            // Órdenes de compra asociadas, de cualquier estado.
+            if (pendientes.Count > 0)
+                Anotar(await _context.OrdenesCompra.AsNoTracking()
+                    .Where(o => pendientes.Contains(o.ProveedorId) && !o.IsDeleted)
+                    .Select(o => o.ProveedorId).Distinct().ToListAsync(), MotivoNoEliminarProveedor.OrdenesDeCompra);
+
+            // Cheques vigentes asociados (alineado a AutoMapperProfile).
+            if (pendientes.Count > 0)
+                Anotar(await _context.Cheques.AsNoTracking()
+                    .Where(c =>
+                        pendientes.Contains(c.ProveedorId) &&
+                        !c.IsDeleted &&
+                        c.Estado != EstadoCheque.Cobrado &&
+                        c.Estado != EstadoCheque.Rechazado &&
+                        c.Estado != EstadoCheque.Anulado)
+                    .Select(c => c.ProveedorId).Distinct().ToListAsync(), MotivoNoEliminarProveedor.ChequesVigentes);
+
+            // La baja lógica sacaría al proveedor de Cuentas por pagar (ya no admite pagos ni aplicaciones) y dejaría
+            // huérfana su deuda o su saldo a favor. Se rechaza mientras exista cualquiera de los dos (mismo criterio que H-24 en clientes).
+            if (pendientes.Count > 0)
+                Anotar((await _context.ComprobantesProveedor.AsNoTracking()
+                        .Where(c => pendientes.Contains(c.ProveedorId) && !c.IsDeleted && c.Estado != EstadoComprobanteProveedor.Anulado)
+                        .Select(c => new { c.ProveedorId, c.SaldoPendiente }).ToListAsync()) // se compara en memoria: SQLite no opera decimales
+                    .Where(c => c.SaldoPendiente > 0m).Select(c => c.ProveedorId), MotivoNoEliminarProveedor.SaldoEnComprobantes);
+
+            if (pendientes.Count > 0)
+            {
+                var anticipos = await _context.AnticiposProveedor.AsNoTracking()
+                    .Where(a => pendientes.Contains(a.ProveedorId) && !a.IsDeleted && !a.Anulado)
+                    .Select(a => new { a.Id, a.ProveedorId, a.Monto }).ToListAsync();
+                if (anticipos.Count > 0)
+                {
+                    var anticipoIds = anticipos.Select(a => a.Id).ToList();
+                    var aplicado = (await _context.AnticipoAplicaciones.AsNoTracking()
+                            .Where(x => anticipoIds.Contains(x.AnticipoProveedorId) && !x.Anulada)
+                            .Select(x => new { x.AnticipoProveedorId, x.Monto }).ToListAsync())
+                        .GroupBy(x => x.AnticipoProveedorId).ToDictionary(g => g.Key, g => g.Sum(x => x.Monto));
+                    Anotar(anticipos.Where(a => a.Monto - aplicado.GetValueOrDefault(a.Id) > 0m).Select(a => a.ProveedorId),
+                        MotivoNoEliminarProveedor.AnticiposSinAplicar);
+                }
+            }
+
+            return motivos;
         }
 
         public async Task<ProveedorActividad?> GetActividadAsync(int id) =>

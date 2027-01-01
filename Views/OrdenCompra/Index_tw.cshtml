@@ -5,7 +5,8 @@
 
     var filtro = Model.Filtro;
     var permCrearOC = User.TienePermiso("ordenescompra", "create");
-    // En la pestaña «Órdenes» de un proveedor, el proveedor es el contexto y no un filtro puesto por la persona.
+    // En la pestaña «Órdenes» de un proveedor (FichaProveedor), el proveedor es el contexto y no un filtro puesto por la persona. El
+    // filtro «Proveedor» del listado general deja la pantalla como está: con su barra, su selector y su «×».
     var enContexto = Model.ProveedorEnContexto is not null;
     // Las pestañas del módulo van en la tarjeta del listado, como en Clientes (no en la barra del layout). En la ficha de un
     // proveedor manda su encabezado (_ProveedorContexto), con sus propias pestañas.
@@ -70,6 +71,7 @@
                 @if (enContexto)
                 {
                     <input type="hidden" name="ProveedorId" value="@filtro.ProveedorId" />
+                    <input type="hidden" name="FichaProveedor" value="true" />
                 }
                 @if (filtro.Estado != null)
                 {

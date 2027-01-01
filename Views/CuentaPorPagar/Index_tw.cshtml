@@ -1,9 +1,9 @@
 @model TheBuryProject.ViewModels.CuentaPorPagarIndexViewModel
 @using TheBuryProject.Models.Enums
-@* C01 Cuentas por pagar, con el formato del listado de Clientes: una sola tarjeta con las pestañas del módulo, el saldo que se
-   debe, la búsqueda en un renglón (lupa adentro, «Más filtros» y «Nuevo comprobante») y los resultados. Lo demás (proveedor,
+@* C01 Cuentas por pagar, con el formato del listado de Clientes: una sola tarjeta con las pestañas del módulo, «Le debés»,
+   la búsqueda en un renglón (lupa adentro, «Más filtros» y «Nuevo comprobante») y los resultados. Lo demás (proveedor,
    tipo, fechas) va en «Más filtros» (H-26). Los filtros rápidos, el conteo, la tabla y las páginas son _CxpResultados: la
-   búsqueda en vivo (erp-listado.js) los vuelve a pedir con ?parcial=true y cuenta-por-pagar-listado.js pone al día el resumen. *@
+   búsqueda en vivo (erp-listado.js) los vuelve a pedir con ?parcial=true y cuenta-por-pagar-listado.js pone al día la cantidad. *@
 @{
     ViewData["Title"] = "Cuentas por pagar";
     ViewData["MetaDescription"] = "Libro administrativo de comprobantes de proveedores, pagos y saldos pendientes.";
@@ -13,11 +13,8 @@
 
     var f = Model.Filtro;
     var l = Model.Listado;
-    // Lo mismo que _CxpResultados llama «filtrado» (data-cxp-filtrado): el saldo es el de los comprobantes que cumplen los filtros.
-    var filtroActivo = !string.IsNullOrWhiteSpace(f.Busqueda) || f.ProveedorId.HasValue || f.Tipo.HasValue || f.Estado.HasValue
-                       || f.SoloPorPagar || f.SoloVencidos || f.VencimientoDesde.HasValue || f.VencimientoHasta.HasValue;
-    const string notaSaldo = "Facturas y notas de débito vigentes.";
-    const string notaSaldoFiltrado = "Facturas y notas de débito vigentes, según los filtros.";
+    // S-11: «Registrar pago» y «Nuevo comprobante» llevan la vuelta a este mismo lugar, con la búsqueda y los filtros.
+    var aca = Context.Request.DireccionActual();
     var enPanel = new[] { f.ProveedorId.HasValue, f.Tipo.HasValue, f.Estado.HasValue, f.VencimientoDesde.HasValue, f.VencimientoHasta.HasValue }.Count(x => x);
 }
 
@@ -36,16 +33,24 @@
             </div>
         }
 
-        @* El saldo que se debe, con «Registrar pago» y «Antigüedad de deuda». Al buscar sin recargar, el saldo y la cantidad los
-           trae la región de resultados (data-cxp-saldo, data-cxp-cantidad y data-cxp-filtrado de _CxpResultados). *@
+        @* «Le debés» (S-02): con todos los proveedores, o con el de «Más filtros». Es la misma cifra que la cuenta corriente y no
+           depende de la búsqueda ni del estado elegido. Al lado, lo vencido y lo que vence en la semana, y la cantidad de
+           comprobantes de la lista: al buscar sin recargar, esa la trae la región de resultados (data-cxp-cantidad). *@
         <div class="cxp-listado__resumen">
             <div class="erp-encabezado">
                 <dl class="erp-datos min-w-0 flex-1" data-cxp-resumen-listado>
-                    <div class="erp-total">
-                        <dt class="erp-total__etiqueta">Saldo pendiente</dt>
-                        <dd class="erp-total__importe" data-cxp-resumen-saldo>@CuentaPorPagarUiHelper.Moneda(l.SaldoDeuda)</dd>
-                        <dd class="erp-total__otra" data-cxp-resumen-nota data-texto="@notaSaldo" data-texto-filtrado="@notaSaldoFiltrado">@(filtroActivo ? notaSaldoFiltrado : notaSaldo)</dd>
-                    </div>
+                    @if (Model.Deuda is { } deuda)
+                    {
+                        <partial name="_LeDebes" model="new LeDebesViewModel(deuda, Todos: !f.ProveedorId.HasValue)" />
+                        <div>
+                            <dt>Vencido</dt>
+                            <dd>@CuentaPorPagarUiHelper.Moneda(deuda.Vencido)</dd>
+                        </div>
+                        <div>
+                            <dt>Vence en 7 días</dt>
+                            <dd>@CuentaPorPagarUiHelper.Moneda(deuda.VenceEn7Dias)</dd>
+                        </div>
+                    }
                     <div>
                         <dt>Comprobantes</dt>
                         <dd data-cxp-resumen-cantidad>@l.Total</dd>
@@ -54,7 +59,7 @@
                 <div class="erp-encabezado__acciones">
                     @if (Model.PuedeRegistrarPagos)
                     {
-                        <a asp-action="Pagar" asp-route-proveedorId="@f.ProveedorId" class="btn-erp-secondary">
+                        <a asp-action="Pagar" asp-route-proveedorId="@f.ProveedorId" asp-route-returnUrl="@aca" data-cxp-vuelta class="btn-erp-secondary">
                             <span class="material-symbols-outlined" aria-hidden="true">payments</span>
                             Registrar pago
                         </a>
@@ -121,8 +126,8 @@
                                 <option value="">Todos</option>
                                 <option value="@EstadoComprobanteProveedor.Pendiente" selected="@(f.Estado == EstadoComprobanteProveedor.Pendiente)">Sin pagar</option>
                                 <option value="@EstadoComprobanteProveedor.ParcialmentePagado" selected="@(f.Estado == EstadoComprobanteProveedor.ParcialmentePagado)">Pago parcial</option>
-                                <option value="@EstadoComprobanteProveedor.Pagado" selected="@(f.Estado == EstadoComprobanteProveedor.Pagado)">Pagado o aplicada</option>
-                                <option value="@EstadoComprobanteProveedor.Anulado" selected="@(f.Estado == EstadoComprobanteProveedor.Anulado)">Anulado</option>
+                                <option value="@EstadoComprobanteProveedor.Pagado" selected="@(f.Estado == EstadoComprobanteProveedor.Pagado)">Pagada o aplicada</option>
+                                <option value="@EstadoComprobanteProveedor.Anulado" selected="@(f.Estado == EstadoComprobanteProveedor.Anulado)">Anulada</option>
                             </select>
                         </div>
                         <div class="erp-campo">
@@ -142,7 +147,7 @@
 
             @if (Model.PuedeRegistrarComprobantes)
             {
-                <a asp-action="Crear" asp-route-proveedorId="@f.ProveedorId" class="btn-erp-primary erp-listado__nueva">
+                <a asp-action="Crear" asp-route-proveedorId="@f.ProveedorId" asp-route-returnUrl="@aca" data-cxp-vuelta class="btn-erp-primary erp-listado__nueva">
                     <span class="material-symbols-outlined" aria-hidden="true">add</span>
                     Nuevo comprobante
                 </a>
