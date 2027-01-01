@@ -124,18 +124,23 @@ main:has(> .erp-legible) > .modulo-barra {
     font-size: var(--erp-fs-lectura);
 }
 
-.erp-legible .erp-enlace {
+/* «Configurar…» de un rechazo (Shared/_ConfigurarFaltante, configurar-faltante.js) también aparece en pantallas fuera del kit
+   (Configurar crédito, el detalle del crédito): ahí se ve igual, subrayado, y no como texto del aviso. */
+.erp-legible .erp-enlace,
+.erp-enlace[data-configurar-faltante] {
     color: var(--erp-text);
     text-decoration: underline;
     text-decoration-color: var(--pal-neutral-500);
     text-underline-offset: .2em;
 }
 
-.erp-legible .erp-enlace:hover {
+.erp-legible .erp-enlace:hover,
+.erp-enlace[data-configurar-faltante]:hover {
     text-decoration-color: currentColor;
 }
 
-.erp-legible :is(.erp-enlace, summary, .erp-filtros-rapidos > a):focus-visible {
+.erp-legible :is(.erp-enlace, summary, .erp-filtros-rapidos > a):focus-visible,
+.erp-enlace[data-configurar-faltante]:focus-visible {
     border-radius: .375rem;
     outline: var(--erp-foco-ancho, 3px) solid var(--erp-foco, var(--pal-accent));
     outline-offset: 2px;
