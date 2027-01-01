@@ -92,9 +92,10 @@ async function registrarComprobante(page, proveedorId, { tipo, numero, emision, 
     // D9: el total no se escribe; es neto + IVA, a la vista y en el campo oculto que viaja al servidor.
     await expect(page.locator('#ImporteTotal')).toHaveValue(total);
     await page.getByRole('button', { name: 'Registrar comprobante' }).click();
-    await expect(page).toHaveURL(/\/CuentaPorPagar\/Detalle\/\d+/);
+    // Tanda 5: una nota de crédito, si el proveedor tiene facturas con saldo, lleva directo a usarla; lo demás, al detalle.
+    await expect(page).toHaveURL(/\/CuentaPorPagar\/(Detalle|ImputarNotaCredito)\/\d+/);
     await expect(page.getByText(/^Registraste la (factura|nota de débito|nota de crédito) /)).toBeVisible();
-    return Number(page.url().match(/Detalle\/(\d+)/)[1]);
+    return Number(page.url().match(/(?:Detalle|ImputarNotaCredito)\/(\d+)/)[1]);
 }
 
 /** D-03 Tesoreria: todo pago o anticipo nuevo exige un origen de fondos activo; se crea uno propio de la corrida. */
@@ -204,8 +205,8 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
             tipo: 'NotaCredito', numero: `NC-E2E-${sufijo}`, emision: '2020-03-01', vencimiento: '',
             neto: '100.00', iva: '0', total: '100.00',
         });
-        await page.getByRole('link', { name: /Aplicar a facturas/ }).click();
-        await expect(page).toHaveURL(new RegExp(`/CuentaPorPagar/ImputarNotaCredito/${ncId}`));
+        await expect(page).toHaveURL(new RegExp(`/CuentaPorPagar/ImputarNotaCredito/${ncId}$`));
+        await expect(page.getByText('Ahora podés usarla en sus facturas.')).toBeVisible();
         const importeNc = page.getByLabel(/Importe a aplicar a la factura/);
         // Sobreimputar a mano (810 contra una nota de 100): el servidor lo rechaza.
         await importeNc.fill('810');

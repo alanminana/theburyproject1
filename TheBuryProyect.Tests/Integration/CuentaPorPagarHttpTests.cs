@@ -290,7 +290,8 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
             WebUtility.HtmlDecode(await (await client.GetAsync($"/CuentaPorPagar/Detalle/{factura}")).Content.ReadAsStringAsync());
 
         var sinAnticipos = await DetalleAsync(anulador);
-        Assert.Contains("Sin anticipos aplicados.", sinAnticipos);
+        // Tanda 5 (S-10 c): una sección sin nada no se dibuja.
+        Assert.DoesNotContain("Anticipos aplicados", sinAnticipos);
         Assert.Contains($"/CuentaPorPagar/Anular/{factura}", sinAnticipos);
 
         var alta = await PostFormAsync(operador, "/CuentaPorPagar/Anticipar", ("ProveedorId", prov.ToString()), ("ClaveIdempotencia", "ant-det-" + prov),
@@ -307,7 +308,8 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         {
             var html = await DetalleAsync(client);
             Assert.Contains("Anticipos aplicados", html);
-            Assert.Contains($"href=\"/CuentaPorPagar/Anticipo/{anticipoId}\"", html);
+            Assert.Contains($"href=\"/CuentaPorPagar/Anticipo/{anticipoId}?returnUrl=", html);
+            Assert.Contains($"Anticipo n.º {anticipoId} del ", html);
             Assert.DoesNotContain($"/CuentaPorPagar/Anular/{factura}", html);
         }
         Assert.Contains("tiene pagos, anticipos o notas de crédito aplicados", await DetalleAsync(anulador));
@@ -320,7 +322,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
             aplicacionId = await ctx.AnticipoAplicaciones.Where(a => a.AnticipoProveedorId == anticipoId).Select(a => a.Id).SingleAsync();
         await PostFormAsync(anulador, $"/CuentaPorPagar/AnularAplicacionAnticipo/{aplicacionId}", ("anticipoId", anticipoId.ToString()), ("motivo", "mal aplicado"));
         var liberada = await DetalleAsync(anulador);
-        Assert.Contains($"href=\"/CuentaPorPagar/Anticipo/{anticipoId}\"", liberada);
+        Assert.Contains($"href=\"/CuentaPorPagar/Anticipo/{anticipoId}?returnUrl=", liberada);
         Assert.Matches(@"badge-erp-neutral"">Anulado<", liberada);
         Assert.Contains($"/CuentaPorPagar/Anular/{factura}", liberada);
         Assert.DoesNotContain($"/CuentaPorPagar/Anular/{factura}", await DetalleAsync(soloLectura));
@@ -400,7 +402,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         Assert.DoesNotContain("Registrar pago", index);
         var detalle = await (await client.GetAsync($"/CuentaPorPagar/Detalle/{factura}")).Content.ReadAsStringAsync();
         Assert.DoesNotContain("Anular comprobante", detalle);
-        Assert.DoesNotContain("Registrar pago", detalle);
+        Assert.DoesNotContain("/CuentaPorPagar/Pagar?", detalle);
 
         AssertDenegado(await client.GetAsync($"/CuentaPorPagar/Crear?proveedorId={prov}"));
         AssertDenegado(await client.GetAsync($"/CuentaPorPagar/Pagar?proveedorId={prov}"));
@@ -484,7 +486,7 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         Assert.False(string.IsNullOrWhiteSpace(factura.CreatedBy)); // el alta queda sellada con el usuario autenticado
 
         var detalle = await (await client.GetAsync($"/CuentaPorPagar/Detalle/{id}")).Content.ReadAsStringAsync();
-        Assert.Contains("Registrar pago", detalle);
+        Assert.Contains($"/CuentaPorPagar/Pagar?proveedorId={prov}&amp;comprobanteId={id}", detalle);
         Assert.DoesNotContain("Anular comprobante", detalle);
 
         var pago = await PostFormAsync(client, "/CuentaPorPagar/Pagar", ("ProveedorId", prov.ToString()), ("Fecha", "2026-11-05"),
@@ -593,14 +595,17 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         Assert.Contains($"/CuentaPorPagar/Crear?ordenCompraId={oc}", ordenHtml);
         var form = await (await client.GetAsync($"/CuentaPorPagar/Crear?ordenCompraId={oc}")).Content.ReadAsStringAsync();
         Assert.Contains($"name=\"ProveedorId\" value=\"{prov}\"", form);
-        Assert.Contains($"<option value=\"{oc}\" selected=\"selected\">", form);
+        Assert.Contains($"name=\"OrdenCompraId\" value=\"{oc}\"", form);
 
         // Factura de 1.210 con vencimiento ya vencido.
         var factura = await PostFormAsync(client, "/CuentaPorPagar/Crear", ("ProveedorId", prov.ToString()), ("OrdenCompraId", oc.ToString()),
             ("Tipo", "Factura"), ("NumeroComprobante", "A-0001-0001"), ("FechaEmision", "2026-09-01"), ("FechaVencimiento", "2026-09-30"),
             ("ImporteNeto", "1000.00"), ("ImporteIva", "210.00"), ("ImporteTotal", "1210.00"));
-        var facturaId = int.Parse(DestinoRedireccion(factura).Split('/').Last().Split('?')[0]);
-        Assert.Equal(oc, (await LeerComprobanteAsync(facturaId)).OrdenCompraId);
+        // Tanda 5: la factura de una orden vuelve a la orden.
+        Assert.Equal($"/OrdenCompra/Details/{oc}", DestinoRedireccion(factura));
+        int facturaId;
+        await using (var ctx = await NuevoContextoAsync())
+            facturaId = await ctx.ComprobantesProveedor.Where(c => c.OrdenCompraId == oc).Select(c => c.Id).SingleAsync();
 
         // Pago parcial de 400.
         var pagoResp = await PostFormAsync(client, "/CuentaPorPagar/Pagar", ("ProveedorId", prov.ToString()), ("Fecha", "2026-10-05"), ("OrigenFondosId", _origenId.ToString()), ("Medio", "Transferencia"),
@@ -612,6 +617,8 @@ public partial class CuentaPorPagarHttpTests : IClassFixture<CustomWebApplicatio
         // Nota de crédito de 100 aplicada a la factura.
         var ncResp = await PostFormAsync(client, "/CuentaPorPagar/Crear", ("ProveedorId", prov.ToString()), ("Tipo", "NotaCredito"),
             ("NumeroComprobante", "NC-0001-0001"), ("FechaEmision", "2026-10-10"), ("ImporteNeto", "100.00"), ("ImporteIva", "0"), ("ImporteTotal", "100.00"));
+        // Tanda 5: una nota de crédito nueva, con facturas con saldo, lleva a usarla.
+        Assert.StartsWith("/CuentaPorPagar/ImputarNotaCredito/", DestinoRedireccion(ncResp));
         var ncId = int.Parse(DestinoRedireccion(ncResp).Split('/').Last().Split('?')[0]);
         var pantallaNc = await (await client.GetAsync($"/CuentaPorPagar/ImputarNotaCredito/{ncId}")).Content.ReadAsStringAsync();
         Assert.Contains("A-0001-0001", pantallaNc);

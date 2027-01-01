@@ -343,7 +343,6 @@ public class CuentaPorPagarUiContractTests
 
     [Theory]
     [InlineData("cuenta-por-pagar-imputacion.js")]
-    [InlineData("cuenta-por-pagar-comprobante.js")]
     [InlineData("cuenta-por-pagar-listado.js")]
     [InlineData("erp-errores.js")]
     public void ElScriptSoloAyudaVisualmenteYNoContieneReglasDeNegocio(string archivo)
@@ -354,6 +353,76 @@ public class CuentaPorPagarUiContractTests
         Assert.DoesNotContain("fetch(", js);
         Assert.DoesNotContain("XMLHttpRequest", js);
         Assert.DoesNotContain("innerHTML", js);
+    }
+
+    [Fact]
+    public void ElScriptDelComprobanteSoloLee_ElAvisoDeRepetidaYLasOrdenesSonLecturasDelServidor()
+    {
+        // Tanda 5 (B-3 y A-1): el script del comprobante pide dos lecturas (GET) al servidor, el aviso de número repetido y las órdenes
+        // del proveedor elegido; no envía nada ni decide nada: el alta y sus reglas siguen en el servidor.
+        var js = Leer("wwwroot", "js", "cuenta-por-pagar-comprobante.js");
+
+        Assert.Contains("NO decide nada", js);
+        Assert.Single(Regex.Matches(js, @"fetch\("));
+        Assert.Contains("fetch(url, { headers: { Accept: 'application/json' }, signal: control.signal })", js);
+        Assert.DoesNotContain("method:", js);
+        Assert.DoesNotContain("XMLHttpRequest", js);
+        Assert.DoesNotContain("innerHTML", js);
+
+        var controller = Leer("Controllers", "CuentaPorPagarController.cs");
+        foreach (var accion in new[] { "ComprobantesParecidos", "OrdenesDelProveedor" })
+            Assert.Matches($@"\[HttpGet\]\s+\[PermisoRequerido\(Modulo = ""cuentasporpagar"", Accion = ""createinvoice""\)\]\s+public async Task<IActionResult> {accion}\(", controller);
+    }
+
+    [Fact]
+    public void ElComprobanteNoTienePasoPrevio_ElProveedorSeEligeEnElBuscadorYLaNotaDeCreditoNoPideVencimientoNiOrden()
+    {
+        // A-1 (tanda 5): el paso «¿De qué proveedor?» con su «Continuar» no existe más; el proveedor se elige en el buscador común.
+        var crear = Leer("Views", "CuentaPorPagar", "Crear_tw.cshtml");
+        Assert.DoesNotContain("Continuar", crear);
+        Assert.DoesNotContain("method=\"get\"", crear);
+        Assert.Contains("<partial name=\"_BuscadorProveedor\" model=\"@(new BuscadorProveedorVista(\"ProveedorId\", \"ProveedorId\", proveedor?.Id, proveedor?.Nombre))\" />", crear);
+
+        // S-10 a: el orden del papel, con los plazos desde la emisión; el vencimiento no tiene tope y la emisión, el de siempre (B-4).
+        foreach (var (antes, despues) in new[] { ("name=\"Tipo\"", "id=\"NumeroComprobante\""), ("id=\"NumeroComprobante\"", "id=\"FechaEmision\""),
+                     ("id=\"FechaEmision\"", "id=\"FechaVencimiento\""), ("id=\"FechaVencimiento\"", "id=\"ImporteNeto\""),
+                     ("id=\"ImporteNeto\"", "id=\"ImporteIva\""), ("id=\"ImporteIva\"", "id=\"Observaciones\"") })
+            Assert.True(crear.IndexOf(antes, StringComparison.Ordinal) < crear.IndexOf(despues, StringComparison.Ordinal), $"{antes} va antes que {despues}");
+        foreach (var dias in new[] { "0", "30", "60" })
+            Assert.Contains($"data-cxp-plazo=\"{dias}\"", crear);
+        Assert.Contains("max=\"@Reloj.HoyIso(1)\"", crear);
+        Assert.DoesNotMatch(@"id=""FechaVencimiento""[^>]*max=", crear);
+
+        // Con nota de crédito, el vencimiento y la orden se ocultan y no se envían (campos deshabilitados).
+        Assert.Equal(2, Regex.Matches(crear, @"data-cxp-sin-nota-credito hidden=""@esNotaCredito""").Count);
+        Assert.Contains("<select id=\"OrdenCompraId\" name=\"OrdenCompraId\" class=\"select-erp\" disabled=\"@esNotaCredito\"", crear);
+        var js = Leer("wwwroot", "js", "cuenta-por-pagar-comprobante.js");
+        Assert.Contains("[data-cxp-sin-nota-credito]", js);
+
+        // S-05: desde una orden, el panel; nunca completa los importes solo (D-03).
+        var panel = Leer("Views", "CuentaPorPagar", "_CxpComprobanteOrden.cshtml");
+        Assert.Contains("data-cxp-usar-orden", panel);
+        Assert.Contains("data-cxp-comparacion", panel);
+        Assert.Contains("data-cxp-sin-nota-credito hidden=\"@esNotaCredito\"", panel);
+        Assert.DoesNotContain("<form", panel);
+    }
+
+    [Fact]
+    public void ElDetalleTieneLasAccionesArriba_YSoloDibujaLasSeccionesConAlgo()
+    {
+        // Tanda 5 (S-10 c): Pagar o Usar en facturas y «Más» en el encabezado, antes de los datos; Anular sigue siendo _CxpAnular.
+        var detalle = Leer("Views", "CuentaPorPagar", "Detalle_tw.cshtml");
+        var datos = detalle.IndexOf("<dl class=\"erp-datos\">", StringComparison.Ordinal);
+        foreach (var accion in new[] { "asp-action=\"Pagar\" asp-route-proveedorId=\"@c.ProveedorId\" asp-route-comprobanteId=\"@c.Id\" asp-route-returnUrl=\"@aca\"",
+                     "asp-action=\"ImputarNotaCredito\" asp-route-id=\"@c.Id\" asp-route-returnUrl=\"@aca\"", "popovertarget=\"cxp-detalle-mas\"",
+                     "href=\"#cxp-anular\"" })
+            Assert.InRange(detalle.IndexOf(accion, StringComparison.Ordinal), 0, datos);
+        Assert.Contains("<partial name=\"_CxpAnular\" model='new AnulacionCxpViewModel(\"Anular\", c.Id, \"Anular comprobante\"", detalle);
+        Assert.Contains("@if (!esNc && Model.Pagos.Any())", detalle);
+        Assert.Contains("@if (!esNc && Model.Anticipos.Any())", detalle);
+        Assert.Contains("@if (Model.NotasCredito.Any())", detalle);
+        Assert.Contains("Pago n.º @p.PagoId del @CuentaPorPagarUiHelper.Fecha(p.FechaPago)", detalle);
+        Assert.Contains("User.TienePermiso(\"proveedores\", \"view\")", detalle);
     }
 
     [Theory]
