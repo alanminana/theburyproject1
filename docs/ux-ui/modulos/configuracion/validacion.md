@@ -161,6 +161,90 @@ Chromium a 390, 683 (1366 con zoom al 200 %), 768, 1366 y 1920, sin desbordes ni
 
 ## Pendientes
 
-- **Bloque B** (PR-3).
+- **Bloque B:** en la PR-3, abajo.
+- **Lector de pantalla real:** no se probó.
+- **Aceptación del propietario:** pendiente.
+
+# PR-3 (Bloque B)
+
+> Estado al 2027-01-01, rama `task/ux-configuracion-4` sobre `main` 2e768d7a (PR-2 fusionada, #486). La aprobación del
+> plan autorizó B-1 a B-9; B-7 no existe en el plan. Ninguno necesitó una migración ni tocó filas de bases existentes.
+> Previsualización temporal en el 5390, con el mismo clon de la PR-2. En ese clon, y solo ahí, se agregaron los datos
+> para llegar a cada rechazo: cupos por puntaje, la apertura de la caja de hoy, un plan de 6 cuotas y dos ventas a
+> crédito de prueba. La plantilla del contrato se desactivó y se volvió a activar por SQL.
+
+## Commits
+
+| Commit | Contenido |
+|---|---|
+| 9c2ca8f2 | B-1: una base nueva arranca con los seis cupos por puntaje en $0 (DF-1). Solo corrige la fila que escribió la semilla, y solo si la base no tiene historial |
+| 439c9e76, 600659f5, 8e1cf4bc | B-2: «Aplicar» del recálculo es todo o nada; la pantalla y la guía lo dicen. Después de la revisión: se calcula todo antes de escribir y se guarda en una transacción corta |
+| 16f7dbf6 | B-3: un tipo de documento no puede usar el prefijo de otro (DF-10) |
+| 5f20c864, e401df1b, 1365dbf7 | B-4: el crédito personal no se elimina mientras tenga planes activos (DF-5); la guía y la confirmación lo dicen |
+| 958b8f50, ad2dec8d | B-5: se retiran `ConfiguracionMora` y el POST legado `Mora/GuardarConfiguracion`; menú e inventario de acciones |
+| 86ad6923 | B-6: los cambios de configuración dejan el valor de antes y el de después (R10) |
+| 84ec362a, 892ba55e | B-8: los datos del vendedor salen solo de Datos de la empresa; la plantilla los muestra de solo lectura |
+| dbfa3198, ba9fc5d3, cd1258e1, d9382adc | B-9: «Configurar…» con vuelta en los rechazos de contrato, crédito, venta, caja y cotizador, solo con el permiso de escritura del destino |
+| b0b0761f | Estado, historial, cobertura y bitácora del manual |
+
+## Pruebas
+
+| Ronda | Pruebas .NET focalizadas | Harness `e2e-js` |
+|---|---|---|
+| B-1 a B-8, antes de la rama de rechazos | 729 correctas (unas 23 clases de Configuración, contrato, auditoría y permisos) | — |
+| Con B-9 integrado y rebasada sobre 2e768d7a | 516 correctas en 29 clases | 664/664 |
+| Correcciones de la QA y de la revisión | 19 (Medios), 139 (contrato y ayuda) y 77 (recálculo, controlador y lectores) | 664/664 |
+
+- Integridad por base: una falla al guardar a mitad del recálculo, o una cancelación, no deja ningún puntaje ni registro
+  del historial. Después de la corrección, la prueba nueva comprueba que, una vez empezado el guardado, no se leen
+  ventas ni créditos. Otra comprueba que un cliente cambiado entre el cálculo y el guardado se recalcula sin duplicar
+  su historial.
+- Recorridos de ayuda a 1366 y 390, contra el 5390: `configuracion-contrato-plantilla`, `configuracion-contrato-credito`,
+  `configuracion-eliminar-medio` y `configuracion-recalcular-puntajes` llegan al final.
+
+## Revisión independiente
+
+Un agente revisó el diff consolidado sin tocar archivos. Encontró un hallazgo, de severidad media, en B-2: la
+transacción única dejaba bloqueados los clientes ya procesados hasta el final del recálculo. Con miles de clientes, un
+cobro de cuota en el medio podía agotar su tiempo de espera y deshacerse. Se corrigió en 8e1cf4bc: primero se calcula
+todo sin escribir, y después se guarda, lote por lote, en una transacción corta. No encontró hallazgos en los demás
+puntos:
+
+- permisos de cada destino de «Configurar…»;
+- `returnUrl`, siempre local;
+- XSS en el JS nuevo;
+- el aviso atado al error mostrado;
+- excepciones y flujo de dinero;
+- B-1, B-3, B-4, B-5, B-6 y B-8.
+
+## QA visual
+
+Chromium a 1366 y 390, sin desbordes ni errores de consola:
+
+- **Plantilla del contrato (B-8):** en el listado y en Nueva, los siete datos del vendedor son de solo lectura, con
+  «Cambiarlos en Datos de la empresa».
+- **Recálculo (B-2):** la frase «Si algo falla, no se guarda ninguno.».
+- **Eliminar el crédito personal (B-4):**
+  - la confirmación dice que con planes activos no se elimina;
+  - con un plan, el rechazo dice «tiene 1 plan activo. Primero desactivalo…» y el medio sigue sin eliminar.
+- **Auditoría (B-6):** cambiar el margen bajo de Rentabilidad deja «Margen bajo: menos de: 20 % → 21 %», y el alta de
+  un plan deja sus datos.
+- **Preparar el contrato sin plantilla activa (B-9):**
+  - SuperAdmin ve «Configurar la plantilla del contrato», a 1366 y a 390;
+  - ese enlace abre la plantilla con «Volver», que regresa a Preparar;
+  - el Vendedor no ve el enlace y lee «La plantilla del contrato la corrige un administrador, en Configuración.».
+  - La QA encontró que la miga «Crédito personal» llevaba de vuelta a la venta; ahora va siempre a Crédito personal
+    (d9382adc).
+- **«Volver» en Datos de la empresa y en Dólar de hoy** cuando se llega con `returnUrl`.
+
+## Pendientes
+
+- **Rechazos de B-9 sin ver en pantalla:** en el formulario y el detalle de la venta, en el cotizador y en el recibo de
+  dólares. Los cubren las pruebas HTTP (`RechazoConfiguracionFaltanteHttpTests`) y el harness.
+- **Sin enlace todavía:** la conversión de un presupuesto en dólares sin cotización y el Guardar del cotizador;
+  ConfigurarVenta fuera de la venta; «Volver» de Dólar de hoy se pierde después de sus POST.
+- **B-3:** no hay índice único; los pares de prefijos repetidos que ya existan no se corrigen solos.
+- **B-6:** al guardar límites desde Clientes quedan dos eventos.
+- **B-8:** quien solo tiene `configuracion.update` ya no cambia los datos de la empresa desde la plantilla.
 - **Lector de pantalla real:** no se probó.
 - **Aceptación del propietario:** pendiente.
