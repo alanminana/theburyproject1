@@ -9,7 +9,9 @@
    enviar, erp-errores.js (evento erp:validar).
    También alterna el bloque del cheque emitido ([data-cxp-cheque], pago y anticipo): solo se ve con el medio que nombra.
    P-17: con un importe ambiguo («18.150») o mal escrito que todavía no se corrigió, el total muestra «—» y no un número falso
-   (lo sabe input-rules.js: window.montoSinCorregir). Se recalcula al escribir, al cambiar y al salir de un campo. */
+   (lo sabe input-rules.js: window.montoSinCorregir). Se recalcula al escribir, al cambiar y al salir de un campo.
+   S-03: el botón dice el importe («Registrar pago de $ 81.000,00», «Usar $ 19.200,00») en [data-cxp-submit-importe], cuyo valor es
+   lo que va antes del importe (« de », « »). Sin importe, o con uno que no se entiende, el botón queda con su texto solo. */
 (function () {
     'use strict';
 
@@ -33,6 +35,7 @@
         var limite = form.querySelector('[data-cxp-limite]');
         var total = form.querySelector('[data-cxp-total]');
         var detalle = form.querySelector('[data-cxp-diferencia]');
+        var enBoton = form.querySelector('[data-cxp-submit-importe]');
         if (!total || !detalle || !campos.length) return;
 
         var anticipo = limite && limite.getAttribute('data-cxp-origen') === 'anticipo';
@@ -105,6 +108,7 @@
             if (campos.some(sinCorregir)) {
                 // El navegador lee «18.150» como 18,15: ese total sería falso. El envío lo frena input-rules.js.
                 poner(total, '—');
+                if (enBoton) poner(enBoton, '');
                 if (montoPago) montoPago.value = '';
                 marcar('');
                 poner(detalle, 'Hay un importe que no se entiende: corregilo para ver el total.');
@@ -112,6 +116,7 @@
             }
             var suma = sumaImputada();
             poner(total, TheBury.formatCurrency(suma / 100));
+            if (enBoton) poner(enBoton, suma > 0 ? enBoton.getAttribute('data-cxp-submit-importe') + TheBury.formatCurrency(suma / 100) : '');
 
             if (montoPago) {
                 // El importe del pago es la suma: el servidor sigue exigiendo que coincidan.

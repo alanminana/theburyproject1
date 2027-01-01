@@ -189,6 +189,32 @@ public class TesoreriaServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task UltimoOrigenUsado_EsElDelUltimoPagoOAnticipoDeEsaPersona_YSoloSiSigueActivo()
+    {
+        var banco = await NuevoOrigenAsync("BCO", "Banco");
+        var efectivo = await NuevoOrigenAsync("EFE", "Efectivo");
+        var prov = await NuevoProveedorAsync();
+        var f = await NuevaFacturaAsync(prov.Id, "F-1", 500m);
+        var pago = (await _cxp.RegistrarPagoAsync(Pago(prov.Id, 100m, banco, null, (f, 100m)), "ana")).Id!.Value;
+        var anticipo = (await _cxp.RegistrarAnticipoAsync(Anticipo(prov.Id, 50m, efectivo), "ana")).Id!.Value;
+        Assert.True((await _cxp.RegistrarPagoAsync(Pago(prov.Id, 100m, banco, null, (f, 100m)), "beto")).Ok);
+        // El orden lo da la fecha de alta, no el id: se fija a mano para no depender de la resolución del reloj.
+        (await _context.PagosProveedor.FindAsync(pago))!.CreatedAt = new DateTime(2026, 11, 14, 10, 0, 0, DateTimeKind.Utc);
+        (await _context.AnticiposProveedor.FindAsync(anticipo))!.CreatedAt = new DateTime(2026, 11, 14, 11, 0, 0, DateTimeKind.Utc);
+        await _context.SaveChangesAsync();
+
+        Assert.Equal(efectivo, await _tes.ObtenerUltimoOrigenUsadoAsync("ana"));
+        Assert.Equal(banco, await _tes.ObtenerUltimoOrigenUsadoAsync("beto"));
+        Assert.Null(await _tes.ObtenerUltimoOrigenUsadoAsync("carla"));
+        Assert.Null(await _tes.ObtenerUltimoOrigenUsadoAsync(""));
+
+        var o = (await _tes.ObtenerOrigenAsync(efectivo))!;
+        Assert.True((await _tes.GuardarOrigenAsync(new OrigenFondosRequest
+        { Id = efectivo, Codigo = o.Codigo, Nombre = o.Nombre, Tipo = o.Tipo, Activo = false, RowVersion = o.RowVersion }, "admin")).Ok);
+        Assert.Null(await _tes.ObtenerUltimoOrigenUsadoAsync("ana"));
+    }
+
+    [Fact]
     public async Task Pago_ExigeUnOrigenDeFondosActivo()
     {
         var activo = await NuevoOrigenAsync("A");
