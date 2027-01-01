@@ -424,7 +424,11 @@
     min-width: 0;
 }
 
-.oc-alta__proveedor > #ordencompra-proveedor-info:empty {
+.oc-alta__info {
+    margin-top: .5rem;
+}
+
+.oc-alta__info:empty {
     display: none;
 }
 
@@ -760,8 +764,6 @@
 .oc-alta__enviada {
     display: grid;
     gap: .125rem;
-    flex: 1 1 18rem;
-    min-width: 0;
 }
 
 .oc-alta__enviada .erp-opcion {

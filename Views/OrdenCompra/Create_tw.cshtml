@@ -189,7 +189,6 @@
                             <div id="oc-alta-buscador-proveedor" hidden="@(nombreFijo != null)">
                                 <partial name="_BuscadorProveedor" model="buscadorProveedor" />
                             </div>
-                            <p id="ordencompra-proveedor-info" class="erp-campo__ayuda" aria-live="polite"></p>
                         </div>
                         <div class="erp-campo oc-alta__fecha">
                             <label for="FechaEmision">Fecha de emisión</label>
@@ -203,6 +202,7 @@
                             <span asp-validation-for="FechaEntregaEstimada" class="erp-campo__error"></span>
                         </div>
                     </div>
+                    <p id="ordencompra-proveedor-info" class="erp-campo__ayuda oc-alta__info" aria-live="polite"></p>
                 </section>
 
                 <section class="erp-seccion oc-alta__productos" aria-labelledby="oc-alta-productos-titulo">
@@ -294,6 +294,20 @@
                         </div>
                     </details>
                 </div>
+                @if (!esEdicion)
+                {
+                    @* D3: nace en Borrador; con la casilla, Enviada. El campo oculto va después: sin la casilla manda Borrador. S-07: la casilla
+                       va al final, justo antes de guardar, porque es la última decisión (en la barra fija la hacía muy alta en el teléfono). *@
+                    <div data-ayuda-ancla="compras-enviada" class="erp-seccion oc-alta__enviada">
+                        <label class="erp-opcion">
+                            <input type="checkbox" id="oc-ya-enviada" name="Estado" value="@EstadoOrdenCompra.Enviada"
+                                   checked="@(Model!.Estado == EstadoOrdenCompra.Enviada)" aria-describedby="oc-ya-enviada-ayuda" />
+                            Ya se la mandé al proveedor
+                        </label>
+                        <input type="hidden" name="Estado" value="@EstadoOrdenCompra.Borrador" />
+                        <p id="oc-ya-enviada-ayuda" class="erp-campo__ayuda">Si la marcás, la orden queda Enviada. Si no, queda en Borrador para revisarla antes de mandarla.</p>
+                    </div>
+                }
             </div>
 
             <section data-ayuda-ancla="compras-total" class="erp-seccion oc-alta__total" aria-labelledby="oc-alta-total-titulo">
@@ -318,24 +332,7 @@
         </div>
 
         <div data-ayuda-ancla="compras-guardar" class="erp-barra-accion oc-alta__barra">
-            @if (!esEdicion)
-            {
-                @* D3: nace en Borrador; con la casilla, Enviada. El campo oculto va después: sin la casilla manda Borrador. S-07: la casilla va
-                   junto a «Guardar orden», porque es la última decisión antes de guardar. *@
-                <div data-ayuda-ancla="compras-enviada" class="oc-alta__enviada">
-                    <label class="erp-opcion">
-                        <input type="checkbox" id="oc-ya-enviada" name="Estado" value="@EstadoOrdenCompra.Enviada"
-                               checked="@(Model!.Estado == EstadoOrdenCompra.Enviada)" aria-describedby="oc-ya-enviada-ayuda" />
-                        Ya se la mandé al proveedor
-                    </label>
-                    <input type="hidden" name="Estado" value="@EstadoOrdenCompra.Borrador" />
-                    <p id="oc-ya-enviada-ayuda" class="oc-alta__barra-texto">Si la marcás, la orden queda Enviada. Si no, queda en Borrador para revisarla antes de mandarla.</p>
-                </div>
-            }
-            else
-            {
-                <p class="oc-alta__barra-texto">Los cambios se guardan en esta orden.</p>
-            }
+            <p class="oc-alta__barra-texto">@(esEdicion ? "Los cambios se guardan en esta orden." : "Revisá el proveedor y los productos antes de guardar.")</p>
             <div class="erp-barra-accion__botones">
                 <a href="@salir" class="btn-erp-ghost" data-oc-salir>Cancelar</a>
                 <button type="submit" class="btn-erp-primary">
