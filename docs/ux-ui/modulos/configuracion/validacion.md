@@ -242,9 +242,51 @@ Chromium a 1366 y 390, sin desbordes ni errores de consola:
 - **Rechazos de B-9 sin ver en pantalla:** en el formulario y el detalle de la venta, en el cotizador y en el recibo de
   dólares. Los cubren las pruebas HTTP (`RechazoConfiguracionFaltanteHttpTests`) y el harness.
 - **Sin enlace todavía:** la conversión de un presupuesto en dólares sin cotización y el Guardar del cotizador;
-  ConfigurarVenta fuera de la venta; «Volver» de Dólar de hoy se pierde después de sus POST.
-- **B-3:** no hay índice único; los pares de prefijos repetidos que ya existan no se corrigen solos.
-- **B-6:** al guardar límites desde Clientes quedan dos eventos.
+  ConfigurarVenta fuera de la venta; «Volver» de Dólar de hoy se pierde después de sus POST. Resuelto en la PR-4.
+- **B-3:** no hay índice único; los pares de prefijos repetidos que ya existan no se corrigen solos. Desde la PR-4,
+  Tipos de documento los avisa.
+- **B-6:** al guardar límites desde Clientes quedan dos eventos. Resuelto en la PR-4.
 - **B-8:** quien solo tiene `configuracion.update` ya no cambia los datos de la empresa desde la plantilla.
 - **Lector de pantalla real:** no se probó.
 - **Aceptación del propietario:** aceptada el 2027-01-01, para las tres PR.
+
+# PR-4 (lo que faltaba del Bloque B)
+
+> Estado al 2027-01-01, rama `task/config-tanda4` sobre `main` 44b636eb (PR-3 fusionada, #487). Sin migraciones ni
+> cambios de datos. Dos ejecutores en paralelo (cotizador; Configurar crédito y Dólar de hoy) y el coordinador (B-3, B-6
+> y la integración).
+
+## Pruebas
+
+- **Focalizadas, juntas sobre la rama integrada:** 427 correctas y 5 omitidas (las de SQL Server), entre ellas
+  `ConfigurarFaltanteVueltaHttpTests` (nueva, 7), `CotizacionServicePersistenceTests` (con `DolarDeHoy`, nueva),
+  `CotizacionConversionUsdTests`, `CotizacionApiControllerTests`, `RegistroAccionesHttpTests`,
+  `DocumentosConfigPantallasHttpTests`, `AutorizacionMutantesSinEfectosHttpTests`, `AyudaRotulosTests` y
+  `AyudaCatalogoTests`.
+- **B-6:** la prueba nueva falla sin la corrección (quedan los dos eventos) y pasa con ella.
+- **Harness `e2e-js` completo:** 667 esperadas, 0 inesperadas (`cotizacion-residual` 14 y `cotizacion-t3` 21).
+- **Inventario de acciones:** regenerado; solo suma `returnUrl` en las cuatro acciones de Dólar de hoy.
+- **CSS:** `npm run css:check` coincide con su fuente.
+
+## QA en navegador
+
+Previsualización temporal en :5390, base descartable `TheBury_config4_Preview`, SuperAdmin, a 1366 y a 390:
+
+- **Tipos de documento (B-3):** con dos tipos de prueba en «RQA», el aviso «Hay tipos con el mismo prefijo…» lista
+  «RQA: «Recibo de prueba» y «Remito de prueba».»; sin desborde a 390.
+- **Dólar de hoy:** con `returnUrl`, «Usar este valor» y «Quitar el valor a mano» (con su confirmación) vuelven a la
+  pestaña con «Volver» a la pantalla de origen; a 390 sin desborde.
+- **Configurar crédito fuera de la venta:** con el recargo general borrado después de abrir la pantalla, el guardado
+  vuelve con un solo aviso y «Configurar el recargo general», que lleva a Crédito personal y cuyo «Volver» regresa a
+  Configurar crédito. Por GET, el rechazo lleva al detalle del crédito con el mismo enlace.
+- **Encontrado:** fuera del kit el enlace tenía el color del aviso y no estaba subrayado; corregido (b71b20d1) y
+  verificado: subrayado, foco de 3 px.
+
+## Pendientes
+
+- **Sin ver en pantalla:** los enlaces del cotizador en dólares (solo se habilitan en una base de laboratorio de dólares)
+  y «Aceptar este valor» con un valor retenido. Los cubren las pruebas HTTP y el harness.
+- **Modal de crédito del cotizador:** los rechazos de «Configurar el crédito» y del contrato todavía no dibujan el
+  `configurar` que ya manda el servidor.
+- **Lector de pantalla real:** no se probó.
+- **Decisiones del propietario:** los campos que la venta lee y ninguna pantalla edita, y los ajustes sin efecto.
