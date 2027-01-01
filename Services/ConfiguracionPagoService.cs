@@ -696,7 +696,8 @@ namespace TheBuryProject.Services
                 if (planesActivos > 0)
                     throw new InvalidOperationException(
                         $"No se puede eliminar el crédito personal: tiene {TextoUi.Cantidad(planesActivos, "plan activo", "planes activos")}. " +
-                        "Primero desactivalos en Configuración › Créditos y mora › Crédito personal (desmarcá «Se ofrece» en cada plan y guardá).");
+                        (planesActivos == 1 ? "Primero desactivalo" : "Primero desactivalos") +
+                        " en Configuración › Créditos y mora › Crédito personal (desmarcá «Se ofrece» en cada plan y guardá).");
             }
 
             var ahora = DateTime.UtcNow;

@@ -276,7 +276,7 @@ public sealed class ConfiguracionPagoMedioRecuperacionTests : IDisposable
 
         var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.EliminarMedioPagoAsync(medio.Id));
 
-        Assert.StartsWith("No se puede eliminar el crédito personal: tiene 1 plan activo.", ex.Message);
+        Assert.StartsWith("No se puede eliminar el crédito personal: tiene 1 plan activo. Primero desactivalo en Configuración", ex.Message);
     }
 
     [Fact]
