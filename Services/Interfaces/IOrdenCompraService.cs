@@ -17,7 +17,11 @@ namespace TheBuryProject.Services.Interfaces
         /// </summary>
         Task<OrdenesCompraPagina> SearchAsync(OrdenCompraFilterViewModel? filtro = null);
         Task<IEnumerable<OrdenCompra>> GetByProveedorIdAsync(int proveedorId);
-        Task<bool> CambiarEstadoAsync(int id, EstadoOrdenCompra nuevoEstado);
+        /// <summary>
+        /// <paramref name="rowVersion"/>: la versión de la orden que tenía la pantalla. Si viene y la orden cambió desde entonces, se rechaza
+        /// con «La orden fue modificada por otro usuario…». Sin ella no se controla versión.
+        /// </summary>
+        Task<bool> CambiarEstadoAsync(int id, EstadoOrdenCompra nuevoEstado, byte[]? rowVersion = null);
         Task<bool> NumeroOrdenExisteAsync(string numero, int? excludeId = null);
         Task<string> GenerarNumeroOrdenAsync();
         Task<decimal> CalcularTotalOrdenAsync(int ordenId);
