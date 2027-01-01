@@ -649,14 +649,14 @@ public sealed class ClienteScoringServiceTests : IDisposable
         await using var contexto = ContextoCon(falla);
         var servicio = new ClienteScoringService(contexto, NullLogger<ClienteScoringService>.Instance);
 
-        var resultado = await servicio.RecalcularTodosAsync(new RecalculoGlobalScoringOpciones { Origen = "Test" });
+        // Lotes de a uno: el primer cliente se guarda dentro de la transacción antes de que falle el segundo.
+        var resultado = await servicio.RecalcularTodosAsync(new RecalculoGlobalScoringOpciones { Origen = "Test", BatchSize = 1 });
 
         Assert.True(falla.Guardados > 0, "el primer cliente tiene que haberse guardado antes de la falla");
         Assert.True(resultado.Revertido);
         Assert.True(resultado.Interrumpido);
         Assert.Equal(1, resultado.Fallidos);
-        Assert.Equal([ids[1]], resultado.IdsFallidos);
-        Assert.Equal(2, resultado.Examinados); // el tercero ya no se procesa
+        Assert.Equal(3, resultado.Examinados); // se calculan todos antes de empezar a guardar
         Assert.Empty(contexto.ChangeTracker.Entries());
         await AfirmarQueNadaCambioAsync(ids);
     }
@@ -670,7 +670,7 @@ public sealed class ClienteScoringServiceTests : IDisposable
         await using var contexto = ContextoCon(cancela);
         var servicio = new ClienteScoringService(contexto, NullLogger<ClienteScoringService>.Instance);
 
-        var resultado = await servicio.RecalcularTodosAsync(new RecalculoGlobalScoringOpciones { Origen = "Test" }, cts.Token);
+        var resultado = await servicio.RecalcularTodosAsync(new RecalculoGlobalScoringOpciones { Origen = "Test", BatchSize = 1 }, cts.Token);
 
         Assert.True(cancela.Guardados > 0, "algo tiene que haberse guardado antes de cancelar");
         Assert.True(resultado.Revertido);
@@ -732,6 +732,91 @@ public sealed class ClienteScoringServiceTests : IDisposable
 
         contexto.ChangeTracker.Clear();
         await AfirmarQueNadaCambioAsync(ids);
+    }
+
+    [Fact]
+    public async Task RecalcularTodosAsync_CalculaTodoAntesDeEscribir_ElGuardadoNoLeeVentasNiCreditos()
+    {
+        await SeedClientesConPuntajeViejoAsync();
+        var orden = new OrdenDeComandos();
+        await using var contexto = ContextoCon(orden);
+        var servicio = new ClienteScoringService(contexto, NullLogger<ClienteScoringService>.Instance);
+
+        var resultado = await servicio.RecalcularTodosAsync(new RecalculoGlobalScoringOpciones { Origen = "Test", BatchSize = 1 });
+
+        Assert.False(resultado.Revertido);
+        Assert.Equal(3, resultado.Recalculados);
+        Assert.True(orden.Escribio);
+        // Mientras la transacción tiene clientes bloqueados no se calcula nada: un cobro de cuota en el medio no espera al recálculo.
+        Assert.Equal(0, orden.LecturasDeCalculoTrasEscribir);
+    }
+
+    [Fact]
+    public async Task RecalcularTodosAsync_ClienteQueCambiaMientrasSeCalcula_SeRecalculaAlGuardar()
+    {
+        var ids = await SeedClientesConPuntajeViejoAsync();
+        // Entre el cálculo y el guardado, otro proceso (un cobro) ya le dejó al segundo cliente el puntaje correcto.
+        await using var contexto = ContextoCon(new CambiaClienteAlEmpezarGuardado(ids[1]));
+        var servicio = new ClienteScoringService(contexto, NullLogger<ClienteScoringService>.Instance);
+
+        var resultado = await servicio.RecalcularTodosAsync(new RecalculoGlobalScoringOpciones { Origen = "Test" });
+
+        Assert.False(resultado.Revertido);
+        Assert.Equal(2, resultado.Recalculados);
+        Assert.Equal(1, resultado.SinCambios);
+        foreach (var id in ids)
+            Assert.Equal(0, (await _context.Clientes.AsNoTracking().FirstAsync(c => c.Id == id)).PuntajeCliente);
+        // Sin el recálculo al guardar, el historial repetiría el cambio que ya hizo el otro proceso.
+        Assert.DoesNotContain(await _context.ClientesPuntajeHistorial.AsNoTracking().ToListAsync(), h => h.ClienteId == ids[1]);
+        Assert.Equal(2, await _context.ClientesPuntajeHistorial.AsNoTracking().CountAsync());
+    }
+
+    /// <summary>Registra si, después de la primera escritura de un cliente, se leyeron ventas o créditos.</summary>
+    private sealed class OrdenDeComandos : DbCommandInterceptor
+    {
+        public bool Escribio { get; private set; }
+        public int LecturasDeCalculoTrasEscribir { get; private set; }
+
+        private void Registrar(DbCommand command)
+        {
+            var texto = command.CommandText;
+            if (texto.Contains("UPDATE \"Clientes\"", StringComparison.Ordinal))
+                Escribio = true;
+            else if (Escribio && (texto.Contains("FROM \"Ventas\"", StringComparison.Ordinal)
+                                  || texto.Contains("FROM \"Creditos\"", StringComparison.Ordinal)))
+                LecturasDeCalculoTrasEscribir++;
+        }
+
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            Registrar(command);
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
+
+        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            Registrar(command);
+            return base.NonQueryExecutingAsync(command, eventData, result, cancellationToken);
+        }
+    }
+
+    /// <summary>Al abrirse la transacción del guardado, cambia el cliente indicado como lo haría un cobro: puntaje y versión nuevos.</summary>
+    private sealed class CambiaClienteAlEmpezarGuardado(int clienteId) : DbTransactionInterceptor
+    {
+        public override async ValueTask<DbTransaction> TransactionStartedAsync(
+            DbConnection connection, TransactionEndEventData eventData, DbTransaction result,
+            CancellationToken cancellationToken = default)
+        {
+            await using var cmd = connection.CreateCommand();
+            cmd.Transaction = result;
+            cmd.CommandText = $"UPDATE \"Clientes\" SET \"PuntajeCliente\" = 0, \"RowVersion\" = randomblob(8) WHERE \"Id\" = {clienteId}";
+            await cmd.ExecuteNonQueryAsync(cancellationToken);
+            return result;
+        }
     }
 
     /// <summary>Falla al guardar el cliente indicado; cuenta los guardados que sí llegaron a la base.</summary>

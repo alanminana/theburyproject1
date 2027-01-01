@@ -64,12 +64,7 @@ namespace TheBuryProject.Services
             var snapshot = ClienteScoringCalculator.CalcularSnapshot(cliente.CreatedAt, ventas, creditos, ahora);
             var puntaje = ClienteScoringCalculator.CalcularPuntaje(snapshot, cliente.Sueldo, config, ahora);
 
-            cliente.AntiguedadDias = snapshot.AntiguedadDias;
-            cliente.UltimaVentaFecha = snapshot.UltimaVentaFecha;
-            cliente.CantidadComprasCliente = snapshot.CantidadComprasCliente;
-            cliente.CreditosEnTermino = snapshot.CreditosEnTermino;
-            cliente.CreditosConAtraso = snapshot.CreditosConAtraso;
-            cliente.PuntajeCliente = puntaje;
+            AplicarCalculo(cliente, snapshot, puntaje);
 
             await _context.SaveChangesAsync(ct);
 
@@ -120,10 +115,13 @@ namespace TheBuryProject.Services
 
         /// <inheritdoc />
         /// <remarks>
-        /// DF-9: al aplicar, todo el recálculo corre en una sola transacción. Un error al calcular o guardar un cliente, o una
-        /// cancelación, deshace todo (<see cref="RecalculoGlobalScoringResultado.Revertido"/>): ningún puntaje ni registro del historial
-        /// queda a medias. Un cliente que ya no existe no deshace nada. Si quien llama ya abrió una transacción no se abre otra: el error o
-        /// la cancelación se propagan para que la deshaga quien la abrió. La vista previa no escribe y no abre transacción.
+        /// DF-9: al aplicar, el recálculo es todo o nada. Primero se calculan todos los puntajes sin escribir y fuera de la
+        /// transacción; después se guardan, lote por lote, en una sola transacción corta. Así los clientes quedan bloqueados solo
+        /// mientras se escribe, no durante todo el cálculo, y un cobro de cuota en el medio no espera. Si un cliente cambió entre el
+        /// cálculo y el guardado (su <c>RowVersion</c> ya no es la leída), se recalcula dentro de la transacción. Un error o una
+        /// cancelación deshace todo (<see cref="RecalculoGlobalScoringResultado.Revertido"/>): ningún puntaje ni registro del historial
+        /// queda a medias. Un cliente que ya no existe no deshace nada. Si quien llama ya abrió una transacción no se abre otra: el error
+        /// o la cancelación se propagan para que la deshaga quien la abrió. La vista previa no escribe y no abre transacción.
         /// </remarks>
         public async Task<RecalculoGlobalScoringResultado> RecalcularTodosAsync(
             RecalculoGlobalScoringOpciones opciones,
@@ -139,12 +137,10 @@ namespace TheBuryProject.Services
             var batchSize = Math.Max(1, opciones.BatchSize);
 
             var clienteIds = await ObtenerClienteIdsElegiblesAsync(ct);
+            var config = await GetConfiguracionAsync(ct);
 
             var aplicar = !opciones.Preview;
             var transaccionExterna = aplicar && _context.Database.CurrentTransaction != null;
-            await using var transaccion = aplicar && !transaccionExterna
-                ? await _context.Database.BeginTransactionAsync(ct)
-                : null;
 
             var examinados = 0;
             var recalculados = 0;
@@ -153,8 +149,10 @@ namespace TheBuryProject.Services
             var idsFallidos = new List<int>();
             var interrumpido = false;
             var revertir = false;
+            var pendientes = new List<CalculoPuntaje>();
 
-            foreach (var lote in Lotear(clienteIds, batchSize))
+            // 1. Calcular: solo lecturas, sin transacción ni bloqueos de escritura.
+            foreach (var clienteId in clienteIds)
             {
                 if (ct.IsCancellationRequested)
                 {
@@ -162,96 +160,64 @@ namespace TheBuryProject.Services
                     break;
                 }
 
-                foreach (var clienteId in lote)
+                examinados++;
+
+                try
                 {
-                    if (ct.IsCancellationRequested)
+                    var calculo = await CalcularSoloLecturaAsync(clienteId, config, ct);
+
+                    if (calculo == null)
                     {
-                        interrumpido = true;
-                        break;
-                    }
-
-                    examinados++;
-
-                    try
-                    {
-                        int? puntajeAntes;
-                        int? puntajeDespues;
-
-                        if (opciones.Preview)
-                        {
-                            puntajeAntes = await _context.Clientes
-                                .AsNoTracking()
-                                .Where(c => c.Id == clienteId)
-                                .Select(c => (int?)c.PuntajeCliente)
-                                .FirstOrDefaultAsync(ct);
-                            puntajeDespues = await CalcularPuntajeSoloLecturaAsync(clienteId, ct);
-                        }
-                        else
-                        {
-                            puntajeAntes = await _context.Clientes
-                                .AsNoTracking()
-                                .Where(c => c.Id == clienteId)
-                                .Select(c => (int?)c.PuntajeCliente)
-                                .FirstOrDefaultAsync(ct);
-
-                            var resultado = await RecalcularYAuditarAsync(
-                                clienteId, opciones.Origen, opciones.Observacion, opciones.RegistradoPor, ct);
-                            puntajeDespues = resultado?.Puntaje;
-                        }
-
-                        if (puntajeAntes == null || puntajeDespues == null)
-                        {
-                            _logger.LogWarning(
-                                "Recalculo global de scoring: cliente {ClienteId} no encontrado o eliminado, se omite.",
-                                clienteId);
-
-                            fallidos++;
-                            idsFallidos.Add(clienteId);
-                            if (opciones.PoliticaErrores == PoliticaErroresRecalculoGlobal.DetenerEnPrimerFallo)
-                            {
-                                interrumpido = true;
-                                break;
-                            }
-                            continue;
-                        }
-
-                        if (puntajeDespues.Value != puntajeAntes.Value)
-                            recalculados++;
-                        else
-                            sinCambios++;
-                    }
-                    catch (OperationCanceledException) when (ct.IsCancellationRequested && !transaccionExterna)
-                    {
-                        // Cancelar no es un fallo del cliente: corta el lote y, al aplicar, deshace lo hecho (más abajo).
-                        interrumpido = true;
-                        break;
-                    }
-                    catch (Exception ex) when (!transaccionExterna)
-                    {
-                        _logger.LogError(
-                            ex, "Recalculo global de scoring: fallo al procesar el cliente {ClienteId}.", clienteId);
+                        _logger.LogWarning(
+                            "Recalculo global de scoring: cliente {ClienteId} no encontrado o eliminado, se omite.",
+                            clienteId);
 
                         fallidos++;
                         idsFallidos.Add(clienteId);
-
-                        // Al aplicar, un error deshace todo: seguir guardaría el resto sobre un recálculo que ya no va a quedar.
-                        if (aplicar)
-                        {
-                            revertir = true;
-                            interrumpido = true;
-                            break;
-                        }
-
                         if (opciones.PoliticaErrores == PoliticaErroresRecalculoGlobal.DetenerEnPrimerFallo)
                         {
                             interrumpido = true;
                             break;
                         }
+                        continue;
+                    }
+
+                    if (calculo.Cambia)
+                        recalculados++;
+                    else
+                        sinCambios++;
+
+                    if (aplicar)
+                        pendientes.Add(calculo);
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested && !transaccionExterna)
+                {
+                    // Cancelar no es un fallo del cliente: corta el cálculo y, al aplicar, no se guarda nada (más abajo).
+                    interrumpido = true;
+                    break;
+                }
+                catch (Exception ex) when (!transaccionExterna)
+                {
+                    _logger.LogError(
+                        ex, "Recalculo global de scoring: fallo al procesar el cliente {ClienteId}.", clienteId);
+
+                    fallidos++;
+                    idsFallidos.Add(clienteId);
+
+                    // Al aplicar, un error no guarda nada: guardar el resto dejaría el recálculo a medias.
+                    if (aplicar)
+                    {
+                        revertir = true;
+                        interrumpido = true;
+                        break;
+                    }
+
+                    if (opciones.PoliticaErrores == PoliticaErroresRecalculoGlobal.DetenerEnPrimerFallo)
+                    {
+                        interrumpido = true;
+                        break;
                     }
                 }
-
-                if (interrumpido)
-                    break;
             }
 
             if (aplicar && interrumpido && ct.IsCancellationRequested)
@@ -262,22 +228,92 @@ namespace TheBuryProject.Services
                 revertir = true;
             }
 
-            if (transaccion != null)
+            // 2. Guardar: una transacción corta con lo calculado.
+            if (aplicar && !revertir && pendientes.Count > 0)
             {
-                if (!revertir)
+                await using var transaccion = transaccionExterna ? null : await _context.Database.BeginTransactionAsync(ct);
+
+                try
                 {
-                    try
+                    foreach (var lote in Lotear(pendientes, batchSize))
                     {
+                        if (ct.IsCancellationRequested)
+                        {
+                            if (transaccionExterna)
+                                ct.ThrowIfCancellationRequested();
+                            interrumpido = true;
+                            revertir = true;
+                            break;
+                        }
+
+                        var ids = lote.Select(c => c.ClienteId).ToList();
+                        var clientes = await _context.Clientes
+                            .Where(c => ids.Contains(c.Id) && !c.IsDeleted)
+                            .ToDictionaryAsync(c => c.Id, ct);
+
+                        foreach (var calculo in lote)
+                        {
+                            if (!clientes.TryGetValue(calculo.ClienteId, out var cliente))
+                            {
+                                // Se borró entre el cálculo y el guardado: como un cliente que ya no existe, no deshace nada.
+                                _logger.LogWarning(
+                                    "Recalculo global de scoring: cliente {ClienteId} eliminado antes de guardar, se omite.",
+                                    calculo.ClienteId);
+                                if (calculo.Cambia) recalculados--; else sinCambios--;
+                                fallidos++;
+                                idsFallidos.Add(calculo.ClienteId);
+                                continue;
+                            }
+
+                            var vigente = calculo;
+                            if (!cliente.RowVersion.AsSpan().SequenceEqual(calculo.RowVersion))
+                            {
+                                // Cambió mientras se calculaba (p. ej., un cobro): se recalcula con lo que hay ahora.
+                                vigente = await CalcularAsync(cliente, config, ct);
+                                if (vigente.Cambia != calculo.Cambia)
+                                {
+                                    if (calculo.Cambia) { recalculados--; sinCambios++; }
+                                    else { sinCambios--; recalculados++; }
+                                }
+                            }
+
+                            AplicarCalculo(cliente, vigente.Snapshot, vigente.PuntajeDespues);
+
+                            if (vigente.Cambia)
+                            {
+                                _context.ClientesPuntajeHistorial.Add(new ClientePuntajeHistorial
+                                {
+                                    ClienteId = cliente.Id,
+                                    Puntaje = vigente.PuntajeDespues,
+                                    NivelRiesgo = cliente.NivelRiesgo,
+                                    Fecha = DateTime.UtcNow,
+                                    Origen = opciones.Origen,
+                                    Observacion = opciones.Observacion,
+                                    RegistradoPor = opciones.RegistradoPor
+                                });
+                            }
+                        }
+
+                        await _context.SaveChangesAsync(ct);
+                    }
+
+                    if (transaccion != null && !revertir)
                         await transaccion.CommitAsync(ct);
-                    }
-                    catch (Exception ex)
-                    {
-                        _logger.LogError(ex, "Recalculo global de scoring: no se pudo confirmar; se deshace todo el recálculo.");
-                        revertir = true;
-                    }
+                }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested && !transaccionExterna)
+                {
+                    interrumpido = true;
+                    revertir = true;
+                }
+                catch (Exception ex) when (!transaccionExterna)
+                {
+                    _logger.LogError(ex, "Recalculo global de scoring: no se pudo guardar; se deshace todo el recálculo.");
+                    fallidos++;
+                    interrumpido = true;
+                    revertir = true;
                 }
 
-                if (revertir)
+                if (revertir && transaccion != null)
                 {
                     try
                     {
@@ -288,13 +324,16 @@ namespace TheBuryProject.Services
                         // La transacción ya pudo quedar deshecha (p. ej., tras un commit fallido): al descartarla tampoco se guarda nada.
                         _logger.LogWarning(ex, "Recalculo global de scoring: la transacción ya no se podía deshacer explícitamente.");
                     }
-
-                    // Lo que quedó en memoria corresponde a cambios que ya no están en la base.
-                    _context.ChangeTracker.Clear();
-                    _logger.LogWarning(
-                        "Recalculo global de scoring: se deshizo todo el recálculo ({Examinados} clientes revisados); no se guardó ningún puntaje.",
-                        examinados);
                 }
+            }
+
+            if (revertir)
+            {
+                // Lo que quedó en memoria corresponde a cambios que ya no están en la base.
+                _context.ChangeTracker.Clear();
+                _logger.LogWarning(
+                    "Recalculo global de scoring: no se guardó ningún puntaje ({Examinados} clientes revisados).",
+                    examinados);
             }
 
             return new RecalculoGlobalScoringResultado
@@ -327,43 +366,61 @@ namespace TheBuryProject.Services
         }
 
         /// <summary>
-        /// Calcula el puntaje que resultaría para el cliente sin persistir nada — mismo
-        /// <see cref="ClienteScoringCalculator"/> que <see cref="RecalcularAsync"/>, sólo que lee
-        /// todo <c>AsNoTracking</c> y nunca llama <c>SaveChangesAsync</c>. Usado exclusivamente por
-        /// el modo preview de <see cref="RecalcularTodosAsync"/>. <c>null</c> si el cliente no existe
-        /// o está eliminado (mismo criterio que <see cref="RecalcularAsync"/>).
+        /// Lo que resultaría para el cliente, sin escribir nada: mismo <see cref="ClienteScoringCalculator"/> que
+        /// <see cref="RecalcularAsync"/>, con todo <c>AsNoTracking</c>. Lo usan la vista previa y el cálculo previo al guardado de
+        /// <see cref="RecalcularTodosAsync"/>. <c>null</c> si el cliente no existe o está eliminado (mismo criterio que
+        /// <see cref="RecalcularAsync"/>).
         /// </summary>
-        private async Task<int?> CalcularPuntajeSoloLecturaAsync(int clienteId, CancellationToken ct)
+        private async Task<CalculoPuntaje?> CalcularSoloLecturaAsync(int clienteId, ConfiguracionScoringCliente config, CancellationToken ct)
         {
             var cliente = await _context.Clientes
                 .AsNoTracking()
                 .FirstOrDefaultAsync(c => c.Id == clienteId && !c.IsDeleted, ct);
 
-            if (cliente == null)
-                return null;
+            return cliente == null ? null : await CalcularAsync(cliente, config, ct);
+        }
 
+        private async Task<CalculoPuntaje> CalcularAsync(Cliente cliente, ConfiguracionScoringCliente config, CancellationToken ct)
+        {
             var ventas = await _context.Ventas
                 .AsNoTracking()
-                .Where(v => v.ClienteId == clienteId && !v.IsDeleted)
+                .Where(v => v.ClienteId == cliente.Id && !v.IsDeleted)
                 .ToListAsync(ct);
 
             var creditos = await _context.Creditos
                 .ConCreditosEnDolares()
                 .AsNoTracking()
                 .Include(c => c.Cuotas)
-                .Where(c => c.ClienteId == clienteId && !c.IsDeleted)
+                .Where(c => c.ClienteId == cliente.Id && !c.IsDeleted)
                 .ToListAsync(ct);
 
-            var config = await GetConfiguracionAsync(ct);
             var ahora = DateTime.UtcNow;
             var snapshot = ClienteScoringCalculator.CalcularSnapshot(cliente.CreatedAt, ventas, creditos, ahora);
-            return ClienteScoringCalculator.CalcularPuntaje(snapshot, cliente.Sueldo, config, ahora);
+            var puntaje = ClienteScoringCalculator.CalcularPuntaje(snapshot, cliente.Sueldo, config, ahora);
+            return new CalculoPuntaje(cliente.Id, cliente.PuntajeCliente, cliente.RowVersion ?? [], snapshot, puntaje);
         }
 
-        private static IEnumerable<List<int>> Lotear(List<int> ids, int batchSize)
+        private static void AplicarCalculo(Cliente cliente, ClienteScoringSnapshot snapshot, int puntaje)
         {
-            for (var i = 0; i < ids.Count; i += batchSize)
-                yield return ids.GetRange(i, Math.Min(batchSize, ids.Count - i));
+            cliente.AntiguedadDias = snapshot.AntiguedadDias;
+            cliente.UltimaVentaFecha = snapshot.UltimaVentaFecha;
+            cliente.CantidadComprasCliente = snapshot.CantidadComprasCliente;
+            cliente.CreditosEnTermino = snapshot.CreditosEnTermino;
+            cliente.CreditosConAtraso = snapshot.CreditosConAtraso;
+            cliente.PuntajeCliente = puntaje;
+        }
+
+        /// <summary>Resultado del cálculo de un cliente: el puntaje de antes, el de después y la versión de la fila leída.</summary>
+        private sealed record CalculoPuntaje(
+            int ClienteId, int PuntajeAntes, byte[] RowVersion, ClienteScoringSnapshot Snapshot, int PuntajeDespues)
+        {
+            public bool Cambia => PuntajeDespues != PuntajeAntes;
+        }
+
+        private static IEnumerable<List<T>> Lotear<T>(List<T> items, int batchSize)
+        {
+            for (var i = 0; i < items.Count; i += batchSize)
+                yield return items.GetRange(i, Math.Min(batchSize, items.Count - i));
         }
     }
 }
