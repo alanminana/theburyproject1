@@ -131,5 +131,8 @@ public static class DestinosConfiguracion
     public static void Anotar(ViewDataDictionary viewData, Exception ex) =>
         viewData[ClaveTempData] = Services.Exceptions.ConfiguracionFaltanteException.De(ex);
 
+    /// <inheritdoc cref="Anotar(ViewDataDictionary, Exception)"/>
+    public static void Anotar(ViewDataDictionary viewData, FaltaConfiguracion? falta) => viewData[ClaveTempData] = falta;
+
     public static FaltaConfiguracion? Leer(ViewDataDictionary viewData) => viewData[ClaveTempData] as FaltaConfiguracion?;
 }
