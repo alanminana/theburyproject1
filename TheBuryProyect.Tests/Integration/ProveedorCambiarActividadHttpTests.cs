@@ -225,7 +225,7 @@ public class ProveedorCambiarActividadHttpTests(CustomWebApplicationFactory fact
         string[] permisos = ["proveedores.view", "cuentasporpagar.view", .. Ordenes];
         using var client = await factory.ClienteConPermisosAsync(puedeEditar ? [.. permisos, "proveedores.update"] : permisos);
 
-        foreach (var ruta in new[] { $"/Proveedor/Details/{id}", $"/OrdenCompra?ProveedorId={id}", $"/CuentaPorPagar/EstadoCuenta?proveedorId={id}" })
+        foreach (var ruta in new[] { $"/Proveedor/Details/{id}", $"/OrdenCompra?ProveedorId={id}&FichaProveedor=true", $"/CuentaPorPagar/EstadoCuenta?proveedorId={id}" })
         {
             var pagina = await PaginaAsync(client, ruta);
             Assert.Contains("data-proveedor-contexto", pagina);
@@ -251,7 +251,7 @@ public class ProveedorCambiarActividadHttpTests(CustomWebApplicationFactory fact
         var (id, _) = await ProveedorAsync();
         using var client = await factory.ClienteConPermisosAsync(["proveedores.view", "proveedores.update", "cuentasporpagar.view", .. Ordenes]);
 
-        foreach (var ruta in new[] { $"/Proveedor/Details/{id}", $"/OrdenCompra?ProveedorId={id}", $"/CuentaPorPagar/EstadoCuenta?proveedorId={id}" })
+        foreach (var ruta in new[] { $"/Proveedor/Details/{id}", $"/OrdenCompra?ProveedorId={id}&FichaProveedor=true", $"/CuentaPorPagar/EstadoCuenta?proveedorId={id}" })
         {
             var pagina = await PaginaAsync(client, ruta);
             Assert.Matches(NuevaOrden(id), pagina);

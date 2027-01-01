@@ -181,7 +181,7 @@
         @if (veOrdenes)
         {
             <a class="modulo-tab" aria-current="@Actual(PestanaProveedor.Ordenes)"
-               asp-controller="OrdenCompra" asp-action="Index" asp-route-ProveedorId="@Model.ProveedorId">Órdenes de compra</a>
+               asp-controller="OrdenCompra" asp-action="Index" asp-route-ProveedorId="@Model.ProveedorId" asp-route-FichaProveedor="true">Órdenes de compra</a>
         }
         @if (veCuenta)
         {

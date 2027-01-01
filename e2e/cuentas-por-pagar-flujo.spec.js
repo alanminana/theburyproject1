@@ -93,7 +93,7 @@ async function registrarComprobante(page, proveedorId, { tipo, numero, emision, 
     await expect(page.locator('#ImporteTotal')).toHaveValue(total);
     await page.getByRole('button', { name: 'Registrar comprobante' }).click();
     await expect(page).toHaveURL(/\/CuentaPorPagar\/Detalle\/\d+/);
-    await expect(page.getByText('Comprobante registrado.')).toBeVisible();
+    await expect(page.getByText(/^Registraste la (factura|nota de débito|nota de crédito) /)).toBeVisible();
     return Number(page.url().match(/Detalle\/(\d+)/)[1]);
 }
 
@@ -123,7 +123,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
             neto: '1000.00', iva: '210.00', total: '1210.00',
         });
         await expect(page.getByRole('heading', { level: 1 })).toContainText(`A-E2E-${sufijo}`);
-        await expect(page.getByText('Pendiente', { exact: true }).first()).toBeVisible();
+        await expect(page.getByText('Sin pagar', { exact: true }).first()).toBeVisible();
         await expect(page.getByText(/1\.210,00/).first()).toBeVisible();
 
         // Unicidad: el mismo numero se rechaza con un mensaje claro y no duplica.
@@ -186,7 +186,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
 
         await page.getByRole('button', { name: 'Registrar pago' }).click();
         await expect(page).toHaveURL(/\/CuentaPorPagar\/Pago\/\d+/);
-        await expect(page.getByText('Pago registrado.')).toBeVisible();
+        await expect(page.getByText(/^Registraste el pago de /)).toBeVisible();
         const pagoUrl = page.url();
 
         // Idempotencia: el mismo envío otra vez (misma ClaveIdempotencia) no duplica el pago; lleva al ya registrado.
@@ -216,7 +216,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await page.getByRole('button', { name: /Completar con el saldo disponible de A-E2E/ }).click();
         await expect(importeNc).toHaveValue('100.00');
         await page.getByRole('button', { name: 'Aplicar nota de crédito' }).click();
-        await expect(page.getByText('Nota de crédito aplicada.')).toBeVisible();
+        await expect(page.getByText(/^Aplicaste la nota de crédito /)).toBeVisible();
         await expect(page.getByText('Aplicada', { exact: true }).first()).toBeVisible();
         // Sin saldo para aplicar, la URL directa explica el estado y no ofrece el formulario.
         await page.goto(`/CuentaPorPagar/ImputarNotaCredito/${ncId}`, { waitUntil: 'domcontentloaded' });
@@ -248,7 +248,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await page.locator('summary', { hasText: 'Anular pago' }).click();
         await page.getByLabel('Motivo de la anulación').fill('Transferencia rechazada por el banco');
         await page.getByRole('button', { name: 'Confirmar anulación' }).click();
-        await expect(page.getByText(/Pago anulado: los saldos fueron restituidos/)).toBeVisible();
+        await expect(page.getByText(/^Anulaste el pago de .*: los saldos fueron restituidos/)).toBeVisible();
         await expect(page.getByText(/Transferencia rechazada por el banco/)).toBeVisible();
         await page.goto(`/CuentaPorPagar/Detalle/${facturaId}`, { waitUntil: 'domcontentloaded' });
         await expect(page.getByText(/1\.110,00/).first()).toBeVisible();
@@ -308,7 +308,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await page.getByRole('radio', { name: 'Efectivo' }).check();
         await page.getByRole('button', { name: 'Registrar pago' }).click();
         await expect(page).toHaveURL(/\/CuentaPorPagar\/Pago\/\d+/);
-        await expect(page.getByText('Pago registrado.')).toBeVisible();
+        await expect(page.getByText(/^Registraste el pago de /)).toBeVisible();
         const imputaciones = page.getByRole('region', { name: 'Imputaciones del pago' });
         await expect(imputaciones).toContainText(`A-PV1-${sufijo}`);
         await expect(imputaciones).toContainText(`A-PV2-${sufijo}`);
@@ -334,7 +334,7 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await page.locator('#Monto').fill('600');
         await page.getByRole('button', { name: 'Registrar anticipo' }).click();
         await expect(page).toHaveURL(/\/CuentaPorPagar\/Anticipo\/\d+/);
-        await expect(page.getByText('Anticipo registrado.')).toBeVisible();
+        await expect(page.getByText(/^Registraste el anticipo de /)).toBeVisible();
         const anticipoUrl = page.url();
 
         // Se reparte entre las dos facturas; aplicar mas que el saldo a favor se rechaza.
@@ -349,10 +349,10 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
         await page.getByRole('button', { name: `Completar con el saldo disponible de A-ANT2-${sufijo}` }).click();
         await expect(importes.nth(1)).toHaveValue('300.00');
         await page.getByRole('button', { name: /Aplicar anticipo/ }).click();
-        await expect(page.getByText('Anticipo aplicado a las facturas.')).toBeVisible();
+        await expect(page.getByText(/^Aplicaste el anticipo de /)).toBeVisible();
 
         await page.goto(`/CuentaPorPagar/Detalle/${f1}`, { waitUntil: 'domcontentloaded' });
-        await expect(page.getByText('Pagado', { exact: true }).first()).toBeVisible();
+        await expect(page.getByText('Pagada', { exact: true }).first()).toBeVisible();
         await page.goto(`/CuentaPorPagar/EstadoCuenta?proveedorId=${proveedorId}`, { waitUntil: 'domcontentloaded' });
         await expect(page.getByText(/Anticipos sin aplicar/i).first()).toBeVisible();
 
@@ -363,13 +363,13 @@ test.describe('Cuentas por pagar - recorrido completo (AC-03-9)', () => {
             await detalle.locator('summary').click();
             await detalle.locator('textarea').fill('mal aplicado');
             await detalle.getByRole('button', { name: 'Confirmar anulación' }).click();
-            await expect(page.getByText('Aplicación anulada')).toBeVisible();
+            await expect(page.getByText(/^Anulaste la aplicación /)).toBeVisible();
         }
         const anular = page.locator('details', { hasText: 'Anular anticipo' }).last();
         await anular.locator('summary').click();
         await anular.locator('textarea').fill('carga duplicada');
         await anular.getByRole('button', { name: 'Confirmar anulación' }).click();
-        await expect(page.getByText('Anticipo anulado.')).toBeVisible();
+        await expect(page.getByText(/^Anulaste el anticipo de /)).toBeVisible();
         await page.goto(`${anticipoUrl.replace('/Anticipo/', '/AplicarAnticipo/')}`, { waitUntil: 'domcontentloaded' });
         await expect(page.locator('[data-cxp-vacio]')).toContainText('está anulado');
         await expect(page.locator('[data-cxp-imputacion]')).toHaveCount(0);

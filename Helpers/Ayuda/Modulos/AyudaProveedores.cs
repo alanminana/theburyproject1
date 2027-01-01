@@ -130,7 +130,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("proveedores-mas-datos"), "Lo demás, si querés",
                         "«Dirección», «Qué le compramos» y «Más datos y notas» se abren tocándolos. Son opcionales y los podés completar después."),
                     new(Ancla("proveedores-guardar-nuevo"), "Guardar",
-                        "Cuando esté todo, tocá «Guardar proveedor». El recorrido termina acá: guardás vos.")
+                        "Cuando esté todo, tocá «Guardar proveedor»: se abre su ficha. El recorrido termina acá: guardás vos.")
                 ],
                 PermisosTarea: [ProveedoresCrear]),
             new("orden-de-compra", "Hacer una orden de compra", Introduccion, OrdenCompraIndex, [ComprasVer],
@@ -203,7 +203,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 PermisosTarea: [CuentasPagar],
                 Requisito: new("una factura de proveedor con saldo y un origen de fondos en Tesorería", "proveedores-registrar-comprobante")),
 
-            // Proveedores, armado como el listado de Clientes: la fila tiene «Ver», «Editar» y, en «Más», «Eliminar proveedor»; activos
+            // Proveedores, armado como el listado de Clientes: la fila tiene «Ver», «Editar» y, en «Más», «Eliminar proveedor» (o «Desactivar
+            // proveedor» si tiene historia y no se puede eliminar); activos
             // o inactivos se eligen en «Más filtros» (proveedores-estados es ese botón).
             new("proveedores-buscar", "Buscar un proveedor y ver su ficha", Introduccion, ProveedorIndex, [ProveedoresVer],
                 [VistaProveedores, VistaProveedoresFilas, VistaProveedorFicha],
@@ -262,10 +263,10 @@ namespace TheBuryProject.Helpers.Ayuda
                     BuscarProveedor,
                     MasDeLaFila,
                     new(Ancla("proveedores-eliminar"), "Eliminar proveedor",
-                        "Tocá «Eliminar proveedor» y confirmá. No se puede si tiene órdenes de compra, cheques vigentes o saldo en la cuenta corriente: en ese caso, desactivalo. El recorrido termina acá: lo confirmás vos.")
+                        "Tocá «Eliminar proveedor» y confirmá. Aparece solo si no tiene órdenes de compra, cheques vigentes ni saldo en la cuenta corriente; si los tiene, en su lugar está «Desactivar proveedor». El recorrido termina acá: lo confirmás vos.")
                 ],
                 PermisosTarea: [ProveedoresEliminar],
-                Requisito: new("al menos un proveedor", "proveedores-cargar")),
+                Requisito: new("un proveedor sin órdenes de compra, cheques vigentes ni saldos", "proveedores-cargar")),
 
             // Órdenes de compra: el número abre la ficha; el cambio de estado está en la fila y lo demás en «Más».
             new("compras-seguir", "Buscar una orden y ver su estado", Introduccion, OrdenCompraIndex, [ComprasVer],
@@ -484,8 +485,8 @@ namespace TheBuryProject.Helpers.Ayuda
             // Lo que le debés: el listado, la cuenta corriente y la antigüedad.
             new("proveedores-deuda", "Ver lo que le debés a los proveedores", Introduccion, CuentasIndex, [CuentasVer], [VistaCuentas, VistaCuentasResultados],
                 [
-                    new("[data-cxp-resumen-listado]", "Saldo pendiente",
-                        "Arriba, el «Saldo pendiente»: las facturas y notas de débito vigentes, según los filtros que elijas."),
+                    new("[data-cxp-resumen-listado]", "Les debés",
+                        "Arriba, «Les debés»: lo que les debés a todos los proveedores, menos lo que tenés a favor. Al lado, lo «Vencido» y lo que «Vence en 7 días». La búsqueda cambia la lista, no esas cifras."),
                     new(Ancla("proveedores-cuentas-vencidos"), "Vencidos", "Tocá «Vencidos» para ver solo lo que ya venció. «Todos» vuelve a la lista entera.",
                         AccionPaso.Tocar, Navega: true),
                     new(Ancla("proveedores-cuentas-mas-filtros"), "Más filtros", "Para elegir un proveedor, tocá «Más filtros».", AccionPaso.Tocar),
@@ -499,7 +500,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     BuscarProveedor,
                     VerProveedor,
                     VerCuentaCorriente,
-                    new(Ancla("proveedores-ec-saldos"), "Saldos", "Arriba, lo que le debés, lo que ya venció y el saldo a favor.",
+                    new(Ancla("proveedores-ec-saldos"), "Saldos", "Arriba, «Le debés»: las «Facturas sin pagar» menos lo que tenés a favor, que ya está restado.",
                         Pantalla: CuentasEstadoCuenta),
                     new(Ancla("proveedores-ec-movimientos"), "Movimientos",
                         "Cada factura, pago, anticipo y nota de crédito, con el saldo después de cada uno. Tocá uno para ver su detalle. El recorrido termina acá.",
@@ -514,7 +515,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("proveedores-antiguedad-filtro"), "Un proveedor",
                         "Para ver uno solo, elegí el «Proveedor» y tocá «Ver».", AccionPaso.Completar, Pantalla: CuentasAntiguedad),
                     new(Ancla("proveedores-antiguedad-tabla"), "Por antigüedad",
-                        "La deuda de cada proveedor, separada en «Por vencer», «Vencido 1 a 30 días», «Vencido 31 a 60 días» y «Vencido más de 60 días». El recorrido termina acá.",
+                        "Las facturas sin pagar de cada proveedor, separadas en «Por vencer», «Vencido 1 a 30 días», «Vencido 31 a 60 días» y «Vencido más de 60 días». Al final, lo que está «A favor sin aplicar», que no se descuenta de los tramos. El recorrido termina acá.",
                         Pantalla: CuentasAntiguedad)
                 ]),
 

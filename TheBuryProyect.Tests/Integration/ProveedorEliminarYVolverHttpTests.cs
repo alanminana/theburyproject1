@@ -316,7 +316,7 @@ public class ProveedorEliminarYVolverHttpTests(CustomWebApplicationFactory facto
         using var client = await factory.ClienteConPermisosAsync("proveedores.view", "ordenescompra.view", "ordenescompra.create",
             "cuentasporpagar.view", "cuentasporpagar.pay", "cuentasporpagar.createinvoice");
 
-        foreach (var pestana in new[] { $"/Proveedor/Details/{id}", $"/OrdenCompra?ProveedorId={id}", $"/CuentaPorPagar/EstadoCuenta?proveedorId={id}" })
+        foreach (var pestana in new[] { $"/Proveedor/Details/{id}", $"/OrdenCompra?ProveedorId={id}&FichaProveedor=true", $"/CuentaPorPagar/EstadoCuenta?proveedorId={id}" })
         {
             var html = await PaginaAsync(client, pestana);
             var encabezado = Regex.Match(html, "<section class=\"proveedor-contexto.*?</section>", RegexOptions.Singleline);

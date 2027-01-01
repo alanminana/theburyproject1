@@ -408,10 +408,12 @@ public class CuentaPorPagarUiContractTests
         Assert.Contains("User.TienePermiso(\"cuentasporpagar\", \"view\")", proveedor);
 
         // «Registrar factura» en la ficha de la orden: la ofrece OrdenCompraAccionesUi, el cálculo único de las acciones de una orden,
-        // con el permiso de cargar comprobantes (qué se ofrece en cada estado: OrdenCompraUiContractTests).
+        // con el permiso de cargar comprobantes y el de ver Cuentas por pagar, como el servidor (qué se ofrece en cada estado:
+        // OrdenCompraUiContractTests).
         var orden = Leer("Views", "OrdenCompra", "Details_tw.cshtml");
         Assert.Contains("PermisosOrdenCompraUi.De(User)", orden);
-        Assert.Contains("RegistrarFactura: user.TienePermiso(\"cuentasporpagar\", \"createinvoice\")", Leer("Helpers", "OrdenCompraUiHelper.cs"));
+        Assert.Contains("RegistrarFactura: user.TienePermiso(\"cuentasporpagar\", \"view\") && user.TienePermiso(\"cuentasporpagar\", \"createinvoice\")",
+            Leer("Helpers", "OrdenCompraUiHelper.cs"));
     }
 
     [Fact]
