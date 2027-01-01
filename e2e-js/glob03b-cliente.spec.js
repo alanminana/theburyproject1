@@ -308,6 +308,22 @@ test('DEF-002: errores del servidor junto a cada campo, la solapa del primero ab
     expect(errores).toEqual([]);
 });
 
+for (const [nombre, redirectUrl, destino] of [
+    ['a otra pantalla del sitio', '/Cliente/Details/9', `${ORIGIN}/Cliente/Details/9`],
+    ['recarga si la dirección es de otro sitio', 'https://otro.test/x', `${ORIGIN}/`],
+    ['recarga si la dirección empieza con //', '//otro.test/x', `${ORIGIN}/`],
+]) {
+    test(`guardado con redirectUrl: va ${nombre}`, async ({ page }) => {
+        const { posts, cargas } = await montar(page, { respuestaPost: { success: true, redirectUrl } });
+        await page.getByRole('button', { name: 'Editar' }).click();
+        await page.locator('#Nombre').fill('Ana María');
+        await page.getByRole('button', { name: 'Guardar' }).click();
+        await expect.poll(() => posts.length).toBe(1);
+        await expect(page).toHaveURL(destino);
+        if (destino.endsWith('/')) await expect.poll(() => cargas.total).toBe(2);
+    });
+}
+
 test('DEF-002: una respuesta con la lista plana anterior se sigue mostrando arriba', async ({ page }) => {
     const { posts, errores } = await montar(page, { respuestaPost: { success: false, errors: ['Error al actualizar el cliente.'] } });
     await page.getByRole('button', { name: 'Editar' }).click();

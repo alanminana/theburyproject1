@@ -338,7 +338,11 @@
                 if (data.success) {
                     reloading = true;
                     takeSnapshot();
-                    window.location.reload();
+                    // El servidor puede decir adónde ir después de guardar (la ficha del proveedor recién creado, P-10 de
+                    // Proveedores). Solo una dirección de este sitio; si no, se recarga la pantalla como siempre.
+                    const destino = typeof data.redirectUrl === 'string' && /^\/(?![\/\\])/.test(data.redirectUrl) ? data.redirectUrl : null;
+                    if (destino) window.location.assign(destino);
+                    else window.location.reload();
                     return;
                 }
                 showErrors(data.errors || { '': [valor(config.fallbackError) || 'No se pudo guardar.'] });
