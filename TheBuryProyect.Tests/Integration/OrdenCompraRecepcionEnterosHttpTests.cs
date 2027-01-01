@@ -130,7 +130,8 @@ public class OrdenCompraRecepcionEnterosHttpTests : IClassFixture<CustomWebAppli
         // Nada recibido: ni la línea entera ni la otra; sin stock ni movimientos.
         Assert.Equal(new Estado(EstadoOrdenCompra.Confirmada, 0, 0, 0m, 0m, 0), await LeerAsync(s));
         Assert.Contains(MensajeEnteros, pantalla);
-        Assert.DoesNotContain("Mercadería recepcionada exitosamente", pantalla);
+        Assert.DoesNotContain("Recibiste mercadería", pantalla);
+        Assert.DoesNotContain("Recibiste la mercadería", pantalla);
     }
 
     [Fact]
@@ -143,7 +144,9 @@ public class OrdenCompraRecepcionEnterosHttpTests : IClassFixture<CustomWebAppli
         var (_, pantalla) = await RecepcionarAsync(client, s, "2", "3");
 
         Assert.Equal(new Estado(EstadoOrdenCompra.EnTransito, 2, 3, 2m, 3m, 2), await LeerAsync(s));
-        Assert.Contains("Mercadería recepcionada exitosamente", pantalla);
+        // P-32: el aviso nombra la orden y, como llegó una parte, dice que falta el resto.
+        Assert.Contains("Recibiste mercadería de la orden", pantalla);
+        Assert.Contains("Falta recibir el resto.", pantalla);
     }
 
     [Fact]
@@ -157,6 +160,8 @@ public class OrdenCompraRecepcionEnterosHttpTests : IClassFixture<CustomWebAppli
         var (_, pantalla) = await RecepcionarAsync(client, s, "2", "");
 
         Assert.Equal(new Estado(EstadoOrdenCompra.EnTransito, 2, 0, 2m, 0m, 1), await LeerAsync(s));
-        Assert.Contains("Mercadería recepcionada exitosamente", pantalla);
+        // P-32: el aviso nombra la orden y, como llegó una parte, dice que falta el resto.
+        Assert.Contains("Recibiste mercadería de la orden", pantalla);
+        Assert.Contains("Falta recibir el resto.", pantalla);
     }
 }

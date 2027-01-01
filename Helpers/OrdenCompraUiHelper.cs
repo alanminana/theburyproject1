@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.AspNetCore.WebUtilities;
 using TheBuryProject.Models.Enums;
 
 namespace TheBuryProject.Helpers;
@@ -77,6 +78,56 @@ public static class OrdenCompraUiHelper
         ? $"La orden {numero} queda cancelada y no se puede volver atrás. Lo que falta recibir ya no se recibe; lo ya recibido queda en stock."
         : $"La orden {numero} pasa a {EstadoNombre(destino)}. Esto no se puede volver atrás"
           + (puedeCancelar ? "; si te equivocaste, podés cancelarla." : ".");
+
+    // ── Volver al mismo lugar (S-11 de Proveedores) ─────────────────────────────────────────────────────────────────────────────
+
+    private static readonly HashSet<string> PantallasDeUnaOrden = new(StringComparer.OrdinalIgnoreCase) { "Details", "Edit", "Delete", "Recepcionar" };
+
+    /// <summary>Los segmentos de la ruta (sin codificar) y la consulta de una dirección local.</summary>
+    private static (string[] Segmentos, Dictionary<string, Microsoft.Extensions.Primitives.StringValues> Consulta) Partes(string url)
+    {
+        var partes = url.Split('#')[0].Split('?', 2);
+        var segmentos = Uri.UnescapeDataString(partes[0]).Split('/', StringSplitOptions.RemoveEmptyEntries);
+        return (segmentos, QueryHelpers.ParseQuery(partes.Length > 1 ? partes[1] : null));
+    }
+
+    /// <summary>
+    /// La dirección es una pantalla de la orden <paramref name="id"/>: su ficha, su edición o su página de eliminar. Después de
+    /// eliminarla no se vuelve ahí, y su ficha no ofrece «‹ Volver» a sí misma.
+    /// </summary>
+    public static bool EsDeLaOrden(string? url, int id)
+    {
+        if (string.IsNullOrEmpty(url)) return false;
+        var (segmentos, consulta) = Partes(url);
+        if (segmentos.Length < 2 || !segmentos[0].Equals("OrdenCompra", StringComparison.OrdinalIgnoreCase)
+            || !PantallasDeUnaOrden.Contains(segmentos[1])) return false;
+        var textoId = segmentos.Length > 2 ? segmentos[2] : consulta.TryGetValue("id", out var valor) ? valor.ToString() : null;
+        return int.TryParse(textoId, out var numero) && numero == id;
+    }
+
+    /// <summary>La vuelta que lleva <paramref name="url"/> en su propio <c>returnUrl</c> (adónde volvía esa pantalla), o null.</summary>
+    public static string? VueltaDe(string? url) =>
+        !string.IsNullOrEmpty(url) && Partes(url).Consulta.TryGetValue(VueltaAlLugar.Parametro, out var valor) && valor.Count > 0
+            ? valor.ToString()
+            : null;
+
+    /// <summary>
+    /// El texto de «‹ Volver a …» cuando sabe más que el de <see cref="VueltaAlLugar.Texto"/>: la pestaña «Órdenes de compra» de la
+    /// ficha de un proveedor, con su nombre si se conoce («Volver a las órdenes de Abastecedora Demo Norte S.A.»). Null en los demás
+    /// destinos (vale el texto por destino).
+    /// </summary>
+    public static string? TextoVuelta(string? url, string? proveedorNombre = null)
+    {
+        if (string.IsNullOrEmpty(url)) return null;
+        var (segmentos, consulta) = Partes(url);
+        var esListado = segmentos.Length >= 1 && segmentos[0].Equals("OrdenCompra", StringComparison.OrdinalIgnoreCase)
+            && (segmentos.Length == 1 || segmentos[1].Equals("Index", StringComparison.OrdinalIgnoreCase));
+        var enFicha = esListado
+            && consulta.TryGetValue(nameof(ViewModels.OrdenCompraFilterViewModel.FichaProveedor), out var ficha)
+            && bool.TryParse(ficha.ToString(), out var valor) && valor;
+        if (!enFicha) return null;
+        return string.IsNullOrWhiteSpace(proveedorNombre) ? "Volver a las órdenes del proveedor" : $"Volver a las órdenes de {proveedorNombre}";
+    }
 }
 
 /// <summary>Lo que el listado y la ficha de una orden de compra pueden ofrecer.</summary>
@@ -92,14 +143,18 @@ public enum AccionOrdenCompra
     Eliminar
 }
 
-/// <summary>Permisos del usuario sobre las órdenes de compra, ya resueltos.</summary>
+/// <summary>
+/// Permisos del usuario sobre las órdenes de compra, ya resueltos. Cada uno es todo lo que pide el servidor para esa acción: el permiso
+/// del controlador más el de la acción (<c>PermisoRequerido</c> se exige en los dos). Registrar la factura abre Cuentas por pagar, que
+/// pide <c>cuentasporpagar.view</c> además de <c>createinvoice</c>.
+/// </summary>
 public sealed record PermisosOrdenCompraUi(bool Actualizar, bool Recepcionar, bool Cancelar, bool RegistrarFactura)
 {
     public static PermisosOrdenCompraUi De(ClaimsPrincipal user) => new(
         Actualizar: user.TienePermiso("ordenescompra", "update"),
         Recepcionar: user.TienePermiso("ordenescompra", "receive"),
         Cancelar: user.TienePermiso("ordenescompra", "cancel"),
-        RegistrarFactura: user.TienePermiso("cuentasporpagar", "createinvoice"));
+        RegistrarFactura: user.TienePermiso("cuentasporpagar", "view") && user.TienePermiso("cuentasporpagar", "createinvoice"));
 }
 
 /// <summary>
@@ -139,6 +194,20 @@ public sealed class OrdenCompraAccionesUi
     /// <summary>Se ofrece algún cambio de estado que lleva a <paramref name="destino"/>.</summary>
     public bool OfreceCambioA(EstadoOrdenCompra destino) => _acciones.Any(a => Destino(a) == destino);
 
+    /// <summary>
+    /// P-32: cuando un borrador ofrece «Cancelar orden» y «Eliminar» juntos, lo que diferencia a cada uno (cancelar deja constancia;
+    /// eliminar, no: D6 A). Null si no se ofrecen las dos o si <paramref name="accion"/> no es ninguna de ellas.
+    /// </summary>
+    public string? Diferencia(AccionOrdenCompra accion) =>
+        Ofrece(AccionOrdenCompra.Cancelar) && Ofrece(AccionOrdenCompra.Eliminar)
+            ? accion switch
+            {
+                AccionOrdenCompra.Cancelar => "Queda en el historial como cancelada",
+                AccionOrdenCompra.Eliminar => "Se borra sin dejar registro",
+                _ => null
+            }
+            : null;
+
     public static OrdenCompraAccionesUi Para(EstadoOrdenCompra estado, PermisosOrdenCompraUi permisos)
     {
         var siguientes = OrdenCompraTransiciones.Siguientes(estado);
@@ -159,7 +228,9 @@ public sealed class OrdenCompraAccionesUi
         Agregar(acciones, AccionOrdenCompra.RegistrarFactura,
             permisos.RegistrarFactura && estado is not (EstadoOrdenCompra.Borrador or EstadoOrdenCompra.Cancelada));
         Agregar(acciones, AccionOrdenCompra.Editar, permisos.Actualizar && estado is (EstadoOrdenCompra.Borrador or EstadoOrdenCompra.Enviada));
-        Agregar(acciones, AccionOrdenCompra.Cancelar, permisos.Cancelar && siguientes.Contains(EstadoOrdenCompra.Cancelada));
+        // S-13: cancelar va por CambiarEstado, que exige ordenescompra.update además de cancel; con cancel solo, el servidor lo rechazaba.
+        Agregar(acciones, AccionOrdenCompra.Cancelar,
+            permisos.Actualizar && permisos.Cancelar && siguientes.Contains(EstadoOrdenCompra.Cancelada));
         // D6: eliminar solo se ofrece en Borrador; en los demás estados, para dejar constancia, se cancela. El servidor no cambia.
         Agregar(acciones, AccionOrdenCompra.Eliminar, permisos.Cancelar && estado == EstadoOrdenCompra.Borrador);
 

@@ -12,6 +12,13 @@ namespace TheBuryProject.ViewModels
         [Display(Name = "Proveedor")]
         public int? ProveedorId { get; set; }
 
+        /// <summary>
+        /// El listado es la pestaña «Órdenes de compra» de la ficha del proveedor (<c>_ProveedorContexto</c>): con
+        /// <see cref="ProveedorId"/>, el proveedor es el contexto de la pantalla y no un filtro. Sin esto, <see cref="ProveedorId"/> es
+        /// el filtro «Proveedor» del listado general, que conserva su barra, su selector y su «×» (descubrimiento, parte 1, §8.1).
+        /// </summary>
+        public bool FichaProveedor { get; set; }
+
         [Display(Name = "Marca")]
         public int? MarcaId { get; set; }
 

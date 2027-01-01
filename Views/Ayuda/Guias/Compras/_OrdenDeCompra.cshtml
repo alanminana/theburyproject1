@@ -1,8 +1,8 @@
 @* Guía «Hacer una orden de compra y seguirla» (CatalogoAyuda: orden-de-compra). Única fuente del texto; también la muestra el diálogo de
    Órdenes de compra (_AyudaOrdenCompra). Describe OrdenCompraTransiciones (el circuito solo avanza), OrdenCompraService.PrepararOrdenNueva
    (nace Borrador o Enviada, D3) y DeleteAsync, OrdenCompraAccionesUi (una acción principal por estado; eliminar solo un borrador, D6) y
-   el listado (filtros rápidos, «Entrega vencida», total sin canceladas, D2) y el alta (Create_tw: proveedor y fechas, descuento). Tiene el
-   recorrido «orden-de-compra». No usa importes. *@
+   el listado (filtros rápidos, «Entrega vencida», total sin canceladas, D2), el alta (Create_tw: proveedor y fechas, descuento) y la
+   vuelta al mismo lugar (S-11: returnUrl en la fila y en la ficha). Tiene el recorrido «orden-de-compra». No usa importes. *@
 <p class="lp-lead">Una orden de compra es el pedido que le hacés a un proveedor. Pasa por estados que solo avanzan.</p>
 
 <div class="lp-scroll">
@@ -32,12 +32,13 @@
 
 <h3>Seguirla</h3>
 <p>En el listado y en la ficha, cada orden tiene un botón con el paso que sigue: <strong>«Marcar como enviada»</strong>, <strong>«Marcar como confirmada»</strong> o <strong>«Recibir mercadería»</strong>. Lo demás está en <strong>«Más»</strong>. Cada cambio pide confirmación y no se puede deshacer.</p>
+<p>Si cambiás el estado desde el listado, volvés al mismo listado, con tu búsqueda y tus filtros. Si abriste la orden desde el listado, <strong>«Volver a las órdenes de compra»</strong>, arriba en la ficha, te lleva a esa misma búsqueda.</p>
 <p>Los filtros de arriba agrupan las órdenes: <strong>Por enviar</strong> (los borradores), <strong>Esperando mercadería</strong> (enviadas, confirmadas y en tránsito), <strong>Recibidas</strong> y <strong>Canceladas</strong>. Si una orden espera mercadería y ya pasó su fecha de entrega, lleva la marca <strong>«Entrega vencida»</strong>. El total del listado no suma las canceladas.</p>
 
 <h3>Corregir, cancelar o eliminar</h3>
 <div class="lp-tarjetas">
     <article><h4>Editar</h4><p>Solo mientras está en Borrador o Enviada.</p></article>
-    <article><h4>Cancelar orden</h4><p>Hasta que llega todo. Lo que ya llegó queda en el stock; lo que falta ya no se recibe.</p></article>
-    <article><h4>Eliminar</h4><p>Solo un borrador. En los demás estados se cancela, así queda constancia.</p></article>
+    <article><h4>Cancelar orden</h4><p>Hasta que llega todo. Queda en el historial como cancelada. Lo que ya llegó queda en el stock; lo que falta ya no se recibe.</p></article>
+    <article><h4>Eliminar</h4><p>Solo un borrador: se borra sin dejar registro. En los demás estados se cancela, así queda constancia.</p></article>
 </div>
-<p class="lp-nota">Cancelar y eliminar piden su propio permiso. Si no lo tenés, esos botones no aparecen.</p>
+<p class="lp-nota">En un borrador, «Más» ofrece las dos y cada una dice en qué se diferencia. Cancelar y eliminar piden su propio permiso, y cancelar pide además el de editar órdenes. Si te falta alguno, esa opción no aparece.</p>

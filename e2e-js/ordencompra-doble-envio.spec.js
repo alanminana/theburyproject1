@@ -171,7 +171,8 @@ test('cambio de estado: un solo POST, botón bloqueado y sin segunda confirmaci�
     await insistir(page, () => page.evaluate(() => /** @type {HTMLFormElement} */ (document.getElementById('form-cambiar-estado')).requestSubmit()));
     await expect(dialogo(page)).toBeHidden();
     expect(envios).toHaveLength(1);
-    expect(envios[0]).toMatchObject({ metodo: 'POST', datos: 'id=1&nuevoEstado=1' });
+    // S-11: el formulario también lleva la vuelta (returnUrl, la dirección de la ficha; acá el harness cambia el Razor por «1»).
+    expect(envios[0]).toMatchObject({ metodo: 'POST', datos: 'id=1&nuevoEstado=1&returnUrl=1' });
     expect(errores).toEqual([]);
 
     await volverDelHistorial(page);
@@ -208,7 +209,8 @@ test('acción principal del listado (data-confirm-message): un solo POST', async
     await expect(boton).toBeDisabled();
     await insistir(page, () => page.evaluate(() => /** @type {HTMLFormElement} */ (document.querySelector('form')).requestSubmit()));
     expect(envios).toHaveLength(1);
-    expect(envios[0].datos).toBe('id=1&nuevoEstado=1&desdeIndex=true');
+    // S-11: la fila también manda la vuelta (returnUrl, la dirección del listado; acá el harness cambia el Razor por «1»).
+    expect(envios[0].datos).toBe('id=1&nuevoEstado=1&desdeIndex=true&returnUrl=1');
     expect(errores).toEqual([]);
 });
 

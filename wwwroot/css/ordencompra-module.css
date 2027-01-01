@@ -16,6 +16,29 @@
     font-size: 1rem;
 }
 
+/* «‹ Volver a …» (S-11, parcial compartido _VolverAlLugar): primera línea de la cabecera, solo si se llegó desde otra pantalla. El
+   contenedor evita que el botón se estire a lo ancho de la grilla de la cabecera. */
+.oc-ficha__vuelta {
+    display: flex;
+}
+
+/* P-32: una acción de «Más» con la diferencia debajo («Cancelar orden» y «Eliminar» juntos, en un borrador). Sin diferencia, la nota
+   queda vacía y no ocupa lugar. */
+.oc-menu__accion {
+    display: grid;
+    gap: .125rem;
+}
+
+.oc-menu__nota {
+    font-size: var(--erp-fs-apoyo);
+    line-height: 1.3;
+    color: var(--erp-fg-2);
+}
+
+.oc-menu__nota:empty {
+    display: none;
+}
+
 .oc-ficha__codigo {
     display: block;
     font-size: var(--erp-fs-apoyo);
@@ -679,6 +702,7 @@
     margin-top: 1rem;
     padding-top: .75rem;
     border-top: 1px solid var(--erp-linea);
+    font-size: var(--erp-fs-lectura);
     font-weight: 700;
 }
 
@@ -738,7 +762,7 @@
         background: var(--pal-white) !important;
     }
 
-    .oc-ficha :is(.alert-erp, .erp-encabezado__acciones, .oc-ficha__ruta, .oc-ficha__nota, [data-oc-recibo], [popover]) {
+    .oc-ficha :is(.alert-erp, .erp-encabezado__acciones, .oc-ficha__vuelta, .oc-ficha__ruta, .oc-ficha__nota, [data-oc-recibo], [popover]) {
         display: none !important;
     }
 

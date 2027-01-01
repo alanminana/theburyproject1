@@ -33,7 +33,22 @@
         ? proveedores?.FirstOrDefault(p => p.Value == Model.ProveedorId.ToString())?.Text
         : null;
     var productoInicial = Context.Request.Query["productoId"].ToString();
-    var elegirOtro = Url.Action("Create", "OrdenCompra", new { productoId = string.IsNullOrEmpty(productoInicial) ? null : productoInicial });
+
+    // S-11: «‹ Volver a …» y «Cancelar» llevan adonde estaba la persona (la ficha del proveedor, el listado con sus filtros, la ficha
+    // de la orden); sin vuelta, como antes: al listado o, al editar, a la ficha. La vuelta viaja oculta en el formulario, así un
+    // rechazo la conserva, y «Elegir otro proveedor» también la lleva.
+    var vuelta = ViewData["Vuelta"] as VolverAlLugar;
+    var volverA = vuelta?.Url;
+    var salir = volverA ?? (esEdicion ? Url.Action("Details", "OrdenCompra", new { id = Model!.Id }) : Url.Action("Index", "OrdenCompra"));
+    // El número de la orden en la ruta abre su ficha con la misma vuelta (si se vino de esa ficha, con la vuelta de la ficha).
+    var fichaDeLaOrden = esEdicion
+        ? Url.Action("Details", "OrdenCompra", new
+        {
+            id = Model!.Id,
+            returnUrl = OrdenCompraUiHelper.EsDeLaOrden(volverA, Model.Id) ? OrdenCompraUiHelper.VueltaDe(volverA) : volverA
+        })
+        : null;
+    var elegirOtro = Url.Action("Create", "OrdenCompra", new { productoId = string.IsNullOrEmpty(productoInicial) ? null : productoInicial, returnUrl = volverA });
 
     // P-18: los mismos límites que OrdenCompraViewModel.Validate (del 01/01/2000 a mañana en UTC).
     var emisionMinima = OrdenCompraUiHelper.FechaEmisionMinima.ToString("yyyy-MM-dd");
@@ -49,12 +64,16 @@
 <div id="ordencompra-form" class="erp-legible oc-alta">
     <header class="oc-alta__cabecera">
         @* data-oc-salir: con productos cargados, salir por acá pregunta antes (ordencompra-form.js, P-05). *@
+        @if (vuelta is not null)
+        {
+            <div class="oc-ficha__vuelta" data-oc-salir><partial name="_VolverAlLugar" model="vuelta" /></div>
+        }
         <nav aria-label="Ruta de navegación" class="oc-ficha__ruta">
             <a asp-controller="OrdenCompra" asp-action="Index" class="erp-enlace" data-oc-salir>Órdenes de compra</a>
             <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
             @if (esEdicion)
             {
-                <a asp-action="Details" asp-route-id="@Model!.Id" class="erp-enlace" data-oc-salir>@Model.Numero</a>
+                <a href="@fichaDeLaOrden" class="erp-enlace" data-oc-salir>@Model!.Numero</a>
                 <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
                 <span aria-current="page">Editar</span>
             }
@@ -100,6 +119,7 @@
 
     <form asp-action="@(esEdicion ? "Edit" : "Create")" asp-route-id="@(esEdicion ? Model!.Id : (int?)null)" method="post" id="form-orden" data-prevent-double-submit class="oc-alta__form">
         <input type="hidden" asp-for="Numero" />
+        <input type="hidden" name="returnUrl" value="@volverA" />
         @if (esEdicion)
         {
             <input type="hidden" asp-for="Id" />
@@ -275,7 +295,7 @@
         <div data-ayuda-ancla="compras-guardar" class="erp-barra-accion oc-alta__barra">
             <p class="oc-alta__barra-texto">@(esEdicion ? "Los cambios se guardan en esta orden." : "Revisá el proveedor y los productos antes de guardar.")</p>
             <div class="erp-barra-accion__botones">
-                <a asp-action="@(esEdicion ? "Details" : "Index")" asp-route-id="@(esEdicion ? Model!.Id : (int?)null)" class="btn-erp-ghost" data-oc-salir>Cancelar</a>
+                <a href="@salir" class="btn-erp-ghost" data-oc-salir>Cancelar</a>
                 <button type="submit" class="btn-erp-primary">
                     <span class="material-symbols-outlined" aria-hidden="true">save</span>
                     @(esEdicion ? "Guardar cambios" : "Guardar orden")
