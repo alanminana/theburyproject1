@@ -158,6 +158,36 @@ public class DocumentosConfigPantallasHttpTests : IClassFixture<CustomWebApplica
             await LeerAsync(ctx => ctx.TiposDocumento.Where(t => t.Id == tipos[0].Id).Select(t => t.Prefijo).SingleAsync()));
     }
 
+    // B-3: dos tipos que ya tenían el mismo prefijo (de antes de DF-10) se avisan en la lista, con sus nombres; sin repetidos, no hay aviso.
+    [Fact]
+    public async Task Tipos_ConUnPrefijoYaRepetido_LoAvisaConLosDosNombres()
+    {
+        Assert.DoesNotContain("data-doc-prefijos-repetidos", await HtmlAsync("/DocumentosConfig/Tipos"));
+
+        var tipos = await LeerAsync(ctx => ctx.TiposDocumento.OrderBy(t => t.Id)
+            .Select(t => new { t.Id, t.Nombre, t.Prefijo }).Take(2).ToListAsync());
+        using (var ctx = await ContextoAsync())
+        {
+            var segundo = await ctx.TiposDocumento.SingleAsync(t => t.Id == tipos[1].Id);
+            segundo.Prefijo = tipos[0].Prefijo.ToLowerInvariant();
+            await ctx.SaveChangesAsync();
+        }
+        try
+        {
+            var html = WebUtility.HtmlDecode(await HtmlAsync("/DocumentosConfig/Tipos"));
+            Assert.Contains("data-doc-prefijos-repetidos", html);
+            var nombres = new[] { tipos[0].Nombre, tipos[1].Nombre }.OrderBy(n => n, StringComparer.CurrentCulture).ToArray();
+            Assert.Contains($"{tipos[0].Prefijo.ToUpperInvariant()}: «{nombres[0]}» y «{nombres[1]}».", html);
+        }
+        finally
+        {
+            using var ctx = await ContextoAsync();
+            var segundo = await ctx.TiposDocumento.SingleAsync(t => t.Id == tipos[1].Id);
+            segundo.Prefijo = tipos[1].Prefijo;
+            await ctx.SaveChangesAsync();
+        }
+    }
+
     [Fact]
     public async Task Paquete_SinDocumentos_LoPideJuntoALaLista()
     {

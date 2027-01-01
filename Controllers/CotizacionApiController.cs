@@ -237,7 +237,8 @@ public sealed class CotizacionApiController : ControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return BadRequest(new { error = ex.Message });
+            // B-9: un presupuesto en dólares sin cotización vigente suma «Configurar el dólar de hoy», solo para quien puede cargarlo.
+            return BadRequest(new { error = ex.Message, configurar = DestinosConfiguracion.ParaJson(this, ConfiguracionFaltanteException.De(ex)) });
         }
         catch (Exception ex)
         {
@@ -255,6 +256,7 @@ public sealed class CotizacionApiController : ControllerBase
         try
         {
             var resultado = await _conversionService.PreviewConversionAsync(id, cancellationToken);
+            resultado.Configurar = DestinosConfiguracion.ParaJson(this, resultado.Falta);
             return Ok(resultado);
         }
         catch (OperationCanceledException)
@@ -405,7 +407,9 @@ public sealed class CotizacionApiController : ControllerBase
                     // Fase 4.9: presupuesto en USD con otra cotización vigente: se reconfirma enviando su id.
                     cotizacionDolarCambio = resultado.CotizacionDolarCambio,
                     cotizacionVigente = resultado.CotizacionVigente,
-                    cotizacionVigenteId = resultado.CotizacionVigenteId
+                    cotizacionVigenteId = resultado.CotizacionVigenteId,
+                    // B-9: sin cotización del dólar vigente, «Configurar el dólar de hoy» para quien puede cargarlo.
+                    configurar = DestinosConfiguracion.ParaJson(this, resultado.Falta)
                 });
 
             return Ok(resultado);

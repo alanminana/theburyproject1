@@ -7,6 +7,7 @@
     ViewData["CfgAcciones"] = "~/Views/DocumentosConfig/_Encabezado.cshtml";
     ViewData["DocNuevo"] = ("TipoEdit", "Nuevo tipo");
     var periodo = Reloj.HoyComercial().ToString("yyyyMM");
+    var repetidos = DocumentosConfigUi.PrefijosRepetidos(Model);
 }
 
 @section Styles {
@@ -20,6 +21,21 @@
 
     <section class="erp-seccion" aria-label="Tipos de documento">
         <p class="cfg-intro">Cada tipo lleva su propia numeración.</p>
+        @if (repetidos.Count > 0)
+        {
+            <div class="alert-erp alert-erp-warning" data-doc-prefijos-repetidos>
+                <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                <div>
+                    <p><strong>@(repetidos.Count == 1 ? "Hay tipos con el mismo prefijo" : "Hay prefijos que usan varios tipos")</strong>: darían los mismos números. Cambiá el prefijo de uno de ellos con «Editar».</p>
+                    <ul>
+                        @foreach (var r in repetidos)
+                        {
+                            <li>@r</li>
+                        }
+                    </ul>
+                </div>
+            </div>
+        }
         @if (Model.Count == 0)
         {
             <div class="erp-vacio">

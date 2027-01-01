@@ -64,8 +64,14 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             return (null, CotizacionConversionResultado.Fallido(cotizacion.Id, [medio]));
         var vigente = await _cotizacionPacto.ObtenerVigenteAsync(cancellationToken);
         if (vigente is null)
-            return (null, CotizacionConversionResultado.Fallido(cotizacion.Id,
-                ["No hay una cotización del dólar vigente: el presupuesto en dólares no se puede convertir. Actualizá la cotización y volvé a intentar."]));
+            return (null, new CotizacionConversionResultado
+            {
+                Exitoso = false,
+                CotizacionId = cotizacion.Id,
+                Errores = [MensajeSinCotizacionVigente],
+                // B-9: se arregla cargando el dólar de hoy.
+                Falta = FaltaConfiguracion.CotizacionDolar
+            });
         if (vigente.Id != cotizacion.CotizacionPactadaId && request.CotizacionPactoMostradaId != vigente.Id)
             return (null, new CotizacionConversionResultado
             {
@@ -118,6 +124,10 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
 
     private const string MensajeConversionSinPermisoDescuento =
         "Esta cotización incluye descuentos manuales. Para convertirla en venta necesitás el permiso «Aplicar descuentos».";
+
+    // El mismo texto en la vista previa y en la conversión; los dos suman «Configurar el dólar de hoy» (B-9).
+    private const string MensajeSinCotizacionVigente =
+        "No hay una cotización del dólar vigente: el presupuesto en dólares no se puede convertir. Actualizá la cotización y volvé a intentar.";
 
     private static bool TieneDescuentosManuales(Cotizacion cotizacion) =>
         cotizacion.Detalles.Any(d =>
@@ -201,8 +211,14 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
         var enUsd = cotizacion.MonedaComercial == CodigoMoneda.USD;
         var vigenteUsd = enUsd && _cotizacionPacto is not null ? await _cotizacionPacto.ObtenerVigenteAsync(cancellationToken) : null;
         var cotizacionCambio = enUsd && vigenteUsd is not null && vigenteUsd.Id != cotizacion.CotizacionPactadaId;
+        FaltaConfiguracion? falta = null;
         if (enUsd && vigenteUsd is null)
-            errores.Add("No hay una cotización del dólar vigente: el presupuesto en dólares no se puede convertir. Actualizá la cotización y volvé a intentar.");
+        {
+            errores.Add(MensajeSinCotizacionVigente);
+            // B-9: con el proveedor de cotizaciones disponible, se arregla cargando el dólar de hoy.
+            if (_cotizacionPacto is not null)
+                falta = FaltaConfiguracion.CotizacionDolar;
+        }
 
         var detallesPreview = new List<CotizacionConversionDetallePreview>();
         bool hayCambiosDePrecios = false;
@@ -313,6 +329,7 @@ public sealed class CotizacionConversionService : ICotizacionConversionService
             CotizacionPresupuesto = cotizacion.CotizacionPactada,
             CotizacionVigente = vigenteUsd?.Valor,
             CotizacionCambio = cotizacionCambio,
+            Falta = falta,
             Detalles = detallesPreview
         };
     }

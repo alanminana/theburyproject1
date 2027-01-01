@@ -288,6 +288,12 @@ public static class DocumentosConfigUi
 
     // ------------------------------------------------------------------ Frases
 
+    /// <summary>B-3: una frase por prefijo repetido: «FAC: «Factura» y «Factura B».»</summary>
+    public static IReadOnlyList<string> PrefijosRepetidos(IEnumerable<TipoDocumento> tipos)
+        => DocumentoConfiguracionService.PrefijosRepetidos(tipos)
+            .Select(r => $"{r.Prefijo}: {Unir(r.Tipos.Select(n => $"«{n}»").ToList(), "y")}.")
+            .ToList();
+
     public static string Unir(IReadOnlyList<string> partes, string union)
         => partes.Count < 2 ? partes.FirstOrDefault() ?? "" : $"{string.Join(", ", partes.Take(partes.Count - 1))} {union} {partes[^1]}";
 

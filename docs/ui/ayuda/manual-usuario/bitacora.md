@@ -420,3 +420,14 @@ Qué se hizo en la ayuda del ERP, en orden de fecha, con su evidencia. Matriz: [
   - `configuracion-eliminar-medio` y `configuracion-recalcular-puntajes`: el texto del último paso.
 - **Resultado del runner.** Los 4, a 1366 y a 390, contra :5390 (`cd1258e1`): los 4 llegan al final.
 - **Pruebas.** `AyudaRotulosTests`, `AyudaCatalogoTests` y `AyudaManualHttpTests`; `ayuda:lista -- --check` al día.
+
+## 2027-01-01 — Configuración: Tipos de documento avisa los prefijos repetidos
+
+- **Qué cambió en las pantallas** (reevaluación integral de Configuración, PR-4):
+  - Tipos de documento avisa arriba los tipos que comparten prefijo;
+  - «Volver» de Dólar de hoy sigue después de sus acciones;
+  - más rechazos ofrecen «Configurar…» (cotizador en dólares, Configurar crédito).
+- **Guías:** «Documentos», en el renglón de «Tipos de documento»: dos tipos no pueden empezar con las mismas letras y, si
+  ya pasa, la lista lo avisa y se arregla con «Editar».
+- **Recorridos:** sin cambios. Ningún botón, rótulo ni ancla cambió de nombre o de lugar.
+- **Pruebas.** `AyudaRotulosTests` y `AyudaCatalogoTests`.

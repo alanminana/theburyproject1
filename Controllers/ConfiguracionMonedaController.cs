@@ -116,17 +116,17 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "moneda", Accion = "updaterate")]
-        public async Task<IActionResult> Actualizar(CancellationToken cancellationToken)
+        public async Task<IActionResult> Actualizar(CancellationToken cancellationToken, string? returnUrl = null)
         {
             var resultado = await _dolar.ActualizarAsync(DisparadorActualizacionDolar.Usuario, Usuario, cancellationToken);
-            return await VolverTrasCambioDeCotizacionAsync(resultado, cancellationToken);
+            return await VolverTrasCambioDeCotizacionAsync(resultado, cancellationToken, returnUrl);
         }
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "moneda", Accion = "updaterate")]
         public async Task<IActionResult> CargarManual(
-            [Bind(Prefix = "Manual")] CargaManualDolarViewModel manual, CancellationToken cancellationToken)
+            [Bind(Prefix = "Manual")] CargaManualDolarViewModel manual, CancellationToken cancellationToken, string? returnUrl = null)
         {
             DateTime? hastaUtc = null;
             if (manual.Vigencia == CargaManualDolarViewModel.VigenciaHastaFecha)
@@ -156,7 +156,7 @@ namespace TheBuryProject.Controllers
                     Usuario, cancellationToken);
 
                 if (resultado.Exitoso)
-                    return await VolverTrasCambioDeCotizacionAsync(resultado, cancellationToken);
+                    return await VolverTrasCambioDeCotizacionAsync(resultado, cancellationToken, returnUrl);
 
                 ModelState.AddModelError(string.Empty, resultado.Mensaje);
                 if (resultado.RequiereConfirmarVariacion)
@@ -166,6 +166,8 @@ namespace TheBuryProject.Controllers
                 }
             }
 
+            // La ventana vuelve abierta con lo escrito y la pantalla conserva «Volver» a la de origen.
+            ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
             var modelo = await ArmarModeloAsync(ConfiguracionMonedaViewModel.TabHoy, null, 1, cancellationToken);
             manual.CompraConfirmada = pideConfirmar ? manual.Compra : null;
             manual.TokenVariacion = pideConfirmar && manual.Compra is { } rechazada ? ProtegerConfirmacionVariacion(rechazada) : null;
@@ -181,16 +183,16 @@ namespace TheBuryProject.Controllers
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "moneda", Accion = "updaterate")]
-        public async Task<IActionResult> FinalizarManual(int id, CancellationToken cancellationToken) =>
+        public async Task<IActionResult> FinalizarManual(int id, CancellationToken cancellationToken, string? returnUrl = null) =>
             await VolverTrasCambioDeCotizacionAsync(
-                await _dolar.FinalizarManualAsync(id, Usuario, cancellationToken), cancellationToken);
+                await _dolar.FinalizarManualAsync(id, Usuario, cancellationToken), cancellationToken, returnUrl);
 
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "moneda", Accion = "updaterate")]
-        public async Task<IActionResult> ConfirmarRechazada(int id, CancellationToken cancellationToken) =>
+        public async Task<IActionResult> ConfirmarRechazada(int id, CancellationToken cancellationToken, string? returnUrl = null) =>
             await VolverTrasCambioDeCotizacionAsync(
-                await _dolar.ConfirmarRechazadaAsync(id, Usuario, cancellationToken), cancellationToken);
+                await _dolar.ConfirmarRechazadaAsync(id, Usuario, cancellationToken), cancellationToken, returnUrl);
 
         [HttpPost]
         [ValidateAntiForgeryToken]
@@ -263,7 +265,7 @@ namespace TheBuryProject.Controllers
         /// el resultado de la acción.
         /// </summary>
         private async Task<IActionResult> VolverTrasCambioDeCotizacionAsync(
-            ResultadoOperacionDolar resultado, CancellationToken cancellationToken)
+            ResultadoOperacionDolar resultado, CancellationToken cancellationToken, string? returnUrl)
         {
             if (resultado.Exitoso
                 && await _conversiones.RevaluarSiCorrespondeAsync(cancellationToken) is { } revaluacion)
@@ -274,13 +276,14 @@ namespace TheBuryProject.Controllers
                         $"{resultado.Mensaje} Los precios no se revaluaron: {revaluacion.Mensaje}");
             }
 
-            return Volver(resultado);
+            return Volver(resultado, returnUrl: returnUrl);
         }
 
-        private IActionResult Volver(ResultadoOperacionDolar resultado, string tab = ConfiguracionMonedaViewModel.TabHoy)
+        /// <param name="returnUrl">B-9: la vuelta a la pantalla de origen («Volver» de Index) sigue después del POST; solo una dirección local.</param>
+        private IActionResult Volver(ResultadoOperacionDolar resultado, string tab = ConfiguracionMonedaViewModel.TabHoy, string? returnUrl = null)
         {
             TempData[resultado.Exitoso ? "Success" : "Error"] = resultado.Mensaje;
-            return RedirectToAction(nameof(Index), new { tab });
+            return RedirectToAction(nameof(Index), new { tab, returnUrl = Url.GetSafeReturnUrl(returnUrl) });
         }
 
         /// <summary>Cada pestaña consulta solo lo que muestra; una desconocida abre «Dólar de hoy».</summary>

@@ -99,7 +99,9 @@ namespace TheBuryProject.Filters
             try
             {
                 var modulo = RotulosAuditoria.ModuloDeControlador(accion.ControllerName);
-                if (filasEscritas == 0 || await _auditoria.RegistroEventoDelModuloAsync(modulo))
+                if (filasEscritas == 0 || await _auditoria.RegistroEventoDelModuloAsync(modulo)
+                    || RotulosAuditoria.ModuloDelEventoPropioDe(accion.ControllerName, accion.ActionName) is { } otro
+                    && await _auditoria.RegistroEventoDelModuloAsync(otro))
                     return;
 
                 var id = idPedido ?? IdDelResultado(ejecutada.Result, accion.ControllerName);

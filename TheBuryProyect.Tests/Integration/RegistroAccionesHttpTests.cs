@@ -137,6 +137,33 @@ public sealed class RegistroAccionesHttpTests : IClassFixture<CustomWebApplicati
     }
 
     /// <summary>
+    /// B-6: guardar los límites por puntaje desde Clientes deja un solo evento, el de Configuración con el valor de antes y el de
+    /// después. Antes el registro automático sumaba el suyo, porque el evento propio quedaba en otro módulo.
+    /// </summary>
+    [Fact]
+    public async Task LimitesPorPuntaje_DesdeClientes_DejaUnSoloEvento()
+    {
+        var base_ = 1_000_000 + Random.Shared.Next(1, 900) * 1_000;
+        var campos = Enumerable.Range(0, 6).SelectMany(p => new[]
+        {
+            ($"Items[{p}].Puntaje", p.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ($"Items[{p}].LimiteMonto", (base_ + p * 1_000).ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ($"Items[{p}].Activo", "true"),
+        }).ToArray();
+
+        using var client = _factory.CreateAuthenticatedClient();
+        var desde = await UltimoEventoAsync();
+        var resp = await PostAsync(client, "/Cliente/LimitesPorPuntajeGuardar", campos);
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Contains("\"ok\":true", await resp.Content.ReadAsStringAsync());
+        var evento = Assert.Single(await EventosDesdeAsync(desde));
+        Assert.Equal("LimitesPorPuntajeCredito", evento.Accion);
+        Assert.Equal("Configuración", TheBuryProject.Helpers.RotulosAuditoria.Modulo(evento.Modulo));
+        Assert.Contains("Puntaje 0", evento.Detalle);
+    }
+
+    /// <summary>
     /// B-6 (R10): guardar Crédito personal cambiando dos secciones deja un evento por cada una, con el valor de antes y el de
     /// después. Antes solo quedaba el de las referencias: el módulo ya había dejado uno y el registro automático no agregaba el suyo.
     /// </summary>

@@ -209,6 +209,18 @@ namespace TheBuryProject.Services.Documentos
         private static string NormalizarPrefijo(string? prefijo) => (prefijo ?? string.Empty).Trim().ToUpperInvariant();
 
         /// <summary>
+        /// B-3: los prefijos que ya comparten dos o más tipos (de antes de DF-10, que solo rechaza los nuevos) con los nombres de esos
+        /// tipos, para avisarlo en la lista de tipos. No cambia nada: el prefijo lo corrige una persona con «Editar».
+        /// </summary>
+        public static IReadOnlyList<(string Prefijo, IReadOnlyList<string> Tipos)> PrefijosRepetidos(IEnumerable<TipoDocumento> tipos)
+            => tipos
+                .GroupBy(t => NormalizarPrefijo(t.Prefijo))
+                .Where(g => g.Key.Length > 0 && g.Count() > 1)
+                .OrderBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => (g.Key, (IReadOnlyList<string>)g.Select(t => t.Nombre).OrderBy(n => n, StringComparer.CurrentCulture).ToList()))
+                .ToList();
+
+        /// <summary>
         /// DF-10: el número es «prefijo-período-contador» con un contador por tipo (<see cref="DocumentoNumeracionService"/>), así que
         /// dos tipos con el mismo prefijo darían los mismos números. Cuentan los demás tipos no eliminados, activos o inactivos.
         /// Los prefijos de numeración de ventas y otros comprobantes (<c>PrefijosNumeracion</c>) son otra numeración y no se comparan.

@@ -14,6 +14,9 @@
         : Model.VentaId.HasValue
             ? Url.Action("Details", "Venta", new { id = Model.VentaId.Value }) ?? $"/Venta/Details/{Model.VentaId.Value}"
             : Url.Action("Details", "Credito", new { id = Model.CreditoId }) ?? $"/Credito/Details/{Model.CreditoId}";
+    // B-9: la vuelta de «Configurar…» es esta pantalla por GET. Después de un POST rechazado la dirección actual es la del POST, que
+    // no vuelve a abrirla.
+    var volverAEstaPantalla = Url.Action("ConfigurarVenta", "Credito", new { id = Model.CreditoId, ventaId = Model.VentaId, returnUrl });
 
     var ventaTexto = Model.VentaId.HasValue ? $"Venta #{Model.VentaId.Value}" : "Venta sin asociar";
     var numeroCreditoTexto = string.IsNullOrWhiteSpace(Model.NumeroCredito) ? "Crédito pendiente" : Model.NumeroCredito;
@@ -71,7 +74,21 @@
         </div>
     </div>
 
-    <div asp-validation-summary="ModelOnly" class="alert alert-bad validation-summary-valid" style="margin-top:1rem"></div>
+    @* B-9: si el POST rechazó por configuración faltante (p. ej. el recargo general), el aviso suma «Configurar…» después del mensaje,
+       que no cambia. El de los planes de cuotas ya lo ofrece su propio aviso, en la sección 1 (su error no va a este resumen). *@
+    @if (DestinosConfiguracion.Leer(ViewData) is { } faltaRechazo
+         && ViewData.ModelState[string.Empty]?.Errors is { Count: > 0 } erroresRechazo)
+    {
+        <div class="alert alert-bad" role="alert" style="margin-top:1rem" data-credito-rechazo-configurar>
+            <span class="material-symbols-outlined" aria-hidden="true">error</span>
+            <span>@string.Join(" ", erroresRechazo.Select(e => e.ErrorMessage))
+                <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(faltaRechazo, volverAEstaPantalla)" /></span>
+        </div>
+    }
+    else
+    {
+        <div asp-validation-summary="ModelOnly" class="alert alert-bad validation-summary-valid" style="margin-top:1rem"></div>
+    }
 
     @if (TempData["Error"] != null)
     {
@@ -162,7 +179,7 @@
                                 @Model.ClienteConfigPersonalizada.MotivoSinPlanes
                                 @if (Model.ClienteConfigPersonalizada.FaltaSinPlanes is { } faltaPlanes)
                                 {
-                                    <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(faltaPlanes)" />
+                                    <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(faltaPlanes, volverAEstaPantalla)" />
                                 }
                             </span>
                         </div>
@@ -395,7 +412,7 @@
                                 <span class="material-symbols-outlined">error</span>
                                 <span>
                                     No hay ninguna plantilla de contrato activa y vigente.
-                                    <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(FaltaConfiguracion.PlantillaContrato)" />
+                                    <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(FaltaConfiguracion.PlantillaContrato, volverAEstaPantalla)" />
                                 </span>
                             </div>
                         }
@@ -418,7 +435,7 @@
                                     </ul>
                                     @foreach (var falta in Model.FaltasConfiguracionContrato.Where(f => DestinosConfiguracion.PuedeArreglar(User, f)))
                                     {
-                                        <p style="margin:0 0 .5rem" data-contrato-configurar><partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(falta)" /></p>
+                                        <p style="margin:0 0 .5rem" data-contrato-configurar><partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(falta, volverAEstaPantalla)" /></p>
                                     }
                                     @if (Model.DatosContractualesFaltantes.Any(f => f.Contains("cliente", StringComparison.OrdinalIgnoreCase)))
                                     {

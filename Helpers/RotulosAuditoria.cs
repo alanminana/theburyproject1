@@ -172,6 +172,20 @@ public static class RotulosAuditoria
     public static string ModuloDeControlador(string controlador)
         => ModuloPorControlador.TryGetValue(controlador, out var texto) ? texto : Humanizar(controlador);
 
+    /// <summary>
+    /// Acciones que guardan la configuración de otro módulo desde su propia pantalla: el servicio deja el evento (con el valor de
+    /// antes y el de después) en el módulo de esa configuración, y el registro automático no tiene que sumar uno propio.
+    /// </summary>
+    private static readonly Dictionary<string, string> ModuloDelEventoPropio = new(StringComparer.OrdinalIgnoreCase)
+    {
+        // Los límites por puntaje son de Configuración › Crédito personal; Clientes también los guarda (B-6).
+        ["Cliente.LimitesPorPuntajeGuardar"] = "Configuración",
+    };
+
+    /// <summary>El otro módulo en el que esa acción deja su evento propio, o null si lo deja en el de su controlador.</summary>
+    public static string? ModuloDelEventoPropioDe(string controlador, string accion)
+        => ModuloDelEventoPropio.TryGetValue($"{controlador}.{accion}", out var modulo) ? modulo : null;
+
     public static string EntidadDeControlador(string controlador)
         => EntidadPorControlador.TryGetValue(controlador, out var texto) ? texto : Humanizar(controlador);
 

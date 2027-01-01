@@ -55,7 +55,7 @@ async function montar(page, opciones = {}) {
 <button type="button" popovertarget="cotizacion-mas">Más acciones</button>
 <div id="cotizacion-mas" popover="auto"><button type="button" data-dialogo-abrir="cotizacion-cancelar-panel">Cancelar cotización</button></div>
 ${CANCELACION}${DIALOGO}
-<script src="/js/shared-ui.js"></script>
+<script src="/js/shared-ui.js"></script><script src="/js/configurar-faltante.js"></script>
 <script src="/js/cotizacion-conversion.js"></script><script src="/js/cotizacion-cancelar.js"></script></body></html>`;
 
     await page.route(`${ORIGIN}/**`, async (route) => {
@@ -199,6 +199,49 @@ test('no convertible: se explica el motivo y no se pide ninguna decisión', asyn
     await expect(page.locator('#cotizacion-conversion-errores')).toContainText('ya no está activo');
     await expect(contenido(page)).toBeHidden();
     await expect(confirmar(page)).toBeDisabled();
+});
+
+// B-9: sin cotización del dólar vigente el servidor manda `configurar` (solo a quien puede cargarlo): el enlace va debajo del motivo, en el
+// mismo aviso, y vuelve a esta pantalla. Sin `configurar` el aviso queda como siempre.
+test('presupuesto en dólares sin dólar de hoy: «Configurar el dólar de hoy» junto al motivo, en la vista previa y al convertir', async ({ page }) => {
+    const MOTIVO = 'No hay una cotización del dólar vigente: el presupuesto en dólares no se puede convertir. Actualizá la cotización y volvé a intentar.';
+    const configurar = { texto: 'Configurar el dólar de hoy', url: '/ConfiguracionMoneda?tab=hoy' };
+    let conEnlace = true;
+    const h = await montar(page, {
+        '/api/preview': async (n) => ({
+            json: n === 1
+                ? { ...PREVIEW, convertible: false, errores: [MOTIVO], configurar }
+                : { ...PREVIEW, configurar: null },
+        }),
+        '/api/convertir': async () => ({ status: 400, json: { errores: [MOTIVO], configurar: conEnlace ? configurar : null } }),
+    });
+    const aviso = page.locator('#cotizacion-conversion-errores');
+    const enlace = aviso.getByRole('link', { name: 'Configurar el dólar de hoy' });
+
+    await abrir(page).click();
+    await expect(aviso).toContainText(MOTIVO);
+    await expect(enlace).toHaveAttribute('href', '/ConfiguracionMoneda?tab=hoy&returnUrl=%2F');
+    await expect(confirmar(page)).toBeDisabled();
+
+    // Al cerrar y volver a abrir (ya con dólar) no queda el enlace viejo.
+    await page.keyboard.press('Escape');
+    await abrir(page).click();
+    await expect(contenido(page)).toBeVisible();
+    await expect(aviso).toBeHidden();
+    await expect(aviso.locator('a')).toHaveCount(0);
+
+    // El dólar se venció entre la vista previa y la conversión.
+    await confirmar(page).click();
+    await expect(aviso).toContainText(MOTIVO);
+    await expect(enlace).toHaveCount(1);
+    conEnlace = false;
+    await confirmar(page).click();
+    await expect.poll(() => h.contar('/api/convertir')).toBe(2);
+    // locator('a') cuenta también lo oculto: pasa recién cuando la segunda respuesta sacó el enlace de la primera.
+    await expect(aviso.locator('a')).toHaveCount(0);
+    await expect(aviso).toBeVisible();
+    await expect(aviso).toContainText(MOTIVO);
+    expect(h.errores).toEqual([]);
 });
 
 test('cliente faltante: opciones por teclado y Esc cierra solo la lista', async ({ page }) => {

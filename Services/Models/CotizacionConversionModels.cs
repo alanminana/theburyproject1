@@ -40,6 +40,13 @@ public sealed class CotizacionConversionPreviewResultado
     public decimal? CotizacionPresupuesto { get; init; }
     public decimal? CotizacionVigente { get; init; }
     public bool CotizacionCambio { get; init; }
+
+    /// <summary>B-9: no se puede convertir porque falta configurar algo (el dólar de hoy), qué. No viaja al navegador.</summary>
+    [JsonIgnore]
+    public FaltaConfiguracion? Falta { get; init; }
+
+    /// <summary>B-9: «Configurar…» ({ texto, url }) para quien puede arreglar <see cref="Falta"/>; lo completa el controller según el permiso.</summary>
+    public object? Configurar { get; set; }
     public List<CotizacionConversionDetallePreview> Detalles { get; init; } = new();
 }
 
@@ -193,6 +200,10 @@ public sealed class CotizacionConversionResultado
     public bool CotizacionDolarCambio { get; init; }
     public decimal? CotizacionVigente { get; init; }
     public int? CotizacionVigenteId { get; init; }
+
+    /// <summary>B-9: no se convirtió porque falta configurar algo (el dólar de hoy), qué. No viaja al navegador: el controller arma «Configurar…».</summary>
+    [JsonIgnore]
+    public FaltaConfiguracion? Falta { get; init; }
 
     public static CotizacionConversionResultado Fallido(int cotizacionId, IEnumerable<string> errores) =>
         new() { Exitoso = false, CotizacionId = cotizacionId, Errores = errores.ToList() };

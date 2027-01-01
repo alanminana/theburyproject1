@@ -5773,4 +5773,20 @@ Tercera PR de la reevaluación integral: el Bloque B funcional del plan (`docs/u
 - **Componentes:** `Shared/_ConfigurarFaltante` + `configurar-faltante.js` y `ConfiguracionCliente/_VolverConfiguracion`, registrados en el catálogo. En la plantilla del contrato, «Volver» lleva a la pantalla de origen y la miga «Crédito personal» va siempre a Crédito personal.
 - **Revisión independiente:** un hallazgo (medio) en B-2, el bloqueo de los clientes durante todo el recálculo, corregido con su prueba. Sin hallazgos en el resto.
 - **Regla reusable:** ninguna nueva para STANDARD.
-- **Pendientes:** la aceptación del propietario; un lector de pantalla real; ver en pantalla los rechazos de B-9 dentro de la venta y del cotizador (en el contrato se vieron a 1366 y a 390, con SuperAdmin y Vendedor); la conversión de un presupuesto en dólares sin cotización y el Guardar del cotizador todavía no llevan enlace.
+- **Aceptación:** el propietario aceptó la reevaluación integral (las tres PR) el 2027-01-01, sobre la página «antes y después».
+- **Pendientes:** un lector de pantalla real; ver en pantalla los rechazos de B-9 dentro de la venta y del cotizador (en el contrato se vieron a 1366 y a 390, con SuperAdmin y Vendedor); la conversión de un presupuesto en dólares sin cotización y el Guardar del cotizador todavía no llevan enlace.
+
+## Configuración / Reevaluación integral, PR-4: lo que faltaba del Bloque B (2027-01-01)
+
+Cuarta PR de la reevaluación integral: los pendientes de la PR-3 que no necesitaban una decisión del propietario. Validación en `docs/ux-ui/modulos/configuracion/validacion.md` (sección PR-4). Sin migraciones ni cambios de datos.
+
+- **B-9, rechazos que todavía no ofrecían «Configurar…»:**
+  - guardar un presupuesto en dólares sin cotización vigente (`POST /api/cotizacion/guardar`) y pasarlo a venta (vista previa y conversión, en el detalle y en el cotizador): «Configurar el dólar de hoy», con el mensaje de siempre;
+  - Configurar crédito abierto fuera de la venta: el rechazo del guardado (por ejemplo, el recargo general borrado mientras la pantalla estaba abierta) muestra el aviso con el enlace; los enlaces de la pantalla vuelven a ella por GET.
+- **«Volver» de Dólar de hoy:** sigue después de «Actualizar ahora», «Usar este valor», «Quitar el valor a mano» y «Aceptar este valor» (`returnUrl` oculto, validado con `Url.GetSafeReturnUrl`; el inventario de acciones suma ese parámetro en las cuatro).
+- **B-3:** Tipos de documento avisa los prefijos que ya usan dos o más tipos, con sus nombres, y dice cómo arreglarlo («Editar»). No cambia ningún dato ni agrega un índice único.
+- **B-6:** guardar los límites por puntaje desde Clientes deja un solo evento, el de Configuración con el antes y el después (el registro automático ya no suma «Guardar límites por puntaje»).
+- **Encontrado en la QA:** fuera del kit `erp-legible` (Configurar crédito, el detalle del crédito) «Configurar…» tenía el color del aviso y no estaba subrayado. La regla de `.erp-enlace` del kit se aplica ahora a `a[data-configurar-faltante]` en cualquier pantalla (catálogo actualizado).
+- **Revisión independiente:** sin hallazgos.
+- **Regla reusable:** ninguna nueva para STANDARD.
+- **Pendientes:** ver en pantalla los dos enlaces del cotizador en dólares (solo se habilitan en una base de laboratorio de dólares; los cubren las pruebas HTTP y el harness) y «Aceptar este valor» con un valor retenido; en el modal de crédito del cotizador, los rechazos de «Configurar el crédito» y del contrato todavía no dibujan el `configurar` que manda el servidor; un lector de pantalla real. Siguen esperando la decisión del propietario los campos que la venta lee y ninguna pantalla edita, y los ajustes sin efecto.
