@@ -102,9 +102,10 @@ public class ComprasStockCamposValidacionHttpTests : IClassFixture<CustomWebAppl
     }
 
     // P-47: el resumen de errores del alta dice de qué campo es cada error y lleva a él. El mensaje del enlace de datos para el
-    // proveedor vacío no lo nombra: sin la etiqueta quedaba solo «Este campo es obligatorio» (QA t01 de Proveedores).
+    // proveedor vacío no lo nombra: sin la etiqueta quedaba solo «Este campo es obligatorio» (QA t01 de Proveedores). S-07: el
+    // proveedor se elige con el buscador (Shared/_BuscadorProveedor): el enlace lleva a su campo de texto.
     [Fact]
-    public async Task Oc_SinProveedor_ElResumenNombraElCampoYLlevaAlSelector()
+    public async Task Oc_SinProveedor_ElResumenNombraElCampoYLlevaAlBuscador()
     {
         var form = FormOc(NuevoNumeroOc());
         form["ProveedorId"] = "";
@@ -114,7 +115,30 @@ public class ComprasStockCamposValidacionHttpTests : IClassFixture<CustomWebAppl
 
         Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
         Assert.Contains("id=\"banner-errores\"", html);
-        Assert.Matches("<a class=\"erp-enlace\" href=\"#ProveedorId\">Proveedor: [^<]+</a>", html);
+        Assert.Matches("<a class=\"erp-enlace\" href=\"#ProveedorId-buscar\">Proveedor: [^<]+</a>", html);
+        Assert.Contains("id=\"ProveedorId-buscar\"", html);
+    }
+
+    // OC-14: sin proveedor y sin productos, el resumen trae los dos juntos (antes, lo de los productos recién en el envío siguiente).
+    [Fact]
+    public async Task Oc_SinProveedorNiProductos_ElResumenLosTraeJuntos()
+    {
+        var form = FormOc(NuevoNumeroOc());
+        form["ProveedorId"] = "";
+        form.Remove("Detalles[0].ProductoId");
+        form.Remove("Detalles[0].Cantidad");
+        form.Remove("Detalles[0].PrecioUnitario");
+
+        var resp = await PostOcAsync(form);
+        var html = await resp.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Matches("<a class=\"erp-enlace\" href=\"#ProveedorId-buscar\">Proveedor: [^<]+</a>", html);
+        // Razor codifica los acentos (&#xE1;): se compara el texto ya decodificado.
+        Assert.Contains("<a class=\"erp-enlace\" href=\"#inp-buscar-producto\">Agregá al menos un producto a la orden.</a>", WebUtility.HtmlDecode(html));
+        // En el orden del formulario: el proveedor antes que los productos.
+        Assert.True(html.IndexOf("href=\"#ProveedorId-buscar\"", StringComparison.Ordinal) < html.IndexOf("href=\"#inp-buscar-producto\"", StringComparison.Ordinal),
+            "El resumen debe nombrar el proveedor antes que los productos.");
     }
 
     [Fact]

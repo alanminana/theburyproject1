@@ -18,16 +18,21 @@ const PRODUCTOS = [
     { id: 1, nombre: 'Cable A', codigo: 'CA-1', precioCompra: 1000.5, porcentajeIva: 21 },
     { id: 2, nombre: 'Cable B', codigo: 'CB-2', precioCompra: 200, porcentajeIva: 21 },
     { id: 3, nombre: 'Cable C', codigo: 'CC-3', precioCompra: 300, porcentajeIva: 21 },
+    { id: 4, nombre: 'Enchufe D', codigo: 'ED-4', precioCompra: 400, porcentajeIva: 21 },
 ];
+// cuit y contacto son los del buscador de proveedor (/api/proveedores/buscar); el formulario usa id, nombre, activo y productoIds.
 const PROVEEDORES = [
-    { id: 10, nombre: 'Con catálogo', productoIds: [1, 2] },
-    { id: 11, nombre: 'Sin catálogo', productoIds: [] },
+    { id: 10, nombre: 'Con catálogo', activo: true, productoIds: [1, 2], cuit: '30-71234567-1', contacto: 'Marta Gómez' },
+    { id: 11, nombre: 'Sin catálogo', activo: true, productoIds: [], cuit: '20-11111111-2', contacto: 'Abel Ruiz' },
+    { id: 12, nombre: 'Cerrado', activo: false, productoIds: [], cuit: '30-70000001-9', contacto: null },
+    { id: 13, nombre: 'Ferretería Sur S.R.L.', activo: true, productoIds: [1], cuit: '30-72222222-3', contacto: 'Luis Paz' },
 ];
 
 async function montarAlta(page) {
     await page.setContent(`<!doctype html><body>
       <form id="form-orden" action="/x" method="post" data-prevent-double-submit>
-        <select id="ProveedorId" name="ProveedorId"><option value="">-</option><option value="10">Con catálogo</option><option value="11">Sin catálogo</option></select>
+        <input id="ProveedorId-buscar" type="text" data-proveedor-buscador data-proveedor-destino="#ProveedorId">
+        <input type="hidden" id="ProveedorId" name="ProveedorId" value="">
         <p id="ordencompra-proveedor-info"></p>
         <input id="inp-buscar-producto" role="combobox" aria-expanded="false" autocomplete="off">
         <div id="dropdown-productos" role="listbox" class="hidden"></div>
@@ -53,6 +58,13 @@ async function montarAlta(page) {
         });
     });
 }
+
+/** Lo que hace proveedor-buscador.js al elegir de la lista: deja el id en el oculto y lanza change. */
+const elegirProveedor = (page, id) => page.evaluate((valor) => {
+    const oculto = /** @type {HTMLInputElement} */ (document.getElementById('ProveedorId'));
+    oculto.value = String(valor);
+    oculto.dispatchEvent(new Event('change', { bubbles: true }));
+}, id);
 
 test('buscador: las flechas recorren las opciones, Enter elige la activa y no envía la orden', async ({ page }) => {
     await montarAlta(page);
@@ -87,9 +99,11 @@ test('proveedor: se informa cuántos productos ofrece el buscador, o que ofrece 
     await montarAlta(page);
     const info = page.locator('#ordencompra-proveedor-info');
     await expect(info).toHaveText('');
-    await page.selectOption('#ProveedorId', '10');
+    await elegirProveedor(page, 10);
     await expect(info).toContainText('ofrece 2 productos asociados');
-    await page.selectOption('#ProveedorId', '11');
+    // El buscador de proveedor lo lleva como descripción.
+    await expect(page.locator('#ProveedorId-buscar')).toHaveAttribute('aria-describedby', /ordencompra-proveedor-info/);
+    await elegirProveedor(page, 11);
     await expect(info).toContainText('ofrece todo el catálogo');
 });
 
@@ -159,18 +173,33 @@ test('listado: cancelar la confirmación del cambio de estado no envía ni bloqu
     expect(await page.evaluate(() => /** @type {any} */ (window).__envios)).toBe(0);
 });
 
-// ── Rediseño de Proveedores, tanda 1: nada cambia solo y nada se pierde sin aviso ────────────────────────────────────────────
-// La pantalla del alta servida con page.route (los handlers de DOMContentLoaded del diálogo compartido corren como en la app),
-// con los ids y data-* de Create_tw.cshtml que usan el aviso al salir (data-oc-salir), el producto repetido, la fecha de emisión
-// y el descuento. Los atributos de la vista los fija OrdenCompraUiContractTests.
+// ── Rediseño de Proveedores: nada cambia solo, nada se pierde sin aviso y la orden se arma sin dejar la pantalla ─────────────
+// La pantalla del alta servida con page.route (los handlers de DOMContentLoaded del diálogo compartido, del resumen de errores y del
+// buscador de proveedor corren como en la app), con los ids y data-* de Create_tw.cshtml que usan el aviso al salir (data-oc-salir),
+// el producto repetido, las líneas editables, el cambio de proveedor, asociar en el lugar (data-oc-asociar-url), la fecha de emisión,
+// el descuento y el resumen de errores (data-erp-errores). Los atributos de la vista los fija OrdenCompraUiContractTests.
 const ORIGIN = 'http://harness.test';
 const PARCIAL_CONFIRMAR = leer('Views/Shared/_ConfirmModal.cshtml').replace(/@\*[\s\S]*?\*@/g, '');
-const ALTA = `
+
+/**
+ * @param {{ fijo?: boolean, asociar?: boolean, productos?: object[] }} [opciones]
+ * fijo: la orden nace desde la ficha de «Sin catálogo» (proveedor fijo); asociar: quien la arma puede editar proveedores.
+ */
+const alta = ({ fijo = true, asociar = false, productos = PRODUCTOS } = {}) => `
+<div id="ordencompra-form" data-oc-asociar-url="${asociar ? '/OrdenCompra/AsociarProducto' : ''}">
 <nav aria-label="Ruta de navegación"><a href="/OrdenCompra" data-oc-salir>Órdenes de compra</a></nav>
-<form id="form-orden" action="/OrdenCompra/Create" method="post" data-prevent-double-submit>
+<form id="form-orden" action="/OrdenCompra/Create" method="post" data-prevent-double-submit data-erp-errores>
   <input type="hidden" name="__RequestVerificationToken" value="t">
-  <p><strong>Sin catálogo</strong> <a href="/OrdenCompra/Create" data-oc-salir>Elegir otro proveedor</a></p>
-  <input type="hidden" id="ProveedorId" name="ProveedorId" value="11">
+  ${fijo ? `<div data-oc-proveedor-fijo><span>Proveedor</span>
+    <p><strong>Sin catálogo</strong> <button type="button" data-oc-elegir-otro aria-controls="oc-alta-buscador-proveedor">Elegir otro proveedor</button></p>
+    <input type="hidden" name="proveedorFijo" value="true" data-oc-proveedor-fijo-valor></div>` : ''}
+  <div id="oc-alta-buscador-proveedor"${fijo ? ' hidden' : ''}>
+    <label for="ProveedorId-buscar">Proveedor</label>
+    <input id="ProveedorId-buscar" type="text" autocomplete="off" required value="${fijo ? 'Sin catálogo' : ''}"
+           data-proveedor-buscador data-proveedor-destino="#ProveedorId" data-proveedor-solo-activos>
+    <input type="hidden" id="ProveedorId" name="ProveedorId" value="${fijo ? '11' : ''}">
+  </div>
+  <p id="ordencompra-proveedor-info" aria-live="polite"></p>
   <label for="FechaEmision">Fecha de emisión</label>
   <input type="date" data-fecha="hoy-libre" id="FechaEmision" name="FechaEmision" min="2000-01-01" max="2099-12-31">
   <span id="FechaEmision-error" class="erp-campo__error"></span>
@@ -182,14 +211,14 @@ const ALTA = `
   <label for="inp-buscar-producto">Buscar producto</label>
   <input id="inp-buscar-producto" role="combobox" aria-expanded="false" autocomplete="off">
   <div id="dropdown-productos" class="hidden"></div>
-  <label for="inp-cantidad">Cantidad</label><input type="number" id="inp-cantidad" value="1">
-  <label for="inp-precio">Precio</label><input type="number" id="inp-precio" step="0.01">
-  <button type="button" id="btn-agregar">Agregar producto</button>
+  <label for="inp-cantidad">Cantidad</label><input type="number" id="inp-cantidad" form="oc-agregar" min="1" step="1" value="1">
+  <label for="inp-precio">Precio</label><input data-rule="monto" type="number" id="inp-precio" form="oc-agregar" step="0.01">
+  <button type="button" id="btn-agregar" data-exige-montos="#inp-precio">Agregar producto</button>
   <table><tbody id="tabla-productos"></tbody></table>
   <span id="lbl-productos"></span><span id="lbl-subtotal"></span><span id="lbl-descuento"></span><span id="lbl-iva"></span><span id="lbl-total"></span>
   <details><summary>Descuento</summary>
     <label for="inp-descuento">Descuento en pesos</label>
-    <input type="number" id="inp-descuento" step="0.01" min="0" value="0.00">
+    <input data-rule="monto" type="number" id="inp-descuento" step="0.01" min="0" value="0.00">
     <p id="oc-descuento-aviso" class="erp-campo__error"></p>
   </details>
   <input type="hidden" name="Subtotal" id="hdn-subtotal"><input type="hidden" name="Descuento" id="hdn-descuento">
@@ -197,29 +226,57 @@ const ALTA = `
   <a href="/OrdenCompra" data-oc-salir>Cancelar</a>
   <button type="submit" id="guardar">Guardar orden</button>
 </form>
+<form id="oc-agregar" hidden></form>
+</div>
 <style>.hidden{display:none}</style>
-<script type="application/json" id="ordencompra-productos-data">${json(PRODUCTOS)}</script>
-<script type="application/json" id="ordencompra-proveedores-data">${json(PROVEEDORES)}</script>
+<script type="application/json" id="ordencompra-productos-data">${json(productos)}</script>
+<script type="application/json" id="ordencompra-proveedores-data">${json(PROVEEDORES.map(({ id, nombre, activo, productoIds }) => ({ id, nombre, activo, productoIds })))}</script>
 ${PARCIAL_CONFIRMAR}`;
 
-async function montarPantallaAlta(page, { reloj = false } = {}) {
+/**
+ * @param {import('playwright/test').Page} page
+ * @param {{ reloj?: boolean, fijo?: boolean, asociar?: boolean, productos?: object[], asociarFalla?: boolean }} [opciones]
+ */
+async function montarPantallaAlta(page, { reloj = false, asociarFalla = false, ...pantalla } = {}) {
     const envios = [];
+    const asociaciones = [];
+    const consultas = [];
     const errores = [];
     page.on('pageerror', (e) => errores.push(e.message));
     page.on('console', (m) => { if (m.type() === 'error') errores.push(m.text()); });
     if (reloj) await page.clock.install();
-    const scripts = ['csp-actions.js', 'shared-ui.js', 'fecha-defaults.js', 'ordencompra-form.js'];
+    const scripts = ['csp-actions.js', 'shared-ui.js', 'input-rules.js', 'fecha-defaults.js', 'erp-errores.js', 'erp-sugerencias.js',
+        'proveedor-buscador.js', 'ordencompra-form.js'];
     await page.route(`${ORIGIN}/**`, async (route) => {
         const req = route.request();
         const url = new URL(req.url());
         if (url.pathname.endsWith('.js')) {
             return route.fulfill({ contentType: 'text/javascript', body: leer(`wwwroot/js${url.pathname}`) });
         }
+        if (url.pathname === '/api/proveedores/buscar') {
+            consultas.push(Object.fromEntries(url.searchParams));
+            const q = (url.searchParams.get('q') || '').toLowerCase();
+            const producto = Number(url.searchParams.get('productoId') || 0);
+            const lista = PROVEEDORES
+                .filter((p) => (url.searchParams.get('soloActivos') !== 'true' || p.activo)
+                    && (p.nombre.toLowerCase().includes(q) || (p.contacto || '').toLowerCase().includes(q) || p.cuit.includes(q)))
+                .map(({ id, nombre, cuit, contacto, activo, productoIds }) => ({ id, nombre, cuit, contacto, activo, tieneProducto: productoIds.includes(producto) }));
+            return route.fulfill({ json: lista }).catch(() => { /* el pedido se canceló */ });
+        }
+        if (url.pathname === '/OrdenCompra/AsociarProducto') {
+            asociaciones.push(req.postData());
+            const datos = new URLSearchParams(req.postData() || '');
+            const producto = PRODUCTOS.find((p) => String(p.id) === datos.get('productoId'));
+            const proveedor = PROVEEDORES.find((p) => String(p.id) === datos.get('proveedorId'));
+            return route.fulfill(asociarFalla
+                ? { status: 500, json: { success: false, error: 'No se pudo agregar el producto a los del proveedor. Probá de nuevo en un momento.' } }
+                : { json: { success: true, yaEstaba: false, mensaje: `«${producto?.nombre}» ya está entre los productos de ${proveedor?.nombre.endsWith('.') ? proveedor.nombre : `${proveedor?.nombre}.`}` } });
+        }
         if (req.method() !== 'GET') {
             envios.push({ ruta: url.pathname, datos: req.postData() });
             return route.fulfill({ status: 204 });
         }
-        const cuerpo = url.pathname === '/' ? ALTA : `<h1>Destino ${url.pathname}</h1>`;
+        const cuerpo = url.pathname === '/' ? alta(pantalla) : `<h1>Destino ${url.pathname}</h1>`;
         return route.fulfill({
             contentType: 'text/html; charset=utf-8',
             headers: { 'content-security-policy': "default-src 'self'; script-src 'self'; script-src-attr 'none'; style-src 'self' 'unsafe-inline'" },
@@ -228,7 +285,7 @@ async function montarPantallaAlta(page, { reloj = false } = {}) {
         });
     });
     await page.goto(`${ORIGIN}/`);
-    return { envios, errores };
+    return { envios, asociaciones, consultas, errores };
 }
 
 async function agregar(page, nombre, cantidad, precio) {
@@ -237,6 +294,14 @@ async function agregar(page, nombre, cantidad, precio) {
     await page.locator('#inp-cantidad').fill(cantidad);
     await page.locator('#inp-precio').fill(precio);
     await page.locator('#btn-agregar').click();
+}
+
+/** Elige el proveedor con el buscador real (erp-sugerencias.js y proveedor-buscador.js). */
+async function buscarProveedor(page, texto, nombre) {
+    const campo = page.getByLabel('Proveedor', { exact: true });
+    await campo.fill('');
+    await campo.pressSequentially(texto);
+    await page.getByRole('listbox', { name: 'Sugerencias de proveedor' }).getByRole('option', { name: new RegExp(nombre) }).click();
 }
 
 /** Lo que dice el elemento, con los espacios de los importes ($ 1.000,00 lleva un espacio duro) como espacios comunes. */
@@ -248,6 +313,8 @@ const avisaAlCerrar = (page) => page.evaluate(() => {
     return evento.defaultPrevented;
 });
 const dialogoConfirmar = (page) => page.locator('#confirmModal');
+const resumenErrores = (page) => page.locator('[data-erp-resumen-errores]');
+const linea = (page, id) => page.locator(`tr[data-producto-id="${id}"]`);
 
 test('producto repetido (P-16): suma la cantidad, conserva el precio de su línea, lo dice con los números y lleva el foco a la fila', async ({ page }) => {
     const { errores } = await montarPantallaAlta(page, { reloj: true });
@@ -256,14 +323,14 @@ test('producto repetido (P-16): suma la cantidad, conserva el precio de su líne
 
     await expect(page.locator('#lbl-productos')).toHaveText('1 · 5 unidades');
     await expect(page.locator('input[name="Detalles[0].Cantidad"]')).toHaveValue('5');
+    await expect(page.getByRole('spinbutton', { name: 'Cantidad de Cable A' })).toHaveValue('5');
     await expect(page.locator('input[name="Detalles[0].PrecioUnitario"]')).toHaveValue('1000,00');
     await expect(page.locator('input[name="Detalles[0].Subtotal"]')).toHaveValue('5000,00');
     await expect(page.locator('[data-feedback-title]')).toHaveText('Producto repetido: se mantuvo el precio de su línea');
     expect(await texto(page, '[data-feedback-message]')).toBe(
         '«Cable A» ya estaba en la orden a $ 1.000,00: se sumaron las cantidades (2 + 3) y ahora son 5 unidades a $ 1.000,00. '
-        + 'No se usó el precio que escribiste ($ 800,00). Si el precio cambió, tocá «Quitar» en esa fila y volvé a agregar las '
-        + '5 unidades con el precio nuevo.');
-    await expect(page.locator('tr[data-producto-id="1"]')).toBeFocused();
+        + 'No se usó el precio que escribiste ($ 800,00). Si el precio cambió, corregilo en la fila.');
+    await expect(linea(page, 1)).toBeFocused();
 
     // Catálogo A-2: la advertencia no se borra sola; se va con «Cerrar mensaje».
     await page.clock.runFor(15_000);
@@ -277,13 +344,210 @@ test('producto repetido (P-16): suma la cantidad, conserva el precio de su líne
     await agregar(page, 'Cable B', '1', '200');
     expect(await texto(page, '[data-feedback-message]')).toBe(
         '«Cable B» ya estaba en la orden: se sumaron las cantidades (2 + 1) y ahora son 3 unidades a $ 200,00.');
-    await expect(page.locator('tr[data-producto-id="2"]')).toBeFocused();
+    await expect(linea(page, 2)).toBeFocused();
     await page.clock.runFor(4_000);
     await expect(page.locator('#ordencompra-feedback')).toBeHidden();
     expect(errores).toEqual([]);
 });
 
-test('aviso al salir (P-05): con productos cargados, «Cancelar», «Elegir otro proveedor» y la ruta preguntan; confirmar sale', async ({ page }) => {
+test('líneas (S-07): la cantidad y el precio se corrigen en la fila, con los controles de siempre y sin que nada cambie solo', async ({ page }) => {
+    const { envios, errores } = await montarPantallaAlta(page);
+    await agregar(page, 'Cable A', '2', '1000');
+    await agregar(page, 'Cable B', '1', '200');
+    const cantidad = page.getByRole('spinbutton', { name: 'Cantidad de Cable A' });
+    const precio = page.getByRole('spinbutton', { name: 'Precio de Cable A' });
+
+    await cantidad.fill('4');
+    await expect(page.locator('input[name="Detalles[0].Cantidad"]')).toHaveValue('4');
+    await expect(page.locator('input[name="Detalles[0].Subtotal"]')).toHaveValue('4000,00');
+    await expect(page.locator('#lbl-productos')).toHaveText('2 · 5 unidades');
+    expect(await texto(page, '#lbl-total')).toBe('$ 4.200,00');
+    await precio.fill('1250.5');
+    await expect(page.locator('input[name="Detalles[0].PrecioUnitario"]')).toHaveValue('1250,50');
+    expect(await texto(page, 'tr[data-producto-id="1"] .erp-listado__total')).toBe('$ 5.002,00');
+    expect(await texto(page, '#lbl-total')).toBe('$ 5.202,00');
+
+    // Una cantidad con decimales no se toma ni se redondea: la línea y el total dicen «—» y lo escrito queda.
+    await cantidad.fill('2.5');
+    await expect(cantidad).toHaveValue('2.5');
+    await expect(page.locator('input[name="Detalles[0].Cantidad"]')).toHaveValue('4');
+    expect(await texto(page, '#lbl-total')).toBe('—');
+    // Al guardar, el resumen lo nombra con un enlace que lleva al campo; no se envía.
+    await page.locator('#guardar').click();
+    await expect(resumenErrores(page)).toBeFocused();
+    const enlace = resumenErrores(page).getByRole('link', { name: 'Cantidad de «Cable A»: escribí un número entero, sin decimales.' });
+    await expect(enlace).toBeVisible();
+    await enlace.click();
+    await expect(cantidad).toBeFocused();
+    await expect(cantidad).toHaveAttribute('aria-invalid', 'true');
+    expect(envios).toEqual([]);
+
+    // Un precio ambiguo («1.500») lo frena input-rules.js como en todos los importes, y el total dice «—» mientras tanto.
+    await cantidad.fill('3');
+    await expect(cantidad).not.toHaveAttribute('aria-invalid', 'true');
+    await precio.fill('');
+    await precio.pressSequentially('1.500');
+    expect(await texto(page, '#lbl-total')).toBe('—');
+    await page.locator('#guardar').click();
+    await expect(linea(page, 1).getByRole('alert')).toContainText('"1.500" es ambiguo');
+    await expect(precio).toBeFocused();
+    expect(envios).toEqual([]);
+
+    await precio.fill('1500');
+    expect(await texto(page, '#lbl-total')).toBe('$ 4.700,00');
+    // Quitar una línea sigue como siempre: el foco pasa a la línea siguiente.
+    await page.getByRole('button', { name: 'Quitar Cable A' }).click();
+    await expect(page.getByRole('button', { name: 'Quitar Cable B' })).toBeFocused();
+    await expect(page.locator('input[name="Detalles[0].ProductoId"]')).toHaveValue('2');
+    await page.locator('#guardar').click();
+    await expect.poll(() => envios.length).toBe(1);
+    expect(envios[0].datos).toContain('Detalles%5B0%5D.Cantidad=1');
+    expect(envios[0].datos).not.toContain('Detalles%5B1%5D');
+    expect(errores).toEqual([]);
+});
+
+test('cambiar de proveedor (OC-11): «Elegir otro proveedor» no sale, las líneas quedan y las que no son suyas se marcan', async ({ page }) => {
+    const { envios, consultas, errores } = await montarPantallaAlta(page);
+    const nativos = [];
+    page.on('dialog', (d) => { nativos.push(d.type()); d.dismiss(); });
+    await agregar(page, 'Cable A', '2', '1000');
+    await agregar(page, 'Cable C', '1', '300');
+
+    await page.getByRole('button', { name: 'Elegir otro proveedor' }).click();
+    await expect(dialogoConfirmar(page)).toBeHidden();
+    expect(page.url()).toBe(`${ORIGIN}/`);
+    await expect(page.getByLabel('Proveedor', { exact: true })).toBeFocused();
+    await expect(page.locator('[data-oc-proveedor-fijo-valor]')).toBeDisabled();
+
+    await buscarProveedor(page, 'con', 'Con catálogo');
+    // El buscador pone primero a los que tienen el primer producto de la orden, y solo activos.
+    expect(consultas.at(-1)).toMatchObject({ q: 'con', soloActivos: 'true', productoId: '1' });
+    await expect(page.locator('#ProveedorId')).toHaveValue('10');
+    await expect(page.locator('#lbl-productos')).toHaveText('2 · 3 unidades');
+    await expect(linea(page, 1)).not.toHaveAttribute('data-oc-no-asociado');
+    await expect(linea(page, 3)).toHaveAttribute('data-oc-no-asociado', '');
+    await expect(linea(page, 3)).toContainText('No está asociado a Con catálogo.');
+    await expect(linea(page, 3)).toContainText('Pedile a quien administra los proveedores que lo asocie, o quitalo de la orden.');
+    // Sin permiso para editar proveedores no se ofrece agregarlo.
+    await expect(page.getByRole('button', { name: /Agregarlo a sus productos/ })).toHaveCount(0);
+    await expect(page.locator('[data-feedback-title]')).toHaveText('Revisá los productos marcados');
+
+    // Con la línea sin resolver, el resumen la nombra y no se envía.
+    await page.locator('#guardar').click();
+    await expect(resumenErrores(page).getByRole('link', {
+        name: '«Cable C» no está asociado a Con catálogo. Pedile a quien administra los proveedores que lo asocie, o quitalo de la orden.',
+    })).toBeVisible();
+    expect(envios).toEqual([]);
+
+    await page.getByRole('button', { name: 'Quitar Cable C' }).click();
+    await page.locator('#guardar').click();
+    await expect.poll(() => envios.length).toBe(1);
+    expect(envios[0].datos).toContain('ProveedorId=10');
+    expect(envios[0].datos).not.toContain('proveedorFijo');
+    expect(nativos).toEqual([]);
+    expect(errores).toEqual([]);
+});
+
+test('asociar en el lugar (S-07): con permiso, el producto se agrega a los del proveedor sin dejar la orden', async ({ page }) => {
+    const { asociaciones, envios, errores } = await montarPantallaAlta(page, { asociar: true });
+    await agregar(page, 'Cable C', '2', '300');
+    await page.getByRole('button', { name: 'Elegir otro proveedor' }).click();
+    await buscarProveedor(page, 'marta', 'Con catálogo');
+    await expect(linea(page, 3)).toHaveAttribute('data-oc-no-asociado', '');
+
+    // Desde la línea: confirma, manda el pedido con el token y la marca se va; la orden sigue igual.
+    await linea(page, 3).getByRole('button', { name: 'Agregarlo a sus productos: Cable C' }).click();
+    await expect(dialogoConfirmar(page)).toBeVisible();
+    await expect(page.locator('#confirmModalLabel')).toHaveText('Agregarlo a los productos del proveedor');
+    await expect(page.locator('#confirmModalBody')).toHaveText('«Cable C» va a quedar entre los productos de Con catálogo. La orden sigue como está y todavía no se guarda.');
+    await page.locator('#confirmModalAction').click();
+    await expect.poll(() => asociaciones.length).toBe(1);
+    const datos = new URLSearchParams(asociaciones[0]);
+    expect(Object.fromEntries(datos)).toMatchObject({ proveedorId: '10', productoId: '3', __RequestVerificationToken: 't' });
+    await expect(linea(page, 3)).not.toHaveAttribute('data-oc-no-asociado');
+    await expect(page.locator('[data-feedback-title]')).toHaveText('Producto agregado al proveedor');
+    await expect(page.getByRole('spinbutton', { name: 'Cantidad de Cable C' })).toBeFocused();
+    expect(page.url()).toBe(`${ORIGIN}/`);
+    await expect(page.locator('#lbl-productos')).toHaveText('1 · 2 unidades');
+
+    // Desde el buscador de productos: el producto que no es del proveedor se agrega a los suyos y queda elegido para seguir.
+    await page.locator('#inp-buscar-producto').fill('enchufe');
+    await expect(page.locator('.oc-dropdown__aviso')).toContainText('Hay productos que coinciden, pero no están asociados a Con catálogo:');
+    await page.getByRole('button', { name: 'Agregarlo a sus productos y seguir: Enchufe D' }).click();
+    await page.locator('#confirmModalAction').click();
+    await expect.poll(() => asociaciones.length).toBe(2);
+    await expect(page.locator('#inp-buscar-producto')).toHaveValue('Enchufe D');
+    await expect(page.locator('#inp-cantidad')).toBeFocused();
+
+    await page.locator('#guardar').click();
+    await expect.poll(() => envios.length).toBe(1);
+    expect(errores).toEqual([]);
+});
+
+test('asociar en el lugar (S-07): un proveedor que termina en punto (S.R.L.) no lleva otro en los avisos', async ({ page }) => {
+    const { asociaciones } = await montarPantallaAlta(page, { asociar: true });
+    await agregar(page, 'Cable C', '2', '300');
+    await page.getByRole('button', { name: 'Elegir otro proveedor' }).click();
+    await buscarProveedor(page, 'luis', 'Ferretería Sur');
+    await expect(linea(page, 3)).toContainText('No está asociado a Ferretería Sur S.R.L.');
+    await expect(linea(page, 3)).not.toContainText('S.R.L..');
+
+    await linea(page, 3).getByRole('button', { name: 'Agregarlo a sus productos: Cable C' }).click();
+    await expect(page.locator('#confirmModalBody')).toHaveText('«Cable C» va a quedar entre los productos de Ferretería Sur S.R.L. La orden sigue como está y todavía no se guarda.');
+    await page.locator('#confirmModalAction').click();
+    await expect.poll(() => asociaciones.length).toBe(1);
+    await expect(page.locator('[data-feedback-title]')).toHaveText('Producto agregado al proveedor');
+});
+
+test('asociar en el lugar (S-07): si el servidor no puede, lo dice y la orden queda como estaba', async ({ page }) => {
+    const { asociaciones, envios } = await montarPantallaAlta(page, { asociar: true, asociarFalla: true });
+    await agregar(page, 'Cable C', '2', '300');
+    await page.getByRole('button', { name: 'Elegir otro proveedor' }).click();
+    await buscarProveedor(page, 'con', 'Con catálogo');
+
+    await linea(page, 3).getByRole('button', { name: 'Agregarlo a sus productos: Cable C' }).click();
+    await page.locator('#confirmModalAction').click();
+    await expect.poll(() => asociaciones.length).toBe(1);
+    await expect(page.locator('[data-feedback-title]')).toHaveText('No se agregó el producto');
+    expect(await texto(page, '[data-feedback-message]')).toBe('No se pudo agregar el producto a los del proveedor. Probá de nuevo en un momento.');
+    await expect(linea(page, 3)).toHaveAttribute('data-oc-no-asociado', '');
+    await expect(page.locator('#lbl-productos')).toHaveText('1 · 2 unidades');
+    expect(envios).toEqual([]);
+});
+
+test('resumen de errores (OC-14): sin proveedor y sin productos, todo junto y con un enlace a cada campo', async ({ page }) => {
+    const { envios, errores } = await montarPantallaAlta(page, { fijo: false });
+    await page.locator('#guardar').click();
+
+    await expect(resumenErrores(page)).toBeFocused();
+    await expect(resumenErrores(page)).toContainText('Hay 2 datos para revisar:');
+    await resumenErrores(page).getByRole('link', { name: 'Proveedor: completalo.' }).click();
+    await expect(page.getByLabel('Proveedor', { exact: true })).toBeFocused();
+    await resumenErrores(page).getByRole('link', { name: 'Agregá al menos un producto a la orden: buscalo por nombre o código.' }).click();
+    await expect(page.locator('#inp-buscar-producto')).toBeFocused();
+    // Cantidad y precio para agregar no son de la orden (form="oc-agregar"): no entran en el resumen.
+    await expect(resumenErrores(page).getByRole('link')).toHaveCount(2);
+    expect(envios).toEqual([]);
+    expect(errores).toEqual([]);
+});
+
+test('costo (A-4): sin el costo del servidor, el buscador no lo muestra y el precio se escribe', async ({ page }) => {
+    const sinCosto = PRODUCTOS.map(({ precioCompra, ...resto }) => resto);
+    const { envios } = await montarPantallaAlta(page, { productos: sinCosto });
+    await page.locator('#inp-buscar-producto').fill('cable a');
+    await expect(page.getByRole('option', { name: /Cable A/ })).toBeVisible();
+    await expect(page.locator('.oc-option__precio')).toHaveCount(0);
+    await page.locator('#inp-buscar-producto').press('Enter');
+    await expect(page.locator('#inp-precio')).toHaveValue('');
+
+    await page.locator('#inp-precio').fill('950');
+    await page.locator('#btn-agregar').click();
+    await expect(page.locator('input[name="Detalles[0].PrecioUnitario"]')).toHaveValue('950,00');
+    await page.locator('#guardar').click();
+    await expect.poll(() => envios.length).toBe(1);
+});
+
+test('aviso al salir (P-05): con productos cargados, «Cancelar» y la ruta preguntan; confirmar sale', async ({ page }) => {
     const { errores } = await montarPantallaAlta(page);
     const nativos = [];
     page.on('dialog', (d) => { nativos.push(d.type()); d.dismiss(); });
@@ -292,7 +556,7 @@ test('aviso al salir (P-05): con productos cargados, «Cancelar», «Elegir otro
     await agregar(page, 'Cable A', '2', '1000');
     expect(await avisaAlCerrar(page)).toBe(true);
 
-    for (const nombre of ['Cancelar', 'Elegir otro proveedor', 'Órdenes de compra']) {
+    for (const nombre of ['Cancelar', 'Órdenes de compra']) {
         await page.getByRole('link', { name: nombre, exact: true }).click();
         await expect(dialogoConfirmar(page)).toBeVisible();
         await expect(page.locator('#confirmModalLabel')).toHaveText('Salir sin guardar');
@@ -306,7 +570,14 @@ test('aviso al salir (P-05): con productos cargados, «Cancelar», «Elegir otro
     }
     await expect(page.locator('#confirmModal [data-confirm-modal-cancelar]')).toHaveText('Seguir editando');
 
+    // Corregir una línea o cambiar de proveedor no apaga el aviso.
+    await page.getByRole('spinbutton', { name: 'Cantidad de Cable A' }).fill('3');
+    await page.getByRole('button', { name: 'Elegir otro proveedor' }).click();
+    await buscarProveedor(page, 'con', 'Con catálogo');
+    expect(await avisaAlCerrar(page)).toBe(true);
+
     await page.getByRole('link', { name: 'Cancelar', exact: true }).click();
+    await expect(page.locator('#confirmModalBody')).toHaveText('La orden tiene 1 producto cargado y todavía no se guardó. Si salís ahora, se pierde.');
     await page.locator('#confirmModalAction').click();
     await page.waitForURL(`${ORIGIN}/OrdenCompra`);
     // Ya confirmado: el navegador no vuelve a preguntar.
@@ -330,9 +601,9 @@ test('aviso al salir (P-05): sin productos sale sin preguntar, y al guardar la o
     expect(errores).toEqual([]);
 });
 
-test('aviso al salir (P-05): «Asociarlos desde el proveedor» abre en otra pestaña', async ({ page }) => {
+test('aviso al salir (P-05): sin permiso para asociar, «Asociarlos desde el proveedor» abre en otra pestaña', async ({ page }) => {
     await montarAlta(page);
-    await page.selectOption('#ProveedorId', '10');
+    await elegirProveedor(page, 10);
     await page.locator('#inp-buscar-producto').fill('cable');
     const enlace = page.getByRole('link', { name: /Asociarlos desde el proveedor/ });
     await expect(enlace).toHaveAttribute('target', '_blank');
@@ -340,7 +611,7 @@ test('aviso al salir (P-05): «Asociarlos desde el proveedor» abre en otra pest
     await expect(enlace).toHaveAccessibleName('Asociarlos desde el proveedor (se abre en otra pestaña)');
 });
 
-test('fecha de emisión (P-18): acepta días pasados hasta el 01/01/2000 y lo que no entra se avisa junto al campo', async ({ page }) => {
+test('fecha de emisión (P-18): acepta días pasados hasta el 01/01/2000 y lo que no entra se avisa junto al campo y en el resumen', async ({ page }) => {
     const { envios, errores } = await montarPantallaAlta(page);
     const fecha = page.locator('#FechaEmision');
     // hoy-libre: hoy por defecto y sin el mínimo de hoy (fecha-defaults.js no lo pisa).
@@ -353,6 +624,9 @@ test('fecha de emisión (P-18): acepta días pasados hasta el 01/01/2000 y lo qu
     await expect(page.locator('#FechaEmision-error')).toHaveText('La fecha de emisión debe estar entre el 01/01/2000 y hoy.');
     await expect(fecha).toHaveAttribute('aria-invalid', 'true');
     await expect(fecha).toHaveAccessibleDescription('La fecha de emisión debe estar entre el 01/01/2000 y hoy.');
+    // OC-14: el foco va al resumen, que lleva al campo.
+    await expect(resumenErrores(page)).toBeFocused();
+    await resumenErrores(page).getByRole('link', { name: 'La fecha de emisión debe estar entre el 01/01/2000 y hoy.' }).click();
     await expect(fecha).toBeFocused();
     expect(envios).toEqual([]);
 
@@ -401,7 +675,7 @@ test('buscador (P-35): el nombre del producto a 16 px y el código, el precio y 
     for (const css of ['palette.css', 'theme-ml.css', 'ordencompra-module.css']) {
         await page.addStyleTag({ path: path.join(__dirname, '..', 'wwwroot', 'css', css) });
     }
-    await page.selectOption('#ProveedorId', '10');
+    await elegirProveedor(page, 10);
     await page.locator('#inp-buscar-producto').fill('cable');
     const tamano = (selector) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).fontSize);
     expect(await tamano('.oc-option__nombre')).toBe('16px');

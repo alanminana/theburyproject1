@@ -6733,6 +6733,32 @@
     "excluidaPorDiseno": false
   },
   {
+    "id": "OrdenCompra.AsociarProducto:POST",
+    "controller": "OrdenCompra",
+    "accion": "AsociarProducto",
+    "verbo": "POST",
+    "ruta": "/OrdenCompra/AsociarProducto",
+    "permisos": [
+      "ordenescompra.view",
+      "proveedores.update"
+    ],
+    "rolesRequeridos": [],
+    "consumes": "",
+    "parametros": [
+      {
+        "nombre": "productoId",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      },
+      {
+        "nombre": "proveedorId",
+        "tipo": "Int32",
+        "fuente": "Auto"
+      }
+    ],
+    "excluidaPorDiseno": false
+  },
+  {
     "id": "OrdenCompra.CambiarEstado:POST",
     "controller": "OrdenCompra",
     "accion": "CambiarEstado",
