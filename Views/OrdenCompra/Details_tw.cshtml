@@ -54,10 +54,6 @@
     }
 
     <header class="erp-seccion oc-ficha__cabecera">
-        @if (vuelta is not null)
-        {
-            <div class="oc-ficha__vuelta"><partial name="_VolverAlLugar" model="vuelta" /></div>
-        }
         <nav aria-label="Ruta de navegación" class="oc-ficha__ruta">
             <a asp-action="Index" class="erp-enlace">Órdenes de compra</a>
             <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
@@ -73,6 +69,12 @@
                 }
             </div>
             <div class="erp-encabezado__acciones">
+                @* «‹ Volver a …» (S-11): primera de las acciones, como en Cuentas por pagar y Configuración; solo si se llegó desde otra
+                   pantalla. *@
+                @if (vuelta is not null)
+                {
+                    <partial name="_VolverAlLugar" model="vuelta" />
+                }
                 @switch (principal)
                 {
                     case AccionOrdenCompra.Recibir:

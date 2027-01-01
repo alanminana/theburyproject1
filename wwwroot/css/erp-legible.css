@@ -364,8 +364,8 @@ details.erp-seccion {
     font-weight: 700;
 }
 
+/* Sin ancho máximo: con uno, en una pantalla ancha el desglose sube al renglón del importe en lugar de ir debajo. */
 .erp-datos .erp-total__otra {
-    max-width: 44rem;
     font-weight: 400;
 }
 

@@ -64,10 +64,6 @@
 <div id="ordencompra-form" class="erp-legible oc-alta">
     <header class="oc-alta__cabecera">
         @* data-oc-salir: con productos cargados, salir por acá pregunta antes (ordencompra-form.js, P-05). *@
-        @if (vuelta is not null)
-        {
-            <div class="oc-ficha__vuelta" data-oc-salir><partial name="_VolverAlLugar" model="vuelta" /></div>
-        }
         <nav aria-label="Ruta de navegación" class="oc-ficha__ruta">
             <a asp-controller="OrdenCompra" asp-action="Index" class="erp-enlace" data-oc-salir>Órdenes de compra</a>
             <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
@@ -90,6 +86,11 @@
                     <span class="@OrdenCompraUiHelper.EstadoBadgeClass(Model!.Estado)">@OrdenCompraUiHelper.EstadoNombre(Model.Estado)</span>
                 }
             </div>
+            @* «‹ Volver a …» (S-11) en las acciones del encabezado, como en la ficha de la orden. *@
+            @if (vuelta is not null)
+            {
+                <div class="erp-encabezado__acciones" data-oc-salir><partial name="_VolverAlLugar" model="vuelta" /></div>
+            }
         </div>
         @* F12: el número lo asigna el sistema; se muestra como dato, no como un campo que no se puede tocar. *@
         <p class="oc-alta__numero">Número de orden: <strong>@Model!.Numero</strong></p>
