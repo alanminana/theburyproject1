@@ -212,16 +212,11 @@ namespace TheBuryProject.Controllers
             PrepararVuelta(returnUrl);
             try
             {
+                // OC-14: sin productos se avisa junto con los demás datos para revisar, no recién en el envío siguiente.
+                if (viewModel.Detalles == null || !viewModel.Detalles.Any())
+                    ModelState.AddModelError(nameof(OrdenCompraViewModel.Detalles), SinProductos);
                 if (!ModelState.IsValid)
                 {
-                    await CargarDatosSelectListsAsync(viewModel.ProveedorId, esEdicion: false);
-                    return View("Create_tw", viewModel);
-                }
-
-                // Validar que tenga al menos un detalle
-                if (viewModel.Detalles == null || !viewModel.Detalles.Any())
-                {
-                    ModelState.AddModelError("", SinProductos);
                     await CargarDatosSelectListsAsync(viewModel.ProveedorId, esEdicion: false);
                     return View("Create_tw", viewModel);
                 }
@@ -295,15 +290,11 @@ namespace TheBuryProject.Controllers
             PrepararVuelta(returnUrl);
             try
             {
+                // OC-14: sin productos se avisa junto con los demás datos para revisar, no recién en el envío siguiente.
+                if (viewModel.Detalles == null || !viewModel.Detalles.Any())
+                    ModelState.AddModelError(nameof(OrdenCompraViewModel.Detalles), SinProductos);
                 if (!ModelState.IsValid)
                 {
-                    await CargarDatosSelectListsAsync(viewModel.ProveedorId, esEdicion: true);
-                    return View("Create_tw", viewModel);
-                }
-
-                if (viewModel.Detalles == null || !viewModel.Detalles.Any())
-                {
-                    ModelState.AddModelError("", SinProductos);
                     await CargarDatosSelectListsAsync(viewModel.ProveedorId, esEdicion: true);
                     return View("Create_tw", viewModel);
                 }

@@ -119,6 +119,25 @@ public class ComprasStockCamposValidacionHttpTests : IClassFixture<CustomWebAppl
         Assert.Contains("id=\"ProveedorId-buscar\"", html);
     }
 
+    // OC-14: sin proveedor y sin productos, el resumen trae los dos juntos (antes, lo de los productos recién en el envío siguiente).
+    [Fact]
+    public async Task Oc_SinProveedorNiProductos_ElResumenLosTraeJuntos()
+    {
+        var form = FormOc(NuevoNumeroOc());
+        form["ProveedorId"] = "";
+        form.Remove("Detalles[0].ProductoId");
+        form.Remove("Detalles[0].Cantidad");
+        form.Remove("Detalles[0].PrecioUnitario");
+
+        var resp = await PostOcAsync(form);
+        var html = await resp.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        Assert.Matches("<a class=\"erp-enlace\" href=\"#ProveedorId-buscar\">Proveedor: [^<]+</a>", html);
+        // Razor codifica los acentos (&#xE1;): se compara el texto ya decodificado.
+        Assert.Contains("<a class=\"erp-enlace\" href=\"#inp-buscar-producto\">Agregá al menos un producto a la orden.</a>", WebUtility.HtmlDecode(html));
+    }
+
     [Fact]
     public async Task Oc_Valida_SeAcepta()
     {

@@ -136,6 +136,9 @@
         if (nombreFijo != null) etiquetas.Remove("ProveedorId");
         ErrorFormulario Traducir(string clave, string mensaje)
         {
+            // Sin productos: el enlace lleva al buscador de productos.
+            if (clave == nameof(OrdenCompraViewModel.Detalles))
+                return new ErrorFormulario("inp-buscar-producto", mensaje);
             if (etiquetas.TryGetValue(clave, out var campo))
                 return new ErrorFormulario(campo.Campo, $"{campo.Etiqueta}: {mensaje}");
             var linea = Regex.Match(clave, @"^Detalles\[(\d+)\]\.(Cantidad|PrecioUnitario)$");
