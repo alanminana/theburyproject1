@@ -2,16 +2,17 @@
    también la muestran los diálogos de Proveedores, Cuentas por pagar y Tesorería. Describe CuentaPorPagar/Pagar_tw (proveedor con
    «Continuar»; sin orígenes activos, «Ir a Tesorería»; el cheque emitido solo con medio Cheque), _CxpImputacion («Pagar el saldo»; el total
    es la suma, cuenta-por-pagar-imputacion.js), el «Pagar» de cada fila de Index_tw (trae la factura con su saldo, CuentaPorPagarController.Pagar)
-   y CuentaPorPagarService.RegistrarPagoAsync (origen obligatorio; no mueve la Caja). No usa importes. *@
+   y CuentaPorPagarService.RegistrarPagoAsync (origen obligatorio; no mueve la Caja). Arriba, «Le debés» (_LeDebes); «Cancelar» vuelve a la
+   pantalla de origen (returnUrl). No usa importes. *@
 <p class="lp-lead">Registrás lo que le pagaste a un proveedor y a qué facturas corresponde. Su saldo baja en ese momento.</p>
 
 <ol class="lp-pasos">
     <li>En Cuentas por pagar, tocá <strong>«Pagar»</strong> en la factura. También está <strong>«Registrar pago»</strong> arriba de la lista, en cada factura y en la ficha del proveedor.</li>
-    <li>Si el proveedor no viene elegido, elegilo y tocá <strong>«Continuar»</strong>.</li>
+    <li>Si el proveedor no viene elegido, elegilo y tocá <strong>«Continuar»</strong>. Arriba ves cuánto <strong>«Le debés»</strong>, con lo que tenés a favor ya restado, y cuántas facturas tiene sin pagar.</li>
     <li>En <strong>«Qué facturas pagás»</strong>, marcá <strong>«Pagar el saldo»</strong> para pagar una factura entera, o escribí cuánto le pagás. El <strong>«Total del pago»</strong> es la suma.</li>
     <li>En <strong>«Cómo pagás»</strong>, elegí el medio y el <strong>«Origen de los fondos»</strong>: la cuenta o caja de Tesorería de la que sale la plata.</li>
     <li>Revisá la <strong>«Fecha del pago»</strong> y, si querés, anotá en <strong>«Referencia (opcional)»</strong> el número de transferencia o de recibo.</li>
-    <li>Tocá <strong>«Registrar pago»</strong>.</li>
+    <li>Tocá <strong>«Registrar pago»</strong>. Si preferís no registrarlo, <strong>«Cancelar»</strong> te lleva de vuelta a la pantalla de la que viniste.</li>
 </ol>
 
 <p class="lp-aviso">

@@ -1,7 +1,7 @@
 @* Guía «Anticipos y notas de crédito del proveedor» (CatalogoAyuda: proveedores-anticipos-notas-credito). Única fuente del texto; también
    la muestra el diálogo de Cuentas por pagar. Describe CuentaPorPagar/Anticipar_tw («Registrar anticipo», solo en «Más» de la ficha del
    proveedor: _ProveedorContexto), Anticipo_tw y Detalle_tw («Aplicar a facturas»), AplicarAnticipo_tw e ImputarNotaCredito_tw (_CxpImputacion
-   con «Completar» y «Aplicar») y los saldos de EstadoCuenta_tw. El ejemplo usa importes fijos ficticios (era el «Ejemplo paso a paso» de la
+   con «Completar» y «Aplicar») y los saldos de EstadoCuenta_tw («Le debés»). El ejemplo usa importes fijos ficticios (era el «Ejemplo paso a paso» de la
    ayuda vieja _AyudaCuentasPorPagar); los verifica AyudaModulosEjemplosTests contra el servicio real. No lee ni guarda datos. *@
 <p class="lp-lead">Un anticipo es plata que le das al proveedor antes de tener su factura. Una nota de crédito es un descuento o una devolución que te hace el proveedor. Los dos quedan a tu favor hasta que los aplicás a una factura.</p>
 
@@ -22,7 +22,7 @@
 
 <p class="lp-aviso">
     <span class="material-symbols-outlined" aria-hidden="true">warning</span>
-    <span>Aplicarlo lo hacés vos. Mientras no lo aplicás, la factura sigue debiendo todo: el anticipo baja el <strong>«Saldo neto con el proveedor»</strong>, pero no el saldo de la factura.</span>
+    <span>Aplicarlo lo hacés vos. Mientras no lo aplicás, la factura sigue debiendo todo: el anticipo baja lo que figura en <strong>«Le debés»</strong>, pero no el saldo de la factura.</span>
 </p>
 
 <p class="lp-nota">Si hace menos de 15 minutos se registró un anticipo a este proveedor, o se aplicó este anticipo o esta nota de crédito, arriba del formulario aparece un aviso con el importe y un enlace a lo registrado. Revisalo para no cargarlo dos veces; si es otra operación, seguí.</p>
@@ -32,7 +32,7 @@
 <div class="lp-scroll">
     <table class="lp-tabla">
         <caption class="sr-only">Cómo cambian los saldos con un anticipo y un pago</caption>
-        <thead><tr><th scope="col">Qué hacés</th><th scope="col">Saldo de la factura</th><th scope="col">Saldo neto con el proveedor</th><th scope="col">Anticipos sin aplicar</th></tr></thead>
+        <thead><tr><th scope="col">Qué hacés</th><th scope="col">Saldo de la factura</th><th scope="col">Le debés</th><th scope="col">Anticipos sin aplicar</th></tr></thead>
         <tbody>
             <tr><th scope="row">1. Cargás la factura por $1.210.000</th><td>$1.210.000</td><td>$1.210.000</td><td>$0</td></tr>
             <tr><th scope="row">2. Registrás un anticipo de $200.000</th><td>$1.210.000</td><td>$1.010.000</td><td>$200.000</td></tr>
@@ -41,4 +41,4 @@
         </tbody>
     </table>
 </div>
-<p>En el paso 2 baja el saldo neto, pero la factura no cambia hasta el paso 3. Si te equivocás, el anticipo o el pago se anulan con un motivo: no se borran y la anulación queda en la cuenta corriente.</p>
+<p>En el paso 2 baja lo que le debés, pero la factura no cambia hasta el paso 3. Si te equivocás, el anticipo o el pago se anulan con un motivo: no se borran y la anulación queda en la cuenta corriente.</p>
