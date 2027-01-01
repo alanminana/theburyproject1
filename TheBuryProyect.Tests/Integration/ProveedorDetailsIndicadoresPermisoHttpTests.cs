@@ -284,10 +284,12 @@ public class ProveedorDetailsIndicadoresPermisoHttpTests(CustomWebApplicationFac
         Assert.Contains("<dt class=\"erp-total__etiqueta\">Le debés</dt>", principal.Value);
         Assert.Equal(CuentaPorPagarUiHelper.Moneda(saldoNeto),
             Regex.Match(principal.Value, "data-le-debes-importe>([^<]+)</dd>").Groups[1].Value);
+        // En el desglose el signo no se separa de su número (espacio duro).
+        static string Importe(decimal valor) => CuentaPorPagarUiHelper.Moneda(valor).Replace(' ', '\u00a0');
         Assert.Equal(
-            $"Facturas sin pagar {CuentaPorPagarUiHelper.Moneda(5_013.57m)} \u2212 a favor tuyo {CuentaPorPagarUiHelper.Moneda(749.35m)} " +
-            $"(notas de crédito {CuentaPorPagarUiHelper.Moneda(431.29m)} · anticipos {CuentaPorPagarUiHelper.Moneda(318.06m)})",
-            Regex.Match(principal.Value, "data-le-debes-desglose>([^<]+)</dd>").Groups[1].Value);
+            $"Facturas sin pagar {Importe(5_013.57m)} \u2212 a favor tuyo {Importe(749.35m)} " +
+            $"(notas de crédito {Importe(431.29m)} · anticipos {Importe(318.06m)})",
+            System.Net.WebUtility.HtmlDecode(Regex.Match(principal.Value, "data-le-debes-desglose>([^<]+)</dd>").Groups[1].Value));
         Assert.Contains($"href=\"/CuentaPorPagar/EstadoCuenta?proveedorId={id}\"", html);
         Assert.Contains("data-ayuda-ancla=\"proveedores-ver-cuenta\"", html);
     }

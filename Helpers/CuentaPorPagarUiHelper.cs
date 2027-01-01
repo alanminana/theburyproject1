@@ -24,12 +24,14 @@ namespace TheBuryProject.Helpers
         {
             if (deuda.AFavorSinUsar == 0m)
                 return null;
+            // El desglose es texto corrido que se parte en renglones: el signo no se separa de su número.
+            static string Importe(decimal valor) => Moneda(valor).Replace(' ', '\u00a0');
             var partes = new List<string>(2);
             if (deuda.NotasCreditoSinUsar != 0m)
-                partes.Add($"notas de crédito {Moneda(deuda.NotasCreditoSinUsar)}");
+                partes.Add($"notas de crédito {Importe(deuda.NotasCreditoSinUsar)}");
             if (deuda.AnticiposSinUsar != 0m)
-                partes.Add($"anticipos {Moneda(deuda.AnticiposSinUsar)}");
-            return $"Facturas sin pagar {Moneda(deuda.FacturasSinPagar)} \u2212 a favor tuyo {Moneda(deuda.AFavorSinUsar)} ({string.Join(" · ", partes)})";
+                partes.Add($"anticipos {Importe(deuda.AnticiposSinUsar)}");
+            return $"Facturas sin pagar {Importe(deuda.FacturasSinPagar)} \u2212 a favor tuyo {Importe(deuda.AFavorSinUsar)} ({string.Join(" · ", partes)})";
         }
 
         public static string NombreTipo(TipoComprobanteProveedor tipo) => tipo switch
