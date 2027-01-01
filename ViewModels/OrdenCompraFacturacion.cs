@@ -175,13 +175,15 @@ namespace TheBuryProject.ViewModels
         public static string TextoMercaderia(EstadoOrdenCompra estado, int recibidas, int pedidas, DateTime? fechaRecepcion)
         {
             if (estado == EstadoOrdenCompra.Cancelada)
-                return recibidas > 0 ? $"Llegaron {recibidas} de {pedidas} antes de cancelarla; lo demás ya no se recibe." : "Se canceló sin recibir nada.";
+                return recibidas > 0 ? $"{Llegaron(recibidas)} {recibidas} de {pedidas} antes de cancelarla; lo demás ya no se recibe." : "Se canceló sin recibir nada.";
             if (estado == EstadoOrdenCompra.Recibida || (pedidas > 0 && recibidas >= pedidas))
                 return fechaRecepcion is { } fecha ? $"Llegó todo ({pedidas} de {pedidas}) el {fecha:dd/MM/yyyy}." : $"Llegó todo ({pedidas} de {pedidas}).";
             if (recibidas > 0)
-                return $"Llegaron {recibidas} de {pedidas}; faltan {pedidas - recibidas}.";
-            return estado == EstadoOrdenCompra.Borrador ? $"Se pidieron {pedidas}." : $"Falta todo (0 de {pedidas}).";
+                return $"{Llegaron(recibidas)} {recibidas} de {pedidas}; {(pedidas - recibidas == 1 ? "falta" : "faltan")} {pedidas - recibidas}.";
+            return estado == EstadoOrdenCompra.Borrador ? $"{(pedidas == 1 ? "Se pidió" : "Se pidieron")} {pedidas}." : $"Falta todo (0 de {pedidas}).";
         }
+
+        private static string Llegaron(int recibidas) => recibidas == 1 ? "Llegó" : "Llegaron";
 
         /// <summary>
         /// El aviso de la ficha cuando lo facturado no coincide con la orden ni con lo recibido (no bloquea nada). Sin el permiso de ver

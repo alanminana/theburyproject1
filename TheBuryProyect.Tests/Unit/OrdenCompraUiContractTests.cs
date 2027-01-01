@@ -230,11 +230,14 @@ public class OrdenCompraUiContractTests
     [InlineData(EstadoOrdenCompra.Confirmada, 0, 20, "Confirmada", "Falta todo (0 de 20).")]
     [InlineData(EstadoOrdenCompra.Enviada, 0, 20, "Enviada", "Falta todo (0 de 20).")]
     [InlineData(EstadoOrdenCompra.EnTransito, 10, 20, "Recibida en parte (10 de 20)", "Llegaron 10 de 20; faltan 10.")]
-    [InlineData(EstadoOrdenCompra.Confirmada, 1, 20, "Recibida en parte (1 de 20)", "Llegaron 1 de 20; faltan 19.")]
+    [InlineData(EstadoOrdenCompra.Confirmada, 1, 20, "Recibida en parte (1 de 20)", "Llegó 1 de 20; faltan 19.")]
+    [InlineData(EstadoOrdenCompra.EnTransito, 19, 20, "Recibida en parte (19 de 20)", "Llegaron 19 de 20; falta 1.")]
+    [InlineData(EstadoOrdenCompra.Cancelada, 1, 20, "Cancelada", "Llegó 1 de 20 antes de cancelarla; lo demás ya no se recibe.")]
     [InlineData(EstadoOrdenCompra.Recibida, 20, 20, "Recibida", "Llegó todo (20 de 20).")]
     [InlineData(EstadoOrdenCompra.Cancelada, 5, 20, "Cancelada", "Llegaron 5 de 20 antes de cancelarla; lo demás ya no se recibe.")]
     [InlineData(EstadoOrdenCompra.Cancelada, 0, 20, "Cancelada", "Se canceló sin recibir nada.")]
     [InlineData(EstadoOrdenCompra.Borrador, 0, 20, "Borrador", "Se pidieron 20.")]
+    [InlineData(EstadoOrdenCompra.Borrador, 0, 1, "Borrador", "Se pidió 1.")]
     public void LaRecepcionEnParteSeVeConSusNumeros(EstadoOrdenCompra estado, int recibidas, int pedidas, string textoEstado, string mercaderia)
     {
         // P-29: «En tránsito» con la mitad recibida no decía cuánto llegó. OC-15: lo que ya llegó nunca se lee «Todavía no se recibió».
