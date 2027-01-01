@@ -144,6 +144,11 @@
         return window.TheBury.escapeHtml(value);
     }
 
+    // Un nombre al final de la oración lleva su punto, salvo que ya termine en punto («S.R.L.», «S.A.»).
+    function conPunto(texto) {
+        return String(texto).endsWith('.') ? texto : texto + '.';
+    }
+
     function num(value) {
         return parseFloat(value || 0).toFixed(2);
     }
@@ -698,7 +703,7 @@
         if (proveedorPermiteProducto(fila.productoId, proveedor)) return '';
         return urlAsociar
             ? `«${fila.nombre}» no está asociado a ${proveedor.nombre}: tocá «Agregarlo a sus productos» en su línea o quitalo de la orden.`
-            : `«${fila.nombre}» no está asociado a ${proveedor.nombre}. Pedile a quien administra los proveedores que lo asocie, o quitalo de la orden.`;
+            : `«${fila.nombre}» no está asociado a ${conPunto(proveedor.nombre)} Pedile a quien administra los proveedores que lo asocie, o quitalo de la orden.`;
     }
 
     // Lee lo escrito en la línea: lo válido pasa a la línea (y a sus ocultos); lo que falta corregir deja el subtotal en «—».
@@ -758,7 +763,7 @@
                 aviso.dataset.clave = clave;
                 aviso.hidden = !noAsociada;
                 aviso.innerHTML = noAsociada
-                    ? `<p class="oc-linea__aviso-texto"><span class="material-symbols-outlined" aria-hidden="true">link_off</span>No está asociado a ${esc(proveedor.nombre)}.</p>`
+                    ? `<p class="oc-linea__aviso-texto"><span class="material-symbols-outlined" aria-hidden="true">link_off</span>No está asociado a ${esc(conPunto(proveedor.nombre))}</p>`
                         + (urlAsociar
                             ? `<button type="button" class="btn-erp-secondary btn-erp-sm" data-oc-asociar="${fila.productoId}" aria-label="Agregarlo a sus productos: ${esc(fila.nombre)}">Agregarlo a sus productos</button>`
                             : '<p class="oc-linea__aviso-ayuda">Pedile a quien administra los proveedores que lo asocie, o quitalo de la orden.</p>')
@@ -910,7 +915,7 @@
         const vuelta = desdeBuscador ? inpBuscar : filas.find(f => f.productoId === productoId)?.tr?.querySelector('[data-oc-asociar]');
 
         window.TheBury.confirmAction(
-            `«${producto.nombre}» va a quedar entre los productos de ${proveedor.nombre}. La orden sigue como está y todavía no se guarda.`,
+            `«${producto.nombre}» va a quedar entre los productos de ${conPunto(proveedor.nombre)} La orden sigue como está y todavía no se guarda.`,
             () => asociar(proveedor, productoId, producto.nombre, desdeBuscador),
             { title: 'Agregarlo a los productos del proveedor', confirmLabel: 'Agregarlo a sus productos', cancelLabel: 'Cancelar' });
         // Si se cancela, el foco vuelve a donde estaba (lo devuelve el diálogo; si no hay diálogo, acá).
@@ -941,7 +946,7 @@
         }
 
         if (!respuesta || !respuesta.ok || !cuerpo?.success) {
-            showFeedback(cuerpo?.error || `No se pudo agregar «${nombre}» a los productos de ${proveedor.nombre}. Revisá la conexión y probá de nuevo: la orden sigue como estaba.`, {
+            showFeedback(cuerpo?.error || `No se pudo agregar «${nombre}» a los productos de ${conPunto(proveedor.nombre)} Revisá la conexión y probá de nuevo: la orden sigue como estaba.`, {
                 variant: 'error',
                 title: 'No se agregó el producto'
             });
@@ -996,7 +1001,7 @@
         const noAsociadas = getProductosNoPermitidosPorProveedor();
         if (proveedor && noAsociadas.length) {
             const cuantos = noAsociadas.length === 1 ? '1 producto de la orden no está asociado' : `${noAsociadas.length} productos de la orden no están asociados`;
-            showFeedback(`${cuantos} a ${proveedor.nombre}. Las líneas siguen en la orden, marcadas: ${urlAsociar ? 'agregalos a sus productos desde cada línea' : 'pedí que los asocien'} o quitalos antes de guardar.`, {
+            showFeedback(`${cuantos} a ${conPunto(proveedor.nombre)} Las líneas siguen en la orden, marcadas: ${urlAsociar ? 'agregalos a sus productos desde cada línea' : 'pedí que los asocien'} o quitalos antes de guardar.`, {
                 variant: 'warning',
                 title: 'Revisá los productos marcados'
             });

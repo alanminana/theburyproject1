@@ -344,6 +344,8 @@ namespace TheBuryProject.Controllers
                 if (resultado is null)
                     return NotFound(new { success = false, error = "No se encontró el proveedor o el producto. Recargá la página y probá de nuevo." });
 
+                // El nombre va al final: con «S.R.L.» o «S.A.» no lleva otro punto.
+                var proveedor = resultado.Proveedor.EndsWith('.') ? resultado.Proveedor : resultado.Proveedor + ".";
                 return Json(new
                 {
                     success = true,
@@ -351,8 +353,8 @@ namespace TheBuryProject.Controllers
                     productoId,
                     yaEstaba = !resultado.Cambio,
                     mensaje = resultado.Cambio
-                        ? $"«{resultado.Producto}» ya está entre los productos de {resultado.Proveedor}."
-                        : $"«{resultado.Producto}» ya estaba entre los productos de {resultado.Proveedor}."
+                        ? $"«{resultado.Producto}» ya está entre los productos de {proveedor}"
+                        : $"«{resultado.Producto}» ya estaba entre los productos de {proveedor}"
                 });
             }
             catch (InvalidOperationException ex)

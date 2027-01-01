@@ -45,7 +45,7 @@ public class OrdenCompraFormularioHttpTests(CustomWebApplicationFactory factory)
         var delOtro = NuevoProducto("B");
         var inactivo = NuevoProducto("C", activo: false);
         var proveedor = new Proveedor { Cuit = $"3070{n:D7}", RazonSocial = $"Proveedor OF {n}" };
-        var otro = new Proveedor { Cuit = $"3071{n:D7}", RazonSocial = $"Otro proveedor OF {n}" };
+        var otro = new Proveedor { Cuit = $"3071{n:D7}", RazonSocial = $"Otro proveedor OF {n} S.R.L." };
         ctx.Productos.AddRange(producto, delOtro, inactivo);
         ctx.Proveedores.AddRange(proveedor, otro);
         await ctx.SaveChangesAsync();
@@ -121,7 +121,11 @@ public class OrdenCompraFormularioHttpTests(CustomWebApplicationFactory factory)
         var json = await JsonAsync(primera);
         Assert.True(json.GetProperty("success").GetBoolean());
         Assert.False(json.GetProperty("yaEstaba").GetBoolean());
-        Assert.Contains("ya está entre los productos de", json.GetProperty("mensaje").GetString());
+        var mensaje = json.GetProperty("mensaje").GetString()!;
+        Assert.Contains("ya está entre los productos de", mensaje);
+        // El nombre termina en punto (S.R.L.): la oración no lleva otro.
+        Assert.EndsWith("S.R.L.", mensaje);
+        Assert.DoesNotContain("..", mensaje);
 
         // Idempotente: un segundo envío (doble clic, reintento) no duplica ni falla.
         var segunda = await AsociarAsync(client, _otroProveedorId, _productoId);

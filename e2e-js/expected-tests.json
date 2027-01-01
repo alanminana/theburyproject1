@@ -50,7 +50,7 @@
   "mora-confirmaciones.spec.js": 12,
   "ordencompra-doble-envio.spec.js": 7,
   "ordencompra-recepcion-enteros.spec.js": 7,
-  "ordencompra-ui2.spec.js": 19,
+  "ordencompra-ui2.spec.js": 20,
   "pestanas-teclado.spec.js": 4,
   "planillas-menu.spec.js": 3,
   "producto-alta-control-serie.spec.js": 3,

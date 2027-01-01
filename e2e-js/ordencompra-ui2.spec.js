@@ -25,6 +25,7 @@ const PROVEEDORES = [
     { id: 10, nombre: 'Con catálogo', activo: true, productoIds: [1, 2], cuit: '30-71234567-1', contacto: 'Marta Gómez' },
     { id: 11, nombre: 'Sin catálogo', activo: true, productoIds: [], cuit: '20-11111111-2', contacto: 'Abel Ruiz' },
     { id: 12, nombre: 'Cerrado', activo: false, productoIds: [], cuit: '30-70000001-9', contacto: null },
+    { id: 13, nombre: 'Ferretería Sur S.R.L.', activo: true, productoIds: [1], cuit: '30-72222222-3', contacto: 'Luis Paz' },
 ];
 
 async function montarAlta(page) {
@@ -269,7 +270,7 @@ async function montarPantallaAlta(page, { reloj = false, asociarFalla = false, .
             const proveedor = PROVEEDORES.find((p) => String(p.id) === datos.get('proveedorId'));
             return route.fulfill(asociarFalla
                 ? { status: 500, json: { success: false, error: 'No se pudo agregar el producto a los del proveedor. Probá de nuevo en un momento.' } }
-                : { json: { success: true, yaEstaba: false, mensaje: `«${producto?.nombre}» ya está entre los productos de ${proveedor?.nombre}.` } });
+                : { json: { success: true, yaEstaba: false, mensaje: `«${producto?.nombre}» ya está entre los productos de ${proveedor?.nombre.endsWith('.') ? proveedor.nombre : `${proveedor?.nombre}.`}` } });
         }
         if (req.method() !== 'GET') {
             envios.push({ ruta: url.pathname, datos: req.postData() });
@@ -481,6 +482,21 @@ test('asociar en el lugar (S-07): con permiso, el producto se agrega a los del p
     await page.locator('#guardar').click();
     await expect.poll(() => envios.length).toBe(1);
     expect(errores).toEqual([]);
+});
+
+test('asociar en el lugar (S-07): un proveedor que termina en punto (S.R.L.) no lleva otro en los avisos', async ({ page }) => {
+    const { asociaciones } = await montarPantallaAlta(page, { asociar: true });
+    await agregar(page, 'Cable C', '2', '300');
+    await page.getByRole('button', { name: 'Elegir otro proveedor' }).click();
+    await buscarProveedor(page, 'luis', 'Ferretería Sur');
+    await expect(linea(page, 3)).toContainText('No está asociado a Ferretería Sur S.R.L.');
+    await expect(linea(page, 3)).not.toContainText('S.R.L..');
+
+    await linea(page, 3).getByRole('button', { name: 'Agregarlo a sus productos: Cable C' }).click();
+    await expect(page.locator('#confirmModalBody')).toHaveText('«Cable C» va a quedar entre los productos de Ferretería Sur S.R.L. La orden sigue como está y todavía no se guarda.');
+    await page.locator('#confirmModalAction').click();
+    await expect.poll(() => asociaciones.length).toBe(1);
+    await expect(page.locator('[data-feedback-title]')).toHaveText('Producto agregado al proveedor');
 });
 
 test('asociar en el lugar (S-07): si el servidor no puede, lo dice y la orden queda como estaba', async ({ page }) => {

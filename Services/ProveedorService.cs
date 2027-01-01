@@ -687,7 +687,7 @@ namespace TheBuryProject.Services
             if (proveedor is null || producto is null)
                 return null;
             if (!producto.Activo)
-                throw new InvalidOperationException($"«{producto.Nombre}» está inactivo: no se puede agregar a los productos de {proveedor.RazonSocial}.");
+                throw new InvalidOperationException($"«{producto.Nombre}» está inactivo: no se puede agregar a los productos de {(proveedor.RazonSocial.EndsWith('.') ? proveedor.RazonSocial : proveedor.RazonSocial + ".")}");
 
             var existente = await _context.ProveedorProductos.IgnoreQueryFilters()
                 .FirstOrDefaultAsync(pp => pp.ProveedorId == proveedorId && pp.ProductoId == productoId);

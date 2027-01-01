@@ -627,8 +627,16 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* Las cantidades son enteras y cortas: más lugar para el nombre del producto. */
 .oc-alta__lista [data-col="cantidad"] .oc-linea__campo {
-    inline-size: 6rem;
+    inline-size: 5rem;
+}
+
+/* En la tabla, el subtotal a la altura del texto de los campos de su línea. */
+.oc-alta__lista:not([data-erp-tarjetas]) td[data-col="total"] .erp-listado__total {
+    display: inline-block;
+    line-height: var(--erp-control-principal);
+    white-space: nowrap;
 }
 
 /* OC-11: la línea de un producto que no es del proveedor elegido queda, marcada, con lo que hay que hacer. */
