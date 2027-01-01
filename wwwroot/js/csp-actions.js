@@ -116,6 +116,13 @@
                 ? form.getAttribute('data-confirm-message') || '¿Estás seguro de que deseas continuar?'
                 : '');
         if (mensaje && form !== aprobado) {
+            // Con el resumen de errores (form[data-erp-errores]: erp-errores.js apaga la validación del navegador), un formulario
+            // con datos para revisar no pide confirmación: el envío sigue y el resumen los muestra todos juntos. Se confirma
+            // recién con los datos completos, como cuando valida el navegador.
+            if (form.hasAttribute('data-erp-errores') && form.noValidate && !(ev.submitter && ev.submitter.formNoValidate)) {
+                form.dispatchEvent(new CustomEvent('erp:validar'));
+                if (!form.checkValidity()) return;
+            }
             var enviador = ev.submitter || undefined;
             // requestSubmit (no submit()): conserva name/value y form* del botón y respeta la validación HTML.
             if (!confirmar(ev, form, mensaje, function () { form.requestSubmit(enviador); })) return;

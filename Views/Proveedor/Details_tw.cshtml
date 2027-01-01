@@ -301,4 +301,9 @@
     <script src="~/js/proveedor-module.js" asp-append-version="true"></script>
     <script src="~/js/proveedor-detalles.js" asp-append-version="true"></script>
     <script src="~/js/proveedor-editar-modal.js" asp-append-version="true"></script>
+    @if (puedeAnularCheques)
+    {
+        @* B-6: el motivo vacío se avisa en el resumen común antes de enviar, como en Cuentas por pagar. *@
+        <script src="~/js/erp-errores.js" asp-append-version="true"></script>
+    }
 }
