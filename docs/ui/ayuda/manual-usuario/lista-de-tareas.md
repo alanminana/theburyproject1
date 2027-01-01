@@ -5,7 +5,7 @@ una tarea, y se tacha cuando tiene **guía escrita**, **recorrido** «Mostrame c
 paso a 1366 y a 390) y **probada sin datos** (en un ERP recién instalado llega al final o avisa qué falta y ofrece cómo crearlo). Lo que
 quede en «Pendiente» también la deja abierta, salvo los problemas de uso informados aparte en [`usabilidad.md`](usabilidad.md).
 
-**Avance:** 270 de 304 tareas tachadas.
+**Avance:** 271 de 305 tareas tachadas.
 
 ## Para empezar (inicio)
 - [x] Moverse con el menú lateral y las pestañas de cada módulo (plegar el menú; botón de menú en el teléfono) — `menu-y-encabezado`
@@ -197,20 +197,21 @@ quede en «Pendiente» también la deja abierta, salvo los problemas de uso info
     - Falta pendiente: Correr el runner sin datos
 - [x] Eliminar un proveedor: «Más» › «Eliminar proveedor» (solo sin órdenes, cheques, saldo ni reclamos sin resolver) — `proveedores-eliminar`
 - [x] Anular los cheques del sistema anterior: ficha › «Cheques del sistema anterior» › motivo › «Anular los cheques» (B-6) — `proveedores-anular-cheques`
-- [x] Hacer una orden de compra: «Nueva orden» → «Elegir otro proveedor», «Agregar producto», «Descuento», «Ya se la mandé al proveedor» → «Guardar orden» — `orden-de-compra`
-- [x] Buscar una orden y ver su estado: «Buscar», Todas / Por enviar / Esperando mercadería / Recibidas / Canceladas, el número — `compras-seguir`
-- [x] Avanzar el estado de una orden: «Marcar como enviada» en la fila; en la ficha, «Marcar como confirmada» o «Marcar en tránsito» — `compras-avanzar-estado`
+- [x] Hacer una orden de compra: «Nueva orden» → «Proveedor» (buscador), «Buscar producto», «Agregar producto», cantidad y precio en la fila, «Descuento» y «Observaciones» plegados, «Ya se la mandé al proveedor» → «Guardar orden» — `orden-de-compra`
+- [x] Buscar una orden y ver su estado: «Buscar», Todas / Por enviar / Esperando mercadería / Para facturar / Recibidas / Canceladas, el número; en la ficha, el recorrido Pedida · Mercadería · Factura · Pago — `compras-seguir`
+- [x] Mandar una orden al proveedor: «Por enviar» › «Mandar al proveedor» en la fila; en la ficha, «Más» › «Marcar como confirmada» o «Marcar en tránsito» — `compras-avanzar-estado`
 - [x] Editar una orden: «Más» › «Editar» (Borrador o Enviada) → «Guardar cambios» — `compras-editar`
 - [x] Recibir la mercadería: «Recibir mercadería» → lo que llegó → «Confirmar recepción» — `recibir-mercaderia`
-- [x] Cancelar una orden: «Más» › «Cancelar orden» — `compras-cancelar`
+- [x] Cargar la factura de una orden recibida: «Para facturar» › «Cargar factura» en la fila, o «Cargar la factura» en la ficha o en el aviso «¿Ya tenés la factura? Cargala» → «Usar los importes de la orden» → «Registrar comprobante» (vuelve a la orden) — `compras-cargar-factura`
+- [x] Cancelar una orden: «Más» › «Cancelar la orden» en la fila; en la ficha, «Cancelar la orden» a la vista — `compras-cancelar`
 - [x] Eliminar una orden en borrador: «Más» › «Eliminar» → «Eliminar la orden» — `compras-eliminar`
 
 ### Cuentas por pagar y Tesorería
-- [x] Registrar un comprobante del proveedor: ficha › «Más» › «Nuevo comprobante» → Factura / Nota de débito / Nota de crédito, «Neto», «IVA» → «Registrar comprobante» — `proveedores-registrar-comprobante`
+- [x] Registrar un comprobante del proveedor: ficha › «Más» › «Nuevo comprobante» (o «Nuevo comprobante» en Cuentas por pagar, con el buscador de proveedor) → Factura / Nota de débito / Nota de crédito, número, fecha, «Contado», «A 30 días» o «A 60 días», «Neto», «IVA» → «Registrar comprobante» — `proveedores-registrar-comprobante`
 - [x] Pagarle a un proveedor: «Pagar» (fila) → importe, medio, «Origen de los fondos» → «Registrar pago» — `proveedores-registrar-pago`
 - [x] Registrar un anticipo: ficha › «Más» › «Registrar anticipo» → monto, medio y origen → «Registrar anticipo» — `proveedores-registrar-anticipo`
 - [x] Aplicar un anticipo a facturas: cuenta corriente › el anticipo → «Aplicar a facturas» → «Aplicar anticipo» — `proveedores-aplicar-anticipo`
-- [x] Aplicar una nota de crédito a facturas: el número de la nota → «Aplicar a facturas» → «Aplicar nota de crédito» — `proveedores-aplicar-nota-credito`
+- [x] Aplicar una nota de crédito a facturas: el número de la nota → «Usar en facturas» → «Aplicar nota de crédito» (una nota nueva con facturas con saldo llega ahí sola) — `proveedores-aplicar-nota-credito`
 - [x] Anular un comprobante: el número → «Anular comprobante» → «Motivo de la anulación» → «Confirmar anulación» — `proveedores-anular-comprobante`
 - [x] Anular un pago: cuenta corriente › el pago → «Anular pago» → motivo → «Confirmar anulación» — `proveedores-anular-pago`
 - [x] Anular un anticipo: cuenta corriente › el anticipo → «Anular anticipo» → motivo → «Confirmar anulación» — `proveedores-anular-anticipo`
