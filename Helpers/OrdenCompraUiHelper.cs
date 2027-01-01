@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.WebUtilities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.ViewModels;
 
 namespace TheBuryProject.Helpers;
 
@@ -46,15 +47,16 @@ public static class OrdenCompraUiHelper
             : EstadoNombre(estado);
 
     /// <summary>
-    /// «Fecha de recepción» de una orden que todavía no la tiene: el servidor la pone solo cuando llegó todo
-    /// (OrdenCompraService.RecepcionarAsync), así que una parte recibida no es «todavía no se recibió».
+    /// Lo que vale lo que ya llegó, al precio de la orden y con su descuento prorrateado (el mismo factor que
+    /// OrdenCompraService.CalcularTotalesAsync). Solo se usa para comparar con la factura (RecorridoOrdenCompra.AvisoComparacion): no cambia
+    /// ningún importe guardado.
     /// </summary>
-    public static string SinFechaDeRecepcion(EstadoOrdenCompra estado, int recibidas, int pedidas) => estado switch
+    public static decimal ImporteRecibido(IEnumerable<ViewModels.OrdenCompraDetalleViewModel> detalles, decimal subtotal, decimal total)
     {
-        EstadoOrdenCompra.Cancelada => recibidas > 0 ? "Se canceló sin recibir todo" : "No se recibió",
-        _ when RecibidaEnParte(estado, recibidas, pedidas) => "Falta recibir el resto",
-        _ => "Todavía no se recibió"
-    };
+        var factor = subtotal > 0 ? total / subtotal : 0m;
+        var recibido = detalles.Sum(d => Math.Min(d.CantidadRecibida, d.Cantidad) * d.PrecioUnitario);
+        return Math.Round(recibido * factor, 2, MidpointRounding.AwayFromZero);
+    }
 
     /// <summary>Primer día que acepta la fecha de emisión de una orden (OrdenCompraViewModel.Validate).</summary>
     public static readonly DateTime FechaEmisionMinima = new(2000, 1, 1);
@@ -140,21 +142,37 @@ public enum AccionOrdenCompra
     RegistrarFactura,
     Editar,
     Cancelar,
-    Eliminar
+    Eliminar,
+    /// <summary>Pagar el saldo de su factura (Cuentas por pagar, Pagar).</summary>
+    Pagar
 }
 
 /// <summary>
 /// Permisos del usuario sobre las órdenes de compra, ya resueltos. Cada uno es todo lo que pide el servidor para esa acción: el permiso
 /// del controlador más el de la acción (<c>PermisoRequerido</c> se exige en los dos). Registrar la factura abre Cuentas por pagar, que
-/// pide <c>cuentasporpagar.view</c> además de <c>createinvoice</c>.
+/// pide <c>cuentasporpagar.view</c> además de <c>createinvoice</c>; pagar, además de <c>pay</c>. <see cref="VerFacturas"/>: la ficha y
+/// el listado muestran lo que la orden tiene en Cuentas por pagar (S-05); sin él, «Lo carga Administración».
 /// </summary>
-public sealed record PermisosOrdenCompraUi(bool Actualizar, bool Recepcionar, bool Cancelar, bool RegistrarFactura)
+public sealed record PermisosOrdenCompraUi(bool Actualizar, bool Recepcionar, bool Cancelar, bool RegistrarFactura,
+    bool VerFacturas = false, bool Pagar = false, bool VerCosto = false)
 {
     public static PermisosOrdenCompraUi De(ClaimsPrincipal user) => new(
         Actualizar: user.TienePermiso("ordenescompra", "update"),
         Recepcionar: user.TienePermiso("ordenescompra", "receive"),
         Cancelar: user.TienePermiso("ordenescompra", "cancel"),
-        RegistrarFactura: user.TienePermiso("cuentasporpagar", "view") && user.TienePermiso("cuentasporpagar", "createinvoice"));
+        RegistrarFactura: user.TienePermiso("cuentasporpagar", "view") && user.TienePermiso("cuentasporpagar", "createinvoice"),
+        VerFacturas: user.TienePermiso("cuentasporpagar", "view"),
+        Pagar: user.TienePermiso("cuentasporpagar", "view") && user.TienePermiso("cuentasporpagar", "pay"),
+        VerCosto: PuedeVerCosto(user));
+
+    /// <summary>
+    /// A-4 de Proveedores (aprobada), excepción acotada a D7 y a la regla del 20/12 («el costo de compra se ve solo con
+    /// productos.update», Catálogo A-3): en las órdenes de compra, el costo (el precio de compra de cada línea, los subtotales y los
+    /// importes de la orden) se ve con <c>productos.update</c> O con <c>ordenescompra.create</c>, porque quien arma la orden necesita esa
+    /// referencia para pedir. Quien solo ve órdenes no lo ve, y el servidor no lo manda: la ficha (y su impresión) no lo dibuja.
+    /// </summary>
+    public static bool PuedeVerCosto(ClaimsPrincipal user) =>
+        user.TienePermiso("productos", "update") || user.TienePermiso("ordenescompra", "create");
 }
 
 /// <summary>
@@ -164,27 +182,44 @@ public sealed record PermisosOrdenCompraUi(bool Actualizar, bool Recepcionar, bo
 /// </summary>
 public sealed class OrdenCompraAccionesUi
 {
-    // La primera disponible es la principal: lo que hace avanzar la orden. Registrar la factura queda primera cuando ya no hay
-    // nada que mover (recibida).
+    // Una acción principal por paso (S-06): mandarla, recibirla, y después su factura y su pago. Sin permiso de recibir, el avance del
+    // circuito queda como principal (Q-42); «Marcar como confirmada» y «Marcar en tránsito», si no, van en «Más».
     private static readonly AccionOrdenCompra[] Prioridad =
     [
-        AccionOrdenCompra.MarcarEnviada, AccionOrdenCompra.MarcarConfirmada, AccionOrdenCompra.Recibir,
-        AccionOrdenCompra.MarcarEnTransito, AccionOrdenCompra.RegistrarFactura
+        AccionOrdenCompra.MarcarEnviada, AccionOrdenCompra.Recibir, AccionOrdenCompra.MarcarConfirmada,
+        AccionOrdenCompra.MarcarEnTransito
     ];
 
     private readonly HashSet<AccionOrdenCompra> _acciones;
+    private readonly bool _conFacturacion;
 
-    private OrdenCompraAccionesUi(HashSet<AccionOrdenCompra> acciones)
+    private OrdenCompraAccionesUi(HashSet<AccionOrdenCompra> acciones, FacturacionOrdenCompra? facturacion)
     {
         _acciones = acciones;
-        Principal = Prioridad.Where(acciones.Contains).Select(a => (AccionOrdenCompra?)a).FirstOrDefault();
+        _conFacturacion = facturacion is not null;
+        Principal = Prioridad.Where(acciones.Contains).Select(a => (AccionOrdenCompra?)a).FirstOrDefault()
+            ?? DeLaFactura(acciones, facturacion);
     }
 
-    /// <summary>La acción que hace avanzar la orden; null si no queda ninguna para este usuario.</summary>
+    // Cuando no queda nada que mover: cargar la factura si no tiene ninguna; pagar si se debe algo; pagada, ninguna. Sin saber qué tiene
+    // en Cuentas por pagar (facturacion null), como antes: cargar la factura.
+    private static AccionOrdenCompra? DeLaFactura(HashSet<AccionOrdenCompra> acciones, FacturacionOrdenCompra? facturacion)
+    {
+        if (facturacion is null)
+            return acciones.Contains(AccionOrdenCompra.RegistrarFactura) ? AccionOrdenCompra.RegistrarFactura : null;
+        if (!facturacion.TieneComprobante)
+            return acciones.Contains(AccionOrdenCompra.RegistrarFactura) ? AccionOrdenCompra.RegistrarFactura : null;
+        return acciones.Contains(AccionOrdenCompra.Pagar) ? AccionOrdenCompra.Pagar : null;
+    }
+
+    /// <summary>La acción del paso en que está la orden; null si no queda ninguna para este usuario (o ya está pagada).</summary>
     public AccionOrdenCompra? Principal { get; }
 
-    /// <summary>La de la fila del listado: la factura se registra desde la ficha, donde se ve qué se recibió.</summary>
-    public AccionOrdenCompra? PrincipalEnListado => Principal == AccionOrdenCompra.RegistrarFactura ? null : Principal;
+    /// <summary>
+    /// La de la fila del listado: la misma que la de la ficha. Sin saber si la orden ya tiene factura (no se leyó Cuentas por pagar), la
+    /// fila no ofrece cargarla como principal: queda en «Más».
+    /// </summary>
+    public AccionOrdenCompra? PrincipalEnListado => Principal == AccionOrdenCompra.RegistrarFactura && !_conFacturacion ? null : Principal;
 
     public bool Ofrece(AccionOrdenCompra accion) => _acciones.Contains(accion);
 
@@ -208,7 +243,9 @@ public sealed class OrdenCompraAccionesUi
             }
             : null;
 
-    public static OrdenCompraAccionesUi Para(EstadoOrdenCompra estado, PermisosOrdenCompraUi permisos)
+    /// <param name="facturacion">Lo que la orden tiene en Cuentas por pagar; null si no se leyó (quien no lo ve, o el controlador, que solo
+    /// pregunta por los cambios de estado).</param>
+    public static OrdenCompraAccionesUi Para(EstadoOrdenCompra estado, PermisosOrdenCompraUi permisos, FacturacionOrdenCompra? facturacion = null)
     {
         var siguientes = OrdenCompraTransiciones.Siguientes(estado);
         var acciones = new HashSet<AccionOrdenCompra>();
@@ -233,8 +270,10 @@ public sealed class OrdenCompraAccionesUi
             permisos.Actualizar && permisos.Cancelar && siguientes.Contains(EstadoOrdenCompra.Cancelada));
         // D6: eliminar solo se ofrece en Borrador; en los demás estados, para dejar constancia, se cancela. El servidor no cambia.
         Agregar(acciones, AccionOrdenCompra.Eliminar, permisos.Cancelar && estado == EstadoOrdenCompra.Borrador);
+        // Pagar: el saldo de la factura de la orden (Cuentas por pagar lo registra y lo imputa).
+        Agregar(acciones, AccionOrdenCompra.Pagar, permisos.Pagar && facturacion?.APagar is not null);
 
-        return new OrdenCompraAccionesUi(acciones);
+        return new OrdenCompraAccionesUi(acciones, facturacion);
     }
 
     /// <summary>
@@ -259,14 +298,22 @@ public sealed class OrdenCompraAccionesUi
 
     public static string Texto(AccionOrdenCompra accion) => accion switch
     {
-        AccionOrdenCompra.MarcarEnviada => "Marcar como enviada",
+        AccionOrdenCompra.MarcarEnviada => "Mandar al proveedor",
         AccionOrdenCompra.MarcarConfirmada => "Marcar como confirmada",
         AccionOrdenCompra.MarcarEnTransito => "Marcar en tránsito",
         AccionOrdenCompra.Recibir => "Recibir mercadería",
-        AccionOrdenCompra.RegistrarFactura => "Registrar factura",
+        AccionOrdenCompra.RegistrarFactura => "Cargar la factura",
         AccionOrdenCompra.Editar => "Editar",
-        AccionOrdenCompra.Cancelar => "Cancelar orden",
+        AccionOrdenCompra.Cancelar => "Cancelar la orden",
+        AccionOrdenCompra.Pagar => "Pagar",
         _ => "Eliminar"
+    };
+
+    /// <summary>El texto en la fila del listado, donde el lugar es poco: «Cargar factura».</summary>
+    public static string TextoEnFila(AccionOrdenCompra accion) => accion switch
+    {
+        AccionOrdenCompra.RegistrarFactura => "Cargar factura",
+        _ => Texto(accion)
     };
 
     private static void Agregar(HashSet<AccionOrdenCompra> acciones, AccionOrdenCompra accion, bool condicion)

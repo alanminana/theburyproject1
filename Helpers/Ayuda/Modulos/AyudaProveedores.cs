@@ -163,7 +163,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("compras-buscar"), "Buscá la orden",
                         "Si hay muchas, buscá la orden por número o por proveedor.", AccionPaso.Completar),
                     new(Ancla("compras-recibir"), "Recibir mercadería",
-                        "Tocá «Recibir mercadería» en la orden que llegó. Lo tienen las órdenes confirmadas o en tránsito.", AccionPaso.Tocar),
+                        "Tocá «Recibir mercadería» en la orden que llegó. Lo tienen las órdenes enviadas, confirmadas o en tránsito.", AccionPaso.Tocar),
                     // Desde la fila, la ficha abre la recepción sola (#recibir) y el botón se oculta: el paso se saltea.
                     new("#btn-recibir", "Abrí la recepción", "Tocá «Recibir mercadería» para cargar lo que llegó.",
                         AccionPaso.Tocar, Opcional: true, Pantalla: OrdenCompraDetails),
@@ -180,7 +180,19 @@ namespace TheBuryProject.Helpers.Ayuda
                         Pantalla: OrdenCompraDetails)
                 ],
                 PermisosTarea: [ComprasRecibir],
-                Requisito: new("una orden de compra Confirmada o En tránsito", "compras-avanzar-estado")),
+                Requisito: new("una orden de compra Enviada, Confirmada o En tránsito", "compras-avanzar-estado")),
+            // S-06: la factura de una orden que ya llegó, desde el filtro «Para facturar» del listado. Termina en el botón: el comprobante lo
+            // explica el recorrido de Cuentas por pagar.
+            new("compras-cargar-factura", "Cargar la factura de una orden recibida", Introduccion, OrdenCompraIndex, [ComprasVer],
+                [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila],
+                [
+                    new(Ancla("compras-para-facturar"), "Para facturar",
+                        "Tocá «Para facturar»: son las órdenes que ya llegaron y todavía no tienen factura.", AccionPaso.Tocar, Navega: true),
+                    new(Ancla("compras-cargar-factura-fila"), "Cargar factura",
+                        "Tocá «Cargar factura» en la orden: se abre el comprobante con el proveedor y la orden ya elegidos. También está en la ficha de la orden, como «Cargar la factura». El recorrido termina acá.")
+                ],
+                PermisosTarea: [CuentasVer, CuentasComprobantes],
+                Requisito: new("una orden de compra recibida sin factura", "recibir-mercaderia")),
             new("proveedores-registrar-pago", "Registrar un pago a un proveedor", Introduccion, CuentasIndex, [CuentasVer],
                 [VistaCuentas, VistaCuentasResultados, "Views/CuentaPorPagar/Pagar_tw.cshtml"],
                 [
@@ -289,7 +301,7 @@ namespace TheBuryProject.Helpers.Ayuda
 
             // Órdenes de compra: el número abre la ficha; el cambio de estado está en la fila y lo demás en «Más».
             new("compras-seguir", "Buscar una orden y ver su estado", Introduccion, OrdenCompraIndex, [ComprasVer],
-                [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila, "Views/OrdenCompra/Details_tw.cshtml"],
+                [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila, "Views/OrdenCompra/Details_tw.cshtml", "Views/OrdenCompra/_OcFichaRecorrido.cshtml"],
                 [
                     new(Ancla("compras-buscar"), "Buscá la orden", "Escribí el número de la orden o el nombre del proveedor.", AccionPaso.Completar),
                     new(Ancla("compras-esperando"), "Por estado",
@@ -297,16 +309,19 @@ namespace TheBuryProject.Helpers.Ayuda
                         AccionPaso.Tocar, Navega: true),
                     new(Ancla("compras-numero"), "Abrí la orden", "Tocá el número de la orden.", AccionPaso.Tocar),
                     new(Ancla("compras-estado"), "Su estado",
-                        "Al lado del número está el estado y, si ya pasó la fecha, «Entrega vencida». Abajo, los productos y cuánto llegó de cada uno. El recorrido termina acá.",
+                        "Al lado del número está el estado y, si ya pasó la fecha, «Entrega vencida».",
+                        Pantalla: OrdenCompraDetails),
+                    new(Ancla("compras-recorrido"), "El recorrido",
+                        "Los cuatro pasos de la compra: Pedida, Mercadería, Factura y Pago. Cada uno dice si está hecho, si es el de ahora o si falta. El recorrido termina acá.",
                         Pantalla: OrdenCompraDetails)
                 ],
                 Requisito: new("una orden de compra Enviada, Confirmada o En tránsito", "orden-de-compra")),
-            new("compras-avanzar-estado", "Marcar una orden como enviada", Introduccion, OrdenCompraIndex, [ComprasVer],
+            new("compras-avanzar-estado", "Mandar una orden al proveedor", Introduccion, OrdenCompraIndex, [ComprasVer],
                 [VistaOrdenes, VistaOrdenesResultados, VistaOrdenFila],
                 [
                     new(Ancla("compras-por-enviar"), "Por enviar", "Tocá «Por enviar»: son las órdenes en borrador.", AccionPaso.Tocar, Navega: true),
                     new(Ancla("compras-avanzar"), "El paso siguiente",
-                        "Tocá el botón de la fila: «Marcar como enviada» cuando se la mandaste, y en la ficha, «Marcar como confirmada» o «Marcar en tránsito» después. Te pide confirmar. El recorrido termina acá: lo confirmás vos.")
+                        "Tocá «Mandar al proveedor» en la fila cuando se la mandaste. Te pide confirmar. Si después el proveedor te avisa, «Marcar como confirmada» y «Marcar en tránsito» están en «Más». El recorrido termina acá: lo confirmás vos.")
                 ],
                 PermisosTarea: [ComprasEditar],
                 Requisito: new("una orden de compra en Borrador", "orden-de-compra")),
@@ -330,8 +345,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 [
                     new(Ancla("compras-buscar"), "Buscá la orden", "Escribí el número de la orden o el nombre del proveedor.", AccionPaso.Completar),
                     new(Ancla("compras-mas"), "Más", "Tocá «Más» en la fila de la orden.", AccionPaso.Tocar),
-                    new(Ancla("compras-cancelar"), "Cancelar orden",
-                        "Tocá «Cancelar orden» y confirmá. La orden queda cancelada, como constancia, y no se deshace. El recorrido termina acá: lo confirmás vos.")
+                    new(Ancla("compras-cancelar"), "Cancelar la orden",
+                        "Tocá «Cancelar la orden» y confirmá. La orden queda cancelada, como constancia, y no se deshace; lo que ya llegó queda en el stock. En la ficha de la orden, el botón está a la vista. El recorrido termina acá: lo confirmás vos.")
                 ],
                 PermisosTarea: [ComprasCancelar],
                 Requisito: new("una orden de compra que todavía no se recibió ni se canceló", "orden-de-compra")),
@@ -624,7 +639,8 @@ namespace TheBuryProject.Helpers.Ayuda
                 "~/Views/Ayuda/Guias/Compras/_RecibirMercaderia.cshtml",
                 "recibir-mercaderia",
                 [],
-                ["Services/OrdenCompraService.cs (RecepcionarAsync)", "Views/OrdenCompra/Details_tw.cshtml", "wwwroot/js/ordencompra-details.js"]),
+                ["Services/OrdenCompraService.cs (RecepcionarAsync)", "Views/OrdenCompra/Details_tw.cshtml", "wwwroot/js/ordencompra-details.js"],
+                OtrosRecorridos: ["compras-cargar-factura"]),
             new("proveedores-registrar-comprobante", Clave, "Registrar la factura o un comprobante del proveedor",
                 "Cargar la factura, la nota de débito o la nota de crédito tal como te la dio el proveedor, para llevar lo que le debés.",
                 ["factura", "comprobante", "nota de debito", "nota de credito", "neto", "iva", "vencimiento", "registrar factura", "cargar factura",

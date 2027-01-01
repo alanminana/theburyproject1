@@ -23,6 +23,9 @@ namespace TheBuryProject.Services
         /// <summary>El mensaje de siempre cuando el guardado choca con la versión que tenía el formulario.</summary>
         private const string OrdenModificadaPorOtro = "La orden fue modificada por otro usuario. Recargá la página y volvé a intentar.";
 
+        /// <summary>Por qué una orden no se recibe: el mismo texto en el servicio y en el GET de compatibilidad de Recepcionar.</summary>
+        public const string NoSeRecibe = "Solo se reciben órdenes enviadas, confirmadas o en tránsito.";
+
         public OrdenCompraService(
             AppDbContext context,
             ILogger<OrdenCompraService> logger,
@@ -466,7 +469,8 @@ namespace TheBuryProject.Services
                 PorEnviar: Contar(EstadoOrdenCompra.Borrador),
                 Esperando: Contar(EsperandoMercaderia),
                 Recibidas: Contar(EstadoOrdenCompra.Recibida),
-                Canceladas: Contar(EstadoOrdenCompra.Cancelada));
+                Canceladas: Contar(EstadoOrdenCompra.Cancelada),
+                ParaFacturar: await ParaFacturar(query).CountAsync());
 
             query = filtro.Vista switch
             {
@@ -474,6 +478,7 @@ namespace TheBuryProject.Services
                 VistaOrdenesCompra.Esperando => query.Where(o => EsperandoMercaderia.Contains(o.Estado)),
                 VistaOrdenesCompra.Recibidas => query.Where(o => o.Estado == EstadoOrdenCompra.Recibida),
                 VistaOrdenesCompra.Canceladas => query.Where(o => o.Estado == EstadoOrdenCompra.Cancelada),
+                VistaOrdenesCompra.ParaFacturar => ParaFacturar(query),
                 _ => query
             };
 
@@ -513,6 +518,19 @@ namespace TheBuryProject.Services
         /// <summary>Esperan la mercadería: el filtro rápido «Esperando mercadería» y la entrega vencida.</summary>
         private static readonly EstadoOrdenCompra[] EsperandoMercaderia =
             [EstadoOrdenCompra.Enviada, EstadoOrdenCompra.Confirmada, EstadoOrdenCompra.EnTransito];
+
+        /// <summary>
+        /// «Para facturar» (OC-01, OC-05): ya llegó mercadería, toda (Recibida) o una parte (espera el resto con unidades recibidas), y la
+        /// orden no tiene ningún comprobante vigente en Cuentas por pagar. Las canceladas no: no se les carga la factura desde la orden.
+        /// </summary>
+        private IQueryable<OrdenCompra> ParaFacturar(IQueryable<OrdenCompra> query)
+        {
+            var comprobantes = ComprobantesVigentes();
+            return query.Where(o =>
+                (o.Estado == EstadoOrdenCompra.Recibida
+                 || (EsperandoMercaderia.Contains(o.Estado) && o.Detalles.Any(d => !d.IsDeleted && d.CantidadRecibida > 0)))
+                && !comprobantes.Any(c => c.OrdenCompraId == o.Id));
+        }
 
         public async Task<IEnumerable<OrdenCompra>> GetByProveedorIdAsync(int proveedorId)
         {
@@ -637,10 +655,10 @@ namespace TheBuryProject.Services
 
             _context.Entry(orden).Property(o => o.RowVersion).OriginalValue = rowVersion;
 
-            if (orden.Estado != EstadoOrdenCompra.Confirmada &&
-                orden.Estado != EstadoOrdenCompra.EnTransito)
+            // A-2: se recibe desde Enviada, Confirmada o En tránsito, el mismo circuito que ofrece la pantalla (OrdenCompraTransiciones).
+            if (!OrdenCompraTransiciones.EsValida(orden.Estado, EstadoOrdenCompra.Recibida))
             {
-                throw new InvalidOperationException("Solo se pueden recepcionar órdenes confirmadas o en tránsito");
+                throw new InvalidOperationException(NoSeRecibe);
             }
 
             var usuario = _currentUserService.GetUsername();
@@ -720,8 +738,9 @@ namespace TheBuryProject.Services
                 orden.Estado = EstadoOrdenCompra.Recibida;
                 orden.FechaRecepcion = DateTime.UtcNow;
             }
-            else if (orden.Estado == EstadoOrdenCompra.Confirmada)
+            else if (orden.Estado is EstadoOrdenCompra.Enviada or EstadoOrdenCompra.Confirmada)
             {
+                // Llegó una parte: la orden espera el resto En tránsito, venga de Enviada (A-2) o de Confirmada.
                 orden.Estado = EstadoOrdenCompra.EnTransito;
             }
 
@@ -736,6 +755,22 @@ namespace TheBuryProject.Services
             await transaction.CommitAsync();
             return orden;
         }
+
+        public async Task<IReadOnlyList<ComprobanteDeOrdenCompra>> ObtenerComprobantesAsync(IReadOnlyCollection<int> ordenIds)
+        {
+            if (ordenIds.Count == 0) return [];
+            var ids = ordenIds.Distinct().ToList();
+            return await ComprobantesVigentes()
+                .Where(c => c.OrdenCompraId != null && ids.Contains(c.OrdenCompraId.Value))
+                .OrderBy(c => c.FechaEmision).ThenBy(c => c.Id)
+                .Select(c => new ComprobanteDeOrdenCompra(c.Id, c.OrdenCompraId!.Value, c.ProveedorId, c.Tipo, c.NumeroComprobante,
+                    c.FechaEmision, c.ImporteTotal, c.SaldoPendiente, c.Estado))
+                .ToListAsync();
+        }
+
+        /// <summary>Los comprobantes que cuentan para una orden: ni anulados ni borrados (el mismo criterio del filtro «Para facturar»).</summary>
+        private IQueryable<ComprobanteProveedor> ComprobantesVigentes() => _context.ComprobantesProveedor.AsNoTracking()
+            .Where(c => !c.IsDeleted && c.Estado != EstadoComprobanteProveedor.Anulado);
 
         #endregion
 

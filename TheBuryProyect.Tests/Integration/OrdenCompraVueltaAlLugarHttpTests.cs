@@ -296,6 +296,9 @@ public class OrdenCompraVueltaAlLugarHttpTests : IClassFixture<CustomWebApplicat
         var filtrado = await HtmlAsync(client, $"/OrdenCompra?ProveedorId={s.ProveedorId}");
         Assert.DoesNotContain("data-proveedor-contexto", filtrado);
         Assert.Contains("id=\"oc-filtro-proveedor\"", filtrado);
+        // OC-04: el buscador de proveedor, con el nombre del elegido ya escrito.
+        Assert.Contains("id=\"oc-filtro-proveedor-buscar\"", filtrado);
+        Assert.Contains($"value=\"{s.Proveedor}\"", filtrado);
         Assert.Contains(s.Numero, filtrado);
 
         // La pestaña «Órdenes de compra» de la ficha: el proveedor es el contexto y la vuelta de cada fila lo conserva.

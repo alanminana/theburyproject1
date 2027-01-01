@@ -2,11 +2,14 @@
 @* Una orden del listado: la misma fila es tarjeta en el teléfono (erp-listado.css). Una sola acción con texto, la que decide el
    servidor para su estado y el usuario (OrdenCompraAccionesUi); lo demás va en «Más». Lo que no se puede usar no se dibuja.
    S-11: cada enlace y cada formulario de la fila llevan la dirección del listado (ViewData["Aqui"]: la búsqueda, los filtros y la
-   página, o la pestaña de la ficha del proveedor) para volver al mismo lugar. *@
+   página, o la pestaña de la ficha del proveedor) para volver al mismo lugar. «Cargar factura» y «Pagar» abren Cuentas por pagar y
+   vuelven a la ficha de la orden (S-05). *@
 @{
     var permisos = (PermisosOrdenCompraUi)ViewData["Permisos"]!;
     var hoy = (DateTime)ViewData["Hoy"]!;
-    var acciones = OrdenCompraAccionesUi.Para(Model.Estado, permisos);
+    // Lo que la orden tiene en Cuentas por pagar; sin la lectura (quien no ve Cuentas por pagar), null.
+    var facturacion = (ViewData["Facturacion"] as IReadOnlyDictionary<int, FacturacionOrdenCompra>)?.GetValueOrDefault(Model.Id);
+    var acciones = OrdenCompraAccionesUi.Para(Model.Estado, permisos, facturacion);
     var principal = acciones.PrincipalEnListado;
     var aqui = ViewData["Aqui"] as string ?? Context.Request.DireccionActual();
     var detalle = Url.Action("Details", "OrdenCompra", new { id = Model.Id, returnUrl = aqui });
@@ -15,10 +18,14 @@
     var vencida = OrdenCompraUiHelper.EntregaVencida(Model.Estado, Model.FechaEntregaEstimada, hoy);
     var muestraRecibido = Model.TotalRecibido > 0
         || Model.Estado is EstadoOrdenCompra.Confirmada or EstadoOrdenCompra.EnTransito or EstadoOrdenCompra.Recibida;
-    var enTransitoEnMas = acciones.EsSecundaria(AccionOrdenCompra.MarcarEnTransito);
-    var facturaEnMas = acciones.Ofrece(AccionOrdenCompra.RegistrarFactura);
+    // «Marcar como confirmada» y «Marcar en tránsito» van en «Más» cuando no son la principal (Q-42).
+    var avancesEnMas = new[] { AccionOrdenCompra.MarcarConfirmada, AccionOrdenCompra.MarcarEnTransito }
+        .Where(a => acciones.Ofrece(a) && principal != a).ToList();
+    var facturaEnMas = acciones.Ofrece(AccionOrdenCompra.RegistrarFactura) && principal != AccionOrdenCompra.RegistrarFactura;
+    var pagarEnMas = acciones.Ofrece(AccionOrdenCompra.Pagar) && principal != AccionOrdenCompra.Pagar;
+    var aPagar = facturacion?.APagar;
     var salidas = acciones.Ofrece(AccionOrdenCompra.Cancelar) || acciones.Ofrece(AccionOrdenCompra.Eliminar);
-    var otras = principal != null || acciones.Ofrece(AccionOrdenCompra.Editar) || enTransitoEnMas || facturaEnMas;
+    var otras = principal != null || acciones.Ofrece(AccionOrdenCompra.Editar) || avancesEnMas.Count > 0 || facturaEnMas || pagarEnMas;
     // P-32: con «Cancelar orden» y «Eliminar» juntos (un borrador), cada uno dice en qué se diferencia.
     var notaCancelar = acciones.Diferencia(AccionOrdenCompra.Cancelar);
     var notaEliminar = acciones.Diferencia(AccionOrdenCompra.Eliminar);
@@ -75,6 +82,14 @@
             case AccionOrdenCompra.Recibir:
                 <a data-ayuda-ancla="compras-recibir" class="btn-erp-secondary btn-erp-sm" href="@(detalle)#recibir" aria-label="Recibir mercadería de la orden @Model.Numero">Recibir mercadería</a>
                 break;
+            case AccionOrdenCompra.RegistrarFactura:
+                <a data-ayuda-ancla="compras-cargar-factura-fila" class="btn-erp-secondary btn-erp-sm" asp-controller="CuentaPorPagar" asp-action="Crear"
+                   asp-route-ordenCompraId="@Model.Id" asp-route-returnUrl="@detalle" aria-label="Cargar factura de la orden @Model.Numero">Cargar factura</a>
+                break;
+            case AccionOrdenCompra.Pagar when aPagar is not null:
+                <a class="btn-erp-secondary btn-erp-sm" asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@aPagar.ProveedorId"
+                   asp-route-comprobanteId="@aPagar.Id" asp-route-returnUrl="@detalle" aria-label="Pagar la factura de la orden @Model.Numero">Pagar</a>
+                break;
             case { } accion when OrdenCompraAccionesUi.Destino(accion) is { } destino:
                 var texto = OrdenCompraAccionesUi.Texto(accion);
                 <form asp-action="CambiarEstado" method="post" data-prevent-double-submit
@@ -114,28 +129,37 @@
                     Editar
                 </a>
             }
-            @if (enTransitoEnMas)
+            @foreach (var avance in avancesEnMas)
             {
-                var texto = OrdenCompraAccionesUi.Texto(AccionOrdenCompra.MarcarEnTransito);
+                var texto = OrdenCompraAccionesUi.Texto(avance);
+                var destinoMas = OrdenCompraAccionesUi.Destino(avance)!.Value;
                 <form asp-action="CambiarEstado" method="post" data-prevent-double-submit
                       data-confirm-tone="primary" data-confirm-title="@texto" data-confirm-label="@texto"
-                      data-confirm-message="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, EstadoOrdenCompra.EnTransito, acciones.Ofrece(AccionOrdenCompra.Cancelar))">
+                      data-confirm-message="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, destinoMas, acciones.Ofrece(AccionOrdenCompra.Cancelar))">
                     <input type="hidden" name="id" value="@Model.Id" />
-                    <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.EnTransito)" />
+                    <input type="hidden" name="nuevoEstado" value="@((int)destinoMas)" />
                     <input type="hidden" name="desdeIndex" value="true" />
                     <input type="hidden" name="returnUrl" value="@aqui" />
                     <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
                     <button type="submit" class="erp-menu__item">
-                        <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
+                        <span class="material-symbols-outlined" aria-hidden="true">@(destinoMas == EstadoOrdenCompra.Confirmada ? "task_alt" : "local_shipping")</span>
                         @texto
                     </button>
                 </form>
             }
             @if (facturaEnMas)
             {
-                <a class="erp-menu__item" asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-ordenCompraId="@Model.Id" asp-route-returnUrl="@aqui">
+                <a class="erp-menu__item" asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-ordenCompraId="@Model.Id" asp-route-returnUrl="@detalle">
                     <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
-                    Registrar factura
+                    Cargar factura
+                </a>
+            }
+            @if (pagarEnMas && aPagar is not null)
+            {
+                <a class="erp-menu__item" asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@aPagar.ProveedorId"
+                   asp-route-comprobanteId="@aPagar.Id" asp-route-returnUrl="@detalle">
+                    <span class="material-symbols-outlined" aria-hidden="true">payments</span>
+                    Pagar
                 </a>
             }
             @if (salidas)
@@ -156,7 +180,7 @@
                         <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
                         <button type="submit" class="erp-menu__item erp-menu__item--danger" data-ayuda-ancla="compras-cancelar">
                             <span class="material-symbols-outlined" aria-hidden="true">block</span>
-                            <span class="oc-menu__accion">Cancelar orden <span class="oc-menu__nota">@notaCancelar</span></span>
+                            <span class="oc-menu__accion">Cancelar la orden <span class="oc-menu__nota">@notaCancelar</span></span>
                         </button>
                     </form>
                 }

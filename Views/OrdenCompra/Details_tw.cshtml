@@ -2,12 +2,20 @@
 @{
     ViewData["Title"] = $"Orden {Model.Numero}";
 
+    // Lo que la orden tiene en Cuentas por pagar: solo para quien lo ve (el controlador lo carga con cuentasporpagar.view).
+    var facturacion = ViewData["Facturacion"] as FacturacionOrdenCompra;
+    var impresion = ViewData["ProveedorImpresion"] as ProveedorImpresionOrden;
+
     // Las acciones salen del mismo cálculo que el listado (OrdenCompraAccionesUi): solo lo que el servidor deja hacer a este usuario.
-    var acciones = OrdenCompraAccionesUi.Para(Model.Estado, PermisosOrdenCompraUi.De(User));
+    var permisos = PermisosOrdenCompraUi.De(User);
+    var acciones = OrdenCompraAccionesUi.Para(Model.Estado, permisos, facturacion);
     var principal = acciones.Principal;
     var recibe = acciones.Ofrece(AccionOrdenCompra.Recibir);
     var puedeCancelar = acciones.Ofrece(AccionOrdenCompra.Cancelar);
     var cancelada = Model.Estado == EstadoOrdenCompra.Cancelada;
+    // A-4: el costo (precio de cada línea, subtotales e importes) solo con productos.update u ordenescompra.create
+    // (PermisosOrdenCompraUi.PuedeVerCosto). Sin el permiso no se dibuja: tampoco llega al HTML ni a la impresión.
+    var verCosto = permisos.VerCosto;
     // Encabezado de la columna de lo que no llegó y su rótulo en la tarjeta del teléfono.
     var faltan = cancelada ? "Sin recibir" : "Faltan";
     var terminada = Model.Estado is EstadoOrdenCompra.Recibida or EstadoOrdenCompra.Cancelada;
@@ -22,11 +30,10 @@
     var ar = System.Globalization.CultureInfo.GetCultureInfo("es-AR");
     string Pesos(decimal importe) => "$ " + importe.ToString("N2", ar);
 
-    var enTransitoEnMas = acciones.EsSecundaria(AccionOrdenCompra.MarcarEnTransito);
-    var facturaEnMas = acciones.EsSecundaria(AccionOrdenCompra.RegistrarFactura);
-    var salidas = puedeCancelar || acciones.Ofrece(AccionOrdenCompra.Eliminar);
-    // P-32: con «Cancelar orden» y «Eliminar» juntos (un borrador), cada uno dice en qué se diferencia.
-    var notaCancelar = acciones.Diferencia(AccionOrdenCompra.Cancelar);
+    // «Marcar como confirmada» y «Marcar en tránsito» van en «Más» cuando no son la principal (Q-42).
+    var avancesEnMas = new[] { AccionOrdenCompra.MarcarConfirmada, AccionOrdenCompra.MarcarEnTransito }.Where(acciones.EsSecundaria).ToList();
+    // D4 A y D6 A: «Cancelar la orden» queda a la vista; Eliminar (solo un borrador) abre su página desde «Más». P-32: con las dos, Eliminar
+    // dice en qué se diferencia.
     var notaEliminar = acciones.Diferencia(AccionOrdenCompra.Eliminar);
 
     // S-11: «‹ Volver a …» lleva adonde estaba la persona (el listado con su búsqueda y filtros, la pestaña de la ficha del
@@ -34,6 +41,18 @@
     // con su propia vuelta.
     var vuelta = ViewData["Vuelta"] as VolverAlLugar;
     var aqui = Context.Request.DireccionActual();
+
+    // S-05: el recorrido de la compra, y el aviso si la factura no coincide con la orden ni con lo recibido (no bloquea nada).
+    var recorrido = RecorridoOrdenCompra.De(Model.Estado, Model.FechaEmision, Model.FechaRecepcion?.AHoraComercial(), totalRecibidas, totalUnidades, facturacion);
+    var comparacion = RecorridoOrdenCompra.AvisoComparacion(facturacion, Model.Total,
+        OrdenCompraUiHelper.ImporteRecibido(Model.Detalles, Model.Subtotal, Model.Total), verCosto);
+    // Los enlaces del paso, cuando no son ya la acción principal.
+    var recorridoVista = new OcFichaRecorridoVista(recorrido, facturacion, Model.Id, Model.Numero, aqui,
+        CargarFactura: acciones.EsSecundaria(AccionOrdenCompra.RegistrarFactura),
+        Pagar: acciones.EsSecundaria(AccionOrdenCompra.Pagar));
+    // Después de recibir (TempData del POST Recepcionar): si la orden todavía no tiene factura y el usuario la puede cargar.
+    var ofrecerFactura = TempData["OfrecerFactura"] is true && facturacion is { TieneComprobante: false }
+        && acciones.Ofrece(AccionOrdenCompra.RegistrarFactura);
 }
 
 <div id="ordencompra-detalle" class="erp-legible oc-ficha" data-oc-ficha>
@@ -50,6 +69,17 @@
         <div id="toast-error" class="alert-erp alert-erp-error" role="alert">
             <span class="material-symbols-outlined" aria-hidden="true">error</span>
             <span>@errorMsg</span>
+        </div>
+    }
+    @* Queda a la vista (no es un toast): la persona decide si la carga ahora. *@
+    @if (ofrecerFactura)
+    {
+        <div id="oc-ofrecer-factura" class="alert-erp alert-erp-info" role="status">
+            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
+            <span>
+                ¿Ya tenés la factura?
+                <a class="erp-enlace" asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-ordenCompraId="@Model.Id" asp-route-returnUrl="@aqui">Cargala</a>
+            </span>
         </div>
     }
 
@@ -75,6 +105,7 @@
                 {
                     <partial name="_VolverAlLugar" model="vuelta" />
                 }
+                @* Una acción principal por paso (S-06): mandarla, recibirla, cargar la factura, pagarla. *@
                 @switch (principal)
                 {
                     case AccionOrdenCompra.Recibir:
@@ -84,9 +115,17 @@
                         </button>
                         break;
                     case AccionOrdenCompra.RegistrarFactura:
-                        <a asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-ordenCompraId="@Model.Id" asp-route-returnUrl="@aqui" class="btn-erp-primary">
+                        <a asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-ordenCompraId="@Model.Id" asp-route-returnUrl="@aqui" class="btn-erp-primary"
+                           data-ayuda-ancla="compras-cargar-factura">
                             <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
-                            Registrar factura
+                            Cargar la factura
+                        </a>
+                        break;
+                    case AccionOrdenCompra.Pagar when facturacion?.APagar is { } aPagar:
+                        <a asp-controller="CuentaPorPagar" asp-action="Pagar" asp-route-proveedorId="@aPagar.ProveedorId" asp-route-comprobanteId="@aPagar.Id"
+                           asp-route-returnUrl="@aqui" class="btn-erp-primary">
+                            <span class="material-symbols-outlined" aria-hidden="true">payments</span>
+                            Pagar @Pesos(facturacion.Saldo)
                         </a>
                         break;
                     case { } accion when OrdenCompraAccionesUi.Destino(accion) is { } destino:
@@ -104,6 +143,23 @@
                         </form>
                         break;
                 }
+                @* D6 A: mientras la orden se puede cancelar, «Cancelar la orden» está a la vista. Su diálogo (ordencompra-details.js) dice
+                   que lo recibido queda en el stock (Q-23). *@
+                @if (puedeCancelar)
+                {
+                    <form asp-action="CambiarEstado" method="post" id="form-cancelar-orden" data-prevent-double-submit
+                          data-oc-estado="@OrdenCompraUiHelper.EstadoNombre(EstadoOrdenCompra.Cancelada)"
+                          data-oc-aviso="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, EstadoOrdenCompra.Cancelada, true)">
+                        <input type="hidden" name="id" value="@Model.Id" />
+                        <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.Cancelada)" />
+                        <input type="hidden" name="returnUrl" value="@aqui" />
+                        <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
+                        <button type="submit" class="btn-erp-danger" data-ayuda-ancla="compras-cancelar-ficha">
+                            <span class="material-symbols-outlined" aria-hidden="true">block</span>
+                            Cancelar la orden
+                        </button>
+                    </form>
+                }
                 <button type="button" class="btn-erp-secondary" popovertarget="oc-mas-acciones">
                     Más <span class="material-symbols-outlined" aria-hidden="true">expand_more</span>
                 </button>
@@ -115,57 +171,33 @@
                             Editar
                         </a>
                     }
-                    @if (enTransitoEnMas)
+                    @foreach (var avance in avancesEnMas)
                     {
-                        <form asp-action="CambiarEstado" method="post" id="form-marcar-en-transito" data-prevent-double-submit
-                              data-oc-estado="@OrdenCompraUiHelper.EstadoNombre(EstadoOrdenCompra.EnTransito)" data-oc-accion="@OrdenCompraAccionesUi.Texto(AccionOrdenCompra.MarcarEnTransito)"
-                              data-oc-aviso="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, EstadoOrdenCompra.EnTransito, puedeCancelar)">
+                        var destino = OrdenCompraAccionesUi.Destino(avance)!.Value;
+                        <form asp-action="CambiarEstado" method="post" id="@(avance == AccionOrdenCompra.MarcarEnTransito ? "form-marcar-en-transito" : "form-marcar-confirmada")" data-prevent-double-submit
+                              data-oc-estado="@OrdenCompraUiHelper.EstadoNombre(destino)" data-oc-accion="@OrdenCompraAccionesUi.Texto(avance)"
+                              data-oc-aviso="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, destino, puedeCancelar)">
                             <input type="hidden" name="id" value="@Model.Id" />
-                            <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.EnTransito)" />
+                            <input type="hidden" name="nuevoEstado" value="@((int)destino)" />
                             <input type="hidden" name="returnUrl" value="@aqui" />
                             <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
                             <button type="submit" class="erp-menu__item">
-                                <span class="material-symbols-outlined" aria-hidden="true">local_shipping</span>
-                                @OrdenCompraAccionesUi.Texto(AccionOrdenCompra.MarcarEnTransito)
+                                <span class="material-symbols-outlined" aria-hidden="true">@(destino == EstadoOrdenCompra.Confirmada ? "task_alt" : "local_shipping")</span>
+                                @OrdenCompraAccionesUi.Texto(avance)
                             </button>
                         </form>
-                    }
-                    @if (facturaEnMas)
-                    {
-                        <a asp-controller="CuentaPorPagar" asp-action="Crear" asp-route-ordenCompraId="@Model.Id" asp-route-returnUrl="@aqui" class="erp-menu__item">
-                            <span class="material-symbols-outlined" aria-hidden="true">receipt_long</span>
-                            Registrar factura
-                        </a>
                     }
                     <button type="button" id="btn-imprimir-orden" class="erp-menu__item">
                         <span class="material-symbols-outlined" aria-hidden="true">print</span>
                         Imprimir
                     </button>
-                    @if (salidas)
+                    @if (acciones.Ofrece(AccionOrdenCompra.Eliminar))
                     {
                         <hr />
-                        if (puedeCancelar)
-                        {
-                            <form asp-action="CambiarEstado" method="post" id="form-cancelar-orden" data-prevent-double-submit
-                                  data-oc-estado="@OrdenCompraUiHelper.EstadoNombre(EstadoOrdenCompra.Cancelada)"
-                                  data-oc-aviso="@OrdenCompraUiHelper.AvisoCambio(Model.Numero, EstadoOrdenCompra.Cancelada, true)">
-                                <input type="hidden" name="id" value="@Model.Id" />
-                                <input type="hidden" name="nuevoEstado" value="@((int)EstadoOrdenCompra.Cancelada)" />
-                                <input type="hidden" name="returnUrl" value="@aqui" />
-                                <input type="hidden" name="rowVersion" value="@(Model.RowVersion != null ? Convert.ToBase64String(Model.RowVersion) : "")" />
-                                <button type="submit" class="erp-menu__item erp-menu__item--danger">
-                                    <span class="material-symbols-outlined" aria-hidden="true">block</span>
-                                    <span class="oc-menu__accion">Cancelar orden <span class="oc-menu__nota">@notaCancelar</span></span>
-                                </button>
-                            </form>
-                        }
-                        if (acciones.Ofrece(AccionOrdenCompra.Eliminar))
-                        {
-                            <a asp-action="Delete" asp-route-id="@Model.Id" asp-route-returnUrl="@aqui" class="erp-menu__item erp-menu__item--danger">
-                                <span class="material-symbols-outlined" aria-hidden="true">delete</span>
-                                <span class="oc-menu__accion">Eliminar <span class="oc-menu__nota">@notaEliminar</span></span>
-                            </a>
-                        }
+                        <a asp-action="Delete" asp-route-id="@Model.Id" asp-route-returnUrl="@aqui" class="erp-menu__item erp-menu__item--danger">
+                            <span class="material-symbols-outlined" aria-hidden="true">delete</span>
+                            <span class="oc-menu__accion">Eliminar <span class="oc-menu__nota">@notaEliminar</span></span>
+                        </a>
                     }
                 </div>
             </div>
@@ -181,9 +213,32 @@
                 <strong>@(Model.ProveedorNombre ?? "—")</strong>
             }
         </p>
+        @* OC-19: en el papel, el CUIT y la dirección del proveedor (en la pantalla ya están en su ficha). *@
+        @if (impresion is { } datos && (datos.Cuit is not null || datos.Direccion is not null))
+        {
+            <p class="oc-ficha__impresion-proveedor">
+                @if (datos.Cuit is not null)
+                {
+                    <span>CUIT @datos.Cuit</span>
+                }
+                @if (datos.Direccion is not null)
+                {
+                    <span>@datos.Direccion</span>
+                }
+            </p>
+        }
         @if (principal == null && !puedeCancelar && !terminada)
         {
             <p class="oc-ficha__nota">Tu usuario no tiene permiso para cambiar el estado de esta orden.</p>
+        }
+
+        <partial name="_OcFichaRecorrido" model="recorridoVista" />
+        @if (comparacion is not null)
+        {
+            <p class="alert-erp alert-erp-warning oc-ficha__comparacion">
+                <span class="material-symbols-outlined" aria-hidden="true">warning</span>
+                <span>@comparacion</span>
+            </p>
         }
     </header>
 
@@ -221,8 +276,11 @@
                                 <th scope="col" data-col="pedidas" class="erp-tabla__num">Pedidas</th>
                                 <th scope="col" data-col="recibidas" class="erp-tabla__num">Recibidas</th>
                                 <th scope="col" data-col="faltan" class="erp-tabla__num">@faltan</th>
-                                <th scope="col" data-col="precio" class="erp-tabla__num">Precio</th>
-                                <th scope="col" data-col="total" class="erp-tabla__num">Subtotal</th>
+                                @if (verCosto)
+                                {
+                                    <th scope="col" data-col="precio" class="erp-tabla__num">Precio</th>
+                                    <th scope="col" data-col="total" class="erp-tabla__num">Subtotal</th>
+                                }
                             </tr>
                         </thead>
                         <tbody>
@@ -268,8 +326,11 @@
                                     <td data-col="pedidas" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Pedidas </span>@d.Cantidad</td>
                                     <td data-col="recibidas" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Recibidas </span>@d.CantidadRecibida</td>
                                     <td data-col="faltan" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">@faltan </span>@pendiente</td>
-                                    <td data-col="precio" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Precio </span>@Pesos(d.PrecioUnitario)</td>
-                                    <td data-col="total" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Subtotal </span><span class="erp-listado__total">@Pesos(d.Subtotal)</span></td>
+                                    @if (verCosto)
+                                    {
+                                        <td data-col="precio" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Precio </span>@Pesos(d.PrecioUnitario)</td>
+                                        <td data-col="total" class="erp-tabla__num"><span class="erp-listado__solo-tarjeta">Subtotal </span><span class="erp-listado__total">@Pesos(d.Subtotal)</span></td>
+                                    }
                                 </tr>
                             }
                         </tbody>
@@ -290,18 +351,12 @@
                 <dl class="erp-datos erp-datos--renglones">
                     <div><dt>Emitida</dt><dd>@Model.FechaEmision.ToString("dd/MM/yyyy")</dd></div>
                     <div><dt>Entrega estimada</dt><dd>@(Model.FechaEntregaEstimada?.ToString("dd/MM/yyyy") ?? "Sin fecha")</dd></div>
-                    <div>
-                        <dt>Fecha de recepción</dt>
-                        @* El servidor la pone solo cuando llegó todo: con una parte recibida no es «todavía no se recibió». *@
-                        @if (Model.FechaRecepcion.HasValue)
-                        {
-                            <dd class="text-emerald-400">@Model.FechaRecepcion.Value.AHoraComercial().ToString("dd/MM/yyyy")</dd>
-                        }
-                        else
-                        {
-                            <dd>@OrdenCompraUiHelper.SinFechaDeRecepcion(Model.Estado, totalRecibidas, totalUnidades)</dd>
-                        }
-                    </div>
+                    @* OC-15: la fecha la pone el servidor cuando llegó todo. Sin ella, la fila no se muestra: lo que ya llegó en parte lo
+                       dice el recorrido, arriba (antes se leía que no se había recibido nada). *@
+                    @if (Model.FechaRecepcion.HasValue)
+                    {
+                        <div><dt>Fecha de recepción</dt><dd>@Model.FechaRecepcion.Value.AHoraComercial().ToString("dd/MM/yyyy")</dd></div>
+                    }
                     <div><dt>Unidades pedidas</dt><dd>@totalUnidades</dd></div>
                     <div><dt>Recibidas</dt><dd>@totalRecibidas</dd></div>
                     <div><dt>@(cancelada ? "Ya no se reciben" : "Faltan")</dt><dd>@totalPendientes</dd></div>
@@ -316,24 +371,27 @@
                 }
             </section>
 
-            <section class="erp-seccion" aria-labelledby="oc-importes-titulo">
-                <h2 id="oc-importes-titulo" class="erp-seccion__titulo">Importes</h2>
-                <dl class="erp-datos erp-datos--renglones">
-                    <div><dt>Subtotal</dt><dd>@Pesos(Model.Subtotal)</dd></div>
-                    @if (Model.Descuento > 0)
-                    {
-                        <div><dt>Descuento</dt><dd>- @Pesos(Model.Descuento)</dd></div>
-                    }
-                    @if (Model.Iva > 0)
-                    {
-                        <div><dt>IVA incluido</dt><dd>@Pesos(Model.Iva)</dd></div>
-                    }
-                </dl>
-                <p class="erp-total oc-ficha__total">
-                    <span class="erp-total__etiqueta">Total</span>
-                    <strong class="erp-total__importe">@Pesos(Model.Total)</strong>
-                </p>
-            </section>
+            @if (verCosto)
+            {
+                <section class="erp-seccion" aria-labelledby="oc-importes-titulo">
+                    <h2 id="oc-importes-titulo" class="erp-seccion__titulo">Importes</h2>
+                    <dl class="erp-datos erp-datos--renglones">
+                        <div><dt>Subtotal</dt><dd>@Pesos(Model.Subtotal)</dd></div>
+                        @if (Model.Descuento > 0)
+                        {
+                            <div><dt>Descuento</dt><dd>- @Pesos(Model.Descuento)</dd></div>
+                        }
+                        @if (Model.Iva > 0)
+                        {
+                            <div><dt>IVA incluido</dt><dd>@Pesos(Model.Iva)</dd></div>
+                        }
+                    </dl>
+                    <p class="erp-total oc-ficha__total">
+                        <span class="erp-total__etiqueta">Total</span>
+                        <strong class="erp-total__importe">@Pesos(Model.Total)</strong>
+                    </p>
+                </section>
+            }
         </div>
     </div>
 

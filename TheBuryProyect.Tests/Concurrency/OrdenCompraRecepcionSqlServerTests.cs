@@ -29,7 +29,7 @@ public class OrdenCompraRecepcionSqlServerTests : IClassFixture<OrdenCompraRecep
 
     private sealed record Semilla(int OrdenId, int DetalleId, int ProductoId);
 
-    private async Task<Semilla> SembrarOrdenConfirmadaAsync(int cantidad)
+    private async Task<Semilla> SembrarOrdenConfirmadaAsync(int cantidad, EstadoOrdenCompra estado = EstadoOrdenCompra.Confirmada)
     {
         using var scope = _fx.Services.CreateScope();
         var ctx = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -51,7 +51,7 @@ public class OrdenCompraRecepcionSqlServerTests : IClassFixture<OrdenCompraRecep
 
         var orden = new OrdenCompra
         {
-            Numero = "OC-H3Q1-" + sufijo, ProveedorId = proveedor.Id, Estado = EstadoOrdenCompra.Confirmada,
+            Numero = "OC-H3Q1-" + sufijo, ProveedorId = proveedor.Id, Estado = estado,
             FechaEmision = DateTime.UtcNow,
             Detalles = new List<OrdenCompraDetalle>
             {
@@ -138,5 +138,29 @@ public class OrdenCompraRecepcionSqlServerTests : IClassFixture<OrdenCompraRecep
         Assert.Equal(8m, final.stock);
         Assert.Equal(8, final.recibido);
         Assert.Equal(2, final.movimientos);
+    }
+
+    // A-2 de Proveedores: la mercaderia se recibe desde Enviada, sin pasar por Confirmada. Contra SQL Server, el formulario viejo
+    // (el token de la orden Enviada) tampoco ingresa dos veces despues de la primera recepcion.
+    [SqlServerConcFact(DisplayName = "H3-Q1 [OC-REC-03] una orden Enviada se recibe sin confirmarla y el formulario viejo no ingresa dos veces")]
+    public async Task Orden_Enviada_Se_Recibe_Sin_Confirmar_Y_El_Formulario_Viejo_Se_Rechaza()
+    {
+        var s = await SembrarOrdenConfirmadaAsync(cantidad: 10, estado: EstadoOrdenCompra.Enviada);
+
+        var rv0 = await LeerRowVersionAsync(s.OrdenId);
+        Assert.Equal("OK", await RecepcionarAsync(s, rv0, 4));
+        var parcial = await EstadoFinalAsync(s);
+        Assert.Equal(EstadoOrdenCompra.EnTransito, parcial.estado);
+
+        // El mismo formulario de la orden Enviada, reenviado: se rechaza.
+        Assert.StartsWith("RECHAZADA", await RecepcionarAsync(s, rv0, 4));
+
+        // Con el token fresco se recibe el resto y la orden queda Recibida.
+        Assert.Equal("OK", await RecepcionarAsync(s, await LeerRowVersionAsync(s.OrdenId), 6));
+        var final = await EstadoFinalAsync(s);
+        Assert.Equal(10m, final.stock);
+        Assert.Equal(10, final.recibido);
+        Assert.Equal(2, final.movimientos);
+        Assert.Equal(EstadoOrdenCompra.Recibida, final.estado);
     }
 }

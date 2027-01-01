@@ -1,8 +1,10 @@
 @* Guía «Hacer una orden de compra y seguirla» (CatalogoAyuda: orden-de-compra). Única fuente del texto; también la muestra el diálogo de
    Órdenes de compra (_AyudaOrdenCompra). Describe OrdenCompraTransiciones (el circuito solo avanza), OrdenCompraService.PrepararOrdenNueva
-   (nace Borrador o Enviada, D3) y DeleteAsync, OrdenCompraAccionesUi (una acción principal por estado; eliminar solo un borrador, D6) y
-   el listado (filtros rápidos, «Entrega vencida», total sin canceladas, D2), el alta (Create_tw: proveedor y fechas, descuento) y la
-   vuelta al mismo lugar (S-11: returnUrl en la fila y en la ficha). Tiene el recorrido «orden-de-compra». No usa importes. *@
+   (nace Borrador o Enviada, D3) y DeleteAsync, OrdenCompraAccionesUi (una acción principal por paso, S-06: mandarla, recibirla desde
+   Enviada, A-2, cargar la factura, pagarla; eliminar solo un borrador y «Cancelar la orden» a la vista en la ficha, D6), el recorrido de
+   la ficha (_OcFichaRecorrido, S-05) y el listado (filtros rápidos con «Para facturar», el buscador de proveedor, «Entrega vencida»,
+   total sin canceladas, D2), el alta (Create_tw: proveedor y fechas, descuento) y la vuelta al mismo lugar (S-11: returnUrl en la fila
+   y en la ficha). Tiene el recorrido «orden-de-compra». No usa importes. *@
 <p class="lp-lead">Una orden de compra es el pedido que le hacés a un proveedor. Pasa por estados que solo avanzan.</p>
 
 <div class="lp-scroll">
@@ -11,8 +13,8 @@
         <thead><tr><th scope="col">Estado</th><th scope="col">Qué quiere decir</th></tr></thead>
         <tbody>
             <tr><th scope="row">Borrador</th><td>La armaste, pero todavía no se la mandaste.</td></tr>
-            <tr><th scope="row">Enviada</th><td>Se la mandaste al proveedor.</td></tr>
-            <tr><th scope="row">Confirmada</th><td>El proveedor la aceptó. Desde acá ya se puede recibir la mercadería.</td></tr>
+            <tr><th scope="row">Enviada</th><td>Se la mandaste al proveedor. Desde acá ya se puede recibir la mercadería, aunque el proveedor no la haya confirmado.</td></tr>
+            <tr><th scope="row">Confirmada</th><td>El proveedor la aceptó.</td></tr>
             <tr><th scope="row">En tránsito</th><td>La mercadería viene en camino, o ya llegó una parte. Cuando llegó una parte, la orden dice cuántas unidades llegaron de cuántas pidió: «Recibida en parte (10 de 20)».</td></tr>
             <tr><th scope="row">Recibida</th><td>Llegó todo.</td></tr>
             <tr><th scope="row">Cancelada</th><td>Ya no se espera nada más.</td></tr>
@@ -31,14 +33,17 @@
 <p class="lp-nota">Si salís sin guardar una orden con productos cargados, el ERP te pregunta antes: <strong>«Salir sin guardar»</strong> o <strong>«Seguir editando»</strong>.</p>
 
 <h3>Seguirla</h3>
-<p>En el listado y en la ficha, cada orden tiene un botón con el paso que sigue: <strong>«Marcar como enviada»</strong>, <strong>«Marcar como confirmada»</strong> o <strong>«Recibir mercadería»</strong>. Lo demás está en <strong>«Más»</strong>. Cada cambio pide confirmación y no se puede deshacer.</p>
+<p>Arriba de la ficha, el recorrido muestra los cuatro pasos de la compra: Pedida, Mercadería, Factura y Pago. Cada uno dice si está hecho, si es el que toca ahora o si falta, y el de ahora está resaltado. En el paso de la factura ves los comprobantes cargados, con <strong>«Ver»</strong>, y en el del pago, cuánto se debe. Si no ves Cuentas por pagar, esos dos pasos dicen «Lo carga Administración».</p>
+<p>En el listado y en la ficha, cada orden tiene un botón con lo que sigue: <strong>«Mandar al proveedor»</strong>, <strong>«Recibir mercadería»</strong>, <strong>«Cargar la factura»</strong> (en el listado, <strong>«Cargar factura»</strong>) o <strong>«Pagar»</strong>. Si el proveedor te avisa que la confirmó o que la despachó, <strong>«Marcar como confirmada»</strong> y <strong>«Marcar en tránsito»</strong> están en <strong>«Más»</strong>. Cada cambio de estado pide confirmación y no se puede deshacer.</p>
+<p>Si la factura suma distinto que la orden y que lo recibido, la ficha te avisa para que revises si corresponde a esa orden. No bloquea nada.</p>
 <p>Si cambiás el estado desde el listado, volvés al mismo listado, con tu búsqueda y tus filtros. Si abriste la orden desde el listado, <strong>«Volver a las órdenes de compra»</strong>, arriba en la ficha, te lleva a esa misma búsqueda.</p>
-<p>Los filtros de arriba agrupan las órdenes: <strong>Por enviar</strong> (los borradores), <strong>Esperando mercadería</strong> (enviadas, confirmadas y en tránsito), <strong>Recibidas</strong> y <strong>Canceladas</strong>. Si una orden espera mercadería y ya pasó su fecha de entrega, lleva la marca <strong>«Entrega vencida»</strong>. El total del listado no suma las canceladas.</p>
+<p>Los filtros de arriba agrupan las órdenes: <strong>Por enviar</strong> (los borradores), <strong>Esperando mercadería</strong> (enviadas, confirmadas y en tránsito), <strong>Recibidas</strong>, <strong>Para facturar</strong> (ya llegó mercadería y la orden no tiene factura; lo ve quien ve Cuentas por pagar) y <strong>Canceladas</strong>. Si una orden espera mercadería y ya pasó su fecha de entrega, lleva la marca <strong>«Entrega vencida»</strong>. El total del listado no suma las canceladas.</p>
+<p>En <strong>«Más filtros»</strong>, el proveedor se busca escribiendo parte del nombre, el CUIT o el contacto, y se elige de la lista. Los filtros se aplican al tocar <strong>«Aplicar filtros»</strong>.</p>
 
 <h3>Corregir, cancelar o eliminar</h3>
 <div class="lp-tarjetas">
     <article><h4>Editar</h4><p>Solo mientras está en Borrador o Enviada.</p></article>
-    <article><h4>Cancelar orden</h4><p>Hasta que llega todo. Queda en el historial como cancelada. Lo que ya llegó queda en el stock; lo que falta ya no se recibe.</p></article>
+    <article><h4>Cancelar la orden</h4><p>Hasta que llega todo. En la ficha está a la vista; en el listado, en «Más». Queda en el historial como cancelada. Lo que ya llegó queda en el stock; lo que falta ya no se recibe.</p></article>
     <article><h4>Eliminar</h4><p>Solo un borrador: se borra sin dejar registro. En los demás estados se cancela, así queda constancia.</p></article>
 </div>
-<p class="lp-nota">En un borrador, «Más» ofrece las dos y cada una dice en qué se diferencia. Cancelar y eliminar piden su propio permiso, y cancelar pide además el de editar órdenes. Si te falta alguno, esa opción no aparece.</p>
+<p class="lp-nota">En un borrador se ofrecen las dos, y en «Más» cada una dice en qué se diferencia. Cancelar y eliminar piden su propio permiso, y cancelar pide además el de editar órdenes. Si te falta alguno, esa opción no aparece.</p>
