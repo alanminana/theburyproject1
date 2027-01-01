@@ -51,7 +51,8 @@
             </dl>
             @if (deuda.FacturasSinPagarCantidad > 0)
             {
-                <p class="mt-1">@deuda.FacturasSinPagarCantidad @(deuda.FacturasSinPagarCantidad == 1 ? "factura sin pagar" : "facturas sin pagar") por <strong>@CuentaPorPagarUiHelper.Moneda(deuda.FacturasSinPagar)</strong>.</p>
+                @* El importe de las facturas ya está en «Le debés» (o en su desglose): acá solo cuántas son. *@
+                <p class="mt-1">@(deuda.FacturasSinPagarCantidad == 1 ? "Es 1 factura sin pagar." : $"Son {deuda.FacturasSinPagarCantidad} facturas sin pagar.")</p>
             }
         }
     </header>

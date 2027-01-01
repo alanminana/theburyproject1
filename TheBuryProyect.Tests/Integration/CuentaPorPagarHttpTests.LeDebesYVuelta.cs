@@ -82,9 +82,10 @@ public partial class CuentaPorPagarHttpTests
         // La búsqueda no cambia «Le debés»: solo la lista.
         var buscado = await HtmlAsync(operador, $"/CuentaPorPagar?ProveedorId={prov}&Busqueda=NO-EXISTE");
         Assert.Equal(("Le debés", esperado), LeDebesDe(buscado, "búsqueda sin resultados"));
-        // En el pago, debajo, cuántas facturas quedan sin pagar y por cuánto.
+        // En el pago, «Le debés» con su desglose y, debajo, solo cuántas facturas quedan sin pagar: el importe ya está en el desglose.
         var pago = await HtmlAsync(operador, $"/CuentaPorPagar/Pagar?proveedorId={prov}");
-        Assert.Contains("1 factura sin pagar por <strong>" + CuentaPorPagarUiHelper.Moneda(600m).Replace('\u00a0', ' ') + "</strong>", pago);
+        Assert.Equal(("Le debés", esperado), LeDebesDe(pago, "pago"));
+        Assert.Contains("Es 1 factura sin pagar.", pago);
         // Sin proveedor, el listado habla de todos: «Les debés» (o «Tenés a favor», si lo de las otras pruebas diera negativo).
         Assert.Contains(LeDebesDe(await HtmlAsync(operador, "/CuentaPorPagar"), "todos").Etiqueta, new[] { "Les debés", "Tenés a favor" });
     }

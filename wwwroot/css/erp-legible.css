@@ -349,6 +349,26 @@ details.erp-seccion {
     color: var(--erp-fg-1);
 }
 
+/* Un total dentro de unos datos («Le debés», parcial CuentaPorPagar/_LeDebes): ocupa su renglón, así el desglose no se parte en una
+   columna angosta, y conserva el rótulo y el peso del total en lugar de los de dt y dd. */
+.erp-datos > .erp-total {
+    grid-column: 1 / -1;
+}
+
+.erp-datos .erp-total__etiqueta {
+    font-size: var(--erp-fs-lectura);
+    color: var(--erp-fg-1);
+}
+
+.erp-datos .erp-total__importe {
+    font-weight: 700;
+}
+
+.erp-datos .erp-total__otra {
+    max-width: 44rem;
+    font-weight: 400;
+}
+
 /* ---------- 5. Campos ---------------------------------------------------- */
 .erp-campo {
     display: flex;
