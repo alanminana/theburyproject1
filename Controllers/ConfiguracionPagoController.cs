@@ -433,6 +433,13 @@ namespace TheBuryProject.Controllers
                     ? "Medio de pago eliminado. Si hace falta, se vuelve a cargar con «Agregar medio»."
                     : "Medio de pago no encontrado.";
             }
+            catch (InvalidOperationException ex)
+            {
+                // Regla del servicio (el crédito personal con planes activos, DF-5): el medio sigue cargado y se vuelve a él.
+                _logger.LogWarning(ex, "Baja del método de pago {MedioId} rechazada", id);
+                TempData["Error"] = ex.Message;
+                return RedirectToAction(nameof(MediosPago), new { medioId = id });
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al eliminar método de pago {MedioId}", id);

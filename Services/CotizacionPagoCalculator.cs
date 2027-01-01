@@ -280,6 +280,7 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
                 TotalBaseUsd = moneda.Cotizacion is { } qTotal ? Moneda.PactoVentaUsd.TotalUsd(totalBase, qTotal) : null
             },
             Errores = errores,
+            Falta = moneda?.Falta,
             Advertencias = advertencias,
             Productos = productosResultado,
             OpcionesPago = opciones,
@@ -294,7 +295,8 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
     }
 
     private sealed record MonedaSimulacion(
-        bool Disponible, string? Motivo, decimal? Cotizacion, int? CotizacionId, string? Fuente, DateTime? FechaUtc, bool CatalogoDolarizado);
+        bool Disponible, string? Motivo, decimal? Cotizacion, int? CotizacionId, string? Fuente, DateTime? FechaUtc, bool CatalogoDolarizado,
+        FaltaConfiguracion? Falta = null);
 
     /// <summary>
     /// Fase 4.9: cotización con la que se calcula. En USD exige el criterio VP-05 (el mismo que la venta y la conversión: un presupuesto en dólares
@@ -316,12 +318,16 @@ public sealed class CotizacionPagoCalculator : ICotizacionPagoCalculator
                   ?? _permisosDolares.MotivoSinPactarDolares())
             : null;
         var vigente = motivo is null ? await _cotizacionPacto.ObtenerVigenteAsync(cancellationToken) : null;
+        FaltaConfiguracion? falta = null;
         if (motivo is null && vigente is null)
+        {
             motivo = "no hay una cotización del dólar vigente.";
+            falta = FaltaConfiguracion.CotizacionDolar;
+        }
         if (monedaPedida == CodigoMoneda.USD && motivo is not null)
         {
             errores.Add("No se puede calcular el presupuesto en dólares: " + motivo);
-            return new MonedaSimulacion(false, motivo, null, null, null, null, false);
+            return new MonedaSimulacion(false, motivo, null, null, null, null, false, falta);
         }
         if (vigente is null)
             return null;

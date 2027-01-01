@@ -88,6 +88,54 @@ public sealed class CotizacionApiControllerTests
         Assert.Contains(resultado.Errores, e => e.Contains("precio vigente", StringComparison.OrdinalIgnoreCase));
     }
 
+    // B-9: el rechazo por falta del dólar de hoy trae «Configurar…» solo para quien puede cargarlo; qué falta no viaja.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Simular_SinDolarDeHoy_ConfigurarSoloConElPermisoDeCargarlo(bool puedeCargar)
+    {
+        var controller = CreateController(new StubCotizacionPagoCalculator
+        {
+            Resultado = new CotizacionSimulacionResultado
+            {
+                Exitoso = false,
+                Errores = { "No se puede calcular el presupuesto en dólares: no hay una cotización del dólar vigente." },
+                Falta = TheBuryProject.Models.Enums.FaltaConfiguracion.CotizacionDolar
+            }
+        });
+        var permisos = puedeCargar ? new[] { "moneda.view", "moneda.updaterate", "cotizaciones.view" } : new[] { "cotizaciones.view" };
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext
+        {
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                permisos.Select(p => new System.Security.Claims.Claim("Permission", p)), "test"))
+        };
+        controller.ControllerContext = new ControllerContext { HttpContext = http };
+        controller.Url = new UrlDeConfigurar();
+
+        var json = ToJson(Assert.IsType<OkObjectResult>(await controller.Simular(RequestValido())).Value).RootElement;
+
+        Assert.False(json.TryGetProperty("falta", out _));
+        var configurar = json.GetProperty("configurar");
+        if (!puedeCargar)
+        {
+            Assert.Equal(JsonValueKind.Null, configurar.ValueKind);
+            return;
+        }
+        Assert.Equal("Configurar el dólar de hoy", configurar.GetProperty("texto").GetString());
+        Assert.Equal("/ConfiguracionMoneda?tab=hoy", configurar.GetProperty("url").GetString());
+    }
+
+    private sealed class UrlDeConfigurar : Microsoft.AspNetCore.Mvc.Routing.UrlHelperBase
+    {
+        public UrlDeConfigurar() : base(new ActionContext(new Microsoft.AspNetCore.Http.DefaultHttpContext(), new Microsoft.AspNetCore.Routing.RouteData(),
+            new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor())) { }
+
+        public override string? Action(Microsoft.AspNetCore.Mvc.Routing.UrlActionContext c) =>
+            $"/{c.Controller}?{string.Join("&", new Microsoft.AspNetCore.Routing.RouteValueDictionary(c.Values).Select(v => $"{v.Key}={v.Value}"))}";
+
+        public override string? RouteUrl(Microsoft.AspNetCore.Mvc.Routing.UrlRouteContext routeContext) => null;
+    }
+
     [Fact]
     public async Task Simular_ResultadoCreditoPersonal_SerializaCamposDePlanReadonly()
     {

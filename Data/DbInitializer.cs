@@ -43,6 +43,9 @@ namespace TheBuryProject.Data
                     return false;
                 }
 
+                // Base recién creada (o vacía): todavía no tiene historial de migraciones. Solo a ella se le ajustan los valores iniciales.
+                var esBaseNueva = previo.Verificado && !previo.TieneHistorial;
+
                 // Protección de bases reales: sin habilitación explícita no se migra una base con historial (ver MigracionesGuard).
                 await MigracionesGuard.AsegurarAutorizadoAsync(context, services.GetRequiredService<IConfiguration>(), migracionesExplicitas);
 
@@ -135,6 +138,12 @@ namespace TheBuryProject.Data
                     return false;
                 }
 
+                // Una base nueva nace con la semilla de las migraciones (puntaje 0 = $200.000, 1 a 5 = $0), una grilla que la regla de
+                // límites crecientes rechaza. Decisión del propietario: el crédito arranca cerrado, con los seis cupos en $0
+                // (docs/cierre-credito-cupos-cero-20261122.md §1). Las bases existentes no se tocan.
+                if (esBaseNueva)
+                    await PonerCuposInicialesEnCeroAsync(context, logger);
+
                 // Ejecutar seeder de roles, módulos y permisos
                 await RolesPermisosSeeder.SeedAsync(context, roleManager);
                 await SucursalesSeeder.SeedAsync(context, logger);
@@ -157,6 +166,37 @@ namespace TheBuryProject.Data
                 if (ex is MigracionesNoAutorizadasException) logger.LogCritical("{Mensaje}", ex.Message); else logger.LogError(ex, "Error durante la inicialización de la base de datos");
                 throw;
             }
+        }
+
+        /// <summary>Cupo de la semilla para el puntaje 0 (<c>HasData</c> de <see cref="PuntajeCreditoLimite"/>, Id 6).</summary>
+        internal const decimal CupoSemillaPuntajeCero = 200000m;
+
+        internal const string UsuarioSemilla = "System";
+
+        /// <summary>
+        /// Lleva a $0 el cupo del puntaje 0 solo si todavía tiene el valor de la semilla y lo escribió la semilla: lo que alguien haya
+        /// editado no se toca. Idempotente: con el cupo ya en $0 no escribe nada. Devuelve si cambió algo.
+        /// </summary>
+        internal static async Task<bool> PonerCuposInicialesEnCeroAsync(AppDbContext context, ILogger logger)
+        {
+            // El importe se compara en memoria: SQLite (pruebas) guarda los decimales como texto.
+            var semilla = (await context.PuntajesCreditoLimite
+                    .Where(p => p.Puntaje == 0 && p.UsuarioActualizacion == UsuarioSemilla)
+                    .ToListAsync())
+                .Where(p => p.LimiteMonto == CupoSemillaPuntajeCero)
+                .ToList();
+            if (semilla.Count == 0)
+                return false;
+
+            foreach (var fila in semilla)
+            {
+                fila.LimiteMonto = 0m;
+                fila.FechaActualizacion = DateTime.UtcNow;
+            }
+
+            await context.SaveChangesAsync();
+            logger.LogInformation("Base nueva: el cupo inicial del puntaje 0 quedó en $0, como los puntajes 1 a 5.");
+            return true;
         }
 
         private static async Task EnsureRoleMetadataAsync(

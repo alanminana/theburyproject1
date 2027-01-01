@@ -19,6 +19,7 @@ Generada por reflexión sobre `main` 81ca0839 (tests `MatrizPermisosGeneradorTes
 
 - Importación de maestros y Calidad de datos (2026-12-24, `task/importacion-maestros`): módulo nuevo `calidaddatos` con `view` (ver la pantalla, Configuración › Datos y documentos › «Calidad de datos»), `revalidate` («Revisar todos», POST `Revisar`), `export` (GET `Exportar`, la lista en CSV) y `correct` (GET `Corregir` y `Correccion`, POST `Corregir`, `Aplicar` y `Descartar`, todos con antiforgery). Cada pestaña (y su descarga) exige además ver ese maestro (`clientes.view`, `proveedores.view`, `productos.view`, `categorias.view` o `marcas.view`), porque la lista muestra nombres, documentos y CUIT; sin ninguno, la pantalla da 403. La planilla para corregir exige además el permiso de edición del maestro (`clientes.edit`, `proveedores.update`, `productos.update`, `categorias.update` o `marcas.update`), y cambiar costos o precios, `precios.apply`. Sembrados solo en SuperAdmin y Administrador; a otros roles se les asignan en Seguridad. Una vista previa es de quien la subió: otro usuario recibe 404.
 - Localidades oficiales (2026-12-28, `task/localidades-oficiales`, Q-44): dos POST nuevos en `CalidadDatos`, con antiforgery y sin permisos nuevos. `CorregirLocalidades` prepara la corrección automática con la lista oficial y pide `calidaddatos.correct` más `clientes.edit` (como la planilla de clientes); la vista previa, Aplicar y Descartar son las de siempre. `ActualizarLocalidades` descarga la lista y pide `calidaddatos.revalidate` («Revisar todos»). `LocalidadesApi/Buscar` (GET) es solo con sesión (sección 3). Roles sembrados sin cambios.
+- Reevaluación de Configuración (2026-12-31, Bloque B, `task/config-b-varios`): se retiraron dos acciones sin consumidores en vistas, JavaScript, pruebas de navegador ni scripts: `ConfiguracionMoraController` entero (solo tenía el GET JSON `GetConfiguracion`, con `configuracion.managepunitorio`) y el POST `Mora/GuardarConfiguracion` (formulario legado sin pantalla; la configuración vigente se guarda con `Mora/GuardarConfiguracionExpandida`, `mora.config`). Las dos responden 404. Ningún permiso cambia: `configuracion.managepunitorio` y `mora.config` siguen en uso.
 
 ## 2. Roles de sistema (permisos sembrados)
 
@@ -295,12 +296,6 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | GuardarConfiguracion | POST | C:moneda.view & M:moneda.configure | Authorize() |
 | GuardarVueltoDolares | POST | C:moneda.view & M:moneda.configure | Authorize() |
 | Index | GET | C:moneda.view | Authorize() |
-
-### ConfiguracionMoraController
-
-| Acción | HTTP | Permisos | Auth |
-|---|---|---|---|
-| GetConfiguracion | GET | C:configuracion.managepunitorio | Authorize() |
 
 ### ConfiguracionPagoController
 
@@ -690,7 +685,6 @@ Sembrados y asignables desde Seguridad > Roles, pero ningún `[PermisoRequerido]
 | CrearAcuerdo | POST | C:cobranzas.viewarrears & M:mora.manage | Authorize() |
 | EjecutarJob | POST | C:cobranzas.viewarrears & M:mora.manage | Authorize() |
 | FichaCliente | GET* | C:cobranzas.viewarrears & M:mora.view | Authorize() |
-| GuardarConfiguracion | POST | C:cobranzas.viewarrears & M:mora.config | Authorize() |
 | GuardarConfiguracionExpandida | POST | C:cobranzas.viewarrears & M:mora.config | Authorize() |
 | Index | GET* | C:cobranzas.viewarrears & M:mora.view | Authorize() |
 | Logs | GET* | C:cobranzas.viewarrears & M:mora.view | Authorize() |

@@ -1,0 +1,11 @@
+@model ConfigurarFaltante
+@* «Configurar…» junto a un rechazo por configuración faltante (B-9). Se dibuja DENTRO del aviso que ya muestra la pantalla, después del
+   mensaje, que no cambia. Destino, rótulo y permiso salen de Helpers/DestinosConfiguracion: sin el permiso de escritura del destino no se
+   dibuja nada. La vuelta (returnUrl) es la pantalla actual o Model.VolverA; el destino ofrece «Volver». *@
+@{
+    var enlace = DestinosConfiguracion.Enlace(Url, User, Model.Falta, Model.VolverA ?? Context.Request.DireccionActual());
+}
+@if (enlace is not null)
+{
+    <a href="@enlace.Url" class="erp-enlace" data-configurar-faltante="@enlace.Falta">@enlace.Texto</a>
+}

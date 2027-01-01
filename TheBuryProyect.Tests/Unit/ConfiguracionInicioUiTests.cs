@@ -89,12 +89,27 @@ public class ConfiguracionInicioUiTests
         Assert.All(vm.Faltantes, f => Assert.False(f.PuedeArreglar));
     }
 
+    // El recargo por atraso se ve con viewpunitorio y se guarda con managepunitorio: con uno solo, «Configurar» terminaba sin poder guardar.
     [Fact]
     public void CadaArreglo_PideElPermisoDeSuPantalla()
     {
-        var vm = ConfiguracionInicioUi.Armar(Con("configuracion.view", "configuracion.managepunitorio", "moneda.view", "moneda.updaterate"), TodoFalta);
-
+        var vm = ConfiguracionInicioUi.Armar(Con("configuracion.view", "configuracion.viewpunitorio", "configuracion.managepunitorio",
+            "moneda.view", "moneda.updaterate"), TodoFalta);
         Assert.Equal([false, false, true, true], vm.Faltantes.Select(f => f.PuedeArreglar));
+
+        var sinVerPunitorio = ConfiguracionInicioUi.Armar(Con("configuracion.view", "configuracion.managepunitorio"), TodoFalta);
+        Assert.False(sinVerPunitorio.Faltantes.Single(f => f.Fragmento == "s7").PuedeArreglar);
+    }
+
+    // Uno solo: el inicio y los rechazos de ventas, crédito y contrato llevan al mismo lugar con el mismo permiso.
+    [Fact]
+    public void LosFaltantes_SalenDelCatalogoDeDestinos()
+    {
+        var vm = ConfiguracionInicioUi.Armar(SuperAdmin, TodoFalta);
+        var faltas = new[] { FaltaConfiguracion.RecargoGeneral, FaltaConfiguracion.PlantillaContrato, FaltaConfiguracion.RecargoAtraso, FaltaConfiguracion.CotizacionDolar };
+
+        Assert.Equal(faltas.Select(f => (DestinosConfiguracion.De(f).Destino, DestinosConfiguracion.De(f).Fragmento)),
+            vm.Faltantes.Select(f => (f.Destino, f.Fragmento)));
     }
 
     [Fact]

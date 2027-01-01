@@ -984,8 +984,12 @@
         return request;
     }
 
+    // B-9: `configurar` ({ texto, url }) llega solo si falta configurar algo (el dólar de hoy) y el usuario puede arreglarlo;
+    // configurar-faltante.js valida la dirección y le suma la vuelta a esta pantalla.
     function mostrarErroresDeCalculo(data) {
-        showFeedback((data.errores || []).join(' ') || 'No se pudo calcular con estos datos. Revisalos.', 'error');
+        const enlace = window.TheBury?.enlaceConfigurar?.(data.configurar);
+        showFeedback((data.errores || []).join(' ') || 'No se pudo calcular con estos datos. Revisalos.', 'error',
+            enlace ? [{ texto: enlace.textContent, href: enlace.getAttribute('href') }] : []);
     }
 
     async function simular() {

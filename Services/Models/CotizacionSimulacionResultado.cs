@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace TheBuryProject.Services.Models;
 
 public sealed class CotizacionSimulacionResultado
@@ -5,6 +7,13 @@ public sealed class CotizacionSimulacionResultado
     public bool Exitoso { get; init; }
     public List<string> Advertencias { get; init; } = new();
     public List<string> Errores { get; init; } = new();
+
+    /// <summary>B-9: si el cálculo se rechazó porque falta configurar algo (el dólar de hoy), qué. No viaja al navegador.</summary>
+    [JsonIgnore]
+    public TheBuryProject.Models.Enums.FaltaConfiguracion? Falta { get; init; }
+
+    /// <summary>B-9: «Configurar…» ({ texto, url }) para quien puede arreglar <see cref="Falta"/>; lo completa el controller según el permiso.</summary>
+    public object? Configurar { get; set; }
     public List<CotizacionProductoResultado> Productos { get; init; } = new();
     public List<CotizacionMedioPagoResultado> OpcionesPago { get; init; } = new();
     public decimal Subtotal { get; init; }

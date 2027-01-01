@@ -72,8 +72,8 @@ namespace TheBuryProject.Services.Documentos
             var jurisdiccion = Requerido(input.Jurisdiccion, "La jurisdicción");
             var cuit = string.IsNullOrWhiteSpace(input.Cuit) ? null : input.Cuit.Trim();
             // Documento del titular: cualquiera del catálogo (vacío = DNI), validado con la regla de su tipo y guardado sin espacios,
-            // puntos ni guiones. Se copia a la plantilla de contrato, que lo vuelve a validar igual (con "37.898.524" no se podía
-            // volver a editar). El tipo solo se guarda si hay número.
+            // puntos ni guiones. Es la única fuente: la plantilla de contrato en uso lo copia de acá y no lo vuelve a validar.
+            // El tipo solo se guarda si hay número.
             var dni = TiposDocumentoIdentidad.NormalizarOpcional(input.Dni);
             var tipoDocumento = dni == null ? null : TiposDocumentoIdentidad.NormalizarTipo(input.TipoDocumento) ?? TiposDocumentoIdentidad.Dni;
 
@@ -179,6 +179,7 @@ namespace TheBuryProject.Services.Documentos
                     throw Invalido("El código debe tener entre 2 y 50 caracteres: letras mayúsculas, números o guion bajo.");
                 if (await _context.TiposDocumento.AnyAsync(t => t.Codigo == codigo))
                     throw Invalido($"Ya existe un tipo con el código {codigo}.");
+                await ValidarPrefijoLibreAsync(prefijo, idPropio: 0);
 
                 tipo = new TipoDocumento { Codigo = codigo };
                 _context.TiposDocumento.Add(tipo);
@@ -187,6 +188,9 @@ namespace TheBuryProject.Services.Documentos
             {
                 tipo = await _context.TiposDocumento.FirstOrDefaultAsync(t => t.Id == input.Id)
                     ?? throw Invalido("El tipo de documento no existe.");
+                // Solo al cambiar el prefijo: una pareja que ya estaba repetida no impide editar otra cosa del tipo.
+                if (NormalizarPrefijo(tipo.Prefijo) != prefijo)
+                    await ValidarPrefijoLibreAsync(prefijo, tipo.Id);
             }
 
             tipo.Nombre = input.Nombre.Trim();
@@ -200,6 +204,25 @@ namespace TheBuryProject.Services.Documentos
             await _context.SaveChangesAsync();
             await _auditoria.RegistrarEventoAsync("documentos", esNuevo ? "crear-tipo" : "modificar-tipo", nameof(TipoDocumento), tipo.Codigo);
             return tipo;
+        }
+
+        private static string NormalizarPrefijo(string? prefijo) => (prefijo ?? string.Empty).Trim().ToUpperInvariant();
+
+        /// <summary>
+        /// DF-10: el número es «prefijo-período-contador» con un contador por tipo (<see cref="DocumentoNumeracionService"/>), así que
+        /// dos tipos con el mismo prefijo darían los mismos números. Cuentan los demás tipos no eliminados, activos o inactivos.
+        /// Los prefijos de numeración de ventas y otros comprobantes (<c>PrefijosNumeracion</c>) son otra numeración y no se comparan.
+        /// </summary>
+        private async Task ValidarPrefijoLibreAsync(string prefijo, int idPropio)
+        {
+            // Son pocos tipos: se normalizan en memoria para no depender de la intercalación de la base.
+            var otros = await _context.TiposDocumento.AsNoTracking()
+                .Where(t => t.Id != idPropio)
+                .Select(t => new { t.Nombre, t.Prefijo })
+                .ToListAsync();
+            var enUso = otros.FirstOrDefault(t => NormalizarPrefijo(t.Prefijo) == prefijo);
+            if (enUso != null)
+                throw Invalido($"El prefijo {prefijo} ya lo usa el tipo «{enUso.Nombre}». Elegí otro: con el mismo prefijo, los dos tipos darían los mismos números.");
         }
 
         // ------------------------------------------------------------------ Plantillas

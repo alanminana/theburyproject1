@@ -5,7 +5,8 @@ namespace TheBuryProject.Tests.Unit;
 
 /// <summary>
 /// H-29: el endpoint legacy POST /Mora/GuardarConfiguracion persistía días de gracia y recargos negativos o fuera de rango
-/// (el formulario expandido sí los rechaza). Ahora comparte los mismos rangos.
+/// (el formulario expandido sí los rechaza). Ahora comparte los mismos rangos. El endpoint se retiró (B-5, 2026-12-31); el ViewModel
+/// sigue en uso (IMoraService.UpdateConfiguracionAsync), así que sus rangos se siguen probando.
 /// </summary>
 public class ConfiguracionMoraLegacyValidacionTests
 {

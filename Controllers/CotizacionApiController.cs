@@ -184,6 +184,7 @@ public sealed class CotizacionApiController : ControllerBase
         try
         {
             var resultado = await _calculator.SimularAsync(request, cancellationToken);
+            resultado.Configurar = DestinosConfiguracion.ParaJson(this, resultado.Falta);
             return Ok(resultado);
         }
         catch (OperationCanceledException)

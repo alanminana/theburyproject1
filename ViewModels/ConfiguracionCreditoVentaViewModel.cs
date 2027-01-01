@@ -169,6 +169,9 @@ namespace TheBuryProject.ViewModels
 
         public bool PlantillaActivaDisponible { get; set; }
 
+        /// <summary>B-9: de <see cref="DatosContractualesFaltantes"/>, lo que se arregla en Configuración (plantilla, recargo por atraso, empresa).</summary>
+        public List<TheBuryProject.Models.Enums.FaltaConfiguracion> FaltasConfiguracionContrato { get; set; } = new();
+
         public int CuotasMinPermitidas { get; set; } = 1;
 
         public int CuotasMaxPermitidas { get; set; } = 120;
@@ -246,6 +249,9 @@ namespace TheBuryProject.ViewModels
 
         /// <summary>Mensaje funcional que explica por qué no hay planes compatibles.</summary>
         public string? MotivoSinPlanes { get; set; }
+
+        /// <summary>B-9: si el motivo se arregla en Configuración (no hay planes que se ofrezcan), qué falta; null si no.</summary>
+        public TheBuryProject.Models.Enums.FaltaConfiguracion? FaltaSinPlanes { get; set; }
     }
 
     public class PerfilCreditoActivoViewModel

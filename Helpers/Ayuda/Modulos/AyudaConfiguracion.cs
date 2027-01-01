@@ -134,7 +134,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     ElegirMedio,
                     new(Ancla("medios-editar-medio"), "Editar medio", "Tocá «Editar medio».", AccionPaso.Tocar),
                     new("[data-medios-quitar]", "Eliminar",
-                        "Tocá «Eliminar» y confirmá. Si después lo volvés a agregar, sus tarjetas y cuotas vuelven quitadas. El recorrido termina acá: lo confirmás vos.")
+                        "Tocá «Eliminar» y confirmá. Si después lo volvés a agregar, sus tarjetas y cuotas vuelven quitadas. El crédito personal no se puede eliminar mientras tenga planes activos: primero desactivalos en Crédito personal. El recorrido termina acá: lo confirmás vos.")
                 ],
                 PermisosTarea: [ConfigEditar],
                 Requisito: new("al menos un medio de pago", "configuracion-agregar-medio")),
@@ -363,7 +363,7 @@ namespace TheBuryProject.Helpers.Ayuda
                 ["Views/ConfiguracionContratoCredito/Index_tw.cshtml"],
                 [
                     new(Ancla("contrato-condiciones"), "Nombre y vigencia", "Revisá «Nombre y vigencia»: el nombre, si está activa y desde cuándo rige.", AccionPaso.Completar),
-                    new(Ancla("contrato-vendedor"), "Quién vende", "Completá los «Datos del vendedor».", AccionPaso.Completar),
+                    new(Ancla("contrato-vendedor"), "Quién vende", "Los «Datos del vendedor» salen de «Datos de la empresa» y acá no se cambian."),
                     new(Ancla("contrato-textos"), "Textos", "Escribí los «Textos legales» del contrato y del pagaré.", AccionPaso.Completar),
                     new(Ancla("contrato-acciones"), "Guardar", "Tocá «Guardar plantilla». El recorrido termina acá: guardás vos.")
                 ],
@@ -376,8 +376,8 @@ namespace TheBuryProject.Helpers.Ayuda
                         "Escribí el «Nombre de la plantilla» y desde cuándo se usa. «Vigente hasta» es opcional.",
                         AccionPaso.Completar, Pantalla: PlantillaContratoNueva),
                     new("#pl-panel-vendedor", "Datos del vendedor",
-                        "Completá los datos de quien vende. Salen en cada contrato hecho con esta plantilla.",
-                        AccionPaso.Completar, Pantalla: PlantillaContratoNueva),
+                        "Ya están los datos de quien vende: salen de «Datos de la empresa» y acá no se cambian.",
+                        Pantalla: PlantillaContratoNueva),
                     new("#pl-panel-contrato", "Texto del contrato",
                         "Escribí el texto del contrato. Los botones de arriba agregan los datos que se completan solos. El del pagaré va más abajo, en «Texto del pagaré».",
                         AccionPaso.Completar, Pantalla: PlantillaContratoNueva),
@@ -460,7 +460,7 @@ namespace TheBuryProject.Helpers.Ayuda
                     new(Ancla("puntajes-ver"), "Mirar sin guardar",
                         "«Ver qué cambiaría» vuelve a calcular el puntaje de los clientes activos y te dice a cuántos les cambiaría. No guarda nada."),
                     new(Ancla("puntajes-aplicar"), "Guardar los nuevos",
-                        "«Aplicar» guarda los puntajes nuevos y cada cambio queda en el historial del cliente. Los puestos a mano no cambian. El recorrido termina acá: lo confirmás vos.")
+                        "«Aplicar» guarda los puntajes nuevos y cada cambio queda en el historial del cliente. Si algo falla, no se guarda ninguno. Los puestos a mano no cambian. El recorrido termina acá: lo confirmás vos.")
                 ]),
 
             // Datos del cliente y prefijos

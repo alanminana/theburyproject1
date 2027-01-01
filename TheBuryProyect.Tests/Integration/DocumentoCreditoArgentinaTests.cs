@@ -223,11 +223,15 @@ public class DocumentoCreditoArgentinaTests : DocumentoTestBase
 
         Context.ChangeTracker.Clear();
         Assert.Equal(esperado, (await Context.EmpresasConfiguracion.SingleAsync()).Dni);
-        var editor = await new PlantillaContratoCreditoService(Context, NullLogger<PlantillaContratoCreditoService>.Instance).ObtenerParaEdicionAsync();
+        var servicio = new PlantillaContratoCreditoService(Context, NullLogger<PlantillaContratoCreditoService>.Instance);
+        var editor = await servicio.ObtenerParaEdicionAsync();
         Assert.Equal(esperado, editor.DniVendedor);
+        // B-8: el documento del vendedor sale de «Datos de la empresa» y el formulario de la plantilla no lo valida: ni un dato viejo
+        // («LE 12.345.678») traba el guardado, y la plantilla vuelve a tomar el de la empresa.
         var errores = new List<ValidationResult>();
         Validator.TryValidateObject(editor, new ValidationContext(editor), errores, validateAllProperties: true);
-        Assert.Equal(!esperado.All(char.IsDigit), errores.Any(e => e.MemberNames.Contains(nameof(editor.DniVendedor))));
+        Assert.DoesNotContain(errores, e => e.MemberNames.Contains(nameof(editor.DniVendedor)));
+        Assert.Equal(esperado, (await servicio.GuardarAsync(editor)).DniVendedor);
     }
 
     // ------------------------------------------------------------------ CASO A: entrega + 2 cuotas

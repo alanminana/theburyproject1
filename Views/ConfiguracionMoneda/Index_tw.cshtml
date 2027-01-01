@@ -14,6 +14,11 @@
     ViewData["CfgSoloLectura"] = Model.Tab is ConfiguracionMonedaViewModel.TabAjustes or ConfiguracionMonedaViewModel.TabPrecios
         && !User.TienePermiso("moneda", "configure");
     var esHistorial = Model.Tab == ConfiguracionMonedaViewModel.TabHistorial;
+    // Se llegó desde otra pantalla («Configurar el dólar de hoy» de un rechazo): «Volver» a la derecha del título.
+    if (ViewData["ReturnUrl"] is string { Length: > 0 })
+    {
+        ViewData["CfgAcciones"] = "~/Views/ConfiguracionCliente/_VolverConfiguracion.cshtml";
+    }
 }
 
 @section Styles {

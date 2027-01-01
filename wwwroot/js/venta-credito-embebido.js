@@ -111,17 +111,26 @@
         return detalle;
     }
 
-    function mostrarError(mensaje) {
+    // B-9: `configurar` ({ texto, url }) llega del servidor solo si falta configurar algo y el usuario puede arreglarlo; el enlace
+    // vuelve a esta venta (configurar-faltante.js). Sin él, el aviso queda como siempre.
+    let ultimoError = null;   // { texto, configurar } del aviso visible, para volver a mostrarlo tras recargar el fragmento
+
+    function mostrarError(mensaje, configurar) {
         if (!errorBox) return;
-        errorBox.textContent = mensajeControladoNoViable(mensaje);
+        const texto = mensajeControladoNoViable(mensaje);
+        ultimoError = { texto, configurar };
+        const volverA = ventaId ? `/Venta/Edit/${ventaId}` : undefined;
+        if (window.TheBury?.mostrarConConfigurar) window.TheBury.mostrarConConfigurar(errorBox, texto, configurar, volverA);
+        else errorBox.textContent = texto;
         show(errorBox);
         // El contrato se genera en «Revisar y confirmar», donde este aviso no se ve: va también sobre los botones.
-        if (pasoActivo() === 'revisar') window.VentaWizard?.avisar?.(errorBox.textContent);
+        if (pasoActivo() === 'revisar') window.VentaWizard?.avisar?.(texto);
     }
 
     function ocultarError() {
         hide(errorBox);
         if (errorBox) errorBox.textContent = '';
+        ultimoError = null;
     }
 
     // ── Persistir el borrador la primera vez que hace falta ────────────────
@@ -229,7 +238,7 @@
                     debeResincronizarBorrador = true;
                     return 'reintentar';
                 }
-                mostrarError(data?.message || 'No se pudieron traer las cuotas del crédito.');
+                mostrarError(data?.message || 'No se pudieron traer las cuotas del crédito.', data?.configurar);
                 cargado = false;
                 return;
             }
@@ -348,9 +357,9 @@
 
             // Recarga fresca: el servidor decide si el contrato quedó generado (o si sigue
             // faltando algún dato contractual) — nunca se asume nada del lado del navegador.
-            const fallo = verUrl ? '' : errorBox?.textContent;
+            const fallo = verUrl || !errorBox?.textContent ? null : ultimoError;
             await cargarConfigurador();
-            if (fallo) mostrarError(fallo);
+            if (fallo) mostrarError(fallo.texto, fallo.configurar);
             // El botón pulsado se reemplaza: el foco sigue en el contrato.
             document.querySelector('#revision-credito-contrato-slot :is(a, button)')?.focus();
         });
@@ -432,7 +441,8 @@
                 contenedor.dispatchEvent(new CustomEvent('credito:cotizacion-cambio', { detail: data }));
             }
             if (!resp.ok || !data?.success) {
-                mostrarError(data?.message || (data?.errors && Object.values(data.errors).flat().join(' ')) || 'No se pudieron guardar las cuotas. Revisá los datos.');
+                mostrarError(data?.message || (data?.errors && Object.values(data.errors).flat().join(' ')) || 'No se pudieron guardar las cuotas. Revisá los datos.',
+                    data?.configurar);
                 return false;
             }
             return true;
@@ -458,7 +468,7 @@
             });
             const data = await resp.json().catch(() => null);
             if (!resp.ok || !data?.success) {
-                mostrarError(data?.message || 'No se pudo generar el contrato.');
+                mostrarError(data?.message || 'No se pudo generar el contrato.', data?.configurar);
                 return null;
             }
             return data.verUrl || null;

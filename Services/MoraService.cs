@@ -6,6 +6,7 @@ using TheBuryProject.Data;
 using TheBuryProject.Helpers;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Auditoria;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
 using TheBuryProject.Services.Moneda;
@@ -792,6 +793,66 @@ namespace TheBuryProject.Services
             (nameof(ConfiguracionMoraExpandidaViewModel.PorcentajeRecuperacionScore), (c, v) => c.PorcentajeRecuperacionScore = v.PorcentajeRecuperacionScore),
         };
 
+        // B-6 (R10): el cambio de la configuración de mora deja el valor de antes y el de después. Los que tiene la pantalla
+        // (Configuración › Créditos y mora › Avisos y mora) van con su texto; el resto, con el nombre del dato.
+        public const string AccionAuditoriaConfiguracion = "ConfiguracionMora";
+
+        private static string Opcion(object valor) => RotulosAuditoria.Humanizar(valor.ToString() ?? string.Empty).ToLowerInvariant();
+
+        private static readonly CampoAuditado[] CamposConfiguracionMora =
+        [
+            new(nameof(ConfiguracionMora.DiasAntesAlertaPreventiva), "Avisar que una cuota está por vencer (días antes)"),
+            new(nameof(ConfiguracionMora.DiasGracia), "Contar una cuota en mora después de (días de vencida)"),
+            new(nameof(ConfiguracionMora.DiasGraciaIncumplimientoAcuerdo), "Dar por incumplido un acuerdo de pago después de (días sin pagar)"),
+            new(nameof(ConfiguracionMora.ProcesoAutomaticoActivo), "Revisar automáticamente todos los días", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.HoraEjecucionDiaria), "A las", FormatoAuditoria.Hora),
+            new(nameof(ConfiguracionMora.ActualizarMoraAutomaticamente), "Además de avisar, actualizar cuotas y puntajes", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.CambiarEstadoCuotaAuto), "Marcar como vencidas las cuotas que pasaron su fecha", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.ImpactarScorePorMora), "Recalcular el puntaje de los clientes en mora", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.TipoTasaMora), "Tipo de tasa", Mostrar: Opcion),
+            new(nameof(ConfiguracionMora.TasaMoraBase), "Tasa base de mora", FormatoAuditoria.Porcentaje),
+            new(nameof(ConfiguracionMora.BaseCalculoMora), "Base de cálculo", Mostrar: Opcion),
+            new(nameof(ConfiguracionMora.EscalonamientoActivo), "Escalonamiento", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.TasaPrimerMes), "Tasa del primer mes", FormatoAuditoria.Porcentaje),
+            new(nameof(ConfiguracionMora.TasaSegundoMes), "Tasa del segundo mes", FormatoAuditoria.Porcentaje),
+            new(nameof(ConfiguracionMora.TasaTercerMesEnAdelante), "Tasa del tercer mes en adelante", FormatoAuditoria.Porcentaje),
+            new(nameof(ConfiguracionMora.TopeMaximoMoraActivo), "Tope máximo", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.TipoTopeMora), "Tipo de tope", Mostrar: Opcion),
+            new(nameof(ConfiguracionMora.ValorTopeMora), "Valor del tope"),
+            new(nameof(ConfiguracionMora.MoraMinima), "Mora mínima", FormatoAuditoria.Pesos),
+            new(nameof(ConfiguracionMora.DiasParaPrioridadMedia), "Días para prioridad media"),
+            new(nameof(ConfiguracionMora.DiasParaPrioridadAlta), "Días para prioridad alta"),
+            new(nameof(ConfiguracionMora.DiasParaPrioridadCritica), "Días para prioridad crítica"),
+            new(nameof(ConfiguracionMora.MontoParaPrioridadMedia), "Monto para prioridad media", FormatoAuditoria.Pesos),
+            new(nameof(ConfiguracionMora.MontoParaPrioridadAlta), "Monto para prioridad alta", FormatoAuditoria.Pesos),
+            new(nameof(ConfiguracionMora.MontoParaPrioridadCritica), "Monto para prioridad crítica", FormatoAuditoria.Pesos),
+            new(nameof(ConfiguracionMora.AlertasPreventivasActivas), "Alertas preventivas", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.NotificacionesActivas), "Notificaciones", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.WhatsAppActivo), "WhatsApp", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.EmailActivo), "Email", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.CanalPreferido), "Canal preferido", Mostrar: Opcion),
+            new(nameof(ConfiguracionMora.NotificarProximoVencimiento), "Notificar el próximo vencimiento", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.DiasAntesNotificacionPreventiva), "Días antes para notificar"),
+            new(nameof(ConfiguracionMora.NotificarCuotaVencida), "Notificar la cuota vencida", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.NotificarMoraAcumulada), "Notificar la mora acumulada", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.FrecuenciaRecordatorioMora), "Frecuencia del recordatorio (días)"),
+            new(nameof(ConfiguracionMora.MaximoNotificacionesDiarias), "Máximo de notificaciones por día"),
+            new(nameof(ConfiguracionMora.MaximoNotificacionesPorCuota), "Máximo de notificaciones por cuota"),
+            new(nameof(ConfiguracionMora.HoraInicioEnvio), "Hora de inicio del envío", FormatoAuditoria.Hora),
+            new(nameof(ConfiguracionMora.HoraFinEnvio), "Hora de fin del envío", FormatoAuditoria.Hora),
+            new(nameof(ConfiguracionMora.EnviarFinDeSemana), "Enviar los fines de semana", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.DiasMaximosSinGestion), "Días máximos sin gestión"),
+            new(nameof(ConfiguracionMora.DiasParaCumplirPromesa), "Días para cumplir una promesa"),
+            new(nameof(ConfiguracionMora.MaximoCuotasAcuerdo), "Máximo de cuotas en un acuerdo"),
+            new(nameof(ConfiguracionMora.PorcentajeMinimoEntrega), "Entrega mínima", FormatoAuditoria.Porcentaje),
+            new(nameof(ConfiguracionMora.PermitirCondonacionMora), "Permitir condonar la mora", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.PuntosRestarPorCuotaVencida), "Puntos a restar por cuota vencida"),
+            new(nameof(ConfiguracionMora.PuntosRestarPorDiaMora), "Puntos a restar por día de mora"),
+            new(nameof(ConfiguracionMora.PuntosMaximosARestar), "Puntos máximos a restar"),
+            new(nameof(ConfiguracionMora.RecuperarScoreAlPagar), "Recuperar el puntaje al pagar", FormatoAuditoria.SiNo),
+            new(nameof(ConfiguracionMora.PorcentajeRecuperacionScore), "Recuperación del puntaje", FormatoAuditoria.Porcentaje),
+        ];
+
         public async Task<ConfiguracionMora> UpdateConfiguracionExpandidaAsync(
             ConfiguracionMoraExpandidaViewModel viewModel,
             IEnumerable<string>? camposEnviados = null)
@@ -827,14 +888,20 @@ namespace TheBuryProject.Services
 
                 config.UpdatedAt = DateTime.UtcNow;
 
+                if (_auditoria != null && DiferenciasAuditoria.Cambios(_context.Entry(config), CamposConfiguracionMora) is { } cambios)
+                    _auditoria.AgregarEvento("Mora", AccionAuditoriaConfiguracion, $"{nameof(ConfiguracionMora)}:{config.Id}",
+                        DiferenciasAuditoria.Detalle("Cambió la configuración de mora", cambios));
+
                 try
                 {
                     await _context.SaveChangesAsync();
                 }
                 catch (DbUpdateConcurrencyException)
                 {
-                    // Descarta la entidad obsoleta del contexto: nada de lo aplicado se persistió.
+                    // Descarta la entidad obsoleta del contexto: nada de lo aplicado se persistió. Tampoco su evento de auditoría.
                     _context.Entry(config).State = EntityState.Detached;
+                    foreach (var evento in _context.ChangeTracker.Entries<SeguridadEventoAuditoria>().Where(e => e.State == EntityState.Added).ToList())
+                        evento.State = EntityState.Detached;
                     _configuracion = null;
                     throw new InvalidOperationException("La configuración fue modificada por otro usuario. Recargá los datos e intentá nuevamente.");
                 }

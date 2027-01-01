@@ -89,10 +89,13 @@ namespace TheBuryProject.Controllers
         public const string AbrirCargaManual = "DolarAbrirCargaManual";
 
         /// <param name="cargar">«1» desde «Cargar a mano» del encabezado: solo decide si la ventana se abre al llegar.</param>
+        /// <param name="returnUrl">B-9: se llega desde un rechazo con «Configurar el dólar de hoy»; «Volver» regresa ahí (solo una dirección local).</param>
         [HttpGet]
         public async Task<IActionResult> Index(
-            string? tab = null, TipoDolar? tipo = null, int pagina = 1, string? cargar = null, CancellationToken cancellationToken = default)
+            string? tab = null, TipoDolar? tipo = null, int pagina = 1, string? cargar = null, string? returnUrl = null,
+            CancellationToken cancellationToken = default)
         {
+            ViewData["ReturnUrl"] = Url.GetSafeReturnUrl(returnUrl);
             // Sin pestaña: un enlace viejo con filtro o página del historial sigue abriendo el historial.
             tab ??= tipo.HasValue || pagina > 1 ? ConfiguracionMonedaViewModel.TabHistorial : null;
             var modelo = await ArmarModeloAsync(tab, tipo, pagina, cancellationToken);

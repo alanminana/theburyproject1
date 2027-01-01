@@ -139,6 +139,25 @@ public class DocumentosConfigPantallasHttpTests : IClassFixture<CustomWebApplica
         Assert.Contains(Campos(html), c => c is { Key: "Descripcion", Value: "Descripción a medio escribir" });
     }
 
+    // DF-10: un prefijo que ya usa otro tipo vuelve junto a su campo y dice qué tipo lo usa.
+    [Fact]
+    public async Task Tipo_ConElPrefijoDeOtroTipo_DiceQuienLoUsaJuntoAlCampo()
+    {
+        var tipos = await LeerAsync(ctx => ctx.TiposDocumento.OrderBy(t => t.Id)
+            .Select(t => new { t.Id, t.Nombre, t.Prefijo }).Take(2).ToListAsync());
+        Assert.Equal(2, tipos.Count);
+        Assert.NotEqual(tipos[0].Prefijo, tipos[1].Prefijo);
+
+        using var resp = await GuardarAsync($"/DocumentosConfig/TipoEdit/{tipos[0].Id}", ("Prefijo", tipos[1].Prefijo));
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+        var error = ErrorDe(await resp.Content.ReadAsStringAsync(), "Prefijo-error");
+        Assert.StartsWith($"El prefijo {tipos[1].Prefijo}", error);
+        Assert.Contains($"«{tipos[1].Nombre}»", error);
+        Assert.Equal(tipos[0].Prefijo,
+            await LeerAsync(ctx => ctx.TiposDocumento.Where(t => t.Id == tipos[0].Id).Select(t => t.Prefijo).SingleAsync()));
+    }
+
     [Fact]
     public async Task Paquete_SinDocumentos_LoPideJuntoALaLista()
     {

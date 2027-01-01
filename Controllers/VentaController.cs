@@ -477,6 +477,7 @@ namespace TheBuryProject.Controllers
                 _logger.LogInformation("Venta en USD: la cotización cambió; se pide reconfirmar");
                 ModelState.Remove(nameof(VentaViewModel.CotizacionPactoMostradaId));
                 ModelState.AddModelError("", ex.Message);
+                DestinosConfiguracion.Anotar(ViewData, ex);
                 viewModel.CotizacionPactoMostradaId = ex.Vigente?.Id;
                 return await RetornarVistaConDatos(viewModel);
             }
@@ -485,6 +486,7 @@ namespace TheBuryProject.Controllers
                 var mensaje = CrearMensajePresentacionCondicionesPago(ex.Message);
                 _logger.LogWarning(ex, "Venta rechazada por condiciones de pago en Create");
                 ModelState.AddModelError("", mensaje);
+                DestinosConfiguracion.Anotar(ViewData, ex);
                 return await RetornarVistaConDatos(viewModel);
             }
             catch (InvalidOperationException ex)
@@ -492,6 +494,7 @@ namespace TheBuryProject.Controllers
                 // Regla de negocio con mensaje ya redactado para el operador (ver Edit POST).
                 _logger.LogWarning(ex, "Venta rechazada por regla de negocio en Create");
                 ModelState.AddModelError("", ex.Message);
+                DestinosConfiguracion.Anotar(ViewData, ex);
                 return await RetornarVistaConDatos(viewModel);
             }
             catch (Exception ex)
@@ -883,6 +886,7 @@ namespace TheBuryProject.Controllers
                 _logger.LogInformation("Venta en USD: la cotización cambió; se pide reconfirmar");
                 ModelState.Remove(nameof(VentaViewModel.CotizacionPactoMostradaId));
                 ModelState.AddModelError("", ex.Message);
+                DestinosConfiguracion.Anotar(ViewData, ex);
                 viewModel.CotizacionPactoMostradaId = ex.Vigente?.Id;
                 return await RetornarVistaEdicionConDatos(viewModel);
             }
@@ -891,6 +895,7 @@ namespace TheBuryProject.Controllers
                 var mensaje = CrearMensajePresentacionCondicionesPago(ex.Message);
                 _logger.LogWarning(ex, "Edit(POST) venta {Id} rechazada por condiciones de pago", id);
                 ModelState.AddModelError("", mensaje);
+                DestinosConfiguracion.Anotar(ViewData, ex);
                 return await RetornarVistaEdicionConDatos(viewModel);
             }
             catch (InvalidOperationException ex)
@@ -900,6 +905,7 @@ namespace TheBuryProject.Controllers
                 // como warning. No es una falla del sistema.
                 _logger.LogWarning(ex, "Edit(POST) venta {Id} rechazada por regla de negocio", id);
                 ModelState.AddModelError("", ex.Message);
+                DestinosConfiguracion.Anotar(ViewData, ex);
                 return await RetornarVistaEdicionConDatos(viewModel);
             }
             catch (Exception ex)
@@ -1210,11 +1216,13 @@ namespace TheBuryProject.Controllers
             {
                 _logger.LogWarning(ex, "No se pudo preparar venta {Id}", id);
                 TempData["Error"] = ex.Message;
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al preparar venta {Id}", id);
                 TempData["Error"] = "Error al preparar la venta: " + ex.Message;
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
 
             return RedirectToAction(nameof(Details), new { id });
@@ -1519,11 +1527,13 @@ namespace TheBuryProject.Controllers
             {
                 _logger.LogWarning(ex, "Venta {Id} rechazada por condiciones de pago al confirmar", id);
                 TempData["Error"] = CrearMensajePresentacionCondicionesPago(ex.Message);
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al confirmar venta: {Id}", id);
                 TempData["Error"] = "Error al confirmar la venta: " + ex.Message;
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
 
             return RedirectToAction(nameof(Details), new { id });
@@ -2146,6 +2156,7 @@ namespace TheBuryProject.Controllers
                 // propio del servicio y se muestra en Details, que sí renderiza TempData (antes se perdía en el redirect).
                 _logger.LogWarning(ex, "Facturación rechazada para la venta {Id}", facturaViewModel.VentaId);
                 TempData["Error"] = "No se pudo facturar la venta: " + ex.Message;
+                DestinosConfiguracion.Anotar(TempData, ex);
                 return RedirectToAction(nameof(Details), new { id = facturaViewModel.VentaId });
             }
             catch (Exception ex)
@@ -2232,16 +2243,19 @@ namespace TheBuryProject.Controllers
             {
                 _logger.LogWarning(ex, "Venta {Id} rechazada por condiciones de pago en ConfirmarYFacturar", id);
                 TempData["Error"] = CrearMensajePresentacionCondicionesPago(ex.Message);
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
             catch (InvalidOperationException ex)
             {
                 _logger.LogWarning(ex, "ConfirmarYFacturar venta {Id} bloqueada", id);
                 TempData["Error"] = ex.Message + " No se confirmó ni se facturó nada: podés corregirlo y volver a intentar.";
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Error al confirmar y facturar venta {Id}", id);
                 TempData["Error"] = "Error al confirmar y facturar la venta: " + ex.Message;
+                DestinosConfiguracion.Anotar(TempData, ex);
             }
 
             return RedirectToAction(nameof(Details), new { id });

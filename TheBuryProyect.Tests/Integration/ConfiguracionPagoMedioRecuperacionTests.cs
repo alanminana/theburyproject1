@@ -239,6 +239,72 @@ public sealed class ConfiguracionPagoMedioRecuperacionTests : IDisposable
         Assert.Equal(4m, (await CreditoPersonalAsync()).TasaInteresMensualCreditoPersonal);
     }
 
+    // ── B-4 (DF-5): la baja del crédito personal con planes activos ──
+
+    private async Task SembrarPlanesCreditoPersonalAsync(params (int Cuotas, bool Activo)[] planes)
+    {
+        _context.ConfiguracionCreditoPersonalCuotas.AddRange(planes.Select(p =>
+            new ConfiguracionCreditoPersonalCuota { CantidadCuotas = p.Cuotas, TasaMensual = 10m, Activo = p.Activo }));
+        await _context.SaveChangesAsync();
+        _context.ChangeTracker.Clear();
+    }
+
+    [Fact]
+    public async Task EliminarCreditoPersonal_ConPlanesActivos_SeRechazaConLaCantidadYDondeDesactivarlos_YNoCambiaNada()
+    {
+        var medio = await SembrarCreditoPersonalAsync(tasa: 4m);
+        await SembrarPlanesCreditoPersonalAsync((6, true), (12, true), (18, false));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.EliminarMedioPagoAsync(medio.Id));
+
+        Assert.Equal(
+            "No se puede eliminar el crédito personal: tiene 2 planes activos. Primero desactivalos en Configuración › Créditos y mora › " +
+            "Crédito personal (desmarcá «Se ofrece» en cada plan y guardá).", ex.Message);
+        _context.ChangeTracker.Clear();
+        var fila = await CreditoPersonalAsync();
+        Assert.False(fila.IsDeleted);
+        Assert.True(fila.Activo);
+        Assert.Equal(2, await _context.ConfiguracionCreditoPersonalCuotas.CountAsync(c => c.Activo));
+        Assert.Empty(_auditoria.Eventos);
+    }
+
+    [Fact]
+    public async Task EliminarCreditoPersonal_ConUnSoloPlanActivo_LoDiceEnSingular()
+    {
+        var medio = await SembrarCreditoPersonalAsync(tasa: 4m);
+        await SembrarPlanesCreditoPersonalAsync((6, true));
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() => _service.EliminarMedioPagoAsync(medio.Id));
+
+        Assert.StartsWith("No se puede eliminar el crédito personal: tiene 1 plan activo. Primero desactivalo en Configuración", ex.Message);
+    }
+
+    [Fact]
+    public async Task EliminarCreditoPersonal_SinPlanesActivos_SeElimina_YLosPlanesQuedanComoEstaban()
+    {
+        var medio = await SembrarCreditoPersonalAsync(tasa: 4m);
+        await SembrarPlanesCreditoPersonalAsync((6, false), (12, false));
+
+        Assert.True(await _service.EliminarMedioPagoAsync(medio.Id));
+
+        _context.ChangeTracker.Clear();
+        var fila = await CreditoPersonalAsync();
+        Assert.True(fila.IsDeleted);
+        Assert.False(fila.Activo);
+        Assert.Equal(4m, fila.TasaInteresMensualCreditoPersonal);
+        Assert.Equal(2, await _context.ConfiguracionCreditoPersonalCuotas.CountAsync());
+        Assert.Contains(_auditoria.Eventos, e => e.Accion == ConfiguracionPagoService.AccionAuditoriaMedio && e.Detalle!.StartsWith("Eliminó el medio Crédito personal"));
+    }
+
+    [Fact]
+    public async Task EliminarOtroMedio_NoMiraLosPlanesDelCreditoPersonal()
+    {
+        var (medio, _, _, _) = await SembrarCreditoAsync();
+        await SembrarPlanesCreditoPersonalAsync((6, true));
+
+        Assert.True(await _service.EliminarMedioPagoAsync(medio.Id));
+    }
+
     [Fact]
     public async Task ConElMedioCreditoPersonalEliminado_GuardarSeRechaza_SinEscribirNada()
     {

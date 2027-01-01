@@ -13,6 +13,8 @@ Base: `main` ddcef55c. Solo se agregó una prueba, un control SQL de solo lectur
 
 Nada se escribe por código ni por SQL: el SQL de este PR solo **lee**. **La semilla de las migraciones deja el puntaje 0 en $200.000**, por lo que una instalación nueva debe llevarlo a $0 por pantalla antes de operar y comprobarlo con el control de §4.
 
+**Actualización 2026-12-31 (DF-1, reevaluación de Configuración):** el arranque de una base **nueva** (sin historial de migraciones) lleva solo el puntaje 0 a $0 si todavía vale $200.000 y lo escribió la semilla (`UsuarioActualizacion = 'System'`): `DbInitializer.PonerCuposInicialesEnCeroAsync`, idempotente, probado en `CuposInicialesBaseNuevaTests`. Sin ese paso la grilla de la semilla (0 = $200.000, 1 a 5 = $0) no pasaba la regla de límites crecientes y el primer guardado de Crédito personal fallaba. La semilla (`HasData`) no cambió y **las bases existentes no se tocan**; el control de §4 y `scripts/install/cerrar-credito-inicial.py` siguen valiendo (si ya están en $0, el script no escribe).
+
 ## 2. Qué determina realmente el cupo (verificado en el código de `main`)
 
 1. **Autoridad única del cupo**: `PuntajeCreditoLimite` (tabla `PuntajeCreditoLimites`), resuelta por `CreditoDisponibleService.ResolverLimiteAsync`. La semilla trae filas solo para los puntajes 0 a 5; para 6 a 10 no hay fila: el cálculo lanza `CreditoDisponibleException`; la validación de venta lo toma como cupo $0 (`NoViable`). Matiz: la comprobación secundaria al confirmar (`VentaService`, ~línea 5501) captura esa excepción y conserva la validación legacy, pero la venta ya fue bloqueada al crearse.
@@ -68,7 +70,7 @@ Cuando el propietario decida abrir el crédito (definir cupos por puntaje, plane
 
 ## 5. Decisión sobre la semilla de $200.000
 
-No se cambió: la semilla vive en una migración (`HasData`), y corregirla exigiría una migración nueva que además se aplicaría a las bases existentes. El propietario pidió no tocar bases existentes ni migrar sin autorización. **Propuesta opcional** (requiere autorización): migración condicional que ponga el puntaje 0 en $0 solo si todavía vale exactamente $200.000 con `UsuarioActualizacion = 'System'` (sin alterar lo que alguien haya editado). Mientras tanto la condición se garantiza con el procedimiento y el control de §1 y §4.
+No se cambió: la semilla vive en una migración (`HasData`), y corregirla exigiría una migración nueva que además se aplicaría a las bases existentes. El propietario pidió no tocar bases existentes ni migrar sin autorización. **Propuesta opcional** (requiere autorización): migración condicional que ponga el puntaje 0 en $0 solo si todavía vale exactamente $200.000 con `UsuarioActualizacion = 'System'` (sin alterar lo que alguien haya editado). Mientras tanto la condición se garantiza con el procedimiento y el control de §1 y §4. Desde 2026-12-31 las bases nuevas la cumplen solas al arrancar (§1, DF-1), sin migración.
 
 ## 6. Estado
 

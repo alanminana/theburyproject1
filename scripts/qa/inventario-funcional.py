@@ -47,7 +47,7 @@ def modulo_de(controlador, accion):
         'CotizacionApi': 'Ventas y Cotizaciones', 'VentaCostoServicios': 'Ventas y Cotizaciones',
         'Caja': 'Caja',
         'Credito': 'Crédito', 'Mantenimiento': 'Crédito', 'ContratoVentaCredito': 'Crédito',
-        'Mora': 'Mora y Acuerdos', 'ConfiguracionMora': 'Mora y Acuerdos',
+        'Mora': 'Mora y Acuerdos',
         'Proveedor': 'Compras', 'OrdenCompra': 'Compras',
         'Catalogo': 'Stock', 'Producto': 'Stock', 'ProductoApi': 'Stock', 'Categoria': 'Stock', 'Marca': 'Stock',
         'MovimientoStock': 'Stock', 'AlertaStock': 'Stock', 'CambiosPrecios': 'Stock',

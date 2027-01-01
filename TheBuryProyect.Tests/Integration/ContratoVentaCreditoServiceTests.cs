@@ -349,6 +349,44 @@ public class ContratoVentaCreditoServiceTests : IDisposable
         Assert.Equal(snapshot1, releido.DatosSnapshotJson);
     }
 
+    /// <summary>
+    /// B-8: el vendedor sale de «Datos de la empresa». Cambiarla y guardar la plantilla llega a los contratos nuevos; el ya emitido conserva
+    /// el vendedor de su snapshot, que es de donde se vuelve a imprimir.
+    /// </summary>
+    [Fact]
+    public async Task CambiarLosDatosDeLaEmpresa_LlegaALosContratosNuevos_YElEmitidoConservaSuVendedor()
+    {
+        var venta1 = await SeedMoraContractualAsync(textoPagare: "PAGARE de {{VENDEDOR_NOMBRE}}");
+        var contrato1 = await _service.GenerarAsync(venta1.Id, "tester");
+        var snapshot1 = contrato1.DatosSnapshotJson;
+        Assert.Equal("The Bury", Vendedor(contrato1).GetProperty("Nombre").GetString());
+
+        _context.EmpresasConfiguracion.Add(new EmpresaConfiguracion
+        {
+            Nombre = "Empresa Nueva SA", Domicilio = "Calle Nueva 1", Cuit = "30-99999999-1", Ciudad = "Córdoba", Jurisdiccion = "Córdoba"
+        });
+        await _context.SaveChangesAsync();
+        var plantillas = new PlantillaContratoCreditoService(_context, NullLogger<PlantillaContratoCreditoService>.Instance);
+        var guardada = await plantillas.GuardarAsync(await plantillas.ObtenerParaEdicionAsync());
+        Assert.Equal(("Empresa Nueva SA", "Calle Nueva 1", "Córdoba"), (guardada.NombreVendedor, guardada.DomicilioVendedor, guardada.CiudadFirma));
+
+        var venta2 = await SeedVentaCreditoAsync(new[] { DetalleSeed("P2", "Producto 2", subtotal: 500m, subtotalFinal: 500m) }, total: 500m);
+        // SeedVentaCreditoAsync siembra otra plantilla activa y más nueva: se apaga para que el contrato nuevo salga con la guardada.
+        foreach (var otra in await _context.PlantillasContratoCredito.Where(p => p.Id != guardada.Id).ToListAsync())
+            otra.Activa = false;
+        await _context.SaveChangesAsync();
+        var contrato2 = await _service.GenerarAsync(venta2.Id, "tester");
+
+        Assert.Equal(guardada.Id, contrato2.PlantillaContratoCreditoId);
+        Assert.Equal(("Empresa Nueva SA", "Córdoba"),
+            (Vendedor(contrato2).GetProperty("Nombre").GetString(), Vendedor(contrato2).GetProperty("CiudadFirma").GetString()));
+        _context.ChangeTracker.Clear();
+        var releido = await _context.ContratosVentaCredito.AsNoTracking().FirstAsync(c => c.Id == contrato1.Id);
+        Assert.Equal(snapshot1, releido.DatosSnapshotJson);
+        Assert.Equal("The Bury", Vendedor(releido).GetProperty("Nombre").GetString());
+        Assert.Equal("PAGARE de The Bury", ContratoVentaCreditoService.ResolverTextosHistoricos(releido).Pagare);
+    }
+
     [Fact]
     public async Task DomicilioProvisional_BloqueaContratoYPagare()
     {

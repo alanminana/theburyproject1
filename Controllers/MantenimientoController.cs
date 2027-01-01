@@ -39,7 +39,7 @@ namespace TheBuryProject.Controllers
 
         /// <summary>
         /// Tono y texto del resultado según lo que informó el servicio: éxito (ningún fallo), parcial (warning) o
-        /// fallo total (error, ningún cliente procesado correctamente).
+        /// fallo total (error, ningún cliente procesado correctamente, o un recálculo aplicado que se deshizo entero).
         /// </summary>
         [NonAction]
         public static (string Tono, string Mensaje) DescribirResultado(RecalculoGlobalScoringResultado resultado)
@@ -55,6 +55,10 @@ namespace TheBuryProject.Controllers
             var fallidos = resultado.Fallidos > 0 ? $", {Frase(resultado.Fallidos, "no se pudo calcular", "no se pudieron calcular")}" : "";
             var cifras = $"{Frase(resultado.Examinados, "cliente revisado", "clientes revisados")}: {cambios}, {iguales}{fallidos}.";
             var cierre = resultado.Preview ? " Todavía no se guardó nada." : "";
+
+            // Al aplicar es todo o nada: si algo falló o se cortó, las cifras no se guardaron y no se muestran como si hubieran quedado.
+            if (resultado.Revertido)
+                return ("error", "No se guardó ningún puntaje: el recálculo no pudo terminar y se deshizo todo. Probá de nuevo.");
 
             if (resultado.Fallidos > 0 && resultado.Recalculados + resultado.SinCambios == 0)
                 return ("error", $"No se pudo calcular ningún puntaje. {cifras} Probá de nuevo.");
@@ -83,6 +87,7 @@ namespace TheBuryProject.Controllers
                         ? "Vista previa de recálculo global (nada persistido)"
                         : "Recálculo global manual desde Mantenimiento",
                     RegistradoPor = _currentUser.GetUsername(),
+                    // Sigue tras un cliente que ya no existe; al aplicar, un error al calcular o guardar deshace todo (Revertido).
                     PoliticaErrores = PoliticaErroresRecalculoGlobal.ContinuarTrasFallos
                 };
 

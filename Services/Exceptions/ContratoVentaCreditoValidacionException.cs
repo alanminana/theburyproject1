@@ -1,3 +1,5 @@
+using TheBuryProject.Models.Enums;
+
 namespace TheBuryProject.Services.Exceptions
 {
     /// <summary>
@@ -9,14 +11,21 @@ namespace TheBuryProject.Services.Exceptions
     /// (ruta de archivo inválida, snapshot corrupto, contrato no encontrado tras generarlo) — esas
     /// sí son bugs inesperados y no deben tratarse como una validación de negocio conocida.
     /// </summary>
-    public sealed class ContratoVentaCreditoValidacionException : InvalidOperationException
+    public sealed class ContratoVentaCreditoValidacionException : InvalidOperationException, IRechazoPorConfiguracion
     {
-        public ContratoVentaCreditoValidacionException(IReadOnlyList<string> errores)
+        public ContratoVentaCreditoValidacionException(IReadOnlyList<string> errores, IReadOnlyList<FaltaConfiguracion>? faltas = null)
             : base(string.Join(" ", errores))
         {
             Errores = errores;
+            Faltas = faltas ?? [];
         }
 
         public IReadOnlyList<string> Errores { get; }
+
+        /// <summary>B-9: lo que se arregla en Configuración, en el orden de <see cref="Errores"/> (vacío si nada).</summary>
+        public IReadOnlyList<FaltaConfiguracion> Faltas { get; }
+
+        /// <summary>La primera falta de configuración: la que se ofrece junto al mensaje.</summary>
+        FaltaConfiguracion? IRechazoPorConfiguracion.Falta => Faltas.Count > 0 ? Faltas[0] : null;
     }
 }

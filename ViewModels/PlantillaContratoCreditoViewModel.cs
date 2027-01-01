@@ -1,6 +1,5 @@
 using TheBuryProject.Services;
 using System.ComponentModel.DataAnnotations;
-using TheBuryProject.Validation;
 
 namespace TheBuryProject.ViewModels
 {
@@ -16,39 +15,39 @@ namespace TheBuryProject.ViewModels
         [Display(Name = "Activa")]
         public bool Activa { get; set; } = true;
 
+        // Datos del vendedor: solo para mostrar. Su única fuente es «Datos de la empresa» (que los valida al guardarlos); al guardar la
+        // plantilla se copian de ahí y lo que llegue del formulario no se usa, así que no se validan ni se leen del envío
+        // (CamposDelVendedor). Admiten null para que MVC no les agregue el «requerido» implícito de los string no anulables, ni en el
+        // servidor ni en el navegador. Los ids los lee la vista previa (plantillas-contrato.js).
+
         [Display(Name = "Nombre del vendedor")]
-        [Required(ErrorMessage = "El nombre del vendedor es requerido")]
-        [StringLength(200)]
-        public string NombreVendedor { get; set; } = string.Empty;
+        public string? NombreVendedor { get; set; }
 
         [Display(Name = "Domicilio del vendedor")]
-        [Required(ErrorMessage = "El domicilio del vendedor es requerido")]
-        [StringLength(300)]
-        public string DomicilioVendedor { get; set; } = string.Empty;
+        public string? DomicilioVendedor { get; set; }
 
         [Display(Name = "Documento del vendedor")]
-        [StringLength(20)]
-        [DocumentoArgentino(nameof(TipoDocumentoVendedor))]
         public string? DniVendedor { get; set; }
 
         /// <summary>Tipo del documento del vendedor (TiposDocumentoIdentidad); vacío = DNI.</summary>
         [Display(Name = "Tipo de documento del vendedor")]
-        [StringLength(20)]
         public string? TipoDocumentoVendedor { get; set; }
 
         [Display(Name = "CUIT del vendedor")]
-        [StringLength(20)]
         public string? CuitVendedor { get; set; }
 
         [Display(Name = "Ciudad de firma")]
-        [Required(ErrorMessage = "La ciudad de firma es requerida")]
-        [StringLength(120)]
-        public string CiudadFirma { get; set; } = string.Empty;
+        public string? CiudadFirma { get; set; }
 
         [Display(Name = "Jurisdicción")]
-        [Required(ErrorMessage = "La jurisdicción es requerida")]
-        [StringLength(200)]
-        public string Jurisdiccion { get; set; } = string.Empty;
+        public string? Jurisdiccion { get; set; }
+
+        /// <summary>Las claves del envío que corresponden al vendedor: el controlador las descarta antes de volver a mostrar el formulario.</summary>
+        public static readonly IReadOnlyList<string> CamposDelVendedor =
+        [
+            nameof(NombreVendedor), nameof(DomicilioVendedor), nameof(DniVendedor), nameof(TipoDocumentoVendedor), nameof(CuitVendedor),
+            nameof(CiudadFirma), nameof(Jurisdiccion)
+        ];
 
         /// <summary>
         /// Histórico/sin efecto: el interés por mora de contratos y pagarés sale de los punitorios vigentes
@@ -84,13 +83,6 @@ namespace TheBuryProject.ViewModels
 
         public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
         {
-            if (!string.IsNullOrWhiteSpace(CuitVendedor) && CuitVendedor.Count(char.IsDigit) != 11)
-            {
-                yield return new ValidationResult(
-                    "El CUIT del vendedor debe tener 11 dígitos (se admiten guiones)",
-                    new[] { nameof(CuitVendedor) });
-            }
-
             if (VigenteHasta.HasValue && VigenteHasta.Value.Date < VigenteDesde.Date)
             {
                 yield return new ValidationResult(

@@ -9,6 +9,7 @@
  *          guardado, sin pedir el permiso de cancelar cotizaciones).
  * R1:      con la venta ya creada y pendiente de autorización, «Generar» otra vez no crea una segunda venta.
  * Total:   la barra muestra el total que calculó el servidor, sin volver a sumarle el envío.
+ * B-9:     un cálculo rechazado porque falta el dólar de hoy suma «Configurar el dólar de hoy» (solo si el servidor lo manda).
  *
  * Sin app ni base: el JS real del cotizador en una página sintética con CSP estricta; las respuestas del servidor se
  * controlan con page.route (los textos son los del servidor).
@@ -101,7 +102,7 @@ async function montarCotizador(page, opciones = {}) {
   ${MODAL_CREDITO}
   ${opciones.extraHtml ?? ''}
 </div>
-<script src="/js/fecha-defaults.js"></script><script src="/js/input-rules.js"></script><script src="/js/shared-ui.js"></script><script src="/js/cotizacion-simulador-ui.js"></script><script src="/js/cotizacion-simulador.js"></script></body></html>`;
+<script src="/js/fecha-defaults.js"></script><script src="/js/input-rules.js"></script><script src="/js/shared-ui.js"></script><script src="/js/configurar-faltante.js"></script><script src="/js/cotizacion-simulador-ui.js"></script><script src="/js/cotizacion-simulador.js"></script></body></html>`;
 
     await page.route(`${ORIGIN}/**`, async (route) => {
         const req = route.request();
@@ -393,6 +394,33 @@ test('la forma de pago elegida se conserva al cambiar la venta; si deja de ofrec
     await page.getByLabel('Tipo de envío').selectOption('');
     await expect(elegida).toContainText('Efectivo');
     await expect(total).toHaveText(/100\.000,00$/);
+    expect(h.errores).toEqual([]);
+});
+
+// ---------------------------------------------------------------- B-9: rechazo por configuración faltante
+
+test('B-9: un cálculo rechazado por falta del dólar de hoy ofrece «Configurar el dólar de hoy» con la vuelta al cotizador', async ({ page }) => {
+    let configurar;
+    let falla = false;
+    const RECHAZO = 'No se puede calcular el presupuesto en dólares: no hay una cotización del dólar vigente.';
+    const h = await montarCotizador(page, {
+        extraHtml: ENTREGA,
+        simular: () => (falla ? { ...SIMULACION, exitoso: false, opcionesPago: [], errores: [RECHAZO], configurar } : SIMULACION),
+    });
+    await page.getByRole('radio', { name: 'Envío' }).check();
+
+    falla = true;
+    configurar = { texto: 'Configurar el dólar de hoy', url: '/ConfiguracionMoneda?tab=hoy' };
+    await page.getByLabel('Tipo de envío').selectOption('1');
+    await expect(feedback(page)).toContainText(RECHAZO);
+    await expect(feedback(page).getByRole('link', { name: 'Configurar el dólar de hoy' }))
+        .toHaveAttribute('href', '/ConfiguracionMoneda?tab=hoy&returnUrl=%2Fcotizador');
+
+    // Sin permiso el servidor no manda `configurar`: el aviso queda como siempre.
+    configurar = null;
+    await page.getByLabel('Tipo de envío').selectOption('');
+    await expect(feedback(page)).toHaveText(RECHAZO);
+    await expect(feedback(page).getByRole('link')).toHaveCount(0);
     expect(h.errores).toEqual([]);
 });
 

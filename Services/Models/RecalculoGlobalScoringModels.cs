@@ -7,10 +7,18 @@ namespace TheBuryProject.Services.Models
     /// </summary>
     public enum PoliticaErroresRecalculoGlobal
     {
-        /// <summary>Un cliente que falla se registra en <see cref="RecalculoGlobalScoringResultado.IdsFallidos"/> y el lote continúa con el siguiente.</summary>
+        /// <summary>
+        /// Un cliente que ya no existe (se borró mientras corría) se registra en <see cref="RecalculoGlobalScoringResultado.IdsFallidos"/>
+        /// y el lote continúa con el siguiente. En la vista previa, un error al calcular un cliente también se registra y se sigue. Al
+        /// aplicar, un error al calcular o guardar un cliente deshace TODO el recálculo (<see cref="RecalculoGlobalScoringResultado.Revertido"/>):
+        /// el recálculo global corre en una sola transacción.
+        /// </summary>
         ContinuarTrasFallos = 0,
 
-        /// <summary>El primer fallo detiene el lote completo; los clientes ya procesados quedan en el resumen parcial.</summary>
+        /// <summary>
+        /// El primer fallo detiene el lote completo. Un cliente que ya no existe corta sin deshacer lo hecho (los clientes ya procesados
+        /// quedan en el resumen parcial); al aplicar, un error al calcular o guardar deshace todo, igual que con <see cref="ContinuarTrasFallos"/>.
+        /// </summary>
         DetenerEnPrimerFallo = 1
     }
 
@@ -64,7 +72,13 @@ namespace TheBuryProject.Services.Models
         /// <summary>True si este resumen corresponde a un modo preview (nada se persistió).</summary>
         public bool Preview { get; init; }
 
-        /// <summary>True si el lote se interrumpió por cancelación o por <see cref="PoliticaErroresRecalculoGlobal.DetenerEnPrimerFallo"/> antes de examinar a todos los elegibles.</summary>
+        /// <summary>True si el lote se interrumpió por cancelación, por <see cref="PoliticaErroresRecalculoGlobal.DetenerEnPrimerFallo"/> o porque un error al aplicar deshizo todo (<see cref="Revertido"/>), antes de examinar a todos los elegibles.</summary>
         public bool Interrumpido { get; init; }
+
+        /// <summary>
+        /// True si, al aplicar, un error o una cancelación deshizo todo el recálculo: no se guardó ningún puntaje ni ningún registro del
+        /// historial. Las cifras describen lo revisado hasta el corte. Nunca es true en la vista previa.
+        /// </summary>
+        public bool Revertido { get; init; }
     }
 }

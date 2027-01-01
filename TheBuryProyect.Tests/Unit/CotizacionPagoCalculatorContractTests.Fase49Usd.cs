@@ -155,6 +155,41 @@ public sealed partial class CotizacionPagoCalculatorContractTests
         Assert.False(r.Exitoso);
         Assert.Contains(r.Errores, e => e.Contains("No se puede calcular el presupuesto en dólares", StringComparison.Ordinal));
         Assert.False(r.Moneda?.Disponible ?? false);
+        // B-9: no es algo que se arregle en Configuración → Dólar.
+        Assert.Null(r.Falta);
+    }
+
+    private sealed class SinCotizacionVigente : ICotizacionPactoProvider
+    {
+        public Task<CotizacionPacto?> ObtenerVigenteAsync(CancellationToken cancellationToken = default) => Task.FromResult<CotizacionPacto?>(null);
+    }
+
+    // B-9: sin dólar de hoy el rechazo dice qué falta configurar (el controller lo traduce a «Configurar el dólar de hoy» según el permiso).
+    [Fact]
+    public async Task Usd_SinCotizacionVigente_NoSeCalcula_YDiceQueFaltaElDolarDeHoy()
+    {
+        var (_, conexion) = CalculadorUsd(usdPublicado: 95.50m);
+        using var _ = conexion;
+        using var ctx = new AppDbContext(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(conexion).Options);
+        var calculator = new CotizacionPagoCalculator(
+            new FakeProductoService(DefaultPrecios()),
+            new FakeConfiguracionPagoGlobalQueryService(DefaultConfiguracion()),
+            new FakeCreditoSimulacionVentaService(),
+            new FakeProductoCreditoRestriccionService(),
+            new FakeConfiguracionPagoService(),
+            new FakeServicioVentaPrecioService(),
+            new FakeProductoUnidadService(),
+            ctx, new SinCotizacionVigente(), new CompuertaUsd(true), new CriteriosDolaresDePrueba(true));
+
+        var r = await calculator.SimularAsync(RequestUsd(CodigoMoneda.USD));
+
+        Assert.False(r.Exitoso);
+        Assert.Contains("No se puede calcular el presupuesto en dólares: no hay una cotización del dólar vigente.", r.Errores);
+        Assert.Equal(FaltaConfiguracion.CotizacionDolar, r.Falta);
+
+        // En pesos no hay rechazo: falta solo el equivalente informativo.
+        var enPesos = await calculator.SimularAsync(RequestUsd(CodigoMoneda.ARS));
+        Assert.Null(enPesos.Falta);
     }
 
     [Fact]

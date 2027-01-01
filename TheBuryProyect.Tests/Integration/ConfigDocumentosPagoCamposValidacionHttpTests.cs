@@ -49,6 +49,7 @@ public class ConfigDocumentosPagoCamposValidacionHttpTests : IClassFixture<Custo
 
     private static string NuevoCodigoTipo() => $"QA_TIPO_{Interlocked.Increment(ref _counter)}";
 
+    // Cada tipo con su propio prefijo: dos tipos no pueden compartirlo (DF-10).
     private static Dictionary<string, string> FormTipo(string codigo) => new()
     {
         ["Id"] = "0",
@@ -56,7 +57,7 @@ public class ConfigDocumentosPagoCamposValidacionHttpTests : IClassFixture<Custo
         ["Nombre"] = "Tipo de prueba",
         ["Categoria"] = "Otro",
         ["Activo"] = "true",
-        ["Prefijo"] = "QA",
+        ["Prefijo"] = $"QA{Interlocked.Increment(ref _counter)}",
     };
 
     private async Task<TipoDocumento?> TipoAsync(string codigo)
@@ -108,13 +109,14 @@ public class ConfigDocumentosPagoCamposValidacionHttpTests : IClassFixture<Custo
     {
         var codigo = NuevoCodigoTipo();
         var form = FormTipo(codigo.ToLowerInvariant());
-        form["Prefijo"] = "qa";
+        var prefijo = form["Prefijo"];
+        form["Prefijo"] = prefijo.ToLowerInvariant();
 
         await PostAsync("/DocumentosConfig/TipoEdit", form);
 
         var tipo = await TipoAsync(codigo);
         Assert.NotNull(tipo);
-        Assert.Equal("QA", tipo!.Prefijo);
+        Assert.Equal(prefijo, tipo!.Prefijo);
     }
 
     [Theory]

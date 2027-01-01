@@ -9,6 +9,20 @@ namespace TheBuryProject.Services.Models
         public List<string> Errores { get; set; } = new();
 
         /// <summary>
+        /// B-9: de los <see cref="Errores"/>, los que se arreglan en Configuración (plantilla, recargo por atraso, datos de la empresa), sin
+        /// repetir, en el orden en que aparecieron. La pantalla ofrece «Configurar…» a quien puede hacerlo; los textos no cambian.
+        /// </summary>
+        public List<TheBuryProject.Models.Enums.FaltaConfiguracion> Faltas { get; } = new();
+
+        /// <summary>Agrega el error y anota lo que falta configurar para resolverlo.</summary>
+        public void AgregarFalta(string error, TheBuryProject.Models.Enums.FaltaConfiguracion falta)
+        {
+            Errores.Add(error);
+            if (!Faltas.Contains(falta))
+                Faltas.Add(falta);
+        }
+
+        /// <summary>
         /// Cliente de la venta validada (cuando la venta existe), para que el caller pueda
         /// ofrecer "Completar datos del cliente" sin una segunda consulta.
         /// </summary>

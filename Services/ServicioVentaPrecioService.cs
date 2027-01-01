@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Auditoria;
 using TheBuryProject.Services.Interfaces;
 
 namespace TheBuryProject.Services
@@ -9,11 +10,24 @@ namespace TheBuryProject.Services
     public class ServicioVentaPrecioService : IServicioVentaPrecioService
     {
         private readonly AppDbContext _context;
+        private readonly ISeguridadAuditoriaService? _auditoria;
 
-        public ServicioVentaPrecioService(AppDbContext context)
+        public ServicioVentaPrecioService(AppDbContext context, ISeguridadAuditoriaService? auditoria = null)
         {
             _context = context;
+            _auditoria = auditoria;
         }
+
+        // B-6 (R10): el cambio de precios de los servicios deja el valor de antes y el de después.
+        public const string ModuloAuditoria = "configuracion";
+        public const string AccionAuditoria = "PreciosServiciosVenta";
+
+        private static readonly CampoAuditado[] Campos =
+        [
+            new(nameof(ServicioVentaPrecio.Precio), "Precio al cliente", FormatoAuditoria.Pesos),
+            new(nameof(ServicioVentaPrecio.Costo), "Costo", FormatoAuditoria.Pesos),
+            new(nameof(ServicioVentaPrecio.Activo), "Se ofrece", FormatoAuditoria.SiNo),
+        ];
 
         public Task<IReadOnlyList<ServicioVentaPrecioInfo>> ListarAsync() =>
             ServiciosVentaPrecios.ListarAsync(_context);
@@ -44,6 +58,7 @@ namespace TheBuryProject.Services
                 .Where(s => !s.IsDeleted)
                 .ToDictionaryAsync(s => s.Tipo);
 
+            var renglones = new List<string?>();
             foreach (var c in lista)
             {
                 var precio = Math.Round(c.Precio, 2, MidpointRounding.AwayFromZero);
@@ -53,9 +68,17 @@ namespace TheBuryProject.Services
                     fila.Precio = precio;
                     fila.Costo = costo;
                     fila.Activo = c.Activo;
+                    renglones.Add(DiferenciasAuditoria.Renglon(c.Tipo.NombreVisible(), DiferenciasAuditoria.Cambios(_context.Entry(fila), Campos)));
                 }
                 else if (precio != 0m || costo != 0m || !c.Activo)
                 {
+                    // Sin fila valía 0, sin costo y se ofrecía: el cambio es contra eso.
+                    renglones.Add(DiferenciasAuditoria.Renglon(c.Tipo.NombreVisible(), DiferenciasAuditoria.Unir(
+                    [
+                        DiferenciasAuditoria.Cambio(Campos[0], 0m, precio),
+                        DiferenciasAuditoria.Cambio(Campos[1], 0m, costo),
+                        DiferenciasAuditoria.Cambio(Campos[2], true, c.Activo),
+                    ])));
                     // CFG-UX-01 B: un servicio sin fila vale 0, sin costo y activo (ListarAsync). Guardar la pantalla sin
                     // cambios no crea filas con ese mismo valor: antes aparecían en «Precios en dólares» como si se hubieran cargado.
                     _context.ServiciosVentaPrecios.Add(new ServicioVentaPrecio
@@ -67,6 +90,10 @@ namespace TheBuryProject.Services
                     });
                 }
             }
+
+            if (_auditoria != null && DiferenciasAuditoria.Unir(renglones) is { } cambios)
+                _auditoria.AgregarEvento(ModuloAuditoria, AccionAuditoria, "Precios de servicios",
+                    DiferenciasAuditoria.Detalle("Cambió los precios de los servicios", cambios));
 
             await _context.SaveChangesAsync();
         }

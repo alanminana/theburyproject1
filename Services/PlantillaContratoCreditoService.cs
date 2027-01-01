@@ -10,6 +10,10 @@ namespace TheBuryProject.Services
 {
     public class PlantillaContratoCreditoService : IPlantillaContratoCreditoService
     {
+        /// <summary>Sin «Datos de la empresa» no hay de dónde tomar el vendedor: la plantilla no se guarda ni se activa.</summary>
+        public const string MensajeSinDatosDeEmpresa =
+            "Faltan los datos de la empresa, que son los del vendedor en el contrato. Cargalos en Configuración › Datos y documentos › Datos de la empresa.";
+
         private readonly AppDbContext _context;
         private readonly ILogger<PlantillaContratoCreditoService> _logger;
         private readonly IRelojComercial _reloj;
@@ -59,6 +63,19 @@ namespace TheBuryProject.Services
                 : MapToViewModel(plantilla);
         }
 
+        public async Task<bool> CompletarVendedorDesdeEmpresaAsync(PlantillaContratoCreditoViewModel model)
+        {
+            var empresa = await ObtenerEmpresaAsync();
+            model.NombreVendedor = empresa?.Nombre ?? string.Empty;
+            model.DomicilioVendedor = empresa?.Domicilio ?? string.Empty;
+            model.DniVendedor = empresa?.Dni;
+            model.TipoDocumentoVendedor = empresa?.TipoDocumento;
+            model.CuitVendedor = empresa?.Cuit;
+            model.CiudadFirma = empresa?.Ciudad ?? string.Empty;
+            model.Jurisdiccion = empresa?.Jurisdiccion ?? string.Empty;
+            return empresa != null;
+        }
+
         public Task<PlantillaContratoCreditoViewModel> GuardarAsync(PlantillaContratoCreditoViewModel model)
             => GuardarAsync(model, reemplazaALasDemas: true);
 
@@ -75,6 +92,7 @@ namespace TheBuryProject.Services
             try
             {
                 await _context.ReservarPlantillasDeContratoAsync();
+                var empresa = await ObtenerEmpresaObligatoriaAsync();
                 var enUsoAntes = (await ObtenerEnUsoAsync())?.Id;
                 PlantillaContratoCredito plantilla;
 
@@ -91,6 +109,7 @@ namespace TheBuryProject.Services
                 }
 
                 MapToEntity(model, plantilla);
+                CopiarVendedor(empresa, plantilla);
 
                 // Una programada o vencida no reemplaza a nadie: si apagara a las demás, hoy no quedaría ninguna para generar contratos.
                 if (reemplazaALasDemas && RigeHoy(plantilla))
@@ -131,6 +150,9 @@ namespace TheBuryProject.Services
                 return null;
 
             var enUsoAntes = (await ObtenerEnUsoAsync())?.Id;
+            // Al activarla toma el vendedor de «Datos de la empresa»; sin esos datos no se activa. Desactivar no los necesita.
+            if (!plantilla.Activa)
+                CopiarVendedor(await ObtenerEmpresaObligatoriaAsync(), plantilla);
             plantilla.Activa = !plantilla.Activa;
             await _context.SaveChangesAsync();
             await SincronizarSiCorrespondeAsync(plantilla.Id, enUsoAntes);
@@ -178,8 +200,31 @@ namespace TheBuryProject.Services
             // Los textos de contrato/pagaré son las plantillas estándar del motor documental: si cambiaron se registra una versión
             // nueva (los documentos ya emitidos conservan la versión con la que se generaron).
             await DocumentoSeeder.SincronizarPlantillasLegadasAsync(_context, enUso);
-            await DocumentoSeeder.SincronizarEmpresaDesdeLegadaAsync(_context, enUso);
+            // El vendedor va en un solo sentido: de «Datos de la empresa» a la plantilla en uso, nunca al revés.
+            if (await ObtenerEmpresaAsync() is { } empresa)
+                CopiarVendedor(empresa, await _context.PlantillasContratoCredito.FirstAsync(p => p.Id == enUso.Id));
             await _context.SaveChangesAsync();
+        }
+
+        private Task<EmpresaConfiguracion?> ObtenerEmpresaAsync()
+            => _context.EmpresasConfiguracion.AsNoTracking().OrderBy(e => e.Id).FirstOrDefaultAsync();
+
+        private async Task<EmpresaConfiguracion> ObtenerEmpresaObligatoriaAsync()
+            => await ObtenerEmpresaAsync() ?? throw new DocumentoException(DocumentoErrores.Operacion, MensajeSinDatosDeEmpresa);
+
+        /// <summary>
+        /// Los datos del vendedor tal como están en «Datos de la empresa», igual que los copia DocumentoConfiguracionService al guardarla.
+        /// El contrato los lee de la plantilla y los congela en su snapshot: los ya emitidos no cambian.
+        /// </summary>
+        private static void CopiarVendedor(EmpresaConfiguracion empresa, PlantillaContratoCredito plantilla)
+        {
+            plantilla.NombreVendedor = empresa.Nombre;
+            plantilla.DomicilioVendedor = empresa.Domicilio;
+            plantilla.DniVendedor = empresa.Dni;
+            plantilla.TipoDocumentoVendedor = empresa.TipoDocumento;
+            plantilla.CuitVendedor = empresa.Cuit;
+            plantilla.CiudadFirma = empresa.Ciudad;
+            plantilla.Jurisdiccion = empresa.Jurisdiccion;
         }
 
         /// <summary>
@@ -220,7 +265,7 @@ namespace TheBuryProject.Services
                     return ImpresoPlantillaContrato.Difiere;
             }
 
-            var empresa = await _context.EmpresasConfiguracion.AsNoTracking().OrderBy(e => e.Id).FirstOrDefaultAsync();
+            var empresa = await ObtenerEmpresaAsync();
             return empresa == null || MismaEmpresa(empresa, enUso) ? ImpresoPlantillaContrato.Coincide : ImpresoPlantillaContrato.Difiere;
         }
 
@@ -280,16 +325,7 @@ namespace TheBuryProject.Services
         {
             plantilla.Nombre = model.Nombre.Trim();
             plantilla.Activa = model.Activa;
-            plantilla.NombreVendedor = model.NombreVendedor.Trim();
-            plantilla.DomicilioVendedor = model.DomicilioVendedor.Trim();
-            // Sin espacios, puntos ni guiones, como en «Datos de la empresa»; el tipo solo se guarda si hay número.
-            plantilla.DniVendedor = TiposDocumentoIdentidad.NormalizarOpcional(model.DniVendedor);
-            plantilla.TipoDocumentoVendedor = plantilla.DniVendedor == null
-                ? null
-                : TiposDocumentoIdentidad.NormalizarTipo(model.TipoDocumentoVendedor) ?? TiposDocumentoIdentidad.Dni;
-            plantilla.CuitVendedor = string.IsNullOrWhiteSpace(model.CuitVendedor) ? null : model.CuitVendedor.Trim();
-            plantilla.CiudadFirma = model.CiudadFirma.Trim();
-            plantilla.Jurisdiccion = model.Jurisdiccion.Trim();
+            // Los datos del vendedor no se toman del formulario: los copia CopiarVendedor desde «Datos de la empresa».
             plantilla.InteresMoraDiarioPorcentaje = model.InteresMoraDiarioPorcentaje;
             plantilla.TextoContrato = DocumentoSeeder.NormalizarTexto(model.TextoContrato);
             plantilla.TextoPagare = DocumentoSeeder.NormalizarTexto(model.TextoPagare);

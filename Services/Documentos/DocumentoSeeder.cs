@@ -154,25 +154,6 @@ namespace TheBuryProject.Services.Documentos
         }
 
         /// <summary>
-        /// Mantiene los datos de empresa alineados con el editor de contrato anterior (que sigue guardando los
-        /// datos del vendedor): si el editor legado guarda una plantilla activa, la empresa toma sus datos. No guarda.
-        /// </summary>
-        public static async Task SincronizarEmpresaDesdeLegadaAsync(AppDbContext context, PlantillaContratoCredito legada)
-        {
-            if (!legada.Activa)
-                return;
-
-            var empresa = await context.EmpresasConfiguracion.OrderBy(e => e.Id).FirstOrDefaultAsync();
-            if (empresa == null)
-            {
-                context.EmpresasConfiguracion.Add(DesdePlantillaLegada(legada, new EmpresaConfiguracion()));
-                return;
-            }
-
-            DesdePlantillaLegada(legada, empresa);
-        }
-
-        /// <summary>
         /// La constancia de entrega ahora se emite por defecto al marcar Entregado. Las bases que ya tenían la regla
         /// sembrada (inactiva y nunca editada) se activan una sola vez; si alguien la desactiva después, queda desactivada.
         /// </summary>

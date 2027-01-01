@@ -21,6 +21,7 @@ public sealed class PlantillaContratoSqlHostFixture : ConcSqlHostFixture
 /// «Aplicar al impreso» contra otro guardado simultáneo, en SQL Server real (mismo gate que el resto: QA_RELEASE_TURNO=1 + QA_FIN_CONC_SQL).
 /// Aplicar se detiene con la plantilla en uso ya leída y, mientras tanto, otra persona la guarda: el impreso tiene que quedar con lo último
 /// guardado. Sin la reserva, el segundo guardado se confirma y Aplicar vuelve a publicar encima el texto viejo, sin error.
+/// El vendedor sale siempre de «Datos de la empresa» (B-8): guardar la plantilla no cambia la empresa, y la plantilla en uso termina con sus datos.
 /// </summary>
 public class PlantillaContratoSqlServerTests(PlantillaContratoSqlHostFixture fx) : IClassFixture<PlantillaContratoSqlHostFixture>
 {
@@ -51,7 +52,7 @@ public class PlantillaContratoSqlServerTests(PlantillaContratoSqlHostFixture fx)
             : ConAsync<IPlantillaContratoCreditoService, bool>(async s =>
             {
                 plantilla.TextoContrato = "CONTRATO NUEVO";
-                plantilla.NombreVendedor = "Empresa nueva";
+                plantilla.NombreVendedor = "Desde el formulario"; // no se usa: el vendedor sale de la empresa
                 await s.GuardarEnListadoAsync(plantilla);
                 return true;
             }));
@@ -64,7 +65,9 @@ public class PlantillaContratoSqlServerTests(PlantillaContratoSqlHostFixture fx)
         Assert.True(espero, "el segundo guardado debía esperar a que Aplicar terminara");
         using var scope = fx.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.Equal("Empresa nueva", (await context.EmpresasConfiguracion.AsNoTracking().SingleAsync()).Nombre);
+        var empresa = (await context.EmpresasConfiguracion.AsNoTracking().SingleAsync()).Nombre;
+        Assert.Equal(desdeDatosDeLaEmpresa ? "Empresa nueva" : "Empresa vieja", empresa);
+        Assert.Equal(empresa, (await context.PlantillasContratoCredito.AsNoTracking().SingleAsync()).NombreVendedor);
         Assert.Equal(desdeDatosDeLaEmpresa ? "CONTRATO VIEJO" : "CONTRATO NUEVO", await context.PlantillasDocumentoVersion.AsNoTracking()
             .Where(v => v.PlantillaDocumento.Codigo == DocumentoSeeder.CodContratoEstandar && v.Numero == v.PlantillaDocumento.VersionActual)
             .Select(v => v.Contenido).SingleAsync());
@@ -78,6 +81,8 @@ public class PlantillaContratoSqlServerTests(PlantillaContratoSqlHostFixture fx)
         using var scope = fx.Services.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
         await context.PlantillasContratoCredito.IgnoreQueryFilters().ExecuteDeleteAsync();
+        // La empresa se vuelve a crear desde esta plantilla («Empresa vieja»): sin esto quedaba la de la corrida anterior.
+        await context.EmpresasConfiguracion.IgnoreQueryFilters().ExecuteDeleteAsync();
         var plantilla = new PlantillaContratoCredito
         {
             Nombre = "En uso", NombreVendedor = "Empresa vieja", DomicilioVendedor = "Calle 1", CiudadFirma = "Monte", Jurisdiccion = "La Plata",

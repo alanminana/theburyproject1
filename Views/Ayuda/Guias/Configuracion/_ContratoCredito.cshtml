@@ -3,7 +3,9 @@
    «Plantilla del contrato»; «Guardar plantilla»), Views/PlantillaContratoCredito/Index.cshtml (lista; «… es la plantilla en uso»; si hay varias
    activas y vigentes se usa la de vigencia más reciente; «Aplicar al impreso» cuando el contrato impreso difiere; «Desactivar» / «Activar»),
    CreateEdit.cshtml (secciones a la vista: Nombre y vigencia, Datos del vendedor, Texto del contrato y Texto del pagaré; «Crear plantilla» / «Guardar cambios») y
-   PlantillaContratoCreditoController (todo con configuracion.update). Los contratos ya emitidos conservan su texto. No usa importes. *@
+   PlantillaContratoCreditoController (todo con configuracion.update). Los datos del vendedor son de solo lectura: salen de Datos de la empresa
+   (PlantillaContratoCreditoService los copia al guardar y al activar; sin esos datos no guarda) y el enlace «Cambiarlos en Datos de la empresa» se ve con
+   documentos.managetemplates. Los contratos ya emitidos conservan su texto y su vendedor. No usa importes. *@
 <p class="lp-lead">El texto del contrato y del pagaré que se imprime en cada venta con crédito personal, con los datos de quien vende.</p>
 
 <h3>Dónde está</h3>
@@ -16,7 +18,7 @@
 <ol class="lp-pasos">
     <li>En la lista, tocá <strong>«Nueva plantilla»</strong>.</li>
     <li>En <strong>«Nombre y vigencia»</strong>, escribí el <strong>«Nombre de la plantilla»</strong> y el <strong>«Vigente desde»</strong>. <strong>«Vigente hasta»</strong> es opcional.</li>
-    <li>En <strong>«Datos del vendedor»</strong>, completá los datos de quien vende. Salen en cada contrato hecho con esta plantilla.</li>
+    <li>En <strong>«Datos del vendedor»</strong> ya están los datos de quien vende: salen de <strong>«Datos de la empresa»</strong> y acá no se cambian. Para cambiarlos, tocá <strong>«Cambiarlos en Datos de la empresa»</strong>.</li>
     <li>En <strong>«Texto del contrato»</strong> y en <strong>«Texto del pagaré»</strong>, escribí los textos. Los botones de arriba de cada texto agregan los datos que se completan solos, como el nombre del comprador.</li>
     <li>Tocá <strong>«Crear plantilla»</strong>. Para cambiar una que ya existe, tocá <strong>«Editar»</strong> en su tarjeta y después <strong>«Guardar cambios»</strong>.</li>
 </ol>
@@ -29,4 +31,6 @@
     <li>El interés por mora no se escribe acá: sale del recargo por atraso de <strong>«Crédito personal»</strong>.</li>
 </ul>
 
-<p class="lp-nota">Los contratos ya emitidos guardan su propio texto: cambiar o desactivar una plantilla no los modifica.</p>
+<p class="lp-nota">Si todavía no se cargaron los datos de la empresa, la plantilla no se puede guardar ni activar: cargalos primero en <strong>«Datos de la empresa»</strong>.</p>
+
+<p class="lp-nota">Los contratos ya emitidos guardan su propio texto y sus datos del vendedor: cambiar o desactivar una plantilla, o cambiar los datos de la empresa, no los modifica.</p>

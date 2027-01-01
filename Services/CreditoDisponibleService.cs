@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TheBuryProject.Data;
 using TheBuryProject.Models.Entities;
 using TheBuryProject.Models.Enums;
+using TheBuryProject.Services.Auditoria;
 using TheBuryProject.Services.Exceptions;
 using TheBuryProject.Services.Interfaces;
 using TheBuryProject.Services.Models;
@@ -24,14 +25,27 @@ namespace TheBuryProject.Services
         private readonly AppDbContext _context;
         private readonly ILogger<CreditoDisponibleService> _logger;
         private readonly ICotizacionDeudaProvider? _cotizaciones;
+        private readonly ISeguridadAuditoriaService? _auditoria;
 
         public CreditoDisponibleService(
-            AppDbContext context, ILogger<CreditoDisponibleService> logger, ICotizacionDeudaProvider? cotizaciones = null)
+            AppDbContext context, ILogger<CreditoDisponibleService> logger, ICotizacionDeudaProvider? cotizaciones = null,
+            ISeguridadAuditoriaService? auditoria = null)
         {
             _context = context;
             _logger = logger;
             _cotizaciones = cotizaciones;
+            _auditoria = auditoria;
         }
+
+        // B-6 (R10): los límites por puntaje dejan el valor de antes y el de después.
+        public const string ModuloAuditoria = "configuracion";
+        public const string AccionAuditoriaLimites = "LimitesPorPuntajeCredito";
+
+        private static readonly CampoAuditado[] CamposLimite =
+        [
+            new(nameof(PuntajeCreditoLimite.LimiteMonto), "Límite", FormatoAuditoria.Pesos),
+            new(nameof(PuntajeCreditoLimite.Activo), "Habilitado", FormatoAuditoria.SiNo),
+        ];
 
         public async Task<decimal> ObtenerLimitePorPuntajeAsync(
             int puntaje,
@@ -329,21 +343,25 @@ namespace TheBuryProject.Services
                 .ToListAsync();
 
             var fecha = DateTime.UtcNow;
+            var renglones = new List<string?>();
 
-            foreach (var item in items)
+            foreach (var item in items.OrderBy(i => i.Puntaje))
             {
                 var existente = existentes.FirstOrDefault(x => x.Puntaje == item.Puntaje);
 
                 if (existente == null)
                 {
-                    _context.PuntajesCreditoLimite.Add(new PuntajeCreditoLimite
+                    var nuevo = new PuntajeCreditoLimite
                     {
                         Puntaje = item.Puntaje,
                         LimiteMonto = item.LimiteMonto,
                         Activo = item.Activo,
                         FechaActualizacion = fecha,
                         UsuarioActualizacion = usuario
-                    });
+                    };
+                    _context.PuntajesCreditoLimite.Add(nuevo);
+                    renglones.Add(DiferenciasAuditoria.Renglon($"Puntaje {item.Puntaje}, nuevo",
+                        DiferenciasAuditoria.Valores(_context.Entry(nuevo), CamposLimite)));
                 }
                 else
                 {
@@ -351,8 +369,14 @@ namespace TheBuryProject.Services
                     existente.Activo = item.Activo;
                     existente.FechaActualizacion = fecha;
                     existente.UsuarioActualizacion = usuario;
+                    renglones.Add(DiferenciasAuditoria.Renglon($"Puntaje {item.Puntaje}",
+                        DiferenciasAuditoria.Cambios(_context.Entry(existente), CamposLimite)));
                 }
             }
+
+            if (_auditoria != null && DiferenciasAuditoria.Unir(renglones) is { } cambios)
+                _auditoria.AgregarEvento(ModuloAuditoria, AccionAuditoriaLimites, "Límites por puntaje",
+                    DiferenciasAuditoria.Detalle("Cambió los límites de crédito por puntaje", cambios));
 
             await _context.SaveChangesAsync();
 

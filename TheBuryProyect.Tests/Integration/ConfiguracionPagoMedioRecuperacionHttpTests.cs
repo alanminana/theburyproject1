@@ -98,6 +98,75 @@ public class ConfiguracionPagoMedioRecuperacionHttpTests : IClassFixture<CustomW
         Assert.DoesNotContain("IX_ConfiguracionesPago_TipoPago", pantalla);
     }
 
+    [Fact]
+    public async Task EliminarCreditoPersonal_ConPlanesActivos_VuelveAlMedioConElMotivo_YSinPlanesActivosSeElimina()
+    {
+        var id = await PrepararMedioAsync(TipoPago.CreditoPersonal, "Crédito personal", tasaCreditoPersonal: 3m);
+        int planId;
+        await using (var ctx = await ContextoAsync())
+        {
+            var plan = new ConfiguracionCreditoPersonalCuota { CantidadCuotas = 97, TasaMensual = 10m, Activo = true };
+            ctx.ConfiguracionCreditoPersonalCuotas.Add(plan);
+            await ctx.SaveChangesAsync();
+            planId = plan.Id;
+        }
+
+        try
+        {
+            var client = _factory.CreateAuthenticatedClient();
+            var token = await TokenAsync(client);
+            var activos = 0;
+            await using (var ctx = await ContextoAsync())
+                activos = await ctx.ConfiguracionCreditoPersonalCuotas.CountAsync(c => c.Activo);
+
+            var rechazo = await client.PostAsync($"/ConfiguracionPago/EliminarMedioPagoGlobal/{id}",
+                new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+
+            Assert.Equal(HttpStatusCode.Redirect, rechazo.StatusCode);
+            Assert.Contains($"medioId={id}", rechazo.Headers.Location?.ToString());
+            var pantalla = WebUtility.HtmlDecode(await (await client.GetAsync(rechazo.Headers.Location)).Content.ReadAsStringAsync());
+            Assert.Contains($"No se puede eliminar el crédito personal: tiene {TheBuryProject.Helpers.TextoUi.Cantidad(activos, "plan activo", "planes activos")}.", pantalla);
+            Assert.Contains("Configuración › Créditos y mora › Crédito personal", pantalla);
+            await using (var ctx = await ContextoAsync())
+            {
+                var medio = await ctx.ConfiguracionesPago.SingleAsync(c => c.Id == id);
+                Assert.False(medio.IsDeleted);
+                Assert.True(medio.Activo);
+            }
+
+            // Sin planes activos, la baja sigue como siempre.
+            List<int> desactivados;
+            await using (var ctx = await ContextoAsync())
+            {
+                var planesActivos = await ctx.ConfiguracionCreditoPersonalCuotas.Where(c => c.Activo).ToListAsync();
+                desactivados = planesActivos.Select(c => c.Id).ToList();
+                planesActivos.ForEach(c => c.Activo = false);
+                await ctx.SaveChangesAsync();
+            }
+
+            var baja = await client.PostAsync($"/ConfiguracionPago/EliminarMedioPagoGlobal/{id}",
+                new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+
+            Assert.Equal(HttpStatusCode.Redirect, baja.StatusCode);
+            await using (var ctx = await ContextoAsync())
+            {
+                Assert.True((await ctx.ConfiguracionesPago.SingleAsync(c => c.Id == id)).IsDeleted);
+                // Lo que estaba activo antes de la prueba vuelve a estarlo (la base es compartida por la clase).
+                var restaurar = await ctx.ConfiguracionCreditoPersonalCuotas.Where(c => desactivados.Contains(c.Id) && c.Id != planId).ToListAsync();
+                restaurar.ForEach(c => c.Activo = true);
+                await ctx.SaveChangesAsync();
+            }
+        }
+        finally
+        {
+            await using (var ctx = await ContextoAsync())
+            {
+                await ctx.ConfiguracionCreditoPersonalCuotas.Where(c => c.Id == planId).ExecuteDeleteAsync();
+            }
+            await PrepararMedioAsync(TipoPago.CreditoPersonal, "Crédito personal", tasaCreditoPersonal: 3m);
+        }
+    }
+
     private static Dictionary<string, string> FormularioCreditoPersonal(string token, string tasa) => new()
     {
         ["DefaultsGlobales.TasaMensual"] = tasa,

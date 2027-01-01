@@ -494,7 +494,6 @@ namespace TheBuryProject.Controllers
                 ["CatalogoController"] = new { Modulo = "productos", Accion = "view", Estado = "✅ CORREGIDO - Era \"cotizaciones\" por error; ahora productos.view (+ precios.* en acciones de precio)" },
                 ["CategoriaController"] = new { Modulo = "categorias", Accion = "view", Estado = "✅" },
                 ["ClienteController"] = new { Modulo = "clientes", Accion = "view", Estado = "✅" },
-                ["ConfiguracionMoraController"] = new { Modulo = "configuracion", Accion = "managepunitorio", Estado = "✅ CORREGIDO - Módulo/acción inexistentes (\"configuraciones.managemora\") reemplazados por el permiso real \"configuracion.managepunitorio\"" },
                 ["ConfiguracionContratoCreditoController"] = new { Modulo = "configuracion", Accion = "view/update", Estado = "✅ CORREGIDO - Módulo \"configuraciones\" (plural, inexistente) corregido a \"configuracion\"" },
                 ["ConfiguracionPagoController"] = new { Modulo = "configuracion", Accion = "view", Estado = "✅" },
                 ["CreditoController"] = new { Modulo = "creditos", Accion = "view", Estado = "✅" },

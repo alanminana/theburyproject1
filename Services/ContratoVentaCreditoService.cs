@@ -138,7 +138,7 @@ namespace TheBuryProject.Services
             var validacion = new ContratoVentaCreditoValidacionResult();
             var datos = await CargarDatosValidadosAsync(ventaId, validacion);
             if (datos == null || !validacion.EsValido)
-                throw new ContratoVentaCreditoValidacionException(validacion.Errores);
+                throw new ContratoVentaCreditoValidacionException(validacion.Errores, validacion.Faltas);
 
             // H-01: la venta nacida como cotización («COT-…») recibe su número «VTA-…» ANTES de emitir el contrato y el
             // pagaré, que copian el número de la venta como instantánea; si no, quedarían impresos con el COT- viejo.
@@ -412,7 +412,7 @@ namespace TheBuryProject.Services
             var plantilla = await ObtenerPlantillaActivaAsync();
             if (plantilla == null)
             {
-                result.Errores.Add("No existe una plantilla activa y vigente para contrato de crédito.");
+                result.AgregarFalta("No existe una plantilla activa y vigente para contrato de crédito.", FaltaConfiguracion.PlantillaContrato);
                 return null;
             }
 
@@ -420,7 +420,7 @@ namespace TheBuryProject.Services
             // no de Configuración → Mora ni de la plantilla. 0 % es válido; sin configuración activa no se emite.
             var interesMora = await InteresMoraContractual.ResolverAsync(_context, _reloj);
             if (!interesMora.Disponible)
-                result.Errores.Add(InteresMoraContractual.ErrorNoDisponible);
+                result.AgregarFalta(InteresMoraContractual.ErrorNoDisponible, FaltaConfiguracion.RecargoAtraso);
 
             ValidarPlantilla(plantilla, interesMora, result);
 
@@ -536,12 +536,13 @@ namespace TheBuryProject.Services
             InteresMoraContractual interesMora,
             ContratoVentaCreditoValidacionResult result)
         {
-            AgregarSiVacio(plantilla.NombreVendedor, "La plantilla debe tener nombre de vendedor.", result);
-            AgregarSiVacio(plantilla.DomicilioVendedor, "La plantilla debe tener domicilio de vendedor.", result);
-            AgregarSiVacio(plantilla.CiudadFirma, "La plantilla debe tener ciudad de firma.", result);
-            AgregarSiVacio(plantilla.Jurisdiccion, "La plantilla debe tener jurisdicción.", result);
-            AgregarSiVacio(plantilla.TextoContrato, "La plantilla debe tener texto de contrato.", result);
-            AgregarSiVacio(plantilla.TextoPagare, "La plantilla debe tener texto de pagaré.", result);
+            // Quién vende, dónde se firma y la jurisdicción se cargan en «Datos de la empresa», que los copia a la plantilla vigente.
+            AgregarSiVacio(plantilla.NombreVendedor, "La plantilla debe tener nombre de vendedor.", result, FaltaConfiguracion.DatosEmpresa);
+            AgregarSiVacio(plantilla.DomicilioVendedor, "La plantilla debe tener domicilio de vendedor.", result, FaltaConfiguracion.DatosEmpresa);
+            AgregarSiVacio(plantilla.CiudadFirma, "La plantilla debe tener ciudad de firma.", result, FaltaConfiguracion.DatosEmpresa);
+            AgregarSiVacio(plantilla.Jurisdiccion, "La plantilla debe tener jurisdicción.", result, FaltaConfiguracion.DatosEmpresa);
+            AgregarSiVacio(plantilla.TextoContrato, "La plantilla debe tener texto de contrato.", result, FaltaConfiguracion.PlantillaContrato);
+            AgregarSiVacio(plantilla.TextoPagare, "La plantilla debe tener texto de pagaré.", result, FaltaConfiguracion.PlantillaContrato);
 
             // El interés por mora ya no se valida contra la plantilla (0 % es válido). Una plantilla que todavía imprime un
             // «interés diario» solo es coherente con un punitorio del 0 %: con una tasa positiva hay que usar {{INTERES_MORA_TEXTO}}.
@@ -549,8 +550,8 @@ namespace TheBuryProject.Services
                 && InteresMoraContractual.VariablesDeInteresUsadasEn(plantilla.TextoContrato + " " + plantilla.TextoPagare)
                     .Any(v => VariablesInteresDiarioAntiguas.Contains(v, StringComparer.OrdinalIgnoreCase)))
             {
-                result.Errores.Add("El texto de la plantilla expresa el interés por mora como porcentaje diario, que no coincide con el punitorio vigente. " +
-                                   "Reemplazá la variable por {{INTERES_MORA_TEXTO}}.");
+                result.AgregarFalta("El texto de la plantilla expresa el interés por mora como porcentaje diario, que no coincide con el punitorio vigente. " +
+                                    "Reemplazá la variable por {{INTERES_MORA_TEXTO}}.", FaltaConfiguracion.PlantillaContrato);
             }
         }
 
@@ -1183,9 +1184,14 @@ namespace TheBuryProject.Services
         private static void AgregarSiVacio(
             string? valor,
             string mensaje,
-            ContratoVentaCreditoValidacionResult result)
+            ContratoVentaCreditoValidacionResult result,
+            FaltaConfiguracion? falta = null)
         {
-            if (string.IsNullOrWhiteSpace(valor))
+            if (!string.IsNullOrWhiteSpace(valor))
+                return;
+            if (falta is { } f)
+                result.AgregarFalta(mensaje, f);
+            else
                 result.Errores.Add(mensaje);
         }
     }

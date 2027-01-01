@@ -23,9 +23,9 @@ namespace TheBuryProject.Controllers
 
         [HttpGet]
         [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
-        public IActionResult Create()
+        public async Task<IActionResult> Create()
         {
-            return View("CreateEdit", new PlantillaContratoCreditoViewModel
+            return await FormularioAsync(new PlantillaContratoCreditoViewModel
             {
                 Activa       = true,
                 VigenteDesde = RelojComercial.Sistema.InicioDiaComercial
@@ -38,7 +38,7 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> Create(PlantillaContratoCreditoViewModel model)
         {
             if (!ModelState.IsValid)
-                return View("CreateEdit", model);
+                return await FormularioAsync(model);
 
             model.Id = 0; // Siempre un alta: un Id enviado no puede convertirla en la edición de otra plantilla.
             return await GuardarAsync(model, "creada exitosamente");
@@ -49,7 +49,7 @@ namespace TheBuryProject.Controllers
         public async Task<IActionResult> Edit(int id)
         {
             var plantilla = await _plantillas.ObtenerAsync(id);
-            return plantilla == null ? NoEncontrada() : View("CreateEdit", plantilla);
+            return plantilla == null ? NoEncontrada() : await FormularioAsync(plantilla);
         }
 
         [HttpPost]
@@ -61,7 +61,7 @@ namespace TheBuryProject.Controllers
                 return BadRequest();
 
             if (!ModelState.IsValid)
-                return View("CreateEdit", model);
+                return await FormularioAsync(model);
 
             if (await _plantillas.ObtenerAsync(id) == null)
                 return NoEncontrada();
@@ -92,8 +92,8 @@ namespace TheBuryProject.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // Lleva al contrato impreso el texto y los datos de la plantilla en uso cuando difieren (una programada que llegó a su fecha, o un
-        // texto cambiado directamente en Documentos).
+        // Lleva al contrato impreso el texto de la plantilla en uso cuando difiere (una programada que llegó a su fecha, o un texto cambiado
+        // directamente en Documentos); esa plantilla toma, además, los datos de la empresa.
         [HttpPost]
         [ValidateAntiForgeryToken]
         [PermisoRequerido(Modulo = "configuracion", Accion = "update")]
@@ -127,8 +127,18 @@ namespace TheBuryProject.Controllers
             catch (DocumentoException ex)
             {
                 ModelState.AddModelError(string.Empty, ex.Message);
-                return View("CreateEdit", model);
+                return await FormularioAsync(model);
             }
+        }
+
+        // Los datos del vendedor se muestran como están en «Datos de la empresa», su única fuente, y no como llegaron en el envío (son de
+        // solo lectura y el guardado no los usa). Sin esos datos, la vista avisa dónde cargarlos.
+        private async Task<IActionResult> FormularioAsync(PlantillaContratoCreditoViewModel model)
+        {
+            foreach (var campo in PlantillaContratoCreditoViewModel.CamposDelVendedor)
+                ModelState.Remove(campo);
+            ViewData["SinDatosDeEmpresa"] = !await _plantillas.CompletarVendedorDesdeEmpresaAsync(model);
+            return View("CreateEdit", model);
         }
 
         private RedirectToActionResult NoEncontrada()

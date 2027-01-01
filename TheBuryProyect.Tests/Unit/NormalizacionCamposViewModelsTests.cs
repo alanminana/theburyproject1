@@ -150,16 +150,6 @@ public class NormalizacionCamposViewModelsTests
     }
 
     [Fact]
-    public void PlantillaContrato_DniVendedor_SieteOOchoDigitos()
-    {
-        var vm = new PlantillaContratoCreditoViewModel { DniVendedor = "1234567" };
-        Assert.False(Falla(vm, nameof(vm.DniVendedor)));
-
-        vm.DniVendedor = "123";
-        Assert.True(Falla(vm, nameof(vm.DniVendedor)));
-    }
-
-    [Fact]
     public void Caja_MontosConTopeYMinimo()
     {
         var apertura = new AbrirCajaViewModel { MontoInicial = 20_000_001m };

@@ -51,6 +51,8 @@ namespace TheBuryProject.Controllers
             {
                 var validacion = await _contratoService.ValidarDatosParaGenerarAsync(ventaId);
                 ViewBag.DatosFaltantes = validacion.EsValido ? new List<string>() : validacion.Errores;
+                // B-9: de esos faltantes, los que se arreglan en Configuración («Configurar…» solo con el permiso del destino).
+                ViewBag.FaltasConfiguracion = validacion.Faltas;
                 ViewBag.ClienteId = validacion.ClienteId;
                 // Etapa 2 (C-12): en el laboratorio el contrato de un crédito en dólares se genera como cualquier otro (texto provisorio); fuera de él
                 // los datos faltantes traen el motivo C-12.
@@ -142,7 +144,9 @@ namespace TheBuryProject.Controllers
                         success = false,
                         message = "No se pudo generar el contrato: " + ex.Message,
                         faltaDatosCliente,
-                        clienteId
+                        clienteId,
+                        // B-9: «Configurar…» para la primera falta de configuración, solo con el permiso del destino.
+                        configurar = DestinosConfiguracion.ParaJson(this, ConfiguracionFaltanteException.De(ex))
                     });
                 }
 

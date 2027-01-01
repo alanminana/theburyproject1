@@ -741,9 +741,10 @@ namespace TheBuryProject.Controllers
                     "Cargalo en Configuración → Créditos y mora → Crédito personal antes de continuar.";
 
                 if (embedded)
-                    return ErrorConfigurarVenta(StatusCodes.Status409Conflict, mensajeSinTasa);
+                    return ErrorConfigurarVenta(StatusCodes.Status409Conflict, mensajeSinTasa, falta: FaltaConfiguracion.RecargoGeneral);
 
                 TempData["Error"] = mensajeSinTasa;
+                DestinosConfiguracion.Anotar(TempData, FaltaConfiguracion.RecargoGeneral);
                 if (ventaId.HasValue)
                     return RedirectToAction("Details", "Venta", new { id = ventaId });
                 return RedirectToAction("Details", new { id });
@@ -900,7 +901,8 @@ namespace TheBuryProject.Controllers
                 ProductoRestrictivoNombre = modelo.ProductoRestrictivoNombre,
                 CuotasHabilitadas = planesGet.Planes,
                 SinPlanesCompatibles = !planesGet.EsValido,
-                MotivoSinPlanes = planesGet.MensajeRechazo
+                MotivoSinPlanes = planesGet.MensajeRechazo,
+                FaltaSinPlanes = planesGet.Falta
             };
 
             modelo.PerfilesActivos = MapearPerfilesActivos(perfilesActivos);
@@ -1068,10 +1070,11 @@ namespace TheBuryProject.Controllers
         // Errores de ConfigurarVenta (crédito/venta inexistente, estado no configurable,
         // autorización pendiente): el wizard embebido espera JSON (fetch), nunca un redirect
         // ni un fragmento HTML de la vista de página completa.
-        private IActionResult ErrorConfigurarVenta(int statusCode, string mensaje, bool guardarVentaDeNuevo = false)
+        // B-9: con lo que falta configurar, «Configurar…» (configurar = { texto, url }) para quien puede arreglarlo; si no, null.
+        private IActionResult ErrorConfigurarVenta(int statusCode, string mensaje, bool guardarVentaDeNuevo = false, FaltaConfiguracion? falta = null)
         {
             Response.StatusCode = statusCode;
-            return Json(new { success = false, message = mensaje, guardarVentaDeNuevo });
+            return Json(new { success = false, message = mensaje, guardarVentaDeNuevo, configurar = DestinosConfiguracion.ParaJson(this, falta) });
         }
 
         private static int StatusPorMotivoRelacion(MotivoRechazoConfiguracionCreditoServicio? motivo) => motivo switch
@@ -1221,7 +1224,8 @@ namespace TheBuryProject.Controllers
                     {
                         success = false,
                         errorKey = resultadoConfiguracion.ErrorKey,
-                        message = resultadoConfiguracion.ErrorMessage
+                        message = resultadoConfiguracion.ErrorMessage,
+                        configurar = DestinosConfiguracion.ParaJson(this, resultadoConfiguracion.Falta)
                     });
                 }
 
@@ -1407,7 +1411,8 @@ namespace TheBuryProject.Controllers
                 ProductoRestrictivoNombre = modelo.ProductoRestrictivoNombre,
                 CuotasHabilitadas = planes.Planes,
                 SinPlanesCompatibles = !planes.EsValido,
-                MotivoSinPlanes = planes.MensajeRechazo
+                MotivoSinPlanes = planes.MensajeRechazo,
+                FaltaSinPlanes = planes.Falta
             };
             await PoblarOfertaDolaresAsync(modelo);
             // Fase 4.9: se vuelve a mostrar con el pacto ACTUAL de la venta (si cambió, el operador ve la cotización nueva).
@@ -1439,6 +1444,7 @@ namespace TheBuryProject.Controllers
 
             var validacion = await _contratoVentaCreditoService.ValidarDatosParaGenerarAsync(modelo.VentaId!.Value);
             modelo.DatosContractualesFaltantes = validacion.EsValido ? new List<string>() : validacion.Errores;
+            modelo.FaltasConfiguracionContrato = validacion.EsValido ? new() : validacion.Faltas.ToList();
         }
 
         /// <summary>

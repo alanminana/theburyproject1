@@ -7,11 +7,12 @@
     var gruposConCuotas = ViewData["GruposConCuotas"] as IReadOnlyList<MediosPagoUi.Grupo> ?? [];
     var cuotasRechazadas = ViewData["CuotasRechazadas"] as MediosPagoUi.Borrador;
 
-    // Eliminar el crédito personal no se parece a eliminar otro medio: se dice qué pasa con las ventas y con los créditos.
+    // Eliminar el crédito personal no se parece a eliminar otro medio: se dice qué pasa con las ventas y con los créditos, y que
+    // con planes activos se rechaza (DF-5: sus planes son globales y seguirían activos).
     var eliminaCreditoPersonal = ViewData["MedioActual"] is TipoPago.CreditoPersonal;
     var eliminarTitulo = eliminaCreditoPersonal ? "¿Eliminar el crédito personal?" : "¿Eliminar este medio de pago?";
     var eliminarTexto = eliminaCreditoPersonal
-        ? "Ya no se va a poder vender con crédito personal: deja de aparecer en las ventas y las cotizaciones nuevas, y su configuración no se puede guardar hasta que lo vuelvas a agregar. Los créditos ya dados no cambian: sus cuotas y moras se siguen cobrando. Sus planes, su recargo y sus límites quedan guardados y vuelven si lo agregás de nuevo con «Agregar medio». Si solo querés dejar de ofrecerlo, cancelá y desmarcá «Se ofrece en las ventas»."
+        ? "Ya no se va a poder vender con crédito personal: deja de aparecer en las ventas y las cotizaciones nuevas, y su configuración no se puede guardar hasta que lo vuelvas a agregar. Los créditos ya dados no cambian: sus cuotas y moras se siguen cobrando. No se puede eliminar mientras tenga planes activos: primero desactivalos en Configuración › Créditos y mora › Crédito personal. Sin planes activos, su recargo, sus límites y sus planes desactivados quedan guardados y vuelven si lo agregás de nuevo con «Agregar medio». Si solo querés dejar de ofrecerlo, cancelá y desmarcá «Se ofrece en las ventas»."
         : "Deja de aparecer, con sus tarjetas y cuotas. Si más adelante lo volvés a agregar, vuelven quitadas y elegís cuáles usar. Si solo querés dejar de ofrecerlo, cancelá y desmarcá «Se ofrece en las ventas».";
 }
 

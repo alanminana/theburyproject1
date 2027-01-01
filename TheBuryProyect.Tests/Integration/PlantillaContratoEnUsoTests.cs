@@ -76,7 +76,9 @@ public class PlantillaContratoEnUsoTests : DocumentoTestBase
         Assert.Equal(original, await ImpresoAsync());
 
         Assert.True((await Servicio().CambiarActivaAsync(otra.Id))!.Activa);
-        Assert.Equal(("CONTRATO otra", "PAGARE otra", original.Version + 1, "Empresa otra"), await ImpresoAsync());
+        // El texto es el de la que pasa a usarse; la empresa no cambia: es la única fuente del vendedor (B-8).
+        Assert.Equal(("CONTRATO otra", "PAGARE otra", original.Version + 1, original.Empresa), await ImpresoAsync());
+        Assert.Equal(original.Empresa, (await Context.PlantillasContratoCredito.AsNoTracking().SingleAsync(p => p.Id == otra.Id)).NombreVendedor);
 
         Assert.False((await Servicio().CambiarActivaAsync(otra.Id))!.Activa);
         var vuelta = await ImpresoAsync();
@@ -104,6 +106,7 @@ public class PlantillaContratoEnUsoTests : DocumentoTestBase
     public async Task ProgramadaQueLlegaASuFecha_SeAnunciaComoDistintaDelImpreso_YSeAplicaUnaSolaVez()
     {
         await SembrarConfiguracionInicialAsync();
+        var empresa = (await ImpresoAsync()).Empresa;
         var programada = await Servicio().GuardarEnListadoAsync(Nueva("de mañana", 1));
         Assert.Null(await Servicio().AplicarAlImpresoAsync()); // hoy no hay nada que aplicar
 
@@ -112,7 +115,7 @@ public class PlantillaContratoEnUsoTests : DocumentoTestBase
 
         Assert.Equal("de mañana", await Servicio(diasDesdeHoy: 1).AplicarAlImpresoAsync());
         var impreso = await ImpresoAsync();
-        Assert.Equal(("CONTRATO de mañana", "Empresa de mañana"), (impreso.Contrato, impreso.Empresa));
+        Assert.Equal(("CONTRATO de mañana", empresa), (impreso.Contrato, impreso.Empresa));
         Assert.Equal(ImpresoPlantillaContrato.Coincide, (await Servicio(diasDesdeHoy: 1).ObtenerListadoAsync()).Impreso);
         Assert.Null(await Servicio(diasDesdeHoy: 1).AplicarAlImpresoAsync());
         Assert.Equal(impreso, await ImpresoAsync());
@@ -264,6 +267,47 @@ public class PlantillaContratoListadoHttpTests : IClassFixture<CustomWebApplicat
         Assert.Equal(cantidad + 1, await ConContextoAsync(c => c.PlantillasContratoCredito.CountAsync()));
     }
 
+    /// <summary>B-8: el vendedor se muestra como está en «Datos de la empresa», de solo lectura, y lo que llegue en el envío no se guarda.</summary>
+    [Fact]
+    public async Task ElFormulario_MuestraElVendedorDeLaEmpresaDeSoloLectura_YLoEnviadoNoSeGuarda()
+    {
+        await SembrarAsync();
+        using var edita = _factory.CreateClientWithUserId(await UsuarioAsync("configuracion.view", "configuracion.update"));
+        using var editaDocumentos = _factory.CreateClientWithUserId(
+            await UsuarioAsync("configuracion.view", "configuracion.update", "documentos.view", "documentos.managetemplates"));
+        var empresa = await ConContextoAsync(c => c.EmpresasConfiguracion.AsNoTracking().OrderBy(e => e.Id).FirstAsync());
+        static string Campo(string html, string id) => Regex.Match(html, $"<input[^>]*id=\"{id}\"[^>]*>").Value;
+
+        foreach (var pantalla in new[] { "/PlantillaContratoCredito/Create", "/ConfiguracionContratoCredito" })
+        {
+            var html = WebUtility.HtmlDecode(await edita.GetStringAsync(pantalla));
+            foreach (var id in PlantillaContratoCreditoViewModel.CamposDelVendedor)
+            {
+                var campo = Campo(html, id);
+                Assert.Contains("readonly", campo);
+                Assert.DoesNotContain("data-val", campo); // nada que validar en el navegador: no se escribe acá
+            }
+            Assert.Contains($"value=\"{empresa.Nombre}\"", Campo(html, "NombreVendedor"));
+            Assert.Contains($"value=\"{empresa.Domicilio}\"", Campo(html, "DomicilioVendedor"));
+            Assert.Contains("Salen de Datos de la empresa y acá no se cambian.", html);
+            // Sin el permiso de Datos de la empresa no hay enlace (la guía de ayuda de la página sí nombra el botón).
+            Assert.DoesNotContain(">Cambiarlos en Datos de la empresa</a>", html);
+            Assert.Contains("Los cambia quien tenga permiso para administrar los documentos.", html);
+            Assert.Contains("<a class=\"erp-enlace\" href=\"/DocumentosConfig/Empresa\">Cambiarlos en Datos de la empresa</a>",
+                WebUtility.HtmlDecode(await editaDocumentos.GetStringAsync(pantalla)));
+        }
+
+        Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(edita, "Create",
+            ("Id", "0"), ("Nombre", "Formulario HTTP"), ("Activa", "false"), ("NombreVendedor", "Lo del formulario"), ("DomicilioVendedor", "Otra calle"),
+            ("DniVendedor", "123"), ("CuitVendedor", "1"), ("CiudadFirma", ""), ("Jurisdiccion", ""), ("TextoContrato", "contrato"), ("TextoPagare", "pagaré"),
+            ("VigenteDesde", "2026-01-01"), ("InteresMoraDiarioPorcentaje", "0"))).StatusCode);
+
+        var creada = await ConContextoAsync(c => c.PlantillasContratoCredito.AsNoTracking().SingleAsync(p => p.Nombre == "Formulario HTTP"));
+        Assert.Equal((empresa.Nombre, empresa.Domicilio, empresa.Dni, empresa.Cuit, empresa.Ciudad, empresa.Jurisdiccion),
+            (creada.NombreVendedor, creada.DomicilioVendedor, creada.DniVendedor, creada.CuitVendedor, creada.CiudadFirma, creada.Jurisdiccion));
+        Assert.Equal(empresa.Nombre, await ConContextoAsync(c => c.EmpresasConfiguracion.AsNoTracking().OrderBy(e => e.Id).Select(e => e.Nombre).FirstAsync()));
+    }
+
     [Fact]
     public async Task SiOtraPersonaEstaGuardando_AvisaSinPerderLoEscrito()
     {
@@ -288,6 +332,16 @@ public class PlantillaContratoListadoHttpTests : IClassFixture<CustomWebApplicat
         var conDatoMal = await PostAsync(edita, $"Edit/{id}", ("Id", $"{id}"), ("Nombre", ""));
         Assert.Contains(RevisarDatos, WebUtility.HtmlDecode(await conDatoMal.Content.ReadAsStringAsync()));
 
+        // «Plantilla de contrato de venta» también muestra el motivo (antes lo tapaba con un «No se pudo guardar» genérico).
+        var desdeConfiguracion = await PostEnAsync(edita, "/ConfiguracionContratoCredito",
+            ("Id", $"{id}"), ("Nombre", "Lo que escribí"), ("Activa", "true"), ("TextoContrato", "contrato sin guardar"), ("TextoPagare", "pagaré"),
+            ("VigenteDesde", "2026-01-01"), ("InteresMoraDiarioPorcentaje", "0"));
+        Assert.Equal(HttpStatusCode.OK, desdeConfiguracion.StatusCode);
+        var htmlConfiguracion = WebUtility.HtmlDecode(await desdeConfiguracion.Content.ReadAsStringAsync());
+        Assert.Contains(Ocupada.Aviso, htmlConfiguracion);
+        Assert.Contains("contrato sin guardar", htmlConfiguracion);
+        Assert.DoesNotContain("No se pudo guardar la plantilla", htmlConfiguracion);
+
         foreach (var accion in new[] { $"ToggleActiva/{id}", "AplicarAlImpreso" })
         {
             Assert.Equal(HttpStatusCode.Redirect, (await PostAsync(edita, accion)).StatusCode);
@@ -302,6 +356,7 @@ public class PlantillaContratoListadoHttpTests : IClassFixture<CustomWebApplicat
         public const string Aviso = "Otra persona está guardando";
         private static DocumentoException Error() => new(DocumentoErrores.Operacion, Aviso);
 
+        Task<PlantillaContratoCreditoViewModel> IPlantillaContratoCreditoService.GuardarAsync(PlantillaContratoCreditoViewModel model) => throw Error();
         Task<PlantillaContratoCreditoViewModel> IPlantillaContratoCreditoService.GuardarEnListadoAsync(PlantillaContratoCreditoViewModel model) => throw Error();
         Task<PlantillaContratoCreditoViewModel?> IPlantillaContratoCreditoService.CambiarActivaAsync(int id) => throw Error();
         Task<string?> IPlantillaContratoCreditoService.AplicarAlImpresoAsync() => throw Error();
@@ -350,10 +405,13 @@ public class PlantillaContratoListadoHttpTests : IClassFixture<CustomWebApplicat
 
     private static async Task<string> HtmlAsync(HttpClient client) => WebUtility.HtmlDecode(await client.GetStringAsync("/PlantillaContratoCredito"));
 
-    private static async Task<HttpResponseMessage> PostAsync(HttpClient client, string accion, params (string Nombre, string Valor)[] campos)
+    private static Task<HttpResponseMessage> PostAsync(HttpClient client, string accion, params (string Nombre, string Valor)[] campos)
+        => PostEnAsync(client, $"/PlantillaContratoCredito/{accion}", campos);
+
+    private static async Task<HttpResponseMessage> PostEnAsync(HttpClient client, string ruta, params (string Nombre, string Valor)[] campos)
     {
         var token = Regex.Match(await client.GetStringAsync("/PlantillaContratoCredito"), "name=\"__RequestVerificationToken\"[^>]*value=\"([^\"]+)\"").Groups[1].Value;
-        return await client.PostAsync($"/PlantillaContratoCredito/{accion}", new FormUrlEncodedContent(
+        return await client.PostAsync(ruta, new FormUrlEncodedContent(
             campos.Append(("__RequestVerificationToken", token)).Select(c => new KeyValuePair<string, string>(c.Item1, c.Item2))));
     }
 

@@ -1791,7 +1791,7 @@ namespace TheBuryProject.Services
                 }
 
                 if (credito.TasaInteres < 0m)
-                    throw new InvalidOperationException(
+                    throw new ConfiguracionFaltanteException(FaltaConfiguracion.RecargoGeneral,
                         "El recargo del crédito personal es negativo. " +
                         "Revisalo en Configuración → Créditos y mora → Crédito personal antes de confirmar la venta.");
 
@@ -3137,7 +3137,7 @@ namespace TheBuryProject.Services
             if (!planesVenta.EsValido)
             {
                 throw new CondicionesPagoVentaException(
-                    $"No se puede confirmar la venta con CréditoPersonal. {planesVenta.MensajeRechazo}");
+                    $"No se puede confirmar la venta con CréditoPersonal. {planesVenta.MensajeRechazo}", planesVenta.Falta);
             }
 
             if (planesVenta.RigeConfiguracionUnicaGlobal)
@@ -6319,7 +6319,7 @@ namespace TheBuryProject.Services
             if (PactoVentaUsd.MotivoMedioNoPermitido(venta.TipoPago) is { } motivo)
                 throw new InvalidOperationException(motivo);
             var cotizacion = await ProveedorPacto()!.ObtenerVigenteAsync()
-                ?? throw new InvalidOperationException(
+                ?? throw new ConfiguracionFaltanteException(FaltaConfiguracion.CotizacionDolar,
                     "No hay una cotización del dólar vigente: no se puede operar una venta en dólares. Actualizá la cotización y volvé a intentar.");
             PactoVentaUsd.FijarCotizacion(venta, cotizacion);
             return cotizacion;

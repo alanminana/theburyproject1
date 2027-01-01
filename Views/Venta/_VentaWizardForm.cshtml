@@ -231,6 +231,11 @@
                         <li data-campo="@error.Campo">@error.Mensaje</li>
                     }
                 </ul>
+                @* B-9: el rechazo fue por configuración faltante y el usuario puede arreglarla. *@
+                @if (DestinosConfiguracion.Leer(ViewData) is { } faltaRechazo)
+                {
+                    <p data-venta-configurar><partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(faltaRechazo)" /></p>
+                }
                 @if (esConflictoConcurrencia && esEdicion)
                 {
                     <a asp-action="Edit" asp-route-id="@Model.Id" class="btn-erp-secondary btn-erp-sm">Recargar la venta</a>
@@ -249,7 +254,11 @@
     }
     @if (TempData["Error"] is string mensajeError)
     {
-        <p class="alert-erp alert-erp-error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>@mensajeError</span></p>
+        <p class="alert-erp alert-erp-error" role="alert"><span class="material-symbols-outlined" aria-hidden="true">error</span><span>@mensajeError
+            @if (DestinosConfiguracion.Leer(TempData, mensajeError) is { } faltaConfiguracion)
+            {
+                <partial name="_ConfigurarFaltante" model="new ConfigurarFaltante(faltaConfiguracion)" />
+            }</span></p>
     }
 
     @* novalidate: los pasos que no se ven también tienen campos, y el navegador frenaría el envío sin poder mostrar el aviso. La

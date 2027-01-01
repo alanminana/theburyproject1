@@ -136,6 +136,60 @@ public sealed class RegistroAccionesHttpTests : IClassFixture<CustomWebApplicati
         Assert.Equal("crear-lista", evento.Accion);
     }
 
+    /// <summary>
+    /// B-6 (R10): guardar Crédito personal cambiando dos secciones deja un evento por cada una, con el valor de antes y el de
+    /// después. Antes solo quedaba el de las referencias: el módulo ya había dejado uno y el registro automático no agregaba el suyo.
+    /// </summary>
+    [Fact]
+    public async Task CreditoPersonal_ConDosSeccionesCambiadas_DejaUnEventoPorCadaUna()
+    {
+        decimal tasaAntes;
+        int referenciasAntes;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var medio = await db.ConfiguracionesPago.FirstOrDefaultAsync(c => c.TipoPago == TheBuryProject.Models.Enums.TipoPago.CreditoPersonal);
+            if (medio == null)
+            {
+                medio = new ConfiguracionPago { TipoPago = TheBuryProject.Models.Enums.TipoPago.CreditoPersonal, Nombre = "Crédito personal" };
+                db.ConfiguracionesPago.Add(medio);
+            }
+            medio.IsDeleted = false;
+            medio.Activo = true;
+            medio.TasaInteresMensualCreditoPersonal ??= 3m;
+            await db.SaveChangesAsync();
+            tasaAntes = medio.TasaInteresMensualCreditoPersonal.Value;
+            var aptitud = scope.ServiceProvider.GetRequiredService<TheBuryProject.Services.Interfaces.IClienteAptitudService>();
+            referenciasAntes = (await aptitud.GetReferenciasCreditoAsync()).ReferenciasVerificadasMinimas;
+        }
+        var tasaNueva = tasaAntes + 1.5m;
+        var referenciasNuevas = referenciasAntes >= 5 ? referenciasAntes - 1 : referenciasAntes + 1;
+
+        using var client = _factory.CreateAuthenticatedClient();
+        var desde = await UltimoEventoAsync();
+        var resp = await PostAsync(client, "/ConfiguracionPago/CreditoPersonal",
+            ("DefaultsGlobales.TasaMensual", tasaNueva.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+            ("DefaultsGlobales.GastosAdministrativos", "0"),
+            ("DefaultsGlobales.MinCuotas", "1"),
+            ("DefaultsGlobales.MaxCuotas", "12"),
+            ("ReferenciasCredito.ReferenciasVerificadasMinimas", referenciasNuevas.ToString(System.Globalization.CultureInfo.InvariantCulture)));
+
+        Assert.Equal(HttpStatusCode.Redirect, resp.StatusCode);
+        var eventos = await EventosDesdeAsync(desde);
+        var recargo = Assert.Single(eventos, e => e.Accion == "RecargoGeneralCreditoPersonal");
+        Assert.Contains($"Recargo general: {tasaAntes.ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))} % → " +
+                        $"{tasaNueva.ToString("0.####", System.Globalization.CultureInfo.GetCultureInfo("es-AR"))} %", recargo.Detalle);
+        var referencias = Assert.Single(eventos, e => e.Accion == "ReferenciasMinimasCredito");
+        Assert.Contains($"{referenciasAntes} -> {referenciasNuevas}", referencias.Detalle);
+        Assert.All(eventos, e =>
+        {
+            Assert.Equal("Configuración", TheBuryProject.Helpers.RotulosAuditoria.Modulo(e.Modulo));
+            Assert.Equal("testuser", e.UsuarioNombre);
+        });
+        // El registro automático no agrega el suyo: los del módulo ya dicen qué cambió.
+        Assert.DoesNotContain(eventos, e => e.Accion == "Guardar crédito personal");
+    }
+
     [Fact]
     public async Task LaEntradaAlSistema_QuedaANombreDeQuienEntro()
     {
