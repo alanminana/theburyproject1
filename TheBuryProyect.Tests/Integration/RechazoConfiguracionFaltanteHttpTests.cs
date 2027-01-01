@@ -74,7 +74,9 @@ public class RechazoConfiguracionFaltanteHttpTests : IClassFixture<CustomWebAppl
         using (var client = _factory.CreateAuthenticatedClient())
         {
             var html = await HtmlAsync(await client.GetAsync($"/ConfiguracionContratoCredito?returnUrl={Uri.EscapeDataString(preparar)}"));
-            Assert.Contains($"href=\"{preparar}\"", html);
+            Assert.Matches($"<a href=\"{System.Text.RegularExpressions.Regex.Escape(preparar)}\" class=\"btn-erp-ghost\">\\s*<span[^>]*>arrow_back</span> Volver", html);
+            // La miga «Crédito personal» sigue yendo a Crédito personal, no a la pantalla de origen.
+            Assert.Contains("<a class=\"erp-enlace\" href=\"/ConfiguracionPago/CreditoPersonal\">Crédito personal</a>", html);
         }
     }
 
