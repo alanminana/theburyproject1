@@ -216,9 +216,11 @@
     gap: .375rem;
 }
 
-.cxp-plazos > button {
+/* Más específico que el relleno de .btn-erp-sm en erp-legible: con el de siempre, en la columna de la factura de una orden el
+   tercero bajaba de renglón. */
+.erp-legible .cxp-plazos > button.btn-erp-sm {
     flex: 1 1 auto;
-    padding-inline: .75rem;
+    padding-inline: .5rem;
 }
 
 .cxp-plazos [aria-pressed="true"] {
