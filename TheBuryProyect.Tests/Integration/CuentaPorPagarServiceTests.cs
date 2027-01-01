@@ -88,6 +88,21 @@ public class CuentaPorPagarServiceTests : IDisposable
     private async Task<ComprobanteProveedor> LeerAsync(int id) =>
         await _context.ComprobantesProveedor.AsNoTracking().SingleAsync(c => c.Id == id);
 
+    // ── Tanda 3 de Proveedores: el CUIT junto al nombre en el pago ─────
+
+    [Fact]
+    public async Task ObtenerCuitProveedor_DevuelveElGuardado_YNullSiNoExisteOEstaBorrado()
+    {
+        var prov = await SeedProveedorAsync("Con CUIT");
+        var borrado = await SeedProveedorAsync("Borrado");
+        borrado.IsDeleted = true;
+        await _context.SaveChangesAsync();
+
+        Assert.Equal(prov.Cuit, await _service.ObtenerCuitProveedorAsync(prov.Id));
+        Assert.Null(await _service.ObtenerCuitProveedorAsync(borrado.Id));
+        Assert.Null(await _service.ObtenerCuitProveedorAsync(999_999));
+    }
+
     // ── AC-03-1: alta, unicidad e importes ──────────────────────────────
 
     [Fact]

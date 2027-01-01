@@ -1,0 +1,116 @@
+@model PagoProveedorModoViewModel
+@* Tanda 3 de Proveedores (S-03, CXP-16): el encabezado de «Registrar pago», el mismo en sus dos modos, «Pagar facturas» (Pagar_tw) y
+   «Adelantar dinero» (Anticipar_tw). Cada modo es su propia dirección (GET Pagar y GET Anticipar) y su propio envío: las dos
+   pestañas son enlaces (aria-current="page" en la elegida), con el proveedor y la vuelta al lugar de origen (S-11).
+   Debajo, «Le debés» (_LeDebes, S-02) y, si tiene algo a favor, «Tenés $ X a favor» (P-02) con cada nota de crédito y adelanto y
+   «Usar en facturas», que lleva a usarlo (ImputarNotaCredito, AplicarAnticipo) y, al guardar, vuelve acá con los saldos nuevos. *@
+@{
+    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
+    var p = Model.Proveedor;
+    var titulo = p is null ? "Registrar pago a proveedor" : "Pagar a " + p.Nombre;
+    var comprobanteId = (Model as PagoProveedorFormViewModel)?.ComprobanteId;
+    var aca = Model.EsAdelanto
+        ? Url.Action("Anticipar", new { proveedorId = p?.Id, returnUrl = vuelta?.Url })
+        : Url.Action("Pagar", new { proveedorId = p?.Id, comprobanteId, returnUrl = vuelta?.Url });
+    var hayFacturas = Model.Deuda is { FacturasSinPagarCantidad: > 0 };
+}
+
+<header class="erp-seccion">
+    <nav aria-label="Ruta de navegación" class="flex flex-wrap items-center gap-2 text-slate-400">
+        <a asp-action="Index" class="erp-enlace">Cuentas por pagar</a>
+        <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
+        <span aria-current="page">Registrar pago</span>
+    </nav>
+    <div class="erp-encabezado mt-2">
+        <div class="erp-encabezado__texto">
+            <h1 class="erp-encabezado__titulo">@titulo</h1>
+            @if (!string.IsNullOrWhiteSpace(Model.ProveedorCuit))
+            {
+                <span class="cxp-pago-cuit" data-cxp-pago-cuit>CUIT @Model.ProveedorCuit</span>
+            }
+        </div>
+        @if (vuelta is not null || p is not null)
+        {
+            <div class="erp-encabezado__acciones">
+                @if (vuelta is not null)
+                {
+                    <partial name="_VolverAlLugar" model="vuelta" />
+                }
+                @if (p is not null)
+                {
+                    <a asp-action="@(Model.EsAdelanto ? "Anticipar" : "Pagar")" asp-route-returnUrl="@vuelta?.Url" class="btn-erp-ghost">Cambiar proveedor</a>
+                }
+            </div>
+        }
+    </div>
+
+    <nav class="modulo-subtabs cxp-modos mt-3" aria-label="Qué registrás" data-cxp-modos>
+        <a asp-action="Pagar" asp-route-proveedorId="@p?.Id" asp-route-returnUrl="@vuelta?.Url" class="modulo-subtab"
+           aria-current="@(Model.EsAdelanto ? null : "page")">Pagar facturas</a>
+        <a asp-action="Anticipar" asp-route-proveedorId="@p?.Id" asp-route-returnUrl="@vuelta?.Url" class="modulo-subtab"
+           aria-current="@(Model.EsAdelanto ? "page" : null)">Adelantar dinero</a>
+    </nav>
+
+    @if (Model.EsAdelanto)
+    {
+        <p class="mt-3">
+            Entrega de dinero antes de recibir la factura. Queda como saldo a favor del proveedor y después se aplica a una o varias de sus facturas.
+            Registro administrativo: sale de un origen de fondos de Tesorería, no de la Caja de ventas.
+        </p>
+    }
+    else
+    {
+        <p class="mt-3">Registro administrativo: no genera movimientos de Caja ni cambia el estado de un cheque.</p>
+    }
+
+    @if (p is not null && Model.Deuda is { } deuda)
+    {
+        <dl class="erp-datos mt-3" data-cxp-pago-deuda>
+            <partial name="_LeDebes" model="new LeDebesViewModel(deuda)" />
+        </dl>
+        @if (deuda.FacturasSinPagarCantidad > 0)
+        {
+            @* El importe de las facturas ya está en «Le debés» (o en su desglose): acá solo cuántas son. *@
+            <p class="mt-1">@(deuda.FacturasSinPagarCantidad == 1 ? "Es 1 factura sin pagar." : $"Son {deuda.FacturasSinPagarCantidad} facturas sin pagar.")</p>
+        }
+    }
+</header>
+
+@if (p is not null && Model.AFavor > 0m)
+{
+    @* P-02: lo que está a favor ya está restado en «Le debés»; acá se ve qué es y se usa en las facturas antes de pagar de más. *@
+    <section class="erp-seccion cxp-a-favor" aria-labelledby="cxp-a-favor-titulo" data-cxp-a-favor>
+        <h2 id="cxp-a-favor-titulo" class="erp-seccion__titulo">Tenés @CuentaPorPagarUiHelper.Moneda(Model.AFavor) a favor</h2>
+        <p class="erp-campo__ayuda">
+            @(hayFacturas
+                ? "Usalo en sus facturas antes de pagar: así no le pagás de más. Al terminar volvés a esta pantalla."
+                : "Cuando cargues una factura de este proveedor, lo vas a poder usar en ella.")
+        </p>
+        <ul class="cxp-a-favor__lista" role="list">
+            @foreach (var nc in Model.NotasCreditoAFavor)
+            {
+                <li class="cxp-a-favor__item">
+                    <span>Nota de crédito @nc.NumeroComprobante · <strong>@CuentaPorPagarUiHelper.Moneda(nc.SaldoPendiente)</strong></span>
+                    @if (hayFacturas)
+                    {
+                        <a asp-action="ImputarNotaCredito" asp-route-id="@nc.Id" asp-route-returnUrl="@aca" class="btn-erp-secondary btn-erp-sm">
+                            Usar en facturas<span class="sr-only"> la nota de crédito @nc.NumeroComprobante</span>
+                        </a>
+                    }
+                </li>
+            }
+            @foreach (var a in Model.AnticiposAFavor)
+            {
+                <li class="cxp-a-favor__item">
+                    <span>Adelanto del @CuentaPorPagarUiHelper.Fecha(a.Fecha) · <strong>@CuentaPorPagarUiHelper.Moneda(a.SaldoSinAplicar)</strong></span>
+                    @if (hayFacturas)
+                    {
+                        <a asp-action="AplicarAnticipo" asp-route-id="@a.Id" asp-route-returnUrl="@aca" class="btn-erp-secondary btn-erp-sm">
+                            Usar en facturas<span class="sr-only"> el adelanto del @CuentaPorPagarUiHelper.Fecha(a.Fecha)</span>
+                        </a>
+                    }
+                </li>
+            }
+        </ul>
+    </section>
+}

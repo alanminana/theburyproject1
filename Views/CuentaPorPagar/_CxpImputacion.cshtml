@@ -1,7 +1,7 @@
 @model ImputacionTablaViewModel
-@* Facturas con saldo y cuánto se le aplica a cada una (H-22: la misma tabla en «Registrar pago», «Aplicar anticipo» y «Aplicar
-   nota de crédito»). En el pago, «Pagar el saldo» pone el saldo completo; al aplicar un saldo a favor, «Completar» pone lo
-   disponible. Lo calcula cuenta-por-pagar-imputacion.js y el servidor valida todo (que ninguna fila supere su saldo y la suma).
+@* Facturas con saldo y cuánto se le aplica a cada una (H-22: la misma tabla en «Registrar pago» y en «Usar saldo a favor», de una
+   nota de crédito o de un adelanto). En el pago, «Pagar el saldo» pone el saldo completo y «Marcar las vencidas» (S-03) marca
+   «Pagar el saldo» en cada factura vencida; al usar un saldo a favor, «Completar» pone lo disponible. Lo calcula cuenta-por-pagar-imputacion.js y el servidor valida todo (que ninguna fila supere su saldo y la suma).
    Si el envío falló, se conservan los importes cargados (las filas se reenvían en el mismo orden que las pendientes).
    Cada importe: la regla de montos de input-rules.js con el tope del servidor (B-12, data-monto-max) y sin restaurarse al volver
    con «Atrás» (B-1, autocomplete="off"). La fila tiene campos: el comprobante va en erp-listado__cliente y no en
@@ -10,19 +10,27 @@
     var inv = System.Globalization.CultureInfo.InvariantCulture;
     decimal? Previo(int comprobanteId) => Model.Previas.FirstOrDefault(i => i.ComprobanteId == comprobanteId)?.Monto;
     var esPago = Model.EsPago;
+    var hayVencidas = esPago && Model.Pendientes.Any(p => p.DiasVencido > 0);
 }
 <section class="erp-seccion" data-ayuda-ancla="proveedores-imputar-facturas" aria-labelledby="cxp-imputar-titulo">
-    <h2 id="cxp-imputar-titulo" class="erp-seccion__titulo">@Model.Titulo</h2>
+    <div class="cxp-imputar-cabeza">
+        <h2 id="cxp-imputar-titulo" class="erp-seccion__titulo">@Model.Titulo</h2>
+        @if (hayVencidas)
+        {
+            @* Sin script no hace nada: cuenta-por-pagar-imputacion.js lo muestra. *@
+            <button type="button" class="btn-erp-secondary btn-erp-sm" data-cxp-marcar-vencidas hidden>Marcar las vencidas</button>
+        }
+    </div>
     <p class="erp-campo__ayuda">@Model.Ayuda</p>
     <div class="mt-3 erp-listado__region" role="region" aria-label="Facturas con saldo pendiente" tabindex="0">
         <table class="erp-tabla erp-listado__tabla cxp-tabla" data-erp-cards>
-            <caption class="sr-only">@(esPago ? "Facturas con saldo pendiente y cuánto le pagás a cada una" : "Facturas con saldo pendiente y cuánto le aplicás a cada una")</caption>
+            <caption class="sr-only">@(esPago ? "Facturas con saldo pendiente y cuánto le pagás a cada una" : "Facturas con saldo pendiente y cuánto usás en cada una")</caption>
             <thead>
                 <tr>
                     <th scope="col" data-col="numero">Comprobante</th>
                     <th scope="col" data-col="vence">Vencimiento</th>
                     <th scope="col" data-col="total" class="erp-tabla__num">Saldo</th>
-                    <th scope="col" data-col="monto">@(esPago ? "Cuánto le pagás" : "Cuánto aplicás")</th>
+                    <th scope="col" data-col="monto">@(esPago ? "Cuánto le pagás" : "Cuánto usás")</th>
                 </tr>
             </thead>
             <tbody>
@@ -32,7 +40,7 @@
                     var previo = Previo(c.Id);
                     var saldo = c.SaldoPendiente.ToString(inv);
                     var id = Model.Prefijo + "_" + i + "__Monto";
-                    <tr data-cxp-fila>
+                    <tr data-cxp-fila data-cxp-vencida="@(c.DiasVencido > 0 ? "" : null)">
                         <td data-col="numero">
                             <span class="erp-listado__cliente whitespace-nowrap">@c.NumeroComprobante</span>
                             <span class="erp-listado__dato">@CuentaPorPagarUiHelper.NombreTipo(c.Tipo)</span>
@@ -57,7 +65,7 @@
                         </td>
                         <td data-col="monto">
                             @* En la tarjeta no hay encabezado: el rótulo de la columna va arriba del campo. *@
-                            <span class="erp-listado__solo-tarjeta" aria-hidden="true">@(esPago ? "Cuánto le pagás" : "Cuánto aplicás")</span>
+                            <span class="erp-listado__solo-tarjeta" aria-hidden="true">@(esPago ? "Cuánto le pagás" : "Cuánto usás")</span>
                             <input type="hidden" name="@(Model.Prefijo)[@i].ComprobanteId" value="@c.Id" />
                             <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
                                 @if (esPago)

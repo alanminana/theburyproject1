@@ -2,8 +2,9 @@
    Pago ([data-cxp-monto-pago], campo oculto Monto): el importe del pago no se escribe; es la suma de lo que se le paga a cada
    factura (H-02). Este script la muestra y la copia al campo oculto, en centavos exactos. «Pagar el saldo»
    ([data-cxp-pagar-saldo]) pone el saldo de su fila, y se desmarca sola si el importe de la fila deja de ser ese saldo.
-   Nota de crédito y anticipo ([data-cxp-limite]): muestra lo que queda o lo que excede, y «Completar» ([data-cxp-saldo]) pone
-   como máximo lo disponible menos lo aplicado en las otras filas.
+   «Marcar las vencidas» ([data-cxp-marcar-vencidas], solo en el pago) marca «Pagar el saldo» en cada fila vencida ([data-cxp-vencida]).
+   Usar un saldo a favor, de una nota de crédito o un adelanto ([data-cxp-limite]): muestra lo que queda sin usar o lo que excede, y
+   «Completar» ([data-cxp-saldo]) pone como máximo lo disponible menos lo usado en las otras filas.
    NO decide nada: las reglas (no sobreimputar, suma = monto, saldos) las valida y aplica el servidor.
    El anti doble envío lo pone el formulario con data-prevent-double-submit (shared-ui.js); el resumen de errores antes de
    enviar, erp-errores.js (evento erp:validar).
@@ -11,7 +12,8 @@
    P-17: con un importe ambiguo («18.150») o mal escrito que todavía no se corrigió, el total muestra «—» y no un número falso
    (lo sabe input-rules.js: window.montoSinCorregir). Se recalcula al escribir, al cambiar y al salir de un campo.
    S-03: el botón dice el importe («Registrar pago de $ 81.000,00», «Usar $ 19.200,00») en [data-cxp-submit-importe], cuyo valor es
-   lo que va antes del importe (« de », « »). Sin importe, o con uno que no se entiende, el botón queda con su texto solo. */
+   lo que va antes del importe (« de », « »). Sin importe, o con uno que no se entiende, el botón queda con su texto solo. En el
+   adelanto ([data-cxp-adelanto]) el importe es el que se escribe en el monto ([data-cxp-adelanto-monto]). */
 (function () {
     'use strict';
 
@@ -36,6 +38,7 @@
         var total = form.querySelector('[data-cxp-total]');
         var detalle = form.querySelector('[data-cxp-diferencia]');
         var enBoton = form.querySelector('[data-cxp-submit-importe]');
+        var marcarVencidas = form.querySelector('[data-cxp-marcar-vencidas]');
         if (!total || !detalle || !campos.length) return;
 
         var anticipo = limite && limite.getAttribute('data-cxp-origen') === 'anticipo';
@@ -129,8 +132,8 @@
                 var tope = centavos(numero(limite.getAttribute('data-cxp-limite')));
                 marcar(suma > tope ? 'exceso' : '');
                 poner(detalle, suma > tope
-                    ? 'Supera en ' + TheBury.formatCurrency((suma - tope) / 100) + (anticipo ? ' el saldo a favor del anticipo.' : ' el saldo de la nota de crédito.')
-                    : 'Queda sin aplicar ' + TheBury.formatCurrency((tope - suma) / 100) + (anticipo ? ' del anticipo.' : ' de la nota de crédito.'));
+                    ? 'Supera en ' + TheBury.formatCurrency((suma - tope) / 100) + ' lo disponible.'
+                    : 'Queda sin usar ' + TheBury.formatCurrency((tope - suma) / 100) + '.');
             }
         }
 
@@ -154,6 +157,22 @@
         }
         form.addEventListener('change', alSalirOCambiar);
         form.addEventListener('focusout', alSalirOCambiar);
+        // «Marcar las vencidas»: cada fila vencida con su saldo completo, como si se marcara su «Pagar el saldo».
+        if (marcarVencidas && montoPago) {
+            marcarVencidas.hidden = false;
+            marcarVencidas.addEventListener('click', function () {
+                Array.prototype.forEach.call(form.querySelectorAll('[data-cxp-vencida]'), function (fila) {
+                    var casilla = fila.querySelector('[data-cxp-pagar-saldo]');
+                    var campo = fila.querySelector('[data-cxp-imputar]');
+                    if (!casilla || !campo) return;
+                    campo.value = casilla.getAttribute('data-cxp-pagar-saldo');
+                    casilla.checked = true;
+                });
+                campos[0].setCustomValidity('');
+                quitarAviso();
+                actualizar();
+            });
+        }
         form.addEventListener('click', function (e) {
             var boton = e.target.closest('[data-cxp-saldo]');
             if (!boton || !form.contains(boton)) return;
@@ -180,6 +199,23 @@
                 : montoPago ? 'Elegí al menos una factura y cuánto le pagás.' : 'Escribí cuánto aplicás a al menos una factura.');
         });
         campos.forEach(sincronizarCasilla);
+        actualizar();
+    }
+
+    // Adelanto: el botón repite el monto escrito («Registrar adelanto de $ 600,00»); sin monto, o con uno que no se entiende, no.
+    function iniciarAdelanto(form) {
+        var monto = form.querySelector('[data-cxp-adelanto-monto]');
+        var enBoton = form.querySelector('[data-cxp-submit-importe]');
+        if (!monto || !enBoton) return;
+
+        function actualizar() {
+            var cent = centavos(numero(monto.value));
+            var texto = !sinCorregir(monto) && cent > 0
+                ? enBoton.getAttribute('data-cxp-submit-importe') + TheBury.formatCurrency(cent / 100) : '';
+            if (enBoton.textContent !== texto) enBoton.textContent = texto;
+        }
+
+        ['input', 'change', 'focusout'].forEach(function (evento) { monto.addEventListener(evento, actualizar); });
         actualizar();
     }
 
@@ -225,6 +261,7 @@
 
     document.addEventListener('DOMContentLoaded', function () {
         Array.prototype.forEach.call(document.querySelectorAll('[data-cxp-imputacion]'), iniciar);
+        Array.prototype.forEach.call(document.querySelectorAll('[data-cxp-adelanto]'), iniciarAdelanto);
         Array.prototype.forEach.call(document.querySelectorAll('[data-cxp-cheque]'), iniciarCheque);
     });
 })();

@@ -6,5 +6,5 @@ namespace TheBuryProject.ViewModels.Shared
     /// ese select no existe (el pago sin cuentas activas), se recarga la página. El parcial decide solo si se muestra: hace falta
     /// tesoreria.view y tesoreria.configure, los mismos permisos de Tesoreria/Guardar.
     /// </summary>
-    public sealed record NuevoOrigenDialogoVista(string SelectId);
+    public sealed record NuevoOrigenDialogoVista(string SelectId) { public bool SinCuentas { get; init; } }
 }

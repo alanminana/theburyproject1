@@ -1,106 +1,12 @@
 @model TheBuryProject.ViewModels.AplicarAnticipoViewModel
-@* C08 «Aplicar anticipo»: reparte el saldo a favor de un anticipo entre facturas del mismo proveedor. Solo compensa deuda: no mueve
-   dinero. La tabla es la de _CxpImputacion; el servidor valida que nada supere el saldo de la factura ni el del anticipo.
-   Si se llegó desde otra pantalla (returnUrl local, S-11), «‹ Volver a …» y «Cancelar» vuelven ahí, y el envío la lleva. *@
+@* C08 «Usar el adelanto» (S-10(b)): reparte el saldo a favor de un anticipo entre facturas del mismo proveedor. La pantalla es la
+   misma que la de la nota de crédito (_UsarSaldoAFavor); envía a AplicarAnticipo, como siempre. *@
 @{
-    var a = Model.Anticipo;
-    ViewData["Title"] = "Aplicar anticipo de " + CuentaPorPagarUiHelper.Fecha(a.Fecha);
-    var inv = System.Globalization.CultureInfo.InvariantCulture;
-    var filas = Model.Pendientes;
-    var vuelta = Url.Vuelta(ViewData[VueltaAlLugar.Parametro] as string);
+    var vista = UsarSaldoAFavorVista.DeAnticipo(Model);
+    ViewData["Title"] = vista.Titulo;
 }
 
-<div class="erp-legible grid gap-4">
-    <partial name="_CxpAlertas" />
-
-    <header class="erp-seccion">
-        <nav aria-label="Ruta de navegación" class="flex flex-wrap items-center gap-2 text-slate-400">
-            <a asp-action="Index" class="erp-enlace">Cuentas por pagar</a>
-            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-            <a asp-action="Anticipo" asp-route-id="@a.Id" class="erp-enlace">Anticipo del @CuentaPorPagarUiHelper.Fecha(a.Fecha)</a>
-            <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-            <span aria-current="page">Aplicar</span>
-        </nav>
-        <div class="erp-encabezado mt-2">
-            <div class="erp-encabezado__texto">
-                <h1 class="erp-encabezado__titulo">Aplicar anticipo a facturas</h1>
-            </div>
-            @if (vuelta is not null)
-            {
-                <div class="erp-encabezado__acciones">
-                    <partial name="_VolverAlLugar" model="vuelta" />
-                </div>
-            }
-        </div>
-        <p class="mt-2">@a.ProveedorNombre. El anticipo se puede repartir entre varias facturas del proveedor; solo compensa deuda, no mueve dinero.</p>
-        <p class="erp-total mt-3">
-            <span class="erp-total__etiqueta">Disponible para aplicar</span>
-            <strong class="erp-total__importe">@CuentaPorPagarUiHelper.Moneda(a.SaldoSinAplicar)</strong>
-        </p>
-    </header>
-
-    @if (a.Anulado || a.SaldoSinAplicar <= 0m)
-    {
-        <section class="erp-seccion erp-vacio" data-cxp-vacio>
-            <span class="material-symbols-outlined" aria-hidden="true">block</span>
-            <p class="erp-vacio__titulo">@(a.Anulado ? "El anticipo está anulado: no se puede aplicar." : "El anticipo no tiene saldo a favor sin aplicar.")</p>
-            <a asp-action="Anticipo" asp-route-id="@a.Id" class="btn-erp-secondary">Volver al anticipo</a>
-        </section>
-    }
-    else if (!filas.Any())
-    {
-        <section class="erp-seccion erp-vacio" data-cxp-vacio>
-            <span class="material-symbols-outlined" aria-hidden="true">task_alt</span>
-            <p class="erp-vacio__titulo">@a.ProveedorNombre no tiene facturas con saldo pendiente para aplicar.</p>
-            <a asp-action="Anticipo" asp-route-id="@a.Id" class="btn-erp-secondary">Volver al anticipo</a>
-        </section>
-    }
-    else
-    {
-        if (Model.Reciente is { } reciente)
-        {
-            @* B-1 (P-40): hace poco se aplicó parte de este anticipo. Solo avisa y lleva a lo aplicado: no bloquea. *@
-            <div id="cxp-reciente" class="alert-erp alert-erp-warning" role="status" data-cxp-reciente>
-                <span class="material-symbols-outlined" aria-hidden="true">history</span>
-                <p>@reciente.Texto (<a asp-action="@reciente.Accion" asp-route-id="@reciente.Id" class="erp-enlace">@reciente.Enlace</a>). @reciente.Cierre</p>
-            </div>
-        }
-        @* B-1: sin restaurar lo escrito al volver con «Atrás» (ver Pagar_tw.cshtml). *@
-        <form asp-action="AplicarAnticipo" asp-route-id="@a.Id" method="post" autocomplete="off" data-prevent-double-submit data-cxp-imputacion data-erp-errores aria-label="Aplicación de anticipo" class="grid gap-4">
-            <input type="hidden" name="claveIdempotencia" value="@Model.ClaveIdempotencia" />
-            @if (vuelta is not null)
-            {
-                <input type="hidden" name="returnUrl" value="@vuelta.Url" />
-            }
-
-            <partial name="_CxpImputacion" model='new ImputacionTablaViewModel
-            {
-                Pendientes = filas,
-                Previas = Model.Imputaciones,
-                Prefijo = "imputaciones",
-                Limite = a.SaldoSinAplicar,
-                Origen = "anticipo",
-                Titulo = "A qué facturas lo aplicás",
-                Ayuda = "Ninguna factura puede recibir más que su saldo, y entre todas no pueden superar lo disponible. «Completar» pone el saldo de la factura sin pasar lo que queda del anticipo."
-            }' />
-
-            <div class="erp-barra-accion" data-ayuda-ancla="proveedores-aplicar-confirmar">
-                <p class="erp-total" role="status" aria-live="polite" data-cxp-limite="@a.SaldoSinAplicar.ToString(inv)" data-cxp-origen="anticipo">
-                    <span class="erp-total__etiqueta">Aplicás</span>
-                    <strong class="erp-total__importe" data-cxp-total>$ 0,00</strong>
-                    <span class="erp-total__otra" data-cxp-diferencia></span>
-                </p>
-                <div class="erp-barra-accion__botones">
-                    <a href="@(vuelta?.Url ?? Url.Action("Anticipo", new { id = a.Id }))" class="btn-erp-ghost">Cancelar</a>
-                    <button type="submit" class="btn-erp-primary whitespace-nowrap" data-cxp-submit>
-                        <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
-                        Aplicar anticipo
-                    </button>
-                </div>
-            </div>
-        </form>
-    }
-</div>
+<partial name="_UsarSaldoAFavor" model="vista" />
 
 <partial name="~/Views/CuentaPorPagar/_AyudaCuentasPorPagar.cshtml" />
 
